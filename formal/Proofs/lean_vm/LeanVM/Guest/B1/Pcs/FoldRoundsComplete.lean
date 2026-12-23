@@ -31,9 +31,7 @@ writes, every specialization's relation holds.
   at its cursor, its challenge at `alphas·g^j`, and a run of the state left at the next pointer.
 * `plainLoop_iter`, `grindLoop_iter`: on it, the loop's iteration holds of a valuation, the honest
   one (`grindAt`, then the grind's `gcVals` and the round's tail).
-* `RoundsHeld`: the rounds' honest memory in order; **`pcs_fold_rounds_complete`**: on it, the
-  function's relation at `g^n` returns the chain's last pointer, the cursor past the words and the
-  claim `foldRun` returns.
+* `RoundsHeld`: the rounds' honest memory in order.
 
 A grind's window range checks pass on a memory defined below `2^κ`, `11 ≤ κ` (`LowDef`).
 -/
@@ -501,24 +499,6 @@ theorem foldRounds_complete_of {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd
     exact ⟨word_gen.symm, rfl, rfl, l0, l1, word_one.symm, rfl, word_one.symm, hloop.1,
       hloop.2, rfl, rfl, rfl, rfl, rfl, (chain_load (k := 0)).mpr hp, rfl,
       (chain_load (k := 1)).mpr hc, rfl⟩
-
-/-- **`pcs_fold_rounds` is complete**, at every specialization: on a memory defined below `2^κ`,
-`11 ≤ κ`, holding the rounds' honest words, chain and states (`RoundsHeld`) and, when the level
-grinds, the window table, the function's relation at `g^n` returns the chain's last pointer, the
-cursor past the rounds' words and the claim `foldRun` returns. -/
-theorem pcs_fold_rounds_complete : ∀ e ∈ foldRoundsTable, ∀ {κ : ℕ}, 11 ≤ κ → ∀ (rd : Reader),
-    LowDef κ rd → ∀ {fs0 cur claim alphas tabs chain : E} {S : KeccakState}
-      {rounds : List (E × E × E)}, (e.1 ≠ 0 → WinTabs rd tabs) →
-      RoundsHeld e.1 rd chain cur alphas 0 rounds fs0 claim S →
-      ∃ out p, foldRun e.1 rounds S claim = some out ∧
-        LoadHolds rd chain (2 * rounds.length) p ∧
-        coreProgram.Rel rd e.2.1 [fs0, cur, claim, alphas, tabs, gen ^ rounds.length]
-          [p, cur * gen ^ (roundLen e.1 * rounds.length), out.2.1] := by
-  intro e he κ hκ rd hlow fs0 cur claim alphas tabs chain S rounds ht hheld
-  obtain ⟨out, p, hrun, hp, hc⟩ := hheld.run
-  rw [Nat.zero_add] at hp hc
-  exact ⟨out, p, hrun, hp, foldRounds_complete_of hκ hlow (foldRoundsTable_ok e he)
-    (foldRoundsTable_bits e he) ht hheld hrun hp hc⟩
 
 end
 end LeanVM.Guest.B1.Pcs

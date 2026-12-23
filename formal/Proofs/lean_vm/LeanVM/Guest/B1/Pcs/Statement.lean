@@ -32,8 +32,6 @@ included, on maps computed when this module is elaborated; `pcs_statement`'s by 
 * **`pcs_statement_sound`**: for `ksel = g^(k - 1)` and `k` hashes of `40` bytes whose lanes lie at
   `hl`, the three cells at `slot` are those of the statement, the tagged hash of the hashes and `8`
   zero bytes.
-* **`pcs_statement_complete`**: the converse, on a memory that holds the message's cells, the range
-  checks' reads and a record chain of the hash.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -376,33 +374,6 @@ theorem pcs_statement_meaning {rd : Reader} {hl slot ksel : E} {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «pcs_statement» [hl, slot, ksel] rets) :
     MeaningPcsStatement rd [hl, slot, ksel] rets :=
   pcs_statement_sound h
-
-/-- **The honest `pcs_statement`**: for `k` hashes of `40` bytes, `1 ≤ k ≤ PCS_MAX_CLAIMS`, whose
-lanes lie at `hl`, the statement's three cells at `slot`, the message's cells at a buffer `msg`,
-the two range checks' reads and a record chain that holds the pairs' states of the hash, the call at
-`ksel = g^(k - 1)` returns nothing. -/
-theorem pcs_statement_complete {rd : Reader} {hl slot msg chain : E} {hashes : List Bytes}
-    (h1 : 1 ≤ hashes.length) (h16 : hashes.length ≤ pcsMaxClaims)
-    (h40 : ∀ x ∈ hashes, x.length = 40)
-    (hat : ∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c])
-    (hslot : ReadsAt rd slot (LeanVM.Guest.Prover.cellsOfBytes
-      (LeanPcs.h40 statementTag hashes.flatten ++ List.replicate 8 0)))
-    (hmsg : ReadsAt rd msg (statementCells hashes))
-    (hksel : KselRange rd (gen ^ (hashes.length - 1)))
-    (hhalf : HalfRange rd (gen ^ statementHalf hashes.length))
-    (hch : HashChainAt rd (statementCells hashes) (statementWhole hashes.length / 2)
-      (statementSel hashes.length) chain) :
-    coreProgram.Rel rd fn_idx% «pcs_statement» [hl, slot, gen ^ (hashes.length - 1)] [] := by
-  have hLs := (hashesAt_iff hashes hl).mp hat
-  have htag : ReadsAt rd msg statementTagCells := ((statementCells_reads hashes msg).mp hmsg).1
-  obtain ⟨hpack, hlast⟩ := (statementAt_cells h16 hLs htag).mpr hmsg
-  obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h16 h40
-  have hk := pcs_keccak_counter_of hok hlc hmsg (statementCells_tops hashes)
-    (statement_holdsBytes h40) hch
-  rw [hD] at hk
-  rw [slotCells_eq] at hslot
-  exact (pcs_statement_iff rd hl slot _ []).mpr ⟨rfl, hksel, hashes.length, h1, h16, rfl, msg,
-    htag, hhalf, hpack, hlast, _, _, _, hk, limb2_cellN _ _ _, hslot⟩
 
 end
 end LeanVM.Guest.B1.Pcs

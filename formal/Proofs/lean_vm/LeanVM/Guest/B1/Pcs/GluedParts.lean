@@ -43,10 +43,8 @@ from `PCS_MU_MIN`, to three families, one specialization a count, and calls `pcs
 
 `vanishInvsNames`, `lrNames` and `slowNames` are the lists `pcs_glued` dispatches on.
 
-Each has its converse on a memory holding the honest words: `vanishInvs_complete`,
-`residualSlow_complete` (from the relation of the `level_residual_slow` it calls),
-`brLoop0_complete`, `brLoop1_complete`, `basisRow_loops` and `basisRow_complete` (its two chains'
-buffers at given pointers).
+Converses on a memory holding the honest words: `vanishInvs_complete`, `brLoop0_complete`,
+`brLoop1_complete` and `basisRow_loops`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -256,25 +254,6 @@ theorem residualSlow_sound {m : ℕ} (hm : m < 21) {rd : Reader} {q pts lam z qb
   rw [Nat.sub_add_cancel hy] at hr
   rw [← hret]
   exact hr
-
-/-- **`pcs_residual_slow__L{m + 6}_L{yr}`, completely**: it returns what the `level_residual_slow`
-it calls returns on the challenges at `pts`, the second run from `pts·g^(m + 6 - yr)`. -/
-theorem residualSlow_complete {m : ℕ} (hm : m < 21) {rd : Reader} {q pts lam z qb qr r : E}
-    (h : coreProgram.Rel rd (lrsNames.getD m 0)
-      [q, pts, pts * gen ^ (m + 6 - slowYr m), lam, z, qb, qr] [r]) :
-    coreProgram.Rel rd (slowNames.getD m 0) [q, pts, lam, z, qb, qr] [r] := by
-  obtain ⟨f, hf, hp, hb⟩ := coreRunB_shape slow_found (i := m) hm
-  have hpre : m + 6 - slowYr m < u128Bound := lt_of_le_of_lt (Nat.sub_le _ _)
-    (lt_of_lt_of_le (show m + 6 < 27 by omega) (by decide))
-  refine (rel_iff_sem hf _ _).mpr ⟨fun v ↦ [q, pts, lam, z, qb, qr, gw (m + 6 - slowYr m),
-    pts * gw (m + 6 - slowYr m), r].getD v.idx 0, by rw [hp]; rfl, ?_⟩
-  rw [hb, slowWrapBody]
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-  refine ⟨rfl, rfl, ?_, rfl⟩
-  show coreProgram.Rel rd (lrsNames.getD m 0)
-    [q, pts, pts * gw (m + 6 - slowYr m), lam, z, qb, qr] [r]
-  rw [gw_eq hpre]
-  exact h
 
 /-! ## `pcs_basis_row` -/
 
@@ -562,33 +541,6 @@ theorem basisRow_loops {rd : Reader} {pts row invs scale : E} {mu : ℕ} (hmu0 :
         have := hrow t ht
         rwa [dZv, div_eq_mul_inv] at this)
       hsc fun j _ ↦ by rw [Finset.prod_range_succ, mul_assoc]⟩
-
-/-- **`pcs_basis_row(pts, row, invs, scale, g^mu)`, completely**, `0 < mu`, on a memory holding the
-challenges `X` at `pts`, nonzero inverses `I` at `invs`, the row's cells `dZv` and, at the
-pointers `ac` and `sc` of its two buffers, the chains of the challenges' products and of the scale:
-it returns `scale` times the challenges and the inverses, the challenges' product and its zero
-flag. -/
-theorem basisRow_complete {rd : Reader} {pts row invs scale : E} {mu : ℕ} (hmu0 : 0 < mu)
-    {X I : ℕ → E} (hX : ∀ t < mu, LoadHolds rd pts t (X t))
-    (hI : ∀ t < mu, LoadHolds rd invs t (I t)) (hI0 : ∀ t < mu, I t ≠ 0)
-    (hrow : ∀ t < mu, LoadHolds rd row t
-      (dZv (X t) (I t) (zeroOf (∏ s ∈ Finset.range mu, X s))))
-    {ac sc : E} (hac : ∀ j ≤ mu, LoadHolds rd ac j (∏ t ∈ Finset.range j, X t))
-    (hsc : ∀ j ≤ mu, LoadHolds rd sc j (scale * ∏ t ∈ Finset.range j, (X t * I t))) :
-    coreProgram.Rel rd fn_idx% «pcs_basis_row» [pts, row, invs, scale, gen ^ mu]
-      [scale * ∏ t ∈ Finset.range mu, (X t * I t), ∏ t ∈ Finset.range mu, X t,
-        zeroOf (∏ t ∈ Finset.range mu, X t)] := by
-  obtain ⟨⟨k0, r0⟩, k1, r1⟩ := basisRow_loops hmu0 hX hI hI0 hrow hac hsc
-  rw [rel_iff_fnSem (find% «pcs_basis_row»)]
-  vc [word_one]
-  refine ⟨ac, by simpa using hac 0 (Nat.zero_le _), k0, r0, ∏ t ∈ Finset.range mu, X t, ?_,
-    zeroOf (∏ t ∈ Finset.range mu, X t), (is_zero_iff rd _ _).mpr rfl, sc,
-    by simpa using hsc 0 (Nat.zero_le _), k1, r1, scale * ∏ t ∈ Finset.range mu, (X t * I t), ?_,
-    rfl, rfl, rfl⟩
-  · rw [loadHolds_mul_gen_pow, Nat.add_zero]
-    exact hac mu le_rfl
-  · rw [loadHolds_mul_gen_pow, Nat.add_zero]
-    exact hsc mu le_rfl
 
 end
 end LeanVM.Guest.B1.Pcs

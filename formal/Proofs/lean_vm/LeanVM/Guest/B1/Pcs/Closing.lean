@@ -32,8 +32,7 @@ last sponge and claim. One specialization a `yr`, `1 ≤ yr ≤ PCS_YR_CAP`.
   `sumcheck _ 3`, `closing_runsTo`), its challenges at `tail`, the returned pointer naming the
   state left.
 * **`pcs_closing_sound`**: every specialization's relation gives `ClosingOut`.
-* `ClosingHeld`, the rounds' honest memory; **`pcs_closing_complete`**: on it, every
-  specialization's relation holds.
+* `ClosingHeld`, the rounds' honest memory.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -285,15 +284,6 @@ theorem closing_complete_of {name : FnId} {yr : ℕ} (hf : FnIs name (osParams 4
     · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
       exact ⟨by rw [e4, up (4 * yr) (by omega), hp],
         by rw [e5, up (4 * yr + 2) (by omega), hcl], by rw [e4, e5]⟩
-
-/-- **`pcs_closing` is complete**, at every specialization: on a memory holding the rounds' honest
-words, challenges and states (`ClosingHeld`), its relation returns the last pointer and the last
-claim, the one `foldRun 0` returns (`ClosingHeld.run`). -/
-theorem pcs_closing_complete : ∀ e ∈ closingTable, ∀ (rd : Reader) {fs0 cur claim tail p claim' : E}
-    {S : KeccakState} {rounds : List (E × E × E)}, rounds.length = e.1 →
-    ClosingHeld rd tail 0 rounds fs0 cur claim S p claim' →
-      coreProgram.Rel rd e.2 [fs0, cur, claim, tail] [p, claim'] :=
-  fun e he _ _ _ _ _ _ _ _ _ hl h ↦ closing_complete_of (closingTable_ok e he) hl h
 
 end
 end LeanVM.Guest.B1.Pcs

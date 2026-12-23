@@ -43,7 +43,7 @@ at `fp + fs pcs_absorb`, the returned record the last of them.
   tree of a function exact on every valid path or without a witness hint, the events of a flat
   body whose computed hints are pinned by the next atom, and a range check's reads.
 * `absorbChain`, `absorbChain_rec`: the honest chain and its records.
-* `pcs_absorb_pair_completeAt`, `pcs_absorb_loop_completeAt`: the pair and the loop, placed.
+* `pcs_absorb_loop_completeAt`: the loop, placed.
 * **`pcs_absorb_completeAt`**: `pcs_absorb` at `p ≤ PCS_MAX_BLOCK_PAIRS` pairs.
 -/
 
@@ -178,21 +178,6 @@ theorem absorbPair_pure : coreProgram.PureIn [fn_idx% «pcs_absorb_pair»] :=
 /-- `pcs_absorb`'s loop is exact on every valid tree. -/
 theorem absorbLoop_exactOk : ExactOk fn_idx% «pcs_absorb_loop0» :=
   .free (exactFreeG_of_callee (j := idx% «pcs_absorb») (by decide +kernel))
-
-/-- **`pcs_absorb_pair` is complete, placed**: on the pair's seventeen cells at `g^blkE` and the
-records of `S` and of the state after the two blocks at `g^stE`, within any bound of its trees'
-words. -/
-theorem pcs_absorb_pair_completeAt {fs : FnId → ℕ} {cert : FnId → V → ℕ} (κ : ℕ) {Lin : Layout}
-    {blkE stE : ℕ} {S : KeccakState} {cells : List E} (hl : cells.length = pairCells)
-    (htop : ∀ c ∈ cells, c.limb 2 = 0)
-    (hmem : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ blkE) cells ∧ RecState rd (gen ^ stE) S ∧
-      RecState rd (gen ^ stE * gen ^ keccakState) (absorbChunks 2 S (cellsBytes cells))) {B : ℕ}
-    (hB : TotalLe coreProgram fs fn_idx% «pcs_absorb_pair» (fun _ ↦ B)) :
-    CompleteAtDTB fs cert κ fn_idx% «pcs_absorb_pair» Lin [gen ^ blkE, gen ^ stE] (Returns [])
-      (fun _ ↦ True) B :=
-  (completeAt_of_rel_pureBat absorbPair_pure (List.mem_singleton_self _) (fun rd hL ↦
-    (pcs_absorb_pair_iff rd _ _).mpr (absorbPairM_of_state (hmem rd hL).2.1 hl (hmem rd hL).1 htop
-      (hmem rd hL).2.2)) κ fun rd t hn hv hb ↦ hB rd t _ _ hn hv hb).toDTB
 
 /-- **`pcs_absorb`'s loop on the honest memory**: `17 p` cells with zero top limbs at `msg`, and a
 chain whose record `j ≤ p` holds the state after their first `2 j` blocks. -/

@@ -24,9 +24,6 @@ give the record and the out-of-domain point:
 * `claimOut_of_walk`: a walked claim is `ClaimOut` of its commitment and claim;
 * **`pcs_claim_sound`**: `pcs_claim`'s relation gives `MeaningPcsClaim`'s statement, on a memory
   image;
-* **`pcs_claim_complete`**: the call holds on the honest memory of a commitment and a claim, its
-  own buffers (the elements its pairs pop, `claimCells`, `claimCarries`) and the hashes' record
-  chains.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -289,66 +286,6 @@ theorem pcs_claim_sound {rd : Reader} {nsel tabs point oodp out : E} {rets : Lis
 from. -/
 def claimCarries (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : List E :=
   carryCells (claimDigitsOf n commitment claim) (n / 2 + 1)
-
-/-- **`pcs_claim` on the honest memory**: for a commitment and a claim of `2^n` words, on a memory
-image and the window table, the call at `g^(n - 16)` holds where the claim's record lies at `out`,
-its point at `point`, the out-of-domain point at `oodp`, and the function's own buffers hold their
-honest content: the elements its pairs pop at `el` (all of them at an even size, all but the value
-at an odd one), the tag's cells then the claim's at `msg`, the carries at `carry`, and the two
-hashes' record chains. -/
-theorem pcs_claim_complete {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
-    {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment) (claim : PcsClaim n)
-    {point oodp out msg el carry kchain schain : E}
-    (hout : ClaimRecAt rd out (claimRecOf n commitment claim))
-    (hpoint : ReadsAt rd point claim.point.toList)
-    (hoodp : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root))
-    (htag : ReadsAt rd msg claimTagCells)
-    (hcells : ReadsAt rd (msg * gen ^ 2) (claimCells n commitment claim))
-    (hel : ReadsAt rd el ((claimElements commitment claim).take (2 * (n / 2 + 1))))
-    (hcar : ReadsAt rd carry (claimCarries n commitment claim))
-    (hkc : HashChainAt rd (claimTagCells ++ claimCells n commitment claim) (claimWhole n / 2)
-      (claimSel n) kchain)
-    (hsc : HashChainAt rd (claimCells n commitment claim) (claimShakeWhole n / 2)
-      (claimShakeSel n) schain) :
-    coreProgram.Rel rd fn_idx% «pcs_claim» [gen ^ (n - 16), tabs, point, oodp, out] [] := by
-  obtain ⟨i, rfl⟩ : ∃ i, n = 16 + i := ⟨n - 16, by omega⟩
-  rw [Nat.add_sub_cancel_left]
-  have hmean := meaningClaimHashes_words (claimBytes ⟨16 + i, 1⟩ commitment claim)
-  obtain ⟨hK, hS⟩ := claim_hashes_complete h16 h32 (claimBytes_length ⟨16 + i, 1⟩ _ _)
-    (length_cellsOfDigits _ _) htag hcells (cellsOfDigits_limb2 _ _)
-    (claimCells_holdsBytes (by omega) commitment claim) hkc hsc
-    (kp := (claimShape (16 + i)).getD 3 0) (ks := (claimShape (16 + i)).getD 4 0)
-    (sp := (claimShape (16 + i)).getD 5 0) (ss := (claimShape (16 + i)).getD 6 0)
-    (pad0 := (claimShape (16 + i)).getD 7 0) (pad1 := (claimShape (16 + i)).getD 8 0)
-    (spad := (claimShape (16 + i)).getD 9 0) rfl
-  have htops : ∀ c ∈ claimHashWords (claimBytes ⟨16 + i, 1⟩ commitment claim), c.limb 2 = 0 := by
-    intro c hc
-    simp only [claimHashWords, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Digest.limb2_cellN _ _ _
-  obtain ⟨s01, s23, s45, h01, h23, h45, hwords⟩ : ∃ s01 s23 s45 h01 h23 h45,
-      claimHashWords (claimBytes ⟨16 + i, 1⟩ commitment claim) =
-        [s01, s23, s45, h01, h23, h45] := ⟨_, _, _, _, _, _, rfl⟩
-  rw [hwords] at hmean hK hS htops
-  have hrec := claimOutCells_eq commitment claim hmean
-  have hxs := length_claimElements commitment claim
-  refine (pcs_claim_holds hr ht _ point oodp out []).mpr ⟨rfl, i, by omega, rfl,
-    rootNats commitment.root, claimElements commitment claim, msg, h01, h23, h45, s01, s23, s45,
-    length_rootNats _, rootNats_lt _, hxs, (readsAt_claimTag.mp htag).1,
-    (readsAt_claimTag.mp htag).2, hcells, ⟨el, carry, hel, hcar⟩, hK, hS,
-    ⟨htops _ (by simp), htops _ (by simp), htops _ (by simp), htops _ (by simp)⟩, ?_, ?_,
-    fun b hb ↦ ?_⟩
-  · have e0 : (claimElements commitment claim).getD 0 0 = commitment.oodValue := rfl
-    have e1 : (claimElements commitment claim).getD (16 + i + 1) 0 = claim.value := by
-      simp [claimElements]
-    rw [e0, e1, hrec]
-    exact hout
-  · have e : ((claimElements commitment claim).drop 1).take (16 + i) = claim.point.toList := by
-      show (claim.point.toList ++ [claim.value]).take (16 + i) = claim.point.toList
-      exact List.take_left' (by simp)
-    rw [e]
-    exact hpoint
-  · exact ⟨_, (ood_call_iff hr ht h32 hb commitment.root _).mpr rfl,
-      (readsAt_oodPoint _).mp hoodp b hb⟩
 
 end
 end LeanVM.Guest.B1.Pcs
