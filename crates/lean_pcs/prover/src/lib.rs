@@ -32,13 +32,16 @@ unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
     }
 }
 
+/// A point of `E^n` in the prover's field.
+fn field_point(point: &[E]) -> Vec<F192> {
+    point.iter().map(|&x| F192::from(x)).collect()
+}
+
 /// The committed words and the prover's state for [`open`].
 pub struct Committed {
     commitment: Commitment,
     config: WhirConfig,
     words: Vec<F64>,
-    /// The out-of-domain point of the commitment.
-    ood_point: Vec<F192>,
     oracle: ProverData<DIGEST_BYTES, ShakeTree>,
 }
 
@@ -61,7 +64,7 @@ pub fn commit(words: Vec<F64>) -> Committed {
     let config = config(n).expect("a supported number of words");
     let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, n, LOG_INV_RATE);
     let root = Digest(oracle.root());
-    let ood_point: Vec<F192> = ood_point(n as u8, &root).into_iter().map(F192::from).collect();
+    let ood_point = field_point(&ood_point(n as u8, &root));
     let ood = tracing::info_span!("OOD").in_scope(|| mle_eval_par(&words, &ood_point));
     Committed {
         commitment: Commitment {
@@ -70,7 +73,6 @@ pub fn commit(words: Vec<F64>) -> Committed {
         },
         config,
         words,
-        ood_point,
         oracle,
     }
 }
@@ -86,12 +88,12 @@ pub fn open(committed: Committed, point: &[E]) -> (PcsClaim, Vec<u8>) {
         commitment,
         config,
         words,
-        ood_point,
         oracle,
     } = committed;
-    assert_eq!(point.len(), ood_point.len(), "a point of n coordinates");
-    let field_point: Vec<F192> = point.iter().map(|&x| F192::from(x)).collect();
-    let value = tracing::info_span!("Evaluate").in_scope(|| mle_eval_par(&words, &field_point));
+    assert_eq!(point.len(), config.log_n, "a point of n coordinates");
+    let low_point = field_point(point);
+    let value = tracing::info_span!("Evaluate").in_scope(|| mle_eval_par(&words, &low_point));
+    let ood_point = field_point(&ood_point(config.log_n as u8, &commitment.root));
     let claim = PcsClaim {
         commitment,
         point: point.to_vec(),
@@ -101,7 +103,7 @@ pub fn open(committed: Committed, point: &[E]) -> (PcsClaim, Vec<u8>) {
     let mut ps = ProverState::new(iv, public_input);
     let epsilon = ps.sample();
     let claims =
-        [(field_point, value), (ood_point, F192::from(commitment.ood))].map(|(low_point, value)| StackClaim::Point {
+        [(low_point, value), (ood_point, F192::from(commitment.ood))].map(|(low_point, value)| StackClaim::Point {
             offset: 0,
             low_point,
             value,
