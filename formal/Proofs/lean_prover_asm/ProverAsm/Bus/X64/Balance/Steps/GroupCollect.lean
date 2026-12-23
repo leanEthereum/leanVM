@@ -1151,7 +1151,7 @@ theorem e1867_1868 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   rw [g1035]
   intro t ht
   rw [ptrs_length] at ht
-  exact UsizeAt.move hby (by omega) (he1 t (by rw [ptrs_length]; omega))
+  exact UsizeAt.of_bytesOf hby (by omega) (he1 t (by rw [ptrs_length]; omega))
 
 /-- **Room for block `n`** (1868 to 1871): its slot. -/
 theorem e1868_1871 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}

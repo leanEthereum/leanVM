@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Start
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtMix
 
 /-!
 # `leaf::prove_balance`: calls from a cut
@@ -14,7 +15,8 @@ What every call of `prove_balance` into the runtime or the C library needs, for 
 - `callee_stack`, `callee_out`, `callee_rtPre`: a callee entered at the frame's base with `Sr` bytes of stack:
   its stack is the function's, outer memory, and `RtPre` holds there for the runtime at `σ` (`RtAt`);
 - `frame_lim`, `rtAt_leaf`: a leaf's writes to the frame below the return address keep the runtime (`RtAt`);
-- `rt_call_eff`: a call into the runtime's `RtPost` as the callee's effect (`CallEff`).
+- `rt_call_eff`: a call into the runtime's `RtPost` as the callee's effect (`CallEff`); `rt_call_eff_mix` when part
+  of the gift lies outside the cut's regions (`CallEff.of_rtpost_mix`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -46,6 +48,17 @@ theorem frame_entry (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       ¬Out σ0 S pool wp T sc a m0 (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by
   have hx := (start_facts h hS).1 _ List.mem_cons_self
   exact ⟨hx.2.1 i hi, fun ho => hx.2.2 i hi (.inl ho), hx.2.2 i hi⟩
+
+/-- **A byte of the frame** below the return address and its 8 bytes is on the entry's stack. -/
+theorem frame_scr (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz + 8) :
+    scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hfz : fsz = 2464 := rfl
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have hlf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratchRet
+  rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by rw [hlf]; omega), hlf]
+  omega
 
 /-- A callee's stack, entered `fsz` bytes below the entry's RSP with `Sr` bytes, is the function's, below the
 frame's return slot. -/
@@ -182,6 +195,42 @@ theorem rt_call_eff {rt : Runtime} {Sr : Nat} {cell : BitVec 64}
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   refine CallEff.of_rtpost hpost hk0 (fun q hq => (hrt.2.2 q hq).imp_left .inl)
     (fun q hq => .inl (callee_out h hSr hd hq)) hG
+    (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi hc => ?_
+  obtain ⟨hno, hst⟩ := hreg r b n hr i hi
+  rcases hc with hc | hc | hc
+  · exact hno hc
+  · obtain ⟨hs, hlt⟩ := scratch_below h hSr hd hc
+    rcases hst with rfl | hst
+    · rw [region0 hA h0, Option.some.injEq, Prod.mk.injEq] at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      obtain ⟨hS0, hS1⟩ := stack_facts h
+      have hfz : fsz = 2464 := rfl
+      rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hlt
+      omega
+    · exact hst hs
+  · exact hGr r b n hr i hi hc
+
+/-- **A call into the runtime from a cut whose gift is partly outside the cut's regions**, entered at the frame's
+base with `Sr` bytes of stack: its effect, when the gift `G` lies in the call's ranges `clim` or in `Gx`, whose bytes
+were the runtime's at the entry or not data memory and are none of the cut's regions'. -/
+theorem rt_call_eff_mix {rt : Runtime} {Sr : Nat} {cell : BitVec 64} (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st)
+    (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
+    (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
+    {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data) {G Gx : BitVec 64 → Prop} {d2 : MachineData}
+    (hpost : RtPost rt Sr σ σ' G st1.data d2) {clim : List (Nat × Nat × Nat)}
+    (hG : ∀ p, G p → InLim (c.envAt k g st.data) clim p ∨ Gx p) (hGx : ∀ p, Gx p → σ0.own p ∨ Unm m0 p)
+    (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬Gx (b + BitVec.ofNat 64 i))
+    (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) ∧ (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)))
+    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (c.envAt k g st.data) (Out σ0 S pool wp T sc a m0) m0 B g' p clim
+      (fun q => σ.own q ∨ scratch st1.data Sr q ∨ Gx q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 := by
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  refine CallEff.of_rtpost_mix hpost hk0 (fun q hq => (hrt.2.2 q hq).imp_left .inl)
+    (fun q hq => .inl (callee_out h hSr hd hq)) hG (fun q hq => (hGx q hq).imp_left .inl)
     (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi hc => ?_
   obtain ⟨hno, hst⟩ := hreg r b n hr i hi
   rcases hc with hc | hc | hc

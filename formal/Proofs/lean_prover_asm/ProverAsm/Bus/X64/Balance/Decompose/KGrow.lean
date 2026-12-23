@@ -5,6 +5,8 @@ public import ProverAsm.Bus.X64.Balance.Decompose.WalkGrow
 import ProverAsm.Bus.X64.Balance.Forms.State
 import ProverAsm.Bus.X64.Balance.Decompose.Owned
 import ProverAsm.Bus.X64.Balance.Forms.Step
+import ProverAsm.Bus.X64.Balance.Edge
+import ProverAsm.Bus.X64.LayoutTables.Kit
 
 /-!
 # `prove_balance`'s coordinates loop: the jobs grown
@@ -13,6 +15,7 @@ At the jobs' scan's end with the jobs full (length their capacity), the code cal
 on the jobs' `Vec` (5020). The call regrows the jobs' block `W g` into a new one at the new buffer and capacity, which
 replaces it among the live blocks; every other block, the data `DecStatic` reads, the transcript and the blocks `L`
 keep their bytes and stay live (`PSide.grow`): their bytes are none of `W g`'s, so none of the call's gift.
+`cG_grow`: the call from `cJh s`'s walk, `PJh s b i j` at the jobs' end to `PN s b i` at `cG s`, or a stop.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -22,6 +25,8 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
+open ProverAsm.Statement.RawVec ProverAsm.Contract.Bus.BalanceCallees
+open ProverAsm.Statement.TranscriptTier (VecHdr Disjoint NotOwned BlocksLive Moved stackRegion)
 
 @[expose] public section
 
@@ -59,6 +64,29 @@ theorem not_in_apart {x y : BitVec 64 × Nat} (hap : Apart x.1 x.2 y.1 y.2) (hnw
     unfold Apart at hap
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
     omega
+
+/-- A range no longer among the ones erased stays. -/
+theorem mem_foldl_erase {x : BitVec 64 × Nat} : ∀ {l L : List (BitVec 64 × Nat)}, x ∉ l → x ∈ L →
+    x ∈ l.foldl List.erase L
+  | [], _, _, hL => hL
+  | y :: l, L, hx, hL => by
+    rw [List.foldl_cons]
+    exact mem_foldl_erase (fun h => hx (List.mem_cons_of_mem _ h))
+      ((List.mem_erase_of_ne fun he => hx (by rw [he]; exact List.mem_cons_self)).mpr hL)
+
+/-- A byte of the regions `L` that do not wrap is a byte of their blocks. -/
+theorem inBlk_of_inRegions {L : List (BitVec 64 × Nat)} (hnw : ∀ x ∈ L, NoWrap x.1 x.2) {p : BitVec 64}
+    (h : ProverAsm.Statement.TranscriptTier.InRegions L p) : InBlk L p :=
+  let ⟨x, hx, hr⟩ := h
+  ⟨x, hx, (inRange_iff (hnw x hx)).mp hr⟩
+
+/-- **The pairs moved**: the bytes of the pairs `ys` at `b` now at `b'`. -/
+theorem pairsAt_move {d d' : DataMem} {b b' : BitVec 64} {ys : List (Nat × Nat)} (h : PairsAt d b ys)
+    (hby : BytesAt d' b' (NativeRustcX64.bytesOf d b (16 * ys.length))) (hnw : NoWrap b' (16 * ys.length)) :
+    PairsAt d' b' ys := by
+  refine ⟨hnw, fun j hj => ?_⟩
+  obtain ⟨h1, h2⟩ := h.2 j hj
+  exact ⟨UsizeAt.of_bytesOf hby (by omega) h1, UsizeAt.of_bytesOf hby (by omega) h2⟩
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -249,6 +277,275 @@ theorem PSide.grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     exact (hF l hl).keep hnw hLk
   · rw [hg (78 + l) (by omega)]
     exact SideOk.keep hnw hLk (hO l h1 h2)
+
+end
+
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+
+/-- **A byte of a region of `cJh s`**: data memory at the entry and none of the runtime's then; off the entry's
+stack but the frame's (region 0). -/
+theorem cJh_bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cJh s) P g st) {d : MachineData}
+    {r : Nat} {b : BitVec 64} {n : Nat} (hb : ((cJh s).envAt k g d).regions[r]? = some (b, n)) :
+    ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) ∧
+      (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) := by
+  have hb' : ((cJh s).regions g)[r]? = some (b, n) := hb
+  rcases Nat.lt_or_ge r 7 with h7 | h7
+  · rcases c0_reg h hA (ext := [(140, 16)]) rfl rfl h7 hb' with ⟨rfl, rfl, rfl⟩ | ⟨-, he⟩
+    · intro i hi
+      obtain ⟨hm, hn, -⟩ := frame_entry h hS hi
+      exact ⟨hm, hn, .inl rfl⟩
+    · exact fun i hi => ⟨(he i hi).1, (he i hi).2.1, .inr (he i hi).2.2⟩
+  have h7' : r = 7 := Classical.byContradiction fun hne => by
+    rw [Cut.regions_get, List.getElem?_eq_none (by
+      rw [show (cJh s).rs = c0.rs ++ [(140, 16)] from rfl, c0_rs]; simp; omega)] at hb'
+    cases hb'
+  subst h7'
+  rw [Cut.regions_get, show (cJh s).rs[7]? = some (140, 16) from rfl, Option.map_some, Option.some.injEq,
+    Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
+  rw [bCut_nib hA]
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hfz : fsz = 2464 := rfl
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have hlf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
+  obtain ⟨-, hmap, hnw, -, hfr, -, hout⟩ := nib_facts h hS
+  refine fun i hi => ⟨hmap i hi, fun ho => hout i hi (.inl ho), .inr fun hsc => ?_⟩
+  have hni : ¬InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) (nibAt + BitVec.ofNat 64 i) :=
+    fun hr => hout i hi (.inr (.inl hr))
+  unfold scratchRet at hsc
+  unfold NoWrap at hnw
+  unfold Apart at hfr
+  rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by omega)] at hsc
+  rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by omega)] at hni
+  rw [hlf] at hfr
+  omega
+
+/-- **`grow_one` on the full jobs** (5020): from `cJh s` at the jobs' scan's end, the jobs' length their capacity,
+after the call at `cG s` with the jobs' new buffer and capacity (ghosts 82, 84, the words at `744`, `752`), or a stop;
+`PJh s b i j` to `PN s b i`. -/
+theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hgo : PairGrowOneSpec rt Sr)
+    {s b i j : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJh s) (PJh rt S σ0 m0 a s b i j) g st)
+    {lf : Leaf} (hok : leafOk (cJh s) (.callTo (cbG s)) lf = true) {st1 : MachineState}
+    (hl : lf.Holds ((cJh s).envAt k g st.data) k st1) (hstop : lf.stop = .call pairGrowOneLabel 5021)
+    (h122 : g 122 = 0) (h84 : g 83 = g 84) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cG s)
+      (PN rt S σ0 m0 a s b i) g' st2) ∨ AtStop st2) st1 := by
+  have hS : fsz ≤ S := by omega
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hfz : fsz = 2464 := rfl
+  have hlf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
+  obtain ⟨-, -, -, hrsp⟩ := leafOk_call_low hok
+  have hws : lf.S.mem = [⟨0, 0, 8, .retAddr⟩] := leafOk_call_ws (c := cbG s) rfl hok
+  have hσ := leafOk_call_sigma (c := cbG s) rfl hok
+  have hm := hl.1
+  have h0 : (cJh s).rs[0]? = some (17, fsz + 72) := rfl
+  have hb0 := Balance.region0 hA h0 (d := st.data)
+  set fb := rspOf m0 - BitVec.ofNat 64 fsz with hfb
+  have hfr : ∀ o, o < fsz + 72 → (fb + BitVec.ofNat 64 o).toNat = fb.toNat + o := fun o ho =>
+    toNat_add_ofNat _ _ (by rw [hlf]; omega)
+  have hrsp1 := call_rsp hA h0 hm hrsp
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  -- the side's facts after the leaf, which writes only the return address
+  have hwO : writesWithin lf.S limO = true := by unfold writesWithin; rw [hws]; decide
+  have hP1 : PJh rt S σ0 m0 a s b i j g st1.data :=
+    psideO_leaf h hS (by omega) hA hb0 hA.p hm hwO (fun _ _ => rfl) rfl fun _ _ _ _ _ hB hLk hq =>
+      ⟨⟨⟨blkFacts_keep hs (fun _ _ => rfl) hB.nw hLk hq.1.1.1, hq.1.1.2⟩, hq.1.2⟩, hq.2⟩
+  have h63 : 16 * (g 84).toNat < 2 ^ 63 := by
+    by_cases h0' : g 84 = 0
+    · rw [h0']; decide
+    · exact (PSide.jobs_new hP1 h0').1
+  obtain ⟨hdf1, hin1, hag1, σ, hPI⟩ := id hP1
+  obtain ⟨hrt1, hk01, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, hB1, -⟩ := id hPI
+  have hWnw : ∀ x ∈ jobsW g, NoWrap x.1 x.2 := fun x hx => hB1.nw x (List.mem_append_left _ hx)
+  -- the jobs' `RawVecInner` in the frame, at `744`
+  have hnone : ∀ o, 8 ≤ o → ∀ t < 8, findWrite 0 (o + t) lf.S.mem = none := fun o ho t ht => by
+    rw [hws]
+    simp only [findWrite]
+    split
+    · rename_i hc
+      omega
+    · rfl
+  have hcapU : UsizeAt st1.data.dmem (fb + BitVec.ofNat 64 744) (g 84).toNat :=
+    LayoutTables.known_usize hA hm (r := 0) (o := 744) (v := .var 84) (by simp [cJh, bCut, blockVarW, slotW]) hb0
+      (by omega) (hnone 744 (by omega))
+  have hptrU : UsizeAt st1.data.dmem (fb + BitVec.ofNat 64 752) (g 82).toNat :=
+    LayoutTables.known_usize hA hm (r := 0) (o := 752) (v := .var 82) (by simp [cJh, bCut, blockVarW, slotW]) hb0
+      (by omega) (hnone 752 (by omega))
+  have hrdi : reg st1.data .rdi = fb + BitVec.ofNat 64 744 := by
+    have e : reg st1.data .rdi = (Sym.ptr 0 744).eval ((cJh s).envAt k g st.data) :=
+      hm.regs .rdi _ (leafOk_call_arg hok (c := cbG s) (by simp [cbG]))
+    rw [e]
+    show ((cJh s).envAt k g st.data).base 0 + BitVec.ofInt 64 744 = _
+    rw [Env.base_eq hb0]
+    rfl
+  have hblk : VecHdr.block ⟨g 84, g 82⟩ 16 = jobsW g := rfl
+  have hframe : ∀ t < 16, (m0.dmem.get? (fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t)).isSome ∧
+      ¬σ0.own (fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t) := fun t ht => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    obtain ⟨h1, h2, -⟩ := frame_entry h hS (i := 744 + t) (by omega)
+    exact ⟨h1, h2⟩
+  have hinR : ∀ q, InRange (fb + BitVec.ofNat 64 744) 16 q →
+      ∃ t < 16, q = fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t := fun q hq => by
+    rw [inRange_iff (by rw [hfr 744 (by omega)]; omega)] at hq
+    exact addr_of_range hq.1 hq.2
+  have hstkU : ∀ t < Sr + 8, scratchRet m0 S (rspOf st1.data - BitVec.ofNat 64 Sr + BitVec.ofNat 64 t) :=
+    fun t ht => (callee_stack h hSr hrsp1 (by
+      unfold scratchRet InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, toNat_ofNat_lt (by omega)]
+      exact ht)).1
+  have hdr : GrowOnePreFor 16 rt Sr σ ⟨g 84, g 82⟩ st1.data := by
+    refine ⟨hdf1, callee_rtPre h hSr hrsp1 hk01 hrt1, ?_, h63, ?_, ?_, ?_, ?_⟩
+    · show RawVecAt st1.data.dmem (reg st1.data .rdi) _
+      rw [hrdi]
+      refine ⟨wordAt_of_usizeAt hcapU, ?_⟩
+      rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact wordAt_of_usizeAt hptrU
+    · rw [hblk]
+      intro x hx
+      obtain ⟨-, hnb, hlv⟩ := hB1.2 x (List.mem_append_left _ hx)
+      exact ⟨hlv, hnb.1, hnb.2.1⟩
+    · show Disjoint ((reg st1.data .rdi, 16) :: stackRegion st1.data Sr :: VecHdr.block ⟨g 84, g 82⟩ 16)
+      rw [hblk, hrdi]
+      unfold stackRegion
+      have hst := toNat_sub_ofNat (x := rspOf st1.data) (n := Sr) (by rw [hrsp1, hlf]; omega)
+      rw [hrsp1] at hst ⊢
+      have hapF : ∀ x ∈ jobsW g, Apart x.1 x.2 (fb + BitVec.ofNat 64 744) 16 := fun x hx =>
+        blk_apart hB1 (List.mem_append_left _ hx) (by decide) hframe
+      have hapS : ∀ x ∈ jobsW g, Apart x.1 x.2 (fb - BitVec.ofNat 64 Sr) (Sr + 8) := fun x hx =>
+        blk_apart hB1 (List.mem_append_left _ hx) (by omega) fun t ht => by
+          have := hstkU t ht
+          rw [hrsp1] at this
+          exact stack_entry h this
+      refine ⟨fun r hr => ?_, List.Pairwise.cons (fun r hr => ?_) (List.Pairwise.cons (fun r hr => ?_) ?_)⟩
+      · simp only [List.mem_cons] at hr
+        rcases hr with rfl | rfl | hr
+        · unfold NoWrap; rw [hfr 744 (by omega)]; omega
+        · unfold NoWrap; dsimp only; rw [hst, hlf]; omega
+        · exact hWnw r hr
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · unfold Apart; dsimp only; rw [hfr 744 (by omega), hst, hlf]; omega
+        · exact Or.symm (hapF r hr)
+      · exact Or.symm (hapS r hr)
+      · unfold jobsW
+        split <;> simp
+    · rintro x ⟨r, hr, hin⟩
+      rw [List.mem_singleton] at hr
+      subst hr
+      rw [hrdi] at hin
+      obtain ⟨t, ht, rfl⟩ := hinR x hin
+      exact entry_not_own hrt1 (hframe t ht).1 (hframe t ht).2
+    · intro l hl t ht hin
+      rw [hrdi] at hin
+      obtain ⟨u, hu, he⟩ := hinR _ hin
+      refine (pre_rt h).2.2.2.2.2 l hl t ht ?_
+      rw [he, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact frame_scr h hS (by omega)
+  have he : callEntry ((cJh s).envAt k g st.data) lf.stop = some (Kraken.Labels.label! pairGrowOneLabel) := by
+    rw [hstop]; rfl
+  refine (Balance.At2.callStep (Stp := AtStop) hA hok hl he (hgo σ ⟨g 84, g 82⟩) hdr
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InBlk (jobsW g) q ∨ (st1.data.dmem.get? q).isNone)
+    (H' := Hp σ0 m0) (P' := PN rt S σ0 m0 a s b i) (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
+    fun _ h => h.imp (fun h => ⟨_, h⟩) id
+  obtain ⟨σ', h', hpost, hraw, hcap', -, -, hbl', hby, hlive, hmv, hno, -, hdf2⟩ := hq2
+  dsimp only at hcap' hby hlive hmv hpost hraw hno
+  rw [hrdi] at hraw hno hpost
+  rw [hblk] at hpost hlive hmv
+  have hcap0 : h'.cap ≠ 0 := fun he => by
+    have h1 : h'.cap.toNat = 0 := by rw [he]; rfl
+    rw [h1] at hcap'
+    omega
+  have hblk' : h'.block 16 = [(h'.ptr, 16 * h'.cap.toNat)] := by
+    unfold VecHdr.block
+    simp only [hcap0, ↓reduceIte]
+  rw [hblk'] at hlive hmv hbl'
+  -- the gift: the `RawVecInner` in the frame, or the old block
+  have hGs : ∀ q, (InRange (fb + BitVec.ofNat 64 744) 16 q ∨ ProverAsm.Statement.TranscriptTier.InRegions (jobsW g) q) →
+      InRange (fb + BitVec.ofNat 64 744) 16 q ∨ InBlk (jobsW g) q :=
+    fun q hq => hq.imp_right (inBlk_of_inRegions hWnw)
+  have hcall := rt_call_eff_mix (B := cG s) (g' := (cbG s).ghosts (cJh s) lf.S ((cJh s).envAt k g st.data) st2.data)
+    (p := 8) h hSr hA h0 hrsp1 hk1 hrt1 hpost (Gx := InBlk (jobsW g)) (clim := [(0, 744, 760)])
+    (fun q hq => (hGs q hq).imp_left fun hq => by
+      rw [inRange_iff (by rw [hfr 744 (by omega)]; omega), hfr 744 (by omega)] at hq
+      exact ⟨(0, 744, 760), List.mem_singleton_self _, fb, fsz + 72, hb0, hq.1, by dsimp only; omega⟩)
+    (fun q hq => (blk_byte hB1 hq.left).1)
+    (fun r b' n hr t ht hc => by
+      have := cJh_bytes h hS hA hr t ht
+      exact not_src this.1 this.2.1 (blk_byte hB1 hc.left).1)
+    (fun r b' n hr t ht => by
+      have := cJh_bytes h hS hA hr t ht
+      exact ⟨entry_not_own hrt1 this.1 this.2.1, this.2.2⟩)
+  -- the ghosts after the call
+  set g' := (cbG s).ghosts (cJh s) lf.S ((cJh s).envAt k g st.data) st2.data with hg'
+  have gv : ∀ j, g' j = gC [] [] [(0, 744, 84), (0, 752, 82)] ((cJh s).envAt k g st.data) st2.data j := fun j => by
+    show gC (sigmaOf (cJh s) (cbG s).B lf.S (exOf (cbG s).res (cbG s).resM)) (cbG s).res (cbG s).resM _ _ j = _
+    rw [hσ]
+    rfl
+  have gne : ∀ j, j ≠ 84 → j ≠ 82 → g' j = g j := fun j h1 h2 => by
+    rw [gv]
+    unfold gC
+    simp only [List.find?, beq_false_of_ne h1.symm, beq_false_of_ne h2.symm]
+    exact sv_eval_of (fun _ hq => by cases hq) _
+  have g84 : g' 84 = h'.cap := by
+    rw [gv]
+    show word st2.data.dmem (((cJh s).envAt k g st.data).base 0 + BitVec.ofNat 64 744) = _
+    rw [Env.base_eq hb0, word_of_usizeAt (usizeAt_of_wordAt hraw.1 h'.cap.isLt), BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  have g82 : g' 82 = h'.ptr := by
+    rw [gv]
+    show word st2.data.dmem (((cJh s).envAt k g st.data).base 0 + BitVec.ofNat 64 752) = _
+    rw [Env.base_eq hb0]
+    have := hraw.2
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add] at this
+    rw [word_of_usizeAt (usizeAt_of_wordAt this h'.ptr.isLt), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hnwN : NoWrap h'.ptr (16 * h'.cap.toNat) := (hbl' _ List.mem_cons_self).2.2
+  have hab := bCut_ab (k := k) (B := cG s) h hS rfl rfl rfl (g' := g') (d := st2.data)
+    ((gne 17 (by decide) (by decide)).trans (base17 hA)) ((gne 140 (by decide) (by decide)).trans (bCut_nib hA))
+    fun _ hq => by cases hq
+  refine ⟨hcall, fun q hq => by simp [cbG] at hq,
+    fresh2_none (by show (cG s).rs.length ≤ 8; rw [show (cG s).rs = c0.rs ++ [(140, 16)] from rfl, c0_rs]; decide),
+    hab.1, hab.2, ?_⟩
+  -- the side's facts
+  have hlt : (g 84).toNat < h'.cap.toNat := by rw [hcap']; omega
+  refine PSide.grow h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost (fun q hq => (hGs q hq).imp_left fun hq => by
+      obtain ⟨t, ht, rfl⟩ := hinR q hq
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact frame_scr h hS (by omega))
+    (fun q hq ho => (hGs q hq).resolve_left fun hq' => hno q ⟨_, List.mem_singleton_self _, hq'⟩ ho)
+    (by rw [g84]; exact hcap0) (by rw [g82, g84]; exact (hbl' _ List.mem_cons_self).1)
+    (fun x hx hxW => by rw [hlive]; exact List.mem_append_right _ (mem_foldl_erase hxW hx))
+    (fun t ht => ?_) (fun j hj => gne j (by omega) (by omega)) fun r cs L hB hLk hq => ?_
+  · rw [g82]
+    rw [g84] at ht
+    rcases hmv with he | hH
+    · have hJW : (h'.ptr, 16 * h'.cap.toNat) ∈ jobsW g := by rw [← he]; exact List.mem_singleton_self _
+      unfold NoWrap at hnwN
+      have e := toNat_add_ofNat h'.ptr t (by omega)
+      exact .inr (.inr ⟨_, hJW, show h'.ptr.toNat ≤ _ by omega, show _ < h'.ptr.toNat + 16 * h'.cap.toNat by omega⟩)
+    · obtain ⟨-, -, hH⟩ := hH _ List.mem_cons_self
+      exact (hH t ht).1.imp_right fun h => h.imp_right (inBlk_of_inRegions hWnw)
+  · obtain ⟨hc, hncl, hj, h122', -, hnot⟩ := hq
+    have hJ : JobsAt _ g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
+    have hjn := jobs_end hj (by have := hJ.2.1; omega) h122' h122
+    rw [hjn, List.take_length] at hnot
+    have hlen : (g 84).toNat = (kJobs a r s cs b i).length := by rw [← h84]; exact hJ.1
+    have hJ' : JobsAt st2.data.dmem g' (kJobs a r s cs b i) := by
+      refine ⟨by rw [gne 83 (by decide) (by decide)]; exact hJ.1, by rw [g84]; omega, ?_, fun h0 => ?_⟩
+      · rw [g82]
+        refine pairsAt_move hJ.2.2.1 ?_ (by unfold NoWrap at hnwN ⊢; omega)
+        rw [← hlen]
+        exact hby
+      · rw [g84] at h0
+        exact absurd h0 hcap0
+    refine ⟨⟨hc.1.jobsAt hs (fun n _ h2 _ h4 => gne n h4 h2) (fun x hx => hB.nw x (List.mem_append_right _ hx))
+      hLk hJ', hc.2.1, by rw [gne 96 (by decide) (by decide)]; exact hc.2.2⟩, hncl, hnot, ?_⟩
+    rw [gne 83 (by decide) (by decide), g84, h84]
+    exact hlt
 
 end
 

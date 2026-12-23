@@ -71,6 +71,20 @@ theorem blk_byte (hB : Blocks σ0 m0 σ d L) {p : BitVec 64} (hp : InBlk L p) :
   obtain ⟨j, hj, rfl⟩ := addr_of_range h1 h2
   exact ⟨(hnb.2.2 j hj).1, (hnb.2.2 j hj).2, hnb.1 j hj⟩
 
+/-- **A block of `L` is apart from bytes** that were data memory at the entry and none of the runtime's then. -/
+theorem blk_apart (hB : Blocks σ0 m0 σ d L) {x : BitVec 64 × Nat}
+    (hx : x ∈ L) {q : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hq : ∀ j < n, (m0.dmem.get? (q + BitVec.ofNat 64 j)).isSome ∧ ¬σ0.own (q + BitVec.ofNat 64 j)) :
+    Apart x.1 x.2 q n := by
+  obtain ⟨hxn, ⟨-, -, hsx⟩, -⟩ := hB.2 x hx
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨p, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hxn hn hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  have := (hsx i hi).1
+  rw [hj'] at this
+  exact not_src (hq j hj).1 (hq j hj).2 this
+
 /-- A byte of a block's range, as `InBlk`. -/
 theorem inBlk_of {x : BitVec 64 × Nat} (hx : x ∈ L) (hnw : NoWrap x.1 x.2) {i : Nat} (hi : i < x.2) :
     InBlk L (x.1 + BitVec.ofNat 64 i) := by

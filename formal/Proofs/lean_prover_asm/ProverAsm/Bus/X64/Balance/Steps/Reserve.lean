@@ -14,7 +14,7 @@ the `Vec`'s capacity and buffer are the call's memory results (ghosts 1034, 1035
 replaces the old one as the newest of the blocks (`StateB.regrow`).
 
 The call's gift is the `RawVecInner` in the frame, within the call's ranges `clim` of region 0, and the old buffer,
-which no region of `c1620` covers (`rt_call_eff_mix`, from `CallEff.of_rtpost_mix`).
+which no region of `c1620` covers (`rt_call_eff_mix`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Steps
@@ -28,24 +28,13 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 
 @[expose] public section
 
-/-- A `usize` moved: the bytes of `N` from `b` now at `b'`. -/
-theorem UsizeAt.move {d d' : DataMem} {b b' : BitVec 64} {N o v : Nat}
-    (hby : BytesAt d' b' (NativeRustcX64.bytesOf d b N)) (ho : o + 8 ≤ N) (hu : UsizeAt d (off b o) v) :
-    UsizeAt d' (off b' o) v := by
-  have := usizeAt_of_bytes (d := d') (a := off b' o) (x := BitVec.ofNat 64 v) fun t ht => by
-    have hb := hby (o + t) (by simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]; omega)
-    simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range] at hb
-    rw [off_add_ofNat, hb, ← off_add_ofNat, bytes_of_usizeAt hu t ht]
-    rfl
-  rwa [toNat_ofNat_lt hu.1] at this
-
 /-- The pairs moved: the bytes of `ys`'s pairs at `b` now at `b'`. -/
 theorem PairsAt.move {d d' : DataMem} {b b' : BitVec 64} {ys : List (Nat × Nat)} (h : PairsAt d b ys)
     (hby : BytesAt d' b' (NativeRustcX64.bytesOf d b (16 * ys.length))) (hnw : NoWrap b' (16 * ys.length)) :
     PairsAt d' b' ys := by
   refine ⟨hnw, fun j hj => ?_⟩
   obtain ⟨h1, h2⟩ := h.2 j hj
-  exact ⟨UsizeAt.move hby (by omega) h1, UsizeAt.move hby (by omega) h2⟩
+  exact ⟨UsizeAt.of_bytesOf hby (by omega) h1, UsizeAt.of_bytesOf hby (by omega) h2⟩
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -131,73 +120,13 @@ theorem StateB.regrow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
 
-/-- **A byte of the frame** below the return address and its 8 bytes is on the entry's stack. -/
-theorem frame_scr (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz + 8) :
-    scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  have hfz : fsz = 2464 := rfl
-  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
-  have hlf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
-  unfold scratchRet
-  rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by rw [hlf]; omega), hlf]
-  omega
 
-omit [Kraken.Labels] in
-/-- **A block of `L` is apart from bytes** that were data memory at the entry and none of the runtime's then. -/
-theorem blk_apart {d : MachineData} {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) {x : BitVec 64 × Nat}
-    (hx : x ∈ L) {q : BitVec 64} {n : Nat} (hn : 0 < n)
-    (hq : ∀ j < n, (m0.dmem.get? (q + BitVec.ofNat 64 j)).isSome ∧ ¬σ0.own (q + BitVec.ofNat 64 j)) :
-    Apart x.1 x.2 q n := by
-  obtain ⟨hxn, ⟨-, -, hsx⟩, -⟩ := hB.2 x hx
-  refine Classical.byContradiction fun hap => ?_
-  obtain ⟨p, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hxn hn hap
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
-  have := (hsx i hi).1
-  rw [hj'] at this
-  exact not_src (hq j hj).1 (hq j hj).2 this
 
 end
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
-
-/-- **A call into the runtime from a cut whose gift is partly outside the cut's regions**, entered at the frame's
-base with `Sr` bytes of stack: its effect, when the gift `G` lies in the call's ranges `clim` or in `Gx`, whose bytes
-were the runtime's at the entry or not data memory and are none of the cut's regions'. -/
-theorem rt_call_eff_mix (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st)
-    (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
-    (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
-    {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data) {G Gx : BitVec 64 → Prop} {d2 : MachineData}
-    (hpost : RtPost rt Sr σ σ' G st1.data d2) {clim : List (Nat × Nat × Nat)}
-    (hG : ∀ p, G p → InLim (c.envAt k g st.data) clim p ∨ Gx p) (hGx : ∀ p, Gx p → σ0.own p ∨ Unm m0 p)
-    (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬Gx (b + BitVec.ofNat 64 i))
-    (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) ∧ (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)))
-    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (c.envAt k g st.data) (Out σ0 S pool wp T sc a m0) m0 B g' p clim
-      (fun q => σ.own q ∨ scratch st1.data Sr q ∨ Gx q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 := by
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  refine CallEff.of_rtpost_mix hpost hk0 (fun q hq => (hrt.2.2 q hq).imp_left .inl)
-    (fun q hq => .inl (callee_out h hSr hd hq)) hG (fun q hq => (hGx q hq).imp_left .inl)
-    (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi hc => ?_
-  obtain ⟨hno, hst⟩ := hreg r b n hr i hi
-  rcases hc with hc | hc | hc
-  · exact hno hc
-  · obtain ⟨hs, hlt⟩ := scratch_below h hSr hd hc
-    rcases hst with rfl | hst
-    · rw [region0 hA h0, Option.some.injEq, Prod.mk.injEq] at hr
-      obtain ⟨rfl, rfl⟩ := hr
-      obtain ⟨hS0, hS1⟩ := stack_facts h
-      have hfz : fsz = 2464 := rfl
-      rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hlt
-      omega
-    · exact hst hs
-  · exact hGr r b n hr i hi hc
 
 /-- The call at 1620: `do_reserve_and_handle`, the `Vec`'s capacity and buffer its memory results. -/
 def cb1620 : CallB :=
