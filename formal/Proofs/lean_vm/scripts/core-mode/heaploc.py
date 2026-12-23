@@ -107,6 +107,9 @@ HEAPC.update({k: 'a top-level dispatch whose arms return values' for k in fnrule
 # (leanPCS's queries of a level: a pointer run witnessed empty whose bounds are no constants)
 HEAPC.update({k: "an empty pointer run of bounds that are no constants (`ptrROk`'s `empty`)"
               for k in fnrules.names('pcs_queries')})
+# (leanPCS's levels, its final level and its opening: split on a selector, each arm from its condition)
+HEAPC.update({k: "a split whose arms start on their conditions (`HCert.rooted`): `okSplit` starts them on none"
+              for f in ('pcs_level', 'pcs_final', 'pcs_open') for k in fnrules.names(f)})
 
 # (leanPCS's glued part: its dispatch's arms write a block of inverses that a later call reads below a loaded count; an
 # arm solved at its root bounds the count by the arm's constant, a residual the unsplit certificate does not hold)
