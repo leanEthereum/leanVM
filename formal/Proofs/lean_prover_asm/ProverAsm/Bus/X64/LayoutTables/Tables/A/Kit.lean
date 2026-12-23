@@ -563,9 +563,9 @@ theorem a_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
 
 /-! ## An edge -/
 
-/-- **An edge from a cut `A` of A to a cut `B` that keeps `A`'s first `p` regions**: G's `g_edge` over A's
-records. -/
-theorem a_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
+/-- **An edge from a cut `A` of A to a cut `B` that keeps `A`'s first `p` regions**, `B`'s ghosts the edge's
+(`gOf σ`): G's `g_edge` over A's records. -/
+theorem a_edgeS {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {r : ARecs} {pad : List (BitVec 64 × Nat)}
     (hF : AFacts rt σ0 m0 r pad g st.data)
@@ -574,19 +574,16 @@ theorem a_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hcv : (A.dirty ++ lim).all (coveredP σ [] A B 10) = true)
-    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data)
-    (hg : gOf σ (A.envAt k g st.data) = g := by exact funext fun _ => rfl) : AtT k S σ0 m0 B P g st' := by
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (gOf σ (A.envAt k g st.data)) st'.data) :
+    AtT k S σ0 m0 B P (gOf σ (A.envAt k g st.data)) st' := by
   have hnew : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
       σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i) := by
     obtain ⟨-, -, σ, s, -, -, hnb, hat⟩ := hF
     intro j hj b sz hb i hi
     exact (newBlk_byte (S := S) hnb (hbl s hat j hj b sz hb i hi)).1
-  have h := hA.next hm hpc hok (fresh2_none hBl)
-    (by rw [hBal]; exact fun q hq => by cases hq) (by rw [hg]; exact hbd) (fun a h => ?_) (H' := Hp σ0 m0) (P' := P)
-    (by rw [hg]; exact hP)
-  · rw [hg] at h
-    exact h
+  refine hA.next hm hpc hok (fresh2_none hBl)
+    (by rw [hBal]; exact fun q hq => by cases hq) hbd (fun a h => ?_) (H' := Hp σ0 m0) (P' := P) hP
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
   · have hcq := List.all_eq_true.mp hcv q hq
     simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at hcq
@@ -603,7 +600,21 @@ theorem a_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
     · exact .inl (covered_spec (fun _ _ => rfl) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
   · exact .inr h
 
-
+/-- **An edge from a cut `A` of A to a cut `B` that keeps `A`'s first `p` regions** and the ghosts: `a_edgeS`. -/
+theorem a_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 A P0 g st) {r : ARecs} {pad : List (BitVec 64 × Nat)}
+    (hF : AFacts rt σ0 m0 r pad g st.data)
+    (hbl : ∀ s, AAt r st.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
+      ∀ i < sz, InRegions (pad ++ s.blocks r) (b + BitVec.ofNat 64 i))
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hcv : (A.dirty ++ lim).all (coveredP σ [] A B 10) = true)
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data)
+    (hg : gOf σ (A.envAt k g st.data) = g := by exact funext fun _ => rfl) : AtT k S σ0 m0 B P g st' := by
+  have h := a_edgeS hBl hBal hA hF hbl hm hpc hok hcv (by rw [hg]; exact hbd) (P := P) (by rw [hg]; exact hP)
+  rwa [hg] at h
 
 end
 
