@@ -16,7 +16,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (BufAt stackOf TableAt tableRegions)
 open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack hashManyTables chunk
   spongeFrom leafImage)
@@ -135,7 +135,7 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eL_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
-  have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := rsp_sub (by omega)
+  have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cL) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc)

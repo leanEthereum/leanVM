@@ -9,14 +9,25 @@ public import ProverAsm.Contract.Commit.MerkleSinkSim
 # `commit_keeping`'s windows: the builder's state `J`
 
 The fragment's loop takes the Merkle builder's state after `i` windows as a relation `J os i σ lines d`
-(`JRel`), indexed by the other blocks `os` (the window's buffer, the table's). `JInst` is the instance:
+(`JRel`), indexed by the other blocks `os` (the window's buffer, the table's). `JInst … pin` is the instance at
+the blocks `pin` (`JPins`): the builder's buffers, the table's and the window's, which `malloc` hands out before
+the windows. `J` pins them because the Merkle sink's job is fixed across the windows and reads them: its
+invariant the builder's nodes and counters, its `Arena` the start's changeable memory but the builder's and the
+table's blocks, and its model places the flags' block in the window's buffer.
 
+The flags' placement. `TransformPre` keeps the job's bytes (`Jb`) off the window's words, which are the whole
+buffer (`8 · winWords` bytes, `a.w` the buffer). So the model's flags lie inside that range, and `Jb` holds the
+builder's flags' pointer word, not the flag bytes: the flags' block is a block the claims allocate (`B` of
+`SinkAdmissible`'s `UpToBlocks` and `ConfinedB`), which the job's heap `H` lists, not a byte of `Jb`. `J` pins
+only the buffer's address (`pin.buf`), not its bytes.
+
+- `os` is `pin.os m0`, and the builder's buffers are `pin.np`, `pin.up`, `pin.ups`.
 - `JRt`: the runtime's part. The live blocks apart from the runtime's memory and each other and mapped
   (`LiveApart`), memory mapped since the start, and the runtime owning only what it could change at the start
   (`RtMem` of the start's runtime and scratch lines).
 - `BlocksOk`: the builder's regions but its slot (its buffers and, once allocated, its flags) pairwise apart,
   each live, new since the start or a start line, made of what the runtime could change at the start, off the
-  scratches' lines, none of `os`.
+  scratches' lines, apart byte by byte from each block of `os`.
 - the builder at `1344(%rsp)` (`BuilderAt`), its flags (`FlagsAt`), and the model's part `Model i st done d`,
   a parameter that reads only the builder's slot and regions (`ModelFrame`).
 
@@ -122,12 +133,22 @@ def JRt (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ : RtSt
     ∀ i < T, ∀ a, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 a → RtMem σ0 T sc.lines m0.dmem a
 
 /-- **The builder's blocks** `rs`: pairwise apart; each of a byte or more live, new since the start or a start
-line, made of what the runtime could change at the start, off the scratches' lines and none of `os`. -/
+line, made of what the runtime could change at the start, off the scratches' lines and apart from each block of
+`os` of a byte or more. -/
 def BlocksOk (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (os : List (BitVec 64 × Nat))
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
   rs.Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) ∧
     ∀ r ∈ rs, 0 < r.2 → r ∈ σ.live ∧ (r ∉ σ0.live ∨ r ∈ sc.blocks T) ∧
-      (∀ a, InRange r.1 r.2 a → RtMem σ0 T sc.lines m0.dmem a) ∧ OffLines T lines r ∧ r ∉ os
+      (∀ a, InRange r.1 r.2 a → RtMem σ0 T sc.lines m0.dmem a) ∧ OffLines T lines r ∧
+      ∀ o ∈ os, 0 < o.2 → Apart r.1 r.2 o.1 o.2
+
+omit [Kraken.Labels] in
+/-- A block of a byte or more apart from each block of `os` is none of them. -/
+theorem not_mem_of_apart {r : BitVec 64 × Nat} {os : List (BitVec 64 × Nat)} (h0 : 0 < r.2)
+    (h : ∀ o ∈ os, 0 < o.2 → Apart r.1 r.2 o.1 o.2) : r ∉ os := fun hr => by
+  have := h r hr h0
+  unfold Apart at this
+  omega
 
 /-- **The model's part reads only the builder**: it holds of a memory that agrees on the builder's slot and
 regions and keeps the mapped memory. -/
@@ -135,14 +156,15 @@ def ModelFrame (Model : Nat → Builder → (Nat → Bool) → DataMem → Prop)
   ∀ i st done (p np up : BitVec 64) ups fp (d d' : DataMem), Model i st done d → Kept d d' →
     (∀ a, InRegions (builderRegions p np up ups fp st) a → d'.get? a = d.get? a) → Model i st done d'
 
-/-- **`commit_keeping`'s `J`**: after `i` windows, the runtime's part (`JRt`); the builder at `1344(%rsp)` in a
-state `st` with its flags `done`, its regions but its slot the builder's blocks (`BlocksOk`), and the model's
-part. -/
+/-- **`commit_keeping`'s `J` at the blocks `pin`**: after `i` windows, the other blocks `pin`'s, not
+wrapping around, the runtime's part (`JRt`); the builder at `1344(%rsp)` over `pin`'s buffers in a state
+`st` with its flags `done`, its regions but its slot the builder's blocks (`BlocksOk`), and the model's part. -/
 def JInst (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (Model : Nat → Builder → (Nat → Bool) → DataMem → Prop) : JRel :=
-  fun os i σ lines d => JRt σ0 T sc m0 σ lines d ∧
-    ∃ st np up ups fp done, BuilderAt d.dmem (frameAt m0 1344) lanes st np up ups fp ∧
-      FlagsAt d.dmem st fp done ∧ BlocksOk σ0 T sc m0 os σ lines (builderRegions (frameAt m0 1344) np up ups fp st).tail ∧
+    (Model : Nat → Builder → (Nat → Bool) → DataMem → Prop) (pin : JPins) : JRel :=
+  fun os i σ lines d => os = pin.os m0 ∧ (∀ o ∈ os, 0 < o.2 → NoWrap o.1 o.2) ∧ JRt σ0 T sc m0 σ lines d ∧
+    ∃ st fp done, BuilderAt d.dmem (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp ∧
+      FlagsAt d.dmem st fp done ∧
+      BlocksOk σ0 T sc m0 os σ lines (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail ∧
       Model i st done d.dmem
 
 omit [Kraken.Labels] in
@@ -172,7 +194,7 @@ theorem pos_of_inRange {b : BitVec 64} {n : Nat} {a : BitVec 64} (h : InRange b 
   Nat.lt_of_le_of_lt (Nat.zero_le _) h
 
 variable {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
-  {Model : Nat → Builder → (Nat → Bool) → DataMem → Prop}
+  {Model : Nat → Builder → (Nat → Bool) → DataMem → Prop} {pin : JPins}
 
 omit [Kraken.Labels] in
 /-- **The builder's part of `J` in a memory that agrees on its slot and regions**, its flags' block not wrapping
@@ -206,15 +228,15 @@ theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk 
 omit [Kraken.Labels] in
 /-- **`J` reads no protected byte but the builder's slot** (`JFrame`). -/
 theorem jFrame (hM : ModelFrame Model) :
-    JFrame σ0 T sc m0 (JInst σ0 T sc lanes m0 Model) := by
-  intro os i σ lines d d' ⟨⟨hla, hk0, hown, hlines⟩, st, np, up, ups, fp, done, hB, hF, hO, hMd⟩ hk hs
-  have ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) np up ups fp st) a →
+    JFrame σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
+  intro os i σ lines d d' ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF, hO, hMd⟩ hk hs
+  have ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st) a →
       d'.dmem.get? a = d.dmem.get? a := fun a hin => by
     rcases inRegions_builder hin with hsl | ⟨r, hr, hra⟩
     · exact hs a fun h => h.2 hsl
     · exact hs a fun h => rtMem_not_prot ((hO.2 r hr (pos_of_inRange hra)).2.2.1 a hra) h.1
   obtain ⟨hB', hF', hM'⟩ := builder_congr hM hB hF hMd hk (flags_noWrap hla hO) ha
-  exact ⟨⟨LiveApart.kept hla hk, fun a h => hk a (hk0 a h), hown, hlines⟩, st, np, up, ups, fp, done, hB', hF', hO, hM'⟩
+  exact ⟨hos, hnwo, ⟨LiveApart.kept hla hk, fun a h => hk a (hk0 a h), hown, hlines⟩, st, fp, done, hB', hF', hO, hM'⟩
 
 omit [Kraken.Labels] in
 /-- No byte is in two live blocks. -/
@@ -230,8 +252,8 @@ writes miss the builder's slot (protected) and its blocks (live, apart from the 
 blocks stay live. -/
 theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame Model)
     (hslot : ∀ a, InRange (frameAt m0 1344) 328 a → Prot σ0 T sc m0 a) :
-    JFree rt Sr σ0 T sc m0 (JInst σ0 T sc lanes m0 Model) := by
-  intro os i σ σ' lines d d' bb G ⟨⟨hla, hk0, hown, hlines⟩, st, np, up, ups, fp, done, hB, hF, hO, hMd⟩ hbb hfb hG
+    JFree rt Sr σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
+  intro os i σ σ' lines d d' bb G ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF, hO, hMd⟩ hbb hfb hG
     hsc hpost hkeep
   obtain ⟨hsv, -, hla', hs, hown', -⟩ := hpost
   have hk : Kept d.dmem d'.dmem := hsv.2
@@ -246,7 +268,7 @@ theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame Model)
       rw [h] at this; exact absurd this (by decide)
   have hgift : ∀ a, G a → RtMem σ0 T sc.lines m0.dmem a := fun a hg =>
     (hfb.byte (hG a hg)).elim (fun h => .inl h) fun h => .inr (.inl h)
-  have ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) np up ups fp st) a →
+  have ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st) a →
       d'.dmem.get? a = d.dmem.get? a := fun a hin => by
     refine hs a fun hw => ?_
     rcases inRegions_builder hin with hsl | ⟨r, hr, hra⟩
@@ -261,20 +283,20 @@ theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame Model)
       · obtain ⟨k, hk', rfl⟩ := Fragment.off_of_inRange (hla.2.2 r hrl).2.1 hra
         exact hla.1 r hrl k hk' ho
       · exact rtMem_not_prot (hrm a hra) (hsc a hw).1
-      · exact live_apart_byte hla hrl hfb.1 (fun e => hro (e ▸ hbb)) hra (hG a hg)
+      · exact live_apart_byte hla hrl hfb.1 (fun e => not_mem_of_apart (pos_of_inRange hra) hro (e ▸ hbb)) hra (hG a hg)
       · obtain ⟨k, hk', rfl⟩ := Fragment.off_of_inRange (hla.2.2 r hrl).2.1 hra
         have := (hla.2.2 r hrl).1 k hk'
         rw [Option.isNone_iff_eq_none] at hu
         rw [hu] at this; exact absurd this (by decide)
   obtain ⟨hB', hF', hM'⟩ := builder_congr hM hB hF hMd hk (flags_noWrap hla hO) ha
-  refine ⟨⟨hla', fun a h => hk a (hk0 a h), fun a ho => ?_, hlines⟩, st, np, up, ups, fp, done, hB', hF',
+  refine ⟨hos, hnwo, ⟨hla', fun a h => hk a (hk0 a h), fun a ho => ?_, hlines⟩, st, fp, done, hB', hF',
     ⟨hO.1, fun r hr h0 => ?_⟩, hM'⟩
   · rcases hown' a ho with h | h | h
     · exact hown a h
     · exact hmap a h
     · exact hgift a h
   · obtain ⟨hrl, h1, h2, h3, h4⟩ := hO.2 r hr h0
-    exact ⟨hkeep r hrl fun e => h4 (e ▸ hbb), h1, h2, h3, h4⟩
+    exact ⟨hkeep r hrl fun e => not_mem_of_apart h0 h4 (e ▸ hbb), h1, h2, h3, h4⟩
 
 omit [Kraken.Labels] in
 /-- A byte of the start lines' blocks (`Scratches.blocks`) is one of a start line's. -/
@@ -284,19 +306,17 @@ theorem line_of_blocks {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions
   obtain ⟨i, hi, rfl⟩ : ∃ i < T, lineBlock (sc.lines i) = r := by simpa [Scratches.blocks] using hr
   exact ⟨i, hi, ha⟩
 
-/-- **`J` before the first window** (`JStart`): `new`'s builder (`builder0`, its flags not allocated, no block
-done), its buffers handed out along the fragment and none of the other blocks, the model's part at the new
-builder. -/
+/-- **`J` before the first window** (`JStart`), at the blocks `pin` with the model's part `Mf pin`: `new`'s
+builder (`builder0`, its flags not allocated, no block done), its buffers handed out along the fragment and
+apart from the other blocks, the model's part at the new builder. -/
 theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
-    (hM0 : ∀ d, Model 0 (builder0 lanes m0) (fun _ => false) d) :
-    ∀ os σ (d : MachineData) np up ups, DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d →
-      Kept m0.dmem d.dmem → BuilderKe σ0 lanes m0 np up ups σ d →
-      (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → OffLines T sc.lines r) →
-      (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) → JInst σ0 T sc lanes m0 Model os 0 σ sc.lines d := by
-  intro os σ d np up ups hD hk ⟨hB, hfr, hpw⟩ hoff hos
-  refine ⟨⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
-    builder0 lanes m0, np, up, ups, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
-    hM0 _⟩
+    {Mf : JPins → Nat → Builder → (Nat → Bool) → DataMem → Prop}
+    (hM0 : ∀ pin d, Mf pin 0 (builder0 lanes m0) (fun _ => false) d) :
+    JStart rt σ0 T pool wp cell lanes sc m0 fun pin => JInst σ0 T sc lanes m0 (Mf pin) pin := by
+  intro pin σ d hD hk ⟨hB, hfr, hpw⟩ hoff hos hnwo
+  refine ⟨rfl, hnwo, ⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
+    builder0 lanes m0, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
+    hM0 _ _⟩
   · rcases hD.2.2.2.2.2.2 a ho with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
@@ -314,10 +334,11 @@ theorem jFinish {msg : List K}
       ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
         t.node j i = treeNode (codeLogOf m0)
           (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) :
-    JFinish σ0 T sc lanes m0 msg (JInst σ0 T sc lanes m0 Model) := by
-  rintro os b σ lines d hb ⟨-, st, np, up, ups, fp, done, hB, hF, hO, hMd⟩
+    JFinish σ0 T sc lanes m0 msg (JInst σ0 T sc lanes m0 Model pin) := by
+  rintro os b σ lines d hb ⟨-, -, -, st, fp, done, hB, hF, hO, hMd⟩
   obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st done d.dmem hb hMd
-  exact ⟨st, np, up, ups, fp, done, t, hB, hF, hft, hn, hc, hnode, hO.1, hO.2⟩
+  exact ⟨st, pin.np, pin.up, pin.ups, fp, done, t, hB, hF, hft, hn, hc, hnode, hO.1, fun r hr h0 =>
+    let ⟨h1, h2, h3, h4, h5⟩ := hO.2 r hr h0; ⟨h1, h2, h3, h4, not_mem_of_apart h0 h5⟩⟩
 
 #guard_axioms jFrame
 #guard_axioms jFinish

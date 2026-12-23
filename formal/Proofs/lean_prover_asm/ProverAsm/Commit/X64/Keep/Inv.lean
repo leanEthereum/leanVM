@@ -388,7 +388,7 @@ theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {
   · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) hq
   · exact mapped_at hw0.1 hq
   · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool).1 hq
-  · exact mapped_at (htls i hi).1.2.2.2.2.2.2.2.2 hq
+  · exact mapped_at (htls i hi).1.2.2.2.2.2.2.2.2.1 hq
 
 /-- A byte of a frame slot the fragment writes is a frame byte. -/
 theorem slotW_frag {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -442,7 +442,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · rcases ho with ho | hu
     · rcases hq0 with hc | ⟨i, hi, hc⟩
       · exact (hF.reads hc).2.1 ho
-      · exact (hPR.2.2.2 i hi).2.2.2 a hc ho
+      · exact ((hPR.2.2.2 i hi).2.2.2 a hc).1 ho
     · have := poolReads_mapped hPR hq0
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this

@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.Finish
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle LeanVM.Protocol.KeccakHash
-open ProverAsm.Bus.X64.Coarsen (rsp_sub UsizeAt.of_eq bytes_of_usizeAt)
+open ProverAsm.Bus.X64 (UsizeAt.of_eq bytes_of_usizeAt)
 
 set_option Elab.async false
 

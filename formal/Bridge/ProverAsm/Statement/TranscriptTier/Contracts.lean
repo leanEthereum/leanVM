@@ -15,7 +15,8 @@ verifier's sponge (`Spec/Verifier/Transcript.lean`) after the step the model tak
 `ProverState.intoProof`):
 
 - `duplex(out, fs)` (RDI, RSI): the permutation of the waiting scalars, the challenge at `out`
-  (`DuplexSpec`). `keccak_f` is inlined: no callee.
+  (`DuplexSpec`); on any lanes, as `FiatShamirState::new` calls it (`DuplexRawSpec`). `keccak_f` is
+  inlined: no callee.
 - `observe(fs, &x)` (RDI, RSI): `observed` (`ObserveSpec`). Calls `duplex`.
 - `ProverState::add_scalar(ps, &x)` (RDI, RSI): observe, then the scalar's 24 bytes appended to the
   proof (`AddScalarSpec`). Calls `duplex` and `do_reserve_and_handle` (`ReserveSpec`).
@@ -99,6 +100,44 @@ def DuplexPost (sponge : Sponge) (m m' : MachineData) : Prop :=
 /-- **`duplex`'s contract.** -/
 def DuplexSpec [Host] : Prop :=
   ∀ sponge, Spec (Kraken.label! duplexSym) (DuplexPre sponge) (DuplexPost sponge)
+
+/-! ### `duplex` on raw lanes
+
+`FiatShamirState::new`, inlined at its callers, writes the IV and the public input into the lanes
+and calls `duplex` on a state no sponge's `StateBytes` describes: the rate holds the seed, not
+waiting scalars. `DuplexRawSpec` is `duplex`'s contract on such a state: the 240 bytes are a ground's
+bytes, any 25 lanes and any count (`RawFsAt`), and `duplex` permutes the lanes as they are.
+`DuplexSpec` is its case `lanes := duplexInput sponge`, `n := sponge.pending.length`. -/
+
+/-- The 240 bytes at `a` are a `FiatShamirState` with the ground `ground`, the lanes `lanes` and the
+count `n`, in `StateBytes`'s layout, whatever the lanes. -/
+def RawFsAt (d : DataMem) (a : BitVec 64) (ground : Option E) (lanes : KeccakState) (n : Nat) : Prop :=
+  ∃ spare : List UInt8, spare.length = scalarSize ∧
+    BytesAt d a (groundBytes ground spare ++ lanesBytes lanes ++ wordBytes n.toUInt64)
+
+/-- `duplex(out, fs)`'s precondition on raw lanes: as `DuplexPre`, the state at RSI `RawFsAt`. -/
+def DuplexRawPre [Kraken.Labels] (ground : Option E) (lanes : KeccakState) (n : Nat)
+    (m : MachineData) : Prop :=
+  let out := reg m .rdi; let fs := reg m .rsi
+  m.df = false ∧ StackOk m duplexStack ∧ RcAt m.dmem ∧ RawFsAt m.dmem fs ground lanes n ∧
+    Mapped m.dmem out scalarSize ∧
+    Disjoint [stackRegion m duplexStack, (rcAddr, rcSize), (fs, stateSize), (out, scalarSize)]
+
+/-- `duplex`'s postcondition on raw lanes: the challenge of the permutation of `lanes` at `out`, the
+state at `fs` the sponge of that permutation with nothing waiting and the ground kept, memory
+changed only there and on the scratch stack. -/
+def DuplexRawPost (ground : Option E) (lanes : KeccakState) (m m' : MachineData) : Prop :=
+  let out := reg m .rdi; let fs := reg m .rsi
+  BytesAt m'.dmem out (challengeOf (keccakF1600 lanes)).toBytes ∧
+    FsAt m'.dmem fs { state := keccakF1600 lanes, pending := [], ground := ground } ∧
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ InRange fs stateSize p ∨ InRange out scalarSize p ∨ scratch m duplexStack p) ∧
+    Saved m m' ∧ m'.df = false
+
+/-- **`duplex`'s contract on raw lanes.** -/
+def DuplexRawSpec [Host] : Prop :=
+  ∀ ground lanes n,
+    Spec (Kraken.label! duplexSym) (DuplexRawPre ground lanes n) (DuplexRawPost ground lanes)
 
 /-! ## `observe` -/
 
@@ -241,6 +280,10 @@ def IntoProofSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `duplex`'s code, on a host that `placed` holds of, meets its contract. -/
 def DuplexCorrect (placed : ∀ [Host], Prop) : Prop :=
   ∀ [Host] (_hPlaced : placed), DuplexSpec
+
+/-- `duplex`'s code, on a host that `placed` holds of, meets its contract on raw lanes. -/
+def DuplexRawCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed), DuplexRawSpec
 
 /-- `observe`'s ingested code, placed, meets its contract given `duplex`'s. -/
 def ObserveCorrect : Prop :=

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Coarsen.Head2
-public import ProverAsm.Runtime.X64.GotSlots
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Coarsen.Cuts
@@ -15,6 +14,8 @@ after its runs (`t`); else `do_reserve_and_handle` (`RawVec.ReserveSpecFor`), wh
 -/
 
 namespace ProverAsm.Bus.X64.Coarsen
+
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
@@ -37,30 +38,6 @@ def σE2 : List (Nat × Sym) := [(20, .ptr 2 16)]
 def σT : List (Nat × Sym) :=
   [(20, .ptr 2 16), (28, ceil2), (29, floor2), (32, .bin .add .W64 (.var 25) (.bin .shl .W64 (.var 26) (.lit 4)))]
 def σR : List (Nat × Sym) := [(20, .ptr 2 16), (28, ceil2), (29, floor2)]
-
-/-- A part of a block the runtime handed out. -/
-theorem NewBlk.sub {σ0 σ : RtState} {m0 d : MachineData} {b : BitVec 64} {n o n' : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
-    NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
-  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
-
-/-- A byte of a word, as a digit in base `256`. -/
-private theorem byteOf_ofNat {v : Nat} (hv : v < 2 ^ 64) (i : Nat) :
-    byteOf (BitVec.ofNat 64 v) i = UInt8.ofNat (v / 256 ^ i) := by
-  unfold byteOf
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv, Nat.pow_mul]
-
-/-- A `usize` is the 8-byte word of its value. -/
-private theorem wordAt_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
-    WordAt d a 8 n :=
-  wordAt_of_digits h.1 fun i hi => by rw [bytes_of_usizeAt h i hi, byteOf_ofNat h.1]
-
-/-- An 8-byte word below `2^64` is a `usize`. -/
-private theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d a 8 n)
-    (hn : n < 2 ^ 64) : UsizeAt d a n := by
-  have := usizeAt_of_bytes (d := d) (a := a) (x := BitVec.ofNat 64 n) fun i hi => by
-    rw [WordAt.get? h hi, byteOf_ofNat hn]
-  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
@@ -121,8 +98,7 @@ theorem l2_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat �
     rw [ult64, hceil, hfloor]
 
 /-- **The second loop's run**: back to the head, the slot, or `do_reserve_and_handle`. -/
-theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr)
-    (hSr : Sr + 96 ≤ S)
+theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 ones) g st) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -134,7 +110,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         jOf m0 g' = jOf m0 g + 1) ∨ AtStop st') st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   obtain ⟨hdf, j, hj, hpos, hv⟩ := hA.p
   obtain ⟨hg20, hceil, hfloor, htest⟩ := l2_facts hpre hS hA hj hpos
   have hstep := coarsen_take_succ ones hj
@@ -156,7 +132,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         .inr)
       ⟨(df_leaf hm).trans hdf, j + 1, hj, ⟨hpos.1, hg20⟩, ?_⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)
     have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
-      (fun _ _ _ _ h => (not_inLim_nil h).elim) fun a ha => (not_inLim_nil ha).elim
+      fun a ha => (not_inLim_nil ha).elim
     have hout : outOf ones (j + 1) = outOf ones j := by
       show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = ProverAsm.Model.Gkr.coarsen (ones.take j) 1
       rw [hstep]; simp [hlt]
@@ -174,7 +150,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64, envAt_vars] using this
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
-      (fun _ _ _ _ h => (not_inLim_nil h).elim) fun a ha => (not_inLim_nil ha).elim
+      fun a ha => (not_inLim_nil ha).elim
     obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv'
     have hlt26 : (g 26).toNat < (g 27).toNat := by
       have : (g 26).toNat ≠ (g 27).toNat := fun h => hne (BitVec.eq_of_toNat_eq h)
@@ -216,7 +192,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 96)]) (by decide +kernel)
-    have hv1 := hv.frame hpre hso1 hk1 (got_not_fr hpre hS hA rfl rfl (by decide)) fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
+    have hv1 := hv.frame hpre hso1 hk1 fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
     obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv1
     have hb0 : (l2.envAt k g st.data).regions[0]? = some (g 17, 104) := rfl
     have hg17 : (g 17).toNat = (rspOf m0).toNat - 96 := by rw [h17, h96]
@@ -248,7 +224,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         unfold scratch at hs
         rw [hrsp] at hs
         have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat =
-            (rspOf m0).toNat - 96 - Sr := by rw [rsp_sub (by omega), h96]
+            (rspOf m0).toNat - 96 - Sr := by rw [toNat_sub_ofNat (by omega), h96]
         rw [inRange_iff (by omega), h3] at hs
         omega
       · exact ⟨hx.1, hx.2.1, fun hs => hx.2.2 (callee_stack hpre hSr hrsp (hscr hs)).1⟩
@@ -275,7 +251,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         · exact ho h
         · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
     have e1 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 96 - Sr := by
-      rw [rsp_sub (by rw [h96]; omega), h96]
+      rw [toNat_sub_ofNat (by rw [h96]; omega), h96]
     have aR : Apart (g 25) (16 * (g 27).toNat) (g 17 + BitVec.ofNat 64 16) 16 :=
       hapS (by decide) fun i hi => frame_stack hpre hS
         (by rw [toNat_add_ofNat _ _ (by rw [hrdin]; omega), hrdin]; omega)
@@ -327,9 +303,9 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         simp only at hin
         rw [hrdi, inRange_iff (by rw [hrdin]; omega), hrdin] at hin
         exact frame_not_own hpre hS hrt (by omega) (by omega)
-      · intro l hl' i hi hin
+      · intro l hl i hi hin
         rw [hrdi, inRange_iff (by rw [hrdin]; omega), hrdin] at hin
-        exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS (by omega) (by omega))
+        exact (got_mine hpre hl hi).1.2.2 (frame_stack hpre hS (by omega) (by omega))
     have hG : (fun x => InRange (reg st1.data .rdi) 16 x ∨
         ProverAsm.Statement.TranscriptTier.InRegions (VecHdr.block ⟨g 27, g 25⟩ 16) x) =
         fun x => InRange (g 17 + BitVec.ofNat 64 16) 16 x ∨ InRange (g 25) (16 * (g 27).toNat) x := by
@@ -367,7 +343,8 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
     have hmem' : (h'.ptr, 16 * h'.cap.toNat) ∈ σ'.live := (hbl' _ (List.mem_singleton_self _)).1
     have hp0' : h'.ptr ≠ 0 := (hpost.2.2.1.2.2 _ hmem').2.2.1
     have hH : Handed Sr σ σ' (ProverAsm.Statement.TranscriptTier.InRegions [(g 25, 16 * (g 27).toNat)])
-        st1.data st2.data h'.ptr (16 * h'.cap.toNat) := by
+        st1.data st2.data h'.ptr
+        (16 * h'.cap.toNat) := by
       rcases hmv with he | hH
       · have := congrArg (fun l => (l.head?.map Prod.snd)) he
         simp only [List.head?_cons, Option.map_some, Option.some.injEq] at this
@@ -376,11 +353,11 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       · exact hH _ (List.mem_singleton_self _)
     have hblk : ∀ {x : BitVec 64}, InRange (g 25) (16 * (g 27).toNat) x →
         ∃ i < 16 * (g 27).toNat, x = g 25 + BitVec.ofNat 64 i := fun {x} hx => by
-      unfold NoWrap at hnwB
-      rw [inRange_iff hnwB] at hx
+      have hnw := hnb.2.1
+      unfold NoWrap at hnw
+      rw [inRange_iff hnw] at hx
       exact addr_of_range hx.1 hx.2
-    have hreg1 : ∀ {x : BitVec 64},
-        ProverAsm.Statement.TranscriptTier.InRegions [(g 25, 16 * (g 27).toNat)] x →
+    have hreg1 : ∀ {x : BitVec 64}, ProverAsm.Statement.TranscriptTier.InRegions [(g 25, 16 * (g 27).toNat)] x →
         InRange (g 25) (16 * (g 27).toNat) x := fun {x} h => by
       obtain ⟨r, hr, hx⟩ := h
       rw [List.mem_singleton] at hr
@@ -405,7 +382,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       · exact .inr (.inl (.inr (.inr (.inr h))))
     · -- the callee's footprint is outer memory or was not data memory
       rcases h with h | h | h | h
-      · exact (hrt.2.2.2 a h).elim (fun h => .inl (.inl h)) .inr
+      · exact (hrt.2.2 a h).elim (fun h => .inl (.inl h)) .inr
       · exact .inl (callee_out hpre hSr hrsp h)
       · obtain ⟨i, hi, rfl⟩ := hblk h
         exact (hnb.2.2 i hi).1.elim (fun h => .inl (.inl h)) .inr
@@ -419,7 +396,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
           omega
         · exact .inr (hmine i hi))
       rcases h with h | h | h | h
-      · exact (hrt.2.2.2 _ h).elim ho fun hu => by
+      · exact (hrt.2.2 _ h).elim ho fun hu => by
           unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm'; cases hm'
       · exact hs h
       · obtain ⟨i', hi', he⟩ := hblk h
@@ -444,10 +421,10 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have hold : ∀ {x : BitVec 64}, InRange (g 25) (16 * (g 27).toNat) x → σ0.own x ∨ Unm m0 x :=
         fun {x} hx => by obtain ⟨i, hi, rfl⟩ := hblk hx; exact (hnb.2.2 i hi).1
       refine ⟨hdf2, j, hj, ⟨hpos.1, hg20⟩,
-        ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_, ?_, ?_,
-          ?_⟩, ?_, ?_⟩
+        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
+          ?_, ?_, ?_⟩, ?_, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h' | h' | h' | h'
-        · exact hrt.2.2.2 a h'
+        · exact hrt.2.2 a h'
         · exact .inr (unm_of_kept hk0 h')
         · exact absurd h (hno a ⟨_, List.mem_singleton_self _, h'⟩)
         · exact hold h'
@@ -455,7 +432,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       · rw [hw30, hw31, h30n]
         refine ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
         rcases (hH.2.2 i hi).1 with h | h | h
-        · exact hrt.2.2.2 _ h
+        · exact hrt.2.2 _ h
         · exact .inr (unm_of_kept hk0 h)
         · exact hold (hreg1 h)
       · rw [hw31]

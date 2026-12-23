@@ -1,0 +1,175 @@
+module
+
+public import ProverAsm.Commit.X64.Complete.Step2
+public import ProverAsm.Commit.X64.Complete.Step10r
+public import ProverAsm.Commit.X64.Complete.Step12
+
+/-!
+# `MerkleBuilder::complete`'s contract
+
+`complete_spec`: the ingested code placed on the host meets `CompleteSpec` at the tier's batch width `4`,
+given `hash_many_from_state_uninit`'s contract with `S0` bytes of stack and `fsz + hashManyStack S0` bytes
+for `complete`. From the entry (`entry_step`) the cuts as a table (`node`, `fact`), each step strictly
+decreasing `μ`: a group's round (`Call.rnd`: two per level to the root, one more under eight nodes, which
+the arrival at the next unit lowers), then the cut's place in the round, the climb's loop by the levels
+left (ghost 29); the whole level's climb below every round.
+-/
+
+namespace ProverAsm.Commit.X64.Complete
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
+open ProverX64V3Clmul.Commit.MerkleBuilderComplete ProverAsm.Statement.Keccak
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The cuts. -/
+def node : Nat → Cut2
+  | 0 => c8 | 1 => c10 | 2 => c10r | 3 => c12 | 4 => c15 | 5 => cX | 6 => c2 | 7 => c5 | _ => c5r
+
+/-- The cuts' facts. -/
+def fact (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Prop
+  | 0 => c.P8 | 1 => c.P10 | 2 => c.P10r | 3 => c.P12 | 4 => c.P15 | 5 => c.PX | 6 => c.P2 | 7 => c.P5
+  | _ => c.P5r
+
+/-- The measure: a group's round, then the cut's place in it; the whole level's climb below. -/
+def μ (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Nat
+  | 0, g, _ => 300 * (c.rnd g + 1) + 200
+  | 1, g, _ => 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 4
+  | 2, g, _ => 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
+  | 3, g, _ => 300 * (c.rnd g + 1) + 2
+  | 4, g, _ => 300 * (c.rnd g + 1) + 1
+  | 5, g, _ => 300 * (c.rnd g + 1)
+  | 6, _, _ => 200
+  | 7, g, _ => 2 * (g 29).toNat + 1
+  | _, g, _ => 2 * (g 29).toNat
+
+theorem rnd_keep {c : Call} {g g' : Nat → BitVec 64} (h : Keep g g') : c.rnd g' = c.rnd g := by
+  obtain ⟨h20, h21, -⟩ := h
+  unfold Call.rnd
+  rw [h20, h21]
+
+/-- The whole level's levels left: at most `63`. -/
+theorem Call.p5_29 {c : Call} {g : Nat → BitVec 64} {d : MachineData} (h : c.P5 g d) : (g 29).toNat ≤ 63 := by
+  obtain ⟨t, -, -, h29, -⟩ := h
+  have : Nat.log2 (g 20).toNat < 64 := by
+    rcases Nat.eq_zero_or_pos (g 20).toNat with h0 | h0
+    · rw [h0]; decide
+    · exact (Nat.log2_lt (by omega)).mpr (g 20).isLt
+  omega
+
+section
+variable [Host] {k : Nat} {c : Call}
+
+/-- The climb's levels left: at most `62`. -/
+theorem Pre.p10_29 (hp : Pre c) {g : Nat → BitVec 64} {d : MachineData} (h : c.P10 g d) :
+    (g 29).toNat ≤ 62 := by
+  obtain ⟨t, ⟨-, -, fuel, stc, hG, h23, -⟩, -, -, h29, -⟩ := h
+  obtain ⟨-, hh, -, -, hH⟩ := hp.group_bounds hG
+  omega
+
+/-- **A step of `complete`**: from each cut to the return, a stop, or a cut of smaller measure. -/
+theorem complete_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) (j : Nat)
+    (g : Nat → BitVec 64) (st : MachineState)
+    (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
+    Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
+      At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st := by
+  match j, hA with
+  | 0, hA =>
+    refine Eventually.mono (c8_step hk hp hA) fun s h => ?_
+    rcases h with ⟨g', h, hK⟩ | ⟨g', h, hK⟩
+    · have := hp.p10_29 h.p
+      refine .inr ⟨1, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 4 < 300 * (c.rnd g + 1) + 200
+      rw [rnd_keep hK]; omega
+    · refine .inr ⟨3, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) + 2 < 300 * (c.rnd g + 1) + 200
+      rw [rnd_keep hK]; omega
+  | 1, hA =>
+    refine Eventually.mono (c10_step hk hp hHM hA) fun s ⟨g', h, hK, h29⟩ => .inr ⟨2, g', h, ?_⟩
+    show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 3 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 4
+    rw [rnd_keep hK, h29]; omega
+  | 2, hA =>
+    refine Eventually.mono (c10r_step hk hp hA) fun s h => ?_
+    rcases h with ⟨g', h, hK, hlt⟩ | ⟨g', h, hK⟩
+    · refine .inr ⟨1, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 4 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
+      rw [rnd_keep hK]; omega
+    · refine .inr ⟨3, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) + 2 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
+      rw [rnd_keep hK]; omega
+  | 3, hA =>
+    refine Eventually.mono (c12_step hk hp hA) fun s h => ?_
+    rcases h with h | ⟨g', h, hK⟩
+    · exact .inl (.inr h)
+    · refine .inr ⟨4, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) + 1 < 300 * (c.rnd g + 1) + 2
+      rw [rnd_keep hK]; omega
+  | 4, hA =>
+    refine Eventually.mono (c15_step hk hp hA) fun s h => ?_
+    rcases h with h | ⟨g', h, hK⟩
+    · exact .inl (.inr h)
+    · refine .inr ⟨5, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) < 300 * (c.rnd g + 1) + 1
+      rw [rnd_keep hK]; omega
+  | 5, hA =>
+    refine Eventually.mono (cX_step hk hp hA) fun s h => ?_
+    rcases h with h | ⟨g', h, hlt⟩ | ⟨g', h⟩
+    · exact .inl (.inl h)
+    · refine .inr ⟨0, g', h, ?_⟩
+      show 300 * (c.rnd g' + 1) + 200 < 300 * (c.rnd g + 1)
+      omega
+    · refine .inr ⟨6, g', h, ?_⟩
+      show 200 < 300 * (c.rnd g + 1)
+      omega
+  | 6, hA =>
+    refine Eventually.mono (c2_step hk hp hA) fun s h => ?_
+    rcases h with h | h | ⟨g', h, -⟩
+    · exact .inl (.inr h)
+    · exact .inl (.inl h)
+    · have := Call.p5_29 h.p
+      refine .inr ⟨7, g', h, ?_⟩
+      show 2 * (g' 29).toNat + 1 < 200
+      omega
+  | 7, hA =>
+    refine Eventually.mono (c5_step hk hp hHM hA) fun s ⟨g', h, _, h29⟩ => .inr ⟨8, g', h, ?_⟩
+    show 2 * (g' 29).toNat < 2 * (g 29).toNat + 1
+    rw [h29]; omega
+  | j + 8, hA =>
+    refine Eventually.mono (c5r_step hk hp hA) fun s h => ?_
+    rcases h with h | ⟨g', h, -, hlt⟩
+    · exact .inl (.inl h)
+    · refine .inr ⟨7, g', h, ?_⟩
+      show 2 * (g' 29).toNat + 1 < 2 * (g 29).toNat
+      omega
+
+/-- **`MerkleBuilder::complete` meets its contract** at the batch width `4`, with
+`hash_many_from_state_uninit`'s contract for `S0` bytes of stack and `fsz + hashManyStack S0` bytes for
+`complete`. -/
+theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
+    (hS : fsz + hashManyStack S0 ≤ S) : CompleteSpec S 4 := by
+  intro st np up ups fp level first n m hpre
+  let c : Call := ⟨S, S0, m, st, np, up, ups, fp, level, first, n⟩
+  have hp : Pre c := ⟨hpre, hS⟩
+  have hl : Kraken.label! completeLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
+  rw [hl, Nat.add_zero]
+  have hstep := complete_step hk hp hHM
+  refine Eventually.mono (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => h
+  rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩
+  · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
+      (j := 0) hA
+  · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
+      (j := 6) hA
+
+end
+
+end
+
+/-- info: 'ProverAsm.Commit.X64.Complete.complete_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms complete_spec
+
+end ProverAsm.Commit.X64.Complete

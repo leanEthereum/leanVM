@@ -19,7 +19,8 @@ namespace ProverAsm.Commit.X64.Finish
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Commit.MerkleProgressProgress
-open ProverAsm.Bus.X64.Coarsen (rsp_sub wfro_of unm_of_kept load_usize)
+open ProverAsm.Bus.X64.Coarsen (load_usize)
+open ProverAsm.Bus.X64 (wfro_of unm_of_kept)
 
 set_option Elab.async false
 
@@ -83,8 +84,8 @@ theorem dentry_regOk (hpre : DropPre rt S σ0 up ups cnt fp n m0) {d : MachineDa
 theorem dentry_wf (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) :
     (dEntry.envAt k (dg0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := stack_facts (dpre_rt hpre)
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have h48 := toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   obtain ⟨⟨hnwq, hapq⟩, -⟩ := dRs_off hpre (r := (reg m0 .rdi, 36)) List.mem_cons_self
   obtain ⟨hgot, -⟩ := dpre_got hpre
   obtain ⟨-, hnwg, hapg, hareas⟩ := hgot.1 "free" List.mem_cons_self

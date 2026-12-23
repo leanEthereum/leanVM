@@ -197,7 +197,7 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   · have hpm0 := hrt.2.2.2.1 p hpm
     exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
   · have htls := h.2.2.2.2.1.2.2.2 i hi
-    exact old ⟨htls.2.2.2 p hc, mapped_at htls.1.2.2.2.2.2.2.2.2 hc⟩
+    exact old ⟨(htls.2.2.2 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
   · exact hl i hi p hl' hp
   · exact live_not_own hla hf.1 hp ho
   · have := live_mapped hla hf.1 hp
@@ -301,11 +301,11 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
-    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j J)
+    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
-      (PT rt σ0 T pool wp cell sc m0 msg J) g' s) ∨ AtStop s) st := by
+      (PT rt σ0 T pool wp cell sc m0 msg J) g' s ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ AtStop s) st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p
   have hF := h.2.2.1
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
@@ -319,6 +319,11 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hpre
+  have e48 : ∀ d, (gC σT [] [] (cL.envAt k g st.data) d 48).toNat = (g 48).toNat - 1 := fun d => by
+    rw [gC_gok σT [] [] _ d 48 (by simp [exOf])]
+    show (BinOp.apply .sub .W64 (g 48) (BitVec.ofNat 64 1)).toNat = _
+    conv_lhs => rw [show g 48 = BitVec.ofNat 64 (g 48).toNat from ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl]
+    rw [sub_nat hw0 (g 48).isLt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (g 48).isLt; omega)]
   have hrsp := rsp_frag hA hrs hm rsp
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -326,8 +331,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
     (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
-      hsteps) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, -, u0, u8, u16, u24, u32,
+      hsteps) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
+  obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
@@ -367,16 +372,11 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have hb : (i == 48) = false := by simpa using hi
     simp only [sv, σT, List.lookup, hb, Option.getD_none]
     rfl
-  have e48 : (gC σT [] [] (cL.envAt k g st.data) st2.data 48).toNat = (g 48).toNat - 1 := by
-    rw [gC_gok σT [] [] _ st2.data 48 (by simp [exOf])]
-    show (BinOp.apply .sub .W64 (g 48) (BitVec.ofNat 64 1)).toNat = _
-    conv_lhs => rw [show g 48 = BitVec.ofNat 64 (g 48).toNat from ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl]
-    rw [sub_nat hw0 (g 48).isLt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (g 48).isLt; omega)]
   have l38 : (gC σT [] [] (cL.envAt k g st.data) st2.data 38).toNat = b := by rw [look 38 (by decide), hb38]
   have hpos8 : 0 < 8 * winWords m0 b :=
     Nat.mul_pos (by decide) (Nat.mul_pos (Nat.two_pow_pos _) (by have := (plan_vals h).2.2.2.1; omega))
   unfold PT
-  rw [l38, look 42 (by decide), e48]
+  rw [l38, look 42 (by decide), e48 st2.data]
   refine ⟨hdf2, hG.of_low fun i hi => look i (by omega), (look 34 (by decide)).trans v34,
     by show _ ∨ _; rw [look 38 (by decide)]; exact hfl, (look 43 (by decide)).trans v43,
     (look 47 (by decide)).trans v47, (look 49 (by decide)).trans (v49.trans (look 38 (by decide)).symm),
@@ -406,7 +406,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr') hf.1 hf.2.1 hf.2.2 ha
   · -- `J` one window on
     have hJ2 := hJS b (g 48).toNat (g 42) ev tb σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hJ1 hbl hsame hD2
-      fun p hp => hso p (by rwa [hrdi])
+      (fun p hp => hso p (by rwa [hrdi])) hheap
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]

@@ -590,13 +590,15 @@ theorem scratchAt_dm : ScratchAt dm (scratchCell sc 0) (0x40, 0) := by
       · exact mapped_of (hold 17 (by decide)) 8 (by decide)
       · exact mapped_of (hold 18 (by decide)) 8 (by decide)
       · exact mapped_of (hold 19 (by decide)) 8 (by decide)
-      · exact mapped_of (hold 20 (by decide)) 8 (by decide)⟩
+      · exact mapped_of (hold 20 (by decide)) 8 (by decide),
+    noWrap_of (by decide)⟩
 
 /-- The one worker's scratch. -/
 theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
   intro i hi
   obtain rfl : i = 0 := by omega
-  exact ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
+  exact ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
 theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
@@ -842,7 +844,13 @@ theorem rodataSafe (rs : List (BitVec 64 × Nat))
 /-- The pool's memory (the `Pool` at `0x4000`, its worker at `0x5000`) and the statics a dispatch reads
 (`TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT` at `0x6008`). -/
 def poolLay : List (BitVec 64 × Nat) := [(0x4000, 640), (0x5000, 24)]
-def staticLay : List (BitVec 64 × Nat) := [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8), (0x6008, 8)]
+
+/-- The statics at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at `cell` and
+`GLOBAL_PANIC_COUNT` at `gp`. -/
+def staticsLay (cell gp : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(0x2000, topoBytes), (0x3000, poolStaticBytes), (cell, 8), (gp, 8)]
+
+def staticLay : List (BitVec 64 × Nat) := staticsLay 0x6000 0x6008
 
 theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegions poolLay q := by
   rcases h with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
@@ -852,10 +860,13 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
     have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
     exact absurd this (by decide)
 
-theorem statics_in {q : BitVec 64}
+/-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
+`GLOBAL_PANIC_COUNT` at `gp`, and `WORKER_ID` at `cell`. -/
+theorem statics_in [Kraken.Labels] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
+    (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {cell gp q : BitVec 64} (hg : addrOf globalPanicCountLabel = gp)
     (h : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
-      InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : InRegions staticLay q := by
-  rw [addr_topology, addr_pool, addr_panic] at h
+      InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : InRegions (staticsLay cell gp) q := by
+  rw [ht, hp, hg] at h
   rcases h with hq | hq | hq | hq
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), hq⟩
@@ -874,28 +885,46 @@ theorem inRegions_append_right {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64
 /-- A byte a dispatch reads is in the regions of the pool's memory and the statics. -/
 theorem dispatchReads_in {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) :
     InRegions (poolLay ++ staticLay) q :=
-  h.elim (fun h ↦ inRegions_append_left (poolMem_in h)) fun h ↦ inRegions_append_right (statics_in h)
+  h.elim (fun h ↦ inRegions_append_left (poolMem_in h)) fun h ↦
+    inRegions_append_right (statics_in addr_topology addr_pool addr_panic h)
+
+/-- **The pool's memory and the statics are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes
+apart: the pool's memory in the regions `PL`, the statics in `SL`, apart from each other, none of the runtime's,
+above the GOT and not wrapping, and apart from the stack and the return address, the scratches and `rs`. -/
+theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
+    {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
+    (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
+    (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions SL q)
+    (htn : NoWrap (addrOf topologyLabel) topoBytes) (hpn : NoWrap (addrOf poolLabel) poolStaticBytes)
+    (hap : RegionsApart PL SL) (hst : RegionsApart (PL ++ SL) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
+    (hrs : RegionsApart (PL ++ SL) (sc.regions T ++ rs)) (ho : ∀ q, InRegions (PL ++ SL) q → ¬ σ.own q)
+    {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+    (hgn : g + 104 ≤ 2 ^ 64) (hl : ∀ r ∈ PL ++ SL, g + 104 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64) :
+    SharedApart σ S pool wp T cell sc rs m := by
+  refine ⟨fun q h1 h2 ↦ hap q (hp q h1) (hs q h2), htn, hpn, fun q hq ↦ ?_⟩
+  have hin : InRegions (PL ++ SL) q :=
+    hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)
+  refine ⟨fun h ↦ hst q hin ⟨_, List.mem_singleton_self _, h⟩, ho q hin, ?_, hrs q hin⟩
+  obtain ⟨r, hr, hq'⟩ := hin
+  have hb : g + 104 ≤ q.toNat ∧ q.toNat + 1 ≤ 2 ^ 64 := by
+    obtain ⟨h1, h2⟩ := hl r hr
+    simp only [InRange, BitVec.toNat_sub] at hq'
+    have := r.1.isLt
+    have := q.isLt
+    omega
+  exact gotApart_at hg hb.2 hgn (Or.inl hb.1)
 
 /-- **The pool's memory and the statics are safe**, at `m` with `S` bytes of stack, from the regions `rs`:
 their regions apart from the stack and the return address, the scratch and `rs`. -/
 theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
     (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
     (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ rs)) :
-    SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m := by
-  rw [SharedApart, hd]
-  refine ⟨fun q hp hs ↦ regionsApart_of poolLay staticLay (by decide) q (poolMem_in hp) (statics_in hs),
-    by rw [addr_topology]; unfold NoWrap; decide, by rw [addr_pool]; unfold NoWrap; decide,
-    fun q hq ↦ ⟨fun h ↦ hst q (dispatchReads_in hq) ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_,
-      hrs q (dispatchReads_in hq)⟩⟩
-  obtain ⟨r, hr, hin⟩ := dispatchReads_in hq
-  have hl : ∀ r ∈ poolLay ++ staticLay, 104 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by decide
-  have hb : 104 ≤ q.toNat ∧ q.toNat + 1 ≤ 2 ^ 64 := by
-    obtain ⟨h1, h2⟩ := hl r hr
-    simp only [InRange, BitVec.toNat_sub] at hin
-    have := r.1.isLt
-    have := q.isLt
-    omega
-  exact gotApart_at gotAddr_dm hb.2 (by decide) (Or.inl hb.1)
+    SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m :=
+  sharedApart_regions poolLay staticLay (fun _ h ↦ poolMem_in (hd ▸ h))
+    (fun _ ↦ statics_in addr_topology addr_pool addr_panic) (by rw [addr_topology]; unfold NoWrap; decide)
+    (by rw [addr_pool]; unfold NoWrap; decide) (regionsApart_of _ _ (by decide)) hst hrs (fun _ _ h ↦ h)
+    gotAddr_dm (by decide) (by decide)
 
 def sTr : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,

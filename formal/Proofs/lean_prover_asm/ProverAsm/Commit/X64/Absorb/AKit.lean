@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.Absorb
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Commit.X64.Finish
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+
 
 set_option Elab.async false
 
@@ -50,7 +50,7 @@ theorem dirtyB_cases (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 f
   · rw [h0, Cut.regions_get, hrs0] at hb'
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
-    rw [base17 hA, rsp_sub (by omega)] at h1 h2
+    rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
     exact .inl ⟨by omega, by omega⟩
   · rw [h0, Cut.regions_get, hrs1] at hb'
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
@@ -90,7 +90,7 @@ theorem load_mineB (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz
     (hm : ∀ i < 8, MineF σ0 S m0 X (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) :
     (c.envAt k g st.data).load r o 8 = BitVec.ofNat 64 v :=
   ProverAsm.Bus.X64.Coarsen.load_usize hb
-    (ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq hu fun i hi => mineB_kept hrt hS hA hc (hm i hi) (by
+    (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => mineB_kept hrt hS hA hc (hm i hi) (by
       rw [addr_add]; exact builder_out hnw (by omega) (by omega)))
 
 end

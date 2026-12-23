@@ -26,6 +26,13 @@ def tableCol (acc : Rows) (logs : List Nat) (t i : Nat) : Array K :=
     keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
   else tableColumn (acc.tabs.getD t #[]) (logs.getD t 0) i
 
+/-- `build`'s tables' columns `fill` are `colsOf`'s (`tableCol`) on every column with a window: all but the
+`KECCAK` input lanes, local columns `keccakIn` to `keccakOut - 1`, which `q_keccak`'s states carry and `build`
+hands an empty window (`&mut []`, `buildWinOf`). -/
+def FillsTables (acc : Rows) (logs : List Nat) (fill : Nat → Nat → Array K) : Prop :=
+  ∀ t < 6, ∀ i < tableWidths.getD t 0, ¬ (t = opKeccak ∧ keccakIn ≤ i ∧ i < keccakOut) →
+    fill t i = tableCol acc logs t i
+
 /-- A global column from `6` on is a table's column. -/
 theorem exists_table {c : Nat} (h1 : 6 ≤ c) (h2 : c < 210) :
     ∃ t < 6, ∃ i < tableWidths.getD t 0, globalColumnBases.getD t 0 + i = c := by
