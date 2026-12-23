@@ -91,6 +91,30 @@ theorem w_cKv1_ok : cKvChk 1 w_cKv1.S0 w_cKv1.S1 w_cKv1.S2 = true := by heavy_de
 
 theorem w_cKv2_ok : cKvChk 2 w_cKv2.S0 w_cKv2.S1 w_cKv2.S2 = true := by heavy_decide
 
+/-- The next claim at `κ = 0`: its offset (ghost 124) and address (125), 56 bytes on. -/
+def σQ0n : List (Nat × Sym) :=
+  [(124, .bin .add .W64 (.lit 56) (.var 124)), (125, .bin .add .W64 (.var 35) (.bin .add .W64 (.lit 56) (.var 124)))]
+
+/-- The jobs' scan from its first job: RAX the jobs' bytes (ghost 122), RDX their buffer (123). -/
+def σJh : List (Nat × Sym) := [(122, .bin .shl .W64 (.var 83) (.lit 4)), (123, .var 82)]
+
+/-- The next job: the bytes left (ghost 122) 16 fewer, its address (123) 16 bytes on. -/
+def σJn : List (Nat × Sym) := [(122, .bin .add .W64 (.lit 18446744073709551600) (.var 122)), (123, .ptr 8 16)]
+
+/-- `cQ0 s`'s walk: the scan's head (a claim not a match, `S0` and `S1`) or the loop's step (a match, `S1`). -/
+def cQ0Chk (s : Nat) (S0 S1 : SState) : Bool :=
+  quietChk [] (cQ0 s) (cQ0h s) 8 S0 && quietChk [] (cQ0 s) (cQ0h s) 8 S1 && quietChk [] (cQ0 s) (cKs s) 8 S1
+
+/-- `cQ0h s`'s walk: the jobs' scan (the claims' end) or the next claim. -/
+def cQ0hChk (s : Nat) (S0 S1 : SState) : Bool := quietChk σJh (cQ0h s) (cJh s) 8 S0 && quietChk σQ0n (cQ0h s) (cQ0 s) 8 S1
+
+/-- `cJ s`'s walk: the scan's head (a job not a match, `S0` and `S1`) or the loop's step (a match, `S1`). -/
+def cJChk (s : Nat) (S0 S1 : SState) : Bool :=
+  quietChk σJn (cJ s) (cJh s) 8 S0 && quietChk σJn (cJ s) (cJh s) 8 S1 && quietChk [] (cJ s) (cKs s) 8 S1
+
+/-- `cJh s` to its job (`S2`). -/
+def cJhJChk (s : Nat) (S2 : SState) : Bool := quietChk [] (cJh s) (cJ s) 8 S2
+
 sym_walk w_cQ00 := run code jumpTargets cutsB (cQ0 0).i (cQ0 0).S
 
 sym_walk w_cQ01 := run code jumpTargets cutsB (cQ0 1).i (cQ0 1).S
@@ -156,6 +180,30 @@ sym_walk w_cKc0 := run code jumpTargets cutsB (cKc 0).i (cKc 0).S
 sym_walk w_cKc1 := run code jumpTargets cutsB (cKc 1).i (cKc 1).S
 
 sym_walk w_cKc2 := run code jumpTargets cutsB (cKc 2).i (cKc 2).S
+
+theorem w_cQ00_ok : cQ0Chk 0 w_cQ00.S0 w_cQ00.S1 = true := by heavy_decide
+
+theorem w_cQ0h0_ok : cQ0hChk 0 w_cQ0h0.S0 w_cQ0h0.S1 = true := by heavy_decide
+
+theorem w_cJ0_ok : cJChk 0 w_cJ0.S0 w_cJ0.S1 = true := by heavy_decide
+
+theorem w_cJh0_J : cJhJChk 0 w_cJh0.S2 = true := by heavy_decide
+
+theorem w_cQ01_ok : cQ0Chk 1 w_cQ01.S0 w_cQ01.S1 = true := by heavy_decide
+
+theorem w_cQ0h1_ok : cQ0hChk 1 w_cQ0h1.S0 w_cQ0h1.S1 = true := by heavy_decide
+
+theorem w_cJ1_ok : cJChk 1 w_cJ1.S0 w_cJ1.S1 = true := by heavy_decide
+
+theorem w_cJh1_J : cJhJChk 1 w_cJh1.S2 = true := by heavy_decide
+
+theorem w_cQ02_ok : cQ0Chk 2 w_cQ02.S0 w_cQ02.S1 = true := by heavy_decide
+
+theorem w_cQ0h2_ok : cQ0hChk 2 w_cQ0h2.S0 w_cQ0h2.S1 = true := by heavy_decide
+
+theorem w_cJ2_ok : cJChk 2 w_cJ2.S0 w_cJ2.S1 = true := by heavy_decide
+
+theorem w_cJh2_J : cJhJChk 2 w_cJh2.S2 = true := by heavy_decide
 
 end
 
