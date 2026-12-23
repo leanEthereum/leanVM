@@ -18,10 +18,10 @@ runs the sequence `ProverX64V3Clmul.Runtime.Publish` lists, with its own registe
    the counters, `lock inc`, the workers' count;
 4. the wake loop (`WakeLoop.wake_loopG`), then `drain(pool)`.
 
-A site gives its numbers (`DispSite`) and its walks with their checks (`DispCode`,
-`DispKitSpec`); the kit turns them into the publication's end: at `drain`'s entry with `DrainPre` (`AtDrain`), at
-the trampoline's entry on `[0, n)` (`AtTramp`), or, with no task, at the join's last block with
-`IN_TASK` still set (`AtEmpty`). Every slow path of the sequence is infeasible under `DispAt`.
+A site gives its numbers (`DispSite`) and its walks with their checks (`DispCode`, `InlCode` in
+`DispKitSpec`); the kit turns them into the publication's ends: at `drain`'s entry with `DrainPre`
+(`AtDrain`), at the trampoline's entry on `[0, n)` (`AtTramp`), or at the inline path's head
+(`AtInl`). Every slow path of the sequence is infeasible under `DispAt`.
 
 The machine is away from the cuts (`Away`) throughout; the dispatch writes `IN_TASK` and the pool's
 memory (the outer memory, `Out`), the frame's slots and the callees' stacks.
@@ -238,18 +238,6 @@ structure AtInl (K : DispSite) (k : Nat) (c : Call) (rs : List (Reg64 × Sym)) (
   pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
     st.data.dmem.get? q = d0.dmem.get? q
   regs : ∀ r ∈ rs, reg st.data r.1 = r.2.eval (DispSite.headEnv c d0)
-
-/-- **No task**: at `K.clear`, RSP region `0`'s `16`, the direction flag clear, `PubKeep` with the
-pool's memory the head's, `K.outRegs`. -/
-structure AtEmpty (K : DispSite) (k : Nat) (c : Call) (d0 : MachineData) (st : MachineState) :
-    Prop where
-  pc : st.pc = Host.addrOf (k + K.clear)
-  rsp : rspOf st.data = c.base + 16#64
-  df : st.data.df = false
-  keep : PubKeep K c K.hslots d0 st.data.dmem
-  pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
-    st.data.dmem.get? q = d0.dmem.get? q
-  regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0
 
 end
 
