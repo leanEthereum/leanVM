@@ -435,7 +435,8 @@ theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (P' := P3B R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc (hbl σ 12) hpreB rfl hok
     fun st2 hq => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, h⟩) id
-  obtain ⟨σ', ptr, cap, hpost, hng, hkl, hdf2, hvec, hcap, hfresh, hwords⟩ := hq
+  obtain ⟨σ', ptr, cap, hpost, hng, hlive, hdf2, hvec, hcap, hfresh, hwords⟩ := hq
+  have hkl : KeepsLive σ σ' := fun b hb => by rw [hlive]; exact List.mem_cons_of_mem _ hb
   set g'' := gC (σ3B lf.S) [] resBL (A.envAt k g st.data) st2.data with hg''
   have he : ∀ j < 200, g'' j = g j := fun j hj =>
     (gC_gok _ _ _ _ st2.data j (by simp [exOf, resBL]; omega)).trans (gOf_low (σ3B_ge lf.S) _ hj)
