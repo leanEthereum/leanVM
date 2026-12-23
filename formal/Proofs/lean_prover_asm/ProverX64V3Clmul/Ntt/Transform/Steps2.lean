@@ -420,6 +420,200 @@ theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       (hσ27 (by rw [hσ]; rfl)) (fun _ => g32)
       (fun _ => by rw [gOf_none (by rw [hσ]; rfl), gOf_none (by rw [hσ]; rfl)]; rw [e25, e2]; omega))⟩))
 
+/-! ## `c180` to `c196` -/
+
+omit [Host] in
+/-- `(L | n) >> 32 = 0`: `n` below `2^32`. -/
+theorem lt32_of_or {L n : BitVec 64} (h : (L ||| n) >>> 32 = 0#64) : n.toNat < 2 ^ 32 := by
+  have := congrArg BitVec.toNat h
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, Nat.shiftRight_eq_div_pow] at this
+  have hle : n.toNat ≤ L.toNat ||| n.toNat := Nat.right_le_or
+  simp at this
+  omega
+
+/-- The base part at `c196`: `c180`'s (the window's rows, ghost `28`, are the phase-memory part's). -/
+theorem baseF_196 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
+    (h22 : (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start) (h23 : (g 23).toNat = parLog c.T c.a.N)
+    (h25 : (g 25).toNat = max (parLog c.T c.a.N) (c.a.N - deepFit c.a.N c.a.numNtts c.a.start))
+    (h26 : (g 26).toNat = c.plan.deepStart) (h27 : (g 27).toNat = c.plan.maxG) : baseF c 196 g d :=
+  ⟨by decide, h, fun _ => h22, fun _ => h23, fun h => by omega, fun _ => h25, fun _ => h26, fun _ => h27,
+    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
+    fun h => by omega, fun h => by omega⟩
+
+/-- **From `c180`**: to `c196`, the window's length divided by `num_ntts` (`divl` at 195 when both are below
+`2^32`, else `divq` at 190). -/
+theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g st) :
+    Eventually (step1 Host.exe)
+      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) st := by
+  have hn0 := hp.num_pos
+  have hB := fact_b0 hA.p
+  have hb := hA.p.1.2
+  have h22 := hb.g22 (by decide)
+  have h23 := hb.g23 (by decide)
+  have h25 := hb.g25 (by decide)
+  have h26 := hb.g26 (by decide)
+  have h27 := hb.g27 (by decide)
+  obtain ⟨-, -, -, -, -, -, -, -, f52, f53, f54, f55⟩ := plan_free
+  have hr : ∀ j, 41 ≤ j → ∀ p ∈ c180.rs, p.1 ≠ j := fun j hj p hp => by
+    have : ∀ p ∈ c180.rs, p.1 < 20 := by decide
+    have := this p hp
+    omega
+  let E0 := c180.envAt k g st.data
+  let L : BitVec 64 := (Sym.load 1 8 8).eval E0
+  let Lt : BitVec 64 := (Sym.un .trunc .W32 (.load 1 8 8)).eval E0
+  let g1 := setG (setG (setG (setG g 52 (udivW .W64 L (g 29))) 53 (umodW .W64 L (g 29))) 54
+    (udivW .W32 Lt (g 29))) 55 (umodW .W32 Lt (g 29))
+  have hA1 : At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g1 st :=
+    Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM hA (by decide) (hr 52 (by decide)) f52)
+      (by decide) (hr 53 (by decide)) f53) (by decide) (hr 54 (by decide)) f54) (by decide) (hr 55 (by decide)) f55
+  have eE : c180.envAt k g1 st.data = { E0 with vars := g1 } := by
+    simp only [g1]
+    rw [envAt_setG (hr 55 (by decide)), envAt_setG (hr 54 (by decide)), envAt_setG (hr 53 (by decide)),
+      envAt_setG (hr 52 (by decide))]
+  let E := c180.envAt k g1 st.data
+  have e29 : E.vars 29 = g 29 := by
+    show g1 29 = _
+    simp only [g1]
+    rw [setG_ne (by decide), setG_ne (by decide), setG_ne (by decide), setG_ne (by decide)]
+  have hB1 := fact_b0 hA1.p
+  have eg : ∀ j, j < 52 → g1 j = g j := fun j hj => by
+    simp only [g1]
+    rw [setG_ne (by omega), setG_ne (by omega), setG_ne (by omega), setG_ne (by omega)]
+  have go : ∀ {S : SState} {s : MachineState} {q : Nat}, 52 ≤ q → Match E S s.data →
+      s.pc = Host.addrOf (k + c196.i) → edgeOk2 [(28, .var q)] c180 c196 7 S limF = true →
+      Eventually (step1 Host.exe)
+        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) s :=
+    fun hq hm hpc hok => .done _ (.inr ⟨_, Call.stepG (A := c180) (B := c196) hPM ⟨rfl, rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl, rfl⟩ hA1 hm hpc hok (fun q hq => .inl (List.mem_singleton.mp hq)) rfl (by decide)
+      (by show c.EdgeOk 180 196; simp [Call.EdgeOk])
+      (baseF_196 (B0.next hB1 hm rfl rfl)
+        (by rw [gOf_none rfl]; show (g1 22).toNat = _; rw [eg 22 (by decide)]; exact h22)
+        (by rw [gOf_none rfl]; show (g1 23).toNat = _; rw [eg 23 (by decide)]; exact h23)
+        (by rw [gOf_none rfl]; show (g1 25).toNat = _; rw [eg 25 (by decide)]; exact h25)
+        (by rw [gOf_none rfl]; show (g1 26).toNat = _; rw [eg 26 (by decide)]; exact h26)
+        (by rw [gOf_none rfl]; show (g1 27).toNat = _; rw [eg 27 (by decide)]; exact h27))⟩)
+  obtain ⟨-, -, -, -, r0, rax0, rdx0, rcx0, r1, rax1, rdx1, rcx1⟩ := w106_regs
+  refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w180 ⟨trivial, trivial, trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- 195: `divl %ecx`, both below `2^32`
+    obtain ⟨h0, -⟩ := hc
+    have h0' : SBool.eval E (.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) (.var 29)) (.lit 32))
+      (.lit 0)) = true := h0
+    simp only [SBool.eval, Sym.eval, cmp_eq, decide_eq_true_eq, BinOp.apply, low_W64, ext_W64] at h0'
+    have hsc : shiftCount .W64 32#64 = 32 := by decide
+    rw [hsc] at h0'
+    have hn32 : (g 29).toNat < 2 ^ 32 := by
+      rw [← e29]
+      exact lt32_of_or h0'
+    obtain ⟨d, pc⟩ := s
+    change pc = Host.addrOf (k + 195) at hpc
+    subst hpc
+    have hrax : d.regs.get64 .rax = Lt := (hm.regs .rax _ rax0).trans (by rw [eE]; rfl)
+    have hrcx : d.regs.get64 .rcx = g 29 := (hm.regs .rcx _ rcx0).trans e29
+    refine Eventually.bind (step_div (Or.inl rfl) (i := 54) (j := 55) (placed_infix hk code_divP.2.2.2.2) hm
+      (by rw [hm.regs .rdx _ rdx0]; rfl)
+      (by
+        rw [hrcx]
+        refine low32_of_lt (fun h => ?_) hn32
+        have := hB.num
+        rw [h] at this
+        simp at this
+        omega)
+      (by rw [hrax, hrcx]; rfl) (by rw [hrax, hrcx]; rfl)) fun s' ⟨hps, hms⟩ => ?_
+    exact go (q := 54) (by decide) hms (by rw [hps]; rfl) w180_0
+  · -- 190: `divq %rcx`
+    obtain ⟨d, pc⟩ := s
+    change pc = Host.addrOf (k + 190) at hpc
+    subst hpc
+    have hrax : d.regs.get64 .rax = L := (hm.regs .rax _ rax1).trans (by rw [eE]; rfl)
+    have hrcx : d.regs.get64 .rcx = g 29 := (hm.regs .rcx _ rcx1).trans e29
+    refine Eventually.bind (step_div (Or.inr rfl) (i := 52) (j := 53) (placed_infix hk code_divP.2.2.2.1) hm
+      (by rw [hm.regs .rdx _ rdx1]; rfl)
+      (by rw [hrcx]; intro h; have := hB.num; rw [show low .W64 (g 29) = g 29 from rfl] at h; rw [h] at this;
+          simp at this; omega)
+      (by rw [hrax, hrcx]; rfl) (by rw [hrax, hrcx]; rfl)) fun s' ⟨hps, hms⟩ => ?_
+    exact walk_then hk w191 hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
+      ⟨fun s ⟨hm', _, hpc'⟩ => go (q := 52) (by decide) hm' hpc' w191_0, trivial⟩
+
+/-! ## Steps without arithmetic: `c427`, `c816`, `c1158` -/
+
+/-- The base part at a cut past `c180`, from one at a cut past `c180` whose ghosts below `30` are the same:
+the plan's numbers carry over, and `j`'s tags and defer flag are given. -/
+theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hi : 180 ≤ i)
+    (hj926 : j ≠ 926) (hj157 : j ≠ 157) (hjS : j ≠ 439) (h : BaseAt c i g d) (he : ∀ n, n < 30 → g' n = g n)
+    (hdf : d'.df = false)
+    (t32 : (j = 430 ∨ j = 439) → g' 32 = 3#64 ∨ g' 32 = 1#64)
+    (t32s : (j = 430 ∨ j = 439) → g' 32 = 3#64 → (g' 2).toNat < (g' 25).toNat)
+    (t816 : j = 816 → g' 33 = 0#64) (t820 : j = 820 → g' 33 = 0#64 ∨ g' 33 = 1#64)
+    (t842 : j = 842 → g' 34 = 0#64)
+    (g40 : 842 < j → (g' 40).toNat % 256 = if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0) :
+    baseF c j g' d' := by
+  refine ⟨hj926, ⟨⟨hdf, ?_, ?_⟩, fun _ => ?_, fun _ => ?_, fun h' => absurd h' hj157, fun _ => ?_, fun _ => ?_,
+    fun _ => ?_, t32, t32s, fun h' => absurd h' hjS, t816, t820, t842, g40⟩⟩
+  · rw [he 21 (by decide)]; exact h.b0.logd
+  · rw [he 29 (by decide)]; exact h.b0.num
+  · rw [he 22 (by decide)]; exact h.g22 (by omega)
+  · rw [he 23 (by decide)]; exact h.g23 (by omega)
+  · rw [he 25 (by decide)]; exact h.g25 (by omega)
+  · rw [he 26 (by decide)]; exact h.g26 (by omega)
+  · rw [he 27 (by decide)]; exact h.g27 (by omega)
+
+/-- `gOf σ` for `σ` naming ghosts from `30` on keeps those below `30`. -/
+theorem gOf_lt30 {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (30 ≤ q.1)) = true) (env : Env) :
+    ∀ n, n < 30 → gOf σ env n = env.vars n := fun n hn => by
+  refine gOf_none ?_ env
+  cases hl : σ.lookup n with
+  | none => rfl
+  | some v =>
+    have := List.all_eq_true.mp h _ (mem_of_lookup hl)
+    simp only [decide_eq_true_eq] at this
+    omega
+
+/-- **From `c427`**: to `c430` with the source's tag `1` (`InPlace`). -/
+theorem Call.s427 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 427) c427 (fact c PM 427) g st) :
+    Eventually (step1 Host.exe)
+      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) st := by
+  have hb := hA.p.1.2
+  have e32 : gOf [(32, .lit 1)] (c427.envAt k g st.data) 32 = 1#64 := by simp only [gOf, sv, List.lookup]; rfl
+  refine At2.walk (cuts := cuts) (jt := jt) hk hA w427 ⟨trivial, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c427) (B := c430) hPM ⟨rfl, rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w427_0 (fun q hq => by simpa [limS, limF] using hq) rfl (by decide)
+      (by show c.EdgeOk 427 430; simp [Call.EdgeOk])
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+        (hm.df.trans hb.b0.df) (fun _ => .inr e32) (fun _ h => by rw [e32] at h; cases h)
+        (fun h => by omega) (fun h => by omega) (fun h => by omega) (fun h => by omega))⟩), trivial⟩
+
+/-- **From `c816`**: to `c820`, the source's tag `0`. -/
+theorem Call.s816 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 816) c816 (fact c PM 816) g st) :
+    Eventually (step1 Host.exe)
+      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 820) c820 (fact c PM 820) g' s) st := by
+  have hb := hA.p.1.2
+  have e33 : gOf [] (c816.envAt k g st.data) 33 = 0#64 := hb.t816 rfl
+  refine At2.walk (cuts := cuts) (jt := jt) hk hA w816 ⟨trivial, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c816) (B := c820) hPM ⟨rfl, rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w816_0 (fun q hq => .inl (List.mem_singleton.mp hq)) rfl (by decide)
+      (by show c.EdgeOk 816 820; simp [Call.EdgeOk])
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+        (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)
+        (fun _ => .inl e33) (fun h => by omega) (fun h => by omega))⟩), trivial⟩
+
+/-- **From `c1158`**: to `c1160`, the defer flag kept. -/
+theorem Call.s1158 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 1158) c1158 (fact c PM 1158) g st) :
+    Eventually (step1 Host.exe)
+      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g' s) st := by
+  have hb := hA.p.1.2
+  refine At2.walk (cuts := cuts) (jt := jt) hk hA w1158 ⟨trivial, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c1158) (B := c1160) hPM ⟨rfl, rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w1158_0 (fun q hq => .inl (List.mem_singleton.mp hq)) rfl (by decide)
+      (by show c.EdgeOk 1158 1160; simp [Call.EdgeOk])
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+        (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)
+        (fun h => by omega) (fun h => by omega) (fun _ => hb.g40 (by decide)))⟩), trivial⟩
+
 end
 
 end
