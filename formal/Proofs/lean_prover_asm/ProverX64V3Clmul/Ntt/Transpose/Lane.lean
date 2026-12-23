@@ -127,28 +127,40 @@ theorem wordAt_m1 {d : DataMem} {c : BitVec 64}
 
 variable [Kraken.Labels] {x : Ctx}
 
-/-- **The lines are apart from `.L…_13`'s regions**: a byte of the lines of worker `0`'s scratch
-is in none of the first fourteen regions of a cut whose regions those are. -/
-theorem linesNotV (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → BitVec 64}
+/-- **`.L…_13`'s regions are none of the runtime's memory at the entry** (`RtMem`): a byte of the
+first fourteen regions of a cut whose regions those are was data memory, not the runtime's and in
+no scratch's lines. -/
+theorem regV_off (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → BitVec 64}
     (hHG : HG x g) (hVG : VG x g) (e17 : g 17 = x.fb) (e5 : g 5 = x.a)
-    (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {d : MachineData}
-    {l : BitVec 64 × Nat} {σ : RtState} (hrt : RtAt x.rt σ d.dmem) (hF : RtFacts x σ l) {r : Nat}
+    (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {r : Nat}
     (hr : r < 14) {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n)) :
-    0 < n ∧ ∀ i < n, ¬ InRange (lineBlock l).1 (lineBlock l).2 (b + BitVec.ofNat 64 i) := by
+    0 < n ∧ ∀ i < n, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (b + BitVec.ofNat 64 i) := by
   have h0 := hx.tlsT
   have hmap := hx.capture
-  have rtm : ∀ {p}, InRange (lineBlock l).1 (lineBlock l).2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p :=
-    fun hp ↦ hF.2.1 0 h0 _ (by rw [lines0_zero]; exact hp)
   have ro : ∀ {q : BitVec 64 × Nat}, q ∈ tlmRegions x.c x.a → Mapped x.m0.dmem q.1 q.2 →
-      0 < q.2 → 0 < q.2 ∧ ∀ i < q.2, ¬ InRange (lineBlock l).1 (lineBlock l).2 (q.1 + BitVec.ofNat 64 i) :=
+      0 < q.2 → 0 < q.2 ∧ ∀ i < q.2, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (q.1 + BitVec.ofNat 64 i) :=
     fun hq hm hn ↦ ⟨hn, fun i hi hp ↦ by
       have hc := hx.regions _ hq _ (inRange_self hi)
-      rcases rtm hp with h | h | ⟨j, hj, h⟩
+      rcases hp with h | h | ⟨j, hj, h⟩
       · exact hc.2.1 h
       · have := hm i hi
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
       · exact hc.2.2.2 j hj (.inr h)⟩
+  have got : ∀ {l : Label}, l ∈ runtimeSyms → 0 < 8 ∧
+      ∀ i < 8, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (gotAddr l + BitVec.ofNat 64 i) := fun hl ↦
+    ⟨by decide, fun i hi hp ↦ by
+      have hg := hx.got.1 _ hl
+      rcases hp with h | h | ⟨j, hj, h⟩
+      · exact hg.2.2 i hi h
+      · have := hg.1.1 i hi
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+      · have hpos : 0 < (x.lines j).2 := by
+          rcases Nat.eq_zero_or_pos (x.lines j).2 with h' | h'
+          · unfold InRange lineBlock at h; simp only [h', Nat.mul_zero] at h; omega
+          · exact h'
+        exact hx.got.2.1 _ ((hx.tls j hj).2.1 hpos) _ hl i hi h⟩
   obtain ⟨h20, h21, h22, h23, h29, -⟩ := hHG
   obtain ⟨e24, e25, e26, e27, e28, -⟩ := hVG
   rw [Cut.regions_get, ← List.getElem?_take_of_lt hr, hc] at hb
@@ -159,21 +171,15 @@ theorem linesNotV (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → 
     rw [e17]
     refine ⟨by decide, fun i hi hp ↦ ?_⟩
     have hs := (hx.frameByte hi).2.1
-    rcases rtm hp with h | h | ⟨j, hj, h⟩
+    rcases hp with h | h | ⟨j, hj, h⟩
     · exact hx.stackNotOwn hs h
     · have := hx.stackMapped hs
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
     · exact hx.scratchOff j hj _ (.inr h) hs
   · obtain ⟨rfl, rfl⟩ := hb; rw [e5]; exact ro a_mem (mapped8 hmap.1) (Nat.zero_lt_succ _)
-  · obtain ⟨rfl, rfl⟩ := hb
-    rw [e18]
-    exact ⟨by decide, fun i hi hp ↦
-      (RtIn.linesOff hrt hF h0 hp).2.1 _ memcpy_mem i hi (inRange_one.mpr rfl)⟩
-  · obtain ⟨rfl, rfl⟩ := hb
-    rw [e19]
-    exact ⟨by decide, fun i hi hp ↦
-      (RtIn.linesOff hrt hF h0 hp).2.1 _ memset_mem i hi (inRange_one.mpr rfl)⟩
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e18]; exact got memcpy_mem
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e19]; exact got memset_mem
   · obtain ⟨rfl, rfl⟩ := hb
     rw [h20]
     exact ro (List.mem_of_mem_tail cl_mem) (Mapped.append (mapped8 hmap.2.1) (mapped8 hmap.2.2.1))
@@ -194,7 +200,17 @@ theorem linesNotV (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → 
       (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1)) (Nat.zero_lt_succ _)
   · obtain ⟨rfl, rfl⟩ := hb
     rw [h29]
-    exact ⟨by decide, fun i hi hp ↦ ((hF.1 0 h0).2.2 _ (inRange_self hi)).2 (by rw [lines0_zero]; exact hp)⟩
+    refine ⟨by decide, fun i hi hp ↦ ?_⟩
+    have hts := hx.tls 0 h0
+    have hin : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
+    rcases hp with h | h | ⟨j, hj, h⟩
+    · exact (hts.2.2.2 _ hin).1 h
+    · have := mapped_of_inRange hts.1.2.2.2.2.2.2.2.2.1 hin
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+    · by_cases hj0 : j = 0
+      · subst hj0; exact (hts.2.2.2 _ hin).2 h
+      · exact hts.2.2.1 j hj (Ne.symm hj0) _ (.inl hin) (.inr h)
   · obtain ⟨rfl, rfl⟩ := hb
     rw [e24]
     exact ro (List.mem_of_mem_tail tr_mem) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) (Nat.zero_lt_succ _)
@@ -216,6 +232,17 @@ theorem linesNotV (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → 
       hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1]
     rfl
   · omega
+
+/-- **The lines are apart from `.L…_13`'s regions**: a byte of the lines of worker `0`'s scratch
+is in none of the first fourteen regions of a cut whose regions those are. -/
+theorem linesNotV (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → BitVec 64}
+    (hHG : HG x g) (hVG : VG x g) (e17 : g 17 = x.fb) (e5 : g 5 = x.a)
+    (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {σ : RtState}
+    {l : BitVec 64 × Nat} (hF : RtFacts x σ l) {r : Nat} (hr : r < 14) {b : BitVec 64} {n : Nat}
+    (hb : (c.regions g)[r]? = some (b, n)) :
+    0 < n ∧ ∀ i < n, ¬ InRange (lineBlock l).1 (lineBlock l).2 (b + BitVec.ofNat 64 i) := by
+  obtain ⟨hn, hoff⟩ := regV_off hx hc hHG hVG e17 e5 e18 e19 hr hb
+  exact ⟨hn, fun i hi hp ↦ hoff i hi (hF.2.1 0 hx.tlsT _ (by rw [lines0_zero]; exact hp))⟩
 
 end
 
@@ -259,17 +286,19 @@ theorem val_loads (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → 
       hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)⟩
 
 /-- **The lane loop's entry** at lane `0`, from a cut `A` whose regions from `.L…_13` hold: the
-new region `14` (the lane's word of the buffer) and the aliases, given `PL` and the edge. -/
+new region `14` (the lane's word of the buffer) and the aliases, given `PL`, the edge and its cover
+(the lines it writes are outer memory or the heap part's). -/
 theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st)
     {S : SState} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 192))
     (hok : edgeOk2 σ192 A c192 14 S lim = true)
-    (hcov : (A.dirty ++ lim).all (covered σ192 [] A c192) = true)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ Hh x g a →
+      InLim (c192.envAt k (gOf σ192 (A.envAt k g st.data)) st'.data) c192.dirty a ∨
+        Hh x (gOf σ192 (A.envAt k g st.data)) a ∨ x.Out a)
     (e17 : gOf σ192 (A.envAt k g st.data) 17 = x.fb) (e5 : gOf σ192 (A.envAt k g st.data) 5 = x.a)
     (e18 : gOf σ192 (A.envAt k g st.data) 18 = gotAddr "memcpy")
     (e19 : gOf σ192 (A.envAt k g st.data) 19 = gotAddr "memset")
-    (e30 : gOf σ192 (A.envAt k g st.data) 30 = g 30)
     (e47 : gOf σ192 (A.envAt k g st.data) 47 = 0#64)
     (hP : PL x (gOf σ192 (A.envAt k g st.data)) st'.data) :
     ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' := by
@@ -278,14 +307,12 @@ theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
   have h0 := hx.tlsT
   have e55 : (gOf σ192 (A.envAt k g st.data)) 55 = l.1 := by rw [e55', e47, e54]; simp
   have hcpos := hx.chunk_pos
-  obtain ⟨σ1, hrt1, hF1, -, hF1'⟩ := hIn
+  obtain ⟨_, -, hF1, -, hF1'⟩ := hIn
   have hl1 : 1 ≤ l.2 := by have := hF1.2.2.2.1.2; omega
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF1.2.2.2.2.2.2.1
   have hmapL : Mapped st'.data.dmem l.1 (lineBytes * l.2) := hF1.2.2.2.2.2.2.2.1
-  refine hA.next (S := S) (B := c192) (σ := σ192) (p := 14) (lim := lim) hm hpc hok ?_ ?_
-    (fun q hq ↦ by simp [c192, base] at hq)
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) hcov (H' := Hh x (gOf σ192 (A.envAt k g st.data))) fun a h ↦ by
-      unfold Hh at h ⊢; rwa [e30]) hP
+  refine hA.next_out (S := S) (B := c192) (σ := σ192) (p := 14) (lim := lim) hm hpc hok ?_ ?_
+    (fun q hq ↦ by simp [c192, base] at hq) hcov hP
   · intro r hr b n hb
     obtain ⟨q, hq, rfl, rfl⟩ := regions_some hb
     rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
@@ -306,7 +333,7 @@ theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
           · omega
           · rw [List.getElem?_eq_none (by simp [c192, base, rsV, rsH, rs0]; omega)] at hq2
             cases hq2
-        obtain ⟨hn2, hnot⟩ := linesNotV hx (c := c192) rfl hHG' hVG' e17 e5 e18 e19 hrt1 hF1' hr2 hb2
+        obtain ⟨hn2, hnot⟩ := linesNotV hx (c := c192) rfl hHG' hVG' e17 e5 e18 e19 hF1' hr2 hb2
         exact apart_of_ne (by decide) hn2 fun i hi j hj e ↦ hnot j hj (e ▸ hlb i hi)
       · exact (hF1'.linesOut h0 (hlb i hi)).imp id Option.isNone_iff_eq_none.mp
     · simp [c192, base, rsV, rsH, rs0] at hq
@@ -321,6 +348,43 @@ theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
       rw [Env.base_eq hb14, e47, e54, show (gOf σ192 (A.envAt k g st.data)) 55 = l.1 from e55, BitVec.zero_mul, BitVec.add_zero,
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
+/-- **The borrow taken** at `.L…_13`: a walk from `c98` that writes the frame from `lo` to `hi` and
+the borrow flag, `-1`, keeps the runtime with the scratch borrowed; its writes are a step's bytes. -/
+theorem c98_borrow (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {S : SState} {lo hi : Nat} (hhi : hi ≤ 176)
+    {st' : MachineState} (hm : Match (c98.envAt k g st.data) S st'.data)
+    (hwi : writesWithin S [(0, lo, hi), (8, 0, 8)] = true)
+    (hfl : (List.range 8).all (fun i ↦ findWrite 8 i S.mem == some (.lit m1, i)) = true)
+    {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) :
+    RtIn x st'.data l len (2 ^ 64 - 1) ∧
+      ∀ a, InLim (c98.envAt k g st.data) [(0, lo, hi), (8, 0, 8)] a → Foot x a := by
+  have hHG := hA.p.1.1
+  let env := c98.envAt k g st.data
+  have h0 := hx.tlsT
+  have hb8 : env.regions[8]? = some (x.cell, 40) := by
+    show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
+  obtain ⟨_, _, hF0, _⟩ := id hIn
+  have hcnw : NoWrap x.cell scratchCellBytes := hF0.2.2.2.2.2.2.2.2.2
+  have hk := hm.kept_ro hA.wf
+  have hW := hm.sameOutside_within hA.wf hwi
+  have hWf : ∀ a, InLim env [(0, lo, hi), (8, 0, 8)] a →
+      scratchRet x.m0 x.n a ∨ InRange x.cell scratchCellBytes a := fun a h ↦
+    (inLim_pair h).imp (fun h ↦ (hx.frameLim (c := c98) rfl (g17_eq hA) hhi h).1)
+      (fun h ↦ cell_lim hb8 (by decide) h)
+  have hflag : WordAt st'.data.dmem x.cell 8 (2 ^ 64 - 1) := by
+    refine wordAt_m1 (hm.bytesAt_write hb8 (o := 0) (n := 8) (v := .lit m1) (by decide) fun i hi ↦ ?_)
+    rw [Nat.zero_add]
+    exact beq_iff_eq.mp (List.all_eq_true.mp hfl i (List.mem_range.mpr hi))
+  have hF1 : ScratchF st'.data.dmem x.cell l (2 ^ 64 - 1) len :=
+    hF0.setFlag hk hW (fun i h8 hi hR ↦ by
+      rcases inLim_pair hR with h | h
+      · exact (hx.linesOff _ (.inl (inRange_self hi))).1
+          (hx.frameLim (c := c98) rfl (g17_eq hA) hhi h).1
+      · have := cell_lim_off hb8 hcnw hi h
+        omega) hflag
+  exact ⟨RtIn.frame' hx hIn hk hW (fun p hp ↦ (hWf p hp).elim .inl (.inr ∘ .inr)) hF1,
+    fun a h ↦ (hWf a h).elim .inl fun h ↦ .inr (.inr (.inr ⟨0, h0, .inl h⟩))⟩
+
 /-- **`.L…_13` to the lane loop**, with lines enough for the tile: the borrow taken. -/
 theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {st' : MachineState}
@@ -330,7 +394,8 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hpc : st'.pc = Host.addrOf (k + 192)) :
     ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
-  obtain ⟨l, len, σ, hrtA, hF0, hot, hfacts⟩ := (rtNow_iff hx).mp hrt
+  obtain ⟨l, len, hIn0⟩ := (rtNow_iff hx).mp hrt
+  obtain ⟨_, _, hF0, _⟩ := id hIn0
   let env := c98.envAt k g st.data
   let g' := gOf σ192 env
   have h0 := hx.tlsT
@@ -338,7 +403,6 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hwi : writesWithin w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2
-  have hk := hm.kept_ro hA.wf
   have hW := hm.sameOutside_within hA.wf hwi
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
     show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
@@ -349,7 +413,6 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have h43 : env.vars 43 = BitVec.ofNat 64 x.c.chunk := hVG.2.2.2.2.2.2.2.1
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF0.2.2.2.2.2.2.1
   have hlenl : len ≤ l.2 := hF0.2.2.2.1.2
-  have hcnw : NoWrap x.cell scratchCellBytes := hF0.2.2.2.2.2.2.2.2.2
   have hcpos := hx.chunk_pos
   have hclt := hx.chunk_lt
   have hgeom := hx.geom
@@ -361,25 +424,7 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h
     omega
   -- The writes: the frame and the borrow flag.
-  have hWf : ∀ a, InLim env [(0, 16, 128), (8, 0, 8)] a →
-      scratchRet x.m0 x.n a ∨ InRange x.cell scratchCellBytes a := fun a h ↦
-    (inLim_pair h).imp (fun h ↦ (hx.frameLim (c := c98) rfl (g17_eq hA) (by decide) h).1)
-      (fun h ↦ cell_lim hb8 (by decide) h)
-  have hfoot : ∀ a, InLim env [(0, 16, 128), (8, 0, 8)] a → Foot x a := fun a h ↦
-    (hWf a h).elim .inl fun h ↦ .inr (.inr (.inr ⟨0, h0, .inl h⟩))
-  have hflag : WordAt st'.data.dmem x.cell 8 (2 ^ 64 - 1) := by
-    refine wordAt_m1 (hm.bytesAt_write hb8 (o := 0) (n := 8) (v := .lit m1) (by decide) fun i hi ↦ ?_)
-    rw [Nat.zero_add]
-    exact beq_iff_eq.mp (List.all_eq_true.mp w98_3_flag i (List.mem_range.mpr hi))
-  have hF1 : ScratchF st'.data.dmem x.cell l (2 ^ 64 - 1) len :=
-    hF0.setFlag hk hW (fun i h8 hi hR ↦ by
-      rcases inLim_pair hR with h | h
-      · exact (hx.linesOff _ (.inl (inRange_self hi))).1
-          (hx.frameLim (c := c98) rfl (g17_eq hA) (by decide) h).1
-      · have := cell_lim_off hb8 hcnw hi h
-        omega) hflag
-  have hIn : RtIn x st'.data l len (2 ^ 64 - 1) :=
-    RtIn.frame' hx ⟨σ, hrtA, hF0, hot, hfacts⟩ hk hW (fun p hp ↦ (hWf p hp).elim .inl (.inr ∘ .inr)) hF1
+  obtain ⟨hIn, hfoot⟩ := c98_borrow hx hA (by decide) hm hwi w98_3_flag hIn0
   have e17 : g' 17 = x.fb := (g17_eq hA : g 17 = x.fb)
   have e5 : g' 5 = x.a := (hA.fixed.regs .rdi : g 5 = _)
   have e18 : g' 18 = gotAddr "memcpy" :=
@@ -408,7 +453,8 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     · show v53S.eval env = v49S.eval env - _
       simp only [v53S, v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
       rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
-  exact enter192 hx hA hm hpc hok w98_3_cov e17 e5 e18 e19 e30 e47 hP
+  exact enter192 hx hA hm hpc hok (fun a h ↦ (covered_cov (ex := []) (fun _ _ ↦ rfl) w98_3_cov
+    (H' := Hh x g') (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h).imp_right .inl) e17 e5 e18 e19 e47 hP
 
 end
 

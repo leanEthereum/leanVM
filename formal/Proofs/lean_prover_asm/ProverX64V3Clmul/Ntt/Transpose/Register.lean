@@ -99,15 +99,17 @@ theorem Ok.calleeRet (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : 
   omega
 
 /-- **The runtime's precondition at a call from the frame's base**, for `S + 56` bytes of stack
-(`register`'s `56` and its callee's `S`), from the runtime's state at a tile. -/
-theorem Ok.rtPreCall (hx : Ok x) {σ : RtState} {l : BitVec 64 × Nat} {d : MachineData}
-    (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d)
+(`register`'s `56` and its callee's `S`), from the runtime at `σ`, which owns only what it owned at
+the entry, what was not data memory or the scratches' lines then. -/
+theorem Ok.rtPreCall (hx : Ok x) {σ : RtState} {d : MachineData} (hrt : RtAt x.rt σ d.dmem)
+    (hown : ∀ p, σ.own p → x.σ0.own p ∨ (x.m0.dmem.get? p).isNone ∨
+      ∃ i < x.T, InRange (lineBlock (x.lines i)).1 (lineBlock (x.lines i)).2 p)
     (hk : Kept x.m0.dmem d.dmem) (hrsp : rspOf d = x.fb) : RtPre x.rt (x.S + 56) σ d := by
   obtain ⟨n1, n2, n3⟩ := hx.n_toNat
   have hfb := (hx.frameByte (i := 0) (by decide)).1
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hfb
   have hst0 := hx.stack
-  refine ⟨⟨?_, ?_, ?_⟩, hst.1.1, hst.1.2.1, fun p hp hown ↦ ?_, hst.1.2.2,
+  refine ⟨⟨?_, ?_, ?_⟩, hrt.1, hrt.2.1, fun p hp ho ↦ ?_, hrt.2.2,
     fun l hl i hi hp ↦ hx.gotOffStack hl hi (hx.calleeRet hrsp hp)⟩
   · rw [hrsp, hfb]; simp only [Ctx.n, tlmStack, tlmFrame, Ctx.rsp0] at *; omega
   · rw [hrsp, hfb]; simp only [Ctx.rsp0] at *; omega
@@ -115,7 +117,7 @@ theorem Ok.rtPreCall (hx : Ok x) {σ : RtState} {l : BitVec 64 × Nat} {d : Mach
     intro i hi
     exact hk _ (hst0.2.2 i (by simp only [Ctx.n, tlmStack, tlmFrame] at *; omega))
   · have hr := hx.calleeRet hrsp hp
-    rcases hst.2.2.2.2.1 p hown with h | h | ⟨i, hi, h⟩
+    rcases hown p ho with h | h | ⟨i, hi, h⟩
     · exact hx.stackNotOwn hr h
     · have := hx.stackMapped hr
       rw [Option.isNone_iff_eq_none.mp h] at this
@@ -245,7 +247,7 @@ theorem head_c365 (hx : Ok x) (hreg : RegisterLive x.rt x.S) {g : Nat → BitVec
   have e19 : gD x g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := gD x g 19) (n := 8) rfl).symm.trans (hA'.m.labels _ 3 rfl)
   obtain ⟨σ, l, hst1, ho1⟩ := hrt.trans hx hk hW hWs
-  have hpre1 := hx.rtPreCall hst1 hk1 hrsp1
+  have hpre1 := hx.rtPreCall hst1.1 hst1.2.2.2.2.1 hk1 hrsp1
   have unm : ∀ p, (st1.data.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
     unfold Unm
     cases h0 : x.m0.dmem.get? p

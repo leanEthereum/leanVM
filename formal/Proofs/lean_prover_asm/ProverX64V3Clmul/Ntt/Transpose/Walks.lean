@@ -270,27 +270,63 @@ theorem w98_8 :
     callOk2 ([(69, .load 8 24 8), (70, v70S)])
       [] [] c98 c379 14 w98.S8 [(0, 0, 104), (8, 0, 8)] [(8, 8, 24)] [] = true := by
   decide +kernel
+/-- At `do_reserve_and_handle`'s call: RSP the frame's base, RDI the cell's `RawVecInner`, RSI the
+length, RDX the lines to add, RCX and R8 a line's alignment and size. -/
+theorem w98_8_regs : w98.S8.reg .rsp = some (.ptr 0 0) ∧ w98.S8.reg .rdi = some (.var 41) ∧
+    w98.S8.reg .rsi = some (.load 8 24 8) ∧ w98.S8.reg .rdx = some (.bin .sub .W64 needS (.load 8 24 8)) ∧
+    w98.S8.reg .rcx = some (.lit 64) ∧ w98.S8.reg .r8 = some (.lit 64) := by
+  decide +kernel
+theorem w98_8_flag : (List.range 8).all (fun i ↦ findWrite 8 i w98.S8.mem == some (.lit m1, i)) = true := by
+  decide +kernel
+/-- The frame's, the borrow flag's and the callee's writes, in `c379`'s dirty ranges. -/
+theorem w98_8_cov :
+    (c98.dirty ++ [(0, 0, 104), (8, 0, 8)] ++ [(8, 8, 24)]).all
+      (covered [(69, .load 8 24 8), (70, v70S)] (exOf [] []) c98 c379) = true := by
+  decide +kernel
 theorem w98_9 :
     edgeOk2 ([(69, .load 8 24 8), (73, .load 8 24 8), (70, v70S)])
       c98 c117 14 w98.S9 [(0, 16, 104), (8, 0, 8)] = true := by
+  decide +kernel
+theorem w98_9_flag : (List.range 8).all (fun i ↦ findWrite 8 i w98.S9.mem == some (.lit m1, i)) = true := by
+  decide +kernel
+/-- The frame's and the borrow flag's writes, in `c117`'s dirty ranges. -/
+theorem w98_9_cov :
+    (c98.dirty ++ [(0, 16, 104), (8, 0, 8)]).all
+      (covered [(69, .load 8 24 8), (73, .load 8 24 8), (70, v70S)] [] c98 c117) = true := by
   decide +kernel
 
 sym_walk w379 := run code (jumpTable code) cuts c379.i c379.S
 theorem w379_0 :
     edgeOk2 ([(73, .load 8 24 8)]) c379 c117 14 w379.S0 [] = true := by
   decide +kernel
+theorem w379_cov : (c379.dirty ++ []).all (covered [(73, .load 8 24 8)] [] c379 c117) = true := by
+  decide +kernel
 
 sym_walk w117 := run code (jumpTable code) cuts c117.i c117.S
 theorem w117_0 :
     edgeOk2 ([(45, v45S), (46, .var 73)]) c117 c138 14 w117.S0 [] = true := by
   decide +kernel
+theorem w117_0_cov : (c117.dirty ++ []).all (covered [(45, v45S), (46, .var 73)] [] c117 c138) = true := by
+  decide +kernel
 theorem w117_1 :
     callOk2 ([(72, .load 8 16 8)]) [] [] c117 c132 14 w117.S1 [(0, 0, 8)] [] [] = true := by
+  decide +kernel
+/-- At `memset`'s call: RSP the frame's base, RDI the first new line, RSI `0`, RDX the bytes of the
+new lines but the last. -/
+theorem w117_1_regs : w117.S1.reg .rsp = some (.ptr 0 0) ∧
+    w117.S1.reg .rdi = some (.bin .add .W64 (.load 8 16 8) (.bin .shl .W64 (.var 73) (.lit 6))) ∧
+    w117.S1.reg .rsi = some (.lit 0) ∧
+    w117.S1.reg .rdx = some (.bin .shl .W64 (.bin .add .W64 (.un .not .W64 (.var 69)) needS) (.lit 6)) := by
+  decide +kernel
+theorem w117_1_cov :
+    (c117.dirty ++ [(0, 0, 8)] ++ []).all (covered [(72, .load 8 16 8)] (exOf [] []) c117 c132) = true := by
   decide +kernel
 
 sym_walk w132 := run code (jumpTable code) cuts c132.i c132.S
 theorem w132_0 :
     edgeOk2 ([(45, v45S2), (46, v46S)]) c132 c138 14 w132.S0 [] = true := by
+  decide +kernel
+theorem w132_cov : (c132.dirty ++ []).all (covered [(45, v45S2), (46, v46S)] [] c132 c138) = true := by
   decide +kernel
 
 sym_walk w138 := run code (jumpTable code) cuts c138.i c138.S
@@ -298,6 +334,17 @@ theorem w138_3 :
     edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
       (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])
       c138 c192 14 w138.S3 [(0, 16, 128), (8, 24, 32), (14, 0, 64)] = true := by
+  decide +kernel
+/-- The frame's and the length's writes, in `c192`'s dirty ranges (the line's, region `14`, are
+the lines'). -/
+theorem w138_3_cov :
+    (c138.dirty ++ [(0, 16, 128), (8, 24, 32)]).all
+      (covered [(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
+        (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)] [] c138 c192) = true := by
+  decide +kernel
+/-- The length's write: the last new line's index plus one. -/
+theorem w138_3_len : (List.range 8).all (fun i ↦
+    findWrite 8 (24 + i) w138.S3.mem == some (.bin .add .W64 (.var 46) (.lit 1), i)) = true := by
   decide +kernel
 
 sym_walk w192 := run code (jumpTable code) cuts c192.i c192.S

@@ -57,9 +57,11 @@ def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
   ∀ t', (reg x.m0 .rsi).toNat ≤ t' → t' < t → ∀ i < x.c.chunk,
     BytesAt d (x.c.outAddr t' i) (x.c.tileBytes x.m0.dmem t' i)
 
-/-- The heap part at the head: the tiles `[lo, t)` of the output. -/
+/-- The heap part: the tiles `[lo, t)` of the output, and what was not data memory at the entry
+(the scratch's lines may be there, and an edge writes them as an edge writes the heap part). -/
 def Hh [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (p : BitVec 64) : Prop :=
-  ∃ t, (reg x.m0 .rsi).toNat ≤ t ∧ t < (g 30).toNat ∧ InRange (x.c.outAddr t 0) (8 * x.c.chunk) p
+  (∃ t, (reg x.m0 .rsi).toNat ≤ t ∧ t < (g 30).toNat ∧ InRange (x.c.outAddr t 0) (8 * x.c.chunk) p) ∨
+    Unm x.m0 p
 
 /-- **At the task loop's head**: the regions' ghosts, the tile `t` (ghost `30`) in `[lo, hi)`, the
 tiles before it done, the bytes the closure only reads as at the entry, the runtime (`RtNow`), the
