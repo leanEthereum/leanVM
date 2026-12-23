@@ -51,7 +51,7 @@ theorem aligned16 {q : BitVec 64} {j : Nat} (h : q.toNat % 16 = 0) (hj : j ≤ 4
 /-- The heap's state survives dropping live blocks. -/
 theorem HeapInv.sub {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h)
     {l : List (BitVec 64 × Nat)} (hl : ∀ b ∈ l, b ∈ σ.live) : HeapInv ⟨σ.own, l⟩ d h :=
-  { hi with live := fun b hb => hi.live b (hl b hb), ext := hi.ext.mono (fun _ _ h => h) fun _ _ => rfl }
+  { hi with live := fun b hb => hi.live b (hl b hb) }
 
 theorem liveApart_sub {σ : RtState} {d : DataMem} (h : LiveApart σ d)
     {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : LiveApart ⟨σ.own, l⟩ d :=

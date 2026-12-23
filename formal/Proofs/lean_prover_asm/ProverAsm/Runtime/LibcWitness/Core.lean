@@ -320,8 +320,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
     by rw [hq]; have := hi.al; omega, hne, ?_⟩
   · refine ⟨hw0, by unfold bumpNext; show 0x10000010 ≤ _; omega,
       by unfold bumpNext; show _ ≤ 0x20000000; omega, by unfold bumpNext; omega,
-      fun i hi' => ⟨hi.ownBump i hi', hnotq _ (.inl ?_)⟩, fun p h1 h2 => ?_, fun b hb => ?_,
-      hi.ext.mono (fun p hp' ho => ⟨ho, hnotq _ (.inl ?_)⟩) fun p hp' => hout p ?_ ?_⟩
+      fun i hi' => ⟨hi.ownBump i hi', hnotq _ (.inl ?_)⟩, fun p h1 h2 => ?_, fun b hb => ?_⟩
     · rw [toNat_add_ofNat _ _ (by rw [hbw]; omega), hbw]
       omega
     · have h2' : p.toNat < 0x20000000 := h2
@@ -342,12 +341,6 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
           exact hout _ (by rw [e]; omega) (by rw [e]; omega)
         · have e := hhdr b.1 i hi' (by omega)
           exact ⟨a4 i hi', hnotq _ (.inl (by rw [e]; omega))⟩
-    · unfold Rsv at hp'
-      omega
-    · unfold Rsv at hp'
-      omega
-    · unfold Rsv at hp'
-      omega
   · refine ⟨fun b hb i hi' ⟨ho, hn'⟩ => ?_, List.pairwise_cons.mpr ⟨fun b hb => .inr ?_,
       hpre.2.2.1.2.1⟩, fun b hb => ?_⟩
     · simp only [grant, List.mem_cons] at hb

@@ -318,6 +318,17 @@ theorem parkerOf_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem
     exact this]
 
 omit [Kraken.Labels] in
+/-- Worker `j`'s thread handle depends only on the array. -/
+theorem threadOf_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem}
+    (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) :
+    threadOf d' wp j = threadOf d wp j := by
+  unfold threadOf
+  rw [wordOf_congr (d' := d) fun i hi ↦ by
+    have := h _ (worker_inRange (o := 0) (i := i) hj (by unfold workerBytes; omega))
+    rw [Nat.add_zero] at this
+    exact this]
+
+omit [Kraken.Labels] in
 /-- A started worker's `Once` word depends only on the array. -/
 theorem once_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem}
     (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) (ho : WordAt d (onceAddr wp j) 4 0) :

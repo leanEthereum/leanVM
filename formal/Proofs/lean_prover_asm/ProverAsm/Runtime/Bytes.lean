@@ -60,6 +60,16 @@ theorem kept_writeBytes (d : DataMem) (a : BitVec 64) (f : Nat → UInt8) :
     · rfl
     · rw [← Std.ExtHashMap.get?_eq_getElem?]; exact kept_writeBytes d a f n p h
 
+/-- `a + o + i` is `a + (o + i)`. -/
+theorem add_ofNat_add (a : BitVec 64) (o i : Nat) :
+    a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- The offset of `a + x` from `a` is `x`. -/
+theorem toNat_add_ofNat_sub (a : BitVec 64) {x : Nat} (hx : x < 2 ^ 64) :
+    (a + BitVec.ofNat 64 x - a).toNat = x := by
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hx
+
 /-- The digits of `v` in base `256` sum back to `v` modulo `256 ^ n`. -/
 theorem digits_sum (v : Nat) : ∀ n,
     ((List.range n).map fun i ↦ v / 256 ^ i % 256 * 256 ^ i).sum = v % 256 ^ n
