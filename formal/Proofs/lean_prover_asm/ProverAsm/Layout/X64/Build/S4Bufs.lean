@@ -28,32 +28,6 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
 @[expose] public section
 
-/-- Two members of a pairwise list, distinct, are related one way or the other. -/
-theorem pairwise_ne {α : Type} {R : α → α → Prop} {l : List α} (hl : l.Pairwise R) {x y : α} (hx : x ∈ l)
-    (hy : y ∈ l) (hne : x ≠ y) : R x y ∨ R y x := by
-  induction l with
-  | nil => cases hx
-  | cons a t ih =>
-    rw [List.pairwise_cons] at hl
-    rcases List.mem_cons.mp hx with h1 | h1
-    · rcases List.mem_cons.mp hy with h2 | h2
-      · exact absurd (h1.trans h2.symm) hne
-      · subst h1
-        exact .inl (hl.1 _ h2)
-    · rcases List.mem_cons.mp hy with h2 | h2
-      · subst h2
-        exact .inr (hl.1 _ h1)
-      · exact ih hl.2 h1 h2
-
-/-- **Two distinct live blocks share no byte.** -/
-theorem live_apart {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {x y : BitVec 64 × Nat} (hx : x ∈ σ.live)
-    (hy : y ∈ σ.live) (hne : x ≠ y) {q : BitVec 64} (h1 : InRange x.1 x.2 q) (h2 : InRange y.1 y.2 q) : False := by
-  have hnx := (hla.2.2 _ hx).2.1
-  have hny := (hla.2.2 _ hy).2.1
-  rcases pairwise_ne hla.2.1 hx hy hne with hap | hap
-  · exact Fragment.not_apart hnx hny h1 h2 hap
-  · exact Fragment.not_apart hny hnx h2 h1 hap
-
 /-- **A column `Table::fill` writes** into a window of the height (`TableFillPost`'s `kind.fill (a.ctx kind) a.out`)
 is `build`'s column of the table (`tableFill`), on the same arguments at the height `2^{taus[t]}`: `tableFill`'s
 windows differ only where the call's are empty or, for `KECCAK`, on its input lanes, which the window `i` is not. -/
