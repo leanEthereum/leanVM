@@ -162,14 +162,16 @@ def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves ro
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
-flag clear; the result written, not given to the runtime (`NoGift`). -/
+flag clear; the result written, not given to the runtime (`NoGift`); every block live after the call that was
+not before it fresh (`Fresh`); the builder and its buffers pairwise apart. -/
 def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
-    KeepsLive σ σ' ∧ m'.df = false ∧
+    KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
-    ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
+    (∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2) ∧
+    (builderRegions (reg m .rdi) np up ups none st).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
 
 /-- **`new`'s contract.** -/
 def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
@@ -348,8 +350,9 @@ def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block of at least their bytes; the builder's other blocks are taken back; the runtime owns none of the
-result. -/
+block of at least their bytes, handed out of the runtime's memory, unmapped memory or the builder's nodes'
+buffer (`Handed`: `realloc` may reuse it); the caller's other blocks that are not empty stay live, and no
+other block is new; the runtime owns none of the result. -/
 def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
@@ -357,7 +360,9 @@ def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Bui
     RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
     ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
-    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
+    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧
+      Handed S σ σ' (InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) m m' np' n ∧
+      (∀ b ∈ σ.live, 0 < b.2 → b ∉ rs.tail → b ∈ σ'.live) ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=

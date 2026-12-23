@@ -106,24 +106,63 @@ end Ctx
 
 /-! ## The claims' effects in blocks -/
 
-/-- Steps that each return the local state to `l0`, in turn: each one's effect from `l0`, in turn. -/
-theorem runSteps_flatMap_reset {D L : Type} (l0 : L) (f : Nat → List (D × L → D × L))
-    (hret : ∀ i d, (runSteps (f i) (d, l0)).2 = l0) :
-    ∀ (l : List Nat) (d : D),
-      (runSteps (l.flatMap f) (d, l0)).1 = l.foldl (fun d i ↦ (runSteps (f i) (d, l0)).1) d
-  | [], _ => rfl
-  | i :: l, d => by
-    have e : runSteps (f i) (d, l0) = ((runSteps (f i) (d, l0)).1, l0) := Prod.ext rfl (hret i d)
-    rw [List.flatMap_cons, runSteps_append, e, List.foldl_cons]
-    exact runSteps_flatMap_reset l0 f hret l _
+section Blocks
+
+/-- `l` with its entry for `t` set to `v`. -/
+def setAt {M : Type} (l : Nat → M) (t : Nat) (v : M) : Nat → M := fun t' ↦ if t' = t then v else l t'
+
+@[simp] theorem setAt_same {M : Type} (l : Nat → M) (t : Nat) (v : M) : setAt l t v t = v := by
+  simp [setAt]
+
+theorem setAt_ne {M : Type} (l : Nat → M) {t t' : Nat} (v : M) (h : t' ≠ t) : setAt l t v t' = l t' := by
+  simp [setAt, h]
+
+@[simp] theorem setAt_idem {M : Type} (l : Nat → M) (t : Nat) (v w : M) :
+    setAt (setAt l t v) t w = setAt l t w := by
+  funext t'; by_cases h : t' = t <;> simp [setAt, h]
+
+theorem setAt_self {M : Type} (l : Nat → M) (t : Nat) : setAt l t (l t) = l := by
+  funext t'; by_cases h : t' = t <;> simp [setAt, h]
+
+variable {D M : Type} {step : Nat → D × (Nat → M) → D × (Nat → M)}
+
+/-- Steps of task `t` that read and write only the claim's entry for `t` (`hloc`): from two states
+that agree at `t`, the same memory, and the first state with its entry for `t` the second's. -/
+theorem runSteps_replicate_loc
+    (hloc : ∀ t d (l l' : Nat → M), l t = l' t →
+      (step t (d, l)).1 = (step t (d, l')).1 ∧
+        (step t (d, l)).2 = setAt l t ((step t (d, l')).2 t)) (t : Nat) :
+    ∀ (k : Nat) (d : D) (l l' : Nat → M), l t = l' t →
+      (runSteps (List.replicate k (step t)) (d, l)).1 = (runSteps (List.replicate k (step t)) (d, l')).1 ∧
+        (runSteps (List.replicate k (step t)) (d, l)).2 =
+          setAt l t ((runSteps (List.replicate k (step t)) (d, l')).2 t)
+  | 0, _, l, l', h => ⟨rfl, by
+    show l = setAt l t (l' t)
+    rw [← h, setAt_self]⟩
+  | k + 1, d, l, l', h => by
+    obtain ⟨e1, e2⟩ := hloc t d l l' h
+    obtain ⟨-, f2⟩ := hloc t d l' l' rfl
+    obtain ⟨A, hA⟩ : ∃ A, (step t (d, l')).1 = A := ⟨_, rfl⟩
+    obtain ⟨a, ha⟩ : ∃ a, (step t (d, l')).2 t = a := ⟨_, rfl⟩
+    rw [hA] at e1
+    rw [ha] at e2 f2
+    have hs : step t (d, l) = (A, setAt l t a) := Prod.ext e1 e2
+    have hs' : step t (d, l') = (A, setAt l' t a) := Prod.ext hA f2
+    simp only [List.replicate_succ, runSteps]
+    rw [hs, hs']
+    obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc t k A (setAt l t a)
+      (setAt l' t a) (by simp)
+    exact ⟨g1, by rw [g2, setAt_idem]⟩
 
 /-- **A claim's effect is its one-block claims' effects in turn**, when a claim's step does not depend
-on the claim (`step`), every claim starts from one local state `l0`, and the `130` steps of a block
-return it there. -/
-theorem mStepsL_eff_blocks {D L : Type} {cstep : Claim → Nat → D × L → D × L}
-    {step : Nat → D × L → D × L} (hc : ∀ c t, cstep c t = step t) {l0 : L}
-    (hret : ∀ t d, (runSteps (List.replicate 130 (step t)) (d, l0)).2 = l0) (first : Nat) (c : Claim)
-    (d : D) :
+on the claim (`step`), the claims' states are maps from tasks (`Nat → M`), every claim starts from one
+state `l0`, and a step of task `t` reads and writes only the entry for `t` (`hloc`). -/
+theorem mStepsL_eff_blocks {cstep : Claim → Nat → D × (Nat → M) → D × (Nat → M)}
+    (hc : ∀ c t, cstep c t = step t) {l0 : Nat → M}
+    (hloc : ∀ t d (l l' : Nat → M), l t = l' t →
+      (step t (d, l)).1 = (step t (d, l')).1 ∧
+        (step t (d, l)).2 = setAt l t ((step t (d, l')).2 t))
+    (first : Nat) (c : Claim) (d : D) :
     (runSteps (Ctx.mStepsL cstep first c) (d, l0)).1 =
       (claimTasks c).foldl
         (fun d i ↦ (runSteps (Ctx.mStepsL cstep first ⟨i, i + 1, c.worker⟩) (d, l0)).1) d := by
@@ -133,8 +172,32 @@ theorem mStepsL_eff_blocks {D L : Type} {cstep : Claim → Nat → D × L → D 
   have h1 : ∀ i, Ctx.mStepsL cstep first ⟨i, i + 1, c.worker⟩ =
       List.replicate 130 (step (first + i)) := fun i ↦ by
     rw [hm]; simp [claimTasks]
-  rw [hm, runSteps_flatMap_reset l0 _ (fun i d ↦ hret (first + i) d)]
+  -- Blocks of distinct tasks, from a state that agrees with `l0` on them.
+  have key : ∀ (is : List Nat) (d : D) (l : Nat → M), is.Nodup → (∀ i ∈ is, l (first + i) = l0 (first + i)) →
+      (runSteps (is.flatMap fun i ↦ List.replicate 130 (step (first + i))) (d, l)).1 =
+        is.foldl (fun d i ↦ (runSteps (List.replicate 130 (step (first + i))) (d, l0)).1) d := by
+    intro is
+    induction is with
+    | nil => intro _ _ _ _; rfl
+    | cons i is ih =>
+      intro d l hnd hl
+      obtain ⟨hi, hnd⟩ := List.nodup_cons.mp hnd
+      obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc (first + i) 130 d l l0 (hl i List.mem_cons_self)
+      have hX : runSteps (List.replicate 130 (step (first + i))) (d, l) =
+          ((runSteps (List.replicate 130 (step (first + i))) (d, l0)).1,
+            setAt l (first + i) ((runSteps (List.replicate 130 (step (first + i))) (d, l0)).2
+              (first + i))) := Prod.ext g1 g2
+      rw [List.flatMap_cons, runSteps_append, List.foldl_cons, hX]
+      refine ih _ _ hnd fun i' hi' ↦ ?_
+      have hne : first + i' ≠ first + i := fun e ↦ hi (by
+        have : i' = i := by omega
+        exact this ▸ hi')
+      rw [setAt_ne _ _ hne]
+      exact hl i' (List.mem_cons_of_mem _ hi')
+  rw [hm, key (claimTasks c) d l0 (List.nodup_range' 1 (by decide)) fun _ _ ↦ rfl]
   simp only [h1]
+
+end Blocks
 
 /-! ## FRAME and ABSORB -/
 
@@ -146,11 +209,11 @@ variable {L : Type} {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {
 /-- The claim's steps from `l0 c` represent the model's steps of its labels, no other claim holding
 one of its blocks. -/
 theorem rep_claim
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {d : DataMem}
-    {ls : Claim → L} {x : Conf} (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
+    {ls : Claim → L} {x : Conf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
     (hl : ls c = l0 c) (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t) :
-    RepL p base uptr N cut d0 Arena Free Out OutFlags Loc
+    RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc
       ((runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1,
         fun c' ↦ if c' = c then (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).2 else ls c')
       (cx.runLabels (claimLabels first c) x) := by
@@ -163,10 +226,10 @@ only at `F`, from memory and claims' states that represent a configuration, the 
 `l0 c` and no other claim holding one of its blocks, the claim's effect keeps every byte outside the
 builder's nodes and counters, `Arena`, `Free`, the flags' pointer and `F`. -/
 theorem merkle_frame
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {F : BitVec 64 → Prop}
     (hOut : MerkleOutOk F Out) {d : DataMem} {ls : Claim → L} {x : Conf}
-    (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x) (hl : ls c = l0 c)
+    (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x) (hl : ls c = l0 c)
     (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t) :
     ∀ q, ¬ InBuilder base uptr N cut q → ¬ Arena q → ¬ Free q → ¬ PtrWord p q → ¬ F q →
       (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1.get? q = d.get? q := by
@@ -179,12 +242,12 @@ theorem merkle_frame
 /-- **FRAME on the builder's header**: with the header off the builder's nodes and counters, `Arena`
 and `Free`, a byte of it outside the flags' pointer and `F` is kept. -/
 theorem merkle_frame_hdr
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {F : BitVec 64 → Prop}
     (hOut : MerkleOutOk F Out)
     (hH : ∀ i < mbBytes, ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     (hB : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i)) {d : DataMem}
-    {ls : Claim → L} {x : Conf} (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
+    {ls : Claim → L} {x : Conf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
     (hl : ls c = l0 c) (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t) :
     ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) → ¬ F (p + BitVec.ofNat 64 i) →
       (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1.get? (p + BitVec.ofNat 64 i) =
@@ -198,12 +261,12 @@ claim holding one of its blocks, the claim's effect, with the claim's state its 
 others kept, represents the builder with the claim's blocks absorbed in index order and the claim's
 tasks done. -/
 theorem merkle_absorb
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {d : DataMem}
-    {ls : Claim → L} {x : Conf} (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
+    {ls : Claim → L} {x : Conf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
     (hl : ls c = l0 c) (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t)
     (hfresh : ∀ β ∈ Ctx.claimBlocks first c, x.2 β = .start (β * 2 ^ cx.sh.b) (cx.rows β)) :
-    RepL p base uptr N cut d0 Arena Free Out OutFlags Loc
+    RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc
       ((runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1,
         fun c' ↦ if c' = c then (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).2 else ls c')
       (absorbAll cx.π cx.sh.b cx.rows (Ctx.claimBlocks first c) x.1,
@@ -217,12 +280,12 @@ the blocks `done` begun (`Ctx.pcsOf`), the claim's blocks inside the tree and no
 effect represents the builder with them absorbed at the start with them begun too. No claim holds a
 block at its first step (`MerkleHeldOk`), so no other claim holds one of the claim's. -/
 theorem merkle_absorb_done
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {d : DataMem}
     {ls : Claim → L} {st : Builder} {done : Nat → Bool}
-    (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done))
+    (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done))
     (hl : ls c = l0 c) (hnew : ∀ β ∈ Ctx.claimBlocks first c, β < cx.G0 ∧ done β = false) :
-    RepL p base uptr N cut d0 Arena Free Out OutFlags Loc
+    RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc
       ((runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1,
         fun c' ↦ if c' = c then (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).2 else ls c')
       (absorbAll cx.π cx.sh.b cx.rows (Ctx.claimBlocks first c) st,
@@ -232,7 +295,7 @@ theorem merkle_absorb_done
     obtain ⟨h1, h2⟩ := hnew β hβ
     simp [Ctx.pcsOf, h2, Nat.not_le.mpr h1]
   have hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t :=
-    fun c' _ t ht hh ↦ (hheld _ _ hR.2.2.2.2 c' t hh).2 _ _ (hfresh t ht)
+    fun c' _ t ht hh ↦ (hheld _ _ hR.2.2.2.2.1 c' t hh).2 _ _ (hfresh t ht)
   have h := merkle_absorb hs hheld l0 c hR hl hfree hfresh
   rw [Ctx.pcsOf_claim] at h
   exact h

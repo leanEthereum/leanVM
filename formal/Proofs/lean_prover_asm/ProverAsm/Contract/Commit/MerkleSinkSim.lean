@@ -42,14 +42,14 @@ def SimRep (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : N
     (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop)
     (l0 : Claim → L) (d : DataMem) (st : Builder) (done : Nat → Bool) : Prop :=
-  ∃ ls, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) ∧
+  ∃ ls, RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) ∧
     ∀ c, (∀ β ∈ Ctx.claimBlocks 0 c, done β = false) → ls c = l0 c
 
 /-- **A block is done exactly when its flag is set**: with the flags of `n` blocks of `2^b` leaves out of
 `2^h`, block `first / 2^b` (`first / 2^b < n`) is `MerkleDone` exactly when it is done. -/
 theorem merkleDone_iff {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     {d : DataMem} {ls : Claim → L} {st : Builder} {done : Nat → Bool}
-    (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done))
+    (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done))
     (hL : mbLeaves p d = 2 ^ cx.sh.h) (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {first : Nat}
     (hβ : first / 2 ^ cx.sh.b < n) : MerkleDone p d first ↔ done (first / 2 ^ cx.sh.b) = true := by
   obtain ⟨hon, hoff⟩ := hF d ls st done hR
@@ -69,7 +69,7 @@ theorem merkleDone_iff {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Are
 /-- **A block the flags do not mark is not done.** -/
 theorem not_done_of_flags {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     {d : DataMem} {ls : Claim → L} {st : Builder} {done : Nat → Bool}
-    (hR : RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done))
+    (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done))
     (hL : mbLeaves p d = 2 ^ cx.sh.h) (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {first : Nat}
     (hβ : first / 2 ^ cx.sh.b < n) (hnd : ¬ MerkleDone p d first) : done (first / 2 ^ cx.sh.b) = false :=
   Bool.eq_false_iff.mpr fun h ↦ hnd ((merkleDone_iff hF hR hL hn hβ).mpr h)
@@ -79,7 +79,7 @@ claim's steps (`heff`), whose done blocks and fitting blocks are the site's (`Me
 on a tree of `2^h` leaves (`hL`) with `n` flags (`MerkleFlagsOk`, `hn`) and the block rows the transform
 hands it hashing to the site's rows (`hrows`), absorbs for `SimRep`. -/
 theorem sinkAbsorbs_sim
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
     (hheld : MerkleHeldOk 0 held Loc) (l0 : Claim → L)
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob}
@@ -241,7 +241,7 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
 (`MerkleOutOk`), `F` none of the bytes `Inv` reads, and its calls keeping memory mapped (`EffKept`), keeps
 `Inv` and every other aligned block not done and fitting, on the memories `SimRep` represents. -/
 theorem repSteps_sim
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
     (hheld : MerkleHeldOk 0 held Loc) (l0 : Claim → L)
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob} {units : BitVec 64} {lh : LeafHasher}
@@ -282,7 +282,7 @@ theorem repSteps_sim
     intro c' _ t ht hh
     rw [claimBlocks_blockClaim, List.mem_singleton] at ht
     subst ht
-    refine (hheld _ _ hR.2.2.2.2 c' _ hh).2 (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b)
+    refine (hheld _ _ hR.2.2.2.2.1 c' _ hh).2 (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b)
       (cx.rows (first / 2 ^ cx.sh.b)) ?_
     simp [Ctx.pcsOf, hd, Nat.not_le.mpr (hnG ▸ hlt)]
   have hI0 := (hinv d).mp hI

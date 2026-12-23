@@ -900,14 +900,15 @@ theorem sinkJob_steps : sinkJob.Steps :=
 
 /-- The sink's calls are admissible: race-free, writing nothing. -/
 theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre : DataMem → Prop)
-    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (hR : ∀ c d d', Ready c d → Ready c d')
-    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
-    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J Ready Free rs := by
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
+    (hR : ∀ c d d', Ready c d → Ready c d') (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
+    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
+    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J H Ready Free rs := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ _ ↦ False, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p _ ↦ by rw [claimEff_id], fun _ _ _ _ p h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
+    fun _ _ h ↦ h.elim, fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun _ _ _ _ _ ↦ trivial, fun c d d' h _ _ ↦ hR c d d' h,
       fun c d d' hs p hp ↦ by rw [claimEff_id, claimEff_id]; exact (hs p hp).symm⟩,
     hJ, fun _ _ h ↦ h.elim,
@@ -942,7 +943,13 @@ theorem rodataSafe (rs : List (BitVec 64 × Nat))
 /-- The pool's memory (the `Pool` at `0x4000`, its worker at `0x5000`) and the statics a dispatch reads
 (`TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT` at `0x6008`). -/
 def poolLay : List (BitVec 64 × Nat) := [(0x4000, 640), (0x5000, 24)]
-def staticLay : List (BitVec 64 × Nat) := [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8), (0x6008, 8)]
+
+/-- The statics at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at `cell` and
+`GLOBAL_PANIC_COUNT` at `gp`. -/
+def staticsLay (cell gp : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(0x2000, topoBytes), (0x3000, poolStaticBytes), (cell, 8), (gp, 8)]
+
+def staticLay : List (BitVec 64 × Nat) := staticsLay 0x6000 0x6008
 
 theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegions poolLay q := by
   rcases h with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
@@ -953,14 +960,12 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
     exact absurd this (by decide)
 
 /-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
-`GLOBAL_PANIC_COUNT` at `pc`, and `WORKER_ID` at `cell`. -/
+`GLOBAL_PANIC_COUNT` at `gp`, and `WORKER_ID` at `cell`. -/
 theorem statics_in [Kraken.Labels] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
-    (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {pc : BitVec 64} (hpc : addrOf globalPanicCountLabel = pc)
-    {cell q : BitVec 64}
+    (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {cell gp q : BitVec 64} (hg : addrOf globalPanicCountLabel = gp)
     (h : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
-      InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) :
-    InRegions [(0x2000, topoBytes), (0x3000, poolStaticBytes), (cell, 8), (pc, 8)] q := by
-  rw [ht, hp, hpc] at h
+      InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : InRegions (staticsLay cell gp) q := by
+  rw [ht, hp, hg] at h
   rcases h with hq | hq | hq | hq
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), hq⟩
@@ -975,6 +980,12 @@ theorem inRegions_append_left {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64}
 theorem inRegions_append_right {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64} (h : InRegions rs' q) :
     InRegions (rs ++ rs') q :=
   let ⟨r, hr, hq⟩ := h; ⟨r, List.mem_append_right _ hr, hq⟩
+
+/-- A byte a dispatch reads is in the regions of the pool's memory and the statics. -/
+theorem dispatchReads_in {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) :
+    InRegions (poolLay ++ staticLay) q :=
+  h.elim (fun h ↦ inRegions_append_left (poolMem_in h)) fun h ↦
+    inRegions_append_right (statics_in addr_topology addr_pool addr_panic h)
 
 /-- **The pool's memory and the statics are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes
 apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `SL` (`TOPOLOGY`'s and `POOL`'s
@@ -1030,9 +1041,35 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
   simp [TransformArgs.regions, aTr, nttRegions, length_nttEvals_one]
   exact ⟨rfl, rfl⟩
 
-/-- **`transform`'s preconditions hold, with a sink.** -/
+/-- The sink's heap: the live buffer of 8 bytes at `0x61000`. -/
+def heapTr : DataMem → List (BitVec 64 × Nat) := fun _ ↦ [(0x61000, 8)]
+
+/-- The sink's heap is live, none of the runtime's, apart from the GOT slots, the scratch and the stack. -/
+theorem heapPre_tr : HeapPre 0 σ 1 scr.tbs scr.off scr.lines heapTr sTr := by
+  have hb : ∀ b ∈ heapTr sTr.dmem, b = (0x61000, 8) := fun b hb ↦ by simpa [heapTr] using hb
+  have hr : ∀ p : BitVec 64, InRange 0x61000 8 p → 0x61000 ≤ p.toNat ∧ p.toNat < 0x61008 := fun p hp ↦ by
+    have e : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
+    simp only [InRange, BitVec.toNat_sub, e] at hp; have := p.isLt; omega
+  have ec : (scratchCell (scr.tbs 0) scr.off).toNat = 0x37000 := rfl
+  have es : (rspOf sTr - BitVec.ofNat 64 0).toNat = 0x720008 := rfl
+  refine ⟨fun b h ↦ ?_, fun b h p hp ↦ ?_⟩
+  · obtain rfl := hb b h
+    refine ⟨by simp [σ], fun p hp ↦ ?_⟩
+    obtain ⟨h1, h2⟩ := hr p hp
+    refine ⟨fun h ↦ h, gotApart_at gotAddr_dm (by omega) (by decide) (.inl (by omega)), fun i hi ↦ ?_⟩
+    obtain rfl : i = 0 := by omega
+    have el : (lineBlock (scr.lines 0)).2 = 0 := rfl
+    rintro (hc | hc)
+    · simp only [InRange, BitVec.toNat_sub, ec, scratchCellBytes] at hc; omega
+    · simp only [InRange, el] at hc; omega
+  · obtain rfl := hb b h
+    obtain ⟨h1, h2⟩ := hr p hp
+    simp only [scratchRet, InRange, BitVec.toNat_sub, es]
+    omega
+
+/-- **`transform`'s preconditions hold, with a sink** and a heap of one block. -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) heapTr sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, ht,
@@ -1053,8 +1090,8 @@ theorem transform_pre :
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
-    fun _ _ _ ↦ rfl, ⟨fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
+    fun _ _ _ ↦ rfl, heapPre_tr⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
