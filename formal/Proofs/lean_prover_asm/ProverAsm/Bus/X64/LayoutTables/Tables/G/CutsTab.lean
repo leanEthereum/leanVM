@@ -22,7 +22,8 @@ set_option Elab.async false
 /-- A padding's bytes, `24 · len` with `len` the column count at the frame's `o`, as the code computes them
 (`leaq (,%r15,8), %rax; leaq (%rax,%rax,2), %rbx`). -/
 def tabBytes (o : Nat) : Sym :=
-  .bin .add .W64 (.bin .mul .W64 (.load 0 o 8) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.load 0 o 8) (.lit 8)) (.lit 2))
+  .bin .add .W64 (.bin .mul .W64 (.load 0 o 8) (.lit 8))
+    (.bin .mul .W64 (.bin .mul .W64 (.load 0 o 8) (.lit 8)) (.lit 2))
 
 /-- The column count (ghost 53) at the frame's `o` and the padding's bytes (54). -/
 def σTab (o : Nat) : List (Nat × Sym) := [(53, .load 0 o 8), (54, tabBytes o)]

@@ -37,7 +37,7 @@ theorem eMC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTM (TabM rt σ0 m0 8 rTE 8) g' st') st :=
   g_tabMal (r := rMCE) (co := 56) (fo := 440) hp hmal hSr hpre wETM0 rfl eMC_call eMC_cov eMC_regs.1 eMC_regs.2 rfl
-    rfl rfl rfl (by decide) (by decide) eMC_moves.2.2 (by decide) eMC_moves.1 eMC_moves.2.1 (by decide) (by decide)
+    rfl rfl rfl rfl (by decide) (by decide) eMC_moves.2.2 (by decide) eMC_moves.1 eMC_moves.2.1 (by decide) (by decide)
     (by decide) hA keepG
 
 /-- **The padding's null test**, from `eTM` to `eTB`. -/
@@ -63,7 +63,7 @@ theorem eTS_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 theorem eTL_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g' st') st :=
-  g_table (i := 2) (op := 2) (ot := 920) hp hpre hS wETL eTL_edge eTL_within eTL_cov rfl rfl rfl rfl (by decide)
+  g_table (i := 2) (op := 2) (ot := 920) hp hpre hS wETL eTL_edge eTL_within eTL_cov rfl rfl rfl rfl rfl (by decide)
     (by decide) tab2 (by decide) (by decide) (by decide) (by decide) (by decide) eTL_words.2.2.2.2
     eTL_words.1 eTL_words.2.1 eTL_words.2.2.1 eTL_words.2.2.2.1 (by decide) rfl rfl rfl rfl hA
 

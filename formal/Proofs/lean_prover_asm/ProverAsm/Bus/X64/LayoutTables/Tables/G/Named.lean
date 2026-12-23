@@ -61,13 +61,13 @@ omit [Host] in
 /-- **The columns `named` returned**, a record at the frame's `r.co`: G's facts' records with them. -/
 theorem GAt.addNamed {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s)
     (hr : r.named = false) (hfl : r.fl = none) (hfs : r.fs = []) {b : Buf} {names : List Buf}
-    (hcol : ColumnsAt d (off fr r.co) r.cn b names) :
+    (hcol : ColumnsAt d (off fr r.co) r.cn b names) (hcp : r.cpo = none := by rfl) :
     GAt { r with named := true } d fr { s with cols := b, names := names } ∧
       (GShape.blocks { r with named := true } { s with cols := b, names := names }).Perm
         ((b.block 24 ++ names.flatMap (·.block 1)) ++ s.blocks r) := by
   obtain ⟨ht, -, hf, hl, -⟩ := h
   have hf0 : s.forms = [] := List.length_eq_zero_iff.mp (by rw [hl, hfs]; rfl)
-  refine ⟨⟨ht, fun _ => hcol, fun f h => by simp [hfl] at h, by simp [hf0, hfs],
+  refine ⟨⟨ht, fun _ => by unfold GRecs.ColsAt; rw [hcp]; exact hcol, fun f h => by simp [hfl] at h, by simp [hf0, hfs],
     fun i h _ => absurd h (by simp [hfs])⟩, ?_⟩
   refine List.perm_iff_count.mpr fun a => ?_
   simp [GShape.blocks, hf0, hr, hfl, List.count_append]
@@ -89,7 +89,8 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hregs : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.ptr 0 o) ∧ Sy.reg .rsi = some (.label l) ∧
       Sy.reg .rdx = some (.lit rs.length))
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true)
-    (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072) :
+    (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
+    (hcp : r.cpo = none := by rfl) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n { r with named := true } []) g' st')
       st1 := by
@@ -132,7 +133,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     rw [hrdi, addr_add]
     exact hk1 _ (hA.wf.mapped 0 _ _ hb0 (o + i) (by omega))
   · -- the record
-    obtain ⟨hat', hp⟩ := hat.addNamed hr hfl hfs (show ColumnsAt _ (off (fr0 m0) r.co) r.cn b names by
+    obtain ⟨hat', hp⟩ := hat.addNamed (hcp := hcp) hr hfl hfs (show ColumnsAt _ (off (fr0 m0) r.co) r.cn b names by
       rw [hco, hcn, off, ← hrdi]; exact hcol)
     exact ⟨_, hat', hp⟩
 

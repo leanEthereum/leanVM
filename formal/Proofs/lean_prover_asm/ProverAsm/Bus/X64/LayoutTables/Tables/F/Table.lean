@@ -37,7 +37,7 @@ theorem fDr_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fTM (TabM rt σ0 m0 7 rTF 15) g' st') st :=
   g_tabMal (r := rDr) (co := 408) (fo := 200) hp hmal hSr hpre wFTM0 rfl fDr_call fDr_cov fDr_regs.1 fDr_regs.2 rfl
-    rfl rfl rfl (by decide) (by decide) fDr_moves.2.2 (by decide) fDr_moves.1 fDr_moves.2.1 (by decide) (by decide)
+    rfl rfl rfl rfl (by decide) (by decide) fDr_moves.2.2 (by decide) fDr_moves.1 fDr_moves.2.1 (by decide) (by decide)
     (by decide) hA keepG
 
 /-- **The padding's null test**, from `fTM` to `fTB`. -/
@@ -63,8 +63,8 @@ theorem fTS_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 theorem fTL_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fTL (TabL rt σ0 m0 7 rTF 15) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st') st :=
-  g_table (i := 3) (op := 3) (ot := 88) hp hpre hS wFTL fTL_edge fTL_within fTL_cov rfl rfl rfl rfl (by decide)
-    (by decide) tab3 (by decide) (by decide) (by decide) (by decide) (by decide) fTL_words.2.2.2.2
+  g_table (i := 3) (op := 3) (ot := 88) hp hpre hS wFTL fTL_edge fTL_within fTL_cov rfl rfl rfl rfl rfl
+    (by decide) (by decide) tab3 (by decide) (by decide) (by decide) (by decide) (by decide) fTL_words.2.2.2.2
     fTL_words.1 fTL_words.2.1 fTL_words.2.2.1 fTL_words.2.2.2.1 (by decide) rfl rfl rfl rfl hA
 
 /-- **DEREF's `Table`**, from `fDr` to `gF`. -/
