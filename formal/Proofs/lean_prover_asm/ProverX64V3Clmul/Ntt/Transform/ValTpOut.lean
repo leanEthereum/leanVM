@@ -148,13 +148,13 @@ variable [Host] {c : Call} {K : DispSite} {k : Nat} {kc : DispCtx} {σc σ' : Rt
 none the call may change but the output's. -/
 theorem Call.ArgSafe.kit {q : BitVec 64} (hs : c.ArgSafe q) {bs : List Nat}
     (hkc : c.KitCtx kc) (hd : c.DoneAt bs σc lines d0) (hI : HeadInv K kc σc lines d0)
-    (hStk : ∀ q, K.Stk kc q → scratch c.m0 c.S q) (hk1 : Kept d0.dmem m.dmem) :
+    (hStk : c.KitStk K kc d0) (hk1 : Kept d0.dmem m.dmem) :
     ¬ PubSet K kc d0 q ∧ ¬ (InRange kc.base 16 q ∨ InRange kc.lo (kc.S - 8) q ∨
       (2 ≤ kc.X.T ∧ InRange kc.X.p poolBytes q) ∨ RtMem σc kc.X.T lines m.dmem q) := by
   obtain ⟨-, hT, hp, hwp, hit, hcell, -, -⟩ := hkc
   have hf := hI.fr
   have hD := hd.choose_spec.1
-  have nstk : ¬ K.Stk kc q := fun h' ↦ hs.stk (scratch_ret (hStk q h'))
+  have nstk : ¬ K.Stk kc q := fun h' ↦ hs.stk (hStk.ret h')
   have npm : ¬ PoolMem kc.X.p kc.X.wp kc.X.T d0.dmem q := fun hpm ↦ by
     rw [hp, hwp, hT] at hpm
     exact hs.reads (.inl (hD.2.2.2.1 q hpm))
@@ -186,7 +186,7 @@ theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture
     (hA : AtDoneK K k kc σc lines (tlmBf tc (c.sc.tbs 0) c.sc.off)
       (JobVal c.T tc.tiles (tlmEff tc) (tlmSame (c.sc.tbs 0) c.sc.off) (tlmBf tc (c.sc.tbs 0) c.sc.off)
         (fun _ ↦ False) c.sc.tbs c.sc.off H Keep) d0 σ' lines' stt)
-    (hKeep : Keep) (hStk : ∀ q, K.Stk kc q → scratch c.m0 c.S q) (hT : 0 < c.T) :
+    (hKeep : Keep) (hStk : c.KitStk K kc d0) (hT : 0 < c.T) :
     c.Mid (c.s1 f).2 stt.data ∧ c.MsgAt stt.data.dmem := by
   have hle := h.msgRows_le
   have hrows : c.a.numNtts * c.msgRows ≤ c.a.windowRows * c.a.numNtts := by

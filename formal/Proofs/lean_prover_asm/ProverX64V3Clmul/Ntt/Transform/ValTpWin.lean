@@ -201,9 +201,6 @@ theorem transposeLaneMajor_frame (msg : Array K) (nLanes rowWords logRows firstR
 namespace Call
 variable [Kraken.Labels] (c : Call)
 
-/-- **The message's words** in memory, as at the entry. -/
-def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg
-
 /-- The message's rows. -/
 abbrev msgRows : Nat := 2 ^ (c.a.N - c.a.start)
 
@@ -228,11 +225,6 @@ variable [Kraken.Labels] {c : Call}
 theorem Pre.msgLen (h : Pre c) : c.a.msg.length = c.a.nLanes * c.msgRows := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hl, -⟩ := h.pre
   exact hl
-
-/-- The message's words at the entry. -/
-theorem Pre.msgAt (h : Pre c) : c.MsgAt c.m0.dmem := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hk, -⟩ := h.pre
-  exact hk
 
 theorem Pre.nLanes (h : Pre c) : 0 < c.a.nLanes ∧ c.a.nLanes ≤ c.a.numNtts := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h1, h2, -⟩ := h.pre

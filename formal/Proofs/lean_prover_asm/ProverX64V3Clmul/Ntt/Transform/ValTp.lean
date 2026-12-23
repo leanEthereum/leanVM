@@ -546,7 +546,7 @@ facts so far and the job's heap, at the runtime the dispatch leaves. -/
 theorem Call.DoneAt.kitJob (h : Pre cc) (hkc : cc.KitCtx kc)
     (hd : cc.DoneAt bs σc lines d0) (hJH : cc.HeapAt σc lines d0) (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines Bf (JobVal cc.T n eff Same Bf Free cc.sc.tbs cc.sc.off H Keep) d0 σ' lines' st)
-    (hKeep : Keep) (hStk : ∀ q, K.Stk kc q → scratch cc.m0 cc.S q)
+    (hKeep : Keep) (hStk : cc.KitStk K kc d0)
     (hBf : ∀ q, Bf q → cc.Wr q ∨ ∃ i < cc.T, InRange (scratchCell (cc.sc.tbs i) cc.sc.off) scratchCellBytes q) :
     cc.DoneAt bs σ' lines' st.data ∧ cc.HeapAt σ' lines' st.data :=
   let ⟨_, _, hv, _⟩ := hA.eff
@@ -559,7 +559,7 @@ theorem Call.DoneAt.tp {c : TCapture} {tb : BitVec 64} (h : Pre cc)
     (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines (tlmBf c tb cc.sc.off)
       (JobVal cc.T n eff Same (tlmBf c tb cc.sc.off) Free cc.sc.tbs cc.sc.off H Keep) d0 σ' lines' st)
-    (hKeep : Keep) (hStk : ∀ q, K.Stk kc q → scratch cc.m0 cc.S q)
+    (hKeep : Keep) (hStk : cc.KitStk K kc d0)
     (hout : ∀ q, InRange c.out (8 * c.outLen) q → cc.Wr q) (htb : cc.sc.tbs 0 = tb) (hT : 0 < cc.T) :
     cc.DoneAt bs σ' lines' st.data ∧ cc.HeapAt σ' lines' st.data :=
   hd.kitJob h hkc hJH hI hA hKeep hStk fun q hq ↦

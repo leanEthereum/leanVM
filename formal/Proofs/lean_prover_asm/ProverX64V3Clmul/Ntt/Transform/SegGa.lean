@@ -106,7 +106,7 @@ theorem gaCI_eval {env : Env} {x y b n : Nat} (hx : (env.regs .r14).toNat = x)
 (`D`, `I`), facts at `c602` that give the kit's (`KitIn`) and the batch's (`GaTag`), facts at `c457`
 that follow from the kit's end (`KitDone`), the heap part kept. -/
 theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
-    {Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (D : DispCode code gaK) (I : InlCode code gaK D.rs)
     (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -116,7 +116,8 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hin : ∀ g d, fact 602 g d → KitIn gaK k Out Bf Val PreD PreI g (g 8) rt X Hd d)
     (htag : ∀ g d, fact 602 g d → GaTag g)
-    (hout : ∀ g d, KitDone gaK k Out Bf Val PreD g (g 8) rt X Hd d → fact 457 g d)
+    (hout : ∀ g d, (∃ d0, fact 602 g d0) → KitDone gaK k Out Bf Val PreD g (g 8) rt X Hd d →
+      fact 457 g d)
     (hheap : ∀ g a, heap 602 g a → heap 457 g a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c602 c457 := by
   intro g st hA
@@ -164,7 +165,7 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
       subst hpc
       refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ by
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h ⊢; tauto) (by decide) (fun p hp ↦ ?_)
-        (hheap g) (hout g d' ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hHd, hd⟩)⟩
+        (hheap g) (hout g d' ⟨st.data, hA.p⟩ ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hHd, hd⟩)⟩
       rw [List.mem_singleton.mp hp]
       refine (hd.regs (.r9, .addW .r12 112) (List.mem_singleton_self _)).trans ?_
       show reg st.data .r12 + BitVec.ofNat 64 (wordOf st.data.dmem (c.base + BitVec.ofNat 64 (104 + 8)) 8) =
