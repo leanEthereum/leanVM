@@ -337,32 +337,19 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp3, hF]; omega) (by rw [hrsp3, hF]; omega),
       hrsp3, hF] at hq
     exact hsr.mpr ⟨by omega, by omega⟩
-  have hsb3 : (rspOf m3 - BitVec.ofNat 64 S').toNat = R - S := by
-    rw [hrsp3, toNat_sub_of (by rw [hF]; omega), hF]; omega
   -- An area of the entry is one at `m3`.
   have hArea : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → Area S' σ1 X lines m3 a n :=
     fun {a n} ha ↦ by
       obtain ⟨hm, hnw, hap, hga, hos⟩ := ha
-      refine ⟨fun i hi ↦ k03 _ (hm i hi), hnw, ?_, hga, fun i hi ↦
-        ⟨hnownS _ (hm i hi) (hos i hi).1, fun hs ↦ (hos i hi).2 ((hsh3 _).mp hs)⟩⟩
-      have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
-      unfold Apart at hap ⊢
-      rw [hsb3]
-      rw [hsb0] at hap
-      omega
+      exact ⟨fun i hi ↦ k03 _ (hm i hi), hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
+        fun i hi ↦ ⟨hnownS _ (hm i hi) (hos i hi).1, fun hs ↦ (hos i hi).2 ((hsh3 _).mp hs)⟩⟩
   -- An area's bytes in `m3` are the entry's.
   have areaKeep : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n →
       ∀ i < n, m3.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) :=
     fun {a n} ha i hi ↦ by
       refine ProverX64V3Clmul.KeccakGkr.Frame.get_eq F03 (ha.2.2.2.2 i hi).1 (fun hs ↦ ?_) id (ha.1 i hi)
-      have hap := ha.2.2.1
-      have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
-      have hnw := ha.2.1
-      unfold Apart at hap
-      unfold NoWrap at hnw
-      rw [hsb0] at hap
-      rw [hscr, toNat_add (by omega)] at hs
-      omega
+      rw [hscr] at hs
+      exact ha.2.2.1 i hi (hsr.mpr ⟨hs.1, by omega⟩)
   -- `buf`'s bytes are none of a byte mapped at the entry and not the runtime's.
   have hbne : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ∀ i < N, buf + BitVec.ofNat 64 i ≠ q :=
     fun q hm ho i hi ↦ handed_ne hh (k01 _ hm) ho hi
@@ -375,13 +362,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   have hbufArea : Area S' σ1 X lines m3 buf N := by
     refine ⟨fun i hi ↦ k23 _ (hh.1 i hi), hh.2.1, ?_, fun l hl i hi hin ↦ ?_, fun i hi ↦
       ⟨(hh.2.2 i hi).2.1, fun hs ↦ ?_⟩⟩
-    · have hsbnw : NoWrap (rspOf m3 - BitVec.ofNat 64 S') (S' + 8) := by
-        unfold NoWrap; rw [hsb3]; omega
-      have := apart_of_ne (by omega) hN hsbnw fun i hi j hj he ↦ by
-        have hq : scratchRet m0 S (rspOf m3 - BitVec.ofNat 64 S' + BitVec.ofNat 64 i) :=
-          hstk3 _ (inRange_add hsbnw hi)
-        exact hbne _ (hsmap' _ hq) (hsown _ hq) j hj he.symm
-      exact this
+    · exact fun i hi hs ↦ hbne _ (hsmap' _ (hstk3 _ hs)) (hsown _ (hstk3 _ hs)) i hi rfl
     · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
       have hgm := (hgot.1 l hl).1.1 i hi
       exact hbne _ hgm ((hgot.1 l hl).2.2 i hi) j hj he.symm
@@ -433,7 +414,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     fun st h ↦ .done _ (.inr h)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
-  obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4⟩ := hpost4
+  obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4, hnew24⟩ := hpost4
   rw [hrdx3] at hvals4 Ffill
   have hrsp4 : rspOf m4 = F + 8#64 := by rw [hrsp4, hrsp3]
   have hreg34 : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m4 q = reg m3 q :=
@@ -526,16 +507,9 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
     exact ⟨hout.1 j hj, (hout.2.2.2.2 j hj).1, (hout.2.2.2.2 j hj).2,
       gotApart_byte hout.2.2.2.1 hout.2.1 hj⟩
-  have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
   have hout_stk : ∀ q, InRange out 24 q → ¬ scratchRet m0 S q := fun q hq hs ↦ by
-    have hap := hout.2.2.1
-    have hnw := hout.2.1
-    unfold Apart at hap
-    unfold NoWrap at hnw
-    rw [hsb0] at hap
-    rw [Runtime.inRange_iff (by omega)] at hq
-    rw [hsr] at hs
-    omega
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact hout.2.2.1 j hj hs
   -- The shared bytes at `m4`: neither the stack, nor `out`, nor `buf`.
   have hshared4 : ∀ q, X.Shared lines' m4.dmem q →
       ¬ scratchRet m0 S q ∧ ¬ InRange out 24 q ∧ ¬ InRange buf N q := fun q hs ↦ by
@@ -564,6 +538,11 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     hlive2 _ (by rw [hlive1]; exact List.mem_cons_self) hN fun i hi ↦ hbufLine i hi
   have hlive02 : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live :=
     fun b hb hpos hne ↦ hlive2 b (by rw [hlive1]; exact List.mem_cons_of_mem _ hb) hpos hne
+  -- No block newly live but `buf`'s and the new lines.
+  have hnew02 : NewLiveIn σ σ2 X.T lines lines' [(buf, N)] :=
+    (NewLiveIn.of_sub (σ' := σ1) fun b hb ↦ by
+      rw [hlive1] at hb
+      exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr).trans_nil hnew24
   have hbufNotLive : ∀ b ∈ σ.live, b ≠ (buf, N) := fun b hb he ↦ by
     subst he
     rcases hbuf_born buf (by unfold InRange; simp; omega) with h' | h'
@@ -603,10 +582,11 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       (∀ i < X.T, ∀ q, InRange (lineBlock (lc i)).1 (lineBlock (lc i)).2 q →
         ¬ InRange p (192 * (2 ^ r.length / 8)) q) →
       (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → st.data.dmem.get? q = m0.dmem.get? q) →
+      NewLiveIn σ σc X.T lines lc [(buf, N), (p, 192 * (2 ^ r.length / 8))] →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         PackedEqPost rt S σ X lines D r m0 st.data) ∨ AtStop st) st := by
     intro st σc p lc hpcx hspx hr14x hrbxx hraxx hr15x hrbpx hdfx Fx hfrx houtx hblkx hpx hbufx
-      hlivex hdispx hshx hnlx hnlpx harrx
+      hlivex hdispx hshx hnlx hnlpx harrx hnewx
     set m := st.data with hmdef
     set Wn := 2 ^ r.length / 8 with hWn
     have kx : Kept m0.dmem m.dmem := Fx.1
@@ -623,12 +603,9 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have hq2' := (List.getElem?_eq_some_iff.mp h2).1
       simp only [envx, Env.ofMachine, List.length_cons, List.length_nil] at hq2 hq2'
       have hq01 : q = 0 ∨ q = 1 := by simp only [envx, List.mem_singleton] at hq; omega
-      have hFo : Apart F 72 out 24 := by
-        have h := hout.2.2.1
-        unfold Apart at h ⊢
-        rw [hsb0] at h
-        rw [hF]
-        omega
+      have hFo : Apart F 72 out 24 :=
+        apart_of_out (by omega) (by omega) hFnw fun j hj hin ↦
+          hout.2.2.1 j hj (hFstk le_rfl hin)
       have hFG : Apart F 72 (gotAddr "free") 8 :=
         apart_of_out (by omega) (by omega) hFnw fun j hj hin ↦ hFgout j hj (hFstk le_rfl hin)
       have hoG : Apart out 24 (gotAddr "free") 8 :=
@@ -797,7 +774,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
         rw [Runtime.inRange_iff (by omega)] at hpq h
         omega
     refine .done _ (.inl ⟨?_, by rw [hrsp'', hrsp'], hsv, hdf'', σf, p, ?_, ?_, ?_, ?_,
-      fun threads ↦ weightsAt_done hblk'' rfl threads, ?_, ?_, lc, ?_, hnlx, hnlpx, ?_⟩)
+      fun threads ↦ weightsAt_done hblk'' rfl threads, ?_, ?_, lc, ?_, hnlx, hnlpx, ?_, ?_⟩)
     · rw [hpc'']
       exact retOf_congr hrsp' hretx
     · -- The effect from the entry.
@@ -857,6 +834,13 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have hs : X.Shared lc m.dmem q := FillTab.Disp.shared_of_array hT hq
       obtain ⟨hst, ho, hb⟩ := hshx q hs
       exact (keepLast q ho (hdispx.own q hs).1 hst hb (hdispx.mapped q hs)).trans (harrx hT q hq)
+    · -- `buf` freed: no block newly live but `p`'s and the new lines.
+      refine (hnewx.trans_nil (NewLiveIn.of_sub (σ' := σf) fun b hb ↦ by
+          rw [hlf] at hb; exact .inl (List.mem_of_mem_erase hb))).weaken fun b hb hbl ↦ ?_
+      rcases List.mem_cons.mp hb with rfl | hb
+      · rw [hlf] at hbl
+        exact absurd hbl (not_mem_erase (rtAt_of_frame Fx).2.1.2.1 hN)
+      · exact hb
   -- `out` at `m4`, as at the entry.
   have hout4 : ∀ q, InRange out 24 q → m4.dmem.get? q = m0.dmem.get? q := fun q hq ↦ by
     obtain ⟨hm0q, ho, hns, -⟩ := hout_q q hq
@@ -956,6 +940,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       hbufLive2 hlive02 (hd5 ▸ hdisp4) (fun q hq ↦ hshared4 q (hd5 ▸ hq)) hnl0
       (fun i hi q hq h ↦ by rw [hW0] at h; unfold InRange at h; omega)
       (fun hT q hq ↦ by rw [hd5]; exact harr40 hT q hq)
+      (hnew02.weaken fun _ hb _ ↦ List.mem_cons.mpr (.inl (List.mem_singleton.mp hb)))
   -- `W > 0`: `posix_memalign(&slot, 64, 192 W)` from `m5`.
   obtain ⟨hm5, hc5', hpc5⟩ := h
   have hc5 : (SBool.cmp .eq .W64 wS (.lit 0)).eval env4 = false := hc5'.1
@@ -1229,6 +1214,9 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   refine exit st8 σ3 q lines' hpc8 L8.rsp L8.r14 L8.rbx L8.rax L8.r15 L8.rbp L8.df ?_ ?_ ?_ L8.done
     (fun _ ↦ ⟨hq0, hal3, by rw [hlive3]; exact List.mem_cons_self, ?_, hqprov⟩)
     (hlive3' _ hbufLive2) (fun b hb hpos hne ↦ hlive3' _ (hlive02 b hb hpos hne)) ?_ ?_ hnl0 ?_ ?_
+    (hnew02.trans (NewLiveIn.of_sub (σ' := σ3) fun b hb ↦ by
+      rw [hlive3] at hb
+      exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr))
   · -- The effect from the entry.
     refine ((F05.trans F56).trans F68).mono (fun x hx ↦ ?_) fun x hx ↦ ?_
     · rcases hx with (h' | h' | h') | h'

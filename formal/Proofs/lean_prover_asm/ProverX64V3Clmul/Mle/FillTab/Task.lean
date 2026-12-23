@@ -45,6 +45,8 @@ structure AtDisp [Host] (i k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X :
   lowCap : WordAt dz (fb m0 + BitVec.ofNat 64 48) 8 1024
   highCap : WordAt dz (fb m0 + BitVec.ofNat 64 80) 8 (2 ^ (r.length - 10))
   distinct : lo ≠ hi
+  /-- No block newly live but the tables' and the scratches' lines. -/
+  fresh : NewLiveIn σ σc X.T lines linesc (tableBlocks r lo hi)
 
 end
 
@@ -192,7 +194,8 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       words := h.words
       lowCap := h.lowCap
       highCap := h.highCap
-      distinct := h.distinct }
+      distinct := h.distinct
+      fresh := h.fresh }
   refine walk_then hp wTask hwf (by simp [AllOf, Stop.RetOk]) h.pc hm0
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
   · -- `IN_TASK` set: it is clear.

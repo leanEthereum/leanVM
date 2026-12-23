@@ -57,7 +57,13 @@ structure AtFilled [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X :
   own : ∀ q, σc.own q → Born σ m0 q
   low : Table σ m0 X σc lines st.data.dmem lo (r.take 10)
   out : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 16) 8 (reg m0 .rdx).toNat
+  /-- No block newly live but `low`'s. -/
+  fresh : NewLiveIn σ σc X.T lines lines [(lo, 24 * 2 ^ (r.take 10).length)]
 
+/-- The blocks of the two tables, `low` (`eq(r[..10], ·)`) at `lo` and `high` (`eq(r[10..], ·)`)
+at `hi`. -/
+def tableBlocks (r : List E) (lo hi : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(lo, 24 * 2 ^ (r.take 10).length), (hi, 24 * 2 ^ (r.drop 10).length)]
 
 /-- **After the recursive call** (directive 73): RSP `F`, `len` in RBX, `n - 10` in R15, `high` in
 R13, `2^(n - 10)` in R14; `out` at `F + 8`, `low`'s `Vec` at `F + 40`; both tables. -/
@@ -79,6 +85,8 @@ structure AtRows [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   lowPtr : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 56) 8 lo.toNat
   lowLen : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 64) 8 1024
   distinct : lo ≠ hi
+  /-- No block newly live but the tables' and the scratches' lines. -/
+  fresh : NewLiveIn σ σc X.T lines linesc (tableBlocks r lo hi)
 
 end
 
@@ -164,14 +172,20 @@ theorem Mid.area_inner (h : Mid rt S σ X lines r m0 σc lines m)
   obtain ⟨hS, -, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS ⊢
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
-  obtain ⟨hmap, hnw, hap, hgot, -⟩ := id ha
+  obtain ⟨hmap, hnw, -, hgot, -⟩ := id ha
   unfold NoWrap at hnw
   have hao : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := toNat_add (by omega)
   refine ⟨fun i hi ↦ h.frame.1 _ (by rw [FillDbl.addr_ofNat_add]; exact hmap _ (by omega)),
     by unfold NoWrap; omega, ?_, fun l hl i hi hin ↦ hgot l hl i hi ?_, fun i hi ↦ ?_⟩
-  · unfold Apart at hap ⊢
-    rw [hrsp, toNat_sub_of (by rw [hfb]; omega), hfb, hao]
-    rw [hsb] at hap
+  · -- the inner call's stack lies inside the outer one's
+    intro i hi hs
+    have hb := ha.byte hpre (i := o + i) (by omega)
+    rw [FillDbl.addr_ofNat_add] at hs
+    refine hb.2 ?_
+    unfold scratchRet at hs
+    rw [hrsp, Runtime.inRange_iff (by rw [toNat_sub_of (by rw [hfb]; omega), hfb]; omega),
+      toNat_sub_of (by rw [hfb]; omega), hfb, hb.1] at hs
+    rw [hpre.scratchRet_iff, hb.1]
     omega
   · rw [Runtime.inRange_iff (by omega), hao] at hin
     rw [Runtime.inRange_iff (by omega)]
@@ -297,9 +311,9 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     have hareaOff : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ∀ j < n,
         (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 j) :=
       fun ha j hj ↦ ⟨(ha.off hj).1, (ha.off hj).2.1⟩
-    have hbelow : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n →
-        Apart (stackBelow st2.data 152) 160 a n := fun ha ↦ by
-      have := ha.apart_below hpre (j := 392) (by omega)
+    have hbelow : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → 0 < n →
+        Apart (stackBelow st2.data 152) 160 a n := fun ha hn ↦ by
+      have := ha.apart_below hpre hn (j := 392) (by omega)
       rw [hsb2]
       exact Apart.shrink this (by omega) le_rfl
     have hfill : FillDblPre (r.take 10) st2.data := {
@@ -327,15 +341,15 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         rw [hrdx', hr12']
         exact born_apart hpos (by rw [hlen]; decide) hlo_nw hborn fun j hj ↦
           hareaOff hpre.rA j (by rw [hlen] at hj; omega)
-      apFR := by
+      apFR := fun _ ↦ by
         rw [hr12', hlen]
-        exact Apart.shrink (hbelow hpre.rA) le_rfl (by omega)
+        exact Apart.shrink (hbelow hpre.rA (by omega)) le_rfl (by omega)
       apOOne := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.oneA)
       apOS32 := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.s32A)
       apOS16 := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.s16A)
-      apFOne := hbelow hpre.oneA
-      apFS32 := hbelow hpre.s32A
-      apFS16 := hbelow hpre.s16A }
+      apFOne := hbelow hpre.oneA (by decide)
+      apFS32 := hbelow hpre.s32A (by decide)
+      apFS16 := hbelow hpre.s16A (by decide) }
     have hdf2 : st2.data.df = false := hm.df.trans hdf1
     obtain ⟨d2, pc2⟩ := st2
     simp only at hpc
@@ -404,7 +418,12 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         (fun hn ↦ .inr (KeccakGkr.isNone_of_kept h.kept hn)) False.elim
       low := ⟨hlive, hborn, fun i hi j hj hin ↦ hpre.born_not_line (hborn j hj) ⟨i, hi, hin⟩,
         fun x hx ↦ by have := hval x hx; rwa [hrdx'] at this⟩
-      out := hout }
+      out := hout
+      fresh := .of_sub fun b hb ↦ by
+        rw [hlive1, hrdi] at hb
+        rcases List.mem_cons.mp hb with rfl | hb
+        · exact .inr (by simp [hlen])
+        · exact .inl hb }
 
 /-- **`high` filled**: from `AtFilled`, `low`'s `Vec` written, `malloc` for `high` (else
 `handle_error`), and the recursive call under `ih`, to `AtRows` (or a stop). -/
@@ -560,12 +579,6 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           Area (S - levelBytes) σ2 X lines st6.data a n := fun ha hn ↦ by
         have := hmid6.area_inner hpre hrsp6' ha (o := 0) (n' := _) (by omega) hn
         rwa [BitVec.add_zero] at this
-      have hstk : ∀ j < S - levelBytes + 8,
-          (m0.dmem.get? (rspOf st6.data - BitVec.ofNat 64 (S - levelBytes) + BitVec.ofNat 64 j)).isSome ∧
-          ¬ σ.own (rspOf st6.data - BitVec.ofNat 64 (S - levelBytes) + BitVec.ofNat 64 j) := fun j hj ↦ by
-        have := hpre.callee_scratchRet hrsp6' (T := S - levelBytes) (by unfold levelBytes; omega)
-          (Runtime.inRange_add (by have := (rspOf m0).isLt; unfold levelBytes at hj ⊢; omega) hj)
-        exact ⟨(hpre.stack_byte this).1, (hpre.stack_byte this).2.1⟩
       have hinner : FillTabPre rt (S - levelBytes) Sc σ2 X lines (r.drop 10) st6.data := {
         rt := hmid6.rtPre hpre hrsp6' (by unfold levelBytes; omega)
         df := hm6.df.trans hdf5
@@ -584,9 +597,11 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           exact hmid6.area_inner hpre hrsp6' hpre.rA (o := 240) (by omega) (by omega)
         out := by
           rw [hrdx6']
-          refine ⟨Mapped.of_kept hha.1 (fun q hq ↦ hk56 q hq), hhi_nw, ?_,
+          -- `hi`'s bytes were the runtime's or unmapped, so none of the entry's stack
+          exact ⟨Mapped.of_kept hha.1 (fun q hq ↦ hk56 q hq), hhi_nw,
+            fun i hi' hs ↦ hpre.born_not_stack (hborn i hi')
+              (hpre.callee_scratchRet hrsp6' (by unfold levelBytes; omega) hs),
             (hmid6.frame.2.2.2.2.2).2.1 _ hhiLive, fun i hi' ↦ hhiOff i hi'⟩
-          exact Trace.apart_symm (born_apart hpos (by omega) hhi_nw hborn hstk)
         apOR := fun _ ↦ by
           rw [hrdx6', hrdi6']
           exact born_apart hpos (by rw [hdrop]; omega) hhi_nw hborn fun j hj ↦ by
@@ -649,7 +664,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop
       swap
       · exact .done _ (.inr hstop)
-      obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7⟩ := hpost
+      obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
       have hdisp6 := hmid6.disp
       have hrdx6'' : reg d6 .rdx = hi := hrdx6'
       have hrsp6'' : rspOf d6 = fb m0 := hrsp6'
@@ -785,7 +800,12 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           unfold Apart at hap
           simp only at hap
           have : 0 < 2 ^ (r.take 10).length := Nat.two_pow_pos _
-          omega }
+          omega
+        fresh := ((h.fresh.trans (NewLiveIn.of_sub (σ' := σ2)
+            (e := [(hi, 24 * 2 ^ (r.drop 10).length)]) fun b hb ↦ by
+              rw [hlive2] at hb
+              exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr)).trans hnew7).weaken
+          fun _ hb _ ↦ by simpa [tableBlocks] using hb }
   · -- `n - 10 > 58`: `handle_error`.
     obtain ⟨hm, -, hpc⟩ := h4
     have hr : reg st4.data .rsp - 8#64 = fb m0 := by
