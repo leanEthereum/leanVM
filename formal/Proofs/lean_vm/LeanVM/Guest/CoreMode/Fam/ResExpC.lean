@@ -187,7 +187,7 @@ theorem mulExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V}
   unfold CoreMode.mulExpS at h
   obtain ⟨y, hy, hc⟩ := List.any_eq_true.mp h
   rcases y with ⟨a⟩ | _ | _ | _
-  all_goals try simp at hc
+  all_goals simp at hc
   cases a
   all_goals try (simp at hc; done)
   rename_i d a b

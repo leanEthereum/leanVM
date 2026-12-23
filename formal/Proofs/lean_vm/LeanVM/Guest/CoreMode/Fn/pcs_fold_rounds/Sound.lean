@@ -18,7 +18,7 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
 public section
 
 theorem expFacts_eq : expFacts = expCarry.map fun c ↦ (c.1, c.2.1, none, c.2.2.2) := by
-  simp [expFacts, expCarry, List.map_append, List.map_map, Function.comp_def]
+  simp [expFacts, expCarry, List.map_map, Function.comp_def]
 
 /-- **Its exponent facts** (`expOk_of_carry`). -/
 theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
