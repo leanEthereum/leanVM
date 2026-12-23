@@ -7,8 +7,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSpec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
-public import ProverAsm.Witness.Commit
-public import ProverAsm.Witness.TranscriptTier
 
 /-!
 # `Witness::prove`'s dispatches: the kit's walks for `map_collect`'s site
@@ -18,9 +16,8 @@ of `map_collect`'s `BitFold` dispatch (the segment `702 → 883`) with every che
 so `disp_spec`, `pub_spec` and `disp_spec_pool` apply to it. The site's own proofs (the head's cut,
 the calls' contracts) are the site's segment's.
 
-The kit's own premises are satisfiable: `kitD1` and `kitI1` are `DispCode` and `InlCode` of the
-pinned code, and `proveVt_sat` is a memory with the job's vtable (`ProveVt`); the run's blocks may
-be none (`∀ b ∈ [], 0 < b.2`).
+`kitD1` and `kitI1` are `DispCode` and `InlCode` of the pinned code; `DispKitSitesSat` shows the
+kit's other premise on memory (`ProveVt`) satisfiable.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -207,27 +204,5 @@ variable [Kraken.Labels]
   okSv := by decide
 
 end
-
-/-! ## The vtable's premise -/
-
-/-- Every label at `0`. -/
-@[instance_reducible] def zLabels : Kraken.Labels where
-  label? _ := some 0
-
-/-- The vtable at `0`: `48` zero bytes, the `call` slot (`40`) the trampoline's address `0`. -/
-def vtMem : DataMem := ProverAsm.Witness.Commit.storeAll {} [(0#64, 48, List.replicate 48 0)]
-
-/-- **`ProveVt` is satisfiable**: with every label at `0`, `vtMem` holds site 1's vtable. -/
-theorem proveVt_sat : @ProveVt zLabels (fun _ ↦ True) vtMem kitK1.vt kitK1.tramp := by
-  let _ := zLabels
-  have hh := ProverAsm.Witness.Commit.holdsAt_storeAll [(0#64, 48, List.replicate 48 0)] {}
-    (by decide) (by decide) _ List.mem_cons_self
-  have hw : WordAt vtMem (0#64 + BitVec.ofNat 64 40) 8 0 :=
-    ⟨ProverAsm.Witness.Commit.mapped_at hh 40 8 (by decide),
-      (ProverAsm.Witness.Commit.wordOf_at hh 40 8 (by decide)).trans (by decide)⟩
-  exact ⟨⟨hw, ProverAsm.Witness.Commit.noWrap_of (by decide)⟩,
-    ProverAsm.Witness.Commit.noWrap_of (by decide), fun _ _ ↦ trivial⟩
-
-#guard_axioms proveVt_sat
 
 end ProverX64V3Clmul.KeccakGkr.Prove
