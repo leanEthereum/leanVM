@@ -45,10 +45,11 @@ structure Site where
 /-- The frame's base at the head, from the entry's data `m0`. -/
 def Site.F (s : Site) (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 (s.fsz - 8)
 
-/-- The bytes the fill writes besides its frame and `filled` (which it writes before the dispatch): the windows,
-`TABLES`' 56 bytes and, when `TABLES` was not built at `m0`, its buffers after the call. -/
+/-- The bytes the fill writes besides its frame and `filled` (which it writes before the dispatch): the windows and,
+when `TABLES` was not built at `m0`, its 56 bytes and its buffers after the call (`TableFillPost`'s). -/
 def FillW [Kraken.Labels] (a : FillArgs) (m0 : DataMem) (d' : DataMem) (p : BitVec 64) : Prop :=
-  InRegions a.regions p ∨ InRange (addrOf gPowTablesLabel) 56 p ∨ (¬ TablesBuilt m0 ∧ InRegions (gPowBlocks d') p)
+  InRegions a.regions p ∨
+    (¬ TablesBuilt m0 ∧ (InRange (addrOf gPowTablesLabel) 56 p ∨ InRegions (gPowBlocks d') p))
 
 /-- **At the dispatch's head** (`Site.head` of the fill placed at `k`), the fill entered at `m0` with `S` bytes of stack:
 RSP the frame's base, RAX the thread's block `tb`, R15 the tasks' count `⌈height / 32⌉`, the direction flag clear;
