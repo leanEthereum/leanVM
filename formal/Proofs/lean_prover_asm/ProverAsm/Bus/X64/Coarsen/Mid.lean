@@ -179,7 +179,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => cov_blk (σ := σB) (ex := []) (B := h2) (r := 2) (fun _ _ => rfl) (by decide +kernel) (by decide +kernel)
       hb2 (Hb := Hp σ0 m0 (gOf σB (blk.envAt k g st.data))) (fun i hi => (hnb.2.2 i hi).1) h) .inr)
-    ⟨(df_leaf hm).trans hdf, j, hj, hpos, σ1, hrt', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩
+    ⟨(df_leaf hm).trans hdf, j, hj, hpos, σ1, hrt', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩
   · rw [e25, e27]; exact hl
   · rw [e25, e27]; exact hnb'
   · rw [e25, show outOf ones j = [((g 23).toNat, (g 24).toNat)] from hout]
@@ -192,6 +192,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
   · rw [e27]; decide
   · rw [e25]; exact h0
   · rw [e25]; omega
+  · rw [e27]; decide
 
 end
 
