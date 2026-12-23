@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.TrieFacts
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
@@ -21,8 +20,7 @@ import Mathlib.Tactic.NormNum
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
-open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
+open LeanVM.Guest.Exec (PowTree natSeq natSeq_eq)
 
 @[expose] public section
 
@@ -34,27 +32,27 @@ variable {σ : Val} {rd : Reader} {W W' : K → Prop}
 
 /-- **The run scope is written**: each run's cells are in `W`. -/
 def RsOk (W : K → Prop) (σ : Val) (rs : Trie PRun) : Prop :=
-  ∀ r R, getF rs r = some R → RunF W (vw σ) R.base R.stride R.lo R.hi
+  ∀ r R, Trie.get rs r = some R → RunF W (vw σ) R.base R.stride R.lo R.hi
 
 /-- **The sums seen hold**: each value the sum of its operands' monomials' words. -/
 def AdOk (σ : Val) (ad : Trie (CCell × CCell)) : Prop :=
-  ∀ k p, getF ad k = some p → σ (V.n k) = p.1.valW (vw σ) + p.2.valW (vw σ)
+  ∀ k p, Trie.get ad k = some p → σ (V.n k) = p.1.valW (vw σ) + p.2.valW (vw σ)
 
 /-- **The words stored are in memory**: each load event's word, at its cell. -/
 def SvOk (rd : Reader) (σ : Val) (sv : Trie (CCell × CCell)) : Prop :=
-  ∀ n p, getF sv n = some p → rd (p.1.addr σ) = some (p.2.valW (vw σ))
+  ∀ n p, Trie.get sv n = some p → rd (p.1.addr σ) = some (p.2.valW (vw σ))
 
 /-- **The values loaded are in memory**: each value's word at the cell it was loaded from. -/
 def SrcOk (rd : Reader) (σ : Val) (src : Trie CCell) : Prop :=
-  ∀ k c, getF src k = some c → rd (c.addr σ) = some (σ (V.n k))
+  ∀ k c, Trie.get src k = some c → rd (c.addr σ) = some (σ (V.n k))
 
 /-- **The pointer facts in scope are written**: past the word at each fact's cell. -/
 def PfOk (rd : Reader) (W : K → Prop) (σ : Val) (pf : Trie (CCell × List ℕ)) : Prop :=
-  ∀ n p, getF pf n = some p → ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x
+  ∀ n p, Trie.get pf n = some p → ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x
 
 /-- **The pointer runs in scope are written**: past the word at each cell of each run. -/
 def PrOk (rd : Reader) (W : K → Prop) (σ : Val) (pr : Trie (PRun × List ℕ)) : Prop :=
-  ∀ n p, getF pr n = some p → ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x
+  ∀ n p, Trie.get pr n = some p → ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x
 
 /-- **A dispatch arm's guarantees hold**: written. -/
 def CdAOk (rd : Reader) (W : K → Prop) (σ : Val) (e : CdA) : Prop :=
@@ -120,8 +118,8 @@ theorem pushV_stOk {st : CSt} (hs : StOk rd W σ st) (hw : ∀ x, W x → W' x) 
   rw [CCell.seq_eq, Trie.seq_eq, CSt.seq_eq]
   have h := push_stOk hs hw hc
   refine ⟨h.env, h.sc, h.rs, h.ad, fun n p hp ↦ ?_, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  change getF (setF (c, m) Exec.indexDepth st.sv st.n) n = some p at hp
-  rcases Check.getF_setF hp with ⟨-, rfl⟩ | hp
+  change Trie.get (Trie.setD (c, m) Exec.indexDepth st.sv st.n) n = some p at hp
+  rcases Trie.get_setD_some hp with ⟨-, rfl⟩ | hp
   · exact hm
   · exact hs.sv n p hp
 
@@ -132,14 +130,14 @@ theorem srcPut_stOk {st : CSt} (hs : StOk rd W σ st) {d : V} {c : CCell} (hd : 
   | none => exact hs
   | some k =>
     dsimp only
-    cases hc : getF st.src k with
+    cases hc : Trie.get st.src k with
     | some _ => exact hs
     | none =>
       dsimp only
       rw [Trie.seq_eq]
       refine ⟨hs.env, hs.sc, hs.rs, hs.ad, hs.sv, fun k' c' hk' ↦ ?_, hs.pf, hs.pr, hs.cd, hs.eqs, hs.dq⟩
-      change getF (setF c Exec.indexDepth st.src k) k' = some c' at hk'
-      rcases Check.getF_setF hk' with ⟨rfl, rfl⟩ | hk'
+      change Trie.get (Trie.setD c Exec.indexDepth st.src k) k' = some c' at hk'
+      rcases Trie.get_setD_some hk' with ⟨rfl, rfl⟩ | hk'
       · rw [hd, vnum_eq hk]
       · exact hs.src k' c' hk'
 
@@ -149,8 +147,8 @@ theorem pushP_stOk {st : CSt} (hs : StOk rd W σ st) (hw : ∀ x, W x → W' x) 
   rw [CCell.seq_eq, Trie.seq_eq]
   have h := hs.mono hw
   refine ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, fun n q hq ↦ ?_, h.pr, h.cd, h.eqs, h.dq⟩
-  change getF (setF (p.1, p.2) Exec.indexDepth st.pf st.n) n = some q at hq
-  rcases Check.getF_setF hq with ⟨-, rfl⟩ | hq
+  change Trie.get (Trie.setD (p.1, p.2) Exec.indexDepth st.pf st.n) n = some q at hq
+  rcases Trie.get_setD_some hq with ⟨-, rfl⟩ | hq
   · exact hp
   · exact h.pf n q hq
 
@@ -161,8 +159,8 @@ theorem pushPR_stOk {st : CSt} (hs : StOk rd W σ st) (hw : ∀ x, W x → W' x)
   rw [PRun.seq_eq, Trie.seq_eq]
   have h := hs.mono hw
   refine ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, h.pf, fun n q hq ↦ ?_, h.cd, h.eqs, h.dq⟩
-  change getF (setF (p.1, p.2) Exec.indexDepth st.pr st.nr) n = some q at hq
-  rcases Check.getF_setF hq with ⟨-, rfl⟩ | hq
+  change Trie.get (Trie.setD (p.1, p.2) Exec.indexDepth st.pr st.nr) n = some q at hq
+  rcases Trie.get_setD_some hq with ⟨-, rfl⟩ | hq
   · exact hp
   · exact h.pr n q hq
 
@@ -198,8 +196,8 @@ theorem pushR_stOk {st : CSt} (hs : StOk rd W σ st) (hw : ∀ x, W x → W' x) 
   unfold CSt.pushR
   rw [Trie.seq_eq]
   refine ⟨h.env, h.sc, fun r R hr ↦ ?_, h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  change getF (setF q Exec.indexDepth st.rs st.nr) r = some R at hr
-  rcases Check.getF_setF hr with ⟨-, rfl⟩ | hr
+  change Trie.get (Trie.setD q Exec.indexDepth st.rs st.nr) r = some R at hr
+  rcases Trie.get_setD_some hr with ⟨-, rfl⟩ | hr
   · exact hq
   · exact h.rs r R hr
 
@@ -215,13 +213,13 @@ theorem pushRL_ok : ∀ {W W' : K → Prop} {qs : List PRun} {st : CSt}, StOk rd
 and the facts true at the instance. -/
 structure XOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (f : Fn) (σ : Val) (X : CX) : Prop where
   R : X.R = H.readT
-  pre : ∀ k c, getF X.pre k = some c → c ∈ H.sig.pre
+  pre : ∀ k c, Trie.get X.pre k = some c → c ∈ H.sig.pre
   pows : X.pows.Ok
   sigOf : X.sigOf = sigOf
   ga : X.ga = H.gargs
   sig : X.sig = H.sig
   params : X.params = f.params
-  res : ∀ i c, getF X.res i = some c → c ∈ H.res
+  res : ∀ i c, Trie.get X.res i = some c → c ∈ H.res
   term : ∀ p ∈ H.sig.term, LtF (vw σ) (idxC p.1) (idxC p.2)
   resF : ResF H σ
   path : ∀ c ∈ X.path, c.Holds σ
@@ -269,7 +267,7 @@ theorem unU_ok {path : List CCond} (hp : ∀ c ∈ path, c.Holds σ) : ∀ {r0 r
 theorem resAt_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {i : ℕ}
     {r : CRes} (h : resAt X i = some r) : r.Holds σ := by
   unfold resAt at h
-  cases hg : getF X.res i with
+  cases hg : Trie.get X.res i with
   | none => rw [hg] at h; cases h
   | some r0 => rw [hg] at h; exact unU_ok hX.path h (hX.resF r0 (hX.res i r0 hg))
 
@@ -297,7 +295,7 @@ theorem idxF_val {env : Trie CCell} (he : EnvOk σ env) (i : CIdx) : (idxF env i
   | num n => rfl
   | val k =>
     rw [idxC, valW_baseC, idxF]
-    cases hk : getF env k with
+    cases hk : Trie.get env k with
     | none => rw [Option.getD_none, valW_baseC]
     | some c => rw [Option.getD_some, ← val_eq, ← he k c hk]; rfl
   | mono c => rfl
@@ -496,7 +494,7 @@ theorem permW_ok {st : CSt} (hs : StOk rd W σ st) : ∀ {cs : List CCell} {ns :
     simp only [permW, Bool.and_eq_true] at h
     obtain ⟨h1, h2⟩ := h
     rcases List.mem_cons.mp hc0 with rfl | hc0
-    · cases hn : getF st.sc n with
+    · cases hn : Trie.get st.sc n with
       | none => rw [hn] at h1; cases h1
       | some c' => rw [hn] at h1; rw [← CCell.beq_eq h1]; exact hs.sc n c' hn
     · exact permW_ok hs h2 c0 hc0
@@ -509,7 +507,7 @@ theorem evsW_ok {st : CSt} (hs : StOk rd W σ st) {Q : CCell} {n : ℕ} :
     simp only [evsW, Bool.and_eq_true] at h
     rcases Nat.lt_succ_iff_lt_or_eq.mp ht with ht | rfl
     · exact evsW_ok hs h.1 t ht
-    · cases hn : getF st.sc (n + t) with
+    · cases hn : Trie.get st.sc (n + t) with
       | none => rw [hn] at h; exact absurd h.2 (by simp)
       | some c' => rw [hn] at h; rw [← CCell.beq_eq h.2]; exact hs.sc _ c' hn
 
@@ -534,7 +532,7 @@ theorem backW_ok {st : CSt} (hs : StOk rd W σ st) {R : PRun} {k : ℕ} :
     cases i with
     | zero =>
       refine ⟨by simpa using h1, ?_⟩
-      cases hn : getF st.sc n with
+      cases hn : Trie.get st.sc n with
       | none => rw [hn] at h2; cases h2
       | some c' => rw [hn] at h2; rw [Nat.add_zero, ← CCell.beq_eq h2]; exact hs.sc n c' hn
     | succ i =>
@@ -583,17 +581,17 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
   induction w generalizing c with
   | ev n =>
     simp only [ptOk] at h
-    cases hn : getF st.sc n with
+    cases hn : Trie.get st.sc n with
     | none => rw [hn] at h; cases h
     | some c' => rw [hn] at h; rw [← CCell.beq_eq h]; exact hs.sc n c' hn
   | pre k =>
     simp only [ptOk] at h
-    cases hk : getF X.pre k with
+    cases hk : Trie.get X.pre k with
     | none => rw [hk] at h; cases h
     | some c' => rw [hk] at h; rw [← CCell.beq_eq h]; exact hpre c' (hX.pre k c' hk)
   | run r res =>
     simp only [ptOk] at h
-    cases hr : getF st.rs r with
+    cases hr : Trie.get st.rs r with
     | none => rw [hr] at h; cases h
     | some R =>
       rw [hr] at h
@@ -603,7 +601,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
       · exact subPt_ok hX hs.env (facts_ok hX hs.env res) (hs.rs r R hr) h
   | pf n =>
     simp only [ptOk] at h
-    cases hn : getF st.pf n with
+    cases hn : Trie.get st.pf n with
     | none => simp [hn] at h
     | some p =>
       cases ha : srcOf st c with
@@ -618,7 +616,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
         · rw [hc, Nat.eq_of_beq_eq_true ho']
   | pfr r res =>
     simp only [ptOk] at h
-    cases hr : getF st.pr r with
+    cases hr : Trie.get st.pr r with
     | none => simp [hr] at h
     | some p =>
       cases ha : srcOf st c with
@@ -662,7 +660,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
       | _ => simp at h
   | prep r q res ih =>
     simp only [ptOk] at h
-    cases hr : getF st.rs r with
+    cases hr : Trie.get st.rs r with
     | none => rw [hr] at h; cases h
     | some R =>
       rw [hr] at h
@@ -671,7 +669,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
       exact prep_ok (facts_ok hX hs.env res) (hs.rs r R hr) h.1 (by rw [← addr_eq]; exact ih h.2)
   | app r q res ih =>
     simp only [ptOk] at h
-    cases hr : getF st.rs r with
+    cases hr : Trie.get st.rs r with
     | none => rw [hr] at h; cases h
     | some R =>
       rw [hr] at h
@@ -681,7 +679,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
   | keep => simp [ptOk] at h
   | prep2 r q q2 res ih ih2 =>
     simp only [ptOk] at h
-    cases hr : getF st.rs r with
+    cases hr : Trie.get st.rs r with
     | none => rw [hr] at h; cases h
     | some R =>
       rw [hr] at h
@@ -691,7 +689,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
         (by rw [← addr_eq]; exact ih2 h.2)
   | back r ns res =>
     simp only [ptOk] at h
-    cases hr : getF st.rs r with
+    cases hr : Trie.get st.rs r with
     | none => rw [hr] at h; cases h
     | some R =>
       rw [hr] at h
@@ -699,7 +697,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
       exact back_ok hs (facts_ok hX hs.env res) (hs.rs r R hr) h.1 h.2
   | evs n k res =>
     simp only [ptOk] at h
-    cases hn : getF st.sc n with
+    cases hn : Trie.get st.sc n with
     | none => rw [hn] at h; cases h
     | some Q =>
       rw [hn] at h
@@ -725,7 +723,7 @@ theorem rnOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
   cases w with
   | run r res =>
     simp only [rnOk] at h
-    cases hr : getF st.rs r with
+    cases hr : Trie.get st.rs r with
     | none => rw [hr] at h; cases h
     | some R =>
       rw [hr] at h
@@ -828,7 +826,7 @@ theorem ptrOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk
     cases w
     case pf n =>
       simp only [ptrOk] at h
-      cases hn : getF st.pf n with
+      cases hn : Trie.get st.pf n with
       | none => simp [hn] at h
       | some p =>
         simp only [hn] at h
@@ -842,7 +840,7 @@ theorem ptrOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk
           exact ptrSet_sub hb.2 hx
     case pfr r res =>
       simp only [ptrOk] at h
-      cases hr : getF st.pr r with
+      cases hr : Trie.get st.pr r with
       | none => simp [hr] at h
       | some p =>
         simp only [hr] at h
@@ -856,7 +854,7 @@ theorem ptrOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk
           exact fun x hx ↦ hs.pr r p hr _ hR x (ptrSet_sub hb.2 hx)
     case word m =>
       simp only [ptrOk] at h
-      cases hm : getF st.sv m with
+      cases hm : Trie.get st.sv m with
       | none => simp [hm] at h
       | some p =>
         simp only [hm] at h
@@ -874,7 +872,7 @@ theorem ptrOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk
           rwa [addr_eq, CCell.addrW, valW_shift, limb0_mul_ofK] at this
     case pfp r res =>
       simp only [ptrOk] at h
-      cases hr : getF st.pr r with
+      cases hr : Trie.get st.pr r with
       | none => simp [hr] at h
       | some p =>
         simp only [hr] at h
@@ -918,7 +916,7 @@ theorem ptrROk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XO
     cases w
     case pfr r res =>
       simp only [ptrROk] at h
-      cases hr : getF st.pr r with
+      cases hr : Trie.get st.pr r with
       | none => simp [hr] at h
       | some p =>
         simp only [hr] at h
@@ -1438,8 +1436,8 @@ theorem setSrc_stOk {st : CSt} (hs : StOk rd W σ st) {k : ℕ} {c : CCell} (hd 
   unfold CSt.setSrc
   rw [Trie.seq_eq]
   refine ⟨hs.env, hs.sc, hs.rs, hs.ad, hs.sv, fun k' c' hk' ↦ ?_, hs.pf, hs.pr, hs.cd, hs.eqs, hs.dq⟩
-  change getF (setF c Exec.indexDepth st.src k) k' = some c' at hk'
-  rcases Check.getF_setF hk' with ⟨rfl, rfl⟩ | hk'
+  change Trie.get (Trie.setD c Exec.indexDepth st.src k) k' = some c' at hk'
+  rcases Trie.get_setD_some hk' with ⟨rfl, rfl⟩ | hk'
   · exact hd
   · exact hs.src k' c' hk'
 
@@ -1470,7 +1468,7 @@ theorem facCells_ok (hX : XOk sigOf H rd f σ X) {env : Trie CCell} (he : EnvOk 
   simp only [facCells, List.mem_map, List.mem_filter, beq_iff_eq] at hc
   obtain ⟨q, ⟨hq, hk⟩, rfl⟩ := hc
   refine ⟨q.2.1, q.2.2, by rw [← hk, ← hX.fac]; exact hq, ?_⟩
-  have hm : monoOf env (V.n q.2.1) = some ((getF env q.2.1).getD (baseC q.2.1)) := by simp [monoOf, vnum]
+  have hm : monoOf env (V.n q.2.1) = some ((Trie.get env q.2.1).getD (baseC q.2.1)) := by simp [monoOf, vnum]
   exact (cellAt_shift σ (monoOf_ok he hm) q.2.2).symm
 
 /-- The frame run cells pushed at a read into `d` are among the certificate's at that read (`FaR`). -/
@@ -1480,7 +1478,7 @@ theorem farCells_ok (hX : XOk sigOf H rd f σ X) {env : Trie CCell} (he : EnvOk 
   simp only [farCells, List.mem_map, List.mem_filter, Nat.beq_eq] at hc
   obtain ⟨q, ⟨hq, hk⟩, rfl⟩ := hc
   refine ⟨q.2.1, q.2.2, by rw [← hk, ← hX.far]; exact hq, ?_⟩
-  have hm : monoOf env (V.n q.2.1) = some ((getF env q.2.1).getD (baseC q.2.1)) := by simp [monoOf, vnum]
+  have hm : monoOf env (V.n q.2.1) = some ((Trie.get env q.2.1).getD (baseC q.2.1)) := by simp [monoOf, vnum]
   exact (cellAt_shift σ (monoOf_ok he hm) q.2.2).symm
 
 /-- **A read's witness checked** (`readOk`): its cell written, or one of its frame run cells. -/

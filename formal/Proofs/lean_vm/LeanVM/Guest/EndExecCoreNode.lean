@@ -502,7 +502,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ}
   -- the semantic contracts' obligations, at ghost words that are the listed body values (`vgK`)
   have hsem : ∀ g : List E, (∀ vs, CoreMode.vgK fn = some vs → (hc f).sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → withGhosts σ g (.n (GB + j)) = σ (.n v)) →
-      ∀ ents : Exec.Trie FnId, (∀ t g', Check.getF ents t = some g' → HeapModed.CalledIn g' fn.body) →
+      ∀ ents : Trie FnId, (∀ t g', Trie.get ents t = some g' → HeapModed.CalledIn g' fn.body) →
         CoreMode.SemF (HeapModed.semCf fn (hc f) cs (semDOf xpreOf xpostOf) ents) r.img.read (withGhosts σ g) := by
     intro g hvg ents hents
     cases hsf : CoreMode.FnReg.semFns.lookup f with

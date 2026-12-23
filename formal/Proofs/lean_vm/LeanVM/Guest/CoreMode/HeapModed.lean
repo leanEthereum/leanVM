@@ -327,7 +327,7 @@ theorem preFree_of {rd : Reader} {np : ℕ} {G : HSig} (h : preFreeB np G = true
 
 /-- **The core data the semantic obligations read** (`SemF`): the function, its certificate, its view of its
 callees, the semantic data, and callees of its body by any key (`ents`, which `SemF.call` speaks of). -/
-def semCf (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Exec.Trie FnId) : CFun where
+def semCf (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Trie FnId) : CFun where
   fn := fn
   H := H
   cs := cs
@@ -336,17 +336,17 @@ def semCf (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Ex
   xpost := D.xpost fn.id
   xpre := D.xpre fn.id
 
-@[simp] theorem semCf_fn (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Exec.Trie FnId) :
+@[simp] theorem semCf_fn (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Trie FnId) :
     (semCf fn H cs D ents).fn = fn := rfl
 
-@[simp] theorem semCf_sm (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Exec.Trie FnId) :
+@[simp] theorem semCf_sm (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Trie FnId) :
     (semCf fn H cs D ents).sm = D.sm := rfl
 
-theorem getF_nil {t : ℕ} {g : FnId} (h : Check.getF (Exec.Trie.nil : Exec.Trie FnId) t = some g) : False := by
+theorem get_nil_false {t : ℕ} {g : FnId} (h : Trie.get (Trie.nil : Trie FnId) t = some g) : False := by
   cases h
 
 /-- The table of one callee names it only. -/
-theorem getF_single {g g' : FnId} {t : ℕ} (h : Check.getF (Exec.Trie.node (some g) .nil .nil) t = some g') :
+theorem get_single {g g' : FnId} {t : ℕ} (h : Trie.get (Trie.node (some g) .nil .nil) t = some g') :
     g' = g := by
   cases t with
   | zero => exact (Option.some.inj h).symm
@@ -471,7 +471,7 @@ structure InstFacts (rd : Reader) (hc : FnId → HCert) (D : SemD) (cs : List (F
   mulR : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre b →
     σ a ≠ 0
   /-- Its semantic contracts' obligations (`SemF`), its callees named by any table of callees of its body. -/
-  sem : ∀ ents : Exec.Trie FnId, (∀ t g', Check.getF ents t = some g' → CalledIn g' fn.body) →
+  sem : ∀ ents : Trie FnId, (∀ t g', Trie.get ents t = some g' → CalledIn g' fn.body) →
     SemF (semCf fn (hc f) cs D ents) rd (withGhosts σ g)
   /-- Where it has a contract, a call of itself returns nothing, the values of its frame runs named before it. -/
   self : ∀ S, D.sm f = some S → ∀ pre args rets rest vs, walk σ fn.body = .ret (pre ++ .call f args rets :: rest) vs →
@@ -618,7 +618,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
   obtain ⟨⟨hpost, -⟩, hretm, hretv, hreteq⟩ := hP.2 hM
   have hreads := readsOkC_of_P hP.1 hM
   -- the semantic obligations, at a table of no callee
-  have hsem0 := hI.sem .nil fun _ _ h ↦ (getF_nil h).elim
+  have hsem0 := hI.sem .nil fun _ _ h ↦ (get_nil_false h).elim
   -- a frame run cell an event names: its `frameAddr` before it, its run named (`faOrd_ret`)
   have hord : ∀ pre e rest, es = pre ++ e :: rest → GoodFa (hc f).fac (hc f).far fn.params pre e :=
     fun pre e rest he ↦ faOrd_ret hC.faOrd hw he
@@ -817,7 +817,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
               obtain ⟨t, ht, hcs⟩ := walk_callS (σ := σ) fn.body (by rw [hw]; exact hees)
               exact ⟨t, ht, args, rets, hcs⟩
             have hs1 := hI.sem (.node (some gn) .nil .nil) fun _ _ h ↦ by
-              obtain rfl := getF_single h
+              obtain rfl := get_single h
               exact hcl
             obtain ⟨-, -, hc3⟩ := hs1.call 0 gn rfl (by simp only [semCf_fn]; rw [hfid]; exact hgf) pre args
               rets rest vs S' (by simp only [semCf_fn]; rw [hw', hes]) hS'

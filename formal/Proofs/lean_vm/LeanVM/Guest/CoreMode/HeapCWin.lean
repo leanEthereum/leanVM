@@ -22,8 +22,7 @@ context's tries are stated once (`cxOf_lit`, `withCx_cx`). Loop helpers take the
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Guest.Exec (PowTree natSeq)
 
 @[expose] public section
 

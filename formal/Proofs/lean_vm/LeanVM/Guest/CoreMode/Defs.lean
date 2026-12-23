@@ -375,12 +375,12 @@ def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
   | (p', off', w) :: l => bif Nat.beq p p' && Nat.beq off off' then some w else findRead p off l
 
 /-- The reads by word, as a trie. -/
-noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) := Check.trieGo H.reads .nil
+noncomputable def HCert.readT (H : HCert) : Trie (List (ℕ × ℕ × Wit)) := Check.trieGo H.reads .nil
 
 /-- **The witness of a read**, `none` for a `load` that is a store. -/
-noncomputable def readWitT (T : Exec.Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=
+noncomputable def readWitT (T : Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=
   match vnum d, vnum p with
-  | some d, some p => match Check.getF T d with
+  | some d, some p => match Trie.get T d with
     | some l => findRead p off l
     | none => none
   | _, _ => none

@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Heap
 import LeanVM.Guest.Exec
 import LeanVM.Core.Value.Tower
-import LeanVM.Guest.TrieFacts
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
 
@@ -23,8 +22,8 @@ The proof follows the pass along the path. Its environment is valid (`EnvOk`: ea
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
-open LeanVM.Guest.Check (getF setF limbNat getF_eq setF_eq)
+open LeanVM.Guest.Exec (PowTree natSeq natSeq_eq)
+open LeanVM.Guest.Check (limbNat)
 open LeanVM.Core.Value (eq_ofLimbs ofLimbs_mul_ofK ofLimbs_limb0)
 
 public section
@@ -107,16 +106,14 @@ section Tries
 
 variable {α : Type}
 
-theorem getF_nil (k : ℕ) : getF (Trie.nil : Trie α) k = none := rfl
-
-theorem getF_trieFrom : ∀ (l : List α) (i : ℕ) (t : Trie α) {k : ℕ} {b : α},
-    getF (trieFrom l i t) k = some b → b ∈ l ∨ getF t k = some b
+theorem get_trieFrom : ∀ (l : List α) (i : ℕ) (t : Trie α) {k : ℕ} {b : α},
+    Trie.get (trieFrom l i t) k = some b → b ∈ l ∨ Trie.get t k = some b
   | [], _, _, _, _, h => Or.inr h
   | a :: l, i, t, k, b, h => by
     rw [trieFrom, Trie.seq_eq, natSeq_eq] at h
-    rcases getF_trieFrom l (i + 1) _ h with h | h
+    rcases get_trieFrom l (i + 1) _ h with h | h
     · exact Or.inl (List.mem_cons_of_mem _ h)
-    · rcases Check.getF_setF h with ⟨-, rfl⟩ | h
+    · rcases Trie.get_setD_some h with ⟨-, rfl⟩ | h
       · exact Or.inl List.mem_cons_self
       · exact Or.inr h
 
@@ -129,10 +126,10 @@ section Inv
 variable {σ : Val}
 
 /-- **The environment is valid**: each entry is its value's word under `σ`. -/
-@[expose] def EnvOk (σ : Val) (env : Trie CCell) : Prop := ∀ k c, getF env k = some c → σ (V.n k) = c.val σ
+@[expose] def EnvOk (σ : Val) (env : Trie CCell) : Prop := ∀ k c, Trie.get env k = some c → σ (V.n k) = c.val σ
 
 /-- **The scope is written**: each cell's address is in `W`. -/
-@[expose] def ScOk (W : K → Prop) (σ : Val) (sc : Trie CCell) : Prop := ∀ n c, getF sc n = some c → W (c.addr σ)
+@[expose] def ScOk (W : K → Prop) (σ : Val) (sc : Trie CCell) : Prop := ∀ n c, Trie.get sc n = some c → W (c.addr σ)
 
 theorem ScOk.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) {sc : Trie CCell} (h : ScOk W σ sc) :
     ScOk W' σ sc :=
@@ -146,19 +143,19 @@ theorem monoOf_ok {env : Trie CCell} (he : EnvOk σ env) {v : V} {c : CCell} (h 
   | some k =>
     rw [hv, Option.some.injEq] at h
     rw [vnum_eq hv, ← h]
-    cases hk : getF env k with
+    cases hk : Trie.get env k with
     | none => rw [Option.getD_none, val_baseC]
     | some c' => rw [Option.getD_some]; exact he k c' hk
 
 theorem envPut_ok {env : Trie CCell} (he : EnvOk σ env) {k : ℕ} {c : CCell} (hc : σ (V.n k) = c.val σ) :
     EnvOk σ (envPut env k c) := by
   unfold envPut
-  cases getF env k with
+  cases Trie.get env k with
   | some _ => exact he
   | none =>
     intro k' c' h
     rw [CCell.seq_eq, Trie.seq_eq] at h
-    rcases Check.getF_setF h with ⟨rfl, rfl⟩ | h
+    rcases Trie.get_setD_some h with ⟨rfl, rfl⟩ | h
     · exact hc
     · exact he k' c' h
 
@@ -171,8 +168,8 @@ theorem push_ok {W : K → Prop} {st : HSt} (hs : ScOk W σ st.sc) {c : CCell} (
   unfold HSt.push
   rw [Trie.seq_eq]
   refine ⟨rfl, fun n c' h ↦ ?_⟩
-  change getF (setF c Exec.indexDepth st.sc st.n) n = some c' at h
-  rcases Check.getF_setF h with ⟨-, rfl⟩ | h
+  change Trie.get (Trie.setD c Exec.indexDepth st.sc st.n) n = some c' at h
+  rcases Trie.get_setD_some h with ⟨-, rfl⟩ | h
   · exact hc
   · exact hs n c' h
 
@@ -198,15 +195,15 @@ theorem copyH_ok {st : HSt} (he : EnvOk σ st.env) {x y : V} (hxy : σ x = σ y)
       have hx' := vnum_eq hx
       have hy' := vnum_eq hy
       dsimp only
-      cases hcx : getF st.env kx with
+      cases hcx : Trie.get st.env kx with
       | none =>
         refine def_ok he ?_
         rw [← hx', hxy, hy']
-        cases hcy : getF st.env ky with
+        cases hcy : Trie.get st.env ky with
         | none => rw [Option.getD_none, val_baseC]
         | some c => rw [Option.getD_some]; exact he ky c hcy
       | some cx =>
-        cases hcy : getF st.env ky with
+        cases hcy : Trie.get st.env ky with
         | none =>
           refine def_ok he ?_
           rw [← hy', ← hxy, hx']
@@ -260,7 +257,7 @@ theorem char2_eq {a b : E} (h : a + b = 0) : a = b := by
 
 /-- **An atom of the path**: its reads are in `W`, the environment stays valid, the scope's new
 cells are its writes. -/
-theorem atomH_ok (hR : X.R = H.readT) (hP : ∀ k c, getF X.pre k = some c → c ∈ H.sig.pre)
+theorem atomH_ok (hR : X.R = H.readT) (hP : ∀ k c, Trie.get X.pre k = some c → c ∈ H.sig.pre)
     (hpows : X.pows.Ok) {W : K → Prop} (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : HSt} {a : Atom}
     (h : atomH X st a = some st') (he : EnvOk σ st.env) (hs : ScOk W σ st.sc) (ha : a.Holds rd σ) :
     (∀ x, Reads H σ a x → W x) ∧ EnvOk σ st'.env ∧ ScOk (fun x ↦ W x ∨ Writes σ a x) σ st'.sc := by
@@ -337,7 +334,7 @@ theorem atomH_ok (hR : X.R = H.readT) (hP : ∀ k c, getF X.pre k = some c → c
           cases w with
           | ev n =>
             simp only [witOk] at hl
-            cases hn : getF st.sc n with
+            cases hn : Trie.get st.sc n with
             | none => rw [hn] at hl; simp at hl
             | some c' =>
               rw [hn] at hl
@@ -345,7 +342,7 @@ theorem atomH_ok (hR : X.R = H.readT) (hP : ∀ k c, getF X.pre k = some c → c
               exact hs n c' hn
           | pre k =>
             simp only [witOk] at hl
-            cases hk : getF X.pre k with
+            cases hk : Trie.get X.pre k with
             | none => rw [hk] at hl; simp at hl
             | some c' =>
               rw [hk] at hl

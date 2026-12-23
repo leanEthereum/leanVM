@@ -100,14 +100,13 @@ theorem TmpsApart.parts (h : TmpsApart tf pf) :
 theorem trieVals_get {α : Type} : ∀ (t : Trie α) (n : ℕ) (a : α), t.get n = some a → a ∈ trieVals t
   | .nil, _, _, h => by simp at h
   | .node v l r, n, a, h => by
-      rw [Trie.get_eq_getC] at h
-      simp only [Trie.getC] at h
+      rw [Trie.get_node] at h
       simp only [trieVals, List.mem_append]
       split at h
       · subst h; simp
       · split at h
-        · exact Or.inl (Or.inr (trieVals_get l _ a (by rw [Trie.get_eq_getC]; exact h)))
-        · exact Or.inr (trieVals_get r _ a (by rw [Trie.get_eq_getC]; exact h))
+        · exact Or.inl (Or.inr (trieVals_get l _ a h))
+        · exact Or.inr (trieVals_get r _ a h)
 
 /-- **No place is a shift by `g^0`.** -/
 theorem TmpsApart.noShift0 (h : TmpsApart tf pf) (v : V) (n : ℕ) :

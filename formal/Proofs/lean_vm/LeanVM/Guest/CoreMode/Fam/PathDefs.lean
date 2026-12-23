@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Core.Memory.Static
 public import LeanVM.Guest.CoreMode.Defs
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Paths down branches

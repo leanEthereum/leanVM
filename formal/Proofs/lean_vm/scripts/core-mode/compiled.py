@@ -151,7 +151,7 @@ def res(r):
 
 
 def trie(entries, val):
-    """A literal `Exec.Trie`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2` at the
+    """A literal `Trie`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2` at the
     right one's."""
     return bigTrie(None, None, entries, val, None)
 
@@ -173,7 +173,7 @@ def bigTrie(name, typ, entries, val, defs):
         t = '(.node %s %s %s)' % ('none' if here is None else '(some %s)' % val(here), build(left), build(right))
         if defs is not None and len(t) > BIG:
             d = '%s%d' % (name, len(defs))
-            defs.append('noncomputable def %s : Exec.Trie (%s) :=\n  %s\n\n' % (d, typ, t))
+            defs.append('noncomputable def %s : Core.Trie (%s) :=\n  %s\n\n' % (d, typ, t))
             return d
         return t
     return build(sorted(entries.items()))

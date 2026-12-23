@@ -15,7 +15,7 @@ public import LeanVM.Guest.CoreMode.Heap
 `trieFrom l 0 .nil` stores `l`'s entries one by one, each by a walk from the root. `listTrie d l`
 builds the same trie top down (`trieFrom_eq_listTrie`): key `0` at the root, key `j + 1` at key
 `j / 2` of the left child for `j` even and of the right child for `j` odd, so each child is the
-trie of the tail's entries at even or at odd positions (`alts`), `d` levels deep as `setF` drops
+trie of the tail's entries at even or at odd positions (`alts`), `d` levels deep as `Trie.setD` drops
 the keys below them.
 
 `bfsTrie d l` builds it breadth first, a level of `w` keys at a time (`bfsTrie_eq`): for `j < w` the
@@ -30,8 +30,7 @@ namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Core
 
-open LeanVM.Guest.Exec (Trie natSeq natSeq_eq)
-open LeanVM.Guest.Check (setF)
+open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public section
 
@@ -51,10 +50,10 @@ noncomputable def listTrie (d : ℕ) : List α → Trie α :=
 /-- `trieFrom` with the depth `d` given. -/
 noncomputable def trieFromD (d : ℕ) : List α → ℕ → Trie α → Trie α
   | [], _, t => t
-  | a :: l, i, t => (setF a d t i).seq fun t ↦ natSeq (i + 1) fun i ↦ trieFromD d l i t
+  | a :: l, i, t => (Trie.setD a d t i).seq fun t ↦ natSeq (i + 1) fun i ↦ trieFromD d l i t
 
 theorem trieFromD_cons (d : ℕ) (a : α) (l : List α) (i : ℕ) (t : Trie α) :
-    trieFromD d (a :: l) i t = trieFromD d l (i + 1) (setF a d t i) := by
+    trieFromD d (a :: l) i t = trieFromD d l (i + 1) (Trie.setD a d t i) := by
   rw [trieFromD, Trie.seq_eq, natSeq_eq]
 
 theorem trieFrom_eq_D (l : List α) (i : ℕ) (t : Trie α) :
@@ -68,12 +67,12 @@ theorem trieFromD_zero (l : List α) (i : ℕ) (t : Trie α) : trieFromD 0 l i t
   | nil => rfl
   | cons a l ih => rw [trieFromD_cons, ih]; rfl
 
-/-- `setF` at key `i + 1` of a node: into the left child at `i / 2` for `i` even, else into the right one. -/
-theorem setF_node_succ (a : α) (d : ℕ) (v : Option α) (L R : Trie α) (i : ℕ) :
-    setF a (d + 1) (.node v L R) (i + 1) = Bool.rec (motive := fun _ ↦ Trie α) (.node v L (setF a d R (i / 2)))
-      (.node v (setF a d L (i / 2)) R) (Nat.beq (i % 2) 0) := by
-  show Bool.rec (motive := fun _ ↦ Trie α) ((setF a d R (Nat.div i 2)).seq fun r ↦ .node v L r)
-    ((setF a d L (Nat.div i 2)).seq fun l ↦ .node v l R) (Nat.beq (Nat.mod i 2) 0) = _
+/-- `Trie.setD` at key `i + 1` of a node: into the left child at `i / 2` for `i` even, else into the right one. -/
+theorem setD_node_succ (a : α) (d : ℕ) (v : Option α) (L R : Trie α) (i : ℕ) :
+    Trie.setD a (d + 1) (.node v L R) (i + 1) = Bool.rec (motive := fun _ ↦ Trie α) (.node v L (Trie.setD a d R (i / 2)))
+      (.node v (Trie.setD a d L (i / 2)) R) (Nat.beq (i % 2) 0) := by
+  show Bool.rec (motive := fun _ ↦ Trie α) ((Trie.setD a d R (Nat.div i 2)).seq fun r ↦ .node v L r)
+    ((Trie.setD a d L (Nat.div i 2)).seq fun l ↦ .node v l R) (Nat.beq (Nat.mod i 2) 0) = _
   rw [Trie.seq_eq, Trie.seq_eq]
   rfl
 
@@ -85,7 +84,7 @@ theorem trieFromD_node (d : ℕ) (v : Option α) :
         (trieFromD d (alts l (!decide (i % 2 = 0))) (i / 2) R)
   | [], _, _, _ => rfl
   | a :: l, i, L, R => by
-    rw [trieFromD_cons, setF_node_succ]
+    rw [trieFromD_cons, setD_node_succ]
     by_cases h : i % 2 = 0
     · have hb : Nat.beq (i % 2) 0 = true := by rw [h]; rfl
       rw [hb, trieFromD_node d v l (i + 1), decide_eq_false (by omega : ¬ (i + 1) % 2 = 0), decide_eq_true h]

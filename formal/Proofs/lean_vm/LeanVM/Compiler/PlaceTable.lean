@@ -83,12 +83,11 @@ def locs (t : PlaceTable) : VMap Loc :=
 
 theorem mem_keys : ∀ (t : Trie Nat) (k : Nat), t.get k ≠ none → k ∈ keys t := by
   intro t
-  rw [Trie.get_eq_getC]
   induction t with
-  | nil => intro k h; exact absurd (Trie.getC_nil k) h
+  | nil => intro k h; exact absurd (Trie.get_nil k) h
   | node v l r ihl ihr =>
       intro k h
-      rw [Trie.getC_node] at h
+      rw [Trie.get_node] at h
       simp only [keys, List.mem_append, List.mem_map]
       by_cases h0 : k = 0
       · subst h0

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Core
+public import LeanVM.Core.Trie
 public import LeanVM.Compiler.Lib
 
 /-!
@@ -18,13 +19,8 @@ whole programs), so its state is in structures the kernel reduces quickly: `Std.
 reduce there, `Std.TreeMap` does but slowly, an `Array` is a list (an index, a push and a size are
 linear), and comparing two strings decodes both.
 
-* `Trie α`, keyed by `ℕ`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2` at key
-  `m` of the right one. `get` and `set` are written with the recursors and raw `Nat` operations,
-  which the kernel reduces fastest; compiled code runs their structural twins (`getC`, `setC`,
-  `@[csimp]`). `set` keeps its result evaluated (`seq`), the kernel sharing no evaluation between
-  the copies of a term.
-* `NMap α` (keys `ℕ`), `PMap α` (keys `ℕ × ℕ`, a trie of tries), and the bucketed `VMap α` (keys `Core.V`, by
-  `vKey`): a bucket holds the keys of one number, the last inserted first.
+* `NMap α` (keys `ℕ`, a `Trie`, `LeanVM/Core/Trie.lean`), `PMap α` (keys `ℕ × ℕ`, a trie of tries), and the bucketed
+  `VMap α` (keys `Core.V`, by `vKey`): a bucket holds the keys of one number, the last inserted first.
 * `Rev α`: a sequence built at its end, as a reversed list with its length.
 
 Each map's lemmas are its reads after a write (`get?_insert`, `get?_insertIfNew`), which is all the
@@ -37,204 +33,6 @@ open LeanVM.Core
 open LeanVM.Core (V)
 
 @[expose] public section
-
-/-! ## Tries keyed by `ℕ` -/
-
-/-- A map from `ℕ`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2` at key `m`
-of the right one. -/
-inductive Trie (α : Type) where
-  | nil
-  | node (v : Option α) (l r : Trie α)
-  deriving Inhabited
-
-namespace Trie
-
-variable {α β : Type}
-
-/-- `k t`, `t` evaluated first. -/
-def seq (t : Trie α) (k : Trie α → β) : β :=
-  match t with
-  | nil => k nil
-  | node v l r => k (node v l r)
-
-theorem seq_eq (t : Trie α) (k : Trie α → β) : t.seq k = k t := by cases t <;> rfl
-
-/-- The value at key `n`. -/
-noncomputable def get (t : Trie α) : ℕ → Option α :=
-  Trie.rec (motive := fun _ ↦ ℕ → Option α) (fun _ ↦ none)
-    (fun v _ _ gl gr n ↦ Nat.rec (motive := fun _ ↦ Option α) v
-      (fun m _ ↦ Bool.rec (gr (Nat.div m 2)) (gl (Nat.div m 2)) (Nat.beq (Nat.mod m 2) 0)) n) t
-
-/-- Store `a` at key `n`, within `d` levels (a deeper key is dropped). -/
-noncomputable def setD (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
-  Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
-    (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
-      (Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) .nil .nil)
-        (fun m _ ↦ Bool.rec ((s .nil (Nat.div m 2)).seq fun r ↦ .node none .nil r)
-          ((s .nil (Nat.div m 2)).seq fun l ↦ .node none l .nil) (Nat.beq (Nat.mod m 2) 0)) n)
-      (fun v l r ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
-        (fun m _ ↦ Bool.rec ((s r (Nat.div m 2)).seq fun r ↦ .node v l r)
-          ((s l (Nat.div m 2)).seq fun l ↦ .node v l r) (Nat.beq (Nat.mod m 2) 0)) n)) d
-
-/-- Store `a` at key `n`. -/
-noncomputable def set (t : Trie α) (n : ℕ) (a : α) : Trie α := setD a (n + 1) t n
-
-/-! ### The compiled twins -/
-
-/-- `get` by structural recursion. -/
-def getC : Trie α → ℕ → Option α
-  | nil, _ => none
-  | node v l r, n => if n = 0 then v else if n % 2 = 1 then getC l (n / 2) else getC r (n / 2 - 1)
-
-/-- `setD` by structural recursion. -/
-def setDC (a : α) : ℕ → Trie α → ℕ → Trie α
-  | 0, t, _ => t
-  | d + 1, nil, n =>
-      if n = 0 then node (some a) nil nil
-      else if n % 2 = 1 then (setDC a d nil (n / 2)).seq fun l ↦ node none l nil
-      else (setDC a d nil (n / 2 - 1)).seq fun r ↦ node none nil r
-  | d + 1, node v l r, n =>
-      if n = 0 then node (some a) l r
-      else if n % 2 = 1 then (setDC a d l (n / 2)).seq fun l ↦ node v l r
-      else (setDC a d r (n / 2 - 1)).seq fun r ↦ node v l r
-
-theorem nat_beq_mod (m : ℕ) : Nat.beq (Nat.mod m 2) 0 = decide ((m + 1) % 2 = 1) := by
-  rw [Bool.eq_iff_iff, Nat.beq_eq, decide_eq_true_iff]
-  change m % 2 = 0 ↔ _
-  omega
-
-theorem div_odd {m : ℕ} (h : (m + 1) % 2 = 1) : Nat.div m 2 = (m + 1) / 2 := by
-  change m / 2 = _
-  omega
-
-theorem div_even {m : ℕ} (h : ¬(m + 1) % 2 = 1) : Nat.div m 2 = (m + 1) / 2 - 1 := by
-  change m / 2 = _
-  omega
-
-@[csimp] theorem get_eq_getC : @get = @getC := by
-  funext α t n
-  induction t generalizing n with
-  | nil => rfl
-  | node v l r ihl ihr =>
-    cases n with
-    | zero => rfl
-    | succ m =>
-      change @Bool.rec (fun _ => Option α) (get r (Nat.div m 2)) (get l (Nat.div m 2))
-        (Nat.beq (Nat.mod m 2) 0) = _
-      rw [nat_beq_mod, getC, ite_eq_right (Nat.succ_ne_zero m)]
-      by_cases h : (m + 1) % 2 = 1
-      · rw [decide_eq_true h, ite_eq_left h, div_odd h, ihl]
-      · rw [decide_eq_false h, ite_eq_right h, div_even h, ihr]
-
-theorem setD_eq_setDC : @setD = @setDC := by
-  funext α a d t n
-  induction d generalizing t n with
-  | zero => rfl
-  | succ d ih =>
-    cases t with
-    | nil =>
-      cases n with
-      | zero => rfl
-      | succ m =>
-        change @Bool.rec (fun _ => Trie α) _ _ (Nat.beq (Nat.mod m 2) 0) = _
-        rw [nat_beq_mod, setDC, ite_eq_right (Nat.succ_ne_zero m)]
-        by_cases h : (m + 1) % 2 = 1
-        · rw [decide_eq_true h, ite_eq_left h, div_odd h]
-          exact congrArg (fun x => Trie.seq x _) (ih _ _)
-        · rw [decide_eq_false h, ite_eq_right h, div_even h]
-          exact congrArg (fun x => Trie.seq x _) (ih _ _)
-    | node v l r =>
-      cases n with
-      | zero => rfl
-      | succ m =>
-        change @Bool.rec (fun _ => Trie α) _ _ (Nat.beq (Nat.mod m 2) 0) = _
-        rw [nat_beq_mod, setDC, ite_eq_right (Nat.succ_ne_zero m)]
-        by_cases h : (m + 1) % 2 = 1
-        · rw [decide_eq_true h, ite_eq_left h, div_odd h]
-          exact congrArg (fun x => Trie.seq x _) (ih _ _)
-        · rw [decide_eq_false h, ite_eq_right h, div_even h]
-          exact congrArg (fun x => Trie.seq x _) (ih _ _)
-
-/-- `set` by structural recursion. -/
-def setC (t : Trie α) (n : ℕ) (a : α) : Trie α := setDC a (n + 1) t n
-
-@[csimp] theorem set_eq_setC : @set = @setC := by
-  funext α t n a
-  rw [set, setC, setD_eq_setDC]
-
-/-! ### Reads after a write -/
-
-@[simp] theorem getC_nil (n : ℕ) : (nil : Trie α).getC n = none := by
-  rw [getC]
-
-/-- The root value. -/
-def val : Trie α → Option α
-  | nil => none
-  | node v _ _ => v
-
-/-- The left child. -/
-def left : Trie α → Trie α
-  | nil => nil
-  | node _ l _ => l
-
-/-- The right child. -/
-def right : Trie α → Trie α
-  | nil => nil
-  | node _ _ r => r
-
-theorem getC_node (v : Option α) (l r : Trie α) (n : ℕ) :
-    (node v l r).getC n =
-      if n = 0 then v else if n % 2 = 1 then l.getC (n / 2) else r.getC (n / 2 - 1) := by
-  rw [getC]
-
-/-- Every trie reads as a node. -/
-theorem getC_eq_node (t : Trie α) (n : ℕ) : t.getC n = (node t.val t.left t.right).getC n := by
-  cases t with
-  | nil => simp [getC_node, val, left, right]
-  | node v l r => rfl
-
-theorem setDC_succ (a : α) (d : ℕ) (t : Trie α) (n : ℕ) :
-    setDC a (d + 1) t n =
-      if n = 0 then node (some a) t.left t.right
-      else if n % 2 = 1 then node t.val (setDC a d t.left (n / 2)) t.right
-      else node t.val t.left (setDC a d t.right (n / 2 - 1)) := by
-  cases t <;> simp only [setDC, seq_eq, val, left, right]
-
-theorem getC_setDC (a : α) : ∀ (d : ℕ) (t : Trie α) (n m : ℕ), n < d →
-    (setDC a d t n).getC m = if m = n then some a else t.getC m
-  | 0, _, _, _, h => absurd h (Nat.not_lt_zero _)
-  | d + 1, t, n, m, h => by
-    rw [setDC_succ, getC_eq_node t m]
-    by_cases h0 : n = 0
-    · subst h0
-      rw [ite_eq_left rfl, getC_node, getC_node]
-      by_cases hm : m = 0 <;> simp [hm]
-    · rw [ite_eq_right h0]
-      by_cases h1 : n % 2 = 1
-      · rw [ite_eq_left h1, getC_node, getC_node, getC_setDC a d _ _ _ (by omega)]
-        by_cases hm : m = 0
-        · simp [hm, Ne.symm h0]
-        · by_cases hm1 : m % 2 = 1
-          · have : (m / 2 = n / 2) ↔ m = n := by omega
-            simp [hm, hm1, this]
-          · have : m ≠ n := by omega
-            simp [hm, hm1, this]
-      · rw [ite_eq_right h1, getC_node, getC_node, getC_setDC a d _ _ _ (by omega)]
-        by_cases hm : m = 0
-        · simp [hm, Ne.symm h0]
-        · by_cases hm1 : m % 2 = 1
-          · have : m ≠ n := by omega
-            simp [hm, hm1, this]
-          · have : (m / 2 - 1 = n / 2 - 1) ↔ m = n := by omega
-            simp [hm, hm1, this]
-
-@[simp] theorem get_nil (n : ℕ) : (nil : Trie α).get n = none := rfl
-
-theorem get_set (t : Trie α) (n : ℕ) (a : α) (m : ℕ) :
-    (t.set n a).get m = if m = n then some a else t.get m := by
-  rw [get_eq_getC, set_eq_setC, setC, getC_setDC a _ _ _ _ (Nat.lt_succ_self n)]
-
-end Trie
 
 /-! ## Maps -/
 

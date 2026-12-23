@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.HeapLocWit
 public import LeanVM.Guest.CoreMode.HeapLocRows
 import LeanVM.Guest.CoreMode.HeapLocDef
-import LeanVM.Guest.TrieFacts
 
 /-!
 # Reads and returned words
@@ -93,7 +92,7 @@ theorem notRead_none {H : HCert} (hK : g.T.nK = H.reads.length) (hk : keysGo g.T
     | none => rfl
     | some p =>
       dsimp only
-      cases hg : Check.getF H.readT n with
+      cases hg : Trie.get H.readT n with
       | none => rfl
       | some l' =>
         dsimp only

@@ -26,7 +26,7 @@ The generated heap checks, the lean items' (`GenHL/`) and `heapOkC`'s in one pie
 namespace LeanVM.Guest.HeapAll
 
 open LeanVM.Core LeanVM.Guest.CoreMode LeanVM.Guest.HeapModed
-open LeanVM.Guest.Exec (PowTree Trie)
+open LeanVM.Guest.Exec (PowTree)
 open LeanVM.Guest.Bridge (stmtsOf)
 
 @[expose] public section

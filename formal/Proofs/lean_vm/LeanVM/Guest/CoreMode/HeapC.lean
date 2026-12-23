@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Core.Memory.SelArm
-import LeanVM.Guest.TrieFacts
 public import LeanVM.Core.Memory.Static
 public import LeanVM.Core.Memory.Fresh
 import Mathlib.Algebra.Order.Group.Nat
@@ -66,8 +65,7 @@ Written for the kernel: tries keyed by `ℕ`, states and cells handed on evaluat
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Guest.Exec (PowTree natSeq)
 
 @[expose] public section
 
@@ -125,36 +123,36 @@ noncomputable def CSt.def (st : CSt) (k : ℕ) (c : CCell) : CSt := st.ofH (st.t
 
 /-- A load's write event of the cell `c`, the word's monomial `m` stored with its serial. -/
 noncomputable def CSt.pushV (st : CSt) (c m : CCell) : CSt :=
-  m.seq fun m ↦ (setF (c, m) Exec.indexDepth st.sv st.n).seq fun sv ↦
+  m.seq fun m ↦ (Trie.setD (c, m) Exec.indexDepth st.sv st.n).seq fun sv ↦
     (st.push c).seq fun s ↦ ⟨s.env, s.sc, s.rs, s.ad, sv, s.src, s.pf, s.pr, s.n, s.nr, s.nc, s.nt, s.cd, s.eqs, s.dq⟩
 
 /-- `c` the cell the value `d` was loaded from, if it has none. -/
 noncomputable def CSt.srcPut (st : CSt) (d : V) (c : CCell) : CSt :=
   match vnum d with
-  | some k => match getF st.src k with
+  | some k => match Trie.get st.src k with
     | some _ => st
-    | none => (setF c Exec.indexDepth st.src k).seq fun src ↦
+    | none => (Trie.setD c Exec.indexDepth st.src k).seq fun src ↦
         ⟨st.env, st.sc, st.rs, st.ad, st.sv, src, st.pf, st.pr, st.n, st.nr, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
   | none => st
 
 /-- `c` the cell the value `k` was loaded from (a word at a cell, `DB + k'`). -/
 noncomputable def CSt.setSrc (st : CSt) (k : ℕ) (c : CCell) : CSt :=
-  (setF c Exec.indexDepth st.src k).seq fun src ↦
+  (Trie.setD c Exec.indexDepth st.src k).seq fun src ↦
     ⟨st.env, st.sc, st.rs, st.ad, st.sv, src, st.pf, st.pr, st.n, st.nr, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
 
 /-- A pointer fact into the scope, at the next point serial. -/
 noncomputable def CSt.pushP (st : CSt) (p : CCell × List ℕ) : CSt :=
-  p.1.seq fun c ↦ (setF (c, p.2) Exec.indexDepth st.pf st.n).seq fun pf ↦
+  p.1.seq fun c ↦ (Trie.setD (c, p.2) Exec.indexDepth st.pf st.n).seq fun pf ↦
     ⟨st.env, st.sc, st.rs, st.ad, st.sv, st.src, pf, st.pr, st.n + 1, st.nr, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
 
 /-- A pointer run into the scope, at the next run serial. -/
 noncomputable def CSt.pushPR (st : CSt) (p : PRun × List ℕ) : CSt :=
-  p.1.seq fun r ↦ (setF (r, p.2) Exec.indexDepth st.pr st.nr).seq fun pr ↦
+  p.1.seq fun r ↦ (Trie.setD (r, p.2) Exec.indexDepth st.pr st.nr).seq fun pr ↦
     ⟨st.env, st.sc, st.rs, st.ad, st.sv, st.src, st.pf, pr, st.n, st.nr + 1, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
 
 /-- A run into the scope, at the next run serial. -/
 noncomputable def CSt.pushR (st : CSt) (r : PRun) : CSt :=
-  (setF r Exec.indexDepth st.rs st.nr).seq fun rs ↦
+  (Trie.setD r Exec.indexDepth st.rs st.nr).seq fun rs ↦
     ⟨st.env, st.sc, rs, st.ad, st.sv, st.src, st.pf, st.pr, st.n, st.nr + 1, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
 
 /-- The next call serial. -/
@@ -173,9 +171,9 @@ def CSt.addEqs (st : CSt) (l : List (CCell × CCell)) : CSt :=
 
 /-- The sum `k = a + b` seen, if `k` has none yet. -/
 noncomputable def CSt.addS (st : CSt) (k : ℕ) (a b : CCell) : CSt :=
-  match getF st.ad k with
+  match Trie.get st.ad k with
   | some _ => st
-  | none => (setF (a, b) Exec.indexDepth st.ad k).seq fun ad ↦
+  | none => (Trie.setD (a, b) Exec.indexDepth st.ad k).seq fun ad ↦
       ⟨st.env, st.sc, st.rs, ad, st.sv, st.src, st.pf, st.pr, st.n, st.nr, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
 
 /-- What the pass reads. -/
@@ -234,7 +232,7 @@ def unU (path : List CCond) : CRes → Option CRes
 
 /-- The residual `i` at the site. -/
 noncomputable def resAt (X : CX) (i : ℕ) : Option CRes :=
-  match getF X.res i with
+  match Trie.get X.res i with
   | some r => unU X.path r
   | none => none
 
@@ -301,7 +299,7 @@ noncomputable def subRun (X : CX) (env : Trie CCell) (res : List ℕ) (Q R : PRu
 /-- The cell the word under the cell `c = b·g^o` was loaded from: `b`'s (`src`). -/
 noncomputable def srcOf (st : CSt) (c : CCell) : Option CCell :=
   match c.bases with
-  | [(b, e)] => bif Nat.beq e 1 then getF st.src b else none
+  | [(b, e)] => bif Nat.beq e 1 then Trie.get st.src b else none
   | _ => none
 
 /-- A monomial with an exponent: a constant below `2^62`, or one side of a fact. -/
@@ -311,7 +309,7 @@ def hasExp (F : List (CCell × CCell)) (m : CCell) : Bool :=
 /-- The cells each the write event in scope of the serial at its position. -/
 noncomputable def permW (st : CSt) : List CCell → List ℕ → Bool
   | [], [] => true
-  | c :: cs, n :: ns => (match getF st.sc n with
+  | c :: cs, n :: ns => (match Trie.get st.sc n with
     | some c' => c'.beq c
     | none => false) && permW st cs ns
   | _, _ => false
@@ -319,7 +317,7 @@ noncomputable def permW (st : CSt) : List CCell → List ℕ → Bool
 /-- The write events `n + t`, `t < k`, at the cells `Q·g^t`. -/
 noncomputable def evsW (st : CSt) (Q : CCell) (n : ℕ) : ℕ → Bool
   | 0 => true
-  | k + 1 => evsW st Q n k && (match getF st.sc (n + k) with
+  | k + 1 => evsW st Q n k && (match Trie.get st.sc (n + k) with
     | some c' => c'.beq (Q.shift k)
     | none => false)
 
@@ -331,7 +329,7 @@ for the run to hold it, from `y = y0`: `base·g^(S·y - S·k)`, the write events
 noncomputable def backW (st : CSt) (R : PRun) (k : ℕ) : ℕ → List ℕ → Bool
   | _, [] => true
   | y, n :: ns => Nat.ble (R.stride * k) (R.base.off + R.stride * y) &&
-      (match getF st.sc n with
+      (match Trie.get st.sc n with
         | some c' => c'.beq ⟨R.base.bases, R.base.off + R.stride * y - R.stride * k⟩
         | none => false) && backW st R k (y + 1) ns
 
@@ -375,37 +373,37 @@ def prepIdx2 (F : List (CCell × CCell)) (R : PRun) (c : CCell) : Bool :=
 
 /-- **A witness of the cell `c`.** -/
 noncomputable def ptOk (X : CX) (st : CSt) (c : CCell) : Wit → Bool
-  | .ev n => match getF st.sc n with
+  | .ev n => match Trie.get st.sc n with
     | some c' => c'.beq c
     | none => false
-  | .pre k => match getF X.pre k with
+  | .pre k => match Trie.get X.pre k with
     | some c' => c'.beq c
     | none => false
-  | .run r res => match getF st.rs r with
+  | .run r res => match Trie.get st.rs r with
     | some R => ptRun (facts X st.env res) R c || subPt X (facts X st.env res) st.env res R c
     | none => false
-  | .pf n => match getF st.pf n, srcOf st c with
+  | .pf n => match Trie.get st.pf n, srcOf st c with
     | some p, some a => a.beq p.1 && p.2.any (Nat.beq c.off)
     | _, _ => false
-  | .pfr r res => match getF st.pr r, srcOf st c with
+  | .pfr r res => match Trie.get st.pr r, srcOf st c with
     | some p, some a => ptRun (facts X st.env res) p.1 a && p.2.any (Nat.beq c.off)
     | _, _ => false
   | .perm k ns => match resAt X k with
     | some (.subP c' cs) => c'.beq c && permW st cs ns
     | _ => false
-  | .prep r q res => match getF st.rs r with
+  | .prep r q res => match Trie.get st.rs r with
     | some R => prepIdx (facts X st.env res) R c && ptOk X st (prepQ R) q
     | none => false
-  | .app r q res => match getF st.rs r with
+  | .app r q res => match Trie.get st.rs r with
     | some R => appIdx (facts X st.env res) R c && ptOk X st (appQ R) q
     | none => false
-  | .prep2 r q q2 res => match getF st.rs r with
+  | .prep2 r q q2 res => match Trie.get st.rs r with
     | some R => prepIdx2 (facts X st.env res) R c && ptOk X st (prepQ R) q && ptOk X st R.base q2
     | none => false
-  | .back r ns res => match getF st.rs r with
+  | .back r ns res => match Trie.get st.rs r with
     | some R => backC (facts X st.env res) R c ns && backW st R (backK R c) 0 ns
     | none => false
-  | .evs n k res => match getF st.sc n with
+  | .evs n k res => match Trie.get st.sc n with
     | some Q => Nat.blt k capE && evsW st Q n k &&
         (ptRun (facts X st.env res) (evsR Q k) c || subPt X (facts X st.env res) st.env res (evsR Q k) c)
     | none => false
@@ -425,7 +423,7 @@ def constR (Q : PRun) : Bool :=
 
 /-- **A witness of the run `Q`.** -/
 noncomputable def rnOk (X : CX) (st : CSt) (Q : PRun) : Wit → Bool
-  | .run r res => match getF st.rs r with
+  | .run r res => match Trie.get st.rs r with
     | some R => runRun (facts X st.env res) st.eqs Q R || subRun X st.env res Q R ||
         runRunS (facts X st.env res) st.eqs Q R
     | none => false
@@ -462,16 +460,16 @@ pointer fact in scope at `c` with them, a pointer run holding `c` with them, `c`
 load event and the cells past it witnessed, or `c` a cell of a pointer run with them extended by its point
 before it (`prepIdx`), that point's pointer fact witnessed. The witnesses left. -/
 noncomputable def ptrOk (X : CX) (st : CSt) (c : CCell) (offs : List ℕ) : List Wit → Option (List Wit)
-  | .pf n :: ws => match getF st.pf n with
+  | .pf n :: ws => match Trie.get st.pf n with
     | some p => bif p.1.beq c && subL offs p.2 then some ws else none
     | none => none
-  | .pfr r res :: ws => match getF st.pr r with
+  | .pfr r res :: ws => match Trie.get st.pr r with
     | some p => bif ptRun (facts X st.env res) p.1 c && subL offs p.2 then some ws else none
     | none => none
-  | .word m :: ws => match getF st.sv m with
+  | .word m :: ws => match Trie.get st.sv m with
     | some p => bif p.1.beq c then ptsWR X st p.2 offs ws else none
     | none => none
-  | .pfp r res :: ws => match getF st.pr r with
+  | .pfp r res :: ws => match Trie.get st.pr r with
     | some p => bif prepIdx (facts X st.env res) p.1 c && subL offs p.2 then ptrOk X st (prepQ p.1) offs ws else none
     | none => none
   | _ => none
@@ -487,7 +485,7 @@ noncomputable def ptrPts (X : CX) (st : CSt) (b : CCell) (S : ℕ) (offs : List 
 /-- **A pointer run needed**: inside a pointer run in scope with the offsets, empty, or each of its
 cells' pointer facts (constant bounds). The witnesses left. -/
 noncomputable def ptrROk (X : CX) (st : CSt) (Q : PRun) (offs : List ℕ) : List Wit → Option (List Wit)
-  | .pfr r res :: ws => match getF st.pr r with
+  | .pfr r res :: ws => match Trie.get st.pr r with
     | some p => bif runRun (facts X st.env res) st.eqs Q p.1 && subL offs p.2 then some ws else none
     | none => none
   | .empty :: ws => bif emptyE st.eqs Q then some ws else none
@@ -674,7 +672,7 @@ noncomputable def pushL : List CCell → CSt → CSt
 /-- **The frame run cells at a call** on `args` (`HCert.fac`): `(ks, kp, k)` with `ks` the arguments' numbers, the cell
 `V.n kp · g^k`, at the environment's monomials. -/
 noncomputable def facCells (env : Trie CCell) (fac : List (List ℕ × ℕ × ℕ)) (args : List V) : List CCell :=
-  (fac.filter fun q ↦ q.1 == args.map V.idx).map fun q ↦ ((getF env q.2.1).getD (baseC q.2.1)).shift q.2.2
+  (fac.filter fun q ↦ q.1 == args.map V.idx).map fun q ↦ ((Trie.get env q.2.1).getD (baseC q.2.1)).shift q.2.2
 
 /-- **A callee's preconditions at a call** of `g` on `args` (monomials `ma`): the ghost monomials the
 certificate names, as many as `g` has ghosts, after the arguments; the call's frame run cells pushed (`facCells`, for
@@ -936,14 +934,14 @@ def postVE (G : HSig) (ms : List CCell) (n0 : ℕ) : List (ℕ × CCell × CCell
 /-- Words stored, by point serial (`sv`). -/
 noncomputable def svPut : List (ℕ × CCell × CCell) → CSt → CSt
   | [], st => st
-  | p :: l, st => (setF p.2 Exec.indexDepth st.sv p.1).seq fun sv ↦
+  | p :: l, st => (Trie.setD p.2 Exec.indexDepth st.sv p.1).seq fun sv ↦
       svPut l ⟨st.env, st.sc, st.rs, st.ad, sv, st.src, st.pf, st.pr, st.n, st.nr, st.nc, st.nt, st.cd, st.eqs, st.dq⟩
 
 /-- **A call**: its callee's preconditions at its arguments; its returned words' monomials (`retM`),
 then its guarantees at its words pushed, its words at return (`postV`) stored at its `post` cells'
 serials. -/
 noncomputable def callC (X : CX) (st : CSt) (g : FnId) (args rets : List V) : Option CSt :=
-  match monos st.env args, getF X.C st.nc with
+  match monos st.env args, Trie.get X.C st.nc with
   | some ma, some ws => match reqG X st ma g args ws with
     | some [] => (retDefs rets (instRM ma (X.sigOf g).retM) st.nextC).seq fun st1 ↦
         match monos st1.env rets with
@@ -961,7 +959,7 @@ def boundsOf (p : CCell × CCell) (q : PRun) : Bool :=
 /-- The guard's sum, if `c` is a value with one. -/
 noncomputable def sumOf (st : CSt) (c : V) : Option (CCell × CCell) :=
   match vnum c with
-  | some k => getF st.ad k
+  | some k => Trie.get st.ad k
   | none => none
 
 /-- **Entering an `ite`'s zero branch**: the guard `c` the sum `a + b` (`sumOf`), the equation `a = b` kept
@@ -1003,7 +1001,7 @@ termination_by structural n _ => n
 runs whose bounds are the operands of the guard's sum (not entered, the guard is `0`, the bounds one
 word, the run empty), and those the certificate keeps (`keepL`: written where it is not entered). -/
 noncomputable def callIfC (X : CX) (st : CSt) (c : V) (g : FnId) (args : List V) : Option CSt :=
-  match monos st.env args, getF X.C st.nc with
+  match monos st.env args, Trie.get X.C st.nc with
   | some ma, some ws => match reqG (X.ext (cnz c)) st ma g args ws with
     | some wk => match sumOf st c, instAllR ma (X.sigOf g).postR, instPRL ma (X.sigOf g).postPR with
       | some p, some qs, some prs => match keepL (X.ext (czero c)) (zeroEq st c) qs wk.length wk with
@@ -1099,7 +1097,7 @@ returned words' monomials every arm kept gives, then what every arm kept guarant
 pointer facts, pointer runs), its returned pointers' cells (`vp`), its blocks' runs (`ab`) and its pointer blocks'
 pointer runs (`abp`); and each arm's guarantees kept under the selector (`condE`). -/
 noncomputable def dispC (X : CX) (st : CSt) (x : V) (fs : List FnId) (args rets : List V) : Option CSt :=
-  match monos st.env args, monoOf st.env x, getF X.C st.nc with
+  match monos st.env args, monoOf st.env x, Trie.get X.C st.nc with
   | some ma, some mx, some ws => match reqArmsX X st ma args rets (vpHead ws).1 (abHead (vpHead ws).2).1
       (apHead (abHead (vpHead ws).2).2).1 x mx 0 fs (apHead (abHead (vpHead ws).2).2).2 with
     | some ([], []) => some st.nextC
@@ -1129,7 +1127,7 @@ def retMC (mp mv : List CCell) (l : List (ℕ × CCell)) : Bool :=
 noncomputable def retVC (st : CSt) (ms : List CCell) (post : List CCell) (ws : List Wit) (l : List (ℕ × CCell)) :
     Bool :=
   l.all fun p ↦ match nth ws p.1, nth post p.1 with
-    | some (.ev n), some c => match getF st.sv n, instC ms c, instC ms p.2 with
+    | some (.ev n), some c => match Trie.get st.sv n, instC ms c, instC ms p.2 with
       | some q, some c', some m' => q.1.beq c' && q.2.beq m'
       | _, _, _ => false
     | _, _ => false
@@ -1143,13 +1141,13 @@ def retEqC (E : List (CCell × CCell)) (ms : List CCell) (l : List (CCell × CCe
 /-- The cells of the frame runs guaranteed at return, `(kp, i)` the cell `V.n kp · g^i`, at the
 environment's monomials. -/
 noncomputable def faCells (env : Trie CCell) (fas : List (ℕ × ℕ)) : List CCell :=
-  fas.map fun p ↦ ((getF env p.1).getD (baseC p.1)).shift p.2
+  fas.map fun p ↦ ((Trie.get env p.1).getD (baseC p.1)).shift p.2
 
 /-- Signature runs at words at the slots `ms`, each witnessed by a load event that stored the cell (`word n`),
 then the run at that event's word: the witnesses left. -/
 noncomputable def reqQ (X : CX) (st : CSt) (ms : List CCell) : List (CCell × CRun) → List Wit → Option (List Wit)
   | [], ws => some ws
-  | (c, q) :: l, .word n :: ws => match instC ms c, instR ms q, getF st.sv n with
+  | (c, q) :: l, .word n :: ws => match instC ms c, instR ms q, Trie.get st.sv n with
     | some c', some q', some p => bif p.1.beq c' then
         (match runOk X st ⟨p.2.mul q'.base, q'.stride, q'.lo, q'.hi⟩ ws with
         | some ws' => reqQ X st ms l ws'
@@ -1166,7 +1164,7 @@ noncomputable def reqN (X : CX) (st : CSt) (ws : List Wit) : Option (List Wit) :
 /-- The own guarantees at the parameters and the returned words, the returned words' monomials, and the
 words at return. -/
 noncomputable def retC1 (X : CX) (st : CSt) (vs : List V) : Bool :=
-  match monos st.env X.params, monos st.env vs, getF X.T st.nt with
+  match monos st.env X.params, monos st.env vs, Trie.get X.T st.nt with
   | some mp, some mv, some ws => match reqP X st (mp ++ mv) X.sig.post ws with
     | some ws1 => match reqR X st (mp ++ mv) X.sig.postR ws1 with
       | some ws2 => match reqPP X st (mp ++ mv) X.sig.postP ws2 with
@@ -1192,7 +1190,7 @@ noncomputable def retC (X : CX) (st0 : CSt) (vs : List V) : Bool :=
 very cell: `d`'s first monomial the word stored there (memory is written once). -/
 noncomputable def hvDef (X : CX) (st : CSt) (c : CCell) (d : V) : Wit → CSt
   | .ev n => match vnum d with
-    | some k => match getF X.hv k, getF st.sv n with
+    | some k => match Trie.get X.hv k, Trie.get st.sv n with
       | some _, some p => bif p.1.beq c then st.def k p.2 else st
       | _, _ => st
     | none => st
@@ -1223,8 +1221,8 @@ noncomputable def bitsOk (X : CX) (st : CSt) (m : CCell) (dst p : V) (off : ℕ)
 monomial known, `b` a constant `g^k` with `k` at most `d`'s offset. -/
 noncomputable def divOf (X : CX) (st : CSt) (d q b : V) : Option (ℕ × CCell) :=
   match vnum q with
-  | some kq => match getF X.dv kq, vnum d with
-    | some _, some kd => match getF st.env kd, monoOf st.env b with
+  | some kq => match Trie.get X.dv kq, vnum d with
+    | some _, some kd => match Trie.get st.env kd, monoOf st.env b with
       | some md, some mb => bif mb.bases.isEmpty && Nat.ble mb.off md.off then
           some (kq, ⟨md.bases, md.off - mb.off⟩) else none
       | _, _ => none
@@ -1234,7 +1232,7 @@ noncomputable def divOf (X : CX) (st : CSt) (d q b : V) : Option (ℕ × CCell) 
 /-- **The frame run cells at a read** into `d` (`HCert.far`): `(d, kp, k)`, the cell `V.n kp · g^k`, at the environment's
 monomials. -/
 noncomputable def farCells (env : Trie CCell) (far : List (ℕ × ℕ × ℕ)) (d : V) : List CCell :=
-  (far.filter fun q ↦ Nat.beq q.1 d.idx).map fun q ↦ ((getF env q.2.1).getD (baseC q.2.1)).shift q.2.2
+  (far.filter fun q ↦ Nat.beq q.1 d.idx).map fun q ↦ ((Trie.get env q.2.1).getD (baseC q.2.1)).shift q.2.2
 
 /-- **A read's witness checked**: `fa`, the cell among the read's frame run cells (`farCells`); else `ptOkD`, those cells
 pushed for its check only. -/
@@ -1281,7 +1279,7 @@ noncomputable def atomC0 (X : CX) (st : CSt) : Atom → Option CSt
 /-- An equation `a = b` of two values, `a` listed (`HCert.eqs`): their monomials. -/
 noncomputable def eqPair (X : CX) (st : CSt) (a b : V) : CSt :=
   match vnum a with
-  | some k => match getF X.eqk k, monoOf st.env a, monoOf st.env b with
+  | some k => match Trie.get X.eqk k, monoOf st.env a, monoOf st.env b with
     | some _, some ma, some mb => st.addEq (ma, mb)
     | _, _, _ => st
   | none => st
@@ -1290,7 +1288,7 @@ noncomputable def eqPair (X : CX) (st : CSt) (a b : V) : CSt :=
 quotient without a monomial), a listed `assertEq` or `copy`. -/
 noncomputable def eqAt (X : CX) (st : CSt) : Atom → CSt
   | .mul d a b => match vnum d with
-    | some k => match getF X.eqk k, getF st.env k, monoOf st.env a, monoOf st.env b with
+    | some k => match Trie.get X.eqk k, Trie.get st.env k, monoOf st.env a, monoOf st.env b with
       | some _, some md, some ma, some mb => st.addEq (ma.mul mb, md)
       | _, _, _, _ => st
     | none => st
@@ -1324,7 +1322,7 @@ def endsRet : List Stmt → Bool
 /-- A trie's entries at the keys `lo`, `lo + 1`, …, `n` keys. -/
 noncomputable def rng {α : Type} (t : Trie α) (lo : ℕ) : ℕ → List (ℕ × α)
   | 0 => []
-  | n + 1 => match getF t lo with
+  | n + 1 => match Trie.get t lo with
     | some a => (lo, a) :: rng t (lo + 1) n
     | none => rng t (lo + 1) n
 
@@ -1338,7 +1336,7 @@ def joinE {α : Type} (beq : α → α → Bool) (ls : List (Bool × List (ℕ �
 /-- Entries into a trie, by key. -/
 noncomputable def insL {α : Type} : List (ℕ × α) → Trie α → Trie α
   | [], t => t
-  | p :: l, t => (setF p.2 Exec.indexDepth t p.1).seq fun t ↦ insL l t
+  | p :: l, t => (Trie.setD p.2 Exec.indexDepth t p.1).seq fun t ↦ insL l t
 
 /-- **The state after a join**: `st`'s, with the cells, runs, pointer facts and pointer runs that every
 block `b = (returns, start, end)` able to fall through added after its start, at the first such block's
@@ -1495,7 +1493,7 @@ noncomputable def tailPR (X : CX) (st : CSt) (mp mx : List CCell) (ex : Bool) (e
 
 /-- `tailC` once the frame run cells guaranteed at return are pushed. -/
 noncomputable def tailC1 (X : CX) (st : CSt) (args : List V) (ei : CIdx) : Bool :=
-  match args, monos st.env X.params, getF X.T st.nt with
+  match args, monos st.env X.params, Trie.get X.T st.nt with
   | i' :: _, some mp, some ws => match monoOf st.env i' with
     | some mi => match tailP X st mp (setNth mp 1 mi) (CIdx.beq ei (.val 1)) X.sig.post ws with
       | some ws1 => match tailR X st mp (setNth mp 1 mi) (CIdx.beq ei (.val 1)) ei X.sig.postR ws1 with
@@ -1544,7 +1542,7 @@ def idxOver (m : ℕ) : CIdx → Bool
 /-- The environment naming each of the first `m` parameters `V.n i` by its own base. -/
 noncomputable def paramEnv : ℕ → Trie CCell
   | 0 => .nil
-  | m + 1 => (paramEnv m).seq fun t ↦ (setF (baseC m) Exec.indexDepth t m).seq id
+  | m + 1 => (paramEnv m).seq fun t ↦ (Trie.setD (baseC m) Exec.indexDepth t m).seq id
 
 /-- The own ghosts' monomials: the values `V.n (GB + j)`. -/
 def ghostMs (n : ℕ) : List CCell := (List.range n).map fun j ↦ baseC (GB + j)
@@ -1569,7 +1567,7 @@ noncomputable def initC (X : CX) : Option CSt :=
 /-- The keys of a list, as a trie. -/
 noncomputable def keysT : List ℕ → Trie Unit → Trie Unit
   | [], t => t
-  | k :: l, t => (setF () Exec.indexDepth t k).seq fun t ↦ keysT l t
+  | k :: l, t => (Trie.setD () Exec.indexDepth t k).seq fun t ↦ keysT l t
 
 /-- No value the function names is a ghost's or a word at a cell (its index below `DB`): the function's run does
 not depend on them. -/
@@ -1599,7 +1597,7 @@ def frRun (kp : ℕ) : List (ℕ × List V) → Option (List V)
 /-- A value among the values `D` (by number). -/
 noncomputable def faDef (D : Trie Unit) (v : V) : Bool :=
   match vnum v with
-  | some k => (getF D k).isSome
+  | some k => (Trie.get D k).isSome
   | none => false
 
 /-- A frame run cell, given the run's suffix `s` from it and whether the run is nonempty (`ne`): `run[i]` (the head
@@ -1735,15 +1733,15 @@ theorem selArmsOk_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HC
     (hs : selArmsOk pows sigOf f H (r + 1) as = true) : selArmsOk pows sigOf f H r (a :: as) = true := by
   simp [selArmsOk, h, hs]
 
-theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT l t) k).isSome = true →
-    k ∈ l ∨ (getF t k).isSome = true
+theorem get_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (Trie.get (keysT l t) k).isSome = true →
+    k ∈ l ∨ (Trie.get t k).isSome = true
   | [], _, _, h => Or.inr h
   | a :: l, t, k, h => by
     rw [keysT, Trie.seq_eq] at h
-    rcases getF_keysT l _ h with h | h
+    rcases get_keysT l _ h with h | h
     · exact Or.inl (List.mem_cons_of_mem _ h)
     · obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp h
-      rcases Check.getF_setF hu with ⟨rfl, -⟩ | hu
+      rcases Trie.get_setD_some hu with ⟨rfl, -⟩ | hu
       · exact Or.inl List.mem_cons_self
       · exact Or.inr (by rw [hu]; rfl)
 

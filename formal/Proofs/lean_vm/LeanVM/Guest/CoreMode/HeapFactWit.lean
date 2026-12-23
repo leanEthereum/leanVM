@@ -30,8 +30,6 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie)
-open LeanVM.Guest.Check (getF setF)
 
 @[expose] public section
 

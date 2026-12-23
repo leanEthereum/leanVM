@@ -29,7 +29,6 @@ namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf)
-open LeanVM.Guest.Check (getF)
 open LeanVM.Prover.Exec (Hint St Ctx Fine Moves StepOk HintOk refMem maxCells runOp Mem gpow_inj
   Mem.get_of_written OpModed OnRef Agree)
 
@@ -56,7 +55,7 @@ structure CFun where
   /-- The callees' heap signatures, by index. -/
   cs : List (FnId × HSig)
   /-- Callees of its body, by any key. -/
-  ents : Exec.Trie FnId
+  ents : Trie FnId
   /-- The semantic contracts (`SemC`), by function index: its own and its callees'; none for all but a few. -/
   sm : FnId → Option SemC
   /-- Guaranteed runs that its heap signature does not give: over slots, written at return by its semantic contract
@@ -152,7 +151,7 @@ the events, a contract or as cells of the frame's runs (`FaS`); likewise the run
 structure SemF (Cf : CFun) (rd : Reader) (σ : Val) : Prop where
   own : ∀ S, Cf.sm Cf.fn.id = some S → S.np = Cf.fn.params.length ∧
     ∀ es vs, walk σ Cf.fn.body = .ret es vs → S.nr = vs.length
-  call : ∀ t g, getF Cf.ents t = some g → g ≠ Cf.fn.id → ∀ pre args rets es vs S,
+  call : ∀ t g, Trie.get Cf.ents t = some g → g ≠ Cf.fn.id → ∀ pre args rets es vs S,
     walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
     Cf.sm g = some S → S.np = args.length ∧ S.nr = rets.length ∧ ∀ y, S.pre rd (args.map σ) y →
       WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y
@@ -171,7 +170,7 @@ structure SemF (Cf : CFun) (rd : Reader) (σ : Val) : Prop where
 /-- **No semantic contract in sight**: the obligations of a function with none, whose callees have none, with no run
 exempt from the static checks. -/
 theorem semF_none {Cf : CFun} {rd : Reader} {σ : Val} (h1 : Cf.sm Cf.fn.id = none)
-    (h2 : ∀ t g, getF Cf.ents t = some g → Cf.sm g = none) (h3 : Cf.xpre = []) (h4 : Cf.xpost = []) :
+    (h2 : ∀ t g, Trie.get Cf.ents t = some g → Cf.sm g = none) (h3 : Cf.xpre = []) (h4 : Cf.xpost = []) :
     SemF Cf rd σ where
   own S hS := by rw [h1] at hS; cases hS
   call t g hg _ _ _ _ _ _ S _ hS := by rw [h2 t g hg] at hS; cases hS

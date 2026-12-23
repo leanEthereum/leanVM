@@ -17,8 +17,7 @@ The definitions `heapOkC` (`HeapC.lean`) checks against: a signature's slots as 
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Guest.Exec (PowTree natSeq)
 
 @[expose] public section
 
@@ -426,7 +425,7 @@ noncomputable def monos (env : Trie CCell) : List V → Option (List CCell)
 /-- A fact's index: a constant, a value's monomial, or a monomial as it is. -/
 noncomputable def idxF (env : Trie CCell) : CIdx → CCell
   | .num n => ⟨[], n⟩
-  | .val k => (getF env k).getD (baseC k)
+  | .val k => (Trie.get env k).getD (baseC k)
   | .mono c => c
 
 /-! ## Coverage -/

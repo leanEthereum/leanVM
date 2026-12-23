@@ -1384,9 +1384,9 @@ structure G where
   reads : List (ℕ × List (ℕ × ℕ × Wit))
   fas : List (ℕ × ℕ)
   root : List CCond
-  resT : Exec.Trie CRes
+  resT : Trie CRes
   resT_eq : resT = trieFrom res 0 .nil
-  fasT : Exec.Trie (ℕ × ℕ)
+  fasT : Trie (ℕ × ℕ)
   fasT_eq : fasT = trieFrom fas 0 .nil
 
 /-- **The branch conditions at a position**: the root's, then the frames'. -/
@@ -1394,10 +1394,10 @@ def pathG (g : G) (fs : List Fr) : List CCond := g.root ++ pathOf fs
 
 /-- **Residual `i`** of the walk's certificate, read from a trie (`G.resT`) because `nth` would walk the list at
 every item. -/
-def resAt (g : G) (i : ℕ) : Option CRes := Check.getF g.resT i
+def resAt (g : G) (i : ℕ) : Option CRes := Trie.get g.resT i
 
 /-- **Frame run cell `i` guaranteed at return** (`fas[i]`), from a trie of them, as `resAt`. -/
-def fasAt (g : G) (i : ℕ) : Option (ℕ × ℕ) := Check.getF g.fasT i
+def fasAt (g : G) (i : ℕ) : Option (ℕ × ℕ) := Trie.get g.fasT i
 
 /-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E`, `A`, `PF`, `Q`, `EQ` defined. -/
 structure WS where
@@ -2665,24 +2665,24 @@ def gArm (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert
 
 /-- `gOf`, its tries `RT`, `FT` given equal to the certificate's: literals stated once, which a check reads without
 building them (`gOfL_eq`). -/
-def gOfL (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) {RT : Exec.Trie CRes}
-    {FT : Exec.Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT) : G :=
+def gOfL (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) {RT : Trie CRes}
+    {FT : Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT) : G :=
   ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas, [], RT, hR.symm,
     FT, hF.symm⟩
 
 /-- `gArm`, its tries given, as `gOfL`. -/
-def gArmL (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r : ℕ) {RT : Exec.Trie CRes}
-    {FT : Exec.Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT) : G :=
+def gArmL (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r : ℕ) {RT : Trie CRes}
+    {FT : Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT) : G :=
   ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas, [.arm x r], RT,
     hR.symm, FT, hF.symm⟩
 
-theorem gOfL_eq {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {RT : Exec.Trie CRes}
-    {FT : Exec.Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT) :
+theorem gOfL_eq {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {RT : Trie CRes}
+    {FT : Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT) :
     gOfL T pows sigOf f H hR hF = gOf T pows sigOf f H := by
   subst hR hF; rfl
 
 theorem gArmL_eq {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {x r : ℕ}
-    {RT : Exec.Trie CRes} {FT : Exec.Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT)
+    {RT : Trie CRes} {FT : Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT)
     (hF : trieFrom H.fas 0 .nil = FT) : gArmL T pows sigOf f H x r hR hF = gArm T pows sigOf f H x r := by
   subst hR hF; rfl
 

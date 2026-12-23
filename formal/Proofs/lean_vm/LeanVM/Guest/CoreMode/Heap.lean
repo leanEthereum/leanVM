@@ -19,14 +19,14 @@ A walk of a body in statement order keeps (`HSt`) three things:
 
 A `load` the certificate names as a read (`HCert.readWit`) must have the cell of its witness: the write event of that serial in scope, or the precondition of that index; the cells are compared as data, so the monomials must agree exactly. The pass over calls, branches, returns and loops is `HeapC.lean`'s.
 
-Written for the kernel: tries keyed by `ℕ` (`Check.getF`, `setF`), every state and cell handed on evaluated (`HSt.seq`, `CCell.seq`).
+Written for the kernel: tries keyed by `ℕ` (`Trie.get`, `Trie.setD`), every state and cell handed on evaluated (`HSt.seq`, `CCell.seq`).
 -/
 
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
-open LeanVM.Guest.Check (getF setF limbNat)
+open LeanVM.Guest.Exec (PowTree natSeq)
+open LeanVM.Guest.Check (limbNat)
 
 @[expose] public section
 
@@ -116,26 +116,26 @@ structure HX where
 /-- A list's entries stored into the trie `t` from key `i` on, each evaluated. -/
 noncomputable def trieFrom {α : Type} : List α → ℕ → Trie α → Trie α
   | [], _, t => t
-  | a :: l, i, t => (setF a Exec.indexDepth t i).seq fun t ↦ natSeq (i + 1) fun i ↦ trieFrom l i t
+  | a :: l, i, t => (Trie.setD a Exec.indexDepth t i).seq fun t ↦ natSeq (i + 1) fun i ↦ trieFrom l i t
 
 /-- A value's monomial, if it is `V.n k`. -/
 noncomputable def monoOf (env : Trie CCell) (v : V) : Option CCell :=
   match vnum v with
-  | some k => some ((getF env k).getD (baseC k))
+  | some k => some ((Trie.get env k).getD (baseC k))
   | none => none
 
 /-- A value's first monomial: kept if it has one. -/
 noncomputable def envPut (env : Trie CCell) (k : ℕ) (c : CCell) : Trie CCell :=
-  match getF env k with
+  match Trie.get env k with
   | some _ => env
-  | none => c.seq fun c ↦ (setF c Exec.indexDepth env k).seq id
+  | none => c.seq fun c ↦ (Trie.setD c Exec.indexDepth env k).seq id
 
 /-- The state with a value's first monomial. -/
 noncomputable def HSt.def (st : HSt) (k : ℕ) (c : CCell) : HSt := ⟨envPut st.env k c, st.sc, st.n⟩
 
 /-- A write event of the cell `c`, at the next serial. -/
 noncomputable def HSt.push (st : HSt) (c : CCell) : HSt :=
-  (setF c Exec.indexDepth st.sc st.n).seq fun s ↦ ⟨st.env, s, st.n + 1⟩
+  (Trie.setD c Exec.indexDepth st.sc st.n).seq fun s ↦ ⟨st.env, s, st.n + 1⟩
 
 /-- The write events of the cells `m · g^(off + j)`, `j < len`, in order. -/
 noncomputable def HSt.pushN (st : HSt) (m : CCell) (off : ℕ) : ℕ → HSt
@@ -146,8 +146,8 @@ noncomputable def HSt.pushN (st : HSt) (m : CCell) (off : ℕ) : ℕ → HSt
 other's. -/
 noncomputable def copyH (st : HSt) (x y : V) : HSt :=
   match vnum x, vnum y with
-  | some kx, some ky => match getF st.env kx, getF st.env ky with
-    | none, _ => st.def kx ((getF st.env ky).getD (baseC ky))
+  | some kx, some ky => match Trie.get st.env kx, Trie.get st.env ky with
+    | none, _ => st.def kx ((Trie.get st.env ky).getD (baseC ky))
     | some cx, none => st.def ky cx
     | some _, some _ => st
   | _, _ => st
@@ -155,10 +155,10 @@ noncomputable def copyH (st : HSt) (x y : V) : HSt :=
 /-- **A witness of the cell `c`**: the write event of its serial in scope, or the precondition of
 its index, of that very cell. -/
 noncomputable def witOk (pre : Trie CCell) (sc : Trie CCell) (c : CCell) : Wit → Bool
-  | .ev n => match getF sc n with
+  | .ev n => match Trie.get sc n with
     | some c' => c'.beq c
     | none => false
-  | .pre k => match getF pre k with
+  | .pre k => match Trie.get pre k with
     | some c' => c'.beq c
     | none => false
   | _ => false

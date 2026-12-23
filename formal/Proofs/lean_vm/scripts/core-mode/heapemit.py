@@ -323,7 +323,7 @@ def groups(ks, cost):
 
 
 def trie(ents):
-    """A `Trie` literal of `{key: text}` (`Exec.Trie`: key `0` at the root, `2m+1` at key `m` of the left child,
+    """A `Trie` literal of `{key: text}` (key `0` at the root, `2m+1` at key `m` of the left child,
     `2m+2` at key `m` of the right one)."""
     root = {}
     for n, t in ents.items():
@@ -466,9 +466,9 @@ def files_of(R):
         'meta import LeanVM.KernelRfl\n' +
         ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.Pows', home[k]) for k in R})) +
         '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
-        'open LeanVM.Guest.Exec (Trie PowTree)\n\n@[expose] public section\n\n'
+        'open LeanVM.Guest.Exec (PowTree)\n\n@[expose] public section\n\n'
         '/-- Every function\'s entry, keyed by its index (`FnId`). -/\n'
-        f'noncomputable def hcEntT : Trie HeapAll.HcEnt :=\n  {ent}\n\n'
+        f'noncomputable def hcEntT : Core.Trie HeapAll.HcEnt :=\n  {ent}\n\n'
         '/-- A function\'s entry. -/\nnoncomputable def hcEnt (f : FnId) : HeapAll.HcEnt := '
         'HeapAll.idLook hcEntT default f\n\n'
         '/-- **A function\'s heap certificate.** -/\nnoncomputable def hcertOf (f : FnId) : HCert := (hcEnt f).hcert\n\n'

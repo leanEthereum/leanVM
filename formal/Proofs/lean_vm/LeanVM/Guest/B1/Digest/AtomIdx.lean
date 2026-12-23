@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B2C.KernelList
-import LeanVM.Guest.TrieFacts
 public import LeanVM.Guest.Check
 
 /-!
@@ -39,47 +38,46 @@ def searchKey : Atom → Option ℕ
   | _ => none
 
 /-- The bucket of key `k`. -/
-noncomputable def cands (T : Exec.Trie (List Atom)) (k : ℕ) : List Atom :=
-  Option.rec (motive := fun _ => List Atom) [] (fun b => b) (Check.getF T k)
+noncomputable def cands (T : Trie (List Atom)) (k : ℕ) : List Atom :=
+  Option.rec (motive := fun _ => List Atom) [] (fun b => b) (Trie.get T k)
 
 /-- The bucket of the value `x`. -/
-noncomputable def bucket (T : Exec.Trie (List Atom)) (x : V) : List Atom := cands T x.idx
+noncomputable def bucket (T : Trie (List Atom)) (x : V) : List Atom := cands T x.idx
 
 /-- An atom added in front of its key's bucket. -/
-noncomputable def idxAdd (a : Atom) (t : Exec.Trie (List Atom)) : Exec.Trie (List Atom) :=
-  Option.rec (motive := fun _ => Exec.Trie (List Atom)) t
-    (fun k => Check.setF (a :: cands t k) (Nat.succ k) t k) (searchKey a)
+noncomputable def idxAdd (a : Atom) (t : Trie (List Atom)) : Trie (List Atom) :=
+  Option.rec (motive := fun _ => Trie (List Atom)) t
+    (fun k => Trie.setD (a :: cands t k) (Nat.succ k) t k) (searchKey a)
 
 /-- The atoms of `l` added in order, each trie evaluated. -/
-noncomputable def idxGo (l : List Atom) : Exec.Trie (List Atom) → Exec.Trie (List Atom) :=
-  List.rec (motive := fun _ => Exec.Trie (List Atom) → Exec.Trie (List Atom)) (fun t => t)
+noncomputable def idxGo (l : List Atom) : Trie (List Atom) → Trie (List Atom) :=
+  List.rec (motive := fun _ => Trie (List Atom) → Trie (List Atom)) (fun t => t)
     (fun a _ ih t => (idxAdd a t).seq ih) l
 
 /-- **The index**: the atoms added from the last, so that each bucket is in the body's order. -/
-noncomputable def atomIdx (atoms : List Atom) : Exec.Trie (List Atom) := idxGo atoms.reverse .nil
+noncomputable def atomIdx (atoms : List Atom) : Trie (List Atom) := idxGo atoms.reverse .nil
 
-theorem cands_def (T : Exec.Trie (List Atom)) (k : ℕ) : cands T k = (Check.getF T k).getD [] := by
-  unfold cands; cases Check.getF T k <;> rfl
+theorem cands_def (T : Trie (List Atom)) (k : ℕ) : cands T k = (Trie.get T k).getD [] := by
+  unfold cands; cases Trie.get T k <;> rfl
 
-theorem cands_idxAdd (a : Atom) (t : Exec.Trie (List Atom)) (k : ℕ) :
+theorem cands_idxAdd (a : Atom) (t : Trie (List Atom)) (k : ℕ) :
     cands (idxAdd a t) k = (if searchKey a = some k then [a] else []) ++ cands t k := by
   unfold idxAdd
   cases h : searchKey a with
   | none => simp
   | some n =>
-    simp only [cands_def, Check.getF_eq, Check.setF_eq]
-    rw [Check.get_set_eq _ _ _ _ _ (Nat.lt_two_pow_self (n := n + 1))]
+    simp only [cands_def, Trie.get_setD, Nat.lt_two_pow_self, and_true]
     by_cases hk : k = n
     · subst hk; simp
     · simp [hk, Ne.symm hk]
 
-theorem cands_idxGo (l : List Atom) (t : Exec.Trie (List Atom)) (k : ℕ) :
+theorem cands_idxGo (l : List Atom) (t : Trie (List Atom)) (k : ℕ) :
     cands (idxGo l t) k = (l.reverse.filter fun a => searchKey a == some k) ++ cands t k := by
   induction l generalizing t with
   | nil => rfl
   | cons a l ih =>
     show cands ((idxAdd a t).seq (idxGo l)) k = _
-    rw [Exec.Trie.seq_eq, ih, cands_idxAdd, List.reverse_cons, List.filter_append]
+    rw [Trie.seq_eq, ih, cands_idxAdd, List.reverse_cons, List.filter_append]
     by_cases h : searchKey a = some k <;> simp [h]
 
 /-- **The buckets**: the atoms of each key, in order. -/

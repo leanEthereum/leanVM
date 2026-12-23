@@ -442,7 +442,7 @@ theorem chkS_rangeF {α : Bool} {cert : ℕ → Cert} {om : ℕ → ℕ} {a n : 
 kernel_copy walkOk runS chkVTF chkSTF Res.stepVK Res.stepSK AccV.addK Acc.addK
   within LeanVM.Guest.Memory LeanVM.Core.Memory LeanVM.Guest.Res
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
-  replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq Check.setF.kc_eq
+  replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq Trie.setD.kc_eq
     stmtRVF_eq blockRVC_eq stmtRF_eq blockRC_eq dstIs.kc_eq vBeq.kc_eq
   lift_lambdas 8
 

@@ -14,7 +14,6 @@ import LeanVM.Guest.CoreMode.WalkS
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Memory.LoopPath
 public import LeanVM.Guest.CoreMode.HeapCSpec
-import LeanVM.Guest.TrieFacts
 import LeanVM.Parameters.Field
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Algebra.Order.Group.Nat
@@ -45,8 +44,7 @@ tail and the function.
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
-open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
+open LeanVM.Guest.Exec (PowTree natSeq natSeq_eq)
 
 public section
 
@@ -95,11 +93,11 @@ theorem endsRet_false {ss : List Stmt} {es : List Ev} (h : walk σ ss = .fall es
   | false => rfl
   | true => exact absurd h (endsRet_walk ss he es)
 
-theorem rng_mem {α : Type} {t : Trie α} : ∀ {lo n : ℕ} {p : ℕ × α}, p ∈ rng t lo n → getF t p.1 = some p.2
+theorem rng_mem {α : Type} {t : Trie α} : ∀ {lo n : ℕ} {p : ℕ × α}, p ∈ rng t lo n → Trie.get t p.1 = some p.2
   | _, 0, _, h => by simp [rng] at h
   | lo, n + 1, p, h => by
     simp only [rng] at h
-    cases hg : getF t lo with
+    cases hg : Trie.get t lo with
     | none => rw [hg] at h; exact rng_mem h
     | some a =>
       rw [hg] at h
@@ -126,13 +124,13 @@ theorem joinE_ok {α : Type} {beq : α → α → Bool} (hbeq : ∀ a b, beq a b
       rw [← hbeq _ _ hb]
       exact hq q hq'
 
-theorem insL_ok {α : Type} {Q : α → Prop} : ∀ {l : List (ℕ × α)} {t : Trie α}, (∀ k a, getF t k = some a → Q a) →
-    (∀ p ∈ l, Q p.2) → ∀ k a, getF (insL l t) k = some a → Q a
+theorem insL_ok {α : Type} {Q : α → Prop} : ∀ {l : List (ℕ × α)} {t : Trie α}, (∀ k a, Trie.get t k = some a → Q a) →
+    (∀ p ∈ l, Q p.2) → ∀ k a, Trie.get (insL l t) k = some a → Q a
   | [], _, ht, _, k, a, h => ht k a h
   | p :: l, t, ht, hl, k, a, h => by
     simp only [insL, Trie.seq_eq] at h
     refine insL_ok (fun k' a' h' ↦ ?_) (fun p' hp' ↦ hl p' (List.mem_cons_of_mem _ hp')) k a h
-    rcases Check.getF_setF h' with ⟨-, rfl⟩ | h'
+    rcases Trie.get_setD_some h' with ⟨-, rfl⟩ | h'
     · exact hl p List.mem_cons_self
     · exact ht k' a' h'
 
@@ -655,7 +653,7 @@ theorem tailC1_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.id = H.sig) (hrm
   cases hmp : monos st.env X.params with
   | none => simp [hmp] at h
   | some mp =>
-    cases ht : getF X.T st.nt with
+    cases ht : Trie.get X.T st.nt with
     | none => simp [hmp, ht] at h
     | some wl =>
       cases hmi : monoOf st.env i' with
@@ -845,11 +843,11 @@ theorem idxOver_val {σ : Val} {f : Fn} {m : ℕ} (hpar : f.params = (List.range
     rw [hpar, List.map_map]
     exact slotW_params (Nat.blt_eq.mp this)
 
-theorem paramEnv_get : ∀ (m k : ℕ) (c : CCell), getF (paramEnv m) k = some c → c = baseC k
-  | 0, k, c, h => by simp [paramEnv, getF_nil] at h
+theorem paramEnv_get : ∀ (m k : ℕ) (c : CCell), Trie.get (paramEnv m) k = some c → c = baseC k
+  | 0, k, c, h => by simp [paramEnv, Trie.get_nil] at h
   | m + 1, k, c, h => by
     simp only [paramEnv, Trie.seq_eq, id] at h
-    rcases Check.getF_setF h with ⟨rfl, rfl⟩ | h
+    rcases Trie.get_setD_some h with ⟨rfl, rfl⟩ | h
     · rfl
     · exact paramEnv_get m k c h
 
@@ -893,10 +891,10 @@ theorem initC_ok {X : CX} {σ : Val} {rd : Reader} {st0 : CSt} (h : initC X = so
           subst h
           obtain ⟨hmp0, hlp⟩ := monos_ok (paramEnv_ok σ _) _ mp hm
           have hmp := msOk_append hmp0 (ghostMs_ok σ X.sig) (by simpa using hlp)
-          refine pushPRL_ok (pushRL_ok (pushPL_ok ⟨paramEnv_ok σ _, fun n c h ↦ by simp [getF_nil] at h,
-            fun r R h ↦ by simp [getF_nil] at h, fun k p h ↦ by simp [getF_nil] at h,
-            fun n p h ↦ by simp [getF_nil] at h, fun n p h ↦ by simp [getF_nil] at h,
-            fun n p h ↦ by simp [getF_nil] at h, fun n p h ↦ by simp [getF_nil] at h, fun e he ↦ by simp at he,
+          refine pushPRL_ok (pushRL_ok (pushPL_ok ⟨paramEnv_ok σ _, fun n c h ↦ by simp [Trie.get_nil] at h,
+            fun r R h ↦ by simp [Trie.get_nil] at h, fun k p h ↦ by simp [Trie.get_nil] at h,
+            fun n p h ↦ by simp [Trie.get_nil] at h, fun n p h ↦ by simp [Trie.get_nil] at h,
+            fun n p h ↦ by simp [Trie.get_nil] at h, fun n p h ↦ by simp [Trie.get_nil] at h, fun e he ↦ by simp at he,
             fun p hp ↦ by simp at hp, fun p hp ↦ by simp at hp⟩ (fun _ h ↦ h)
             fun p hp x hx ↦ ?_) (fun _ h ↦ h) fun q hq ↦ ?_) (fun _ h ↦ h) fun p hp a ha x hx ↦ ?_
           · obtain ⟨p0, hp0, hi, he⟩ := instPP_ok h1 p hp
@@ -942,13 +940,13 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} 
   have hX : XOk sigOf H rd f σ X := by
     subst hXdef
     exact { R := rfl
-            pre := fun k c h ↦ (getF_trieFrom _ _ _ h).resolve_right (by simp [getF_nil])
+            pre := fun k c h ↦ (get_trieFrom _ _ _ h).resolve_right (by simp [Trie.get_nil])
             pows := hp
             sigOf := rfl
             ga := rfl
             sig := rfl
             params := rfl
-            res := fun i c h ↦ (getF_trieFrom _ _ _ h).resolve_right (by simp [getF_nil])
+            res := fun i c h ↦ (get_trieFrom _ _ _ h).resolve_right (by simp [Trie.get_nil])
             term := fun q hq ↦ by
               have ho := List.all_eq_true.mp hto q hq
               simp only [Bool.and_eq_true] at ho
@@ -1151,7 +1149,7 @@ theorem heapOkC_spec {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCer
     swap
     · rw [(splitOk_spec h).2.2.2.1] at ht; cases ht
     unfold heapOkC1 at h
-    simp only [Bool.and_eq_true, Exec.Trie.seq_eq] at h
+    simp only [Bool.and_eq_true, Trie.seq_eq] at h
     obtain ⟨-, hc⟩ := h
     split at hc
     · rw [ht] at hc

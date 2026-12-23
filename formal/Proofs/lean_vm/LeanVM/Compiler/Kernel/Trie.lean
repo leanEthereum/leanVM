@@ -22,6 +22,7 @@ entries would each rebuild the path from the root.
 
 namespace LeanVM.Compiler.NMap
 
+open LeanVM.Core (Trie)
 variable {α : Type}
 
 /-- The cells of a list at even and at odd positions. -/
@@ -54,7 +55,7 @@ public theorem halves_length (l : List α) :
     (fun _ ih l => List.casesOn (motive := fun _ => Trie α) l .nil fun a t =>
       .node (some a) (ih (halves t).1) (ih (halves t).2))
 
-public theorem get_trieOf : ∀ (f : ℕ) (l : List α), l.length ≤ f → ∀ i, (trieOf f l).getC i = l[i]?
+public theorem get_trieOf : ∀ (f : ℕ) (l : List α), l.length ≤ f → ∀ i, (trieOf f l).get i = l[i]?
   | 0, [], _, _ => rfl
   | 0, _ :: _, h, _ => absurd h (by simp)
   | _ + 1, [], _, _ => rfl
@@ -62,8 +63,8 @@ public theorem get_trieOf : ∀ (f : ℕ) (l : List α), l.length ≤ f → ∀ 
       have ht := halves_length t
       have h1 : (halves t).1.length ≤ f := by simp at h; omega
       have h2 : (halves t).2.length ≤ f := by simp at h; omega
-      change Trie.getC (.node (some a) (trieOf f (halves t).1) (trieOf f (halves t).2)) i = _
-      rw [Trie.getC]
+      change Trie.get (.node (some a) (trieOf f (halves t).1) (trieOf f (halves t).2)) i = _
+      rw [Trie.get_node]
       by_cases h0 : i = 0
       · subst h0
         rfl
@@ -78,6 +79,6 @@ public theorem get_trieOf : ∀ (f : ℕ) (l : List α), l.length ≤ f → ∀ 
 
 public theorem get?_ofListK (l : List α) (i : ℕ) : (ofListK l).get? i = l[i]? := by
   change (trieOf l.length l).get i = _
-  rw [Trie.get_eq_getC, get_trieOf _ _ (Nat.le_refl _)]
+  rw [get_trieOf _ _ (Nat.le_refl _)]
 
 end LeanVM.Compiler.NMap

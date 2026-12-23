@@ -25,8 +25,7 @@ site as the cells and runs at the slots' words.
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
-open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
+open LeanVM.Guest.Exec (PowTree natSeq natSeq_eq)
 
 @[expose] public section
 

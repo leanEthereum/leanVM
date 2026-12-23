@@ -26,7 +26,7 @@ guarantees at `ret []` from `Sₙ`. `heapOkC_of_wins` assembles them.
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
+open LeanVM.Guest.Exec (PowTree natSeq)
 open LeanVM.Guest.Memory (loopBody loopShape_of)
 
 @[expose] public section

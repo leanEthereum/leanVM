@@ -49,7 +49,7 @@ SIGW = '(CoreMode.sigOfL core.id hcert.sig csigs)'
 W_LINE, W_ATOM, W_CERT, W_FA, W_ENT = 0.2, 15, 0.02, 0.4, 0.5
 # entries a context trie's reference walks at most (`lrefs`)
 BLK = 32
-DEPTH = 20                      # `Exec.indexDepth`: keys past it are dropped by `setF`
+DEPTH = 20                      # `Exec.indexDepth`: keys past it are dropped by `Trie.setD`
 KEYMAX = 2 ** DEPTH - 1
 
 
@@ -267,7 +267,7 @@ TTYP = {'env': 'CCell', 'sc': 'CCell', 'rs': 'PRun', 'ad': '(CCell × CCell)', '
 
 
 def tset(t, a, d, n):
-    """`Check.setF a d t n` on a trie as nested lists `[value, left, right]` (`None` the empty trie)."""
+    """`Trie.setD a d t n` on a trie as nested lists `[value, left, right]` (`None` the empty trie)."""
     if d == 0:
         return t
     if n == 0:
@@ -371,7 +371,7 @@ class Lits:
         return f'⟨{lc(mx)}, {al}⟩'
 
     def ltrie(self, d, typ, defs):
-        """The trie the check builds for the entries `d` (`setF` at `Exec.indexDepth`; its shape depends only on the
+        """The trie the check builds for the entries `d` (`Trie.setD` at `Exec.indexDepth`; its shape depends only on the
         keys), as `.node`s whose entries are the texts `d` maps keys to (terms of `Option typ`), a subtree longer
         than `CXSHARE` a `def` (into `defs`). A literal costs the kernel nothing to build, where building the trie
         costs about as much as a window's pass."""
@@ -386,7 +386,7 @@ class Lits:
             if len(out) > CXSHARE:
                 name = f'{self.prefix}tr{self.cnt}'
                 self.cnt += 1
-                defs.append(ldef(name, f'Trie {typ}', out))
+                defs.append(ldef(name, f'Core.Trie {typ}', out))
                 return name
             return out
         return go(t)
@@ -588,7 +588,7 @@ def emit(k, H, sts, cs, po, splits, gen):
     loop = is_loop(H)
     nw = len(cs) - 1 if loop else len(cs) - 2      # a function's last chunk is `lastOkF`'s
     imps = (f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
-    opn = (f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\nopen LeanVM.Guest.Exec (Trie)\n\n'
+    opn = (f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n'
            f'@[expose] public section\n')
     # the context (`Cx`): the callees' signatures, each trie stated once (`lcx`), their parts in modules of at most
     # `CXPART` characters (`CxD<j>`, each importing the last) if long
@@ -608,7 +608,7 @@ def emit(k, H, sts, cs, po, splits, gen):
     groups.append(g)
     parts, cur = [], [sigd]
     for f, lhs, typ, defs, lit in fl:
-        for d in defs + [f'/-- `cxOf`\'s trie `{f}`. -/\nnoncomputable def cx{f} : Trie {typ} :=\n  data% {lit}\n']:
+        for d in defs + [f'/-- `cxOf`\'s trie `{f}`. -/\nnoncomputable def cx{f} : Core.Trie {typ} :=\n  data% {lit}\n']:
             if cur and sum(map(len, cur)) + len(d) > CXPART:
                 parts.append(cur)
                 cur = []

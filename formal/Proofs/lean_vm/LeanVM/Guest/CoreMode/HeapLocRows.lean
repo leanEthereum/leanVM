@@ -40,13 +40,13 @@ open LeanVM.Guest.Exec (natSeq_eq)
 
 /-- A frame run cell `fasAt` finds is the certificate's. -/
 theorem fasAt_mem {g : G} {i : ℕ} {p : ℕ × ℕ} (h : fasAt g i = some p) : p ∈ g.fas := by
-  have h' : Check.getF (trieFrom g.fas 0 .nil) i = some p := by rw [← g.fasT_eq]; exact h
-  exact (getF_trieFrom g.fas 0 .nil h').resolve_right (by simp [getF_nil])
+  have h' : Trie.get (trieFrom g.fas 0 .nil) i = some p := by rw [← g.fasT_eq]; exact h
+  exact (get_trieFrom g.fas 0 .nil h').resolve_right (by simp [Trie.get_nil])
 
 /-- A residual `resAt` finds is the certificate's. -/
 theorem resAt_mem {g : G} {i : ℕ} {r : CRes} (h : resAt g i = some r) : r ∈ g.res := by
-  have h' : Check.getF (trieFrom g.res 0 .nil) i = some r := by rw [← g.resT_eq]; exact h
-  exact (getF_trieFrom g.res 0 .nil h').resolve_right (by simp [getF_nil])
+  have h' : Trie.get (trieFrom g.res 0 .nil) i = some r := by rw [← g.resT_eq]; exact h
+  exact (get_trieFrom g.res 0 .nil h').resolve_right (by simp [Trie.get_nil])
 
 /-! ## Items' checks by kind -/
 

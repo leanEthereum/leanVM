@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.Fam.PathDefs
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.CoreMode.Fam.Down
 import LeanVM.Core.Memory.StaticSound
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Paths down branches

@@ -52,7 +52,7 @@ theorem mStoreB_eq : (fun a => decide (a ∈ mStoresL)) = mStoreB := by
     rwa [atomEqb_sound he]
 
 /-- `mStoreB`, reading the bucket of the load's value in the index of `mStoresL`. -/
-noncomputable def mStoreBK (T : Exec.Trie (List Atom)) : Atom → Bool
+noncomputable def mStoreBK (T : Trie (List Atom)) : Atom → Bool
   | .load d p o => (bucket T d).any (atomEqb (.load d p o))
   | _ => false
 

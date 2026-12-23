@@ -2131,8 +2131,8 @@ class Cert:
             rt = ltrie('resT_', {i: f'(some ({E.lres(r)}))' for i, r in enumerate(self.g.H.res)}, 'CRes', defs)
             ft = ltrie('fasT_', {i: f'(some ({a}, {b}))' for i, (a, b) in enumerate(self.g.H.fas)}, '(ℕ × ℕ)', defs)
             out += [d.rstrip('\n') for d in defs]
-            out.append(f'/-- The residuals\' trie. -/\n{ldef("resT", "Exec.Trie CRes", rt).rstrip()}')
-            out.append(f'/-- The frame run cells\' trie. -/\n{ldef("fasT", "Exec.Trie (ℕ × ℕ)", ft).rstrip()}')
+            out.append(f'/-- The residuals\' trie. -/\n{ldef("resT", "Core.Trie CRes", rt).rstrip()}')
+            out.append(f'/-- The frame run cells\' trie. -/\n{ldef("fasT", "Core.Trie (ℕ × ℕ)", ft).rstrip()}')
             out.append(f'theorem resT_eq : trieFrom ({self.cert}).res 0 .nil = resT :=\n  trieFrom_of_bfsTrie (by kernel_rfl)')
             out.append(f'theorem fasT_eq : trieFrom ({self.cert}).fas 0 .nil = fasT :=\n  trieFrom_of_bfsTrie (by kernel_rfl)')
         n = len(self.ps)
@@ -2573,7 +2573,7 @@ def ltrie(prefix, d, typ, defs):
         if len(out) > W.CXSHARE:
             name = f'{prefix}{cnt[0]}'
             cnt[0] += 1
-            defs.append(ldef(name, f'Exec.Trie {typ}', out))
+            defs.append(ldef(name, f'Core.Trie {typ}', out))
             return name
         return out
     return go(t)

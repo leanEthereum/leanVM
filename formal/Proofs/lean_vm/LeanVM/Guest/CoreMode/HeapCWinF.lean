@@ -23,7 +23,7 @@ that the statements `aᵢ` to `aᵢ₊₁ - 1` have no top-level `ret` (a `ret` 
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
+open LeanVM.Guest.Exec (PowTree natSeq)
 
 @[expose] public section
 

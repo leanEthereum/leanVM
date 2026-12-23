@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCInv
-import LeanVM.Guest.TrieFacts
 import LeanVM.Parameters.Field
 
 /-!
@@ -20,8 +19,7 @@ conditional call, a dispatch, a return.
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
-open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
+open LeanVM.Guest.Exec (PowTree natSeq natSeq_eq)
 
 @[expose] public section
 
@@ -293,10 +291,10 @@ theorem hvDef_ok {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V} (hd : rd 
     | none => exact hs
     | some k =>
       dsimp only
-      cases hv : getF X.hv k with
+      cases hv : Trie.get X.hv k with
       | none => exact hs
       | some _ =>
-      cases hn : getF st.sv n with
+      cases hn : Trie.get st.sv n with
       | none => exact hs
       | some p =>
         dsimp only
@@ -396,13 +394,13 @@ theorem divOf_ok {st : CSt} (hs : StOk rd W σ st) {d q b : V} (hq : σ d = σ q
   cases hkq : vnum q with
   | none => simp [hkq] at h
   | some kq =>
-    cases hdv : getF X.dv kq with
+    cases hdv : Trie.get X.dv kq with
     | none => simp [hkq, hdv] at h
     | some u =>
       cases hkd : vnum d with
       | none => simp [hkq, hdv, hkd] at h
       | some kd =>
-        cases hmd : getF st.env kd with
+        cases hmd : Trie.get st.env kd with
         | none => simp [hkq, hdv, hkd, hmd] at h
         | some md =>
           cases hmb : monoOf st.env b with
@@ -477,17 +475,17 @@ theorem addS_fields (st : CSt) (k : ℕ) (a b : CCell) :
       (st.addS k a b).pr = st.pr ∧ (st.addS k a b).cd = st.cd ∧ (st.addS k a b).eqs = st.eqs ∧
       (st.addS k a b).dq = st.dq := by
   unfold CSt.addS
-  cases getF st.ad k <;> simp [Trie.seq_eq]
+  cases Trie.get st.ad k <;> simp [Trie.seq_eq]
 
 theorem addS_adOk {σ : Val} {st : CSt} (had : AdOk σ st.ad) {k : ℕ} {a b : CCell}
     (h : σ (V.n k) = a.valW (vw σ) + b.valW (vw σ)) : AdOk σ (st.addS k a b).ad := by
   unfold CSt.addS
-  cases hk : getF st.ad k with
+  cases hk : Trie.get st.ad k with
   | some _ => exact had
   | none =>
     simp only [Trie.seq_eq]
     intro k' p hp
-    rcases Check.getF_setF hp with ⟨rfl, rfl⟩ | hp
+    rcases Trie.get_setD_some hp with ⟨rfl, rfl⟩ | hp
     · exact h
     · exact had k' p hp
 
@@ -648,7 +646,7 @@ theorem eqPair_ok {st : CSt} (hs : StOk rd W σ st) {a b : V} (hab : σ a = σ b
   | none => exact hs
   | some k =>
     dsimp only
-    cases h1 : getF X.eqk k with
+    cases h1 : Trie.get X.eqk k with
     | none => exact hs
     | some _ =>
       cases h2 : monoOf st.env a with
@@ -668,10 +666,10 @@ theorem eqAt_ok {st : CSt} (hs : StOk rd W σ st) {a : Atom} (ha : a.Holds rd σ
     cases hk : vnum d with
     | none => simp only [eqAt, hk]; exact hs
     | some k =>
-      cases h1 : getF X.eqk k with
+      cases h1 : Trie.get X.eqk k with
       | none => simp only [eqAt, hk, h1]; exact hs
       | some _ =>
-        cases h2 : getF st.env k with
+        cases h2 : Trie.get st.env k with
         | none => simp only [eqAt, hk, h1, h2]; exact hs
         | some md =>
           cases h3 : monoOf st.env x with
@@ -883,8 +881,8 @@ theorem svPut_ok : ∀ {l : List (ℕ × CCell × CCell)} {st : CSt}, StOk rd W 
     simp only [svPut, Trie.seq_eq]
     refine svPut_ok ⟨hs.env, hs.sc, hs.rs, hs.ad, fun n q hq ↦ ?_, hs.src, hs.pf, hs.pr, hs.cd, hs.eqs, hs.dq⟩
       fun p' hp' ↦ hl p' (List.mem_cons_of_mem _ hp')
-    change getF (setF p.2 Exec.indexDepth st.sv p.1) n = some q at hq
-    rcases Check.getF_setF hq with ⟨-, rfl⟩ | hq
+    change Trie.get (Trie.setD p.2 Exec.indexDepth st.sv p.1) n = some q at hq
+    rcases Trie.get_setD_some hq with ⟨-, rfl⟩ | hq
     · exact hl p List.mem_cons_self
     · exact hs.sv n q hq
 
@@ -970,7 +968,7 @@ theorem callC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
   cases ha : monos st.env args with
   | none => simp [ha] at h
   | some ma =>
-    cases hc : getF X.C st.nc with
+    cases hc : Trie.get X.C st.nc with
     | none => simp [ha, hc] at h
     | some wl =>
       simp only [ha, hc] at h
@@ -1101,7 +1099,7 @@ theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (
   cases ha : monos st.env args with
   | none => simp [ha] at h
   | some ma =>
-    cases hc : getF X.C st.nc with
+    cases hc : Trie.get X.C st.nc with
     | none => simp [ha, hc] at h
     | some wl =>
       simp only [ha, hc] at h
@@ -1546,7 +1544,7 @@ theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     cases hmx : monoOf st.env x with
     | none => simp [ha, hmx] at h
     | some mx =>
-      cases hc : getF X.C st.nc with
+      cases hc : Trie.get X.C st.nc with
       | none => simp [ha, hmx, hc] at h
       | some wl =>
         simp only [ha, hmx, hc] at h
@@ -1705,7 +1703,7 @@ theorem reqQ_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.a
         cases hq : instR ms q with
         | none => simp [hc, hq] at h
         | some q' =>
-          cases hp : getF st.sv n with
+          cases hp : Trie.get st.sv n with
           | none => simp [hc, hq, hp] at h
           | some p =>
             simp only [hc, hq, hp] at h
@@ -1741,7 +1739,7 @@ theorem retC1_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     cases hv : monos st.env vs with
     | none => simp [hp, hv] at h
     | some mv =>
-      cases ht : getF X.T st.nt with
+      cases ht : Trie.get X.T st.nt with
       | none => simp [hp, hv, ht] at h
       | some wl =>
         simp only [hp, hv, ht] at h
@@ -1840,7 +1838,7 @@ theorem retC1_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
                   | some w => cases w <;> first | exact ⟨_, rfl⟩ | (rw [hw, hc] at hi; simp at hi)
                 rw [hw, hc] at hi
                 dsimp only at hi
-                cases hq : getF st.sv n with
+                cases hq : Trie.get st.sv n with
                 | none => rw [hq] at hi; simp at hi
                 | some q =>
                   cases hc' : instC (mp ++ mv) c with
@@ -1864,7 +1862,7 @@ theorem faCells_ok (hX : XOk sigOf H rd f σ X) {env : Trie CCell} (he : EnvOk �
   simp only [faCells, List.mem_map] at hc
   obtain ⟨p, hp, rfl⟩ := hc
   refine ⟨p, hX.fas ▸ hp, ?_⟩
-  have hm : monoOf env (V.n p.1) = some ((getF env p.1).getD (baseC p.1)) := by simp [monoOf, vnum]
+  have hm : monoOf env (V.n p.1) = some ((Trie.get env p.1).getD (baseC p.1)) := by simp [monoOf, vnum]
   exact (cellAt_shift σ (monoOf_ok he hm) p.2).symm
 
 /-- **A return**: the frame run cells guaranteed at return pushed, then the own guarantees written, in `W`
