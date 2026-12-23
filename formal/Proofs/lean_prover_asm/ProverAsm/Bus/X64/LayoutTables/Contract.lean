@@ -399,6 +399,11 @@ theorem outputWindowsTable_rs :
   ⟨by decide +kernel, by decide +kernel⟩
 
 omit [Host] in
+/-- `VALUE_AT`'s words, which the slot loop reads, are the model's (`valueAtRs`), the generator's `valueAt`
+(`RustTables.valueAt_eq`). -/
+theorem valueAt_rs : (valueAtLabel, wordsLE valueAtRs) ∈ tablesRodata := by decide
+
+omit [Host] in
 /-- `ARITH_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
 (`arithColumnsRs`), each name under a label of its own. -/
 theorem arithColumnNames_rs :
