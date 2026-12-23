@@ -337,6 +337,23 @@ theorem usize_cut (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
   exact usizeAt_agree hu fun i hi => reads_same hpre hS8 hc hA (fillReads_of_reads (hR i hi))
     (hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inr (hR i hi)))
 
+/-- **Bytes of the restricted memory, at a cut**: in the cut's memory. -/
+theorem bytesAt_cut (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {a : BitVec 64} {bs : List UInt8} (h : BytesAt (restrictTo B.m0.dmem B.a.reads) a bs) :
+    BytesAt st.data.dmem a bs := by
+  obtain ⟨hb, hR⟩ := BytesAt.of_restrictTo h
+  exact bytesAt_agree hb fun i hi => reads_same hpre hS8 hc hA (fillReads_of_reads (hR i hi))
+    (hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inr (hR i hi)))
+
+/-- **A word of the restricted memory, at a cut**: in the cut's memory. -/
+theorem wordAt_cut (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {a : BitVec 64} {n v : Nat} (h : WordAt (restrictTo B.m0.dmem B.a.reads) a n v) : WordAt st.data.dmem a n v := by
+  obtain ⟨hw, hR⟩ := WordAt.of_restrictTo h
+  exact wordAt_agree hw fun i hi => reads_same hpre hS8 hc hA (fillReads_of_reads (hR i hi))
+    (hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inr (hR i hi)))
+
 /-- **A `usize` of the restricted memory, at a leaf** from a cut, its writes in the frame region. -/
 theorem usize_leaf' (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
     (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)

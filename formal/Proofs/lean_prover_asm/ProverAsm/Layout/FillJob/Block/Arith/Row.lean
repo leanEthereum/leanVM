@@ -26,16 +26,17 @@ open ProverAsm.Layout.FillJob.Block.Set (opOff_eq)
 /-- The row's address as the walks compute it: the chunk's buffer (ghost 37) plus `8 · 3 (i mod 2^14)` (51). -/
 abbrev rowAddr (g : Nat → BitVec 64) : BitVec 64 := g 37 + g 51 * BitVec.ofNat 64 8
 
-/-- **The row's `Op`** at `a`: the row's `pc` below the program's length, the `Op` there, its 48 bytes read. -/
-def OpIn (isXor : Bool) (B : Blk) (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
-  ∃ h : (row isXor B j).pc < B.a.prog.size, OpAt d.dmem a B.a.prog[(row isXor B j).pc] ∧
-    ∀ i < 48, B.a.reads (a + BitVec.ofNat 64 i)
+/-- **The row's `Op`** at `a`: the row's `pc` below the program's length, the `Op` there in the bytes the claims
+read. -/
+def OpIn (isXor : Bool) (B : Blk) (j : Nat) (a : BitVec 64) : Prop :=
+  ∃ h : (row isXor B j).pc < B.a.prog.size,
+    OpAt (restrictTo B.m0.dmem B.a.reads) a B.a.prog[(row isXor B j).pc]
 
 /-- **The facts at the `Op`'s tag check** (`opC`): the row (region 6), its address, its `pc` (ghost 38), the `Op`
 (region 7, ghost 25 = 54). -/
 def AtOp [Kraken.Labels] (isXor : Bool) (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh (shape isXor) B g ∧ Com (shape isXor) B d ∧ ∃ j, RowF (shape isXor) B j g d ∧ RowAt isXor B j (g 23) d ∧
-    rowAddr g = g 23 ∧ g 38 = BitVec.ofNat 64 (row isXor B j).pc ∧ g 54 = g 25 ∧ OpIn isXor B j (g 25) d
+    rowAddr g = g 23 ∧ g 38 = BitVec.ofNat 64 (row isXor B j).pc ∧ g 54 = g 25 ∧ OpIn isXor B j (g 25)
 
 section
 variable [Kraken.Labels] {isXor : Bool} {B : Blk}
@@ -163,12 +164,6 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
       have : ma' = ma := usize_unique (UsizeAt.of_restrictTo hmaR').1 (UsizeAt.of_restrictTo hmaR).1
       subst this
       exact ⟨by decide, hcells.1, fun i hi => .inr (hmaRd i hi)⟩
-  -- the `Op` at the leaf
-  have hopD : OpAt st'.data.dmem (off pb (48 * (row isXor B j).pc)) B.a.prog[(row isXor B j).pc] := by
-    obtain ⟨-, -, -, -, ⟨pb', hpb', -, hops'⟩, -⟩ := ctx_leaf hpre hS8 hc hA hm f1
-    have hpbD := usize_leaf' hpre hS8 hc hA hm f1 hpbR
-    rw [usize_unique hpbD hpb']
-    exact hops' _ hpcl
   have hc' : (shape isXor).IsCut opC = true := by cases isXor <;> decide
   refine .done _ (.inr ⟨g', hA.next (B := opC) hm hpc (σ := σRow_1) (p := 7) (lim := dirtyAll) wRow_edges
     (fresh_readsN hpre hS8 hk (fun r h1 h2 => by
@@ -182,8 +177,7 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
       ⟨hrow.1, hrow.2.1, hrow.2.2.1, hrow.2.2.2.1, buf_leaf hpre hc hA hrow.2.2.2.2 hm f1⟩,
       rowAt_agree ⟨hsr, hnwR, hrR⟩ (fun q h => reads_move hpre hS8 hc hA hm f1 h), eRow,
       by show g' 38 = _; exact hl70, e54,
-      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopD,
-        by show ∀ i < 48, B.a.reads (g' 25 + BitVec.ofNat 64 i); rw [e25]; exact hopReads⟩⟩, rfl⟩)
+      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopR⟩⟩, rfl⟩)
   · -- the aliases: the row, the `Op` twice, the memory
     simp only [opC, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl
