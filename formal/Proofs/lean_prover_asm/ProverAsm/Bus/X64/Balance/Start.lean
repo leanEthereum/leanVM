@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
-open ProverAsm.Bus.X64 (wfro_of)
+open ProverAsm.Commit.X64 (wfro_of)
 
 @[expose] public section
 

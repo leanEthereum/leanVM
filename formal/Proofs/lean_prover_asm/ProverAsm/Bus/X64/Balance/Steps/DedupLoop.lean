@@ -68,7 +68,8 @@ theorem e1714_1720 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hok : leafOk c1714 (.edge c1720 7 (some σl) (some wl)) lf = true)
     (s103 : sv σl 103 = .bin .sub .W64 (.bin .add .W64 (.lit 16) (.var 31)) (.lit 32)) (s31 : sv σl 31 = .var 32)
     (s32 : sv σl 32 = .bin .add .W64 (.lit 18446744073709551615) (.var 34)) (s1014 : sv σl 1014 = .var 33)
-    (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (h0 : (limOf lf.S).all (·.1 == 0) = true)
+    (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083) (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1714.envAt k g st.data) k st') (hmore : g 34 ≠ 0) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720)
       (gOf (sigmaOf c1714 c1720 lf.S) (c1714.envAt k g st.data)) st' := by
@@ -100,7 +101,8 @@ theorem e1714_1720 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, i, zs,
-    hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk), by omega, hin, hd, hzl,
+    hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk), by omega, hin, hd, hzl,
     by rw [g1084]; exact hctx.pairs hk hlen hpr, by rw [g103, g1084], by rw [gv, s1014]; exact h33,
     by rw [gv, s31]; exact h32, ?_⟩
   · obtain rfl := only7 rfl h7 hb
@@ -122,7 +124,8 @@ theorem e1714_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hok : leafOk c1714 (.edge c1654 7 (some σl) (some wl)) lf = true)
     (s31 : sv σl 31 = r24 (.var 32)) (s1014 : sv σl 1014 = .var 32)
     (s1023 : sv σl 1023 = .bin .add .W64 (.var 1084) (.bin .shl .W64 (.var 32) (.lit 4)))
-    (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (h0 : (limOf lf.S).all (·.1 == 0) = true)
+    (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083) (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1714.envAt k g st.data) k st') (hend : g 34 = 0)
     (hb : (g 32).toNat ≤ 384307168202282325) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654)
@@ -150,7 +153,8 @@ theorem e1714_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   rw [h32, toNat_ofNat_lt (by omega)] at hb
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq),
-    q1654_of (hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk)) hd.last (by omega) (by omega)
+    q1654_of (hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk)) hd.last (by omega) (by omega)
       (by rw [g1084]; exact hctx.pairs hk hlen hpr) (by rw [gv, s1014, hzl]; exact h32) ?_ ?_⟩
   · rw [gv, s31, hzl]
     show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g 32) (BitVec.ofNat 64 8))
@@ -186,13 +190,13 @@ theorem step_c1714 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     omega
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1714
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' hl => .done _ (.inr ⟨_, .inr (e1714_1654 h hS hA h1 rfl rfl rfl rfl rfl
+    ⟨fun st' hl => .done _ (.inr ⟨_, .inr (e1714_1654 h hS hA h1 rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h1]; rfl) hl (c_dec_t hl.2.1.2.2.1) (c_le_t hl.2.1.2.1))⟩),
      fun st' hl => (hn (by rw [show g 32 = _ from c_eq_t hl.2.1.1]; rfl)).elim,
      fun st' hl => (c_r24_f hl.2.1.2.2.1 hn (c_le_t hl.2.1.2.2.2.1)).elim,
      fun st' hl => (c_r24_f hl.2.1.2.2.1 hn (c_le_t hl.2.1.2.2.2.1)).elim,
      fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h5'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
-     fun st' hl => .done _ (.inr ⟨_, .inl (e1714_1720 h hS hA h6 rfl rfl rfl rfl rfl rfl
+     fun st' hl => .done _ (.inr ⟨_, .inl (e1714_1720 h hS hA h6 rfl rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h6]; rfl) hl (c_dec_f hl.2.1.1))⟩), trivial⟩
 
 /-- **From the pairs sorted** (`c1708`): pair 1 against pair 0. -/
@@ -207,7 +211,7 @@ theorem step_c1708 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     Bool.and_true, Bool.and_eq_true] at hw
   obtain ⟨-, h1⟩ := hw
   exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1708 ⟨trivial, trivial⟩
-    ⟨fun st' hl => .done _ ⟨_, e1708_1720 h hS hA h1 rfl rfl rfl rfl rfl rfl
+    ⟨fun st' hl => .done _ ⟨_, e1708_1720 h hS hA h1 rfl rfl rfl rfl rfl rfl rfl rfl
       (by unfold limOf; rw [leafOk_edge_ws h1]; rfl) hl⟩, trivial⟩
 
 /-! ## The second phase -/
@@ -257,7 +261,7 @@ theorem e1739_1732_dup (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fs
   have gv := gOf_sv hσ (c1739.envAt k g st.data)
   obtain ⟨L0, p, ks, cap, ys, i, w, zs, hctx, h1, hwi, hi, hd, hzl, hpr, h104, h105, h41, h31, h1014⟩ := hq
   obtain ⟨l0, l8, m0', m8⟩ := loads1739 (k := k) (d := st.data) hpr hzl h1 hwi hi h104 h105 hd
-  have hlt := hctx.2.2.2.2.2.2.2
+  have hlt := hctx.2.2.2.2.2.2.2.1
   have hlen : (zs ++ ys.drop w).length = ys.length := by rw [List.length_append, List.length_drop]; omega
   have heq : ys.getD (i - 1) (0, 0) = ys.getD i (0, 0) := by
     rw [m0', l0] at he1
@@ -273,7 +277,8 @@ theorem e1739_1732_dup (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fs
   have g1084 := gs 1084 (by decide) (by decide)
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, i, w, zs,
-    hctx.keep g1084 (gs 1080 (by decide) (by decide)) (hctx.l0 hk), h1, by omega, hi, hd.dup (by omega) hi heq, hzl,
+    hctx.keep g1084 (by rw [hσ]; rfl) (by rw [hσ]; rfl)
+      (gs 1080 (by decide) (by decide)) (hctx.l0 hk), h1, by omega, hi, hd.dup (by omega) hi heq, hzl,
     by rw [g1084]; exact hctx.pairs hk hlen hpr, ?_, ?_, by rw [gs 1014 (by decide) (by decide)]; exact h1014⟩
   · rw [g1084, hσ]
     show (c1739.envAt k g st.data).base 7 + BitVec.ofInt 64 0 = _
@@ -305,7 +310,7 @@ theorem e1739_1732_new (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fs
   have gv := gOf_sv hσ (c1739.envAt k g st.data)
   obtain ⟨L0, p, ks, cap, ys, i, w, zs, hctx, h1, hwi, hi, hd, hzl, hpr, h104, h105, h41, h31, h1014⟩ := hq
   obtain ⟨l0, l8, m0', m8⟩ := loads1739 (k := k) (d := st.data) hpr hzl h1 hwi hi h104 h105 hd
-  have hlt := hctx.2.2.2.2.2.2.2
+  have hlt := hctx.2.2.2.2.2.2.2.1
   have hc := hctx.2.2.1
   have h63 := hctx.2.2.2.1
   have hL := hctx.1
@@ -354,7 +359,8 @@ theorem e1739_1732_new (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fs
   have g1084 : gOf (sigmaOf c1739 c1732 lf.S) (c1739.envAt k g st.data) 1084 = g 1084 := by rw [hσ]; rfl
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, i, w + 1, zs ++ [ys.getD i (0, 0)],
-    hctx.keep g1084 (by rw [hσ]; rfl) hk0, by omega, by omega, hi, hd.new (by omega) hi hne',
+    hctx.keep g1084 (by rw [hσ]; rfl) (by rw [hσ]; rfl)
+      (by rw [hσ]; rfl) hk0, by omega, by omega, hi, hd.new (by omega) hi hne',
     by rw [List.length_append, hzl]; rfl, by rw [g1084]; exact hpr', ?_, by rw [hσ]; exact h31, ?_⟩
   · rw [g1084, hσ]
     show (c1739.envAt k g st.data).base 7 + BitVec.ofInt 64 0 = _
@@ -402,7 +408,8 @@ theorem e1732_1739 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (s104 : sv σl 104 = .bin .add .W64 (.lit 16) (.var 31)) (s41 : sv σl 41 = .bin .shl .W64 (.var 1014) (.lit 4))
     (s31 : sv σl 31 = .bin .sub .W64 (.var 32) (.lit 1))
     (s105 : sv σl 105 = .bin .sub .W64 (.bin .add .W64 (.var 1084) (.bin .shl .W64 (.var 1014) (.lit 4))) (.lit 16))
-    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084)
+    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083)
     (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1732.envAt k g st.data) k st') (hmore : g 32 ≠ BitVec.ofNat 64 1) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1739 (BaseB rt S σ0 m0 a c1739 Q1739)
@@ -448,7 +455,8 @@ theorem e1732_1739 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     show BinOp.apply .sub .W64 (g 32) (BitVec.ofNat 64 1) = _
     rw [sub_eq, h32, sub1 (by omega)]
     congr 1
-  obtain ⟨t1, t2, t3, t4⟩ := to1739 (k := k) (σ := σ) (hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk))
+  obtain ⟨t1, t2, t3, t4⟩ := to1739 (k := k) (σ := σ) (hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk))
     (by rw [g1084]; exact hnwB) h1 (by omega) hin hd hzl (by rw [g1084]; exact hctx.pairs hk hlen hpr)
     (by rw [g1084]; exact g104) (by rw [g1084]; exact g105) g41 g31 (by rw [gv, s1014]; exact h1014)
   exact ⟨t1, t2, t3, (fun _ hq => by cases hq), t4⟩
@@ -461,7 +469,8 @@ theorem e1732_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hok : leafOk c1732 (.edge c1654 7 (some σl) (some wl)) lf = true)
     (s31 : sv σl 31 = r24 (.var 1014))
     (s1023 : sv σl 1023 = .bin .add .W64 (.var 1084) (.bin .shl .W64 (.var 1014) (.lit 4)))
-    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084)
+    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083)
     (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1732.envAt k g st.data) k st') (hend : g 32 = BitVec.ofNat 64 1)
     (hb : (g 1014).toNat ≤ 384307168202282325) :
@@ -490,7 +499,8 @@ theorem e1732_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   rw [h1014, toNat_ofNat_lt (by omega)] at hb
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq),
-    q1654_of (hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk)) hd.last (by omega) (by omega)
+    q1654_of (hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk)) hd.last (by omega) (by omega)
       (by rw [g1084]; exact hctx.pairs hk hlen hpr) (by rw [gv, s1014, hzl]; exact h1014) ?_ ?_⟩
   · rw [gv, s31, hzl]
     show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g 1014) (BitVec.ofNat 64 8))
@@ -525,13 +535,13 @@ theorem step_c1732 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     omega
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1732
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' hl => .done _ (.inr ⟨_, .inr (e1732_1654 h hS hA h1 rfl rfl rfl rfl rfl
+    ⟨fun st' hl => .done _ (.inr ⟨_, .inr (e1732_1654 h hS hA h1 rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h1]; rfl) hl (c_sub1_t hl.2.1.2.2.1) (c_le_t hl.2.1.2.1))⟩),
      fun st' hl => (hj (by rw [show g 1014 = _ from c_eq_t hl.2.1.1]; rfl)).elim,
      fun st' hl => (c_r24_f hl.2.1.2.2.1 hj (c_le_t hl.2.1.2.2.2.1)).elim,
      fun st' hl => (c_r24_f hl.2.1.2.2.1 hj (c_le_t hl.2.1.2.2.2.1)).elim,
      fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h5'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
-     fun st' hl => .done _ (.inr ⟨_, .inl (e1732_1739 h hS hA h6 rfl rfl rfl rfl rfl rfl rfl
+     fun st' hl => .done _ (.inr ⟨_, .inl (e1732_1739 h hS hA h6 rfl rfl rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h6]; rfl) hl (c_sub1_f hl.2.1.1))⟩), trivial⟩
 
 end

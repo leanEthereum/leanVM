@@ -24,7 +24,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Statement.RawVec
 open ProverAsm.Statement.TranscriptTier (VecHdr Disjoint NotOwned BlocksLive Moved stackRegion)
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 
 @[expose] public section
 
@@ -225,7 +225,7 @@ theorem e1620_1621 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have hσ := leafOk_call_sigma (c := cb1620) rfl hok
   have hws := leafOk_call_ws (c := cb1620) rfl hok
   obtain ⟨hdf, hargs, σ, L, hs, hreg, hq⟩ := hA.p
-  obtain ⟨L0, p, ks, i, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r⟩ := hq
+  obtain ⟨L0, p, ks, i, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r, hbg⟩ := hq
   have hm := hl.1
   have h0 : c1620.rs[0]? = some (17, fsz + 72) := by rw [show c1620.rs = rsF from rfl, rsF_eq]; rfl
   have hb0 := region0 hA h0 (d := st.data)
@@ -445,7 +445,8 @@ theorem e1620_1621 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       hkeep).1, hblks.2.1, hblks.2.2⟩, hpos0, by omega, hcap',
       by rw [g1035]; exact hpr.move hby (by unfold NoWrap at hnwN ⊢; omega)⟩,
     hi, hk4, by omega, g1034, by rw [gv]; exact h31, by rw [gv]; exact h36, by rw [gv]; exact h41,
-    by rw [gv]; exact h38, by rw [gv]; exact h39, by rw [gv]; exact h40r⟩
+    by rw [gv]; exact h38, by rw [gv]; exact h39, by rw [gv]; exact h40r,
+    hbg.keep (by rw [gv]; rfl) (by rw [gv]; rfl)⟩
 
 
 /-- **The buffer full** (`c1620`): after `do_reserve_and_handle`, the room for block `i`'s pair, or a stop. -/

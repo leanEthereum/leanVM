@@ -37,23 +37,33 @@ def InL (L : List (BitVec 64 × Nat)) (b : BitVec 64) (n : Nat) : Prop :=
 def Scan (L : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat)) (i : Nat) : Prop :=
   KRAt d p ks ∧ InL L p (88 * ks.length) ∧ i ≤ ks.length ∧ ∀ j < i, (ks.getD j (0, 0)).1 < 4
 
+/-- **The blocks' `Vec` in the frame**: its buffer `p` at `656(%rsp)` (ghost 1082), its length at `664(%rsp)`
+(1083). -/
+def BlkG (g : Nat → BitVec 64) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
+  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length
+
+/-- The blocks' `Vec` in the frame, under ghosts that read `1082` and `1083` as they were. -/
+theorem BlkG.keep {g g' : Nat → BitVec 64} {p : BitVec 64} {ks : List (Nat × Nat)} (h : BlkG g p ks)
+    (h1 : g' 1082 = g 1082) (h2 : g' 1083 = g 1083) : BlkG g' p ks :=
+  ⟨h1.trans h.1, h2.trans h.2⟩
+
 /-- **At the scan's head** (1584): R12 (ghost 32) at block `i`, R13 (33) past the last, RAX (31) the bytes left. -/
 def Q1584 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ p ks i, Scan L d.dmem p ks i ∧ g 32 = off p (88 * i) ∧ g 33 = off p (88 * ks.length) ∧
-    g 31 = BitVec.ofNat 64 (88 * (ks.length - i))
+    g 31 = BitVec.ofNat 64 (88 * (ks.length - i)) ∧ BlkG g p ks
 
 /-- **Block `i` read** (1587): its address region 7's base (ghost 100), R13 (32) past the last, RAX (31) the bytes
 left, at least one block. -/
 def Q1587 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ p ks i, Scan L d.dmem p ks i ∧ i < ks.length ∧ g 100 = off p (88 * i) ∧ g 32 = off p (88 * ks.length) ∧
-    g 31 = BitVec.ofNat 64 (88 * (ks.length - i))
+    g 31 = BitVec.ofNat 64 (88 * (ks.length - i)) ∧ BlkG g p ks
 
 /-- **The first chunked block**, `i` (1595): its `kappa` in RBX (ghost 31), its `rows` in R14 (35), `64` in RDI (32),
 R12 (33) at block `i + 1`, R13 (34) past the last. -/
 def Q1595 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ p ks i, Scan L d.dmem p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
     g 31 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧ g 35 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 ∧
-    g 32 = BitVec.ofNat 64 64 ∧ g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length)
+    g 32 = BitVec.ofNat 64 64 ∧ g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length) ∧ BlkG g p ks
 
 /-! ## The blocks' array kept -/
 
@@ -193,7 +203,7 @@ theorem e1584_1587 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   refine edge_step h hS hA (List.append_nil _).symm rfl rfl (by decide) (by decide) (bx := []) rfl hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, h32, h33, h31⟩ := hq
+  obtain ⟨p, ks, i, hsc, h32, h33, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw (limOk_of hlim) h0
   have hnw := hsc.1.1
   unfold NoWrap at hnw
@@ -211,7 +221,8 @@ theorem e1584_1587 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hg31 : gOf (sigmaOf c1584 c1587 lf.S) (c1584.envAt k g st.data) 31 = g 31 := by
     rw [hσ]; rfl
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne hb hb2 _ => ?_, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), p, ks, i, hsc.keep hk, hi, by rw [hg100, h32], by rw [hg32, h33], by rw [hg31, h31]⟩
+    (fun _ hq => by cases hq), p, ks, i, hsc.keep hk, hi, by rw [hg100, h32], by rw [hg32, h33], by rw [hg31, h31],
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
   · rw [Cut.regions_get] at hb
     have hr : r = 7 := by
       rcases Nat.lt_or_ge r 8 with h8 | h8
@@ -251,7 +262,7 @@ theorem e1587_1584 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1584.rs.length - 7)).all c1584.born.contains = true := by decide
   have hbd : c1584.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, hi, h100, h32, h31⟩ := hq
+  obtain ⟨p, ks, i, hsc, hi, h100, h32, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have hnw := hsc.1.1
   unfold NoWrap at hnw
@@ -276,7 +287,7 @@ theorem e1587_1584 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   obtain ⟨hkr, hL, -, hs⟩ := hsc.keep hk
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, i + 1, ⟨hkr, hL, hi, fun j hj => ?_⟩, hg32,
-    by rw [hg33, h32], hg31⟩
+    by rw [hg33, h32], hg31, hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
   rcases Nat.lt_or_ge j i with hj' | hj'
   · exact hs j hj'
   · obtain rfl : j = i := by omega
@@ -300,7 +311,7 @@ theorem e1587_1595 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1595.rs.length - 7)).all c1595.born.contains = true := by decide
   have hbd : c1595.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, hi, h100, h32, h31⟩ := hq
+  obtain ⟨p, ks, i, hsc, hi, h100, h32, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have hb7 : (c1587.envAt k g st.data).base 7 = off p (88 * i) := by
     rw [Env.base_eq (region7 rfl g)]
@@ -308,7 +319,8 @@ theorem e1587_1595 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   obtain ⟨hkap, hrow⟩ := kr_load (env := c1587.envAt k g st.data) hsc hi hb7
   rw [hkap, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hsc.1.2 i hi).1.1] at hc
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, i, hsc.keep hk, hi, by omega, ?_, ?_, ?_, ?_, ?_⟩
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, i, hsc.keep hk, hi, by omega, ?_, ?_, ?_, ?_, ?_,
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
   · rw [hσ]; exact hkap
   · rw [hσ]; exact hrow
   · rw [hσ]; rfl

@@ -125,7 +125,7 @@ theorem e1584_2280 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hrs : c2280.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs (by decide) (by decide) (bx := []) (List.append_nil _).symm
     hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, -, -, h31⟩ := hq
+  obtain ⟨p, ks, i, hsc, -, -, h31, -⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; simpa using h0)
   obtain ⟨⟨hnw, hkr⟩, hL, hi, hs⟩ := hsc.keep hk
   unfold NoWrap at hnw

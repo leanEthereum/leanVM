@@ -42,7 +42,7 @@ theorem e1596_1598 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1598.rs.length - 7)).all c1598.born.contains = true := by decide
   have hbd : c1598.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, hL, hsc, hi, hk4, h32, h35, h33, h34⟩ := hq
+  obtain ⟨L0, p, ks, i, hL, hsc, hi, hk4, h32, h35, h33, h34, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have hgot : got (g 31) 64 = [(g 31, 64)] := by unfold got; split <;> simp_all
   rw [hgot] at hL
@@ -56,7 +56,8 @@ theorem e1596_1598 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine ⟨fun r b n h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i, ?_,
-    hsc.keep fun q hq => hk q (by rw [hL]; exact InBlk.of_append_right hq), hi, hk4, ?_, ?_, ?_, ?_⟩
+    hsc.keep fun q hq => hk q (by rw [hL]; exact InBlk.of_append_right hq), hi, hk4, ?_, ?_, ?_, ?_,
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
   · obtain rfl := only7 rfl h7 hb
     rw [region7 hrs, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
