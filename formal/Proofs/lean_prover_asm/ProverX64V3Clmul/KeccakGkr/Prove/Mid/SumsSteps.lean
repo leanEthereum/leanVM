@@ -14,7 +14,7 @@ public import ProverAsm.Heavy
 - `c903_step`: a null buffer stops; `n < 2` is infeasible; else `memset`'s GOT slot joins the cut
   (`c910X0`, then `c910`).
 
-`sumsN_eval`, `n48S_eval`, `ult_cond`: the code's `n`, `48 n` and an unsigned comparison.
+`sumsN_eval`, `n48S_eval`, `ult_lit`: the code's `n`, `48 n` and an unsigned comparison.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -67,7 +67,7 @@ theorem n48S_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 6
 
 omit [Kraken.Labels] in
 /-- The code's `x < b`, unsigned. -/
-theorem ult_cond [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
+theorem ult_lit [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
     (hx : x.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (SBool.cmp .ult .W64 x (.lit b)).eval env = decide (a < b) := by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, hx, low_W64]
@@ -182,7 +182,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   · -- `n < 2`: infeasible
     rintro st' ⟨-, hc, -⟩
     have h2 : (SBool.cmp .ult .W64 nS (.lit 2)).eval env = true := hc.1
-    rw [ult_cond hn (by omega) (by decide)] at h2
+    rw [ult_lit hn (by omega) (by decide)] at h2
     simp only [decide_eq_true_eq] at h2
     omega
   · rintro st1 ⟨hm, hc, hpc⟩

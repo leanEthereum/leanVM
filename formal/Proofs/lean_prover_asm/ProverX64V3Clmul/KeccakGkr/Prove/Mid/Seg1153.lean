@@ -89,7 +89,7 @@ theorem capBl_buf {tns : List (BitVec 64 × BitVec 64)} {d : MachineData} (hF : 
   rw [capBl_ne hne, hF.g107, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
 
 omit [Kraken.Labels] in
-theorem buf_mem {n : Nat} (hbuf : capBl (g 108) (g 107) 56 = [(g 108, 56 * n)]) :
+theorem buf_mem1153 {n : Nat} (hbuf : capBl (g 108) (g 107) 56 = [(g 108, 56 * n)]) :
     (g 108, 56 * n) ∈ bl1178 c g :=
   List.mem_append_left _ (by rw [hbuf]; exact List.mem_singleton_self _)
 
@@ -315,7 +315,7 @@ theorem c1153_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     have hag := hR.agree_stack he hs0 fun p ↦ limMu_stack he hb0
     have hbuf := capBl_buf hF hn
     have hbm : (g 108, 56 * (groupsM c).length) ∈ foldsFrom c tns 0 ++ bl1178 c g :=
-      List.mem_append_right _ (buf_mem hbuf)
+      List.mem_append_right _ (buf_mem1153 hbuf)
     obtain ⟨lines, σc, hr⟩ := hR'.1
     have hbuf8 := hF.buf
     refine .done _ (.inr ⟨_, enter_fold he hA (regions_onEntry hA ⟨rfl, rfl⟩) hm hpc e1165a
@@ -352,7 +352,7 @@ theorem c1165_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
     cases h
   have hbm : (g 108, 56 * (groupsM c).length) ∈
       ((tns.getD j (0, 0)).2, 64 * (24 * ncM c j)) :: foldsFrom c tns (j + 1) ++ bl1178 c g :=
-    List.mem_append_right _ (buf_mem hbuf)
+    List.mem_append_right _ (buf_mem1153 hbuf)
   refine free_stepM he hfree hA rfl hFK.k.df hR
     (fun p hp ↦ (regByte_fold he hA hp).imp id fun h ↦ ⟨_, hbm, by
       obtain ⟨t, ht, rfl⟩ := eq_add_of_inRange h
@@ -387,7 +387,7 @@ theorem c1171_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
     rw [hz] at h
     cases h
   have hbm : (g 108, 56 * (groupsM c).length) ∈ foldsFrom c tns (j + 1) ++ bl1178 c g :=
-    List.mem_append_right _ (buf_mem hbuf)
+    List.mem_append_right _ (buf_mem1153 hbuf)
   refine free_stepM he hfree hA rfl hFK.k.df hR
     (fun p hp ↦ (regByte_fold he hA hp).imp id fun h ↦ ⟨_, hbm, by
       obtain ⟨t, ht, rfl⟩ := eq_add_of_inRange h
@@ -462,7 +462,7 @@ theorem c1177_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     have hag := hR.agree_stack he hs0 fun p ↦ limMu_stack he hb0
     have hbuf := capBl_buf hF (by omega)
     have hbm : (g 108, 56 * (groupsM c).length) ∈ foldsFrom c tns (j + 1) ++ bl1178 c g :=
-      List.mem_append_right _ (buf_mem hbuf)
+      List.mem_append_right _ (buf_mem1153 hbuf)
     obtain ⟨lines, σc, hr⟩ := hR'.1
     have hoff : (g 108 + BitVec.ofNat 64 (56 * (j + 1))).toNat = (g 108).toNat + 56 * (j + 1) :=
       toNat_add_ofNat _ _ (by omega)
@@ -740,7 +740,7 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
   · obtain ⟨-, h83, h81, h58⟩ := hFd.sumsLen
     simp only [h81, h83, toNat_ofNat_lt (a := nM c) (by omega), le_refl]
   · rw [hb, baseBlF_congr e]
-    exact hR'.perm (List.perm_append_singleton _ _).symm
+    exact MidRun.perm1 hR' (List.perm_append_singleton _ _).symm
 
 /-! ## The segment -/
 

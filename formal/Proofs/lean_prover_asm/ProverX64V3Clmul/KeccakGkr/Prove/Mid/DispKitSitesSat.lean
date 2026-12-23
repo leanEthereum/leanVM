@@ -30,9 +30,15 @@ public section
 /-- The vtable at `0`: `48` zero bytes, the `call` slot (`40`) the trampoline's address `0`. -/
 def vtMem : DataMem := ProverAsm.Witness.Commit.storeAll {} [(0#64, 48, List.replicate 48 0)]
 
-/-- **`ProveVt` is satisfiable**: with every label at `0`, `vtMem` holds site 1's vtable. -/
-theorem proveVt_sat : @ProveVt zLabels (fun _ ↦ True) vtMem kitK1.vt kitK1.tramp := by
+/-- **`ProveVt` is satisfiable**: with every label at `0`, `vtMem` holds every vtable, so both of
+`ProvePre`'s (`vt`, `vtS`) at once. -/
+theorem proveVt_sat (l tramp : Label) : @ProveVt zLabels (fun _ ↦ True) vtMem l tramp := by
   let _ := zLabels
+  have ha : addrOf l = 0#64 := rfl
+  have ht : Kraken.label! tramp = 0 := rfl
+  show ProveVt _ _ _ _
+  unfold ProveVt
+  rw [ha, ht]
   have hh := ProverAsm.Witness.Commit.holdsAt_storeAll [(0#64, 48, List.replicate 48 0)] {}
     (by decide) (by decide) _ List.mem_cons_self
   have hw : WordAt vtMem (0#64 + BitVec.ofNat 64 40) 8 0 :=

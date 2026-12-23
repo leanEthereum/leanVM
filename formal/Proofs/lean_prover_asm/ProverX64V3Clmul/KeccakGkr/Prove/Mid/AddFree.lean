@@ -257,7 +257,7 @@ theorem c1590_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
     have hrun : MidRun c ((g 114, 128 * (g 115).toNat) :: blk1239 c g) st.data := by
       have := hP.run
       simp only [capBl, h115, ↓reduceIte] at this
-      exact this.perm (List.perm_append_singleton _ _)
+      exact MidRun.perm1 this (List.perm_append_singleton _ _)
     refine (free_stepMu (B := c1597) (PB := fun g d ↦ PAcc c (sp1 c) g d) he hfree hA rfl hP.k.df
       hrun (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hm hpc cW1 cWf r8
       ((hm.regs .rdi _ rdi).trans rfl) e1597 e1597_cov rfl (by decide) rfl rfl

@@ -108,7 +108,7 @@ theorem done_P1153 (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     unfold ncM
     rw [hgi]
     exact ⟨f0, f1, f3, f4⟩
-  · exact MidRun.perm ⟨⟨lines', σ', by simpa using hrun⟩, hr0.2.1, hr0.2.2⟩ (blk1153_perm hn58)
+  · exact MidRun.perm1 ⟨⟨lines', σ', by simpa using hrun⟩, hr0.2.1, hr0.2.2⟩ (blk1153_perm hn58)
 
 /-- **Back at the cut `c1153`** from the dispatch's end. -/
 theorem done_enter (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g st0)

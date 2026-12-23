@@ -215,7 +215,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     rcases hq with rfl | rfl | rfl <;> simp <;> omega
   have hch : g' 122 = 512#64 := by
     show (if (SBool.cmp .ult .W64 nS (.lit 512)).eval env then nS.eval env else BitVec.ofNat 64 512) = _
-    rw [ult_cond hn (by omega) (by decide)]
+    rw [ult_lit hn (by omega) (by decide)]
     simp only [show ¬nM c < 512 by omega, decide_false]
     rfl
   have hq : g' 123 = BitVec.ofNat 64 (nM c / 512) := by
