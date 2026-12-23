@@ -20,7 +20,6 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64 ProverAsm.Cont
 open ProverAsm.Model.Witness.Tables (TableKind runRows)
 open ProverAsm.Commit.X64 (InRange.exists)
 open ProverX64V3Clmul.Witness.TableFill4 (code)
-open ProverAsm.Layout.TableFill.Set (wordAt_usize and64)
 
 @[expose] public section
 
@@ -92,15 +91,6 @@ theorem frame_byte (hO : FrameNums O c) {x n : Nat} (hx : 24 ≤ x) (hxn : x + n
     · exact offSlot_of hf (by omega) (by rw [hK]; decide) (.inr (by omega))
   · show _ = fb O c - 8#64 + BitVec.ofNat 64 (x + i + 8)
     rw [fb_off, addr_add]
-
-omit hk in
-theorem frame_nw' {x n : Nat} (hxn : x + n ≤ O.fsz + 8) : NoWrap (fb O c + BitVec.ofNat 64 x) n := by
-  have h := frame_nw he hS (O := O)
-  unfold NoWrap at h ⊢
-  by_cases hn : n = 0
-  · subst hn; omega
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
 
 /-- **`FillHead` and the kit's head at `cT`**, from `cT`'s words, `AfterTls` and `KX`. -/
 theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : MachineState}
@@ -240,7 +230,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
         rw [hrg .r13 (.var 60) rfl]
         exact h60
       show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env'.regs .r13) (env'.regs .r13)) (BitVec.ofNat 64 0) = _
-      rw [h13, and64, ProverX64V3Clmul.Trace.eq_apply hh (by decide)]
+      rw [h13, and_self64, ProverX64V3Clmul.Trace.eq_apply hh (by decide)]
       simp only [runRows]
       exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩
 

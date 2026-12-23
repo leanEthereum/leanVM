@@ -65,8 +65,12 @@ def keccakRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r13, .reg .r13), (.r
 `IN_TASK`'s address RBP and `CLOSED` R12 kept. -/
 def keccakR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp, .r12]⟩
 
-/-- The walks' cuts: the site's, the stops, `resume_unwind`'s call (225) and the slow paths. -/
-abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ [225] ++ (jt.map Prod.snd).filter (273 ≤ ·)
+/-- The pool's panic call, not reached (the kit's `unlockBad`): `resume_unwind` (225); the others are on the slow
+paths. -/
+def poolPanics : List Nat := [225]
+
+/-- The walks' cuts: the site's, the panic calls and the slow paths. -/
+abbrev dCuts (l : List Nat) : List Nat := l ++ panicCalls ++ poolPanics ++ (jt.map Prod.snd).filter (273 ≤ ·)
 
 sym_walk dHead := run code jt (dCuts [227, 119]) 105 keccakK.headS
 sym_walk dWHead := run code jt (dCuts [254, 156, 261]) 254 keccakR.wakeS

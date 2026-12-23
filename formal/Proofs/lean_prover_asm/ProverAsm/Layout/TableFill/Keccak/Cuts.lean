@@ -41,10 +41,10 @@ def jt : List (Nat × Nat) :=
     (346, 187), (352, 192), (372, 209), (373, 214), (381, 234), (382, 222), (386, 202), (388, 202), (392, 214),
     (394, 214), (401, 403), (434, 430), (439, 412), (444, 440), (445, 412)]
 
-/-- The calls that panic, cuts the walks stop at (`Keccak.Steps` refutes each from its leaf's tests): a window's
-`assert_failed` (283), the column count's (290), the rows' `panic_fmt` (295), the padding row's `panic_bounds_check`
-(399). -/
-def stops : List Nat := [283, 290, 295, 399]
+/-- The panic calls the walks end at, none reached (decision 14(c); `Keccak.Steps` refutes each from its leaf's
+tests): a window's `assert_failed` (283), the column count's (290), the rows' `panic_fmt` (295), the padding row's
+`panic_bounds_check` (399). -/
+def panicCalls : List Nat := [283, 290, 295, 399]
 
 /-- The entry. -/
 def entry : Cut2 := c0 O []
@@ -109,8 +109,8 @@ def cT : Cut2 :=
 def cD : Cut2 := cBack O 236
 
 /-- The cuts' directives: the head, the loops' heads, the copies' returns, `__tls_get_addr`'s return, the dispatch's
-end, the stops. -/
-def cuts : List Nat := [15, 43, 60, 65, 89, 105, 236] ++ stops
+end, the panic calls. -/
+def cuts : List Nat := [15, 43, 60, 65, 89, 105, 236] ++ panicCalls
 
 end
 
