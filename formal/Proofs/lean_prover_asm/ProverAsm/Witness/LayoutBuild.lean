@@ -14,8 +14,8 @@ One memory `dmB` and two entry states on which all the hypotheses on the entry s
 (`Contract.Layout.BlockLanesIntoPre`) hold at once, so none of them is vacuous:
 
 - `build_pre`: `136` bytes of stack (`drainFrame + 8`, `BuildSpec`'s `Sj + drainFrame + 8 ≤ S` at `Sj = 0`); a
-  program of one instruction (`XOR 0 0 0`), a memory of one cell with no page, every table of the trace empty, one bytecode count, no `KECCAK` step, and a layout with no block, no placement
-  and every height `0`; the pool one started thread, its scratch's block of thread-local storage at `0x37000`
+  program of one instruction (`XOR 0 0 0`), a memory of one cell with no page, every table of the trace empty, one
+  bytecode count, no `KECCAK` step, and a layout with no block, no placement and every height `0`; the pool one started thread, its scratch's block of thread-local storage at `0x37000`
   (`IN_TASK` at its `0x2000`, the `tls_index` at `0x38000`);
 - `blockLanesInto_pre`: no stack (`BuildSpec`'s `Sb + 8 ≤ S` at `S = 136`), depth `12`, the slot `None`.
 
