@@ -54,9 +54,9 @@ section
 variable [Kraken.Labels]
 
 /-- **The `ProverState` at the start is the transcript tier's**: from `OodPre`, with the openings' pointer `p`. -/
-theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
+theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m : MachineData}
-    (h : OodPre rt S σ T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m) {p : Nat}
+    (h : OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m) {p : Nat}
     (hp : UsizeAt m.dmem (off (proveOodLoc.ps m) 272) p) :
     ProverStateAt σ m.dmem (proveOodLoc.ps m) sponge proof [] (heap0 buf cap0 p) := by
   obtain ⟨-, -, -, hRt, -, -, -, -, -, hst, -, ⟨cap, hcap, hptr, hlen, hle, hc63, -, -, hbytes⟩, hcap0, h264, -,
@@ -96,11 +96,13 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tl
   · -- the structure and the proof's block: the first two of the arguments' regions
     have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
         vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex] := by
+        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+          tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
       simp [OodLoc.regions, a]
     have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
         vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex] := by
+        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+          tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
       simp [OodLoc.regions]
     have hap : Apart a 288 buf cap := by
       have := List.pairwise_cons.mp hpw

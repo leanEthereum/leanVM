@@ -32,7 +32,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -85,26 +85,26 @@ theorem CallEff.outO_old (hoff : Fragment.RegionsOff σ0 S m0 (oodRegions m0)) (
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
 /-- **Such a byte is off the frame, the start's stack, the bytes the pool reads and the runtime's GOT slots.** -/
-theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : ByteOk σ0 buf cap0 m0 q) :
     ¬ Fragment.InFrag m0 2888 q ∧ ¬ scratchRet m0 S q ∧ ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i := by
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
     ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
-  have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
+  have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hnwB : NoWrap buf cap0 := (hRt.2.2.1.2.2 _ hlive0).2.1
   have hsub := Fragment.sub_toNat hstk.1
   have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap; rw [hsub]; have := hstk.1; have := hstk.2.1; omega
   have hpr := fun (hr : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hstk hready hsp hr
+    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hstk hready hsp hr
   rcases hq with ho | hn | hb
   · refine ⟨fun hfr => (hF.byte hfr).1 ho, fun hs => hRt.2.2.2.1 q hs ho, fun hr => (hpr hr).1 ho,
       fun l hl i hi he => (hRt.2.2.2.2.1.1 l hl).2.2 i hi (he ▸ ho)⟩
@@ -132,7 +132,7 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveO
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -144,17 +144,17 @@ theorem mem_proofBlock {p : Nat} {b : BitVec 64 × Nat} (hb : b ∈ (heap0 buf c
 
 /-- **`do_reserve_and_handle`'s call to `cR`**: from a store's leaf at the call (`ResLeaf`), its contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cR` with `PR`, or the run stops. -/
-theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hRS : ProverAsm.Statement.TranscriptTier.ReserveSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
     {S' : SState} {st1 : MachineState} (hlf : ResLeaf (cJ.envAt k g st.data) (g 23).toNat S')
     (hm : Match (cJ.envAt k g st.data) S' st1.data)
     (hpc : st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym)
     (hret : retOf st1.data = Host.addrOf (k + 7231)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
-      (PR rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0)
+      (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
       (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, -⟩ := hlf
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
@@ -169,9 +169,9 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
   have hfb := Fragment.fragBase_toNat h8
   have hfa : ∀ o, o < 2888 → (frameAt m0 o).toNat = (rspOf m0).toNat + o := fun o ho =>
     toNat_add_ofNat _ _ (by unfold NoWrap at hnwF; omega)
-  have hbufM : (buf, cap) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
+  have hbufM : (buf, cap) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
+  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
   have hnwB : NoWrap buf cap := (hRt.2.2.1.2.2 _ hlive0).2.1
   have hbufF : Apart buf cap (Fragment.fragBase m0) 2896 := hF.stackOffLive _ hlive0
@@ -390,8 +390,8 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       cases this
   -- the runtime and the pool: the call is one that dispatches, freeing the old block
   have hpr0 := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hstk hready hsp hq
-  have hD2 : DispatchRt rt σ σ' pool wp cell dtpoff T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
+    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hstk hready hsp hq
+  have hD2 : DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
       st1.data st2.data := by
     refine DispatchRt.of_rtPost hpost hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
       (fun q hq ⟨r, hr, hin⟩ => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
@@ -449,7 +449,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       · exact .inr (.inl h1)
       · exact absurd hq (hvno q ⟨_, List.mem_singleton_self _, h1⟩)
       · exact .inr (.inr h1)
-  have hDall : DispatchRt rt σ0 σ' pool wp cell dtpoff T sc [(buf, cap)] lines m0 st2.data :=
+  have hDall : DispatchRt rt σ0 σ' pool wp cell T sc [(buf, cap)] lines m0 st2.data :=
     (hD.trans_live hD2 (hk) fun b hb hns hnf => (hswap b).mpr (.inl ⟨hD.2.1 b hb hns List.not_mem_nil,
       fun h => hnf (List.mem_append_right _ h)⟩)).freed_mono fun b hb => by
         rw [List.nil_append] at hb
@@ -540,7 +540,7 @@ end
 
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -552,9 +552,9 @@ theorem Handed.keep {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m d d
 
 /-- **`Room` where memory did not change.** -/
 theorem Room.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p zcap zp : Nat} {pv : VecHdr}
-    {d d' : MachineData} (h : Room rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d)
+    {d d' : MachineData} (h : Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d)
     (hk : Kept d.dmem d'.dmem) (hs : ∀ q, d'.dmem.get? q = d.dmem.get? q) :
-    Room rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
+    Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
   obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
   have hso : SameOutside d.dmem d'.dmem (fun _ => False) := fun q _ => hs q
   refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
@@ -574,7 +574,7 @@ end
 
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -635,13 +635,13 @@ abbrev σR : List (Nat × Sym) := σW (.load 0 1704 8) (.load 0 144 8)
 
 /-- **`wR` to the append**: from `cR`, RBP and R13 reloaded, the cut `cW` with `PW`, region 1 in the proof's new
 block. -/
-theorem cR_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+theorem cR_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
-      (PR rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
+      (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
     {R : MachineState → Prop}
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wR ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hF := h.2.2.1

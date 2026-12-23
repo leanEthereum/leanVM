@@ -23,7 +23,7 @@ set_option Elab.async false
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -39,13 +39,13 @@ theorem env_regions {c : Cut2} (hc : c.rs = rsF) {Out : BitVec 64 → Prop}
   rfl
 
 /-- **`wD` to the join**: nothing waiting, the count reloaded. -/
-theorem cD_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cD
-      (PD rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
+      (PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wD ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨s0, ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
@@ -77,16 +77,16 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
 (`panic_fmt`); with fewer than four scalars waiting `wM` jumps to the join; with four it calls `duplex` (with
 `duplexStack + 8 ≤ S` bytes of stack), its challenge at `480`, and `wD` reloads the count, nothing waiting. -/
 theorem cM_step (hp : Placed code k)
-    (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
-      (PM rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
+      (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
     (hDS : ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S)
     (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec)
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hrs : cM.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
@@ -196,13 +196,13 @@ theorem cM_step (hp : Placed code k)
     have hoff0 := regionsOff_start h hS8
     -- the arguments' regions and the callee's stack
     have hDSv : ProverAsm.Statement.TranscriptTier.duplexStack = 296 := rfl
-    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex := by
+    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
     have hrcOff := (hreg _ hrcM).1
     have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := by
       have hpw' : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex) := hpw
+          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) := hpw
       exact (List.pairwise_cons.mp hpw').1 _ (by simp)
     have h480rc : Apart (frameAt m0 480) 24 rcR.1 rcR.2 :=
       Fragment.apart_of_disjoint (show 0 < 24 by decide) (show 0 < 192 by decide)
@@ -247,7 +247,7 @@ theorem cM_step (hp : Placed code k)
           refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_⟩ <;> omega
     have hregs := env_regions rfl hA st.data
     refine Eventually.bind (At2.call (B := cD) (H' := fun _ _ => False)
-      (P' := PD rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) (σ := []) (res := []) (resM := [])
+      (P' := PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (σ := []) (res := []) (resM := [])
       (p := 1) (lim := [(0, 0, 8)]) (clim := [(0, 488, 512), (0, 968, 1208)]) (cp := [])
       (Rc := scratch s.data ProverAsm.Statement.TranscriptTier.duplexStack)
       hA hm hpc (hDup (zOf sponge m0).2) hpre rfl hok fun st2 hq => ?_) fun st2 hA2 => cD_step h hS8 hp hA2 hJ

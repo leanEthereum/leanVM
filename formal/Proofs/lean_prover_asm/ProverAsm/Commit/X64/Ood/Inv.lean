@@ -49,11 +49,11 @@ theorem _root_.NativeRustcX64.Sym.Cfg.CallEff.out_mono {E : Env} {Out Out' : Bit
     (hO : ∀ a, Out a → Out' a) : CallEff E Out' m0 B g' p clim Rc d1 d2 :=
   ⟨h.frame, fun a ha => (h.rc a ha).imp_left (hO a), h.apart, h.kept, h.saved⟩
 
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- **The frame is off the callees' footprint at the start.** -/
-theorem regionsOff_start (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem regionsOff_start (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS : 8 ≤ S) : Fragment.RegionsOff σ0 S m0 (oodRegions m0) :=
   Fragment.regionsOff_frame h.2.2.1 h.2.2.2.1.1 hS
 
@@ -92,8 +92,8 @@ theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : Bi
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
 
 /-- **A region of the arguments holds no byte of the callees' return slot**: it is off the stack. -/
-theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex) {a : BitVec 64}
+theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) {a : BitVec 64}
     (ha : InRange r.1 r.2 a) : ¬ InRange (Fragment.fragBase m0) 8 a := fun hb => by
   have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
   have hstk := h.2.2.2.1.1
