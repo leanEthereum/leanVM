@@ -30,7 +30,9 @@ cut, the edge from that state itself. The divisions and their ghosts (quotient, 
 | 190 | `divq %rcx` | 52, 53 | `w191` to `c196` |
 | 195 | `divl %ecx` | 54, 55 | the edge to `c196` |
 
-The leaves at the calls of stop entries (`stopSites`: 1538, 1544, 1549, 1911, 1914) are stops.
+The leaves at the calls of stop entries (`stopSites`: 1538, 1544, 1549, 1911, 1914) are panics, which the
+precondition refutes: `Pre.entry_step` the entry walks' (1914, 1538), `Call.s66` `w66`'s (1544, 1549, 1911)
+and `Call.s106` `w106`'s (1538).
 An edge's ghosts name the leaf's values (`regV`, `memV`), so that each is read off the walk's state.
 -/
 
@@ -72,12 +74,10 @@ theorem w26_0 : edgeOk2 (σ66 40) entry c66 6 w26.S0 limF = true := by
 theorem w49_1 : edgeOk2 (σ66 42) entry c66 6 w49.S1 limF = true := by
   decide +kernel
 
-/-- The entry walk's leaves: RSP 8 into the frame at the panics and the divisions, and the divisions'
-operands, the message's length (RAX), `0` (RDX) and the lane count (RCX). -/
-theorem wE_regs : wE.S0.reg .rsp = some (.ptr 0 8) ∧ wE.S1.reg .rsp = some (.ptr 0 8) ∧
-    wE.S1.reg .rax = some (.load 3 16 8) ∧ wE.S1.reg .rdx = some (.lit 0) ∧
-    wE.S1.reg .rcx = some (.load 3 24 8) ∧ w26.S1.reg .rsp = some (.ptr 0 8) ∧
-    w49.S0.reg .rsp = some (.ptr 0 8) := by
+/-- The entry walk's leaf at the division at 25: its operands, the message's length (RAX), `0` (RDX) and the
+lane count (RCX). -/
+theorem wE_regs : wE.S1.reg .rax = some (.load 3 16 8) ∧ wE.S1.reg .rdx = some (.lit 0) ∧
+    wE.S1.reg .rcx = some (.load 3 24 8) := by
   decide +kernel
 
 /-- The entry's state reads none of the divisions' ghosts 40 to 43. -/
@@ -183,11 +183,9 @@ theorem w180_0 : edgeOk2 [(28, .var 54)] c180 c196 7 (afterDiv 54 55 w180.S0) li
 
 /-! ## The plan's leaves: stops, divisions -/
 
-/-- `w66`'s and `w83`'s leaves: RSP 8 into the frame at the panics and the divisions; the divisions of
-`2^18` (82) and `2^17` (97) by `num_ntts` (ghost `29`, ESI), RDX zero. -/
-theorem w66_regs : w66.S0.reg .rsp = some (.ptr 0 8) ∧ w66.S1.reg .rsp = some (.ptr 0 8) ∧
-    w66.S2.reg .rsp = some (.ptr 0 8) ∧
-    w66.S5.reg .rsp = some (.ptr 0 8) ∧ w66.S5.reg .rax = some (.lit 131072) ∧
+/-- `w66`'s and `w83`'s leaves at the divisions: RSP 8 into the frame, the divisions of `2^18` (82) and
+`2^17` (97) by `num_ntts` (ghost `29`, ESI), RDX zero. -/
+theorem w66_regs : w66.S5.reg .rsp = some (.ptr 0 8) ∧ w66.S5.reg .rax = some (.lit 131072) ∧
     w66.S5.reg .rdx = some (.lit 0) ∧ w66.S5.reg .rsi = some (.var 29) ∧
     w66.S6.reg .rsp = some (.ptr 0 8) ∧ w66.S6.reg .rax = some (.lit 262144) ∧
     w66.S6.reg .rdx = some (.lit 0) ∧ w66.S6.reg .rsi = some (.var 29) ∧

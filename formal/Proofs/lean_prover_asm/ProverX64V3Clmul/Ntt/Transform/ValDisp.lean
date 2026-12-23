@@ -429,13 +429,21 @@ theorem Call.DoneAt.step (h : Pre c)
       · exact nrtB q hq h4
       · exact absurd hr List.not_mem_nil
 
+/-- **The dispatch's stack within `transform`'s**: a byte of the kit's call's stack is `transform`'s stack or, in
+the frame and none the dispatch itself writes (`DispW`), `transform`'s return address. -/
+def Call.KitStk (c : Call) (K : DispSite) (kc : DispCtx) (d0 : MachineData) : Prop :=
+  ∀ q, K.Stk kc q → scratch c.m0 c.S q ∨ (scratchRet c.m0 c.S q ∧ InRange kc.base K.fsz q ∧ ¬ DispW K kc d0 q)
+
+theorem Call.KitStk.ret {d0 : MachineData} (h : c.KitStk K kc d0) {q : BitVec 64} (hq : K.Stk kc q) :
+    scratchRet c.m0 c.S q :=
+  (h q hq).elim scratch_ret (·.1)
+
 /-- **Across a dispatch the kit runs that calls no sink** (its job's claims keep the live blocks: no block new
 and kept, `NewLiveIn` with none), its call's stack in `transform`'s and its output among `transform`'s writes and
 the workers' `SCRATCH` cells: the facts so far and the job's heap, at the runtime the dispatch leaves. -/
 theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
     (hd : c.DoneAt bs σc lines d0) (hJH : c.HeapAt σc lines d0) (hI : HeadInv K kc σc lines d0)
-    (hA : AtDoneK K k kc σc lines Bf Val d0 σ' lines' st)
-    (hStk : ∀ q, K.Stk kc q → scratch c.m0 c.S q)
+    (hA : AtDoneK K k kc σc lines Bf Val d0 σ' lines' st) (hStk : c.KitStk K kc d0)
     (hBf : ∀ q, Bf q → c.Wr q ∨ ∃ i < c.T, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q)
     (hNL : NewLiveIn σc σ' c.T lines lines' []) :
     c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data := by
@@ -455,10 +463,10 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
     refine atDone_dispatchRt hI hPRc hA (fun q hq ↦ ?_) (fun q h1 hb ↦ ?_) (fun i hi q hq ↦ ?_) rfl
     · rcases hq with h1 | ⟨i, hi, h1⟩
       · have h1' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := h1.imp_left (hD.2.2.2.1 q)
-        exact fun hs' ↦ (hSA.2.2.2 q h1').1 (scratch_ret (hStk q hs'))
+        exact fun hs' ↦ (hSA.2.2.2 q h1').1 (hStk.ret hs')
       · have h1' : InRegions (c.sc.regions c.T) q :=
           ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h1⟩
-        exact fun hs' ↦ hIDP.2.1 q h1' (scratch_ret (hStk q hs'))
+        exact fun hs' ↦ hIDP.2.1 q h1' (hStk.ret hs')
     · have h1' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := h1.imp_left (hD.2.2.2.1 q)
       rcases hBf q hb with hw | ⟨i, hi, hc⟩
       · exact (h.safe_wr hw).reads h1'
@@ -485,8 +493,17 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
   by_cases h0 : q = c.sc.tbs 0 + addrOf inTaskDtpoffLabel
   · rw [h0]
     exact itEq
-  have h1 : ¬ K.Stk kc q := fun h' ↦ hs (hStk q h')
   have h3 : ¬ Bf q := fun hb ↦ (hBf q hb).elim hw fun ⟨i, hi, hc'⟩ ↦ hc i hi hc'
+  by_cases h1 : K.Stk kc q
+  · -- the return address: a frame byte the dispatch does not write
+    obtain ⟨-, hfr, hdw⟩ := (hStk q h1).resolve_left hs
+    rw [hE.f3 q hdw hfr, hE.s2 q ?_, hE.f1 q hdw hfr]
+    rintro (h' | h' | ⟨h2', h'⟩ | h' | h')
+    · exact hdw (.inr (.inl h'))
+    · exact hdw (.inr (.inr (.inr (.inr h'))))
+    · exact hdw (.inr (.inr (.inr (.inl ⟨h2', .inl h'⟩))))
+    · exact h3 h'
+    · exact h4 (rtm q h')
   have hP : ¬ PubSet K kc d0 q := by
     rintro (h | h | ⟨-, h⟩ | h)
     · exact h0 h

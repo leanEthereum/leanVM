@@ -1125,7 +1125,9 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c40 => exact fun p hp => sShared p (DispatchReads.panic_or_shared hp)
   case c41 => exact sAdm
   case c42 => exact sHR
-  case c43 => exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1, sJM, sWH, sFr⟩
+  case c43 =>
+    exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1, sJM, sWH, sFr,
+      show rwOf m0 ≤ 4096 by unfold rwOf X64.rowWordsOf; exact Nat.le_trans (Nat.min_le_right _ _) (by decide)⟩
   case w1 => exact U (jj := 328) rfl (by decide) w328
   case w2 =>
     show UsizeAt _ (off (frameAt m0 320) 8) _

@@ -54,11 +54,18 @@ sym_walk w279 := run code jt cuts 279 (afterDiv 58 59 w234.S1)
 
 sym_walk w273 := run code jt cuts 273 (afterDiv 60 61 w234.S2)
 
-/-- `__tls_get_addr`'s call into `c291`: R14 the task count. -/
-theorem w279_0 : callOk2 [(31, regV w279.S0 .r14)] [(.rax, 30)] [] c196 c291 7 w279.S0 limF [] [] = true := by
+/-- The ghosts `__tls_get_addr`'s call into `c291` names: R14 the task count, the closure's values
+(`tlmWords`). -/
+def σ291 (S : SState) : List (Nat × Sym) :=
+  [(31, regV S .r14), (62, memV S 0 128), (63, memV S 0 152), (64, memV S 0 192), (65, memV S 0 208),
+    (66, memV S 0 216), (67, memV S 0 224), (68, memV S 0 232), (69, memV S 0 352), (78, memV S 0 360),
+    (79, memV S 0 200)]
+
+/-- `__tls_get_addr`'s call into `c291`. -/
+theorem w279_0 : callOk2 (σ291 w279.S0) [(.rax, 30)] [] c196 c291 7 w279.S0 limF [] [] = true := by
   decide +kernel
 
-theorem w273_0 : callOk2 [(31, regV w273.S0 .r14)] [(.rax, 30)] [] c196 c291 7 w273.S0 limF [] [] = true := by
+theorem w273_0 : callOk2 (σ291 w273.S0) [(.rax, 30)] [] c196 c291 7 w273.S0 limF [] [] = true := by
   decide +kernel
 
 /-- `w196`'s and `w234`'s leaves: RSP 8 into the frame at the panics and the divisions; `4096` by

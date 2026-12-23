@@ -24,19 +24,22 @@ variable [Host]
 /-- **The transpose's dispatch** as a segment of `transform`, for facts at `c291` that give the kit's
 (`KitIn`) and facts at `c427` that follow from the kit's end (`KitDone`), the heap part kept. -/
 theorem tp_seg {k : Nat} {rt : Runtime} {X : DispPool}
-    {Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hin : ∀ g d, fact 291 g d → KitIn tpK k Out Bf Val PreD PreI g (g 8) rt X Hd d)
-    (hout : ∀ g d, KitDone tpK k Out Bf Val PreD g (g 8) rt X Hd d → fact 427 g d)
+    (hin : ∀ g st, At2 k m0 fsz Out (heap 291) c291 (fact 291) g st →
+      KitIn tpK k Out Bf Val PreD PreI g (g 8) rt X Hd st.data)
+    (hout : ∀ g st d, At2 k m0 fsz Out (heap 291) c291 (fact 291) g st →
+      KitDone tpK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
+      fact 427 g d)
     (hheap : ∀ g a, heap 291 g a → heap 427 g a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c291 c427 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st.data hA.p
+  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st hA
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hrbp : st.data.regs.get64 .rbp = g 25 := hA.m.regs .rbp _ rfl
   have hr12 : st.data.regs.get64 .r12 = g 2 := hA.m.regs .r12 _ rfl
@@ -60,8 +63,8 @@ theorem tp_seg {k : Nat} {rt : Runtime} {X : DispPool}
   · exact .inl (hQ _ hs)
   · have hpc : pc' = Host.addrOf (k + tpK.done) := hd.pc
     subst hpc
-    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ h) (by decide) (fun p hp ↦ ?_) (hheap g)
-      (hout g d' ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hHd, hd⟩)⟩
+    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ h) (by decide) (fun p hp ↦ ?_) (hheap g)
+      (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · exact (hd.regs (.rbp, .kept .rbp) (List.mem_cons_self ..)).trans hrbp
     · rw [List.mem_singleton.mp hp]

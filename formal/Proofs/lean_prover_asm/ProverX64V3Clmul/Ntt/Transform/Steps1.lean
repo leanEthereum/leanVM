@@ -136,6 +136,57 @@ omit [Host] in
 theorem num_low32 {x : BitVec 64} (h0 : 0 < x.toNat) (h : x.toNat ≤ 262144) : low .W32 x ≠ 0 :=
   low32_of_lt (fun h' => by rw [h'] at h0; exact absurd h0 (by decide)) (by omega)
 
+/-- **The table's dimension at a cut** (region `2`, the table's 48 bytes at RSI): the word at `40`, its
+`Vec`'s length, is `N`, as at the entry. -/
+theorem Call.tbl_N (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    (hr2 : A.rs[2]? = some (Reg64.rsi.idx, 48)) : ((A.envAt k g st.data).load 2 40 8).toNat = c.a.N := by
+  have hb2 : (A.envAt k g st.data).regions[2]? = some (reg c.m0 .rsi, 48) := by
+    rw [regions_at hr2, hA.fixed.regs .rsi]
+  obtain ⟨ev, tb, hntt, -⟩ := hp.args
+  obtain ⟨cap, -, -, hlen, -⟩ := hntt.2.1
+  have hw : ProverAsm.Statement.Commit.UsizeAt c.m0.dmem (reg c.m0 .rsi + BitVec.ofNat 64 40) c.a.N := by
+    unfold ProverAsm.Statement.Commit.off at hlen
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at hlen
+  obtain ⟨hall, hpw⟩ := hp.entry_facts
+  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+    List.Pairwise.nil, and_true] at hpw hall
+  obtain ⟨⟨-, aFR, -, -, -⟩, -, ⟨aRS, -, -⟩, -⟩ := hpw
+  obtain ⟨-, -, ⟨hnR, -⟩, ⟨hnS, -⟩, -, -⟩ := hall
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have hsame : ∀ j < 8, st.data.dmem.get? (reg c.m0 .rsi + BitVec.ofNat 64 40 + BitVec.ofNat 64 j) =
+      c.m0.dmem.get? (reg c.m0 .rsi + BitVec.ofNat 64 40 + BitVec.ofNat 64 j) := by
+    intro j hj
+    have e : reg c.m0 .rsi + BitVec.ofNat 64 40 + BitVec.ofNat 64 j = reg c.m0 .rsi + BitVec.ofNat 64 (40 + j) := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [e]
+    have hq : (reg c.m0 .rsi + BitVec.ofNat 64 (40 + j)).toNat = (reg c.m0 .rsi).toNat + (40 + j) :=
+      toNat_add_ofNat _ _ (by unfold NoWrap at hnR; omega)
+    refine hA.frame _ fun hx => ?_
+    rcases hx with ⟨q, hq', b, sz, hb, h1, h2⟩ | hx | hx | hx
+    · obtain rfl := hAp.dirty q hq'
+      rw [regions_at hAp.r0, h17] at hb
+      cases hb
+      unfold Apart at aFR
+      simp only at h1 h2
+      rw [hq] at h1 h2
+      simp only [fsz] at aFR h1 h2
+      omega
+    · unfold Call.heap at hx
+      rw [inRange_iff hnS] at hx
+      unfold Apart at aRS
+      omega
+    · refine hx ⟨(reg c.m0 .rsi, 48), ?_, ProverAsm.Commit.X64.inRange_add _ (show 40 + j < 48 by omega)⟩
+      unfold Call.regs
+      exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))
+    · unfold Unm at hx
+      have := ProverAsm.Bus.X64.bytes_of_usizeAt hw j hj
+      rw [e, Option.isNone_iff_eq_none.mp hx] at this
+      cases this
+  rw [ProverAsm.Bus.X64.Coarsen.load_usize hb2 (ProverAsm.Bus.X64.UsizeAt.of_eq hw hsame), BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hw.1]
+
 /-- **From `c66`**: to `c106` or a stop, with `deep` (ghost `22`) the plan's (`deepFit`). -/
 theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 66) c66 (fact c PM 66) g st) :
@@ -159,13 +210,8 @@ theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
   have h21 : ((c66.envAt k (g66 g) st.data).vars 21).toNat = c.a.N := hB0.logd
   have h2 : ((c66.envAt k (g66 g) st.data).vars 2).toNat = c.a.start := g_start hp hA1
   have hsub := sub21_eval h21 h2 hsN
-  obtain ⟨r0, r1, r2, r5, rax5, rdx5, rsi5, r6, rax6, rdx6, rsi6, r83, rax83, rdx83, rsi83⟩ := w66_regs
+  obtain ⟨r5, rax5, rdx5, rsi5, r6, rax6, rdx6, rsi6, r83, rax83, rdx83, rsi83⟩ := w66_regs
   obtain ⟨σ3, σ4, σ83a, σ83b, σ98, -⟩ := σ_plan
-  have stop : ∀ {S : SState} {s : MachineState} {d : Nat}, Match E S s.data → S.reg .rsp = some (.ptr 0 8) →
-      d ∈ stopSites → s.pc = Host.addrOf (k + d) →
-      Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s :=
-    fun hm hr hd hpc => (stop_leaf hk hA1 rfl hm hr hd hpc).mono fun _ h => .inl h
   have go : ∀ {S : SState} {s : MachineState} {v : Sym}, Match E S s.data → s.pc = Host.addrOf (k + c106.i) →
       edgeOk2 (σ106 S) c66 c106 7 S limF = true → σ106 S = [(22, v)] →
       (v.eval E).toNat = deepFit c.a.N c.a.numNtts c.a.start →
@@ -208,9 +254,29 @@ theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       (by rw [hrax, hrsi]; exact hq) (by rw [hrax, hrsi]; exact hrm)) fun s' ⟨hps, hms⟩ =>
       walk_then hk hw hA1.wf hret (by rw [hps]) hms cont
   refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w66 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => stop hm r0 (by decide) hpc, fun s ⟨hm, _, hpc⟩ => stop hm r1 (by decide) hpc,
-      fun s ⟨hm, _, hpc⟩ => stop hm r2 (by decide) hpc, fun s ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_,
+      fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_,
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- 1544, `assert_eq!(log_d, self.log_domain_size())`: the table's dimension is `N`, so no run
+    obtain ⟨h0, -⟩ := hc
+    change SBool.eval E (.not (.cmp .eq .W64 (.var 21) (.load 2 40 8))) = true at h0
+    simp only [SBool.eval, Sym.eval, cmp_eq, Bool.not_eq_true', decide_eq_false_iff_not] at h0
+    exact (h0 (BitVec.eq_of_toNat_eq (by rw [h21, Call.tbl_N hp hA1 ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩ rfl]))).elim
+  · -- 1549, `assert!(start <= log_d)`: no run
+    obtain ⟨h0, -⟩ := hc
+    change SBool.eval E (.cmp .ult .W64 (.var 21) (.var 2)) = true at h0
+    simp only [SBool.eval, Sym.eval, cmp_ult, decide_eq_true_eq] at h0
+    rw [h21, h2] at h0
+    omega
+  · -- 1911, the division by `num_ntts`, which is nonzero: no run
+    obtain ⟨h0, -⟩ := hc
+    change SBool.eval E (.cmp .eq .W64 (.bin .and .W64 (.var 29) (.var 29)) (.lit 0)) = true at h0
+    simp only [SBool.eval, Sym.eval, cmp_eq, decide_eq_true_eq] at h0
+    rw [ProverAsm.Commit.X64.Absorb.and_self_apply] at h0
+    have := congrArg BitVec.toNat h0
+    rw [e29, hn29] at this
+    simp only [BitVec.toNat_ofNat, Nat.zero_mod] at this
+    omega
   · -- `log_d - start ≤ 1`, `num_ntts > 2^18`: `deep = 1`
     obtain ⟨h0, h1, -⟩ := hc
     dsimp only at h0 h1

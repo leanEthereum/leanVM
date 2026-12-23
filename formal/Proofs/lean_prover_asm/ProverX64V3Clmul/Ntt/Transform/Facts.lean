@@ -119,6 +119,11 @@ theorem stackOk : StackOk c.m0 c.S := h.pre.2.2.1.1
 
 theorem topo : TopologyAt c.T c.m0.dmem := h.pre.2.2.2.1.1
 
+/-- A row is at most `4096` words, the transpose's tile. -/
+theorem num_le : c.a.numNtts ≤ 4096 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
 /-- The arguments' part of the precondition. -/
 theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
     reg c.m0 .rdx = c.a.win ∧

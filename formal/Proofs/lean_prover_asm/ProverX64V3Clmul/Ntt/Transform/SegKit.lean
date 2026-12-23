@@ -101,15 +101,15 @@ structure KitTramp (K : DispSite) (k : Nat) (Bf : BitVec 64 → Prop)
 
 /-- **At a dispatch's head** (a site whose inline path calls the trampoline), in the head's data `d`
 at the cut's ghosts `g`, the source at `src`, the call's runtime `rt` and pool `X`; the caller's
-facts `Hd` of the runtime's state, the lines and the head's data. -/
+facts `Hd` of the kit's context, the runtime's state, the lines and the head's data. -/
 def KitIn (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
-    (Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
+    (Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
   ∃ c σc lines n Sd Si Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧
-    KitTramp K k Bf Val PreI c σc lines n Si d ∧ Hd σc lines d
+    KitTramp K k Bf Val PreI c σc lines n Si d ∧ Hd c σc lines d
 
 /-- **At a dispatch's head** (a site whose inline path is its own, `DispSpecPoolK`), as `KitIn`. -/
 def KitInP (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
@@ -117,8 +117,8 @@ def KitInP (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
-    (Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧ Hd σc lines d
+    (Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
+  ∃ c σc lines n Sd Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧ Hd c σc lines d
 
 /-- **At a dispatch's end**, in the end's data `d`, at the cut's ghosts `g`: the kit's `AtDoneK`
 from a head's data `d0` where the kit's facts and the caller's `Hd` held, the runtime gone from `σc`
@@ -128,9 +128,9 @@ def KitDone (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
-    (Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
+    (Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
   ∃ c σc lines n Sd Sw d0 σ' lines', KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d0 ∧
-    Hd σc lines d0 ∧ AtDoneK K k c σc lines Bf Val d0 σ' lines' ⟨d, Host.addrOf (k + K.done)⟩
+    Hd c σc lines d0 ∧ AtDoneK K k c σc lines Bf Val d0 σ' lines' ⟨d, Host.addrOf (k + K.done)⟩
 
 end
 

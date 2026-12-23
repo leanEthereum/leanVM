@@ -144,8 +144,8 @@ def RoKept [Kraken.Labels] (m0 d : MachineData) : Prop :=
 /-- The fragment's memory keeps the read-only data's bytes (`rodata_same`; data memory by `RodataSafe`). -/
 theorem roKept_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) : RoKept m0 d := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
-  exact fun r hr i hi => rodata_same h hS hf (.inr hr) hi ((hro r (roK_ro hr)).1 i hi)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -, -⟩ := id h
+  exact fun r hr i hi => rodata_same h hS hf (.inr (.inl hr)) hi ((hro r (roK_ro hr)).1 i hi)
 
 /-- **A callee finds its tables** at a call from the fragment entered at the frame's base with `Sr + 8 ≤ S`
 bytes: tables of `commitTables`, with the bytes they had at the start. -/

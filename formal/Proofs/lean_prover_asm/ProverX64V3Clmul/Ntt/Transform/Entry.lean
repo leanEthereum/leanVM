@@ -11,7 +11,8 @@ public import ProverAsm.Bus.X64.Coarsen.Exit
 
 `entry_step`: the entry's walk (`wE`) divides the message's length by the lane count (`divq %rcx` at 25,
 or `divl %ecx` at 48 when both are below `2^32`), the quotient `2^(N - start)` (the message's rows,
-`TransformPre`), and goes on to `c66` with `log_d = start + tz(rows) = N` (`P66`), or panics. Before the
+`TransformPre`), and goes on to `c66` with `log_d = start + tz(rows) = N` (`P66`). Its panics (1914, the lane
+count zero; 1538, the rows not a power of two, `popcnt_pow`) are refuted from the precondition. Before the
 walk the entry's ghosts 40 to 43 are set to the divisions' results (`At2.update`).
 -/
 
@@ -208,11 +209,22 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
       rw [ProverAsm.Bus.X64.Coarsen.load_usize hb1 hu, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hwin.2.2.1.1]
 
 
+omit [Host] in
+/-- A power of two below `2^64` has one bit set (`popcnt`, 32-bit compare). -/
+theorem popcnt_pow {k : Nat} (hk : k < 64) :
+    CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ k))) (BitVec.ofNat 64 1) = true := by
+  have h : ∀ k < 64,
+      CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ k))) (BitVec.ofNat 64 1) = true := by
+    decide +kernel
+  exact h k hk
+
 /-- **From the entry**: to `c66` or a stop. -/
 theorem Pre.entry_step (hp : Placed code k) (h : Pre c) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, At2 k c.m0 fsz c.Out (c.heap 66) c66 c.P66 g s)
       ⟨c.m0, Host.addrOf k⟩ := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, hr8, -, -, h16, h24, -, hnl0, -⟩ := h.args
+  obtain ⟨-, -, -, -, -, -, -, hsN, hN63, hr8, -, -, h16, h24, hmsg, hnl0, -⟩ := h.args
+  have hrows : c.a.msg.length / c.a.nLanes = 2 ^ (c.a.N - c.a.start) := by
+    rw [hmsg, Nat.mul_div_cancel_left _ hnl0]
   obtain ⟨f40, f41, f42, f43⟩ := entry_free
   have hA0 := h.entry_at (k := k)
   have hA1 : At2 k c.m0 fsz c.Out (c.heap 0) entry (fun _ _ => True) (g1 c) ⟨c.m0, Host.addrOf k⟩ :=
@@ -227,7 +239,7 @@ theorem Pre.entry_step (hp : Placed code k) (h : Pre c) :
       (by rw [g1_low (by decide), g0_reg]; exact congrArg (fun x => some (x, 32)) hr8)
   have l16 : env.load 3 16 8 = BitVec.ofNat 64 c.a.msg.length := ProverAsm.Bus.X64.Coarsen.load_usize hb3 h16
   have l24 : env.load 3 24 8 = BitVec.ofNat 64 c.a.nLanes := ProverAsm.Bus.X64.Coarsen.load_usize hb3 h24
-  obtain ⟨r0, r1, rax1, rdx1, rcx1, r26, r49⟩ := wE_regs
+  obtain ⟨rax1, rdx1, rcx1⟩ := wE_regs
   have v40 : env.vars 40 = BitVec.ofNat 64 (c.a.msg.length / c.a.nLanes) := by
     show g1 c 40 = _; simp only [g1]; rw [setG_ne (by decide), setG_ne (by decide), setG_ne (by decide), setG_eq]
   have v41 : env.vars 41 = BitVec.ofNat 64 (c.a.msg.length % c.a.nLanes) := by
@@ -236,12 +248,17 @@ theorem Pre.entry_step (hp : Placed code k) (h : Pre c) :
     show g1 c 42 = _; simp only [g1]; rw [setG_ne (by decide), setG_eq]
   have v43 : env.vars 43 = BitVec.ofNat 64 (c.a.msg.length % c.a.nLanes) := by
     show g1 c 43 = _; simp only [g1]; rw [setG_eq]
-  have stop : ∀ {S : SState} {s : MachineState} {d : Nat}, Match env S s.data → S.reg .rsp = some (.ptr 0 8) →
-      d ∈ stopSites → s.pc = Host.addrOf (k + d) →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, At2 k c.m0 fsz c.Out (c.heap 66) c66 c.P66 g s) s :=
-    fun hm hr hd hpc => (stop_leaf hp hA1 rfl hm hr hd hpc).mono fun _ h => .inl h
   refine At2.walk (cuts := cuts) (jt := jt) hp hA1 wE ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => stop hm r0 (by decide) hpc, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => (by
+      -- 1914, the division by `n_lanes`, which is nonzero: no run
+      exfalso
+      obtain ⟨h0, -⟩ := hc
+      have h0' : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 3 24 8) (env.load 3 24 8))
+          (BitVec.ofNat 64 0) = true := h0
+      rw [ProverAsm.Commit.X64.Absorb.and_self_apply, ProverAsm.Commit.X64.Absorb.eq_apply, decide_eq_true_eq,
+        l24] at h0'
+      simp only [BitVec.toNat_ofNat, Nat.zero_mod, Nat.mod_eq_of_lt hnl] at h0'
+      omega), fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `divl %ecx` (48): both operands below `2^32`
     have hc1 : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (env.load 3 16 8)
         (env.load 3 24 8)) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true := hc.1
@@ -257,7 +274,13 @@ theorem Pre.entry_step (hp : Placed code k) (h : Pre c) :
       (placed_infix hp code_divE.2) hm (by rw [hrdx]; rfl) (by rw [hrcx]; exact low32_ne hc1.2 hnl0)
       (by rw [hrax, hrcx, hq]; exact v42) (by rw [hrax, hrcx, hr]; exact v43)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp w49 hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => stop hm' r49 (by decide) hpc',
+      ⟨fun s ⟨hm', hc', hpc'⟩ => (by
+        -- 1538, the rows of a lane not a power of two: no run
+        exfalso
+        obtain ⟨h0, -⟩ := hc'
+        change (!(CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (env.vars 42)) (BitVec.ofNat 64 1))) = true at h0
+        rw [v42, hrows, popcnt_pow (by omega)] at h0
+        exact absurd h0 (by decide)),
         fun s ⟨hm', _, hpc'⟩ => (Eventually.done _ (.inr (h.e66 hA1 hm' hpc' w49_1 v42))), trivial⟩
   · -- `divq %rcx` (25)
     obtain ⟨d, pc⟩ := s
@@ -273,7 +296,13 @@ theorem Pre.entry_step (hp : Placed code k) (h : Pre c) :
       (by rw [hrax, hrcx, hq]; exact v40) (by rw [hrax, hrcx, hr]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp w26 hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
       ⟨fun s ⟨hm', _, hpc'⟩ => (Eventually.done _ (.inr (h.e66 hA1 hm' hpc' w26_0 v40))),
-        fun s ⟨hm', _, hpc'⟩ => stop hm' r26 (by decide) hpc', trivial⟩
+        fun s ⟨hm', hc', hpc'⟩ => (by
+          -- 1538, as from 48
+          exfalso
+          obtain ⟨h0, -⟩ := hc'
+          change CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (env.vars 40)) (BitVec.ofNat 64 1) = false at h0
+          rw [v40, hrows, popcnt_pow (by omega)] at h0
+          exact absurd h0 (by decide)), trivial⟩
 end
 
 end

@@ -777,8 +777,8 @@ def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
 
 /-- The memory the runtime at `σ` could hand out in `d` (`RtMem` with no scratch lines: the runtime's or
 unmapped) is among the bytes `Fresh` where the job's model places the blocks a call allocates. -/
-def RtFresh (j : SinkJob) (σ : RtState) (d : DataMem) : Prop :=
-  ∀ q, RtMem σ 0 noLines d q → j.Fresh q
+abbrev RtFresh (j : SinkJob) (σ : RtState) (d : DataMem) : Prop :=
+  RtFreshAt j.Fresh σ 0 noLines d
 
 /-- The rows `xs` at RDX are off every block of the job's heap `H` (in `m`'s memory): a call writes a block of
 its heap (the Merkle builder's flags) before it reads its rows. -/
@@ -1109,7 +1109,9 @@ pool's `JobSpec` takes them; which blocks it lists does not depend on what `tran
 live, are off those calls' stacks. The memory the runtime could hand out at the entry, the workers' scratch lines
 among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
 the runtime owned at the entry, memory unmapped there, or a scratch line, so each sink call gets
-`SinkSpec`'s `Fresh` clause from this one. -/
+`SinkSpec`'s `Fresh` clause from this one. A row is at most `4096` words, the transpose's tile
+(`transpose_lane_major`'s `assert!(row_words <= TILE_WORDS)`, which the transpose reaches when the plan does not
+read the lanes); `commit` passes at most `2^INITIAL_FOLDING_FACTOR = 64`. -/
 def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
@@ -1156,7 +1158,7 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ p, J p → (m.dmem.get? p).isSome) ∧
     (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
-    ∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p
+    (∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p) ∧ a.numNtts ≤ 4096
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and

@@ -180,6 +180,12 @@ def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
 def HeapIgnores (H : DataMem → List (BitVec 64 × Nat)) (R : BitVec 64 → Prop) : Prop :=
   ∀ d d', SameOutside d d' R → H d' = H d
 
+/-- The memory the runtime at `σ` could hand out in `d`, the scratches holding `lines` (`RtMem`), is among the
+bytes `Fresh`. -/
+def RtFreshAt (Fresh : BitVec 64 → Prop) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) :
+    Prop :=
+  ∀ q, RtMem σ T lines d q → Fresh q
+
 /-- The job's heap's blocks are off the stack of a call from `m` whose stack has `S` bytes: no byte of
 them is on the stack or the return address. -/
 abbrev HeapOffStack (S : Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
