@@ -14,7 +14,8 @@ Per cut `c` of `c861`, `c867`, `c873`, `c992`, `c616`, `c618`, `c1117`, `c1130`,
 (`walkB`): every leaf at a cut of `tgts 2` passes `edgeOk2`, every call leaf `callOk2` and
 returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
 decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
-product's values repeat their subterms.
+product's values repeat their subterms. `ok297Rt`: the edge to `R`'s `rt` under explicit ghosts
+(`σ297`), for `BL.c297_rt`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -77,6 +78,17 @@ theorem e1206_2 : walkB (c1206 2) (tgts 2) (run code jumpTargets stops (c1206 2)
   heavy_decide
 
 theorem e297_2 : walkB (c297 2) (tgts 2) (run code jumpTargets stops (c297 2).i (c297 2).S) = true := by
+  heavy_decide
+
+/-- The edge from tree 2's `c297` to `R`'s `rt`: the three trees' layers' `Vec`s at 672, ghosts 120
+to 128 (trees 0 and 1 the ghosts `111` to `116`, tree 2 `layers`' cap `D + 1`, block 44, length). -/
+abbrev σ297 : List (Nat × Sym) :=
+  [(128, d1), (127, .var 44), (126, d1), (125, .var 116), (124, .var 115), (123, .var 114), (122, .var 113),
+    (121, .var 112), (120, .var 111)]
+
+/-- **`c297 2 → rt`**: the walk's leaf passes `edgeOk2` under `σ297`, its writes in the local area. -/
+theorem ok297Rt : ((run code jumpTargets stops (c297 2).i (c297 2).S).getD []).all
+    (fun l => edgeOk2 σ297 (c297 2) rt 25 l.S [(8, 128, 1496)]) = true := by
   heavy_decide
 
 
