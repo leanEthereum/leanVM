@@ -118,7 +118,9 @@ makes for a `…@TLSLD` operand (`leaq …IN_TASK…@TLSLD(%rip), %rdi`, the pin
 id (`R_X86_64_DTPMOD64`) and the offset `0`, written by the loader before the program runs, which
 `__tls_get_addr` reads (`TlsGetAddrSpec`). They are not function slots of the runtime's GOT (`GotSlots`). A
 contract whose code calls `__tls_get_addr` after a call that allocates or dispatches takes these regions as
-read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`. -/
+read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`,
+`WORKER_ID`'s at `workerIdTlsIndexLabel` (`leaq …WORKER_ID…@TLSLD(%rip), %rdi`, line 313712 in `mle_eval_par`'s
+trampoline). -/
 def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ (t, 16)
 

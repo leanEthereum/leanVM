@@ -302,6 +302,18 @@ the shim's `…IN_TASK…@DTPOFF` operand, which the code adds to `__tls_get_add
 def inTaskDtpoffLabel : Label :=
   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
+/-- The label of the `tls_index` (a module id and an offset, 8 bytes each) of the local-dynamic access to the
+thread-local `parallel::WORKER_ID` in the pinned prover: the shim's `…WORKER_ID…@TLSLD` operand, RDI at each
+`callq __tls_get_addr@PLT` that reaches `WORKER_ID` (`worker_main`'s, which sets it, and each `drain_into_slots`
+trampoline's, `mle_eval_par`'s among them, which reads it). -/
+def workerIdTlsIndexLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
+/-- The label of `WORKER_ID`'s offset in its module's block of thread-local storage in the pinned prover:
+the shim's `…WORKER_ID…@DTPOFF` operand, which the code adds to `__tls_get_addr`'s result. -/
+def workerIdDtpoffLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
 /-- A label's address. -/
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 

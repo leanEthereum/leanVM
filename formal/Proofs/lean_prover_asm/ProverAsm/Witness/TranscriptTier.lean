@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Grind
 public import ProverAsm.Runtime.Witness
 public import NativeProver.Transcript.Bytes
 public import XmssAsm.Witness.Mem
+public import ProverAsm.Heavy
 
 /-!
 # The transcript contracts' preconditions can hold
@@ -114,14 +115,15 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 /-! ## The labels and the memory -/
 
 /-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` and `IN_TASK`'s `tls_index`
-apart, `IN_TASK`'s `@DTPOFF` `0`, every other Kraken.label! at `0x1800`. -/
+apart, `IN_TASK`'s `@DTPOFF` `0`, `WORKER_ID`'s `0x1000` (the block `tbA` plus it is `cellA`), every other
+Kraken.label! at `0x1800`. -/
 def labelAddr (l : Label) : Int64 :=
   if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
   else if l = ".LCPI202_1" then 0x1200 else if l = ".LCPI202_2" then 0x1300
   else if l = ".LCPI202_3" then 0x1400 else if l = grindVtableLabel then 0x1500
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700
   else if l = poolLabel then 0x1780 else if l = inTaskTlsIndexLabel then 0x10003000
-  else if l = inTaskDtpoffLabel then 0 else 0x1800
+  else if l = inTaskDtpoffLabel then 0 else if l = workerIdDtpoffLabel then 0x1000 else 0x1800
 
 /-- The GOT slot of the `j`-th of `runtimeSyms` at `0x1800 + 8 j` (`gotSegs`), holding `0x1800`, every
 runtime symbol's label. -/
@@ -858,7 +860,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
-    ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he⟩, fun _ ↦ poolPre_w he,
+    ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide⟩, fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),
@@ -943,6 +945,9 @@ theorem observePost_rejects : ¬ ObservePost sponge0 0 mO mO := by
       Option.some.inj e2]
   rw [countByte hs, countByte stateV_stateBytes] at e3
   exact absurd e3 (by decide)
+
+#guard_axioms grind_pre
+#guard_axioms grind_pre_two
 
 end ProverAsm.Witness.TranscriptTier
 

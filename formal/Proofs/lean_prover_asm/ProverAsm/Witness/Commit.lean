@@ -8,6 +8,7 @@ public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Commit.MleEvalPar
 public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Heavy
 
 /-!
 # The commitment's preconditions hold together
@@ -24,8 +25,8 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
 - `ood_pre`: `OodPre` at `proveOodLoc` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an
   empty proof, RBP and R13 nonzero frame words;
-- `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar, the `tls_index` at
-  `0x67000` and `IN_TASK` at `0x37100`;
+- `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar, `IN_TASK`'s `tls_index` at
+  `0x67000`, `IN_TASK` at `0x37100` and `WORKER_ID`'s `tls_index` at `0x68000`;
 - `mleEval_pre`: `MleEvalPre` of the same table and point, `2 = 2^1` words, the path through `fold_low_k`;
 - `fragmentFrame_prove`: `FragmentFrame` at `proveCommitLoc`'s values, `prove_execution`'s `2888`-byte frame apart
   from the runtime's GOT slots (`commit_pre` takes an 8-byte frame; `ood_pre` is at `proveOodLoc`, its frame
@@ -195,10 +196,12 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
 other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
-`tls_index` at `0x67000` and its `@DTPOFF` `0x100`. -/
+`tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
+`-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
+    (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -407,6 +410,8 @@ def ents : List Ent := [
   (rspM, 8, w 0), (0x64000, 24, z 24), (0x65000, 16, ks 2), (0x66000, 24, z 24),
   -- `IN_TASK@TLSLD`'s `tls_index` (offset `0`) and the thread's `IN_TASK` at `sc + 0x100`, clear.
   (0x67000, 16, z 16), (0x37100, 1, z 1),
+  -- `WORKER_ID@TLSLD`'s `tls_index` (offset `0`).
+  (0x68000, 16, z 16),
   -- The `call_mut` slot of the vtable `OnceLock::initialize` hands to `Once::call`.
   (claimOnceSlot.1, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)] ++
   -- The vtables' `call` slots.
@@ -435,7 +440,8 @@ def lay : List (BitVec 64 × Nat) := [
   (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
   (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
-  (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1), claimOnceSlot] ++
+  (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1), (0x68000, 16),
+  claimOnceSlot] ++
     vtLay 0x90000 vtC.length
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
@@ -588,7 +594,7 @@ theorem vtablesAt_commit : VtablesAt dm (commitVtables ++ transformVtables) :=
 
 /-- The `call_mut` slot `absorb`'s `Once::call` calls through holds the closure. -/
 theorem claimOnceVtableAt_dm : ClaimOnceVtableAt dm :=
-  ⟨ProverAsm.Witness.TranscriptTier.wordAt8 (hold 108 (by decide) :
+  ⟨ProverAsm.Witness.TranscriptTier.wordAt8 (hold 109 (by decide) :
       HoldsAt dm claimOnceSlot.1 (wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)),
     by unfold NoWrap; decide +kernel⟩
 
@@ -660,11 +666,11 @@ theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
     fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, worker `0`;
-`IN_TASK` at `sc + 0x100`, above the worker. -/
+`IN_TASK` at `sc + 0x100`, above the worker; `WORKER_ID` at `sc` plus its `@DTPOFF`. -/
 theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one ?_ ?_ (fun _ h ↦ h) addr_topology addr_pool
     (by rw [addr_panic]; decide) gotAddr_dm (by decide) (by decide), ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide),
-    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch⟩
+    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -1131,6 +1137,14 @@ theorem tlsIndex_m :
   exact ⟨mapped_of (hold 106 (by decide)) 16 (by decide),
     mapped_at (hold 106 (by decide)) 8 8 (by decide), (word 106 (by decide) 8 8 (by decide)).trans (by decide)⟩
 
+/-- `WORKER_ID`'s `tls_index` at `0x68000`: mapped, not wrapping around, its offset word `0`. -/
+theorem workerTls_m :
+    Mapped dm (addrOf workerIdTlsIndexLabel) 16 ∧ NoWrap (addrOf workerIdTlsIndexLabel) 16 ∧
+      WordAt dm (addrOf workerIdTlsIndexLabel + 8#64) 8 0 := by
+  rw [show addrOf workerIdTlsIndexLabel = (0x68000 : BitVec 64) by decide]
+  exact ⟨mapped_of (hold 108 (by decide)) 16 (by decide), noWrap_of (by decide),
+    mapped_at (hold 108 (by decide)) 8 8 (by decide), (word 108 (by decide) 8 8 (by decide)).trans (by decide)⟩
+
 /-- `IN_TASK` at `sc + 0x100` is clear. -/
 theorem inTask_m : WordAt dm (scr.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := by
   rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x37100 : BitVec 64) by decide]
@@ -1231,13 +1245,13 @@ theorem stackScratch_m : ∀ r ∈ scr.regions 1, OffStack sM 0 r.1 r.2 := by
 
 open ProverAsm.Contract.Commit.MleEvalPar in
 /-- **`mle_eval_par`'s preconditions hold**: a table of two words, a point of one scalar, `2 ≤ 2^1`; the
-`tls_index` at `0x67000`, `IN_TASK` at `sc + 0x100`. -/
+`tls_index` at `0x67000`, `IN_TASK` at `sc + 0x100`, `WORKER_ID`'s `tls_index` at `0x68000`. -/
 theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] sM := by
   refine ⟨rfl, by decide,
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sM 102 (by decide) rfl rfl (by decide) (by decide)),
     poolReady, ⟨noWrap_of (by decide), hold 104 (by decide)⟩, by decide, ?_, by decide, by decide,
     mapped_of (hold 103 (by decide)) 24 (by decide), tablesAt_of sM rfl _ _ (by decide), vtablesAt_ood,
-    rodataSafe _ (by decide), ?_, ?_, ?_, ?_, stackScratch_m, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
+    rodataSafe _ (by decide), ?_, ?_, ?_, ?_, stackScratch_m, tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerTls_m⟩
   · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
     rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
   · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
@@ -1275,6 +1289,9 @@ theorem standard_pre : StandardPre rt 0 σ 1 sSt :=
     mapped_of (hold 98 (by decide)) 48 (by decide),
     tablesAt_append (tablesAt_of sSt rfl _ _ (by decide)) (frobeniusAt sSt rfl _ (by decide)),
     regions_of _ _ _ (by decide) (by decide) (by decide), rfl, le_refl _, by decide⟩
+
+#guard_axioms poolReady
+#guard_axioms mleEvalPar_pre
 
 end ProverAsm.Witness.Commit
 

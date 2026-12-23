@@ -21,7 +21,8 @@ One memory `dmB` and two entry states on which all the hypotheses on the entry s
 
 The labels (`labelsB`) put the runtime's GOT slots at the 13 words from `0` (each holding `0`, every function's
 label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `IN_TASK`'s `tls_index` at
-`0x38000` and its `@DTPOFF` `0x2000`, `g_pow`'s `TABLES` (not built)
+`0x38000` and its `@DTPOFF` `0x2000`, `WORKER_ID`'s `@DTPOFF` `-0x31000` (the scratches' block `0x37000` plus it is
+`WORKER_ID`'s word at `0x6000`), `g_pow`'s `TABLES` (not built)
 at `0x7000`, the read-only tables from `0x80000` (`0x100` apart) and the fills' and paddings' from `0xA0000`
 (`0x1800` apart, `tabAddr`), the round constants at `0x82800`, `g_powers`' constant at `0x82A00`, the jobs' vtables
 from `0x90000`, the tables' from `0x91000` and the fills' jobs' from `0x92000`, `0x40` apart, the `TABLES`
@@ -193,6 +194,7 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l = poolLabel then 0x3000
     else if l = inTaskTlsIndexLabel then 0x38000
     else if l = inTaskDtpoffLabel then 0x2000
+    else if l = workerIdDtpoffLabel then -0x31000
     else if l = ProverAsm.Statement.Keccak.rcLabel then 0x82800
     else if l = gPowersConst then 0x82A00
     else if l = gPowTablesLabel then 0x7000
@@ -459,12 +461,13 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
     fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
-/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
+/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, the scratches'
+block `0x37000` plus its `@DTPOFF` `-0x31000`. -/
 theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
     ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-      Nat.one_pos⟩, tlsScratchB⟩
+      Nat.one_pos⟩, tlsScratchB, by decide⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -866,6 +869,8 @@ theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by
     exact mapped_of h_stBL 8 (by decide)
   · simp only [allTables, List.mem_append] at ht ⊢
     tauto
+
+#guard_axioms poolReadyB
 
 end ProverAsm.Witness.LayoutBuild
 

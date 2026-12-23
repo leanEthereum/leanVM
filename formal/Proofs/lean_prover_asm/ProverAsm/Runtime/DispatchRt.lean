@@ -160,7 +160,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
   obtain ⟨-, hlive1, -, -, hl1, -⟩ := h1
   obtain ⟨-, hlive2, -⟩ := h2
   have hla := hrt.2.1
-  have htls := hready.2.2.2
+  have htls := hready.2.2.2.1
   have hnf1 : b ∉ f1 := fun h ↦ hnf (List.mem_append_left _ h)
   have hb1 := hlive1 b hb hns hnf1
   refine hlive2 b hb1 (fun hl ↦ ?_) (fun h ↦ hnf (List.mem_append_right _ h))
@@ -243,7 +243,7 @@ theorem PoolReads.congr {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : N
 theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
     (h : PoolReady σ T p wp cell sc d) {q : BitVec 64} (hq : PoolReads p wp T cell sc.tbs sc.off d q) :
     (d.get? q).isSome := by
-  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, htls⟩ := h
+  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, htls, -⟩ := h
   have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n → InRange a n q → (d.get? q).isSome := fun hm hin => by
     have := hm _ hin
     rwa [eq_add_off] at this
@@ -265,7 +265,7 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
     (hown : ∀ q, (PoolMem p wp T d q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) →
       σ'.own q → σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' := by
-  obtain ⟨htopo, hpp, ⟨w0, hw0, hlt⟩, htls⟩ := h
+  obtain ⟨htopo, hpp, ⟨w0, hw0, hlt⟩, htls, hcell⟩ := h
   have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ by
     by_contra h
     exact hq h
@@ -289,7 +289,7 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
       · exact .inr (.inr (.inr (.inr (.inl h)))))) harr hpown,
     ⟨w0, hw0.of_agree fun i hi ↦ hag _ (.inr (.inr (.inr (.inl (inRange_add (by decide) hi)))))
       (hw0.1 i hi), hlt⟩,
-    fun i hi ↦ ?_⟩
+    fun i hi ↦ ?_, hcell⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr (.inr (.inr (.inr (.inr ⟨i, hi,
       inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlines i hi (hl hpos), hdj,
