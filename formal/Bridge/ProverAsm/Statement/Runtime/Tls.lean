@@ -86,10 +86,12 @@ def TlsScratch (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
       ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
 
 /-- **What the workers' scratches may change in a dispatch**: their cells and lines, and the
-memory the runtime owns or that is unmapped, from which a pass regrows its lines. -/
+memory the runtime owns or that is unmapped outside the hole (`InHole`), from which a pass regrows
+its lines. -/
 def ScratchFree (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) : Prop :=
-  (∃ i < T, InScratch (scratchCell (tbs i) off) (lines i) p) ∨ σ.own p ∨ (d.get? p).isNone
+  (∃ i < T, InScratch (scratchCell (tbs i) off) (lines i) p) ∨ σ.own p ∨
+    ((d.get? p).isNone ∧ ¬ InHole p)
 
 end
 

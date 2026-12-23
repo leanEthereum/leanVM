@@ -18,8 +18,9 @@ the direction flag clear (`m.df = false`), as the System V ABI requires at a cal
   then calls `handle_alloc_error`, a stop entry (`stopEntries`).
 - An allocation asks for a positive size: glibc's `malloc(0)` hands out a block of no bytes, which
   `RtPost`'s `LiveMapped` rules out among the live blocks.
-- A block handed out (`Handed`) comes from the runtime's memory or from memory that was unmapped,
-  is data memory that does not wrap around, and leaves the runtime's memory and the scratch stack.
+- A block handed out (`Handed`) comes from the runtime's memory or from memory that was unmapped
+  outside the hole (`InHole`), is data memory that does not wrap around, and leaves the runtime's
+  memory and the scratch stack.
   Its alignment is the C library's: `malloc`'s result is aligned to each power of two up to `16`
   that is at most the size (`MallocAligned`), as Rust's `System` allocator assumes. Like every
   live block (`LiveMapped`, which `RtPost` states of the new runtime state), it is nonempty and
@@ -39,12 +40,13 @@ open NativeRustcX64
 
 /-- The `n` bytes from `p` were handed out by a call from `m` to `m'` that took the runtime from
 `σ` to `σ'`, the caller giving it `G`: they are data memory in `m'` that does not wrap around, each
-was the runtime's, unmapped in `m` or in `G`, and none is the runtime's in `σ'`, on the scratch
-stack of `S` bytes or in the return address. -/
+was the runtime's, unmapped in `m` and outside the hole (`InHole`), or in `G`, and none is the
+runtime's in `σ'`, on the scratch stack of `S` bytes or in the return address. -/
 def Handed (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData)
     (p : BitVec 64) (n : Nat) : Prop :=
   Mapped m'.dmem p n ∧ NoWrap p n ∧ ∀ i < n,
-    (σ.own (p + BitVec.ofNat 64 i) ∨ (m.dmem.get? (p + BitVec.ofNat 64 i)).isNone ∨
+    (σ.own (p + BitVec.ofNat 64 i) ∨
+      ((m.dmem.get? (p + BitVec.ofNat 64 i)).isNone ∧ ¬ InHole (p + BitVec.ofNat 64 i)) ∨
       G (p + BitVec.ofNat 64 i)) ∧
     ¬ σ'.own (p + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (p + BitVec.ofNat 64 i)
 
