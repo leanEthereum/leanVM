@@ -142,7 +142,7 @@ sym_walk wJ := run code jt cuts cJ.i cJ.S
 theorem wJ_1 : callOk2 σJ [(.rax, 63)] [] cJ cT 11 wJ.S1 frF [] [] = true := by
   decide +kernel
 sym_walk wD := run code jt cuts cD.i cD.S
-theorem wD_exit : exitOk O.fsz cD.toCut wD.S0 (.var 16) [(11, 0, 1)] = true := by
+theorem wD_exit : exitOk O.fsz cD.toCut wD.S0 (.var 16) [(1, 0, 1)] = true := by
   decide +kernel
 
 end

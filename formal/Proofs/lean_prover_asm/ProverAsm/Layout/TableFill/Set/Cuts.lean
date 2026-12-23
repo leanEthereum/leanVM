@@ -145,17 +145,8 @@ def cT : Cut2 where
   labels := labsR
   ro := roH
 
-/-- **After the dispatch** (398, `.LBB447_42`, the inline call's return and the join's end): RBP `IN_TASK`'s byte
-(region `11`). -/
-def cD : Cut2 where
-  i := 398
-  rs := rsH O ++ [(26, 1)]
-  regs := [(.rsp, .ptr 0 8), (.rbp, .ptr 11 0)]
-  words := savedWords O ++ labWords
-  aliases := aliasH O
-  dirty := [(0, 0, O.fsz), (10, 0, 8), (11, 0, 1)]
-  labels := labsR
-  ro := roH
+/-- **After the dispatch** (398, `.LBB447_42`, the inline call's return and the join's end). -/
+def cD : Cut2 := cBack O 398
 
 /-- The cuts' directives: the head, the windows' tests, the checks' end, `__tls_get_addr`'s return, the dispatch's
 end, the stops. -/

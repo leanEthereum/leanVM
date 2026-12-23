@@ -27,8 +27,8 @@ The regions, the same in every fill:
 - from the head (`c1`) on: `8`, the trace's row count of the table (ghost `23`, the trace's address at `24` in the
   context plus the rows' length's offset); `9`, the padding row (ghost `24`, the context's word `0` of its `Vec`'s
   pointer at `8`), 8 bytes a column; `10`, `filled` (ghost `25`, the context plus `96`);
-- from `__tls_get_addr`'s return on: `11`, `IN_TASK`'s byte (ghost `26`, the thread's block of thread-local storage
-  plus `IN_TASK`'s `@DTPOFF`).
+- after the dispatch (`cBack`), only the frame and `1`, `IN_TASK`'s byte (ghost `26`, the thread's block of
+  thread-local storage plus `IN_TASK`'s `@DTPOFF`).
 -/
 
 namespace ProverAsm.Layout.TableFill
@@ -102,6 +102,16 @@ def c1 (i : Nat) (fw : List Write) : Cut2 where
   dirty := [(0, 0, O.fsz)]
   labels := labsR
   ro := roH
+
+/-- **After the dispatch** (directive `i`): RSP 8 into the frame, RBP `IN_TASK`'s byte (region `1`, ghost `26`); the
+saved registers' words and the return address. The dispatch's end enters the fill again here (`Dispatch.AtBack`), so
+the cut holds only what the return reads. -/
+def cBack (i : Nat) : Cut2 where
+  i := i
+  rs := [(17, O.fsz + 8), (26, 1)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .ptr 1 0)]
+  words := savedWords O
+  dirty := [(0, 0, O.fsz), (1, 0, 1)]
 
 /-- The edge from the entry to the head: the new regions' bases. -/
 def σ1 : List (Nat × Sym) :=
