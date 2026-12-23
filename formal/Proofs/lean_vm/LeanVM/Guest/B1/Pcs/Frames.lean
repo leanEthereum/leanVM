@@ -20,7 +20,7 @@ loads. So a node or a run behind such an address is stated on what a load reads.
 
 * `ReadsIf rd p xs`: `p` is in `K`, and a word read at `p·g^k` is `xs[k]`; `ReadsIf.load` gives a
   load's word, `readsIf_mul_gen_pow` moves the pointer.
-* `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf` (`NodeAt.nodeIf`, `RunAt.runIf`).
+* `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf` (`NodeAt.nodeIf`).
 * `MeaningPcsLeafIf`, `MeaningShakeLevelsIf`, `MeaningPcsWalkIf`: the meanings of the leaves and of
   the window walk, on `NodeIf` and `RunIf`; `WalkedIf` is a walk along named siblings.
 -/
@@ -84,12 +84,6 @@ path's node after `r` levels, and from `PCS_SIB` level `r`'s sibling. -/
 def RunIf (rd : Reader) (run : E) (node : Digest320) (q : ℕ) (sibs : List Digest320) : Prop :=
   (∀ r ≤ sibs.length, NodeIf rd (run * gen ^ (pcsBlk * r)) (climbNode node q sibs r)) ∧
     ∀ r (hr : r < sibs.length), ReadsIf rd (run * gen ^ (pcsBlk * r + pcsSib)) (digestSib sibs[r])
-
-/-- A run that lies at `run` is what is read through it. -/
-theorem RunAt.runIf {run : E} {node : Digest320} {q : ℕ} {sibs : List Digest320}
-    (h : RunAt rd run node q sibs) : RunIf rd run node q sibs :=
-  ⟨fun r hr ↦ (h.1 r hr).nodeIf, fun r hr ↦
-    ReadsAt.readsIf (h.2 r hr) (h.2 r hr 0 (by simp [digestSib])).1⟩
 
 /-! ## The leaves and the window walk -/
 

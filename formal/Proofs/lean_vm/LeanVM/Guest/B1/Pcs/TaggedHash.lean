@@ -25,8 +25,7 @@ with the pads of that length:
   the byte `1`, and conversely on a record chain that holds the pairs' states;
 * **`pcs_shake_sponge`**, `pcs_shake_sponge_of`: `pcs_shake` returns the first three cells of
   SHAKE256's state of the message, and conversely.
-* `digestOfBytes_h40`: the five words of a tagged hash from those cells; `shake_cells`: SHAKE256-320
-  in its state's cells.
+* `digestOfBytes_h40`: the five words of a tagged hash from those cells.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -213,14 +212,6 @@ theorem digestOfBytes_h40 (tag x : Bytes) :
         ((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [0])) false 1).limb 1).lane,
         ((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [1])) false 0).limb 0).lane] := by
   rw [LeanPcs.h40_eq, keccak256_eq_spongeState, keccak256_eq_spongeState, digestOfBytes_states]
-
-/-- **SHAKE256-320 in its state's cells**: the digest's five words are the two limbs of cells `0`
-and `1` and the low limb of cell `2`. -/
-theorem shake_cells (S : KeccakState) :
-    LeanPcs.digest320Of S =
-      #v[((cellN S false 0).limb 0).lane, ((cellN S false 0).limb 1).lane,
-        ((cellN S false 1).limb 0).lane, ((cellN S false 1).limb 1).lane,
-        ((cellN S false 2).limb 0).lane] := rfl
 
 end
 end LeanVM.Guest.B1.Pcs

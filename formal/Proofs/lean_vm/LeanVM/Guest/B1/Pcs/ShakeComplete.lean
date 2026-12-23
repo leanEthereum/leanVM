@@ -24,7 +24,6 @@ node's cells, each level's hinted sibling, the cells its `KECCAK` reads and the 
   the state's.
 * **`shakeLevelsA_honest`**: every atom of the body holds at `shakeVal`, where the run's address
   does: what is read behind `p` is the frame's run.
-* `shakeSibs_shakeVal`: the frame's siblings are `sibs`, the entries its hints pop.
 * **`shakeLevels_complete`**, `shakeLevels_rel`: so the body holds, returning `p`, and a function
   whose body is the template has the call `[node] ↦ [p]`.
 -/
@@ -467,20 +466,6 @@ theorem shakeVal_sib {r : ℕ} (hr : r < levels) {j : ℕ} (hj : j < 3) :
   rw [shakeVal_lt (show shC k r + j < shA k levels by unfold shA; omega),
     shVal_prep k node d sibs hr (by omega), shPrepW]
   split <;> interval_cases j <;> rfl
-
-/-- **The honest frame's siblings are the siblings given.** -/
-theorem shakeSibs_shakeVal (hlen : sibs.length = levels) :
-    shakeSibs k levels (shakeVal k levels node p d sibs) = sibs := by
-  refine List.ext_getElem (by rw [length_shakeSibs, hlen]) fun r h1 h2 ↦ ?_
-  have hr : r < levels := by simpa using h1
-  have s0 := shakeVal_sib (k := k) (node := node) (p := p) (d := d) (sibs := sibs) hr (j := 0)
-    (by omega)
-  have s1 := shakeVal_sib (k := k) (node := node) (p := p) (d := d) (sibs := sibs) hr (j := 1)
-    (by omega)
-  have s2 := shakeVal_sib (k := k) (node := node) (p := p) (d := d) (sibs := sibs) hr (j := 2)
-    (by omega)
-  rw [Nat.add_zero] at s0
-  rw [getElem_shakeSibs, s0, s1, s2, sibOf_digestSib, List.getD_eq_getElem _ _ h2]
 
 /-! ## The functions -/
 

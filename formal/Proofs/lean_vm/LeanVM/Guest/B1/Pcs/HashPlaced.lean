@@ -36,9 +36,9 @@ specializations of each.
 
 * `HashBody`, `hash_completeAt`: a body of the form of `pcs_keccak`'s and `pcs_shake`'s, and its
   placed completeness from its honest valuation and its tail's.
-* **`pcs_keccak_placed`**, **`pcs_shake_placed`**: the two hashes as leaves of the shapes
-  (`PlacedAt`), on the message's cells at `g^msgE` among the caller's words. The primed forms take
-  the cells as a read on every memory holding the caller's words.
+* **`pcs_keccak_placed'`**, **`pcs_shake_placed'`**: the two hashes as leaves of the shapes
+  (`PlacedAt`), on the message's cells at `g^msgE`, read on every memory holding the caller's
+  words.
 * `pcs_keccak_counter_placed`, `pcs_shake_sponge_placed`: the same on cells that hold a message,
   with the pads after it, returning the cells of Keccak-256's and SHAKE256's states.
 -/
@@ -540,18 +540,6 @@ theorem pcs_keccak_placed' {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < p
   rw [List.mem_singleton.mp hq]
   exact gen_pow_eq_ofK p
 
-/-- **`pcs_keccak`, placed**, the message's cells an entry of the caller's words. -/
-theorem pcs_keccak_placed {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcsTails)
-    {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
-    (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad0 pad1 : E}
-    (ht0 : HashTops cells p s pad0) (ht1 : HashTops cells p s pad1) (msgE : ℕ) (Lin : Layout)
-    (hmsg : (msgE, cells) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_keccak» Lin [VerifySub.ptr msgE, gen ^ p, gen ^ s, pad0, pad1]
-      (Returns [cellN (hashState cells p s pad0) false 0, cellN (hashState cells p s pad0) false 1,
-        cellN (hashState cells p s pad1) false 0])
-      (.leaf fn_idx% «pcs_keccak» [(1, p)]) [] :=
-  pcs_keccak_placed' hp hs hl htop ht0 ht1 msgE Lin fun _ h ↦ h _ hmsg
-
 /-- **`pcs_shake`, placed**: SHAKE256's state of the message's cells at `g^msgE`, `p` pairs of
 whole blocks then the tail `s`; it returns its first three cells. The cells are read on every
 memory holding the caller's words. -/
@@ -570,17 +558,6 @@ theorem pcs_shake_placed' {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pc
     (CompleteAtFBT.noPops hash_noWit.2 (pcs_shake_completeAt hp hs hl htop ht hmsg))
   rw [List.mem_singleton.mp hq]
   exact gen_pow_eq_ofK p
-
-/-- **`pcs_shake`, placed**, the message's cells an entry of the caller's words. -/
-theorem pcs_shake_placed {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcsTails)
-    {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
-    (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad : E}
-    (ht : HashTops cells p s pad) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_shake» Lin [VerifySub.ptr msgE, gen ^ p, gen ^ s, pad]
-      (Returns [cellN (hashState cells p s pad) false 0, cellN (hashState cells p s pad) false 1,
-        cellN (hashState cells p s pad) false 2])
-      (.leaf fn_idx% «pcs_shake» [(1, p)]) [] :=
-  pcs_shake_placed' hp hs hl htop ht msgE Lin fun _ h ↦ h _ hmsg
 
 /-! ## On cells that hold a message -/
 

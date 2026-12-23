@@ -63,8 +63,7 @@ From the statement down, each frame by its callee's index and its call's words:
   pointer: a frame's cells are read as its values.
 
 The specializations are functions of their constants: `levelFn`, `treeFn`, `leafFn`, `queriesFn`,
-`queriesLoopFn`, with `pcsPathName`, `shakeWindowNames` and `shakePartNames` of the templates;
-`witnessFns_canon`: each is a function's index.
+`queriesLoopFn`, with `pcsPathName`, `shakeWindowNames` and `shakePartNames` of the templates.
 -/
 
 @[expose] public section
@@ -126,19 +125,6 @@ def queriesFn (i w : ℕ) : ℕ :=
 def queriesLoopFn (i w : ℕ) : ℕ :=
   (if i = 0 then fn_idx% «pcs_queries__L1_L1_loop0» else fn_idx% «pcs_queries__L0_L1_loop0») +
     (w - 1)
-
-/-- **The specializations the witness names are functions' indices.** -/
-theorem witnessFns_canon :
-    ((List.range 2).all fun i ↦ isFunctionIndex (levelFn i) && isFunctionIndex (treeFn i) &&
-        isFunctionIndex (leafFn i) &&
-        (List.range' 1 pcsWindows).all fun w ↦
-          isFunctionIndex (queriesFn i w) && isFunctionIndex (queriesLoopFn i w)) &&
-      pcsPathNames.all isFunctionIndex && shakeWindowNames.all isFunctionIndex &&
-      shakePartNames.all isFunctionIndex &&
-      isFunctionIndex (fn_idx% «verify_lean_pcs_statement») &&
-      isFunctionIndex (fn_idx% «pcs_claim_opening») && isFunctionIndex (fn_idx% «pcs_open») &&
-      isFunctionIndex (fn_idx% «pcs_final») = true := by
-  decide +kernel
 
 /-! ## Digests off their cells -/
 

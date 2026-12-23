@@ -22,7 +22,7 @@ so the relation on the honest cap (`pcs_cap_of_pushes`) is placed at every frame
 that reads the caller's words only.
 
 * `pcs_cap_pure`, `pcs_cap_noWit`, `pcs_cap_exactFree`: the three kernel checks of the subtree;
-* **`pcs_cap_placed_of_mem`**, `pcs_cap_placed`: `pcs_cap(cap, flags, g^(2^cd))`, on a layout
+* **`pcs_cap_placed_of_mem`**: `pcs_cap(cap, flags, g^(2^cd))`, on a layout
   whose memories hold the `pcs_caps` entry from the cell `3` of `cap`, the root's flag at the cell
   `1` of `flags` and the `pcs_cap_active` entry from its cell `2`, is complete within the words of
   the leaf `pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of that leaf popping nothing, exact at
@@ -103,28 +103,6 @@ theorem pcs_cap_placed_of_mem {cd height : ℕ} {root : Digest320} {ops : List O
       [ptr capE, ptr flagsE, gen ^ 2 ^ cd] (Returns [])
       (PlacedT (.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]) []) v :=
   (pcs_cap_placed_all hcd hw hne capE flagsE Lin hmem hev).toR.mono le_rfl fun rd _ h ↦ h rd
-
-/-- **`pcs_cap`, placed on the honest cap pushes**, the three runs entries of the layout: the
-`pcs_caps` entry at `capE + 3`, the root's flag at `flagsE + 1` and the `pcs_cap_active` entry at
-`flagsE + 2`. -/
-theorem pcs_cap_placed {cd height : ℕ} {root : Digest320} {ops : List Opening} (hcd : cd ≤ height)
-    (hw : Walk treeHash root height ops) (hne : ops ≠ []) (capE flagsE : ℕ) (Lin : Main.Layout)
-    (hcap : (capE + 3, capCellsOf height cd ops) ∈ Lin) (hroot : (flagsE + 1, [1]) ∈ Lin)
-    (hflags : (flagsE + 2, capFlagsOf height cd ops) ∈ Lin) {v : ℕ}
-    (hev : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]).eval true wcertOf LeanVM.Guest.B2C.fs =
-      some v) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_cap» Lin
-      [ptr capE, ptr flagsE, gen ^ 2 ^ cd] (Returns [])
-      (PlacedT (.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]) []) v := by
-  refine pcs_cap_placed_of_mem hcd hw hne capE flagsE Lin (fun rd hm ↦ ⟨?_, ?_, ?_⟩) hev
-  · rw [ofK_addr_mul_gen_pow]
-    exact hm _ hcap
-  · have h0 : LoadHolds rd (ofK (addressOfIndex (flagsE + 1))) 0 1 :=
-      hm (flagsE + 1, [1]) hroot 0 (by simp)
-    rw [← ofK_addr_mul_gen_pow] at h0
-    exact (loadHolds_mul_gen_pow rd _ 1 0 1).mp h0
-  · rw [ofK_addr_mul_gen_pow]
-    exact hm _ hflags
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -22,7 +22,7 @@ the window before in that call's run, and leaves a run that the path returns. Th
 * `atAllO_range`, `outsOk_atR`, `takenOuts_at`, `regionsOk_at`, `callsMatch_at`, `outRegion_atR`,
   `memL_lins_at`, `kidsDemO_map`, `kidsOBound_map`: what the framework asks of the calls
   `(List.range m).map kid`, call by call;
-* `kidsValid_range`, `popsKids_map`: a valid node's callees and their pops, call by call;
+* `kidsValid_range`: a valid node's callees, call by call;
 * `pathStB`, `quietB`, `dispOf`: the statements of `pcs_path`'s shapes, those that set up no frame
   and pop nothing, and a dispatch's parts; `filterMap_around`, `filterMap_blocks`: what a body
   filters to around its walk;
@@ -333,12 +333,6 @@ theorem kidsValid_range' {P : Core.Program} {rd : Reader} {σ : Val} (C : ℕ �
     rcases Nat.eq_or_lt_of_le h1 with rfl | h1'
     · exact ⟨hn, fun ht ↦ by rwa [ite_eq_left ht] at hv⟩
     · exact ih (s + 1) hs v h1' (by omega)
-
-/-- The callees' pops, tree by tree. -/
-theorem popsKids_map {P : Core.Program} {rd : Reader} (t : ℕ → Tree) : ∀ l : List ℕ,
-    Tree.popsKids P rd (l.map t) = l.map fun v ↦ (t v).pops P rd
-  | [] => by simp [Tree.popsKids]
-  | v :: l => by simp [Tree.popsKids, popsKids_map t l]
 
 end
 end LeanVM.Guest.B1

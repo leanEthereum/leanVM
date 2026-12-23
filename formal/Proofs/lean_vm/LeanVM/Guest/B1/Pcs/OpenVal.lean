@@ -33,7 +33,7 @@ runs are the cells of the seed's state and of the first squeeze's.
   terminal's equation.
 * **`open_holds`**: the body holds at `openVal I` under `OpenSide rd I`, whatever its callees
   are.
-* `openVal_params`, `openVal_calls`, `openVal_bufs`, `openVal_run`, `openVal_eps`,
+* `openVal_params`, `openVal_calls`, `openVal_eps`,
   `openVal_loadPtrs`: the valuation's words that a caller of `open_holds` matches against its
   callees and its memory.
 * `OpenIn.Ptrs`: the buffers and the two points at pointers, the shape record's two counters at
@@ -279,10 +279,6 @@ variable (I : OpenIn)
 theorem openVal_params :
     (osParams 5).map (openVal I) = [I.nsel, I.crec, I.point, I.oodp, I.tabs] := rfl
 
-/-- The buffers' pointers. -/
-theorem openVal_bufs : [V.n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11].map (openVal I) =
-    [I.shape, I.stream, I.pt, I.pt1, I.chain, I.acc, I.eqc] := rfl
-
 theorem openVal_sel : openVal I (.n 0) = I.nsel := rfl
 
 /-- The condition of the loop over the levels after the first. -/
@@ -297,9 +293,6 @@ theorem openVal_run1 (k : ℕ) (hk : k < 13) :
 theorem openVal_run2 (k : ℕ) (hk : k < 13) :
     openVal I (.n (38 + k)) = cellsOfState I.S2 false ⟨k, hk⟩ := by
   interval_cases k <;> rfl
-
-/-- **The frame run's words**: the first squeeze's state's cells. -/
-theorem openVal_run : (vRun 38 13).map (openVal I) = cellsList I.S2 := rfl
 
 /-- The words the seed's permutation reads. -/
 theorem openVal_seedIns : openSeedIns.map (openVal I) =

@@ -26,7 +26,7 @@ run, a leaf's last sponge state. Its caller reads the run, so the run is the cal
 at an address the callee's frame pointer names.
 
 * `atomsOf`, `popsOf`: a block's atoms and the entries they pop, with `popsOf_append`,
-  `popsOf_flatten_map`, `popsOf_eq_nil`.
+  `popsOf_flatten_map`.
 * `pops_of_valid_atoms`: a valid tree of such a function is one node, which pops its atoms'
   entries at a valuation satisfying them.
 * `PopsExact ps`: the tree's predicate of these lemmas: it pops `ps` stream by stream and every
@@ -91,11 +91,6 @@ theorem popsOf_flatten_map (rd : Reader) (σ : Val) {α : Type} (f : α → List
   | a :: l => by
     rw [List.map_cons, List.flatten_cons, popsOf_append, popsOf_flatten_map rd σ f l,
       List.flatMap_cons]
-
-/-- A block none of whose atoms pops an entry pops nothing. -/
-theorem popsOf_eq_nil {rd : Reader} {σ : Val} {ss : List Stmt}
-    (h : ∀ a, Stmt.atom a ∈ ss → a.pops rd σ = []) : popsOf rd σ ss = [] :=
-  List.flatMap_eq_nil_iff.mpr fun a ha ↦ h a (mem_atomsOf.mp ha)
 
 /-! ## A closed block's shape -/
 

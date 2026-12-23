@@ -26,7 +26,7 @@ exactness.
   is flat and sets up six frames.
 * `levelPre_allocs`, `levelPre_addrs`, `levelPre_runs`: its two `HeapBuf`s and its three frame
   runs; `levelBody_pins`: its computed hints but the inline grind's window hints are pinned.
-* `foldArms_eq`, `oodArms_eq`, `levelArms_apart`, `levelKidNames_nodup`: the dispatches' arms are
+* `foldArms_eq`, `levelArms_apart`, `levelKidNames_nodup`: the dispatches' arms are
   the shape's, and the functions a level calls are distinct across its six calls.
 * `levelKidNames`, `levelKidShps`, `levelKidPops`: the callees' functions, shapes and pops;
   `LevelKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops.
@@ -142,9 +142,6 @@ def LevelKidT (H : LevelHonest) (n i : ℕ) (rd : Reader) (t : Tree) : Prop :=
 
 /-- The fold rounds' dispatch's arms are the shape's. -/
 theorem foldArms_eq : pcsFoldArms = foldArms := by decide +kernel
-
-/-- The out-of-domain point's dispatch's arms are the shape's. -/
-theorem oodArms_eq : pcsSqueezeArms = oodArms := by decide +kernel
 
 /-- The functions a level calls outside its dispatches. -/
 def levelLeafFns : List FnId :=

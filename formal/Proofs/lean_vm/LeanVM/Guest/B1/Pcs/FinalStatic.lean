@@ -17,8 +17,7 @@ import Mathlib.Tactic.IntervalCases
 What `completeAt_flatGRBK` and `pcs_final_placed_of_node` take of `pcs_final`'s body that no
 valuation decides.
 
-* `finalFlat_allocs`, `finalFlat_addrs`, `finalFlat_runs`: three `HeapBuf`s, no frame pointer and
-  no frame run.
+* `finalFlat_allocs`, `finalFlat_addrs`: three `HeapBuf`s and no frame pointer.
 * `finalBody_pins`: the body's computed hints but the inline grind's window hints are pinned.
 * `messageArms_eq`, `scaledArms_eq`, `finalFoldsArms_eq`, `closingArms_eq`, `foldMsgArms_eq`: the
   dispatches' arms are the shape's (the fold rounds' and the positions' are `foldArms_eq` and
@@ -48,10 +47,6 @@ theorem finalFlat_allocs :
 
 /-- The body takes no pointer to its frame. -/
 theorem finalFlat_addrs : finalFlat.filterMap Main.Stmt.addrS = [] := rfl
-
-set_option maxRecDepth 100000 in
-/-- The body has no frame run. -/
-theorem finalFlat_runs (σ : Val) : runs (finalFlat.flatMap (flEvs σ)) = [] := rfl
 
 /-- **The body's computed hints but the inline grind's window hints are pinned**, one kernel
 check. -/

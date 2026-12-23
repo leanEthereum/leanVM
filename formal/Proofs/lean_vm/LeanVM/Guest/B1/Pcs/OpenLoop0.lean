@@ -29,8 +29,8 @@ a callee with a demand, and the loop returns its levels' layouts.
 * `levelNext`, `levelNext_start`: what the next level reads of a level;
 * `levelsFix`: the words the levels read of their caller that no level writes for another;
 * `levelOutL`, `levelsOutL`, `levelsDem`, `Loop0Out`: what the loop hands back, the levels'
-  returned layouts in order, and what it asks, their demands in order; `length_levelsOutL`,
-  `length_levelsDem`, `levelsOutL_drop`, `levelsDem_drop`: their entries by level;
+  returned layouts in order, and what it asks, their demands in order; `levelsOutL_drop`,
+  `levelsDem_drop`: their entries by level;
 * `openLoop0Pre`, `loop0Val`, `loop0_holds`: the body before its tail call and the honest
   valuation at a counter, on which the body holds whatever its callees are;
 * **`openLoop0_complete`**, `openLoop0_placed`: on a chain of accepted levels from level `i ≥ 1`,
@@ -190,35 +190,6 @@ def Loop0Out (n chainE i curE : ℕ) (Hs : List LevelHonest) :
     (∀ j < Hs.length, (winss.getD j []).length =
       levelSqueezes n (i + j) * (192 / levelDepth n (i + j))) ∧
     Lout = levelsOutL n i Hs fps winss ∧ Ldem = levelsDem n chainE i curE Hs fps
-
-theorem length_levelsOutL (n : ℕ) : ∀ (i : ℕ) (Hs : List LevelHonest) (fps : List ℕ)
-    (winss : List (List E)), fps.length = Hs.length → winss.length = Hs.length →
-    (levelsOutL n i Hs fps winss).length = 3 * Hs.length
-  | _, [], _, _, _, _ => by
-    rw [List.length_nil, Nat.mul_zero]
-    unfold levelsOutL
-    rfl
-  | i, _ :: Hs, p :: ps, w :: ws, hf, hw => by
-    rw [levelsOutL, List.length_append,
-      length_levelsOutL n (i + 1) Hs ps ws (Nat.succ.inj hf) (Nat.succ.inj hw), List.length_cons,
-      Nat.mul_succ, Nat.add_comm]
-    rfl
-  | _, _ :: _, [], _, hf, _ => by simp at hf
-  | _, _ :: _, _ :: _, [], _, hw => by simp at hw
-
-theorem length_levelsDem (n chainE : ℕ) :
-    ∀ (i curE : ℕ) (Hs : List LevelHonest) (fps : List ℕ),
-    fps.length = Hs.length → (levelsDem n chainE i curE Hs fps).length = 2 * Hs.length
-  | _, _, [], _, _ => by
-    rw [List.length_nil, Nat.mul_zero]
-    unfold levelsDem
-    rfl
-  | i, curE, _ :: Hs, p :: ps, hf => by
-    rw [levelsDem, List.length_append,
-      length_levelsDem n chainE (i + 1) _ Hs ps (Nat.succ.inj hf), List.length_cons, Nat.mul_succ,
-      Nat.add_comm]
-    rfl
-  | _, _, _ :: _, [], hf => by simp at hf
 
 /-- **The returned layouts from level `i + j` on**: the layouts after the first `3 j` entries are
 level `i + j`'s three, then the later levels'. -/

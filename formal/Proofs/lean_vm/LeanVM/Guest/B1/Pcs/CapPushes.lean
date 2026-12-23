@@ -16,7 +16,7 @@ cells, level by level from the root (`pcs_caps`), and the flags of the levels be
 (`pcs_cap_active`). `pcs_cap_hints` writes the first from the cell `3` of `cap` and the second from
 the cell `2` of `flags`, so the node `i` of the level `c` lies at the cells of the node `2^c + i`.
 
-* `capCellsOf`, `capFlagsOf`, `pcsCapPushes_eq`: the two entries, with their lengths
+* `capCellsOf`, `capFlagsOf`: the two entries, with their lengths
   (`length_capCellsOf`, `length_capFlagsOf`), the sizes `pcs_cap_hints` hints;
 * `capLeafCells`, `capLeafFlags`: the entries' last blocks, the cap's leaves and their flags, which
   the queries' paths read (`capCellsOf_leaves`, `capFlagsOf_leaves`);
@@ -77,12 +77,6 @@ theorem pcsLevelHints_eq (first : Bool) {depth : ℕ} {openings : List Opening}
         queryPushes first depth openings := by
   subst hd
   rfl
-
-/-- The statement's cap pushes are these two entries, at the cap's depth. -/
-theorem pcsCapPushes_eq (height : ℕ) (ops : List Opening) :
-    Prover.pcsCapPushes height ops =
-      [("pcs_caps", capCellsOf height (Prover.pcsCapDepth height) ops),
-        ("pcs_cap_active", capFlagsOf height (Prover.pcsCapDepth height) ops)] := rfl
 
 /-! ## Blocks in memory -/
 
