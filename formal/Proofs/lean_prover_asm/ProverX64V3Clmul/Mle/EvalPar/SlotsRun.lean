@@ -525,6 +525,8 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       slots := hslB
       slAl := by have := hqal; rwa [hrsi1'] at this
       tags := hz'.tags
+      slLow := hapart h.low
+      slHigh := hapart h.high
       fresh := h.fresh.trans (NewLiveIn.of_sub (σ' := σ2) (e := [(q, 128 * X.T)]) fun b hb ↦ by
         rw [hlive2] at hb
         exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr) }

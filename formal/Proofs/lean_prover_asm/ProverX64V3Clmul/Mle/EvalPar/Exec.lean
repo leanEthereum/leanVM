@@ -234,6 +234,7 @@ sym_walk wComb1b := run code (jumpTable code) cuts 437 ((cmpgtAt code 436 wComb1
 sym_walk wFree := run code (jumpTable code) cuts 447 freeS
 sym_walk wFree1 := run code (jumpTable code) cuts 453 free1S
 sym_walk wFree2 := run code (jumpTable code) cuts 454 freeS
+sym_walk wFree2b := run code (jumpTable code) cuts 462 frS
 sym_walk wFree3 := run code (jumpTable code) cuts 463 free2S
 sym_walk wExit := run code (jumpTable code) cuts 467 frS
 
@@ -363,6 +364,118 @@ public theorem mleTaskFacts : ∀ S' ∈ [wTask.S2, wTask.S3],
     S'.reg .r12 = some (.bin .shr .W64 (.reg .r12) (.load 0 16 8)) ∧
     S'.reg .rsp = some (.ptr 0 8) ∧ S'.mem = [⟨2, 0, 1, .lit 1⟩] ∧
     keepsAll S' [.rbx, .rbp, .r13] = true := by
+  decide +kernel
+
+/-! ## The combine's walks' facts -/
+
+@[expose] public section
+
+/-- The sign mask of a slot's tag shifted to the top bit: all ones when the tag's low bit is set. -/
+def maskS (x : Sym) : Sym :=
+  .ite (.msb .W64 (.bin .shl .W64 x (.lit 63))) (.lit 18446744073709551615) (.lit 0)
+
+/-- A lane of the running value after a slot: the slot's limb under its mask, XORed in. -/
+def laneS (tag v acc : Sym) : Sym := .bin .xor .W64 (.bin .and .W64 (maskS tag) v) acc
+
+end
+
+/-- `IN_TASK` cleared, XMM3 and RBX zero: one slot (`T = 1`) to `431`. -/
+public theorem done1Facts : wDone.S1.reg .rbx = some (.lit 0) ∧ wDone.S1.reg .rdx = some (.reg .r13) ∧
+    wDone.S1.reg .rsp = some (.ptr 0 8) ∧ wDone.S1.mem = [⟨1, 0, 1, .lit 0⟩] ∧
+    wDone.S1.vreg .mm3 = some [.lit 0, .lit 0] ∧ wDone.S1.vreg .mm0 = some [.lit 0, .lit 0] ∧
+    keepsAll wDone.S1 [.r13] = true := by
+  decide +kernel
+
+/-- `IN_TASK` cleared, XMM3 and RBX zero: pairs of slots to `378`, RAX their count, R9 `128 (T - 1)`. -/
+public theorem done2Facts : wDone.S2.reg .rax = some (.bin .and .W64 (.bin .add .W64
+      (.bin .shr .W64 (.bin .add .W64 (.lit 18446744073709551488) (.load 0 96 8)) (.lit 7)) (.lit 1))
+      (.lit 18446744073709551614)) ∧
+    wDone.S2.reg .r9 = some (.bin .add .W64 (.lit 18446744073709551488) (.load 0 96 8)) ∧
+    wDone.S2.reg .rbx = some (.lit 0) ∧ wDone.S2.reg .rcx = some (.reg .r13) ∧
+    wDone.S2.reg .rsp = some (.ptr 0 8) ∧ wDone.S2.mem = [⟨1, 0, 1, .lit 0⟩] ∧
+    wDone.S2.vreg .mm3 = some [.lit 0, .lit 0] ∧ wDone.S2.vreg .mm0 = some [.lit 0, .lit 0] ∧
+    wDone.S2.vreg .mm1 = some [.lit 0, .lit 0] ∧ keepsAll wDone.S2 [.r13] = true := by
+  decide +kernel
+
+/-- A pair's tags read, and the third limbs of the tagged slots. -/
+public theorem comb2Facts : ∀ S' ∈ [wComb2.S0, wComb2.S1, wComb2.S2, wComb2.S3],
+    S'.reg .rcx = some (.ptr 1 0) ∧ S'.reg .rdx = some (.load 1 0 8) ∧ S'.reg .rsi = some (.load 1 128 8) ∧
+    S'.reg .rsp = some (.ptr 0 8) ∧ S'.mem = [] ∧ S'.vreg .mm0 = some [.lit 0, .lit 0] ∧
+    S'.vreg .mm1 = some [.lit 0, .lit 0] ∧ S'.vreg .mm3 = some (atoms2 .mm3) ∧
+    keepsAll S' [.rax, .rbx, .r9, .r13] = true := by
+  decide +kernel
+
+public theorem comb2Thirds : wComb2.S0.reg .rdi = some (.lit 0) ∧ wComb2.S0.reg .r8 = some (.lit 0) ∧
+    wComb2.S1.reg .rdi = some (.lit 0) ∧ wComb2.S1.reg .r8 = some (.load 1 152 8) ∧
+    wComb2.S2.reg .rdi = some (.load 1 24 8) ∧ wComb2.S2.reg .r8 = some (.lit 0) ∧
+    wComb2.S3.reg .rdi = some (.load 1 24 8) ∧ wComb2.S3.reg .r8 = some (.load 1 152 8) := by
+  decide +kernel
+
+/-- The pair folded in: XMM3's lanes and RBX, RAX two less, RCX the next pair. -/
+public theorem bodyFacts : ∀ S' ∈ [wBody3.S0, wBody3.S1],
+    S'.reg .rax = some (.bin .add .W64 (.lit 18446744073709551614) (.reg .rax)) ∧
+    S'.reg .rbx = some (.bin .xor .W64 (.bin .xor .W64 (.reg .rbx) (.reg .rdi)) (.reg .r8)) ∧
+    S'.reg .rcx = some (.ptr 1 256) ∧ S'.reg .rdx = some (.ptr 1 256) ∧ S'.reg .rsp = some (.ptr 0 8) ∧
+    S'.mem = [] ∧ S'.vreg .mm0 = some [.lit 0, .lit 0] ∧ S'.vreg .mm1 = some [.lit 0, .lit 0] ∧
+    S'.vreg .mm3 = some [laneS (.reg .rsi) (.load 1 136 8) (laneS (.reg .rdx) (.load 1 8 8) (.vreg .mm3 0)),
+      laneS (.reg .rsi) (.load 1 144 8) (laneS (.reg .rdx) (.load 1 16 8) (.vreg .mm3 1))] ∧
+    keepsAll S' [.r9, .r13] = true := by
+  decide +kernel
+
+/-- The last slot folded in: XMM3's lanes, and RBX with its third limb if its tag is set. -/
+public theorem comb1Facts : ∀ S' ∈ [wComb1b.S0, wComb1b.S1],
+    S'.reg .rsp = some (.ptr 0 8) ∧ S'.mem = [] ∧
+    S'.vreg .mm3 = some [laneS (.load 1 0 8) (.load 1 8 8) (.vreg .mm3 0),
+      laneS (.load 1 0 8) (.load 1 16 8) (.vreg .mm3 1)] ∧ keepsAll S' [.r13] = true := by
+  decide +kernel
+
+/-- The three `VPCMPGTQ`s compare with zero. -/
+public theorem cmpgtSome : (cmpgtAt code 363 wBody.S0).isSome ∧ (cmpgtAt code 370 wBody2.S0).isSome ∧
+    (cmpgtAt code 436 wComb1.S0).isSome := by
+  decide +kernel
+
+public theorem comb1Thirds : wComb1b.S0.reg .rbx = some (.reg .rbx) ∧
+    wComb1b.S1.reg .rbx = some (.bin .xor .W64 (.reg .rbx) (.load 1 24 8)) := by
+  decide +kernel
+
+/-! ## The frees' and the epilogue's facts -/
+
+/-- `free(slots)`: XMM3 saved at `F + 32`, RDI the slots (R13). -/
+public theorem freeFacts : wFree.S1.reg .rdi = some (.reg .r13) ∧ wFree.S1.reg .rsp = some (.ptr 0 0) ∧
+    wFree.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 48, 8, .vreg .mm3 1⟩, ⟨0, 40, 8, .vreg .mm3 0⟩] ∧
+    keepsAll wFree.S1 [.rbx] = true ∧ wFree.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- XMM3 reloaded. -/
+public theorem free1Facts : wFree1.S0.vreg .mm3 = some [.load 0 40 8, .load 0 48 8] ∧
+    wFree1.S0.reg .rsp = some (.ptr 0 8) ∧ wFree1.S0.mem = [] ∧ keepsAll wFree1.S0 [.rbx] = true := by
+  decide +kernel
+
+/-- The result written, `free(high)`. -/
+public theorem free2Facts : ∀ S' ∈ [wFree2.S0, wFree2.S1],
+    S'.mem.drop (S'.mem.length - 3) = [⟨2, 16, 8, .reg .rbx⟩, ⟨2, 8, 8, .vreg .mm3 1⟩, ⟨2, 0, 8, .vreg .mm3 0⟩] ∧
+    (∀ w ∈ S'.mem, (w.r = 0 ∧ w.off + w.n ≤ 8) ∨ w.r = 2) := by
+  decide +kernel
+
+public theorem free2Call : wFree2.S1.reg .rdi = some (.load 0 112 8) ∧ wFree2.S1.reg .rsp = some (.ptr 0 0) ∧
+    wFree2.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨2, 16, 8, .reg .rbx⟩, ⟨2, 8, 8, .vreg .mm3 1⟩,
+      ⟨2, 0, 8, .vreg .mm3 0⟩] := by
+  decide +kernel
+
+public theorem free2bFacts : wFree2b.S0.reg .rsp = some (.ptr 0 8) ∧ wFree2b.S0.mem = [] := by
+  decide +kernel
+
+/-- `free(low)`. -/
+public theorem free3Facts : wFree3.S1.reg .rdi = some (.load 0 168 8) ∧ wFree3.S1.reg .rsp = some (.ptr 0 0) ∧
+    wFree3.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by
+  decide +kernel
+
+/-- The pops and `ret`. -/
+public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 256 8) ∧
+    wExit.S0.reg .r12 = some (.load 0 264 8) ∧ wExit.S0.reg .r13 = some (.load 0 272 8) ∧
+    wExit.S0.reg .r14 = some (.load 0 280 8) ∧ wExit.S0.reg .r15 = some (.load 0 288 8) ∧
+    wExit.S0.reg .rbp = some (.load 0 296 8) ∧ wExit.S0.reg .rsp = some (.ptr 0 312) ∧
+    wExit.S0.mem = [] := by
   decide +kernel
 
 sym_walk wStop58 := run code (jumpTable code) [] 58 stopS

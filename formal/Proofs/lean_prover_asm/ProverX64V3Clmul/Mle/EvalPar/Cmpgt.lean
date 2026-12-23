@@ -35,7 +35,7 @@ def cmpgtAt (code : List Directive) (i : Nat) (S : SState) : Option SState :=
 
 end
 
-section
+public section
 variable [Kraken.Labels] {env : Env}
 
 theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
@@ -66,7 +66,7 @@ theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
 
 end
 
-section
+public section
 variable [Host] {env : Env} {code : List Directive} {k : Nat}
 
 /-- **A walk stuck at a `VPCMPGTQ` against zero goes on**: the machine at directive `i`, in a

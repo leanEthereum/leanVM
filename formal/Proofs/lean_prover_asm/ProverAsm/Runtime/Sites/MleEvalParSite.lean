@@ -133,13 +133,13 @@ end MleLayout
 what the rows' values read, every row has its `high` entry, and a row of the table is the `8·W8`
 words that `low`'s weights cover. -/
 structure MleOk (y : MleLayout) : Prop where
-  slots_lt : y.slots.toNat + 128 * y.T < 2 ^ 64
+  slots_lt : y.slots.toNat + 128 * y.T ≤ 2 ^ 64
   apart : ∀ p, y.Slots p → ¬ y.Reads p
   rows_le : y.rows ≤ y.H
   lv_eq : 2 ^ y.lv = 8 * y.W8
-  hp_lt : y.hp.toNat + 24 * y.H < 2 ^ 64
-  wp_lt : y.wp.toNat + 192 * y.W8 < 2 ^ 64
-  tp_lt : y.tp.toNat + 8 * y.tl < 2 ^ 64
+  hp_lt : y.hp.toNat + 24 * y.H ≤ 2 ^ 64
+  wp_lt : y.wp.toNat + 192 * y.W8 ≤ 2 ^ 64
+  tp_lt : y.tp.toNat + 8 * y.tl ≤ 2 ^ 64
 
 /-- The job's invariant: the environment's words and the byte `low_vars`, the layout's conditions,
 the slots and the tables mapped, the constant in place and 16-aligned, the `tls_index` of `WORKER_ID`

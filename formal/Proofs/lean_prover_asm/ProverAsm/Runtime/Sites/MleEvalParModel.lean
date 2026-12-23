@@ -16,9 +16,10 @@ eight words each, `192` bytes apart) and row `i` the `2^lv = 8·W8` words of the
 (`FieldE.mul`, `FieldE.dotBaseYmm`). It reads only `high`, `low` and the table (`mleEv_local`).
 
 With the tables holding the model's `high` (`eqTableM` of the point's last coordinates), `low`
-(`packedEq` of its first `lv`) and the table's `F64`s, the slots' combine stores the model's
-`mle_eval_par` (`mle_site_model`), which is the multilinear extension `mleK` of the table, padded
-with zeros, at the point (`mle_site_mleK`).
+(`packedEq` of its first `lv`) and the table's `F64`s, the XOR of the rows' values stores the
+model's `mle_eval_par` (`mle_fold_model`), which is the multilinear extension `mleK` of the table,
+padded with zeros, at the point (`mle_fold_mleK`); so does the slots' combine after the dispatch
+(`mle_site_model`, `mle_site_mleK`).
 -/
 
 namespace ProverAsm.Runtime
@@ -52,7 +53,7 @@ def mleEv (y : MleLayout) (d : DataMem) (i : Nat) : BitVec 192 :=
     (FieldE.dotBaseYmm (weightsAt d y.wp y.W8) (rowChunks y d i)).reduce)
 
 /-- A byte `j` past offset `off` of a region that does not wrap around lies in it. -/
-theorem inRange_off {a : BitVec 64} {len off j : Nat} (ha : a.toNat + len < 2 ^ 64)
+theorem inRange_off {a : BitVec 64} {len off j : Nat} (ha : a.toNat + len ≤ 2 ^ 64)
     (h : off + j < len) : InRange a len (a + BitVec.ofNat 64 off + BitVec.ofNat 64 j) := by
   simp only [InRange]
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel,
@@ -60,7 +61,7 @@ theorem inRange_off {a : BitVec 64} {len off j : Nat} (ha : a.toNat + len < 2 ^ 
   exact h
 
 theorem word64_congr {d d' : DataMem} {a : BitVec 64} {len off : Nat}
-    (ha : a.toNat + len < 2 ^ 64) (h : off + 8 ≤ len)
+    (ha : a.toNat + len ≤ 2 ^ 64) (h : off + 8 ≤ len)
     (hd : ∀ q, InRange a len q → d.get? q = d'.get? q) :
     word64 d (a + BitVec.ofNat 64 off) = word64 d' (a + BitVec.ofNat 64 off) := by
   rw [word64, word64, wordOf_congr fun j hj ↦ hd _ (inRange_off ha (by omega))]
@@ -122,10 +123,56 @@ theorem decE_foldl_xor (v : Nat → BitVec 192) (l : List Nat) (a : BitVec 192) 
 
 /-! ## The model -/
 
-/-- **The slots combine to the model's value**: with `high` the model's `eq` table of the point's
+/-- **The rows' values fold to the model's value**: with `high` the model's `eq` table of the point's
 coordinates past `lv` (as stored elements), `low` its packed `eq` table of the first `lv`, and the
-table's words its `F64`s, the slots' combine after the dispatch (from empty slots) stores
-`mle_eval_par`'s model on a table above the serial threshold. -/
+table's words its `F64`s, the XOR of every row's value (`mleEv`, read from `d`) stores
+`mle_eval_par`'s model on a table above the serial threshold; so does any value `v` equal to it. -/
+theorem mle_fold_model {threads : Nat} {table : Array K} {point : List E} {y : MleLayout}
+    {d : DataMem} {v : BitVec 192} (hok : MleOk y)
+    (hv : v = fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (mleEv y d)))
+    (hsmall : ¬ (table.size = 2 ^ point.length ∧ table.size < parThreshold))
+    (hz : table.size ≠ 0) (hlv : y.lv = min point.length mleLowVars) (htl : y.tl = table.size)
+    (hhigh : ∀ k < y.H, word192 d (y.hp + BitVec.ofNat 64 (24 * k)) =
+      encE ((eqTableM threads (point.drop y.lv)).getD k 0))
+    (hlow : weightsAt d y.wp y.W8 = packedEq threads (point.take y.lv))
+    (htable : ∀ k < y.tl, word64 d (y.tp + BitVec.ofNat 64 (8 * k)) =
+      (table.getD k 0).lane.toBitVec) :
+    decE v = mleEvalPar threads table point := by
+  rw [hv, mleEvalPar, ite_eq_right hsmall, ite_eq_right hz]
+  simp only [mapReduce, forRange, ← hlv, ← htl]
+  rw [fold, List.foldl_map, decE_foldl_xor _ _ 0, decE_zero]
+  refine List.foldl_ext _ _ _ fun acc i hi ↦ ?_
+  rw [List.mem_range] at hi
+  congr 1
+  have hlen : (packedEq threads (point.take y.lv)).length = y.W8 := by
+    rw [← hlow, weightsAt, List.length_map, List.length_range]
+  have hrow : rowChunks y d i = (List.range y.W8).map fun c q ↦
+      (table.getD (i * 2 ^ y.lv + (8 * c + q.val)) 0).lane.toBitVec := by
+    refine List.map_congr_left fun c hc ↦ funext fun q ↦ ?_
+    rw [List.mem_range] at hc
+    rw [htable _ (row_lt hok hi hc q.isLt), Nat.add_assoc]
+  rw [mleEv, decE, F192.ofBV_toBV, FieldE.toE_mul, hhigh _ (lt_of_lt_of_le hi hok.rows_le),
+    toE_ofBV_encE, mulE_eq, dotBase, hlow, hlen, hrow]
+
+/-- **The rows' values fold to the multilinear extension** of the table, padded with zeros to
+`2^|point|` entries, at the point, when the table's rows are whole (`mleEvalPar_eq`). -/
+theorem mle_fold_mleK {threads : Nat} {table : Array K} {point : List E} {y : MleLayout}
+    {d : DataMem} {v : BitVec 192} (hok : MleOk y)
+    (hv : v = fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (mleEv y d)))
+    (hsmall : ¬ (table.size = 2 ^ point.length ∧ table.size < parThreshold))
+    (hz : table.size ≠ 0) (hlv : y.lv = min point.length mleLowVars) (htl : y.tl = table.size)
+    (hle : table.size ≤ 2 ^ point.length) (hdiv : 2 ^ y.lv ∣ table.size)
+    (hhigh : ∀ k < y.H, word192 d (y.hp + BitVec.ofNat 64 (24 * k)) =
+      encE ((eqTableM threads (point.drop y.lv)).getD k 0))
+    (hlow : weightsAt d y.wp y.W8 = packedEq threads (point.take y.lv))
+    (htable : ∀ k < y.tl, word64 d (y.tp + BitVec.ofNat 64 (8 * k)) =
+      (table.getD k 0).lane.toBitVec) :
+    decE v = mleK (padTable table point.length) point := by
+  rw [mle_fold_model hok hv hsmall hz hlv htl hhigh hlow htable,
+    mleEvalPar_eq _ _ _ hle (.inr (.inr (hlv ▸ hdiv)))]
+
+/-- **The slots combine to the model's value** after the dispatch, from empty slots
+(`mle_fold_model`). -/
 theorem mle_site_model {threads : Nat} {table : Array K} {point : List E} {y : MleLayout}
     {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hok : MleOk y) (h : MlePost (mleEv y) y S σ lines m m')
@@ -139,25 +186,11 @@ theorem mle_site_model {threads : Nat} {table : Array K} {point : List E} {y : M
     (htable : ∀ k < y.tl, word64 m.dmem (y.tp + BitVec.ofNat 64 (8 * k)) =
       (table.getD k 0).lane.toBitVec) :
     decE (combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem)) =
-      mleEvalPar threads table point := by
-  rw [mle_site_empty h hf hempty, mleEvalPar, ite_eq_right hsmall, ite_eq_right hz]
-  simp only [mapReduce, forRange, ← hlv, ← htl]
-  rw [fold, List.foldl_map, decE_foldl_xor _ _ 0, decE_zero]
-  refine List.foldl_ext _ _ _ fun acc i hi ↦ ?_
-  rw [List.mem_range] at hi
-  congr 1
-  have hlen : (packedEq threads (point.take y.lv)).length = y.W8 := by
-    rw [← hlow, weightsAt, List.length_map, List.length_range]
-  have hrow : rowChunks y m.dmem i = (List.range y.W8).map fun c q ↦
-      (table.getD (i * 2 ^ y.lv + (8 * c + q.val)) 0).lane.toBitVec := by
-    refine List.map_congr_left fun c hc ↦ funext fun q ↦ ?_
-    rw [List.mem_range] at hc
-    rw [htable _ (row_lt hok hi hc q.isLt), Nat.add_assoc]
-  rw [mleEv, decE, F192.ofBV_toBV, FieldE.toE_mul, hhigh _ (lt_of_lt_of_le hi hok.rows_le),
-    toE_ofBV_encE, mulE_eq, dotBase, hlow, hlen, hrow]
+      mleEvalPar threads table point :=
+  mle_fold_model hok (mle_site_empty h hf hempty) hsmall hz hlv htl hhigh hlow htable
 
 /-- **The slots combine to the multilinear extension** of the table, padded with zeros to
-`2^|point|` entries, at the point, when the table's rows are whole (`mleEvalPar_eq`). -/
+`2^|point|` entries, at the point, when the table's rows are whole (`mle_fold_mleK`). -/
 theorem mle_site_mleK {threads : Nat} {table : Array K} {point : List E} {y : MleLayout}
     {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hok : MleOk y) (h : MlePost (mleEv y) y S σ lines m m')
@@ -172,9 +205,8 @@ theorem mle_site_mleK {threads : Nat} {table : Array K} {point : List E} {y : Ml
     (htable : ∀ k < y.tl, word64 m.dmem (y.tp + BitVec.ofNat 64 (8 * k)) =
       (table.getD k 0).lane.toBitVec) :
     decE (combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem)) =
-      mleK (padTable table point.length) point := by
-  rw [mle_site_model hok h hf hempty hsmall hz hlv htl hhigh hlow htable,
-    mleEvalPar_eq _ _ _ hle (.inr (.inr (hlv ▸ hdiv)))]
+      mleK (padTable table point.length) point :=
+  mle_fold_mleK hok (mle_site_empty h hf hempty) hsmall hz hlv htl hle hdiv hhigh hlow htable
 
 end
 
