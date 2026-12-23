@@ -25,7 +25,8 @@ set_option Elab.async false
 /-- At the next run: no front, R13 the position, a half of four scalars. -/
 def QN (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ k0 j, QH n id values r base m0 k0 j 2 g d ∧ flag (g 34) = 2 ∧ g 35 = g 37 ∧ (g 48).toNat = 4
+  ∃ k0 j, QH n id values r base m0 k0 j 2 g d ∧ flag (g 34) = 2 ∧ g 35 = g 37 ∧ (g 48).toNat = 4 ∧
+    (g 38).toNat ≠ 2
 
 /-- At a row's fold: a front with a row left, a half of four scalars. -/
 def QR (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat) (m0 : MachineData)
@@ -68,14 +69,15 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   have h18r := edgeOk2_low eH8r
   -- to the next run, the front dropped
   have toN : ∀ st' : MachineState, Match (h8.envAt k g st.data) wH8.S0 st'.data → st'.pc = Host.addrOf (k + n22.i) →
-      (flag (g 34) = 2 ∨ (g 36).toNat ≤ (g 35).toNat) →
+      (flag (g 34) = 2 ∨ (g 36).toNat ≤ (g 35).toNat) → (g 38).toNat ≠ 2 →
       ∃ g', At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' :=
-    fun st' hm hpc hfr => by
+    fun st' hm hpc hfr h38 => by
     let env := h8.envAt k g st.data
     obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σH8n) (env := env) rfl h18n hk1
+    have hkeep38 : gOf σH8n env 38 = g 38 := gOf_keep rfl
     refine ⟨_, lstep hI hS hA rfl rfl rfl rfl hm hpc (A := h8) (B := n22) (σ := σH8n) (p := 12)
       (Q' := QN n identity values r base m0) eH8n hk1 (fresh2_none (by decide)) (fun _ => al0_ok rfl h27)
-      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_, ?_, rfl, half4 hq⟩⟩
+      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_, ?_, rfl, half4 hq, by rw [hkeep38]; exact h38⟩⟩
     · have hkeep : ∀ i ∈ sG ++ [36, 37, 38, 39, 40, 41, 42], gOf σH8n env i = g i := gOf_keepAll rfl (by decide)
       obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf hk
       exact hq.keep (fun i hi => hkeep i (by simp [hi])) hd hs
@@ -86,9 +88,11 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no front: the next run
+    have c1 := hc.1
     have c2 := hc.2.1
     simp only [SBool.eval, Sym.eval, hv, e8, decide_eq_true_eq] at c2
-    exact .done _ ((toN st' hm hpc (.inl c2)).imp fun _ => .inl)
+    simp only [SBool.eval, Sym.eval, hv, eq64, b2, Bool.not_eq_true', decide_eq_false_iff_not] at c1
+    exact .done _ ((toN st' hm hpc (.inl c2) c1).imp fun _ => .inl)
   · -- no front, the iterator done
     have c1 := hc.1
     have c2 := hc.2.1
@@ -130,9 +134,11 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     simp only [SBool.eval, Sym.eval, hv, ult64, decide_eq_false_iff_not, Nat.not_lt] at c2
     exact (hq.not_done (.inr c2) c1).elim
   · -- the front used up: the next run
+    have c1 := hc.1
     have c2 := hc.2.1
+    simp only [SBool.eval, Sym.eval, hv, eq64, b2, decide_eq_false_iff_not] at c1
     simp only [SBool.eval, Sym.eval, hv, ult64, decide_eq_false_iff_not, Nat.not_lt] at c2
-    exact .done _ ((toN st' hm hpc (.inr c2)).imp fun _ => .inl)
+    exact .done _ ((toN st' hm hpc (.inr c2) c1).imp fun _ => .inl)
 
 end
 
