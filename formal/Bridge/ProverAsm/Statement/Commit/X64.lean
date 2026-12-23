@@ -599,8 +599,10 @@ what a call on the block from `first`, handed the rows `xs`, needs of memory bey
 blocks' calls keep (the Merkle builder: the block's own finished rows, and memory representing the dispatch's
 progress, other claims possibly mid-block, this block not begun). It restricts the calls the contract covers
 to the ones the dispatch makes, which the pool's readiness (`claimReady`, kept by the other claims' steps) and
-the window's (`SinkJob.Ready`) carry, each handed its block's rows: the sink is still specified on every call
-it gets. -/
+the window's (`SinkJob.Ready`) carry. The sink is still specified on every call it gets only because the
+dispatch hands each block exactly its finished rows `blockRows` (the transform's calls, `TransformSpec`) and
+`claimReady` states `Pre` of exactly those rows: a `Pre` that pins `xs` to other rows would leave the real calls
+unspecified. -/
 structure SinkJob where
   Inv : DataMem → Prop
   Done : DataMem → Nat → Prop
