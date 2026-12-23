@@ -73,19 +73,24 @@ structure DispCode (code : List Directive) (K : DispSite) where
   pR : Reg64
   lim : Reg64
   kr : List Reg64
+  /-- The register that holds `CLOSED` (`2^63`) for the join's `entry | CLOSED`. -/
+  cR : Reg64 := .rdx
+  /-- `cR` is set in the lock's walk and kept through the wake loop, `drain`'s call and
+  `entry`'s read (else `entry`'s read sets it, or the join writes the literal). -/
+  cSet : Bool := false
   wake0 : Nat
   lvL : List Leaf
   wL : run code jt cuts H.pool (lockS K.fsz) = some lvL
-  okL : leavesOk (lockGood K rs pR lim kr wake0) lockBad lvL = true
+  okL : leavesOk (lockGood K rs pR lim kr wake0 cR cSet) lockBad lvL = true
   R : WakeRegs
   Wk : DispWake code R
   lvS : List Leaf
   wS : run code jt cuts wake0 (wake0S pR) = some lvS
-  okS : setupOk R pR lim kr Wk.sysR Wk.head lvS = true
-  okKr : krOk R pR kr = true
+  okS : setupOk R pR lim (krW kr cR cSet) Wk.sysR Wk.head lvS = true
+  okKr : krOk R pR (krW kr cR cSet) = true
   lvC : List Leaf
   wC : run code jt cuts Wk.done (callS K.fsz) = some lvC
-  okC : callOk pR kr K.back lvC = true
+  okC : callOk pR (krW kr cR cSet) K.back lvC = true
   cl : Nat
   un : Nat
   lockO : Nat
@@ -94,10 +99,10 @@ structure DispCode (code : List Directive) (K : DispSite) where
   lk : Bool := true
   lvJ : List Leaf
   wJ : run code jt cuts K.back (joinS pR) = some lvJ
-  okJ : j0Ok pR kr cl lvJ = true
+  okJ : j0Ok pR kr cl cR cSet lvJ = true
   lvCl : List Leaf
   wCl : run code jt cuts cl (joinS pR) = some lvCl
-  okCl : leavesOk (closeGood pR kr un) closeBad lvCl = true
+  okCl : leavesOk (closeGood pR kr un cR) (closeBad cR) lvCl = true
   lvU : List Leaf
   wU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU
   okU : leavesOk (unlockGood K kr) unlockBad lvU = true
@@ -109,6 +114,8 @@ structure DispCode (code : List Directive) (K : DispSite) where
   okIt : itOk K kr = true
   okLo : (!lk || decide ((lockO, 8, DVal.lock) ∈ K.slots)) = true
   okCs : (pR :: kr).all (fun r ↦ calleeSaved r) = true
+  /-- With `cSet`, `cR` is callee-saved and no register the head's walk names. -/
+  okCR2 : (!cSet || calleeSaved cR && rs.all fun q ↦ decide (q.1 ≠ cR)) = true := by decide
 
 /-- **A site's inline path and clear**, with their checks: the inline path (`inlS` from
 `K.inl`), the clear from the trampoline's return (`K.tback`) and from the clear (`K.clear`), the
@@ -156,7 +163,8 @@ stack for the claims, the site's precondition `PreD` from `AtDrain`) and the tra
 bytes, `PreI` from `AtTramp`), each in `DispPost`'s shape with the output's bytes `Bf` (none of the
 call's stack or the dispatch's shared bytes at the head) and the site's facts `Val`, the machine
 reaches a stop entry or the dispatch's end. With no task the call does not run: `Val` must then
-hold of the head's memory. -/
+hold of the head's memory. A caller whose trampoline's contract asks that the job's heap blocks lie
+off the trampoline's stack (`HeapOffStack`) discharges it with `tramp_scratchRet`. -/
 def DispSpecK {code : List Directive} {K : DispSite} (D : DispCode code K)
     (_I : InlCode code K D.rs) (k : Nat) (c : DispCtx) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
@@ -225,18 +233,33 @@ theorem DispWake.step {R : WakeRegs} (Wk : DispWake code R) (hp : Placed code k)
   | got Wc => exact wake_stepG hp hh hT hsl Wc hw hok hkr hSw hwake h
   | viaReg Wc => exact wake_stepR hp hh hT hsl Wc hw hok hkr hSw hwake h
 
-/-- **From `POOL`'s test to `drain`'s entry.** -/
+/-- **From `POOL`'s test to `drain`'s entry**, with `D.cSet` `CLOSED` in `D.cR`. -/
 theorem pool_drain (D : DispCode code K) (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : AtPool D.H k c n sh.data st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
-      reg st'.data D.pR = c.X.p) st := by
+      reg st'.data D.pR = c.X.p ∧
+      (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
+  have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet r.1 =
+      r.2.eval (K.headEnv c sh.data) := fun r hr ↦ by
+    have hc : ¬ (D.cSet && decide (r.1 = D.cR)) = true := fun hc ↦ by
+      have h2 := D.okCR2
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      simp only [hc.1, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true,
+        decide_eq_true_eq] at h2
+      exact h2.2 r hr hc.2
+    unfold lockV
+    rw [Bool.eq_false_iff.mpr hc, Bool.cond_false]
+    exact h.regs r hr
   refine Eventually.bind (lock_step hp hh D.wL D.okL D.okN D.okSl h) fun s1 h1 ↦ ?_
   refine Eventually.bind (D.Wk.step hp hh h.T2 D.okSl D.wS D.okS D.okKr hSw hwake h1)
     fun s2 h2 ↦ ?_
-  exact (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC D.okCR hSd
-    (v := fun r ↦ reg st.data r) h.regs h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1⟩
+  refine (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC (callRegsOk_krW D.okCR) hSd
+    hv h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1, fun hs ↦ ?_⟩
+  refine (h3.2.2 D.cR (by simp [krW, hs])).trans ?_
+  unfold lockV
+  rw [show (D.cSet && decide (D.cR = D.cR)) = true by simp [hs], Bool.cond_true]
 
 /-- **The pool between two dispatches** in memory that agrees with the head's on the pool's memory
 and the statics. -/
@@ -288,6 +311,33 @@ theorem stackOk_of (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base +
   rw [e2]
   omega
 
+omit [Host] in
+/-- **A callee's stack at a call from region `0`'s `8`** (the trampoline's and `drain`'s entries,
+`AtTramp.rsp`, `AtDrain.rsp`): its `S` bytes below RSP and the return address lie in the call's
+stack (`DispSite.Stk`) when `S + 8 ≤ c.S`. -/
+theorem scratchRet_stk (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64)
+    {S : Nat} (hS : S + 8 ≤ c.S) {q : BitVec 64} (hq : scratchRet m S q) : K.Stk c q := by
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
+  have e1 : (c.base + 8#64 - BitVec.ofNat 64 S).toNat = c.base.toNat + 8 - S := by
+    rw [BitVec.toNat_sub_of_le (by
+        rw [BitVec.le_def, hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  unfold scratchRet at hq
+  rw [hr, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hq
+  rw [hf.stk_iff]
+  omega
+
+omit [Host] in
+/-- **The trampoline's stack lies in its caller's claim** (for `HeapOffStack` at the trampoline's
+call, `H` unchanged): at the trampoline's entry (RSP region `0`'s `8`), its `Si` bytes and return
+address are inside any stack `X` that holds the call's stack (`DispSite.Stk`), as the claim's
+`scratchRet m0 S` does when the dispatch's frame and callees' stack lie in the claim's stack. -/
+theorem tramp_scratchRet (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64)
+    {Si : Nat} (hSi : Si + 8 ≤ c.S) {X : BitVec 64 → Prop} (hX : ∀ q, K.Stk c q → X q)
+    {q : BitVec 64} (hq : scratchRet m Si q) : X q :=
+  hX q (scratchRet_stk hf hr hSi hq)
+
 /-- The frame's word at `itO` holds `IN_TASK`'s address where it does from the head on (`itH`),
 from the head's slots and the head's frame words off the slots. -/
 theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itH K = true)
@@ -321,7 +371,8 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m'))
     (hpre : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data) {md : MachineState}
-    (hd : AtDrain K k c n Sd sh.data md) (hpR : reg md.data D.pR = c.X.p) :
+    (hd : AtDrain K k c n Sd sh.data md) (hpR : reg md.data D.pR = c.X.p)
+    (hcR : D.cSet = true → reg md.data D.cR = BitVec.ofNat 64 9223372036854775808) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') md := by
   have hI := hh.inv
@@ -343,7 +394,10 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k)
   rw [hrdi] at hso
   refine Eventually.bind (join_step hp hh hT D.okSl D.okIt
     (fun hl ↦ by simpa [hl] using D.okLo) D.okCs D.wJ
-    D.okJ D.wCl D.okCl D.wU D.okU hSd hd hpR hBf hpc hrsp hsv hdf hso) fun st' h' ↦
+    D.okJ D.wCl D.okCl D.wU D.okU hSd hd hpR hcR (fun hs ↦ by
+      have h2 := D.okCR2
+      simp only [hs, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h2
+      exact h2.1) hBf hpc hrsp hsv hdf hso) fun st' h' ↦
       .done _ (.inr ⟨σ', lines', ?_⟩)
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := h'
   have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
@@ -550,7 +604,7 @@ theorem disp_specK (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c 
   rcases h1 with hi | hpl
   · exact inl_done D I hp hh hBf hSi htr hpreI hempty hi
   · exact Eventually.bind (pool_drain D hp hh hSd hSw hwake hpl) fun s2 h2 ↦
-      pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2
+      pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2
 
 /-- **A dispatch's pool path.** -/
 theorem disp_spec_poolK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw : Nat)
@@ -564,7 +618,7 @@ theorem disp_spec_poolK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw :
   rcases h1 with hi | hpl
   · exact .done _ (.inr (.inr hi))
   · exact Eventually.bind (pool_drain D hp hh hSd hSw hwake hpl) fun s2 h2 ↦
-      (pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2).mono fun _ h ↦
+      (pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2).mono fun _ h ↦
         h.elim .inl fun h' ↦ .inr (.inl h')
 
 end
@@ -572,5 +626,6 @@ end
 #guard_axioms pub_specK
 #guard_axioms disp_specK
 #guard_axioms disp_spec_poolK
+#guard_axioms tramp_scratchRet
 
 end ProverX64V3Clmul.DispKit
