@@ -44,7 +44,7 @@ def cuts : List Nat := [69, 105, 147, 162, 168, 174, 180, 186, 193, 213, 216, 25
 
 /-- The label regions: `TABLES`, the zero cell, the spill table. -/
 def labs : List (Label × Nat) :=
-  [(ProverAsm.Statement.Build.X64.gPowTablesLabel, 5), (".Lanon.fa7bb112913a791c48da4d7d7df50f96.178", 8),
+  [(ProverAsm.Statement.Build.X64.gPowTablesLabel, 5), (ProverAsm.Statement.Build.X64.unwrittenCellLabel, 8),
     (".LCPI426_0", 9)]
 
 /-- The frame and `TABLES`, the ranges a cut's walks may write. -/
