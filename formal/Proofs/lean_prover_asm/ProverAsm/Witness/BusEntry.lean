@@ -809,12 +809,12 @@ theorem coordsAt_of {d : DataMem} : ∀ (cs : List Coord) {p : BitVec 64}, (∀ 
 
 /-- A `Block`'s 40 bytes, its coordinates in memory, are the `Block`. -/
 theorem blockAt_of {d : DataMem} {a ptr : BitVec 64} {b : Block} (h : HoldsAt d a (blkBytes ptr b))
-    (hok : HdrOk b.coords.length ptr b.coords.length) (hc : CoordsAt d ptr b.coords) (hk : b.kappa < 2 ^ 64)
-    (hr : b.rows < 2 ^ 64) : BlockAt d a b := by
+    (hok : HdrOk b.coords.length ptr b.coords.length) (hw : NoWrap ptr (32 * b.coords.length))
+    (hc : CoordsAt d ptr b.coords) (hk : b.kappa < 2 ^ 64) (hr : b.rows < 2 ^ 64) : BlockAt d a b := by
   obtain ⟨h12, g3⟩ := holdsAt_append h
   obtain ⟨g1, g2⟩ := holdsAt_append h12
   simp only [List.length_append, length_hdr, length_w, Nat.reduceAdd] at g2 g3
-  exact ⟨⟨ptr, (vecAt_of g1 hok).1, hc⟩, ⟨hk, g2⟩, ⟨hr, g3⟩⟩
+  exact ⟨⟨ptr, (vecAt_of g1 hok).1, hw, hc⟩, ⟨hk, g2⟩, ⟨hr, g3⟩⟩
 
 theorem holdM (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := holdM' e he
 
@@ -863,22 +863,22 @@ theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
   refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-  · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide)
+  · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide) (noWrap_of (by decide))
       (coordsAt_of _ (by decide) (hI 6 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pushB 1) (hI 1 (by decide)) (by decide)
+  · exact blockAt_of (b := pushB 1) (hI 1 (by decide)) (by decide) (noWrap_of (by decide))
       (coordsAt_of _ (by decide) (hI 7 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pushB 2) (hI 2 (by decide)) (by decide)
+  · exact blockAt_of (b := pushB 2) (hI 2 (by decide)) (by decide) (noWrap_of (by decide))
       (coordsAt_of _ (by decide) (hI 8 (by decide))) (by decide) (by decide)
 
 theorem pullBlocksAt : BlocksAt d pullA (sidesOf Lb).2.1 := by
   refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-  · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide)
+  · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide) (noWrap_of (by decide))
       (coordsAt_of _ (by decide) (hI 9 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pullB 1) (hI 4 (by decide)) (by decide)
+  · exact blockAt_of (b := pullB 1) (hI 4 (by decide)) (by decide) (noWrap_of (by decide))
       (coordsAt_of _ (by decide) (hI 10 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pullB 2) (hI 5 (by decide)) (by decide)
+  · exact blockAt_of (b := pullB 2) (hI 5 (by decide)) (by decide) (noWrap_of (by decide))
       (coordsAt_of _ (by decide) (hI 11 (by decide))) (by decide) (by decide)
 
 theorem colsAtB : ColsAt d colsSl colBufsB (List.replicate 5 []) := by

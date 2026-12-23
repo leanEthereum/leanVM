@@ -143,7 +143,7 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     cases h1
   -- the coordinates, in every memory that keeps the inputs
   have hcs : ∀ d, InputsKept a m0 d → CoordsAt d (g 91) blk.coords := fun d hd => by
-    obtain ⟨⟨q, ⟨-, -, q8, -⟩, hc⟩, -⟩ := (side_blocks h hs hd).2 b hb
+    obtain ⟨⟨q, ⟨-, -, q8, -⟩, -, hc⟩, -⟩ := (side_blocks h hs hd).2 b hb
     have hq8 : UsizeAt st.data.dmem (off (off (sideBlocks m0 s).1 (40 * b)) 8) q.toNat :=
       UsizeAt.of_eq q8 fun i hi => by
         have hi' := block_inputs h hs hb (i := 8 + i) (by omega)

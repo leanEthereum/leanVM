@@ -73,10 +73,10 @@ def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
 
 end
 
-/-- **The `Block` at `a`** is `b`. -/
+/-- **The `Block` at `a`** is `b`, its coordinates' `32 · len` bytes not wrapping. -/
 def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
-  (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
-    UsizeAt d (off a 32) b.rows
+  (∃ p, VecAt d a p b.coords.length ∧ NoWrap p (32 * b.coords.length) ∧ CoordsAt d p b.coords) ∧
+    UsizeAt d (off a 24) b.kappa ∧ UsizeAt d (off a 32) b.rows
 
 /-- The `Block`s `bs` from `p`, 40 bytes each, not wrapping. -/
 def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
