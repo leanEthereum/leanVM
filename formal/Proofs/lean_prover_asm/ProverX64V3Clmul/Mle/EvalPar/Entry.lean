@@ -104,7 +104,7 @@ theorem mleValue_eq_padTable (table : List K) (point : List E) :
 theorem shl_one_toNat {x : BitVec 64} (hx : x.toNat < 64) :
     (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) x).toNat = 2 ^ x.toNat := by
   have h : ∀ n < 64, (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n)).toNat = 2 ^ n := by
-    heavy_decide
+    decide +kernel
   have hx' : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   rw [hx']
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

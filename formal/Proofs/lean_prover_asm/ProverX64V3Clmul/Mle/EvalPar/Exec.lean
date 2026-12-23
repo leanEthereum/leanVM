@@ -179,17 +179,17 @@ def lvS : Sym := .ite (.cmp .ult .W64 (.reg .r8) (.lit 10)) (.reg .r8) (.lit 10)
 
 theorem entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S2.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S3.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem entry_ret : wEntry.S1.reg .rsp = some (.ptr 0 312) ∧ keeps entryS wEntry.S1 = true ∧
     (∀ w ∈ wEntry.S1.mem, (w.r = 0 ∧ w.off + w.n ≤ 304) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
     ∀ t < 24, findWrite 1 t wEntry.S1.mem = some (.lit 0, t % 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem entry_out : wEntry.S5.reg .rsp = some (.ptr 0 304) ∧ wEntry.S5.reg .rdi = some (.ptr 1 0) ∧
     keepsAll wEntry.S5 [.rbx, .rbp, .r12, .r13, .r14, .r15, .rsi, .rdx, .rcx, .r8] = true ∧
     ∀ w ∈ wEntry.S5.mem, w.r = 0 ∧ w.off + w.n ≤ 304 := by
-  heavy_decide
+  decide +kernel
 
 theorem entry_packed : wEntry.S4.reg .rsp = some (.ptr 0 0) ∧ wEntry.S4.reg .rdi = some (.ptr 0 160) ∧
     wEntry.S4.reg .rsi = some (.reg .rcx) ∧ wEntry.S4.reg .rdx = some lvS ∧
@@ -199,7 +199,7 @@ theorem entry_packed : wEntry.S4.reg .rsp = some (.ptr 0 0) ∧ wEntry.S4.reg .r
     (∀ t < 8, findWrite 0 (40 + t) wEntry.S4.mem = some (.reg .rcx, t)) ∧
     (∀ t < 8, findWrite 0 (72 + t) wEntry.S4.mem = some (lvS, t)) ∧
     ∀ j < 6, ∀ t < 8, findWrite 0 (256 + 8 * j + t) wEntry.S4.mem = some (.reg (pushedAt j), t) := by
-  heavy_decide
+  decide +kernel
 
 end
 
@@ -236,6 +236,38 @@ sym_walk wFree1 := run code (jumpTable code) cuts 453 free1S
 sym_walk wFree2 := run code (jumpTable code) cuts 454 freeS
 sym_walk wFree3 := run code (jumpTable code) cuts 463 free2S
 sym_walk wExit := run code (jumpTable code) cuts 467 frS
+
+/-! ## The walks' facts -/
+
+@[expose] public section
+
+/-- `n - low_vars`, the high coordinates' count, as the walk computes it (`r14 - [F + 64]`). -/
+def nHiS : Sym := .bin .sub .W64 (.reg .r14) (.load 0 72 8)
+
+/-- `(n - low_vars) & 63`. -/
+def shS : Sym := .bin .and .W32 (.un .trunc .W32 nHiS) (.lit 63)
+
+end
+
+/-- `high`'s `malloc(24 · 2^(n - low_vars))`, the result saved at `F + 144`. -/
+public theorem highAFacts : wHighA.S1.reg .rdi = some (.bin .shl .W64 (.lit 24) shS) ∧
+    wHighA.S1.reg .rbp = some (.load 0 72 8) ∧ wHighA.S1.reg .r13 = some shS ∧
+    wHighA.S1.reg .r14 = some nHiS ∧ wHighA.S1.reg .rsp = some (.ptr 0 0) ∧
+    keepsAll wHighA.S1 [.rbx, .r12] = true ∧
+    wHighA.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 152, 8, .reg .r15⟩] ∧
+    wHighA.S0.reg .rsp = some (.ptr 0 8) ∧ wHighA.S2.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- `fill_eq_table(point + 24 low_vars, n - low_vars, high, 1 << sh)`. -/
+public theorem highFacts : wHigh.S1.reg .rdi = some (.bin .add .W64 (.load 0 40 8)
+      (.bin .mul .W64 (.bin .add .W64 (.reg .rbp) (.bin .mul .W64 (.reg .rbp) (.lit 2))) (.lit 8))) ∧
+    wHigh.S1.reg .rsi = some (.reg .r14) ∧ wHigh.S1.reg .rdx = some (.reg .rax) ∧
+    wHigh.S1.reg .rcx = some (.bin .shl .W64 (.lit 1) (.reg .r13)) ∧
+    wHigh.S1.reg .rsp = some (.ptr 0 0) ∧ wHigh.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧
+    wHigh.S1.reg .r14 = some (.reg .rax) ∧
+    wHigh.S1.reg .r15 = some (.bin .shl .W64 (.lit 1) (.reg .r13)) ∧
+    keepsAll wHigh.S1 [.rbx, .rbp, .r12, .r13] = true ∧ wHigh.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
 
 sym_walk wStop58 := run code (jumpTable code) [] 58 stopS
 sym_walk wStop124 := run code (jumpTable code) [] 124 stopS
