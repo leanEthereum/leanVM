@@ -292,7 +292,7 @@ def cT : Cut2 where
   regs := saved1 ++ [(.rax, .var 23), (.r13, .var 22)]
   words := inW ++ w1 ++ wJ
   bounds := frameAligned
-  aliases := [(.bin .add .W64 (.var 23) (.label inTaskDtpoffLabel), 4, 0)]
+  aliases := [(.bin .add .W64 (.var 23) (.label ProverAsm.Runtime.inTaskDtpoffLabel), 4, 0)]
   dirty := dirtyB
   labels := labs1
   ro := ro1

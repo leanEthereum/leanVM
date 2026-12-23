@@ -26,7 +26,6 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
-omit [Kraken.Labels] in
 /-- The regions of `buildReads` and `IN_TASK`'s byte are not empty. -/
 theorem read_pos {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) : 0 < r.2 := by
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr

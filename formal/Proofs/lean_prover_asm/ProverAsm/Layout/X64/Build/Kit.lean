@@ -101,6 +101,12 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
+/-- `IN_TASK`'s `tls_index` (`inTaskTlsIndexLabel`), `__tls_get_addr`'s argument. -/
+abbrev tlsIndex : BitVec 64 := addrOf inTaskTlsIndexLabel
+
+/-- `IN_TASK`'s offset in its module's block of thread-local storage (`inTaskDtpoffLabel`). -/
+abbrev dtpoff : BitVec 64 := addrOf inTaskDtpoffLabel
+
 /-- The enclosing frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.frame
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
@@ -319,12 +325,6 @@ end
 
 section
 variable [Kraken.Labels]
-
-/-- `IN_TASK`'s `tls_index` (`inTaskTlsIndexLabel`), `__tls_get_addr`'s argument. -/
-abbrev tlsIndex : BitVec 64 := addrOf inTaskTlsIndexLabel
-
-/-- `IN_TASK`'s offset in its module's block of thread-local storage (`inTaskDtpoffLabel`). -/
-abbrev dtpoff : BitVec 64 := addrOf inTaskDtpoffLabel
 
 /-- The ghosts at the start `m`, `IN_TASK` at `it`: the fixed ones; the bases of the execution (18), the `Blocks`
 (19) and `malloc`'s GOT slot (20); the program's length, the frame word `112` (21); `IN_TASK`'s base (56); the GOT

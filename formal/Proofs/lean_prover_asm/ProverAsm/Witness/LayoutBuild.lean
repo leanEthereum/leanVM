@@ -942,7 +942,6 @@ theorem build_pre :
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
   all_goals try rw [program_sB]
-  all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
   · exact regions_rsB
   · exact frameApart_rsB
