@@ -25,11 +25,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `VALUE_AT`'s label: the value slots' byte offsets `[42, 62]`. -/
-abbrev valueAtLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.287"
-
-/-- `VALUE_AT`'s bytes. -/
+/-- `VALUE_AT`'s entry in `tablesRodata`. -/
 def valueAtRodata : List (Label × List UInt8) := [(valueAtLabel, wordsLE [42, 62])]
+
+theorem valueAtRodata_sub : ∀ t ∈ valueAtRodata, t ∈ tablesRodata := by decide +kernel
 
 /-- The 32-byte tables B reads (`.LCPI1172_3` to `.LCPI1172_21`), each in `tablesRodata`. -/
 def lcpiB : List (Label × List UInt8) := (tablesRodata.drop 3).take 19
