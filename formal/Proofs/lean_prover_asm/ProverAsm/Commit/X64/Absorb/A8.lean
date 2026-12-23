@@ -413,8 +413,14 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
         dsimp only [claimOnceSlot] at h2 ⊢
         rw [hrsiN]
         omega
-      · rw [hcnt, Nat.shiftRight_eq_div_pow]
-        exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
+      · -- the count: `0 < n < 2^63`; its pointer, `absorb`'s frame slot, not null
+        rw [hcnt, Nat.shiftRight_eq_div_pow]
+        refine ⟨Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _),
+          Nat.lt_of_le_of_lt (Nat.div_le_self _ _)
+            (Nat.lt_of_le_of_lt hN62 (Nat.pow_lt_pow_right (by decide) (by decide))), fun h0 => ?_⟩
+        have h0N := congrArg BitVec.toNat h0
+        rw [hrsiN, BitVec.toNat_zero] at h0N
+        omega
     have hinO : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
       intro a ha
       rw [hrdi, inRange_iff (by rw [hq]; omega), hq] at ha
