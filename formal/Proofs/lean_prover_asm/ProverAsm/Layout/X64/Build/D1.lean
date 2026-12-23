@@ -521,9 +521,9 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         (fun i hi => .inl (.inl (.inr (.inr (.inl (inR2 _ (by unfold poolStaticBytes; omega))))))) rfl hi
     · rw [hb11, Nat.zero_add]
       exact kept_word hK hnp (fun i hi => .inl (.inl (.inr (.inr (.inr (.inr (inR _ hi))))))) rfl hi
-    · rw [hb19, Nat.zero_add, hK _ (.inr (.inr (lcpi_rod (inR _ (by omega))))) (hlok.2.1 i (by omega))]
+    · rw [hb19, Nat.zero_add, hK _ (.inr (.inr (.inl (lcpi_rod (inR _ (by omega)))))) (hlok.2.1 i (by omega))]
       exact (hL i (by unfold nibbleReduceBytes; simp; omega)).trans (congrArg some (nib_lo i hi))
-    · rw [hb19, hK _ (.inr (.inr (lcpi_rod (inR _ (show 8 + i < 16 by omega))))) (hlok.2.1 (8 + i) (by omega))]
+    · rw [hb19, hK _ (.inr (.inr (.inl (lcpi_rod (inR _ (show 8 + i < 16 by omega)))))) (hlok.2.1 (8 + i) (by omega))]
       exact (hL (8 + i) (by unfold nibbleReduceBytes; simp; omega)).trans (congrArg some (nib_hi i hi))
     · rw [hb18, ← add_ofNat_add]
       exact kept_word hK hl1 (fun i hi => pm 536 5 (by decide) i hi) rfl (by omega)

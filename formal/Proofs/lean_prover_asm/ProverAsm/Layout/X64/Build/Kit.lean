@@ -122,6 +122,22 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchTables
     ¬ InRange (addrOf gPowTablesLabel) 56 q :=
   fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨_, List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), hin⟩
 
+/-- **`TABLES`' buffers are apart from `BuildPre`'s scratches.** -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchGPow
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64} (hq : InRegions (sc.regions T) q) :
+    ¬ InRegions (gPowBlocks m.dmem) q :=
+  fun ⟨r, hr, hin⟩ => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨r, List.mem_append_right _ hr, hin⟩
+
+/-- `g_pow`'s `TABLES`. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.gpow
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : GPowTablesAt σ m.dmem :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- **`TABLES` holds no byte of the runtime's GOT slots.** -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : GotApart (addrOf gPowTablesLabel) 56 :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
