@@ -586,7 +586,8 @@ determined by the bytes `reads`; one window per committed column, each empty or 
 and the round constants; `TABLES`' initializer's vtable; a memory of the dispatch from `d0` (`FillRel`: `TABLES` in
 place, built or not, its buffers apart from the job's bytes and the windows); what the claims read mapped, not
 wrapping around, and but for `TABLES`' 56 bytes apart from them; the windows of the height mapped, not wrapping
-around, pairwise apart and apart from what the claims read. -/
+around, pairwise apart and apart from what the claims read; for `KECCAK`, the input lanes `25` at least per row of
+the height (the fill's lane `l` of row `x` at `l · height + x`, an index below `2^64`). -/
 def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 d : DataMem) : Prop :=
   FillEnvAt d kind y a ∧ FillCtxAt d y.ctx kind a ∧
     (∀ d', (∀ p, a.reads p → d'.get? p = d.get? p) → FillCtxAt d' y.ctx kind a) ∧
@@ -598,7 +599,8 @@ def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 
     (∀ p, InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p →
       ¬ InRange (addrOf gPowTablesLabel) 56 p) ∧
     ColumnsOut d ((fillCols kind a).map (·.1)) a.height [] ∧
-    ∀ p, InRegions (fillColRegions kind a) p → ¬ FillReads kind y a p
+    (∀ p, InRegions (fillColRegions kind a) p → ¬ FillReads kind y a p) ∧
+    (kind = .keccak → 25 * a.height ≤ a.inputs.size)
 
 /-- **The fills' trampolines meet the pool's contract** with `S` bytes of stack, each table's (`tableKinds`): on
 every job of the fill's environment `y` and arguments `a`, in the dispatch from every `d0`, with the effect `fillEff`

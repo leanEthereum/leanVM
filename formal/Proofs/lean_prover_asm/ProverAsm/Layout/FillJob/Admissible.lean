@@ -92,7 +92,7 @@ theorem fill_invFrame (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTab
     fun p hp ↦ hs p fun ⟨c, hc⟩ ↦ hp (fillW_windows hc)
   have hrel := h.2.2.2.2.2.2.2.2.1
   refine fillInv_transfer h (hrel.transfer (fun p hp ↦ hout p ?_) fun q _ _ h3 ↦ hout q h3)
-    (fun p _ hp ↦ hout p fun hw ↦ h.2.2.2.2.2.2.2.2.2.2.2.2.2 p hw hp)
+    (fun p _ hp ↦ hout p fun hw ↦ h.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hw hp)
     fun p hp ↦ hk p (h.windows_mapped hp)
   rcases hp with hp | hp
   · exact fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩
@@ -104,7 +104,7 @@ theorem fill_invSame : InvSame (FillSame kind y a d0) (FillInv kind y a d0) := b
   · exact h
   refine fillInv_transfer h r2 (fun p h56 hp ↦ ?_) fun p hp ↦ by rw [← hw p hp]; exact h.windows_mapped hp
   have hJ : FillJ kind y a p := .inr hp
-  have hwin : ¬ InRegions (fillColRegions kind a) p := fun hwp ↦ h.2.2.2.2.2.2.2.2.2.2.2.2.2 p hwp hp
+  have hwin : ¬ InRegions (fillColRegions kind a) p := fun hwp ↦ h.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hwp hp
   rw [r2.2 p h56 (fun hb ↦ (r2.not_blocks hb).1 hJ) hwin, r1.2 p h56 (fun hb ↦ (r1.not_blocks hb).1 hJ) hwin]
 
 end
