@@ -102,10 +102,26 @@ theorem sinkRep_rep (hL : Layout p base uptr N cut Arena Free)
   have hmem : (flagsPtr p d, flagsLen p d) ∈ H M := by rw [hHM]; exact hH d ho
   exact ha _ (.inr ⟨_, hmem, Runtime.inRange_add hi⟩)
 
-end
+/-- **Once a claim holds a task of the tree, the flags count the tree's blocks** in memory that represents the
+model (`len_word`), memory agreeing with the model's renaming on the header but the flags' pointer. -/
+theorem flagsLen_of_held (hL : Layout p base uptr N cut Arena Free) (hJ : ∀ q, Hdr p q → J q) {M : DataMem}
+    {s : DataMem × (Claim → MLoc)} (h : sinkRep cx p base units uptr N cut lh tabs Arena Free first0 wt J H M s)
+    {c : Claim} {t : Nat} {pc : AbsorbPc} (hc : s.2 c t = some pc) (ht : t < cx.G0) : flagsLen p M = cx.G0 := by
+  obtain ⟨⟨-, d0, x, hR, -⟩, d, hd, -, ha⟩ := h
+  obtain ⟨-, hx, hns⟩ := hR.2.2.2.2.1.1 c t pc hc
+  have hw := (len_word hL.hdr hR ⟨t, ht, by rw [hx]; exact hns⟩).2
+  unfold flagsLen
+  rw [← hw]
+  refine wordOf_congr fun i hi ↦ ?_
+  have hi' : mbFlagsLen + i < mbBytes := by unfold mbFlagsLen mbBytes; omega
+  rw [add_ofNat_add, ha _ (.inl (hJ _ ⟨mbFlagsLen + i, hi', rfl⟩)),
+    hd.header _ hi' (by unfold mbFlagsLen mbFlagsPtr; omega)]
 
 end
 
+end
+
+#guard_axioms flagsLen_of_held
 #guard_axioms sinkRep_rep
 #guard_axioms SinkCallAt.own
 #guard_axioms RtFresh.kept
