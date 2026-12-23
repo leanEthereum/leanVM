@@ -209,48 +209,6 @@ section RunId
 
 variable (H : Bytes → Id Digest320) (F : KeccakState → Id KeccakState)
 
-/-- A sequence's run is the first part's, then the continuation's. -/
-theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
-    (st : PcsState) :
-    runWithHash H F (p.bind f) st =
-      (runWithHash H F p st).bind (fun r => runWithHash H F (f r.1) r.2) := by
-  induction p generalizing st with
-  | ret a => rfl
-  | fail => rfl
-  | read k ih =>
-    simp only [VerifierProgram.bind, runWithHash]
-    split
-    · exact ih _ _
-    · rfl
-  | sample k ih => exact ih _ _
-  | grind b k ih =>
-    simp only [VerifierProgram.bind, runWithHash]
-    split
-    · simp only [bind, pure]
-      split
-      · exact ih _
-      · rfl
-    · rfl
-  | commit h w r k ih =>
-    simp only [VerifierProgram.bind, runWithHash]
-    split
-    · exact ih _
-    · rfl
-  | query i ps k ih =>
-    simp only [VerifierProgram.bind, runWithHash]
-    split
-    · simp only [bind]
-      split
-      · exact ih _ _
-      · rfl
-    · rfl
-
-/-- A `sample` runs the continuation on the challenge squeezed. -/
-theorem runWithHash_sample {α : Type} (k : E → VerifierProgram α) (s : PcsState) :
-    runWithHash (m := Id) H F (.sample k) s =
-      runWithHash (m := Id) H F (k (squeeze (m := Id) F s.sponge).1)
-        { s with sponge := (squeeze (m := Id) F s.sponge).2 } := rfl
-
 /-- **A `read` runs** exactly when a scalar is read off the bytes, no grind's challenge waits, and
 the continuation runs on the scalar, absorbed and recorded. -/
 theorem runWithHash_read_eq_some_iff {α : Type} (k : E → VerifierProgram α)

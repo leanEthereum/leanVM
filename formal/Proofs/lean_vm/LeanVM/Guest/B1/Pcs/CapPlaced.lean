@@ -22,7 +22,7 @@ so the relation on the honest cap (`pcs_cap_of_pushes`) is placed at every frame
 that reads the caller's words only.
 
 * `pcs_cap_pure`, `pcs_cap_noWit`, `pcs_cap_exactFree`: the three kernel checks of the subtree;
-* **`pcs_cap_placed_of_mem`**: `pcs_cap(cap, flags, g^(2^cd))`, on a layout
+* **`pcs_cap_placed_all`**: `pcs_cap(cap, flags, g^(2^cd))`, on a layout
   whose memories hold the `pcs_caps` entry from the cell `3` of `cap`, the root's flag at the cell
   `1` of `flags` and the `pcs_cap_active` entry from its cell `2`, is complete within the words of
   the leaf `pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of that leaf popping nothing, exact at
@@ -88,21 +88,6 @@ theorem pcs_cap_placed_all {cd height : ℕ} {root : Digest320} {ops : List Open
   exact ⟨t, ht, fun rd' ↦ ⟨⟨⟨ht.1, ArgsAt.of_valid ht.2.1 hargs⟩,
     SameStreams.of_eq (pops_nil_of_noWitness pcs_cap_noWit ht.2.1 ht.1 rd')⟩,
     every_exact_of_free pcs_cap_exactFree ht.2.1 ht.1 rd'⟩⟩
-
-/-- **`pcs_cap`, placed on a memory that holds the honest cap pushes** (`pcs_cap_placed_all`, the
-tree's facts on the call's memory). -/
-theorem pcs_cap_placed_of_mem {cd height : ℕ} {root : Digest320} {ops : List Opening}
-    (hcd : cd ≤ height) (hw : Walk treeHash root height ops) (hne : ops ≠ []) (capE flagsE : ℕ)
-    (Lin : Main.Layout)
-    (hmem : ∀ rd, MemL rd Lin → ReadsAt rd (ptr capE * gen ^ 3) (capCellsOf height cd ops) ∧
-      LoadHolds rd (ptr flagsE) 1 1 ∧ ReadsAt rd (ptr flagsE * gen ^ 2) (capFlagsOf height cd ops))
-    {v : ℕ}
-    (hev : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]).eval true wcertOf LeanVM.Guest.B2C.fs =
-      some v) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_cap» Lin
-      [ptr capE, ptr flagsE, gen ^ 2 ^ cd] (Returns [])
-      (PlacedT (.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]) []) v :=
-  (pcs_cap_placed_all hcd hw hne capE flagsE Lin hmem hev).toR.mono le_rfl fun rd _ h ↦ h rd
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -76,13 +76,6 @@ def PlacedAtF (f : FnId) (Lin : ℕ → Layout) (args : List E) (Out : ℕ → L
   ∃ v, S.eval true wcertOf LeanVM.Guest.B2C.fs = some v ∧
     CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 f Lin args Out (PlacedT S ps) v
 
-/-- `PlacedAt` is `PlacedAtF` at words and an output fixed before the frame pointer. -/
-theorem PlacedAt.toF {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
-    {S : Shp} {ps : List Pop} (h : PlacedAt f Lin args Out S ps) :
-    PlacedAtF f (fun _ ↦ Lin) args (fun _ ↦ Out) S ps :=
-  let ⟨v, hv, hc⟩ := h
-  ⟨v, hv, hc⟩
-
 /-- **A leaf's placed lemma from its completeness with its pops and its exactness**: its shape
 holds of every valid tree at its words, whose arguments the shape's exponents name. -/
 theorem CompleteAtDTBR.placedLeaf {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}

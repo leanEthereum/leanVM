@@ -148,15 +148,6 @@ theorem curOff_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) :
   | l + 1, hl => by
     rw [curOff_succ, curOff_eq h16 h32 l (by omega), readsOf_eq h16 h32 (by omega), streamCursorAt]
 
-theorem streamCursorAt_mono (n : ℕ) {a b : ℕ} (h : a ≤ b) :
-    streamCursorAt n a ≤ streamCursorAt n b := by
-  induction b with
-  | zero => rw [Nat.le_zero.mp h]
-  | succ b ih =>
-    rcases Nat.eq_or_lt_of_le h with rfl | hlt
-    · exact le_rfl
-    · exact (ih (by omega)).trans (Nat.le_add_right _ _)
-
 /-! ## The bodies -/
 
 theorem level1_cur :

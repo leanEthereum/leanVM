@@ -27,8 +27,7 @@ claim's size (`claimShape`, `B1/Pcs/HashShape.lean`).
 * **`claim_hashes_sound`**: on the tag's cells and cells that hold a claim's bytes `b`, the two
   calls at `claimShape n`'s words return words of `MeaningClaimHashes b` (`Roles.lean`), for every
   size `16 ≤ n ≤ 32`.
-* `claimHashWords`, **`claim_hashes_complete`**: the words the calls return, and the calls on
-  record chains that hold their pairs' states.
+* `claimHashWords`: the words the calls return.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -141,39 +140,6 @@ def claimHashWords (b : Bytes) : List E :=
 theorem meaningClaimHashes_words (b : Bytes) : MeaningClaimHashes b (claimHashWords b) :=
   ⟨by rw [shake256_320_eq_spongeState]; rfl, by rw [shake256_320_eq_spongeState]; rfl,
     digestOfBytes_h40 claimTag b⟩
-
-/-- **The honest hashes of a claim**: on the tag's cells and cells with zero top limbs that hold
-the claim's bytes, and record chains that hold the pairs' states of each hash, the two calls at
-`claimShape n`'s words return `claimHashWords b`. -/
-theorem claim_hashes_complete {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {msg : E}
-    {b : Bytes} (hb : b.length = 90 + 24 * n) {cells : List E}
-    (hl : cells.length = (11 + 3 * n) / 2 + 1) (htag : ReadsAt rd msg claimTagCells)
-    (hrd : ReadsAt rd (msg * gen ^ 2) cells) (htop : ∀ c ∈ cells, c.limb 2 = 0)
-    (hcb : HoldsBytes cells b) {kchain schain : E}
-    (hkc : HashChainAt rd (claimTagCells ++ cells) (claimWhole n / 2) (claimSel n) kchain)
-    (hsc : HashChainAt rd cells (claimShakeWhole n / 2) (claimShakeSel n) schain)
-    {kp ks sp ss pad0 pad1 spad : E}
-    (hshape : (claimShape n).drop 3 = [kp, ks, sp, ss, pad0, pad1, spad]) :
-    coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, kp, ks, pad0, pad1]
-        ((claimHashWords b).drop 3) ∧
-      coreProgram.Rel rd fn_idx% «pcs_shake» [msg * gen ^ 2, sp, ss, spad]
-        ((claimHashWords b).take 3) := by
-  obtain ⟨hK, hKl, hS, hSl, -⟩ := claimShape_ok h16 h32
-  rw [claimShape_words h16 h32 hb] at hshape
-  simp only [List.cons.injEq, and_true] at hshape
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hshape
-  have hD : (tag32 claimTag ++ b).length = 122 + 24 * n := by
-    rw [List.length_append, tag32_length, hb]; omega
-  have hle : b.length ≤ 16 * cells.length := by rw [hb, hl]; omega
-  have hall : ReadsAt rd msg (claimTagCells ++ cells) := readsAt_append.mpr ⟨htag, hrd⟩
-  have htops : ∀ c ∈ claimTagCells ++ cells, c.limb 2 = 0 := fun c hm => by
-    rcases List.mem_append.mp hm with h | h
-    · exact claimTagCells_tops c h
-    · exact htop c h
-  exact ⟨pcs_keccak_counter_of (by rw [hD]; exact hK)
-      (by rw [List.length_append, hl, hKl]; simp [claimTagCells, claimLast]; omega) hall htops
-      (claim_holdsBytes hcb hle) hkc,
-    pcs_shake_sponge_of (by rw [hb]; exact hS) (by rw [hl, hSl]; rfl) hrd htop hcb hsc⟩
 
 end
 end LeanVM.Guest.B1.Pcs

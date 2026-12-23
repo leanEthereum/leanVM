@@ -32,8 +32,7 @@ The final level of leanPCS's opening checks every query's row against the final 
   **`pcs_final_scaled_complete`** on a memory that holds both copies (`scaledVals`, the honest
   values).
 * `pcs_final_folds(queries, hs, n_g, yr)` calls `final_folds__L{yr}`: every query's fold is the
-  scaled polynomial's value at its position (`MeaningFinalFolds`). **`pcs_final_folds_sound`**;
-  `pcs_final_folds_complete`: it holds where its `final_folds` does.
+  scaled polynomial's value at its position (`MeaningFinalFolds`). **`pcs_final_folds_sound`**.
 * **`final_check`**: together, on the polynomial `fold` at `msg`, a query at the position `q` has
   the fold `novelEval fold (subspaceAt yr (K.ofBits q))`, what the verifier requires.
 -/
@@ -264,19 +263,6 @@ theorem pcs_final_folds_sound : ∀ e ∈ finalFoldsTable, ∀ (rd : Reader) (ar
   rw [← ht1] at hcall
   have := ff_sound (ffTable_ok t ht).1 (ffTable_ok t ht).2 (by rw [ht2]; exact hyr) hcall
   rwa [ht2] at this
-
-/-- **`pcs_final_folds` is complete**, at every specialization: it holds where its `final_folds`
-does, and returns `0`. -/
-theorem pcs_final_folds_complete : ∀ e ∈ finalFoldsTable, ∀ (rd : Reader) {queries hs ng : E},
-    coreProgram.Rel rd e.2.2 [queries, hs, ng] [] →
-    coreProgram.Rel rd e.2.1 [queries, hs, ng] [0] := by
-  intro e he rd queries hs ng h
-  obtain ⟨fn, hfind, hps, hbody⟩ := finalFoldsTable_ok e he
-  rw [rel_iff_fnSem hfind]
-  refine ⟨Val.ofArgs [queries, hs, ng, 0], by rw [hps]; rfl, ?_⟩
-  rw [hbody]
-  simp only [finalFoldsBody, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-  exact ⟨h, word_zero.symm, rfl⟩
 
 /-! ## The final check -/
 

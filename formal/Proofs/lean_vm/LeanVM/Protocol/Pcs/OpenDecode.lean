@@ -210,15 +210,6 @@ theorem pairAgrees_of_chain : ∀ {l : List Opening},
       exact (key x hx).symm
     · exact ih x hx y hy
 
-/-- **A phase agrees where its openings are among a list sorted by position whose neighbours
-agree**, its paths of `height` levels. -/
-theorem phaseAgrees_of_chain {l phase : List Opening}
-    (hsorted : l.Pairwise fun a b ↦ a.leafIndex ≤ b.leafIndex)
-    (hchain : l.IsChain (PairAgrees H height)) (hmem : ∀ o ∈ phase, o ∈ l)
-    (hlen : ∀ o ∈ phase, o.path.length = height) : PhaseAgrees H phase := fun o ho o' ho' ↦ by
-  rw [hlen o ho]
-  exact pairAgrees_of_chain hsorted hchain o (hmem o ho) o' (hmem o' ho')
-
 end Pair
 
 /-! ## The labelling -/

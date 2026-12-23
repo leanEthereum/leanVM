@@ -173,10 +173,6 @@ theorem coverP_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
       (gen ^ hMarkP s w k) :=
   cover_load h (hCover_takerP s w hk)
 
-/-- The leanSPHINCS region's first coverage word is at `rX` words of the table. -/
-theorem hm_spCover : (hm fs fp iv s w).spCover = gen ^ (hPos iv s w fs fp 4 + rX s w) := by
-  rw [pow_add]; rfl
-
 /-- The leanPCS region's first coverage word is at `rX + rY` words of the table. -/
 theorem hm_pcCover : (hm fs fp iv s w).pcCover = gen ^ (hPos iv s w fs fp 4 + (rX s w + rY s w)) := by
   rw [pow_add, pow_add, ← mul_assoc]; rfl

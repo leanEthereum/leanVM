@@ -127,13 +127,7 @@ theorem levelHeight_succ (n i : ℕ) :
     Nat.succ_ne_zero, ↓reduceIte]
   omega
 
-theorem levelWidth_zero : levelWidth 0 = 64 := rfl
-
 theorem levelWidth_succ (i : ℕ) : levelWidth (i + 1) = 96 := rfl
-
-/-- The width of the leaves the program commits to before level `i + 1`. -/
-theorem width_levelAt_succ (n i : ℕ) :
-    3 * 2 ^ (levelAt n (i + 1)).whir.fold = levelWidth (i + 1) := rfl
 
 /-! ## Bounds -/
 

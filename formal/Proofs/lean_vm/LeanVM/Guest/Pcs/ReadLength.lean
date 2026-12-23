@@ -11,7 +11,7 @@ public import LeanVM.Guest.Pcs.Counts
 /-!
 # The length of a proof written from any scalars and openings
 
-`Counts.lean`'s `length_proofOfRead_le` bounds `proofOfRead` where a typed run returns. The walk's
+The walk's
 output is short whatever it is given: a scalar is `24` bytes, and a phase's pruned bytes are at
 most `8 * row + 40 * height` an opening (`length_prunedOfOpenings_le`), `row` and `height` those
 of a commitment of the skeleton.

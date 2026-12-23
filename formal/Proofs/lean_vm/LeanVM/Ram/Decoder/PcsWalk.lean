@@ -20,7 +20,7 @@ run read. The program runs an equal form:
   on them (`skelBytesK`, `skelBytesK_eq`), the front before the accumulated back. A commitment's
   root is written as its two scalars. No hash is computed;
 * **`proofOfReadK_eq`**: the walk of the skeleton `skOpen n`, built from `n`, is `proofOfRead`.
-  It reads no root, only the trees' shapes (`proofOfReadK_root`).
+  It reads no root, only the trees' shapes.
 -/
 
 namespace LeanVM.Ram.Decoder.Pcs
@@ -219,14 +219,6 @@ private theorem skelBytesF_shapes : ∀ (sk : List Op) (roots roots' : List (Dig
         · rfl
         · subst hi
           rfl
-
-/-- **The program's output is `proofOfRead` whatever root it is given**: the caller need not
-build the commitment's root. -/
-theorem proofOfReadK_root (n : ℕ) (root root' : Digest320) (xs : List E)
-    (os : List (List Opening)) : proofOfReadK n root xs os = proofOfRead n root' xs os := by
-  rw [proofOfReadK_eq, proofOfRead, proofOfRead,
-    skelBytesF_shapes (skOpen n) [(root, levelDepth n 0, 64, 64)]
-      [(root', levelDepth n 0, 64, 64)] xs os rfl]
 
 end
 

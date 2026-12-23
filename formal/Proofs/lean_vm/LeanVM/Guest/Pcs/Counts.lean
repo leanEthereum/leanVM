@@ -29,9 +29,8 @@ sampled at (`skQueries`).
   scalars and `levelCount n` phases, phase `i` of `levelQueries n i` openings, each a leaf of
   `levelWidth i` words and a path of `levelDepth n i` siblings at a position below
   `2^(levelDepth n i)`;
-* `openQueryCount_le`, `whirOpen_queryCount`: such a run opens at most `492` queries;
-* `length_skelBytes_le`, **`length_proofOfRead_le`**: the bytes of the proof written from such a
-  run, at most `openBytesBound n`, itself at most `804656`.
+* `openQueryCount_le`: an opening has at most `492` queries;
+* `length_skelBytes_le`: the bytes of the proof written from such a run.
 -/
 
 @[expose] public section
@@ -334,20 +333,6 @@ theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQuer
   of_decide_eq_true
     (List.all_eq_true.mp openQueryCountCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
 
-/-- **A typed run of the opening of `2^n` words opens `openQueryCount n` queries**, over the phases
-it takes. -/
-theorem whirOpen_queryCount (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
-    (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
-    {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
-    (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
-      ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
-    ∃ used : List (List Opening), os = used ++ st'.openings ∧
-      (used.map List.length).sum = openQueryCount n := by
-  obtain ⟨-, used, h2, h3, h4⟩ := whirOpen_reads H F h16 h32 hrun
-  refine ⟨used, h2, congrArg List.sum (List.ext_getElem (by simp [h3]) fun i hi _ ↦ ?_)⟩
-  have hi' : i < used.length := by simpa using hi
-  rw [List.getElem_map, List.getElem_map, List.getElem_range, (h4 i hi').1]
-
 /-! ## The bytes -/
 
 /-- The bytes of a phase's openings, each written whole: `8` a leaf's word, `40` a sibling. -/
@@ -536,34 +521,6 @@ def openBytesBound (n : ℕ) : ℕ := 24 * openScalars n + openPhasesBytes n
 theorem openBytesBoundCheck_all :
     (List.range' 16 17).all (fun n ↦ decide (openBytesBound n ≤ 804656)) = true := by
   decide +kernel
-
-/-- The bound is at most `804656` bytes, for `16 ≤ n ≤ 32`. -/
-theorem openBytesBound_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openBytesBound n ≤ 804656 :=
-  of_decide_eq_true
-    (List.all_eq_true.mp openBytesBoundCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
-
-/-- **The proof written from what a run read is short**: where a typed run of the opening of `2^n`
-words returns, `proofOfRead` has at most `openBytesBound n` bytes. -/
-theorem length_proofOfRead_le (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
-    (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
-    {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
-    (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
-      ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
-    (proofOfRead n root xs os).length ≤ openBytesBound n := by
-  obtain ⟨h1, used, h2, h3, h4⟩ := whirOpen_reads H F h16 h32 hrun
-  have hlen := length_skelBytes_le H F _ _ _ _ _ _ hrun
-    (fits_typedHist H F (skel_whirOpen (levelsOf n) n value oodValue []) hrun)
-  have hused : phasesBytes used = openPhasesBytes n := by
-    unfold phasesBytes openPhasesBytes
-    refine congrArg List.sum (List.ext_getElem (by simp [h3]) fun i hi _ ↦ ?_)
-    have hi' : i < used.length := by simpa using hi
-    rw [List.getElem_map, List.getElem_map, List.getElem_range,
-      phaseBytes_eq fun o ho ↦ ⟨((h4 i hi').2 o ho).1, ((h4 i hi').2 o ho).2.1⟩, (h4 i hi').1]
-  have hos : phasesBytes os = phasesBytes used + phasesBytes st'.openings := by
-    rw [h2, phasesBytes_append]
-  rw [proofOfRead, skelBytesF_eq H, List.length_append, openBytesBound, ← hused, skOpen]
-  dsimp only at hlen
-  omega
 
 end LeanPcs
 

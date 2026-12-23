@@ -20,12 +20,8 @@ the last of a block, the two hashes absorb the same whole blocks (`h40Shared`) a
 last block alone, which holds what is left of the data (`h40Rest`), the counter and the padding.
 
 * **`keccak256_counter`**, `h40_eq_shared`: each hash is one block absorbed into the shared state;
-* `h40_words`: the `40` bytes are five words, four lanes of the first state and one of the second;
-* `counter_ne_claimBytes`, `counter_ne_hashes`: the counter byte is not the last of a block, for a
-  claim's bytes and for any number of `40`-byte hashes;
-* `keccak256_tag_words`, **`keccak256_tag_words_shared`**: for data of whole words, as a
-  statement's hashes are, each hash by lanes, its last block apart (`counterPadLanes`);
-  `tag32_statement`, `tag32_claim`: the two padded tags as four words;
+* `keccak256_tag_words`: for data of whole words, as a statement's hashes are, each hash by lanes
+  (`counterPadLanes`);
 * `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s;
 * `oodPointWith_keccakF1600`, `claimSeedWith_keccakF1600`: an opening's out-of-domain point, one
   Keccak-256 hash a coordinate, and its seed, Keccak-f[1600] of the stock seed input from the
@@ -127,35 +123,6 @@ def h40Words (tag x : Bytes) : List UInt64 :=
     Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [0]))) 3,
     Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [1]))) 0]
 
-/-- **A tagged hash is the bytes of its five words.** -/
-theorem h40_words (tag x : Bytes) (htag : tag.length ≤ 32) (hx : (33 + x.length) % rate ≠ 0) :
-    h40 tag x = (h40Words tag x).flatMap wordBytes := by
-  rw [h40_eq_shared tag x htag hx, digestBytes_digestOf, digestBytes_digestOf,
-      take_flatMap_wordBytes,
-    h40Words]
-  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
-
-/-- The counter byte after a claim's bytes is not the last of a block. -/
-theorem counter_ne_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
-    (33 + (claimBytes commitment claim).length) % rate ≠ 0 := by
-  rw [claimBytes_length]
-  simp only [rate]
-  omega
-
-/-- The counter byte after any number of `40`-byte hashes is not the last of a block. -/
-theorem counter_ne_hashes (hashes : List Bytes) (h : ∀ x ∈ hashes, x.length = 40) :
-    (33 + hashes.flatten.length) % rate ≠ 0 := by
-  have hl : hashes.flatten.length = 40 * hashes.length := by
-    induction hashes with
-    | nil => rfl
-    | cons x xs ih =>
-      rw [List.flatten_cons, List.length_append, h x List.mem_cons_self,
-        ih fun y hy ↦ h y (List.mem_cons_of_mem _ hy), List.length_cons]
-      omega
-  rw [hl]
-  simp only [rate]
-  omega
-
 /-! ## A tag and data of whole words, by lanes -/
 
 /-- Keccak-256 over Keccak-f[1600] in `Id` is the deployed Keccak-256. -/
@@ -173,33 +140,6 @@ theorem keccak256_tag_words (tag : Bytes) (tagWords words : List UInt64)
   rw [ht, ← List.flatMap_append, ← keccak256With_keccakF1600,
     keccak256With_words_counter (m := Id) keccakF1600 _ c hc]
   rfl
-
-/-- **The two hashes of whole words share every block but the last, by lanes**: each is one block,
-what is left of the words then `counterPadLanes`, absorbed into the state after the whole blocks
-of the tag's and the data's words. -/
-theorem keccak256_tag_words_shared (tag : Bytes) (tagWords words : List UInt64)
-    (ht : tag32 tag = tagWords.flatMap wordBytes) (c : UInt8) (hc : c = 0 ∨ c = 1) :
-    keccak256 (tag32 tag ++ words.flatMap wordBytes ++ [c]) =
-      digestOf (absorbLanesBlockWith (m := Id) keccakF1600
-        (absorbLanesWith (m := Id) keccakF1600 ((tagWords ++ words).length / 17) zeroState
-          (tagWords ++ words))
-        ((tagWords ++ words).drop (17 * ((tagWords ++ words).length / 17)) ++
-          counterPadLanes ((tagWords ++ words).length % 17) c.toUInt64)) := by
-  have hq : 17 * ((tagWords ++ words).length / 17) ≤ (tagWords ++ words).length :=
-    Nat.mul_div_le _ _
-  rw [keccak256_tag_words tag tagWords words ht c hc, absorbLanesWith_succ_last,
-    absorbLanesWith_append_of_le _ _ _ _ _ hq, List.drop_append_of_le_length hq]
-  rfl
-
-/-- The padded tag of a statement, as four words. -/
-theorem tag32_statement :
-    tag32 "leanPCS-statement".toUTF8.toList =
-      [0x2d5343506e61656c, 0x6e656d6574617473, 0x74, 0].flatMap wordBytes := by decide +kernel
-
-/-- The padded tag of a claim, as four words. -/
-theorem tag32_claim :
-    tag32 "leanPCS-claim".toUTF8.toList =
-      [0x2d5343506e61656c, 0x6d69616c63, 0, 0].flatMap wordBytes := by decide +kernel
 
 /-! ## The statement of a list of claims -/
 

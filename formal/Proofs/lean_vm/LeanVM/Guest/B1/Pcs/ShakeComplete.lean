@@ -75,18 +75,6 @@ theorem keccakHolds_pairEven {f : KeccakFlags} (hv : f.val = false) (hodd : f.od
     rw [ho]
     exact houts c
 
-/-- A sibling's digest read back off its cells. -/
-theorem sibOf_digestSib (d : Digest320) :
-    sibOf ((digestSib d).getD 0 0) ((digestSib d).getD 1 0) ((digestSib d).getD 2 0) = d := by
-  refine Vector.ext fun i hi ↦ ?_
-  rcases i with _ | _ | _ | _ | _ | i
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · omega
-
 /-! ## The honest frame -/
 
 /-- The state level `r`'s `KECCAK` leaves, the node `dr` entering it and its sibling `sr`. -/

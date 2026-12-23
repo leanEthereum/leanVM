@@ -15,8 +15,9 @@ import LeanVM.Guest.Value.Bits
 /-!
 # The claim `pcs_claim` reads
 
-`pcs_claim_holds` (`ClaimWalk.lean`) gives the root's lanes, the elements and the message cells,
-with the hashes and the out-of-domain coordinates as relations. Here the commitment and the claim
+`pcs_claim_raw` (`ClaimWalk.lean`) walks `pcs_claim`'s relation to its arm, which holds the root's
+lanes, the elements and the message cells, with the hashes and the out-of-domain coordinates as
+relations. Here the commitment and the claim
 are named (`walkCommitment`, `walkClaim`), the message cells hold their bytes
 (`claimCells_holdsBytes`), and the hashes' lemmas (`claim_hashes_sound`, `pcs_ood_coordinate_iff`)
 give the record and the out-of-domain point:

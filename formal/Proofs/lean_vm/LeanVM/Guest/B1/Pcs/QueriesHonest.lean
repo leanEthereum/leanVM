@@ -215,13 +215,6 @@ structure PathIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Pro
       (digestOdd ((X.path j).nodes.getD (qw * X.w) default)) ∧
     SubRun L (A.flagsE + capIdx X.w (X.path j).leafIndex) [1]
 
-theorem PathIn.mono {L L' : Main.Layout} {X : Lvl} {A : Adr} {P : Pos} {j : ℕ}
-    (h : PathIn L X A P j) (hL : ∀ q ∈ L, q ∈ L') : PathIn L' X A P j :=
-  ⟨hL _ h.tabs, fun k hk ↦ (h.wins k hk).mono hL, fun k hk ↦ (h.leaf k hk).mono hL,
-    fun k hk ↦ (h.tail k hk).mono hL, h.first.mono hL, fun k hk v hv ↦ (h.ptrs k hk v hv).mono hL,
-    fun k hk v hv ↦ (h.runs k hk v hv).mono hL,
-    fun hr ↦ ⟨((h.cap hr).1).mono hL, ((h.cap hr).2).mono hL⟩⟩
-
 /-- **`pcs_path`'s arguments** at path `j`. -/
 def pathArgs (A : Adr) (P : Pos) (j : ℕ) : List E :=
   [ptr (P.leafE j), ptr (A.recE j), ptr (A.linksE + pcsRec * j), ptr A.linksE, gen ^ j,

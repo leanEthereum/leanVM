@@ -379,18 +379,6 @@ theorem shakeNodes_call {P : Program} {C : CallRel} {V : FrameMap} (hU : Unfolds
   rw [hp] at hpar
   exact ⟨_, hpar.symm, fun d hd r hr ↦ shakeNodes_holds h1 hbody hd hr⟩
 
-/-- A function whose body is the template has the levels' meaning. -/
-theorem shakeLevels_meaning {f : FnId} {fn : Fn} {k levels : ℕ} (h1 : 1 ≤ levels)
-    (h6 : levels ≤ 6) (hf : coreProgram.find? f = some fn) (hp : fn.params = shakeParams)
-    (hb : fn.body = shakeLevelsT k levels) (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd f args rets) : MeaningShakeLevelsIf levels k rd args rets := by
-  obtain ⟨σ, hpar, hbody⟩ := (rel_iff_sem hf args rets).mp h
-  rw [hp] at hpar
-  rw [hb] at hbody
-  obtain ⟨run, rfl, hrun⟩ := shakeLevels_holds h1 h6 hbody
-  subst hpar
-  exact ⟨run, rfl, fun d hd ↦ ⟨shakeSibs k levels σ, length_shakeSibs k levels σ, hrun d hd⟩⟩
-
 theorem partLevels_pos (a : ℕ) : 1 ≤ partLevels a := by
   unfold partLevels
   split_ifs <;> omega

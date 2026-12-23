@@ -53,12 +53,5 @@ theorem rawPcsOpenings_le_cap (hlim : DeployedLimits statement witness) :
     (witness.pcsStatements.map (·.2.length)).sum ≤ pcsMaxOpenings :=
   (rawPcsOpenings_le_div hlim).trans budget_div_rawPcsWeight
 
-/-- A node within the deployed limits has at most `PCS_MAX_OPENINGS` raw leanPCS statements: each
-holds a claim at least. -/
-theorem rawPcsStatements_le_cap (hlim : DeployedLimits statement witness)
-    (held : PcsStatementsHeld statement witness) :
-    witness.pcsStatements.length ≤ pcsMaxOpenings :=
-  held.length_le_openings.trans (rawPcsOpenings_le_cap hlim)
-
 end
 end LeanVM.Guest.Budget

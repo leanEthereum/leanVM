@@ -22,8 +22,7 @@ import Mathlib.Tactic.Ring
   frame's weight and `verify_lean_pcs_statement`'s bound `V i` each; `lp_weight_le_lin`: with
   `V i = a + s · cnt i`, at most `(ω main_loop5 + a) · n + s · Σ cnt` over the `n` statements;
 * `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`lpA0`), each statement's
-  frame and `verify_lean_pcs_statement`'s bound `Bp j`; `lpB_le_lin`: with `Bp j = a + s · cnt j`,
-  at most `lpA0 + n · (fs main_loop5 + a) + s · Σ cnt`;
+  frame and `verify_lean_pcs_statement`'s bound `Bp j`;
 * `RawPData.opened_eq`: the claims of the first `n` raw statements together, `Σ cnt` for `cnt j` the
   claims of statement `j`, are the chain's exponent `opened n` less `opened 0`.
 -/
@@ -56,18 +55,6 @@ theorem iterSum_eq_sum_range (B : ℕ → ℕ) (c : ℕ) :
     ∀ m, iterSum B c m = ∑ i ∈ Finset.range m, B (c + i)
   | 0 => by simp [iterSum]
   | m + 1 => by rw [Finset.sum_range_succ, iterSum_succ_last, iterSum_eq_sum_range B c m]
-
-/-- **The claims of the first `n` raw statements together** are the chain's exponent `opened n` less
-`opened 0`. -/
-theorem _root_.LeanVM.Guest.B1.Main.RawPData.opened_eq {nrp P nrx nrs cv tb op sq : ℕ}
-    {Lin : B1.Main.Layout} (D : RawPData nrp P nrx nrs cv tb op sq Lin) : ∀ n ≤ nrp,
-    D.opened n = D.opened 0 + iterSum (fun j => (D.wj j).length) 0 n := by
-  intro n
-  induction n with
-  | zero => intro _; simp [iterSum]
-  | succ n ih =>
-    intro hn
-    rw [D.opened_succ n (by omega), ih (by omega), iterSum_succ_last, Nat.zero_add, Nat.add_assoc]
 
 /-! ## Instructions -/
 
@@ -133,18 +120,6 @@ theorem lpB_le (Bp : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
   have h := loopChain_le fs fn_idx% «main_loop5» Bp (n - 1) 0
   rw [show n - 1 + 1 = n by omega] at h
   simp only [Nat.zero_add] at h
-  unfold lpB lpA0
-  omega
-
-/-- **The loop's words, linear**: each statement's `verify_lean_pcs_statement` within
-`a + s · cnt j` words, the loop is within `lpA0 + n · (fs main_loop5 + a) + s · Σ cnt`. -/
-theorem lpB_le_lin (a s : ℕ) (cnt : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
-    lpB fs (fun j => a + s * cnt j) n ≤
-      lpA0 fs + n * (fs fn_idx% «main_loop5» + a) + s * iterSum cnt 0 n := by
-  have h := loopChain_le fs fn_idx% «main_loop5» (fun j => a + s * cnt j) (n - 1) 0
-  rw [show n - 1 + 1 = n by omega, ← iterSum_eq_sum_range (fun j => a + s * cnt j) 0 n,
-      iterSum_affine] at h
-  have e : n * (fs fn_idx% «main_loop5» + a) = n * fs fn_idx% «main_loop5» + a * n := by ring
   unfold lpB lpA0
   omega
 

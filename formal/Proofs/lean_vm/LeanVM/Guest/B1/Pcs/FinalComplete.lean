@@ -32,7 +32,6 @@ The converse of `Final.lean`, at the relation.
 * **`final_body_complete`**: at that valuation the body holds, under any call relation that holds
   of the eight calls at the words: the record's and the shape's cells loaded, the range checks on a
   memory defined below `2^κ`, `11 ≤ κ` (`LowDef`), the proof-of-work lane passing the query grind.
-* `pcs_final_complete_of_calls`: so does the function's relation.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -350,49 +349,6 @@ theorem final_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
         rfl
   · rw [T 116 (by omega) (by omega), T 117 (by omega) (by omega)]
     rfl
-
-/-- **`pcs_final`'s relation holds** of the words `W`, where its body's loads, range checks and
-grind do and its callees' relations hold at the words (`final_body_complete`'s hypotheses, at the
-program's relation). -/
-theorem pcs_final_complete_of_calls {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd)
-    (W : FinalWords)
-    (lFs : LoadHolds rd W.lv lvFs W.fs0) (lCur : LoadHolds rd W.lv lvCursor W.cur)
-    (lClaim : LoadHolds rd W.lv lvClaim W.claim)
-    (lLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ + W.r1 * y))
-    (lHi : LoadHolds rd W.lv lvRootHi W.r2)
-    (lGrind : LoadHolds rd W.ls lsGrind (gen ^ W.bits))
-    (lSqz : LoadHolds rd W.ls lsSqz (gen ^ W.sq)) (lPair : LoadHolds rd W.ls lsPair (gen ^ W.pair))
-    (lQ : LoadHolds rd W.ls lsQ (gen ^ W.q))
-    (lW : LoadHolds rd W.ls lsW W.wsel) (lCap : LoadHolds rd W.ls lsCap W.capsel)
-    (hbits : W.bits < pcsGrindArms) (hyi : W.yi < pcsYrCap) (hpair : W.pair < pcsPairs)
-    (hsq : W.sq < guest_const% PCS_SQZ_CAP - 2) (hq : W.q < 2 ^ pcsQBits)
-    (hwt : WinTabs rd W.tabs) (hpk : IsInK W.pow0)
-    (hpow : (W.pow0.limb 0).lane.toNat % 2 ^ queryGrind = 0)
-    (hfold : coreProgram.Rel rd (foldArms.getD W.bits 0)
-      [W.fs0, W.cur, W.claim, W.pt, W.tabs, gen ^ pcsFold] [W.p1, W.cur1, W.claim1])
-    (hmsg : coreProgram.Rel rd (messageArms.getD W.yi 0) [W.p1, W.cur1, W.fmsg]
-      [W.w0, W.pow0, W.p2, W.cur2])
-    (hpos : coreProgram.Rel rd (positionsArms.getD W.pair 0)
-      [W.w0, W.p2, W.queries, W.tabs, gen ^ (W.sq + 2)] [W.p3])
-    (hscaled : coreProgram.Rel rd ((scaledTable.map (·.2)).getD W.yi 0) [W.fmsg, W.hs] [0])
-    (htree : coreProgram.Rel rd fn_idx% «pcs_tree__L0_L5»
-      [W.queries, W.pt, W.tabs, gen ^ W.q, W.capsel, W.wsel] [W.r0, W.r1, W.r2])
-    (hff : coreProgram.Rel rd ((finalFoldsTable.map (·.2.1)).getD W.yi 0)
-      [W.queries, W.hs, gen ^ W.q] [0])
-    (hclose : coreProgram.Rel rd ((closingTable.map (·.2)).getD W.yi 0)
-      [W.p3, W.cur2, W.claim1, W.pt * gen ^ pcsFold] [W.p4, W.claimF])
-    (hffm : coreProgram.Rel rd ((foldFinalMsgNames.map (·.1)).getD W.yi 0)
-      [W.fmsg, W.pt * gen ^ pcsFold] [W.res]) :
-    coreProgram.Rel rd fn_idx% «pcs_final» [W.lv, W.ls, W.pt, W.tabs, gen ^ W.yi]
-      [W.claimF, W.res] := by
-  obtain ⟨fn, hfind, hps, hbody⟩ := pcs_final_body
-  obtain ⟨hargs, hok, hret⟩ := final_body_complete hκ hlow (C := coreProgram.Rel rd) W lFs lCur
-    lClaim lLo lHi lGrind lSqz lPair lQ lW lCap hbits hyi hpair hsq hq hwt hpk hpow
-    hfold hmsg hpos hscaled htree hff hclose hffm
-  rw [rel_iff_fnSem hfind]
-  refine ⟨finalVal rd W, by rw [hps]; exact hargs, ?_⟩
-  rw [hbody, finalBody, holdsList_flat_ret _ finalFlat_flat]
-  exact ⟨hok, hret⟩
 
 end
 end LeanVM.Guest.B1.Pcs

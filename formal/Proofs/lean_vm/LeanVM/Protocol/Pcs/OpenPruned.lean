@@ -25,7 +25,7 @@ verifier reading them from the back. What does not depend on the digest (`parent
 `readLeaves_pruned`) is that module's.
 
 * the bytes read back: a digest from the back (`takeDigestBack_digestBytes`), a root's two scalars
-  from the front (`takeRoot_toBytes_append`, `rootBytes`, `takeRoot_rootBytes`, `takeRoot_eq_some`);
+  from the front (`takeRoot_toBytes_append`, `rootBytes`, `takeRoot_eq_some`);
 * `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
 * `climbLevelsWithHash_pruned`: the levels' siblings are read back, the climb reaching the
   labelling's top nodes;
@@ -75,9 +75,6 @@ def rootBytes (root : Digest320) : Bytes :=
 theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
   simp [E.toBytes, K.toBytes, wordBytes]
 
-theorem length_rootBytes (root : Digest320) : (rootBytes root).length = 48 := by
-  rw [rootBytes, List.length_append, length_toBytes, length_toBytes]
-
 /-- **A root read from a proof**: it is the root its two scalars encode, they are its scalars, the
 last word of the second is zero, and what is left is a suffix, 48 bytes shorter. -/
 theorem takeRoot_eq_some {bytes rest : Bytes} {root : Digest320} {low high : E}
@@ -106,15 +103,6 @@ theorem takeRoot_toBytes_append (low high : E) (h : high.c2 = 0) (rest : Bytes) 
   have hg : guard (high.c2 = 0) = some () := by simp [guard, h]
   simp only [takeRoot, takeScalar_toBytes_append, bind, Option.bind_some, hg, pure]
   rfl
-
-/-- A root's bytes are read back, with its scalars. -/
-theorem takeRoot_rootBytes (root : Digest320) (rest : Bytes) :
-    takeRoot (rootBytes root ++ rest) =
-      some (root, (rootScalars root).1, (rootScalars root).2, rest) := by
-  have hg : guard ((rootScalars root).2.c2 = 0) = some () := by simp [guard, rootScalars]
-  simp only [takeRoot, rootBytes, List.append_assoc, takeScalar_toBytes_append, bind,
-    Option.bind_some, hg, pure]
-  exact congrArg (fun r ↦ some (r, _)) (rootOfScalars_rootScalars root)
 
 /-! ## The pruned opening -/
 

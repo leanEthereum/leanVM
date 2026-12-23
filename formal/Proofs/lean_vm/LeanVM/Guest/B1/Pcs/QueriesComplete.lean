@@ -45,8 +45,6 @@ load, and **`pqMainT_holds`** its body there, for any call relation holding the 
 On the relation: `IterHeld` is an iteration's loads on the path's record `pathRecPtr links j`,
 `pqLoop_rel` the loop from the `j`-th path on, by induction on the paths left, and
 **`pcsQueries_rel_of`** the function, from the leaves' and the paths' calls.
-**`pcsQueries_rel`** is the function on a level's record chain (`ChainHeld`) and its queries'
-records (`SlotHeld`), the ties' numbers in range (`Walked.Ok.code_lt`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -824,45 +822,6 @@ structure SlotHeld (rd : Reader) (n : ℕ) (queries links : E) (j slot : ℕ) (f
 section Chain
 
 variable {base w cd n κ : ℕ} {cap flags eqw queries tabs links : E}
-
-/-- **`pcs_queries` holds on a level's record chain**, at the base `base` and `w` windows, for
-`n ≥ 1` queries walked as the paths `ws`: on a memory defined below `2^κ` holding the chain
-(`ChainHeld`) and each path's query (`SlotHeld`), the ties' numbers below `3 + QW · w`, from the
-leaf's call and the path's call of each path, on the leaf's pointer its record holds. -/
-theorem pcsQueries_rel (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hlow : LowDef κ rd)
-    (hn : n ≤ 2 ^ κ) (hwκ : 3 + qw * w ≤ 2 ^ κ) (hn0 : 0 < n) {ws : List Walked}
-    {folds : List E} (hlen : ws.length = n) (hchain : ChainHeld rd w cd links ws folds)
-    (hties : ∀ j (hj : j < ws.length), ws[j].tie.code < 3 + qw * w) {slots : ℕ → ℕ}
-    (hslots : ∀ j < n, SlotHeld rd n queries links j (slots j) (folds.getD j 0))
-    (hleaf : ∀ j < n, ∀ leaf, LoadHolds rd (pathRecPtr links j) recLeaf leaf →
-      coreProgram.Rel rd (pqLeafName base) [eqw, queries * gen ^ slots j] [leaf])
-    (hpath : ∀ j (hj : j < ws.length), ∀ leaf, LoadHolds rd (pathRecPtr links j) recLeaf leaf →
-      coreProgram.Rel rd (pcsPathName ws[j].tie.code w)
-        [leaf, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, cap, flags]
-        [0]) :
-    coreProgram.Rel rd (pqName base w) [cap, flags, eqw, queries, tabs, gen ^ n] [0] := by
-  -- each path's data: its query's slot and windows pointer, its record's fold and leaf pointer
-  have hex : ∀ j, ∃ d : PqIter, ∀ hj : j < ws.length,
-      IterHeld rd w n links queries j d ∧ d.slot = slots j ∧ d.tie = ws[j].tie.code ∧
-        d.tied = 0 := by
-    intro j
-    by_cases hj : j < ws.length
-    · obtain ⟨_, leaf, hrec, -, -, -⟩ := hchain.2 j hj
-      have hs := hslots j (hlen ▸ hj)
-      obtain ⟨wins, hqw, hrw⟩ := hs.wins
-      exact ⟨⟨slots j, ws[j].tie.code, wins, folds.getD j 0, leaf, 0⟩, fun _ ↦
-        ⟨⟨hs.slot_lt, hties j hj, hs.mark, hqw, hs.fold, hrw, hrec.fold, hrec.leaf⟩, rfl, rfl,
-          rfl⟩⟩
-    · exact ⟨⟨0, 0, 0, 0, 0, 0⟩, fun h ↦ absurd h hj⟩
-  choose D hD using hex
-  refine pcsQueries_rel_of (D := D) hb hw1 hw4 hlow hn hwκ hn0 hchain.1
-    (fun j hj ↦ (hD j (hlen ▸ hj)).1) (fun j hj ↦ ?_) (fun j hj ↦ ?_)
-  · obtain ⟨hI, hs, -, -⟩ := hD j (hlen ▸ hj)
-    rw [hs]
-    exact hleaf j hj _ hI.rleaf
-  · obtain ⟨hI, -, ht, hz⟩ := hD j (hlen ▸ hj)
-    rw [ht, hz]
-    exact hpath j (hlen ▸ hj) _ hI.rleaf
 
 end Chain
 

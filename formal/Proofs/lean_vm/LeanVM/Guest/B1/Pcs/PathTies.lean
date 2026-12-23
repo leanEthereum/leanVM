@@ -24,9 +24,6 @@ position's windows and the row's fold in the path's record, then calls
 * `MeaningPcsSameDigest`: `pcs_same_digest`, a node's cells and a sibling's are one digest;
 * `PathPre`, `PathAt`: what `pcs_path` starts from at the `j`-th path, and what it establishes of
   a walked path; `pathOf`: the walked path of the guest's cells;
-* **`MeaningPcsPath c w cd`**: from `PathPre` there is a walked path of tie `c` of which `PathAt`
-  holds: it passes the guest's checks among the paths before it (`Walked.Ok`) and its record is
-  the one at `rec`;
 * `partsAt_of_windows`: two positions whose windows part at bit `b` of window `i` part at level
   `qw · i + b`; `tieLevel`: the level of a tie `d` levels below the cap's leaves;
 * **`meaningPcsQueries_of_paths`**: the level's walk from its paths one at a time.
@@ -121,17 +118,6 @@ def PathAt (w cd : ℕ) (rd : Reader) (rec cap flags : E) (j : ℕ) (ws : List W
 cap. -/
 def pathOf (w c o q : ℕ) (row : List K) (sibs : List Digest320) : Walked :=
   walkedBy treeHash (qw * w) (Tie.ofCode c) o ⟨q, row, sibs⟩
-
-/-- **`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`** at the tie `c`, of a level of `w`
-windows below a cap of depth `cd`. From `PathPre`, there is a walked path at that position, of that
-row and of tie `c`, of which `PathAt` holds. -/
-def MeaningPcsPath (c w cd : ℕ) (rd : Reader) : List E → List E → Prop
-  | [leaf, rec, prev, links, xi, tabs, cap, flags], rets => rets = [0] ∧
-      ∀ (j : ℕ) (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E),
-        PathPre w cd rd leaf rec prev links xi tabs j ws folds q row wins fold →
-        ∃ p : Walked, p.leafIndex = q ∧ p.leaf = row ∧ p.tie = Tie.ofCode c ∧
-          PathAt w cd rd rec cap flags j ws folds fold p
-  | _, _ => False
 
 /-! ## Positions and windows -/
 

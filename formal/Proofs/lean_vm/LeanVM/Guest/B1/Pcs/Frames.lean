@@ -20,9 +20,9 @@ loads. So a node or a run behind such an address is stated on what a load reads.
 
 * `ReadsIf rd p xs`: `p` is in `K`, and a word read at `p·g^k` is `xs[k]`; `ReadsIf.load` gives a
   load's word, `readsIf_mul_gen_pow` moves the pointer.
-* `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf` (`NodeAt.nodeIf`).
-* `MeaningPcsLeafIf`, `MeaningShakeLevelsIf`, `MeaningPcsWalkIf`: the meanings of the leaves and of
-  the window walk, on `NodeIf` and `RunIf`; `WalkedIf` is a walk along named siblings.
+* `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf`.
+* `MeaningShakeLevelsIf`: the meaning of the levels' hashes, on `NodeIf` and `RunIf`; `WalkedIf` is
+  a walk along named siblings.
 -/
 
 @[expose] public section
@@ -75,10 +75,6 @@ theorem ReadsIf.load_add {j : ℕ} (h : ReadsIf rd (p * gen ^ j) xs) {k : ℕ} {
 /-- **The node `d` is what is read through `p`**, in the odd layout. -/
 def NodeIf (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsIf rd p (digestOdd d)
 
-/-- A node that lies at `p` is what is read through it. -/
-theorem NodeAt.nodeIf {d : Digest320} (h : NodeAt rd p d) : NodeIf rd p d :=
-  ReadsAt.readsIf h (h 0 (by simp [digestOdd])).1
-
 /-- **A window's run is what is read through `run`** (`RunAt` on `ReadsIf`): block `r` reads the
 path's node after `r` levels, and from `PCS_SIB` level `r`'s sibling. -/
 def RunIf (rd : Reader) (run : E) (node : Digest320) (q : ℕ) (sibs : List Digest320) : Prop :=
@@ -94,14 +90,6 @@ def LeafIf (rd : Reader) (base folds : ℕ) (eqw query leaf : E) (row : List K) 
   row.length = rowLen base folds ∧ NodeIf rd leaf (leafDigest row) ∧
     ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
       LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
-
-/-- **`pcs_leaf0(eqw, query)`** (`base = 1`) **and `pcs_leaf1`** (`base = 0`), at `folds` fold
-rounds: there is a row of the level's width whose leaf's node is read through the returned pointer,
-and whose fold at any challenges with the eq table `eqw` is in the query's fold cell (`LeafIf`). -/
-def MeaningPcsLeafIf (base folds : ℕ) (rd : Reader) : List E → List E → Prop
-  | [eqw, query], rets => ∃ (row : List K) (leaf : E), rets = [leaf] ∧
-      LeafIf rd base folds eqw query leaf row
-  | _, _ => False
 
 /-- **`shake_window(node, k)` and `shake_part`**, of `levels` levels whose order bits are `k`'s:
 for the node `d` read through `node`, the returned pointer reads a run of `levels` hinted siblings
@@ -119,14 +107,6 @@ def WalkedIf (rd : Reader) (w : ℕ) (d : Digest320) (q : ℕ) (rec top : E)
   sibs.length = qw * w ∧ NodeIf rd top (climbNode d q sibs (qw * w)) ∧
     ∀ i < w, ∃ run : E, LoadHolds rd rec i run ∧
       RunIf rd run (climbNode d q sibs (qw * i)) (pathWindow q i) ((sibs.drop (qw * i)).take qw)
-
-/-- **`pcs_walk(leaf, wins, rec)`** of `w` windows, on the pointer `top` to the node above them:
-for the node `d` read through `leaf` and a position `q` whose first `w` windows lie at `wins`, the
-windows are walked along some siblings (`WalkedIf`). -/
-def MeaningPcsWalkIf (w : ℕ) (rd : Reader) (leaf wins rec top : E) : Prop :=
-  ∀ (d : Digest320) (q : ℕ), NodeIf rd leaf d →
-    (∀ i < w, LoadHolds rd wins i (gen ^ pathWindow q i)) →
-    ∃ sibs : List Digest320, WalkedIf rd w d q rec top sibs
 
 end LeanVM.Guest.B1.Pcs
 

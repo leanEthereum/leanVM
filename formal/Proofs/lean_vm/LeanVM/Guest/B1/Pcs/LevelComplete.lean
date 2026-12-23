@@ -38,7 +38,6 @@ The converse of `Level.lean`, at the relation.
   of its six calls at the words: the record's, the shape's and the stream's cells loaded, the
   range checks on a memory defined below `2^κ`, `11 ≤ κ` (`LowDef`), the three capacities behind
   their pointers and the three permutations' runs behind theirs, the query grind passing.
-* `pcs_level_complete_of_calls`: then the relation of level `i`'s specialization holds.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -591,22 +590,6 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
   exact ⟨hst3, hk3, hch3, a1, hiz, a3, a4, l200, htc, l204, c205, m206, c207, m208, a209, q1,
     l210, q2, s14, s195, s199, m211, hpw, m213, s213, s13, haddr3, s214, c215, m216, s216, m217,
     a218, s218, s39, s48, trivial⟩
-
-/-- **`pcs_level`'s relation holds** of the words `W` at level `i`'s specialization, where its
-body holds at the honest valuation under the program's relation (`level_body_complete`, at the
-level's fold rounds and tree). -/
-theorem pcs_level_complete_of_calls {rd : Reader} (i : ℕ) (W : LevelWords)
-    (hfolds : W.folds = levelFold i)
-    (h : (osParams 4).map (levelVal rd W) = [W.lv, W.ls, W.pt, W.tabs] ∧
-      Stmt.HoldsList (coreProgram.Rel rd) rd (levelVal rd W) (levelBody W.folds (treeFn i)) False
-        fun rs ↦ rs = []) :
-    coreProgram.Rel rd (levelFn i) [W.lv, W.ls, W.pt, W.tabs] [] := by
-  obtain ⟨fn, hfind, hps, hbody⟩ := levelFn_is i
-  obtain ⟨hargs, hb⟩ := h
-  rw [rel_iff_fnSem hfind]
-  refine ⟨levelVal rd W, by rw [hps]; exact hargs, ?_⟩
-  rw [hbody, ← hfolds]
-  exact hb
 
 end
 end LeanVM.Guest.B1.Pcs

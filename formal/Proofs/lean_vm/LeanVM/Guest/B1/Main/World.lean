@@ -45,7 +45,6 @@ variable {rd : Reader} {σ : Val} {K : ℕ → KidRec}
 
 theorem segsOf_RX : (segsOf σ K).RX = lg σ 2 := rfl
 theorem segsOf_RS : (segsOf σ K).RS = lg σ 5 := rfl
-theorem segsOf_RP : (segsOf σ K).RP = lg σ 8 := rfl
 theorem segsOf_raws : (segsOf σ K).raws = lg σ 2 + lg σ 5 + lg σ 8 := rfl
 theorem segsOf_NC : (segsOf σ K).NC = lg σ 9 := rfl
 theorem segsOf_ex (c : ℕ) : (segsOf σ K).ex c = (K c).ex := rfl

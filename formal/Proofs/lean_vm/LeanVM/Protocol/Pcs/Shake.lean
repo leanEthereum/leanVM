@@ -36,8 +36,7 @@ from the byte that follows the message: `0x01` or `0x1F` (`padBlockWith`, `absor
   `LeanPcs.shakePadLanes ws` (**`LeanPcs.shake256_320With_words`**), and Keccak-256's of words and a
   counter byte `0` or `1` the words then `counterPadLanes` (**`keccak256With_words_counter`**).
 * leanPCS's two shapes: a node, one permutation of `LeanPcs.pairBlock` (`LeanPcs.hashPairWith_eq`),
-  and a leaf (`LeanPcs.hashLeafWith_eq`), four permutations for `64` words and six for `96`
-  (`LeanPcs.hashLeafWith_of_length_64`, `LeanPcs.hashLeafWith_of_length_96`).
+  and a leaf (`LeanPcs.hashLeafWith_eq`), four permutations for `64` words and six for `96`.
 -/
 
 @[expose] public section
@@ -481,9 +480,6 @@ def digest320Of (state : KeccakState) : Digest320 :=
 `0x1F`. -/
 abbrev shakePadBytes (data : Bytes) : Bytes := padBytesWith 0x1F data
 
-theorem shakePadBlock_eq_padBlockWith (remainingBytes : Bytes) :
-    shakePadBlock remainingBytes = padBlockWith 0x1F remainingBytes := rfl
-
 section With
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
@@ -565,24 +561,6 @@ theorem hashLeafWith_eq [LawfulMonad M] (leaf : List K) (h : leaf.length % 17 �
     rw [List.flatMap_map]
     rfl
   rw [hashLeafWith, hb, shake256_320With_words π _ (by rwa [List.length_map]), List.length_map]
-
-/-- **The hash of a leaf of `64` words** is four permutations: its lanes, then `0x1F`, two zero
-lanes and the lane `0x80…0`, seventeen at a time. -/
-theorem hashLeafWith_of_length_64 [LawfulMonad M] {leaf : List K} (h : leaf.length = 64) :
-    hashLeafWith π leaf =
-      digest320Of <$> absorbLanesWith π 4 (Vector.replicate 25 0)
-        (leaf.map K.lane ++ [0x1F, 0, 0, 0x8000000000000000]) := by
-  rw [hashLeafWith_eq π leaf (by rw [h]; decide), h, shakePadLanes, List.length_map, h]
-  rfl
-
-/-- **The hash of a leaf of `96` words** is six permutations: its lanes, then `0x1F`, four zero
-lanes and the lane `0x80…0`, seventeen at a time. -/
-theorem hashLeafWith_of_length_96 [LawfulMonad M] {leaf : List K} (h : leaf.length = 96) :
-    hashLeafWith π leaf =
-      digest320Of <$> absorbLanesWith π 6 (Vector.replicate 25 0)
-        (leaf.map K.lane ++ [0x1F, 0, 0, 0, 0, 0x8000000000000000]) := by
-  rw [hashLeafWith_eq π leaf (by rw [h]; decide), h, shakePadLanes, List.length_map, h]
-  rfl
 
 /-- The state a node's hash permutes: its two children's five lanes each, `0x1F`, and `0x80` in
 the top byte of the rate's last lane. -/

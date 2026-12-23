@@ -28,7 +28,7 @@ memory and no guest code, and where each callee's words sit in them:
 * `ChainC.at_level` and its corollaries: a chain's level `k`, its acceptance, and the sponge, the
   claim and the root the next level starts from;
 * `streamW`, `curOff`: the scalars, zero padded to `PCS_STREAM_CAP`, and each level's cursor;
-* `ptOff`, `ChainC.pt_alphas`, `ChainC.pt_tail`: where each level's fold challenges, and the
+* `ptOff`, `ChainC.pt_alphas`, `ChainC.pt_tail_eq`: where each level's fold challenges, and the
   coordinates after them, sit in the closing point `tailPoint (chainData n 0 Hs) (F.data n)`;
 * `accW`, `accA0`, `accA1`, `acc_level`: the running weight and claim before each level's glued
   weights, and the four cells `pcs_glued` takes at a level;
@@ -134,13 +134,6 @@ theorem SliceAt.trans (h1 : SliceAt W k ys) (h2 : SliceAt ys j zs) : SliceAt W (
     rw [Nat.add_assoc, h1 (j + t) hlt]
     exact e2
 
-theorem SliceAt.take (h : SliceAt W k ys) (m : ℕ) : SliceAt W k (ys.take m) := fun j hj ↦ by
-  have hj' : j < ys.length := by
-    rw [List.length_take] at hj
-    omega
-  rw [List.getElem_take]
-  exact h j hj'
-
 theorem SliceAt.drop (h : SliceAt W k ys) (m : ℕ) : SliceAt W (k + m) (ys.drop m) := fun j hj ↦ by
   have hj' : m + j < ys.length := by
     rw [List.length_drop] at hj
@@ -152,11 +145,6 @@ theorem SliceAt.drop (h : SliceAt W k ys) (m : ℕ) : SliceAt W (k + m) (ys.drop
 theorem sliceAt_drop (W : List E) (k : ℕ) : SliceAt W k (W.drop k) := by
   have := (sliceAt_self W).drop k
   rwa [Nat.zero_add] at this
-
-theorem SliceAt.map (h : SliceAt W k ys) (f : E → E) : SliceAt (W.map f) k (ys.map f) :=
-  fun j hj ↦ by
-    have hj' : j < ys.length := by rwa [List.length_map] at hj
-    rw [List.getElem?_map, h j hj', Option.map_some, List.getElem_map]
 
 end Slices
 
@@ -263,19 +251,6 @@ theorem first (h : ChainC n i S g root Hs F) (h0 : 0 < Hs.length) :
   · exact absurd h0 (Nat.lt_irrefl 0)
   · exact h.head
 
-/-- **Level `k + 1` starts from what level `k` leaves**: the sponge of its `λ`, its claim plus `λ`
-times its out-of-domain value, and the root it read, whose two scalars are those read. -/
-theorem next (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k + 1 < Hs.length) :
-    Hs[k + 1].S = Hs[k].S6 (levelVars n k) (levelSqueezes n k) ∧
-      Hs[k + 1].claim =
-        Hs[k].claim1 + Hs[k].lam (levelVars n k) (levelSqueezes n k) * Hs[k].y0 ∧
-      Hs[k + 1].root = rootOfScalars (Hs[k].x0, Hs[k].x1) ∧
-      rootScalars Hs[k + 1].root = (Hs[k].x0, Hs[k].x1) := by
-  obtain ⟨-, -, hx, -, h5⟩ := h.at_level k (by omega)
-  rw [Nat.zero_add, List.drop_eq_getElem_cons hk] at h5
-  obtain ⟨h1, h2, h3⟩ := h5.head
-  exact ⟨h1, h2, h3, by rw [h3]; exact rootScalars_rootOfScalars _ _ hx⟩
-
 /-- **The final level starts from what the last level before it leaves.** -/
 theorem final_start (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k + 1 = Hs.length) :
     F.S = Hs[k].S6 (levelVars n k) (levelSqueezes n k) ∧
@@ -293,11 +268,6 @@ end ChainC
 
 /-- Where level `k`'s scalars start in the stream: after the levels' before it. -/
 def curOff (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
-
-/-- A level's cursor ends where the next level's starts. -/
-theorem curOff_succ (n k : ℕ) : curOff n (k + 1) = curOff n k + levelWordsLen n k := by
-  rw [curOff, curOff, List.range'_1_concat, List.map_append, List.sum_append_nat, Nat.zero_add]
-  rfl
 
 /-- **The stream's buffer on an accepted opening**: the levels' scalars, the final level's, and
 zeros to `PCS_STREAM_CAP` words. -/
@@ -444,12 +414,6 @@ theorem length_pt_tail (h16 : 16 ≤ n) (h32 : n ≤ 32) (h : ChainC n 0 S g roo
   show n - (pcsFold0 + pcsFold * k) = n - 6 - 5 * k
   rw [show pcsFold0 = 6 from rfl, show pcsFold = 5 from rfl]
   omega
-
-theorem pt_tail (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) :
-    SliceAt (tailPoint (chainData n 0 Hs) (F.data n)) (pcsFold0 + pcsFold * k)
-      (tailPoint ((chainData n 0 Hs).drop (k + 1)) (F.data n)) := by
-  have e := sliceAt_drop (tailPoint (chainData n 0 Hs) (F.data n)) (pcsFold0 + pcsFold * k)
-  rwa [h.pt_tail_eq hk] at e
 
 end ChainC
 
@@ -807,15 +771,6 @@ theorem LevelHonest.Ok.length_queries (hok : H.Ok n i) :
     (H.data n i).queries.length = levelQueries n i := by
   show (H.openings.map _).length = _
   rw [List.length_map, hok.queries]
-
-/-- **The scale a level stores** is `λ² · λ^queries` of its record. -/
-theorem LevelHonest.Ok.scale (hok : H.Ok n i) :
-    H.lam (levelVars n i) (levelSqueezes n i) * H.lam (levelVars n i) (levelSqueezes n i) *
-        H.lam (levelVars n i) (levelSqueezes n i) ^ levelQueries n i =
-      (H.data n i).lam * (H.data n i).lam * (H.data n i).lam ^ (H.data n i).queries.length :=
-  (congrArg (fun q ↦ H.lam (levelVars n i) (levelSqueezes n i) *
-    H.lam (levelVars n i) (levelSqueezes n i) *
-    H.lam (levelVars n i) (levelSqueezes n i) ^ q) hok.length_queries).symm
 
 /-- A level's folds are a query each. -/
 theorem LevelHonest.length_data_folds (H : LevelHonest) (n i : ℕ) :

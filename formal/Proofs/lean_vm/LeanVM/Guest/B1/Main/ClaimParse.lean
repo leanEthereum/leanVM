@@ -134,11 +134,6 @@ theorem pcsStatementBytes_ofCells {a b c : E} (hc : c.limb 1 = 0) :
   rw [pcsStatementBytes, pcsStatementOfCells, cellsBytesRange, e, List.drop_zero, Nat.sub_zero,
     List.take_left' hl, toList_bytesVector (by rw [hl]), List.take_of_length_le (by rw [hl])]
 
-/-- A leanPCS statement's cells determine it. -/
-theorem pcsStatementCells_injective :
-    Function.Injective LeanVM.Guest.Prover.pcsStatementCells := fun s s' h ↦ by
-  rw [← pcsStatementOfCells_cells s, h, pcsStatementOfCells_cells]
-
 end
 
 end LeanVM.Node

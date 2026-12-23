@@ -190,16 +190,6 @@ def ClosingHeld (rd : Reader) (tail : E) :
             (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.1) * r.2.1))
           ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.2.state p claim'
 
-/-- An honest memory's last claim is the one the rounds' run returns. -/
-theorem ClosingHeld.run {tail : E} :
-    ∀ {rounds : List (E × E × E)} {j : ℕ} {fs cur claim : E} {S : KeccakState} {p claim' : E},
-      ClosingHeld rd tail j rounds fs cur claim S p claim' →
-      ∃ out, foldRun 0 rounds S claim = some out ∧ claim' = out.2.1
-  | [], _, _, _, claim, S, _, _, h => ⟨([], claim, S), rfl, h.2⟩
-  | r :: _, _, _, _, _, S, _, _, ⟨_, _, _, _, _, h⟩ => by
-    obtain ⟨out, hrun, hc⟩ := ClosingHeld.run h
-    exact ⟨_, foldRun_cons (foldStep_zero S r) hrun, hc⟩
-
 /-- **The rounds from round `j` hold on an honest memory**, of a valuation extending `σ`, whose
 values `4j`, `4j + 1`, `4j + 2` hold the sponge, the cursor and the claim. -/
 theorem closingRounds_complete
@@ -246,44 +236,6 @@ theorem closingRounds_complete
           show σ1 (.n (4 * j + 7)) = _ from hi 3 (by omega)]
         exact hload
     · exact hok i (by omega) (by rw [List.length_cons] at hi'; omega)
-
-/-- A function whose body is the template, completely. -/
-theorem closing_complete_of {name : FnId} {yr : ℕ} (hf : FnIs name (osParams 4) (closingBody yr))
-    {fs0 cur claim tail p claim' : E} {S : KeccakState} {rounds : List (E × E × E)}
-    (hl : rounds.length = yr) (h : ClosingHeld rd tail 0 rounds fs0 cur claim S p claim') :
-    coreProgram.Rel rd name [fs0, cur, claim, tail] [p, claim'] := by
-  obtain ⟨fn, hfind, hps, hbody⟩ := hf
-  obtain ⟨σ', hlow, hok, hp, hcl⟩ := closingRounds_complete
-    (fun a r hm ↦ (plain_round_holds rd a r).mpr hm) rounds 0
-    (Val.ofArgs [fs0, cur, claim, tail]) rfl rfl rfl rfl h
-  rw [Nat.zero_add, hl] at hp hcl
-  rw [rel_iff_fnSem hfind]
-  unfold Fn.Sem
-  rw [hps, hbody, closingBody]
-  have up : ∀ k < 4 * yr + 4, setl σ' (4 * yr + 4) [p, claim'] (.n k) = σ' (.n k) :=
-    fun k hk ↦ set_n_lt hk
-  have e4 : setl σ' (4 * yr + 4) [p, claim'] (.n (4 * yr + 4)) = p := by
-    rw [setl, set_n_in le_rfl (by simp), Nat.sub_self]
-    rfl
-  have e5 : setl σ' (4 * yr + 4) [p, claim'] (.n (4 * yr + 5)) = claim' := by
-    rw [setl, set_n_in (by omega) (by simp), show 4 * yr + 5 - (4 * yr + 4) = 1 by omega]
-    rfl
-  refine ⟨setl σ' (4 * yr + 4) [p, claim'], ?_, ?_⟩
-  · show [_, _, _, _] = _
-    rw [up 0 (by omega), up 1 (by omega), up 2 (by omega), up 3 (by omega), hlow 0 (by omega),
-      hlow 1 (by omega), hlow 2 (by omega), hlow 3 (by omega)]
-    rfl
-  · rw [holdsList_append, holdsList_range_flatten _ _ (fun i ↦ rfl)]
-    refine ⟨fun i hi ↦ (holds_closingRound i True _).mpr ⟨?_, trivial⟩, ?_⟩
-    · have hr := hok i (Nat.zero_le i) (by omega)
-      unfold ClosingRoundOk at hr ⊢
-      rw [up (4 * i) (by omega), up (4 * i + 1) (by omega), up (4 * i + 2) (by omega),
-        up (4 * i + 4) (by omega), up (4 * i + 5) (by omega), up (4 * i + 6) (by omega),
-        up (4 * i + 7) (by omega), up 3 (by omega)]
-      exact hr
-    · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-      exact ⟨by rw [e4, up (4 * yr) (by omega), hp],
-        by rw [e5, up (4 * yr + 2) (by omega), hcl], by rw [e4, e5]⟩
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -24,7 +24,6 @@ positions, agree and open to the root (`Walk`). The prover walks them:
 
 **`Walk.walkOk`** and **`Walk.capOk`**: this walk passes every check of the guest. So an owner
 exists for every path that needs one, and it is a function of the positions alone.
-**`Walk.fullOpenings_walkedOf`**: the openings rebuilt from the walk are the phase's.
 -/
 
 @[expose] public section
@@ -513,21 +512,6 @@ private theorem fullStep_walkedAt (hd : depth ≤ height) {n : ℕ} {o : Opening
     show fullStepAt _ depth height _ _ _ Tie.cap = o
     rw [fullStepAt]
     exact opening_eq rfl rfl (h.path_reach hd hmem)
-
-/-- **The openings rebuilt from the honest walk are the phase's.** -/
-theorem fullOpenings_walkedOf (hd : depth ≤ height) :
-    fullOpenings (labelOf H root height ops) depth height (walkedOf H depth ops) = ops := by
-  have key : ∀ n, n ≤ ops.length →
-      fullUpTo (labelOf H root height ops) depth height (walkedOf H depth ops) n = ops.take n := by
-    intro n
-    induction n with
-    | zero => exact fun _ ↦ rfl
-    | succ n ih =>
-      intro hn
-      have ho : ops[n]? = some ops[n] := List.getElem?_eq_getElem hn
-      rw [fullUpTo, ih (Nat.le_of_succ_le hn), List.getD_eq_getElem?_getD, getElem?_walkedOf ho,
-        Option.getD_some, h.fullStep_walkedAt hd ho, List.take_succ_eq_append_getElem hn]
-  rw [fullOpenings, walkedOf, List.length_mapIdx, ← walkedOf, key _ le_rfl, List.take_length]
 
 end Walk
 

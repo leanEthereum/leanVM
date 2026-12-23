@@ -123,10 +123,6 @@ def EntryPadZero (nc n : ℕ) (cells : List E) : Prop :=
 theorem EntryPadZero.limb1 {n : ℕ} {cells : List E} (h : EntryPadZero pcsCells n cells) :
     ∀ j < n, (cells.getD (pcsCells * j + 2) 0).limb 1 = 0 := fun j hj => (h rfl j hj).1
 
-/-- A signature claim has no padding. -/
-theorem entryPadZero_claims (n : ℕ) (cells : List E) : EntryPadZero claimCells n cells :=
-  fun h => absurd h (by decide)
-
 /-- Entry `j`'s padding, as the guest asserts it on the entry's last cell (`child_claims`, `child_claims_mono`). -/
 def PadAt (nc j : ℕ) (cells : List E) : Prop := nc = pcsCells → IsInK (cells.getD (nc * j + (nc - 1)) 0)
 

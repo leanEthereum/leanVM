@@ -123,42 +123,5 @@ def PackBody (rd : Reader) (lanes cells x : E) : Prop :=
   ∃ u, LoadHolds rd (lanes * (x * x)) 0 u ∧ ∃ v, LoadHolds rd (lanes * (x * x)) 1 v ∧
     LoadHolds rd (cells * x) 0 (u + word 0 1 * v)
 
-theorem packBody_gen_pow (rd : Reader) (lanes cells : E) (i : ℕ) :
-    PackBody rd lanes cells (gen ^ i) ↔ PackAt rd lanes cells i := by
-  simp only [PackBody, PackAt, ← pow_add, ← two_mul, loadHolds_mul_gen_pow, Nat.add_zero]
-  exact ⟨fun ⟨u, hu, v, hv, h⟩ ↦ ⟨u, v, hu, hv, h⟩, fun ⟨u, v, hu, hv, h⟩ ↦ ⟨u, hu, v, hv, h⟩⟩
-
-/-- `pcs_pack`'s loop, one step at depth `d + 1`. -/
-theorem pack_loop_sound (rd : Reader) (N cells lanes : E) (d : ℕ) (x : E)
-    (h : coreProgram.relN rd (d + 1) fn_idx% «pcs_pack_loop0» (x :: [N, cells, lanes]) []) :
-    PackBody rd lanes cells x ∧ IsInK (x * gen + N) ∧
-      (x * gen + N ≠ 0 →
-        coreProgram.relN rd d fn_idx% «pcs_pack_loop0» (x * gen :: [N, cells, lanes]) []) := by
-  revert h
-  rw [relN_succ_iff_fnSem (find% «pcs_pack_loop0»)]
-  vc [word_gen]
-  simp only [and_true, PackBody]
-  rintro ⟨u, hu, v, hv, hc, hK, hn⟩
-  exact ⟨⟨u, hu, v, hv, hc⟩, hK, hn⟩
-
-/-- `pcs_pack`'s loop, one step back. -/
-theorem pack_loop_complete (rd : Reader) (N cells lanes : E) (x : E)
-    (hB : PackBody rd lanes cells x) (hK : IsInK (x * gen + N))
-    (hnext : x * gen + N ≠ 0 →
-      coreProgram.Rel rd fn_idx% «pcs_pack_loop0» (x * gen :: [N, cells, lanes]) []) :
-    coreProgram.Rel rd fn_idx% «pcs_pack_loop0» (x :: [N, cells, lanes]) [] := by
-  rw [rel_iff_fnSem (find% «pcs_pack_loop0»)]
-  vc [word_gen]
-  simp only [and_true]
-  obtain ⟨u, hu, v, hv, hc⟩ := hB
-  exact ⟨u, hu, v, hv, hc, hK, hnext⟩
-
-/-- **`pcs_pack(lanes, cells, n_g)`**: it returns nothing, `n_g` is `g^m` and each of the first `m`
-cells holds two lanes. -/
-def MeaningPcsPack (rd : Reader) : List E → List E → Prop
-  | [lanes, cells, ng], rets => rets = [] ∧
-      ∃ m < ordG, ng = gen ^ m ∧ ∀ i < m, PackAt rd lanes cells i
-  | _, _ => False
-
 end
 end LeanVM.Guest.B1.Pcs

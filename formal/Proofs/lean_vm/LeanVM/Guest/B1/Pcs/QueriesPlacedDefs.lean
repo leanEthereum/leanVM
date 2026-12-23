@@ -90,15 +90,6 @@ structure WalkIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (ews : List E) 
   ptrs : ∀ k < j, ∀ v < X.runs k, SubRun L (A.recE k + v) [ptr (P.runE k v)]
   runs : ∀ k < j, ∀ v < X.runs k, SubRun L (P.runE k v) (X.runW k v)
 
-theorem WalkIn.mono {L L' : Main.Layout} {X : Lvl} {A : Adr} {P : Pos} {ews : List E} {j : ℕ}
-    (h : WalkIn L X A P ews j) (hL : ∀ q ∈ L, q ∈ L') : WalkIn L' X A P ews j :=
-  ⟨hL _ h.tabs, hL _ h.eqw, h.first.mono hL, fun k hk ↦ (h.qwins k hk).mono hL,
-    fun k hk ↦ (h.qmark k hk).mono hL, fun k hk ↦ (h.qfold k hk).mono hL,
-    fun k hk ↦ (h.wins k hk).mono hL,
-    fun k hk hr ↦ ⟨((h.cap k hk hr).1).mono hL, ((h.cap k hk hr).2).mono hL⟩,
-    fun k hk ↦ (h.leaf k hk).mono hL, fun k hk ↦ (h.tail k hk).mono hL,
-    fun k hk v hv ↦ (h.ptrs k hk v hv).mono hL, fun k hk v hv ↦ (h.runs k hk v hv).mono hL⟩
-
 /-- **The loop's arguments** at iteration `j` of `n`. -/
 def loopArgs (A : Adr) (n j : ℕ) : List E :=
   [gen ^ j, gen ^ n, ptr A.linksE, ptr A.queriesE, gen ^ (n - 1), ptr A.eqwE,

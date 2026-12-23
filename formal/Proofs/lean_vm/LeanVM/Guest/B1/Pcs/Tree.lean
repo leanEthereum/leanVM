@@ -40,14 +40,10 @@ three cells.
 * **`pt_sound_at`**: under a call relation below the program's, for a cap of `cd` levels and `w`
   windows below it: the eq table, `CapHeap` of the cap in memory for some flags' buffer, the
   `pcs_queries` call on the cap's leaves, and the returned words, the cells of the cap's node `1`;
-* `capLeaf_of_flag`, **`treeOpens_of_cap_queries`**: a leaf the walk flags is flagged in the cap
+* `capLeaf_of_flag`, **`treeOpens_of_cap_queries_marks`**: a leaf the walk flags is flagged in the cap
   and has its node, so the cap's checks and the queries' paths (`MeaningPcsQueries`) open the
-  level's tree against the cap's root, by the openings rebuilt from the walked paths;
-  **`treeOpens_of_cap_queries_marks`**: with each query's path the one its mark names, the phase
+  level's tree against the cap's root, with each query's path the one its mark names: the phase
   the witness reads;
-* `PcsQueriesSound`: what this module takes of `pcs_queries`, under a precondition `Pre` on the
-  query records and the tables;
-* `MeaningPcsTreeP`: the function's meaning;
 * `treeFn_mem`, `levelFolds_eq`, `rowLen_level`, `pcsQueriesFns_getElem`: a level's
   specializations are deployed ones, at its base, folds and windows.
 -/
@@ -266,27 +262,6 @@ theorem capLeaf_of_flag (rd : Reader) (cap flags : E) (pd cd i : ℕ)
   rw [Nat.add_sub_cancel_left, capLeafAt_eq]
   exact ⟨⟨1, (loadHolds_mul_gen_pow rd flags _ i 1).mp h, one_ne_zero⟩, rfl⟩
 
-/-- **A level's tree from its cap in memory and its queries' paths**: with `CapHeap` of the cap at
-`cap` and `flags`, and `pcs_queries`' meaning on the cap's leaves for the walked paths `ws`, the
-openings rebuilt from `ws` against the cap, in the order the queries were sampled, open the tree
-against the cap's node `1`. -/
-theorem treeOpens_of_cap_queries {rd : Reader} {cap flags eqw queries tabs : E}
-    {base folds w cd n : ℕ} {ws : List Walked} {rets : List E}
-    (hcap : CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags))
-    (hm : MeaningPcsQueries base folds w cd n rd ws
-      [cap * gen ^ (3 * 2 ^ cd), flags * gen ^ 2 ^ cd, eqw, queries, tabs, gen ^ n] rets)
-    (hd : qw * w + cd ≤ 64) (hn : n < ordG) {positions : List ℕ} (hpl : positions.length = n)
-    (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
-    (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
-    {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
-    ∃ slots : List ℕ, TreeOpens rd queries base alphas (capNode rd cap 1) (qw * w + cd)
-      (rowLen base folds) positions
-      (phaseOf (capLevel (capNode rd cap) (qw * w) cd) (qw * w) (qw * w + cd) ws slots) := by
-  have hok := hcap.capOk (qw * w)
-  obtain ⟨slots, hp⟩ := pathsOut_of_queries hm hok
-    (fun i hi ↦ capLeaf_of_flag rd cap flags (qw * w) cd i hi) hd hn hpl hp64 hpos hal hE
-  exact ⟨slots, treeOpens_of_paths hok (Nat.le_add_right _ _) hp⟩
-
 /-- **A level's tree, its phase read off the marks**, of a level of fewer than `2^34` queries: the
 phase is the rebuilt opening, for each sampled query, of the walked path its mark names, the mark
 read by a logarithm `lg` exact below the query count, as the witness of an opening reads it
@@ -310,41 +285,6 @@ theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs
   rwa [phaseOf, List.map_map] at h
 
 /-! ## The function -/
-
-/-- **What this module takes of `pcs_queries`**, at a base and `folds` fold rounds: under a call
-relation below the program's that unfolds at a frame map, a call of the specialization at `j + 1`
-windows on `n_g = g^n`, for a cap of `cd` levels and `n` below the order of `g`, under the
-precondition `Pre` on the query records and the tables, has `pcs_queries`' meaning for some walked
-paths. -/
-def PcsQueriesSound (base folds : ℕ) (Pre : Reader → E → E → ℕ → ℕ → ℕ → Prop) : Prop :=
-  ∀ (rd : Reader) (C : CallRel) (V : FrameMap), UnfoldsVP coreProgram rd C V →
-    CallRel.Le C (coreProgram.Rel rd) →
-    ∀ (j cd n : ℕ) (hj : j < (pcsQueriesFns base).length)
-      (leaves reached eqw queries tabs : E) (rets : List E),
-      pcsCapMin ≤ cd → cd < pcsCapMin + pcsCaps → n < ordG → Pre rd queries tabs (j + 1) cd n →
-      C (pcsQueriesFns base)[j] [leaves, reached, eqw, queries, tabs, gen ^ n] rets →
-      ∃ ws : List Walked, MeaningPcsQueries base folds (j + 1) cd n rd ws
-        [leaves, reached, eqw, queries, tabs, gen ^ n] rets
-
-/-- **`pcs_tree(queries, alphas, tabs, n_g, capsel, wsel)`** of a level of base `base` and
-`folds` fold rounds, under `pcs_queries`' precondition `Pre`: for `n_g = g^n`, `n` below
-the order of `g`, a cap of `cd` levels (`capsel = g^(cd - PCS_CAP_MIN)`), `w` windows below it
-(`wsel = g^(w - 1)`), the `folds` fold challenges `as` at `alphas` and the positions `positions` of
-the `n` query records at `queries`, each below `2^64`, the three returned words are a root's node
-(`digestOdd`) and the level's tree, of `QW · w + cd` levels and leaves of `rowLen base folds` words,
-is opened against it by a phase of openings (`TreeOpens`). -/
-def MeaningPcsTreeP (base folds : ℕ) (Pre : Reader → E → E → ℕ → ℕ → ℕ → Prop) (rd : Reader) :
-    List E → List E → Prop
-  | [queries, alphas, tabs, nG, capsel, wsel], rets =>
-      ∀ (cd w n : ℕ) (as : List E) (positions : List ℕ),
-        pcsCapMin ≤ cd → cd < pcsCapMin + pcsCaps → 1 ≤ w → w ≤ pcsWindows → n < ordG →
-        nG = gen ^ n → capsel = gen ^ (cd - pcsCapMin) → wsel = gen ^ (w - 1) →
-        Pre rd queries tabs w cd n → as.length = folds → ReadsAt rd alphas as →
-        positions.length = n → (∀ q ∈ positions, q < 2 ^ 64) →
-        (∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j])) →
-        ∃ (root : Digest320) (phase : List LeanPcs.Opening), rets = digestOdd root ∧
-          TreeOpens rd queries base as root (qw * w + cd) (rowLen base folds) positions phase
-  | _, _ => False
 
 /-! ## A level's specializations -/
 

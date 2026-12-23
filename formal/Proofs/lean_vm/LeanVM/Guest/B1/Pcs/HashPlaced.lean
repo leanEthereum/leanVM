@@ -36,11 +36,10 @@ specializations of each.
 
 * `HashBody`, `hash_completeAt`: a body of the form of `pcs_keccak`'s and `pcs_shake`'s, and its
   placed completeness from its honest valuation and its tail's.
-* **`pcs_keccak_placed'`**, **`pcs_shake_placed'`**: the two hashes as leaves of the shapes
-  (`PlacedAt`), on the message's cells at `g^msgE`, read on every memory holding the caller's
-  words.
-* `pcs_keccak_counter_placed`, `pcs_shake_sponge_placed`: the same on cells that hold a message,
-  with the pads after it, returning the cells of Keccak-256's and SHAKE256's states.
+* **`pcs_keccak_counter_placed`**, **`pcs_shake_sponge_placed`**: the two hashes as leaves of the
+  shapes (`PlacedAt`), on the cells at `g^msgE` that hold a message, with the pads after it, read
+  on every memory holding the caller's words, returning the cells of Keccak-256's and SHAKE256's
+  states.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -520,44 +519,6 @@ theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
     B2C.fs f + (absorbB p + tailWords tails) = hashC f tails + absorbIter * p := by
   simp only [absorbB, hashC, Nat.mul_comm p]
   omega
-
-/-- **`pcs_keccak`, placed**: the two Keccak-256 hashes of the message's cells at `g^msgE`, `p`
-pairs of whole blocks then the tail `s`; it returns the first's first two cells and the second's
-first. The cells are read on every memory holding the caller's words. -/
-theorem pcs_keccak_placed' {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcsTails)
-    {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
-    (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad0 pad1 : E}
-    (ht0 : HashTops cells p s pad0) (ht1 : HashTops cells p s pad1) (msgE : ℕ) (Lin : Layout)
-    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (VerifySub.ptr msgE) cells) :
-    PlacedAt fn_idx% «pcs_keccak» Lin [VerifySub.ptr msgE, gen ^ p, gen ^ s, pad0, pad1]
-      (Returns [cellN (hashState cells p s pad0) false 0, cellN (hashState cells p s pad0) false 1,
-        cellN (hashState cells p s pad1) false 0])
-      (.leaf fn_idx% «pcs_keccak» [(1, p)]) [] := by
-  obtain ⟨v, hv, hle⟩ := keccak_words_le (p := p) (lt_of_le_of_lt hp (by decide))
-  rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm] at hmsg ⊢
-  refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
-    (CompleteAtFBT.noPops hash_noWit.1 (pcs_keccak_completeAt hp hs hl htop ht0 ht1 hmsg))
-  rw [List.mem_singleton.mp hq]
-  exact gen_pow_eq_ofK p
-
-/-- **`pcs_shake`, placed**: SHAKE256's state of the message's cells at `g^msgE`, `p` pairs of
-whole blocks then the tail `s`; it returns its first three cells. The cells are read on every
-memory holding the caller's words. -/
-theorem pcs_shake_placed' {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcsTails)
-    {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
-    (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad : E}
-    (ht : HashTops cells p s pad) (msgE : ℕ) (Lin : Layout)
-    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (VerifySub.ptr msgE) cells) :
-    PlacedAt fn_idx% «pcs_shake» Lin [VerifySub.ptr msgE, gen ^ p, gen ^ s, pad]
-      (Returns [cellN (hashState cells p s pad) false 0, cellN (hashState cells p s pad) false 1,
-        cellN (hashState cells p s pad) false 2])
-      (.leaf fn_idx% «pcs_shake» [(1, p)]) [] := by
-  obtain ⟨v, hv, hle⟩ := shake_words_le (p := p) (lt_of_le_of_lt hp (by decide))
-  rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm] at hmsg ⊢
-  refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
-    (CompleteAtFBT.noPops hash_noWit.2 (pcs_shake_completeAt hp hs hl htop ht hmsg))
-  rw [List.mem_singleton.mp hq]
-  exact gen_pow_eq_ofK p
 
 /-! ## On cells that hold a message -/
 

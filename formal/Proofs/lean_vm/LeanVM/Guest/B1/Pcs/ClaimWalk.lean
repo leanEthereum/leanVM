@@ -33,9 +33,6 @@ words (`ClaimArm`, `ClaimTail`), the arms' words one table (`claimRows`, `pcs_cl
 * `pairs_layout`, `even_layout`, `odd_layout`, `layout_iff`: the pairs' loads are the cells of the
   claim's digits (`cellsOfDigits`) and its carries, the elements the pairs pop at `el` and, at an
   odd size, the value where `pcs_odd_value` writes it, the record's cell;
-* **`pcs_claim_holds`**: on a memory image and the window table, the relation is `ClaimWalk`, both
-  ways: the root's lanes, the elements, the message cells, the record, the point, with
-  `pcs_keccak`, `pcs_shake` and `pcs_ood_coordinate` kept as relations on those cells.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -1089,17 +1086,6 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
           exact Nat.add_comm 1 b
         rw [e] at hp
         exact hp
-
-/-- **`pcs_claim`'s core IR is the walked claim**, on a memory image and the window table: it
-returns nothing, `nsel` is `g^i` for a size `16 + i` of leanPCS, and the claim is read and laid
-out (`ClaimWalk`). -/
-theorem pcs_claim_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
-    (nsel point oodp out : E) (rets : List E) :
-    coreProgram.Rel rd fn_idx% «pcs_claim» [nsel, tabs, point, oodp, out] rets ↔
-      rets = [] ∧ ∃ i, i ≤ 16 ∧ nsel = gen ^ i ∧ ∃ rs xs msg h01 h23 h45 s01 s23 s45,
-        ClaimWalk rd (16 + i) tabs point oodp out rs xs msg h01 h23 h45 s01 s23 s45 :=
-  (pcs_claim_raw rd nsel tabs point oodp out rets).trans
-      (claimRaw_iff hr ht nsel point oodp out rets)
 
 end
 end LeanVM.Guest.B1.Pcs

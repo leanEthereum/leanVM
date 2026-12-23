@@ -33,7 +33,6 @@ of the last state's cells.
 * `leafVal_hint`: the frame's hinted cells are the row's (`Prover.leafCells`).
 * `leafRunW_node`: the frame's last state starts with the row's leaf digest.
 * `leafFoldW_eqw`: the frame's fold over the eq table of the level's challenges is the row's fold.
-* **`pcs_leaf_rel`**: the level's leaf function has the call `[eqw, query] ↦ [p]`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -1124,37 +1123,6 @@ theorem leafFoldW_eqw (hrow : row.length = rowLen (levelBase i) (levelFolds i)) 
     have hl := Finset.mem_range.mp hl
     show ws'.getD l 0 * laneW row l = _
     rw [hws l hl, hlane l hl]
-
-/-- **The leaf function of level `i` has the call `[eqw, query] ↦ [p]`**: for a row and the words
-of the table at `eqw`, where the frame's fold is in the query's fold cell and the frame's last
-state is read behind `p`. -/
-theorem pcs_leaf_rel (i : ℕ) (hrow : row.length = rowLen (levelBase i) (levelFolds i))
-    (hws : ws.length = 2 ^ levelFolds i) (heqw : WordsAt rd eqw ws)
-    (hfold : LoadHolds rd query qFold (leafFoldW i row ws))
-    (hF : (Atom.frameAddr (.n (leafAddrV i))
-      ((List.range 13).map fun c ↦ V.n (leafOut i + c))).Holds rd
-        (leafVal i eqw query p row ws)) :
-    coreProgram.Rel rd (leafFn i) [eqw, query] [p] := by
-  have hA := leafA_honest hrow hws heqw hfold hF
-  rcases i with _ | i
-  · obtain ⟨f, hf, hp, hb⟩ := pcs_leaf_fn (i := 0) (by decide)
-    refine (rel_iff_sem (show coreProgram.find? (leafFn 0) = some f from hf) _ _).mpr
-      ⟨leafVal 0 eqw query p row ws, ?_, ?_⟩
-    · rw [hp]
-      rfl
-    · rw [hb]
-      show Stmt.HoldsList _ rd _ (pcsLeaf0A ⧺ [.ret [.n 440]]) False _
-      rw [holdsList_append, holdsList_atoms pcsLeaf0A_atoms]
-      exact ⟨hA, rfl⟩
-  · obtain ⟨f, hf, hp, hb⟩ := pcs_leaf_fn (i := 1) (by decide)
-    refine (rel_iff_sem (show coreProgram.find? (leafFn (i + 1)) = some f from hf) _ _).mpr
-      ⟨leafVal (i + 1) eqw query p row ws, ?_, ?_⟩
-    · rw [hp]
-      rfl
-    · rw [hb]
-      show Stmt.HoldsList _ rd _ (pcsLeaf1A ⧺ [.ret [.n 437]]) False _
-      rw [holdsList_append, holdsList_atoms pcsLeaf1A_atoms]
-      exact ⟨hA, rfl⟩
 
 end Leaf
 

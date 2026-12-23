@@ -265,14 +265,6 @@ theorem SubRun.region' {N : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun N e
 /-- **Every entry of `N` lies in `M`.** -/
 def SubL (N M : Main.Layout) : Prop := ∀ q ∈ N, SubRun M q.1 q.2
 
-theorem SubL.memL {N M : Main.Layout} (h : SubL N M) {rd : Reader} (hm : MemL rd M) : MemL rd N :=
-  fun q hq ↦ (h q hq).reads hm
-
-theorem SubL.region {N M : Main.Layout} (h : SubL N M) {i : ℕ} (hi : RegionL N i) :
-    RegionL M i := by
-  obtain ⟨q, hq, h1, h2⟩ := hi
-  exact (h q hq).region' h1 h2
-
 /-- A load of word `k` of words that lie in a layout, through any pointer and offset to its
 address: it holds on a memory that holds the layout, in the layout's region. -/
 theorem SubRun.loadAt {M : Main.Layout} {a : ℕ} {ws : List E} (h : SubRun M a ws) {rd : Reader}

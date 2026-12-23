@@ -34,9 +34,6 @@ The kernel evaluates the shapes once (`kernel_lit`: `pcsOpenE`, `pcsOpenWE`, `pc
 * `statement_weight_le`: a valid tree of that shape executes at most `pcsStmtC op` instructions of
   `op` and `pcsClaimC op` per claim, the largest over the sizes.
 * `statement_words_le`: its shape's words are at most `pcsStmtW` and `pcsClaimW` per claim.
-* `pcs_within_cap`, `pcs_words_within_cap`: the most claims a node opens (`PCS_MAX_OPENINGS`), each
-  a statement of its own, stay within the cap of each opcode's instructions and of the words that
-  the deployed limits keep (`End.instrLog`, `End.wordsLog`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -307,16 +304,6 @@ theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n �
   rw [← fsFast_eq, ← pcsIterW_eq]
 
 /-! ## Within the caps -/
-
-/-- **The most claims a node opens stay within each opcode's cap**, each a statement of its own:
-one claim with its opening and a statement's check take at most a `PCS_MAX_OPENINGS`-th of it. -/
-theorem pcs_within_cap (op : Opcode) :
-    pcsMaxOpenings * (pcsStmtC op + pcsClaimC op) ≤ 2 ^ End.instrLog op := by
-  cases op <;> decide
-
-/-- **The most claims a node opens stay within the words' cap.** -/
-theorem pcs_words_within_cap : pcsMaxOpenings * (pcsStmtW + pcsClaimW) ≤ 2 ^ End.wordsLog := by
-  decide
 
 end
 end LeanVM.Guest.Count

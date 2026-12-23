@@ -75,12 +75,6 @@ theorem countRun_set {ws : List E} {b off c m j : ℕ} (hc : slotW ws c = gen ^ 
     rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
         addressOfIndex, ← pow_add]
 
-/-- The address of cell `j` behind slot `b`. -/
-theorem cellAddr (ws : List E) (b j : ℕ) :
-    (⟨[(b, 1)], j⟩ : CCell).addrW (slotW ws) = (slotW ws b).limb 0 * addressOfIndex j := by
-  simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one]
-  rw [B1.limb0_mul_ofK]
-
 variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
     {es : List Ev} {g : FnId}
   {args rets : List V}

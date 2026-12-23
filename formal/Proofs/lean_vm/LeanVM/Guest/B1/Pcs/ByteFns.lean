@@ -31,7 +31,7 @@ so each function's relation is its meaning, both ways:
 * **`pcs_reverse_holds`**: `x` is in `K` and the function returns it with its bytes reversed
   (`reverseK`);
 * **`pcs_element_holds`**: the function returns the four pieces of `x`'s `24` big-endian bytes
-  (`elementPieces`, `MeaningPcsElement`).
+  (`elementPieces`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs

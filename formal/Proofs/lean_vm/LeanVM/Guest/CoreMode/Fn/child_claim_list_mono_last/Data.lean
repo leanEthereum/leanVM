@@ -70,9 +70,6 @@ def mlShape3 : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
   (guest_const% PCS_CELLS, mlEnt, mlGap, mlStride3,
       valf% «child_claim_list_mono_last» "limit_g", mlLinks)
 
-/-- Its ghost family's reads and links, each headed by its entry size. -/
-def mlShapes : List (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := [mlShape5, mlShape3]
-
 /-- **Its ghost family's specializations** (`CoreMode.mlK`): at each entry size,
 `child_claim_list_mono_last__L{k}_L{cells}`, `1 ≤ k < 17`, at `k` of the size's `monoLast`. -/
 def mlLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) :=

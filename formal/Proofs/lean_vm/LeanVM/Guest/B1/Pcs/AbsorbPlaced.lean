@@ -171,10 +171,6 @@ theorem absorbLoop_pure :
     coreProgram.PureIn [fn_idx% «pcs_absorb_loop0», fn_idx% «pcs_absorb_pair»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
-/-- `pcs_absorb_pair` places nothing. -/
-theorem absorbPair_pure : coreProgram.PureIn [fn_idx% «pcs_absorb_pair»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
-
 /-- `pcs_absorb`'s loop is exact on every valid tree. -/
 theorem absorbLoop_exactOk : ExactOk fn_idx% «pcs_absorb_loop0» :=
   .free (exactFreeG_of_callee (j := idx% «pcs_absorb») (by decide +kernel))

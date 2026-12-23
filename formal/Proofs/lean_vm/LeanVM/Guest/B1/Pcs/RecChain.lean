@@ -91,21 +91,6 @@ def ChainHeld (rd : Reader) (w cd : ℕ) (links : E) (ws : List Walked) (folds :
 
 /-! ## The cells are defined -/
 
-/-- **A held record's cells are defined**: on a memory that holds the record, every address of
-`RecCells` has a word. -/
-theorem RecHeld.defined {rd : Reader} {w : ℕ} {rec wins fold leaf : E} {sibs : List Digest320}
-    (h : RecHeld rd w rec wins fold leaf sibs) (hw : qw * w < 2 ^ 64 - 1) {y : K}
-    (hy : RecCells w rd rec y) : ∃ v, rd y = some v := by
-  obtain ⟨rest, l, hrest, hl, hy⟩ := hy
-  have e := gen_pow_inj (by omega) (by omega) (loadHolds_unique hrest h.rest)
-  have hlt : l < sibs.length := by have := h.le; omega
-  obtain ⟨run, hrun, hs⟩ := h.sib l hlt
-  rcases hy with rfl | ⟨run', j, hrun', hj, rfl⟩
-  · exact ⟨run, hrun.2⟩
-  · obtain rfl := loadHolds_unique hrun' hrun
-    have h3 : j < (digestSib sibs[l]).length := by simpa [digestSib] using hj
-    exact ⟨_, ((loadHolds_mul_gen_pow rd run' (sibAt l) j _).mp (hs j h3)).2⟩
-
 end LeanVM.Guest.B1.Pcs
 
 end

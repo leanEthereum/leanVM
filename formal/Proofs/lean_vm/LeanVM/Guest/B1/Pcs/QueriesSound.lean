@@ -87,7 +87,7 @@ noncomputable def pcsWalkWith (pw : PathWitness) (rd : Reader) (V : FrameMap) (i
 /-- **The leaves are sound at a frame, their row `leafRow`**: under a call relation that unfolds at
 `V`, a call of level `i`'s leaf on `[eqw, query]` returning `[leaf]` has a row of the level's
 width, off its frame, whose leaf's node is read through `leaf` and whose fold at any challenges
-with the eq table `eqw` is in the query's fold cell (`MeaningPcsLeafIf`). -/
+with the eq table `eqw` is in the query's fold cell. -/
 def LeafSound : Prop :=
   ∀ (i : ℕ) {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsVP coreProgram rd C V →

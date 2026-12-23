@@ -96,9 +96,6 @@ theorem word_limbs_kToNat (x : E) :
   rw [word, ofBits_kToNat, ofBits_kToNat, ofBits_kToNat]
   exact eq_ofLimbs x
 
-/-- A cell of two numbers has a zero top limb. -/
-theorem cellOf_limb2 (a b : ℕ) : (Sig.cellOf a b).limb 2 = 0 := rfl
-
 /-! ## Digits -/
 
 /-- The number of bytes given lowest first. -/

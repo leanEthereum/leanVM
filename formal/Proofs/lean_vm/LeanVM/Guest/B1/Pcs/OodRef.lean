@@ -27,8 +27,7 @@ returns them as an element of `E`, the last lane first.
 
 * `ocRef`: the function read line by line, `pcs_reverse`'s relation a parameter.
 * `oodInput n root`, `oodCoordinate n root b`: the input's first `53` bytes, and the coordinate,
-  the element of the last `24` bytes of the hash of the input and the byte `b`
-  (`oodPoint_getElem?`: coordinate `b` of the Spec's out-of-domain point).
+  the element of the last `24` bytes of the hash of the input and the byte `b`.
 * **`ocRef_sem`**: on the window table, cells that hold the input and `b = g^i`, `i < 32`, with
   `pcs_reverse`'s meaning, the function's relation is "it returns `oodCoordinate n root i`".
 -/
@@ -63,15 +62,6 @@ Keccak-256 hash of the input and the byte `b`. -/
 def oodCoordinate (n : ℕ) (root : Digest320) (b : ℕ) : E :=
   elementOfBytes ((KeccakHash.digestBytes
     (keccak256 (oodInput n root ++ [b.toUInt8]))).drop (32 - 24))
-
-/-- **`oodCoordinate` is the Spec's**: coordinate `b < n` of the out-of-domain point of `root`. -/
-theorem oodPoint_getElem? {n b : ℕ} (hb : b < n) (root : Digest320) :
-    (Id.run (LeanPcs.oodPointWith (M := Id) keccakF1600 n root))[b]? =
-      some (oodCoordinate n root b) := by
-  rw [LeanPcs.oodPointWith_keccakF1600]
-  show ((List.range n).map _)[b]? = _
-  rw [List.getElem?_map, List.getElem?_range hb]
-  rfl
 
 /-- **The element of a digest's last `24` bytes**, from the cells of its state: the reversed high
 limb of cell `1`, the reversed low limb of cell `1`, the reversed high limb of cell `0`. -/

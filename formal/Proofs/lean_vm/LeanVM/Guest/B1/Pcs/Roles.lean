@@ -26,20 +26,20 @@ this tree's data. The theorems here are the joints between the roles, each prove
 
 From the statement down:
 
-* **The statement's hash** (`pcs_statement`, `MeaningPcsStatement`), and **one claim of a
+* **The statement's hash** (`pcs_statement`), and **one claim of a
   statement** (`pcs_claim_opening`, `ClaimOpeningOut`).
-* **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`: `MeaningPcsElement`),
+* **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`),
   **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
-  (`pcs_ood_coordinate`: `MeaningOodCoordinate`), together **the claim** (`pcs_claim`:
+  (`pcs_ood_coordinate`), together **the claim** (`pcs_claim`:
   `ClaimOut`).
 * **One opening** (`pcs_open`, an `OpenRun`): **`claimOpeningOut_of_open`** gives
   `ClaimOpeningOut` from the claim and its opening's run.
-* **A level** (`pcs_level`: `LevelRuns`, `MeaningPcsLevel`), **the final level** (`pcs_final`:
-  `FinalRuns`, `MeaningPcsFinal`) and **the glued weights** (`pcs_glued`: `GluedOut`,
+* **A level** (`pcs_level`: `LevelRuns`), **the final level** (`pcs_final`:
+  `FinalRuns`) and **the glued weights** (`pcs_glued`: `GluedOut`,
   `MeaningPcsGlued`), on `levelStep` and `finalStep`. The guest's running claim is the Spec's less
   a deficit: a level's query batch joins the claim in `pcs_glued`, after the later rounds, so the
   claims are related by the challenges drawn in between (`LevelRuns.run`, `FinalRuns.run`).
-* **Fold rounds** (`pcs_fold_rounds`, `pcs_closing`: `MeaningPcsFoldRounds`).
+* **Fold rounds** (`pcs_fold_rounds`, `pcs_closing`).
 * **Cap and tree** (`pcs_cap`, `pcs_tree`: `CapHeap`, `TreeOpens`) and **paths
   and ties** (`pcs_queries`, `pcs_path`: `PathsOut`), on `LeanPcs.WalkOk` and `LeanPcs.CapOk`:
   **`CapHeap.capOk`**, **`treeOpens_of_paths`** and **`TreeOpens.openPhase`** take them to the
@@ -80,17 +80,6 @@ claim's hash lies at `hl`, and the opening is accepted. -/
 def ClaimOpeningOut (rd : Reader) (hl : E) (o : Bytes × Proof) : Prop :=
   HashAt rd hl (h40 claimTag o.1) ∧ LeanPcs.verify o.1 o.2 = true
 
-/-- **`pcs_statement(hl, slot, ksel)`**: it returns nothing, and for `ksel = g^(k - 1)` with
-`1 ≤ k ≤ PCS_MAX_CLAIMS`, and `k` hashes of `40` bytes at `hl`, the three cells at `slot` are the
-statement's, the hash of the hashes then `8` zero bytes. -/
-def MeaningPcsStatement (rd : Reader) : List E → List E → Prop
-  | [hl, slot, ksel], rets => rets = [] ∧ ∀ k, 1 ≤ k → k ≤ pcsMaxClaims → ksel = gen ^ (k - 1) →
-      ∀ hashes : List Bytes, hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
-        (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
-        ReadsAt rd slot
-          (LeanVM.Guest.Prover.cellsOfBytes (h40 statementTag hashes.flatten ++ List.replicate 8 0))
-  | _, _ => False
-
 /-- A tagged hash has `40` bytes. -/
 theorem length_h40 (tag x : Bytes) : (h40 tag x).length = 40 := by
   rw [h40_eq, List.length_append, List.length_take, KeccakHash.digestBytes_length,
@@ -121,11 +110,6 @@ def elementPieces (x : E) : List E :=
   [bytePiece ([0, 0] ++ (elementBytes x).take 6), bytePiece (((elementBytes x).drop 6).take 8),
     bytePiece (((elementBytes x).drop 14).take 8), bytePiece ((elementBytes x).drop 22)]
 
-/-- **`pcs_element(tabs, x)`**: on the window table, it returns the four pieces of `x`'s bytes. -/
-def MeaningPcsElement (rd : Reader) : List E → List E → Prop
-  | [tabs, x], rets => WinTabs rd tabs → rets = elementPieces x
-  | _, _ => False
-
 /-- **Claim hashes** (`pcs_shake`'s three words, then `pcs_keccak`'s), of the bytes `b` the claim's
 cells hold: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth
 word in the third's low limb, and the `40`-byte hash of `b` tagged `leanPCS-claim` as the limbs of
@@ -138,11 +122,6 @@ def MeaningClaimHashes (b : Bytes) : List E → Prop
           #v[(h01.limb 0).lane, (h01.limb 1).lane, (h23.limb 0).lane, (h23.limb 1).lane,
             (h45.limb 0).lane]
   | _ => False
-
-/-- **`pcs_ood_coordinate`**, on its returned word: coordinate `b` of the out-of-domain point of
-the root `root` of a commitment to `2^n` words. -/
-def MeaningOodCoordinate (n : ℕ) (root : Digest320) (b : ℕ) (ret : E) : Prop :=
-  (Id.run (oodPointWith (M := Id) keccakF1600 n root))[b]? = some ret
 
 /-- **What `pcs_claim` establishes of the claim `claim` on `commitment`**, of `2^n` words: its
 record at `crec`, its point at `point` and the commitment's out-of-domain point at `oodp`. -/
@@ -170,22 +149,6 @@ theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {commitment : C
 /-- **The reader is a memory image's**, of `2^κ` words, `11 ≤ κ ≤ 32`: what a grind's window range
 checks ask (`grind_check`). -/
 def GrindImage (rd : Reader) : Prop := ∃ κ, 11 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
-
-/-- **`pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g)`** at a grind of `bits` bits:
-on a memory image (`GrindImage`), through a pointer naming the sponge `S`, on the window table, for
-`rounds_g = g^rounds` with `rounds` below the order of `g`, the Spec's `foldRounds` reads the words
-`xs` at the cursor from `⟨S, []⟩` and returns the challenges `as`, stored at `alphas`, and the
-claim `claim'`; the function returns a pointer naming the sponge after them, the cursor past `xs`
-and `claim'`. -/
-def MeaningPcsFoldRounds (bits : ℕ) (rd : Reader) : List E → List E → Prop
-  | [fs0, cursor, claim, alphas, tabs, roundsG], rets =>
-      ∀ (S : KeccakState) (rounds : ℕ), GrindImage rd → PtrOf rd fs0 S → WinTabs rd tabs →
-        rounds < ordG → roundsG = gen ^ rounds →
-        ∃ (xs as : List E) (claim' : E) (S' : KeccakState) (fs' : E),
-          ReadsAt rd cursor xs ∧ ReadsAt rd alphas as ∧
-          RunsTo (foldRounds bits rounds claim) ⟨S, []⟩ xs (as, claim') ⟨S', []⟩ ∧
-          PtrOf rd fs' S' ∧ rets = [fs', cursor * gen ^ xs.length, claim']
-  | _, _ => False
 
 /-! ## Windows -/
 
@@ -378,16 +341,6 @@ structure LevelRuns (rd : Reader) (n i : ℕ) (lv pt : E) (S : KeccakState) (st 
     g.scale = d.lam * d.lam * d.lam ^ d.queries.length ∧ ReadsAt rd g.ood d.oodPoint ∧
     QueriesAt rd g.queries d.queries (d.folds i)
 
-/-- **`pcs_level(lv, ls, pt, tabs)`** at level `i` of `2^n` words: on a memory image
-(`GrindImage`), from its record's start, the sponge its pointer names, its shape and the tables, it
-returns nothing and the level runs (`LevelRuns`). -/
-def MeaningPcsLevel (n i : ℕ) (rd : Reader) : List E → List E → Prop
-  | [lv, ls, pt, tabs], rets => rets = [] ∧
-      ∀ (S : KeccakState) (st : LevelStart), GrindImage rd → LevelStartAt rd lv st →
-        PtrOf rd st.fs S → LevelShapeAt rd ls n i → WinTabs rd tabs → SplitTabs rd tabs →
-        ∃ (d : LevelData) (next : LevelStart) (g : LevelGlue), LevelRuns rd n i lv pt S st d next g
-  | _, _ => False
-
 /-- **What the final level read and drew.** -/
 structure FinalData where
   /-- The scalars it read, in order. -/
@@ -433,20 +386,6 @@ structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : L
       opened.point = (ws.alphas ++ d.alphas ++ d.tail).drop (levelFold 0) ++
         (ws.alphas ++ d.alphas ++ d.tail).take (levelFold 0) ∧
       opened.target - claim = (ws.claim - st.claim) * (d.alphas ++ d.tail).prod
-
-/-- **`pcs_final(lv, ls, pt, tabs, yrsel)`** of `2^n` words: on a memory image (`GrindImage`),
-from its record's start, the sponge its pointer names, the final level's shape,
-`yrsel = g^(the final polynomial's variables - 1)` and the tables, it returns the closing claim and
-the final polynomial at the closing point, and the final level runs (`FinalRuns`). -/
-def MeaningPcsFinal (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [lv, ls, pt, tabs, yrsel], rets =>
-      ∀ (S : KeccakState) (st : LevelStart), GrindImage rd → LevelStartAt rd lv st →
-        PtrOf rd st.fs S →
-        LevelShapeAt rd ls n (levelCount n - 1) → yrsel = gen ^ (residualVars n - 1) →
-        WinTabs rd tabs → SplitTabs rd tabs →
-        ∃ (d : FinalData) (claim residual : E), rets = [claim, residual] ∧
-          FinalRuns rd n (levelCount n - 1) pt S st d claim residual
-  | _, _ => False
 
 /-- **A level's glued weights**, of level `i` leaving `mu` variables, with what it read and drew
 `d`, at the closing point's coordinates `x` after the level's folds: to the running weight in

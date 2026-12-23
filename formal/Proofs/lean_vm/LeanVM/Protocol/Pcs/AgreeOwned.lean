@@ -80,9 +80,6 @@ def Tie.ofCode : ℕ → Tie
   | 2 => .same
   | d + 3 => .level d
 
-theorem Tie.ofCode_code (t : Tie) : Tie.ofCode t.code = t := by
-  cases t <;> rfl
-
 /-- The levels a path hashes, of the `depth` levels below the cap: all of them, none, or those
 below the level where it parts from the path before. -/
 def Tie.hashed (depth : ℕ) : Tie → ℕ
