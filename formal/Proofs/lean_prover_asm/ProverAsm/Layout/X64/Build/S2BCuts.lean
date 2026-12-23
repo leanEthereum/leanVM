@@ -389,7 +389,7 @@ def eI : EdgeB :=
   { B := cI, extra := fun S => [(195, .bin .sub .W64 (.bin .add .W64 (rg S .r9) (rg S .r8)) (.lit 24))] }
 
 def tgtSort : Nat → Option EdgeB
-  | 7873 => some { B := c7873, call := some ProverAsm.Contract.Layout.ipnsortLabel }
+  | 7873 => some { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel }
   | 1430 => some eO
   | _ => none
 
