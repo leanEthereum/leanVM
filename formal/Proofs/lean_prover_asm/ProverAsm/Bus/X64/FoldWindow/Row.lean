@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.FoldWindow.Edges
 public import ProverAsm.Bus.X64.FoldWindow.RowArith
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.FoldWindow.Edges
@@ -69,14 +68,25 @@ sym_walk wP2 := run code jt cuts p2.i p2.S
 
 public section
 
-theorem eRw : edgeOk2 (σE wRw.S0 q1 []) rw q1 13 wRw.S0 limS = true := by heavy_decide
-theorem fRw : factsOk RX (σE wRw.S0 q1 []) [] Fq1 (fun _ _ _ => []) = true := by heavy_decide
-theorem eQ1 : edgeOk2 (σE wQ1.S0 q2 []) q1 q2 13 wQ1.S0 limS = true := by heavy_decide
-theorem fQ1 : factsOk RX (σE wQ1.S0 q2 []) Fq1 Fq2 (fun _ _ _ => []) = true := by heavy_decide
-theorem eQ2 : edgeOk2 (σE wQ2.S0 p2 []) q2 p2 13 wQ2.S0 limS = true := by heavy_decide
-theorem fQ2 : factsOk RX (σE wQ2.S0 p2 []) Fq2 Fp2 (fun _ _ _ => []) = true := by heavy_decide
-theorem eP2 : edgeOk2 (σE wP2.S0 st []) p2 st 12 wP2.S0 limS = true := by heavy_decide
-theorem fP2 : factsOk RX (σE wP2.S0 st []) Fp2 Fst (fun _ _ _ => []) = true := by heavy_decide
+theorem eRw : edgeOk2 (σE wRw.S0 q1 []) rw q1 13 wRw.S0 limS = true := by decide +kernel
+theorem fRw : factsOk RX (σE wRw.S0 q1 []) [] Fq1 (fun _ _ _ => []) = true := by decide +kernel
+theorem eQ1 : edgeOk2 (σE wQ1.S0 q2 []) q1 q2 13 wQ1.S0 limS = true := by decide +kernel
+theorem fQ1 : factsOk RX (σE wQ1.S0 q2 []) Fq1 Fq2 (fun _ _ _ => []) = true := by decide +kernel
+theorem eQ2 : edgeOk2 (σE wQ2.S0 p2 []) q2 p2 13 wQ2.S0 limS = true := by decide +kernel
+theorem fQ2 : factsOk RX (σE wQ2.S0 p2 []) Fq2 Fp2 (fun _ _ _ => []) = true := by decide +kernel
+theorem eP2 : edgeOk2 (σE wP2.S0 st []) p2 st 12 wP2.S0 limS = true := by decide +kernel
+theorem fP2 : factsOk RX (σE wP2.S0 st []) Fp2 Fst (fun _ _ _ => []) = true := by decide +kernel
+
+/-- The ghosts the row's fold keeps: the slot's, the iterator's, the callees' return slot, the half,
+the row, the rows' buffer, the label regions and the environment's objects. -/
+@[expose] def keepG : List Nat := [17, 25, 26, 32, 33, 43, 44, 45, 46, 112, 113, 35, 36, 37, 38, 39, 40, 41, 42, 27, 48,
+  49, 114, 18, 19, 20, 21, 22, 23, 24]
+
+theorem kRw : keepG.all (fun j => (σE wRw.S0 q1 []).lookup j == none) = true := by decide +kernel
+theorem kQ1 : keepG.all (fun j => (σE wQ1.S0 q2 []).lookup j == none) = true := by decide +kernel
+theorem kQ2 : keepG.all (fun j => (σE wQ2.S0 p2 []).lookup j == none) = true := by decide +kernel
+theorem kP2 : keepG.all (fun j => (σE wP2.S0 st []).lookup j == none) = true := by decide +kernel
+theorem kP2f : (σE wP2.S0 st []).lookup 102 = some (.lit 0) := by decide +kernel
 
 end
 
