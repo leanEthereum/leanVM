@@ -174,6 +174,20 @@ theorem s4_lt (lt : Nat → Nat → Bool) (o : Nat) :
 
 /-! ## Elements a leaf copies -/
 
+/-- **An element by its bytes**: each byte at `a` that of the element at byte `o'` of region `r'`, word by word. -/
+theorem copy_bytes [Kraken.Labels] {β : Type} {At : DataMem → BitVec 64 → β → Prop} {sz : Nat} (hmv : Moves At sz)
+    (hmap : ElemMapped At sz) {E : Env} {d : DataMem} {a : BitVec 64} {r' o' : Nat}
+    (hb : ∀ i < sz, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (E.load r' (o' + 8 * (i / 8)) 8) (i % 8)))
+    {x : β} (hx : At E.mem0 (E.base r' + BitVec.ofNat 64 o') x) : At d a x := by
+  have hmp := hmap _ _ _ hx
+  refine hmv _ _ _ _ _ hx fun i hi => ?_
+  rw [hb i hi, byteOf_load (Nat.mod_lt _ (by decide)) (by decide), addr_add,
+    show o' + 8 * (i / 8) + i % 8 = o' + i by omega]
+  have := hmp i hi
+  rw [addr_add] at this
+  revert this
+  cases E.mem0.get? (E.base r' + BitVec.ofNat 64 (o' + i)) <;> simp
+
 /-- **An element copied word by word**: region `r`'s bytes `[o, o + sz)` after a leaf are the words its writes give,
 each word `w` the load of word `w` of an element at byte `o'` of region `r'`. -/
 theorem copy_elem [Kraken.Labels] {β : Type} {At : DataMem → BitVec 64 → β → Prop} {sz : Nat} (hmv : Moves At sz)
@@ -182,20 +196,14 @@ theorem copy_elem [Kraken.Labels] {β : Type} {At : DataMem → BitVec 64 → β
     (hw : ∀ w < sz / 8, ∃ v : Sym, (∀ t < 8, findWrite r (o + 8 * w + t) Sy.mem = some (v, t)) ∧
       v.eval E = E.load r' (o' + 8 * w) 8)
     {x : β} (hx : At E.mem0 (E.base r' + BitVec.ofNat 64 o') x) :
-    At d.dmem (b + BitVec.ofNat 64 o) x := by
-  have hmp := hmap _ _ _ hx
-  refine hmv _ _ _ _ _ hx fun i hi => ?_
-  obtain ⟨v, hf, hv⟩ := hw (i / 8) (by omega)
-  rw [addr_add, hm.mem _ _ _ hr (o + i) (by omega)]
-  unfold memByte
-  rw [show o + i = o + 8 * (i / 8) + i % 8 by omega, hf _ (Nat.mod_lt _ (by decide))]
-  dsimp only
-  rw [hv, byteOf_load (Nat.mod_lt _ (by decide)) (by decide), addr_add,
-    show o' + 8 * (i / 8) + i % 8 = o' + i by omega]
-  have := hmp i hi
-  rw [addr_add] at this
-  revert this
-  cases E.mem0.get? (E.base r' + BitVec.ofNat 64 (o' + i)) <;> simp
+    At d.dmem (b + BitVec.ofNat 64 o) x :=
+  copy_bytes hmv hmap (fun i hi => by
+    obtain ⟨v, hf, hv⟩ := hw (i / 8) (by omega)
+    rw [addr_add, hm.mem _ _ _ hr (o + i) (by omega)]
+    unfold memByte
+    rw [show o + i = o + 8 * (i / 8) + i % 8 by omega, hf _ (Nat.mod_lt _ (by decide))]
+    dsimp only
+    rw [hv]) hx
 
 /-- A word copied by `ite`: the word of `r1` or `r2` by the condition. -/
 theorem ev_iteLoad [Kraken.Labels] {E : Env} (c : SBool) (r1 r2 o : Nat) :
