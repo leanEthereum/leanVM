@@ -24,18 +24,20 @@ variable [Host]
 /-- **The deep pass's dispatch** as a segment of `transform`, for facts at `c1022` that give the
 kit's (`KitIn`) and facts at `c1158` that follow from the kit's end (`KitDone`), the heap part
 kept. -/
-theorem dp_seg {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
+theorem dp_seg {k : Nat} {rt : Runtime} {X : DispPool}
+    {Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hin : ∀ g d, fact 1022 g d → KitIn dpK k Out Bf Val PreD PreI g (g 8) d)
-    (hout : ∀ g d, KitDone dpK k Out Bf Val PreD g (g 8) d → fact 1158 g d)
+    (hin : ∀ g d, fact 1022 g d → KitIn dpK k Out Bf Val PreD PreI g (g 8) rt X Hd d)
+    (hout : ∀ g d, KitDone dpK k Out Bf Val PreD g (g 8) rt X Hd d → fact 1158 g d)
     (hheap : ∀ g a, heap 1022 g a → heap 1158 g a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c1022 c1158 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT⟩ := hin g st.data hA.p
+  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st.data hA.p
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hrbp : st.data.regs.get64 .rbp = g 40 := hA.m.regs .rbp _ rfl
   have hr13 : st.data.regs.get64 .r13 = g 41 := hA.m.regs .r13 _ rfl
@@ -49,7 +51,7 @@ theorem dp_seg {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVe
   · have hpc : pc' = Host.addrOf (k + dpK.done) := hd.pc
     subst hpc
     refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ h) (by decide) (fun p hp ↦ ?_) (hheap g)
-      (hout g d' ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hd⟩)⟩
+      (hout g d' ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hHd, hd⟩)⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · exact (hd.regs (.rbp, .kept .rbp) (List.mem_cons_self ..)).trans hrbp
     · rw [List.mem_singleton.mp hp]
