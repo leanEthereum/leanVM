@@ -388,6 +388,248 @@ theorem step_cO (hp : Placed code k) (hJ : Start J) : StepOk k J 56 := by
     · exact (gOf_svIs hsv (x := 114) (e := .load 12 4 4) (by decide)).trans hoc'
 
 
+/-! ## The cells' loads' steps -/
+
+/-- **`cC3`'s step**: `od`'s cell loaded, to the load of `of`'s cell (`cC5`, the zero cell past the pages' count)
+or of its page (`cC4`). -/
+theorem step_cC3 (hp : Placed code k) (hJ : Start J) : StepOk k J 5 := by
+  intro g st hA
+  change At2 k J.m0 8 J.Out H0 cC3 (CAt J 3) g st at hA
+  obtain ⟨j, hRI, hD, hCl, hPd, -, hLd, h101⟩ := hA.p
+  have hC := hRI.1.1
+  have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
+  have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
+  have hv : (Sym.load 13 0 8).eval (cC3.envAt k g st.data) = J.cw j 1 := load13 rfl (hLd rfl)
+  have hof : ofS.eval (cC3.envAt k g st.data) = BitVec.ofNat 64 (J.cidx j 2) :=
+    eval_ofS (hPd (201, 4) (by decide)) (hPd (115, 1) (by decide)) (idx_lt hRI 4) (idx_lt hRI 1)
+  have hhi : (hi16L ofS).eval (cC3.envAt k g st.data) = BitVec.ofNat 64 (J.cidx j 2 / 2 ^ 16) :=
+    eval_hi16L hof (Nat.mod_lt _ (by decide))
+  have hn : (Sym.var 101).eval (cC3.envAt k g st.data) = BitVec.ofNat 64 J.a.mem.pages.size := h101 rfl
+  obtain ⟨pb, hpb, -, hsz64, hpnw, hpg⟩ := pages_loads hJ rowCut_cC3 rfl hA hC
+  have hc32 : J.cidx j 2 / 2 ^ 16 < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide))
+  have hdone : ∀ {g' : Nat → BitVec 64}, (∀ x ∈ [205, 206, 207, 208, 209], g' x = g x) → Done J j 5 g' :=
+    fun e i hi => by
+      have hi5 : i < 5 := hi
+      rw [e (slotG i) (by
+        rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 by omega) with rfl | rfl | rfl | rfl | rfl <;> decide)]
+      exact hD i hi
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC3 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- past the pages' count: the zero cell
+    have hge : J.a.mem.pages.size ≤ J.cidx j 2 / 2 ^ 16 :=
+      of_decide_eq_true ((notUlt_eval hhi hn hc32 hsz64).symm.trans hc.1)
+    have h := c3_cC5
+    simp only [Bool.and_eq_true] at h
+    obtain ⟨⟨hsv, hkp0⟩, hwb⟩ := h
+    have hkp : keepOk (mkσ [] cC3 cC5 wC3.S0) = true := keepOk_of hkp0 (by decide)
+    have ek := fun x (hx : x ∈ rowG ++ [200, 205, 206, 207, 208, 209, 228] ++ 17 :: keepG) =>
+      gOf_svKeep hkp0 hx (c := cC3) (kk := k) (g := g) (d := st.data)
+    have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
+    have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have e35 : gOf (mkσ [] cC3 cC5 wC3.S0) (cC3.envAt k g st.data) 35 = addrOf unwrittenCellLabel :=
+      gOf_svIs hsv (x := 35) (e := .label unwrittenCellLabel) (by decide)
+    obtain ⟨hznw, hzrd, hzld⟩ := zero_leaf hJ rowCut_cC3 hA hm hwf h22 e35 hge
+    refine .done _ (.inr ⟨7, _, ?_, mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide))
+      (ek 27 (by decide)) (by decide) (by decide)⟩)
+    refine row_next rowCut_cC3 rowCut_cC5 hA hm hpc edge_cC3_cC5_0 hkp
+      (fresh13 hJ rowCut_cC5 fr_cC5 rfl rfl (by decide) (by decide) hk' ((ek 17 (by decide)).trans h17)
+        ((ek 22 (by decide)).trans h22) hznw hzrd) ?_
+      (bounds_row hA rfl rfl rfl rfl rfl rfl (ek 27 (by decide)) (ek 17 (by decide)) (ek 26 (by decide))) ?_
+    · intro q hq
+      simp only [show cC5.aliases = [(.var 200, 11, 0), (.var 101, 13, 0)] from rfl, List.mem_cons,
+        List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact alias_keep hA (e := .var 200) al_cC3 rfl rfl (ek 33 (by decide))
+          (by rw [eval_var_envAt, eval_var_envAt, ek 200 (by decide)])
+      · exact alias_new (c := cC5) (r := 13) rfl (by
+          rw [eval_var_envAt, gOf_svIs hsv (x := 101) (e := .label unwrittenCellLabel) (by decide), e35]; rfl)
+    exact ⟨j, rowIn_leaf hJ rowCut_cC3 hA hm hwb hkp (svKeep_of hkp0 (by decide)) hRI,
+      hdone fun x hx => ek x (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx; rcases hx with
+        rfl | rfl | rfl | rfl | rfl <;> decide),
+      ⟨fun _ => (ek 228 (by decide)).trans (hCl.1 (by decide)),
+        fun _ => (gOf_svIs hsv (x := 227) (e := .load 13 0 8) (by decide)).trans hv, fun h => absurd h (by decide)⟩,
+      fun q hq => absurd hq (by simp [cPend]), fun h => absurd h (by decide), fun _ => hzld,
+      fun h => absurd h (by decide)⟩
+  · -- a page: its load
+    have hlt : J.cidx j 2 / 2 ^ 16 < J.a.mem.pages.size :=
+      Nat.lt_of_not_le (of_decide_eq_false ((notUlt_eval hhi hn hc32 hsz64).symm.trans hc.1))
+    obtain ⟨hprd, hpby⟩ := hpg _ hlt
+    have h := c3_cC4
+    simp only [Bool.and_eq_true] at h
+    obtain ⟨⟨hsv, hkp0⟩, hwb⟩ := h
+    have hkp : keepOk (mkσ [] cC3 cC4 wC3.S1) = true := keepOk_of hkp0 (by decide)
+    have ek := fun x (hx : x ∈ rowG ++ [200, 205, 206, 207, 208, 209, 228] ++ 17 :: keepG) =>
+      gOf_svKeep hkp0 hx (c := cC3) (kk := k) (g := g) (d := st.data)
+    have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
+    have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have e35 : gOf (mkσ [] cC3 cC4 wC3.S1) (cC3.envAt k g st.data) 35 =
+        pb + BitVec.ofNat 64 (8 * (J.cidx j 2 / 2 ^ 16)) :=
+      (gOf_svIs hsv (x := 35) (e := .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16L ofS) (.lit 8)))
+        (by decide)).trans (eval_key hpb hhi)
+    refine .done _ (.inr ⟨6, _, ?_, mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide))
+      (ek 27 (by decide)) (by decide) (by decide)⟩)
+    refine row_next rowCut_cC3 rowCut_cC4 hA hm hpc edge_cC3_cC4_1 hkp
+      (fresh13 hJ rowCut_cC4 (by decide) rfl rfl (by decide) (by decide) hk' ((ek 17 (by decide)).trans h17)
+        ((ek 22 (by decide)).trans h22) (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
+        (by rw [e35]; exact hprd)) ?_
+      (bounds_row hA rfl rfl rfl rfl rfl rfl (ek 27 (by decide)) (ek 17 (by decide)) (ek 26 (by decide))) ?_
+    · intro q hq
+      simp only [show cC4.aliases = [(.var 200, 11, 0),
+        (mkAdd64 (.var 100) (mkBin .mul .W64 (.var 102) (.lit 8)), 13, 0)] from rfl, List.mem_cons,
+        List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact alias_keep hA (e := .var 200) al_cC3 rfl rfl (ek 33 (by decide))
+          (by rw [eval_var_envAt, eval_var_envAt, ek 200 (by decide)])
+      · refine alias_new (c := cC4) (r := 13) rfl ?_
+        rw [eval_mkAdd64, eval_mkBin, eval_var_envAt, eval_var_envAt,
+          gOf_svIs hsv (x := 100) (e := .load 6 8 8) (by decide), gOf_svIs hsv (x := 102) (e := hi16L ofS) (by decide),
+          gOf_svIs hsv (x := 35) (e := .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16L ofS) (.lit 8))) (by decide)]
+        simp only [Sym.eval, BinOp.apply, ext_W64, low_W64]
+    exact ⟨j, rowIn_leaf hJ rowCut_cC3 hA hm hwb hkp (svKeep_of hkp0 (by decide)) hRI,
+      hdone fun x hx => ek x (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx; rcases hx with
+        rfl | rfl | rfl | rfl | rfl <;> decide),
+      ⟨fun _ => (ek 228 (by decide)).trans (hCl.1 (by decide)),
+        fun _ => (gOf_svIs hsv (x := 227) (e := .load 13 0 8) (by decide)).trans hv, fun h => absurd h (by decide)⟩,
+      fun q hq => absurd hq (by simp [cPend]),
+      fun _ => ⟨2, .inr (.inr ⟨rfl, (gOf_svIs hsv (x := 115) (e := ofS) (by decide)).trans hof⟩), rfl, hlt,
+        ld_leaf hJ rowCut_cC3 hA hm hwf h22 e35 hprd hpby⟩,
+      fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+
+/-- **`cC1`'s step**: `oc`'s cell loaded into `224(%rsp)`, to lookup 0 (`pc`'s): past `OnceLock::initialize`,
+`TABLES.0`'s load, both tables' loads, `gpow`'s load, or a panic. -/
+theorem step_cC1 (hp : Placed code k) (hJ : Start J) {Sc : Nat} (hgi : GPowInitSpec J.rt Sc)
+    (hSc : Sc + 8 ≤ J.S) : StepOk k J 3 := by
+  intro g st hA
+  change At2 k J.m0 8 J.Out H0 cC1 (CAt J 1) g st at hA
+  obtain ⟨j, hRI, -, -, hPd, -, hLd, -⟩ := hA.p
+  have hC := hRI.1.1
+  have h32 := idx_lt hRI 0
+  have h32' : J.idx j 0 < 2 ^ 64 := by omega
+  obtain ⟨gb, hgb, hl48, hsz, hks, hksR⟩ := gpow_loads hJ loop_cC1.toRowCut rfl hA hC
+  have hsz' : (Sym.load 7 48 8).eval (cC1.envAt k g st.data) = BitVec.ofNat 64 J.a.gpow.size := hl48
+  have hix : (Sym.var 113).eval (cC1.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 0) := hPd (113, 0) (by decide)
+  have hv : (Sym.load 13 0 8).eval (cC1.envAt k g st.data) = J.cw j 0 := load13 rfl (hLd rfl)
+  have hcl : ∀ {g' : Nat → BitVec 64}, g' 228 = J.cw j 0 → Cells J j 1 g' := fun h =>
+    ⟨fun _ => h, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+  obtain ⟨s1, s3, s4⟩ := st_cC1
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC1
+    ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨?_,
+      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm s1 (.inr rfl) hpc).mono fun _ h => .inl (.inr h),
+      ?_,
+      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm s3 (.inr rfl) hpc).mono fun _ h => .inl (.inr h),
+      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm s4 (.inr rfl) hpc).mono fun _ h => .inl (.inr h),
+      ?_,
+      ?_, trivial⟩
+  · intro st1 ⟨hm, hc, hpc⟩
+    obtain ⟨r0, x0, rs, w⟩ := lk_cC1_0
+    have hle : J.a.gpow.size ≤ J.idx j 0 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.1)
+    have hun := unbuilt_leaf hJ loop_cC1.toRowCut hA hm (writesWithin_widen w le_rfl (by decide))
+      ((once_cond hJ loop_cC1.toRowCut hC hc.1).2 rfl)
+    exact (to_I (i := 0) hgi hSc hJ loop_cC1 rfl loop_cI0 rfl rfl hA hm hpc edge_cC1_cI0_0 r0 rs w
+      (by decide) hRI hun hle (fun i hi => absurd hi (Nat.not_lt_zero _))
+        (hcl ((gOf_svIs x0 (by decide)).trans hv))
+        (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))).mono fun _ h => h.elim (fun h => .inr ⟨12, _, h,
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩) fun h => .inl (.inr h)
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨r2, x2, a, w⟩ := lk_cC1_2
+    have hle : J.a.gpow.size ≤ J.idx j 0 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1)
+    have hb := (once_cond hJ loop_cC1.toRowCut hC hc.2.2.1).1 rfl
+    have h16 : J.idx j 0 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
+    refine .done _ (.inr ⟨9, _, to_Z (i := 0) hJ loop_cC1 zc_cZ0 hA hm hpc edge_cC1_cZ0_2
+      r2 x2 (by decide) a w (by decide) hRI hb hix hle h16 (fun i hi => absurd hi (Nat.not_lt_zero _))
+        (hcl ((gOf_svIs x2 (by decide)).trans hv))
+        (pend_ren hPd (fun _ _ h => gOf_ren_at r2 h) (by decide)),
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨r5, x5, a, w⟩ := lk_cC1_5
+    have hle : J.a.gpow.size ≤ J.idx j 0 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
+    have hb := (once_cond hJ loop_cC1.toRowCut hC hc.2.2.2.1).1 rfl
+    refine .done _ (.inr ⟨10, _, to_T (i := 0) hJ loop_cC1 tc_cT0 hA hm hpc edge_cC1_cT0_5
+      r5 x5 (by decide) (by decide) a w (by decide) hRI hb hix (eval_hi16 hix h32) hle
+        (fun i hi => absurd hi (Nat.not_lt_zero _)) (hcl ((gOf_svIs x5 (by decide)).trans hv))
+        (pend_ren hPd (fun _ _ h => gOf_ren_at r5 h) (by decide)),
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨r6, x6, a, w⟩ := lk_cC1_6
+    have hlt : J.idx j 0 < J.a.gpow.size :=
+      Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    refine .done _ (.inr ⟨8, _, to_G (i := 0) hJ loop_cC1 gc_cG0 hA hm hpc edge_cC1_cG0_6
+      r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR (fun i hi => absurd hi (Nat.not_lt_zero _))
+        (hcl ((gOf_svIs x6 (by decide)).trans hv))
+        (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide))
+        (fun _ => (gOf_svIs x6 (by decide)).trans hsz'),
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+
+/-- **`cC5`'s step**: `of`'s cell loaded into `8(%rsp)`, to lookup 5 (`rc`'s): past `OnceLock::initialize`,
+`TABLES.0`'s load, both tables' loads, `gpow`'s load, or a panic. -/
+theorem step_cC5 (hp : Placed code k) (hJ : Start J) {Sc : Nat} (hgi : GPowInitSpec J.rt Sc)
+    (hSc : Sc + 8 ≤ J.S) : StepOk k J 7 := by
+  intro g st hA
+  change At2 k J.m0 8 J.Out H0 cC5 (CAt J 5) g st at hA
+  obtain ⟨j, hRI, hD, hCl, -, -, hLd, -⟩ := hA.p
+  have hC := hRI.1.1
+  have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
+  have h32 := idx_lt hRI 5
+  have h32' : J.idx j 5 < 2 ^ 64 := by omega
+  obtain ⟨gb, hgb, hl48, hsz, hks, hksR⟩ := gpow_loads hJ loop_cC5.toRowCut rfl hA hC
+  have hsz' : (Sym.load 7 48 8).eval (cC5.envAt k g st.data) = BitVec.ofNat 64 J.a.gpow.size := hl48
+  have hix : (Sym.load 11 8 4).eval (cC5.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 5) :=
+    row_load loop_cC5.toRowCut hJ rfl hA h22 hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.1
+  have hv : (Sym.load 13 0 8).eval (cC5.envAt k g st.data) = J.cw j 2 := load13 rfl (hLd rfl)
+  have hcl : ∀ {g' : Nat → BitVec 64}, g' 228 = g 228 → g' 227 = g 227 → g' 201 = J.cw j 2 → Cells J j 3 g' :=
+    fun h8 h7 h1 => ⟨fun _ => h8.trans (hCl.1 (by decide)), fun _ => h7.trans (hCl.2.1 (by decide)), fun _ => h1⟩
+  obtain ⟨s1, s3, s4⟩ := st_cC5
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC5
+    ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨?_,
+      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm s1 (.inr rfl) hpc).mono fun _ h => .inl (.inr h),
+      ?_,
+      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm s3 (.inr rfl) hpc).mono fun _ h => .inl (.inr h),
+      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm s4 (.inr rfl) hpc).mono fun _ h => .inl (.inr h),
+      ?_,
+      ?_, trivial⟩
+  · intro st1 ⟨hm, hc, hpc⟩
+    obtain ⟨r0, x0, rs, w⟩ := lk_cC5_0
+    have hle : J.a.gpow.size ≤ J.idx j 5 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.1)
+    have hun := unbuilt_leaf hJ loop_cC5.toRowCut hA hm (writesWithin_widen w le_rfl (by decide))
+      ((once_cond hJ loop_cC5.toRowCut hC hc.1).2 rfl)
+    exact (to_I (i := 5) hgi hSc hJ loop_cC5 rfl loop_cI5 rfl rfl hA hm hpc edge_cC5_cI5_0 r0 rs w
+      (by decide) hRI hun hle (done_ren hD (fun _ _ h => gOf_ren_at r0 h) (by decide))
+        (hcl (gOf_ren_at r0 (by decide)) (gOf_ren_at r0 (by decide)) ((gOf_svIs x0 (by decide)).trans hv))
+        (pend_one ((gOf_svIs x0 (by decide)).trans hix))).mono fun _ h => h.elim (fun h => .inr ⟨37, _, h,
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩) fun h => .inl (.inr h)
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨r2, x2, a, w⟩ := lk_cC5_2
+    have hle : J.a.gpow.size ≤ J.idx j 5 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1)
+    have hb := (once_cond hJ loop_cC5.toRowCut hC hc.2.2.1).1 rfl
+    have h16 : J.idx j 5 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
+    refine .done _ (.inr ⟨34, _, to_Z (i := 5) hJ loop_cC5 zc_cZ5 hA hm hpc edge_cC5_cZ5_2
+      r2 x2 (by decide) a w (by decide) hRI hb hix hle h16 (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide))
+        (hcl (gOf_ren_at r2 (by decide)) (gOf_ren_at r2 (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
+        (pend_one ((gOf_svIs x2 (by decide)).trans hix)),
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨r5, x5, a, w⟩ := lk_cC5_5
+    have hle : J.a.gpow.size ≤ J.idx j 5 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
+    have hb := (once_cond hJ loop_cC5.toRowCut hC hc.2.2.2.1).1 rfl
+    refine .done _ (.inr ⟨35, _, to_T (i := 5) hJ loop_cC5 tc_cT5 hA hm hpc edge_cC5_cT5_5
+      r5 x5 (by decide) (by decide) a w (by decide) hRI hb hix (eval_hi16L hix h32) hle
+        (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide))
+        (hcl (gOf_ren_at r5 (by decide)) (gOf_ren_at r5 (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
+        pend_nil,
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨r6, x6, a, w⟩ := lk_cC5_6
+    have hlt : J.idx j 5 < J.a.gpow.size :=
+      Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    refine .done _ (.inr ⟨33, _, to_G (i := 5) hJ loop_cC5 gc_cG5 hA hm hpc edge_cC5_cG5_6
+      r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide))
+        (hcl (gOf_ren_at r6 (by decide)) (gOf_ren_at r6 (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
+        (pend_one ((gOf_svIs x6 (by decide)).trans hix))
+        (fun _ => (gOf_svIs x6 (by decide)).trans hsz'),
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
 
 end
 
