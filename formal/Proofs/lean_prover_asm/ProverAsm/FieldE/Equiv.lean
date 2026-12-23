@@ -4,7 +4,6 @@ public import ProverAsm.FieldE.Model
 public import Common.FieldLaws
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Tactic.LinearCombination
-import ProverAsm.Heavy
 public meta import Kraken.X64.SIMD
 public meta import Spec.Field
 public meta import ProverAsm.FieldE.Model
@@ -99,7 +98,7 @@ theorem shuffleBytes_gSpill (n0 n1 : BitVec 64) (h0 : n0.toNat < 16) (h1 : n1.to
   have hall : ∀ a b : Fin 16,
       BitVec.shuffleBytes (w := .W128) gSpill (pair (BitVec.ofNat 64 a) (BitVec.ofNat 64 b)) =
         pair (gSpillOf (BitVec.ofNat 64 a)) (gSpillOf (BitVec.ofNat 64 b)) := by
-    heavy_decide
+    decide +kernel
   have := hall ⟨n0.toNat, h0⟩ ⟨n1.toNat, h1⟩
   rwa [show BitVec.ofNat 64 n0.toNat = n0 from BitVec.ofNat_toNat 64 n0,
     show BitVec.ofNat 64 n1.toNat = n1 from BitVec.ofNat_toNat 64 n1] at this
@@ -198,7 +197,7 @@ theorem toE_mulBase_eq_mul (a : F192) (k : BitVec 64) :
 
 /-- The bits of `evenBits`. -/
 private theorem getLsbD_evenBits : ∀ m : Fin 64, evenBits.getLsbD m = (m.val % 2 == 0) := by
-  heavy_decide
+  decide +kernel
 
 /-- `pdep`'s loop on `evenBits` after `n` steps: `k` has passed `⌈n / 2⌉` source bits, and the
 result holds source bit `j / 2` at each even `j < n`. -/
