@@ -8,8 +8,8 @@ public import ProverAsm.Layout.FillJob.Block.Words
 # `KECCAK`'s block closure: its start
 
 From `FillBlockPre` (with `KECCAK`'s frame, `FillJobKeccak.FrameAt`) the piece's start (82) is at the cut `c0`
-(`Keccak.Cuts`), as a fragment entered with `fsz = 8` (`Block.Ends.start_of_preG`: past the frame, regions of bytes
-the claims read and the GOT slots of `memset` and `memcpy`). The ghosts (`startG`): below 18 the fixed ones; the
+(`Keccak.BlockCuts`), as a fragment entered with `fsz = 8` (`Block.Ends.start_of_preG`: past the frame, regions of
+bytes the claims read and the GOT slots of `memset` and `memcpy`). The ghosts (`startG`): below 18 the fixed ones; the
 regions' bases: the closure, `ctx`, the height's word (the closure's second), `TABLES`, the two GOT slots, the
 windows and the product's constants; `ctx`'s words at `72`, `80`, `24`, `40`, `48`, `56`, `64` (ghosts 40 to 46) and
 the height (47); RCX, RBX, RBP, R12 to R15 (ghosts `100 + r.idx`); the frame word at `o(%rsp)` ghost `1000 + o / 8`.

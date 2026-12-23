@@ -6,7 +6,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 
 /-!
-# `KECCAK`'s block closure: the walks between its cuts (`Layout.FillJob.Keccak.Cuts`)
+# `KECCAK`'s block closure: the walks between its cuts (`Layout.FillJob.Keccak.BlockCuts`)
 
 One walk from each cut before the rows' (`Keccak.RowWalks*`) but `cP`, the 4-way Keccak-f loop's head, which
 `Keccak.loop_ok.permute_spec` runs, and `cG 32` and `cGr 8`, which no run reaches: `cL 31`'s leaf back to the

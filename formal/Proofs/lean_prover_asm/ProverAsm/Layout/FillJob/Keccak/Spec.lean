@@ -11,10 +11,10 @@ public import ProverAsm.Heavy
 /-!
 # `KECCAK`'s block closure meets `KeccakBlockSpec`, given its cuts' steps
 
-The cuts (`Keccak.Cuts`, `Keccak.RowCuts`) as a table (`node`), in an order every edge goes down (`μ`): the gather's
-and the groups' cuts (`preCuts`, one cut per row and group, so each is visited once), `keccak_f`'s loop (`cK`,
-`cKr`, RBX `200` times the states left), the rows' loop (`rowCuts`, row `j` ghost 50, `rowCuts`' order within a
-row), the end `cE`.
+The cuts (`Keccak.BlockCuts`, `Keccak.RowCuts`) as a table (`node`), in an order every edge goes down (`μ`): the
+gather's and the groups' cuts (`preCuts`, one cut per row and group, so each is visited once), `keccak_f`'s loop
+(`cK`, `cKr`, RBX `200` times the states left), the rows' loop (`rowCuts`, row `j` ghost 50, `rowCuts`' order within
+a row), the end `cE`.
 
 `keccakBlock_spec_of`: the piece meets its contract (`Contract.Layout.FillJobKeccak.KeccakBlockSpec`) given cut facts
 `fact` that the start meets (`Common`, as `startG` gives) and that are `EAt` at the end, and, for every placement and
@@ -79,8 +79,8 @@ def rowSpan : Nat := 256
 def μ (n : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
   let top := rowSpan * 33
   if n < preCuts.length then top + 10 + (preCuts.length - n)
-  else if n = preCuts.length then top + 2 * min ((g 103).toNat / 200) 4
-  else if n = preCuts.length + 1 then top + 2 * min ((g 103).toNat / 200) 4 - 1
+  else if n = preCuts.length then top + 2 * min ((g 101).toNat / 200) 4
+  else if n = preCuts.length + 1 then top + 2 * min ((g 101).toNat / 200) 4 - 1
   else if n < nE then rowSpan * (32 - (g 50).toNat) + rowSpan - (n - preCuts.length - 2)
   else 0
 
