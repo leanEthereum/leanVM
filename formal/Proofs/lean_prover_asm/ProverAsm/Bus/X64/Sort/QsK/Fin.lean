@@ -627,4 +627,91 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 
 end
 
+
+theorem ev_ge33 [Kraken.Labels] {E : Env} {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+    (ge33 x).eval E = decide (33 ≤ n) := by
+  show (!(lt33 x).eval E) = _
+  rw [ev_lt33 hx hn]
+  by_cases h : n < 33 <;> simp [h]; omega
+
+section
+variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : MachineData} {s : Shape}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **After the call**: the loop on the right part, the pivot the ancestor pivot, at the loop's head or the small
+sort. -/
+theorem rq_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
+    (hp : Placed C.code k) {n0 : Nat} (hA : AtK s k S σ xs m0 (rq s) (PRq C.Le rt S L σ xs m0 n0) g st) :
+    Eventually (step1 Host.exe) (Back s C.Le rt S L σ xs m0 k n0) st := by
+  obtain ⟨hdf, ⟨hL0, hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, hpre0, e41, e42, e43, hlt⟩ := hA.p
+  obtain ⟨lv, hw, hall⟩ := C.wRq
+  set E := (rq s).envAt k g st.data with hE
+  have hlb := len_bound hpre
+  have hlen : pre.length + cur.length = xs.length := by simpa using hperm.length_eq
+  have hA0 : (rq s).rs[0]? = some (17, s.F + 8) := rfl
+  have hAd : ∀ q ∈ (rq s).dirty, q = (0, 0, s.F) := fun q h => List.mem_singleton.mp h
+  have hl : LimOk 16 s.F xs m0 (rq s) g (limOf (rq s)) := fun q hq => by
+    rw [show limOf (rq s) = [(0, 0, s.F)] by simp [limOf, rq, rs0], List.mem_singleton] at hq
+    subst hq; exact .inl ⟨rfl, le_rfl⟩
+  have hc43 : cur.length < 2 ^ 64 := by omega
+  refine At2.walk hp hA (cuts := cuts s) (jt := C.jt) hw (allOf_of_forall fun lf hlf => ?_)
+    (allOf_of_forall fun lf hlf => ?_)
+  · have h := List.all_eq_true.mp hall lf hlf
+    unfold rqOk at h
+    cases hst : lf.stop with
+    | «at» _ => trivial
+    | _ => rw [hst] at h; exact absurd h (by simp)
+  intro st' ⟨hm, hc, hpc⟩
+  have h := List.all_eq_true.mp hall lf hlf
+  unfold rqOk at h
+  cases hst : lf.stop with
+  | «at» i =>
+    rw [hst] at hpc h
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+    have hw0 := fun {B : Cut2} (hok : edgeOk2 (σOf B lf.S) (rq s) B 1 lf.S (limOf (rq s)) = true) => ww_of_edgeOk2 hok
+    rcases h with ⟨⟨⟨⟨hi, hcd⟩, hok⟩, hσ⟩, hk22⟩ | ⟨⟨⟨⟨hi, hcd⟩, hok⟩, h20⟩, h21⟩
+    · subst hi
+      have h33 := condB_eval hc hcd
+      rw [ev_ge33 (E := E) (x := .var 43) e43 hc43] at h33
+      have hge : 33 ≤ cur.length := by simpa using h33
+      obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm (hw0 hok) hl
+      have hv' := leaf_keep pairAt_local hpre hS hA hA0 hm (hw0 hok) (fun q hq => by
+        rw [show limOf (rq s) = [(0, 0, s.F)] by simp [limOf, rq, rs0], List.mem_singleton] at hq
+        subst hq; exact ⟨rfl, le_rfl⟩) (by simpa using hperm.length_eq) hv
+      obtain ⟨⟨s20, s21, s22, s23⟩, -, -⟩ := σLp_eq hσ
+      refine .done _ (.inl ⟨_, to_lp hs hpre hS hA hA0 hAd hm hpc hok hl hσ (pre := pre) (cur := cur)
+        (by simpa using hperm.length_eq) e42 e43 hge ⟨(Coarsen.df_leaf hm).trans hdf, ?_, ?_, σc, pre, cur, hrtf hrt,
+          hv', hperm, hdone, ?_, ?_, .inr (.inr ⟨hpre0, ?_⟩)⟩, ?_⟩)
+      · show 33 ≤ ((sv _ 21).eval E).toNat
+        rw [s21]; show 33 ≤ (g 43).toNat
+        rw [e43, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc43]; exact hge
+      · show ((sv _ 22).eval E).toNat < 2 ^ 32 ∧ ((sv _ 22).eval E).toNat ≤ L
+        rcases ev_keep22 (E := E) hk22 with h' | h'
+        · rw [h', show (E.vars 22).toNat % 2 ^ 32 = (g 22).toNat from Nat.mod_eq_of_lt hL1]; omega
+        · rw [h']; show (g 22).toNat < _ ∧ (g 22).toNat ≤ L; omega
+      · show (sv _ 20).eval E = _; rw [s20]; exact e42
+      · show (sv _ 21).eval E = _; rw [s21]; exact e43
+      · show (sv _ 23).eval E = _; rw [s23]; exact e41
+      · show ((sv _ 21).eval E).toNat < n0
+        rw [s21]; show (g 43).toNat < n0
+        rw [e43, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc43]; exact hlt
+    · subst hi
+      have h33 := condB_eval hc hcd
+      rw [ev_ge33 (E := E) (x := .var 43) e43 hc43] at h33
+      have hlt33 : cur.length < 33 := by simpa using h33
+      obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm (hw0 hok) hl
+      have hv' := leaf_keep pairAt_local hpre hS hA hA0 hm (hw0 hok) (fun q hq => by
+        rw [show limOf (rq s) = [(0, 0, s.F)] by simp [limOf, rq, rs0], List.mem_singleton] at hq
+        subst hq; exact ⟨rfl, le_rfl⟩) (by simpa using hperm.length_eq) hv
+      refine .done _ (.inr ⟨_, to_ss hs hpre hS hA hA0 hAd hm hpc hok hl ⟨(Coarsen.df_leaf hm).trans hdf, ?_,
+        σc, pre, cur, hrtf hrt, hv', hperm, hdone, ?_, ?_⟩⟩)
+      · show ((sv _ 21).eval E).toNat < 33
+        rw [h21]; show (g 43).toNat < 33
+        rw [e43, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc43]; exact hlt33
+      · show (sv _ 20).eval E = _; rw [h20]; exact e42
+      · show (sv _ 21).eval E = _; rw [h21]; exact e43
+  | _ => rw [hst] at h; exact absurd h (by simp)
+
+end
+
 end ProverAsm.Bus.X64.Sort.QsK
