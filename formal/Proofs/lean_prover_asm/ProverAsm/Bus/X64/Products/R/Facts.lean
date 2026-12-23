@@ -103,8 +103,9 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   D64 : a.D < 64
   task : g taskG = sc.tbs 0 + dtpoff
   rest : Rest a k sp bytes
-  rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
-    PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d ∧
+    (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
+    PoolNow σ0 m0 σ T pool wp cell sc a.taken d.dmem ∧
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
     ∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
@@ -218,10 +219,10 @@ theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell tlsInde
 
 omit [Host] in
 /-- **The pool ready now across writes** that keep data memory and miss `PoolReady`'s bytes. -/
-theorem PoolNow.keep [Kraken.Labels] {σ : RtState} {d d' : DataMem}
-    (h : Products.PoolNow σ0 m0 σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
+theorem PoolNow.keep [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ : RtState} {d d' : DataMem}
+    (h : Products.PoolNow σ0 m0 σ T pool wp cell sc taken d) (hk : Kept d d') {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q) :
-    Products.PoolNow σ0 m0 σ T pool wp cell sc d' :=
+    Products.PoolNow σ0 m0 σ T pool wp cell sc taken d' :=
   let ⟨lines, hr, hl⟩ := h
   ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h, hl⟩
 
@@ -368,8 +369,8 @@ theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hA : ∀ y, InRegions a.taken y → ¬R y := fun y ⟨b, hb, hx⟩ hr =>
     (hR y hr).elim (regions_not_stack hpre (taken_regions hb hx)) fun h => h.2 ⟨b, hb, hx⟩
   obtain ⟨σ, hrt, hlive, hpool, hcl, hpsAt, hly⟩ := h.rt
-  have hrt' : RtAtM rt σ0 m0 T sc.lines σ d' :=
-    hrt.frame hs hk (fun x hx ho => hN x (hrt.2.2 x ho) hx) fun l hl i hi hr => (hR _ hr).elim
+  have hrt' : RtAtM rt σ0 m0 T sc.lines a.taken σ d' :=
+    hrt.frame hs hk (fun x hx ho => (hrt.2.2 x ho).elim (hN x · hx) (hA x · hx)) fun l hl i hi hr => (hR _ hr).elim
       ((pre_rt hpre).2.2.2.2.2 l hl i hi) fun h => let ⟨r, hr, hxr⟩ := h.1; (region_ok hpre hr).2 l hl i hi hxr
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest,
     σ, hrt', hlive, PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim

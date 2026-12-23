@@ -813,6 +813,22 @@ theorem rtMem_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
   · exact new_not_stack hpre (.inr h)
   · exact line_not_stack hpre (line_blocks h)
 
+/-- **The runtime's memory along a dispatch** (`RtAtM`: what a call may change at the entry or a
+byte of the `Leaves`' blocks) is off the stack. -/
+theorem rtMemT_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x) : ¬scratchRet m0 S x :=
+  hx.elim (rtMem_not_stack hpre) fun ⟨b, hb, hxb⟩ => regions_not_stack hpre
+    ⟨b, by simp only [ProductsArgs.regions, List.mem_append]; exact .inr hb, hxb⟩
+
+/-- **A callee's runtime precondition** (`callee_rtPre`), the runtime along a dispatch (`RtAtM`). -/
+theorem callee_rtPreM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
+    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d) :
+    RtPre rt Sr σ d :=
+  ⟨callee_stackOk hpre hSr hl hd hk, hrt.1, hrt.2.1.1,
+    fun x hx ho => rtMemT_not_stack hpre (hrt.2.2 x ho) (callee_stack hpre hSr hl hd hx).1,
+    hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
+
 /-- **An argument's byte** is none of the runtime's at the entry. -/
 theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by

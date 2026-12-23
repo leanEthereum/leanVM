@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.Products.R.Step
 
 - `cB_std`: `BL`'s cuts are standard; `gOf_out`: a ghost an edge does not set;
 - `X297 t`: at `c297`, tree `t`'s layers' `Vec` (`D + 1`, ghost 44, `D + 1`: the words at 1808)
-  those of the product tree of its leaves;
+  stored as `build_layers` leaves them (`LayersOf`);
 - `c297_rt`: from tree 2's `c297` to `R`'s `rt` (`R.PRt`), the three trees' layers' `Vec`s at 672.
 -/
 
@@ -47,9 +47,9 @@ theorem d1_eval [Kraken.Labels] (env : Env) : d1.eval env = env.vars 26 + 1 := b
   simp [d1, Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 /-- **At `c297`**, tree `t`'s layers' `Vec` (the words at 1808: `D + 1`, ghost 44, `D + 1`). -/
-def X297 (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (t : Fin 3) :
+def X297 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs) (t : Fin 3) :
     RtState → (Nat → BitVec 64) → MachineData → Prop :=
-  fun σ g d => LayersAt σ0 m0 a σ d (g 26 + 1) (g 44) (g 26 + 1) (treeLayers a.D (a.P t))
+  fun σ g d => ∃ ls, LayersAt σ0 m0 T lines a σ d (g 26 + 1) (g 44) (g 26 + 1) ls ∧ LayersOf a.D (a.P t) ls
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -60,7 +60,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c297 2)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a 2 (X297 σ0 m0 a 2) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a 2 (X297 σ0 m0 T sc.lines a 2) g d) g st)
     (hm : Match ((c297 2).envAt k g st.data) w297_2.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + Products.rt.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Products.rt
@@ -84,17 +84,17 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hR : ∀ x, InLim env [(8, 128, 1496)] x → scratchRet m0 S x := fun x h =>
     E.stackLim_scratch hpre hS hAs hfx hb (fun q hq => by obtain rfl := List.mem_singleton.mp hq; rfl) h
-  have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬InLim env [(8, 128, 1496)] y := fun y hy hr =>
-    new_not_stack hpre hy (hR y hr)
+  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬InLim env [(8, 128, 1496)] y := fun y hy hr =>
+    rtMem_not_stack hpre hy (hR y hr)
   have hAr : ∀ y, InRegions (a.regions m0) y → ¬InLim env [(8, 128, 1496)] y := fun y hy hr =>
     regions_not_stack hpre hy (hR y hr)
   have hb' : Base m0 (gOf σ297 env) st'.data :=
     Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   -- `PB` at the next state, the layers' `Vec` of tree 2 over the old ghosts
   have hpb' : PB rt S σ0 m0 T pool wp cell dtpoff sc a 2
-      (fun σ _ d => LayersAt σ0 m0 a σ d (g 26 + 1) (g 44) (g 26 + 1) (treeLayers a.D (a.P 2)))
+      (fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g 26 + 1) (g 44) (g 26 + 1) ls ∧ LayersOf a.D (a.P 2) ls)
       (gOf σ297 env) st'.data :=
-    PB.stack hpre (X := fun σ _ d => LayersAt σ0 m0 a σ d (g 26 + 1) (g 44) (g 26 + 1) (treeLayers a.D (a.P 2)))
+    PB.stack hpre (X := fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g 26 + 1) (g 44) (g 26 + 1) ls ∧ LayersOf a.D (a.P 2) ls)
       ⟨hpb.base, hpb.ones, hpb.D, hpb.D64, hpb.task, hpb.rt⟩ hb'
       (fun j hj => hg j (by
         rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | hj
@@ -103,7 +103,8 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         · fin_cases t <;> decide
         · omega
         · omega))
-      hso hk hR fun σ h => R.LayersAt.keep h hso hk hN hAr
+      hso hk hR fun σ ⟨ls, h, hlo⟩ =>
+        ⟨ls, R.LayersAt.keep h hso hk hN (fun y ⟨b, hb, hy⟩ => hAr y (R.taken_regions hb hy)), hlo⟩
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
     (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => ?_)
     (PB.toPRt hpb' hb' (fun _ _ => rfl)
