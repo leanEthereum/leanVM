@@ -27,6 +27,54 @@ the site's slot at code `56` (`slotWord`, `TOPOLOGY`'s second count from RBX), o
 (`headGotWord`).
 -/
 
+namespace NativeRustcX64
+
+@[expose] public section
+
+/-- The value reads only the environment's ghosts below `n` and its regions' bases (and labels). -/
+def Sym.ghostsBelow (n : Nat) : Sym → Bool
+  | .lit _ => true
+  | .var j => decide (j < n)
+  | .ptr _ _ => true
+  | .label _ => true
+  | .bin _ _ a b => a.ghostsBelow n && b.ghostsBelow n
+  | .un _ _ a => a.ghostsBelow n
+  | _ => false
+
+end
+
+public section
+
+variable [Kraken.Labels]
+
+/-- **A value of the ghosts below `n`** is the same in two environments with those ghosts and the
+same regions. -/
+theorem Sym.eval_ghostsBelow {env env' : Env} {n : Nat} (hv : ∀ j < n, env.vars j = env'.vars j)
+    (hr : env.regions = env'.regions) : ∀ s : Sym, s.ghostsBelow n = true → s.eval env = s.eval env'
+  | .lit _, _ => rfl
+  | .var i, h => by
+    simp only [Sym.ghostsBelow, decide_eq_true_eq] at h
+    simp only [Sym.eval, hv i h]
+  | .ptr r o, _ => by simp only [Sym.eval, Env.base, hr]
+  | .label _, _ => rfl
+  | .bin op w a b, h => by
+    simp only [Sym.ghostsBelow, Bool.and_eq_true] at h
+    simp only [Sym.eval, eval_ghostsBelow hv hr a h.1, eval_ghostsBelow hv hr b h.2]
+  | .un op w a, h => by
+    simp only [Sym.ghostsBelow] at h
+    simp only [Sym.eval, eval_ghostsBelow hv hr a h]
+  | .reg _, h => by simp [Sym.ghostsBelow] at h
+  | .load .., h => by simp [Sym.ghostsBelow] at h
+  | .loadx .., h => by simp [Sym.ghostsBelow] at h
+  | .retAddr, h => by simp [Sym.ghostsBelow] at h
+  | .vreg .., h => by simp [Sym.ghostsBelow] at h
+  | .tern .., h => by simp [Sym.ghostsBelow] at h
+  | .ite .., h => by simp [Sym.ghostsBelow] at h
+
+end
+
+end NativeRustcX64
+
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
@@ -52,7 +100,7 @@ public section
 theorem w1394_ok : w1394.S0.reg .rsp = some (.ptr 0 16) ∧ w1394.S0.reg .r14 = some (.var 112) ∧
     writesWithin w1394.S0 lim0 = true ∧ writesWithin w1394.S0 [(0, 8, 1576)] = true ∧
     untouched 0 144 8 w1394.S0.mem = true ∧ untouched 0 48 8 w1394.S0.mem = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The words `w1394`'s leaf reads at the head: the task count, `IN_TASK`'s address. -/
 theorem c1394_words : (⟨0, 144, 8, .var 123⟩ : Write) ∈ c1394.words ∧
@@ -79,7 +127,7 @@ ghosts only; one of `c1394`'s the walk does not touch, or one the walk writes. -
 /-- **Every word of the dispatch's end** is a head word, the slot or a GOT slot. -/
 theorem c1529_words : c1529.words.all (fun w ↦ headWord w || decide (w = slotWord) || headGotWord w) =
     true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The published job's frame words** (region `0`'s offsets): the environment at `208`
 (`[&view, &run]`), `view` at `1048` (`[buf, 1, T]`), `run`'s third word at `272`, `&fold` at
@@ -91,15 +139,34 @@ theorem c1529_words : c1529.words.all (fun w ↦ headWord w || decide (w = slotW
     ⟨0, 592, 8, .ptr 0 184⟩, ⟨0, 600, 8, .var 52⟩, ⟨0, 608, 8, .var 53⟩, ⟨0, 616, 8, .ptr 0 360⟩,
     ⟨0, 184, 8, .var 122⟩, ⟨0, 368, 8, .var 82⟩, ⟨0, 376, 8, .var 83⟩]
 
+/-! ## The inline path's head (`ValueInl*`) -/
+
+/-- The frame's words the inline path keeps: the dispatch's end's (`xorWords`), the job's
+(`envWords`), `IN_TASK`'s address (code `32`), the task count (code `128`). -/
+@[expose] def inlWords : List Write :=
+  xorWords ++ envWords ++ [⟨0, 48, 8, .var 112⟩, ⟨0, 144, 8, .var 123⟩]
+
+/-- The TLS block's address (code `72`), until the panic's location replaces it (`1838`). -/
+@[expose] def tbWord : Write := ⟨0, 88, 8, .var 113⟩
+
+/-- **The inline path's head** (directive `1558`), `c1394`'s regions. -/
+@[expose] def c1558 : Cut2 := topoCut 1558 [] (inlWords ++ [tbWord])
+
+/-- **The head's cut's words** at the inline path's head: of the ghosts below `150`, each a frame
+word the head's walk leaves (`headWord`), the site's slot at code `56` or a GOT slot. Checked here,
+in `w1394`'s module, where the kernel reduces its leaf. -/
+theorem c1558_words : c1558.words.all (fun w ↦ w.v.ghostsBelow 150 &&
+    (headWord w || decide (w = slotWord) || headGotWord w)) = true := by decide +kernel
+
 /-- The job's frame words are head words. -/
-theorem envWords_head : envWords.all headWord = true := by heavy_decide
+theorem envWords_head : envWords.all headWord = true := by decide +kernel
 
 /-- `w1394` keeps RBX `TOPOLOGY`'s second count. -/
-theorem w1394_rbx : w1394.S0.reg .rbx = some (.var 128) := by heavy_decide
+theorem w1394_rbx : w1394.S0.reg .rbx = some (.var 128) := by decide +kernel
 
 /-- The head's leaves at the inline path and at `POOL`'s test pass the kit's checks. -/
 theorem wHead_ok : leafOk valueSite [] wHead.S2 = true ∧ leafOk valueSite [] wHead.S3 = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

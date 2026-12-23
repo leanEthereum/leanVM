@@ -72,34 +72,34 @@ turn's slots at the buffer. -/
 @[expose] def σ1389c : List (Nat × Sym) :=
   [(139, regOf w1389.S0 .rdx), (140, .bin .add .W64 (.lit 128) (.var 140))]
 
-theorem e1372a : edgeOkF 18 σ1372a c1309 c1372 10 w1309.S3 lim0 = true := by heavy_decide
+theorem e1372a : edgeOkF 18 σ1372a c1309 c1372 10 w1309.S3 lim0 = true := by decide +kernel
 theorem e1372a_cov : (c1309.dirty ++ lim0).all (covered σ1372a [] c1309 c1372) = true := by
-  heavy_decide
-theorem e1389a : edgeOkF 18 (σRest w1309.S4) c1309 c1389 10 w1309.S4 lim0 = true := by heavy_decide
+  decide +kernel
+theorem e1389a : edgeOkF 18 (σRest w1309.S4) c1309 c1389 10 w1309.S4 lim0 = true := by decide +kernel
 theorem e1389a_cov : (c1309.dirty ++ lim0).all (covered (σRest w1309.S4) [] c1309 c1389) = true := by
-  heavy_decide
-theorem e1372b : edgeOkF 18 σ1372b c1372 c1372 10 w1372.S0 lim1372 = true := by heavy_decide
+  decide +kernel
+theorem e1372b : edgeOkF 18 σ1372b c1372 c1372 10 w1372.S0 lim1372 = true := by decide +kernel
 theorem e1372b_cov : (c1309.dirty ++ lim0).all (covered σ1372b [] c1372 c1372) = true := by
-  heavy_decide
-theorem e1394b : edgeOkF 18 [] c1372 c1394 10 w1372.S1 lim1372 = true := by heavy_decide
+  decide +kernel
+theorem e1394b : edgeOkF 18 [] c1372 c1394 10 w1372.S1 lim1372 = true := by decide +kernel
 theorem e1394b_cov : (c1309.dirty ++ lim0).all (covered [] [] c1372 c1394) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1389b : edgeOkF 18 (σRest w1372.S2) c1372 c1389 10 w1372.S2 lim1372 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1389b_cov : (c1309.dirty ++ lim0).all (covered (σRest w1372.S2) [] c1372 c1389) = true := by
-  heavy_decide
-theorem e1389c : edgeOkF 18 σ1389c c1389 c1389 10 w1389.S0 lim1389 = true := by heavy_decide
+  decide +kernel
+theorem e1389c : edgeOkF 18 σ1389c c1389 c1389 10 w1389.S0 lim1389 = true := by decide +kernel
 theorem e1389c_cov : (c1309.dirty ++ lim0).all (covered σ1389c [] c1389 c1389) = true := by
-  heavy_decide
-theorem e1394c : edgeOkF 18 [] c1389 c1394 10 w1389.S0 lim1389 = true := by heavy_decide
+  decide +kernel
+theorem e1394c : edgeOkF 18 [] c1389 c1394 10 w1389.S0 lim1389 = true := by decide +kernel
 theorem e1394c_cov : (c1309.dirty ++ lim0).all (covered [] [] c1389 c1394) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `w1309`'s leaves: the stops' RSP; no write. -/
 theorem w1309_ok : w1309.S0.reg .rsp = some (.ptr 0 16) ∧ w1309.S1.reg .rsp = some (.ptr 0 16) ∧
     writesWithin w1309.S3 [(0, 8, 1576)] = true ∧ writesWithin w1309.S4 [(0, 8, 1576)] = true ∧
     writesWithin w1309.S3 lim0 = true ∧ writesWithin w1309.S4 lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The registers the edges' ghosts read. -/
 theorem w1309_regs :
@@ -109,7 +109,7 @@ theorem w1309_regs :
     regOf w1309.S4 .rax = .bin .shl .W32 (.bin .and .W32 (.un .trunc .W32 (.var 127)) (.lit 3))
       (.lit 7) ∧
     regOf w1309.S4 .rcx = .var 131 ∧ regOf w1309.S4 .rdx = .lit 0 := by
-  heavy_decide
+  decide +kernel
 
 theorem w1372_regs :
     regOf w1372.S0 .rcx = .bin .add .W64 (.lit 4) (.var 133) ∧
@@ -118,10 +118,10 @@ theorem w1372_regs :
     regOf w1372.S2 .rcx =
       .bin .add .W64 (.var 131) (.bin .shl .W64 (.bin .add .W64 (.lit 4) (.var 133)) (.lit 7)) ∧
     regOf w1372.S2 .rdx = .lit 0 := by
-  heavy_decide
+  decide +kernel
 
 theorem w1389_regs : regOf w1389.S0 .rdx = .bin .sub .W64 (.var 139) (.lit 18446744073709551488) := by
-  heavy_decide
+  decide +kernel
 
 /-- A turn of four's writes: the four tags. -/
 @[expose] def zero4 (S : SState) : Bool :=
@@ -131,11 +131,11 @@ theorem w1389_regs : regOf w1389.S0 .rdx = .bin .sub .W64 (.var 139) (.lit 18446
 theorem w1372_ok : zero4 w1372.S0 = true ∧ zero4 w1372.S1 = true ∧ zero4 w1372.S2 = true ∧
     writesWithin w1372.S0 lim1372 = true ∧ writesWithin w1372.S1 lim1372 = true ∧
     writesWithin w1372.S2 lim1372 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem w1389_ok : wroteAt 10 0 8 (.lit 0) w1389.S0.mem = true ∧
     writesWithin w1389.S0 lim1389 = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

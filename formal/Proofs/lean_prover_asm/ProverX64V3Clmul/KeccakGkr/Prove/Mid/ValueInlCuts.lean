@@ -26,54 +26,6 @@ its six qwords (`accI`), `170` R14 (`24 · chunk · i`), `171` RBP (the task `i`
 `eq[t]`'s and `sums[t]`'s addresses.
 -/
 
-namespace NativeRustcX64
-
-@[expose] public section
-
-/-- The value reads only the environment's ghosts below `n` and its regions' bases (and labels). -/
-def Sym.ghostsBelow (n : Nat) : Sym → Bool
-  | .lit _ => true
-  | .var j => decide (j < n)
-  | .ptr _ _ => true
-  | .label _ => true
-  | .bin _ _ a b => a.ghostsBelow n && b.ghostsBelow n
-  | .un _ _ a => a.ghostsBelow n
-  | _ => false
-
-end
-
-public section
-
-variable [Kraken.Labels]
-
-/-- **A value of the ghosts below `n`** is the same in two environments with those ghosts and the
-same regions. -/
-theorem Sym.eval_ghostsBelow {env env' : Env} {n : Nat} (hv : ∀ j < n, env.vars j = env'.vars j)
-    (hr : env.regions = env'.regions) : ∀ s : Sym, s.ghostsBelow n = true → s.eval env = s.eval env'
-  | .lit _, _ => rfl
-  | .var i, h => by
-    simp only [Sym.ghostsBelow, decide_eq_true_eq] at h
-    simp only [Sym.eval, hv i h]
-  | .ptr r o, _ => by simp only [Sym.eval, Env.base, hr]
-  | .label _, _ => rfl
-  | .bin op w a b, h => by
-    simp only [Sym.ghostsBelow, Bool.and_eq_true] at h
-    simp only [Sym.eval, eval_ghostsBelow hv hr a h.1, eval_ghostsBelow hv hr b h.2]
-  | .un op w a, h => by
-    simp only [Sym.ghostsBelow] at h
-    simp only [Sym.eval, eval_ghostsBelow hv hr a h]
-  | .reg _, h => by simp [Sym.ghostsBelow] at h
-  | .load .., h => by simp [Sym.ghostsBelow] at h
-  | .loadx .., h => by simp [Sym.ghostsBelow] at h
-  | .retAddr, h => by simp [Sym.ghostsBelow] at h
-  | .vreg .., h => by simp [Sym.ghostsBelow] at h
-  | .tern .., h => by simp [Sym.ghostsBelow] at h
-  | .ite .., h => by simp [Sym.ghostsBelow] at h
-
-end
-
-end NativeRustcX64
-
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
@@ -85,17 +37,6 @@ def cellI : Sym := .bin .add .W64 (.var 113) (.label VTramp.dtpLabel)
 
 /-- The accumulator `buf + (w0 << 7)`. -/
 def slotI : Sym := .bin .add .W64 (.var 131) (.bin .shl .W64 (.var 150) (.lit 7))
-
-/-- The frame's words the inline path keeps: the dispatch's end's (`xorWords`), the job's
-(`envWords`), `IN_TASK`'s address (code `32`), the task count (code `128`). -/
-def inlWords : List Write :=
-  xorWords ++ envWords ++ [⟨0, 48, 8, .var 112⟩, ⟨0, 144, 8, .var 123⟩]
-
-/-- The TLS block's address (code `72`), until the panic's location replaces it (`1838`). -/
-def tbWord : Write := ⟨0, 88, 8, .var 113⟩
-
-/-- **The inline path's head** (directive `1558`), `c1394`'s regions. -/
-def c1558 : Cut2 := topoCut 1558 [] (inlWords ++ [tbWord])
 
 /-- The regions the inline path adds: the accumulator (`10`), `IN_TASK` (`11`). -/
 def inlRs : List (Nat × Nat) := [(152, 56), (112, 1)]

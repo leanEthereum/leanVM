@@ -29,9 +29,9 @@ end
 
 public section
 
-theorem e1272T : edgeOkF 18 σTopo c1272 c1272T0 8 c1272.S [] = true := by heavy_decide
+theorem e1272T : edgeOkF 18 σTopo c1272 c1272T0 8 c1272.S [] = true := by decide +kernel
 theorem e1272T_cov : (c1272.dirty ++ []).all (covered σTopo [] c1272 c1272T0) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `w1272`'s leaves: `TOPOLOGY`'s initialization, no worker, `posix_memalign`, the size check's
 failure. -/
@@ -39,11 +39,11 @@ theorem w1272_ok : w1272.S2.reg .rsp = some (.ptr 0 8) ∧ w1272.S2.reg .rdi = s
     w1272.S2.reg .rsi = some (.lit 128) ∧ w1272.S2.reg .rdx = some (.bin .shl .W64 topoT (.lit 7)) ∧
     writesWithin w1272.S2 lim0 = true ∧ writesWithin w1272.S2 [(0, 8, 1576)] = true ∧
     w1272.S3.reg .rsp = some (.ptr 0 16) := by
-  heavy_decide
+  decide +kernel
 theorem e1309 : callOk2 σPm [(.rax, 130)] [(0, 1048, 131)] c1272T c1309 10 w1272.S2 lim0 pmClim [] =
-    true := by heavy_decide
+    true := by decide +kernel
 theorem e1309_cov : (c1272T.dirty ++ lim0 ++ pmClim).all
-    (covered σPm (exOf [(.rax, 130)] [(0, 1048, 131)]) c1272T c1309) = true := by heavy_decide
+    (covered σPm (exOf [(.rax, 130)] [(0, 1048, 131)]) c1272T c1309) = true := by decide +kernel
 
 end
 
