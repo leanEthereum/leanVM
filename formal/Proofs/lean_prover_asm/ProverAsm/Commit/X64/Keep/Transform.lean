@@ -129,6 +129,7 @@ def SinkClauses (rt : Runtime) (Sr Ss : Nat) (σ : RtState) (T : Nat) (pool wp c
     HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d ∧ HeapIgnores H (InRegions (transformWrites d a sc)) ∧
     (∀ p, Jb p → (d.dmem.get? p).isSome) ∧
     (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H d.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
+    (∀ b ∈ H d.dmem, ∀ p, InRange b.1 b.2 p → ¬ PoolMem pool wp T d.dmem p) ∧
     ∀ p, RtMem σ T sc.lines d.dmem p → j.Fresh p
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
@@ -1112,7 +1113,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     show rspOf st1.data + BitVec.ofNat 64 8 = _
     rw [hrsp, fragBase_frame m0 (o := 0) rfl]
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
-  obtain ⟨⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sHI, sJM, sWH, sFr⟩, sAw⟩ :=
+  obtain ⟨⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sHI, sJM, sWH, sPool, sFr⟩, sAw⟩ :=
     hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrdi hrt1 hfb1 hlb
       (fun r hr hn => ⟨(hft1 r hr hn).1, (hft1 r hr hn).2.1⟩) hJ1
   refine ⟨sAw, ?_⟩
@@ -1175,7 +1176,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c41 => exact sAdm
   case c42 => exact sHR
   case c43 =>
-    exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1, sJM, sWH, sFr,
+    exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1, sJM, sWH, sPool, sFr,
       show rwOf m0 ≤ 4096 by unfold rwOf X64.rowWordsOf; exact Nat.le_trans (Nat.min_le_right _ _) (by decide)⟩
   case w1 => exact U (jj := 328) rfl (by decide) w328
   case w2 =>

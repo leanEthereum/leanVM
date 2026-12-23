@@ -403,7 +403,8 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     fun q hq hj ↦ (hJb q hj).2.2.2 (shared_reads hrt hq), ?_, merkleHeap_reads fun _ h ↦ Or.inr h,
     ⟨fun b' hb' ↦ ⟨(hHb b' hb').1, fun q hq ↦ ((hHb b' hb').2 q hq).2.1⟩,
       fun b' hb' q hq ↦ ((hHb b' hb').2 q hq).1⟩, merkleHeap_ignores fun q hq ↦ hTW q (Or.inr hq), hJmap,
-    fun i hi b' hb' hin ↦ ?_, fun q hm ↦ ?_⟩
+    fun i hi b' hb' hin ↦ ?_,
+    fun b' hb' q hq hpm ↦ ((hHb b' hb').2 q hq).2.2.2 (.inl (hrt.2.2.2.1 q hpm)), fun q hm ↦ ?_⟩
   · -- each block's `Pre`
     rw [hwt] at hi
     refine ⟨hblk _, d.dmem, x, hR, ?_, fun t _ ↦ hq t⟩

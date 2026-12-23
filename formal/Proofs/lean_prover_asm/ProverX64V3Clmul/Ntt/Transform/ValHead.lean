@@ -265,7 +265,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists (hst hq)
     exact hRt.1.2.2 j hj
   · -- the dispatcher's statics
-    have itSelf : InRange c.itA 1 c.itA := inRange_self _
+    have itSelf : InRange c.itA 1 c.itA := ProverX64V3Clmul.DispKit.inRange_self _
     have itRs : InRegions (c.sc.regions c.T ++ c.rs ev tb) c.itA := ⟨_, List.mem_append_right _ mI, itSelf⟩
     refine ⟨hPR.1, hit, hw0, hlt, hSA.2.1, hSA.2.2.1, hPF.1.1, fun hs ↦ ?_,
       fun hs ↦ (hSA.2.2.2 _ (.inr (.inr (.inr (.inl hs))))).2.2.2 itRs,

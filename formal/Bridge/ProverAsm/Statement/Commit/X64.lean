@@ -1118,7 +1118,9 @@ only `J` and its blocks (`HeapReads`), and is live and off the runtime's state a
 pool's `JobSpec` takes them; which blocks it lists does not depend on what `transform` writes (`HeapIgnores`,
 `transformWrites`). The stack's `S` bytes and the return address are off every live heap block
 (`StackOffLive`): the sink's calls in the dispatches run on stacks inside them, so the heap's blocks, which are
-live, are off those calls' stacks. The memory the runtime could hand out at the entry, the workers' scratch lines
+live, are off those calls' stacks. The heap's blocks hold no byte of the pool's memory (`PoolMem`): the pool's own
+blocks are live (`PoolLive`), and a dispatch writes them, so a heap block must be none of them. The memory the
+runtime could hand out at the entry, the workers' scratch lines
 among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
 the runtime owned at the entry, memory unmapped there, or a scratch line, so each sink call gets
 `SinkSpec`'s `Fresh` clause from this one. A row is at most `4096` words, the transpose's tile
@@ -1176,6 +1178,7 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ p, J p → (m.dmem.get? p).isSome) ∧
     (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
+    (∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ PoolMem pool wp T m.dmem p) ∧
     (∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p) ∧ a.numNtts ≤ 4096
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,

@@ -82,9 +82,11 @@ def DoneAt (bs : List Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (
 /-- `DoneAt` for some runtime and lines. -/
 def Done (bs : List Nat) (d : MachineData) : Prop := ∃ σ' lines', c.DoneAt bs σ' lines' d
 
-/-- The job's heap in place, the runtime at `σ'` and the scratches at `lines'`. -/
-abbrev HeapAt (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
-  JobHeap σ' c.T c.sc.tbs c.sc.off lines' c.H d.dmem
+/-- The job's heap in place, the runtime at `σ'` and the scratches at `lines'`, its blocks holding no byte of the
+pool's memory (which the dispatches write). -/
+def HeapAt (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
+  JobHeap σ' c.T c.sc.tbs c.sc.off lines' c.H d.dmem ∧
+    ∀ b ∈ c.H d.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T d.dmem q
 
 /-- The plan `transform` computes. -/
 abbrev plan : ProverAsm.Model.Ntt.Plan := ProverAsm.Model.Ntt.Plan.new c.T c.a.N c.a.numNtts c.a.start
@@ -206,7 +208,7 @@ theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := ⟨c.σ, c.sc.lines, h.do
 theorem Pre.heap_start (h : Pre c) : c.HeapAt c.σ c.sc.lines c.m0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHP, -⟩ := h.pre
-  exact hHP.1
+  exact ⟨hHP.1, h.heap_pool⟩
 
 /-- **The facts survive `transform`'s own writes**: to its stack and to the bytes it writes (`Wr`). -/
 theorem Call.DoneAt.keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
@@ -303,12 +305,20 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
       rcases hp with hJ | ⟨b, hb, hin⟩
       · exact (h.safe_stack (scratch_ret hsc)).j hJ
       · rw [h1] at hb
-        have hl := (hJH b hb).1
+        have hl := (hJH.1 b hb).1
         exact not_both_of_apart (hstk b hl) (hD.1.2.1.2.2 b hl).2.1 hnw hin (scratch_ret hsc)
     · rfl
-  intro b hb
-  rw [← h2, h1] at hb
-  exact hJH b hb
+  -- the workers' array: none of `transform`'s writes, so the pool's memory is the same
+  have harr : ∀ q, InRange c.wp (workerBytes * c.T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦ by
+    by_cases hx : X q
+    · exact absurd (.inl (.inr (.inl hq))) ((hX q hx).elim (fun h1 ↦ (h.safe_stack (scratch_ret h1)).reads)
+        fun h1 ↦ (h.safe_wr h1).reads)
+    · exact (hs q hx).symm
+  refine ⟨fun b hb ↦ ?_, fun b hb q hq hpm ↦ ?_⟩
+  · rw [← h2, h1] at hb
+    exact hJH.1 b hb
+  · rw [← h2, h1] at hb
+    exact hJH.2 b hb q hq ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp hpm)
 
 end
 
@@ -382,7 +392,7 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -⟩ := h.pre
   obtain ⟨w0, w8, w16, w24, ⟨maxG, w32⟩, w40⟩ := hres
   refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame,
-    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ wr_tw h⟩, hit, hJH',
+    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ wr_tw h⟩, hit, hJH'.1,
     w0, w8, w16, w24, w32, ProverAsm.Model.Ntt.Plan.start_le_deepStart _ _ _ _,
     ProverAsm.Model.Ntt.Plan.deepStart_le _ _ _ _ hsN, w40, fun hf ↦ ?_, fun hlt ↦ h.fuses_of_half hlt,
     fun r hr l hl i hi ↦ ?_⟩

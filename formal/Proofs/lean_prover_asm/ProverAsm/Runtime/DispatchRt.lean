@@ -342,6 +342,20 @@ theorem poolSep_of_ready {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : 
   have hqt := inRange_parker hq
   exact ⟨fun hqp ↦ live_not_both hla hb hp hbp hqt hqp, fun hqw ↦ live_not_both hla hb hw hbw hqt hqw⟩
 
+/-- **A live block none of the pool's** (`PoolLive`'s: the `Pool`, the workers' array, a started worker's thread
+block) holds no byte of the pool's memory: live blocks are apart (`LiveApart`), and a started worker's parker word
+is in its thread's block. -/
+theorem poolMem_apart_of_live {σ : RtState} {p wp : BitVec 64} {T : Nat} {d : DataMem} (hla : LiveApart σ d)
+    (hL : PoolLive σ p wp T d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hp : b ≠ (p, poolBytes))
+    (hw : b ≠ (wp, workerBytes * T))
+    (ht : ∀ i < T, WordAt d (onceAddr wp i) 4 0 → b ≠ (threadOf d wp i, threadBytes))
+    {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ PoolMem p wp T d q := by
+  obtain ⟨hpl, hwl, htl⟩ := hL
+  rintro (h | h | ⟨i, hi, ho, h⟩)
+  · exact live_not_both hla hb hpl hp hq h
+  · exact live_not_both hla hb hwl hw hq h
+  · exact live_not_both hla hb (htl i hi ho).1 (ht i hi ho) hq (inRange_parker h)
+
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
 (`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' lines live, and the live blocks
 holding a byte of the pool's memory, and owns no byte of the pool's memory or of a `SCRATCH` cell it did not own or

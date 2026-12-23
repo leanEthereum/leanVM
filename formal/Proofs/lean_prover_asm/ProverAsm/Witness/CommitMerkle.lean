@@ -477,7 +477,8 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
     ⟨fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil,
       fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil⟩
     (fun d d' hs ↦ ?_) (fun p hj ↦ ?_)
-    (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil) fun _ h ↦ h
+    (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil)
+    (fun b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil) fun _ h ↦ h
   · -- each block's `Pre`
     have hi' : i < 2 := by rw [hn] at hi; exact hi
     exact pre_of (f := aTr.firstRow + i * 2 ^ aTr.blockLog 1) (by rw [hrows]; exact hi')
