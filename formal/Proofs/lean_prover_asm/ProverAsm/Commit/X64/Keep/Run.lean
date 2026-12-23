@@ -45,7 +45,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 a stop. -/
 theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S) {tb0 : BitVec 64} {off0 : Nat}
-    (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    (htr : TransformSpec rt Sr Ss cell tb0 off0) (hfit : TransformFits Sr Ss)
+    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     (hmc : MemcpySpec Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
@@ -60,7 +61,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro g st hn hA
-  refine (cL_step hp h hSr htr htb hoff hsink hsteps hJF hcomp hJR hJT hJS hA).bind fun s hs => ?_
+  refine (cL_step hp h hSr htr hfit htb hoff hsink hsteps hJF hcomp hJR hJT hJS hA).bind fun s hs => ?_
   rcases hs with ⟨g', hT, hg'⟩ | hs
   · refine (cT_step hp h hSm hmc hJF hT).bind fun s' hs' => ?_
     rcases hs' with ⟨g'', hL, he⟩ | hr | hr | hr
@@ -80,7 +81,8 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (hfit : TransformFits Sr Ss)
+    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
     (hJE : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFree rt Sf σ0 T sc m0 (J pin))
@@ -118,7 +120,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
     refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
     obtain ⟨j, Jb, H, hsink, hsteps, hcomp, hJR, hJT, hJS⟩ := hsk pin hps
-    refine (windows_run hp h hSr hSm htr htb hoff hmc hsink hsteps (hJF pin hps) hcomp hJR hJT hJS _ rfl hL).bind
+    refine (windows_run hp h hSr hSm htr hfit htb hoff hmc hsink hsteps (hJF pin hps) hcomp hJR hJT hJS _ rfl hL).bind
       fun s hs => ?_
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
     · refine (cFr_step hp h hSf hfree (hJF pin hps) (hJE pin hps) hFr).bind fun s ⟨_, hF⟩ => ?_
@@ -226,14 +228,15 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hfit : TransformFits Sr Ss)
+    (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
       KeepOpen rt Ss lanes σ0 T pool wp cell sc msg m0) :
     CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
   intro σ0 T pool wp sc msg htb hoff m0 h
   have hS : 8 ≤ S := by omega
   obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
-  refine keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
+  refine keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr hfit htb hoff
     (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
     (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
     (fun _ ⟨_, _, hps⟩ => jFree (keepModel_frame hps) fun _ ha =>

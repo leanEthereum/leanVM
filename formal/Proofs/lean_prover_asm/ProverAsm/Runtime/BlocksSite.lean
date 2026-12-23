@@ -269,7 +269,7 @@ theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree 
   have hu := blocks_upToBlocks (val := val) h hH
   have he := commuteUpTo_sameOff H (blocks_commute (val := val) h)
   intro m hP
-  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) hu (hjob.in _) (fun _ _ _ ↦ rfl)
+  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) hu (hjob.in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl)
     (blocks_confined h) hinv (readyFrame_true _)
     hinvS (readySame_true _) (freeFrame_none _ _ _) (blocks_raceFree h) (fun _ h ↦ h.elim) he m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,

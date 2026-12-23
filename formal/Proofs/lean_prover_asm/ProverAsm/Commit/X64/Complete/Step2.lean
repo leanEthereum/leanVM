@@ -131,7 +131,7 @@ theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
 /-- **A level of the whole level's climb**: `hash_many_from_state_uninit` climbs level `L + t`, to `c5r`, under
 any step relation that takes the steps within `complete`'s accesses. -/
 theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    (hp : PreC c) {g : Nat → BitVec 64} (hHM : HashManyR c (g 21).toNat (g 22).toNat (g 20).toNat tr)
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
@@ -139,7 +139,7 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
   obtain ⟨hL, hn⟩ := Call.whole_shape hN hW
   have hW' := hW
-  obtain ⟨-, -, hcL, -, hwr, -⟩ := hW'
+  obtain ⟨-, hnN, hcL, -, hwr, -⟩ := hW'
   generalize hLd : (g 21).toNat = L at *
   generalize hnd : (g 20).toNat = n at *
   have hlogn : Nat.log2 n = h - L := by rw [hn, Nat.log2_two_pow]
@@ -205,7 +205,9 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rfl
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm'
     hrdi hrsi hrdx hrcx hr8 hr9
-  have hacc := hp.call_acc hN hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrcx hr8 hr9
+  have hcl : c.climbOf L (g 22).toNat n = (0, Nat.log2 n) := by simp [Call.climbOf, hnN]
+  have hacc := hp.call_acc hrsp (L := L) (F := (g 22).toNat) (n := n) (t := t) rfl
+    (by rw [hcl, Nat.zero_shiftRight]) rfl (by rw [hcl]; omega) hrdi hrsi hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
       InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a →

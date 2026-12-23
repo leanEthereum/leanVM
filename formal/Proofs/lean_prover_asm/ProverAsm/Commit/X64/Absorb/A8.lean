@@ -223,7 +223,7 @@ theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 →
 
 /-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic; under any step relation that takes the steps within `absorb`'s accesses. -/
 theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift0 σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sr : Nat} (honce : OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
@@ -279,12 +279,12 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [hg' 24]
     show BinOp.apply .shr .W64 ((c8.envAt k g s0.data).load 1 312 8) (UnOp.apply .ctz .W64 (g 20)) = _
     rw [l312]
-  have hin := cut_in0 h hS hA rfl rfl rfl
-  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) w8
+  have hin := cut_inRo h hS hA rfl rfl
+  refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (w8Ro.trans w8)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w8_noRet.1 w8P274a hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w8_noRet.2.1 w8P274b hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w8_noRet.2.2 w8P286 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w8_noRet.1 (Cut.roSub (by decide) _ _ _) (w8P274aRo.trans w8P274a) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w8_noRet.2.1 (Cut.roSub (by decide) _ _ _) (w8P274bRo.trans w8P274b) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w8_noRet.2.2 (Cut.roSub (by decide) _ _ _) (w8P286Ro.trans w8P286) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the `Once` word `3`: `OnceLock::initialize`
     have hfp : fp = none := by
@@ -542,7 +542,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∨
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  c8_stepR lift0_step1 hp h hS honce.toR hSr hA
+  c8_stepR lift_step1 hp h hS honce.toR hSr hA
 
 end
 

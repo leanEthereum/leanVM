@@ -12,8 +12,7 @@ each callee within its confined contract: `OnceLock::initialize` (`OnceInitSpecI
 `OnceCallIn` step), `LeafHasher::hash` (`LeafHashSpecIn`), `hash_many_from_state_uninit` (`HashManySpecIn`),
 `memcpy` one `LeafCallIn` step (`memcpyR_segIn`):
 
-- `to_xchgIn`: from the entry to the claim's `xchgb` (`cX`), which stays one plain step (`cX_xchg`), within
-  `absorbWr0` (the builder too) up to the claim's initialization;
+- `to_xchgIn`: from the entry to the claim's `xchgb` (`cX`), which stays one plain step (`cX_xchg`);
 - `cXs_stepIn`: from right after it to `cS`;
 - `cS_intoIn`: from `cS` to the call of `complete`;
 - `absorb_exit_wIn`: from `cC` to the return;
@@ -54,16 +53,15 @@ theorem leafR_segIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
     .inl (step0In_mono (fun q hq => hRd q (h1 q hq)) (fun q hq => hWr q (h2 q hq)) h')
 
 /-- **To the claim's swap, confined**: `to_xchg`, each step within `Rd` and `Wr`, which hold `absorb`'s
-accesses and, the cuts to the claim's initialization holding the builder writable, the builder
-(`absorbWr0`), `OnceLock::initialize` within its confined contract. -/
+accesses, `OnceLock::initialize` within its confined contract. -/
 theorem to_xchgIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, absorbWr0 σ0 S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
+    (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sc : Nat}
     (honce : OnceInit.OnceInitSpecIn rt Sc) (hSr : OnceInit.initStack Sc + fsz ≤ S) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
-  to_xchgR (lift0_segIn hRd hWr) hp h hS (onceR_segIn hRd (fun q hq => hWr q (.inl hq)) honce) hSr
+  to_xchgR (lift_segIn hRd hWr) hp h hS (onceR_segIn hRd hWr honce) hSr
 
 /-- **After the swap, confined**: `cXs_step`, each step within `Rd` and `Wr`, which hold `absorb`'s accesses. -/
 theorem cXs_stepIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)

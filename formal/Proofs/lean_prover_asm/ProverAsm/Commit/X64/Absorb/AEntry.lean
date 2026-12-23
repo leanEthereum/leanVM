@@ -144,7 +144,7 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
 /-- **From the entry to `c4`**, or a panic; under any step relation that takes the steps within `absorb`'s
 accesses. -/
 theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift0 σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
     Eventually tr (fun s => AtStop s ∨
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
@@ -217,9 +217,9 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [gOf, hσ]
     show (BinOp.apply .shl .W64 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 2) (BitVec.ofNat 64 3)).toNat = _
     rw [e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha64]
-  have hin := cut_in0 h hS hA rfl rfl rfl
-  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf wEntry_noRet wEP hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  have hin := cut_inRo h hS hA rfl rfl
+  refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (wEntryRo.trans wEntry) ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf wEntry_noRet (Cut.roSub (by decide) _ _ _) (wEPRo.trans wEP) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`: both below `2^32`
@@ -242,7 +242,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code33) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact low32_ne h32.2 hb0)
       (by rw [hrax, hr8, hq32]; exact v40) (by rw [hrax, hr8, hr32]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenR hlift hp wD33 hA.wf ⟨trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
+    refine walk_thenRo hlift hp (wD33Ro.trans wD33) hA.wf (Cut.roSub (by decide) _ _ _) ⟨trivial, trivial⟩ (hin.rdRo _ _) (hin.wrRo _ _) (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
     have h20 : (gOf σ33 (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 20).toNat =
         8 * xs.length / st.leaves.rowBytes := by
       show (UnOp.apply .trunc .W32 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40)).toNat = _
@@ -266,7 +266,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code27) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact ofNat_ne hb64 hb0)
       (by rw [hrax, hr8, hq.1]; exact v40) (by rw [hrax, hr8, hq.2]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenR hlift hp wD27 hA.wf ⟨trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
+    refine walk_thenRo hlift hp (wD27Ro.trans wD27) hA.wf (Cut.roSub (by decide) _ _ _) ⟨trivial, trivial⟩ (hin.rdRo _ _) (hin.wrRo _ _) (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
     have h20 : (gOf σ27 (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 20).toNat =
         8 * xs.length / st.leaves.rowBytes := by
       show (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40).toNat = _
@@ -282,7 +282,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
-  aentry_stepR lift0_step1 hp h hS
+  aentry_stepR lift_step1 hp h hS
 
 end
 

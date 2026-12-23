@@ -190,9 +190,9 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
 
 /-- **To the claim's swap**: from `absorb`'s entry through the block's checks and claim (`OnceLock`'s
 initialization the first time) to `cX`, the block's flag's `xchgb`, or a stop; under any step relation that takes the
-steps within `absorb`'s accesses, up to the initialization within `absorbWr0`. -/
+steps within `absorb`'s accesses. -/
 theorem to_xchgR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift0 σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sr : Nat} (honce : OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S) :
     Eventually tr (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
@@ -206,8 +206,8 @@ theorem to_xchgR {tr : MachineState → (MachineState → Prop) → Prop}
   refine (c8_stepR hlift hp h hS honce hSr hA).bindR fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inl hs)
-  · exact (cO_stepR hlift.lift hp h hS hA).bindR fun s ⟨g, hA⟩ => c13_stepR hlift.lift hp h hS hA
-  · exact c13_stepR hlift.lift hp h hS hA
+  · exact (cO_stepR hlift hp h hS hA).bindR fun s ⟨g, hA⟩ => c13_stepR hlift hp h hS hA
+  · exact c13_stepR hlift hp h hS hA
 
 /-- **To the claim's swap** (`to_xchgR`). -/
 theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
@@ -215,7 +215,7 @@ theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
-  to_xchgR lift0_step1 hp h hS honce.toR hSr
+  to_xchgR lift_step1 hp h hS honce.toR hSr
 
 /-- **From the claimed block to `complete`**: from `cS`, the uncut tree's leaves or the cut tree's chunks, to
 the call of `complete`, every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/

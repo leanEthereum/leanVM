@@ -117,7 +117,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
 theorem prot_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {p : BitVec 64}
     (hsr : scratchRet m0 S p) : Prot σ0 T sc m0 p := by
   have hRt := h.2.2.2.1
-  refine ⟨hRt.2.2.2.1 p hsr, ?_, h.2.2.1.stackScratch hRt.1 hsr⟩
+  refine ⟨hRt.2.2.2.1 p hsr, ?_, h.2.2.1.stackScratch hsr⟩
   have := hRt.1.2.2 _ hsr
   rwa [eq_add_off] at this
 

@@ -59,7 +59,8 @@ call writes its frame before a dispatch reads the vtables); no thread has panick
 what the call writes and from the tables and the vtables (`PanicFree`); the tables, the vtables, the `tls_index`
 and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`); the workers'
-scratches are off the stack (the call writes it, and a dispatch reads the scratches). -/
+scratches hold no byte of the stack or the return address (the call writes them, and a dispatch reads the
+scratches; stated by byte, `InlineDispatchPre`'s form). -/
 def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
   let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
@@ -73,7 +74,7 @@ def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
     RodataSafe σ pool wp T m.dmem
       (ro ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
-    SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
@@ -105,7 +106,7 @@ arguments, `IN_TASK`'s byte, the
 the counter is apart from what the call writes and from the tables and the vtable (`PanicFree`); the tables, the
 vtable, the `tls_index` and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory
 and the statics a dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`);
-the workers' scratches are off the stack. -/
+no byte of the workers' scratches is on the stack or the return address. -/
 def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
   let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
@@ -119,7 +120,7 @@ def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell :
     RodataSafe σ pool wp T m.dmem
       (ro ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
-    SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 

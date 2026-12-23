@@ -424,6 +424,17 @@ theorem merkleHeap_reads {J : BitVec 64 → Prop} (hJ : ∀ q, HdrW p q → J q)
   have e3 := hw mbFlagsLen 8 fun i hi ↦ .inr (inRange_add (by omega))
   simp only [merkleHeap, flagsPtr, flagsLen, e1, e2, e3]
 
+/-- **The heap ignores bytes off the header words** (`HeapIgnores`). -/
+theorem merkleHeap_ignores {R : BitVec 64 → Prop} (hR : ∀ q, HdrW p q → ¬ R q) : HeapIgnores (merkleHeap p) R := by
+  intro d d' h
+  have hw : ∀ o n, (∀ i < n, HdrW p (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) →
+      wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n :=
+    fun o n hH ↦ wordOf_congr fun i hi ↦ h _ (hR _ (hH i hi))
+  have e1 := hw mbOnce 4 fun i hi ↦ .inr (inRange_once_F (inRange_add hi))
+  have e2 := hw mbFlagsPtr 8 fun i hi ↦ .inl (inRange_add hi)
+  have e3 := hw mbFlagsLen 8 fun i hi ↦ .inr (inRange_add (by omega))
+  simp only [merkleHeap, flagsPtr, flagsLen, e1, e2, e3]
+
 /-! ## The sink's calls are admissible -/
 
 /-- **Decision 8's frame of the invariant**: `InvFrameB` of lane A's `a-drainB` (a176ca3f5a, which

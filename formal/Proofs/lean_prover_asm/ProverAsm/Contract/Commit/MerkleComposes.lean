@@ -439,6 +439,46 @@ theorem merklePre_congr {wt : Nat} {blk : Nat → List K} {f : Nat} {xs : List K
 
 /-! ## The job composes -/
 
+/-- **`MerkleSame` survives one write of both sides** off the builder's header and the flags' blocks: the header
+words, so the flags' address, count and `Once`, are kept, and with them the flags' blocks' bytes. -/
+theorem _root_.ProverAsm.Runtime.MerkleSame.writeOff {R : BitVec 64 → Prop} {d e d' e' : DataMem} (h : MerkleSame p Arena Free d e)
+    (hd : SameOutside d d' R) (he : SameOutside e e' R) (hag : ∀ q, R q → d'.get? q = e'.get? q)
+    (hhdr : ∀ i < mbBytes, ¬ R (p + BitVec.ofNat 64 i)) (hfd : ∀ q, FlagsBlk p d q → ¬ R q)
+    (hfe : ∀ q, FlagsBlk p e q → ¬ R q) : MerkleSame p Arena Free d' e' := by
+  have wd : ∀ {o n : Nat}, o + n ≤ mbBytes →
+      wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n := fun ho ↦
+    wordOf_congr fun i hi ↦ by rw [add_ofNat_add]; exact hd _ (hhdr _ (by omega))
+  have we : ∀ {o n : Nat}, o + n ≤ mbBytes →
+      wordOf e' (p + BitVec.ofNat 64 o) n = wordOf e (p + BitVec.ofNat 64 o) n := fun ho ↦
+    wordOf_congr fun i hi ↦ by rw [add_ofNat_add]; exact he _ (hhdr _ (by omega))
+  have od : OnceDone p d' ↔ OnceDone p d := by
+    simp only [OnceDone]; rw [wd (o := mbOnce) (n := 4) (by decide)]
+  have pd : flagsPtr p d' = flagsPtr p d := by
+    simp only [flagsPtr]; rw [wd (o := mbFlagsPtr) (n := 8) (by decide)]
+  have pe : flagsPtr p e' = flagsPtr p e := by
+    simp only [flagsPtr]; rw [we (o := mbFlagsPtr) (n := 8) (by decide)]
+  have ld : flagsLen p d' = flagsLen p d := by
+    simp only [flagsLen]; rw [wd (o := mbFlagsLen) (n := 8) (by decide)]
+  have le : flagsLen p e' = flagsLen p e := by
+    simp only [flagsLen]; rw [we (o := mbFlagsLen) (n := 8) (by decide)]
+  have fin : ∀ {x : DataMem} {i : Nat}, i < flagsLen p x →
+      InRange (flagsPtr p x) (flagsLen p x) (flagsPtr p x + BitVec.ofNat 64 i) := fun hi ↦ inRange_add hi
+  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun ho i hi ↦ ?_, fun ho ↦ ?_⟩
+  · by_cases hR : R q
+    · exact hag q hR
+    · rw [hd q hR, he q hR]; exact h.outside q h1 h2 h3
+  · rw [hd _ (hhdr i hi), he _ (hhdr i hi)]; exact h.header i hi hp
+  · have hb : mbFlagsPtr + i < mbBytes := by simp only [mbFlagsPtr, mbBytes]; omega
+    rw [hd _ (hhdr _ hb), he _ (hhdr _ hb)]
+    exact h.ptrMapped i hi
+  · have ho0 := od.mp ho
+    rw [ld] at hi
+    have hie : i < flagsLen p e := by rw [← h.len_eq]; exact hi
+    rw [pd, pe, hd _ (hfd _ ⟨ho0, fin hi⟩), he _ (hfe _ ⟨h.once_iff.mp ho0, fin hie⟩)]
+    exact h.flags ho0 i hi
+  · simp only [FlagsIn, pd, pe, ld, le]
+    exact h.flagsIn (od.mp ho)
+
 /-- **The Merkle sink's model composes** (`SinkJob.Composes`), for a builder laid out as the steps need
 (`Layout`), its nodes and counters off the scratch cells `Free`, the model's flags placed at `a`, `G0` bytes of
 `Arena` that do not wrap around: its bytes the builder's own memory and the header words the claims write
@@ -483,6 +523,10 @@ theorem merkle_composes (hL : Layout p base uptr N cut Arena Free)
     fitsSame := fun _ _ h k f n hf ↦ (h.fits_iff k f n).mp hf
     pre := fun d d' h f xs hp ↦ merklePre_congr (fun q hq ↦ h q (hq.imp id heapAt_merkleHeap.mpr)) hp
     preSame := fun _ _ h f xs hp ↦ merklePre_same hL hF h hp
+    sameWrite := fun R d e d' e' h hd he hag hR ↦ h.writeOff hd he hag
+      (fun i hi hr ↦ (hR _ hr).1 (merkleJ_hdr ⟨i, hi, rfl⟩))
+      (fun q hq hr ↦ (hR q hr).2.1 (heapAt_merkleHeap.mpr hq))
+      (fun q hq hr ↦ (hR q hr).2.2 (heapAt_merkleHeap.mpr hq))
     step := fun G Fr f xs m e m' hp hG hFr h1 h2 ↦
       merkle_step hL hF hfa (J := merkleJ p base units uptr N cut tabs) (fun q hq ↦ merkleJ_hdr hq)
         (fun q hq ↦ merkleJ_builder hq) G Fr 0 (blockClaim (f / 2 ^ cx.sh.b)) m e m' (flagsIn_of_pre hp)

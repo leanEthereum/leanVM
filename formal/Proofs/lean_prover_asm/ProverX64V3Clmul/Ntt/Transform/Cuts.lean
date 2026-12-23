@@ -12,7 +12,8 @@ The cut proof of `transform` (`AdditiveNttF64Transform.code`, pinned assembly li
 on these cuts (`Cut2`), each a template at a directive. The frame is region `0` (ghost `17`, 632 bytes):
 a callee's return address, the 568 bytes `subq` reserves, the six pushes and the return address; in the body
 RSP is its offset `8`, so the code's `o(%rsp)` is the region's offset `o + 8`. The regions of the entry, each with its base ghost: `1` the
-window at RDX (ghost `3`, `windowBytes`), `2` the table at RSI (ghost `4`, 48 bytes: its evaluations'
+window at RDX (ghost `3`, 33 bytes: its four words and the `stream` flag, the bytes `WindowAt` maps), `2` the
+table at RSI (ghost `4`, 48 bytes: its evaluations'
 `Vec` and its tables' `Vec`, `log_domain_size` the length at `40`), `3` the source at R8 (ghost `8`,
 32 bytes: the tag `3`, `Lanes`, the message's address and length, the lane count; `transform` writes it,
 the source being its own by-value copy), `4` the result at RDI (ghost `5`, 48 bytes), `5` `TOPOLOGY`'s 20
@@ -30,6 +31,10 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
+
+/-- `transform`'s code, named in this namespace: modules that import `Mathlib` see Lean's docstring role
+`_root_.code` too, which makes the bare name ambiguous with `AdditiveNttF64Transform.code`. -/
+abbrev code : List Directive := AdditiveNttF64Transform.code
 
 /-- The code's jumps (`jumpTable code`, written out: the function has 2113 directives). -/
 def jt : List (Nat × Nat) :=
@@ -79,20 +84,23 @@ def stopSites : List Nat :=
   [416, 1147, 1354, 1501, 1511, 1518, 1528, 1538, 1544, 1549, 1554, 1559, 1569, 1579, 1584, 1589, 1596, 1601, 1608, 1644, 1651, 1674, 1722, 1729, 1752, 1798, 1805, 1828, 1896, 1901, 1906, 1911, 1914, 1917]
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [66, 106, 140, 157, 180, 196, 430] ++ stopSites
+def cuts : List Nat := [66, 106, 140, 157, 180, 196, 430, 820, 842, 926, 1160] ++ stopSites
 
 /-- The frame's bytes below the return address: the six pushes, `subq $568` and a callee's return address. -/
 def fsz : Nat := 624
 
 /-- The entry's regions but the frame: the window, the table, the source, the result. -/
 def rest0 : List (Nat × Nat) :=
-  [(Reg64.rdx.idx, 40), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
+  [(Reg64.rdx.idx, 33), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
 
 /-- The entry's label regions: `TOPOLOGY`'s 20 bytes. -/
 def labs0 : List (Label × Nat) := [(ProverAsm.Runtime.topologyLabel, 20)]
 
-/-- The source's tag, `3` (`Lanes`, region `3`), and `TOPOLOGY`'s `Once` word, `0` (region `5`). -/
-def entryW : List Write := [⟨3, 0, 8, .lit 3⟩, ⟨5, 16, 4, .lit 0⟩]
+/-- The source's tag `t` (region `3`'s word `0`) and `TOPOLOGY`'s `Once` word, `0` (region `5`). -/
+def entryWT (t : Sym) : List Write := [⟨3, 0, 8, t⟩, ⟨5, 16, 4, .lit 0⟩]
+
+/-- The source's tag, `3` (`Lanes`), and `TOPOLOGY`'s `Once` word. -/
+def entryW : List Write := entryWT (.lit 3)
 
 /-- **The entry.** -/
 def entry : Cut2 := Cut2.entry fsz rest0 labs0 entryW 0 [1, 2, 5]
@@ -114,17 +122,20 @@ def stkR : Nat × Nat := (19, 8)
 /-- The stack argument's alias. -/
 def stkA : List (Sym × Nat × Int) := [(.ptr 0 632, 6, 0)]
 
-/-- The fields of a template from the entry's regions and the stack argument: the frame dirty below the
-return address (the pushes' words are `savedW`). -/
-def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 where
+/-- The fields of a template from the entry's regions and the stack argument, the source's tag `t`: the
+frame dirty below the return address (the pushes' words are `savedW`). -/
+def baseT (t : Sym) (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 where
   i := i
   rs := entry.rs ++ [stkR]
   regs := (.rsp, .ptr 0 8) :: regs
-  words := entryW ++ savedW ++ argW ++ words
+  words := entryWT t ++ savedW ++ argW ++ words
   dirty := [(0, 0, 624)]
   labels := entry.labels
   ro := [1, 2, 5, 6]
   aliases := stkA
+
+/-- `baseT` with the source's tag `3` (`Lanes`), as at the entry. -/
+def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 := baseT (.lit 3) i regs words
 
 /-- **`.L…_11`** (directive `66`): the message's rows a lane block (ghost `20`, the quotient of its
 length by `n_lanes`, also at `208(%rsp)`), `log_d` in R13 (ghost `21`), the arguments in their registers. -/
@@ -160,21 +171,135 @@ def c157 : Cut2 :=
 /-- `max_g`'s bound at `160(%rsp)` (ghost `27`). -/
 def gW : List Write := [⟨0, 168, 8, .var 27⟩]
 
+/-- The plan's words from `c157` on and `max_g`'s bound: `log_d` (`24(%rsp)`), the plan's start (`56`). -/
+def planW : List Write := logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW
+
 /-- **`.L…_33`** (directive `180`): the transpose into block 0. -/
 def c180 : Cut2 :=
-  base 180 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2), (.r14, .lit 3)]
-    (logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW)
+  base 180 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2), (.r14, .lit 3)] planW
 
 /-- **`.L…_36`** (directive `196`): RAX the window's rows (ghost `28`, its length by `num_ntts`, the
 division at 190 or 195). -/
 def c196 : Cut2 :=
-  base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2),
-    (.r14, .lit 3)] (logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW)
+  { base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2),
+    (.r14, .lit 3)] planW with ret := 291 }
 
-/-- **`.L…_75`** (directive `430`): the gathered passes. -/
+/-- The transpose's closure in the frame (`transpose_lane_major`'s job, 196 to 279), region `0`'s offsets: the
+job's environment at `176` (`168(%rsp)`) the closure at `88`, whose two words are the captures' word (`296`)
+and the output's view (`216`); the captures at `328`: the addresses of `tile_rows` (`152`), `row_words`
+(`200`), `pad` (`128`), the message's address and length, the addresses of `rows` (`208`) and `stream`
+(`192`); the values: `pad` (ghost `62`), `tile_rows` (`63`), `stream` (`64`, one byte), `rows` (`65`), the
+view's output (`66`), chunk (`67`) and length (`68`), the message's address (`69`) and length (`78`),
+`row_words` (`79`). -/
+def tlmWords : List Write :=
+  [⟨0, 88, 8, .ptr 0 296⟩, ⟨0, 96, 8, .ptr 0 216⟩, ⟨0, 176, 8, .ptr 0 88⟩, ⟨0, 296, 8, .ptr 0 328⟩,
+    ⟨0, 328, 8, .ptr 0 152⟩, ⟨0, 336, 8, .ptr 0 200⟩, ⟨0, 344, 8, .ptr 0 128⟩, ⟨0, 352, 8, .var 69⟩,
+    ⟨0, 360, 8, .var 78⟩, ⟨0, 368, 8, .ptr 0 208⟩, ⟨0, 376, 8, .ptr 0 192⟩,
+    ⟨0, 128, 8, .var 62⟩, ⟨0, 152, 8, .var 63⟩, ⟨0, 192, 1, .var 64⟩, ⟨0, 200, 8, .var 79⟩,
+    ⟨0, 208, 8, .var 65⟩, ⟨0, 216, 8, .var 66⟩, ⟨0, 224, 8, .var 67⟩, ⟨0, 232, 8, .var 68⟩]
+
+/-- **After the transpose's `__tls_get_addr`** (directive `291`, its dispatch's head): RAX the thread's
+block of thread-local storage (ghost `30`), R14 the task count (ghost `31`), the closure in the frame
+(`tlmWords`). -/
+def c291 : Cut2 :=
+  base 291 [(.rax, .var 30), (.rbp, .var 25), (.r12, .var 2), (.r14, .var 31)] (planW ++ tlmWords)
+
+/-- **The transpose's dispatch's end** (directive `427`, `IN_TASK` cleared). -/
+def c427 : Cut2 :=
+  base 427 [(.rbp, .var 25), (.r12, .var 2)] planW
+
+/-- **`.L…_75`** (directive `430`): the gathered passes; R14 and the source's tag the ghost `32` (`3`,
+`Lanes`, or `1`, `InPlace`, after the transpose). -/
 def c430 : Cut2 :=
-  base 430 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2), (.r14, .lit 3)]
-    (logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW)
+  { baseT (.var 32) 430 [(.rbp, .var 25), (.r12, .var 2), (.r14, .var 32)] planW with ret := 439 }
+
+/-- The source's words from `16` (the message's address and length), their address at `312(%rsp)`
+(436), which the gathered passes read (525, 558). -/
+def msgW : List Write := [⟨0, 320, 8, .ptr 3 16⟩]
+
+/-- **After the gathered passes' `__tls_get_addr`** (directive `439`, the passes' dispatch): RAX the
+thread's block of thread-local storage (ghost `30`). -/
+def c439 : Cut2 :=
+  baseT (.var 32) 439 [(.rax, .var 30), (.rbp, .var 21), (.r12, .var 2), (.r14, .var 32)] (planW ++ msgW)
+
+/-- **`.L…_80`** (directive `461`), a gathered pass's head: RBP `log_d`, R9 the pass's first layer
+(ghost `80`), R12 the passes' end (`56(%rsp)`), `IN_TASK`'s address at `(%rsp)` (ghost `81`), the
+source's tag the ghost `82` (`0` once the first pass took it, 469); `208(%rsp)` 16-aligned (the
+passes' aligned stores and loads there, 526 and 564). -/
+def c461 : Cut2 :=
+  { baseT (.var 82) 461 [(.rbp, .var 21), (.r9, .var 80), (.r12, .var 26)]
+      (planW ++ msgW ++ [⟨0, 8, 8, .var 81⟩]) with
+    bounds := [alignFactAt 0 216 16] }
+
+/-- The frame words a gathered pass writes before its dispatch (555 to 601), region `0`'s offsets: the
+window's words' address (`80(%rsp)`), the passes' `136(%rsp)`, the job's environment (`208(%rsp)` to
+`232(%rsp)`), the pass (`GatheredPass::new`'s fields, `320(%rsp)` to `504(%rsp)`). -/
+def passOffs : List Nat := [88, 144, 216, 224, 232, 240] ++ (List.range 24).map (328 + 8 * ·)
+
+/-- `passOffs`'s words, the ghosts `100` on; the word at `8(%rsp)` (ghost `130`, the dispatch's panic
+flag's slot after) and the pass's stream byte at `512(%rsp)` (ghost `131`). -/
+def passW : List Write :=
+  (passOffs.mapIdx fun i o ↦ ⟨0, o, 8, .var (100 + i)⟩) ++ [⟨0, 16, 8, .var 130⟩, ⟨0, 520, 1, .var 131⟩]
+
+/-- **A gathered pass's dispatch's head** (directive `602`): R12 the pass's layers (ghost `83`), R13
+`0`, R14 the tasks before the batch's shift (ghost `84`), RBX (its low byte the batch's test, 593,
+ghost `85`), R15 the batch (`8` for a `Lanes` pass, its tag at `320(%rsp)` `3`, else `1`, ghost
+`86`); the source's tag `0` (469). -/
+def c602 : Cut2 :=
+  baseT (.lit 0) 602 [(.r12, .var 83), (.r13, .lit 0), (.r14, .var 84), (.rbx, .var 85), (.r15, .var 86)]
+    (planW ++ msgW ++ [⟨0, 8, 8, .var 81⟩, ⟨0, 104, 8, .var 80⟩] ++ passW)
+
+/-- **A gathered pass's dispatch's end** (directive `457`, `IN_TASK` cleared): R9 the next pass's first
+layer, the pass's first layer (`96(%rsp)`, ghost `80`) plus its layers (ghost `83`). -/
+def c457 : Cut2 :=
+  baseT (.lit 0) 457 [(.r9, .bin .add .W64 (.var 80) (.var 83))] (planW ++ msgW ++ [⟨0, 8, 8, .var 81⟩])
+
+/-- **The gathered passes' end** (`.L…_136`, directive `816`): the source's tag the ghost `33`. -/
+def c816 : Cut2 :=
+  baseT (.var 33) 816 [(.rbp, .var 21)] planW
+
+/-- **`.L…_137`** (directive `820`): R14 the source's tag (ghost `33`), R12 `start`. -/
+def c820 : Cut2 :=
+  { baseT (.var 33) 820 [(.rbp, .var 21), (.r12, .var 2), (.r14, .var 33)] planW with ret := 841 }
+
+/-- **After `replicate`** (directive `841`): RBX the source's word `8` (ghost `35`). -/
+def c841 : Cut2 :=
+  baseT (.var 36) 841 [(.rbp, .var 21), (.rbx, .var 35)] planW
+
+/-- **`.L…_142`** (directive `842`): R14 the source's new tag (ghost `34`), RBX and XMM0 its words `8`
+and `16`, `24` (ghosts `35`, `37`, `38`), the source's tag in memory the ghost `36`. -/
+def c842 : Cut2 :=
+  { baseT (.var 36) 842 [(.rbp, .var 21), (.r14, .var 34), (.rbx, .var 35)] planW with
+    vregs := [(.mm0, [.var 37, .var 38])], ret := 1022 }
+
+/-- **`DeepPass::with_message`'s call** (directive `926`): RBP's low byte the defer flag (ghost `40`),
+R13 the sink's vtable (ghost `41`). -/
+def c926 : Cut2 :=
+  baseT (.var 36) 926 [(.rbp, .var 40), (.r13, .var 41)] planW
+
+/-- **After the deep pass's `__tls_get_addr`** (directive `1022`, its dispatch's head). -/
+def c1022 : Cut2 :=
+  baseT (.var 36) 1022 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] planW
+
+/-- **The deep pass's end** (`.L…_189`, directive `1158`). -/
+def c1158 : Cut2 :=
+  baseT (.var 36) 1158 [(.rbp, .var 40), (.r13, .var 41)] planW
+
+/-- **`.L…_190`** (directive `1160`): RDX the plan's start (ghost `26`). -/
+def c1160 : Cut2 :=
+  { baseT (.var 36) 1160 [(.rdx, .var 26), (.rbp, .var 40), (.r13, .var 41)] planW with ret := 1231 }
+
+/-- **After the hand-over's `__tls_get_addr`** (directive `1231`, its dispatch's head). -/
+def c1231 : Cut2 :=
+  baseT (.var 36) 1231 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] planW
+
+/-- The plan's words but the window's address at `16(%rsp)`, where the hand-over's dispatch keeps its
+panic flag (`hoK`'s slot). -/
+def planWho : List Write := planW.filter fun w ↦ !(w.r == 0 && w.off == 24)
+
+/-- **The hand-over's end** (directive `1417`). -/
+def c1417 : Cut2 :=
+  baseT (.var 36) 1417 [(.rbp, .var 40)] planWho
 
 end
 

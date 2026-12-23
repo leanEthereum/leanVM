@@ -298,10 +298,10 @@ theorem rtPre_congr {rt : Runtime} {m1 : MachineData} (h : RtPre rt S σ m) (hrs
 after the closure's tail jump from a call of the sink (`SinkCallAt`) whose environment holds the builder `p`,
 memory that meets the sink's invariant (the tables `absorbTabs`, the `call_mut` slot's bytes `sb` holding the
 closure, `hvt`) and represents `x` holds `AbsorbPreW` of `x`'s builder, the flags `flagsOf` and the blocks
-done `flagsDone`, given: the builder's own bytes the job's (`hJ`), its buffers and the flags blocks of the
-job's heap (`hHb`, `hHf`), the flags off the call's stack (`hfS`), the tables aligned (`halign`), the leaf
-hasher one `new` builds, the counters below `2^64`, and the rows nonempty, below `2^63` bytes, from a leaf at
-most the leaf count. -/
+done `flagsDone`, given: the builder's own bytes the job's (`hJ`), the flags a block of the job's heap
+(`hHf`, which with `SinkCallAt`'s `HeapOffStack` puts the flags off the call's stack), the nodes' buffer below
+`2^63` bytes (`hNB`), the tables aligned (`halign`), the leaf hasher one `new` builds, the counters below
+`2^64`, and the rows nonempty, below `2^63` bytes, from a leaf at most the leaf count. -/
 theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {first : Nat} {m1 : MachineData}
     (hc : SinkCallAt rt S sink J H σ first xs m) (ht : ProverAsm.Commit.X64.Keep.Sink.Tail m m1) (hp : reg m1 .rdi = p)
@@ -313,12 +313,14 @@ theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     (hlen : ups.length = Nat.log2 N + 1) (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
     (hu : ∀ j u, InUnits N j u → x.1.units j u < 2 ^ 64)
     (hJ : ∀ q, InRange p mbBytes q ∨ MerkleOwn p np up uptr N cut (absorbTabs sb) q → J q)
-    (hHb : ∀ r ∈ (merkleRegions p np up uptr N cut []).tail, r ∈ H m.dmem)
+    (hNB : 32 * ((2 * N) >>> cut - 1) < 2 ^ 63)
     (hHf : OnceDone p m.dmem → (flagsPtr p m.dmem, flagsLen p m.dmem) ∈ H m.dmem)
-    (hfS : OnceDone p m.dmem → ∀ i < flagsLen p m.dmem, ¬ scratchRet m S (flagsPtr p m.dmem + BitVec.ofNat 64 i))
     (hfirst : first ≤ N) (hxs : 0 < xs.length) (hxs63 : 8 * xs.length < 2 ^ 63) :
     AbsorbPreW rt S cx.sh.lanes σ x.1 np up ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs m1 := by
-  obtain ⟨hrt, -, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH⟩ := hc
+  obtain ⟨hrt, -, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩ := hc
+  have hfS : OnceDone p m.dmem → ∀ i < flagsLen p m.dmem,
+      ¬ scratchRet m S (flagsPtr p m.dmem + BitVec.ofNat 64 i) :=
+    fun ho i hi ↦ hHS _ (hHf ho) _ (Runtime.inRange_add hi)
   obtain ⟨hd, hdf1, -, hregs⟩ := ht
   have hrsp : rspOf m1 = rspOf m := by unfold rspOf; exact hregs .rsp (by decide)
   have hrdx : reg m1 .rdx = reg m .rdx := hregs .rdx (by decide)
@@ -359,16 +361,10 @@ theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
   · rw [hd]; exact hI.mapped_hdr
   · rw [hd]; exact flagsAtW_of_rep hL hR
   · rw [hrun.inv.leaves, hlh]; exact hleaf
-  · intro r hr hr0
-    refine hHl r ?_
-    rw [builderRegions_eq hrep.numLeaves_eq hrep.cut_eq hlen huptr] at hr
-    rw [show merkleRegions (reg m1 .rdi) np up uptr N cut [] = (reg m1 .rdi, mbBytes) ::
-      (merkleRegions (reg m1 .rdi) np up uptr N cut []).tail from rfl, List.cons_append, List.tail_cons,
-      List.mem_append] at hr
-    rcases hr with hr | hr
-    · exact hHb r hr
-    · obtain ⟨ho, rfl, -⟩ := flags_of_rep (m := m) hL hR hr
-      exact hHf ho
+  · show NodesBound x.1
+    unfold NodesBound
+    rw [hrep.numLeaves_eq, hrep.cut_eq]
+    exact hNB
   · rw [show reg m1 .rsi = reg m .rsi from hregs .rsi (by decide)]; exact hrsi
   · rw [hrep.numLeaves_eq]; exact hfirst
   · rw [show reg m1 .rcx = reg m .rcx from hregs .rcx (by decide)]; exact hrcx

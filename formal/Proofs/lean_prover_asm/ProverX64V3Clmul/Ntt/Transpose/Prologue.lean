@@ -9,7 +9,7 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 `noTask_post`: with no tile to run (`lo ≥ hi`), the entry's walk returns at once (`wEntry`'s first
 leaf): the closure's frame is the only memory it wrote, so `TlmPost` holds with the runtime and the
-scratches as they were (`rtStep_of_offRt`).
+scratches as they were (`rtStep_of_offRt`), no block newly live (`newLiveIn_of_live`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -20,6 +20,13 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 open ProverAsm.Witness.X64.Tramp.Run (inRange_one)
 
 public section
+
+/-- **No block newly live** across a step that hands out no block: with every block live in `σ'` live
+in `σ` and the lines kept, each block of `σ'` that was a line is still one. -/
+theorem newLiveIn_of_live {σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
+    (h : ∀ b ∈ σ'.live, b ∈ σ.live) : NewLiveIn σ σ' T lines lines [] := fun b hb hn ↦
+  .inr (hn.resolve_left fun h' ↦ h' (h b hb))
+
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A byte the walks write in the frame**, below the return address: on the call's stack, and
@@ -88,7 +95,7 @@ theorem noTask_post (hx : Ok x) {st' : MachineState}
   refine ⟨h1, h2, fun t ht1 ht2 ↦ absurd (Nat.lt_of_le_of_lt ht1 ht2) hnt,
     hW.mono fun a h ↦ .inr (.inl (hf a h).2), ⟨x.σ0, x.lines 0, ?_⟩, h3, hm.df⟩
   rw [Function.update_eq_self]
-  exact rtStep_of_offRt hrt hx.2.2.2.1 hk hW fun p h ↦ hx.offRt (hf p h).1
+  exact ⟨rtStep_of_offRt hrt hx.2.2.2.1 hk hW fun p h ↦ hx.offRt (hf p h).1, newLiveIn_of_live fun _ h ↦ h⟩
 
 end
 

@@ -76,7 +76,7 @@ theorem holdsAt_ws {d : DataMem} {a : BitVec 64} {l : List Nat} (h : HoldsAt d a
   have hlen : 8 * k + i < (l.flatMap w).length := by rw [length_ws]; omega
   have := getElem?_ws l k i hk (by omega)
   rw [List.getElem?_eq_getElem hlen, List.getElem?_eq_getElem hi, Option.some.injEq] at this
-  rw [Commit.add_ofNat_add, h _ hlen, this]
+  rw [ProverAsm.Witness.Commit.add_ofNat_add, h _ hlen, this]
 
 theorem usz_ws {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k n : Nat)
     (hk : k < l.length) (hb : b = a + BitVec.ofNat 64 (8 * k)) (hn : l[k] = n) (hn' : n < 2 ^ 64) :
@@ -98,7 +98,7 @@ theorem wordOf_ws {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d 
 
 theorem addr_step {a b : BitVec 64} {k : Nat} (hb : b = a + BitVec.ofNat 64 (8 * k)) (j : Nat) :
     b + BitVec.ofNat 64 (8 * j) = a + BitVec.ofNat 64 (8 * (k + j)) := by
-  rw [hb, Commit.add_ofNat_add, Nat.mul_add]
+  rw [hb, ProverAsm.Witness.Commit.add_ofNat_add, Nat.mul_add]
 
 /-- An empty `Vec` (capacity `0`, the dangling `8`) at words `k` to `k + 2` of a region. -/
 theorem vecEmpty {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k : Nat)
@@ -119,7 +119,7 @@ theorem holds_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)
     (hb : b = a + BitVec.ofNat 64 j) : HoldsAt d b (z k) := fun i hi ↦ by
   have hi' : i < k := by simpa using hi
   subst hb
-  rw [Commit.add_ofNat_add, h (j + i) (by simp; omega)]
+  rw [ProverAsm.Witness.Commit.add_ofNat_add, h (j + i) (by simp; omega)]
   simp
 
 theorem wordAt_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)) (j k : Nat)
@@ -136,7 +136,7 @@ theorem mapped_append {d : DataMem} {a : BitVec 64} {n k : Nat} (h1 : Mapped d a
   by_cases h : i < n
   · exact h1 i h
   · have := h2 (i - n) (by omega)
-    rwa [Commit.add_ofNat_add, Nat.add_sub_cancel' (by omega)] at this
+    rwa [ProverAsm.Witness.Commit.add_ofNat_add, Nat.add_sub_cancel' (by omega)] at this
 
 /-! ## Ranges -/
 
@@ -818,12 +818,20 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
   rw [ht, buildReads, exec_sB, blocks_sB, vt_B]
   decide
 
+theorem stackB : StackOk sB 8 := by
+  refine ⟨by decide, by decide, ?_⟩
+  show Mapped dmB (rsp - 8#64) (8 + 8)
+  refine mapped_append (mapped_of h_st 8 (by decide)) ?_
+  rw [show rsp - 8#64 + BitVec.ofNat 64 8 = rsp by decide]
+  exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
+
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
       buildReads proveBuildLoc sB ++ vtableRegions buildVtables) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
-    by unfold OffStack NoWrap Apart; decide, fun b hb ↦ ?_⟩
+    fun p hs hin ↦ ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackB
+      (by unfold OffStack NoWrap Apart; decide) p hin hs, fun b hb ↦ ?_⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]
@@ -837,13 +845,6 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     unfold Apart
     rw [rsp8]
     decide
-
-theorem stackB : StackOk sB 8 := by
-  refine ⟨by decide, by decide, ?_⟩
-  show Mapped dmB (rsp - 8#64) (8 + 8)
-  refine mapped_append (mapped_of h_st 8 (by decide)) ?_
-  rw [show rsp - 8#64 + BitVec.ofNat 64 8 = rsp by decide]
-  exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
 
 theorem liveInB : proveBuildLoc.liveIn sB := by
   show wordOf dmB (off rsp 112) 8 = wordOf dmB (off pg 16) 8

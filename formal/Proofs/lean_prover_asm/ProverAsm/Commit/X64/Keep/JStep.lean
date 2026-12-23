@@ -326,7 +326,7 @@ theorem heap_not_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
   rintro (hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu))
   · have hs' : scratchRet d Sr q := inRange_mono hs (Nat.le_add_right _ _)
     obtain ⟨h1, h2⟩ := callee_old h hSr hd hs'
-    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs')⟩
+    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs')⟩
   · exact live_not_own hla hr hq ho
   · exact hmapped hu
   · have hpm0 := hrt.2.2.2.1 q hpm
@@ -449,23 +449,25 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     obtain ⟨hf, h480⟩ := slot_off h (o := 480) (n := 48) (o' := 1344) (n' := 328) (by decide) (by decide)
       (.inl (by decide)) hq
     have hno := frame_not_out h hSr hrt hk0 hrsp hfb hf (os := [])
-    rcases hw with ⟨hdm, -⟩ | h4 | hbf | h2
+    rcases hw with ⟨hdm, -⟩ | h4 | hbf | h2 | hit
     · exact hno (.inl hdm)
     · exact h480 h4
     · exact hno (.inr (.inl hbf))
     · exact (slot_off h (o := 240) (n := 32) (o' := 1344) (n' := 328) (by decide) (by decide)
         (.inl (by decide)) hq).2 h2
+    · exact slot_not_inTask h (o := 1344) (n := 328) (by decide) (by decide) (by decide) hq hit
   have hcom : ∀ r ∈ commonRegions pin.np pin.up pin.ups x.1, ∀ q, InRange r.1 r.2 q →
       d'.dmem.get? q = dd.get? q := fun r hr q hq ↦ hso q fun hw ↦ by
     have hrt' : r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) d.dmem)
         x.1).tail := by rw [regions_tail]; exact List.mem_append_left _ hr
     obtain ⟨hrl, -, hrm, hoff, hap⟩ := hO.2 r hrt' (pos_of_inRange hq)
-    rcases hw with ⟨hdm, -⟩ | h4 | hbf | h2
+    rcases hw with ⟨hdm, -⟩ | h4 | hbf | h2 | hit
     · exact heap_not_dispatch h hSr hrt hrsp hla hrl hoff hq (hrm q hq) hdm
     · exact rtMem_not_prot (hrm q hq) (prot_frame h hS (h.2.2.1.inFrag_slot (show 480 + 48 ≤ 2888 by decide) h4))
     · exact not_both_of_apart (hap _ List.mem_cons_self (pos_of_inRange hbf)) (hla.2.2 r hrl).2.1
         hfb.2.2.2.1 hq hbf
     · exact rtMem_not_prot (hrm q hq) (prot_frame h hS (h.2.2.1.inFrag_slot (show 240 + 32 ≤ 2888 by decide) h2))
+    · exact rtMem_not_prot (hrm q hq) (prot_inTask h hit)
   have hhdr : ∀ i < mbBytes, d'.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 i) =
       dd.get? (frameAt m0 1344 + BitVec.ofNat 64 i) := fun i hi ↦
     hslot _ (ProverAsm.Runtime.inRange_add (by unfold mbBytes at hi; omega))
@@ -497,7 +499,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       ProverAsm.Runtime.inRange_add hi
     have hrm := (hA _ (hfar i hi)).1
     refine hso _ fun hw ↦ ?_
-    rcases hw with ⟨hdm, hnl⟩ | h4 | hbf | h2
+    rcases hw with ⟨hdm, hnl⟩ | h4 | hbf | h2 | hit
     · by_cases hnew : (flagsPtr (frameAt m0 1344) dd, flagsLen (frameAt m0 1344) dd) ∉ σ.live ∨ ∃ i < T, (flagsPtr (frameAt m0 1344) dd, flagsLen (frameAt m0 1344) dd) =
           lineBlock (lines i)
       · exact hnl ⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩
@@ -510,6 +512,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       simp only at this
       omega
     · exact rtMem_not_prot hrm (prot_frame h hS (h.2.2.1.inFrag_slot (show 240 + 32 ≤ 2888 by decide) h2))
+    · exact rtMem_not_prot hrm (prot_inTask h hit)
   have hR3 := rep_reanchor hR2 hhdr hbld hflags
   -- the invariant after the dispatch: the bytes it reads are kept
   have hI3 : MerkleInv (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free d'.dmem :=

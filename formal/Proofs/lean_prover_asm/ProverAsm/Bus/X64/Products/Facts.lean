@@ -312,9 +312,9 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
     dsimp only at *
     omega
   · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
-      (fun i hi => .inr (.inl (inRange_add_self (by unfold topoBytes poolStaticBytes at *; omega)))) (by decide)
+      (fun i hi => .inr (.inl (inRange_add_self hi))) (by decide)
   · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.pool.1.1 hpool.pool.2.1.1)
-      (fun i hi => .inr (.inr (.inl (inRange_add_self (by omega))))) (by decide)
+      (fun i hi => .inr (.inr (.inl (inRange_add_self (by unfold poolStaticBytes; omega))))) (by decide)
   · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
     have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
     rw [hpc] at hnw hst hra

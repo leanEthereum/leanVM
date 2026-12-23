@@ -90,25 +90,20 @@ theorem fragSame_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
 /-- **The message, the tables, the vtables and the round constants keep their bytes** along the fragment. -/
 theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) {r : BitVec 64 × Nat}
-    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK) {i : Nat} (hi : i < r.2)
+    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK ∨ r ∈ inK sc) {i : Nat} (hi : i < r.2)
     (hm : (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
   obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := id h
-  have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-      ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] := by
-    rcases hr with rfl | hr
-    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
-    · exact roK_rs hr
+  have hrs : r ∈ rsK sc m0 msg := by
+    rcases hr with rfl | hr | hr
+    · exact rsK0_mem (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
+    · exact rsK0_mem (roK_rs hr)
+    · exact inK_mem hr
   obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
   have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add (a := r.1) hi
-  have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-      ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] ++
-      proveCommitLoc.frame m0) (r.1 + BitVec.ofNat 64 i) := ⟨r, List.mem_append_left _ hrs, hin⟩
+  have hrsI : InRegions (rsK sc m0 msg ++ proveCommitLoc.frame m0) (r.1 + BitVec.ofNat 64 i) :=
+    ⟨r, List.mem_append_left _ hrs, hin⟩
   have unm : ¬ (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isNone := fun hw => by
     rw [Option.isNone_iff_eq_none.mp hw] at hm
     cases hm
@@ -149,8 +144,8 @@ def RoKept [Kraken.Labels] (m0 d : MachineData) : Prop :=
 /-- The fragment's memory keeps the read-only data's bytes (`rodata_same`; data memory by `RodataSafe`). -/
 theorem roKept_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) : RoKept m0 d := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
-  exact fun r hr i hi => rodata_same h hS hf (.inr hr) hi ((hro r (roK_ro hr)).1 i hi)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -, -⟩ := id h
+  exact fun r hr i hi => rodata_same h hS hf (.inr (.inl hr)) hi ((hro r (roK_ro hr)).1 i hi)
 
 /-- **A callee finds its tables** at a call from the fragment entered at the frame's base with `Sr + 8 ≤ S`
 bytes: tables of `commitTables`, with the bytes they had at the start. -/
@@ -164,7 +159,7 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ roK :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (hts t ht)))
   refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk _ (hmap i hi), hnw, ?_⟩
-  · rw [rodata_same h hS8 hf (.inr hr) hi (hmap i hi)]
+  · rw [rodata_same h hS8 hf (.inr (.inl hr)) hi (hmap i hi)]
     exact hb i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
@@ -183,11 +178,9 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
-  have hsub : rs.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-      ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]) := by
-    simp only [roK, List.append_assoc] at hrs ⊢
+  have hsub : rs.Sublist (rsK sc m0 msg) := by
+    refine List.Sublist.trans ?_ (rsK0_sub sc m0 msg)
+    simp only [rsK0, roK, List.append_assoc] at hrs ⊢
     exact hrs.trans (List.sublist_append_right _ _)
   have hslot : ∀ x, InRange (frameAt m0 o) n x → Fragment.InFrag m0 2888 x := fun x hx => hF.inFrag_slot hon hx
   have hoff := hF.offStack hstk hSr hd hn hon
