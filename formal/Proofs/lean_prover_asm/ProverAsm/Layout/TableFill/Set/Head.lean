@@ -37,9 +37,6 @@ theorem wordAt_usize {d : DataMem} {a : BitVec 64} {v m : Nat} (h : UsizeAt d a 
     rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i (by omega)]
     simp only [Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
-theorem and64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
-  simp [BinOp.apply, low, ext]
-
 /-! ## `cT`'s words -/
 
 theorem memW {w : Write} (h : w ∈ wordsW) : w ∈ cT.words :=
@@ -262,7 +259,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
         rw [hrg .r14 (.var 60) rfl]
         exact h60
       show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env'.regs .r14) (env'.regs .r14)) (BitVec.ofNat 64 0) = _
-      rw [h14, and64, ProverX64V3Clmul.Trace.eq_apply hh (by decide)]
+      rw [h14, and_self64, ProverX64V3Clmul.Trace.eq_apply hh (by decide)]
       simp only [runRows]
       exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩
 

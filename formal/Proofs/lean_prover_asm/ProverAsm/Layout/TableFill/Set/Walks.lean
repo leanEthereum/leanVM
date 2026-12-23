@@ -36,7 +36,8 @@ def σE : List (Nat × Sym) := σ1 O ++ [(50, .load 0 16 8), (51, .load 0 8 8), 
 def σJ : List (Nat × Sym) := (64, tasksS) :: (List.range 8).map fun c => (80 + c, .load 9 (8 * c) 8)
 
 /-- **`SET`'s windows' checks** (`WinSite`): eight windows, the ghosts `30 + j`, `50 + j`, `70 + j`, the height `60`; an
-empty window `j` leaves in its address's ghost what its slot or register held (`53` to `57`). -/
+empty window `j` leaves in its address's ghost what its slot or register held (`53` to `57`); the windows'
+`assert_failed` (449) and the column count's (456) unreachable. -/
 def W : WinSite where
   O := O
   n := 8
@@ -53,6 +54,7 @@ def W : WinSite where
   stops := stops
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 64) (.load 1 24 8))]
+  panics := [449, 456]
 
 theorem W_ok : W.Ok = true := by decide +kernel
 
