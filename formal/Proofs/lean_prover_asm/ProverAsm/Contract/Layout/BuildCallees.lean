@@ -354,7 +354,7 @@ context's 96 bytes, the windows' slices, the trace's word of the table's rows' c
 for `Arith`, the receiver's `is_xor` byte (the fill reads them before it dispatches; `Arith`'s reads its byte after its
 stack probe, so it must be off the stack), the first two not wrapping around, among the bytes `reads`, which
 determine the context and the slices, are data memory and are none of the runtime's, the stack's, the windows', `filled`'s, `IN_TASK`'s, the pool's, a scratch's, the GOT's,
-`TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) data memory, the
+`TABLES`' or its buffers'; for `KECCAK`, the input lanes `25` at least per row of the height (`FillInv`'s); the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) data memory, the
 nonempty ones pairwise apart, off the stack, none of the runtime's (`RegionsNonempty`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's), and so is
 the `tls_index` (`__tls_get_addr` reads it after the fill wrote its frame); the scratches holding a byte off the
@@ -392,6 +392,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → (m.dmem.get? p).isSome) ∧
+    (kind = .keccak → 25 * a.height ≤ a.inputs.size) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
       ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
     RegionsNonempty σ m S (ws ++ vt ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
