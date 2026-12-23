@@ -464,7 +464,7 @@ theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       g 17 + BitVec.ofInt 64 s.copyO)
     (hr0 : κ' = 0 → gi + 3 < ys.length) (hr1 : κ' = 1 ∨ κ' = 2 → gi + 2 < ys.length)
     (hr3 : κ' = 3 → gi + 2 = ys.length) :
-    AtK s k S σ xs m0 (turnCut s eq κ' same') (PT C rt S L σ xs m0 eq κ' same')
+    AtK s k S σ xs m0 (turnCut s eq κ' same') (PT C rt S L σ xs m0 eq κ' same' (ys.length - (gi + 1)))
       (gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data)) st' := by
   set B := turnCut s eq κ' same' with hB
   set g' := gOf (σOf B lf.S) ((turnCut s eq κ same).envAt k g st.data) with hg'

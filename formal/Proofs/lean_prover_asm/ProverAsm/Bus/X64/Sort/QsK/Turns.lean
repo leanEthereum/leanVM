@@ -73,10 +73,11 @@ theorem ofs_inj {b : BitVec 64} {a c : Nat} (ha : a < 2 ^ 64) (hc : c < 2 ^ 64)
     (h : b + BitVec.ofNat 64 a = b + BitVec.ofNat 64 c) : a = c :=
   (ofNat_inj ha hc).mp (add_left_cancel h)
 
-/-- Where a turn goes. -/
+/-- Where a turn goes: a turn with fewer elements from the gap on, or the partition's end. -/
 def TurnNext [Host] {s : Shape} (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
-    (m0 : MachineData) (k : Nat) (eq : Bool) (st : MachineState) : Prop :=
-  (∃ κ same g, κ ≤ 3 ∧ AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same) g st) ∨
+    (m0 : MachineData) (k : Nat) (eq : Bool) (μ : Nat) (st : MachineState) : Prop :=
+  (∃ κ same g μ', μ' < μ ∧ κ ≤ 3 ∧
+    AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same μ') g st) ∨
     ∃ zero g, AtK s k S σ xs m0 (fnC s eq zero) (PFn C rt S L σ xs m0 eq zero) g st
 
 section
@@ -132,10 +133,10 @@ theorem turnCut_tt (s : Shape) (eq same : Bool) {κ : Nat} (hκ : 2 ≤ κ) :
 open Classical in
 /-- **The unrolled loop's first turn** to its second. -/
 theorem step_t1 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
-    (hp : Placed C.code k) {eq same : Bool}
-    (hA : AtK s k S σ xs m0 (turnCut s eq 0 same) (PT C rt S L σ xs m0 eq 0 same) g st) :
-    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq) st := by
-  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame⟩ := hA.p
+    (hp : Placed C.code k) {eq same : Bool} {μ : Nat}
+    (hA : AtK s k S σ xs m0 (turnCut s eq 0 same) (PT C rt S L σ xs m0 eq 0 same μ) g st) :
+    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ) st := by
+  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame, hμ⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wT1 eq same
   have g44 := turn_g44 C (by omega) hA hT
   simp only [show ¬(0 = 1) from by omega, ↓reduceIte] at g44
@@ -156,7 +157,8 @@ theorem step_t1 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
   have k32 := keeps_eq hk (E := (turnCut s eq 0 same).envAt k g st.data) (j := 32) (by simp)
   have k38 := keeps_eq hk (E := (turnCut s eq 0 same).envAt k g st.data) (j := 38) (by simp)
   have hr0 := hT.room0 rfl
-  refine .done _ (.inl ⟨1, same', _, by omega, turn_to C hs hpre hS (κ := 0) (by omega) hA hT hsame hm (κ' := 1)
+  refine .done _ (.inl ⟨1, same', _, _, by have := hT.cyc.hg; omega, by omega,
+    turn_to C hs hpre hS (κ := 0) (by omega) hA hT hsame hm (κ' := 1)
     (by omega) (by rw [turnCut_i1]; exact hpc) he (by simp [hs']) ?_ ?_ (fun _ => ?_) (fun h => absurd h (by omega))
     (fun h => absurd h (by omega)) (fun h => absurd h (by omega)) (fun h => absurd h (by omega))
     (fun _ => by omega) (fun h => absurd h (by omega))⟩)
@@ -189,10 +191,10 @@ open Classical in
 /-- **The unrolled loop's second turn**: to its first while two elements remain before the end, else to the tail
 loop, on the element or, at the end, on the copy. -/
 theorem step_t2 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
-    (hp : Placed C.code k) {eq same : Bool}
-    (hA : AtK s k S σ xs m0 (turnCut s eq 1 same) (PT C rt S L σ xs m0 eq 1 same) g st) :
-    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq) st := by
-  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame⟩ := hA.p
+    (hp : Placed C.code k) {eq same : Bool} {μ : Nat}
+    (hA : AtK s k S σ xs m0 (turnCut s eq 1 same) (PT C rt S L σ xs m0 eq 1 same μ) g st) :
+    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ) st := by
+  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame, hμ⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wT2 eq same
   set E := (turnCut s eq 1 same).envAt k g st.data with hE
   have g44 := turn_g44 C (by omega) hA hT
@@ -245,7 +247,8 @@ theorem step_t2 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       obtain ⟨⟨⟨he, h31⟩, h44⟩, hk⟩ := hh
       have k32 := keeps_eq hk (E := E) (j := 32) (by simp)
       have k38 := keeps_eq hk (E := E) (j := 38) (by simp)
-      refine .done _ (.inl ⟨0, same', _, by omega, turn_to C hs hpre hS (κ := 1) (by omega) hA hT hsame hm (κ' := 0)
+      refine .done _ (.inl ⟨0, same', _, _, by have := hT.cyc.hg; omega, by omega,
+        turn_to C hs hpre hS (κ := 1) (by omega) hA hT hsame hm (κ' := 0)
         (by omega) (by rw [turnCut_i0]; exact hpc) he hsame' ?_ ?_ (fun _ => ?_) (fun h => absurd h (by omega))
         (fun h => absurd h (by omega)) (fun h => absurd h (by omega)) (fun _ => by omega)
         (fun h => by omega) (fun h => absurd h (by omega))⟩)
@@ -275,7 +278,8 @@ theorem step_t2 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       have he' : tEdge C.cntOk (turnCut s eq 1 same) (turnCut s eq κ' same') eq same (decide (1 = 3)) (kOf s eq 1)
           (kOf s eq κ') lf = true := by
         rw [show kOf s eq κ' = .var 30 by unfold kOf; rw [ite_eq_right (by omega)]]; exact he
-      refine .done _ (.inl ⟨κ', same', _, by rw [hκ']; split <;> omega, turn_to C hs hpre hS (κ := 1) (by omega) hA hT
+      refine .done _ (.inl ⟨κ', same', _, _, by have := hT.cyc.hg; omega,
+        by rw [hκ']; split <;> omega, turn_to C hs hpre hS (κ := 1) (by omega) hA hT
         hsame hm (κ' := κ') (by rw [hκ']; split <;> omega) (by rw [turnCut_itt s eq same' hκ'2]; exact hpc) he'
         hsame' ?_ ?_ (fun h => absurd h (by omega)) (fun _ => ?_) (fun h => ?_) (fun h => ?_)
         (fun h => absurd h (by omega)) (fun h => ?_) (fun h => ?_)⟩)
@@ -297,10 +301,10 @@ open Classical in
 /-- **The tail loop's turn**: on an element to the next turn (on the copy at the end); on the copy to the
 partition's end. -/
 theorem step_tt (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
-    (hp : Placed C.code k) {eq same : Bool} {κ : Nat} (h2 : 2 ≤ κ) (h3 : κ ≤ 3)
-    (hA : AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same) g st) :
-    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq) st := by
-  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame⟩ := hA.p
+    (hp : Placed C.code k) {eq same : Bool} {κ μ : Nat} (h2 : 2 ≤ κ) (h3 : κ ≤ 3)
+    (hA : AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same μ) g st) :
+    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ) st := by
+  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame, hμ⟩ := hA.p
   have hA' := hA
   rw [turnCut_tt s eq same h2] at hA'
   obtain ⟨lv, hw, hall⟩ := C.wTT eq (decide (κ = 3)) same
@@ -371,7 +375,8 @@ theorem step_tt (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         constructor
         · intro h; have := ofs_inj (by omega) (by omega) h; omega
         · intro h; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
-      refine .done _ (.inl ⟨κ', same', _, by rw [hκ']; split <;> omega, turn_to C hs hpre hS (κ := 2) (by omega) hA hT
+      refine .done _ (.inl ⟨κ', same', _, _, by have := hT.cyc.hg; omega,
+        by rw [hκ']; split <;> omega, turn_to C hs hpre hS (κ := 2) (by omega) hA hT
         hsame hm (κ' := κ') (by rw [hκ']; split <;> omega) (by rw [turnCut_itt s eq same' hκ'2]; exact hpc) he'
         hsame' ?_ ?_ (fun h => absurd h (by omega)) (fun _ => ?_) (fun h => ?_) (fun h => ?_)
         (fun h => absurd h (by omega)) (fun h => ?_) (fun h => ?_)⟩)
@@ -438,6 +443,28 @@ theorem step_tt (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       rw [hcb] at hcv
       cases hcv
   | _ => rw [hst] at h; exact absurd h (by simp)
+
+
+/-- **The partition's loops**: from a turn's cut, the partition's end. -/
+theorem part_loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
+    (hp : Placed C.code k) {eq : Bool} :
+    ∀ (μ κ : Nat) (same : Bool) (g : Nat → BitVec 64) (st : MachineState), κ ≤ 3 →
+      AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same μ) g st →
+      Eventually (step1 Host.exe)
+        (fun st => ∃ zero g, AtK s k S σ xs m0 (fnC s eq zero) (PFn C rt S L σ xs m0 eq zero) g st) st := by
+  intro μ
+  induction μ using Nat.strong_induction_on with
+  | _ μ ih =>
+    intro κ same g st hκ hA
+    have hstep : Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ) st := by
+      obtain rfl | rfl | h2 : κ = 0 ∨ κ = 1 ∨ 2 ≤ κ := by omega
+      · exact step_t1 C hs hpre hS hp hA
+      · exact step_t2 C hs hpre hS hp hA
+      · exact step_tt C hs hpre hS hp h2 hκ hA
+    refine hstep.bind fun st' h => ?_
+    rcases h with ⟨κ', same', g', μ', hlt, hκ', hA'⟩ | h
+    · exact ih μ' hlt κ' same' g' st' hκ' hA'
+    · exact .done _ h
 
 end
 
