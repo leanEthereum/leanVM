@@ -191,30 +191,6 @@ theorem sp_eat_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels
     rw [addr_add]
     exact hso _ (sp_keep hpre hSt h0 hr hhi (by omega) (by omega))
 
-/-- **A scratch element a leaf stores, the others kept**: slot `j` of the elements at the scratch's `o` the leaf's
-range `[24, 48)` of region `r`, at the scratch's element `o + j - 1`. -/
-theorem sp_eat_set (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r n : Nat}
-    (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) {o j : Nat} (hj : 1 ≤ j)
-    (hr : E.regions[r]? = some (el (sp m0) (o + j - 1), n)) {d d' : DataMem}
-    (hso : SameOutside d d' (InLim E (frD ++ [(r, 24, 48)]))) {M : List T} (hM : 24 * (o + M.length) ≤ 1152)
-    (hjM : j < M.length) (hv : ElemsAt TripleAt 24 d (el (sp m0) o) M) {x : T}
-    (hx : TripleAt d' (el (el (sp m0) o) j) x) : ElemsAt TripleAt 24 d' (el (sp m0) o) (M.set j x) :=
-  ElemsAt.set tripleAt_local hv hx fun t ht hout => by
-    rw [addr_add]
-    exact hso _ (sp_keep hpre hSt h0 hr (by omega) (by omega) (by omega))
-
-/-- The same at slot `0`: the leaf's range `[lo, lo + 24)` of region `r` at the scratch's element `o`. -/
-theorem sp_eat_set0 (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r n lo : Nat}
-    (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) {o : Nat}
-    (hr : E.regions[r]? = some (el (sp m0) o, n)) (hlo : lo = 0) {d d' : DataMem}
-    (hso : SameOutside d d' (InLim E (frD ++ [(r, lo, lo + 24)]))) {M : List T} (hM : 24 * (o + M.length) ≤ 1152)
-    (hjM : 0 < M.length) (hv : ElemsAt TripleAt 24 d (el (sp m0) o) M) {x : T}
-    (hx : TripleAt d' (el (el (sp m0) o) 0) x) : ElemsAt TripleAt 24 d' (el (sp m0) o) (M.set 0 x) := by
-  subst hlo
-  exact ElemsAt.set tripleAt_local hv hx fun t ht hout => by
-    rw [addr_add]
-    exact hso _ (sp_keep hpre hSt h0 hr (by omega) (by omega) (by omega))
-
 /-- **A scratch element a leaf appends**: slot `M.length`, the leaf's range `[24, 48)` of region `r` at the scratch's
 element `o + M.length - 1`. -/
 theorem sp_eat_snoc (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r n : Nat}

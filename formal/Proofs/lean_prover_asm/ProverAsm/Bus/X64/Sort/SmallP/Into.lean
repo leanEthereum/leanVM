@@ -30,8 +30,6 @@ theorem ofInt24 : BitVec.ofInt 64 24 = BitVec.ofNat 64 24 := rfl
 
 theorem ofInt48 : BitVec.ofInt 64 48 = BitVec.ofNat 64 48 := rfl
 
-theorem ofInt8 : BitVec.ofInt 64 8 = BitVec.ofNat 64 8 := rfl
-
 theorem z0 (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := BitVec.add_zero x
 
 /-- The element after `j`. -/
