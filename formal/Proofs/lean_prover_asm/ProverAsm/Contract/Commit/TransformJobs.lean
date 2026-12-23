@@ -224,11 +224,12 @@ def DeepCapsAt (d : DataMem) (cl ntt : BitVec 64) (p : Plan) (lt firstRow : Nat)
     UsizeAt d a8 ((sink.map (·.data.toNat)).getD 0) ∧ UsizeAt d a9 lt ∧
     ∀ s ∈ sink, UsizeAt d (off a1 72) s.vtable.toNat ∧ UsizeAt d (off a8 8) s.vtable.toNat
 
-/-- **A `chunks_mut` job's environment** at `env`: a word holding the address of two words, the
+/-- **A `chunks_mut` job's environment** at `env`: a word holding the address `e` of two words, the
 closure's captures' address `cl` (through a word holding it, at `clp`) and the view at `view`: the
-window's words `w`, a task's words `chunk`, the words' count `len`. -/
-def ChunksEnvAt (d : DataMem) (env clp cl view w : BitVec 64) (chunk len : Nat) : Prop :=
-  ∃ e : BitVec 64, UsizeAt d env e.toNat ∧ UsizeAt d e clp.toNat ∧ UsizeAt d (off e 8) view.toNat ∧
+window's words `w`, a task's words `chunk`, the words' count `len`. The closure reads `e`'s words at
+every task, so `e` is named: the job's regions hold its 16 bytes. -/
+def ChunksEnvAt (d : DataMem) (env e clp cl view w : BitVec 64) (chunk len : Nat) : Prop :=
+  UsizeAt d env e.toNat ∧ UsizeAt d e clp.toNat ∧ UsizeAt d (off e 8) view.toNat ∧
     UsizeAt d clp cl.toNat ∧ UsizeAt d view w.toNat ∧ UsizeAt d (off view 8) chunk ∧ UsizeAt d (off view 16) len
 
 /-- Task `k`'s rows, `2^lt` from row `k · 2^lt`, after the deep layers on the buffer `f`, as the list
@@ -276,16 +277,17 @@ not the concurrency of the claims. The dispatch of this job needs, besides it, t
 realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
 def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
-  ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool) (env clp cl view w ntt ev tb : BitVec 64)
+  ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool) (env e clp cl view w ntt ev tb : BitVec 64)
     (sink : Option (Sink × SinkJob)) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
     p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
     (∀ s ∈ sink, SinkSpec rt Ss s.1 s.2 J H) →
     let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
     let rs : List (BitVec 64 × Nat) :=
-      [(env, 8), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++ nttRegions ntt ev tb p.logD ++
-        tableRegions transformTables
+      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++
+        nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
+        (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
     JobSpec rt S T tbs off job cell
-      (fun d ↦ ChunksEnvAt d env clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
+      (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
         DeepCapsAt d cl ntt p lt firstRow (sink.map (·.1)) defer ∧ NttAt d ntt ev tb p.logD ∧
         (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ ∀ s ∈ sink, s.2.Inv d)
       (fun q ↦ InRegions rs q ∨ (sink.isSome ∧ J q))
@@ -299,30 +301,84 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
 def handRows (numNtts firstRow lr i : Nat) (f : Buf) : List K :=
   (List.range (2 ^ lr * numNtts)).map fun x ↦ f (firstRow + i * 2 ^ lr + x / numNtts) (x % numNtts)
 
+/-! ### The sink's calls in a row -/
+
+/-- `x` is `e` up to the sink's `Same`, but for the bytes `G`: the memory a run of the sink's calls
+leaves, against their effects, `G` the bytes their frames left unstated. -/
+def SinkRel (j : SinkJob) (G : BitVec 64 → Prop) (x e : DataMem) : Prop :=
+  ∃ d, j.Same d e ∧ SameOutside d x G
+
+/-- The bytes of the blocks of the job's heap `H` in `m'` that are not in `m`'s: the blocks a call of
+the sink from `m` to `m'` allocated and keeps. -/
+def NewHeap (H : DataMem → List (BitVec 64 × Nat)) (m m' : DataMem) (p : BitVec 64) : Prop :=
+  ∃ b ∈ H m', b ∉ H m ∧ InRange b.1 b.2 p
+
+/-- **The sink's calls compose** (one claim calling the sink on several blocks in a row), for its bytes `J`,
+its heap `H` and the caller's bytes `Out` that its effect keeps:
+- `refl`: `Same` is reflexive (`UpToBlocks.refl`);
+- `mapped`: `J` is mapped wherever `Inv` holds;
+- `keep`: a call's effect keeps `Out`;
+- `frame`: a call that leaves `m'` as its effect on `m` up to `Same`, but for its frame `F`, changes no other
+  byte outside `J` and the heap's blocks (as `ConfinedB`, of the memory itself);
+- `transfer`: `Inv`, the blocks not done, their fit and their `Pre` move from the calls' effects `e` to the
+  memory `m` the calls leave (`SinkRel`), across bytes `G` off `J` and the heap (as `InvSame` and
+  `FreeFrame`);
+- `step`: the next call composes. From `m`, which is the effects `e` but for `G`, a call that leaves `m'` as
+  its effect on `m` but for its frame `F` leaves `m'` as its effect on `e`, but for `F` and the bytes of `G`
+  outside the heap blocks it allocated (`NewHeap`, whose contents are the call's). -/
+structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (Out : BitVec 64 → Prop) : Prop where
+  refl : ∀ d, j.Same d d
+  mapped : ∀ d p, j.Inv d → J p → (d.get? p).isSome
+  keep : ∀ f xs d p, Out p → (j.eff f xs d).get? p = d.get? p
+  frame : ∀ (F : BitVec 64 → Prop) f xs m m', SinkRel j F m' (j.eff f xs m) → ∀ p, ¬ F p → ¬ J p →
+    (∀ b ∈ H m, ¬ InRange b.1 b.2 p) → (∀ b ∈ H m', ¬ InRange b.1 b.2 p) → m'.get? p = m.get? p
+  transfer : ∀ (G : BitVec 64 → Prop) m e,
+    (∀ p, G p → ¬ J p ∧ ∀ b ∈ H m, ¬ InRange b.1 b.2 p) → SinkRel j G m e →
+    (j.Inv e → j.Inv m) ∧ (∀ f, ¬ j.Done e f → ¬ j.Done m f) ∧
+      (∀ k f n, j.Fits k f n e → j.Fits k f n m) ∧ ∀ f xs, j.Pre f xs e → j.Pre f xs m
+  step : ∀ (G F : BitVec 64 → Prop) f xs m e m',
+    (∀ p, G p → ¬ J p ∧ ∀ b ∈ H m, ¬ InRange b.1 b.2 p) → (∀ p, F p → ¬ J p) →
+    SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
+    SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
+
 /-- **`hand_over`'s `chunks_mut` closure**, on a pool of `T` threads: for the window of `held` rows
 from `firstRow` at `w`, `numNtts` words a row, blocks of `2^lr` rows, and the sink `s` meeting
 `SinkSpec` with the job `j`, its bytes `J` and heap `H`, the job (the environment `env`, the vtable
 `handOverVtableLabel`, `held / 2^lr` tasks) meets the pool's `JobSpec`: memory holds the environment,
-the sink's captures (`hs`: the sink's two words, the addresses of `first_row` and `log_rows`) and the
-sink's invariant; a claim is ready when each of its blocks is; its effect is the sink's calls on its
-blocks in order, handed the window's rows, up to the sink's `Same`. (pinned assembly: the closure
-`…for_each_chunks_mut…hand_over0E0E0E0B2E_`, `transform`'s directives 1187 to 1286.)
+the sink's captures (`hs`: the sink's two words, the addresses of `first_row` and `log_rows`), the
+window's words mapped, the sink's `call` slot and the sink's invariant; a claim is ready when each of
+its blocks is; its effect is the sink's calls on its blocks in order, handed the window's rows, up to
+the sink's `Same`. (pinned assembly: the closure `…for_each_chunks_mut…hand_over0E0E0E0B2E_`,
+`transform`'s directives 1187 to 1286.)
+
+A claim calls the sink once a block, so the calls must compose (`SinkSeq`, the window's words kept by its
+effect), and each call must find the next block ready (`SinkJob.Steps` on aligned blocks,
+`2^lr ∣ firstRow`). The sink runs 32 bytes below the claim's stack pointer (three pushes and the return
+address), with its `Ss` bytes inside the claim's `S`. Its first row, `firstRow + i · 2^lr`, is computed
+modulo `2^64`, hence `firstRow + held < 2^64`; the claim's regions do not wrap around, and they
+(the window's words, the rows the sink is handed, among them) are neither the sink's bytes nor in its
+heap's blocks, which read only its bytes and themselves (`HeapReads`).
 
 With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
 not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
 realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
 def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
-  ∀ T (numNtts firstRow held lr : Nat) (env clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)
+  ∀ T (numNtts firstRow held lr : Nat) (env e clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
-    lr ≤ 63 → 2 ^ lr ∣ held → SinkSpec rt Ss s j J H →
+    let rs : List (BitVec 64 × Nat) := [(env, 8), (e, 16), (clp, 8), (view, 24), (hs, 32), (pf, 8), (pl, 1),
+      (s.vtable + BitVec.ofNat 64 vtableCall, 8), winRegion w numNtts held]
+    lr ≤ 63 → 2 ^ lr ∣ held → 2 ^ lr ∣ firstRow → firstRow + held < 2 ^ 64 → Ss + 32 ≤ S →
+    (∀ r ∈ rs, NoWrap r.1 r.2) → (∀ p, InRegions rs p → ¬ J p) →
+    SinkSpec rt Ss s j J H → j.Steps → SinkSeq j J H (InRange w (8 * (held * numNtts))) → HeapReads J H →
     let job : Job := ⟨env, addrOf handOverVtableLabel, held / 2 ^ lr, vtEntry handOverVtableLabel⟩
-    let rs : List (BitVec 64 × Nat) := [(env, 8), (clp, 8), (view, 24), (hs, 32), (pf, 8), (pl, 1),
-      winRegion w numNtts held]
     JobSpec rt S T tbs off job cell
-      (fun d ↦ ChunksEnvAt d env clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧
+      (fun d ↦ ChunksEnvAt d env e clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧
         WordsAt d hs [(0, s.data.toNat), (8, s.vtable.toNat), (16, pf.toNat), (24, pl.toNat)] ∧
-        UsizeAt d pf firstRow ∧ BytesAt d pl [UInt8.ofNat lr] ∧ j.Inv d)
+        UsizeAt d pf firstRow ∧ BytesAt d pl [UInt8.ofNat lr] ∧ Mapped d w (8 * (held * numNtts)) ∧
+        VtableSlotAt d s.vtable vtableCall s.entry ∧ j.Inv d ∧
+        ∀ b ∈ H d, ∀ i < b.2, ¬ InRegions rs (b.1 + BitVec.ofNat 64 i))
       (fun q ↦ InRegions rs q ∨ J q)
       (fun c d ↦ ∀ i, c.start ≤ i → i < c.stop →
         ¬ j.Done d (firstRow + i * 2 ^ lr) ∧ j.Fits lr (firstRow + i * 2 ^ lr) (2 ^ lr * numNtts) d ∧
