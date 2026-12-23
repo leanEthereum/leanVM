@@ -11,9 +11,9 @@ tail's dispatch (D2) zeroes the stack past the placed columns. The model's buffe
 
 `S2Bufs` is the memory S2 leaves at `c1038`, with the model's buffers `bufs0` and windows, and D2 at S3's start
 `c3`, with the zeroed tail: the buffers' addresses (`BufAddrs`) the stack's buffer (ghost 67) and the pointers of the
-output and input words' `Vec`s (ghosts 98, 99), each buffer a block handed out along the fragment, those blocks, the
-output and input words' `Vec`s' buffers and the windows (ghost 173) pairwise apart, the windows (`WinsAt`) and the
-buffers' written slots (`BufsAt`). `WinsS3` is S3's: `split_stack`'s result on `bufs0`.
+output and input words' `Vec`s (ghosts 98, 99), each buffer a block handed out along the fragment and none of
+`TABLES`' buffers, those blocks, the output and input words' `Vec`s' buffers and the windows (ghost 173) pairwise
+apart, the windows (`WinsAt`) and the buffers' written slots (`BufsAt`). `WinsS3` is S3's: `split_stack`'s result on `bufs0`.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -42,14 +42,15 @@ variable [Kraken.Labels]
 /-- **The model's buffers `b` and windows `wins` in memory** at `σ` in `d`, the `build` of `a`: the stack's buffer
 at ghost 67; output word `w`'s buffer the pointer of the `Vec` at `24 w` into the output words' buffer (ghost 98),
 input word `v`'s at `24 v` into the input words' (ghost 99), each of `2^{taus[KECCAK]}` slots; each nonempty buffer
-a block handed out along the fragment; those blocks, the two `Vec` buffers and the windows (ghost 173) pairwise apart;
-the windows (`WinsAt`) and the written slots (`BufsAt`). -/
+a block handed out along the fragment and none of `TABLES`' buffers; those blocks, the two `Vec` buffers and the
+windows (ghost 173) pairwise apart; the windows (`WinsAt`) and the written slots (`BufsAt`). -/
 def S2Bufs (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (b : Bufs) (wins : Array Win) (σ : RtState) (d : MachineData) : Prop :=
   ∃ ba : BufAddrs, ba.q = g 67 ∧
     (∀ w < keccakOutputWords, VecAt d.dmem (off (g 98) (24 * w)) (ba.words w) (stepsOf a)) ∧
     (∀ v < keccakInputWords, VecAt d.dmem (off (g 99) (24 * v)) (ba.inputs v) (stepsOf a)) ∧
-    (∀ x ∈ ba.blocks b, 0 < x.2 → FreshB σs T sc [] σ m0 x d) ∧
+    (∀ x ∈ ba.blocks b, 0 < x.2 →
+      FreshB σs T sc [] σ m0 x d ∧ x ∉ ProverAsm.Statement.Build.X64.gPowBlocks d.dmem) ∧
     ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧
     WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b
 

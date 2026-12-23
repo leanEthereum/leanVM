@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.X64.Build.Call
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.Runtime.Publish
+public import ProverAsm.Layout.FillJob.Inv
 
 /-!
 # The pool along the build fragment
@@ -15,8 +16,10 @@ live the pool is ready again (`poolReady_at`).
 - `PoolReady.transfer`: `PoolReady` across memory that agrees on `PoolReads`, the lines kept live, each new live
   block of the runtime's memory or unmapped bytes, and the runtime owning nothing new of the old data memory but
   bytes off the pool and the cells;
-- `ready_off`: a byte of `KeptBytes` (`PoolReads`, the `tls_index`, the tables and constants) that was data
-  memory at the start is none of the runtime's, not on the callees' stack and not the frame's;
+- `tables_off`: `TABLES` and its buffers at the start are none of the runtime's, off the callees' stack, the frame
+  and `IN_TASK`;
+- `ready_off`: a byte of `KeptBytes` (`PoolReads`, the `tls_index`, the tables and constants, `TABLES` and its
+  buffers) that was data memory at the start is none of the runtime's, not on the callees' stack and not the frame's;
 - `readyKept_step`: a step whose writes are the runtime's, unmapped, the callees' stack or the frame keeps them;
 - `RunB`: the runtime along the fragment (`RtK`), the start's live blocks live, `KeptBytes` kept; `RunB.walk` across
   a walk that writes the frame, `RunB.call` across a call into the runtime that gives it nothing.
@@ -54,11 +57,13 @@ theorem readsB_of {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scrat
 /-- The bytes the fragment reads of what its start set up: `PoolReads` (`ReadsB`), the `tls_index` at
 `addrOf inTaskTlsIndexLabel` that `__tls_get_addr` reads, the vtables of the jobs and the tables (`buildVtables`,
 `drain` reads a job's) and the tables and constants (`buildRod`) that the fragment and its callees read
-(`.LCPI325_0` in `g_powers`' dispatch, `block_lanes_into`'s tables, the fills'). -/
+(`.LCPI325_0` in `g_powers`' dispatch, `block_lanes_into`'s tables, the fills'), and `g_pow`'s `TABLES` and its
+buffers (`gPowBlocks`), which the fills read. -/
 def KeptBytes (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches)
     (d : DataMem) (q : BitVec 64) : Prop :=
   ReadsB pool wp T cell sc d q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q ∨
-    InRegions (vtableRegions buildVtables ++ buildRod) q
+    InRegions (vtableRegions buildVtables ++ buildRod) q ∨
+    InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q
 
 /-- `.LCPI325_0`'s bytes are among `buildRod`'s. -/
 theorem lcpi_rod {q : BitVec 64} (h : InRange (addrOf ".LCPI325_0") 16 q) :
@@ -206,6 +211,43 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
+/-- **`TABLES` and its buffers at the start** are none of the runtime's then, not on the callees' stack, not the
+frame's and not `IN_TASK`: `BuildPre` puts them off the stack and apart from the frame and its regions, and the
+buffers are live blocks. -/
+theorem tables_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+    (hq : InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m0.dmem) q) :
+    ¬ σs.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := by
+  have hstk := h.rtPre.1
+  obtain ⟨r, hr, hoff, hno, hfr0, hit⟩ : ∃ r : BitVec 64 × Nat, InRange r.1 r.2 q ∧ OffStack m0 S r.1 r.2 ∧
+      ¬ σs.own q ∧ ¬ InRange (rspOf m0) 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := by
+    rcases hq with hq | ⟨b, hb, hin⟩
+    · have hap := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q ⟨_, List.mem_singleton_self _, hq⟩
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+      exact ⟨(addrOf gPowTablesLabel, 56), hq, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, h.gpow.1 j hj,
+        fun hin => hap ⟨_, List.mem_cons_self, hin⟩, fun hin => hap ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
+    · have hap := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q ⟨b, hb, hin⟩
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hin
+      exact ⟨b, hin, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb,
+        h.rtPre.2.2.1.1 b (gPowBlocks_live h.gpow.2 b hb) j hj,
+        fun hin => hap ⟨_, List.mem_cons_self, hin⟩, fun hin => hap ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
+  refine ⟨hno, Fragment.not_scratchRet_of_offStack hstk hoff hr, fun hfr => ?_, hit⟩
+  rw [h.frame.inFrag_iff] at hfr
+  have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap
+    rw [Fragment.sub_toNat hstk.1]
+    have := hstk.1
+    have := hstk.2.1
+    omega
+  by_cases hlt : q.toNat < (rspOf m0).toNat
+  · refine Fragment.not_scratchRet_of_offStack hstk hoff hr ?_
+    unfold scratchRet
+    rw [inRange_iff hnwS, Fragment.sub_toNat hstk.1]
+    have := hS
+    omega
+  · exact hfr0 (by rw [inRange_iff h.frame.2.1]; omega)
+
 /-- **A byte `PoolReady` reads that was data memory at the start** is none of the runtime's then, not on the
 callees' stack, not the frame's and not `IN_TASK`. -/
 theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
@@ -220,7 +262,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hS0 := hstk.1
   have hsub := Fragment.sub_toNat hS0
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
-  rcases hq with (hq | ⟨i, hi, hq⟩) | hq | hq
+  rcases hq with (hq | ⟨i, hi, hq⟩) | hq | hq | hq
   · obtain ⟨hret, hown, -, hreg⟩ := hF.sharedApart.2.2.2 q hq
     exact ⟨hown, hret, fun hfr => hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hfr⟩,
       fun hin => hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
@@ -262,6 +304,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     exact ⟨(hby j hj).1, (hby j hj).2, fun hfr => hap _ ⟨_, List.mem_cons_self, hfr⟩
       ⟨_, List.mem_singleton_self _, hq⟩, fun hin => hap _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
       ⟨_, List.mem_singleton_self _, hq⟩⟩
+  · exact tables_off h hS hq
 
 /-- **A step keeps `PoolReady`'s bytes** when it writes only the runtime's memory (at a state owning only what the
 start's owned or what was not data memory then), unmapped bytes, the callees' stack, the frame or `IN_TASK`. -/

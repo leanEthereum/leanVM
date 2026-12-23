@@ -1,0 +1,139 @@
+module
+
+public import ProverAsm.Layout.X64.Build.S4Loop
+public import ProverAsm.Layout.X64.Build.S4Table0
+public import ProverAsm.Layout.X64.Build.S4Table1
+public import ProverAsm.Layout.X64.Build.S4Table2
+public import ProverAsm.Layout.X64.Build.S4Table3
+public import ProverAsm.Layout.X64.Build.S4Table4
+public import ProverAsm.Layout.X64.Build.S4Table5
+
+/-!
+# The tables' loop (S4): from its start to D4's
+
+`s4_run`: from S4's start (`c4`, `PD4`) the run reaches D4's start (`c5`) with the model's buffers after the six
+tables' fills (`PF2` at `t = 6`), or stops. Each table's fill call, from `cPd t` to `cFl t`, is `FillStep4`.
+-/
+
+namespace ProverAsm.Layout.X64.Build
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
+open ProverAsm.Statement.Build.X64
+open ProverX64V3Clmul.Prove.CpuProveExecution
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- **Table `t < 6`'s walks** each pass their leaf checks. -/
+theorem wkT_ok {t : Nat} (ht : t < 6) :
+    leavesOk (run code jt cuts4 (cH t).i (cH t).S) (leafS4Ok t (cH t)) = true ∧
+      leavesOk (run code jt cuts4 (cN t).i (cN t).S) (leafS4Ok t (cN t)) = true ∧
+      leavesOk (run code jt cuts4 (cPd t).i (cPd t).S) (leafS4Ok t (cPd t)) = true ∧
+      leavesOk (run code jt cuts4 (cFl t).i (cFl t).S) (leafS4Ok t (cFl t)) = true ∧
+      leavesOk (run code jt cuts4 (cRf t).i (cRf t).S) (leafS4Ok t (cRf t)) = true := by
+  rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨wkH0_ok, wkN0_ok, wkP0_ok, wkFl0_ok, wkR0_ok⟩
+  · exact ⟨wkH1_ok, wkN1_ok, wkP1_ok, wkFl1_ok, wkR1_ok⟩
+  · exact ⟨wkH2_ok, wkN2_ok, wkP2_ok, wkFl2_ok, wkR2_ok⟩
+  · exact ⟨wkH3_ok, wkN3_ok, wkP3_ok, wkFl3_ok, wkR3_ok⟩
+  · exact ⟨wkH4_ok, wkN4_ok, wkP4_ok, wkFl4_ok, wkR4_ok⟩
+  · exact ⟨wkH5_ok, wkN5_ok, wkP5_ok, wkFl5_ok, wkR5_ok⟩
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sf Sp : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {R R₂ : RtState → MachineData → Prop} {M : Model4}
+
+/-- **Table `t`'s fill** (`fill` at 2112, back at 2113), as S4 needs it: from `cPd t` to `cFl t`, the buffers
+stepping to `fillTable`'s of table `t` (`PFl`), or a stop. -/
+def FillStep4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
+    (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
+  ∀ t < 6, ∀ (g : Nat → BitVec 64) (st : MachineState),
+    At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
+      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st →
+    Eventually (step1 Host.exe) (fun st2 => (∃ g,
+      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
+        (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st2) ∨ AtStop st2) st
+
+/-- D4's start (`c5`) with the buffers after the six tables' fills, or a stop. -/
+def Done4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
+    (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (st : MachineState) :
+    Prop :=
+  (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) c5
+    (PF2 R₂ σs T sc pool wp k tb m0 M 6) g st) ∨ AtStop st
+
+/-- **The tables' loop from table `t`'s head** (`cH t`) to D4's start. -/
+theorem loop4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
+    (hnc : NCommittedSpec)
+    (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
+    (hfill : FillStep4 k S σs T pool wp sc tb a m0 R₂ M) :
+    ∀ n t, t + n = 6 → t < 6 → ∀ (g : Nat → BitVec 64) (st : MachineState),
+      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cH t)
+        (PF2 R₂ σs T sc pool wp k tb m0 M t) g st →
+      Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M) st := by
+  intro n
+  induction n with
+  | zero => intro t h0 ht; omega
+  | succ n ih =>
+    intro t htn ht g st hA
+    obtain ⟨wH, wN, wP, wFl, wR⟩ := wkT_ok ht
+    -- the next table's head, or D4's start
+    have next : ∀ st2, (t < 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
+        (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨
+        (t = 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
+          (fun _ _ => False) c5 (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨ AtStop st2 →
+        Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M) st2 := by
+      rintro st2 (⟨ht5, g2, hA2⟩ | ⟨rfl, hA2⟩ | hs)
+      · exact ih (t + 1) (by omega) (by omega) g2 st2 hA2
+      · exact .done _ (.inl hA2)
+      · exact .done _ (.inr hs)
+    refine (cH_step hp h hS8 hnc hRO₂ ht wH hA).bind fun st1 h1 => ?_
+    rcases h1 with ⟨g1, hA1⟩ | hs
+    swap
+    · exact .done _ (.inr hs)
+    refine (cN_step hp h hS8 hSp hpad hRO₂ ht wN hA1).bind fun st2 h2 => ?_
+    rcases h2 with ⟨g2, hA2⟩ | hs
+    swap
+    · exact .done _ (.inr hs)
+    refine (hfill t ht g2 st2 hA2).bind fun st3 h3 => ?_
+    rcases h3 with ⟨g3, hA3⟩ | hs
+    swap
+    · exact .done _ (.inr hs)
+    refine (cFl_step hp h hS8 hSf hfree hRO₂ ht wFl hA3).bind fun st4 h4 => ?_
+    rcases h4 with ⟨g4, hA4⟩ | h4
+    · exact (cRf_step hp h hS8 hRO₂ wR hA4).bind next
+    · exact next st4 h4
+
+/-- **S4**: from its start (`c4`) to D4's (`c5`), the `Blocks`' buffer freed (`FreesTo`, from `R` to `R₂`), the
+buffers after the six tables' fills, or a stop. -/
+theorem s4_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
+    (hnc : NCommittedSpec) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
+    (hFT : FreesTo rt S σs T sc m0 (a.blocksBuf, 200 * a.blocksCap) R R₂) (hRR : ∀ σ d, R σ d → R₂ σ d)
+    (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
+    (hfill : FillStep4 k S σs T pool wp sc tb a m0 R₂ M)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
+      (PD4 R σs T sc pool wp k tb m0 M) g st) :
+    Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M) st := by
+  refine (c4_step hp h hS8 hSf hfree hRO hA).bind fun st1 h1 => ?_
+  rcases h1 with ⟨g1, hA1⟩ | hs
+  swap
+  · exact .done _ (.inr hs)
+  refine (cF1_step hp h hS8 hSf hfree hRO hFT hRR hA1).bind fun st2 h2 => ?_
+  rcases h2 with ⟨g2, hA2⟩ | hs
+  swap
+  · exact .done _ (.inr hs)
+  refine (cF2_step hp h hS8 hRO₂ hA2).bind fun st3 h3 => ?_
+  rcases h3 with ⟨g3, hA3⟩ | hs
+  · exact loop4 hp h hS8 hSf hfree hSp hpad hnc hRO₂ hfill 6 0 rfl (by omega) g3 st3 hA3
+  · exact .done _ (.inr hs)
+
+end
+
+end
+
+end ProverAsm.Layout.X64.Build

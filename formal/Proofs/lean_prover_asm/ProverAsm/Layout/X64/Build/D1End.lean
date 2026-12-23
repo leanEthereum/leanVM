@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **`RunW` at a pool between two dispatches is `RunD`**, with no block given back: the scratches' lines those of
-the start, the pool ready again, the read-only data kept. -/
+the start, the pool ready again, the read-only data kept, `TABLES` and its buffers the start's (`KeptBytes`). -/
 theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) (hk : Kept m0.dmem d.dmem) (hpool : PoolAt pool wp T d.dmem) :
     RunD rt σs T pool wp cell sc m0 [] σ d := by
@@ -58,9 +58,28 @@ theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
         cases this
       · exact (h.frame.sharedApart.2.2.2 q (.inl hq0)).2.2.2 ⟨_, List.mem_append_left _
           (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩), hl⟩
+  have hgp := h.gpow
+  have hla0 := h.rtPre.2.2.1
+  -- `TABLES` and its buffers, kept since the start
+  have hT : ∀ p, ProverAsm.Contract.Layout.T56 p ∨ InRegions (gPowBlocks m0.dmem) p →
+      d.dmem.get? p = m0.dmem.get? p := fun p hp => by
+    have hm : (m0.dmem.get? p).isSome := by
+      rcases hp with hp | ⟨b, hb, hin⟩
+      · obtain ⟨j, hj, rfl⟩ := inRange_eq hp
+        exact hgp.2.1 j hj
+      · obtain ⟨j, hj, rfl⟩ := inRange_eq hin
+        exact (hla0.2.2 b (gPowBlocks_live hgp.2 b hb)).1 j hj
+    refine hr.2.2 p (.inr (.inr (.inr hp))) (fun hw => ?_) hm
+    rcases hp with hp | ⟨b, hb, hin⟩
+    · exact (h.frame.sharedApart.2.2.2 p (.inl hw.mem)).2.2.2 ⟨_, List.mem_append_right _
+        (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)), hp⟩
+    · exact h.2.2.2.2.1.2.2.2.2 p hw.mem b (gPowBlocks_live hgp.2 b hb) hin
+  have hgb : gPowBlocks d.dmem = gPowBlocks m0.dmem := gPowBlocks_agree fun p hp => hT p (.inl hp)
   refine ⟨⟨sc.lines, ⟨hr.1.1, hr.1.2.1, hr.1.2.2.1⟩, fun b hb _ _ => hr.2.1.1 b hb, hready,
     fun q hq => (hpm q).mp hq, fun i hi p hp => .inl (.inr (.inr ⟨i, hi, hp⟩)),
-    fun b hb hn p hp => .inl (hr.2.1.2 b hb hn p hp), fun p ho => ?_⟩, fun q hq hm => ?_⟩
+    fun b hb hn p hp => .inl (hr.2.1.2 b hb hn p hp), fun p ho => ?_⟩, fun q hq hm => ?_,
+    hgp.transfer (fun i hi ho => ?_) (fun b hb => hr.2.1.1 b (gPowBlocks_live hgp.2 b hb)) hT,
+    fun b hb => .inl (hgb ▸ hb)⟩
   · rcases hr.1.2.2.2.1 p ho with hs | hu
     · exact .inl hs
     · exact .inr (.inl hu)
@@ -70,12 +89,18 @@ theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     have hK : KeptBytes pool wp T cell sc m0.dmem (r.1 + BitVec.ofNat 64 j) := by
       simp only [rodD, List.mem_append] at hr'
       rcases hr' with (hv | ht) | hb
-      · exact .inr (.inr ⟨r, List.mem_append_left _ hv, hin⟩)
+      · exact .inr (.inr (.inl ⟨r, List.mem_append_left _ hv, hin⟩))
       · simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at ht
         subst ht
         exact .inr (.inl hin)
-      · exact .inr (.inr ⟨r, List.mem_append_right _ hb, hin⟩)
+      · exact .inr (.inr (.inl ⟨r, List.mem_append_right _ hb, hin⟩))
     exact hr.2.2 _ hK (fun hp => (hro j hj).2 hp.mem) hm
+  · rcases hr.1.2.2.2.1 _ ho with hs | hu
+    · exact hgp.1 i hi hs
+    · have := hgp.2.1 i hi
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
 
 section
 variable {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}

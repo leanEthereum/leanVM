@@ -132,7 +132,7 @@ theorem apartTables_frame (hC : Ctx F S xs σ0 m0) {ts : List (Label × List UIn
   obtain ⟨hS0, hS1⟩ := hC.stack
   have := hC.hS
   intro t ht
-  have hap := (hts t ht).2.1.2.2
+  have hap := (hts t ht).2.2.2
   unfold Apart at hap ⊢
   unfold Statement.stackOf at hap
   rw [rsp_sub hS0] at hap
@@ -152,7 +152,7 @@ theorem callee_tables (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
     Statement.TablesAt st1.data Sr ts :=
   tablesAt_below hts hC.stack.1 hSr hrsp fun t ht _ hi =>
     mine_leaf hC hA hc hm hw hl
-      (mine_of_region hC (hts t ht).2.1.1 ⟨(hts t ht).2.1.2.1, (hts t ht).2.1.2.2⟩ (hown t ht) (hx t ht) hi)
+      (mine_of_region hC (hts t ht).2.1 ⟨(hts t ht).2.2.1, (hts t ht).2.2.2⟩ (hown t ht) (hx t ht) hi)
 
 /-! ## `malloc` -/
 

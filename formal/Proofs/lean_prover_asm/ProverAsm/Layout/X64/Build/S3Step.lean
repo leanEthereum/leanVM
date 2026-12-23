@@ -320,7 +320,7 @@ theorem rs3_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       (hmap i hi), below (hby i hi).2⟩
   · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
-    exact fresh hb3.2.2 rfl rfl
+    exact fresh hb3.2.2.1 rfl rfl
   · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
     cases hrb'
 
@@ -359,7 +359,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **S3's facts across a walk** to ghosts `g'` that keep those below `200`, `X` to `X'`. -/
-theorem p3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem p3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
     {X X' : RtState → MachineData → Prop}
     (hA : At2 k m0 8 Out H A (P3X R X σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) (hAr : A.rs = rs3)
@@ -371,7 +371,7 @@ theorem p3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   refine ⟨PR.step hPR (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ hr => ?_,
     (he 165 (by omega)).trans h165⟩
   obtain ⟨hr, hb, hx⟩ := hr
-  obtain ⟨hr', hb', -⟩ := run3_walk h hRO hA hAr h56 hr hb hm hw
+  obtain ⟨hr', hb', -⟩ := run3_walk h hS8 hRO hA hAr h56 hr hb hm hw
   refine ⟨hr', ?_, hX σ hx⟩
   unfold Blocks3
   rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
@@ -501,7 +501,7 @@ theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
   have hw := writes_of_callOk2 hok
-  obtain ⟨hr1, hb31, -⟩ := run3_walk h hRO hA hAr hg.2.2 hr hb3 hm hw
+  obtain ⟨hr1, hb31, -⟩ := run3_walk h hS8 hRO hA hAr hg.2.2 hr hb3 hm hw
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
   have hpre := hRO.pre hr1 hk0 hrsp1 hSb
   have hla : LiveApart σ st1.data.dmem := hpre.2.2.1
@@ -637,10 +637,11 @@ theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       · exact absurd hb hnb) hG
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, ?_⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) ((hm.kept_ro hA.wf).trans hk12)), h165''⟩
-    · obtain ⟨hO, hI, hW⟩ := hb31
+    · obtain ⟨hO, hI, hW, hng⟩ := hb31
       unfold Blocks3
-      rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
-      exact ⟨hkb _ _ hO (hkl _ hO.1.1), hkb _ _ hI (hkl _ hI.1.1), hkb _ _ hW (hkl _ hW.1.1)⟩
+      rw [he 98 (by omega), he 99 (by omega), he 173 (by omega),
+        gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSb hr1 hrsp1 hpost fun q hq => .inl (hG q hq)]
+      exact ⟨hkb _ _ hO (hkl _ hO.1.1), hkb _ _ hI (hkl _ hI.1.1), hkb _ _ hW (hkl _ hW.1.1), hng⟩
     · have hne : (ptr, 8 * cap') ≠ (g 22, 8 * (g 26).toNat) := fun heq => by
         obtain ⟨h1, h2⟩ := Prod.mk.inj heq
         rcases hbuf with h26 | hfb
@@ -655,10 +656,13 @@ theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
             cases this
           · exact hf
       refine ⟨⟨?_, by rw [hcapN]; exact hlt, by rw [hw210, BitVec.toNat_ofNat]; rfl, by
-        rw [hw210, hcapN, BitVec.toNat_ofNat]; exact hle, fun i hi => by rw [hw209]; exact hwords i hi⟩,
+        rw [hw210, hcapN, BitVec.toNat_ofNat]; exact hle, fun i hi => by rw [hw209]; exact hwords i hi, ?_⟩,
         by rw [hw209, hcapN, he 22 (by omega), he 26 (by omega)]; exact hne⟩
-      rw [hw209, hcapN]
-      exact hRO.handed hSb hr1 hk0 hrsp1 hpost hfresh.1 hfresh.2.1 hpos hG
+      · rw [hw209, hcapN]
+        exact hRO.handed hSb hr1 hk0 hrsp1 hpost hfresh.1 hfresh.2.1 hpos hG
+      · rw [hw209, hcapN]
+        exact handed_notGPow h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSb hr1 hk0 hrsp1 hpost
+          (fun q hq => .inl (hG q hq)) hfresh.1 hpos
 
 end
 
@@ -708,7 +712,7 @@ theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
     rw [hs] at hpc
     have he : ∀ j < 200, gOf (σ3L lf.S) (A.envAt k g st.data) j = g j := fun j hj => gOf_low (σ3L_ge _) _ hj
     refine .done _ (.inl ⟨_, edge3 hA hAr hAd hAa (B := c3L) rfl rfl rfl (σ3L_ge _) hm hpc hok h87 h165
-      (fun q hq => ?_) (p3_walk h hRO hA hAr hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
+      (fun q hq => ?_) (p3_walk h hS8 hRO hA hAr hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
     rcases List.mem_append.mp hq with hq | hq
     · exact bounds3 h hA (B := c3L) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _ q hq
     · rw [List.mem_singleton.mp hq]
@@ -723,7 +727,7 @@ theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
     exact .done _ (.inr (.inr (.inl ⟨_, edge3 hA hAr hAd hAa (B := cD3) rfl rfl rfl (σ3D_ge _) hm hpc
       (by simpa using hok) h87 h165
       (bounds3 h hA (B := cD3) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO hA hAr hm (writes_of_edgeOk2' hok) he fun _ _ => .inl h206)⟩)))
+      (p3_walk h hS8 hRO hA hAr hm (writes_of_edgeOk2' hok) he fun _ _ => .inl h206)⟩)))
   · -- `block_lanes_into`
     rw [hs] at hpc
     exact (call3 h hS8 hSb hbl hRO hA hAr hAd hAa hAl hm hpc hrsp hrdi hrsi hrdx hslot hok).mono
@@ -761,8 +765,10 @@ theorem PadAt.frame (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     {cap ptr len : BitVec 64} {σ : RtState} {d d' : MachineData} (hpad : PadAt σs T sc m0 cap ptr len σ d)
     (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ q, W q → Fragment.InFrag m0 2888 q) : PadAt σs T sc m0 cap ptr len σ d' := by
-  obtain ⟨hf, hlt, hlen, hle, hw⟩ := hpad
-  refine ⟨hf.frame h hk hs hW, hlt, hlen, hle, fun i hi => (hw i hi).of_agree fun j hj => hs _ fun hq => ?_⟩
+  obtain ⟨hf, hlt, hlen, hle, hw, hng⟩ := hpad
+  refine ⟨hf.frame h hk hs hW, hlt, hlen, hle, fun i hi => (hw i hi).of_agree fun j hj => hs _ fun hq => ?_, by
+    rw [gPow_walk (σ := σ) h hS8 (fun _ h => absurd h List.not_mem_nil) hs fun q hq => .inl (hW q hq)]
+    exact hng⟩
   have hin : InRange ptr (8 * cap.toNat) (ptr + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 j) := inR2 ptr (by omega)
   exact (fresh_off h hS8 (fun _ h => absurd h List.not_mem_nil) hf hin).2 (hW _ hq)
 
@@ -787,7 +793,7 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · rw [hs] at hpc
     have he : ∀ j < 200, gOf (σ3L lf.S) (c3B.envAt k g st.data) j = g j := fun j hj => gOf_low (σ3L_ge _) _ hj
     refine .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := c3L) rfl rfl rfl (σ3L_ge _) hm hpc hok h87 h165
-      (fun q hq => ?_) (p3_walk h hRO hA' rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
+      (fun q hq => ?_) (p3_walk h hS8 hRO hA' rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
     rcases List.mem_append.mp hq with hq | hq
     · exact bounds3 h hA (B := c3L) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _ q hq
     · rw [List.mem_singleton.mp hq]
@@ -802,7 +808,7 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       Fragment.inFrag_of_inLim (Fragment.region0 hA hrs _) hF.noWrap (by decide) hq
     refine .done _ (.inr (.inr (.inl ⟨_, edge3 hA rfl rfl rfl (B := cD3) rfl rfl rfl (σ3D_ge _) hm hpc hok h87 h165
       (bounds3 h hA (B := cD3) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO hA' rfl hm (writes_of_edgeOk2' hok) he fun σ hx => .inr ?_)⟩)))
+      (p3_walk h hS8 hRO hA' rfl hm (writes_of_edgeOk2' hok) he fun σ hx => .inr ?_)⟩)))
     have hcap : g 208 ≠ BitVec.allOnes 64 := fun he' => by
       have := hx.1.2.1
       rw [he'] at this

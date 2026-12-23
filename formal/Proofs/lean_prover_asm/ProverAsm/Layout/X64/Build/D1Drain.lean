@@ -106,7 +106,7 @@ theorem kept_offLines (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   have hreg : InRegions (sc.regions T) q :=
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
   have hts := h.2.2.2.2.1.2.2.2.1
-  rcases hq with (hq | ⟨j, hj, hq⟩) | hq | ⟨r, hr, hq⟩
+  rcases hq with (hq | ⟨j, hj, hq⟩) | hq | ⟨r, hr, hq⟩ | hq | hq
   · obtain ⟨r, hr, hin⟩ := hreg
     exact (h.frame.sharedApart.2.2.2 q hq).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
   · by_cases hij : j = i
@@ -118,6 +118,8 @@ theorem kept_offLines (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   · rcases List.mem_append.mp hr with hr | hr
     · exact h.scratchPre q hreg ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)), hq⟩
     · exact h.scratchPre q hreg ⟨r, List.mem_append_right _ (List.mem_append_right _ hr), hq⟩
+  · exact h.scratchTables hreg hq
+  · exact h.scratchGPow hreg hq
 
 /-- **A scratch's line is none of S1's regions** at the start: apart from the frame, from `BuildPre`'s regions
 (`ScratchPre`), from the statics a dispatch reads, and, a live block when nonempty, from the GOT's slots. -/
@@ -372,7 +374,7 @@ theorem rod_facts (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       ¬ PoolW pool wp T m0.dmem (r.1 + BitVec.ofNat 64 i) ∧ (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome ∧
       ¬ σs.own (r.1 + BitVec.ofNat 64 i) := by
   obtain ⟨hmap, hro⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r (rod_ro hr)
-  exact ⟨.inr (.inr ⟨r, hr, inR _ hi⟩), fun hp => (hro i hi).2 hp.mem, hmap i hi, (hro i hi).1⟩
+  exact ⟨.inr (.inr (.inl ⟨r, hr, inR _ hi⟩)), fun hp => (hro i hi).2 hp.mem, hmap i hi, (hro i hi).1⟩
 
 /-- **A word of the vtables and tables the fragment reads** holds along the dispatch. -/
 theorem RunW.rod (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
