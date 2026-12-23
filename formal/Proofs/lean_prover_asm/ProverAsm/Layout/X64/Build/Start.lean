@@ -22,11 +22,11 @@ open ProverAsm.Commit.X64.Keep (word_frameAt byteOf_digit)
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 /-- **A region of `buildReads` is apart from the frame** with its return slot: apart from the frame's bytes
 (`BuildPre.apartFrame`) and off the stack, which holds the return slot. -/
-theorem read_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem read_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) :
     Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
   obtain ⟨hoff, -, -, hap⟩ := h.read hr
@@ -63,9 +63,9 @@ theorem c0_env_regions (m d : MachineData) (k : Nat) :
 /-- **The fragment's start is at `c0`**: from `BuildPre` (with at least 8 bytes of stack, the return slot below
 RSP), at directive 118 of code placed at `k`, as a function entered from `m` with `fsz = 8`, the ghosts `startG m`,
 an outer memory `Out` apart from the cut's regions, any heap part `H` and facts `P` that hold at the start. -/
-theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb tlsIndex dtpoff : BitVec 64}
+theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (buildRegions m) p) (hP : P (startG m) m) :
