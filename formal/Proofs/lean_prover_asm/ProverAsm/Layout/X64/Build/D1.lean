@@ -71,7 +71,7 @@ theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
   have ro : ∀ r, r ∈ ProverAsm.Statement.vtableRegions buildVtables → InRange r.1 r.2 q → False :=
     fun r hr hin => by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
-      exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 r
+      exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr)))).2 j hj).2 hp
   have vt : ∀ l, l ∈ [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel] →
       InRange (addrOf l) 56 q → False := fun l hl hin =>
@@ -91,7 +91,7 @@ theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))
     have hlen : ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 48 := by decide
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    have := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (List.mem_append_left _
+    have := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
         ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 j (by rw [hlen]; exact hj)
     exact this.2 hp
@@ -104,17 +104,21 @@ theorem pool_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pro
   have got : ∀ l ∈ runtimeSyms, InRange (gotAddr l) 8 q → False := fun l hl hin => by
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     exact hga l hl i hi (by unfold InRange; simp)
+  have rd : ∀ {r}, r ∈ buildReads proveBuildLoc m0 → InRange r.1 r.2 q → False := fun hr hin =>
+    hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ hr))),
+      hin⟩
   rintro ⟨r, hr, hin⟩
   simp only [buildRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hr
-  rcases hr with (((rfl | hr) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨x, hx, rfl⟩
+  rcases hr with (((((rfl | rfl | rfl) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨x, hx, rfl⟩) | rfl)
   · exact hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hin⟩
-  · exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
-      (List.mem_append_right _ hr))), hin⟩
+  · exact rd (by simp [buildReads]) hin
+  · exact rd (by simp [buildReads]) hin
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩
   · exact got l ((by decide : ∀ l ∈ gotS1, l ∈ runtimeSyms) l hl) hin
   · exact lab_notPool h hx hin hp
+  · exact rd (by simp [buildReads]) hin
 
 /-- **`.LCPI325_0`'s bytes are not outer memory**: not the stack, the runtime's, unmapped, the pool's memory or
 a scratch's. -/
@@ -126,7 +130,7 @@ theorem lcpi_notOut (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
-  have hro := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (List.mem_append_left _
+  have hro := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 i hi
   have hrod : (addrOf ".LCPI325_0", 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
