@@ -16,8 +16,7 @@ most 13). This module gives what each of their edges asks beyond its walk and it
 - `reads_same`, `rd_leaf`: a byte the claims read, off `TABLES`, holds the start's at every cut and after a leaf;
 - `leaf_out`, `buf_leaf`, `common_leaf`: a leaf writing only in the frame keeps the bytes outside it, the buffer
   below it, the runtime (`Common`);
-- `fresh13`, `new_reads`: a new 8-byte region of bytes the claims read;
-- `enter_cR`: an edge into the loop's head at the row after (its regions 10 to 12 by their keys, `keysOk`);
+- `fresh_new`, `fresh13`, `new_reads`: new regions, of bytes the claims read;
 - `row_next`: `At2.next` for an edge between two of the loop's cuts, given the new regions, aliases, bounds and
   facts.
 -/
@@ -444,10 +443,11 @@ theorem rowIn_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
     (h : RowIn J j g st.data) : RowIn J j (gOf σ (c.envAt k g st.data)) st'.data := by
   have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
   have e : ∀ x ∈ rowG, gOf σ (c.envAt k g st.data) x = g x := fun x hx => gOf_svKeep hrg hx
-  obtain ⟨⟨hC, h27, hjl, h220, h225, hbuf, hrow⟩, h229, hprog, h34, hOp⟩ := h
+  obtain ⟨⟨hC, h27, hjl, h220, h225, hbuf, hrow, hrr⟩, h229, hprog, h34, hOp⟩ := h
   refine ⟨⟨common_leaf hJ hc hA hm hwf hC fun x hx => gOf_keep hkp (List.mem_cons_of_mem _ hx),
     by rw [e 27 (by decide)]; exact h27, hjl, by rw [e 220 (by decide)]; exact h220,
-    by rw [e 225 (by decide)]; exact h225, buf_leaf hJ hc hA hm hwb hbuf, by rw [e 33 (by decide)]; exact hrow⟩,
+    by rw [e 225 (by decide)]; exact h225, buf_leaf hJ hc hA hm hwb hbuf, by rw [e 33 (by decide)]; exact hrow,
+    by rw [e 33 (by decide)]; exact hrr⟩,
     by rw [e 229 (by decide)]; exact h229, hprog, by rw [e 34 (by decide)]; exact h34,
     by rw [e 34 (by decide)]; exact hOp⟩
 
