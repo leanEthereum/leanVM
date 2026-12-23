@@ -16,6 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
+open ProverAsm.Statement.RawVec (ReserveSpecFor)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -488,6 +489,136 @@ theorem c117_step (hp : Placed code k) (hx : Ok x) (hset : MemsetSpec x.S) {g : 
   refine At2.walk hp hA w117 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _
     (c117_c138 hx hA hm hpc hc.1), fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   exact Eventually.bind (c117_c132 hx hset hA hm hc.1 hpc) fun st2 ⟨_, h⟩ ↦ c132_c138 hp hx h
+
+/-- The ranges of `c138`'s edge to the lane loop: the frame, the cell's length, the line. -/
+@[expose] def lim138 : List (Nat × Nat × Nat) := [(0, 16, 128), (8, 24, 32), (14, 0, 64)]
+
+/-- **The last new line to the lane loop** (`c138` to `c192`): the line zeroed, the length the
+lines the tile needs. -/
+theorem c138_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st') st := by
+  obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, l, len, hIn, hr, hlt, h46, h45⟩ := hA.p
+  obtain ⟨σ, hrt, hF, hot, hR⟩ := id hIn
+  let env := c138.envAt k g st.data
+  have h0 := hx.tlsT
+  have hb8 : env.regions[8]? = some (x.cell, 40) := by
+    show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
+  obtain ⟨-, hptr, -⟩ := cell_loads hb8 hF
+  obtain ⟨htr, hrw⟩ := val_loads (c := c138) hx rfl hVG hmo
+  have hcnw : NoWrap x.cell scratchCellBytes := hF.2.2.2.2.2.2.2.2.2
+  have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
+  have h8c := TS.chunk8 hx (g := g) (d := st.data) ⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩
+  have hcpos := hx.chunk_pos
+  have hn1 : 1 ≤ needOf x := by unfold needOf; omega
+  have hnl : 8 * needOf x < 2 ^ 64 := by unfold needOf; omega
+  have hgeom := hx.geom
+  have hrwl : x.c.rowWords < 2 ^ 64 := hx.capture.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have htrl : x.c.tileRows < 2 ^ 64 := hx.capture.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hv1 : (Sym.bin .add .W64 (.var 46) (.lit 1)).eval env = BitVec.ofNat 64 (needOf x) := by
+    show g 46 + BitVec.ofNat 64 1 = _
+    rw [h46, ← BitVec.ofNat_add, Nat.sub_add_cancel hn1]
+  have e18 : g 18 = gotAddr "memcpy" :=
+    (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
+  have e19 : g 19 = gotAddr "memset" :=
+    (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
+  refine At2.walk hp hA w138 ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
+  · refine fun _ ⟨_, hc, _⟩ ↦ (gt_false hc.1 ?_).elim
+    rw [shl3_eval hv1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl]
+    show (g 43).toNat ≤ _
+    rw [hVG.2.2.2.2.2.2.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.chunk_lt]
+    unfold needOf; omega
+  · exact fun _ ⟨_, hc, _⟩ ↦ (zero_cond hrw (Nat.lt_of_le_of_lt (Nat.zero_le _) hgeom.1) hrwl hc.1).elim
+  · exact fun _ ⟨_, hc, _⟩ ↦ (zero_cond htr hgeom.2.1 htrl hc.1).elim
+  intro st' ⟨hm, _, hpc⟩
+  refine .done _ ?_
+  have hok := w138_3
+  have hwi : writesWithin w138.S3 lim138 = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  have hk := hm.kept_ro hA.wf
+  have hW := hm.sameOutside_within hA.wf hwi
+  have hb14 : env.regions[14]? = some (l.1 + BitVec.ofNat 64 (64 * (needOf x - 1)), 64) := by
+    show some (g 45, 64) = _; rw [h45]
+  have hlb : (l.1 + BitVec.ofNat 64 (64 * (needOf x - 1))).toNat = l.1.toNat + 64 * (needOf x - 1) :=
+    toNat_add_ofNat _ _ (by omega)
+  have h14 : ∀ a, InLim env [(14, 0, 64)] a → InRange (lineBlock l).1 (lineBlock l).2 a := fun a h ↦ by
+    obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [hb14, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    dsimp only at h1 h2
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold lineBlock lineBytes; dsimp only; omega)]
+    unfold lineBlock lineBytes
+    dsimp only
+    omega
+  have hsplit : ∀ a, InLim env lim138 a →
+      InLim env [(0, 16, 128)] a ∨ InLim env [(8, 24, 32)] a ∨ InLim env [(14, 0, 64)] a := fun a h ↦ by
+    obtain ⟨q, hq, rest⟩ := h
+    simp only [lim138, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
+    · exact .inl ⟨_, List.mem_singleton_self _, rest⟩
+    · exact .inr (.inl ⟨_, List.mem_singleton_self _, rest⟩)
+    · exact .inr (.inr ⟨_, List.mem_singleton_self _, rest⟩)
+  have hWf : ∀ a, InLim env lim138 a → scratchRet x.m0 x.n a ∨
+      InRange (lineBlock l).1 (lineBlock l).2 a ∨ InRange x.cell scratchCellBytes a := fun a h ↦ by
+    rcases hsplit a h with h | h | h
+    · exact .inl (hx.frameLim (c := c138) rfl (g17_eq hA) (by decide) h).1
+    · exact .inr (.inr (cell_lim hb8 (by decide) h))
+    · exact .inr (.inl (h14 a h))
+  have hfoot : ∀ a, InLim env lim138 a → Foot x a := fun a h ↦ by
+    rcases hWf a h with h | h | h
+    · exact .inl h
+    · exact (hR.linesOut h0 h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr ⟨0, h0, .inl h⟩))
+  have hlen' : WordAt st'.data.dmem (x.cell + 24#64) 8 (needOf x) := by
+    have h := wordAt_of_write (hm.bytesAt_write hb8 (o := 24) (n := 8)
+      (v := .bin .add .W64 (.var 46) (.lit 1)) (by decide) fun i hi ↦
+        beq_iff_eq.mp (List.all_eq_true.mp w138_3_len i (List.mem_range.mpr hi)))
+    rw [hv1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h
+    exact h
+  have hF' : ScratchF st'.data.dmem x.cell l (2 ^ 64 - 1) (needOf x) :=
+    hF.setLen hk hW (fun i hi hi' hRw ↦ by
+      have hc : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
+      rcases hsplit _ hRw with h | h | h
+      · exact (hx.linesOff _ (.inl hc)).1 (hx.frameLim (c := c138) rfl (g17_eq hA) (by decide) h).1
+      · have := cell_lim_off hb8 hcnw hi h
+        omega
+      · have := (hR.1 0 h0).2.2 _ hc
+        rw [lines0_zero] at this
+        exact this.2 (h14 _ h)) hlen' hr
+  have hIn' := RtIn.frame' hx hIn hk hW hWf hF'
+  have e30 : gOf σ192 env 30 = g 30 := rfl
+  refine to192 hx hA rfl hVG hmo e18 e19 hm hpc hok (fun a h ↦ ?_)
+    ⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo.trans hx hW hfoot,
+      hm.df.trans hdf⟩ hIn' (by unfold needOf; omega) hptr
+  rcases h with h | h
+  · rw [show c138.dirty ++ [(0, 16, 128), (8, 24, 32), (14, 0, 64)] =
+        (c138.dirty ++ [(0, 16, 128), (8, 24, 32)]) ++ [(14, 0, 64)] from rfl,
+      inLim_append] at h
+    rcases h with h | h
+    · exact (covered_cov (ex := []) (fun _ _ ↦ rfl) w138_3_cov (H := fun _ ↦ False)
+        (H' := Hh x (gOf σ192 env)) (fun _ h ↦ h.elim) a (.inl h)).imp_right .inl
+    · exact (hR.linesOut h0 (h14 a h)).elim (fun h ↦ .inr (.inr h)) fun h ↦ .inr (.inl (.inr h))
+  · exact .inr (.inl h)
+
+/-- **From a tile's start to the lane loop**: `.L…_13` takes the borrow and grows the lines to the
+tile, through `do_reserve_and_handle` (which may stop) and `memset`. -/
+theorem c98_lane (hp : Placed code k) (hx : Ok x)
+    (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S) (hset : MemsetSpec x.S)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st') ∨ AtStop st') st := by
+  have from117 : ∀ {g' st'}, At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g' st' →
+      Eventually (step1 Host.exe)
+        (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st') ∨ AtStop st') st' :=
+    fun h ↦ Eventually.bind (c117_step hp hx hset h) fun _ ⟨_, h⟩ ↦
+      (c138_step hp hx h).mono fun _ h ↦ .inl h
+  refine c98_step hp hx hA (fun _ _ h ↦ .done _ (.inl ⟨_, h⟩)) (fun l len {_} hIn hs _ hm hpc ↦ ?_)
+    (fun l len {_} hIn hs hr hm hpc ↦ from117 (c98_c117 hx hA hIn hs hr hm hpc).choose_spec)
+  exact Eventually.bind (c98_c379 hx hres hA hIn hs hm hpc) fun _ h ↦ h.elim
+    (fun ⟨_, h⟩ ↦ Eventually.bind (c379_c117 hp hx h) fun _ ⟨_, h⟩ ↦ from117 h) fun h ↦ .done _ (.inr h)
 
 end
 
