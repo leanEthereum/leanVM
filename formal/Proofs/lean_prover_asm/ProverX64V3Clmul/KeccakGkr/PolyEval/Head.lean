@@ -219,10 +219,11 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
       rw [show S + 160 + 6592 = S + frameBytes + powersFrame by unfold frameBytes powersFrame; omega]
       exact P.rt
     exact RtPre.mono (RtPre.at_frame h0 hfr1 (fun _ h ↦ h.elim) (by rw [hrc]; rfl)) (by omega)
-  refine call_then hpc1 (hmal σ1) ⟨hpre, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_
   have hrdi : (reg c.data .rdi).toNat = 6144 * nOf m0 := by
     rw [show reg c.data .rdi = reg st.data .rsi from hm.regs .rdi _ hr_di, hrsi, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt h6144
+  refine call_then hpc1 (hmal σ1) ⟨hpre, by rw [hrdi]; omega, hdf1⟩
+    fun st2 hpc2 hrsp2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_
   rw [hrdi] at hal
   obtain ⟨hpost, hal2⟩ := hal
   have hfm : Frame rt σ1 σ2 (scratch c.data S) (fun _ ↦ False) c.data st2.data := Frame.of_post hpost

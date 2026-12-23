@@ -172,8 +172,18 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   have hk01 : Kept m0.dmem st1.data.dmem := hf.1
   have hvars : (A.envAt k g st.data).vars = g := rfl
   have hstk := hpre.rt.1
-  have hPc : RtPre rt S σc st1.data ∧ st1.data.df = false :=
-    ⟨RtPre.at_frame (j := frameBytes) hpre.rt hf hpre.dNotStack hrsp1, hdf1⟩
+  have hn : (reg st1.data .rdi).toNat = 24 * lenOf sh := by
+    show (st1.data.regs.get64 .rdi).toNat = _
+    rw [hrdi, BitVec.toNat_ofNat]
+    apply Nat.mod_eq_of_lt
+    have : 2 ^ sh.slotLog ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) hL
+    unfold lenOf
+    rw [show (2 : Nat) ^ 64 = 18446744073709551616 from rfl]
+    rw [show (2 : Nat) ^ 10 = 1024 from rfl] at this
+    omega
+  have hPc : RtPre rt S σc st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+    ⟨RtPre.at_frame (j := frameBytes) hpre.rt hf hpre.dNotStack hrsp1,
+      by rw [hn]; exact Nat.mul_pos (by decide) (Nat.mul_pos (by decide) (Nat.two_pow_pos _)), hdf1⟩
   refine Eventually.mono (At2.call hA hm hpc (hmal σc) hPc rfl hok
     (Rc := fun a ↦ σc.own a ∨ scratch st1.data S a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩
@@ -188,15 +198,6 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     exact h24
   have hg25 : gC σs [(.rax, 25)] [] (A.envAt k g st.data) st2.data 25 = reg st2.data .rax := by
     simp [gC]
-  have hn : (reg st1.data .rdi).toNat = 24 * lenOf sh := by
-    show (st1.data.regs.get64 .rdi).toNat = _
-    rw [hrdi, BitVec.toNat_ofNat]
-    apply Nat.mod_eq_of_lt
-    have : 2 ^ sh.slotLog ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) hL
-    unfold lenOf
-    rw [show (2 : Nat) ^ 64 = 18446744073709551616 from rfl]
-    rw [show (2 : Nat) ^ 10 = 1024 from rfl] at this
-    omega
   rw [hn] at hal
   have heqb := (hbl _ List.mem_cons_self)
   have hv2 : ∀ x < nOf sh c, EAt st2.data.dmem (g 22 + BitVec.ofNat 64 (24 * x))
