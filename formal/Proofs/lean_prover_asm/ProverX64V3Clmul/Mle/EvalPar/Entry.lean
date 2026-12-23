@@ -194,7 +194,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff 
     · have hmem : (scratchCell (sc.tbs i) sc.off, scratchCellBytes) ∈ sc.regions T :=
         List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩
       rcases h with hs | hr
-      · exact not_scratchRet_of_offStack hstk (hss _ hmem) hq (hscr q hs)
+      · exact Fragment.not_scratchRet_of_offStack hstk (hss _ hmem) hq (hscr q hs)
       · exact hsp q ⟨_, hmem, hq⟩ (hrdiIn q hr)
   -- `IN_TASK`'s byte is apart from the result and off the stack.
   have hitR := hrg.1 (sc.tbs 0 + dtpoff, 1) (by simp)
@@ -205,7 +205,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff 
     have hq : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff + BitVec.ofNat 64 i) :=
       inRange_of_lt hi
     rcases h with hs | hr
-    · exact not_scratchRet_of_offStack hstk hitR.1 hq (hscr _ hs)
+    · exact Fragment.not_scratchRet_of_offStack hstk hitR.1 hq (hscr _ hs)
     · exact ProverAsm.Runtime.not_both_of_apart hap hrdiR.1.1 hitR.1.1 hr hq
   refine ⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr hsv.2 hag rfl fun q h ↦ .inl h, hsv, hdf,
     fun q hq ↦ hso q fun h ↦ hq ?_⟩, hit, ?_⟩
@@ -260,7 +260,7 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
   have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrnw : NoWrap (reg m .rdi) 24 := hrdiR.1.1
   have hap : Apart (fb m) 312 (reg m .rdi) 24 := EqTabSer.apart_of_out (by decide) (by decide) hfnw
-    fun j hj hin ↦ not_scratchRet_of_offStack hst hrdiR.1 (inRange_of_lt hj) (hfsR _ hin)
+    fun j hj hin ↦ Fragment.not_scratchRet_of_offStack hst hrdiR.1 (inRange_of_lt hj) (hfsR _ hin)
   set env : Env := Env.ofMachine m [(fb m, 312), (reg m .rdi, 24)] (fun _ ↦ 0)
     (Host.addrOf (k + 46)).toBitVec with henv
   have hwf : env.WF := Env.wf_of ⟨⟨hfmap, hfnw⟩, ⟨hmap, hrnw⟩, trivial⟩ (List.pairwise_pair.mpr hap)

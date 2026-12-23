@@ -104,7 +104,7 @@ theorem MleEvalParPost.of_jump {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
     MleEvalParPost rt S σ T pool wp cell dtpoff sc table point m m'' := by
   obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, hsa, hss, -⟩ := h
   have hoff : ∀ {a : BitVec 64} {n : Nat}, OffStack m S a n → ∀ p, InRange a n p → ¬ scratch m S p :=
-    fun ho p hp hs ↦ not_scratchRet_of_offStack hrt.1 ho hp (scratchRet_of_scratch hs)
+    fun ho p hp hs ↦ Fragment.not_scratchRet_of_offStack hrt.1 ho hp (scratchRet_of_scratch hs)
   obtain ⟨σ', hdp, hit, hval⟩ := hpost
   rw [hrdi] at hdp hval
   refine ⟨σ', DispatchPost.of_stack hrt.1 (fun p hp ↦ hrt.2.2.2.1 p (scratchRet_of_scratch hp))
