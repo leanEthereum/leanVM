@@ -392,6 +392,14 @@ def TableVars (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
   ∀ t < 6, ∀ i < tableWidths.getD t 0, ∀ p, L.placements.getD (globalColumnBases.getD t 0 + i) none = some p →
     p.variableCount = L.taus.toList.getD t 0
 
+/-- **`split_stack` carves the stack**: along the placed columns sorted by index (`placedOrder`) each placement's
+index is the slots placed before it and its `2^variables` slots fit in the committed length (`carve` succeeds), so
+`split_stack`'s `assert_eq!(p.index, placed)` and `split_at_mut` do not panic. -/
+def CarveOk (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  ∃ qLen r, ProverAsm.Model.Witness.Columns.committedLen L.shape.mu L.shape.nLanes = some qLen ∧
+    ProverAsm.Model.Witness.Columns.carve qLen (ProverAsm.Model.Witness.Columns.placedOrder L.placements)
+      (Array.replicate L.placements.length ProverAsm.Model.Witness.Columns.Win.empty) 0 = some r
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -426,7 +434,8 @@ hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keep
 writes no input lane, as `tableFill` says; and the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
 length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
 `2^taus[KECCAK]`, `2^variables`); and each table's placed columns are over its height (`TableVars`), so that each
-window a table's fill gets is empty or of the table's height. -/
+window a table's fill gets is empty or of the table's height; and `split_stack` carves the stack along the placed
+columns sorted by index (`CarveOk`), so that its assertions hold. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -464,7 +473,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
-    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

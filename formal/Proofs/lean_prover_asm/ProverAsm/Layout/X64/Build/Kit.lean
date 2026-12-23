@@ -146,7 +146,12 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
 /-- Each table's placed columns are over its height (`TableVars`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.tableVars
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : TableVars a.layout :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `split_stack` carves the stack (`CarveOk`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.carveOk
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CarveOk a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
