@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Elf.X64.Sym.Bytes
 
 /-!
 # The hole stays unmapped
@@ -54,12 +55,12 @@ theorem _root_.NativeRustcX64.StackOk.isSome_of_scratch {m : MachineData} {S S' 
     (h : StackOk m S) (hle : S' ≤ S) {p : BitVec 64} (hp : scratch m S' p) : (m.dmem.get? p).isSome := by
   obtain ⟨h1, -, h3⟩ := h
   refine h3.isSome_of_inRange ?_
-  unfold scratch InRange at hp ⊢
+  unfold scratch at hp
+  unfold InRange at hp ⊢
   have e : p - (rspOf m - BitVec.ofNat 64 S) =
       (p - (rspOf m - BitVec.ofNat 64 S')) + BitVec.ofNat 64 (S - S') := by
     bv_omega
-  rw [e, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (rspOf m).isLt; omega),
-    Nat.mod_eq_of_lt (by have := (rspOf m).isLt; omega)]
+  rw [e, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
 /-- **The hole stays unmapped across a runtime call** that leaves it alone (`HoleKept`). -/
