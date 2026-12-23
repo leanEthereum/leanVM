@@ -65,6 +65,7 @@ structure AtC247 [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   pLines : ∀ i < X.T, ∀ q, InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q →
     ¬ InRange p (192 * wOf (reg m0 .r8).toNat) q
   bufLive : (buf, 24 * rOf (reg m0 .r8).toNat) ∈ σc.live
+  pBuf : (p, 192 * wOf (reg m0 .r8).toNat) ≠ (buf, 24 * rOf (reg m0 .r8).toNat)
   bufBorn : ∀ i < 24 * rOf (reg m0 .r8).toNat, Gf σ X L0 m0 (buf + BitVec.ofNat 64 i)
   bufLines : ∀ i < X.T, ∀ q, InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q →
     ¬ InRange buf (24 * rOf (reg m0 .r8).toNat) q
@@ -704,6 +705,16 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     pBorn := H.pBorn
     pLines := H.pLines
     bufLive := hbLive
+    pBuf := fun e ↦ by
+      have hpw : (p, 192 * wOf n) ∈ σc.live := H.pLive
+      have hdj : (σm.live).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hlaM.2.1
+      rw [hl3] at hdj
+      have := (List.pairwise_cons.mp hdj).1 _ hpw
+      rw [← e] at this
+      unfold Apart at this
+      simp only at this
+      have : 0 < wOf (reg m0 .r8).toNat := hWpos
+      omega
     bufBorn := hbufGf
     bufLines := hlineBuf
     rows := fun x hx ↦ by

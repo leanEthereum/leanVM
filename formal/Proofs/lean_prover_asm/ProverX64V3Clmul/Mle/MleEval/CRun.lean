@@ -205,6 +205,69 @@ theorem weightsAt_congr {d d' : DataMem} {wp : BitVec 64} {W8 : Nat}
     rw [hw]
   congr 1 <;> funext q <;> exact hr _ (by have := q.isLt; omega)
 
+/-- **A byte given to the run is none of the dispatch's fixed bytes.** -/
+theorem CRun.gf_not_fixed (C : CRun rt S σ X L0 m0 σc Lc m) (hd : DispAt X σ L0 m0.dmem) {q : BitVec 64}
+    (hg : Gf σ X L0 m0 q) : ¬ X.Fixed m.dmem q := fun hf ↦ by
+  have hf0 : X.Fixed m0.dmem q := (Disp.fixed_congr C.arr q).mp hf
+  have hsh : X.Shared L0 m0.dmem q := Disp.shared_iff.mpr (.inl hf0)
+  rcases hg with ⟨i, hi, hl⟩ | hg | hg
+  · exact hd.linesApart i hi q hl hf0
+  · exact (hd.own q hsh).1 hg
+  · exact KeccakGkr.not_isNone_of_isSome (hd.mapped q hsh) hg
+
+/-- **A byte given to the run is none of the dispatch's shared bytes** but the new lines. -/
+theorem CRun.gf_not_shared (C : CRun rt S σ X L0 m0 σc Lc m) (hd : DispAt X σ L0 m0.dmem) {q : BitVec 64}
+    (hg : Gf σ X L0 m0 q) (hl : ∀ i < X.T, ¬ InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q) :
+    ¬ X.Shared Lc m.dmem q := fun hs ↦ by
+  rcases Disp.shared_iff.mp hs with hf | ⟨i, hi, h⟩
+  · exact C.gf_not_fixed hd hg hf
+  · exact hl i hi h
+
+/-- **A byte of an area of the entry is none of the dispatch's shared bytes** during the run. -/
+theorem CRun.area_not_shared (C : CRun rt S σ X L0 m0 σc Lc m) {a : BitVec 64} {n : Nat}
+    (hA : FillTab.Area S σ X L0 m0 a n) {i : Nat} (hi : i < n) : ¬ X.Shared Lc m.dmem (a + BitVec.ofNat 64 i) :=
+  fun hs ↦ by
+    obtain ⟨ho, hs0⟩ := hA.2.2.2.2 i hi
+    rcases Disp.shared_iff.mp hs with hf | ⟨j, hj, h⟩
+    · exact hs0 (Disp.shared_iff.mpr (.inl ((Disp.fixed_congr C.arr _).mp hf)))
+    · rcases C.newLines j hj _ h with h | h | ⟨l, hl, h⟩
+      · exact ho h
+      · exact KeccakGkr.not_isNone_of_isSome (hA.1 i hi) h
+      · exact hs0 (.inl (.inr (.inr ⟨l, hl, h⟩)))
+
+/-- **A byte of an area of the entry is not given to the run.** -/
+theorem area_not_gf {a : BitVec 64} {n : Nat} (hA : FillTab.Area S σ X L0 m0 a n) {i : Nat} (hi : i < n) :
+    ¬ Gf σ X L0 m0 (a + BitVec.ofNat 64 i) := fun hg ↦ by
+  rcases hg with hg | hg | hg
+  · exact (hA.2.2.2.2 i hi).2 (.inl (.inr (.inr hg)))
+  · exact (hA.2.2.2.2 i hi).1 hg
+  · exact KeccakGkr.not_isNone_of_isSome (hA.1 i hi) hg
+
+/-- **A block live at the entry, of a byte and no old line, does not start at a byte given to the run**:
+live blocks are apart, the old lines live. -/
+theorem live_not_gf (hrt : RtPre rt S σ m0) (hd : DispAt X σ L0 m0.dmem) {b : BitVec 64 × Nat}
+    (hb : b ∈ σ.live) (hpos : 0 < b.2) (hl : ∀ i < X.T, b ≠ lineBlock (L0 i)) :
+    ¬ Gf σ X L0 m0 b.1 := fun hg ↦ by
+  have hla := hrt.2.2.1
+  have hb0 : InRange b.1 b.2 b.1 := by
+    have := FillTab.inRange_add_of_lt (a := b.1) hpos
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  rcases hg with ⟨i, hi, h⟩ | hg | hg
+  · have hpi : 0 < (L0 i).2 := by
+      unfold InRange lineBlock lineBytes at h; simp only at h
+      rcases Nat.eq_zero_or_pos (L0 i).2 with h0 | h0
+      · rw [h0] at h; omega
+      · exact h0
+    have hli := (hd.tls i hi).2.1 hpi
+    exact not_both_of_apart (pairwise_of_mem (fun _ _ h ↦ by unfold Apart at *; omega) hla.2.1 hb hli (hl i hi))
+      (hla.2.2 _ hb).2.1 (hla.2.2 _ hli).2.1 hb0 h
+  · have := hla.1 b hb 0 hpos
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact this hg
+  · have := (hla.2.2 b hb).1 0 hpos
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact KeccakGkr.not_isNone_of_isSome this hg
+
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
 theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Nat}
