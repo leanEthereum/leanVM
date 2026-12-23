@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clmul.Facts
 public import ProverAsm.Bus.X64.LayoutTables.Clmul.Rev
+public import ProverAsm.Bus.X64.LayoutTables.Clmul.Fuse
 public import Elf.X64.Sym.LinSpec
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -72,7 +73,6 @@ theorem entry_step (hp : Placed code k) (hpre : ClmulPre S m0) (hS : 48 ≤ S) :
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
-  have hlow := Lin.eval_eq_of_check low_check env
   have hrev := eval_revL (env := env) (.var 4) (.var 5)
   refine .done _ ⟨_, hA.next (B := rev) hm hpc (σ := σRev) (p := 14) (lim := [(0, 0, 48)]) rev_edge
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
@@ -85,7 +85,7 @@ theorem entry_step (hp : Placed code k) (hpre : ClmulPre S m0) (hS : 48 ≤ S) :
     exact (hm.sameOutside_within (entry_wf hpre hS) (lim := [(0, 0, 48)]) (by decide +kernel)).mono
       fun a h => frame_scratch hpre hS h0 h
   show (rdiT.eval env &&& 0x8888888888888888#64 ||| r13T.eval env) = _
-  refine (Eq.trans ?_ hlow).trans (Lin.eval_clmulLowS env _ _)
+  refine Eq.trans ?_ (low_of_check (env := env) low_check)
   show _ = BinOp.apply .or .W64 (BinOp.apply .and .W64 (rdiT.eval env) (BitVec.ofNat 64 m3)) (r13T.eval env)
   rw [Lin.or_apply, Lin.and_apply]
   rfl
