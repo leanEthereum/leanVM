@@ -465,7 +465,7 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
     ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-      Nat.one_pos⟩, tlsScratchB, by decide⟩
+      Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
