@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Whir.X64
 public import ProverAsm.Witness.Commit
+public import ProverAsm.Heavy
 
 /-!
 # The opening's entry hypotheses hold together
@@ -60,12 +61,14 @@ def vtW : List (Label × Label) :=
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `grind`'s closure vtable at `0x6100`,
 `GLOBAL_PANIC_COUNT` at `0x6200`, `IN_TASK`'s `tls_index` at `0x6300` (`tlsW`), the vtables `vtW` from `0xE0000`,
-`64` bytes apart, table `i` at `tableAddr i`, the others (`IN_TASK`'s `@DTPOFF` among them) at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `0x6500 + 8 j`, holding `0`. -/
+`64` bytes apart, table `i` at `tableAddr i`, `WORKER_ID`'s `@DTPOFF` at `-0x400` (the block `tbW`, `0x6400`,
+plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` among them) at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `0x6500 + 8 j`, holding `0`. -/
 instance labelsW : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x6500 + 8 * gotLabels.idxOf l) else if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
     else if l = Statement.TranscriptTier.grindVtableLabel then 0x6100
     else if l = Statement.TranscriptTier.panicCountLabel then 0x6200
     else if l = inTaskTlsIndexLabel then 0x6300
+    else if l = workerIdDtpoffLabel then -0x400
     else if l ∈ vtW.map (·.1) then Int64.ofNat (0xE0000 + 0x40 * (vtW.map (·.1)).idxOf l)
     else if l ∈ tableLabels then Int64.ofNat (0x7000 + 0x100 * tableLabels.idxOf l) else 0
 
@@ -436,7 +439,7 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     (fun _ h ↦ h) addr_topology addr_pool
     (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
     (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
-    (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch⟩
+    (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide⟩
   · rw [addr_topology]
     exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -1080,6 +1083,8 @@ theorem foldRows_pre_two : FoldRowsPre rt S0 σ0 [0, 0] 1 0 mFR2 := by
     mapped_of (hold 17 (by decide) 2 (by decide)) 24 (by decide),
     ⟨noWrap_of (by decide), holdsAt_prefix (hold 17 (by decide) 0 (by decide)) (by decide)⟩, rfl, rfl, by decide,
     by decide, hold 9 (by decide) 3 (by decide), regions_of mFR2 S0 _ (by decide) (by decide) (by decide)⟩
+
+#guard_axioms poolReady
 
 end ProverAsm.Witness.WhirPre
 

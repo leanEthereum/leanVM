@@ -256,7 +256,7 @@ theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : 
   · exact hdr (.inr (.inr (.inr (.inr hs))))
   · have hsc : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
-    exact ⟨(hready.2.2.2 i hi).2.2.2 q h, fun hs => hF.stackScratch hstk hs hsc, hsp q hsc⟩
+    exact ⟨(hready.2.2.2.1 i hi).2.2.2 q h, fun hs => hF.stackScratch hstk hs hsc, hsp q hsc⟩
 
 /-- **A block handed out along the fragment is off a callee's footprint**: live at `σ` (whose live blocks are
 apart from its memory), and not the callee's stack, which was data memory and none of the runtime's at the
