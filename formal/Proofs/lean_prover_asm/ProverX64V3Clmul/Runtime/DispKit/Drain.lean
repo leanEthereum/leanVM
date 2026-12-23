@@ -45,6 +45,22 @@ def dataOk (K : DispSite) : Bool := decide (16 ≤ K.data ∧ K.data + 8 ≤ (K.
 
 end
 
+/-- The site's `callRegs` are among the registers `krW` keeps. -/
+public theorem callRegsOk_krW {K : DispSite} {rs : List (Reg64 × Sym)} {kr : List Reg64}
+    {cR : Reg64} {cSet : Bool} (h : callRegsOk K rs kr = true) :
+    callRegsOk K rs (krW kr cR cSet) = true := by
+  unfold callRegsOk at h ⊢
+  refine List.all_eq_true.mpr fun r hr ↦ ?_
+  have h1 := List.all_eq_true.mp h r hr
+  simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at h1 ⊢
+  refine ⟨?_, h1.2⟩
+  obtain ⟨x, hx, hxr⟩ := h1.1
+  refine ⟨x, ?_, hxr⟩
+  unfold krW
+  split
+  · exact List.mem_cons_of_mem _ hx
+  · exact hx
+
 public section
 
 variable [Host] {c : DispCtx} {K : DispSite} {lines : Nat → BitVec 64 × Nat}
