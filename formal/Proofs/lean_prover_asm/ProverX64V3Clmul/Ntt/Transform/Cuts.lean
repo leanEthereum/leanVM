@@ -193,10 +193,46 @@ def c427 : Cut2 :=
 def c430 : Cut2 :=
   baseT (.var 32) 430 [(.rbp, .var 25), (.r12, .var 2), (.r14, .var 32)] planW
 
+/-- The source's words from `16` (the message's address and length), their address at `312(%rsp)`
+(436), which the gathered passes read (525, 558). -/
+def msgW : List Write := [⟨0, 320, 8, .ptr 3 16⟩]
+
 /-- **After the gathered passes' `__tls_get_addr`** (directive `439`, the passes' dispatch): RAX the
 thread's block of thread-local storage (ghost `30`). -/
 def c439 : Cut2 :=
-  baseT (.var 32) 439 [(.rax, .var 30), (.rbp, .var 21), (.r12, .var 2), (.r14, .var 32)] planW
+  baseT (.var 32) 439 [(.rax, .var 30), (.rbp, .var 21), (.r12, .var 2), (.r14, .var 32)] (planW ++ msgW)
+
+/-- **`.L…_80`** (directive `461`), a gathered pass's head: RBP `log_d`, R9 the pass's first layer
+(ghost `80`), R12 the passes' end (`56(%rsp)`), `IN_TASK`'s address at `(%rsp)` (ghost `81`), the
+source's tag the ghost `82` (`0` once the first pass took it, 469); `208(%rsp)` 16-aligned (the
+passes' aligned stores and loads there, 526 and 564). -/
+def c461 : Cut2 :=
+  { baseT (.var 82) 461 [(.rbp, .var 21), (.r9, .var 80), (.r12, .var 26)]
+      (planW ++ msgW ++ [⟨0, 8, 8, .var 81⟩]) with
+    bounds := [alignFactAt 0 216 16] }
+
+/-- The frame words a gathered pass writes before its dispatch (555 to 601), region `0`'s offsets: the
+window's words' address (`80(%rsp)`), the passes' `136(%rsp)`, the job's environment (`208(%rsp)` to
+`232(%rsp)`), the pass (`GatheredPass::new`'s fields, `320(%rsp)` to `504(%rsp)`). -/
+def passOffs : List Nat := [88, 144, 216, 224, 232, 240] ++ (List.range 24).map (328 + 8 * ·)
+
+/-- `passOffs`'s words, the ghosts `100` on; the word at `8(%rsp)` (ghost `130`, the dispatch's panic
+flag's slot after) and the pass's stream byte at `512(%rsp)` (ghost `131`). -/
+def passW : List Write :=
+  (passOffs.mapIdx fun i o ↦ ⟨0, o, 8, .var (100 + i)⟩) ++ [⟨0, 16, 8, .var 130⟩, ⟨0, 520, 1, .var 131⟩]
+
+/-- **A gathered pass's dispatch's head** (directive `602`): R12 the pass's layers (ghost `83`), R13
+`0`, R14 the tasks before the batch's shift (ghost `84`), RBX (its low byte the batch's test, 593,
+ghost `85`), R15 the batch (`8` for a `Lanes` pass, its tag at `320(%rsp)` `3`, else `1`, ghost
+`86`); the source's tag `0` (469). -/
+def c602 : Cut2 :=
+  baseT (.lit 0) 602 [(.r12, .var 83), (.r13, .lit 0), (.r14, .var 84), (.rbx, .var 85), (.r15, .var 86)]
+    (planW ++ msgW ++ [⟨0, 8, 8, .var 81⟩, ⟨0, 104, 8, .var 80⟩] ++ passW)
+
+/-- **A gathered pass's dispatch's end** (directive `457`, `IN_TASK` cleared): R9 the next pass's first
+layer, the pass's first layer (`96(%rsp)`, ghost `80`) plus its layers (ghost `83`). -/
+def c457 : Cut2 :=
+  baseT (.lit 0) 457 [(.r9, .bin .add .W64 (.var 80) (.var 83))] (planW ++ msgW ++ [⟨0, 8, 8, .var 81⟩])
 
 /-- **The gathered passes' end** (`.L…_136`, directive `816`): the source's tag the ghost `33`. -/
 def c816 : Cut2 :=
