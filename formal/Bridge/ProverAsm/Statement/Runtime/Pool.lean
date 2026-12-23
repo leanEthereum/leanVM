@@ -176,12 +176,17 @@ from both) does not change it. -/
 def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ d d', (∀ p, (J p ∨ ∃ b ∈ H d, InRange b.1 b.2 p) → d.get? p = d'.get? p) → H d = H d'
 
-/-- The job's heap at a call from `m` whose stack has `S` bytes: `JobHeap`, and no byte of its
-blocks is on the stack or the return address. -/
+/-- The job's heap's blocks are off the stack of a call from `m` whose stack has `S` bytes: no byte of
+them is on the stack or the return address. -/
+abbrev HeapOffStack (S : Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  ∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ scratchRet m S p
+
+/-- The job's heap at a call from `m` whose stack has `S` bytes: `JobHeap`, and its blocks off the
+stack (`HeapOffStack`). -/
 def HeapPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
-  JobHeap σ T tbs off lines H m.dmem ∧ ∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ scratchRet m S p
+  JobHeap σ T tbs off lines H m.dmem ∧ HeapOffStack S H m
 
 /-- `RtStep` to some `σ'` and `lines'`. -/
 def DrainRt [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)

@@ -740,6 +740,7 @@ flag clear and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the o
 live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as `ClaimPre`,
 `OffRt` and `JobHeap` give the trampoline); and the memory the runtime could hand out (`RtMem` with no scratch
 lines: the runtime's or unmapped) among the bytes `Fresh` where the model places the blocks a call allocates;
+and the heap's blocks off its stack (`HeapOffStack`, as `HeapPre` gives the trampoline);
 it either reaches a stop entry (a failed allocation's `handle_error`) or returns to the
 runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and owns only what
 `σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to
@@ -763,7 +764,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
       OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
       GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-      ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p)
+      (∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p) ∧ HeapOffStack S H m)
     (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
         SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
@@ -793,7 +794,7 @@ def SinkCallAt [Kraken.Labels] (rt : Runtime) (S : Nat) (sink : Sink) (J : BitVe
     (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
     OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
     GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-    ∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)
+    (∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)) ∧ HeapOffStack S H m
 
 /-- The byte `q` is the job's: one of its bytes `J` or a byte of a block of its heap `H` read from `d`. -/
 def JobByte (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) (q : BitVec 64) :
@@ -824,7 +825,8 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   functions with machine proofs it calls among it; `memcpy`, `memset`, `calloc` and `Once::call` one
   step each, within their contracts' regions), and the call's stack and rows unchanged by the others
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
-  or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`);
+  or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`),
+  every block the heap gained off the call's stack and rows;
 - `wrIn`: the call writes only the job's bytes, its stack, and the runtime's or unmapped memory;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
   model state, a byte of the job's one may write the other may neither read nor write, but for the
@@ -883,7 +885,9 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
       ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ H M', b ∈ σ₁.live) ∧
         (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m0 S q ∨
           InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H st.data.dmem q)) ∧
-        RtFresh j σ₁ M') →
+        RtFresh j σ₁ M' ∧
+        ∀ b ∈ H M', b ∈ H st.data.dmem ∨ ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m0 S q ∨
+          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q)) →
     At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   done : ∀ c i σ m0 st s, At c i σ m0 (segs c i).length st s →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧
