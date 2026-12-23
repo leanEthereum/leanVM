@@ -38,7 +38,7 @@ theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz 
 /-- **The fill's run**, under `__tls_get_addr`'s contract and the dispatch's: a stop or the return with
 `TableFillPost`. -/
 theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c Sr) :
+    (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c (TP c Sr)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
@@ -61,7 +61,7 @@ end
 bytes of stack and its dispatch's (`FillDisp`). -/
 theorem set_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hSr : Sr + O.fsz ≤ S) {cell tb : BitVec 64}
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set → FillDisp k O cT cD c Sr)
+    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set → FillDisp k O cT cD c (TP c Sr))
     (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) :
     SpecOrStop (Kraken.label! setVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc .set a)
       (TableFillPost rt S σ T pool wp cell tb sc .set a) := by

@@ -33,13 +33,24 @@ variable [Kraken.Labels]
 
 /-- **What a fill's job leaves**, from the call `m` (the runtime at `σ`, the scratches holding `lines`) to its
 return `m'` (`σ'`): each window of the height its column; `TABLES` in place, its buffers live; `TABLES` not built at
-the call, its buffers of the memory the runtime could hand out there. -/
+the call, its buffers of the memory the runtime could hand out there; `TABLES` built at the call, the same buffers at the
+return. -/
 def FillVal (kind : TableKind) (a : FillArgs) (T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (σ' : RtState) (_ : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ i (h : i < a.windows.length), a.windows[i].2 ≠ 0 →
       KsAt m'.dmem a.windows[i].1 ((kind.fill (a.ctx kind) a.out).getD i #[]).toList) ∧
     GPowTablesMem (· ∈ σ'.live) m'.dmem ∧
-    (¬ TablesBuilt m.dmem → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2, RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i))
+    (¬ TablesBuilt m.dmem → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2, RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i)) ∧
+    (TablesBuilt m.dmem → gPowBlocks m'.dmem = gPowBlocks m.dmem)
+
+/-- **What a fill's job leaves, with the blocks it keeps**: `FillVal`, and each block live at the return that was not
+live at the call or was a scratch line then is a buffer of `TABLES` or a scratch line at the return (the statement's
+`NewLiveIn σ σ' T lines lines' (gPowBlocks m'.dmem)`, inline until the join: JOIN: NewLiveIn (a-absorbsegs)). -/
+def FillValN (kind : TableKind) (a : FillArgs) (T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  FillVal kind a T σ lines σ' lines' m m' ∧
+    ∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
+      b ∈ gPowBlocks m'.dmem ∨ ∃ i < T, b = lineBlock (lines' i)
 
 /-- **`drain`'s premises on a fill's job** at its entry `m`, `S` bytes of stack for the claims: the job's invariant
 from `m` (its `Fresh` the memory the runtime could hand out at `m`); the job's heap in place and off `drain`'s stack;
@@ -199,7 +210,8 @@ theorem fill_core {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
       refine e1 q (fun h ↦ (hX q h).2.2 hrq) (.inr ⟨b, (hjh b hb2).1,
         not_live_or_line_of_rtMem hrt.2.1 htls hfr, fun i hi he ↦ ?_, hin⟩)
       exact (hjh b hb2).2 q hin |>.2.2 i hi (.inr (he ▸ hin))
-  refine ⟨fun q hq ↦ ?_, ?_, ?_, ?_⟩
+  refine ⟨fun q hq ↦ ?_, ?_, ?_, ?_, fun hb ↦ hbs.trans (gPowBlocks_agree fun p hp ↦
+    hrelD.2.2.1 hb p fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩)⟩
   · have hw : ¬ InRegions (fillColRegions kind a) q := fun h ↦ hq (.inr (.inl (hBf q (.inl h))))
     rw [e1 q (fun h ↦ hq (.inl h)) (.inl fun h ↦ hq (.inr (.inr h)))]
     rcases hs with rfl | ⟨r1, -, -⟩
@@ -267,7 +279,7 @@ theorem fill_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hdrain : Dra
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))), hval⟩
 
-/-- **The trampoline on a fill's job's one claim**, in the kit's `DispPost` shape with `FillVal`. -/
+/-- **The trampoline on a fill's job's one claim**, in the kit's `DispPost` shape with `FillValN`. -/
 theorem fill_tramp {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hjob : FillJobSpec rt S off cell)
     {v : TableVtable} (hk : (v, kind) ∈ tableKinds) {T : Nat} {tbs : Nat → BitVec 64} {vt : BitVec 64} {w0 n : Nat}
     {Bf : BitVec 64 → Prop} {σ : RtState} {lines : Nat → BitVec 64 × Nat} :
@@ -275,14 +287,14 @@ theorem fill_tramp {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hjob : FillJ
       (fun m ↦ reg m .rdi = y.data ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 n ∧ 0 < n ∧ StackOk m S ∧
         (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ ProverAsm.Runtime.WordAt m.dmem cell 8 w0 ∧ w0 < T ∧
         FillTrampPre rt S T tbs off kind y a Bf n σ lines m)
-      (DispPost S (fun _ ↦ False) Bf rt σ T tbs off lines (FillVal kind a T)) := by
+      (DispPost S (fun _ ↦ False) Bf rt σ T tbs off lines (FillValN kind a T)) := by
   intro m ⟨hdi, hsi, hdx, hn, hsk, hal, hdf, hcw, hw0, htasks, hnl, hinv, hheap, hrt, htls, hoff, hnj, hT56, hBf⟩
   let cl : Claim := ⟨0, n, w0⟩
   have hc : ClaimOf T (fillJob kind y.data vt a.height).tasks cl := ⟨hn, show n ≤ (a.height + runRows - 1) / runRows by omega, hw0⟩
   refine (hjob v kind hk T tbs y vt a (RtMem σ T lines m.dmem) m.dmem (fun _ _ ↦ True) cl hc σ lines m
     ⟨⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl], hsk, hal, hnj, hcw, hinv,
       trivial, hdf⟩, hheap, hrt, htls, hoff⟩).mono ?_
-  rintro st (⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf'⟩, hst, hjh, -, -⟩ | hstop)
+  rintro st (⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf'⟩, hst, hjh, hkeep, -⟩ | hstop)
   swap
   · exact .inr hstop
   have ht : Tiles T 0 ((a.height + runRows - 1) / runRows) [cl] :=
@@ -299,8 +311,22 @@ theorem fill_tramp {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hjob : FillJ
     rcases h with h | h | h
     · exact .inl h
     · exact .inr (.inr (.inl h))
-    · exact .inr (.inr (.inr h))), hval⟩
+    · exact .inr (.inr (.inr h))), hval, hkeep⟩
+
 end
+
+/-- **`drain` on a fill's job, with the blocks it keeps**: `fill_drain`'s contract with `FillValN` in place of
+`FillVal`. `fill_drain` proves all of it but the kept blocks' clause (`NewLiveIn` of the job's heap), which the pool's
+contract for linearizable jobs gives once its post lifts the claims' `NewLiveIn` (lane B, a-absorbsegs: `drain`'s
+`DrainPostAnyOrder` with `NewLiveIn σ σ' T lines lines' (H m'.dmem)`). -/
+def FillDrainSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ (T : Nat) (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs)
+    (w0 : Nat) (Bf : BitVec 64 → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
+    SpecOrStop (Kraken.label! drainLabel)
+      (fun m ↦ DrainPre S T (fillJob kind y.data vt a.height) cell 0 w0 m ∧
+        FillDrainPre rt S T tbs off cell kind y a Bf σ lines m)
+      (fun m m' ↦ DispPost (S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) Bf rt σ T tbs
+        off lines (FillValN kind a T) m m')
 
 end
 
