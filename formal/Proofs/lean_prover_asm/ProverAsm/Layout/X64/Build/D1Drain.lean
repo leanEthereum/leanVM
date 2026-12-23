@@ -89,7 +89,7 @@ theorem RunW.tls (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   refine ⟨hsa.of_sameOutside hk (R := fun q => d.dmem.get? q ≠ m0.dmem.get? q) (fun q hq => not_not.mp hq)
       fun j hj hm hR => hR (hcell _ (inR _ hj) hm),
     fun h0 => ?_, hdisj, fun q hq => ⟨fun ho => ?_, (hnown q hq).2⟩⟩
-  · exact hr.2.1 _ (hlive h0)
+  · exact hr.2.1.1 _ (hlive h0)
   rcases hr.1.2.2.2.1 q ho with ho | hu
   · exact (hnown q hq).1 ho
   · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -242,7 +242,7 @@ theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       rw [← e] at hs
       cases hs
     · exact kept_offLines h hq hl hin
-  refine ⟨⟨hst.1.1, hst.1.2.1, hst.1.2.2, fun p ho => ?_, fun b hb hn => ?_⟩, fun b hb => ?_,
+  refine ⟨⟨hst.1.1, hst.1.2.1, hst.1.2.2, fun p ho => ?_, fun b hb hn => ?_⟩, ⟨fun b hb => ?_, fun b hb hn q hq => ?_⟩,
     fun q hq hnp hs => (hkb q hq hnp hs).trans (hr.2.2 q hq hnp hs)⟩
   · rcases hst.2.2.2.2.1 p ho with ho' | hn | ⟨i, hi, hp⟩
     · exact hr.1.2.2.2.1 p ho'
@@ -256,7 +256,13 @@ theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       have := (hst.2.1 i hi).2.1 (by rw [hlines i hi]; simp only [lineBlock, lineBytes] at hpos; omega)
       rw [hlines i hi] at this
       exact this
-    · exact hst.2.2.2.1 b (hr.2.1 b hb) fun i hi he => hlb ⟨i, hi, he⟩
+    · exact hst.2.2.2.1 b (hr.2.1.1 b hb) fun i hi he => hlb ⟨i, hi, he⟩
+  · by_cases hb1 : b ∈ σ.live
+    · exact hr.2.1.2 b hb1 hn q hq
+    · rcases hst.2.2.2.2.2 b hb hb1 q hq with ho | hu | hl
+      · exact (hr.1.2.2.2.1 q ho).elim .inl fun hu => .inr (.inl hu)
+      · exact .inr (.inl (ProverAsm.Commit.X64.Keep.unm_of_kept hk hu))
+      · exact .inr (.inr hl)
 
 end
 

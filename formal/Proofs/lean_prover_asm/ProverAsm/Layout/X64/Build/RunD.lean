@@ -1,6 +1,8 @@
 module
 
-public import ProverAsm.Layout.X64.Build.S4Free
+public import ProverAsm.Layout.X64.Build.S3Step
+public import ProverAsm.Layout.X64.Build.S4Walks
+public import NativeRustcProverX64.Transcript.Proof.Common
 public import ProverAsm.Runtime.DispatchRt
 
 /-!
@@ -977,6 +979,14 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgp :=
     runD_dispatch h hS htk hRL hr hk hrsp hSr hready hpost
       (fun q hw => (hW q hw).imp_right (Or.imp_right fun hw => hw.2)) hgp
+
+/-- The `Blocks`' buffer, if any: the block of `a.taken` S4 frees. -/
+def tkB (a : BuildArgs) : List (BitVec 64 × Nat) :=
+  if a.blocksCap = 0 then [] else [(a.blocksBuf, 200 * a.blocksCap)]
+
+omit [Kraken.Labels] in
+theorem tkB_sub {a : BuildArgs} {x : BitVec 64 × Nat} (hx : x ∈ tkB a) : x ∈ a.taken :=
+  List.mem_append_right _ hx
 
 /-- **`RunD` for no block given back is `RunD` for the `Blocks`' buffer**: `DispatchRt` with more blocks freed. -/
 theorem RunD.mono {tk tk' : List (BitVec 64 × Nat)} (ht : ∀ x ∈ tk, x ∈ tk') {σ : RtState} {d : MachineData}

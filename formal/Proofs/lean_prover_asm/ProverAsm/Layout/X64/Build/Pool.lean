@@ -300,32 +300,42 @@ theorem poolReady_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
   PoolReady.transfer h.2.2.2.2.1 hk (fun q hq => hK q (.inl hq)) (fun _ _ hb => hkl _ hb)
     (X := fun _ => False) (fun q hq => (hσ q hq).imp_right .inl) (fun _ h => h.elim) hnew
 
-/-- **The runtime along the fragment and what it set up**: `RtK` at `σ`, the start's live blocks live, `KeptBytes`
-kept. -/
+/-- **The live blocks along the fragment**: the start's still live, each new one of bytes the start's runtime owned
+or that were not data memory then. -/
+def LiveB (σs : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
+  KeepsLive σs σ ∧ ∀ b ∈ σ.live, b ∉ σs.live → ∀ q, InRange b.1 b.2 q → σs.own q ∨ Unm m0 q
+
+/-- **The runtime along the fragment and what it set up**: `RtK` at `σ`, the start's live blocks live and the new ones
+of the runtime's memory then (`LiveB`), `KeptBytes` kept. -/
 def RunB (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  RtK rt σs T sc m0 σ d ∧ KeepsLive σs σ ∧ ReadyKept pool wp T cell sc m0 d
+  RtK rt σs T sc m0 σ d ∧ LiveB σs m0 σ ∧ ReadyKept pool wp T cell sc m0 d
 
 /-- **The start's `RunB`.** -/
 theorem runB_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
     RunB rt σs T pool wp cell sc m0 σs m0 :=
-  ⟨rtK_start h, fun _ hb => hb, fun _ _ _ => rfl⟩
+  ⟨rtK_start h, ⟨fun _ hb => hb, fun _ hb hn => absurd hb hn⟩, fun _ _ _ => rfl⟩
 
 omit [Kraken.Labels] in
 theorem scratchRet_of_scratch {d : MachineData} {Sr : Nat} {q : BitVec 64} (hs : scratch d Sr q) :
     scratchRet d Sr q :=
   Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)
 
-/-- **`RunB` across a call into the runtime** from the frame's base (`Sr + 8 ≤ S` bytes) that gives it nothing
-and keeps the live blocks. -/
+/-- **`RunB` across a call into the runtime** from the frame's base (`Sr + 8 ≤ S` bytes) that gives it nothing,
+keeps the live blocks and makes its new ones of its memory or of unmapped bytes. -/
 theorem RunB.call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {Sr : Nat} (hSr : Sr + 8 ≤ S)
     {σ σ' : RtState} {d1 d2 : MachineData} (hr : RunB rt σs T pool wp cell sc m0 σ d1)
     (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = Fragment.fragBase m0)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d1 d2) (hkl : KeepsLive σ σ') :
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d1 d2) (hkl : KeepsLive σ σ')
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d1.dmem.get? q).isNone) :
     RunB rt σs T pool wp cell sc m0 σ' d2 :=
   ⟨hr.1.post hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).elim .inl fun h => h.elim .inr False.elim) hkl,
-    fun b hb => hkl b (hr.2.1 b hb),
+    ⟨fun b hb => hkl b (hr.2.1.1 b hb), fun b hb hn q hq => by
+      by_cases hb1 : b ∈ σ.live
+      · exact hr.2.1.2 b hb1 hn q hq
+      · exact (hnew b hb hb1 q hq).elim (hr.1.2.2.2.1 q) fun hu =>
+          .inr (ProverAsm.Commit.X64.Keep.unm_of_kept hk hu)⟩,
     readyKept_step h (by omega) hr.1.2.2.2.1 hr.2.2 hk hpost.2.2.2.1 fun _ hw => hw.elim .inl fun hw => hw.elim
       (fun hs => .inr (.inr (.inl (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs)))))
       fun hw => hw.elim False.elim fun hn => .inr (.inl hn)⟩

@@ -934,8 +934,8 @@ theorem regions_rsB : Regions σB sB 136 rsB :=
 theorem frameApart_rsB : RegionsApart [(rspOf sB, proveBuildLoc.frameBytes)] rsB :=
   regionsApart_of _ _ (by decide +kernel)
 
-theorem scratchPre_rsB : ScratchPre 1 scr (rsB ++ [(addrOf gPowTablesLabel, 56)]) := by
-  rw [addr_gpt]
+theorem scratchPre_rsB : ScratchPre 1 scr (rsB ++ [(addrOf gPowTablesLabel, 56)] ++ gPowBlocks dmB) := by
+  rw [addr_gpt, gPowBlocksB, List.append_nil]
   exact scratchPre _ (by decide +kernel)
 
 theorem gptApart_rsB :

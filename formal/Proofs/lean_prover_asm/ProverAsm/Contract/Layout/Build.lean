@@ -398,7 +398,7 @@ round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
 jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), it
 and its buffers (`gPowBlocks`) off the stack and apart from the frame, `buildReads`, the blocks, the vtables and the `tls_index`,
-`TABLES` apart from the runtime's GOT slots; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
+`TABLES` apart from the runtime's GOT slots, `TABLES` and its buffers apart from the workers' scratches; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
 the counter none of the runtime's or the pool's (`RodataSafe`, the vtables and the `tls_index` among them); the layout has a placement
 for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.rs`), as `layout_of`'s
 (`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`; and no placement for
@@ -432,7 +432,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p) ∧
     (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S rs ∧
     RegionsApart [(rspOf m, loc.frameBytes)] rs ∧
-    ScratchPre T sc (rs ++ [(addrOf gPowTablesLabel, 56)]) ∧
+    ScratchPre T sc (rs ++ [(addrOf gPowTablesLabel, 56)] ++ gPowBlocks m.dmem) ∧
     TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
     VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧

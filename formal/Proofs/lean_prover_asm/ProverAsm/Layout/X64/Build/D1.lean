@@ -569,10 +569,15 @@ def ReadyKeptW (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratche
   ∀ q, KeptBytes pool wp T cell sc m0.dmem q → ¬ PoolW pool wp T m0.dmem q → (m0.dmem.get? q).isSome →
     d.dmem.get? q = m0.dmem.get? q
 
+/-- **The live blocks along a dispatch**: the start's still live, each new one of the memory the runtime could change
+from the start (`RtMem`: its memory, the unmapped bytes, the scratches' lines). -/
+def LiveW (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ : RtState) : Prop :=
+  KeepsLive σs σ ∧ ∀ b ∈ σ.live, b ∉ σs.live → ∀ q, InRange b.1 b.2 q → RtMem σs T sc.lines m0.dmem q
+
 /-- **The runtime along a dispatch**: `RunB` with the pool's memory written; after a `drain` too (`RunW.drain`). -/
 def RunW (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  RtK rt σs T sc m0 σ d ∧ KeepsLive σs σ ∧ ReadyKeptW pool wp T cell sc m0 d
+  RtK rt σs T sc m0 σ d ∧ LiveW σs T sc m0 σ ∧ ReadyKeptW pool wp T cell sc m0 d
 
 end
 
@@ -710,7 +715,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- `RunB` is `RunW`. -/
 theorem RunB.toW {σ : RtState} {d : MachineData} (hr : RunB rt σs T pool wp cell sc m0 σ d) :
     RunW rt σs T pool wp cell sc m0 σ d :=
-  ⟨hr.1, hr.2.1, fun q hq _ hs => hr.2.2 q hq hs⟩
+  ⟨hr.1, ⟨hr.2.1.1, fun b hb hn q hq => (hr.2.1.2 b hb hn q hq).elim .inl fun hu => .inr (.inl hu)⟩,
+    fun q hq _ hs => hr.2.2 q hq hs⟩
 
 omit [Host] in
 /-- A byte of `PoolW` is the pool's memory. -/

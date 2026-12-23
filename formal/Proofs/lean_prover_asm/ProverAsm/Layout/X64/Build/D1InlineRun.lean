@@ -8,7 +8,7 @@ public import ProverAsm.Layout.X64.Build.D1Inline
 The steps of `Build.D1Inline` chained: the seed's loop (`c436`, `c444`) by the exponent, the remainder loop (`c479`)
 by `4 - j`, the unrolled loop (`c501`) by `4096 - j`, and the tasks' loop (`c377`) by `2^64 - t`. From the tasks'
 loop's head at task `0` the inline path reaches `split_stack`'s start (`c339`) with every word of the buffer written
-(`inline_run`).
+(`inline_run`), with the dispatch's facts after `drain` (`PJ`, `pj_of_inline`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -137,15 +137,23 @@ theorem taskAt_zero {g : Nat → BitVec 64} {d : MachineData} (h93 : g 93 = 0) :
   · rw [Nat.mul_zero, Nat.zero_min] at hi
     exact absurd hi (Nat.not_lt_zero _)
 
+/-- **The inline path's facts are the dispatch's after `drain`** (`PJ`): `RunB` is `RunW`. -/
+theorem pj_of_inline {g : Nat → BitVec 64} {d : MachineData}
+    (h : PDI rt σs T pool wp cell sc k tb m0 g d ∧ GBuf g d) :
+    PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g d := by
+  obtain ⟨⟨⟨⟨hB, σ, hr, hb⟩, h23⟩, h83, h86, hT, h87⟩, hG⟩ := h
+  exact ⟨⟨⟨⟨hB, σ, hr.toW, hb⟩, h23⟩, h83, h86, hT, h87⟩, hG⟩
+
 /-- **The inline path**: from the tasks' loop's head with ghost 93 `0` to `split_stack`'s start, every word of the
-buffer `gWord` (`GBuf`). -/
+buffer `gWord`, with the dispatch's facts after `drain` (`PJ`). -/
 theorem inline_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c377
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ g 93 = 0) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c339
-      (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ GBuf g d) g st2) st :=
-  tasks_run hp h hS8 _ 0 st (Nat.lt_succ_self _) ⟨g, { hA with p := ⟨hA.p.1, taskAt_zero hA.p.2⟩ }⟩
+      (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st :=
+  (tasks_run hp h hS8 _ 0 st (Nat.lt_succ_self _) ⟨g, { hA with p := ⟨hA.p.1, taskAt_zero hA.p.2⟩ }⟩).mono
+    fun _ ⟨g, hA⟩ => ⟨g, { hA with p := pj_of_inline hA.p }⟩
 
 end
 
