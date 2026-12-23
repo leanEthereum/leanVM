@@ -61,6 +61,23 @@ def FillDrainPre (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat
       ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p) ∧
     ∀ p, InRegions (fillColRegions kind a) p ∨ (¬ TablesBuilt m.dmem ∧ InRange (addrOf gPowTablesLabel) 56 p) → Bf p
 
+
+/-- **The trampoline's premises on a fill's job's one claim** of every task (the inline path, fewer than two
+tasks or threads), `S` bytes of stack: the task count; the job's invariant from `m` (its `Fresh` the memory the
+runtime could hand out at `m`); the heap in place and off the stack; the runtime and the scratches; the job's bytes
+and the stack off the runtime's state, the stack apart from the job's bytes; the windows of the height apart from
+`TABLES`' 56 bytes; the output's bytes as `FillDrainPre`'s. -/
+def FillTrampPre (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (kind : TableKind) (y : FillEnv)
+    (a : FillArgs) (Bf : BitVec 64 → Prop) (n : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) : Prop :=
+  n = (a.height + runRows - 1) / runRows ∧ n < 2 ^ 64 ∧
+    FillInv kind y a (RtMem σ T lines m.dmem) m.dmem m.dmem ∧ HeapPre S σ T tbs off lines gPowBlocks m ∧
+    RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+    (∀ p, FillJ kind y a p ∨ scratchRet m S p → OffRt σ T tbs off lines p) ∧
+    (∀ p, scratchRet m S p → ¬ FillJ kind y a p) ∧
+    RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)] ∧
+    ∀ p, InRegions (fillColRegions kind a) p ∨ (¬ TablesBuilt m.dmem ∧ InRange (addrOf gPowTablesLabel) 56 p) → Bf p
+
 end
 
 section
@@ -87,7 +104,6 @@ theorem not_rtMem {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
 
 end
 
-end
 
 section
 variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop}
@@ -118,6 +134,97 @@ end
 section
 variable [Host] {kind : TableKind} {y : FillEnv} {a : FillArgs}
 
+/-- **A run of a fill's claims meets `FillVal`**: from `m` (the job's invariant there, its `Fresh` the memory the
+runtime could hand out, its heap in place), the claims `π` of a tiling of every task leave a memory `d` that is
+`FillSame` to their run, and the return `s` agrees with `d` outside the bytes `X` and the memory the runtime could
+change but for the blocks handed out and kept (`NewLive`), the runtime then at `σ'` with the heap in place: `s` is
+`m` outside `X`, the output's bytes `Bf` and the runtime's memory, with `FillVal`. `X` holds none of the job's bytes,
+`TABLES`' buffers or the runtime's memory. -/
+theorem fill_core {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {σ σ' : RtState}
+    {lines lines' : Nat → BitVec 64 × Nat} {m s : MachineData} {d : DataMem} {X Bf : BitVec 64 → Prop}
+    {cs π : List Claim}
+    (hinv : FillInv kind y a (RtMem σ T lines m.dmem) m.dmem m.dmem)
+    (hjm : JobHeap σ T tbs off lines gPowBlocks m.dmem) (hrt : RtAt rt σ m.dmem)
+    (htls : TlsScratch σ T tbs off lines m.dmem) (hoff : ∀ p, FillJ kind y a p → OffRt σ T tbs off lines p)
+    (hX : ∀ p, X p → ¬ FillJ kind y a p ∧ ¬ InRegions (gPowBlocks m.dmem) p ∧ ¬ RtMem σ T lines m.dmem p)
+    (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)])
+    (hBf : ∀ p, InRegions (fillColRegions kind a) p ∨ (¬ TablesBuilt m.dmem ∧ InRange (addrOf gPowTablesLabel) 56 p) →
+      Bf p)
+    (ht : Tiles T 0 ((a.height + runRows - 1) / runRows) cs) (hp : π.Perm cs)
+    (hs : FillSame kind y a (RtMem σ T lines m.dmem) m.dmem d (runClaims (fillEff kind a) π m.dmem))
+    (hso : SameOutside d s.dmem (fun q ↦ X q ∨ (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)))
+    (hjh : JobHeap σ' T tbs off lines' gPowBlocks s.dmem) :
+    SameOutside m.dmem s.dmem (fun q ↦ X q ∨ Bf q ∨ RtMem σ T lines m.dmem q) ∧
+      FillVal kind a T σ lines σ' lines' m s := by
+  have hl : FillLayout kind a := FillLayout.of_columnsOut hinv.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have e1 : ∀ q, ¬ X q → (¬ RtMem σ T lines m.dmem q ∨ NewLive σ σ' T lines lines' q) →
+      s.dmem.get? q = d.get? q :=
+    fun q h1 h3 ↦ hso q (by
+      rintro (h | ⟨h, h'⟩)
+      · exact h1 h
+      · exact h3.elim (· h) h')
+  have eJ : ∀ q, FillJ kind y a q → (m.dmem.get? q).isSome → s.dmem.get? q = d.get? q := fun q hq hm ↦
+    e1 q (fun h ↦ (hX q h).1 hq) (.inl (not_rtMem (hoff q hq) hm))
+  have hrelD : FillRel kind y a (RtMem σ T lines m.dmem) m.dmem d := by
+    rcases hs with rfl | ⟨r1, -, -⟩
+    · exact fillRel_runClaims hl hT56 π hinv.2.2.2.2.2.2.2.2.1
+    · exact r1
+  have hwin : ∀ q, InRegions (fillColRegions kind a) q → d.get? q = (runClaims (fillEff kind a) π m.dmem).get? q := by
+    intro q hq
+    rcases hs with rfl | ⟨-, -, hw⟩
+    · rfl
+    · exact hw q hq
+  have T56J : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → FillJ kind y a q := fun q h ↦ .inr (.inr (.inr h))
+  have T56m : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → (m.dmem.get? q).isSome := fun q h ↦
+    hinv.2.2.2.2.2.2.2.2.2.2.1 q (.inr (.inr h))
+  have hbs : gPowBlocks s.dmem = gPowBlocks d :=
+    gPowBlocks_agree fun p hp ↦ eJ p (T56J p hp) (T56m p hp)
+  have eB : ∀ q, InRegions (gPowBlocks d) q → s.dmem.get? q = d.get? q := by
+    intro q hq
+    by_cases hb : TablesBuilt m.dmem
+    · have hbm : gPowBlocks d = gPowBlocks m.dmem := gPowBlocks_agree fun p hp ↦
+        hrelD.2.2.1 hb p fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩
+      rw [hbm] at hq
+      obtain ⟨b, hb', hin⟩ := hq
+      have hoffB := hjm b hb'
+      obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+      have hm := (hrt.2.1.2.2 b hoffB.1).1 j hj
+      exact e1 _ (fun h ↦ (hX _ h).2.1 ⟨b, hb', hin⟩) (.inl (not_rtMem (hoffB.2 _ hin) hm))
+    · obtain ⟨b, hb', hin⟩ := hq
+      have hb2 : b ∈ gPowBlocks s.dmem := hbs ▸ hb'
+      have hfr : ∀ i < b.2, RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i) := hrelD.2.2.2 hb b hb'
+      have hrq : RtMem σ T lines m.dmem q := by
+        obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+        exact hfr j hj
+      refine e1 q (fun h ↦ (hX q h).2.2 hrq) (.inr ⟨b, (hjh b hb2).1,
+        not_live_or_line_of_rtMem hrt.2.1 htls hfr, fun i hi he ↦ ?_, hin⟩)
+      exact (hjh b hb2).2 q hin |>.2.2 i hi (.inr (he ▸ hin))
+  refine ⟨fun q hq ↦ ?_, ?_, ?_, ?_⟩
+  · have hw : ¬ InRegions (fillColRegions kind a) q := fun h ↦ hq (.inr (.inl (hBf q (.inl h))))
+    rw [e1 q (fun h ↦ hq (.inl h)) (.inl fun h ↦ hq (.inr (.inr h)))]
+    rcases hs with rfl | ⟨r1, -, -⟩
+    · exact runClaims_get?_not hl π m.dmem hw
+    · by_cases hb : TablesBuilt m.dmem
+      · exact r1.2.2.1 hb q hw
+      · refine r1.2.1 q (fun h ↦ hq (.inr (.inl (hBf q (.inr ⟨hb, h⟩))))) (fun hg ↦ ?_) hw
+        obtain ⟨b, hb', hin⟩ := hg
+        obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+        exact hq (.inr (.inr (r1.2.2.2 hb b hb' i hi)))
+  · intro i hi hne
+    refine ksAt_of_run hl ht hp m.dmem hi hne fun o ho ↦ ?_
+    have hq := FillTramp.fillColRegions_of hi hne ho hl
+    rw [eJ _ (fillJ_of_win hinv hq) (hinv.windows_mapped hq), hwin _ hq]
+  · exact (gPowTablesMem_agree hrelD.1 fun p hp ↦ hp.elim (fun h ↦ eJ p (T56J p h) (T56m p h)) (eB p)).of_blocks
+      fun b hb ↦ (hjh b hb).1
+  · intro hb b hb' i hi
+    rw [hbs] at hb'
+    exact hrelD.2.2.2 hb b hb' i hi
+
+end
+
+section
+variable [Host] {kind : TableKind} {y : FillEnv} {a : FillArgs}
+
 /-- **`drain` on a fill's job**, in the kit's `DispPost` shape with `FillVal`. -/
 theorem fill_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hdrain : DrainSpecLinearizable rt S cell off)
     (hjob : FillJobSpec rt S off cell) {v : TableVtable} (hk : (v, kind) ∈ tableKinds)
@@ -137,82 +244,63 @@ theorem fill_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hdrain : Dra
   rintro st (⟨hpc, hsp, ⟨cs, π, d, σ', lines', ht, hp, hs, hso, hst, hjh⟩, hsv, hdf⟩ | hstop)
   swap
   · exact .inr hstop
-  -- what the frame of `drain`'s post leaves
-  have hstk : ∀ q, scratch m (S + drainFrame) q → ¬ RtMem σ T lines m.dmem q := fun q hq ↦ by
+  have hstk : ∀ q, scratch m (S + drainFrame) q →
+      ¬ FillJ kind y a q ∧ ¬ InRegions (gPowBlocks m.dmem) q ∧ ¬ RtMem σ T lines m.dmem q := fun q hq ↦ by
     have hr : scratchRet m (S + drainFrame) q := Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _)
+    refine ⟨hnj q hr, fun ⟨b, hb, hin⟩ ↦ hheap.2 b hb q hin hr, ?_⟩
     obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hr
     exact not_rtMem (hoff _ (.inr hr)) (hdp.1.2.2 j hj)
-  have e1 : ∀ q, ¬ scratch m (S + drainFrame) q → ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q →
-      (¬ RtMem σ T lines m.dmem q ∨ NewLive σ σ' T lines lines' q) → st.data.dmem.get? q = d.get? q :=
-    fun q h1 h2 h3 ↦ hso q (by
-      rintro (h | h | h | ⟨h, h'⟩)
-      · exact h1 h
-      · exact h2 h
-      · exact h
-      · exact h3.elim (· h) h')
-  -- a byte of the job's, mapped: kept from `d`
-  have eJ : ∀ q, FillJ kind y a q → (m.dmem.get? q).isSome → st.data.dmem.get? q = d.get? q := fun q hq hm ↦
-    e1 q (fun h ↦ hnj q (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)) hq) (hcnt q (.inl hq))
-      (.inl (not_rtMem (hoff q (.inl hq)) hm))
-  have hrelD : FillRel kind y a (RtMem σ T lines m.dmem) m.dmem d := by
-    rcases hs with rfl | ⟨r1, -, -⟩
-    · exact fillRel_runClaims hl hT56 π hinv.2.2.2.2.2.2.2.2.1
-    · exact r1
-  have hwin : ∀ q, InRegions (fillColRegions kind a) q → d.get? q = (runClaims (fillEff kind a) π m.dmem).get? q := by
-    intro q hq
-    rcases hs with rfl | ⟨-, -, hw⟩
-    · rfl
-    · exact hw q hq
-  have T56J : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → FillJ kind y a q := fun q h ↦ .inr (.inr (.inr h))
-  have T56m : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → (m.dmem.get? q).isSome := fun q h ↦
-    hinv.2.2.2.2.2.2.2.2.2.2.1 q (.inr (.inr h))
-  have hbs : gPowBlocks st.data.dmem = gPowBlocks d :=
-    gPowBlocks_agree fun p hp ↦ eJ p (T56J p hp) (T56m p hp)
-  -- a byte of `TABLES`' buffers in `d`: kept from `d`
-  have eB : ∀ q, InRegions (gPowBlocks d) q → st.data.dmem.get? q = d.get? q := by
-    intro q hq
-    by_cases hb : TablesBuilt m.dmem
-    · have hbm : gPowBlocks d = gPowBlocks m.dmem := gPowBlocks_agree fun p hp ↦
-        hrelD.2.2.1 hb p fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩
-      rw [hbm] at hq
-      obtain ⟨b, hb', hin⟩ := hq
-      have hoffB := hheap.1 b hb'
-      obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
-      have hm := (hrt.2.1.2.2 b hoffB.1).1 j hj
-      exact e1 _ (fun h ↦ hheap.2 b hb' _ hin (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)))
-        (hcnt _ (.inr (.inl ⟨b, hb', hin⟩))) (.inl (not_rtMem (hoffB.2 _ hin) hm))
-    · obtain ⟨b, hb', hin⟩ := hq
-      have hb2 : b ∈ gPowBlocks st.data.dmem := hbs ▸ hb'
-      have hfr : ∀ i < b.2, RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i) := hrelD.2.2.2 hb b hb'
-      have hrq : RtMem σ T lines m.dmem q := by
-        obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
-        exact hfr j hj
-      refine e1 q (fun h ↦ hstk q h hrq) (hcnt q (.inr (.inr hrq))) (.inr ⟨b, (hjh b hb2).1,
-        not_live_or_line_of_rtMem hrt.2.1 htls hfr, fun i hi he ↦ ?_, hin⟩)
-      exact (hjh b hb2).2 q hin |>.2.2 i hi (.inr (he ▸ hin))
-  refine .inl ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ ?_, ?_, ?_, ?_⟩
-  · -- outside the stack, the counter, the output and the runtime's memory: `m`'s
-    have hw : ¬ InRegions (fillColRegions kind a) q := fun h ↦ hq (.inr (.inr (.inl (hBf q (.inl h)))))
-    rw [e1 q (fun h ↦ hq (.inl h)) (fun h ↦ hq (.inr (.inl h))) (.inl fun h ↦ hq (.inr (.inr (.inr h))))]
-    rcases hs with rfl | ⟨r1, -, -⟩
-    · exact runClaims_get?_not hl π m.dmem hw
-    · by_cases hb : TablesBuilt m.dmem
-      · exact r1.2.2.1 hb q hw
-      · refine r1.2.1 q (fun h ↦ hq (.inr (.inr (.inl (hBf q (.inr ⟨hb, h⟩)))))) (fun hg ↦ ?_) hw
-        obtain ⟨b, hb', hin⟩ := hg
-        obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
-        exact hq (.inr (.inr (.inr (r1.2.2.2 hb b hb' i hi))))
-  · -- the windows
-    intro i hi hne
-    refine ksAt_of_run hl ht hp m.dmem hi hne fun o ho ↦ ?_
-    have hq := FillTramp.fillColRegions_of hi hne ho hl
-    rw [eJ _ (fillJ_of_win hinv hq) (hinv.windows_mapped hq), hwin _ hq]
-  · -- `TABLES`
-    refine (gPowTablesMem_agree hrelD.1 fun p hp ↦ hp.elim (fun h ↦ eJ p (T56J p h) (T56m p h)) (eB p)).of_blocks
-      fun b hb ↦ (hjh b hb).1
-  · intro hb b hb' i hi
-    rw [hbs] at hb'
-    exact hrelD.2.2.2 hb b hb' i hi
+  obtain ⟨hso', hval⟩ := fill_core (X := fun q ↦ scratch m (S + drainFrame) q ∨
+      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) hinv hheap.1 hrt htls (fun p h ↦ hoff p (.inl h))
+    (fun p hp ↦ hp.elim (hstk p) fun h ↦ ⟨fun hj ↦ hcnt p (.inl hj) h, fun hb ↦ hcnt p (.inr (.inl hb)) h,
+      fun hr ↦ hcnt p (.inr (.inr hr)) h⟩) hT56 hBf ht hp hs
+    (fun q hq ↦ hso q fun h ↦ hq (by
+      rcases h with h | h | h | h
+      · exact .inl (.inl h)
+      · exact .inl (.inr h)
+      · exact h.elim
+      · exact .inr h)) hjh
+  exact .inl ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ hso' q fun h ↦ hq (by
+    rcases h with (h | h) | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr h))), hval⟩
+
+/-- **The trampoline on a fill's job's one claim**, in the kit's `DispPost` shape with `FillVal`. -/
+theorem fill_tramp {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hjob : FillJobSpec rt S off cell)
+    {v : TableVtable} (hk : (v, kind) ∈ tableKinds) {T : Nat} {tbs : Nat → BitVec 64} {vt : BitVec 64} {w0 n : Nat}
+    {Bf : BitVec 64 → Prop} {σ : RtState} {lines : Nat → BitVec 64 × Nat} :
+    SpecOrStop (fillJob kind y.data vt a.height).entry
+      (fun m ↦ reg m .rdi = y.data ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 n ∧ 0 < n ∧ StackOk m S ∧
+        (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ ProverAsm.Runtime.WordAt m.dmem cell 8 w0 ∧ w0 < T ∧
+        FillTrampPre rt S T tbs off kind y a Bf n σ lines m)
+      (DispPost S (fun _ ↦ False) Bf rt σ T tbs off lines (FillVal kind a T)) := by
+  intro m ⟨hdi, hsi, hdx, hn, hsk, hal, hdf, hcw, hw0, htasks, hnl, hinv, hheap, hrt, htls, hoff, hnj, hT56, hBf⟩
+  let cl : Claim := ⟨0, n, w0⟩
+  have hc : ClaimOf T (fillJob kind y.data vt a.height).tasks cl := ⟨hn, show n ≤ (a.height + runRows - 1) / runRows by omega, hw0⟩
+  refine (hjob v kind hk T tbs y vt a (RtMem σ T lines m.dmem) m.dmem (fun _ _ ↦ True) cl hc σ lines m
+    ⟨⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl], hsk, hal, hnj, hcw, hinv,
+      trivial, hdf⟩, hheap, hrt, htls, hoff⟩).mono ?_
+  rintro st (⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf'⟩, hst, hjh, -, -⟩ | hstop)
+  swap
+  · exact .inr hstop
+  have ht : Tiles T 0 ((a.height + runRows - 1) / runRows) [cl] :=
+    ⟨rfl, hn, by rw [← htasks], hw0, by show _ ≤ n; rw [htasks]⟩
+  have hstk : ∀ q, scratch m S q →
+      ¬ FillJ kind y a q ∧ ¬ InRegions (gPowBlocks m.dmem) q ∧ ¬ RtMem σ T lines m.dmem q := fun q hq ↦ by
+    have hr : scratchRet m S q := Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _)
+    refine ⟨hnj q hr, fun ⟨b, hb, hin⟩ ↦ hheap.2 b hb q hin hr, ?_⟩
+    obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hr
+    exact not_rtMem (hoff _ (.inr hr)) (hsk.2.2 j hj)
+  obtain ⟨hso', hval⟩ := fill_core (X := scratch m S) (π := [cl]) hinv hheap.1 hrt htls (fun p h ↦ hoff p (.inl h))
+    hstk hT56 hBf ht (List.Perm.refl _) hs hso hjh
+  exact .inl ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ hso' q fun h ↦ hq (by
+    rcases h with h | h | h
+    · exact .inl h
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr h))), hval⟩
+end
 
 end
 
