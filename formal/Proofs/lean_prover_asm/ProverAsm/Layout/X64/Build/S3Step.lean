@@ -1,0 +1,514 @@
+module
+
+public import ProverAsm.Layout.X64.Build.S3
+
+/-!
+# The build fragment's third segment (S3): its steps
+
+- `rs3_off`: a byte of S3's regions is none of the runtime's and off the callees' stack;
+- `blPre`: at `block_lanes_into`'s call leaf its precondition holds (the result's and the slot's frame words, the
+  tables kept since the start);
+- `step3`: from `c3` or `c3L` a walk reaches a stop, the loop's cut (`c3L`), `block_lanes_into`'s return (`c3B`,
+  the padding block the model's) or D3's start (`cD3`, no padding block); `c3_step`, `c3L_step` its instances;
+- `c3B_step`: from `c3B` the walk reaches D3's start with the padding block.
+-/
+
+namespace ProverAsm.Layout.X64.Build
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
+open ProverAsm.Statement.Build.X64
+open ProverAsm.Commit.X64.Keep (RtK FreshK)
+open ProverX64V3Clmul.Prove.CpuProveExecution
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-! ## `PR` across a call -/
+
+section
+variable [Host] {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
+  {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
+
+/-- **`PR` across a call** that keeps the ghosts below `88`, data memory and the live blocks, the runtime from
+`σ` (with `PR`'s buffer `hbuf`) to `σ'`. -/
+theorem PR.stepσ' (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
+    (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem) {σ σ' : RtState}
+    (hbuf : (g 26 = 0 ∧ g 22 = 8) ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) (hr : R' σ' d')
+    (hkl : KeepsLive σ σ') : PR R' σs T pool wp k tb it m0 g' d' := by
+  obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, -, -, -⟩, h23⟩, h83, h86, hT, h87⟩ := hP
+  refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
+    by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
+    by rw [he 26 (by omega)]; exact h26⟩, σ', hr, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
+    by rw [he 83 (by omega)]; exact h83, by rw [he 86 (by omega)]; exact h86,
+    by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
+  rw [he 22 (by omega), he 26 (by omega)]
+  exact hbuf.imp id fun hf => hf.keep (hkl _ hf.1) hk
+
+end
+
+/-! ## S3's regions -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- `.LCPI325_1`, the second of `buildTables`. -/
+theorem lcpi1_mem : (".LCPI325_1", LeanVM.Protocol.KeccakHash.wordBytes 8 ++ List.replicate 8 0) ∈ buildTables ++ blockLanesTables ++
+    runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))))))
+
+/-- `BuildPre`'s tables. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.tables (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) :
+    ProverAsm.Statement.TablesAt m0 S (buildTables ++ blockLanesTables ++ runRodata ++
+      ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables ++
+      ProverAsm.Statement.Keccak.keccakFTables) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `BuildPre`'s round constants. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.rc (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) :
+    ProverAsm.Statement.TranscriptTier.RcAt m0.dmem :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- A table of `BuildPre`'s is a region of `buildRod`. -/
+theorem rod_of_table {t : Label × List UInt8} (ht : t ∈ buildTables ++ blockLanesTables ++ runRodata ++
+    ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables) :
+    ((Kraken.label! t.1).toBitVec, t.2.length) ∈ buildRod :=
+  List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
+    ((Kraken.label! t.1).toBitVec, t.2.length)) ht)
+
+/-- `.LCPI325_1`'s 16 bytes are among `buildRod`'s. -/
+theorem lcpi1_rod : (addrOf ".LCPI325_1", 16) ∈ buildRod := rod_of_table lcpi1_mem
+
+/-- **`.LCPI325_1`'s 16 bytes** are a `LabOk` region. -/
+theorem lcpi1_ok (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S) :
+    LabOk σs S (tb + dtpoff) m0 (addrOf ".LCPI325_1") 16 :=
+  lab_rod h hS (List.mem_append_right _ lcpi1_rod)
+    (h.tables _ (List.mem_append_left _ lcpi1_mem)).2.1.1
+
+omit [Kraken.Labels] in
+theorem rs3_eq : rs3 = rs1 ++ [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16), (173, 16 * nCols)] := rfl
+omit [Kraken.Labels] in
+theorem rs3_len : rs3.length = 25 := rfl
+omit [Kraken.Labels] in
+theorem rs3_19 : rs3[19]? = some (83, 640) := rfl
+omit [Kraken.Labels] in
+theorem rs3_20 : rs3[20]? = some (87, 16) := rfl
+omit [Kraken.Labels] in
+theorem rs3_21 : rs3[21]? = some (98, 864) := rfl
+omit [Kraken.Labels] in
+theorem rs3_22 : rs3[22]? = some (99, 648) := rfl
+omit [Kraken.Labels] in
+theorem rs3_23 : rs3[23]? = some (165, 16) := rfl
+omit [Kraken.Labels] in
+theorem rs3_24 : rs3[24]? = some (173, 16 * nCols) := rfl
+
+/-- A frame byte is a byte of S1's regions at the start. -/
+theorem frag_mem {q : BitVec 64} (h : Fragment.InFrag m0 2888 q) :
+    InRegions (buildRegions (tb + dtpoff) m0) q :=
+  ⟨_, List.mem_cons_self, h⟩
+
+/-- **A byte of a block handed out along the fragment** is off the callees' stack and the frame. -/
+theorem fresh_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {σ : RtState} {b : BitVec 64 × Nat} {d : MachineData} (hf : FreshK σs σ m0 b d) {q : BitVec 64}
+    (hq : InRange b.1 b.2 q) :
+    ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧ ¬ Fragment.InFrag m0 2888 q := by
+  obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+  have hstk := h.rtPre.1
+  have hsub := Fragment.sub_toNat hstk.1
+  refine ⟨fun hb => ?_, fun hfr => ?_⟩
+  · have hsr : scratchRet m0 S (b.1 + BitVec.ofNat 64 j) := inRange_mono hb (by omega)
+    rcases hf.2.2.2.2 j hj with ho | hu
+    · exact h.rtPre.2.2.2.1 _ hsr ho
+    · obtain ⟨i, hi, he⟩ := inRange_eq hsr
+      have := hstk.2.2 i hi
+      rw [← he] at this
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+  · have hb := b_off h hS (frag_mem hfr)
+    rcases hf.2.2.2.2 j hj with ho | hu
+    · exact hb.1 ho
+    · have := hb.2.1
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+  {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A byte of S3's regions** is none of the runtime's at a state `R` holds of whose live blocks are apart, and
+off the callees' stack. -/
+theorem rs3_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp sc (tb + dtpoff) m0 R) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
+    (hAl : A.labels = labs1)
+    (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    {σ : RtState} {d : MachineData} (hr : R σ d) (hla : LiveApart σ d.dmem) (hb3 : Blocks3 σs m0 g σ d)
+    {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat}
+    (hi : i < n) :
+    ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) (b + BitVec.ofNat 64 i) := by
+  have hrb' := hrb
+  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
+  have below : ∀ {q : BitVec 64}, ¬ scratchRet m0 S q → ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q :=
+    fun hq hb => hq (inRange_mono hb (by omega))
+  have fresh : ∀ {x : BitVec 64 × Nat}, FreshK σs σ m0 x d → b = x.1 → n = x.2 →
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) (b + BitVec.ofNat 64 i) := by
+    rintro x hf rfl rfl
+    exact ⟨hla.1 _ hf.1 i hi, (fresh_off h hS8 hf (inR _ hi)).1⟩
+  rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ r = 22 ∨ r = 23 ∨ r = 24 ∨ 25 ≤ r by omega) with
+    hr19 | rfl | rfl | rfl | rfl | rfl | rfl | hr25
+  · have hreg := s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16), (173, 16 * nCols)])
+      (by rw [hAr]; exact rs3_eq) hAl hg hr19 hrb hi
+    obtain ⟨-, hsome, hbel⟩ := b_off h hS8 hreg
+    exact ⟨hRO.notOwn hr (.inl hreg) hsome, hbel⟩
+  · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    rw [h83]
+    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := .inl (inR _ hi)
+    obtain ⟨hret, -, -, -⟩ := h.frame.sharedApart.2.2.2 _ (.inl hp)
+    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
+    exact ⟨hRO.notOwn hr (.inr (.inl hp)) (hpool.pool.2.2.1 i hi), below hret⟩
+  · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    rw [h87]
+    obtain ⟨-, hmap, -, hby⟩ := lcpi0_ok (σ := σs) h hS8
+    exact ⟨hRO.notOwn hr (.inr (.inr (lcpi_rod (inR _ hi)))) (hmap i hi), below (hby i hi).2⟩
+  · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    exact fresh hb3.1 rfl rfl
+  · rw [rs3_22, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    exact fresh hb3.2.1 rfl rfl
+  · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    rw [h165]
+    obtain ⟨-, hmap, -, hby⟩ := lcpi1_ok h hS8
+    exact ⟨hRO.notOwn hr (.inr (.inr ⟨_, lcpi1_rod, inR _ hi⟩))
+      (hmap i hi), below (hby i hi).2⟩
+  · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    exact fresh hb3.2.2 rfl rfl
+  · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
+    cases hrb'
+
+end
+
+/-! ## The edges' ghosts -/
+
+theorem σ3L_ge (S' : SState) : ∀ q ∈ σ3L S', 200 ≤ q.1 := fun q hq => by
+  have := List.mem_map_of_mem (f := Prod.fst) hq
+  simp only [σ3L, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at this
+  omega
+
+theorem σ3B_ge (S' : SState) : ∀ q ∈ σ3B S', 200 ≤ q.1 := fun q hq => by
+  have := List.mem_map_of_mem (f := Prod.fst) hq
+  simp only [σ3B, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at this
+  omega
+
+theorem σ3D_ge (S' : SState) : ∀ q ∈ σ3D S', 200 ≤ q.1 := fun q hq => by
+  have := List.mem_map_of_mem (f := Prod.fst) hq
+  simp only [σ3D, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at this
+  omega
+
+/-- An edge's writes lie in its range list. -/
+theorem writes_of_edgeOk2' {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S' : SState}
+    {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p S' lim = true) : writesWithin S' lim = true := by
+  simp only [edgeOk2, Bool.and_eq_true] at h
+  exact h.1.1.2
+
+/-! ## The facts across a walk -/
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+  {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
+
+/-- **S3's facts across a walk** to ghosts `g'` that keep those below `200`, `X` to `X'`. -/
+theorem p3_walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hRO : RunOk rt S σs T pool wp sc (tb + dtpoff) m0 R) {X X' : RtState → MachineData → Prop}
+    (hA : At2 k m0 8 Out H A (P3X R X σs T pool wp k tb (tb + dtpoff) m0) g st) (hAr : A.rs = rs3)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim3 = true)
+    {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (hX : ∀ σ, X σ st.data → X' σ st1.data) :
+    P3X R X' σs T pool wp k tb (tb + dtpoff) m0 g' st1.data := by
+  obtain ⟨hPR, h165⟩ := hA.p
+  have h56 : g 56 = tb + dtpoff := hPR.1.1.1.2.2.2.1
+  refine ⟨PR.step hPR (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ hr => ?_,
+    (he 165 (by omega)).trans h165⟩
+  obtain ⟨hr, hb, hx⟩ := hr
+  obtain ⟨hr', hb', -⟩ := run3_walk h hRO hA hAr h56 hr hb hm hw
+  refine ⟨hr', ?_, hX σ hx⟩
+  unfold Blocks3
+  rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
+  exact hb'
+
+/-- The bounds of a cut with S3's regions and `boundsD`'s. -/
+theorem bounds3 (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 8 Out H A P g st) {B : Cut2} (hBr : B.rs = rs3)
+    {g' : Nat → BitVec 64} (h17 : g' 17 = g 17) (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
+    ∀ q ∈ boundsD, (q.1.eval (B.envAt k g' d)).toNat < q.2 :=
+  boundsD_at h hA (B := { B with bounds := boundsD }) (by rw [hBr]; rfl) (by rw [hBr]; rfl) rfl h17 h87 d
+
+end
+
+/-! ## `block_lanes_into`'s precondition -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- A table of `BuildPre`'s or the round constants: a region of `buildRod`, data memory at the start. -/
+theorem rodT (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    {t : Label × List UInt8} (ht : t ∈ buildTables ++ blockLanesTables ++ runRodata ++
+      ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables ++
+      ProverAsm.Statement.Keccak.keccakFTables) :
+    ((Kraken.label! t.1).toBitVec, t.2.length) ∈ buildRod ∧
+      Mapped m0.dmem (Kraken.label! t.1).toBitVec t.2.length := by
+  refine ⟨?_, (h.tables t ht).2.1.1⟩
+  rcases List.mem_append.mp ht with ht | ht
+  · exact rod_of_table ht
+  · rw [List.mem_singleton.mp ht]
+    exact List.mem_append_right _ (List.mem_cons_self (a := (ProverAsm.Statement.TranscriptTier.rcAddr, 192)))
+
+omit [Kraken.Labels] in
+/-- `block_lanes_into`'s tables among `BuildPre`'s. -/
+theorem blT_mem {t : Label × List UInt8} (ht : t ∈ blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
+    ProverAsm.Statement.Keccak.keccakFTables) :
+    t ∈ buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
+      keccakPaddingTables ++ ProverAsm.Statement.Keccak.keccakFTables := by
+  simp only [List.mem_append] at ht ⊢
+  tauto
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sb : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {R : RtState → MachineData → Prop}
+
+/-- **`block_lanes_into`'s tables** at a call from the fragment's base, `R` at the call. -/
+theorem blTables (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hRO : RunOk rt S σs T pool wp sc (tb + dtpoff) m0 R) (hSb : Sb + 8 ≤ S) {σ : RtState} {d : MachineData}
+    (hr : R σ d) (hk0 : Kept m0.dmem d.dmem) (hrsp : rspOf d = Fragment.fragBase m0) :
+    ProverAsm.Statement.TablesAt d Sb (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
+      ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt d.dmem ∧
+    ∀ r ∈ ProverAsm.Statement.tableRegions (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)],
+      ∀ i < r.2, ¬ σ.own (off r.1 i) := by
+  have hrc : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈
+      blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Keccak.keccakFTables :=
+    List.mem_append_right _ List.mem_cons_self
+  refine ⟨fun t ht => ?_, fun i hi => ?_, fun r hr' i hi => ?_⟩
+  · obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h.tables t (blT_mem ht)
+    obtain ⟨hrod, -⟩ := rodT h (blT_mem ht)
+    refine ⟨fun i hi => ?_, ⟨fun i hi => hk0 _ (hmap i hi), hnw, ?_⟩, hal⟩
+    · rw [hRO.rod hr ⟨_, hrod, inR _ hi⟩ (hmap i hi)]
+      exact hby i hi
+    · exact (OffStack.callee h.rtPre.1 hSb hrsp ⟨hnw, hap⟩).2
+  · obtain ⟨hrod, hmap⟩ := rodT h (blT_mem hrc)
+    rw [hRO.rod hr ⟨_, hrod, inR _ hi⟩ (hmap i hi)]
+    exact h.rc i hi
+  · have hr2 : ∃ t ∈ blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
+        ProverAsm.Statement.Keccak.keccakFTables, r = ((Kraken.label! t.1).toBitVec, t.2.length) := by
+      rcases List.mem_append.mp hr' with hr' | hr'
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr'
+        exact ⟨t, List.mem_append_left _ ht, rfl⟩
+      · rw [List.mem_singleton.mp hr']
+        exact ⟨_, hrc, rfl⟩
+    obtain ⟨t, ht, rfl⟩ := hr2
+    obtain ⟨hrod, hmap⟩ := rodT h (blT_mem ht)
+    exact hRO.notOwn hr (.inr (.inr ⟨_, hrod, inR _ hi⟩)) (hmap i hi)
+
+end
+
+/-! ## The steps -/
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sb : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {R : RtState → MachineData → Prop}
+
+/-- The cuts S3's walks reach: the loop's, `block_lanes_into`'s return, D3's start, or a stop. -/
+def Next3 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb it : BitVec 64)
+    (m0 : MachineData) (R : RtState → MachineData → Prop) (st : MachineState) : Prop :=
+  (∃ g, At2 k m0 8 (OutB S σs pool wp T sc it m0) (fun _ _ => False) c3L (P3 R σs T pool wp k tb it m0) g st) ∨
+  (∃ g, At2 k m0 8 (OutB S σs pool wp T sc it m0) (fun _ _ => False) c3B (P3B R σs T pool wp k tb it m0) g st) ∨
+  (∃ g, At2 k m0 8 (OutB S σs pool wp T sc it m0) (fun _ _ => False) cD3 (PD3 R σs T pool wp k tb it m0) g st) ∨
+  AtStop st
+
+/-- **`block_lanes_into`'s call** from a cut of S3 before it: its contract (with `Sb + 8 ≤ S` bytes of stack)
+returns at `c3B`, the padding block the model's, or stops. -/
+theorem call3 (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb) (hRO : RunOk rt S σs T pool wp sc (tb + dtpoff) m0 R)
+    {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) A
+      (P3 R σs T pool wp k tb (tb + dtpoff) m0) g st)
+    (hAr : A.rs = rs3) (hAd : A.dirty = dirty3) (hAa : A.aliases = c3.aliases) (hAl : A.labels = labs1)
+    {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call blockLanesIntoLabel 1829))
+    (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrdi : lf.S.reg .rdi = some (.ptr 0 2200))
+    (hrsi : lf.S.reg .rsi = some (.lit 12)) (hrdx : lf.S.reg .rdx = some (.ptr 0 1352)) (hslot : slot3 lf.S = true)
+    (hok : callOk2 (σ3B lf.S) [] resBL A c3B rs3.length lf.S lim3 [(0, 2200, 2224)] [] = true) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0)
+      (fun _ _ => False) c3B (P3B R σs T pool wp k tb (tb + dtpoff) m0) g st2) ∨ AtStop st2) st1 := by
+  obtain ⟨hPR, h165⟩ := hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, -⟩, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := id hPR
+  have hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff :=
+    ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
+  have hF := h.frame
+  have hstk := h.rtPre.1
+  have hrs0 : A.rs[0]? = some (17, 2888 + 8) := by rw [hAr]; rfl
+  have hreg0 := Fragment.region0 hA hrs0 st.data
+  have hb0 : (A.envAt k g st.data).base 0 = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.base0 hA hrs0 _
+  have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
+  have hw := writes_of_callOk2 hok
+  obtain ⟨hr1, hb31, -⟩ := run3_walk h hRO hA hAr hg.2.2 hr hb3 hm hw
+  have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
+  have hpre := hRO.pre hr1 hk0 hrsp1 hSb
+  have hla : LiveApart σ st1.data.dmem := hpre.2.2.1
+  have hfb := Fragment.fragBase_toNat (m := m0) hF.1
+  have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  -- the result's and the slot's frame words
+  have hrdi' : reg st1.data .rdi = Fragment.fragBase m0 + BitVec.ofNat 64 2200 := by
+    rw [show reg st1.data .rdi = _ from hm.regs _ _ hrdi]
+    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 2200 = _
+    rw [hb0]
+    rfl
+  have hrdx' : reg st1.data .rdx = Fragment.fragBase m0 + BitVec.ofNat 64 1352 := by
+    rw [show reg st1.data .rdx = _ from hm.regs _ _ hrdx]
+    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 1352 = _
+    rw [hb0]
+    rfl
+  have hrsi' : reg st1.data .rsi = BitVec.ofNat 64 12 := hm.regs _ _ hrsi
+  have e2200 : Fragment.fragBase m0 + BitVec.ofNat 64 2200 = off (rspOf m0) 2192 :=
+    Fragment.fragBase_add m0 (j := 2200) (by omega)
+  have e1352 : Fragment.fragBase m0 + BitVec.ofNat 64 1352 = off (rspOf m0) 1344 :=
+    Fragment.fragBase_add m0 (j := 1352) (by omega)
+  have slot : ∀ {o : Nat}, o + 24 ≤ 2888 → ∀ x, InRange (off (rspOf m0) o) 24 x → Fragment.InFrag m0 2888 x :=
+    fun ho x hx => hF.inFrag_slot ho hx
+  have fmap : ∀ j < 2896, (st1.data.dmem.get? (Fragment.fragBase m0 + BitVec.ofNat 64 j)).isSome :=
+    fun j hj => hk _ (hA.wf.mapped 0 _ _ hreg0 j hj)
+  have toN : ∀ o, o ≤ 2888 → (off (rspOf m0) o).toNat = (rspOf m0).toNat + o :=
+    fun o ho => toNat_add_ofNat _ _ (by omega)
+  have regOf : ∀ {o : Nat}, o + 24 ≤ 2888 →
+      OffStack st1.data Sb (off (rspOf m0) o) 24 ∧ (∀ i < 24, ¬ σ.own (off (off (rspOf m0) o) i)) ∧
+        GotApart (off (rspOf m0) o) 24 := fun ho =>
+    ⟨hF.offStack hstk hSb hrsp1 (by decide) ho, fun i hi => hRO.notOwn hr1
+      (.inl (frag_mem (slot ho _ (inR _ hi)))) (hF.isSome hstk hS8 (slot ho _ (inR _ hi))),
+      ProverAsm.Commit.X64.Keep.GotApart.sub hF.gotApart (slot ho)⟩
+  obtain ⟨htab, hrc, hro⟩ := blTables h hRO hSb hr1 hk0 hrsp1
+  have hpreB : BlockLanesIntoPre rt Sb σ 12 st1.data := by
+    refine ⟨hpre, ?_, hm.df.trans hB.1, by rw [hrsi']; rfl, by decide, by decide, ?_, ?_, ?_, ?_, htab, hrc, hro⟩
+    · rw [hrsp1, hfb]
+      have := h.2.1
+      omega
+    · rw [hrdx']
+      refine ProverAsm.Bus.X64.usizeAt_of_bytes (x := 0#64) fun i hi => ?_
+      rw [ProverAsm.Runtime.add_ofNat_add, hm.mem 0 _ 2896 hreg0 (1352 + i) (by omega)]
+      have hf := List.all_eq_true.mp hslot i (List.mem_range.mpr hi)
+      rw [beq_iff_eq] at hf
+      unfold memByte
+      rw [hf]
+      rfl
+    · intro i hi
+      rw [hrdx', ProverAsm.Runtime.add_ofNat_add]
+      exact fmap _ (by omega)
+    · intro i hi
+      rw [hrdi', ProverAsm.Runtime.add_ofNat_add]
+      exact fmap _ (by omega)
+    · rw [hrdi', hrdx', e2200, e1352]
+      refine ⟨fun r hr => ?_, List.pairwise_pair.mpr ?_⟩
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl
+        · exact regOf (by decide)
+        · exact regOf (by decide)
+      · unfold Apart
+        rw [toN _ (by decide), toN _ (by decide)]
+        omega
+  refine (At2.callS (Stp := AtStop) (B := c3B) (σ := σ3B lf.S) (res := []) (resM := resBL) (p := rs3.length)
+    (lim := lim3) (clim := [(0, 2200, 2224)]) (cp := [])
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sb q ∨ (st1.data.dmem.get? q).isNone) (H' := fun _ _ => False)
+    (P' := P3B R σs T pool wp k tb (tb + dtpoff) m0) hA hm hpc (hbl σ 12) hpreB rfl hok fun st2 hq => ?_).mono
+    fun _ h => h.imp (fun h => ⟨_, h⟩) id
+  obtain ⟨σ', ptr, cap, hpost, hng, hkl, hdf2, hvec, hcap, hfresh, hwords⟩ := hq
+  set g'' := gC (σ3B lf.S) [] resBL (A.envAt k g st.data) st2.data with hg''
+  have he : ∀ j < 200, g'' j = g j := fun j hj =>
+    (gC_gok _ _ _ _ st2.data j (by simp [exOf, resBL]; omega)).trans (gOf_low (σ3B_ge lf.S) _ hj)
+  have h87'' : g'' 87 = addrOf ".LCPI325_0" := (he 87 (by omega)).trans h87
+  have h165'' : g'' 165 = addrOf ".LCPI325_1" := (he 165 (by omega)).trans h165
+  have hk12 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
+  -- the result's words
+  have hw208 : g'' 208 = BitVec.ofNat 64 cap := by
+    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 2200) = _
+    rw [hb0, ← hrdi']
+    exact ProverAsm.Bus.X64.word_of_usizeAt hcap
+  obtain ⟨cap', hc', hp', hl', hle, hlt, -, -⟩ := hvec
+  have hcc : cap' = cap := by
+    have e := (ProverAsm.Bus.X64.word_of_usizeAt hc').symm.trans (ProverAsm.Bus.X64.word_of_usizeAt hcap)
+    have := congrArg BitVec.toNat e
+    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc'.1, Nat.mod_eq_of_lt hcap.1] at this
+  subst hcc
+  have hw209 : g'' 209 = ptr := by
+    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 2208) = _
+    rw [hb0, show Fragment.fragBase m0 + BitVec.ofNat 64 2208 = off (reg st1.data .rdi) 8 by
+      rw [hrdi', ProverAsm.Runtime.add_ofNat_add], ProverAsm.Bus.X64.word_of_usizeAt hp']
+    exact BitVec.eq_of_toNat_eq (by simp)
+  have hw210 : g'' 210 = BitVec.ofNat 64 (blockLanesWords 12) := by
+    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 2216) = _
+    rw [hb0, show Fragment.fragBase m0 + BitVec.ofNat 64 2216 = off (reg st1.data .rdi) 16 by
+      rw [hrdi', ProverAsm.Runtime.add_ofNat_add]]
+    exact ProverAsm.Bus.X64.word_of_usizeAt hl'
+  have hcapN : (g'' 208).toNat = cap' := by
+    rw [hw208, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap.1]
+  have hwords' : blockLanesWords 12 = 25600 := rfl
+  have hpos : 0 < 8 * cap' := by omega
+  refine ⟨CallEff.of_rtpost_in hpost hk0 (fun _ ha => hRO.own hr1 ha)
+      (fun _ ha => .inl (outB_below h hS8 (Fragment.callee_scratch hstk hSb hrsp1 ha).1)) (fun q hq => ?_)
+      (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
+    fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
+    alias3 hA hAr hAa (B := c3B) rfl he h87'' h165'' st2.data,
+    bounds3 h hA (B := c3B) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_, ?_⟩
+  · -- the result's 24 bytes, frame range `(0, 2200, 2224)`
+    rw [hrdi'] at hq
+    have hnw : NoWrap (Fragment.fragBase m0 + BitVec.ofNat 64 2200) 24 := by
+      unfold NoWrap
+      rw [toNat_add_ofNat _ _ (by omega)]
+      omega
+    rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)] at hq
+    exact ⟨_, List.mem_singleton_self _, _, _, hreg0, by simp only; omega, by simp only; omega⟩
+  · obtain ⟨ho, hbel⟩ := rs3_off h hS8 hRO hA hAr hAl hg h83 h87 h165 hr1 hla hb31 hrb hi
+    exact hh.elim ho fun hs => hbel (Fragment.callee_scratch hstk hSb hrsp1 hs).1
+  · rcases hq with hq | hq
+    · refine .inl ?_
+      rw [hAd] at hq
+      exact inLim_sub (regions3 hAr rfl he) (fun q hq => lim3_sub q hq) hq
+    · exact hq.elim
+  · -- the facts after the call
+    have hR' : R σ' st2.data := hRO.call hSb hr1 hk0 hrsp1 hpost hng hkl fun q hq => by
+      rw [hrdi', e2200] at hq
+      exact slot (by decide) _ hq
+    refine ⟨PR.stepσ' hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ((hm.kept_ro hA.wf).trans hk12)
+      hbuf ⟨hR', ?_, ?_⟩ hkl, h165''⟩
+    · obtain ⟨hO, hI, hW⟩ := hb31
+      unfold Blocks3
+      rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
+      exact ⟨hO.keep (hkl _ hO.1) hk12, hI.keep (hkl _ hI.1) hk12, hW.keep (hkl _ hW.1) hk12⟩
+    · refine ⟨?_, hlt, by rw [hw210, BitVec.toNat_ofNat]; rfl, by
+        rw [hw210, hcapN, BitVec.toNat_ofNat]; exact hle, fun i hi => by rw [hw209]; exact hwords i hi⟩
+      rw [hw209, hcapN]
+      exact hRO.handed hr1 hk0 hfresh.1 hfresh.2.1 hpos fun _ h => h.elim
+
+end
+
+end
+
+end ProverAsm.Layout.X64.Build

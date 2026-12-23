@@ -70,19 +70,19 @@ def bound3L (lf : Leaf) : Bool :=
 
 /-- D3's padding `Vec` at a leaf into `cD3`: none (`160(%rsp)` `-1`) from `c3` and `c3L`; from `c3B`
 `block_lanes_into`'s, its capacity (ghost 208), its buffer (209, as the capacity is not `-1`) and its length
-(210). -/
+(210), its writes the frame's. -/
 def pad3 (A : Cut2) (S : SState) : Bool :=
   if A.i == 1829 then
     wordOf8 S 0 168 == .var 208 &&
       wordOf8 S 0 856 == .ite (.not (.cmp .eq .W64 (.var 208) (.lit 18446744073709551615))) (.var 209) (.lit 0) &&
-      wordOf8 S 0 864 == .var 210
+      wordOf8 S 0 864 == .var 210 && writesWithin S dirtyB
   else wordOf8 S 0 168 == .lit 18446744073709551615
 
 /-- `block_lanes_into`'s slot at a call leaf, `1344(%rsp)`, is `None` (zero). -/
 def slot3 (S : SState) : Bool := (List.range 8).all fun i => findWrite 0 (1352 + i) S.mem == some (.lit 0, i)
 
 /-- A leaf of a walk of S3 from `A`: a stop call (RSP 8 into the frame), the loop's cut (its index bounded),
-`block_lanes_into`'s call returning to `c3B` (its slot `None`), or D3's start (its padding `Vec`, `pad3`); its
+`block_lanes_into`'s call returning to `c3B` (its slot `None`, not from `c3B`), or D3's start (its padding `Vec`, `pad3`); its
 writes in `lim3`. -/
 def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
@@ -92,7 +92,7 @@ def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
     else if j == 1856 then edgeOk2 (σ3D lf.S) A cD3 rs3.length lf.S lim3 && pad3 A lf.S
     else false
   | .call l r =>
-    l == "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into" && r == 1829 &&
+    A.i != 1829 && l == "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into" && r == 1829 &&
       lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.ptr 0 2200) &&
       lf.S.reg .rsi == some (.lit 12) && lf.S.reg .rdx == some (.ptr 0 1352) && slot3 lf.S &&
       callOk2 (σ3B lf.S) [] resBL A c3B rs3.length lf.S lim3 [(0, 2200, 2224)] []

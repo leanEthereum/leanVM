@@ -202,7 +202,7 @@ theorem leaf3_cases {A : Cut2} {lf : Leaf} (h : leaf3Ok A lf = true) :
     (∃ j, lf.stop = .at j ∧ j ∈ stopSites ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
     (lf.stop = .at 1781 ∧ edgeOk2 (σ3L lf.S) A c3L rs3.length lf.S lim3 = true ∧ bound3L lf = true) ∨
     (lf.stop = .at 1856 ∧ edgeOk2 (σ3D lf.S) A cD3 rs3.length lf.S lim3 = true ∧ pad3 A lf.S = true) ∨
-    (lf.stop = .call blockLanesIntoLabel 1829 ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
+    (lf.stop = .call blockLanesIntoLabel 1829 ∧ A.i ≠ 1829 ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
       lf.S.reg .rdi = some (.ptr 0 2200) ∧ lf.S.reg .rsi = some (.lit 12) ∧
       lf.S.reg .rdx = some (.ptr 0 1352) ∧ slot3 lf.S = true ∧
       callOk2 (σ3B lf.S) [] resBL A c3B rs3.length lf.S lim3 [(0, 2200, 2224)] [] = true) := by
@@ -227,10 +227,11 @@ theorem leaf3_cases {A : Cut2} {lf : Leaf} (h : leaf3Ok A lf = true) :
   | call l r =>
     dsimp only at h ⊢
     simp only [Bool.and_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨⟨⟨hl, hr⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨hA, hl⟩, hr⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+    rw [bne_iff_ne] at hA
     rw [beq_iff_eq] at hl hr h1 h2 h3 h4
     subst hl hr
-    exact .inr (.inr (.inr ⟨rfl, h1, h2, h3, h4, h5, h6⟩))
+    exact .inr (.inr (.inr ⟨rfl, hA, h1, h2, h3, h4, h5, h6⟩))
   | _ => cases h
 
 /-- A call leaf `leaf3Ok` accepts returns to 1829, the cut's `ret`. -/
