@@ -12,8 +12,8 @@ environment's words in the frame (`frame_word`, off the site's slot), the groups
 the folds (bytes of the run's blocks, `block_same`), `committed` (read bytes, `rd_same`), the
 buffer's zeros; the two tables (`wtsM_length`), the folds' blocks not wrapping (`foldBls_nw`, the
 run's blocks), each slot's `n` words in `committed` (`slots_in`, from `ProvePre.block` and
-`ProvePre.bws`), the permutation table and `fold_group`'s masks (`constAt_at`, `ProvePre.perm` and
-`ProvePre.masks`).
+`ProvePre.bws`), `9 ≤ n_log` (`nM_facts`, `Shape.Valid`), the permutation table and `fold_group`'s
+masks (`constAt_at`, `ProvePre.perm` and `ProvePre.masks`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -141,8 +141,8 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   obtain ⟨hfl, h107, hfbuf, hfold⟩ := hf.keep (d' := { st.data with dmem := m }) hblF
   refine ⟨?e, ⟨?pr1, ?pr2⟩, ?fr, ⟨?f1, ?f2, ?f3, ?f4, ?f5⟩, ⟨?v1, ?v2, ?v3⟩, ?np, ?npos,
     ⟨?gv1, ?gv2⟩, rfl, ?sps, ?groups, ⟨?fv1, ?fv2⟩, ?tns, ?folds, ?committed, ?buf, wtsM_length,
-    foldBls_nw hr, fun _ hg _ hs ↦ slots_in he hg hs, constAt_at he hr hk he.perm,
-    fun N hN ↦ constAt_at he hr hk (he.masks N hN)⟩
+    foldBls_nw hr, fun _ hg _ hs ↦ slots_in he hg hs, (nM_facts he).2.1,
+    constAt_at he hr hk he.perm, fun N hN ↦ constAt_at he hr hk (he.masks N hN)⟩
   case e =>
     have := fw (o := 184) (v := .ptr 0 (344 : Nat)) (by simp [c1018, base, wordsHead, jobWords])
       (by decide) (by decide)

@@ -175,6 +175,8 @@ structure SumsMem (y : SumsLayout) (d : DataMem) : Prop where
   /-- Each group's slot `s` has its `n` words in `committed`, so `fold_group`'s `s · n + start`
   (`start < n`) is below `2 ^ 64`. -/
   slots : ∀ g ∈ y.gs, ∀ s ∈ g.2, (s + 1) * y.n ≤ y.committed.size
+  /-- The shape's steps, `2 ^ n_log`, are whole chunks of `512` (`Shape.Valid`). -/
+  nLog9 : 9 ≤ y.sh.nLog
   /-- The permutation table and `fold_group`'s masks. -/
   perm : ConstAt (fun _ ↦ True) d permLabel 512 permValue
   masks : ∀ N ∈ FoldGroup.chunkCounts, ConstAt (fun _ ↦ True) d (FoldGroup.maskLabel N) 1 15
