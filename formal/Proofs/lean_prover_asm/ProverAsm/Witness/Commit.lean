@@ -1251,7 +1251,7 @@ theorem ood_pre :
     ⟨?_, ?_⟩, ht, vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, ?_⟩, rfl,
     ⟨8, ?_, ?_, ?_, by decide, by decide, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-    ?_, ?_, ?_, ?_, List.mem_singleton.mpr rfl, by decide, ?_, rfl, by rw [hlog]; decide, by rw [hlog],
+    ?_, ?_, ?_, ?_, List.mem_singleton.mpr rfl, by decide, ?_, rfl, by decide, by rw [hlog]; decide, by rw [hlog],
     by rw [hlog]; decide, mapped_at holdF 2360 56 (by rw [length_frameO]; decide), ?_, ?_, ?_, ?_,
     ?_, rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_regions_append
       (mapped_tables ht) mapped_vt_mle) mapped_panicRc) mapped_tls), by unfold OffStack NoWrap Apart; decide, tlsIndex_m.1, tlsIndex_m.2, inTask_m,

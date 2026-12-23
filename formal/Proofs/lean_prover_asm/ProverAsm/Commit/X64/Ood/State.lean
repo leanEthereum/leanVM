@@ -53,6 +53,16 @@ theorem mem_heap0_blocks (buf : BitVec 64) {cap0 : Nat} (hc : cap0 < 2 ^ 63) (p 
 section
 variable [Kraken.Labels]
 
+/-- **`OodPre`'s stack is not empty at `prove_execution`'s site**: the stack is `commit_keeping`'s message, of
+`nLanes · 2^(logN - 6)` words with `1 ≤ nLanes` (`CommitPre`); a power of two is at least `1`, whatever
+`logN - 6` is, so the message has a word. -/
+theorem msg_pos {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {loc : CommitLoc} {msg : List K} {m : MachineData} (h : CommitPre rt S σ T pool wp cell sc loc msg m) :
+    1 ≤ msg.length := by
+  obtain ⟨nLanes, hlen, h1, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  rw [hlen]
+  exact Nat.mul_le_mul h1 (Nat.one_le_two_pow)
+
 /-- **The `ProverState` at the start is the transcript tier's**: from `OodPre`, with the openings' pointer `p`. -/
 theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
     {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m : MachineData}
@@ -60,7 +70,7 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tl
     (hp : UsizeAt m.dmem (off (proveOodLoc.ps m) 272) p) :
     ProverStateAt σ m.dmem (proveOodLoc.ps m) sponge proof [] (heap0 buf cap0 p) := by
   obtain ⟨-, -, -, hRt, -, -, -, -, -, hst, -, ⟨cap, hcap, hptr, hlen, hle, hc63, -, -, hbytes⟩, hcap0, h264, -,
-    h280, hlive, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -⟩ := h
+    h280, hlive, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -⟩ := h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
   subst hcc

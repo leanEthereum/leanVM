@@ -104,7 +104,7 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∧ ¬ InRange (frameAt m0 320) 24 q ∧
       ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff) (psSize - proofOff) q ∧
       ∀ r ∈ restRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex, ¬ InRange r.1 r.2 q := by
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -⟩, hcap0, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -⟩, hcap0, -, -, -, -, -, -, -, -, -, -, -,
     -, ⟨hreg, hpw⟩, -, hapF, hsp, -, -⟩ := id h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2

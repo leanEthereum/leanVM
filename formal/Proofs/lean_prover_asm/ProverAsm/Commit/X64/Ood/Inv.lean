@@ -95,7 +95,7 @@ theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : Bi
 theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex) {a : BitVec 64}
     (ha : InRange r.1 r.2 a) : ¬ InRange (Fragment.fragBase m0) 8 a := fun hb => by
-  have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
+  have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
   have hstk := h.2.2.2.1.1
   have hsub := Fragment.sub_toNat hstk.1
   have hfb := Fragment.fragBase_toNat h.2.2.1.1

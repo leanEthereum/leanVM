@@ -106,7 +106,7 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLo
     (hrt : Fragment.RtF rt σ0 T sc m0 σ0 d) :
     SampleVecPre rt Sr σ0 sponge proof [] (heap0 buf cap0 p) d := by
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive, -, -, -, -,
+  obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive, -, -, -, -, -,
     -, hL63, -, ⟨hreg, hpw⟩, -, hapF, -, -, -⟩ := id h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
@@ -271,7 +271,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, ⟨p, hp⟩, -, -, -, -, -, -, hL1, -, -, -, -, -, hsp, -,
+  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, ⟨p, hp⟩, -, -, -, -, -, -, -, hL1, -, -, -, -, -, hsp, -,
     -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hS8 : 8 ≤ S := by omega

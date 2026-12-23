@@ -93,7 +93,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
 theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : ByteOk (rtL σ0 T sc) buf cap0 m0 q) :
     ¬ Fragment.InFrag m0 2888 q ∧ ¬ scratchRet m0 S q := by
-  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -,
     ⟨hreg, -⟩, -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
@@ -164,7 +164,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, -⟩ := hlf
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
-    -, -, -, -, -, ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
+    -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
   subst hcc

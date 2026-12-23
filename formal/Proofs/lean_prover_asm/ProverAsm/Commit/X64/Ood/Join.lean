@@ -125,7 +125,7 @@ theorem cM_step (hp : Placed code k)
   · -- four scalars waiting: `duplex`, its challenge at `480`
     obtain ⟨hm, hc, hpc⟩ := hlf
     obtain ⟨hMid, hlimbs, hdf⟩ := hA.p
-    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, hapF, -, -,
+    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, hapF, -, -,
       -⟩ := id h
     have hstk : StackOk m0 S := hRt.1
     have h8 := hF.1
