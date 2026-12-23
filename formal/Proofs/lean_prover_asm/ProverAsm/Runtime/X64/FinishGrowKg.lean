@@ -832,7 +832,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi nbytes rfl]
     exact nbytes_toNat rfl hpre hA.fixed hb
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; have := hpre.2.2.1; omega, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
