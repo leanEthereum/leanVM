@@ -32,9 +32,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A leaf leaves the frame's `8 · w` bytes at `os` alone (`os = od`) or copies them to `od`. -/
-def movedW (S : SState) (os od w : Nat) : Bool := (os == od && untouched S 0 os (8 * w)) || copied S 0 od 0 os w
-
 /-- The column count `len` (ghost 53) and the padding's bytes (54). -/
 def TabG (len : Nat) (g : Nat → BitVec 64) : Prop := g 53 = BitVec.ofNat 64 len ∧ g 54 = BitVec.ofNat 64 (24 * len)
 
