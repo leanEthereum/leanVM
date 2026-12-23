@@ -396,8 +396,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       he 26 (by omega)]
     have hf1 := hkb1 (tkB a) _ hf hf.1.1
     exact ⟨hfr _ _ hf1, hng _ hf.1.1 (by rw [hgp1]; exact hg0), hnl, hnb⟩
-  · unfold B4
-    rw [fillsTo_succ]
+  · rw [fillsTo_succ]
     exact Bufs4.congr (fun j hj => he j (by omega)) hB42
   · rcases hbuf with h0 | hK
     · exact .inl h0

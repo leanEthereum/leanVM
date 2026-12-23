@@ -57,7 +57,7 @@ segments' steps and the result at the stop. -/
 def Rest (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
   ∃ P6 PT5 P7 P8,
-    Seg k S σs T pool wp sc tb a m0 c5 (PF2 R₂ σs T sc pool wp k tb m0 M 6) c6 P6 ∧
+    Seg k S σs T pool wp sc tb a m0 c5 (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ Win5 a M g) c6 P6 ∧
     Seg k S σs T pool wp sc tb a m0 c6 P6 cT5 PT5 ∧ Seg k S σs T pool wp sc tb a m0 cT5 PT5 c7 P7 ∧
     Seg k S σs T pool wp sc tb a m0 c7 P7 c8 P8 ∧ AtEnd k rt S σs T pool wp cell tb sc a m0 P8
 

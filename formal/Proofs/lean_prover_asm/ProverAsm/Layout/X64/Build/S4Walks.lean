@@ -80,6 +80,16 @@ theorem callS4_lim3 {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)
 def σ5 (S : SState) : List (Nat × Sym) :=
   [(227, wordOf8 S 0 968), (228, wordOf8 S 0 976), (229, wordOf8 S 0 984), (230, wordOf8 S 0 992)]
 
+/-- The edge to `c5` reads the first four windows' lengths (at `16 c + 8` in the windows' block, region `rWin`), each
+the memory's (ghost 24), else it stops. -/
+def lenCond5 (c : Nat) : SBool := .not (.cmp .eq .W64 (.load rWin (16 * c + 8) 8) (.var 24))
+
+/-- **The edge to `c5` holds the first four windows** (`Win5`): the ghosts the windows' addresses (at `16 c` in their
+block), each length the memory's. -/
+def win5Ok (lf : Leaf) : Bool :=
+  σ5 lf.S == (List.range 4).map (fun c => (227 + c, .load rWin (16 * c) 8)) &&
+    (List.range 4).all fun c => lf.conds.contains (lenCond5 c, false)
+
 /-- The `FillCtx` at `1344(%rsp)` at table `k`'s `fill` call: the padding row's `Vec` (ghosts 223 to 225), the trace
 (the execution's `56`), the memory (the execution), `gpow` (`g_powers`' buffer 22 and length 26), the instructions
 (the program's buffer 221 and length 21), the `KECCAK` input lanes (`q_keccak`'s window 204, `50 · steps` words),
@@ -120,7 +130,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if j == 2060 then
       if A.i == 2027 then edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S
       else k < 5 && (A.i == 2113 || A.i == 2125) && edgeS4 [] A (cH (k + 1)) lf.S
-    else if j == 2158 then k == 5 && (A.i == 2113 || A.i == 2125) && edgeS4 (σ5 lf.S) A c5 lf.S
+    else if j == 2158 then k == 5 && (A.i == 2113 || A.i == 2125) && edgeS4 (σ5 lf.S) A c5 lf.S && win5Ok lf
     else false
   | .call l r =>
     lf.S.reg .rsp == some (.ptr 0 0) && r == A.ret &&
