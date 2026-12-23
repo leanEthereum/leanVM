@@ -76,7 +76,7 @@ theorem holdsAt_ws {d : DataMem} {a : BitVec 64} {l : List Nat} (h : HoldsAt d a
   have hlen : 8 * k + i < (l.flatMap w).length := by rw [length_ws]; omega
   have := getElem?_ws l k i hk (by omega)
   rw [List.getElem?_eq_getElem hlen, List.getElem?_eq_getElem hi, Option.some.injEq] at this
-  rw [add_ofNat_add, h _ hlen, this]
+  rw [Commit.add_ofNat_add, h _ hlen, this]
 
 theorem usz_ws {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k n : Nat)
     (hk : k < l.length) (hb : b = a + BitVec.ofNat 64 (8 * k)) (hn : l[k] = n) (hn' : n < 2 ^ 64) :
@@ -98,7 +98,7 @@ theorem wordOf_ws {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d 
 
 theorem addr_step {a b : BitVec 64} {k : Nat} (hb : b = a + BitVec.ofNat 64 (8 * k)) (j : Nat) :
     b + BitVec.ofNat 64 (8 * j) = a + BitVec.ofNat 64 (8 * (k + j)) := by
-  rw [hb, add_ofNat_add, Nat.mul_add]
+  rw [hb, Commit.add_ofNat_add, Nat.mul_add]
 
 /-- An empty `Vec` (capacity `0`, the dangling `8`) at words `k` to `k + 2` of a region. -/
 theorem vecEmpty {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k : Nat)
@@ -119,7 +119,7 @@ theorem holds_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)
     (hb : b = a + BitVec.ofNat 64 j) : HoldsAt d b (z k) := fun i hi ↦ by
   have hi' : i < k := by simpa using hi
   subst hb
-  rw [add_ofNat_add, h (j + i) (by simp; omega)]
+  rw [Commit.add_ofNat_add, h (j + i) (by simp; omega)]
   simp
 
 theorem wordAt_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)) (j k : Nat)
@@ -136,7 +136,7 @@ theorem mapped_append {d : DataMem} {a : BitVec 64} {n k : Nat} (h1 : Mapped d a
   by_cases h : i < n
   · exact h1 i h
   · have := h2 (i - n) (by omega)
-    rwa [add_ofNat_add, Nat.add_sub_cancel' (by omega)] at this
+    rwa [Commit.add_ofNat_add, Nat.add_sub_cancel' (by omega)] at this
 
 /-! ## Ranges -/
 

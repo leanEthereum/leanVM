@@ -181,13 +181,6 @@ def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::absorb(&self, first_leaf, rows)` -/
 
-/-- `ZERO_STATE`, the zero Keccak state whose address `absorb` hands `hash_many_from_state_uninit` for the climb to
-the cut: 200 zero bytes. -/
-def zeroStateTable : Label × List UInt8 := (".Lanon.8452a034753561ef8dfe2924a1481160.226", List.replicate 200 0)
-
-/-- The read-only data `absorb` and its callees read: `hash_many_from_state_uninit`'s tables and `ZERO_STATE`. -/
-def absorbTables : List (Label × List UInt8) := zeroStateTable :: ProverAsm.Statement.Keccak.hashManyTables
-
 /-- The nodes' buffer of the builder `st` below `2^63` bytes, a `Vec`'s bound (`isize::MAX`): the uncut tree's
 leaves are hashed into it. A live heap block's bound (`LiveMapped`) for a caller that holds the runtime. -/
 def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1) < 2 ^ 63
@@ -321,9 +314,10 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
       BuilderWrites (reg m .rdi) np up ups (Builder.complete keccakF1600 64 st level first n) p) ∧ Saved m m'
 
-/-- **`complete`'s contract.** -/
+/-- **`complete`'s contract**: it returns, never stopping (it allocates nothing, and its panics are
+unreachable from its precondition). -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
-  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
+  ∀ st np up ups fp level first n, Spec (Kraken.label! completeLabel)
     (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/

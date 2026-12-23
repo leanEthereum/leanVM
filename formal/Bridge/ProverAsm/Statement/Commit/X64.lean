@@ -365,8 +365,19 @@ def runLayersTables : List (Label × List UInt8) :=
 def transformTables : List (Label × List UInt8) :=
   runLayersTables ++ [(".Lanon.8452a034753561ef8dfe2924a1481160.106", List.replicate 8 0)]
 
-/-- `commit_keeping`'s read-only data: `standard`'s and `transform`'s. -/
-def commitTables : List (Label × List UInt8) := standardTables ++ transformTables
+/-- `ZERO_STATE`, the zero Keccak state whose address `MerkleBuilder::absorb` hands `hash_many_from_state_uninit`
+for the climb to the cut: 200 zero bytes (`.zero 200` in `.rodata..Lanon.8452a034753561ef8dfe2924a1481160.226`,
+the pinned assembly's line 455000). -/
+def zeroStateTable : Label × List UInt8 := (".Lanon.8452a034753561ef8dfe2924a1481160.226", List.replicate 200 0)
+
+/-- The read-only data `MerkleBuilder::absorb` and its callees read: `ZERO_STATE` and
+`hash_many_from_state_uninit`'s tables. -/
+def absorbTables : List (Label × List UInt8) := zeroStateTable :: Keccak.hashManyTables
+
+/-- `commit_keeping`'s read-only data: `standard`'s, `transform`'s and `absorb`'s but the round constants
+(`Keccak.rcLabel`), which `CommitPre` states apart (`RcAt`). -/
+def commitTables : List (Label × List UInt8) :=
+  standardTables ++ transformTables ++ absorbTables.filter (·.1 ≠ Keccak.rcLabel)
 
 /-! ## The vtables -/
 
@@ -465,7 +476,8 @@ def claimOnceClosureLabel : Label :=
 /-- The offset of a `dyn FnMut` vtable's `call_mut` slot. -/
 def vtableCallMut : Nat := 32
 
-/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes. -/
+/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes, in `.data.rel.ro` (the pinned assembly's line 453811):
+a relocated word the loader fills with `claimOnceClosureLabel`'s address. -/
 def claimOnceSlot [Kraken.Labels] : BitVec 64 × Nat :=
   (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut, 8)
 
@@ -733,21 +745,26 @@ unmapped) is among the bytes `Fresh` where the job's model places the blocks a c
 def RtFresh (j : SinkJob) (σ : RtState) (d : DataMem) : Prop :=
   ∀ q, RtMem σ 0 noLines d q → j.Fresh q
 
+/-- The rows `xs` at RDX are off every block of the job's heap `H` (in `m`'s memory): a call writes a block of
+its heap (the Merkle builder's flags) before it reads its rows. -/
+def RowsOffHeap (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) (xs : List K) : Prop :=
+  ∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)
+
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
 rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv` and `Pre`, the direction
 flag clear and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the ones `transform` hands the pool:
 `TransformPre`, `JobSpec`) off its stack, none of the runtime's and apart from its GOT slots, the heap's blocks
-live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as `ClaimPre`,
-`OffRt` and `JobHeap` give the trampoline); and the memory the runtime could hand out (`RtMem` with no scratch
-lines: the runtime's or unmapped) among the bytes `Fresh` where the model places the blocks a call allocates;
-and the heap's blocks off its stack (`HeapOffStack`, as `HeapPre` gives the trampoline);
-it either reaches a stop entry (a failed allocation's `handle_error`) or returns to the
-runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and owns only what
-`σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to
-`Same` but for the pool's frame of a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and
-unmapped memory but for the blocks it allocated and keeps), and the callee-saved registers kept; as the pool's
-`JobSpec` asks of a claim. The blocks it allocates and keeps are tracked: each block live after the call and
-not before is made of memory the runtime owned or that was unmapped (`RtMem` with no scratch lines, as
+live, and the rows off its stack, none of the runtime's, apart from its GOT slots, from `J` and from the heap's
+blocks (`RowsOffHeap`; as `ClaimPre`, `OffRt` and `JobHeap` give the trampoline); and the memory the runtime
+could hand out (`RtMem` with no scratch lines: the runtime's or unmapped) among the bytes `Fresh` where the
+model places the blocks a call allocates; and the heap's blocks off its stack (`HeapOffStack`, as `HeapPre`
+gives the trampoline); it either reaches a stop entry (a failed allocation's `handle_error`)
+or returns to the runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and
+owns only what `σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory
+`eff first xs` up to `Same` but for the pool's frame of a claim that calls the runtime (`RtFrame`: its stack, and
+the runtime's and unmapped memory but for the blocks it allocated and keeps), and the callee-saved registers kept;
+as the pool's `JobSpec` asks of a claim. The blocks it allocates and keeps are tracked: each block live after the
+call and not before is made of memory the runtime owned or that was unmapped (`RtMem` with no scratch lines, as
 `RtStep`'s last clause asks of a claim) and is in the job's heap after the call; and each block of the heap
 after the call was in the heap before it or was not live before it: one the trampoline's `HeapPre` placed off
 the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the claim needs); this is
@@ -766,7 +783,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
       OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
       GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-      (∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p) ∧ HeapOffStack S H m)
+      RowsOffHeap H m xs ∧ (∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p) ∧ HeapOffStack S H m)
     (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
         SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
@@ -797,7 +814,7 @@ def SinkCallAt [Kraken.Labels] (rt : Runtime) (S : Nat) (sink : Sink) (J : BitVe
     (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
     OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
     GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-    (∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)) ∧ HeapOffStack S H m
+    RowsOffHeap H m xs ∧ HeapOffStack S H m
 
 /-- The byte `q` is the job's: one of its bytes `J` or a byte of a block of its heap `H` read from `d`. -/
 def JobByte (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) (q : BitVec 64) :
@@ -1283,9 +1300,10 @@ the jobs `transform` publishes (`commitVtables`, `transformVtables`); the `call_
 that initializes the Merkle builder's flags, which `absorb` hands to `Once::call` (`ClaimOnceVtableAt`); the round
 constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
 (`PanicFree`); the tables, the vtables
-(`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
-runtime's or the pool's (`RodataSafe`). The message, the fields, the tables, the vtables and the round constants
-are apart, off the stack, none of the runtime's.
+(`vtableRegions`, read after the fragment's first allocations), the round constants, the `call_mut` slot
+(`claimOnceSlot`, in `.data.rel.ro`) and the counter none of the runtime's or the pool's (`RodataSafe`). The
+message, the fields, the tables, the vtables, the round constants and the `call_mut` slot are apart, off the stack,
+none of the runtime's.
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1297,7 +1315,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
@@ -1309,7 +1327,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot])
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

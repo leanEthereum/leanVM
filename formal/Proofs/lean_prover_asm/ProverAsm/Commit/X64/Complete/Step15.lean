@@ -7,10 +7,10 @@ public import ProverAsm.Commit.X64.Absorb.Div
 /-!
 # `MerkleBuilder::complete`: the unit's counter
 
-`c15_step`: after the division, the unit's index against the level's counters' count (a panic past it),
-then the level's counters' box and `n >> H`, to the `lock xadd` (`cX`) with the unit's counter (region 3,
-born). A counter's facts (`ctr_facts`): its address, apart from the stack, the builder and the counters'
-outer box.
+`c15_step`: after the division, the unit's index against the level's counters' count (its panic past it
+unreachable: `first >> H` lies in level `level + H`), then the level's counters' box and `n >> H`, to the
+`lock xadd` (`cX`) with the unit's counter (region 3, born). A counter's facts (`ctr_facts`): its address,
+apart from the stack, the builder and the counters' outer box.
 -/
 
 namespace ProverAsm.Commit.X64.Complete
@@ -86,11 +86,11 @@ end
 section
 variable [Host] {k : Nat} {c : Call}
 
-/-- **After the division**: the unit's index in bounds, to the `lock xadd`; else a panic; under any step
-relation that takes the steps within `complete`'s accesses. -/
+/-- **After the division**: the unit's index in bounds, to the `lock xadd` (the panic past it unreachable);
+under any step relation that takes the steps within `complete`'s accesses. -/
 theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g st) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s =>
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ Keep g g') st := by
   obtain ⟨⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩, h31, h32, h33, h40, h41, h34, h35, h36⟩ := hA.p
   obtain ⟨h, hN, hh, -, -⟩ := hp.shape
@@ -135,9 +135,30 @@ theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
         rw [h36]
         exact inRange_off c.up (by omega)
       | _ + 1, hb => simp at hb
+  -- the unit's index is in bounds: `first >> H` lies in level `level + H`
+  have hidx0 : (g 40).toNat < unitCount c.st (g 24).toNat := by
+    obtain ⟨-, -, hn0, -, -⟩ := hp.group_bounds hG
+    obtain ⟨-, -, -, -, -, -, hin, -⟩ := id hG
+    have hL24 : (g 24).toNat ≤ h := by omega
+    have hF : (g 22).toNat < 2 ^ (h - (g 21).toNat) := by
+      rw [shiftRight_two_pow hN hL] at hin; omega
+    have hx : (g 22).toNat >>> (g 23).toNat < 2 ^ (h - (g 24).toNat) := by
+      rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add,
+        show h - (g 24).toNat + (g 23).toNat = h - (g 21).toNat by omega]
+      exact hF
+    show (g 40).toNat < (c.N >>> (g 24).toNat + unitNodes - 1) / unitNodes
+    rw [h40, h33, h31, shiftRight_two_pow hN hL24]
+    generalize (g 22).toNat >>> (g 23).toNat = x at hx
+    have hw := Nat.two_pow_pos (h - (g 24).toNat)
+    generalize 2 ^ (h - (g 24).toNat) = w at hx hw
+    simp only [unitNodes]
+    rcases Nat.le_total w (2 ^ 10) with hle | hle
+    · rw [Nat.min_eq_right hle, Nat.div_eq_of_lt hx]; omega
+    · rw [Nat.min_eq_left hle]; omega
   refine At2.walkR hlift hk hA hin (cuts := cuts) (jt := jumpTable code) w15 ⟨trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hk hA.wf w15_noRet w15P hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
-      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+    ⟨fun s ⟨_, hc, _⟩ => absurd (show (!(CmpOp.apply .ult .W64 (g 40) ((c15.envAt k g st.data).load 2 8 8))) = true
+        from hc.1) (by rw [l28, ult_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu8.1]; simpa using hidx0),
+      fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hb : (!(CmpOp.apply .ult .W64 (g 40) ((c15.envAt k g st.data).load 2 8 8))) = false := hc.1
   rw [l28, ult_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu8.1] at hb
   have hidx : (g 40).toNat < unitCount c.st (g 24).toNat := by simpa using hb
@@ -190,10 +211,10 @@ theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
         · exact absurd rfl hne
         · simp [cX, rs2] at hr2'
     · rw [g39]; exact Call.ctr_X (Call.ctr_byte hL' hidx hi)
-  refine .done _ (.inr ⟨_, hA.nextF (B := cX) hm hpc (k0 := 18) (σ := σ15) (p := 3) (lim := limF) e15_ok hfr
+  refine .done _ ⟨_, hA.nextF (B := cX) hm hpc (k0 := 18) (σ := σ15) (p := 3) (lim := limF) e15_ok hfr
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e15_cov h)) .inr) ?_,
-    rfl, rfl, rfl, rfl⟩)
+    rfl, rfl, rfl, rfl⟩
   · have hb3 : (cX.envAt k (gOf σ15 (c15.envAt k g st.data)) s.data).base 3 =
         gOf σ15 (c15.envAt k g st.data) 39 := Env.base_eq rfl
     simp only [cX, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -208,7 +229,7 @@ theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
 /-- **After the division** (`c15_stepR`). -/
 theorem c15_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g st) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ Keep g g') st :=
   c15_stepR lift_step1 hk hp hA
 

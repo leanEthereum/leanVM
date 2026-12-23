@@ -113,13 +113,17 @@ theorem r10Sym_eval (h : (env.vars 24).toNat < 64) : r10Sym.eval env = env.vars 
   simp only [r10Sym, Sym.eval]
   exact and63 h
 
+/-- **The width** of level `level + h`: `N >> (level + h)`. -/
+theorem wSym_eval {N : Nat} (h42 : env.vars 42 = BitVec.ofNat 64 N) (hN : N < 2 ^ 64)
+    (h : (env.vars 24).toNat < 64) : (wSym.eval env).toNat = N >>> (env.vars 24).toNat := by
+  simp only [wSym, nSym, Sym.eval]
+  rw [r10Sym_eval h, h42, shr_toNat _ h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hN]
+
 /-- **The unit**: `min(N >> (level + h), 1024)`. -/
 theorem unitSym_eval {N : Nat} (h42 : env.vars 42 = BitVec.ofNat 64 N) (hN : N < 2 ^ 64)
     (h : (env.vars 24).toNat < 64) :
     (unitSym.eval env).toNat = min unitNodes (N >>> (env.vars 24).toNat) := by
-  have hw : (wSym.eval env).toNat = N >>> (env.vars 24).toNat := by
-    simp only [wSym, nSym, Sym.eval]
-    rw [r10Sym_eval h, h42, shr_toNat _ h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hN]
+  have hw := wSym_eval h42 hN h
   show (if CmpOp.apply .ult .W64 (wSym.eval env) (BitVec.ofNat 64 1024) = true then wSym.eval env
     else BitVec.ofNat 64 1024).toNat = min 1024 _
   rw [ult_toNat, hw]
