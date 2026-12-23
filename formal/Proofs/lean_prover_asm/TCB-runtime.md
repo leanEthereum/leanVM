@@ -16,10 +16,10 @@ A contract is a hypothesis of the end theorem, never an axiom: the theorem holds
 | `MemsetSpec S` | `memset` | The signature verifiers' `MemsetPre` and `MemsetPost`, with the scratch stack. |
 | `MemmoveSpec S` | `memmove` | As `memcpy`, with overlapping strings allowed. |
 | `BcmpSpec S` | `bcmp` | EAX is `0` exactly when the two strings are equal; memory is unchanged but for the scratch stack. |
-| `MallocSpec rt S` | `malloc` | Fails with `0`, or hands out a block of the requested size from the runtime's memory or from unmapped memory, aligned to each power of two up to 16 that is at most the size, and records it as live. |
-| `CallocSpec rt S` | `calloc` | As `malloc` of the product, which fails on overflow; the block holds zeros. |
+| `MallocSpec rt S` | `malloc` | Of a nonzero size: fails with `0`, or hands out a block of the requested size from the runtime's memory or from unmapped memory, aligned to each power of two up to 16 that is at most the size, and records it as live. |
+| `CallocSpec rt S` | `calloc` | As `malloc` of the product, which must be nonzero and fails on overflow; the block holds zeros. |
 | `ReallocSpec rt S` | `realloc` | Of a live block to a nonzero size: fails and keeps the block, or hands out a block holding the old block's first bytes, which replaces it among the live blocks. |
-| `PosixMemalignSpec rt S` | `posix_memalign` | With an alignment that is a power of two and a multiple of 8: on success writes an aligned handed-out block to the output word. |
+| `PosixMemalignSpec rt S` | `posix_memalign` | With an alignment that is a power of two and a multiple of 8 and a nonzero size: on success writes an aligned handed-out block to the output word. |
 | `FreeSpec rt S` | `free` | Of a null pointer, or of a live block, which the runtime may take back. |
 | `FutexWakeSpec S` | `syscall` | `SYS_futex` with `FUTEX_WAKE`: no effect on memory. The pool's dispatch wakes parked workers so. |
 | `TlsGetAddrSpec rt S tb` | `__tls_get_addr` | Returns the thread's block of thread-local storage `tb` plus the offset in the `tls_index`; may allocate in the runtime's memory. |
@@ -30,7 +30,7 @@ A contract is a hypothesis of the end theorem, never an axiom: the theorem holds
 | `OnceCallSpec rt S` | `std::sys::sync::once::futex::Once::call` | Higher-order, for a closure meeting its own contract. In the sequential view (the calls on one `Once` are linearizable: the initializing call's closure run and store of `0` are one step, a concurrent caller waits inside `Once::call` and returns after it), a call starts with the word `3` or `0`: from `3` it calls the closure's `call_mut` (vtable word `32`) with its data, then sets the word `0`; from `0` it returns. No other effect but its stack (`Runtime/Once.lean`). The closure runs exactly once. Used for `bounded_dlog::TABLE`, whose first build pool workers may race on (`ProverX64V3Clmul/Hints/Contract.lean`, `End/OPEN.md`). |
 | `DrainSpec S cell` | `parallel::drain` | The thread pool's dispatch, below: two admissible kinds of job, `DrainSpecRaceFree` and `DrainSpecLinearizable`. |
 
-Every call into the runtime is framed by `RtPre` and `RtPost` (`Runtime/Basic.lean`): the runtime owns some memory (`RtState.own`) and keeps an invariant on it (`Runtime.Inv`) that every write outside it keeps, the live heap blocks are apart from it, a call changes memory only in the runtime's memory, on the scratch stack, in what the caller gives it and where memory was unmapped, and the runtime never takes the caller's memory. The contracts hold for every runtime `rt`: the C library is one.
+Every call into the runtime is framed by `RtPre` and `RtPost` (`Runtime/Basic.lean`): the runtime owns some memory (`RtState.own`) and keeps an invariant on it (`Runtime.Inv`) that every write outside it keeps, the live heap blocks are apart from it and from each other, each mapped, nonempty and ending strictly below `2^64` (`LiveMapped`: the allocators take only nonzero sizes, and the C library's chunks end below the top of the address space), a call changes memory only in the runtime's memory, on the scratch stack, in what the caller gives it and where memory was unmapped, and the runtime never takes the caller's memory. The contracts hold for every runtime `rt`: the C library is one.
 
 ### The pool's dispatch
 

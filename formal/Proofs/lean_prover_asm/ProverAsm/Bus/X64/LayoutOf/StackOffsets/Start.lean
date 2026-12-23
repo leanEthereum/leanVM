@@ -119,7 +119,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA
     have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
     have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
       (σ := σM) (res := [(.rax, 26)]) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := [])
       (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

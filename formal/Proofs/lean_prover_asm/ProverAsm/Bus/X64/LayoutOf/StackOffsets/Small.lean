@@ -385,7 +385,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
         · exact ho h'
         · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'
     have hPc := callee_rtPre hpre hSr hrsp hk0 hbuf'.1
-    refine Eventually.mono (At2.call hA hm hpc (hcal σ1) ⟨hPc, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hcal σ1) ⟨hPc, by rw [hrdi, hrsi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
       (σ := []) (res := [(.rax, 32)]) (resM := []) (p := 10) (lim := [(0, 0, 80), (10, 0, 8)])
       (clim := []) (cp := [])
       (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

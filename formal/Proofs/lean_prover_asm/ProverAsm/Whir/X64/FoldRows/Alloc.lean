@@ -183,7 +183,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_frame hpre hS hA (by decide +kernel) hm (lim := [(0, 0, 176)]) (by decide +kernel) rfl hrt
     have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
       (σ := [(27, c24S)]) (res := [(.rax, 25)]) (resM := []) (p := 5) (lim := [(0, 0, 176)])
       (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

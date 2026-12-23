@@ -54,7 +54,7 @@ theorem jumpWFail2 : run jumpTab.fail2 (jumpTable jumpTab.fail2) [] 0 frS = some
 
 /-- **The `JUMP` table's resize walks.** -/
 theorem jumpTab_rszOk : jumpTab.RszOk :=
-  ⟨jumpWRsz, jumpWR72, jumpWMal, jumpWMalPost, jumpWRsv, jumpWRsvPost, jumpWFail, rfl, rfl, rfl, by decide, by decide⟩
+  ⟨jumpWRsz, jumpWR72, jumpWMal, jumpWMalPost, jumpWRsv, jumpWRsvPost, jumpWFail, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 /-- **The `JUMP` table's copy walks.** -/
 theorem jumpTab_copyOk : jumpTab.CopyOk :=
