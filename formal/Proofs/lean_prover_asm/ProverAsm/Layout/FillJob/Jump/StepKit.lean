@@ -15,7 +15,6 @@ public meta import ProverAsm.Layout.FillJob.Jump.Walks
 `StepOk k J n`, cut `n`'s step: from `node n` with its facts the machine reaches the piece's end (`Q`), a stop entry,
 or a cut of smaller measure. `Pre J`, the job's start. What the steps share:
 
-- `frame_word`, `dirty_cases`: a kept frame word's bytes, a dirty byte a frame byte or one of `TABLES`';
 - `common_leaf_pre`: `Common` after a leaf that writes only the frame; `reads_same_pre`: a byte the claims read,
   none of `TABLES`', holds the start's;
 - `stop_leaf`, `stop897`: a leaf at a panic block (`931`, `943`: `panic_bounds_check`; `897`: `panic_fmt`) reaches a
@@ -64,58 +63,6 @@ def job (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (y : Fi
 def Pre (J : Job) : Prop :=
   ∃ d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0
 
-/-- A frame word `o(%rsp)` (`o + 8 ≤ frameSize`) whose cut word holds the start's keeps its bytes. -/
-theorem frame_word {k : Nat} {J : Job} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
-    (h0 : c.rs[0]? = some (17, frameSize + 8)) (hmap : Mapped J.m0.dmem (rspOf J.m0) frameSize) {o : Nat}
-    (ho : o + 8 ≤ frameSize) {v : Sym} (hw : (⟨0, o + 8, 8, v⟩ : Write) ∈ c.words)
-    (hv : v.eval (c.envAt k g st.data) = BitVec.ofNat 64 (wordOf J.m0.dmem (rspOf J.m0 + BitVec.ofNat 64 o) 8))
-    {i : Nat} (hi : i < 8) :
-    st.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + i)) =
-      J.m0.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + i)) := by
-  have hr0 := Fragment.region0 hA h0 st.data
-  have hk := hA.m.known _ hw i hi
-  have hb : (c.envAt k g st.data).base 0 = Fragment.fragBase J.m0 := Env.base_eq hr0
-  have ha : Fragment.fragBase J.m0 + BitVec.ofNat 64 (o + 8 + i) = rspOf J.m0 + BitVec.ofNat 64 (o + i) := by
-    unfold Fragment.fragBase
-    rw [show o + 8 + i = 8 + (o + i) by omega, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
-  have hm0 := slot_byte_w (slotAt_self hmap ho) hi
-  rw [ha] at hm0
-  show (c.envAt k g st.data).mem0.get? _ = _
-  rw [← ha, ← hb, hk, hv, hb, ha, hm0]
-
-/-- A dirty byte of a cut whose dirty ranges are `dirtyAll`, region 5 `TABLES`: a frame byte or one of `TABLES`'. -/
-theorem dirty_cases {k : Nat} {J : Job} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
-    (h0 : c.rs[0]? = some (17, frameSize + 8)) (h5 : c.rs[5]? = some (22, 56)) (hd : c.dirty = dirtyAll)
-    (h22 : g 22 = addrOf gPowTablesLabel) (hfnw : NoWrap (Fragment.fragBase J.m0) (frameSize + 8))
-    (htnw : NoWrap (addrOf gPowTablesLabel) 56) {a : BitVec 64}
-    (h : InLim (c.envAt k g st.data) c.dirty a) : InFrameB J.m0 frameSize a ∨ T56 a := by
-  have hr0 := Fragment.region0 hA h0 st.data
-  have hr5 : (c.envAt k g st.data).regions[5]? = some (addrOf gPowTablesLabel, 56) := by
-    show (c.regions g)[5]? = _
-    rw [Cut.regions_get, h5, Option.map_some, h22]
-  rw [hd] at h
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  simp only [dirtyAll, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl
-  · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    left
-    unfold InFrameB
-    unfold NoWrap at hfnw
-    rw [inRange_iff hfnw]
-    simp only [frameSize] at h1 h2 ⊢
-    omega
-  · rw [hr5, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    right
-    unfold T56
-    unfold NoWrap at htnw
-    rw [inRange_iff htnw]
-    simp only at h1 h2
-    omega
-
 omit [Host] in
 /-- A start ghost of a frame word `o(%rsp)` is the word the start holds there. -/
 theorem startG_word [Kraken.Labels] (y : FillEnv) (m0 : MachineData) {x : Nat} (hx : 200 ≤ x) :
@@ -124,22 +71,6 @@ theorem startG_word [Kraken.Labels] (y : FillEnv) (m0 : MachineData) {x : Nat} (
 
 /-- The ghosts an edge keeps: ghost 17 (the frame's base) and the start's (`keepG`). -/
 def keepOk (σ : List (Nat × Sym)) : Bool := svKeep σ (17 :: keepG)
-
-omit [Host] in
-theorem sv_of_svIs {σ : List (Nat × Sym)} {l : List (Nat × Sym)} (h : svIs σ l = true) {x : Nat} {e : Sym}
-    (hx : (x, e) ∈ l) : sv σ x = e :=
-  beq_iff_eq.mp (List.all_eq_true.mp h _ hx)
-
-omit [Host] in
-theorem gOf_of_sv [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} {e : Sym} (h : sv σ x = e) :
-    gOf σ env x = e.eval env := by
-  unfold gOf
-  rw [h]
-
-omit [Host] in
-theorem gOf_svIs [Kraken.Labels] {σ : List (Nat × Sym)} {l : List (Nat × Sym)} (h : svIs σ l = true) {env : Env}
-    {x : Nat} {e : Sym} (hx : (x, e) ∈ l) : gOf σ env x = e.eval env :=
-  gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h _ hx))
 
 /-- **An edge keeps the start's ghosts.** -/
 theorem gOf_keep {σ : List (Nat × Sym)} (h : keepOk σ = true) {c : Cut2} {kk : Nat}
@@ -310,27 +241,6 @@ end
 section
 variable [Host] {rt : Runtime} {S Sc : Nat} {T : Nat} {σ0 : RtState} {lines0 : Nat → BitVec 64 × Nat}
   {m0 : MachineData} {k : Nat}
-
-omit [Host] in
-/-- **The stack of a callee entered at the frame's base** with `Sc + 8 ≤ S` bytes: the block's, kept mapped. -/
-theorem stackOk_call {d1 : MachineData} (hstk : StackOk m0 S) (hSc : Sc + 8 ≤ S)
-    (hrsp : rspOf d1 = Fragment.fragBase m0) (hk : Kept m0.dmem d1.dmem) : StackOk d1 Sc := by
-  have hstk0 := hstk
-  obtain ⟨hS0, hS1, hmapS⟩ := hstk
-  have hfb := Fragment.fragBase_toNat (m := m0) (by omega)
-  have hsub := Fragment.sub_toNat (x := rspOf m0) hS0
-  have hsub1 : (rspOf d1 - BitVec.ofNat 64 Sc).toNat = (rspOf m0).toNat - 8 - Sc := by
-    rw [Fragment.sub_toNat (by rw [hrsp, hfb]; omega), hrsp, hfb]
-  refine ⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩
-  have hin : scratchRet d1 Sc (rspOf d1 - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i) := by
-    unfold scratchRet
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsub1]; omega), hsub1,
-      toNat_add_ofNat _ _ (by rw [hsub1]; omega), hsub1]
-    omega
-  obtain ⟨j, hj, he⟩ := Fragment.off_of_inRange (by unfold NoWrap; rw [hsub]; omega)
-    (scratchRet_below hrsp hSc hstk0 hin)
-  rw [he]
-  exact hk _ (hmapS j hj)
 
 variable {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}

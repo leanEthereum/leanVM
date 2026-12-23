@@ -28,9 +28,9 @@ theorem rowCut_cC3 : RowCut cC3 := ⟨rfl, rfl, rfl, by decide, by decide⟩
 theorem rowCut_cC4 : RowCut cC4 := ⟨rfl, rfl, rfl, by decide, by decide⟩
 theorem rowCut_cC5 : RowCut cC5 := ⟨rfl, rfl, rfl, by decide, by decide⟩
 
-theorem keep_cC0 : keepOk (mkσ [] cC0 cC1 wC0.S0) = true := keepOk_of kp_cC0 (by decide)
-theorem keep_cC2 : keepOk (mkσ [] cC2 cC3 wC2.S0) = true := keepOk_of kp_cC2 (by decide)
-theorem keep_cC4 : keepOk (mkσ [] cC4 cC5 wC4.S0) = true := keepOk_of kp_cC4 (by decide)
+theorem keep_cC0 : keepOk (mkσ edgeCap [] cC0 cC1 wC0.S0) = true := keepOk_of kp_cC0 (by decide)
+theorem keep_cC2 : keepOk (mkσ edgeCap [] cC2 cC3 wC2.S0) = true := keepOk_of kp_cC2 (by decide)
+theorem keep_cC4 : keepOk (mkσ edgeCap [] cC4 cC5 wC4.S0) = true := keepOk_of kp_cC4 (by decide)
 theorem al_cC0 : cC0.S.aliases.lookup (.var 200) = some (11, 0) := by decide
 theorem al_cC2 : cC2.S.aliases.lookup (.var 200) = some (11, 0) := by decide
 theorem al_cC4 : cC4.S.aliases.lookup (.var 200) = some (11, 0) := by decide
@@ -72,7 +72,7 @@ theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
   have e17 := gOf_keep keep_cC0 (c := cC0) (kk := k) (g := g) (d := st.data) (x := 17) (by decide)
   have e22 := gOf_keep keep_cC0 (c := cC0) (kk := k) (g := g) (d := st.data) (x := 22) (by decide)
   have e26 := gOf_keep keep_cC0 (c := cC0) (kk := k) (g := g) (d := st.data) (x := 26) (by decide)
-  refine .done _ (.inr ⟨3, gOf (mkσ [] cC0 cC1 wC0.S0) (cC0.envAt k g st.data), ?_,
+  refine .done _ (.inr ⟨3, gOf (mkσ edgeCap [] cC0 cC1 wC0.S0) (cC0.envAt k g st.data), ?_,
     mu_lt_row (by decide) (by decide) (by decide) (by decide) (ek 27 (by decide)) (by decide) (by decide)⟩)
   refine row_next rowCut_cC0 rowCut_cC1 hA hm hpc edge_cC0_cC1_0 keep_cC0
     (fresh13 hJ rowCut_cC1 fr_cC1 rfl rfl (by decide) (by decide) hk' (e17.trans h17) (e22.trans h22)
@@ -127,7 +127,7 @@ theorem step_cC2 (hp : Placed code k) (hJ : Start J) : StepOk k J 4 := by
   have e17 := gOf_keep keep_cC2 (c := cC2) (kk := k) (g := g) (d := st.data) (x := 17) (by decide)
   have e22 := gOf_keep keep_cC2 (c := cC2) (kk := k) (g := g) (d := st.data) (x := 22) (by decide)
   have e26 := gOf_keep keep_cC2 (c := cC2) (kk := k) (g := g) (d := st.data) (x := 26) (by decide)
-  refine .done _ (.inr ⟨5, gOf (mkσ [] cC2 cC3 wC2.S0) (cC2.envAt k g st.data), ?_,
+  refine .done _ (.inr ⟨5, gOf (mkσ edgeCap [] cC2 cC3 wC2.S0) (cC2.envAt k g st.data), ?_,
     mu_lt_row (by decide) (by decide) (by decide) (by decide) (ek 27 (by decide)) (by decide) (by decide)⟩)
   refine row_next rowCut_cC2 rowCut_cC3 hA hm hpc edge_cC2_cC3_0 keep_cC2
     (fresh13 hJ rowCut_cC3 fr_cC3 rfl rfl (by decide) (by decide) hk' (e17.trans h17) (e22.trans h22)
@@ -182,7 +182,7 @@ theorem step_cC4 (hp : Placed code k) (hJ : Start J) : StepOk k J 6 := by
   have e17 := gOf_keep keep_cC4 (c := cC4) (kk := k) (g := g) (d := st.data) (x := 17) (by decide)
   have e22 := gOf_keep keep_cC4 (c := cC4) (kk := k) (g := g) (d := st.data) (x := 22) (by decide)
   have e26 := gOf_keep keep_cC4 (c := cC4) (kk := k) (g := g) (d := st.data) (x := 26) (by decide)
-  refine .done _ (.inr ⟨7, gOf (mkσ [] cC4 cC5 wC4.S0) (cC4.envAt k g st.data), ?_,
+  refine .done _ (.inr ⟨7, gOf (mkσ edgeCap [] cC4 cC5 wC4.S0) (cC4.envAt k g st.data), ?_,
     mu_lt_row (by decide) (by decide) (by decide) (by decide) (ek 27 (by decide)) (by decide) (by decide)⟩)
   refine row_next rowCut_cC4 rowCut_cC5 hA hm hpc edge_cC4_cC5_0 keep_cC4
     (fresh13 hJ rowCut_cC5 fr_cC5 rfl rfl (by decide) (by decide) hk' (e17.trans h17) (e22.trans h22)
