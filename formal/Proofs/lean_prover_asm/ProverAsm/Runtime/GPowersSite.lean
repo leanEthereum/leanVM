@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.GPowers
@@ -375,5 +376,7 @@ theorem gPowers_site_model [Kraken.Labels] {F : Type} {gPow : Nat → F} {mulG :
   exact h.word hb hj hf
 
 end
+
+#guard_axioms gPowers_site
 
 end ProverAsm.Runtime
