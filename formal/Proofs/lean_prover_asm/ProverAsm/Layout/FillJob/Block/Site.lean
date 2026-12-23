@@ -182,7 +182,7 @@ theorem fresh_tables (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} {n : Nat}
     have e : x = buf := usize_unique hx hu
     subst e
     rw [h17, h22]
-    exact ⟨hmap, hnw, hf, ht, hout⟩
+    exact ⟨hmap, hnw, hf, ht, hout.1⟩
   have hreg : ∀ r b m, (Bc.regions g')[r]? = some (b, m) →
       (r = 0 ∧ b = g' 17 ∧ m = sh.fs) ∨ (r = 5 ∧ b = g' 22 ∧ m = 56) ∨ r ∈ ([1, 2, 3, 4, 6] : List Nat) ∨
         (r = 7 ∧ b = g' 40 ∧ m = 524288) ∨ (r = 8 ∧ b = g' 41 ∧ m = 524288) := by
