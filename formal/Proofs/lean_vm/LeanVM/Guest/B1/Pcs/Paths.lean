@@ -16,7 +16,7 @@ import LeanVM.Guest.Value.Bits
 # The paths of a leanPCS level's queries
 
 `pcs_queries(cap, flags, eqw, queries, tabs, n_g)` opens a level's `n` queries in the order of their
-positions: it hashes each one's row (`MeaningPcsLeaf`), marks its record with its place in the
+positions: it hashes each one's row (`pcs_leaf0`, `pcs_leaf1`), marks its record with its place in the
 walk, and hashes its path by its tie to the path before (`pcs_path`). Its `cap` and `flags` are the
 cap's leaves.
 

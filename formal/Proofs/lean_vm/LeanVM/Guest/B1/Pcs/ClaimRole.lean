@@ -22,8 +22,8 @@ are named (`walkCommitment`, `walkClaim`), the message cells hold their bytes
 give the record and the out-of-domain point:
 
 * `claimOut_of_walk`: a walked claim is `ClaimOut` of its commitment and claim;
-* **`pcs_claim_sound`**: `pcs_claim`'s relation gives `MeaningPcsClaim`'s statement, on a memory
-  image;
+* **`pcs_claim_sound`**: `pcs_claim`'s relation gives, on a memory image, a commitment and a claim
+  whose record, point and out-of-domain point are those the call writes (`ClaimOut`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -262,7 +262,7 @@ theorem claimOut_of_walk {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Win
 /-- `pcs_claim`'s sizes: `PCS_MIN_VARIABLES` is `16` and `PCS_MAX_VARIABLES` is `32`. -/
 theorem pcsVars_eq : pcsMinVars = 16 ∧ pcsMaxVars = 32 := ⟨rfl, rfl⟩
 
-/-- **`pcs_claim` is sound** (`MeaningPcsClaim`, on a memory image): it returns nothing, and for
+/-- **`pcs_claim` is sound**, on a memory image: it returns nothing, and for
 `nsel = g^i`, a size of leanPCS from `PCS_MIN_VARIABLES`, on the window table, there are a
 commitment and a claim of that size whose record is at `out`, whose point is at `point` and whose
 out-of-domain point is at `oodp`. -/

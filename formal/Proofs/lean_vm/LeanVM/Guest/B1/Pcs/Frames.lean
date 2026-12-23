@@ -22,8 +22,7 @@ loads. So a node or a run behind such an address is stated on what a load reads.
   load's word, `readsIf_mul_gen_pow` moves the pointer.
 * `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf` (`NodeAt.nodeIf`, `RunAt.runIf`).
 * `MeaningPcsLeafIf`, `MeaningShakeLevelsIf`, `MeaningPcsWalkIf`: the meanings of the leaves and of
-  the window walk (`MeaningPcsLeaf`, `MeaningShakeLevels`, `MeaningPcsWalk`) on `NodeIf` and
-  `RunIf`; `WalkedIf` is a walk along named siblings.
+  the window walk, on `NodeIf` and `RunIf`; `WalkedIf` is a walk along named siblings.
 -/
 
 @[expose] public section

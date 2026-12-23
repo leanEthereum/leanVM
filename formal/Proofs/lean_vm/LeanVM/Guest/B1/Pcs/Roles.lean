@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.Roles
 
-  What each role of the in-guest leanPCS verifier establishes, on the groundwork's runs, and how the
-  roles give `verify_lean_pcs_statement`'s statement.
+  What each role of the in-guest leanPCS verifier establishes, on the groundwork's runs.
 -/
 
 module
@@ -28,14 +27,12 @@ this tree's data. The theorems here are the joints between the roles, each prove
 From the statement down:
 
 * **The statement's hash** (`pcs_statement`, `MeaningPcsStatement`), and **one claim of a
-  statement** (`pcs_claim_opening`, `ClaimOpeningOut`): **`pcsStatementOut_of_claims`** gives
-  `PcsStatementOut` from them.
-* **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`: `MeaningPcsElement`,
-  `ClaimCellsHold`), **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the
-  out-of-domain point (`pcs_ood_coordinate`: `MeaningOodCoordinate`), together **the claim**
-  (`pcs_claim`: `ClaimOut`, `MeaningPcsClaim`).
-* **The shape** (`pcs_shape`: `MeaningPcsShape`).
-* **One opening** (`pcs_open`: `MeaningPcsOpen`, an `OpenRun`): **`claimOpeningOut_of_open`** gives
+  statement** (`pcs_claim_opening`, `ClaimOpeningOut`).
+* **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`: `MeaningPcsElement`),
+  **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
+  (`pcs_ood_coordinate`: `MeaningOodCoordinate`), together **the claim** (`pcs_claim`:
+  `ClaimOut`).
+* **One opening** (`pcs_open`, an `OpenRun`): **`claimOpeningOut_of_open`** gives
   `ClaimOpeningOut` from the claim and its opening's run.
 * **A level** (`pcs_level`: `LevelRuns`, `MeaningPcsLevel`), **the final level** (`pcs_final`:
   `FinalRuns`, `MeaningPcsFinal`) and **the glued weights** (`pcs_glued`: `GluedOut`,
@@ -43,12 +40,10 @@ From the statement down:
   a deficit: a level's query batch joins the claim in `pcs_glued`, after the later rounds, so the
   claims are related by the challenges drawn in between (`LevelRuns.run`, `FinalRuns.run`).
 * **Fold rounds** (`pcs_fold_rounds`, `pcs_closing`: `MeaningPcsFoldRounds`).
-* **Cap and tree** (`pcs_cap`, `pcs_tree`: `CapHeap`, `TreeOpens`, `MeaningPcsTree`) and **paths
+* **Cap and tree** (`pcs_cap`, `pcs_tree`: `CapHeap`, `TreeOpens`) and **paths
   and ties** (`pcs_queries`, `pcs_path`: `PathsOut`), on `LeanPcs.WalkOk` and `LeanPcs.CapOk`:
   **`CapHeap.capOk`**, **`treeOpens_of_paths`** and **`TreeOpens.openPhase`** take them to the
   typed run's check of a phase.
-* **Leaves** (`pcs_leaf0`, `pcs_leaf1`: `MeaningPcsLeaf`) and **the window walk** (`shake_window`,
-  `shake_part`, `pcs_walk`: `MeaningShakeLevels`, `MeaningPcsWalk`).
 -/
 
 @[expose] public section
@@ -113,36 +108,6 @@ theorem statement_eq {claims : List Bytes} (h1 : 1 ≤ claims.length)
   generalize h40 _ (claims.map (h40 _)).flatten = x
   rfl
 
-/-- **`verify_lean_pcs_statement`'s statement from its roles**: the claims' hashes at `hl`, each
-opening accepted (`ClaimOpeningOut`), and the statement's hash of them at `slot`
-(`MeaningPcsStatement`), at `ksel = g^(k - 1)` for the `k` claims. -/
-theorem pcsStatementOut_of_claims {rd : Reader} {hl slot ksel : E} {rets : List E}
-    {w : List (Bytes × Proof)} (h1 : 1 ≤ w.length) (h16 : w.length ≤ maxClaimsPerStatement)
-    (hk : ksel = gen ^ (w.length - 1))
-    (hc : ∀ c (hc : c < w.length), ClaimOpeningOut rd (hashPtr hl c) w[c])
-    (hs : MeaningPcsStatement rd [hl, slot, ksel] rets) : PcsStatementOut rd slot w := by
-  obtain ⟨-, hs⟩ := hs
-  have hlen : ((w.map (·.1)).map (h40 claimTag)).length = w.length := by
-    rw [List.length_map, List.length_map]
-  have hr := hs w.length h1 (h16.trans (by decide)) hk ((w.map (·.1)).map (h40 claimTag)) hlen
-    (fun x hx ↦ by
-      obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
-      exact length_h40 _ _)
-    (fun c hc' ↦ by
-      have hcw : c < w.length := hlen ▸ hc'
-      simp only [List.getElem_map]
-      exact (hc c hcw).1)
-  have hst := statement_eq (claims := w.map (·.1)) (by rw [List.length_map]; exact h1)
-    (by rw [List.length_map]; exact h16)
-  have hx := length_h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten
-  generalize h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten = x at hr hst hx
-  refine ⟨bytesVector 40 x, hst, ?_, fun o ho ↦ ?_⟩
-  · rw [LeanVM.Guest.Prover.pcsStatementCells, pcsStatementBytes, toList_bytesVector hx.ge,
-      List.take_of_length_le hx.le]
-    exact hr
-  · obtain ⟨c, hcw, rfl⟩ := List.getElem_of_mem ho
-    exact (hc c hcw).2
-
 /-! ## The claim: its bytes, its hashes, its out-of-domain point -/
 
 /-- A piece of at most eight bytes as a word of `K`, its first byte the lowest. -/
@@ -159,11 +124,6 @@ def elementPieces (x : E) : List E :=
 def MeaningPcsElement (rd : Reader) : List E → List E → Prop
   | [tabs, x], rets => WinTabs rd tabs → rets = elementPieces x
   | _, _ => False
-
-/-- **Claim bytes**: the cells a claim's hashes read hold the bytes of the claim `claim` on
-`commitment`, of `2^n` words, sixteen a cell. -/
-def ClaimCellsHold (cells : List E) (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : Prop :=
-  (cellsBytes cells).take (90 + 24 * n) = claimBytes ⟨n, 1⟩ commitment claim
 
 /-- **Claim hashes** (`pcs_shake`'s three words, then `pcs_keccak`'s), of the bytes `b` the claim's
 cells hold: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth
@@ -191,35 +151,7 @@ structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (commitment : C
   point : ReadsAt rd point claim.point.toList
   oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root)
 
-/-- **`pcs_claim(nsel, tabs, point, oodp, out)`**: for `nsel = g^i`, a size of leanPCS from
-`PCS_MIN_VARIABLES`, on the window table, it returns nothing and there are a commitment and a claim
-of that size it establishes `ClaimOut` of. -/
-def MeaningPcsClaim (rd : Reader) : List E → List E → Prop
-  | [nsel, tabs, point, oodp, out], rets => rets = [] ∧
-      ∀ i, pcsMinVars + i ≤ pcsMaxVars → nsel = gen ^ i → WinTabs rd tabs →
-        ∃ (commitment : Commitment) (claim : PcsClaim (pcsMinVars + i)),
-          ClaimOut rd (pcsMinVars + i) point oodp out commitment claim
-  | _, _ => False
-
 /-! ## The shape and one opening -/
-
-/-- **`pcs_shape(shape, i)`**: it returns `0` and the shape record of `2^(PCS_MIN_VARIABLES + i)`
-words lies at `shape`. -/
-def MeaningPcsShape (i : ℕ) (rd : Reader) : List E → List E → Prop
-  | [shape], rets => rets = [0] ∧ ShapeAt rd shape (pcsMinVars + i)
-  | _, _ => False
-
-/-- **`pcs_open(nsel, crec, point, oodp, tabs)`**: for `nsel = g^i`, on the window and split
-tables and the claim `pcs_claim` left (`ClaimOut`), it returns nothing and there are scalars and
-phases of openings on which the whole opening runs (`OpenRun`). -/
-def MeaningPcsOpen (rd : Reader) : List E → List E → Prop
-  | [nsel, crec, point, oodp, tabs], rets => rets = [] ∧
-      ∀ i, pcsMinVars + i ≤ pcsMaxVars → nsel = gen ^ i → WinTabs rd tabs → SplitTabs rd tabs →
-        ∀ (commitment : Commitment) (claim : PcsClaim (pcsMinVars + i)),
-          ClaimOut rd (pcsMinVars + i) point oodp crec commitment claim →
-          ∃ (xs : List E) (os : List (List LeanPcs.Opening)),
-            OpenRun (pcsMinVars + i) commitment claim xs os
-  | _, _ => False
 
 /-- **One claim of a statement from its roles**: the claim's hash's five words copied to `hl` and
 a run of its opening give `ClaimOpeningOut` of the claim's bytes and the proof written from the
@@ -254,48 +186,10 @@ def MeaningPcsFoldRounds (bits : ℕ) (rd : Reader) : List E → List E → Prop
           PtrOf rd fs' S' ∧ rets = [fs', cursor * gen ^ xs.length, claim']
   | _, _ => False
 
-/-! ## Leaves and the window walk -/
-
-/-- **`pcs_leaf0(eqw, query)`** (`base = 1`) **and `pcs_leaf1`** (`base = 0`), at `folds` fold
-rounds: there is a row of the level's width whose leaf's node lies at the returned pointer, and
-whose fold at any challenges with the eq table `eqw` is in the query's fold cell. -/
-def MeaningPcsLeaf (base folds : ℕ) (rd : Reader) : List E → List E → Prop
-  | [eqw, query], rets => ∃ (row : List K) (leaf : E), rets = [leaf] ∧
-      row.length = rowLen base folds ∧ NodeAt rd leaf (leafDigest row) ∧
-      ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
-        LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
-  | _, _ => False
-
-/-- **`shake_window(node, k)` and `shake_part`**, of `levels` levels whose order bits are `k`'s:
-for the node `d` at `node`, the returned pointer is a run of `levels` hinted siblings from `d`
-(`RunAt`). -/
-def MeaningShakeLevels (levels k : ℕ) (rd : Reader) : List E → List E → Prop
-  | [node], rets => ∃ run : E, rets = [run] ∧ ∀ d : Digest320, NodeAt rd node d →
-      ∃ sibs : List Digest320, sibs.length = levels ∧ RunAt rd run d k sibs
-  | _, _ => False
+/-! ## Windows -/
 
 /-- Window `i` of a position below the cap: its `QW` bits from bit `QW · i`. -/
 def pathWindow (q i : ℕ) : ℕ := q / 2 ^ (qw * i) % 2 ^ qw
-
-/-- **A position's windows lie at `wins`**, `w` of them below the cap then the cap leaf's index,
-each in the exponent. -/
-def WinsAt (rd : Reader) (wins : E) (q w : ℕ) : Prop :=
-  (∀ i < w, LoadHolds rd wins i (gen ^ pathWindow q i)) ∧
-    LoadHolds rd wins w (gen ^ (q / 2 ^ (qw * w)))
-
-/-- **`pcs_walk(leaf, wins, rec)`** of `w` windows: for the node `d` at `leaf` and a position `q`
-whose first `w` windows lie at `wins`, there are `QW · w` siblings whose window `i`'s run is
-recorded in `rec`'s cell `i`, and the node above them lies at the returned pointer. -/
-def MeaningPcsWalk (w : ℕ) (rd : Reader) : List E → List E → Prop
-  | [leaf, wins, rec], rets => ∃ top : E, rets = [top] ∧
-      ∀ (d : Digest320) (q : ℕ), NodeAt rd leaf d →
-        (∀ i < w, LoadHolds rd wins i (gen ^ pathWindow q i)) →
-        ∃ sibs : List Digest320, sibs.length = qw * w ∧
-          NodeAt rd top (climbNode d q sibs (qw * w)) ∧
-          ∀ i < w, ∃ run : E, LoadHolds rd rec i run ∧
-            RunAt rd run (climbNode d q sibs (qw * i)) (pathWindow q i)
-              ((sibs.drop (qw * i)).take qw)
-  | _, _ => False
 
 /-! ## Cap and tree, paths and ties -/
 
@@ -402,20 +296,6 @@ theorem TreeOpens.openPhase {rd : Reader} {queries : E} {base : ℕ} {alphas : L
   refine LeanPcs.openPhase_eq_leaves treeHash (by simp) (fun o _ ↦ by simp) (fun k hk ho ↦ ?_) rfl
   rw [Nat.sub_self, Nat.zero_add, List.getElem_map]
   exact hopens _ (List.getElem_mem ho)
-
-/-- **`pcs_tree(queries, alphas, tabs, n_g, nodes_g, capsel, wsel)`** of a level of base `base`:
-for the fold challenges `as` at `alphas` and the positions `positions` of the query records at
-`queries`, on the tables, the three returned words are a root's node (`digestOdd`) and the level's
-tree is opened against it by a phase of openings (`TreeOpens`), in a tree of `depth` levels and
-leaves of `width` words. -/
-def MeaningPcsTree (base depth width : ℕ) (rd : Reader) : List E → List E → Prop
-  | [queries, alphas, tabs, _, _, _, _], rets =>
-      ∀ (as : List E) (positions : List ℕ), ReadsAt rd alphas as → WinTabs rd tabs →
-        SplitTabs rd tabs →
-        (∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j])) →
-        ∃ (root : Digest320) (phase : List LeanPcs.Opening), rets = digestOdd root ∧
-          TreeOpens rd queries base as root depth width positions phase
-  | _, _ => False
 
 /-! ## A level, the final level, the glued weights -/
 
