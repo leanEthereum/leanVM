@@ -1101,7 +1101,9 @@ the sink write and from the tables, which `run_layers`' closures read during the
 tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
 The dispatches `transform` inlines (the transpose's, the gathered passes', the deep pass's, the hand-over's)
 need `InlineDispatchPre` of the vtables `transformVtables`, and their bytes (`inlineDispatchRegions`) are among
-the regions.
+the regions. The transpose's closure reaches the workers' `SCRATCH` through `__tls_get_addr` on `SCRATCH`'s
+`tls_index` (`TlsIndexAt`, among the regions and none of the runtime's or the pool's) and adds `SCRATCH@DTPOFF`,
+which is `sc.off` (`ScratchDtpoff`).
 The stack argument's word at entry RSP `+ 8` is among the regions too (the list's head): directive 843
 (`movq 624(%rsp), %r13`) reads the sink's vtable there after the source's writes (directives 428, 467 and
 857), the passes' writes to the window and the dispatches' and `replicate`'s writes to the runtime's, the
@@ -1149,15 +1151,21 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
     Regions σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)) ∧
+      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
     ScratchPre T sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)) ∧
+      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
     PanicFree S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables) ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    InlineDispatchPre S σ T pool wp sc transformVtables m ∧
+      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel])) ++ sc.regions T) m ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)] ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
+    InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
+    ScratchDtpoff sc.off ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)) m ∧
+      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
@@ -1389,8 +1397,10 @@ constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no
 (`vtableRegions`, read after the fragment's first allocations), the round constants, the `call_mut` slot
 (`claimOnceSlot`, in `.data.rel.ro`) and the counter none of the runtime's or the pool's (`RodataSafe`); what the
 dispatches `transform` inlines need (`InlineDispatchPre` of `transformVtables`: `transform` is called inline,
-`TransformPre` asks it). The message, the fields, the tables, the vtables, the round constants, the `call_mut`
-slot, `IN_TASK`'s byte and the `tls_index` are apart, off the stack, none of the runtime's.
+`TransformPre` asks it); `SCRATCH`'s `tls_index` (`TlsIndexAt`, none of the runtime's or the pool's) and `@DTPOFF`
+(`ScratchDtpoff`), which `transform`'s transpose reaches. The message, the fields, the tables, the vtables, the
+round constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es are apart, off the stack, none of the
+runtime's.
 The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
 `FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack.
 
@@ -1405,7 +1415,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
@@ -1417,8 +1427,10 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot]) ∧
-    InlineDispatchPre S σ T pool wp sc transformVtables m ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
+    InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
+    ScratchDtpoff sc.off ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

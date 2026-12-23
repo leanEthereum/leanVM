@@ -99,7 +99,9 @@ only with a gathered pass to run (`start < deep_start`'s bound, ghosts `2`, `25`
 once the gathered passes ran (`c816`, ghost `33`), `0` or `1` at `c820`; the new tag `0` at `c842` (ghost `34`);
 past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred; on the way to the
 transpose (`c180` to `c291`), the plan does not read the lanes; at the transpose's dispatch's head (`c291`), its
-closure's words (ghosts `62` to `69`, `78`, `79`). -/
+closure's words (ghosts `62` to `69`, `78`, `79`), the thread's block of thread-local storage in RAX (ghost `30`,
+the dispatcher's, `__tls_get_addr`'s result) and the task count in R14 (ghost `31`, the message's rows by the
+tile's). -/
 structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   b0 : B0 c g d
   g22 : 106 ≤ j → (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start
@@ -122,7 +124,8 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
     (g 64 = 0#64 ∨ g 64 = 1#64) ∧ (g 65).toNat = 2 ^ (c.a.N - c.a.start) ∧ g 66 = c.a.w ∧
     (g 67).toNat = ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start)) * c.a.numNtts ∧
     (g 68).toNat = c.a.numNtts * 2 ^ (c.a.N - c.a.start) ∧ g 69 = c.a.msgPtr ∧
-    (g 78).toNat = c.a.msg.length ∧ (g 79).toNat = c.a.numNtts
+    (g 78).toNat = c.a.msg.length ∧ (g 79).toNat = c.a.numNtts ∧ g 30 = c.sc.tbs 0 ∧
+    (g 31).toNat = 2 ^ (c.a.N - c.a.start) / ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start))
 
 /-- **The base part of the fact at cut `j`**: none at `c926`, which no run reaches. -/
 def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -136,7 +139,8 @@ theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVe
   have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 → g' n = g n := he
   refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_⟩ <;>
     simp only [e 2 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
-      e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 32 (by decide),
+      e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 30 (by decide),
+      e 31 (by decide), e 32 (by decide),
       e 33 (by decide), e 34 (by decide), e 40 (by decide), e 62 (by decide), e 63 (by decide),
       e 64 (by decide), e 65 (by decide), e 66 (by decide), e 67 (by decide), e 68 (by decide),
       e 69 (by decide), e 78 (by decide), e 79 (by decide)] <;> assumption

@@ -436,6 +436,22 @@ def workerIdDtpoffLabel : Label :=
 /-- A label's address. -/
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
+/-- The label of the NTT's thread-local `ntt::scratch::SCRATCH` (`with_scratch`'s) in the pinned prover. -/
+def scratchLabel : Label :=
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
+
+/-- The label of the `tls_index` of the local-dynamic access to `SCRATCH`: the `…SCRATCH…@TLSLD` operand, RDI at
+the `callq __tls_get_addr@PLT` of `transpose_lane_major`'s closure. -/
+def scratchTlsIndexLabel : Label := scratchLabel ++ "@TLSLD"
+
+/-- The label of `SCRATCH`'s offset in its module's block of thread-local storage: the `…SCRATCH…@DTPOFF`
+operand, which the code adds to `__tls_get_addr`'s result. -/
+def scratchDtpoffLabel : Label := scratchLabel ++ "@DTPOFF"
+
+/-- **`SCRATCH`'s `@DTPOFF` is `off`**, a link-time constant: the contracts that name the workers' scratches at
+`scratchCell tb off` (`TlsScratch`) read them at `__tls_get_addr`'s result plus `scratchDtpoffLabel`. -/
+def ScratchDtpoff [Kraken.Labels] (off : Nat) : Prop := BitVec.ofNat 64 off = addrOf scratchDtpoffLabel
+
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
 performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`
 is `T`. -/

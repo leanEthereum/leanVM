@@ -40,9 +40,9 @@ theorem Pre.argSafe (h : Pre c) {q : BitVec 64}
     (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ InRange c.a.msgPtr (8 * c.a.msg.length) q) :
     c.ArgSafe q := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -,
-    -, -, -, -, -, hR, hSP, -, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, hR, hSP, -, -, -, -, -, hSA, -⟩ := h.pre
   let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-    tableRegions transformTables ++ inlineDispatchRegions c.sc transformVtables)
+    tableRegions transformTables ++ trInl c.sc)
   have mA : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ rs := fun r hr ↦
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have mI : (c.itA, 1) ∈ rs :=
@@ -78,6 +78,52 @@ theorem Pre.argSafe (h : Pre c) {q : BitVec 64}
     rw [he]
     unfold InRange
     simp
+
+/-- A read-only byte the dispatches read is safe, and none of the window's words. -/
+theorem Pre.argSafe_ro (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
+    c.ArgSafe q ∧ ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := by
+  obtain ⟨r, hr, hin⟩ := hq
+  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, hR, hSP, -, hRS, hIDP, -, -, hSA, -⟩ := h.pre
+  let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
+    tableRegions transformTables ++ trInl c.sc)
+  have mI : r ∈ trInl c.sc := mem_ro hr
+  have hrs : r ∈ rs := List.mem_cons_of_mem _ (List.mem_append_right _ mI)
+  have hreg := hR.1 r hrs
+  have hIDr : (c.itA, 1) ∈ trInl c.sc :=
+    List.mem_append_left _ List.mem_cons_self
+  have hIt := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ hIDr))).1
+  have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
+    have := hRt.1.2.1
+    have := hRt.1.1
+    have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
+    unfold NoWrap
+    omega
+  have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
+      tableRegions transformTables :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      List.mem_cons_self)))
+  have hW := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mW))).1
+  have hapW := (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ mW _ mI
+  have hpI : (trInl c.sc).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.1
+  have hapI : Apart c.itA 1 r.1 r.2 := (List.pairwise_cons.mp hpI).1 r hr
+  have hmap : (c.m0.dmem.get? q).isSome := by
+    have hmr : Mapped c.m0.dmem r.1 r.2 := by
+      rcases List.mem_append.mp hr with hr | hr
+      · exact (hIDP.1 r hr).1
+      · exact (hRS r (List.mem_append_right _ hr)).1
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    exact hmr i hi
+  obtain ⟨i, hi, rfl⟩ := inRange_off hin
+  refine ⟨⟨hreg.2.1 i hi, hmap, fun hs ↦ hSP _ hs ⟨r, hrs, hin⟩,
+    fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨_, List.mem_append_right _ hrs, hin⟩,
+    fun hs ↦ not_both_of_apart hreg.1.2 hreg.1.1 hnw hin hs, fun he ↦ ?_⟩,
+    fun hw ↦ not_both_of_apart hapW hW.1 hreg.1.1 hw hin⟩
+  refine not_both_of_apart hapI hIt.1 hreg.1.1 ?_ hin
+  rw [← he]
+  unfold InRange
+  simp
 
 /-- **What the runtime could change since the entry**: a byte the runtime could change at `d0`, after the
 dispatches so far, it could at the entry. -/
@@ -182,7 +228,7 @@ dispatches, the window holding the model's transpose, the message kept. -/
 theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture} (hc : c.TpCap tc)
     {f : Buf} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop} {stt : MachineState}
     (hkc : c.KitCtx kc) (hd : c.DoneAt [] σc lines d0) (hJH : c.HeapAt σc lines d0)
-    (hw : c.WinAt f d0.dmem) (hm : c.MsgAt d0.dmem) (hI : HeadInv K kc σc lines d0)
+    (hw : c.WinAt f d0.dmem) (hm : c.MsgAt d0.dmem) (hro : c.RoAt d0.dmem) (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines (tlmBf tc (c.sc.tbs 0) c.sc.off)
       (JobVal c.T tc.tiles (tlmEff tc) (tlmSame (c.sc.tbs 0) c.sc.off) (tlmBf tc (c.sc.tbs 0) c.sc.off)
         (fun _ ↦ False) c.sc.tbs c.sc.off H Keep) d0 σ' lines' stt)
@@ -236,11 +282,14 @@ theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture
     intro q hq ho
     have hs := winSafe q hq
     rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim ho (notCell q hs)]
-  refine ⟨⟨σ', lines', hD', hH', ?_, Call.winAt_transpose h hrl hc hwm hmm ht hout hrest⟩, ?_⟩
+  refine ⟨⟨σ', lines', hD', hH', ?_, Call.winAt_transpose h hrl hc hwm hmm ht hout hrest, fun q hq ↦ ?_⟩, ?_⟩
   · refine wordAt_one_of_get ?_
     show stt.data.dmem.get? (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) = some 0
     rw [← hkc.2.2.2.2.1]
     exact hE.it
+  · obtain ⟨hs, hnw⟩ := h.argSafe_ro hq
+    rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim (fun ho ↦ hnw (outWin q ho)) (notCell q hs), (kept q hs).2]
+    exact hro q hq
   · refine hm.congr fun q hq ↦ ?_
     have hs := msgSafe q hq
     rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim (fun ho ↦ h.msg_win hq (outWin q ho)) (notCell q hs),

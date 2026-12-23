@@ -305,14 +305,15 @@ abbrev rsK0 (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]
 
-/-- `CommitPre`'s regions: `rsK0`, the dispatcher's `IN_TASK` byte and the `tls_index`. -/
+/-- `CommitPre`'s regions: `rsK0`, the dispatcher's `IN_TASK` byte and the `tls_index`es (`IN_TASK`'s, `SCRATCH`'s). -/
 abbrev rsK (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
   rsK0 m0 msg ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
 
-/-- `CommitPre`'s regions the inlined dispatches read: the dispatcher's `IN_TASK` byte and the `tls_index`. -/
+/-- `CommitPre`'s regions the inlined dispatches read: the dispatcher's `IN_TASK` byte and the `tls_index`es. -/
 abbrev inK (sc : Scratches) : List (BitVec 64 × Nat) :=
-  [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
 
 theorem inK_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ inK sc) :
     r ∈ rsK sc m0 msg := by

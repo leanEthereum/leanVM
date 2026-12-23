@@ -73,11 +73,11 @@ abbrev tpVal : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → B
     (fun _ ↦ []) True
 
 /-- **The caller's facts at the transpose's head**: `transform`'s precondition, a plan that does not read the
-lanes, the kit's stack within `transform`'s frame and stack, between two dispatches with some window and the
-message in memory. -/
+lanes, the kit's stack within `transform`'s frame and stack, between two dispatches with some window, the read-only
+bytes the dispatches read as at the entry and the message in memory. -/
 def TpHd (kc : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
   Pre c ∧ c.plan.readsLanes = false ∧ kc.S + fsz ≤ c.S ∧ c.DoneAt [] σc lines d ∧ c.HeapAt σc lines d ∧
-    (∃ f, c.WinAt f d.dmem) ∧ c.MsgAt d.dmem
+    (∃ f, c.WinAt f d.dmem) ∧ c.RoAt d.dmem ∧ c.MsgAt d.dmem
 
 end Call
 
@@ -114,7 +114,7 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
     (hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64) (hS : kc.S + fsz ≤ c.S) :
     c.KitStk tpK kc d0 := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, hR, -, -, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, hR, -, -, -, -, -, -, hSA, -⟩ := h.pre
   have hf := hI.fr
   have hD := hd.choose_spec.1
   have hR0 := hRt.1.1
@@ -151,7 +151,7 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
   · -- `IN_TASK` is off the stack
     rw [hkc.2.2.2.2.1] at h1
     have mI : (c.itA, 1) ∈ (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-        tableRegions transformTables ++ inlineDispatchRegions c.sc transformVtables) :=
+        tableRegions transformTables ++ trInl c.sc) :=
       List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
     have hI1 := (hR.1 _ mI).1
     exact not_both_of_apart hI1.2 hI1.1 (by unfold NoWrap; omega64) (by rw [h1]; unfold InRange; simp) hret
@@ -184,11 +184,11 @@ theorem Call.tp_hout {k : Nat} {PreD : RtState → (Nat → BitVec 64 × Nat) �
     (hK : KitDone tpK k c.Out c.tpBf c.tpVal PreD g (g 8) c.rt c.tpX
       (fun kc σ l d1 ↦ c.TpHd kc σ l d1 ∧ d1 = st.data) d) : fact c c.pm 427 g d := by
   obtain ⟨⟨-, hb⟩, -, h17, h8, -⟩ := h291.p
-  obtain ⟨kc, σc, lines, n, Sd, Sw, d0, σ', lines', hK, ⟨⟨h, hrl, hS, hd, hJH, ⟨f, hw⟩, hm⟩, rfl⟩, hA⟩ := hK
+  obtain ⟨kc, σc, lines, n, Sd, Sw, d0, σ', lines', hK, ⟨⟨h, hrl, hS, hd, hJH, ⟨f, hw⟩, hro, hm⟩, rfl⟩, hA⟩ := hK
   have hkc : c.KitCtx kc := kitCtx_of rfl hK.rtEq hK.xEq
   have hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64 := by rw [hK.base, kbase, h17]
   have hStk := Call.tp_kitStk h hK.inv hkc hd hbase hS
-  obtain ⟨hmid, hmsg⟩ := Call.tp_out h hrl c.tpCap hkc hd hJH hw hm hK.inv hA trivial hStk h.T_pos
+  obtain ⟨hmid, hmsg⟩ := Call.tp_out h hrl c.tpCap hkc hd hJH hw hm hro hK.inv hA trivial hStk h.T_pos
   exact ⟨⟨by decide, hb.tp_hop hA.df⟩, h, h17, h8, ⟨f, hmid⟩, hmsg⟩
 
 end
