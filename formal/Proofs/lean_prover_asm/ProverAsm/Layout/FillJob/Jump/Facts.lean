@@ -121,10 +121,10 @@ def Ld (x : Nat) (w : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Pro
   ∀ u < 8, m.dmem.get? (g x + BitVec.ofNat 64 u) = some (Sym.byteOf w u)
 
 /-- **A row-loop cut at row `j`**: the common facts, the block's rows' count in its two slots, rows before `j` in
-the buffer, row `j`'s `Jrow` at region 11's base. -/
+the buffer, row `j`'s `Jrow` at region 11's base, bytes the claims read. -/
 def RowBase (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   Common J g m ∧ (g 27).toNat = j ∧ j < J.len ∧ g 220 = BitVec.ofNat 64 J.len ∧ g 225 = BitVec.ofNat 64 J.len ∧
-    J.BufIs m (fwd J.a J.t j) ∧ JrowAt J.m0.dmem (g 33) (J.r j)
+    J.BufIs m (fwd J.a J.t j) ∧ JrowAt J.m0.dmem (g 33) (J.r j) ∧ ∀ u < 24, J.a.reads (g 33 + BitVec.ofNat 64 u)
 
 /-- Past the loop's head: the running product in its slot, the row's `Op` a `Jump` at region 12's base, its
 address `opAddr`. -/
