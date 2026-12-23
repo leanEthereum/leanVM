@@ -30,8 +30,8 @@ public section
 /-- The vtable at `0`: `48` zero bytes, the `call` slot (`40`) the trampoline's address `0`. -/
 def vtMem : DataMem := ProverAsm.Witness.Commit.storeAll {} [(0#64, 48, List.replicate 48 0)]
 
-/-- **`ProveVt` is satisfiable**: with every label at `0`, `vtMem` holds every vtable, so both of
-`ProvePre`'s (`vt`, `vtS`) at once. -/
+/-- **`ProveVt` is satisfiable**: with every label at `0`, `vtMem` holds every vtable, so all of
+`ProvePre`'s (`vt`, `vtS`, `vtV`) at once. -/
 theorem proveVt_sat (l tramp : Label) : @ProveVt zLabels (fun _ ↦ True) vtMem l tramp := by
   let _ := zLabels
   have ha : addrOf l = 0#64 := rfl

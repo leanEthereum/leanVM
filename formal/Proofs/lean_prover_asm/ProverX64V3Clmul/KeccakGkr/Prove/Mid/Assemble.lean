@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Seg
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddDuplex
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seg883
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seg1153
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueSeg
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddGrow
 public import ProverAsm.Heavy
 
 /-!
@@ -18,11 +20,12 @@ those steps bundled in `MidH`:
 | `267 → 702` | `scan_267_702` | `ScanH` |
 | `702 → 883` | `folds_883` | `Folds883H` |
 | `883 → 1239` | `sums_1239` (`seg_883`, `seg_1153_1239`) | `Sums1153H`, `FreeSpec`, `MemcpySpec` |
+| `1239 → 1590` | `value_1239_1590` | `PosixMemalignSpec`, `ValueDispH` |
 | `1590 → 1610` | `add_free` | `FreeSpec`, `DuplexSpec` |
+| `1610 → 1651` | `add_slot` | `ReserveSpec` |
 
-The dispatches' vtables are the entry's (`ProvePre.vt`, `ProvePre.vtS`). The steps still open
-(`1239 → 1590`, `1610 → 1651`, `1651 → 1658`) stay hypotheses,
-for the contracts `Hr` they take.
+The dispatches' vtables are the entry's (`ProvePre.vt`, `ProvePre.vtS`, `ProvePre.vtV`). The step
+still open (`1651 → 1658`) stays a hypothesis, for the contracts `Hr` it takes.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -34,8 +37,16 @@ open ProverAsm.Statement.TranscriptTier
 @[expose] public section
 
 /-- **The contracts the proved steps take.** -/
-def MidH [Host] (c : Call) : Prop :=
-  ScanH c ∧ Folds883H c ∧ Sums1153H c ∧ MemcpySpec c.S ∧ FreeSpec c.rt c.S ∧ DuplexSpec
+structure MidH [Host] (c : Call) : Prop where
+  scan : ScanH c
+  folds : Folds883H c
+  sums : Sums1153H c
+  memcpy : MemcpySpec c.S
+  free : FreeSpec c.rt c.S
+  duplex : DuplexSpec
+  posixMemalign : PosixMemalignSpec c.rt c.S
+  value : ValueDispH c
+  reserve : ReserveSpec c.rt c.S
 
 end
 
@@ -60,7 +71,6 @@ theorem sums_1239 {H : Call → Prop}
 /-- **From `267` to `1658`**, or a stop, with the proved steps (`MidH`) and the open ones under
 the contracts `Hr`. -/
 theorem mid_267_1658_of {Hr : Call → Prop}
-    (h1590 : Value1590Stmt Hr) (h1651 : AddSlotStmt Hr)
     (h1658 : AddPushStmt Hr) {k : Nat} {c : Call}
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
@@ -69,13 +79,14 @@ theorem mid_267_1658_of {Hr : Call → Prop}
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At1658 k c pl g' st') st := by
   let H : Call → Prop := fun c ↦ MidH c ∧ Hr c
   have hr : ∀ c, H c → Hr c := fun _ h ↦ h.2
-  have s702 : Scan702Stmt H := SegStmt.mono scan_267_702 fun _ h ↦ h.1.1
-  have s883 : Folds883Stmt H := folds_883 fun _ h ↦ h.1.2.1
-  have s1239 : Sums1239Stmt H :=
-    sums_1239 fun _ h ↦ ⟨h.1.2.2.1, h.1.2.2.2.2.1, h.1.2.2.2.1⟩
-  have sAdd : Add1658Stmt H := add_1658 (add_free fun _ h ↦ ⟨h.1.2.2.2.2.1, h.1.2.2.2.2.2⟩)
-    (SegStmt.mono h1651 hr) fun pl ↦ SegStmt.mono (h1658 pl) hr
-  exact mid_267_1658 s702 s883 s1239 (SegStmt.mono h1590 hr) sAdd hp he hH hA
+  have s702 : Scan702Stmt H := SegStmt.mono scan_267_702 fun _ h ↦ h.1.scan
+  have s883 : Folds883Stmt H := folds_883 fun _ h ↦ h.1.folds
+  have s1239 : Sums1239Stmt H := sums_1239 fun _ h ↦ ⟨h.1.sums, h.1.free, h.1.memcpy⟩
+  have s1590 : Value1590Stmt H := fun hp he hHc hA ↦
+    value_1239_1590 hp he hHc.1.posixMemalign hHc.1.value hA
+  have sAdd : Add1658Stmt H := add_1658 (add_free fun _ h ↦ ⟨h.1.free, h.1.duplex⟩)
+    (add_slot fun _ h ↦ h.1.reserve) fun pl ↦ SegStmt.mono (h1658 pl) hr
+  exact mid_267_1658 s702 s883 s1239 s1590 sAdd hp he hH hA
 
 end
 

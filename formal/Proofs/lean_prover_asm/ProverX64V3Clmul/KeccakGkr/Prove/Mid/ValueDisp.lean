@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.VTramp
 # `AtInstance::value`'s dispatch: the pool's path (x86-64)
 
 `value_pool`: from the tags zeroed (`c1394`) through the head (`head_at`) and the kit's pool path
-(`disp_spec_pool` on `valueD`, `drain`'s contract `drain_conv` from `DrainSpecRaceFree` and
+(`disp_spec_pool` on `valueD`, `drain`'s contract `drain_convV` from `DrainSpecRaceFree` and
 `ValueTrampSpec`, its precondition `preV_at`), to a stop entry, the dispatch's end with
 `P1529` (`c1529_of_done`), or the inline path's head (`AtInl`) with the head's facts (`InlFrom`).
 
@@ -28,10 +28,10 @@ variable [Host]
 
 /-- **The callees' contracts on the dispatch**, for some stack sizes within the call's:
 `drain`'s for race-free jobs, the futex wake's, `__tls_get_addr`'s (through its procedure linkage
-table entry) for the trampoline, placed at `kt`; the closure's vtable; `WORKER_ID`'s `tls_index`,
+table entry) for the trampoline, placed at `kt`; `WORKER_ID`'s `tls_index`,
 its cell (`WorkerIdCell`, not wrapping around) off the workers' `SCRATCH` cells. -/
 def ValueDispH (c : Call) : Prop :=
-  ProveVt c.Rd c.m0.dmem valueSite.vt valueSite.tramp ∧ WorkerTls c.Rd c.m0.dmem c.X ∧
+  WorkerTls c.Rd c.m0.dmem c.X ∧
     CellOffScratch c.X ∧ WorkerIdCell c.X ∧ NoWrap c.X.cell 8 ∧
     ∃ Sd Sw St kt : Nat, Sd + drainFrame + 8 ≤ c.S ∧ Sw + 8 ≤ c.S ∧ FutexWakeSpec Sw ∧
       DrainSpecRaceFree c.rt Sd c.X.cell c.X.off ∧
@@ -60,8 +60,8 @@ theorem value_pool (hp : Placed WitnessProve.code k) (he : Entry c) (hH : ValueD
     (hA : At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g' st') ∨ InlFrom k c g st st') st := by
-  obtain ⟨hvt, hwt, hcs, hcid, hcnw, Sd, Sw, St, kt, hSd, hSw, hwake, hd, hpt, htls, hplt, hSt⟩ :=
-    hH
+  obtain ⟨hwt, hcs, hcid, hcnw, Sd, Sw, St, kt, hSd, hSw, hwake, hd, hpt, htls, hplt, hSt⟩ := hH
+  have hvt : ProveVt c.Rd c.m0.dmem valueSite.vt valueSite.tramp := he.vtV
   have ht : ValueTrampSpec c.rt Sd c.X.tbs c.X.off c.X.cell c.X.dtp :=
     VTramp.valueTrampSpec hpt htls hplt hcid hcnw hSt
   refine (head_at hp he hA).bind fun s1 hs1 ↦ ?_
@@ -71,7 +71,7 @@ theorem value_pool (hp : Placed WitnessProve.code k) (he : Entry c) (hH : ValueD
   have hB := hV.p.1
   refine (disp_spec_pool valueD k c (tasksM c) Sd Sw (BfV c g) (ValV c g)
     (PreV (Sd + drainFrame) c g) hp he hSd hSw hwake hvt c1394 (P1394 c) g st _ lines _ σc s1
-    hB.run.2.1 (fun q hq ↦ ⟨_, List.mem_cons_self, hq⟩) (drain_conv hd ht g σc lines)
+    hB.run.2.1 (fun q hq ↦ ⟨_, List.mem_cons_self, hq⟩) (drain_convV hd ht g σc lines)
     (fun s2 hd2 ↦ preV_at he hA hV hr hd2.keep hk0 hwt hcs hd2.rsp hSd hd2.rdi hd2.T2)
     hh).mono fun s3 h3 ↦ ?_
   rcases h3 with h3 | ⟨σ', lines', h3⟩ | h3

@@ -129,13 +129,6 @@ theorem VInv.workerTls [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {
 
 /-! ## The contract -/
 
-/-- `drain_into_slots`' claim closure for `AtInstance::value`: the vtable `.Lanon…12`'s `call`. -/
-def vTramp : Label :=
-  "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTuNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x313F192UnreducedENCINvB4_21map_reduce_with_stateuBL_NCINvB4_11fold_reduceBL_NCNvMs_NtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4openNtB31_10AtInstance5value0NCB2W_s_0NCB2W_s0_0E0RB2U_NCB2y_s_0B4h_E0Es_0B33_"
-
-/-- Its vtable. -/
-def vVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.12"
-
 /-- The job: the closure on the environment, `tasks` tasks. -/
 def vJob [Kraken.Labels] (E : VEnv) (M : VModel) : Job :=
   ⟨E.env, addrOf vVt, M.tasks, Kraken.label! vTramp⟩

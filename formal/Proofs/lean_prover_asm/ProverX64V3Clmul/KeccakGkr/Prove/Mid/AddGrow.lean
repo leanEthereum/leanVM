@@ -241,7 +241,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
           fun p hp hs ↦ he.prov_off (.inr (.inr (.inr ⟨x, hx, hp⟩))) hs
     · rw [List.mem_singleton] at hx
       subst hx
-      exact he.ps_not_prov (hrdiIn p hin) (hr.src_prov (Or.inl ho))
+      exact he.ps_not_prov (hrdiIn p hin) (prov_of_born (hr.born (.inl ho)))
   have hcv := cvM_eq (env := env) hP.pa.acc hP.pa.ai.sumsLen.1
   refine (At2.callS (Stp := AtStop) (B := c2431) (P' := P2431 c) (H' := NoH) hA hm hpc
     (hR σc c.h.proof) hpre rfl (σ := σCv (w1610S n 0)) (res := []) (resM := []) (p := 8)

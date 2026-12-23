@@ -13,7 +13,7 @@ The job `fold_reduce` publishes (`vE`, `vM`: its bytes from the head's ghosts, i
 call), the output's bytes (`BfV`: the `T` accumulators' `128 T`), the site's facts of the result
 (`ValV`: the accumulators' values combine to `accM c`) and `drain`'s precondition for the kit
 (`PreV`), and `drain`'s contract in `DispSpecPool`'s form from `DrainSpecRaceFree` and
-`ValueTrampSpec` (`drain_conv`, through `vDrain`).
+`ValueTrampSpec` (`drain_convV`, through `vDrain`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -133,7 +133,7 @@ variable [Host] {c : Call}
 
 /-- **`drain`'s contract for the kit** from `DrainSpecRaceFree` and `ValueTrampSpec`, `S` bytes of
 stack for the claims, from tags `0`. -/
-theorem drain_conv {S : Nat} (hd : DrainSpecRaceFree c.rt S c.X.cell c.X.off)
+theorem drain_convV {S : Nat} (hd : DrainSpecRaceFree c.rt S c.X.cell c.X.off)
     (ht : ValueTrampSpec c.rt S c.X.tbs c.X.off c.X.cell c.X.dtp) (g : Nat → BitVec 64)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) :
     SpecOrStop (Kraken.label! drainLabel)
@@ -171,6 +171,6 @@ theorem drain_conv {S : Nat} (hd : DrainSpecRaceFree c.rt S c.X.cell c.X.off)
 
 end
 
-#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.drain_conv
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.drain_convV
 
 end ProverX64V3Clmul.KeccakGkr.Prove

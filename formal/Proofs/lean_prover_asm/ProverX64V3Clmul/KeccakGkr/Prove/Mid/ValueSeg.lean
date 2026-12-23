@@ -73,7 +73,7 @@ theorem value_1239_1590 (hp : Placed WitnessProve.code k) (he : Entry c)
       rcases h1 with h1 | ⟨g1, h1⟩ | h1
       · exact .done _ (.inl h1)
       · exact fromDone h1
-      · exact (valueInlStep hp he hH.2.2.2.1 hH.2.2.2.2.1 hH.2.1 g s s1 h h1).bind fun s2 h2 ↦
+      · exact (valueInlStep hp he hH.2.2.1 hH.2.2.2.1 hH.1 g s s1 h h1).bind fun s2 h2 ↦
           h2.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ fromDone h
   refine (to1272 hp he hA).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨g1, h1⟩
