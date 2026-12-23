@@ -139,7 +139,7 @@ theorem tableWord [Kraken.Labels] {m : MachineData} {S : Nat} {ts : List (Label 
     (h : TablesAt m S ts) {l : Label} {bs : List UInt8} (hm : (l, bs) ∈ ts) :
     WordAt m.dmem (addrOf l) bs.length (bytesVal bs) ∧ (addrOf l).toNat % tableAlign l = 0 ∧
       NoWrap (addrOf l) bs.length := by
-  obtain ⟨hb, ⟨-, hnw, -⟩, hal⟩ := h _ hm
+  obtain ⟨⟨hb, hal⟩, ⟨-, hnw, -⟩⟩ := h _ hm
   refine ⟨⟨fun i hi ↦ by rw [show addrOf l = (Kraken.label! l).toBitVec from rfl, hb i hi]; rfl, ?_⟩,
     hal, hnw⟩
   unfold wordOf bytesVal

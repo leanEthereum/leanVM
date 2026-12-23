@@ -126,6 +126,14 @@ theorem frame_writes {S d n : Nat} (h : RtPre rt S σ m0) (hk : Kept m0.dmem m.d
       (Trace.scratchRet_of_scratch (hin q hq))) fun l hl i hi hq ↦
     hgo l hl i hi (Trace.scratchRet_of_scratch (hin _ hq))).mono (fun q hq ↦ hin q hq) fun _ h ↦ h
 
+/-- Every live block has a byte. -/
+@[expose] def LivePos (σ : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2
+
+omit [Kraken.Labels] in
+/-- The runtime's live blocks are data memory of at least one byte (`LiveMapped`), so each has a byte. -/
+theorem livePos_of_liveMapped {σ : RtState} {d : DataMem} (h : LiveMapped σ d) : LivePos σ :=
+  fun b hb ↦ (h b hb).2.2.2.2.1
+
 omit [Kraken.Labels] in
 /-- **The live blocks kept**, with every live block of a byte (`LivePos`): a callee keeping the
 live blocks of a byte that are no scratch line keeps those that are none of the scratches'

@@ -307,13 +307,13 @@ theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool
   obtain ⟨p1, p2, p3, p4⟩ := hne (addrOf spill32, 32) spill32Mem (by simp) (by simp [vtableCall]) (ne_of_apart hspill (by simp))
   obtain ⟨q1, q2, q3, q4⟩ := hne (addrOf spill16, 16) spill16Mem (by simp) (by simp [vtableCall]) (fun e ↦ by simp at e)
   refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_,
-    h.area (hmem oneMem) n1 n2 n3 n4 (by simp) fun i hi ↦ hT1.2.1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega),
+    h.area (hmem oneMem) n1 n2 n3 n4 (by simp) fun i hi ↦ hT1.2.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega),
     hw32.1, by have := hw32.2.1; rwa [show tableAlign ".LCPI758_0" = 32 by decide] at this,
-    h.area (hmem spill32Mem) p1 p2 p3 p4 le_rfl fun i hi ↦ hT32.2.1.1 i (by rw [hl32]; exact hi),
+    h.area (hmem spill32Mem) p1 p2 p3 p4 le_rfl fun i hi ↦ hT32.2.1 i (by rw [hl32]; exact hi),
     hw16.1, by have := hw16.2.1; rwa [show tableAlign ".LCPI758_1" = 16 by decide] at this,
-    h.area (hmem spill16Mem) q1 q2 q3 q4 le_rfl fun i hi ↦ hT16.2.1.1 i (by rw [hl16]; exact hi)⟩
+    h.area (hmem spill16Mem) q1 q2 q3 q4 le_rfl fun i hi ↦ hT16.2.1 i (by rw [hl16]; exact hi)⟩
   rw [show addrOf oneConst = (Kraken.label! ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51").toBitVec from rfl,
-    hT1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega), one_bytes i hi]
+    hT1.1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega), one_bytes i hi]
 
 /-- **An argument's region is an area**: a region of the caller's `rs` before `IN_TASK`'s byte, the
 `tls_index` and the regions `R` that hold the vtable's slot and the constant, its first `n` bytes

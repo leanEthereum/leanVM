@@ -115,7 +115,10 @@ theorem ksAt_w : KsAt dm 0x12000 tbl := by
 theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by
   refine ⟨rfl, by decide +kernel, rtPre_w, poolReady, ksAt_w, by rw [tbl_length]; rfl, ?_, by decide +kernel, by decide +kernel,
     mapped_of (hold 103 (by decide +kernel)) 24 (by decide +kernel), tablesAt_of sW rfl _ _ (by decide +kernel),
-    fun v h ↦ vtablesAt_ood v (List.mem_append_right _ h), rodataSafe _ (by decide +kernel), ?_, ?_, ?_, ?_,
+    fun v h ↦ vtablesAt_ood v (List.mem_append_right _ h),
+    rodataSafe _ (by decide +kernel) (mapped_regions_append (mapped_regions_append (mapped_regions_append
+      (mapped_tables (tablesAt_of sW rfl 0 _ (by decide +kernel))) mapped_vt_fillEq) mapped_tls) mapped_panic),
+    ?_, ?_, ?_, ?_,
     by unfold OffStack NoWrap Apart; decide +kernel, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
   · have h : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
     rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at h
