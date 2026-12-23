@@ -1,13 +1,13 @@
 # The guest language (leanVM)
 
-The guest, the recursive verifier the prover runs, is written in Lean, as a DSL embedded in Lean: a guest function is a term of the builder monad `B` (`formal/Proofs/lean_vm/LeanVM/Dsl/Builder.lean`), and elaborating it gives the core IR the back end compiles (`formal/Proofs/lean_vm/LeanVM/Compiler/`), with the allocation trace placement follows. There is no parser and no source text: what the zkDSL decided at compile time is Lean evaluation, and the end theorems are about the compiled bytecode. The target is the leanVM ISA: six instructions (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) over the binary field GF(2^192), with write-once memory and all indices carried "in the exponent" as powers of a fixed generator. For the VM and the proving system, see [`doc/leanvm/main.tex`](../../doc/leanvm/main.tex).
+The guest, the recursive verifier the prover runs, is written in Lean, as a DSL embedded in Lean: a guest function is a term of the builder monad `B` (`formal/Proofs/lean_vm/LeanVM/Dsl/Builder.lean`), and elaborating it gives the core IR the back end compiles (`formal/Proofs/lean_vm/LeanVM/Compiler/`), with the allocation trace placement follows. Compile-time evaluation is Lean's, and the end theorems are about the compiled bytecode. The target is the leanVM ISA: six instructions (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) over the binary field GF(2^192), with write-once memory and all indices carried "in the exponent" as powers of a fixed generator. For the VM and the proving system, see [`doc/leanvm/main.tex`](../../doc/leanvm/main.tex).
 
 Where things are:
 
 - the guest: `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, one module per section, its configuration `Guest/Program/Config.lean` (each placeholder the prover computes, `crates/aggregation/src/placeholders.rs`'s `placeholder_map`, read from the generated `Guest/Data/Placeholders.lean`, and the guest's own constants), its function list `LeanVM.Guest.Program.program` (`Guest/Program.lean`);
 - the builder: `LeanVM/Dsl/` (`Builder`, `Control`, `Mem`, `Hints`, `Keccak`, `Fold` for constant folding, `Placement` for where a `match`'s values go, `Notation` for the surface syntax this guide describes), and `Dsl/Program.lean`, which elaborates a function list in the compiler's order (`assemble`);
 - test programs: `formal/Proofs/lean_vm/tests/LeanVMTests/Programs/` (`Basic.lean` the compiler's test programs with their public input and witness streams, `Vm.lean` the VM's and the prover's, `Chain.lean` the verifiers' fixture, `Snippets.lean` the aggregation tests' `main`s over guest functions), compiled by `lake exe guest-backend export programs|snippets` into `crates/zkdsl/tests/compiled/` (`<name>.txt`, `<name>.inputs`) and `crates/aggregation/snippets/`;
-- this crate: the disassembler (`disassemble`, the `DBG_DISASM` workflow); its tests prove and run the compiled test programs on the stable prover.
+- this crate: the disassembler (`disassemble`, the `DBG_DISASM` workflow); its tests prove and run the compiled test programs on the prover.
 
 After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/lean_ethereum.compiled`, not committed), the digests of its core and of its bytes (`guests/lean_ethereum.digest`, committed: the prover refuses an artefact whose input digest does not match the first, and a build without Lean downloads the artefact of the second) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
 
@@ -21,7 +21,7 @@ Machine **words** (a memory cell, an immediate, a hashed value) are elements of 
 - `GEN` is the generator `g = x` of `K^×`, and `GEN ^ k` the constant `g^k` (`Ex.g k`). A logical index `i` is carried as `g^i`: incrementing is one multiplication by `GEN`, and memory addresses are g-powers;
 - a number in a runtime expression is the word whose three limbs the bits of `n < 2^192` spell, so `5` is `1 + x^2`, `4` is `x^2 = g^2`, `2^64` is `y` and `2^128` is `y^2`; `gpowE k` is `g^k` as a word, `lit n` the word of `n` (in data such as a test program's public input).
 
-Compile-time arithmetic is Lean's: a size, an offset, a loop count or a `Const` argument is a Lean `Nat`, folded by Lean, and a constant word is a Lean `E`. The zkDSL's two regimes (integer in an index, XOR in a value) are gone: a `Nat` is never a word unless the program says which word.
+Compile-time arithmetic is Lean's: a size, an offset, a loop count or a `Const` argument is a Lean `Nat`, folded by Lean, and a constant word is a Lean `E`. A `Nat` is never a word unless the program says which word.
 
 ## Reading and writing a guest function
 
@@ -47,11 +47,11 @@ guest_fn verifyMerkleCap (depth : Nat) (cap flags : Word) : Word × Word := do
   return (runs[0], runs[1])
 ```
 
-- A `Nat` parameter is compile time: `verifyMerkleCap` is a family, one guest function per argument, named as the zkDSL named a specialization (`verify_merkle_cap__L4` for `verifyMerkleCap 4`, `instName`). The core name is the Lean name in snake case (exact for every guest function); `guest_fn f named "core_name" …` overrides it. A new family member must be listed in `Guest/Program.lean`'s `program`.
+- A `Nat` parameter is compile time: `verifyMerkleCap` is a family, one guest function per argument, named by its arguments (`verify_merkle_cap__L4` for `verifyMerkleCap 4`, `instName`). The core name is the Lean name in snake case (exact for every guest function); `guest_fn f named "core_name" …` overrides it. A new family member must be listed in `Guest/Program.lean`'s `program`.
 - Every other parameter is a runtime argument: `Word`, `Shifted` or `HeapBuf n` take one cell, `StackBuf n` takes `n` (bound as the frame run, `List V`).
 - The return type says the returned cells: a `Word` is copied into its cell, an `Ex` is written into it (its instructions run as the return writes it), `Unit` returns nothing. `return (a, b)`; a guest function that returns early at run time writes `vm_return x` inside a `vm_if` (a Lean `return` in a branch's block leaves the block, not the function).
 - Calling it: `let (root0, root1) ← verifyMerkleCap.call capDepth cap flags`, its runtime arguments any expressions. The return cells are allocated first, then the arguments are lowered left to right, then the call is emitted. A recursive or forward reference, or a function not written with `guest_fn`, is called by name: `call1 "geom" [x]`, `callN f [a, b] n`, `call f [a]`, `call_into f [a] cells` (into existing cells).
-- An inlined helper (the zkDSL's `@inline`), emitting into its caller's frame, is `inline_fn lxLevels (cur pp : Word) (powers his out : List V) (w k : Nat) : Unit := do …`: an ordinary Lean function returning a `B` action, its parameters Lean values (a `List V` run, a `Word`, a `Nat`). A reviewer reads it as code pasted into the caller.
+- An inlined helper, emitting into its caller's frame, is `inline_fn lxLevels (cur pp : Word) (powers his out : List V) (w k : Nat) : Unit := do …`: an ordinary Lean function returning a `B` action, its parameters Lean values (a `List V` run, a `Word`, a `Nat`). A reviewer reads it as code pasted into the caller.
 
 Every function and helper has a doc comment saying what it checks, its inputs and its outputs; the advice it reads and the check that pins each piece of advice are commented where it is not obvious.
 
@@ -68,7 +68,7 @@ All memory is **write-once**: a second write of the same value is a no-op, of a 
 Advice is what the prover writes; nothing constrains it until the program checks it, and a reviewer finds, for every piece of advice, the check that pins it.
 
 - Advice reads: `let s ← hint_witness "lx_path"` (a stream's next entry into a fresh cell), `hint_witness his "lx_index"` (into a frame run or a heap run), `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`, and the `B.hint*` forms the notation does not abbreviate (`B.hintDigitsExp`, `B.hintWindowsExp`). Every name starts `hint`. A stream's name is a non-empty string with no whitespace, one word of the hints' text form (the back end rejects others).
-- Checks: `assert a == b`, `assert a != b`, `assert log x < n` (a range check at a constant bound), `assert log x < log b` (at a runtime bound `b`), `assert log x ≤ log b` (at the runtime bound `b` itself: `b` is lowered first, then `x`; write the bound `Shifted.of p` where the zkDSL read the alias `p` as a pointer, which records its `use`), `assert_gpow x`, `assert_in_k a b`, and write-once writes. Range-check every hinted value used as a loop bound or a `match` selector first: nothing else bounds it.
+- Checks: `assert a == b`, `assert a != b`, `assert log x < n` (a range check at a constant bound), `assert log x < log b` (at a runtime bound `b`), `assert log x ≤ log b` (at the runtime bound `b` itself: `b` is lowered first, then `x`; write the bound `Shifted.of p` to read `p` as a pointer, which records its `use`), `assert_gpow x`, `assert_in_k a b`, and write-once writes. Range-check every hinted value used as a loop bound or a `match` selector first: nothing else bounds it.
 
 ### Runtime branches, `match` and dispatch
 
@@ -85,7 +85,7 @@ else
 
 **Placement only.** Two things the back end needs about a `match` change where its values are placed, never what the program computes, and the notation infers both from the program's shape (`Dsl/Placement.lean`): a `match` followed in its block by another `match`, nothing emitted between them, is chained into it (each arm ends in the next dispatch); and the arms of a `match` that hash read the Keccak padding constants from cells set before the `match`, unless it is chained from the one before. A reviewer can ignore both; a rewrite that moves a statement between two matches changes the placement (and so the bytecode), not the meaning.
 
-One shape the inference does not cover: a `match` whose arms do not hash but which sets the Keccak constants before its arms all the same (`open_stacked`'s `level_rate` match). It stays builder calls, `let t ← B.targets [...]`, `Keccak.inlineArms`, `discard <| B.matchArms x arms`, with a comment saying why.
+One shape the inference does not cover: a `match` whose arms do not hash but which sets the Keccak constants before its arms all the same (`open_stacked`'s `level_rate` match). Write `B.keccakConsts true` before the `vm_match`, with a comment saying why.
 
 ### Loops
 
@@ -107,17 +107,17 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 
 A constant is a number (`1`, `tag`, `GEN ^ k`), set by one pooled `SET` where it is lowered; an `FW` accumulator starts as a number (`let mut digitProduct : FW := 1`). The builder folds: `x + 0` and `x * 1` vanish, a constant subexpression is computed by Lean, so code written once serves every compile-time argument.
 
-A number in a product with a runtime value is read as the source's integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`lvals[0] * lit SP_KEY_MUL_0`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val SP_COUNTER_ONE`).
+A number in a product with a runtime value is read as an integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`lvals[0] * lit SP_KEY_MUL_0`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val SP_COUNTER_ONE`).
 
 ### What a rewrite keeps
 
-The notation emits what the builder calls emit, and a rewrite must keep the bytecode (the guest's digest `guests/lean_ethereum.digest`, `formal/Proofs/lean_vm/scripts/regen-guest.sh --check`): the compiled artefact may differ only in its `P`/`L` source-line table. So a rewrite keeps the order in which values are allocated and instructions emitted:
+The notation emits what the builder calls emit, and a rewrite must keep the bytecode. Only the compiled guest's source-line table (its `P` and `L` lines), and so the `compiled` line of `guests/lean_ethereum.digest`, may change. So a rewrite keeps the order in which values are allocated and instructions emitted:
 
 - a value computed before a call or a branch stays computed before it (`let one ← val 1` before `mix.call digest[1] one`, where the call would otherwise lower `1` after allocating its return cells);
 - a pointer made once stays made once (`let q ← val (fib * i)`), and one made per access stays so;
-- a run's size stays the same, even an oversized one (`verifyMerkleCap`'s depths 2 and 3), with a comment saying so.
+- a run holds every cell it names: cells past those change nothing, as a cell nothing names takes no place in the frame.
 
-To check a function while rewriting it, compare its elaboration with the old one's in a scratch Lean file: the core text and the trace of `(f d).elab` (`LeanVM.Core.Text.fnText`, the `trace` field) must be equal for every reachable `d`; then run `regen-guest.sh --check`.
+To check a function while rewriting it, compare its elaboration with the old one's in a scratch Lean file: the core text and the trace of `(f d).elab` (`LeanVM.Core.Text.fnText`, the `trace` field) must be equal for every reachable `d`; then run `formal/Proofs/lean_vm/scripts/guest-artifact --digest`. The `core` line of `guests/lean_ethereum.digest` must not change, and `cargo test --release -p aggregation protocol_version_pins_the_guest` must pass: it pins the bytecode's Fiat-Shamir IV.
 
 ### Style
 
@@ -129,7 +129,7 @@ To check a function while rewriting it, compare its elaboration with the old one
 
 ### Not covered by the notation
 
-These stay builder calls, read as the builder's docs say: hand-made loop helpers (`B.helper`, a step other than `g`), `B.hintDigitsExp` and `B.hintWindowsExp`, `B.addr`, `B.sliceRt`, `callShapedWith` (calls returning `StackBuf` runs), returned values that are raw `Ret` actions (`.into w`), and a `vm_dispatch` whose family is not a `guest_fn` (its `into` form). A captured constant that must be materialized at the call is made a word with `val` before the loop; a `Shifted` pointer is carried as it is.
+These stay builder calls, read as the builder's docs say: `B.hintDigitsExp` and `B.hintWindowsExp`, `B.addr`, returned values that are raw `Ret` actions (`.into w`), and a `vm_dispatch` whose family is not a `guest_fn` (its `into` form). A captured constant that must be materialized at the call is made a word with `val` before the loop; a `Shifted` pointer is carried as it is.
 
 ## Programs
 
@@ -147,7 +147,6 @@ p[GEN] := b        -- m[1] = b
 
 A test program declares its public input and streams as Lean data (`TestProgram.publicInput`, `streams`), written beside its compilation as `<name>.inputs`.
 
-
 ## Assertions
 
 | construct | cost | meaning |
@@ -161,7 +160,6 @@ A test program declares its public input and streams as Lean data (`TestProgram.
 | `assert_gpow x` | 1 `DEREF` | `x = g^e` with `e` below the memory size |
 
 A failed assertion stops witness generation, which reports its function and the Lean file and line of the statement that emitted it: the guest's `do` blocks record every statement's position (`LeanVM/Dsl/Lines.lean`, in the namespace `LeanVM.Guest.Program`), and a test program marks a line by hand (`B.line 5`).
-
 
 ## Cost cheat sheet
 

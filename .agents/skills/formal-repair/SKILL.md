@@ -23,6 +23,7 @@ Sort the errors by the first declaration that broke, not by file:
 
 - **A definition changed shape**, and every proof that unfolds it broke: fix or add its contract lemma in the owning module, and the consumers follow.
 - **A guest function's body changed**: its template and its meaning proof (`formal/AGENTS.md`, "Changing the spec", step 4).
+- **A module under `Guest/Compiled/Placed/` fails**: fix the compiler or the check, never the generated file (`formal/AGENTS.md`, "When a guest function's placed check fails").
 - **A name or position moved**: the proof cited a position. Switch it to the stable name, which survives the next move.
 - **A pinned value in the tests changed**: re-derive it from the Rust or the specification, never from the Lean under test.
 - **An upstream lemma changed**: fix the uses. If many relied on its old form, prove the old form once as a local lemma.
