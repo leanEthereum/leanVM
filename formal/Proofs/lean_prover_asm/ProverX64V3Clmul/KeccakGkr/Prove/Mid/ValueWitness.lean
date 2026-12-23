@@ -18,7 +18,9 @@ One memory `dm` and one entry state `mW` of the trampoline on which the hypothes
   claim's `ClaimPre`, no heap, the runtime, the worker's scratch, the job's bytes and the stack
   off the runtime), with `WORKER_ID`'s cell apart from the job's bytes;
 - `worker_dm`: `WorkerIdCell` and `WorkerTls` of the dispatch `wX` whose block of thread-local
-  storage is at `0x4000`, `WORKER_ID` at its `@DTPOFF` `0x40`.
+  storage is at `0x4000`, `WORKER_ID` at its `@DTPOFF` `0x40`;
+- `dispData_wX`: `ValueDispH`'s data facts at once on `wX` and `dm` (`WorkerTls`, `CellOffScratch`,
+  `WorkerIdCell`, `WORKER_ID`'s cell not wrapping around) and stack sizes meeting its inequalities.
 
 The labels put `WORKER_ID`'s `tls_index` at `0x1000`, its `@DTPOFF` at `0x40`, the runtime's GOT
 slots at `8 j` and every other label at `0`; the runtime's invariant always holds, it owns nothing
@@ -49,7 +51,7 @@ theorem addr_dtpoff : addrOf workerIdDtpoff = (0x40 : BitVec 64) := by decide
 
 /-- The slot of the `j`-th of `runtimeSyms` is at `8 j`. -/
 theorem gotAddr_w : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) :=
-  by heavy_decide
+  by decide +kernel
 
 /-! ## The job -/
 
@@ -252,11 +254,20 @@ theorem cellOff_wX : CellOffScratch wX := by
   simp only [wX, scratchCell, scratchCellBytes, InRange] at h
   bv_omega
 
+/-- **`ValueDispH`'s data facts hold together** on `wX` and `dm`: `WORKER_ID`'s `tls_index`, its
+cell off the `SCRATCH` cell, at the block plus `@DTPOFF`, not wrapping around; and a call's stack `S`
+with the stacks of `drain`, the futex wake and `__tls_get_addr` within it. -/
+theorem dispData_wX : WorkerTls (VJ wE wM) dm wX ∧ CellOffScratch wX ∧ WorkerIdCell wX ∧
+    NoWrap wX.cell 8 ∧ ∃ S Sd Sw St : Nat, Sd + drainFrame + 8 ≤ S ∧ Sw + 8 ≤ S ∧ St + 88 ≤ Sd :=
+  ⟨worker_dm.2.1, cellOff_wX, worker_dm.1, by unfold NoWrap; decide,
+    88 + drainFrame + 8, 88, 0, 0, le_refl _, by omega, le_refl _⟩
+
 end
 
 #guard_axioms cellOff_wX
 #guard_axioms vInv_dm
 #guard_axioms tramp_pre
 #guard_axioms worker_dm
+#guard_axioms dispData_wX
 
 end ProverX64V3Clmul.KeccakGkr.Prove.ValueWitness

@@ -54,34 +54,34 @@ public section
     (118, vlaneOf S .mm4 0), (119, vlaneOf S .mm4 1), (120, vlaneOf S .mm4 2),
     (121, vlaneOf S .mm4 3)]
 
-theorem e1551a : edgeOkF 18 σ1551a c1529 c1551 10 w1529.S1 lim0 = true := by heavy_decide
+theorem e1551a : edgeOkF 18 σ1551a c1529 c1551 10 w1529.S1 lim0 = true := by decide +kernel
 theorem e1551a_cov : (c1529.dirty ++ lim0).all (covered σ1551a [] c1529 c1551) = true := by
-  heavy_decide
+  decide +kernel
 /-- The slot's range: no write there, the leaves' ranges for the dropped region. -/
 @[expose] def lim1551 : List (Nat × Nat × Nat) := [(10, 0, 56)]
 
 theorem e1551b : edgeOkF 18 (σNext w1551.S0) c1551 c1551 10 w1551.S0 lim1551 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1551b_cov : (c1309.dirty ++ lim0).all (covered (σNext w1551.S0) [] c1551 c1551) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1551c : edgeOkF 18 (σNext w1551.S1) c1551 c1551 10 w1551.S1 lim1551 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1551c_cov : (c1309.dirty ++ lim0).all (covered (σNext w1551.S1) [] c1551 c1551) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1590b : edgeOkF 18 (σEnd w1551.S0) c1551 c1590 8 w1551.S0 lim1551 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1590b_cov : (c1309.dirty ++ lim0).all (covered (σEnd w1551.S0) [] c1551 c1590) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1590c : edgeOkF 18 (σEnd w1551.S1) c1551 c1590 8 w1551.S1 lim1551 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1590c_cov : (c1309.dirty ++ lim0).all (covered (σEnd w1551.S1) [] c1551 c1590) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The leaves write nothing; the registers the edges read. -/
 theorem w1529_ok : w1529.S1.mem = [] ∧ w1529.S0.mem = [] ∧
     regOf w1529.S1 .rdx = .bin .add .W64 (.bin .shl .W64 (.var 128) (.lit 7))
       (.bin .shl .W64 (.var 129) (.lit 7)) := by
-  heavy_decide
+  decide +kernel
 
 theorem w1551_ok : w1551.S0.mem = [] ∧ w1551.S1.mem = [] ∧
     regOf w1551.S0 .rax = .bin .sub .W64 (.var 141) (.lit 18446744073709551488) ∧
@@ -95,7 +95,7 @@ theorem w1551_ok : w1551.S0.mem = [] ∧ w1551.S1.mem = [] ∧
     vlaneOf w1551.S1 .mm4 1 = .bin .xor .W64 (.var 146) (.load 10 32 8) ∧
     vlaneOf w1551.S1 .mm4 2 = .bin .xor .W64 (.var 147) (.load 10 40 8) ∧
     vlaneOf w1551.S1 .mm4 3 = .bin .xor .W64 (.var 148) (.load 10 48 8) := by
-  heavy_decide
+  decide +kernel
 
 end
 
