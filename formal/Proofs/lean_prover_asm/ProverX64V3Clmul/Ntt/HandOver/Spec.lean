@@ -257,15 +257,12 @@ variable [Host] {k : Nat}
 theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : BitVec 64}
     {tbs : Nat → BitVec 64} {off : Nat} :
     HandOverSpec rt S Ss cell tbs off := by
-  intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H _ hlr hdh hdf hfh hss hnw hrsJ hsink hsteps
-    hcomp hA hHR _ c hc σ lines m hpre
+  intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H _ hlr hdh hdf hfh hss hnw hHR hctx _ c hc σ
+    lines m hpre
   let x : CCtx := { toHoArgs := ⟨rt, Ss, T, tbs, off, numNtts, firstRow, held, lr, env, e, clp, hs, view, w, pf,
     pl, s, j, J, H⟩, S := S, cell := cell, c := c, σ0 := σ, lines := lines, m0 := m }
-  have hrsJ' : ∀ p, InRegions x.rs p → ¬ J p := hrsJ
-  have hseq : SinkSeq j J H (InRange w (8 * (held * numNtts))) :=
-    SinkSeq.of_composes hcomp hHR (fun p hp ↦ hrsJ' p ⟨winRegion x.w x.numNtts x.held, by simp [HoArgs.rs], hp⟩)
-      fun p hp ha ↦ hA p ha hp
-  have h : CCtx.Ok x := CCtx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ (sinkSpecR_of_sinkSpec hsink) hsteps hseq hHR hc
+  have h : CCtx.Ok x := CCtx.Ok.mk hlr hdh hdf hfh hss hnw hctx.apart (sinkSpecR_of_sinkSpec hctx.spec) hctx.steps
+    hctx.seq hHR hc
     hpre.1.1 hpre.1.2.1 hpre.1.2.2.1 hpre.1.2.2.2.1 hpre.1.2.2.2.2 hpre.2
   show Eventually (step1 Host.exe) _ { data := m, pc := vtEntry handOverVtableLabel }
   rw [vtEntry_eq, hp.label code_0]

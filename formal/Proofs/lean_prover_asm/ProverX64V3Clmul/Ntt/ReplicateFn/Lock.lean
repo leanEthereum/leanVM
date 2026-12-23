@@ -189,7 +189,7 @@ theorem pool_lock (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2
     have h03 := fb_apart_reads h hS (by decide) hPm
     have h31 : Apart X.pool poolBytes (addrOf poolLabel) poolStaticBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (PP.statics _ (.inl hin)).1
-        (.inr (.inl (inRange_add_lt (by unfold poolStaticBytes at hi; omega))))
+        (.inr (.inl (inRange_add_lt hi)))
     have h32 : Apart X.pool poolBytes (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (PP.statics _ (.inl hin)).2 (inRange_add_lt hi)
     rcases hr03 with rfl | rfl <;> cases e1

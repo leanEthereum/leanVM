@@ -375,11 +375,12 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
       change (X.fb + BitVec.ofNat 64 48).toNat = (0 : BitVec 64).toNat at this
       rw [h48] at this
       simp at this
-  have hspec := hd X.T (replJob X.env X.cap) 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ1 X.sc.tbs X.sc.lines _
-    (upToBlocks_eq _) (KeepsLiveJob.jobSpec hjobK) (fun _ _ _ ↦ rfl) (regions_confined hTR)
+  have hspec := hd X.T (replJob X.env X.cap) 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ1 X.sc.tbs X.sc.lines (fun _ ↦ [])
+    (fun _ ↦ True) (upToBlocks_eq _) ((KeepsLiveJob.jobSpec hjobK).in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl)
+    (regions_confined hTR)
     (replInv_frame X.env X.cap X.B X.cell) (readyFrame_true _) (invSame_eq _) (readySame_eq _)
     (freeFrame_none _ _ _) (regions_raceFree hTR) (fun _ hp' ↦ hp'.elim) he.upTo m
-    ⟨hDP, hinv, allReady_true _ _ _ _, heapPre_nil, inv1.rtAt, inv1.tls, hJoff, hnJ⟩
+    ⟨hDP, hinv, allReady_true _ _ _ _, heapPre_nil, inv1.rtAt, inv1.tls, hJoff, hnJ, fun _ _ ↦ trivial⟩
   refine Eventually.bind hspec fun st3 h3 ↦ ?_
   rcases h3 with ⟨hpc3, hrsp3, hpost⟩ | hstop
   swap

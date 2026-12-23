@@ -67,8 +67,7 @@ structure HoJobAt [Host] (a : HoArgs) (c : DispCtx) (σc : RtState) (lines : Nat
   rsJ : ∀ p, InRegions a.rs p → ¬ a.J p
   sink : SinkSpec a.rt a.Ss a.s a.j a.J a.H
   steps : a.j.Steps
-  composes : a.j.Composes a.J a.H
-  freshW : ∀ p, a.j.Fresh p → ¬ InRange a.w (8 * (a.held * a.numNtts)) p
+  seq : SinkSeq a.j a.J a.H (InRange a.w (8 * (a.held * a.numNtts)))
   heapReads : HeapReads a.J a.H
   inv : a.Inv d.dmem
   ready : a.Ready ⟨0, n, 0⟩ d.dmem
@@ -82,11 +81,11 @@ structure HoJobAt [Host] (a : HoArgs) (c : DispCtx) (σc : RtState) (lines : Nat
 /-- **The hand-over's dispatch's inline path**: from its head (`AtInl`), the kit's facts at the
 dispatch's head (`KitAt`, `AtHeadK`) and the job's (`HoJobAt`), to a stop entry or the dispatch's
 end with `hoVal a n`. -/
-def HoInlSpec [Host] (k : Nat) (Out Bf : BitVec 64 → Prop) (a : HoArgs)
+def HoInlSpec [Host] (k : Nat) (rt : Runtime) (X : DispPool) (Out Bf : BitVec 64 → Prop) (a : HoArgs)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
   ∀ (g : Nat → BitVec 64) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat)
     (sh st : MachineState),
-    KitAt hoK k Out Bf (hoVal a n) PreD g (g 8) c σc lines n Sd Sw sh.data →
+    KitAt hoK k Out Bf (hoVal a n) PreD g (g 8) rt X c σc lines n Sd Sw sh.data →
     HoJobAt a c σc lines n Bf sh.data → AtHeadK hoK k c σc lines n sh → AtInl hoK k c hoRs sh.data st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ σ' lines', AtDoneK hoK k c σc lines Bf (hoVal a n) sh.data σ' lines' st') st
@@ -180,8 +179,8 @@ theorem jh_not_dispW (hI : HeadInv hoK c σc lines d) (hj : HoJobAt a c σc line
 /-- **The loop's hypotheses** at its head `m1`, which keeps the head's memory but the dispatch's
 writes. -/
 theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    {g : Nat → BitVec 64} {Sd Sw : Nat} {sh : MachineState}
-    (hK : KitAt hoK k Out Bf (hoVal a n) PreD g (g 8) c σc lines n Sd Sw sh.data)
+    {g : Nat → BitVec 64} {Sd Sw : Nat} {sh : MachineState} {rt : Runtime} {X : DispPool}
+    (hK : KitAt hoK k Out Bf (hoVal a n) PreD g (g 8) rt X c σc lines n Sd Sw sh.data)
     (hj : HoJobAt a c σc lines n Bf sh.data) {m1 : MachineData} (hk1 : Kept sh.data.dmem m1.dmem)
     (hs1 : SameOutside sh.data.dmem m1.dmem (DispW hoK c sh.data)) :
     (hoCtx a c σc lines n m1).Ok := by
@@ -190,9 +189,7 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
   have hbf := hK.bf
   have := hf.top; have := hf.lo; have := hf.S8; have := hf.al; have hss := hj.ss
   have hfsz : hoK.fsz = 640 := rfl
-  have hseq : SinkSeq a.j a.J a.H (InRange a.w (8 * (a.held * a.numNtts))) :=
-    SinkSeq.of_composes hj.composes hj.heapReads
-      (fun p hp ↦ hj.rsJ p ⟨winRegion a.w a.numNtts a.held, by simp [HoArgs.rs], hp⟩) fun p hp ha ↦ hj.freshW p ha hp
+  have hseq := hj.seq
   have hag : ∀ p, a.Jc p ∨ HeapAt a.H sh.data.dmem p → m1.dmem.get? p = sh.data.dmem.get? p := fun p hp ↦
     hs1 p (by
       rcases hp with (hr | hJ) | hH
@@ -297,12 +294,13 @@ variable [Host] {k : Nat}
 theorem hoVal_zero {a : HoArgs} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
     {Bf : BitVec 64 → Prop} {d : MachineData} (hj : HoJobAt a c σc lines 0 Bf d) :
     hoVal a 0 σc lines σc lines d d := by
-  exact ⟨⟨d.dmem, hj.composes.refl _, fun _ _ ↦ rfl⟩, hj.heap, fun _ hb ↦ .inl hb,
+  exact ⟨⟨d.dmem, hj.seq.refl _, fun _ _ ↦ rfl⟩, hj.heap, fun _ hb ↦ .inl hb,
     fun b hb hn ↦ .inr (hn.resolve_left fun h ↦ h hb), fun _ hb ↦ hb⟩
 
 /-- **The hand-over's dispatch's inline path meets `HoInlSpec`.** -/
 theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoArgs}
-    {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} : HoInlSpec k Out Bf a PreD := by
+    {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {rt : Runtime} {X : DispPool} :
+    HoInlSpec k rt X Out Bf a PreD := by
   intro g c σc lines n Sd Sw sh st hK hj hh hi
   have hI := hh.inv
   have hf := hI.fr
@@ -342,7 +340,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
     ⟨fun s1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun s1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, trivial⟩
   · -- No task: the clear.
     have hn0 : n = 0 := by
-      have h1 : (cZ hoK).eval env0 = true := hc1.1
+      have h1 : hoK.cI.eval env0 = true := hc1.1
       change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .r14) (reg st.data .r14))
         (BitVec.ofNat 64 0) = true at h1
       rw [hr14] at h1
@@ -394,7 +392,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       e7 (fun hT ↦ (hpa hT).1) (fun hT ↦ (hpa hT).2) e1 e2 (e3.trans (hm1.df.trans hi.df)) e4
   · -- The tasks, then the clear.
     have hn0 : n ≠ 0 := by
-      have h1 : (cZ hoK).eval env0 = false := hc1.1
+      have h1 : hoK.cI.eval env0 = false := hc1.1
       change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .r14) (reg st.data .r14))
         (BitVec.ofNat 64 0) = false at h1
       rw [hr14] at h1
