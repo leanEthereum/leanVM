@@ -331,6 +331,17 @@ theorem c1_regions [Kraken.Labels] (O : Offs) (i : Nat) (fw : List Write) (m0 : 
     hlow 18 (by decide), hlow 19 (by decide), hlow 20 (by decide), hlow 21 (by decide), hlow 22 (by decide)]
   rfl
 
+/-- The head's aliases hold in `env` when its loads of the context are the new regions' bases. -/
+theorem aliasH_ok [Kraken.Labels] {O : Offs} {env : Env}
+    (h8 : env.load 1 24 8 = env.base 8 + BitVec.ofInt 64 (-(O.rowsLen : Int)))
+    (h9 : env.load 1 8 8 = env.base 9 + BitVec.ofInt 64 0)
+    (h10 : env.base 1 + BitVec.ofInt 64 96 = env.base 10 + BitVec.ofInt 64 0) :
+    ∀ q ∈ aliasH O, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  simp only [aliasH, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  exacts [h8, h9, h10]
+
 section
 variable [Host] {k : Nat} {O : Offs} {c : Call} (he : Entry c) (hS : O.fsz ≤ c.S)
 include he hS
@@ -492,6 +503,94 @@ theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.paddi
       exact sep10 (oldPos _ hmem) fun j hj => (old _ hmem j hj).2
   | j + 3, hb' =>
     have hlt := (List.getElem?_eq_some_iff.mp hb').1; simp at hlt; omega
+
+/-- **The head**, from the entry's walk's leaf: the trace's rows' count's word, the padding row and `filled` new
+regions (`σ1`), each apart from the outer memory and from the regions it must be apart from. -/
+theorem head_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.size = O.nCols)
+    (hrows : O.rowsLen = traceRowsOff c.kind + 24) {os : List Nat} {Pe : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (c0 O os) Pe (entryG c.m0 O.fsz labs)
+      ⟨c.m0, Host.addrOf k⟩)
+    {S : SState} {st' : MachineState} (hm : Match ((c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0) S st'.data)
+    {i : Nat} {fw : List Write} (hpc : st'.pc = Host.addrOf (k + i)) {ex : List (Nat × Sym)}
+    (hex : ∀ q ∈ ex, 26 ≤ q.1)
+    (hok : edgeOk2 (σ1 O ++ ex) (c0 O os) (c1 O i fw) 8 S [(0, 0, O.fsz)] = true)
+    (hcov : [(0, 0, O.fsz)].all (covered (σ1 O ++ ex) [] (c0 O os) (c1 O i fw)) = true)
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP : P' (gOf (σ1 O ++ ex) ((c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0)) st'.data) :
+    At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (c1 O i fw) P'
+      (gOf (σ1 O ++ ex) ((c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0)) st' := by
+  let env := (c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0
+  let g' := gOf (σ1 O ++ ex) env
+  have hlow : ∀ j < 23, g' j = entryG c.m0 O.fsz labs j := fun j hj => by
+    show (sv (σ1 O ++ ex) j).eval env = _
+    rw [sv, lookup_none fun q hq => ?_]
+    · rfl
+    · rcases List.mem_append.mp hq with hq | hq
+      · simp only [σ1, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl | rfl <;> simp <;> omega
+      · have := hex q hq; omega
+  have hR := c0_regions O os c.m0
+  have hL : env.regions = (c0 O os).regions (entryG c.m0 O.fsz labs) := rfl
+  have hbase1 : env.base 1 = reg c.m0 .rsi := Env.base_eq (n := 96) (by rw [hL, hR]; rfl)
+  obtain ⟨⟨pp, ⟨cap, -, hpp, -⟩, hks⟩, ⟨ta, hta, htr⟩, -⟩ := he.ctxAt
+  have hload : ∀ {o : Nat} {x : BitVec 64}, UsizeAt c.m0.dmem (off c.ctx o) x.toNat → env.load 1 o 8 = x :=
+    fun {o x} h => ProverAsm.Bus.X64.LayoutTables.load_of_bytes fun t ht => by
+      rw [hbase1]
+      have := bytes_of_usizeAt h t ht
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  have g23 : g' 23 = ta + BitVec.ofNat 64 O.rowsLen := by
+    show (sv (σ1 O ++ ex) 23).eval env = _
+    simp only [sv, σ1, List.cons_append, List.lookup, beq_self_eq_true, Option.getD_some, Sym.eval, BinOp.apply,
+      low_W64, ext_W64]
+    rw [hload hta]
+  have g24 : g' 24 = pp := by
+    show (sv (σ1 O ++ ex) 24).eval env = _
+    simp only [sv, σ1, List.cons_append, List.lookup]
+    exact hload hpp
+  have g25 : g' 25 = c.ctx + BitVec.ofNat 64 96 := by
+    show (sv (σ1 O ++ ex) 25).eval env = _
+    simp only [sv, σ1, List.cons_append, List.lookup]
+    rfl
+  have hR' := c1_regions O i fw c.m0 g' hlow
+  have hfr := head_fresh he hS hn hn0 hpad hrows (i := i) (fw := fw) hlow hta htr hpp hks g23 g24 g25 (hm.kept_ro hA.wf)
+  -- the context's bytes at the leaf are the entry's
+  have hww : writesWithin S [(0, 0, O.fsz)] = true := by
+    have h := hok
+    simp only [edgeOk2, Bool.and_eq_true] at h
+    exact h.1.1.2
+  have hso := hm.sameOutside_within hA.wf hww
+  have keepOff : ∀ q, Off c q → st'.data.dmem.get? q = c.m0.dmem.get? q := fun q hq => hso q fun hin => by
+    obtain ⟨p, hp, b, sz, hb, h1, h2⟩ := hin
+    rw [List.mem_singleton] at hp
+    subst hp
+    rw [hL, hR] at hb
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    change (fb O c).toNat + 0 ≤ q.toNat at h1
+    change q.toNat < (fb O c).toNat + O.fsz at h2
+    exact hq.not_frame he hS ((inRange_iff (frame_nw he hS)).mpr ⟨by omega, by omega⟩)
+  let envB := (c1 O i fw).envAt k g' st'.data
+  have hLB : envB.regions = (c1 O i fw).regions g' := rfl
+  have bB : ∀ r b n, ((c1 O i fw).regions g')[r]? = some (b, n) → envB.base r = b :=
+    fun r b n h => Env.base_eq (env := envB) (n := n) (by rw [hLB]; exact h)
+  have ldB : ∀ {o : Nat} {x : BitVec 64}, o + 8 ≤ 96 → UsizeAt c.m0.dmem (off c.ctx o) x.toNat → envB.load 1 o 8 = x :=
+    fun {o x} ho h => ProverAsm.Bus.X64.LayoutTables.load_of_bytes fun t ht => by
+      rw [bB 1 _ 96 (by rw [hR']; rfl)]
+      show st'.data.dmem.get? _ = _
+      rw [keepOff _ (by rw [addr_add]; exact off_reads he (he.ctxReads _ (by omega)))]
+      have := bytes_of_usizeAt h t ht
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  have hal : ∀ q ∈ (c1 O i fw).aliases, q.1.eval envB = envB.base q.2.1 + BitVec.ofInt 64 q.2.2 :=
+    aliasH_ok (O := O)
+      (by rw [ldB (by decide) hta, bB 8 _ 8 (by rw [hR']; rfl), g23, BitVec.ofInt_neg, BitVec.ofInt_natCast,
+        BitVec.add_assoc, BitVec.add_right_neg, BitVec.add_zero])
+      (by rw [ldB (by decide) hpp, bB 9 _ _ (by rw [hR']; rfl), g24]; exact (BitVec.add_zero _).symm)
+      (by rw [bB 1 _ 96 (by rw [hR']; rfl), bB 10 _ 8 (by rw [hR']; rfl), g25,
+        show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
+  have hcv : ∀ a, InLim env ((c0 O os).dirty ++ [(0, 0, O.fsz)]) a ∨ False → InLim envB (c1 O i fw).dirty a ∨ False :=
+    covered_cov (ex := []) (fun _ _ => rfl) hcov (fun _ h => h)
+  exact At2.next (B := c1 O i fw) (σ := σ1 O ++ ex) (p := 8) (lim := [(0, 0, O.fsz)])
+    (H' := fun _ _ => False) hA hm hpc hok hfr hal (fun q hq => by cases hq) (fun a h => hcv a h) hP
 
 end
 
