@@ -89,7 +89,6 @@ dependencies = [
  "lean_pcs_verifier",
  "pcs",
  "primitives",
- "rand",
  "tracing",
  "verifier",
 ]

@@ -154,7 +154,7 @@ fn verify_stacked_opening(
     };
     let target = dot(&scales, &values);
     let config = derive_config(stack_log, log_inv_rate)?;
-    verify_whir::<KeccakTree>(transcript, &config, lanes, target, root, &evaluate_basis).map(drop)
+    verify_whir::<KeccakTree>(transcript, &config, lanes, target, root, &evaluate_basis)
 }
 
 /// The OOD sample read right after the root commitment, which makes the PCS binding: a point `z` of the committed

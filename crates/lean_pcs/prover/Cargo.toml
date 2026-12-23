@@ -13,7 +13,6 @@ lean_pcs_verifier.workspace = true
 fiat_shamir_prover.workspace = true
 pcs.workspace = true
 primitives.workspace = true
-rand.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 
@@ -22,6 +21,7 @@ primitives = { workspace = true, features = ["test-util"] }
 allocator.workspace = true
 bench_harness.workspace = true
 isa.workspace = true
+rand.workspace = true
 
 [[bench]]
 name = "throughput"

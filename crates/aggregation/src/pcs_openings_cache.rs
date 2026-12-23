@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use lean_pcs_verifier::{LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, config, verify};
+use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, config, verify};
 use primitives::field::{F64, F192};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -44,10 +44,7 @@ pub fn pcs_opening(n: usize) -> (PcsClaim, Vec<u8>) {
 
 /// [`pcs_opening`] in the directory `dir`.
 fn cached(dir: &Path, n: usize) -> (PcsClaim, Vec<u8>) {
-    assert!(
-        config(n, LOG_INV_RATE).is_some(),
-        "n is from {MIN_VARIABLES} to {MAX_VARIABLES}"
-    );
+    assert!(config(n).is_some(), "n is from {MIN_VARIABLES} to {MAX_VARIABLES}");
     // One proof at a time in this process, for its memory.
     static LOCK: Mutex<()> = Mutex::new(());
     let _lock = LOCK.lock().unwrap_or_else(PoisonError::into_inner);

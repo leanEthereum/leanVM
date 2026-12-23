@@ -4,7 +4,7 @@ use super::cells::count;
 use super::child::QUERY_WINDOW_BITS;
 use super::error::AggregateError;
 use super::hints::SubHints;
-use lean_pcs_verifier::{LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
+use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
 use lean_vm_core::cpu::from_scalar;
 use primitives::field::F192;
 
@@ -59,7 +59,7 @@ pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
 ///
 /// If `n` is no size of leanPCS.
 pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
-    let config = lean_pcs_verifier::config(n, LOG_INV_RATE).expect("a size of leanPCS");
+    let config = lean_pcs_verifier::config(n).expect("a size of leanPCS");
     let mut mu = n;
     (0..config.folds.len())
         .map(|level| {

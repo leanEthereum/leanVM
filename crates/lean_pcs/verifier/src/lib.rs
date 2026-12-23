@@ -25,10 +25,9 @@
 mod hash;
 mod params;
 mod statement;
-pub mod zk;
 
 pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
-pub use params::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
+pub use params::{LADDER, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, Statement, h40, statement};
 
 use hash::{RecordedTree, ShakeTree};
@@ -39,12 +38,8 @@ use verifier::{
 /// The bytes of an element of `E` in a claim.
 pub const EXT_BYTES: usize = size_of::<E>();
 
-/// The version of the claim's bytes. Version 1 commits at the rate exponent 1.
+/// The version of the claim's bytes.
 pub const VERSION: u8 = 1;
-
-/// The rate exponent of [`VERSION`].
-#[doc(hidden)]
-pub const LOG_INV_RATE: usize = 1;
 
 /// The commitment to `2^n` words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +104,7 @@ impl PcsClaim {
         let (elements, []) = rest.as_chunks() else {
             return None;
         };
-        if version != VERSION || config(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 2 {
+        if version != VERSION || config(n.into()).is_none() || elements.len() != usize::from(n) + 2 {
             return None;
         }
         let mut elements = elements.iter().map(element_of_bytes);
@@ -152,13 +147,12 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
 }
 
 /// Verifies the opening on `config`, in the trees `T`: one WHIR opening of the claim and of the commitment's
-/// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the fold challenges,
-/// level 0's first, and the scalars read.
-fn verify_folds<T: Tree<Root = Digest>>(
+/// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the scalars read.
+fn verify_read<T: Tree<Root = Digest>>(
     claim: &PcsClaim,
     config: &WhirConfig,
     proof: &[u8],
-) -> Result<(Vec<E>, Vec<E>), VerifierError> {
+) -> Result<Vec<E>, VerifierError> {
     require(config.log_n == claim.n(), VerifierError::WhirShape)?;
     let commitment = &claim.commitment;
     let ood_point = ood_point(claim.n() as u8, &commitment.root);
@@ -168,8 +162,8 @@ fn verify_folds<T: Tree<Root = Digest>>(
     let target = claim.value + epsilon * commitment.ood;
     let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    let folds = verify_whir::<T>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
-    Ok((folds, transcript.finish()?.scalars))
+    verify_whir::<T>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
+    Ok(transcript.finish()?.scalars)
 }
 
 /// Verifies the opening on `config`.
@@ -179,7 +173,7 @@ fn verify_folds<T: Tree<Root = Digest>>(
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
 pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
-    verify_folds::<ShakeTree>(claim, config, proof).map(drop)
+    verify_read::<ShakeTree>(claim, config, proof).map(drop)
 }
 
 /// What [`verify`] reads of an opening it accepts: the scalars, nonces included, in transcript order, and each level's
@@ -198,25 +192,14 @@ pub struct Replay {
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
 pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
-    let config = config(claim.n(), LOG_INV_RATE).ok_or(VerifierError::WhirShape)?;
+    let config = config(claim.n()).ok_or(VerifierError::WhirShape)?;
     drop(hash::take_opened());
-    let read = verify_folds::<RecordedTree>(claim, &config, proof);
+    let read = verify_read::<RecordedTree>(claim, &config, proof);
     let openings = hash::take_opened();
-    read.map(|(_, scalars)| Replay { scalars, openings })
+    read.map(|scalars| Replay { scalars, openings })
 }
 
-/// Verifies the opening at the rate exponent `log_inv_rate`.
-///
-/// # Errors
-///
-/// Returns the error of the first check that fails.
-#[doc(hidden)]
-pub fn verify_at_rate(claim: &PcsClaim, log_inv_rate: usize, proof: &[u8]) -> Result<(), VerifierError> {
-    let config = config(claim.n(), log_inv_rate).ok_or(VerifierError::WhirShape)?;
-    verify_with(claim, &config, proof)
-}
-
-/// Verifies the opening of `claim` at the rate of [`VERSION`].
+/// Verifies the opening of `claim`.
 pub fn verify(claim: &PcsClaim, proof: &[u8]) -> bool {
-    verify_at_rate(claim, LOG_INV_RATE, proof).is_ok()
+    config(claim.n()).is_some_and(|config| verify_with(claim, &config, proof).is_ok())
 }

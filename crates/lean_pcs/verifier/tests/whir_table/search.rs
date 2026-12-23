@@ -31,7 +31,7 @@
 //! most [`MAX_FOLD_GRINDING_BITS`]: a level takes the largest slack that its queries allow, which has the least grind,
 //! and the fewest queries at which that grind is within the cap.
 
-use lean_pcs_verifier::LADDER;
+use lean_pcs_verifier::{LADDER, LOG_INV_RATE};
 use verifier::QUERY_GRINDING_BITS;
 
 const SECURITY_BITS: f64 = lean_pcs_verifier::SECURITY_BITS as f64;
@@ -232,15 +232,15 @@ fn configure(
 
 /// The production levels of a shape in the window: from the last level back, each level with the fewest queries at
 /// which its entries clear.
-pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<WhirLevelConfig> {
-    let ladder = derive_ladder(log_n, log_inv_rate);
+pub(crate) fn levels(log_n: usize) -> Vec<WhirLevelConfig> {
+    let ladder = derive_ladder(log_n, LOG_INV_RATE);
     let mut next_list = 0.0;
     let mut levels = Vec::new();
     for (i, &shape) in ladder.iter().enumerate().rev() {
         let (rate, kappa, _) = shape;
         let level = (1..=1 << (kappa + rate))
             .find_map(|queries| configure(shape, i == 0, queries, next_list))
-            .unwrap_or_else(|| panic!("rate {log_inv_rate}, log_n {log_n}: no config clears {SECURITY_BITS} bits"));
+            .unwrap_or_else(|| panic!("log_n {log_n}: no config clears {SECURITY_BITS} bits"));
         next_list = level.code.list();
         levels.insert(0, level);
     }
@@ -248,7 +248,7 @@ pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<WhirLevelConfig> 
 }
 
 /// Prints each level's query count and its fold, OOD, batching and query bounds in bits, from `WHIR_NUM_VARS` (default
-/// 22) and `WHIR_LOG_INV_RATE` (default 2):
+/// 22):
 /// `cargo test --release -p lean_pcs_verifier --test whir_table print_whir_query_counts -- --ignored --nocapture`
 #[test]
 #[ignore = "manual parameter report; configure it through environment variables"]
@@ -259,9 +259,9 @@ fn print_whir_query_counts() {
                 .unwrap_or_else(|_| panic!("{name} must be a non-negative integer"))
         })
     };
-    let (log_inv_rate, num_vars) = (env_usize("WHIR_LOG_INV_RATE", 2), env_usize("WHIR_NUM_VARS", 22));
-    println!("num_vars={num_vars}, rate=1/{}", 1usize << log_inv_rate);
-    let levels = levels(num_vars, log_inv_rate);
+    let num_vars = env_usize("WHIR_NUM_VARS", 22);
+    println!("num_vars={num_vars}");
+    let levels = levels(num_vars);
     for (i, lv) in levels.iter().enumerate() {
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.code.list());
         let mut entry = format!("ood {:.2}", lv.code.ood_bits(lv.mu));

@@ -507,16 +507,14 @@ def pcsStreamCap : Nat := 137
 /-- The guest's `PCS_CAP_MIN`: the least depth of the cap of a leanPCS tree. -/
 def pcsCapMin : Nat := 2
 
-/-- **What the verifier of version 1 reads of the opening** `proof` of the claim that `bytes`
-encode: the claim's number of variables, and what its run read (`LeanPcs.verifyReadWith` over
-Keccak-f[1600], at the rate exponent `LeanPcs.versionLogInvRate`); none where `LeanPcs.verify`
-rejects. -/
+/-- **What the verifier reads of the opening** `proof` of the claim that `bytes` encode: the claim's
+number of variables, and what its run read (`LeanPcs.verifyReadWith` over Keccak-f[1600]); none
+where `LeanPcs.verify` rejects. -/
 def pcsRead (bytes proof : Bytes) : Option (Nat × LeanPcs.Read) :=
-  match LeanPcs.decodeClaim LeanPcs.versionLogInvRate bytes with
+  match LeanPcs.decodeClaim bytes with
   | none => none
-  | some ⟨shape, commitment, claim⟩ =>
-    (Id.run (LeanPcs.verifyReadWith (M := Id) keccakF1600 shape commitment claim proof)).map
-      fun r ↦ (shape.n, r.2)
+  | some ⟨n, commitment, claim⟩ =>
+    (Id.run (LeanPcs.verifyReadWith (M := Id) keccakF1600 commitment claim proof)).map (n, ·)
 
 /-- A claim's hints, from its number of variables `n` and its bytes (`LeanPcs.claimBytes`), as the
 guest reads them (`pcs_claim`): the root's five 8-byte words, each in a cell's low limb

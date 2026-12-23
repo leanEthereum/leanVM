@@ -1,20 +1,17 @@
 use std::collections::BTreeSet;
 
 use lean_pcs_verifier::{
-    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION,
-    config, ood_point, replay, shake256_320, verify, verify_at_rate, verify_with,
+    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION, config,
+    ood_point, replay, shake256_320, verify, verify_with,
 };
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, QUERY_GRINDING_BITS, VerifierError, WhirConfig};
 
-use crate::{Committed, commit, commit_at_rate, open, zk};
+use crate::{Committed, commit, open};
 
-/// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
-#[rustfmt::skip]
-const SHAPES: [(usize, usize); 12] = [
-    (16, 1), (16, 2), (16, 3), (16, 4), (17, 1), (17, 2), (17, 3), (17, 4), (20, 1), (20, 2), (20, 3), (20, 4),
-];
+/// Sizes of two and of three levels.
+const SIZES: [usize; 3] = [16, 17, 20];
 
 fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
     (0..n).map(|_| E::from(rng.random::<F192>())).collect()
@@ -25,9 +22,9 @@ fn words(n: usize, rng: &mut StdRng) -> Vec<F64> {
 }
 
 /// The claim at a random point on a commitment to random words, and its proof.
-fn prove((n, log_inv_rate): (usize, usize), seed: u64) -> (PcsClaim, Vec<u8>) {
+fn prove(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let mut rng = StdRng::seed_from_u64(seed);
-    let committed = commit_at_rate(words(n, &mut rng), log_inv_rate);
+    let committed = commit(words(n, &mut rng));
     let commitment = committed.commitment();
     let (claim, proof) = open(committed, &point(n, &mut rng));
     assert_eq!(claim.commitment, commitment);
@@ -36,10 +33,9 @@ fn prove((n, log_inv_rate): (usize, usize), seed: u64) -> (PcsClaim, Vec<u8>) {
 
 #[test]
 fn an_honest_opening_verifies() {
-    for shape in SHAPES {
-        let (claim, proof) = prove(shape, shape.0 as u64);
-        assert!(verify_at_rate(&claim, shape.1, &proof).is_ok(), "shape {shape:?}");
-        assert_eq!(verify(&claim, &proof), shape.1 == LOG_INV_RATE, "shape {shape:?}");
+    for n in SIZES {
+        let (claim, proof) = prove(n, n as u64);
+        assert!(verify(&claim, &proof), "n = {n}");
     }
 }
 
@@ -47,8 +43,8 @@ fn an_honest_opening_verifies() {
 /// the Merkle openings.
 #[test]
 fn a_changed_proof_is_rejected() {
-    let config = config(17, LOG_INV_RATE).unwrap();
-    let (claim, proof) = prove((17, LOG_INV_RATE), 7);
+    let config = config(17).unwrap();
+    let (claim, proof) = prove(17, 7);
     let proof_len = proof.len();
     assert!(!verify(&claim, &proof[..proof_len - 1]), "a truncated proof");
     // A round, another, bytes in the middle and at the end.
@@ -66,7 +62,7 @@ fn a_changed_proof_is_rejected() {
     let scalars = rounds + 3 * (config.folds.len() - 1) + (1 << last_vars) + 2 * last_vars;
     let at = EXT_BYTES * scalars;
     assert_eq!(
-        verify_at_rate(&claim, LOG_INV_RATE, &[&proof[..at], &[0], &proof[at..]].concat()),
+        verify_with(&claim, &config, &[&proof[..at], &[0], &proof[at..]].concat()),
         Err(VerifierError::ProofNotConsumed)
     );
 }
@@ -137,13 +133,13 @@ fn proof_of(replay: &Replay) -> Vec<u8> {
 /// climbs from a position of the level's tree to its root: the claim's at level 0, then the one the level before sent.
 #[test]
 fn a_replay_is_what_the_verifier_reads() {
-    let (claim, proof) = prove((16, LOG_INV_RATE), 41);
+    let (claim, proof) = prove(16, 41);
     assert!(verify(&claim, &proof));
     let read = replay(&claim, &proof).expect("an honest opening");
     assert_eq!(replay(&claim, &proof), Ok(read.clone()), "a second replay");
     assert_eq!(proof_of(&read), proof);
 
-    let config = config(16, LOG_INV_RATE).unwrap();
+    let config = config(16).unwrap();
     let mut roots = vec![claim.commitment.root];
     roots.extend(root_positions(&config).into_iter().map(|at| {
         let (low, high) = (read.scalars[at], read.scalars[at + 1]);
@@ -181,7 +177,7 @@ fn a_replay_is_what_the_verifier_reads() {
 /// leaves nothing to the next replay.
 #[test]
 fn a_replay_rejects_what_the_verifier_rejects() {
-    let (claim, proof) = prove((16, LOG_INV_RATE), 43);
+    let (claim, proof) = prove(16, 43);
     let honest = replay(&claim, &proof).expect("an honest opening");
     let reject = |bad: &[u8], name: &str| {
         assert!(!verify(&claim, bad), "{name}");
@@ -214,14 +210,12 @@ fn an_opening_grinds_the_bits_of_its_levels() {
     for (index, bits) in committed.config.fold_grinding_bits.iter_mut().enumerate() {
         *bits = 1 + index as u32;
     }
-    let mut config = config(16, LOG_INV_RATE).unwrap();
+    let shape = config(16).unwrap();
+    let mut config = config(16).unwrap();
     config.fold_grinding_bits = committed.config.fold_grinding_bits.clone();
     let (claim, proof) = open(committed, &point(16, &mut rng));
     assert_eq!(verify_with(&claim, &config, &proof), Ok(()));
-    assert_eq!(
-        verify_at_rate(&claim, LOG_INV_RATE, &proof),
-        Err(VerifierError::GrindingNonce)
-    );
+    assert_eq!(verify_with(&claim, &shape, &proof), Err(VerifierError::GrindingNonce));
 }
 
 /// A changed out-of-domain value or stored word leaves the oracle as it was. The final sumcheck rejects the opening.
@@ -238,7 +232,7 @@ fn a_false_opening_fails_the_final_check() {
         change(&mut committed);
         let (claim, proof) = open(committed, &point(17, &mut rng));
         assert_eq!(
-            verify_at_rate(&claim, LOG_INV_RATE, &proof),
+            verify_with(&claim, &config(17).unwrap(), &proof),
             Err(VerifierError::WhirTerminal),
             "{name}"
         );
@@ -323,70 +317,32 @@ fn the_bytes_are_pinned() {
         hex(&samples),
         "dd1a6382bad54aa88cc682c50bc43220f6a80f7a8c52a22d87066b98ee29d9de"
     );
-    for (shape, claim_hash, proof_hash) in [
-        (
-            (16, 1),
-            "f23338d0a65a4b36fe40af1c79eb88f446d64f0c6bbdf551bcd88f795459ecaf",
-            "2e452ba0042c157b2a017cd460f82b57d5d8a8f0ece81d673dcf4f9a87df4947",
-        ),
-        (
-            (19, 3),
-            "7eb77bb1520b8e9333e60a28aa91471e446010e7370646239a13d791ef095749",
-            "6d585abff0f5bbfb30e4ddc57ec931d9307359bfc328074a9b2a2be783f0809f",
-        ),
-    ] {
-        let (claim, proof) = prove(shape, 0x5EED);
-        assert_eq!(hex(&claim.encode()), claim_hash, "claim, shape {shape:?}");
-        assert_eq!(hex(&proof), proof_hash, "proof, shape {shape:?}");
-    }
-}
-
-/// An opening in the zero-knowledge layout is an ordinary opening of the table, whose claim is the value of the data
-/// at the point, and a point in `K` gets none.
-#[test]
-fn a_zero_knowledge_opening_claims_the_data() {
-    let mut rng = StdRng::seed_from_u64(23);
-    let data = words(16, &mut rng);
-    let p = point(16, &mut rng);
-    let committed = zk::commit(&data, &mut rng);
-    let commitment = committed.commitment();
-    let (claim, proof) = zk::open(committed, &p).expect("good challenges");
-    assert!(verify(&claim, &proof));
+    let (claim, proof) = prove(16, 0x5EED);
     assert_eq!(
-        (claim.commitment, &claim.point),
-        (commitment, &lean_pcs_verifier::zk::point(&p))
+        hex(&claim.encode()),
+        "f23338d0a65a4b36fe40af1c79eb88f446d64f0c6bbdf551bcd88f795459ecaf"
     );
-    let field_point: Vec<F192> = p.iter().map(|&x| F192::from(x)).collect();
-    let value = primitives::multilinear::mle_eval_par(&data, &field_point);
-    assert_eq!(claim.value, E::from(value));
-    let in_k: Vec<E> = (0..16).map(|i| E::new(i, 0, 0)).collect();
-    assert!(zk::open(zk::commit(&data, &mut rng), &in_k).is_none());
-    assert!(zk::prove(&data, &in_k, &mut rng).is_none());
-    assert!(zk::prove(&data, &p, &mut rng).is_some_and(|(claim, proof)| verify(&claim, &proof)));
+    assert_eq!(
+        hex(&proof),
+        "2e452ba0042c157b2a017cd460f82b57d5d8a8f0ece81d673dcf4f9a87df4947"
+    );
 }
 
-/// The digests of the commitment, of the claim and of the proof of random words of `2^n` at a random point, plain
-/// (`zk` false) or in the zero-knowledge layout, whose table has `2^n` words.
-fn digests(n: usize, zk: bool) -> [String; 3] {
+/// The digests of the commitment, of the claim and of the proof of random words of `2^n` at a random point.
+fn digests(n: usize) -> [String; 3] {
     let mut rng = StdRng::seed_from_u64(0xB17E5 + n as u64);
-    let (claim, proof) = if zk {
-        let data = words(n - 2, &mut rng);
-        let p = point(n - 2, &mut rng);
-        zk::prove(&data, &p, &mut rng).expect("a point that hides")
-    } else {
-        let committed = commit(words(n, &mut rng));
-        open(committed, &point(n, &mut rng))
-    };
+    let committed = commit(words(n, &mut rng));
+    let (claim, proof) = open(committed, &point(n, &mut rng));
     assert!(verify(&claim, &proof));
     let commitment = [&claim.commitment.root.0[..], &claim.commitment.ood.to_bytes()].concat();
     [hex(&commitment), hex(&claim.encode()), hex(&proof)]
 }
 
-/// `(n, [commitment, claim, proof])`, plain.
+/// `(n, [commitment, claim, proof])`.
 type Reference = (usize, [&'static str; 3]);
 
 #[rustfmt::skip]
-const PLAIN: [Reference; 5] = [
+const PINNED: [Reference; 5] = [
     (16, [
         "e4c1cc14a6f13935edc56a3b6c19590710befd01f0a95d87fc1043726d24feda",
         "bcc1c1bf6927bf77b0405cb69d5633e6252261a649cb006f5d424a7ee9e229ec",
@@ -415,7 +371,7 @@ const PLAIN: [Reference; 5] = [
 ];
 
 #[rustfmt::skip]
-const PLAIN_LARGE: [Reference; 3] = [
+const PINNED_LARGE: [Reference; 3] = [
     (24, [
         "97d2c3e367ad9baf80498587f72a9fa5114a37a74c2d5a14f55cfc2daa9f2fd7",
         "a4914d679b40729f7e31708a4058afe3328f7f710b23a827d75b2f1b16ef9bc0",
@@ -433,61 +389,20 @@ const PLAIN_LARGE: [Reference; 3] = [
     ]),
 ];
 
-#[rustfmt::skip]
-const ZK: [Reference; 3] = [
-    (18, [
-        "70fc7310e4645115b8c88c1ac8b9d19a39a06b96fb6e7d091ebb075aee30ddd2",
-        "bc4da3afc061c73519cf57d72bca5adb2fdf7d8bfacee40a6ffe81e5a0ce8aa2",
-        "b399d06d8ddce102fbd90e9f3b9a482100e5d804265c29dcfe8fcb6cdf0ca9f2",
-    ]),
-    (19, [
-        "b433a5c0aab5aa4db4a8bd0d0d1ec7c8a7d1ed099b7e6f3ba964ab264f2c96f1",
-        "e919ec34043863497d5c4d50dc048fb84d0a3c2bacc1226dec8cf30be4008ed8",
-        "4a7769434e07bf6ede863356b01fd97da9b23f52836ebfc2e891ad0eb525c4f5",
-    ]),
-    (20, [
-        "ff232c77c866d172c1fd4757582123f1b88e4046881dc64ff4c971c75e9c0293",
-        "1dfba645d5d7b2058b12faee77fc8a304d0fc5c5f726c38e299a2d184dd7374a",
-        "db0e3ad6ad38f95d240e34e23897060c44407bf3d3fca1efcbead30c4f247fec",
-    ]),
-];
-
-#[rustfmt::skip]
-const ZK_LARGE: [Reference; 3] = [
-    (24, [
-        "6cf4b5b7cdc4d9a064940c5b6a2e57cfd267a387b16880fd8e9551f4f4cf8847",
-        "ddd299d8539cc9a796663e517a75b8b27cb9dc690c2ee984e77460b3b977efbd",
-        "4a02c98ef77b89eef3531147681e2b728ac825ffa672454ef35883407e75a9e7",
-    ]),
-    (26, [
-        "7035fdc86269840816e0cc9f8961bc22a31e32155b0ae1c0e068d5d6c938d745",
-        "4c0ca2b4c7adbc93ff16b84b1f69ba64851e2c235903f536a299072b9677c8ed",
-        "91756b42dce8188fda4637bc30be6f59cb38a36649ddb18a8c36b1f8364d6bca",
-    ]),
-    (28, [
-        "772b10e2085fb21df31b65e87ef7c3738f03b3086a401a4d1dbc579e248bb77c",
-        "06842ed8a80db7a7540ee44a3bb50ed9fb3b47dca96d19795b56382c971071ad",
-        "9f17e987869dd46c6b1269b1fdce9b242926501418f2b3abdaf73c0386221e5a",
-    ]),
-];
-
-fn check(zk: bool, references: &[Reference]) {
+fn check(references: &[Reference]) {
     for &(n, expected) in references {
-        assert_eq!(digests(n, zk), expected, "n = {n}, zero-knowledge {zk}");
+        assert_eq!(digests(n), expected, "n = {n}");
     }
 }
 
-/// Pins the commitment, the claim and the proof of fixed inputs at `n = 16..20`, plain and in the zero-knowledge
-/// layout.
+/// Pins the commitment, the claim and the proof of fixed inputs at `n = 16..20`.
 #[test]
 fn the_bytes_are_pinned_at_each_size() {
-    check(false, &PLAIN);
-    check(true, &ZK);
+    check(&PINNED);
 }
 
 #[test]
 #[ignore]
 fn the_bytes_are_pinned_at_large_sizes() {
-    check(false, &PLAIN_LARGE);
-    check(true, &ZK_LARGE);
+    check(&PINNED_LARGE);
 }

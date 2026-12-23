@@ -902,8 +902,8 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.list("VANISH_INVS_BY_COLS", by_cols.iter().map(|v| F192::from(v.inv())));
 }
 
-/// The guest's leanPCS openings (`pcs_open`): the levels of every size, from `lean_pcs_verifier::config` at the rate
-/// of its version, one row a size, a level's value at `size * PCS_MAX_LEVELS + level`.
+/// The guest's leanPCS openings (`pcs_open`): the levels of every size, from `lean_pcs_verifier::config`, one row a
+/// size, a level's value at `size * PCS_MAX_LEVELS + level`.
 fn lean_pcs_placeholders(ph: &mut Placeholders) {
     let shapes: Vec<Vec<lean_pcs::PcsLevel>> = lean_pcs::sizes().map(lean_pcs::levels).collect();
     let max_levels = shapes.iter().map(Vec::len).max().unwrap();

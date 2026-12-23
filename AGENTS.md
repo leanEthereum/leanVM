@@ -24,7 +24,7 @@ Everything else, leaves first (the shared crates):
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
-| `lean_pcs/verifier`, `lean_pcs/prover` (`lean_pcs_verifier`, `lean_pcs_prover`) | leanPCS: the verifier, with the statement of a list of claims and a test `whir_table` that derives its query and fold-grind tables, and the prover, with the zero-knowledge layout (`zk`) |
+| `lean_pcs/verifier`, `lean_pcs/prover` (`lean_pcs_verifier`, `lean_pcs_prover`) | leanPCS: the verifier, with the statement of a list of claims and a test `whir_table` that derives its query and fold-grind tables, and the prover |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
 | `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
@@ -34,7 +34,7 @@ Everything else, leaves first (the shared crates):
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
-- The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's. `doc/lean_pcs/`: a note on leanPCS's zero-knowledge layout.
+- The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
 - `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers and the leanVM verifier, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
 Rules:
@@ -142,7 +142,7 @@ The Rust verifier:
 The guest:
 
 - Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
-- It verifies leanPCS openings (`verify_lean_pcs_statement`): it must accept an opening exactly when `lean_pcs_verifier::verify` accepts it, for every size from `MIN_VARIABLES` to `MAX_VARIABLES`, at the rate of the claim's `VERSION`. Its shapes come from `lean_pcs_verifier::config`, through `aggregation`'s placeholders, never from leanVM's own ladder. A node's raw statements hold at most `MAX_RAW_PCS_OPENINGS` claims in all: the guest checks it, and the host's size budget refuses more (`RAW_PCS_WEIGHT`).
+- It verifies leanPCS openings (`verify_lean_pcs_statement`): it must accept an opening exactly when `lean_pcs_verifier::verify` accepts it, for every size from `MIN_VARIABLES` to `MAX_VARIABLES`. Its shapes come from `lean_pcs_verifier::config`, through `aggregation`'s placeholders, never from leanVM's own ladder. A node's raw statements hold at most `MAX_RAW_PCS_OPENINGS` claims in all: the guest checks it, and the host's size budget refuses more (`RAW_PCS_WEIGHT`).
 - It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.

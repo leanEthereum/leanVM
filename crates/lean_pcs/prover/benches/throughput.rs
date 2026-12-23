@@ -4,24 +4,23 @@
 //!
 //! ```text
 //! PCS_LOG_N          number of variables = log2(witness length)   [default 22]
-//! PCS_LOG_INV_RATE   rate exponent, rate = 2^-PCS_LOG_INV_RATE     [default: MIN_LOG_INV_RATE]
 //! BENCH_TRACING      print the final pass's trace tree (`RUST_LOG` adjusts it)
 //!
-//! PCS_LOG_N=24 PCS_LOG_INV_RATE=1 BENCH_REPEAT=5 cargo bench -p lean_pcs_prover --bench throughput
+//! PCS_LOG_N=24 BENCH_REPEAT=5 cargo bench -p lean_pcs_prover --bench throughput
 //! ```
 //!
-//! The level-0 codeword is `2^PCS_LOG_INV_RATE` times the input, so a large `PCS_LOG_N` needs much memory.
+//! The level-0 codeword is twice the input, so a large `PCS_LOG_N` needs much memory.
 
 use std::hint::black_box;
 use std::time::Instant;
 
 use bench_harness::{Plan, Timing, env_usize};
 use isa::pretty_integer;
-use lean_pcs_prover::{commit_at_rate, open};
-use lean_pcs_verifier::{config, verify_at_rate};
+use lean_pcs_prover::{commit, open};
+use lean_pcs_verifier::{LOG_INV_RATE, config, verify};
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
-use verifier::{E, MIN_LOG_INV_RATE};
+use verifier::E;
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
@@ -30,10 +29,9 @@ fn main() {
     bench_harness::init_tracing_from_env();
 
     let n = env_usize("PCS_LOG_N", 22);
-    let log_inv_rate = env_usize("PCS_LOG_INV_RATE", MIN_LOG_INV_RATE);
-    config(n, log_inv_rate).expect("a supported PCS size and rate");
+    config(n).expect("a supported PCS size");
     let plan = Plan::from_env();
-    let trace_span = tracing::info_span!("PCS throughput", n, log_inv_rate).entered();
+    let trace_span = tracing::info_span!("PCS throughput", n).entered();
 
     let mut rng = StdRng::seed_from_u64(0x0192_0000 ^ n as u64);
     let word_count = 1usize << n;
@@ -47,7 +45,7 @@ fn main() {
 
         let words = witness.clone();
         let t = Instant::now();
-        let committed = commit_at_rate(words, log_inv_rate);
+        let committed = commit(words);
         commit_t.push(t.elapsed().as_secs_f64());
 
         let t = Instant::now();
@@ -55,7 +53,7 @@ fn main() {
         open_t.push(t.elapsed().as_secs_f64());
 
         let t = Instant::now();
-        verify_at_rate(&claim, log_inv_rate, &proof).expect("the proof passes");
+        assert!(verify(&claim, &proof), "the proof passes");
         verify_t.push(t.elapsed().as_secs_f64());
         proof_bytes = black_box(proof).len();
     });
@@ -72,13 +70,13 @@ fn main() {
     let data_bytes = (word_count as f64) * 8.0;
     let mib = |bytes: f64| bytes / (1u64 << 20) as f64;
     let gibps = |secs: f64| (data_bytes / (1u64 << 30) as f64) / secs;
-    let codeword_bytes = data_bytes * (1u64 << log_inv_rate) as f64;
+    let codeword_bytes = data_bytes * (1u64 << LOG_INV_RATE) as f64;
 
     // Close the trace before printing.
     drop(trace_span);
 
     println!(
-        "\nleanPCS throughput: 2^{n} words, rate 1/2^{log_inv_rate}, mean of {}",
+        "\nleanPCS throughput: 2^{n} words, rate 1/2^{LOG_INV_RATE}, mean of {}",
         pretty_integer(plan.repeat)
     );
     println!(

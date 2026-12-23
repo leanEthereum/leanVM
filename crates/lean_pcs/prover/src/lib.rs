@@ -2,8 +2,6 @@
 //! extension at a point of `E^n`, a [`PcsClaim`]. The commitment and the opening are leanVM's WHIR prover (`pcs`), in
 //! a Merkle tree of SHAKE256-320.
 
-pub mod zk;
-
 #[cfg(test)]
 mod tests;
 
@@ -57,21 +55,11 @@ impl Committed {
 ///
 /// If the length is not an admitted power of two.
 pub fn commit(words: Vec<F64>) -> Committed {
-    commit_at_rate(words, LOG_INV_RATE)
-}
-
-/// Commits at rate `2^-log_inv_rate`.
-///
-/// # Panics
-///
-/// If the size or rate is unsupported.
-#[doc(hidden)]
-pub fn commit_at_rate(words: Vec<F64>, log_inv_rate: usize) -> Committed {
     let _span = tracing::info_span!("Commit").entered();
     assert!(words.len().is_power_of_two(), "2^n words");
     let n = words.len().trailing_zeros() as usize;
-    let config = config(n, log_inv_rate).expect("a supported number of words");
-    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, n, log_inv_rate);
+    let config = config(n).expect("a supported number of words");
+    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, n, LOG_INV_RATE);
     let root = Digest(oracle.root());
     let ood_point: Vec<F192> = ood_point(n as u8, &root).into_iter().map(F192::from).collect();
     let ood = tracing::info_span!("OOD").in_scope(|| mle_eval_par(&words, &ood_point));
