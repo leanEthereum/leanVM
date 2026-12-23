@@ -865,7 +865,10 @@ always set on a window of half the domain (`windowRows < 2^N`); the
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
-what code that dispatches may write (`DispatchPostAt`, the workers' scratches ending with `lines'`); the
+what code that dispatches may write (`DispatchPostAt`, the workers' scratches ending with `lines'`), and the
+source's 32 bytes at R8 (`a.src`: `Source` is moved into `transform` by value, a copy the caller makes and
+passes by address, and the code writes it: directive 428 its tag `1`, `InPlace`, after the transpose, and
+directives 857 to 859 the source `replicate` leaves, the tag and the words from `8`); the
 job's heap `H` in place there (`JobHeap` at `lines'`, as the drain's post states it: live, none of the runtime's
 and no byte of a worker's scratch, so no block the sink's calls allocated and keep is a new scratch line, whose
 bytes the dispatch's frame does not keep); the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for
@@ -884,7 +887,8 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   let k := a.blockLog T
   ∃ σ' lines', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
     j.Same d (sinkRun j.eff a.N a.start a.numNtts k a.lane bs m.dmem) ∧
-    DispatchPostAt rt S σ σ' pool wp cell T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d lines' m m' ∧
+    DispatchPostAt rt S σ σ' pool wp cell T sc
+      (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p ∨ InRange a.src 32 p) d lines' m m' ∧
     JobHeap σ' T sc.tbs sc.off lines' H m'.dmem ∧ UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
     UsizeAt m'.dmem (off res 24) deep ∧ UsizeAt m'.dmem (off res 32) maxG ∧ a.start ≤ deep ∧ deep ≤ a.N ∧
     BytesAt m'.dmem (off res 40) [if deferred = true then 1 else 0] ∧
