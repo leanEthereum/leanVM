@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.IpnKey.Key
+public import ProverAsm.Bus.X64.Sort.Triple
 public import Bridge.ProverX64V3Clmul.Code.Witness.SplitStackClosure1Closure0
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -11,7 +11,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.SplitStackClosure1Closur
 # `ipnsort<(usize, Placement)>`'s walks
 
 `split_stack`'s `order.sort_unstable_by_key(|(_, p)| p.index)`, as the ingested code
-`ProverX64V3Clmul.Witness.SplitStackClosure1Closure0.code`: 24-byte elements, the key the word at `16` (`key`, its scan's compare `elem`). The
+`ProverX64V3Clmul.Witness.SplitStackClosure1Closure0.code`: 24-byte elements, the key the word at `16` (`tripleKey`, its scan's compare `elem`). The
 scan's cuts are `IpnKey`'s (`code`, a `ScanCode`); the reverse's, one swap a step, this file's:
 - `rv` (43): the swap of the elements at byte offsets RDX (ghost 24) and RCX (ghost 25) (regions 1 and 2, ghosts 26
   and 27), RAX its end offset (ghost 23); RSI and R8 its scratch.
@@ -28,18 +28,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The elements: `(usize, Placement)`, by `index`. -/
-def key : KeyElem (Nat × Nat × Nat) 24 16 where
-  dflt := (0, 0, 0)
-  At := TripleAt
-  key x := x.2.2
-  moves := tripleAt_moves
-  keyAt _ _ _ h := h.2.2
-  mapped := tripleAt_mapped
-  hko := by decide
-
 /-- The scan's compare, by `index`. -/
-def elem : ScanElem (Nat × Nat × Nat) 24 := key.scan
+def elem : ScanElem (Nat × Nat × Nat) 24 := tripleKey.scan
 
 /-- `v + o`. -/
 def at5 (o : Nat) : Sym := .bin .add .W64 (.var 5) (.var o)

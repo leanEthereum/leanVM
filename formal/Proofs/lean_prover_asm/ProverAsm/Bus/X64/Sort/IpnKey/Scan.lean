@@ -131,7 +131,7 @@ theorem tail_done (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hpre : Pre C
   subst hpc
   refine Eventually.mono this fun st h => ?_
   rcases h with ⟨h1, h2, h3⟩ | h
-  · exact .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), tail_post hpre hrsp hsv hso' hinv hrdi h3⟩
+  · exact .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), tail_post C.moves.local C.mapped hpre hrsp hsv hso' hinv hrdi hv h3⟩
   · exact .inr h
 
 /-- The frame's dirty bytes and a leaf's writes to them, at the next cut. -/
