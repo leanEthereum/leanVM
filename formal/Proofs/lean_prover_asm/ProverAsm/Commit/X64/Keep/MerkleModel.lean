@@ -88,8 +88,8 @@ theorem read_off_F {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut 
     simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at hF
     omega
   · have hq : InRange p mbBytes q :=
-      ProverAsm.Commit.X64.Absorb.inRange_mono hnwp (show mbFlagsLen + 12 ≤ mbBytes by decide) hF
-    exact not_inRange_both hap hnwp hnwu hq (ProverAsm.Commit.X64.Absorb.inRange_mono hnwu (by omega) hu)
+      ProverAsm.Runtime.InRange.of_off hnwp (show mbFlagsLen + 12 ≤ mbBytes by decide) hF
+    exact not_inRange_both hap hnwp hnwu hq (ProverAsm.Runtime.InRange.of_off hnwu (by omega) hu)
   · exact absurd ht List.not_mem_nil
 
 /-- The counters' boxes are as many as the levels, `uptr j` level `j`'s. -/

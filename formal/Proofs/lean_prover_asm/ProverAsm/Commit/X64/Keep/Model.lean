@@ -69,7 +69,7 @@ theorem builder0_eq (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     builder0 lanes m0 = Builder.new (2 ^ (proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0))
       (ProverAsm.Model.Merkle.rowWordsOf (msg.toArray.size >>> (proveCommitLoc.logN m0 - 6)))
       (msg.toArray.size >>> (proveCommitLoc.logN m0 - 6)) 64 lanes := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hlen, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlen, -⟩ := h
   have hnl : nLanesOf m0 = msg.toArray.size >>> (proveCommitLoc.logN m0 - 6) := by
     rw [nLanesOf, hlen, List.size_toArray, Nat.shiftRight_eq_div_pow]
   rw [builder0, hnl, codeLogOf]
@@ -87,7 +87,7 @@ theorem keepX_finish (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
           t.node j i = treeNode (codeLogOf m0)
             (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i := by
   rintro b st done hb hw ⟨hi, order, hperm, hst, -⟩
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hlen, h6, hρ, h57, ⟨nL, hsize, hn1, hn64⟩, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlen, h6, hρ, h57, ⟨nL, hsize, hn1, hn64⟩, -⟩ := id h
   have hrw : 0 < rwOf m0 := by
     have hnl : nLanesOf m0 = nL := by rw [nLanesOf, hlen, hsize, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
     simp only [rwOf, hnl, ProverAsm.Statement.Commit.X64.rowWordsOf]

@@ -485,17 +485,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
     have hi' : i < 2 := by rw [hn] at hi; exact hi
     exact fitsM hk (by rw [hrows]; exact hi') (by rw [hk]; rfl)
   · -- `J` off the panic count and the dispatch's shared memory
-    have hr := jM_in hj
-    rcases hp with hp | hp | hp
-    · exact apart (regionsApart_of ownLay [(TranscriptTier.panicCountAddr, 8)] (by decide +kernel)) hr (inRegions_head hp)
-    · exact apart (regionsApart_of ownLay poolLay (by decide +kernel)) hr (poolMem_in hp)
-    · rw [DispatchStatics, addr_topology, addr_pool] at hp
-      refine apart (regionsApart_of ownLay [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8)]
-        (by decide +kernel)) hr ?_
-      rcases hp with hp | hp | hp
-      · exact inRegions_head hp
-      · exact inRegions_cons_of (inRegions_head hp)
-      · exact inRegions_cons_of (inRegions_cons_of (inRegions_head hp))
+    exact apart (regionsApart_of ownLay (poolLay ++ staticLay) (by decide +kernel)) (jM_in hj) (dispatchReads_in hp)
   · -- the calls are admissible
     rw [hn]
     refine merkle_sinkAdmissible σ 1 scr 0x6000 aTr (aTr.blockLog 1) 0 2 blkM blkM JM HM rsT layoutM
