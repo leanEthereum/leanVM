@@ -12,8 +12,9 @@ where the dispatch writes (`DispW`), in the output's bytes `Bf` and where the ru
 publication, the call (`RtStep`) and the join one after the other (`DispEff`). `atDone_dispatchRt` makes it the
 statement's call that dispatches (`DispatchRt`, no block freed) from the head's data to the end's, given the
 head's facts (`HeadInv`), the pool ready there (`PoolReady`), `IN_TASK` the dispatcher's (in its block of
-thread-local storage), and that the bytes the pool reads are off the dispatch's stack and output, the workers'
-`SCRATCH` cells off `IN_TASK` and the pool's memory.
+thread-local storage), and that the bytes the pool reads are off the dispatch's stack, the bytes a dispatch reads
+(`DispatchReads`) off its output (which may hold the workers' `SCRATCH` cells), the cells off `IN_TASK` and the
+pool's memory.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -36,7 +37,8 @@ scratches at `lines`) to the end's, the runtime left at `σ'` and the scratches 
 theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     (h0 : PoolReady σc c.X.T c.X.p c.X.wp c.X.cell ⟨c.X.tbs, c.X.off, lines⟩ d0.dmem)
     (hA : AtDoneK K k c σc lines Bf Val d0 σ' lines' st)
-    (hreads : ∀ q, PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q → ¬ K.Stk c q ∧ ¬ Bf q)
+    (hreads : ∀ q, PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q → ¬ K.Stk c q)
+    (hBf : ∀ q, DispatchReads c.X.p c.X.wp c.X.T c.X.cell d0.dmem q → ¬ Bf q)
     (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
       q ≠ c.X.it ∧ ¬ PoolMem c.X.p c.X.wp c.X.T d0.dmem q)
     (hit : c.X.it = c.X.tbs 0 + addrOf inTaskDtpoffLabel) :
@@ -109,36 +111,37 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     · exact hI.linesApart i hi q hl hq
   -- the statics and `WORKER_ID`: kept
   have statKeep : ∀ q, Statics q ∨ InRange c.X.cell 8 q → st.data.dmem.get? q = d0.dmem.get? q := fun q hq ↦ by
-    have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := by
+    have hdr : DispatchReads c.X.p c.X.wp c.X.T c.X.cell d0.dmem q := by
       rcases hq with (h | h | h) | h
-      · exact .inl (.inr (.inl h))
-      · exact .inl (.inr (.inr (.inl h)))
-      · exact .inl (.inr (.inr (.inr (.inr h))))
-      · exact .inl (.inr (.inr (.inr (.inl h))))
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr (.inr h)))
+      · exact .inr (.inr (.inr (.inl h)))
+    have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := .inl hdr
     have hfx : c.X.Fixed d0.dmem q := .inr (.inr (hq.elim .inl fun h ↦ .inr (.inr h)))
-    refine keep q ?_ (hreads q hpr).2 (fixOff q hfx)
+    refine keep q ?_ (hBf q hdr) (fixOff q hfx)
     rintro (rfl | h | ⟨h2, h⟩ | h)
     · rcases hq with h | h
       · exact hI.pub.itStatics h
       · exact hI.pub.itCell h
-    · exact (hreads _ hpr).1 (hf.frame_stk h)
+    · exact hreads _ hpr (hf.frame_stk h)
     · have := (hI.pool h2).statics q h
       rcases hq with (h' | h' | h') | h'
       · exact this.1 (.inl (by unfold InRange topoBytes at *; omega))
       · exact this.1 (.inr (.inl (by unfold InRange poolStaticBytes at *; omega)))
       · exact this.2 h'
       · exact this.1 (.inr (.inr h'))
-    · exact (hreads _ hpr).1 (hf.out_stack h).1
+    · exact hreads _ hpr (hf.out_stack h).1
   -- the pool's memory with one thread: kept
   have pmKeep : ¬ 2 ≤ c.X.T → ∀ q, PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
       st.data.dmem.get? q = d0.dmem.get? q := fun h2 q hq ↦ by
     have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := .inl (.inl hq)
-    refine keep q ?_ (hreads q hpr).2 ?_
+    refine keep q ?_ (hBf q (.inl hq)) ?_
     · rintro (rfl | h | ⟨h2', -⟩ | h)
       · exact hPP.itApart (hit ▸ hq)
-      · exact (hreads _ hpr).1 (hf.frame_stk h)
+      · exact hreads _ hpr (hf.frame_stk h)
       · exact h2 h2'
-      · exact (hreads _ hpr).1 (hf.out_stack h).1
+      · exact hreads _ hpr (hf.out_stack h).1
     · rintro (h | h | ⟨i, hi, hl⟩)
       · exact hPP.own q hq h
       · exact not_isNone_of_isSome (PoolReady.reads_mapped h0 hpr) h
@@ -161,9 +164,9 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
         (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) := .inr ⟨i, hi, hin⟩
     rcases hq with h | h | ⟨-, h⟩ | h
     · exact (hcell i hi _ hin).1 h
-    · exact (hreads _ hpr).1 (hf.frame_stk h)
+    · exact hreads _ hpr (hf.frame_stk h)
     · exact (hcell i hi _ hin).2 h
-    · exact (hreads _ hpr).1 (hf.out_stack h).1
+    · exact hreads _ hpr (hf.out_stack h).1
   obtain ⟨w0, hw0, hlt⟩ := h0.2.2.1
   refine ⟨RtAt.of_same hrt' hE.k3 hE.s3 (fun q hq ↦ (pubOff q hq).1)
       (fun l hl i hi hq ↦ (pubOff _ hq).2 l hl i hi (inRange_self _)),
@@ -219,12 +222,13 @@ def Call.KitCtx (c : Call) (kc : DispCtx) : Prop :=
     kc.X.off = c.sc.off
 
 /-- **Across a dispatch the kit runs that calls no sink** (its job's claims keep the live blocks: no block new
-and kept, `NewLiveIn` with none), its call's stack in `transform`'s and its output among `transform`'s writes: the
-facts so far and the job's heap, at the runtime the dispatch leaves. -/
+and kept, `NewLiveIn` with none), its call's stack in `transform`'s and its output among `transform`'s writes and
+the workers' `SCRATCH` cells: the facts so far and the job's heap, at the runtime the dispatch leaves. -/
 theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).isSome) (hkc : c.KitCtx kc)
     (hd : c.DoneAt bs σc lines d0) (hJH : c.HeapAt σc lines d0) (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines Bf Val d0 σ' lines' st)
-    (hStk : ∀ q, K.Stk kc q → scratch c.m0 c.S q) (hBf : ∀ q, Bf q → c.Wr q)
+    (hStk : ∀ q, K.Stk kc q → scratch c.m0 c.S q)
+    (hBf : ∀ q, Bf q → c.Wr q ∨ ∃ i < c.T, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q)
     (hNL : NewLiveIn σc σ' c.T lines lines' []) :
     c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data := by
   obtain ⟨krt, ⟨kT, kp, kwp, kit, kcell, kw0, ktbs, koff⟩, kb, klo, kS⟩ := kc
@@ -241,14 +245,18 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
   have hPRc := hD.2.2.1
   -- the dispatch is a call that dispatches
   have hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines' d0 st.data := by
-    refine atDone_dispatchRt hI hPRc hA (fun q hq ↦ ?_) (fun i hi q hq ↦ ?_) rfl
+    refine atDone_dispatchRt hI hPRc hA (fun q hq ↦ ?_) (fun q h1 hb ↦ ?_) (fun i hi q hq ↦ ?_) rfl
     · rcases hq with h1 | ⟨i, hi, h1⟩
       · have h1' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := h1.imp_left (hD.2.2.2.1 q)
-        exact ⟨fun hs' ↦ (hSA.2.2.2 q h1').1 (scratch_ret (hStk q hs')),
-          fun hb ↦ (h.safe_wr (hBf q hb)).reads h1'⟩
+        exact fun hs' ↦ (hSA.2.2.2 q h1').1 (scratch_ret (hStk q hs'))
       · have h1' : InRegions (c.sc.regions c.T) q :=
           ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h1⟩
-        exact ⟨fun hs' ↦ hIDP.2.1 q h1' (scratch_ret (hStk q hs')), fun hb ↦ (h.safe_wr (hBf q hb)).scr h1'⟩
+        exact fun hs' ↦ hIDP.2.1 q h1' (scratch_ret (hStk q hs'))
+    · have h1' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := h1.imp_left (hD.2.2.2.1 q)
+      rcases hBf q hb with hw | ⟨i, hi, hc⟩
+      · exact (h.safe_wr hw).reads h1'
+      · exact (hSA.2.2.2 q h1').2.2.2 ⟨_, List.mem_append_left _
+          (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hc⟩
     · have hreg : InRegions (c.sc.regions c.T) q :=
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
       refine ⟨fun he ↦ hScP q hreg ⟨(c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1),
@@ -285,6 +293,27 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
       exact hl.1 b hb i hi
     · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact (hl.2.2 b hb).1 i hi
+  -- a `SCRATCH` cell's byte: none the runtime could change at the entry, in no block new at the head
+  have cellRt : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
+      ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
+    intro i hi q hq
+    have ht := hPR.2.2.2.1
+    rintro (h1 | h1 | ⟨j, hj, h1⟩)
+    · exact ((ht i hi).2.2.2 q hq).1 h1
+    · obtain ⟨k, hk, rfl⟩ := eq_add_of_inRange hq
+      exact not_isNone_of_isSome ((ht i hi).1.2.2.2.2.2.2.2.2.1 k hk) h1
+    · by_cases hij : i = j
+      · subst hij
+        exact ((ht i hi).2.2.2 q hq).2 h1
+      · exact (ht i hi).2.2.1 j hj hij q (.inl hq) (.inr h1)
+  have cellNL : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
+      ¬ NewLive c.σ σc c.T c.sc.lines lines q := by
+    rintro i hi q hq ⟨b, hb, hnew, -, hin⟩
+    rcases hnew with hn | ⟨j, hj, rfl⟩
+    · rcases hD.2.2.2.2.2.1 b hb hn q hin with h1 | ⟨_, hr, _⟩
+      · exact cellRt i hi q hq h1
+      · exact absurd hr List.not_mem_nil
+    · exact cellRt i hi q hq (.inr (.inr ⟨j, hj, hin⟩))
   -- the memory the runtime could change at the head, from the entry's
   have rt0 : ∀ q, RtMem σc c.T lines d0.dmem q → RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
     rintro q (h1 | h1 | ⟨i, hi, h1⟩)
@@ -363,7 +392,9 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
       · exact hq h1
       · exact h2 hq
     exact keep q (hn _ fun h' ↦ inX q (.inl h')) (hn _ fun h' ↦ inX q (.inr (.inl h')))
-      (fun hb ↦ hW (hBf q hb)) (hn _ fun h' ↦ inX q (.inr (.inr h')))
+      (fun hb ↦ (hBf q hb).elim hW fun ⟨i, hi, hc⟩ ↦ hq.elim
+        (fun h1 ↦ h1 (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hc⟩)))))) (cellNL i hi q hc))
+      (hn _ fun h' ↦ inX q (.inr (.inr h')))
   -- a block new and kept at the end was at the head
   have nlTrans : ∀ q, NewLive c.σ σ' c.T c.sc.lines lines' q → NewLive c.σ σc c.T c.sc.lines lines q := by
     rintro q ⟨b, hb, hold, hnl', hin⟩
@@ -392,7 +423,8 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
   -- the job's heap: its bytes and its blocks' kept but for `transform`'s writes, which it ignores
   have jEq : ∀ q, c.J q → st.data.dmem.get? q = d0.dmem.get? q := fun q hq ↦
     keep q (fun hs' ↦ hsJ q (scratch_ret (hStk q hs')) hq) (fun hpm ↦ hDRJ q (.inl (hD.2.2.2.1 q hpm)) hq)
-      (fun hb ↦ hwJ q (wr_tw (hBf q hb)) hq) fun hr ↦ by
+      (fun hb ↦ (hBf q hb).elim (fun hw ↦ hwJ q (wr_tw hw) hq) fun ⟨i, hi, hc⟩ ↦ (hJoff q hq).2.2 i hi (.inl hc))
+      fun hr ↦ by
         rcases rt0 q hr with h1 | h1 | ⟨i, hi, h1⟩
         · exact (hJoff q hq).1 h1
         · exact not_isNone_of_isSome (hJm q hq) h1
@@ -403,7 +435,7 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
     obtain ⟨hlive, hoff⟩ := hJH b hb
     obtain ⟨ho, hm, hs'⟩ := liveOff b hlive q hq
     refine keep q (fun h1 ↦ hs' (scratch_ret (hStk q h1))) (fun h1 ↦ hPRc.2.2.2.2 q h1 b hlive hq)
-      (fun h1 ↦ hw (hBf q h1)) ?_
+      (fun h1 ↦ (hBf q h1).elim hw fun ⟨i, hi, hc⟩ ↦ (hoff q hq).2.2 i hi (.inl hc)) ?_
     rintro (h1 | h1 | ⟨i, hi, h1⟩)
     · exact ho h1
     · exact not_isNone_of_isSome hm h1
