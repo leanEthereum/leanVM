@@ -89,11 +89,7 @@ theorem RunW.tls (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   refine ⟨hsa.of_sameOutside hk (R := fun q => d.dmem.get? q ≠ m0.dmem.get? q) (fun q hq => not_not.mp hq)
       fun j hj hm hR => hR (hcell _ (inR _ hj) hm),
     fun h0 => ?_, hdisj, fun q hq => ⟨fun ho => ?_, (hnown q hq).2⟩⟩
-  · rcases hr.2.1 _ (hlive h0) with hl | ⟨j, -, he, h0j⟩
-    · exact hl
-    · have := congrArg Prod.snd he
-      simp only [lineBlock, lineBytes] at this
-      omega
+  · exact hr.2.1 _ (hlive h0)
   rcases hr.1.2.2.2.1 q ho with ho | hu
   · exact (hnown q hq).1 ho
   · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -261,16 +257,13 @@ theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact (hlo i hi p hp ho).elim
   · exact hst.2.2.2.1 b (hr.1.2.2.2.2 b hb hn) fun i hi he =>
       hn (he ▸ List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
-  · rcases hr.2.1 b hb with hl | hz
-    · by_cases hlb : ∃ i < T, b = lineBlock (sc.lines i)
-      · obtain ⟨i, hi, rfl⟩ := hlb
-        rcases Nat.eq_zero_or_pos (sc.lines i).2 with h0 | h0
-        · exact .inr ⟨i, hi, rfl, h0⟩
-        · have := (hst.2.1 i hi).2.1 (by rw [hlines i hi]; exact h0)
-          rw [hlines i hi] at this
-          exact .inl this
-      · exact .inl (hst.2.2.2.1 b hl fun i hi he => hlb ⟨i, hi, he⟩)
-    · exact .inr hz
+  · by_cases hlb : ∃ i < T, b = lineBlock (sc.lines i)
+    · obtain ⟨i, hi, rfl⟩ := hlb
+      have hpos := (h.rtPre.2.2.1.2.2 _ hb).2.2.2.2.1
+      have := (hst.2.1 i hi).2.1 (by rw [hlines i hi]; simp only [lineBlock, lineBytes] at hpos; omega)
+      rw [hlines i hi] at this
+      exact this
+    · exact hst.2.2.2.1 b (hr.2.1 b hb) fun i hi he => hlb ⟨i, hi, he⟩
 
 end
 
@@ -397,13 +390,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **`drain`'s call** (`cS`): `gPowers_site` (`DrainSpecRaceFree`, `g_powers`' trampoline's `JobSpec`, `Sj` bytes of
-stack below `drain`'s frame) to `cJ`, the buffer holding the trampoline's words, the runtime after it (`RunW.drain`).
-`hEnd5` is the strict end bound of a block handed out along the fragment, pending user decision 5 (`Handed` would
-give `p.toNat + n < 2 ^ 64`). -/
+stack below `drain`'s frame) to `cJ`, the buffer holding the trampoline's words, the runtime after it (`RunW.drain`). -/
 theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {Sj : Nat} (hSj : Sj + drainFrame + 8 ≤ S) (hd : DrainSpecRaceFree rt Sj cell sc.off)
     (hgj : GPowersJobSpec rt Sj sc.off cell)
-    (hEnd5 : ∀ σ d (b : BitVec 64 × Nat), ProverAsm.Commit.X64.Keep.FreshK σs σ m0 b d → b.1.toNat + b.2 < 2 ^ 64)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
       (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
@@ -526,7 +516,7 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     rcases hbuf with h0 | hf
     · rw [h0]
       simpa using (g 22).isLt
-    · exact hEnd5 σ _ _ hf
+    · exact (hrw1.1.2.1.2.2 _ hf.1).2.2.2.2.2
   -- the frame's bytes and the constant's
   have fb : ∀ o, o < 2896 → Fragment.InFrag m0 2888 (g 17 + BitVec.ofNat 64 o) := fun o ho => hF ▸ inR _ ho
   have fbs : ∀ o, o < 2896 → (m0.dmem.get? (g 17 + BitVec.ofNat 64 o)).isSome ∧
