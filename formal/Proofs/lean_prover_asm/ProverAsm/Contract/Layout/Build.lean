@@ -240,6 +240,13 @@ def keccakInputsOf (blocks : Array KeccakState) (steps : Nat) : Array K :=
   Array.ofFn (n := qkeccakSlots * steps) fun i ↦
     (ProverAsm.Model.Witness.Columns.stateSlotsAt blocks (i.val % steps)).toArray.getD (i.val / steps) 0
 
+/-- **The `KECCAK` fill's input lanes cover its height**: `keccakInputsOf blocks steps` holds `25` lanes (at least)
+per instance, as the fill's `FillInv` asks (`25 · height ≤ inputs.size`, `height = steps`). -/
+theorem keccakInputsOf_size (blocks : Array KeccakState) (steps : Nat) :
+    25 * steps ≤ (keccakInputsOf blocks steps).size := by
+  simp only [keccakInputsOf, Array.size_ofFn, qkeccakSlots, keccakSegments, keccakDepth]
+  omega
+
 /-- **The tables' columns**, `build`'s `fill` input: column `i` of table `t` as `tables::fill_table` writes it,
 the model's `TableKind.fill` of the table on `FillCtx::new(trace, mem, gpow, prog, keccak_inputs, 2^taus[t],
 padding)` into the windows `build` hands the table: the table's height for every column, but none (`&mut []`, which
@@ -407,7 +414,10 @@ for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.r
 the `KECCAK` input lanes (global columns `91` to `115`), which `q_keccak`'s states carry, so that `split_stack`
 hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keeps no column on a slot of
 `q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
-writes no input lane, as `tableFill` says. -/
+writes no input lane, as `tableFill` says; and the stack's shape is no absurd one: `split_stack`'s length
+`n_lanes << (mu - LOG_BATCH)` is computed in 64 bits, and Rust's `<<` drops the bits shifted out without a panic, so
+the shift count is below `64` and the length below `2^64` (`mu < 70`, `n_lanes · 2^(mu - 6) < 2^64`), where the
+model's `committedLen` is the machine's. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -445,7 +455,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
-    GotApart (addrOf gPowTablesLabel) 56
+    GotApart (addrOf gPowTablesLabel) 56 ∧
+    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

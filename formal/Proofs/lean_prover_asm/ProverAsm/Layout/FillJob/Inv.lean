@@ -403,7 +403,7 @@ memory on what the claims read outside `TABLES`' 56 bytes and whose windows are 
 theorem fillInv_transfer {d0' : DataMem} (h : FillInv kind y a Fresh d0 d) (hrel : FillRel kind y a Fresh d0' d')
     (hag : ∀ p, ¬ T56 p → FillReads kind y a p → d'.get? p = d.get? p)
     (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a Fresh d0' d' := by
-  obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, -, hnw, hmap, hT, hcols, hlast⟩ := h
+  obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, -, hnw, hmap, hT, hcols, hlast, hin⟩ := h
   have hreg : ∀ p, InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (hT p hp) (by
       rcases hp with hp | hp
@@ -416,7 +416,7 @@ theorem fillInv_transfer {d0' : DataMem} (h : FillInv kind y a Fresh d0 d) (hrel
   have hrd : ∀ p, a.reads p → d'.get? p = d.get? p := fun p hp ↦ hreg p (.inr hp)
   obtain ⟨ht', hrc', hv'⟩ := rodata_agree hroR ht hrc hv
   refine ⟨fillEnvAt_agree henv hlen henvR, hdet d' hrd, fun d'' h'' ↦ hdet d'' fun p hp ↦ (h'' p hp).trans
-    (hrd p hp), hlen, hwins, ht', hrc', hv', hrel, hnw, fun p hp ↦ ?_, hT, ?_, hlast⟩
+    (hrd p hp), hlen, hwins, ht', hrc', hv', hrel, hnw, fun p hp ↦ ?_, hT, ?_, hlast, hin⟩
   · by_cases h56 : T56 p
     · rw [eq_add_sub (addrOf gPowTablesLabel) p]; exact hrel.1.1 _ h56
     · rw [hag p h56 hp]; exact hmap p hp

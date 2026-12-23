@@ -96,22 +96,22 @@ sym_walk_shared wkJ3 := run code jt cutsD3 cJ3.i cJ3.S
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkD3_ok : leavesOk (run code jt cutsD3 cD3.i cD3.S) (leafD3Ok cD3) = true := by
-  heavy_decide
+  rw [wkD3]; decide +kernel
 
 theorem wkWH3_ok : leavesOk (run code jt cutsD3 cWH3.i cWH3.S) (leafD3Ok cWH3) = true := by
-  heavy_decide
+  rw [wkWH3]; decide +kernel
 
 theorem wkWP3_ok : leavesOk (run code jt cutsD3 cWP3.i cWP3.S) (leafD3Ok cWP3) = true := by
-  heavy_decide
+  rw [wkWP3]; decide +kernel
 
 theorem wkWF3_ok : leavesOk (run code jt cutsD3 cWF3.i cWF3.S) (leafD3Ok cWF3) = true := by
-  heavy_decide
+  rw [wkWF3]; decide +kernel
 
 theorem wkS3_ok : leavesOk (run code jt cutsD3 cS3.i cS3.S) (leafD3Ok cS3) = true := by
-  heavy_decide
+  rw [wkS3]; decide +kernel
 
 theorem wkJ3_ok : leavesOk (run code jt cutsD3 cJ3.i cJ3.S) (leafD3Ok cJ3) = true := by
-  heavy_decide
+  rw [wkJ3]; decide +kernel
 
 end
 
