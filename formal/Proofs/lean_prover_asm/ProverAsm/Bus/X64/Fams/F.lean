@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Fams.Entry
 public import Elf.X64.Sym.WalkCmd
 public import NativeRustcProverX64.Transcript.Proof.Common
+public import ProverAsm.Bus.X64.FoldWindow.Facts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
@@ -36,16 +37,37 @@ def σF : List (Nat × Sym) :=
   [(22, .ptr 0 (-3784)), (23, .ptr 0 (-3792))] ++ (List.range 7).map (fun k => (24 + k, .load 2 (8 * k) 8)) ++
     [(31, loBitsAt)]
 
-/-- What every cut from `f` on carries: the direction flag clear, the local area 3784 bytes below
-the frame, the return slot 8 below it. -/
-def Base (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ g 22 = g 17 - BitVec.ofNat 64 3784 ∧ g 23 = g 22 - BitVec.ofNat 64 8
 
 /-- The heap part of every cut: the regions the task writes. -/
 def Hw (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat) (m0 : MachineData) :
     (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ => InRegions (outs pairs rows identity values r identityPairs eq dst index m0)
+
+/-- The environment's word `j` at the entry: its object's address. -/
+def objA (m0 : MachineData) (j : Nat) : BitVec 64 := word m0.dmem (off (reg m0 .rsi) (8 * j))
+
+/-- The label regions, address and size: `memcpy`'s GOT slot, the table, the identity row, `ONE`. -/
+def labRs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [(gotAddr "memcpy", 8), ((Kraken.label! ".LCPI402_0").toBitVec, 32), ((Kraken.label! onesL).toBitVec, 96),
+    ((Kraken.label! oneL).toBitVec, 24)]
+
+/-- The memory the task may change: the stack below RSP and the regions it writes. -/
+def Wr (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  scratch m0 S a ∨ InRegions outs a
+
+/-- What every cut from `f` on carries: the direction flag clear; memory as at the entry outside
+`Wr`; the local area 3784 bytes below the frame, the return slot 8 below it; the label regions'
+bases (ghosts 18 to 21); the environment's objects' (24 to 30) and `loBits`' (31). -/
+structure Bs [Kraken.Labels] (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : MachineData)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  df : d.df = false
+  mem : SameOutside m0.dmem d.dmem (Wr S outs m0)
+  g22 : g 22 = g 17 - BitVec.ofNat 64 3784
+  g23 : g 23 = g 22 - BitVec.ofNat 64 8
+  lab : ∀ j < 4, g (18 + j) = (labRs.getD j (0, 0)).1
+  obj : ∀ j < 7, g (24 + j) = objA m0 j
+  lb : g 31 = off (objA m0 6) 72
 
 section
 variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
@@ -107,7 +129,8 @@ theorem entry_step (hp : Placed code k)
     (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0)
-        f Base g st) ⟨m0, Host.addrOf k⟩ := by
+        f (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st)
+        ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (H := Hw pairs rows identity values r identityPairs eq dst index m0) hpre
     (by omega)
   have hsf := TaskPre.stack hpre.1
@@ -215,8 +238,25 @@ theorem entry_step (hp : Placed code k)
     | 15, h => cases h; exact .inr ⟨(objOk (by decide) he.2).1, .inr (by decide)⟩
     | 16, h => cases h; exact .inr ⟨(objOk (by decide) ⟨hlm, hln, hlw⟩).1, .inr (by decide)⟩
   have frame1 := (frame_facts hpre (by omega)).2.2.2
+  have hsame : SameOutside m0.dmem st'.data.dmem (InLim env [(0, 0, 48)]) :=
+    hm.sameOutside_within hA.wf (by decide +kernel)
+  have hmem : SameOutside m0.dmem st'.data.dmem
+      (Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0) :=
+    hsame.mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+      simp only [List.mem_singleton] at hq
+      subst hq
+      have hb' : (entry.envAt k (g0 m0) m0).regions[0]? = some (b, sz) := hb
+      rw [hr] at hb'
+      cases hb'
+      dsimp only at h1 h2
+      refine .inl ?_
+      unfold scratch
+      rw [inRange_iff (by rw [hS0]; omega), hS0]
+      rw [h48] at h1 h2
+      omega
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 7) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ ?_ ?_ ?_ ⟨(hm.df).trans hpre.1.1, by rw [g22, glow 17 (by omega)], g23⟩⟩
+    (by decide +kernel) ?_ ?_ ?_ ?_ ⟨(hm.df).trans hpre.1.1, hmem, by rw [g22, glow 17 (by omega)], g23,
+      fun j hj => ?_, fun j hj => ?_, ?_⟩⟩
   · -- the new regions
     intro r hr b n hbn
     have hbn' := hbn
@@ -288,8 +328,6 @@ theorem entry_step (hp : Placed code k)
     | 15, _, hbn' => cases hbn'; exact obj (by decide) he.2 (by decide)
     | 16, _, hbn' => cases hbn'; exact obj (by decide) ⟨hlm, hln, hlw⟩ (by decide)
   · -- the aliases: the return slot's, the environment's objects' (its words as at the entry)
-    have hsame : SameOutside m0.dmem st'.data.dmem (InLim env [(0, 0, 48)]) :=
-      hm.sameOutside_within hA.wf (by decide +kernel)
     have hblk := ro_facts hpre (by omega) (b := reg m0 .rsi) (n := 64) (by simp [roRegs])
     have hbyte : ∀ i < 64, st'.data.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 i) =
         m0.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 i) := fun i hi => hsame _ fun ⟨q, hq, b, sz, hb, h1, h2⟩ => by
@@ -365,6 +403,25 @@ theorem entry_step (hp : Placed code k)
     rcases h with h | h
     · exact .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)
     · exact .inr h
+  · -- the label regions' bases
+    match j, hj with
+    | 0, _ => exact l18
+    | 1, _ => exact l19
+    | 2, _ => exact l20
+    | 3, _ => exact l21
+  · -- the environment's objects
+    have hw : ∀ {j a n}, EnvObj inp m0.dmem (reg m0 .rsi) j a n → objA m0 j = a := fun h =>
+      FoldWindow.ptr_word h.1
+    match j, hj with
+    | 0, _ => rw [gobj (j := 0) (by decide) ha, hw ha]
+    | 1, _ => rw [gobj (j := 1) (by decide) hb, hw hb]
+    | 2, _ => rw [gobj (j := 2) (by decide) hc, hw hc]
+    | 3, _ => rw [gobj (j := 3) (by decide) hv, hw hv]
+    | 4, _ => rw [gobj (j := 4) (by decide) hx, hw hx]
+    | 5, _ => rw [gobj (j := 5) (by decide) hi, hw hi]
+    | 6, _ => rw [gobj (j := 6) (by decide) he, hw he]
+  · -- `loBits`
+    rw [glb, show objA m0 6 = oe from FoldWindow.ptr_word he.1]
 
 end
 
