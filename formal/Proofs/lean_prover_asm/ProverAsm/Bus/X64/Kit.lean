@@ -242,6 +242,12 @@ theorem NewBlkM.kept {T : Nat} {lines : Nat → BitVec 64 × Nat} {b : BitVec 64
     (h : NewBlkM σ0 m0 T lines σ d b n) (hk : Kept d.dmem d'.dmem) : NewBlkM σ0 m0 T lines σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
+/-- `NewBlkM` of a sub-block. -/
+theorem NewBlkM.sub {T : Nat} {lines : Nat → BitVec 64 × Nat} {b : BitVec 64} {n o n' : Nat}
+    (h : NewBlkM σ0 m0 T lines σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
+    NewBlkM σ0 m0 T lines σ d (b + BitVec.ofNat 64 o) n' :=
+  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
+
 /-- `RtAtM` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
 theorem RtAtM.frame [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat}
     (h : RtAtM rt σ0 m0 T lines σ d) {R : BitVec 64 → Prop}

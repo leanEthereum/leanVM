@@ -19,10 +19,10 @@ public import ProverAsm.Bus.X64.Products.Step
   the three clones of the `ones`, the transcript (`PsAt`, `Rest`) and the three trees' layers
   (`LayersAt`, ghosts `120 + 3 t` on); `PRt`, `rt`'s, with the transcript as at the entry.
 - `RootsAt`, `LanesAt`: the roots in memory (at `R.hd2`), their lanes as ghosts (from `R.cp` on).
-- `PR.stack`: `PR` across writes to the stack (the frame, the local area, the return slot), its
-  ghosts kept: every byte it reads is the runtime's at the entry, not data memory then, an
-  argument's, the round constants' or in a block handed out during the call (`Products.new_not_stack`,
-  `regions_not_stack`).
+- `PR.frame`: `PR` across writes to the stack and to arguments' bytes none of the `Leaves`' blocks',
+  its ghosts kept, the run and the `ProverState` after them given: every other byte it reads is memory
+  a call may change at the entry (`regions_not_rtMem`), a `Leaves`' block's, a GOT slot's or one
+  `PoolReady` reads (`PoolFoot.not_regions`); `PR.stack`, across writes to the stack.
 -/
 
 namespace ProverAsm.Bus.X64.Products.R
@@ -93,8 +93,8 @@ def PsAt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) 
 the runtime's `σ` the live blocks kept but those the call may take (the `Leaves`', the proof's, the
 scratches' lines), the pool ready with the scratches' lines now (`PoolNow`), the three clones of
 the `ones`, the `ProverState` (`PsAt`), and
-tree `t`'s layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`: cap, pointer, length) those of
-the product tree of its leaves. -/
+tree `t`'s layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`: cap, pointer, length) the stored
+layers of the product tree of its leaves (`LayersOf`). -/
 structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (k : Script (List E × List E))
     (sp : Sponge) (bytes : List UInt8) (held : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -107,8 +107,8 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
     PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
-    ∀ t : Fin 3, LayersAt σ0 m0 a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val)) (g (122 + 3 * t.val))
-      (treeLayers a.D (a.P t))
+    ∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
+      (g (122 + 3 * t.val)) ls ∧ LayersOf a.D (a.P t) ls
 
 /-- **At `rt`**, `R`'s entry (`BL`'s exit): `PR` with the transcript as at the entry. -/
 abbrev PRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
@@ -157,13 +157,13 @@ theorem taken_regions {x : BitVec 64} {b : BitVec 64 × Nat} (hb : b ∈ a.taken
   ⟨b, by simp only [ProductsArgs.regions, List.mem_append]; exact .inr hb, hx⟩
 
 omit [Host] in
-/-- **A layer across writes** that miss the bytes the runtime owned at the entry or that were not
-data memory then (`hN`), the arguments' (`hA`) and the layer's `Vec` (`hx`). -/
-theorem LayerAt.keep {σ : RtState} {d d' : MachineData} {x : BitVec 64} {l : List E}
-    (h : LayerAt σ0 m0 a σ d x l) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y)
-    (hA : ∀ y, InRegions (a.regions m0) y → ¬R y) (hx : ∀ i < 24, ¬R (x + BitVec.ofNat 64 i)) :
-    LayerAt σ0 m0 a σ d' x l := by
+/-- **A layer across writes** that miss memory a call may change at the entry (`hN`), the `Leaves`'
+blocks (`hA`) and the layer's `Vec` (`hx`). -/
+theorem LayerAt.keep {lines : Nat → BitVec 64 × Nat} {σ : RtState} {d d' : MachineData} {x : BitVec 64}
+    {l : List E} (h : LayerAt σ0 m0 T lines a σ d x l) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hk : Kept d.dmem d'.dmem) (hN : ∀ y, RtMem σ0 T lines m0.dmem y → ¬R y)
+    (hA : ∀ y, InRegions a.taken y → ¬R y) (hx : ∀ i < 24, ¬R (x + BitVec.ofNat 64 i)) :
+    LayerAt σ0 m0 T lines a σ d' x l := by
   obtain ⟨cap, q, h0, h8, h16, hle, hes, hblk⟩ := h
   refine ⟨cap, q, UsizeAt.keep h0 hs fun i hi => hx i (by omega),
     UsizeAt.keep h8 hs fun i hi => by rw [off, addr_add]; exact hx _ (by omega),
@@ -173,18 +173,57 @@ theorem LayerAt.keep {σ : RtState} {d d' : MachineData} {x : BitVec 64} {l : Li
   rcases hblk with hc | ⟨-, hn | ht⟩
   · subst hc; omega
   · exact hN _ (hn.2.2 i (by omega)).1
-  · exact hA _ (taken_regions ht (inRange_add_self (by omega)))
+  · exact hA _ ⟨_, ht, inRange_add_self (by omega)⟩
 
 omit [Host] in
 /-- **A tree's layers across writes** as `LayerAt.keep`'s. -/
-theorem LayersAt.keep {σ : RtState} {d d' : MachineData} {cap p len : BitVec 64} {ls : List (Array E)}
-    (h : LayersAt σ0 m0 a σ d cap p len ls) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y)
-    (hA : ∀ y, InRegions (a.regions m0) y → ¬R y) : LayersAt σ0 m0 a σ d' cap p len ls := by
+theorem LayersAt.keep {lines : Nat → BitVec 64 × Nat} {σ : RtState} {d d' : MachineData} {cap p len : BitVec 64}
+    {ls : List (Array E)} (h : LayersAt σ0 m0 T lines a σ d cap p len ls) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hN : ∀ y, RtMem σ0 T lines m0.dmem y → ¬R y)
+    (hA : ∀ y, InRegions a.taken y → ¬R y) : LayersAt σ0 m0 T lines a σ d' cap p len ls := by
   obtain ⟨hl, hc, hlive, hnew, hj⟩ := h
   refine ⟨hl, hc, hlive, hnew.kept hk, fun j hjl => LayerAt.keep (hj j hjl) hs hk hN hA fun i hi => ?_⟩
   rw [off, addr_add]
   exact hN _ (hnew.2.2 _ (by omega)).1
+
+/-- **An argument's byte** is no memory a call may change at the entry. -/
+theorem regions_not_rtMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0) x) (h : RtMem σ0 T sc.lines m0.dmem x) : False := by
+  rcases h with h | h | h
+  · exact regions_not_own hpre hx h
+  · have hm := regionsRc_mapped hpre (let ⟨r, hr, hxr⟩ := hx; ⟨r, List.mem_append_left _ hr, hxr⟩)
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+  · obtain ⟨r, hr, hxr⟩ := hx
+    exact line_not_regions hpre (line_blocks h) hr hxr
+
+/-- **An argument's byte** is none `PoolReady` reads. -/
+theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {q : BitVec 64} (hx : InRegions (a.regions m0) q) (hf : PoolFoot T pool wp cell sc q) : False := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+      [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
+  have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd =>
+    (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
+  rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
+  · exact sh (.inl (.inl h))
+  · exact sh (.inl (.inr (.inl h)))
+  · exact sh (.inr (.inl h))
+  · exact sh (.inr (.inr (.inl h)))
+  · exact sh (.inr (.inr (.inr (.inr h))))
+  · exact sh (.inr (.inr (.inr (.inl h))))
+  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q
+      ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ ⟨r, List.mem_append_left _ hrs, hxr⟩
+
+omit [Host] in
+/-- **The pool ready now across writes** that keep data memory and miss `PoolReady`'s bytes. -/
+theorem PoolNow.keep [Kraken.Labels] {σ : RtState} {d d' : DataMem}
+    (h : Products.PoolNow σ0 m0 σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q) :
+    Products.PoolNow σ0 m0 σ T pool wp cell sc d' :=
+  let ⟨lines, hr, hl⟩ := h
+  ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h, hl⟩
 
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/
@@ -195,49 +234,154 @@ theorem vec_byte {hv : TranscriptTier.VecHdr} {size len i : Nat} (hle : len ≤ 
   · next h => rw [h] at hle; simp at hle; subst hle; omega
   · exact ⟨_, List.mem_singleton_self _, inRange_add_self (Nat.lt_of_lt_of_le hi (Nat.mul_le_mul_left _ hle))⟩
 
-/-- **The `ProverState` across writes to the stack.** -/
-theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
-    {d d' : MachineData} {sp : Sponge} {bytes : List UInt8} (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d)
+omit [Host] in
+/-- The `ProverState`'s region among the arguments'. -/
+theorem ps_mem : (reg m0 .rdx, TranscriptTier.psSize) ∈ a.regions m0 := by
+  simp [ProductsArgs.regions, PsArgs.regions]
+
+/-- **The `ProverState`'s region** (at the entry's RDX): apart from the `Leaves`, none of the
+blocks the call may free. -/
+theorem ps_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+    Apart (reg m0 .rdx) 288 (reg m0 .rsi) 288 ∧
+      ∀ i < 288, ¬InRegions (freedB a) (reg m0 .rdx + BitVec.ofNat 64 i) := by
+  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
+    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  simp only [ProductsArgs.regions] at hP
+  have hPa := List.pairwise_append.mp hP
+  have hPb := List.pairwise_append.mp hPa.1
+  have hPc := List.pairwise_cons.mp hPb.2.1
+  have hps := ps_mem (m0 := m0) (a := a)
+  refine ⟨?_, fun i hi ⟨y, hy, hx⟩ => ?_⟩
+  · have := hPb.2.2 (reg m0 .rsi, 3 * leavesBytes) (by simp) _ (List.mem_cons_self ..)
+    unfold Apart at this ⊢
+    unfold leavesBytes at this
+    exact this.symm
+  · have hap : Apart (reg m0 .rdx) TranscriptTier.psSize y.1 y.2 := by
+      simp only [freedB, List.mem_append] at hy
+      rcases hy with hy | hy
+      · exact hPa.2.2 _ (List.mem_append_right _ (List.mem_cons_self ..)) y hy
+      · exact hPc.1 y (List.mem_append_left _ (List.mem_append_left _ hy))
+    exact not_both (region_ok hpre hps).1 (region_ok hpre (freed_mem hy)).1 hap (inRange_add_self hi) hx
+
+omit [Host] in
+/-- A byte `i ≥ n` past `a` is not among the `n` from `a`. -/
+theorem not_inRange_past {a : BitVec 64} {n i : Nat} (hi : n ≤ i) (h2 : i < 2 ^ 64) :
+    ¬InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
+  omega
+
+/-- **The `ProverState` across writes to the stack and to its sponge's 240 bytes**, holding the sponge
+`sp'` after them. -/
+theorem PsAt.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : MachineData} {sp sp' : Sponge} {bytes : List UInt8} (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, R x → scratchRet m0 S x) :
-    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d' := by
-  obtain ⟨pv, ⟨hfs, hpf, hoh, hob, hsl, hslots, hdj⟩, hprov, hrcAt⟩ := h
-  have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
-  have hreg : ∀ b ∈ a.ps.regions (reg m0 .rdx), ∀ y, InRange b.1 b.2 y → ¬R y := fun b hb y hy =>
-    hA y ⟨b, by simp only [ProductsArgs.regions, List.mem_append]; exact .inl (.inr hb), hy⟩
-  have hps : ∀ i < TranscriptTier.psSize, ¬R (reg m0 .rdx + BitVec.ofNat 64 i) := fun i hi =>
-    hreg _ (List.mem_cons_self ..) _ (inRange_add_self hi)
-  have hheap : ∀ b ∈ a.ps.heap.blocks, ∀ y, InRange b.1 b.2 y → ¬R y := fun b hb =>
-    hreg b (List.mem_cons_of_mem _ hb)
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x) (hfs : TranscriptTier.FsAt d'.dmem (reg m0 .rdx) sp') :
+    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp' bytes d' := by
+  obtain ⟨pv, ⟨-, hpf, hoh, hob, hsl, hslots, hdj⟩, hprov, hrcAt⟩ := h
+  have hps := ps_mem (m0 := m0) (a := a)
+  have hnw : NoWrap (reg m0 .rdx) 288 := (region_ok hpre hps).1
   have hsz : TranscriptTier.psSize = 288 := rfl
   have hvs : TranscriptTier.vecSize = 24 := rfl
-  refine ⟨pv, ⟨FsAt.keep hfs hs fun i hi => hps i (Nat.lt_of_lt_of_le hi (by decide)), BytesVecAt.keep hpf hk hs
-      (fun i hi => by rw [addr_add]; exact hps _ (by show 240 + i < 288; omega)) fun i hi => ?_,
-    VecHdrAt.keep hoh hs (fun i hi => by rw [addr_add]; exact hps _ (by show 264 + i < 288; omega)),
+  /- the bytes from 240 on: off the stack, past the sponge -/
+  have hpsR : ∀ i, 240 ≤ i → i < 288 → ¬R (reg m0 .rdx + BitVec.ofNat 64 i) := fun i h1 h2 hr =>
+    (hR _ hr).elim (regions_not_stack hpre ⟨_, hps, inRange_add_self h2⟩)
+      (not_inRange_past h1 (by unfold NoWrap at hnw; omega))
+  /- a block's bytes: the entry's blocks' off the stack, the blocks' now apart from the `ProverState` -/
+  have hstk : ∀ b ∈ a.ps.heap.blocks, ∀ y, InRange b.1 b.2 y → ¬scratchRet m0 S y := fun b hb y hy =>
+    regions_not_stack hpre ⟨b, by
+      simp only [ProductsArgs.regions, List.mem_append]
+      exact .inl (.inr (List.mem_cons_of_mem _ hb)), hy⟩
+  have hsp : ∀ b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, ∀ y, InRange b.1 b.2 y →
+      ¬InRange (reg m0 .rdx) 240 y := fun b hb y hy h =>
+    not_both hnw (hdj.1 b (List.mem_cons_of_mem _ hb)) ((List.pairwise_cons.mp hdj.2).1 b hb)
+      (show _ < 288 from Nat.lt_of_lt_of_le h (by decide)) hy
+  have hheap : ∀ b ∈ a.ps.heap.blocks, b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks →
+      ∀ y, InRange b.1 b.2 y → ¬R y := fun b hb hb' y hy hr =>
+    (hR y hr).elim (hstk b hb y hy) (hsp b hb' y hy)
+  refine ⟨pv, ⟨hfs, BytesVecAt.keep hpf hk hs
+      (fun i hi => by rw [addr_add]; exact hpsR _ (by show 240 ≤ 240 + i; omega) (by show 240 + i < 288; omega)) fun i hi => ?_,
+    VecHdrAt.keep hoh hs (fun i hi => by rw [addr_add]; exact hpsR _ (by show 240 ≤ 264 + i; omega) (by show 264 + i < 288; omega)),
     BlocksLive.keep hob hk, hsl,
     fun i hi hsi => BytesVecAt.keep (hslots i hi hsi) hk hs (fun j hj => ?_) fun j hj => ?_, hdj⟩,
-    hprov.imp_right fun h b hb => ?_, BytesAt.keep hrcAt hs fun i hi hr => regionsRc_not_stack hpre
-      ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩ (hR _ hr)⟩
+    hprov.imp_right fun h b hb => ?_, BytesAt.keep hrcAt hs fun i hi hr => ?_⟩
   · obtain ⟨b, hb, hx⟩ := vec_byte (size := 1) (len := (a.ps.proof ++ bytes).length) (i := i) hpf.1.2.2.2 (by omega)
+    have hb' : b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks :=
+      List.mem_append_left _ (List.mem_append_left _ hb)
+    intro hr
+    refine (hR _ hr).elim ?_ (hsp b hb' _ hx)
     rcases hprov with he | hh
     · rw [he] at hb
-      exact hheap b (List.mem_append_left _ (List.mem_append_left _ hb)) _ hx
-    · intro hr
-      have e : b.1 + BitVec.ofNat 64 (pv.ptr + BitVec.ofNat 64 i - b.1).toNat = pv.ptr + BitVec.ofNat 64 i := by
+      exact hstk b (List.mem_append_left _ (List.mem_append_left _ hb)) _ hx
+    · have e : b.1 + BitVec.ofNat 64 (pv.ptr + BitVec.ofNat 64 i - b.1).toNat = pv.ptr + BitVec.ofNat 64 i := by
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-      have := ((hh b hb).2.2 _ hx).2.2
+      have := (hh b hb).2.2 _ hx
       rw [e] at this
-      exact this (hR _ hr)
+      exact this.2.2
   · rw [addr_add]
     have hlt : i < a.ps.heap.openings.cap.toNat := Nat.lt_of_lt_of_le hi hoh.2.2.2
     obtain ⟨b, hb, hx⟩ := vec_byte (size := TranscriptTier.vecSize) (len := i + 1) hlt (by
       show TranscriptTier.vecSize * i + j < TranscriptTier.vecSize * (i + 1)
       rw [hvs] at *; omega)
-    exact hheap b (List.mem_append_left _ (List.mem_append_right _ hb)) _ hx
+    exact hheap b (List.mem_append_left _ (List.mem_append_right _ hb))
+      (List.mem_append_left _ (List.mem_append_right _ hb)) _ hx
   · obtain ⟨b, hb, hx⟩ := vec_byte (size := 1) (len := a.ps.openings[i].length) (i := j) (hslots i hi hsi).1.2.2.2 (by omega)
-    exact hheap b (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hsi, hb⟩)) _ hx
-  · obtain ⟨hm, hnw, hb'⟩ := h b hb
-    exact ⟨fun i hi => hk _ (hm i hi), hnw, hb'⟩
+    exact hheap b (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hsi, hb⟩))
+      (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hsi, hb⟩)) _ hx
+  · obtain ⟨hm, hnw', hb'⟩ := h b hb
+    exact ⟨fun i hi => hk _ (hm i hi), hnw', hb'⟩
+  · have hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+        (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
+      ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩
+    rcases hR _ hr with h | h
+    · exact regionsRc_not_stack hpre hx h
+    · have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
+        (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
+          List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_singleton_self _)
+      obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
+        (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+      exact not_both hnw hnwr hP (show _ < 288 from Nat.lt_of_lt_of_le h (by decide)) (inRange_add_self hi)
+
+/-- **The `ProverState` across writes to the stack.** -/
+theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : MachineData} {sp : Sponge} {bytes : List UInt8} (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, R x → scratchRet m0 S x) :
+    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d' :=
+  let ⟨_, ⟨hfs, _⟩, _⟩ := h
+  h.frame hpre hs hk (fun x hr => .inl (hR x hr)) (FsAt.keep hfs hs fun i hi hr =>
+    regions_not_stack hpre ⟨_, ps_mem, inRange_add_self (Nat.lt_of_lt_of_le hi (by show 240 ≤ 288; decide))⟩ (hR _ hr))
+
+/-- **`PR` across writes to the stack and to arguments' bytes** none of the `Leaves`' blocks', under
+ghosts `g'` that keep `PR`'s: `Base`, the run (`Rest`) and the `ProverState` after the writes given. -/
+theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d)
+    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ InRegions (a.regions m0) x ∧ ¬InRegions a.taken x)
+    (hrest : Rest a k' sp' bytes')
+    (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d') :
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' := by
+  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬R y := fun y hy hr =>
+    (hR y hr).elim (rtMem_not_stack hpre hy) fun h => regions_not_rtMem hpre h.1 hy
+  have hA : ∀ y, InRegions a.taken y → ¬R y := fun y ⟨b, hb, hx⟩ hr =>
+    (hR y hr).elim (regions_not_stack hpre (taken_regions hb hx)) fun h => h.2 ⟨b, hb, hx⟩
+  obtain ⟨σ, hrt, hlive, hpool, hcl, hpsAt, hly⟩ := h.rt
+  have hrt' : RtAtM rt σ0 m0 T sc.lines σ d' :=
+    hrt.frame hs hk (fun x hx ho => hN x (hrt.2.2 x ho) hx) fun l hl i hi hr => (hR _ hr).elim
+      ((pre_rt hpre).2.2.2.2.2 l hl i hi) fun h => let ⟨r, hr, hxr⟩ := h.1; (region_ok hpre hr).2 l hl i hi hxr
+  refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest,
+    σ, hrt', hlive, PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim
+      (fun h => PoolFoot.not_stack hpre h hf) fun h => PoolFoot.not_regions hpre h.1 hf,
+    fun t => ?_, hps σ hpsAt, fun t => ?_⟩
+  · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
+    exact (hcl t).keep hk hs (fun x hx _ _ hr => hN x (hx.imp_right .inl) hr) (fun _ h => h) hrt'.2.1.1.1
+  · have ht := t.isLt
+    rw [hg _ (.inr (.inr (.inr ⟨by omega, by omega⟩))), hg (121 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩))),
+      hg (122 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩)))]
+    obtain ⟨ls, hl, hof⟩ := hly t
+    exact ⟨ls, LayersAt.keep hl hs hk hN hA, hof⟩
 
 /-- **`PR` across writes to the stack**, under ghosts `g'` that keep `PR`'s: `Base` given. -/
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
@@ -246,20 +390,8 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d' := by
-  have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y := fun y hy hr => new_not_stack hpre hy (hR y hr)
-  have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
-  obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
-  have hrt' := rtAtM_stack hpre hrt hs hk hR
-  refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest,
-    σ, hrt', hlive, Products.PoolNow.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
-    fun t => ?_⟩
-  · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
-    exact (hcl t).keep hk hs (fun x hx _ _ hr => new_not_stack hpre hx (hR x hr)) (fun _ h => h) hrt'.2.1.1.1
-  · have ht := t.isLt
-    rw [hg _ (.inr (.inr (.inr ⟨by omega, by omega⟩))), hg (121 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩))),
-      hg (122 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩)))]
-    exact LayersAt.keep (hly t) hs hk hN hA
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d' :=
+  h.frame hpre hb hg hs hk (fun x hr => .inl (hR x hr)) h.rest fun _ hps => PsAt.stack hpre hps hs hk hR
 
 end
 

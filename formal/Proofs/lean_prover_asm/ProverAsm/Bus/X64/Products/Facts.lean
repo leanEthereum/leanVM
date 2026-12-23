@@ -648,6 +648,25 @@ theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   rw [hd, inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hx
   exact .inr (.inl ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩))
 
+/-- **A callee's stack**, entered by a call from the local area's base. -/
+theorem callee_stackOk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData}
+    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hl
+  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
+  refine ⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩
+  have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
+      rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - 8 - Sr + i - ((rspOf m0).toNat - S)) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
+      toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
+    omega
+  rw [he]
+  exact hk _ (hs.2.2 _ (by omega))
+
 /-- **A callee's runtime precondition**, entered by a call from the local area's base. -/
 theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
@@ -655,19 +674,8 @@ theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  have hl' := hl
-  obtain ⟨-, hl1, hl2⟩ := hl'
-  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
-  refine ⟨⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun x hx ho => ?_,
+  refine ⟨callee_stackOk hpre hSr hl hd hk, hrt.1, hrt.2.1.1, fun x hx ho => ?_,
     hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
-  · have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-        rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - 8 - Sr + i - ((rspOf m0).toNat - S)) := by
-      apply BitVec.eq_of_toNat_eq
-      rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
-        toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
-      omega
-    rw [he]
-    exact hk _ (hs.2.2 _ (by omega))
   · obtain ⟨hsr, -⟩ := callee_stack hpre hSr hl hd hx
     rcases hrt.2.2 x ho with h | h
     · exact (pre_rt hpre).2.2.2.1 x hsr h
@@ -997,22 +1005,30 @@ structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
 /-! ## The layers -/
 
 /-- **A layer's `Vec<F192>`** at `x` (cap, pointer, length) holding `l`: empty (cap `0`), or its
-buffer a live block the runtime handed out during the call or one of the `Leaves`' (`a.taken`, the
-leaves' values, `fours` and `sixteens` moved in as layers 0, 2 and 4). -/
-def LayerAt (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (d : MachineData)
-    (x : BitVec 64) (l : List LeanVM.Parameters.E) : Prop :=
+buffer a live block the runtime handed out during the call (`NewBlkM`: an entry scratch line's bytes
+among them) or one of the `Leaves`' (`a.taken`, the leaves' values, `fours` and `sixteens` moved in
+as layers 0, 2 and 4). -/
+def LayerAt (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
+    (σ : RtState) (d : MachineData) (x : BitVec 64) (l : List LeanVM.Parameters.E) : Prop :=
   ∃ cap q, UsizeAt d.dmem x cap ∧ UsizeAt d.dmem (off x 8) q.toNat ∧ UsizeAt d.dmem (off x 16) l.length ∧
     l.length ≤ cap ∧ EsAt d.dmem q l ∧
-    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlk σ0 m0 σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
+    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlkM σ0 m0 T lines σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
 
 /-- **A tree's layers' `Vec<Vec<F192>>`** with cap, pointer and length `cap`, `p`, `len` (the words
 at `672 + 24 t`, ghosts `120 + 3 t` on in `R`): `ls`, layer `j` at `p + 24 j`, the buffer a live
 block the runtime handed out during the call. -/
-def LayersAt (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (d : MachineData)
-    (cap p len : BitVec 64) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
+def LayersAt (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
+    (σ : RtState) (d : MachineData) (cap p len : BitVec 64) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
   len.toNat = ls.length ∧ ls.length ≤ cap.toNat ∧ (p, 24 * cap.toNat) ∈ σ.live ∧
-    NewBlk σ0 m0 σ d p (24 * cap.toNat) ∧
-    ∀ j (h : j < ls.length), LayerAt σ0 m0 a σ d (off p (24 * j)) ls[j].toList
+    NewBlkM σ0 m0 T lines σ d p (24 * cap.toNat) ∧
+    ∀ j (h : j < ls.length), LayerAt σ0 m0 T lines a σ d (off p (24 * j)) ls[j].toList
+
+/-- **A tree's stored layers** `ls`: `D + 1` of them, each even level and the root a stored prefix of
+the product tree's level, the identity past it (`StoresLevel`); the odd ones below the root any
+(`build_layers` leaves them empty). -/
+def LayersOf (D : Nat) (P : Array LeanVM.Parameters.E) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
+  ls.length = D + 1 ∧ ∀ j ≤ D, (j % 2 = 0 ∨ j = D) →
+    StoresLevel (ls.getD j #[]).toList ((LeanVM.Prover.treeLayers D P).getD j #[])
 
 end
 
