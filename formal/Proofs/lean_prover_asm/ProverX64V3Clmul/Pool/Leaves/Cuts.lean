@@ -301,25 +301,28 @@ def pad4 : Cut2 := bcut 188 (padRegs ++ [(.rax, .var 48), (.rdx, m24 len4S)]) bl
 /-- **After the fours' padding** (directive `195`). -/
 def ones4 : Cut2 := bcut 195 padRegs blkW
 
+/-- The registers of the sixteens' padding: the fill's slice (R13, RBX); R14 is dead there. -/
+def sixRegs : List (Reg64 × Sym) := [(.r13, .var 40), (.rbx, .var 41), (.r12, .ptr 0 192)]
+
 /-- **The sixteens' padding loop** (directive `215`): RAX the slot's offset (ghost 49), RSI its end,
 RDX the block. -/
-def pad16 : Cut2 := bcut 215 (prodRegs ++ [(.rax, .var 49), (.rsi, m24w len16S), (.rdx, .var 31)]) blkW
+def pad16 : Cut2 := bcut 215 (sixRegs ++ [(.rax, .var 49), (.rsi, m24w len16S), (.rdx, .var 31)]) blkW
 
 /-- **After the sixteens' padding** (directive `222`): RDX the block. -/
-def ones16 : Cut2 := bcut 222 (prodRegs ++ [(.rdx, .var 31)]) blkW
+def ones16 : Cut2 := bcut 222 (sixRegs ++ [(.rdx, .var 31)]) blkW
 
 /-- A cut of a block's copies: the side's bound. -/
-def ccut (i : Nat) (regs : List (Reg64 × Sym)) (ret : Nat := 0) : Cut2 :=
-  bcut i regs blkW ret [(sideS, 3)]
+def ccut (i : Nat) (regs : List (Reg64 × Sym)) (ret : Nat := 0) (bd : List (Sym × Nat) := []) : Cut2 :=
+  bcut i regs blkW ret ((sideS, 3) :: bd)
 
-/-- **The side checked** (directive `229`, the load of the side's leaves' pointer): RAX the side,
+/-- **The side checked** (directive `229`, the load of the side's leaves' pointer): RAX the side (ghost 50),
 RCX the level pointers' table, R14 the block's offset (ghost 51). -/
 def side : Cut2 :=
-  ccut 229 [(.rax, sideS), (.rcx, .var 27), (.r14, .var 51), (.r13, .var 40), (.rbx, .var 41),
-    (.r12, .ptr 0 192)] 250
+  ccut 229 [(.rax, .var 50), (.rcx, .var 27), (.r14, .var 51), (.r13, .var 40), (.rbx, .var 41),
+    (.r12, .ptr 0 192)] 250 [(.var 50, 3)]
 
 /-- The edge to `side`: the block's offset. -/
-def σS : List (Nat × Sym) := [(51, offS)]
+def σS : List (Nat × Sym) := [(50, sideS), (51, offS)]
 
 /-- The leaves' copy: its destination (RBX, ghost 53), what is left after the head (R12, 54), the
 stage (R13), `at` (R14, 55), the head's bytes (R15, 56), the side's leaves (RBP, 57). -/
