@@ -289,7 +289,7 @@ theorem rowsOk_of {d : DataMem} {T : BitVec 64} {tr : ProverAsm.Model.Witness.Ta
   have hv : ∀ {α : Type} {sz : Nat} {f : DataMem → BitVec 64 → α → Prop} {a : BitVec 64} {rows : Array α},
       RowsAt sz f d a rows → ncOf d a ≤ wordOf d a 8 ∧ ncOf d a < 2 ^ 64 := by
     intro α sz f a rows hr
-    obtain ⟨-, cp, nc, ⟨cap, h0, -, h2, hle, -⟩, -⟩ := hr
+    obtain ⟨-, -, cp, nc, ⟨cap, h0, -, h2, hle, -⟩, -⟩ := hr
     rw [ncOf, wordOf_of_usizeAt h0, wordOf_of_usizeAt h2]
     exact ⟨hle, h2.1⟩
   obtain ⟨h0, h1, h2, h3, h4, h5, -⟩ := h

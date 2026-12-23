@@ -29,7 +29,7 @@ Last, from directive `150`, the bytecode counts' `Vec`: its capacity's test, the
 `free` on its buffer (`153`) or the return (`160`).
 
 `Facts C` collects what each block's run does, from the states below; `facts1` and `facts2` check
-them for the two instances (`heavy_decide`).
+them for the two instances (`decide +kernel`: no native axiom on the end theorem's path).
 -/
 
 namespace ProverX64V3Clmul.Shim.Drop.Trace
@@ -152,25 +152,54 @@ instance (C : TCode) : Decidable (EndChk C) := by unfold EndChk; infer_instance
 
 instance (C : TCode) : Decidable (Facts C) := by unfold Facts; infer_instance
 
+/-- `Execute.TraceTraceTrace`'s local labels `0` to `43`, as literals: `toString` of a number does not
+reduce in the kernel from a module. -/
+def lbls1 : List Label :=
+  [".LTraceTraceTrace_0", ".LTraceTraceTrace_1", ".LTraceTraceTrace_2", ".LTraceTraceTrace_3",
+   ".LTraceTraceTrace_4", ".LTraceTraceTrace_5", ".LTraceTraceTrace_6", ".LTraceTraceTrace_7",
+   ".LTraceTraceTrace_8", ".LTraceTraceTrace_9", ".LTraceTraceTrace_10", ".LTraceTraceTrace_11",
+   ".LTraceTraceTrace_12", ".LTraceTraceTrace_13", ".LTraceTraceTrace_14", ".LTraceTraceTrace_15",
+   ".LTraceTraceTrace_16", ".LTraceTraceTrace_17", ".LTraceTraceTrace_18", ".LTraceTraceTrace_19",
+   ".LTraceTraceTrace_20", ".LTraceTraceTrace_21", ".LTraceTraceTrace_22", ".LTraceTraceTrace_23",
+   ".LTraceTraceTrace_24", ".LTraceTraceTrace_25", ".LTraceTraceTrace_26", ".LTraceTraceTrace_27",
+   ".LTraceTraceTrace_28", ".LTraceTraceTrace_29", ".LTraceTraceTrace_30", ".LTraceTraceTrace_31",
+   ".LTraceTraceTrace_32", ".LTraceTraceTrace_33", ".LTraceTraceTrace_34", ".LTraceTraceTrace_35",
+   ".LTraceTraceTrace_36", ".LTraceTraceTrace_37", ".LTraceTraceTrace_38", ".LTraceTraceTrace_39",
+   ".LTraceTraceTrace_40", ".LTraceTraceTrace_41", ".LTraceTraceTrace_42", ".LTraceTraceTrace_43"]
+
+/-- `Execute.TraceTraceTrace2`'s local labels `0` to `43`, as literals. -/
+def lbls2 : List Label :=
+  [".LTraceTraceTrace2_0", ".LTraceTraceTrace2_1", ".LTraceTraceTrace2_2", ".LTraceTraceTrace2_3",
+   ".LTraceTraceTrace2_4", ".LTraceTraceTrace2_5", ".LTraceTraceTrace2_6", ".LTraceTraceTrace2_7",
+   ".LTraceTraceTrace2_8", ".LTraceTraceTrace2_9", ".LTraceTraceTrace2_10", ".LTraceTraceTrace2_11",
+   ".LTraceTraceTrace2_12", ".LTraceTraceTrace2_13", ".LTraceTraceTrace2_14", ".LTraceTraceTrace2_15",
+   ".LTraceTraceTrace2_16", ".LTraceTraceTrace2_17", ".LTraceTraceTrace2_18", ".LTraceTraceTrace2_19",
+   ".LTraceTraceTrace2_20", ".LTraceTraceTrace2_21", ".LTraceTraceTrace2_22", ".LTraceTraceTrace2_23",
+   ".LTraceTraceTrace2_24", ".LTraceTraceTrace2_25", ".LTraceTraceTrace2_26", ".LTraceTraceTrace2_27",
+   ".LTraceTraceTrace2_28", ".LTraceTraceTrace2_29", ".LTraceTraceTrace2_30", ".LTraceTraceTrace2_31",
+   ".LTraceTraceTrace2_32", ".LTraceTraceTrace2_33", ".LTraceTraceTrace2_34", ".LTraceTraceTrace2_35",
+   ".LTraceTraceTrace2_36", ".LTraceTraceTrace2_37", ".LTraceTraceTrace2_38", ".LTraceTraceTrace2_39",
+   ".LTraceTraceTrace2_40", ".LTraceTraceTrace2_41", ".LTraceTraceTrace2_42", ".LTraceTraceTrace2_43"]
+
 /-- `drop_glue::<Trace>` as `Execute.TraceTraceTrace`. -/
 def code1 : TCode where
   code := ProverX64V3Clmul.Execute.TraceTraceTrace.code
   entry := ProverX64V3Clmul.Execute.TraceTraceTrace.entryLabel
-  lbl n := ".LTraceTraceTrace_" ++ toString n
+  lbl n := lbls1.getD n ""
 
 /-- `drop_glue::<Trace>` as `Execute.TraceTraceTrace2`. -/
 def code2 : TCode where
   code := ProverX64V3Clmul.Execute.TraceTraceTrace2.code
   entry := ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel
-  lbl n := ".LTraceTraceTrace2_" ++ toString n
+  lbl n := lbls2.getD n ""
 
 end
 
 public section
 
-theorem facts1 : Facts code1 := by heavy_decide
+theorem facts1 : Facts code1 := by decide +kernel
 
-theorem facts2 : Facts code2 := by heavy_decide
+theorem facts2 : Facts code2 := by decide +kernel
 
 end
 
