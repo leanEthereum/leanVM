@@ -23,7 +23,7 @@ is existential: the fragment writes between two windows.
 - `eff_rep`: the effect of the call on a block at its first step represents the model's absorb of it;
 - `merklePre_same`: the site's renaming keeps `Pre`;
 - `merkleJob_steps`: the job with the claims' effect (`merkleEff`) meets `SinkJob.Steps`;
-- `mpre_of_window`: every block of a window with its `Pre` is a dispatch's start (`Ctx.MPreL`).
+- `mpre_of_quiet`: a quiet representation is a dispatch's start (`Ctx.MPreL`); `MerkleAdmissible.quiet_of_window`: a window's readiness is one.
 -/
 
 namespace ProverAsm.Contract.Commit.Merkle

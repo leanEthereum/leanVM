@@ -158,17 +158,17 @@ theorem atStart_upd {pcs : Nat → AbsorbPc} {t : Nat} {pc : AbsorbPc} (h0 : ¬ 
 theorem loc_after {ls : Claim → MLoc} {pcs : Nat → AbsorbPc} {c : Claim} {t : Nat} {pc : AbsorbPc}
     (hL : Loc first ls pcs) (ht : t ∈ Ctx.claimBlocks first c) (hfree : ∀ c', c' ≠ c → ls c' t = none)
     (hns : ¬ AtStart pc) :
-    Loc first (fun c' ↦ if c' = c then setAt (ls c) t (some pc) else ls c') (upd pcs t pc) := by
+    Loc first (fun c' ↦ if c' = c then setLoc (ls c) t (some pc) else ls c') (upd pcs t pc) := by
   refine ⟨fun c'' t'' pc'' h ↦ ?_, fun t'' hall ↦ ?_⟩
   · by_cases hc : c'' = c
     · subst hc
       simp only [↓reduceIte] at h
       by_cases htt : t'' = t
       · subst htt
-        rw [setAt_same] at h
+        rw [setLoc_same] at h
         cases h
         exact ⟨ht, by simp [upd], hns⟩
-      · rw [setAt_ne _ _ htt] at h
+      · rw [setLoc_ne _ _ htt] at h
         obtain ⟨h1, h2, h3⟩ := hL.1 c'' t'' pc'' h
         exact ⟨h1, by simp [upd, htt, h2], h3⟩
     · simp only [hc, ↓reduceIte] at h
@@ -180,7 +180,7 @@ theorem loc_after {ls : Claim → MLoc} {pcs : Nat → AbsorbPc} {c : Claim} {t 
     have hall' : ∀ c', ls c' t'' = none := fun c' ↦ by
       have := hall c'
       by_cases hc : c' = c
-      · subst hc; simpa [setAt_ne _ _ htt] using this
+      · subst hc; simpa [setLoc_ne _ _ htt] using this
       · simpa [hc] using this
     simpa [upd, htt] using hL.2 t'' hall'
 
@@ -195,7 +195,7 @@ theorem rep_after (hL : Layout p base uptr N cut Arena Free) {d d' : DataMem} {l
     (he : ∀ q, ¬ InBuilder base uptr N cut q → d'.get? q = d.get? q)
     (hrun : ∃ B0 C B φ, cx.Run x' B0 C B φ) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (d', fun c' ↦ if c' = c then setAt (ls c) t (some pc') else ls c') x' := by
+      (d', fun c' ↦ if c' = c then setLoc (ls c) t (some pc') else ls c') x' := by
   obtain ⟨-, hO, hP, hF, hLoc, -⟩ := hR
   have hat : ∀ t', AtStart (x'.2 t') ↔ AtStart (x.2 t') := by rw [hx']; exact atStart_upd h0 h1
   have hhdr : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) :=
