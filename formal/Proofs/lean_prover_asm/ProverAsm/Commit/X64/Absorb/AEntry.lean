@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Absorb.AFacts
+public import ProverAsm.Commit.X64.Absorb.Acc
 public import ProverAsm.Commit.X64.Absorb.Entry
 
 /-!
@@ -123,18 +123,6 @@ theorem aentry_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
       exact ((aregs_ok h (List.mem_of_getElem? hr')).facts (apre_rt h) hS (fun a => xa_off h) hi).2)
     (apre_df h)
 
-/-- The regions of a cut before the claim (`rs3`): the frame, the builder, `memcpy`'s slot. -/
-theorem rs3_regions {X : BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : AtF k m0 fsz σ0 S X c P g s) (hrs : c.rs = rs3)
-    (hl : c.S.labels.lookup (gotLabel "memcpy") = some 2) {d : MachineData} :
-    (c.envAt k g d).regions =
-      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] := by
-  show c.rs.map (fun p => (g p.1, p.2)) = _
-  rw [hrs, show rs3 = [(17, fsz + 8), (5, 328), (18, 8)] from rfl]
-  simp only [List.map_cons, List.map_nil]
-  rw [base17 hA, show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi,
-    got_ghost hA (r := 2) (by rw [hrs]; rfl) hl]
-
 /-- The ghosts of the entry with the quotient and the remainder of `a` by `b`. -/
 abbrev ag1 (m0 : MachineData) (a b : Nat) : Nat → BitVec 64 :=
   setG (setG (ag0 m0) 40 (BitVec.ofNat 64 (a / b))) 41 (BitVec.ofNat 64 (a % b))
@@ -153,10 +141,12 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   (hm.sameOutside_within hA.wf hw a fun hl => xa_off h ha (scratchRet_of_scratch
     (inLim_scratch (apre_rt h) hS hA hrs (l := limF) (by decide) hl))).trans (hx a ha)
 
-/-- **From the entry to `c4`**, or a panic. -/
-theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **From the entry to `c4`**, or a panic; under any step relation that takes the steps within `absorb`'s
+accesses. -/
+theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift0 σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually tr (fun s => AtStop s ∨
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := apre_rt h
@@ -227,8 +217,9 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     rw [gOf, hσ]
     show (BinOp.apply .shl .W64 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 2) (BitVec.ofNat 64 3)).toNat = _
     rw [e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha64]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wEntry_noRet wEP hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  have hin := cut_in0 h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf wEntry_noRet wEP hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`: both below `2^32`
@@ -248,10 +239,10 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     rw [show (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0).vars 2 =
       ag1 m0 (8 * xs.length) st.leaves.rowBytes 2 from rfl, e8] at hrax
     rw [l8] at hr8
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code33) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code33) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact low32_ne h32.2 hb0)
       (by rw [hrax, hr8, hq32]; exact v40) (by rw [hrax, hr8, hr32]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wD33 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
+    refine walk_thenR hlift hp wD33 hA.wf ⟨trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
     have h20 : (gOf σ33 (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 20).toNat =
         8 * xs.length / st.leaves.rowBytes := by
       show (UnOp.apply .trunc .W32 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40)).toNat = _
@@ -272,10 +263,10 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     rw [show (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0).vars 2 =
       ag1 m0 (8 * xs.length) st.leaves.rowBytes 2 from rfl, e8] at hrax
     rw [l8] at hr8
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code27) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code27) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact ofNat_ne hb64 hb0)
       (by rw [hrax, hr8, hq.1]; exact v40) (by rw [hrax, hr8, hq.2]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wD27 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
+    refine walk_thenR hlift hp wD27 hA.wf ⟨trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
     have h20 : (gOf σ27 (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 20).toNat =
         8 * xs.length / st.leaves.rowBytes := by
       show (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40).toNat = _
@@ -284,6 +275,14 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
       e27_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e27_cov h)) .inr)
       (hP4 hm' e27_ww (g22 σ27 rfl) (g21 σ27 rfl) h20)⟩)
+
+/-- **From the entry to `c4`** (`aentry_stepR`). -/
+theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
+      ⟨m0, Host.addrOf k⟩ :=
+  aentry_stepR lift0_step1 hp h hS
 
 end
 
