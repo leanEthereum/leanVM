@@ -49,22 +49,22 @@ def PB (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d 
 
 /-- The facts at `cM`: `PB`'s; `RunB` at some `σ`; `malloc`'s result (ghost 22) null or a block of `8 n` bytes
 handed out along the fragment. -/
-def PM (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
+def PM (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB k it m0 g d ∧ ∃ σ, RunB rt σs T pool wp cell sc tlsIndex m0 σ d ∧
+  PB k it m0 g d ∧ ∃ σ, RunB rt σs T pool wp cell sc m0 σ d ∧
     (g 22 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
 
 /-- The facts at `cZ`: `PB`'s; `RunB` at some `σ`; the buffer (ghost 22) the dangling `8` when `n = 0`, else a
 block of `8 n` bytes handed out along the fragment. -/
-def PZ (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
+def PZ (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB k it m0 g d ∧ ∃ σ, RunB rt σs T pool wp cell sc tlsIndex m0 σ d ∧
+  PB k it m0 g d ∧ ∃ σ, RunB rt σs T pool wp cell sc m0 σ d ∧
     ((g 26 = 0 ∧ g 22 = 8) ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
 
 /-- The facts at `cT`: `PZ`'s, and ghost 23 the thread's block of thread-local storage `tb`. -/
-def PT (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
+def PT (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PZ rt σs T pool wp cell sc tlsIndex k it m0 g d ∧ g 23 = tb
+  PZ rt σs T pool wp cell sc k it m0 g d ∧ g 23 = tb
 
 end
 
@@ -160,19 +160,19 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
-theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
-    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) c0 (P0 m0)
-      (startG (tb + dtpoff) m0) st) :
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c0 (P0 m0)
+      (startG (tb + addrOf inTaskDtpoffLabel) m0) st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cM
-        (PM rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st2) ∨
-      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cZ
-        (PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st2) ∨ AtStop st2) st := by
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cM
+        (PM rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cZ
+        (PZ rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -197,7 +197,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       exact hok.1.1.2
     have hrt := RunB.walk h hS8 hA hrs (runB_start h) hm (by decide) hw
     refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 19) (lim := dirtyB)
-      (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok
+      (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok
       (fresh2_none (by decide)) (fun q hq => by simp [cZ] at hq)
       (aligned_at (B := cZ) (g' := gOf ((22, .lit 8) :: σ0) _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩))
     · rcases ha with ha | ha
@@ -207,7 +207,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
           · exact ha)
       · exact ha.elim
     · refine ⟨⟨hm.df.trans h.1, rfl, rfl, rfl, fun j h1 h2 => ?_, hb⟩, σs, hrt, .inl ⟨hn0, rfl⟩⟩
-      show (sv ((22, .lit 8) :: σ0) j).eval (c0.envAt k (startG (tb + dtpoff) m0) m0) = _
+      show (sv ((22, .lit 8) :: σ0) j).eval (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m0) m0) = _
       simp only [sv, List.lookup_cons, show (j == 22) = false by simp; omega]
   · -- `malloc`'s call, to `cM`
     obtain ⟨hm, ⟨hz, hov, -⟩, hpc, hret⟩ := hl
@@ -220,14 +220,14 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     have hrsp := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
     have hrb := RunB.walk h hS8 hA hrs (runB_start h) hm (by decide) hw
     have hrt := hrb.1
-    have hrdi : (reg st1.data .rdi).toNat = 8 * (nS.eval (c0.envAt k (startG (tb + dtpoff) m0) m0)).toNat := by
+    have hrdi : (reg st1.data .rdi).toNat = 8 * (nS.eval (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m0) m0)).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]
       exact size_eq hb
     have hpre : RtPre rt Sr σs st1.data :=
       Fragment.callee_rtPre hRt hSr hrsp hk1 hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h
     refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
       (cp := []) (Rc := fun q => σs.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
-      (H' := fun _ _ => False) (P' := PM rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0)
+      (H' := fun _ _ => False) (P' := PM rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm ⟨hpc, hret⟩ (hmal σs) ⟨hpre, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => .inl ⟨_, h⟩
     obtain ⟨⟨σ', hpost, hres⟩, hdf2⟩ := hq
@@ -255,14 +255,14 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
           (Nat.mul_pos (by decide) hnp)
 
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
-theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cM
-      (PM rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st) :
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cM
+      (PM rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cZ
-        (PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st2) ∨ AtStop st2) st := by
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cZ
+        (PZ rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
   have hrs : cM.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨hB, σ, hrb, hbuf⟩ := hA.p
   refine At2.walk (cuts := cuts1) (jt := jt) hp hA wM ⟨trivial, trivial, trivial⟩ ?_
@@ -277,7 +277,7 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   have hrb1 := RunB.walk h hS8 hA hrs hrb hm (by decide) hw
   have hg : gOf [] (cM.envAt k g st.data) = g := rfl
   refine .done _ (.inl ⟨_, At2.next (B := cZ) (σ := []) (p := 19) (lim := [])
-    (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok
+    (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok
     (fresh2_none (by decide)) (fun q hq => by simp [cZ] at hq)
     (aligned_at (B := cZ) (g' := gOf [] _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩)
   · rcases ha with ha | ha
@@ -296,16 +296,15 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     · exact hf.keep hf.1 (hm.kept_ro hA.wf)
 
 /-- **`__tls_get_addr`'s call to `cT`**: from `cZ`, `wZ` calls it through its procedure linkage table entry with
-`IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndex = tlsIndex`, whose module offset at `tlsIndex + 8` is `0`), so it
-returns the thread's block `tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`addrOf inTaskDtpoff = dtpoff`) above it. -/
-theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+`IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndexLabel`, whose module offset at `addrOf inTaskTlsIndexLabel + 8` is `0`), so it returns the thread's block
+`tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`dtpoff`) above it. -/
+theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hti : addrOf inTaskTlsIndex = tlsIndex) (hdt : addrOf inTaskDtpoff = dtpoff)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cZ
-      (PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0)
-      (fun _ _ => False) cT (PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2) st := by
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cZ
+      (PZ rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
+      (fun _ _ => False) cT (PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
   have hS8 : 8 ≤ S := by omega
   have hrs : cZ.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨hB, σ, hrb, hbuf⟩ := hA.p
@@ -318,25 +317,25 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   have hrsp := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
   have hrb1 := RunB.walk h hS8 hA hrs hrb hm (by decide) hw
   have hrt := hrb1.1
-  have hrdi : reg st1.data .rdi = tlsIndex := by
-    rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi, ← hti]
+  have hrdi : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := by
+    rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]
     rfl
   -- the `tls_index`: data memory, not wrapping, its module offset `0`
-  have hr : (tlsIndex, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
+  have hr : (addrOf inTaskTlsIndexLabel, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
-      ((ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex]) ++
+      ((ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
         buildRod) :=
     List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-  have hnw : NoWrap tlsIndex 16 := (h.regions.1 _ hr).1.1
-  have hmap : Mapped st1.data.dmem tlsIndex 16 := fun i hi => hk1 _ (h.2.2.2.2.2.2.1 i hi)
-  have h8 : wordOf st1.data.dmem (tlsIndex + 8#64) 8 = 0 := by
-    have hw0 : ProverAsm.Runtime.WordAt m0.dmem (tlsIndex + 8#64) 8 0 := h.2.2.2.2.2.2.2.1
+  have hnw : NoWrap (addrOf inTaskTlsIndexLabel) 16 := (h.regions.1 _ hr).1.1
+  have hmap : Mapped st1.data.dmem (addrOf inTaskTlsIndexLabel) 16 := fun i hi => hk1 _ (h.2.2.2.2.2.2.1 i hi)
+  have h8 : wordOf st1.data.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 = 0 := by
+    have hw0 : ProverAsm.Runtime.WordAt m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := h.2.2.2.2.2.2.2.1
     exact (hw0.of_agree fun i hi => hrb1.2.2 _ (.inr (.inl (inR2 _ (by omega)))) (hw0.1 i hi)).2
   have hpre : RtPre rt Sr σ st1.data :=
     Fragment.callee_rtPre h.rtPre hSr hrsp hk1 hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1
   refine (At2.call (B := cT) (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
-    (H' := fun _ _ => False) (P' := PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0)
+    (H' := fun _ _ => False) (P' := PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0)
     hA hm ⟨hpc, hret⟩ (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
       ⟨hpre, by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw, hm.df.trans hB.1⟩ rfl hok
       fun st2 hq => ?_).mono fun _ h => ⟨_, h⟩
@@ -358,10 +357,10 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   · -- `IN_TASK` at `tb + @DTPOFF`, region 4's base
     simp only [cT, List.mem_singleton] at hq
     subst hq
-    show gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data 23 + (Kraken.Labels.label! inTaskDtpoff).toBitVec =
+    show gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data 23 + (Kraken.Labels.label! inTaskDtpoffLabel).toBitVec =
       gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data 56 + BitVec.ofInt 64 0
     rw [h23, hgC 56 (by decide), hB.2.2.2.1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    exact congrArg (tb + ·) hdt
+    rfl
   · rcases ha with ha | ha
     · exact covered_all (gC_gok [] [(.rax, 23)] [] _ st2.data) hcov (by rwa [List.append_nil] at ha)
     · exact ha.elim

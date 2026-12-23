@@ -42,7 +42,7 @@ at the start, so the frame's slots that the code moves with an aligned move are 
 S1's cuts: `c0` the start (118); `cM` after `malloc` (187); `cZ` the buffer's join (`.LBB325_26`, 193); `cT`
 after `__tls_get_addr` (209), where D1 begins. S1's regions: 1 the execution's 296 bytes (ghost 18, the frame word
 `192(%rsp)`); 2 the steps' `Blocks` (ghost 19, RBX); 3 `malloc`'s GOT slot (ghost 20); 4 `IN_TASK`'s byte (ghost
-56, `tb + dtpoff`, written by D1); 5 to 8 the GOT slots of `free`, `syscall`, `memset`, `memcpy` (ghosts 57, 58, 59,
+56, `tb + addrOf inTaskDtpoffLabel`, written by D1); 5 to 8 the GOT slots of `free`, `syscall`, `memset`, `memcpy` (ghosts 57, 58, 59,
 70); 9 to 17 the read-only data at their labels that later segments read (`labR`): `TOPOLOGY` (80), `POOL` (81),
 `GLOBAL_PANIC_COUNT` (82), `GLOBAL_COLUMN_BASES` (76), the five `dyn Table` vtables (71 to 75). Ghosts from 21: the
 program's length (21, the frame word `112(%rsp)`, `proveBuildLoc.liveIn`), the buffer (22, `malloc`'s block or the
@@ -284,14 +284,6 @@ def wJ : List Write :=
   [⟨0, 104, 8, .ptr 0 1352⟩, ⟨0, 328, 8, .ptr 0 2200⟩, ⟨0, 1352, 8, .var 22⟩, ⟨0, 1360, 8, .lit 4096⟩,
     ⟨0, 1368, 8, .var 26⟩, ⟨0, 1720, 8, .ptr 0 199⟩, ⟨0, 2200, 8, .ptr 0 1720⟩, ⟨0, 2208, 8, .ptr 0 1352⟩]
 
-/-- `IN_TASK`'s `tls_index` (`…@TLSLD`), `__tls_get_addr`'s argument. -/
-def inTaskTlsIndex : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
-/-- `IN_TASK`'s offset in its module's block of thread-local storage (`…@DTPOFF`). -/
-def inTaskDtpoff : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
-
 /-- **After `__tls_get_addr`** (209), where `g_powers`' dispatch (D1) begins: RAX the thread's block of
 thread-local storage (ghost 23), `IN_TASK` (region 4) at its `@DTPOFF`, R13 the buffer. -/
 def cT : Cut2 where
@@ -300,7 +292,7 @@ def cT : Cut2 where
   regs := saved1 ++ [(.rax, .var 23), (.r13, .var 22)]
   words := inW ++ w1 ++ wJ
   bounds := frameAligned
-  aliases := [(.bin .add .W64 (.var 23) (.label inTaskDtpoff), 4, 0)]
+  aliases := [(.bin .add .W64 (.var 23) (.label ProverAsm.Runtime.inTaskDtpoffLabel), 4, 0)]
   dirty := dirtyB
   labels := labs1
   ro := ro1

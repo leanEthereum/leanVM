@@ -234,9 +234,9 @@ vtables of the jobs it and its callees publish (`gkrVtables`, `fillEqVtables`); 
 thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. When the push and
 pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
-def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
     (∀ b ∈ a.taken, b ∈ σ.live) ∧ a.D = LeanVM.log2Ceil (a.leaves 0).values.length ∧
@@ -262,9 +262,9 @@ def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 
 /-- **`prove_products_with`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
-def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (dtpoff : BitVec 64) : Prop :=
+def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveProductsLabel)
-    (ProductsPre rt S σ T pool wp cell dtpoff sc a) (ProductsPost rt S σ T pool wp sc a)
+    (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp sc a)
 
 /-! ## `gkr::products_into` -/
 
@@ -329,9 +329,9 @@ its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState
 `fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
 runtime's or the pool's (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the
 runtime's. -/
-def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
       (a.ts.getD i default)) ∧
@@ -366,9 +366,9 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
 
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage
 at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
-def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (dtpoff : BitVec 64) : Prop :=
+def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! tableProveLabel)
-    (TablePre rt S σ T pool wp cell dtpoff sc a) (TablePost rt S σ T pool wp sc a)
+    (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp sc a)
 
 /-! ## The theorems -/
 
@@ -381,19 +381,17 @@ structure Frames where
   productsInto : Nat
   /-- The offset of the dispatcher's `SCRATCH` in its block of thread-local storage (`@DTPOFF`). -/
   scratchOff : Nat
-  /-- `IN_TASK@DTPOFF`, the byte's offset in the thread's block. -/
-  dtpoff : BitVec 64
 
 /-- **The x86-64 contracts of the bus's GKR and table sumcheck**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
-`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + dtpoff`). -/
+`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`). -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `prove_products_with` runs the batched GKR on the three trees. -/
   products : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    ProductsSpec rt F.products cell tb F.scratchOff F.dtpoff
+    ProductsSpec rt F.products cell tb F.scratchOff
   /-- `table_sumcheck::prove` runs the table sumcheck and returns the tables' claims. -/
   table : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    TableSpec rt F.table cell tb F.scratchOff F.dtpoff
+    TableSpec rt F.table cell tb F.scratchOff
   /-- `products_into` forms the products of a level's four-tuples. -/
   productsInto : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → ProductsIntoSpec F.productsInto
 

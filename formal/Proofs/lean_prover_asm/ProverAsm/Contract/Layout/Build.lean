@@ -40,8 +40,8 @@ every column with a window: `Model.Witness.Tables.Check`). The execution's memor
   directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec` (proved: `linear_spec`, `cody/prover-fv/b-kwlinear` `980e4e320a`), from which
   `run_jobSpec` proves the trampoline of `write_committed`'s `run` dispatch at directive `1933` and its serial call at
   `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here: no
-  branch states it). The runtime's (`Contracts`) are the end theorem's. The other callees' contracts, and `BuildSpec`,
-  which takes them all, are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
+  branch states it). The other callees' contracts, and `BuildSpec`, which takes them all and the runtime's
+  (`Contracts`), are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
   called: the pool is set up between two dispatches (`PoolReady`), its locks free.
 -/
 
@@ -362,7 +362,8 @@ def buildVtables : List (Label × Nat) :=
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
 writes: the execution's 296 bytes, the steps' `Blocks`, the vtables (`buildVtables`) and the `tls_index`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
-thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at `tb + dtpoff` clear; the
+thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its `IN_TASK` at
+`tb + addrOf inTaskDtpoffLabel` clear; the
 live-ins; the arguments, determined by the bytes `inputs` (the same in any memory that agrees on them), which are
 none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, which the fragment copies out of the
 frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
@@ -382,29 +383,29 @@ the counter none of the runtime's or the pool's (`RodataSafe`, the vtables and t
 for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.rs`), as `layout_of`'s
 (`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
-    (pool wp cell tb tlsIndex dtpoff : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
     keccakPaddingTables
-  let vt := vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex]
+  let vt := vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   let ro := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
   let rod := tableRegions ts ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
-  let rs := buildReads loc m ++ [(tb + dtpoff, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
+  let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + dtpoff, 1)] ++ buildReads loc m ++
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
       vt) m ∧
-    RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧ loc.liveIn m ∧
-    Mapped m.dmem tlsIndex 16 ∧ ProverAsm.Runtime.WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
-    ProverAsm.Runtime.WordAt m.dmem (tb + dtpoff) 1 0 ∧
+    RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     a.At loc m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) ∧
     (∀ p, a.inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
       (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
-      ¬ InRange (tb + dtpoff) 1 p) ∧
+      ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p) ∧
     (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S rs ∧
     RegionsApart [(rspOf m, loc.frameBytes)] rs ∧
     ScratchPre T sc rs ∧
@@ -444,12 +445,12 @@ memory changed only where code that dispatches may write, in `IN_TASK`, in the f
 and in `TABLES`; the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
 live, and the trace's 224 bytes and its blocks pairwise apart, off the stack, none of the runtime's (`Regions`),
 for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
-def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
+def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    (∃ lines', DispatchRt rt σ σ' pool wp cell dtpoff T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
-    ProverAsm.Runtime.WordAt m'.dmem (tb + dtpoff) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
+    ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧

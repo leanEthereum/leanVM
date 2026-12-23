@@ -32,19 +32,19 @@ open ProverAsm.Statement.Build.X64
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The runtime along the fragment at its start.** -/
-theorem rtK_start (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) :
+theorem rtK_start (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     RtK rt σ0 T sc m0 σ0 m0 :=
   ⟨h.rtPre.2.1, h.rtPre.2.2.1, h.rtPre.2.2.2.2.1, fun _ h => .inl h, fun _ hb _ => hb⟩
 
 /-- **The start's regions are off a callee's footprint**: none of the runtime's at a state `σ` that owns only what
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
 `Sr + 8 ≤ S`). -/
-theorem b_callee (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem b_callee (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} (hσ : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) {d : MachineData}
-    (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
+    (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) p) :
     ¬ σ.own p ∧ ¬ scratch d Sr p := by
   obtain ⟨hno, hsome, hbel⟩ := b_off h (by omega) hp
   refine ⟨fun ho => ?_, fun hs => hbel (Fragment.callee_scratch h.rtPre.1 hSr hd hs).1⟩
@@ -58,13 +58,13 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **The frame's aligned slots at the cut `B` after an edge** from a cut of the fragment, `B`'s region 0 the frame
 and its facts `frameAligned`, the ghost 17 kept. -/
-theorem aligned_at (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem aligned_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H A P g st) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896)) (hb : B.bounds = frameAligned)
     {g' : Nat → BitVec 64} (h17 : g' 17 = g 17) (d : MachineData) :
     ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
@@ -82,7 +82,7 @@ theorem writes_of_callOk2 {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {
   exact h.1.1.1.1.2
 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
-theorem RtK.walkB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RtK.walkB (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
     (hrt : RtK rt σ0 T sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
@@ -98,15 +98,15 @@ theorem RtK.walkB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
 of the cut's regions one of the start's, the runtime at `σ` owning only what the start's owned or what was not
 data memory then, its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the fragment's outer
 memory. -/
-theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hA : At2 k m0 8 (OutB S σ0 pool wp T sc (tb + dtpoff) m0) H A P g st)
+theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (hA : At2 k m0 8 (OutB S σ0 pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) H A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-      InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i))
+      InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i))
     (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = Fragment.fragBase m0)
     {σ σ' : RtState} (hσ : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) {G : BitVec 64 → Prop}
     {clim : List (Nat × Nat × Nat)} (hG : ∀ p, G p → InLim (A.envAt k g st.data) clim p) {d2 : MachineData}
     (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) (OutB S σ0 pool wp T sc (tb + dtpoff) m0) m0 B g' p clim
+    CallEff (A.envAt k g st.data) (OutB S σ0 pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) m0 B g' p clim
       (fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 := by
   have hS8 : 8 ≤ S := by omega
   exact CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
@@ -147,15 +147,15 @@ theorem lab_mem {it : BitVec 64} {m : MachineData} {q : Label × Nat × Nat} (hq
 17 to 20 and 56 and R12's, `labR`'s at their labels), the first 19 of a cut's, is one of the start's. -/
 theorem s1_regionOf (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hrs : A.rs = rs1 ++ rest)
     (hl : A.labels = labs1)
-    (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff) {r : Nat}
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧ g 56 = tb + addrOf inTaskDtpoffLabel) {r : Nat}
     (hr19 : r < 19) {b : BitVec 64} {n : Nat}
     (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i) := by
+    InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) := by
   have hnw := hA.wf.noWrap r b n hr
   have hb := ProverAsm.Commit.X64.Keep.base_of_get hr
   have hr' := hr
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
-  have key : (b, n) ∈ buildRegions (tb + dtpoff) m0 := by
+  have key : (b, n) ∈ buildRegions (tb + addrOf inTaskDtpoffLabel) m0 := by
     match r, hr' with
     | 0, hr' =>
       cases hr'
@@ -243,10 +243,10 @@ theorem s1_regionOf (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} 
 
 /-- **A byte of S1's cuts' regions** is one of the start's. -/
 theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.labels = labs1)
-    (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff) {r : Nat}
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧ g 56 = tb + addrOf inTaskDtpoffLabel) {r : Nat}
     {b : BitVec 64} {n : Nat}
     (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i) := by
+    InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) := by
   have hr19 : r < 19 := by
     have := (List.getElem?_eq_some_iff.mp hr).1
     rwa [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions, List.length_map, hrs] at this

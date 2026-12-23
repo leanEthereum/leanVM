@@ -13,14 +13,15 @@ One memory `dmB` and two entry states on which all the hypotheses on the entry s
 (`Contract.Layout.BuildPre`, at `prove_execution`'s `proveBuildLoc`) and of `block_lanes_into`
 (`Contract.Layout.BlockLanesIntoPre`) hold at once, so none of them is vacuous:
 
-- `build_pre`: `8` bytes of stack; a program of one instruction (`XOR 0 0 0`), a memory of one cell with no page,
-  every table of the trace empty, one bytecode count, no `KECCAK` step, and a layout with no block, no placement
-  and every height `0`; the pool one started thread, its scratch's block of thread-local storage at `0x37000`
+- `build_pre`: `136` bytes of stack (`drainFrame + 8`, `BuildSpec`'s `Sj + drainFrame + 8 ≤ S` at `Sj = 0`); a
+  program of one instruction (`XOR 0 0 0`), a memory of one cell with no page, every table of the trace empty, one
+  bytecode count, no `KECCAK` step, and a layout with no block, no placement and every height `0`; the pool one started thread, its scratch's block of thread-local storage at `0x37000`
   (`IN_TASK` at its `0x2000`, the `tls_index` at `0x38000`);
-- `blockLanesInto_pre`: no stack (`BuildSpec`'s `Sb + 8 ≤ S` at `S = 8`), depth `12`, the slot `None`.
+- `blockLanesInto_pre`: no stack (`BuildSpec`'s `Sb + 8 ≤ S` at `S = 136`), depth `12`, the slot `None`.
 
 The labels (`labelsB`) put the runtime's GOT slots at the 13 words from `0` (each holding `0`, every function's
-label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `g_pow`'s `TABLES` (not built)
+label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `IN_TASK`'s `tls_index` at
+`0x38000` and its `@DTPOFF` `0x2000`, `g_pow`'s `TABLES` (not built)
 at `0x7000`, the read-only tables from `0x80000` (`0x100` apart) and the fills' and paddings' from `0xA0000`
 (`0x1800` apart, `tabAddr`), the round constants at `0x82800`, `g_powers`' constant at `0x82A00`, the jobs' vtables
 from `0x90000`, the tables' from `0x91000` and the fills' jobs' from `0x92000`, `0x40` apart, the `TABLES`
@@ -191,6 +192,8 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l = ProverAsm.Statement.TranscriptTier.panicCountLabel then 0x1000
     else if l = topologyLabel then 0x2000
     else if l = poolLabel then 0x3000
+    else if l = inTaskTlsIndexLabel then 0x38000
+    else if l = inTaskDtpoffLabel then 0x2000
     else if l = ProverAsm.Statement.Keccak.rcLabel then 0x82800
     else if l = gPowersConst then 0x82A00
     else if l = gPowTablesLabel then 0x7000
@@ -215,6 +218,8 @@ theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.to
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide +kernel
 theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide +kernel
+theorem addr_tls : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
+theorem addr_dtp : addrOf inTaskDtpoffLabel = (0x2000 : BitVec 64) := by decide +kernel
 theorem addr_gpc : addrOf globalPanicCountLabel = (0x1000 : BitVec 64) := by decide +kernel
 theorem addr_panic : ProverAsm.Statement.TranscriptTier.panicCountAddr = (0x1000 : BitVec 64) := by decide +kernel
 theorem addr_rc : ProverAsm.Statement.TranscriptTier.rcAddr = (0x82800 : BitVec 64) := by decide +kernel
@@ -303,7 +308,7 @@ def baseEnts : List Ent := [
   -- `keccak_f`'s round constants, `g_powers`' constant.
   (0x82800, 192, rcW), (0x82A00, 16, nibbleReduceBytes),
   -- The stack below the frame, the frame (its layout at `2432`).
-  (rsp - 8#64, 8, z 8), (rsp, 2432, fr1Ws.flatMap w), (rsp + 2432#64, 208, layWs.flatMap w),
+  (rsp - 136#64, 136, z 136), (rsp, 2432, fr1Ws.flatMap w), (rsp + 2432#64, 208, layWs.flatMap w),
   (rsp + 2640#64, 248, z 248),
   -- The program and its instruction, the execution, the bytecode counts, the steps.
   (pg, 24, pgWs.flatMap w), (ins, 48, z 48), (ex, 296, execWs.flatMap w), (bc, 8, z 8), (bk, 24, bkWs.flatMap w),
@@ -355,7 +360,7 @@ theorem h_tls : HoldsAt dmB 0x38000 (z 16) := holdB 15 (by decide)
 theorem h_intask : HoldsAt dmB (0x37000 + 0x2000) [0] := holdB 16 (by decide)
 theorem h_rc : HoldsAt dmB 0x82800 rcW := holdB 17 (by decide)
 theorem h_gp : HoldsAt dmB 0x82A00 nibbleReduceBytes := holdB 18 (by decide)
-theorem h_st : HoldsAt dmB (rsp - 8#64) (z 8) := holdB 19 (by decide)
+theorem h_st : HoldsAt dmB (rsp - 136#64) (z 136) := holdB 19 (by decide)
 theorem h_fr1 : HoldsAt dmB rsp (fr1Ws.flatMap w) := holdB 20 (by decide)
 theorem h_lay : HoldsAt dmB (rsp + 2432#64) (layWs.flatMap w) := holdB 21 (by decide)
 theorem h_fr2 : HoldsAt dmB (rsp + 2640#64) (z 248) := holdB 22 (by decide)
@@ -466,11 +471,11 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 0x2000 scr dmB := by
+theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
-    ⟨0, mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-    tlsScratchB⟩
+    ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
+      Nat.one_pos⟩, tlsScratchB⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -683,6 +688,8 @@ def sB : MachineData :=
 
 theorem rsp8 : (rspOf sB - BitVec.ofNat 64 8).toNat = 0xFFFF8 := by decide
 
+theorem rspS : (rspOf sB - BitVec.ofNat 64 136).toNat = 0xFFF78 := by decide
+
 theorem exec_sB : proveBuildLoc.exec sB = ex := by
   show BitVec.ofNat 64 (wordOf dmB (off rsp 192) 8) = ex
   rw [wordOf_ws (b := off rsp 192) h_fr1 24 ex.toNat (by decide) (by decide) (by decide) (by decide)]
@@ -793,14 +800,14 @@ theorem inputs_bound {p : BitVec 64} (hp : argsB.inputs p) :
 
 /-- The inputs are none of the runtime's, the stack's, the frame's but the layout's, the pool's, the scratch's,
 the GOT's, the read-only data's or `IN_TASK`'s. -/
-theorem inputsB : ∀ p, argsB.inputs p → ¬ σB.own p ∧ ¬ scratchRet sB 8 p ∧
+theorem inputsB : ∀ p, argsB.inputs p → ¬ σB.own p ∧ ¬ scratchRet sB 136 p ∧
     (InRange (rspOf sB) 2888 p → InRange (proveBuildLoc.layout sB) 208 p) ∧
     ¬ PoolMem 0x4000 0x5000 1 dmB p ∧ ¬ InRegions (scr.regions 1) p ∧ GotApart p 1 ∧ ¬ InRegions roB p ∧
     ¬ InRange (0x37000 + 0x2000) 1 p := by
   intro p hp
   have hb := inputs_bound hp
   have := p.isLt
-  refine ⟨fun h ↦ h, notIn rsp8 (by decide) (by omega), fun hf ↦ ?_, notPoolB (by omega), notScB (by omega),
+  refine ⟨fun h ↦ h, notIn rspS (by decide) (by omega), fun hf ↦ ?_, notPoolB (by omega), notScB (by omega),
     gotApart_at gotAddr_B (by omega) (by decide) (Or.inl (by omega)), notRoB (by omega),
     notIn (by decide : (0x37000 + 0x2000 : BitVec 64).toNat = 0x39000) (by decide) (by omega)⟩
   rcases hb with hb | hb
@@ -823,7 +830,7 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
   rw [ht, buildReads, exec_sB, blocks_sB, program_sB, vt_B]
   decide
 
-theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
+theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 136 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
       buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000])) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
@@ -837,11 +844,11 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
 
-theorem stackB : StackOk sB 8 := by
+theorem stackB : StackOk sB 136 := by
   refine ⟨by decide, by decide, ?_⟩
-  show Mapped dmB (rsp - 8#64) (8 + 8)
-  refine mapped_append (mapped_of h_st 8 (by decide)) ?_
-  rw [show rsp - 8#64 + BitVec.ofNat 64 8 = rsp by decide]
+  show Mapped dmB (rsp - 136#64) (136 + 8)
+  refine mapped_append (mapped_of h_st 136 (by decide)) ?_
+  rw [show rsp - 136#64 + BitVec.ofNat 64 136 = rsp by decide]
   exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
 
 theorem liveInB : proveBuildLoc.liveIn sB := by
@@ -849,7 +856,7 @@ theorem liveInB : proveBuildLoc.liveIn sB := by
   rw [wordOf_ws (b := off rsp 112) h_fr1 14 1 (by decide) (by decide) (by decide) (by decide),
     wordOf_ws (b := off pg 16) h_pg 2 1 (by decide) (by decide) (by decide) (by decide)]
 
-theorem panicB : PanicFree 8 (scr.regions 1) sB := by
+theorem panicB : PanicFree 136 (scr.regions 1) sB := by
   rw [PanicFree, addr_panic]
   refine ⟨by unfold OffStack NoWrap Apart; decide, fun p ⟨r, hr, hin⟩ ↦ ?_⟩
   obtain rfl := List.mem_singleton.1 hr
@@ -901,8 +908,8 @@ def rsB : List (BitVec 64 × Nat) :=
     (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
       ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]))
 
-theorem regions_rsB : Regions σB sB 8 rsB :=
-  regionsB sB 8 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+theorem regions_rsB : Regions σB sB 136 rsB :=
+  regionsB sB 136 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem frameApart_rsB : RegionsApart [(rspOf sB, proveBuildLoc.frameBytes)] rsB :=
   regionsApart_of _ _ (by decide +kernel)
@@ -913,12 +920,12 @@ theorem gptApart_rsB :
     RegionsApart [(0x7000, 56)] ((rspOf sB, proveBuildLoc.frameBytes) :: rsB) :=
   regionsApart_of _ _ (by decide +kernel)
 
-/-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `8` bytes of stack, on one
+/-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
-    BuildPre rt 8 σB 1 0x4000 0x5000 0x6000 0x37000 0x38000 0x2000 scr proveBuildLoc argsB sB := by
+    BuildPre rt 136 σB 1 0x4000 0x5000 0x6000 0x37000 scr proveBuildLoc argsB sB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  refine ⟨rfl, by decide, frameB, rtPreB sB 8 rfl stackB (gotOffStackB sB 8 (by decide) (by decide)), poolReadyB,
+  refine ⟨rfl, by decide, frameB, rtPreB sB 136 rfl stackB (gotOffStackB sB 136 (by decide) (by decide)), poolReadyB,
     liveInB, mapped_of h_tls 16 (by decide), wordAt_z h_tls 8 8 (by decide) rfl, wordAt1 h_intask,
     at_of dmB h_pg h_ins h_ex h_bc h_bk h_lay h_pl,
     fun d hd ↦ at_of d (agreeB hd h_pg 24 (by rw [length_ws]; rfl) (by decide))
@@ -928,7 +935,7 @@ theorem build_pre :
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide))
       (agreeB hd h_pl 5040 (by rw [length_ws]; rfl) (by decide)),
-    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
+    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 136 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
     by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl⟩
   all_goals rw [traceBlocksB]
@@ -937,7 +944,6 @@ theorem build_pre :
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
   all_goals try rw [program_sB]
-  all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
   · exact regions_rsB
   · exact frameApart_rsB
