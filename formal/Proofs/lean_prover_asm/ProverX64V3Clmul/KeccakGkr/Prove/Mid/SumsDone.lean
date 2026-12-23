@@ -240,6 +240,7 @@ theorem done_word (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 
       show some (Sym.byteOf (BinOp.apply .shr .W64 (nS.eval _) _) i) =
         some (Sym.byteOf (BinOp.apply .shr .W64 ((Sym.var 83).eval _) _) i)
       rw [hnS, h83]
+      rfl
 
 end
 
