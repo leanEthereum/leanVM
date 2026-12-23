@@ -80,13 +80,14 @@ theorem At2.and_fact [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitV
     At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st :=
   ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p, hq⟩
 
-/-- **`Unm` leaves a frame** when the bytes the entry did not map are still unmapped. -/
-theorem SameOutside.drop_unm {m0 d : MachineData} {R : BitVec 64 → Prop}
-    (hs : SameOutside m0.dmem d.dmem fun a => R a ∨ Unm m0 a) (h : NoNew m0 d) :
-    SameOutside m0.dmem d.dmem R := fun a ha => by
+/-- **`Unm` leaves a frame** when the bytes the entry did not map are still unmapped: a frame `R`
+within `R'` but for `Unm` is a frame `R'`. -/
+theorem SameOutside.drop_unm {m0 d : MachineData} {R R' : BitVec 64 → Prop}
+    (hs : SameOutside m0.dmem d.dmem R) (hR : ∀ a, R a → R' a ∨ Unm m0 a) (h : NoNew m0 d) :
+    SameOutside m0.dmem d.dmem R' := fun a ha => by
   by_cases hu : Unm m0 a
   · rw [h a hu, Option.isNone_iff_eq_none.mp hu]
-  · exact hs a fun h' => h'.elim ha hu
+  · exact hs a fun h' => (hR a h').elim ha hu
 
 end
 

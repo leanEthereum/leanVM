@@ -187,8 +187,8 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 
 /-! ## The labels, the runtime, the sponge -/
 
-/-- The labels' addresses: `TOPOLOGY`, `POOL`, `FROBENIUS` at `0x81000`, and the other read-only tables from
-`0x80000`. -/
+/-- The labels' addresses: `TOPOLOGY`, `POOL`, `FROBENIUS` at `0x81000`, the other read-only tables from
+`0x80000`, and the vtable of `absorb`'s `OnceLock` closure at `0x91000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (frobeniusLabel, 0x81000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
@@ -202,7 +202,7 @@ def commitLabelTab : List (Label × Int64) :=
     (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0),
     (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802E0), (".LCPI758_0", 0x80300), (".LCPI758_1", 0x80320),
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
-    (ProverAsm.Statement.Keccak.rcLabel, 0x82800)]
+    (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000)]
 
 /-- The vtables the entry points read. -/
 def vtC : List (Label × Label) :=
@@ -374,7 +374,9 @@ def ents : List Ent := [
   -- `FROBENIUS`.
   (0x81000, 6144, frobW),
   -- `keccak_f`'s round constants.
-  (0x82800, 192, rcW)] ++
+  (0x82800, 192, rcW),
+  -- The `call_mut` slot of the vtable `OnceLock::initialize` hands to `Once::call`.
+  (claimOnceSlot.1, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)] ++
   -- The vtables' `call` slots.
   vtEnts 0x90000 vtC
 
@@ -401,7 +403,8 @@ def lay : List (BitVec 64 × Nat) := [
   (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
   (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
-  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192)] ++ vtLay 0x90000 vtC.length
+  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192), claimOnceSlot] ++
+  vtLay 0x90000 vtC.length
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
   rw [ents, List.map_append, vtEnts_lay]
@@ -506,6 +509,12 @@ theorem vtablesAt_rows : VtablesAt dm rowsVtables := vtablesAt_sub vtablesAt_vtC
 theorem vtablesAt_commit : VtablesAt dm (commitVtables ++ transformVtables) :=
   vtablesAt_sub vtablesAt_vtC fun _ h ↦ by
     simp only [vtC, List.mem_append] at h ⊢; tauto
+
+/-- The `call_mut` slot `absorb`'s `Once::call` calls through holds the closure. -/
+theorem claimOnceVtableAt_dm : ClaimOnceVtableAt dm :=
+  ⟨ProverAsm.Witness.TranscriptTier.wordAt8 (hold 107 (by decide) :
+      HoldsAt dm claimOnceSlot.1 (wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)),
+    by unfold NoWrap; decide +kernel⟩
 
 theorem vtablesAt_ood : VtablesAt dm (mleEvalVtables ++ fillEqVtables) :=
   vtablesAt_sub vtablesAt_vtC fun _ h ↦ by
@@ -835,7 +844,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 
 /-- **`transform`'s preconditions hold, with a sink.** -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
     vtablesAt_transform, nttEv,
@@ -854,12 +863,32 @@ theorem transform_pre :
       noWrap_of (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
+    fun _ _ _ ↦ rfl, ⟨fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   · rw [aTr_regions]; exact regionsApart_of _ _ (by decide)
+
+/-- **The sink's job clauses at a claim** (`SinkSpec`'s stack, `J` and `H` clauses): the pool's trampoline has
+them from its own contract, the stack off `J` from `ClaimPre`, `J` off the runtime from `OffRt`, the heap
+live from `JobHeap`. -/
+theorem sinkJob_clauses {S : Nat} {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {Ready : Claim → DataMem → Prop} {c : Claim} {m : MachineData} {σ' : RtState} {T : Nat}
+    {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
+    (hc : ClaimPre S job cell Inv J Ready c m) (ho : ∀ p, J p ∨ scratchRet m S p → OffRt σ' T tbs off lines p)
+    (hh : HeapPre S σ' T tbs off lines H m) :
+    (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ'.own p ∧ GotApart p 1) ∧ ∀ b ∈ H m.dmem, b ∈ σ'.live :=
+  ⟨hc.2.2.2.2.2.1, fun p hp ↦ ⟨(ho p (.inl hp)).1, (ho p (.inl hp)).2.1⟩, fun b hb ↦ (hh.1 b hb).1⟩
+
+/-- **The sink's rows clauses hold** for `transform`'s witness: the window's words, as the rows of a call. -/
+theorem sinkRows_clauses :
+    OffStack sTr 0 0x31000 16 ∧ (∀ i < 16, ¬ σ.own (off 0x31000 i)) ∧ GotApart 0x31000 16 ∧
+      ∀ i < 16, ¬ (fun _ ↦ False : BitVec 64 → Prop) (off 0x31000 i) := by
+  have h := regions_of sTr 0 [(0x31000, 16)] (by decide) (by simp) (by decide)
+  obtain ⟨h1, h2, h3⟩ := h.1 _ List.mem_cons_self
+  exact ⟨h1, h2, h3, fun _ _ h ↦ h⟩
 
 /-! ## `rows` -/
 
@@ -968,7 +997,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
       (by decide) (regionsApart_of _ _ (by decide)),
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
-      (tablesAt_of sC rfl _ _ (by decide)), vtablesAt_commit, rcAt_dm,
+      (tablesAt_of sC rfl _ _ (by decide)), vtablesAt_commit, claimOnceVtableAt_dm, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide)⟩

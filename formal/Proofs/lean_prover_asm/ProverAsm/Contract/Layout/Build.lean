@@ -64,13 +64,14 @@ def CellAt (d : DataMem) (a : BitVec 64) (c : ProverAsm.Model.Witness.Columns.Ce
   BytesAt d a c.word.toBytes ∧ U32At d (off a 24) c.count
 
 /-- `cpu::Memory` at `a`, 32 bytes: its pages, a `Vec<Box<[Cell; 2^16]>>`, at `0`, its buffer at `buf` holding the
-pages' addresses `pages`, and its length at `24`. None of its bytes wraps around: the struct's 32, the buffer's
-8-byte words (`movq (%r8,%rdi,8), %rdi`, assembly line 171131) and each page's `2^16` cells of 32 bytes (`movzwl
+pages' addresses `pages`, none of them null (a `Box`'s), and its length at `24`. None of its bytes wraps around: the
+struct's 32, the buffer's 8-byte words (`movq (%r8,%rdi,8), %rdi`, assembly line 171131) and each page's `2^16` cells of 32 bytes (`movzwl
 %si, %esi; shll $5, %esi`, lines 171138 and 171139, `DerefTable`'s fill). -/
 def CellsAt (d : DataMem) (a : BitVec 64) (mem : ProverAsm.Model.Witness.Columns.Memory) (pages : Nat → BitVec 64)
     (buf : BitVec 64) : Prop :=
   NoWrap a 32 ∧ UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧ NoWrap buf (8 * mem.pages.size) ∧
     ∀ p (h : p < mem.pages.size), mem.pages[p].size = 2 ^ 16 ∧ UsizeAt d (off buf (8 * p)) (pages p).toNat ∧
+      (pages p).toNat ≠ 0 ∧
       NoWrap (pages p) (32 * 2 ^ 16) ∧
       ∀ i < 2 ^ 16, CellAt d (off (pages p) (32 * i)) (mem.pages[p].getD i ProverAsm.Model.Witness.Columns.Cell.unwritten)
 

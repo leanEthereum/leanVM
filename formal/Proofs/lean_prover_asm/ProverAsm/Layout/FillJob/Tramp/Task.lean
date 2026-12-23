@@ -50,7 +50,7 @@ theorem eval_min32 {r : Nat} (hr : r < 2 ^ 64) :
 
 theorem wordAt_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : WordAt d a 8 n :=
   wordAt_of_digits (h.1.trans_eq (by decide)) fun i hi ↦ by
-    rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]
+    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
 theorem add_add_ofNat (a : BitVec 64) (i j : Nat) :

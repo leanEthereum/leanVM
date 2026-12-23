@@ -149,7 +149,7 @@ theorem cL_word {g : Nat → BitVec 64} {st st' : MachineState} {Out : BitVec 64
   have hb0 : (cL.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
     ProverAsm.Commit.X64.Keep.base0 hA rfl st.data
   have hu : UsizeAt st'.data.dmem (frameAt m0 o) (v.eval (cL.envAt k g st.data)).toNat := by
-    refine ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes fun i hi => ?_
+    refine ProverAsm.Bus.X64.usizeAt_of_bytes fun i hi => ?_
     have := hA.m.known _ hw i hi
     simp only at this
     rw [hb0, Fragment.fragBase_add m0 (by omega), show o + 8 + i - 8 = o + i by omega] at this
@@ -275,10 +275,10 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell 
       simpa using this
     have hrdi : reg st'.data .rdi = frameAt m0 2432 :=
       ProverAsm.Commit.X64.Keep.reg_frame hA rfl hm wL_rdi rfl
-    have htag := ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes
-      (ProverAsm.Bus.X64.Coarsen.word_at hm hr3 (off := 0) (by decide) hwt)
-    have hmuw := ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes
-      (ProverAsm.Bus.X64.Coarsen.word_at hm hr3 (off := 8) (by decide) hwm)
+    have htag := ProverAsm.Bus.X64.usizeAt_of_bytes
+      (ProverAsm.Bus.X64.word_at hm hr3 (off := 0) (by decide) hwt)
+    have hmuw := ProverAsm.Bus.X64.usizeAt_of_bytes
+      (ProverAsm.Bus.X64.word_at hm hr3 (off := 8) (by decide) hwm)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at htag
     rw [show (Sym.load 0 2536 8).eval env = env.load 0 2536 8 from rfl, hmu, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt hmul] at hmuw

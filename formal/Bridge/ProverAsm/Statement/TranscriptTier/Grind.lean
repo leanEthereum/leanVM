@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
+public import Bridge.ProverAsm.Statement.Commit.X64
 public import Spec.Prover.Run
 
 /-!
@@ -54,6 +55,7 @@ namespace ProverAsm.Statement.TranscriptTier
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Transcript ProverAsm.Statement.Keccak
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Prover
+open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre DispatchMem)
 
 /-! ## The search -/
 
@@ -160,8 +162,10 @@ def GrindClaimSpec [Host] : Prop :=
 
 /-- The job a window's dispatch publishes: the environment at `data`, the closure's vtable, `512`
 tasks, the closure's `call`. With `GrindInv` as `Inv`, `GrindJ` as `J`, and the effect that
-writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`; the claims synchronize
-through `best`'s atomic minimum, so the dispatch takes `DrainSpecLinearizable`. -/
+writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The claims write only
+`best`, by an atomic minimum, and read it by aligned 8-byte loads, so they race only on that word
+(`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): the dispatch takes
+`DrainSpecRaceFree`. -/
 def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
   ⟨data, addrOf grindVtableLabel, 512, Kraken.label! grindClaimSym⟩
 
@@ -184,45 +188,56 @@ def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex d
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
 reads too); no panics so far; the topology of `T` threads set
-up and, for `T ≥ 2`, the pool at `p` (workers at `wp`) between two dispatches; the closure's vtable
-holding its `call` slot; the `tls_index` at `tlsIndex` with offset `0` (local-dynamic); the
-thread's `IN_TASK` at `tb + dtpoff` clear and its `WORKER_ID` at `cell` data memory; that shared
-memory apart from the stack, the tables, the state and its blocks, and not the runtime's. -/
+up and, for `T ≥ 2`, the pool at `p` (workers at `wp`) between two dispatches; the `T` workers'
+scratches `sc` holding their lines (`TlsScratch`, which `drain` takes), apart from the stack, the
+tables, the state and its blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the
+`tls_index` at `tlsIndex` with offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff`
+clear and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory
+apart from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
-    (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
+    (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
   PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
     TablesAt m n firstNonceTables ∧
     sponge.ground = none ∧ NoPanics m.dmem ∧ TopologyAt T m.dmem ∧
     (T < 2 ∨ PoolAt p wp T m.dmem) ∧
+    TlsScratch σ T sc.tbs sc.off sc.lines m.dmem ∧
+    ScratchPre T sc (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) ∧
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
-    WordAt m.dmem (tb + dtpoff) 1 0 ∧ Mapped m.dmem cell 8 ∧
+    WordAt m.dmem (tb + dtpoff) 1 0 ∧ (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T) ∧
     (∀ i < 48, ¬ PoolMem p wp T m.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
-      ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) q ∧
-        ¬ σ.own q
+      ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
+        sc.regions T) q ∧ ¬ σ.own q
 
 /-- The nonce the specification's search finds on `sponge`, if one passes. -/
 def grindFound (sponge : Sponge) : Option E :=
   Id.run (findNonceM (m := Id) keccakF1600 Whir.queryGrindingBits sponge)
 
-/-- `grind`'s postcondition. Memory changes only in the state, the proof's old block, the pool and
-`IN_TASK` (`RtPost`); `IN_TASK` is clear and, for `T ≥ 2`, the pool between two dispatches again.
+/-- `grind`'s postcondition. Memory changes only in the state, the proof's old block, `IN_TASK` and
+where code that dispatches may write (`DispatchMem`: the stack, the runtime's memory, what was
+unmapped, the pool, the workers' scratches); the runtime holds at `σ'` (`RtAt`), the scratches hold
+some lines (`TlsScratch`), the runtime owns only what it owned, what was unmapped, the proof's old
+block and the scratches' old lines, and every live block but those is still live, the proof's
+block too; `IN_TASK` is clear and, for `T ≥ 2`, the pool between two dispatches again.
 If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
 `x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
 next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). What a next call
 needs again holds: the runtime owns neither the state, nor the pool, nor `IN_TASK`, and the stack
 is apart from the state and its blocks. -/
 def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : RtState)
-    (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
+    (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
-  ∃ σ' pv, RtPost rt n σ σ'
-      (fun q ↦ InRange ps psSize q ∨ InRegions (h.proof.block 1) q ∨ PoolMem p wp T m.dmem q ∨
-        InRange (tb + dtpoff) 1 q) m m' ∧
-    LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
+  ∃ σ' pv lines', RtAt rt σ' m'.dmem ∧ TlsScratch σ' T sc.tbs sc.off lines' m'.dmem ∧ Saved m m' ∧
+    SameOutside m.dmem m'.dmem (fun q ↦ DispatchMem n σ p wp T sc m q ∨ InRange ps psSize q ∨
+      InRegions (h.proof.block 1) q ∨ InRange (tb + dtpoff) 1 q) ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.proof.block 1) q ∨
+      InRegions (sc.blocks T) q) ∧
+    (∀ b ∈ σ.live, b ∉ h.proof.block 1 → b ∉ sc.blocks T → b ∈ σ'.live) ∧ (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧
+    Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧ m'.df = false ∧
     NotOwned σ' [(ps, psSize)] ∧
     (∀ q, PoolMem p wp T m'.dmem q ∨ InRange (tb + dtpoff) 1 q → ¬ σ'.own q) ∧
@@ -234,26 +249,27 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (
         ProverStateAt σ' m'.dmem ps (Id.run (absorbNonce (m := Id) keccakF1600 sponge x)).2
           (proof ++ x.toBytes) openings { h with proof := pv }))
 
-/-- **`grind`'s contract**, with the thread's block of thread-local storage at `tb`, its
-`WORKER_ID` at `cell`, and the local-dynamic access to `IN_TASK` through `tlsIndex` and
-`dtpoff`: it returns as `GrindPost`, or stops when the proof's growth fails. -/
-def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) : Prop :=
-  ∀ σ T p wp sponge proof openings h, SpecOrStop (Kraken.label! grindSym)
-    (GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sponge proof openings h)
-    (GrindPost rt S tb dtpoff σ T p wp sponge proof openings h)
+/-- **`grind`'s contract**, with the thread's block of thread-local storage at `tb` (worker `0`'s
+of the scratches `sc`), its `WORKER_ID` at `cell`, the workers' `SCRATCH` at its `@DTPOFF` `off`,
+and the local-dynamic access to `IN_TASK` through `tlsIndex` and `dtpoff`: it returns as
+`GrindPost`, or stops when the proof's growth fails. -/
+def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) :
+    Prop :=
+  ∀ σ T p wp (sc : Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
+    SpecOrStop (Kraken.label! grindSym)
+      (GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sc sponge proof openings h)
+      (GrindPost rt S tb dtpoff σ T p wp sc sponge proof openings h)
 
 /-! ## The callees -/
 
 /-- **The contracts `grind` calls**, with the thread's block at `tb` and its `WORKER_ID` at `cell`:
 `duplex`, `first_nonce`, the closure (whose stack fits the runtime's budget `S`),
-`__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` for linearizable jobs: the
-claims of a window synchronize through `best`'s atomic minimum, one step per task (load `best`,
-test the batch, `fetch_min`), each claim's local state a flag that it has stopped. The machine
-proofs of `grind` and the closure come when the union pin ingests their code. `off` is the workers' `SCRATCH`
-`@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
+`__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` (`DrainSpec`, as the
+runtime's `Contracts` state it; a window's job takes its race-free route, `grindJob`). `off` is the
+workers' `SCRATCH` `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
-    PltJmp "__tls_get_addr" ∧ FutexWakeSpec S ∧ DrainSpecLinearizable rt S cell off ∧ ReserveSpec rt S
+    PltJmp "__tls_get_addr" ∧ FutexWakeSpec S ∧ DrainSpec rt S cell off ∧ ReserveSpec rt S
 
 /-- The closure's code, on a host that `placed` holds of, meets its contract given `first_nonce`'s. -/
 def GrindClaimCorrect (placed : ∀ [Host], Prop) : Prop :=
@@ -264,7 +280,7 @@ and `dtpoff`, meets its contract given its callees' contracts (`GrindCallees`, w
 at any `@DTPOFF` `off`). -/
 def GrindCorrect (placed : ∀ [Host], Prop) (tlsIndex dtpoff : ∀ [Host], BitVec 64) : Prop :=
   ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat)
-    (_hCallees : GrindCallees rt S tb cell off), GrindSpec rt S tb cell tlsIndex dtpoff
+    (_hCallees : GrindCallees rt S tb cell off), GrindSpec rt S tb cell off tlsIndex dtpoff
 
 end ProverAsm.Statement.TranscriptTier
 

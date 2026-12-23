@@ -16,6 +16,8 @@ second loop's head.
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -49,8 +51,8 @@ theorem rv_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRv ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
-    (fun _ _ _ _ h => (not_inLim_nil h).elim) fun a ha => (not_inLim_nil ha).elim
+  have hv' := hv.frame hpre.base (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
+    fun a ha => (not_inLim_nil ha).elim
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv'
   have e32 : gOf σV (rv.envAt k g st.data) 32 = g 31 + BitVec.ofNat 64 (16 * (g 26).toNat) := by
     show BinOp.apply .add .W64 (g 31) (BinOp.apply .shl .W64 (g 26) (BitVec.ofNat 64 4)) = _
@@ -58,7 +60,7 @@ theorem rv_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
   have hslot := hnb.sub (o := 16 * (g 26).toNat) (n' := 16) (by omega) (by decide)
   rw [← e32] at hslot
   refine .done _ ⟨_, hA.next (B := t) hm hpc (σ := σV) (p := 2) (lim := []) (by decide +kernel)
-    (fresh_blk (B := t) (g' := gOf σV (rv.envAt k g st.data)) hpre hS hA rfl rfl rfl rfl rfl
+    (fresh_blk (B := t) (g' := gOf σV (rv.envAt k g st.data)) hpre.base hS hA rfl rfl rfl rfl rfl
       (by decide) (by decide) rfl hslot)
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
@@ -81,8 +83,8 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
       At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' ∧ jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, j, hj, hpos, hv, hlt, hout, h32⟩ := hA.p
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv
-  have hS0 := (stack_facts hpre).1
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have hS0 := (stack_facts hpre.base).1
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   have hb2 : (t.envAt k g st.data).regions[2]? = some (g 32, 16) := rfl
   have hnw := hnb.2.1
   unfold NoWrap at hnw
@@ -108,18 +110,13 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtAt rt σ0 m0 σ st'.data := hrt.frame hso hk (fun a ha => by
     rcases hw ha with ⟨h1, h2⟩ | ⟨i, hi, rfl⟩
-    · exact frame_not_own hpre hS hrt h1 (by omega)
-    · exact (hslot.2.2 i hi).2) fun l hl' i hi ha => by
+    · exact frame_not_own hpre.base hS hrt h1 (by omega)
+    · exact (hslot.2.2 i hi).2) fun l hl i hi ha => by
+    have hg := (got_mine hpre.base hl hi).1
     rcases hw ha with ⟨h1, h2⟩ | ⟨i', hi', he⟩
-    · have hS1 := (stack_facts hpre).2
-      refine (pre_rt hpre).2.2.2.2.2 l hl' i hi ?_
-      unfold scratchRet
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      omega
-    · refine hrt.2.2.1.2.1 (g 25, 16 * (g 27).toNat) (by rw [hl]; exact List.mem_cons_self) l hl' i hi ?_
-      rw [he, h32, inRange_iff hnw, BitVec.add_assoc, ← BitVec.ofNat_add,
-        toNat_add_ofNat _ _ (by omega)]
-      omega
+    · exact hg.2.2 (frame_stack hpre.base hS h1 (by omega))
+    · rw [he] at hg
+      exact (hslot.2.2 i' hi').1.elim hg.2.1 hg.not_unm
   have w28 := usize_leaf (off := 0) (v := .var 28) hm hb2 (by decide) (by decide +kernel)
   have w29 := usize_leaf (off := 8) (v := .var 29) hm hb2 (by decide) (by decide +kernel)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h32, ← hlen] at w28
@@ -140,7 +137,7 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
     refine RangesAt.push (RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_)
       (by unfold NoWrap; omega) w28 w29
     rcases hw ha with ⟨h1, h2⟩ | ⟨i', hi', he⟩
-    · obtain ⟨hm', ho, -⟩ := frame_ok hpre hS h1 (by omega)
+    · obtain ⟨hm', ho, -⟩ := frame_ok hpre.base hS h1 (by omega)
       rcases (hnb.2.2 i (by omega)).1 with h | h
       · exact ho h
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'

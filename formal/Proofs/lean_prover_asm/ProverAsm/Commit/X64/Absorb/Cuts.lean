@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Div
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderAbsorb
 
 /-!
@@ -21,7 +22,7 @@ prologue. A local at `k(%rsp)` is at offset `8 + k` of region 0. Region 1 is the
 (ghost 5), region 2 `memcpy`'s GOT slot (ghost 18).
 
 The divisions (`div`, which the executor does not follow) stop a walk (`stuck`); the walk goes on from the
-state `step_div` leaves (`afterDiv`), RAX and RDX the ghosts `40` and `41`.
+state `step_div` leaves (`afterDiv 40 41`), RAX and RDX the ghosts `40` and `41`.
 
 - `entry` (0);
 - `c4` (35): RBP the rows' count `n` (ghost 20), RCX their bytes (21), R8 the row's bytes (22);
@@ -186,7 +187,8 @@ def cH : Cut2 where
   ro := [2]
   ret := 224
 
-/-- After a chunk's `LeafHasher::hash`: the builder (RBX), the chunk's index at `48(%rsp)`. -/
+/-- After a chunk's `LeafHasher::hash`: the builder (RBX), the chunk's index at `48(%rsp)`; an uncut tree's
+`memcpy` (which a cut tree's chunk never reaches) returns to 208. -/
 def cL : Cut2 where
   i := 224
   rs := rs3
@@ -196,6 +198,7 @@ def cL : Cut2 where
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
+  ret := 208
 
 /-- The climb's loop head: the level's nodes (RAX, ghost 38) and the next level's (R14, 39), the nodes'
 count (R12, 42), the levels left (RBX, 43); `hash_many_from_state_uninit` returns to 246. -/
@@ -256,9 +259,6 @@ def cuts : List Nat := [35, 61, 83, 96, 100, 136, 156, 208, 215, 224, 232, 246, 
 /-- A walk's writes: the frame below the return address. -/
 def limF : List (Nat × Nat × Nat) := [(0, 0, fsz)]
 
-/-- The state after a division: RAX and RDX the ghosts `40` and `41`, the flags unknown. -/
-def afterDiv (S : SState) : SState :=
-  ((S.setReg .rax (some (.var 40))).setReg .rdx (some (.var 41))).setFlags unknownFlags
 
 end
 

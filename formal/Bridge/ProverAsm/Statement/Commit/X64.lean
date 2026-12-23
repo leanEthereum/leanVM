@@ -416,6 +416,27 @@ def commitVtables : List (Label × Label) :=
   [(commitSinkVtableLabel,
     "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_")]
 
+/-- The `dyn FnMut` vtable of the closure `OnceLock::initialize` hands to `Once::call` when
+`MerkleBuilder::absorb` first claims a block (`Progress::claim`'s `get_or_init`): drop, size `8`, align `8`, the
+`FnOnce` shim, and at `32` (`vtableCallMut`) `call_mut`, which `Once::call` calls (`OnceCallSpec`). -/
+def claimOnceVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.54"
+
+/-- The closure the `call_mut` slot of `claimOnceVtableLabel` holds: `call_once_force`'s closure, which
+allocates the flags. -/
+def claimOnceClosureLabel : Label :=
+  "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockINtNtCsgFX3jaOk65H_5alloc5boxed3BoxSINtNtNtCskADBYZwJmSU_4core4sync6atomic6AtomicbEEE10initializeNCINvB1a_11get_or_initNCNvMs0_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB3J_8Progress5claim0E0zE0E0B3L_"
+
+/-- The offset of a `dyn FnMut` vtable's `call_mut` slot. -/
+def vtableCallMut : Nat := 32
+
+/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes. -/
+def claimOnceSlot [Kraken.Labels] : BitVec 64 × Nat :=
+  (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut, 8)
+
+/-- `claimOnceVtableLabel`'s `call_mut` slot holds the closure (`VtableSlotAt`). -/
+def ClaimOnceVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
+  VtableSlotAt d (addrOf claimOnceVtableLabel) vtableCallMut (Kraken.label! claimOnceClosureLabel)
+
 /-- `twiddle(&self, layer, block)`'s entry state: the table of `standard(dim)`, `dim ≤ 63`, at RDI, off the
 stack; `layer < dim` in RSI; `block < 2^layer` in RDX; its read-only data at its labels (`twiddleTables`). -/
 def TwiddlePre [Kraken.Labels] (dim layer block : Nat) (m : MachineData) : Prop :=
@@ -601,16 +622,25 @@ def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
 
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
 rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv`, the direction flag clear
-and RSP `8` modulo `16`, it either reaches a stop entry (a failed allocation's `handle_error`) or returns to the
+and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the ones `transform` hands the pool:
+`TransformPre`, `JobSpec`) off its stack, none of the runtime's and apart from its GOT slots, the heap's
+blocks live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as
+`ClaimPre`, `OffRt` and `JobHeap` give the trampoline); it either reaches a stop entry (a failed allocation's
+`handle_error`) or returns to the
 runtime at some `σ'` (`RtAt`) that keeps every live block and owns only what `σ` owned or was unmapped (it may
 allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to `Same` but for the pool's frame of
 a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and unmapped memory but for the blocks
 it allocated and keeps), and the callee-saved registers kept; as the pool's `JobSpec` asks of a claim. -/
-def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop :=
+def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
     (fun m ↦ RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
-      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
+      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+      (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
+      (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
+      OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
+      GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i))
     (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
         SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
@@ -725,9 +755,12 @@ the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is
 the sink write (`PanicFree`); the tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
 The pool's memory and the statics a dispatch reads are apart from what the call and the sink write
 (`SharedApart`, the sink's bytes `J`). The regions, the tables among them, are apart, off the stack and none of
-the runtime's. -/
+the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads only `J` and its
+blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the pool's `JobSpec`
+takes them. -/
 def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
+    (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   let k := a.blockLog T
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -757,7 +790,8 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
-      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
+      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) ∧
+    HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -786,11 +820,15 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
 
 /-- **`transform`'s contract**, for a lane-major message and a sink, on a pool of `T` threads whose dispatcher's
 `WORKER_ID` is at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`: for a sink
-that meets its contract (with `Ss` bytes of stack) and whose calls keep its invariant, its done blocks and the other
-blocks' fit (`SinkJob.Steps`). -/
+that meets its contract (with `Ss` bytes of stack, the job's bytes `J` and heap `H`) and whose calls keep its
+invariant, its done blocks and the other blocks' fit (`SinkJob.Steps`). Among `transform`'s obligations toward
+the sink's contract: each call hands the sink its block's rows in the window, off the calling worker's stack,
+none of the runtime's, apart from its GOT slots and from `J` (`SinkSpec`'s rows clauses); the pool's trampoline
+gives the stack, `J` and `H` clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`). -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J, sc.tbs 0 = tb → sc.off = off → SinkSpec rt Ss a.sink j →
-    j.Steps → SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J)
+  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
+    SinkSpec rt Ss a.sink j J H →
+    j.Steps → SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J H)
       (TransformPost rt S σ T pool wp cell sc a j)
 
 /-! ## `AdditiveNttF64::rows` -/
@@ -928,8 +966,10 @@ the tables, the round constants and the frame's slots); the runtime at `σ`, the
 `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`, `1 ≤ ρ`,
 `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
 and the result's fields; the live-ins; `twiddle`'s tables; the vtables of the sink it hands to `transform` and of
-the jobs `transform` publishes (`commitVtables`, `transformVtables`); the round constants, which `keccak_f` reads when the
-fragment hashes the tree (`RcAt`); no thread has panicked (`PanicFree`); the tables, the round constants and
+the jobs `transform` publishes (`commitVtables`, `transformVtables`); the `call_mut` slot of the vtable of the closure
+that initializes the Merkle builder's flags, which `absorb` hands to `Once::call` (`ClaimOnceVtableAt`); the round
+constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
+(`PanicFree`); the tables, the round constants and
 the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields, the tables and the round
 constants are apart, off the stack, none of the runtime's. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -940,7 +980,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
-    VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ TranscriptTier.RcAt m.dmem ∧
+    VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
