@@ -470,34 +470,160 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
     RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem) ∧
     Saved m m' ∧ m'.df = false
 
+/-! ### A linearizable job's code, step by step -/
+
+/-- The address that the memory operand `e` of an instruction with address size `as` names, with the
+registers `regs`, the instruction spanning `p` (Kraken's `AddrExpr.interp`, zero-extended as Kraken's
+read-modify-writes take it). -/
+def operandAddr [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) :
+    BitVec 64 :=
+  letI : AddressSize := ⟨as⟩
+  (e.interp regs p).zeroExtend 64
+
+/-- **The atomic instruction forms**: the instruction `i`, spanning `p`, with the registers `regs`,
+accesses the word of `w` bytes at `a` as a whole, in one of the forms that x86-64 performs atomically:
+a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, `lock cmpxchg` for
+`compare_exchange` and each try of `fetch_min`'s loop, `lock inc`, `lock dec`), an `xchg` with a memory
+operand (`swap`, atomic without a prefix), or a `mov` load of the whole word into a register (an
+aligned load reads one write whole). The operand's width is the word's. -/
+def AtomicForm [Kraken.Labels] (i : Instr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64)
+    (w : Nat) : Prop :=
+  match i with
+  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | .regular as ow (.mov (.reg _) (.regOrMem (.mem e))) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | _ => False
+
+/-- The machine at `st` is about to run an atomic access (`AtomicForm`) to one of the words `L`, each
+an address and a byte count: the directive at `st.pc` is that instruction. -/
+def AtomicAt [Host] (L : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
+  ∃ k i, Host.prog[k]? = some (.instr i) ∧ 0 < Host.layout.size k ∧ Host.addrOf k = st.pc ∧
+    ∃ a ∈ L, AtomicForm i st.data.regs ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ a.1 a.2
+
+/-- The words `L` are naturally aligned words of 1, 2, 4 or 8 bytes, which x86-64 accesses whole. -/
+def AlignedWords (L : List (BitVec 64 × Nat)) : Prop :=
+  ∀ a ∈ L, (a.2 = 1 ∨ a.2 = 2 ∨ a.2 = 4 ∨ a.2 = 8) ∧ a.1.toNat % a.2 = 0
+
+/-- Two claims entered from `m0` and `m0'` with `S` bytes of stack: their stacks and return addresses
+are apart. -/
+def StacksApart (S : Nat) (m0 m0' : MachineData) : Prop :=
+  ∀ q, scratchRet m0 S q → ¬ scratchRet m0' S q
+
+/-- What may happen to the model's state `s` while claim `c` waits between two of its steps: nothing
+(the pool's own writes), or one step of a claim of the dispatch's `n` tasks among `T` workers that
+runs concurrently with `c` (another worker's, on a range apart). -/
+def OtherStep {Loc : Type} (T n : Nat) (steps : Claim → List (DataMem × Loc → DataMem × Loc))
+    (c : Claim) (s s' : DataMem × (Claim → Loc)) : Prop :=
+  s' = s ∨ ∃ c', ClaimOf T n c' ∧ Concurrent c c' ∧ ∃ f ∈ steps c', s' = liftStep c' f s
+
+/-- **The trampoline's run of claim `c` from its entry `m0` is its steps, segment by segment**, in a
+dispatch entered from `m`. The job relates the machine's memory to the model's state (memory and every
+claim's local state) by `Rep`, up to `Same`; it cuts each claim's steps into segments (`segs`, run one
+after the other they are `steps c`); `At c m0 i` relates the machine of the claim at its `i`-th
+boundary to the model's state; `Priv c m0` are the claim's private bytes (its stack, from `m0`).
+
+- `init`, `final`: `Rep` holds at `drain`'s entry, with every claim at its first local state, and
+  gives at the end `drain`'s frame of the model's memory up to `Same` (`DrainPostAnyOrder`'s);
+- `pool`: the pool's own writes, to the dispatcher's stack and the counter, keep `Rep`, and no claim's
+  private bytes are the counter's;
+- `start`: a claim entered as the pool enters it (`ClaimPre`'s registers, stack, worker and direction
+  flag), its stack off the job's bytes, its heap and the runtime's state, from memory that `Rep`
+  relates to a model state where the claim is at its first local state and the model's memory meets
+  the invariant and the claim's readiness, is at its boundary `0`;
+- `rep`: at every boundary, `Rep` relates the memory to the model's state;
+- `seg`: from boundary `i`, the machine reaches a stop entry, or the next boundary with the
+  segment's steps run on the model (each on the claim's own local state, `liftStep`), having changed
+  no private byte of a concurrent claim whose stack is apart from its own; every segment but the last
+  ends with an atomic access to a word of `L` (`AtomicAt`), the boundary right after it, and the last
+  ends at the claim's return;
+- `stable`: the claim at a boundary stays there while another claim runs a step or the pool writes
+  (`OtherStep`), on memory that `Rep` relates to the new state, that keeps mapped memory mapped and
+  keeps the claim's private bytes;
+- `done`: at the last boundary the claim returns to `m0`'s return address with RSP `8` above, the
+  callee-saved registers kept and the direction flag clear. -/
+structure CodeSteps [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (L : List (BitVec 64 × Nat)) {Loc : Type}
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (Same : DataMem → DataMem → Prop) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData)
+    (Rep : DataMem → DataMem × (Claim → Loc) → Prop) (Priv : Claim → MachineData → BitVec 64 → Prop)
+    (segs : Claim → List (List (DataMem × Loc → DataMem × Loc)))
+    (At : Claim → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop) : Prop where
+  init : Rep m.dmem (m.dmem, l0)
+  final : ∀ M s, Rep M s → ∃ d σ' lines', Same d s.1 ∧
+    SameOutside d M (fun q ↦ scratch m (S + drainFrame) q ∨
+      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+      (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
+    RtStep rt T tbs off σ lines σ' lines' m { m with dmem := M } ∧ JobHeap σ' T tbs off lines' H M
+  pool : (∀ M M' s, Rep M s → Kept M M' →
+      SameOutside M M' (fun q ↦ scratch m (S + drainFrame) q ∨
+        InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) → Rep M' s) ∧
+    ∀ c m0 q, Priv c m0 q → ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
+  flat : ∀ c, (segs c).flatten = steps c
+  start : ∀ c m0 s, ClaimOf T job.tasks c → ClaimPre S job cell (fun _ ↦ True) J (fun _ _ ↦ True) c m0 →
+    (∀ q, scratchRet m0 S q → OffRt σ T tbs off lines q) →
+    (∀ b ∈ H m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ scratchRet m0 S q) →
+    Rep m0.dmem s → s.2 c = l0 c → Inv s.1 → Ready c s.1 → At c m0 0 ⟨m0, job.entry⟩ s
+  rep : ∀ c m0 i st s, At c m0 i st s → Rep st.data.dmem s
+  seg : ∀ c m0 i st s, i < (segs c).length → At c m0 i st s →
+    let s' := runSteps (((segs c).getD i []).map (liftStep c)) s
+    let G := fun st' : MachineState ↦ At c m0 (i + 1) st' s' ∧
+      ∀ c' m0', Concurrent c c' → StacksApart S m0 m0' → ∀ q, Priv c' m0' q →
+        st'.data.dmem.get? q = st.data.dmem.get? q
+    Eventually (step1 Host.exe)
+      (fun st₁ ↦ AtStop st₁ ∨ (i + 1 < (segs c).length ∧ AtomicAt L st₁ ∧ step1 Host.exe st₁ G) ∨
+        (i + 1 = (segs c).length ∧ G st₁)) st
+  stable : ∀ c m0 i st s s' M', At c m0 i st s → OtherStep T job.tasks steps c s s' → Rep M' s' →
+    Kept st.data.dmem M' → (∀ q, Priv c m0 q → M'.get? q = st.data.dmem.get? q) →
+    At c m0 i ⟨{ st.data with dmem := M' }, st.pc⟩ s'
+  done : ∀ c m0 st s, At c m0 (segs c).length st s →
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false
+
+/-- **A linearizable job's code realizes its steps** in the dispatch entered from `m`: some
+representation, private bytes, segments and boundaries meet `CodeSteps`. -/
+def StepsRealized [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (L : List (BitVec 64 × Nat)) {Loc : Type}
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (Same : DataMem → DataMem → Prop) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  ∃ Rep Priv segs At, CodeSteps rt S T tbs off job cell L steps l0 Same Inv J Ready Free σ lines H m
+    Rep Priv segs At
+
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
 renaming of the blocks it allocates, confined to footprints that the invariant does not read, whose
 steps keep each other claim's readiness and the invariant in the states a run invariant from `Pre`
 covers, with an invariant and a readiness that the renaming keeps,
-whose claims interleave only at their atomic accesses to the aligned 8-byte words `L`, and whose
-interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to the renaming,
+whose interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to the renaming,
 the run of whole claims in some order), whose thread-local memory `Free` neither the invariant, the
 readiness nor the claims' other writes depend on, `drain`, entered with memory in `Pre`, meeting the
 invariant and every claim's readiness, the job's heap in place and off its stack, the runtime's
-state, the workers' scratches in place, the job's bytes and its stack off them, and its own stack
-and return address apart from the job's bytes, meets `DrainPre` and either returns with
+state, the workers' scratches in place, the job's bytes and its stack off them, its own stack
+and return address apart from the job's bytes and the pool's counter off them, and with the
+trampoline's code realizing the steps (`StepsRealized`), meets `DrainPre` and either returns with
 `DrainPostAnyOrder` or reaches a stop entry.
 
-An atomic access is a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, one
-`lock cmpxchg` of the compare-and-swap loop of `fetch_min`) or an aligned 8-byte load, and each
-step of `steps` ends at one. The Rust memory ordering does not matter (`Relaxed` is enough, as
-`find_first`'s loads and `fetch_min` use): x86-64 orders the `lock`-prefixed read-modify-writes
-totally, each a full barrier, and an aligned 8-byte load reads one write whole, so the machine's
-run is an interleaving of the steps. What the route requires beyond `Linearizable` is that every
-non-atomic access of a claim to a byte that another claim also accesses, one of the two writing,
-is ordered with it through those atomics (`formal/Proofs/lean_prover_asm/TCB-runtime.md`); a job
-whose claims share no byte but the words `L` meets it outright. -/
+`StepsRealized` ties the trampoline's code to `steps`: run from any boundary of a claim, on memory
+that the job's representation relates to the model's state, the code runs the claim's next segment of
+steps and ends right after an atomic access (`AtomicAt`: a `lock`-prefixed read-modify-write, an
+`xchg` with memory or a whole-word load) to one of the naturally aligned words `L` (`AlignedWords`),
+or, for the last segment, at the claim's return; and each boundary survives the other claims' steps
+and the pool's own writes. The Rust memory ordering does not matter (`Relaxed` is enough, as
+`find_first`'s loads and `fetch_min` use): x86-64 orders the `lock`-prefixed read-modify-writes and
+`xchg`s totally, each a full barrier, and an aligned load reads one write whole. What the route
+trusts is the x86-TSO memory model: that the machine's run is an interleaving of the claims'
+segments, each worker's in order, with the pool's own accesses, when every access of a claim to a
+word of `L` is a segment's last and every other access of a claim to a byte that another claim also
+accesses, one of the two writing, is ordered with it through those atomics
+(`formal/Proofs/lean_prover_asm/TCB-runtime.md`). The trampoline's whole-claim contract (`JobSpec`)
+is the sequential view's, which `drain`'s own code meets under Kraken's semantics. -/
 def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
-    (W R : Claim → BitVec 64 → Prop) (L : List (BitVec 64))
+    (W R : Claim → BitVec 64 → Prop) (L : List (BitVec 64 × Nat))
     (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
     (Free : BitVec 64 → Prop) (σ : RtState) (tbs : Nat → BitVec 64)
@@ -506,13 +632,15 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
       HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
-      (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
+      AlignedWords L → Linearizable Pre Same steps l0 eff T →
       SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-          ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+          (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+          (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ J p) ∧
+          StepsRealized rt S T tbs off job cell L steps l0 Same Inv J Ready Free σ lines H m)
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H)
 
 /-- **The pool's dispatch contract**: both admissible kinds of job, race-free jobs whose concurrent

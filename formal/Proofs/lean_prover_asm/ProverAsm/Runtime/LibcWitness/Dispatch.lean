@@ -344,7 +344,7 @@ theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} 
     Eventually.mono (drain_run hp hdf hU.refl hJob id hpre hinv hready hheap hrt htls hoff hJ)
       fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
    fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _
-      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ⟩ =>
+      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _⟩ =>
     Eventually.mono (drain_run (Keep := False) hp hdf hU.refl hJob False.elim hpre hinv
         hready hheap hrt htls hoff hJ)
       fun _ h => h.imp_left fun h' =>
