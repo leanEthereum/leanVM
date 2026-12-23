@@ -245,7 +245,7 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · rcases hWc q hw with h' | h' | h'
       · have hfr := hWF q (.inl h')
         obtain ⟨hmq, ho, -, -, hsc⟩ := frame_facts h hS8 hfr
-        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (hr.imp_left (Or.imp_left (hD.2.2.2.1 q)))⟩
+        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (hr.imp_left (hD.2.2.2.1 q))⟩
         rcases hD.2.2.2.2.2.2 q ho' with h1 | h1 | ⟨r, hr, hin⟩
         · exact ho h1
         · rw [Option.isNone_iff_eq_none.mp h1] at hmq; cases hmq
@@ -255,7 +255,7 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
           · exact hsc (blocks_regions ⟨r, hr, hin⟩)
       · have hfr := hWF q (.inr h')
         obtain ⟨hmq, ho, -, -, hsc⟩ := frame_facts h hS8 hfr
-        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (hr.imp_left (Or.imp_left (hD.2.2.2.1 q)))⟩
+        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (hr.imp_left (hD.2.2.2.1 q))⟩
         rcases hD.2.2.2.2.2.2 q ho' with h1 | h1 | ⟨r, hr, hin⟩
         · exact ho h1
         · rw [Option.isNone_iff_eq_none.mp h1] at hmq; cases hmq
@@ -264,7 +264,7 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
             exact Fragment.not_apart hnwBuf hF.noWrap hin hfr hbufF
           · exact hsc (blocks_regions ⟨r, hr, hin⟩)
       · have hq := hψ q h'
-        refine ⟨fun ho' => ?_, fun hr => hpr q hq (hr.imp_left (Or.imp_left (hD.2.2.2.1 q)))⟩
+        refine ⟨fun ho' => ?_, fun hr => hpr q hq (hr.imp_left (hD.2.2.2.1 q))⟩
         obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwB hq
         exact hD.1.2.1.1 _ hbl.1 i hi ho'
     · rcases hWc _ hw with h' | h' | h'

@@ -518,16 +518,16 @@ theorem mappedVtB : ∀ r ∈ vtB, Mapped dmB r.1 r.2 := by
       (List.mem_map.2 ⟨j, List.mem_range.2 (hj5 ▸ hj), rfl⟩)))
     have hs8 := mapped_of hs 8 (by simp [NativeRustc.length_wordBytes])
     rw [show vtableCall = 40 from rfl, BitVec.ofNat_add] at hs8
-    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by decide)) hs8
+    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by simp [z])) hs8
   · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
       (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))))
     have hs := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
       (List.mem_map.2 ⟨j, List.mem_range.2 (hf5 ▸ hj), rfl⟩))))
     have hs8 := mapped_of hs 8 (by simp [NativeRustc.length_wordBytes])
     rw [show vtableCall = 40 from rfl, BitVec.ofNat_add] at hs8
-    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by decide)) hs8
+    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by simp [z])) hs8
   · exact mapped_of (holdIn (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-      (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))) 56 (by decide)
+      (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))) 56 (by simp [z])
   · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
       (List.mem_append_right _ (List.mem_singleton_self _)))))
     exact mapped_append (n := 32) (k := 8) (mapped_of hh 32 (by decide))
