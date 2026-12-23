@@ -286,6 +286,12 @@ theorem aC55 : wC55.S0.reg .rsp = some (.ptr 0 (-8)) ∧
     wC55.S0.reg .rsi = some (.bin .add .W64 (.lit 96) (.bin .add .W64 (.ptr 0 0) (.bin .or .W64 (.var 108) (.var 103)))) ∧
     wC55.S0.reg .rdx = some (.bin .and .W32 (.var 104) (.lit 56)) := by decide +kernel
 
+/-- The stream copy's loop writes only region 12, the destination's 64 bytes: byte `q` of the
+stage's 64 (region 13). -/
+theorem wC360_r12 : wC360.S0.mem.all (fun w => w.r == 12 && decide (w.off + w.n ≤ 64)) = true := by decide +kernel
+theorem wC360_cp : (List.range 64).all (fun q =>
+    findWrite 12 q wC360.S0.mem == some (.load 13 (8 * (q / 8)) 8, q % 8)) = true := by decide +kernel
+
 theorem lSt2 : lowW wSt2.S0 = true := by decide +kernel
 theorem lC328 : lowW wC328.S0 = true := by decide +kernel
 theorem lC55 : lowW wC55.S0 = true := by decide +kernel

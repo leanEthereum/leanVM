@@ -203,10 +203,9 @@ theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      (At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∧
-        K3 g g') ∨
-      At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g' st')
-      st := by
+      (At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∨
+      At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g' st') ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hb1, hsl, hleft, hstg, hdone, hstaged, hit⟩ := hA.p
   have hf := hA.fixed
   have hj : j ≤ 2 := by have := hsl.sz; omega
@@ -221,9 +220,9 @@ theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
     have hkp : ∀ i ∈ sG ++ itG ++ [102], gOf σC304h env i = g i := gOf_keepAll rfl (by decide)
     obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σC304h) (env := env) rfl (edgeOk2_low eC304h) (by decide)
     have f34 : gOf σC304h env 34 = g 102 := rfl
-    refine .done _ ⟨_, .inl ⟨lstep hI hS hA rfl rfl rfl rfl hm hpc (A := c304) (B := h8) (σ := σC304h) (p := 12)
+    refine .done _ ⟨_, .inl (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := c304) (B := h8) (σ := σC304h) (p := 12)
       (Q' := Q8 n identity values r base m0) eC304h (by decide) (fresh2_none (by decide)) (fun _ => al0_ok rfl h27)
-      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_⟩, k3_keep (by decide)⟩⟩
+      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_⟩), k3_keep (by decide)⟩
     have e : ∀ i ∈ sG, gOf σC304h env i = g i := fun i hi => hkp i (by simp [hi])
     simp only [sG, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
     obtain ⟨e17, e25, e26, e32, e33, e43, e44, e45, e46, e112, e113⟩ := e
@@ -246,7 +245,7 @@ theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
     subst hjj
     refine .done _ ⟨_, .inr (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := c304) (B := c328) (σ := σC304c) (p := 12)
       (Q' := Q328 n identity values r base m0) eC304c (by decide) (fresh2_none (by decide)) (fun _ => al0_ok rfl h27)
-      (fun q hq => by cases hq) fun hk => ?_)⟩
+      (fun q hq => by cases hq) fun hk => ?_), k3_keep (by decide)⟩
     rw [hg]
     exact ⟨k0, hb1, hsl, done_keep hI (by omega) (fun a ha => hk a fun h => ha (by unfold FrameW at h; omega))
       hsl.lt.le hdone, staged_keep hI (by omega) hf hk hj hstaged, hit⟩
