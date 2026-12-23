@@ -4,8 +4,6 @@ public import ProverAsm.Layout.FillJob.Block.Deref.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
-public import ProverAsm.Layout.FillJob.Block.Buf
-public import ProverAsm.Layout.FillJob.Block.Reduce
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Deref.Cuts
@@ -19,8 +17,8 @@ of bounds); `wRow` the row's `pc` and its `Op`'s address (`opC`, a panic past th
 if not `DEREF`'s), the offsets, the pointer cell's page (`pgA`), or with no such page the local cell's
 (`pgB`) or the cell `Cell::UNWRITTEN` (`celA`); `wPgA`, `wPgB` the pages' cells; `wCelA` the pointer cell's low limb,
 `wCelB` the local cell's limbs, then site 1. From each site's cuts, `wG s`, `wC s`, `wI s`, `wR s`, `wLo s`: the site's value, then the next site
-(its `gpow[x]` load, its `Once` read and `OnceLock::initialize`'s call), or after site 9 the row's fifteen words
-stored and the next row's head or the end. `wC s` also reaches `clmul`'s call and the `TABLES` length checks'
+(its `gpow[x]` load, its `Once` read and `OnceLock::initialize`'s call); the walks from site 9's value, which store
+the row, are `Block.Deref.Walks9`'s. `wC s` also reaches `clmul`'s call and the `TABLES` length checks'
 panics.
 
 Every edge check (`edgeOk2`, `callOk2`), every leaf's writes (`frameOk1`) and every stop's RSP is decided here, by
@@ -92,11 +90,8 @@ sym_walk wI8 := run code (jumpTable code) cuts (iC 8).i (iC 8).S
 sym_walk wR8 := run code (jumpTable code) cuts (rC 8).i (rC 8).S
 sym_walk wLo8 := run code (jumpTable code) cuts (loC 8).i (loC 8).S
 
-sym_walk wG9 := run code (jumpTable code) cuts (gC 9).i (gC 9).S
 sym_walk wC9 := run code (jumpTable code) cuts (cC 9).i (cC 9).S
 sym_walk wI9 := run code (jumpTable code) cuts (iC 9).i (iC 9).S
-sym_walk wR9 := run code (jumpTable code) cuts (rC 9).i (rC 9).S
-sym_walk wLo9 := run code (jumpTable code) (loCuts 9) (loC 9).i (loC 9).S
 
 /-! ## The calls of stop entries, each walked from `stopS` -/
 
@@ -841,13 +836,6 @@ theorem wLo8_edges :
       edgeOk2 σLo8_2 (loC 8) (cC 9) 8 wLo8.S2 dirtyAll) = true := by
   decide +kernel
 
-/-- `wG9`'s leaf 1 to `loopC`. -/
-def σG9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
-
-theorem wG9_edges :
-    (edgeOk2 σG9_1 (gC 9) loopC 6 wG9.S0 dirtyAll) = true := by
-  decide +kernel
-
 /-- `wC9`'s leaf 1 to `loC9`. -/
 def σC9_1 : List (Nat × Sym) := [(26, (.var 26)), (65, (.var 65)), (66, (.var 66)), (67, (.var 67)), (50, (.var 38)), (27, (.var 27)), (36, (.var 36)), (90, (.var 90)), (91, (.var 91)), (70, (.var 70)), (73, (.var 73)), (74, (.var 74)), (75, (.var 75)), (60, (.var 60)), (61, (.var 61)), (62, (.var 62)), (63, (.var 63)), (64, (.var 64))]
 
@@ -864,20 +852,6 @@ def σI9_0 : List (Nat × Sym) := [(26, (.var 26)), (65, (.var 65)), (66, (.var 
 
 theorem wI9_edges :
     (edgeOk2 σI9_0 (iC 9) (cC 9) 7 wI9.S0 dirtyAll) = true := by
-  decide +kernel
-
-/-- `wR9`'s leaf 1 to `loopC`. -/
-def σR9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
-
-theorem wR9_edges :
-    (edgeOk2 σR9_1 (rC 9) loopC 6 wR9.S0 dirtyAll) = true := by
-  decide +kernel
-
-/-- `wLo9`'s leaf 1 to `loopC`. -/
-def σLo9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
-
-theorem wLo9_edges :
-    (edgeOk2 σLo9_1 (loC 9) loopC 6 wLo9.S0 dirtyAll) = true := by
   decide +kernel
 
 theorem wHd_frame :
@@ -1224,10 +1198,6 @@ theorem wLo8_frame :
       frameOk1 true wLo8.S2) = true := by
   decide +kernel
 
-theorem wG9_frame :
-    (frameOk1 false wG9.S0) = true := by
-  decide +kernel
-
 theorem wC9_frame :
     (frameOk1 true wC9.S0 &&
       frameOk1 true wC9.S1 &&
@@ -1246,15 +1216,7 @@ theorem wI9_frame :
     (frameOk1 true wI9.S0) = true := by
   decide +kernel
 
-theorem wR9_frame :
-    (frameOk1 false wR9.S0) = true := by
-  decide +kernel
-
-theorem wLo9_frame :
-    (frameOk1 false wLo9.S0) = true := by
-  decide +kernel
-
-/-! ## The calls' RSP and arguments, the row's stores -/
+/-! ## The calls' RSP and arguments -/
 
 /-- RSP at the `OnceLock::initialize` calls the sites' starts may take (`TABLES` unbuilt): the callee's return slot. -/
 theorem wI_rsp :
@@ -1333,15 +1295,6 @@ theorem wC9_call :
       wC9.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 9)) (.lit 8)) 8) ∧
       wC9.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 9)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
-
-/-- **Site 9's walks store the row's fifteen values** at `328(%rsp)` (region 0's `336`), column `c`'s at `256 c + 8 j`;
-RSP the frame's. -/
-theorem w9_stores :
-    Block.storesOk wG9.S0.mem 0 336 (.var 26) (rowS (.load 7 0 8)) = true ∧
-      Block.storesOk wR9.S0.mem 0 336 (.var 26) (rowS (Block.redS (.var 44) (.var 45))) = true ∧
-      Block.storesOk wLo9.S0.mem 0 336 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)) = true ∧
-      wG9.S0.reg .rsp = some (.ptr 0 8) ∧ wR9.S0.reg .rsp = some (.ptr 0 8) ∧ wLo9.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 end

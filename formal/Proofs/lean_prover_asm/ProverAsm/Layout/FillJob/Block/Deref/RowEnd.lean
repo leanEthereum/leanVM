@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.FillJob.Block.Deref.Walks9
 public import ProverAsm.Layout.FillJob.Block.Deref.Sites
 public import ProverAsm.Layout.FillJob.Block.RowEnd
 

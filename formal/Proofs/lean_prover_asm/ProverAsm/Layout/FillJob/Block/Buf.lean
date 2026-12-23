@@ -47,6 +47,12 @@ def slotOk (ws : List Write) (r o : Nat) (x v : Sym) (k : Nat) : Bool :=
 def storesOk (ws : List Write) (r o : Nat) (x : Sym) (vs : List Sym) : Bool :=
   (List.range vs.length).all fun c => (List.range 32).all fun k => slotOk ws r (o + 256 * c) x (vs.getD c (.lit 0)) k
 
+/-- **A row's stores, column by column**, each column's 32 slots checked apart (one kernel check per column). -/
+theorem storesOk_of_cols {ws : List Write} {r o : Nat} {x : Sym} {vs : List Sym}
+    (h : ∀ c < vs.length, ((List.range 32).all fun k => slotOk ws r (o + 256 * c) x (vs.getD c (.lit 0)) k) = true) :
+    storesOk ws r o x vs = true :=
+  List.all_eq_true.mpr fun c hc => h c (List.mem_range.mp hc)
+
 /-- **A byte of a slot store**: slot `k`'s byte `u`, the stored value when `x = k`, else the word there. -/
 theorem slotStore_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o k : Nat} {x v : Sym}
