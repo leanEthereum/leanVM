@@ -39,9 +39,6 @@ open ProverAsm.Witness.X64.Tramp (eq_add_of_inRange inRange_one)
 section
 variable [Kraken.Labels]
 
-/-- `TABLES`' `Once` word is not `COMPLETE`: unbuilt, as `g_at`'s guard finds it before it calls the initializer. -/
-def Unbuilt (d : DataMem) : Prop := wordOf d (addrOf gPowTablesLabel + 48#64) 4 ≠ 0
-
 /-- **The runtime at a point of the block**, from `σ0`, `lines0` and `d0` at the start, now at `σ` in `d`. -/
 structure BlockRtAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (σ0 : RtState)
     (lines0 : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ : RtState) (d : DataMem) : Prop where
@@ -77,9 +74,8 @@ theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} (h : GPowTablesMem
   exact ⟨buf, cap, hc, hbf, hl, hcap, hL _ (vec_mem_gPowBlocks h0 hk2 hc hbf), hks⟩
 
 /-- Unbuilt, `TABLES` has no buffers. -/
-theorem gPowBlocks_unbuilt (h : Unbuilt d) : gPowBlocks d = [] := by
+theorem gPowBlocks_unbuilt (h : ¬ TablesBuilt d) : gPowBlocks d = [] := by
   unfold gPowBlocks
-  simp only [Unbuilt] at h
   simp only [h, ↓reduceIte]
 
 /-- A byte of `TABLES`' 56 is `TABLES` plus its offset. -/
@@ -212,7 +208,7 @@ theorem not_both_of_apart {a b p : BitVec 64} {n k : Nat} (hap : Apart a n b k) 
 returning at `d2` (at `σ'`): its postcondition (`GPowNewBlocks` among it), the start's mapped memory kept, and the
 workers' `SCRATCH` cells off the call's stack and `TABLES`' bytes in no worker's scratch. -/
 theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
-    (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d1.dmem) (hk0 : Kept d0 d1.dmem) (hun : Unbuilt d1.dmem)
+    (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d1.dmem) (hk0 : Kept d0 d1.dmem) (hun : ¬ TablesBuilt d1.dmem)
     (hpost : RtPost rt S σ σ' T56 d1 d2) (hkl : KeepsLive σ σ') (htab : GPowTablesAt σ' d2.dmem)
     (hfr : ProverAsm.Contract.Layout.GPowInit.GPowNewBlocks S σ σ' d1 d2)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ scratch d1 S p)
@@ -242,13 +238,13 @@ theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
   have cellMapped : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
       (d1.dmem.get? p).isSome := fun i hi p hp ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
-    exact (h.tls i hi).1.2.2.2.2.2.2.2.2 j hj
+    exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 j hj
   have cellNotOwn : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ σ.own p :=
-    fun i hi p hp ↦ (h.tls i hi).2.2.2 p hp
+    fun i hi p hp ↦ ((h.tls i hi).2.2.2 p hp).1
   have cellNotT : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ T56 p :=
     fun i hi p hp hT ↦ hTs i hi p hT (.inl hp)
   refine ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ hkl _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
-    fun p hp ho ↦ ?_⟩, fun b hb hnl ↦ hkl _ (h.live b hb hnl), fun p hp ↦ ?_, fun b hb hn0 p hp ↦ ?_, ?_, htab,
+    fun p hp ↦ ⟨fun ho ↦ ?_, ((h.tls i hi).2.2.2 p hp).2⟩⟩, fun b hb hnl ↦ hkl _ (h.live b hb hnl), fun p hp ↦ ?_, fun b hb hn0 p hp ↦ ?_, ?_, htab,
     ?_, ?_, ?_, ?_⟩
   · -- the scratch cell is kept
     refine (h.tls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_

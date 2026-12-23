@@ -206,7 +206,7 @@ theorem tab_off (h : GPowInitPre rt (initStack Sc) σ m0) {t : Label × List UIn
     (((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i).toNat + 1 ≤ (rspOf m0).toNat - (Sc + 288) ∨
       (rspOf m0).toNat + 8 ≤ ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i).toNat) ∧
     ¬ InRange (addrOf gPowTablesLabel) 56 ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := h.2.2.2.2.2.2.2.2.1 t ht
+  obtain ⟨-, -, hnw, hap⟩ := h.2.2.2.2.2.2.2.2.1 t ht
   have hS : initStack Sc = Sc + 288 := rfl
   have hstk := ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le h.1.1.1
   unfold NoWrap at hnw; unfold Apart ProverAsm.Statement.stackOf at hap
@@ -510,8 +510,7 @@ theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initS
   rw [ProverAsm.Layout.X64.GPowInit.FromIter.powersFrom_length] at u16 u40 hle1 hle2
   have hw0' : wordOf st4.data.dmem (addrOf gPowTablesLabel + 48#64) 4 = 0 := by rw [hd4]; exact hw0.2
   have hgb : gPowBlocks st4.data.dmem = [(p1, 8 * cap1), (p2, 8 * cap2)] := by
-    unfold gPowBlocks
-    rw [ite_eq_left_of_eq_true _ _ (eq_true hw0')]
+    rw [gPowBlocks_eq, ite_eq_left_of_eq_true _ _ (eq_true hw0')]
     show [(BitVec.ofNat 64 (wordOf st4.data.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 8) 8),
         8 * wordOf st4.data.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 0) 8),
       (BitVec.ofNat 64 (wordOf st4.data.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 32) 8),
