@@ -70,6 +70,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   gotPs : GotApart c.ps psSize
   rc : RcAt c.m0.dmem
   tables : TablesAt c.m0 c.n firstNonceTables
+  tablesGot : ∀ t ∈ firstNonceTables, GotApart (Kraken.label! t.1).toBitVec t.2.length
   ground : c.sponge.ground = none
   noPanics : NoPanics c.m0.dmem
   ready : PoolReady c.σ c.T c.p c.wp c.cell c.dtpoff c.sc c.m0.dmem
@@ -106,9 +107,9 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell tlsIndex dtpoff : BitVec 64} {�
     {openings : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
     (hpre : GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, tlsIndex, dtpoff, T, p, wp, sc⟩ := by
-  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, hgr, hnp,
+  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, htg, hgr, hnp,
     hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp, hsh⟩ := hpre
-  exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, hgr, hnp, hready,
+  exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
     hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp, hsh⟩
 
 variable {c : Call} (he : Entry c)

@@ -190,8 +190,10 @@ def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex d
 
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
-reads too); no panics so far; the pool ready (`PoolReady`: the topology of `T` threads, the pool at
-`p`, workers at `wp`, between two dispatches, the `T` workers' scratches `sc` holding their lines,
+reads too), which hold none of the runtime's GOT slots (`GotApart`: the dispatch's job reads them,
+and `drain` asks its job's bytes off the runtime's state); no panics so far; the pool ready
+(`PoolReady`: the topology of `T` threads, the pool at `p`, workers at `wp`, between two
+dispatches, the `T` workers' scratches `sc` holding their lines,
 which `drain` takes), with two threads or more the pool apart from the statics, `IN_TASK`, the cell,
 the runtime's memory and its GOT slots, its workers' parker words apart from it (`PoolPre`), the
 statics not wrapping around, the scratches apart from the stack, the tables, the state and its
@@ -206,6 +208,7 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
   let ps := reg m .rdi; let n := grindStack S
   PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
     TablesAt m n firstNonceTables ∧
+    (∀ t ∈ firstNonceTables, GotApart (Kraken.label! t.1).toBitVec t.2.length) ∧
     sponge.ground = none ∧ NoPanics m.dmem ∧ PoolReady σ T p wp cell dtpoff sc m.dmem ∧
     (2 ≤ T → PoolPre p wp T (tb + dtpoff) cell σ m.dmem) ∧
     NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
