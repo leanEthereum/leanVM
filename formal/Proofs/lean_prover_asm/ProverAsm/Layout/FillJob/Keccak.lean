@@ -58,7 +58,7 @@ def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
     (reg m .r12).toNat = a.height ∧ (reg m .r13).toNat = runRows ∧
     (reg m .r14).toNat = min runRows (a.height - runRows * t) ∧ reg m .rdx = reg m .rcx ∧
     (reg m .rcx).toNat = fillRows .keccak a.trace ∧ slotAt m 24 (runRows * t) ∧
-    slotAt m 312 ((2 ^ 64 - runRows * t) % 2 ^ 64) ∧ slotAt m 328 (8 * runRows * t) ∧
+    slotAt m 312 ((2 ^ 64 - runRows * t) % 2 ^ 64) ∧ slotAt m 328 (8 * runRows * t % 2 ^ 64) ∧
     slotAt m 664 (runRows * t) ∧ slotAt m 944 y.clo.toNat ∧ ∀ j < 4, slotAt m (2912 + 8 * j) mask3
 
 /-- **`KECCAK`'s block closure's contract** (lane A's to prove): `FillBlockSpec` of the piece. -/
