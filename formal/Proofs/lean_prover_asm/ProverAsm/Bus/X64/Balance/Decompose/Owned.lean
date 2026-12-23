@@ -38,7 +38,7 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 layout's offsets, its owner a `Some`. -/
 def OwnFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BlkFacts m0 a s b b r cs L g d ∧ b < (sideLay a s).offsets.length ∧ ∃ q, (sideOwners a s).getD b none = some q
+  BlkFacts m0 a s b (fun r cs => blocksRun a r s cs b) r cs L g d ∧ b < (sideLay a s).offsets.length ∧ ∃ q, (sideOwners a s).getD b none = some q
 
 /-- **At an owned block** (`cOw s`). -/
 def POw (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -47,7 +47,7 @@ def POw (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 /-- **At an owned block's offset**: `OwnFacts`, ghost 98 the owner's table. -/
 def OfFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BlkFacts m0 a s b b r cs L g d ∧ b < (sideLay a s).offsets.length ∧
+  BlkFacts m0 a s b (fun r cs => blocksRun a r s cs b) r cs L g d ∧ b < (sideLay a s).offsets.length ∧
     ∃ t c, (sideOwners a s).getD b none = some (t, c) ∧ (g 98).toNat = t
 
 /-- **At an owned block's offset** (`cOf s`). -/
@@ -57,11 +57,12 @@ def POf (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 /-- **The blocks loop's facts** on ghosts that agree below 91, in a memory that keeps the blocks `L`. -/
-theorem blkFacts_keep {m0 : MachineData} {a : BalanceArgs} {s b n : Nat} (hs : s < 3) {r : List E × E × List E}
+theorem blkFacts_keep {m0 : MachineData} {a : BalanceArgs} {s b : Nat}
+    {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)} (hs : s < 3) {r : List E × E × List E}
     {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hg : ∀ j < 91, g' j = g j) (hnw : ∀ x ∈ L, NoWrap x.1 x.2)
-    (hLk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) (hq : BlkFacts m0 a s b n r cs L g d) :
-    BlkFacts m0 a s b n r cs L g' d' := by
+    (hLk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) (hq : BlkFacts m0 a s b acc r cs L g d) :
+    BlkFacts m0 a s b acc r cs L g' d' := by
   obtain ⟨q1, q2, q3, q4, q5, q6, q7, hF, hJ, q10⟩ := hq
   have hF' := hF.keep hnw hLk
   have hJ' := hJ.keep hnw hLk
@@ -87,7 +88,7 @@ theorem cOw_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st) {Sy : SState}
     (hm : Match ((cBk s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cOw s).i))
-    (hok : quietChk σW (cBk s) (cOw s) 9 Sy = true) (htag : ((cBk s).envAt k g st.data).load 9 0 1 ≠ 0)
+    (hok : quietChk σW (cBk s) (cOw s) 9 Sy = true) (htag : tagZ.eval ((cBk s).envAt k g st.data) = false)
     (hoff : (g 81).toNat < (g (44 + 4 * s)).toNat) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b)
       (gOf σW ((cBk s).envAt k g st.data)) st' := by

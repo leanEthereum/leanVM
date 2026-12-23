@@ -57,7 +57,7 @@ theorem cKc_none (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (h
     {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st)
     (hmu : (SBool.cmp .ult .W64 (.var 56) (.var 93)).eval ((cBk s).envAt k g st.data) = true)
-    (htag : ((cBk s).envAt k g st.data).load 9 0 1 = 0) : False := by
+    (htag : tagZ.eval ((cBk s).envAt k g st.data) = true) : False := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hA.p
   obtain ⟨hb, h81, h85, hzl, -, hbo, hown, -⟩ := hbf
   have hnone := owner_none hA h81 hbo (hown _ hin b hbo) htag

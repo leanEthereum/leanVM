@@ -70,6 +70,9 @@ theorem cBk_base9 {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (
   rw [← hal, ← h81, off, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   grind
 
+/-- The test of the owner entry's tag's byte, zero at a `None`. -/
+def tagZ : SBool := .cmp .eq .W8 (.load 9 0 1) (.lit 0)
+
 /-- The owner entry's tag's byte at `cBk s`: its byte at `24 b` into `owners[s]`' buffer. -/
 theorem owner_tag {s b : Nat} {g : Nat → BitVec 64} {st : MachineState}
     {P : (Nat → BitVec 64) → MachineData → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -87,13 +90,14 @@ theorem owner_some {s b : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (h81 : (g 81).toNat = b)
     (hb : b < (sideOwners a s).length)
     (hown : OptPairAt st.data.dmem (off (g 88) (24 * b)) (sideOwners a s)[b])
-    (htag : ((cBk s).envAt k g st.data).load 9 0 1 ≠ 0) : ∃ q, (sideOwners a s)[b] = some q := by
+    (htag : tagZ.eval ((cBk s).envAt k g st.data) = false) : ∃ q, (sideOwners a s)[b] = some q := by
   cases ho : (sideOwners a s)[b] with
   | some q => exact ⟨q, rfl⟩
   | none =>
     rw [ho] at hown
+    simp only [tagZ, SBool.eval, Sym.eval] at htag
     rw [owner_tag hA h81, bytes_of_usizeAt hown 0 (by decide)] at htag
-    exact absurd (by decide) htag
+    exact absurd htag (by decide)
 
 /-- **The owner entry's tag's byte zero** at `cBk s`: `owners[s][b]` is `None`. -/
 theorem owner_none {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -101,13 +105,14 @@ theorem owner_none {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : 
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (h81 : (g 81).toNat = b)
     (hb : b < (sideOwners a s).length)
     (hown : OptPairAt st.data.dmem (off (g 88) (24 * b)) (sideOwners a s)[b])
-    (htag : ((cBk s).envAt k g st.data).load 9 0 1 = 0) : (sideOwners a s).getD b none = none := by
+    (htag : tagZ.eval ((cBk s).envAt k g st.data) = true) : (sideOwners a s).getD b none = none := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hb, Option.getD_some]
   cases ho : (sideOwners a s)[b] with
   | none => rfl
   | some q =>
     exfalso
     rw [ho] at hown
+    simp only [tagZ, SBool.eval, Sym.eval] at htag
     rw [owner_tag hA h81, tag_byte hown rfl] at htag
     exact absurd htag (by decide)
 
@@ -133,7 +138,7 @@ theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st) {Sy : SState}
     (hm : Match ((cBk s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cH s).i))
-    (hok : cBkHChk s Sy = true) (h92 : g 92 = 0) (htag : ((cBk s).envAt k g st.data).load 9 0 1 = 0) :
+    (hok : cBkHChk s Sy = true) (h92 : g 92 = 0) (htag : tagZ.eval ((cBk s).envAt k g st.data) = true) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st' := by
   simp only [cBkHChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
@@ -153,8 +158,10 @@ theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     PSide.keep h (by omega) hA.p hA.p.1 hin (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
       (fun _ _ => rfl) fun _ r cs _ _ _ _ hq => by
         obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
-        exact ⟨q1, q2, q3, q4, q5, q6, q7, by rwa [blocksRun_none_nil hb hnone hnil],
-          by rwa [blocksRun_none_nil hb hnone hnil]⟩
+        refine ⟨q1, q2, q3, q4, q5, q6, q7, ?_⟩
+        beta_reduce at q8 q9 ⊢
+        rw [blocksRun_none_nil hb hnone hnil]
+        exact ⟨q8, q9⟩
   have hgH : gOf σH ((cBk s).envAt k g st.data) = g := funext fun j => by
     by_cases hj : j = 85
     · subst hj

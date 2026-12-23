@@ -27,7 +27,7 @@ namespace ProverAsm.Bus.X64.Balance.Decompose
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
-open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier
+open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Bus.X64.LayoutTables (and15_toNat load_of_bytes)
 open ProverAsm.Commit.X64.Absorb (and_self_apply eq_apply)
 open ProverX64V3Clmul.Bus.LeafProveBalance
@@ -162,9 +162,10 @@ theorem fresh_bk {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} (hlen : B.
       exact ⟨hm, hnw, hf, hres, fun _ => ho, fun hb' => by rw [hborn] at hb'; cases hb'⟩
 
 /-- **The blocks loop's facts on other ghosts** that agree below 91. -/
-theorem blk_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b n : Nat} (hs : s < 3)
-    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s (BlkFacts m0 a s b n) g d)
-    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a s (BlkFacts m0 a s b n) g' d :=
+theorem blk_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
+    {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)} (hs : s < 3)
+    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s (BlkFacts m0 a s b acc) g d)
+    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a s (BlkFacts m0 a s b acc) g' d :=
   PSide.keep h (by omega) hP hP.1 hP.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
     (fun j hj => hg j (by omega)) fun _ _ _ _ _ _ _ hq => by
       simp only [BlkFacts, JobsAt, hg 81 (by omega), hg 85 (by omega), hg (57 + 7 * s) (by omega),
