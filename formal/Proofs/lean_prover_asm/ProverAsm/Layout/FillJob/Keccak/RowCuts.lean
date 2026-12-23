@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.Cuts
+public import ProverAsm.Layout.FillJob.Block.Edge
 
 /-!
 # `KECCAK`'s block closure: the rows' cuts
@@ -25,7 +26,7 @@ The `rTq` cuts carry the inlined carry-less product's constants' words (`clWs`).
 of memory (over 10 GB), as `clmul`'s does (`Bus.X64.LayoutTables.Clmul.Cuts`): the cuts `rRq0` … (directive 2067),
 after the operands' reversal, as `clmul`'s cut `rev`, name the reversed operands (XMM0's lanes, ghosts 300 and 301).
 
-The walks: `RowWalksHead`, `RowWalksWin`, `RowWalksStore`, `RowWalksClmul`.
+The walks: `RowWalksHead`, `RowWalksWin`, `RowWalksStore`, `RowWalksClmulA` to `RowWalksClmulC` (ten indices each).
 -/
 
 namespace ProverAsm.Layout.FillJob.Keccak
@@ -2910,6 +2911,27 @@ def rS33 : Cut2 where
   ro := roRow
   dirty := dirtyAll
   labels := labs
+
+/-! ## An edge's ghosts -/
+
+/-- The regions an edge into `B` takes from its source (`Block.pOf`) at most: every region into the product's cuts
+`rRq` (the operands' words born at `rTq`); 22 into the rows' head `cW` (the chunk header, the row and its instruction
+are each row's); 21 into the gather's loads `cL` (the lanes are each row's); else 25 (a load cut's 25 and 26 new at
+each edge). -/
+def edgeCap (B : Cut2) : Nat :=
+  if B.i = rRq0.i then B.rs.length else if B.i = cW.i then 22 else if B.i = (cL 0).i then 21 else 25
+
+/-- The ghosts of `B`'s vector lanes: the leaf's lanes there. -/
+def vσ (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  B.vregs.foldl (fun σ q => match S.vreg q.1 with
+    | some ls => σ ++ (q.2.zipIdx.filterMap fun (e, j) => match e with
+        | .var x => some (x, vlaneAt ls j)
+        | _ => none)
+    | none => σ) []
+
+/-- **The ghosts of an edge from `A` to `B`** at the leaf state `S`: `Block.mkσ`'s, with `edgeCap`, and the vector
+lanes' (`vσ`). -/
+def kσ (A B : Cut2) (S : SState) : List (Nat × Sym) := ProverAsm.Layout.FillJob.Block.mkσ edgeCap [] A B S ++ vσ B S
 
 end
 
