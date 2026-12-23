@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Entry
 public import ProverX64V3Clmul.Ntt.Transform.Walks2
-public import ProverX64V3Clmul.Ntt.Transform.ValPlan
+public import ProverX64V3Clmul.Ntt.Transform.ValCore
 
 /-!
 # `transform`'s facts: a base part and a phase-memory part
@@ -58,9 +58,6 @@ structure B0 [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData
   df : d.df = false
   logd : (g 21).toNat = c.a.N
   num : (g 29).toNat = c.a.numNtts
-
-/-- `Plan::new` of the call: on `T` threads, `log_d = N`, `num_ntts`, `start`. -/
-abbrev Call.plan [Kraken.Labels] (c : Call) : Plan := Plan.new c.T c.a.N c.a.numNtts c.a.start
 
 /-- **The base part of the fact at cut `j`** (but `c926`): `B0`; the plan's numbers as the code computes them,
 from the cut that names each on: `deep` (ghost `22`, `deepFit`), `par_log` (`23`), `L2 / num_ntts` at `c157`
