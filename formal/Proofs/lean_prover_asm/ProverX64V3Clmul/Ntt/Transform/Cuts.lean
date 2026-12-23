@@ -237,9 +237,13 @@ def c1160 : Cut2 :=
 def c1231 : Cut2 :=
   baseT (.var 36) 1231 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] planW
 
+/-- The plan's words but the window's address at `16(%rsp)`, where the hand-over's dispatch keeps its
+panic flag (`hoK`'s slot). -/
+def planWho : List Write := planW.filter fun w ↦ !(w.r == 0 && w.off == 24)
+
 /-- **The hand-over's end** (directive `1417`). -/
 def c1417 : Cut2 :=
-  baseT (.var 36) 1417 [(.rbp, .var 40)] planW
+  baseT (.var 36) 1417 [(.rbp, .var 40)] planWho
 
 end
 
