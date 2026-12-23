@@ -207,7 +207,7 @@ theorem rep_of_builderAt (hI : MerkleInv p np up uptr N cut lh tabs Arena Free d
     have hU := (hlev j hj).2.2 u (by rw [← hcnt]; exact hu)
     dsimp only
     rw [unitAddr, huptr j hj, show ups[j] + BitVec.ofNat 64 (8 * u) = off ups[j] (8 * u) from rfl,
-      ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt hU k hk]
+      ProverAsm.Bus.X64.bytes_of_usizeAt hU k hk]
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU.1, Nat.pow_mul]
   · -- outside the builder: the start's bytes, the `Once` word `INCOMPLETE`
     unfold Out

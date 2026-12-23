@@ -979,12 +979,6 @@ def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
 
 /-! ## The pool at a dispatch -/
 
-/-- `TOPOLOGY`'s bytes a dispatch reads: the two counts and the `Once` word. -/
-def topoBytes : Nat := 20
-
-/-- `POOL`'s bytes a dispatch reads: the pool's address and the `Once` word. -/
-def poolStaticBytes : Nat := 12
-
 /-- **The bytes a dispatch reads**: the pool's memory (`PoolMem`), `TOPOLOGY`'s 20 bytes (`topoBytes`), the
 12 of `POOL` (`poolStaticBytes`: its word and its `Once` state), the dispatcher's `WORKER_ID` at `cell`
 (8 bytes) and `GLOBAL_PANIC_COUNT` (8 bytes). The statics' padding, `TOPOLOGY + 20` to `+ 23` and `POOL + 12`
