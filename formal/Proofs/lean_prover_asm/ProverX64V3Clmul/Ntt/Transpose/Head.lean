@@ -121,15 +121,15 @@ theorem gD_ne {g : Nat → BitVec 64} {i : Nat} (h50 : i ≠ 50) (h51 : i ≠ 51
 
 theorem Ph.congr {g g' : Nat → BitVec 64} {d : MachineData} (hP : Ph x g d)
     (he : ∀ i, i < 50 → g' i = g i) : Ph x g' d := by
-  obtain ⟨⟨h20, h21, h22, h23, h29, h41⟩, h1, h2, hd, hmo, hrt, hdf⟩ := hP
+  obtain ⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, h1, h2, hd, hmo, hrt, hdf⟩ := hP
   rw [← he 20 (by omega)] at h20
   rw [← he 21 (by omega)] at h21
   rw [← he 22 (by omega)] at h22
   rw [← he 23 (by omega)] at h23
   rw [← he 29 (by omega)] at h29
   rw [← he 41 (by omega)] at h41
-  rw [← he 30 (by omega)] at h1 h2 hd
-  exact ⟨⟨h20, h21, h22, h23, h29, h41⟩, h1, h2, hd, hmo, hrt, hdf⟩
+  rw [← he 30 (by omega)] at h1 h2 hd ht
+  exact ⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, h1, h2, hd, hmo, hrt, hdf⟩
 
 theorem Hh.congr {g g' : Nat → BitVec 64} (he : ∀ i, i < 50 → g' i = g i) (a : BitVec 64) :
     Hh x g' a ↔ Hh x g a := by

@@ -148,7 +148,7 @@ theorem v44_eval {env : Env} {c : Nat} {out u : BitVec 64} (hc : c < 2 ^ 64)
 the outer memory. -/
 theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG x g') (hVG : VG x g')
     (e17 : g' 17 = x.fb) (hk' : Kept x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g' 9 := by
-  obtain ⟨h20, h21, h22, h23, h29, h41⟩ := hHG
+  obtain ⟨h20, h21, h22, h23, h29, h41, -⟩ := hHG
   obtain ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ := hVG
   have hmap := hx.capture
   have hb : ∀ {r : Nat} {b : BitVec 64} {n : Nat}, (c98.regions g')[r]? = some (b, n) →
@@ -301,7 +301,7 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' := by
   have hA' := head_gD hA
   have hP := hA'.p
-  obtain ⟨⟨h20, h21, h22, h23, h29, h41⟩, hlo, hhi, hdone, hmo, hrt, hdf⟩ := hP
+  obtain ⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, hlo, hhi, hdone, hmo, hrt, hdf⟩ := hP
   let env := head.envAt k (gD x g) st.data
   let g' := gOf σ98 env
   refine ⟨g', ?_⟩
@@ -318,12 +318,12 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have e30 : g' 30 = gD x g 30 := rfl
   have hVG : VG x g' := head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
   have hP' : PT x g' st'.data :=
-    ⟨⟨⟨h20, h21, h22, h23, h29, h41⟩, hlo, hhi,
+    ⟨⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, hlo, hhi,
       hdone.trans hx (Nat.le_of_lt hhi) hW fun a h ↦ .inl (hWs a h), hmo', hrt.trans hx hk hW hWs,
       hm.df.trans hdf⟩, hVG⟩
   refine hA'.next (S := S) (B := c98) (σ := σ98) (p := 9) (lim := [(0, 24, 120)]) hm hpc hok
-    (fresh98 hx ⟨h20, h21, h22, h23, h29, h41⟩ hVG e17 hk')
-    (fun q hq ↦ aliasesV_eval (c := c98) (g' := g') hx rfl ⟨h20, h21, h22, h23, h29, h41⟩ hVG hmo' q hq)
+    (fresh98 hx ⟨h20, h21, h22, h23, h29, h41, ht⟩ hVG e17 hk')
+    (fun q hq ↦ aliasesV_eval (c := c98) (g' := g') hx rfl ⟨h20, h21, h22, h23, h29, h41, ht⟩ hVG hmo' q hq)
     (fun q hq ↦ by simp [c98, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) head98_cov (H' := Hh x g') fun a h ↦ by
       unfold Hh at h ⊢; rwa [e30]) hP'

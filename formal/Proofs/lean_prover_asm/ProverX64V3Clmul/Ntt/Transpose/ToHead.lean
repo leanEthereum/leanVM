@@ -40,10 +40,10 @@ def P17 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Pr
   g 20 = x.c.cl ∧ g 21 = x.c.fp ∧ g 22 = x.c.view ∧ g 29 = x.cell ∧ g 41 = x.cell + 8#64 ∧
     MemOk x d.dmem ∧ RtKept x d.dmem ∧ d.df = false
 
-/-- The ghosts of the head's regions from the closure on. -/
+/-- The ghosts of the head's regions from the closure on, and the tile (ghost `30`) `x.t`. -/
 def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
   g 20 = x.c.cl ∧ g 21 = x.c.fp ∧ g 22 = x.c.view ∧ g 23 = x.c.cap ∧ g 29 = x.cell ∧
-    g 41 = x.cell + 8#64
+    g 41 = x.cell + 8#64 ∧ (g 30).toNat = x.t
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
@@ -492,7 +492,7 @@ head's. -/
 theorem aliasesH_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat → BitVec 64}
     {d : MachineData} (hHG : HG x g) (hmo : MemOk x d.dmem) : ∀ q ∈ aliasesH,
       q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  obtain ⟨h20, h21, h22, h23, h29, h41⟩ := hHG
+  obtain ⟨h20, h21, h22, h23, h29, h41, -⟩ := hHG
   have hmap := hx.capture
   have hr : ∀ r, r < 9 → (c.envAt k g d).regions[r]? = (rsH[r]?).map fun p ↦ (g p.1, p.2) :=
     fun r hr ↦ by
@@ -528,7 +528,7 @@ theorem aliasesH_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat �
 
 /-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. -/
 theorem c17_head (hp : Placed code k) (hx : Ok x)
-    (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) {g : Nat → BitVec 64} {st : MachineState}
+    (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st') st := by
   obtain ⟨g20, g21, g22, g29, g41, hmo, hrt, hdf⟩ := hA.p
@@ -575,7 +575,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
     · exact .inr (.inr h)
     · exact .inl (hWs a h)
   have hP : Ph x (gOf σ env) st'.data := by
-    refine ⟨⟨e20, e21, e22, e23, e29, e41⟩, by rw [e30], by rw [e30]; exact hlt, ?_, hmo',
+    refine ⟨⟨e20, e21, e22, e23, e29, e41, by rw [e30, ht]⟩, by rw [e30], by rw [e30]; exact hlt, ?_, hmo',
       hx.rtNow (hrt.of_same hx hk hW hWs) hk' hs hR, hm.df.trans hdf⟩
     intro t h1 h2
     rw [e30] at h2
@@ -653,7 +653,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
         · exact (hts.2.2.2 _ hin).1 h
         · exact (hts.2.2.2 _ hin).2 h
     · simp [head, rsH, rs0] at hq
-  · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41⟩ hmo'
+  · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41, by rw [e30, ht]⟩ hmo'
 
 end
 

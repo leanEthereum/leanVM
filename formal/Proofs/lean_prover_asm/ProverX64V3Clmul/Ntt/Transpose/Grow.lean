@@ -157,7 +157,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     show env.base 0 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (env := env) (b := g 17) (n := 184) rfl, g17_eq hA,
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
-  have hrdi : reg st1.data .rdi = x.cell + 8#64 := (hm.regs .rdi _ w98_8_regs.2.1).trans hHG.2.2.2.2.2
+  have hrdi : reg st1.data .rdi = x.cell + 8#64 := (hm.regs .rdi _ w98_8_regs.2.1).trans hHG.2.2.2.2.2.1
   have hrsi : reg st1.data .rsi = BitVec.ofNat 64 len := (hm.regs .rsi _ w98_8_regs.2.2.1).trans hlen
   have hrdx : (reg st1.data .rdx).toNat = needOf x - len := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ w98_8_regs.2.2.2.1]

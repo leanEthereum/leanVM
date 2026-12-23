@@ -40,6 +40,8 @@ structure Ctx where
   off : Nat
   lines : Nat → BitVec 64 × Nat
   c : TCapture
+  /-- The tile being run: ghost `30`'s value from the head to the tile's end. -/
+  t : Nat := 0
 
 namespace Ctx
 
