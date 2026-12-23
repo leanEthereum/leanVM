@@ -352,4 +352,198 @@ theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb t
 
 end
 
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sw : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **`RunW` across a futex wake** from the frame's base (`Sw + 8 ≤ S` bytes): it writes only its scratch stack,
+none of the runtime's or the GOT's, none of what the fragment keeps. -/
+theorem RunW.futex (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSw : Sw + 8 ≤ S) {σ : RtState} {d1 d2 : MachineData}
+    (hr : RunW rt σs T pool wp cell sc tlsIndex m0 σ d1) (hk : Kept m0.dmem d1.dmem)
+    (hrsp : rspOf d1 = Fragment.fragBase m0) (hso : SameOutside d1.dmem d2.dmem (scratch d1 Sw))
+    (hkept : Kept d1.dmem d2.dmem) : RunW rt σs T pool wp cell sc tlsIndex m0 σ d2 := by
+  have hpre := Fragment.callee_rtPre h.rtPre hSw hrsp hk hr.1.1 hr.1.2.1 hr.1.2.2.1 hr.1.2.2.2.1
+  refine ⟨hr.1.frame hkept hso fun q hq => ⟨hpre.2.2.2.1 q (scratchRet_of_scratch hq),
+      fun l hl i hi he => hpre.2.2.2.2.2 l hl i hi (he ▸ scratchRet_of_scratch hq)⟩, hr.2.1,
+    fun q hq hnp hs => (hso q fun hsc => (ready_off h hS8 hq).2.1
+      (Fragment.callee_scratchRet h.rtPre.1 hSw hrsp (scratchRet_of_scratch hsc))).trans (hr.2.2 q hq hnp hs)⟩
+
+/-- A parker word's bytes written (region `rD + 1` at `cWP`) are the pool's memory. -/
+theorem parker_in {t : Nat} (ht : t + 1 < T) (ho : WordAt m0.dmem (onceAddr wp (t + 1)) 4 0)
+    (h91 : g 91 = parkerOf m0.dmem wp (t + 1)) {d : MachineData} {q : BitVec 64}
+    (hq : InLim (cWP.envAt k g d) [(rD + 1, 0, 4)] q) : PoolW pool wp T m0.dmem q := by
+  obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hq
+  rw [List.mem_singleton.mp hq'] at hb h1 h2
+  have e : (cWP.envAt k g d).regions[rD + 1]? = some (g 91, 4) := rfl
+  rw [e, h91] at hb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+  refine .inr ⟨t + 1, ht, ho, ?_⟩
+  simp only [InRange]
+  rw [BitVec.toNat_sub]
+  simp at h1 h2
+  omega
+
+/-- **A byte of `cWP`'s regions** is none of a futex wake's scratch stack below the frame. -/
+theorem cWP_notScratch (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 8 Out H cWP P g st)
+    (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {t : Nat} (ht : t + 1 < T)
+    (h88 : g 88 = wp + BitVec.ofNat 64 (workerBytes * (t + 1))) (ho : WordAt m0.dmem (onceAddr wp (t + 1)) 4 0)
+    (h91 : g 91 = parkerOf m0.dmem wp (t + 1)) {d : MachineData} (hd : rspOf d = Fragment.fragBase m0)
+    {r : Nat} {b : BitVec 64} {n : Nat} (hb : (cWP.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat}
+    (hi : i < n) : ¬ scratch d Sw (b + BitVec.ofNat 64 i) := by
+  have pm : ∀ {q}, PoolMem pool wp T m0.dmem q → ¬ scratch d Sw q := fun hq hs =>
+    (h.frame.sharedApart.2.2.2 _ (.inl hq)).1
+      (Fragment.callee_scratchRet h.rtPre.1 hSw hd (scratchRet_of_scratch hs))
+  have hb' : (cWP.regions g)[r]? = some (b, n) := hb
+  rcases (show r < 18 ∨ r = 18 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ 22 ≤ r by omega) with hr | rfl | rfl | rfl | rfl | hr
+  · exact (b_callee h hSw (σ := σs) (fun _ h => .inl h) hd
+      (s1_regionOf hA (rest := [(83, 640), (87, 16), (88, 24), (91, 4)]) rfl rfl hg hr hb hi)).2
+  · rw [show (cWP.regions g)[18]? = some (g 83, 640) from rfl, h83] at hb'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    exact pm (.inl (inR _ hi))
+  · rw [show (cWP.regions g)[19]? = some (g 87, 16) from rfl, h87] at hb'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    exact fun hs => ((lcpi0_ok (σ := σs) h hS8).2.2.2 i hi).2
+      (Fragment.callee_scratchRet h.rtPre.1 hSw hd (scratchRet_of_scratch hs))
+  · rw [show (cWP.regions g)[20]? = some (g 88, 24) from rfl, h88] at hb'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    exact pm (.inr (.inl (ProverX64V3Clmul.Runtime.wAddr_inRange ht hi)))
+  · rw [show (cWP.regions g)[21]? = some (g 91, 4) from rfl, h91] at hb'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    exact pm (.inr (.inr ⟨t + 1, ht, ho, inR _ hi⟩))
+  · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsD, rs1, labR]; omega)] at hb'
+    cases hb'
+
+omit [Host] in
+/-- `cWP`'s walk's writes: D1's and the parker word, the source's dirty ranges first. -/
+theorem limP_split {env : Env} {q : BitVec 64} (hq : InLim env (dirtyD ++ limP) q) :
+    InLim env (dirtyD ++ dirtyD) q ∨ InLim env [(rD + 1, 0, 4)] q := by
+  rw [limP, ← List.append_assoc] at hq
+  exact inLim_append.mp hq
+
+/-- **A parked started worker's wake**: its parker word exchanged; where it was not `-1`, to the next worker's
+head or, past the last, to `drain`'s call; else a futex wake (`FutexWakeSpec` with `Sw + 8 ≤ S` bytes of stack),
+to `cWF`. -/
+theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWP
+      (PWP rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWH
+        (fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWF
+        (fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cS
+        (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2)) st := by
+  obtain ⟨t, hP, ho, h91⟩ := hA.p
+  have ht : t + 1 < T := hP.2.1
+  have hPW := hP.1
+  obtain ⟨⟨⟨hB, σ, hrw, -⟩, -⟩, h83, h86, -, h87⟩ := id hPW
+  have hit : g 56 = tb + dtpoff := hB.2.2.2.1
+  have hrs : cWP.rs[0]? = some (17, 2888 + 8) := rfl
+  have out : ∀ {d : MachineData} {q}, InLim (cWP.envAt k g d) [(rD + 1, 0, 4)] q →
+      OutB S σs pool wp T sc (tb + dtpoff) m0 q := fun hq => by
+    have hpm := (parker_in (pool := pool) ht ho h91 hq).mem
+    exact ⟨.inr (.inr (.inr (.inl hpm))), pool_off h hpm⟩
+  have hrun : ∀ {S' : SState} {st1 : MachineState}, Match (cWP.envAt k g st.data) S' st1.data →
+      writesWithin S' limP = true → ∀ σ, RunW rt σs T pool wp cell sc tlsIndex m0 σ st.data →
+      RunW rt σs T pool wp cell sc tlsIndex m0 σ st1.data := fun hm hw σ hr =>
+    RunW.walk h hS8 hA hr hm hw fun q hq => by
+      rcases inLim_append.mp hq with hq | hq
+      · exact dirtyD_in h hA (rest := [(88, 24), (91, 4)]) rfl hit h83 hq
+      · exact .inr (.inr (parker_in ht ho h91 hq))
+  have hAa : cWP.aliases.lookup inTaskS = some (4, 0) := rfl
+  have cov : ∀ {σ' : List (Nat × Sym)} {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData},
+      (dirtyD ++ dirtyD).all (covered σ' [] cWP B) = true → GOk σ' [] (cWP.envAt k g st.data) g' →
+      ∀ q, InLim (cWP.envAt k g st.data) (cWP.dirty ++ limP) q →
+        InLim (B.envAt k g' d) B.dirty q ∨ OutB S σs pool wp T sc (tb + dtpoff) m0 q := fun hc hv q hq =>
+    (limP_split hq).imp (covered_all hv hc) out
+  obtain ⟨hok0, hok1, hc0, hc1⟩ := wWP_ok
+  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wWP ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun st1 hl => .done _ (.inr (.inr (toS h hA (rest := [(88, 24), (91, 4)]) rfl hAa hPW hl.1 hl.2.2 hok0
+        (cov hc0 fun _ _ => rfl) (hrun hl.1 (writes_of_edgeOk2 hok0))))),
+      fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := [(88, 24), (91, 4)]) rfl rfl hAa hP
+        (end_false hl.2.1.1 hP.2.2.1 hP.2.2.2 ht) hl.1 hl.2.2 hok1 (cov hc1 fun _ _ => rfl)
+        (hrun hl.1 (writes_of_edgeOk2 hok1)))),
+      fun st1 hl => ?_, trivial⟩
+  -- the futex wake
+  obtain ⟨hm, -, hpc, hret⟩ := hl
+  obtain ⟨rdi, rdx, rsp⟩ := wWP_futex_regs
+  obtain ⟨hok, hcov⟩ := wWP_futex_ok
+  have hw := writes_of_callOk2 hok
+  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hrsp := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
+  have hrw1 := hrun hm hw σ hrw
+  have hpre := Fragment.callee_rtPre h.rtPre hSw hrsp hk1 hrw1.1.1 hrw1.1.2.1 hrw1.1.2.2.1 hrw1.1.2.2.2.1
+  have hal20 : BinOp.apply .add .W64 (g 86) (g 89) = g 88 + BitVec.ofInt 64 (-24) :=
+    hA.m.aliases (.bin .add .W64 (.var 86) (.var 89)) rD (-24) rfl
+  have h88 : g 88 = wp + BitVec.ofNat 64 (workerBytes * (t + 1)) := by
+    rw [h86, hP.2.2.1] at hal20
+    simp only [BinOp.apply, low_W64, ext_W64] at hal20
+    have := congrArg (· + BitVec.ofNat 64 24) hal20
+    simp only [BitVec.add_assoc, show BitVec.ofInt 64 (-24) + BitVec.ofNat 64 24 = 0#64 by decide,
+      BitVec.add_zero, ← BitVec.ofNat_add] at this
+    rw [← this, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega]
+  refine (At2.call (B := cWF) (σ := []) (res := []) (resM := []) (p := rD) (lim := limP) (clim := []) (cp := [])
+    (Rc := scratch st1.data Sw) (H' := fun _ _ => False)
+    (P' := fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d)
+    hA hm ⟨hpc, hret⟩ hwake ⟨⟨hpre.1, by rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]; rfl,
+      .inr (by rw [show reg st1.data .rdx = _ from hm.regs _ _ rdx]; rfl)⟩, hm.df.trans hB.1⟩ rfl hok
+    fun st2 hq => ?_).mono fun _ h => .inr (.inl ⟨_, h⟩)
+  obtain ⟨⟨hso, hsv⟩, hdf2⟩ := hq
+  have hgc : ∀ j, gC [] [] [] (cWP.envAt k g st.data) st2.data j = g j := fun j =>
+    gC_gok [] [] [] _ st2.data j (by simp [exOf])
+  have h87' := (hgc 87).trans h87
+  refine ⟨{ frame := hso.mono fun q hq => .inr (.inl hq)
+            rc := fun q hq => .inl (outB_below h hS8 (Fragment.callee_scratch h.rtPre.1 hSw hrsp hq).1)
+            apart := fun r b n hr i hi => cWP_notScratch h hS8 hSw hA ⟨hB.2.1, hB.2.2.1, hit⟩ h83 h87 ht h88 ho h91
+              hrsp hr hi
+            kept := hsv.2
+            saved := hsv.1 },
+    fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
+    fun q hq => aliasD_at hA (rest := [(88, 24), (91, 4)]) rfl hAa (B := cWF) (rest' := []) rfl
+      (fun j _ => hgc j) h87' _ q hq,
+    boundsD_at h hA (B := cWF) rfl rfl rfl (hgc 17) h87' _, fun q hq => ?_,
+    ⟨t, PR.step hPW (fun j _ => hgc j) (hdf2.trans hB.1.symm) ((hm.kept_ro hA.wf).trans hsv.2)
+      (fun σ' hr => RunW.futex h hS8 hSw (hrun hm hw σ' hr) hk1 hrsp hso hsv.2),
+      ht, (hgc 89).trans hP.2.2.1, (hgc 90).trans hP.2.2.2⟩⟩
+  rcases hq with hq | hq
+  · rw [List.append_nil] at hq
+    rcases limP_split hq with hq | hq
+    · exact .inl (covered_all (gC_gok [] [] [] _ st2.data) hcov hq)
+    · exact .inr (.inr (.inl (out hq)))
+  · exact hq.elim
+
+/-- **After the futex wake**: to the next worker's head or, past the last, to `drain`'s call. -/
+theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWF
+      (fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWH
+        (fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cS
+        (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2)) st := by
+  obtain ⟨t, hP⟩ := hA.p
+  have hPW := hP.1
+  obtain ⟨⟨⟨hB, -⟩, -⟩, h83, -, -, -⟩ := id hPW
+  have hrun : ∀ {S' : SState} {st1 : MachineState}, Match (cWF.envAt k g st.data) S' st1.data →
+      writesWithin S' dirtyD = true → ∀ σ, RunW rt σs T pool wp cell sc tlsIndex m0 σ st.data →
+      RunW rt σs T pool wp cell sc tlsIndex m0 σ st1.data := fun hm hw σ hr =>
+    RunW.walk h hS8 hA hr hm hw fun q hq => dirtyD_in h hA (rest := []) rfl hB.2.2.2.1 h83 hq
+  have hAa : cWF.aliases.lookup inTaskS = some (4, 0) := rfl
+  obtain ⟨hok0, hok1, hc0, hc1⟩ := wWF_ok
+  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wWF ⟨trivial, trivial, trivial⟩
+    ⟨fun st1 hl => .done _ (.inr (toS h hA (rest := []) rfl hAa hPW hl.1 hl.2.2 hok0
+        (fun q hq => .inl (covered_all (fun _ _ => rfl) hc0 hq)) (hrun hl.1 (writes_of_edgeOk2 hok0)))),
+      fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := []) rfl rfl hAa hP
+        (end_false hl.2.1.1 hP.2.2.1 hP.2.2.2 hP.2.1) hl.1 hl.2.2 hok1
+        (fun q hq => .inl (covered_all (fun _ _ => rfl) hc1 hq)) (hrun hl.1 (writes_of_edgeOk2 hok1)))), trivial⟩
+
+end
+
 end ProverAsm.Layout.X64.Build

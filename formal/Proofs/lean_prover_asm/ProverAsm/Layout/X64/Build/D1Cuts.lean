@@ -85,7 +85,8 @@ def cWH : Cut2 where
   labels := labs1
   ro := roD ++ [rD]
 
-/-- **A parked started worker** (559): RSI its thread's handle (ghost 92), its parker word (region `rD + 1`). -/
+/-- **A parked started worker** (559): RSI its thread's handle (ghost 92), its parker word (region `rD + 1`); the
+futex wake returns to 570. -/
 def cWP : Cut2 where
   i := 559
   rs := rsD ++ [(88, 24), (91, 4)]
@@ -97,6 +98,7 @@ def cWP : Cut2 where
   born := [rPool, rD, rD + 1]
   labels := labs1
   ro := roD ++ [rD]
+  ret := 570
 
 /-- **After the futex wake** (570). -/
 def cWF : Cut2 where
