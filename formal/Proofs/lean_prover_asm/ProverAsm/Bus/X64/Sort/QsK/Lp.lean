@@ -266,7 +266,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     -- `median3_rec`
     rw [hst] at hpc h
     simp only [Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, hi⟩, -⟩, hok⟩, hσ⟩, hk22⟩, rsp⟩, rdi⟩, rsi⟩, rdx⟩, rcx⟩ := h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, hi⟩, hlz⟩, hok⟩, hσ⟩, hk22⟩, rsp⟩, rdi⟩, rsi⟩, rdx⟩, rcx⟩ := h
     subst hl hi
     have hw' := ww_of_callOk2 hok
     obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' hl0
@@ -328,7 +328,13 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
           rw [hlen'] at ht
           rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
           omega) id
-      refine ⟨⟨hdf2, ?_, ?_, σc', pre, cur, hrt2, hvd2, hperm, hdone, ?_, ?_, ?_⟩, i, ?_, ?_⟩
+      have hz : 0 < (g 22).toNat := by
+        have := condB_eval hc hlz
+        rw [ev_limZ] at this
+        have h' : ¬(g 22).toNat % 2 ^ 32 = 0 := of_decide_eq_false this
+        rw [Nat.mod_eq_of_lt hL1] at h'
+        omega
+      refine ⟨⟨hdf2, ?_, ?_, σc', pre, cur, hrt2, hvd2, hperm, hdone, ?_, ?_, ?_⟩, by rw [g22]; exact hz, i, ?_, ?_⟩
       · rw [g21]; exact h33
       · show (gC _ _ _ E d2 22).toNat < _ ∧ (gC _ _ _ E d2 22).toNat ≤ L
         rw [g22]; exact ⟨hL1, hL2⟩
