@@ -6,11 +6,8 @@ use verifier::keccak_hash;
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = 16;
 
-/// The bytes of a [`Statement`].
+/// The bytes of a [`statement`].
 pub const STATEMENT_BYTES: usize = 40;
-
-/// The statement of a list of claims, [`statement`].
-pub type Statement = [u8; STATEMENT_BYTES];
 
 /// The tag of a claim's hash in a statement.
 pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
@@ -39,7 +36,9 @@ pub fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
 ///
 /// It does not check the claims: [`PcsClaim::encode`] gives the bytes of a claim that [`verify`](crate::verify)
 /// refuses too.
-pub fn statement<'a>(claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: ExactSizeIterator>) -> Option<Statement> {
+pub fn statement<'a>(
+    claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: ExactSizeIterator>,
+) -> Option<[u8; STATEMENT_BYTES]> {
     let claims = claims.into_iter();
     if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&claims.len()) {
         return None;
