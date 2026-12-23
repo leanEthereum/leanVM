@@ -2,12 +2,14 @@ module
 
 public import ProverAsm.Layout.FillJob.Block.Set.Enter
 public import ProverAsm.Layout.FillJob.Block.Ghosts
+public import ProverAsm.Layout.FillJob.Block.Reduce
 
 /-!
 # `SET`'s block closure: the sites' steps
 
 - `site_move`: a site's facts across an edge that keeps the ghosts `keepS` (the bases, the row, its `Op`, the values
   so far, the index), the bytes the claims read and the buffer, for phases with no ghost of their own (`cC`, `iC`);
+- `rC_val`: after `clmul`'s return (`rC s`), the walk's reduction of the product is the site's value;
 - `i_step`: after `OnceLock::initialize`'s return (`iC s`), `TABLES` built (`cC s`).
 -/
 
@@ -52,6 +54,17 @@ theorem site_move {s ph ph' : Nat} (hph : ph = 1 ∨ ph = 2) (hph' : ph' = 1 ∨
     rw [e _ hv]
     exact hvals s' hs' h1
   · rcases hph' with rfl | rfl <;> exact ⟨hle, hb⟩
+
+
+/-- **The site's value after `clmul`**: the walk's reduction of the product's words (ghosts 44, 45) is
+`kWord (g_at x)`. -/
+theorem rC_val {s j o : Nat} {g : Nat → BitVec 64} {d : MachineData} (h : PhaseF B j s o 3 g d) (env : Env)
+    (h44 : env.vars 44 = g 44) (h45 : env.vars 45 = g 45) :
+    (Block.redS (.var 44) (.var 45)).eval env = kWord (B.ctx.gAt (B.x j s o)) := by
+  obtain ⟨hle, -, e44, e45⟩ := h
+  rw [Block.redS_eval]
+  show reduceTail (env.vars 44) (env.vars 45) = _
+  rw [h44, h45, e44, e45, reduceTail_clmul, gAt_of_le _ hle, kWord_gPow_split (B.x j s o)]
 
 end
 
