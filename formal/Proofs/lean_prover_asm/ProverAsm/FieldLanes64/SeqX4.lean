@@ -119,12 +119,12 @@ theorem mulSum_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc :
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 3 → BitVec 256)
     (R : Mem 64 → Prop)
     (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)
-    (ha0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 320) 32 = some (a 0).toInt)
-    (ha1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 64) 32 = some (a 1).toInt)
-    (ha2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 128) 32 = some (a 2).toInt)
-    (hb0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 32) 32 = some (b 0).toInt)
-    (hb1 : Mem.loadInt s.dmem s.regs.rsp.toBitVec 32 = some (b 1).toInt)
-    (hb2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 96) 32 = some (b 2).toInt)
+    (ha0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 320) 32 = some ((a 0).toNat : Int))
+    (ha1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 64) 32 = some ((a 1).toNat : Int))
+    (ha2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 128) 32 = some ((a 2).toNat : Int))
+    (hb0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 32) 32 = some ((b 0).toNat : Int))
+    (hb1 : Mem.loadInt s.dmem s.regs.rsp.toBitVec 32 = some ((b 1).toNat : Int))
+    (hb2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 96) 32 = some ((b 2).toNat : Int))
     (hmem : s.dmem =⋆ Kraken.Stack.Owned 32 (s.regs.rsp.toBitVec + 800) ⋆
       (Kraken.Stack.Owned 32 (s.regs.rsp.toBitVec + 352) ⋆
         (Kraken.Stack.Owned 32 (s.regs.rsp.toBitVec + 384) ⋆ R)))
@@ -174,7 +174,7 @@ theorem mulSum_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc :
       AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
       Int64.toBitVec_ofNat, add_zero_64, hal320, hal64, hal128, hal32, hal96, hal0, Bool.not_true,
       Bool.and_false, Bool.false_eq_true, ite_false, ha0, ha1, ha2, hb0, hb1, hb2,
-      BitVec.ofInt_toInt, take_zeroExtend_256, imm_0_take, imm_17_take]
+      ofInt_toNat, take_zeroExtend_256, imm_0_take, imm_17_take]
   refine All_storeAvx' ?_ ?_ ?_
   · exact hal800
   · exact isSome_loadInt_of_owned hmem

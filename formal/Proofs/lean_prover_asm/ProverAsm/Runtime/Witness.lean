@@ -407,17 +407,32 @@ theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
     get?_store_in (by decide) (by rw [e]; omega), e]
 
 /-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
-not initialized, and no thread panicking. -/
+not initialized, mapped, not wrapping and off the call's stack, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
-      NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
+      NoPanic m2.dmem ∧ Mapped m2.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m2 16 p) ∧
+      GotApart (addrOf poolLabel) 16 := by
   have hp0 := addrOf_eq poolLabel (by decide)
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) (.inr rsp2)⟩,
-    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ hl i hi h ↦ by
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_,
+    fun i hi ↦ by
+      rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2
+      by_cases h : i < 8
+      · rw [get?_store_in (by decide) (by bv_omega)]; rfl
+      · rw [get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega)]; rfl,
+    by rw [hp0]; unfold NoWrap; decide,
+    fun p hp h ↦ by
+      rw [hp0] at hp
+      unfold scratchRet InRange at h
+      unfold InRange at hp
+      simp only [rspOf, rsp2] at h
+      bv_omega,
+    fun _ hl i hi h ↦ by
       have := (got_labels _ hl).2
       rw [gotAddr_add hl i, hp0] at h
       change ((BitVec.ofNat 64 _) - 0x3000#64).toNat < 16 at h
