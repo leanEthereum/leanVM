@@ -942,6 +942,36 @@ theorem gptApart_rsB :
     RegionsApart [(0x7000, 56)] ((rspOf sB, proveBuildLoc.frameBytes) :: rsB) :=
   regionsApart_of _ _ (by decide +kernel)
 
+/-- The layout's shifts fit: `mu` and `n_lanes` `0`, each `taus` `0`, both placements of `3` variables. -/
+theorem shiftsB : ShiftsFit argsB.layout := by
+  refine ⟨by decide, by decide, by decide, fun c p hc => ?_⟩
+  have hp : ∀ c < 210, ∀ p, pls.getD c none = some p → p.variableCount < 64 := by decide
+  by_cases h : c < 210
+  · exact hp c h p hc
+  · rw [show argsB.layout.placements = pls from rfl, List.getD_eq_getElem?_getD,
+      List.getElem?_eq_none (by rw [show pls.length = 210 by decide]; omega)] at hc
+    cases hc
+
+/-- The layout's placements' buffer: the block of its `Vec` at `72` is `pl`'s `5040` bytes, data memory, inputs off the frame. -/
+theorem placementsB : let pb := vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24
+    Mapped sB.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧
+      ∀ p, InRange pb.1 pb.2 p → argsB.inputs p ∧ ¬ InRange (rspOf sB) proveBuildLoc.frameBytes p := by
+  have hL : proveBuildLoc.layout sB = rsp + 2432#64 := by decide
+  have e1 : wordOf dmB (off (off (rsp + 2432#64) 72) 8) 8 = pl.toNat :=
+    wordOf_ws h_lay 10 pl.toNat (by decide) (by decide) (by decide) (by decide)
+  have e2 : wordOf dmB (off (rsp + 2432#64) 72) 8 = 210 :=
+    wordOf_ws h_lay 9 210 (by decide) (by decide) (by decide) (by decide)
+  have hv : vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24 = (pl, 5040) := by
+    unfold vecBlock
+    rw [hL, show sB.dmem = dmB from rfl, e1, e2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  intro pb
+  rw [show pb = (pl, 5040) from hv]
+  refine ⟨mapped_of h_pl 5040 (by rw [length_ws]; decide), noWrap_of (by decide), fun p hp => ?_⟩
+  have := inRange_bound (by decide : pl.toNat = 0x214000) hp (by decide)
+  refine ⟨⟨_, by decide, hp⟩, ?_⟩
+  rw [show proveBuildLoc.frameBytes = 2888 from rfl]
+  exact notIn (by decide : (rspOf sB).toNat = 0x100000) (by decide) (by omega)
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -967,8 +997,8 @@ theorem build_pre :
       split <;> rfl,
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
-    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), by decide,
-    by decide⟩
+    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)),
+    shiftsB, placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReads]
