@@ -63,6 +63,11 @@ def split(k):
     return next((s[1], len(s[2])) for s in fnrules.I.CORE[k][1] if s[0] == 'match')
 
 
+def arm_root(k):
+    """Each arm's witnesses are found on the path holding `arm nsel r`: the value's read is stated under it (`sub`)."""
+    return k == 'pcs_claim'
+
+
 def _match(k):
     """`(x, arms)` of its `match` on the claim's size."""
     return next((s[1], s[2]) for s in fnrules.I.CORE[k][1] if s[0] == 'match')
