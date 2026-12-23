@@ -89,7 +89,7 @@ stay the whole level's. -/
 theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState) (htop : j = 5 → ∀ s, c.pin s)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
-    Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => ((5 ≤ j ∧ c.Done st') ∨ AtStop st') ∨ ∃ j' g',
       At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
         (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j')) st := by
   match j, hA with
@@ -135,8 +135,8 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
     have hlt := hp.rnd_xadd hA.p
     refine .step _ _ (cX_xadd hk hp hA) fun s ⟨gx, hX, hgx⟩ => ?_
     refine Eventually.mono (cXa_step (c := { c with pin := c.arrivePin g }) hk (hp.repin _) hX) fun s h => ?_
-    rcases h with h | ⟨g', h, h21, -, h20, hu⟩ | ⟨g', h, -⟩
-    · exact .inl (.inl h)
+    rcases h with ⟨h, -⟩ | ⟨g', h, h21, -, h20, hu, -⟩ | ⟨g', h, -⟩
+    · exact .inl (.inl ⟨by decide, h⟩)
     · refine .inr ⟨0, g', { h with p := Call.P8_top (htop rfl) h.p }, ?_, fun h => absurd h (by decide),
         fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 200 < 300 * (c.rnd g + 1)
@@ -153,7 +153,7 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
     refine Eventually.mono (c2_step hk hp hA) fun s h => ?_
     rcases h with h | h | ⟨g', h, -⟩
     · exact .inl (.inr h)
-    · exact .inl (.inl h)
+    · exact .inl (.inl ⟨by decide, h⟩)
     · have := Call.p5_29 h.p
       refine .inr ⟨7, g', h, ?_, fun h => absurd h (by decide), fun _ => by decide⟩
       show 2 * (g' 29).toNat + 1 < 200
@@ -166,7 +166,7 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
   | j + 8, hA =>
     refine Eventually.mono (c5r_step hk hp hA) fun s h => ?_
     rcases h with h | ⟨g', h, -, hlt⟩
-    · exact .inl (.inl h)
+    · exact .inl (.inl ⟨by omega, h⟩)
     · refine .inr ⟨7, g', h, ?_, fun h => absurd h (by omega), fun _ => by decide⟩
       show 2 * (g' 29).toNat + 1 < 2 * (g 29).toNat
       omega
@@ -185,7 +185,7 @@ theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
       Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
         At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st :=
     fun j g st hA => (complete_step hk hp.toPreC hHM j g st (fun _ _ => trivial) hA).mono
-      fun _ h => h.imp id fun ⟨j', g', h, hlt, _⟩ => ⟨j', g', h, hlt⟩
+      fun _ h => h.imp (Or.imp_left And.right) fun ⟨j', g', h, hlt, _⟩ => ⟨j', g', h, hlt⟩
   refine Eventually.mono (p := fun s => c.Done s ∨ AtStop s)
     (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => by
       rcases h with ⟨h1, h2, h3, -⟩ | h

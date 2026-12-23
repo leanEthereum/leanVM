@@ -32,22 +32,26 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **To the `lock xadd`**: from a cut `j` of `complete` other than its `lock xadd` (`node 5`), the machine
-reaches the return, a stop, or the `lock xadd`, then from a group's cut (`j ≤ 4`) with that group's ghosts. -/
+reaches the return, from the whole level's cuts (`6 ≤ j`) only, a stop, or the `lock xadd`, then from a group's
+cut (`j ≤ 4`) with that group's ghosts. -/
 theorem to_xadd (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {j : Nat} (hj : j ≠ 5)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
-    Eventually (step1 Host.exe) (fun s => c.Done s ∨ AtStop s ∨
+    Eventually (step1 Host.exe) (fun s => (6 ≤ j ∧ c.Done s) ∨ AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ j ≤ 4 ∧ Keep g g') st := by
   refine Cfg.spec2 node (fun _ => c.Hx)
-    (fun i g' d => (if i = 5 then False else fact c i g' d) ∧ (i ≤ 5 → j ≤ 4 ∧ Keep g g')) (μ c)
-    (fun i gi sti hA => ?_) (j := j)
-    { hA with p := ⟨by rw [ite_eq_right hj]; exact hA.p, fun h => ⟨by omega, rfl, rfl, rfl, rfl⟩⟩ }
-  obtain ⟨hf, hinv⟩ := hA.p
+    (fun i g' d => (if i = 5 then False else fact c i g' d) ∧ (i ≤ 5 → j ≤ 4 ∧ Keep g g') ∧ (j ≤ 4 → i ≤ 4))
+    (μ c) (fun i gi sti hA => ?_) (j := j)
+    { hA with p := ⟨by rw [ite_eq_right hj]; exact hA.p, fun h => ⟨by omega, rfl, rfl, rfl, rfl⟩, id⟩ }
+  obtain ⟨hf, hinv, hj4⟩ := hA.p
   by_cases h5 : i = 5
   · subst h5; simp at hf
   rw [ite_eq_right h5] at hf
   refine (complete_step hk hp hHM i gi sti (fun h => absurd h h5) { hA with p := hf }).mono fun s h => ?_
-  rcases h with (h | h) | ⟨j', g', h, hlt, hK4, h6⟩
-  · exact .inl (.inl h)
+  rcases h with (⟨hi5, h⟩ | h) | ⟨j', g', h, hlt, hK4, h6⟩
+  · refine .inl (.inl ⟨?_, h⟩)
+    rcases Nat.lt_or_ge j 5 with hj' | hj'
+    · exact absurd (hj4 (by omega)) (by omega)
+    · omega
   · exact .inl (.inr (.inl h))
   · have hi4 : j' ≤ 5 → i ≤ 4 := fun hj' => by
       rcases Nat.lt_or_ge i 6 with h' | h'
@@ -57,9 +61,12 @@ theorem to_xadd (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {j 
     · subst h5'
       obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 le_rfl; omega)
       exact .inl (.inr (.inr ⟨g', h, hj4, keep_trans hKg (hK4 (hi4 le_rfl)).2⟩))
-    · refine .inr ⟨j', g', { h with p := ⟨by rw [ite_eq_right h5']; exact h.p, fun hj' => ?_⟩ }, hlt⟩
-      obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 hj'; omega)
-      exact ⟨hj4, keep_trans hKg (hK4 (hi4 hj')).2⟩
+    · refine .inr ⟨j', g', { h with p := ⟨by rw [ite_eq_right h5']; exact h.p, fun hj' => ?_, fun hj' => ?_⟩ },
+        hlt⟩
+      · obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 hj'; omega)
+        exact ⟨hj4, keep_trans hKg (hK4 (hi4 hj')).2⟩
+      · have := (hK4 (hj4 hj')).1
+        omega
 
 /-- **A round after the `lock xadd`**: from `cXa`, the arrival's end (`cXa_step`), then on the unit's last arrival
 the unit's climb, reach the return, a stop, or the next `lock xadd`: of the unit (ghosts `20`, `21`, `22` the
@@ -70,15 +77,15 @@ theorem xadd_round (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) 
       At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧
         g' 20 = g 31 ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41)) st := by
   refine (cXa_step hk hp hA).bind fun s h => ?_
-  rcases h with h | ⟨g1, h, h21, h22, h20, -⟩ | ⟨g1, h, -⟩
+  rcases h with ⟨h, -⟩ | ⟨g1, h, h21, h22, h20, -⟩ | ⟨g1, h, -⟩
   · exact .done _ (.inl h)
   · refine (to_xadd hk hp hHM (j := 0) (by decide) h).mono fun s h => ?_
-    rcases h with h | h | ⟨g', h, -, h20', h21', -, h22'⟩
+    rcases h with ⟨-, h⟩ | h | ⟨g', h, -, h20', h21', -, h22'⟩
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr ⟨g', h, h20'.trans h20, h21'.trans h21, h22'.trans h22⟩)
   · refine (to_xadd hk hp hHM (j := 6) (by decide) h).mono fun s h => ?_
-    rcases h with h | h | ⟨g', -, h4, -⟩
+    rcases h with ⟨-, h⟩ | h | ⟨g', -, h4, -⟩
     · exact .inl h
     · exact .inr (.inl h)
     · exact absurd h4 (by decide)

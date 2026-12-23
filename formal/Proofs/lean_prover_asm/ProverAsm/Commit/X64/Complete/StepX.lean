@@ -327,7 +327,12 @@ theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
       show (g 24).toNat ≤ Nat.log2 c.N by rw [hlog]; omega, h31, h32,
       show (g 33).toNat < c.N >>> (g 24).toNat by rw [hW]; exact hx, h41,
       show ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat < 2 ^ 64 by rw [h44]; exact hok1,
-      _, hM2, hF2, fun hne' => ?_, fun hcu hnw => ?_, fun hcu hwe => ?_⟩
+      _, hpin1, ?_, hM2, hF2, fun hne' => ?_, fun hcu hnw => ?_, fun hcu hwe => ?_⟩
+    · -- the unit's count: the counter's old value plus `n >> h`
+      show (if (g 24).toNat = (g 24).toNat ∧ (g 33).toNat / (g 31).toNat = (g 40).toNat then cnt
+        else st1.units (g 24).toNat ((g 33).toNat / (g 31).toNat)) =
+          ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat
+      rw [ite_eq_left ⟨rfl, h40.symm⟩, h44]
     · -- not the unit's last arrival: the call's result
       change ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat ≠ (g 31).toNat at hne'
       rw [h44] at hne'
@@ -397,11 +402,13 @@ climb (`c8`, a group of `1024` nodes from `level + h`), or, the unit the whole l
 (`c2`). -/
 theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
-    Eventually (step1 Host.exe) (fun s => c.Done s ∨
+    Eventually (step1 Host.exe) (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
-        g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024) ∨
-      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g' s ∧ g' 21 = g 24 ∧ g' 20 = g 31) st := by
-  obtain ⟨hdf, h42, hcut, hLle, h31, h32, h33, h41, hcnt64, stc, hM, hF, hnl, hl, hwl⟩ := hA.p
+        g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024 ∧
+        (g 44).toNat + (g 38).toNat = (g 31).toNat) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g' s ∧ g' 21 = g 24 ∧ g' 20 = g 31 ∧
+        (g 44).toNat + (g 38).toNat = (g 31).toNat ∧ (g 31).toNat = c.N >>> (g 24).toNat) st := by
+  obtain ⟨hdf, h42, hcut, hLle, h31, h32, h33, h41, hcnt64, stc, -, -, hM, hF, hnl, hl, hwl⟩ := hA.p
   obtain ⟨h, hN, hh, -, -⟩ := hp.shape
   have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
   rw [hlog] at hLle
@@ -428,11 +435,12 @@ theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
   · -- not the unit's last arrival: the return
     have hc1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = true := hc.1
     rw [hcond] at hc1
-    have hres := hnl (by simpa using hc1)
+    have hne : (g 44).toNat + (g 38).toNat ≠ (g 31).toNat := by simpa using hc1
+    have hres := hnl hne
     have hs := hp.frame_leaf hA rfl hm wXa_ww.1
     obtain ⟨hpc', hrsp, hsv, -⟩ := At2.exit hA hm hpc eXa_exit
-    exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
-      ((df_leaf hm).trans hdf)))
+    exact .done _ (.inl ⟨hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
+      ((df_leaf hm).trans hdf), hne⟩)
   · -- the unit's own climb
     have hc1 : (!(CmpOp.apply .eq .W64 (g 31) (BinOp.apply .shr .W64 ((cXa.envAt k g st.data).load 1 256 8)
         (g 32)))) = true := hc.1
@@ -450,7 +458,7 @@ theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
     have hs := hp.frame_leaf hA rfl hm wXa_ww.2
     refine .done _ (.inr (.inl ⟨_, hA.nextF (B := c8) hm hpc (k0 := 18) (σ := σX8) (p := 2) (lim := limF)
       eX8_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX8_cov) id) ?_, rfl, rfl, rfl, hu⟩))
+      (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX8_cov) id) ?_, rfl, rfl, rfl, hu, hcu⟩))
     refine ⟨(df_leaf hm).trans hdf, l256, fuel, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, ?_⟩
     show c.Group fuel stc (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat
     rw [hsub]
@@ -467,7 +475,8 @@ theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
     refine .done _ (.inr (.inr ⟨_, hA.nextF (B := c2) hm hpc (k0 := 18) (σ := σX2) (p := 2) (lim := limF)
       eX2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX2_cov) id)
-      ⟨(df_leaf hm).trans hdf, l256, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, hwl hcu hwe⟩, rfl, rfl⟩))
+      ⟨(df_leaf hm).trans hdf, l256, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, hwl hcu hwe⟩, rfl, rfl, hcu,
+      hwe⟩))
 
 end
 

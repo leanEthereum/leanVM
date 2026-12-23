@@ -98,7 +98,7 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
           ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s) s :=
     fun j hj g s hA ↦ (to_xadd hpq hp.toPreC hHM hj hA).mono fun s h ↦ by
       rcases h with h | h | h
-      · exact .inr (.inl (hdone s h))
+      · exact .inr (.inl (hdone s h.2))
       · exact .inl h
       · obtain ⟨g', hX, -⟩ := h
         exact .inr (.inr ⟨c, rfl, rfl, rfl, hp.toPreC, hdone, g', hX⟩)
