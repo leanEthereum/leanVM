@@ -416,7 +416,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
       exact h.blkB.fresh t ht'
   refine ⟨hpc'.trans ?_, by rw [hrsp', hrsp], σf, P, T, ⟨⟨fun r hr => (hsv r hr).trans (hregs r hr),
     kept_trans ht.kept hk⟩, hinv, hlive, ?_, fun q hq => (hng q hq).elim .inl (fun h' => .inr (.inl h')), hgot⟩,
-    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩
+    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_, fun p hp hn => hpost.2 p hp (ht.hole p hp hn)⟩
   · simp only [retOf, hrsp, loadInt_congr fun i hi => ret_kept c ht hi]
   · intro q hq
     have hmq : (m0.dmem.get? q).isSome := by

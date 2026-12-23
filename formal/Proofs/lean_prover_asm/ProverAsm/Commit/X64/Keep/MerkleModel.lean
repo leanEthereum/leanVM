@@ -130,7 +130,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell
 theorem b_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     pin.b ≤ 1 ∧ keepLog T m0 + pin.b ≤ codeLogOf m0 :=
-  ⟨by rcases hps.2.2.2.2.2.2.2.2 with e | ⟨e, -⟩ <;> omega, keepLog_add_b h hps.2.2.2.2.2.2.2.2⟩
+  ⟨by rcases hps.2.2.2.2.2.2.2.2.1 with e | ⟨e, -⟩ <;> omega, keepLog_add_b h hps.2.2.2.2.2.2.2.2.1⟩
 
 /-- The codeword's log is at least `1`, a row of a word or more. -/
 theorem log_rw_pos (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :

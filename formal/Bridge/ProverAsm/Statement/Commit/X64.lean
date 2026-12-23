@@ -518,12 +518,13 @@ memory changed only in the result, the runtime's memory, what was unmapped and t
 runtime nothing (`NoGift`: `RtPost` alone would let it own the result, which `standard` only writes, and an
 inlining fragment's frame holds the result, which must stay none of the runtime's); the direction flag clear (the
 caller's next callee, `malloc` in `commit_keeping`, asks it); every block live after the call that was not
-before it is fresh (`Fresh`: a caller that tracks where the live blocks come from, `DispatchRt`, needs it). -/
+before it is fresh (`Fresh`: a caller that tracks where the live blocks come from, `DispatchRt`, needs it); the
+hole left alone (`HoleKept`: `standard` writes only mapped bytes, and its runtime calls map none of the hole). -/
 def StandardPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ NoGift σ σ' m ∧ m'.df = false ∧
     KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
-    Fresh S σ σ' m m' tb (tableBytes * dim)
+    Fresh S σ σ' m m' tb (tableBytes * dim) ∧ HoleKept m m'
 
 /-- **`standard`'s contract.** -/
 def StandardSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
