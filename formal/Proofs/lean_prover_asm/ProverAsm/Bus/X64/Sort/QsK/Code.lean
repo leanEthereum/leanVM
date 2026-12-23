@@ -278,7 +278,7 @@ def pcOf (eq : Bool) (r : Nat) (o : Int) : Cut2 := pc s (if eq then s.iPe else s
 /-- A leaf of a partition's start: the pivot to `v[0]`, `v[1]` to the copy, to the first turn's cut, the gap and the
 count at `v[1]` (`v + 16`); its other way, fewer than `3` elements, does not happen. -/
 def plOk (pw2 eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Bool :=
-  condB plC false lf ||
+  (condB plC false lf && lf.stop matches .at _) ||
     (lf.stop == .at (t1 s eq true).i && condB plC true lf &&
       edgeOk2 (σOf (t1 s eq true) lf.S) (pcOf s eq r o) (t1 s eq true) 1 lf.S (limOf (pcOf s eq r o)) &&
       keeps (σOf (t1 s eq true) lf.S) [20, 21, 23, 24] && keep22 (sv (σOf (t1 s eq true) lf.S) 22) &&
