@@ -140,17 +140,11 @@ theorem gotApart_one {a p : BitVec 64} {n : Nat} (h : GotApart a n) (hp : InRang
 
 /-- **The transpose's job keeps the live blocks**: the pool's `JobSpec` with `tlmStack S` bytes of stack, from its
 closure's contract (`TlmSpec`) on the dispatcher's block of thread-local storage, worker `0`'s, and on every claim
-no block new and kept but the scratches' lines (`NewLiveIn` with none, `KeepsLiveJob`'s clause). -/
+no block new and kept but the scratches' lines (`KeepsLiveJob`). -/
 theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) (htb : tbs 0 = tb)
     (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
-    ∀ cl, ClaimOf T job.tasks cl → ∀ σ lines, SpecOrStop job.entry
-      (fun m ↦ ClaimPre (tlmStack S) job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
-          (fun _ _ ↦ True) cl m ∧ HeapPre (tlmStack S) σ T tbs off lines (fun _ ↦ []) m ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        ∀ p, InRegions (tlmRegions c job.data) p ∨ scratchRet m (tlmStack S) p → OffRt σ T tbs off lines p)
-      (fun m m' ↦ ∃ σ' lines', ClaimPost (tlmStack S) (tlmEff c) (tlmSame tb off) σ σ' T lines lines' cl m m' ∧
-        RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' (fun _ ↦ []) m'.dmem ∧
-        NewLiveIn σ σ' T lines lines' []) := by
+    KeepsLiveJob rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
+      (fun _ _ ↦ True) (tlmEff c) (tlmSame tb off) (fun _ ↦ []) := by
   intro cl hcl σ lines
   rw [hje]
   rintro m ⟨⟨hdi, hsi, hdx, hsk, -, hsJ, -, ⟨hTls, hCap, hMo, hMm⟩, -, hdf⟩, -, hrt, htls, hoff⟩
@@ -549,18 +543,18 @@ variable [Host] {cc : Call} {K : DispSite} {k : Nat} {kc : DispCtx} {σc σ' : R
 
 /-- **Across a dispatch the kit runs on a job whose claims keep the live blocks** (`JobVal` with `Keep`): the
 facts so far and the job's heap, at the runtime the dispatch leaves. -/
-theorem Call.DoneAt.kitJob (h : Pre cc) (hJm : ∀ p, cc.J p → (cc.m0.dmem.get? p).isSome) (hkc : cc.KitCtx kc)
+theorem Call.DoneAt.kitJob (h : Pre cc) (hkc : cc.KitCtx kc)
     (hd : cc.DoneAt bs σc lines d0) (hJH : cc.HeapAt σc lines d0) (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines Bf (JobVal cc.T n eff Same Bf Free cc.sc.tbs cc.sc.off H Keep) d0 σ' lines' st)
     (hKeep : Keep) (hStk : ∀ q, K.Stk kc q → scratch cc.m0 cc.S q)
     (hBf : ∀ q, Bf q → cc.Wr q ∨ ∃ i < cc.T, InRange (scratchCell (cc.sc.tbs i) cc.sc.off) scratchCellBytes q) :
     cc.DoneAt bs σ' lines' st.data ∧ cc.HeapAt σ' lines' st.data :=
   let ⟨_, _, hv, _⟩ := hA.eff
-  hd.kit h hJm hkc hJH hI hA hStk hBf (hv.2.2 hKeep)
+  hd.kit h hkc hJH hI hA hStk hBf (hv.2.2 hKeep)
 
 /-- **Across the transpose's dispatch**, its output in the window `transform` writes and worker `0`'s cell its
 `SCRATCH` cell. -/
-theorem Call.DoneAt.tp {c : TCapture} {tb : BitVec 64} (h : Pre cc) (hJm : ∀ p, cc.J p → (cc.m0.dmem.get? p).isSome)
+theorem Call.DoneAt.tp {c : TCapture} {tb : BitVec 64} (h : Pre cc)
     (hkc : cc.KitCtx kc) (hd : cc.DoneAt bs σc lines d0) (hJH : cc.HeapAt σc lines d0)
     (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines (tlmBf c tb cc.sc.off)
@@ -568,7 +562,7 @@ theorem Call.DoneAt.tp {c : TCapture} {tb : BitVec 64} (h : Pre cc) (hJm : ∀ p
     (hKeep : Keep) (hStk : ∀ q, K.Stk kc q → scratch cc.m0 cc.S q)
     (hout : ∀ q, InRange c.out (8 * c.outLen) q → cc.Wr q) (htb : cc.sc.tbs 0 = tb) (hT : 0 < cc.T) :
     cc.DoneAt bs σ' lines' st.data ∧ cc.HeapAt σ' lines' st.data :=
-  hd.kitJob h hJm hkc hJH hI hA hKeep hStk fun q hq ↦
+  hd.kitJob h hkc hJH hI hA hKeep hStk fun q hq ↦
     hq.elim (fun ho ↦ .inl (hout q ho)) fun hc ↦ .inr ⟨0, hT, htb ▸ hc⟩
 
 end

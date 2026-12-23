@@ -131,7 +131,7 @@ theorem kit_tramp {Si : Nat} {Keep : Prop} (hkl : KeepsLiveJob rt Si T tbs off j
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnlt], hsk, hal, hsJ, hcw, hinv,
       hrdy w0 hcw, hdf⟩
   refine (hkl _ hc σ lines m ⟨hcp, hhp, hrt, htls, hoff⟩).mono fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf'⟩, hst, hjh, -, hnl⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf'⟩, hst, hjh, hnl⟩
   refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ ?_,
     ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs, fun q hb _ hR ↦ hso q ?_⟩,
     hjh, fun _ ↦ hnl⟩

@@ -227,7 +227,7 @@ def Call.KitCtx (c : Call) (kc : DispCtx) : Prop :=
 `NewLiveIn` with none), memory kept but on `transform`'s stack, the pool's memory, `transform`'s writes, the
 workers' `SCRATCH` cells and what the runtime could change: the facts so far and the job's heap, at the runtime
 the call leaves. -/
-theorem Call.DoneAt.step (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).isSome)
+theorem Call.DoneAt.step (h : Pre c)
     (hd : c.DoneAt bs σc lines d0) (hJH : c.HeapAt σc lines d0) {d1 : MachineData}
     (hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines' d0 d1)
     (hk : Kept d0.dmem d1.dmem)
@@ -238,7 +238,7 @@ theorem Call.DoneAt.step (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).
     c.DoneAt bs σ' lines' d1 ∧ c.HeapAt σ' lines' d1 := by
   obtain ⟨e, hD, hSame, hSO, hK⟩ := hd
   obtain ⟨-, -, hRt, hPR, -, hsJ, hwJ, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, hHR, -, hHI, hSOL⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm⟩ := h.pre
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hPRc := hD.2.2.1
   have hD' := hD.trans hD2 hK ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)
@@ -432,7 +432,7 @@ theorem Call.DoneAt.step (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).
 /-- **Across a dispatch the kit runs that calls no sink** (its job's claims keep the live blocks: no block new
 and kept, `NewLiveIn` with none), its call's stack in `transform`'s and its output among `transform`'s writes and
 the workers' `SCRATCH` cells: the facts so far and the job's heap, at the runtime the dispatch leaves. -/
-theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).isSome) (hkc : c.KitCtx kc)
+theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
     (hd : c.DoneAt bs σc lines d0) (hJH : c.HeapAt σc lines d0) (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines Bf Val d0 σ' lines' st)
     (hStk : ∀ q, K.Stk kc q → scratch c.m0 c.S q)
@@ -481,7 +481,7 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
       d0.dmem.get? (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
     rw [hE.it, get_of_wordAt_one hI.pub.inTask]
   -- a byte off the call's stack, the pool's memory, the output and the runtime's: kept
-  refine hd.step h hJm hJH hD2 hk (fun q hs h2 hw hc h4 ↦ ?_) hNL
+  refine hd.step h hJH hD2 hk (fun q hs h2 hw hc h4 ↦ ?_) hNL
   by_cases h0 : q = c.sc.tbs 0 + addrOf inTaskDtpoffLabel
   · rw [h0]
     exact itEq
@@ -504,14 +504,14 @@ theorem Call.DoneAt.kit (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).i
 /-- **Across a call into code that dispatches** (`DispatchPostAt`, as `replicate`'s), whose stack is in
 `transform`'s, whose writes `W` and whose stated memory `e` differ from the head's only in `transform`'s writes,
 no block new and kept (`NewLiveIn` with none): the facts so far and the job's heap, at the runtime it leaves. -/
-theorem Call.DoneAt.dispatchPost (h : Pre c) (hJm : ∀ p, c.J p → (c.m0.dmem.get? p).isSome)
+theorem Call.DoneAt.dispatchPost (h : Pre c)
     (hd : c.DoneAt bs σc lines d0) (hJH : c.HeapAt σc lines d0) {S' : Nat} {W : BitVec 64 → Prop}
     {e : DataMem} {d1 : MachineData}
     (hP : DispatchPostAt c.rt S' σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ W e lines' d0 d1)
     (hk : Kept d0.dmem d1.dmem) (he : ∀ q, ¬ c.Wr q → e.get? q = d0.dmem.get? q) (hW : ∀ q, W q → c.Wr q)
     (hStk : ∀ q, scratch d0 S' q → scratch c.m0 c.S q) (hNL : NewLiveIn σc σ' c.T lines lines' []) :
     c.DoneAt bs σ' lines' d1 ∧ c.HeapAt σ' lines' d1 := by
-  refine hd.step h hJm hJH hP.1 hk (fun q hs hpm hw hc hr ↦ ?_) hNL
+  refine hd.step h hJH hP.1 hk (fun q hs hpm hw hc hr ↦ ?_) hNL
   rw [hP.2.2.2 q ?_, he q hw]
   rintro (⟨hdm, -⟩ | h1)
   · rcases hdm with h1 | h1 | h1 | h1 | ⟨i, hi, h1⟩ | h1 | h1
