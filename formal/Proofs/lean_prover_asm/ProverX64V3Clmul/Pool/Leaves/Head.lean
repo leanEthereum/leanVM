@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Pool.Leaves.Regs
-public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Pool.Leaves.PadLoop
 public meta import ProverX64V3Clmul.Pool.Leaves.PadLoop
 
@@ -23,11 +22,11 @@ public section
 
 /-- `F192::ONE`'s bytes, word by word: `1`, `0`, `0`. -/
 theorem one_toBytes : (1 : LeanVM.Parameters.E).toBytes = (List.range 24).map oneByte := by
-  heavy_decide
+  decide +kernel
 
 theorem one_word : ∀ o ∈ [0, 8, 16], ∀ i < 8,
     oneByte (o + i) = Sym.byteOf (BitVec.ofNat 64 (if o = 0 then 1 else 0)) i := by
-  heavy_decide
+  decide +kernel
 
 theorem byteOf_eq (v : BitVec 64) (i : Nat) : Sym.byteOf v i = UInt8.ofNat (v.toNat / 256 ^ i) := by
   rw [Sym.byteOf, Nat.pow_mul]

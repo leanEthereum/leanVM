@@ -6,8 +6,6 @@ public import ProverAsm.Witness.X64.Lanes.Tpl
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `build_leaves`' trampoline: its loops of stores, walked
@@ -159,11 +157,11 @@ end
 
 public section
 
-theorem ntA_ok : ntA.Ok := by heavy_decide
-theorem ntB2_ok : ntB2.Ok := by heavy_decide
-theorem ntB3_ok : ntB3.Ok := by heavy_decide
-theorem pad4_ok : pad4L.Ok := by heavy_decide
-theorem pad16_ok : pad16L.Ok := by heavy_decide
+theorem ntA_ok : ntA.Ok := by decide +kernel
+theorem ntB2_ok : ntB2.Ok := by decide +kernel
+theorem ntB3_ok : ntB3.Ok := by decide +kernel
+theorem pad4_ok : pad4L.Ok := by decide +kernel
+theorem pad16_ok : pad16L.Ok := by decide +kernel
 
 theorem ntA_walk : ntA.Walk := wNA.trans rfl
 theorem ntB2_walk : ntB2.Walk := wNB2.trans rfl
