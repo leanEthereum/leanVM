@@ -21,25 +21,27 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `pcs_open_loop1` and `pcs_glued` at their honest instances
 
-Each statement takes the registry's facts it rests on as hypotheses (the two contracts, `pcs_glued`'s ghost words):
-the function's `Sound.lean` closes them from the registered rows.
+Each statement takes the registry's facts it rests on as hypotheses (the two contracts,
+`pcs_glued`'s ghost words): the function's `Sound.lean` closes them from the registered rows.
 
-* `gluedLoop_semFnOk`: the loop's obligations (`gluedLoop_semF`) at every honest instance, its counter and its bound
-  from the shape record's family (`shapeQ_all`).
-* `glued_semFnOk`: `pcs_glued`'s obligations at every honest instance. No callee of it has a contract and it returns
-  nothing (`glued_body`, the kernel's check of its body, with `semF_sites`), so what is left is its exempt runs
-  (`glued_xpre`): its ghost words are the five words it loads (`gluedVg`), the pointers behind `lv` and the counts
-  of the level's row behind `ls`, which the shape record's family gives (`shapeQ_all`, `LevelAt.shape`).
+* `gluedLoop_semFnOk`: the loop's obligations (`gluedLoop_semF`) at every honest instance, its
+  counter and its bound from the shape record's family (`shapeQ_all`).
+* `glued_semFnOk`: `pcs_glued`'s obligations at every honest instance. No callee of it has a
+  contract and it returns nothing (`glued_body`, the kernel's check of its body, with `semF_sites`),
+  so what is left is its exempt runs (`glued_xpre`): its ghost words are the five words it loads
+  (`gluedVg`), the pointers behind `lv` and the counts of the level's row behind `ls`, which the
+  shape record's family gives (`shapeQ_all`, `LevelAt.shape`).
 -/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Protocol.Verifier (gen)
 
-/-- **`pcs_glued`'s body**: the five loads of `gluedVg`'s values among its top-level atoms, no call site whose
-callee has a contract, no value returned, and its parameters. -/
+/-- **`pcs_glued`'s body**: the five loads of `gluedVg`'s values among its top-level atoms, no call
+site whose callee has a contract, no value returned, and its parameters. -/
 private theorem glued_body :
     (Atom.load (.n 5) (.n 0) lvQueries ∈ Res.topAtoms (fn% «pcs_glued»).body ∧
       Atom.load (.n 9) (.n 0) lvOod ∈ Res.topAtoms (fn% «pcs_glued»).body ∧
@@ -53,8 +55,8 @@ private theorem glued_body :
 
 public section
 
-/-- **`pcs_open_loop1`'s obligations hold at its honest instances**, given its contract and `pcs_glued`'s in the
-registry, with no run exempt. -/
+/-- **`pcs_open_loop1`'s obligations hold at its honest instances**, given its contract and
+`pcs_glued`'s in the registry, with no run exempt. -/
 theorem gluedLoop_semFnOk (hsl : FnReg.semOf fn_idx% «pcs_open_loop1» = some gluedLoopSem)
     (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem) :
     SemFnOk (fn_idx% «pcs_open_loop1», (fun _ ↦ false), fun _ ↦ false) := by
@@ -71,8 +73,8 @@ theorem gluedLoop_semFnOk (hsl : FnReg.semOf fn_idx% «pcs_open_loop1» = some g
     hB.holds (l := l) (m := levelCount n - 1) (by rw [hag (.n 0) (by decide)]; exact h0)
     (by rw [hag (.n 1) (by decide)]; exact h1) (by omega) (by omega)
 
-/-- **`pcs_glued`'s obligations hold at its honest instances**, given its contract and its ghost words in the
-registry, its exempt runs those of `gluedXpre`. -/
+/-- **`pcs_glued`'s obligations hold at its honest instances**, given its contract and its ghost
+words in the registry, its exempt runs those of `gluedXpre`. -/
 theorem glued_semFnOk (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem)
     (hvg : FnReg.vgLoops.lookup fn_idx% «pcs_glued» = some gluedVg) :
     SemFnOk (fn_idx% «pcs_glued», gluedXpre, fun _ ↦ false) := by
@@ -101,7 +103,8 @@ theorem glued_semFnOk (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem)
   -- the slots' words: the parameters', then the ghosts'
   obtain ⟨hgn, hσg⟩ := hvg' gluedVg (by rw [vgK, hid]; exact hvg)
   have hgn5 : Cf.H.sig.ghosts = 5 := hgn
-  have hgw : ∀ j < 5, slotW (Cf.fn.params.map σ' ++ ownG Cf.H.sig σ') (5 + j) = σ' (.n (GB + j)) := fun j hj ↦ by
+  have hgw : ∀ j < 5, slotW (Cf.fn.params.map σ' ++ ownG Cf.H.sig σ') (5 + j) =
+      σ' (.n (GB + j)) := fun j hj ↦ by
     rw [hpar, ownG, hgn5]
     interval_cases j <;> rfl
   have hpw : ∀ k < 5, slotW (Cf.fn.params.map σ' ++ ownG Cf.H.sig σ') k = σ (.n k) := fun k hk ↦ by
@@ -115,7 +118,8 @@ theorem glued_semFnOk (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem)
       ((hgw 3 (by decide)).trans ((hσg 3 12 rfl).trans e12))
       ((hgw 4 (by decide)).trans ((hσg 4 13 rfl).trans e13))
       (by rw [hpw 0 (by decide)]; exact l5) (by rw [hpw 0 (by decide)]; exact l9)
-      (by rw [hpw 1 (by decide)]; exact hQ) (by rw [hpw 1 (by decide)]; exact hMu) hn32 hmu32 (hxpre q hq) hy
+      (by rw [hpw 1 (by decide)]; exact hQ) (by rw [hpw 1 (by decide)]; exact hMu) hn32 hmu32
+          (hxpre q hq) hy
     refine .inl ⟨gluedSem, hsmS, ?_⟩
     show gluedEntry r.img.read (Cf.fn.params.map σ') y
     rw [hpar] at h ⊢

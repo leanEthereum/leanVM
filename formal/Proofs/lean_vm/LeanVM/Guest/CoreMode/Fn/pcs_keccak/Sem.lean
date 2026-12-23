@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sem
 
-  The semantic contracts' obligations (`CoreMode.SemF`) of `pcs_keccak`, `pcs_shake` and their tails.
+  The semantic contracts' obligations (`CoreMode.SemF`) of `pcs_keccak`, `pcs_shake` and their
+  tails.
 -/
 
 module
@@ -19,14 +20,15 @@ import Mathlib.Data.List.GetD
 /-!
 # The leanPCS hashes: the message's cells
 
-A hash (`pcs_keccak`, `pcs_shake`) calls `pcs_absorb` on the message and the pairs' count, range checks `sel` and
-dispatches on it over its tails, on the record and the cells `pcs_absorb` returned. Its contract needs the message's
-cells at entry (`hashMsg`); a tail's needs the cells it reads after the pairs (`tailMsg`).
+A hash (`pcs_keccak`, `pcs_shake`) calls `pcs_absorb` on the message and the pairs' count, range
+checks `sel` and dispatches on it over its tails, on the record and the cells `pcs_absorb` returned.
+Its contract needs the message's cells at entry (`hashMsg`); a tail's needs the cells it reads after
+the pairs (`tailMsg`).
 
 * `hashSiteB`: a call site of a hash's body, decided on the body by the kernel (`sitesXB`).
-* `hash_semF`: a hash's obligations. The runs exempt at entry are the pairs' cells `pcs_absorb` reads, cells of the
-  message. At the dispatch the callee is the tail at `sel`'s exponent, and the cells it reads at `blk`, the message's
-  cells past the pairs, are the message's.
+* `hash_semF`: a hash's obligations. The runs exempt at entry are the pairs' cells `pcs_absorb`
+  reads, cells of the message. At the dispatch the callee is the tail at `sel`'s exponent, and the
+  cells it reads at `blk`, the message's cells past the pairs, are the message's.
 * `tail_semF`: a tail's obligations. It calls nothing, and its run exempt at entry is its entry set.
 -/
 
@@ -40,14 +42,16 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **A call site of a hash's body**: `absorb`'s, on the message and the pairs' count, returning the record `st` and
-the cells `blk`; or the dispatch on `sel` over `tails`, in their order, on `st`, `blk` and `pads` more words,
-returning three. -/
-noncomputable def hashSiteB (absorb : FnId) (tails : List FnId) (st blk : V) (pads : ℕ) (o : Option (V × ℕ))
-    (g : FnId) (args rets : List V) : Bool :=
+/-- **A call site of a hash's body**: `absorb`'s, on the message and the pairs' count, returning the
+record `st` and the cells `blk`; or the dispatch on `sel` over `tails`, in their order, on `st`,
+`blk` and `pads` more words, returning three. -/
+noncomputable def hashSiteB (absorb : FnId) (tails : List FnId) (st blk : V) (pads : ℕ)
+    (o : Option (V × ℕ)) (g : FnId) (args rets : List V) : Bool :=
   match o, args, rets with
-  | none, [m, p], [r0, r1] => Nat.beq g absorb && vBeq m (.n 0) && vBeq p (.n 1) && vBeq r0 st && vBeq r1 blk
-  | some (x, j), a0 :: a1 :: ps, [_, _, _] => vBeq x (.n 2) && vBeq a0 st && vBeq a1 blk && Nat.beq ps.length pads &&
+  | none, [m, p], [r0, r1] =>
+      Nat.beq g absorb && vBeq m (.n 0) && vBeq p (.n 1) && vBeq r0 st && vBeq r1 blk
+  | some (x, j), a0 :: a1 :: ps, [_, _, _] =>
+      vBeq x (.n 2) && vBeq a0 st && vBeq a1 blk && Nat.beq ps.length pads &&
       match tails[j]? with
       | some t => Nat.beq t g
       | none => false
@@ -59,12 +63,13 @@ public section
 
 variable {σ : Val}
 
-/-- **A call at a hash's site**: `absorb`'s, or the tail at `sel`'s exponent on the record, the cells and the
-pads. -/
-theorem hashSite_spec {absorb : FnId} {tails : List FnId} {st blk : V} {pads : ℕ} {g : FnId} {args rets : List V}
-    (h : AtSite σ (hashSiteB absorb tails st blk pads) ⟨g, args, rets, true⟩) :
+/-- **A call at a hash's site**: `absorb`'s, or the tail at `sel`'s exponent on the record, the
+cells and the pads. -/
+theorem hashSite_spec {absorb : FnId} {tails : List FnId} {st blk : V} {pads : ℕ} {g : FnId}
+    {args rets : List V} (h : AtSite σ (hashSiteB absorb tails st blk pads) ⟨g, args, rets, true⟩) :
     (g = absorb ∧ args = [.n 0, .n 1] ∧ rets = [st, blk]) ∨
-      ∃ j, ∃ hj : j < tails.length, tails[j] = g ∧ σ (.n 2) = ofK (addressOfIndex j) ∧ rets.length = 3 ∧
+      ∃ j, ∃ hj :
+          j < tails.length, tails[j] = g ∧ σ (.n 2) = ofK (addressOfIndex j) ∧ rets.length = 3 ∧
         ∃ ps, args = st :: blk :: ps ∧ ps.length = pads := by
   obtain ⟨o, ho, hx⟩ := h
   dsimp only at ho
@@ -84,25 +89,30 @@ theorem hashSite_spec {absorb : FnId} {tails : List FnId} {st blk : V} {pads : �
       exact .inr ⟨j, hlt, Nat.eq_of_beq_eq_true ht, hx _ _ rfl, rfl, ps, rfl, hps⟩
   · cases ho
 
-/-- **A run over one slot from `0`**: its cells are `w b · g^(off + S j)`, `j` below its bound's exponent. -/
+/-- **A run over one slot from `0`**: its cells are `w b · g^(off + S j)`, `j` below its bound's
+exponent. -/
 theorem runSet_slot {w : ℕ → E} {b off S : ℕ} {hi : CIdx} {y : K}
     (h : (⟨⟨[(b, 1)], off⟩, S, .num 0, hi⟩ : CRun).Set w y) :
-    ∃ yhi j, rep ((idxC hi).valW w) = some yhi ∧ j < yhi ∧ y = (w b).limb 0 * addressOfIndex (off + S * j) := by
+    ∃ yhi j, rep ((idxC hi).valW w) = some yhi ∧ j < yhi ∧ y = (w b).limb 0 *
+        addressOfIndex (off + S * j) := by
   obtain ⟨ylo, yhi, j, -, hhi, -, hj, rfl⟩ := h
   refine ⟨yhi, j, hhi, hj, ?_⟩
   simp only [CCell.valW, prodW, pow_one, mul_one]
-  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
+      addressOfIndex, ← pow_add]
 
 theorem tailCells_le (s : ℕ) : tailCells s ≤ 17 := by
   have hj : tailJ s < 9 := Nat.mod_lt _ (by decide)
   unfold tailCells tailOff
   split_ifs <;> omega
 
-/-- **A hash's obligations**, for core data whose body's call sites are a hash's (`hashSiteB`), returning three
-words, whose contract `S` needs the message's cells, `absorb` with none, each tail's `T` needing no more than the
-cells it reads (`tailMsg`); its runs exempt at entry the pairs' cells (`hashXpre`), none at return; at a valuation
-where `sel` is a tail's power of `g` and `blk` is the message's cells past the `g^m` pairs. -/
-theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId} {st blk : V} {pads : ℕ}
+/-- **A hash's obligations**, for core data whose body's call sites are a hash's (`hashSiteB`),
+returning three words, whose contract `S` needs the message's cells, `absorb` with none, each tail's
+`T` needing no more than the cells it reads (`tailMsg`); its runs exempt at entry the pairs' cells
+(`hashXpre`), none at return; at a valuation where `sel` is a tail's power of `g` and `blk` is the
+message's cells past the `g^m` pairs. -/
+theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId}
+    {st blk : V} {pads : ℕ}
     {S : SemC} {tl : List E}
     (hsites : sitesXB (hashSiteB absorb tails st blk pads) Cf.fn.body = true)
     (hret : stmtsAll (retIs 3) Cf.fn.body = true)
@@ -118,7 +128,8 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId} 
     (hsel : ∃ s < pcsTails, σ (.n 2) = gen ^ s)
     (hblk : ∃ m < 2 ^ 62, σ (.n 1) = gen ^ m ∧ σ blk = σ (.n 0) * gen ^ (pairCells * m)) :
     SemF Cf rd σ := by
-  have hsite : ∀ {pre es vs g args rets}, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
+  have hsite :
+      ∀ {pre es vs g args rets}, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
       AtSite σ (hashSiteB absorb tails st blk pads) ⟨g, args, rets, true⟩ := fun h ↦
     calls_sitesX hsites h _ (mem_calls_of_call (List.mem_append_right _ List.mem_cons_self))
   -- the message's cells are the own entry set
@@ -144,7 +155,8 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId} 
       obtain ⟨T', hT', hnp', hnr', hpre'⟩ := htl j hj
       rw [hT', Option.some.injEq] at hT
       subst hT
-      refine ⟨by rw [hnp', List.length_cons, List.length_cons, hpl]; omega, by rw [hnr', hr3], fun y hy ↦ ?_⟩
+      refine ⟨by rw [hnp', List.length_cons, List.length_cons, hpl]; omega, by rw [hnr', hr3],
+          fun y hy ↦ ?_⟩
       obtain ⟨i, hi, rfl⟩ := hpre' _ _ _ hy
       obtain ⟨m, hm, hp1, hb⟩ := hblk
       refine .inr (hin pre _ ⟨m, j, pairCells * m + i, hm, by rw [← hlen]; exact hj, hp1,
@@ -165,7 +177,8 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId} 
   · -- the exempt runs: the pairs' cells, cells of the message
     have hq' := hxpre q hq
     obtain ⟨⟨bs, off⟩, st', lo, hi⟩ := q
-    simp only [hashXpre, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, CIdx.eqK_iff, basesEqK_iff] at hq'
+    simp only [hashXpre, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, CIdx.eqK_iff,
+        basesEqK_iff] at hq'
     obtain ⟨⟨⟨⟨rfl, hoff⟩, rfl⟩, rfl⟩, rfl⟩ := hq'
     obtain ⟨yhi, j, hhi, hj, rfl⟩ := runSet_slot hy
     obtain ⟨hcap, hv⟩ := rep_spec hhi
@@ -180,9 +193,9 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId} 
     rw [h17] at hoff ⊢
     omega
 
-/-- **A tail's obligations**, for core data whose body has no call and returns three words, of two parameters or
-more, whose contract `S` needs no more than the cells the tail `s` reads at its second parameter (`tailMsg`), its
-run exempt at entry those cells (`tailXpre`), none at return. -/
+/-- **A tail's obligations**, for core data whose body has no call and returns three words, of two
+parameters or more, whose contract `S` needs no more than the cells the tail `s` reads at its second
+parameter (`tailMsg`), its run exempt at entry those cells (`tailXpre`), none at return. -/
 theorem tail_semF {rd : Reader} {Cf : CFun} {s : ℕ} {S : SemC}
     (hsites : sitesXB (fun _ _ _ _ ↦ false) Cf.fn.body = true)
     (hret : stmtsAll (retIs 3) Cf.fn.body = true) (hlen : 2 ≤ Cf.fn.params.length)
@@ -191,7 +204,8 @@ theorem tail_semF {rd : Reader} {Cf : CFun} {s : ℕ} {S : SemC}
     (hpost : ∀ rd' ws y, ¬ S.post rd' ws y)
     (hxpre : ∀ q ∈ Cf.xpre, tailXpre s q = true) (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
   -- the body calls nothing
-  have hno : ∀ {pre es vs g args rets}, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs → False :=
+  have hno : ∀ {pre es vs g args rets}, walk σ Cf.fn.body =
+      .ret (pre ++ Ev.call g args rets :: es) vs → False :=
     fun h ↦ by
       obtain ⟨o, ho, -⟩ := calls_sitesX hsites h _
         (mem_calls_of_call (List.mem_append_right _ List.mem_cons_self))

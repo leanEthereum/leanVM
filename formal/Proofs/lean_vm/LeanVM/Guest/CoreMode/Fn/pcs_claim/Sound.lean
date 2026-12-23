@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_claim.Sound
 
-  The semantic contracts of `pcs_claim`'s cells and its own residual family, sound (`CoreMode/FnReg.lean`).
+  The semantic contracts of `pcs_claim`'s cells and its own residual family, sound
+  (`CoreMode/FnReg.lean`).
 -/
 
 module
@@ -18,7 +19,8 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 
 public section
 
@@ -27,11 +29,14 @@ theorem sems_at {f : FnId} {S : SemC} (h : (f, S) ∈ sems) : FnReg.semOf f = so
   semOf_of_mem (FnReg.sems_of_pcs_claim _ h)
 
 /-- The callees it gives no contract have none. -/
-theorem sems_none : FnReg.semOf (fn_idx% «pcs_element») = none ∧ FnReg.semOf (fn_idx% «pcs_lane») = none ∧
-    FnReg.semOf (fn_idx% «pcs_ood_coordinate») = none ∧ FnReg.semOf (fn_idx% «pcs_claim») = none := by
+theorem sems_none :
+    FnReg.semOf (fn_idx% «pcs_element») = none ∧ FnReg.semOf (fn_idx% «pcs_lane») = none ∧
+    FnReg.semOf (fn_idx% «pcs_ood_coordinate») = none ∧
+        FnReg.semOf (fn_idx% «pcs_claim») = none := by
   decide +kernel
 
-/-- **Its semantic contracts' obligations hold**, the hashes' entry sets the registry's (`sem_keccak`, `sem_shake`). -/
+/-- **Its semantic contracts' obligations hold**, the hashes' entry sets the registry's
+(`sem_keccak`, `sem_shake`). -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   obtain ⟨helem, hlane, hood, hclaim⟩ := sems_none
@@ -42,21 +47,24 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
     intro r _ I _ σ bufs kids _ Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ hB <;>
     change coreProgram.find? _ = some Cf.fn at hfind <;>
     have hid := Program.id_of_find? hfind
-  · exact pair_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems])) (by rw [hsm]; exact helem) (none_of hxpre)
+  · exact pair_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems]))
+      (by rw [hsm]; exact helem) (none_of hxpre)
       (none_of hxpost)
-  · exact odd_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems])) (by rw [hsm]; exact helem) (none_of hxpre)
+  · exact odd_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems]))
+      (by rw [hsm]; exact helem) (none_of hxpre)
       (none_of hxpost)
   · exact loop0_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems]))
       (by rw [hsm]; exact sems_at (by simp [sems])) (none_of hxpre) (none_of hxpost) hB.holds
-  · exact loop1_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems])) (by rw [hsm]; exact hood)
+  · exact loop1_semF hfind (by rw [hsm, hid]; exact sems_at (by simp [sems]))
+      (by rw [hsm]; exact hood)
       (fun q hq ↦ beq_iff_eq.mp (hxpre q hq)) (none_of hxpost)
   · exact claim_semF hfind (by rw [hsm, hid]; exact hclaim) (by rw [hsm]; exact hlane)
       (by rw [hsm]; exact sems_at (by simp [sems])) (by rw [hsm]; exact sems_at (by simp [sems]))
       (by rw [hsm]; exact pcs_keccak.sem_keccak) (by rw [hsm]; exact pcs_shake.sem_shake)
       (by rw [hsm]; exact sems_at (by simp [sems])) (none_of hxpre) (none_of hxpost) hB.holds
 
-/-- **Its family holds** at every honest instance (`claimFam_holds`): the instance's path has the size's words before
-the first hash (`claim_size`). -/
+/-- **Its family holds** at every honest instance (`claimFam_holds`): the instance's path has the
+size's words before the first hash (`claim_size`). -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   simp only [fams, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr I hI σ bufs kids ht fn hf x hx

@@ -23,16 +23,17 @@ import LeanVM.Guest.Value.Bits
 /-!
 # `pcs_queries`: every query's fold
 
-`pcs_queries` (`pqMainT`) needs at entry the windows' cells of the level's queries and guarantees at return every
-query's fold (`pqSem w`), the run its static signature does not give (`pqXpost`). Every query holds a path's mark
-`g^k`, `k < n` (`hcov`, from the level's marks), so its fold is in the loop's return set at `xi = 1` (`oqTop 1`), the
-loop called since `n ≥ 1`. The loop's entry set at `xi = 1` is the windows' cells, the function's own entry set: no
-record is before the first path.
+`pcs_queries` (`pqMainT`) needs at entry the windows' cells of the level's queries and guarantees at
+return every query's fold (`pqSem w`), the run its static signature does not give (`pqXpost`). Every
+query holds a path's mark `g^k`, `k < n` (`hcov`, from the level's marks), so its fold is in the
+loop's return set at `xi = 1` (`oqTop 1`), the loop called since `n ≥ 1`. The loop's entry set at
+`xi = 1` is the windows' cells, the function's own entry set: no record is before the first path.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.Value LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
 
@@ -40,8 +41,8 @@ public section
 
 variable {σ : Val}
 
-/-- The exempt run's cells at a frame's words: the fold cells of the level whose records and count's word are the
-words `3` and `5`. -/
+/-- The exempt run's cells at a frame's words: the fold cells of the level whose records and count's
+word are the words `3` and `5`. -/
 theorem pqXpost_cells {ws : List E} {n : ℕ} (hn : n < 2 ^ 32) (hN : slotW ws 5 = gen ^ n)
     {y : K} (hy : pqXpost.Set (slotW ws) y) : Folds (slotW ws 3) n y := by
   obtain ⟨ylo, yhi, j, -, hhi, -, hj1, hyeq⟩ := hy
@@ -53,7 +54,8 @@ theorem pqXpost_cells {ws : List E} {n : ℕ} (hn : n < 2 ^ 32) (hN : slotW ws 5
   subst hhi
   refine ⟨j, hj1, hyeq.trans ?_⟩
   simp only [CCell.valW, prodW, pow_one, one_mul, mul_one]
-  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, foldAddr, addressOfIndex, addressOfIndex, addressOfIndex,
+  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, foldAddr, addressOfIndex, addressOfIndex,
+      addressOfIndex,
     ← pow_add]
 
 /-- The function's statements before its `ret`. -/
@@ -61,14 +63,16 @@ private def pqMainP (loop : FnId) : List Stmt :=
   pqMainA ++ [.callIf (.n (pqmT + 10)) loop (.n (pqmT + 11) :: pqMainRest),
     .atom (.const (.n (pqmT + 12)) (word 0 0))]
 
-private theorem pqMain_body (loop : FnId) : pqMainT loop = pqMainP loop ++ [.ret [.n (pqmT + 12)]] := by
+private theorem pqMain_body (loop : FnId) :
+    pqMainT loop = pqMainP loop ++ [.ret [.n (pqmT + 12)]] := by
   simp [pqMainT, pqMainP]
 
-private theorem pqMainA_allAtoms : AllAtoms pqMainA := allAtoms_atoms [_, _, _, _, _, _, _, _, _, _, _, _, _]
+private theorem pqMainA_allAtoms : AllAtoms pqMainA :=
+    allAtoms_atoms [_, _, _, _, _, _, _, _, _, _, _, _, _]
 
-/-- **`pcs_queries`' obligations**: for core data whose body is the template over its loop (contract `pqLoopSem w`,
-another function), whose contract is `pqSem w`, its run exempt at return every query's fold (`pqXpost`); given
-`n_g = g^n` queries, each marked by a path (`MarksCover`). -/
+/-- **`pcs_queries`' obligations**: for core data whose body is the template over its loop (contract
+`pqLoopSem w`, another function), whose contract is `pqSem w`, its run exempt at return every
+query's fold (`pqXpost`); given `n_g = g^n` queries, each marked by a path (`MarksCover`). -/
 theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
     (hbody : Cf.fn.body = pqMainT loop) (hpar : Cf.fn.params = pqMainParams)
     (hsm : Cf.sm Cf.fn.id = some (pqSem w)) (hsml : Cf.sm loop = some (pqLoopSem w))
@@ -80,7 +84,8 @@ theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
   have hw : walk σ Cf.fn.body = .ret ((pqMainP loop).flatMap (slEvs σ)) [.n (pqmT + 12)] := by
     rw [hbody, pqMain_body]
     exact walk_straight σ _ _ rfl
-  have hps : Cf.fn.params.map σ = [σ pqmCap, σ pqmFlags, σ pqmEqw, σ pqmQueries, σ pqmTabs, σ pqmN] := by
+  have hps :
+      Cf.fn.params.map σ = [σ pqmCap, σ pqmFlags, σ pqmEqw, σ pqmQueries, σ pqmTabs, σ pqmN] := by
     rw [hpar]; rfl
   have hat : ∀ a, Stmt.atom a ∈ pqMainA → a.Holds rd σ := fun a ha ↦
     hholds _ _ hw _ (List.mem_flatMap.mpr ⟨_, List.mem_append_left _ ha, List.mem_singleton_self _⟩)
@@ -91,7 +96,8 @@ theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
   have c11 : σ (.n (pqmT + 11)) = 1 := (hat (.const _ _) (by simp [pqMainA])).trans word_one
   -- a call event is the loop's
   have hcall : ∀ {es vs f args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call f args rets ∈ es →
-      f = loop ∧ args = .n (pqmT + 11) :: pqMainRest ∧ rets = [] := fun {es vs f args rets} hwk he ↦ by
+      f = loop ∧ args = .n (pqmT + 11) :: pqMainRest ∧ rets = [] :=
+          fun {es vs f args rets} hwk he ↦ by
     rw [hw, Out.ret.injEq] at hwk
     rw [← hwk.1, pqMainP, List.flatMap_append] at he
     rcases List.mem_append.mp he with he | he
@@ -123,7 +129,8 @@ theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
       refine List.mem_append_right _ ?_
       rw [List.flatMap_cons]
       exact List.mem_append_left _ (callIf_mem h10)
-    · exact ⟨n - 1, 0, n, by omega, by norm_num, hn, hnl, by rw [pow_zero]; exact c11, hNv, j, by omega, k,
+    · exact ⟨n - 1, 0, n, by omega, by norm_num, hn, hnl, by rw [pow_zero]; exact c11, hNv,
+        j, by omega, k,
         Nat.zero_le _, by omega, hmk, rfl⟩
   refine
     { own := fun S hS ↦ ?_
@@ -140,7 +147,8 @@ theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
     rw [hw, Out.ret.injEq] at hwk
     rw [← hwk.2]
     rfl
-  · -- the loop's call: the windows' cells are the own entry set's, and no record is before the first path
+  · -- the loop's call: the windows' cells are the own entry set's, and no record is before the
+    -- first path
     obtain ⟨rfl, rfl, rfl⟩ := hcall hwk (List.mem_append_right _ List.mem_cons_self)
     rw [hsml, Option.some.injEq] at hS
     subst hS
@@ -172,9 +180,11 @@ theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
     obtain rfl := hxpost q hq
     rw [hw, Out.ret.injEq] at hwk
     obtain ⟨rfl, rfl⟩ := hwk
-    have h5 : slotW (Cf.fn.params.map σ ++ [V.n (pqmT + 12)].map σ) 5 = gen ^ n := by rw [hps]; exact hNv
+    have h5 : slotW (Cf.fn.params.map σ ++ [V.n (pqmT + 12)].map σ) 5 = gen ^ n := by
+      rw [hps]; exact hNv
     have hf := pqXpost_cells hn h5 hy
-    rw [show slotW (Cf.fn.params.map σ ++ [V.n (pqmT + 12)].map σ) 3 = σ pqmQueries by rw [hps]; rfl] at hf
+    rw [show slotW (Cf.fn.params.map σ ++ [V.n (pqmT + 12)].map σ) 3 =
+        σ pqmQueries by rw [hps]; rfl] at hf
     exact .inr (.inr (hfold y hf))
 
 end

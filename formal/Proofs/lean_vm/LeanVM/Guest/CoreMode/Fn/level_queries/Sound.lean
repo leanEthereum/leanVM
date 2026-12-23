@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.level_queries.Sound
 
-  `level_queries`' own routing facts, sound (`CoreMode/FnReg.lean`): its semantic contracts' obligations (`lq_semAt`).
+  `level_queries`' own routing facts, sound (`CoreMode/FnReg.lean`): its semantic contracts'
+  obligations (`lq_semAt`).
 -/
 
 module
@@ -21,12 +22,13 @@ open LeanVM.Guest.B1.Whir
 
 public section
 
-/-- What the registry says of a row's function and callees (`semsBits`): no contract of its own, of its cap check or
-of its final level's check; its `opening_queries` callee a specialization's. -/
+/-- What the registry says of a row's function and callees (`semsBits`): no contract of its own, of
+its cap check or of its final level's check; its `opening_queries` callee a specialization's. -/
 theorem lq_rows : ∀ e ∈ lqTable, semsBits.testBit e.1 = false ∧
     semsBits.testBit (merkleCapName e.2.2.2.2.2.2.1) = false ∧
     semsBits.testBit (finalFoldsName e.2.2.2.2.2.2.2.1) = false ∧
-    oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ∈ B1.openingQueriesLoops.map (·.1) := by
+    oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ∈
+        B1.openingQueriesLoops.map (·.1) := by
   decide +kernel
 
 /-- **Its semantic contracts' obligations** (`lq_semAt`), the callees' contracts the registry's. -/
@@ -40,7 +42,8 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   obtain ⟨p, hp, hpe⟩ := List.mem_map.mp h4
   refine lq_semAt he hfind (hn _ h1) ?_ (hn _ h2) (hn _ h3) hxpre hxpost
   rw [hsm, ← hpe]
-  exact semOf_of_mem (FnReg.sems_of_opening_queries _ (List.mem_append_left _ (List.mem_append_left _
+  exact semOf_of_mem
+      (FnReg.sems_of_opening_queries _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))))
 
 end

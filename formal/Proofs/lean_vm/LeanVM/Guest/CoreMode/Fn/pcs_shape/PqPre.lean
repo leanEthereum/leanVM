@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.PqPre
 
-  A level's query records and tables at every honest instance of `pcs_queries` (`pqPre_all`), carried down from the
-  level that had `level_positions` write them.
+  A level's query records and tables at every honest instance of `pcs_queries` (`pqPre_all`),
+  carried down from the level that had `level_positions` write them.
 -/
 
 module
@@ -30,24 +30,28 @@ import LeanVM.Guest.Value.Bits
 /-!
 # The level's records at `pcs_queries`
 
-`PqPre` (`CoreMode/Fn/pcs_queries/PqQDefs.lean`) asks, at an instance of `pcs_queries__L{base}_L{w}`, the count
-`n_g = g^n`, the level's `n` query records decoding positions of depth `QW · w + cd` (`QueryRecsOk`) and the split
-tables at `tabs`. `pqPre_all` gives it at every honest instance, by `Res.insts_down`:
+`PqPre` (`CoreMode/Fn/pcs_queries/PqQDefs.lean`) asks, at an instance of
+`pcs_queries__L{base}_L{w}`, the count `n_g = g^n`, the level's `n` query records decoding positions
+of depth `QW · w + cd` (`QueryRecsOk`) and the split tables at `tabs`. `pqPre_all` gives it at every
+honest instance, by `Res.insts_down`:
 
-* at a level's instance (`pcs_level__L1_L6`, `pcs_level__L0_L5`, `pcs_final`) the shape record gives its row
-  (`ShapeQ`); its dispatch on the row's pair entered `level_positions` at the row's depths on its squeezes, whose
-  relation gives the records (`level_recs`, by `B1.Pcs.level_positions_recs`);
+* at a level's instance (`pcs_level__L1_L6`, `pcs_level__L0_L5`, `pcs_final`) the shape record gives
+  its row (`ShapeQ`); its dispatch on the row's pair entered `level_positions` at the row's depths
+  on its squeezes, whose relation gives the records (`level_recs`, by
+  `B1.Pcs.level_positions_recs`);
 * the level passes its `queries` and `tabs` to its tree, with the row's counts (`RecAt`);
-* the tree's dispatch on `wsel = g^(windows - 1)` enters `pcs_queries` at the row's windows, on the same `queries`,
-  `tabs` and `n_g` (`tree_pq`, a site that knows its dispatch, `SiteX.lean`).
+* the tree's dispatch on `wsel = g^(windows - 1)` enters `pcs_queries` at the row's windows, on the
+  same `queries`, `tabs` and `n_g` (`tree_pq`, a site that knows its dispatch, `SiteX.lean`).
 
-The tables at a level's `tabs` are assumed (`TabsAll`): they come down from `main`'s `exponent_tables` through
-`verify_lean_pcs_statement`, `pcs_claim_opening` and `pcs_open`, every step passing the same word.
+The tables at a level's `tabs` are assumed (`TabsAll`): they come down from `main`'s
+`exponent_tables` through `verify_lean_pcs_statement`, `pcs_claim_opening` and `pcs_open`, every
+step passing the same word.
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.Value (gen_pow_inj)
 open LeanVM.Protocol.Verifier (gen)
@@ -64,29 +68,33 @@ def TabsQ (r : Ref) (J : Inst) : Prop :=
       WinTabs r.img.read (σ (.n (param% pcs_final "tabs"))) ∧
         SplitTabs r.img.read (σ (.n (param% pcs_final "tabs"))))
 
-/-- **The tables at every honest instance of a level's function**: what `pqPre_all` assumes of the chain from
-`main`. -/
+/-- **The tables at every honest instance of a level's function**: what `pqPre_all` assumes of the
+chain from `main`. -/
 def TabsAll : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TabsQ r J
 
 /-- **A tree's level**: its row's counts, its queries' records and the split tables. -/
 def RecAt (rd : Reader) (σ : Val) (n l : ℕ) : Prop :=
   TreeAt σ n l ∧
-    QueryRecsOk rd (σ (.n (param% pcs_tree "queries"))) (levelQueries n l) (levelDepth n l) (levelCapDepth n l) ∧
+    QueryRecsOk rd (σ (.n (param% pcs_tree "queries"))) (levelQueries n l) (levelDepth n l)
+        (levelCapDepth n l) ∧
     SplitTabs rd (σ (.n (param% pcs_tree "tabs")))
 
 /-- **The level's records carried to its tree and to `pcs_queries`.** -/
 def RecQ (r : Ref) (J : Inst) : Prop :=
-  (∀ σ bufs kids, J.t = .node fn_idx% «pcs_tree__L1_L6» σ bufs kids → ∃ n l, RecAt r.img.read σ n l) ∧
-  (∀ σ bufs kids, J.t = .node fn_idx% «pcs_tree__L0_L5» σ bufs kids → ∃ n l, RecAt r.img.read σ n l) ∧
+  (∀ σ bufs kids, J.t = .node fn_idx% «pcs_tree__L1_L6» σ bufs kids → ∃ n l,
+      RecAt r.img.read σ n l) ∧
+  (∀ σ bufs kids, J.t = .node fn_idx% «pcs_tree__L0_L5» σ bufs kids → ∃ n l,
+      RecAt r.img.read σ n l) ∧
   PqPre r J
 
-/-- A level's dispatch on its pair enters `level_positions` on its `queries`, its `tabs` and its squeezes
-`stored · g^2`, the pair and `stored` loaded from its cells. -/
+/-- A level's dispatch on its pair enters `level_positions` on its `queries`, its `tabs` and its
+squeezes `stored · g^2`, the pair and `stored` loaded from its cells. -/
 noncomputable def positionsB (fn : Fn) (ls tabs pairV storedV sqzV queriesV : ℕ) : Bool :=
   scanDisp (fun x fs args _ ↦ Memory.vBeq x (.n pairV) && decide (fs = positionsArms) &&
     match args with
-    | [_, _, q, t, s] => Memory.vBeq q (.n queriesV) && Memory.vBeq t (.n tabs) && Memory.vBeq s (.n sqzV)
+    | [_, _, q, t, s] =>
+        Memory.vBeq q (.n queriesV) && Memory.vBeq t (.n tabs) && Memory.vBeq s (.n sqzV)
     | _ => false) fn.body &&
   loadIs (Res.topAtoms fn.body) (.n pairV) (.n ls) lsPair &&
   loadIs (Res.topAtoms fn.body) (.n storedV) (.n ls) lsSqz &&
@@ -98,14 +106,16 @@ def treeArgsB (queriesV tabs : ℕ) (args : List V) : Bool :=
   | some q, some t => Memory.vBeq q (.n queriesV) && Memory.vBeq t (.n tabs)
   | _, _ => false
 
-/-- A tree of base `b` calls `pcs_queries` only by its dispatch on `wsel`, the callee at place `j` the one of
-`j + 1` windows, on its `queries`, `tabs` and `n_g`. -/
+/-- A tree of base `b` calls `pcs_queries` only by its dispatch on `wsel`, the callee at place `j`
+the one of `j + 1` windows, on its `queries`, `tabs` and `n_g`. -/
 def treeQueriesB (b : ℕ) (o : Option (V × ℕ)) (f : FnId) (args : List V) : Bool :=
   !pqNames.contains f || match o with
-    | some (x, j) => Memory.vBeq x (.n (param% pcs_tree "wsel")) && Nat.blt j 4 && f == pqName b (j + 1) &&
+    | some (x, j) =>
+        Memory.vBeq x (.n (param% pcs_tree "wsel")) && Nat.blt j 4 && f == pqName b (j + 1) &&
         (match args[3]?, args[4]?, args[5]? with
           | some q, some t, some m => Memory.vBeq q (.n (param% pcs_tree "queries")) &&
-              Memory.vBeq t (.n (param% pcs_tree "tabs")) && Memory.vBeq m (.n (param% pcs_tree "n_g"))
+              Memory.vBeq t (.n (param% pcs_tree "tabs")) && Memory.vBeq m
+                  (.n (param% pcs_tree "n_g"))
           | _, _, _ => false)
     | none => false
 
@@ -115,25 +125,31 @@ public section
 
 /-! ## The bodies' checks -/
 
-theorem level1_positions : positionsB (fn% «pcs_level__L1_L6») (param% pcs_level "ls") (param% pcs_level "tabs")
+theorem level1_positions :
+    positionsB (fn% «pcs_level__L1_L6») (param% pcs_level "ls") (param% pcs_level "tabs")
     (valf% «pcs_level» "pair") (valf% «pcs_level» "stored") (valf% «pcs_level» "fs0@3~3")
     (valf% «pcs_level» "queries") = true ∧
     Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L1_L6» ||
-      treeArgsB (valf% «pcs_level» "queries") (param% pcs_level "tabs") args) (fn% «pcs_level__L1_L6»).body = true := by
+      treeArgsB (valf% «pcs_level» "queries") (param% pcs_level "tabs") args)
+          (fn% «pcs_level__L1_L6»).body = true := by
   decide +kernel
 
-theorem level0_positions : positionsB (fn% «pcs_level__L0_L5») (param% pcs_level "ls") (param% pcs_level "tabs")
+theorem level0_positions :
+    positionsB (fn% «pcs_level__L0_L5») (param% pcs_level "ls") (param% pcs_level "tabs")
     (valf% «pcs_level» "pair") (valf% «pcs_level» "stored") (valf% «pcs_level» "fs0@3~3")
     (valf% «pcs_level» "queries") = true ∧
     Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L0_L5» ||
-      treeArgsB (valf% «pcs_level» "queries") (param% pcs_level "tabs") args) (fn% «pcs_level__L0_L5»).body = true := by
+      treeArgsB (valf% «pcs_level» "queries") (param% pcs_level "tabs") args)
+          (fn% «pcs_level__L0_L5»).body = true := by
   decide +kernel
 
-theorem final_positions : positionsB (fn% «pcs_final») (param% pcs_final "ls") (param% pcs_final "tabs")
+theorem final_positions :
+    positionsB (fn% «pcs_final») (param% pcs_final "ls") (param% pcs_final "tabs")
     (val% «pcs_final» "pair") (val% «pcs_final» "stored") (val% «pcs_final» "fs0@4~2")
     (val% «pcs_final» "queries") = true ∧
     Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L0_L5» ||
-      treeArgsB (val% «pcs_final» "queries") (param% pcs_final "tabs") args) (fn% «pcs_final»).body = true := by
+      treeArgsB (val% «pcs_final» "queries") (param% pcs_final "tabs") args)
+          (fn% «pcs_final»).body = true := by
   decide +kernel
 
 theorem tree_queries :
@@ -143,14 +159,18 @@ theorem tree_queries :
 
 /-- Where a tree's `queries` and `tabs` sit among its parameters. -/
 theorem tree_params :
-    ((fn% «pcs_tree__L1_L6»).params[param% pcs_tree "queries"]? = some (.n (param% pcs_tree "queries")) ∧
-      (fn% «pcs_tree__L1_L6»).params[param% pcs_tree "tabs"]? = some (.n (param% pcs_tree "tabs"))) ∧
-    ((fn% «pcs_tree__L0_L5»).params[param% pcs_tree "queries"]? = some (.n (param% pcs_tree "queries")) ∧
-      (fn% «pcs_tree__L0_L5»).params[param% pcs_tree "tabs"]? = some (.n (param% pcs_tree "tabs"))) := by
+    ((fn% «pcs_tree__L1_L6»).params[param% pcs_tree "queries"]? =
+        some (.n (param% pcs_tree "queries")) ∧
+      (fn% «pcs_tree__L1_L6»).params[param% pcs_tree "tabs"]? =
+          some (.n (param% pcs_tree "tabs"))) ∧
+    ((fn% «pcs_tree__L0_L5»).params[param% pcs_tree "queries"]? =
+        some (.n (param% pcs_tree "queries")) ∧
+      (fn% «pcs_tree__L0_L5»).params[param% pcs_tree "tabs"]? =
+          some (.n (param% pcs_tree "tabs"))) := by
   decide +kernel
 
-/-- `pcs_queries`' specialisations: each called by the tree of its base, no loop helper, not `main`, and distinct
-by base and windows. -/
+/-- `pcs_queries`' specialisations: each called by the tree of its base, no loop helper, not `main`,
+and distinct by base and windows. -/
 theorem pq_names : ∀ b ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 → pqNames.contains (pqName b w) = true ∧
     Res.glCallers.lookup (pqName b w) =
       some [if b = 1 then fn_idx% «pcs_tree__L1_L6» else fn_idx% «pcs_tree__L0_L5»] ∧
@@ -159,19 +179,22 @@ theorem pq_names : ∀ b ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 → pqNames.contains 
   decide +kernel
 
 /-- The bounds of the guest's constants `PqRecs` asks. -/
-theorem pq_consts : 2 ≤ pcsCapMin ∧ pcsCapMin + pcsCaps ≤ 9 ∧ pcsWindows ≤ 4 ∧ pcsQBits ≤ 32 ∧ pcsPairs ≤ 64 := by
+theorem pq_consts :
+    2 ≤ pcsCapMin ∧ pcsCapMin + pcsCaps ≤ 9 ∧ pcsWindows ≤ 4 ∧ pcsQBits ≤ 32 ∧ pcsPairs ≤ 64 := by
   decide
 
 /-! ## A level's records -/
 
-/-- **A level's query records**, at its honest instance: its dispatch on the row's pair entered `level_positions`
-at the row's depths, on its squeezes. -/
-theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+/-- **A level's query records**, at its honest instance: its dispatch on the row's pair entered
+`level_positions` at the row's depths, on its squeezes. -/
+theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {ls tabs pairV storedV sqzV queriesV : ℕ}
     (hb : positionsB fn ls tabs pairV storedV sqzV queriesV = true) {n l : ℕ}
     (hq : LevelAt r.img.read (σ (.n ls)) n l) (hwt : WinTabs r.img.read (σ (.n tabs))) :
-    QueryRecsOk r.img.read (σ (.n queriesV)) (levelQueries n l) (levelDepth n l) (levelCapDepth n l) := by
+    QueryRecsOk r.img.read (σ (.n queriesV)) (levelQueries n l) (levelDepth n l)
+    (levelCapDepth n l) := by
   obtain ⟨h16, h32, hl, hsh⟩ := hq.shape
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   obtain ⟨fn', hf', -, es, vs, hw, -, hh, hk⟩ := hv
@@ -196,7 +219,8 @@ theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   subst hjp
   -- the squeezes
   have hsq : σ (.n sqzV) = gen ^ levelSqueezes n l := by
-    rw [prodIs_sound hm hat, loadHolds_unique (loadIs_sound hs hat) hSqz, pow_zero, mul_one, ← pow_add]
+    rw [prodIs_sound hm hat, loadHolds_unique (loadIs_sound hs hat) hSqz, pow_zero,
+        mul_one, ← pow_add]
     congr 1
     have := levelSqueezes_two h16 h32 hl
     omega
@@ -218,7 +242,8 @@ theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain rfl := Memory.vBeq_iff.mp hq'
     obtain rfl := Memory.vBeq_iff.mp ht'
     obtain rfl := Memory.vBeq_iff.mp hs'
-    have hrel' : coreProgram.Rel r.img.read (specId levelPositionsS [levelDepth n l, levelCapDepth n l])
+    have hrel' :
+        coreProgram.Rel r.img.read (specId levelPositionsS [levelDepth n l, levelCapDepth n l])
         [σ w0, σ f0, σ (.n queriesV), σ (.n tabs), gen ^ levelSqueezes n l] (rs.map σ) := by
       rw [← harm, ← hsq]
       exact hrel
@@ -230,14 +255,18 @@ theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
 
 section
 
-variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev} {vs : List V} {c : Call}
+variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
+    {vs : List V} {c : Call}
 
 /-- A level passes its row's counts, its queries' records and the split tables to its tree. -/
-theorem level_rec (hr : r.Ok) (K : KidCtx r I J fI σI fnI es vs c) {ls tabs pairV storedV sqzV queriesV : ℕ}
+theorem level_rec (hr : r.Ok) (K : KidCtx r I J fI σI fnI es vs c)
+    {ls tabs pairV storedV sqzV queriesV : ℕ}
     (hb : positionsB fnI ls tabs pairV storedV sqzV queriesV = true)
-    (hsite : treeArgsB queriesV tabs c.args = true) (htree : levelTreeB fnI ls c.args = true) {n l : ℕ}
+    (hsite : treeArgsB queriesV tabs c.args = true)
+    (htree : levelTreeB fnI ls c.args = true) {n l : ℕ}
     (hq : LevelAt r.img.read (σI (.n ls)) n l)
-    (htabs : WinTabs r.img.read (σI (.n tabs)) ∧ SplitTabs r.img.read (σI (.n tabs))) {g : FnId} {fn : Fn}
+    (htabs : WinTabs r.img.read (σI (.n tabs)) ∧ SplitTabs r.img.read (σI (.n tabs)))
+    {g : FnId} {fn : Fn}
     (hfn : coreProgram.find? g = some fn)
     (hv : fn.params[param% pcs_tree "n_g"]? = some (.n (param% pcs_tree "n_g")) ∧
       fn.params[param% pcs_tree "capsel"]? = some (.n (param% pcs_tree "capsel")) ∧
@@ -264,8 +293,8 @@ theorem level_rec (hr : r.Ok) (K : KidCtx r I J fI σI fnI es vs c) {ls tabs pai
 /-- A tree enters `pcs_queries` at its row's windows, on its queries, tables and count. -/
 theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
     (hsite : sitesXB (fun o f args _ ↦ treeQueriesB b o f args) fnI.body = true) {n l : ℕ}
-    (hq : RecAt r.img.read σI n l) {base w : ℕ} (hbase : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val}
-    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
+    (hq : RecAt r.img.read σI n l) {base w : ℕ} (hbase : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
+    {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
     ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd := by
   obtain ⟨⟨h16, h32, hl, hn, -, hws⟩, hrecs, hsplit⟩ := hq
   obtain ⟨-, -, -, -, -, -, -, -, hc1, hc2, -, hW1, hW4, hdepth, -⟩ := levelTables h16 h32 hl
@@ -295,7 +324,8 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
       obtain rfl := Memory.vBeq_iff.mp h1
       obtain rfl := Memory.vBeq_iff.mp h2
       obtain rfl := Memory.vBeq_iff.mp h3
-      refine ⟨levelQueries n l, levelCapDepth n l, levelQueries_pos h16 h32 hl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨levelQueries n l, levelCapDepth n l, levelQueries_pos h16 h32 hl, ?_, ?_,
+          ?_, ?_, ?_, ?_⟩
       · rw [K.words hJt hfm (k := 5) (by rw [hpm]; rfl) hm']
         exact hn
       · exact levelQueries_lt h16 h32 hl
@@ -303,7 +333,8 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
       · omega
       · have hj1 : j + 1 = levelWindows n l := by omega
         rw [K.words hJt hfm (k := 3) (by rw [hpm]; rfl) hq',
-          show qw * (j + 1) + levelCapDepth n l = levelDepth n l by rw [hj1, ← hdepth, Nat.add_comm]]
+          show qw * (j + 1) + levelCapDepth n l = levelDepth n l by
+            rw [hj1, ← hdepth, Nat.add_comm]]
         exact hrecs
       · rw [K.words hJt hfm (k := 4) (by rw [hpm]; rfl) ht']
         exact hsplit
@@ -314,9 +345,11 @@ end
 
 /-- **The level's records pass down a call.** -/
 theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (RecQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    (RecQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
-  have K : KidCtx r I J fI σI fnI es vs c := ⟨hI, hJS, ⟨bufsI, kidsI, hIt⟩, hfI, hw, hh, ⟨i, hci⟩, hname, hval, hph⟩
+  have K : KidCtx r I J fI σI fnI es vs c :=
+      ⟨hI, hJS, ⟨bufsI, kidsI, hIt⟩, hfI, hw, hh, ⟨i, hci⟩, hname, hval, hph⟩
   obtain ⟨⟨hno, hnl1, hnl0, hnf, hng, hnt1, hnt0⟩, -, hpt1, hpt0⟩ := shape_params
   obtain ⟨-, -, -, -, -, -, ct1, ct0⟩ := shape_callers
   obtain ⟨hq1, hq0⟩ := tree_params
@@ -328,7 +361,8 @@ theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf ct1 (find% «pcs_tree__L1_L6») hnt1
-    obtain rfl : fnI = fn% «pcs_level__L1_L6» := Option.some.inj (hfI.symm.trans (find% «pcs_level__L1_L6»))
+    obtain rfl : fnI = fn% «pcs_level__L1_L6» :=
+        Option.some.inj (hfI.symm.trans (find% «pcs_level__L1_L6»))
     obtain ⟨n, hq⟩ := ql1 σI bufsI kidsI hIt
     have hs1 := Res.calls_sites level1_positions.2 hw c K.hc
     rw [hcf, bne_self_eq_false, Bool.false_or] at hs1
@@ -341,7 +375,8 @@ theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
     have hcf := K.callee hJt
     rcases gl_caller hfI hw K.hc ct0 hcf with h | ⟨rfl, hl⟩
     · rcases List.mem_cons.mp h with rfl | h
-      · obtain rfl : fnI = fn% «pcs_level__L0_L5» := Option.some.inj (hfI.symm.trans (find% «pcs_level__L0_L5»))
+      · obtain rfl : fnI = fn% «pcs_level__L0_L5» :=
+          Option.some.inj (hfI.symm.trans (find% «pcs_level__L0_L5»))
         obtain ⟨n, l, -, -, hq⟩ := ql0 σI bufsI kidsI hIt
         have hs1 := Res.calls_sites level0_positions.2 hw c K.hc
         rw [hcf, bne_self_eq_false, Bool.false_or] at hs1
@@ -366,7 +401,8 @@ theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
     subst hfw
     have hcf := K.callee hJt
     obtain ⟨-, hL, hnl, -, -⟩ := pq_names base hbase w hw1 hw4
-    have hcaller : fI = if base = 1 then fn_idx% «pcs_tree__L1_L6» else fn_idx% «pcs_tree__L0_L5» := by
+    have hcaller :
+        fI = if base = 1 then fn_idx% «pcs_tree__L1_L6» else fn_idx% «pcs_tree__L0_L5» := by
       rcases gl_caller hfI hw K.hc hL hcf with h | ⟨rfl, hl⟩
       · exact List.mem_singleton.mp h
       · -- `pcs_queries` is no loop helper
@@ -374,11 +410,13 @@ theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
         cases hl
     split_ifs at hcaller with hb1
     · subst hcaller
-      obtain rfl : fnI = fn% «pcs_tree__L1_L6» := Option.some.inj (hfI.symm.trans (find% «pcs_tree__L1_L6»))
+      obtain rfl : fnI = fn% «pcs_tree__L1_L6» :=
+          Option.some.inj (hfI.symm.trans (find% «pcs_tree__L1_L6»))
       obtain ⟨n, l, hq⟩ := r1 σI bufsI kidsI hIt
       exact tree_pq K (b := 1) le_rfl tree_queries.1 hq hbase hw1 hw4 hJt
     · subst hcaller
-      obtain rfl : fnI = fn% «pcs_tree__L0_L5» := Option.some.inj (hfI.symm.trans (find% «pcs_tree__L0_L5»))
+      obtain rfl : fnI = fn% «pcs_tree__L0_L5» :=
+          Option.some.inj (hfI.symm.trans (find% «pcs_tree__L0_L5»))
       obtain ⟨n, l, hq⟩ := r0 σI bufsI kidsI hIt
       exact tree_pq K (b := 0) (Nat.zero_le _) tree_queries.2 hq hbase hw1 hw4 hJt
 
@@ -393,8 +431,8 @@ theorem recQ_all (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
   · intro f σ bufs kids hJt base hbase w hw1 hw4 hfw
     exact absurd (hfw.symm.trans (hm _ _ _ _ hJt)) (pq_names base hbase w hw1 hw4).2.2.2.1
 
-/-- **`PqPre` at every honest instance**: the level's count, records and tables at `pcs_queries`, given
-`pcs_shape`'s meaning and the tables at the levels' `tabs`. -/
+/-- **`PqPre` at every honest instance**: the level's count, records and tables at `pcs_queries`,
+given `pcs_shape`'s meaning and the tables at the levels' `tabs`. -/
 theorem pqPre_all (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J := by
   intro J hJ

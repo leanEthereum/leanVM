@@ -142,7 +142,8 @@ theorem flatEPairs_c0_le : ∀ (l : List (E × E)) (tail : List ℕ),
 
 theorem flatSymbols_c0_le : ∀ (l : List LeanDa.Symbol) (tail : List ℕ),
     flatSymbols.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatSymbols l tail).length + 54 ∧ l.length + tail.length ≤ (flatSymbols l tail).length
+        600 * (flatSymbols l tail).length + 54 ∧ l.length + tail.length ≤
+            (flatSymbols l tail).length
   | [], tail => by
     rw [flatSymbols.c0.price_eq]; simp only [flatSymbols, List.length_nil]
     constructor <;> dl_omega

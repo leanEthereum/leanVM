@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
 
-  `pcs_path`'s semantic contract's obligations (`CoreMode.SemF`): its record's cells at return, and at entry its reads
-  behind the records' pointers and a merged path's reads of its owner's record.
+  `pcs_path`'s semantic contract's obligations (`CoreMode.SemF`): its record's cells at return, and
+  at entry its reads behind the records' pointers and a merged path's reads of its owner's record.
 -/
 
 module
@@ -28,30 +28,35 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `pcs_path`: the record's cells
 
-`pcs_path` (`B1.Pcs.pcsPathT c w`) is a flat block of atoms, dispatches on `shake_window`'s and `shake_part`'s
-functions and, in a merge, a call of `pcs_same_digest`, then the returned `0`. Its contract (`pcsPathSem w`) needs at
-entry the cells of the records before its own (`ChainCells`) and the cells behind its record's pointers and theirs
-(`RecPtr`, `ChainPtr`), and guarantees at return its own record's (`RecCells`).
+`pcs_path` (`B1.Pcs.pcsPathT c w`) is a flat block of atoms, dispatches on `shake_window`'s and
+`shake_part`'s functions and, in a merge, a call of `pcs_same_digest`, then the returned `0`. Its
+contract (`pcsPathSem w`) needs at entry the cells of the records before its own (`ChainCells`) and
+the cells behind its record's pointers and theirs (`RecPtr`, `ChainPtr`), and guarantees at return
+its own record's (`RecCells`).
 
-* At return the record's rest is the word the block stores, `g^0` (reach), `g^(QW·w)` (same) or `g^(d + 1)` (merge),
-  so a level the rest names is one the path hashed. Its window's run pointer is stored in the record by an atom, and
-  its sibling's cells are in the return set of the window's callee (`shakeSem`): the walk's `shake_window`, or the
-  merge's `shake_part`, whose levels are the parting bit (`harm`, from the selector's range).
-* At entry a merged path reads cell `i` of its hinted owner's record and three sibling cells of the run that cell
-  holds, runs exempt from the static checks (`pcsXpre`). The owner is an earlier path by its range check against
-  `xi·g⁻¹`, and its rest is at most `d` by the range check on it, so those cells are of the chain (`ChainCells`).
-* At entry every path reads cells behind pointers it loads from the records, runs exempt from the static checks
-  too (`ptrXpre`): behind its own windows pointer (`RecPtr` of its record), behind the windows or the leaf pointer of
-  the record before, and in a merge behind its owner's windows pointer (`ChainPtr`). A load through the windows
-  pointer of the record before holds only if there is a path before (`PathPre.before`), and the owner is an earlier
-  path.
+* At return the record's rest is the word the block stores, `g^0` (reach), `g^(QW·w)` (same) or
+  `g^(d + 1)` (merge), so a level the rest names is one the path hashed. Its window's run pointer is
+  stored in the record by an atom, and its sibling's cells are in the return set of the window's
+  callee (`shakeSem`): the walk's `shake_window`, or the merge's `shake_part`, whose levels are the
+  parting bit (`harm`, from the selector's range).
+* At entry a merged path reads cell `i` of its hinted owner's record and three sibling cells of the
+  run that cell holds, runs exempt from the static checks (`pcsXpre`). The owner is an earlier path
+  by its range check against `xi·g⁻¹`, and its rest is at most `d` by the range check on it, so
+  those cells are of the chain (`ChainCells`).
+* At entry every path reads cells behind pointers it loads from the records, runs exempt from the
+  static checks too (`ptrXpre`): behind its own windows pointer (`RecPtr` of its record), behind the
+  windows or the leaf pointer of the record before, and in a merge behind its owner's windows
+  pointer (`ChainPtr`). A load through the windows pointer of the record before holds only if there
+  is a path before (`PathPre.before`), and the owner is an earlier path.
 
-`pcsPath_semF`: the obligations of core data whose body is the template at the tie `c` of `w` windows.
+`pcsPath_semF`: the obligations of core data whose body is the template at the tie `c` of `w`
+windows.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.Value LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
@@ -76,8 +81,10 @@ private theorem pick_idx {x : V} {args rets : List V} : ∀ (fs : List FnId) (j 
     · obtain ⟨a, ha, hxa, rfl⟩ := pick_idx fs (j + 1) h
       exact ⟨a + 1, Nat.succ_lt_succ ha, by rw [hxa, show j + 1 + a = j + (a + 1) by omega], rfl⟩
 
-/-- **A dispatch of a block that falls through** has the call event of its callee at the selector's index. -/
-theorem dispatch_idx_walk {x : V} {fs : List FnId} {args rets : List V} : ∀ {ss : List Stmt} {es : List Ev},
+/-- **A dispatch of a block that falls through** has the call event of its callee at the selector's
+index. -/
+theorem dispatch_idx_walk {x : V} {fs : List FnId} {args rets : List V} :
+    ∀ {ss : List Stmt} {es : List Ev},
     walk σ ss = .fall es → Stmt.dispatch x fs args rets ∈ ss →
       ∃ a, ∃ h : a < fs.length, σ x = ofK (addressOfIndex a) ∧ Ev.call fs[a] args rets ∈ es
   | [], _, _, hd => by simp at hd
@@ -91,8 +98,8 @@ theorem dispatch_idx_walk {x : V} {fs : List FnId} {args rets : List V} : ∀ {s
 
 /-! ## The block's statements -/
 
-/-- A statement of `pcs_path`'s block: an atom, `pcs_same_digest`'s call, or a dispatch on `shake_window`'s or
-`shake_part`'s functions, of one argument and one returned value. -/
+/-- A statement of `pcs_path`'s block: an atom, `pcs_same_digest`'s call, or a dispatch on
+`shake_window`'s or `shake_part`'s functions, of one argument and one returned value. -/
 def ppCb : Stmt → Bool
   | .atom _ => true
   | .call f _ _ => f == fn_idx% «pcs_same_digest»
@@ -100,14 +107,16 @@ def ppCb : Stmt → Bool
       (fs == shakeWindowNames || fs == shakePartNames) && (args.length == 1 && rets.length == 1)
   | _ => false
 
-theorem pcsWalkT_pp (leaf wins rec : V) (w c : ℕ) : (pcsWalkT leaf wins rec w c).all ppCb = true := by
+theorem pcsWalkT_pp (leaf wins rec : V) (w c : ℕ) :
+    (pcsWalkT leaf wins rec w c).all ppCb = true := by
   unfold pcsWalkT
   rw [List.all_flatten, List.all_map, List.all_eq_true]
   intro v _
   simp only [Function.comp_apply, pwWinT]
   split <;> simp [ppCb]
 
-theorem ppPartedT_pp (owins : V) (i above b n : ℕ) : (ppPartedT owins i above b n).all ppCb = true := by
+theorem ppPartedT_pp (owins : V) (i above b n : ℕ) :
+    (ppPartedT owins i above b n).all ppCb = true := by
   simp [ppPartedT, ppCb]
 
 theorem ppReachT_pp (c w : ℕ) : (ppReachT c w).all ppCb = true := by
@@ -135,8 +144,8 @@ theorem pcsPathA_pp (c w : ℕ) : (pcsPathA c w).all ppCb = true := by
   · exact ppSameT_pp w
   · exact ppMergeT_pp (c - 3) w
 
-/-- **A call event of such a block**: `pcs_same_digest`'s, or of one argument and one returned value on a function
-of `shake_window` or `shake_part`. -/
+/-- **A call event of such a block**: `pcs_same_digest`'s, or of one argument and one returned value
+on a function of `shake_window` or `shake_part`. -/
 theorem call_kind {A : List Stmt} (hF : FlatC A) (hpp : A.all ppCb = true) {es : List Ev}
     (hA : walk σ A = .fall es) {g : FnId} {args rets : List V} (he : Ev.call g args rets ∈ es) :
     g = fn_idx% «pcs_same_digest» ∨
@@ -167,13 +176,16 @@ theorem mem_walk_store {leaf wins rec : V} {w c v : ℕ} (hv : v < w) :
 theorem mem_reach_walk {c w : ℕ} {s : Stmt} (h : s ∈ pcsWalkT ppLeaf ppWins ppRec w (ppReachK c)) :
     s ∈ ppReachT c w := by
   unfold ppReachT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))
+  exact List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))
 
-theorem mem_reach_restC (c w : ℕ) : Stmt.atom (.const (.n (ppReachE c w + 8)) (word 1 0)) ∈ ppReachT c w := by
+theorem mem_reach_restC (c w : ℕ) :
+    Stmt.atom (.const (.n (ppReachE c w + 8)) (word 1 0)) ∈ ppReachT c w := by
   unfold ppReachT
   exact List.mem_append_right _ (by simp)
 
-theorem mem_reach_restL (c w : ℕ) : Stmt.atom (.load (.n (ppReachE c w + 8)) ppRec recRest) ∈ ppReachT c w := by
+theorem mem_reach_restL (c w : ℕ) :
+    Stmt.atom (.load (.n (ppReachE c w + 8)) ppRec recRest) ∈ ppReachT c w := by
   unfold ppReachT
   exact List.mem_append_right _ (by simp)
 
@@ -182,32 +194,38 @@ theorem mem_same_restC (w : ℕ) :
   unfold ppSameT
   exact List.mem_append_right _ (by simp)
 
-theorem mem_same_restL (w : ℕ) : Stmt.atom (.load (.n (ppSameA w + 9)) ppRec recRest) ∈ ppSameT w := by
+theorem mem_same_restL (w : ℕ) :
+    Stmt.atom (.load (.n (ppSameA w + 9)) ppRec recRest) ∈ ppSameT w := by
   unfold ppSameT
   exact List.mem_append_right _ (by simp)
 
-theorem mem_merge_walk {d w : ℕ} {s : Stmt} (h : s ∈ pcsWalkT ppLeaf ppWins ppRec (ppI w d) (ppMergeK d)) :
+theorem mem_merge_walk {d w : ℕ} {s : Stmt}
+    (h : s ∈ pcsWalkT ppLeaf ppWins ppRec (ppI w d) (ppMergeK d)) :
     s ∈ ppMergeT d w := by
   unfold ppMergeT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+  exact List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ h))))
 
 theorem mem_merge_part {d w : ℕ} {s : Stmt} (h : s ∈ ppPartT d w) : s ∈ ppMergeT d w := by
   unfold ppMergeT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))
+  exact List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))
 
 /-- The load of the owner's run of the parting window. -/
 theorem mem_merge_orun (d w : ℕ) :
     Stmt.atom (.load (.n (ppMergeY d w)) (.n (ppOrec d)) (ppI w d)) ∈ ppMergeT d w := by
   unfold ppMergeT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+  exact List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
 
 theorem mem_merge_restC (d w : ℕ) :
     Stmt.atom (.const (.n (ppMergeY d w + 7)) (word (2 ^ (d + 1)) 0)) ∈ ppMergeT d w := by
   unfold ppMergeT
   exact List.mem_append_right _ (by simp)
 
-theorem mem_merge_restL (d w : ℕ) : Stmt.atom (.load (.n (ppMergeY d w + 7)) ppRec recRest) ∈ ppMergeT d w := by
+theorem mem_merge_restL (d w : ℕ) :
+    Stmt.atom (.load (.n (ppMergeY d w + 7)) ppRec recRest) ∈ ppMergeT d w := by
   unfold ppMergeT
   exact List.mem_append_right _ (by simp)
 
@@ -222,7 +240,8 @@ theorem mem_part_dispatch {d w : ℕ} (hb : ppB d ≠ 0) :
 
 /-- The store of the part's run in the record. -/
 theorem mem_part_store {d w : ℕ} (hb : ppB d ≠ 0) :
-    Stmt.atom (.load (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))) ppRec (ppI w d)) ∈ ppPartT d w := by
+    Stmt.atom (.load (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))) ppRec (ppI w d)) ∈
+        ppPartT d w := by
   unfold ppPartT
   rw [ite_eq_right hb]
   exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
@@ -232,14 +251,16 @@ theorem mem_part_store {d w : ℕ} (hb : ppB d ≠ 0) :
 /-- **`pcs_path`'s path**: its block, then the constant it returns. -/
 theorem path_split {A : List Stmt} (hF : FlatC A) {r : ℕ} {es : List Ev} {vs : List V}
     (h : walk σ (A ++ [Stmt.atom (.const (.n r) (word 0 0)), .ret [.n r]]) = .ret es vs) :
-    ∃ esA, walk σ A = .fall esA ∧ es = esA ++ [Ev.atom (.const (.n r) (word 0 0))] ∧ vs = [.n r] := by
+    ∃ esA, walk σ A = .fall esA ∧ es = esA ++ [Ev.atom (.const (.n r) (word 0 0))] ∧
+        vs = [.n r] := by
   obtain ⟨esA, esB, h1, h2, rfl⟩ := walk_flatC_ret hF h
   simp only [walk, walk1, Out.seq, Out.pre, Out.ret.injEq, List.append_nil] at h2
   obtain ⟨rfl, rfl⟩ := h2
   exact ⟨esA, h1, rfl, rfl⟩
 
-theorem writtenS_mono {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws : List E} {es es' : List Ev} {y : K}
-    (hs : ∀ e ∈ es, e ∈ es') (h : WrittenS sigOf H rd σ ws es y) : WrittenS sigOf H rd σ ws es' y :=
+theorem writtenS_mono {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws : List E}
+    {es es' : List Ev} {y : K} (hs : ∀ e ∈ es, e ∈ es') (h : WrittenS sigOf H rd σ ws es y) :
+    WrittenS sigOf H rd σ ws es' y :=
   h.imp id fun ⟨e, he, hw⟩ ↦ ⟨e, hs e he, hw⟩
 
 theorem semW_mono {Cf : CFun} {rd : Reader} {es es' : List Ev} {y : K} (hs : ∀ e ∈ es, e ∈ es')
@@ -248,14 +269,16 @@ theorem semW_mono {Cf : CFun} {rd : Reader} {es es' : List Ev} {y : K} (hs : ∀
 
 /-! ## The record's cells at return -/
 
-/-- **The cells a window's run gives**: where a dispatch on `fs` returns the run that a store keeps at `rec[l / QW]`,
-and the function at the selector's index has the contract `shakeSem levels`, the record's cell is written by the
-store, and the sibling of level `l`, bit `l % QW < levels`, behind the word that cell holds is in the callee's return
-set. -/
-theorem run_cells {Cf : CFun} {rd : Reader} {A : List Stmt} {es : List Ev} (hA : walk σ A = .fall es)
+/-- **The cells a window's run gives**: where a dispatch on `fs` returns the run that a store keeps
+at `rec[l / QW]`, and the function at the selector's index has the contract `shakeSem levels`, the
+record's cell is written by the store, and the sibling of level `l`, bit `l % QW < levels`, behind
+the word that cell holds is in the callee's return set. -/
+theorem run_cells {Cf : CFun} {rd : Reader} {A : List Stmt} {es : List Ev}
+    (hA : walk σ A = .fall es)
     (hok : BlockOkC C rd σ A) {x up rec : V} {fs : List FnId} {runV levels l v : ℕ}
     (hd : Stmt.dispatch x fs [up] [.n runV] ∈ A) (hs : Stmt.atom (.load (.n runV) rec v) ∈ A)
-    (hsm : ∀ a (h : a < fs.length), σ x = ofK (addressOfIndex a) → Cf.sm fs[a] = some (shakeSem levels))
+    (hsm : ∀ a (h : a < fs.length), σ x = ofK (addressOfIndex a) → Cf.sm fs[a] =
+        some (shakeSem levels))
     (hv : l / qw = v) (hlev : l % qw < levels) {y : K}
     (hy : y = (σ rec).limb 0 * addressOfIndex (l / qw) ∨ ∃ (run : E) (j : ℕ),
       LoadHolds rd (σ rec) (l / qw) run ∧ j < 3 ∧ y = run.limb 0 * addressOfIndex (sibAt l + j)) :
@@ -271,8 +294,8 @@ theorem run_cells {Cf : CFun} {rd : Reader} {A : List Stmt} {es : List Ev} (hA :
 
 /-- **A record's rest**, where the path stored `g^R` at `REC_REST`: `R`. -/
 theorem rest_eq {rd : Reader} {rec v : E} {rest R w l : ℕ} (hw4 : w ≤ 4)
-    (h1 : LoadHolds rd rec recRest (gen ^ rest)) (h2 : LoadHolds rd rec recRest v) (hv : v = gen ^ R)
-    (hR : R ≤ qw * w) (hl : l + rest < qw * w) : rest = R := by
+    (h1 : LoadHolds rd rec recRest (gen ^ rest)) (h2 : LoadHolds rd rec recRest v)
+    (hv : v = gen ^ R) (hR : R ≤ qw * w) (hl : l + rest < qw * w) : rest = R := by
   have h24 : qw * w ≤ 24 := by rw [qw_eq]; omega
   exact gen_pow_inj (by omega) (by omega) ((loadHolds_unique h1 h2).trans hv)
 
@@ -294,7 +317,8 @@ theorem reach_ret {Cf : CFun} {rd : Reader} {c w : ℕ} (hw4 : w ≤ 4)
   exact run_cells hA hB (mem_reach_walk (mem_walk_dispatch hv)) (mem_reach_walk (mem_walk_store hv))
     (fun a ha _ ↦ hsw _ (List.getElem_mem ha)) rfl (Nat.mod_lt _ (by decide)) hy
 
-/-- **The record of a path at the position before**: its rest is every level, so it names no cell. -/
+/-- **The record of a path at the position before**: its rest is every level, so it names no cell.
+-/
 theorem same_ret {rd : Reader} {w : ℕ} (hw4 : w ≤ 4) (hB : BlockOkC C rd σ (ppSameT w)) {y : K} :
     ¬ RecCells w rd (σ ppRec) y := by
   rintro ⟨rest, l, hrest, hl, -⟩
@@ -306,14 +330,15 @@ theorem same_ret {rd : Reader} {w : ℕ} (hw4 : w ≤ 4) (hB : BlockOkC C rd σ 
   have h := rest_eq hw4 hrest r1 (by rw [r0, word_two_pow (by omega)]) le_rfl hl
   omega
 
-/-- **A merged path's record**: a level below the parting one is hashed by a window of the walk, or by the part of
-the parting window, a `shake_part` of as many levels as the parting bit (`harm`). -/
+/-- **A merged path's record**: a level below the parting one is hashed by a window of the walk, or
+by the part of the parting window, a `shake_part` of as many levels as the parting bit (`harm`). -/
 theorem merge_ret {Cf : CFun} {rd : Reader} {d w : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w)
     (hsw : ∀ g ∈ shakeWindowNames, Cf.sm g = some (shakeSem qw))
     (hsp : ∀ a < 62, Cf.sm (shakePartNames.getD a 0) = some (shakeSem (partLevels a)))
     (harm : ppB d ≠ 0 → ∀ a < 62, σ (.n (ppPartV (ppB d) (ppMergeX d w))) = ofK (addressOfIndex a) →
       partLevels a = ppB d)
-    {es : List Ev} (hA : walk σ (ppMergeT d w) = .fall es) (hB : BlockOkC C rd σ (ppMergeT d w)) {y : K}
+    {es : List Ev} (hA : walk σ (ppMergeT d w) = .fall es)
+    (hB : BlockOkC C rd σ (ppMergeT d w)) {y : K}
     (hy : RecCells w rd (σ ppRec) y) :
     WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
   obtain ⟨hlev, -, hbq, -⟩ := tieLevel' hd
@@ -323,12 +348,14 @@ theorem merge_ret {Cf : CFun} {rd : Reader} {d w : ℕ} (hw4 : w ≤ 4) (hd : d 
     hB.atom (a := .const (.n (ppMergeY d w + 7)) (word (2 ^ (d + 1)) 0)) (mem_merge_restC d w)
   have r8 : LoadHolds rd (σ ppRec) recRest (σ (.n (ppMergeY d w + 7))) :=
     hB.atom (a := .load (.n (ppMergeY d w + 7)) ppRec recRest) (mem_merge_restL d w)
-  obtain rfl : rest = d + 1 := rest_eq hw4 hrest r8 (by rw [r7, word_two_pow (by omega)]) (by omega) hl
+  obtain rfl : rest = d + 1 :=
+      rest_eq hw4 hrest r8 (by rw [r7, word_two_pow (by omega)]) (by omega) hl
   have key : l / qw < ppI w d ∨ (l / qw = ppI w d ∧ l % qw < ppB d) := by
     rw [qw_eq] at hlev hbq hl ⊢
     omega
   rcases key with hv | ⟨hv, hb⟩
-  · exact run_cells hA hB (mem_merge_walk (mem_walk_dispatch hv)) (mem_merge_walk (mem_walk_store hv))
+  · exact run_cells hA hB (mem_merge_walk (mem_walk_dispatch hv))
+      (mem_merge_walk (mem_walk_store hv))
       (fun a ha _ ↦ hsw _ (List.getElem_mem ha)) rfl (Nat.mod_lt _ (by decide)) hy
   · have hb0 : ppB d ≠ 0 := by omega
     refine run_cells hA hB (mem_merge_part (mem_part_dispatch hb0))
@@ -338,10 +365,10 @@ theorem merge_ret {Cf : CFun} {rd : Reader} {d w : ℕ} (hw4 : w ≤ 4) (hd : d 
 
 /-! ## A merged path's reads of its owner's record -/
 
-/-- **A range check's words**, on a memory of at most `2^32` words: its value is `g^i` and its bound `g^(i + j)`,
-`i, j < 2^32`. -/
-theorem range_pows {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E}
-    (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2) :
+/-- **A range check's words**, on a memory of at most `2^32` words: its value is `g^i` and its bound
+`g^(i + j)`, `i, j < 2^32`. -/
+theorem range_pows {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read)
+    {x y t1 t2 k : E} (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2) :
     ∃ i j, i < 2 ^ 32 ∧ j < 2 ^ 32 ∧ x = gen ^ i ∧ k = gen ^ (i + j) := by
   rw [hrd] at h
   have hκ64 : κ < 64 := by omega
@@ -352,12 +379,13 @@ theorem range_pows {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 3
   obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
   have ex : x = gen ^ (i : ℕ) := by rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]
   have ey : y = gen ^ (j : ℕ) := by rw [eq_ofK_limb hy, hj, gen_pow_eq_ofK]
-  exact ⟨i, j, lt_of_lt_of_le i.isLt h32, lt_of_lt_of_le j.isLt h32, ex, by rw [hxy, ex, ey, pow_add]⟩
+  exact ⟨i, j, lt_of_lt_of_le i.isLt h32, lt_of_lt_of_le j.isLt h32,
+      ex, by rw [hxy, ex, ey, pow_add]⟩
 
-/-- **The owner of a merged path**, from its checks: the path's counter is `g^n`, `n < 2^34`, the hinted owner `g^o`
-an earlier path, `o < n`, its record the one read, whose rest is at most `d`. -/
-theorem owner_chain {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read) {d w : ℕ}
-    (hw4 : w ≤ 4) (hd : d < qw * w) (hO : BlockOkC C rd σ (ppOwnerT d w)) :
+/-- **The owner of a merged path**, from its checks: the path's counter is `g^n`, `n < 2^34`, the
+hinted owner `g^o` an earlier path, `o < n`, its record the one read, whose rest is at most `d`. -/
+theorem owner_chain {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read)
+    {d w : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w) (hO : BlockOkC C rd σ (ppOwnerT d w)) :
     ∃ n o rest, n < 2 ^ 34 ∧ σ ppXi = gen ^ n ∧ o < n ∧ σ (.n (ppOwner d)) = gen ^ o ∧
       σ (.n (ppOrec d)) = pathRecPtr (σ ppLinks) o ∧
       LoadHolds rd (σ (.n (ppOrec d))) recRest (gen ^ rest) ∧ rest ≤ d := by
@@ -415,14 +443,14 @@ theorem owner_chain {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 
   rw [hre] at o17
   exact ⟨o + j + 1, o, e, by omega, hxi, by omega, hown, horec, o17, by omega⟩
 
-/-- **A merged path's exempt runs are cells of the chain**: over the words `ws` of its slots, `links` the slot `3`,
-the hinted owner the slot `8` and the owner's run of the parting window the slot `9`, a run `pcsXpre` accepts is
-cell `i` of the owner's record or a cell of the sibling of the parting level behind the run that cell holds, a level
-the owner hashed. -/
-theorem merge_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) (hκ : κ ≤ 32) {d w : ℕ}
-    (hw4 : w ≤ 4) (hd : d < qw * w) (hB : BlockOkC C rd σ (ppMergeT d w)) (ws : ℕ → E)
-    (h3 : ws 3 = σ ppLinks) (h8 : ws 8 = σ (.n (ppOwner d))) (h9 : ws 9 = σ (.n (ppMergeY d w))) {q : CRun}
-    (hq : pcsXpre (ppI w d) (ppB d) q = true) {y : K} (hy : q.Set ws y) :
+/-- **A merged path's exempt runs are cells of the chain**: over the words `ws` of its slots,
+`links` the slot `3`, the hinted owner the slot `8` and the owner's run of the parting window the
+slot `9`, a run `pcsXpre` accepts is cell `i` of the owner's record or a cell of the sibling of the
+parting level behind the run that cell holds, a level the owner hashed. -/
+theorem merge_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) (hκ : κ ≤ 32)
+    {d w : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w) (hB : BlockOkC C rd σ (ppMergeT d w)) (ws : ℕ → E)
+    (h3 : ws 3 = σ ppLinks) (h8 : ws 8 = σ (.n (ppOwner d))) (h9 : ws 9 = σ (.n (ppMergeY d w)))
+    {q : CRun} (hq : pcsXpre (ppI w d) (ppB d) q = true) {y : K} (hy : q.Set ws y) :
     ChainCells w rd (σ ppLinks) (σ ppXi) y := by
   obtain ⟨hlev, -, hbq, -⟩ := tieLevel' hd
   obtain ⟨n, o, rest, hn, hxi, hon, hown, horec, hrest, hrd'⟩ :=
@@ -457,21 +485,25 @@ theorem merge_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.r
     rw [hdiv, ← B1.limb0_mul_ofK]
     refine congrArg (fun z : E ↦ z.limb 0) ?_
     simp only [CCell.valW, prodW, pow_one, mul_one, Nat.mul_zero]
-    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, h3, h8, hown, horec, pathRecPtr,
+    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, h3, h8, hown,
+        horec, pathRecPtr,
       ← gen_pow_eq_ofK, ← gen_pow_eq_ofK]
     ring
   · -- the sibling of the parting level, behind the run that cell holds
     right
-    refine ⟨σ (.n (ppMergeY d w)), off - (pcsBlk * ppB d + pcsSib), by rw [hdiv]; exact hrun, by omega, ?_⟩
+    refine ⟨σ (.n (ppMergeY d w)), off -
+        (pcsBlk * ppB d + pcsSib), by rw [hdiv]; exact hrun, by omega, ?_⟩
     simp only [CCell.valW, prodW, pow_one, mul_one, Nat.mul_zero]
-    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, h9, B1.limb0_mul_ofK, sibAt, hmod,
+    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, h9,
+        B1.limb0_mul_ofK, sibAt, hmod,
       show pcsBlk * ppB d + pcsSib + (off - (pcsBlk * ppB d + pcsSib)) = off by omega]
 
 /-! ## The cells behind the records' pointers -/
 
-/-- **A one-cell run at a ghost word**: a run `ptrXpre s lo hi` accepts is the cell at an offset from `lo` to `hi`
-past the word of slot `s`. -/
-theorem ptr_xpre {s lo hi : ℕ} {sw : ℕ → E} {r : CRun} (hr : ptrXpre s lo hi r = true) {y : K} (hy : r.Set sw y) :
+/-- **A one-cell run at a ghost word**: a run `ptrXpre s lo hi` accepts is the cell at an offset
+from `lo` to `hi` past the word of slot `s`. -/
+theorem ptr_xpre {s lo hi : ℕ} {sw : ℕ → E} {r : CRun} (hr : ptrXpre s lo hi r = true) {y : K}
+    (hy : r.Set sw y) :
     ∃ off, lo ≤ off ∧ off ≤ hi ∧ y = (sw s).limb 0 * addressOfIndex off := by
   obtain ⟨⟨bs, off⟩, st, rlo, rhi⟩ := r
   simp only [ptrXpre, Bool.and_eq_true, Nat.beq_eq, CIdx.eqK_iff, basesEqK_iff, Nat.ble_eq] at hr
@@ -501,26 +533,30 @@ theorem own_wins {rd : Reader} {c w : ℕ} (hB : BlockOkC C rd σ (pcsPathA c w)
     exact h0.atom (a := .load ppWins ppRec recWins) (by simp)
   · exact (ppMerge_parts hB).1.atom (a := .load ppWins ppRec recWins) (by simp)
 
-/-- **The cells behind the pointers of the record before are the chain's**, where the path loads a word through that
-record's windows pointer: there is a path before, whose record it is. -/
+/-- **The cells behind the pointers of the record before are the chain's**, where the path loads a
+word through that record's windows pointer: there is a path before, whose record it is. -/
 theorem prev_chain {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {w cd : ℕ}
-    {leaf rec prev links xi tabs wins fold : E} {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ} {row : List K}
-    (hpre : PathPre w cd rd leaf rec prev links xi tabs j ws folds q row wins fold) {pwins v : E} {off : ℕ}
-    (h1 : LoadHolds rd prev recWins pwins) (h2 : LoadHolds rd pwins off v) {y : K} (hy : RecPtr w rd prev y) :
+    {leaf rec prev links xi tabs wins fold : E} {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+    {row : List K} (hpre : PathPre w cd rd leaf rec prev links xi tabs j ws folds q row wins fold)
+    {pwins v : E} {off : ℕ} (h1 : LoadHolds rd prev recWins pwins) (h2 : LoadHolds rd pwins off v)
+    {y : K} (hy : RecPtr w rd prev y) :
     ChainPtr w rd links xi y := by
   obtain ⟨k, -, hj, -, -⟩ := hpre.before hrd h1 h2 default
   have e : pathRecPtr links k = prev := by rw [hpre.hprev, hj, pathRecPtr]
   have hs := hpre.small
   exact ⟨j, k, by omega, hpre.hxi, by omega, by rw [e]; exact hy⟩
 
-/-- **A path's exempt runs are cells its contract needs at entry**: over the words `sw` of its slots, `links` the
-slot `3` and its ghost words from the slot `8` (`pathGhosts`), a run `pathXpre` accepts is a cell behind its own
-windows pointer (`RecPtr`), behind a pointer of the record before or of its owner's record (`ChainPtr`), or a cell of
-its owner's record or run (`ChainCells`). -/
-theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) (hκ : κ ≤ 32) {c w cd : ℕ}
-    (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked}
+/-- **A path's exempt runs are cells its contract needs at entry**: over the words `sw` of its
+slots, `links` the slot `3` and its ghost words from the slot `8` (`pathGhosts`), a run `pathXpre`
+accepts is a cell behind its own windows pointer (`RecPtr`), behind a pointer of the record before
+or of its owner's record (`ChainPtr`), or a cell of its owner's record or run (`ChainCells`). -/
+theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
+    (hκ : κ ≤ 32) {c w cd : ℕ}
+    (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ}
+    {ws : List Walked}
     {folds : List E} {q : ℕ} {row : List K} {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     (sw : ℕ → E) (h3 : sw 3 = σ ppLinks)
     (hg : ∀ k v, (pathGhosts c w)[k]? = some v → sw (8 + k) = σ (.n v)) {r : CRun}
@@ -529,7 +565,8 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
       ChainPtr w rd (σ ppLinks) (σ ppXi) y := by
   have l0 := own_wins hB
   -- a cell behind the path's own windows pointer
-  have own : ∀ s, sw s = σ ppWins → ptrXpre s 0 w r = true → RecPtr w rd (σ ppRec) y := fun s hs hp ↦ by
+  have own : ∀ s, sw s = σ ppWins → ptrXpre s 0 w r = true → RecPtr w rd (σ ppRec) y :=
+      fun s hs hp ↦ by
     obtain ⟨off, -, ho, rfl⟩ := ptr_xpre hp hy
     rw [hs]
     exact .inl ⟨_, l0, off, ho, rfl⟩
@@ -556,7 +593,8 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
       rw [g9]
       exact .inr (.inr (prev_chain L hrd hpre l1 l4 (.inl ⟨_, l1, off, ho, rfl⟩)))
     · -- the tie `2`: the windows of the path before
-      rw [ite_eq_right (show ¬ (2 : ℕ) < 2 by decide), ite_eq_left (show (2 : ℕ) = 2 from rfl)] at hB
+      rw [ite_eq_right (show ¬ (2 : ℕ) < 2 by decide),
+          ite_eq_left (show (2 : ℕ) = 2 from rfl)] at hB
       unfold ppSameT at hB
       simp only [blockOkC_append] at hB
       obtain ⟨⟨⟨⟨h0, hwin⟩, -⟩, -⟩, -⟩ := hB
@@ -568,9 +606,11 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
       have g9 : sw 9 = σ (.n ppF) := hg 1 _ rfl
       obtain ⟨off, -, ho, rfl⟩ := ptr_xpre hr hy
       rw [g9]
-      exact .inr (.inr (prev_chain L hrd hpre l1 (l2 0 (Nat.zero_le w)) (.inl ⟨_, l1, off, ho, rfl⟩)))
+      exact .inr
+          (.inr (prev_chain L hrd hpre l1 (l2 0 (Nat.zero_le w)) (.inl ⟨_, l1, off, ho, rfl⟩)))
     · -- the tie `2`: the leaf's node of the path before
-      rw [ite_eq_right (show ¬ (2 : ℕ) < 2 by decide), ite_eq_left (show (2 : ℕ) = 2 from rfl)] at hB
+      rw [ite_eq_right (show ¬ (2 : ℕ) < 2 by decide),
+          ite_eq_left (show (2 : ℕ) = 2 from rfl)] at hB
       unfold ppSameT at hB
       simp only [blockOkC_append] at hB
       obtain ⟨⟨⟨⟨h0, hwin⟩, hmid⟩, -⟩, -⟩ := hB
@@ -611,7 +651,8 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
     · -- behind the windows pointer of the record before
       have l1 : LoadHolds rd (σ ppPrev) recWins (σ (.n ppF)) :=
         h0.atom (a := .load (.n ppF) ppPrev recWins) (by simp)
-      have l2 : LoadHolds rd (σ (.n ppF)) (ppI w (c - 3)) (σ (.n (ppF + 1 + 2 * ppAbove (c - 3)))) :=
+      have l2 :
+          LoadHolds rd (σ (.n ppF)) (ppI w (c - 3)) (σ (.n (ppF + 1 + 2 * ppAbove (c - 3)))) :=
         hP.atom (a := .load (.n (ppF + 1 + 2 * ppAbove (c - 3))) (.n ppF) (ppI w (c - 3)))
           (by simp [ppPartedT])
       obtain ⟨off, -, ho, rfl⟩ := ptr_xpre hr hy
@@ -633,17 +674,20 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
 /-! ## The obligations -/
 
 /-- `pcs_path`'s slots past its parameters: `slotW` at `8 + j` is ghost `j`. -/
-theorem slotW_ghost {Cf : CFun} (hpar : Cf.fn.params = ppParams) {j : ℕ} (hj : j < Cf.H.sig.ghosts) :
+theorem slotW_ghost {Cf : CFun} (hpar : Cf.fn.params = ppParams) {j : ℕ}
+    (hj : j < Cf.H.sig.ghosts) :
     slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) (8 + j) = σ (.n (GB + j)) := by
   have hl : (ppParams.map σ).length = 8 := rfl
-  rw [hpar, ownG, slotW, List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hl]; omega), hl,
+  rw [hpar, ownG, slotW, List.getD_eq_getElem?_getD,
+      List.getElem?_append_right (by rw [hl]; omega), hl,
     Nat.add_sub_cancel_left, List.getElem?_map, List.getElem?_range hj]
   rfl
 
-/-- **The obligations of a path's function**, its block `A` of `ppCb`'s statements before the returned `0`: from the
-record's cells at return by the block's events (`hret`) and the exempt runs in the contract's entry set (`hxp`),
-where the block's statements hold. -/
-theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : FlatC A) (hpp : A.all ppCb = true)
+/-- **The obligations of a path's function**, its block `A` of `ppCb`'s statements before the
+returned `0`: from the record's cells at return by the block's events (`hret`) and the exempt runs
+in the contract's entry set (`hxp`), where the block's statements hold. -/
+theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : FlatC A)
+    (hpp : A.all ppCb = true)
     (hbody : Cf.fn.body = A ++ [Stmt.atom (.const (.n r) (word 0 0)), .ret [.n r]])
     (hpar : Cf.fn.params = ppParams) (hsm : Cf.sm Cf.fn.id = some (pcsPathSem w))
     (hsw : ∀ g ∈ shakeWindowNames, Cf.sm g = some (shakeSem qw))
@@ -652,9 +696,11 @@ theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : F
     (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     (hret : ∀ es, walk σ A = .fall es → BlockOkC (fun _ _ _ ↦ True) rd σ A → ∀ y,
-      RecCells w rd (σ ppRec) y → WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y)
+      RecCells w rd (σ ppRec) y → WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨
+          SemW Cf rd σ es y)
     (hxp : BlockOkC (fun _ _ _ ↦ True) rd σ A → ∀ q ∈ Cf.xpre, ∀ y,
-      q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y → ChainCells w rd (σ ppLinks) (σ ppXi) y ∨
+      q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y →
+          ChainCells w rd (σ ppLinks) (σ ppXi) y ∨
         RecPtr w rd (σ ppRec) y ∨ ChainPtr w rd (σ ppLinks) (σ ppXi) y) :
     SemF Cf rd σ := by
   -- a returning path: the block's events hold, then the constant
@@ -667,7 +713,8 @@ theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : F
     exact ⟨esA, hA, he, hv, blockOkC_of_walk hF hA
       (fun e hm ↦ hholds _ _ h e (by rw [he]; exact List.mem_append_left _ hm)) fun _ _ _ ↦ trivial⟩
   -- a call event is the block's
-  have hcallA : ∀ {pre es vs g args rets}, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
+  have hcallA :
+      ∀ {pre es vs g args rets}, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
       ∃ esA, walk σ A = .fall esA ∧ Ev.call g args rets ∈ esA := fun {pre es vs g args rets} h ↦ by
     obtain ⟨esA, hA, he, -, -⟩ := hsplit h
     have hm : Ev.call g args rets ∈ esA ++ [Ev.atom (.const (.n r) (word 0 0))] := by
@@ -725,12 +772,12 @@ theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : F
     rw [hpar]
     exact h
 
-/-- **`pcs_path`'s obligations**, at the tie `c` of `w` windows: for core data whose body is the template, whose
-contract is `pcsPathSem w`, whose callees `shake_window` and `shake_part` have the contracts `shakeSem`,
-`pcs_same_digest` none, whose runs exempt at entry are those of its tie (`pathXpre`, over its ghost words, the values
-`pathGhosts` of its body), none at return; on a memory of at most `2^32` words, at what a path starts from
-(`PathPre`), on a path whose events hold, given that the part's selector names a `shake_part` of as many levels as the
-parting bit (`harm`). -/
+/-- **`pcs_path`'s obligations**, at the tie `c` of `w` windows: for core data whose body is the
+template, whose contract is `pcsPathSem w`, whose callees `shake_window` and `shake_part` have the
+contracts `shakeSem`, `pcs_same_digest` none, whose runs exempt at entry are those of its tie
+(`pathXpre`, over its ghost words, the values `pathGhosts` of its body), none at return; on a memory
+of at most `2^32` words, at what a path starts from (`PathPre`), on a path whose events hold, given
+that the part's selector names a `shake_part` of as many levels as the parting bit (`harm`). -/
 theorem pcsPath_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) (hκ : κ ≤ 32)
     {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) {Cf : CFun}
     (hbody : Cf.fn.body = pcsPathT c w) (hpar : Cf.fn.params = ppParams)
@@ -743,7 +790,8 @@ theorem pcsPath_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     (hgh : Cf.H.sig.ghosts = (pathGhosts c w).length ∧
       ∀ k v, (pathGhosts c w)[k]? = some v → σ (.n (GB + k)) = σ (.n v))
     {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ} {row : List K} {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
@@ -752,8 +800,10 @@ theorem pcsPath_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
         partLevels a = ppB (c - 3)) :
     SemF Cf rd σ := by
   have hbody' : Cf.fn.body =
-      pcsPathA c w ++ [Stmt.atom (.const (.n (ppRet c w)) (word 0 0)), .ret [.n (ppRet c w)]] := hbody
-  refine block_semF (pcsPathA_flat c w) (pcsPathA_pp c w) hbody' hpar hsm hsw hsp hsd hxpost hpath hholds
+      pcsPathA c w ++
+          [Stmt.atom (.const (.n (ppRet c w)) (word 0 0)), .ret [.n (ppRet c w)]] := hbody
+  refine block_semF (pcsPathA_flat c w) (pcsPathA_pp c w)
+      hbody' hpar hsm hsw hsp hsd hxpost hpath hholds
     (fun es hA hB y hy ↦ ?_) (fun hB r hr y hy ↦ ?_)
   · -- the record's cells, by the path's shape
     unfold pcsPathA at hA hB
@@ -770,7 +820,8 @@ theorem pcsPath_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
           omega
         exact merge_ret hw4 hd hsw hsp (harm (by omega)) hA hB hy
   · -- the cells behind the records' pointers, and a merged path's reads of its owner's record
-    refine path_xpre L hrd hκ hw4 hc hB hpre (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) (by rw [hpar]; rfl)
+    refine path_xpre L hrd hκ hw4 hc hB hpre (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ))
+        (by rw [hpar]; rfl)
       (fun k v hk ↦ ?_) (hxpre r hr) hy
     obtain ⟨hkl, -⟩ := List.getElem?_eq_some_iff.mp hk
     rw [← hgh.1] at hkl

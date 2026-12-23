@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.Rows
 
-  The rows of the shape tables against the shape record: a row's fields are the verifier's numbers of its level, the
-  record's cells hold them, and the values a function loads from its level's cells are at one row.
+  The rows of the shape tables against the shape record: a row's fields are the verifier's numbers
+  of its level, the record's cells hold them, and the values a function loads from its level's cells
+  are at one row.
 -/
 
 module
@@ -18,14 +19,17 @@ import LeanVM.Guest.Data.Consts
 /-!
 # The rows at an instance
 
-`RowDefs.lean` decides a residual on the rows of the guest's tables. Here a row is tied to the record:
+`RowDefs.lean` decides a residual on the rows of the guest's tables. Here a row is tied to the
+record:
 
-* `field_level`, `field_size`: the fields of a row `(n, l)` of a size the guest opens are the verifier's numbers
-  of level `l` (`B1.Pcs.levelTables`, `sizeTables`, the one kernel check of the tables).
-* `level_cells`, `level_cells_mu`, `head_cells`: the record's cells hold `g` to those fields, by field code.
-* `loadsB`, `loads_env`: a function's listed values, each loaded from a cell of its code, are `g` to the row's
-  fields; `prodsB`, `prods_env`: a listed value that is another one times `g^k`, the two fields `k` apart on
-  every row of the kind.
+* `field_level`, `field_size`: the fields of a row `(n, l)` of a size the guest opens are the
+  verifier's numbers of level `l` (`B1.Pcs.levelTables`, `sizeTables`, the one kernel check of the
+  tables).
+* `level_cells`, `level_cells_mu`, `head_cells`: the record's cells hold `g` to those fields, by
+  field code.
+* `loadsB`, `loads_env`: a function's listed values, each loaded from a cell of its code, are `g` to
+  the row's fields; `prodsB`, `prods_env`: a listed value that is another one times `g^k`, the two
+  fields `k` apart on every row of the kind.
 * `mem_rowsOf`, `levelsAt_mem`: a row of a kind is among the kind's rows.
 -/
 
@@ -49,13 +53,15 @@ def muCodes : List (ℕ × ℕ) := [(9, lsMusel), (10, lsMu)]
 /-- The fields the record's head holds. -/
 def headCodes : List (ℕ × ℕ) := [(13, shMid), (15, shYr), (16, shRest)]
 
-/-- **Each listed value** (value number, field code) **is loaded through `p` at the cell of its code.** -/
+/-- **Each listed value** (value number, field code) **is loaded through `p` at the cell of its
+code.** -/
 def loadsB (atoms : List Atom) (p : V) (codes vals : List (ℕ × ℕ)) : Bool :=
   vals.all fun vc ↦ codes.any fun co ↦ Nat.beq co.1 vc.2 && loadIs atoms (.n vc.1) p co.2
 
-/-- **Each listed product** `(v, cv, u, k)`: `v = u · g^k`, `u` a listed value, and on every row of the kind the
-field `cv` is `u`'s field plus `k`. -/
-noncomputable def prodsB (atoms : List Atom) (kind : ℕ) (vals : List (ℕ × ℕ)) (prods : List (ℕ × ℕ × ℕ × ℕ)) :
+/-- **Each listed product** `(v, cv, u, k)`: `v = u · g^k`, `u` a listed value, and on every row of
+the kind the field `cv` is `u`'s field plus `k`. -/
+noncomputable def prodsB (atoms : List Atom) (kind : ℕ) (vals : List (ℕ × ℕ))
+    (prods : List (ℕ × ℕ × ℕ × ℕ)) :
     Bool :=
   prods.all fun q ↦ match envGet vals q.2.2.1 with
     | some cu => prodIs atoms (.n q.1) (.n q.2.2.1) (.n q.2.2.1) 0 q.2.2.2 &&
@@ -69,10 +75,12 @@ public section
 /-! ## A row's fields -/
 
 /-- **The fields of a level's row** are the verifier's numbers of the level. -/
-theorem field_level {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (hl : l < levelCount n) :
+theorem field_level {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
+    (hl : l < levelCount n) :
     field n l 0 = levelQueries n l ∧ field n l 1 = levelQueries n l / pcsResBatch ∧
     field n l 2 = levelQueries n l % pcsResBatch ∧ field n l 3 = levelSqueezes n l - 2 ∧
-    field n l 4 = levelSqueezes n l ∧ field n l 5 = levelFoldGrind n l ∧ field n l 6 = levelPair n l ∧
+    field n l 4 = levelSqueezes n l ∧ field n l 5 = levelFoldGrind n l ∧ field n l 6 =
+        levelPair n l ∧
     field n l 7 = levelWindows n l - 1 ∧ field n l 8 = levelWindows n l ∧
     field n l 9 = levelVars n l - pcsMuMin ∧ field n l 10 = levelVars n l ∧
     field n l 11 = levelCapDepth n l - pcsCapMin ∧ field n l 19 = levelDepth n l ∧
@@ -88,8 +96,10 @@ theorem field_level {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars
 
 /-- **The fields of a size.** -/
 theorem field_size {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (l : ℕ) :
-    field n l 13 = levelCount n - 2 ∧ field n l 14 = levelCount n - 1 ∧ field n l 15 = residualVars n - 1 ∧
-    field n l 16 = n - pcsFold0 ∧ field n l 17 = n - pcsMinVars ∧ field n l 18 = l ∧ field n l 21 = n ∧
+    field n l 13 = levelCount n - 2 ∧ field n l 14 = levelCount n - 1 ∧ field n l 15 =
+        residualVars n - 1 ∧
+    field n l 16 = n - pcsFold0 ∧ field n l 17 = n - pcsMinVars ∧ field n l 18 = l ∧
+        field n l 21 = n ∧
     field n l 22 = levelCount n ∧ field n l 23 = residualVars n := by
   obtain ⟨hlv, -, hyr, -⟩ := sizeTables h16 h32
   refine ⟨?_, ?_, ?_, rfl, rfl, rfl, rfl, hlv, hyr⟩
@@ -98,24 +108,27 @@ theorem field_size {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (
   · exact congrArg (· - 1) hyr
 
 /-- The levels of a size, as the rows count them. -/
-theorem levelsOf_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) : CoreMode.Own.pcs_shape.levelsOf n = levelCount n := by
+theorem levelsOf_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) :
+    CoreMode.Own.pcs_shape.levelsOf n = levelCount n := by
   obtain ⟨hlv, -⟩ := sizeTables h16 h32
   exact hlv
 
 /-- **A row of a kind is among the kind's rows.** -/
-theorem mem_rowsOf {n l kind : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (hl : l ∈ levelsAt kind n) :
+theorem mem_rowsOf {n l kind : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
+    (hl : l ∈ levelsAt kind n) :
     (n, l) ∈ rowsOf kind := by
   refine List.mem_flatMap.mpr ⟨n, List.mem_range'_1.mpr ⟨h16, ?_⟩, List.mem_map.mpr ⟨l, hl, rfl⟩⟩
   have h : n ≤ 32 := h32
   show n < 16 + (33 - 16)
   omega
 
-/-- The levels of each kind: every level, those before the final one, the final one, the first, those between,
-those after the first. -/
+/-- The levels of each kind: every level, those before the final one, the final one, the first,
+those between, those after the first. -/
 theorem levelsAt_mem {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) :
     (l < levelCount n → l ∈ levelsAt 1 n) ∧ (l + 1 < levelCount n → l ∈ levelsAt 2 n) ∧
     (l + 1 = levelCount n → l ∈ levelsAt 3 n) ∧ (l = 0 → l ∈ levelsAt 0 n ∧ l ∈ levelsAt 4 n) ∧
-    (0 < l → l + 1 < levelCount n → l ∈ levelsAt 5 n) ∧ (0 < l → l < levelCount n → l ∈ levelsAt 6 n) := by
+    (0 < l → l + 1 < levelCount n → l ∈ levelsAt 5 n) ∧
+    (0 < l → l < levelCount n → l ∈ levelsAt 6 n) := by
   have e := levelsOf_eq h16 h32
   refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h0 h ↦ ?_, fun h0 h ↦ ?_⟩
   · show l ∈ List.range (CoreMode.Own.pcs_shape.levelsOf n)
@@ -143,8 +156,9 @@ section
 variable {rd : Reader}
 
 /-- **A level's cells hold its row's fields.** -/
-theorem level_cells {ls : E} {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (hl : l < levelCount n)
-    (hsh : LevelShapeAt rd ls n l) : ∀ co ∈ lsCodes, LoadHolds rd ls co.2 (gen ^ field n l co.1) := by
+theorem level_cells {ls : E} {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
+    (hl : l < levelCount n) (hsh : LevelShapeAt rd ls n l) :
+    ∀ co ∈ lsCodes, LoadHolds rd ls co.2 (gen ^ field n l co.1) := by
   obtain ⟨f0, f1, f2, f3, -, f5, f6, f7, -, -, -, f11, -, -⟩ := field_level h16 h32 hl
   obtain ⟨hQ, hQb, hQr, hSqz, hGr, hPair, hW, hCap, -⟩ := hsh
   intro co hco
@@ -163,7 +177,8 @@ theorem level_cells {ls : E} {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ p
 theorem level_cells_mu {ls : E} {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
     (hl : l + 1 < levelCount n) (hsh : LevelShapeAt rd ls n l) :
     ∀ co ∈ muCodes, LoadHolds rd ls co.2 (gen ^ field n l co.1) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, f9, f10, -⟩ := field_level h16 h32 (by omega : l < levelCount n)
+  obtain ⟨-, -, -, -, -, -, -, -, -, f9, f10, -⟩ :=
+      field_level h16 h32 (by omega : l < levelCount n)
   obtain ⟨-, -, -, -, -, -, -, -, hmu⟩ := hsh
   obtain ⟨hmusel, hmuv⟩ := hmu hl
   intro co hco
@@ -216,10 +231,12 @@ theorem envGet_mem : ∀ {vals : List (ℕ × ℕ)} {u c : ℕ}, envGet vals u =
       rw [hb, Bool.cond_false] at h
       exact List.mem_cons_of_mem _ (envGet_mem h)
 
-/-- **The listed products are `g` to the row's fields**, at a row of the kind where the listed values are. -/
+/-- **The listed products are `g` to the row's fields**, at a row of the kind where the listed
+values are. -/
 theorem prods_env {kind : ℕ} {vals : List (ℕ × ℕ)} {prods : List (ℕ × ℕ × ℕ × ℕ)}
     (hat : ∀ a ∈ atoms, a.Holds rd σ) (hrow : (n, l) ∈ rowsOf kind)
-    (hv : ∀ vc ∈ vals, σ (.n vc.1) = gen ^ field n l vc.2) (h : prodsB atoms kind vals prods = true) :
+    (hv : ∀ vc ∈ vals, σ (.n vc.1) = gen ^ field n l vc.2)
+    (h : prodsB atoms kind vals prods = true) :
     ∀ q ∈ prods, σ (.n q.1) = gen ^ field n l q.2.1 := by
   intro q hq
   have hb := List.all_eq_true.mp h q hq

@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorSound
 
-  A residual with its cursor values replaced holds where the original does (`substRes_holds`), so a residual of a
-  cursor family holds where the listed counts are at a row and the cursor values at the row's offsets past the
-  stream's word (`curFam_sound`).
+  A residual with its cursor values replaced holds where the original does (`substRes_holds`), so a
+  residual of a cursor family holds where the listed counts are at a row and the cursor values at
+  the row's offsets past the stream's word (`curFam_sound`).
 -/
 
 module
@@ -19,8 +19,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 public section
 
-/-- **The cursor values are the offsets `al` past the word of the slot `u`**: value `p.1`'s word is `u`'s times
-`g^p.2`. -/
+/-- **The cursor values are the offsets `al` past the word of the slot `u`**: value `p.1`'s word is
+`u`'s times `g^p.2`. -/
 @[expose] def AlOk (w : ℕ → E) (u : ℕ) (al : List (ℕ × ℕ)) : Prop :=
   ∀ p ∈ al, w p.1 = w u * ofK (addressOfIndex p.2)
 
@@ -41,7 +41,8 @@ theorem alGet_ok : ∀ {al : List (ℕ × ℕ)}, AlOk w u al → ∀ {v x : ℕ}
       rw [hb, Bool.cond_false] at hx
       exact alGet_ok (fun q hq ↦ h q (List.mem_cons_of_mem _ hq)) hx
 
-theorem prodW_snoc (l : List (ℕ × ℕ)) (b e : ℕ) : prodW w (l ++ [(b, e)]) = prodW w l * w b ^ e := by
+theorem prodW_snoc (l : List (ℕ × ℕ)) (b e : ℕ) :
+    prodW w (l ++ [(b, e)]) = prodW w l * w b ^ e := by
   induction l with
   | nil =>
     show w b ^ e * 1 = 1 * w b ^ e
@@ -52,10 +53,11 @@ theorem prodW_snoc (l : List (ℕ × ℕ)) (b e : ℕ) : prodW w (l ++ [(b, e)])
     rw [ih]
     ring
 
-/-- A monomial's product: the other bases' times the stream's word to the cursor values' exponents times `g` to
-their offsets. -/
+/-- A monomial's product: the other bases' times the stream's word to the cursor values' exponents
+times `g` to their offsets. -/
 theorem splitA_ok (h : AlOk w u al) : ∀ l : List (ℕ × ℕ),
-    prodW w l = prodW w (splitA al l).2.2 * w u ^ (splitA al l).1 * ofK (addressOfIndex (splitA al l).2.1)
+    prodW w l = prodW w (splitA al l).2.2 * w u ^ (splitA al l).1 *
+        ofK (addressOfIndex (splitA al l).2.1)
   | [] => by
     show (1 : E) = 1 * w u ^ 0 * ofK (addressOfIndex 0)
     rw [gpow_zero, pow_zero, mul_one, mul_one]
@@ -74,7 +76,8 @@ theorem splitA_ok (h : AlOk w u al) : ∀ l : List (ℕ × ℕ),
       rw [ih, alGet_ok h hg, gpow_add, ← gpow_pow, pow_add]
       ring
     | none =>
-      have e1 : splitA al ((b, e) :: l) = ((splitA al l).1, (splitA al l).2.1, (b, e) :: (splitA al l).2.2) := by
+      have e1 : splitA al ((b, e) :: l) =
+          ((splitA al l).1, (splitA al l).2.1, (b, e) :: (splitA al l).2.2) := by
         rw [splitA]
         simp only [hg]
       rw [e1]
@@ -88,7 +91,8 @@ theorem substC_valW (h : AlOk w u al) (c : CCell) : (substC u al c).valW w = c.v
   have hs := splitA_ok h c.bases
   show prodW w (bif Nat.beq (splitA al c.bases).1 0 then (splitA al c.bases).2.2
       else (splitA al c.bases).2.2 ++ [(u, (splitA al c.bases).1)]) *
-    ofK (addressOfIndex ((splitA al c.bases).2.1 + c.off)) = prodW w c.bases * ofK (addressOfIndex c.off)
+    ofK (addressOfIndex ((splitA al c.bases).2.1 + c.off)) = prodW w c.bases *
+        ofK (addressOfIndex c.off)
   rw [hs, gpow_add]
   cases hb : Nat.beq (splitA al c.bases).1 0 with
   | true =>
@@ -125,9 +129,10 @@ theorem substI_valW (h : AlOk w u al) : ∀ i : CIdx, (idxC (substI u al i)).val
 theorem substR_set (h : AlOk w u al) (r : CRun) (x : K) : (substR u al r).Set w x ↔ r.Set w x :=
   runSet_congr (substC_valW h r.base) (substI_valW h r.lo) (substI_valW h r.hi)
 
-/-- **A residual with its cursor values replaced holds exactly where the residual does**, at a valuation whose
-cursor values are the stream's word times `g` to their offsets. -/
-theorem substRes_holds {σ : Val} (h : AlOk (vw σ) u al) : ∀ r : CRes, (substRes u al r).Holds σ ↔ r.Holds σ
+/-- **A residual with its cursor values replaced holds exactly where the residual does**, at a
+valuation whose cursor values are the stream's word times `g` to their offsets. -/
+theorem substRes_holds {σ : Val} (h : AlOk (vw σ) u al) :
+    ∀ r : CRes, (substRes u al r).Holds σ ↔ r.Holds σ
   | .lt a b => by
     show LtF _ _ _ ↔ LtF _ _ _
     unfold LtF
@@ -185,14 +190,16 @@ theorem subRmB_ok (h : EnvOk w env) {q r : CRun} (hs : subRmB env q r = true) :
       have hj1 : q.stride / r.stride * ql ≤ q.stride / r.stride * j := Nat.mul_le_mul_left _ hlo
       have hj2 : q.stride / r.stride * j ≤ q.stride / r.stride * (qh - 1) :=
         Nat.mul_le_mul_left _ (by omega)
-      refine ⟨rl, rh, t + q.stride / r.stride * j, rep_expI h hrl (lt_capE h5), rep_expI h hrh (lt_capE h6),
+      refine ⟨rl, rh, t + q.stride / r.stride * j, rep_expI h hrl (lt_capE h5),
+          rep_expI h hrh (lt_capE h6),
         by omega, by omega, ?_⟩
       have e : r.stride * (t + q.stride / r.stride * j) = r.stride * t + q.stride * j := by
         rw [Nat.mul_add, ← Nat.mul_assoc, ← hS]
       rw [stepOf_ok h ht, mul_assoc, ← gpow_add, e]
   · cases hs
 
-/-- **A residual accepted at `env` holds** at a valuation whose listed values are `env`'s powers of `g`. -/
+/-- **A residual accepted at `env` holds** at a valuation whose listed values are `env`'s powers of
+`g`. -/
 theorem evalC_sound {σ : Val} (h : EnvOk (vw σ) env) : ∀ r : CRes, evalC env r = true → r.Holds σ
   | .subR q r, hr => by
     rcases Bool.or_eq_true_iff.mp hr with hr | hr
@@ -209,8 +216,9 @@ theorem evalC_sound {σ : Val} (h : EnvOk (vw σ) env) : ∀ r : CRes, evalC env
   | .sub c r, hr => evalRes_sound h _ hr
   | .subP c cs, hr => evalRes_sound h _ hr
 
-/-- **A residual of a cursor family holds** at a valuation whose listed counts are at one of the family's rows and
-whose cursor values are the stream's word, the slot `u`'s, times `g` to the row's offsets. -/
+/-- **A residual of a cursor family holds** at a valuation whose listed counts are at one of the
+family's rows and whose cursor values are the stream's word, the slot `u`'s, times `g` to the row's
+offsets. -/
 theorem curFam_sound {kind : ℕ} {vals curs : List (ℕ × ℕ)} {fn : Fn} {r : CRes} {σ : Val}
     (h : ∃ p ∈ rowsOf kind, (∀ vc ∈ vals, σ (.n vc.1) = ofK (addressOfIndex (field p.1 p.2 vc.2))) ∧
       ∀ vc ∈ curs, σ (.n vc.1) = σ (.n u) * ofK (addressOfIndex (curField p.1 p.2 vc.2)))
@@ -220,7 +228,8 @@ theorem curFam_sound {kind : ℕ} {vals curs : List (ℕ × ℕ)} {fn : Fn} {r :
     intro q hq
     obtain ⟨vc, hvc, rfl⟩ := List.mem_map.mp hq
     exact hc vc hvc
-  refine (substRes_holds hal r).mp (evalC_sound (env := envAt vals p) ?_ _ (List.all_eq_true.mp hr p hp))
+  refine (substRes_holds hal r).mp
+      (evalC_sound (env := envAt vals p) ?_ _ (List.all_eq_true.mp hr p hp))
   intro q hq
   obtain ⟨vc, hvc, rfl⟩ := List.mem_map.mp hq
   exact hv vc hvc

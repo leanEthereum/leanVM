@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fam.PcsLevelTree
 
-  The entry set of `pcs_tree` (`pcsTreeSem`) on a path of a level's body or of `pcs_final`'s, from the windows'
-  cells `level_positions` leaves behind the queries' pointers.
+  The entry set of `pcs_tree` (`pcsTreeSem`) on a path of a level's body or of `pcs_final`'s, from
+  the windows' cells `level_positions` leaves behind the queries' pointers.
 -/
 
 module
@@ -30,23 +30,26 @@ import LeanVM.Guest.Value.Bits
 /-!
 # `pcs_level` and `pcs_final`: what `pcs_tree` reads is written before its call
 
-`pcs_tree` at `wsel = g^(w - 1)` and `n_g = g^n` needs the cells `0 .. w` behind the windows pointer of each of the
-level's `n` queries (`pcsTreeSem`, `QWin`). A level and the final level call it after `level_positions`' arm of the
-level's pair, which decodes `192 / depth` positions a squeeze and leaves, behind each one's pointer, its
-`(depth - cap) / QW` windows and its cap leaf's index.
+`pcs_tree` at `wsel = g^(w - 1)` and `n_g = g^n` needs the cells `0 .. w` behind the windows pointer
+of each of the level's `n` queries (`pcsTreeSem`, `QWin`). A level and the final level call it after
+`level_positions`' arm of the level's pair, which decodes `192 / depth` positions a squeeze and
+leaves, behind each one's pointer, its `(depth - cap) / QW` windows and its cap leaf's index.
 
-* `treeScan`: what the kernel reads off a body: the tree's call and its arguments, the positions' dispatch before it,
-  the loads of the pair, the queries' count, the windows' and the squeezes', and the squeezes' count passed on.
-* `tree_pre`: on a returning path of such a body, at a level's shape, the tree's entry set is in the windows' cells
-  of the positions' arm of the level's pair. The pair's depths are the level's and its windows fill them
-  (`B1.Pcs.levelTables`), so the arm leaves each cell the tree's `w` asks.
+* `treeScan`: what the kernel reads off a body: the tree's call and its arguments, the positions'
+  dispatch before it, the loads of the pair, the queries' count, the windows' and the squeezes', and
+  the squeezes' count passed on.
+* `tree_pre`: on a returning path of such a body, at a level's shape, the tree's entry set is in the
+  windows' cells of the positions' arm of the level's pair. The pair's depths are the level's and
+  its windows fill them (`B1.Pcs.levelTables`), so the arm leaves each cell the tree's `w` asks.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec LeanPcs
-open LeanVM.Guest.CoreMode.Own.pcs_open (vsB isCall isDisp before vsB_sound isCall_sound isDisp_sound mem_of_any)
+open LeanVM.Guest.CoreMode.Own.pcs_open
+    (vsB isCall isDisp before vsB_sound isCall_sound isDisp_sound mem_of_any)
 open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem)
 open LeanVM.Guest.CoreMode.Own.pcs_path (dispatch_idx_walk)
 open LeanVM.Guest.Value (gen_pow_eq_ofK)
@@ -54,20 +57,25 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **What the kernel reads off a body that calls the tree `tree`**: its call, on the queries `q`, `pt`, `tabs`,
-the queries' count, the cap's selector `cap` and the windows' selector, the statements before it free of `ret` and
-of another call of the tree, and its only one; before it the positions' dispatch on the pair, over the queries and
-the squeezes' count `sq`; the loads from the shape of the pair, the queries' count, the windows' selector and the
-squeezes less two, `st`; and `sq = st·g^2`. -/
-noncomputable def treeScan (body : List Stmt) (tree : FnId) (q cap sq st w0 fs0 dr : ℕ) (rets : List ℕ) : Bool :=
+/-- **What the kernel reads off a body that calls the tree `tree`**: its call, on the queries `q`,
+`pt`, `tabs`, the queries' count, the cap's selector `cap` and the windows' selector, the statements
+before it free of `ret` and of another call of the tree, and its only one; before it the positions'
+dispatch on the pair, over the queries and the squeezes' count `sq`; the loads from the shape of the
+pair, the queries' count, the windows' selector and the squeezes less two, `st`; and `sq = st·g^2`.
+-/
+noncomputable def treeScan (body : List Stmt) (tree : FnId) (q cap sq st w0 fs0 dr : ℕ)
+    (rets : List ℕ) : Bool :=
   body.any (pcs_open.isCall tree [q, 2, 3, 11, cap, 12] rets) &&
   (before (pcs_open.isCall tree [q, 2, 3, 11, cap, 12] rets) body).all Memory.Stmt.noRet &&
-  Res.sitesB (fun f _ _ ↦ f != tree) (before (pcs_open.isCall tree [q, 2, 3, 11, cap, 12] rets) body) &&
+  Res.sitesB (fun f _ _ ↦ f != tree)
+      (before (pcs_open.isCall tree [q, 2, 3, 11, cap, 12] rets) body) &&
   Res.sitesB (fun f args _ ↦ f != tree || vsB args [q, 2, 3, 11, cap, 12]) body &&
   (before (pcs_open.isCall tree [q, 2, 3, 11, cap, 12] rets) body).any
     (isDisp 10 positionsArms [w0, fs0, q, 3, sq] [dr]) &&
-  loadIs (Res.topAtoms body) (.n 10) (.n 1) lsPair && loadIs (Res.topAtoms body) (.n 11) (.n 1) lsQ &&
-  loadIs (Res.topAtoms body) (.n 12) (.n 1) lsW && loadIs (Res.topAtoms body) (.n st) (.n 1) lsSqz &&
+  loadIs (Res.topAtoms body) (.n 10) (.n 1) lsPair && loadIs (Res.topAtoms body)
+      (.n 11) (.n 1) lsQ &&
+  loadIs (Res.topAtoms body) (.n 12) (.n 1) lsW && loadIs (Res.topAtoms body) (.n st)
+      (.n 1) lsSqz &&
   prodIs (Res.topAtoms body) (.n sq) (.n st) (.n st) 0 2
 
 end
@@ -78,8 +86,8 @@ variable {σ : Val}
 
 /-! ## The path before the tree's call -/
 
-/-- **A returning path at a call**: the statements before the first one `p` accepts, each free of `ret`, fall
-through, then come the call's event and the rest's. -/
+/-- **A returning path at a call**: the statements before the first one `p` accepts, each free of
+`ret`, fall through, then come the call's event and the rest's. -/
 theorem walk_before_call {p : Stmt → Bool} {g : FnId} {args rets : List V}
     (hp : ∀ s, p s = true → s = .call g args rets) :
     ∀ {body : List Stmt} {es : List Ev} {vs : List V}, body.any p = true →
@@ -105,25 +113,31 @@ theorem walk_before_call {p : Stmt → Bool} {g : FnId} {args rets : List V}
       rw [hb, walk, h1, hP]
       rfl
 
-/-- **The tree's entry set on a path of a body that calls it** (`treeScan`), at the shape of level `l` of `2^n`
-words: each of its cells is in the windows' cells of the positions' arm of a pair `p`, called before the tree, with
-the windows of the pair's depths. `G` is what a caller takes the arm's cells to. -/
-theorem tree_pre {rd : Reader} {body : List Stmt} {tree : FnId} {q cap sq st w0 fs0 dr : ℕ} {trets : List ℕ}
-    (hscan : treeScan body tree q cap sq st w0 fs0 dr trets = true) {pre es : List Ev} {args rets vs : List V}
+/-- **The tree's entry set on a path of a body that calls it** (`treeScan`), at the shape of level
+`l` of `2^n` words: each of its cells is in the windows' cells of the positions' arm of a pair `p`,
+called before the tree, with the windows of the pair's depths. `G` is what a caller takes the arm's
+cells to. -/
+theorem tree_pre {rd : Reader} {body : List Stmt} {tree : FnId} {q cap sq st w0 fs0 dr : ℕ}
+    {trets : List ℕ}
+    (hscan : treeScan body tree q cap sq st w0 fs0 dr trets = true) {pre es : List Ev}
+    {args rets vs : List V}
     (hw : walk σ body = .ret (pre ++ Ev.call tree args rets :: es) vs)
     (hh : ∀ e ∈ pre ++ Ev.call tree args rets :: es, e.Holds rd σ)
-    {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l < levelCount n) (hsh : LevelShapeAt rd (σ (.n 1)) n l)
+    {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l < levelCount n)
+    (hsh : LevelShapeAt rd (σ (.n 1)) n l)
     {G : K → Prop}
     (hpos : ∀ p < pcsPairs, ∀ dargs drets,
       Ev.call (specId levelPositionsS [pairDepth p, pairCap p]) dargs drets ∈ pre → ∀ y,
-      windowsPost (192 / pairDepth p) ((pairDepth p - pairCap p) / qw) rd ((dargs ++ drets).map σ) y → G y)
+      windowsPost (192 / pairDepth p) ((pairDepth p - pairCap p) / qw) rd
+          ((dargs ++ drets).map σ) y → G y)
     {y : K} (hy : pcsTreeSem.pre rd (args.map σ) y) : G y := by
   unfold treeScan at hscan
   simp only [Bool.and_eq_true] at hscan
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hany, hnr⟩, hsP⟩, hsA⟩, hdp⟩, l10⟩, l11⟩, l12⟩, lst⟩, psq⟩ := hscan
   have hat := atoms_hold hw hh
   -- the call's arguments, and the events before it
-  have hsite := Res.calls_sites hsA hw _ (mem_calls_of_call (List.mem_append_right pre List.mem_cons_self))
+  have hsite :=
+      Res.calls_sites hsA hw _ (mem_calls_of_call (List.mem_append_right pre List.mem_cons_self))
   simp only [bne_self_eq_false, Bool.false_or] at hsite
   obtain rfl := vsB_sound hsite
   obtain ⟨esP, esR, hP, hes⟩ := walk_before_call (fun _ ↦ isCall_sound) hany hnr hw
@@ -134,17 +148,20 @@ theorem tree_pre {rd : Reader} {body : List Stmt} {tree : FnId} {q cap sq st w0 
   -- the positions' arm
   obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hP (mem_of_any (fun _ ↦ isDisp_sound) hdp)
   have ha' : a < pcsPairs := by simpa [positionsArms] using ha
-  have hfa : positionsArms[a] = specId levelPositionsS [pairDepth a, pairCap a] := by simp [positionsArms]
+  have hfa : positionsArms[a] = specId levelPositionsS [pairDepth a, pairCap a] := by
+    simp [positionsArms]
   have hev' := call_congr hfa (hpre _ hev)
   -- the level's numbers
-  obtain ⟨-, hQlt, -, -, hPlt, hPD, hPC, -, -, -, -, hW1, hW4, hWD, -, -, -⟩ := levelTables h16 h32 hl
+  obtain ⟨-, hQlt, -, -, hPlt, hPD, hPC, -, -, -, -, hW1, hW4, hWD, -, -, -⟩ :=
+      levelTables h16 h32 hl
   have hQ9 : levelQueries n l < 2 ^ 9 := hQlt
   have hW4' : levelWindows n l ≤ 4 := hW4
   obtain ⟨sQ, -, -, sSqz, -, sPair, sW, -, -⟩ := hsh
   have e10 : σ (.n 10) = gen ^ levelPair n l := loadHolds_unique (loadIs_sound l10 hat) sPair
   have e11 : σ (.n 11) = gen ^ levelQueries n l := loadHolds_unique (loadIs_sound l11 hat) sQ
   have e12 : σ (.n 12) = gen ^ (levelWindows n l - 1) := loadHolds_unique (loadIs_sound l12 hat) sW
-  have est : σ (.n st) = gen ^ (levelSqueezes n l - 2) := loadHolds_unique (loadIs_sound lst hat) sSqz
+  have est : σ (.n st) = gen ^ (levelSqueezes n l - 2) :=
+      loadHolds_unique (loadIs_sound lst hat) sSqz
   have hSq2 := levelSqueezes_two h16 h32 hl
   have esq : σ (.n sq) = gen ^ levelSqueezes n l := by
     rw [prodIs_sound psq hat, est, pow_zero, mul_one, ← pow_add, Nat.sub_add_cancel hSq2]
@@ -181,11 +198,13 @@ theorem tree_pre {rd : Reader} {body : List Stmt} {tree : FnId} {q cap sq st w0 
 
 /-- **What the kernel reads off both levels' bodies** (`treeScan`). -/
 theorem level_scans : levelTable.all (fun e ↦
-    treeScan (levelBody e.2.1 e.2.2.2) e.2.2.2 14 200 173 8 121 171 174 [201, 202, 203]) = true := by
+    treeScan (levelBody e.2.1 e.2.2.2) e.2.2.2 14 200 173 8 121 171 174
+    [201, 202, 203]) = true := by
   decide +kernel
 
 /-- **What the kernel reads off `pcs_final`'s body** (`treeScan`). -/
-theorem final_scan : treeScan finalBody fn_idx% «pcs_tree__L0_L5» 15 97 94 9 40 42 95 [98, 99, 100] = true := by
+theorem final_scan :
+    treeScan finalBody fn_idx% «pcs_tree__L0_L5» 15 97 94 9 40 42 95 [98, 99, 100] = true := by
   decide +kernel
 
 end

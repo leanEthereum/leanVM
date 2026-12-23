@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.RowFns
 
-  The rows families hold at the honest instances of their functions (`rowFams_ok`), given `pcs_shape`'s meaning.
+  The rows families hold at the honest instances of their functions (`rowFams_ok`), given
+  `pcs_shape`'s meaning.
 -/
 
 module
@@ -16,10 +17,11 @@ import LeanVM.Guest.Value.Bits
 /-!
 # The rows families, sound
 
-For each function of `RowData.lean`'s `rows`: at an honest instance its listed values are at a row of its kind.
-`ShapeQ` gives the row its parameters are at, and a check of its body, decided by the kernel, says that each
-listed value is loaded from the record's cell of its code, or is such a value times a constant (`loadsB`,
-`prodsB`); `pcs_tree`'s are its parameters. `own_of_rows` then gives `EndExec.OwnOk`.
+For each function of `RowData.lean`'s `rows`: at an honest instance its listed values are at a row
+of its kind. `ShapeQ` gives the row its parameters are at, and a check of its body, decided by the
+kernel, says that each listed value is loaded from the record's cell of its code, or is such a value
+times a constant (`loadsB`, `prodsB`); `pcs_tree`'s are its parameters. `own_of_rows` then gives
+`EndExec.OwnOk`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -33,18 +35,22 @@ public section
 
 /-! ## The bodies' checks -/
 
-theorem level1_loads : loadsB (Res.topAtoms (fn% «pcs_level__L1_L6»).body) (.n (param% pcs_level "ls"))
+theorem level1_loads :
+    loadsB (Res.topAtoms (fn% «pcs_level__L1_L6»).body) (.n (param% pcs_level "ls"))
     (lsCodes ++ muCodes) levelLoads = true ∧
     prodsB (Res.topAtoms (fn% «pcs_level__L1_L6»).body) 4 levelLoads levelProds = true := by
   decide +kernel
 
-theorem level0_loads : loadsB (Res.topAtoms (fn% «pcs_level__L0_L5»).body) (.n (param% pcs_level "ls"))
+theorem level0_loads :
+    loadsB (Res.topAtoms (fn% «pcs_level__L0_L5»).body) (.n (param% pcs_level "ls"))
     (lsCodes ++ muCodes) levelLoads = true ∧
     prodsB (Res.topAtoms (fn% «pcs_level__L0_L5»).body) 5 levelLoads levelProds = true := by
   decide +kernel
 
-theorem final_loads : loadsB (Res.topAtoms (fn% «pcs_final»).body) (.n (param% pcs_final "ls")) lsCodes
-    finalLoads = true ∧ prodsB (Res.topAtoms (fn% «pcs_final»).body) 3 finalLoads finalProds = true := by
+theorem final_loads :
+    loadsB (Res.topAtoms (fn% «pcs_final»).body) (.n (param% pcs_final "ls")) lsCodes
+    finalLoads = true ∧
+        prodsB (Res.topAtoms (fn% «pcs_final»).body) 3 finalLoads finalProds = true := by
   decide +kernel
 
 theorem glued_loads : loadsB (Res.topAtoms (fn% «pcs_glued»).body) (.n (param% pcs_glued "ls"))
@@ -69,7 +75,8 @@ theorem levelVals_at {n l kind : ℕ} {σ : Val}
 /-- **The rows families hold at their functions' honest instances**, given `pcs_shape`'s meaning. -/
 theorem rowFams_ok (hS : ShapeSound) : ∀ c ∈ rowFams, OwnOk c := by
   intro c hc
-  simp only [rowFams, rows, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hc
+  simp only [rowFams, rows, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+      or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · -- level `0`
     refine own_of_rows fun hr I hI σ bufs kids ht ↦ ?_

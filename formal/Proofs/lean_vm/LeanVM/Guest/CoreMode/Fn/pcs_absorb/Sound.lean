@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_absorb.Sound
 
-  `pcs_absorb`'s own routing fact, sound (`CoreMode/FnReg.lean`): its exponent fact, from its range check.
+  `pcs_absorb`'s own routing fact, sound (`CoreMode/FnReg.lean`): its exponent fact, from its range
+  check.
 -/
 
 module
@@ -18,14 +19,15 @@ import Clean.Circuit.Explicit
 /-!
 # `pcs_absorb`'s exponent fact
 
-`pcs_absorb` range checks `pairs_g` below `g^(PCS_MAX_BLOCK_PAIRS + 1)` before anything else, so at every honest
-instance `pairs_g = g^p`, `p ≤ PCS_MAX_BLOCK_PAIRS` (`Res.rcBound` on its top-level atoms, decided by the kernel on
-its body).
+`pcs_absorb` range checks `pairs_g` below `g^(PCS_MAX_BLOCK_PAIRS + 1)` before anything else, so at
+every honest instance `pairs_g = g^p`, `p ≤ PCS_MAX_BLOCK_PAIRS` (`Res.rcBound` on its top-level
+atoms, decided by the kernel on its body).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_absorb
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 
 public section
 

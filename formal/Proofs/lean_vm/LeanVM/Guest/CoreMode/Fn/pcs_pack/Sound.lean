@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_pack.Sound
 
-  `pcs_pack`'s own routing facts, sound (`CoreMode/FnReg.lean`): its semantic contract's obligations (`pack_semFnOk`)
-  and its exponent fact, carried down from its caller (`EndExec.expOk_of_carry`).
+  `pcs_pack`'s own routing facts, sound (`CoreMode/FnReg.lean`): its semantic contract's obligations
+  (`pack_semFnOk`) and its exponent fact, carried down from its caller (`EndExec.expOk_of_carry`).
 -/
 
 module

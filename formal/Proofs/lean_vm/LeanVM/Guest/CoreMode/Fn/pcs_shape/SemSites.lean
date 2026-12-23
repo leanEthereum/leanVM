@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.SemSites
 
-  The semantic contracts' obligations of a function (`CoreMode.SemF`) from one check of its body's call sites.
+  The semantic contracts' obligations of a function (`CoreMode.SemF`) from one check of its body's
+  call sites.
 -/
 
 module
@@ -13,12 +14,13 @@ import LeanVM.Guest.CoreMode.CoreFacts
 /-!
 # The obligations, from the call sites
 
-`SemF` asks, of a function and of each call on a path, that a contract's slot counts are the function's and the
-call's. `semSiteB known` checks one call site: its callee has no contract in the registry (`semsBits`), or is one of
-`known` with the site's argument and return counts. Checked on the body (`sitesXB`, decided by the kernel), it gives
-those counts at every call of a returning path (`site_known`). `semF_sites` assembles `SemF` from it: the own
-contract's counts from the parameters and the `ret` statements, the sets a contract asks written (`call`, `tail`,
-`ret`) and the runs exempt at entry as given, none exempt at return.
+`SemF` asks, of a function and of each call on a path, that a contract's slot counts are the
+function's and the call's. `semSiteB known` checks one call site: its callee has no contract in the
+registry (`semsBits`), or is one of `known` with the site's argument and return counts. Checked on
+the body (`sitesXB`, decided by the kernel), it gives those counts at every call of a returning path
+(`site_known`). `semF_sites` assembles `SemF` from it: the own contract's counts from the parameters
+and the `ret` statements, the sets a contract asks written (`call`, `tail`, `ret`) and the runs
+exempt at entry as given, none exempt at return.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
@@ -27,9 +29,10 @@ open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- **A call site that meets the contracts' slot counts**: its callee has no contract, or is one of `known`, each
-`(g, np, nr)`, with `np` arguments and `nr` returned words. -/
-noncomputable def semSiteB (known : List (FnId × ℕ × ℕ)) (_ : Option (V × ℕ)) (g : FnId) (args rets : List V) :
+/-- **A call site that meets the contracts' slot counts**: its callee has no contract, or is one of
+`known`, each `(g, np, nr)`, with `np` arguments and `nr` returned words. -/
+noncomputable def semSiteB (known : List (FnId × ℕ × ℕ)) (_ : Option (V × ℕ)) (g : FnId)
+    (args rets : List V) :
     Bool :=
   !semsBits.testBit g ||
     known.any fun k ↦ Nat.beq k.1 g && Nat.beq k.2.1 args.length && Nat.beq k.2.2 rets.length
@@ -38,11 +41,12 @@ end
 
 public section
 
-/-- **A call of a returning path whose callee has a contract is at a site of `known`** with its slot counts, in a
-body whose sites meet them. -/
+/-- **A call of a returning path whose callee has a contract is at a site of `known`** with its slot
+counts, in a body whose sites meet them. -/
 theorem site_known {known : List (FnId × ℕ × ℕ)} {body : List Stmt}
-    (hsites : EndExec.sitesXB (semSiteB known) body = true) {σ : Val} {pre es : List Ev} {vs : List V} {g : FnId}
-    {args rets : List V} (hw : walk σ body = .ret (pre ++ Ev.call g args rets :: es) vs) {S : SemC}
+    (hsites : EndExec.sitesXB (semSiteB known) body = true) {σ : Val} {pre es : List Ev}
+    {vs : List V} {g : FnId} {args rets : List V}
+    (hw : walk σ body = .ret (pre ++ Ev.call g args rets :: es) vs) {S : SemC}
     (hS : FnReg.semOf g = some S) : (g, args.length, rets.length) ∈ known := by
   obtain ⟨o, ho, -⟩ := EndExec.calls_sitesX hsites hw _
     (mem_calls_of_call (List.mem_append_right _ List.mem_cons_self))
@@ -56,10 +60,11 @@ theorem site_known {known : List (FnId × ℕ × ℕ)} {body : List Stmt}
     obtain rfl : k3 = rets.length := Nat.eq_of_beq_eq_true hkr
     exact hk
 
-/-- **The semantic contracts' obligations, from the call sites.** For core data with the registry's contracts
-whose body's sites meet the slot counts (`hsites`, `hknown`), the own contract's counts those of the parameters and
-of every `ret` (`hown`), and no run exempt at return: given the sets a contract asks written before a call (`hcall`),
-before the tail call (`htail`) and at return (`hret`), and the runs exempt at entry (`hxpre`). -/
+/-- **The semantic contracts' obligations, from the call sites.** For core data with the registry's
+contracts whose body's sites meet the slot counts (`hsites`, `hknown`), the own contract's counts
+those of the parameters and of every `ret` (`hown`), and no run exempt at return: given the sets a
+contract asks written before a call (`hcall`), before the tail call (`htail`) and at return
+(`hret`), and the runs exempt at entry (`hxpre`). -/
 theorem semF_sites {Cf : CFun} {rd : Reader} {σ : Val} {known : List (FnId × ℕ × ℕ)}
     (hsm : Cf.sm = FnReg.semOf) (hsites : EndExec.sitesXB (semSiteB known) Cf.fn.body = true)
     (hknown : ∀ k ∈ known, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2)
@@ -69,24 +74,28 @@ theorem semF_sites {Cf : CFun} {rd : Reader} {σ : Val} {known : List (FnId × �
       walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs → Cf.sm g = some S →
       ∀ y, S.pre rd (args.map σ) y →
         WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y)
-    (htail : ∀ pre args es vs S, walk σ Cf.fn.body = .ret (pre ++ Ev.call Cf.fn.id args [] :: es) vs →
+    (htail : ∀ pre args es vs S, walk σ Cf.fn.body =
+        .ret (pre ++ Ev.call Cf.fn.id args [] :: es) vs →
       Cf.sm Cf.fn.id = some S → ∀ y, S.pre rd (args.map σ) y →
         WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y ∨ FaS σ pre y)
     (hret : ∀ es vs S, walk σ Cf.fn.body = .ret es vs → Cf.sm Cf.fn.id = some S → ∀ y,
       S.post rd (Cf.fn.params.map σ ++ vs.map σ) y →
         WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
           (faNeed Cf = true ∧ FAW σ Cf.H.fas es y))
-    (hxpre : ∀ q ∈ Cf.xpre, ∀ y, q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y → SemW Cf rd σ [] y)
+    (hxpre : ∀ q ∈ Cf.xpre, ∀ y, q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y →
+        SemW Cf rd σ [] y)
     (hxpost : Cf.xpost = []) : SemF Cf rd σ where
   own S hS := by
     rw [hsm] at hS
     obtain ⟨h1, h2⟩ := hown S hS
     exact ⟨h1, fun es vs hw ↦ (retIs_len h2 hw).symm⟩
   call t g _ hg pre args rets es vs S hw hS := by
-    obtain ⟨h1, h2⟩ := hknown _ (site_known hsites hw (by rw [← hsm]; exact hS)) S (by rw [← hsm]; exact hS)
+    obtain ⟨h1, h2⟩ :=
+        hknown _ (site_known hsites hw (by rw [← hsm]; exact hS)) S (by rw [← hsm]; exact hS)
     exact ⟨h1, h2, hcall g hg pre args rets es vs S hw hS⟩
   tail pre args es vs S hw hS := by
-    obtain ⟨h1, h2⟩ := hknown _ (site_known hsites hw (by rw [← hsm]; exact hS)) S (by rw [← hsm]; exact hS)
+    obtain ⟨h1, h2⟩ :=
+        hknown _ (site_known hsites hw (by rw [← hsm]; exact hS)) S (by rw [← hsm]; exact hS)
     exact ⟨h1, h2, htail pre args es vs S hw hS⟩
   ret := hret
   xpre := hxpre

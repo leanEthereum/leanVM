@@ -19,10 +19,11 @@ import Mathlib.Tactic.Ring
 /-!
 # `pcs_open_loop1`: the glued claims' loop
 
-An iteration at `xl = g^l` of `last = g^m` calls `pcs_glued` on level `l`'s records and on the closing point past
-the level's challenges, then the next iteration. Its entry set is `pcs_glued`'s at every level from `l` to `m`
-(`gluedLoopPre`), so `pcs_glued`'s entry set at the iteration's arguments is the loop's at `k = l` (`call`), and the
-next iteration's entry set is the loop's at `k > l` (`tail`).
+An iteration at `xl = g^l` of `last = g^m` calls `pcs_glued` on level `l`'s records and on the
+closing point past the level's challenges, then the next iteration. Its entry set is `pcs_glued`'s
+at every level from `l` to `m` (`gluedLoopPre`), so `pcs_glued`'s entry set at the iteration's
+arguments is the loop's at `k = l` (`call`), and the next iteration's entry set is the loop's at
+`k > l` (`tail`).
 
 * `ev_call_mem`: a call event of a straight-line block is a call of it, or a taken `callIf`;
 * `gluedLoop_semF`: the loop's obligations.
@@ -30,7 +31,8 @@ next iteration's entry set is the loop's at `k > l` (`tail`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.Value
 open LeanVM.Guest.B1.Whir (osParams)
 open LeanVM.Protocol.Verifier (gen)
@@ -88,20 +90,20 @@ theorem ev_call_mem {ss : List Stmt} {g : FnId} {args rets : List V}
         exact .inr ⟨c, hs, rfl, hc⟩
   | _ => simp [slEvs] at he
 
-/-- **The loop's obligations**, at an iteration `l` of `m`: for core data whose body is the template, whose
-contract is `gluedLoopSem`, `pcs_glued`'s `gluedSem`. -/
-theorem gluedLoop_semF {rd : Reader} {Cf : CFun}
-    (hbody : Cf.fn.body = openLoop1Body) (hpar : Cf.fn.params = osParams 7)
-    (hid : Cf.fn.id = fn_idx% «pcs_open_loop1»)
+/-- **The loop's obligations**, at an iteration `l` of `m`: for core data whose body is the
+template, whose contract is `gluedLoopSem`, `pcs_glued`'s `gluedSem`. -/
+theorem gluedLoop_semF {rd : Reader} {Cf : CFun} (hbody : Cf.fn.body = openLoop1Body)
+    (hpar : Cf.fn.params = osParams 7) (hid : Cf.fn.id = fn_idx% «pcs_open_loop1»)
     (hsm : Cf.sm Cf.fn.id = some gluedLoopSem) (hsg : Cf.sm fn_idx% «pcs_glued» = some gluedSem)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
-    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
-    {l m : ℕ} (hl : σ (.n 0) = gen ^ l) (hm : σ (.n 1) = gen ^ m) (hlm : l < m) (hm32 : m < 2 ^ 32) :
+    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) {l m : ℕ}
+    (hl : σ (.n 0) = gen ^ l) (hm : σ (.n 1) = gen ^ m) (hlm : l < m) (hm32 : m < 2 ^ 32) :
     SemF Cf rd σ := by
   have hw : walk σ Cf.fn.body = .ret (gluedLoopP.flatMap (slEvs σ)) [] := by
     rw [hbody, gluedLoop_body]
     exact walk_straight σ [] gluedLoopP gluedLoopP_straight
-  have hps : Cf.fn.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6)] := by
+  have hps : Cf.fn.params.map σ =
+      [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6)] := by
     rw [hpar]; rfl
   -- the block's atoms hold
   have hat : ∀ a, Stmt.atom a ∈ gluedLoopP → a.Holds rd σ := fun a ha ↦
@@ -140,7 +142,8 @@ theorem gluedLoop_semF {rd : Reader} {Cf : CFun}
   -- a call event is `pcs_glued`'s, or the next iteration's
   have hcall : ∀ {g args rets}, Ev.call g args rets ∈ gluedLoopP.flatMap (slEvs σ) →
       (g = fn_idx% «pcs_glued» ∧ args = [.n 16, .n 21, .n 22, .n 23, .n 25] ∧ rets = []) ∨
-      (g = fn_idx% «pcs_open_loop1» ∧ args = [.n 30, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧ rets = []) :=
+      (g = fn_idx% «pcs_open_loop1» ∧ args =
+          [.n 30, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧ rets = []) :=
     fun {g args rets} he ↦ by
       rcases ev_call_mem he with h | ⟨c, h, hr, -⟩
       · simp [gluedLoopP] at h
@@ -191,7 +194,8 @@ theorem gluedLoop_semF {rd : Reader} {Cf : CFun}
       rw [hps]
       change gluedLoopPre rd _ y at hy
       obtain ⟨l', m', k, hl', hm', hm'32, hlk, hkm, hy⟩ := hy
-      simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero] at hl' hm' hy
+      simp only [List.map_cons, List.map_nil, List.getD_cons_succ,
+          List.getD_cons_zero] at hl' hm' hy
       obtain rfl : m' = m := exp_inj hm'32 hm32 (hm'.symm.trans hm)
       obtain rfl : l' = l + 1 := exp_inj (by omega) (by omega) (hl'.symm.trans hnext)
       exact ⟨l, m', k, hl, hm, hm32, by omega, hkm, hy⟩

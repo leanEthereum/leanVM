@@ -505,7 +505,8 @@ theorem marksR_getD_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K
     (n i : ℕ) : (marksR T d L dl₀ n).getD i 0 < 2 ^ 64 := by
   unfold marksR
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray]
-  rcases h : (gLogList d dl₀ (wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0) n))[i]? with _ | x
+  rcases h :
+      (gLogList d dl₀ (wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0) n))[i]? with _ | x
   · simp
   · rw [gLogList_eq] at h
     obtain ⟨y, -, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? h)

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorFam
 
-  The cursor families hold at the honest instances of the level functions, the stream's word the enclosing
-  `pcs_open`'s (`level1_fam`, `level0_fam`, `final_fam`).
+  The cursor families hold at the honest instances of the level functions, the stream's word the
+  enclosing `pcs_open`'s (`level1_fam`, `level0_fam`, `final_fam`).
 -/
 
 module
@@ -24,13 +24,14 @@ import LeanVM.Guest.Value.Bits
 /-!
 # The cursor families, sound
 
-At an honest instance of a level function, `CursorQ` gives the row its parameters are at, its record's cursor in
-the enclosing `pcs_open`'s stream `M` and the header hops to `M`. Its listed counts are at the row (`level_rows`,
-with the rows family's body checks), and its cursor values are `M` moved on by the row's offsets: the one it loads
-is the record's, the one its fold rounds return is that past the rounds' words (`foldDisp_sound`), and at the final
-level the one the message returns is that past the final polynomial and the nonce (`msgDisp_sound`). So a residual
-its family accepts holds at any valuation that agrees with the instance's below the ghosts and whose value `v` is
-`M` (`curFam_sound`).
+At an honest instance of a level function, `CursorQ` gives the row its parameters are at, its
+record's cursor in the enclosing `pcs_open`'s stream `M` and the header hops to `M`. Its listed
+counts are at the row (`level_rows`, with the rows family's body checks), and its cursor values are
+`M` moved on by the row's offsets: the one it loads is the record's, the one its fold rounds return
+is that past the rounds' words (`foldDisp_sound`), and at the final level the one the message
+returns is that past the final polynomial and the nonce (`msgDisp_sound`). So a residual its family
+accepts holds at any valuation that agrees with the instance's below the ghosts and whose value `v`
+is `M` (`curFam_sound`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -47,7 +48,8 @@ public section
 variable {r : Ref}
 
 /-- **A cursor value's offset at a row**, in the verifier's numbers. -/
-theorem curField_eq {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (hl : l < levelCount n) :
+theorem curField_eq {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
+    (hl : l < levelCount n) :
     curField n l 0 = streamCursorAt n l ∧
     curField n l 1 = streamCursorAt n l + (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l ∧
     curField n l 2 = streamCursorAt n l + (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l +
@@ -61,12 +63,13 @@ theorem curField_eq {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars
   · show curOff n l + roundReads (field n l 5) * foldsOf l + (2 ^ field n l 23 + 1) = _
     rw [e, roundReads_eq, foldsOf_eq, hg, hy]
 
-/-- **A level's cursor values at an honest instance**: the one it loads is its record's, the one its fold rounds
-return is that past the rounds' words. -/
-theorem fold_cursors {fn : Fn} {lv ls cur0 cur1 sel F : ℕ} (hd : foldDispB fn lv ls cur0 cur1 sel F = true)
-    (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val}
-    {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn)
-    {M : E} {q b : ℕ} (hb : b < 2 ^ 32) (hc : LoadHolds r.img.read (σ (.n lv)) lvCursor (M * gen ^ q))
+/-- **A level's cursor values at an honest instance**: the one it loads is its record's, the one its
+fold rounds return is that past the rounds' words. -/
+theorem fold_cursors {fn : Fn} {lv ls cur0 cur1 sel F : ℕ}
+    (hd : foldDispB fn lv ls cur0 cur1 sel F = true) (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn) {M : E}
+    {q b : ℕ} (hb : b < 2 ^ 32) (hc : LoadHolds r.img.read (σ (.n lv)) lvCursor (M * gen ^ q))
     (hg : LoadHolds r.img.read (σ (.n ls)) lsGrind (gen ^ b)) :
     σ (.n cur0) = M * gen ^ q ∧ σ (.n cur1) = M * gen ^ (q + (if b = 0 then 2 else 3) * F) := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, hk⟩ := inst_valid' hr hI ht
@@ -82,17 +85,18 @@ theorem fold_cursors {fn : Fn} {lv ls cur0 cur1 sel F : ℕ} (hd : foldDispB fn 
 theorem curs_lt : (∀ vc ∈ levelVals ++ levelCurs, vc.1 < CoreMode.GB) ∧
     ∀ vc ∈ finalVals ++ finalCurs, vc.1 < CoreMode.GB := by decide
 
-/-- The statement of a cursor family at an honest instance `I` of valuation `σ`: a stream `M` that `link` ties to
-the instance's header, at which the family's residuals hold. -/
+/-- The statement of a cursor family at an honest instance `I` of valuation `σ`: a stream `M` that
+`link` ties to the instance's header, at which the family's residuals hold. -/
 @[expose] def FamAt (σ : Val) (link : E → Prop) (fam : ℕ → CoreMode.CRes → Bool) : Prop :=
   ∃ M, link M ∧ ∀ (σ' : Val) (v : ℕ), (∀ x : V, x.idx < CoreMode.GB → σ' x = σ x) → σ' (.n v) = M →
     ∀ x, fam v x = true → x.Holds σ'
 
 /-- **Level `0`'s cursor family holds** at an honest instance of it. -/
 theorem level1_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (ht : I.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids) :
-    FamAt σ (Link1 r I.hdr.2) fun v x ↦ curFam v 4 levelVals levelCurs (fn% «pcs_level__L1_L6») x := by
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids) :
+    FamAt σ (Link1 r I.hdr.2) fun v x ↦
+        curFam v 4 levelVals levelCurs (fn% «pcs_level__L1_L6») x := by
   obtain ⟨-, ql1, -, -⟩ := cursorQ_all hS hr I hI
   obtain ⟨n, M, hq, hc, hlk⟩ := ql1 σ bufs kids ht
   refine ⟨M, hlk, fun σ' v hag hM x hx ↦ ?_⟩
@@ -119,9 +123,10 @@ theorem level1_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
 
 /-- **A level between's cursor family holds** at an honest instance of it. -/
 theorem level0_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (ht : I.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids) :
-    FamAt σ (Link2 r I.hdr.2) fun v x ↦ curFam v 5 levelVals levelCurs (fn% «pcs_level__L0_L5») x := by
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids) :
+    FamAt σ (Link2 r I.hdr.2) fun v x ↦
+        curFam v 5 levelVals levelCurs (fn% «pcs_level__L0_L5») x := by
   obtain ⟨-, -, ql0, -⟩ := cursorQ_all hS hr I hI
   obtain ⟨n, l, M, h0, hlt1, hq, hc, hlk⟩ := ql0 σ bufs kids ht
   refine ⟨M, hlk, fun σ' v hag hM x hx ↦ ?_⟩
@@ -153,8 +158,8 @@ theorem level0_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
 
 /-- **The final level's cursor family holds** at an honest instance of it. -/
 theorem final_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (ht : I.t = .node fn_idx% «pcs_final» σ bufs kids) :
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_final» σ bufs kids) :
     FamAt σ (Link1 r I.hdr.2) fun v x ↦ curFam v 3 finalVals finalCurs (fn% «pcs_final») x := by
   obtain ⟨-, -, -, qf⟩ := cursorQ_all hS hr I hI
   obtain ⟨n, M, hq, hyr, hc, hlk⟩ := qf σ bufs kids ht

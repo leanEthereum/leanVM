@@ -19,16 +19,18 @@ import LeanVM.Guest.Value.Bits
 /-!
 # `pcs_tree`, a caller of `pcs_queries`
 
-`pcs_tree` (`ptBody`) builds the eq table, has its cap hinted and checked, and enters the `pcs_queries` its windows'
-selector names. Its contract (`pcsTreeSem`) asks at entry the windows' cells of the level's queries, for the window
-count its selector names, and gives nothing at return: the folds its queries leave are a run of its static contract.
-Its callee `pcs_queries` of `w` windows asks those cells (`pqSem w`), and the one entered is at the selector's index
+`pcs_tree` (`ptBody`) builds the eq table, has its cap hinted and checked, and enters the
+`pcs_queries` its windows' selector names. Its contract (`pcsTreeSem`) asks at entry the windows'
+cells of the level's queries, for the window count its selector names, and gives nothing at return:
+the folds its queries leave are a run of its static contract. Its callee `pcs_queries` of `w`
+windows asks those cells (`pqSem w`), and the one entered is at the selector's index
 (`call_idx_walk`), so its entry set is `pcs_tree`'s own. `pcs_cap_hints` has no contract.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
 
@@ -43,14 +45,16 @@ def ptBlock (base folds : ℕ) : List Stmt :=
 
 /-- **`pcs_tree`'s body** is its block, then the return of the root's three cells. -/
 theorem ptBody_eq (base folds : ℕ) : ptBody base folds =
-    ptBlock base folds ⧺ [.ret [.n (ptCap folds + 6), .n (ptCap folds + 7), .n (ptCap folds + 8)]] := by
+    ptBlock base folds ⧺
+    [.ret [.n (ptCap folds + 6), .n (ptCap folds + 7), .n (ptCap folds + 8)]] := by
   simp [ptBody, ptBlock, ptTail]
 
 /-- A statement of the block's last part: one of its two dispatches, or an atom. -/
 theorem ptTail_mem {k : ℕ} {eqwG : E} {queries : List FnId} {s : Stmt}
     (h : s ∈ (ptTail k eqwG queries).dropLast) :
     s = .dispatch (.n 4) capHintsFns [] [.n k, .n (k + 1), .n (k + 2)] ∨
-      s = .dispatch (.n 5) queries [.n (k + 1), .n (k + 2), .n (k + 4), .n 0, .n 2, .n 3] [.n (k + 5)] ∨
+      s = .dispatch (.n 5) queries [.n (k + 1), .n (k + 2), .n (k + 4), .n 0, .n 2, .n 3]
+          [.n (k + 5)] ∨
       ∃ a, s = .atom a := by
   simp only [ptTail, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -64,9 +68,11 @@ theorem ptTail_mem {k : ℕ} {eqwG : E} {queries : List FnId} {s : Stmt}
 
 /-- A statement of the block: one of its two dispatches, or an atom. -/
 theorem ptBlock_mem {base folds : ℕ} {s : Stmt} (h : s ∈ ptBlock base folds) :
-    s = .dispatch (.n 4) capHintsFns [] [.n (ptCap folds), .n (ptCap folds + 1), .n (ptCap folds + 2)] ∨
+    s = .dispatch (.n 4) capHintsFns []
+    [.n (ptCap folds), .n (ptCap folds + 1), .n (ptCap folds + 2)] ∨
       s = .dispatch (.n 5) (pcsQueriesFns base)
-        [.n (ptCap folds + 1), .n (ptCap folds + 2), .n (ptCap folds + 4), .n 0, .n 2, .n 3] [.n (ptCap folds + 5)] ∨
+        [.n (ptCap folds + 1), .n (ptCap folds + 2), .n (ptCap folds + 4), .n 0, .n 2, .n 3]
+            [.n (ptCap folds + 5)] ∨
       ∃ a, s = .atom a := by
   unfold ptBlock at h
   simp only [List.mem_append] at h
@@ -95,17 +101,20 @@ private theorem pick_at {x : V} {args rets : List V} : ∀ (fs : List FnId) (j :
     · obtain ⟨a, ha, hxa, rfl⟩ := pick_at fs (j + 1) h
       exact ⟨a + 1, Nat.succ_lt_succ ha, by rw [hxa, show j + 1 + a = j + (a + 1) by omega], rfl⟩
 
-/-- **A call event of a flat block** is a top-level call's, or a dispatch's on its callee at the index whose power of
-`g` is the selector's word. -/
-theorem call_idx_walk {g : FnId} {args rets : List V} : ∀ {ss : List Stmt} {es : List Ev}, FlatC ss →
+/-- **A call event of a flat block** is a top-level call's, or a dispatch's on its callee at the
+index whose power of `g` is the selector's word. -/
+theorem call_idx_walk {g : FnId} {args rets : List V} :
+    ∀ {ss : List Stmt} {es : List Ev}, FlatC ss →
     walk σ ss = .fall es → Ev.call g args rets ∈ es →
-      Stmt.call g args rets ∈ ss ∨ ∃ x fs a, ∃ h : a < fs.length, Stmt.dispatch x fs args rets ∈ ss ∧
+      Stmt.call g args rets ∈ ss ∨ ∃ x fs a, ∃ h :
+          a < fs.length, Stmt.dispatch x fs args rets ∈ ss ∧
         σ x = ofK (addressOfIndex a) ∧ g = fs[a]
   | [], _, _, h, he => by simp only [walk, Out.fall.injEq] at h; subst h; simp at he
   | s :: ss, es, hF, h, he => by
     obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
     rcases List.mem_append.mp he with he | he
-    · have hs : FlatC [s] := fun t ht ↦ hF t (by rw [List.mem_singleton.mp ht]; exact List.mem_cons_self)
+    · have hs : FlatC [s] :=
+        fun t ht ↦ hF t (by rw [List.mem_singleton.mp ht]; exact List.mem_cons_self)
       have hw : walk σ [s] = .fall e1 := by simp only [walk, h1, Out.seq, Out.pre, List.append_nil]
       rcases call_mem_walk hs hw he with hc | ⟨x, fs, hd, -⟩
       · exact .inl (List.mem_cons.mpr (.inl (List.mem_singleton.mp hc)))
@@ -117,25 +126,29 @@ theorem call_idx_walk {g : FnId} {args rets : List V} : ∀ {ss : List Stmt} {es
       · exact .inl (List.mem_cons_of_mem _ h)
       · exact .inr ⟨x, fs, a, ha, List.mem_cons_of_mem _ h, hx, hg⟩
 
-/-- **`pcs_tree`'s obligations**: for core data whose body is the template, whose contract is `pcsTreeSem`, its
-`pcs_cap_hints` callees without one, its `pcs_queries` callee of `a + 1` windows with `pqSem (a + 1)`, with no run
-exempt. The `pcs_queries` it enters is the one at its windows selector's index, so that callee's entry set, the
-windows' cells of the level's queries, is `pcs_tree`'s own. -/
+/-- **`pcs_tree`'s obligations**: for core data whose body is the template, whose contract is
+`pcsTreeSem`, its `pcs_cap_hints` callees without one, its `pcs_queries` callee of `a + 1` windows
+with `pqSem (a + 1)`, with no run exempt. The `pcs_queries` it enters is the one at its windows
+selector's index, so that callee's entry set, the windows' cells of the level's queries, is
+`pcs_tree`'s own. -/
 theorem pcsTree_semF {rd : Reader} {base folds : ℕ} {Cf : CFun} {σ : Val}
     (hbody : Cf.fn.body = ptBody base folds) (hpar : Cf.fn.params = (List.range 6).map V.n)
     (hsm : Cf.sm Cf.fn.id = some pcsTreeSem) (hsc : ∀ g ∈ capHintsFns, Cf.sm g = none)
-    (hsq : ∀ a (h : a < (pcsQueriesFns base).length), Cf.sm (pcsQueriesFns base)[a] = some (pqSem (a + 1)))
+    (hsq : ∀ a (h : a < (pcsQueriesFns base).length), Cf.sm (pcsQueriesFns base)[a] =
+        some (pqSem (a + 1)))
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
   have hFC := ptBlock_flatC base folds
   have hlen : (pcsQueriesFns base).length = 4 := by cases base <;> rfl
   have hps : Cf.fn.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] := by
     rw [hpar]; rfl
   -- a returning path: the block, then the return of the root's three cells
-  have hwalk : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs → walk σ (ptBlock base folds) = .fall es ∧ vs.length = 3 :=
+  have hwalk : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs → walk σ (ptBlock base folds) = .fall es ∧
+      vs.length = 3 :=
     fun {es vs} hwk ↦ by
       rw [hbody, ptBody_eq] at hwk
       obtain ⟨esA, esB, hA, hB, rfl⟩ := walk_flatC_ret hFC hwk
-      have hr := walk_straight σ [.n (ptCap folds + 6), .n (ptCap folds + 7), .n (ptCap folds + 8)] [] rfl
+      have hr :=
+          walk_straight σ [.n (ptCap folds + 6), .n (ptCap folds + 7), .n (ptCap folds + 8)] [] rfl
       rw [List.nil_append] at hr
       rw [hr, Out.ret.injEq] at hB
       obtain ⟨rfl, rfl⟩ := hB
@@ -145,7 +158,8 @@ theorem pcsTree_semF {rd : Reader} {base folds : ℕ} {Cf : CFun} {σ : Val}
   have hcall : ∀ {es vs g args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call g args rets ∈ es →
       (g ∈ capHintsFns ∧ rets.length = 3) ∨ ∃ a, ∃ h : a < (pcsQueriesFns base).length,
         σ (.n 5) = ofK (addressOfIndex a) ∧ g = (pcsQueriesFns base)[a] ∧
-        args = [.n (ptCap folds + 1), .n (ptCap folds + 2), .n (ptCap folds + 4), .n 0, .n 2, .n 3] ∧
+        args = [.n (ptCap folds + 1), .n (ptCap folds + 2), .n (ptCap folds + 4),
+            .n 0, .n 2, .n 3] ∧
         rets = [.n (ptCap folds + 5)] :=
     fun {es vs g args rets} hwk he ↦ by
       rcases call_idx_walk hFC (hwalk hwk).1 he with h | ⟨x, fs, a, ha, h, hx, hg⟩
@@ -169,9 +183,10 @@ theorem pcsTree_semF {rd : Reader} {base folds : ℕ} {Cf : CFun} {σ : Val}
     rw [hsm, Option.some.injEq] at hS
     subst hS
     exact ⟨by rw [hpar]; rfl, fun es vs hwk ↦ by rw [(hwalk hwk).2]; rfl⟩
-  · -- a call: `pcs_cap_hints` has no contract; the entry set of the `pcs_queries` of `a + 1` windows is its own,
-    -- the windows selector `g^a`
-    rcases hcall hwk (List.mem_append_right _ List.mem_cons_self) with ⟨hg, -⟩ | ⟨a, ha, hx, rfl, rfl, rfl⟩
+  · -- a call: `pcs_cap_hints` has no contract; the entry set of the `pcs_queries` of `a + 1`
+    -- windows is its own, the windows selector `g^a`
+    rcases hcall hwk (List.mem_append_right _ List.mem_cons_self) with ⟨hg, -⟩ |
+        ⟨a, ha, hx, rfl, rfl, rfl⟩
     · rw [hsc g hg] at hS
       cases hS
     · rw [hsq a ha, Option.some.injEq] at hS
@@ -187,7 +202,8 @@ theorem pcsTree_semF {rd : Reader} {base folds : ℕ} {Cf : CFun} {σ : Val}
       · rw [hps]
         exact hq
   · -- it does not call itself: its calls return words
-    rcases hcall hwk (List.mem_append_right _ List.mem_cons_self) with ⟨-, hr⟩ | ⟨a, ha, -, -, -, hr⟩
+    rcases hcall hwk (List.mem_append_right _ List.mem_cons_self) with ⟨-, hr⟩ |
+        ⟨a, ha, -, -, -, hr⟩
     · cases hr
     · cases hr
   · -- nothing at return

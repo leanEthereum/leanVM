@@ -1,7 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_fold_rounds.Data
 
-  `pcs_fold_rounds`' own routing data (`CoreMode/FnReg.lean`): the exponent bound of its number of rounds `rounds_g`, which `pcs_level` and `pcs_final` pass as a constant power, carried down from its callers (`CoreMode.carryExpB`).
+  `pcs_fold_rounds`' own routing data (`CoreMode/FnReg.lean`): the exponent bound of its number of
+  rounds `rounds_g`, which `pcs_level` and `pcs_final` pass as a constant power, carried down from
+  its callers (`CoreMode.carryExpB`).
 -/
 
 module
@@ -38,8 +40,8 @@ def fns : List FnId :=
     fn_idx% «pcs_fold_rounds__L15»,
     fn_idx% «pcs_fold_rounds__L16»]
 
-/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
-caller pins so. -/
+/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site
+passing a value its caller pins so. -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% pcs_fold_rounds "rounds_g", 0, 64))
 

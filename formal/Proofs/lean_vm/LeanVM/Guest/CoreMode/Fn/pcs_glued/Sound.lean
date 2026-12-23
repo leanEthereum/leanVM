@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_glued.Sound
 
-  `pcs_glued`'s own routing facts, sound (`CoreMode/FnReg.lean`): its semantic contract's obligations and its
-  loop's, at their honest instances.
+  `pcs_glued`'s own routing facts, sound (`CoreMode/FnReg.lean`): its semantic contract's
+  obligations and its loop's, at their honest instances.
 -/
 
 module

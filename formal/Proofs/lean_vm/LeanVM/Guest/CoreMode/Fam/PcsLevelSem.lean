@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fam.PcsLevelSem
 
-  The return sets of `pcs_level` and `pcs_final` (`levelPost`, `finalPost`), from their callees' on a returning path.
+  The return sets of `pcs_level` and `pcs_final` (`levelPost`, `finalPost`), from their callees' on
+  a returning path.
 -/
 
 module
@@ -22,23 +23,26 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # `pcs_level` and `pcs_final`: the cells they leave written
 
-A level's body (`B1.Pcs.levelBody`) and the final level's (`B1.Pcs.finalBody`) are flat blocks of atoms, calls and
-dispatches, then a return. Every cell of their return sets is written by a callee, so each theorem takes, for each
-callee, that a call event of it among the path's events gives the callee's set at the call's words in a set `G`, and
-concludes `G`. A caller instantiates `G` with what `SemF.ret` asks, each hypothesis by the callee's static run or by
-its semantic contract.
+A level's body (`B1.Pcs.levelBody`) and the final level's (`B1.Pcs.finalBody`) are flat blocks of
+atoms, calls and dispatches, then a return. Every cell of their return sets is written by a callee,
+so each theorem takes, for each callee, that a call event of it among the path's events gives the
+callee's set at the call's words in a set `G`, and concludes `G`. A caller instantiates `G` with
+what `SemF.ret` asks, each hypothesis by the callee's static run or by its semantic contract.
 
-* `level_ret`: `levelPost folds` of `levelBody folds tree`, at a valuation whose path's events hold, on a level's
-  shape (`LevelShapeAt`) before the final one. The positions are `level_positions`' at the pair's arm, as many as the
-  squeezes give (`sqCount`); the folds are the tree's; the out-of-domain point is `squeeze_point_from`'s at the
-  `musel` arm; the challenges are the fold rounds'.
-* `final_ret`: `finalPost` of `finalBody`: the fold rounds' challenges, then the closing's at the `yrsel` arm.
+* `level_ret`: `levelPost folds` of `levelBody folds tree`, at a valuation whose path's events hold,
+  on a level's shape (`LevelShapeAt`) before the final one. The positions are `level_positions`' at
+  the pair's arm, as many as the squeezes give (`sqCount`); the folds are the tree's; the
+  out-of-domain point is `squeeze_point_from`'s at the `musel` arm; the challenges are the fold
+  rounds'.
+* `final_ret`: `finalPost` of `finalBody`: the fold rounds' challenges, then the closing's at the
+  `yrsel` arm.
 * `levelRows_ok`, `finalFlat_flatC`: the kernel's checks that the bodies are such blocks.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.Value LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.B1.Whir (osParams sqCount queryGrind)
 open LeanVM.Guest.CoreMode.Own.opening_queries (walk_flatC_ret atom_mem_walk)
@@ -48,7 +52,8 @@ open LeanPcs
 
 @[expose] public section
 
-/-- A statement of a flat block with calls: an atom, a call, a dispatch, or a `match` of atom arms. -/
+/-- A statement of a flat block with calls: an atom, a call, a dispatch, or a `match` of atom arms.
+-/
 def flatCb : Stmt → Bool
   | .atom _ => true
   | .call _ _ _ => true
@@ -64,9 +69,11 @@ def endsRet (ss : List Stmt) : Bool :=
   | some (.ret []) => true
   | _ => false
 
-/-- A row of `levelTable`: its body is a flat block with calls then `ret []`, of fewer than `64` fold rounds. -/
+/-- A row of `levelTable`: its body is a flat block with calls then `ret []`, of fewer than `64`
+fold rounds. -/
 def levelRowOk (e : ℕ × ℕ × FnId × FnId) : Bool :=
-  (levelBody e.2.1 e.2.2.2).dropLast.all flatCb && endsRet (levelBody e.2.1 e.2.2.2) && Nat.blt e.2.1 64
+  (levelBody e.2.1 e.2.2.2).dropLast.all flatCb && endsRet
+      (levelBody e.2.1 e.2.2.2) && Nat.blt e.2.1 64
 
 end
 
@@ -103,7 +110,8 @@ theorem finalFlat_flatC : finalFlat.all flatCb = true := by decide +kernel
 /-- **Both levels' bodies are flat blocks with calls, then `ret []`.** -/
 theorem levelRows_ok : levelTable.all levelRowOk = true := by decide +kernel
 
-/-- **A path returning after a flat block**: it falls through the block, and returns the block's return. -/
+/-- **A path returning after a flat block**: it falls through the block, and returns the block's
+return. -/
 theorem ret_split {A : List Stmt} (hF : FlatC A) {rv vs : List V} {es : List Ev}
     (h : walk σ (A ++ [.ret rv]) = .ret es vs) : walk σ A = .fall es ∧ vs = rv := by
   obtain ⟨esA, esB, h1, h2, rfl⟩ := walk_flatC_ret hF h
@@ -113,7 +121,8 @@ theorem ret_split {A : List Stmt} (hF : FlatC A) {rv vs : List V} {es : List Ev}
   exact ⟨h1, rfl⟩
 
 /-- **A top-level call of a block that falls through is an event.** -/
-theorem callS_mem_walk {g : FnId} {args rets : List V} : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es →
+theorem callS_mem_walk {g : FnId} {args rets : List V} :
+    ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es →
     Stmt.call g args rets ∈ ss → Ev.call g args rets ∈ es
   | [], _, _, h => by simp at h
   | s :: ss, es, h, ha => by
@@ -137,8 +146,9 @@ theorem getD_params (σ : Val) (n : ℕ) (rest : List E) (k : ℕ) (hk : k < n) 
 
 /-! ## The sets, by their cells -/
 
-theorem foldRoundsPost_intro {rd : Reader} {ws : List E} {r j : ℕ} (hr : r < 2 ^ 32) (h5 : ws.getD 5 0 = gen ^ r)
-    (hj : j < r) : foldRoundsPost rd ws ((ws.getD 3 0).limb 0 * addressOfIndex j) :=
+theorem foldRoundsPost_intro {rd : Reader} {ws : List E} {r j : ℕ} (hr : r < 2 ^ 32)
+    (h5 : ws.getD 5 0 = gen ^ r) (hj : j < r) :
+    foldRoundsPost rd ws ((ws.getD 3 0).limb 0 * addressOfIndex j) :=
   Exists.intro r ⟨hr, h5, Exists.intro j ⟨hj, rfl⟩⟩
 
 theorem pointPost_intro {slot n : ℕ} {rd : Reader} {ws : List E} {j : ℕ} (hj : j < n) :
@@ -160,19 +170,22 @@ theorem levelPost_zero {rd : Reader} {ws : List E} {y : K} (folds : ℕ) (h : le
 
 /-! ## The final level -/
 
-/-- **`pcs_final`'s return set**, on a returning path of its body whose events hold: the fold rounds' challenges
-at `pt`, then the closing's, `yr + 1` at the arm `yrsel = g^yr`, where a call event of a fold arm gives
-`foldRoundsPost` in `G` and one of the closing's arm `k` gives `pointPost 3 (k + 1)`. -/
+/-- **`pcs_final`'s return set**, on a returning path of its body whose events hold: the fold
+rounds' challenges at `pt`, then the closing's, `yr + 1` at the arm `yrsel = g^yr`, where a call
+event of a fold arm gives `foldRoundsPost` in `G` and one of the closing's arm `k` gives
+`pointPost 3 (k + 1)`. -/
 theorem final_ret {rd : Reader} {G : K → Prop} {es : List Ev} {vs : List V}
     (hw : walk σ finalBody = .ret es vs) (hholds : ∀ e ∈ es, e.Holds rd σ)
     (hfold : ∀ f ∈ foldArms, ∀ args rets, Ev.call f args rets ∈ es → ∀ y,
       foldRoundsPost rd ((args ++ rets).map σ) y → G y)
-    (hclos : ∀ k (hk : k < closingTable.length), ∀ args rets, Ev.call closingTable[k].2 args rets ∈ es → ∀ y,
+    (hclos : ∀ k (hk : k < closingTable.length), ∀ args rets,
+        Ev.call closingTable[k].2 args rets ∈ es → ∀ y,
       pointPost 3 (k + 1) rd ((args ++ rets).map σ) y → G y)
     {y : K} (hy : finalPost rd ((osParams 5).map σ ++ vs.map σ) y) : G y := by
   rw [finalBody] at hw
   obtain ⟨hA, rfl⟩ := ret_split (flatC_of_all finalFlat_flatC) hw
-  have hat : ∀ a : Atom, Stmt.atom a ∈ finalFlat → a.Holds rd σ := fun a ha ↦ hholds _ (atom_mem_walk hA ha)
+  have hat : ∀ a : Atom, Stmt.atom a ∈ finalFlat → a.Holds rd σ :=
+      fun a ha ↦ hholds _ (atom_mem_walk hA ha)
   have c36 : σ (.n 36) = word (2 ^ pcsFold) 0 :=
     hat (.const (.n 36) (word (2 ^ pcsFold) 0)) (by simp [finalFlat, finalMessage])
   have c109 : σ (.n 109) = word (2 ^ pcsFold) 0 :=
@@ -186,12 +199,14 @@ theorem final_ret {rd : Reader} {G : K → Prop} {es : List Ev} {vs : List V}
   rcases Nat.lt_or_ge j pcsFold with hjf | hjf
   · -- a level's challenge: the fold rounds'
     obtain ⟨a, ha, -, hev⟩ := dispatch_idx_walk hA
-      (show Stmt.dispatch (.n 8) foldArms [.n 5, .n 6, .n 7, .n 2, .n 3, .n 36] [.n 37, .n 38, .n 39] ∈ finalFlat by
+      (show Stmt.dispatch (.n 8) foldArms [.n 5, .n 6, .n 7, .n 2, .n 3, .n 36]
+          [.n 37, .n 38, .n 39] ∈ finalFlat by
         simp [finalFlat, finalMessage])
     exact hfold _ (List.getElem_mem ha) _ _ hev _ (foldRoundsPost_intro (by omega) c36 hjf)
   · -- a closing challenge: the closing's, at the arm of `yrsel`
     obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA
-      (show Stmt.dispatch (.n 4) (closingTable.map (·.2)) [.n 95, .n 43, .n 39, .n 110] [.n 111, .n 112] ∈
+      (show Stmt.dispatch (.n 4) (closingTable.map (·.2)) [.n 95, .n 43, .n 39, .n 110]
+          [.n 111, .n 112] ∈
           finalFlat by simp [finalFlat, finalClosing])
     have ha' : a < closingTable.length := by simpa using ha
     have hfa : (closingTable.map (·.2))[a] = closingTable[a].2 := List.getElem_map ..
@@ -199,18 +214,21 @@ theorem final_ret {rd : Reader} {G : K → Prop} {es : List Ev} {vs : List V}
     have h5 : closingTable.length = 5 := rfl
     have hya : yr = a := exp_inj hyr (by omega) (h4.symm.trans (hx.trans (gen_pow_eq_ofK a).symm))
     rw [hya] at hj
-    have hyE : (σ (.n 2)).limb 0 * addressOfIndex j = (σ (.n 110)).limb 0 * addressOfIndex (j - pcsFold) := by
+    have hyE : (σ (.n 2)).limb 0 * addressOfIndex j = (σ (.n 110)).limb 0 *
+        addressOfIndex (j - pcsFold) := by
       rw [m110, c109, limb_mul_gen_pow, Nat.add_sub_cancel' hjf]
     rw [hyE]
     exact hclos a ha' _ _ hev' _ (pointPost_intro (by omega))
 
 /-! ## A level before the final one -/
 
-theorem mem_head {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelHead folds) : s ∈ levelBody folds tree := by
+theorem mem_head {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelHead folds) :
+    s ∈ levelBody folds tree := by
   simp only [levelBody, List.mem_append]
   tauto
 
-theorem mem_mid {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelMid) : s ∈ levelBody folds tree := by
+theorem mem_mid {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelMid) :
+    s ∈ levelBody folds tree := by
   simp only [levelBody, List.mem_append]
   tauto
 
@@ -219,11 +237,11 @@ theorem mem_tail {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelTail tre
   simp only [levelBody, List.mem_append]
   tauto
 
-/-- **A level's return set**, on a returning path of `levelBody folds tree` whose events hold, at a level's shape
-before the final one: where a call event of a fold arm gives `foldRoundsPost` in `G`, one of the out-of-domain
-point's arm `m` gives `pointPost 2 (m + PCS_MU_MIN)`, one of the positions' arm `p` gives
-`positionsPost (192 / pairDepth p)`, and one of the tree gives the folds of as many queries as its fourth word
-says. `A` is the body but its return. -/
+/-- **A level's return set**, on a returning path of `levelBody folds tree` whose events hold, at a
+level's shape before the final one: where a call event of a fold arm gives `foldRoundsPost` in `G`,
+one of the out-of-domain point's arm `m` gives `pointPost 2 (m + PCS_MU_MIN)`, one of the positions'
+arm `p` gives `positionsPost (192 / pairDepth p)`, and one of the tree gives the folds of as many
+queries as its fourth word says. `A` is the body but its return. -/
 theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A : List Stmt}
     (hsplit : levelBody folds tree = A ++ [.ret []]) (hF : FlatC A) (hf64 : folds < 64)
     {es : List Ev} {vs : List V} (hw : walk σ (levelBody folds tree) = .ret es vs)
@@ -238,7 +256,8 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
       Ev.call (specId levelPositionsS [pairDepth p, pairCap p]) args rets ∈ es → ∀ y,
       positionsPost (192 / pairDepth p) rd ((args ++ rets).map σ) y → G y)
     (htree : ∀ args rets, Ev.call tree args rets ∈ es → ∀ y,
-      (∃ m < 2 ^ 32, ((args ++ rets).map σ).getD 3 0 = gen ^ m ∧ Folds (((args ++ rets).map σ).getD 0 0) m y) →
+      (∃ m < 2 ^ 32, ((args ++ rets).map σ).getD 3 0 = gen ^ m ∧
+          Folds (((args ++ rets).map σ).getD 0 0) m y) →
         G y)
     {y : K} (hy : levelPost folds rd ((osParams 4).map σ ++ vs.map σ) y) : G y := by
   have hw' := hw
@@ -262,7 +281,8 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
     hat (.load (.n 11) (.n 1) lsQ) (mem_head (by simp [levelHead]))
   have c35 : σ (.n 35) = word (2 ^ folds) 0 :=
     hat (.const (.n 35) (word (2 ^ folds) 0)) (mem_head (by simp [levelHead]))
-  have c172 : σ (.n 172) = word 4 0 := hat (.const (.n 172) (word 4 0)) (mem_mid (by simp [levelMid]))
+  have c172 : σ (.n 172) = word 4 0 :=
+      hat (.const (.n 172) (word 4 0)) (mem_mid (by simp [levelMid]))
   have m173 : σ (.n 173) = σ (.n 8) * σ (.n 172) :=
     hat (.mul (.n 173) (.n 8) (.n 172)) (mem_mid (by simp [levelMid]))
   have s14 : LoadHolds rd (σ (.n 0)) lvQueries (σ (.n 14)) :=
@@ -298,10 +318,12 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
     rcases hc with (⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩
     · -- a position: `level_positions`', at the pair's arm
       obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
-        (show Stmt.dispatch (.n 10) positionsArms [.n 121, .n 171, .n 14, .n 3, .n 173] [.n 174] ∈ levelMid by
+        (show Stmt.dispatch (.n 10) positionsArms [.n 121, .n 171, .n 14, .n 3, .n 173]
+            [.n 174] ∈ levelMid by
           simp [levelMid])) nofun)
       have ha' : a < pcsPairs := by simpa [positionsArms] using ha
-      have hfa : positionsArms[a] = specId levelPositionsS [pairDepth a, pairCap a] := by simp [positionsArms]
+      have hfa : positionsArms[a] = specId levelPositionsS [pairDepth a, pairCap a] := by
+        simp [positionsArms]
       have hev' := call_congr hfa hev
       have hap : a = levelPair n l := exp_inj (lt_trans ha' (by decide)) (lt_trans hPlt (by decide))
         ((gen_pow_eq_ofK a).trans (hx.symm.trans e10))
@@ -311,7 +333,8 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
       refine hpos a ha' _ _ hev' _ ?_
       rw [hap, hdP]
       refine positionsPost_intro (s := levelSqueezes n l) ?_ eSq ?_
-      · have h1 : levelSqueezes n l ≤ levelQueries n l + 192 / levelDepth n l - 1 := Nat.div_le_self _ _
+      · have h1 : levelSqueezes n l ≤ levelQueries n l + 192 / levelDepth n l - 1 :=
+          Nat.div_le_self _ _
         have h2 : 192 / levelDepth n l ≤ 192 := Nat.div_le_self _ _
         omega
       · have h3 := Nat.lt_mul_div_succ (levelQueries n l + 192 / levelDepth n l - 1)
@@ -328,7 +351,8 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
         ⟨nq, hnq32, e11, Exists.intro j ⟨hj, rfl⟩⟩
     · -- a word of the out-of-domain point: `squeeze_point_from`'s, at the `musel` arm
       obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
-        (show Stmt.dispatch (.n 9) oodArms [.n 77, .n 76, .n 13] [.n 78] ∈ levelMid by simp [levelMid])) nofun)
+        (show Stmt.dispatch (.n 9) oodArms [.n 77, .n 76, .n 13] [.n 78] ∈
+            levelMid by simp [levelMid])) nofun)
       have ha' : a < pcsMus := by simpa [oodArms] using ha
       have hfa : oodArms[a] = spfName (a + pcsMuMin) := by simp [oodArms]
       have hev' := call_congr hfa hev
@@ -339,7 +363,8 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
       omega
   · -- a challenge of the level: the fold rounds'
     obtain ⟨a, ha, -, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
-      (show Stmt.dispatch (.n 7) foldArms [.n 4, .n 5, .n 6, .n 2, .n 3, .n 35] [.n 36, .n 37, .n 38] ∈ levelMid by
+      (show Stmt.dispatch (.n 7) foldArms [.n 4, .n 5, .n 6, .n 2, .n 3, .n 35]
+          [.n 36, .n 37, .n 38] ∈ levelMid by
         simp [levelMid])) nofun)
     exact hfold _ (List.getElem_mem ha) _ _ hev _ (foldRoundsPost_intro (by omega) e35 hj)
 

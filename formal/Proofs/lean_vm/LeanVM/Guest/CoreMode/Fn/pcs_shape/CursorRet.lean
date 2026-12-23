@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorRet
 
-  The cursors the stream's readers return: `pcs_fold_rounds` past its rounds' words, `opening_message` past its
-  message and its nonce.
+  The cursors the stream's readers return: `pcs_fold_rounds` past its rounds' words,
+  `opening_message` past its message and its nonce.
 -/
 
 module
@@ -16,13 +16,15 @@ import Mathlib.Tactic.Ring
 /-!
 # Returned cursors
 
-A level of the leanPCS opening passes its stream cursor to `pcs_fold_rounds__L{bits}` and, at the final level, to
-`opening_message__L{2^yr}_L1`, and goes on from the cursor each returns. What they return is read off their
-relations, with no hypothesis on the memory:
+A level of the leanPCS opening passes its stream cursor to `pcs_fold_rounds__L{bits}` and, at the
+final level, to `opening_message__L{2^yr}_L1`, and goes on from the cursor each returns. What they
+return is read off their relations, with no hypothesis on the memory:
 
-* `fold_cursor`: `pcs_fold_rounds__L{bits}` on the cursor `cur` and `rounds_g` returns `cur · rounds_g^2`, or
-  `cur · rounds_g^3` where the level grinds (its template, `foldRoundsTable_ok`);
-* `message_cursor`: `opening_message__L{n}_L{nonce}` returns `cur · g^(n + nonce)` (`opening_message_holds`).
+* `fold_cursor`: `pcs_fold_rounds__L{bits}` on the cursor `cur` and `rounds_g` returns
+  `cur · rounds_g^2`, or `cur · rounds_g^3` where the level grinds (its template,
+  `foldRoundsTable_ok`);
+* `message_cursor`: `opening_message__L{n}_L{nonce}` returns `cur · g^(n + nonce)`
+  (`opening_message_holds`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -36,10 +38,11 @@ public section
 /-- The fold rounds' specializations in order: entry `j` grinds `j` bits. -/
 theorem foldTable_idx : ∀ j (hj : j < foldRoundsTable.length), foldRoundsTable[j].1 = j := by decide
 
-/-- **`pcs_fold_rounds__L{bits}` returns the cursor past its rounds' words**: two a round, three where the level
-grinds. -/
-theorem fold_cursor {e : ℕ × FnId × FnId} (he : e ∈ foldRoundsTable) {rd : Reader} {a0 a1 a2 a3 a4 a5 : E}
-    {rets : List E} (h : coreProgram.Rel rd e.2.1 [a0, a1, a2, a3, a4, a5] rets) :
+/-- **`pcs_fold_rounds__L{bits}` returns the cursor past its rounds' words**: two a round, three
+where the level grinds. -/
+theorem fold_cursor {e : ℕ × FnId × FnId} (he : e ∈ foldRoundsTable) {rd : Reader}
+    {a0 a1 a2 a3 a4 a5 : E} {rets : List E}
+    (h : coreProgram.Rel rd e.2.1 [a0, a1, a2, a3, a4, a5] rets) :
     ∃ r0 r2, rets = [r0, a1 * a5 ^ (if e.1 = 0 then 2 else 3), r2] := by
   obtain ⟨⟨fn, hfind, hps, hbody⟩, -⟩ := foldRoundsTable_ok e he
   obtain ⟨bits, name, loop⟩ := e
@@ -66,8 +69,8 @@ theorem fold_cursor {e : ℕ × FnId × FnId} (he : e ∈ foldRoundsTable) {rd :
       show σ (.n 5) ^ 3 = σ (.n 5) * σ (.n 5) * σ (.n 5) by ring]
 
 /-- **`opening_message__L{n}_L{nonce}` returns the cursor past its message and its nonce.** -/
-theorem message_cursor {p : ℕ × ℕ} (hp : p ∈ omDeployed) {rd : Reader} {a0 a1 a2 : E} {rets : List E}
-    (h : coreProgram.Rel rd (omName p) [a0, a1, a2] rets) :
+theorem message_cursor {p : ℕ × ℕ} (hp : p ∈ omDeployed) {rd : Reader} {a0 a1 a2 : E}
+    {rets : List E} (h : coreProgram.Rel rd (omName p) [a0, a1, a2] rets) :
     ∃ r0 r1 r2, rets = [r0, r1, r2, a1 * gen ^ (p.1 + p.2)] := by
   obtain ⟨xs, -, -, -, nn, -, ws, -, q, -, rfl⟩ := (opening_message_holds p hp rd _ _).mp h
   exact ⟨_, _, _, rfl⟩

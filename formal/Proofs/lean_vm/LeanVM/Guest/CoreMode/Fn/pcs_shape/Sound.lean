@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.Sound
 
-  The rows families, sound (`CoreMode/FnReg.lean`): at every honest instance of a function that reads the leanPCS
-  shape record, its listed count values are at one row of the tables. And the stream's link: the linked functions'
-  semantic obligations and families.
+  The rows families, sound (`CoreMode/FnReg.lean`): at every honest instance of a function that
+  reads the leanPCS shape record, its listed count values are at one row of the tables. And the
+  stream's link: the linked functions' semantic obligations and families.
 -/
 
 module

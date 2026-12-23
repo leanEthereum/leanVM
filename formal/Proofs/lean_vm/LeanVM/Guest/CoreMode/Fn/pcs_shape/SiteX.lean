@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.SiteX
 
-  The call sites of a body, a dispatch's callees with their selector and place: every call of a path is at a site,
-  and a dispatch's is the callee at its selector's exponent.
+  The call sites of a body, a dispatch's callees with their selector and place: every call of a path
+  is at a site, and a dispatch's is the callee at its selector's exponent.
 -/
 
 module
@@ -13,10 +13,11 @@ import LeanVM.Guest.Memory.SizeTotal
 /-!
 # Call sites that know their dispatch
 
-`Res.sitesB p body` checks every call statement of a body, but a dispatch's callees all alike. `sitesXB p body`
-gives the check the dispatch's selector `x` and the callee's place `j` in its list (`some (x, j)`; `none` at a
-plain call). On a path, a call is at a site, and a dispatch's is the callee at `σ x = g^j` (`walk_sitesX`): so a
-callee's identity fixes the selector's exponent at its caller's instance.
+`Res.sitesB p body` checks every call statement of a body, but a dispatch's callees all alike.
+`sitesXB p body` gives the check the dispatch's selector `x` and the callee's place `j` in its list
+(`some (x, j)`; `none` at a plain call). On a path, a call is at a site, and a dispatch's is the
+callee at `σ x = g^j` (`walk_sitesX`): so a callee's identity fixes the selector's exponent at its
+caller's instance.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -26,7 +27,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 @[expose] public section
 
 /-- The callees of a dispatch on `x` from place `j` satisfy `p`. -/
-noncomputable def allIdx (p : Option (V × ℕ) → FnId → List V → List V → Bool) (x : V) (args rets : List V) :
+noncomputable def allIdx (p : Option (V × ℕ) → FnId → List V → List V → Bool) (x : V)
+    (args rets : List V) :
     ℕ → List FnId → Bool
   | _, [] => true
   | j, f :: fs => p (some (x, j)) f args rets && allIdx p x args rets (j + 1) fs
@@ -34,26 +36,34 @@ noncomputable def allIdx (p : Option (V × ℕ) → FnId → List V → List V �
 /-- Every call site of a statement satisfies `p`, by the recursor. -/
 noncomputable def sitesXS (p : Option (V × ℕ) → FnId → List V → List V → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba) (fun f args rets => p none f args rets)
-    (fun _ f args => p none f args []) (fun x fs args rets => allIdx p x args rets 0 fs) (fun _ => true)
+    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+        (fun f args rets => p none f args rets)
+    (fun _ f args => p none f args []) (fun x fs args rets => allIdx p x args rets 0 fs)
+        (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
 /-- Every call site of a block satisfies `p`. -/
-noncomputable def sitesXB (p : Option (V × ℕ) → FnId → List V → List V → Bool) (ss : List Stmt) : Bool :=
+noncomputable def sitesXB (p : Option (V × ℕ) → FnId → List V → List V → Bool) (ss : List Stmt) :
+    Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba) (fun f args rets => p none f args rets)
-    (fun _ f args => p none f args []) (fun x fs args rets => allIdx p x args rets 0 fs) (fun _ => true)
+    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+        (fun f args rets => p none f args rets)
+    (fun _ f args => p none f args []) (fun x fs args rets => allIdx p x args rets 0 fs)
+        (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
 /-- Every call site of a list of arms satisfies `p`. -/
-noncomputable def sitesXA (p : Option (V × ℕ) → FnId → List V → List V → Bool) (as : List (List Stmt)) : Bool :=
+noncomputable def sitesXA (p : Option (V × ℕ) → FnId → List V → List V → Bool)
+    (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba) (fun f args rets => p none f args rets)
-    (fun _ f args => p none f args []) (fun x fs args rets => allIdx p x args rets 0 fs) (fun _ => true)
+    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+        (fun f args rets => p none f args rets)
+    (fun _ f args => p none f args []) (fun x fs args rets => allIdx p x args rets 0 fs)
+        (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
 
-/-- **A call of a path at a site**: `p` holds of it at some dispatch place, where the selector's word is that
-place's power of `g`. -/
+/-- **A call of a path at a site**: `p` holds of it at some dispatch place, where the selector's
+word is that place's power of `g`. -/
 def AtSite (σ : Val) (p : Option (V × ℕ) → FnId → List V → List V → Bool) (c : Call) : Prop :=
   ∃ o, p o c.f c.args c.rets = true ∧ ∀ x j, o = some (x, j) → σ x = ofK (addressOfIndex j)
 
@@ -110,7 +120,8 @@ theorem walk1_sitesX : ∀ (s : Stmt), sitesXS p s = true → ∀ c ∈ calls (w
   | .ret _, _, c, h => by simp [walk1, Out.evs, calls] at h
 
 /-- **A block's path calls only at its sites.** -/
-theorem walk_sitesX : ∀ (ss : List Stmt), sitesXB p ss = true → ∀ c ∈ calls (walk σ ss).evs, AtSite σ p c
+theorem walk_sitesX :
+    ∀ (ss : List Stmt), sitesXB p ss = true → ∀ c ∈ calls (walk σ ss).evs, AtSite σ p c
   | [], _, c, h => by simp [walk, Out.evs, calls] at h
   | s :: ss, hs, c, h => by
     rw [walk] at h
@@ -132,7 +143,8 @@ theorem walkArms_sitesX (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), sites
     · exact walkArms_sitesX x as (j + 1) hs.2 c h
 end
 
-/-- **The calls of a returning path are at the body's sites**, a dispatch's at its selector's place. -/
+/-- **The calls of a returning path are at the body's sites**, a dispatch's at its selector's place.
+-/
 theorem calls_sitesX {body : List Stmt} {es : List Ev} {vs : List V} (hs : sitesXB p body = true)
     (hw : walk σ body = .ret es vs) : ∀ c ∈ calls es, AtSite σ p c := by
   intro c hc

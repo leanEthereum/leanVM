@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorBody
 
-  What a level's body does with the stream cursor, read off its atoms and its dispatches: the cursor it loads, the
-  one its fold rounds return, the one the final polynomial's message returns, and the one it stores for the next
-  level.
+  What a level's body does with the stream cursor, read off its atoms and its dispatches: the cursor
+  it loads, the one its fold rounds return, the one the final polynomial's message returns, and the
+  one it stores for the next level.
 -/
 
 module
@@ -22,16 +22,18 @@ import Mathlib.Tactic.Ring
 /-!
 # The cursor in a level's body
 
-`pcs_level` and `pcs_final` load the cursor from their record `lv`, pass it to the fold rounds' dispatch and go on
-from the cursor it returns. Each fact is a `Bool` check on the body, which the kernel decides, with its soundness on
-a returning path whose events hold and whose callees are valid:
+`pcs_level` and `pcs_final` load the cursor from their record `lv`, pass it to the fold rounds'
+dispatch and go on from the cursor it returns. Each fact is a `Bool` check on the body, which the
+kernel decides, with its soundness on a returning path whose events hold and whose callees are
+valid:
 
-* `foldDispB fn lv ls cur0 cur1 sel F`: the value `cur0` is loaded from `lv` at `LV_CURSOR`, the selector `sel` from
-  `ls` at `LS_GRIND`, and a top-level dispatch on `sel` over the fold rounds' specializations takes `cur0` and the
-  constant `g^F` and returns `cur1` (`foldDisp_sound`: `cur1 = cur0 · g^(s F)`, `s` the words a round reads at the
-  grind `ls` holds);
-* `msgDispB fn ysel cur1 cur2`: a top-level dispatch on `ysel` over the final polynomial's messages takes `cur1`
-  and returns `cur2` (`msgDisp_sound`: `cur2 = cur1 · g^(2^(y + 1) + 1)` at `ysel = g^y`);
+* `foldDispB fn lv ls cur0 cur1 sel F`: the value `cur0` is loaded from `lv` at `LV_CURSOR`, the
+  selector `sel` from `ls` at `LS_GRIND`, and a top-level dispatch on `sel` over the fold rounds'
+  specializations takes `cur0` and the constant `g^F` and returns `cur1` (`foldDisp_sound`:
+  `cur1 = cur0 · g^(s F)`, `s` the words a round reads at the grind `ls` holds);
+* `msgDispB fn ysel cur1 cur2`: a top-level dispatch on `ysel` over the final polynomial's messages
+  takes `cur1` and returns `cur2` (`msgDisp_sound`: `cur2 = cur1 · g^(2^(y + 1) + 1)` at
+  `ysel = g^y`);
 * `nextCurB fn lv cur1 k`: the body stores `cur1 · g^k` in the next record, at `lv · g^PCS_LV`
   (`nextCur_sound`);
 * `level_adv`: a valid tree of a level with these moves the record's cursor on by its reads.
@@ -47,7 +49,8 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- The fold rounds' specializations a level dispatches on, `pcs_fold_rounds__L{bits}` by grind width. -/
+/-- The fold rounds' specializations a level dispatches on, `pcs_fold_rounds__L{bits}` by grind
+width. -/
 def foldFns : List FnId :=
   [fn_idx% «pcs_fold_rounds__L0», fn_idx% «pcs_fold_rounds__L1», fn_idx% «pcs_fold_rounds__L2»,
     fn_idx% «pcs_fold_rounds__L3», fn_idx% «pcs_fold_rounds__L4», fn_idx% «pcs_fold_rounds__L5»,
@@ -56,29 +59,32 @@ def foldFns : List FnId :=
     fn_idx% «pcs_fold_rounds__L12», fn_idx% «pcs_fold_rounds__L13», fn_idx% «pcs_fold_rounds__L14»,
     fn_idx% «pcs_fold_rounds__L15», fn_idx% «pcs_fold_rounds__L16»]
 
-/-- The final polynomial's messages the final level dispatches on: `opening_message__L{2^(y + 1)}_L1`, by `y`. -/
+/-- The final polynomial's messages the final level dispatches on:
+`opening_message__L{2^(y + 1)}_L1`, by `y`. -/
 def msgFns : List FnId := (List.range pcsYrCap).map fun y ↦ omName (2 ^ (y + 1), 1)
 
-/-- **A level's fold rounds on its record's cursor**: `cur0` loaded from `lv` at `LV_CURSOR`, `sel` from `ls` at
-`LS_GRIND`, and a top-level dispatch on `sel` over the fold rounds, on `cur0` and the constant `g^F`, returning
-`cur1`. -/
+/-- **A level's fold rounds on its record's cursor**: `cur0` loaded from `lv` at `LV_CURSOR`, `sel`
+from `ls` at `LS_GRIND`, and a top-level dispatch on `sel` over the fold rounds, on `cur0` and the
+constant `g^F`, returning `cur1`. -/
 noncomputable def foldDispB (fn : Fn) (lv ls cur0 cur1 sel F : ℕ) : Bool :=
-  loadIs (Res.topAtoms fn.body) (.n cur0) (.n lv) lvCursor && loadIs (Res.topAtoms fn.body) (.n sel) (.n ls) lsGrind &&
+  loadIs (Res.topAtoms fn.body) (.n cur0) (.n lv) lvCursor && loadIs (Res.topAtoms fn.body) (.n sel)
+      (.n ls) lsGrind &&
     scanDisp (fun x fs args rets ↦ Memory.vBeq x (.n sel) && decide (fs = foldFns) &&
       match args, rets with
       | [_, a1, _, _, _, a5], [_, r1, _] =>
         Memory.vBeq a1 (.n cur0) && Memory.vBeq r1 (.n cur1) && constIs (Res.topAtoms fn.body) a5 F
       | _, _ => false) fn.body
 
-/-- **The final polynomial's message on the cursor**: a top-level dispatch on `ysel` over the messages, on `cur1`,
-returning `cur2`. -/
+/-- **The final polynomial's message on the cursor**: a top-level dispatch on `ysel` over the
+messages, on `cur1`, returning `cur2`. -/
 noncomputable def msgDispB (fn : Fn) (ysel cur1 cur2 : ℕ) : Bool :=
   scanDisp (fun x fs args rets ↦ Memory.vBeq x (.n ysel) && decide (fs = msgFns) &&
     match args, rets with
     | [_, a1, _], [_, _, _, r3] => Memory.vBeq a1 (.n cur1) && Memory.vBeq r3 (.n cur2)
     | _, _ => false) fn.body
 
-/-- **The next record's cursor**: the body stores `cur1 · g^k` at `lv · g^PCS_LV`, cell `LV_CURSOR`. -/
+/-- **The next record's cursor**: the body stores `cur1 · g^k` at `lv · g^PCS_LV`, cell `LV_CURSOR`.
+-/
 noncomputable def nextCurB (fn : Fn) (lv cur1 k : ℕ) : Bool :=
   (Res.topAtoms fn.body).any fun
     | .load d p off => Memory.vBeq p (.n lv) && Nat.beq off (Nat.add pcsLv lvCursor) &&
@@ -88,16 +94,20 @@ noncomputable def nextCurB (fn : Fn) (lv cur1 k : ℕ) : Bool :=
 /-- The words a fold round reads at the grind width `b`. -/
 def roundS (b : ℕ) : ℕ := if b = 0 then 2 else 3
 
-/-- **The body hints the run `[0, len)` at `stream` before it enters a function of `linked`**: a top-level witness
-hint of that run, every statement before it free of `ret` and of calls of `linked`. -/
+/-- **The body hints the run `[0, len)` at `stream` before it enters a function of `linked`**: a
+top-level witness hint of that run, every statement before it free of `ret` and of calls of
+`linked`. -/
 noncomputable def hintFirstB (linked : FnId → Bool) (stream : V) (len : ℕ) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with
-      | .atom (.hint (.witness _ (.heap p off n))) => Memory.vBeq p stream && Nat.beq off 0 && Nat.beq n len
+      | .atom (.hint (.witness _ (.heap p off n))) =>
+          Memory.vBeq p stream && Nat.beq off 0 && Nat.beq n len
       | _ => false) ||
-      (Memory.Stmt.noRet s && Res.sitesS (fun f _ _ ↦ !linked f) s && hintFirstB linked stream len ss)
+      (Memory.Stmt.noRet s && Res.sitesS (fun f _ _ ↦ !linked f)
+          s && hintFirstB linked stream len ss)
 
-/-- **A top-level `callIf` satisfying `p`** (guard, callee, arguments), every statement before it free of `ret`. -/
+/-- **A top-level `callIf` satisfying `p`** (guard, callee, arguments), every statement before it
+free of `ret`. -/
 def scanCallIf (p : V → FnId → List V → Bool) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with | .callIf c f args => p c f args | _ => false) ||
@@ -130,10 +140,10 @@ theorem kids_valid {P : Core.Program} : ∀ (σ : Val) (ks : List Tree) (cs : Li
   | _, [], _ :: _, h, _, _, _ => h.elim
   | _, _ :: _, [], h, _, _, _ => h.elim
 
-/-- An element after which two splits of a list agree lies before the other's, when it is not in the other's
-front. -/
-theorem mem_front_of_split {α : Type} {l1 l2 m1 m2 : List α} {a b : α} (h : l1 ++ a :: l2 = m1 ++ b :: m2)
-    (ha : a ∉ m1) (hab : a ≠ b) : b ∈ l1 := by
+/-- An element after which two splits of a list agree lies before the other's, when it is not in the
+other's front. -/
+theorem mem_front_of_split {α : Type} {l1 l2 m1 m2 : List α} {a b : α}
+    (h : l1 ++ a :: l2 = m1 ++ b :: m2) (ha : a ∉ m1) (hab : a ≠ b) : b ∈ l1 := by
   rcases List.append_eq_append_iff.mp h with ⟨c', rfl, hc⟩ | ⟨c', rfl, hc⟩
   · cases c' with
     | nil =>
@@ -155,7 +165,8 @@ theorem mem_front_of_split {α : Type} {l1 l2 m1 m2 : List α} {a b : α} (h : l
 /-- **A returning path hints the stream's run before it enters a linked function.** -/
 theorem hintFirst_sound {linked : FnId → Bool} {stream : V} {len : ℕ} :
     ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, hintFirstB linked stream len ss = true →
-      walk σ ss = .ret es vs → ∃ S es1 es2, es = es1 ++ Ev.atom (.hint (.witness S (.heap stream 0 len))) :: es2 ∧
+      walk σ ss = .ret es vs → ∃ S es1 es2, es = es1 ++
+          Ev.atom (.hint (.witness S (.heap stream 0 len))) :: es2 ∧
         ∀ c ∈ calls es1, linked c.f = false
   | [], _, _, h, _ => by simp [hintFirstB] at h
   | s :: ss, es, vs, h, hw => by
@@ -168,7 +179,8 @@ theorem hintFirst_sound {linked : FnId → Bool} {stream : V} {len : ℕ} :
         obtain rfl := Memory.vBeq_iff.mp hp
         obtain rfl := Nat.eq_of_beq_eq_true ho
         obtain rfl := Nat.eq_of_beq_eq_true hl
-        obtain ⟨es1, es2, h1, -, rfl⟩ := Res.walk_cons_noRet (s := .atom (.hint (.witness S (.heap p 0 n)))) rfl hw
+        obtain ⟨es1, es2, h1, -, rfl⟩ :=
+            Res.walk_cons_noRet (s := .atom (.hint (.witness S (.heap p 0 n)))) rfl hw
         rw [walk1] at h1
         obtain rfl := Out.fall.inj h1
         exact ⟨S, [], es2, rfl, fun c hc ↦ by simp [calls] at hc⟩
@@ -184,7 +196,8 @@ theorem hintFirst_sound {linked : FnId → Bool} {stream : V} {len : ℕ} :
 
 /-- **A returning path passes a scanned `callIf`**: its guard is zero, or its callee is entered. -/
 theorem scanCallIf_sound {p : V → FnId → List V → Bool} :
-    ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, scanCallIf p ss = true → walk σ ss = .ret es vs →
+    ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, scanCallIf p ss = true →
+        walk σ ss = .ret es vs →
       ∃ c f args, p c f args = true ∧ (σ c = 0 ∨ Ev.call f args [] ∈ es)
   | [], _, _, h, _ => by simp [scanCallIf] at h
   | s :: ss, es, vs, h, hw => by
@@ -204,12 +217,14 @@ theorem scanCallIf_sound {p : V → FnId → List V → Bool} :
       obtain ⟨c, f, args, hp, he⟩ := scanCallIf_sound h h2
       exact ⟨c, f, args, hp, he.imp id (List.mem_append_right _)⟩
 
-/-- **A level's fold rounds move its cursor on by their words**: `cur1 = cur0 · g^(s F)`, `cur0` the record's
-cursor, `s` the words a round reads at the grind `g^b` its shape holds. -/
-theorem foldDisp_sound {fn : Fn} {lv ls cur0 cur1 sel F : ℕ} (hb : foldDispB fn lv ls cur0 cur1 sel F = true)
-    {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    {kids : List Tree} (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) :
-    LoadHolds rd (σ (.n lv)) lvCursor (σ (.n cur0)) ∧ ∃ b < 17, LoadHolds rd (σ (.n ls)) lsGrind (gen ^ b) ∧
+/-- **A level's fold rounds move its cursor on by their words**: `cur1 = cur0 · g^(s F)`, `cur0` the
+record's cursor, `s` the words a round reads at the grind `g^b` its shape holds. -/
+theorem foldDisp_sound {fn : Fn} {lv ls cur0 cur1 sel F : ℕ}
+    (hb : foldDispB fn lv ls cur0 cur1 sel F = true) {es : List Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) {kids : List Tree}
+    (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) :
+    LoadHolds rd (σ (.n lv)) lvCursor (σ (.n cur0)) ∧ ∃ b < 17,
+        LoadHolds rd (σ (.n ls)) lsGrind (gen ^ b) ∧
       σ (.n cur1) = σ (.n cur0) * gen ^ (roundS b * F) := by
   have hat := atoms_hold hw hh
   simp only [foldDispB, Bool.and_eq_true] at hb
@@ -247,8 +262,8 @@ theorem foldDisp_sound {fn : Fn} {lv ls cur0 cur1 sel F : ℕ} (hb : foldDispB f
       rfl
     · cases hm
 
-/-- **The final polynomial's message moves the cursor on by its words and the nonce**: `cur2 = cur1 · g^(2^(y + 1)
-+ 1)` at `ysel = g^y`. -/
+/-- **The final polynomial's message moves the cursor on by its words and the nonce**:
+`cur2 = cur1 · g^(2^(y + 1) + 1)` at `ysel = g^y`. -/
 theorem msgDisp_sound {fn : Fn} {ysel cur1 cur2 : ℕ} (hb : msgDispB fn ysel cur1 cur2 = true)
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     {kids : List Tree} (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) :
@@ -295,13 +310,15 @@ theorem nextCur_sound {fn : Fn} {lv cur1 k : ℕ} (hb : nextCurB fn lv cur1 k = 
     rwa [prodIs_sound h2 hat, pow_zero, mul_one] at hl
   | _ => cases hp
 
-/-- **A level moves its record's cursor on by its reads**: a valid tree of a level function, at a record holding
-the cursor `c` and a shape holding the grind `g^b`, leaves `c · g^(s F + k)` in the next record. -/
-theorem level_adv {fn : Fn} {lv ls cur0 cur1 sel F k : ℕ} (hd : foldDispB fn lv ls cur0 cur1 sel F = true)
-    (hn : nextCurB fn lv cur1 k = true) (hplv : fn.params[lv]? = some (.n lv))
-    (hpls : fn.params[ls]? = some (.n ls)) {t : Tree} {args rets : List E}
-    (hv : t.Valid coreProgram rd args rets) (hfn : coreProgram.find? t.name = some fn) {lvw lsw : E}
-    (halv : args[lv]? = some lvw) (hals : args[ls]? = some lsw) {c : E} {b : ℕ} (hb : b < 2 ^ 32)
+/-- **A level moves its record's cursor on by its reads**: a valid tree of a level function, at a
+record holding the cursor `c` and a shape holding the grind `g^b`, leaves `c · g^(s F + k)` in the
+next record. -/
+theorem level_adv {fn : Fn} {lv ls cur0 cur1 sel F k : ℕ}
+    (hd : foldDispB fn lv ls cur0 cur1 sel F = true) (hn : nextCurB fn lv cur1 k = true)
+    (hplv : fn.params[lv]? = some (.n lv)) (hpls : fn.params[ls]? = some (.n ls)) {t : Tree}
+    {args rets : List E} (hv : t.Valid coreProgram rd args rets)
+    (hfn : coreProgram.find? t.name = some fn) {lvw lsw : E} (halv : args[lv]? = some lvw)
+    (hals : args[ls]? = some lsw) {c : E} {b : ℕ} (hb : b < 2 ^ 32)
     (hc : LoadHolds rd lvw lvCursor c) (hg : LoadHolds rd lsw lsGrind (gen ^ b)) :
     LoadHolds rd (lvw * gen ^ pcsLv) lvCursor (c * gen ^ (roundS b * F + k)) := by
   cases t with

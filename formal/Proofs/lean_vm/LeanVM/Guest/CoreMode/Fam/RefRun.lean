@@ -2,8 +2,8 @@
   LeanVM.Guest.CoreMode.Fam.RefRun
 
   Every node within the budget has a reference run (`refRunExists`): the honest memory of `main`'s
-  honest tree, extended by its hints' heap words, a valid execution within `2^30` committed cells and
-  `maxSteps` steps, its tree exact and popping the honest pushes.
+  honest tree, extended by its hints' heap words, a valid execution within `2^30` committed cells
+  and `maxSteps` steps, its tree exact and popping the honest pushes.
 -/
 
 module
@@ -28,17 +28,19 @@ import LeanVM.Semantics.Lemmas
 /-!
 # The reference run of a node
 
-`refRunExists`: `RefRunExists` (`EndExecGaps.lean`) on one tree of `main` (`Budget.mainCompletePE_deployed`,
-its exactness `Budget.mainExactHyp`): the honest memory of a re-choice of the temporaries of a tree valid
-on a memory `rd0`, extended by the words its hints write to the heap (`honestX`) and by the values only
-hints read (`extraWrites`), runs from `main`'s entry to the end (`b2_completeL`). Its committed size is
-within the budget's (`b2_countL`, `sizeOf_mono`), and its steps are its instructions
-(`steps_le_counts`), within the deployed budget's, so within `maxSteps` (`Budget.steps_le`).
+`refRunExists`: `RefRunExists` (`EndExecGaps.lean`) on one tree of `main`
+(`Budget.mainCompletePE_deployed`, its exactness `Budget.mainExactHyp`): the honest memory of a
+re-choice of the temporaries of a tree valid on a memory `rd0`, extended by the words its hints
+write to the heap (`honestX`) and by the values only hints read (`extraWrites`), runs from `main`'s
+entry to the end (`b2_completeL`). Its committed size is within the budget's (`b2_countL`,
+`sizeOf_mono`), and its steps are its instructions (`steps_le_counts`), within the deployed
+budget's, so within `maxSteps` (`Budget.steps_le`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+    LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Guest.B1 (LowDef)
@@ -68,8 +70,8 @@ theorem steps_le_counts {κ : ℕ} {prog : LeanIsaProgram} {M : MemoryImage κ} 
         simp only [opcodeCountInRun, hf, hs]
         cases ins <;> simp only [LeanIsaInstruction.opcode] <;> simp <;> omega
 
-/-- **A run of the guest within the deployed budget's instructions has at most `maxSteps` steps**, for a
-node within the guest's limits. -/
+/-- **A run of the guest within the deployed budget's instructions has at most `maxSteps` steps**,
+for a node within the guest's limits. -/
 theorem steps_le_maxSteps {s : NodeStatement} {w : NodeWitness} (hlim : GuestLimits s w) {κ : ℕ}
     {M : MemoryImage κ} {n : ℕ}
     (hrun : run guestProgram M n Registers.initial = some (Registers.final guestProgram))
@@ -99,10 +101,12 @@ theorem refRunExists : RefRunExists := by
     rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
   have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
-  obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
+  obtain ⟨hh0, hh1⟩ :=
+      B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
-  obtain ⟨t0, hn0, hv0, hb0, hp0, ht0, hl0, hcntT0, hss0, hex0⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
+  obtain ⟨t0, hn0, hv0, hb0, hp0, ht0, hl0, hcntT0, hss0, hex0⟩ :=
+      hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
   -- the tree with its dead values canonical (`Memory.deadList`) keeps every property
   have hD := deadOk_guest
@@ -113,10 +117,12 @@ theorem refRunExists : RefRunExists := by
   have hbl : t.block B2C.fs coreProgram.loop = t0.block B2C.fs coreProgram.loop := block_canon t0
   have hp : t.Placed coreProgram B2C.fs B2C.cert (0, t.block B2C.fs coreProgram.loop) := by
     rw [hbl]; exact placed_canon hD t0 _ hv0 hp0
-  have hl : t.LoadsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) := by
+  have hl : t.LoadsIn coreProgram B2C.fs B2C.cert (fun i => i < 2)
+      (0, t.block B2C.fs coreProgram.loop) := by
     rw [hbl]; exact loadsIn_canon hD t0 _ _ hv0 hl0
   have hex : t.Every (ExactAt coreProgram M.read) := Bridge.every_exact_canon hD t0 hex0
-  have hcntT : ∀ op, cnt t op ≤ ((Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval
+  have hcntT :
+      ∀ op, cnt t op ≤ ((Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval
       (work s w) := fun op => by rw [Bridge.cnt_canon hD]; exact hcntT0 op
   have hss : SameStreams (t.pops coreProgram M.read) (Hints.honestPushes bytecode iv s w) := by
     rw [Bridge.pops_canon hD]; exact hss0
@@ -147,13 +153,15 @@ theorem refRunExists : RefRunExists := by
       tmp := hkf.tmp
       keep := hkf.keep }
   obtain ⟨ν, hν, hX, hsub, hrd⟩ := honestX_retempE hd (extraFresh_guest hdr t) hhint
-  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name = fn_idx% «main» := by
+  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name =
+      fn_idx% «main» := by
     rw [name_retemp]; exact hn
   have hw : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).total B2C.fs ≤
       (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) := by
     rw [total_retemp]; exact hNb
   have hc : ∀ op, cnt (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)) op ≤
-      ((Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval (work s w) := fun op => by
+      ((Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval
+          (work s w) := fun op => by
     rw [cntRetemp coreProgram_fresh]; exact hcntT op
   have hb' := hX.publicBoundary (prog := guestProgram)
   have hreach := (reach_jumpTables (jumpTables_cover hν.toHonest hX.covers hname)).trans
@@ -162,7 +170,8 @@ theorem refRunExists : RefRunExists := by
   -- The run's instructions of each opcode, within the deployed budget's.
   have hcnt := fun op => (b2_countL b2Hyps _ _ _ hname hν _ hX.covers n hvx.2 op).trans (hc op)
   refine ⟨⟨iv, s, w, M.read, t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop),
-    readerWrites M.read (hintWords coreProgram B2C.fs B2C.H hdr t) ++ extraWrites coreProgram B2C.fs B2C.H hdr t refExtra,
+    readerWrites M.read (hintWords coreProgram B2C.fs B2C.H hdr t) ++
+        extraWrites coreProgram B2C.fs B2C.H hdr t refExtra,
     n⟩, rfl, rfl, rfl,
     { rel := hrel
       lim := hlim
@@ -175,13 +184,16 @@ theorem refRunExists : RefRunExists := by
       size := ?_
       hintWords := fun a ha => ?_
       extra := extra_read hd (extraFresh_guest hdr t) hX extraUses_guest
-      pops := by rw [Bridge.pops_retemp coreProgram_fresh]; exact hss }, steps_le_maxSteps hlim hvx.2 hcnt⟩
+      pops := by rw [Bridge.pops_retemp coreProgram_fresh]; exact hss },
+          steps_le_maxSteps hlim hvx.2 hcnt⟩
   · show Execution.committedSize ⟨_, _, n⟩ ≤ 2 ^ 30
     rw [committedSize_eq_sizeOf]
     exact (sizeOf_mono hw hcnt).trans hbs
   · obtain ⟨v, hrv⟩ := hrd a (hsub ha)
     refine ⟨v, hrv, ?_⟩
-    have := hX.read_X (List.mem_append_left _ (List.mem_map_of_mem (f := fun a => (a, (M.read a).getD 0)) (hsub ha)))
+    have := hX.read_X
+        (List.mem_append_left _
+          (List.mem_map_of_mem (f := fun a => (a, (M.read a).getD 0)) (hsub ha)))
     rw [hrv, Option.getD_some] at this
     exact this
 

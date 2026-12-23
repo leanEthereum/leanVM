@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_path.ResWin
 
-  `pcs_path`'s own residual family holds (`pathFam`): a window read through a record's windows pointer is `g^e`,
-  `e < 64`, a merged path's hinted owner is an earlier path, and its part's dispatch picks no arm of fewer levels than
-  the parting bit.
+  `pcs_path`'s own residual family holds (`pathFam`): a window read through a record's windows
+  pointer is `g^e`, `e < 64`, a merged path's hinted owner is an earlier path, and its part's
+  dispatch picks no arm of fewer levels than the parting bit.
 -/
 
 module
@@ -21,14 +21,15 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # A window through a record's windows pointer
 
-`pathWinFam c w fn` names two top-level loads of the body, a pointer `p` read at `REC_WINS` through a record and a
-word `v` read through `p` at an offset below `w`. Where the block's statements hold, both loads hold. From what
-`pcs_path` starts from (`PathPre`) the record is the path's own, the record before, a walked path's since a word is
-read through its windows pointer, or the owner's, an earlier walked path's by the merge's checks (`ppMerge_ties`). So
-`p` points to a position's windows (`WinsRun`) and `v` is one of them, `g^e` with `e < 64`.
+`pathWinFam c w fn` names two top-level loads of the body, a pointer `p` read at `REC_WINS` through
+a record and a word `v` read through `p` at an offset below `w`. Where the block's statements hold,
+both loads hold. From what `pcs_path` starts from (`PathPre`) the record is the path's own, the
+record before, a walked path's since a word is read through its windows pointer, or the owner's, an
+earlier walked path's by the merge's checks (`ppMerge_ties`). So `p` points to a position's windows
+(`WinsRun`) and `v` is one of them, `g^e` with `e < 64`.
 
-`ownerFam c` names the hinted owner and the path's counter. The merge's range check of the owner against `xi·g⁻¹`
-makes them `g^o` and `g^n` with `o < n` (`owner_chain`).
+`ownerFam c` names the hinted owner and the path's counter. The merge's range check of the owner
+against `xi·g⁻¹` makes them `g^o` and `g^n` with `o < n` (`owner_chain`).
 
 `partFam c w` names the selector of the part's dispatch. From the merge's checks it is `g^a`,
 `a = 2^b - 2 + (the window's bits below b)` (`ppPart_arm`), so `2^b - 3 < a`.
@@ -84,13 +85,15 @@ theorem load_mem_block {c w : ℕ} {d p : V} {k : ℕ} (h : Stmt.atom (.load d p
   · exact h
   · simp at h
 
-/-- **The word read below `w` through a record's windows pointer** is a window, `g^e` with `e < 64`: two loads of
-`pcs_path`'s block, the pointer's at `REC_WINS` through the path's record, the record before or the owner's
-(`winsPtr`), and the word's through it. -/
+/-- **The word read below `w` through a record's windows pointer** is a window, `g^e` with `e < 64`:
+two loads of `pcs_path`'s block, the pointer's at `REC_WINS` through the path's record, the record
+before or the owner's (`winsPtr`), and the word's through it. -/
 theorem win_pow (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
-    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked}
+    {folds : List E} {q : ℕ}
     {row : List K} {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     {v i : ℕ} {p : V} (hl : Stmt.atom (.load (.n v) p i) ∈ pcsPathA c w) (hi : i < w)
     (hp : winsPtr c (pcsPathT c w) p = true) : ∃ e < 64, σ (.n v) = gen ^ e := by
@@ -130,13 +133,17 @@ theorem win_pow (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w �
     | _ => simp at hm
   | _ => simp at hm
 
-/-- **`pathWinFam`'s residual holds** at a valuation at which `pcs_path`'s block holds, from what the path starts
-from (`PathPre`), on a memory of at most `2^32` words below a cap of depth at most `8`. -/
-theorem pathWinFam_holds (L : MemoryImage κ) (hrd : rd = L.read) (hκ : κ ≤ 32) {c w cd : ℕ} (hw4 : w ≤ 4)
+/-- **`pathWinFam`'s residual holds** at a valuation at which `pcs_path`'s block holds, from what
+the path starts from (`PathPre`), on a memory of at most `2^32` words below a cap of depth at most
+`8`. -/
+theorem pathWinFam_holds (L : MemoryImage κ) (hrd : rd = L.read) (hκ : κ ≤ 32)
+    {c w cd : ℕ} (hw4 : w ≤ 4)
     (hc : c < 3 + 6 * w) (hcd8 : cd ≤ 8) {fn : Fn} (hbody : fn.body = pcsPathT c w)
-    (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ} {row : List K}
+    (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+    {row : List K}
     {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     {x : CRes} (hx : pathWinFam c w fn x = true) : x.Holds σ := by
   have key : ∀ {x : CIdx} {n : ℕ}, winLt c w fn.body x n = true → (CRes.lt x (.num n)).Holds σ := by
@@ -180,8 +187,8 @@ theorem pathWinFam_holds (L : MemoryImage κ) (hrd : rd = L.read) (hκ : κ ≤ 
 /-! ## The owner -/
 
 /-- `e(a) < e(b)` for two values `g^ea`, `g^eb`, `ea < eb`. -/
-theorem lt_val_of {a b ea eb : ℕ} (ha : σ (.n a) = gen ^ ea) (hb : σ (.n b) = gen ^ eb) (h : ea < eb)
-    (hcap : eb < capE) : (CRes.lt (.val a) (.val b)).Holds σ := by
+theorem lt_val_of {a b ea eb : ℕ} (ha : σ (.n a) = gen ^ ea) (hb : σ (.n b) = gen ^ eb)
+    (h : ea < eb) (hcap : eb < capE) : (CRes.lt (.val a) (.val b)).Holds σ := by
   refine ⟨ea, eb, ?_, ?_, h⟩
   · simp only [idxC, valW_baseC, vw, ha, Value.gen_pow_eq_ofK]
     exact rep_of (lt_trans h hcap)
@@ -203,7 +210,8 @@ theorem ownerLt_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w : ℕ} (hw4 : w
       omega
     unfold pcsPathA at hB
     rw [ite_eq_right h2, ite_eq_right h3] at hB
-    obtain ⟨n, o, rest, hn, hxi, hon, hown, -, -, -⟩ := owner_chain hκ hrd hw4 hd (ppMerge_parts hB).2.2.1
+    obtain ⟨n, o, rest, hn, hxi, hon, hown, -, -, -⟩ :=
+        owner_chain hκ hrd hw4 hd (ppMerge_parts hB).2.2.1
     refine lt_val_of hown (by rw [hb']; exact hxi) hon ?_
     unfold capE
     omega
@@ -217,10 +225,11 @@ theorem ownerLt_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w : ℕ} (hw4 : w
   | .under _ _, h => simp [ownerLt] at h
   | .subP _ _, h => simp [ownerLt] at h
 
-/-- **`ownerFam`'s residual holds** at a valuation at which `pcs_path`'s block holds, on a memory of at most `2^32`
-words. -/
-theorem ownerFam_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
-    (hB : BlockOkC C rd σ (pcsPathA c w)) {x : CRes} (hx : ownerFam c x = true) : x.Holds σ := by
+/-- **`ownerFam`'s residual holds** at a valuation at which `pcs_path`'s block holds, on a memory of
+at most `2^32` words. -/
+theorem ownerFam_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w : ℕ} (hw4 : w ≤ 4)
+    (hc : c < 3 + 6 * w) (hB : BlockOkC C rd σ (pcsPathA c w)) {x : CRes}
+    (hx : ownerFam c x = true) : x.Holds σ := by
   cases x with
   | under g r => exact fun _ ↦ ownerLt_holds hκ hrd hw4 hc hB hx
   | lt a b => exact ownerLt_holds hκ hrd hw4 hc hB hx
@@ -241,11 +250,15 @@ theorem lt_num_val_of {k v e : ℕ} (hv : σ (.n v) = gen ^ e) (h : k < e) (hcap
 /-- A part's arm is past the arms of fewer levels. -/
 theorem partLevels_ge : ∀ a < 62, 2 ^ partLevels a - 2 ≤ a := by decide
 
-/-- The selector's exponent is past the arms of fewer levels than the parting bit, where a merge's block holds. -/
-theorem partLt_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
-    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+/-- The selector's exponent is past the arms of fewer levels than the parting bit, where a merge's
+block holds. -/
+theorem partLt_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4)
+    (hc : c < 3 + 6 * w)
+    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked}
+    {folds : List E} {q : ℕ}
     {row : List K} {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     {r : CRes} (h : partLt c w r = true) : r.Holds σ := by
   match r, h with
@@ -261,7 +274,8 @@ theorem partLt_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 :
     unfold pcsPathA at hB
     rw [ite_eq_right h2, ite_eq_right h3] at hB
     obtain ⟨o, hT⟩ := ppMerge_ties hκ hrd hw4 hd hcd8 hB hpre
-    obtain ⟨a, ha, hsel, hlv, -⟩ := ppPart_arm hd hb0 (ppMerge_parts hB).2.2.2.2 hT.wins hT.upper hT.bit
+    obtain ⟨a, ha, hsel, hlv, -⟩ :=
+        ppPart_arm hd hb0 (ppMerge_parts hB).2.2.2.2 hT.wins hT.upper hT.bit
     have hge := partLevels_ge a ha
     rw [hlv] at hge
     have hpow : 2 ^ 2 ≤ 2 ^ ppB (c - 3) := Nat.pow_le_pow_right (by decide) hb2
@@ -279,12 +293,15 @@ theorem partLt_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 :
   | .under _ _, h => simp [partLt] at h
   | .subP _ _, h => simp [partLt] at h
 
-/-- **`partFam`'s residual holds** at a valuation at which `pcs_path`'s block holds, from what the path starts from
-(`PathPre`). -/
-theorem partFam_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
-    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+/-- **`partFam`'s residual holds** at a valuation at which `pcs_path`'s block holds, from what the
+path starts from (`PathPre`). -/
+theorem partFam_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4)
+    (hc : c < 3 + 6 * w)
+    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked}
+    {folds : List E} {q : ℕ}
     {row : List K} {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     {x : CRes} (hx : partFam c w x = true) : x.Holds σ := by
   cases x with
@@ -295,12 +312,15 @@ theorem partFam_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 
   | subR q' r => exact partLt_holds hκ hrd hw4 hc hcd8 hB hpre hx
   | subP c' cs => exact partLt_holds hκ hrd hw4 hc hcd8 hB hpre hx
 
-/-- **A merge's divisor is nonzero**, at a parting bit `b` neither the lowest nor the top one of its window: `upper`,
-a power of `g`, squared `b + 1` times. -/
-theorem divisor_ne_zero (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
-    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+/-- **A merge's divisor is nonzero**, at a parting bit `b` neither the lowest nor the top one of its
+window: `upper`, a power of `g`, squared `b + 1` times. -/
+theorem divisor_ne_zero (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4)
+    (hc : c < 3 + 6 * w)
+    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked}
+    {folds : List E} {q : ℕ}
     {row : List K} {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     (hc3 : 3 ≤ c) (hb0 : ppB (c - 3) ≠ 0) (htop : ppB (c - 3) + 1 ≠ qw) :
     σ (.n (ppMergeX (c - 3) w + ppB (c - 3))) ≠ 0 := by
@@ -321,7 +341,9 @@ theorem divisor_ne_zero (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw
   simp only [blockOkC_append] at hsel
   obtain ⟨⟨hsq0, hsq⟩, -⟩ := hsel
   have q0 : σ (.n (ppMergeX (c - 3) w)) = σ (.n (ppUpper (c - 3))) * σ (.n (ppUpper (c - 3))) :=
-    hsq0.atom (a := .mul (.n (ppMergeX (c - 3) w)) (.n (ppUpper (c - 3))) (.n (ppUpper (c - 3)))) (by simp)
+    hsq0.atom
+        (a := .mul (.n (ppMergeX (c - 3) w)) (.n (ppUpper (c - 3)))
+          (.n (ppUpper (c - 3)))) (by simp)
   have key : ∀ t ≤ ppB (c - 3), σ (.n (ppMergeX (c - 3) w + t)) ≠ 0 := by
     intro t
     induction t with
@@ -339,13 +361,17 @@ theorem divisor_ne_zero (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw
       exact mul_ne_zero (ih (by omega)) (ih (by omega))
   exact key _ (le_refl _)
 
-/-- **`pcs_path`'s family's residual holds** at a valuation at which its block holds, from what the path starts from
-(`PathPre`), on a memory of at most `2^32` words below a cap of depth at most `8`. -/
-theorem pathFam_holds (L : MemoryImage κ) (hrd : rd = L.read) (hκ : κ ≤ 32) {c w cd : ℕ} (hw4 : w ≤ 4)
+/-- **`pcs_path`'s family's residual holds** at a valuation at which its block holds, from what the
+path starts from (`PathPre`), on a memory of at most `2^32` words below a cap of depth at most `8`.
+-/
+theorem pathFam_holds (L : MemoryImage κ) (hrd : rd = L.read) (hκ : κ ≤ 32)
+    {c w cd : ℕ} (hw4 : w ≤ 4)
     (hc : c < 3 + 6 * w) (hcd8 : cd ≤ 8) {fn : Fn} (hbody : fn.body = pcsPathT c w)
-    (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ} {row : List K}
+    (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+    {row : List K}
     {wins fold : E}
-    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+        j ws folds q row wins
       fold)
     {x : CRes} (hx : pathFam c w fn x = true) : x.Holds σ := by
   unfold pathFam at hx

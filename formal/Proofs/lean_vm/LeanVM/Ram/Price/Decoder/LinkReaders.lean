@@ -475,7 +475,8 @@ theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution gue
     {c : ℕ} (hc : c < gLogR (replayDict t) dlFallback
       (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) :
     KidFit (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
-      (frR (replayDict t) (fn_idx% verify_sub) (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
+      (frR (replayDict t) (fn_idx% verify_sub)
+          (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
   obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_empty tagLanes)
     (fresh_empty tagEntries) Fast.discreteLog_discreteLogSpec hD hv hc
   exact ⟨h1, h2, h3⟩

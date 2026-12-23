@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.RowData
 
-  The rows family's data: for each function that reads the shape record, the kind of rows it can be at and its
-  listed count values.
+  The rows family's data: for each function that reads the shape record, the kind of rows it can be
+  at and its listed count values.
 -/
 
 module
@@ -22,8 +22,9 @@ import LeanVM.Guest.Data.ValNames.pcs_open
 # The functions of the rows family
 
 A listed value is a value number of the function with the code of the row's field its exponent is
-(`RowDefs.lean`'s `rowFields`). `rows` is what the Python mirror reads (`fn/pcs_shape.py`'s `row_fam`). The loads
-and products say how each listed value comes from the record, for `RowFns.lean`'s proofs.
+(`RowDefs.lean`'s `rowFields`). `rows` is what the Python mirror reads (`fn/pcs_shape.py`'s
+`row_fam`). The loads and products say how each listed value comes from the record, for
+`RowFns.lean`'s proofs.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
@@ -32,8 +33,9 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- A level's values loaded from its cells `ls`: the queries, the squeezes less two, the fold grind, the pair, the
-windows less one, the variables left from `PCS_MU_MIN`, the cap's depth from `PCS_CAP_MIN`. -/
+/-- A level's values loaded from its cells `ls`: the queries, the squeezes less two, the fold grind,
+the pair, the windows less one, the variables left from `PCS_MU_MIN`, the cap's depth from
+`PCS_CAP_MIN`. -/
 def levelLoads : List (ℕ × ℕ) :=
   [(valf% «pcs_level» "n_g", 0), (valf% «pcs_level» "stored", 3), (valf% «pcs_level» "grind_g", 5),
     (valf% «pcs_level» "pair", 6), (valf% «pcs_level» "wsel", 7), (valf% «pcs_level» "musel", 9),
@@ -52,7 +54,8 @@ def finalLoads : List (ℕ × ℕ) :=
     (val% «pcs_final» "pair", 6), (val% «pcs_final» "wsel", 7), (val% «pcs_final» "r0~3", 11)]
 
 /-- The final level's squeezes, `stored · g^2`. -/
-def finalProds : List (ℕ × ℕ × ℕ × ℕ) := [(val% «pcs_final» "fs0@4~2", 4, val% «pcs_final» "stored", 2)]
+def finalProds : List (ℕ × ℕ × ℕ × ℕ) :=
+    [(val% «pcs_final» "fs0@4~2", 4, val% «pcs_final» "stored", 2)]
 
 /-- The final level's listed values, with its parameter `yrsel`. -/
 def finalVals : List (ℕ × ℕ) :=
@@ -68,7 +71,8 @@ def openLoads : List (ℕ × ℕ) :=
   [(val% «pcs_open» "s21#0", 13), (val% «pcs_open» "claim~20", 15), (val% «pcs_open» "rest", 16)]
 
 /-- `pcs_open`'s last level, `shape[SH_MID] · g`. -/
-def openProds : List (ℕ × ℕ × ℕ × ℕ) := [(val% «pcs_open» "final[0]", 14, val% «pcs_open» "s21#0", 1)]
+def openProds : List (ℕ × ℕ × ℕ × ℕ) :=
+    [(val% «pcs_open» "final[0]", 14, val% «pcs_open» "s21#0", 1)]
 
 /-- `pcs_open`'s listed values, with its parameter `nsel`. -/
 def openVals : List (ℕ × ℕ) :=

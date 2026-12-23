@@ -24,24 +24,27 @@ import Mathlib.Tactic.Ring
 /-!
 # `pcs_queries`' loop: the folds it writes
 
-An iteration at `xi = g^i` of `N` (`pqLoopT`) needs at entry the cells of the records before its path's (`ChainCells`),
-the windows' cells of the level's queries (`QWin`) and the cells behind those records' pointers (`ChainPtr`), and
-guarantees at return the folds of the queries marked `g^k`, `i ≤ k < N` (`oqTop 1`). Given that such a query with
-`k < i + 1` is the iteration's own (`hR`, from the level's marks, no two of them one):
+An iteration at `xi = g^i` of `N` (`pqLoopT`) needs at entry the cells of the records before its
+path's (`ChainCells`), the windows' cells of the level's queries (`QWin`) and the cells behind those
+records' pointers (`ChainPtr`), and guarantees at return the folds of the queries marked `g^k`,
+`i ≤ k < N` (`oqTop 1`). Given that such a query with `k < i + 1` is the iteration's own (`hR`, from
+the level's marks, no two of them one):
 
-* the cells behind the pointers of the iteration's record (`RecPtr`) are written before its path: the windows pointer
-  is its query's, a query below the level's count (`oqSlot_sound`), so its cells are in the own entry set; the leaf
-  pointer is the node its leaf's call returns, whose three cells that call's static contract guarantees (`hleaf`);
+* the cells behind the pointers of the iteration's record (`RecPtr`) are written before its path:
+  the windows pointer is its query's, a query below the level's count (`oqSlot_sound`), so its cells
+  are in the own entry set; the leaf pointer is the node its leaf's call returns, whose three cells
+  that call's static contract guarantees (`hleaf`);
 * `call`: the dispatched `pcs_path` needs the loop's own entry set and those cells;
-* `tail`: the next iteration's records are those before this one's, and this one's: its cells `pcs_path`'s return
-  set, the cells behind its pointers as at the call;
-* `ret`: the iteration's own fold is written by the load of its query's record; a later one is in the tail call's
-  return set, the call taken.
+* `tail`: the next iteration's records are those before this one's, and this one's: its cells
+  `pcs_path`'s return set, the cells behind its pointers as at the call;
+* `ret`: the iteration's own fold is written by the load of its query's record; a later one is in
+  the tail call's return set, the call taken.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.Value LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
 
@@ -50,8 +53,8 @@ public section
 variable {σ : Val}
 
 /-- **A loop's path**: its flat block, then its next call, taken or not, and its `ret []`. -/
-theorem pqLoop_walk {A : List Stmt} (hA : FlatC A) {c : V} {name : FnId} {args : List V} {es : List Ev}
-    {vs : List V} (h : walk σ (A ⧺ [.callIf c name args, .ret []]) = .ret es vs) :
+theorem pqLoop_walk {A : List Stmt} (hA : FlatC A) {c : V} {name : FnId} {args : List V}
+    {es : List Ev} {vs : List V} (h : walk σ (A ⧺ [.callIf c name args, .ret []]) = .ret es vs) :
     ∃ esA, walk σ A = .fall esA ∧ es = esA ++ slEvs σ (.callIf c name args) ∧ vs = [] := by
   obtain ⟨esA, esB, h1, h2, rfl⟩ := walk_flatC_ret hA h
   have hB : walk σ ([.callIf c name args] ++ [.ret []]) =
@@ -74,8 +77,8 @@ private theorem call_ev_mem {g : FnId} {args rets : List V} : ∀ {ss : List Stm
       exact List.mem_append_left _ (by rw [← h1]; exact List.mem_singleton_self _)
     · exact List.mem_append_right _ (call_ev_mem h2 ha)
 
-/-- An iteration's statements before its path's dispatch: the record before, the slot, the leaf, the record's
-writes. -/
+/-- An iteration's statements before its path's dispatch: the record before, the slot, the leaf, the
+record's writes. -/
 def pqLoopPre (base w : ℕ) : List Stmt :=
   [.atom (.mul (.n pqT) pqXi pqXi), .atom (.mul (.n (pqT + 1)) (.n pqT) (.n pqT)),
     .atom (.mul (.n (pqT + 2)) (.n (pqT + 1)) (.n (pqT + 1))),
@@ -86,7 +89,8 @@ def pqLoopPre (base w : ℕ) : List Stmt :=
 
 /-- An iteration's block: its statements before its path's dispatch, the dispatch, the guard. -/
 theorem pqLoopA_split (base w : ℕ) : pqLoopA base w =
-    pqLoopPre base w ++ ([.dispatch pqTie (pqPathNames w) pqPathArgs [pqTied]] ++ pqGuardA (pqW + 9)) := by
+    pqLoopPre base w ++
+    ([.dispatch pqTie (pqPathNames w) pqPathArgs [pqTied]] ++ pqGuardA (pqW + 9)) := by
   simp only [pqLoopA, pqLoopPre, List.append_assoc]
 
 /-- No dispatch before an iteration's path's. -/
@@ -101,7 +105,8 @@ theorem pqLoopPre_dispatch {base w : ℕ} {x : V} {fs : List FnId} {args rets : 
   · exact flat_no_dispatch (flat_of_atoms (pqRecordA_atoms _)) h
 
 /-- **An iteration's calls**: its leaf's. -/
-theorem pqLoopA_call {base w : ℕ} {g : FnId} {args rets : List V} (h : Stmt.call g args rets ∈ pqLoopA base w) :
+theorem pqLoopA_call {base w : ℕ} {g : FnId} {args rets : List V}
+    (h : Stmt.call g args rets ∈ pqLoopA base w) :
     g = pqLeafName base := by
   unfold pqLoopA at h
   simp only [List.mem_append] at h
@@ -129,10 +134,11 @@ theorem pqLoopA_dispatch {base w : ℕ} {x : V} {fs : List FnId} {args rets : Li
     exact ⟨h.2.1, h.2.2.1, h.2.2.2⟩
   · exact absurd h (flat_no_dispatch (flat_of_atoms (pqGuardA_atoms _)))
 
-/-- **The loop's obligations**, at a frame of iteration `i < N` of a level of `n` queries, `bound = g^n`: for core data
-whose body is the template, whose contract is `pqLoopSem w`, its paths' `pcsPathSem w`, its leaf without one, the
-leaf's static contract guaranteeing the three cells of the node it returns (`hleaf`); given that at `xi = g^i` a query
-marked `g^k`, `i ≤ k`, has `i + 1 ≤ k` or is the iteration's own (`hR`). -/
+/-- **The loop's obligations**, at a frame of iteration `i < N` of a level of `n` queries,
+`bound = g^n`: for core data whose body is the template, whose contract is `pqLoopSem w`, its paths'
+`pcsPathSem w`, its leaf without one, the leaf's static contract guaranteeing the three cells of the
+node it returns (`hleaf`); given that at `xi = g^i` a query marked `g^k`, `i ≤ k`, has `i + 1 ≤ k`
+or is the iteration's own (`hR`). -/
 theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) (hκ : κ ≤ 32)
     {base w : ℕ} {Cf : CFun} {σ : Val}
     (hbody : Cf.fn.body = pqLoopT base w Cf.fn.id) (hpar : Cf.fn.params = pqLoopParams)
@@ -143,28 +149,35 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
-    {n : ℕ} (hn : n < 2 ^ 32) (hn1 : 1 ≤ n) (hN : σ pqBound = gen ^ n) (hnl : σ pqNLast = gen ^ (n - 1))
+    {n : ℕ} (hn : n < 2 ^ 32) (hn1 : 1 ≤ n) (hN : σ pqBound = gen ^ n)
+    (hnl : σ pqNLast = gen ^ (n - 1))
     (hR : ∀ i, σ pqXi = gen ^ i → ∀ j < n, ∀ k, i ≤ k →
       LoadHolds rd (σ pqQueries) (qMark + j) (gen ^ k) →
       i + 1 ≤ k ∨ σ pqQuery = σ pqQueries * gen ^ j) :
     SemF Cf rd σ := by
-  have hb : Cf.fn.body = pqLoopA base w ⧺ [.callIf (.n (pqW + 11)) Cf.fn.id (pqNextArgs (pqW + 9)), .ret []] := hbody
+  have hb : Cf.fn.body = pqLoopA base w ⧺
+      [.callIf (.n (pqW + 11)) Cf.fn.id (pqNextArgs (pqW + 9)), .ret []] := hbody
   have hFC := pqLoopA_flatC base w
-  have hps : Cf.fn.params.map σ = [σ pqXi, σ pqBound, σ pqLinks, σ pqQueries, σ pqNLast, σ pqEqw, σ pqTabs,
+  have hps :
+      Cf.fn.params.map σ = [σ pqXi, σ pqBound, σ pqLinks, σ pqQueries, σ pqNLast, σ pqEqw, σ pqTabs,
       σ pqCap, σ pqFlags] := by rw [hpar]; rfl
   -- the block's statements hold
   obtain ⟨es0, vs0, hw0⟩ := hpath
   obtain ⟨esA0, hA0, hes0, -⟩ := pqLoop_walk hFC (hb ▸ hw0)
   have hA : BlockOkC (fun _ _ _ ↦ True) rd σ (pqLoopA base w) :=
-    blockOkC_of_walk hFC hA0 (fun e he ↦ hholds _ _ hw0 e (by rw [hes0]; exact List.mem_append_left _ he))
+    blockOkC_of_walk hFC hA0
+        (fun e he ↦ hholds _ _ hw0 e (by rw [hes0]; exact List.mem_append_left _ he))
       fun _ _ _ ↦ trivial
-  obtain ⟨hguard, hnext⟩ := pqGuard_hc (rd := rd) hpar hps hA (g := pqW + 9) fun a h ↦ pqLoopA_mem_guard h
+  obtain ⟨hguard, hnext⟩ :=
+      pqGuard_hc (rd := rd) hpar hps hA (g := pqW + 9) fun a h ↦ pqLoopA_mem_guard h
   -- the path's record is a path's further in `links`
   have m0 : σ (.n pqT) = σ pqXi * σ pqXi := hA.atom (a := .mul _ _ _) (by unfold pqLoopA; simp)
-  have m1 : σ (.n (pqT + 1)) = σ (.n pqT) * σ (.n pqT) := hA.atom (a := .mul _ _ _) (by unfold pqLoopA; simp)
+  have m1 : σ (.n (pqT + 1)) = σ (.n pqT) * σ (.n pqT) :=
+      hA.atom (a := .mul _ _ _) (by unfold pqLoopA; simp)
   have m2 : σ (.n (pqT + 2)) = σ (.n (pqT + 1)) * σ (.n (pqT + 1)) :=
     hA.atom (a := .mul _ _ _) (by unfold pqLoopA; simp)
-  have m3 : σ pqPrev = σ pqLinks * σ (.n (pqT + 2)) := hA.atom (a := .mul _ _ _) (by unfold pqLoopA; simp)
+  have m3 : σ pqPrev = σ pqLinks * σ (.n (pqT + 2)) :=
+      hA.atom (a := .mul _ _ _) (by unfold pqLoopA; simp)
   have c6 : σ (.n (pqW + 6)) = word (2 ^ pcsRec) 0 :=
     hA.atom (a := .const _ _) (pqLoopA_mem_record (by simp [pqRecordA]))
   have m7 : σ pqRec = σ pqPrev * σ (.n (pqW + 6)) :=
@@ -176,13 +189,16 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     unfold pqLoopA; simp
   have hleafS : Stmt.call (pqLeafName base) [pqEqw, pqQuery] [pqLeaf] ∈ pqLoopPre base w := by
     unfold pqLoopPre; simp
-  -- the record's pointers: its query's windows pointer, a query below the count, and its leaf's node
-  obtain ⟨s, hs, hq, -⟩ := oqSlot_sound (L := L) hκ hrd hn1 hn (queries := pqQueries) (nLast := pqNLast)
+  -- the record's pointers: its query's windows pointer, a query below the count, and its leaf's
+  -- node
+  obtain ⟨s, hs, hq, -⟩ :=
+      oqSlot_sound (L := L) hκ hrd hn1 hn (queries := pqQueries) (nLast := pqNLast)
     (mark := pqXi) (k := pqSlot) (fun a ha ↦ hA.atom (pqLoopA_mem_slot ha)) hnl
   have lw : LoadHolds rd (σ pqQuery) qWins (σ (.n pqW)) :=
     hA.atom (a := .load (.n pqW) pqQuery qWins) (pqLoopA_mem_record (by simp [pqRecordA]))
   have sw : LoadHolds rd (σ pqPrev) (pcsRec + recWins) (σ (.n pqW)) :=
-    hA.atom (a := .load (.n pqW) pqPrev (pcsRec + recWins)) (pqLoopA_mem_record (by simp [pqRecordA]))
+    hA.atom (a := .load (.n pqW) pqPrev (pcsRec + recWins))
+        (pqLoopA_mem_record (by simp [pqRecordA]))
   have sl : LoadHolds rd (σ pqPrev) (pcsRec + recLeaf) (σ pqLeaf) :=
     hA.atom (a := .load pqLeaf pqPrev (pcsRec + recLeaf)) (pqLoopA_mem_record (by simp [pqRecordA]))
   have hrp : σ pqRec = σ pqPrev * gen ^ pcsRec := by rw [m7, c6, word_two_pow (by decide)]
@@ -205,7 +221,8 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
       ChainPtr w rd ((Cf.fn.params.map σ).getD 2 0) ((Cf.fn.params.map σ).getD 0 0) y
     rw [hps]
     exact h⟩
-  -- the cells behind the record's pointers, after the leaf's call: the own entry set's, or the leaf's node's
+  -- the cells behind the record's pointers, after the leaf's call: the own entry set's, or the
+  -- leaf's node's
   have hptr : ∀ {pre : List Ev}, Ev.call (pqLeafName base) [pqEqw, pqQuery] [pqLeaf] ∈ pre → ∀ y,
       RecPtr w rd (σ pqRec) y →
         WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y := by
@@ -216,7 +233,8 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     · obtain rfl := loadHolds_unique hp hrl
       have e : (σ pqLeaf).limb 0 * addressOfIndex i =
           (⟨[(2, 1)], i⟩ : CCell).addrW (slotW (([pqEqw, pqQuery] ++ [pqLeaf]).map σ)) := by
-        show (σ pqLeaf).limb 0 * addressOfIndex i = (σ pqLeaf ^ 1 * 1 * ofK (addressOfIndex i)).limb 0
+        show (σ pqLeaf).limb 0 * addressOfIndex i =
+            (σ pqLeaf ^ 1 * 1 * ofK (addressOfIndex i)).limb 0
         rw [pow_one, mul_one, B1.limb0_mul_ofK]
       rw [e]
       exact .inl (WrittenS.of_callC hle (hleaf i hi))
@@ -226,8 +244,10 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     rw [hsp _ h, Option.some.injEq] at hsm
     exact absurd (congrArg SemC.np hsm) (by simp [pcsPathSem, pqLoopSem])
   -- a call event of the block is the leaf's or a path's
-  have hcall : ∀ {esA f args rets}, walk σ (pqLoopA base w) = .fall esA → Ev.call f args rets ∈ esA →
-      f = pqLeafName base ∨ f ∈ pqPathNames w ∧ args = pqPathArgs ∧ rets = [pqTied] := fun {esA f args rets} hA' he ↦ by
+  have hcall :
+      ∀ {esA f args rets}, walk σ (pqLoopA base w) = .fall esA → Ev.call f args rets ∈ esA →
+      f = pqLeafName base ∨ f ∈ pqPathNames w ∧ args = pqPathArgs ∧ rets = [pqTied] :=
+          fun {esA f args rets} hA' he ↦ by
     rcases call_mem_walk hFC hA' he with h | ⟨x, fs, h, hf⟩
     · exact .inl (pqLoopA_call h)
     · obtain ⟨rfl, rfl, rfl⟩ := pqLoopA_dispatch h
@@ -247,7 +267,8 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     rfl
   · -- a path's entry set is the loop's
     obtain ⟨esA, hA', hes, -⟩ := pqLoop_walk hFC (hb ▸ hwk)
-    have he : Ev.call f args rets ∈ esA ++ slEvs σ (.callIf (.n (pqW + 11)) Cf.fn.id (pqNextArgs (pqW + 9))) := by
+    have he : Ev.call f args rets ∈ esA ++
+        slEvs σ (.callIf (.n (pqW + 11)) Cf.fn.id (pqNextArgs (pqW + 9))) := by
       rw [← hes]; simp
     rcases List.mem_append.mp he with he | he
     · rcases hcall hA' he with rfl | ⟨hf, rfl, rfl⟩
@@ -305,7 +326,8 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     · rcases chainPtr_succ h with h | h
       · exact .inr (.inl (hown (.inr (.inr h))))
       · rw [← hrec] at h
-        have hle := hpre _ (call_ev_mem hA' (by rw [pqLoopA_split]; exact List.mem_append_left _ hleafS))
+        have hle :=
+            hpre _ (call_ev_mem hA' (by rw [pqLoopA_split]; exact List.mem_append_left _ hleafS))
         rcases hptr hle y h with h | h
         · exact .inl h
         · exact .inr (.inl h)
@@ -314,14 +336,16 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
     subst hS
     obtain ⟨esA, hA', rfl, rfl⟩ := pqLoop_walk hFC (hb ▸ hwk)
     obtain ⟨m, i, N, hm, hi, hN, e4, e0, e1, j, hj, k, hik, hkN, hmk, rfl⟩ := hy
-    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e4 e0 e1 hmk ⊢
+    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ,
+        List.getD_cons_zero] at e4 e0 e1 hmk ⊢
     obtain rfl : m = n - 1 := exp_inj hm (by omega) (e4.symm.trans hnl)
     rw [show n - 1 + 1 = n by omega] at hj
     rw [one_mul] at hik hkN
     rcases hR i e0 j hj k hik hmk with hlt | hown
     · -- a later query: the next iteration's, its call taken
       have hne : σ (.n (pqW + 11)) ≠ 0 := by
-        rw [show pqW + 11 = pqW + 9 + 2 from rfl, hguard, e0, e1, ← pow_succ, ne_eq, e_add_eq_zero_iff]
+        rw [show pqW + 11 = pqW + 9 + 2 from rfl, hguard, e0, e1, ← pow_succ, ne_eq,
+            e_add_eq_zero_iff]
         intro h
         have := exp_inj (by omega) hN h
         omega
@@ -329,7 +353,8 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
         List.mem_append_right _ (callIf_mem hne), hsm, ?_⟩))
       show oqTop 1 rd ((pqNextArgs (pqW + 9) ++ []).map σ) _
       rw [List.append_nil, hnext]
-      refine ⟨n - 1, i + 1, N, hm, by omega, hN, hnl, by rw [e0, pow_succ]; rfl, e1, j, by omega, k, ?_, ?_, hmk, rfl⟩
+      refine ⟨n - 1, i + 1, N, hm, by omega, hN, hnl, by rw [e0, pow_succ]; rfl, e1, j, by omega, k,
+          ?_, ?_, hmk, rfl⟩
       · rw [one_mul]; exact hlt
       · rw [one_mul]; exact hkN
     · -- the own query: the load of its record's fold

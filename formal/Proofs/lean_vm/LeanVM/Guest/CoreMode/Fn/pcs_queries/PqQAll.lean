@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQAll
 
-  A leanPCS level at every honest instance of `pcs_queries`, of its loop and of `pcs_path`: the statement the
-  functions' own soundness rests on.
+  A leanPCS level at every honest instance of `pcs_queries`, of its loop and of `pcs_path`: the
+  statement the functions' own soundness rests on.
 -/
 
 module

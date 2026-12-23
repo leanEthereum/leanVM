@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_absorb.Data
 
-  `pcs_absorb`'s own routing data (`CoreMode/FnReg.lean`): the exponent bound of its number of pairs `pairs_g`, which
-  its range check gives.
+  `pcs_absorb`'s own routing data (`CoreMode/FnReg.lean`): the exponent bound of its number of pairs
+  `pairs_g`, which its range check gives.
 -/
 
 module

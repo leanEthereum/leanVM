@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.RowSound
 
-  A residual accepted at the exponents of a valuation's listed values holds there (`evalRes_sound`), so a residual of
-  a rows family holds where the listed values are at one of its rows (`rowFam_sound`).
+  A residual accepted at the exponents of a valuation's listed values holds there (`evalRes_sound`),
+  so a residual of a rows family holds where the listed values are at one of its rows
+  (`rowFam_sound`).
 -/
 
 module
@@ -19,7 +20,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 public section
 
 /-- **The listed values are the powers of `g` that `env` says**: value `p.1`'s word is `g^p.2`. -/
-@[expose] def EnvOk (w : ℕ → E) (env : List (ℕ × ℕ)) : Prop := ∀ p ∈ env, w p.1 = ofK (addressOfIndex p.2)
+@[expose] def EnvOk (w : ℕ → E) (env : List (ℕ × ℕ)) :
+    Prop := ∀ p ∈ env, w p.1 = ofK (addressOfIndex p.2)
 
 variable {w : ℕ → E} {env : List (ℕ × ℕ)}
 
@@ -62,7 +64,8 @@ theorem splitB_ok (h : EnvOk w env) : ∀ l : List (ℕ × ℕ),
         simp only [hg]
         rfl
       rw [e1]
-      show w b ^ e * prodW w l = prodW w (splitB env l).2 * ofK (addressOfIndex (x * e + (splitB env l).1))
+      show w b ^ e * prodW w l = prodW w (splitB env l).2 *
+          ofK (addressOfIndex (x * e + (splitB env l).1))
       rw [ih, envGet_ok h hg, gpow_pow, gpow_add]
       ring
     | none =>
@@ -70,7 +73,8 @@ theorem splitB_ok (h : EnvOk w env) : ∀ l : List (ℕ × ℕ),
         rw [splitB]
         simp only [hg]
       rw [e1]
-      show w b ^ e * prodW w l = w b ^ e * prodW w (splitB env l).2 * ofK (addressOfIndex (splitB env l).1)
+      show w b ^ e * prodW w l = w b ^ e * prodW w (splitB env l).2 *
+          ofK (addressOfIndex (splitB env l).1)
       rw [ih]
       ring
 
@@ -111,7 +115,8 @@ theorem rep_expI (h : EnvOk w env) {i : CIdx} {y : ℕ} (hi : expI env i = some 
 theorem stepOf_ok (h : EnvOk w env) {c b : CCell} {S j : ℕ} (hs : stepOf env c b S = some j) :
     c.valW w = b.valW w * ofK (addressOfIndex (S * j)) := by
   unfold stepOf at hs
-  cases hc : (basesEqK (restC env c) (restC env b) && Nat.ble (expC env b) (expC env c) && Nat.blt 0 S &&
+  cases hc :
+      (basesEqK (restC env c) (restC env b) && Nat.ble (expC env b) (expC env c) && Nat.blt 0 S &&
       Nat.beq (Nat.mod (Nat.sub (expC env c) (expC env b)) S) 0) with
   | false => rw [hc, Bool.cond_false] at hs; cases hs
   | true =>
@@ -128,7 +133,8 @@ theorem stepOf_ok (h : EnvOk w env) {c b : CCell} {S j : ℕ} (hs : stepOf env c
     rw [valW_split h c, valW_split h b, hb', mul_assoc, ← gpow_add]
     exact congrArg (fun t ↦ prodW w (restC env b) * ofK (addressOfIndex t)) e
 
-theorem ltB_ok (h : EnvOk w env) {a b : CIdx} (hl : ltB env a b = true) : LtF w (idxC a) (idxC b) := by
+theorem ltB_ok (h : EnvOk w env) {a b : CIdx} (hl : ltB env a b = true) :
+    LtF w (idxC a) (idxC b) := by
   unfold ltB at hl
   split at hl
   · rename_i x y ha hb
@@ -169,18 +175,21 @@ theorem subRB_ok (h : EnvOk w env) {q r : CRun} (hs : subRB env q r = true) :
     rw [rep_expI h hqh (lt_capE h4)] at e2
     obtain rfl := Option.some.inj e1
     obtain rfl := Option.some.inj e2
-    refine ⟨rl, rh, j + t, rep_expI h hrl (lt_capE h5), rep_expI h hrh (lt_capE h6), by omega, by omega, ?_⟩
+    refine ⟨rl, rh, j + t, rep_expI h hrl (lt_capE h5),
+        rep_expI h hrh (lt_capE h6), by omega, by omega, ?_⟩
     rw [stepOf_ok h ht, hst', mul_assoc, ← gpow_add, ← Nat.mul_add, Nat.add_comm t j]
   · cases hs
 
-theorem eqB_ok (h : EnvOk w env) {c c' : CCell} (hs : eqB env c c' = true) : c.addrW w = c'.addrW w := by
+theorem eqB_ok (h : EnvOk w env) {c c' : CCell} (hs : eqB env c c' = true) :
+    c.addrW w = c'.addrW w := by
   unfold eqB at hs
   rw [Bool.and_eq_true] at hs
   rw [CCell.addrW, CCell.addrW, valW_split h c, valW_split h c', basesEqK_iff.mp hs.1,
     Nat.eq_of_beq_eq_true hs.2]
 
 /-- A branch condition that fails at `env` does not hold. -/
-theorem condNo_ok {σ : Val} (h : EnvOk (vw σ) env) {c : CCond} (hc : condNo env c = true) : ¬ c.Holds σ := by
+theorem condNo_ok {σ : Val} (h : EnvOk (vw σ) env) {c : CCond} (hc : condNo env c = true) :
+    ¬ c.Holds σ := by
   cases c with
   | arm x j =>
     simp only [condNo] at hc
@@ -202,8 +211,10 @@ theorem condNo_ok {σ : Val} (h : EnvOk (vw σ) env) {c : CCond} (hc : condNo en
   | zero c => cases hc
   | nonzero c => cases hc
 
-/-- **A residual accepted at `env` holds** at a valuation whose listed values are `env`'s powers of `g`. -/
-theorem evalRes_sound {σ : Val} (h : EnvOk (vw σ) env) : ∀ r : CRes, evalRes env r = true → r.Holds σ
+/-- **A residual accepted at `env` holds** at a valuation whose listed values are `env`'s powers of
+`g`. -/
+theorem evalRes_sound {σ : Val} (h : EnvOk (vw σ) env) :
+    ∀ r : CRes, evalRes env r = true → r.Holds σ
   | .lt a b, hr => ltB_ok h hr
   | .nz _, hr => by cases hr
   | .sub c r, hr => subB_ok h hr
@@ -218,7 +229,8 @@ theorem evalRes_sound {σ : Val} (h : EnvOk (vw σ) env) : ∀ r : CRes, evalRes
     obtain ⟨c', hc', he⟩ := List.any_eq_true.mp hr
     exact ⟨c', hc', eqB_ok h he⟩
 
-/-- **A residual of a rows family holds** at a valuation whose listed values are at one of the family's rows. -/
+/-- **A residual of a rows family holds** at a valuation whose listed values are at one of the
+family's rows. -/
 theorem rowFam_sound {kind : ℕ} {vals : List (ℕ × ℕ)} {fn : Fn} {r : CRes} {σ : Val}
     (h : ∃ p ∈ rowsOf kind, ∀ vc ∈ vals, σ (.n vc.1) = ofK (addressOfIndex (field p.1 p.2 vc.2)))
     (hr : rowFam kind vals fn r = true) : r.Holds σ := by

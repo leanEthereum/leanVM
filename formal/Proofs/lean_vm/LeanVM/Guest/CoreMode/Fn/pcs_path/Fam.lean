@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_path.Fam
 
-  `pcs_path`'s own residual family (`CoreMode/FnReg.lean`): a window read through a record's windows pointer, a merged
-  path's hinted owner before the path, and the arm of its part's dispatch (`pathFam`).
+  `pcs_path`'s own residual family (`CoreMode/FnReg.lean`): a window read through a record's windows
+  pointer, a merged path's hinted owner before the path, and the arm of its part's dispatch
+  (`pathFam`).
 -/
 
 module
@@ -17,7 +18,8 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family**: `pathFam` at each specialisation, at its tie and its window count. -/
-noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := rows.map fun p ↦ (p.1, pathFam p.2.1 p.2.2)
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) :=
+    rows.map fun p ↦ (p.1, pathFam p.2.1 p.2.2)
 
 end
 

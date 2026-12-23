@@ -64,10 +64,12 @@ theorem dvCellSyms_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
   rw [dvCellSymsR.c0.price_eq]
   bound_by [hfw]
   have := fr_le (h L) (fn_idx% da_verify_blob_loop0) [x, a3, b1] [] (w := 3) rfl (by omega)
-  have := fr_le (h L) (fn_idx% da_verify_cell) [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 7)]
+  have := fr_le (h L) (fn_idx% da_verify_cell)
+      [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 7)]
     [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 8),
       fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 9),
-      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 10)] (w := 4) rfl (by omega)
+      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 10)] (w := 4)
+          rfl (by omega)
   have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1086 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.daWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.daWords k ≤ 176 := fun k hk ↦
@@ -112,10 +114,13 @@ theorem dvBlobRow_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsS
     siteAt_le hT.daWords hk
   have hrow : ∀ b1 x, dvRowR.c0.price T d L sc (a.getD 3 0) b1 x 128 ≤ 128 * 392000 + 76 :=
     fun b1 x ↦ dvRowR_le h hT L hsc hl _ b1 x 128 (by omega)
-  have := fr_le (h L) (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [] (w := 4) rfl (by omega)
+  have := fr_le (h L) (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [] (w := 4)
+      rfl (by omega)
   have := fr_le (h L) (fn_idx% da_verify_blob) [a.getD 3 0]
-    [fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 4),
-      fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 5)]
+    [fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [])
+        (siteAt T.daWords 4),
+      fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [])
+          (siteAt T.daWords 5)]
     (w := 3) rfl (by omega)
   rw [dvBlobRowR.c0.price_eq]
   bound_by [hfr, hs, hrow]
@@ -193,7 +198,8 @@ theorem dvWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
     simp only [hl, length_dvSymCells] at *
     link_norm
     omega
-  have hmap := map_le (fun x ↦ List.map Guest.B1.Da.symbolOf x) (fun x ↦ dvWitRC.lam0.price x + capture 0)
+  have hmap :=
+      map_le (fun x ↦ List.map Guest.B1.Da.symbolOf x) (fun x ↦ dvWitRC.lam0.price x + capture 0)
     (c := 10500000) _ hrows
   rw [dvWitRC.price_eq]
   bound_by [Sharp.rangeLoop_le]
@@ -279,11 +285,13 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     rw [Nat.succ_mul]
     omega
 
-@[simp] theorem length_rawXmssR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) : ∀ n x, (rawXmssR T d L la n x).length = n
+@[simp] theorem length_rawXmssR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) :
+    ∀ n x, (rawXmssR T d L la n x).length = n
   | 0, _ => rfl
   | n + 1, _ => congrArg (· + 1) (length_rawXmssR T L la n _)
 
-@[simp] theorem length_rawSphincsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) : ∀ n x, (rawSphincsR T d L la n x).length = n
+@[simp] theorem length_rawSphincsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) :
+    ∀ n x, (rawSphincsR T d L la n x).length = n
   | 0, _ => rfl
   | n + 1, _ => congrArg (· + 1) (length_rawSphincsR T L la n _)
 
@@ -306,9 +314,14 @@ theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
   have := tabsR_le h hT L
   have := gLogR_le (h L) (mw T d L (val% «main» "meta[10]"))
   have := gLogR_lt d dl₀ (mw T d L (val% «main» "meta[10]"))
-  have := fr_le (h L) (fn_idx% da_verify) [tabsR T d L] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")] (w := 4) rfl
+  have := fr_le (h L) (fn_idx% da_verify) [tabsR T d L]
+      [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"),
+        mw T d L (val% «main» "z")] (w := 4) rfl
     (by omega)
-  have := dvWit_le h hT L (frR d (fn_idx% da_verify) [tabsR T d L] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
+  have := dvWit_le h hT L
+      (frR d (fn_idx% da_verify) [tabsR T d L]
+        [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"),
+          mw T d L (val% «main» "z")])
   have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
   have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L (val% «main» "meta[10]")))
     (b := 1) (by omega) (by omega) (by decide)
@@ -440,7 +453,8 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have : (mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
       val% «main» "lx_table"]).length = 4 := by simp [mwList, length_fwList]
   have : (mwList T d L [val% «main» "meta[5]", val% «main» "lean_sphincs_slots_g",
-      val% «main» "sp_cover", val% «main» "meta[2]", val% «main» "lean_sphincs_table"]).length = 5 := by
+      val% «main» "sp_cover", val% «main» "meta[2]",
+          val% «main» "lean_sphincs_table"]).length = 5 := by
     simp [mwList, length_fwList]
   have := mwList_le (h L) hT.main [(val% «main» "meta[9]"), (val% «main» "child_pi"),
     (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt")]

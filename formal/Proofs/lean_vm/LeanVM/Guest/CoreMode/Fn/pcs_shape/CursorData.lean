@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorData
 
-  The cursor family's data: for each level function of a leanPCS opening, the kind of rows it can be at, its listed
-  count values and its cursor values.
+  The cursor family's data: for each level function of a leanPCS opening, the kind of rows it can be
+  at, its listed count values and its cursor values.
 -/
 
 module
@@ -19,9 +19,10 @@ import LeanVM.Guest.Data.ValNames.pcs_final
 /-!
 # The functions of the cursor family
 
-A cursor value is a value number of the function with the code of its offset at the row (`CursorDefs.lean`'s
-`curField`): `0` the cursor the function loads from its record, `1` the one its fold rounds return, `2` the one the
-final polynomial's message returns. `curVals` is what the Python mirror reads (`fn/pcs_shape.py`'s `cur_fam`).
+A cursor value is a value number of the function with the code of its offset at the row
+(`CursorDefs.lean`'s `curField`): `0` the cursor the function loads from its record, `1` the one its
+fold rounds return, `2` the one the final polynomial's message returns. `curVals` is what the Python
+mirror reads (`fn/pcs_shape.py`'s `cur_fam`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
@@ -36,16 +37,17 @@ def levelCurs : List (ℕ × ℕ) :=
 
 /-- The final level's cursor values: also the one the final polynomial's message returns. -/
 def finalCurs : List (ℕ × ℕ) :=
-  [(val% «pcs_final» "cursor@1", 0), (val% «pcs_final» "cursor@2", 1), (val% «pcs_final» "cursor@3", 2)]
+  [(val% «pcs_final» "cursor@1", 0), (val% «pcs_final» "cursor@2", 1),
+      (val% «pcs_final» "cursor@3", 2)]
 
-/-- **The functions of the cursor family**, each with its cursor values. Its kind of rows and its listed counts
-are the rows family's (`RowData.lean`'s `rows`). -/
+/-- **The functions of the cursor family**, each with its cursor values. Its kind of rows and its
+listed counts are the rows family's (`RowData.lean`'s `rows`). -/
 def curVals : List (FnId × List (ℕ × ℕ)) :=
   [(fn_idx% «pcs_level__L1_L6», levelCurs), (fn_idx% «pcs_level__L0_L5», levelCurs),
     (fn_idx% «pcs_final», finalCurs)]
 
-/-- **The cursor families**, a function each: the residuals that hold at every row of its kind, the stream's word
-the value `v`. -/
+/-- **The cursor families**, a function each: the residuals that hold at every row of its kind, the
+stream's word the value `v`. -/
 noncomputable def curFams : List (FnId × (Fn → ℕ → CRes → Bool)) :=
   curVals.map fun e ↦ (e.1, fun fn v r ↦ match rows.lookup e.1 with
     | some kv => curFam v kv.1 kv.2 e.2 fn r

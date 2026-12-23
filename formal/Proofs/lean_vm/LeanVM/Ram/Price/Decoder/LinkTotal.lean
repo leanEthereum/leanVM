@@ -129,8 +129,9 @@ end LeanVM.Ram.Price.Dec
 
 The decoder's input (the program, then the execution, `Ram/Lang/Flat/Read.lean`'s
 `readDecoderInput`) read off an honest encoding in place: the memory `913` a number
-(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number and `25000` a `KECCAK` instruction
-of the program (`readDecoderInputC_le`, the program's read `readProgram_price`).
+(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number
+and `25000` a `KECCAK` instruction of the program (`readDecoderInputC_le`, the program's read
+`readProgram_price`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -193,7 +194,8 @@ theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : �
   have hlt : i < A.size := by omega
   have hlt2 : i + 1 + (CostMachine.encode m).length < A.size := by omega
   have hg := get_at (l := []) (show At A (i + 1 + (CostMachine.encode m).length) [st] by
-    rw [show i + 1 + (CostMachine.encode m).length = i + ((CostMachine.encode m).length + 1) by omega]
+    rw [show i + 1 + (CostMachine.encode m).length = i +
+        ((CostMachine.encode m).length + 1) by omega]
     exact h2)
   rw [readExecution.c0.price_eq]
   simp only [hlt, ↓reduceIte, h0, readMemory_at h1, hlt2, hg]
@@ -256,7 +258,8 @@ def decConst : ℕ :=
 /-- **The decoder's price** on a valid execution of the guest, its obligations holding. -/
 theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    LeanVM.Ram.End.decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
+    LeanVM.Ram.End.decoderPrice
+    (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       1100 * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
         600 * (CostMachine.encode (End.decode t.memory)).length + 217700 * t.stepCount +
         (698 + readersWord) * 2 ^ t.logMemorySize + decConst := by

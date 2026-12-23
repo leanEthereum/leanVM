@@ -542,7 +542,8 @@ theorem pathWitnessR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT :
   have hpm : ppPlace c w * pcsPathReads ≤ (45 + c) * 20 := Nat.mul_le_mul hpp hpr
   have hI0 : ppI w (c - 3) ≤ w - 1 := Nat.sub_le _ _
   have hW1 : w * pathWinM cW ≤ 4 * pathWinM cW := Nat.mul_le_mul_right _ hw
-  have hW2 : (ppI w (c - 3) + 1) * pathWinM cW ≤ 4 * pathWinM cW := Nat.mul_le_mul_right _ (by omega)
+  have hW2 : (ppI w (c - 3) + 1) * pathWinM cW ≤ 4 * pathWinM cW :=
+      Nat.mul_le_mul_right _ (by omega)
   rw [Nat.add_one_mul] at hW2
   have e1 := ppPlace_price_le hc hw
   have e2 := siteWords_le' h fo hT.pcsPathWords (k := ppPlace c w * pcsPathReads)

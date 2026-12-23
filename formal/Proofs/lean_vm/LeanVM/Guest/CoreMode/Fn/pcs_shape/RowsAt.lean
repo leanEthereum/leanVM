@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.RowsAt
 
-  At an honest instance of a function that reads the shape record, its listed count values are at one row of the
-  tables, so the rows family's residuals hold there.
+  At an honest instance of a function that reads the shape record, its listed count values are at
+  one row of the tables, so the rows family's residuals hold there.
 -/
 
 module
@@ -17,11 +17,11 @@ import LeanVM.Guest.Value.Bits
 /-!
 # The rows at an honest instance
 
-* `level_rows`: a function handed a level's cells `ls` (`LevelAt`), whose listed values are loaded from those cells
-  at their codes' offsets (`loadsB`) or are products of such (`prodsB`): at an honest instance they are `g` to the
-  fields of the level's row.
-* `own_of_rows`: where the listed values of a function are at a row of its kind at every honest instance, its rows
-  family holds there (`EndExec.OwnOk`, by `rowFam_sound`).
+* `level_rows`: a function handed a level's cells `ls` (`LevelAt`), whose listed values are loaded
+  from those cells at their codes' offsets (`loadsB`) or are products of such (`prodsB`): at an
+  honest instance they are `g` to the fields of the level's row.
+* `own_of_rows`: where the listed values of a function are at a row of its kind at every honest
+  instance, its rows family holds there (`EndExec.OwnOk`, by `rowFam_sound`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -36,20 +36,22 @@ public section
 variable {r : Ref}
 
 /-- **The top-level atoms of an honest instance's function hold** on the reference memory. -/
-theorem inst_atoms (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId}
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := by
+theorem inst_atoms (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {fn : Fn} (hf : coreProgram.find? f = some fn) :
+    ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := by
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   obtain ⟨fn', hf', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   exact atoms_hold hw hh
 
-/-- **The listed values of a function handed a level's cells are at the level's row**: those loaded from the cells
-at their codes' offsets, and the products of such. -/
-theorem level_rows (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId}
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) {ls n l kind : ℕ} (hq : LevelAt r.img.read (σ (.n ls)) n l)
-    (hrow : l ∈ levelsAt kind n) {codes loads : List (ℕ × ℕ)} {prods : List (ℕ × ℕ × ℕ × ℕ)}
+/-- **The listed values of a function handed a level's cells are at the level's row**: those loaded
+from the cells at their codes' offsets, and the products of such. -/
+theorem level_rows (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {fn : Fn} (hf : coreProgram.find? f = some fn) {ls n l kind : ℕ}
+    (hq : LevelAt r.img.read (σ (.n ls)) n l) (hrow : l ∈ levelsAt kind n)
+    {codes loads : List (ℕ × ℕ)} {prods : List (ℕ × ℕ × ℕ × ℕ)}
     (hcodes : codes = lsCodes ∨ (codes = lsCodes ++ muCodes ∧ l + 1 < levelCount n))
     (hl : loadsB (Res.topAtoms fn.body) (.n ls) codes loads = true)
     (hp : prodsB (Res.topAtoms fn.body) kind loads prods = true) :
@@ -74,7 +76,8 @@ theorem level_rows (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   · obtain ⟨q, hq', rfl⟩ := List.mem_map.mp h
     exact e2 q hq'
 
-/-- **A function's rows family holds at its honest instances**, its listed values at a row of its kind there. -/
+/-- **A function's rows family holds at its honest instances**, its listed values at a row of its
+kind there. -/
 theorem own_of_rows {f : FnId} {kind : ℕ} {vals : List (ℕ × ℕ)}
     (h : ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node f σ bufs kids → ∃ p ∈ rowsOf kind, ∀ vc ∈ vals,

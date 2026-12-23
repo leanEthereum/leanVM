@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorOpen
 
-  `pcs_open` hints its whole stream before it enters a function that reads it, and no level enters one.
+  `pcs_open` hints its whole stream before it enters a function that reads it, and no level enters
+  one.
 -/
 
 module
@@ -18,11 +19,12 @@ import LeanVM.Guest.Data.Source
 /-!
 # The stream written before its readers
 
-The level functions of a leanPCS opening and the levels' loop need the stream's run written at their entry (their
-linked stream). What their callers owe:
+The level functions of a leanPCS opening and the levels' loop need the stream's run written at their
+entry (their linked stream). What their callers owe:
 
-* `open_hint_pre`: on a returning path of `pcs_open`, the events before a call of a linked function hold the hint
-  of the run `stream[0, PCS_STREAM_CAP)` (`hintFirstB`, decided on the body by the kernel);
+* `open_hint_pre`: on a returning path of `pcs_open`, the events before a call of a linked function
+  hold the hint of the run `stream[0, PCS_STREAM_CAP)` (`hintFirstB`, decided on the body by the
+  kernel);
 * `open_hint_writes`: that hint writes the cell `stream · g^j`, `j < PCS_STREAM_CAP`;
 * `level_callees`: a level function and the final level call no linked function.
 -/
@@ -34,21 +36,25 @@ open LeanVM.Guest.B1.Pcs
 
 @[expose] public section
 
-/-- The functions whose contract has the stream's run: the levels' loop, the levels and the final level. -/
+/-- The functions whose contract has the stream's run: the levels' loop, the levels and the final
+level. -/
 def linkedFns : List FnId :=
-  [fn_idx% «pcs_open_loop0», fn_idx% «pcs_level__L1_L6», fn_idx% «pcs_level__L0_L5», fn_idx% «pcs_final»]
+  [fn_idx% «pcs_open_loop0», fn_idx% «pcs_level__L1_L6», fn_idx% «pcs_level__L0_L5»,
+      fn_idx% «pcs_final»]
 
 end
 
 public section
 
 /-- `pcs_open` hints its stream before any call of a linked function. -/
-theorem open_hint : hintFirstB linkedFns.contains openStream pcsStreamCap (fn% «pcs_open»).body = true := by
+theorem open_hint :
+    hintFirstB linkedFns.contains openStream pcsStreamCap (fn% «pcs_open»).body = true := by
   decide +kernel
 
 /-- **The events of `pcs_open` before a call of a linked function hold the stream's hint.** -/
 theorem open_hint_pre {σ : Val} {pre es : List Ev} {vs : List V} {f : FnId} {args rets : List V}
-    (hw : walk σ (fn% «pcs_open»).body = .ret (pre ++ Ev.call f args rets :: es) vs) (hf : f ∈ linkedFns) :
+    (hw : walk σ (fn% «pcs_open»).body = .ret (pre ++ Ev.call f args rets :: es) vs)
+    (hf : f ∈ linkedFns) :
     ∃ S, Ev.atom (.hint (.witness S (.heap openStream 0 pcsStreamCap))) ∈ pre := by
   obtain ⟨S, es1, es2, he, hc⟩ := hintFirst_sound open_hint hw
   refine ⟨S, mem_front_of_split he (fun hm ↦ ?_) (fun h ↦ by cases h)⟩

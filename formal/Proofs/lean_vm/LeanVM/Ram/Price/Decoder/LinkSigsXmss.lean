@@ -129,7 +129,8 @@ theorem powSqN_le : ∀ (k n a : ℕ), k ≤ 64 → n < 2 ^ k → a ^ 2 ^ k < 2 
   | k + 1, n, a, hk, hn, ha => by
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
     have hpk : 0 < 2 ^ k := Nat.two_pow_pos k
-    have hsq : (a * a) ^ 2 ^ k = a ^ 2 ^ (k + 1) := by rw [← pow_two, ← pow_mul, pow_succ, mul_comm 2]
+    have hsq : (a * a) ^ 2 ^ k = a ^ 2 ^ (k + 1) := by
+      rw [← pow_two, ← pow_mul, pow_succ, mul_comm 2]
     have ha64 : a < 2 ^ 64 := by
       rcases Nat.eq_zero_or_pos a with rfl | hpos
       · omega
@@ -191,8 +192,8 @@ theorem logGTList_lt (d : Dict) {b : ℕ} (hb : 0 < b) (l : List E) (i : ℕ) :
 
 /-- **A frame word of leanXMSS's owner table** (`xwR`, a site's cell and a frame's word, inlined
 where it is read): the cell's lookup and the word. -/
-theorem xw_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
-    {j : ℕ} (hj : j < 2 ^ 14) :
+theorem xw_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {j : ℕ} (hj : j < 2 ^ 14) :
     siteAt.c0.price T.xmssFrame j + fwRC.price d L fo (siteAt T.xmssFrame j) ≤ cW + 1176 := by
   have e1 := siteAt_le hT (k := j) (by omega)
   have e2 := fwR_le h fo (siteAt_lt14 hT j)
@@ -214,8 +215,8 @@ theorem xNameIdx_le {x : Guest.B1.Sig.XName}
     split_ifs <;> omega
 
 /-- **A grid's name's word** (`xnR`): its entry, the site's cell, the frame's word. -/
-theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
-    {x : Guest.B1.Sig.XName}
+theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {x : Guest.B1.Sig.XName}
     (hx : (∃ k, x = .st k ∧ k < 2 ^ 32) ∨ ∃ j, x = .edge j ∧ j < 2 ^ 32) :
     xnR.c0.price T d L fo x ≤ cW + 1720 := by
   have e0 := xNameIdx_le hx
@@ -533,8 +534,10 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
     fun tl ↦ bytesOnto_le 16 _ tl (by omega) (by norm_num)
   have hb4 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 4 (kToNat x) tl ≤ 1300 :=
     fun x tl ↦ bytesOnto_kToNat_le 4 x (by norm_num) tl
-  have hbe : ∀ (x : K) (tl : List UInt8), Auto.LeanVM.Ram.Decoder.beOnto.c0.price 4 (kToNat x) tl ≤ 1300 :=
-    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) (by norm_num)
+  have hbe :
+      ∀ (x : K) (tl : List UInt8), Auto.LeanVM.Ram.Decoder.beOnto.c0.price 4 (kToNat x) tl ≤ 1300 :=
+    fun x tl ↦
+        beOnto_le 4 _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) (by norm_num)
   have hch : ∀ tl, xChainsOnto.c0.price T d L fo (xDigestR T d L fo) 80 0 tl ≤
       80 * (4 * cW + 36500) + 100 := fun tl ↦
     xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)

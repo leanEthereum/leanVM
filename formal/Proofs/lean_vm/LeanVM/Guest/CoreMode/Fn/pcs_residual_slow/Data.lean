@@ -1,7 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_residual_slow.Data
 
-  `pcs_residual_slow`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its query counts `batches_g`, `rest_g`, which `pcs_glued` range checks and it passes to `level_residual_slow` (`CoreMode.carryExpB`).
+  `pcs_residual_slow`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its query
+  counts `batches_g`, `rest_g`, which `pcs_glued` range checks and it passes to
+  `level_residual_slow` (`CoreMode.carryExpB`).
 -/
 
 module
@@ -42,7 +44,8 @@ def fns : List FnId :=
     fn_idx% «pcs_residual_slow__L8_L4»,
     fn_idx% «pcs_residual_slow__L9_L5»]
 
-/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its caller pins so (`pcs_glued`, by its range checks). -/
+/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site
+passing a value its caller pins so (`pcs_glued`, by its range checks). -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% pcs_residual_slow "batches_g", 0, 268435456)) ++
     ((fns).map fun k ↦ (k, param% pcs_residual_slow "rest_g", 0, 268435456))

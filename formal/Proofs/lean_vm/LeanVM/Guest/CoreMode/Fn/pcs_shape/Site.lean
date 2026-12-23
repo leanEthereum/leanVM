@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
 
-  What a body's atoms say of an argument at a call site: a product of a base, a counter's power and constants, a word
-  loaded from a record; and the callee a top-level dispatch enters.
+  What a body's atoms say of an argument at a call site: a product of a base, a counter's power and
+  constants, a word loaded from a record; and the callee a top-level dispatch enters.
 -/
 
 module
@@ -16,15 +16,17 @@ import LeanVM.Guest.B1.Common.Basic
 /-!
 # Arguments at a call site, read off the caller's atoms
 
-The facts carried down the honest tree to the functions under `pcs_open` (`ShapeQ.lean`) pass through arguments that
-are products: a level's cells are `levels · xl^PCS_LS`, a pointer times a loop counter's power. Each is read off the
-caller's top-level atoms, which every returning path runs (`atoms_hold`), by a check the kernel decides on the body:
+The facts carried down the honest tree to the functions under `pcs_open` (`ShapeQ.lean`) pass
+through arguments that are products: a level's cells are `levels · xl^PCS_LS`, a pointer times a
+loop counter's power. Each is read off the caller's top-level atoms, which every returning path runs
+(`atoms_hold`), by a check the kernel decides on the body:
 
-* `prodIs atoms x base ctr e k`: the factors of `x` through the `MUL`s are `base` once, `ctr` `e` times and
-  constants `g^j`, `j < 64`, whose exponents sum to `k` (`prodIs_sound`: `x = base · ctr^e · g^k`);
+* `prodIs atoms x base ctr e k`: the factors of `x` through the `MUL`s are `base` once, `ctr` `e`
+  times and constants `g^j`, `j < 64`, whose exponents sum to `k` (`prodIs_sound`:
+  `x = base · ctr^e · g^k`);
 * `loadIs atoms d p off`: `d` is loaded through `p` at `off` (`loadIs_sound`);
-* `scanDisp p body`: a top-level dispatch satisfying `p` before any statement that may return, whose entered callee
-  is the one at its selector's exponent (`scanDisp_sound`);
+* `scanDisp p body`: a top-level dispatch satisfying `p` before any statement that may return, whose
+  entered callee is the one at its selector's exponent (`scanDisp_sound`);
 * `kid_args`: at a call entered, the callee's parameter words are the argument words.
 -/
 
@@ -41,8 +43,8 @@ open LeanVM.Protocol.Verifier (gen)
 def constPow (atoms : List Atom) (f : V) : Option ℕ :=
   (List.range 64).find? fun j ↦ atoms.any (B1.Digest.isConstAt f (Nat.pow 2 j) 0)
 
-/-- The factors tallied: how many are `base`, how many `ctr`, and the sum of the constants' exponents; `none` when a
-factor is none of them. -/
+/-- The factors tallied: how many are `base`, how many `ctr`, and the sum of the constants'
+exponents; `none` when a factor is none of them. -/
 def tally (atoms : List Atom) (base ctr : V) : List V → Option (ℕ × ℕ × ℕ)
   | [] => some (0, 0, 0)
   | f :: fs => (tally atoms base ctr fs).bind fun t ↦
@@ -75,8 +77,8 @@ def constIs (atoms : List Atom) (x : V) (j : ℕ) : Bool :=
 
 /-! ## A top-level dispatch -/
 
-/-- **A top-level dispatch satisfying `p`** (selector, callees, arguments, returns), every statement before it free
-of `ret`. -/
+/-- **A top-level dispatch satisfying `p`** (selector, callees, arguments, returns), every statement
+before it free of `ret`. -/
 def scanDisp (p : V → List FnId → List V → List V → Bool) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with | .dispatch x fs args rets => p x fs args rets | _ => false) ||
@@ -131,8 +133,9 @@ theorem tally_sound {atoms : List Atom} {base ctr : V} (hat : ∀ a ∈ atoms, a
         ring
 
 /-- **A product read off the atoms**: `x = base · ctr^e · g^k`. -/
-theorem prodIs_sound {atoms : List Atom} {x base ctr : V} {e k : ℕ} (h : prodIs atoms x base ctr e k = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = σ base * σ ctr ^ e * gen ^ k := by
+theorem prodIs_sound {atoms : List Atom} {x base ctr : V} {e k : ℕ}
+    (h : prodIs atoms x base ctr e k = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    σ x = σ base * σ ctr ^ e * gen ^ k := by
   rw [B1.Digest.mono_sound hat 40 x, tally_sound hat (of_decide_eq_true h), pow_one]
 
 /-- **A word loaded through a pointer**, read off the atoms. -/
@@ -162,8 +165,9 @@ theorem prodLoadIs_sound {atoms : List Atom} {x base p : V} {off e k : ℕ}
     exact ⟨σ m, hat _ ha, prodIs_sound h2 hat⟩
   | _ => cases hp
 
-theorem loadMulIs_sound {atoms : List Atom} {x p : V} {off k : ℕ} (h : loadMulIs atoms x p off k = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) : ∃ w, LoadHolds rd (σ p) off w ∧ σ x = w * gen ^ k := by
+theorem loadMulIs_sound {atoms : List Atom} {x p : V} {off k : ℕ}
+    (h : loadMulIs atoms x p off k = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    ∃ w, LoadHolds rd (σ p) off w ∧ σ x = w * gen ^ k := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
   cases a with
   | load m p' off' =>
@@ -214,18 +218,19 @@ theorem scanDisp_sound {p : V → List FnId → List V → List V → Bool} :
         obtain ⟨es1, es2, h1, -, rfl⟩ := Res.walk_cons_noRet (s := .dispatch x fs args rets) rfl hw
         rw [walk1] at h1
         obtain ⟨i, hi, hx, rfl⟩ := pick_fall fs 0 h1
-        exact ⟨x, fs, args, rets, h, i, hi, by rw [hx, Nat.zero_add], List.mem_append_left _ List.mem_cons_self⟩
+        exact ⟨x, fs, args, rets, h, i, hi, by rw [hx, Nat.zero_add],
+            List.mem_append_left _ List.mem_cons_self⟩
       | _ => simp at h
     · obtain ⟨es1, es2, -, h2, rfl⟩ := Res.walk_cons_noRet hn hw
       obtain ⟨x, fs, args, rets, hp, j, hj, hx, he⟩ := scanDisp_sound h h2
       exact ⟨x, fs, args, rets, hp, j, hj, hx, List.mem_append_right _ he⟩
 
-/-- **A callee's parameter words at a call site whose arguments the body's sites fix**: every call of `g` in the
-body passes `as`. -/
-theorem kid_args {fnI : Fn} {σI : Val} {es : List Ev} {vs : List V} (hw : walk σI fnI.body = .ret es vs) {c : Call}
-    (hc : c ∈ calls es) {g : FnId} {as : List V}
-    (hsite : Res.sitesB (fun f args _ ↦ f != g || args == as) fnI.body = true) {J : Inst} {bufs : List ℕ}
-    {kids : List Tree} (hJt : J.t = .node g σ bufs kids) (hname : J.t.name = c.f)
+/-- **A callee's parameter words at a call site whose arguments the body's sites fix**: every call
+of `g` in the body passes `as`. -/
+theorem kid_args {fnI : Fn} {σI : Val} {es : List Ev} {vs : List V}
+    (hw : walk σI fnI.body = .ret es vs) {c : Call} (hc : c ∈ calls es) {g : FnId} {as : List V}
+    (hsite : Res.sitesB (fun f args _ ↦ f != g || args == as) fnI.body = true) {J : Inst}
+    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids) (hname : J.t.name = c.f)
     (hval : c.taken = true → J.t.Valid coreProgram rd (c.args.map σI) (c.rets.map σI))
     (hph : c.taken = false → ∃ g σ', J.t = .phantom g σ') :
     ∃ fn, coreProgram.find? g = some fn ∧ fn.params.map σ = as.map σI := by
@@ -236,7 +241,8 @@ theorem kid_args {fnI : Fn} {σI : Val} {es : List Ev} {vs : List V} (hw : walk 
   exact ⟨fn, hfn, by rw [hpar, hs]⟩
 
 /-- A parameter's word, from the parameters' words. -/
-theorem param_word {ps : List V} {l : List E} (h : ps.map σ = l) {k : ℕ} {v : V} (hv : ps[k]? = some v) :
+theorem param_word {ps : List V} {l : List E} (h : ps.map σ = l) {k : ℕ} {v : V}
+    (hv : ps[k]? = some v) :
     l[k]? = some (σ v) := by
   rw [← h, List.getElem?_map, hv]
   rfl

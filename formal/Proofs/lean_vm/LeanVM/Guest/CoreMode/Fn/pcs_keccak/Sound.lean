@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sound
 
-  `pcs_keccak`'s own routing facts, sound (`CoreMode/FnReg.lean`): its and its tails' semantic contracts' obligations
-  and its exponent fact, at the honest instances.
+  `pcs_keccak`'s own routing facts, sound (`CoreMode/FnReg.lean`): its and its tails' semantic
+  contracts' obligations and its exponent fact, at the honest instances.
 -/
 
 module
@@ -19,7 +19,8 @@ import Clean.Circuit.Explicit
 /-!
 # `pcs_keccak`'s registry entries, sound
 
-* `keccak_body`, `tails_ok`: the kernel's checks of its body (`hashBodyB`) and of its tails' (`tailBodyB`).
+* `keccak_body`, `tails_ok`: the kernel's checks of its body (`hashBodyB`) and of its tails'
+  (`tailBodyB`).
 * `sem_keccak`, `sem_tail`: its contract and its tails' in the registry.
 * `semFns_ok`: its and its tails' obligations (`hash_semAt`, `tail_semAt`).
 * `expFacts_ok`: its exponent fact (`hash_expOk`).
@@ -27,7 +28,8 @@ import Clean.Circuit.Explicit
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 open LeanVM.Guest.CoreMode.Own.pcs_keccak (hashBodyB tailBodyB hash_semAt tail_semAt hash_expOk)
 
 public section
@@ -45,23 +47,28 @@ theorem sem_keccak : FnReg.semOf fn_idx% «pcs_keccak» = some pcsKeccakSem :=
   semOf_of_mem (FnReg.sems_of_pcs_keccak _ List.mem_cons_self)
 
 /-- A tail's contract in the registry. -/
-theorem sem_tail {p : FnId × ℕ} (hp : p ∈ tails.zipIdx) : FnReg.semOf p.1 = some (keccakTailSem p.2) :=
+theorem sem_tail {p : FnId × ℕ} (hp : p ∈ tails.zipIdx) :
+    FnReg.semOf p.1 = some (keccakTailSem p.2) :=
   semOf_of_mem (FnReg.sems_of_pcs_keccak _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))
 
-/-- **Its semantic contracts' obligations hold**, its tails' with them (`hash_semAt`, `tail_semAt`). -/
+/-- **Its semantic contracts' obligations hold**, its tails' with them (`hash_semAt`, `tail_semAt`).
+-/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_cons, List.mem_map] at hc
   rcases hc with rfl | ⟨p, hp, rfl⟩
   · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
     have hfn : Cf.fn = fn% «pcs_keccak» := Option.some.inj (hfind.symm.trans (find% «pcs_keccak»))
-    exact hash_semAt hr hI hIt hfind (by rw [hfn]; exact keccak_body) (by decide) hsm sem_keccak rfl rfl
+    exact hash_semAt hr hI hIt hfind (by rw [hfn]; exact keccak_body) (by decide)
+        hsm sem_keccak rfl rfl
       (fun _ _ _ h ↦ h) (fun _ _ _ h ↦ h)
       (fun j hj ↦ ⟨_, sem_tail (p := (tails[j], j))
-        (List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hj)), rfl, rfl, fun _ _ _ h ↦ h⟩)
+        (List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hj)), rfl, rfl,
+            fun _ _ _ h ↦ h⟩)
       rfl hxpre hxpost hag hB
   · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ _
-    exact tail_semAt (tails_ok p hp) hfind hsm (sem_tail hp) rfl rfl (fun _ _ _ h ↦ h) (fun _ _ _ h ↦ h) hxpre
+    exact tail_semAt (tails_ok p hp) hfind hsm (sem_tail hp) rfl rfl (fun _ _ _ h ↦ h)
+        (fun _ _ _ h ↦ h) hxpre
       hxpost
 
 /-- **Its exponent fact holds** (`hash_expOk`). -/

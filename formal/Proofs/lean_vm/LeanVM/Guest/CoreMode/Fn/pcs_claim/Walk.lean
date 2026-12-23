@@ -14,7 +14,8 @@ public import LeanVM.Guest.Memory.StaticSound
 /-!
 # A block's path, statement by statement
 
-* `walk_body`: a block ending in `ret []` after statements that do not return falls through those statements.
+* `walk_body`: a block ending in `ret []` after statements that do not return falls through those
+  statements.
 * `walk_mem`: each statement of a block that falls through has its events among the block's.
 * `walk_calls`: a call event of a path is one a statement of the block names (`callsL`).
 * `walk_take`: the events of a prefix are those before the rest's.
@@ -104,7 +105,8 @@ private theorem pre_eq_fall {o : Out} {es0 es : List Ev} (h : o.pre es0 = .fall 
   | stuck => simp [Out.pre] at h
 
 private theorem pick_calls {x : V} {args rets : List V} {g : FnId} {a r : List V} :
-    ∀ (fs : List FnId) (j : ℕ) {es : List Ev}, pick σ x args rets j fs = .fall es → Ev.call g a r ∈ es →
+    ∀ (fs : List FnId) (j : ℕ) {es : List Ev}, pick σ x args rets j fs = .fall es →
+        Ev.call g a r ∈ es →
       g ∈ fs ∧ a = args ∧ r = rets
   | [], _, _, h, _ => by simp [pick] at h
   | f :: fs, j, es, h, he => by
@@ -117,7 +119,8 @@ private theorem pick_calls {x : V} {args rets : List V} {g : FnId} {a r : List V
     · exact (pick_calls fs (j + 1) h he).imp_left (List.mem_cons_of_mem _)
 
 mutual
-private theorem walk1_calls {g : FnId} {args rets : List V} : ∀ (s : Stmt) {es : List Ev}, walk1 σ s = .fall es →
+private theorem walk1_calls {g : FnId} {args rets : List V} :
+    ∀ (s : Stmt) {es : List Ev}, walk1 σ s = .fall es →
     Ev.call g args rets ∈ es → (g, args, rets) ∈ callsS s
   | .atom _, es, h, he => by
     simp only [walk1, Out.fall.injEq] at h
@@ -145,7 +148,8 @@ private theorem walk1_calls {g : FnId} {args rets : List V} : ∀ (s : Stmt) {es
     subst h
     by_cases hc : σ c = 0
     · simp [hc] at he
-    · simp only [hc, ↓reduceIte, List.mem_cons, reduceCtorEq, Ev.call.injEq, List.not_mem_nil, or_false,
+    · simp only [hc, ↓reduceIte, List.mem_cons, reduceCtorEq, Ev.call.injEq,
+        List.not_mem_nil, or_false,
         false_or] at he
       simp [callsS, he.1, he.2.1, he.2.2]
   | .dispatch x fs a r, es, h, he => by
@@ -156,7 +160,8 @@ private theorem walk1_calls {g : FnId} {args rets : List V} : ∀ (s : Stmt) {es
   | .ret _, _, h, _ => by simp [walk1] at h
 
 /-- **A call event of a path** names a function a statement of the block names. -/
-theorem walk_calls {g : FnId} {args rets : List V} : ∀ (ss : List Stmt) {es : List Ev}, walk σ ss = .fall es →
+theorem walk_calls {g : FnId} {args rets : List V} :
+    ∀ (ss : List Stmt) {es : List Ev}, walk σ ss = .fall es →
     Ev.call g args rets ∈ es → (g, args, rets) ∈ callsL ss
   | [], es, h, he => by
     simp only [walk, Out.fall.injEq] at h
@@ -170,8 +175,10 @@ theorem walk_calls {g : FnId} {args rets : List V} : ∀ (ss : List Stmt) {es : 
     · exact List.mem_append_left _ (walk1_calls s h1 he)
     · exact List.mem_append_right _ (walk_calls ss h2 he)
 
-private theorem walkArms_calls {g : FnId} {args rets : List V} (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ)
-    {es : List Ev}, walkArms σ x j arms = .fall es → Ev.call g args rets ∈ es → (g, args, rets) ∈ callsA arms
+private theorem walkArms_calls {g : FnId} {args rets : List V} (x : V) :
+    ∀ (arms : List (List Stmt)) (j : ℕ)
+    {es : List Ev}, walkArms σ x j arms = .fall es → Ev.call g args rets ∈ es →
+    (g, args, rets) ∈ callsA arms
   | [], _, _, h, _ => by simp [walkArms] at h
   | a :: as, j, es, h, he => by
     unfold walkArms at h

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_fold_rounds.Sound
 
-  `pcs_fold_rounds`'s own routing facts, sound (`CoreMode/FnReg.lean`): its exponent facts, carried down from its callers
-  (`EndExec.expOk_of_carry`).
+  `pcs_fold_rounds`'s own routing facts, sound (`CoreMode/FnReg.lean`): its exponent facts, carried
+  down from its callers (`EndExec.expOk_of_carry`).
 -/
 
 module

@@ -599,7 +599,8 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
     ([LeanPcs.version.toUInt8, n.toUInt8] ++ (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood))
   have r2 := reverseAux_le value.toBytes []
   have a4 := append_le (LeanPcs.elementBytes value)
-    ([LeanPcs.version.toUInt8, n.toUInt8] ++ (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood) ++
+    ([LeanPcs.version.toUInt8, n.toUInt8] ++
+        (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood) ++
       point.flatMap LeanPcs.elementBytes)
   have l1 : (root.toList.map Protocol.KeccakHash.wordBytes).flatten.length = 40 := by
     rw [← List.flatMap_def]

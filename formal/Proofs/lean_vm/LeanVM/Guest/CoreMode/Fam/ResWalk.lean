@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fam.ResWalk
 
-  The facts of `Fam/TabDefs.lean`'s hints and the walkers' monotonicity, so that a check at the generator's hints gives
-  the check it stands for.
+  The facts of `Fam/TabDefs.lean`'s hints and the walkers' monotonicity, so that a check at the
+  generator's hints gives the check it stands for.
 -/
 
 module
@@ -16,11 +16,11 @@ public import LeanVM.Guest.Memory.Family
 /-!
 # Hints and walkers
 
-A search over the events at the set bits of a number is one over the spine (`mem_pickB`, with each search's `_mono`);
-a check of the payloads under a callee's index in a table its list's `tabOk` pins is the check of the list's entries of
-that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates
-(`RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
-body (`allB`) gives the call sites' check (`allB_sites`).
+A search over the events at the set bits of a number is one over the spine (`mem_pickB`, with each
+search's `_mono`); a check of the payloads under a callee's index in a table its list's `tabOk` pins
+is the check of the list's entries of that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers
+are monotone in their predicates (`RangeOk.imp`, `allB_ctx`, with every context `allB` passes
+extending its first), and one walk of a body (`allB`) gives the call sites' check (`allB_sites`).
 -/
 
 namespace LeanVM.Guest.Res
@@ -34,7 +34,9 @@ public section
 theorem mem_pickB {α : Type} {x : α} : ∀ {l : List α} {b : ℕ}, x ∈ pickB b l → x ∈ l
   | [], _, h => by simp [pickB] at h
   | y :: l, b, h => by
-    change x ∈ (bif Nat.beq (Nat.mod b 2) 1 then y :: pickB (Nat.div b 2) l else pickB (Nat.div b 2) l) at h
+    change x ∈
+        (bif Nat.beq (Nat.mod b 2) 1 then y ::
+          pickB (Nat.div b 2) l else pickB (Nat.div b 2) l) at h
     generalize Nat.beq (Nat.mod b 2) 1 = c at h
     cases c
     · exact List.mem_cons_of_mem _ (mem_pickB (h : x ∈ pickB (Nat.div b 2) l))
@@ -42,8 +44,9 @@ theorem mem_pickB {α : Type} {x : α} : ∀ {l : List α} {b : ℕ}, x ∈ pick
       · exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (mem_pickB h)
 
-/-- **A check of a list's entries of one function, by the table**: the entries `(g, b)` of `L` pass `P b` when the
-payloads under `g` pass `Q`, the table holding each entry's payload `φ b` under its function. -/
+/-- **A check of a list's entries of one function, by the table**: the entries `(g, b)` of `L` pass
+`P b` when the payloads under `g` pass `Q`, the table holding each entry's payload `φ b` under its
+function. -/
 theorem tab_all {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {t : NTab α} {φ : β → α}
     (hc : tabIn L t φ = true) {g : FnId} {P : β → Bool} {Q : α → Bool}
     (hPQ : ∀ b, Q (φ b) = true → P b = true) (h : (t.at g).all Q = true) :
@@ -57,7 +60,8 @@ theorem tab_all {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {
     rw [hPQ c.2 (List.all_eq_true.mp h _ hm), Bool.or_true]
   · simp [hg]
 
-theorem NTree.find_allK {α : Type} {p : ℕ → α → Bool} : ∀ {t : NTree α} {k : ℕ} {v : α}, NTree.allK p t = true →
+theorem NTree.find_allK {α : Type} {p : ℕ → α → Bool} :
+    ∀ {t : NTree α} {k : ℕ} {v : α}, NTree.allK p t = true →
     t.find k = some v → p k v = true
   | .leaf, _, _, _, h => by simp at h
   | .node k' v' l r, k, v, ha, h => by
@@ -81,7 +85,8 @@ theorem tabIn_of_subset {α β : Type} [BEq α] {L L' : List (FnId × β)} {t : 
 
 /-- A payload under a function is an entry's of that function. -/
 theorem tabOk.mem {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {t : NTab α} {φ : β → α}
-    (h : tabOk L t φ = true) {g : FnId} {i : α} (hi : i ∈ t.at g) : ∃ c ∈ L, c.1 = g ∧ φ c.2 = i := by
+    (h : tabOk L t φ = true) {g : FnId} {i : α} (hi : i ∈ t.at g) :
+    ∃ c ∈ L, c.1 = g ∧ φ c.2 = i := by
   have h2 := (Bool.and_eq_true _ _ ▸ h).2
   unfold NTab.at at hi
   rw [natSeq_eq] at hi
@@ -104,7 +109,8 @@ private theorem find_ins_self {α : Type} (k : ℕ) (a : α) : ∀ (t : NTab α)
     · simp only [h1, Bool.false_eq_true, ↓reduceIte]
       by_cases h2 : Nat.blt k k0 = true
       · simp only [h2, ↓reduceIte]; simp [NTree.find_node, h1, h2, find_ins_self k a l]
-      · simp only [h2, Bool.false_eq_true, ↓reduceIte]; simp [NTree.find_node, h1, h2, find_ins_self k a r]
+      · simp only [h2, Bool.false_eq_true, ↓reduceIte];
+        simp [NTree.find_node, h1, h2, find_ins_self k a r]
 
 private theorem find_ins_ne {α : Type} (k k' : ℕ) (a : α) (hk : k' ≠ k) : ∀ (t : NTab α),
     ((NTab.ins k a t).find k').getD [] = (t.find k').getD []
@@ -130,12 +136,14 @@ private theorem find_ins_ne {α : Type} (k k' : ℕ) (a : α) (hk : k' ≠ k) : 
         · exact find_ins_ne k k' a hk r
 
 private theorem getD_find_ins {α : Type} (k k' : ℕ) (a : α) (t : NTab α) :
-    ((NTab.ins k a t).find k').getD [] = if k' = k then a :: (t.find k').getD [] else (t.find k').getD [] := by
+    ((NTab.ins k a t).find k').getD [] = if k' = k then a ::
+    (t.find k').getD [] else (t.find k').getD [] := by
   split_ifs with h
   · subst h; exact find_ins_self k' a t
   · exact find_ins_ne k k' a h t
 
-theorem mem_at_ofList {α : Type} {k : ℕ} {a : α} : ∀ {l : List (ℕ × α)}, (k, a) ∈ l → a ∈ (NTab.ofList l).at k
+theorem mem_at_ofList {α : Type} {k : ℕ} {a : α} :
+    ∀ {l : List (ℕ × α)}, (k, a) ∈ l → a ∈ (NTab.ofList l).at k
   | p :: l, h => by
     unfold NTab.at
     rw [natSeq_eq]
@@ -152,12 +160,14 @@ theorem NTab.insK_eq {α : Type} (k : ℕ) (a : α) : ∀ t : NTab α, NTab.insK
   | .leaf => rfl
   | .node k' v l r => by
     show @Bool.rec (fun _ ↦ NTab α)
-      (@Bool.rec (fun _ ↦ NTab α) (.node k' v l (NTab.insK k a r)) (.node k' v (NTab.insK k a l) r) (Nat.blt k k'))
+      (@Bool.rec (fun _ ↦ NTab α) (.node k' v l (NTab.insK k a r)) (.node k' v (NTab.insK k a l) r)
+          (Nat.blt k k'))
       (.node k' (a :: v) l r) (Nat.beq k k') = _
     rw [NTab.insK_eq k a l, NTab.insK_eq k a r, NTab.ins.eq_2]
     cases Nat.beq k k' <;> cases Nat.blt k k' <;> rfl
 
-theorem NTab.ofNamedK_eq {α β : Type} (φ : β → α) : ∀ L : List (FnId × β), NTab.ofNamedK φ L = NTab.ofNamed φ L
+theorem NTab.ofNamedK_eq {α β : Type} (φ : β → α) :
+    ∀ L : List (FnId × β), NTab.ofNamedK φ L = NTab.ofNamed φ L
   | [] => rfl
   | c :: L => by
     show NTab.insK c.1 (φ c.2) (NTab.ofNamedK φ L) = NTab.ins c.1 (φ c.2) (NTab.ofNamed φ L)
@@ -178,7 +188,8 @@ theorem any_imp {α : Type} {l l' : List α} {p p' : α → Bool} (hl : ∀ x �
   exact List.any_eq_true.mpr ⟨x, hl x hx, hp x hpx⟩
 
 /-- `List.any` over a sublist. -/
-theorem any_sub {α : Type} {l l' : List α} {p : α → Bool} (hl : ∀ x ∈ l, x ∈ l') (h : l.any p = true) :
+theorem any_sub {α : Type} {l l' : List α} {p : α → Bool} (hl : ∀ x ∈ l, x ∈ l')
+    (h : l.any p = true) :
     l'.any p = true :=
   any_imp hl (fun _ ↦ id) h
 
@@ -201,7 +212,8 @@ theorem RangeOk.imp {c c' : ℕ → Fn → Bool} {a n : ℕ} (h : ∀ j fn, c j 
   walkOk_imp h _ _ hr
 
 theorem walkOk_and {α : Type} {c c' : ℕ → α → Bool} :
-    ∀ (j : ℕ) (l : List α), walkOk c j l = true → walkOk c' j l = true → walkOk (fun j x ↦ c j x && c' j x) j l = true
+    ∀ (j : ℕ) (l : List α), walkOk c j l = true → walkOk c' j l = true →
+        walkOk (fun j x ↦ c j x && c' j x) j l = true
   | _, [], _, _ => rfl
   | j, x :: l, h, h' => by
     simp only [walkOk, Bool.and_eq_true] at h h' ⊢
@@ -240,7 +252,9 @@ theorem allS_ctx (h : ∀ c s, (∀ e ∈ ctx0, e ∈ c) → q c s = true → p 
     ∀ (s : Stmt) (ctx : List Ev), (∀ e ∈ ctx0, e ∈ ctx) → allS q s ctx = true → allS p s ctx = true
   | .atom a, ctx, hc, hs => h ctx (.atom a) hc hs
   | .ite c z n, ctx, hc, hs => by
-    replace hs : (q ctx (.ite c z n) && allB q z (ctx ++ spineE z) && allB q n (ctx ++ spineE n)) = true := hs
+    replace hs :
+        (q ctx (.ite c z n) && allB q z (ctx ++ spineE z) && allB q n
+          (ctx ++ spineE n)) = true := hs
     show (p ctx (.ite c z n) && allB p z (ctx ++ spineE z) && allB p n (ctx ++ spineE n)) = true
     simp only [Bool.and_eq_true] at hs ⊢
     have ha : ∀ l, ∀ e ∈ ctx0, e ∈ ctx ++ l := fun l e he ↦ List.mem_append_left _ (hc e he)
@@ -256,7 +270,8 @@ theorem allS_ctx (h : ∀ c s, (∀ e ∈ ctx0, e ∈ c) → q c s = true → p 
   | .ret vs, ctx, hc, hs => h ctx (.ret vs) hc hs
 
 theorem allB_ctx (h : ∀ c s, (∀ e ∈ ctx0, e ∈ c) → q c s = true → p c s = true) :
-    ∀ (ss : List Stmt) (ctx : List Ev), (∀ e ∈ ctx0, e ∈ ctx) → allB q ss ctx = true → allB p ss ctx = true
+    ∀ (ss : List Stmt) (ctx : List Ev), (∀ e ∈ ctx0, e ∈ ctx) → allB q ss ctx = true →
+        allB p ss ctx = true
   | [], _, _, _ => rfl
   | s :: ss, ctx, hc, hs => by
     replace hs : (allS q s ctx && allB q ss ctx) = true := hs
@@ -272,7 +287,8 @@ theorem allA_ctx (h : ∀ c s, (∀ e ∈ ctx0, e ∈ c) → q c s = true → p 
     replace hs : (allB q b (ctx ++ spineE b) && allA q as ctx) = true := hs
     show (allB p b (ctx ++ spineE b) && allA p as ctx) = true
     simp only [Bool.and_eq_true] at hs ⊢
-    exact ⟨allB_ctx h b _ (fun e he ↦ List.mem_append_left _ (hc e he)) hs.1, allA_ctx h as ctx hc hs.2⟩
+    exact ⟨allB_ctx h b _ (fun e he ↦ List.mem_append_left _ (hc e he)) hs.1,
+        allA_ctx h as ctx hc hs.2⟩
 end
 
 end
@@ -323,10 +339,12 @@ theorem allB_sites (h : ∀ s, q s = true → atSite p s = true) :
     exact ⟨allS_sites h s ctx hs.1, allB_sites h ss ctx hs.2⟩
 
 theorem allA_sites (h : ∀ s, q s = true → atSite p s = true) :
-    ∀ (as : List (List Stmt)) (ctx : List Ev), allA (fun _ s ↦ q s) as ctx = true → sitesA p as = true
+    ∀ (as : List (List Stmt)) (ctx : List Ev), allA (fun _ s ↦ q s) as ctx = true →
+        sitesA p as = true
   | [], _, _ => rfl
   | b :: as, ctx, hs => by
-    replace hs : (allB (fun _ s ↦ q s) b (ctx ++ spineE b) && allA (fun _ s ↦ q s) as ctx) = true := hs
+    replace hs :
+        (allB (fun _ s ↦ q s) b (ctx ++ spineE b) && allA (fun _ s ↦ q s) as ctx) = true := hs
     show (sitesB p b && sitesA p as) = true
     simp only [Bool.and_eq_true] at hs ⊢
     exact ⟨allB_sites h b _ hs.1, allA_sites h as ctx hs.2⟩

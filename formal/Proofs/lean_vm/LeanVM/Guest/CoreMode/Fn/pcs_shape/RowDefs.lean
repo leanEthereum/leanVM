@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.RowDefs
 
-  A residual on the counts of the leanPCS shape record, decided by evaluating it at every row of the guest's `PCS_*`
-  tables.
+  A residual on the counts of the leanPCS shape record, decided by evaluating it at every row of the
+  guest's `PCS_*` tables.
 -/
 
 module
@@ -15,22 +15,25 @@ import LeanVM.Guest.GuestConst
 /-!
 # Residuals decided on the rows of the shape tables
 
-The leanPCS verifier reads its counts from the shape record `pcs_shape` writes from the `PCS_*` tables, one row a
-size `n` and a level `l`. At an honest instance of a function under `pcs_open`, the count values of its frame are
-powers of `g` whose exponents are fields of one row (`Fn/pcs_shape/ShapeQ.lean`). So a residual over those values
-holds at every honest instance when it holds at every row.
+The leanPCS verifier reads its counts from the shape record `pcs_shape` writes from the `PCS_*`
+tables, one row a size `n` and a level `l`. At an honest instance of a function under `pcs_open`,
+the count values of its frame are powers of `g` whose exponents are fields of one row
+(`Fn/pcs_shape/ShapeQ.lean`). So a residual over those values holds at every honest instance when it
+holds at every row.
 
 * `rowFields n l`: the fields of row `(n, l)`, by code (the list's index), read from the tables.
-* `rowsOf kind`: the rows a function can be at, by kind: `0` a size alone (level `0`), `1` every level, `2` the
-  levels before the final one, `3` the final level, `4` level `0`, `5` the levels between the first and the final, `6` the levels after the first.
-* `evalRes env r`: a residual `r` at an assignment `env` of exponents to value numbers. An index is a number, a
-  listed value or a monomial of listed values. A cell is compared with a run's base through the listed values'
-  exponents, the other bases equal.
-* `rowFam kind vals`: the family of a function whose listed values `vals` (value number, field code) are at the rows
-  of `kind`: `r` holds at each of them. Its soundness is `Fn/pcs_shape/RowSound.lean`'s `rowFam_sound`.
+* `rowsOf kind`: the rows a function can be at, by kind: `0` a size alone (level `0`), `1` every
+  level, `2` the levels before the final one, `3` the final level, `4` level `0`, `5` the levels
+  between the first and the final, `6` the levels after the first.
+* `evalRes env r`: a residual `r` at an assignment `env` of exponents to value numbers. An index is
+  a number, a listed value or a monomial of listed values. A cell is compared with a run's base
+  through the listed values' exponents, the other bases equal.
+* `rowFam kind vals`: the family of a function whose listed values `vals` (value number, field code)
+  are at the rows of `kind`: `r` holds at each of them. Its soundness is
+  `Fn/pcs_shape/RowSound.lean`'s `rowFam_sound`.
 
-The same evaluation in Python is `scripts/core-mode/fn/pcs_shape.py`'s `row_fam`, which the rule files' `fam` hooks
-call: the solver states a residual only when it accepts it.
+The same evaluation in Python is `scripts/core-mode/fn/pcs_shape.py`'s `row_fam`, which the rule
+files' `fam` hooks call: the solver states a residual only when it accepts it.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
@@ -53,12 +56,13 @@ def rowAt (n l : ℕ) : ℕ := Nat.add (Nat.mul (sizeAt n) (guest_const% PCS_MAX
 /-- The levels of size `n`. -/
 noncomputable def levelsOf (n : ℕ) : ℕ := tab Data.arr_PCS_LEVELS (sizeAt n)
 
-/-- **The fields of row `(n, l)`**, by code: `0` the queries, `1` and `2` their quotient and remainder by
-`RES_BATCH`, `3` the squeezes less two, `4` the squeezes, `5` the fold grind, `6` the pair, `7` the windows less
-one, `8` the windows, `9` the variables left from `PCS_MU_MIN`, `10` the variables left, `11` the cap's depth from
-`PCS_CAP_MIN`, `12` the cap's leaves, `13` the levels less two, `14` the levels less one, `15` the final polynomial's
-variables less one, `16` `n - PCS_FOLD_0`, `17` `n - PCS_MIN_VARIABLES`, `18` the level, `19` the tree's depth,
-`20` the cap's depth, `21` `n`, `22` the levels, `23` the final polynomial's variables. -/
+/-- **The fields of row `(n, l)`**, by code: `0` the queries, `1` and `2` their quotient and
+remainder by `RES_BATCH`, `3` the squeezes less two, `4` the squeezes, `5` the fold grind, `6` the
+pair, `7` the windows less one, `8` the windows, `9` the variables left from `PCS_MU_MIN`, `10` the
+variables left, `11` the cap's depth from `PCS_CAP_MIN`, `12` the cap's leaves, `13` the levels less
+two, `14` the levels less one, `15` the final polynomial's variables less one, `16`
+`n - PCS_FOLD_0`, `17` `n - PCS_MIN_VARIABLES`, `18` the level, `19` the tree's depth, `20` the
+cap's depth, `21` `n`, `22` the levels, `23` the final polynomial's variables. -/
 noncomputable def rowFields (n l : ℕ) : List ℕ :=
   [tab Data.arr_PCS_Q (rowAt n l),
     Nat.div (tab Data.arr_PCS_Q (rowAt n l)) (guest_const% RES_BATCH),
@@ -90,13 +94,15 @@ noncomputable def field (n l code : ℕ) : ℕ := elemR (rowFields n l) code 0
 
 /-- The levels of size `n` a function of kind `kind` can be at. -/
 noncomputable def levelsAt (kind n : ℕ) : List ℕ :=
-  elemR [[0], List.range (levelsOf n), List.range (Nat.sub (levelsOf n) 1), [Nat.sub (levelsOf n) 1], [0],
+  elemR [[0], List.range (levelsOf n), List.range (Nat.sub (levelsOf n) 1),
+      [Nat.sub (levelsOf n) 1], [0],
     List.range' 1 (Nat.sub (levelsOf n) 2), List.range' 1 (Nat.sub (levelsOf n) 1)] kind []
 
 /-- **The rows of a kind**, over the sizes from `PCS_MIN_VARIABLES` to `PCS_MAX_VARIABLES`. -/
 noncomputable def rowsOf (kind : ℕ) : List (ℕ × ℕ) :=
   (List.range' (guest_const% PCS_MIN_VARIABLES)
-    (Nat.sub (Nat.succ (guest_const% PCS_MAX_VARIABLES)) (guest_const% PCS_MIN_VARIABLES))).flatMap fun n ↦
+    (Nat.sub (Nat.succ (guest_const% PCS_MAX_VARIABLES))
+        (guest_const% PCS_MIN_VARIABLES))).flatMap fun n ↦
       (levelsAt kind n).map fun l ↦ (n, l)
 
 /-! ## A residual at exponents -/
@@ -106,7 +112,8 @@ def envGet : List (ℕ × ℕ) → ℕ → Option ℕ
   | [], _ => none
   | p :: env, v => bif Nat.beq p.1 v then some p.2 else envGet env v
 
-/-- A monomial's bases split by `env`: the exponent of the listed bases' product, and the other bases in order. -/
+/-- A monomial's bases split by `env`: the exponent of the listed bases' product, and the other
+bases in order. -/
 def splitB (env : List (ℕ × ℕ)) : List (ℕ × ℕ) → ℕ × List (ℕ × ℕ)
   | [] => (0, [])
   | b :: l => match envGet env b.1 with
@@ -134,14 +141,16 @@ def ltB (env : List (ℕ × ℕ)) (a b : CIdx) : Bool :=
   | some x, some y => Nat.blt x y && Nat.blt y cap
   | _, _ => false
 
-/-- A branch condition that fails at `env`: an arm of a listed selector whose exponent is another. -/
+/-- A branch condition that fails at `env`: an arm of a listed selector whose exponent is another.
+-/
 def condNo (env : List (ℕ × ℕ)) : CCond → Bool
   | .arm x j => match envGet env x with
     | some e => !Nat.beq e j && Nat.blt e cap && Nat.blt j cap
     | none => false
   | _ => false
 
-/-- The `j` with `c = b · g^(S j)`: the unlisted bases equal, the listed parts' exponents `S j` apart. -/
+/-- The `j` with `c = b · g^(S j)`: the unlisted bases equal, the listed parts' exponents `S j`
+apart. -/
 def stepOf (env : List (ℕ × ℕ)) (c b : CCell) (S : ℕ) : Option ℕ :=
   bif basesEqK (restC env c) (restC env b) && Nat.ble (expC env b) (expC env c) && Nat.blt 0 S &&
       Nat.beq (Nat.mod (Nat.sub (expC env c) (expC env b)) S) 0 then
@@ -154,13 +163,15 @@ def subB (env : List (ℕ × ℕ)) (c : CCell) (r : CRun) : Bool :=
   | some j, some lo, some hi => Nat.ble lo j && Nat.blt j hi && Nat.blt hi cap
   | _, _, _ => false
 
-/-- Every cell of the first run is one of the second's: one stride, the first run's bounds shifted into the
-second's. -/
+/-- Every cell of the first run is one of the second's: one stride, the first run's bounds shifted
+into the second's. -/
 def subRB (env : List (ℕ × ℕ)) (q r : CRun) : Bool :=
   Nat.beq q.stride r.stride &&
-    match stepOf env q.base r.base r.stride, expI env q.lo, expI env q.hi, expI env r.lo, expI env r.hi with
+    match stepOf env q.base r.base r.stride, expI env q.lo, expI env q.hi, expI env r.lo,
+        expI env r.hi with
     | some t, some ql, some qh, some rl, some rh =>
-      Nat.ble rl (Nat.add ql t) && Nat.ble (Nat.add qh t) rh && Nat.blt ql cap && Nat.blt qh cap && Nat.blt rl cap &&
+      Nat.ble rl (Nat.add ql t) && Nat.ble (Nat.add qh t)
+          rh && Nat.blt ql cap && Nat.blt qh cap && Nat.blt rl cap &&
         Nat.blt rh cap
     | _, _, _, _, _ => false
 

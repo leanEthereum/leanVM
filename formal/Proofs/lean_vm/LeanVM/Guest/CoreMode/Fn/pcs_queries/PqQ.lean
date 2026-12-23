@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQ
 
-  A leanPCS level at the instances of `pcs_queries`, of its loop and of `pcs_path` (`PqQ`), carried to every honest
-  instance.
+  A leanPCS level at the instances of `pcs_queries`, of its loop and of `pcs_path` (`PqQ`), carried
+  to every honest instance.
 -/
 
 module
@@ -34,23 +34,26 @@ import LeanVM.Guest.Value.Bits
 /-!
 # A leanPCS level at its paths' instances
 
-`pqQ_all` (`pqQAll_of`, as one statement): `PqQ` at every honest instance, from the level at `pcs_queries`'
-instances (`PqPre`, owed by its callers) and the paths' callers (`PqCallers`), carried down the tree in four kinds of
-step (`pqQ_step`).
+`pqQ_all` (`pqQAll_of`, as one statement): `PqQ` at every honest instance, from the level at
+`pcs_queries`' instances (`PqPre`, owed by its callers) and the paths' callers (`PqCallers`),
+carried down the tree in four kinds of step (`pqQ_step`).
 
-* To `pcs_queries`, whatever its caller: its own level (`PqPre`), and its marks from its meaning at its own frame
-  (`pcs_queries_sound`, `pq_marks`).
-* `pcs_queries` to its loop: the call is entered, so there is a query; it passes the counter's start `1`, the links
-  with the windows pointer `0` before the first record, and `n_last = n_g / g` (`pqQ_first`).
-* The loop to itself: the tail call is entered, so there is a next query; the iteration's path left its record in the
-  links (`pqIter_rec`, `walkRecs_snoc`), the other parameters pass unchanged (`pqQ_next`).
-* The loop to `pcs_path`: the iteration's block gives `PathPre` at the dispatch's arguments (`pqIter_pre`,
-  `pqQ_path`).
+* To `pcs_queries`, whatever its caller: its own level (`PqPre`), and its marks from its meaning at
+  its own frame (`pcs_queries_sound`, `pq_marks`).
+* `pcs_queries` to its loop: the call is entered, so there is a query; it passes the counter's start
+  `1`, the links with the windows pointer `0` before the first record, and `n_last = n_g / g`
+  (`pqQ_first`).
+* The loop to itself: the tail call is entered, so there is a next query; the iteration's path left
+  its record in the links (`pqIter_rec`, `walkRecs_snoc`), the other parameters pass unchanged
+  (`pqQ_next`).
+* The loop to `pcs_path`: the iteration's block gives `PathPre` at the dispatch's arguments
+  (`pqIter_pre`, `pqQ_path`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+    LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.Value
 open LeanVM.Guest.CoreMode.Own.opening_queries (walk_flatC_ret)
@@ -59,8 +62,8 @@ open LeanPcs (Walked)
 
 @[expose] public section
 
-/-- **The leanPCS paths' callers**, as the registry lists them: a loop is entered by its specialisation of
-`pcs_queries`, a `pcs_path` by the two loops of its window count. -/
+/-- **The leanPCS paths' callers**, as the registry lists them: a loop is entered by its
+specialisation of `pcs_queries`, a `pcs_path` by the two loops of its window count. -/
 def PqCallers : Prop := ∀ base ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 →
   Res.glCallers.lookup (pqLoopName base w) = some [pqName base w] ∧
     ∀ c < 3 + 6 * w, Res.glCallers.lookup (pcsPathName c w) = some [pqLoopName 0 w, pqLoopName 1 w]
@@ -94,11 +97,13 @@ theorem pcsPath_notLoop : ∀ w, 1 ≤ w → w ≤ 4 → ∀ c < 3 + 6 * w,
 
 variable {p : FnId → List V → List V → Bool}
 
-/-- **A call of a path that returns after a flat block, a conditional call and statements that call nothing** is at
-a site of the block, or is the conditional call, entered where its guard is not `0`. -/
-theorem callIf_site {σ : Val} {A : List Stmt} (hA : FlatC A) (hsA : Res.sitesB p A = true) {b : V} {f : FnId}
-    {args : List V} {T : List Stmt} (hT : Res.sitesB (fun _ _ _ ↦ false) T = true) {es : List Ev} {vs : List V}
-    (hw : walk σ (A ++ Stmt.callIf b f args :: T) = .ret es vs) {c : Call} (hc : c ∈ calls es) :
+/-- **A call of a path that returns after a flat block, a conditional call and statements that call
+nothing** is at a site of the block, or is the conditional call, entered where its guard is not `0`.
+-/
+theorem callIf_site {σ : Val} {A : List Stmt} (hA : FlatC A) (hsA : Res.sitesB p A = true) {b : V}
+    {f : FnId} {args : List V} {T : List Stmt} (hT : Res.sitesB (fun _ _ _ ↦ false) T = true)
+    {es : List Ev} {vs : List V} (hw : walk σ (A ++ Stmt.callIf b f args :: T) = .ret es vs)
+    {c : Call} (hc : c ∈ calls es) :
     p c.f c.args c.rets = true ∨ (c.f = f ∧ c.args = args ∧ (c.taken = true → σ b ≠ 0)) := by
   obtain ⟨esA, esB, hwA, hwB, rfl⟩ := walk_flatC_ret hA hw
   rw [calls, List.filterMap_append] at hc
@@ -128,8 +133,8 @@ theorem callIf_site {σ : Val} {A : List Stmt} (hA : FlatC A) (hsA : Res.sitesB 
         exact ⟨rfl, rfl, fun _ ↦ h0⟩
     · exact (hnil c h).elim
 
-/-- **An iteration's block calls its leaf's function on the eq table and the query, and dispatches to `pcs_path` on
-its arguments.** -/
+/-- **An iteration's block calls its leaf's function on the eq table and the query, and dispatches
+to `pcs_path` on its arguments.** -/
 theorem pqLoopA_calls (base w : ℕ) :
     (∀ f args rets, Stmt.call f args rets ∈ pqLoopA base w → args = [pqEqw, pqQuery]) ∧
       ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ pqLoopA base w → args = pqPathArgs := by
@@ -165,20 +170,22 @@ theorem pqLoopA_sites (base w : ℕ) (B : List Stmt) (h2 : ∀ f r, p f [pqEqw, 
 /-! ## The marks -/
 
 /-- **A level's marks, from `pcs_queries`' meaning**: path `j` marks its query `g^j`. -/
-theorem pq_marks {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked} {leaves reached eqw queries tabs nG : E}
-    {rets : List E}
+theorem pq_marks {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
+    {leaves reached eqw queries tabs nG : E} {rets : List E}
     (hm : MeaningPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, nG] rets)
     (hn : n < ordG) : MarksInj rd queries n ∧ MarksCover rd queries 0 n := by
   obtain ⟨-, -, -, -, slots, -, hopen, -⟩ := hm
   have hmk : ∀ k, oqMark 0 k = gen ^ k := fun k ↦ by simp [oqMark]
-  have hs : ∀ j < n, slots.getD j 0 < n ∧ LoadHolds rd queries (qMark + slots.getD j 0) (oqMark 0 j) :=
+  have hs :
+      ∀ j < n, slots.getD j 0 < n ∧ LoadHolds rd queries (qMark + slots.getD j 0) (oqMark 0 j) :=
     fun j hj ↦ ⟨(hopen j hj).1, by rw [hmk]; exact (hopen j hj).2.2.1⟩
   have hmi := oqMark_inj (odd := 0) (Nat.zero_le 1) hn
   obtain ⟨-, hcov⟩ := marks_cover (slot := fun j ↦ slots.getD j 0) hmi hs
   refine ⟨fun j hj j' hj' v h h' ↦ ?_, fun j hj ↦ ?_⟩
   · obtain ⟨k, hk, rfl⟩ := hcov j hj
     obtain ⟨k', hk', rfl⟩ := hcov j' hj'
-    rw [hmi k hk k' hk' ((loadHolds_unique (hs k hk).2 h).trans (loadHolds_unique h' (hs k' hk').2))]
+    rw [hmi k hk k' hk'
+        ((loadHolds_unique (hs k hk).2 h).trans (loadHolds_unique h' (hs k' hk').2))]
   · obtain ⟨k, hk, rfl⟩ := hcov j hj
     exact ⟨k, hk, (hs k hk).2⟩
 
@@ -186,11 +193,11 @@ theorem pq_marks {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked} {lea
 
 variable {r : Ref}
 
-/-- **At an instance of `pcs_queries`**: its level, owed by its callers, and its marks, distinct and covering its
-queries, from its meaning at its own frame. -/
+/-- **At an instance of `pcs_queries`**: its level, owed by its callers, and its marks, distinct and
+covering its queries, from its meaning at its own frame. -/
 theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    (hpre : PqPre r J) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ}
-    {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
+    (hpre : PqPre r J) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
     ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧
       MarksInj r.img.read (σ pqmQueries) n ∧ MarksCover r.img.read (σ pqmQueries) 0 n := by
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
@@ -205,15 +212,19 @@ theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.
   obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfm hpJ hbJ
   -- its meaning at its frame
   obtain ⟨e1, -⟩ := queriesFns_eq base hb w hw1 hw4
-  have hpJ' : fm.params.map σ = [σ pqmCap, σ pqmFlags, σ pqmEqw, σ pqmQueries, σ pqmTabs, gen ^ n] := by
+  have hpJ' :
+      fm.params.map σ = [σ pqmCap, σ pqmFlags, σ pqmEqw, σ pqmQueries, σ pqmTabs, gen ^ n] := by
     rw [hpm, ← hN]; rfl
-  have hm := pcs_queries_sound pcsPath_bodySound_frames leafSound (1 - base) hw1 hw4 cd n hcd2 hcd8 (by omega) hκ r.img
-    r.img.read rfl _ V hU (fun _ _ _ h ↦ h) fm σ _ _ _ _ _ retsJ (by rw [e1]; exact hfm) hpJ' hbJ hrecs hT
+  have hm := pcs_queries_sound pcsPath_bodySound_frames leafSound (1 - base) hw1 hw4 cd n hcd2 hcd8
+      (by omega) hκ r.img
+    r.img.read rfl _ V hU (fun _ _ _ h ↦ h) fm σ _ _ _ _ _ retsJ (by rw [e1]; exact hfm)
+        hpJ' hbJ hrecs hT
   obtain ⟨hinj, hcov⟩ := pq_marks hm (by show n < 2 ^ 64 - 1; omega)
   exact ⟨n, cd, hn1, hN, hrec, hinj, hcov⟩
 
-/-- **`pcs_queries` to its loop**: the call is entered, so `n ≥ 1`; the first iteration is at `xi = 1`, the links
-start after a record whose windows pointer is `0`, `n_last = g^(n - 1)`, and no path is walked yet. -/
+/-- **`pcs_queries` to its loop**: the call is entered, so `n ≥ 1`; the first iteration is at
+`xi = 1`, the links start after a record whose windows pointer is `0`, `n_last = g^(n - 1)`, and no
+path is walked yet. -/
 theorem pqQ_first {rd : Reader} {C : CallRel} {loop : FnId} {w : ℕ} {σI σ : Val} {rets : List E}
     (hbI : Stmt.HoldsList C rd σI (pqMainT loop) False (· = rets)) {es : List Ev} {vs : List V}
     (hw : walk σI (pqMainT loop) = .ret es vs) {c : Call} (hc : c ∈ calls es) (hct : c.taken = true)
@@ -223,40 +234,47 @@ theorem pqQ_first {rd : Reader} {C : CallRel} {loop : FnId} {w : ℕ} {σI σ : 
   -- the call is the function's one, entered
   rw [pqMainT] at hw hbI
   have hAt : AllAtoms pqMainA := allAtoms_atoms [_, _, _, _, _, _, _, _, _, _, _, _, _]
-  rcases callIf_site (p := fun _ _ _ ↦ false) (A := pqMainA) (fun s hs ↦ Or.inl (hAt s hs)) (sitesB_atoms hAt)
+  rcases callIf_site (p := fun _ _ _ ↦ false) (A := pqMainA) (fun s hs ↦ Or.inl (hAt s hs))
+      (sitesB_atoms hAt)
     (T := [.atom (.const (.n (pqmT + 12)) (word 0 0)), .ret [.n (pqmT + 12)]]) rfl hw hc with
     h | ⟨-, hargs, hg⟩
   · simp at h
   have hg' := hg hct
   rw [hargs] at hpar
-  simp only [pqLoopParams, pqMainRest, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
+  simp only [pqLoopParams, pqMainRest, List.map_cons, List.map_nil, List.cons.injEq,
+      and_true] at hpar
   obtain ⟨p0, p1, p2, p3, p4, -, p6, -, -⟩ := hpar
   -- the body's atoms
   rw [holdsList_append] at hbI
-  simp only [pqMainA, pqMainRest, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hbI
+  simp only [pqMainA, pqMainRest, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
+      List.map_nil] at hbI
   obtain ⟨-, -, -, -, -, -, c6, l6, c7, m8, c9, s10, c11, -⟩ := hbI
   have hn1 : 1 ≤ n := by
     rcases Nat.eq_zero_or_pos n with rfl | h
     · exact absurd (by rw [s10, c9, word_one, hN, pow_zero]; exact e_add_eq_zero_iff.mpr rfl) hg'
     · exact h
   have hnl : σI pqmNLast = gen ^ (n - 1) := by
-    rw [m8, c7, hN, show gen ^ n = gen ^ (n - 1) * gen by rw [← pow_succ, Nat.sub_add_cancel hn1], mul_assoc,
+    rw [m8, c7, hN, show gen ^ n = gen ^ (n - 1) *
+        gen by rw [← pow_succ, Nat.sub_add_cancel hn1], mul_assoc,
       mul_comm gen, oqGInv_mul_gen, mul_one]
-  refine ⟨n, cd, 0, [], [], p1.trans hN, p4.trans hnl, by rw [p3, p6]; exact hrec, by rw [p3]; exact hinj,
+  refine ⟨n, cd, 0, [], [], p1.trans hN,
+      p4.trans hnl, by rw [p3, p6]; exact hrec, by rw [p3]; exact hinj,
     by rw [p0, c11, word_one, pow_zero], hn1, ?_, rfl, fun k hk ↦ absurd hk (Nat.not_lt_zero k),
     fun q hq ↦ absurd hq List.not_mem_nil⟩
   rw [p2]
   rw [c6, word_zero] at l6
   exact l6
 
-/-- **The loop to itself**: the tail call is entered, so there is a next query; the iteration's path left its
-record in the links, and the other parameters pass unchanged. -/
-theorem pqQ_next {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read) {F : FrameMap}
-    (hU : UnfoldsVP coreProgram rd (coreProgram.Rel rd) F) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w)
-    (hw4 : w ≤ 4) {loop : FnId} {fl : Fn} (hpl : fl.params = pqLoopParams) {σI σ : Val} {rets : List E}
-    (hbI : Stmt.HoldsList (coreProgram.Rel rd) rd σI (pqLoopT base w loop) False (· = rets)) {es : List Ev}
-    {vs : List V} (hw : walk σI (pqLoopT base w loop) = .ret es vs) {c : Call} (hc : c ∈ calls es)
-    (hct : c.taken = true) (hpar : fl.params.map σ = c.args.map σI) (hQ : PqLoopAt rd w σI) :
+/-- **The loop to itself**: the tail call is entered, so there is a next query; the iteration's path
+left its record in the links, and the other parameters pass unchanged. -/
+theorem pqQ_next {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read)
+    {F : FrameMap} (hU : UnfoldsVP coreProgram rd (coreProgram.Rel rd) F) {base w : ℕ}
+    (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {loop : FnId} {fl : Fn}
+    (hpl : fl.params = pqLoopParams) {σI σ : Val} {rets : List E}
+    (hbI : Stmt.HoldsList (coreProgram.Rel rd) rd σI (pqLoopT base w loop) False (· = rets))
+    {es : List Ev} {vs : List V} (hw : walk σI (pqLoopT base w loop) = .ret es vs) {c : Call}
+    (hc : c ∈ calls es) (hct : c.taken = true) (hpar : fl.params.map σ = c.args.map σI)
+    (hQ : PqLoopAt rd w σI) :
     PqLoopAt rd w σ := by
   obtain ⟨n, cd, j, ws, folds, hN, hnl, hrec, hinj, hx, hjn, hfirst, hlen, hws, hin⟩ := hQ
   obtain ⟨hn, hcd2, hcd8, hrecs, hT⟩ := id hrec
@@ -268,7 +286,8 @@ theorem pqQ_next {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
     have h := congrArg List.length hpar
     rw [hpl] at h
     simpa [pqLoopParams] using h.symm
-  have hsA := pqLoopA_sites (p := fun _ a _ ↦ a.length != 9) base w [] (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) rfl
+  have hsA :=
+      pqLoopA_sites (p := fun _ a _ ↦ a.length != 9) base w [] (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) rfl
   rw [List.append_nil] at hsA
   rcases callIf_site (pqLoopA_flatC base w) hsA (T := [.ret []]) rfl hw hc with h | ⟨-, hargs, hg⟩
   · simp [hlen9] at h
@@ -288,29 +307,33 @@ theorem pqQ_next {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
     exact hg' (by rw [hgd, hx, hN, ← pow_succ]; exact e_add_eq_zero_iff.mpr rfl)
   -- the iteration's path and its record
   obtain ⟨W, hWlt, hWrec⟩ := pqIter_rec (i := 1 - base) pcsPath_bodySound_frames leafSound hκ hrd hU
-    (fun _ _ _ h ↦ h) hw1 hw4 hcd2 hcd8 (by omega) (by omega) (by rw [levelBase_one_sub hb]; exact hA) hnl hrecs hT hx
+    (fun _ _ _ h ↦ h) hw1 hw4 hcd2 hcd8 (by omega) (by omega)
+        (by rw [levelBase_one_sub hb]; exact hA) hnl hrecs hT hx
     hjn hfirst hlen hws hin
   rw [← hlen] at hWrec
-  refine ⟨n, cd, j + 1, ws ++ [W], (List.range ws.length).map (fun k ↦ folds.getD k 0) ++ [σI pqFold],
+  refine ⟨n, cd, j + 1, ws ++ [W],
+      (List.range ws.length).map (fun k ↦ folds.getD k 0) ++ [σI pqFold],
     q1.trans hN, by rw [← r4]; exact hnl, by rw [← r3, ← r6]; exact hrec, by rw [← r3]; exact hinj,
     by rw [q0, hx, pow_succ], hj1, by rw [← r2]; exact hfirst,
-    by rw [List.length_append, hlen]; rfl, by rw [← r2]; exact walkRecs_snoc hws hWrec, fun q hq ↦ ?_⟩
+    by rw [List.length_append, hlen]; rfl,
+    by rw [← r2]; exact walkRecs_snoc hws hWrec, fun q hq ↦ ?_⟩
   rcases List.mem_append.mp hq with h | h
   · exact hin q h
   · rw [List.mem_singleton.mp h]
     exact hWlt
 
-/-- **The loop to `pcs_path`**: the iteration's block gives what the path starts from, at the dispatch's
-arguments. -/
-theorem pqQ_path {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read) {F : FrameMap}
-    (hU : UnfoldsVP coreProgram rd (coreProgram.Rel rd) F) {base w : ℕ} (hb : base ≤ 1) {loop : FnId}
-    {σI σ : Val} {rets : List E}
-    (hbI : Stmt.HoldsList (coreProgram.Rel rd) rd σI (pqLoopT base w loop) False (· = rets)) {es : List Ev}
-    {vs : List V} (hw : walk σI (pqLoopT base w loop) = .ret es vs) {c : Call} (hc : c ∈ calls es)
-    (hpar : ppParams.map σ = c.args.map σI) (hQ : PqLoopAt rd w σI) :
+/-- **The loop to `pcs_path`**: the iteration's block gives what the path starts from, at the
+dispatch's arguments. -/
+theorem pqQ_path {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read)
+    {F : FrameMap} (hU : UnfoldsVP coreProgram rd (coreProgram.Rel rd) F) {base w : ℕ}
+    (hb : base ≤ 1) {loop : FnId} {σI σ : Val} {rets : List E}
+    (hbI : Stmt.HoldsList (coreProgram.Rel rd) rd σI (pqLoopT base w loop) False (· = rets))
+    {es : List Ev} {vs : List V} (hw : walk σI (pqLoopT base w loop) = .ret es vs) {c : Call}
+    (hc : c ∈ calls es) (hpar : ppParams.map σ = c.args.map σI) (hQ : PqLoopAt rd w σI) :
     ∃ (cd j : ℕ) (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E),
       2 ≤ cd ∧ cd ≤ 8 ∧
-        PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+        PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
+            j ws folds q row wins
           fold := by
   obtain ⟨n, cd, j, ws, folds, hN, hnl, hrec, hinj, hx, hjn, hfirst, hlen, hws, hin⟩ := hQ
   obtain ⟨hn, hcd2, hcd8, hrecs, hT⟩ := id hrec
@@ -318,7 +341,8 @@ theorem pqQ_path {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
   have hlen8 : c.args.length = 8 := by
     have h := congrArg List.length hpar
     simpa [ppParams] using h.symm
-  have hs : Res.sitesB (fun _ a _ ↦ a.length != 8 || a == pqPathArgs) (pqLoopT base w loop) = true := by
+  have hs :
+      Res.sitesB (fun _ a _ ↦ a.length != 8 || a == pqPathArgs) (pqLoopT base w loop) = true := by
     rw [pqLoopT]
     exact pqLoopA_sites base w _ (fun _ _ ↦ rfl) (fun _ _ ↦ by simp) rfl
   have hargs := Res.calls_sites hs hw c hc
@@ -328,15 +352,17 @@ theorem pqQ_path {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
   obtain ⟨p0, p1, p2, p3, p4, p5, -, -⟩ := hpar
   -- the iteration's block
   rw [pqLoopT, holdsList_append, holdsList_flatC (pqLoopA_flatC _ _)] at hbI
-  obtain ⟨q, hP⟩ := pqIter_pre (i := 1 - base) (cd := cd) leafSound hκ hrd hU (fun _ _ _ h ↦ h) (by omega) (by omega)
+  obtain ⟨q, hP⟩ := pqIter_pre (i := 1 - base) (cd := cd) leafSound hκ hrd hU (fun _ _ _ h ↦ h)
+      (by omega) (by omega)
     (by rw [levelBase_one_sub hb]; exact hbI.1) hnl hrecs hT hx hjn hfirst hlen hws hin
   exact ⟨cd, j, ws, folds, q, _, _, _, hcd2, hcd8, by rw [p0, p1, p2, p3, p4, p5]; exact hP⟩
 
-/-- **The level passes down**: to `pcs_queries` from its callers, from it to its loop, from one iteration to the
-next, and from an iteration to `pcs_path`. -/
+/-- **The level passes down**: to `pcs_queries` from its callers, from it to its loop, from one
+iteration to the next, and from an iteration to `pcs_path`. -/
 theorem pqQ_step (hr : r.Ok) (hcal : PqCallers)
     (hpre : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (PqQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H
+    (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (PqQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt w hw1 hw4
   have hc : c ∈ calls es := List.mem_of_getElem? hci
@@ -397,8 +423,8 @@ theorem pqQ_step (hr : r.Ok) (hcal : PqCallers)
     exact pqQ_path (L := r.img) hκ rfl hU hb hbI hw hc hpar
       ((hQI _ σI bufsI kidsI hIt w hw1 hw4).2.1 base hb rfl)
 
-/-- **The level at every honest instance of `pcs_queries`, of its loop and of `pcs_path`**, from the level at
-`pcs_queries`' instances and the paths' callers. -/
+/-- **The level at every honest instance of `pcs_queries`, of its loop and of `pcs_path`**, from the
+level at `pcs_queries`' instances and the paths' callers. -/
 theorem pqQ_all (hr : r.Ok) (hcal : PqCallers)
     (hpre : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqQ r J := by
@@ -406,12 +432,14 @@ theorem pqQ_all (hr : r.Ok) (hcal : PqCallers)
   have hm := hroot _ _ _ _ hJt
   obtain ⟨h1, h2⟩ := pq_ne_main w hw1 hw4
   exact ⟨fun base hb hf ↦ absurd (hf.symm.trans hm) (h1 base hb).1,
-    fun base hb hf ↦ absurd (hf.symm.trans hm) (h1 base hb).2, fun c hc hf ↦ absurd (hf.symm.trans hm) (h2 c hc)⟩
+    fun base hb hf ↦ absurd (hf.symm.trans hm) (h1 base hb).2, fun c hc hf ↦
+        absurd (hf.symm.trans hm) (h2 c hc)⟩
 
-/-- **The level at every honest instance, as one statement**, from the paths' callers and the level at
-`pcs_queries`' instances. -/
+/-- **The level at every honest instance, as one statement**, from the paths' callers and the level
+at `pcs_queries`' instances. -/
 theorem pqQAll_of (hcal : PqCallers)
-    (hpre : ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) : PqQAll :=
+    (hpre : ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
+    PqQAll :=
   fun hr ↦ pqQ_all hr hcal (hpre hr)
 
 end

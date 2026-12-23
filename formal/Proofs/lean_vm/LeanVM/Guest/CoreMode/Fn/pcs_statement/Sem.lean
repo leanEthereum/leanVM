@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_statement.Sem
 
-  `pcs_statement`'s semantic obligations (`CoreMode.SemF`): the lanes `pcs_pack` reads are its own strands' cells,
-  and the message it hashes is written before `pcs_keccak`'s call. Its read of the last lane is a cell of its last
-  strand.
+  `pcs_statement`'s semantic obligations (`CoreMode.SemF`): the lanes `pcs_pack` reads are its own
+  strands' cells, and the message it hashes is written before `pcs_keccak`'s call. Its read of the
+  last lane is a cell of its last strand.
 -/
 
 module
@@ -28,21 +28,25 @@ import Mathlib.Data.List.TakeWhile
 /-!
 # `pcs_statement`: the message's cells
 
-`pcs_statement` has no contract of its own. Its static contract states the `5 k` lanes it reads at `hl`, at `k`
-claims, as five strands of stride five (`stmtStrand`, cited through the registry's `semReqs`).
+`pcs_statement` has no contract of its own. Its static contract states the `5 k` lanes it reads at
+`hl`, at `k` claims, as five strands of stride five (`stmtStrand`, cited through the registry's
+`semReqs`).
 
-It calls `pcs_pack`, whose contract needs the lanes `0` to `2 h - 1` at entry (`packLanes`), `h = statementHalf k`
-the whole cells: lane `m` is cell `m / 5` of the strand `m % 5`. On the odd branch it reads the last lane, `5 k - 1`,
-at `hl·lane_g`: cell `k - 1` of the last strand (`laneSub`).
+It calls `pcs_pack`, whose contract needs the lanes `0` to `2 h - 1` at entry (`packLanes`),
+`h = statementHalf k` the whole cells: lane `m` is cell `m / 5` of the strand `m % 5`. On the odd
+branch it reads the last lane, `5 k - 1`, at `hl·lane_g`: cell `k - 1` of the last strand
+(`laneSub`).
 
 It calls `pcs_keccak`, whose contract needs the message's cells at entry (`hashMsg`): cells `0` to
-`statementHalf k + 2` of its own buffer `msg`. They are written before the call: the two tag cells by its own stores,
-the cells `2` to `statementHalf k + 1` by `pcs_pack`, which its static contract guarantees as a run (`packRun`, cited
-through the registry's `semPosts`), and the last cell by the store of either side of the branch on `k`'s parity.
+`statementHalf k + 2` of its own buffer `msg`. They are written before the call: the two tag cells
+by its own stores, the cells `2` to `statementHalf k + 1` by `pcs_pack`, which its static contract
+guarantees as a run (`packRun`, cited through the registry's `semPosts`), and the last cell by the
+store of either side of the branch on `k`'s parity.
 
-The body is a `match` on `ksel` of constants, then a flat run with that branch. Where `ksel = g^r`, the path is the
-flat run at arm `r` (`B1.Pcs.snSel r`, `walk_sel_ret`), and the kernel checks each arm's run before its call of
-`pcs_keccak` (`snArmB`): the stores, `pcs_pack`'s call, the branch, and the constants that are the arm's shape.
+The body is a `match` on `ksel` of constants, then a flat run with that branch. Where `ksel = g^r`,
+the path is the flat run at arm `r` (`B1.Pcs.snSel r`, `walk_sel_ret`), and the kernel checks each
+arm's run before its call of `pcs_keccak` (`snArmB`): the stores, `pcs_pack`'s call, the branch, and
+the constants that are the arm's shape.
 
 * `snSemB`, `snArmB`, `snArm_all`: the check and its decision at the sixteen arms.
 * `strand_cell`, `lanes_written`: the lanes `pcs_pack` reads are written at entry.
@@ -76,7 +80,8 @@ abbrev vLane : V := .n (val% «pcs_statement» "lane_g")
 abbrev vPairs : V := .n (val% «pcs_statement» "pairs_g")
 abbrev vSel : V := .n (val% «pcs_statement» "sel")
 
-/-- A statement that enters no call of `f`: an atom, a branch of atoms, a call of another function. -/
+/-- A statement that enters no call of `f`: an atom, a branch of atoms, a call of another function.
+-/
 def callFree (f : FnId) : Stmt → Bool
   | .atom _ => true
   | .ite .. => true
@@ -115,9 +120,10 @@ def mulIs (atoms : List Atom) (x a b : V) : Bool := atoms.any fun
   | .mul d a' b' => vBeq d x && vBeq a' a && vBeq b' b
   | _ => false
 
-/-- **The check of the statements `A` before `pcs_keccak`'s call**, at the shape `half_g = g^h`, `pairs_g = g^p`,
-`sel = g^s`: the stores of the two tag cells, `pack`'s call on the lanes, the cells from `msg·g^2` and `half_g`, a
-branch storing at `tail·g^2` on either side, `tail = msg·half_g`, and the shape's constants. -/
+/-- **The check of the statements `A` before `pcs_keccak`'s call**, at the shape `half_g = g^h`,
+`pairs_g = g^p`, `sel = g^s`: the stores of the two tag cells, `pack`'s call on the lanes, the cells
+from `msg·g^2` and `half_g`, a branch storing at `tail·g^2` on either side, `tail = msg·half_g`, and
+the shape's constants. -/
 noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
   A.any (isLoadS vMsg 0) && A.any (isLoadS vMsg 1) &&
     A.any (fun st ↦ match st with
@@ -127,16 +133,18 @@ noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
       | .ite _ z n => z.any (isLoadS vTail 2) && n.any (isLoadS vTail 2)
       | _ => false) &&
     mulConstIs (A.filterMap atomS) vS6 vMsg 2 && mulIs (A.filterMap atomS) vTail vMsg vHalf &&
-    powIs (A.filterMap atomS) vHalf h && powIs (A.filterMap atomS) vPairs p && powIs (A.filterMap atomS) vSel s
+    powIs (A.filterMap atomS) vHalf h && powIs (A.filterMap atomS) vPairs p && powIs
+        (A.filterMap atomS) vSel s
 
-/-- **The check of the run at arm `r`**, `k = r + 1` claims: its first statement that may enter `pcs_keccak` is a
-call of it, the statements before it are the message's (`snSemB`, at the statement's shape), and `lane_g` is the
-constant `g^(5 k - 1)`. -/
+/-- **The check of the run at arm `r`**, `k = r + 1` claims: its first statement that may enter
+`pcs_keccak` is a call of it, the statements before it are the message's (`snSemB`, at the
+statement's shape), and `lane_g` is the constant `g^(5 k - 1)`. -/
 noncomputable def snArmB (r : ℕ) : Bool :=
   (match (snSel r).dropWhile (callFree fn_idx% «pcs_keccak») with
     | .call g _ _ :: _ => Nat.beq g fn_idx% «pcs_keccak»
     | _ => false) &&
-    snSemB fn_idx% «pcs_pack» ((snSel r).takeWhile (callFree fn_idx% «pcs_keccak»)) (statementHalf (r + 1))
+    snSemB fn_idx% «pcs_pack» ((snSel r).takeWhile (callFree fn_idx% «pcs_keccak»))
+        (statementHalf (r + 1))
       (statementWhole (r + 1) / 2) (statementSel (r + 1)) &&
     powMIs ((snSel r).filterMap atomS) vLane (5 * (r + 1) - 1)
 
@@ -150,11 +158,13 @@ variable {rd : Reader} {σ : Val}
 theorem snArm_all : (List.range pcsMaxClaims).all snArmB = true := by decide +kernel
 
 /-- **The top-level range check of `ksel`**: below `PCS_MAX_CLAIMS`. -/
-theorem sn_rc : Res.rcBound (Res.topAtoms (fn% «pcs_statement»).body) vKsel = some pcsMaxClaims := by
+theorem sn_rc :
+    Res.rcBound (Res.topAtoms (fn% «pcs_statement»).body) vKsel = some pcsMaxClaims := by
   decide +kernel
 
 /-- Its parameters `hl, slot, ksel`. -/
-theorem sn_params : (fn% «pcs_statement»).params = [vHl, .n (val% «pcs_statement» "slot"), vKsel] := by
+theorem sn_params :
+    (fn% «pcs_statement»).params = [vHl, .n (val% «pcs_statement» "slot"), vKsel] := by
   decide +kernel
 
 theorem powIs_sound {atoms : List Atom} {x : V} {e : ℕ} (h : powIs atoms x e = true)
@@ -230,7 +240,8 @@ theorem callFree_evs {f : FnId} {st : Stmt} (h : callFree f st = true) (args ret
     have hne : g ≠ f := fun e ↦ by
       subst e
       simp [callFree] at h
-    have hm' : Ev.call f args rets ∈ [Ev.inK c, if σ c = 0 then Ev.skip g a else Ev.call g a []] := hm
+    have hm' :
+        Ev.call f args rets ∈ [Ev.inK c, if σ c = 0 then Ev.skip g a else Ev.call g a []] := hm
     rcases List.mem_cons.mp hm' with e | hm''
     · cases e
     · rw [List.mem_singleton] at hm''
@@ -256,8 +267,8 @@ theorem snSem_half {pack : FnId} {A : List Stmt} {h p s : ℕ} (hchk : snSemB pa
   simp only [snSemB, Bool.and_eq_true] at hchk
   exact powIs_sound hchk.1.1.2 (atoms_of_evs hev)
 
-/-- **A cell of a strand**: the lane `d + 5 j` at the slot `0`'s word, `j` at most the exponent `r` of the slot
-`2`'s. -/
+/-- **A cell of a strand**: the lane `d + 5 j` at the slot `0`'s word, `j` at most the exponent `r`
+of the slot `2`'s. -/
 theorem strand_cell {w : ℕ → E} {d r j : ℕ} (hk : w 2 = gen ^ r) (hr : r + 1 < capE) (hj : j ≤ r) :
     (stmtStrand d).Set w ((w 0).limb 0 * addressOfIndex (d + 5 * j)) := by
   have ehi : CCell.valW w ⟨[(2, 1)], 1⟩ = ofK (addressOfIndex (r + 1)) := by
@@ -268,13 +279,14 @@ theorem strand_cell {w : ℕ → E} {d r j : ℕ} (hk : w 2 = gen ^ r) (hr : r +
     rw [ehi, rep_of hr]
   · show _ = (CCell.valW w ⟨[(0, 1)], d⟩ * ofK (addressOfIndex (5 * j))).limb 0
     simp only [CCell.valW, prodW, pow_one, mul_one]
-    rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+    rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
+        addressOfIndex, ← pow_add]
 
-/-- **The lanes `pcs_pack` reads are written at entry**: where `half_g = g^h`, `2 h ≤ 5 (r + 1)`, `ksel = g^r` and
-the heap signature has the five strands among its runs, a lane `packLanes` names, `m < 2 h`, is cell `m / 5` of the
-strand `m % 5`. -/
-theorem lanes_written {Cf : CFun} {h r : ℕ} {pre : List Ev} (ehalf : σ vHalf = gen ^ h) (hh : h < 64)
-    (h2 : 2 * h ≤ 5 * (r + 1)) (hr : r < pcsMaxClaims) (hk : σ vKsel = gen ^ r)
+/-- **The lanes `pcs_pack` reads are written at entry**: where `half_g = g^h`, `2 h ≤ 5 (r + 1)`,
+`ksel = g^r` and the heap signature has the five strands among its runs, a lane `packLanes` names,
+`m < 2 h`, is cell `m / 5` of the strand `m % 5`. -/
+theorem lanes_written {Cf : CFun} {h r : ℕ} {pre : List Ev} (ehalf : σ vHalf = gen ^ h)
+    (hh : h < 64) (h2 : 2 * h ≤ 5 * (r + 1)) (hr : r < pcsMaxClaims) (hk : σ vKsel = gen ^ r)
     (hps : Cf.fn.params.map σ = [σ vHl, σ (.n (val% «pcs_statement» "slot")), σ vKsel])
     (hreq : ∀ d < 5, stmtStrand d ∈ Cf.H.sig.preR) {y : K} (hy : packLanes (σ vHl) (σ vHalf) y) :
     WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y := by
@@ -304,9 +316,10 @@ theorem load_mem_atomsOf {l : List Stmt} {p : V} {off : ℕ} (h : l.any (isLoadS
     | _ => cases hp
   | _ => cases hp
 
-/-- **The message's cells are written before `pcs_keccak`'s call**: where the statements `A` of a run pass the check
-at the shape `(h, p, s)` with `hashLast p s = h + 2`, their events are among `pre` and hold, and `pack`'s static
-contract guarantees its run, an address of the message `hashMsg` names is written by an event of `pre`. -/
+/-- **The message's cells are written before `pcs_keccak`'s call**: where the statements `A` of a
+run pass the check at the shape `(h, p, s)` with `hashLast p s = h + 2`, their events are among
+`pre` and hold, and `pack`'s static contract guarantees its run, an address of the message `hashMsg`
+names is written by an event of `pre`. -/
 theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre : List Ev}
     (hchk : snSemB pack A h p s = true) (hh : h < 64) (hp : p < 64) (hs : s < 64)
     (hlast : hashLast p s = h + 2)
@@ -332,7 +345,8 @@ theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre
   rw [hlast] at hi
   -- a store's cell
   have hstore : ∀ {l : List Stmt} {q : V} {off : ℕ}, l.any (isLoadS q off) = true →
-      (∀ e ∈ atomsOf l, e ∈ pre) → WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre (cellAt σ q off) :=
+      (∀ e ∈ atomsOf l, e ∈ pre) →
+          WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre (cellAt σ q off) :=
     fun hl hsub ↦ by
       obtain ⟨d, hd⟩ := load_mem_atomsOf hl
       exact .inr ⟨_, hsub _ hd, rfl⟩
@@ -373,7 +387,8 @@ theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre
       simp only [Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.isEmpty_iff] at hb
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hb
       refine .of_callR (g := g) (args := [vHl, vS6, vHalf]) (rets := []) (hpre _ (hin hst _
-        (show Ev.call g [vHl, vS6, vHalf] [] ∈ [Ev.call g [vHl, vS6, vHalf] []] from List.mem_singleton.mpr rfl)))
+        (show Ev.call g [vHl, vS6, vHalf] [] ∈
+            [Ev.call g [vHl, vS6, vHalf] []] from List.mem_singleton.mpr rfl)))
         hpk ?_
       refine ⟨0, h, i - 2, ?_, ?_, Nat.zero_le _, by omega, ?_⟩
       · show rep (CCell.valW _ ⟨[], 0⟩) = some 0
@@ -389,16 +404,19 @@ theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre
         simp only [CCell.valW, prodW, pow_one, mul_one]
         show (σ vMsg).limb 0 * addressOfIndex i =
           (σ vS6 * ofK (addressOfIndex 0) * ofK (addressOfIndex (1 * (i - 2)))).limb 0
-        rw [es6, B1.limb0_mul_ofK, B1.limb0_mul_ofK, show addressOfIndex 0 = 1 from pow_zero _, mul_one,
+        rw [es6, B1.limb0_mul_ofK, B1.limb0_mul_ofK, show addressOfIndex 0 =
+            1 from pow_zero _, mul_one,
           limb_mul_gen_pow, Nat.one_mul, show 2 + (i - 2) = i by omega]
     | _ => cases hb
 
-/-- **A body's path at its selector's arm**: where it returns with the selector's word `g^r`, `r < n`, every `match`
-and `dispatch` on it of at most `n` arms and the body at arm `r` flat, its events are the flat run's. -/
-theorem walk_sel_ret {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (hrn : r < n) (hn : n < 2 ^ 64 - 1)
-    {body : List Stmt} {vs vs' : List V} {es : List Ev} (harm : armLeL x n body = true)
-    (hflat : (selL x r body).all Core.Stmt.flat = true) (hdo : ∀ s ∈ selL x r body, DispOk σ s)
-    (hw : walk σ (body ++ [.ret vs]) = .ret es vs') : es = (selL x r body).flatMap (flEvs σ) := by
+/-- **A body's path at its selector's arm**: where it returns with the selector's word `g^r`,
+`r < n`, every `match` and `dispatch` on it of at most `n` arms and the body at arm `r` flat, its
+events are the flat run's. -/
+theorem walk_sel_ret {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (hrn : r < n)
+    (hn : n < 2 ^ 64 - 1) {body : List Stmt} {vs vs' : List V} {es : List Ev}
+    (harm : armLeL x n body = true) (hflat : (selL x r body).all Core.Stmt.flat = true)
+    (hdo : ∀ s ∈ selL x r body, DispOk σ s) (hw : walk σ (body ++ [.ret vs]) = .ret es vs') :
+    es = (selL x r body).flatMap (flEvs σ) := by
   have hu : ∀ i < n, σ (V.n x) = ofK (addressOfIndex i) → i = r := fun i hi hxi ↦
     gen_pow_inj (by omega) (by omega) (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← hxi, hx])
   have ho := outAg_seq (walk_sel hu body harm) (outAg_refl (walk σ [.ret vs]))
@@ -410,10 +428,10 @@ theorem walk_sel_ret {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (h
   · rw [e] at hw
     cases hw
 
-/-- **`pcs_statement`'s obligations**: for core data of the deployed function, `pcs_keccak`'s contract `pcsKeccakSem`,
-`pcs_pack`'s `pcsPackSem`, itself with none, no run exempt, its heap signature with the five strands of the lanes,
-`pcs_pack`'s static contract guaranteeing its run; at a valuation where `ksel` is `g^r`, `r < PCS_MAX_CLAIMS`, on a
-path whose events hold. -/
+/-- **`pcs_statement`'s obligations**: for core data of the deployed function, `pcs_keccak`'s
+contract `pcsKeccakSem`, `pcs_pack`'s `pcsPackSem`, itself with none, no run exempt, its heap
+signature with the five strands of the lanes, `pcs_pack`'s static contract guaranteeing its run; at
+a valuation where `ksel` is `g^r`, `r < PCS_MAX_CLAIMS`, on a path whose events hold. -/
 theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
     (hsmK : Cf.sm fn_idx% «pcs_keccak» = some pcsKeccakSem)
     (hsmP : Cf.sm fn_idx% «pcs_pack» = some pcsPackSem)
@@ -457,7 +475,8 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
       obtain rfl : f = fn_idx% «pcs_keccak» := Nat.eq_of_beq_eq_true hhead
       -- the events before the call hold and are before any call of `pcs_keccak`
       have hevs : pre ++ Ev.call g args rets :: es =
-          A.flatMap (flEvs σ) ++ (Ev.call fn_idx% «pcs_keccak» kargs krets :: B.flatMap (flEvs σ)) := by
+          A.flatMap (flEvs σ) ++
+              (Ev.call fn_idx% «pcs_keccak» kargs krets :: B.flatMap (flEvs σ)) := by
         rw [hes, ← hsplit, List.flatMap_append, List.flatMap_cons]
         rfl
       have hAev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ := fun e he ↦
@@ -510,14 +529,16 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
       · rw [hsmK, Option.some.injEq] at hS
         subst hS
         refine ⟨rfl, rfl, fun y hy ↦ .inl ?_⟩
-        have hnot : ∀ a' r', Ev.call fn_idx% «pcs_keccak» a' r' ∉ A.flatMap (flEvs σ) := fun a' r' hm ↦ by
+        have hnot : ∀ a' r', Ev.call fn_idx% «pcs_keccak» a' r' ∉ A.flatMap (flEvs σ) :=
+            fun a' r' hm ↦ by
           obtain ⟨st, hst, hse⟩ := List.mem_flatMap.mp hm
           exact callFree_evs (hAfree st hst) _ _ hse
         exact msg_written hchk hh64 hok.2.1 hs64 hlast (prefix_of_mem hevs (hnot _ _)).1 hAev hpk hy
     | _ => cases hhead
 
-/-- **The read of the last lane is a cell of the last strand** (`laneSub`): on a returning path of the body whose
-events hold, where `ksel` is `g^r`, `r < PCS_MAX_CLAIMS`, the arm `r` sets `lane_g` to `g^(5 r + 4)`. -/
+/-- **The read of the last lane is a cell of the last strand** (`laneSub`): on a returning path of
+the body whose events hold, where `ksel` is `g^r`, `r < PCS_MAX_CLAIMS`, the arm `r` sets `lane_g`
+to `g^(5 r + 4)`. -/
 theorem lane_holds (hksel : ∃ r < pcsMaxClaims, σ vKsel = gen ^ r) {es : List Ev} {vs : List V}
     (hw : walk σ (fn% «pcs_statement»).body = .ret es vs) (hall : ∀ e ∈ es, e.Holds rd σ) :
     laneSub.Holds σ := by
@@ -536,7 +557,8 @@ theorem lane_holds (hksel : ∃ r < pcsMaxClaims, σ vKsel = gen ^ r) {es : List
       ⟨[(val% «pcs_statement» "hl", 1), (val% «pcs_statement» "lane_g", 1)], 0⟩ =
         (vw σ 0).limb 0 * addressOfIndex (4 + 5 * r) := by
     simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one]
-    rw [B1.limb0_mul_ofK, show vw σ (val% «pcs_statement» "lane_g") = gen ^ (5 * (r + 1) - 1) from elane,
+    rw [B1.limb0_mul_ofK, show vw σ (val% «pcs_statement» "lane_g") = gen ^
+        (5 * (r + 1) - 1) from elane,
       limb_mul_gen_pow, show 5 * (r + 1) - 1 + 0 = 4 + 5 * r by omega]
   have hc := strand_cell (w := vw σ) (d := 4) (j := r) hkr (by unfold capE; omega) le_rfl
   rw [laneSub]
