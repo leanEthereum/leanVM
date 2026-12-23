@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.End.Entry
 public import Spec.Verifier.Lib
+public import ProverX64V3Clmul.Shim.DecodeOp.Spec
 import ProverAsm.Heavy
 
 /-!
@@ -46,14 +47,15 @@ byte outside `bl` unmapped, so it depends on memory only in `bl` (`progOf_frame`
 `0`, the columns' `Vec` at `24`, each column a `Vec<F192>` (24 bytes) of `F192` (`c0`, `c1`, `c2`).
 `witnessElem` reads memory through the restriction to its 48 bytes and its blocks (`elemBlocks`).
 
-The layout of `isa::Op` is `ProverX64V3Clmul.Shim.DecodeOp.OpAt`'s (`prover-fv/b-progdrop`,
-`decode_op`'s machine proof), restated here (`OpAt`) until that branch is integrated.
+The layout of `isa::Op` is `ProverX64V3Clmul.Shim.DecodeOp.OpAt`, read off `decode_op`'s stores by its
+machine proof; the byte, `u32` and `u64` reads are that module's (`byteAt`, `u32At`, `u64At`).
 -/
 
 namespace ProverAsm.Model.End.Repr
 
 open NativeRustcX64 LeanVM LeanVM.Parameters LeanVM.Semantics ProverAsm.Model.End
 open ProverAsm.Model.Execute (Op RHint)
+open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At OpAt)
 
 @[expose] public section
 
@@ -119,18 +121,6 @@ theorem restrict_of_mem {d : DataMem} {bl : List HeapBlock} {b : HeapBlock} (hb 
 def bsWord (bs : List UInt8) (o n : Nat) : Nat :=
   ((List.range n).map fun i ↦ (bs.getD (o + i) 0).toNat * 256 ^ i).sum
 
-/-- The byte at `a + o`. -/
-def byteAt (d : DataMem) (a : BitVec 64) (o : Nat) : Nat :=
-  ((d.get? (a + BitVec.ofNat 64 o)).getD 0).toNat
-
-/-- The `u32` at `a + o`. -/
-def u32At (d : DataMem) (a : BitVec 64) (o : Nat) : Nat :=
-  ProverAsm.Runtime.wordOf d (a + BitVec.ofNat 64 o) 4
-
-/-- The `u64` at `a + o`. -/
-def u64At (d : DataMem) (a : BitVec 64) (o : Nat) : Nat :=
-  ProverAsm.Runtime.wordOf d (a + BitVec.ofNat 64 o) 8
-
 /-- The `j`th of the elements of `size` bytes from `ptr`. -/
 def elemAddr (ptr size j : Nat) : BitVec 64 := BitVec.ofNat 64 ptr + BitVec.ofNat 64 (size * j)
 
@@ -146,38 +136,6 @@ def VecIn {α : Type} (d : DataMem) (a : BitVec 64) (o size align : Nat)
     (elem : BitVec 64 → α → Prop) (xs : List α) : Prop :=
   Mapped d (a + BitVec.ofNat 64 o) 24 ∧ u64At d a (o + 16) = xs.length ∧
     VecBody d size align elem (u64At d a o) (u64At d a (o + 8)) xs
-
-/-! ## `isa::Op` -/
-
-/-- `isa::DerefMode`'s discriminant. -/
-def derefIdx : DerefMode → Nat
-  | .cell => 0
-  | .pc => 1
-  | .fp => 2
-
-/-- Three `u32` offsets at `4`, `8`, `12`. -/
-def Offs3 (d : DataMem) (a : BitVec 64) (x y z : Nat) : Prop :=
-  u32At d a 4 = x ∧ u32At d a 8 = y ∧ u32At d a 12 = z
-
-/-- **`isa::Op` at `a`** holds `op`: the tag byte at `0` in declaration order; the three `u32`
-offsets of `Xor`, `Mul`, `Deref`, `Jump` at `4`, `8`, `12`; `Deref`'s mode byte at `1`; `Set`'s
-offset at `4` and its constant's limbs at `8`, `16`, `24`; `Keccak`'s flag bytes at `1` to `7`
-(`in_odd`, `out_odd`, `val`, `state`, `two`, the place's tag and byte `2c`), its offsets `m` at `8`
-to `20`, `tail`, `b8`, `cap`, `out` at `24` to `36`, `x` at `40`, `44`. -/
-def OpAt (d : DataMem) (a : BitVec 64) : Op → Prop
-  | .xor x y z => byteAt d a 0 = 0 ∧ Offs3 d a x y z
-  | .mul x y z => byteAt d a 0 = 1 ∧ Offs3 d a x y z
-  | .set o k => byteAt d a 0 = 2 ∧ u32At d a 4 = o ∧ u64At d a 8 = k.c0.lane.toNat ∧
-      u64At d a 16 = k.c1.lane.toNat ∧ u64At d a 24 = k.c2.lane.toNat
-  | .deref o1 o2 o3 mode => byteAt d a 0 = 3 ∧ byteAt d a 1 = derefIdx mode ∧ Offs3 d a o1 o2 o3
-  | .jump x y z => byteAt d a 0 = 4 ∧ Offs3 d a x y z
-  | .keccak m tail b8 cap out x f => byteAt d a 0 = 5 ∧
-      byteAt d a 1 = f.odd.toNat ∧ byteAt d a 2 = f.outOdd.toNat ∧ byteAt d a 3 = f.val.toNat ∧
-      byteAt d a 4 = f.state.toNat ∧ byteAt d a 5 = f.two.toNat ∧
-      byteAt d a 6 = f.place.isSome.toNat ∧ (∀ c, f.place = some c → byteAt d a 7 = 2 * c.val) ∧
-      u32At d a 8 = m[0] ∧ u32At d a 12 = m[1] ∧ u32At d a 16 = m[2] ∧ u32At d a 20 = m[3] ∧
-      u32At d a 24 = tail ∧ u32At d a 28 = b8 ∧ u32At d a 32 = cap ∧ u32At d a 36 = out ∧
-      u32At d a 40 = x[0] ∧ u32At d a 44 = x[1]
 
 /-! ## `isa::RHint` -/
 
