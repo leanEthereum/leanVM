@@ -243,7 +243,7 @@ variable [Kraken.Labels]
 def fact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   if n = 0 then Common J else if n = 1 then RAt J else if n < 8 then CAt J (n - 2)
   else if n < 53 then LkAt J ((n - 8) / 5) (lkOf ((n - 8) % 5))
-  else if n = 53 then VAt J else if n = 54 then BAt J else if n = 55 then fun _ _ => True else EAt J
+  else if n = 53 then VAt J else if n = 54 then BAt J else if n = 55 then fun _ _ => False else EAt J
 
 end
 
