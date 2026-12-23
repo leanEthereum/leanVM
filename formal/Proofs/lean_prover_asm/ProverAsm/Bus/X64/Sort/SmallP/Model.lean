@@ -96,34 +96,110 @@ theorem out_perm {L : List α} {h : Nat} (hh : h ≤ L.length) : (out key L h).P
   have := hp.map (L.getD · default)
   rwa [map_getD_range] at this
 
+/-- The left half's tags sorted, when its elements are. -/
+theorem lT_sorted {L : List α} {h : Nat} (hh : h ≤ L.length)
+    (hl : (L.take h).Pairwise fun x y => key x ≤ key y) : (lT h).Pairwise (tle key L · ·) := by
+  rw [List.pairwise_iff_getElem] at hl ⊢
+  intro i j hi hj hij
+  rw [lT_get, lT_get]
+  rw [lT_length] at hi hj
+  have := hl i j (by simp; omega) (by simp; omega) hij
+  simp only [List.getElem_take] at this
+  unfold tle leB
+  rw [getD_eq (by omega), getD_eq (by omega)]
+  exact decide_eq_true this
+
+/-- The right half's tags sorted, when its elements are. -/
+theorem rT_sorted {L : List α} {h : Nat} (hh : h ≤ L.length)
+    (hr : (L.drop h).Pairwise fun x y => key x ≤ key y) : (rT h L.length).Pairwise (tle key L · ·) := by
+  rw [List.pairwise_iff_getElem] at hr ⊢
+  intro i j hi hj hij
+  rw [rT_get, rT_get]
+  rw [rT_length] at hi hj
+  have := hr i j (by simp; omega) (by simp; omega) hij
+  simp only [List.getElem_drop] at this
+  unfold tle leB
+  rw [getD_eq (by omega), getD_eq (by omega)]
+  exact decide_eq_true this
+
 /-- **The output is sorted** when the halves are. -/
 theorem out_sorted {L : List α} {h : Nat} (hh : h ≤ L.length) (hl : (L.take h).Pairwise fun x y => key x ≤ key y)
     (hr : (L.drop h).Pairwise fun x y => key x ≤ key y) :
     (out key L h).Pairwise fun x y => key x ≤ key y := by
-  have hl' : (lT h).Pairwise (tle key L · ·) := by
-    rw [List.pairwise_iff_getElem] at hl ⊢
-    intro i j hi hj hij
-    rw [lT_get, lT_get]
-    rw [lT_length] at hi hj
-    have := hl i j (by simp; omega) (by simp; omega) hij
-    simp only [List.getElem_take] at this
-    unfold tle leB
-    rw [getD_eq (by omega), getD_eq (by omega)]
-    exact decide_eq_true this
-  have hr' : (rT h L.length).Pairwise (tle key L · ·) := by
-    rw [List.pairwise_iff_getElem] at hr ⊢
-    intro i j hi hj hij
-    rw [rT_get, rT_get]
-    rw [rT_length] at hi hj
-    have := hr i j (by simp; omega) (by simp; omega) hij
-    simp only [List.getElem_drop] at this
-    unfold tle leB
-    rw [getD_eq (by omega), getD_eq (by omega)]
-    exact decide_eq_true this
-  have hm := List.pairwise_merge (tle_trans key L) (tle_total key L) _ _ hl' hr'
+  have hm := List.pairwise_merge (tle_trans key L) (tle_total key L) _ _ (lT_sorted key hh hl) (rT_sorted key hh hr)
   refine List.pairwise_map.mpr (hm.imp fun {i j} e => ?_)
   unfold tle leB at e
   exact of_decide_eq_true e
+
+/-- **One step from the front**: the left half's `a` when it is not above the right half's `b`, else that. -/
+theorem front_step {L : List α} {h k a b : Nat}
+    (hD : (mT key L h).drop k = ((lT h).drop a).merge ((rT h L.length).drop b) (tle key L)) (ha : a < h)
+    (hb : b < L.length - h) :
+    ∃ hk : k < (mT key L h).length, (mT key L h)[k] = (if tle key L a (h + b) then a else h + b) ∧
+      (mT key L h).drop (k + 1) = ((lT h).drop (if tle key L a (h + b) then a + 1 else a)).merge
+        ((rT h L.length).drop (if tle key L a (h + b) then b else b + 1)) (tle key L) := by
+  obtain ⟨hk, h1, h2⟩ := merge_front hD (by rw [lT_length]; exact ha) (by rw [rT_length]; exact hb)
+  simp only [lT_get, rT_get] at h1 h2
+  exact ⟨hk, h1, h2⟩
+
+/-- **One step from the back**: the right half's `q - 1` when the left half's `p - 1` is not above it, else that;
+the halves sorted. -/
+theorem back_step {L : List α} {h j p q : Nat} (hh : h ≤ L.length)
+    (hl : (L.take h).Pairwise fun x y => key x ≤ key y) (hr : (L.drop h).Pairwise fun x y => key x ≤ key y)
+    (hj : j ≤ (mT key L h).length)
+    (hT : (mT key L h).take j = ((lT h).take p).merge ((rT h L.length).take q) (tle key L)) (hp : 0 < p)
+    (hp' : p ≤ h) (hq : 0 < q) (hq' : q ≤ L.length - h) :
+    ∃ hj' : j - 1 < (mT key L h).length,
+      (mT key L h)[j - 1] = (if tle key L (p - 1) (h + q - 1) then h + q - 1 else p - 1) ∧
+      (mT key L h).take (j - 1) = ((lT h).take (if tle key L (p - 1) (h + q - 1) then p else p - 1)).merge
+        ((rT h L.length).take (if tle key L (p - 1) (h + q - 1) then q - 1 else q)) (tle key L) := by
+  obtain ⟨hj', h1, h2⟩ := merge_back (tle_trans key L) (tle_total key L) (lT_sorted key hh hl) (rT_sorted key hh hr)
+    hj hT hp (by rw [lT_length]; exact hp') hq (by rw [rT_length]; exact hq')
+  simp only [lT_get, rT_get, show h + (q - 1) = h + q - 1 by omega] at h1 h2
+  exact ⟨hj', h1, h2⟩
+
+/-- The merge's tags, as many as the scratch. -/
+theorem mT_length {L : List α} {h : Nat} (hh : h ≤ L.length) : (mT key L h).length = L.length := by
+  rw [mT, List.length_merge, lT_length, rT_length]; omega
+
+/-- An element of the output. -/
+theorem out_getD {L : List α} {h k : Nat} (hk : k < (mT key L h).length) :
+    (out key L h).getD k default = L.getD (mT key L h)[k] default := by
+  rw [out, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk]; rfl
+
+/-! ## The output written from both ends -/
+
+omit [Inhabited α] in
+theorem take_set_ge {l : List α} {i n : Nat} (h : n ≤ i) (x : α) : (l.set i x).take n = l.take n := by
+  rw [List.take_set]; exact List.set_eq_of_length_le (by simp; omega)
+
+omit [Inhabited α] in
+theorem drop_set_lt {l : List α} {i n : Nat} (h : i < n) (x : α) : (l.set i x).drop n = l.drop n := by
+  apply List.ext_getElem (by simp)
+  intro j h1 h2
+  simp only [List.getElem_drop, List.getElem_set]
+  split <;> first | omega | rfl
+
+/-- **The front written**: element `k` the output's. -/
+theorem set_front {V O : List α} {k : Nat} {x : α} (hl : V.length = O.length) (hk : k < O.length)
+    (ht : V.take k = O.take k) (hx : O.getD k default = x) : (V.set k x).take (k + 1) = O.take (k + 1) := by
+  rw [List.take_add_one, List.take_add_one, take_set_ge (Nat.le_refl k), ht, List.getElem?_set_self (by omega),
+    List.getElem?_eq_getElem hk, ← hx, getD_eq hk]
+
+/-- **The back written**: element `j - 1` the output's. -/
+theorem set_back {V O : List α} {j : Nat} {x : α} (hl : V.length = O.length) (hj : 0 < j) (hj' : j ≤ O.length)
+    (hd : V.drop j = O.drop j) (hx : O.getD (j - 1) default = x) :
+    (V.set (j - 1) x).drop (j - 1) = O.drop (j - 1) := by
+  have h1 : j - 1 < (V.set (j - 1) x).length := by rw [List.length_set]; omega
+  have h2 : j - 1 < O.length := by omega
+  rw [List.drop_eq_getElem_cons h1, List.drop_eq_getElem_cons h2, Nat.sub_add_cancel hj,
+    drop_set_lt (by omega), hd, List.getElem_set_self, ← hx, getD_eq (by omega)]
+
+omit [Inhabited α] in
+/-- The output, from its front and back. -/
+theorem eq_of_ends {V O : List α} {k : Nat} (ht : V.take k = O.take k)
+    (hd : V.drop k = O.drop k) : V = O := by
+  rw [← List.take_append_drop k V, ht, hd, List.take_append_drop]
 
 /-- The left half's count in a merge of parts of the halves. -/
 theorem count_parts (L : List α) {h n : Nat} (l r : List Nat) (hl : l.Sublist (lT h)) (hr : r.Sublist (rT h n)) :
@@ -209,6 +285,65 @@ theorem odd_next {L : List α} {h i a b p q : Nat}
       have := congrArg List.length hD
       simp only [List.length_drop, List.length_nil] at this
       omega
+
+/-! ## A step of the merge from both ends -/
+
+/-- **Where the ends are**: `k` from the front, `n - k` from the back. -/
+theorem ends_counts {L : List α} {h k a b p q : Nat} (hh : h ≤ L.length) (hk : k ≤ L.length) (ha : a ≤ h)
+    (hb : b ≤ L.length - h) (hp : p ≤ h) (hq : q ≤ L.length - h)
+    (hD : (mT key L h).drop k = ((lT h).drop a).merge ((rT h L.length).drop b) (tle key L))
+    (hT : (mT key L h).take (L.length - k) = ((lT h).take p).merge ((rT h L.length).take q) (tle key L)) :
+    a + b = k ∧ p + q = L.length - k := by
+  have e1 := congrArg List.length hD
+  have e2 := congrArg List.length hT
+  simp only [List.length_drop, List.length_take, List.length_merge, mT_length key hh, lT_length, rT_length] at e1 e2
+  omega
+
+/-- **One step from each end**: the front's next (the left half's on a tie) to the output's `k`, the back's next
+(the right half's on a tie) to its `n - k - 1`; the left half at most the right. -/
+theorem ends_step {L V : List α} {h k a b p q : Nat} (hh : h ≤ L.length)
+    (hl : (L.take h).Pairwise fun x y => key x ≤ key y) (hr : (L.drop h).Pairwise fun x y => key x ≤ key y)
+    (hkh : k < h) (h2 : 2 * h ≤ L.length) (ha : a ≤ h) (hb : b ≤ L.length - h) (hp : p ≤ h)
+    (hq : q ≤ L.length - h)
+    (hD : (mT key L h).drop k = ((lT h).drop a).merge ((rT h L.length).drop b) (tle key L))
+    (hT : (mT key L h).take (L.length - k) = ((lT h).take p).merge ((rT h L.length).take q) (tle key L))
+    (hV : V.length = L.length) (hVt : V.take k = (out key L h).take k)
+    (hVd : V.drop (L.length - k) = (out key L h).drop (L.length - k)) :
+    let cf := tle key L a (h + b)
+    let cb := tle key L (p - 1) (h + q - 1)
+    let a' := if cf then a + 1 else a
+    let b' := if cf then b else b + 1
+    let p' := if cb then p else p - 1
+    let q' := if cb then q - 1 else q
+    let V' := (V.set k (L.getD (if cf then a else h + b) default)).set (L.length - k - 1)
+      (L.getD (if cb then h + q - 1 else p - 1) default)
+    a < h ∧ b < L.length - h ∧ 0 < p ∧ 0 < q ∧ a' ≤ h ∧ b' ≤ L.length - h ∧ p' ≤ h ∧ q' ≤ L.length - h ∧
+      (mT key L h).drop (k + 1) = ((lT h).drop a').merge ((rT h L.length).drop b') (tle key L) ∧
+      (mT key L h).take (L.length - (k + 1)) = ((lT h).take p').merge ((rT h L.length).take q') (tle key L) ∧
+      V'.length = L.length ∧ V'.take (k + 1) = (out key L h).take (k + 1) ∧
+      V'.drop (L.length - (k + 1)) = (out key L h).drop (L.length - (k + 1)) := by
+  intro cf cb a' b' p' q' V'
+  obtain ⟨hab, hpq⟩ := ends_counts key hh (by omega) ha hb hp hq hD hT
+  have hmL := mT_length key hh (L := L)
+  have hoL : (out key L h).length = L.length := by rw [out, List.length_map, hmL]
+  obtain ⟨hk, f1, f2⟩ := front_step key hD (by omega) (by omega)
+  obtain ⟨hj, b1, b2⟩ := back_step key hh hl hr (j := L.length - k) (by omega) hT (by omega) hp (by omega) hq
+  refine ⟨by omega, by omega, by omega, by omega, by simp only [a', cf]; split <;> omega,
+    by simp only [b', cf]; split <;> omega, by simp only [p', cb]; split <;> omega,
+    by simp only [q', cb]; split <;> omega, ?_, ?_, by simp only [V', List.length_set, hV], ?_, ?_⟩
+  · simp only [a', b', cf]; split <;> simp_all
+  · rw [show L.length - (k + 1) = L.length - k - 1 by omega]
+    simp only [p', q', cb]; split <;> simp_all
+  · -- the front
+    simp only [V']
+    rw [take_set_ge (by omega)]
+    exact set_front (by rw [hV, hoL]) (by omega) hVt (by rw [out_getD key hk, f1])
+  · -- the back
+    simp only [V']
+    rw [show L.length - (k + 1) = L.length - k - 1 by omega]
+    refine set_back (by rw [List.length_set, hV, hoL]) (by omega) (by omega) ?_ ?_
+    · rw [drop_set_lt (by omega), hVd]
+    · rw [out_getD key hj, b1]
 
 end ProverAsm.Bus.X64.Sort.SmallP
 
