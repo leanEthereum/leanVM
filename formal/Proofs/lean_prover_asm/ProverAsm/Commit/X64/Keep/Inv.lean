@@ -296,14 +296,14 @@ theorem slotW_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : N
 abbrev roK : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions commitTables ++
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]
 
 /-- `CommitPre`'s regions but `IN_TASK`'s byte and the `tls_index`: the message, the result's fields and `roK`. -/
 abbrev rsK0 (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
   (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
     ProverAsm.Statement.tableRegions commitTables ++
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]
 
 /-- `CommitPre`'s regions: `rsK0`, the dispatcher's `IN_TASK` byte and the `tls_index`. -/
 abbrev rsK (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
@@ -346,7 +346,7 @@ theorem roK_ro {r : BitVec 64 × Nat} (hr : r ∈ roK) :
     r ∈ ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
       [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8),
-        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] := by
   simp only [roK, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
   tauto
 

@@ -525,7 +525,8 @@ theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : Bit
     fun p hj ↦ ⟨(acc.j_ok hJ hj).1, (h.offRt p (.inr hj)).2.1⟩,
     by rw [hH]; exact hd.acc.heapLive, hoff,
     fun i hi ↦ acc.safe_not_own (h.rs_safe (hrow i hi)), hgot,
-    fun i hi hj ↦ h.rsJ _ (hrow i hi) hj, fun p hp' ↦ h.fresh p (acc.rtMem_back hp'), hoffH⟩
+    fun i hi hj ↦ h.rsJ _ (hrow i hi) hj, fun i hi b hb ↦ acc.safe_not_heap (h.rs_safe (hrow i hi)) b hb,
+    fun p hp' ↦ h.fresh p (acc.rtMem_back hp'), hoffH⟩
   refine (hpreS.bind fun st2 hst2 ↦ ?_)
   rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2⟩⟩ | hstop
   · exact ret_step h C hp hd ersp ereg' ec ee hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hpc2 hrsp2

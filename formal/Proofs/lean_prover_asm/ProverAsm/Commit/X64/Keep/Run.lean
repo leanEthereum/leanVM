@@ -247,7 +247,7 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
   obtain ⟨⟨a, hg⟩, hm⟩ := hopen σ0 T pool wp sc msg m0 h pin σ d hps cx hcx
   obtain ⟨hm, hSR⟩ := hm a hg
   have hL := layout_of_pin h hS hps
-  have hI := inv_of_pin h hS hps
+  have hI := inv0_of_pin h hS hps
   have hfa := flags_of_pin hps hg
   have hN : 2 ^ codeLogOf m0 = 2 ^ cx.sh.h := by rw [hcx.hh]
   have hrw := (log_rw_pos h).2

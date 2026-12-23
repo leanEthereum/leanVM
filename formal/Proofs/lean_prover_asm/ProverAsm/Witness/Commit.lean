@@ -216,7 +216,9 @@ def commitLabelTab : List (Label × Int64) :=
     (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0),
     (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802E0), (".LCPI758_0", 0x80300), (".LCPI758_1", 0x80320),
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
-    (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000)]
+    (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000),
+    (zeroStateTable.1, 0x80400), (".LCPI203_0", 0x80500), (".LCPI203_1", 0x80520), (".LCPI203_2", 0x80540),
+    (".LCPI203_3", 0x80548), (".LCPI203_4", 0x80550)]
 
 /-- The vtables the entry points read. -/
 def vtC : List (Label × Label) :=
@@ -240,7 +242,9 @@ def tabIdx (l : Label) : Nat :=
       ".LCPI635_0", ".LCPI636_0", ".LCPI637_0", ".Lanon.8452a034753561ef8dfe2924a1481160.106",
       ".LCPI751_0", ".LCPI756_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0", ".LCPI761_0",
       ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"].zip
-      (List.range' 65 32))).lookup l).getD 0
+      (List.range' 65 32)) ++
+    ([zeroStateTable.1, ".LCPI203_0", ".LCPI203_1", ".LCPI203_2", ".LCPI203_3", ".LCPI203_4"].zip
+      (List.range' 114 6))).lookup l).getD 0
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -444,7 +448,12 @@ def ents : List Ent := [
   (claimOnceSlot.1, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64),
   -- The Merkle builder of `CommitMerkle.lean`: its header, its units' slices, its nodes' buffer, its counters.
   (0xA0000, 328, mHdr), (0xA1000, 32, mUnits), (BitVec.ofNat 64 (2 ^ 62), 96, z 96),
-  (BitVec.ofNat 64 (2 ^ 60), 8, z 8), (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8, z 8)] ++
+  (BitVec.ofNat 64 (2 ^ 60), 8, z 8), (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8, z 8),
+  -- `absorb`'s tables but the round constants: `ZERO_STATE` and `hash_many_from_state_uninit`'s.
+  (0x80400, 200, z 200), (0x80500, 32, ProverAsm.Statement.Keccak.rot8Shuffle),
+  (0x80520, 32, ProverAsm.Statement.Keccak.rot56Shuffle),
+  (0x80540, 8, w 0x8000000000000000), (0x80548, 8, w (LeanVM.Parameters.keccakRC.getD 22 0).toNat),
+  (0x80550, 8, w (LeanVM.Parameters.keccakRC.getD 23 0).toNat)] ++
   -- The vtables' `call` slots, and their bytes before.
   vtEnts 0x90000 vtC ++ vtHeads 0x90000 vtC.length
 
@@ -473,7 +482,8 @@ def lay : List (BitVec 64 × Nat) := [
   (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
   (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1), claimOnceSlot,
   (0xA0000, 328), (0xA1000, 32), (BitVec.ofNat 64 (2 ^ 62), 96), (BitVec.ofNat 64 (2 ^ 60), 8),
-  (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8)] ++
+  (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8),
+  (0x80400, 200), (0x80500, 32), (0x80520, 32), (0x80540, 8), (0x80548, 8), (0x80550, 8)] ++
     vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
@@ -488,6 +498,7 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
     length_frameO, length_frobW, length_rcW, mHdr, mUnits, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes,
+    ProverAsm.Statement.Keccak.rot8Shuffle, ProverAsm.Statement.Keccak.rot56Shuffle, List.length_map, List.length_range,
     List.length_append,
     List.length_replicate,
     List.length_cons, List.length_nil]
@@ -899,6 +910,19 @@ theorem mapped_panicRc :
   · rw [List.mem_singleton] at hr
     subst hr
     exact mapped_rc rcAt_dm
+
+/-- `GLOBAL_PANIC_COUNT`, the round constants and the `call_mut` slot of `absorb`'s `Once::call` are data memory. -/
+theorem mapped_panicRcSlot :
+    ∀ r ∈ [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot],
+      Mapped dm r.1 r.2 := by
+  intro r hr
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact mapped_panic _ (List.mem_singleton_self _)
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact mapped_rc rcAt_dm
+  rw [List.mem_singleton] at hr
+  subst hr
+  exact mapped_of (hold 108 (by decide)) 8 (by decide)
 
 /-! ## `twiddle` -/
 
@@ -1530,8 +1554,8 @@ def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
   have ht : TablesAt sC 0 commitTables :=
-    tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
-      (tablesAt_of sC rfl _ _ (by decide))
+    tablesAt_append (tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide))
+      (frobeniusAt sC rfl _ (by decide))) (tablesAt_of sC rfl _ _ (by decide))) (tablesAt_of sC rfl _ _ (by decide))
   refine ⟨rfl, by decide,
     fragmentFrame8 _ sC 49 (by decide) rfl rfl (by decide) (by decide) (by decide)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
@@ -1542,7 +1566,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
       (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
-        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc),
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRcSlot),
     inlineDispatchPre sC rfl _ mapped_vt_transform (by decide)
       (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
     stackOffLive_of (by decide)⟩

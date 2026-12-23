@@ -246,53 +246,230 @@ theorem merkleAt_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (B
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact h2
 
-/-- **The Merkle sink's invariant at the loop's entry**: `new`'s builder at `1344(%rsp)`, no tables, the flags'
-bytes `keepArena`, the scratch cells. -/
-theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
+/-! ## `absorb`'s tables at the loop's entry
+
+`absorb`'s tables (`absorbTabs`, with the `call_mut` slot's bytes at the start, `slotBytes`) are `CommitPre`'s
+read-only data (`roK`): `commitTables` holds them but the round constants, which `CommitPre` holds apart. None
+of their bytes is written along the fragment (`RoKept`, from `RodataSafe` and the regions' apartness). -/
+
+omit [Host] in
+/-- `absorb`'s tables but the round constants are `commitTables`' last. -/
+theorem commitTables_absorb : absorbTables.filter (·.1 ≠ ProverAsm.Statement.Keccak.rcLabel) =
+    zeroStateTable :: ProverAsm.Statement.Keccak.hashManyTables.tail := by decide +kernel
+
+omit [Host] in
+/-- A table of `absorb`'s is the round constants or one of `commitTables`. -/
+theorem absorb_rc_or {t : Label × List UInt8} (ht : t ∈ absorbTables) :
+    t = (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∨ t ∈ commitTables := by
+  by_cases hl : t.1 = ProverAsm.Statement.Keccak.rcLabel
+  · have h : ∀ t ∈ absorbTables, t.1 = ProverAsm.Statement.Keccak.rcLabel →
+        t = (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) := by decide +kernel
+    exact .inl (h t ht hl)
+  · exact .inr (List.mem_append_right _ (List.mem_filter.mpr ⟨ht, by simpa using hl⟩))
+
+omit [Host] in
+theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by decide +kernel
+
+/-- **`absorb`'s tables' regions are `CommitPre`'s read-only data.** -/
+theorem absorbTabs_roK (dm : DataMem) {r : BitVec 64 × Nat}
+    (hr : r ∈ (absorbTabs (slotBytes dm)).map fun t ↦ (t.1, t.2.length)) : r ∈ roK := by
+  rw [absorbTabs_regions (slotBytes_length dm)] at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    rcases absorb_rc_or ht with rfl | hc
+    · show ((Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec,
+        ProverAsm.Statement.Keccak.rcBytes.length) ∈ roK
+      rw [rcBytes_length]
+      exact List.mem_append_right _ List.mem_cons_self
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hc))
+  · rw [List.mem_singleton] at hr
+    subst hr
+    exact List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
+
+/-- **`absorb`'s tables hold their bytes at the start**: `commitTables`' (`TablesAt`), the round constants
+(`RcAt`) and the slot's own bytes, data memory by `RodataSafe`. -/
+theorem absorbTabs_bytes (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {t : BitVec 64 × List UInt8} (ht : t ∈ absorbTabs (slotBytes m0.dmem)) : BytesAt m0.dmem t.1 t.2 := by
+  obtain ⟨-, -, -, -, -, -, hT, -, -, hrc, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
+  simp only [absorbTabs, List.mem_append, List.mem_map, List.mem_singleton] at ht
+  rcases ht with ⟨t', ht', rfl⟩ | rfl
+  · rcases absorb_rc_or ht' with rfl | hc
+    · exact hrc
+    · exact (hT t' hc).1.1
+  · exact bytesAt_slotBytes (hro claimOnceSlot (List.mem_append_right _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).1
+
+/-- **A byte of `absorb`'s tables** is protected and none the fragment writes of the frame. -/
+theorem absorbTabs_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {t : BitVec 64 × List UInt8} (ht : t ∈ absorbTabs (slotBytes m0.dmem)) {q : BitVec 64}
+    (hq : InRange t.1 t.2.length q) : Prot σ0 T sc m0 q ∧ ¬ SlotW m0 q := by
+  have hr : (t.1, t.2.length) ∈ roK := absorbTabs_roK m0.dmem (List.mem_map_of_mem ht)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
+  exact ⟨prot_rs h (roK_rs hr) (hro _ (roK_ro hr)).1 hq, slotW_not h hS (.inr hr) hq⟩
+
+/-- `absorb`'s tables' regions do not wrap around. -/
+theorem absorbTabs_noWrap (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {r : BitVec 64 × Nat} (hr : r ∈ (absorbTabs (slotBytes m0.dmem)).map fun t ↦ (t.1, t.2.length)) :
+    NoWrap r.1 r.2 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
+  exact (hreg r (roK_rs (msg := msg) (absorbTabs_roK m0.dmem hr))).1.1
+
+/-- **`absorb`'s tables' regions are pairwise apart**: up to moving the round constants after the others, a
+sublist of `CommitPre`'s regions. -/
+theorem absorbTabs_pairwise (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    ((absorbTabs (slotBytes m0.dmem)).map fun t ↦ (t.1, t.2.length)).Pairwise
+      fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, hpw⟩, -⟩ := id h
+  rw [absorbTabs_regions (slotBytes_length _)]
+  let f : Label × List UInt8 → BitVec 64 × Nat := fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)
+  let R := ProverAsm.Statement.Keccak.hashManyTables.tail.map f
+  let rrc : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
+  have e1 : ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot] =
+      f zeroStateTable :: rrc :: (R ++ [claimOnceSlot]) := by
+    show List.map f (zeroStateTable :: (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ::
+      ProverAsm.Statement.Keccak.hashManyTables.tail) ++ [claimOnceSlot] = _
+    simp only [List.map_cons, List.cons_append, f, rcBytes_length]
+    rfl
+  have e2 : ProverAsm.Statement.tableRegions commitTables =
+      ProverAsm.Statement.tableRegions (standardTables ++ transformTables) ++ (f zeroStateTable :: R) := by
+    show List.map f (standardTables ++ transformTables ++ _) = _
+    rw [commitTables_absorb, List.map_append, List.map_cons]
+    rfl
+  rw [e2] at hpw
+  rw [e1]
+  have hsub : List.Sublist ((f zeroStateTable :: R) ++ [rrc, claimOnceSlot])
+      ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
+        (ProverAsm.Statement.tableRegions (standardTables ++ transformTables) ++ (f zeroStateTable :: R)) ++
+        ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+        [rrc, claimOnceSlot]) :=
+    (((List.sublist_append_right _ _).trans (List.sublist_append_right _ _)).trans
+      (List.sublist_append_left _ _)).append (List.Sublist.refl _)
+  have hperm : List.Perm ((f zeroStateTable :: R) ++ [rrc, claimOnceSlot])
+      (f zeroStateTable :: rrc :: (R ++ [claimOnceSlot])) :=
+    List.Perm.cons _ List.perm_middle
+  exact (hpw.sublist hsub).perm hperm fun h => apart_symm h
+
+omit [Host] in
+/-- The sink's regions with tables `tabs`: those without, then the tables'. -/
+theorem merkleRegions_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    (tabs : List (BitVec 64 × List UInt8)) :
+    merkleRegions p base units uptr N cut tabs =
+      merkleRegions p base units uptr N cut [] ++ tabs.map fun t ↦ (t.1, t.2.length) := by
+  simp only [merkleRegions, List.map_nil, List.append_nil, List.cons_append]
+
+omit [Host] in
+/-- **The sink's invariant with tables `tabs`** from the one without: the tables' bytes none of `Arena`, `Free`
+or the flags' pointer and mapped, their bytes held, their regions not wrapping around, pairwise apart and apart
+from the builder's. -/
+theorem merkleInv_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
+    {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d : DataMem}
+    (h0 : MerkleInv p base units uptr N cut lh [] Arena Free d)
+    (hq : ∀ t ∈ tabs, ∀ q, InRange t.1 t.2.length q →
+      ¬ Arena q ∧ ¬ Free q ∧ ¬ PtrWord p q ∧ (d.get? q).isSome)
+    (hb : ∀ t ∈ tabs, BytesAt d t.1 t.2)
+    (hnw : ∀ r ∈ tabs.map (fun t ↦ (t.1, t.2.length)), NoWrap r.1 r.2)
+    (hpw : (tabs.map fun t ↦ (t.1, t.2.length)).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (hap : ∀ r ∈ merkleRegions p base units uptr N cut [], ∀ r' ∈ tabs.map (fun t ↦ (t.1, t.2.length)),
+      Apart r.1 r.2 r'.1 r'.2) :
+    MerkleInv p base units uptr N cut lh tabs Arena Free d := by
+  obtain ⟨hown, hMA, hfl, -, hnw0, hpw0⟩ := h0
+  refine ⟨fun q hq' => ?_, hMA, hfl, hb, ?_, ?_⟩
+  · rcases hq' with h1 | h1 | h1 | h1 | ⟨t, ht, h1⟩
+    · exact hown q (Or.inl h1)
+    · exact hown q (Or.inr (Or.inl h1))
+    · exact hown q (Or.inr (Or.inr (Or.inl h1)))
+    · exact hown q (Or.inr (Or.inr (Or.inr (Or.inl h1))))
+    · exact hq t ht q h1
+  · rw [merkleRegions_tabs]
+    intro r hr
+    rcases List.mem_append.mp hr with hr | hr
+    · exact hnw0 r hr
+    · exact hnw r hr
+  · rw [merkleRegions_tabs, List.pairwise_append]
+    exact ⟨hpw0, hpw, hap⟩
+
+/-- The builder's header does not wrap around. -/
+theorem hdr_noWrap (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    NoWrap (frameAt m0 1344) 328 := by
+  have hf : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
+  unfold NoWrap
+  rw [show frameAt m0 1344 = rspOf m0 + BitVec.ofNat 64 1344 from rfl, MerkleInst.toNat_add_ofNat (by omega)]
+  omega
+
+/-- The flags' pointer is a byte of a frame slot the fragment writes. -/
+theorem ptrWord_slotW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
+    (hw : PtrWord (frameAt m0 1344) q) : SlotW m0 q := by
+  have hnwp := hdr_noWrap h
+  have e : (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr).toNat = (frameAt m0 1344).toNat + 288 := by
+    unfold NoWrap at hnwp; exact MerkleInst.toNat_add_ofNat (by unfold mbFlagsPtr; omega)
+  unfold PtrWord at hw
+  rw [Sym.inRange_iff (by rw [e]; unfold NoWrap at hnwp; omega), e] at hw
+  exact slotW_frame (show (1344, 328) ∈ slotsW by decide) ((Sym.inRange_iff hnwp).mpr (by omega))
+
+/-- Every block of the builder holds a byte at the loop's entry. -/
+theorem pin_pos {pin : JPins} {σ : RtState} {d : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    ∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 := by
+  obtain ⟨-, -, ⟨hB, -, -⟩, -⟩ := hps
+  obtain ⟨-, -, hcl, -, -, -, -, -, -, -, -, -, -, -, -, hups, -⟩ := hB
+  have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
+  rw [hnl] at hups hcl
+  have hlog : Nat.log2 (2 ^ codeLogOf m0) = codeLogOf m0 := Nat.log2_two_pow
+  intro r hr
+  rcases List.mem_cons.mp hr with rfl | hr
+  · have hc' : (builder0 lanes m0).cut ≤ codeLogOf m0 := hlog ▸ hcl
+    have h2 : 2 ≤ (2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut := by
+      rw [Nat.shiftRight_eq_div_pow, ← Nat.pow_succ', Nat.pow_div (by omega) (by decide)]
+      have := Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ codeLogOf m0 + 1 - (builder0 lanes m0).cut by omega)
+      simpa using this
+    show 0 < 32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1)
+    omega
+  rcases List.mem_cons.mp hr with rfl | hr
+  · show 0 < 16 * pin.ups.length
+    omega
+  rcases List.mem_append.mp hr with hr | hr
+  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+    have hj := List.mem_range.mp hj
+    have h1 : 1 ≤ 2 ^ codeLogOf m0 >>> j := by
+      rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
+      exact Nat.one_le_two_pow
+    show 0 < 8 * ((2 ^ codeLogOf m0 >>> j + unitNodes - 1) / unitNodes)
+    have : 1 ≤ (2 ^ codeLogOf m0 >>> j + unitNodes - 1) / unitNodes :=
+      (Nat.le_div_iff_mul_le (by decide)).mpr (by simp only [unitNodes]; omega)
+    omega
+  · simp at hr
+
+/-- The sink's regions at the loop's entry are the header and the builder's blocks. -/
+theorem pin_regions {pin : JPins} {σ : RtState} {d : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    merkleRegions (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
+      (builder0 lanes m0).cut [] = (frameAt m0 1344, mbBytes) :: builderBlocks lanes m0 pin.np pin.up pin.ups := by
+  obtain ⟨-, -, ⟨hB, -, -⟩, -⟩ := hps
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hups, -⟩ := hB
+  have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
+  rw [hnl] at hups
+  simp only [merkleRegions, builderBlocks, builderRegions, List.map_nil, List.append_nil, Option.toList,
+    List.tail_cons, hups]
+  rfl
+
+/-- **The Merkle sink's invariant at the loop's entry, without tables**: `new`'s builder at `1344(%rsp)`, the
+flags' bytes `keepArena`, the scratch cells. -/
+theorem inv0_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
       d.dmem := by
-  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, -, -, -, -, -⟩ := hps
+  have hpos := pin_pos hps
+  have hreg := pin_regions hps
+  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -⟩ := hps
   have hMA := merkleAt_of_builderAt hB
-  obtain ⟨-, hpow, hcl, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
-  rw [hnl] at hnw hups hcl
-  have hlog : Nat.log2 (2 ^ codeLogOf m0) = codeLogOf m0 := Nat.log2_two_pow
+  rw [hnl] at hnw hups
   have hnwu : ∀ j < pin.ups.length, 0 < unitCount (builder0 lanes m0) j →
       NoWrap (pin.ups.getD j 0) (8 * unitCount (builder0 lanes m0) j) := fun j hj h0 =>
     (hfr _ (mem_builderBlocks_ups hj) (by show 0 < 8 * _; omega)).2.2.2.1
-  -- the header does not wrap around
-  have hnwp : NoWrap (frameAt m0 1344) 328 := by
-    have hf : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
-    unfold NoWrap
-    rw [show frameAt m0 1344 = rspOf m0 + BitVec.ofNat 64 1344 from rfl, MerkleInst.toNat_add_ofNat (by omega)]
-    omega
-  -- every block of the builder holds a byte
-  have hpos : ∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 := by
-    intro r hr
-    rcases List.mem_cons.mp hr with rfl | hr
-    · have hc' : (builder0 lanes m0).cut ≤ codeLogOf m0 := hlog ▸ hcl
-      have h2 : 2 ≤ (2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut := by
-        rw [Nat.shiftRight_eq_div_pow, ← Nat.pow_succ', Nat.pow_div (by omega) (by decide)]
-        have := Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ codeLogOf m0 + 1 - (builder0 lanes m0).cut by omega)
-        simpa using this
-      show 0 < 32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1)
-      omega
-    rcases List.mem_cons.mp hr with rfl | hr
-    · show 0 < 16 * pin.ups.length
-      omega
-    rcases List.mem_append.mp hr with hr | hr
-    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-      have hj := List.mem_range.mp hj
-      have h1 : 1 ≤ 2 ^ codeLogOf m0 >>> j := by
-        rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
-        exact Nat.one_le_two_pow
-      show 0 < 8 * ((2 ^ codeLogOf m0 >>> j + unitNodes - 1) / unitNodes)
-      have : 1 ≤ (2 ^ codeLogOf m0 >>> j + unitNodes - 1) / unitNodes :=
-        (Nat.le_div_iff_mul_le (by decide)).mpr (by simp only [unitNodes]; omega)
-      omega
-    · simp at hr
+  have hnwp := hdr_noWrap h
   -- a byte of the header is protected
   have hhdr : ∀ q, InRange (frameAt m0 1344) 328 q → Prot σ0 T sc m0 q := fun q hq => by
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwp hq
@@ -319,12 +496,6 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hup : (pin.up, 16 * pin.ups.length) ∈ builderBlocks lanes m0 pin.np pin.up pin.ups :=
     List.mem_cons_of_mem _ List.mem_cons_self
   have hnwup : NoWrap pin.up (16 * pin.ups.length) := (hfr _ hup (hpos _ hup)).2.2.2.1
-  -- the site's regions are the header and the builder's blocks
-  have hreg : merkleRegions (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut [] = (frameAt m0 1344, mbBytes) :: builderBlocks lanes m0 pin.np pin.up pin.ups := by
-    simp only [merkleRegions, builderBlocks, builderRegions, List.map_nil, List.append_nil, Option.toList,
-      List.tail_cons, hups]
-    rfl
   refine ⟨fun q hq => ?_, hnl ▸ hMA, fun i hi => hk _ (hdr_prot h hS (by unfold mbFlagsPtr; omega)).2.1,
     fun t ht => absurd ht List.not_mem_nil, ?_, ?_⟩
   · rcases hq with ⟨hh, hnp⟩ | ⟨j, hj, hu⟩ | hnb | hib | ⟨t, ht, -⟩
@@ -346,10 +517,55 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     · exact hnwp
     · exact (hfr r hr (hpos r hr)).2.2.2.1
   · rw [hreg, List.pairwise_cons]
-    refine ⟨fun r hr => Fragment.apart_of_disjoint (show 0 < mbBytes by decide) (hpos r hr) hnwp (hfr r hr (hpos r hr)).2.2.2.1
-      fun q h1 h2 => ?_, hpw⟩
+    refine ⟨fun r hr => Fragment.apart_of_disjoint (show 0 < mbBytes by decide) (hpos r hr) hnwp
+      (hfr r hr (hpos r hr)).2.2.2.1 fun q h1 h2 => ?_, hpw⟩
     have hp := hhdr q h1
     exact not_new_of hp.1 hp.2.1 ((hfr r hr (hpos r hr)).byte h2)
+
+/-- **`absorb`'s tables keep their bytes** from the start to `d` (`RoKept`). -/
+theorem absorbTabs_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {d : MachineData}
+    (hro : RoKept m0 d) {t : BitVec 64 × List UInt8} (ht : t ∈ absorbTabs (slotBytes m0.dmem)) :
+    BytesAt d.dmem t.1 t.2 := by
+  intro i hi
+  have hr : (t.1, t.2.length) ∈ roK := absorbTabs_roK m0.dmem (List.mem_map_of_mem ht)
+  rw [hro _ hr i hi]
+  exact absorbTabs_bytes h ht i hi
+
+/-- **`absorb`'s tables are apart from the builder's header and blocks** at the loop's entry. -/
+theorem absorbTabs_apart (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {pin : JPins} {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    ∀ r ∈ (frameAt m0 1344, mbBytes) :: builderBlocks lanes m0 pin.np pin.up pin.ups,
+      ∀ r' ∈ (absorbTabs (slotBytes m0.dmem)).map (fun t ↦ (t.1, t.2.length)), Apart r.1 r.2 r'.1 r'.2 := by
+  have hpos := pin_pos hps
+  obtain ⟨-, -, ⟨-, hfr, -⟩, -⟩ := hps
+  intro r hr r' hr'
+  have hnw' := absorbTabs_noWrap h hr'
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr'
+  have hT : 0 < t.2.length := absorbTabs_pos (slotBytes_length _) t ht
+  have hTb : ∀ q, InRange t.1 t.2.length q → Prot σ0 T sc m0 q ∧ ¬ SlotW m0 q := fun q hq =>
+    absorbTabs_byte h hS ht hq
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact Fragment.apart_of_disjoint (show 0 < mbBytes by decide) hT (hdr_noWrap h) hnw'
+      fun q h1 h2 => (hTb q h2).2 (slotW_frame (show (1344, 328) ∈ slotsW by decide) h1)
+  · exact Fragment.apart_of_disjoint (hpos r hr) hT (hfr r hr (hpos r hr)).2.2.2.1 hnw'
+      fun q h1 h2 => have hp := (hTb q h2).1
+        not_new_of hp.1 hp.2.1 ((hfr r hr (hpos r hr)).byte h1)
+
+/-- **The Merkle sink's invariant at the loop's entry**: `new`'s builder at `1344(%rsp)`, `absorb`'s tables with
+the `call_mut` slot's bytes at the start (`absorbTabs`), the flags' bytes `keepArena`, the scratch cells. -/
+theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
+    {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
+      (builder0 lanes m0).cut (builder0 lanes m0).leaves (absorbTabs (slotBytes m0.dmem))
+      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d.dmem := by
+  refine merkleInv_tabs (inv0_of_pin h hS hps) (fun t ht q hq => ?_)
+    (fun t ht => absorbTabs_kept h hps.2.2.2.2.2.2.2.2.2 ht) (fun r hr => absorbTabs_noWrap h hr)
+    (absorbTabs_pairwise h) ?_
+  · obtain ⟨hp, hw⟩ := absorbTabs_byte h hS ht hq
+    exact ⟨fun ha => hp.not_rtMem ha.1, not_free_of_prot hp, fun hw' => hw (ptrWord_slotW h hw'),
+      hps.2.1 _ hp.2.1⟩
+  · rw [pin_regions hps]
+    exact absorbTabs_apart h hS hps
 
 end
 
@@ -360,6 +576,7 @@ end
 #guard_axioms FreshK.mapped
 #guard_axioms layout_of_pin
 #guard_axioms merkleAt_of_builderAt
+#guard_axioms merkleInv_tabs
 #guard_axioms inv_of_pin
 
 end

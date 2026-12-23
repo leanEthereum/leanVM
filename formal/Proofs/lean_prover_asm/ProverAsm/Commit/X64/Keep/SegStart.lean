@@ -193,23 +193,6 @@ variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {
   {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : Conf}
   {ups : List (BitVec 64)} {xs : List K} {sb : List UInt8}
 
-/-- The tables the sink's invariant holds for `absorb`: `absorbTables` at their labels, then the bytes `sb`
-of the `call_mut` slot `OnceLock::initialize` calls through. -/
-def absorbTabs (sb : List UInt8) : List (BitVec 64 × List UInt8) :=
-  absorbTables.map (fun t ↦ ((Kraken.label! t.1).toBitVec, t.2)) ++ [(claimOnceSlot.1, sb)]
-
-theorem absorbTabs_regions (hsb : sb.length = 8) :
-    (absorbTabs sb).map (fun t ↦ (t.1, t.2.length)) =
-      ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot] := by
-  simp [absorbTabs, ProverAsm.Statement.tableRegions, hsb, claimOnceSlot]
-
-theorem absorbTabs_pos (hsb : sb.length = 8) : ∀ t ∈ absorbTabs sb, 0 < t.2.length := by
-  have h : ∀ t ∈ absorbTables, 0 < t.2.length := by decide +kernel
-  simp only [absorbTabs, List.mem_append, List.mem_map, List.mem_singleton]
-  rintro t (⟨t', ht', rfl⟩ | rfl)
-  · exact h t' ht'
-  · rw [hsb]; decide
-
 omit [Kraken.Labels] in
 /-- The flags of `flagsOf` are `G0` bytes of `Arena`, not wrapping, when represented. -/
 theorem flags_of_rep (hL : Layout p np uptr N cut Arena Free)

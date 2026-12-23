@@ -136,6 +136,17 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       · exact unm hw
   · exact unm hw
 
+omit [Host] in
+/-- **The read-only data `CommitPre` names keeps its bytes** from the start `m0` to `d` (`roK`). -/
+def RoKept [Kraken.Labels] (m0 d : MachineData) : Prop :=
+  ∀ r ∈ roK, ∀ i < r.2, d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i)
+
+/-- The fragment's memory keeps the read-only data's bytes (`rodata_same`; data memory by `RodataSafe`). -/
+theorem roKept_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) : RoKept m0 d := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
+  exact fun r hr i hi => rodata_same h hS hf (.inr hr) hi ((hro r (roK_ro hr)).1 i hi)
+
 /-- **A callee finds its tables** at a call from the fragment entered at the frame's base with `Sr + 8 ≤ S`
 bytes: tables of `commitTables`, with the bytes they had at the start. -/
 theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)

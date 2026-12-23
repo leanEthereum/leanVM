@@ -525,7 +525,7 @@ theorem regP_table (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     RegP σ0 σ T sc m0 msg Sr d r := by
   refine regP_rs h hSr hrt hd ((start_sub m0 msg).subset (List.mem_cons_of_mem _ hr)) ?_ (transformTables_pos r hr)
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact mapped_of_bytes (h.2.2.2.2.2.2.1 t (List.mem_append_right _ ht)).1.1
+  exact mapped_of_bytes (h.2.2.2.2.2.2.1 t (List.mem_append_left _ (List.mem_append_right _ ht))).1.1
 
 /-- The message at the call. -/
 theorem regP_msg (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
@@ -838,9 +838,8 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     intro r hr
     rcases List.mem_append.mp hr with hr | hr
     · have hc : r ∈ ProverAsm.Statement.tableRegions commitTables := by
-        unfold ProverAsm.Statement.tableRegions commitTables
-        rw [List.map_append]
-        exact List.mem_append_right _ hr
+        obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        exact List.mem_map_of_mem (List.mem_append_left _ (List.mem_append_right _ ht))
       have hro := hRO r (List.mem_append_left _ (List.mem_append_left _ hc))
       refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
       have hp := ((rTab r hr).2.2 _ (inRange_add _ hi)).1
@@ -1091,7 +1090,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c6 => exact sStack
   case c6w => exact sWin
   case c7 => exact sFits
-  case c8 => exact tablesAt_leaf h hSr hfs hk1 hrsp fun t ht => List.mem_append_right _ ht
+  case c8 => exact tablesAt_leaf h hSr hfs hk1 hrsp fun t ht => List.mem_append_left _ (List.mem_append_right _ ht)
   case c9 => exact vtablesAt_leaf h hS8 hfs fun v hv => List.mem_append_right _ hv
   case c10 => exact hN1
   case c11 => exact hrdx
