@@ -245,10 +245,14 @@ def PaddingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : T
       ∀ r ∈ tableRegions (keccakPaddingTables ++ keccakWindowsTables), ∀ i < r.2, ¬ σ.own (off r.1 i))
 
 /-- `Table::padding`'s return: at RDI a `Vec<F64>` of the table's padding row (`TableKind.padding`), its capacity its
-length, in a fresh heap block; memory changed only in the result and the runtime's; every live block kept. -/
+length, in a fresh heap block; memory changed only in the result and the runtime's; the runtime given nothing
+(`NoGift`: the result's 24 bytes are the caller's); the row's block the only new live one (each `padding` makes one
+`calloc` of its row's constant size, then returns: 15 words for `XOR` and `MUL` (`Arith`, assembly line 173447), 8
+for `SET` (171981), 15 for `DEREF` (170100), 14 for `JUMP` (166916), 137 for `KECCAK` (163141)). -/
 def PaddingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
     Prop :=
-  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
+    σ'.live = (ptr, 8 * kind.padding.size) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr kind.padding.size ∧ UsizeAt m'.dmem (reg m .rdi) kind.padding.size ∧
     Fresh S σ σ' m m' ptr (8 * kind.padding.size) ∧ KsAt m'.dmem ptr kind.padding.toList
 
@@ -319,7 +323,9 @@ def SelfAt (d : DataMem) (a : BitVec 64) : TableKind → Prop
 stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the pool set up with the workers' scratches
 `sc` (`FillCtx::runs` dispatches), the thread's `tls_index` at `inTaskTlsIndexLabel` and its `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear; the
-table's receiver; one window per committed column, each empty or of the height; the context and the windows'
+table's receiver; one window per committed column (a nonempty window not of the height makes `FillCtx::runs`'
+`assert_eq!(out[c].len(), n)` panic, `crates/prover/lean_vm_core/src/tables.rs:165`, so the call may stop); the
+context and the windows'
 slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
 pool's, a scratch's, the GOT's, `IN_TASK`'s or `TABLES`'; the windows and `filled` pairwise apart, off the stack, none
 of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
@@ -340,7 +346,6 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ SelfAt m.dmem (reg m .rdi) kind ∧
     (reg m .rcx).toNat = kind.nCommittedColumns ∧ a.windows.length = kind.nCommittedColumns ∧
-    (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     FillCtxAt m.dmem ctx kind a ∧ WindowsAt m.dmem (reg m .rdx) a.windows ∧
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧

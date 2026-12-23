@@ -66,7 +66,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if j == 2060 then
       if A.i == 2027 then edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S
       else (A.i == 2113 || A.i == 2125) && edgeS4 [] A (cH (k + 1)) lf.S
-    else if j == 2158 then k == 5 && edgeS4 (σ5 lf.S) A c5 lf.S
+    else if j == 2158 then k == 5 && (A.i == 2113 || A.i == 2125) && edgeS4 (σ5 lf.S) A c5 lf.S
     else false
   | .call l r =>
     lf.S.reg .rsp == some (.ptr 0 0) && r == A.ret &&
