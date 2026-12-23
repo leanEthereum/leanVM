@@ -84,8 +84,9 @@ theorem rs_get {A : Cut2} (hrs : A.rs.take 6 = baseRs) {j : Nat} (hj : j < 6) :
     A.rs[j]? = baseRs[j]? := by
   rw [← List.getElem?_take_of_lt hj, hrs]
 
-/-- `start`'s writes: the slot and the output's `length` and `fault_pc`. -/
-def W (c : SC) (p : BitVec 64) : Prop := InRange c.res 296 p ∨ InRange (at' c.outp 16) 16 p
+/-- `start`'s writes: the slot, the output's `length` and `fault_pc`, the statics memory. -/
+def W (c : SC) (p : BitVec 64) : Prop :=
+  InRange c.res 296 p ∨ InRange (at' c.outp 16) 16 p ∨ c.SM p
 
 /-- A byte the frame's base or the callees' stack holds is the call's scratch stack. -/
 theorem scratch_of (h : SHyp c) {a : BitVec 64}
@@ -131,17 +132,20 @@ theorem dirty0_final (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : N
     obtain ⟨rfl, -⟩ := hb
     unfold NoWrap at hnwO
     simp only at h1 h2
-    refine .inr (.inr ?_)
+    refine .inr (.inr (.inl ?_))
     rw [inRange_iff (by rw [at', toNat_add_ofNat _ _ (by omega)]; omega), at',
       toNat_add_ofNat _ _ (by omega)]
     omega
 
-/-- A byte of the outer memory: the runtime's at the entry or the call's scratch stack. -/
+/-- A byte of the outer memory: the runtime's at the entry, the call's scratch stack or the
+statics memory. -/
 theorem out_final (h : SHyp c) {a : BitVec 64} (ha : c.Out a) :
-    c.σ₀.own a ∨ scratch c.m0 (c.S + fsz) a := by
-  rcases ha with ha | ha
+    c.σ₀.own a ∨ scratch c.m0 (c.S + fsz) a ∨ c.SM a := by
+  rcases ha with ha | ha | ha
   · exact .inl ha
-  · refine .inr (scratch_of h ?_)
+  rotate_left
+  · exact .inr (.inr ha)
+  · refine .inr (.inl (scratch_of h ?_))
     have := h.rsp
     have hbt := SC.base_toNat h
     have hbs : (c.base - BitVec.ofNat 64 c.S).toNat = c.base.toNat - c.S := by
@@ -224,9 +228,10 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
       · exact .inr (.inr (.inl hq))
     · exact .inr (.inr (.inl (.inl (hlimR q hq))))
   · exact hq.elim
-  · rcases out_final h hq with hq | hq
+  · rcases out_final h hq with hq | hq | hq
     · exact .inl hq
     · exact .inr (.inl hq)
+    · exact .inr (.inr (.inl (.inr (.inr hq))))
   · exact .inr (.inr (.inr hq))
 
 end

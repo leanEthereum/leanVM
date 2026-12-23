@@ -36,9 +36,9 @@ open ProverX64V3Clmul.Shim (RtNow TodoOk Rt Ctx inRange_exists inRange_of live_a
 namespace SC
 
 /-- **Bytes no callee claims**: data memory at the entry, not the runtime's, not the callees'
-stack. -/
+stack, not the statics memory. -/
 def Held (c : SC) (a : BitVec 64) : Prop :=
-  (c.m0.dmem.get? a).isSome ∧ ¬ c.σ₀.own a ∧ ¬ c.Below a
+  (c.m0.dmem.get? a).isSome ∧ ¬ c.σ₀.own a ∧ ¬ c.Below a ∧ ¬ c.SM a
 
 end SC
 
@@ -61,7 +61,17 @@ theorem SHyp.got (h : SHyp c) : GotApart c.res 296 ∧ GotApart c.outp 32 :=
 
 theorem SHyp.statics (h : SHyp c) : StartStatics c.σ₀ c.m0.dmem
     (ProverAsm.Statement.TranscriptTier.stackRegion c.m0 (c.S + fsz)) [(c.res, 296), (c.outp, 32)] :=
-  h.pre.2.2.2.2.2.2.2.2.2
+  h.pre.2.2.2.2.2.2.2.2.2.1
+
+theorem SHyp.sm (h : SHyp c) : StartSMApart c.SM c.σ₀ c.m0 (c.S + fsz) c.res c.outp c.R :=
+  h.pre.2.2.2.2.2.2.2.2.2.2
+
+omit [Host] in
+/-- The byte at offset `j < n` of `n` bytes is one of them. -/
+theorem inRange_ofs (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + BitVec.ofNat 64 j) := by
+  show (b + BitVec.ofNat 64 j - b).toNat < n
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
 omit [Host] in
 theorem StaticsContent.emptyTable [Host] {σ : RtState} {d : DataMem} (h : StaticsContent σ d) :
@@ -154,26 +164,32 @@ theorem held_frame (h : SHyp c) {i : Nat} (hi : i < fsz + 8) : c.Held (c.base + 
   have heq : c.base + BitVec.ofNat 64 i = c.base - BitVec.ofNat 64 c.S + BitVec.ofNat 64 (c.S + i) :=
     addr_eq (by omega) (by omega) (by omega)
   obtain ⟨h1, h2⟩ := stack_byte h (j := c.S + i) (by omega)
+  have hs : scratchRet c.m0 (c.S + fsz) (c.base + BitVec.ofNat 64 i) := by
+    rw [heq]
+    exact (stack_scratch h).mp (inRange_ofs _ (by omega))
   rw [← heq] at h1 h2
-  refine ⟨h1, h2, fun hB ↦ ?_⟩
+  refine ⟨h1, h2, fun hB ↦ ?_, fun hsm ↦ (h.sm _ hsm).2.1 hs⟩
   unfold SC.Below at hB
   rw [inRange_iff (by omega), hl, toNat_add_ofNat _ _ (by omega), hb] at hB
   omega
 
-/-- A byte off the entry's stack, data memory then and not the runtime's, is held. -/
+/-- A byte off the entry's stack, data memory then and not the runtime's nor the statics memory,
+is held. -/
 theorem held_of (h : SHyp c) {a : BitVec 64} (hm : (c.m0.dmem.get? a).isSome) (ho : ¬ c.σ₀.own a)
-    (hs : ¬ scratchRet c.m0 (c.S + fsz) a) : c.Held a :=
-  ⟨hm, ho, fun hB ↦ hs ((stack_scratch h).mp (below_stack h hB))⟩
+    (hs : ¬ scratchRet c.m0 (c.S + fsz) a) (hsm : ¬ c.SM a) : c.Held a :=
+  ⟨hm, ho, fun hB ↦ hs ((stack_scratch h).mp (below_stack h hB)), hsm⟩
 
 /-- `res`' bytes are held. -/
 theorem held_res (h : SHyp c) {i : Nat} (hi : i < 296) : c.Held (c.res + BitVec.ofNat 64 i) := by
   obtain ⟨hm, -, hn⟩ := h.objs (c.res, 296) (by simp [SC.res])
-  exact held_of h (hm i hi) (hn i hi).1 (hn i hi).2
+  exact held_of h (hm i hi) (hn i hi).1 (hn i hi).2 fun hsm ↦
+    (h.sm _ hsm).2.2.1 (inRange_ofs _ hi)
 
 /-- The output's bytes are held. -/
 theorem held_outp (h : SHyp c) {i : Nat} (hi : i < 32) : c.Held (c.outp + BitVec.ofNat 64 i) := by
   obtain ⟨hm, -, hn⟩ := h.objs (c.outp, 32) (by simp [SC.outp])
-  exact held_of h (hm i hi) (hn i hi).1 (hn i hi).2
+  exact held_of h (hm i hi) (hn i hi).1 (hn i hi).2 fun hsm ↦
+    (h.sm _ hsm).2.2.2.1 (inRange_ofs _ hi)
 
 /-- The input's 192 bytes are the input's area `R` and held. -/
 theorem inp_R (h : SHyp c) {i : Nat} (hi : i < 192) : c.R (c.inp + BitVec.ofNat 64 i) ∧
@@ -188,14 +204,18 @@ theorem inp_R (h : SHyp c) {i : Nat} (hi : i < 192) : c.R (c.inp + BitVec.ofNat 
 theorem held_inp (h : SHyp c) {i : Nat} (hi : i < 192) : c.Held (c.inp + BitVec.ofNat 64 i) := by
   obtain ⟨hR, hm⟩ := inp_R h hi
   obtain ⟨ho, hs, -, -⟩ := h.areas _ hR
-  exact held_of h hm ho hs
+  exact held_of h hm ho hs fun hsm ↦ (h.sm _ hsm).2.2.2.2.1 hR
 
 /-- `free`'s GOT slot's bytes are held. -/
 theorem held_got (h : SHyp c) {i : Nat} (hi : i < 8) :
     c.Held (gotAddr "free" + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, ⟨hgs, -⟩, hoff⟩ := h.rtpre
   obtain ⟨⟨hm, -⟩, -, hno⟩ := hgs "free" (by decide)
-  exact held_of h (hm i hi) (hno i hi) (hoff "free" (by decide) i hi)
+  refine held_of h (hm i hi) (hno i hi) (hoff "free" (by decide) i hi) fun hsm ↦
+    (h.sm _ hsm).2.2.2.2.2.1 "free" (by decide) i hi ?_
+  show (_ - _ : BitVec 64).toNat < 1
+  rw [BitVec.sub_self]
+  decide
 
 omit [Host] in
 theorem inRange_mono {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hn : n ≤ n') :
@@ -211,6 +231,9 @@ theorem held_table (h : SHyp c) {i : Nat} (hi : i < 32) :
     simp [staticRegions, startRo]
   obtain ⟨⟨hw, -⟩, hz, -, -⟩ := StaticsContent.emptyTable hc
   refine held_of h ?_ (hown _ hmem i hi) ((hr _ (List.mem_append_left _ hmem)).2.2 i hi).1
+    fun hsm ↦ (h.sm _ hsm).2.2.2.2.2.2 _
+      (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
+      (inRange_ofs _ hi)
   by_cases h8 : i < 8
   · exact hw i h8
   · have := hz (i - 8) (by simp; omega)
@@ -344,7 +367,7 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     have hf : ∀ a, c.rc.Fresh a → c.Out a ∨ Unm c.m0 a := fun a h ↦ h.imp .inl id
     rcases ha with ha | ha | ha | ha
     · exact hf a (hown a ha)
-    · exact .inl (.inr ha)
+    · exact .inl (.inr (.inl ha))
     · exact hf a (hG a ha)
     · refine .inr ?_
       unfold Unm
@@ -359,7 +382,7 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · have hh := held_base h hrs hlab hA h6 hr hi
       rintro (ha | ha | ha | ha)
       · exact hh.not_fresh (hown _ ha)
-      · exact hh.2.2 ha
+      · exact hh.2.2.1 ha
       · exact hh.not_fresh (hG _ ha)
       · have := hk0 _ hh.1
         rw [Option.isNone_iff_eq_none.mp ha] at this

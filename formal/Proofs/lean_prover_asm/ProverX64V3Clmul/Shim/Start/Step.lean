@@ -99,7 +99,7 @@ theorem call_step (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       have hh := hheld r b n h6 hr j hj
       rcases hrc with h' | h' | h' | h'
       · exact hh.not_fresh (hn.2.2.2 _ h')
-      · exact hh.2.2 h'
+      · exact hh.2.2.1 h'
       · exact hh.not_fresh (hG _ h')
       · have := hk _ hh.1
         rw [Option.isNone_iff_eq_none.mp h'] at this

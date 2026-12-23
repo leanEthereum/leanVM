@@ -45,7 +45,8 @@ open LeanVM.Parameters (E)
 
 /-- **A call of `start`**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, `S`
 bytes of stack for its callees below its frame, the input `x` in `R` (its areas `A` and their
-pointers), the output's buffer `buf` of `cap` bytes, the hasher `H`. -/
+pointers), the output's buffer `buf` of `cap` bytes, the hasher `H`, the statics memory `SM` its
+callees may write (`StartSMApart`). -/
 structure SC where
   k : Nat
   m0 : MachineData
@@ -57,6 +58,7 @@ structure SC where
   buf : BitVec 64
   cap : Nat
   H : Hasher
+  SM : BitVec 64 → Prop
   A : Areas
   pI : Nat
   pH : Nat
@@ -84,8 +86,9 @@ def base (c : SC) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 fsz
 /-- The callees' stack, the `S` bytes below the frame. -/
 def Below (c : SC) (a : BitVec 64) : Prop := InRange (c.base - BitVec.ofNat 64 c.S) c.S a
 
-/-- The outer memory of `start`'s cuts: the runtime's at the entry, the callees' stack. -/
-def Out (c : SC) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a
+/-- The outer memory of `start`'s cuts: the runtime's at the entry, the callees' stack, the statics
+memory. -/
+def Out (c : SC) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a ∨ c.SM a
 
 /-- The runtime's context (`Shim/Inv.lean`'s `Rt`, `RtNow`, `TodoOk` read its fields `m0`, `rt`,
 `S`, `σ₀`). -/
@@ -129,7 +132,7 @@ def InputWith (c : SC) : Prop :=
 /-- **`start`'s entry**: `StartPre` with `S + fsz` bytes of stack (the frame and the callees'), the
 input's words spelled by `A` and the pointers. -/
 structure SHyp [Host] (c : SC) : Prop where
-  pre : StartPre c.rt (c.S + fsz) c.σ₀ c.x c.R c.buf c.cap c.m0
+  pre : StartPre c.rt (c.S + fsz) c.SM c.σ₀ c.x c.R c.buf c.cap c.m0
   input : InputWith c
 
 /-! ## The callees -/
@@ -138,8 +141,10 @@ structure SHyp [Host] (c : SC) : Prop where
 address below. -/
 abbrev hintsDropS (S : Nat) : Nat := S - (Drop.Hints.hF.P + 8)
 
-/-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`. -/
-structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) : Prop where
+/-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
+memory `SM`. -/
+structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop) :
+    Prop where
   /-- The pin's `finish_grow`, for the names' `Vec<&str>` (`vec_with` inlined). -/
   finishGrow : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
   /-- `vec_with::<Op>`, also the witness's (an identical copy). -/
@@ -150,7 +155,7 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) : Prop where
   decodeOpAt : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
     Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd
   fromUtf8 : FromUtf8Spec S
-  randomState : RandomStateSpec rt S
+  randomState : RandomStateSpec rt S SM
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
   decodeHint : DecodeHintSpec rt S
@@ -294,7 +299,7 @@ end
 return with `StartPostM`, or a stop entry. -/
 def Final [Host] (c : SC) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      StartPostM shimRepr c.rt (c.S + fsz) c.σ₀ c.x c.m0 st.data) ∨ AtStop st
+      StartPostM shimRepr c.rt (c.S + fsz) c.SM c.σ₀ c.x c.m0 st.data) ∨ AtStop st
 
 /-- **At a cut of `start`'s walk**, `At2` with its frame, outer memory and no heap part. -/
 abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)

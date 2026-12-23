@@ -97,13 +97,15 @@ def FromUtf8Spec [Host] (S : Nat) : Prop :=
 /-! ## `RandomState::new` -/
 
 /-- **`RandomState::new`'s keys** (`LocalKey<Cell<(u64, u64)>>::with`): any two words in RAX and RDX
-(the thread's keys, drawn once and counted up); the runtime from `σ` to some `σ'`, which writes only
-its own memory (the thread-local `KEYS`) and gives nothing, its live blocks unchanged. -/
-def RandomStateSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+(the thread's keys, drawn once and counted up); the runtime from `σ` to some `σ'`, which writes its
+own memory and the statics memory `SM` (the thread-local `KEYS`, `getrandom`'s statics) and gives
+nothing, its live blocks unchanged; the read-only data `start` reads (`StartStatics`) kept. -/
+def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
   ∀ σ, Spec (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
     (fun m ↦ m.df = false ∧ RtPre rt S σ m)
-    (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧
-      σ'.live = σ.live)
+    (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' SM m m' ∧ NoGift σ σ' m ∧
+      σ'.live = σ.live ∧ ∀ σs stk objs, StartStatics σs m.dmem stk objs →
+        StartStatics σs m'.dmem stk objs)
 
 /-! ## The hint map -/
 

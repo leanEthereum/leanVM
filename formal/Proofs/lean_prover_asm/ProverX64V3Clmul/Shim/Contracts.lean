@@ -56,38 +56,50 @@ def jumpTableLabel : Label := ".LJTI32_0"
 
 `SpecOrAlloc`, `RtPostW` and `CallerObjs` are `Shim/Spec.lean`'s. -/
 
+/-- **The statics memory `SM` apart from `start`'s objects**: the bytes of the program's writable
+statics `start`'s callees may write (`RandomState::new`'s `KEYS`, `getrandom`'s statics; the end
+theorem's `StaticsMem M`) are not the runtime's, not the call's stack, not the slot, the output's
+struct or the input's areas, not a GOT slot, not the read-only data of `startRo`. -/
+def StartSMApart [Host] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (S : Nat)
+    (res outp : BitVec 64) (R : BitVec 64 → Prop) : Prop :=
+  ∀ p, SM p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p ∧
+    ¬ R p ∧ GotApart p 1 ∧ ∀ r ∈ startRo, ¬ InRange r.1 r.2 p
+
 /-- `start(res, input, output)`'s precondition (RDI, RSI, RDX): the runtime's, the input spelling
 `x` in `R`, the output naming the buffer `buf` of `cap` bytes, the 296-byte slot, the input, the
 output's struct and the slot apart from each other, from the runtime's memory and from the call's
-stack; the read-only data `start`'s callees read (`StartStatics`). -/
-def StartPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
+stack; the read-only data `start`'s callees read (`StartStatics`); the statics memory `SM` apart
+from those (`StartSMApart`). -/
+def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtState) (x : Input)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   RtPre rt S σ m ∧ m.df = false ∧ InputAt R m.dmem (reg m .rsi) x ∧ OutputAt m.dmem outp buf cap 1 ∧
     CallerObjs σ m S [(res, 296), (outp, 32)] ∧ Apart res 296 outp 32 ∧ GotApart res 296 ∧
     GotApart outp 32 ∧
     (∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p) ∧
-    StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)]
+    StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)] ∧
+    StartSMApart SM σ m S res outp R
 
-/-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot and the
-output's `length` and `fault_pc` (both `0`), `StartPost`. -/
-def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
-    (x : Input) (m m' : MachineData) : Prop :=
+/-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot, the
+output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`. -/
+def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
+    (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
-  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p) m m' ∧
+  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
     m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem
 
-/-- **`start`'s contract.** -/
-def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S σ x R buf cap)
-    (StartPostM PR rt S σ x)
+/-- **`start`'s contract**, with the statics memory `SM`. -/
+def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
+  ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S SM σ x R buf cap)
+    (StartPostM PR rt S SM σ x)
 
 /-- **`start`'s contract, its run stopping at any stop entry** (`SpecOrStop`): the form `start`'s
 proof gives, `Program::new`'s callee `g_pow` building its tables through `OnceLock::initialize`,
 whose contract stops (decision 14 makes `StartSpec` this form). -/
-def StartSpecStop [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPre rt S σ x R buf cap)
-    (StartPostM PR rt S σ x)
+def StartSpecStop [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) :
+    Prop :=
+  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPre rt S SM σ x R buf cap)
+    (StartPostM PR rt S SM σ x)
 
 /-- **The witness slice in the blocks `wbl`**: in any memory that agrees with `d` on the bytes of
 `wbl`, the slice at `ptr` holds `ws` (its elements and their heaps lie in `wbl`). -/

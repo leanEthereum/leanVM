@@ -213,9 +213,10 @@ theorem entry_out (h : SHyp c) :
     · exact held_outp h hi
     · exact held_got h hi
     · exact held_table h hi
-  rcases hout with h1 | h1
+  rcases hout with h1 | h1 | h1
   · exact hheld.2.1 h1
-  · exact hheld.2.2 h1
+  · exact hheld.2.2.1 h1
+  · exact hheld.2.2.2 h1
 
 /-- A word's bytes from `WordAt`. -/
 theorem get?_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (hw : WordAt d a 8 v)

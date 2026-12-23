@@ -356,8 +356,9 @@ theorem entry_final (G : Hyps PR C c x R) :
     have hs := stack_toNat he
     rw [inRange_iff (by omega)] at h ⊢
     omega
-  have hpre : StartPre c.rt c.S c.σ₀ x R c.buf c.cap s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_⟩
+  have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
+      fun _ h ↦ h.elim⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
@@ -393,7 +394,8 @@ theorem entry_final (G : Hyps PR C c x R) :
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
       hA.fixed.base⟩
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := StartPre c.rt c.S c.σ₀ x R c.buf c.cap) (Qc := StartPostM PR c.rt c.S c.σ₀ x)
+    (Pc := StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap)
+    (Qc := StartPostM PR c.rt c.S (fun _ ↦ False) c.σ₀ x)
     (G.hstart c.σ₀ x R c.buf c.cap) hpre rfl (σ := []) (res := []) (resM := resS) (p := 6)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
     (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStarted PR c x)
@@ -427,7 +429,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
       hk1, hn2, hpost⟩
     -- The call's writes: the slot and the output's `length` and `fault_pc`.
-    rcases h with h | h
+    rcases h with h | h | h
     · refine ⟨(0, 48, 344), by simp, c.base, frameSize + 8, hb0, ?_⟩
       unfold Ctx.res at h
       rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
@@ -440,6 +442,7 @@ theorem entry_final (G : Hyps PR C c x R) :
         toNat_add_ofNat _ _ (by omega)] at h
       dsimp only
       constructor <;> omega
+    · exact h.elim
   · rcases h with h | h
     · exact started_final G h
     · exact .done _ (.inr h)
