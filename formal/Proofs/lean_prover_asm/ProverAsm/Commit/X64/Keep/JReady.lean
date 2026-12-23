@@ -40,10 +40,18 @@ theorem eq_of_inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
   simp only [InRange] at h
   bv_omega
 
-/-- `transform`'s regions at `commit_keeping`'s call (`TransformPre`'s) are `callRegions`. -/
-theorem callRegions_eq [Kraken.Labels] (m0 : MachineData) (msg : List K) (b w : Nat) (buf ev tb : BitVec 64) :
+/-- The regions of `transform`'s arguments at the window over `buf` of `n` bytes, the table's buffers at `ev`,
+`tb`: `callRegions` without the stack argument's word and what the inlined dispatches read. -/
+abbrev argRegions [Kraken.Labels] (m0 : MachineData) (msg : List K) (buf : BitVec 64) (n : Nat) (ev tb : BitVec 64) :
+    List (BitVec 64 × Nat) :=
+  [(frameAt m0 480, 48), (frameAt m0 320, windowBytes), (buf, n), (frameAt m0 240, 32),
+    (proveCommitLoc.msg m0, 8 * msg.length)] ++ nttRegions (frameAt m0 1712) ev tb (codeLogOf m0) ++
+    ProverAsm.Statement.tableRegions transformTables
+
+/-- `transform`'s regions at `commit_keeping`'s call (`TransformPre`'s) are `argRegions`. -/
+theorem argRegions_eq [Kraken.Labels] (m0 : MachineData) (msg : List K) (b w : Nat) (buf ev tb : BitVec 64) :
     (keepArgs m0 msg b w buf).regions (frameAt m0 480) (frameAt m0 1712) ev tb ++
-      ProverAsm.Statement.tableRegions transformTables = callRegions m0 msg buf (8 * winWords m0 b) ev tb :=
+      ProverAsm.Statement.tableRegions transformTables = argRegions m0 msg buf (8 * winWords m0 b) ev tb :=
   List.append_assoc _ _ _
 
 section
@@ -113,7 +121,7 @@ theorem slot_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hft : ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d) {q : BitVec 64}
     (hq : InRange (frameAt m0 1344) 328 q) :
     ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
-      ¬ InRegions (callRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) q ∧
+      ¬ InRegions (argRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) q ∧
       ¬ DispatchReads pool wp T cell m0.dmem q := by
   have hF := h.2.2.1
   have hS : 8 ≤ S := by omega
@@ -123,7 +131,7 @@ theorem slot_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       ¬ InRange (frameAt m0 o) k q := fun hk hap hok hin ↦
     not_both_of_apart (apart_slots h hk (by decide) hok (by decide) (by omega)) (noWrap_slot h hk hok)
       (noWrap_slot h (by decide) (by decide)) hin hq
-  have hrs : ∀ r ∈ rsK m0 msg, ¬ InRange r.1 r.2 q := fun r hr hin ↦ by
+  have hrs : ∀ r ∈ rsK sc m0 msg, ¬ InRange r.1 r.2 q := fun r hr hin ↦ by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
     exact hap q (slot_loc h (o' := 1344) (n' := 328) (by decide) le_rfl le_rfl (by decide) (by decide) hq)
       ⟨r, hr, hin⟩
@@ -132,7 +140,7 @@ theorem slot_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       (hP.not_scratch hrt), ?_, frame_not_reads h hfr⟩
   rintro ⟨r, hr, hin⟩
   rcases List.mem_append.mp hr with hr | hr
-  · simp only [callRegions, nttRegions, List.cons_append, List.nil_append, List.mem_cons] at hr
+  · simp only [argRegions, nttRegions, List.cons_append, List.nil_append, List.mem_cons] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | hr
     · exact hslot (o := 480) (k := 48) (by decide) (.inl (by decide)) (by decide) hin
     · exact hslot (o := 320) (k := windowBytes) (by decide) (.inl (by decide)) (by decide) hin
@@ -157,7 +165,7 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     (hoff : OffLines T lines r) (hap : ∀ o ∈ otherBlocks m0 (buf, n) ev tb, 0 < o.2 → Apart r.1 r.2 o.1 o.2)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
-      ¬ InRegions (callRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) q ∧
+      ¬ InRegions (argRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) q ∧
       ¬ DispatchReads pool wp T cell m0.dmem q := by
   have hF := h.2.2.1
   have hS : 8 ≤ S := by omega
@@ -179,7 +187,7 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs)⟩
   rintro ⟨r', hr', hin⟩
   rcases List.mem_append.mp hr' with hr' | hr'
-  · simp only [callRegions, nttRegions, List.cons_append, List.nil_append, List.mem_cons] at hr'
+  · simp only [argRegions, nttRegions, List.cons_append, List.nil_append, List.mem_cons] at hr'
     rcases hr' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | hr'
     · exact hslot (o := 480) (k := 48) (by decide) hin
     · exact hslot (o := 320) (k := windowBytes) (by decide) hin
@@ -279,7 +287,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   -- a byte of one of the builder's regions
   have hreg : ∀ r ∈ commonRegions pin.np pin.up pin.ups x.1, ∀ q, InRange r.1 r.2 q →
       ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
-        ¬ InRegions (callRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
+        ¬ InRegions (argRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
           { sc with lines := lines }.regions T) q ∧
         ¬ DispatchReads pool wp T cell m0.dmem q := fun r hr q hrq ↦ by
     obtain ⟨hrl, -, hrm, hoff, hap⟩ := hO.2 r (by rw [regions_tail]; exact List.mem_append_left _ hr)
@@ -288,7 +296,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   -- the job's bytes
   have hJb : ∀ q, merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut [] q →
       ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
-        ¬ InRegions (callRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
+        ¬ InRegions (argRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
           { sc with lines := lines }.regions T) q ∧
         ¬ DispatchReads pool wp T cell m0.dmem q := by
     rintro q (ho | hw)
@@ -336,7 +344,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   -- a byte of the flags' block, once allocated
   have hHb : ∀ b' ∈ merkleHeap (frameAt m0 1344) d.dmem, b' ∈ σ.live ∧ ∀ q, InRange b'.1 b'.2 q →
       ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
-        ¬ InRegions (callRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
+        ¬ InRegions (argRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
           { sc with lines := lines }.regions T) q ∧
         ¬ DispatchReads pool wp T cell m0.dmem q := fun b' hb' ↦ by
     unfold merkleHeap at hb'
@@ -405,7 +413,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
         ProverAsm.Statement.tableRegions transformTables ++ { sc with lines := lines }.regions T) hL
       (fun q hb hf ↦ by obtain ⟨j, hj, hc⟩ := hf; exact cell_not_rtMem h hj hc (hBm q hb))
       (fun q ha hf ↦ by obtain ⟨j, hj, hc⟩ := hf; exact cell_not_rtMem h hj hc (hA q ha)) hfa hN rfl hfirst hwt
-      htw0 (Nat.dvd_mul_right _ _) (fun q hq ↦ ⟨hJm q hq, by rw [callRegions_eq]; exact (hJb q (hJm q hq)).2.2.1⟩)
+      htw0 (Nat.dvd_mul_right _ _) (fun q hq ↦ ⟨hJm q hq, by rw [argRegions_eq]; exact (hJb q (hJm q hq)).2.2.1⟩)
       (fun q hq ↦ (hJb q hq).2.1)
       (fun e q hB _ ↦ ⟨_, mem_merkleHeap hB.1, hB.2⟩) hcell Host.exe rt Ss
     obtain ⟨L, O, hLa, hOa, hreal⟩ := hSR w hw0 hwb
