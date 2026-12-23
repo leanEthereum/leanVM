@@ -510,7 +510,7 @@ theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initS
   rw [ProverAsm.Layout.X64.GPowInit.FromIter.powersFrom_length] at u16 u40 hle1 hle2
   have hw0' : wordOf st4.data.dmem (addrOf gPowTablesLabel + 48#64) 4 = 0 := by rw [hd4]; exact hw0.2
   have hgb : gPowBlocks st4.data.dmem = [(p1, 8 * cap1), (p2, 8 * cap2)] := by
-    unfold gPowBlocks
+    unfold gPowBlocks TablesBuilt
     rw [ite_eq_left_of_eq_true _ _ (eq_true hw0')]
     show [(BitVec.ofNat 64 (wordOf st4.data.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 8) 8),
         8 * wordOf st4.data.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 0) 8),
