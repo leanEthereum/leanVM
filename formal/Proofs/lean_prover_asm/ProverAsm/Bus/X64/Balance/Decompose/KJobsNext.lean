@@ -113,12 +113,12 @@ theorem claim_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
 end
 
 /-- The ghosts at the next job: the job's address 16 on (143), the claims' length one more (36). -/
-abbrev σJn : List (Nat × Sym) := [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))]
+abbrev σJw : List (Nat × Sym) := [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))]
 
 /-- The jobs' end test (`16 + job = buffer + 16 · length`). -/
 abbrev jEnd : SBool := .cmp .eq .W64 (addS (.lit 16) (.var 143)) (addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))
 
-theorem off16 (x : BitVec 64) (j : Nat) : BitVec.ofNat 64 16 + off x (16 * j) = off x (16 * (j + 1)) := by
+theorem off_succ16 (x : BitVec 64) (j : Nat) : BitVec.ofNat 64 16 + off x (16 * j) = off x (16 * (j + 1)) := by
   rw [off, off, BitVec.add_comm (BitVec.ofNat 64 16), BitVec.add_assoc, ← BitVec.ofNat_add,
     show 16 * j + 16 = 16 * (j + 1) by omega]
 
@@ -128,7 +128,7 @@ theorem jEnd_eval [Kraken.Labels] {env : Env} {j len : Nat} (h143 : env.vars 143
     jEnd.eval env = decide (j + 1 = len) := by
   have e1 : (addS (.lit 16) (.var 143)).eval env = off (env.vars 82) (16 * (j + 1)) := by
     show BitVec.ofNat 64 16 + env.vars 143 = _
-    rw [h143, off16]
+    rw [h143, off_succ16]
   have e2 : (addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))).eval env = off (env.vars 82) (16 * len) := by
     show env.vars 82 + BinOp.apply .shl .W64 (env.vars 83) (BitVec.ofNat 64 4) = _
     rw [shl4 h83]
@@ -170,17 +170,17 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **The next job**: from `cJw s`, the claim written, not the last job, to `cJb s` under `σJn`; `PJw s j` to
+/-- **The next job**: from `cJw s`, the claim written, not the last job, to `cJb s` under `σJw`; `PJw s j` to
 `PJb s (j + 1)`. -/
 theorem cJw_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s j : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJw s) (PJw rt S σ0 m0 a s j) g st) {Sy : SState}
-    (hok : leafOk (cJw s) (.edge (cJb s) 7 (some σJn) (some claimWs)) ⟨[], Sy, .at 5257⟩ = true)
+    (hok : leafOk (cJw s) (.edge (cJb s) 7 (some σJw) (some claimWs)) ⟨[], Sy, .at 5257⟩ = true)
     (hm : Match ((cJw s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cJb s).i))
     (hc : jEnd.eval ((cJw s).envAt k g st.data) = false) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a s (j + 1))
-      (gOf σJn ((cJw s).envAt k g st.data)) st' := by
-  have hσ : sigmaOf (cJw s) (cJb s) Sy = σJn := leafOk_edge_sigma (lf := ⟨[], Sy, .at 5257⟩) hok
+      (gOf σJw ((cJw s).envAt k g st.data)) st' := by
+  have hσ : sigmaOf (cJw s) (cJb s) Sy = σJw := leafOk_edge_sigma (lf := ⟨[], Sy, .at 5257⟩) hok
   have hws : Sy.mem = claimWs := leafOk_edge_ws (lf := ⟨[], Sy, .at 5257⟩) hok
   have hE : edgeB (cJw s) (cJb s) 7 Sy = true := by
     unfold leafOk at hok
@@ -191,7 +191,7 @@ theorem cJw_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   simp only [Bool.and_eq_true] at hE
   obtain ⟨⟨⟨he, hcv⟩, -⟩, -⟩ := hE
   set env := (cJw s).envAt k g st.data with henv
-  set g' := gOf σJn env with hg'
+  set g' := gOf σJw env with hg'
   have hg : ∀ i < 141, i ≠ 36 → g' i = g i := fun i hi h36 => sv_eval_of (fun q hq he => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl <;> simp at he <;> omega) _
@@ -205,7 +205,7 @@ theorem cJw_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hnwJ : ∀ x ∈ jobsW g', NoWrap x.1 x.2 := fun x hx =>
     hB1.nw x (List.mem_append_left _ (List.mem_append_left _ hx))
   have h143' : g' 143 = off (g' 82) (16 * (j + 1)) := by
-    rw [h143, hg 82 (by decide) (by decide), hj143, off16]
+    rw [h143, hg 82 (by decide) (by decide), hj143, off_succ16]
   have hP' : PJb rt S σ0 m0 a s (j + 1) g' st'.data :=
     PSideG.script (fun _ _ _ h => h) (fun r _ _ _ _ _ _ _ hq => by
       obtain ⟨h83, hnw82⟩ := JdF.jobs hnwJ hq
@@ -249,7 +249,7 @@ theorem cJw_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
         obtain ⟨rfl, rfl⟩ := hb'
         rw [h143']
         exact RgOk.fresh (B := cJb s) (r := 7) hR
-  refine hA.next_out (σ := σJn) (p := 7) (lim := limOf Sy) hm hpc he hF
+  refine hA.next_out (σ := σJw) (p := 7) (lim := limOf Sy) hm hpc he hF
     (fun q hq => by rw [cJb_aliases] at hq; cases hq) (fun q hq => ?_) (fun x hx => ?_) hP'
   · rw [cJb_bounds] at hq
     exact alignD_ok h hS (region0 (c := cJb s) rfl ((hg 17 (by decide) (by decide)).trans (base17 hA))) q hq

@@ -46,7 +46,7 @@ theorem ClaimIn.mono {a : BitVec 64} {c : ColumnClaim} (h : ClaimIn d L a c) : C
 end
 
 /-- The claims' block's `56 · n` bytes, `n` its length, the claims, apart from the slot after them. -/
-theorem slot_apart {b : BitVec 64} {n cap : Nat} (hnw : NoWrap b (56 * cap)) (hn : n < cap) {p : BitVec 64}
+theorem claim_slot_range {b : BitVec 64} {n cap : Nat} (hnw : NoWrap b (56 * cap)) (hn : n < cap) {p : BitVec 64}
     (hp : InRange (off b (56 * n)) 56 p) : (b.toNat + 56 * n ≤ p.toNat ∧ p.toNat < b.toNat + 56 * (n + 1)) := by
   unfold NoWrap at hnw
   have ho : (off b (56 * n)).toNat = b.toNat + 56 * n := toNat_off (by omega)
@@ -119,7 +119,7 @@ theorem PSideG.claim (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s j : Nat
   have hslot : g 149 = off (g 35) (56 * cs.length) := by rw [h149, hlen]
   have hZC : ∀ p, Z p → InBlk (claimsW g) p := fun p hp => by
     have hp' : InRange (off (g 35) (56 * cs.length)) 56 p := hslot ▸ hp
-    have := slot_apart hnwC hroom' hp'
+    have := claim_slot_range hnwC hroom' hp'
     rw [hcw]
     exact ⟨_, List.mem_singleton_self _, by dsimp only; omega, by dsimp only; omega⟩
   have hZB : ∀ p, Z p → InBlk (jpW g ++ claimsW g ++ L) p := fun p hp =>
@@ -226,7 +226,7 @@ theorem PSideG.claim (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s j : Nat
               (List.mem_append_right _ hy)) (by rw [hcw]; exact ⟨_, List.mem_singleton_self _, h1, by
                 dsimp only at h2 ⊢; omega⟩))).1 fun hz => ?_
             have hz' : InRange (off (g 35) (56 * cs.length)) 56 q := hslot ▸ hz
-            have := slot_apart hnwC hroom' hz'
+            have := claim_slot_range hnwC hroom' hz'
             have h2' : q.toNat < (g 35).toNat + 56 * cs.length := h2
             omega
           · exact hLk' q ⟨x, hx, h1, h2⟩
