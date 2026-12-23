@@ -199,7 +199,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (fun p hp ↦ lim0_stack he hb0 hp) hm.df
   obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
   have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
-  refine At2.call hA hm hpc (hmal σc) ⟨hpre, hP1.pk.df⟩ rfl (σ := σ') (res := [(.rax, j)])
+  refine At2.call hA hm hpc (hmal σc) ⟨hpre, by omega, hP1.pk.df⟩ rfl (σ := σ') (res := [(.rax, j)])
     (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) hok
     fun st2 hq ↦ ?_
   obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
