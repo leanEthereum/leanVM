@@ -664,8 +664,9 @@ model's state `s` (what it owns there, and what no claim writes any more).
   one writing, is accessed in no segment of one of them while the other may access it: their accesses
   are ordered through the atomics on `L` that end the segments;
 - `stable`: the claim at a boundary stays there while another claim runs a step or the pool writes
-  (`OtherStep`), on memory that `Rep` relates to the new state, that keeps mapped memory mapped and
-  keeps the claim's private bytes;
+  (`OtherStep`), on memory that `Rep` relates to the new state, that keeps mapped memory mapped,
+  keeps the claim's private bytes, and holds the runtime in some state with the job's heap live
+  (`RtAt`, `H`'s blocks live; `TCB-runtime.md`);
 - `done`: at the last boundary the claim returns to `m0`'s return address with RSP `8` above, the
   callee-saved registers kept and the direction flag clear. -/
 structure CodeSteps [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
@@ -715,6 +716,8 @@ structure CodeSteps [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) 
     ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
   stable : ∀ c m0 i st s s' M', At c m0 i st s → OtherStep T job.tasks steps c s s' → Rep M' s' →
     Kept st.data.dmem M' → (∀ q, Priv c m0 q → M'.get? q = st.data.dmem.get? q) →
+    (∀ σ, RtAt rt σ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ.live) →
+      ∃ σ', RtAt rt σ' M' ∧ ∀ b ∈ H M', b ∈ σ'.live) →
     At c m0 i ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   done : ∀ c m0 st s, At c m0 (segs c).length st s →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false
