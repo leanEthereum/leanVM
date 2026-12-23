@@ -44,9 +44,11 @@ structure FrameOk (s : Shape) : Prop where
   copy : s.copyO + 16 ≤ s.F
   align : (s.F - s.copyO) % 16 = 8
   big : 64 ≤ s.F
+  /-- A callee entered at the frame's base is entered aligned as the function was. -/
+  f16 : s.F % 16 = 0
 
-theorem frameOk_uu : FrameOk uu := ⟨by decide, by decide, by decide⟩
-theorem frameOk_rng : FrameOk rng := ⟨by decide, by decide, by decide⟩
+theorem frameOk_uu : FrameOk uu := ⟨by decide, by decide, by decide, by decide⟩
+theorem frameOk_rng : FrameOk rng := ⟨by decide, by decide, by decide, by decide⟩
 
 /-- The copy's slot is 16-aligned (`bd0`). -/
 theorem bd0_ok [Kraken.Labels] {s : Shape} {env : Env} {b : BitVec 64} (hb : env.regions[0]? = some (b, s.F + 8))

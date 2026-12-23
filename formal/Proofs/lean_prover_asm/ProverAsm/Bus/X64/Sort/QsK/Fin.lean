@@ -343,4 +343,288 @@ end
 
 end
 
+
+/-! ## The recursive call -/
+
+section
+variable [Kraken.Labels] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+  (m0 : MachineData)
+
+/-- **After the call on the left part**: the slice `pre ++ cur`, `pre` done and ending with the pivot (ghost 41),
+`cur` the right part from ghost 42, its length ghost 43 below `n0`; the limit decremented. -/
+def PRq (n0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ Lim1 L g ∧ ∃ σc pre cur, RtNow 16 rt S σ xs m0 σc d ∧
+    ElemsAt PairAt 16 d.dmem (reg m0 .rdi) (pre ++ cur) ∧ (pre ++ cur).Perm xs ∧ Model.Sort.Done Le pre cur ∧
+    pre ≠ [] ∧ g 41 = off (reg m0 .rdi) (16 * (pre.length - 1)) ∧ g 42 = off (reg m0 .rdi) (16 * pre.length) ∧
+    g 43 = BitVec.ofNat 64 cur.length ∧ cur.length < n0
+
+end
+
+section
+variable [Kraken.Labels] {E : Env}
+
+theorem ev_cntA {kk : Nat} (e30 : E.vars 30 = BitVec.ofNat 64 kk) (hk : 16 * kk < 2 ^ 64) :
+    cntA.eval E = E.vars 20 + BitVec.ofNat 64 (16 * kk) := by
+  show BinOp.apply .add .W64 (E.vars 20) (BinOp.apply .shl .W64 (E.vars 30) (BitVec.ofNat 64 4)) = _
+  rw [shl4, e30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+/-- The right part's length as `fs` computes it, `!k + n`. -/
+theorem ev_notAdd {kk n : Nat} (e30 : E.vars 30 = BitVec.ofNat 64 kk) (e21 : E.vars 21 = BitVec.ofNat 64 n)
+    (hk : kk + 1 ≤ n) (hn : n < 2 ^ 64) :
+    (Sym.bin .add .W64 (.un .not .W64 (.var 30)) (.var 21)).eval E = BitVec.ofNat 64 (n - (kk + 1)) := by
+  show BinOp.apply .add .W64 (UnOp.apply .not .W64 (E.vars 30)) (E.vars 21) = _
+  simp only [BinOp.apply, UnOp.apply, low_W64, ext_W64]
+  rw [e30, e21]
+  apply BitVec.eq_of_toNat_eq
+  have hw : 2 ^ Width.W64.bits = 2 ^ 64 := rfl
+  simp only [BitVec.toNat_add, BitVec.toNat_not, BitVec.toNat_ofNat, hw]
+  rw [Nat.mod_eq_of_lt (by omega : kk < 2 ^ 64), Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega : n - (kk + 1) < 2 ^ 64)]
+  omega
+
+end
+
+
+section
+variable [Host] {rt : Runtime} {S S' L k : Nat} {σ : RtState} {xs : List T} {m0 : MachineData} {s : Shape}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- `fs`' or `fe`'s regions beyond the frame: `v[0]` and the element at the count, parts of the slice. -/
+theorem fn_regOk {Le : T → T → Prop} (hpre : Pre Le rt S L σ xs m0) {eq zero : Bool}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtK s k S σ xs m0 (fnC s eq zero) P g st)
+    {pre : List T} {n kk : Nat} (hlen : pre.length + n = xs.length) (hkn : kk < n)
+    (e20 : g 20 = off (reg m0 .rdi) (16 * pre.length)) (e30 : g 30 = BitVec.ofNat 64 kk) :
+    ∀ r, 1 ≤ r → ∀ b n', ((fnC s eq zero).regions g)[r]? = some (b, n') →
+      RegOk 16 s.F S σ xs m0 (fnC s eq zero) r b n' := by
+  have hlb := len_bound hpre
+  obtain ⟨r1, r2⟩ := fn_regs hA e30 (by omega)
+  have hborn : (fnC s eq zero).born = if zero then [1] else [1, 2] := by cases eq <;> rfl
+  intro r hr b n' hb
+  have hb' : ((fnC s eq zero).envAt k g st.data).regions[r]? = some (b, n') := hb
+  match r, hr with
+  | 1, _ =>
+    rw [r1] at hb'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb').symm
+    exact regOk_of_sl hpre ⟨16 * pre.length, by omega, by rw [e20]⟩ (by decide)
+      (by rw [hborn]; cases zero <;> simp)
+  | 2, _ =>
+    cases hz : zero
+    · rw [r2 hz] at hb'
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb').symm
+      exact regOk_of_sl hpre ⟨16 * pre.length + 16 * kk, by omega, by rw [e20, off, addr_add]⟩ (by decide)
+        (by rw [show (fnC s eq false).born = [1, 2] by cases eq <;> rfl]; simp)
+    · rw [hz] at hb
+      rw [Cut.regions_get, fnC_rs] at hb
+      simp [rs0] at hb
+  | r + 3, _ =>
+    rw [Cut.regions_get, fnC_rs] at hb
+    cases zero <;> simp [rs0] at hb
+
+/-- **After the partition by `is_less`**: the pivot back to the count and the call of `quicksort` on the left part,
+back at `rq`, the left part sorted, the loop's prefix now ending with the pivot; or a stop. -/
+theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
+    (hp : Placed C.code k) {L' : Nat} (hL' : L - 1 ≤ L') (hq : QuicksortSpec C.lQ rt S' PairAt 16 C.Le L')
+    {zero : Bool} (hA : AtK s k S σ xs m0 (fnC s false zero) (PFn C rt S L σ xs m0 false zero) g st) :
+    Eventually (step1 Host.exe) (fun st' => (∃ g', AtK s k S σ xs m0 (rq s)
+      (PRq C.Le rt S L σ xs m0 (g 21).toNat) g' st') ∨ AtStop st') st := by
+  have hS : s.F ≤ S := by omega
+  obtain ⟨σc, pre, p, ys, M', kk, hP, hMp, hsplit, e30, hkl, hz⟩ := hA.p
+  obtain ⟨lv, hw, hall⟩ := C.wFs zero
+  set A := fnC s false zero with hAdef
+  set E := A.envAt k g st.data with hE
+  have hlb := len_bound hpre
+  have hend := slice_end hpre.1.1
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hP.perm.length_eq
+  have hML : M'.length = ys.length := hMp.length_eq
+  have e21 : g 21 = BitVec.ofNat 64 (ys.length + 1) := hP.n
+  have e20 := hP.v
+  have hA0 : A.rs[0]? = some (17, s.F + 8) := by rw [hAdef, fnC_rs]; rfl
+  have hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F) := fun q hq => by
+    have : A.dirty = frD s := by rw [hAdef]; rfl
+    rw [this] at hq; exact List.mem_singleton.mp hq
+  have hl := fn_lim hpre hA (n := ys.length + 1) (by omega) (by omega) e20 e30
+  have hregs := fn_regOk hpre hA (n := ys.length + 1) (by omega) (by omega) e20 e30
+  obtain ⟨r1, r2⟩ := fn_regs hA e30 (by omega)
+  -- the model
+  obtain ⟨hVp, hVs, hLq, hRq⟩ := pivot_split (p := p) (by omega : kk ≤ M'.length) hsplit
+  set V := swapL (p :: M') 0 kk with hV
+  set Lft := V.take kk with hLft
+  set R := V.drop (kk + 1) with hR
+  have hRl : R.length = ys.length - kk := by
+    rw [hR, List.length_drop, hV, swapL_length]; simp [hML]
+  have hLl : Lft.length = kk := by
+    rw [hLft, List.length_take, hV, swapL_length]; simp; omega
+  have hcurp : (Lft ++ p :: R).Perm (p :: ys) := by rw [← hVs]; exact hVp.trans (List.Perm.cons p hMp)
+  refine At2.walk hp hA (cuts := cuts s) (jt := C.jt) hw (allOf_of_forall fun lf hlf => ?_)
+    (allOf_of_forall fun lf hlf => ?_)
+  · have h := List.all_eq_true.mp hall lf hlf
+    unfold fsOk at h
+    cases hst : lf.stop with
+    | call l i =>
+      rw [hst] at h
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      show _ = _
+      rw [h.1.1.1.1.1.1.1.1.1.1.1.1.2]
+      cases zero <;> rfl
+    | _ => first | trivial | (rw [hst] at h; exact absurd h (by simp))
+  intro st1 ⟨hm, hc, hpc⟩
+  have h := List.all_eq_true.mp hall lf hlf
+  unfold fsOk at h
+  have hult : ultK.eval E = true := by
+    show CmpOp.apply .ult .W64 (g 30) (g 21) = true
+    rw [Coarsen.ult64, e30, e21, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+      Nat.mod_eq_of_lt (by omega)]
+    simp only [decide_eq_true_eq]; omega
+  cases hst : lf.stop with
+  | stuck _ =>
+    rw [hst] at h
+    have := condB_eval hc h
+    rw [hult] at this
+    cases this
+  | call l i =>
+    rw [hst] at hpc h
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hl', hi⟩, -⟩, hok⟩, hW⟩, rsp⟩, rdi⟩, rsi⟩, rdx⟩, rcx⟩, s41⟩, s42⟩, s43⟩, s22⟩ := h
+    subst hl' hi
+    have hw' := ww_of_callOk2 hok
+    obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' hl
+    have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    obtain ⟨t17, t17n, -⟩ := frame_bounds hpre hS hA
+    have b17 := base_fr hA
+    have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 s.F := by
+      rw [show rspOf st1.data = _ from hm.regs .rsp _ rsp]
+      show E.base 0 + BitVec.ofInt 64 0 = _
+      rw [Env.base_eq (show E.regions[0]? = some (g 17, s.F + 8) from by
+          show (A.regions g)[0]? = _; rw [Cut.regions_get, hA0]; rfl), show BitVec.ofInt 64 0 = 0#64 from rfl,
+        BitVec.add_zero, b17]
+    have hrt1 := hrtf hP.now
+    have hmem := fn_mem C hpre hS hA hm hw' hW (pre := pre) (cur := p :: M') (by simp; omega) hz
+      (by simp; omega) e20 e30 hP.mem
+    rw [← hV, hVs] at hmem
+    -- the loop's state at the call
+    have hloop : Loop PairAt 16 C.Le xs m0 g st1.data pre (Lft ++ p :: R) := by
+      refine ⟨hmem, (List.Perm.append_left pre hcurp).trans hP.perm,
+        ⟨hP.done.1, fun x hx y hy => hP.done.2 x hx y (hcurp.subset hy)⟩, e20, ?_, ?_⟩
+      · rw [e21]; congr 1; simp [hLl, hRl]; omega
+      · rcases hP.anc with h0 | ⟨h1, h2, h3, q, hq', hq''⟩ | h2
+        · exact .inl h0
+        · exact .inr (.inl ⟨h1, h2, h3, q, hq', fun y hy => hq'' y (hcurp.subset hy)⟩)
+        · exact .inr (.inr h2)
+    have hrcx : (reg st1.data .rcx).toNat % 2 ^ 32 ≤ L' := by
+      obtain ⟨hL0, hL1, hL2⟩ := hP.lim
+      cases hr : lf.S.reg .rcx with
+      | none => rw [hr] at rcx; cases rcx
+      | some x =>
+        rw [hr] at rcx
+        simp only [Option.map_some, Option.some.injEq] at rcx
+        rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr]
+        rcases ev_keep22 (E := E) rcx with h' | h'
+        · rw [h', Nat.mod_mod_of_dvd _ (dvd_refl _)]
+          show (g 22).toNat % 2 ^ 32 ≤ L'
+          omega
+        · rw [h']; show (g 22).toNat % 2 ^ 32 ≤ L'; omega
+    have hrsi : (reg st1.data .rsi).toNat = Lft.length := by
+      rw [show reg st1.data .rsi = _ from hm.regs .rsi _ rsi, hLl]
+      show (g 30).toNat = kk
+      rw [e30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    have hPc : QuicksortPre rt S' σc PairAt 16 C.Le L' Lft st1.data :=
+      rec_pre pairAt_local pairAt_mapped hpre hS' hs.f16 hrt1 hk01 hrsp hloop (hm.regs .rdi _ rdi) hrsi
+        (hm.regs .rdx _ rdx) hrcx ((Coarsen.df_leaf hm).trans hP.df)
+    have hb0 : ∀ env : Env, env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 s.F, s.F + 8) →
+        ∀ q ∈ (rq s).bounds, (q.1.eval env).toNat < q.2 := fun env h0 =>
+      bd0_ok h0 (by rw [← b17]; have := hs.align; have := hs.copy; have := pre_align hpre.1.1; omega)
+        (by rw [← b17]; omega) hs.copy
+    set G := InRange (off (reg m0 .rdi) (16 * pre.length)) (16 * Lft.length) with hGd
+    have tv : (off (reg m0 .rdi) (16 * pre.length)).toNat = (reg m0 .rdi).toNat + 16 * pre.length := by
+      rw [off, toNat_add_ofNat _ _ (by omega)]
+    have hG : ∀ a, G a → Sl 16 xs m0 a := fun a ha => by
+      rw [hGd, inRange_iff (by rw [tv]; omega), tv] at ha
+      unfold Sl; rw [inRange_iff (by omega)]; omega
+    have hv20 : reg st1.data .rdi = off (reg m0 .rdi) (16 * pre.length) := (hm.regs .rdi _ rdi).trans e20
+    have t20 : (g 20).toNat = (reg m0 .rdi).toNat + 16 * pre.length := by rw [e20, tv]
+    refine call_at (B := rq s) (P' := PRq C.Le rt S L σ xs m0 (g 21).toNat) hpre hS hS' hA hA0 hAd hregs hP.now rfl
+      rfl hb0 rfl hm hrsp hpc (hq σc Lft) hPc rfl hok hl (G := G) hG (fun r b n hr hb i hi hGi => ?_)
+      (fun a ha => ?_) (fun d2 hq2 => ?_) (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)
+    · -- a region the call writes: `v[0]`, in its written ranges
+      have hb' : E.regions[r]? = some (b, n) := hr
+      rw [hGd, inRange_iff (by rw [tv]; omega), tv] at hGi
+      have hk0 : kk ≠ 0 := fun h0 => by rw [hLl, h0] at hGi; omega
+      have hz' : zero = false := by cases zero; rfl; exact absurd (hz.mp rfl) hk0
+      match r, hb' with
+      | 1, hb' =>
+        rw [r1] at hb'
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb').symm
+        have ti : (g 20 + BitVec.ofNat 64 i).toNat = (g 20).toNat + i := toNat_add_ofNat _ _ (by omega)
+        refine ⟨(1, 0, 16), by rw [hz']; simp, g 20, 16, r1, by simp; omega, by simp; omega⟩
+      | 2, hb' =>
+        rw [r2 hz'] at hb'
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb').symm
+        rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
+          hLl, t20] at hGi
+        omega
+      | 0, _ =>
+        have : (0 : Nat) ∉ A.born := by
+          rw [hAdef, show (fnC s false zero).born = if zero then [1] else [1, 2] from rfl]; cases zero <;> simp
+        exact absurd hb this
+      | r + 3, hb' =>
+        rw [show E.regions = A.regions g from rfl, Cut.regions_get, fnC_rs] at hb'
+        cases zero <;> simp [rs0] at hb'
+    · -- the written ranges: in the slice
+      obtain ⟨q, hq', b, n, hb, h1, h2⟩ := ha
+      have hz' : zero = false := by
+        cases zero
+        · rfl
+        · simp at hq'
+      rw [hz'] at hq'
+      simp only [Bool.false_eq_true, ↓reduceIte, List.mem_singleton] at hq'
+      subst hq'
+      rw [r1] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      simp only at h1 h2
+      exact InSl.sl hpre (b := g 20) (n := 16) ⟨16 * pre.length, by omega, by rw [e20]⟩ (by omega) (by omega)
+    · -- the callee's return
+      obtain ⟨σ'', ys2, hpost, hlive, hno, -, -, -, hdf2⟩ := hq2
+      rw [hv20, hLl] at hpost hno
+      exact ⟨σ'', by rw [hGd, hLl]; exact hpost, hlive, fun a ha => hno a (by rw [hGd, hLl] at ha; exact ha), hdf2⟩
+    · -- after the call: the left part sorted, the pivot in place
+      obtain ⟨-, ys2, -, -, -, hys2, hp2, hs2, -⟩ := hq2
+      set σ' := σOf (rq s) lf.S [] with hσ'
+      have gc : ∀ j, gC σ' [] [] E d2 j = (sv σ' j).eval E := fun _ => rfl
+      have hyl : ys2.length = Lft.length := hp2.length_eq
+      rw [hv20] at hys2
+      have hmem2 := rec_mem pairAt_local hpre hrt1 hrsp hS' hk01 (pre := pre) (Lft := Lft) (rest := p :: R) (ys := ys2)
+        (by rw [← hloop.2.1.length_eq]; simp) (by simpa using hmem) hpost hys2 hyl
+      have hdone' : Model.Sort.Done C.Le (pre ++ ys2 ++ [p]) R :=
+        done_lt C.le_trans C.le_total hP.done hcurp.symm (fun x hx => hLq x hx)
+          (fun y hy => by have := hRq y hy; simp only [Qf, Bool.false_eq_true, ↓reduceIte] at this; exact this) hp2 hs2
+      have hv' : (ys.length + 1) < 2 ^ 64 := by omega
+      obtain ⟨hL0, hL1, hL2⟩ := hP.lim
+      refine ⟨hdf2, ⟨hL0, ?_⟩, σc', pre ++ ys2 ++ [p], R, hrt2, by simpa using hmem2, ?_, hdone', by simp, ?_, ?_, ?_, ?_⟩
+      · show (gC σ' [] [] E d2 22).toNat < 2 ^ 32 ∧ (gC σ' [] [] E d2 22).toNat ≤ L - 1
+        rw [gc]
+        rcases ev_keep22 (E := E) s22 with h' | h'
+        · rw [h', show (E.vars 22).toNat % 2 ^ 32 = (g 22).toNat from Nat.mod_eq_of_lt hL1]; exact ⟨hL1, hL2⟩
+        · rw [h']; exact ⟨hL1, hL2⟩
+      · have := hloop.2.1
+        refine List.Perm.trans ?_ this
+        simp only [List.append_assoc, List.singleton_append]
+        exact List.Perm.append_left pre (List.Perm.append_right _ hp2)
+      · rw [gc, s41, ev_cntA (E := E) e30 (by omega)]
+        show g 20 + _ = _
+        rw [e20, off, addr_add]
+        simp only [List.length_append, List.length_singleton, hyl, hLl]
+        exact congrArg (reg m0 .rdi + BitVec.ofNat 64 ·) (by omega)
+      · rw [gc, s42, ev_add, ev_cntA (E := E) e30 (by omega)]
+        show BitVec.ofNat 64 16 + (g 20 + _) = _
+        rw [e20, off, addr_add, BitVec.add_comm, addr_add]
+        simp only [List.length_append, List.length_singleton, hyl, hLl]
+        exact congrArg (reg m0 .rdi + BitVec.ofNat 64 ·) (by omega)
+      · rw [gc, s43, ev_notAdd (E := E) e30 e21 (by omega) hv', hRl]
+        congr 1; omega
+      · rw [e21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv', hRl]; omega
+  | _ => rw [hst] at h; exact absurd h (by simp)
+
+end
+
 end ProverAsm.Bus.X64.Sort.QsK
