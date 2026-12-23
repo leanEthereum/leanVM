@@ -16,10 +16,11 @@ public import LeanVM.Core.Memory.Fresh
 /-!
 # The state of the completeness check
 
-`CSt` is what the walk (`Check.lean`) knows between two statements: four sets, each a number (`Kernel.bit`), and a
-list of definitions. What a cell was computed from is read from the table of instructions the check is given (`Tabs`),
-once the walk has met that instruction, or from the list, which has the definitions of new cells that the table has not
-(`CSt.D`), and every definition of a cell the table marks (`Tabs.lists`). The table is not trusted: a wrong entry can only make the check refuse.
+`CSt` is what the walk (`Check.lean`) knows between two statements: four sets, each a number (`Kernel.bit`), and a list
+of definitions. What a cell was computed from is read from the table of instructions the check is given (`Tabs`), once
+the walk has met that instruction, or from the list, which has the definitions of new cells that the table has not
+(`CSt.D`), and every definition of a cell the table marks (`Tabs.lists`). The table is not trusted: a wrong entry can
+only make the check refuse.
 -/
 
 namespace LeanVM.Compiler.CheckC
@@ -177,7 +178,7 @@ def CSt.know (st : CSt) (i : Nat) : CSt :=
   match st with
   | ⟨W, L, K, F, D⟩ => natSeqK (ins K i) fun K => ⟨W, L, K, F, D⟩
 
-/-- The cell `n` was computed as `d`: known by the table or, if the cell is new, listed. -/
+/-- The cell `n` was computed as `d`: known by the table or, if the cell is new or marked, listed. -/
 def CSt.df (e : Env) (st : CSt) (n : Nat) (d : Def) (new : Bool) : CSt :=
   match st with
   | ⟨W, L, K, F, D⟩ => ife (e.tb.has n d) (natSeqK (ins F n) fun F => ⟨W, L, K, F, D⟩)
