@@ -97,7 +97,8 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hran : RanInOrder X.T (layout m0 lo hi R r).tasks (fillEff fieldMul (layout m0 lo hi R r)) Eq
       d1.dmem K d2.dmem)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2) (hk12 : Kept d1.dmem d2.dmem)
+    (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2)
+    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem)
     {st2 : MachineState} (hag2 : ∀ q, q ≠ X.it → ¬ B q → st2.data.dmem.get? q = d2.dmem.get? q)
     (hk2 : Kept d2.dmem st2.data.dmem)
     (hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem)
@@ -359,7 +360,11 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     highPtr := hw2 (by decide) (by decide) hhighPtr
     low := hblock h.low (by rw [hlen]; rfl)
     high := hblock h.high (by rw [hdl])
-    distinct := h.distinct }
+    distinct := h.distinct
+    fresh := (h.fresh.trans hnew).weaken fun b hb _ ↦ by
+      unfold tableBlocks at hb
+      rw [hlen, hdl] at hb
+      simpa using hb }
 
 end
 

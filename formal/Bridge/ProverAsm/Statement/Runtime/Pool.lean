@@ -107,6 +107,13 @@ def NewLive (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Na
   ∃ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) ∧
     (∀ i < T, b ≠ lineBlock (lines' i)) ∧ InRange b.1 b.2 p
 
+/-- Each block live in `σ'` that was not live in `σ` or was a scratch line there (`lines`) is one of
+`extra` or a scratch line in `lines'`: the blocks `NewLive` can see, bounded. -/
+def NewLiveIn (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat)
+    (extra : List (BitVec 64 × Nat)) : Prop :=
+  ∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
+    b ∈ extra ∨ ∃ i < T, b = lineBlock (lines' i)
+
 /-- **What a call that may call the runtime leaves unstated**, from the runtime at `σ` with the
 workers' scratches holding `lines`, to the runtime at `σ'`: the scratch stack, and the memory the
 runtime may change (`RtMem`) but for the blocks handed out and still live (`NewLive`), whose
@@ -198,7 +205,9 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
 
 /-- **A job whose claims keep the live blocks**: the trampoline's contract (`JobSpec`) with, on
 every claim, the live heap blocks after it those before it (`σ'.live = σ.live`): the claim frees no
-block, and every block it allocates it frees before it returns. -/
+block, and every block it allocates it frees before it returns; and each block live after it that
+was a scratch line before it is a scratch line after it (`NewLiveIn` with no `extra`): the claim
+hands no scratch line to the job. -/
 def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
@@ -209,7 +218,7 @@ def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (of
       ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-      σ'.live = σ.live)
+      σ'.live = σ.live ∧ NewLiveIn σ σ' T lines lines' [])
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/
@@ -375,8 +384,8 @@ memory the runtime may change (`RtMem` of `σ` and `lines`) outside the blocks h
 dispatch and still live (`NewLive`, whose contents are the claims'); the runtime goes from `σ` and
 `lines` to the `σ'` and `lines'` of that frame (`RtStep`), with the job's heap `H` in place there
 (`JobHeap`); if `Keep` holds (the job's claims keep the live blocks, `KeepsLiveJob`), each block
-live in `σ'` and not in `σ` is a worker's scratch line in `lines'`; the callee-saved registers are
-kept and the direction flag is clear. -/
+live in `σ'` that was not live in `σ` or was a scratch line in `lines` is a worker's scratch line in
+`lines'` (`NewLiveIn`); the callee-saved registers are kept and the direction flag is clear. -/
 def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (rt : Runtime) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
@@ -387,7 +396,7 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
     RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-    (Keep → ∀ b ∈ σ'.live, b ∉ σ.live → ∃ i < T, b = lineBlock (lines' i))) ∧
+    (Keep → NewLiveIn σ σ' T lines lines' [])) ∧
     Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
@@ -402,8 +411,9 @@ claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), th
 (`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
 own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
 `DrainPost` or reaches a stop entry (`SpecOrStop`); for a job whose claims keep the live blocks
-(`KeepsLiveJob`), `drain` hands out no block of its own, so each block live after it and not before
-is a worker's scratch line. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
+(`KeepsLiveJob`), `drain` hands out no block of its own and moves no scratch line, so each block
+live after it that was not live before or was a scratch line is a worker's scratch line. `off` is
+the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)

@@ -189,7 +189,8 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
   · have hag : ∀ q, X.Shared lines m0.dmem q → m'.dmem.get? q = m0.dmem.get? q := fun q hq ↦
       hs q fun h' ↦ h'.elim (fun hs' ↦ h.stack q (hscr q hs') hq) fun ho ↦ (hout q ho).2.1 hq
     exact ⟨DispAt.of_agree h.disp hsv.2 hag (fun q hq ↦ (h.disp.own q hq).1)
-      fun i hi ↦ (h.disp.tls i hi).2.1, fun hT q hq ↦ hag q (Disp.shared_of_array hT hq)⟩
+      fun i hi ↦ (h.disp.tls i hi).2.1, fun hT q hq ↦ hag q (Disp.shared_of_array hT hq),
+      .of_live_eq rfl⟩
 
 end
 

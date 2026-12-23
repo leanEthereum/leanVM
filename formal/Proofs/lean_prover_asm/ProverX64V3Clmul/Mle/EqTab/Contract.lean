@@ -25,7 +25,7 @@ flag clear; `out` holds `(2^n, buf, 2^n)` and `buf[x] = eq(r, x)` (`ProverAsm.Ml
 the run's effect a `Frame` that writes the stack, `out` and `D`, and hands the runtime only the
 workers' scratches' lines (which a pass may regrow); `buf` nonzero and `8`-aligned, its
 block live, its bytes the runtime's, unmapped or `D`'s at the entry; the dispatch's shared memory
-again.
+again; no block newly live but `buf`'s and the scratches' new lines (`NewLiveIn`).
 -/
 
 namespace ProverX64V3Clmul.Mle.EqTab
@@ -86,7 +86,8 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
         σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → ¬ InRange buf (24 * N) p) ∧
-      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
+      NewLiveIn σ σ' X.T lines lines' [(buf, 24 * N)]
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/

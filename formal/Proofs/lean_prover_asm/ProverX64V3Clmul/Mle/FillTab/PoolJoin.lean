@@ -266,7 +266,11 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     (fun i h1' h2' ↦ hkDs _ (.inl ⟨hT, .inl (Runtime.inRange_add (by decide) h2')⟩)
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -⟩, -⟩ := hpost
+  -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep⟩, -⟩ := hpost
+  have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
+    hkeep (ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off h24 y
+      (addrOf vtLabel) X.cell (fun _ _ ↦ True))
   -- The callee-saved registers.
   have hkm : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m r = reg st1.data r :=
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hkeep1 hr
@@ -492,7 +496,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hdf6 : st6.data.df = false :=
     hm6.df.trans (hm5.df.trans (hm4.df.trans hdf3))
   refine claims_tail hp hfree hpre h (B := PB S m0 X dz) (fun q hq ↦ hq) (d1 := m) (d2 := st3.data)
-    (fun q hqi hb ↦ hM1.agree q hqi hb) hkd1 (fun q hq ↦ ?_) hran hstep hsv3.2 (st2 := st6)
+    (fun q hqi hb ↦ hM1.agree q hqi hb) hkd1 (fun q hq ↦ ?_) hran hstep hnew hsv3.2 (st2 := st6)
     (fun q hqi hb ↦ h26o q fun hin ↦ hb (.inr ⟨hT, .inl hin⟩)) hk26 hpool6 hpc6 hrsp6 hdf6 hrbx6
   rcases hq with ((hsc | hc | hrm) | hf)
   · have hq0 := hscD (Trace.scratchRet_of_scratch hsc)
