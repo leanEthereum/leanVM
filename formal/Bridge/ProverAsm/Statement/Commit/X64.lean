@@ -819,8 +819,11 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   `Once` words `O`, and the access sets survive the others' steps;
 - `atomicOnly`: no access set holds a byte of a word of `L` (in the boundary's memory): the call
   accesses those words only by the atomic instruction that ends a segment;
-- `done`: at the last boundary the call returns as `SinkSpec`'s postcondition says, the claim's local
-  state at the start of block `i + 1`. -/
+- `done`: at the last boundary the call returns to `m0`'s return address with RSP `8` above, the
+  callee-saved registers kept and the direction flag clear, the runtime in some state with the job's heap
+  live (`stable`'s notion: other claims' steps between the call's entry and its return may regrow their
+  scratch lines and take the runtime's memory, so no relation to the entry's runtime state holds in a
+  concurrent run), the claim's local state at the start of block `i + 1`. -/
 structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
@@ -868,8 +871,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
     At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   done : ∀ c i σ m0 st s, At c i σ m0 (segs c i).length st s →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧
-    Bl c (i + 1) (s.2 c) ∧ ∃ σ', RtAt rt σ' st.data.dmem ∧ KeepsLive σ σ' ∧
-      (∀ b ∈ H st.data.dmem, b ∈ σ'.live) ∧ ∀ p, σ'.own p → σ.own p ∨ (m0.dmem.get? p).isNone
+    Bl c (i + 1) (s.2 c) ∧ ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ H st.data.dmem, b ∈ σ'.live
 
 /-- **The sink's code, in the laid out program `exe`, realizes its claims' steps** (`SinkCodeSteps`, for some
 representation, block starts, access sets, segments and boundaries). -/
