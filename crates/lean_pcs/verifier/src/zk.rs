@@ -5,9 +5,12 @@
 //! whose top bit is one. A claim on the data at a point `p` is the claim on the table at [`point`]`(p)`, and its
 //! opening is an ordinary opening: [`crate::verify`] checks it.
 //!
-//! An opening made in this layout hides the data beyond the claim's value from an honest verifier if `p` [`hides`],
-//! the commitment's out-of-domain point has no coordinate in `K` ([`good_commitment`]) and neither has a fold
-//! challenge of level 0 ([`good_opening`]). The prover makes another commitment or gives no opening otherwise.
+//! `doc/lean_pcs/zk_for_free.tex` states and proves that an opening made in this layout hides the data beyond the
+//! claim's value. Its theorem covers one opening per commitment, in a model where the hash functions are random oracles
+//! and the sponge's permutation is a random permutation, and bounds the statistical distance under its hypotheses on
+//! the number of variables, the number of queries and the rate. It takes a prover that makes another commitment if the
+//! commitment's out-of-domain point has a coordinate in `K` ([`good_commitment`]), and gives no opening if `p` does not
+//! satisfy [`hides`] or a fold challenge of level 0 lies in `K` ([`good_opening`]).
 
 use verifier::{E, INITIAL_FOLDING_FACTOR, VerifierError};
 
