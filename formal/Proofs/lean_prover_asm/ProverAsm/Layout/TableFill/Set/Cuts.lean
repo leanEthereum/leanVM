@@ -22,7 +22,7 @@ Ghosts: `30 + c` window `c`'s tag, `50 + c` its address (or what its slot or reg
 the padding row's word `c`.
 
 The cuts: `entry` (0); `head` (8, after the prologue); `cW c ne` (window `c`'s test done, `1 ≤ c ≤ 7`); `cJ` (150,
-the windows' checks done); `cT` (266, `__tls_get_addr`'s return); `cD` (398, after the dispatch); the stops
+the windows' checks done); `cT` (266, `__tls_get_addr`'s return); `cD` (400, after the dispatch and `IN_TASK`'s clear); the stops
 (`stops`: the panics' calls).
 -/
 
@@ -145,12 +145,12 @@ def cT : Cut2 where
   labels := labsR
   ro := roH
 
-/-- **After the dispatch** (398, `.LBB447_42`, the inline call's return and the join's end). -/
-def cD : Cut2 := cBack O 398
+/-- **After the dispatch** (400, after `IN_TASK`'s clear at `.LBB447_42`, the dispatch kit's end). -/
+def cD : Cut2 := cBack O 400
 
 /-- The cuts' directives: the head, the windows' tests, the checks' end, `__tls_get_addr`'s return, the dispatch's
 end, the stops. -/
-def cuts : List Nat := [8] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [150, 266, 398] ++ stops
+def cuts : List Nat := [8] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [150, 266, 400] ++ stops
 
 /-- The frame, the walks' writes up to the windows' checks' end. -/
 def fr : List (Nat × Nat × Nat) := [(0, 0, O.fsz)]

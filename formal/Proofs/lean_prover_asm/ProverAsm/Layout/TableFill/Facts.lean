@@ -50,6 +50,47 @@ theorem ctx_mapped {c : BitVec 64} {kind : ProverAsm.Model.Witness.Tables.TableK
   exacts [usize_mapped h0', usize_mapped h8, usize_mapped h16, usize_mapped h24, usize_mapped h32, usize_mapped h40,
     usize_mapped h48, usize_mapped h56, usize_mapped h64, usize_mapped h72, usize_mapped h80, usize_mapped h88]
 
+/-- The table's rows' count's word in the trace, and the 32 bytes of its rows' header not wrapping around. -/
+theorem rows_word {ta : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat} {cnt : Nat}
+    (h : TraceAt d ta tr bc cnt) (kind : ProverAsm.Model.Witness.Tables.TableKind) :
+    NoWrap (off ta (traceRowsOff kind)) 32 ∧ ∃ v, UsizeAt d (off (off ta (traceRowsOff kind)) 24) v := by
+  obtain ⟨hx, hm, hs, hd, hj, hk, -⟩ := h
+  have h0 : off ta 0 = ta := BitVec.add_zero ta
+  cases kind with
+  | arith isXor =>
+    cases isXor
+    · exact ⟨hm.1, _, hm.2.1⟩
+    · show NoWrap (off ta 0) 32 ∧ ∃ v, UsizeAt d (off (off ta 0) 24) v
+      rw [h0]; exact ⟨hx.1, _, hx.2.1⟩
+  | set => exact ⟨hs.1, _, hs.2.1⟩
+  | deref => exact ⟨hd.1, _, hd.2.1⟩
+  | jump => exact ⟨hj.1, _, hj.2.1⟩
+  | keccak => exact ⟨hk.1, _, hk.2.1⟩
+
+theorem lookup_none {l : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ l, q.1 ≠ j) : l.lookup j = none := by
+  induction l with
+  | nil => rfl
+  | cons q l ih =>
+    obtain ⟨a, v⟩ := q
+    have ha : a ≠ j := h _ List.mem_cons_self
+    simp only [List.lookup, show (j == a) = false from by simpa using fun e => ha e.symm]
+    exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
+
+theorem length_flatMap_toBytes (l : List LeanVM.Parameters.K) :
+    (l.flatMap LeanVM.Parameters.K.toBytes).length = 8 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons x l ih =>
+    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons, LeanVM.Parameters.K.toBytes,
+      LeanVM.Protocol.KeccakHash.wordBytes]
+    simp
+    omega
+
+/-- `F64` words are data memory. -/
+theorem ks_mapped {a : BitVec 64} {xs : List LeanVM.Parameters.K} (h : KsAt d a xs) : Mapped d a (8 * xs.length) := fun i hi => by
+  have hl := length_flatMap_toBytes xs
+  rw [h.2 i (by omega)]; rfl
+
 /-- The windows' slices are data memory. -/
 theorem windows_mapped {o : BitVec 64} {ws : List (BitVec 64 × Nat)} (h : WindowsAt d o ws) :
     Mapped d o (16 * ws.length) := by
@@ -273,6 +314,184 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
     | r'' + 1, hr' =>
       rw [List.getElem?_cons_succ] at hr'
       exact ((offR _ (List.mem_of_getElem? hr')).2 i hi).not_out he hS
+
+end
+
+/-! ## The head -/
+
+/-- The head's regions, the entry's and the three new ones. -/
+theorem c1_regions [Kraken.Labels] (O : Offs) (i : Nat) (fw : List Write) (m0 : MachineData)
+    (g' : Nat → BitVec 64) (hlow : ∀ j < 23, g' j = entryG m0 O.fsz labs j) :
+    (c1 O i fw).regions g' =
+      [(rspOf m0 - BitVec.ofNat 64 O.fsz, O.fsz + 8), (reg m0 .rsi, 96), (reg m0 .rdx, 16 * O.nCols),
+        (addrOf topologyLabel, 20), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
+        (gotAddr "syscall", 8), (gotAddr "memcpy", 8), (g' 23, 8), (g' 24, 8 * O.nCols), (g' 25, 8)] := by
+  show (rsH O).map (fun p => (g' p.1, p.2)) = _
+  simp only [rsH, List.map_cons, List.map_nil, hlow 17 (by decide), hlow 4 (by decide), hlow 3 (by decide),
+    hlow 18 (by decide), hlow 19 (by decide), hlow 20 (by decide), hlow 21 (by decide), hlow 22 (by decide)]
+  rfl
+
+section
+variable [Host] {k : Nat} {O : Offs} {c : Call} (he : Entry c) (hS : O.fsz ≤ c.S)
+include he hS
+
+/-- **The head's new regions are fresh** (`Fresh2` from `8`): the trace's rows' count's word (ghost `23`), the
+padding row (`24`) and `filled` (`25`), at the head's data `d` (memory kept from the entry). -/
+theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.size = O.nCols)
+    (hrows : O.rowsLen = traceRowsOff c.kind + 24) {i : Nat} {fw : List Write} {g' : Nat → BitVec 64}
+    (hlow : ∀ j < 23, g' j = entryG c.m0 O.fsz labs j) {ta pp : BitVec 64}
+    (hta : UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat) (htr : TraceAt c.m0.dmem ta c.a.trace c.a.bytecodeCount c.a.counts)
+    (hpp : UsizeAt c.m0.dmem (off c.ctx 8) pp.toNat) (hks : KsAt c.m0.dmem pp c.kind.padding.toList)
+    (g23 : g' 23 = ta + BitVec.ofNat 64 O.rowsLen) (g24 : g' 24 = pp) (g25 : g' 25 = c.ctx + BitVec.ofNat 64 96)
+    {d : MachineData} (hk' : Kept c.m0.dmem d.dmem) :
+    Fresh2 c.m0 d (Out O c) (c1 O i fw) g' 8 := by
+  have hR' := c1_regions O i fw c.m0 g' hlow
+  have hro := he.rowsReads ta hta
+  rw [← hrows] at hro
+  have hpr := he.padReads pp hpp
+  rw [hpad] at hpr
+  have hm10 : (off c.ctx 96, 8) ∈ c.ws ++ vtR ++ tlR := by simp [Call.ws]
+  have hw10 : (off c.ctx 96, 8) ∈ c.ws := by simp [Call.ws]
+  have hF : ∀ q, c.a.reads q → ¬ InRange (off c.ctx 96) 8 q := fun q h hin =>
+    (he.readsOff q h).2.2.1 ⟨_, hw10, hin⟩
+  -- the new regions' bytes
+  have r8 : ∀ j < 8, Off c (g' 23 + BitVec.ofNat 64 j) ∧ c.a.reads (g' 23 + BitVec.ofNat 64 j) := fun j hj => by
+    rw [g23, addr_add]
+    exact ⟨off_reads he (hro j hj), hro j hj⟩
+  have r9 : ∀ j < 8 * O.nCols, Off c (g' 24 + BitVec.ofNat 64 j) ∧ c.a.reads (g' 24 + BitVec.ofNat 64 j) :=
+    fun j hj => by rw [g24]; exact ⟨off_reads he (hpr j hj), hpr j hj⟩
+  have r10 : ∀ j < 8, Off c (g' 25 + BitVec.ofNat 64 j) ∧ InRange (off c.ctx 96) 8 (g' 25 + BitVec.ofNat 64 j) :=
+    fun j hj => by rw [g25]; exact ⟨off_ws he hm10 hj, inRange_add _ hj⟩
+  -- the entry's regions but the frame: off the stack, apart from `filled`
+  have old : ∀ r ∈ [(reg c.m0 .rsi, 96), (reg c.m0 .rdx, 16 * O.nCols), (addrOf topologyLabel, 20),
+      (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8), (gotAddr "syscall", 8), (gotAddr "memcpy", 8),
+      (g' 23, 8), (g' 24, 8 * O.nCols)],
+      ∀ j < r.2, Off c (r.1 + BitVec.ofNat 64 j) ∧ ¬ InRange (off c.ctx 96) 8 (r.1 + BitVec.ofNat 64 j) := by
+    have st : ∀ q, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q → Off c q ∧ ¬ InRange (off c.ctx 96) 8 q :=
+      fun q h => ⟨off_static he h, fun hin => (he.shared.2.2.2 q h).2.2.2
+        ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hw10)), hin⟩⟩
+    have got : ∀ l ∈ runtimeSyms, ∀ j < 8, Off c (gotAddr l + BitVec.ofNat 64 j) ∧
+        ¬ InRange (off c.ctx 96) 8 (gotAddr l + BitVec.ofNat 64 j) :=
+      fun l hl j hj => ⟨off_got he hl hj, (he.regions.1 _ hm10).2.2 l hl j hj⟩
+    intro r hr j hj
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨off_reads he (he.ctxReads j hj), hF _ (he.ctxReads j hj)⟩
+    · have := he.wslReads j (by rw [← hn]; exact hj)
+      exact ⟨off_reads he this, hF _ this⟩
+    · exact st _ (.inr (.inl (inRange_add _ hj)))
+    · exact st _ (.inr (.inr (.inl (inRange_add _ hj))))
+    · exact st _ (.inr (.inr (.inr (.inr (inRange_add _ hj)))))
+    · exact got _ (by decide) j hj
+    · exact got _ (by decide) j hj
+    · exact ⟨(r8 j hj).1, hF _ (r8 j hj).2⟩
+    · exact ⟨(r9 j hj).1, hF _ (r9 j hj).2⟩
+  have hnw10 : NoWrap (g' 25) 8 := by rw [g25]; exact (he.regions.1 _ hm10).1.1
+  have hfa : ∀ {b : BitVec 64} {n : Nat}, 0 < n → (∀ j < n, Off c (b + BitVec.ofNat 64 j)) →
+      Apart b n (rspOf c.m0 - BitVec.ofNat 64 O.fsz) (O.fsz + 8) :=
+    fun hn h => ProverAsm.Commit.X64.Apart.symm (frame_apart he hS hn h)
+  have sep10 : ∀ {b : BitVec 64} {n : Nat}, 0 < n →
+      (∀ j < n, ¬ InRange (off c.ctx 96) 8 (b + BitVec.ofNat 64 j)) → Apart (g' 25) 8 b n :=
+    fun hn h => ProverAsm.Bus.X64.LayoutTables.apart_of_sep (Q := InRange (off c.ctx 96) 8) (by decide) hn
+      (fun j hj => (r10 j hj).2) h
+  have sepTo10 : ∀ {b : BitVec 64} {n : Nat}, 0 < n →
+      (∀ j < n, ¬ InRange (off c.ctx 96) 8 (b + BitVec.ofNat 64 j)) → Apart b n (g' 25) 8 :=
+    fun hn h => ProverAsm.Commit.X64.Apart.symm (sep10 hn h)
+  let oldL : List (BitVec 64 × Nat) := [(reg c.m0 .rsi, 96), (reg c.m0 .rdx, 16 * O.nCols),
+    (addrOf topologyLabel, 20), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8), (gotAddr "syscall", 8),
+    (gotAddr "memcpy", 8), (g' 23, 8), (g' 24, 8 * O.nCols)]
+  have hR2 : (c1 O i fw).regions g' = (rspOf c.m0 - BitVec.ofNat 64 O.fsz, O.fsz + 8) :: (oldL ++ [(g' 25, 8)]) :=
+    hR'
+  have oldPos : ∀ r ∈ oldL, 0 < r.2 := by
+    intro r hr
+    simp only [oldL, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp <;> omega
+  -- a region of the head other than the frame and `filled`
+  have other : ∀ r2 b2 n2, r2 ≠ 0 → r2 ≠ 10 → ((c1 O i fw).regions g')[r2]? = some (b2, n2) → (b2, n2) ∈ oldL := by
+    intro r2 b2 n2 h0 h10 hb2
+    rw [hR2] at hb2
+    obtain ⟨r3, rfl⟩ : ∃ r3, r2 = r3 + 1 := ⟨r2 - 1, by omega⟩
+    rw [List.getElem?_cons_succ] at hb2
+    by_cases h9 : r3 < 9
+    · rw [List.getElem?_append_left (by simp [oldL]; omega)] at hb2
+      exact List.mem_of_getElem? hb2
+    · rw [List.getElem?_append_right (by simp [oldL]; omega)] at hb2
+      have : r3 - oldL.length ≠ 0 := by simp [oldL]; omega
+      obtain ⟨r4, hr4⟩ : ∃ r4, r3 - oldL.length = r4 + 1 := ⟨r3 - oldL.length - 1, by omega⟩
+      rw [hr4] at hb2
+      simp at hb2
+  have frame0 : ∀ b2 n2, ((c1 O i fw).regions g')[0]? = some (b2, n2) →
+      b2 = rspOf c.m0 - BitVec.ofNat 64 O.fsz ∧ n2 = O.fsz + 8 := fun b2 n2 h => by
+    rw [hR2] at h; simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
+    exact ⟨h.1.symm, h.2.symm⟩
+  have at10 : ∀ b2 n2, ((c1 O i fw).regions g')[10]? = some (b2, n2) → b2 = g' 25 ∧ n2 = 8 := fun b2 n2 h => by
+    rw [hR'] at h; simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at h
+    exact ⟨h.1.symm, h.2.symm⟩
+  intro r hr b n hb
+  have hb' := hb
+  rw [hR'] at hb'
+  obtain ⟨j, rfl⟩ : ∃ j, r = j + 8 := ⟨r - 8, by omega⟩
+  match j, hb' with
+  | 0, hb' =>
+    simp only [Nat.zero_add, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    obtain ⟨hnw, v, hv⟩ := rows_word htr c.kind
+    have hb8 : g' 23 = off (off ta (traceRowsOff c.kind)) 24 := by rw [g23, hrows, off, off, addr_add]
+    refine ⟨by rw [hb8]; exact fun j hj => hk' _ (usize_mapped hv j hj), ?_, ?_,
+      fun _ j hj => (r8 j hj).1.not_out he hS, fun h => by cases h⟩
+    · rw [hb8]; unfold NoWrap at hnw ⊢
+      rw [toNat_add_ofNat _ _ (by omega)]; omega
+    · intro r2 b2 n2 hne hb2 hro2
+      have hro2' : r2 ∉ [1, 2, 3, 4, 5, 6, 7, 8, 9] := by simpa [c1, roH] using hro2
+      by_cases h0 : r2 = 0
+      · subst h0; obtain ⟨rfl, rfl⟩ := frame0 _ _ hb2
+        exact hfa (by decide) fun j hj => (r8 j hj).1
+      · have h10 : r2 = 10 := by
+          by_contra h10
+          have := other r2 b2 n2 h0 h10 hb2
+          rw [hR'] at hb2
+          by_cases hl : r2 < 11
+          · simp at hro2'; omega
+          · have hlt := (List.getElem?_eq_some_iff.mp hb2).1; simp at hlt; omega
+        subst h10; obtain ⟨rfl, rfl⟩ := at10 _ _ hb2
+        exact sepTo10 (by decide) fun j hj => hF _ (r8 j hj).2
+  | 1, hb' =>
+    simp only [Nat.reduceAdd, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    refine ⟨by rw [g24]; exact fun j hj => hk' _ (ks_mapped hks j (by rw [Array.length_toList, hpad]; exact hj)),
+      by rw [g24]; have := hks.1; rwa [Array.length_toList, hpad] at this, ?_,
+      fun _ j hj => (r9 j hj).1.not_out he hS, fun h => by cases h⟩
+    intro r2 b2 n2 hne hb2 hro2
+    have hro2' : r2 ∉ [1, 2, 3, 4, 5, 6, 7, 8, 9] := by simpa [c1, roH] using hro2
+    by_cases h0 : r2 = 0
+    · subst h0; obtain ⟨rfl, rfl⟩ := frame0 _ _ hb2
+      exact hfa (by omega) fun j hj => (r9 j hj).1
+    · have h10 : r2 = 10 := by
+        by_contra h10
+        have := other r2 b2 n2 h0 h10 hb2
+        rw [hR'] at hb2
+        by_cases hl : r2 < 11
+        · simp at hro2'; omega
+        · have hlt := (List.getElem?_eq_some_iff.mp hb2).1; simp at hlt; omega
+      subst h10; obtain ⟨rfl, rfl⟩ := at10 _ _ hb2
+      exact sepTo10 (by omega) fun j hj => hF _ (r9 j hj).2
+  | 2, hb' =>
+    simp only [Nat.reduceAdd, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    refine ⟨by rw [g25]; exact fun j hj => hk' _ (he.wsMapped _ hw10 j hj), hnw10, ?_,
+      fun _ j hj => (r10 j hj).1.not_out he hS, fun h => by cases h⟩
+    intro r2 b2 n2 hne hb2 _
+    by_cases h0 : r2 = 0
+    · subst h0; obtain ⟨rfl, rfl⟩ := frame0 _ _ hb2
+      exact hfa (by decide) fun j hj => (r10 j hj).1
+    · have hmem := other r2 b2 n2 h0 (by omega) hb2
+      exact sep10 (oldPos _ hmem) fun j hj => (old _ hmem j hj).2
+  | j + 3, hb' =>
+    have hlt := (List.getElem?_eq_some_iff.mp hb').1; simp at hlt; omega
 
 end
 
