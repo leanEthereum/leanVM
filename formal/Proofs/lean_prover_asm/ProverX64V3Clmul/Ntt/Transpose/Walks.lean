@@ -469,6 +469,16 @@ sym_walk w23 := run code (jumpTable code) cuts c23.i c23.S
 theorem w23_0 :
     callOk2 ([]) [] [] c23 c30 14 w23.S0 [(0, 0, 8)] [] [] = true := by
   decide +kernel
+/-- At `memcpy`'s call: RSP the frame's base, RDI the tile in the output, RSI the buffer, RDX the
+tile's bytes. -/
+theorem w23_regs : w23.S0.reg .rsp = some (.ptr 0 0) ∧ w23.S0.reg .rdi = some (.var 44) ∧
+    w23.S0.reg .rsi = some (.var 54) ∧ w23.S0.reg .rdx = some (.bin .shl .W64 (.var 43) (.lit 3)) := by
+  decide +kernel
+theorem w23_cov :
+    (c23.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c23 c30) = true := by
+  decide +kernel
+theorem w306_0_cov : (c306.dirty ++ []).all (covered [] [] c306 c23) = true := by
+  decide +kernel
 
 sym_walk w322 := run code (jumpTable code) cuts c322.i c322.S
 theorem w322_0 :
@@ -499,6 +509,14 @@ theorem w30_1 :
     edgeOk2 ([(30, .bin .add .W64 (.var 30) (.lit 1))]) c30 head 9 w30.S1 [(8, 0, 8)] = true := by
   decide +kernel
 theorem w30_0 : exitOk 176 c30.toCut w30.S0 (.var 16) [(8, 0, 8)] = true := by
+  decide +kernel
+theorem w30_cov : (c30.dirty ++ [(8, 0, 8)]).all
+    (covered [(30, .bin .add .W64 (.var 30) (.lit 1))] [] c30 head) = true := by
+  decide +kernel
+/-- The borrow flag's write: the flag plus one. -/
+theorem w30_flag : (List.range 8).all (fun i ↦ findWrite 8 i w30.S0.mem ==
+    some (.bin .add .W64 (.load 8 0 8) (.lit 1), i) && findWrite 8 i w30.S1.mem ==
+    some (.bin .add .W64 (.load 8 0 8) (.lit 1), i)) = true := by
   decide +kernel
 
 /-- The lane loop's edges keep the frame's and the cell's dirty ranges. -/
