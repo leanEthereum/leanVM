@@ -170,23 +170,30 @@ theorem PSide.parts {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Na
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, -, -, -, hS, -, -, cs, -, -, -, -, -, L, hB, hC, -, -, hq⟩ := hP
   exact ⟨hin, σ, (w, beta, zeta), cs, L, hB, hC.append, hS, hq⟩
 
+omit [Host] in
+theorem c0_rs : c0.rs = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := rfl
+
+/-- `.LCPI332_6`'s ghost at a cut with its regions and aliases (region 7, `nibA`). -/
+theorem cut_nib {B : Cut2} {extra : List (Nat × Nat)} (hBrs : B.rs = c0.rs ++ (140, 16) :: extra)
+    (hBal : B.S.aliases.lookup (.label ".LCPI332_6") = some (7, 0)) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H B P g st) : g 140 = nibAt := by
+  have hal := hA.m.aliases (.label ".LCPI332_6") 7 0 hBal
+  have : (B.envAt k g st.data).regions[7]? = some (g 140, 16) := by
+    show (B.regions g)[7]? = _
+    rw [Cut.regions_get, hBrs, c0_rs]
+    rfl
+  rw [Env.base_eq this, BitVec.ofInt_ofNat, BitVec.add_zero] at hal
+  exact hal.symm
+
 /-- `.LCPI332_6`'s ghost at a cut of the blocks loop. -/
 theorem bCut_nib {s i : Nat} {blk : Sym} {extra : List (Nat × Nat)} {regs : List (Reg64 × Sym)}
     {words : List Write} {ro : List Nat} {al : List (Sym × Nat × Int)} {born : List Nat} {ret : Nat}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (bCut s i blk extra regs words ro al born ret) P g st) :
-    g 140 = nibAt := by
-  have hal := hA.m.aliases (.label ".LCPI332_6") 7 0 rfl
-  have : ((bCut s i blk extra regs words ro al born ret).envAt k g st.data).regions[7]? = some (g 140, 16) := by
-    show ((bCut s i blk extra regs words ro al born ret).regions g)[7]? = _
-    rw [Cut.regions_get]
-    rfl
-  rw [Env.base_eq this, BitVec.ofInt_ofNat, BitVec.add_zero] at hal
-  exact hal.symm
-
-omit [Host] in
-theorem c0_rs : c0.rs = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := rfl
+    g 140 = nibAt :=
+  cut_nib rfl rfl hA
 
 /-- **A cut of the blocks loop's aliases and bounds** (`B`, as `bCut` makes it): `.LCPI332_6` at region 7 and
 16-aligned, the frame's alignment, under ghosts with the frame at 17 and `.LCPI332_6` at 140. -/
@@ -332,19 +339,19 @@ theorem kq_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {s i : Nat} {blk : Sym} {extra : List (Nat × Nat)}
     {regs : List (Reg64 × Sym)} {words : List Write} {ro : List Nat} {al : List (Sym × Nat × Int)} {bn : List Nat}
-    {σ : List (Nat × Sym)} (hpc : st'.pc = Host.addrOf (k + i))
-    (hok : quietChk σ A (bCut s i blk extra regs words ro al bn) 8 Sy = true) (h7b : 7 ∉ bn)
+    {ret : Nat} {σ : List (Nat × Sym)} (hpc : st'.pc = Host.addrOf (k + i))
+    (hok : quietChk σ A (bCut s i blk extra regs words ro al bn ret) 8 Sy = true) (h7b : 7 ∉ bn)
     (hro : ∀ r, 8 ≤ r → r < 8 + extra.length → r ∈ ro)
     (h17 : gOf σ (A.envAt k g st.data) 17 = g 17) (h5 : gOf σ (A.envAt k g st.data) 5 = g 5)
     (h140 : gOf σ (A.envAt k g st.data) 140 = nibAt)
-    (hal : ∀ q ∈ al, q.1.eval ((bCut s i blk extra regs words ro al bn).envAt k (gOf σ (A.envAt k g st.data))
-      st'.data) = ((bCut s i blk extra regs words ro al bn).envAt k (gOf σ (A.envAt k g st.data)) st'.data).base
+    (hal : ∀ q ∈ al, q.1.eval ((bCut s i blk extra regs words ro al bn ret).envAt k (gOf σ (A.envAt k g st.data))
+      st'.data) = ((bCut s i blk extra regs words ro al bn ret).envAt k (gOf σ (A.envAt k g st.data)) st'.data).base
         q.2.1 + BitVec.ofInt 64 q.2.2)
     (hnew : ∀ j (hj : j < extra.length),
       RgOk σ0 S pool wp T sc a m0 st.data.dmem (gOf σ (A.envAt k g st.data) extra[j].1) extra[j].2
         (decide (8 + j ∈ bn)))
     (hP : st'.data.dmem = st.data.dmem → P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (bCut s i blk extra regs words ro al bn) P'
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (bCut s i blk extra regs words ro al bn ret) P'
       (gOf σ (A.envAt k g st.data)) st' :=
   kq_next' h hS hA hm (al := al) rfl rfl rfl rfl rfl h7b hpc hok hro h17 h5 h140 hal hnew hP
 

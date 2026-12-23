@@ -7,6 +7,7 @@ import ProverAsm.Bus.X64.Balance.Decompose.Owned
 import ProverAsm.Bus.X64.Balance.Forms.Step
 import ProverAsm.Bus.X64.Balance.Edge
 import ProverAsm.Bus.X64.LayoutTables.Kit
+import ProverAsm.Commit.X64.Absorb.Div
 
 /-!
 # `prove_balance`'s coordinates loop: the jobs grown
@@ -27,6 +28,8 @@ open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters Lean
 open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 open ProverAsm.Statement.RawVec ProverAsm.Contract.Bus.BalanceCallees
 open ProverAsm.Statement.TranscriptTier (VecHdr Disjoint NotOwned BlocksLive Moved stackRegion)
+open ProverAsm.Commit.X64.Absorb (eq_apply)
+open ProverX64V3Clmul.Bus.LeafProveBalance
 
 @[expose] public section
 
@@ -546,6 +549,152 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
       hLk hJ', hc.2.1, by rw [gne 96 (by decide) (by decide)]; exact hc.2.2⟩, hncl, hnot, ?_⟩
     rw [gne 83 (by decide) (by decide), g84, h84]
     exact hlt
+
+/-- **After `grow_one`**: from `cG s` to the jobs' reload (`cGr s`), writing nothing; `PN s b i`. -/
+theorem cGr_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b i : Nat} (hs : s < 3)
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cG s) (PN rt S σ0 m0 a s b i) g st)
+    {Sy : SState} (hm : Match ((cG s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cGr s).i))
+    (hok : cGChk s Sy = true) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a s b i) g st' := by
+  have hg : gOf [] ((cG s).envAt k g st.data) = g := gOf_nil
+  rw [← hg]
+  refine kq_next' h hS hA hm (extra := []) (ro := []) (bn := []) (al := []) rfl rfl rfl rfl rfl (by decide) hpc hok
+    (fun _ _ h2 => by simp at h2; omega) (by rw [hg]) (by rw [hg]) (by rw [hg]; exact cut_nib rfl rfl hA)
+    (fun _ hq => by cases hq) (fun _ hj => absurd hj (Nat.not_lt_zero _)) fun hdm => ?_
+  rw [hg]
+  exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
+    (fun _ _ => rfl) fun _ _ _ _ _ _ _ hq => hq
+
+/-- **The jobs reloaded**: from `cGr s`, the new buffer copied to `8`, to the new job's slot (`cN s`, ghost 123
+past the jobs, region 8 a part of the new block); `PN s b i`. -/
+theorem cN_gr (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b i : Nat} (hs : s < 3)
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a s b i) g st)
+    {Sy : SState} (hm : Match ((cGr s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cN s).i))
+    (hok : cGrChk s Sy = true) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a s b i)
+      (gOf σGr ((cGr s).envAt k g st.data)) st' := by
+  simp only [cGrChk, Bool.and_eq_true] at hok
+  obtain ⟨he, hcv⟩ := hok
+  have hw : writesWithin Sy limO = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at he
+    exact he.1.1.2
+  set g' := gOf σGr ((cGr s).envAt k g st.data) with hg'
+  have gne : ∀ j, j ≠ 123 → g' j = g j := fun j hj =>
+    sv_eval_of (fun q hq he => by simp only [σGr, List.mem_singleton] at hq; subst hq; exact hj he.symm) _
+  have g123 : g' 123 = off (g 82) (16 * (g 83).toNat) := by
+    show g 82 + BinOp.apply .shl .W64 (g 83) (BitVec.ofNat 64 4) = _
+    rw [shl4 rfl]
+  obtain ⟨-, _, _, _, _, -, -, -, hq0⟩ := PSide.parts hA.p
+  have hlt0 := hq0.2.2.2
+  have h0 : g 84 ≠ 0 := fun he => by rw [he] at hlt0; exact absurd hlt0 (by simp)
+  obtain ⟨-, σ1, hnb⟩ := PSide.jobs_new hA.p h0
+  have h0r : (cGr s).rs[0]? = some (17, fsz + 72) := rfl
+  refine bq_nextW h hS hA (ext := [(140, 16)]) rfl rfl hm hpc he (fun r hr => gne r (by omega))
+    ((gne 140 (by decide)).trans (cut_nib rfl rfl hA)) (fun q hq => ?_) (σ1 := σ1) ?_ (by decide)
+    (fun x hx => hx.imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcv hx) ?_
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    show g' 82 + BinOp.apply .shl .W64 (g' 83) (BitVec.ofNat 64 4) = _
+    rw [cut_base (n := 16) rfl, gne 82 (by decide), gne 83 (by decide), BitVec.ofInt_ofNat, BitVec.add_zero]
+    rfl
+  · rw [← hg', g123]
+    exact hnb.sub (o := 16 * (g 83).toNat) (n' := 16) (by omega) (by decide)
+  · refine psideO_leaf h hS (by omega) hA (Balance.region0 hA h0r) hA.p hm hw (fun j hj => gne j (by omega))
+      (jobsW_ghosts (gne 82 (by decide)) (gne 84 (by decide))) fun _ r cs L _ hB hLk hq => ?_
+    obtain ⟨hc, hn, hj, hlt⟩ := hq
+    have hK : KFacts m0 a s b i i r cs L g st'.data :=
+      ⟨blkFacts_keep hs (fun _ _ => rfl) hB.nw hLk hc.1.1, hc.1.2⟩
+    exact ⟨⟨hK.ghosts hs hB.nw (fun j hj => gne j (by omega)), hc.2.1, by rw [← hg', gne 96 (by decide)]; exact hc.2.2⟩,
+      hn, hj, by rw [← hg', gne 83 (by decide), gne 84 (by decide)]; exact hlt⟩
+
+/-- **`cG s`'s walk**: its one leaf, to the jobs' reload (`cGr s`). -/
+theorem cG_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b i : Nat}
+    (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cG s) (PN rt S σ0 m0 a s b i) g st) :
+    Eventually (step1 Host.exe) (fun st =>
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a s b i) g st) st := by
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cG s).i (cG s).S = some [⟨[], S0, .at 4933⟩] →
+      cGChk s S0 = true → Eventually (step1 Host.exe)
+        (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a s b i) g st)
+        st :=
+    fun hw hc => At2.walk hp hA hw ⟨trivial, trivial⟩
+      ⟨fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cGr_edge h hS hs hA hm hpc hc⟩, trivial⟩
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · exact go w_cG0 w_cG0_ok
+  · exact go w_cG1 w_cG1_ok
+  · exact go w_cG2 w_cG2_ok
+
+/-- **`cGr s`'s walk**: its one leaf, to the new job's slot (`cN s`). -/
+theorem cGr_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b i : Nat}
+    (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a s b i) g st) :
+    Eventually (step1 Host.exe)
+      (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a s b i) g st) st := by
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cGr s).i (cGr s).S = some [⟨[], S0, .at 4936⟩] →
+      cGrChk s S0 = true → Eventually (step1 Host.exe)
+        (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a s b i) g st)
+        st :=
+    fun hw hc => At2.walk hp hA hw ⟨trivial, trivial⟩
+      ⟨fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cN_gr h hS hs hA hm hpc hc⟩, trivial⟩
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · exact go w_cGr0 w_cGr0_ok
+  · exact go w_cGr1 w_cGr1_ok
+  · exact go w_cGr2 w_cGr2_ok
+
+omit [Host] in
+/-- A call's leaf check does not read the leaf's conditions. -/
+theorem leafOk_callTo_conds [Kraken.Labels] {A : Cut2} {c : CallB} {cs cs' : List (SBool × Bool)} {S : SState}
+    {t : Stop} : leafOk A (.callTo c) ⟨cs, S, t⟩ = leafOk A (.callTo c) ⟨cs', S, t⟩ := rfl
+
+omit [Host] in
+/-- The jobs' scan's end test (`RAX & RAX = 0`): ghost `j` zero. -/
+theorem test0_eval [Kraken.Labels] {env : Env} {j : Nat} :
+    (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = decide (env.vars j = 0) := by
+  simp only [SBool.eval, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, eq_apply]
+  exact decide_eq_decide.mpr ⟨fun h => BitVec.eq_of_toNat_eq h, fun h => by rw [h]; rfl⟩
+
+/-- **`cJh s`'s walk**: the new job's slot (`cN s`, room in the jobs' buffer, or after `grow_one` on the full jobs,
+the reload between), job `j` (`cJ s`, bytes left), or a stop. -/
+theorem cJh_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
+    (hgo : PairGrowOneSpec rt Sr) {s b i j : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJh s) (PJh rt S σ0 m0 a s b i j) g st) :
+    Eventually (step1 Host.exe) (fun st =>
+      (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a s b i) g st) ∨
+      (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJ s) (PJ rt S σ0 m0 a s b i j) g st) ∨
+      AtStop st) st := by
+  have hS : fsz ≤ S := by omega
+  have go : ∀ {S0 S1 S2 : SState}, run code jumpTargets cutsB (cJh s).i (cJh s).S = some
+      [⟨[((SBool.cmp .eq .W64 (.var 83) (.var 84)).not, true),
+          (SBool.cmp .eq .W64 (.bin .and .W64 (.var 122) (.var 122)) (.lit 0), true)], S0, .at 4936⟩,
+       ⟨[((SBool.cmp .eq .W64 (.var 83) (.var 84)).not, false),
+          (SBool.cmp .eq .W64 (.bin .and .W64 (.var 122) (.var 122)) (.lit 0), true)], S1,
+          .call pairGrowOneLabel 5021⟩,
+       ⟨[(SBool.cmp .eq .W64 (.bin .and .W64 (.var 122) (.var 122)) (.lit 0), false)], S2, .at 5006⟩] →
+      cJhChk s S0 S1 S2 = true → Eventually (step1 Host.exe) (fun st =>
+        (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a s b i) g st) ∨
+        (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJ s) (PJ rt S σ0 m0 a s b i j) g st) ∨
+        AtStop st) st :=
+    fun hw hc => by
+      simp only [cJhChk, Bool.and_eq_true] at hc
+      have z : ∀ {env : Env} {v : Bool},
+          (SBool.cmp .eq .W64 (.bin .and .W64 (.var 122) (.var 122)) (.lit 0)).eval env = v →
+          decide (env.vars 122 = 0) = v := fun h => test0_eval.symm.trans h
+      exact At2.walk hp hA hw ⟨trivial, rfl, trivial, trivial⟩
+        ⟨fun _ ⟨hm, hc', hpc⟩ => .done _ (.inl ⟨_, cN_edge h hS hs hA hm hpc hc.1.1
+          (of_decide_eq_true (z hc'.2.1)) fun he => ne_of_cond hc'.1 (congrArg BitVec.toNat he)⟩),
+         fun st1 hl => (cG_grow h hSr hgo hs hA (leafOk_callTo_conds.trans hc.1.2) hl rfl
+          (of_decide_eq_true (z hl.2.1.2.1)) (BitVec.eq_of_toNat_eq (eq_of_cond hl.2.1.1))).bind fun st2 h2 => h2.elim
+            (fun ⟨_, hG⟩ => ((cG_walk hp h hS hs hG).bind fun _ ⟨_, hR⟩ => cGr_walk hp h hS hs hR).mono
+              fun _ hN => .inl hN)
+            fun hstop => .done _ (.inr (.inr hstop)),
+         fun _ ⟨hm, hc', hpc⟩ => .done _ (.inr (.inl ⟨_, cJ_edge h hS hs hA hm hpc hc.2
+          (of_decide_eq_false (z hc'.1))⟩)), trivial⟩
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · exact go w_cJh0 w_cJh0_ok
+  · exact go w_cJh1 w_cJh1_ok
+  · exact go w_cJh2 w_cJh2_ok
 
 end
 

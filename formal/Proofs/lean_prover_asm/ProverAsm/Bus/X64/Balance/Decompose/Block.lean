@@ -248,8 +248,10 @@ def cQ0h (s : Nat) : Cut2 := bCut s 4963 (.var 85) [] (kR ++ [(.rax, .var 124)])
 /-- **The claims' scan at `κ > 0`, its head** (4973): RAX the claim's address. -/
 def cQh (s : Nat) : Cut2 := bCut s 4973 (.var 85) [] (kR ++ [(.rax, .var 125)]) []
 
-/-- **The jobs' scan, its head** (5003): RAX the bytes left, RDX the job's address. -/
-def cJh (s : Nat) : Cut2 := bCut s 5003 (.var 85) [] (kR ++ [(.rax, .var 122), (.rdx, .var 123)]) []
+/-- **The jobs' scan, its head** (5003): RAX the bytes left, RDX the job's address; its walk's call (`grow_one` on
+the jobs) returns to 5021. -/
+def cJh (s : Nat) : Cut2 :=
+  bCut s 5003 (.var 85) [] (kR ++ [(.rax, .var 122), (.rdx, .var 123)]) [] (ret := 5021)
 
 /-- **The jobs reloaded after `grow_one`** (4933). -/
 def cGr (s : Nat) : Cut2 := gCut s 4933
