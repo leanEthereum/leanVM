@@ -351,6 +351,23 @@ theorem w138_3_len : (List.range 8).all (fun i ↦
     findWrite 8 (24 + i) w138.S3.mem == some (.bin .add .W64 (.var 46) (.lit 1), i)) = true := by
   decide +kernel
 
+/-- The ghosts of the lane loop's next lane. -/
+def σNext : List (Nat × Sym) :=
+  [(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
+    (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]
+
+/-- The ghosts of a message lane's first row. -/
+def σ240 : List (Nat × Sym) := [(58, v58S), (56, .var 48), (57, .var 49), (59, v59S)]
+
+/-- The ghosts of a padding lane's second row. -/
+def σ210 : List (Nat × Sym) := [(56, .var 52), (57, .var 53)]
+
+/-- The ghosts of a padding lane's next row. -/
+def σ210n : List (Nat × Sym) := [(56, v56S), (57, v57S)]
+
+/-- The ghosts of a message lane's next row. -/
+def σ240n : List (Nat × Sym) := [(58, .ptr 15 8), (56, v56S'), (57, v57S), (59, v59S2)]
+
 sym_walk w192 := run code (jumpTable code) cuts c192.i c192.S
 theorem w192_3 :
     edgeOk2 ([]) c192 c306 14 w192.S3 [] = true := by
@@ -482,6 +499,14 @@ theorem w30_1 :
     edgeOk2 ([(30, .bin .add .W64 (.var 30) (.lit 1))]) c30 head 9 w30.S1 [(8, 0, 8)] = true := by
   decide +kernel
 theorem w30_0 : exitOk 176 c30.toCut w30.S0 (.var 16) [(8, 0, 8)] = true := by
+  decide +kernel
+
+/-- The lane loop's edges keep the frame's and the cell's dirty ranges. -/
+theorem lane_cov : (c192.dirty.all (covered σNext [] c192 c192) && c192.dirty.all (covered σ240 [] c192 c240) &&
+    c192.dirty.all (covered σ210 [] c192 c210) && c192.dirty.all (covered [] [] c192 c306) &&
+    c210.dirty.all (covered σ210n [] c210 c210) && c210.dirty.all (covered [] [] c210 c306) &&
+    c210.dirty.all (covered σNext [] c210 c192) && c240.dirty.all (covered [] [] c240 c306) &&
+    c240.dirty.all (covered σNext [] c240 c192) && c240.dirty.all (covered σ240n [] c240 c240)) = true := by
   decide +kernel
 
 -- The calls of `slice_index_fail`, `panic_already_borrowed`, `panic_access_error` and

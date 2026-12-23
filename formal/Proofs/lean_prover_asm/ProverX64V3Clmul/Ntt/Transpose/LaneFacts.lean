@@ -164,7 +164,7 @@ theorem msgWord (hx : Ok x) {d : DataMem} (hkd : Kept x.m0.dmem d) {m : Nat} (hm
 
 /-- What a region from `14` on is in the lane loop: a word `j` of the buffer (born), or a word `m` of
 the message (read-only). -/
-def LaneRegion (x : Ctx) (B : Cut2) (l : BitVec 64 × Nat) (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
+@[expose] def LaneRegion (x : Ctx) (B : Cut2) (l : BitVec 64 × Nat) (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
   (r ∈ B.born ∧ n = 8 ∧ ∃ j < 8 * l.2, b = l.1 + BitVec.ofNat 64 (8 * j)) ∨
     (r ∉ B.born ∧ r ∈ B.ro ∧ n = 8 ∧ ∃ m < x.c.msgLen, b = x.c.msg + BitVec.ofNat 64 (8 * m))
 
