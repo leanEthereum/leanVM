@@ -125,10 +125,15 @@ abbrev rowIdx : Sym := .bin .add .W64 (.var 26) (.var 27)
 /-- `i / 2^14`, the row's chunk. -/
 abbrev chunkIdx : Sym := .bin .shr .W64 rowIdx (.lit 14)
 
-/-- The chunk's `Vec`: the chunks' buffer plus `24 (i / 2^14)` (`16(%rcx,%rdx,8)` with RDX `3 (i / 2^14)`). -/
-def chunkA : Sym :=
+/-- Row `i`'s chunk's `Vec`: the chunks' buffer plus `24 (i / 2^14)` (`16(%rcx,%rdx,8)` with RDX
+`3 (i / 2^14)`). -/
+def chunkOf (i : Sym) : Sym :=
   .bin .add .W64 (.load 4 8 8)
-    (.bin .mul .W64 (.bin .add .W64 chunkIdx (.bin .mul .W64 chunkIdx (.lit 2))) (.lit 8))
+    (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 i (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 i (.lit 14)) (.lit 2)))
+      (.lit 8))
+
+/-- The row's chunk's `Vec`. -/
+def chunkA : Sym := chunkOf rowIdx
 
 /-- **A row's head** (112): RDI the rows, R13 `j`; the row's chunk's `Vec` as region 6. -/
 def loopC : Cut2 where
@@ -200,9 +205,14 @@ def gC (s : Nat) : Cut2 where
   labels := [(tLabel, 5)]
   ro := [1, 2, 3, 4, 6, 7]
 
-/-- Site `s`'s `TABLES` indices: `x mod 2^16` and `x / 2^16`, as the walk computes them. -/
-def bdOf (s : Nat) : List (Sym × Nat) :=
-  [(.un (.zext .W16) .W32 (idxOf s).2, 65536), (.bin .shr .W32 (.un .trunc .W32 (idxOf s).2) (.lit 16), 65536)]
+/-- Site `s`'s `TABLES[0]` index `x mod 2^16`, as the walk computes it. -/
+def loIx (s : Nat) : Sym := .un (.zext .W16) .W32 (idxOf s).2
+
+/-- Site `s`'s `TABLES[1]` index `x / 2^16`, as the walk computes it. -/
+def hiIx (s : Nat) : Sym := .bin .shr .W32 (.un .trunc .W32 (idxOf s).2) (.lit 16)
+
+/-- Site `s`'s `TABLES` indices. -/
+def bdOf (s : Nat) : List (Sym × Nat) := [(loIx s, 65536), (hiIx s, 65536)]
 
 /-- `TABLES` built, at directive `i` of site `s`: its buffers as regions 7 and 8, born. -/
 def tablesC (s i : Nat) : Cut2 where
@@ -260,6 +270,10 @@ def loC (s : Nat) : Cut2 where
   labels := [(tLabel, 5)]
   ro := [1, 2, 3, 4, 6, 7]
   born := [7]
+
+/-- A row's eight values as the walks store them, site 5's `v`: `g_at` of `pc`, `fp`, `o`, the immediate's limbs,
+`g_at` of `r` and `bytecode_read`. -/
+def rowS (v : Sym) : List Sym := [.var 32, .var 33, .var 34, .var 29, .var 30, .var 31, .var 35, v]
 
 /-- The walks' cuts: the row's head, the row's and the `Op`'s loads, the sites' loads and `Once` reads, the
 piece's end, the calls of stop entries. Site 5's `TABLES[0][x]`

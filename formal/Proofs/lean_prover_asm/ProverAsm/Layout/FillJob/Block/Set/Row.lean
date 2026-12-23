@@ -44,7 +44,7 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat 
       (AtRow B) g st) :
     Eventually (step1 Host.exe) (fun st' => Done B k st' ∨
       ∃ g', At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) opC
-        (AtOp B) g' st') st := by
+        (AtOp B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow, hra⟩ := hA.p
   have hc : SetCut rowC = true := by decide
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial, trivial, trivial⟩ ?_
@@ -132,7 +132,7 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat 
       ⟨hrow.1, hrow.2.1, hrow.2.2.1, hrow.2.2.2.1, buf_leaf hpre hc hA hrow.2.2.2.2 hm f1⟩,
       rowAt_move hpre hS8 hc hA hm f1 ⟨hsr, hnwR, hrR⟩, e37,
       by show g' 38 = _; exact hl70, e54,
-      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopD, by show ∀ i < 48, B.a.reads (g' 25 + BitVec.ofNat 64 i); rw [e25]; exact hopReads⟩⟩⟩)
+      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopD, by show ∀ i < 48, B.a.reads (g' 25 + BitVec.ofNat 64 i); rw [e25]; exact hopReads⟩⟩, rfl⟩)
   · -- the aliases: the row, the `Op` twice
     simp only [opC, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl

@@ -7,7 +7,6 @@ public import ProverAsm.Layout.FillJob.Block.Op
 /-!
 # `SET`'s block closure: what the sites' steps share
 
-- `t56_leaf`: `TABLES`' 56 bytes at a leaf, its writes in the frame region, are the cut's;
 - `bdOf_lt`: site `s`'s `TABLES` indices, `x mod 2^16` and `x / 2^16` as the walk computes them, are below `2^16`;
 - `fresh_tables`: the regions a `TABLES` cut (`tablesC`) adds, its two buffers, born: outer memory, apart from the
   frame region and `TABLES`' 56 bytes;
@@ -34,19 +33,27 @@ theorem bdOf_lt [Kraken.Labels] (env : Env) (s : Nat) : ∀ q ∈ bdOf s, (q.1.e
     simp [BinOp.apply, UnOp.apply, ext, low, shiftCount, shiftMask, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
     omega
 
+/-- **Site `s`'s `TABLES[0]` index**: `x mod 2^16`. -/
+theorem loIx_eval [Kraken.Labels] {env : Env} {s x : Nat} (hx : (idxOf s).2.eval env = BitVec.ofNat 64 x) :
+    ((loIx s).eval env).toNat = x % 2 ^ 16 := by
+  show (UnOp.apply (.zext .W16) .W32 ((idxOf s).2.eval env)).toNat = _
+  rw [hx]
+  simp [UnOp.apply, ext, low, Width.bits]
+  omega
+
+/-- **Site `s`'s `TABLES[1]` index**, of an index `x < 2^32`: `x / 2^16`. -/
+theorem hiIx_eval [Kraken.Labels] {env : Env} {s x : Nat} (hx : (idxOf s).2.eval env = BitVec.ofNat 64 x)
+    (hx32 : x < 2 ^ 32) : (hiIx s).eval env = BitVec.ofNat 64 (x / 2 ^ 16) := by
+  show BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 ((idxOf s).2.eval env)) (BitVec.ofNat 64 16) = _
+  rw [hx]
+  apply BitVec.eq_of_toNat_eq
+  simp [BinOp.apply, UnOp.apply, ext, low, shiftCount, shiftMask, BitVec.toNat_ushiftRight,
+    Nat.shiftRight_eq_div_pow]
+  omega
+
 section
 variable [Host] {k : Nat} {B : Blk} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
-
-/-- **`TABLES`' 56 bytes at a leaf** from a cut past the start, its writes in the frame region: the cut's. -/
-theorem t56_leaf (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
-    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
-    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
-    (hf : frameOk buf Sy = true) {p : BitVec 64} (hp : T56 p) : d.dmem.get? p = st.data.dmem.get? p := by
-  have hww : writesWithin Sy [(0, 0, 2336)] = true := by
-    simp only [frameOk, Bool.and_eq_true] at hf
-    exact hf.1.1
-  exact hm.sameOutside_within hA.wf hww p fun h => (frame_byte hpre hS8 (inLim_frame hc hA h)).2.2.1 hp
 
 /-- **The regions a `TABLES` cut adds**, `TABLES` built: its two buffers, born. -/
 theorem fresh_tables (hpre : B.Pre) (hS8 : 8 ≤ B.S) {s i : Nat} {g' : Nat → BitVec 64} {d : MachineData}
@@ -61,7 +68,7 @@ theorem fresh_tables (hpre : B.Pre) (hS8 : 8 ≤ B.S) {s i : Nat} {g' : Nat → 
       Mapped d.dmem x 524288 ∧ NoWrap x 524288 ∧ Apart x 524288 (g' 17) 2336 ∧ Apart x 524288 (g' 22) 56 ∧
         ∀ i < 524288, OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0 (x + BitVec.ofNat 64 i) := by
     intro kk hk x hx
-    obtain ⟨buf, hu, hmap, hnw, -, hf, ht, hout⟩ := tables_buf hpre hS8 hrt hb hk
+    obtain ⟨buf, hu, hmap, hnw, -, hf, ht, hout, -⟩ := tables_buf hpre hS8 hrt hb hk
     have e : x = buf := usize_unique hx hu
     subst e
     rw [h17, h22]

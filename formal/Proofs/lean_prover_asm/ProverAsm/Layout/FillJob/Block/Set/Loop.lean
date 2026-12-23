@@ -39,7 +39,7 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat
       (AtLoop B) g st) :
     Eventually (step1 Host.exe) (fun st' => Done B k st' ∨
       ∃ g', At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) rowC
-        (AtRow B) g' st') st := by
+        (AtRow B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow⟩ := hA.p
   have hc : SetCut loopC = true := by decide
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLoop ⟨trivial, trivial, trivial, trivial⟩ ?_
@@ -134,7 +134,7 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat
       ⟨h26, hjc, h27, h36, buf_leaf hpre hc hA hbuf hm f2'⟩,
       by show SrowAt _ (g' 23) _; rw [e23]; exact srow_leaf hpre hS8 hc hA hm f2' hsr,
       by show NoWrap (g' 23) 16; rw [e23]; exact hnwR,
-      by show ∀ i < 16, B.a.reads (g' 23 + _); rw [e23]; exact hsr'.2⟩⟩)
+      by show ∀ i < 16, B.a.reads (g' 23 + _); rw [e23]; exact hsr'.2⟩, rfl⟩)
   · -- the aliases: the chunk's `Vec`, the row
     simp only [rowC, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
