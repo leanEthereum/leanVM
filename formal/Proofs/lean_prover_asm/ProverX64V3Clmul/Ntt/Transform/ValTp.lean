@@ -63,7 +63,7 @@ structure TlmOk (tb : BitVec 64) (off : Nat) (a : BitVec 64) (c : TCapture) : Pr
   apart : ∀ r ∈ (tlmRegions c a).tail, Apart c.out (8 * c.outLen) r.1 r.2
   cell : ∀ p, InRegions (tlmRegions c a) p → ¬ tlmCell tb off p
   cellGot : ∀ p, tlmCell tb off p → GotApart p 1
-  cxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
+  cxa : CxaThreadAtexitLinked
   align : c.out.toNat % 8 = 0
 
 end

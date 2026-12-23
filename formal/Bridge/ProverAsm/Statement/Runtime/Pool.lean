@@ -441,16 +441,28 @@ def scratchLabel : Label :=
   "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
 
 /-- The label of the `tls_index` of the local-dynamic access to `SCRATCH`: the `…SCRATCH…@TLSLD` operand, RDI at
-the `callq __tls_get_addr@PLT` of `transpose_lane_major`'s closure. -/
-def scratchTlsIndexLabel : Label := scratchLabel ++ "@TLSLD"
+the `callq __tls_get_addr@PLT` of `transpose_lane_major`'s closure. A literal (rule 34: no `String.append` at a
+label's every use); `scratchLabel`'s by the `example` below. -/
+def scratchTlsIndexLabel : Label :=
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL@TLSLD"
 
 /-- The label of `SCRATCH`'s offset in its module's block of thread-local storage: the `…SCRATCH…@DTPOFF`
-operand, which the code adds to `__tls_get_addr`'s result. -/
-def scratchDtpoffLabel : Label := scratchLabel ++ "@DTPOFF"
+operand, which the code adds to `__tls_get_addr`'s result. A literal, `scratchLabel`'s by the `example` below. -/
+def scratchDtpoffLabel : Label :=
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+example : scratchTlsIndexLabel = scratchLabel ++ "@TLSLD" := by decide
+
+example : scratchDtpoffLabel = scratchLabel ++ "@DTPOFF" := by decide
 
 /-- **`SCRATCH`'s `@DTPOFF` is `off`**, a link-time constant: the contracts that name the workers' scratches at
 `scratchCell tb off` (`TlsScratch`) read them at `__tls_get_addr`'s result plus `scratchDtpoffLabel`. -/
 def ScratchDtpoff [Kraken.Labels] (off : Nat) : Prop := BitVec.ofNat 64 off = addrOf scratchDtpoffLabel
+
+/-- **`__cxa_thread_atexit_impl` is linked**: its address is not null, a link-time fact of the pinned program. The
+registration of a thread-local's destructor (`thread_local::destructors::linux_like::register`) tail-calls it only
+then; `transpose_lane_major`'s closure registers `SCRATCH`'s. -/
+def CxaThreadAtexitLinked [Kraken.Labels] : Prop := (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
 performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`

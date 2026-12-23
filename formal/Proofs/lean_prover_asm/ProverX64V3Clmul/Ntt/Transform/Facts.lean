@@ -127,12 +127,12 @@ theorem topo : TopologyAt c.T c.m0.dmem := h.pre.2.2.2.1.1
 /-- A row is at most `4096` words, the transpose's tile. -/
 theorem num_le : c.a.numNtts ≤ 4096 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
-  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The job's heap's blocks hold no byte of the pool's memory at the entry. -/
 theorem heap_pool : ∀ b ∈ c.H c.m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T c.m0.dmem q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
-  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The arguments' part of the precondition. -/
 theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
@@ -149,7 +149,7 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
         trInl c.sc)) c.m0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, -, -, -, hr8, h0, h8, h16,
-    h24, -, hlen, hnl0, hnlN, -, -, hmap8, -, -, hmapres, hR, -, -, -, -, -, -, hSA, -⟩ := h.pre
+    h24, -, hlen, hnl0, hnlN, -, -, hmap8, -, -, hmapres, hR, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
   exact ⟨ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, h0, h8, h16, h24, hlen, hnl0, hnlN, hmap8, hmapres,
     hR, hSA⟩
 

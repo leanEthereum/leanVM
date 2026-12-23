@@ -232,7 +232,7 @@ theorem Call.DoneAt.step (h : Pre c)
     c.DoneAt bs σ' lines' d1 ∧ c.HeapAt σ' lines' d1 := by
   obtain ⟨e, hD, hSame, hSO, hK⟩ := hd
   obtain ⟨-, -, hRt, hPR, -, hsJ, hwJ, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, hSA, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hPRc := hD.2.2.1
   have hD' := hD.trans hD2 hK ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)
@@ -466,7 +466,7 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
     c.sc.off⟩, kb, klo, kS⟩ with hkc
   have ⟨_, hD, _⟩ := hd
   obtain ⟨-, -, -, hPR0, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, hScP, -, -, hIDP, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, -, hScP, -, -, hIDP, -, -, -, hSA, -⟩ := h.pre
   obtain ⟨hk, -⟩ := hA.same
   obtain ⟨m, m', -, -, hE⟩ := hA.eff
   have hf := hI.fr

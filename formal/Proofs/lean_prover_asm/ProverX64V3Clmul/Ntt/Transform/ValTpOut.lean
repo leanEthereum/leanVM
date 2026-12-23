@@ -40,7 +40,7 @@ theorem Pre.argSafe (h : Pre c) {q : BitVec 64}
     (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ InRange c.a.msgPtr (8 * c.a.msg.length) q) :
     c.ArgSafe q := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -,
-    -, -, -, -, -, hR, hSP, -, -, -, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, hR, hSP, -, -, -, -, -, -, hSA, -⟩ := h.pre
   let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
     tableRegions transformTables ++ trInl c.sc)
   have mA : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ rs := fun r hr ↦
@@ -84,7 +84,7 @@ theorem Pre.argSafe_ro (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
     c.ArgSafe q ∧ ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := by
   obtain ⟨r, hr, hin⟩ := hq
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, hR, hSP, -, hRS, hIDP, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, hR, hSP, -, hRS, hIDP, -, -, -, hSA, -⟩ := h.pre
   let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
     tableRegions transformTables ++ trInl c.sc)
   have mI : r ∈ trInl c.sc := mem_ro hr
