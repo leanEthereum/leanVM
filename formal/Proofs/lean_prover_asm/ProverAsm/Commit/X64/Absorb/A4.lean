@@ -149,10 +149,10 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       (hP8 hm hw hmul hc)⟩)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w4
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w4_noRet.1 w4P279 (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w4_noRet.1 w4P279 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w4_noRet.2.1 w4P308 (by simp [stopEntries]) hpc hm,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w4_noRet.2.2.1 w4P147 (by simp [stopEntries]) hpc hm,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w4_noRet.2.1 w4P308 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w4_noRet.2.2.1 w4P147 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no cut
     have hc0 := (hcut _ hc.1).mp rfl
@@ -185,12 +185,12 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       else BitVec.ofNat 64 256) at hr10
     rw [hch] at hr10
     rw [e20, eq_ofNat_toNat (x := g 20) rfl] at hrax
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r10) (i := 40) (j := 41) (div_at hp code144) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code144) hm
       (by rw [hrdx]; rfl) (by rw [hr10]; exact low32_ne (by omega) (by omega))
       (by rw [hrax, hr10, hq32]; exact e40) (by rw [hrax, hr10, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD144 hA.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
       ⟨fun s'' ⟨hm', hc', hpc'⟩ => ?_,
-        fun s'' ⟨hm', _, hpc'⟩ => panic_walk hp hA.wf w4_noRet.2.2.2.2 wD144P (by simp [stopEntries]) hpc' hm',
+        fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hp hA.wf w4_noRet.2.2.2.2 wD144P hpc' hm').mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         trivial⟩
     have hrm := hc'.1
     simp only [SBool.eval, Sym.eval] at hrm
@@ -219,11 +219,11 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       else BitVec.ofNat 64 256) at hr10
     rw [hch] at hr10
     rw [e20, eq_ofNat_toNat (x := g 20) rfl] at hrax
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r10) (i := 40) (j := 41) (div_at hp code58) hm
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code58) hm
       (by rw [hrdx]; rfl) (by rw [hr10]; exact ofNat_ne (by omega) (by omega))
       (by rw [hrax, hr10, hq.1]; exact e40) (by rw [hrax, hr10, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD58 hA.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => panic_walk hp hA.wf w4_noRet.2.2.2.1 wD58P (by simp [stopEntries]) hpc' hm',
+      ⟨fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hp hA.wf w4_noRet.2.2.2.1 wD58P hpc' hm').mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         fun s'' ⟨hm', hc', hpc'⟩ => ?_, trivial⟩
     have hrm := hc'.1
     simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hrm

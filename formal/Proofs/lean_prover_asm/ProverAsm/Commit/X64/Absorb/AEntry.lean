@@ -227,7 +227,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     show (BinOp.apply .shl .W64 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 2) (BitVec.ofNat 64 3)).toNat = _
     rw [e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha64]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf wEntry_noRet wEP (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wEntry_noRet wEP hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`: both below `2^32`
@@ -247,7 +247,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     rw [show (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0).vars 2 =
       ag1 m0 (8 * xs.length) st.leaves.rowBytes 2 from rfl, e8] at hrax
     rw [l8] at hr8
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r8) (i := 40) (j := 41) (div_at hp code33) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code33) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact low32_ne h32.2 hb0)
       (by rw [hrax, hr8, hq32]; exact v40) (by rw [hrax, hr8, hr32]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD33 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
@@ -271,7 +271,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     rw [show (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0).vars 2 =
       ag1 m0 (8 * xs.length) st.leaves.rowBytes 2 from rfl, e8] at hrax
     rw [l8] at hr8
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r8) (i := 40) (j := 41) (div_at hp code27) hm
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code27) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact ofNat_ne hb64 hb0)
       (by rw [hrax, hr8, hq.1]; exact v40) (by rw [hrax, hr8, hq.2]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD27 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
