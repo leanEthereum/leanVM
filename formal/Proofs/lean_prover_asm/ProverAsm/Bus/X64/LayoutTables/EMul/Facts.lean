@@ -137,7 +137,7 @@ theorem tab_byte (hpre : EMulPre S x y m0) {t : Label × List UInt8} (ht : t ∈
       (((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i).toNat + 1 ≤ (rspOf m0).toNat - S ∨
         (rspOf m0).toNat + 8 ≤ ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i).toNat) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hpre.2.1 t ht
+  obtain ⟨-, hmap, hnw, hap⟩ := hpre.2.1 t ht
   refine ⟨hmap i hi, ?_⟩
   unfold Apart Statement.stackOf at hap
   unfold NoWrap at hnw

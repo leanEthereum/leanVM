@@ -96,7 +96,7 @@ theorem entry_wf (hpre : ClmulPre S m0) (hS : 48 ≤ S) : (entry.envAt k (g0 m0)
   refine ⟨fun r b n h => ?_, fun r b n h i hi => ?_, fun r r' b b' n n' hro hne h h' => ?_⟩
   · rcases entry_region h with ⟨-, rfl, rfl⟩ | ⟨j, -, t, ht, rfl, rfl⟩
     · rw [hlo]; omega
-    · exact (htab' j t ht).2.1.2.1
+    · exact (htab' j t ht).2.2.1
   · rcases entry_region h with ⟨-, rfl, rfl⟩ | ⟨j, -, t, ht, rfl, rfl⟩
     · have := hmap (S - 48 + i) (by omega)
       rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 + i) =
@@ -105,12 +105,12 @@ theorem entry_wf (hpre : ClmulPre S m0) (hS : 48 ≤ S) : (entry.envAt k (g0 m0)
           rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
             toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
           omega] at this
-    · exact (htab' j t ht).2.1.1 i hi
+    · exact (htab' j t ht).2.1 i hi
   · have hro' : r ∉ (List.range 13).map (1 + ·) := hro
     rcases entry_region h with ⟨rfl, rfl, rfl⟩ | ⟨j, rfl, t, ht, -, -⟩
     · rcases entry_region h' with ⟨rfl, -, -⟩ | ⟨j, -, t, ht, rfl, rfl⟩
       · exact absurd rfl hne
-      · have hap := (htab' j t ht).2.1.2.2
+      · have hap := (htab' j t ht).2.2.2
         unfold Apart Statement.stackOf at hap
         rw [rsp_sub hS0] at hap
         rw [hlo]
@@ -158,7 +158,7 @@ theorem entry_words (hpre : ClmulPre S m0) :
     rw [show 1 + ([] : List (Nat × Nat)).length + (w.r - 1) = w.r by simp; omega, hl] at hbase
     obtain ⟨hlt, hbyte⟩ := List.getElem?_eq_some_iff.mp hbi
     rw [show entry = Cut2.entry 48 [] labs labW 0 ((List.range 13).map (1 + ·)) alignW from rfl, hbase,
-      (hpre.2 t (List.mem_of_getElem? ht)).1 (w.off + i) hlt, hbyte, hv]
+      (hpre.2 t (List.mem_of_getElem? ht)).1.1 (w.off + i) hlt, hbyte, hv]
     rfl
 
 /-- **The three aligned constants are aligned.** -/
@@ -166,7 +166,7 @@ theorem entry_bounds (hpre : ClmulPre S m0) :
     ∀ q ∈ alignW, (q.1.eval (entry.envAt k (g0 m0) m0)).toNat < q.2 := by
   intro q hq
   have hal : ∀ l b, (l, b) ∈ clmulRodata → Statement.tableAlign l = 16 →
-      (Kraken.label! l).toBitVec.toNat % 16 = 0 := fun l b ht h => h ▸ (hpre.2 _ ht).2.2
+      (Kraken.label! l).toBitVec.toNat % 16 = 0 := fun l b ht h => h ▸ (hpre.2 _ ht).1.2
   have hbase : ∀ j (hj : j < labs.length), (entry.envAt k (g0 m0) m0).base (1 + j) =
       (Kraken.label! labs[j].1).toBitVec := fun j hj => by
     have := entry_label_base (fsz := 48) (rest := []) (labs := labs) (lw := labW) (ret := 0)

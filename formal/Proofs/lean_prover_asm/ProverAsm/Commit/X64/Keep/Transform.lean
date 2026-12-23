@@ -303,7 +303,7 @@ theorem prot_panic (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     (hp : InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p) : Prot σ0 T sc m0 p := by
   obtain ⟨-, -, -, -, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hPF.1.1 hp
-  exact ⟨(hRO _ (List.mem_append_right _ List.mem_cons_self) i hi).1,
+  exact ⟨((hRO _ (List.mem_append_right _ List.mem_cons_self)).2 i hi).1,
     (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.2.1).1 i hi,
     fun ⟨r, hr, hin⟩ => hPF.2 _ ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, List.mem_append_right _ hr, hin⟩⟩
 
@@ -536,7 +536,8 @@ theorem apart_ev_tb {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {N : Nat
 `RodataSafe`. -/
 theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hd : rspOf d = Fragment.fragBase m0)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
+    (hd : rspOf d = Fragment.fragBase m0)
     {buf : BitVec 64} {n : Nat} (hfb : FreshK σ0 σ m0 (buf, n) d) (hlb : OffLines T lines (buf, n)) (hn : 0 < n)
     {ev tb : BitVec 64}
     (hft : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
@@ -667,20 +668,23 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
         exact hPF.2 p ⟨_, List.mem_singleton_self _, hqp⟩ ⟨q', List.mem_append_left _ hq', hq''⟩
       · exact hpp.not_fresh hF.2.2.1 hin
     · exact hpp.not_scratch hrt ⟨r, hr, hin⟩
-  · -- the tables and `GLOBAL_PANIC_COUNT` are none of the runtime's and none of the pool's
-    intro r hr i hi
+  · -- the tables and `GLOBAL_PANIC_COUNT`: mapped at the start, so still (`hk`), none of the runtime's and none
+    -- of the pool's
+    intro r hr
     rcases List.mem_append.mp hr with hr | hr
-    · have hp := ((rTab r hr).2.2 _ (inRange_add _ hi (by have := (rTab r hr).1.1.1; unfold NoWrap at this; omega))).1
-      have hc : r ∈ ProverAsm.Statement.tableRegions commitTables := by
+    · have hc : r ∈ ProverAsm.Statement.tableRegions commitTables := by
         unfold ProverAsm.Statement.tableRegions commitTables
         rw [List.map_append]
         exact List.mem_append_right _ hr
-      exact ⟨hp.not_own hrt, fun hpm => (hRO r (List.mem_append_left _ (List.mem_append_left _ hc)) i hi).2
-        (hrt.2.2.2.1 _ hpm)⟩
-    · rw [List.mem_singleton.mp hr] at hi ⊢
+      have hro := hRO r (List.mem_append_left _ (List.mem_append_left _ hc))
+      refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
+      have hp := ((rTab r hr).2.2 _ (inRange_add _ hi (by have := (rTab r hr).1.1.1; unfold NoWrap at this; omega))).1
+      exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
+    · obtain rfl := List.mem_singleton.mp hr
+      have hro := hRO _ (List.mem_append_right _ List.mem_cons_self)
+      refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
       have hp := prot_panic (msg := msg) h (inRange_add _ hi (by have := hPF.1.1; unfold NoWrap at this; omega))
-      exact ⟨hp.not_own hrt, fun hpm => (hRO _ (List.mem_append_right _ List.mem_cons_self) i hi).2
-        (hrt.2.2.2.1 _ hpm)⟩
+      exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
   · -- the bytes a dispatch reads: the start's, protected, so apart from the regions and the new lines
     have hFF := h.2.2.1
     have hsh := hFF.sharedApart
@@ -861,7 +865,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   have hft1 : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
       FreshK σ0 σ m0 r st1.data ∧ OffLines T lines r ∧ Apart (g 42) (8 * winWords m0 b) r.1 r.2 :=
     fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩
-  have hCR := call_regions (msg := msg) h hSr hrt1 hrsp hfb1 hlb hpos hft1
+  have hCR := call_regions (msg := msg) h hSr hrt1 hk1 hrsp hfb1 hlb hpos hft1
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   have hSK : SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
       j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1

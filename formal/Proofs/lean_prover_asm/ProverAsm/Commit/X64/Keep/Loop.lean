@@ -196,7 +196,7 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     cases this
   · have hpm0 := hrt.2.2.2.1 p hpm
     exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
-  · have htls := h.2.2.2.2.1.2.2.2 i hi
+  · have htls := h.2.2.2.2.1.2.2.2.1 i hi
     exact old ⟨(htls.2.2.2 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
   · exact hl i hi p hl' hp
   · exact live_not_own hla hf.1 hp ho

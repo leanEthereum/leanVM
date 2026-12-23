@@ -358,7 +358,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   · -- The workers' scratches.
     rw [tlsScratch_rebase]
     intro i hi
-    obtain ⟨hsa, hl, hd, ho⟩ := h.ready.2.2.2 i hi
+    obtain ⟨hsa, hl, hd, ho⟩ := h.ready.2.2.2.1 i hi
     exact ⟨hsa.of_sameOutside hk hs fun j hj _ hw ↦ by
       rcases preW_cases h hw with ⟨a, b⟩ | hP
       · exact (h.off _ (.inl (hA _ a (by omega)))).1.2.2 i hi (.inl (inRange_add (by decide) hj))

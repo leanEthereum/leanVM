@@ -1144,8 +1144,8 @@ theorem sinkJob_steps : sinkJob.Steps :=
 
 /-- `0x61000` is mapped at `transform`'s memory. -/
 theorem mapped_61000 : (dm.get? 0x61000).isSome := by
-  have h := mapped_of (hold 104 (by decide)) 8 (by decide) 0 (by decide)
-  rwa [show ents[104].1 + BitVec.ofNat 64 0 = 0x61000 by decide] at h
+  have h := mapped_of (hold 99 (by decide)) 8 (by decide) 0 (by decide)
+  rwa [show ents[99].1 + BitVec.ofNat 64 0 = 0x61000 by decide] at h
 
 /-- The sink's job bytes: the live 8-byte block at `0x61000`, which its heap keeps (`jobHeap`). -/
 def jobBytes (p : BitVec 64) : Prop := InRange 0x61000 8 p
@@ -1387,7 +1387,9 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ht, vtablesAt_commit, claimOnceVtableAt_dm, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
-    rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panicRc)⟩
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
+      (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc)⟩
   · exact regions_of _ _ _ (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)

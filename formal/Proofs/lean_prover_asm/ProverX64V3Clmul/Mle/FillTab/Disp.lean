@@ -103,7 +103,7 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
     refine ⟨hs.of_sameOutside hk (R := fun q ↦ ¬ X.Shared lines d q)
         (fun q hq ↦ hag q (Classical.not_not.mp hq)) fun j hj _ hR ↦
         hR (hcell _ (inRange_add (by decide) hj)),
-      hlive i hi, hd, fun q hq ↦ hown q (hcell q hq)⟩
+      hlive i hi, hd, fun q hq ↦ ⟨hown q (hcell q hq), (hc q hq).2⟩⟩
   · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
     have hti : ∀ j < 16, X.Shared lines d (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 j) :=
       fun j hj ↦ .inr (.inr (.inl (inRange_add (by decide) hj)))

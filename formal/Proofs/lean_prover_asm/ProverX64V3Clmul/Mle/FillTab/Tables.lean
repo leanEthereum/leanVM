@@ -187,6 +187,15 @@ theorem Apart.shrink {a b : BitVec 64} {n m n' m' : Nat} (h : Apart a n b m) (ha
   unfold Apart at *
   omega
 
+omit [Kraken.Labels] in
+/-- `malloc`'s size `24 · 2^n`, for `n ≤ 49`, is positive. -/
+theorem size_pos {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 (24 * 2 ^ n)) (hn : n ≤ 49) :
+    0 < x.toNat := by
+  rw [h, BitVec.toNat_ofNat]
+  have : 2 ^ n ≤ 2 ^ 49 := Nat.pow_le_pow_right (by decide) hn
+  have : 0 < 2 ^ n := Nat.two_pow_pos _
+  omega
+
 end
 
 /-! ## `low` -/
@@ -211,7 +220,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
   have hn16 := h.n16
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   have hmid0 := Mid.start hpre h.kept h.same h.saves
-  refine Eventually.bind (Spec.apply (hmal σ) h.pc ⟨hmid0.rtPre hpre h.rsp hT, h.df⟩)
+  refine Eventually.bind (Spec.apply (hmal σ) h.pc ⟨hmid0.rtPre hpre h.rsp hT, by rw [h.rdi]; decide, h.df⟩)
     fun st1 ⟨hpc1, hrsp1, ⟨σ1, hal⟩, hdf1⟩ ↦ ?_
   have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ1.live := fun i hi hpos ↦ by
     have := (hpre.disp.tls i hi).2.1 hpos
@@ -457,7 +466,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have := hword (o := 56) (v := .reg .r14) (by decide) (by rw [hmem4]; decide)
       rwa [show (Sym.reg .r14).eval env = lo from h.r14] at this
     have hdf4 : st4.data.df = false := hm.df.trans h.df
-    refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hpre hrsp4' hT, hdf4⟩)
+    refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hpre hrsp4' hT, size_pos hrdi (by omega), hdf4⟩)
       fun st5 ⟨hpc5, hrsp5, ⟨σ2, hal⟩, hdf5⟩ ↦ ?_
     have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ2.live := fun i hi hpos ↦ by
       have := (hmid4.disp.tls i hi).2.1 hpos

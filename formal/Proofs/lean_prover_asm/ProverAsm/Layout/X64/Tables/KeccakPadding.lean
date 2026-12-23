@@ -503,7 +503,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   refine stageC hp hB.pc (F := F) (p := p) ((hB.rsp).trans (by rw [hrsp2, hA.rsp]))
     (hB.regs .rax (by simp)) (fun i hi ↦ by rw [hB2]; exact hmapF2 i hi) (by unfold NoWrap; omega)
     (fun i hi ↦ by rw [hB2]; exact hand.1 i hi) hnwP hFP htab3
-    (fun t ht ↦ by have := (htab t (by simp only [padTabs, List.mem_append]; exact .inl ht)).2.2
+    (fun t ht ↦ by have := (htab t (by simp only [padTabs, List.mem_append]; exact .inl ht)).1.2
                    rwa [keccakPadding_align t ht] at this) hzero3 fun st4 hC ↦ ?_
   -- The stores' start: the frame's bytes outside the loop's writes are as at `calloc`'s call.
   have hC3 : ∀ q, InRange F 520 q → ¬ InRange (F + 8#64) 488 q → st4.data.dmem.get? q = st3.data.dmem.get? q :=
