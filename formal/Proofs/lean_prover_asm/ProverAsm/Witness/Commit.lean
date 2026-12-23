@@ -1274,18 +1274,19 @@ theorem sinkCall_clauses :
       by unfold InRange off; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
          exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi⟩⟩
 
-/-- **`transform`'s preconditions hold at `sTr`, for a sink's job `j` with bytes `J` and heap `H`**, from the
-clauses that name them: the window's readiness, `J` off the stack, the window's words and the dispatch's shared
-memory, each block's fit, the calls admissible, the heap, the window's words off the heap, and the memory the
-runtime could hand out among `j.Fresh`. -/
-theorem transform_pre_of (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+/-- **`transform`'s preconditions hold at `sTr`, for a sink's job `j` with bytes `J` and heap `H`**, in the laid out
+program `exe` with `Ss` bytes of stack for the sink, from the clauses that name them: the window's readiness, `J` off
+the stack, the window's words and the dispatch's shared memory, each block's fit, the calls admissible, the heap, the
+window's words off the heap, and the memory the runtime could hand out among `j.Fresh`. -/
+theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat))
     (hready : j.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1)
       (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) dm)
     (hstack : ∀ p, scratchRet sTr 0 p → ¬ J p) (hwin : ∀ i < 16, ¬ J (off 0x31000 i))
     (hfits : ∀ i < aTr.windowRows / 2 ^ aTr.blockLog 1,
       j.Fits (aTr.blockLog 1) (aTr.firstRow + i * 2 ^ aTr.blockLog 1) (2 ^ aTr.blockLog 1 * aTr.numNtts) dm)
     (hshared : ∀ p, DispatchReads 0x4000 0x5000 1 0x6000 dm p → ¬ J p)
-    (hadm : SinkAdmissible ⟨0, []⟩ rt 0 aTr.sink j aTr.firstRow (aTr.blockLog 1)
+    (hadm : SinkAdmissible exe rt Ss aTr.sink j aTr.firstRow (aTr.blockLog 1)
       (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) σ 1 scr 0x6000
       (aTr.blockEff j (aTr.blockLog 1)) j.Same
       (j.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1)
@@ -1298,7 +1299,7 @@ theorem transform_pre_of (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem →
     (hreads : HeapReads J H) (hheap : HeapPre 0 σ 1 scr.tbs scr.off scr.lines H sTr)
     (hwh : ∀ i < 8 * (aTr.windowRows * aTr.numNtts), ∀ b ∈ H dm, ¬ InRange b.1 b.2 (off aTr.w i))
     (hfresh : ∀ p, RtMem σ 1 scr.lines dm p → j.Fresh p) :
-    TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
+    TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     hready, hstack, hwin, hfits, ht,
@@ -1329,7 +1330,7 @@ theorem transform_pre_of (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem →
 /-- **`transform`'s preconditions hold, with a sink** whose job bytes are a live block that its heap keeps. -/
 theorem transform_pre :
     TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr := by
-  refine transform_pre_of sinkJob jobBytes jobHeap ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩
+  refine transform_pre_of _ _ sinkJob jobBytes jobHeap ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩
     (fun _ ↦ jobBytes_off_stack) sinkCall_clauses.2.2.2.2.2.2 (fun _ _ ↦ trivial) (fun p hp ↦ ?_)
     (sinkAdmissible _ 1 _ 0x6000 _ _ _ _ _
       (fun _ _ _ h hk i h1 h2 ↦ ⟨(h i h1 h2).1, (h i h1 h2).2.1, (h i h1 h2).2.2.1, hk _ (h i h1 h2).2.2.2⟩)

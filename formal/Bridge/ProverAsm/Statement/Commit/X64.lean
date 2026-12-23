@@ -817,7 +817,8 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
 - `rep`, `seg`, `stable`: as `CodeSteps`', the segment's accesses before its last atomic confined to
   `Rd` and `Wr` (`SegStepIn`: the prover's own code instruction by instruction, `step1In`, the
   functions with machine proofs it calls among it; `memcpy`, `memset`, `calloc` and `Once::call` one
-  step each, within their contracts' regions), and the call's stack and rows unchanged by the others;
+  step each, within their contracts' regions), and the call's stack and rows unchanged by the others
+  and the runtime in some state with the job's heap live;
 - `wrIn`: the call writes only the job's bytes, its stack, and the runtime's or unmapped memory;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
   model state, a byte of the job's one may write the other may neither read nor write, but for the
@@ -869,6 +870,8 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
     Kept st.data.dmem M' →
     (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q →
       M'.get? q = st.data.dmem.get? q) →
+    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ ∀ b ∈ H M', b ∈ σ₁.live) →
     At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   done : ∀ c i σ m0 st s, At c i σ m0 (segs c i).length st s →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧

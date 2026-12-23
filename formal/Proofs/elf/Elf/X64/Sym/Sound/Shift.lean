@@ -15,8 +15,8 @@ namespace NativeRustcX64.Sym
 
 public section
 
-theorem all_ite_beq {n : Nat} {A B : Effects} {post : MachineState → Prop}
-    (hA : n = 0 → A.All post) (hB : n ≠ 0 → B.All post) : (if n == 0 then A else B).All post := by
+theorem all_ite_beq {env : Env} {n : Nat} {A B : Effects} {post : MachineState → Prop}
+    (hA : n = 0 → A.AllEnv env post) (hB : n ≠ 0 → B.AllEnv env post) : (if n == 0 then A else B).AllEnv env post := by
   by_cases h : n = 0
   · rw [ite_pos (by simp [h])]
     exact hA h
@@ -76,8 +76,8 @@ theorem getLsbD_sshiftRight_zero {n : Nat} (A : BitVec n) {s : Nat} (hs : s < n)
 omit [Kraken.Labels] in
 /-- A choice that, under `c`, is `b`. -/
 theorem all_choice_eq {c : Prop} [Decidable c] {b : Bool} {k : Bool → Effects}
-    {post : MachineState → Prop} (h : ∀ v, (c → v = b) → (k v).All post) :
-    (if c then k b else undefined k).All post := by
+    {post : MachineState → Prop} (h : ∀ v, (c → v = b) → (k v).AllEnv env post) :
+    (if c then k b else undefined k).AllEnv env post := by
   split
   · rename_i hc
     exact h b fun _ => rfl
@@ -125,9 +125,9 @@ theorem shiftFlags_rot {f : SFlags} {st : StatusFlags} (hf : FlagsOk env f st) {
 /-- A register operand read. -/
 theorem Match.readReg {S : SState} {m : MachineData} (hm : Match env S m) {r : Reg w} {v : Sym}
     (h : S.getR r = some v) (p : Std.Rco Int64) {ret : w.type → MachineData → Effects}
-    {post : MachineState → Prop} (hret : (ret (low w (v.eval env)) m).All post) :
-    (r.interp m p ret).All post := by
-  show (ret (m.regs.get r) m).All post
+    {post : MachineState → Prop} (hret : (ret (low w (v.eval env)) m).AllEnv env post) :
+    (r.interp m p ret).AllEnv env post := by
+  show (ret (m.regs.get r) m).AllEnv env post
   rw [hm.getR h]
   exact hret
 

@@ -13,8 +13,8 @@ placed at `aM`, and `MerklePre`), its bytes `JM` the builder's header words and 
 heap `HM` the flags' block once allocated. So `TransformPre` with the Merkle job is satisfiable, its `Arena` (the
 job's `Fresh`) the memory the runtime could hand out at the entry, the unmapped memory (`ArenaM`), as
 `TransformPre` asks; the flags placed in an unmapped gap (`gap_none`), apart from the window's words, which are
-mapped. The claims' steps realized by the sink's code (`SinkStepsRealized`) stay a hypothesis: decision 10's
-open obligation.
+mapped. The claims' steps realized by the sink's code in a program `exe` (`SinkStepsRealized`) stay a hypothesis:
+decision 10's open obligation.
 
 The builder (`Witness/Commit.lean`'s `mHdr` at `0xA0000`, `mUnits` at `0xA1000`): a tree of `2` leaves of one
 `8`-byte row each, cut at `0`, a `Direct` leaf hasher, its nodes and counters at `MerkleInst/Witness.lean`'s
@@ -451,16 +451,16 @@ theorem jM_offRt {q : BitVec 64} (h : JM q) : OffRt σ 1 scr.tbs scr.off scr.lin
   · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hs⟩
 
 /-- **The real Merkle sink's job meets `transform`'s preconditions**, the flags placed in an unmapped gap
-(`aM`), `Arena` (the job's `Fresh`) the memory the runtime could hand out, `J` off the window's words; for any
-realization of the claims' steps by the sink's code, call by call (`hSR`, with the aligned words `L` and `O`).
-That realization is decision 10's open obligation (the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`): the
-witness's window has two tasks, so `stepsRealized_noTasks` does not discharge it. -/
-theorem transform_pre_merkle (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat))
-    (hLw : ∀ d, AlignedWords (L d)) (hOw : AlignedWords O)
-    (hSR : SinkStepsRealized ⟨0, []⟩ rt 0 aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
+(`aM`), `Arena` (the job's `Fresh`) the memory the runtime could hand out, `J` off the window's words; in a
+program `exe` whose sink code realizes the claims' steps, call by call (`hreal`, with the aligned words `L` and
+`O`). That realization is decision 10's open obligation (the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`):
+the witness's window has two tasks, so `stepsRealized_noTasks` does not discharge it. -/
+theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
+    (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
+    (hreal : SinkStepsRealized exe rt Ss aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
       (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
       (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM)) :
-    TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
+    TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hk := blockLog_aTr
   have hHM : HM dm = [] := by
     unfold HM
@@ -470,7 +470,7 @@ theorem transform_pre_merkle (L : DataMem → List (BitVec 64 × Nat)) (O : List
   have hn : aTr.windowRows / 2 ^ aTr.blockLog 1 = 2 := by rw [hk]; rfl
   have hrows : ∀ i, aTr.firstRow + i * 2 ^ aTr.blockLog 1 = i := fun i ↦ by
     rw [hk]; show 0 + i * 1 = i; omega
-  refine transform_pre_of jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
+  refine transform_pre_of exe Ss jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
     (fun p hs hj ↦ apart (regionsApart_of ownLay [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel))
       (jM_in hj) (inRegions_head hs))
     (fun i hi hj ↦ apart (regionsApart_of ownLay [(0x31000, 16)] (by decide +kernel)) (jM_in hj)
@@ -503,8 +503,8 @@ theorem transform_pre_merkle (L : DataMem → List (BitVec 64 × Nat)) (O : List
       (fun q ha hf ↦ arena_none ha (mapped_free hf))
       ⟨by unfold NoWrap; decide, fun i hi ↦ gap_arena (inRange_add (by rw [G0_W] at hi; omega))⟩ rfl hk rfl rfl
       (by decide) (Nat.dvd_zero _) (fun q hq ↦ ⟨hq, fun hr ↦ apart (regionsApart_of ownLay _ (by decide +kernel))
-        (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩)
-        (fun i hi ↦ ?_) L O hLw hOw hSR
+        (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) (fun i hi ↦ ?_)
+      exe rt Ss L O hLa hOa hreal
     · unfold HM
       split
       · exact List.mem_singleton_self _

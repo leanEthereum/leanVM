@@ -43,7 +43,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
     · rw [off_off] at v16 ⊢; exact usize_tr hb (by omega) v16
   · -- the nodes' buffer is a region
     have := hnw; unfold NoWrap at this
-    rw [ha _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, Absorb.inRange_add hi (by omega)⟩]
+    rw [ha _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, Runtime.inRange_add hi⟩]
     exact hmap i hi
   · have hL : ups.length ≤ 63 := by
       have := Nat.log2_le_self st.numLeaves
@@ -83,7 +83,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
         ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
           simp only [off]; rw [addr_add]; exact hp _ (by omega)
       refine ⟨hw w, hu (by decide) u0, hu (by decide) u8, fun i hi => ?_⟩
-      rw [ha _ ⟨(f, n), by simp [builderRegions], Absorb.inRange_add hi (by have := u8.1; omega)⟩]
+      rw [ha _ ⟨(f, n), by simp [builderRegions], Runtime.inRange_add hi⟩]
       exact hm i hi
 
 end
