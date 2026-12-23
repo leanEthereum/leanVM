@@ -194,13 +194,13 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     exact hpm j hj
   have he88 : ∀ j < 88, g' j = g j := fun j hj => he j (by omega)
-  have h21 : (cWP.regions g')[21]? = some (pk, 4) := by
-    rw [Cut.regions_get, show cWP.rs[21]? = some (91, 4) from rfl, Option.map_some, h91]
-  have h22 : ∀ r b n, 22 ≤ r → (cWP.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
+  have h21 : (cWP.regions g')[22]? = some (pk, 4) := by
+    rw [Cut.regions_get, show cWP.rs[22]? = some (91, 4) from rfl, Option.map_some, h91]
+  have h22 : ∀ r b n, 23 ≤ r → (cWP.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
     rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsD, rs1, labR]; omega)] at hb
     cases hb
   intro r hr b n hb
-  rcases (show r = 21 ∨ 22 ≤ r by have : rD = 20 := rfl; omega) with rfl | hr2
+  rcases (show r = 22 ∨ 23 ≤ r by have : rD = 21 := rfl; omega) with rfl | hr2
   · rw [h21] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     refine ⟨fun j hj => hk _ (hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 _ (hpm j hj)), hpkNw,
@@ -208,7 +208,7 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
       fun _ j hj => .inl ⟨.inr (.inr (.inr (.inl (hpm j hj)))), pool_off h (hpm j hj)⟩⟩
     have dis : ∀ {b2 : BitVec 64} {n2 : Nat}, 0 < n2 → NoWrap b2 n2 → (∀ p, InRange pk 4 p → ¬ InRange b2 n2 p) →
         Apart pk 4 b2 n2 := fun hn hnw hd => Fragment.apart_of_disjoint (by decide) hn hpkNw hnw hd
-    rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ r2 = 20 ∨ r2 = 21 ∨ 22 ≤ r2 by omega)
+    rcases (show r2 < 19 ∨ r2 = 19 ∨ r2 = 20 ∨ r2 = 21 ∨ r2 = 22 ∨ 23 ≤ r2 by omega)
       with hr2 | rfl | rfl | rfl | rfl | hr2
     · have hb2' : (cWH.regions g)[r2]? = some (b2, n2) := by
         rw [← regions_low (A := cWH.toCut) (B := cWP.toCut) (rest := [(88, 24)]) (rest' := [(88, 24), (91, 4)]) rfl
@@ -218,19 +218,19 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
         fun p h1 h2 => by
           obtain ⟨i, hi, rfl⟩ := inRange_eq h2
           exact pool_off h (hpm' h1) (s1_regionOf hA (rest := [(83, 640), (87, 16), (88, 24)]) rfl rfl hg hr2 hb2' hi)
-    · have e : (cWP.regions g')[18]? = some (g' 83, 640) := rfl
+    · have e : (cWP.regions g')[19]? = some (g' 83, 640) := rfl
       rw [e, he 83 (by decide), h83] at hb2
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
       exact dis (by decide) hpp.pool.2.2.2.1 fun p h1 h2 => by
         obtain ⟨j, hj, rfl⟩ := inRange_eq h1
         exact (hpkA j hj).1 h2
-    · have e : (cWP.regions g')[19]? = some (g' 87, 16) := rfl
+    · have e : (cWP.regions g')[20]? = some (g' 87, 16) := rfl
       rw [e, he 87 (by decide), h87] at hb2
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
       exact dis (by decide) (lcpi0_ok (σ := σs) h hS8).1 fun p h1 h2 => by
         obtain ⟨i, hi, rfl⟩ := inRange_eq h2
         exact lcpi_notPool h hi (hpm' h1)
-    · have e : (cWP.regions g')[20]? = some (g' 88, 24) := rfl
+    · have e : (cWP.regions g')[21]? = some (g' 88, 24) := rfl
       rw [e, he 88 (by decide), h88] at hb2
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
       have hnww : NoWrap wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.2.1
@@ -399,20 +399,20 @@ theorem cWP_notScratch (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff 
     (h.frame.sharedApart.2.2.2 _ (.inl hq)).1
       (Fragment.callee_scratchRet h.rtPre.1 hSw hd (scratchRet_of_scratch hs))
   have hb' : (cWP.regions g)[r]? = some (b, n) := hb
-  rcases (show r < 18 ∨ r = 18 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ 22 ≤ r by omega) with hr | rfl | rfl | rfl | rfl | hr
+  rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ r = 22 ∨ 23 ≤ r by omega) with hr | rfl | rfl | rfl | rfl | hr
   · exact (b_callee h hSw (σ := σs) (fun _ h => .inl h) hd
       (s1_regionOf hA (rest := [(83, 640), (87, 16), (88, 24), (91, 4)]) rfl rfl hg hr hb hi)).2
-  · rw [show (cWP.regions g)[18]? = some (g 83, 640) from rfl, h83] at hb'
+  · rw [show (cWP.regions g)[19]? = some (g 83, 640) from rfl, h83] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     exact pm (.inl (inR _ hi))
-  · rw [show (cWP.regions g)[19]? = some (g 87, 16) from rfl, h87] at hb'
+  · rw [show (cWP.regions g)[20]? = some (g 87, 16) from rfl, h87] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     exact fun hs => ((lcpi0_ok (σ := σs) h hS8).2.2.2 i hi).2
       (Fragment.callee_scratchRet h.rtPre.1 hSw hd (scratchRet_of_scratch hs))
-  · rw [show (cWP.regions g)[20]? = some (g 88, 24) from rfl, h88] at hb'
+  · rw [show (cWP.regions g)[21]? = some (g 88, 24) from rfl, h88] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     exact pm (.inr (.inl (ProverX64V3Clmul.Runtime.wAddr_inRange ht hi)))
-  · rw [show (cWP.regions g)[21]? = some (g 91, 4) from rfl, h91] at hb'
+  · rw [show (cWP.regions g)[22]? = some (g 91, 4) from rfl, h91] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     exact pm (.inr (.inr ⟨t + 1, ht, ho, inR _ hi⟩))
   · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsD, rs1, labR]; omega)] at hb'

@@ -82,7 +82,7 @@ theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
   have ro : ∀ r, r ∈ ProverAsm.Statement.vtableRegions buildVtables → InRange r.1 r.2 q → False :=
     fun r hr hin => by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
-      exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 r
+      exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr)))).2 j hj).2 hp
   have vt : ∀ l, l ∈ [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel] →
       InRange (addrOf l) 56 q → False := fun l hl hin =>
@@ -102,7 +102,7 @@ theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))
     have hlen : ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 48 := by decide
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    have := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (List.mem_append_left _
+    have := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
         ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 j (by rw [hlen]; exact hj)
     exact this.2 hp
@@ -115,17 +115,21 @@ theorem pool_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pro
   have got : ∀ l ∈ runtimeSyms, InRange (gotAddr l) 8 q → False := fun l hl hin => by
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     exact hga l hl i hi (by unfold InRange; simp)
+  have rd : ∀ {r}, r ∈ buildReads proveBuildLoc m0 → InRange r.1 r.2 q → False := fun hr hin =>
+    hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ hr))),
+      hin⟩
   rintro ⟨r, hr, hin⟩
   simp only [buildRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hr
-  rcases hr with (((rfl | hr) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨x, hx, rfl⟩
+  rcases hr with (((((rfl | rfl | rfl) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨x, hx, rfl⟩) | rfl)
   · exact hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hin⟩
-  · exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
-      (List.mem_append_right _ hr))), hin⟩
+  · exact rd (by simp [buildReads]) hin
+  · exact rd (by simp [buildReads]) hin
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩
   · exact got l ((by decide : ∀ l ∈ gotS1, l ∈ runtimeSyms) l hl) hin
   · exact lab_notPool h hx hin hp
+  · exact rd (by simp [buildReads]) hin
 
 /-- **`.LCPI325_0`'s bytes are not outer memory**: not the stack, the runtime's, unmapped, the pool's memory or
 a scratch's. -/
@@ -137,7 +141,7 @@ theorem lcpi_notOut (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
-  have hro := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (List.mem_append_left _
+  have hro := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 i hi
   have hrod : (addrOf ".LCPI325_0", 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
@@ -237,7 +241,7 @@ theorem nib_hi : ∀ i (h : i < 8), nibbleReduceBytes[8 + i]'(by unfold nibbleRe
   decide
 
 /-- `cT`'s regions are S1's 18. -/
-theorem cT_len (g : Nat → BitVec 64) : (cT.regions g).length = 18 := by
+theorem cT_len (g : Nat → BitVec 64) : (cT.regions g).length = 19 := by
   simp [Cut.regions, cT, rs1, labR]
 
 /-- `cDb`'s regions: `cT`'s, the `Pool` and `.LCPI325_0`. -/
@@ -282,7 +286,7 @@ theorem lcpi_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
-  exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (List.mem_append_left _
+  exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 i hi).2
 
@@ -354,18 +358,18 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i) := fun r b n hr i hi =>
     s1_region hA rfl rfl ⟨(hgl 18 (by decide)).symm.trans hB.2.1, (hgl 19 (by decide)).symm.trans hB.2.2.1,
       (hgl 56 (by decide)).symm.trans hit⟩ hr hi
-  have hS1 : ∀ r b n, r < 18 → (cDb.regions g'')[r]? = some (b, n) → (cT.regions g)[r]? = some (b, n) :=
+  have hS1 : ∀ r b n, r < 19 → (cDb.regions g'')[r]? = some (b, n) → (cT.regions g)[r]? = some (b, n) :=
     fun r b n hr hb => by rwa [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)] at hb
-  have hD18 : ∀ b n, (cDb.regions g'')[18]? = some (b, n) → b = pool ∧ n = 640 := fun b n hb => by
+  have hD18 : ∀ b n, (cDb.regions g'')[19]? = some (b, n) → b = pool ∧ n = 640 := fun b n hb => by
     rw [hregs, List.getElem?_append_right (by rw [hlen]), hlen] at hb
     simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
     exact ⟨hb.1.symm, hb.2.symm⟩
-  have hD19 : ∀ b n, (cDb.regions g'')[19]? = some (b, n) → b = addrOf ".LCPI325_0" ∧ n = 16 := fun b n hb => by
+  have hD19 : ∀ b n, (cDb.regions g'')[20]? = some (b, n) → b = addrOf ".LCPI325_0" ∧ n = 16 := fun b n hb => by
     rw [hregs, List.getElem?_append_right (by rw [hlen]; omega), hlen] at hb
-    simp only [show 19 - 18 = 1 from rfl, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+    simp only [show 20 - 19 = 1 from rfl, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at hb
     exact ⟨hb.1.symm, hb.2.symm⟩
-  have hD20 : ∀ r b n, 20 ≤ r → (cDb.regions g'')[r]? ≠ some (b, n) := fun r b n hr hb => by
+  have hD20 : ∀ r b n, 21 ≤ r → (cDb.regions g'')[r]? ≠ some (b, n) := fun r b n hr hb => by
     rw [hregs, List.getElem?_eq_none (by simp [hlen]; omega)] at hb
     cases hb
   have hapPL : Apart pool 640 (addrOf ".LCPI325_0") 16 :=
@@ -385,11 +389,11 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     exact ⟨hb.1.symm.trans ((hgl 56 (by decide)).symm.trans hit), hb.2.symm⟩
   have hfresh : Fresh2 m0 st1.data (OutB S σs pool wp T sc (tb + dtpoff) m0) cDb g'' rPool := by
     intro r hr b n hb
-    rcases (show r = 18 ∨ r = 19 ∨ 20 ≤ r by have : rPool = 18 := rfl; omega) with rfl | rfl | hr2
+    rcases (show r = 19 ∨ r = 20 ∨ 21 ≤ r by have : rPool = 19 := rfl; omega) with rfl | rfl | hr2
     · obtain ⟨rfl, rfl⟩ := hD18 b n hb
       refine ⟨fun i hi => hk1 _ (hmp i hi), hnwP, fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd (by decide) hn,
         fun _ i hi => .inl ⟨.inr (.inr (.inr (.inl (.inl (inR _ hi))))), pool_off h (.inl (inR _ hi))⟩⟩
-      rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ 20 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
+      rcases (show r2 < 19 ∨ r2 = 19 ∨ r2 = 20 ∨ 21 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
       · have hb2' := hS1 r2 b2 n2 hr2 hb2
         exact Fragment.apart_of_disjoint (by decide) (rs1_pos hb2') hnwP (hA.wf.noWrap r2 b2 n2 hb2')
           fun p h1 h2 => by
@@ -403,7 +407,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       refine ⟨fun i hi => hk1 _ (hlok.2.1 i hi), hnwL, fun r2 b2 n2 hne hb2 hro => ?_,
         fun _ i hi => lcpi_notOut h hS8 hi, fun hn => absurd hn (by decide)⟩
       have hro' : r2 ∉ roD := hro.resolve_left (by decide)
-      rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ 20 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
+      rcases (show r2 < 19 ∨ r2 = 19 ∨ r2 = 20 ∨ 21 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
       · have hb2' := hS1 r2 b2 n2 hr2 hb2
         have hnw2 := hA.wf.noWrap r2 b2 n2 hb2'
         rcases (show r2 = 0 ∨ r2 = 4 by
@@ -472,7 +476,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     (fun x hx => .inl (hx.elim (fun hx => covered_all (fun _ _ => rfl) wT_d_ok.2 hx) False.elim)) hP
   -- the statics' and the `Pool`'s words, kept since the start
   have hK := hrb1.2.2
-  have hbase : ∀ r < 18, (cDb.envAt k g'' st1.data).base r = (cT.envAt k g st.data).base r := fun r hr => by
+  have hbase : ∀ r < 19, (cDb.envAt k g'' st1.data).base r = (cT.envAt k g st.data).base r := fun r hr => by
     unfold Env.base
     show (((cDb.regions g'')[r]?).map (·.1)).getD 0 = (((cT.regions g)[r]?).map (·.1)).getD 0
     rw [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)]
@@ -766,9 +770,9 @@ theorem pos_of_rs {c : Cut} (hpos : ∀ p ∈ c.rs, 0 < p.2) {g : Nat → BitVec
   exact hpos p hp
 
 omit [Host] in
-/-- The dispatch's 20 regions at a cut that has them first: as a source's whose ghosts below `88` it keeps. -/
+/-- The dispatch's 21 regions at a cut that has them first: as a source's whose ghosts below `88` it keeps. -/
 theorem regions_low {A B : Cut} {rest rest' : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest)
-    (hBr : B.rs = rsD ++ rest') {g g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {r : Nat} (hr : r < 20) :
+    (hBr : B.rs = rsD ++ rest') {g g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {r : Nat} (hr : r < 21) :
     (B.regions g')[r]? = (A.regions g)[r]? := by
   have hl : r < rsD.length := by simp [rsD, rs1, labR]; omega
   rw [Cut.regions_get, Cut.regions_get, hBr, hAr, List.getElem?_append_left hl, List.getElem?_append_left hl]
@@ -779,9 +783,9 @@ theorem regions_low {A B : Cut} {rest rest' : List (Nat × Nat)} (hAr : A.rs = r
     rw [he p.1 ((by decide : ∀ p ∈ rsD, p.1 < 88) p (List.mem_of_getElem? hq))]
 
 omit [Host] in
-/-- The dispatch's 20 regions have bytes. -/
+/-- The dispatch's 21 regions have bytes. -/
 theorem rsD_pos {A : Cut} {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) {g : Nat → BitVec 64} {r : Nat}
-    (hr : r < 20) {b : BitVec 64} {n : Nat} (h : (A.regions g)[r]? = some (b, n)) : 0 < n := by
+    (hr : r < 21) {b : BitVec 64} {n : Nat} (h : (A.regions g)[r]? = some (b, n)) : 0 < n := by
   rw [Cut.regions_get, hAr, List.getElem?_append_left (by simp [rsD, rs1, labR]; omega)] at h
   obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp h
   rw [← (Prod.mk.inj he).2]
@@ -809,26 +813,26 @@ theorem fresh_worker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
       rw [add_ofNat_add]
       exact inR wp (by unfold workerBytes; omega)
   have hnwW : NoWrap (wp + BitVec.ofNat 64 (24 * j)) 24 := by unfold NoWrap; omega
-  have h20 : (B.regions g')[20]? = some (wp + BitVec.ofNat 64 (24 * j), 24) := by
+  have h20 : (B.regions g')[21]? = some (wp + BitVec.ofNat 64 (24 * j), 24) := by
     rw [Cut.regions_get, hBr, ← h88]; rfl
-  have h21 : ∀ r b n, 21 ≤ r → (B.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
+  have h21 : ∀ r b n, 22 ≤ r → (B.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
     rw [Cut.regions_get, hBr, List.getElem?_eq_none (by simp [rsD, rs1, labR]; omega)] at hb
     cases hb
   intro r hr b n hb
-  rcases (show r = 20 ∨ 21 ≤ r by have : rD = 20 := rfl; omega) with rfl | hr2
+  rcases (show r = 21 ∨ 22 ≤ r by have : rD = 21 := rfl; omega) with rfl | hr2
   · rw [h20] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     refine ⟨fun i hi => hk _ (by rw [add_ofNat_add]; exact hmw _ (by unfold workerBytes; omega)), hnwW,
       fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd hBb hn,
       fun _ i hi => .inl ⟨.inr (.inr (.inr (.inl (.inr (.inl (inW (inR _ hi))))))),
         pool_off h (.inr (.inl (inW (inR _ hi))))⟩⟩
-    rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ r2 = 20 ∨ 21 ≤ r2 by omega) with hr2 | rfl | rfl | rfl | hr2
+    rcases (show r2 < 19 ∨ r2 = 19 ∨ r2 = 20 ∨ r2 = 21 ∨ 22 ≤ r2 by omega) with hr2 | rfl | rfl | rfl | hr2
     · have hb2' : (A.regions g)[r2]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
       exact Fragment.apart_of_disjoint (by decide) (rsD_pos hAr (by omega) hb2') hnwW
         (hA.wf.noWrap r2 b2 n2 hb2') fun p h1 h2 => by
           obtain ⟨i, hi, rfl⟩ := inRange_eq h2
           exact pool_off h (.inr (.inl (inW h1))) (s1_regionOf hA hAr hAl hg hr2 hb2' hi)
-    · have hb2' : (A.regions g)[18]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
+    · have hb2' : (A.regions g)[19]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
       rw [Cut.regions_get, hAr] at hb2'
       have hb2'' : some (g 83, 640) = some (b2, n2) := hb2'
       rw [h83] at hb2''
@@ -836,7 +840,7 @@ theorem fresh_worker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
       unfold Apart at hpw ⊢
       unfold poolBytes workerBytes at hpw
       omega
-    · have hb2' : (A.regions g)[19]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
+    · have hb2' : (A.regions g)[20]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
       rw [Cut.regions_get, hAr] at hb2'
       have hb2'' : some (g 87, 16) = some (b2, n2) := hb2'
       rw [h87] at hb2''

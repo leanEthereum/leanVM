@@ -140,14 +140,15 @@ theorem freshK_of_handed {σ σ' : RtState} {d1 d2 : MachineData} {Sr : Nat} {p 
 /-- A region of `labR` at its label is one of the start's. -/
 theorem lab_mem {it : BitVec 64} {m : MachineData} {q : Label × Nat × Nat} (hq : q ∈ labR) :
     ((Kraken.Labels.label! q.1).toBitVec, q.2.2) ∈ buildRegions it m :=
-  List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq)
+  List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq))
 
 /-- **A byte of S1's regions** (the frame, `buildReads`, the GOT slots, `IN_TASK`'s byte, over the start's ghosts
-17 to 20 and 56, `labR`'s at their labels), the first 18 of a cut's, is one of the start's. -/
+17 to 20 and 56 and R12's, `labR`'s at their labels), the first 19 of a cut's, is one of the start's. -/
 theorem s1_regionOf (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hrs : A.rs = rs1 ++ rest)
     (hl : A.labels = labs1)
     (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff) {r : Nat}
-    (hr18 : r < 18) {b : BitVec 64} {n : Nat}
+    (hr19 : r < 19) {b : BitVec 64} {n : Nat}
     (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i) := by
   have hnw := hA.wf.noWrap r b n hr
@@ -231,7 +232,11 @@ theorem s1_regionOf (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} 
       cases hr'
       rw [← hb, hA.m.labels keccakVtableLabel 17 (by show A.labels.lookup keccakVtableLabel = some 17; rw [hl]; rfl)]
       exact lab_mem (q := (keccakVtableLabel, 75, 56)) (by decide)
-    | _ + 18, _ => omega
+    | 18, hr' =>
+      cases hr'
+      rw [hA.fixed.regs .r12]
+      exact List.mem_append_right _ List.mem_cons_self
+    | _ + 19, _ => omega
   exact ⟨(b, n), key, ProverAsm.Commit.X64.inRange_add b hi⟩
 
 /-- **A byte of S1's cuts' regions** is one of the start's. -/
@@ -240,10 +245,10 @@ theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.la
     {b : BitVec 64} {n : Nat}
     (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i) := by
-  have hr18 : r < 18 := by
+  have hr19 : r < 19 := by
     have := (List.getElem?_eq_some_iff.mp hr).1
     rwa [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions, List.length_map, hrs] at this
-  exact s1_regionOf hA (rest := []) (by rw [hrs, List.append_nil]) hl hg hr18 hr hi
+  exact s1_regionOf hA (rest := []) (by rw [hrs, List.append_nil]) hl hg hr19 hr hi
 
 end
 

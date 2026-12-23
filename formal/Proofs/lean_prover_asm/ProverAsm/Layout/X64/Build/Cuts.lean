@@ -156,9 +156,11 @@ def labR : List (Label × Nat × Nat) :=
     (ProverAsm.Statement.Build.X64.keccakVtableLabel, 75, 56)]
 
 /-- S1's regions: the frame, the execution, the steps' `Blocks`, `malloc`'s GOT slot, `IN_TASK`'s byte, the GOT
-slots of `free`, `syscall`, `memset` and `memcpy` (`gotS1`), the read-only data of `labR`. -/
+slots of `free`, `syscall`, `memset` and `memcpy` (`gotS1`), the read-only data of `labR`, the program's `Vec` header (18,
+R12's start value). -/
 def rs1 : List (Nat × Nat) :=
-  [(17, 2896), (18, 296), (19, 24), (20, 8), (56, 1), (57, 8), (58, 8), (59, 8), (70, 8)] ++ labR.map (·.2)
+  [(17, 2896), (18, 296), (19, 24), (20, 8), (56, 1), (57, 8), (58, 8), (59, 8), (70, 8)] ++ labR.map (·.2) ++
+    [(Reg64.r12.idx, 24)]
 
 /-- S1's label regions: the GOT slots, `labR`'s (region `9 + j` for its `j`th). -/
 def labs1 : List (Label × Nat) :=
@@ -169,7 +171,7 @@ def labs1 : List (Label × Nat) :=
     (ProverAsm.Statement.Build.X64.jumpVtableLabel, 16), (ProverAsm.Statement.Build.X64.keccakVtableLabel, 17)]
 
 /-- S1's read-only regions: all but the frame and `IN_TASK`'s byte. -/
-def ro1 : List Nat := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+def ro1 : List Nat := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 
 /-- The GOT slots the fragment reads past S1, regions 5 to 8 of every cut (a label region is inherited, never
 born): `free`, `syscall` (the wake loops), `memset` (D2), `memcpy`. -/

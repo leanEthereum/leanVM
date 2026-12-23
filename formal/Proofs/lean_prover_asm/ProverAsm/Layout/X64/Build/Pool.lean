@@ -275,7 +275,7 @@ theorem RunB.call (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     RunB rt σs T pool wp cell sc tlsIndex m0 σ' d2 :=
   ⟨hr.1.post hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).elim .inl fun h => h.elim .inr False.elim) hkl,
     fun b hb => hkl b (hr.2.1 b hb),
-    readyKept_step h (by omega) hr.1.2.2.2.1 hr.2.2 hk hpost.2.2.2.1 fun q hw => hw.elim .inl fun hw => hw.elim
+    readyKept_step h (by omega) hr.1.2.2.2.1 hr.2.2 hk hpost.2.2.2.1 fun _ hw => hw.elim .inl fun hw => hw.elim
       (fun hs => .inr (.inr (.inl (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs)))))
       fun hw => hw.elim False.elim fun hn => .inr (.inl hn)⟩
 
