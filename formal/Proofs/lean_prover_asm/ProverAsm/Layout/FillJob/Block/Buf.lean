@@ -90,6 +90,13 @@ theorem toBytes_getElem (x : K) {u : Nat} (hu : u < x.toBytes.length) :
 
 theorem length_toBytes (x : K) : x.toBytes.length = 8 := NativeRustc.length_wordBytes _
 
+/-- **A load of an `F64` word's 8 bytes** is the word. -/
+theorem load_word [Kraken.Labels] {env : Env} {r o : Nat} {x : K}
+    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) x.toBytes) : env.load r o 8 = kWord x :=
+  load8_of_bytes fun u hu => by
+    have hl : u < x.toBytes.length := by rw [length_toBytes]; exact hu
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc, h u hl, toBytes_getElem]
+
 theorem flatMap_toBytes_getElem : ∀ (xs : List K) {k u : Nat} (hk : k < xs.length) (_hu : u < 8)
     (h : 8 * k + u < (xs.flatMap K.toBytes).length),
     (xs.flatMap K.toBytes)[8 * k + u] = Sym.byteOf (kWord xs[k]) u

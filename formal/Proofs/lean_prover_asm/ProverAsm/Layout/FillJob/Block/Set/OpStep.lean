@@ -91,7 +91,8 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
     intro o kk g' d hok hrd a37 a23 a28 a29 a30 a31 a38
     have hop' : OpAt E.mem0 (E.base 7) (.set o kk) := hok ▸ hopE
     refine ⟨o, kk, by rw [← hok]; exact getD_pc hpcl, by rw [a37, a23, e37], ?_,
-      a28.trans (Block.OpAt.load_set_o hop'), a29.trans (Block.OpAt.load_set_limb hop' 0),
+      a28.trans (Block.OpAt.load_set_o hop'), Block.wordAt4_lt hop'.2.2.2.1,
+      a29.trans (Block.OpAt.load_set_limb hop' 0),
       a30.trans (Block.OpAt.load_set_limb hop' 1), a31.trans (Block.OpAt.load_set_limb hop' 2),
       fun s' h1 h2 => absurd h1 (by omega), fun _ => a38.trans e38⟩
     rw [a23]
@@ -121,7 +122,7 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
         simpa only [SBool.eval, Bool.not_eq_false'] using c1
       exact of_decide_eq_true (hon.symm.trans c1')
     subst hv0
-    exact .done _ (.inr ⟨_, .inr (.inl (enter_c (s := 1) hpre hS8 hc hA hcom hm hpc e2 f2 g22 hw rfl rfl rfl rfl e37
+    exact .done _ (.inr ⟨_, .inr (.inl (enter_c (s := 1) hpre hS8 hc hA hcom hm hpc e2 le_rfl f2 g22 hw rfl rfl rfl rfl e37
       hj32 fun hb' => ⟨⟨g18, g19, g20, g21, g22⟩, com_leaf hpre hS8 hc hA hcom hm f2, j,
         ⟨h26, hjc, h27, h36, buf_leaf hpre hc hA hbuf hm f2⟩,
         site _ st'.data hok (fun _ h => reads_move hpre hS8 hc hA hm f2 h) rfl rfl rfl rfl rfl rfl rfl,
@@ -130,14 +131,17 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
     obtain ⟨o, kk, hok⟩ := hset (b := true) c3
     have hlt : (B.row j).pc < B.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false (hlen.symm.trans c2))
     have hnwG : NoWrap gb (8 * B.a.gpow.size) := by have h1 := hks.1; simpa using h1
+    have h43 : (gOf σOp_3 E 43).toNat = B.ctx.gpow.size := by
+      show (E.load 3 48 8).toNat = _
+      rw [hl48, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlenR.1]
+      rfl
     exact .done _ (.inr ⟨_, .inl (enter_g (s := 1) (x := (B.row j).pc) hpre hS8 hc hA hm hpc e3 g22 rfl rfl e37 hj32
       e38 hl40 (by show BinOp.apply .add .W64 (E.load 3 40 8) (BinOp.apply .mul .W64 (g 38) (BitVec.ofNat 64 8)) = _
                    rw [add64, mul64, hl40, e38]) hlt hnwG hksR
       ⟨⟨g18, g19, g20, g21, g22⟩, com_leaf hpre hS8 hc hA hcom hm f3, j,
         ⟨h26, hjc, h27, h36, buf_leaf hpre hc hA hbuf hm f3⟩,
         site _ st'.data hok (fun _ h => reads_move hpre hS8 hc hA hm f3 h) rfl rfl rfl rfl rfl rfl rfl,
-        o, kk, hprog hok, hlt, by show (E.load 3 48 8).toNat = _; rw [hl48, BitVec.toNat_ofNat,
-          Nat.mod_eq_of_lt hlenR.1]; rfl,
+        o, kk, hprog hok, hlt, fun _ => h43,
         by show KsAt _ (E.load 3 40 8) _; rw [hl40]
            exact ksAt_agree hks fun i hi => leaf_reads hpre hS8 hc hA hm f3
              (hksR i (by have h := hi; simp only [Array.length_toList] at h; exact h))⟩)⟩)

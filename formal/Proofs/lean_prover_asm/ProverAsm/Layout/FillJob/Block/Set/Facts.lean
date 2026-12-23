@@ -107,23 +107,24 @@ def RowF (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
   SrowAt d.dmem a (B.row j) ∧ NoWrap a 16 ∧ ∀ i < 16, B.a.reads (a + BitVec.ofNat 64 i)
 
-/-- **Before site `s` of row `j`**: the row (ghost 23, R12's 37), its `Op` `SET o k` (28, and the immediate's limbs
-29, 30, 31), the values of the sites before `s`, site `s`'s index (38, but at site 3). -/
+/-- **Before site `s` of row `j`**: the row (ghost 23, R12's 37), its `Op` `SET o k` (28, `o` below `2^32`, and the
+immediate's limbs 29, 30, 31), the values of the sites before `s`, site `s`'s index (38, but at site 3). -/
 def SiteF (j s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ o k, B.ctx.prog.getD (B.row j).pc default = .set o k ∧ g 37 = g 23 ∧ RowAt B j (g 23) d ∧
-    g 28 = BitVec.ofNat 64 o ∧ g 29 = kWord (k.limb 0) ∧ g 30 = kWord (k.limb 1) ∧ g 31 = kWord (k.limb 2) ∧
+    g 28 = BitVec.ofNat 64 o ∧ o < 2 ^ 32 ∧ g 29 = kWord (k.limb 0) ∧ g 30 = kWord (k.limb 1) ∧
+    g 31 = kWord (k.limb 2) ∧
     (∀ s' < s, 1 ≤ s' → g (valG s') = kWord (B.ctx.gAt (idxOfRow (B.row j) o s'))) ∧
     (s ≠ 3 → g 38 = BitVec.ofNat 64 (idxOfRow (B.row j) o s))
 
 /-- Site `s`'s index of row `j`, its `Op`'s offset `o`. -/
 abbrev Blk.x (j s o : Nat) : Nat := idxOfRow (B.row j) o s
 
-/-- The phase's facts of site `s` of row `j` (`o` the `Op`'s offset): at `gC` (`0`) `gpow`'s buffer and length
-above the index; at `cC` (`1`), `iC` (`2`), `rC` (`3`), `loC` (`4`) `gpow` at most the index, `TABLES` built but at
-`iC`; at `rC` the product's words, at `loC` the index below `2^16`. -/
+/-- The phase's facts of site `s` of row `j` (`o` the `Op`'s offset): at `gC` (`0`) `gpow`'s buffer, and its length
+(but at site 5, whose load is past the test) above the index; at `cC` (`1`), `iC` (`2`), `rC` (`3`), `loC` (`4`)
+`gpow` at most the index, `TABLES` built but at `iC`; at `rC` the product's words, at `loC` the index below `2^16`. -/
 def PhaseF (j s o ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   match ph with
-  | 0 => B.x j s o < B.ctx.gpow.size ∧ (g 43).toNat = B.ctx.gpow.size ∧
+  | 0 => B.x j s o < B.ctx.gpow.size ∧ (s ≠ 5 → (g 43).toNat = B.ctx.gpow.size) ∧
       KsAt d.dmem (g 42) B.ctx.gpow.toList
   | 3 => B.ctx.gpow.size ≤ B.x j s o ∧ Built d.dmem ∧
       g 44 = (NativeRustcVm.Field.clmul (kWord (LeanVM.Parameters.g ^ (B.x j s o % 2 ^ 16)))

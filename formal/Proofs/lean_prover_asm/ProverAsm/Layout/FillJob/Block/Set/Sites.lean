@@ -36,7 +36,7 @@ theorem site_move {s ph ph' : Nat} (hph : ph = 1 ∨ ph = 2) (hph' : ph' = 1 ∨
       BufAt d'.dmem (rspOf B.m0 + BitVec.ofNat 64 FillJobSet.bufOff) bf)
     (hrd : ∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) (hb : Built d'.dmem) : AtSite B s ph' g' d' := by
   obtain ⟨⟨g18, g19, g20, g21, g22⟩, -, j, ⟨g26, hjc, g27, g36, hbf⟩,
-    ⟨o, k, hop, g37, ⟨hsr, hnw, hrr⟩, g28, g29, g30, g31, hvals, g38⟩, o', k', hop', hph0⟩ := h
+    ⟨o, k, hop, g37, ⟨hsr, hnw, hrr⟩, g28, ho, g29, g30, g31, hvals, g38⟩, o', k', hop', hph0⟩ := h
   have e : ∀ x ∈ keepS, g' x = g x := hg
   have hle : B.ctx.gpow.size ≤ B.x j s o' := by rcases hph with rfl | rfl <;> exact hph0.1
   refine ⟨⟨(e 18 (by decide)).trans g18, (e 19 (by decide)).trans g19, (e 20 (by decide)).trans g20,
@@ -45,7 +45,7 @@ theorem site_move {s ph ph' : Nat} (hph : ph = 1 ∨ ph = 2) (hph' : ph' = 1 ∨
       hbuf hbf⟩,
     ⟨o, k, hop, by rw [e 37 (by decide), e 23 (by decide)]; exact g37,
       by rw [e 23 (by decide)]; exact ⟨srowAt_agree hsr fun i hi => hrd _ (hrr i hi), hnw, hrr⟩,
-      (e 28 (by decide)).trans g28, (e 29 (by decide)).trans g29, (e 30 (by decide)).trans g30,
+      (e 28 (by decide)).trans g28, ho, (e 29 (by decide)).trans g29, (e 30 (by decide)).trans g30,
       (e 31 (by decide)).trans g31, fun s' hs' h1 => ?_, fun h3 => (e 38 (by decide)).trans (g38 h3)⟩,
     o', k', hop', ?_⟩
   · have hv : valG s' ∈ keepS := by
@@ -90,7 +90,7 @@ theorem i_step (hpre : B.Pre) (hS8 : 8 ≤ B.S) {s : Nat} {cs : List (SBool × B
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σ ((iC s).envAt k g st.data), ?_⟩, trivial⟩
   have hk : ∀ x ∈ 17 :: keepS, gOf σ ((iC s).envAt k g st.data) x = g x := fun x hx => gOf_svKeep hkeep hx
   have hcom' := com_leaf hpre hS8 hc hA hcom hm hf
-  refine enter_c hpre hS8 hc hA hcom hm hpc hok hf g22 hb (hk 17 (by decide)) (hk 22 (by decide))
+  refine enter_c hpre hS8 hc hA hcom hm hpc hok le_rfl hf g22 hb (hk 17 (by decide)) (hk 22 (by decide))
     (gOf_svIs his (List.mem_cons_self ..)) (gOf_svIs his (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
     (by rw [hk 37 (by decide), hk 23 (by decide)]; exact g37)
     (by rw [hk 26 (by decide)]; exact (hA.m.bounds (.var 26) 32 (List.mem_cons_self ..)))

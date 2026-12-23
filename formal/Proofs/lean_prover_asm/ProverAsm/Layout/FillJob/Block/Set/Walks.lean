@@ -472,6 +472,18 @@ theorem wOp_rsp : wOp.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 /-- The end's RSP, past the guard. -/
 theorem wHd_rsp : wHd.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
+/-- RSP at the sites' `OnceLock::initialize` calls from `gpow[x]`'s loads. -/
+theorem wG_rsp :
+    wG1.S0.reg .rsp = some (.ptr 0 0) ∧ wG2.S0.reg .rsp = some (.ptr 0 0) ∧ wG3.S0.reg .rsp = some (.ptr 0 0) ∧
+      wG4.S1.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- RSP at the sites' `clmul` calls. -/
+theorem wC_rsp :
+    wC1.S4.reg .rsp = some (.ptr 0 0) ∧ wC2.S4.reg .rsp = some (.ptr 0 0) ∧ wC3.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC4.S4.reg .rsp = some (.ptr 0 0) ∧ wC5.S4.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
 theorem wHd_frame :
     (frameOk true wHd.S0 &&
       frameOk true wHd.S1 &&
