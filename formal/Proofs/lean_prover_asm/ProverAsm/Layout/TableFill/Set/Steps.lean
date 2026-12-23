@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.TableFill.Set.Walks
 public import ProverAsm.Layout.TableFill.Tls
+public import ProverAsm.Layout.FillJob.Block.Buf
 
 /-!
 # `SetTable::fill`: from the head to `__tls_get_addr`'s return
@@ -9,7 +10,8 @@ public import ProverAsm.Layout.TableFill.Tls
 `toJ`: from the head, the run reaches a stop or the windows' checks' end (`cJ`) with every window tested
 (`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, a stop (the padding row's `panic_bounds_check`) or
 `__tls_get_addr`'s return (`cT`, `tls_call`), the thread's block in ghost `63`. Memory since the entry is the call's
-stack and the bytes the fill writes (`MemAt`) all the way.
+stack and the bytes the fill writes (`MemAt`) all the way. The ghosts: the trace's rows' count and its rows' word's
+address from the head on (`GX`), the padding row's words and the tasks' count at `cT` (`GT`); `TP`, the facts at `cT`.
 -/
 
 namespace ProverAsm.Layout.TableFill.Set
@@ -17,8 +19,105 @@ namespace ProverAsm.Layout.TableFill.Set
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Contract.Layout
 open ProverX64V3Clmul.Witness.TableFill (code)
+open ProverAsm.Model.Witness.Tables (runRows)
 
 @[expose] public section
+
+section
+variable [Kraken.Labels]
+
+/-- **The trace's ghosts** from the head on: the table's rows' count (`61`), the trace's rows' word's address
+(`62`, the closure's second word). -/
+def GX (c : Call) (g : Nat → BitVec 64) : Prop :=
+  g 61 = BitVec.ofNat 64 c.a.trace.set.size ∧
+    ∃ ta : BitVec 64, UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat ∧ g 62 = BitVec.ofNat 64 64 + ta
+
+/-- **The ghosts at `__tls_get_addr`'s return**: the padding row's words (`80 + j`), the tasks' count (`64`). -/
+def GT (c : Call) (g : Nat → BitVec 64) : Prop :=
+  (∀ j < 8, g (80 + j) = kWord (c.kind.padding.getD j 0)) ∧
+    g 64 = BitVec.ofNat 64 ((c.a.height + runRows - 1) / runRows)
+
+/-- **The facts at `__tls_get_addr`'s return** (`cT`). -/
+def TP (c : Call) (Sr : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  AfterTls c Sr 63 g d ∧ WinsP W.G c 8 none g ∧ GX c g ∧ GT c g
+
+/-- The ghosts after `__tls_get_addr`'s call but its result and those `σJ` sets. -/
+theorem gC_J {env : Env} {d : MachineData} {j : Nat} (h63 : j ≠ 63) :
+    gC σJ [(.rax, 63)] [] env d j = (sv σJ j).eval env := by
+  have h : ([(Reg64.rax, 63)] : List (Reg64 × Nat)).find? (fun q => q.2 == j) = none := by
+    simp only [List.find?_cons, List.find?_nil]
+    rw [show ((63 : Nat) == j) = false from by simp; omega]
+  simp only [gC, h, List.find?_nil]
+
+omit [Kraken.Labels] in
+theorem sv_J_pad {j : Nat} (hj : j < 8) : sv σJ (80 + j) = .load 9 (8 * j) 8 := by
+  interval_cases j <;> rfl
+
+omit [Kraken.Labels] in
+theorem sv_J_other {j : Nat} (h64 : j ≠ 64) (h80 : j < 80 ∨ 88 ≤ j) : sv σJ j = .var j := by
+  unfold sv
+  rw [lookup_none fun q hq => ?_]
+  · rfl
+  simp only [σJ, List.mem_cons, List.mem_map, List.mem_range] at hq
+  rcases hq with rfl | ⟨i, hi, rfl⟩
+  · exact Ne.symm h64
+  · show 80 + i ≠ j
+    omega
+
+end
+
+section
+variable [Host] {k : Nat} {c : Call} (he : Entry c) (hk : c.kind = .set) (hS : O.fsz ≤ c.S)
+include he hk hS
+
+omit [Host] he hS in
+theorem pad_size : c.kind.padding.size = 8 := by rw [hk]; rfl
+
+/-- **The trace's ghosts at the head**, from the head's walk's `xH`. -/
+theorem gx_head {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) (g' : Nat → BitVec 64)
+    (hx : ∀ q ∈ W.xH, g' q.1 = q.2.eval (W.head.envAt k g st.data)) : GX c g' := by
+  obtain ⟨ta, hta, htr⟩ := he.ctxAt.2.1
+  have hrows : UsizeAt c.m0.dmem (off (off ta 64) 24) c.a.trace.set.size := htr.2.2.1.2.1
+  have hAd : ∀ q ∈ head.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8) := fun q hq => by
+    simp [head, c1] at hq; exact .inl hq
+  let env := head.envAt k g st.data
+  have hl1 : env.load 1 24 8 = ta := by
+    rw [ctx_word he hS hA rfl rfl hAd (by decide) hta, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hal := hA.m.aliases (.load 1 24 8) 8 (-(O.rowsLen : Int)) rfl
+  have hb8 : env.base 8 = off (off ta 64) 24 := by
+    have e : (Sym.load 1 24 8).eval env = env.load 1 24 8 := rfl
+    rw [e, hl1] at hal
+    rw [hal, off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.add_assoc (BitVec.ofInt 64 _)]
+    rw [show BitVec.ofInt 64 (-(O.rowsLen : Int)) + BitVec.ofNat 64 64 + BitVec.ofNat 64 24 = 0#64 by decide,
+      BitVec.add_zero]
+  have hl8 : env.load 8 0 8 = BitVec.ofNat 64 c.a.trace.set.size := by
+    refine load_usize (by rw [hb8, BitVec.add_zero]) (fun i hi => ?_) hrows
+    have hrd := he.rowsReads ta hta i hi
+    rw [hk] at hrd
+    have ea : off (off ta 64) 24 + BitVec.ofNat 64 i = off ta (traceRowsOff .set + 24 + i) := by
+      simp only [off, addr_add]; rfl
+    rw [ea]
+    refine reads_eq he hS hA rfl rfl hAd hrd ?_
+    rw [← ea]
+    exact usize_mapped hrows i hi
+  refine ⟨?_, ta, hta, ?_⟩
+  · rw [hx (61, .load 8 0 8) (by simp [W])]
+    exact hl8
+  · rw [hx (62, .bin .add .W64 (.lit 64) (.load 1 24 8)) (by simp [W])]
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 64) (env.load 1 24 8) = _
+    rw [hl1, ProverX64V3Clmul.Trace.add_apply]
+
+/-- `GX` and memory since the entry, across the windows' edges. -/
+theorem gx_stable : XStable O c W.G (fun g d => MemAt c d ∧ GX c g) := by
+  intro g g' d d' hg hfs ⟨hm, h61, ta, hta, h62⟩
+  have hn : c.n = 8 := by simp [Call.n, hk, ProverAsm.Model.Witness.Tables.TableKind.nCommittedColumns]
+  have keep : ∀ i, 60 < i → i < 70 → i ≠ 50 + 8 → g' i = g i := fun i h1 h2 _ => hg i fun j hj => by
+    rw [hn] at hj; simp only [W]; omega
+  refine ⟨MemAt.step he hS hm hfs, by rw [keep 61 (by decide) (by decide) (by decide), h61], ta, hta, ?_⟩
+  rw [keep 62 (by decide) (by decide) (by decide), h62]
+
+end
 
 variable [Host] {k : Nat} {c : Call} (he : Entry c) (hk : c.kind = .set) (hS : O.fsz ≤ c.S)
   (hp : Placed code k)
