@@ -116,7 +116,7 @@ theorem TlsGetAddrSpec.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt
       (fun m m' ↦ (∃ σ', RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
         m'.df = false) := fun m hm ↦
-  (hplt m hm.2).bind fun _ e ↦ e ▸ (htls σ m hm.1).mono fun _ ⟨a, b, ⟨σ', p, l, r, -⟩, d⟩ ↦
+  (hplt m hm.2).bind fun _ e ↦ e ▸ (htls σ m hm.1).mono fun _ ⟨a, b, ⟨σ', p, l, r, _⟩, d⟩ ↦
     ⟨a, b, ⟨σ', p, l, r⟩, d⟩
 
 open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 and15_toNat) in
