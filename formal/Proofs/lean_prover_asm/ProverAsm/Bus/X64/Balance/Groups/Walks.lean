@@ -111,15 +111,22 @@ theorem w1803_ok : (run code jumpTargets cutsB c1803.i c1803.S).all (walkB c1803
   rw [w1803]; heavy_decide
 
 theorem w1817_ok : (run code jumpTargets cutsB c1817.i c1817.S).all (walkB c1817
-    [.edge c1827 7]) = true := by
+    [.edge c1827 7 (some [(31, .bin .mul .W64 (.var 31) (.lit 88)), (32, .load 7 0 8),
+      (33, .bin .add .W64 (.var 1082) (.bin .mul .W64 (.var 31) (.lit 88))), (34, .load 7 8 8), (100, .var 1082)])
+      (some [])]) = true := by
   rw [w1817]; heavy_decide
 
 theorem w1823_ok : (run code jumpTargets cutsB c1823.i c1823.S).all (walkB c1823
-    [.edge c3965 7, .edge c1827 7]) = true := by
+    [.edge c3965 7 (some [(31, .lit 88)]) (some []),
+     .edge c1827 7 (some [(31, .bin .add .W64 (.lit 18446744073709551528) (.var 31)), (34, .var 35), (100, .var 34)])
+      (some [])]) = true := by
   rw [w1823]; heavy_decide
 
 theorem w1827_ok : (run code jumpTargets cutsB c1827.i c1827.S).all (walkB c1827
-    [.edge c1823 7, .edge c1823 7, .edge c1835 7]) = true := by
+    [.edge c1823 7 (some [(34, .ptr 7 88), (35, .var 34)]) (some []),
+     .edge c1823 7 (some [(34, .ptr 7 88), (35, .var 34)]) (some []),
+     .edge c1835 7 (some [(31, .var 32), (32, .lit 32), (34, .ptr 7 88), (35, .var 34), (36, .ptr 7 0)])
+      (some [])]) = true := by
   rw [w1827]; heavy_decide
 
 theorem w1835_ok : (run code jumpTargets cutsB c1835.i c1835.S).all (walkB c1835
