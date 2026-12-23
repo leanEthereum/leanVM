@@ -14,7 +14,7 @@ those steps bundled in `MidH`:
 | step | proof | contracts |
 | --- | --- | --- |
 | `267 → 702` | `scan_267_702` | `ScanH` |
-| `702 → 883` | `folds_883` (with `K1`'s walk structures) | `Folds883H` |
+| `702 → 883` | `folds_883` | `Folds883H` |
 | `1590 → 1610` | `add_free` | `FreeSpec`, `DuplexSpec` |
 
 The steps still open (`883 → 1239`, `1239 → 1590`, `1610 → 1651`, `1651 → 1658`) stay hypotheses,
@@ -46,22 +46,21 @@ theorem SegStmt.mono (h : SegStmt H O₁ O₂ c₁ c₂ P₁ P₂) (hH : ∀ c, 
 
 /-- **From `267` to `1658`**, or a stop, with the proved steps (`MidH`) and the open ones under
 the contracts `Hr`. -/
-theorem mid_267_1658_of {Hr : Call → Prop} (D : DispCode WitnessProve.code K1)
-    (I : InlCode WitnessProve.code K1)
+theorem mid_267_1658_of {Hr : Call → Prop}
     (h1239 : Sums1239Stmt Hr) (h1590 : Value1590Stmt Hr) (h1651 : AddSlotStmt Hr)
     (h1658 : AddPushStmt Hr) {k : Nat} {c : Call}
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
     (hp : Placed WitnessProve.code k) (he : Entry c) (hH : MidH c ∧ Hr c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At267 k c g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At1658 k c pl g' st') st :=
-  mid_267_1658 (H := fun c ↦ MidH c ∧ Hr c)
-    (scan_267_702.mono fun _ h ↦ h.1.1)
-    ((folds_883 (H := fun c ↦ MidH c ∧ Hr c) (fun _ h ↦ h.1.2.1) D I))
-    (h1239.mono fun _ h ↦ h.2) (h1590.mono fun _ h ↦ h.2)
-    (add_1658 (add_free fun _ h ↦ ⟨h.1.2.2.1, h.1.2.2.2⟩) (h1651.mono fun _ h ↦ h.2)
-      fun pl ↦ (h1658 pl).mono fun _ h ↦ h.2)
-    hp he hH hA
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At1658 k c pl g' st') st := by
+  let H : Call → Prop := fun c ↦ MidH c ∧ Hr c
+  have hr : ∀ c, H c → Hr c := fun _ h ↦ h.2
+  have s702 : Scan702Stmt H := SegStmt.mono scan_267_702 fun _ h ↦ h.1.1
+  have s883 : Folds883Stmt H := folds_883 fun _ h ↦ h.1.2.1
+  have sAdd : Add1658Stmt H := add_1658 (add_free fun _ h ↦ ⟨h.1.2.2.1, h.1.2.2.2⟩)
+    (SegStmt.mono h1651 hr) fun pl ↦ SegStmt.mono (h1658 pl) hr
+  exact mid_267_1658 s702 s883 (SegStmt.mono h1239 hr) (SegStmt.mono h1590 hr) sAdd hp he hH hA
 
 end
 
