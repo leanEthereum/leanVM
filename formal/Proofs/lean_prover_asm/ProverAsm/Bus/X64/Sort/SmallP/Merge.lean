@@ -69,14 +69,14 @@ theorem el_succ' (b : BitVec 64) (j : Nat) : BitVec.ofNat 64 24 + el b j = el b 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
-/-- **A leaf that writes two elements of the slice**: regions `r1`, `r2` at its elements `k1 ≠ k2`, its range
+/-- **A leaf that writes two elements of the slice**: regions `r1`, `r2` at its elements `k1`, `k2`, its range
 `[0, 24)` of each: the runtime kept, the slice the two set, the scratch kept. -/
 theorem leaf_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState} (hA : AtP k S xs m0 A P g st)
     (hA0 : A.rs[0]? = some fr) (hm : Match (A.envAt k g st.data) Sy st'.data) {r1 r2 k1 k2 : Nat}
     (hr1 : (A.envAt k g st.data).regions[r1]? = some (el (reg m0 .rdi) k1, 24))
     (hr2 : (A.envAt k g st.data).regions[r2]? = some (el (reg m0 .rdi) k2, 24))
-    (hw : writesWithin Sy (frD ++ [(r1, 0, 24), (r2, 0, 24)]) = true) (hne : k1 ≠ k2) {V : List T}
+    (hw : writesWithin Sy (frD ++ [(r1, 0, 24), (r2, 0, 24)]) = true) {V : List T}
     (hVl : V.length = xs.length) (hk1 : k1 < xs.length) (hk2 : k2 < xs.length) (hinv : rt.Inv σ st.data.dmem)
     (hv : EAt st.data (reg m0 .rdi) V) {x1 x2 : T}
     (hx1 : TripleAt st'.data.dmem (el (reg m0 .rdi) k1) x1) (hx2 : TripleAt st'.data.dmem (el (reg m0 .rdi) k2) x2)
@@ -280,7 +280,7 @@ theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     have p1 := put_elem tripleAt_moves tripleAt_mapped hm r5 hc.1 (by omega) (hsrc cF 2 1) x1
     have p2 := put_elem tripleAt_moves tripleAt_mapped hm r6 hc.2 (by omega) (hsrc cB 3 4) x2
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at p1 p2
-    obtain ⟨hinv', hv', hsc', hrest⟩ := leaf_two hpre hSt hA rfl hm r5 r6 (ww_edge okMgMg) (by omega)
+    obtain ⟨hinv', hv', hsc', hrest⟩ := leaf_two hpre hSt hA rfl hm r5 r6 (ww_edge okMgMg)
       (hVl.trans hWl) (by omega) (by omega) hinv hV p1 p2 (by omega) hW
     exact ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv'⟩, hv', hsc', hrest⟩
   have hg36' : (g 36).toNat = hl xs - kk := by rw [g36, toNat_small (by omega)]
@@ -321,7 +321,7 @@ theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
       (by split <;> omega) (by split <;> omega) v31 v30 (k1 := hl xs) (by omega) (v34.trans (by rw [show kk + 1 = hl xs by omega]))
     have hA' : AtP k S xs m0 od (POd rt σ xs m0) (gOf (σOd wMg.S0) E) st' :=
       to_cut hA hm hpc okMgOd rfl rfl rfl rfl e17' hrest hfr (al_of (by decide) _ _) (fun q hq => by cases hq)
-        ⟨hb, W, _, _, _, _, _, ⟨hWl, hWlp, hWls, hWrp, hWrs, hsc'⟩,
+        ⟨hb, by omega, W, _, _, _, _, _, ⟨hWl, hWlp, hWls, hWrp, hWrs, hsc'⟩,
           by rw [show hl xs = kk + 1 by omega]; exact ⟨ha', hp', hb', hq', hD', hT', hVl', hVt', hVd', hv'⟩,
           v31, v30, v33, v32, v34.trans (by rw [show kk + 1 = hl xs by omega])⟩
     exact .done _ (Next.to 11 hA' (μ_rank (n' := 11) (n := 10) (by decide) _ _ _ _))

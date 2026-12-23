@@ -199,7 +199,7 @@ def PMg (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- After the loop, `h` steps from each end: the fronts (ghosts 38, 37), the backs (40, 39), the output's front (41). -/
 def POd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Base rt σ d ∧ ∃ W a b p q V, Halves xs m0 d W ∧ Ends xs m0 W (hl xs) a b p q V d ∧
+  Base rt σ d ∧ 1 ≤ hl xs ∧ ∃ W a b p q V, Halves xs m0 d W ∧ Ends xs m0 W (hl xs) a b p q V d ∧
     g 38 = el (sp m0) a ∧ g 37 = el (sp m0) (hl xs + b) ∧ g 40 + BitVec.ofNat 64 24 = el (sp m0) p ∧
     g 39 + BitVec.ofNat 64 24 = el (sp m0) (hl xs + q) ∧ g 41 = el (reg m0 .rdi) (hl xs)
 

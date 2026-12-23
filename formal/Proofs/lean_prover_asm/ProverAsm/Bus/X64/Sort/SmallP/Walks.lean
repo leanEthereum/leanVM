@@ -239,6 +239,10 @@ theorem covMgMg : (mg.dirty ++ limF).all (covered (σMg wMg.S0) [] mg mg) = true
 theorem okMgOd : edgeOk2 (σOd wMg.S0) mg od 1 wMg.S0 (limM) = true := by decide +kernel
 theorem covMgOd : (mg.dirty ++ limF).all (covered (σOd wMg.S0) [] mg od) = true := by
   decide +kernel
+/-- The odd tail's writes: the frame and the output's last element. -/
+theorem wwOd1 : writesWithin wOd.S1 (frD ++ [(3, 0, 24), (3, 0, 24)]) = true := by decide +kernel
+/-- The even end writes only the frame. -/
+theorem wwOd7 : writesWithin wOd.S7 limF = true := by decide +kernel
 theorem okOdRet1 : exitOk 40 od.toCut wOd.S1 (.var 16) (limR 3 0 24) = true := by decide +kernel
 theorem okOdRet2 : exitOk 40 od.toCut wOd.S2 (.var 16) (limR 3 0 24) = true := by decide +kernel
 theorem okOdRet4 : exitOk 40 od.toCut wOd.S4 (.var 16) (limR 3 0 24) = true := by decide +kernel
