@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Mle.FillTab.Contract
 public import ProverAsm.Contract.Commit.MleEvalPar
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Heavy
 
 /-!
 # From `mle_eval`'s and `mle_eval_par`'s contracts to `fill_eq_table`'s dispatch
@@ -617,5 +618,13 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.worker {rt : R
 end
 
 end
+
+#guard_axioms DispParts.dispAt
+#guard_axioms DispParts.stack
+#guard_axioms DispParts.area
+#guard_axioms DispParts.dispatchPost
+#guard_axioms DispParts.post
+#guard_axioms ProverAsm.Contract.Commit.MleEvalPar.MleEvalPre.parts
+#guard_axioms ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.parts
 
 end ProverX64V3Clmul.Mle.FillTab
