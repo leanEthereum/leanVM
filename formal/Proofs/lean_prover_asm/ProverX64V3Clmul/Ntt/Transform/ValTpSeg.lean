@@ -87,9 +87,10 @@ variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d0 d : MachineData}
 /-- **Across the transpose's dispatch, the base part**: the ghosts are kept. -/
 theorem BaseAt.tp_hop (h : BaseAt c 291 g d0) (hdf : d.df = false) : BaseAt c 427 g d :=
   ⟨⟨hdf, h.b0.logd, h.b0.num⟩, fun _ ↦ h.g22 (by decide), fun _ ↦ h.g23 (by decide),
-    fun h' ↦ absurd h' (by decide), fun _ ↦ h.g26 (by decide), fun _ ↦ h.g27 (by decide),
+    fun h' ↦ absurd h' (by decide), fun _ ↦ h.g25 (by decide), fun _ ↦ h.g26 (by decide),
+    fun _ ↦ h.g27 (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
-    fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun _ h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide)⟩
 
 end
