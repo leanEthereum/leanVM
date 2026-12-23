@@ -31,9 +31,7 @@ theorem ro_of_tab (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {l : La
     (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) {o : Nat} (ho : 8 ≤ o)
     (ho' : o + 24 ≤ 2064) :
     ReadOnly σ Sr (strsRegions (Kraken.label! l).toBitVec rs (ptrsOf tn)) [(fr0 m0 + BitVec.ofNat 64 o, 24)] d1 := by
-  have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
-  have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
-    hpre.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨hT, hTo⟩ := namesRod_at hpre
   have hro : ∀ {b n}, Statement.BufAt m0 S b n → (∀ i < n, ¬σ0.own (off b i)) →
       Mapped d1.dmem b n ∧ OffStack d1 Sr b n ∧ (∀ i < n, ¬σ.own (off b i)) ∧
         ∀ w ∈ [(fr0 m0 + BitVec.ofNat 64 o, 24)], Apart b n w.1 w.2 := fun hb hown => by
@@ -53,7 +51,7 @@ theorem ro_of_tab (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {l : La
     obtain ⟨rfl, rfl⟩ := he
     have hit : i < tn.length := by simp at hi; omega
     have hir : i < rs.length := by omega
-    have hm' : tn[i] ∈ tablesRodata := ht.2.1 _ (List.getElem_mem _)
+    have hm' : tn[i] ∈ namesRod := ht.2.1 _ (List.getElem_mem _)
     have hbuf := (hT _ hm').2.1
     have hown := hTo _ hm'
     rw [ht.len_get hit hir] at hbuf hown

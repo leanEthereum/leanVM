@@ -264,8 +264,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           obtain ⟨rfl, rfl⟩ := he
           have hit : i < tn.length := by simp at hi; omega
           have hir : i < rs.length := by rw [← ht.length]; exact hit
-          have hm' : tn[i] ∈ tablesRodata := ht.2.1 _ (List.getElem_mem _)
-          have hbuf := (hT _ hm').2.1
+          have hm' : tn[i] ∈ namesRod := ht.2.1 _ (List.getElem_mem _)
+          have hbuf := ((namesRod_at hpre).1 _ hm').2.1
           rw [ht.len_get hit hir] at hbuf
           exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
   -- the call

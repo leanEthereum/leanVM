@@ -55,8 +55,11 @@ theorem stateDerivedPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S
     StateDerivedPre rt Sr σ sh.push.buf sh.pull.buf f.push.length f.pull.length fP fF tP tF d1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hTs : Statement.TablesAt m0 S (stateDerivedRodata ++ flushesRodata) := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hTo0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hTs : Statement.TablesAt m0 S (stateDerivedRodata ++ flushesRodata) := fun t ht =>
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)
+  have hTo0 : ∀ t ∈ stateDerivedRodata ++ flushesRodata, ∀ i < t.2.length,
+      ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) := fun t ht =>
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)
   obtain ⟨hT, hTo⟩ := tables_callee hpre hSr hrt hrsp hrod hTs hTo0
   have hc := consts_callee hpre hSr hrt hrsp hrod (ws := [(fo, 48), (oP, 24), (oF, 24)])
     fun w hw' => by have := hw w hw'; omega

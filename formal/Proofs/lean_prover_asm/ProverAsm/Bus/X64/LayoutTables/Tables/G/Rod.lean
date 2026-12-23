@@ -143,22 +143,55 @@ abbrev ptrsOf [Kraken.Labels] (tn : List (Label × List UInt8)) : List (BitVec 6
 /-- `JUMP_COLUMNS`' names' addresses. -/
 abbrev jumpPtrs [Kraken.Labels] : List (BitVec 64) := ptrsOf jumpColumnNames
 
+/-- The read-only data the column names are in: `tablesRodata`, and `flushes_arith`'s (`ARITH_COLUMNS`' names). -/
+abbrev namesRod : List (Label × List UInt8) := tablesRodata ++ flushesArithRodata
+
 omit [Host] in
 /-- **A table of `&str`s that `TablesPre` states** at the label `l`: its pairs `RefTableAt`'s (`tn`: each name's
-label and bytes), the names' bytes `tablesRodata`'s, the strings `rs`. -/
+label and bytes), the names' bytes `namesRod`'s, the strings `rs`. -/
 def StrTab [Kraken.Labels] (σ0 : RtState) (S : Nat) (m0 : MachineData) (l : Label) (tn : List (Label × List UInt8))
     (rs : List String) : Prop :=
-  RefTableAt σ0 S l (strRefs tn) m0 ∧ (∀ t ∈ tn, t ∈ tablesRodata) ∧
+  RefTableAt σ0 S l (strRefs tn) m0 ∧ (∀ t ∈ tn, t ∈ namesRod) ∧
     tn.map (·.2) = rs.map (·.toUTF8.toList) ∧ tn.map (·.2.length) = rs.map (·.utf8ByteSize)
 
 theorem jumpTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 jumpColumnsLabel jumpColumnNames jumpColumnsRs :=
-  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.1, jumpColumnNames_rs.2.1, jumpColumnNames_utf8⟩
+  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    fun t h => List.mem_append_left _ (jumpColumnNames_rs.2.1 t h), jumpColumnNames_utf8⟩
 
 theorem derefTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 derefColumnsLabel derefColumnNames derefColumnsRs :=
-  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, derefColumnNames_rs.2.1, derefColumnNames_utf8⟩
+  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    fun t h => List.mem_append_left _ (derefColumnNames_rs.2.1 t h), derefColumnNames_utf8⟩
 
 theorem setTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 setColumnsLabel setColumnNames setColumnsRs :=
-  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, setColumnNames_rs.2.1, setColumnNames_utf8⟩
+  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    fun t h => List.mem_append_left _ (setColumnNames_rs.2.1 t h), setColumnNames_utf8⟩
+
+/-- **`flushes_arith`'s read-only data at the entry**, as `FlushesArithPre` has it: `ARITH_COLUMNS`' names and
+`TOWER_LANES`' slices, none of them the runtime's, and the two tables of references. -/
+theorem arithRod (hpre : TablesPre rt S σ0 m0) :
+    Statement.TablesAt m0 S flushesArithRodata ∧
+      (∀ t ∈ flushesArithRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i)) ∧
+      RefTableAt σ0 S arithColumnsLabel (strRefs arithColumnNames) m0 ∧
+      RefTableAt σ0 S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m0 :=
+  ⟨fun t ht => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_right _ ht),
+    fun t ht => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_right _ ht),
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+
+/-- **The names' read-only data at the entry** (`namesRod`), none of it the runtime's. -/
+theorem namesRod_at (hpre : TablesPre rt S σ0 m0) : Statement.TablesAt m0 S namesRod ∧
+    ∀ t ∈ namesRod, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
+  ⟨fun t ht => (List.mem_append.mp ht).elim (hpre.2.2.2.2.2.2.2.2.2.1 t) ((arithRod hpre).1 t),
+    fun t ht => (List.mem_append.mp ht).elim (hpre.2.2.2.2.2.2.2.2.2.2.1 t) ((arithRod hpre).2.1 t)⟩
+
+omit [Host] in
+/-- `ARITH_COLUMNS`' names, as `named` reads them. -/
+theorem arithColumnNames_utf8 :
+    arithColumnNames.map (·.2) = arithColumnsRs.map (·.toUTF8.toList) ∧
+      arithColumnNames.map (·.2.length) = arithColumnsRs.map (·.utf8ByteSize) := by
+  decide +kernel
+
+theorem arithTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 arithColumnsLabel arithColumnNames arithColumnsRs :=
+  ⟨(arithRod hpre).2.2.1, fun _ h => List.mem_append_right _ (List.mem_append_left _ h), arithColumnNames_utf8⟩
 
 theorem StrTab.length {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
     (ht : StrTab σ0 S m0 l tn rs) : tn.length = rs.length := by
@@ -176,9 +209,7 @@ theorem StrTab.len_get {l : Label} {tn : List (Label × List UInt8)} {rs : List 
 theorem strs_of (hpre : TablesPre rt S σ0 m0) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
     (ht : StrTab σ0 S m0 l tn rs) {d : DataMem} (hd : ∀ a, Rod σ0 S m0 a → d.get? a = m0.dmem.get? a) :
     StrsAt d (Kraken.label! l).toBitVec rs (ptrsOf tn) := by
-  have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
-  have hown : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
-    hpre.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨hT, hown⟩ := namesRod_at hpre
   obtain ⟨hr, hsub, hb, hn⟩ := ht
   obtain ⟨hlen, h⟩ := strsAt_ref hr hT hsub hb hn
   refine ⟨hlen, fun i hi hi' => ?_⟩
@@ -196,7 +227,7 @@ theorem strs_of (hpre : TablesPre rt S σ0 m0) {l : Label} {tn : List (Label × 
       rw [hl8] at hj
       exact htab _ (by omega)⟩
   refine ⟨hw _ (by omega) h1, hw _ (by omega) h2, BytesAt.rod hd h3 fun j hj => ?_⟩
-  have hm : tn[i]'hit ∈ tablesRodata := hsub _ (List.getElem_mem _)
+  have hm : tn[i]'hit ∈ namesRod := hsub _ (List.getElem_mem _)
   have hT' := (hT _ hm).2.1
   have hlenb : rs[i].toUTF8.toList.length = (tn[i]'hit).2.length := by
     have := congrArg (fun L => L[i]?) hb
