@@ -20,7 +20,7 @@ public import ProverAsm.Bus.X64.Products.Step
   (`LayersAt`, ghosts `120 + 3 t` on); `PRt`, `rt`'s, with the transcript as at the entry.
 - `PR.stack`: `PR` across writes to the stack (the frame, the local area, the return slot), its
   ghosts kept: every byte it reads is the runtime's at the entry, not data memory then, an
-  argument's, the round constants' or in a block handed out during the call (`new_not_stack`,
+  argument's, the round constants' or in a block handed out during the call (`Products.new_not_stack`,
   `regions_not_stack`).
 -/
 
@@ -121,20 +121,6 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 
 open ProverAsm.Transcript.X64Tier (BytesAt.keep FsAt.keep VecHdrAt.keep BytesVecAt.keep BlocksLive.keep)
 
-/-- **A byte the runtime owned at the entry, or not data memory then**, is off the stack. -/
-theorem new_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
-    (h : σ0.own x ∨ Unm m0 x) : ¬scratchRet m0 S x := by
-  intro hsr
-  have hst := pre_stack hpre
-  rcases h with h | h
-  · exact (pre_rt hpre).2.2.2.1 x hsr h
-  · obtain ⟨h1, h2⟩ := (scratchRet_iff hst).mp hsr
-    have hm : (m0.dmem.get? x).isSome := by
-      simpa using stack_mapped hst (b := x) (n := 1) h1 (by omega) 0 (by omega)
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at hm
-    cases hm
-
 omit [Host] in
 theorem UsizeAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {x : BitVec 64} {n : Nat} (h : UsizeAt d x n)
     (hs : SameOutside d d' R) (hR : ∀ i < 8, ¬R (x + BitVec.ofNat 64 i)) : UsizeAt d' x n :=
@@ -189,16 +175,6 @@ theorem LayersAt.keep {σ : RtState} {d d' : MachineData} {cap p len : BitVec 64
   refine ⟨hl, hc, hlive, hnew.kept hk, fun j hjl => LayerAt.keep (hj j hjl) hs hk hN hA fun i hi => ?_⟩
   rw [off, addr_add]
   exact hN _ (hnew.2.2 _ (by omega)).1
-
-/-- **A clone of the `ones` across writes** that miss the bytes the runtime owned at the entry or
-that were not data memory then. -/
-theorem CloneOk.keep {σ : RtState} {d d' : MachineData} {b : BitVec 64} {ones : List (Nat × Nat)}
-    (h : E.CloneOk σ0 m0 σ d b ones) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y) : E.CloneOk σ0 m0 σ d' b ones := by
-  refine h.imp_right fun ⟨hne, hlive, hnew, hnw, hr⟩ => ⟨hne, hlive, hnew.kept hk, hnw, fun i hi => ?_⟩
-  obtain ⟨u0, u8⟩ := hr i hi
-  exact ⟨UsizeAt.keep u0 hs fun j hj => by rw [off, addr_add]; exact hN _ (hnew.2.2 _ (by omega)).1,
-    UsizeAt.keep u8 hs fun j hj => by rw [off, addr_add]; exact hN _ (hnew.2.2 _ (by omega)).1⟩
 
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/
@@ -264,11 +240,12 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y := fun y hy hr => new_not_stack hpre hy (hR y hr)
   have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
+  have hrt' := rtAt_stack hpre hrt hs hk hR
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest,
-    σ, rtAt_stack hpre hrt hs hk hR, hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
+    σ, hrt', hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
     fun t => ?_⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
-    exact CloneOk.keep (hcl t) hs hk hN
+    exact E.CloneOk.stack hpre (hcl t) hrt' hk hs hR
   · have ht := t.isLt
     rw [hg _ (.inr (.inr (.inr ⟨by omega, by omega⟩))), hg (121 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩))),
       hg (122 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩)))]

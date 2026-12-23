@@ -15,7 +15,8 @@ The panics' calls of stop entries (`panicSites`) are stops of the walks of `E`, 
 8740, 8823, 8925; `BL`'s 8676, 8712; `RL`'s 9251), `assert_failed` (8809), `panic_fmt` (8816, 8749,
 8771; 8684, 8778; 9239; `E`'s 9044), `panic_bounds_check` (9061, 8938; 8857, 8869),
 `handle_alloc_error` (8785, 8930), `result::unwrap_failed` (8704, 8722; 9264, 9274), `handle_error`
-(8862, 8916, 8943; 8951; `E`'s 9106) and `resume_unwind` (8911; 9327). From a state at one of them
+(8862, 8916, 8943; 8951; `E`'s 9106) and `resume_unwind` (8911; 9327); and `RL`'s part b's (8829,
+8879, 8889, 8896, 9118, 9151, 9153, 9169, 9282, 9292, 9309, 9312). From a state at one of them
 whose 8 bytes below RSP are data memory, the call's own walk from `stopS` reaches the stop entry
 (`panic_site`); so does a walk's leaf there, RSP the local area's base (`stop_leaf`, `panic_leaf`).
 -/
@@ -33,7 +34,8 @@ set_option Elab.async false
 /-- The panics' calls of stop entries in `E`, `R`, `BIN`, `CH`, `BL` and `RL`. -/
 def panicSites : List Nat :=
   [8792, 8809, 8816, 9061, 8740, 8749, 8771, 8785, 8938, 8823, 8925, 8930, 8676, 8684, 8704, 8712,
-    8722, 8778, 8857, 8862, 8869, 8911, 8916, 8943, 8951, 9239, 9251, 9264, 9274, 9327, 9044, 9106]
+    8722, 8778, 8857, 8862, 8869, 8911, 8916, 8943, 8951, 9239, 9251, 9264, 9274, 9327, 9044, 9106,
+    8829, 8879, 8889, 8896, 9118, 9151, 9153, 9169, 9282, 9292, 9309, 9312]
 
 sym_walk wStop8792 := run code jumpTargets [] 8792 stopS
 sym_walk wStop8809 := run code jumpTargets [] 8809 stopS
@@ -67,6 +69,18 @@ sym_walk wStop9274 := run code jumpTargets [] 9274 stopS
 sym_walk wStop9327 := run code jumpTargets [] 9327 stopS
 sym_walk wStop9044 := run code jumpTargets [] 9044 stopS
 sym_walk wStop9106 := run code jumpTargets [] 9106 stopS
+sym_walk wStop8829 := run code jumpTargets [] 8829 stopS
+sym_walk wStop8879 := run code jumpTargets [] 8879 stopS
+sym_walk wStop8889 := run code jumpTargets [] 8889 stopS
+sym_walk wStop8896 := run code jumpTargets [] 8896 stopS
+sym_walk wStop9118 := run code jumpTargets [] 9118 stopS
+sym_walk wStop9151 := run code jumpTargets [] 9151 stopS
+sym_walk wStop9153 := run code jumpTargets [] 9153 stopS
+sym_walk wStop9169 := run code jumpTargets [] 9169 stopS
+sym_walk wStop9282 := run code jumpTargets [] 9282 stopS
+sym_walk wStop9292 := run code jumpTargets [] 9292 stopS
+sym_walk wStop9309 := run code jumpTargets [] 9309 stopS
+sym_walk wStop9312 := run code jumpTargets [] 9312 stopS
 
 end
 
@@ -89,7 +103,7 @@ theorem panic_site (hp : Placed code k) {d : Nat} (hd : d ∈ panicSites) {st : 
   simp only [panicSites, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · site wStop8792
   · site wStop8809
   · site wStop8816
@@ -122,6 +136,18 @@ theorem panic_site (hp : Placed code k) {d : Nat} (hd : d ∈ panicSites) {st : 
   · site wStop9327
   · site wStop9044
   · site wStop9106
+  · site wStop8829
+  · site wStop8879
+  · site wStop8889
+  · site wStop8896
+  · site wStop9118
+  · site wStop9151
+  · site wStop9153
+  · site wStop9169
+  · site wStop9282
+  · site wStop9292
+  · site wStop9309
+  · site wStop9312
 
 /-- **A leaf at a stop**, RSP the local area's base: from a site whose state reaches a stop when the 8
 bytes below RSP are data memory (`hs`), the run reaches it (the return slot is data memory). -/
