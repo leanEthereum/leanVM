@@ -116,160 +116,67 @@ theorem hanC [Kraken.Labels] (E : Env) : anC.eval E = true ↔
   · rw [decide_eq_false h]
     exact ⟨fun _ => Nat.not_lt.mp h, fun _ => rfl⟩
 
+/-- `is_less(x, p)` by `start`, the pivot's start ghost `33`: the bit `1` or `0`. -/
+def bitR (x0 : Sym) : Sym := .ite (.cmp .ult .W64 x0 (.var 33)) (.lit 1) (.lit 0)
+
+/-- The count after a turn: plus `is_less(x, p)` (a byte, or the second turn's sum of the two bits), or minus
+`is_less(p, x)` from one more. -/
+def cntOk (eq : Bool) (k x0 _x1 k' : Sym) : Bool :=
+  if eq then
+    k' == .bin .sub .W64 (.bin .sub .W64 k (.lit (2 ^ 64 - 1))) (.ite (.cmp .ult .W64 (.var 33) x0) (.lit 1) (.lit 0))
+  else
+    k' == .bin .add .W64 k (.bin .merge .W8 (.lit 0) (bitR x0)) || k' == .bin .add .W64 k (bitR x0) ||
+      (k == .bin .add .W64 (.var 30) (.var 48) && k' == .bin .add .W64 (.bin .add .W64 (.var 48) (.var 30)) (bitR x0))
+
+theorem merge_bit (c : Prop) [Decidable c] :
+    BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) =
+      if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 := by
+  by_cases h : c <;> simp only [h, ↓reduceIte] <;> decide
+
+theorem ev_ult [Kraken.Labels] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
+    (hb : b.eval E = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
+    (Sym.ite (.cmp .ult .W64 a b) (.lit 1) (.lit 0)).eval E =
+      if x < y then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 := by
+  simp only [Sym.eval, SBool.eval, ha, hb, Coarsen.ult64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx,
+    Nat.mod_eq_of_lt hy, decide_eq_true_eq]
+
+theorem hcnt [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat) (h : cntOk eq k x0 x1 k' = true)
+    (hp : PivW false E.vars p) (h0 : x0.eval E = BitVec.ofNat 64 x.1) (_ : x1.eval E = BitVec.ofNat 64 x.2)
+    (hx0 : x.1 < 2 ^ 64) (_ : x.2 < 2 ^ 64) (hp0 : p.1 < 2 ^ 64) (_ : p.2 < 2 ^ 64) :
+    (k'.eval E = k.eval E + 1 ∧ (if eq then x.1 ≤ p.1 else ¬p.1 ≤ x.1)) ∨
+      (k'.eval E = k.eval E ∧ ¬(if eq then x.1 ≤ p.1 else ¬p.1 ≤ x.1)) := by
+  have hb : (bitR x0).eval E = if x.1 < p.1 then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 :=
+    ev_ult h0 hp.1 hx0 hp0
+  cases eq
+  · simp only [cntOk, Bool.false_eq_true, ↓reduceIte, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h ⊢
+    have key : ∀ y : BitVec 64, k'.eval E = k.eval E + y → y = (if x.1 < p.1 then BitVec.ofNat 64 1 else
+        BitVec.ofNat 64 0) → (k'.eval E = k.eval E + 1 ∧ ¬p.1 ≤ x.1) ∨ (k'.eval E = k.eval E ∧ ¬¬p.1 ≤ x.1) :=
+      fun y he hy => by
+        subst hy
+        by_cases hl : x.1 < p.1
+        · left; rw [ite_eq_left hl] at he; exact ⟨he, by omega⟩
+        · right; rw [ite_eq_right hl, BitVec.add_zero] at he; exact ⟨he, by omega⟩
+    rcases h with (rfl | rfl) | ⟨rfl, rfl⟩
+    · refine key _ (ev_add _ _) ?_
+      show BinOp.apply .merge .W8 (BitVec.ofNat 64 0) ((bitR x0).eval E) = _
+      rw [hb, merge_bit]
+    · exact key _ (ev_add _ _) hb
+    · refine key _ ?_ hb
+      rw [ev_add, ev_add, ev_add, BitVec.add_comm (Sym.eval E (.var 48))]
+  · simp only [cntOk, ↓reduceIte, beq_iff_eq] at h ⊢
+    subst h
+    have hb' := ev_ult (E := E) (a := .var 33) (b := x0) hp.1 h0 hp0 hx0
+    show (BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (k.eval E) (BitVec.ofNat 64 (2 ^ 64 - 1)))
+      ((Sym.ite (.cmp .ult .W64 (.var 33) x0) (.lit 1) (.lit 0)).eval E) = _ ∧ _) ∨
+      (BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (k.eval E) (BitVec.ofNat 64 (2 ^ 64 - 1)))
+      ((Sym.ite (.cmp .ult .W64 (.var 33) x0) (.lit 1) (.lit 0)).eval E) = _ ∧ _)
+    rw [hb', Coarsen.sub64, Coarsen.sub64, show BitVec.ofNat 64 (2 ^ 64 - 1) = -1 by decide]
+    by_cases hl : p.1 < x.1
+    · right; rw [ite_eq_left hl]; exact ⟨by rw [BitVec.sub_neg]; exact BitVec.add_sub_cancel _ _, by omega⟩
+    · left; rw [ite_eq_right hl, BitVec.sub_zero, BitVec.sub_neg]; exact ⟨rfl, by omega⟩
+
 /-! ## The edges -/
 
-theorem okPl0TES0 : edgeOk2 (σOf (tES rng) wPl0.S0) (pl0 rng) (tES rng) 1 wPl0.S0 (limOf (pl0 rng)) = true := by
-  decide +kernel
-theorem okPl0TEA0 : edgeOk2 (σOf (tEA rng) wPl0.S0) (pl0 rng) (tEA rng) 1 wPl0.S0 (limOf (pl0 rng)) = true := by
-  decide +kernel
-theorem okPl0TCS0 : edgeOk2 (σOf (tCS rng) wPl0.S0) (pl0 rng) (tCS rng) 1 wPl0.S0 (limOf (pl0 rng)) = true := by
-  decide +kernel
-theorem okPl0TCA0 : edgeOk2 (σOf (tCA rng) wPl0.S0) (pl0 rng) (tCA rng) 1 wPl0.S0 (limOf (pl0 rng)) = true := by
-  decide +kernel
-theorem okPl0M1S1 : edgeOk2 (σOf (m1S rng) wPl0.S1) (pl0 rng) (m1S rng) 1 wPl0.S1 (limOf (pl0 rng)) = true := by
-  decide +kernel
-theorem okPl0M1A1 : edgeOk2 (σOf (m1A rng) wPl0.S1) (pl0 rng) (m1A rng) 1 wPl0.S1 (limOf (pl0 rng)) = true := by
-  decide +kernel
-theorem okPl1TES0 : edgeOk2 (σOf (tES rng) wPl1.S0) (pl1 rng) (tES rng) 1 wPl1.S0 (limOf (pl1 rng)) = true := by
-  decide +kernel
-theorem okPl1TEA0 : edgeOk2 (σOf (tEA rng) wPl1.S0) (pl1 rng) (tEA rng) 1 wPl1.S0 (limOf (pl1 rng)) = true := by
-  decide +kernel
-theorem okPl1TCS0 : edgeOk2 (σOf (tCS rng) wPl1.S0) (pl1 rng) (tCS rng) 1 wPl1.S0 (limOf (pl1 rng)) = true := by
-  decide +kernel
-theorem okPl1TCA0 : edgeOk2 (σOf (tCA rng) wPl1.S0) (pl1 rng) (tCA rng) 1 wPl1.S0 (limOf (pl1 rng)) = true := by
-  decide +kernel
-theorem okPl1M1S1 : edgeOk2 (σOf (m1S rng) wPl1.S1) (pl1 rng) (m1S rng) 1 wPl1.S1 (limOf (pl1 rng)) = true := by
-  decide +kernel
-theorem okPl1M1A1 : edgeOk2 (σOf (m1A rng) wPl1.S1) (pl1 rng) (m1A rng) 1 wPl1.S1 (limOf (pl1 rng)) = true := by
-  decide +kernel
-theorem okPlATES0 : edgeOk2 (σOf (tES rng) wPlA.S0) (plA rng) (tES rng) 1 wPlA.S0 (limOf (plA rng)) = true := by
-  decide +kernel
-theorem okPlATEA0 : edgeOk2 (σOf (tEA rng) wPlA.S0) (plA rng) (tEA rng) 1 wPlA.S0 (limOf (plA rng)) = true := by
-  decide +kernel
-theorem okPlATCS0 : edgeOk2 (σOf (tCS rng) wPlA.S0) (plA rng) (tCS rng) 1 wPlA.S0 (limOf (plA rng)) = true := by
-  decide +kernel
-theorem okPlATCA0 : edgeOk2 (σOf (tCA rng) wPlA.S0) (plA rng) (tCA rng) 1 wPlA.S0 (limOf (plA rng)) = true := by
-  decide +kernel
-theorem okPlAM1S1 : edgeOk2 (σOf (m1S rng) wPlA.S1) (plA rng) (m1S rng) 1 wPlA.S1 (limOf (plA rng)) = true := by
-  decide +kernel
-theorem okPlAM1A1 : edgeOk2 (σOf (m1A rng) wPlA.S1) (plA rng) (m1A rng) 1 wPlA.S1 (limOf (plA rng)) = true := by
-  decide +kernel
-theorem okPe0UES0 : edgeOk2 (σOf (uES rng) wPe0.S0) (pe0 rng) (uES rng) 1 wPe0.S0 (limOf (pe0 rng)) = true := by
-  decide +kernel
-theorem okPe0UEA0 : edgeOk2 (σOf (uEA rng) wPe0.S0) (pe0 rng) (uEA rng) 1 wPe0.S0 (limOf (pe0 rng)) = true := by
-  decide +kernel
-theorem okPe0UCS0 : edgeOk2 (σOf (uCS rng) wPe0.S0) (pe0 rng) (uCS rng) 1 wPe0.S0 (limOf (pe0 rng)) = true := by
-  decide +kernel
-theorem okPe0UCA0 : edgeOk2 (σOf (uCA rng) wPe0.S0) (pe0 rng) (uCA rng) 1 wPe0.S0 (limOf (pe0 rng)) = true := by
-  decide +kernel
-theorem okPe0E1S1 : edgeOk2 (σOf (e1S rng) wPe0.S1) (pe0 rng) (e1S rng) 1 wPe0.S1 (limOf (pe0 rng)) = true := by
-  decide +kernel
-theorem okPe0E1A1 : edgeOk2 (σOf (e1A rng) wPe0.S1) (pe0 rng) (e1A rng) 1 wPe0.S1 (limOf (pe0 rng)) = true := by
-  decide +kernel
-theorem okPe1UES0 : edgeOk2 (σOf (uES rng) wPe1.S0) (pe1 rng) (uES rng) 1 wPe1.S0 (limOf (pe1 rng)) = true := by
-  decide +kernel
-theorem okPe1UEA0 : edgeOk2 (σOf (uEA rng) wPe1.S0) (pe1 rng) (uEA rng) 1 wPe1.S0 (limOf (pe1 rng)) = true := by
-  decide +kernel
-theorem okPe1UCS0 : edgeOk2 (σOf (uCS rng) wPe1.S0) (pe1 rng) (uCS rng) 1 wPe1.S0 (limOf (pe1 rng)) = true := by
-  decide +kernel
-theorem okPe1UCA0 : edgeOk2 (σOf (uCA rng) wPe1.S0) (pe1 rng) (uCA rng) 1 wPe1.S0 (limOf (pe1 rng)) = true := by
-  decide +kernel
-theorem okPe1E1S1 : edgeOk2 (σOf (e1S rng) wPe1.S1) (pe1 rng) (e1S rng) 1 wPe1.S1 (limOf (pe1 rng)) = true := by
-  decide +kernel
-theorem okPe1E1A1 : edgeOk2 (σOf (e1A rng) wPe1.S1) (pe1 rng) (e1A rng) 1 wPe1.S1 (limOf (pe1 rng)) = true := by
-  decide +kernel
-theorem okPeAUES0 : edgeOk2 (σOf (uES rng) wPeA.S0) (peA rng) (uES rng) 1 wPeA.S0 (limOf (peA rng)) = true := by
-  decide +kernel
-theorem okPeAUEA0 : edgeOk2 (σOf (uEA rng) wPeA.S0) (peA rng) (uEA rng) 1 wPeA.S0 (limOf (peA rng)) = true := by
-  decide +kernel
-theorem okPeAUCS0 : edgeOk2 (σOf (uCS rng) wPeA.S0) (peA rng) (uCS rng) 1 wPeA.S0 (limOf (peA rng)) = true := by
-  decide +kernel
-theorem okPeAUCA0 : edgeOk2 (σOf (uCA rng) wPeA.S0) (peA rng) (uCA rng) 1 wPeA.S0 (limOf (peA rng)) = true := by
-  decide +kernel
-theorem okPeAE1S1 : edgeOk2 (σOf (e1S rng) wPeA.S1) (peA rng) (e1S rng) 1 wPeA.S1 (limOf (peA rng)) = true := by
-  decide +kernel
-theorem okPeAE1A1 : edgeOk2 (σOf (e1A rng) wPeA.S1) (peA rng) (e1A rng) 1 wPeA.S1 (limOf (peA rng)) = true := by
-  decide +kernel
-theorem okM1SM2S0 : edgeOk2 (σOf (m2S rng) wM1S.S0) (m1S rng) (m2S rng) 1 wM1S.S0 (limOf (m1S rng)) = true := by
-  decide +kernel
-theorem okM1SM2A0 : edgeOk2 (σOf (m2A rng) wM1S.S0) (m1S rng) (m2A rng) 1 wM1S.S0 (limOf (m1S rng)) = true := by
-  decide +kernel
-theorem okM1AM2S0 : edgeOk2 (σOf (m2S rng) wM1A.S0) (m1A rng) (m2S rng) 1 wM1A.S0 (limOf (m1A rng)) = true := by
-  decide +kernel
-theorem okM1AM2A0 : edgeOk2 (σOf (m2A rng) wM1A.S0) (m1A rng) (m2A rng) 1 wM1A.S0 (limOf (m1A rng)) = true := by
-  decide +kernel
-theorem okM2SM1S0 : edgeOk2 (σOf (m1S rng) wM2S.S0) (m2S rng) (m1S rng) 1 wM2S.S0 (limOf (m2S rng)) = true := by
-  decide +kernel
-theorem okM2SM1A0 : edgeOk2 (σOf (m1A rng) wM2S.S0) (m2S rng) (m1A rng) 1 wM2S.S0 (limOf (m2S rng)) = true := by
-  decide +kernel
-theorem okM2STES1 : edgeOk2 (σOf (tES rng) wM2S.S1) (m2S rng) (tES rng) 1 wM2S.S1 (limOf (m2S rng)) = true := by
-  decide +kernel
-theorem okM2STEA1 : edgeOk2 (σOf (tEA rng) wM2S.S1) (m2S rng) (tEA rng) 1 wM2S.S1 (limOf (m2S rng)) = true := by
-  decide +kernel
-theorem okM2STCS1 : edgeOk2 (σOf (tCS rng) wM2S.S1) (m2S rng) (tCS rng) 1 wM2S.S1 (limOf (m2S rng)) = true := by
-  decide +kernel
-theorem okM2STCA1 : edgeOk2 (σOf (tCA rng) wM2S.S1) (m2S rng) (tCA rng) 1 wM2S.S1 (limOf (m2S rng)) = true := by
-  decide +kernel
-theorem okM2AM1S0 : edgeOk2 (σOf (m1S rng) wM2A.S0) (m2A rng) (m1S rng) 1 wM2A.S0 (limOf (m2A rng)) = true := by
-  decide +kernel
-theorem okM2AM1A0 : edgeOk2 (σOf (m1A rng) wM2A.S0) (m2A rng) (m1A rng) 1 wM2A.S0 (limOf (m2A rng)) = true := by
-  decide +kernel
-theorem okM2ATES1 : edgeOk2 (σOf (tES rng) wM2A.S1) (m2A rng) (tES rng) 1 wM2A.S1 (limOf (m2A rng)) = true := by
-  decide +kernel
-theorem okM2ATEA1 : edgeOk2 (σOf (tEA rng) wM2A.S1) (m2A rng) (tEA rng) 1 wM2A.S1 (limOf (m2A rng)) = true := by
-  decide +kernel
-theorem okM2ATCS1 : edgeOk2 (σOf (tCS rng) wM2A.S1) (m2A rng) (tCS rng) 1 wM2A.S1 (limOf (m2A rng)) = true := by
-  decide +kernel
-theorem okM2ATCA1 : edgeOk2 (σOf (tCA rng) wM2A.S1) (m2A rng) (tCA rng) 1 wM2A.S1 (limOf (m2A rng)) = true := by
-  decide +kernel
-theorem okTESTES0 : edgeOk2 (σOf (tES rng) wTES.S0) (tES rng) (tES rng) 1 wTES.S0 (limOf (tES rng)) = true := by
-  decide +kernel
-theorem okTESTEA0 : edgeOk2 (σOf (tEA rng) wTES.S0) (tES rng) (tEA rng) 1 wTES.S0 (limOf (tES rng)) = true := by
-  decide +kernel
-theorem okTESTCS0 : edgeOk2 (σOf (tCS rng) wTES.S0) (tES rng) (tCS rng) 1 wTES.S0 (limOf (tES rng)) = true := by
-  decide +kernel
-theorem okTESTCA0 : edgeOk2 (σOf (tCA rng) wTES.S0) (tES rng) (tCA rng) 1 wTES.S0 (limOf (tES rng)) = true := by
-  decide +kernel
-theorem okTESFs01 : edgeOk2 (σOf (fs0 rng) wTES.S1) (tES rng) (fs0 rng) 1 wTES.S1 (limOf (tES rng)) = true := by
-  decide +kernel
-theorem okTESFsA1 : edgeOk2 (σOf (fsA rng) wTES.S1) (tES rng) (fsA rng) 1 wTES.S1 (limOf (tES rng)) = true := by
-  decide +kernel
-theorem okTEATES0 : edgeOk2 (σOf (tES rng) wTEA.S0) (tEA rng) (tES rng) 1 wTEA.S0 (limOf (tEA rng)) = true := by
-  decide +kernel
-theorem okTEATEA0 : edgeOk2 (σOf (tEA rng) wTEA.S0) (tEA rng) (tEA rng) 1 wTEA.S0 (limOf (tEA rng)) = true := by
-  decide +kernel
-theorem okTEATCS0 : edgeOk2 (σOf (tCS rng) wTEA.S0) (tEA rng) (tCS rng) 1 wTEA.S0 (limOf (tEA rng)) = true := by
-  decide +kernel
-theorem okTEATCA0 : edgeOk2 (σOf (tCA rng) wTEA.S0) (tEA rng) (tCA rng) 1 wTEA.S0 (limOf (tEA rng)) = true := by
-  decide +kernel
-theorem okTEAFs01 : edgeOk2 (σOf (fs0 rng) wTEA.S1) (tEA rng) (fs0 rng) 1 wTEA.S1 (limOf (tEA rng)) = true := by
-  decide +kernel
-theorem okTEAFsA1 : edgeOk2 (σOf (fsA rng) wTEA.S1) (tEA rng) (fsA rng) 1 wTEA.S1 (limOf (tEA rng)) = true := by
-  decide +kernel
-theorem okTCSTES0 : edgeOk2 (σOf (tES rng) wTCS.S0) (tCS rng) (tES rng) 1 wTCS.S0 (limOf (tCS rng)) = true := by
-  decide +kernel
-theorem okTCSTEA0 : edgeOk2 (σOf (tEA rng) wTCS.S0) (tCS rng) (tEA rng) 1 wTCS.S0 (limOf (tCS rng)) = true := by
-  decide +kernel
-theorem okTCSTCS0 : edgeOk2 (σOf (tCS rng) wTCS.S0) (tCS rng) (tCS rng) 1 wTCS.S0 (limOf (tCS rng)) = true := by
-  decide +kernel
-theorem okTCSTCA0 : edgeOk2 (σOf (tCA rng) wTCS.S0) (tCS rng) (tCA rng) 1 wTCS.S0 (limOf (tCS rng)) = true := by
-  decide +kernel
-theorem okTCSFs01 : edgeOk2 (σOf (fs0 rng) wTCS.S1) (tCS rng) (fs0 rng) 1 wTCS.S1 (limOf (tCS rng)) = true := by
-  decide +kernel
-theorem okTCSFsA1 : edgeOk2 (σOf (fsA rng) wTCS.S1) (tCS rng) (fsA rng) 1 wTCS.S1 (limOf (tCS rng)) = true := by
-  decide +kernel
-theorem okTCATES0 : edgeOk2 (σOf (tES rng) wTCA.S0) (tCA rng) (tES rng) 1 wTCA.S0 (limOf (tCA rng)) = true := by
-  decide +kernel
-theorem okTCATEA0 : edgeOk2 (σOf (tEA rng) wTCA.S0) (tCA rng) (tEA rng) 1 wTCA.S0 (limOf (tCA rng)) = true := by
-  decide +kernel
-theorem okTCATCS0 : edgeOk2 (σOf (tCS rng) wTCA.S0) (tCA rng) (tCS rng) 1 wTCA.S0 (limOf (tCA rng)) = true := by
-  decide +kernel
-theorem okTCATCA0 : edgeOk2 (σOf (tCA rng) wTCA.S0) (tCA rng) (tCA rng) 1 wTCA.S0 (limOf (tCA rng)) = true := by
-  decide +kernel
-theorem okTCAFs01 : edgeOk2 (σOf (fs0 rng) wTCA.S1) (tCA rng) (fs0 rng) 1 wTCA.S1 (limOf (tCA rng)) = true := by
-  decide +kernel
-theorem okTCAFsA1 : edgeOk2 (σOf (fsA rng) wTCA.S1) (tCA rng) (fsA rng) 1 wTCA.S1 (limOf (tCA rng)) = true := by
-  decide +kernel
 theorem okFs0Rq1 :
     callOk2 (σOf (rq rng) wFs0.S1 []) [] [] (fs0 rng) (rq rng) 1 wFs0.S1 (limOf (fs0 rng)) [] [] = true := by
   decide +kernel
@@ -279,86 +186,6 @@ theorem okFsARq1 :
 theorem okRqLp0 : edgeOk2 (σOf (lp rng) wRq.S0) (rq rng) (lp rng) 1 wRq.S0 (limOf (rq rng)) = true := by
   decide +kernel
 theorem okRqSs0 : edgeOk2 (σOf (ss rng) wRq.S0) (rq rng) (ss rng) 1 wRq.S0 (limOf (rq rng)) = true := by
-  decide +kernel
-theorem okE1SE2S0 : edgeOk2 (σOf (e2S rng) wE1S.S0) (e1S rng) (e2S rng) 1 wE1S.S0 (limOf (e1S rng)) = true := by
-  decide +kernel
-theorem okE1SE2A0 : edgeOk2 (σOf (e2A rng) wE1S.S0) (e1S rng) (e2A rng) 1 wE1S.S0 (limOf (e1S rng)) = true := by
-  decide +kernel
-theorem okE1AE2S0 : edgeOk2 (σOf (e2S rng) wE1A.S0) (e1A rng) (e2S rng) 1 wE1A.S0 (limOf (e1A rng)) = true := by
-  decide +kernel
-theorem okE1AE2A0 : edgeOk2 (σOf (e2A rng) wE1A.S0) (e1A rng) (e2A rng) 1 wE1A.S0 (limOf (e1A rng)) = true := by
-  decide +kernel
-theorem okE2SE1S0 : edgeOk2 (σOf (e1S rng) wE2S.S0) (e2S rng) (e1S rng) 1 wE2S.S0 (limOf (e2S rng)) = true := by
-  decide +kernel
-theorem okE2SE1A0 : edgeOk2 (σOf (e1A rng) wE2S.S0) (e2S rng) (e1A rng) 1 wE2S.S0 (limOf (e2S rng)) = true := by
-  decide +kernel
-theorem okE2SUES1 : edgeOk2 (σOf (uES rng) wE2S.S1) (e2S rng) (uES rng) 1 wE2S.S1 (limOf (e2S rng)) = true := by
-  decide +kernel
-theorem okE2SUEA1 : edgeOk2 (σOf (uEA rng) wE2S.S1) (e2S rng) (uEA rng) 1 wE2S.S1 (limOf (e2S rng)) = true := by
-  decide +kernel
-theorem okE2SUCS1 : edgeOk2 (σOf (uCS rng) wE2S.S1) (e2S rng) (uCS rng) 1 wE2S.S1 (limOf (e2S rng)) = true := by
-  decide +kernel
-theorem okE2SUCA1 : edgeOk2 (σOf (uCA rng) wE2S.S1) (e2S rng) (uCA rng) 1 wE2S.S1 (limOf (e2S rng)) = true := by
-  decide +kernel
-theorem okE2AE1S0 : edgeOk2 (σOf (e1S rng) wE2A.S0) (e2A rng) (e1S rng) 1 wE2A.S0 (limOf (e2A rng)) = true := by
-  decide +kernel
-theorem okE2AE1A0 : edgeOk2 (σOf (e1A rng) wE2A.S0) (e2A rng) (e1A rng) 1 wE2A.S0 (limOf (e2A rng)) = true := by
-  decide +kernel
-theorem okE2AUES1 : edgeOk2 (σOf (uES rng) wE2A.S1) (e2A rng) (uES rng) 1 wE2A.S1 (limOf (e2A rng)) = true := by
-  decide +kernel
-theorem okE2AUEA1 : edgeOk2 (σOf (uEA rng) wE2A.S1) (e2A rng) (uEA rng) 1 wE2A.S1 (limOf (e2A rng)) = true := by
-  decide +kernel
-theorem okE2AUCS1 : edgeOk2 (σOf (uCS rng) wE2A.S1) (e2A rng) (uCS rng) 1 wE2A.S1 (limOf (e2A rng)) = true := by
-  decide +kernel
-theorem okE2AUCA1 : edgeOk2 (σOf (uCA rng) wE2A.S1) (e2A rng) (uCA rng) 1 wE2A.S1 (limOf (e2A rng)) = true := by
-  decide +kernel
-theorem okUESUES0 : edgeOk2 (σOf (uES rng) wUES.S0) (uES rng) (uES rng) 1 wUES.S0 (limOf (uES rng)) = true := by
-  decide +kernel
-theorem okUESUEA0 : edgeOk2 (σOf (uEA rng) wUES.S0) (uES rng) (uEA rng) 1 wUES.S0 (limOf (uES rng)) = true := by
-  decide +kernel
-theorem okUESUCS0 : edgeOk2 (σOf (uCS rng) wUES.S0) (uES rng) (uCS rng) 1 wUES.S0 (limOf (uES rng)) = true := by
-  decide +kernel
-theorem okUESUCA0 : edgeOk2 (σOf (uCA rng) wUES.S0) (uES rng) (uCA rng) 1 wUES.S0 (limOf (uES rng)) = true := by
-  decide +kernel
-theorem okUESFe01 : edgeOk2 (σOf (fe0 rng) wUES.S1) (uES rng) (fe0 rng) 1 wUES.S1 (limOf (uES rng)) = true := by
-  decide +kernel
-theorem okUESFeA1 : edgeOk2 (σOf (feA rng) wUES.S1) (uES rng) (feA rng) 1 wUES.S1 (limOf (uES rng)) = true := by
-  decide +kernel
-theorem okUEAUES0 : edgeOk2 (σOf (uES rng) wUEA.S0) (uEA rng) (uES rng) 1 wUEA.S0 (limOf (uEA rng)) = true := by
-  decide +kernel
-theorem okUEAUEA0 : edgeOk2 (σOf (uEA rng) wUEA.S0) (uEA rng) (uEA rng) 1 wUEA.S0 (limOf (uEA rng)) = true := by
-  decide +kernel
-theorem okUEAUCS0 : edgeOk2 (σOf (uCS rng) wUEA.S0) (uEA rng) (uCS rng) 1 wUEA.S0 (limOf (uEA rng)) = true := by
-  decide +kernel
-theorem okUEAUCA0 : edgeOk2 (σOf (uCA rng) wUEA.S0) (uEA rng) (uCA rng) 1 wUEA.S0 (limOf (uEA rng)) = true := by
-  decide +kernel
-theorem okUEAFe01 : edgeOk2 (σOf (fe0 rng) wUEA.S1) (uEA rng) (fe0 rng) 1 wUEA.S1 (limOf (uEA rng)) = true := by
-  decide +kernel
-theorem okUEAFeA1 : edgeOk2 (σOf (feA rng) wUEA.S1) (uEA rng) (feA rng) 1 wUEA.S1 (limOf (uEA rng)) = true := by
-  decide +kernel
-theorem okUCSUES0 : edgeOk2 (σOf (uES rng) wUCS.S0) (uCS rng) (uES rng) 1 wUCS.S0 (limOf (uCS rng)) = true := by
-  decide +kernel
-theorem okUCSUEA0 : edgeOk2 (σOf (uEA rng) wUCS.S0) (uCS rng) (uEA rng) 1 wUCS.S0 (limOf (uCS rng)) = true := by
-  decide +kernel
-theorem okUCSUCS0 : edgeOk2 (σOf (uCS rng) wUCS.S0) (uCS rng) (uCS rng) 1 wUCS.S0 (limOf (uCS rng)) = true := by
-  decide +kernel
-theorem okUCSUCA0 : edgeOk2 (σOf (uCA rng) wUCS.S0) (uCS rng) (uCA rng) 1 wUCS.S0 (limOf (uCS rng)) = true := by
-  decide +kernel
-theorem okUCSFe01 : edgeOk2 (σOf (fe0 rng) wUCS.S1) (uCS rng) (fe0 rng) 1 wUCS.S1 (limOf (uCS rng)) = true := by
-  decide +kernel
-theorem okUCSFeA1 : edgeOk2 (σOf (feA rng) wUCS.S1) (uCS rng) (feA rng) 1 wUCS.S1 (limOf (uCS rng)) = true := by
-  decide +kernel
-theorem okUCAUES0 : edgeOk2 (σOf (uES rng) wUCA.S0) (uCA rng) (uES rng) 1 wUCA.S0 (limOf (uCA rng)) = true := by
-  decide +kernel
-theorem okUCAUEA0 : edgeOk2 (σOf (uEA rng) wUCA.S0) (uCA rng) (uEA rng) 1 wUCA.S0 (limOf (uCA rng)) = true := by
-  decide +kernel
-theorem okUCAUCS0 : edgeOk2 (σOf (uCS rng) wUCA.S0) (uCA rng) (uCS rng) 1 wUCA.S0 (limOf (uCA rng)) = true := by
-  decide +kernel
-theorem okUCAUCA0 : edgeOk2 (σOf (uCA rng) wUCA.S0) (uCA rng) (uCA rng) 1 wUCA.S0 (limOf (uCA rng)) = true := by
-  decide +kernel
-theorem okUCAFe01 : edgeOk2 (σOf (fe0 rng) wUCA.S1) (uCA rng) (fe0 rng) 1 wUCA.S1 (limOf (uCA rng)) = true := by
-  decide +kernel
-theorem okUCAFeA1 : edgeOk2 (σOf (feA rng) wUCA.S1) (uCA rng) (feA rng) 1 wUCA.S1 (limOf (uCA rng)) = true := by
   decide +kernel
 theorem okFe0Ss0 : edgeOk2 (σOf (ss rng) wFe0.S0) (fe0 rng) (ss rng) 1 wFe0.S0 (limOf (fe0 rng)) = true := by
   decide +kernel
@@ -386,6 +213,31 @@ def C : Code rng where
   wM3 := ⟨_, wM3, by decide +kernel⟩
   wAn := ⟨_, wAn, by decide +kernel⟩
   wAnB := ⟨_, wAnB, by decide +kernel⟩
+  cntOk := cntOk
+  pw2 := false
+  hcnt := hcnt
+  wPc := by
+    intro eq r o h
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases eq
+    exacts [⟨_, wPl0, by decide +kernel⟩, ⟨_, wPe0, by decide +kernel⟩, ⟨_, wPl1, by decide +kernel⟩,
+      ⟨_, wPe1, by decide +kernel⟩, ⟨_, wPlA, by decide +kernel⟩, ⟨_, wPeA, by decide +kernel⟩]
+  wT1 := by
+    intro eq same
+    cases eq <;> cases same
+    exacts [⟨_, wM1A, by decide +kernel⟩, ⟨_, wM1S, by decide +kernel⟩, ⟨_, wE1A, by decide +kernel⟩,
+      ⟨_, wE1S, by decide +kernel⟩]
+  wT2 := by
+    intro eq same
+    cases eq <;> cases same
+    exacts [⟨_, wM2A, by decide +kernel⟩, ⟨_, wM2S, by decide +kernel⟩, ⟨_, wE2A, by decide +kernel⟩,
+      ⟨_, wE2S, by decide +kernel⟩]
+  wTT := by
+    intro eq copy same
+    cases eq <;> cases copy <;> cases same
+    exacts [⟨_, wTEA, by decide +kernel⟩, ⟨_, wTES, by decide +kernel⟩, ⟨_, wTCA, by decide +kernel⟩,
+      ⟨_, wTCS, by decide +kernel⟩, ⟨_, wUEA, by decide +kernel⟩, ⟨_, wUES, by decide +kernel⟩,
+      ⟨_, wUCA, by decide +kernel⟩, ⟨_, wUCS, by decide +kernel⟩]
 
 end
 

@@ -133,6 +133,145 @@ def anOk (A : Cut2) (anC : SBool) (lf : Leaf) : Bool :=
         (i == s.iPl && condB anC false lf && edgeK A (pl0 s) lf && edgeK A (pl1 s) lf && edgeK A (plA s) lf)
   | _ => false
 
+/-! ## The partition's leaves -/
+
+/-- Word `j` of a turn's element: the slice's next after the gap (region 1 from `16`), or the copy (ghost `45 + j`). -/
+def xW (copy : Bool) (j : Nat) : Sym := if copy then .var (45 + j) else .load 1 (16 + 8 * j) 8
+
+/-- A turn's writes: the gap (region 1 from `0`) takes the element at the count (region 2), which takes the turn's
+element; or, the count at the gap (`same`), the gap takes the turn's element. -/
+def turnW (same copy : Bool) (ws : List Write) : Bool :=
+  (List.range 16).all fun t =>
+    if same then findWrite 1 t ws == some (xW copy (t / 8), t % 8)
+    else findWrite 1 t ws == some (.load 2 (8 * (t / 8)) 8, t % 8) && findWrite 2 t ws == some (xW copy (t / 8), t % 8)
+
+/-- The ghosts `js` kept. -/
+def keeps (σ : List (Nat × Sym)) (js : List Nat) : Bool := js.all fun j => sv σ j == .var j
+
+/-- The next element after an unrolled turn's two: `32 + g44`. -/
+def nx32 : Sym := .bin .add .W64 (.lit 32) (.var 44)
+
+/-- The gap after an unrolled turn's two. -/
+def gap32 : Sym := .bin .add .W64 nx32 (.lit (2 ^ 64 - 16))
+
+/-- The next element after a tail turn. -/
+def nx16 : Sym := .bin .add .W64 (.var 44) (.lit 16)
+
+/-- The end, `v + 16 n`, from `16 n` (ghost 38). -/
+def endA : Sym := .bin .add .W64 (.var 20) (.var 38)
+
+/-- A tail turn's element: the next, or the copy at the end. -/
+def x37 (nx e : Sym) : Sym := .ite (.cmp .eq .W64 nx e) (.ptr 0 s.copyO) nx
+
+/-- The unrolled loop's test, `32 + g44 < g32`. -/
+def unrC : SBool := .cmp .ult .W64 nx32 (.var 32)
+
+/-- The tail loop's test, `g44 ≠ g39`. -/
+def tlC : SBool := .not (.cmp .eq .W64 (.var 44) (.var 39))
+
+/-- **A turn's edge** from `A` into `B`: its check; `v`, `n`, the limit, the ancestor pivot, the pivot's offset, its
+words and the copy's kept; the turn's writes; the count after it (`B`'s count `kB` under the edge's ghosts) `A`'s
+count `kA` plus the turn element's bit, by `cntOk`. -/
+def tEdge (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (A B : Cut2) (eq same copy : Bool) (kA kB : Sym)
+    (lf : Leaf) : Bool :=
+  edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) && keeps (σOf B lf.S) [20, 21, 22, 23, 24, 33, 34, 45, 46] &&
+    turnW same copy lf.S.mem && cntOk eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB)
+
+/-- The unrolled loop's first turn's cut, `m1` or `e1`. -/
+def t1 (eq same : Bool) : Cut2 := if eq then e1 s same else m1 s same
+
+/-- Its second's, `m2` or `e2`. -/
+def t2 (eq same : Bool) : Cut2 := if eq then e2 s same else m2 s same
+
+/-- The tail loop's cut, `t` or `u`, on an element or the copy. -/
+def tt (eq copy same : Bool) : Cut2 :=
+  if eq then (if copy then tailC s s.iU s.uR (pushW s ++ copyW s) same else tailE s s.iU s.uR (pushW s ++ copyW s) same)
+  else if copy then tailC s s.iT s.tR (pushW s ++ s.ltW ++ copyW s) same
+  else tailE s s.iT s.tR (pushW s ++ s.ltW ++ copyW s) same
+
+/-- The count at the second turn's cut. -/
+def k2Of (eq : Bool) : Sym := if eq then s.k2e else s.k2
+
+/-- The cut after the partition, `fs` or `fe`. -/
+def fnC (eq zero : Bool) : Cut2 :=
+  if eq then fin s s.iFe s.feR (pushW s) zero else fin s s.iFs s.fsR (pushW s ++ s.ltW) zero s.iRq
+
+/-- A leaf of the first turn's cut (`same`): to the second turn's, the gap the element. -/
+def t1Ok (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (eq same : Bool) (lf : Leaf) : Bool :=
+  lf.stop == .at (t2 s eq true).i &&
+    [true, false].all fun same' =>
+      tEdge cntOk (t1 s eq same) (t2 s eq same') eq same false (.var 30) (k2Of s eq) lf &&
+        sv (σOf (t2 s eq same') lf.S) 31 == .var 44 && sv (σOf (t2 s eq same') lf.S) 44 == .var 44 &&
+        keeps (σOf (t2 s eq same') lf.S) [32, 38]
+
+/-- A leaf of the second turn's cut: to the first's (`32 + g44 < g32`) or the tail loop's. -/
+def t2Ok (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (eq same : Bool) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at i =>
+    (i == (t1 s eq true).i && condB unrC true lf &&
+      [true, false].all fun same' =>
+        tEdge cntOk (t2 s eq same) (t1 s eq same') eq same false (k2Of s eq) (.var 30) lf &&
+          sv (σOf (t1 s eq same') lf.S) 31 == gap32 && sv (σOf (t1 s eq same') lf.S) 44 == nx32 &&
+          keeps (σOf (t1 s eq same') lf.S) [32, 38]) ||
+    (i == (tt s eq false true).i && condB unrC false lf &&
+      [true, false].all fun copy' => [true, false].all fun same' =>
+        tEdge cntOk (t2 s eq same) (tt s eq copy' same') eq same false (k2Of s eq) (.var 30) lf &&
+          sv (σOf (tt s eq copy' same') lf.S) 31 == gap32 && sv (σOf (tt s eq copy' same') lf.S) 44 == nx32 &&
+          sv (σOf (tt s eq copy' same') lf.S) 37 == x37 s nx32 endA && sv (σOf (tt s eq copy' same') lf.S) 39 == endA)
+  | _ => false
+
+/-- A leaf of the tail loop's cut: to itself (`g44 ≠ g39`) or the partition's end. -/
+def ttOk (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (eq copy same : Bool) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at i =>
+    (i == (tt s eq false true).i && condB tlC true lf &&
+      [true, false].all fun copy' => [true, false].all fun same' =>
+        tEdge cntOk (tt s eq copy same) (tt s eq copy' same') eq same copy (.var 30) (.var 30) lf &&
+          sv (σOf (tt s eq copy' same') lf.S) 31 == .var 44 && sv (σOf (tt s eq copy' same') lf.S) 44 == nx16 &&
+          sv (σOf (tt s eq copy' same') lf.S) 37 == x37 s nx16 (.var 39) && keeps (σOf (tt s eq copy' same') lf.S) [39]) ||
+    (i == (fnC s eq true).i && condB tlC false lf &&
+      [true, false].all fun zero => tEdge cntOk (tt s eq copy same) (fnC s eq zero) eq same copy (.var 30) (.var 30) lf)
+  | .stuck _ => condB tlC false lf && lf.conds.any fun c => match c with
+      | (.cmp .ult .W64 y (.var 21), false) => cntOk eq (.var 30) (xW copy 0) (xW copy 1) y
+      | _ => false
+  | _ => false
+
+/-- The partition's start: `v + 32 < v + 16 n - 16`, the unrolled loop runs. -/
+def plC : SBool :=
+  .cmp .ult .W64 (.bin .add .W64 (.var 20) (.lit 32))
+    (.bin .add .W64 (.lit (2 ^ 64 - 16)) (.bin .add .W64 (.var 20) (.bin .shl .W64 (.var 21) (.lit 4))))
+
+/-- The pivot's swap to `v[0]` (region 1), from region `r` at `o`. -/
+def plW (r o : Nat) (ws : List Write) : Bool :=
+  (List.range 16).all fun t =>
+    findWrite 1 t ws == some (.load r (o + 8 * (t / 8)) 8, t % 8) &&
+      (r == 1 && o == 0 || findWrite r (o + t) ws == some (.load 1 (8 * (t / 8)) 8, t % 8))
+
+/-- The partition's start (`eq`: the equal partition's) with the pivot at `o` in region `r`. -/
+def pcOf (eq : Bool) (r : Nat) (o : Int) : Cut2 := pc s (if eq then s.iPe else s.iPl) r o
+
+/-- A leaf of a partition's start: the pivot to `v[0]`, `v[1]` to the copy, to the first turn's cut, the gap and the
+count at `v[1]` (`v + 16`); its other way, fewer than `3` elements, does not happen. -/
+def plOk (pw2 eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Bool :=
+  condB plC false lf ||
+    (lf.stop == .at (t1 s eq true).i && condB plC true lf &&
+      edgeOk2 (σOf (t1 s eq true) lf.S) (pcOf s eq r o) (t1 s eq true) 1 lf.S (limOf (pcOf s eq r o)) &&
+      keeps (σOf (t1 s eq true) lf.S) [20, 21, 23, 24] && keep22 (sv (σOf (t1 s eq true) lf.S) 22) &&
+      sv (σOf (t1 s eq true) lf.S) 30 == .lit 0 &&
+      sv (σOf (t1 s eq true) lf.S) 31 == .bin .add .W64 (.bin .add .W64 (.var 20) (.lit 32)) (.lit (2 ^ 64 - 16)) &&
+      sv (σOf (t1 s eq true) lf.S) 44 == .bin .add .W64 (.var 20) (.lit 32) &&
+      sv (σOf (t1 s eq true) lf.S) 32 ==
+        .bin .add .W64 (.lit (2 ^ 64 - 16)) (.bin .add .W64 (.var 20) (.bin .shl .W64 (.var 21) (.lit 4))) &&
+      sv (σOf (t1 s eq true) lf.S) 38 == .bin .shl .W64 (.var 21) (.lit 4) &&
+      sv (σOf (t1 s eq true) lf.S) 33 == .load r o.toNat 8 &&
+      (!pw2 || sv (σOf (t1 s eq true) lf.S) 34 == .load r (o.toNat + 8) 8) &&
+      sv (σOf (t1 s eq true) lf.S) 45 == .load 1 (if o == 16 then 0 else 16) 8 &&
+      sv (σOf (t1 s eq true) lf.S) 46 == .load 1 (if o == 16 then 8 else 24) 8 && plW r o.toNat lf.S.mem)
+
+/-- The pivot's words, ghosts `33` and (`pw2`) `34`. -/
+def PivW (pw2 : Bool) (g : Nat → BitVec 64) (p : Nat × Nat) : Prop :=
+  g 33 = BitVec.ofNat 64 p.1 ∧ (pw2 = true → g 34 = BitVec.ofNat 64 p.2)
+
 /-- **A monomorph of the 16-byte quicksort** of shape `s`: its code, jump table and labels; its order on pairs of
 `usize`s, as the ancestor test computes it; and its walks with their checks. -/
 structure Code (s : Shape) where
@@ -164,6 +303,25 @@ structure Code (s : Shape) where
   /-- The ancestor test. -/
   wAn : ∃ lv, run code jt (cuts s) (an s).i (an s).S = some lv ∧ lv.all (anOk s (an s) anC) = true
   wAnB : ∃ lv, run code jt (cuts s) (anB s).i (anB s).S = some lv ∧ lv.all (anOk s (anB s) anC) = true
+  /-- The count after a turn: `cntOk eq k x0 x1 k'` says `k'` is `k` plus the bit of the turn's element `x` (words
+  `x0`, `x1`) against the pivot (`PivW`): `is_less(x, p)`, or `!is_less(p, x)` in the equal partition (`eq`). -/
+  cntOk : Bool → Sym → Sym → Sym → Sym → Bool
+  /-- The order reads the pivot's second word. -/
+  pw2 : Bool
+  hcnt : ∀ [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat), cntOk eq k x0 x1 k' = true →
+    PivW pw2 E.vars p → x0.eval E = BitVec.ofNat 64 x.1 → x1.eval E = BitVec.ofNat 64 x.2 → x.1 < 2 ^ 64 →
+    x.2 < 2 ^ 64 → p.1 < 2 ^ 64 → p.2 < 2 ^ 64 → (k'.eval E = k.eval E + 1 ∧ (if eq then Le x p else ¬Le p x)) ∨
+      (k'.eval E = k.eval E ∧ ¬(if eq then Le x p else ¬Le p x))
+  /-- The partitions' starts. -/
+  wPc : ∀ eq r o, (r, o) ∈ [((1 : Nat), (0 : Int)), (1, 16), (2, 0)] → ∃ lv,
+    run code jt (cuts s) (pcOf s eq r o).i (pcOf s eq r o).S = some lv ∧ lv.all (plOk s pw2 eq r o) = true
+  /-- The partition's turns. -/
+  wT1 : ∀ eq same, ∃ lv, run code jt (cuts s) (t1 s eq same).i (t1 s eq same).S = some lv ∧
+    lv.all (t1Ok s cntOk eq same) = true
+  wT2 : ∀ eq same, ∃ lv, run code jt (cuts s) (t2 s eq same).i (t2 s eq same).S = some lv ∧
+    lv.all (t2Ok s cntOk eq same) = true
+  wTT : ∀ eq copy same, ∃ lv, run code jt (cuts s) (tt s eq copy same).i (tt s eq copy same).S = some lv ∧
+    lv.all (ttOk s cntOk eq copy same) = true
 
 end
 
