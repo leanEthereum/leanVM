@@ -196,23 +196,22 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
 /// `num_interleaved` lanes, one Merkle leaf of `num_interleaved * 24` bytes.
 ///
 /// A codeword kept before its deep layers has them finished on the rows a query opens.
-pub(crate) struct LigeroWitness<const N: usize, H> {
+pub(crate) struct LigeroWitness<const N: usize> {
     ntt: AdditiveNttF64,
     codeword: Codeword,
     pub tree: merkle::CutTree<N>,
-    hash: PhantomData<fn() -> H>,
     pub block_len: usize,
     pub num_interleaved: usize,
 }
 
-impl<const N: usize, H: TreeHash<N>> LigeroWitness<N, H> {
+impl<const N: usize> LigeroWitness<N> {
     /// The rows at the sorted `positions`, back to back, each as the K words its Merkle leaf is hashed from.
     fn opened_words(&self, positions: &[usize]) -> Vec<F64> {
         self.ntt.rows(&self.codeword, &[], positions)
     }
 
     /// The rows at `queries`, in order and back to back, and their opening.
-    fn open(&self, queries: &[usize]) -> (Vec<F192>, Vec<u8>) {
+    fn open<H: TreeHash<N>>(&self, queries: &[usize]) -> (Vec<F192>, Vec<u8>) {
         let group = self.tree.group_positions(queries);
         let group_rows = self.opened_words(&group);
         let row_words = 3 * self.num_interleaved;
@@ -244,7 +243,7 @@ pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
     log_msg_cols: usize,
     log_num_interleaved: usize,
     log_inv_rate: usize,
-) -> LigeroWitness<N, H> {
+) -> LigeroWitness<N> {
     let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
     let msg_cols = 1usize << log_msg_cols;
     let num_interleaved = 1usize << log_num_interleaved;
@@ -272,7 +271,6 @@ pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
         ntt,
         codeword,
         tree,
-        hash: PhantomData,
         block_len,
         num_interleaved,
     }
@@ -727,7 +725,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     }
     let (mut p, mut w, mut stack) = lanes.finish(keep_stack);
     let mut prover_data = Some(prover_data);
-    let mut wtns_prev: Option<LigeroWitness<N, H>> = None;
+    let mut wtns_prev: Option<LigeroWitness<N>> = None;
 
     for level in 0..=r {
         if level > 0 {
@@ -751,7 +749,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
             ps.grind(QUERY_GRINDING_BITS)?;
             let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
             let wtns = wtns_prev.as_ref().expect("the final level is not level 0");
-            let (rows, opening) = wtns.open(&queries);
+            let (rows, opening) = wtns.open::<H>(&queries);
             ps.add_merkle_opening(opening);
             if cfg!(test) {
                 for (row, &q) in rows.chunks_exact(wtns.num_interleaved).zip(&queries) {
@@ -770,8 +768,8 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         let k_next = config.folds[level + 1];
         assert!(mu >= k_next);
         let span = tracing::info_span!("Commit", level = level + 1).entered();
-        let wtns_next: LigeroWitness<N, H> =
-            ligero_commit_ext(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
+        let wtns_next: LigeroWitness<N> =
+            ligero_commit_ext::<N, H>(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
         drop(span);
         H::add_root(ps, &wtns_next.root());
 
@@ -817,7 +815,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
                 rows
             }
             None => {
-                let (rows, opening) = wtns_prev.as_ref().expect("a committed level").open(&queries);
+                let (rows, opening) = wtns_prev.as_ref().expect("a committed level").open::<H>(&queries);
                 ps.add_merkle_opening(opening);
                 rows
             }
@@ -1009,11 +1007,11 @@ pub(crate) mod tests {
         let mut rng = StdRng::seed_from_u64(0xC0DE);
         for (k, mu, log_inv_rate) in [(1usize, 4usize, 1usize), (2, 6, 2), (4, 8, 1), (4, 10, 3)] {
             let f: Vec<F192> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
-            let wtns: LigeroWitness<OUT_LEN, Keccak256> = ligero_commit_ext(&f, mu, k, log_inv_rate);
+            let wtns = ligero_commit_ext::<OUT_LEN, Keccak256>(&f, mu, k, log_inv_rate);
             let rs: Vec<F192> = (0..k).map(|_| rng.random()).collect();
             let p = rs.iter().fold(f, |p, &r| fold_ref(&p, r));
             let queries: Vec<usize> = (0..20).map(|_| rng.random_range(0..wtns.block_len)).collect();
-            let (rows, _) = wtns.open(&queries);
+            let (rows, _) = wtns.open::<Keccak256>(&queries);
             for (row, &q) in rows.chunks_exact(1 << k).zip(&queries) {
                 let at = novel_eval(&p, F64(q as u64));
                 assert_eq!(fold_row(row.iter().copied(), &rs), at, "k {k}, mu {mu}, position {q}");
