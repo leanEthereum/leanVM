@@ -36,8 +36,8 @@ hold the `RefCell`'s borrow flag `0` (no pass holds it between calls), its `Vec<
 `8`, buffer at `16` and length at `24`, at most the capacity, and the thread-local's state byte at
 `32`: `0` (alive) or `1` (initial, as `.tdata` holds it: the first use registers the thread's
 destructor, `CxaThreadAtexitSpec`, and sets it to `0`; the destroyed state `2` panics). The buffer
-is 64-byte aligned, does not wrap around and is data memory; with capacity `0` it is the dangling
-`0x40` and holds nothing. The cell's 40 bytes, its padding after the state byte included, are data
+is 64-byte aligned, does not wrap around and is data memory; with capacity `0` it holds nothing, and
+its address is not stated (Rust's dangling `0x40`, which `scratchEmpty` holds, is not asked). The cell's 40 bytes, its padding after the state byte included, are data
 memory and do not wrap around (the thread's block of thread-local storage holds them whole). -/
 def ScratchAt (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
   WordAt d cell 8 0 ∧ WordAt d (cell + 8#64) 8 line.2 ∧ WordAt d (cell + 16#64) 8 line.1.toNat ∧

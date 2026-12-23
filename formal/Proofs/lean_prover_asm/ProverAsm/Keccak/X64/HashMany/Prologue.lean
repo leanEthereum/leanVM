@@ -267,7 +267,7 @@ theorem entry_buf (htab : TablesAt m0 (hashManyStack S) hashManyTables)
   rw [entryC_rs] at hq
   have tab : ∀ (l : Label) (bs : List UInt8), (l, bs) ∈ hashManyTables →
       BufAt m0 (hashManyStack S) (Kraken.Labels.label! l).toBitVec bs.length :=
-    fun l bs hm => (htab _ hm).2.1
+    fun l bs hm => (htab _ hm).2
   match r, hq with
   | 1, hq =>
     cases hq
@@ -410,7 +410,7 @@ theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
           (Kraken.Labels.label! labsE[j].1).toBitVec := fun j hj =>
       entry_label_base (rest := [(2, 200)]) (lw := lwE) (ret := 0) (ro := roE) hj
     have tb : ∀ (l : Label) (bs : List UInt8), (l, bs) ∈ hashManyTables →
-        BytesAt m0.dmem (Kraken.Labels.label! l).toBitVec bs := fun l bs hm => (htab _ hm).1
+        BytesAt m0.dmem (Kraken.Labels.label! l).toBitVec bs := fun l bs hm => (htab _ hm).1.1
     intro w hw
     simp only [lwE, List.mem_append, List.mem_singleton] at hw
     rcases hw with (((((h | h) | h) | h) | h) | h) | rfl
@@ -528,12 +528,12 @@ theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
     · refine align_of (b := gOf σf (entryC.envAt k (entryG m0 48 labsE) m0) 19) (n := 32)
         (by show (frameC.regions _)[3]? = _; rw [Cut.regions_get, frameC_rs]; rfl) ?_
       rw [hgv 19 (by decide), show (19 : Nat) = 18 + 1 from rfl, entryG_lab (by decide)]
-      have := (htab (".LCPI203_0", rot8Shuffle) (by simp [hashManyTables])).2.2
+      have := (htab (".LCPI203_0", rot8Shuffle) (by simp [hashManyTables])).1.2
       rwa [show tableAlign ".LCPI203_0" = 32 by decide] at this
     · refine align_of (b := gOf σf (entryC.envAt k (entryG m0 48 labsE) m0) 20) (n := 32)
         (by show (frameC.regions _)[4]? = _; rw [Cut.regions_get, frameC_rs]; rfl) ?_
       rw [hgv 20 (by decide), show (20 : Nat) = 18 + 2 from rfl, entryG_lab (by decide)]
-      have := (htab (".LCPI203_1", rot56Shuffle) (by simp [hashManyTables])).2.2
+      have := (htab (".LCPI203_1", rot56Shuffle) (by simp [hashManyTables])).1.2
       rwa [show tableAlign ".LCPI203_1" = 32 by decide] at this
   · rintro a (⟨q, hq, b, sz, hb, h1, h2⟩ | h)
     · have hq' : q = (0, 0, 48) := by simpa [entryC, Cut2.entry, Cut.entry] using hq

@@ -565,15 +565,19 @@ theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List 
     · exact .inr hq
     · obtain rfl : j = 0 := by omega
       exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  have hlt : ∀ q, DispatchShared 0x4000 0x5000 1 0x6000 dmE q → q.toNat < 0x6500 := by
-    rintro q (hq | hq)
+  have hpanic : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
+  have hlt : ∀ q, DispatchReads 0x4000 0x5000 1 0x6000 dmE q → q.toNat < 0x6500 := by
+    rintro q (hq | hq | hq | hq | hq)
     · rcases hpool q hq with hq | hq <;> simp only [InRange] at hq <;> bv_omega
-    · rw [DispatchStatics, addrE_topology, addrE_pool] at hq
-      rcases hq with hq | hq | hq <;> simp only [InRange] at hq <;> bv_omega
-  refine ⟨fun q hq hs => ?_, fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩⟩
-  · rw [DispatchStatics, addrE_topology, addrE_pool] at hs
-    rcases hpool q hq with hq | hq <;> rcases hs with hs | hs | hs <;> simp only [InRange] at hq hs <;>
+    all_goals
+      simp only [addrE_topology, addrE_pool, hpanic, InRange, topoBytes, poolStaticBytes] at hq
       bv_omega
+  refine ⟨fun q hq hs => ?_, by rw [addrE_topology]; unfold NoWrap topoBytes; decide,
+    by rw [addrE_pool]; unfold NoWrap poolStaticBytes; decide,
+    fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩⟩
+  · simp only [addrE_topology, addrE_pool, hpanic] at hs
+    rcases hpool q hq with hq | hq <;> rcases hs with hs | hs | hs | hs <;>
+      simp only [InRange, topoBytes, poolStaticBytes] at hq hs <;> bv_omega
   · have := hlt q hq
     unfold scratchRet InRange at h
     rw [BitVec.toNat_sub] at h

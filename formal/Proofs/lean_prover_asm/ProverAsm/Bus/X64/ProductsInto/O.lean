@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.ProductsInto.Facts
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -31,7 +30,7 @@ sym_walk wO := run code (jumpTable code) cuts o.i o.S
 (region 5). -/
 theorem wO_tr : (List.range 1536).all (fun q => decide
     (findWrite 3 (448 + q) wO.S0.mem = some (.load 5 (tOff (q / 8)) 8, q % 8))) = true := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S Sm : Nat} {cur : List E} {m0 : MachineData}

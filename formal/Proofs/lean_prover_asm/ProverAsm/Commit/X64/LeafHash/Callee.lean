@@ -65,8 +65,8 @@ theorem Pre.tablesAt_callee (hp : Pre c) {d : MachineData} (hk : Kept c.m0.dmem 
     (hsame : ∀ p, ¬c.frame p → ¬c.Out p → d.dmem.get? p = c.m0.dmem.get? p)
     (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) : TablesAt d (hashManyStack c.S) hashManyTables := by
   intro t ht
-  obtain ⟨hb, hbuf, hal⟩ := hp.tables t ht
-  refine ⟨fun i hi => ?_, hp.bufAt_callee hk hrsp hbuf, hal⟩
+  obtain ⟨⟨hb, hal⟩, hbuf⟩ := hp.tables t ht
+  refine ⟨⟨fun i hi => ?_, hal⟩, hp.bufAt_callee hk hrsp hbuf⟩
   rw [hsame _ (hp.not_frame hbuf hi) fun hO => ?_, hb i hi]
   obtain ⟨hn, hfs, hle, hlt, hst, hfb⟩ := hp.rsp
   rcases hO with hO | hO

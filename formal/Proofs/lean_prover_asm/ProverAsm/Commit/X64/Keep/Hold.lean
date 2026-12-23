@@ -228,7 +228,7 @@ theorem ksAt_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a 
     (ha : ∀ x, InRange a (8 * xs.length) x → d'.get? x = d.get? x) : KsAt d' a xs :=
   ⟨h.1, fun i hi => by
     have hi' : i < 8 * xs.length := by rwa [length_flatMap_toBytes] at hi
-    rw [ha _ (inRange_add a hi' (by have := h.1; unfold NoWrap at this; omega))]
+    rw [ha _ (inRange_add a hi')]
     exact h.2 i hi⟩
 
 omit [Kraken.Labels] in
@@ -238,7 +238,7 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
     NttAt d' p ev tb dim := by
   have hnw' : p.toNat + 48 ≤ 2 ^ 64 := hnw
   have hb : ∀ i < 48, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
-    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi (by omega)⟩
+    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi⟩
   have hp : ∀ o, o + 8 ≤ 48 → ∀ {v : Nat}, UsizeAt d (off p o) v → UsizeAt d' (off p o) v :=
     fun o ho v hv => ProverAsm.Bus.X64.UsizeAt.of_eq hv fun i hi => by
       simp only [off]; rw [addr_add]; exact hb _ (by omega)

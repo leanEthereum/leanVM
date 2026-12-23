@@ -122,7 +122,7 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     exact List.mem_cons_of_mem _ hr
   -- the pool's reads are off the stack, the return address, the arguments and the frame's slots
   have hrdOff := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hstk hready hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hready hsp hq
   have h320 : ¬ InRange (frameAt m0 320) 24 q ∧
       ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff) (psSize - proofOff) q := by
     have hps : proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff = frameAt m0 1200 := by
@@ -211,7 +211,7 @@ theorem midW_noScratch (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge
     {q : BitVec 64} (hq : MidW S m0 q) : ¬ InRegions (sc.regions T) q := by
   have hF := h.2.2.1
   rcases hq with hq | ⟨r, hr, hin⟩
-  · exact hF.stackScratch h.2.2.2.1.1 hq
+  · exact hF.stackScratch hq
   · have hfr : Fragment.InFrag m0 proveOodLoc.frameBytes q := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl
@@ -255,7 +255,7 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · exact h0
   refine ⟨σ, lines, p, zcap, zp, hrt.frame hk hs fun q hq => ⟨hno q hq, fun l hl i hi he => hgot l hl i hi (he ▸ hq)⟩,
     hD.keep hk hs (fun q hq => ⟨hno q hq, fun hr => (hoff q hq).2.2.2.1
-      (hr.imp_left fun hp => hD.2.2.2.1 q hp)⟩) hgot,
+      (hr.imp_left fun hp => hp.imp_left fun hp => hD.2.2.2.1 q hp)⟩) hgot,
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep_fs hps hfs hk hs
       (fun q hq => ⟨(hoff q hq).2.2.2.2.2.1, fun ⟨b, hb, hin⟩ => by
         rw [mem_heap0_blocks buf hc63 p hb] at hin

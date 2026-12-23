@@ -72,7 +72,7 @@ theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ :
     (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d a) {q : BitVec 64}
     (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
   (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
-    have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hx
+    have hm := h.2.1.pool.2.2.2.2.2.2.2.2.2.1 _ hx
     rw [eq_add_off] at hm
     exact hP x hw hm (.inl (.inl (.inr (.inl hx))))) q).mp hq
 
@@ -87,7 +87,7 @@ theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : Bi
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2.1,
     h.2.2.2.2.1, PoolReady.of_agree h.2.2.2.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq)
-      (fun _ hb => hb) fun _ ho => .inl ho,
+      (fun _ hb => hb) (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), h.2.2.2.2.2.2.2⟩
 
 omit [Kraken.Labels] in
@@ -116,7 +116,8 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
   have hs := hpost.2.2.2.1
   refine ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2.1 b hb hn),
-    PoolReady.of_agree h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq) hkl hng,
+    PoolReady.of_agree_lines h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq)
+      (fun _ _ _ hb => hkl _ hb) (fun q _ ho => hng q ho) fun b hb hb0 q _ hin => hnew b hb hb0 q hin,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), fun b hb hb0 p hp => ?_⟩
   by_cases hbs : b ∈ σ.live
   · exact h.2.2.2.2.2.2.2 b hbs hb0 p hp
@@ -297,13 +298,47 @@ abbrev roK : List (BitVec 64 × Nat) :=
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
 
+/-- `CommitPre`'s regions but `IN_TASK`'s byte and the `tls_index`: the message, the result's fields and `roK`. -/
+abbrev rsK0 (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
+  (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
+    ProverAsm.Statement.tableRegions commitTables ++
+    ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+
+/-- `CommitPre`'s regions: `rsK0`, the dispatcher's `IN_TASK` byte and the `tls_index`. -/
+abbrev rsK (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
+  rsK0 m0 msg ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
+/-- `CommitPre`'s regions the inlined dispatches read: the dispatcher's `IN_TASK` byte and the `tls_index`. -/
+abbrev inK (sc : Scratches) : List (BitVec 64 × Nat) :=
+  [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
+theorem inK_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ inK sc) :
+    r ∈ rsK sc m0 msg := by
+  rcases List.mem_append.mp hr with hr | hr
+  · exact List.mem_append_left _ (List.mem_append_right _ hr)
+  · exact List.mem_append_right _ hr
+
+omit [Kraken.Labels] in
+/-- In a pairwise list `a ++ [x] ++ t`, a member of `a` and one of `[x] ++ t` are related. -/
+theorem pairwise_tail {α : Type} {R : α → α → Prop} {a t : List α} {x : α} (h : (a ++ [x] ++ t).Pairwise R)
+    {q r : α} (hq : q ∈ a) (hr : r ∈ [x] ++ t) : R q r := by
+  obtain ⟨hX, -, hXt⟩ := List.pairwise_append.mp h
+  rcases List.mem_append.mp hr with hr | hr
+  · exact (List.pairwise_append.mp hX).2.2 q hq r hr
+  · exact hXt q (List.mem_append_left _ hq) r hr
+
+theorem rsK0_sub (sc : Scratches) (m0 : MachineData) (msg : List K) : (rsK0 m0 msg).Sublist (rsK sc m0 msg) :=
+  (List.sublist_append_left _ _).trans (List.sublist_append_left _ _)
+
+theorem rsK0_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ rsK0 m0 msg) :
+    r ∈ rsK sc m0 msg :=
+  (rsK0_sub sc m0 msg).subset hr
+
 /-- `roK` is part of `CommitPre`'s regions. -/
-theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roK) :
-    r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-      ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
-  simp only [roK, List.mem_append] at hr ⊢
+theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roK) : r ∈ rsK0 m0 msg := by
+  simp only [rsK0, roK, List.mem_append] at hr ⊢
   tauto
 
 /-- `roK` is part of `CommitPre`'s read-only data (`RodataSafe`). -/
@@ -334,16 +369,15 @@ round constants hold no byte it may write of the frame. -/
 theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
-    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK)
+    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK ∨ r ∈ inK sc)
     {a : BitVec 64} (ha : InRange r.1 r.2 a) : ¬ SlotW m0 a := by
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
-  have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-      ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
-    rcases hr with rfl | hr
-    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
-    · exact roK_rs hr
+  have hrs : r ∈ rsK sc m0 msg := by
+    rcases hr with rfl | hr | hr
+    · exact rsK0_mem (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
+    · exact rsK0_mem (roK_rs hr)
+    · exact inK_mem hr
+  have hpw0 := hpw.sublist (rsK0_sub sc m0 msg)
   have hoff := (hreg r hrs).1
   rintro (hb | hin)
   · -- the callees' return slot is on the stack
@@ -362,17 +396,15 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
   rcases hq with hq | hq
   · exact hapF a ⟨q, hq, hqa⟩ ⟨r, hrs, ha⟩
   · -- a result's field, apart from `r`
-    have hq' : q ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-        ProverAsm.Statement.tableRegions commitTables ++
-        ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
+    have hq' : q ∈ rsK0 m0 msg :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hq)))
-    refine Fragment.not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
-    rcases hr with rfl | hr
+    refine Fragment.not_apart hoff.1 (hreg q (rsK0_mem hq')).1.1 ha hqa ?_
+    rcases hr with rfl | hr | hr
     · have hp2 := List.pairwise_cons.mp (List.pairwise_append.mp (List.pairwise_append.mp
-        (List.pairwise_append.mp hpw).1).1).1
+        (List.pairwise_append.mp hpw0).1).1).1
       exact hp2.1 q hq
-    · exact (pairwise_res hpw hq hr).symm
+    · exact (pairwise_res hpw0 hq hr).symm
+    · exact (pairwise_tail hpw hq' hr).symm
 
 /-! ## The bytes the pool reads -/
 
@@ -391,15 +423,8 @@ theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
 /-- **The bytes the pool ready for a dispatch reads are data memory.** -/
 theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d : DataMem}
     (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off d q) :
-    (d.get? q).isSome := by
-  obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
-  rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
-  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo) hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) hq
-  · exact mapped_at hw0.1 hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool).1 hq
-  · exact mapped_at (htls i hi).1.2.2.2.2.2.2.2.2.1 hq
+    (d.get? q).isSome :=
+  PoolReady.reads_mapped h hq
 
 /-- A byte of a frame slot the fragment writes is a frame byte. -/
 theorem slotW_frag {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -453,7 +478,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · rcases ho with ho | hu
     · rcases hq0 with hc | ⟨i, hi, hc⟩
       · exact (hF.reads hc).2.1 ho
-      · exact ((hPR.2.2.2 i hi).2.2.2 a hc).1 ho
+      · exact ((hPR.2.2.2.1 i hi).2.2.2 a hc).1 ho
     · have := poolReads_mapped hPR hq0
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this

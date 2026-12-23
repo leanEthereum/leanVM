@@ -134,7 +134,7 @@ theorem entry_buf (hpre : FirstNoncePre m0) {r : Nat} {b : BitVec 64} {n : Nat}
   · rw [entryG_5]
     exact hpre.2.2.2.1
   · rw [entryG_tab ht]
-    exact (hpre.2.2.1 t (List.mem_of_getElem? ht)).2.1
+    exact (hpre.2.2.1 t (List.mem_of_getElem? ht)).2
 
 /-- **The entry's environment is well formed**: each region mapped and not wrapping, the pushes
 apart from the template and the tables. -/
@@ -194,7 +194,7 @@ theorem entry_words {k : Nat} (hpre : FirstNoncePre m0) : ∀ w ∈ lw, ∀ i < 
     have hbase : (entry.envAt k (entryG m0 24 labs) m0).base w.r = (Kraken.label! t.1).toBitVec := by
       rw [Env.base_eq (show (entry.envAt k (entryG m0 24 labs) m0).regions[w.r]? = _ by
         rw [hj]; exact entry_region_tab ht), entryG_tab ht]
-    rw [hbase, hv, (hpre.2.2.1 t (List.mem_of_getElem? ht)).1 _ hlt, heq]
+    rw [hbase, hv, (hpre.2.2.1 t (List.mem_of_getElem? ht)).1.1 _ hlt, heq]
     rfl
   · simp at hm
 
@@ -204,7 +204,7 @@ theorem entryG_al (hpre : FirstNoncePre m0) : ∀ r ∈ [19, 20, 21],
   have h : ∀ j t, firstNonceTables[j]? = some t → tableAlign t.1 = 32 →
       (entryG m0 24 labs (18 + j)).toNat % 32 = 0 := fun j t ht ha => by
     rw [entryG_tab ht, ← ha]
-    exact (hpre.2.2.1 t (List.mem_of_getElem? ht)).2.2
+    exact (hpre.2.2.1 t (List.mem_of_getElem? ht)).1.2
   intro r hr
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl

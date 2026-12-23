@@ -173,7 +173,7 @@ theorem fn_call (hFN : FirstNonceSpec) {A B : Cut2} (hArs : A.rs = rsW)
     · obtain ⟨⟨hb, hal⟩, hmap, hnwt, hap⟩ := he.tables t ht
       have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions firstNonceTables :=
         List.mem_map.mpr ⟨t, ht, rfl⟩
-      refine ⟨fun i hi => ?_, ⟨fun i hi => hk1 _ (hmap i hi), hnwt, ?_⟩, hal⟩
+      refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk1 _ (hmap i hi), hnwt, ?_⟩
       · rw [htab _ ⟨_, hr, inRange_add _ hi⟩]
         exact hb i hi
       · have hs0 : (stackOf c.m0 c.n).toNat = (rspOf c.m0).toNat - c.n := hs

@@ -142,7 +142,8 @@ theorem w157_0 : edgeOk2 (σ180 w157.S0) c157 c180 7 w157.S0 limF = true := by
 theorem w157_1 : edgeOk2 (σ180 w157.S1) c157 c180 7 w157.S1 limF = true := by
   decide +kernel
 
-theorem w157_2 : edgeOk2 (σ180 w157.S2) c157 c430 7 w157.S2 limF = true := by
+/-- Into `c430` with the source's tag `3` (`Lanes`). -/
+theorem w157_2 : edgeOk2 (σ180 w157.S2 ++ [(32, .lit 3)]) c157 c430 7 w157.S2 limF = true := by
   decide +kernel
 
 theorem w157_3 : edgeOk2 (σ180 w157.S2) c157 c180 7 w157.S2 limF = true := by

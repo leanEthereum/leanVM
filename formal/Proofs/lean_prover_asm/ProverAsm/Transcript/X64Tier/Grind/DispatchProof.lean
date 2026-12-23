@@ -458,6 +458,19 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
         rw [hn] at this
         cases this
       · exact hL i hi hl
+    -- A block `drain` handed out holds no pool byte: those were neither the runtime's, unmapped, nor
+    -- in an old line, which was live and so off the pool's memory (`PoolOffLive`).
+    have hpoff : PoolOffLive p wp T σ' d5 :=
+      PoolOffLive.of_new h.ready.2.2.2.2 PP.own (fun q hq ↦ hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
+        (fun q hq ↦ (poolMem_congr harr5 q).mp hq) fun b hb hnb q hq hin ↦ by
+          rcases rtMem03 q (hnew b hb hnb q hin) with ho | hn | ⟨i, hi, hl⟩
+          · exact .inl ho
+          · exact .inr hn
+          · exact absurd hl (h.ready.2.2.2.2 q hq _
+              ((h.ready.2.2.2.1 i hi).2.1 (by
+                have : 0 < (lineBlock (sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hl
+                unfold lineBlock at this
+                exact Nat.pos_of_mul_pos_left this)))
     refine ⟨RtAt.of_same hrt4 hk45 hs45 (fun q hq ↦ hpown q (.inl hq))
       (fun l hl i hi hq ↦ PP.got l hl i hi (.inl hq)),
       fun b hb hnb _ ↦ hlive b hb fun i hi he ↦ hnb (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, he.symm⟩),
@@ -467,7 +480,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
             rw [hj5 i hi hJ, poolKeep4 i hi (by unfold PubOff at hP; omega), hP13 _ (pIn i hi)]
             exact hl1.poolKeep i hi hP)
           harr5 hst5 hl5 hpl5 hpay5) harr5 hpown,
-        ⟨w0, hw0.of_agree hcell5, hlt⟩, htls5⟩,
+        ⟨w0, hw0.of_agree hcell5, hlt⟩, htls5, hpoff⟩,
       fun q hq ↦ (poolMem_congr harr5 q).mp hq,
       fun i hi q hq ↦ .inl (rtMem03 q (hln i hi q hq)),
       fun b hb hnb q hq ↦ .inl (rtMem03 q (hnew b hb hnb q hq)),

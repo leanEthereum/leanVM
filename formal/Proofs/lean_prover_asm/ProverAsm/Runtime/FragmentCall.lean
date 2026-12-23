@@ -240,7 +240,7 @@ theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
 of the start's stack and return address, or of the regions `rs` the frame names (`FragmentFrame`); from
 `SharedApart` (the bytes a dispatch reads), the scratches (`PoolReady`, `FragmentFrame`) and `ScratchPre`. -/
 theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : Nat}
-    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0) (hstk : StackOk m0 S)
+    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0)
     (hready : PoolReady σ0 T pool wp cell sc m0.dmem)
     (hsp : ScratchPre T sc rs) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
@@ -248,15 +248,11 @@ theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : 
       ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := fun hs => by
     obtain ⟨hsr, ho, -, hin⟩ := hF.sharedApart.2.2.2 q hs
     exact ⟨ho, hsr, fun ⟨r, hr, h⟩ => hin ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), h⟩⟩
-  rcases hq with hs | hs | hs | hs | hs | ⟨i, hi, h⟩
-  · exact hdr (.inl hs)
-  · exact hdr (.inr (.inl hs))
-  · exact hdr (.inr (.inr (.inl hs)))
-  · exact hdr (.inr (.inr (.inr (.inl hs))))
-  · exact hdr (.inr (.inr (.inr (.inr hs))))
+  rcases hq with hs | ⟨i, hi, h⟩
+  · exact hdr hs
   · have hsc : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
-    exact ⟨(hready.2.2.2 i hi).2.2.2 q h, fun hs => hF.stackScratch hstk hs hsc, hsp q hsc⟩
+    exact ⟨((hready.2.2.2.1 i hi).2.2.2 q h).1, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
 
 /-- **A block handed out along the fragment is off a callee's footprint**: live at `σ` (whose live blocks are
 apart from its memory), and not the callee's stack, which was data memory and none of the runtime's at the

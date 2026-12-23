@@ -196,7 +196,7 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     cases this
   · have hpm0 := hrt.2.2.2.1 p hpm
     exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
-  · have htls := h.2.2.2.2.1.2.2.2 i hi
+  · have htls := h.2.2.2.2.1.2.2.2.1 i hi
     exact old ⟨(htls.2.2.2 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
   · exact hl i hi p hl' hp
   · exact live_not_own hla hf.1 hp ho
@@ -244,6 +244,43 @@ theorem not_inLim_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   rw [hfb] at h1 h2
   omega
 
+/-- **What `transform`'s call from `cL` keeps** (`cL_step`): a byte that neither the result's slot, the builder's
+nor the source's (`climL`) holds, nor `TrW`, keeps its bytes from `d1` to `d2`, the dispatch's (`hso`) and the
+sink's (`hfoot`) writes between them. -/
+theorem keep12L (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
+    (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {σ σ' : RtState}
+    {lines lines' : Nat → BitVec 64 × Nat} {b : Nat} {buf ev tb : BitVec 64} {d1 d2 : MachineData} {dd : DataMem}
+    (hgot : ∀ a, GotB a → d2.dmem.get? a = d1.dmem.get? a)
+    (hso : SameOutside dd d2.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d1 p ∧
+      ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
+      InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p))
+    (hfoot : SameOutside d1.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d1.dmem.get? p).isNone ∨
+      NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
+      InRange buf (8 * winWords m0 b) p ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p))
+    (a : BitVec 64) (hl : ¬ InLim env climL a)
+    (hw : ¬ TrW Sr σ0 σ T pool wp sc lines m0 (buf, 8 * winWords m0 b)
+      (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) d1 a) :
+    d2.dmem.get? a = d1.dmem.get? a := by
+  by_cases hg : GotB a
+  · exact hgot a hg
+  have hnw := fun hx => hw ⟨hg, hx⟩
+  refine (hso a fun hx => ?_).trans (hfoot a fun hx => ?_)
+  · rcases hx with ⟨hx, -⟩ | hx | hx | hx
+    · exact hnw (.inl hx)
+    · exact hl (inLim_slot h h0 (o := 480) (n := 48) (by decide) (show (0, 488, 536) ∈ climL by decide)
+        (by decide) (by decide) hx)
+    · exact hnw (.inr (.inl hx))
+    · exact hl (inLim_slot h h0 (o := 240) (n := 32) (by decide) (show (0, 248, 280) ∈ climL by decide)
+        (by decide) (by decide) hx)
+  · rcases hx with hx | hx | hx | hx | hx | ⟨i, hi, hx⟩
+    · exact hl (inLim_slot h h0 (o := 1344) (n := 328) (by decide) (show (0, 1352, 1680) ∈ climL by decide)
+        (by decide) (by decide) hx)
+    · exact hnw (.inl (.inr (.inl hx)))
+    · exact hnw (.inl (.inr (.inr (.inl hx))))
+    · exact hnw (.inr (.inr hx))
+    · exact hnw (.inr (.inl hx))
+    · exact hnw (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
+
 end
 
 section
@@ -263,7 +300,7 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
   have hb := base_of_get hr
   have hr' := hr
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
-  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi (by omega)
+  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi
   match r, hr' with
   | 0, hr' =>
     cases hr'
@@ -309,6 +346,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have h0 := Fragment.region0 hA hrs st.data
   obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, -⟩ := wL_ok
+  -- `hcov` in `gC_gok`'s form (`exOf [] []`): unifying `covered_all` with `hcov` itself unfolds the lists
+  have hcov' : (cL.dirty ++ limL ++ climL).all (covered σT (exOf [] []) cL cT) = true := hcov
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hpre
@@ -329,29 +368,13 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
+  -- `transform`'s writes as `SinkStep` states them: its result at `480`, the window, its source at `240`
+  have hso' : SameOutside dd st2.data.dmem (fun p ↦
+      (DispatchMem Sr σ pool wp T { sc with lines := lines } st1.data p ∧ ¬ NewLive σ σ' T lines lines' p) ∨
+      InRange (frameAt m0 480) 48 p ∨
+      InRange (g 42) (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p) := fun p hp => hso p (by rwa [hrdi])
   -- what neither the result's slot, the builder's, nor `transform`'s footprint holds keeps its bytes
-  have keep12 : ∀ a, ¬ InLim (cL.envAt k g st.data) climL a →
-      ¬ TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
-        (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data a →
-      st2.data.dmem.get? a = st1.data.dmem.get? a := fun a hl hw => by
-    by_cases hg : GotB a
-    · exact got_same hrt1.1.2.2 hD2.1.2.2 hg
-    · have hnw := fun hx => hw ⟨hg, hx⟩
-      refine (hso a fun hx => ?_).trans (hfoot a fun hx => ?_)
-      · rcases hx with ⟨hx, -⟩ | hx | hx
-        · exact hnw (.inl hx)
-        · rw [hrdi] at hx
-          exact hl (inLim_slot h h0 (o := 480) (n := 48) (by decide) (show (0, 488, 536) ∈ climL by decide)
-            (by decide) (by decide) hx)
-        · exact hnw (.inr (.inl hx))
-      · rcases hx with hx | hx | hx | hx | hx | ⟨i, hi, hx⟩
-        · exact hl (inLim_slot h h0 (o := 1344) (n := 328) (by decide) (show (0, 1352, 1680) ∈ climL by decide)
-            (by decide) (by decide) hx)
-        · exact hnw (.inl (.inr (.inl hx)))
-        · exact hnw (.inl (.inr (.inr (.inl hx))))
-        · exact hnw (.inr (.inr hx))
-        · exact hnw (.inr (.inl hx))
-        · exact hnw (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
+  have keep12 := keep12L h h0 (fun a hg => got_same hrt1.1.2.2 hD2.1.2.2 hg) hso' hfoot
   have hE0 : ∀ a, InLim (cL.envAt k g st.data) climL a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
   refine ⟨⟨fun a ha => keep12 a (fun h => ha (.inl h)) (fun h => ha (.inr (.inl h))),
@@ -359,7 +382,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (regionL hA rfl rfl hr hi).elim (fun hf => frame_not_trW h hSr hrt1 hk1 hrsp hfb1 hf hx) fun hg => hx.1 hg,
       hk12, hsaved.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq => by simp [cT] at hq, fun q hq => by simp [cT] at hq,
-    fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)), ?_⟩
+    fun a ha => .inl (covered_all (l := cL.dirty ++ limL ++ climL) (gC_gok σT [] [] _ st2.data) hcov'
+      (ha.resolve_right fun h => h)), ?_⟩
   -- `PT` at `cT`: the ghosts but 48 as at `cL`, 48 the windows left after this one
   have look : ∀ i, i ≠ 48 → gC σT [] [] (cL.envAt k g st.data) st2.data i = g i := fun i hi => by
     rw [gC_gok σT [] [] _ st2.data i (by simp [exOf])]
@@ -400,7 +424,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr') hf.1 hf.2.1 hf.2.2 ha
   · -- `J` one window on
     have hJ2 := hJS b (g 48).toNat (g 42) ev tb σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hJ1 hbl hsame hD2
-      (fun p hp => hso p (by rwa [hrdi])) hheap
+      hso' hheap
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]

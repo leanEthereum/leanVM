@@ -298,7 +298,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       show st'.data.regs.get64 .rsp = _
       rw [hm.regs _ _ hrsp0]
       exact Trace.add_ofInt_zero _
-    have hrdi' : reg st'.data .rdi = addrOf inTaskTlsIndex := hm.regs _ _ hrdi
+    have hrdi' : reg st'.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs _ _ hrdi
     have hidx := hmid1.disp.tlsIdx
     refine Eventually.bind (Spec.apply (htls σc) (hpc.trans hplt)
       ⟨hmid1.rtPre hpre hrsp1 hT, by rw [hrdi']; exact hidx.2.1, by rw [hrdi']; exact hidx.2.2,

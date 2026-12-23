@@ -75,20 +75,20 @@ theorem words3 {d : DataMem} {a : BitVec 64} (h : ∀ w < 3, ∃ v, UsizeAt d (o
   exact ⟨8 * (j / 8), v, by omega, by omega, hv⟩
 
 /-- An `F192x4`'s bytes are data memory. -/
-theorem X4At.mapped {R : LaneReps} {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At R d a v) :
+theorem X4At.mapped {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At d a v) :
     Mapped d a 96 := by
-  obtain ⟨bs, hl, hb, -⟩ := h
+  obtain ⟨x, hb, -⟩ := h
   intro j hj
-  rw [hb j (by omega)]
+  rw [hb j (by rw [regBytes_length]; omega)]
   rfl
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+variable [Host] {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **The environment's objects**: each not wrapping, data memory, within the bytes the task
 reads. -/
-theorem env_objs (hpre : VFoldPre R S inputs r eq dst i inp m0) {j : Nat} (hj : j < 7) :
+theorem env_objs (hpre : VFoldPre S inputs r eq dst i inp m0) {j : Nat} (hj : j < 7) :
     NoWrap (envW m0 j) envSz[j]! ∧ Mapped m0.dmem (envW m0 j) envSz[j]! ∧ Within inp (envW m0 j) envSz[j]! := by
   obtain ⟨tv, e, n, o, i', x, q, tp, h0, h1, h2, h3, h4, h5, h6, hvec, -, ntv, -, nn, no, ni, nx, nq,
     -, -, wtv, -, wn, wo, wi, wx, wq, -, hseq, hx8, ht⟩ := env_m0 hpre
