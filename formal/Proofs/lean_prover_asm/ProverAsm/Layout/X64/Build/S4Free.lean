@@ -44,7 +44,7 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     (lf.stop = .at 2022 ∧ A.i = 2009 ∧ edgeS4 [] A cF1 lf.S = true) ∨
     (lf.stop = .at 2027 ∧ A.i = 2022 ∧ edgeS4 [] A cF2 lf.S = true) ∨
     (lf.stop = .at 2060 ∧ A.i = 2027 ∧ edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S = true) ∨
-    (lf.stop = .at 2060 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
+    (lf.stop = .at 2060 ∧ k < 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
     (lf.stop = .at 2158 ∧ k = 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 (σ5 lf.S) A c5 lf.S = true) ∨
     ∃ l r, lf.stop = .call l r ∧ r = A.ret ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
       ((l = "free" ∧ r = 2022 ∧ lf.S.reg .rdi = some (.var 211) ∧ (padCond, false) ∈ lf.conds ∧
@@ -75,8 +75,8 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
       split at h
       next h5 => exact .inr (.inr (.inr (.inl ⟨rfl, by simpa using h5, h⟩)))
       next h5 =>
-        simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-        exact .inr (.inr (.inr (.inr (.inl ⟨rfl, h.1, h.2⟩))))
+        simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+        exact .inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩))))
     split at h
     next h6 =>
       obtain rfl : j = 2158 := by simpa using h6
@@ -348,7 +348,7 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   have hla : LiveApart σ st1.data.dmem := hpre.2.2.1
   -- the padding block: `padCond` false rules out none
   have hcnd : padCond.eval (c4.envAt k g st.data) = false := mem_of_allOf hc hcond
-  rcases hpad with h206 | ⟨⟨⟨hf, hlt, hlen, hle, -, hngP⟩, hne⟩, h211⟩
+  rcases hpad with h206 | ⟨⟨⟨hf, hlt, hlen, hle, -, hpng⟩, hne⟩, h211⟩
   · have hv : (Sym.var 206).eval (c4.envAt k g st.data) = BitVec.allOnes 64 := h206
     simp only [padCond, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply] at hcnd
     rw [show (c4.envAt k g st.data).vars 206 = BitVec.allOnes 64 from hv] at hcnd
@@ -412,13 +412,11 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       exact List.mem_append_left _ hq
     · exact hq.elim
   · -- the facts after the call
-    obtain ⟨hR', hkb⟩ := hRO.free hSf hr1 hk0 hrsp1 hf1 (by rw [hgp1]; exact hngP) hpost hlive
+    obtain ⟨hR', hkb⟩ := hRO.free hSf hr1 hk0 hrsp1 hf1 (by rw [hgp1]; exact hpng) hpost hlive
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
-    have hgp2 := gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
-      fun q hq => .inr ⟨_, hf1, hq⟩
-    obtain ⟨hO, hI, hW, hng⟩ := hb31
+    obtain ⟨hO, hI, hW, hng3⟩ := hb31
     have szne : ∀ {x : BitVec 64 × Nat}, x.2 ≠ n → x ≠ (g 207, n) := fun h e => h (congrArg Prod.snd e)
-    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) rfl hm (writes_callS4 hok4)
+    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hf1.1.1 (fun x hx e => by
       subst e
@@ -427,13 +425,14 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       · rw [(blocks_fillsTo _ _ _ _ 0).1] at hx
         exact hpo' hx) hpost hlive hkb
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      ⟨hR', ?_, trivial, Bufs4.congr (he 173 (by omega)) hB42⟩
+      ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (Ne.symm hne)) hk2), h165''⟩
     · unfold Blocks3
       rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
-      rw [hgp2]
+      rw [gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
+        fun q hq => .inr (.inl ⟨_, hf1, hq⟩)]
       exact ⟨hkb _ _ hO (hkeep _ hO.1.1 (szne hsz.1.symm)), hkb _ _ hI (hkeep _ hI.1.1 (szne hsz.2.1.symm)),
-        hkb _ _ hW (hkeep _ hW.1.1 (szne hsz.2.2.symm)), hng⟩
+        hkb _ _ hW (hkeep _ hW.1.1 (szne hsz.2.2.symm)), hng3⟩
 
 /-- **From S4's start** (`c4`): `IN_TASK` cleared, the padding block freed or none, to `cF1`. -/
 theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -449,7 +448,7 @@ theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have hrs : c4.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := c4) hp hA wk4_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -477,10 +476,11 @@ end
 section
 variable [Kraken.Labels]
 
-/-- The fragment's outer memory from the `Blocks`' `free` on: `OutB`'s and the buffer. -/
+/-- The fragment's outer memory from the `Blocks`' `free` on: `OutB`'s, the buffer and `TABLES`, which the tables'
+fills may build. -/
 def OutF (S : Nat) (σs : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (it : BitVec 64)
     (m0 : MachineData) (a : BuildArgs) (q : BitVec 64) : Prop :=
-  OutB S σs pool wp T sc it m0 q ∨ InRegions (tkB a) q
+  OutB S σs pool wp T sc it m0 q ∨ InRegions (tkB a) q ∨ InRange (addrOf gPowTablesLabel) 56 q
 
 end
 
@@ -555,9 +555,10 @@ theorem widenF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
   refine widen2 hA (fun _ h => .inl h) fun r b n hrb hnb i hi ho => ?_
-  rcases ho with ho | ⟨x, hx, hin⟩
+  rcases ho with ho | ⟨x, hx, hin⟩ | ho
   · exact hA.outer r b n hrb hnb i hi ho
   · exact taken_off3 h hS8 hA hAr hAl hg h83 h87 hA.p.2 hb3 (tkB_sub hx) hrb hi hin
+  · exact tables_rs3 h hS8 hA hAr hAl hg h83 h87 hA.p.2 hb3 hrb hi ho
 
 end
 
@@ -643,7 +644,7 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       (fun _ ha => (hRO.own hr1 ha).imp (fun h => .inl h) fun h => h.resolve_right fun ⟨_, hm, _⟩ =>
         List.not_mem_nil hm)
       (fun _ ha => .inl (.inl (outB_below h hS8 (Fragment.callee_scratch hstk hSf hrsp1 ha).1)))
-      (fun _ hq => .inl (.inr ⟨b, hbt, hq⟩))
+      (fun _ hq => .inl (.inr (.inl ⟨b, hbt, hq⟩)))
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b' n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
     alias3 hA rfl rfl (B := cF2) rfl he h87'' h165'' st2.data,
@@ -660,22 +661,19 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     · exact hq.elim
   · obtain ⟨hR', hkb⟩ := hFT hSf hr1 hk0 hrsp1 hbl hpost hlive
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
-    obtain ⟨hO, hI, hW, hng⟩ := hb31
-    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) rfl hm (writes_callS4 hok4)
+    obtain ⟨hO, hI, hW, hng3⟩ := hb31
+    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hbl (fun x hx => fne (hB41.fresh hW hx).1.2.1) hpost hlive hkb
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      ⟨hR', ?_, trivial, Bufs4.congr (he 173 (by omega)) hB42⟩
+      ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hb.2.1 (e ▸ hbs)) hk2), h165''⟩
     unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
-    refine ⟨hkb _ _ hO (hkeep _ hO.1.1 (fne hO.1.2.1)), hkb _ _ hI (hkeep _ hI.1.1 (fne hI.1.2.1)),
-      hkb _ _ hW (hkeep _ hW.1.1 (fne hW.1.2.1)), ?_⟩
-    rw [gPow_call_of h hS8 hRO hSf hr1 hrsp1 hpost fun q hq ht =>
-      h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q ⟨_, List.mem_singleton_self _, ht⟩
-        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_right _ (tkB_sub hbt)))), hq⟩]
-    exact hng
+    rw [gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
+      fun q hq => .inr (.inr ⟨_, tkB_sub hbt, hq⟩)]
+    exact ⟨hkb _ _ hO (hkeep _ hO.1.1 (fne hO.1.2.1)), hkb _ _ hI (hkeep _ hI.1.1 (fne hI.1.2.1)),
+      hkb _ _ hW (hkeep _ hW.1.1 (fne hW.1.2.1)), hng3⟩
 
 /-- **From the padding block's `free`** (`cF1`): the `Blocks`' buffer freed or none, to `cF2`; the outer memory
 widened by the buffer, the runtime along the fragment `R₂` from there. -/
@@ -695,7 +693,7 @@ theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hrs : cF1.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cF1) hp hAF wkF1_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hAF hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -732,7 +730,7 @@ theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hrs : cF2.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cF2) hp hA wkF2_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h

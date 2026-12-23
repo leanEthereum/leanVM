@@ -31,19 +31,19 @@ sym_walk_shared wkR4 := run code jt cuts4 (cRf 4).i (cRf 4).S
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkH4_ok : leavesOk (run code jt cuts4 (cH 4).i (cH 4).S) (leafS4Ok 4 (cH 4)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wkN4_ok : leavesOk (run code jt cuts4 (cN 4).i (cN 4).S) (leafS4Ok 4 (cN 4)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wkP4_ok : leavesOk (run code jt cuts4 (cPd 4).i (cPd 4).S) (leafS4Ok 4 (cPd 4)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wkFl4_ok : leavesOk (run code jt cuts4 (cFl 4).i (cFl 4).S) (leafS4Ok 4 (cFl 4)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wkR4_ok : leavesOk (run code jt cuts4 (cRf 4).i (cRf 4).S) (leafS4Ok 4 (cRf 4)) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

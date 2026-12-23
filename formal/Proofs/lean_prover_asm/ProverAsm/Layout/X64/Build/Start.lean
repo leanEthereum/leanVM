@@ -26,18 +26,12 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
-/-- The regions of `buildReads` and `IN_TASK`'s byte are not empty. -/
-theorem read_pos {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) : 0 < r.2 := by
-  simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl <;> simp
-
-/-- **A region of `buildReads` or `IN_TASK`'s byte is apart from the frame** with its return slot: apart from the
-frame's bytes (`BuildPre.apartFrame`) and off the stack, which holds the return slot. -/
+/-- **A nonempty region of `buildReads` or `IN_TASK`'s byte is apart from the frame** with its return slot: apart
+from the frame's bytes (`BuildPre.apartFrame`) and off the stack, which holds the return slot. -/
 theorem read_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
-    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) :
-    Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)])
+    (hn : 0 < r.2) : Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
   obtain ⟨hoff, -, -, hap⟩ := h.read hr
-  have hn := read_pos hr
   have hF := h.frame
   have hstk := h.rtPre.1
   have h8 := hF.1
@@ -62,10 +56,11 @@ theorem inTask_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a 
   have hpw := h.regions.2
   simp only [buildReads, List.cons_append, List.nil_append, List.pairwise_cons] at hpw
   simp only [buildReads, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl
-  · exact hpw.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  · exact hpw.2.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  · exact hpw.2.2.1 _ List.mem_cons_self
+  rcases hr with rfl | rfl | rfl | rfl
+  · exact hpw.1 _ (.tail _ (.tail _ (.tail _ (.head _))))
+  · exact hpw.2.1 _ (.tail _ (.tail _ (.head _)))
+  · exact hpw.2.2.1 _ (.tail _ (.head _))
+  · exact hpw.2.2.2.1 _ (.head _)
 
 /-- **A region off the runtime's GOT slots is apart from each.** -/
 theorem got_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {l : Label}
@@ -155,14 +150,15 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   -- the regions: the frame, the execution and the `Blocks`, `IN_TASK`'s byte, the GOT slots
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (buildRegions (tb + addrOf inTaskDtpoffLabel) m)[r]? = some (b, n) →
       (r = 0 ∧ b = rspOf m - BitVec.ofNat 64 8 ∧ n = 2896) ∨ (r = 4 ∧ b = tb + addrOf inTaskDtpoffLabel ∧ n = 1) ∨
-        ((r = 1 ∨ r = 2 ∨ r = 18) ∧ (b, n) ∈ buildReads proveBuildLoc m) ∨
+        ((r = 1 ∨ r = 2 ∨ r = 18) ∧ (b, n) ∈ buildReads proveBuildLoc m ∧ 0 < n) ∨
         (r ∈ [3, 5, 6, 7, 8] ∧ ∃ l ∈ "malloc" :: gotS1, b = gotAddr l ∧ n = 8) ∨
         (r ∈ [9, 10, 11, 12, 13, 14, 15, 16, 17] ∧ ∃ q ∈ labR, b = addrOf q.1 ∧ n = q.2.2) := by
     intro r b n hr
     match r, hr with
     | 0, hr => cases hr; exact .inl ⟨rfl, rfl, rfl⟩
-    | 1, hr => cases hr; exact .inr (.inr (.inl ⟨.inl rfl, List.mem_cons_self⟩))
-    | 2, hr => cases hr; exact .inr (.inr (.inl ⟨.inr (.inl rfl), List.mem_cons_of_mem _ List.mem_cons_self⟩))
+    | 1, hr => cases hr; exact .inr (.inr (.inl ⟨.inl rfl, List.mem_cons_self, by decide⟩))
+    | 2, hr =>
+      cases hr; exact .inr (.inr (.inl ⟨.inr (.inl rfl), List.mem_cons_of_mem _ List.mem_cons_self, by decide⟩))
     | 3, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "malloc", by decide, rfl, rfl⟩)))
     | 4, hr => cases hr; exact .inr (.inl ⟨rfl, rfl, rfl⟩)
     | 5, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "free", by decide, rfl, rfl⟩)))
@@ -182,7 +178,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     | 17, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (keccakVtableLabel, 75, 56), by decide, rfl, rfl⟩)))
     | 18, hr =>
       cases hr
-      exact .inr (.inr (.inl ⟨.inr (.inr rfl), List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩))
+      exact .inr (.inr (.inl ⟨.inr (.inr rfl), List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self),
+        by decide⟩))
     | _ + 19, hr => cases hr
   have hIn : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
@@ -191,14 +188,14 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   have hwf : (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).WFRo := by
     refine ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' hro hne hr hr' => ?_⟩
     · rw [c0_env_regions] at hr
-      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
+      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm, -⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
       · exact hnw0
       · exact (h.read hIn).1.1
       · exact (h.read (List.mem_append_left _ hm)).1.1
       · exact (hgs l hl).2.1
       · exact (lab_ok h hS hq).1
     · rw [c0_env_regions] at hr
-      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
+      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm, -⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
       · exact hfm i hi
       · exact h.read_mapped hIn i hi
       · exact h.read_mapped (List.mem_append_left _ hm) i hi
@@ -208,17 +205,17 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       have hro : r ∉ ro1 := hro
       have hpos : ∀ q ∈ labR, 0 < q.2.2 := by decide
       rcases hreg r b n hr with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨h12, -⟩ | ⟨h3, -⟩ | ⟨h9, -⟩
-      · rcases hreg r' b' n' hr' with ⟨rfl, -⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
+      · rcases hreg r' b' n' hr' with ⟨rfl, -⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm, hn⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
         · exact absurd rfl hne
-        · exact read_apart h hS hIn
-        · exact read_apart h hS (List.mem_append_left _ hm)
+        · exact read_apart h hS hIn Nat.one_pos
+        · exact read_apart h hS (List.mem_append_left _ hm) hn
         · exact (hgs l hl).2.2
         · have hl := lab_ok h hS hq
           exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hnw0 hl.1 fun p h1 h2 =>
             hl.2.2.1 p ⟨_, List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
       · obtain ⟨hoff, -, hga, -⟩ := h.read hIn
-        rcases hreg r' b' n' hr' with ⟨-, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
-        · exact hsym (read_apart h hS hIn)
+        rcases hreg r' b' n' hr' with ⟨-, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨-, hm, -⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
+        · exact hsym (read_apart h hS hIn Nat.one_pos)
         · exact absurd rfl hne
         · exact hsym (inTask_apart h hm)
         · exact got_apart h (hgot l hl) (by decide) hoff.1 hga

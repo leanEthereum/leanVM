@@ -89,8 +89,20 @@ def ctxWords (k : Nat) : List (Nat × Sym) :=
     (1400, .var 26), (1408, .var 221), (1416, .var 21), (1424, .var 204),
     (1432, .bin .shl .W64 (.lit 50) (.var 62)), (1440, .bin .shl .W64 (.lit 1) (.var (44 + k))), (1448, .lit 0)]
 
+/-- What a table's `fill` writes of the cut's regions: `filled` (`1440(%rsp)`) and the `Pool`, which its dispatch
+writes. -/
+def climF : List (Nat × Nat × Nat) := [(0, 1448, 1456), (rPool, 0, 640)]
+
+/-- The 8-byte word at `o` of region `r` of a leaf is `v`: each of its bytes is `v`'s, from a write or the cut's
+known words. -/
+def wordIs8 (S : SState) (r o : Nat) (v : Sym) : Bool :=
+  (List.range 8).all fun u => findWrite r (o + u) (S.mem ++ S.known) == some (v, u)
+
 /-- A leaf's `FillCtx` is table `k`'s (`ctxWords`). -/
-def ctx4 (k : Nat) (S : SState) : Bool := (ctxWords k).all fun q => wordOf8 S 0 q.1 == q.2
+def ctx4 (k : Nat) (S : SState) : Bool := (ctxWords k).all fun q => wordIs8 S 0 q.1 q.2
+
+/-- A leaf's `IN_TASK` (region 4) is clear. -/
+def inTask0 (S : SState) : Bool := findWrite 4 0 (S.mem ++ S.known) == some (.lit 0, 0)
 
 /-- The padding block's `free` is skipped for a capacity of `0` or `-1` (none): `cap - 1 ≥ 2^64 - 2`. -/
 def padCond : SBool := .not (.cmp .ult .W64 (.bin .sub .W64 (.var 206) (.lit 1)) (.lit 18446744073709551614))
@@ -107,7 +119,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if j == 2027 then A.i == 2022 && edgeS4 [] A cF2 lf.S
     else if j == 2060 then
       if A.i == 2027 then edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S
-      else (A.i == 2113 || A.i == 2125) && edgeS4 [] A (cH (k + 1)) lf.S
+      else k < 5 && (A.i == 2113 || A.i == 2125) && edgeS4 [] A (cH (k + 1)) lf.S
     else if j == 2158 then k == 5 && (A.i == 2113 || A.i == 2125) && edgeS4 (σ5 lf.S) A c5 lf.S
     else false
   | .call l r =>
@@ -125,7 +137,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if l == methodOf k (·.fill) && r == 2113 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && lf.S.reg .rsi == some (.ptr 0 1352) &&
         lf.S.reg .rcx == some (.var 222) && lf.S.reg .rdx == some (.ptr rWin (16 * columnBases.getD k 0)) &&
-        ctx4 k lf.S && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S [(0, 1448, 1456)]
+        ctx4 k lf.S && inTask0 lf.S && callS4 [] [(0, 1448, 226)] A (cFlP k) lf.S climF
     else false
   | _ => false
 
@@ -136,13 +148,13 @@ sym_walk_shared wkF2 := run code jt cuts4 cF2.i cF2.S
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wk4_ok : leavesOk (run code jt cuts4 (c4).i (c4).S) (leafS4Ok 0 (c4)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wkF1_ok : leavesOk (run code jt cuts4 (cF1).i (cF1).S) (leafS4Ok 0 (cF1)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wkF2_ok : leavesOk (run code jt cuts4 (cF2).i (cF2).S) (leafS4Ok 0 (cF2)) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

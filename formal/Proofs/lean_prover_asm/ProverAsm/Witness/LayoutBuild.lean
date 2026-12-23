@@ -838,15 +838,25 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
   mapped_append (mapped_append (mapped_of h_fr1 2432 (by rw [length_ws]; decide))
     (mapped_of h_lay 208 (by rw [length_ws]; decide))) (mapped_of h_fr2 248 (by simp))
 
+/-- What the fragment reads while it writes: the execution, the `Blocks`, the program's header and its
+instruction. -/
+theorem buildReadsB : buildReads proveBuildLoc sB = [(ex, 296), (bk, 24), (pg, 24), (ins, 48)] := by
+  have h8 : wordOf sB.dmem (off pg 8) 8 = ins.toNat :=
+    wordOf_ws (b := off pg 8) h_pg 1 _ (by decide) (by decide) (by decide) (by decide)
+  have h16 : wordOf sB.dmem (off pg 16) 8 = 1 :=
+    wordOf_ws (b := off pg 16) h_pg 2 1 (by decide) (by decide) (by decide) (by decide)
+  rw [buildReads, exec_sB, blocks_sB, program_sB, h8, h16]
+  rfl
+
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
-while it writes: the execution, the `Blocks`, the program's header. -/
+while it writes (`buildReadsB`). -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
     buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
       [(addrOf gPowTablesLabel, 56)] =
-    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24), (pg, 24)] ++
+    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24), (pg, 24), (ins, 48)] ++
       vtB ++ [(0x7000, 56)] := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht, buildReads, exec_sB, blocks_sB, program_sB, vt_B, addr_gpt]
+  rw [ht, buildReadsB, vt_B, addr_gpt]
   decide
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 136 2888
@@ -921,10 +931,10 @@ theorem regionsB (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h3 : ∀ r ∈ rs, 104 ≤ r.1.toNat) : Regions σB m S rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at gotAddr_B (h1 r hr).1 (by decide) (Or.inl (h3 r hr))⟩, h2⟩
 
-/-- The regions `BuildPre` keeps apart in the witness: the execution, the steps, `IN_TASK`, the trace's block, the
-vtables and the `tls_index`, the tables and the constants; the program's header. -/
+/-- The regions `BuildPre` keeps apart in the witness: the execution, the steps, the program's header and its
+instruction, `IN_TASK`, the trace's block, the vtables and the `tls_index`, the tables and the constants. -/
 def rsB : List (BitVec 64 × Nat) :=
-  [(ex, 296), (bk, 24), (pg, 24)] ++ [(0x37000 + 0x2000, 1)] ++ [] ++ [(bc, 4)] ++
+  [(ex, 296), (bk, 24), (pg, 24), (ins, 48)] ++ [(0x37000 + 0x2000, 1)] ++ [] ++ [(bc, 4)] ++
     (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
       ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]))
 
@@ -971,10 +981,7 @@ theorem build_pre :
     by decide⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
-  all_goals try rw [buildReads]
-  all_goals try rw [exec_sB]
-  all_goals try rw [blocks_sB]
-  all_goals try rw [program_sB]
+  all_goals try rw [buildReadsB]
   · exact fun b hb ↦ hb
   · exact regions_rsB
   · exact frameApart_rsB
