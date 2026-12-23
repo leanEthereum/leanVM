@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Phase F's cut directives: each call's return, each `malloc`'s null test's other side. -/
-def cutsF : List Nat := [1958, 1963, 1980, 2001]
+def cutsF : List Nat := [1958, 1963, 1980, 2001, 2004, 2006, 2010, 2012, 2024, 2026, 2028, 2038, 2040, 2051]
 
 /-- `cols`' `n` columns at the frame's `o` (ghosts from `j`). -/
 def colsW (o n j : Nat) : List Write := (List.range n).map fun i => ⟨0, o + 8 * i, 8, .var (j + i)⟩
@@ -46,6 +46,55 @@ def kept4W : List Write := [⟨0, 336, 8, .var 31⟩, ⟨0, 328, 8, .var 32⟩, 
 /-- After the second `cols`: `v3_0`, `v3_1`, `v3_2` at the frame's 824, `cnt_local` in R15; `malloc` returns to
 2004. -/
 def fC3 : Cut2 := cutG 2001 [(.r15, .var 33)] (kept4W ++ colsW 824 3 35) (ret := 2004)
+
+/-! ## `col(v3_0, 0)`, inline
+
+Each inline form takes the ghosts 48 to 51 (its key's buffer, its leaf, its key) and the regions 10 and 11, as in G:
+once its form is written, an edge to a cut without them makes it a record. -/
+
+/-- The words F keeps from the second `cols` on: the first `cols`' kept columns, the second's at the frame's 824. -/
+def fW : List Write := kept4W ++ colsW 824 3 35
+
+/-- After `malloc(8)` for `col(v3_0, 0)`'s key, its result RAX (ghost 48); `handle_alloc_error` returns to 3900. -/
+def fM1 : Cut2 := cutG 2004 [(.r14, .var 35), (.r15, .var 33), (.rax, .var 48)] fW (ret := 3900)
+
+/-- The key's buffer (region 10); `malloc` returns to 2010. -/
+def fB1 : Cut2 := cutG 2006 [(.r14, .var 35), (.r15, .var 33), (.rax, .ptr 10 0)] fW [(48, 8)] (ret := 2010)
+
+/-- After `malloc(544)`, its result RAX (ghost 49), the key `[v3_0]` in its buffer (RBX); `handle_alloc_error`
+returns to 3905. -/
+def fM2 : Cut2 := cutG 2010 [(.r14, .var 35), (.r15, .var 33), (.rbx, .ptr 10 0), (.rax, .var 49)]
+  (fW ++ [⟨10, 0, 8, .var 35⟩]) [(48, 8)] (ret := 3905)
+
+/-- The leaf (region 11). -/
+def fB2 : Cut2 := cutG 2012 [(.r14, .var 35), (.r15, .var 33), (.rbx, .ptr 10 0), (.rax, .ptr 11 0)]
+  (fW ++ [⟨10, 0, 8, .var 35⟩]) [(48, 8), (49, 544)]
+
+/-- `cnt_local` kept at the frame's 360. -/
+def fW1 : List Write := fW ++ [⟨0, 360, 8, .var 33⟩]
+
+/-- `col(v3_0, 0)` a record at the frame's 200; `malloc(16)` returns to 2026. -/
+def fD1 : Cut2 := cutG 2024 [(.r14, .var 35)] fW1 (ret := 2026)
+
+/-! ## `prod(f_pc, v3_0, 0)`, inline -/
+
+/-- After `malloc(16)` for `prod(f_pc, v3_0, 0)`'s key; `handle_alloc_error` returns to 3910. -/
+def fM3 : Cut2 := cutG 2026 [(.r14, .var 35), (.rax, .var 48)] fW1 (ret := 3910)
+
+/-- The key's buffer (region 10); `malloc` returns to 2038. -/
+def fB3 : Cut2 := cutG 2028 [(.r14, .var 35), (.rax, .ptr 10 0)] fW1 [(48, 16)] (ret := 2038)
+
+/-- After `malloc(544)`, the key `[min(v3_0, f_pc), max(v3_0, f_pc)]` (ghosts 50, 51) in its buffer (R15);
+`handle_alloc_error` returns to 3915. -/
+def fM4 : Cut2 := cutG 2038 [(.r14, .var 35), (.r15, .ptr 10 0), (.rax, .var 49)] (fW1 ++ keyBdW) [(48, 16)]
+  (ret := 3915)
+
+/-- The leaf (region 11). -/
+def fB4 : Cut2 := cutG 2040 [(.r14, .var 35), (.r15, .ptr 10 0), (.rax, .ptr 11 0)] (fW1 ++ keyBdW)
+  [(48, 16), (49, 544)]
+
+/-- `prod(f_pc, v3_0, 0)` a record at the frame's 88; `malloc(16)` returns to 2053. -/
+def fD2 : Cut2 := cutG 2051 [(.r14, .var 35)] fW1 (ret := 2053)
 
 end
 
