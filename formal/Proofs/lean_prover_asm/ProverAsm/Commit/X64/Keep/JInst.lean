@@ -285,25 +285,25 @@ theorem line_of_blocks {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions
   exact ⟨i, hi, ha⟩
 
 /-- **`J` before the first window** (`JStart`): `new`'s builder (`builder0`, its flags not allocated, no block
-done), its buffers handed out along the fragment and none of the other blocks, the model's part at the new
+done), its buffers handed out along the fragment and apart from the other blocks, the model's part at the new
 builder. -/
 theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
     (hM0 : ∀ d, Model 0 (builder0 lanes m0) (fun _ => false) d) :
-    ∀ os σ (d : MachineData) np up ups, DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d →
-      Kept m0.dmem d.dmem → BuilderKe σ0 lanes m0 np up ups σ d →
-      (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → OffLines T sc.lines r) →
-      (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) → JInst σ0 T sc lanes m0 Model os 0 σ sc.lines d := by
-  intro os σ d np up ups hD hk ⟨hB, hfr, hpw⟩ hoff hos
+    JStart rt σ0 T pool wp cell lanes sc m0 fun _ => JInst σ0 T sc lanes m0 Model := by
+  intro pin σ d hD hk ⟨hB, hfr, hpw⟩ hoff hap
   refine ⟨⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
-    builder0 lanes m0, np, up, ups, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
-    hM0 _⟩
+    builder0 lanes m0, pin.np, pin.up, pin.ups, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _,
+    ⟨hpw, fun r hr h0 => ?_⟩, hM0 _⟩
   · rcases hD.2.2.2.2.2.2 a ho with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (line_of_blocks h))
   · have hf := hfr r hr h0
-    exact ⟨hf.1, .inl hf.2.1, fun a ha => (hf.byte ha).elim .inl fun h => .inr (.inl h), hoff r hr h0,
-      hos r hr h0⟩
+    refine ⟨hf.1, .inl hf.2.1, fun a ha => (hf.byte ha).elim .inl fun h => .inr (.inl h), hoff r hr h0,
+      fun hin => ?_⟩
+    have := hap r hr h0 r hin h0
+    unfold Apart at this
+    omega
 
 omit [Kraken.Labels] in
 /-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them
