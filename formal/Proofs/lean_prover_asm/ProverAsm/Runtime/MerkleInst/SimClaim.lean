@@ -93,7 +93,7 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
     rintro ⟨_, _, h⟩; cases h
   have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
       (claimMem cx p fa d t,
-        fun c' ↦ if c' = c then setLoc (ls c) t (some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t))) else ls c') := by
+        fun c' ↦ if c' = c then setAt (ls c) t (some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t))) else ls c') := by
     simp only [liftStep, cstep, hc, h1, ↓reduceIte, memStep]
   rw [e]
   have hx1 : (cx.advStep t x).1 = x.1 := by rw [Ctx.advStep_start hfresh]

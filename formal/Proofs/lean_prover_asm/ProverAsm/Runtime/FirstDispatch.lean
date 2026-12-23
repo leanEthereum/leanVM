@@ -27,11 +27,6 @@ theorem WordAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {a : Bit
     WordAt d' a n v :=
   h.of_agree fun i hi ↦ hs _ (hr i hi (h.1 i hi))
 
-/-- `cell + k + i` is byte `k + i` of the cell. -/
-theorem add_ofNat_add (cell : BitVec 64) (k i : Nat) :
-    cell + BitVec.ofNat 64 k + BitVec.ofNat 64 i = cell + BitVec.ofNat 64 (k + i) := by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
 /-- **A scratch survives a change of memory outside `R`** that keeps mapped memory mapped, if no
 mapped byte of its cell is in `R`. -/
 theorem ScratchAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell : BitVec 64}
@@ -126,6 +121,30 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
       rcases h with h | h
       · exact ((hw i hpos hi).2 q hq').2.2.2.2 j (Nat.pos_of_ne_zero hj0) hj (Ne.symm hij) h
       · exact not_inScratch_empty_lines h
+
+/-- **The dispatcher's `WORKER_ID` after the pool's setup** (`PoolReady`'s `WORKER_ID` clause): its
+word at `cell` holds `0` when the setup is called (`WORKER_ID`'s const initializer,
+`crates/prover/parallel/src/lib.rs:50`, its `.tbss` word in the pinned asm; only `worker_main` sets
+it, and the dispatcher is no pool worker), the setup changes only `POOL`, the runtime's memory, the
+scratch stack and unmapped memory (`RtPost`), so the word still holds `0`, below the `T ≥ 1` threads
+of `TOPOLOGY` (`TopologyAt`). -/
+theorem workerId_of_poolInit [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' : RtState}
+    {cell : BitVec 64} {m m' : MachineData}
+    (hpost : RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m') (hT : TopologyAt T m.dmem)
+    (hw : WordAt m.dmem cell 8 0)
+    (hapart : ∀ i < 8, ¬ σ.own (cell + BitVec.ofNat 64 i) ∧ ¬ scratch m S (cell + BitVec.ofNat 64 i) ∧
+      ¬ InRange (addrOf poolLabel) 16 (cell + BitVec.ofNat 64 i)) :
+    ∃ w0, WordAt m'.dmem cell 8 w0 ∧ w0 < T := by
+  obtain ⟨-, -, -, -, -, -, hT1⟩ := hT
+  refine ⟨0, hw.of_sameOutside hpost.2.2.2.1 fun i hi hm ↦ ?_, hT1⟩
+  obtain ⟨hown, hsc, hpl⟩ := hapart i hi
+  rintro (h | h | h | h)
+  · exact hown h
+  · exact hsc h
+  · exact hpl h
+  · simp only [Option.isNone_iff_eq_none] at h
+    rw [h] at hm
+    cases hm
 
 end
 

@@ -140,10 +140,10 @@ theorem cstep_snd_ne (c : Claim) {t t' : Nat} (h : t' ≠ t) (s : DataMem × MLo
     (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).2 t' = s.2 t' := by
   unfold cstep
   split
-  · simp [setLoc, h]
+  · simp [setAt, h]
   · split
     · rfl
-    · simp [setLoc, h]
+    · simp [setAt, h]
 
 /-- **A step of the window's claims from the run invariant**: it skips, when another claim holds its task,
 or represents the model's step, no other claim holding the task, each task held by one claim at most. -/

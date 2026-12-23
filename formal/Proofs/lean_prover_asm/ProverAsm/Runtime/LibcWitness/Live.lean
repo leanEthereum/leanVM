@@ -46,9 +46,8 @@ def liveHeap : Nat → UInt8 :=
     (0x2D0, 1)]
 
 /-- The statics' bytes from `topoW`: `TOPOLOGY` two performance workers and no efficiency worker,
-initialized; `POOL` the pool `liveP`, initialized; the pool's area's flag `1` (used); the rest
-zero (`GLOBAL_PANIC_COUNT` `0`). -/
-def liveRsv : Nat → UInt8 := wordsByte [(0, 2), (0x800, 0x10000020), (0x1400, 1)]
+initialized; `POOL` the pool `liveP`, initialized; the rest zero (`GLOBAL_PANIC_COUNT` `0`). -/
+def liveRsv : Nat → UInt8 := wordsByte [(0, 2), (0x800, 0x10000020)]
 
 /-- A byte of one of the two live blocks. -/
 def InBlk (q : BitVec 64) : Prop := InRange liveP poolBytes q ∨ InRange liveW (workerBytes * 2) q
@@ -60,9 +59,9 @@ theorem inBlk_iff {q : BitVec 64} : InBlk q ↔
   simp only [poolBytes, workerBytes]
   simp only [BitVec.toNat_ofNat]
 
-/-- The runtime owns the pool's area, its flag, and the heap but the two live blocks. -/
+/-- The runtime owns the heap but the two live blocks. -/
 def σL : RtState :=
-  ⟨fun p ↦ Rsv p ∨ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p),
+  ⟨fun p ↦ 0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p,
     [(liveP, poolBytes), (liveW, workerBytes * 2)]⟩
 
 /-- The memory of `σL`'s state, RSP at `0x40000000`. -/
@@ -76,11 +75,8 @@ theorem liveW_add (o : Nat) : liveW + BitVec.ofNat 64 o = bumpW + BitVec.ofNat 6
 
 /-- A byte of a live block is not the runtime's. -/
 theorem not_own_of_inBlk {q : BitVec 64} (h : InBlk q) : ¬ σL.own q := by
-  have h' := inBlk_iff.mp h
-  rintro (hr | ⟨-, -, hn⟩)
-  · unfold Rsv at hr
-    omega
-  · exact hn h
+  rintro ⟨-, -, hn⟩
+  exact hn h
 
 /-- Byte `i` of block `b`, for `i` below its size. -/
 theorem inBlk_of_live {b : BitVec 64 × Nat} (hb : b ∈ σL.live) {i : Nat} (hi : i < b.2) :
@@ -104,18 +100,18 @@ theorem inBlk_mapped {q : BitVec 64} (h : InBlk q) : (mL.dmem.get? q).isSome := 
 /-- **The heap's state with the two blocks live.** -/
 theorem heapInv_live : HeapInv σL mL.dmem liveH := by
   have hb : bumpW.toNat = 0x10000000 := rfl
-  refine ⟨?_, by decide, by decide, by decide, fun i hi => .inr ?_, fun p h1 h2 => ?_,
-    fun b hb' => ?_, extInvOf _ _ fun _ h => .inl h⟩
+  refine ⟨?_, by decide, by decide, by decide, fun i hi => ?_, fun p h1 h2 => ?_, fun b hb' => ?_⟩
   · have := memOf_heapWord liveRsv liveHeap (o := 0) (n := 8) (v := liveH) (by decide)
       (by decide) (by decide)
     simpa [mL, machOf] using this
   · have e : (bumpW + BitVec.ofNat 64 i).toNat = 0x10000000 + i := by
       rw [toNat_rsv (by rw [hb]; omega), hb]
+    simp only [σL]
     rw [e, inBlk_iff, e]
     omega
   · have h1' : 0x100002E0 ≤ p.toNat := h1
     have h2' : p.toNat < 0x20000000 := h2
-    exact ⟨.inr ⟨by omega, h2', by rw [inBlk_iff]; omega⟩, memOf_heap_some _ _ (by omega) h2'⟩
+    exact ⟨⟨by omega, h2', by rw [inBlk_iff]; omega⟩, memOf_heap_some _ _ (by omega) h2'⟩
   · -- Each block: past `heapStart + 16`, below the bump value, its size in the header below it,
     -- the header the runtime's.
     have hdr : ∀ (o n : Nat), 0x10000000 + o + 8 ≤ 0x100002E0 → 8 ≤ o →
@@ -124,7 +120,7 @@ theorem heapInv_live : HeapInv σL mL.dmem liveH := by
       intro o n h1 h2 h3 i hi
       have e : (bumpW + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = 0x10000000 + o + i := by
         rw [addr_add, toNat_rsv (by rw [hb]; omega), hb]; omega
-      refine .inr ⟨by rw [e]; omega, by rw [e]; omega, ?_⟩
+      refine ⟨by rw [e]; omega, by rw [e]; omega, ?_⟩
       rw [inBlk_iff, e]
       omega
     simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hb'
@@ -166,10 +162,7 @@ theorem gotApart_of_inBlk {q : BitVec 64} {n : Nat} (hn : q.toNat + n ≤ 2 ^ 64
 16 bytes. -/
 theorem rtPre_live : RtPre wrt 16 σL mL := by
   refine rtPre_of _ _ heapInv_live liveApart_live (fun p ho => ?_) fun b hb => ?_
-  · rcases ho with ho | ⟨h1, h2, -⟩
-    · unfold Rsv at ho
-      omega
-    · exact .inr ⟨h1, h2⟩
+  · exact .inr ⟨ho.1, ho.2.1⟩
   · refine gotApart_of_inBlk ?_ fun i hi => .inl ?_
     · simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl <;> decide
@@ -229,10 +222,8 @@ theorem statics_off {q : BitVec 64} (h : Statics q) :
     ¬ σL.own q ∧ (mL.dmem.get? q).isSome ∧ ¬ scratchRet mL 16 q ∧ GotApart q 1 := by
   have h' := statics_toNat h
   refine ⟨?_, ?_, fun hs => ?_, gotApart_of_inBlk (by have := q.isLt; omega) fun i hi => .inr ?_⟩
-  · rintro (hr | ⟨h1, -, -⟩)
-    · unfold Rsv at hr
-      omega
-    · omega
+  · rintro ⟨h1, -, -⟩
+    omega
   · show ((memOf liveRsv liveHeap).get? q).isSome
     rw [memOf_rsv _ _ (by omega) (by omega)]
     rfl

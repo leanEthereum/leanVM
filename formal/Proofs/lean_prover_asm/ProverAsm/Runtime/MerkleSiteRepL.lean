@@ -61,12 +61,12 @@ theorem sim_claim {D L : Type} {Rep : D × (Claim → L) → Conf → Prop} {hel
   rw [claimPairs_snd, ← runSteps_eq_foldl, claimPairs_map, runSteps_lift] at h
   exact h
 
-/-- The blocks of `l` run in turn, `131` steps each from their first: `absorbAll` over them, and
+/-- The blocks of `l` run in turn, `130` steps each from their first: `absorbAll` over them, and
 their tasks done. -/
 theorem runTrace_blocks (b : Nat) (rows : Nat → List (List UInt8)) :
     ∀ (l : List Nat) (pcs : Nat → AbsorbPc) (st : Builder), l.Nodup →
       (∀ k ∈ l, pcs k = .start (k * 2 ^ b) (rows k)) →
-      runTrace cx.π (l.flatMap fun k ↦ List.replicate 131 k) pcs st =
+      runTrace cx.π (l.flatMap fun k ↦ List.replicate 130 k) pcs st =
         (absorbAll cx.π b rows l st, fun t ↦ if t ∈ l then .done else pcs t)
   | [], pcs, st, _, _ => by
     refine Prod.ext rfl (funext fun t ↦ ?_)
@@ -108,21 +108,12 @@ end Ctx
 
 section Blocks
 
-/-- `l` with its entry for `t` set to `v`. -/
-def setLoc {M : Type} (l : Nat → M) (t : Nat) (v : M) : Nat → M := fun t' ↦ if t' = t then v else l t'
+@[simp] theorem setAt_idem {M : Type} (l : Nat → M) (t : Nat) (v w : M) :
+    setAt (setAt l t v) t w = setAt l t w := by
+  funext t'; by_cases h : t' = t <;> simp [setAt, h]
 
-@[simp] theorem setLoc_same {M : Type} (l : Nat → M) (t : Nat) (v : M) : setLoc l t v t = v := by
-  simp [setLoc]
-
-theorem setLoc_ne {M : Type} (l : Nat → M) {t t' : Nat} (v : M) (h : t' ≠ t) : setLoc l t v t' = l t' := by
-  simp [setLoc, h]
-
-@[simp] theorem setLoc_idem {M : Type} (l : Nat → M) (t : Nat) (v w : M) :
-    setLoc (setLoc l t v) t w = setLoc l t w := by
-  funext t'; by_cases h : t' = t <;> simp [setLoc, h]
-
-theorem setLoc_self {M : Type} (l : Nat → M) (t : Nat) : setLoc l t (l t) = l := by
-  funext t'; by_cases h : t' = t <;> simp [setLoc, h]
+theorem setAt_self {M : Type} (l : Nat → M) (t : Nat) : setAt l t (l t) = l := by
+  funext t'; by_cases h : t' = t <;> simp [setAt, h]
 
 variable {D M : Type} {step : Nat → D × (Nat → M) → D × (Nat → M)}
 
@@ -131,14 +122,14 @@ that agree at `t`, the same memory, and the first state with its entry for `t` t
 theorem runSteps_replicate_loc
     (hloc : ∀ t d (l l' : Nat → M), l t = l' t →
       (step t (d, l)).1 = (step t (d, l')).1 ∧
-        (step t (d, l)).2 = setLoc l t ((step t (d, l')).2 t)) (t : Nat) :
+        (step t (d, l)).2 = setAt l t ((step t (d, l')).2 t)) (t : Nat) :
     ∀ (k : Nat) (d : D) (l l' : Nat → M), l t = l' t →
       (runSteps (List.replicate k (step t)) (d, l)).1 = (runSteps (List.replicate k (step t)) (d, l')).1 ∧
         (runSteps (List.replicate k (step t)) (d, l)).2 =
-          setLoc l t ((runSteps (List.replicate k (step t)) (d, l')).2 t)
+          setAt l t ((runSteps (List.replicate k (step t)) (d, l')).2 t)
   | 0, _, l, l', h => ⟨rfl, by
-    show l = setLoc l t (l' t)
-    rw [← h, setLoc_self]⟩
+    show l = setAt l t (l' t)
+    rw [← h, setAt_self]⟩
   | k + 1, d, l, l', h => by
     obtain ⟨e1, e2⟩ := hloc t d l l' h
     obtain ⟨-, f2⟩ := hloc t d l' l' rfl
@@ -146,13 +137,13 @@ theorem runSteps_replicate_loc
     obtain ⟨a, ha⟩ : ∃ a, (step t (d, l')).2 t = a := ⟨_, rfl⟩
     rw [hA] at e1
     rw [ha] at e2 f2
-    have hs : step t (d, l) = (A, setLoc l t a) := Prod.ext e1 e2
-    have hs' : step t (d, l') = (A, setLoc l' t a) := Prod.ext hA f2
+    have hs : step t (d, l) = (A, setAt l t a) := Prod.ext e1 e2
+    have hs' : step t (d, l') = (A, setAt l' t a) := Prod.ext hA f2
     simp only [List.replicate_succ, runSteps]
     rw [hs, hs']
-    obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc t k A (setLoc l t a)
-      (setLoc l' t a) (by simp)
-    exact ⟨g1, by rw [g2, setLoc_idem]⟩
+    obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc t k A (setAt l t a)
+      (setAt l' t a) (by simp)
+    exact ⟨g1, by rw [g2, setAt_idem]⟩
 
 /-- **A claim's effect is its one-block claims' effects in turn**, when a claim's step does not depend
 on the claim (`step`), the claims' states are maps from tasks (`Nat → M`), every claim starts from one
@@ -161,38 +152,38 @@ theorem mStepsL_eff_blocks {cstep : Claim → Nat → D × (Nat → M) → D × 
     (hc : ∀ c t, cstep c t = step t) {l0 : Nat → M}
     (hloc : ∀ t d (l l' : Nat → M), l t = l' t →
       (step t (d, l)).1 = (step t (d, l')).1 ∧
-        (step t (d, l)).2 = setLoc l t ((step t (d, l')).2 t))
+        (step t (d, l)).2 = setAt l t ((step t (d, l')).2 t))
     (first : Nat) (c : Claim) (d : D) :
     (runSteps (Ctx.mStepsL cstep first c) (d, l0)).1 =
       (claimTasks c).foldl
         (fun d i ↦ (runSteps (Ctx.mStepsL cstep first ⟨i, i + 1, c.worker⟩) (d, l0)).1) d := by
   have hm : ∀ c', Ctx.mStepsL cstep first c' =
-      (claimTasks c').flatMap fun i ↦ List.replicate 131 (step (first + i)) := fun c' ↦ by
+      (claimTasks c').flatMap fun i ↦ List.replicate 130 (step (first + i)) := fun c' ↦ by
     simp only [Ctx.mStepsL, claimLabels, List.map_flatMap, List.map_replicate, hc]
   have h1 : ∀ i, Ctx.mStepsL cstep first ⟨i, i + 1, c.worker⟩ =
-      List.replicate 131 (step (first + i)) := fun i ↦ by
+      List.replicate 130 (step (first + i)) := fun i ↦ by
     rw [hm]; simp [claimTasks]
   -- Blocks of distinct tasks, from a state that agrees with `l0` on them.
   have key : ∀ (is : List Nat) (d : D) (l : Nat → M), is.Nodup → (∀ i ∈ is, l (first + i) = l0 (first + i)) →
-      (runSteps (is.flatMap fun i ↦ List.replicate 131 (step (first + i))) (d, l)).1 =
-        is.foldl (fun d i ↦ (runSteps (List.replicate 131 (step (first + i))) (d, l0)).1) d := by
+      (runSteps (is.flatMap fun i ↦ List.replicate 130 (step (first + i))) (d, l)).1 =
+        is.foldl (fun d i ↦ (runSteps (List.replicate 130 (step (first + i))) (d, l0)).1) d := by
     intro is
     induction is with
     | nil => intro _ _ _ _; rfl
     | cons i is ih =>
       intro d l hnd hl
       obtain ⟨hi, hnd⟩ := List.nodup_cons.mp hnd
-      obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc (first + i) 131 d l l0 (hl i List.mem_cons_self)
-      have hX : runSteps (List.replicate 131 (step (first + i))) (d, l) =
-          ((runSteps (List.replicate 131 (step (first + i))) (d, l0)).1,
-            setLoc l (first + i) ((runSteps (List.replicate 131 (step (first + i))) (d, l0)).2
+      obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc (first + i) 130 d l l0 (hl i List.mem_cons_self)
+      have hX : runSteps (List.replicate 130 (step (first + i))) (d, l) =
+          ((runSteps (List.replicate 130 (step (first + i))) (d, l0)).1,
+            setAt l (first + i) ((runSteps (List.replicate 130 (step (first + i))) (d, l0)).2
               (first + i))) := Prod.ext g1 g2
       rw [List.flatMap_cons, runSteps_append, List.foldl_cons, hX]
       refine ih _ _ hnd fun i' hi' ↦ ?_
       have hne : first + i' ≠ first + i := fun e ↦ hi (by
         have : i' = i := by omega
         exact this ▸ hi')
-      rw [setLoc_ne _ _ hne]
+      rw [setAt_ne _ _ hne]
       exact hl i' (List.mem_cons_of_mem _ hi')
   rw [hm, key (claimTasks c) d l0 (List.nodup_range' 1 (by decide)) fun _ _ ↦ rfl]
   simp only [h1]

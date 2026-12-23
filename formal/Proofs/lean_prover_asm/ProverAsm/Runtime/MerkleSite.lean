@@ -141,10 +141,6 @@ theorem eq_add_of_inRange {a q : BitVec 64} {n : Nat} (_ : InRange a n q) :
   simp only [BitVec.toNat_sub, BitVec.toNat_add]
   omega
 
-theorem add_ofNat_add (a : BitVec 64) (o i : Nat) :
-    a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
 /-- A word's bytes equal in two memories: the word reads the same. -/
 theorem wordAt_congr {a b : DataMem} {x : BitVec 64} {n v : Nat}
     (h : ∀ i < n, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))

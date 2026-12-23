@@ -69,7 +69,7 @@ theorem holdsAt_flatMap {α : Type} {f : α → List UInt8} {n : Nat} (hf : ∀ 
     omega
   have := getElem?_flatMap_const hf l k i hk hi'
   rw [List.getElem?_eq_getElem hlen, List.getElem?_eq_getElem hi, Option.some.injEq] at this
-  rw [ProverAsm.Witness.Commit.add_ofNat_add, h _ hlen, this]
+  rw [ProverAsm.Runtime.add_ofNat_add, h _ hlen, this]
 
 /-! ## The memory -/
 
@@ -299,7 +299,7 @@ theorem fillEnv_jump : FillEnvAt dmF .jump (envF 1) argsF := by
       h_ctx (56 + i) (by simp [w, NativeRustc.length_wordBytes]; omega), csZero i, ctxZero (56 + i) _ (by omega)]
   · rw [show off (envF 1).ms i = BitVec.ofNat 64 (baseA 1 + 0x300) + BitVec.ofNat 64 (16 + i) by
         show BitVec.ofNat 64 (baseA 1 + 0x310) + BitVec.ofNat 64 i = _
-        rw [← ProverAsm.Witness.Commit.add_ofNat_add (BitVec.ofNat 64 (baseA 1 + 0x300)) 16 i]; congr 1,
+        rw [← ProverAsm.Runtime.add_ofNat_add (BitVec.ofNat 64 (baseA 1 + 0x300)) 16 i]; congr 1,
       show off (envF 1).ctx (32 + i) = BitVec.ofNat 64 ctxA + BitVec.ofNat 64 (32 + i) from rfl,
       h3 (16 + i) (by simp [w, NativeRustc.length_wordBytes]; omega),
       h_ctx (32 + i) (by simp [w, NativeRustc.length_wordBytes]; omega), csZero (16 + i),
