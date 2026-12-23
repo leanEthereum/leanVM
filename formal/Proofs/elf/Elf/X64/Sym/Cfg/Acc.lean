@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.At
 public import Elf.X64.Sym.Cfg.At2
+public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkAcc
 
 /-!
@@ -28,6 +29,11 @@ theorem _root_.Eventually.thenR {σ : Type} {R₁ R₂ : σ → (σ → Prop) �
     (hlift : ∀ s P, R₁ s P → R₂ s P) (h : Eventually R₁ P s) (k : ∀ s', P s' → Eventually R₂ Q s') :
     Eventually R₂ Q s :=
   eventually_trans _ _ _ _ (h.of_imp hlift) k
+
+/-- Sequencing under any step relation: a run to `P`, then from each state of `P` a run to `Q`. -/
+theorem _root_.Eventually.bindR {σ : Type} {R : σ → (σ → Prop) → Prop} {P Q : σ → Prop} {s : σ}
+    (h : Eventually R P s) (k : ∀ s', P s' → Eventually R Q s') : Eventually R Q s :=
+  eventually_trans _ _ _ _ h k
 
 /-- **`Spec` under any step relation `tr`**: from `entry`, from each state `P` holds of, the run under
 `tr` returns, RSP 8 above, in a state `Q` relates to the entry's. `Spec entry P Q` is
@@ -203,6 +209,64 @@ theorem At2.walkR {tr : MachineState → (MachineState → Prop) → Prop}
   subst hpc
   exact Eventually.thenR hlift (run_reachesAcc hp hw hA.wf (fun _ h => mem_of_allOf hret h) hA.m
     (hin.rd _ _) (hin.wr _ _)) fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
+
+/-- **A walk under any step relation `tr`** that takes every step within `Rd` and `Wr` (`hlift`),
+from a state `S` describes in `env` (`walk_then`), `env`'s regions within them. -/
+theorem walk_thenR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive}
+    {jt : List (Nat × Nat)} {cuts : List Nat} {env : Env} (hp : Placed code k) {i : Nat} {S : SState}
+    {lv : List Leaf} (hw : run code jt cuts i S = some lv) (hwf : env.WFRo)
+    (hret : AllOf (fun lf => lf.stop.RetOk env k) lv)
+    (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i))
+    (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      r ∉ env.roRegions → ∀ i < n, Wr (b + BitVec.ofNat 64 i))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data)
+    {R : MachineState → Prop}
+    (cont : AllOf (fun lf => ∀ st', lf.Holds env k st' → Eventually tr R st') lv) :
+    Eventually tr R st := by
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  exact Eventually.thenR hlift (run_reachesAcc hp hw hwf (fun _ h => mem_of_allOf hret h) hm hRd hWr)
+    fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
+
+/-- **`At2.call` under any step relation `tr`**: the callee's contract a `SpecR tr`. -/
+theorem At2.callR {tr : MachineState → (MachineState → Prop) → Prop} {Out : BitVec 64 → Prop}
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {S : SState} (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop}
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
+    (hspec : SpecR tr (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
+    (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
+        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
+          BitVec.ofNat 64 j) =
+        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
+          q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually tr (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2)
+      st1 :=
+  call_leafR hpc hspec hPc fun _ hpc2 hsp2 hq =>
+    .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
 
 /-- `Cfg.spec2` under any step relation `tr`. -/
 theorem Cfg.spec2R {tr : MachineState → (MachineState → Prop) → Prop} {Out : BitVec 64 → Prop}

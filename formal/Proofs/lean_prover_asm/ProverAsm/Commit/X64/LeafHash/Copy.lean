@@ -63,25 +63,11 @@ public section
 
 /-! ## Addresses by their numbers -/
 
-theorem InRange.toNat {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange b n a) :
-    b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n := by
-  obtain ⟨i, hi, rfl⟩ := InRange.exists h
-  unfold NoWrap at hnw
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
-
-theorem inRange_of_toNat {b a : BitVec 64} {n : Nat} (h1 : b.toNat ≤ a.toNat)
-    (h2 : a.toNat < b.toNat + n) : InRange b n a := by
-  unfold InRange
-  rw [BitVec.toNat_sub]
-  have := a.isLt
-  omega
-
 /-- The calls with no results: the ghosts as they were. -/
 theorem gC_empty [Kraken.Labels] {env : Env} {d : MachineData} : gC [] [] [] env d = env.vars := rfl
 
 section
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- The numbers of the frame and the tile. -/
 theorem Pre.nums (hpre : Pre c) :
@@ -142,7 +128,7 @@ theorem Pre.buf_toNat (hpre : Pre c) {a : BitVec 64} {len i : Nat} (h : BufAt c.
 
 /-- **A call of `memcpy` into slot `s`**: the last `kept` bytes of row `t * pt + s` there, the rest
 of `Mem` kept; then `B`, the ghosts as they were. -/
-theorem copy_call (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S)
+theorem copy_call (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
     {A B : Cut2} (hAr : A.rs = entry.rs) (hBr : B.rs = entry.rs) (hAb : A.born = [])
     (hAd : A.dirty = [(0, 0, fsz)]) (hBd : B.dirty = [(0, 0, fsz)]) (hBa : B.aliases = [])
     (hBb : B.bounds = [])
@@ -158,7 +144,7 @@ theorem copy_call (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S)
     (hsi : reg st1.data .rsi = c.rows + BitVec.ofNat 64 ((t * c.pt + s) * c.rb + (c.rb - c.kept)))
     (hdx : reg st1.data .rdx = BitVec.ofNat 64 c.kept)
     (hP : ∀ d, Mem c d done t (s + 1) → P' g d) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k c.m0 fsz c.Out NoH B P' g st2) st1 := by
+    Eventually tr (fun st2 => At2 k c.m0 fsz c.Out NoH B P' g st2) st1 := by
   have h17 := base17 hA
   have hb0 := region0 (A := A) (k := k) (d := st.data) hAr h17
   obtain ⟨hbN, htN, hstN, hSn, hnR, hR8⟩ := hpre.nums
@@ -221,7 +207,21 @@ theorem copy_call (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S)
       rw [hdi, hsi, hdx, hkN]; unfold Apart; rw [hdN, hsN]; omega
     · show Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (rspOf st1.data) 8
       rw [hdi, hdx, hkN, hrsp]; unfold Apart; rw [hdN]; omega
-  refine Eventually.mono (At2.call hA hm hpc hMC hPc hi (B := B) (H' := NoH) (P' := P')
+  -- `memcpy`'s accesses: its stack, the row's tail it reads, the slot it writes.
+  have hRd : ∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data c.S q →
+      c.Rd q := fun q h => h.elim
+    (fun h => by
+      rw [hsi, hdx, hkN] at h
+      exact rd_of_rows h (by rw [hsN]; omega) (by rw [hsN]; omega))
+    fun h => .inl (hpre.callee_wr hrsp hpre.scratch_le h)
+  have hWr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data c.S q →
+      c.Wr q := fun q h => h.elim
+    (fun h => by
+      rw [hdi, hdx, hkN] at h
+      exact hpre.wr_of_frame h (by rw [hdN, htN]; omega) (by rw [hdN, htN]; omega))
+    fun h => hpre.callee_wr hrsp hpre.scratch_le (scratchRet_of_scratch h)
+  refine Eventually.monoR (At2.callR hA hm hpc hr.mc ⟨hPc.1, hPc.2.1, hPc.2.2, hRd, hWr⟩ hi
+    (B := B) (H' := NoH) (P' := P')
     (σ := []) (res := []) (resM := []) (p := 4) (lim := wLim) (clim := tileLim) (cp := [])
     (Rc := scratch st1.data c.S) hok fun st2 hq => ?_) fun st2 h => h
   obtain ⟨⟨⟨dm, ⟨-, hbytes, hso, hsaved⟩, hscr⟩, hkept⟩, hdf2⟩ := hq
