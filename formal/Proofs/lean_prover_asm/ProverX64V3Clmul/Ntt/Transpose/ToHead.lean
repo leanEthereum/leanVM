@@ -45,13 +45,6 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
   g 20 = x.c.cl ∧ g 21 = x.c.fp ∧ g 22 = x.c.view ∧ g 23 = x.c.cap ∧ g 29 = x.cell ∧
     g 41 = x.cell + 8#64 ∧ (g 30).toNat = x.t
 
-/-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
-holding some lines, the runtime owning only outer memory or what was not data memory at the
-entry, and no block newly live but the lines (`NewLiveIn`). -/
-def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
-  ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
-    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []
-
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
   ∀ t', (reg x.m0 .rsi).toNat ≤ t' → t' < t → ∀ i < x.c.chunk,
@@ -68,7 +61,7 @@ tiles before it done, the bytes the closure only reads as at the entry, the runt
 direction flag clear. -/
 def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HG x g ∧ (reg x.m0 .rsi).toNat ≤ (g 30).toNat ∧ (g 30).toNat < (reg x.m0 .rdx).toNat ∧
-    Done x (g 30).toNat d.dmem ∧ MemOk x d.dmem ∧ RtNow x d ∧ d.df = false
+    Done x (g 30).toNat d.dmem ∧ MemOk x d.dmem ∧ RtNow x.scr d ∧ d.df = false
 
 /-- **The bytes a step may change** without touching the regions of `TlmPre`: the call's stack,
 the outer memory, what was not data memory at the entry, and the workers' scratches. -/
@@ -88,11 +81,6 @@ theorem inRange_off {a : BitVec 64} {n o i : Nat} (hn : n ≤ 2 ^ 64) (h : o + i
   rw [BitVec.add_assoc, BitVec.add_comm a, BitVec.add_sub_cancel, ← BitVec.ofNat_add,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   exact h
-
-theorem mapped_of_inRange {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d a n)
-    (hq : InRange a n q) : (d.get? q).isSome := by
-  have := h _ hq
-  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
 theorem mapped8 {d : DataMem} {a w : BitVec 64} (h : KeccakF.WordAt d a w) : Mapped d a 8 :=
   fun i hi ↦ by rw [h i (by simpa using hi)]; rfl
@@ -198,11 +186,11 @@ theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept 
 /-- **The runtime at the head**: from `c15`'s, the scratches kept. -/
 theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
-    (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
+    (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x.scr d := by
   obtain ⟨σ, hrt, hl, ho⟩ := hrk
-  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr,
-    by rw [Function.update_eq_self]; exact newLiveIn_of_live fun b hb ↦ by rw [← hl]; exact hb⟩
-  rw [Function.update_eq_self]
+  refine ⟨σ, x.scr.lines x.scr.w, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr,
+    by rw [ScrCtx.linesW_lines (x := x.scr)]; exact newLiveIn_of_live fun b hb ↦ hl ▸ hb⟩
+  rw [ScrCtx.linesW_lines (x := x.scr)]
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,
       InRange (scratchCell (x.tbs i) x.off) scratchCellBytes
@@ -214,7 +202,7 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     fun h ↦ by rw [hl]; exact (hts i hi).2.1 h, (hts i hi).2.2.1,
     fun p hp ↦ ⟨fun hown ↦ ?_, ((hts i hi).2.2.2 p hp).2⟩⟩,
     fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hl]; exact hb,
-    fun p hp ↦ (ho p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (by rw [← hl]; exact hb) hn⟩
+    fun p hp ↦ (ho p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hl ▸ hb : b ∈ x.σ0.live) hn⟩
   · have hin := hcell i hi j hj
     rcases hR _ h with h | (h | h | h) | h
     · exact hx.scratchOff i hi _ (.inl hin) h

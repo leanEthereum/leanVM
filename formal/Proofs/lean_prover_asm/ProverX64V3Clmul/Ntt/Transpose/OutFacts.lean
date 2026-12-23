@@ -136,18 +136,18 @@ theorem regV_notOut (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat �
 
 /-- **A write on the call's stack or in the output** keeps the runtime with the scratch borrowed. -/
 theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len f : Nat}
-    (h : RtIn x d l len f) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
+    (h : RtIn x.scr d l len f) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W)
-    (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange x.c.out (8 * x.c.outLen) p) : RtIn x d' l len f := by
+    (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange x.c.out (8 * x.c.outLen) p) : RtIn x.scr d' l len f := by
   obtain ⟨σ, hrt, hf, hot, hF⟩ := h
   have h0 := hx.tlsT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h
-    · exact hF.stack hx h hown
+    · exact hF.stack hx.scr h hown
     · have ho := outByte_off hx h
       rcases hF.2.2.2.2.2.1 p hown with h' | h'
       · exact ho.2.2.2.2.1 h'
-      · unfold Unm at h'
+      · change (x.m0.dmem.get? p).isNone at h'
         have := ho.2.2.2.2.2
         rw [Option.isNone_iff_eq_none.mp h'] at this
         cases this

@@ -159,7 +159,7 @@ theorem head_view (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph
 /-- `SCRATCH`'s words at a cut whose region `8` is the cell: the borrow flag `0`, the state byte `0`
 or `1`. -/
 theorem cell_vals (hx : Ok x) {c : Cut2} {g : Nat → BitVec 64} {d : MachineData}
-    (hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40)) (hrt : RtNow x d) :
+    (hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40)) (hrt : RtNow x.scr d) :
     (Sym.load 8 0 8).eval (c.envAt k g d) = 0#64 ∧
       ∃ s, (Sym.un (.zext .W8) .W32 (.load 8 32 1)).eval (c.envAt k g d) = BitVec.ofNat 64 s ∧
         (s = 0 ∨ s = 1) := by

@@ -178,7 +178,7 @@ message. -/
 theorem fresh_lane (hx : Ok x) {B : Cut2} (hc : B.rs.take 14 = rsV) {g : Nat → BitVec 64}
     (hHG : HG x g) (hVG : VG x g) (e17 : g 17 = x.fb) (e5 : g 5 = x.a)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {d : MachineData}
-    (hk : Kept x.m0.dmem d.dmem) {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x d l len f) {p : Nat}
+    (hk : Kept x.m0.dmem d.dmem) {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x.scr d l len f) {p : Nat}
     (hp : 14 ≤ p) (hroV : ∀ r ∈ roV, r ∈ B.ro) (hreg : ∀ r, 14 ≤ r → ∀ b n, (B.regions g)[r]? = some (b, n) → LaneRegion x B l r b n)
     (hdist : ∀ r r2 b b2, r ≠ r2 → 14 ≤ r → 14 ≤ r2 → (B.regions g)[r]? = some (b, 8) →
       (B.regions g)[r2]? = some (b2, 8) → r ∈ B.born → r2 ∈ B.born → b ≠ b2) :
@@ -187,7 +187,7 @@ theorem fresh_lane (hx : Ok x) {B : Cut2} (hc : B.rs.take 14 = rsV) {g : Nat →
   have h0 := hx.tlsT
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have lineRt : ∀ {q}, InRange (lineBlock l).1 (lineBlock l).2 q → RtMem x.σ0 x.T x.lines x.m0.dmem q :=
-    fun h ↦ hR.2.1 0 h0 _ (by rw [lines0_zero]; exact h)
+    fun h ↦ hR.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact h)
   -- The bytes of a region from `14` on and of one below.
   have low : ∀ r2 b2 n2, r2 < 14 → (B.regions g)[r2]? = some (b2, n2) →
       0 < n2 ∧ ∀ i < n2, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (b2 + BitVec.ofNat 64 i) :=
@@ -197,7 +197,7 @@ theorem fresh_lane (hx : Ok x) {B : Cut2} (hc : B.rs.take 14 = rsV) {g : Nat →
   rcases hreg r hr14 b n hb with ⟨hborn, rfl, j, hj, rfl⟩ | ⟨hborn, hro, rfl, m, hm, rfl⟩
   · obtain ⟨hmap, hnw, hin⟩ := lineWord hF hj
     refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd hborn h,
-      fun _ k hk ↦ (hR.linesOut h0 (hin k hk)).imp id Option.isNone_iff_eq_none.mp⟩
+      fun _ k hk ↦ (hR.linesOut hx.scr (hin k hk)).imp id Option.isNone_iff_eq_none.mp⟩
     rcases Nat.lt_or_ge r2 14 with h2 | h2
     · obtain ⟨hn2, hoff⟩ := low r2 b2 n2 h2 hb2
       exact apart_of_ne (by decide) hn2 fun i hi k hk e ↦ hoff k hk (e ▸ lineRt (hin i hi))

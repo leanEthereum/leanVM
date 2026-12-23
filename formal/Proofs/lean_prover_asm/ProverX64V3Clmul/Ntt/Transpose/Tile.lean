@@ -84,26 +84,6 @@ theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d
   rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
   exact h t' h1 h2 i hi j hj
 
-/-- The runtime at the head stays under writes on the call's stack. -/
-theorem RtNow.trans (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
-    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
-    (hW : ∀ a, W a → scratchRet x.m0 x.n a) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
-  refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩,
-    fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj _ hw ↦
-      hx.scratchOff i hi _ (.inl (inRange_self hj)) (hW _ hw), (hts i hi).2.1, (hts i hi).2.2.1,
-      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
-  have hst := hW p hw
-  rcases h5 p hp with h | h | ⟨i, hi, h⟩
-  · exact hx.stackNotOwn hst h
-  · have := hx.stackMapped hst
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-  · exact hx.scratchOff i hi p (.inr h) hst
-
 end
 
 public section
@@ -319,7 +299,7 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hVG : VG x g' := head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
   have hP' : PT x g' st'.data :=
     ⟨⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, hlo, hhi,
-      hdone.trans hx (Nat.le_of_lt hhi) hW fun a h ↦ .inl (hWs a h), hmo', hrt.trans hx hk hW hWs,
+      hdone.trans hx (Nat.le_of_lt hhi) hW fun a h ↦ .inl (hWs a h), hmo', hrt.trans hx.scr hk hW hWs,
       hm.df.trans hdf⟩, hVG⟩
   refine hA'.next (S := S) (B := c98) (σ := σ98) (p := 9) (lim := [(0, 24, 120)]) hm hpc hok
     (fresh98 hx ⟨h20, h21, h22, h23, h29, h41, ht⟩ hVG e17 hk')
