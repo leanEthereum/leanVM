@@ -25,21 +25,24 @@ open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten eval_load apart_of_not_i
 /-- After `drain`: region `0` the `Pool` (`pR`). -/
 def joinS (pR : Reg64) : SState := init [640] [(pR, .ptr 0 0)]
 
-/-- **`entry`'s read**: one leaf at the loop `cl`, RAX `entry`, RDX `CLOSED`, no write, RSP, `pR`
-and `kr` kept. -/
-def j0Ok (pR : Reg64) (kr : List Reg64) (cl : Nat) : List Leaf → Bool
+/-- **`entry`'s read**: one leaf at the loop `cl`, RAX `entry`, `cR` `CLOSED` (set here, or with
+`cSet` set before `drain`'s call and kept here: `DispCode.cSet`), no write, RSP, `pR` and `kr`
+kept. -/
+def j0Ok (pR : Reg64) (kr : List Reg64) (cl : Nat) (cR : Reg64) (cSet : Bool) : List Leaf → Bool
   | [lf] => decide (lf.conds = []) && decide (lf.stop = .at cl) &&
       decide (lf.S.reg .rax = some (.load 0 256 8)) &&
-      decide (lf.S.reg .rdx = some (.lit 9223372036854775808)) && decide (lf.S.mem = []) &&
+      (if cSet then keepsAll lf.S [cR] else decide (lf.S.reg cR = some (.lit 9223372036854775808))) &&
+      decide (lf.S.mem = []) &&
       decide (lf.S.reg pR = some (.ptr 0 0)) && keepsAll lf.S (.rsp :: kr)
   | _ => false
 
-/-- **The `CLOSED` loop's way out**, at `un`: `entry` written with `CLOSED`, nothing else; RSP,
-`pR` and `kr` kept. -/
-def closeGood (pR : Reg64) (kr : List Reg64) (un : Nat) (lf : Leaf) : Bool :=
+/-- **The `CLOSED` loop's way out**, at `un`: `entry` written with `CLOSED` (`entry | cR`, or the
+literal), nothing else; RSP, `pR` and `kr` kept. -/
+def closeGood (pR : Reg64) (kr : List Reg64) (un : Nat) (cR : Reg64) (lf : Leaf) : Bool :=
   decide (lf.stop = .at un) &&
-    decide (lf.S.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg .rdx)⟩]) && writesIn [0] lf.S &&
-    decide (lf.S.reg pR = some (.ptr 0 0)) && keepsAll lf.S (.rsp :: kr)
+    decide (lf.S.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg cR)⟩] ∨
+      lf.S.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.lit 9223372036854775808)⟩]) &&
+    writesIn [0] lf.S && decide (lf.S.reg pR = some (.ptr 0 0)) && keepsAll lf.S (.rsp :: kr)
 
 /-- `IN_TASK`'s aliases at the locks' release: the frame word at `itO`, or the registers `itR`
 where there are some (`DispSite.itRegs`). -/
@@ -164,25 +167,26 @@ theorem cCas_eval [Kraken.Labels] {env : Env} (h1 : env.regs .rax = BitVec.ofNat
   rw [h1, h2]; decide
 
 omit [Host] in
-/-- `exited` is the joined count `0` when RAX and `exited` are `0`, RDX `CLOSED`. -/
-theorem cExitJ_eval [Kraken.Labels] {env : Env} (h1 : env.regs .rax = BitVec.ofNat 64 0)
-    (h2 : env.regs .rdx = BitVec.ofNat 64 9223372036854775808)
-    (h3 : env.load 0 384 8 = BitVec.ofNat 64 0) : cExitJ.eval env = true := by
+/-- `exited` is the joined count `0` when RAX and `exited` are `0`, `cR` `CLOSED`. -/
+theorem cExitJ_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
+    (h2 : env.regs cR = BitVec.ofNat 64 9223372036854775808)
+    (h3 : env.load 0 384 8 = BitVec.ofNat 64 0) : (cExitJ cR).eval env = true := by
   show CmpOp.apply .eq .W64 (env.load 0 384 8) (BinOp.apply .bzhi .W64 (env.regs .rax)
-    (BinOp.apply .merge .W8 (BinOp.apply .or .W64 (env.regs .rax) (env.regs .rdx))
+    (BinOp.apply .merge .W8 (BinOp.apply .or .W64 (env.regs .rax) (env.regs cR))
       (BitVec.ofNat 64 63))) = true
   rw [h1, h2, h3]; decide
 
 /-- **`entry`'s read and the `CLOSED` loop**: from `drain`'s return with the `Pool` at `p` as `JoinAt`
-gives it, to the locks' release (`un`): `entry` written in the `Pool` only, RSP, `pR` and `kr`
-kept. -/
+gives it (with `cSet`, `CLOSED` in the kept `cR`), to the locks' release (`un`): `entry` written in
+the `Pool` only, RSP, `pR` and `kr` kept. -/
 theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)} {cuts : List Nat}
-    {pR : Reg64} {kr : List Reg64} {back cl un : Nat}
+    {pR cR : Reg64} {cSet : Bool} {kr : List Reg64} {back cl un : Nat}
     {lvJ : List Leaf} (hJ : run code jt cuts back (joinS pR) = some lvJ)
-    (okJ : j0Ok pR kr cl lvJ = true) {lvC : List Leaf}
+    (okJ : j0Ok pR kr cl cR cSet lvJ = true) {lvC : List Leaf}
     (hC : run code jt cuts cl (joinS pR) = some lvC)
-    (okC : leavesOk (closeGood pR kr un) closeBad lvC = true) {st : MachineState}
+    (okC : leavesOk (closeGood pR kr un cR) (closeBad cR) lvC = true) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + back)) (hpR : reg st.data pR = p)
+    (hcR : cSet = true → reg st.data cR = BitVec.ofNat 64 9223372036854775808)
     (hJ2 : JoinAt p st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + un) ∧
       (∀ r ∈ Reg64.rsp :: pR :: kr, reg st'.data r = reg st.data r) ∧
@@ -204,7 +208,7 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     | [], h' => simp [j0Ok] at h'
     | _ :: _ :: _, h' => simp [j0Ok] at h'
   simp only [j0Ok, Bool.and_eq_true, decide_eq_true_eq] at okJ
-  obtain ⟨⟨⟨⟨⟨⟨-, hstJ⟩, hraxJ⟩, hrdxJ⟩, hmemJ⟩, hpJ⟩, hkJ⟩ := okJ
+  obtain ⟨⟨⟨⟨⟨⟨-, hstJ⟩, hraxJ⟩, hcJ⟩, hmemJ⟩, hpJ⟩, hkJ⟩ := okJ
   refine walk_cases hp hJ (hwfP st.data rfl) (fun lf' hlf ↦ by
       rw [List.mem_singleton] at hlf; subst hlf; rw [hstJ]; trivial) hpc
     (hmP st.data hpR) fun lf' hlf st4 h4 ↦ ?_
@@ -228,19 +232,26 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
   have hrax4 : env4.regs .rax = BitVec.ofNat 64 0 :=
     (hm4.regs _ _ hraxJ).trans (eval_load (by
       show WordAt st.data.dmem (p + BitVec.ofNat 64 256) 8 0; exact hJ2.entry))
-  have hrdx4 : env4.regs .rdx = BitVec.ofNat 64 9223372036854775808 := hm4.regs _ _ hrdxJ
-  have hbadC : ∀ cc ∈ closeBad, cc.1.eval env4 = !cc.2 := by
+  have hcR4 : env4.regs cR = BitVec.ofNat 64 9223372036854775808 := by
+    rcases Bool.eq_false_or_eq_true cSet with hs | hs
+    · simp only [hs, ↓reduceIte] at hcJ
+      exact (reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hcJ (List.mem_singleton_self _)).trans
+        (hcR hs)
+    · simp only [hs, Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcJ
+      exact hm4.regs _ _ hcJ
+  have hbadC : ∀ cc ∈ closeBad cR, cc.1.eval env4 = !cc.2 := by
     intro cc hcc
     simp only [closeBad, List.mem_cons, List.not_mem_nil, or_false] at hcc
     rcases hcc with rfl | rfl
     · exact cCas_eval hrax4 (hL hJ2.entry)
-    · exact cExitJ_eval hrax4 hrdx4 (hL hJ2.exited)
+    · exact cExitJ_eval hrax4 hcR4 (hL hJ2.exited)
   have hwf4 := hwfP st4.data hd4
   refine walk_cases hp hC hwf4 (leavesOk_retOk okC) hpc4 (hmP st4.data hpR4) fun lf hlf st5 h5 ↦ ?_
   obtain ⟨hm5, hcs5, hpc5⟩ := h5
   have hg := leaf_good okC hbadC hlf hcs5
   simp only [closeGood, Bool.and_eq_true, decide_eq_true_eq] at hg
   obtain ⟨⟨⟨⟨hst5, hmem5⟩, hwi5⟩, hp5⟩, hk5⟩ := hg
+  obtain ⟨v5, hmem5⟩ : ∃ v, lf.S.mem = [⟨0, 256, 8, v⟩] := hmem5.elim (⟨_, ·⟩) (⟨_, ·⟩)
   rw [hst5] at hpc5
   have kp5 : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st5.data r = reg st4.data r := fun r hr ↦ by
     rcases List.mem_cons.mp hr with rfl | hr
@@ -396,15 +407,17 @@ theorem join_step (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     {kr : List Reg64} (hit : itOk K kr = true) {jt : List (Nat × Nat)} {cuts : List Nat} {pR : Reg64}
     {cl un lockO : Nat} {lk : Bool} (hlo : lk = true → (lockO, 8, DVal.lock) ∈ K.slots)
-    (hcs : (pR :: kr).all (fun r ↦ calleeSaved r) = true)
+    (hcs : (pR :: kr).all (fun r ↦ calleeSaved r) = true) {cR : Reg64} {cSet : Bool}
     {lvJ : List Leaf} (hJ : run code jt cuts K.back (joinS pR) = some lvJ)
-    (okJ : j0Ok pR kr cl lvJ = true) {lvC : List Leaf}
+    (okJ : j0Ok pR kr cl cR cSet lvJ = true) {lvC : List Leaf}
     (hC : run code jt cuts cl (joinS pR) = some lvC)
-    (okC : leavesOk (closeGood pR kr un) closeBad lvC = true) {lvU : List Leaf}
+    (okC : leavesOk (closeGood pR kr un cR) (closeBad cR) lvC = true) {lvU : List Leaf}
     (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU)
     (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {Sd : Nat}
     (hSd : Sd + drainFrame + 8 ≤ c.S) {md : MachineState} (hd : AtDrain K k c n Sd sh.data md)
-    (hpR : reg md.data pR = c.X.p) {Bf : BitVec 64 → Prop}
+    (hpR : reg md.data pR = c.X.p)
+    (hcR : cSet = true → reg md.data cR = BitVec.ofNat 64 9223372036854775808)
+    (hcRs : cSet = true → calleeSaved cR = true) {Bf : BitVec 64 → Prop}
     (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q) {st : MachineState}
     (hpc : st.pc = retOf md.data) (hrsp : rspOf st.data = rspOf md.data + 8#64)
     (hsv : Saved md.data st.data) (hdf : st.data.df = false)
@@ -448,7 +461,9 @@ theorem join_step (hp : Placed code k)
     fun i hi ↦ hstat2 (hGS i hi)
   have hpRst : reg st.data pR = c.X.p := (hsv.1 pR (hcs' pR (by simp))).trans hpR
   have hback : st.pc = Host.addrOf (k + K.back) := hpc.trans hd.retA
-  refine Eventually.bind (close_step hp hJ okJ hC okC hback hpRst hJ2) fun st5 h5 ↦ ?_
+  have hcRst : cSet = true → reg st.data cR = BitVec.ofNat 64 9223372036854775808 :=
+    fun h ↦ (hsv.1 cR (hcRs h)).trans (hcR h)
+  refine Eventually.bind (close_step hp hJ okJ hC okC hback hpRst hcRst hJ2) fun st5 h5 ↦ ?_
   obtain ⟨hpc5, kp5, hdf5, hk25, hoff5, hpool5⟩ := h5
   -- Frame bytes from region `0`'s `16`: as at `md`.
   have hfr5 : ∀ {o : Nat}, 16 ≤ o → o < K.fsz →

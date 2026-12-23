@@ -9,7 +9,7 @@ public meta import ProverX64V3Clmul.Ntt.Transform.Walks
 Each walk from a cut of `Ntt.Transform.Cuts` (directive 196 on) to the next cuts, the calls and the
 stops, checked by the kernel, and each leaf's edge (`edgeOk2`), call (`callOk2`, `__tls_get_addr`'s
 result RAX the ghost `30`; `replicate`'s, none) or return (`exitOk`). The segments between
-`c291` and `c427`, `c439` and `c816`, `c926` and `c1158`, `c1022` and `c1158`, `c1231` and `c1417` are
+`c291` and `c427`, `c439` and `c816` (the gathered passes' loop, `Ntt.Transform.Walks3`), `c926` and `c1158`, `c1022` and `c1158`, `c1231` and `c1417` are
 not walked (`Ntt.Transform.Segs`). The divisions continued from `step_div`'s or `step_divw`'s state
 (`afterDiv`):
 
