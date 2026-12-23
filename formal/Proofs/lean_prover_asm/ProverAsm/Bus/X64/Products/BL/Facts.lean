@@ -47,8 +47,9 @@ structure PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   D : (g 26).toNat = a.D
   D64 : a.D < 64
   task : g taskG = sc.tbs 0 + dtpoff
-  rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
-    PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d ∧
+    (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
+    PoolNow σ0 m0 σ T pool wp cell sc a.taken d.dmem ∧
     (∀ t' : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t')) (a.leaves t').ones) ∧
     (∀ t' : Fin 3, t < t'.val →
       LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t'.val)) (a.bufs t') (a.leaves t')) ∧
