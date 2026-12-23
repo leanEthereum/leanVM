@@ -146,6 +146,35 @@ def cG4 : Cut2 :=
 `IN_TASK` clear. -/
 def c6 : Cut2 := cutD3 2382 [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .ptr 0 1272), (.r15, .ptr rWin 0)] wD4p
 
+/-! ## The panics -/
+
+/-- The workers' count, `g 84 + g 85`. -/
+def nW4 : Sym := .bin .add .W64 (.var 84) (.var 85)
+
+/-- The panic of the cell's index `bzhi(i, 16)` above `65535` (`7566`, the small fill's head). -/
+def pBzhi : List (SBool × Bool) :=
+  [(.and (.not (.cmp .ult .W64 (.bin .bzhi .W64 (.var 233) (.lit 16)) (.lit 65535)))
+    (.not (.cmp .eq .W64 (.bin .bzhi .W64 (.var 233) (.lit 16)) (.lit 65535))), true)]
+
+/-- The panic of no worker (`g 84 + g 85 = 0`) with at least two threads (`7310`, D4's start). -/
+def pWorkers : List (SBool × Bool) :=
+  [(.cmp .eq .W64 (.bin .and .W64 nW4 nW4) (.lit 0), true),
+    (.cmp .ult .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 2), false)]
+
+/-- The panic of the cell's count at least `g_powers`' length (ghost 26) (`7566`, the cell). -/
+def pCount : List (SBool × Bool) :=
+  [(.or (.cmp .ult .W64 (.var 26) (.load rN 24 4)) (.cmp .eq .W64 (.var 26) (.load rN 24 4)), true)]
+
+/-- **The panics a walk of D4 from `A` may reach**, each by the conditions its leaf carries, which the proofs refute
+(none is a stop of the run): the cell's count's at the cell (`cC4`), else the index's and the workers'. -/
+def panicsD4 (A : Cut2) : List (List (SBool × Bool)) := if A.i == 2362 then [pCount] else [pBzhi, pWorkers]
+
+/-- **A stop leaf carries a panic's conditions** (one of `ps`). -/
+def stopPanic (ps : List (List (SBool × Bool))) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at j => !stopSites.contains j || ps.any fun p => p.all lf.conds.contains
+  | _ => true
+
 /-- D4's cuts' directives. -/
 def cutsD4 : List Nat := [2165, 2229, 2232, 2336, 2348, 2362, 2370, 2382, 3447, 3455, 3465] ++ stopSites
 

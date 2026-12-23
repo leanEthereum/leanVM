@@ -36,8 +36,10 @@ def callD4 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
     S.reg .rdi == some (.lit 202) && S.reg .rdx == some (.lit 129) && callGen [] [] A cWF4 S
   else false
 
-/-- **A leaf of a walk of D4 from `A`.** -/
-def leafD4Ok (A : Cut2) (lf : Leaf) : Bool := leafGen cutD4 callD4 [] A lf
+/-- **A leaf of a walk of D4 from `A`**, its edge's aliases holding (`alEdge`), a stop only at a panic
+(`stopPanic`). -/
+def leafD4Ok (A : Cut2) (lf : Leaf) : Bool :=
+  leafGen cutD4 callD4 [] A lf && alEdge cutD4 A lf && stopPanic (panicsD4 A) lf
 
 sym_walk_shared wkD4 := run code jt cutsD4 c5.i c5.S
 sym_walk_shared wkPD4 := run code jt cutsD4 cP4.i cP4.S

@@ -36,9 +36,6 @@ set_option Elab.async false
 
 /-! ## The leaves -/
 
-/-- An edge's ghosts into `B` from the leaf `S`: the wake loop's and `σGen`'s. -/
-def σE (A B : Cut2) (S : SState) : List (Nat × Sym) := σWake A B ++ σGen B (pGen B) S
-
 section
 variable {cutOf : Nat → Option Cut2} {callOf : Cut2 → Label → Nat → SState → Bool} {divs : List Nat}
 
@@ -202,6 +199,58 @@ theorem σGen_ge {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) 
       · cases hw
     · cases hw
 
+/-- **`σAl`'s ghosts are from `200`** into a cut with S3's regions first and its own ghosts from `200`. -/
+theorem σAl_ge {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 200 ≤ q.1)
+    {p : Nat} (hp : rN ≤ p) (σ : List (Nat × Sym)) (A : Cut2) : ∀ q ∈ σAl σ A B p, 200 ≤ q.1 := by
+  intro q hq
+  obtain ⟨x, -, hx⟩ := List.mem_filterMap.mp hq
+  split at hx
+  · rename_i hc
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+    rcases hj : B.rs[x.2.1]? with _ | ⟨j, n⟩ <;> rw [hj] at hx
+    · cases hx
+    · dsimp only at hx
+      split at hx
+      · obtain ⟨v, -, rfl⟩ := Option.map_eq_some_iff.mp hx
+        rw [hBr, List.getElem?_append_right (Nat.le_trans hp hc.1)] at hj
+        exact hBx _ (List.mem_of_getElem? hj)
+      · cases hx
+  · cases hx
+
+/-- **An edge's ghosts are from `200`** into a cut with S3's regions first and its own ghosts from `200`. -/
+theorem σE_ge {A B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 200 ≤ q.1)
+    (S : SState) : ∀ q ∈ σE A B S, 200 ≤ q.1 := by
+  intro q hq
+  unfold σE at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · rcases List.mem_append.mp hq with hq | hq
+    · exact σWake_ge A B q hq
+    · exact σGen_ge hBr hBx (rN_le_pGen B) S q hq
+  · exact σAl_ge hBr hBx (rN_le_pGen B) _ A q hq
+
+/-- **`B`'s aliases at offset `0` into its regions from `pGen B` hold** at the edge's ghosts, given `alOk`. -/
+theorem alias_of_alOk [Host] {k : Nat} {A B : Cut2} {S : SState} (h : alOk A B S = true) {g : Nat → BitVec 64}
+    {d d' : MachineData} {q : Sym × Nat × Int} (hq : q ∈ B.aliases) (hp : pGen B ≤ q.2.1) (h0 : q.2.2 = 0) :
+    q.1.eval (B.envAt k (gOf (σE A B S) (A.envAt k g d)) d') =
+      (B.envAt k (gOf (σE A B S) (A.envAt k g d)) d').base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hq' := List.all_eq_true.mp h q hq
+  have hc : (decide (pGen B ≤ q.2.1) && q.2.2 == 0) = true := by simp [hp, h0]
+  rw [hc, Bool.not_true, Bool.false_or] at hq'
+  rcases hj : B.rs[q.2.1]? with _ | ⟨j, n⟩ <;>
+    rcases he : tsub (σE A B S) [] A.toCut B.toCut q.1 with _ | e <;> rw [hj, he] at hq'
+  · cases hq'
+  · cases hq'
+  · cases hq'
+  have hv : GOk (σE A B S) [] (A.envAt k g d) (gOf (σE A B S) (A.envAt k g d)) := fun _ _ => rfl
+  refine (tsub_eval (B := B.toCut) (d' := d') (ret' := (Host.addrOf (k + B.ret)).toBitVec) hv he).trans ?_
+  rw [h0, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
+  show _ = (((B.regions _)[q.2.1]?).map (·.1)).getD 0
+  rw [Cut.regions_get, hj]
+  show _ = (sv (σE A B S) j).eval _
+  unfold sv
+  rw [of_decide_eq_true hq']
+  rfl
+
 /-- The frame's and `IN_TASK`'s ranges are of S3's regions. -/
 theorem lim4_lt : ∀ q ∈ lim4, q.1 < rN := by decide
 
@@ -267,8 +316,7 @@ theorem edgeGen_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       (B.envAt k (gOf (σE A B S') (A.envAt k g st.data)) st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     {P' : (Nat → BitVec 64) → MachineData → Prop} (hP' : P' (gOf (σE A B S') (A.envAt k g st.data)) st1.data) :
     At2 k m0 8 Out (fun _ _ => False) B P' (gOf (σE A B S') (A.envAt k g st.data)) st1 := by
-  have hσ : ∀ q ∈ σE A B S', 200 ≤ q.1 := fun q hq => (List.mem_append.mp hq).elim (σWake_ge A B q)
-    (σGen_ge hBr hBx (rN_le_pGen B) S' q)
+  have hσ : ∀ q ∈ σE A B S', 200 ≤ q.1 := σE_ge hBr hBx S'
   have he : ∀ j < 200, gOf (σE A B S') (A.envAt k g st.data) j = g j := fun j hj => gOf_low hσ _ hj
   have h87' := (he 87 (by omega)).trans h87
   simp only [edgeGen, Bool.and_eq_true] at hok
@@ -369,8 +417,8 @@ theorem p4b_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega), hgp]
     exact ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1, hng⟩
-  · refine Bufs4.congr he (hB.keep hW (fun x _ hx => hkb [] x hx hx.1.1) fun x _ hx i hi =>
-      hs _ fun hq => notFresh hx _ hq (inR _ hi))
+  · refine Bufs4.congr he (hB.keep hW (fun x _ hx => hkb [] x hx hx.1.1) (fun x _ hx i hi =>
+      hs _ fun hq => notFresh hx _ hq (inR _ hi)) hgp)
 
 end
 
