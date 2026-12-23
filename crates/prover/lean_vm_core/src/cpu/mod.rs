@@ -172,13 +172,13 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[table_sumcheck::Cla
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
-#[tracing::instrument(name = "Prove", skip_all, fields(log_inv_rate))]
 pub fn prove(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
     log_inv_rate: usize,
 ) -> Result<(Vec<u8>, Stats), ProveError> {
+    let _span = tracing::info_span!("Prove", log_inv_rate).entered();
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
@@ -388,12 +388,12 @@ pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
 
 /// Verify a proof against the public statement (program + public input). The `verifier` crate does it: this only
 /// builds its inputs.
-#[tracing::instrument(name = "Verify", skip_all)]
 pub fn verify(
     program: &Program,
     public_input: &[F192; 2],
     proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
+    let _span = tracing::info_span!("Verify").entered();
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }
 

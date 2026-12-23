@@ -57,7 +57,7 @@ workspace() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" ../../Cargo.toml | head -n 1; }
 dependency() { # tier, crate
     case "$2" in
     parallel) echo "$2 = { path = \"../../../prover/parallel\" }" ;;
-    tracing) echo "$2 = \"$(workspace tracing)\"" ;;
+    tracing) grep '^tracing = ' ../../Cargo.toml ;;
     *)
         if echo "$copied" | grep -qx "$2"; then
             echo "$2 = { package = \"$2_$1\", path = \"../$2\" }"
