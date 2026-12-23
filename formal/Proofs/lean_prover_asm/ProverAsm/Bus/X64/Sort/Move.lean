@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.Sort.Kit
 # Elements moved in memory
 
 An element is its bytes: `Moves At sz` says `At` holds at any address whose `sz` bytes are the bytes of an address
-where it held. `UsizeAt`, `PairAt` and `TripleAt` move. Two elements of a slice whose bytes are swapped
+where it held. `UsizeAt`, `PairAt`, `TripleAt` and `UsizeEAt` move. Two elements of a slice whose bytes are swapped
 (`ElemsAt.swap`), each element kept elsewhere, are the slice's list with the two swapped.
 -/
 
@@ -20,6 +20,10 @@ open ProverAsm.Statement.Commit ProverAsm.Contract.Sort
 /-- `At` reads only an element's `sz` bytes, wherever they are. -/
 def Moves {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) : Prop :=
   ∀ d d' a a' x, At d a x → (∀ i < sz, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → At d' a' x
+
+/-- What moves stays in place. -/
+theorem Moves.local {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} (h : Moves At sz) : Local At sz :=
+  fun d d' a x hx he => h d d' a a x hx he
 
 theorem usizeAt_moves : Moves UsizeAt 8 := fun _ _ _ _ _ h he =>
   ⟨h.1, fun i hi => by
@@ -61,6 +65,21 @@ theorem tripleAt_mapped : ElemMapped TripleAt 24 := fun d a _ h i hi => by
   · have := usizeAt_mapped _ _ _ h.2.2 (i - 16) (by omega)
     simp only [off, addr_add] at this
     rwa [show 16 + (i - 16) = i by omega] at this
+
+theorem usizeEAt_moves : Moves UsizeEAt 32 := fun _ _ a a' _ h he =>
+  ⟨usizeAt_moves _ _ _ _ _ h.1 fun i hi => he i (by omega), fun i hi => by
+    have hi' : i < 24 := by rw [LayoutTables.E_toBytes_length] at hi; exact hi
+    have := h.2 i hi
+    rw [off, addr_add] at this ⊢
+    rw [he _ (by omega)]
+    exact this⟩
+
+theorem usizeEAt_mapped : ElemMapped UsizeEAt 32 := fun d a _ h i hi => by
+  rcases Nat.lt_or_ge i 8 with h' | h'
+  · exact usizeAt_mapped _ _ _ h.1 i h'
+  · have := h.2 (i - 8) (by rw [LayoutTables.E_toBytes_length]; omega)
+    rw [off, addr_add, show 8 + (i - 8) = i by omega] at this
+    rw [this]; rfl
 
 /-- **A slice's bytes are data memory.** -/
 theorem ElemsAt.mapped {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} (hm : ElemMapped At sz)

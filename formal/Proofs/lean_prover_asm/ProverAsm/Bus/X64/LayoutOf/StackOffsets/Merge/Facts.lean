@@ -57,7 +57,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {
 
 omit [Host] in
 /-- The entry state, unpacked. -/
-theorem pre_parts (hpre : MergePre rt S σ sizes l r sp m0) :
+theorem pre_parts [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) :
     RtPre rt S σ m0 ∧ UsizesAt m0.dmem (reg m0 .rdi) (l ++ r) ∧
       (reg m0 .rsi).toNat = (l ++ r).length ∧ l.length = (l ++ r).length / 2 ∧
       2 ≤ (l ++ r).length ∧ l.Pairwise (KeyLe sizes) ∧ r.Pairwise (KeyLe sizes) ∧ (l ++ r).Nodup ∧
@@ -69,45 +69,45 @@ theorem pre_parts (hpre : MergePre rt S σ sizes l r sp m0) :
 
 omit [Host] in
 /-- The stack's bounds at the entry. -/
-theorem stack_facts (hpre : MergePre rt S σ sizes l r sp m0) :
+theorem stack_facts [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hpre.1.1.1, hpre.1.1.2.1⟩
 
 omit [Host] in
 /-- A byte from 72 below the entry's RSP to its return address: on the stack, data memory, not the
 runtime's. -/
-theorem frame_ok (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : BitVec 64}
+theorem frame_ok [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 72 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hsr : scratchRet m0 S a := by
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
-  refine ⟨hsr, ?_, hpre.1.2.2.2 a hsr⟩
+  refine ⟨hsr, ?_, hpre.1.2.2.2.1 a hsr⟩
   unfold scratchRet at hsr
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at hsr
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hsr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
-    (by rw [Coarsen.rsp_sub hS0]; omega) (by rw [Coarsen.rsp_sub hS0]; omega)
+    (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
 omit [Host] in
 /-- A range off the stack is apart from the frame. -/
-theorem apart_frame (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {b : BitVec 64}
+theorem apart_frame [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {b : BitVec 64}
     {n : Nat} (h : OffStack m0 S b n) : Apart (rspOf m0 - BitVec.ofNat 64 72) 80 b n := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
   unfold Apart at h2 ⊢
-  rw [Coarsen.rsp_sub hS0] at h2
-  rw [Coarsen.rsp_sub (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h2
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
 omit [Host] in
 /-- The destination: off the stack, none of it the runtime's. -/
-theorem dst_ok (hpre : MergePre rt S σ sizes l r sp m0) :
+theorem dst_ok [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) :
     OffStack m0 S (reg m0 .rdx) (8 * (l ++ r).length) ∧
       ∀ i < 8 * (l ++ r).length, ¬σ.own (off (reg m0 .rdx) i) :=
-  (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)
+  ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)).imp_right And.left
 
 omit [Host] in
 /-- A byte of a range apart from the destination is not the destination's. -/
@@ -120,12 +120,12 @@ theorem not_dst {b d : BitVec 64} {n nd i : Nat} (hnw : NoWrap b n) (hnd : NoWra
 
 omit [Host] in
 /-- **The function's own bytes**: `v`'s words, `sizes`, the closure's reference. -/
-theorem mine_pre (hpre : MergePre rt S σ sizes l r sp m0) {x : BitVec 64 × Nat}
+theorem mine_pre [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {x : BitVec 64 × Nat}
     (hx : x ∈ rsPre (l ++ r).length sizes.length (reg m0 .rdi) sp (reg m0 .rcx)) {i : Nat}
     (hi : i < x.2) : Mine σ S m0 (l ++ r).length (x.1 + BitVec.ofNat 64 i) := by
   obtain ⟨-, hv, -, -, -, -, -, -, -, -, ⟨hcs, hcl, hsz⟩, ⟨hreg, hpw⟩, -⟩ := pre_parts hpre
   obtain ⟨S0, S1⟩ := stack_facts hpre
-  obtain ⟨⟨hnw, hap⟩, hown⟩ := hreg x (List.mem_cons_of_mem _ hx)
+  obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hreg x (List.mem_cons_of_mem _ hx)
   have hD := (dst_ok hpre).1.1
   have hmap : (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome := by
     simp only [rsPre, List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -133,17 +133,17 @@ theorem mine_pre (hpre : MergePre rt S σ sizes l r sp m0) {x : BitVec 64 × Nat
     · exact StackOffsets.usizes_mapped hv i hi
     · exact StackOffsets.usizes_mapped hsz i hi
     · rcases Nat.lt_or_ge i 8 with h | h
-      · rw [Coarsen.bytes_of_usizeAt hcs i h]; rfl
-      · have := Coarsen.bytes_of_usizeAt hcl (i - 8) (by simp only at hi; omega)
+      · rw [ProverAsm.Bus.X64.bytes_of_usizeAt hcs i h]; rfl
+      · have := ProverAsm.Bus.X64.bytes_of_usizeAt hcl (i - 8) (by simp only at hi; omega)
         rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at this
         rw [this]; rfl
   refine ⟨hmap, hown i hi, fun hs => ?_, not_dst hnw hD (List.rel_of_pairwise_cons hpw hx) hi⟩
   unfold scratchRet at hs
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [inRange_iff (by rw [Coarsen.rsp_sub S0]; omega), Coarsen.rsp_sub S0,
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat S0,
     toNat_add_ofNat _ _ (by omega)] at hs
-  rw [Coarsen.rsp_sub S0] at hap
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0] at hap
   omega
 
 omit [Host] in
@@ -151,14 +151,14 @@ theorem Mine.not_unm {n : Nat} {a : BitVec 64} (h : Mine σ S m0 n a) : ¬Unm m0
   have := h.1; unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
 omit [Host] in
-theorem Mine.not_out (hpre : MergePre rt S σ sizes l r sp m0) {n : Nat} {a : BitVec 64}
+theorem Mine.not_out [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {n : Nat} {a : BitVec 64}
     (h : Mine σ S m0 n a) : ¬Out σ S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rintro (h' | h')
   · exact h.2.1 h'
   · refine h.2.2.1 ?_
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h' ⊢
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h' ⊢
     omega
 
 /-- The bytes `[lo, hi)` of the frame's region at a cut: its first, from 72 below the entry's RSP. -/
@@ -179,7 +179,7 @@ theorem frame_region' {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2
     have := (hA.wf.noWrap 0 _ _ hb')
     rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
     omega
-  rw [e17, Coarsen.rsp_sub hlo] at h1 h2
+  rw [e17, ProverAsm.Commit.X64.toNat_sub_ofNat hlo] at h1 h2
   exact ⟨hlo, h1, h2⟩
 
 /-- The frame's region at a cut: its first, from 72 below the entry's RSP. -/
@@ -212,28 +212,28 @@ theorem keeps_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : 
 
 omit [Host] in
 /-- **`v`'s words**, where the function's own bytes are kept. -/
-theorem src_of (hpre : MergePre rt S σ sizes l r sp m0) {d : DataMem}
+theorem src_of [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {d : DataMem}
     (hk : Keeps σ S m0 (l ++ r).length d) : UsizesAt d (reg m0 .rdi) (l ++ r) :=
   StackOffsets.UsizesAt.of_eq (pre_parts hpre).2.1 fun i hi =>
     hk _ (mine_pre hpre (x := (reg m0 .rdi, 8 * (l ++ r).length)) (by simp [rsPre]) hi)
 
 omit [Host] in
 /-- **The closure's reference to `sizes`**, where the function's own bytes are kept. -/
-theorem ref_of (hpre : MergePre rt S σ sizes l r sp m0) {d : DataMem}
+theorem ref_of [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {d : DataMem}
     (hk : Keeps σ S m0 (l ++ r).length d) : SizesRefAt d (reg m0 .rcx) sp sizes := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨hcs, hcl, hsz⟩, -, -⟩ := pre_parts hpre
   have hk' := fun (x : BitVec 64 × Nat)
     (hx : x ∈ rsPre (l ++ r).length sizes.length (reg m0 .rdi) sp (reg m0 .rcx)) i (hi : i < x.2) =>
     hk _ (mine_pre hpre hx hi)
-  refine ⟨Coarsen.UsizeAt.of_eq hcs fun i hi => hk' (reg m0 .rcx, 16) (by simp [rsPre]) i (by omega),
-    Coarsen.UsizeAt.of_eq hcl fun i hi => ?_,
+  refine ⟨ProverAsm.Bus.X64.UsizeAt.of_eq hcs fun i hi => hk' (reg m0 .rcx, 16) (by simp [rsPre]) i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq hcl fun i hi => ?_,
     StackOffsets.UsizesAt.of_eq hsz fun i hi => hk' (sp, 8 * sizes.length) (by simp [rsPre]) i hi⟩
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hk' (reg m0 .rcx, 16) (by simp [rsPre]) (8 + i) (by omega)
 
 omit [Host] in
 /-- A word of the destination: off the stack, none of it the runtime's, not wrapping, mapped. -/
-theorem dstWord_ok (hpre : MergePre rt S σ sizes l r sp m0) {b : BitVec 64}
+theorem dstWord_ok [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {b : BitVec 64}
     (h : DstWord m0 (l ++ r).length b) :
     NoWrap b 8 ∧ Mapped m0.dmem b 8 ∧ ∀ i < 8, ¬σ.own (b + BitVec.ofNat 64 i) ∧
       InRange (reg m0 .rdx) (8 * (l ++ r).length) (b + BitVec.ofNat 64 i) ∧
@@ -253,13 +253,13 @@ theorem dstWord_ok (hpre : MergePre rt S σ sizes l r sp m0) {b : BitVec 64}
   · intro hs
     unfold scratchRet at hs
     unfold Apart at hap
-    rw [inRange_iff (by rw [Coarsen.rsp_sub S0]; omega), Coarsen.rsp_sub S0, ht i hi] at hs
-    rw [Coarsen.rsp_sub S0] at hap
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat S0, ht i hi] at hs
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0] at hap
     omega
 
 omit [Host] in
 /-- Two different words of the destination are apart. -/
-theorem dstWord_apart (hpre : MergePre rt S σ sizes l r sp m0) {j j2 : Nat}
+theorem dstWord_apart [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j j2 : Nat}
     (hj : j < (l ++ r).length) (hj2 : j2 < (l ++ r).length) (hne : j ≠ j2) :
     Apart (off (reg m0 .rdx) (8 * j)) 8 (off (reg m0 .rdx) (8 * j2)) 8 := by
   have hnw := (dst_ok hpre).1.1
@@ -279,7 +279,7 @@ def RegionOk (σ : RtState) (S : Nat) (m0 : MachineData) (n : Nat) (B : Cut2) (r
 omit [Host] in
 /-- **A cut's new regions**, from `p ≥ 1` on: its regions are `RegionOk`, two different words of the
 destination apart; none born. -/
-theorem fresh_of (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : Cut2}
+theorem fresh_of [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hborn : B.born = []) (hp : 1 ≤ p)
     (hall : ∀ (q : Nat) bb n, (B.regions g')[q]? = some (bb, n) →
@@ -292,7 +292,7 @@ theorem fresh_of (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : 
   -- the bytes of the frame's region are the stack's
   have frame_byte : ∀ {a : BitVec 64}, (rspOf m0 - BitVec.ofNat 64 72).toNat ≤ a.toNat →
       a.toNat < (rspOf m0 - BitVec.ofNat 64 72).toNat + 80 → scratchRet m0 S a := fun h1 h2 => by
-    rw [Coarsen.rsp_sub (by omega)] at h1 h2
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
     exact (frame_ok hpre hS (by omega) (by omega)).1
   -- two ranges whose bytes a predicate tells apart
   have sep : ∀ {b b2 : BitVec 64} {n n2 : Nat} (Q : BitVec 64 → Prop), 0 < n → 0 < n2 →
@@ -336,7 +336,7 @@ theorem fresh_of (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : 
       · exact (hd i hi).1 h
       · refine (hd i hi).2.2 ?_
         unfold scratchRet
-        rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h ⊢
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
         omega
 
 end

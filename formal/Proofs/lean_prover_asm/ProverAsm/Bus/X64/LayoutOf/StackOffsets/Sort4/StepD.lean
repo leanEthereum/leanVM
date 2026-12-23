@@ -34,7 +34,7 @@ def iC (sizes xs : List Nat) : Nat := if c2B sizes xs then 3 else 2
 def iD (sizes xs : List Nat) : Nat := if c2B sizes xs then 2 else 3
 
 /-- The facts at `d`: `c`'s, the words `c` and `a`, `d`'s address, the sizes' addresses. -/
-def PD (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
+def PD [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   PC rt σ sizes xs g d ∧ g 32 = BitVec.ofNat 64 (xs.getD (iC sizes xs) 0) ∧
     g 33 = BitVec.ofNat 64 (xs.getD (iA sizes xs) 0) ∧

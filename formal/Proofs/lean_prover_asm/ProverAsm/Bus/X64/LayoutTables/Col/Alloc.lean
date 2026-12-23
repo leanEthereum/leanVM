@@ -74,7 +74,7 @@ theorem post1_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk1 (PB1 rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
   have hstd0 : Std0 64 post1 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
@@ -124,7 +124,7 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) pow (PPow rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 64 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := hC.stack
   obtain ⟨-, -, -, -, -, -, -, hone, hgen⟩ := pre_parts hT
@@ -269,7 +269,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩, hval⟩ := hA.p
   have hstd0 : Std0 64 pow = true := by decide +kernel
@@ -342,7 +342,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h8, hval, σ2, hrt, hnb1, hcase⟩ := hA.p
   have hstd0 : Std0 64 post2 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0

@@ -54,6 +54,57 @@ theorem ev_shl5 {a : Sym} {y : Nat} (ha : a.eval E = BitVec.ofNat 64 y) (hy : 32
   congr 1
   omega
 
+/-- An unsigned comparison with a literal. -/
+theorem ult_lit {a : Sym} {n c : Nat} (ha : a.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hc : c < 2 ^ 64) :
+    (SBool.cmp .ult .W64 a (.lit c)).eval E = decide (n < c) := by
+  rw [ev_ult, ha, ev_lit, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hc]
+
+theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
+  show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+/-- The limit less one. -/
+theorem ev_dec32 (a : Sym) (h1 : 1 ≤ (a.eval E).toNat) (h2 : (a.eval E).toNat < 2 ^ 32) :
+    ((Sym.bin .sub .W32 a (.lit 1)).eval E).toNat = (a.eval E).toNat - 1 := by
+  show (BinOp.apply .sub .W32 (a.eval E) (BitVec.ofNat 64 1)).toNat = _
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
+/-- The limit's test. -/
+theorem cond_lim0 (a : Sym) (h2 : (a.eval E).toNat < 2 ^ 32) :
+    (SBool.cmp .eq .W32 (.bin .and .W32 a a) (.lit 0)).eval E = decide ((a.eval E).toNat = 0) := by
+  show CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (a.eval E) (a.eval E)) (BitVec.ofNat 64 0) = _
+  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self]
+  by_cases h : (a.eval E).toNat = 0
+  · simp only [h, decide_true]
+    have : a.eval E = 0#64 := BitVec.eq_of_toNat_eq (by simpa using h)
+    rw [this]; decide
+  · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]
+    intro he
+    apply h
+    have := congrArg BitVec.toNat he
+    simp [BitVec.toNat_setWidth] at this
+    omega
+
+/-- A word's test against `0`. -/
+theorem cond_zero (a : Sym) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)).eval E = decide (a.eval E = 0#64) := by
+  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (a.eval E) (a.eval E)) (BitVec.ofNat 64 0) = _
+  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self, BitVec.setWidth_eq]
+  by_cases h : a.eval E = 0#64 <;> simp [h]
+
+omit [Kraken.Labels] in
+theorem pick3_spec {s : Sym} (h : pick3 s = true) :
+    ∃ c1 c2, s = .bin .sub .W64 (.ite c1 (.var 20) (.ite c2 (vCOf (.var 20) (.var 21)) (vBOf (.var 20) (.var 21))))
+      (.var 20) := by
+  unfold pick3 at h
+  split at h
+  next c1 a c2 b c d =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := h
+    exact ⟨_, _, rfl⟩
+  · cases h
+
 /-- The second candidate's address, `v[4 (n / 8)]`. -/
 theorem ev_vB {v n : Sym} {w : BitVec 64} {N : Nat} (hv : v.eval E = w) (hn : n.eval E = BitVec.ofNat 64 N)
     (hN : N < 2 ^ 59) : (vBOf v n).eval E = w + BitVec.ofNat 64 (24 * (4 * (N / 8))) := by
@@ -142,6 +193,31 @@ theorem lp_cand {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtP k S
   rw [b2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h2
   rw [b3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h3
   exact ⟨h2.symm.trans (ev_vB (v := .var 20) rfl h21 hn), h3.symm.trans (ev_vC (v := .var 20) rfl h21 hn)⟩
+
+/-- **The pivot below `64` elements**: `v[0]`, `v[4 (n / 8)]` or `v[7 (n / 8)]`, as an offset. -/
+theorem lp_piv {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtP k S σ xs m0 lp P g st) {n : Nat}
+    (h21 : g 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) (h33 : 33 ≤ n) {s : Sym} (hs : pick3 s = true) :
+    ∃ i, i < n ∧ (i = 0 ∨ 2 ≤ i) ∧ s.eval (lp.envAt k g st.data) = BitVec.ofNat 64 (24 * i) := by
+  obtain ⟨c1, c2, rfl⟩ := pick3_spec hs
+  obtain ⟨e25, e26⟩ := lp_cand hA h21 hn
+  have hB := ev_vB (E := lp.envAt k g st.data) (v := .var 20) (n := .var 21) rfl h21 hn
+  have hC := ev_vC (E := lp.envAt k g st.data) (v := .var 20) (n := .var 21) rfl h21 hn
+  have hite : (Sym.ite c1 (.var 20) (.ite c2 (vCOf (.var 20) (.var 21)) (vBOf (.var 20) (.var 21)))).eval
+      (lp.envAt k g st.data) = if c1.eval (lp.envAt k g st.data) then g 20 else
+        if c2.eval (lp.envAt k g st.data) then (vCOf (.var 20) (.var 21)).eval (lp.envAt k g st.data) else
+          (vBOf (.var 20) (.var 21)).eval (lp.envAt k g st.data) := rfl
+  have h20 : (Sym.var 20).eval (lp.envAt k g st.data) = g 20 := rfl
+  rw [ev_sub, hite, h20]
+  by_cases h1 : c1.eval (lp.envAt k g st.data) = true
+  · simp only [h1, ↓reduceIte]; exact ⟨0, by omega, .inl rfl, by rw [BitVec.sub_self]⟩
+  · simp only [h1, Bool.false_eq_true, ↓reduceIte]
+    by_cases h2 : c2.eval (lp.envAt k g st.data) = true
+    · simp only [h2, ↓reduceIte]
+      rw [hC, h20, BitVec.add_comm, BitVec.add_sub_cancel]
+      exact ⟨7 * (n / 8), by omega, .inr (by omega), rfl⟩
+    · simp only [h2, Bool.false_eq_true, ↓reduceIte]
+      rw [hB, h20, BitVec.add_comm, BitVec.add_sub_cancel]
+      exact ⟨4 * (n / 8), by omega, .inr (by omega), rfl⟩
 
 /-- **A leaf into `lp`**, its ghosts `σLp v n lim anc`: `cur` at `v`, of `n ≥ 33` elements after `pre`. -/
 theorem to_lp (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP k S σ xs m0 A P g st)

@@ -62,9 +62,9 @@ theorem g0_18 : g0 m0 18 = gotAddr "memcpy" := by
 /-- The GOT slot's region: read only, the function's own bytes. -/
 theorem got_ok (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} (h1 : 1 ∈ B.ro)
     (h1' : 1 ∉ B.born) : RegionOk σ S m0 B 1 (gotAddr "memcpy") 8 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hgot, -⟩, -⟩ := pre_parts hpre
-  exact .inr (.inl ⟨h1, h1', by decide, (hgot.1 "memcpy" (by simp [sortGot])).2.1,
-    fun i hi => got_mine hpre hi⟩)
+  obtain ⟨hgot, -⟩ := pre_got hpre
+  exact .inr (.inl ⟨h1, h1', by decide, (hgot.1 "memcpy" (List.mem_singleton_self _)).2.1,
+    fun i hi => got_mine hpre (by simp [runtimeSyms]) hi⟩)
 
 /-- A region of the function's own bytes from the precondition, read only. -/
 theorem mine_ok (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} {r : Nat}
@@ -125,7 +125,8 @@ theorem rs0_regsOk (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2}
 theorem entry_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) :
     At2 k m0 128 (Out σ S m0) (Hv m0) entry
       (Pq rt σ S m0 entry (fun g _ => g 18 = gotAddr "memcpy")) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hgot, -⟩, hdf⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
+  obtain ⟨hgot, -⟩ := pre_got hpre
   have hreg : RegsOk σ S m0 entry (g0 m0) := fun r b n hbr => by
     match r, hbr with
     | 0, hbr =>
@@ -145,7 +146,7 @@ theorem entry_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
         hb' (.inl hro)⟩
   exact At2.entry2 hwf
     (entryGot_words (rest := []) (syms := syms) (ret := 0)
-      (fun _ hl _ hi => hgot.byte (by simpa [syms, sortGot] using hl) hi))
+      (fun _ hl _ hi => hgot.byte hl hi))
     (fun r b n hr i hi => (hfr r (Nat.zero_le _) b n hr).2.2.2.1 (by
       match r, hr with
       | 0, _ => decide

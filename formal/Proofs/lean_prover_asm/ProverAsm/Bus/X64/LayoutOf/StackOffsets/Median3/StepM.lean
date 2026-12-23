@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The facts at `ms`: `md`'s, RSI `sizes`' length. -/
-def PMs (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len slen : Nat) (g : Nat → BitVec 64)
+def PMs [Kraken.Labels] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len slen : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PMd rt σ c v len g d ∧ g 33 = BitVec.ofNat 64 slen
 
@@ -68,7 +68,7 @@ theorem load_sp [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {
 
 omit [Host] in
 /-- A word of `xs` is an index of `sizes`. -/
-theorem elem_lt (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
+theorem elem_lt [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
     (BitVec.ofNat 64 (xs.getD i 0)).toNat < (BitVec.ofNat 64 sizes.length).toNat := by
   obtain ⟨-, hv, hxs, -⟩ := pre_parts hpre
   have hx : xs.getD i 0 < sizes.length := hxs _ (by
@@ -81,7 +81,7 @@ theorem elem_lt (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i
 
 omit [Host] in
 /-- **The size of a word of `xs`**: its 8 bytes in `sizes` the function's own, not wrapping. -/
-theorem size_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
+theorem size_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
     NoWrap (sp + BitVec.ofNat 64 (xs.getD i 0) * BitVec.ofNat 64 8) 8 ∧
       ∀ j < 8, Mine σ S m0 (sp + BitVec.ofNat 64 (xs.getD i 0) * BitVec.ofNat 64 8 +
         BitVec.ofNat 64 j) := by
