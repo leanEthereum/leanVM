@@ -132,18 +132,23 @@ def PhaseF (j s o ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   | 2 => B.ctx.gpow.size ≤ B.x j s o ∧ Built d.dmem
   | _ => B.ctx.gpow.size ≤ B.x j s o ∧ Built d.dmem
 
+/-- **The regions' bases**, every cut's: the closure, the word holding `ctx`, `ctx`, the `SET` rows' `Rows`,
+`TABLES`. -/
+def Gh (g : Nat → BitVec 64) : Prop :=
+  g 18 = B.y.clo ∧ g 19 = B.y.cs ∧ g 20 = B.y.ctx ∧ g 21 = off B.y.ta 64 ∧ g 22 = addrOf gPowTablesLabel
+
 /-- **The facts at site `s`'s phase `ph`** (row `j`). -/
 def AtSite (s ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Com B d ∧ ∃ j, RowF B j g d ∧ SiteF B j s g d ∧ ∃ o k, B.ctx.prog.getD (B.row j).pc default = .set o k ∧
+  Gh B g ∧ Com B d ∧ ∃ j, RowF B j g d ∧ SiteF B j s g d ∧ ∃ o k, B.ctx.prog.getD (B.row j).pc default = .set o k ∧
     PhaseF B j s o ph g d
 
 /-- **The facts at a row's head.** -/
-def AtLoop (g : Nat → BitVec 64) (d : MachineData) : Prop := Com B d ∧ ∃ j, RowF B j g d
+def AtLoop (g : Nat → BitVec 64) (d : MachineData) : Prop := Gh B g ∧ Com B d ∧ ∃ j, RowF B j g d
 
-/-- **The facts at the start**: the start's memory, `32 t` (ghost 27), the trace rows' count (49), the height (46),
+/-- **The facts at the start**: the regions' bases, the start's memory, `32 t` (ghost 27), the trace rows' count (49), the height (46),
 `-32 t` (47), the block's row count (48). -/
 def AtHd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d = B.m0 ∧ g 27 = BitVec.ofNat 64 B.start ∧ (g 49).toNat = fillRows .set B.a.trace ∧
+  Gh B g ∧ d = B.m0 ∧ g 27 = BitVec.ofNat 64 B.start ∧ (g 49).toNat = fillRows .set B.a.trace ∧
     (g 46).toNat = B.a.height ∧ g 47 = BitVec.ofNat 64 ((2 ^ 64 - B.start) % 2 ^ 64) ∧
     (g 48).toNat = min runRows (B.a.height - B.start)
 

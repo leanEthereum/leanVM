@@ -460,6 +460,9 @@ def keepR : List (Nat × Nat) := FillJobSet.keep.map fun q => (q.1 + 8, q.2)
 def frameOk (buf : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 2336)] && keepR.all (fun q => untouched S 0 q.1 q.2) && (!buf || untouched S 0 288 2048)
 
+/-- The end's RSP, past the guard. -/
+theorem wHd_rsp : wHd.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
 theorem wHd_frame :
     (frameOk true wHd.S0 &&
       frameOk true wHd.S1 &&

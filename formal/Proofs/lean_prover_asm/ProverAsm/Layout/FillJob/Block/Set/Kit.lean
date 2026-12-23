@@ -60,6 +60,36 @@ theorem inLim_frame (hc : SetCut c = true) (hA : At2 k m0 8 Out H c P g st) {d :
   rw [inRange_iff hnw]
   exact ⟨by omega, h2⟩
 
+/-- **The dirty ranges carried by an edge** between cuts of SET's shape whose ghosts keep the frame's and
+`TABLES`' bases (17, 22): the source's and the leaf's ranges, each one of `dirtyAll`, are the target's. -/
+theorem dirty_cov {c' : Cut2} (hc : SetCut c = true) (hc' : SetCut c' = true) {g' : Nat → BitVec 64}
+    (h17 : g' 17 = g 17) (h22 : g' 22 = g 22) {d d' : MachineData} {l : List (Nat × Nat × Nat)}
+    (hl : ∀ q ∈ l, q ∈ dirtyAll) (a : BitVec 64)
+    (h : InLim (c.envAt k g d) (c.dirty ++ l) a ∨ H g a) (hH : ∀ a, ¬ H g a) :
+    InLim (c'.envAt k g' d') c'.dirty a ∨ False := by
+  have hd : c.dirty = dirtyAll := by
+    simp only [SetCut, Bool.and_eq_true, beq_iff_eq] at hc
+    exact hc.1.2
+  have hd' : c'.dirty = dirtyAll := by
+    simp only [SetCut, Bool.and_eq_true, beq_iff_eq] at hc'
+    exact hc'.1.2
+  refine .inl ?_
+  rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
+  · rw [hd] at hq
+    rw [hd']
+    have hq' : q ∈ dirtyAll := (List.mem_append.mp hq).elim id (hl q)
+    refine ⟨q, hq', b, sz, ?_, h1, h2⟩
+    have hr : q.1 = 0 ∨ q.1 = 5 := by
+      simp only [dirtyAll, List.mem_cons, List.not_mem_nil, or_false] at hq'
+      rcases hq' with rfl | rfl <;> simp
+    have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
+    show (c'.regions g')[q.1]? = some (b, sz)
+    rcases hr with h0 | h0 <;> rw [h0] at hb' ⊢ <;> rw [Cut.regions_get, setCut_rs hc (by decide)] at hb' <;>
+      rw [Cut.regions_get, setCut_rs hc' (by decide)]
+    · simpa [baseRs, h17] using hb'
+    · simpa [baseRs, h22] using hb'
+  · exact absurd h (hH a)
+
 /-- **A byte of a cut's dirty ranges** is a frame byte or one of `TABLES`' 56. -/
 theorem inLim_dirty (hc : SetCut c = true) (hA : At2 k m0 8 Out H c P g st) {q : BitVec 64}
     (hq : InLim (c.envAt k g st.data) dirtyAll q) :
@@ -246,6 +276,44 @@ theorem fresh_reads (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Bc : Cut2} {g' : Nat → B
   · rw [h5, Option.some.injEq, Prod.mk.injEq] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
     exact apart_symm (Block.t56_apart hpre.2.1 hn hnw hR)
+
+/-- **A read byte at a leaf** from a cut past the start, the leaf's writes in the frame region: the start's. -/
+theorem leaf_reads (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
+    (hf : frameOk buf Sy = true) {p : BitVec 64} (hp : B.a.reads p) :
+    d.dmem.get? p = B.m0.dmem.get? p := by
+  have hT : ¬ T56 p := hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 p (.inr hp)
+  have hww : writesWithin Sy [(0, 0, 2336)] = true := by
+    simp only [frameOk, Bool.and_eq_true] at hf
+    exact hf.1.1
+  refine (hm.sameOutside_within hA.wf hww p fun h => ?_).trans
+    (reads_same hpre hS8 hc hA (fillReads_of_reads hp) hT)
+  exact not_fillJ_of_frame hpre hS8 (inLim_frame hc hA h) (fillJ_of_reads (fillReads_of_reads hp))
+
+end
+
+/-- **A `Vec`'s 24 bytes** in memory restricted to `R` are bytes of `R`. -/
+theorem vecAt_restrict {d : DataMem} {R : BitVec 64 → Prop} {a p : BitVec 64} {n : Nat}
+    (h : VecAt (restrictTo d R) a p n) {i : Nat} (hi : i < 24) : R (a + BitVec.ofNat 64 i) := by
+  obtain ⟨cap, hc, hp, hl, -⟩ := h
+  have hR : ∀ o, ∀ {v}, UsizeAt (restrictTo d R) (off a o) v → ∀ j < 8, R (a + BitVec.ofNat 64 (o + j)) :=
+    fun o _ hu j hj => by
+      have := (UsizeAt.of_restrictTo hu).2 j hj
+      rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add] at this
+  have hz : off a 0 = a := by rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  rw [← hz] at hc
+  rcases (by omega : i < 8 ∨ 8 ≤ i ∧ i < 16 ∨ 16 ≤ i) with h0 | ⟨h0, h1⟩ | h0
+  · have := hR 0 hc i h0
+    rwa [Nat.zero_add] at this
+  · have := hR 8 hp (i - 8) (by omega)
+    rwa [show 8 + (i - 8) = i by omega] at this
+  · have := hR 16 hl (i - 16) (by omega)
+    rwa [show 16 + (i - 16) = i by omega] at this
+
+section
+variable [Host] {k : Nat} {B : Blk} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The context at a cut past the start** with no heap part. -/
 theorem ctx_at (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
