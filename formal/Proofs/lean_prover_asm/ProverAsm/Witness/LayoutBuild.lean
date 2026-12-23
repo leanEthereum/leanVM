@@ -977,9 +977,21 @@ theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
       decide
   rcases (pls_some h).1 with h0 | h0 <;> omega
 
+/-- `pls`' placed columns sorted by index: `0`, then `2`. -/
+theorem placedOrder_pls : ProverAsm.Model.Witness.Columns.placedOrder pls = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+  have h : (pls.zipIdx.filterMap fun (p?, i) ↦ p?.map (i, ·)) = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+    decide +kernel
+  unfold ProverAsm.Model.Witness.Columns.placedOrder
+  rw [h]
+  simp
+
 /-- `split_stack` carves the stack: columns `0` and `2` take slots `0` to `8` and `8` to `16` of the `16`. -/
-theorem carveOkB : CarveOk argsB.layout :=
-  ⟨16, _, rfl, by decide +kernel⟩
+theorem carveOkB : CarveOk argsB.layout := by
+  show ∃ qLen r, ProverAsm.Model.Witness.Columns.committedLen 6 16 = some qLen ∧
+    ProverAsm.Model.Witness.Columns.carve qLen (ProverAsm.Model.Witness.Columns.placedOrder pls)
+      (Array.replicate pls.length ProverAsm.Model.Witness.Columns.Win.empty) 0 = some r
+  rw [placedOrder_pls]
+  exact ⟨16, _, rfl, rfl⟩
 
 /-- The layout's placements' buffer: the block of its `Vec` at `72` is `pl`'s `5040` bytes, data memory, inputs off the frame. -/
 theorem placementsB : let pb := vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24
