@@ -101,7 +101,7 @@ theorem got_mine (hpre : DropFormsPre rt S σ0 fs ns m0) {i : Nat} (hi : i < 8) 
   have hm : ("free" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
   refine ⟨by rw [GotSlots.byte hrt.2.2.2.2.1 hm hi]; rfl, (hrt.2.2.2.2.1.1 _ hm).2.2 i hi,
     hrt.2.2.2.2.2 _ hm i hi, fun ⟨b, hb, hin⟩ => ?_⟩
-  exact hrt.2.2.2.2.1.2 b (hbl b hb).1 _ hm i hi hin
+  exact hrt.2.2.2.2.1.2.1 b (hbl b hb).1 _ hm i hi hin
 
 /-- **A byte of the slice** that is data memory at the entry is the function's to read. -/
 theorem slice_mine (hpre : DropFormsPre rt S σ0 fs ns m0) {j : Nat} (hj : j < 24 * fs.length)

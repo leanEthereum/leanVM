@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Table
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Kit
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # `drop_glue::<[Form]>`: a leaf, a load, the return
@@ -72,7 +73,7 @@ theorem tree_byte (hpre : DropFormsPre rt S σ0 fs ns m0) {b : BitVec 64 × Nat}
     {i : Nat} (hi : i < b.2) : InRegions (treeBlocks ns) (b.1 + BitVec.ofNat 64 i) := by
   obtain ⟨hrt, -, -, -, -, hbl, -⟩ := pre_parts hpre
   obtain ⟨hlive, -, hnw⟩ := hbl b hb
-  have h0 := (hrt.2.2.1.2.2 b hlive).2.2
+  have h0 := (hrt.2.2.1.2.2 b hlive).2.2.1
   have : b.1.toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
   unfold NoWrap at hnw
   exact ⟨b, hb, inRange_off hi (by omega)⟩

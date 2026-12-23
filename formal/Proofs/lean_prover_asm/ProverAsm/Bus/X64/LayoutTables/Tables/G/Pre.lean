@@ -29,19 +29,6 @@ theorem rod_of_off (hpre : TablesPre rt S σ0 m0) {a : BitVec 64} {n : Nat} (hma
     Rod σ0 S m0 (a + BitVec.ofNat 64 i) :=
   rod_of_buf hpre ⟨hmap, hoff⟩ hown hi
 
-/-- **A range off the entry's stack is off a callee's**, entered at the frame's base. -/
-theorem offStack_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrsp : rspOf d1 = fr0 m0)
-    {a : BitVec 64} {n : Nat} (h : OffStack m0 S a n) : OffStack d1 Sr a n := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨hnw, hap⟩ := h
-  refine ⟨hnw, ?_⟩
-  unfold Apart at hap ⊢
-  unfold NoWrap at hnw
-  have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
-  rw [rsp_sub hS0] at hap
-  rw [hrsp, rsp_sub (by omega), hfr]
-  omega
-
 /-- A range off the entry's stack is apart from the frame's bytes. -/
 theorem apart_frame_off (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64} {n : Nat}
     (h : OffStack m0 S a n) {o l : Nat} (ho : o < 2072) (hol : o + l ≤ 2072) : Apart a n (fr0 m0 + BitVec.ofNat 64 o) l := by
