@@ -167,10 +167,10 @@ theorem TailAt.vecOk_tableL (ht : TailAt h rk L F O st) :
   interval_cases j
   · show _ = (tailEnv h rk L F O st).load 2 0 8
     rw [l0]
-    heavy_decide
+    decide +kernel
   · show _ = (tailEnv h rk L F O st).load 2 8 8
     rw [l1]
-    heavy_decide
+    decide +kernel
 
 theorem TailAt.match (ht : TailAt h rk L F O st) :
     Match (tailEnv h rk L F O st) (tailS h) st.data := by

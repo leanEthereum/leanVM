@@ -164,10 +164,10 @@ theorem entry_table (hpre : FillDblPre r m0) {S : SState} {d : MachineData}
   have : j < 8 := by simp only [AvxWidth.bits] at hj; omega
   interval_cases j <;>
     simp only [vlaneAt, spill4, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil, Sym.eval]
-  · rw [e0]; heavy_decide
-  · rw [e1]; heavy_decide
-  · rw [e2]; heavy_decide
-  · rw [e3]; heavy_decide
+  · rw [e0]; decide +kernel
+  · rw [e1]; decide +kernel
+  · rw [e2]; decide +kernel
+  · rw [e3]; decide +kernel
 
 /-- RAX at the head: `r`'s end. -/
 theorem endS_eval {env : Env} {n : Nat}

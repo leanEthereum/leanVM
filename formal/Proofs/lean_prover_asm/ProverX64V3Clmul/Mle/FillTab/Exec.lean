@@ -107,6 +107,10 @@ def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
 def divS (i j : Nat) (S : SState) : SState :=
   ((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags
 
+/-- The callee-saved register pushed at the frame's offset `192 + 8 j`. -/
+def pushedAt : Nat → Reg64
+  | 0 => .rbx | 1 => .r12 | 2 => .r13 | 3 => .r14 | 4 => .r15 | _ => .rbp
+
 end
 
 set_option Elab.async false
@@ -146,6 +150,42 @@ sym_walk wFree := run code (jumpTable code) cuts 278 freeS
 sym_walk wFree2 := run code (jumpTable code) cuts 284 free2S
 sym_walk wExit := run code (jumpTable code) cuts 289 frS
 
+/-! ## The entry's facts
+
+In the walk's own module: `decide +kernel` does not reduce `wEntry`'s states from another module. -/
+
+public theorem entryTail : wEntry.S3.mem = [⟨0, 128, 8, .bin .shl .W64 (.lit 1) (.reg .rsi)⟩,
+      ⟨0, 104, 8, .reg .rcx⟩, ⟨0, 192, 8, .reg .rbx⟩, ⟨0, 200, 8, .reg .r12⟩,
+      ⟨0, 208, 8, .reg .r13⟩, ⟨0, 216, 8, .reg .r14⟩, ⟨0, 224, 8, .reg .r15⟩,
+      ⟨0, 232, 8, .reg .rbp⟩] ∧
+    wEntry.S3.reg .rsp = some (.ptr 0 240) ∧
+    keepsAll wEntry.S3 [.rbx, .rbp, .r12, .r13, .r14, .r15, .rdi, .rsi, .rdx, .rcx] = true := by
+  decide +kernel
+
+public theorem entryMalloc : wEntry.S2.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 16, 8, .reg .rdx⟩,
+      ⟨0, 128, 8, .bin .shl .W64 (.lit 1) (.reg .rsi)⟩, ⟨0, 104, 8, .reg .rcx⟩,
+      ⟨0, 192, 8, .reg .rbx⟩, ⟨0, 200, 8, .reg .r12⟩, ⟨0, 208, 8, .reg .r13⟩,
+      ⟨0, 216, 8, .reg .r14⟩, ⟨0, 224, 8, .reg .r15⟩, ⟨0, 232, 8, .reg .rbp⟩] ∧
+    wEntry.S2.reg .rsp = some (.ptr 0 0) ∧ wEntry.S2.reg .rdi = some (.lit 24576) ∧
+    wEntry.S2.reg .rbx = some (.reg .rcx) ∧ wEntry.S2.reg .rbp = some (.reg .rsi) ∧
+    wEntry.S2.reg .r12 = some (.reg .rdi) ∧ keepsAll wEntry.S2 [.r13, .r14, .r15] = true := by
+  decide +kernel
+
+public theorem pushes_find : ∀ j < 6, ∀ t < 8, findWrite 0 (192 + 8 * j + t) wEntry.S2.mem =
+    some (.reg (pushedAt j), t) := by
+  decide +kernel
+
+public theorem out_find : ∀ t < 8, findWrite 0 (16 + t) wEntry.S2.mem = some (.reg .rdx, t) := by
+  decide +kernel
+
+public theorem entry_writes : (∀ w ∈ wEntry.S2.mem, w.r = 0 ∧ w.off + w.n ≤ 240) ∧
+    ∀ w ∈ wEntry.S3.mem, w.r = 0 ∧ w.off + w.n ≤ 240 := by
+  decide +kernel
+
+public theorem entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
+    wEntry.S1.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 
 /-! ## The tables' walks' facts -/
 
@@ -156,7 +196,7 @@ public theorem lowFacts : wLow.S1.reg .rdi = some (.reg .r12) ∧ wLow.S1.reg .r
     wLow.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wLow.S1.reg .rbx = some (.reg .rbx) ∧
     wLow.S1.reg .rbp = some (.reg .rbp) ∧ wLow.S1.reg .r12 = some (.reg .r12) ∧
     wLow.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- `n - 10`, as the walks compute it. -/
 public abbrev nHiS : Sym := .bin .add .W64 (.lit 18446744073709551606) (.reg .rbp)
@@ -172,7 +212,7 @@ public theorem highAFacts : wHighA.S0.reg .rdi = some (.bin .shl .W64 (.lit 24) 
     wHighA.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 64, 8, .lit 1024⟩, ⟨0, 56, 8, .reg .r14⟩,
       ⟨0, 48, 8, .lit 1024⟩] ∧
     wHighA.S1.reg .rsp = some (.ptr 0 8) ∧ (∀ w ∈ wHighA.S1.mem, w.r = 0 ∧ w.off + w.n ≤ 192) := by
-  heavy_decide
+  decide +kernel
 
 /-- The recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`. -/
 public theorem highFacts : wHigh.S1.reg .rdi = some (.bin .add .W64 (.lit 240) (.reg .r12)) ∧
@@ -184,7 +224,7 @@ public theorem highFacts : wHigh.S1.reg .rdi = some (.bin .add .W64 (.lit 240) (
     wHigh.S1.reg .r14 = some (.bin .shl .W64 (.lit 1) (.reg .r15)) ∧
     wHigh.S1.reg .rbx = some (.reg .rbx) ∧ wHigh.S1.reg .rbp = some (.reg .rbp) ∧
     wHigh.S1.reg .r15 = some (.reg .r15) ∧ wHigh.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The rows' walks' facts -/
 
@@ -222,7 +262,7 @@ public theorem rowsFacts : wRows.S3.reg .rax = some (.reg .r14) ∧ wRows.S3.reg
     wRows.S3.reg .rdx = some (.lit 0) ∧ wRows.S2.reg .rax = some (.un .trunc .W32 (.reg .r14)) ∧
     wRows.S2.reg .rcx = some topoTS ∧ wRows.S2.reg .rdx = some (.lit 0) ∧
     wRows.S0.reg .rsp = some (.ptr 0 8) ∧ wRows.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- The two `div`s of `len` by the width, after each of the first two. -/
 public theorem rowsABFacts : wRowsA.S2.reg .rax = some (.reg .rbx) ∧ wRowsA.S2.reg .rcx = some widthS ∧
@@ -233,7 +273,7 @@ public theorem rowsABFacts : wRowsA.S2.reg .rax = some (.reg .rbx) ∧ wRowsA.S2
     wRowsB.S2.reg .rdx = some (.lit 0) ∧ wRowsB.S1.reg .rax = some (.un .trunc .W32 (.reg .rbx)) ∧
     wRowsB.S1.reg .rcx = some widthS ∧ wRowsB.S1.reg .rdx = some (.lit 0) ∧
     wRowsB.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- At `__tls_get_addr`'s call, on each of the four paths. -/
 public theorem tlsFacts : ∀ S ∈ [wTlsAA.S0, wTlsAB.S0, wTlsBA.S0, wTlsBB.S0], S.mem = tlsMem ∧
@@ -241,38 +281,38 @@ public theorem tlsFacts : ∀ S ∈ [wTlsAA.S0, wTlsAB.S0, wTlsBA.S0, wTlsBB.S0]
     (S.reg .r15 = some (ceilS 2 3) ∨ S.reg .r15 = some (ceil32S 2 3)) ∧
     S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧ S.reg .r12 = some (.reg .r12) ∧
     S.reg .r13 = some (.reg .r13) ∧ S.reg .r14 = some (.reg .r14) := by
-  heavy_decide
+  decide +kernel
 
 /-- The code's length, past the `div`s. -/
 public theorem codeLen : 140 ≤ code.length := by
-  heavy_decide
+  decide +kernel
 
 /-- The `div`s. -/
 public theorem divs : slice code 90 1 = [divDir .W64 .rcx] ∧ slice code 95 1 = [divDir .W32 .rcx] ∧
     slice code 126 1 = [divDir .W64 .rcx] ∧ slice code 132 1 = [divDir .W32 .rcx] := by
-  heavy_decide
+  decide +kernel
 
 /-- After the 32-bit `div`, the walk is the 64-bit one's. -/
 public theorem rowsB_eq : run code (jumpTable code) cuts 96 (divS 0 1 wRows.S2) =
     run code (jumpTable code) cuts 91 (divS 0 1 wRows.S3) := by
-  heavy_decide
+  decide +kernel
 
 /-- The task count in R15 at `__tls_get_addr`'s call: from a 64-bit `div`, or a 32-bit one. -/
 public theorem tlsR15 : wTlsAA.S0.reg .r15 = some (ceilS 2 3) ∧
     wTlsAB.S0.reg .r15 = some (ceil32S 2 3) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The tail's walks' facts -/
 
 /-- `IN_TASK` cleared, `free(high)`: RDI `high`'s pointer at the frame's offset `88`. -/
 public theorem freeFacts : wFree.S1.reg .rdi = some (.load 0 88 8) ∧ wFree.S1.reg .rsp = some (.ptr 0 0) ∧
     wFree.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨1, 0, 1, .lit 0⟩] := by
-  heavy_decide
+  decide +kernel
 
 /-- `free(low)`: RDI `low`'s pointer at the frame's offset `56`. -/
 public theorem free2Facts : wFree2.S1.reg .rdi = some (.load 0 56 8) ∧
     wFree2.S1.reg .rsp = some (.ptr 0 0) ∧ wFree2.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by
-  heavy_decide
+  decide +kernel
 
 /-- The pops and `ret`. -/
 public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 192 8) ∧
@@ -280,7 +320,7 @@ public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 192 8) ∧
     wExit.S0.reg .r14 = some (.load 0 216 8) ∧ wExit.S0.reg .r15 = some (.load 0 224 8) ∧
     wExit.S0.reg .rbp = some (.load 0 232 8) ∧ wExit.S0.reg .rsp = some (.ptr 0 248) ∧
     wExit.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 /-! ## `IN_TASK`'s test and set -/
 
@@ -292,11 +332,11 @@ callee-saved registers but RBX and R15 kept. -/
 public theorem taskFacts : ∀ S ∈ [wTask.S1, wTask.S2, wTask.S3], S.reg .rbx = some itS ∧
     S.reg .rsp = some (.ptr 0 8) ∧ S.mem = [⟨2, 0, 1, .lit 1⟩] ∧
     keepsAll S [.rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The task walk's leaves. -/
 public theorem taskLeaves : wTask.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The inline path -/
 
@@ -306,7 +346,7 @@ public theorem inlineFacts : wInline.S1.reg .rdi = some (.ptr 0 72) ∧ wInline.
     wInline.S1.reg .rdx = some (.reg .r15) ∧ wInline.S1.reg .rsp = some (.ptr 0 0) ∧
     wInline.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧
     keepsAll wInline.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The walk calls the dispatch's trampoline. -/
 public theorem inlineLabel : run code (jumpTable code) cuts 271 frS = some
@@ -337,7 +377,7 @@ workers' bytes. -/
 public theorem lockFacts : wLock.S4.reg .rsp = some (.ptr 0 8) ∧ wLock.S4.reg .r14 = some (.load 1 0 8) ∧
     wLock.S4.reg .r12 = some (.lit 9223372036854775808) ∧ wLock.S4.reg .r15 = some wBytesS ∧
     wLock.S4.mem = lockMem ∧ ProverX64V3Clmul.Trace.writesIn [0, 3] wLock.S4 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- What the lock writes, offset by offset: in the frame only offsets `12` to `32`, in the `Pool`
 only the publication's offsets; the job's words, the counters, the lock, the frame's addresses. -/
@@ -350,14 +390,14 @@ public theorem lockWrites :
     wroteAt 3 256 8 (.lit 0) wLock.S4.mem = true ∧ wroteAt 3 384 8 (.lit 0) wLock.S4.mem = true ∧
     wroteAt 3 536 4 (.lit 1) wLock.S4.mem = true ∧ wroteAt 0 16 8 (.reg .rbx) wLock.S4.mem = true ∧
     wroteAt 0 24 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S4.mem = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The wake loop's setup: the workers' array in R13, `syscall` in RBP, RBX `0`, R15 `24 (T - 1)`. -/
 public theorem wake0Facts : wWake0.S0.reg .rbx = some (.lit 0) ∧
     wWake0.S0.reg .rbp = some (.label "syscall") ∧ wWake0.S0.reg .r13 = some (.load 0 576 8) ∧
     wWake0.S0.reg .r15 = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .r15)) ∧
     wWake0.S0.reg .r14 = some (.ptr 0 0) ∧ wWake0.S0.mem = [] ∧ keepsAll wWake0.S0 [.rsp, .r12] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The dispatch's wake loop.** -/
 @[expose] public def fillWake : ProverX64V3Clmul.Runtime.WakeLoop.WakeCode code fillWakeRegs where
@@ -371,37 +411,37 @@ public theorem wake0Facts : wWake0.S0.reg .rbx = some (.lit 0) ∧
   h1 := wWake.S1
   h2 := wWake.S2
   wH_eq := by rw [wWake]; rfl
-  h0_S := by heavy_decide
-  h1_S := by heavy_decide
-  h2_S := by heavy_decide
+  h0_S := by decide +kernel
+  h1_S := by decide +kernel
+  h2_S := by decide +kernel
   p0 := wPark.S0
   p1 := wPark.S1
   wP_eq := by rw [wPark]; rfl
-  p0_S := by heavy_decide
-  p1_S := by heavy_decide
+  p0_S := by decide +kernel
+  p1_S := by decide +kernel
   o0 := wWoke.S0
   wO_eq := by rw [wWoke]; rfl
-  o0_S := by heavy_decide
+  o0_S := by decide +kernel
   saved := by decide
 
 /-- `drain(p)`: RDI the `Pool` (R14), the return address pushed. -/
 public theorem callFacts : wCall.S0.reg .rdi = some (.reg .r14) ∧ wCall.S0.reg .rsp = some (.ptr 0 0) ∧
     wCall.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧
     keepsAll wCall.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `entry`'s read. -/
 public theorem join0Facts : wJoin0.S0.reg .rax = some (.load 0 256 8) ∧ wJoin0.S0.mem = [] ∧
     wJoin0.S0.reg .r14 = some (.ptr 0 0) ∧ keepsAll wJoin0.S0 [.rsp, .r12] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `CLOSED` set, the spin passed. -/
 public theorem closeFacts : wClose.S0.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg .r12)⟩] ∧
     wClose.S0.reg .r14 = some (.ptr 0 0) ∧ keepsAll wClose.S0 [.rsp] = true := by
-  heavy_decide
+  decide +kernel
 
-/-- A leaf at a cut. -/
-public def isAt : Stop → Bool
+/-- A leaf at a cut. Exposed: `EvalPar`'s leaf checks reduce it by `decide +kernel`. -/
+@[expose] public def isAt : Stop → Bool
   | .at _ => true
   | _ => false
 
@@ -429,7 +469,7 @@ public theorem closeLeaves : ∀ lv, run code (jumpTable code) cuts 204 joinS = 
   rw [wClose] at h
   injection h with h
   subst h
-  heavy_decide
+  decide +kernel
 
 /-- A panic in progress (region 2 `GLOBAL_PANIC_COUNT`). -/
 public abbrev gpcU : SBool :=
@@ -465,14 +505,14 @@ public theorem unlockLeaves : ∀ lv, run code (jumpTable code) cuts 220 unlockS
   rw [wUnlock] at h
   injection h with h
   subst h
-  heavy_decide
+  decide +kernel
 
 /-- Both locks released, no payload, to the frees: RBX `IN_TASK` (the frame's word at `F + 8`). -/
 public theorem unlockFacts : wUnlock.S4.reg .rsp = some (.ptr 0 8) ∧
     wUnlock.S4.reg .rbx = some (.load 0 16 8) ∧
     wUnlock.S4.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
     ProverX64V3Clmul.Trace.writesIn [1] wUnlock.S4 = true := by
-  heavy_decide
+  decide +kernel
 
 /-! The blocks that call a stop entry, each walked to its call. -/
 

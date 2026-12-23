@@ -163,10 +163,10 @@ theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
   have := congrArg BitVec.toNat h
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
 
-theorem b8_len : b8.length = 52 := by heavy_decide
+theorem b8_len : b8.length = 52 := by decide +kernel
 
 theorem site_eq : slice b8 7 39 = ProverAsm.FieldLanes64.Sites.E_314883.e314883Prog := by
-  heavy_decide
+  decide +kernel
 
 theorem b8_offset : b8Offset = 49 := rfl
 

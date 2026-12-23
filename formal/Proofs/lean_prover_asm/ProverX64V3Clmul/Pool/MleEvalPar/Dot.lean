@@ -97,7 +97,7 @@ theorem body_perm : ∀ j < 4,
     (xorLeaves (vlaneAt acc0L j)).isPerm (xorLeaves (vlaneAt (bodyL 0) j)) = true ∧
     (xorLeaves (vlaneAt acc1L j)).isPerm (xorLeaves (vlaneAt (bodyL 1) j)) = true ∧
     (xorLeaves (vlaneAt acc2L j)).isPerm (xorLeaves (vlaneAt (bodyL 2) j)) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- Four words of region `r` from `o` are an array's half `h`. -/
 theorem vecOk_ldL {r o : Nat} {c : Fin 8 → BitVec 64} (h : Fin 2)

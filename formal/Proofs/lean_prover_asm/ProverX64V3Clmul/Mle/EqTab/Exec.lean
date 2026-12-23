@@ -88,7 +88,7 @@ theorem entryMalloc : wEntry.S0.mem = entryWrites ∧ wEntry.S0.reg .rsp = some 
     wEntry.S0.reg .rdi = some sizeS ∧ wEntry.S0.reg .rbx = some (.reg .rdi) ∧
     wEntry.S0.reg .rbp = some nS ∧ wEntry.S0.reg .r14 = some (.reg .rdx) ∧
     wEntry.S0.reg .r15 = some (.reg .rsi) := by
-  heavy_decide
+  decide +kernel
 
 theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg .rsp = some (.ptr 0 0) ∧
     wAlloc.S1.reg .rdi = some (.reg .r15) ∧ wAlloc.S1.reg .rsi = some (.reg .r14) ∧
@@ -97,13 +97,13 @@ theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg 
     wAlloc.S1.reg .r12 = some (.reg .rax) ∧
     wAlloc.S1.reg .r13 = some (.bin .shl .W64 (.lit 1) (.reg .rbp)) ∧
     keepsAll wAlloc.S1 [.rbx, .rbp, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem entryCap : wEntry.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem allocErr : wAlloc.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem entryWrites_in : ∀ w ∈ entryWrites, w.r = 0 ∧ w.off + w.n ≤ 64 := by decide
 
@@ -120,7 +120,7 @@ theorem vecWrites_find : ∀ t < 8, findWrite 1 (0 + t) vecWrites = some (.reg .
 
 theorem exitRet : wExit.S0.mem = vecWrites ∧ wExit.S0.reg .rsp = some (.ptr 0 72) ∧
     ∀ j < 6, wExit.S0.reg (pushedAt j) = some (.load 0 (16 + 8 * j) 8) := by
-  heavy_decide
+  decide +kernel
 
 end
 

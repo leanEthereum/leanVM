@@ -127,25 +127,25 @@ open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 
 theorem entryNone : wEntry.S0.mem = entryWrites ∧ wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S0.reg .rsi = some (.load 1 16 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem entryLoop : wEntry.S1.mem = entryWrites ∧ wEntry.S1.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S1.reg .rax = some (.reg .rdx) ∧ wEntry.S1.reg .rsi = some (.load 1 16 8) ∧
     wEntry.S1.reg .rdi = some rdiS ∧ wEntry.S1.reg .r9 = some (.load 1 8 8) ∧
     wEntry.S1.reg .r10 = some r10S ∧ wEntry.S1.reg .r11 = some r11S ∧
     wEntry.S1.reg .r14 = some (.load 1 16 8) ∧ wEntry.S1.vreg .mm0 = some [.load 2 0 8, .load 2 8 8] := by
-  heavy_decide
+  decide +kernel
 
 theorem l2Step : wL2.S0.mem = [] ∧
     wL2.S0.reg .rax = some (.bin .add .W64 (.lit 24) (.reg .rax)) ∧
     keepsAll wL2.S0 [.rsp, .rsi, .rdi, .r9, .r10, .r11, .r14] = true ∧
     wL2.S0.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) := by
-  heavy_decide
+  decide +kernel
 
 theorem l3Skip : wL3.S0.mem = [] ∧ wL3.S0.reg .r14 = some halfS ∧
     keepsAll wL3.S0 [.rax, .rsp, .rsi, .rdi, .r9, .r10, .r11] = true ∧
     wL3.S0.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) := by
-  heavy_decide
+  decide +kernel
 
 theorem l3Loop : wL3.S1.mem = [] ∧ wL3.S1.reg .r14 = some halfS ∧
     wL3.S1.reg .rcx = some (.lit 0) ∧ wL3.S1.reg .r12 = some (.lit 0) ∧
@@ -153,7 +153,7 @@ theorem l3Loop : wL3.S1.mem = [] ∧ wL3.S1.reg .r14 = some halfS ∧
     keepsAll wL3.S1 [.rax, .rsp, .rsi, .rdi, .r9, .r10, .r11] = true ∧
     wL3.S1.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧ wL3.S1.vreg .mm1 = some x1L ∧
     wL3.S1.vreg .mm2 = some x2L ∧ wL3.S1.vreg .mm3 = some x3L := by
-  heavy_decide
+  decide +kernel
 
 theorem preBody : wPre.S2.mem = [] ∧ wPre.S2.reg .rbx = some (.load 0 16 8) ∧
     wPre.S2.reg .rbp = some (xr (.load 0 40 8) (.load 0 16 8)) ∧
@@ -165,7 +165,7 @@ theorem preBody : wPre.S2.mem = [] ∧ wPre.S2.reg .rbx = some (.load 0 16 8) �
     wPre.S2.vreg .mm4 = some [.load 0 0 8, .load 0 8 8] ∧
     wPre.S2.vreg .mm5 = some [xr (.load 0 40 8) (.load 0 16 8), xr (.load 0 40 8) (.load 0 16 8)] ∧
     wPre.S2.vreg .mm6 = some [xr (.load 0 0 8) (.load 0 24 8), xr (.load 0 8 8) (.load 0 32 8)] := by
-  heavy_decide
+  decide +kernel
 
 theorem postStep : wPost.S0.mem = storeWrites ∧
     wPost.S0.reg .rcx = some (.bin .add .W64 (.lit 2) (.reg .rcx)) ∧
@@ -175,12 +175,12 @@ theorem postStep : wPost.S0.mem = storeWrites ∧
     wPost.S0.vreg .mm1 = some (mkLanes 8 (.vreg .mm1)) ∧
     wPost.S0.vreg .mm2 = some (mkLanes 8 (.vreg .mm2)) ∧
     wPost.S0.vreg .mm3 = some (mkLanes 8 (.vreg .mm3)) := by
-  heavy_decide
+  decide +kernel
 
 theorem l7Free : wL7.S2.mem = outWrites ∧ wL7.S2.reg .rsp = some (.ptr 0 80) ∧
     wL7.S2.reg .rdi = some (.load 1 8 8) ∧
     ∀ j < 6, wL7.S2.reg (pushedAt j) = some (.load 0 (32 + 8 * j) 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem entryWrites_in : ∀ w ∈ entryWrites, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 80 := by decide
 

@@ -105,7 +105,7 @@ open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 
 theorem entryRet : wEntry.S0.mem = entryWrites ∧ wEntry.S0.reg .rsp = some (.ptr 0 160) ∧
     keepsAll wEntry.S0 savedRegs = true := by
-  heavy_decide
+  decide +kernel
 
 theorem entryHead : wEntry.S1.mem = entryWrites ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
     wEntry.S1.reg .rdx = some (.ptr 1 0) ∧ wEntry.S1.reg .rbx = some (.lit 1) ∧
@@ -113,7 +113,7 @@ theorem entryHead : wEntry.S1.mem = entryWrites ∧ wEntry.S1.reg .rsp = some (.
     wEntry.S1.reg .r11 = some (.lit 2) ∧ wEntry.S1.reg .rax = some endS ∧
     keepsAll wEntry.S1 [.rcx, .rsi, .rdi] = true ∧
     wEntry.S1.vreg .mm1 = some [.load 3 0 8, .load 3 8 8, .load 3 16 8, .load 3 24 8] := by
-  heavy_decide
+  decide +kernel
 
 theorem headTail : wHead.S2.mem = headWrites ∧ wHead.S2.reg .rsp = some (.ptr 0 0) ∧
     wHead.S2.reg .rdi = some (.ptr 1 0) ∧ wHead.S2.reg .r14 = some halfS ∧
@@ -121,7 +121,7 @@ theorem headTail : wHead.S2.mem = headWrites ∧ wHead.S2.reg .rsp = some (.ptr 
     wHead.S2.reg .r15 = some (.load 1 0 8) ∧ wHead.S2.reg .r12 = some (.load 1 8 8) ∧
     keepsAll wHead.S2 [.rax, .rbx, .rcx, .rdx, .r8, .r10, .r11] = true ∧
     wHead.S2.vreg .mm1 = some spill4 := by
-  heavy_decide
+  decide +kernel
 
 theorem headBlock : wHead.S3.mem = headWrites ∧ wHead.S3.reg .rsp = some (.ptr 0 0) ∧
     wHead.S3.reg .rdi = some (.ptr 1 0) ∧ wHead.S3.reg .r14 = some halfS ∧
@@ -137,7 +137,7 @@ theorem headBlock : wHead.S3.mem = headWrites ∧ wHead.S3.reg .rsp = some (.ptr
     wHead.S3.vreg .mm8 = some (packS (.bin .xor .W64 (.load 1 8 8) (.load 1 0 8))) ∧
     wHead.S3.vreg .mm9 = some (packS (.bin .xor .W64 (.load 1 16 8) (.load 1 0 8))) ∧
     wHead.S3.vreg .mm10 = some (packS (.bin .xor .W64 (.load 1 16 8) (.load 1 8 8))) := by
-  heavy_decide
+  decide +kernel
 
 theorem headWrites_find : ∀ t < 8, findWrite 0 t headWrites = some (.load 1 8 8, t) ∧
     findWrite 0 (32 + t) headWrites = some (.load 1 16 8, t) ∧
@@ -149,20 +149,20 @@ theorem headWrites_in : ∀ w ∈ headWrites, w.r = 0 ∧ w.off + w.n ≤ 96 := 
 theorem skipOut : wSkip.S0.mem = [] ∧
     keepsAll wSkip.S0 [.rax, .rbx, .rcx, .rdx, .rdi, .rsp, .r8, .r10, .r11] = true ∧
     wSkip.S0.vreg .mm1 = some spill4 := by
-  heavy_decide
+  decide +kernel
 
 theorem nextRet : wNext.S0.mem = [] ∧ wNext.S0.reg .rsp = some (.ptr 0 160) ∧
     wNext.S0.reg .rbx = some (.load 0 104 8) ∧ wNext.S0.reg .r12 = some (.load 0 112 8) ∧
     wNext.S0.reg .r13 = some (.load 0 120 8) ∧ wNext.S0.reg .r14 = some (.load 0 128 8) ∧
     wNext.S0.reg .r15 = some (.load 0 136 8) ∧ wNext.S0.reg .rbp = some (.load 0 144 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem nextHead : wNext.S1.mem = [] ∧ wNext.S1.reg .rsp = some (.ptr 0 0) ∧
     wNext.S1.reg .rdi = some (.bin .add .W64 (.lit 24) (.reg .rdi)) ∧
     wNext.S1.reg .r10 = some (.bin .add .W64 (.reg .r10) (.lit 1)) ∧
     keepsAll wNext.S1 [.rax, .rbx, .rcx, .rdx, .r8, .r11] = true ∧
     wNext.S1.vreg .mm1 = some spill4 := by
-  heavy_decide
+  decide +kernel
 
 end
 

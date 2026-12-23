@@ -454,7 +454,7 @@ public theorem closeLeaves : ∀ lv, run code (jumpTable code) cuts 264 joinS = 
   rw [wClose] at h
   injection h with h
   subst h
-  heavy_decide
+  decide +kernel
 
 /-- The locks' release's leaves: to the dispatch's end (340), both locks free and no payload, RBX
 `T`, R13 the slots, R14 `IN_TASK` (the frame's words at `F + 32`, `F + 24`, `F + 8`); or a slow
@@ -469,7 +469,7 @@ public theorem unlockLeaves : ∀ lv, run code (jumpTable code) cuts 280 unlockS
   rw [wUnlock] at h
   injection h with h
   subst h
-  heavy_decide
+  decide +kernel
 
 /-! ## The combine's walks' facts -/
 
