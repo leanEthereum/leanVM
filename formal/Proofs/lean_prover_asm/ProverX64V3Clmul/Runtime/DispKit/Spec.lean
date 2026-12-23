@@ -96,14 +96,14 @@ structure DispCode (code : List Directive) (K : DispSite) where
   wCl : run code jt cuts cl (joinS pR) = some lvCl
   okCl : leavesOk (closeGood pR kr un) closeBad lvCl = true
   lvU : List Leaf
-  wU : run code jt cuts un (unS K.fsz K.itO lockO pR) = some lvU
+  wU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs) = some lvU
   okU : leavesOk (unlockGood K kr) unlockBad lvU = true
   okCR : callRegsOk K rs kr = true
   okData : dataOk K = true
   okN : nOk K rs = true
   okSl : slotsOk K = true
   okHs : hslotsOk K = true
-  okIt : itOk K = true
+  okIt : itOk K kr = true
   okLo : decide ((lockO, 8, DVal.lock) ∈ K.slots) = true
   okCs : (pR :: kr).all (fun r ↦ calleeSaved r) = true
 
@@ -295,12 +295,12 @@ theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itH K = true)
       d.get? (c.base + BitVec.ofNat 64 (o + i)) = sh.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
     WordAt d (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat := by
   simp only [itH, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hit
-  rcases hit with hs | ⟨hf, hnh⟩
+  rcases hit with ⟨hR, hs | ⟨hf, hnh⟩⟩
   · have h' := hsl' _ hs rfl
     simp only [DVal.eval] at h'
     exact h'
-  · refine ((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hf)).of_agree
-      fun i hi ↦ ?_
+  · refine (((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hf)).resolve_right
+      (· hR)).of_agree fun i hi ↦ ?_
     rw [add_add_ofNat]
     exact hfr _ hf i hi
 

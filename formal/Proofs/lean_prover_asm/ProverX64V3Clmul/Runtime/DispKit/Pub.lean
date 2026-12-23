@@ -155,8 +155,16 @@ structure DispSite where
   headRegs : List (Reg64 × DVal)
   /-- The frame word (region `0`'s offset) that holds `IN_TASK`'s address at the join: one of the
   head's slots, one of the slots the lock's walk writes (the inline path then holds the address in
-  registers only), or a word the head's cut holds (`AtHeadK.itW`). -/
+  registers only), or a word the head's cut holds (`AtHeadK.itW`). Unused when `itRegs` is not
+  empty. -/
   itO : Nat
+  /-- The registers that hold `IN_TASK`'s address from the head through the join when no frame word
+  does: `callRegs` with `.it`, kept across `drain` (`itOk`). Empty: the frame word at `itO` holds
+  it at the join. -/
+  itRegs : List Reg64 := []
+  /-- The value the inline path's zero test reads (`cZ`), in the head's state: the task count
+  `nS`, or a value that is `0` exactly when it is (`AtHeadK.zt`). -/
+  zS : Sym := nS
 
 namespace DVal
 
@@ -250,7 +258,8 @@ variable [Host]
 
 /-- **At the head** (`K.head`), `n` tasks: RSP region `0`'s `16`, `itS` `IN_TASK`'s address and
 `nS` the count `n`, the context's facts (`HeadInv`, the runtime at `σc`, the lines `lines`), the
-direction flag clear, `K.headRegs`, `IN_TASK`'s address in the frame word `itO` (or a slot). -/
+direction flag clear, `K.headRegs`, `IN_TASK`'s address in the frame word `itO` (or a slot, or
+the registers `itRegs` hold it), the zero test `zS` `0` exactly when `nS` is. -/
 structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (n : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + K.head)
@@ -262,7 +271,10 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
   df : st.data.df = false
   regs : ∀ r ∈ K.headRegs, reg st.data r.1 = r.2.eval c st.data
   itW : (K.itO, 8, DVal.it) ∈ K.hslots ∨ (K.itO, 8, DVal.it) ∈ K.slots ∨
-    WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat
+    WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat ∨ K.itRegs ≠ []
+  /-- The inline path's zero test reads `0` exactly when the task count is `0`. -/
+  zt : K.zS.eval (K.headEnv c st.data) = 0 ↔ K.nS.eval (K.headEnv c st.data) = 0 := by
+    exact Iff.rfl
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the

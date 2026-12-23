@@ -51,12 +51,15 @@ none of the site's slots. -/
 def frameFree (K : DispSite) (o w : Nat) : Bool :=
   decide (16 ≤ o ∧ o + w ≤ (K.fsz - 8)) && K.slots.all fun s ↦ decide (s.1 + s.2.1 ≤ o ∨ o + w ≤ s.1)
 
-/-- The task count, a register the head's walk keeps (`rs`) or a frame word off the slots. -/
-def nOk (K : DispSite) (rs : List (Reg64 × Sym)) : Bool :=
-  match K.nS with
+/-- A value of the head's state the publication keeps: a register the head's walk keeps (`rs`)
+or a frame word off the slots. -/
+def symOk (K : DispSite) (rs : List (Reg64 × Sym)) : Sym → Bool
   | .reg r => rs.any fun p ↦ decide (p.1 = r) && decide (p.2 = .reg r)
   | .load r o w => decide (r = 0) && decide (w = 8) && frameFree K o 8
   | _ => false
+
+/-- The task count and the inline path's zero test (`DispSite.zS`), kept (`symOk`). -/
+def nOk (K : DispSite) (rs : List (Reg64 × Sym)) : Bool := symOk K rs K.nS && symOk K rs K.zS
 
 /-- The slots the head did not write. -/
 def DispSite.lslots (K : DispSite) : List (Nat × Nat × DVal) := K.slots.filter (· ∉ K.hslots)
@@ -430,8 +433,9 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
   have hnS : K.nS.eval env = BitVec.ofNat 64 n := by
     refine Eq.trans ?_ hh.cnt
     have hregs := h.regs
+    have hn := ((Bool.and_eq_true _ _).mp hn).1
     revert hn
-    cases hK : K.nS <;> intro hn <;> simp only [nOk, hK, Bool.false_eq_true] at hn
+    cases hK : K.nS <;> intro hn <;> simp only [symOk, Bool.false_eq_true] at hn
     case reg r =>
       obtain ⟨q, hq, hqr⟩ := List.any_eq_true.mp hn
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hqr
