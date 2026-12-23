@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Mle.PackedEq.Contract
 public import ProverX64V3Clmul.Mle.FillTab.Disp
+public import ProverX64V3Clmul.Mle.FillTab.Bridge
+public import ProverX64V3Clmul.Mle.MleEval.Pre
 import ProverAsm.Heavy
 
 /-!
@@ -20,7 +22,9 @@ its stack, and the point's and the constants' areas (`Area`) at its entry; the r
 namespace ProverX64V3Clmul.Mle.PackedEq
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor DispParts mleDisp inTaskDtpoff inTaskTlsIndex
+  vtLabel)
+open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.EqEval (EsAt spillWord)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
 
@@ -231,8 +235,90 @@ theorem pre_of_call {rt : Runtime} {Sc : Nat} {r : List E} {o : Nat} (hc : CallA
     stack := fun q hq h ↦ hsh q (hc.inStack hst hq) ((hc.shared_iff hst hsh q).mp h)
     dW := fun _ h ↦ h }
 
+/-! ## `fill_eq_doubling`'s constants from the caller's tables -/
+
+omit [Kraken.Labels] in
+theorem ne_of_apart {x y : BitVec 64 × Nat} (h : Apart x.1 x.2 y.1 y.2) (hx : 0 < x.2) : x ≠ y := by
+  rintro rfl
+  unfold Apart at h
+  omega
+
+theorem oneMem : (addrOf oneConst, 24) ∈ tableRegions oodTables :=
+  List.mem_map.mpr ⟨(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51",
+    LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0), by simp [oodTables], by
+    simp [oneConst, addrOf, LeanVM.Protocol.KeccakHash.wordBytes]⟩
+
+theorem spill32Mem : (addrOf spill32, 32) ∈ tableRegions oodTables :=
+  List.mem_map.mpr ⟨(".LCPI758_0", layersShuffleBytes), by simp [oodTables], by
+    simp [spill32, addrOf, layersShuffleBytes, reduceShuffleBytes]⟩
+
+theorem spill16Mem : (addrOf spill16, 16) ∈ tableRegions oodTables :=
+  List.mem_map.mpr ⟨(".LCPI758_1", reduceShuffleBytes), by simp [oodTables], by
+    simp [spill16, addrOf, reduceShuffleBytes]⟩
+
+omit [Kraken.Labels] in
+theorem one_bytes : ∀ i (h : i < 16),
+    (LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0)[i]'(by
+      simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) = UInt8.ofNat (1 / 256 ^ i) := by
+  decide
+
+/-- **`fill_eq_doubling`'s constants under `packed_eq`**, from the caller's tables `oodTables`, regions
+of its `rs` after the regions `A` that hold `IN_TASK`'s byte and the `tls_index`, other regions `V`
+after them: their values, alignments and areas. -/
+theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {A V ro : List (BitVec 64 × Nat)} {m0 : MachineData} {w0 : Nat}
+    (h : DispParts rt S0 σ T pool wp cell sc (A ++ (tableRegions oodTables ++ V)) ro m0)
+    (ht : TablesAt m0 S0 oodTables) (hit : (sc.tbs 0 + addrOf inTaskDtpoff, 1) ∈ A)
+    (htl : (addrOf inTaskTlsIndex, 16) ∈ A) :
+    WordAt m0.dmem (addrOf oneConst) 16 1 ∧
+      Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf oneConst) 16 ∧
+      WordAt m0.dmem (addrOf spill32) 32 spill32Word ∧ (addrOf spill32).toNat % 32 = 0 ∧
+      Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf spill32) 32 ∧
+      WordAt m0.dmem (addrOf spill16) 16 spillWord ∧ (addrOf spill16).toNat % 16 = 0 ∧
+      Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf spill16) 16 := by
+  have hp := List.pairwise_append.mp h.regions.2
+  have htab : (tableRegions oodTables).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
+    (List.pairwise_append.mp hp.2.1).1
+  -- A table is none of the four shared regions.
+  have hne : ∀ x ∈ tableRegions oodTables, 0 < x.2 → x.2 ≠ vtableCall + 8 → x ≠ (addrOf fillConst, 32) →
+      x ≠ (sc.tbs 0 + addrOf inTaskDtpoff, 1) ∧ x ≠ (addrOf inTaskTlsIndex, 16) ∧
+        x ≠ (addrOf vtLabel, vtableCall + 8) ∧ x ≠ (addrOf fillConst, 32) := fun x hx h0 hv hc ↦
+    ⟨fun e ↦ ne_of_apart (hp.2.2 _ hit x (List.mem_append_left _ hx)) (by simp) e.symm,
+      fun e ↦ ne_of_apart (hp.2.2 _ htl x (List.mem_append_left _ hx)) (by simp) e.symm,
+      fun e ↦ hv (congrArg Prod.snd e), hc⟩
+  have hmem : ∀ {x}, x ∈ tableRegions oodTables → x ∈ A ++ (tableRegions oodTables ++ V) :=
+    fun hx ↦ List.mem_append_right _ (List.mem_append_left _ hx)
+  have hspill : Apart (addrOf spill32) 32 (addrOf fillConst) 32 := by
+    have := List.pairwise_iff_getElem.mp htab 2 4 (by simp [tableRegions, oodTables])
+      (by simp [tableRegions, oodTables]) (by decide)
+    exact this
+  have hT1 := ht _ (show (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51",
+    LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0) ∈ oodTables by simp [oodTables])
+  have hT32 := ht _ (show (".LCPI758_0", layersShuffleBytes) ∈ oodTables by simp [oodTables])
+  have hT16 := ht _ (show (".LCPI758_1", reduceShuffleBytes) ∈ oodTables by simp [oodTables])
+  have hw32 := MleEval.tableWord ht (show (".LCPI758_0", layersShuffleBytes) ∈ oodTables by simp [oodTables])
+  have hw16 := MleEval.tableWord ht (show (".LCPI758_1", reduceShuffleBytes) ∈ oodTables by simp [oodTables])
+  rw [MleEval.bytesVal_layers] at hw32
+  rw [MleEval.bytesVal_spill16] at hw16
+  have hl32 : layersShuffleBytes.length = 32 := by decide
+  have hl16 : reduceShuffleBytes.length = 16 := by decide
+  rw [hl32] at hw32
+  rw [hl16] at hw16
+  obtain ⟨n1, n2, n3, n4⟩ := hne (addrOf oneConst, 24) oneMem (by simp) (by simp [vtableCall]) (fun e ↦ by simp at e)
+  obtain ⟨p1, p2, p3, p4⟩ := hne (addrOf spill32, 32) spill32Mem (by simp) (by simp [vtableCall]) (ne_of_apart hspill (by simp))
+  obtain ⟨q1, q2, q3, q4⟩ := hne (addrOf spill16, 16) spill16Mem (by simp) (by simp [vtableCall]) (fun e ↦ by simp at e)
+  refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_,
+    h.area (hmem oneMem) n1 n2 n3 n4 (by simp) fun i hi ↦ hT1.2.1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega),
+    hw32.1, by have := hw32.2.1; rwa [show tableAlign ".LCPI758_0" = 32 by decide] at this,
+    h.area (hmem spill32Mem) p1 p2 p3 p4 le_rfl fun i hi ↦ hT32.2.1.1 i (by rw [hl32]; exact hi),
+    hw16.1, by have := hw16.2.1; rwa [show tableAlign ".LCPI758_1" = 16 by decide] at this,
+    h.area (hmem spill16Mem) q1 q2 q3 q4 le_rfl fun i hi ↦ hT16.2.1.1 i (by rw [hl16]; exact hi)⟩
+  rw [show addrOf oneConst = (Kraken.label! ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51").toBitVec from rfl,
+    hT1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega), one_bytes i hi]
+
 end
 
 #guard_axioms ProverX64V3Clmul.Mle.PackedEq.pre_of_call
+#guard_axioms ProverX64V3Clmul.Mle.PackedEq.consts_of_parts
 
 end ProverX64V3Clmul.Mle.PackedEq
