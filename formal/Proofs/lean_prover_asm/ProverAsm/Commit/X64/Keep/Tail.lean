@@ -633,7 +633,8 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
         rw [List.mem_singleton] at hr
         subst hr
         rcases hq with hpm | ⟨i, hi, hc⟩
-        · exact hrt1.2.2.1.2.2.2.2 q hpm _ hfb1.1 hin
+        · exact not_poolReads_of (lines := sc.lines) (a := q) h hS8 hrt1.2.2.2.1 (.inl (hfb1.byte hin))
+            (.inl (.inl hpm))
         have htls := h.2.2.2.2.1.2.2.2.1 i hi
         exact not_new_of (htls.2.2.2 q hc).1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc) (hfb1.byte hin))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))

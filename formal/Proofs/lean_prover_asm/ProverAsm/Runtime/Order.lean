@@ -273,6 +273,15 @@ theorem forEach_deterministic {σ : Type} (body : Nat → σ → σ)
   rw [runClaims_reorder (commute_loopEff body h) ht.pairwise hr, ht.runClaims_loop,
     Nat.sub_zero, List.range_eq_range']
 
+/-- `l` with its entry for `t` set to `v`. -/
+def setAt {M : Type} (l : Nat → M) (t : Nat) (v : M) : Nat → M := fun t' ↦ if t' = t then v else l t'
+
+@[simp] theorem setAt_same {M : Type} (l : Nat → M) (t : Nat) (v : M) : setAt l t v t = v := by
+  simp [setAt]
+
+theorem setAt_ne {M : Type} (l : Nat → M) {t t' : Nat} (v : M) (h : t' ≠ t) : setAt l t v t' = l t' := by
+  simp [setAt, h]
+
 end
 
 end ProverAsm.Runtime

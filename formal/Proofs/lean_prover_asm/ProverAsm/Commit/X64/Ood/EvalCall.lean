@@ -348,7 +348,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         (frame_facts h hS8 hfr).2.1
   have hpre := mle_pre h hS8 hSr (z := (zOf sponge m0).1) (by rw [hzl]; exact hL1) (by rw [hzl]; exact hL63)
     hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1⟩ := id hpre
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1, -⟩ := id hpre
   have hscm := scratch_mo h
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
@@ -412,7 +412,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :=
       h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
     have hpre' : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ ProverAsm.Statement.tableRegions oodTables ++
-        vtR ++ [rcR] ∨ r ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
+        vtR ++ [rcR] ∨ r ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
       rcases List.mem_cons.mp hr with rfl | hr
       · exact .inl (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))

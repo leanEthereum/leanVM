@@ -308,9 +308,11 @@ free:
 /-! ## The thread pool -/
 
 /-- `POOL`'s setup: aborts unless `TOPOLOGY` holds one performance worker and no efficiency
-worker and the pool's area (at `0x9000`) is unused (its flag, the word at `0x9400`, is `0`); else
-the pool in the area, its one worker's array right after it (`poolBytes`), the worker's `Once` word
-not `0` (its thread never started), both locks free, no panic pending; then the flag `1`, and
+worker and the heap has room for the pool (the bump word `h` at most `heapEnd - 704`); else it
+allocates as `malloc` does, from the bump word: the `Pool` (`poolBytes`) at `h + 16`, its size in
+the 8 bytes before it, and its one worker's array (`workerBytes`) at `h + 672`, its size at
+`h + 664`, the bump word moved to `h + 704`. The pool's fields: both locks free, no panic pending,
+the array and its length `1`, the worker's `Once` word not `0` (its thread never started); then
 `POOL` holds the pool, initialized. -/
 def pl : List Directive := ⸨prog|
 _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_:
@@ -319,24 +321,30 @@ _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8para
   subq $1, %rsi
   movq 8(%rdx), %rdi
   orq %rdi, %rsi
-  movq $0x9400, %rdx
-  movq (%rdx), %rdi
+  movq $0x10000000, %rdx
+  movq (%rdx), %rax
+  movq $0x1ffffd40, %rdi
+  subq %rax, %rdi
+  shrq $63, %rdi
   orq %rdi, %rsi
   movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
-  movq $0x9000, %rax
   testq %rsi, %rsi
   jne abort ⸩
 
 def pl1 : List Directive := ⸨prog|
-  movq $1, (%rdx)
-  movq $0, 536(%rax)
-  movq $0, 544(%rax)
+  movq $640, 8(%rax)
+  movq $24, 664(%rax)
   movq $0, 552(%rax)
-  leaq 640(%rax), %rdx
-  movq %rdx, 576(%rax)
-  movq $1, 584(%rax)
-  movl $1, 648(%rax)
-  movq %rax, (%rcx)
+  movq $0, 560(%rax)
+  movq $0, 568(%rax)
+  leaq 672(%rax), %rdi
+  movq %rdi, 592(%rax)
+  movq $1, 600(%rax)
+  movl $1, 680(%rax)
+  leaq 704(%rax), %rdi
+  movq %rdi, (%rdx)
+  leaq 16(%rax), %rdi
+  movq %rdi, (%rcx)
   movl $0, 8(%rcx) ⸩
 
 def plr : List Directive := ⸨prog|
