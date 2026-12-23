@@ -234,6 +234,35 @@ theorem post_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
     rw [Env.base_eq (frame_region hc hA st.data), show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl]
     exact BitVec.sub_add_cancel _ _
 
+/-- **A cut's new regions of bytes the claims read**, from `p` (read-only, not born; the cut's writable regions the
+frame region and `TABLES`): mapped, not wrapping, apart from the writable regions, no outer memory. -/
+theorem fresh_readsN (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} {g' : Nat → BitVec 64} {p : Nat}
+    {d : MachineData} (hk : Kept B.m0.dmem d.dmem) (hro : ∀ r, p ≤ r → r < Bc.rs.length → r ∈ Bc.ro)
+    (hnb : ∀ r, p ≤ r → r < Bc.rs.length → r ∉ Bc.born) (hrw : ∀ r < Bc.rs.length, r ∉ Bc.ro → r = 0 ∨ r = 5)
+    (h0 : (Bc.regions g')[0]? = some (Fragment.fragBase B.m0, sh.fs))
+    (h5 : (Bc.regions g')[5]? = some (addrOf gPowTablesLabel, 56))
+    (hrd : ∀ r, p ≤ r → ∀ b n, (Bc.regions g')[r]? = some (b, n) → 0 < n ∧ NoWrap b n ∧
+      ∀ i < n, InRegions (fillEnvRegions sh.kind B.y ++ fillRodata) (b + BitVec.ofNat 64 i) ∨
+        B.a.reads (b + BitVec.ofNat 64 i)) :
+    Fresh2 B.m0 d (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) Bc g' p := by
+  intro r hr b n hb
+  have hro' : r ∈ Bc.ro := hro r hr (regions_lt (B := Bc.toCut) hb)
+  obtain ⟨hn, hnw, hR⟩ := hrd r hr b n hb
+  have hF : ∀ i < n, FillReads sh.kind B.y B.a (b + BitVec.ofNat 64 i) := fun i hi =>
+    (hR i hi).elim .inl fun h => .inr (.inl h)
+  refine ⟨fun i hi => hk _ (FillInv.isSome hpre.2.1 (hF i hi)), hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
+    fun _ i hi => not_outB_of_fillReads hpre (hF i hi),
+    fun h => absurd h (hnb r hr (regions_lt (B := Bc.toCut) hb))⟩
+  have hr2 : r2 ∉ Bc.ro := hro2.resolve_left (not_not.mpr hro')
+  have hlt := regions_lt (B := Bc.toCut) hb2
+  rcases hrw r2 hlt hr2 with rfl | rfl
+  · rw [h0, Option.some.injEq, Prod.mk.injEq] at hb2
+    obtain ⟨rfl, rfl⟩ := hb2
+    exact apart_symm (Block.frame_apart_reads hpre hS8 hn hnw hF)
+  · rw [h5, Option.some.injEq, Prod.mk.injEq] at hb2
+    obtain ⟨rfl, rfl⟩ := hb2
+    exact apart_symm (Block.t56_apart hpre.2.1 hn hnw hR)
+
 /-- **A cut's one new region of bytes the claims read** (read-only, not born; the cut's writable regions the frame
 region and `TABLES`): mapped, not wrapping, apart from the writable regions, no outer memory. -/
 theorem fresh_reads (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} {g' : Nat → BitVec 64} {p : Nat} {d : MachineData}
@@ -244,26 +273,13 @@ theorem fresh_reads (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} {g' : Nat �
     (hrd : ∀ b n, (Bc.regions g')[p]? = some (b, n) → 0 < n ∧ NoWrap b n ∧
       ∀ i < n, InRegions (fillEnvRegions sh.kind B.y ++ fillRodata) (b + BitVec.ofNat 64 i) ∨
         B.a.reads (b + BitVec.ofNat 64 i)) :
-    Fresh2 B.m0 d (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) Bc g' p := by
-  intro r hr b n hb
-  have hrp : r = p := by
-    have := regions_lt (B := Bc.toCut) hb
-    omega
-  subst hrp
-  obtain ⟨hn, hnw, hR⟩ := hrd b n hb
-  have hF : ∀ i < n, FillReads sh.kind B.y B.a (b + BitVec.ofNat 64 i) := fun i hi =>
-    (hR i hi).elim .inl fun h => .inr (.inl h)
-  refine ⟨fun i hi => hk _ (FillInv.isSome hpre.2.1 (hF i hi)), hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
-    fun _ i hi => not_outB_of_fillReads hpre (hF i hi), fun h => absurd h hnb⟩
-  have hr2 : r2 ∉ Bc.ro := hro2.resolve_left (not_not.mpr hro)
-  have hlt := regions_lt (B := Bc.toCut) hb2
-  rcases hrw r2 hlt hr2 with rfl | rfl
-  · rw [h0, Option.some.injEq, Prod.mk.injEq] at hb2
-    obtain ⟨rfl, rfl⟩ := hb2
-    exact apart_symm (Block.frame_apart_reads hpre hS8 hn hnw hF)
-  · rw [h5, Option.some.injEq, Prod.mk.injEq] at hb2
-    obtain ⟨rfl, rfl⟩ := hb2
-    exact apart_symm (Block.t56_apart hpre.2.1 hn hnw hR)
+    Fresh2 B.m0 d (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) Bc g' p :=
+  fresh_readsN hpre hS8 hk (fun r h1 h2 => by rw [show r = p by omega]; exact hro)
+    (fun r h1 h2 => by rw [show r = p by omega]; exact hnb)
+    hrw h0 h5 fun r h1 b n hb => by
+      have := regions_lt (B := Bc.toCut) hb
+      rw [show r = p by omega] at hb
+      exact hrd b n hb
 
 /-- **A read byte at a leaf** from a cut past the start, the leaf's writes in the frame region: the start's. -/
 theorem leaf_reads (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
