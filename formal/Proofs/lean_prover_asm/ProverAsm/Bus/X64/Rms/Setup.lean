@@ -99,6 +99,15 @@ theorem σ_47_63 : σE w47.S1 n63 4 20 =
       (.ite (ltS (.var 25) endL) (.lit 1) (.lit 0))) (.lit 4)))
       (.bin .add .W64 (.var 28) (.bin .shl .W64 (.var 29) (.lit 4))) := by heavy_decide
 
+/-- The `SplitEq`'s low bits, masked as the code shifts by them. -/
+abbrev lbS : Sym := .bin .and .W32 (.load 6 0 8) (.lit 63)
+
+theorem σ_63_103 : σE w63.S0 r103 4 20 =
+    [(19, .load 4 0 8), (103, .load 5 32 8), (100, .var 55), (30, .var 30), (102, .var 25), (101, .lit 0),
+      (35, .var 26)] ++ tot0 ++ [(30, .var 30), (31, .load 5 40 8), (32, .load 5 16 8), (35, .var 26),
+      (40, .load 5 32 8), (41, lbS), (46, .load 5 8 8), (47, .bin .shl .W64 (.lit 18446744073709551615) lbS)] := by
+  heavy_decide
+
 theorem σ_eE : σE wE.S0 s11 4 20 = [(22, .load 2 0 8), (23, .load 2 8 8)] := by heavy_decide
 
 theorem eE_11 : edgeOk2 (σE wE.S0 s11 4 20) entry s11 4 wE.S0 dirtyB = true := by heavy_decide
