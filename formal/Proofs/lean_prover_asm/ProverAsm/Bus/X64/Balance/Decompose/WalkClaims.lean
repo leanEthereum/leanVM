@@ -5,11 +5,17 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+public import ProverAsm.Bus.X64.Balance.Forms.Edges
+public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks of the framework blocks
 
 The walks from the cuts of a framework block's coordinates, the claims' and jobs' scans (`Decompose.Block`), one per side.
+
+The coordinates loop's leaves write nothing: `cK s` steps to the loop's step (`cKs s`, a tag not `1` or `2`) or to
+`cKv s` (its column read), `cKs s` to the blocks loop's head (the coordinates' end) or to the next coordinate.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -32,6 +38,36 @@ sym_walk w_cKs0 := run code jumpTargets cutsB (cKs 0).i (cKs 0).S
 sym_walk w_cKs1 := run code jumpTargets cutsB (cKs 1).i (cKs 1).S
 
 sym_walk w_cKs2 := run code jumpTargets cutsB (cKs 2).i (cKs 2).S
+
+/-- The coordinate's address (ghost 94) as region 8's base, which `cK s` holds it as. -/
+def σK : List (Nat × Sym) := [(94, .ptr 8 0)]
+
+/-- The next coordinate's address, 32 bytes on. -/
+def σKs : List (Nat × Sym) := [(94, addS (.lit 32) (.var 94))]
+
+/-- `cK s`'s walk: the loop's step (`S0`, a tag not `1` or `2`), `cKv s` (the same state, a tag `1` or `2`). -/
+def cKChk (s : Nat) (S : SState) : Bool := quietChk σK (cK s) (cKs s) 8 S && quietChk [] (cK s) (cKv s) 8 S
+
+theorem w_cK0_ok : cKChk 0 w_cK0.S0 = true := by heavy_decide
+
+theorem w_cK1_ok : cKChk 1 w_cK1.S0 = true := by heavy_decide
+
+theorem w_cK2_ok : cKChk 2 w_cK2.S0 = true := by heavy_decide
+
+/-- `cKs s`'s walk: the blocks loop's head (the coordinates' end), the next coordinate (the same state). -/
+def cKsChk (s : Nat) (S : SState) : Bool := quietChk [] (cKs s) (cH s) 8 S && quietChk σKs (cKs s) (cK s) 8 S
+
+theorem w_cKs0_ok : cKsChk 0 w_cKs0.S0 = true := by heavy_decide
+
+theorem w_cKs1_ok : cKsChk 1 w_cKs1.S0 = true := by heavy_decide
+
+theorem w_cKs2_ok : cKsChk 2 w_cKs2.S0 = true := by heavy_decide
+
+sym_walk w_cKv0 := run code jumpTargets cutsB (cKv 0).i (cKv 0).S
+
+sym_walk w_cKv1 := run code jumpTargets cutsB (cKv 1).i (cKv 1).S
+
+sym_walk w_cKv2 := run code jumpTargets cutsB (cKv 2).i (cKv 2).S
 
 sym_walk w_cQ00 := run code jumpTargets cutsB (cQ0 0).i (cQ0 0).S
 

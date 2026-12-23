@@ -103,6 +103,29 @@ theorem w_cBk1_P : Forms.stopChk w_cBk1.S3 = true := by heavy_decide
 
 theorem w_cBk2_P : Forms.stopChk w_cBk2.S3 = true := by heavy_decide
 
+/-- A framework block's first coordinate: ghost 85 region 8's base, 94 the coordinates' buffer, 95 their end. -/
+def σBK : List (Nat × Sym) :=
+  [(85, .ptr 8 0), (94, .var 91), (95, addS (.var 91) (.bin .shl .W64 (.var 92) (.lit 5)))]
+
+/-- `cBk s`'s walk's leaf at a `None` block with coordinates (`S2`): the coordinates loop, an edge that writes
+nothing, region 8 the first coordinate's tag. -/
+theorem w_cBk0_K : quietChk σBK (cBk 0) (cK 0) 8 w_cBk0.S2 = true := by heavy_decide
+
+theorem w_cBk1_K : quietChk σBK (cBk 1) (cK 1) 8 w_cBk1.S2 = true := by heavy_decide
+
+theorem w_cBk2_K : quietChk σBK (cBk 2) (cK 2) 8 w_cBk2.S2 = true := by heavy_decide
+
+/-- An owned block's offset's address (ghost 97). -/
+def σW (s : Nat) : List (Nat × Sym) := [(97, offAddr s)]
+
+/-- `cBk s`'s walk's leaf at an owned block (`S3`, as the panic): `cOw0 s`, an edge that writes nothing, regions 9
+(the owner entry, now 24 bytes) and 10 (the block's offset) new. -/
+theorem w_cBk0_W : quietChk (σW 0) (cBk 0) (cOw0 0) 9 w_cBk0.S3 = true := by heavy_decide
+
+theorem w_cBk1_W : quietChk (σW 1) (cBk 1) (cOw0 1) 9 w_cBk1.S3 = true := by heavy_decide
+
+theorem w_cBk2_W : quietChk (σW 2) (cBk 2) (cOw0 2) 9 w_cBk2.S3 = true := by heavy_decide
+
 /-- The next block's ghosts: its address 40 bytes on (85), its index one more (81), its owner entry (90). -/
 def σN : List (Nat × Sym) :=
   [(85, addS (.lit 40) (.var 85)), (81, addS (.var 81) (.lit 1)),

@@ -97,12 +97,20 @@ def cBk (s : Nat) : Cut2 :=
 words (regions 8 and 9 are new there, their bytes the facts'). -/
 def cBk0 (s : Nat) : Cut2 := { cBk s with words := (cD s).words ++ blockConstW s ++ blockVarW (.ptr 8 0) }
 
+/-- The address of the block's offset, `offsets[b]` of side `s`'s layout. -/
+def offAddr (s : Nat) : Sym := addS (.var (43 + 4 * s)) (mulS (.var 81) (.lit 8))
+
 /-- **An owned block** (4892), its index checked against the layout's offsets: region 9 the owner entry, all 24
-bytes (a `Some`), and region 10 the block's offset (8 bytes), both new at the edge from `cBk s` and read-only; RBP `κ`, RAX three times the index. -/
+bytes (a `Some`), and region 10 the block's offset (8 bytes, born: the layout's offsets are a block the code
+allocated), both new at the edge from `cBk s` and read-only; RBP `κ`, RAX three times the index. -/
 def cOw (s : Nat) : Cut2 :=
   bCut s 4892 (.ptr 8 0) [(85, 40), (90, 24), (97, 8)]
     [(.rbp, .var 93), (.rax, addS (.var 81) (mulS (.var 81) (.lit 2)))] (blkW ++ ownerW) [8, 9, 10]
-    [(ownerAddr, 9, 0), (addS (.var (43 + 4 * s)) (mulS (.var 81) (.lit 8)), 10, 0)]
+    [(ownerAddr, 9, 0), (offAddr s, 10, 0)] [10]
+
+/-- `cOw s` as the edge from `cBk s` reaches it: without the owner entry's words (region 9 is new there, its bytes
+the facts'). -/
+def cOw0 (s : Nat) : Cut2 := { cOw s with words := (cD s).words ++ blockConstW s ++ blockVarW (.ptr 8 0) ++ blkW }
 
 /-- `μ - κ`, the selector's bit count. -/
 def selN : Sym := .bin .sub .W64 (.var 56) (.var 93)
@@ -169,10 +177,17 @@ def cAc (s : Nat) : Cut2 :=
 /-- **After `free`** of the selector's bits (5227). -/
 def cFr (s : Nat) : Cut2 := bCut s 5227 (.var 85) [] [] []
 
-/-- **A framework block's coordinate** (4950): region 8 the coordinate (32 bytes, read-only), R13 its address,
-R12 the coordinates' end (ghost 95), RBP `κ`. -/
-def cK (s : Nat) : Cut2 :=
-  bCut s 4950 (.var 85) [(94, 32)] [(.r13, .ptr 8 0), (.r12, .var 95), (.rbp, .var 93)] [] [8]
+/-- The coordinates loop's registers: R13 the coordinate's address, region 8's base, R12 the coordinates' end
+(ghost 95), RBP `κ`. -/
+def kR0 : List (Reg64 × Sym) := [(.r13, .ptr 8 0), (.r12, .var 95), (.rbp, .var 93)]
+
+/-- **A framework block's coordinate** (4950): region 8 its tag's 8 bytes (read-only; an `.index`'s other 24
+need not be memory). -/
+def cK (s : Nat) : Cut2 := bCut s 4950 (.var 85) [(94, 8)] kR0 [] [8]
+
+/-- **A column or scaled coordinate** (4955), its tag `1` or `2`: region 8 its tag and column (16 bytes,
+read-only). -/
+def cKv (s : Nat) : Cut2 := bCut s 4955 (.var 85) [(94, 16)] kR0 [] [8]
 
 /-- The column the coordinate names, R14 (ghost 96). -/
 def kR : List (Reg64 × Sym) := [(.r12, .var 95), (.r13, .var 94), (.rbp, .var 93), (.r14, .var 96)]
@@ -287,8 +302,12 @@ def cJw (s : Nat) : Cut2 :=
 /-- **The side's end** (5314), the jobs freed. -/
 def cS (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
 
+/-- A leaf from `A` to `B` under `σ`, `B`'s new regions from `p` on, that writes nothing. -/
+def quietChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) : Bool :=
+  edgeOk2 σ A B p S [] && (A.dirty ++ []).all (covered σ [] A B) && S.mem.isEmpty
+
 /-- The cuts of the blocks loop's walks. -/
-def cutsB : List Nat := cuts ++ [4806, 4882, 4892, 5026, 5071, 4950, 4967, 4977, 5006, 5093, 5257, 5264]
+def cutsB : List Nat := cuts ++ [4806, 4882, 4892, 5026, 5071, 4950, 4955, 4967, 4977, 5006, 5093, 5257, 5264]
 
 end
 
