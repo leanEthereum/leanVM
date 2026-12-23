@@ -16,7 +16,11 @@ so the pool is ready there again (`poolReady_at`).
 - `pool_off`, `lcpi_off`: the `Pool`'s 640 bytes and `.LCPI325_0`'s 16 are none of S1's regions at the start, and
   `.LCPI325_0` is not outer memory;
 - `cT_step`: `wT` panics (`panic_fmt`, 1296) or sets `IN_TASK`, to `cDb`, the `Pool` and the constant new; the
-  statics' and the `Pool`'s words, kept since the start, take it to `cD` (`At2.withWords`).
+  statics' and the `Pool`'s words, kept since the start, take it to `cD` (`At2.withWords`);
+- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`), stops (`slice_index_fail`, 1347) or publishes the job, to
+  the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`).
+  Past the publication the `Pool` and the parker words are written, so the facts there (`PW`) keep `KeptBytes`
+  but those (`PoolW`, `RunW`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -525,6 +529,399 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   have e : ({ cDb with words := cDb.words ++ (wStatics ++ wPool) } : Cut2) = cD := by
     simp only [cDb, cD, List.append_assoc]
   exact .done _ (.inl ⟨_, e ▸ hD⟩)
+
+end
+
+
+/-! ## The dispatch's facts past the publication -/
+
+section
+variable [Kraken.Labels]
+
+/-- The pool's memory a dispatch writes: the `Pool` and the started workers' parker words (`PoolMem` but the
+workers' array). -/
+def PoolW (pool wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+  InRange pool poolBytes q ∨ ∃ i < T, WordAt d (onceAddr wp i) 4 0 ∧ InRange (parkerOf d wp i) 4 q
+
+/-- **`KeptBytes` but `PoolW` kept since the start**: the publication, the wake loop and `drain` write the `Pool` and
+the parker words. -/
+def ReadyKeptW (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
+    (m0 d : MachineData) : Prop :=
+  ∀ q, KeptBytes pool wp T cell sc tlsIndex m0.dmem q → ¬ PoolW pool wp T m0.dmem q → (m0.dmem.get? q).isSome →
+    d.dmem.get? q = m0.dmem.get? q
+
+/-- **The runtime along a dispatch**: `RunB` with the pool's memory written. -/
+def RunW (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
+    (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
+  RtK rt σs T sc m0 σ d ∧ KeepsLive σs σ ∧ ReadyKeptW pool wp T cell sc tlsIndex m0 d
+
+end
+
+section
+variable [Host]
+
+/-- The facts from the publication on: `PD`'s, the runtime along the dispatch (`RunW`). -/
+def PW (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
+    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  (PB k it m0 g d ∧ (∃ σ, RunW rt σs T pool wp cell sc tlsIndex m0 σ d ∧
+    ((g 26 = 0 ∧ g 22 = 8) ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)) ∧ g 23 = tb) ∧
+    g 83 = pool ∧ g 86 = wp ∧ (g 84).toNat + (g 85).toNat = T ∧ g 87 = addrOf ".LCPI325_0"
+
+variable {rt : Runtime} {σs : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {tlsIndex : BitVec 64} {k : Nat} {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64}
+  {d d' : MachineData}
+
+/-- **`PD` across a step** that keeps the ghosts below `88`, data memory and `RunB`. -/
+theorem PD.step (hP : PD rt σs T pool wp cell sc tlsIndex k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
+    (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem)
+    (hr : ∀ σ, RunB rt σs T pool wp cell sc tlsIndex m0 σ d → RunB rt σs T pool wp cell sc tlsIndex m0 σ d') :
+    PD rt σs T pool wp cell sc tlsIndex k tb it m0 g' d' := by
+  obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, σ, hrb, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := hP
+  refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
+    by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
+    by rw [he 26 (by omega)]; exact h26⟩, σ, hr σ hrb, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
+    by rw [he 83 (by omega)]; exact h83, by rw [he 86 (by omega)]; exact h86,
+    by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
+  rw [he 22 (by omega), he 26 (by omega)]
+  exact hbuf.imp id fun hf => hf.keep hf.1 hk
+
+/-- **`PD` to `PW`** across a step that keeps the ghosts below `88`, data memory and takes `RunB` to `RunW`. -/
+theorem PD.toW (hP : PD rt σs T pool wp cell sc tlsIndex k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
+    (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem)
+    (hr : ∀ σ, RunB rt σs T pool wp cell sc tlsIndex m0 σ d → RunW rt σs T pool wp cell sc tlsIndex m0 σ d') :
+    PW rt σs T pool wp cell sc tlsIndex k tb it m0 g' d' := by
+  obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, σ, hrb, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := hP
+  refine ⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
+    by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
+    by rw [he 26 (by omega)]; exact h26⟩, ⟨σ, hr σ hrb, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
+    by rw [he 83 (by omega)]; exact h83, by rw [he 86 (by omega)]; exact h86,
+    by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
+  rw [he 22 (by omega), he 26 (by omega)]
+  exact hbuf.imp id fun hf => hf.keep hf.1 hk
+
+end
+
+/-! ## Ghosts, bounds and aliases along the dispatch -/
+
+/-- An edge's ghosts below `n`, its `σ` giving none of them, are the source's. -/
+theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} {n : Nat} (hσ : ∀ q ∈ σ, n ≤ q.1) (env : Env) {j : Nat}
+    (hj : j < n) : gOf σ env j = env.vars j := by
+  have hl : σ.lookup j = none := by
+    induction σ with
+    | nil => rfl
+    | cons q σ ih =>
+      obtain ⟨a, b⟩ := q
+      have ha := hσ (a, b) List.mem_cons_self
+      have hne : (j == a) = false := by simp only [beq_eq_false_iff_ne]; omega
+      simp only [List.lookup, hne]
+      exact ih fun q hq => hσ q (List.mem_cons_of_mem _ hq)
+  simp only [gOf, sv, hl, Option.getD_none]
+  rfl
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **`boundsD`** at a cut whose region 0 is the frame and `rLcpi0` the constant. -/
+theorem boundsD_at (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hA : At2 k m0 8 Out H A P g st) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896))
+    (hl : B.rs[rLcpi0]? = some (87, 16)) (hb : B.bounds = boundsD) {g' : Nat → BitVec 64} (h17 : g' 17 = g 17)
+    (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
+  rw [hb]
+  intro q hq
+  simp only [boundsD, List.mem_append, List.mem_singleton] at hq
+  rcases hq with hq | rfl
+  · refine frameAligned_ok h.frame.1 h.frame.2.1 h.2.1 ?_ q hq
+    show (B.regions g')[0]? = _
+    rw [Cut.regions_get, hrs, Option.map_some, h17, Fragment.base17 hA]
+  · have h16 : (addrOf ".LCPI325_0").toNat % 16 = 0 := by
+      have := (lcpi0_table h).2.2
+      rwa [show ProverAsm.Statement.tableAlign ".LCPI325_0" = 16 by decide] at this
+    have hbase : (B.envAt k g' d).base rLcpi0 = addrOf ".LCPI325_0" := by
+      unfold Env.base
+      show (((B.regions g')[rLcpi0]?).map (·.1)).getD 0 = _
+      rw [Cut.regions_get, hl]
+      exact h87
+    show (BinOp.apply .and .W64 ((B.envAt k g' d).base rLcpi0 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
+    rw [hbase, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
+    rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+
+/-- **`aliasD`** at a cut with the dispatch's regions, from the source's: the `Pool` (83), the constant (87)
+and `IN_TASK` (23, 56) are ghosts the edge keeps. -/
+theorem aliasD_at (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest)
+    (hAa : A.aliases.lookup inTaskS = some (4, 0)) {B : Cut2} {rest' : List (Nat × Nat)} (hBr : B.rs = rsD ++ rest')
+    {g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
+    ∀ q ∈ aliasD, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have h0 : BitVec.ofInt 64 (0 : Int) = 0#64 := rfl
+  have base : ∀ r j n, rsD[r]? = some (j, n) → (B.envAt k g' d).base r = g' j := fun r j n hr => by
+    unfold Env.base
+    show (((B.regions g')[r]?).map (·.1)).getD 0 = _
+    rw [Cut.regions_get, hBr, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1, hr]
+    rfl
+  have baseA : (A.envAt k g st.data).base 4 = g 56 := by
+    unfold Env.base
+    show (((A.regions g)[4]?).map (·.1)).getD 0 = _
+    rw [Cut.regions_get, hAr]
+    rfl
+  have e := hA.m.aliases inTaskS 4 0 hAa
+  rw [baseA, h0, BitVec.add_zero] at e
+  intro q hq
+  simp only [aliasD, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · rw [base rPool 83 640 rfl, h0, BitVec.add_zero]
+    rfl
+  · rw [base rLcpi0 87 16 rfl, h0, BitVec.add_zero]
+    exact h87.symm
+  · rw [base 4 56 1 rfl, h0, BitVec.add_zero]
+    show BinOp.apply .add .W64 (g' 23) _ = g' 56
+    rw [he 23 (by decide), he 56 (by decide)]
+    exact e
+
+end
+
+/-! ## Across the publication -/
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
+
+/-- `RunB` is `RunW`. -/
+theorem RunB.toW {σ : RtState} {d : MachineData} (hr : RunB rt σs T pool wp cell sc tlsIndex m0 σ d) :
+    RunW rt σs T pool wp cell sc tlsIndex m0 σ d :=
+  ⟨hr.1, hr.2.1, fun q hq _ hs => hr.2.2 q hq hs⟩
+
+/-- **`RunW` across a walk that writes only frame bytes, `IN_TASK` and the `Pool`.** -/
+theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) {σ : RtState}
+    (hr : RunW rt σs T pool wp cell sc tlsIndex m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
+    (hW : ∀ q, InLim (A.envAt k g st.data) lim q →
+      Fragment.InFrag m0 2888 q ∨ InRange (tb + dtpoff) 1 q ∨ InRange pool poolBytes q) :
+    RunW rt σs T pool wp cell sc tlsIndex m0 σ st1.data := by
+  have hF := h.frame
+  have hs := hm.sameOutside_within hA.wf hw
+  have hIt : (tb + dtpoff, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] :=
+    List.mem_append_right _ List.mem_cons_self
+  obtain ⟨-, hno, hga, -⟩ := h.read hIt
+  have hmp : Mapped m0.dmem pool poolBytes := h.2.2.2.2.1.2.1.2.2.1
+  refine ⟨hr.1.frame (hm.kept_ro hA.wf) hs fun p hp => ?_, hr.2.1, fun q hq hnp hsm => ?_⟩
+  · rcases hW p hp with hf | hi | hpl
+    · exact ⟨hF.not_own h.rtPre.1 hS (X := fun _ => False) (fun _ h => h.elim)
+        (fun p h => (hr.1.2.2.2.1 p h).elim .inl fun u => .inr (.inl u)) hf,
+        fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
+    · obtain ⟨j, hj, rfl⟩ := inRange_eq hi
+      refine ⟨fun ho => (hr.1.2.2.2.1 _ ho).elim (hno j hj) fun hu => ?_,
+        fun l hl i hi' he => hga l hl i hi' (he ▸ hi)⟩
+      have := h.read_mapped hIt j hj
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+    · obtain ⟨-, hown, hgp, -⟩ := hF.sharedApart.2.2.2 p (.inl (.inl hpl))
+      refine ⟨fun ho => (hr.1.2.2.2.1 _ ho).elim hown fun hu => ?_,
+        fun l hl i hi he => hgp l hl i hi (by subst he; unfold InRange; simp)⟩
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hpl
+      have := hmp j hj
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+  · refine (hs q fun hw => ?_).trans (hr.2.2 q hq hnp hsm)
+    obtain ⟨-, -, hfr, hit⟩ := ready_off h hS hq
+    rcases hW q hw with hf | hi | hpl
+    · exact hfr hf
+    · exact hit hi
+    · exact hnp (.inl hpl)
+
+/-- **D1's writes** (`dirtyD`) at a cut with the dispatch's regions: frame bytes, `IN_TASK` or the `Pool`. -/
+theorem dirtyD_in (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hrs : A.rs = rsD ++ rest)
+    (h56 : g 56 = tb + dtpoff) (h83 : g 83 = pool) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) dirtyD q) :
+    Fragment.InFrag m0 2888 q ∨ InRange (tb + dtpoff) 1 q ∨ InRange pool poolBytes q := by
+  rcases inLim_append.mp hq with hq | hq
+  · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hrs]; rfl) _) h.frame.noWrap (by decide) hq)
+  · obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hq
+    have hnw := hA.wf.noWrap _ b sz hb
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
+    rcases hq' with rfl | rfl
+    · rw [show (A.envAt k g st.data).regions[4]? = some (g 56, 1) by
+        show (A.regions g)[4]? = _; rw [Cut.regions_get, hrs]; rfl, h56] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      exact .inr (.inl ((inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩))
+    · rw [show (A.envAt k g st.data).regions[rPool]? = some (g 83, 640) by
+        show (A.regions g)[rPool]? = _; rw [Cut.regions_get, hrs]; rfl, h83] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      exact .inr (.inr ((inRange_iff hnw).mpr ⟨by simpa using h1, h2⟩))
+
+omit [Host] in
+/-- A cut's regions have bytes when its `rs` do. -/
+theorem pos_of_rs {c : Cut} (hpos : ∀ p ∈ c.rs, 0 < p.2) {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
+    (h : (c.regions g)[r]? = some (b, n)) : 0 < n := by
+  obtain ⟨p, hp, he⟩ := List.mem_map.mp (List.mem_of_getElem? h)
+  rw [← (Prod.mk.inj he).2]
+  exact hpos p hp
+
+/-- **The publication**: `wD` runs `g_powers` inline (to `c377`, `PD`), stops (`slice_index_fail`, 1347), or
+publishes the job and reaches the wake loop's head (`cWH`, worker `1` new) or `drain`'s call (`cS`), `PW`. The
+workers' array is apart from the `Pool` (`PoolPre.workers`). -/
+theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hpw : Apart pool poolBytes wp (workerBytes * T)) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cD
+      (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) c377
+        (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWH
+        (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cS
+        (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2) ∨ AtStop st2) st := by
+  have hrs : cD.rs[0]? = some (17, 2888 + 8) := rfl
+  have hP := hA.p
+  obtain ⟨⟨⟨hB, -, -, -⟩, -⟩, h83, h86, hT, h87⟩ := hP
+  have hit : g 56 = tb + dtpoff := hB.2.2.2.1
+  have hRunW : ∀ {S' : SState} {st1 : MachineState}, Match (cD.envAt k g st.data) S' st1.data →
+      writesWithin S' dirtyD = true → ∀ σ, RunB rt σs T pool wp cell sc tlsIndex m0 σ st.data →
+      RunW rt σs T pool wp cell sc tlsIndex m0 σ st1.data := fun hm hw σ hr =>
+    RunW.walk h hS8 hA hr.toW hm hw fun q hq => dirtyD_in h hA (rest := []) rfl hit h83 hq
+  have wr : ∀ {σ : List (Nat × Sym)} {B : Cut2} {S' : SState} {lim : List (Nat × Nat × Nat)},
+      edgeOk2 σ cD B rD S' lim = true → writesWithin S' lim = true := fun hok => by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  -- the inline path, to `c377`
+  have inl : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S0 st1.data →
+      st1.pc = Host.addrOf (k + c377.i) →
+      ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) c377
+        (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st1 := fun st1 hm hpc => by
+    obtain ⟨hok, hcov⟩ := wD_i_ok
+    have hg : ∀ j < 88, gOf σDI (cD.envAt k g st.data) j = g j := fun j hj =>
+      gOf_low (n := 93) (by decide) _ (by omega)
+    have h87' := (hg 87 (by decide)).trans h87
+    exact ⟨_, At2.next (B := c377) (σ := σDI) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
+      (P' := PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) hA hm hpc hok (fresh2_none (by decide))
+      (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c377) (rest' := []) rfl hg h87' _ q hq)
+      (boundsD_at h hA (B := c377) rfl rfl rfl (hg 17 (by decide)) h87' _)
+      (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
+      (hA.p.step hg hm.df (hm.kept_ro hA.wf) fun σ hr => RunB.walk h hS8 hA hrs hr hm (by decide) (wr hok))⟩
+  -- `drain`'s call, to `cS`
+  have drn : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S3 st1.data →
+      st1.pc = Host.addrOf (k + cS.i) →
+      ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cS
+        (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st1 := fun st1 hm hpc => by
+    obtain ⟨hok, hcov⟩ := wD_s_ok
+    have hg : ∀ j < 88, gOf [] (cD.envAt k g st.data) j = g j := fun _ _ => rfl
+    exact ⟨_, At2.next (B := cS) (σ := []) (p := rD) (lim := dirtyD) (H' := fun _ _ => False)
+      (P' := PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) hA hm hpc hok (fresh2_none (by decide))
+      (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := cS) (rest' := []) rfl hg h87 _ q hq)
+      (boundsD_at h hA (B := cS) rfl rfl rfl rfl h87 _)
+      (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
+      (hA.p.toW hg hm.df (hm.kept_ro hA.wf) (hRunW hm (wr hok)))⟩
+  -- the wake loop's head, to `cWH`: worker `1` new
+  have wake : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S2 st1.data → 2 ≤ T →
+      st1.pc = Host.addrOf (k + cWH.i) →
+      ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWH
+        (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st1 := fun st1 hm hT2 hpc => by
+    obtain ⟨hok, hcov⟩ := wD_w_ok
+    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
+    obtain ⟨-, -, -, -, -, -, -, -, -, hmw, hnww, -, -⟩ := hpool
+    have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    set g' := gOf σDW (cD.envAt k g st.data) with hg'
+    have hg : ∀ j < 88, g' j = g j := fun j hj => gOf_low (by decide) _ hj
+    have h88 : g' 88 = wp + BitVec.ofNat 64 24 := by
+      show BinOp.apply .add .W64 (g 86) (BitVec.ofNat 64 24) = _
+      rw [h86]
+      simp only [BinOp.apply, low_W64, ext_W64]
+    have h89 : g' 89 = 0#64 := rfl
+    have hnw' : wp.toNat + 24 * T ≤ 2 ^ 64 := hnww
+    have hw24 : (wp + BitVec.ofNat 64 24).toNat = wp.toNat + 24 := by
+      rw [BitVec.toNat_add, show (BitVec.ofNat 64 24).toNat = 24 from rfl, Nat.mod_eq_of_lt (by omega)]
+    have inW : ∀ {p : BitVec 64}, InRange (wp + BitVec.ofNat 64 24) 24 p → InRange wp (workerBytes * T) p :=
+      fun h1 => by
+        obtain ⟨j, hj, rfl⟩ := inRange_eq h1
+        rw [add_ofNat_add]
+        exact inR wp (by unfold workerBytes; omega)
+    have hnwW : NoWrap (wp + BitVec.ofNat 64 24) 24 := by unfold NoWrap; omega
+    have hregs : cWH.regions g' = cD.regions g ++ [(wp + BitVec.ofNat 64 24, 24)] := by
+      show (rsD ++ [(88, 24)]).map (fun p : Nat × Nat => (g' p.1, p.2)) = rsD.map (fun p : Nat × Nat => (g p.1, p.2)) ++ _
+      rw [List.map_append, List.map_singleton, h88]
+      congr 1
+    have hlen : (cD.regions g).length = 20 := by simp [Cut.regions, cD, rsD, rs1, labR]
+    have hlow : ∀ r b n, r < 20 → (cWH.regions g')[r]? = some (b, n) → (cD.regions g)[r]? = some (b, n) :=
+      fun r b n hr hb => by rwa [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)] at hb
+    have h20 : ∀ b n, (cWH.regions g')[20]? = some (b, n) → b = wp + BitVec.ofNat 64 24 ∧ n = 24 := fun b n hb => by
+      rw [hregs, List.getElem?_append_right (by rw [hlen]), hlen] at hb
+      simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      exact ⟨hb.1.symm, hb.2.symm⟩
+    have h21 : ∀ r b n, 21 ≤ r → (cWH.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
+      rw [hregs, List.getElem?_eq_none (by simp [hlen]; omega)] at hb
+      cases hb
+    have hfresh : Fresh2 m0 st1.data (OutB S σs pool wp T sc (tb + dtpoff) m0) cWH g' rD := by
+      intro r hr b n hb
+      rcases (show r = 20 ∨ 21 ≤ r by have : rD = 20 := rfl; omega) with rfl | hr2
+      · obtain ⟨rfl, rfl⟩ := h20 b n hb
+        refine ⟨fun i hi => hk1 _ (by rw [add_ofNat_add]; exact hmw _ (by unfold workerBytes; omega)), hnwW,
+          fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd (by decide) hn,
+          fun _ i hi => .inl ⟨.inr (.inr (.inr (.inl (.inr (.inl (inW (inR _ hi))))))),
+            pool_off h (.inr (.inl (inW (inR _ hi))))⟩⟩
+        rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ r2 = 20 ∨ 21 ≤ r2 by omega) with hr2 | rfl | rfl | rfl | hr2
+        · have hb2' := hlow r2 b2 n2 (by omega) hb2
+          exact Fragment.apart_of_disjoint (by decide) (pos_of_rs (c := cD.toCut) (by decide) hb2') hnwW
+            (hA.wf.noWrap r2 b2 n2 hb2') fun p h1 h2 => by
+              obtain ⟨j, hj, rfl⟩ := inRange_eq h2
+              exact pool_off h (.inr (.inl (inW h1))) (s1_regionOf hA (rest := [(83, 640), (87, 16)]) rfl rfl
+                ⟨hB.2.1, hB.2.2.1, hit⟩ hr2 hb2' hj)
+        · have hb2' := hlow 18 b2 n2 (by omega) hb2
+          rw [show (cD.regions g)[18]? = some (g 83, 640) from rfl, h83] at hb2'
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2')
+          unfold Apart at hpw ⊢
+          unfold poolBytes workerBytes at hpw
+          omega
+        · have hb2' := hlow 19 b2 n2 (by omega) hb2
+          rw [show (cD.regions g)[19]? = some (g 87, 16) from rfl, h87] at hb2'
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2')
+          exact Fragment.apart_of_disjoint (by decide) (by decide) hnwW (lcpi0_ok (σ := σs) h hS8).1
+            fun p h1 h2 => by
+              obtain ⟨j, hj, rfl⟩ := inRange_eq h2
+              exact lcpi_notPool h hj (.inr (.inl (inW h1)))
+        · exact absurd rfl hne
+        · exact absurd hb2 (h21 r2 b2 n2 hr2)
+      · exact absurd hb (h21 r b n hr2)
+    have hal : ∀ q ∈ cWH.aliases, q.1.eval (cWH.envAt k g' st1.data) =
+        (cWH.envAt k g' st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+      intro q hq
+      rcases List.mem_append.mp hq with hq | hq
+      · exact aliasD_at hA (rest := []) rfl rfl (B := cWH) (rest' := [(88, 24)]) rfl hg
+          ((hg 87 (by decide)).trans h87) _ q hq
+      · rw [List.mem_singleton.mp hq]
+        show BinOp.apply .add .W64 (g' 86) (g' 89) = g' 88 + BitVec.ofInt 64 (-24)
+        rw [h88, h89, hg 86 (by decide), h86, BitVec.add_assoc,
+          show BitVec.ofNat 64 24 + BitVec.ofInt 64 (-24) = 0#64 by decide]
+        simp only [BinOp.apply, low_W64, ext_W64]
+    exact ⟨_, At2.next (B := cWH) (σ := σDW) (p := rD) (lim := dirtyD) (H' := fun _ _ => False)
+      (P' := PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) hA hm hpc hok hfresh hal
+      (boundsD_at h hA (B := cWH) rfl rfl rfl (hg 17 (by decide)) ((hg 87 (by decide)).trans h87) _)
+      (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
+      (hA.p.toW hg hm.df (hm.kept_ro hA.wf) (hRunW hm (wr hok)))⟩
+  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wD
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)),
+      fun s hl => (stop_leaf hp hA hrs hl.1 stopsD_rsp.2 (by decide) hl.2.2).mono fun _ h => .inr (.inr (.inr h)),
+      fun st1 hl => ?_, fun st1 hl => .done _ (.inr (.inr (.inl (drn st1 hl.1 hl.2.2)))), trivial⟩
+  obtain ⟨hm, ⟨-, -, hc, -, -⟩, hpc⟩ := hl
+  refine .done _ (.inr (.inl (wake st1 hm ?_ hpc)))
+  have hTl : T < 2 ^ 64 := by
+    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
+    exact hpool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8
+  revert hc
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+  intro hc
+  have h2 : ¬ (g 85 + g 84).toNat < 2 := by simpa [BitVec.ult] using hc
+  rw [BitVec.toNat_add, Nat.add_comm, Nat.mod_eq_of_lt (by omega)] at h2
+  omega
 
 end
 
