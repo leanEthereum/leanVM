@@ -34,7 +34,8 @@ fresh variables, as `step_div` leaves them):
 - `wL` from `cL`: `transform`;
 - `wT` from `cT`: back to `cL`, `free`'s call (`cFr`), or `memcpy`; `wFr` from `cFr`: `free`;
 - `wF` from `cF`: `memcpy`; `wC`, `wC2` from `cC`, `cC2`: `finish`;
-- `wX`, `wX2` from `cX`, `cX2`: a panic (no root), or the stop (3673).
+- `wX`, `wX2` from `cX`, `cX2`: a panic (no node), or the root's load (`cY`, `cY2`);
+- `wY`, `wY2` from `cY`, `cY2`: the stop (3673).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -72,6 +73,8 @@ sym_walk wC := run code jt cuts cC.i cC.S
 sym_walk wC2 := run code jt cuts cC2.i cC2.S
 sym_walk wX := run code jt cuts cX.i cX.S
 sym_walk wX2 := run code jt cuts cX2.i cX2.S
+sym_walk wY := run code jt cuts cY.i cY.S
+sym_walk wY2 := run code jt cuts cY2.i cY2.S
 
 /-! ## The edge checks, each in the module of its walk -/
 
@@ -380,6 +383,41 @@ theorem wF_regs : wF.S0.reg .rdi = some (.ptr 0 488) ∧ wF.S0.reg .rsi = some (
 /-- **`wF`'s `memcpy` call to `cC2`**, writing what `wT`'s leaves but the loop's write. -/
 theorem wF_ok : callOk2 [] [] [] cF cC2 4 wF.S0 limT climC [] = true ∧ writesWithin wF.S0 limT = true ∧
     (cF.dirty ++ limT ++ climC).all (covered [] [] cF cC2) = true := by
+  decide +kernel
+
+/-! ### `finish`, the root's load -/
+
+/-- `wC`'s and `wC2`'s one leaf, `finish`'s call: the tree at `240` (RDI), the builder's copy at `480` (RSI). -/
+theorem wC_regs : wC.S0.reg .rdi = some (.ptr 0 248) ∧ wC.S0.reg .rsi = some (.ptr 0 488) ∧
+    wC.S0.reg .rsp = some (.ptr 0 0) ∧ wC2.S0.reg .rdi = some (.ptr 0 248) ∧
+    wC2.S0.reg .rsi = some (.ptr 0 488) ∧ wC2.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- What `finish` writes of the frame: the tree at `240` (`248`). -/
+def climX : List (Nat × Nat × Nat) := [(0, 248, 288)]
+
+/-- `finish`'s result words the cuts after it name: the nodes' buffer (`248`, ghost 57) and their count (`256`,
+ghost 58). -/
+def resX : List (Nat × Nat × Nat) := [(0, 256, 57), (0, 264, 58)]
+
+/-- **`finish`'s calls to `cX`, `cX2`**, the callees' return slot written. -/
+theorem wC_ok : (callOk2 [] [] resX cC cX 4 wC.S0 [(0, 0, 8)] climX [] = true ∧
+      writesWithin wC.S0 [(0, 0, 8)] = true ∧
+      (cC.dirty ++ [(0, 0, 8)] ++ climX).all (covered [] (exOf [] resX) cC cX) = true) ∧
+    (callOk2 [] [] resX cC2 cX2 4 wC2.S0 [(0, 0, 8)] climX [] = true ∧
+      writesWithin wC2.S0 [(0, 0, 8)] = true ∧
+      (cC2.dirty ++ [(0, 0, 8)] ++ climX).all (covered [] (exOf [] resX) cC2 cX2) = true) := by
+  decide +kernel
+
+/-- The root's address, ghost 59. -/
+def σY : List (Nat × Sym) := [(59, .bin .add .W64 (.var 57) rootOffS)]
+
+/-- **`wX`'s, `wX2`'s leaves**: the panic (7856, no node) with RSP as at the start, and the root's load. -/
+theorem wX_ok : wX.S0.reg .rsp = some (.ptr 0 8) ∧ wX2.S0.reg .rsp = some (.ptr 0 8) ∧
+    (edgeOk2 σY cX cY 4 wX.S1 [] = true ∧ writesWithin wX.S1 [] = true ∧
+      cX.dirty.all (covered σY [] cX cY) = true) ∧
+    (edgeOk2 σY cX2 cY2 4 wX2.S1 [] = true ∧ writesWithin wX2.S1 [] = true ∧
+      cX2.dirty.all (covered σY [] cX2 cY2) = true) := by
   decide +kernel
 
 end

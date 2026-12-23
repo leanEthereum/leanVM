@@ -29,7 +29,8 @@ builder's address. `TOPOLOGY`'s `Once` word (`+16`) is `0` (`TopologyAt`), so th
 
 The cuts: `c0` the start (3267); `cN` after `new`; `cS` after `standard`; `cM` after `malloc`; `cL` the loop's
 head; `cT` after `transform`; `cFr` at `free`'s call (3614), whose return is not `memcpy`'s; `cF` after `free`;
-`cC` after `memcpy`; `cX` after `finish`; `cE` the stop (3673). A walk's calls return to its cut's `ret`, so the
+`cC` after `memcpy`; `cX` after `finish`; `cY` at the root's load (3639), where the root's 32 bytes become a
+region; `cE` the stop (3673). A walk's calls return to its cut's `ret`, so the
 calls of stop entries are cuts too (`stopSites`), each run on its own (`Keep.Stops`).
 
 The regions: 0 the enclosing frame, from the callees' return slot 8 bytes below RSP to `2888` above it (the slots
@@ -118,7 +119,7 @@ def stopSites : List Nat := [3487, 6873, 7014, 7024, 7032, 7211, 7219, 7851, 785
 
 /-- The cuts' directives. -/
 def cuts : List Nat :=
-  [3314, 3317, 3337, 3374, 3400, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3673] ++ stopSites
+  [3314, 3317, 3337, 3374, 3400, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3639, 3673] ++ stopSites
 
 /-- The regions of the cuts up to `cM`: the frame, `TOPOLOGY`, the GOT slots. -/
 def rsF : List (Nat × Nat) := [(17, 2896), (18, 20), (19, 8), (20, 8), (21, 8)]
@@ -393,20 +394,38 @@ def cC2 : Cut2 := { cC with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW 
 58). -/
 def treeW : List Write := [⟨0, 256, 8, .var 57⟩, ⟨0, 264, 8, .var 58⟩]
 
-/-- **After `finish`** (3634), the plan keeping a buffer: region 4 the tree's last node, the root (32 bytes at
-ghost 59, `nodes + 32 · (count − 1)`). -/
+/-- **After `finish`** (3634), the plan keeping a buffer. -/
 def cX : Cut2 where
   i := 3634
-  rs := rsL ++ [(59, 32)]
+  rs := rsL
   regs := doneR
   words := gotW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
   dirty := dirtyF
   labels := labsL
-  ro := [1, 2, 3, 4]
-  aliases := [(.bin .add .W64 (.var 57) (.bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)), 4, 0)]
+  ro := [1, 2, 3]
 
 /-- **After `finish`**, the plan keeping nothing. -/
 def cX2 : Cut2 := { cX with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
+
+/-- The root's offset in the nodes' buffer, `32 · (count − 1)` (`shlq $5`). -/
+def rootOffS : Sym := .bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)
+
+/-- **At the root's load** (3639, the tree has a node), the plan keeping a buffer: RAX the nodes' buffer (ghost
+57), RDI the root's offset; region 4 the root, the 32 bytes at ghost 59, `nodes + 32 · (count − 1)`, born in
+`finish`. -/
+def cY : Cut2 where
+  i := 3639
+  rs := rsL ++ [(59, 32)]
+  regs := doneR ++ [(.rax, .var 57), (.rdi, rootOffS)]
+  words := gotW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
+  dirty := dirtyF
+  born := [4]
+  labels := labsL
+  ro := [1, 2, 3, 4]
+  aliases := [(.bin .add .W64 (.var 57) rootOffS, 4, 0)]
+
+/-- **At the root's load**, the plan keeping nothing. -/
+def cY2 : Cut2 := { cY with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
 
 /-- The state after a division `step_div` steps over: RAX and RDX the variables `a` and `a + 1` (the quotient
 and the remainder), the flags unknown. -/
