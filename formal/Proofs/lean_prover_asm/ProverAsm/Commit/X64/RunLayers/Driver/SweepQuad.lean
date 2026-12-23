@@ -63,6 +63,40 @@ theorem e171a : edgeOkF 20 (σNext 2) c171 c44 3 w171.S1 [(0, 0, 224)] = true :=
 theorem e171b : edgeOkF 20 [(28, .bin .sub .W64 (.var 28) (.var 29)), (32, .var 27)] c171 c173 3 w171.S2 [] =
     true := by heavy_decide
 
+
+theorem c173c : (c173.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, .bin .add .W64 (.var 27) (.lit 8)), (29, .lit 1)]
+    (exOf [] []) c173 c171) = true := by heavy_decide
+theorem r173 : w173.S0.reg .rsp = some (.ptr 0 0) ∧ w173.S0.reg .rdi = some (.ptr 0 56) ∧
+    w173.S0.reg .rsi = some (.bin .shr .W64 (.load 3 0 8) (.var 25)) := by heavy_decide
+theorem k173 : (swW ++ capsQ).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w173.S0.mem ++ w173.S0.known) == some (w.v, u))) = true := by
+  heavy_decide
+theorem v173b : (c173.dirty ++ []).all (covered [(29, .lit 1), (30, .load 3 0 8), (31, .load 3 0 8),
+    (32, rowAt (.var 27) (.lit 1))] [] c173 c180) = true := by heavy_decide
+
+theorem s180 : w180.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem c180a : (c180.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 29))] (exOf [] [])
+    c180 c171) = true := by heavy_decide
+theorem r180a : w180.S1.reg .rsp = some (.ptr 0 0) ∧ w180.S1.reg .rdi = some (.ptr 0 56) ∧
+    w180.S1.reg .rsi = some (.bin .shr .W64 (.var 31) (.var 25)) := by heavy_decide
+theorem k180a : (swW ++ capsQ).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w180.S1.mem ++ w180.S1.known) == some (w.v, u))) = true := by
+  heavy_decide
+theorem v180b : (c180.dirty ++ []).all (covered [(29, .bin .add .W64 (.var 29) (.lit 1)), (30, .load 3 0 8),
+    (32, rowAt (.var 27) (.bin .add .W64 (.var 29) (.lit 1)))] [] c180 c180) = true := by heavy_decide
+theorem c180c : (c180.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 28)), (29, .var 28)]
+    (exOf [] []) c180 c171) = true := by heavy_decide
+theorem r180c : w180.S3.reg .rsp = some (.ptr 0 0) ∧ w180.S3.reg .rdi = some (.ptr 0 56) ∧
+    w180.S3.reg .rsi = some (.bin .shr .W64 (.var 31) (.var 25)) := by heavy_decide
+theorem k180c : (swW ++ capsQ).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w180.S3.mem ++ w180.S3.known) == some (w.v, u))) = true := by
+  heavy_decide
+
+theorem x171 : exitOk 224 c171.toCut w171.S0 (.var 16) [(0, 0, 224)] = true := by heavy_decide
+theorem v171a : (c171.dirty ++ [(0, 0, 224)]).all (covered (σNext 2) [] c171 c44) = true := by heavy_decide
+theorem v171b : (c171.dirty ++ []).all (covered [(28, .bin .sub .W64 (.var 28) (.var 29)), (32, .var 27)] []
+    c171 c173) = true := by heavy_decide
+
 end
 
 end ProverAsm.Commit.X64.RunLayers.Driver

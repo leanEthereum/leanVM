@@ -7,12 +7,12 @@ public import ProverAsm.Commit.X64.RunLayers.Driver.Layer
 /-!
 # `run_layers`' driver: every block's loop, whatever its radix
 
-`blk_call`: at a call of every block's loop (`AllP R`, block `j` in ghost `26`), the closure, given its
-precondition from the frame's words (`FrameS`, `CapW`) and, from its post-condition, block `j` swept
-(`Blocks.next`) and the others kept, returns to `RetP R` with ghost `26` now `j + 1`.
+`CloOk`: a sweep's closure, its precondition from the frame's words (`FrameS`, `CapW`), its post-condition the
+block swept. `sw_call`: a closure's call on a block of a sweep, one more block swept (`Swept.step`). `blk_call`: at
+a call of every block's loop (`AllP R`, block `j` in ghost `26`), to `RetP R` with ghost `26` now `j + 1`.
 
-After the call: `swept_all`, every block swept, the model's call the model's loop from the next sweep's layer;
-`end_blk` on to the next block, `end_ret` the return, `end_head` the next head.
+After the call: `swept_all`, every block the model sweeps swept, the model's call the model's loop from the next
+sweep's layer; `end_blk` on to the next block, `end_ret` the return, `end_head` the next head.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Driver
@@ -86,41 +86,58 @@ theorem rows_keep (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {d1 d2 : Mach
   rw [scratch_iff (by rw [hd, hf]; omega), hd, hf, addr_add, toNat_add_ofNat _ _ (by omega)] at hx
   omega
 
-/-- **A call of every block's loop** on block `j` (ghost `26`) of a sweep of radix `2^R`, from the call's leaf:
-the closure (`hspec`) from its precondition (`hpre`) sweeps block `j` and keeps the rest (`hpost`). -/
-theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2} (hArs : A.rs = rs2)
-    (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = []) {caps : List Write}
-    (hcaps : capsOk caps = true) {lbl : Label} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! lbl⟩)
-    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH A (AllP R S a m0) g st)
-    (hpre : ∀ d : MachineData, rspOf d = fb m0 → Base S a m0 d → Kept m0.dmem d.dmem →
-      FrameS a m0 (g 20).toNat R (g 21) d.dmem → CapW a m0 caps d.dmem →
-      reg d .rdi = fb m0 + BitVec.ofNat 64 56 → (reg d .rsi).toNat = (g 26).toNat → Pc d)
-    (hpost : ∀ d d' : MachineData, Pc d → Qc d d' →
-      SameOutside d.dmem d'.dmem (fun p ↦ InRange (blkAt a (g 20).toNat (g 26).toNat)
+/-- **A closure of a sweep of radix `2^R`** from layer `g 20`, at its label `lbl`, its captures `caps`: on block
+`b`, its precondition from the frame's words; its post-condition block `b` swept, the rest kept. -/
+def CloOk (S Sc : Nat) (a : RunLayersArgs) (m0 : MachineData) (R : Nat) (caps : List Write) (lbl : Label)
+    (g : Nat → BitVec 64) : Prop :=
+  ∃ (Pc : Nat → MachineData → Prop) (Qc : Nat → MachineData → MachineData → Prop),
+    (∀ b m, Pc b m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc b m st.data) ∨ AtStop st)
+        ⟨m, Kraken.Labels.label! lbl⟩) ∧
+    (∀ b < 2 ^ ((g 20).toNat - a.outer), ∀ d : MachineData, rspOf d = fb m0 → Base S a m0 d →
+      Kept m0.dmem d.dmem → FrameS a m0 (g 20).toNat R (g 21) d.dmem → CapW a m0 caps d.dmem →
+      reg d .rdi = fb m0 + BitVec.ofNat 64 56 → (reg d .rsi).toNat = b → Pc b d) ∧
+    ∀ b (d d' : MachineData), Pc b d → Qc b d d' →
+      SameOutside d.dmem d'.dmem (fun p ↦ InRange (blkAt a (g 20).toNat b)
         (8 * (a.numNtts * 2 ^ (a.N - (g 20).toNat))) p ∨ scratch d Sc p) ∧ Saved d d' ∧ d'.df = false ∧
-      ∀ r l, r / 2 ^ (a.N - (g 20).toNat) = (g 26).toNat → l < a.numNtts →
+      ∀ r l, r / 2 ^ (a.N - (g 20).toNat) = b → l < a.numNtts →
         bufAt d'.dmem a.bufPtr a.numNtts r l =
-          sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat (bufAt d.dmem (inP a g) a.numNtts) r l)
+          sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat (bufAt d.dmem (inP a g) a.numNtts) r l
+
+/-- **A closure's call in a sweep** on block `b`, not yet swept, from the call's leaf of a cut whose regions are
+`R8`'s and `X`: the closure (`CloOk`) sweeps block `b` and keeps the rest; after it the blocks `done` says and
+`b` are swept. -/
+theorem sw_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+    {X : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (hAR : A.regions g = R8 m0 ++ X)
+    (hX : ∀ q ∈ X, ∀ i < q.2, ¬InRange a.bufPtr (bufLen a) (q.1 + BitVec.ofNat 64 i) ∧
+      ((q.1 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - S ∨ (rspOf m0).toNat ≤ (q.1 + BitVec.ofNat 64 i).toNat))
+    (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = []) {caps : List Write}
+    (hcaps : capsOk caps = true) {lbl : Label} (hclo : CloOk S Sc a m0 R caps lbl g)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {st st1 : MachineState}
+    (hA : At2 k m0 224 (Out S a m0) NoH A P g st) {done : (Nat → BitVec 64) → Nat → Bool}
+    (hSw : SwP R done S a m0 g st.data) {b : Nat} (hbl : b < 2 ^ ((g 20).toNat - a.outer)) (hnd : done g b = false)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i))
-    (hok : callOk2 σBlk [] [] A B 3 Sy [(0, 0, 224)] [] [] = true)
-    (hcv : (A.dirty ++ [(0, 0, 224)] ++ []).all (covered σBlk (exOf [] []) A B) = true)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i)) {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 26 ≤ q.1)
+    (hok : callOk2 σ [] [] A B 3 Sy [(0, 0, 224)] [] [] = true)
+    (hcv : (A.dirty ++ [(0, 0, 224)] ++ []).all (covered σ (exOf [] []) A B) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 56))
-    (hrsi : Sy.reg .rsi = some (.var 26)) (hkw : wordsIn Sy (swW ++ caps) = true) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B (RetP R S a m0) g' s) ∨ AtStop s)
+    (hrsi : (reg st1.data .rsi).toNat = b) (hkw : wordsIn Sy (swW ++ caps) = true)
+    {done' : (Nat → BitVec 64) → Nat → Bool}
+    (hd' : ∀ x, done' (gOf σ (A.envAt k g st.data)) x = (done g x || x == b))
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP' : ∀ d2, SwP R done' S a m0 (gOf σ (A.envAt k g st.data)) d2 → P' (gOf σ (A.envAt k g st.data)) d2)
+    {Rel : (Nat → BitVec 64) → Prop} (hRel : Rel (gOf σ (A.envAt k g st.data))) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
       st1 := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨⟨hb0, hG, hfL, hLN, hrad, h21c, g22, g23, g24, g25, Inp, Old, f, hf, htgt, hinp, hblk⟩, hj, hnl⟩ := hA.p
+  obtain ⟨Pc, Qc, hspec, hpre, hpost⟩ := hclo
+  obtain ⟨hb0, hG, hfL, hLN, hrad, h21c, g22, g23, g24, g25, Inp, Old, f, hf, htgt, hinp, hblk⟩ := hSw
   obtain ⟨hrsi0, hrdx0, -, hlen, hn0, -, -, -, -, -, ho, hfN, hN, hs⟩ := pre_main h
   obtain ⟨hbnw, hboff⟩ := buf_off h
   set L := (g 20).toNat with hLdef
-  set j := (g 26).toNat with hjdef
-  have hR : A.regions g = R8 m0 := R8_of hArs hA.fixed.base_eq hG
   let E := A.envAt k g st.data
-  have h0 : E.regions[0]? = some (fb m0, 232) := by show (A.regions g)[0]? = _; rw [hR]; rfl
+  have h0 : E.regions[0]? = some (fb m0, 232) := by show (A.regions g)[0]? = _; rw [hAR]; rfl
   have pv : ∀ o : Nat, (Sym.ptr 0 (o : Int)).eval E = fb m0 + BitVec.ofNat 64 o := eval_ptr0 h0
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hw := writes_of_callOk2 hok
@@ -150,24 +167,23 @@ theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B
       W (v := .var 22) (by decide) g22⟩
   have hC : CapW a m0 caps st1.data.dmem := capW_of hm h0 v3 v4 (hA.fixed.regs .rdi) hkw hcaps
   have hrdi1 : reg st1.data .rdi = fb m0 + BitVec.ofNat 64 56 := (hm.regs .rdi _ hrdi).trans (pv 56)
-  have hrsi1 : (reg st1.data .rsi).toNat = j := by rw [NativeRustcX64.reg, hm.regs .rsi _ hrsi]; rfl
-  have hPc := hpre st1.data hrsp1 hb1 hk1 hF hC hrdi1 hrsi1
+  have hPc := hpre b hbl st1.data hrsp1 hb1 hk1 hF hC hrdi1 hrsi
   have hrows := (buf_len h).1
-  have hjR : (j + 1) * 2 ^ (a.N - L) ≤ 2 ^ (a.N - a.outer) := by
-    have := Nat.mul_le_mul_right (2 ^ (a.N - L)) hj
+  have hjR : (b + 1) * 2 ^ (a.N - L) ≤ 2 ^ (a.N - a.outer) := by
+    have := Nat.mul_le_mul_right (2 ^ (a.N - L)) hbl
     rwa [← Nat.pow_add, show L - a.outer + (a.N - L) = a.N - a.outer by omega] at this
-  have hbbY : j * (2 ^ (a.N - L) * a.numNtts) + 2 ^ (a.N - L) * a.numNtts ≤ a.buf.length := by
+  have hbbY : b * (2 ^ (a.N - L) * a.numNtts) + 2 ^ (a.N - L) * a.numNtts ≤ a.buf.length := by
     have := Nat.mul_le_mul_right a.numNtts hjR
     rw [hrows, ← Nat.mul_assoc]
-    calc _ = (j + 1) * 2 ^ (a.N - L) * a.numNtts := by ring
+    calc _ = (b + 1) * 2 ^ (a.N - L) * a.numNtts := by ring
       _ ≤ _ := this
-  have hblkE : blkAt a L j = a.bufPtr + BitVec.ofNat 64 (8 * (j * (2 ^ (a.N - L) * a.numNtts))) := by
+  have hblkE : blkAt a L b = a.bufPtr + BitVec.ofNat 64 (8 * (b * (2 ^ (a.N - L) * a.numNtts))) := by
     unfold blkAt; rw [Nat.mul_comm a.numNtts]
-  have hblkN : (blkAt a L j).toNat = a.bufPtr.toNat + 8 * (j * (2 ^ (a.N - L) * a.numNtts)) := by
+  have hblkN : (blkAt a L b).toNat = a.bufPtr.toNat + 8 * (b * (2 ^ (a.N - L) * a.numNtts)) := by
     have hYpos : 0 < 2 ^ (a.N - L) * a.numNtts := Nat.mul_pos (Nat.two_pow_pos _) hn0
     rw [hblkE]; exact toNat_add_ofNat _ _ (by unfold bufLen at hbnw; omega)
-  have hbl : a.bufPtr.toNat ≤ (blkAt a L j).toNat ∧
-      (blkAt a L j).toNat + 8 * (a.numNtts * 2 ^ (a.N - L)) ≤ a.bufPtr.toNat + bufLen a := by
+  have hbl' : a.bufPtr.toNat ≤ (blkAt a L b).toNat ∧
+      (blkAt a L b).toNat + 8 * (a.numNtts * 2 ^ (a.N - L)) ≤ a.bufPtr.toNat + bufLen a := by
     rw [hblkN, Nat.mul_comm a.numNtts]; unfold bufLen; omega
   have hsc : ∀ i < 8 * (2 ^ (a.N - a.outer) * a.numNtts), ¬scratch st1.data Sc (a.bufPtr + BitVec.ofNat 64 i) :=
     fun i hi hx => by
@@ -176,39 +192,27 @@ theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B
         unfold bufLen at hbnw; rw [hrows] at hbnw; omega)] at hx
       unfold bufLen at hboff; rw [hrows] at hboff
       omega
-  have hσ : ∀ q ∈ σBlk, 20 ≤ q.1 := fun q hq => by
-    rw [List.mem_singleton] at hq; subst hq; decide
+  have hσ20 : ∀ q ∈ σ, 20 ≤ q.1 := fun q hq => le_trans (by decide) (hσ q hq)
   have hst1 : ∀ {p : BitVec 64}, OffStack m0 S p (bufLen a) → ∀ {q l : Nat}, q < 2 ^ (a.N - a.outer) →
       l < a.numNtts → bufAt st1.data.dmem p a.numNtts q l = bufAt st.data.dmem p a.numNtts q l :=
     fun {_} hp {_ _} hq hl => bufAt_keep_off h hS h0 hs1 hp hq hl
-  refine clo_call (B := B) h hS hA hG hb0 hArs hm hpc hspec hPc hBrs hBal hBbd hσ hok hcv hrsp hSc hbl
-    (fun d2 hq => (hpost _ _ hPc hq).imp_right fun h => ⟨h.1, h.2.1⟩) fun d2 hb2 hq hG2 => ?_
-  obtain ⟨hso, -, -, hsw⟩ := hpost _ _ hPc hq
+  refine clo_call (B := B) h hS hA hG hb0 hAR hX hm hpc (hspec b) hPc hBrs hBal hBbd hσ20 hok hcv hrsp hSc hbl'
+    (fun d2 hq => (hpost b _ _ hPc hq).imp_right fun h => ⟨h.1, h.2.1⟩) (fun d2 hb2 hq hG2 => hP' d2 ?_) hRel
+  obtain ⟨hso, -, -, hsw⟩ := hpost b _ _ hPc hq
   have hso' := hso
   rw [hblkE, Nat.mul_comm a.numNtts] at hso'
-  have hl : ∀ i, i < 26 → gOf σBlk E i = g i := fun i hi =>
-    gOf_below hi fun q hq => by rw [List.mem_singleton] at hq; subst hq; decide
-  have hj64 : j + 1 < 2 ^ 64 := by
-    have : 2 ^ (L - a.outer) ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) (by omega)
-    omega
-  have e26 : (gOf σBlk E 26).toNat = j + 1 := by
-    show (BinOp.apply .add .W64 (g 26) (BitVec.ofNat 64 1)).toNat = _
-    rw [add64, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide),
-      Nat.mod_eq_of_lt (by omega)]
+  have hl : ∀ i, i < 26 → gOf σ E i = g i := fun i hi => gOf_below hi hσ
   have h20 := hl 20 (by decide)
   have h21 := hl 21 (by decide)
   have h22 := hl 22 (by decide)
   have h23 := hl 23 (by decide)
   have h24 := hl 24 (by decide)
   have h25 := hl 25 (by decide)
-  have hiP : inP a (gOf σBlk E) = inP a g := by unfold inP; rw [h21]
-  have hdA : doneA (gOf σBlk E) = fun x => decide (x < j + 1) := by
-    funext x; unfold doneA; rw [e26]
-  refine ⟨?_, by rw [e26]; omega, by rw [e26, h20]; exact hj, hnl⟩
+  have hiP : inP a (gOf σ E) = inP a g := by unfold inP; rw [h21]
   unfold SwP
-  rw [hdA, hiP, h20, h21, h22, h23, h24, h25]
-  -- the source's rows outside block `j`, and the buffer's
-  have hkeep2 : ∀ {q l : Nat}, q < 2 ^ (a.N - a.outer) → l < a.numNtts → q / 2 ^ (a.N - L) ≠ j →
+  rw [hiP, h20, h21, h22, h23, h24, h25]
+  -- the source's rows outside block `b`, and the buffer's
+  have hkeep2 : ∀ {q l : Nat}, q < 2 ^ (a.N - a.outer) → l < a.numNtts → q / 2 ^ (a.N - L) ≠ b →
       bufAt d2.dmem (inP a g) a.numNtts q l = bufAt st1.data.dmem (inP a g) a.numNtts q l := fun {q l} hq hl hne => by
     unfold inP
     split_ifs with hz
@@ -226,20 +230,21 @@ theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B
         Nat.mul_comm a.numNtts, addr_add, toNat_add_ofNat _ _ (by omega)] at hx
       unfold Apart at hxap
       omega
-  have hblk1 : Blocks st1.data.dmem a.bufPtr a.numNtts (2 ^ (a.N - a.outer)) (2 ^ (a.N - L))
-      (fun x => decide (x < j)) (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub L Inp) Old :=
+  have hblk1 : Swept st1.data.dmem a.bufPtr a.numNtts (2 ^ (a.N - a.outer)) (2 ^ (a.N - L)) (done g)
+      (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub L Inp) Old :=
     fun r hr l hl => by rw [hst1 (pre_mem h).2.2.2.1 hr hl]; exact hblk r hr l hl
-  have hinp1 : ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, j ≤ q / 2 ^ (a.N - L) →
+  have hinp1 : ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, done g (q / 2 ^ (a.N - L)) = false →
       bufAt st1.data.dmem (inP a g) a.numNtts q l = Inp q l := fun q hq l hl hjq => by
     rw [hst1 (inP_off h h21c) hq hl]
-    exact hinp q hq l hl (by show decide (_ < j) = false; simp; omega)
+    exact hinp q hq l hl hjq
   refine ⟨hb2, hG2, hfL, hLN, hrad, h21c, g22, g23, g24, g25, Inp, Old, f, hf, htgt,
     fun q hq l hl hd => ?_, ?_⟩
-  · have hqj : j + 1 ≤ q / 2 ^ (a.N - L) := by simpa using hd
-    rw [hkeep2 hq hl (by omega)]
-    exact hinp1 q hq l hl (by omega)
-  · refine Blocks.next hblk1 (fun r hr hrj l hl => ?_) fun r hr hrj l hl =>
-      bufAt_outside hso' (by unfold bufLen at hbnw; rw [hrows] at hbnw; exact hbnw) hjR hsc hr hl hrj
+  · rw [hd', Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hd
+    rw [hkeep2 hq hl hd.2]
+    exact hinp1 q hq l hl hd.1
+  · refine (Swept.step hblk1 (b := b) (fun r hr hrj l hl => ?_) fun r hr hrj l hl =>
+      bufAt_outside hso' (by unfold bufLen at hbnw; rw [hrows] at hbnw; exact hbnw) hjR hsc hr hl hrj).congr
+      fun x => (hd' x).symm
     refine (hsw r l hrj hl).trans ?_
     refine sweep_congr a.N a.N a.outer a.sub L le_rfl (by omega) hLN _ _ r l fun q hq' => ?_
     have hqr : q < 2 ^ (a.N - a.outer) := by
@@ -247,30 +252,81 @@ theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B
         (by rw [show a.N - L + (L - a.outer) = a.N - a.outer by omega]; exact hr)
       rwa [show a.N - L + (L - a.outer) = a.N - a.outer by omega] at this
     unfold SameBlock at hq'
-    exact hinp1 q hqr l hl (hq'.trans hrj).symm.le
+    exact hinp1 q hqr l hl (by rw [hq', hrj]; exact hnd)
 
-/-- **Every block swept**, without live rows: the model's call is the loop from the next sweep's layer on the
+/-- **A call of every block's loop** on block `j` (ghost `26`) of a sweep of radix `2^R`. -/
+theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2} (hArs : A.rs = rs2)
+    (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = []) {caps : List Write}
+    (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64} (hclo : CloOk S Sc a m0 R caps lbl g)
+    {st st1 : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH A (AllP R S a m0) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i))
+    (hok : callOk2 σBlk [] [] A B 3 Sy [(0, 0, 224)] [] [] = true)
+    (hcv : (A.dirty ++ [(0, 0, 224)] ++ []).all (covered σBlk (exOf [] []) A B) = true)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 56))
+    (hrsi : Sy.reg .rsi = some (.var 26)) (hkw : wordsIn Sy (swW ++ caps) = true) :
+    Eventually (step1 Host.exe) (fun s ↦
+      (∃ g', At2 k m0 224 (Out S a m0) NoH B (RetP R S a m0) g' s ∧ μRet a g' < μAll a g) ∨ AtStop s) st1 := by
+  obtain ⟨hSw, hj, hnl⟩ := hA.p
+  have hnb : 2 ^ ((g 20).toNat - a.outer) ≤ 2 ^ 63 :=
+    Nat.pow_le_pow_right (by decide) (by have := hSw.2.2.2.1; have := (pre_main h).2.2.2.2.2.2.2.2.2.2.2.2.1; omega)
+  have hj64 : (g 26).toNat + 1 < 2 ^ 64 := by omega
+  have e26 : (gOf σBlk (A.envAt k g st.data) 26).toNat = (g 26).toNat + 1 := by
+    show (BinOp.apply .add .W64 (g 26) (BitVec.ofNat 64 1)).toNat = _
+    rw [add64, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide),
+      Nat.mod_eq_of_lt (by omega)]
+  have h20 : gOf σBlk (A.envAt k g st.data) 20 = g 20 := gOf_below (show 20 < 26 by decide) fun q hq => by
+    rw [List.mem_singleton] at hq; subst hq; decide
+  refine sw_call h hSc (X := []) ((R8_of hArs hA.fixed.base_eq hSw.2.1).trans (List.append_nil _).symm)
+    (fun _ hq => by cases hq) hBrs hBal hBbd hcaps hclo hA hSw hj (by simp [doneA]) hm hpc (σ := σBlk)
+    (fun q hq => by rw [List.mem_singleton] at hq; subst hq; decide) hok hcv hrsp hrdi
+    (by rw [NativeRustcX64.reg, hm.regs .rsi _ hrsi]; rfl) hkw (done' := doneA)
+    (fun x => by
+      rw [Bool.eq_iff_iff]
+      simp only [doneA, e26, decide_eq_true_eq, Bool.or_eq_true, beq_iff_eq]
+      omega)
+    (fun d2 hP => ⟨hP, by rw [e26]; omega, by rw [e26, h20]; exact hj, hnl⟩) (by
+      have h22 : gOf σBlk (A.envAt k g st.data) 22 = g 22 := gOf_below (show 22 < 26 by decide) fun q hq => by
+        rw [List.mem_singleton] at hq; subst hq; decide
+      have hg22 : (g 22).toNat = 2 ^ ((g 20).toNat - a.outer) := by
+        rw [hSw.2.2.2.2.2.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      unfold μRet μAll lay
+      rw [h20, h22, e26]
+      omega)
+
+/-- **Every block the model sweeps swept**: the model's call is the loop from the next sweep's layer on the
 buffer. -/
-theorem swept_all (h : RunLayersPre S a m0) {r : Nat} {done : (Nat → BitVec 64) → Nat → Bool}
-    {g : Nat → BitVec 64} {d : MachineData} (hP : SwP r done S a m0 g d)
-    (hall : ∀ x < 2 ^ ((g 20).toNat - a.outer), done g x = true) (hnl : a.live = none) :
+theorem swept_all (h : RunLayersPre S a m0) {r : Nat} {done : (Nat → BitVec 64) → Nat → Bool} {g : Nat → BitVec 64}
+    {d : MachineData} (hP : SwP r done S a m0 g d)
+    (hall : ∀ q < 2 ^ (a.N - a.outer),
+      done g (q / 2 ^ (a.N - (g 20).toNat)) = liveBlock (liveM a) (a.N - (g 20).toNat) q) :
     ∃ f, a.N - ((g 20).toNat + r) ≤ f ∧ ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
       target a q l = runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
         (bufAt d.dmem a.bufPtr a.numNtts) (bufAt d.dmem a.bufPtr a.numNtts) q l := by
-  obtain ⟨-, -, hfL, hLN, -, -, -, -, -, -, Inp, Old, f, hf, htgt, -, hblk⟩ := hP
+  obtain ⟨-, -, hfL, hLN, hrad, -, -, -, -, -, Inp, Old, f, hf, htgt, -, hblk⟩ := hP
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, -, -⟩ := pre_main h
-  have hlm : liveM a = none := by unfold liveM; rw [hnl]; rfl
   refine ⟨f, hf, fun q hq l hl => ?_⟩
-  rw [htgt q hq l hl, hlm, liveMask_none]
-  refine runLayersLoop_congr a.N a.N a.outer a.sub le_rfl none a.numNtts f _ _ _ _ _ (by omega)
+  rw [htgt q hq l hl]
+  have h1 := radixLayers_pos (a.N - (g 20).toNat) (by omega)
+  refine runLayersLoop_congr a.N a.N a.outer a.sub le_rfl (liveM a) a.numNtts f _ _ _ _ _ (by omega)
     (fun q' hq' j hj => ?_) q hq l hl
-  have hd : done g (q' / 2 ^ (a.N - (g 20).toNat)) = true := by
-    refine hall _ ((Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr ?_)
-    rwa [← Nat.pow_add, show (g 20).toNat - a.outer + (a.N - (g 20).toNat) = a.N - a.outer by omega]
   have e := hblk q' hq' j hj
-  rw [hd] at e
-  simp only [↓reduceIte] at e
+  rw [hall q' hq'] at e
   exact ⟨e.symm, e.symm⟩
+
+omit [Host] in
+/-- Every block's loop at its end: every block swept, as the model sweeps them without live rows. -/
+theorem doneA_all {g : Nat → BitVec 64} (hj : (g 26).toNat = 2 ^ ((g 20).toNat - a.outer)) (hnl : a.live = none)
+    (hL : a.outer ≤ (g 20).toNat) (hLN : (g 20).toNat ≤ a.N) :
+    ∀ q < 2 ^ (a.N - a.outer),
+      doneA g (q / 2 ^ (a.N - (g 20).toNat)) = liveBlock (liveM a) (a.N - (g 20).toNat) q :=
+  fun q hq => by
+    have hlm : liveM a = none := by unfold liveM; rw [hnl]; rfl
+    rw [hlm]
+    unfold doneA liveBlock
+    rw [hj, decide_eq_true_iff, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add,
+      show (g 20).toNat - a.outer + (a.N - (g 20).toNat) = a.N - a.outer by omega]
+    exact hq
 
 /-- **A sweep's facts through a leaf that writes nothing.** -/
 theorem swP_keep {r : Nat} {done : (Nat → BitVec 64) → Nat → Bool} {g : Nat → BitVec 64} {d d' : MachineData}
@@ -294,8 +350,8 @@ theorem end_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
     (hfL : a.first ≤ (g 20).toNat) (hlt : (g 20).toNat + r < a.N) {f : Nat} (hf : a.N - ((g 20).toNat + r) ≤ f)
     (hT : ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
       target a q l = runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
-        (bufAt st.data.dmem a.bufPtr a.numNtts) (bufAt st.data.dmem a.bufPtr a.numNtts) q l) :
-    ∃ g', At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g' st' := by
+        (bufAt st.data.dmem a.bufPtr a.numNtts) (bufAt st.data.dmem a.bufPtr a.numNtts) q l) (hr : 0 < r) :
+    ∃ g', At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g' st' ∧ μHead a g' < lay a g := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, hN, -⟩ := pre_main h
   have hR : A.regions g = R8 m0 := R8_of hArs hA.fixed.base_eq hG
   let E := A.envAt k g st.data
@@ -314,7 +370,7 @@ theorem end_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
     (fresh2_none (by decide)) (argAl_ok hR') (fun q hq => by cases hq)
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)) fun hx => hx.elim)
     ⟨hb, hG', by rw [e20n]; omega, by rw [e20n]; exact hlt, .inl e21, f, by rw [e20n]; exact hf,
-      fun q hq l hl => ?_⟩⟩
+      fun q hq l hl => ?_⟩, μHead_next (by rw [e20n]; omega) (by rw [e20n]; omega)⟩
   rw [hT q hq l hl, e20n]
   unfold inBuf
   rw [e21]
@@ -338,9 +394,10 @@ theorem end_ret (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
     rw [hT q hq l hl, runLayersLoop_stop _ _ _ _ _ hge]
 
 /-- Where a call's return goes in every block's loop. -/
-def AfterRet (k S : Nat) (a : RunLayersArgs) (m0 : MachineData) (B : Cut2) (r : Nat) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH B (AllP r S a m0) g st)
+def AfterRet (k S : Nat) (a : RunLayersArgs) (m0 : MachineData) (B : Cut2) (r : Nat) (g0 : Nat → BitVec 64)
+    (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st ∧ μHead a g < μRet a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH B (AllP r S a m0) g st ∧ μAll a g < μRet a g0)
 
 /-- **After a call, the next block** (`j < num_blocks`), through a leaf that writes nothing. -/
 theorem end_blk {R : Nat} {A B : Cut2} (hBrs : B.rs = rs2)
@@ -348,7 +405,7 @@ theorem end_blk {R : Nat} {A B : Cut2} (hBrs : B.rs = rs2)
     (hA : At2 k m0 224 (Out S a m0) NoH A (RetP R S a m0) g st) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOkF 20 [] A B 3 Sy [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true) (hj : (g 26).toNat ≠ 2 ^ ((g 20).toNat - a.outer)) :
-    AfterRet k S a m0 B R st' := by
+    AfterRet k S a m0 B R g st' := by
   obtain ⟨hP, hj0, hjn, hnl⟩ := hA.p
   have hw := writes_of_edgeOkF hok
   have hb := base_step (lim := []) hP.1 rfl rfl hA.wf hm hw fun x hx => (not_inLim_nil hx).elim
@@ -359,30 +416,62 @@ theorem end_blk {R : Nat} {A B : Cut2} (hBrs : B.rs = rs2)
     (fun q hq => by rw [hBbd] at hq; cases hq)
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)) fun hx => hx.elim)
     ⟨swP_keep hP hb fun x => hs x not_inLim_nil, by show (g 26).toNat < 2 ^ ((g 20).toNat - a.outer); omega,
-      hnl⟩⟩)
+      hnl⟩, by
+      have e : ∀ i, gOf [] (A.envAt k g st.data) i = g i := fun i => gOf_below (Nat.lt_succ_self i) fun q hq => by
+        cases hq
+      unfold μAll μRet lay
+      rw [e, e, e]
+      omega⟩)
 
-/-- **After a call, every block swept: the return**, no layer left after the sweep's `R`. -/
+/-- **A sweep's end, every block the model sweeps swept: the return**, no layer left after the sweep's `R`. -/
+theorem sw_ret (h : RunLayersPre S a m0) (hS : 224 ≤ S) {R : Nat} {A : Cut2} (hArs : A.rs = rs2)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
+    (hA : At2 k m0 224 (Out S a m0) NoH A P g st) {done : (Nat → BitVec 64) → Nat → Bool}
+    (hP : SwP R done S a m0 g st.data) (hall : ∀ q < 2 ^ (a.N - a.outer),
+      done g (q / 2 ^ (a.N - (g 20).toNat)) = liveBlock (liveM a) (a.N - (g 20).toNat) q)
+    (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
+    (hok : exitOk 224 A.toCut Sy (.var 16) [(0, 0, 224)] = true) (hge : a.N ≤ (g 20).toNat + R) : Fin S a m0 st' := by
+  obtain ⟨f, -, hT⟩ := swept_all h hP hall
+  exact end_ret h hS hA hArs hP.2.1 hP.1 hm hpc hok hge hT
+
+/-- **A sweep's end, every block the model sweeps swept: the next head**, a layer left after the sweep's `R`. -/
+theorem sw_head (h : RunLayersPre S a m0) (hS : 224 ≤ S) {R : Nat} {A : Cut2} (hArs : A.rs = rs2)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
+    (hA : At2 k m0 224 (Out S a m0) NoH A P g st) {done : (Nat → BitVec 64) → Nat → Bool}
+    (hP : SwP R done S a m0 g st.data) (hall : ∀ q < 2 ^ (a.N - a.outer),
+      done g (q / 2 ^ (a.N - (g 20).toNat)) = liveBlock (liveM a) (a.N - (g 20).toNat) q)
+    (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + c44.i)) (hok : edgeOkF 20 (σNext R) A c44 3 Sy [(0, 0, 224)] = true)
+    (hcv : (A.dirty ++ [(0, 0, 224)]).all (covered (σNext R) [] A c44) = true) (hlt : (g 20).toNat + R < a.N)
+    (hR : 0 < R) : ∃ g', At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g' st' ∧ μHead a g' < lay a g := by
+  obtain ⟨f, hf, hT⟩ := swept_all h hP hall
+  exact end_next h hS hA hArs hP.2.1 hP.1 hm hpc hok hcv hP.2.2.1 hlt hf hT hR
+
+/-- **After every block's call, every block swept: the return.** -/
 theorem end_retR (h : RunLayersPre S a m0) (hS : 224 ≤ S) {R : Nat} {A B : Cut2} (hArs : A.rs = rs2)
     {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
     (hA : At2 k m0 224 (Out S a m0) NoH A (RetP R S a m0) g st) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
     (hok : exitOk 224 A.toCut Sy (.var 16) [(0, 0, 224)] = true) (hj : (g 26).toNat = 2 ^ ((g 20).toNat - a.outer))
-    (hge : a.N ≤ (g 20).toNat + R) : AfterRet k S a m0 B R st' := by
+    (hge : a.N ≤ (g 20).toNat + R) : AfterRet k S a m0 B R g st' := by
   obtain ⟨hP, -, -, hnl⟩ := hA.p
-  obtain ⟨f, -, hT⟩ := swept_all h hP (fun x hx => by unfold doneA; rw [hj]; simpa using hx) hnl
-  exact .inl (end_ret h hS hA hArs hP.2.1 hP.1 hm hpc hok hge hT)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, -, -⟩ := pre_main h
+  exact .inl (sw_ret h hS hArs hA hP (doneA_all hj hnl (by have := hP.2.2.1; omega) hP.2.2.2.1.le) hm hpc hok hge)
 
-/-- **After a call, every block swept: the next head**, a layer left after the sweep's `R`. -/
+/-- **After every block's call, every block swept: the next head.** -/
 theorem end_head (h : RunLayersPre S a m0) (hS : 224 ≤ S) {R : Nat} {A B : Cut2} (hArs : A.rs = rs2)
     {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
     (hA : At2 k m0 224 (Out S a m0) NoH A (RetP R S a m0) g st) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + c44.i)) (hok : edgeOkF 20 (σNext R) A c44 3 Sy [(0, 0, 224)] = true)
     (hcv : (A.dirty ++ [(0, 0, 224)]).all (covered (σNext R) [] A c44) = true)
-    (hj : (g 26).toNat = 2 ^ ((g 20).toNat - a.outer)) (hlt : (g 20).toNat + R < a.N) :
-    AfterRet k S a m0 B R st' := by
+    (hj : (g 26).toNat = 2 ^ ((g 20).toNat - a.outer)) (hlt : (g 20).toNat + R < a.N) (hR : 0 < R) :
+    AfterRet k S a m0 B R g st' := by
   obtain ⟨hP, -, -, hnl⟩ := hA.p
-  obtain ⟨f, hf, hT⟩ := swept_all h hP (fun x hx => by unfold doneA; rw [hj]; simpa using hx) hnl
-  exact .inr (.inl (end_next h hS hA hArs hP.2.1 hP.1 hm hpc hok hcv hP.2.2.1 hlt hf hT))
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, -, -⟩ := pre_main h
+  obtain ⟨g', hA', hμ⟩ := sw_head h hS hArs hA hP
+    (doneA_all hj hnl (by have := hP.2.2.1; omega) hP.2.2.2.1.le) hm hpc hok hcv hlt hR
+  exact .inr (.inl ⟨g', hA', hμ.trans_le (Nat.le_add_right _ _)⟩)
 
 /-- The numbers a sweep's end tests: `N`, `layer`, `j`, `num_blocks`, all below `2^64`. -/
 theorem end_vals (h : RunLayersPre S a m0) {R : Nat} {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}

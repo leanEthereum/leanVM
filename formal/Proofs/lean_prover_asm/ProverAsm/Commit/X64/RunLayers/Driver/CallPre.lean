@@ -99,7 +99,8 @@ theorem capVal_eval [Kraken.Labels] {a : RunLayersArgs} {m0 : MachineData} {E : 
 /-- **The captures' words**, from a leaf that holds them. -/
 theorem capW_of [Kraken.Labels] {a : RunLayersArgs} {m0 : MachineData} {E : Env} {Sy : SState} {d : MachineData}
     (hm : Match E Sy d) (h0 : E.regions[0]? = some (fb m0, 232)) (v3 : E.vars 3 = BitVec.ofNat 64 a.buf.length)
-    (v4 : E.vars 4 = a.bufPtr) (v5 : E.vars 5 = reg m0 .rdi) {ws caps : List Write} (hw : wordsIn Sy (ws ++ caps) = true)
+    (v4 : E.vars 4 = a.bufPtr) (v5 : E.vars 5 = reg m0 .rdi) {ws caps : List Write}
+    (hw : wordsIn Sy (ws ++ caps) = true)
     (hc : capsOk caps = true) : CapW a m0 caps d.dmem := fun {o v} hv => by
   have := List.all_eq_true.mp hc _ hv
   simp only [beq_self_eq_true, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at this

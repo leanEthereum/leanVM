@@ -63,6 +63,40 @@ theorem e115a : edgeOkF 20 (σNext 3) c115 c44 3 w115.S1 [(0, 0, 224)] = true :=
 theorem e115b : edgeOkF 20 [(28, .bin .sub .W64 (.var 28) (.var 29)), (32, .var 27)] c115 c117 3 w115.S2 [] =
     true := by heavy_decide
 
+
+theorem c117c : (c117.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, .bin .add .W64 (.var 27) (.lit 8)), (29, .lit 1)]
+    (exOf [] []) c117 c115) = true := by heavy_decide
+theorem r117 : w117.S0.reg .rsp = some (.ptr 0 0) ∧ w117.S0.reg .rdi = some (.ptr 0 56) ∧
+    w117.S0.reg .rsi = some (.bin .shr .W64 (.load 3 0 8) (.var 25)) := by heavy_decide
+theorem k117 : (swW ++ capsO).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w117.S0.mem ++ w117.S0.known) == some (w.v, u))) = true := by
+  heavy_decide
+theorem v117b : (c117.dirty ++ []).all (covered [(29, .lit 1), (30, .load 3 0 8), (31, .load 3 0 8),
+    (32, rowAt (.var 27) (.lit 1))] [] c117 c124) = true := by heavy_decide
+
+theorem s124 : w124.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem c124a : (c124.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 29))] (exOf [] [])
+    c124 c115) = true := by heavy_decide
+theorem r124a : w124.S1.reg .rsp = some (.ptr 0 0) ∧ w124.S1.reg .rdi = some (.ptr 0 56) ∧
+    w124.S1.reg .rsi = some (.bin .shr .W64 (.var 31) (.var 25)) := by heavy_decide
+theorem k124a : (swW ++ capsO).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w124.S1.mem ++ w124.S1.known) == some (w.v, u))) = true := by
+  heavy_decide
+theorem v124b : (c124.dirty ++ []).all (covered [(29, .bin .add .W64 (.var 29) (.lit 1)), (30, .load 3 0 8),
+    (32, rowAt (.var 27) (.bin .add .W64 (.var 29) (.lit 1)))] [] c124 c124) = true := by heavy_decide
+theorem c124c : (c124.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 28)), (29, .var 28)]
+    (exOf [] []) c124 c115) = true := by heavy_decide
+theorem r124c : w124.S3.reg .rsp = some (.ptr 0 0) ∧ w124.S3.reg .rdi = some (.ptr 0 56) ∧
+    w124.S3.reg .rsi = some (.bin .shr .W64 (.var 31) (.var 25)) := by heavy_decide
+theorem k124c : (swW ++ capsO).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w124.S3.mem ++ w124.S3.known) == some (w.v, u))) = true := by
+  heavy_decide
+
+theorem x115 : exitOk 224 c115.toCut w115.S0 (.var 16) [(0, 0, 224)] = true := by heavy_decide
+theorem v115a : (c115.dirty ++ [(0, 0, 224)]).all (covered (σNext 3) [] c115 c44) = true := by heavy_decide
+theorem v115b : (c115.dirty ++ []).all (covered [(28, .bin .sub .W64 (.var 28) (.var 29)), (32, .var 27)] []
+    c115 c117) = true := by heavy_decide
+
 end
 
 end ProverAsm.Commit.X64.RunLayers.Driver

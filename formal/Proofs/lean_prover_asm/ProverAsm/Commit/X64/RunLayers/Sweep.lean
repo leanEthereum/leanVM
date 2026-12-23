@@ -14,9 +14,9 @@ block by block.
   `fusedPass` of the buffer it read (`fused_rows`); `LonePost.rows` the lone layer's `layerPass`.
   `QuadPost.toSweep`, `OctPost.toSweep`, `LonePost.toSweep`: with the driver's geometry, that block of
   the model's `sweep` of `standard(N)`.
-- `Blocks`: the buffer during a sweep, the swept rows in the blocks done, the old rows elsewhere;
-  `Blocks.step` adds the block a call returns, `bufAt_frame`, `bufAt_outside` keep the others.
-  `Blocks.next` and `Blocks.all` are the loop over every block, `Blocks.liveMask` the end of the
+- `Swept`: the buffer during a sweep, the swept rows in the blocks done, the old rows elsewhere;
+  `Swept.step` adds the block a call returns, `bufAt_frame`, `bufAt_outside` keep the others.
+  `Swept.next` and `Swept.all` are the loop over every block, `Swept.liveMask` the end of the
   loop over the live rows' blocks.
 -/
 
@@ -241,40 +241,40 @@ theorem bufAt_outside {d d' : DataMem} {m : MachineData} {S : Nat} {p : BitVec 6
 
 /-- **A sweep's buffer between calls**: in the buffer at `p` of `rows` rows of `n` words, the rows of the
 blocks of `R` rows `done` says the swept `Sw`, the others `O`. -/
-def Blocks (d : DataMem) (p : BitVec 64) (n rows R : Nat) (done : Nat → Bool) (Sw O : Buf) : Prop :=
+def Swept (d : DataMem) (p : BitVec 64) (n rows R : Nat) (done : Nat → Bool) (Sw O : Buf) : Prop :=
   ∀ r < rows, ∀ l < n, bufAt d p n r l = if done (r / R) then Sw r l else O r l
 
 /-- **No block swept yet.** -/
-theorem Blocks.start (d : DataMem) (p : BitVec 64) (n rows R : Nat) (Sw : Buf) :
-    Blocks d p n rows R (fun _ ↦ false) Sw (bufAt d p n) := fun _ _ _ _ => rfl
+theorem Swept.start (d : DataMem) (p : BitVec 64) (n rows R : Nat) (Sw : Buf) :
+    Swept d p n rows R (fun _ ↦ false) Sw (bufAt d p n) := fun _ _ _ _ => rfl
 
 /-- **A call sweeps block `b`**: its rows the swept ones, the others kept. -/
-theorem Blocks.step {d d' : DataMem} {p : BitVec 64} {n rows R : Nat} {done : Nat → Bool} {Sw O : Buf}
-    (h : Blocks d p n rows R done Sw O) {b : Nat}
+theorem Swept.step {d d' : DataMem} {p : BitVec 64} {n rows R : Nat} {done : Nat → Bool} {Sw O : Buf}
+    (h : Swept d p n rows R done Sw O) {b : Nat}
     (hnew : ∀ r < rows, r / R = b → ∀ l < n, bufAt d' p n r l = Sw r l)
     (hold : ∀ r < rows, r / R ≠ b → ∀ l < n, bufAt d' p n r l = bufAt d p n r l) :
-    Blocks d' p n rows R (fun x ↦ done x || x == b) Sw O := fun r hr l hl => by
+    Swept d' p n rows R (fun x ↦ done x || x == b) Sw O := fun r hr l hl => by
   by_cases hb : r / R = b
   · rw [hnew r hr hb l hl, hb]; simp
   · rw [hold r hr hb l hl, h r hr l hl]; simp [hb]
 
 /-- The blocks done, restated. -/
-theorem Blocks.congr {d : DataMem} {p : BitVec 64} {n rows R : Nat} {done done' : Nat → Bool} {Sw O : Buf}
-    (h : Blocks d p n rows R done Sw O) (he : ∀ x, done x = done' x) : Blocks d p n rows R done' Sw O :=
+theorem Swept.congr {d : DataMem} {p : BitVec 64} {n rows R : Nat} {done done' : Nat → Bool} {Sw O : Buf}
+    (h : Swept d p n rows R done Sw O) (he : ∀ x, done x = done' x) : Swept d p n rows R done' Sw O :=
   fun r hr l hl => by rw [h r hr l hl, he]
 
 /-- **The blocks below `j` done, and block `j`**: the blocks below `j + 1`. -/
-theorem Blocks.next {d d' : DataMem} {p : BitVec 64} {n rows R j : Nat} {Sw O : Buf}
-    (h : Blocks d p n rows R (fun x ↦ decide (x < j)) Sw O)
+theorem Swept.next {d d' : DataMem} {p : BitVec 64} {n rows R j : Nat} {Sw O : Buf}
+    (h : Swept d p n rows R (fun x ↦ decide (x < j)) Sw O)
     (hnew : ∀ r < rows, r / R = j → ∀ l < n, bufAt d' p n r l = Sw r l)
     (hold : ∀ r < rows, r / R ≠ j → ∀ l < n, bufAt d' p n r l = bufAt d p n r l) :
-    Blocks d' p n rows R (fun x ↦ decide (x < j + 1)) Sw O :=
+    Swept d' p n rows R (fun x ↦ decide (x < j + 1)) Sw O :=
   (h.step hnew hold).congr fun x => by
     refine Bool.eq_iff_iff.mpr ?_; simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq]; omega
 
 /-- **Every block done**: the buffer is the swept one. -/
-theorem Blocks.all {d : DataMem} {p : BitVec 64} {n nb R : Nat} {Sw O : Buf}
-    (h : Blocks d p n (nb * R) R (fun x ↦ decide (x < nb)) Sw O) :
+theorem Swept.all {d : DataMem} {p : BitVec 64} {n nb R : Nat} {Sw O : Buf}
+    (h : Swept d p n (nb * R) R (fun x ↦ decide (x < nb)) Sw O) :
     ∀ r < nb * R, ∀ l < n, bufAt d p n r l = Sw r l := fun r hr l hl => by
   have hR : 0 < R := Nat.pos_of_ne_zero fun h0 => by simp [h0] at hr
   rw [h r hr l hl]
@@ -282,8 +282,8 @@ theorem Blocks.all {d : DataMem} {p : BitVec 64} {n nb R : Nat} {Sw O : Buf}
 
 /-- **The blocks of the live rows done**: the buffer is the model's `liveMask` of the swept rows over
 the old. -/
-theorem Blocks.liveMask {d : DataMem} {p : BitVec 64} {n rows k : Nat} {rs : List Nat} {Sw O : Buf}
-    (h : Blocks d p n rows (2 ^ k) (fun x ↦ rs.any fun q ↦ q / 2 ^ k == x) Sw O) :
+theorem Swept.liveMask {d : DataMem} {p : BitVec 64} {n rows k : Nat} {rs : List Nat} {Sw O : Buf}
+    (h : Swept d p n rows (2 ^ k) (fun x ↦ rs.any fun q ↦ q / 2 ^ k == x) Sw O) :
     ∀ r < rows, ∀ l < n, bufAt d p n r l = liveMask (some rs) k Sw O r l := fun r hr l hl => by
   rw [h r hr l hl]; rfl
 

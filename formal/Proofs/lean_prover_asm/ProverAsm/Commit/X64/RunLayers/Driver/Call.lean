@@ -28,11 +28,15 @@ omit [Host] in
 theorem gC_nil [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) (d : MachineData) :
     gC σ [] [] E d = gOf σ E := rfl
 
-/-- **A closure's call** from a cut with `R8`'s regions, RSP at the frame's base. -/
+/-- **A closure's call** from a cut with `R8`'s regions and regions `X` apart from the buffer and the stack, RSP
+at the frame's base. -/
 theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A P g st) (hG : G8 m0 g) (hb0 : Base S a m0 st.data)
-    (hArs : A.rs = rs2) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label}
+    {X : List (BitVec 64 × Nat)} (hAR : A.regions g = R8 m0 ++ X)
+    (hX : ∀ q ∈ X, ∀ i < q.2, ¬InRange a.bufPtr (bufLen a) (q.1 + BitVec.ofNat 64 i) ∧
+      ((q.1 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - S ∨ (rspOf m0).toNat ≤ (q.1 + BitVec.ofNat 64 i).toNat))
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop}
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
@@ -48,17 +52,18 @@ theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
       SameOutside st1.data.dmem d2.dmem (fun p ↦ InRange bl n p ∨ scratch st1.data Sc p) ∧
         Saved st1.data d2 ∧ d2.df = false)
     (hP' : ∀ d2 : MachineData, Base S a m0 d2 → Qc st1.data d2 → G8 m0 (gOf σ (A.envAt k g st.data)) →
-      P' (gOf σ (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s) ∨ AtStop s) st1 := by
+      P' (gOf σ (A.envAt k g st.data)) d2) {Rel : (Nat → BitVec 64) → Prop}
+    (hRel : Rel (gOf σ (A.envAt k g st.data))) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
+      st1 := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hbnw, hboff⟩ := buf_off h
   obtain ⟨hgnw, hgs, hgb⟩ := got_off h
   obtain ⟨ha, hanw, hap⟩ := args_off h
   have h224 := rsp_sub (x := rspOf m0) (n := 224) (by omega)
-  have hR : A.regions g = R8 m0 := R8_of hArs hA.fixed.base_eq hG
   let E := A.envAt k g st.data
   have h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 224, 232) := by
-    show (A.regions g)[0]? = _; rw [hR]; rfl
+    show (A.regions g)[0]? = _; rw [hAR]; rfl
   have hw := writes_of_callOk2 hok
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hb1 := base_step hb0 rfl rfl hA.wf hm hw fun x hx => .inr (lim0_scr h hS h0 hx)
@@ -76,7 +81,7 @@ theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
   refine Eventually.mono (hA.callS (B := B) (Stp := AtStop) hm hpc hspec hPc rfl (σ := σ) (res := []) (resM := [])
     (p := 3) (lim := [(0, 0, 224)]) (clim := []) (cp := [])
     (Rc := fun x => InRange bl n x ∨ scratch st1.data Sc x) hok fun st2 hq => ?_)
-    fun s hs => hs.imp_left fun hs => ⟨_, hs⟩
+    fun s hs => hs.imp_left fun hs => ⟨_, hs, hRel⟩
   obtain ⟨hso, hsv, hdf⟩ := hQc st2.data hq
   have hb2 : Base S a m0 st2.data := ⟨hdf, (hb1.2.trans hso).mono fun x hx =>
     hx.elim id fun hx => hx.elim (fun hx => .inl (hinb x hx)) fun hx => .inr (by
@@ -90,11 +95,17 @@ theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
   · rcases hx with hx | hx
     · exact .inl (.inr (hinb x hx))
     · exact .inl ((out_iff h hS).mpr (.inl (hscr x hx)))
-  · have hr' : (R8 m0)[r]? = some (b, nr) := by rw [← hR]; exact hr
-    have hlt : r < 3 := by
-      rcases Nat.lt_or_ge r 3 with h3 | h3
-      · exact h3
-      · rw [List.getElem?_eq_none (by simp [R8]; omega)] at hr'; cases hr'
+  · have hr2 : (R8 m0 ++ X)[r]? = some (b, nr) := by rw [← hAR]; exact hr
+    rcases Nat.lt_or_ge r 3 with hlt | h3
+    swap
+    · rw [List.getElem?_append_right (by simp [R8]; omega)] at hr2
+      obtain ⟨hnb, hns⟩ := hX (b, nr) (List.mem_of_getElem? hr2) i hi
+      dsimp only at hnb hns
+      rcases hx with hx | hx
+      · exact hnb (hinb _ hx)
+      · have := hscr _ hx; omega
+    have hr' : (R8 m0)[r]? = some (b, nr) := by
+      rw [List.getElem?_append_left (by simp [R8]; omega)] at hr2; exact hr2
     rcases hx with hx | hx
     · have := hinb _ hx
       rw [inRange_iff hbnw] at this

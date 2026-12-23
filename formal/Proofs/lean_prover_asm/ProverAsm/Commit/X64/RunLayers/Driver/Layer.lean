@@ -12,7 +12,7 @@ shift `N - L` (`25`). With every block to run it goes to the sweep's loop (`c250
 ghost `26`), with live rows to the live loop (`c117`, `c173`, `c229`, the first row's address and the rows left in
 ghosts `27`, `28`), and with no live row on to the next head or the return.
 
-`SwP r done`: a sweep from layer `L` of radix `r`, the blocks `done` says swept (`Blocks`), the others as the
+`SwP r done`: a sweep from layer `L` of radix `r`, the blocks `done` says swept (`Swept`), the others as the
 sweep's input `Inp` reads them; the model's call the model's loop after the sweep. `AllP`, `LvP`: in the loop
 over every block (`doneA`, the blocks below ghost `26`), over the live rows' runs (`doneL`, the runs before row
 `len - g 28`). `c44_step`: from the head.
@@ -58,7 +58,7 @@ def SwP [Kraken.Labels] (r : Nat) (done : (Nat → BitVec 64) → Nat → Bool) 
             (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat Inp) Old) q l) ∧
       (∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, done g (q / 2 ^ (a.N - (g 20).toNat)) = false →
         bufAt d.dmem (inP a g) a.numNtts q l = Inp q l) ∧
-      Blocks d.dmem a.bufPtr a.numNtts (2 ^ (a.N - a.outer)) (2 ^ (a.N - (g 20).toNat)) (done g)
+      Swept d.dmem a.bufPtr a.numNtts (2 ^ (a.N - a.outer)) (2 ^ (a.N - (g 20).toNat)) (done g)
         (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat Inp) Old
 
 /-- **Every block's loop**, at block `g 26`. -/
@@ -72,6 +72,59 @@ def LvP [Kraken.Labels] (r S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g : 
   SwP r (doneL a) S a m0 g d ∧ ∃ p rs, a.live = some (p, rs) ∧ (g 28).toNat ≤ rs.length ∧ 0 < (g 28).toNat ∧
     g 27 = p + BitVec.ofNat 64 (8 * (rs.length - (g 28).toNat)) ∧ g 32 = g 27 ∧
     RunStart rs (a.N - (g 20).toNat) (rs.length - (g 28).toNat)
+
+/-! ## The measure
+
+Layers left first (`lay`, `W` a layer), then within a sweep the blocks left (`μAll`, `μRet`) or the live rows left
+(`μLv`, `μRun`, `μEnd`), each below `W - 1`, the head's (`μHead`). -/
+
+/-- A layer's weight in the measure, above any sweep's. -/
+def W : Nat := 2 ^ 70
+
+/-- The layers left, weighted. -/
+def lay (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := W * (a.N - (g 20).toNat)
+
+/-- At the layers' head. -/
+def μHead (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := lay a g + (W - 1)
+
+/-- At every block's loop's head: the blocks left. -/
+def μAll (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := lay a g + (2 * ((g 22).toNat - (g 26).toNat) + 1)
+
+/-- After every block's loop's call. -/
+def μRet (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := lay a g + (2 * ((g 22).toNat - (g 26).toNat) + 2)
+
+/-- At a live run's first row: the rows left. -/
+def μLv (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := lay a g + (4 * (g 28).toNat + 1)
+
+/-- Within a live run: the rows left after the run's so far. -/
+def μRun (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := lay a g + (4 * ((g 28).toNat - (g 29).toNat) + 3)
+
+/-- After a live run's call. -/
+def μEnd (a : RunLayersArgs) (g : Nat → BitVec 64) : Nat := lay a g + (4 * ((g 28).toNat - (g 29).toNat) + 2)
+
+/-- A sweep's part of the measure is below a layer's. -/
+theorem inner_lt (x : BitVec 64) {c : Nat} (hc : c ≤ 3) : 4 * x.toNat + c < W - 1 := by
+  unfold W; have := x.isLt; omega
+
+/-- A layer on: the measure drops by a layer. -/
+theorem lay_next {a : RunLayersArgs} {g g' : Nat → BitVec 64} (h : (g 20).toNat < (g' 20).toNat)
+    (hN : (g' 20).toNat ≤ a.N) : lay a g' + W ≤ lay a g := by
+  unfold lay
+  rw [← Nat.mul_succ]
+  exact Nat.mul_le_mul_left _ (by omega)
+
+/-- **From a sweep's cut on to the next layer's head.** -/
+theorem μHead_next {a : RunLayersArgs} {g g' : Nat → BitVec 64} (h : (g 20).toNat < (g' 20).toNat)
+    (hN : (g' 20).toNat ≤ a.N) : μHead a g' < lay a g := by
+  have := lay_next h hN
+  unfold μHead
+  have : 0 < W := by unfold W; decide
+  omega
+
+/-- **From the head into a sweep**, the layer kept. -/
+theorem lt_μHead {a : RunLayersArgs} {g g' : Nat → BitVec 64} (h : g' 20 = g 20) {c : Nat} (hc : c < W - 1) :
+    lay a g' + c < μHead a g := by
+  unfold μHead lay; rw [h]; omega
 
 /-! ## The sweep's numbers -/
 
@@ -218,7 +271,7 @@ theorem head_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec
     (hcv : (c44.dirty ++ [(0, 0, 224)]).all (covered (σNext r) [] c44 c44) = true)
     (hr : radixLayers (a.N - (g 20).toNat) = r) (hlt : (g 20).toNat + r < a.N) {p : BitVec 64}
     (hp : a.live = some (p, [])) :
-    ∃ g', At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g' st' := by
+    ∃ g', At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g' st' ∧ μHead a g' < μHead a g := by
   obtain ⟨hb0, hG, hfL, hLN, h21c, f, hf, htgt⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, hN, -⟩ := pre_main h
   obtain ⟨hR, v20, -⟩ := head_vals h hA
@@ -236,11 +289,13 @@ theorem head_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec
   have hR' : c44.regions (gOf (σNext r) E) = R8 m0 := R8_of rfl hA.fixed.base_eq hG'
   obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) hLN hf
     (inBuf a g st.data.dmem) (bufAt st.data.dmem a.bufPtr a.numNtts)
+  have hr1 := radixLayers_pos (a.N - (g 20).toNat) (by omega)
   refine ⟨_, hA.nextF (B := c44) hm hpc (k0 := 20) (σ := σNext r) (p := 3) (lim := [(0, 0, 224)]) hok
     (fresh2_none (by decide)) (argAl_ok hR') (fun q hq => by cases hq)
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)) fun hx => hx.elim)
     ⟨hb, hG', by rw [e20n]; omega, by rw [e20n]; exact hlt, .inl e21, f', by rw [e20n, ← hr]; exact hf',
-      fun q hq l hl => ?_⟩⟩
+      fun q hq l hl => ?_⟩,
+    (μHead_next (by rw [e20n]; omega) (by rw [e20n]; omega)).trans_le (Nat.le_add_right _ _)⟩
   rw [htgt q hq l hl, hnext, mask_nil hp, e20n, hr]
   unfold inBuf
   rw [e21]
@@ -320,7 +375,7 @@ theorem head_all (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 
     (hok : edgeOkF 20 (σAll r) c44 B 3 Sy [(0, 0, 224)] = true)
     (hcv : (c44.dirty ++ [(0, 0, 224)]).all (covered (σAll r) [] c44 B) = true)
     (hr : radixLayers (a.N - (g 20).toNat) = r) (hnl : a.live = none) :
-    ∃ g', At2 k m0 224 (Out S a m0) NoH B (AllP r S a m0) g' st' := by
+    ∃ g', At2 k m0 224 (Out S a m0) NoH B (AllP r S a m0) g' st' ∧ μAll a g' < μHead a g := by
   obtain ⟨-, hG, -⟩ := hA.p
   let E := c44.envAt k g st.data
   have hw := writes_of_edgeOkF hok
@@ -336,7 +391,8 @@ theorem head_all (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 
     (fresh2_none (by rw [hBrs]; decide)) (fun q hq => argAl_ok hR' q (hBal ▸ hq))
     (fun q hq => by rw [hBbd] at hq; cases hq)
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)) fun hx => hx.elim)
-    ⟨hsw, ?_, hnl⟩⟩
+    ⟨hsw, ?_, hnl⟩, lt_μHead (hlow 20 (by omega)) (by
+      have := inner_lt (gOf (σAll r) (c44.envAt k g st.data) 22) (c := 3) (by decide); omega)⟩
   rw [e26, hlow 20 (by omega)]
   simp
 
@@ -379,7 +435,7 @@ theorem head_live (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec
     (hcv : (c44.dirty ++ [(0, 0, 224)]).all (covered (σLive r) [] c44 B) = true)
     (hr : radixLayers (a.N - (g 20).toNat) = r) {p : BitVec 64} {rs : List Nat} (hp : a.live = some (p, rs))
     (hne : 0 < rs.length) :
-    ∃ g', At2 k m0 224 (Out S a m0) NoH B (LvP r S a m0) g' st' := by
+    ∃ g', At2 k m0 224 (Out S a m0) NoH B (LvP r S a m0) g' st' ∧ μLv a g' < μHead a g := by
   obtain ⟨hS0, -⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, v32, v40⟩ := head_vals h hA
   obtain ⟨hbnw, -⟩ := buf_off h
@@ -418,7 +474,7 @@ theorem head_live (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec
     ?_ (fun q hq => ?_) (fun q hq => by rw [hBbd] at hq; cases hq)
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)) fun hx => hx.elim)
     ⟨hsw, p, rs, hp, by rw [e28n], by rw [e28n]; exact hne, by rw [e27, e28n, Nat.sub_self]; simp,
-      e32.trans e27.symm, ?_⟩⟩
+      e32.trans e27.symm, ?_⟩, lt_μHead (hlow 20 (by omega)) (inner_lt _ (by decide))⟩
   · intro r3 hr3 b n hb
     have hlt := regions_lt (B := B.toCut) hb
     have hl4 : B.rs.length = 4 := by rw [hBrs]; rfl
@@ -470,19 +526,19 @@ theorem beq_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     simp [this, hxy]
 
 /-- Where the head goes. -/
-def After44 (k S : Nat) (a : RunLayersArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH c250 (AllP 3 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH c261 (AllP 2 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH c275 (AllP 1 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH c117 (LvP 3 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH c173 (LvP 2 S a m0) g st) ∨
-    (∃ g, At2 k m0 224 (Out S a m0) NoH c229 (LvP 1 S a m0) g st)
+def After44 (k S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g0 : Nat → BitVec 64) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st ∧ μHead a g < μHead a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH c250 (AllP 3 S a m0) g st ∧ μAll a g < μHead a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH c261 (AllP 2 S a m0) g st ∧ μAll a g < μHead a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH c275 (AllP 1 S a m0) g st ∧ μAll a g < μHead a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH c117 (LvP 3 S a m0) g st ∧ μLv a g < μHead a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH c173 (LvP 2 S a m0) g st ∧ μLv a g < μHead a g0) ∨
+    (∃ g, At2 k m0 224 (Out S a m0) NoH c229 (LvP 1 S a m0) g st ∧ μLv a g < μHead a g0)
 
 /-- **From the layers' head.** -/
 theorem c44_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st) :
-    Eventually (step1 Host.exe) (After44 k S a m0) st := by
+    Eventually (step1 Host.exe) (After44 k S a m0 g) st := by
   obtain ⟨-, -, hfL, hLN, -⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, hN, -⟩ := pre_main h
   obtain ⟨-, v20, v9, -, -, v32, v40⟩ := head_vals h hA
