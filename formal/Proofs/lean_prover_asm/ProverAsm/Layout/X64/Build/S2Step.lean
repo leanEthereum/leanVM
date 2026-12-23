@@ -99,7 +99,7 @@ theorem qLenV_committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h5 : 5 < (g 42).toNat) :
     ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (qLenV g).toNat := by
   obtain ⟨h42, h43⟩ := start_shape h hB
-  obtain ⟨hmu, hlen⟩ := h.shape
+  obtain ⟨hmu, hlen, -⟩ := h.shape
   have hm : (g 42).toNat = a.layout.shape.mu := by
     rw [h42, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hmu (by decide))
