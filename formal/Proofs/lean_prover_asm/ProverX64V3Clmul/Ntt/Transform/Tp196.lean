@@ -117,7 +117,7 @@ memory at the entry. -/
 theorem Pre.regs_safe {c : Call} (h : Pre c) {q : BitVec 64} (hq : InRegions c.regs q) :
     ¬ c.σ.own q ∧ ¬ InRegions (c.sc.regions c.T) q ∧ (c.m0.dmem.get? q).isSome := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, hrdx, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -,
-    -, hmap8, -, -, hmapres, hR, hSP, -, -, -, -, -, hSA, -⟩ := h.pre
+    -, hmap8, -, -, hmapres, hR, hSP, -, -, -, -, -, -, hSA, -⟩ := h.pre
   obtain ⟨hall, -⟩ := h.entry_facts
   let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
     tableRegions transformTables ++ trInl c.sc)
@@ -219,7 +219,7 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 theorem Pre.stack_out (hp : Pre c) {a : BitVec 64} (hs : scratchRet c.m0 c.S a)
     (hlo : a.toNat < (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat) : c.Out a := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, hrdx, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, hR, -, -, -, -, -, -, hSA, -⟩ := hp.pre
+    -, -, -, -, -, hR, -, -, -, -, -, -, -, hSA, -⟩ := hp.pre
   have hS0 := hRt.1.1
   have hnwS : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
