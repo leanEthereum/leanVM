@@ -49,11 +49,14 @@ def TabsAt (d : DataMem) (fr : BitVec 64) (ts : List (Nat × Nat)) (t : List Tab
 columns `named` returns (the names `cn`), the offset `fo` of the `Flushes` under construction, the columns `cl`
 `cols` returns (`GP`). What it holds: the columns (`named`), the `Flushes` so far, the forms on the frame, the
 `Vec<Form>`s on the frame (offset, forms), and the frame offsets `hz` whose form or vector's forms have height `0`
-(the height word `concat` and `add` read). The defaults are G's (`flushes_jump`). -/
+(the height word `concat` and `add` read). When `cpo` is `some p`, the columns' header is split: their capacity at
+`co`, their pointer at `p`, their length kept elsewhere (`ColumnsSplitAt`; phase B's KECCAK columns). The defaults
+are G's (`flushes_jump`). -/
 structure GRecs where
   ts : List (Nat × Nat) := tsG
   co : Nat := 872
   cn : List String := jumpColumnsRs
+  cpo : Option Nat := none
   fo : Nat := 280
   cl : List Nat := colsG
   named : Bool := false
@@ -86,10 +89,29 @@ def VecsAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
     ∀ i (h : i < r.vs.length) (h' : i < s.vecs.length), FormsAt d (off fr r.vs[i].1) r.vs[i].2 s.vecs[i] ∧
       (r.vs[i].1 ∈ r.hz → HeightsAt d s.vecs[i].buf.ptr r.vs[i].2.length 0)
 
+/-- A `Vec<String>` holding the names `cs` whose capacity is at `ac` and pointer at `ap`, its length `cs.length`
+kept elsewhere (a register); the buffer `b`, each name in its buffer `names[i]`. -/
+def ColumnsSplitAt (d : DataMem) (ac ap : BitVec 64) (cs : List String) (b : Buf) (names : List Buf) : Prop :=
+  (UsizeAt d ac b.cap ∧ UsizeAt d ap b.ptr.toNat ∧ cs.length ≤ b.cap ∧ b.cap < 2 ^ 63 ∧ b.ptr ≠ 0 ∧
+    b.ptr.toNat % 8 = 0) ∧ names.length = cs.length ∧
+    ∀ i (h : i < cs.length) (h' : i < names.length), StringAt d (off b.ptr (24 * i)) names[i] cs[i]
+
+/-- The columns of `r` on the frame at `fr`: a `Vec<String>` at `co`, or split (`cpo`). -/
+def GRecs.ColsAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
+  match r.cpo with
+  | none => ColumnsAt d (off fr r.co) r.cn s.cols s.names
+  | some p => ColumnsSplitAt d (off fr r.co) (off fr p) r.cn s.cols s.names
+
+/-- The frame bytes of the columns' header (offset, bytes). -/
+def GRecs.colRecs (r : GRecs) : List (Nat × Nat) :=
+  match r.cpo with
+  | none => [(r.co, 24)]
+  | some p => [(r.co, 8), (p, 8)]
+
 /-- The records on the frame at `fr`: the `Table`s and the `Vec<Form>`s, the columns, the `Flushes`, the forms, those
 at an offset of `hz` of height `0`. -/
 def GAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
-  (TabsAt d fr r.ts s.t ∧ VecsAt r d fr s) ∧ (r.named = true → ColumnsAt d (off fr r.co) r.cn s.cols s.names) ∧
+  (TabsAt d fr r.ts s.t ∧ VecsAt r d fr s) ∧ (r.named = true → r.ColsAt d fr s) ∧
     (∀ f, r.fl = some f → FlushesAt d (off fr r.fo) f s.fl ∧ FlCap s.fl) ∧ s.forms.length = r.fs.length ∧
     ∀ i (h : i < r.fs.length) (h' : i < s.forms.length), FormAt d (off fr r.fs[i].1) r.fs[i].2 s.forms[i] ∧
       (r.fs[i].1 ∈ r.hz → HeightsAt d (off fr r.fs[i].1) 1 0)
@@ -97,7 +119,7 @@ def GAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
 /-- The frame's records `r` has (offset, bytes): the `Table`s, the columns, the `Flushes`, the forms, the
 `Vec<Form>`s. -/
 def GRecs.recs (r : GRecs) : List (Nat × Nat) :=
-  r.ts.map (fun q => (q.1, 104)) ++ (if r.named then [(r.co, 24)] else []) ++
+  r.ts.map (fun q => (q.1, 104)) ++ (if r.named then r.colRecs else []) ++
     (if r.fl.isSome then [(r.fo, 48)] else []) ++ r.fs.map (fun f => (f.1, 24)) ++ r.vs.map fun v => (v.1, 24)
 
 /-! ## The facts -/
@@ -191,6 +213,22 @@ theorem HeightsAt.of_ones {d : DataMem} {a : BitVec 64} {n H : Nat} (h : ∀ i <
   obtain ⟨x, hu, hx⟩ := h i hi 0 (by decide)
   exact ⟨x, by simpa [off, BitVec.add_assoc, ← BitVec.ofNat_add] using hu, hx⟩
 
+/-- **Split columns carried**: their two header words moved, the buffer's and the names' blocks unchanged. -/
+theorem ColumnsSplitAt.move {d d' : DataMem} {ac ap ac' ap' : BitVec 64} {cs : List String} {b : Buf}
+    {names : List Buf} (h : ColumnsSplitAt d ac ap cs b names) (hc : Same d d' ac ac' 8) (hp : Same d d' ap ap' 8)
+    (hb : Agree d d' (b.block 24 ++ names.flatMap (·.block 1))) : ColumnsSplitAt d' ac' ap' cs b names := by
+  obtain ⟨⟨h0, h8, hr⟩, hnl, hn⟩ := h
+  exact ⟨⟨UsizeAt.move h0 hc, UsizeAt.move h8 hp, hr⟩, hnl, fun i hi hi' => (hn i hi hi').move
+    (Same.of_agree (hb.mono fun r hr => List.mem_append_left _ hr) fun _ hj => Buf.inElem hr.1 hi hj)
+    (hb.mono fun r hr => List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hr⟩))⟩
+
+/-- **A `Vec<String>` split**: its capacity and pointer copied to `ac` and `ap`, its blocks unchanged. -/
+theorem ColumnsAt.split {d d' : DataMem} {a ac ap : BitVec 64} {cs : List String} {b : Buf} {names : List Buf}
+    (h : ColumnsAt d a cs b names) (hc : Same d d' a ac 8) (hp : Same d d' (off a 8) ap 8)
+    (hb : Agree d d' (b.block 24 ++ names.flatMap (·.block 1))) : ColumnsSplitAt d' ac ap cs b names := by
+  obtain ⟨⟨h0, h8, -, hr⟩, hnl, hn⟩ := h
+  exact ColumnsSplitAt.move ⟨⟨h0, h8, hr⟩, hnl, hn⟩ hc hp hb
+
 theorem TabsAt.move {d d' : DataMem} {fr : BitVec 64} {ts : List (Nat × Nat)} {t : List TableShape}
     (h : TabsAt d fr ts t) (hb : Agree d d' (tabsBlocks t)) (hr : ∀ q ∈ ts, Same d d' (off fr q.1) (off fr q.1) 104) :
     TabsAt d' fr ts t :=
@@ -233,8 +271,20 @@ theorem GAt.move {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h :
     exact ⟨(hvs i h h').1.move (hr (r.vs[i].1, 24) (by
       simp only [GRecs.recs, List.mem_append, List.mem_map]
       exact .inr ⟨r.vs[i], List.getElem_mem h, rfl⟩)) hg, fun hz => HeightsAt.move_forms (hvs i h h').1 hg ((hvs i h h').2 hz)⟩
-  · exact (hc hn).move (hr (r.co, 24) (by simp [GRecs.recs, hn])) (hm fun x hx => by
-      simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto)
+  · have hcb : Agree d d' (s.cols.block 24 ++ s.names.flatMap (·.block 1)) := hm fun x hx => by
+      simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto
+    have hcr : ∀ q ∈ r.colRecs, Same d d' (off fr q.1) (off fr q.1) q.2 := fun q hq =>
+      hr q (by simp only [GRecs.recs, hn, ite_true, List.mem_append]; exact .inl (.inl (.inl (.inr hq))))
+    have hc' := hc hn
+    unfold GRecs.ColsAt at hc' ⊢
+    unfold GRecs.colRecs at hcr
+    split at hc'
+    · rename_i hcp
+      simp only [hcp, List.mem_singleton, forall_eq] at hcr
+      exact hc'.move hcr hcb
+    · rename_i p hcp
+      simp only [hcp, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hcr
+      exact hc'.move hcr.1 hcr.2 hcb
   · have hs : r.fl.isSome = true := by rw [hfl]; rfl
     exact ⟨(hf f hfl).1.move (hr (r.fo, 48) (by simp [GRecs.recs, hs])) (hm fun x hx => by
       simp only [GShape.blocks, hs, ite_true, List.mem_append]; tauto), (hf f hfl).2⟩
