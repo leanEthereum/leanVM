@@ -25,7 +25,7 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs Lean
 unstated, RSP the frame's `8`, RBP, R12, R13 and the frame's bytes from `8` kept, the kept bytes the
 start's, memory changed only in `Wr`, the direction flag clear. -/
 structure Exit [Kraken.Labels] (x : Ctx) (m : MachineData) : Prop where
-  acc : ∃ G σ, Acc x.rt x.Stk x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ m.dmem (x.E x.c.stop)
+  acc : ∃ G σ, Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ m.dmem (x.E x.c.stop)
   rsp : reg m .rsp = x.F + 8#64
   saved : x.Saved3 m
   frame : x.FrameAt m.dmem
@@ -206,16 +206,24 @@ theorem slot_stk {p : BitVec 64} (hp : InRange x.F 8 p) : x.Stk p := by
 
 omit [Host] h in
 /-- **A byte the loop may not change** (off `Wr`) is `Safe` and off `Stk`. -/
-theorem safe_of_not_wr {p : BitVec 64} (hp : ¬ x.Wr p) : Safe x.σ0 x.m0 x.J x.H p ∧ ¬ x.Stk p := by
+theorem safe_of_not_wr {p : BitVec 64} (hp : ¬ x.Wr p) : Safe x.σ0 x.T x.lines x.m0 x.J x.H p ∧ ¬ x.Stk p := by
   refine ⟨⟨fun h1 ↦ hp (.inr (.inl h1)), fun h1 ↦ hp (.inr (.inr (.inr (.inl h1)))), ?_,
-    fun b hb hin ↦ hp (.inr (.inr (.inl ⟨b, hb, hin⟩)))⟩, fun h1 ↦ hp (.inl h1)⟩
+    fun b hb hin ↦ hp (.inr (.inr (.inl ⟨b, hb, hin⟩))),
+    fun i hi hin ↦ hp (.inr (.inr (.inr (.inr (.inr ⟨i, hi, hin⟩)))))⟩, fun h1 ↦ hp (.inl h1)⟩
   cases hg : x.m0.dmem.get? p
-  · exact absurd (by rw [hg]; rfl) fun h1 ↦ hp (.inr (.inr (.inr (.inr h1))))
+  · exact absurd (by rw [hg]; rfl) fun h1 ↦ hp (.inr (.inr (.inr (.inr (.inl h1)))))
   · rfl
 
 /-- The sink's bytes are not the runtime's and are data memory, at the claim's start. -/
 theorem j_ok {p : BitVec 64} (hp : x.J p) : ¬ x.σ0.own p ∧ (x.m0.dmem.get? p).isSome :=
   ⟨(h.offRt p (.inr hp)).1, h.seq.mapped _ p h.inv.2.2.2.2.2.2.1 hp⟩
+
+/-- The sink's bytes are none of the memory the runtime could change at the claim's start. -/
+theorem j_rtMem {p : BitVec 64} (hp : x.J p) : ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := by
+  rintro (h1 | h1 | ⟨i, hi, h1⟩)
+  · exact (h.j_ok hp).1 h1
+  · exact some_none (h.j_ok hp).2 h1
+  · exact (h.offRt p (.inr hp)).2.2 i hi (.inr h1)
 
 /-- Block `t`'s rows' bytes are the window's. -/
 theorem row_rs {t : Nat} (ht : t < x.held / 2 ^ x.lr) {i : Nat} (hi : i < 8 * (2 ^ x.lr * x.numNtts)) :
@@ -250,7 +258,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
     (ec : reg mc x.L.cR = BitVec.ofNat 64 (t + x.L.inc.toNat)) (ee : reg mc x.L.eR = x.e)
     (hsame : SameOutside d.dmem mc.dmem (InRange x.F 8))
     (keepc : ∀ p, x.Keep p → mc.dmem.get? p = x.m0.dmem.get? p)
-    (acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.m0 x.j x.J x.H G' σ mc.dmem (x.E t))
+    (acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G' σ mc.dmem (x.E t))
     {st2 : MachineState} (hpost : SinkPost x.rt x.H σ σ' mc.dmem st2.data.dmem)
     (hpre : x.j.Pre (x.first t) (x.rows (x.E t) t) mc.dmem)
     (hrel : SinkRel x.j (RtFrame x.Ss σ σ' 0 noLines noLines mc) st2.data.dmem
@@ -261,11 +269,11 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + x.L.ret)) :
     Eventually (step1 Host.exe) (Out x k t) st2 := by
   have hFn := h.frNw; have h8 := h.fsz8
-  have hJ : ∀ p, x.J p → ¬ x.σ0.own p ∧ (x.m0.dmem.get? p).isSome := fun p hp' ↦ h.j_ok hp'
+  have hJ : ∀ p, x.J p → ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p hp' ↦ h.j_rtMem hp'
   have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
     (fun p hp' ↦ ⟨h.sink_scratch ersp hp', h.stkSafe _ (h.sink_scratch ersp hp')⟩) hJ
   rw [show x.j.eff (x.first t) (x.rows (x.E t) t) (x.E t) = x.E (t + 1) from (E_succ hd.lo).symm] at acc2
-  have hsafe2 : ∀ p, Safe x.σ0 x.m0 x.J x.H p → ¬ scratch mc x.Ss p →
+  have hsafe2 : ∀ p, Safe x.σ0 x.T x.lines x.m0 x.J x.H p → ¬ scratch mc x.Ss p →
       st2.data.dmem.get? p = mc.dmem.get? p := fun p hs hns ↦ safe_call acc hpost hfr hs hns
   have keep2 : ∀ p, x.Keep p → st2.data.dmem.get? p = x.m0.dmem.get? p := fun p hp' ↦
     (hsafe2 p (h.keep_safe hp') fun hsc ↦ h.keep_not_stk hp' (h.sink_scratch ersp hsc)).trans (keepc p hp')
@@ -470,7 +478,7 @@ theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : Bit
   obtain ⟨hinv, hdone, hfits, hpre⟩ := h.seq.transfer _ mc.dmem (x.E t)
     (fun p hp' ↦ ⟨acc.offJ p hp', fun ⟨b, hb, hin⟩ ↦ acc.offH p hp' b hb hin⟩) acc.rel
   obtain ⟨hd0, hf0, hp0⟩ := hR.2 t (Nat.le_refl _) hd.hi
-  have hJ : ∀ p, x.J p → ¬ x.σ0.own p ∧ (x.m0.dmem.get? p).isSome := fun p hp' ↦ h.j_ok hp'
+  have hJ : ∀ p, x.J p → ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p hp' ↦ h.j_rtMem hp'
   have hstk : ∀ p, scratchRet mc x.Ss p → x.Stk p := fun p hp' ↦ h.sink_stk ersp hp'
   have hrow : ∀ i < 8 * (x.rows (x.E t) t).length, InRegions x.rs (reg mc .rdx + BitVec.ofNat 64 i) :=
     fun i hi ↦ by rw [erdx]; exact h.row_rs hcount (by rw [hxl] at hi; exact hi)

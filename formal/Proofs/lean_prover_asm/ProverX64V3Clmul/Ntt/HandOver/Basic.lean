@@ -161,7 +161,8 @@ def Keep (p : BitVec 64) : Prop :=
 /-- The bytes the loop may change from its start: `Stk`, the sink's bytes and its heap's blocks at
 the start, and the memory the runtime may change then. -/
 def Wr (p : BitVec 64) : Prop :=
-  x.Stk p ∨ x.J p ∨ HeapAt x.H x.m0.dmem p ∨ x.σ0.own p ∨ (x.m0.dmem.get? p).isNone
+  x.Stk p ∨ x.J p ∨ HeapAt x.H x.m0.dmem p ∨ x.σ0.own p ∨ (x.m0.dmem.get? p).isNone ∨
+    ∃ i < x.T, InRange (lineBlock (x.lines i)).1 (lineBlock (x.lines i)).2 p
 
 end Ctx
 
@@ -195,9 +196,9 @@ structure Ctx.Ok [Host] (x : Ctx) : Prop where
   frNw : x.F.toNat + x.L.fsz ≤ 2 ^ 64
   f16 : x.F.toNat % 16 = 8
   ssF : x.Ss ≤ x.F.toNat
-  frSafe : ∀ i < x.L.fsz, Safe x.σ0 x.m0 x.J x.H (x.F + BitVec.ofNat 64 i)
+  frSafe : ∀ i < x.L.fsz, Safe x.σ0 x.T x.lines x.m0 x.J x.H (x.F + BitVec.ofNat 64 i)
   frRs : ∀ i < x.L.fsz, ¬ InRegions x.rs.tail (x.F + BitVec.ofNat 64 i)
-  stkSafe : ∀ p, x.Stk p → Safe x.σ0 x.m0 x.J x.H p
+  stkSafe : ∀ p, x.Stk p → Safe x.σ0 x.T x.lines x.m0 x.J x.H p
   stkGot : ∀ p, x.Stk p → GotApart p 1
   stkRs : ∀ p, x.Stk p → ¬ InRegions x.rs p
   stkCell : ∀ p, x.Stk p → ∀ i < x.T, ¬ InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p
@@ -271,22 +272,26 @@ theorem rs_mapped {d : DataMem} (hi : x.Inv d) {p : BitVec 64} (hp : InRegions x
   · exact hwin i hi'
 
 /-- **The job's regions are `Safe`.** -/
-theorem rs_safe {p : BitVec 64} (hp : InRegions x.rs p) : Safe x.σ0 x.m0 x.J x.H p := by
-  refine ⟨h.rsJ p hp, (h.offRt p (.inl hp)).1, rs_mapped h.inv hp, fun b hb hin ↦ ?_⟩
+theorem rs_safe {p : BitVec 64} (hp : InRegions x.rs p) : Safe x.σ0 x.T x.lines x.m0 x.J x.H p := by
+  refine ⟨h.rsJ p hp, (h.offRt p (.inl hp)).1, rs_mapped h.inv hp, fun b hb hin ↦ ?_,
+    fun i hi hin ↦ (h.offRt p (.inl hp)).2.2 i hi (.inr hin)⟩
   obtain ⟨e, hi⟩ := inRange_base hin
   exact h.inv.2.2.2.2.2.2.2 b hb _ hi (by rw [e]; exact hp)
 
 /-- **The workers' `SCRATCH` cells are `Safe`.** -/
 theorem cell_safe {i : Nat} (hi : i < x.T) {p : BitVec 64}
-    (hp : InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p) : Safe x.σ0 x.m0 x.J x.H p := by
+    (hp : InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p) : Safe x.σ0 x.T x.lines x.m0 x.J x.H p := by
   refine ⟨fun hj ↦ (h.offRt p (.inr hj)).2.2 i hi (.inl hp), ((h.tls i hi).2.2.2 p hp).1, ?_,
-    fun b hb hin ↦ ((h.heap b hb).2 p hin).2.2 i hi (.inl hp)⟩
-  obtain ⟨e, hi'⟩ := inRange_base hp
-  rw [← e]
-  exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hi'
+    fun b hb hin ↦ ((h.heap b hb).2 p hin).2.2 i hi (.inl hp), fun j hj hin ↦ ?_⟩
+  · obtain ⟨e, hi'⟩ := inRange_base hp
+    rw [← e]
+    exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hi'
+  · by_cases hij : i = j
+    · subst hij; exact ((h.tls i hi).2.2.2 p hp).2 hin
+    · exact (h.tls i hi).2.2.1 j hj hij p (.inl hp) (.inr hin)
 
 /-- **The kept bytes are `Safe`.** -/
-theorem keep_safe {p : BitVec 64} (hp : x.Keep p) : Safe x.σ0 x.m0 x.J x.H p := by
+theorem keep_safe {p : BitVec 64} (hp : x.Keep p) : Safe x.σ0 x.T x.lines x.m0 x.J x.H p := by
   rcases hp with hp | ⟨i, hi, hp⟩
   · exact h.rs_safe hp
   · exact h.cell_safe hi hp
@@ -299,13 +304,14 @@ theorem keep_not_stk {p : BitVec 64} (hp : x.Keep p) : ¬ x.Stk p := fun hs ↦ 
 
 omit [Host] h in
 /-- **A `Safe` byte off `Stk` is none the loop may change** (`Wr`). -/
-theorem not_wr {p : BitVec 64} (hs : Safe x.σ0 x.m0 x.J x.H p) (hn : ¬ x.Stk p) : ¬ x.Wr p := by
-  rintro (h1 | h1 | ⟨b, hb, hin⟩ | h1 | h1)
+theorem not_wr {p : BitVec 64} (hs : Safe x.σ0 x.T x.lines x.m0 x.J x.H p) (hn : ¬ x.Stk p) : ¬ x.Wr p := by
+  rintro (h1 | h1 | ⟨b, hb, hin⟩ | h1 | h1 | ⟨i, hi, h1⟩)
   · exact hn h1
   · exact hs.1 h1
-  · exact hs.2.2.2 b hb hin
+  · exact hs.2.2.2.1 b hb hin
   · exact hs.2.1 h1
   · exact some_none hs.2.2.1 h1
+  · exact hs.2.2.2.2 i hi h1
 
 end Ctx.Ok
 

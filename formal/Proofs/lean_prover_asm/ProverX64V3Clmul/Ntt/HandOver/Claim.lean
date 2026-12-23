@@ -127,8 +127,9 @@ theorem scratch_iff {p : BitVec 64} :
   omega
 
 /-- **The claim's stack and return address are `Safe`.** -/
-theorem stack_safe {p : BitVec 64} (hp : scratchRet x.m0 x.S p) : Safe x.σ0 x.m0 x.J x.H p := by
-  refine ⟨fun hj ↦ h.stackJ p hp (.inr hj), (h.offRt p (.inr hp)).1, ?_, fun b hb hin ↦ h.heap.2 b hb p hin hp⟩
+theorem stack_safe {p : BitVec 64} (hp : scratchRet x.m0 x.S p) : Safe x.σ0 x.T x.lines x.m0 x.J x.H p := by
+  refine ⟨fun hj ↦ h.stackJ p hp (.inr hj), (h.offRt p (.inr hp)).1, ?_, fun b hb hin ↦ h.heap.2 b hb p hin hp,
+    fun i hi hin ↦ (h.offRt p (.inr hp)).2.2 i hi (.inr hin)⟩
   obtain ⟨e, hi⟩ := inRange_base hp
   rw [← e]
   exact h.stackOk.2.2 _ hi

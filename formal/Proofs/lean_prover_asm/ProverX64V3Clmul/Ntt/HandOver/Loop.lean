@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.HandOver.Call
+public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import Elf.X64.Sym.Cfg.Div
 
 /-!
@@ -232,7 +233,7 @@ effects up to `Same` but for `Stk` and the memory the runtime could change outsi
 handed out and still live; the runtime stepped (`RtStep`, the workers' scratches kept); the job's
 heap in place (`JobHeap`); its blocks the start's or new (`HeapOld`'s shape). -/
 theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm : MachineData}
-    (acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ mm.dmem (x.E x.c.stop))
+    (acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ mm.dmem (x.E x.c.stop))
     (hkeep : ∀ p, x.Keep p → mm.dmem.get? p = x.m0.dmem.get? p) :
     (∃ d, x.j.Same d (x.E x.c.stop) ∧ SameOutside d mm.dmem (fun p ↦ x.Stk p ∨
       (RtMem x.σ0 x.T x.lines x.m0.dmem p ∧ ¬ NewLive x.σ0 σ x.T x.lines x.lines p))) ∧
@@ -243,35 +244,30 @@ theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm 
   have hk : Kept x.m0.dmem mm.dmem := acc.kept
   have hso : SameOutside x.m0.dmem mm.dmem (fun p ↦ ¬ x.Keep p) := fun p hp' ↦ hkeep p (not_not.mp hp')
   refine ⟨⟨d, hd, fun p hp' ↦ ho p fun hg ↦ hp' (acc.sub p hg)⟩,
-    ⟨acc.rtAt, fun i hi ↦ ⟨?_, fun hpos ↦ acc.keeps _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
+    ⟨acc.rtAt, fun i hi ↦ ⟨?_, fun hpos ↦ acc.linesLive i hi hpos, (h.tls i hi).2.2.1,
       fun p hp' ↦ ⟨acc.safe_not_own (h.cell_safe hi hp'), ((h.tls i hi).2.2.2 p hp').2⟩⟩,
-      fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), fun b hb _ ↦ acc.keeps b hb,
-      fun p hp' ↦ (acc.own p hp').imp_right .inl,
-      fun b hb hn p hin ↦ (acc.newMem b hb hn p hin).imp_right .inl⟩,
+      fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), acc.keeps, acc.own, acc.newMem⟩,
     fun b hb ↦ ⟨acc.heapLive b hb, fun p hin ↦ ⟨(live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).1,
-      gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩, acc.heapOld⟩
+      gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩,
+    fun b hb ↦ (acc.heapOld b hb).elim .inl fun h' ↦ h'.elim .inr fun ⟨i, hi, he, hne⟩ ↦ absurd he (hne i hi)⟩
   · exact ScratchAt.of_sameOutside (h.tls i hi).1 hk hso fun j hj _ hn ↦
       hn (.inr ⟨i, hi, inRange_add' hj⟩)
-  · rcases acc.heapOld b hb with hbm | hbs
+  · rcases acc.heapOld b hb with hbm | hbs | ⟨j, hj, he, hne⟩
     · exact ((h.heap b hbm).2 p hin).2.2 i hi hsc
-    · have hnot : x.σ0.own p ∨ (x.m0.dmem.get? p).isNone := acc.newMem b (acc.heapLive b hb) hbs p hin
-      rcases hsc with hc | hl'
-      · have hown := ((h.tls i hi).2.2.2 p hc).1
-        obtain ⟨e, hj⟩ := inRange_base hc
-        have hmap : (x.m0.dmem.get? p).isSome := by
-          rw [← e]; exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hj
-        rcases hnot with h1 | h1
-        · exact hown h1
-        · exact some_none hmap h1
+    · rcases hsc with hc | hl'
+      · exact acc.safe_not_heap (h.cell_safe hi hc) b hb hin
       · have hpos : 0 < (x.lines i).2 := by
           rcases Nat.eq_zero_or_pos (x.lines i).2 with h0 | h0
           · exfalso; unfold InRange lineBlock at hl'; simp [h0] at hl'
           · exact h0
-        have hlive := (h.tls i hi).2.1 hpos
-        obtain ⟨hno, hmap⟩ := live_not_rtMem h.rtAt hlive hl'
-        rcases hnot with h1 | h1
-        · exact hno h1
-        · exact some_none hmap h1
+        have hli := acc.linesLive i hi hpos
+        have hl0 := (h.tls i hi).2.1 hpos
+        have hla := acc.rtAt.2.1
+        have hbl := acc.heapLive b hb
+        have hne : b ≠ lineBlock (x.lines i) := fun he ↦ hbs (he ▸ hl0)
+        exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hla.2.2 _ hbl).2.1 (hla.2.2 _ hli).2.1
+          (ProverX64V3Clmul.KeccakGkr.apart_of_pairwise hla.2.1 hbl hli hne) hin hl'
+    · exact absurd he (hne j hj)
 
 end
 

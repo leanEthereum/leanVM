@@ -44,7 +44,7 @@ end CCtx
 callee-saved registers and the mapped memory kept, the direction flag clear, the kept bytes the
 entry's. -/
 structure Final [Kraken.Labels] (x : CCtx) (m : MachineData) : Prop where
-  acc : ∃ G σ, Acc x.rt (scratch x.m0 x.S) x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ m.dmem (x.y.E x.c.stop)
+  acc : ∃ G σ, Acc x.rt (scratch x.m0 x.S) x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ m.dmem (x.y.E x.c.stop)
   saved : Saved x.m0 m
   df : m.df = false
   keep : ∀ p, x.y.Keep p → m.dmem.get? p = x.m0.dmem.get? p
@@ -199,7 +199,7 @@ theorem entry_step (h : x.Ok) (hp : Placed code k) :
         omega)
     have hk1 : Kept x.m0.dmem st1.data.dmem := hm1.kept_ro hwf
     obtain ⟨acc, -⟩ := acc_stack (Stk := scratch x.m0 x.S) (T := x.T) (lines := x.lines) (J := x.J)
-      (acc_start h.seq.refl h.rtAt hl.heapLive) h.heapReads hl.stkSafe hl.stkGot hsame hk1
+      (acc_start h.seq.refl h.rtAt hl.heapLive fun i hi hpos ↦ (hl.tls i hi).2.1 hpos) h.heapReads hl.stkSafe hl.stkGot hsame hk1
     have hE : (x.loopCtx st1.data.dmem).E x.c.start = x.m0.dmem := by simp [Ctx.E, CCtx.loopCtx]
     have hreg : ∀ r, wEntry.S1.reg r = some (.reg r) → reg st1.data r = reg x.m0 r := fun r hr ↦ hm1.regs _ _ hr
     have hw : ∀ o (r : Reg64), o + 8 ≤ 40 → firstOverlap 0 o 8 wEntry.S1.mem = some ⟨0, o, 8, .reg r⟩ →

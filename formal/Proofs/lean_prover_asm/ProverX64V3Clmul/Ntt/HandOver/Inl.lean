@@ -203,17 +203,13 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
   have hlow : ∀ q, InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q → hoK.Stk c q := fun q hq ↦
     hq.elim (fun h ↦ hf.frame_stk (low_frame hf h)) fun h ↦ (hf.out_stack h).1
   -- The call's stack and the shared bytes are `Safe` at `m1`.
-  have hsafe : ∀ q, hoK.Stk c q ∨ c.X.Shared lines sh.data.dmem q → Safe σc m1 a.J a.H q := by
+  have hsafe : ∀ q, hoK.Stk c q → Safe σc c.X.T lines m1 a.J a.H q := by
     intro q hq
-    have hb : ¬ Bf q := fun hb ↦ (hbf q hb).elim (fun h1 h2 ↦ hq.elim h1 h2)
-    refine ⟨fun hJ ↦ hb (hj.bf q (.inl hJ)), ?_, ?_, fun b hb' hin ↦ hb (hj.bf q (.inr (.inl ⟨b, ?_, hin⟩)))⟩
-    · rcases hq with h | h
-      · exact hI.stkOwn q h
-      · exact (hI.own q h).1
-    · rcases hq with h | h
-      · exact hk1 q (hI.stkMapped q h)
-      · exact hk1 q (hI.mapped q h)
-    · rw [hH]; exact hb'
+    have hb : ¬ Bf q := fun hb ↦ (hbf q hb).1 hq
+    refine ⟨fun hJ ↦ hb (hj.bf q (.inl hJ)), hI.stkOwn q hq, hk1 q (hI.stkMapped q hq),
+      fun b hb' hin ↦ hb (hj.bf q (.inr (.inl ⟨b, ?_, hin⟩))),
+      fun i hi hin ↦ hI.stackX q hq (.inl (.inr (.inr ⟨i, hi, hin⟩)))⟩
+    rw [hH]; exact hb'
   have hframe : ∀ {i : Nat}, i < 632 → c.base + 8#64 + BitVec.ofNat 64 i = c.base + BitVec.ofNat 64 (8 + i) :=
     fun _ ↦ add_add_ofNat _ 8 _
   exact {
@@ -233,7 +229,7 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
     stop_le := le_of_eq hj.tasks
     inv := HoArgs.Inv.of_agree hseq hj.heapReads hj.inv hag
     ready := HoArgs.Ready.of_agree hseq hj.heapReads hj.dvdHeld (le_of_eq hj.tasks) hj.ready hag
-    rtAt := RtAt.frame hI.rt hk1 hs1 (fun p hp ↦ (hsafe p (dispW_stk hI hp)).2.1)
+    rtAt := RtAt.frame hI.rt hk1 hs1 (fun p hp ↦ (dispW_stk hI hp).elim (fun h ↦ (hsafe p h).2.1) fun h ↦ (hI.own p h).1)
       fun p hp ↦ got_of_stk hI (dispW_stk hI hp)
     tls := fun i hi ↦ ⟨(hI.tls i hi).1.of_sameOutside hk1 hs1 fun u hu _ ↦ hj.cells i hi _ (inRange_add' hu),
       (hI.tls i hi).2.1, (hI.tls i hi).2.2.1, (hI.tls i hi).2.2.2⟩
@@ -259,16 +255,16 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
     ssF := show a.Ss ≤ (c.base + 8#64).toNat by omega
     frSafe := fun i hi ↦ by
       have hi : i < 632 := hi
-      show Safe σc m1 a.J a.H (c.base + 8#64 + BitVec.ofNat 64 i)
+      show Safe σc c.X.T lines m1 a.J a.H (c.base + 8#64 + BitVec.ofNat 64 i)
       rw [hframe hi]
-      exact hsafe _ (.inl (hf.frame_stack (show 8 + i < hoK.fsz by rw [hfsz]; omega)))
+      exact hsafe _ (hf.frame_stack (show 8 + i < hoK.fsz by rw [hfsz]; omega))
     frRs := fun i hi hr ↦ by
       have hi : i < 632 := hi
       have hst : hoK.Stk c (c.base + 8#64 + BitVec.ofNat 64 i) := by
         rw [hframe hi]
         exact hf.frame_stack (show 8 + i < hoK.fsz by rw [hfsz]; omega)
       exact (hbf _ (hj.bf _ (.inr (.inr hr)))).1 hst
-    stkSafe := fun p hp ↦ hsafe p (.inl (hlow p hp))
+    stkSafe := fun p hp ↦ hsafe p (hlow p hp)
     stkGot := fun p hp ↦ got_of_stk hI (.inl (hlow p hp))
     stkRs := fun p hp hr ↦ rs_not_dispW hI hj hbf hr (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inr h))))
     stkCell := fun p hp i hi hin ↦ hj.cells i hi p hin
@@ -421,7 +417,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
     have hd : Head x (fun _ ↦ False) σc 0 s1.data := by
       refine ⟨Nat.le_refl _, Nat.pos_of_ne_zero hn0, (hm1.regs _ _ hr151).trans rfl, ?_, ?_, ?_,
         fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl,
-        acc_start hseq.refl hok.rtAt hok.heapLive, hm1.df.trans hi.df⟩
+        acc_start hseq.refl hok.rtAt hok.heapLive fun i hi hpos ↦ (hok.tls i hi).2.1 hpos, hm1.df.trans hi.df⟩
       · exact (hm1.regs _ _ hr141).trans hr14
       · refine (hm1.regs _ _ hrbx1).trans ?_
         have hu : UsizeAt s1.data.dmem x.env x.e.toNat := hok.inv.1.1
@@ -481,10 +477,11 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       · exact hnd (.inr (.inr (.inr (.inl hx))))
       · exact hnd (.inr (.inr (.inr (.inr hx))))
     -- The loop keeps the shared bytes.
-    have hshared : ∀ q, c.X.Shared lines sh.data.dmem q → s2.data.dmem.get? q = s1.data.dmem.get? q :=
-      fun q hq ↦ hwr2 q fun hw ↦ by
+    have hshared : ∀ q, c.X.Fixed sh.data.dmem q → s2.data.dmem.get? q = s1.data.dmem.get? q :=
+      fun q hqf ↦ hwr2 q fun hw ↦ by
+        have hq := DispPool.shared_of_fixed (lines := lines) hqf
         have hb : ¬ Bf q := fun hb ↦ (hK.bf q hb).2 hq
-        rcases hw with h | h | h | h | h
+        rcases hw with h | h | h | h | h | ⟨i, hi', h⟩
         · exact hS0 q (h.elim (fun h ↦ hf.frame_stk (low_frame hf h)) fun h ↦ (hf.out_stack h).1) hq
         · exact hb (hj.bf q (.inl h))
         · obtain ⟨b, hb', hin⟩ := h
@@ -492,6 +489,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
           rw [hH1]; exact hb'
         · exact (hI.own q hq).1 h
         · exact not_isNone_of_isSome (hk1 q (hI.mapped q hq)) h
+        · exact hI.linesApart i hi' q h hqf
     refine Eventually.bind (clear_step hp hh hitR hwC clr_ok hpc2 hrsp2' hkd2
       (fun h ↦ itW_of hh h hsl2' hff2) hregs2 hsl2' hff2) fun s3 h3 ↦ .done _ (.inr ⟨σ', lines, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
@@ -507,9 +505,9 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
         have PP := hI.pool hT
         rcases hq with hq | hq
-        · rw [e6 q fun e ↦ PP.itApart (e ▸ hq), hshared q (.inl (.inl ⟨hT, hq⟩)), hd1]
+        · rw [e6 q fun e ↦ PP.itApart (e ▸ hq), hshared q (.inl ⟨hT, hq⟩), hd1]
           exact hi.pool q hT hq
-        · rw [e6 q fun e ↦ hI.pub.itStatics (e ▸ hq), hshared q (statics_shared hI hT hq).1, hd1]
+        · rw [e6 q fun e ↦ hI.pub.itStatics (e ▸ hq), hshared q (.inr (.inr (.inl hq))), hd1]
           exact hstat hi.keep hT hq
     have hval : hoVal a n σc lines σ' lines s1.data s2.data := by
       refine ⟨⟨dd, hdd, fun q hq ↦ hso q fun h' ↦ ?_⟩, ?_⟩
@@ -533,14 +531,15 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       hk1 (fun q hq ↦ by rw [hd1]; exact hi.keep.same q hq) (fun q hq hin ↦ by rw [hd1]; exact hi.keep.frame q hq hin)
       hst hk2
       (fun q hq ↦ hwr2 q fun hw ↦ hq (by
-        rcases hw with h | h | h | h | h
+        rcases hw with h | h | h | h | h | h
         · exact .inl ((hscr q).mpr h)
         · exact .inr (.inr (.inl (hj.bf q (.inl h))))
         · obtain ⟨b, hb', hin⟩ := h
           refine .inr (.inr (.inl (hj.bf q (.inr (.inl ⟨b, ?_, hin⟩)))))
           rw [hH1]; exact hb'
         · exact .inr (.inr (.inr (.inl h)))
-        · exact .inr (.inr (.inr (.inr (.inl h))))))
+        · exact .inr (.inr (.inr (.inr (.inl h))))
+        · exact .inr (.inr (.inr (.inr (.inr h))))))
       (fun q hq ↦ (hscr q).mp hq) (fun _ hq ↦ hq.elim) hval e5 (W3 := (· = c.X.it)) e6 (fun q hq ↦ .inl hq)
       (fun q hq _ ↦ e6 q fun e ↦ hq (.inl e))
       (fun s hs ↦ (hsl2 s hs).of_agree fun i hi' ↦ by

@@ -72,7 +72,7 @@ structure Head [Kraken.Labels] (x : Ctx) (G : BitVec 64 → Prop) (σ : RtState)
   frame : x.FrameAt d.dmem
   keep : ∀ p, x.Keep p → d.dmem.get? p = x.m0.dmem.get? p
   wr : SameOutside x.m0.dmem d.dmem x.Wr
-  acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ d.dmem (x.E t)
+  acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ d.dmem (x.E t)
   df : d.df = false
 
 /-! ## Words -/
