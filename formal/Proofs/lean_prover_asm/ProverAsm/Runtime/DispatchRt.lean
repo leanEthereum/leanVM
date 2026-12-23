@@ -248,10 +248,11 @@ theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} 
     fun i hi ↦ ?_, fun q hq b hb ↦ hoff q ((poolMem_congr harr q).mp hq) b (hlive' b hb)⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr (.inr (.inr (.inr (.inr ⟨i, hi,
-      inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlive _ (hl hpos), hdj, fun q hq ho ↦ ?_⟩
+      inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlive _ (hl hpos), hdj,
+    fun q hq ↦ ⟨fun ho ↦ ?_, (hno q hq).2⟩⟩
   rcases hown q ho with h | h
-  · exact hno q hq h
-  · have := hs.2.2.2.2.2.2.2.2 _ hq
+  · exact (hno q hq).1 h
+  · have := hs.2.2.2.2.2.2.2.2.1 _ hq
     rw [eq_add_off] at this
     rw [Option.isNone_iff_eq_none] at h
     rw [h] at this

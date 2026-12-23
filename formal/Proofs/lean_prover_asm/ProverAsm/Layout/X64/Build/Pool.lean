@@ -12,8 +12,9 @@ The fragment's first dispatch (D1) needs the pool ready (`PoolReady`) after S1's
 scratch cells) the fragment's cuts carry as kept since the start (`ReadyKept`); with the start's live blocks still
 live the pool is ready again (`poolReady_at`).
 
-- `PoolReady.transfer`: `PoolReady` across memory that agrees on `PoolReads`, the live blocks kept, each new one
-  of the runtime's memory or unmapped bytes, and the runtime owning nothing new of the old data memory;
+- `PoolReady.transfer`: `PoolReady` across memory that agrees on `PoolReads`, the lines kept live, each new live
+  block of the runtime's memory or unmapped bytes, and the runtime owning nothing new of the old data memory but
+  bytes off the pool and the cells;
 - `ready_off`: a byte of `KeptBytes` (`PoolReads`, the `tls_index`, the tables and constants) that was data
   memory at the start is none of the runtime's, not on the callees' stack and not the frame's;
 - `readyKept_step`: a step whose writes are the runtime's, unmapped, the callees' stack or the frame keeps them;
@@ -101,12 +102,14 @@ section
 variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {d d' : DataMem}
 
-/-- **`PoolReady` across memory that agrees on its bytes**, data memory kept, the live blocks kept, each new one of
-the runtime's memory or of unmapped bytes (so none holds the pool's memory, `PoolOffLive`), and the runtime owning
-nothing new of the old data memory. -/
+/-- **`PoolReady` across memory that agrees on its bytes**, data memory kept, the scratches' lines kept live, each new
+live block of the runtime's memory or of unmapped bytes (so none holds the pool's memory, `PoolOffLive`), and the
+runtime owning nothing new of the old data memory but `X`, none of the pool's memory and of the cells. -/
 theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d')
     (hs : ∀ q, ReadsB pool wp T cell sc d q → (d.get? q).isSome → d'.get? q = d.get? q)
-    (hkl : KeepsLive σ σ') (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone)
+    (hkl : ∀ i < T, lineBlock (sc.lines i) ∈ σ.live → lineBlock (sc.lines i) ∈ σ'.live) {X : BitVec 64 → Prop}
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ X q)
+    (hX : ∀ q, X q → ¬ PoolMem pool wp T d q ∧ ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T pool wp cell sc d' := by
   obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, hT1⟩, hpp, ⟨w0, hcell, hw0⟩, hts, hoff⟩ := h
@@ -164,11 +167,12 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
       exact hmw j hj)
   have hown' : ∀ q, PoolMem pool wp T d q → ¬ σ'.own q := fun q hq ho => by
-    rcases hown q ho with ho | hn
+    rcases hown q ho with ho | hn | hx
     · exact hpp.own q hq ho
     · have := hiso q hq
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
+    · exact (hX q hx).1 hq
   refine ⟨⟨perf, eff, w ht0 fun i hi => ?_, w ht8 (topo 8 8 (by decide)), w ht16 (topo 16 4 (by decide)), hT, hT1⟩,
     hpp.of_pool hpool' harr hown',
     ⟨w0, w hcell fun i hi => .inl (.inr (.inr (.inr (.inl (inR _ hi))))), hw0⟩, fun i hi => ?_,
@@ -177,13 +181,14 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
   · obtain ⟨hsa, hlive, hdisj, hnown⟩ := hts i hi
     refine ⟨hsa.of_sameOutside hk (R := fun q => d'.get? q ≠ d.get? q) (fun q hq => not_not.mp hq)
         fun j hj hm hR => hR (hs _ (.inr ⟨i, hi, inR _ hj⟩) hm),
-      fun h => hkl _ (hlive h), hdisj, fun q hq => ⟨fun ho => ?_, (hnown q hq).2⟩⟩
-    rcases hown q ho with ho | hn
+      fun h => hkl i hi (hlive h), hdisj, fun q hq => ⟨fun ho => ?_, (hnown q hq).2⟩⟩
+    rcases hown q ho with ho | hn | hx
     · exact (hnown q hq).1 ho
     · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
       have := hsa.2.2.2.2.2.2.2.2.1 j hj
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
+    · exact (hX q hx).2 i hi hq
   · have hq := hpm q hq
     by_cases hbo : b ∈ σ.live
     · exact hoff q hq b hbo hin
@@ -292,7 +297,8 @@ theorem poolReady_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (hkl : KeepsLive σs σ) (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q)
     (hnew : ∀ b ∈ σ.live, b ∉ σs.live → ∀ q, InRange b.1 b.2 q → σs.own q ∨ Unm m0 q) :
     PoolReady σ T pool wp cell sc d.dmem :=
-  PoolReady.transfer h.2.2.2.2.1 hk (fun q hq => hK q (.inl hq)) hkl hσ hnew
+  PoolReady.transfer h.2.2.2.2.1 hk (fun q hq => hK q (.inl hq)) (fun _ _ hb => hkl _ hb)
+    (X := fun _ => False) (fun q hq => (hσ q hq).imp_right .inl) (fun _ h => h.elim) hnew
 
 /-- **The runtime along the fragment and what it set up**: `RtK` at `σ`, the start's live blocks live, `KeptBytes`
 kept. -/
