@@ -201,10 +201,11 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
 other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
-`tls_index` at `0x67000` and its `@DTPOFF` `0x100`. -/
+`tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `SCRATCH`'s `tls_index` at `0x68000` (its `@DTPOFF` `0`, the
+scratches' `off`). -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
-    (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
+    (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100), (scratchTlsIndexLabel, 0x68000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -433,7 +434,9 @@ def ents : List Ent := [
   -- The `call_mut` slot of the vtable `OnceLock::initialize` hands to `Once::call`.
   (claimOnceSlot.1, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)] ++
   -- The vtables' `call` slots, and their bytes before.
-  vtEnts 0x90000 vtC ++ vtHeads 0x90000 vtC.length
+  vtEnts 0x90000 vtC ++ vtHeads 0x90000 vtC.length ++
+  -- `SCRATCH@TLSLD`'s `tls_index` (offset `0`).
+  [(0x68000, 16, z 16)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -459,17 +462,17 @@ def lay : List (BitVec 64 × Nat) := [
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
   (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
   (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1), claimOnceSlot] ++
-    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length
+    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x68000, 16)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
-  rw [ents, List.map_append, List.map_append, vtEnts_lay, vtHeads_lay]
+  rw [ents, List.map_append, List.map_append, List.map_append, vtEnts_lay, vtHeads_lay]
   rfl
 
 theorem layOk : LayOk lay := by decide +kernel
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
-  rw [ents, List.forall_mem_append, List.forall_mem_append]
-  refine ⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩
+  rw [ents, List.forall_mem_append, List.forall_mem_append, List.forall_mem_append]
+  refine ⟨⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩, by simp⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
     length_frameO, length_frobW, length_rcW, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
@@ -628,7 +631,8 @@ theorem vtC_addr : ∀ i < vtC.length, addrOf (vtC.getD i default).1 = BitVec.of
 /-- The vtables `vtC` hold their functions. -/
 theorem vtablesAt_vtC : VtablesAt dm vtC :=
   vtablesAt_ents (by decide) vtC_addr fun e he ↦
-    holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) e (List.mem_append_left _ (List.mem_append_right _ he))
+    holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) e
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ he)))
 
 /-- A vtable of `vtC` is data memory, its bytes before the `call` slot and the slot. -/
 theorem mapped_vtC {v : Label × Label} (hv : v ∈ vtC) : Mapped dm (addrOf v.1) (vtableCall + 8) := by
@@ -639,9 +643,10 @@ theorem mapped_vtC {v : Label × Label} (hv : v ∈ vtC) : Mapped dm (addrOf v.1
   rw [ha]
   have hh : HoldsAt dm (BitVec.ofNat 64 (0x90000 + 0x40 * i)) (z vtableCall) :=
     holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) _
-      (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)))
   have hs := holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) _
-    (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)))
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))))
   have hc : vtableCall = 40 := rfl
   intro j hj
   by_cases hj' : j < vtableCall
@@ -1127,6 +1132,23 @@ theorem tlsIndex_m :
   exact ⟨mapped_of (hold 106 (by decide)) 16 (by decide),
     mapped_at (hold 106 (by decide)) 8 8 (by decide), (word 106 (by decide) 8 8 (by decide)).trans (by decide)⟩
 
+/-- `SCRATCH`'s `tls_index` at `0x68000`: mapped, not wrapping, its offset word `0`. -/
+theorem scratchTls_m : TlsIndexAt dm (addrOf scratchTlsIndexLabel) := by
+  rw [show addrOf scratchTlsIndexLabel = (0x68000 : BitVec 64) by decide]
+  exact ⟨mapped_of (hold (ents.length - 1) (by decide)) 16 (by decide), noWrap_of (by decide),
+    mapped_at (hold (ents.length - 1) (by decide)) 8 8 (by decide),
+    (word (ents.length - 1) (by decide) 8 8 (by decide)).trans (by decide)⟩
+
+/-- `SCRATCH`'s `@DTPOFF` is the scratches' `off`, `0`. -/
+theorem scratchDtpoff_scr : ScratchDtpoff scr.off := by unfold ScratchDtpoff; decide
+
+/-- `SCRATCH`'s `tls_index`'s region is data memory. -/
+theorem mapped_scratchTls : ∀ r ∈ tlsIndexRegions [addrOf scratchTlsIndexLabel], Mapped dm r.1 r.2 := by
+  intro r hr
+  simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+  subst hr
+  exact scratchTls_m.1
+
 /-- The `tls_index`'s region is data memory. -/
 theorem mapped_tls : ∀ r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel], Mapped dm r.1 r.2 := by
   intro r hr
@@ -1314,9 +1336,11 @@ theorem transform_pre :
     ⟨⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
       noWrap_of (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_,
-    rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic),
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht) mapped_panic)
+      mapped_scratchTls),
     inlineDispatchPre sTr rfl _ mapped_vt_transform (by decide)
       (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
+    scratchTls_m, scratchDtpoff_scr,
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun p hp ↦ ?_,
     sinkAdmissible _ 1 _ 0x6000 _ _ _ _ _
       (fun _ _ _ h hk i h1 h2 ↦ ⟨(h i h1 h2).1, (h i h1 h2).2.1, (h i h1 h2).2.2.1, hk _ (h i h1 h2).2.2.2⟩)
@@ -1468,12 +1492,12 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ht, vtablesAt_commit, claimOnceVtableAt_dm, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
-    rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_regions_append (mapped_tables ht)
       (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
-        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc),
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc) mapped_scratchTls),
     inlineDispatchPre sC rfl _ mapped_vt_transform (by decide)
       (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
-    stackOffLive_of (by decide)⟩
+    scratchTls_m, scratchDtpoff_scr, stackOffLive_of (by decide)⟩
   · exact regions_of _ _ _ (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)

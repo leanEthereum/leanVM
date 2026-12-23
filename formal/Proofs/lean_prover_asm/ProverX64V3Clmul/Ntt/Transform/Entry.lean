@@ -78,7 +78,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
   have hreg := entry_regions (k := k) (m0 := c.m0) (d := c.m0)
   -- the stack argument's word
   have hsk : (off (rspOf c.m0) 8, 8) ∈ ((off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      tableRegions transformTables ++ inlineDispatchRegions c.sc transformVtables)) := List.mem_cons_self
+      tableRegions transformTables ++ trInl c.sc)) := List.mem_cons_self
   have hnw8 : NoWrap (off (rspOf c.m0) 8) 8 := (hall _ hsk).1.1
   have e8 : (off (rspOf c.m0) 8).toNat = ((rspOf c.m0).toNat + 8) % 2 ^ 64 := by
     simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat]
