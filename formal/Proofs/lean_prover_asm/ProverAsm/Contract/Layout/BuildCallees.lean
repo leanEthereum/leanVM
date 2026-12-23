@@ -360,7 +360,9 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 
 /-- `Table::fill`'s return: the runtime and the pool after a dispatch (`DispatchPost`), memory changed only where
 code that dispatches may write, in the windows, in `filled` and in `TABLES`; `IN_TASK` clear; `TABLES` built or not;
-`filled` the column count (`fill_table`'s `assert_eq!`); each window of the height holding its column of the model's
+`filled` the column count (`fill_table`'s `assert_eq!`); every window empty or of the height (`FillCtx::runs`'
+`assert_eq!(out[c].len(), n)` for a nonempty window, `crates/prover/lean_vm_core/src/tables.rs:165`, before it
+returns); each window of the height holding its column of the model's
 `TableKind.fill`. The writes include `TABLES`' buffers after the call (`gPowBlocks`): a claim that builds `TABLES`
 writes them in blocks the call allocates and keeps. -/
 def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
@@ -371,7 +373,7 @@ def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
       (fun p ↦ InRegions a.regions p ∨ InRange (off ctx 96) 8 p ∨ InRange (addrOf gPowTablesLabel) 56 p ∨
         InRegions (gPowBlocks m'.dmem) p) m.dmem m m' ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
-    UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧
+    UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height → KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList
 
 /-- **`Table::fill`'s contract**, each table's, on a pool whose dispatcher's `WORKER_ID` is at `cell`, its block of
