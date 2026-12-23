@@ -66,7 +66,7 @@ theorem stepOp_step1 {env : Env} {w : Width} {op : Operation w} {p : Program} {k
     {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (h : stepOp op S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + 1)).toBitVec) :
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf (k + 1)) st) :=
-  step1_of_interp hdp (stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ hwf hm h hret)
+  step1_of_interp hdp (stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ hwf hm h hret).all
 
 end
 
