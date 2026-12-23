@@ -38,10 +38,11 @@ fn verifies_at_every_rate() {
     }
 }
 
-/// A tampered scalar fails the check that reads it: a high limb on an announced size, the program's share of the
-/// bytecode leaf at the table sumcheck's terminal check, each check of the Keccak reduction tripped by the scalar it
-/// reads last, and in the WHIR opening the last level's OOD value, a coefficient of the folded polynomial and
-/// a query nonce, each caught by the grind that follows it, and the last tail scalar by the terminal check.
+/// A tampered scalar fails the check that reads it: a high limb on an announced size, the bus GKR's count root at its
+/// first layer, the program's share of the bytecode leaf at the table sumcheck's terminal check, each check of the
+/// Keccak reduction tripped by the scalar it reads last, and in the WHIR opening the last level's OOD value, a
+/// coefficient of the folded polynomial and a query nonce, each caught by the grind that follows it, and the last tail
+/// scalar by the terminal check.
 #[test]
 fn tampers_fail_their_check() {
     let fixture = fixture();
@@ -101,17 +102,60 @@ fn tampers_fail_their_check() {
         (keccak.end - 1, VerifierError::KeccakOpening),
     ];
     // The scalars come first, 24 bytes each and a root 32, the openings after them.
-    for (position, error) in cases {
+    // A tamper that the query grind after it lets through moves every later challenge and fails elsewhere: each case
+    // takes the first tamper that reaches its check: one of the top limb's low bits.
+    let verdicts = |position: usize| {
         let at = byte(position) + 16;
-        // A tamper that the query grind after it lets through moves every later challenge and fails elsewhere: each
-        // case takes the first tamper that reaches its check: one of the top limb's low bits.
-        let found = (1..=64u64).any(|delta| {
+        (1..=64u64).map(move |delta| {
             let mut proof = fixture.proof.clone();
             let top = u64::from_le_bytes(proof[at..at + 8].try_into().unwrap()) ^ delta;
             proof[at..at + 8].copy_from_slice(&top.to_le_bytes());
-            verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof) == Err(error)
-        });
-        assert!(found, "no tamper of scalar {position} fails with {error}");
+            verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof).map(|_| ())
+        })
+    };
+    for (position, error) in cases {
+        assert!(
+            verdicts(position).any(|verdict| verdict == Err(error)),
+            "no tamper of scalar {position} fails with {error}"
+        );
+    }
+    // After the announced sizes, the commitment root's two halves and its OOD value, the bus GKR reads the push and
+    // pull trees' root, then the count root, which its first layer checks.
+    let count_root = verifier::layout::N_TABLES + 2 + 2 + 1 + 1;
+    assert!(
+        verdicts(count_root).any(|verdict| matches!(verdict, Err(VerifierError::GkrLayer(_)))),
+        "no tamper of the count root fails the GKR"
+    );
+}
+
+/// An announced size out of its range fails the check that bounds it: a memory outside `MIN_LOG_MEMORY` to
+/// `MAX_LOG_MEMORY` or a table of more than `2^MAX_TABLE_LOG` rows, a WHIR rate outside `MIN_LOG_INV_RATE` to
+/// `MAX_LOG_INV_RATE`, and a memory of `2^MAX_LOG_MEMORY` cells, whose stack is larger than `2^MAX_STACKED_LOG`.
+#[test]
+fn announced_sizes_out_of_range_fail_their_check() {
+    let fixture = fixture();
+    let rate = 1 + verifier::layout::N_TABLES;
+    let cases = [
+        (0, verifier::MIN_LOG_MEMORY - 1, VerifierError::AnnouncedTableSizes),
+        (0, verifier::MAX_LOG_MEMORY + 1, VerifierError::AnnouncedTableSizes),
+        (
+            1,
+            (1 << verifier::MAX_TABLE_LOG) + 1,
+            VerifierError::AnnouncedTableSizes,
+        ),
+        (rate, verifier::MIN_LOG_INV_RATE - 1, VerifierError::PcsInverseRate),
+        (rate, verifier::MAX_LOG_INV_RATE + 1, VerifierError::PcsInverseRate),
+        (0, verifier::MAX_LOG_MEMORY, VerifierError::CommittedSize),
+    ];
+    for (position, value, error) in cases {
+        let mut proof = fixture.proof.clone();
+        // An announced size is the low limb of a scalar, the scalars 24 bytes each.
+        proof[24 * position..][..8].copy_from_slice(&(value as u64).to_le_bytes());
+        assert_eq!(
+            verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof).map(|_| ()),
+            Err(error),
+            "announced size {position} set to {value}"
+        );
     }
 }
 
