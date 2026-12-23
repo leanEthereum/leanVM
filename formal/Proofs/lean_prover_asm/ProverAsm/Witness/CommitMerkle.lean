@@ -204,7 +204,7 @@ theorem holdsAt_drop {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsA
     HoldsAt d (a + BitVec.ofNat 64 j) bs' := fun i hi ↦ by
   subst hb
   have hi' : i < n := by simp at hi; omega
-  rw [ProverAsm.Witness.Commit.add_ofNat_add, h (j + i) (by omega)]
+  rw [ProverAsm.Runtime.add_ofNat_add, h (j + i) (by omega)]
   simp
 
 /-- The first bytes `bs'` of a region. -/
