@@ -19,7 +19,8 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -224,7 +225,7 @@ theorem apart_low (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {B : Cut2} (hBrs : B
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  have l8 : (g' 20 - BitVec.ofNat 64 8).toNat = (g' 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g' 20 - BitVec.ofNat 64 8).toNat = (g' 20).toNat - 8 := toNat_sub_ofNat (by omega)
   unfold Apart at hst ⊢
   rw [rsp_sub_toNat hpre le_rfl] at hst
   have hr' : ∀ x, (B.envAt 0 g' m0).regions[r2]? = some x → (b2, n2) = x := fun x hx => by
