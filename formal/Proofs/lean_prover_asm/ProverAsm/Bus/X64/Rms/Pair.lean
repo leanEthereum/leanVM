@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.Block
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Rms.Body.W1
 public import ProverAsm.Bus.X64.Rms.Body.W2
 public import ProverAsm.Bus.X64.Rms.Body.W3
@@ -46,7 +45,7 @@ omit [Host] in
 theorem accSpec_pair (p : Nat) : accSpec (pairR eq values p) = accSpec R0 := rfl
 
 omit [Host] in
-theorem body_ghosts : ∀ j ∈ allG ++ [60, 61, 63] ++ accG ++ [20, 21, 42], j < 200 := by heavy_decide
+theorem body_ghosts : ∀ j ∈ allG ++ [60, 61, 63] ++ accG ++ [20, 21, 42], j < 200 := by decide +kernel
 
 /-- **The pair's loads**: its scalars' and its low factor's limbs. -/
 theorem pair_loads (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S) {c : Cut2}

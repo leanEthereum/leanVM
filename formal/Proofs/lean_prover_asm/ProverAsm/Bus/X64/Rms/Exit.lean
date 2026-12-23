@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.Ctl
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Products.Defs
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -64,9 +63,9 @@ end
     (122, 80), (123, 88)]
 
 theorem store923 : msgW.all (fun q => (List.range 8).all fun t =>
-    findWrite 1 (q.2 + t) w923.S0.mem == some (.var q.1, t)) = true := by heavy_decide
+    findWrite 1 (q.2 + t) w923.S0.mem == some (.var q.1, t)) = true := by decide +kernel
 
-theorem exit923 : exitOk 728 f923.toCut w923.S0 (.var 16) (dirtyB ++ [(1, 0, 96)]) = true := by heavy_decide
+theorem exit923 : exitOk 728 f923.toCut w923.S0 (.var 16) (dirtyB ++ [(1, 0, 96)]) = true := by decide +kernel
 
 
 end

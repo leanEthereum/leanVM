@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Rms.Ctl
 public import ProverAsm.Bus.X64.Rms.EndRed
 public import ProverAsm.Bus.X64.Rms.Body.Defs
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.Ctl
@@ -34,49 +33,49 @@ sym_walk w715 := run code jt [x802.i, p953.i] e715.i e715.S
 
 public section
 
-theorem e142_715 : edgeOk2 (σE w142.S0 e715 5 33) k142 e715 5 w142.S0 dirtyB = true := by heavy_decide
+theorem e142_715 : edgeOk2 (σE w142.S0 e715 5 33) k142 e715 5 w142.S0 dirtyB = true := by decide +kernel
 
-theorem e142_180 : edgeOk2 (σE w142.S1 h0 5 33) k142 h0 5 w142.S1 dirtyB = true := by heavy_decide
+theorem e142_180 : edgeOk2 (σE w142.S1 h0 5 33) k142 h0 5 w142.S1 dirtyB = true := by decide +kernel
 
-theorem e180_942 : edgeOk2 (σE w180.S0 p942 4 37) h0 p942 4 w180.S0 dirtyB = true := by heavy_decide
+theorem e180_942 : edgeOk2 (σE w180.S0 p942 4 37) h0 p942 4 w180.S0 dirtyB = true := by decide +kernel
 
-theorem e180_948 : edgeOk2 (σE w180.S1 p948 4 37) h0 p948 4 w180.S1 dirtyB = true := by heavy_decide
+theorem e180_948 : edgeOk2 (σE w180.S1 p948 4 37) h0 p948 4 w180.S1 dirtyB = true := by decide +kernel
 
-theorem e180_937a : edgeOk2 (σE w180.S2 p937 4 37) h0 p937 4 w180.S2 dirtyB = true := by heavy_decide
+theorem e180_937a : edgeOk2 (σE w180.S2 p937 4 37) h0 p937 4 w180.S2 dirtyB = true := by decide +kernel
 
-theorem e180_937b : edgeOk2 (σE w180.S3 p937 4 37) h0 p937 4 w180.S3 dirtyB = true := by heavy_decide
+theorem e180_937b : edgeOk2 (σE w180.S3 p937 4 37) h0 p937 4 w180.S3 dirtyB = true := by decide +kernel
 
-theorem e180_937c : edgeOk2 (σE w180.S4 p937 4 37) h0 p937 4 w180.S4 dirtyB = true := by heavy_decide
+theorem e180_937c : edgeOk2 (σE w180.S4 p937 4 37) h0 p937 4 w180.S4 dirtyB = true := by decide +kernel
 
-theorem e180_937d : edgeOk2 (σE w180.S5 p937 4 37) h0 p937 4 w180.S5 dirtyB = true := by heavy_decide
+theorem e180_937d : edgeOk2 (σE w180.S5 p937 4 37) h0 p937 4 w180.S5 dirtyB = true := by decide +kernel
 
-theorem e180_201 : edgeOk2 (σE w180.S5 b0 5 37) h0 b0 5 w180.S5 dirtyB = true := by heavy_decide
+theorem e180_201 : edgeOk2 (σE w180.S5 b0 5 37) h0 b0 5 w180.S5 dirtyB = true := by decide +kernel
 
-theorem e715_953 : edgeOk2 (σE w715.S0 p953 4 37) e715 p953 4 w715.S0 dirtyB = true := by heavy_decide
+theorem e715_953 : edgeOk2 (σE w715.S0 p953 4 37) e715 p953 4 w715.S0 dirtyB = true := by decide +kernel
 
-theorem e715_802 : edgeOk2 (σE w715.S1 x802 5 37) e715 x802 5 w715.S1 dirtyB = true := by heavy_decide
+theorem e715_802 : edgeOk2 (σE w715.S1 x802 5 37) e715 x802 5 w715.S1 dirtyB = true := by decide +kernel
 
 
-theorem red715 : redOk (σE w715.S1 x802 5 37) Fh0 = true := by heavy_decide
+theorem red715 : redOk (σE w715.S1 x802 5 37) Fh0 = true := by decide +kernel
 
 /-! ## The edges' values -/
 
 /-- The accumulators' ghosts. -/
-def accG : List Nat := [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 90, 91, 92, 93, 94, 95, 96, 97]
+@[expose] def accG : List Nat := [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 90, 91, 92, 93, 94, 95, 96, 97]
 
 theorem t142_180 : lkAll (σE w142.S1 h0 5 33) ([(60, .var 60), (61, .bin .mul .W64 (.var 60) (.lit 8)),
     (62, .var 62), (63, .bin .add .W64 (.var 39) (.bin .shl .W64 (.bin .add .W64 (.var 60) (.bin .mul .W64 (.var 60) (.lit 2))) (.lit 6))),
     (33, bendS), (44, nextS), (45, blkS)]) &&
-    keeps (σE w142.S1 h0 5 33) (lbG ++ totG ++ runG ++ itG ++ [39]) = true := by heavy_decide
+    keeps (σE w142.S1 h0 5 33) (lbG ++ totG ++ runG ++ itG ++ [39]) = true := by decide +kernel
 
-theorem t142_acc : lkAll (σE w142.S1 h0 5 33) (accG.map fun j => (j, .lit 0)) = true := by heavy_decide
+theorem t142_acc : lkAll (σE w142.S1 h0 5 33) (accG.map fun j => (j, .lit 0)) = true := by decide +kernel
 
 theorem t180_201 : lkAll (σE w180.S5 b0 5 37) [(20, .bin .sub .W64 (.var 63) (.lit 184)), (21, loAt)] &&
     keeps (σE w180.S5 b0 5 37) (lbG ++ totG ++ runG ++ itG ++ blkG ++ [60, 61, 63] ++ accG) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem t715_802 : lkAll (σE w715.S1 x802 5 37) [(105, hiAt)] &&
-    keeps (σE w715.S1 x802 5 37) (lbG ++ totG ++ runG ++ itG ++ blkG) = true := by heavy_decide
+    keeps (σE w715.S1 x802 5 37) (lbG ++ totG ++ runG ++ itG ++ blkG) = true := by decide +kernel
 
 end
 

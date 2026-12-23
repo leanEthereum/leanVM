@@ -37,13 +37,9 @@ end
 public section
 
 theorem fc474_acc : ∀ k < 4, ∀ c < 3, ∀ w < 2, ghostOf Fc474 (.acc k c w) = ghostOf Fh0 (.acc k c w) := by
-  heavy_decide
+  decide +kernel
 
-theorem new9 : Fh0.all (fun q => ((σAt w9.S0 h0 60).lookup q.1).isSome) = true := by heavy_decide
-
-theorem new9e : Fh0.all (fun q => ((σAt w9.S0 e715 60).lookup q.1).isSome) = true := by heavy_decide
-
-theorem fh0_has : ∀ k < 4, ∀ c < 3, ∀ w < 2, (ghostOf Fh0 (.acc k c w)).isSome := by heavy_decide
+theorem fh0_has : ∀ k < 4, ∀ c < 3, ∀ w < 2, (ghostOf Fh0 (.acc k c w)).isSome := by decide +kernel
 
 /-- The accumulators read only their facts' ghosts. -/
 theorem accInv_same {F F' : List (Nat × Fact RD)} {g : Nat → BitVec 64} {S : Nat → E}

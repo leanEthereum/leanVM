@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.Ctl
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.Ctl
@@ -26,23 +25,23 @@ sym_walk w116 := run code jt [r103.i, k142.i, f923.i] q116.i q116.S
 
 public section
 
-theorem e103_923 : edgeOk2 (σE w103.S0 f923 4 37) r103 f923 4 w103.S0 dirtyB = true := by heavy_decide
+theorem e103_923 : edgeOk2 (σE w103.S0 f923 4 37) r103 f923 4 w103.S0 dirtyB = true := by decide +kernel
 
-theorem e103_103 : edgeOk2 (σE w103.S0 r103 5 37) r103 r103 5 w103.S0 dirtyB = true := by heavy_decide
+theorem e103_103 : edgeOk2 (σE w103.S0 r103 5 37) r103 r103 5 w103.S0 dirtyB = true := by decide +kernel
 
-theorem e103_142 : edgeOk2 (σE w103.S1 k142 5 37) r103 k142 5 w103.S1 dirtyB = true := by heavy_decide
+theorem e103_142 : edgeOk2 (σE w103.S1 k142 5 37) r103 k142 5 w103.S1 dirtyB = true := by decide +kernel
 
-theorem e103_116 : edgeOk2 (σE w103.S2 q116 5 37) r103 q116 5 w103.S2 dirtyB = true := by heavy_decide
+theorem e103_116 : edgeOk2 (σE w103.S2 q116 5 37) r103 q116 5 w103.S2 dirtyB = true := by decide +kernel
 
-theorem e116_923a : edgeOk2 (σE w116.S0 f923 4 37) q116 f923 4 w116.S0 dirtyB = true := by heavy_decide
+theorem e116_923a : edgeOk2 (σE w116.S0 f923 4 37) q116 f923 4 w116.S0 dirtyB = true := by decide +kernel
 
-theorem e116_103a : edgeOk2 (σE w116.S0 r103 5 37) q116 r103 5 w116.S0 dirtyB = true := by heavy_decide
+theorem e116_103a : edgeOk2 (σE w116.S0 r103 5 37) q116 r103 5 w116.S0 dirtyB = true := by decide +kernel
 
-theorem e116_923b : edgeOk2 (σE w116.S1 f923 4 37) q116 f923 4 w116.S1 dirtyB = true := by heavy_decide
+theorem e116_923b : edgeOk2 (σE w116.S1 f923 4 37) q116 f923 4 w116.S1 dirtyB = true := by decide +kernel
 
-theorem e116_103b : edgeOk2 (σE w116.S1 r103 5 37) q116 r103 5 w116.S1 dirtyB = true := by heavy_decide
+theorem e116_103b : edgeOk2 (σE w116.S1 r103 5 37) q116 r103 5 w116.S1 dirtyB = true := by decide +kernel
 
-theorem e116_142 : edgeOk2 (σE w116.S2 k142 5 37) q116 k142 5 w116.S2 dirtyB = true := by heavy_decide
+theorem e116_142 : edgeOk2 (σE w116.S2 k142 5 37) q116 k142 5 w116.S2 dirtyB = true := by decide +kernel
 
 
 /-! ## The edges' values -/
@@ -55,20 +54,20 @@ abbrev rows184 : Sym := .bin .add .W64 (.lit 184) (.load 4 8 8)
 
 theorem t103_142 : lkAll (σE w103.S1 k142 5 37) ([(60, .var 102), (42, .var 35), (62, .load 4 16 8),
     (37, .var 100), (38, peekS), (39, rows184), (43, .var 101), (48, doneS), (49, flag1S)] ++ run0) &&
-    keeps (σE w103.S1 k142 5 37) (lbG ++ totG) = true := by heavy_decide
+    keeps (σE w103.S1 k142 5 37) (lbG ++ totG) = true := by decide +kernel
 
 theorem t103_116 : lkAll (σE w103.S2 q116 5 37) [(104, peekS), (48, doneS)] &&
-    keeps (σE w103.S2 q116 5 37) ([100, 101, 102] ++ lbG ++ totG) = true := by heavy_decide
+    keeps (σE w103.S2 q116 5 37) ([100, 101, 102] ++ lbG ++ totG) = true := by decide +kernel
 
 theorem t116_103 : lkAll (σE w116.S0 r103 5 37) [(103, .ptr 5 0), (100, advS (.var 101) (.var 48) (.var 100)),
     (102, minS (.var 35) (.load 5 8 8)), (101, .lit 0)] && keeps (σE w116.S0 r103 5 37) (lbG ++ totG) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem t116_923 : keeps (σE w116.S0 f923 4 37) totG = true := by heavy_decide
+theorem t116_923 : keeps (σE w116.S0 f923 4 37) totG = true := by decide +kernel
 
 theorem t116_142 : lkAll (σE w116.S2 k142 5 37) ([(60, .var 102), (42, minS (.var 35) (.load 5 0 8)),
     (62, .load 4 16 8), (37, .var 100), (38, .ptr 5 0), (39, rows184), (43, .var 101), (48, .var 48),
-    (49, flag1S)] ++ run0) && keeps (σE w116.S2 k142 5 37) (lbG ++ totG) = true := by heavy_decide
+    (49, flag1S)] ++ run0) && keeps (σE w116.S2 k142 5 37) (lbG ++ totG) = true := by decide +kernel
 
 end
 

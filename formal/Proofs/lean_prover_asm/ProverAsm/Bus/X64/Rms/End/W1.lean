@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.End.Defs
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.End.Defs
@@ -20,10 +19,10 @@ sym_walk we1 := run code jt [c834.i] x802.i x802.S
 
 public section
 
-theorem edgeE1 : edgeOk2 (σE we1.S0 c834 5 300) x802 c834 5 we1.S0 dirtyB = true := by heavy_decide
+theorem edgeE1 : edgeOk2 (σE we1.S0 c834 5 300) x802 c834 5 we1.S0 dirtyB = true := by decide +kernel
 
 theorem factsE1 : factsOk RX (σE we1.S0 c834 5 300) Fx802 Fc834 (fun _ _ _ => []) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

@@ -213,7 +213,7 @@ end
 public section
 
 theorem fh0_ghost : ∀ k < 4, ∀ c < 3, ∀ w < 2, ∃ j ∈ accG, ghostOf Fh0 (.acc k c w) = some j := by
-  heavy_decide
+  decide +kernel
 
 /-- The accumulators zero. -/
 theorem accInv_zero {g : Nat → BitVec 64} (h : ∀ j ∈ accG, g j = 0#64) : AccInv Fh0 g fun _ => 0 := by

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.Ctl
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.Ctl
@@ -65,39 +64,39 @@ abbrev hiS : Sym := .ite (ltS (.load 5 0 8) (.bin .add .W64 loS (.load 4 0 8))) 
   [(56, .load 2 32 8), (57, .load 2 24 8), (58, .bin .add .W64 (.load 2 24 8) (.lit 72)), (55, cur),
     (25, .var 25), (26, .var 26), (30, fin)]
 
-theorem σ_11_18 : σE w11.S0 c18 4 20 = [(24, .load 2 16 8), (25, loS), (26, hiS)] := by heavy_decide
+theorem σ_11_18 : σE w11.S0 c18 4 20 = [(24, .load 2 16 8), (25, loS), (26, hiS)] := by decide +kernel
 
-theorem σ_18_923 : σE w18.S0 f923 4 20 = tot0 := by heavy_decide
+theorem σ_18_923 : σE w18.S0 f923 4 20 = tot0 := by decide +kernel
 
 theorem σ_18_63 : σE w18.S1 n63 4 20 =
     σ63 (.bin .add .W64 ptrL (.bin .shl .W64 lenL (.lit 4))) (.bin .add .W64 ptrL (.bin .shl .W64 lenL (.lit 4))) := by
-  heavy_decide
+  decide +kernel
 
 theorem σ_18_39 : σE w18.S2 l39 4 20 =
     [(27, .bin .add .W64 ptrL (.bin .shl .W64 (.bin .shr .W64 lenL (.lit 1)) (.lit 4))), (28, ptrL),
       (50, .bin .shr .W64 lenL (.lit 1)), (54, lenL), (25, .var 25), (51, .lit 0),
       (52, .bin .shr .W64 lenL (.lit 1)), (53, .bin .shl .W64 (.bin .shr .W64 lenL (.lit 1)) (.lit 4)),
-      (26, .var 26), (29, lenL)] := by heavy_decide
+      (26, .var 26), (29, lenL)] := by decide +kernel
 
 theorem σ_18_47 : σE w18.S3 e47 4 20 =
     [(27, .bin .add .W64 ptrL (.lit 0)), (28, ptrL), (50, .lit 0), (53, .lit 0), (25, .var 25), (26, .var 26),
-      (29, lenL)] := by heavy_decide
+      (29, lenL)] := by decide +kernel
 
 theorem σ_39_39 : σE w39.S0 l39 4 20 =
     [(27, .bin .add .W64 (.var 28) (.bin .shl .W64 nmS (.lit 4))), (28, .var 28), (50, nmS), (54, nsS),
       (25, .var 25), (51, nbS), (52, nhS), (53, .bin .shl .W64 nmS (.lit 4)), (26, .var 26), (29, .var 29)] := by
-  heavy_decide
+  decide +kernel
 
 theorem σ_39_47 : σE w39.S1 e47 4 20 =
     [(27, .bin .add .W64 (.var 28) (.bin .shl .W64 nbS (.lit 4))), (28, .var 28), (50, nbS),
-      (53, .bin .shl .W64 nbS (.lit 4)), (25, .var 25), (26, .var 26), (29, .var 29)] := by heavy_decide
+      (53, .bin .shl .W64 nbS (.lit 4)), (25, .var 25), (26, .var 26), (29, .var 29)] := by decide +kernel
 
-theorem σ_47_923 : σE w47.S0 f923 4 20 = tot0 := by heavy_decide
+theorem σ_47_923 : σE w47.S0 f923 4 20 = tot0 := by decide +kernel
 
 theorem σ_47_63 : σE w47.S1 n63 4 20 =
     σ63 (.bin .add .W64 (.var 28) (.bin .shl .W64 (.bin .sub .W64 (.bin .sub .W64 (.var 50) (.lit 18446744073709551615))
       (.ite (ltS (.var 25) endL) (.lit 1) (.lit 0))) (.lit 4)))
-      (.bin .add .W64 (.var 28) (.bin .shl .W64 (.var 29) (.lit 4))) := by heavy_decide
+      (.bin .add .W64 (.var 28) (.bin .shl .W64 (.var 29) (.lit 4))) := by decide +kernel
 
 /-- The `SplitEq`'s low bits, masked as the code shifts by them. -/
 abbrev lbS : Sym := .bin .and .W32 (.load 6 0 8) (.lit 63)
@@ -106,31 +105,31 @@ theorem σ_63_103 : σE w63.S0 r103 4 20 =
     [(19, .load 4 0 8), (103, .load 5 32 8), (100, .var 55), (30, .var 30), (102, .var 25), (101, .lit 0),
       (35, .var 26)] ++ tot0 ++ [(30, .var 30), (31, .load 5 40 8), (32, .load 5 16 8), (35, .var 26),
       (40, .load 5 32 8), (41, lbS), (46, .load 5 8 8), (47, .bin .shl .W64 (.lit 18446744073709551615) lbS)] := by
-  heavy_decide
+  decide +kernel
 
-theorem σ_eE : σE wE.S0 s11 4 20 = [(22, .load 2 0 8), (23, .load 2 8 8)] := by heavy_decide
+theorem σ_eE : σE wE.S0 s11 4 20 = [(22, .load 2 0 8), (23, .load 2 8 8)] := by decide +kernel
 
-theorem eE_11 : edgeOk2 (σE wE.S0 s11 4 20) entry s11 4 wE.S0 dirtyB = true := by heavy_decide
+theorem eE_11 : edgeOk2 (σE wE.S0 s11 4 20) entry s11 4 wE.S0 dirtyB = true := by decide +kernel
 
-theorem e11_18 : edgeOk2 (σE w11.S0 c18 4 20) s11 c18 4 w11.S0 dirtyB = true := by heavy_decide
+theorem e11_18 : edgeOk2 (σE w11.S0 c18 4 20) s11 c18 4 w11.S0 dirtyB = true := by decide +kernel
 
-theorem e18_923 : edgeOk2 (σE w18.S0 f923 4 20) c18 f923 4 w18.S0 dirtyB = true := by heavy_decide
+theorem e18_923 : edgeOk2 (σE w18.S0 f923 4 20) c18 f923 4 w18.S0 dirtyB = true := by decide +kernel
 
-theorem e18_63 : edgeOk2 (σE w18.S1 n63 4 20) c18 n63 4 w18.S1 dirtyB = true := by heavy_decide
+theorem e18_63 : edgeOk2 (σE w18.S1 n63 4 20) c18 n63 4 w18.S1 dirtyB = true := by decide +kernel
 
-theorem e18_39 : edgeOk2 (σE w18.S2 l39 4 20) c18 l39 4 w18.S2 dirtyB = true := by heavy_decide
+theorem e18_39 : edgeOk2 (σE w18.S2 l39 4 20) c18 l39 4 w18.S2 dirtyB = true := by decide +kernel
 
-theorem e18_47 : edgeOk2 (σE w18.S3 e47 4 20) c18 e47 4 w18.S3 dirtyB = true := by heavy_decide
+theorem e18_47 : edgeOk2 (σE w18.S3 e47 4 20) c18 e47 4 w18.S3 dirtyB = true := by decide +kernel
 
-theorem e39_39 : edgeOk2 (σE w39.S0 l39 4 20) l39 l39 4 w39.S0 dirtyB = true := by heavy_decide
+theorem e39_39 : edgeOk2 (σE w39.S0 l39 4 20) l39 l39 4 w39.S0 dirtyB = true := by decide +kernel
 
-theorem e39_47 : edgeOk2 (σE w39.S1 e47 4 20) l39 e47 4 w39.S1 dirtyB = true := by heavy_decide
+theorem e39_47 : edgeOk2 (σE w39.S1 e47 4 20) l39 e47 4 w39.S1 dirtyB = true := by decide +kernel
 
-theorem e47_923 : edgeOk2 (σE w47.S0 f923 4 20) e47 f923 4 w47.S0 dirtyB = true := by heavy_decide
+theorem e47_923 : edgeOk2 (σE w47.S0 f923 4 20) e47 f923 4 w47.S0 dirtyB = true := by decide +kernel
 
-theorem e47_63 : edgeOk2 (σE w47.S1 n63 4 20) e47 n63 4 w47.S1 dirtyB = true := by heavy_decide
+theorem e47_63 : edgeOk2 (σE w47.S1 n63 4 20) e47 n63 4 w47.S1 dirtyB = true := by decide +kernel
 
-theorem e63_103 : edgeOk2 (σE w63.S0 r103 4 20) n63 r103 4 w63.S0 dirtyB = true := by heavy_decide
+theorem e63_103 : edgeOk2 (σE w63.S0 r103 4 20) n63 r103 4 w63.S0 dirtyB = true := by decide +kernel
 
 
 end

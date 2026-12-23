@@ -84,7 +84,7 @@ theorem qx_next {R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : S
   exact ⟨hC.congr fun j hj => ha j (invG_allG j hj), hW.congr ha, by rw [ha 33 (by decide)]; exact h33, hb,
     by rw [h 105 (by decide)]; exact h105, hF⟩
 
-theorem qxG_lt : ∀ j ∈ qxG, j < 300 := by heavy_decide
+theorem qxG_lt : ∀ j ∈ qxG, j < 300 := by decide +kernel
 
 end
 

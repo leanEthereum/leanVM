@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.Body.Defs
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.Body.Defs
@@ -20,9 +19,9 @@ sym_walk w8 := run code jt [c474.i] c451.i c451.S
 
 public section
 
-theorem edge8 : edgeOk2 (σAt w8.S0 c474 316) c451 c474 7 w8.S0 dirtyB = true := by heavy_decide
+theorem edge8 : edgeOk2 (σAt w8.S0 c474 316) c451 c474 7 w8.S0 dirtyB = true := by decide +kernel
 
-theorem facts8 : factsOk R0 (σAt w8.S0 c474 316) Fc451 Fc474 (fun _ _ _ => []) = true := by heavy_decide
+theorem facts8 : factsOk R0 (σAt w8.S0 c474 316) Fc451 Fc474 (fun _ _ _ => []) = true := by decide +kernel
 
 end
 
