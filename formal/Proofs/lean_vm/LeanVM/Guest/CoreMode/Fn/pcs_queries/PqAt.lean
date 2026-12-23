@@ -79,17 +79,17 @@ theorem pq_loop_count {r : Ref} {I : Inst} (hQ : PqQ r I) {base w : ℕ} (hb : b
   obtain ⟨n, cd, j, ws, folds, hN, hnl, ⟨hn, -⟩, -, -, hjn, -⟩ := (hQ _ σ bufs kids hIt w hw1 hw4).2.1 base hb rfl
   exact ⟨n, by omega, hn, hN, hnl⟩
 
-/-- **A loop iteration's own query**: `n_last = g^(n - 1)`, and at `xi = g^i` a query marked `g^k`, `i ≤ k`, is the
-iteration's own or `i + 1 ≤ k`. -/
+/-- **A loop iteration's own query**: `bound = g^n`, `n_last = g^(n - 1)`, and at `xi = g^i` a query marked `g^k`,
+`i ≤ k`, is the iteration's own or `i + 1 ≤ k`. -/
 theorem pq_loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     (hQ : PqQ r I) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (hIt : I.t = .node (pqLoopName base w) σ bufs kids) :
-    ∃ n, n < 2 ^ 32 ∧ 1 ≤ n ∧ σ pqNLast = gen ^ (n - 1) ∧
+    ∃ n, n < 2 ^ 32 ∧ 1 ≤ n ∧ σ pqBound = gen ^ n ∧ σ pqNLast = gen ^ (n - 1) ∧
       ∀ i, σ pqXi = gen ^ i → ∀ j < n, ∀ k, i ≤ k →
         LoadHolds r.img.read (σ pqQueries) (qMark + j) (gen ^ k) →
         i + 1 ≤ k ∨ σ pqQuery = σ pqQueries * gen ^ j := by
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨n, cd, j0, ws, folds, -, hnl, ⟨hn, -⟩, hinj, -, hj0, -⟩ :=
+  obtain ⟨n, cd, j0, ws, folds, hN, hnl, ⟨hn, -⟩, hinj, -, hj0, -⟩ :=
     (hQ _ σ bufs kids hIt w hw1 hw4).2.1 base hb rfl
   -- the instance's body: a flat block, its statements holding
   obtain ⟨-, fl, hfl, -, hbl⟩ := pcsQueries_shape hb hw1 hw4
@@ -99,7 +99,7 @@ theorem pq_loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   have hA := hbd.1
   obtain ⟨s, hs, hq, hmk⟩ := oqSlot_sound (L := r.img) hκ rfl (by omega) (by omega) (queries := pqQueries)
     (nLast := pqNLast) (mark := pqXi) (k := pqSlot) (fun a ha ↦ hA.atom (pqLoopA_mem_slot ha)) hnl
-  refine ⟨n, by omega, by omega, hnl, fun i hx j hj k hik hmk' ↦ ?_⟩
+  refine ⟨n, by omega, by omega, hN, hnl, fun i hx j hj k hik hmk' ↦ ?_⟩
   by_cases hk : i + 1 ≤ k
   · exact .inl hk
   -- `k = i`: the own path's mark

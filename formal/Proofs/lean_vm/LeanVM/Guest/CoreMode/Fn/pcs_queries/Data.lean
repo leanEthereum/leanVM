@@ -3,8 +3,8 @@
 
   `pcs_queries`' own routing data (`CoreMode/FnReg.lean`): its semantic contract, every query's fold, and its
   loop's, the cells of the record chain and the folds the iterations write (`CoreMode/Fam/PcsRecDefs.lean`); its
-  caller `pcs_tree`'s, the windows' cells of the level's queries; the exponent bound of the last query's word
-  `n_last` in its loops.
+  caller `pcs_tree`'s, the windows' cells of the level's queries; the leaf's cells its loops' obligations cite; the
+  exponent bound of the last query's word `n_last` in its loops.
 -/
 
 module
@@ -43,6 +43,14 @@ def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
 def sems : List (FnId × SemC) :=
   rows.map (fun p ↦ (p.1, pqSem p.2.2.2)) ++ rows.map (fun p ↦ (p.2.1, pqLoopSem p.2.2.2)) ++
     treeFns.map (·, pcsTreeSem)
+
+/-- The three cells of the node a leaf's hash returns, in the leaf's slots: behind its returned word. -/
+def leafCells : List CCell := (List.range 3).map fun j ↦ ⟨[(2, 1)], j⟩
+
+/-- **What its loops' obligations take as written by a callee** (`FnReg.semPostOf`): the cells of the node the
+iteration's leaf returns, which its path reads behind the record's leaf pointer. -/
+def semPosts : List (FnId × List (FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ))) :=
+  rows.map fun p ↦ (p.2.1, [(pqLeafName p.2.2.1, leafCells, [], [], [])])
 
 /-- **Their obligations are proved by hand** (`CoreMode.semB`): each specialisation with its fold run exempt at
 return (`pqXpost`), each loop with no run exempt, and each `pcs_tree` with none either. -/

@@ -59,6 +59,18 @@ theorem sems_paths {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) : ∀ g ∈ pqPathN
 theorem sems_leaf : ∀ base ≤ 1, FnReg.semOf (pqLeafName base) = none := by
   decide +kernel
 
+/-- The registry's callee guarantees are keyed by distinct functions. -/
+theorem semPosts_nodup : (FnReg.semPosts.map (·.1)).Nodup := by
+  decide +kernel
+
+/-- A loop's callee guarantees in the registry: its leaf's cells. -/
+theorem semPost_loop {p : FnId × FnId × ℕ × ℕ} (hp : p ∈ rows) :
+    (pqLeafName p.2.2.1, leafCells, [], [], []) ∈ FnReg.semPostOf p.2.1 := by
+  have h : FnReg.semPosts.lookup p.2.1 = some [(pqLeafName p.2.2.1, leafCells, [], [], [])] :=
+    lookup_of_mem semPosts_nodup (FnReg.semPosts_of_pcs_queries _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
+  rw [FnReg.semPostOf, h]
+  exact List.mem_singleton_self _
+
 /-- **Its families**: under a tie other than the first's, a loop's counter is past `1` (`pq_tied`); the count of a
 level's queries and the last query's word, in a loop and in the function (`pq_loop_count`, `pq_main_count`); the
 last query's bound below the count's, in the function (`pq_main_last`). -/
@@ -150,7 +162,8 @@ theorem tree_semAt {f : FnId} (hf : f ∈ treeFns) : SemFnOk (f, (fun _ ↦ fals
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
 
-/-- **Its semantic contracts' obligations** (`pqMain_semF`, `pqLoop_semF`, `tree_semAt`). -/
+/-- **Its semantic contracts' obligations** (`pqMain_semF`, `pqLoop_semF`, `tree_semAt`), a loop's leaf's cells its
+leaf's heap signature's (`semPost_loop`). -/
 theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
@@ -159,7 +172,7 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
   · exact tree_semAt hf
   rcases hc with ⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩
   all_goals
-    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
+    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hposts σ' hag _ hB
     obtain ⟨hb, hw1, hw4, hm, hl⟩ := rows_spec p hp
     obtain ⟨⟨fm, hfm, hpm, hbm⟩, fl, hfl, hpl, hbl⟩ := pcsQueries_shape hb hw1 hw4
     have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)
@@ -185,7 +198,9 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
     rw [hl] at hIt hfind
     obtain rfl : fl = Cf.fn := Option.some.inj (hfl.symm.trans hfind)
     have hid : Cf.fn.id = pqLoopName p.2.2.1 p.2.2.2 := Program.id_of_find? hfind
-    obtain ⟨n, hn, hn1, hnl, hR⟩ := pq_loop_at hr hI (hQ hr I hI) hb hw1 hw4 hIt
+    obtain ⟨n, hn, hn1, hN, hnl, hR⟩ := pq_loop_at hr hI (hQ hr I hI) hb hw1 hw4 hIt
+    have hleaf : ∀ j < 3, (⟨[(2, 1)], j⟩ : CCell) ∈ (Cf.sigOf (pqLeafName p.2.2.1)).post := fun j hj ↦
+      (hposts _ (semPost_loop hp)).1 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
     have hxpost' : Cf.xpost = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)
     have hXi : σ' pqXi = σ pqXi := hag _ (by decide)
     have hQs : σ' pqQueries = σ pqQueries := hag _ (by decide)
@@ -193,8 +208,9 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
     refine pqLoop_semF r.img (rd := r.img.read) rfl
       (le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)) (base := p.2.2.1) (w := p.2.2.2)
       (by rw [hid]; exact hbl) hpl (by rw [hsm, hid, ← hl]; exact (sems_main hp).2)
-      (fun g hg ↦ by rw [hsm]; exact sems_paths hw1 hw4 g hg) (by rw [hsm]; exact sems_leaf _ hb) hxpre' hxpost'
-      ⟨es0, vs0, hw0⟩ hB.holds hn hn1 ((hag _ (by decide)).trans hnl) fun i hx j hj k hik hmk ↦ ?_
+      (fun g hg ↦ by rw [hsm]; exact sems_paths hw1 hw4 g hg) (by rw [hsm]; exact sems_leaf _ hb) hleaf hxpre'
+      hxpost' ⟨es0, vs0, hw0⟩ hB.holds hn hn1 ((hag _ (by decide)).trans hN) ((hag _ (by decide)).trans hnl)
+      fun i hx j hj k hik hmk ↦ ?_
     rw [hQs] at hmk
     rw [hQy, hQs]
     exact hR i (hXi.symm.trans hx) j hj k hik hmk
