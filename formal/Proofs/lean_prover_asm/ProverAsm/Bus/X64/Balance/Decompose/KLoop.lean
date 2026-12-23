@@ -188,6 +188,36 @@ theorem bCut_nib {s i : Nat} {blk : Sym} {extra : List (Nat × Nat)} {regs : Lis
 omit [Host] in
 theorem c0_rs : c0.rs = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := rfl
 
+/-- **A cut of the blocks loop's aliases and bounds** (`B`, as `bCut` makes it): `.LCPI332_6` at region 7 and
+16-aligned, the frame's alignment, under ghosts with the frame at 17 and `.LCPI332_6` at 140. -/
+theorem bCut_ab (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2} {extra : List (Nat × Nat)}
+    (hBrs : B.rs = c0.rs ++ (140, 16) :: extra) {al : List (Sym × Nat × Int)} (hBal : B.aliases = nibA :: al)
+    (hBbd : B.bounds = alignD ++ [alignFact 7 16]) {g' : Nat → BitVec 64} {d : MachineData}
+    (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 fsz) (h140 : g' 140 = nibAt)
+    (hal : ∀ q ∈ al, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2) :
+    (∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
+      ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
+  have hreg : ∀ r, (B.regions g')[r]? =
+      ((c0.rs ++ (140, 16) :: extra)[r]?).map fun (p : Nat × Nat) => (g' p.1, p.2) :=
+    fun r => (Cut.regions_get B.toCut g' r).trans (by rw [hBrs])
+  have h7 : (B.regions g')[7]? = some (g' 140, 16) := by rw [hreg, c0_rs]; rfl
+  have h0 : B.rs[0]? = some (17, fsz + 72) := by rw [hBrs, c0_rs]; rfl
+  refine ⟨fun q hq => ?_, fun q hq => ?_⟩
+  · rw [hBal, List.mem_cons] at hq
+    rcases hq with rfl | hq
+    swap
+    · exact hal q hq
+    show (Kraken.Labels.label! ".LCPI332_6").toBitVec = (B.envAt k g' d).base 7 + BitVec.ofInt 64 0
+    rw [Env.base_eq h7, BitVec.ofInt_ofNat, BitVec.add_zero, h140]
+  · rw [hBbd] at hq
+    rcases List.mem_append.mp hq with hq | hq
+    · exact alignD_ok h hS (region0 (c := B) h0 h17) q hq
+    · rw [List.mem_singleton] at hq
+      subst hq
+      show (BinOp.apply .and .W64 ((B.envAt k g' d).base 7 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
+      rw [Env.base_eq h7, and15_toNat, BitVec.ofInt_ofNat, BitVec.add_zero, h140, (nib_facts h hS).2.2.2.1]
+      decide
+
 /-- **A leaf into a cut of the blocks loop** (`B`, as `bCut` makes it) writing `lim`, its new regions (from 8)
 given (`Fresh2`) and the bytes it may have changed in `B`'s dirty ranges or the heap part (`hcov`). -/
 theorem bq_core (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A B : Cut2}
@@ -205,29 +235,9 @@ theorem bq_core (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
       InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨
         Hp σ0 m0 (gOf σ (A.envAt k g st.data)) x)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
-  have hreg : ∀ g' r, (B.regions g')[r]? =
-      ((c0.rs ++ (140, 16) :: extra)[r]?).map fun (p : Nat × Nat) => (g' p.1, p.2) :=
-    fun g' r => (Cut.regions_get B.toCut g' r).trans (by rw [hBrs])
-  have h7 : ∀ g', (B.regions g')[7]? = some (g' 140, 16) := fun g' => by rw [hreg, c0_rs]; rfl
-  have h0 : B.rs[0]? = some (17, fsz + 72) := by rw [hBrs, c0_rs]; rfl
-  refine hA.next (σ := σ) (p := 8) (lim := lim) hm hpc he hF (fun q hq => ?_) (fun q hq => ?_) hcov hP
-  · rw [hBal, List.mem_cons] at hq
-    rcases hq with rfl | hq
-    swap
-    · exact hal q hq
-    show (Kraken.Labels.label! ".LCPI332_6").toBitVec =
-      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0
-    rw [Env.base_eq (h7 _), BitVec.ofInt_ofNat, BitVec.add_zero, h140]
-  · rw [hBbd] at hq
-    rcases List.mem_append.mp hq with hq | hq
-    · exact alignD_ok h hS (region0 (c := B) h0 (h17.trans (base17 hA))) q hq
-    · rw [List.mem_singleton] at hq
-      subst hq
-      show (BinOp.apply .and .W64 ((B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0)
-        (BitVec.ofNat 64 15)).toNat < 1
-      rw [Env.base_eq (h7 _), and15_toNat, BitVec.ofInt_ofNat, BitVec.add_zero, h140, (nib_facts h hS).2.2.2.1]
-      decide
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' :=
+  have hab := bCut_ab h hS hBrs hBal hBbd (h17.trans (base17 hA)) h140 hal
+  hA.next (σ := σ) (p := 8) (lim := lim) hm hpc he hF hab.1 hab.2 hcov hP
 
 /-- **A leaf that writes nothing into a cut of the blocks loop** (`B`, as `bCut` makes it), its new regions (from 8)
 given (`Fresh2`). -/
@@ -338,30 +348,30 @@ theorem kq_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
       (gOf σ (A.envAt k g st.data)) st' :=
   kq_next' h hS hA hm (al := al) rfl rfl rfl rfl rfl h7b hpc hok hro h17 h5 h140 hal hnew hP
 
-/-- **A leaf that writes nothing into a cut of the blocks loop whose one new region, 8, is writable**: a part of a
-block the runtime handed out (`NewBlk`), so apart from the frame, the result and the GOT slots (the entry's, none of
-the runtime's) and from `.LCPI332_6` (data memory and none of the runtime's), and born. -/
-theorem kq_nextW (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A : Cut2}
+/-- **A leaf writing `lim` into a cut of the blocks loop whose one new region, 8, is writable**: a part of a block
+the runtime handed out (`NewBlk`), so apart from the frame, the result and the GOT slots (the entry's, none of the
+runtime's) and from `.LCPI332_6` (data memory and none of the runtime's), and born. -/
+theorem bq_nextW (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {ext : List (Nat × Nat)}
     (hArs : A.rs = c0.rs ++ ext) (hAlab : A.labels = c0.labels) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {s i j n : Nat} {blk : Sym} {regs : List (Reg64 × Sym)}
     {words : List Write} {al : List (Sym × Nat × Int)} {σ : List (Nat × Sym)} (hpc : st'.pc = Host.addrOf (k + i))
-    (hok : quietChk σ A (bCut s i blk [(j, n)] regs words [] al [8]) 8 Sy = true)
+    {lim : List (Nat × Nat × Nat)} (he : edgeOk2 σ A (bCut s i blk [(j, n)] regs words [] al [8]) 8 Sy lim = true)
     (hlow : ∀ r < 23, gOf σ (A.envAt k g st.data) r = g r) (h140 : gOf σ (A.envAt k g st.data) 140 = nibAt)
     (hal : ∀ q ∈ al, q.1.eval ((bCut s i blk [(j, n)] regs words [] al [8]).envAt k (gOf σ (A.envAt k g st.data))
       st'.data) = ((bCut s i blk [(j, n)] regs words [] al [8]).envAt k (gOf σ (A.envAt k g st.data)) st'.data).base
         q.2.1 + BitVec.ofInt 64 q.2.2)
     {σ1 : RtState} (hnb : NewBlk σ0 m0 σ1 st.data (gOf σ (A.envAt k g st.data) j) n) (hn : 0 < n)
-    (hP : st'.data.dmem = st.data.dmem → P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    (hcov : ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x ∨ Hp σ0 m0 g x →
+      InLim ((bCut s i blk [(j, n)] regs words [] al [8]).envAt k (gOf σ (A.envAt k g st.data)) st'.data)
+        (bCut s i blk [(j, n)] regs words [] al [8]).dirty x ∨ Hp σ0 m0 (gOf σ (A.envAt k g st.data)) x)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (bCut s i blk [(j, n)] regs words [] al [8]) P'
       (gOf σ (A.envAt k g st.data)) st' := by
   set B := bCut s i blk [(j, n)] regs words [] al [8]
   set g' := gOf σ (A.envAt k g st.data)
-  have hdm : st'.data.dmem = st.data.dmem := by
-    simp only [quietChk, Bool.and_eq_true, List.isEmpty_iff] at hok
-    exact hm.dmem_eq_ro hA.wf hok.2
-  have hnb' : NewBlk σ0 m0 σ1 st'.data (g' j) n := hnb.of_eq fun q => by rw [hdm]
+  have hnb' : NewBlk σ0 m0 σ1 st'.data (g' j) n := hnb.kept (hm.kept_ro hA.wf)
   have hreg : ∀ r, (B.regions g')[r]? = ((c0.rs ++ [(140, 16), (j, n)])[r]?).map fun (p : Nat × Nat) => (g' p.1, p.2) :=
     fun r => Cut.regions_get B.toCut g' r
   have hAreg : ∀ r, r < 7 → (B.regions g')[r]? = (A.regions g)[r]? := fun r hr => by
@@ -384,7 +394,7 @@ theorem kq_nextW (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       · rw [got_base hA (l := "memcpy") ((hl _).trans rfl) hb2]; rfl
       · rw [got_base hA (l := "memset") ((hl _).trans rfl) hb2]; rfl
       · rw [got_base hA (l := "syscall") ((hl _).trans rfl) hb2]; rfl
-  refine kq_core h hS hA hm (extra := [(j, n)]) rfl rfl rfl hpc hok (hlow 17 (by decide)) h140 hal ?_ hP
+  refine bq_core h hS hA hm (extra := [(j, n)]) rfl rfl rfl hpc he (hlow 17 (by decide)) h140 hal ?_ hcov hP
   intro r hr b n' hb
   have hr8 : r = 8 := by
     rcases Nat.lt_or_ge r 9 with h9 | h9
@@ -413,6 +423,29 @@ theorem kq_nextW (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   · rcases (hnb.2.2 i hi).1 with ho | hu
     · exact .inl (.inl ho)
     · exact .inr (Option.isNone_iff_eq_none.mp hu)
+
+/-- **A leaf that writes nothing into a cut of the blocks loop whose one new region, 8, is writable**
+(`bq_nextW`). -/
+theorem kq_nextW (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {ext : List (Nat × Nat)}
+    (hArs : A.rs = c0.rs ++ ext) (hAlab : A.labels = c0.labels) {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) {s i j n : Nat} {blk : Sym} {regs : List (Reg64 × Sym)}
+    {words : List Write} {al : List (Sym × Nat × Int)} {σ : List (Nat × Sym)} (hpc : st'.pc = Host.addrOf (k + i))
+    (hok : quietChk σ A (bCut s i blk [(j, n)] regs words [] al [8]) 8 Sy = true)
+    (hlow : ∀ r < 23, gOf σ (A.envAt k g st.data) r = g r) (h140 : gOf σ (A.envAt k g st.data) 140 = nibAt)
+    (hal : ∀ q ∈ al, q.1.eval ((bCut s i blk [(j, n)] regs words [] al [8]).envAt k (gOf σ (A.envAt k g st.data))
+      st'.data) = ((bCut s i blk [(j, n)] regs words [] al [8]).envAt k (gOf σ (A.envAt k g st.data)) st'.data).base
+        q.2.1 + BitVec.ofInt 64 q.2.2)
+    {σ1 : RtState} (hnb : NewBlk σ0 m0 σ1 st.data (gOf σ (A.envAt k g st.data) j) n) (hn : 0 < n)
+    (hP : st'.data.dmem = st.data.dmem → P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (bCut s i blk [(j, n)] regs words [] al [8]) P'
+      (gOf σ (A.envAt k g st.data)) st' := by
+  simp only [quietChk, Bool.and_eq_true, List.isEmpty_iff] at hok
+  obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
+  exact bq_nextW h hS hA hArs hAlab hm hpc he hlow h140 hal hnb hn
+    (fun x hx => hx.imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcv hx)
+    (hP (hm.dmem_eq_ro hA.wf hmem))
 
 /-! ## The tag's test -/
 

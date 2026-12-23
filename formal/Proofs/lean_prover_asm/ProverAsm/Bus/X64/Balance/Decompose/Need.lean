@@ -191,14 +191,16 @@ def BlkKept (σ0 : RtState) (m0 : MachineData) (σ σ' : RtState) (d d' : Machin
 def RegKept (d d' : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
   ∀ i < n, d'.dmem.get? (b + BitVec.ofNat 64 i) = d.dmem.get? (b + BitVec.ofNat 64 i)
 
-theorem Held.keep {b : BitVec 64} {n : Nat} (h : Held σ0 m0 σ d b n) (hl : KeepsLive σ σ')
-    (hk : Kept d.dmem d'.dmem)
-    (ho : ∀ k, (b, k) ∈ σ.live → NewBlk σ0 m0 σ d b k → ∀ i < k, ¬σ'.own (b + BitVec.ofNat 64 i)) :
+theorem Held.keep {b : BitVec 64} {n : Nat} (h : Held σ0 m0 σ d b n)
+    (hl : 0 < n → ∀ k, (b, k) ∈ σ.live → NewBlk σ0 m0 σ d b k → (b, k) ∈ σ'.live) (hk : Kept d.dmem d'.dmem)
+    (ho : 0 < n → ∀ k, (b, k) ∈ σ.live → NewBlk σ0 m0 σ d b k → ∀ i < k, ¬σ'.own (b + BitVec.ofNat 64 i)) :
     Held σ0 m0 σ' d' b n := by
+  rcases Nat.eq_zero_or_pos n with h0 | hpos
+  · exact .inl h0
   rcases h with h | ⟨k, hn, hlv, hm, hnw, hnew⟩
   · exact .inl h
-  · exact .inr ⟨k, hn, hl _ hlv, fun i hi => hk _ (hm i hi), hnw,
-      fun i hi => ⟨(hnew i hi).1, ho k hlv ⟨hm, hnw, hnew⟩ i hi⟩⟩
+  · exact .inr ⟨k, hn, hl hpos k hlv ⟨hm, hnw, hnew⟩, fun i hi => hk _ (hm i hi), hnw,
+      fun i hi => ⟨(hnew i hi).1, ho hpos k hlv ⟨hm, hnw, hnew⟩ i hi⟩⟩
 
 /-- **Bytes in a kept region** at offset `o`, within its first `n` bytes. -/
 theorem bytesAt_keep {b : BitVec 64} {n o : Nat} {bs : List UInt8} (hc : RegKept d d' b n)
@@ -249,11 +251,14 @@ theorem DecStatic.held {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat �
   · exact hside 1 (by decide) x hx
   · exact hside 2 (by decide) x hx
 
-/-- **`DecStatic` across a step** that keeps the live blocks and memory, gives the runtime none of the blocks of its
-regions and keeps their bytes. -/
+/-- **`DecStatic` across a step** that keeps its regions' blocks live and memory, gives the runtime none of them
+and keeps their bytes. -/
 theorem DecStatic.frame {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat → BitVec 64}
-    (h : DecStatic a σ0 m0 w beta zeta σ g d) (hl : KeepsLive σ σ') (hk : Kept d.dmem d'.dmem)
-    (ho : ∀ x ∈ staticRegs a w zeta g, ∀ k, (x.1, k) ∈ σ.live → NewBlk σ0 m0 σ d x.1 k → ∀ i < k,
+    (h : DecStatic a σ0 m0 w beta zeta σ g d)
+    (hl : ∀ x ∈ staticRegs a w zeta g, 0 < x.2 → ∀ k, (x.1, k) ∈ σ.live → NewBlk σ0 m0 σ d x.1 k →
+      (x.1, k) ∈ σ'.live)
+    (hk : Kept d.dmem d'.dmem)
+    (ho : ∀ x ∈ staticRegs a w zeta g, 0 < x.2 → ∀ k, (x.1, k) ∈ σ.live → NewBlk σ0 m0 σ d x.1 k → ∀ i < k,
       ¬σ'.own (x.1 + BitVec.ofNat 64 i))
     (hc : ∀ x ∈ staticRegs a w zeta g, RegKept d d' x.1 x.2) : DecStatic a σ0 m0 w beta zeta σ' g d' := by
   obtain ⟨hz, hzH, hz1, hz2, hz3, hw, hwH, hw1, hs, hp1, hp2, hpH, hp⟩ := h
@@ -263,12 +268,13 @@ theorem DecStatic.frame {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat 
   have ms : ∀ l < 3, (g (59 + 7 * l), 24 * (sideW w l).length) ∈ staticRegs a w zeta g ∧
       (g (43 + 4 * l), 8 * ((lays a).getD l ⟨0, []⟩).offsets.length) ∈ staticRegs a w zeta g := fun l hl =>
     ⟨sideRegs_mem hl _ (by simp [sideRegs]), sideRegs_mem hl _ (by simp [sideRegs])⟩
-  refine ⟨esAt_keep (hc _ mz) hz, hzH.keep hl hk (ho _ mz), hz1, hz2, hz3, esAt_keep (hc _ mw) hw,
-    hwH.keep hl hk (ho _ mw), hw1, fun l hl3 => ?_, hp1, hp2, hpH.keep hl hk (ho _ mp), fun s hs16 => ?_⟩
+  refine ⟨esAt_keep (hc _ mz) hz, hzH.keep (hl _ mz) hk (ho _ mz), hz1, hz2, hz3, esAt_keep (hc _ mw) hw,
+    hwH.keep (hl _ mw) hk (ho _ mw), hw1, fun l hl3 => ?_, hp1, hp2, hpH.keep (hl _ mp) hk (ho _ mp),
+    fun s hs16 => ?_⟩
   · obtain ⟨h1, h2, h3, h3H, h4, h5, ⟨h6n, h6⟩, h6H, h7, h8⟩ := hs l hl3
     obtain ⟨ma, mb⟩ := ms l hl3
-    exact ⟨h1, h2, esAt_keep (hc _ ma) h3, h3H.keep hl hk (ho _ ma), h4, h5,
-      ⟨h6n, fun i hi => usizeAt_keep (hc _ mb) (by omega) (h6 i hi)⟩, h6H.keep hl hk (ho _ mb), h7, h8⟩
+    exact ⟨h1, h2, esAt_keep (hc _ ma) h3, h3H.keep (hl _ ma) hk (ho _ ma), h4, h5,
+      ⟨h6n, fun i hi => usizeAt_keep (hc _ mb) (by omega) (h6 i hi)⟩, h6H.keep (hl _ mb) hk (ho _ mb), h7, h8⟩
   · obtain ⟨h1, h2⟩ := hp s hs16
     have : 16 * s + 16 ≤ 16 * 2 ^ busBits := by omega
     exact ⟨usizeAt_keep (hc _ mp) (by omega) h1, usizeAt_keep (hc _ mp) (by omega) h2⟩
@@ -277,7 +283,8 @@ theorem DecStatic.frame {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat 
 theorem DecStatic.keep {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat → BitVec 64}
     (h : DecStatic a σ0 m0 w beta zeta σ g d) (hl : KeepsLive σ σ') (hk : Kept d.dmem d'.dmem)
     (hb : ∀ x ∈ staticRegs a w zeta g, BlkKept σ0 m0 σ σ' d d' x.1) : DecStatic a σ0 m0 w beta zeta σ' g d' :=
-  h.frame hl hk (fun x hx k hlv hnb i hi => (hb x hx k hlv hnb i hi).2) fun x hx i hi => by
+  h.frame (fun _ _ _ _ hlv _ => hl _ hlv) hk (fun x hx _ k hlv hnb i hi => (hb x hx k hlv hnb i hi).2)
+    fun x hx i hi => by
     rcases h.held x hx with h0 | ⟨k, hn, hlv, hnb⟩
     · omega
     · exact (hb x hx k hlv hnb i (by omega)).1

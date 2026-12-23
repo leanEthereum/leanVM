@@ -221,8 +221,17 @@ def cJ (s : Nat) : Cut2 :=
 def cN (s : Nat) : Cut2 :=
   bCut s 4936 (.var 85) [(123, 16)] kR [] [] [(addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)), 8, 0)] [8]
 
+/-- The blocks loop's variables after `grow_one` of the jobs, until 4935 copies their new buffer to `8`:
+`blockVarW` without that copy. -/
+def growVarW : List Write :=
+  [slotW 112 (.var 85), slotW 672 (.var 81), slotW 744 (.var 82), slotW 32 (.var 83), slotW 752 (.var 83),
+    slotW 736 (.var 84)]
+
+/-- A cut of the coordinates loop after `grow_one` of the jobs at directive `i`: `bCut`'s with `growVarW`. -/
+def gCut (s i : Nat) : Cut2 := { bCut s i (.var 85) [] kR [] with words := (cD s).words ++ blockConstW s ++ growVarW }
+
 /-- **After `grow_one`** of the jobs (5021). -/
-def cG (s : Nat) : Cut2 := bCut s 5021 (.var 85) [] kR []
+def cG (s : Nat) : Cut2 := gCut s 5021
 
 /-- **A framework block's coordinates checked against `ζ`** (5036): region 8 the coordinate (32 bytes, read-only)
 at R13 + RAX (ghost 122). -/
@@ -243,7 +252,7 @@ def cQh (s : Nat) : Cut2 := bCut s 4973 (.var 85) [] (kR ++ [(.rax, .var 125)]) 
 def cJh (s : Nat) : Cut2 := bCut s 5003 (.var 85) [] (kR ++ [(.rax, .var 122), (.rdx, .var 123)]) []
 
 /-- **The jobs reloaded after `grow_one`** (4933). -/
-def cGr (s : Nat) : Cut2 := bCut s 4933 (.var 85) [] kR []
+def cGr (s : Nat) : Cut2 := gCut s 4933
 
 /-! ## The jobs loop -/
 

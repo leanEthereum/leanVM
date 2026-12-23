@@ -88,24 +88,26 @@ theorem jobsW_ghosts {g g' : Nat → BitVec 64} (h82 : g' 82 = g 82) (h84 : g' 8
 /-- No block written: the sides loop's head's. -/
 def noW (_ : Nat → BitVec 64) : List (BitVec 64 × Nat) := []
 
-/-- **The blocks `W` hold none of the bytes `DecStatic` reads.** -/
+/-- The ghosts of the blocks the drops free (`DecLive`). -/
+def liveGhosts : List Nat := [33, 37, 38, 43, 47, 51]
+
+/-- **The blocks `W` hold none of the bytes `DecStatic` reads**, nor the first byte of a block the drops free. -/
 def WFree (a : BalanceArgs) (w zeta : List E) (g : Nat → BitVec 64) (W : List (BitVec 64 × Nat)) : Prop :=
-  ∀ x ∈ staticRegs a w zeta g, ∀ i < x.2, ¬InBlk W (x.1 + BitVec.ofNat 64 i)
+  (∀ x ∈ staticRegs a w zeta g, ∀ i < x.2, ¬InBlk W (x.1 + BitVec.ofNat 64 i)) ∧ ∀ j ∈ liveGhosts, ¬InBlk W (g j)
 
 theorem not_inBlk_nil {q : BitVec 64} : ¬InBlk [] q := fun ⟨_, hx, _⟩ => nomatch hx
 
 theorem wFree_nil {a : BalanceArgs} {w zeta : List E} {g : Nat → BitVec 64} : WFree a w zeta g [] :=
-  fun _ _ _ _ => not_inBlk_nil
+  ⟨fun _ _ _ _ => not_inBlk_nil, fun _ _ => not_inBlk_nil⟩
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
-/-- **What every cut of side `s`'s pass has**, with the blocks `W g` it may write and its own facts `Q`. -/
-def PSide (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+/-- **`PSide`'s facts with the runtime at `σ`.** -/
+def PSideIn (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
-    Kept m0.dmem d.dmem ∧
+    (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  RtAt rt σ0 m0 σ d ∧ Kept m0.dmem d.dmem ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
         transcriptRun (sidesRun a (w, beta, zeta) s) sp = some ((fs, cs), sp', bytes') ∧
@@ -113,6 +115,12 @@ def PSide (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
         ∃ L, Blocks σ0 m0 σ d (W g ++ L) ∧ ClaimsIn d.dmem L g cs ∧
           (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
+
+/-- **What every cut of side `s`'s pass has**, with the blocks `W g` it may write and its own facts `Q`. -/
+def PSide (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+    (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, PSideIn rt S σ0 m0 a s W Q σ g d
 
 /-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms, if a side, still `BusForm::new`'s. -/
 def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

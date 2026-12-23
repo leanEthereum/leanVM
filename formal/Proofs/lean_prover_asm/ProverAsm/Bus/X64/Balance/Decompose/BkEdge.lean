@@ -7,7 +7,6 @@ public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 import ProverAsm.Witness.X64.Tramp.Run.Kit
 import ProverAsm.Bus.X64.Balance.Forms.Step
 import ProverAsm.Commit.X64.Absorb.Div
-import ProverAsm.Heavy
 
 /-!
 # `prove_balance`'s sides loop: from `cO s` to the side's first block
@@ -37,7 +36,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance
 /-- The block's words' ghosts (91 to 93) are free in `cBk0 s`. -/
 theorem cBk0_free : ∀ s < 3, ∀ j ∈ [91, 92, 93],
     (∀ p ∈ (cBk0 s).rs, p.1 ≠ j) ∧ stFree (some j) (cBk0 s).S = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `cO s`'s walk's check, by part. -/
 theorem cOChk_parts {s : Nat} {S0 S1 S2 S3 : SState} (h : cOChk s S0 S1 S2 S3 = true) :

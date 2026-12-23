@@ -200,30 +200,33 @@ theorem PSide.keepW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
       unfold Apart at this
       omega
   have hnw := hBL.nw
-  have hS' : DecStatic a σ0 m0 w beta zeta σ g d' := hS.frame (fun _ h => h) hk
-    (fun _ _ _ _ hnb i hi => (hnb.2.2 i hi).2) fun x hx i hi => by
+  have hS' : DecStatic a σ0 m0 w beta zeta σ g d' := hS.frame (fun _ _ _ _ h _ => h) hk
+    (fun _ _ _ _ _ hnb i hi => (hnb.2.2 i hi).2) fun x hx i hi => by
       rcases hS.held x hx with h0 | ⟨k, hn, -, -, -, hnew⟩
       · omega
-      · exact hsrc _ (hnew i (by omega)).1 (hWf x hx i hi)
+      · exact hsrc _ (hnew i (by omega)).1 (hWf.1 x hx i hi)
   have hsame : SameOutside d.dmem d'.dmem fun p => scratchRet m0 S p ∨ InBlk (W g) p := fun p hp =>
     Classical.byContradiction fun hne => hp (hchg p hne)
   refine ⟨hdf, hin, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ, hrt σ L hrt0 hB, hk0.trans hk, w, beta,
     zeta, sp, bytes, hM, hS'.ghosts fun j _ hj => hg j (by omega), fun j hj => ?_, fs, cs, sp', bytes', hrun,
-    ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, fun x hx i hi => ?_, L,
+    ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩, L,
     by rw [hW]; exact hB.step (fun _ h => h) hk fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2, ?_, fun l hl => ?_,
     fun l h1 h2 => ?_, hQ σ (w, beta, zeta) cs L hS hB hLk hq⟩
   · obtain ⟨n, hn, hlv, hnb⟩ := hL j hj
     have hj81 : j < 81 := by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega
     exact ⟨n, hn, by rw [hg j hj81]; exact hlv, by rw [hg j hj81]; exact hnb.kept hk⟩
   · rw [hg 30 (by decide)]
-    exact ProverStateAt.keep hps (fun _ h => h) hk hsame fun p hp hR =>
+    exact ProverStateAt.keep hps (fun _ _ h => h) hk hsame fun p hp hR =>
       hR.elim (hpr p hp).2.1 (hpr p hp).2.2.2
   · exact hpb.imp id fun hpb b hb => ⟨(hpb b hb).1, (hpb b hb).2.kept hk⟩
   · rw [hg 30 (by decide)] at hp
     obtain ⟨h1, h2, h3, h4⟩ := hpr p hp
     exact ⟨h1, h2, hk _ h3, by rw [hW]; exact h4⟩
   · rw [hW]
-    exact hWf x (by rwa [staticRegs_ghosts fun j _ hj => hg j (by omega)] at hx) i hi
+    exact hWf.1 x (by rwa [staticRegs_ghosts fun j _ hj => hg j (by omega)] at hx) i hi
+  · have hj81 : j < 81 := by simp only [liveGhosts, List.mem_cons, List.not_mem_nil, or_false] at hj; omega
+    rw [hW, hg j hj81]
+    exact hWf.2 j hj
   · obtain ⟨h36, h34, hb, hc⟩ := ClaimsIn.keep hnw hLk hC
     exact ⟨by rw [hg 36 (by decide)]; exact h36, by rw [hg 34 (by decide)]; exact h34,
       by rw [hg 35 (by decide)]; exact hb, by rw [hg 35 (by decide)]; exact hc⟩

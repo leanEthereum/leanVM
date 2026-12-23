@@ -60,11 +60,12 @@ theorem off_off (a : BitVec 64) (i j : Nat) :
     a + BitVec.ofNat 64 i + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (i + j) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-/-- **A `ProverState` across a step** that keeps the live blocks and memory and changes no byte of the state or of
+/-- **A `ProverState` across a step** that keeps its blocks live and memory and changes no byte of the state or of
 its blocks. -/
 theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 → Prop} {a : BitVec 64}
     {sp : LeanVM.Protocol.Compile.Sponge} {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
-    (hP : ProverStateAt σ d a sp proof openings h) (hl : KeepsLive σ σ') (hk : Kept d d')
+    (hP : ProverStateAt σ d a sp proof openings h) (hl : ∀ b ∈ h.blocks, b ∈ σ.live → b ∈ σ'.live)
+    (hk : Kept d d')
     (hs : SameOutside d d' R)
     (hR : ∀ p, ProverAsm.Statement.TranscriptTier.InRegions ((a, psSize) :: h.blocks) p → ¬R p) :
     ProverStateAt σ' d' a sp proof openings h := by
@@ -73,15 +74,15 @@ theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 �
     hR _ ⟨_, List.mem_cons_self, inRange_off hi⟩
   have hblk : ∀ b ∈ h.blocks, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i) := fun b hb i hi =>
     hR _ ⟨b, List.mem_cons_of_mem _ hb, inRange_off hi⟩
-  have hlive : ∀ {bs}, BlocksLive σ d bs → BlocksLive σ' d' bs := fun h =>
-    BlocksLive.keep (fun b hb => ⟨hl _ (h b hb).1, (h b hb).2⟩) hk
+  have hlive : ∀ {bs}, (∀ b ∈ bs, b ∈ h.blocks) → BlocksLive σ d bs → BlocksLive σ' d' bs := fun hs hb =>
+    BlocksLive.keep (fun b hb' => ⟨hl _ (hs b hb') (hb b hb').1, (hb b hb').2⟩) hk
   have hcap : ∀ {hv : VecHdr} {n i : Nat}, i < n → n ≤ hv.cap.toNat → hv.cap ≠ 0 := fun hi hn h0 => by
     rw [h0] at hn
     exact absurd (Nat.lt_of_lt_of_le hi hn) (Nat.not_lt_zero _)
   have hvec : ∀ x hv bytes, BytesVecAt σ d x hv bytes → (∀ i < vecSize, ¬R (x + BitVec.ofNat 64 i)) →
       hv.block 1 ⊆ h.blocks → BytesVecAt σ' d' x hv bytes := by
     intro x hv bytes ⟨hh, hlv, hby⟩ hx hsub
-    refine ⟨VecHdrAt.keep hh hs hx, hlive hlv, BytesAt.keep hby hs fun i hi => ?_⟩
+    refine ⟨VecHdrAt.keep hh hs hx, hlive (fun b hb => hsub hb) hlv, BytesAt.keep hby hs fun i hi => ?_⟩
     have hne := hcap hi hh.2.2.2
     exact hblk (hv.ptr, 1 * hv.cap.toNat) (hsub (by simp [VecHdr.block]; exact hne)) i (by have := hh.2.2.2; omega)
   refine ⟨FsAt.keep hfs hs fun i hi => hps i (by simp only [stateSize, psSize] at hi ⊢; omega),
@@ -89,7 +90,7 @@ theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 �
       (fun b hb => List.mem_append_left _ (List.mem_append_left _ hb)),
     VecHdrAt.keep hoh hs (fun i hi => by
       rw [off_off]; exact hps _ (by simp only [vecSize, openingsOff, psSize] at hi ⊢; omega)),
-    hlive hol, hsl, fun i hi hi' => hvec _ _ _ (hslots i hi hi') (fun j hj => ?_)
+    hlive (fun b hb => List.mem_append_left _ (List.mem_append_right _ hb)) hol, hsl, fun i hi hi' => hvec _ _ _ (hslots i hi hi') (fun j hj => ?_)
       (fun b hb => List.mem_append_right _ (List.mem_flatMap.2 ⟨_, List.getElem_mem _, hb⟩)), hdis⟩
   have hne := hcap hi hoh.2.2.2
   rw [off_off]
@@ -127,7 +128,8 @@ theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0
   have hsame : SameOutside dS d.dmem fun p => σS.own p ∨ dS.get? p = none ∨ Below S m0 p := fun p hp =>
     Classical.byContradiction fun hne => hp (hc p hne)
   refine ⟨w, beta, zeta, sp, bytes, hM, ((hS.keep hl hk fun x _ => hb x.1).ghosts hgX),
-    ⟨pv, h30 ▸ ProverStateAt.keep hP hl hk hsame fun p hp => hkeep p (h30 ▸ hp), hgr, ?_, fun p hp => ?_⟩,
+    ⟨pv, h30 ▸ ProverStateAt.keep hP (fun b _ => hl b) hk hsame fun p hp => hkeep p (h30 ▸ hp), hgr, ?_,
+      fun p hp => ?_⟩,
     fun j hj => ?_⟩
   · refine hpb.imp id fun hpb b hb' => ?_
     obtain ⟨hlv, hm, hnw, hnew⟩ := hpb b hb'
