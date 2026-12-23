@@ -229,10 +229,6 @@ def wJ : List Write :=
   [⟨0, 104, 8, .ptr 0 1352⟩, ⟨0, 328, 8, .ptr 0 2200⟩, ⟨0, 1352, 8, .var 22⟩, ⟨0, 1360, 8, .lit 4096⟩,
     ⟨0, 1368, 8, .var 26⟩, ⟨0, 1720, 8, .ptr 0 199⟩, ⟨0, 2200, 8, .ptr 0 1720⟩, ⟨0, 2208, 8, .ptr 0 1352⟩]
 
-/-- `IN_TASK`'s `tls_index` (`…@TLSLD`), `__tls_get_addr`'s argument. -/
-def inTaskTlsIndex : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
 /-- **After `__tls_get_addr`** (209), where `g_powers`' dispatch (D1) begins: RAX the thread's block of
 thread-local storage (ghost 23), R13 the buffer. -/
 def cT : Cut2 where
