@@ -3,7 +3,7 @@ module
 public import ProverAsm.Contract.Commit.MerkleSinkSim
 public import ProverAsm.Runtime.MerkleInst.Simulates
 public import ProverAsm.Runtime.MerkleInst.Congr
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 
 /-!
 # The Merkle sink's per-call precondition
@@ -67,7 +67,7 @@ theorem G0_mul (cx : Ctx) : cx.G0 * 2 ^ cx.sh.b = 2 ^ cx.sh.h := by
 theorem wordOf_of_usizeAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
     wordOf d a 8 = v :=
   (wordAt_of_digits (n := 8) (h.1.trans_eq (by decide)) fun i hi ↦ by
-    rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]
+    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
 section
