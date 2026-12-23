@@ -74,17 +74,26 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
+/-- **What the head holds** of `c1394` at `st`, at the head's data `d`: `P1394`, RBX `TOPOLOGY`'s
+second count, the head words of the dispatch's end (`headWord`). -/
+structure HeadV (k : Nat) (c : Call) (g : Nat → BitVec 64) (st : MachineState) (d : MachineData) :
+    Prop where
+  p : P1394 c g d
+  rbx : reg d .rbx = g 128
+  words : ∀ w ∈ c1529.words, headWord w = true →
+    WordAt d.dmem (c.base + BitVec.ofNat 64 w.off) 8 (w.v.eval (c1394.envAt k g st.data)).toNat
+
 /-- **From the tags zeroed to the head** (`1406`): `AtHead` with `tasksM c` tasks, away from
-`c1394` since `st`, the walk's writes in the frame, the run's blocks and the buffer. -/
+`c1394` since `st`, the walk's writes in the frame, the run's blocks and the buffer; `HeadV`. -/
 theorem head_at (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ lines σc,
       AtHead valueSite k c c1394 (P1394 c) g st (InLim (c1394.envAt k g st.data) lim0) lines
         ((g 131, 128 * c.X.T) :: blk1239 c g) σc (tasksM c) st' ∧
-      WordAt st'.data.dmem (c.base + BitVec.ofNat 64 48) 8 c.X.it.toNat) st := by
+      WordAt st'.data.dmem (c.base + BitVec.ofNat 64 48) 8 c.X.it.toNat ∧ HeadV k c g st st'.data) st := by
   obtain ⟨rsp, r14, wl, wmu, u144, u48⟩ := w1394_ok
   obtain ⟨k144, k48⟩ := c1394_words
-  obtain ⟨hB, -⟩ := hA.p
+  obtain ⟨hB, hT0⟩ := hA.p
   have hb0 := region0 hA rfl
   refine At2.walk hp hA w1394 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -110,8 +119,27 @@ theorem head_at (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → Bi
   have hit : WordAt st1.data.dmem (c.base + BitVec.ofNat 64 48) 8 c.X.it.toNat := by
     have := hword k48 (by decide) u48
     rwa [show (Sym.var 112).eval (c1394.envAt k g st.data) = g 112 from rfl, hB.tls.1] at this
+  -- The head's facts: the tags kept (the walk writes only the frame), the words.
+  have hT1 : Tags0 st1.data.dmem (g 131) c.X.T := hT0.keep hs fun t ht i hi hx ↦ by
+    have hin : InRange (g 131) (128 * c.X.T) (g 131 + BitVec.ofNat 64 (128 * t) + BitVec.ofNat 64 i) := by
+      rw [add_add_ofNat]; exact inRange_of_lt _ (by have := hB.T57; omega)
+    exact he.block_not_stack hr List.mem_cons_self hin (lim0_stack he hb0 hx)
+  have hwd : ∀ w ∈ c1529.words, headWord w = true →
+      WordAt st1.data.dmem (c.base + BitVec.ofNat 64 w.off) 8
+        (w.v.eval (c1394.envAt k g st.data)).toNat := by
+    intro w hw hh
+    obtain ⟨r, o, n, v⟩ := w
+    simp only [headWord, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at hh
+    obtain ⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, h16⟩, ho⟩, -⟩, -⟩, -⟩, (⟨hmem, hu⟩ | hwr)⟩ := hh
+    · exact hword hmem ho hu
+    · have hb := hm.bytesAt_write hb0 ho (ProverX64V3Clmul.Runtime.wroteAt_get hwr)
+      refine wordAt_of_bytesAt' (fun i hi ↦ ?_) (v.eval _).isLt
+      simp only [List.length_map, List.length_range] at hi
+      exact hb i (by simp [hi])
+  have hV : HeadV k c g st st1.data :=
+    ⟨⟨hB1, hT1⟩, hm.regs .rbx _ w1394_rbx, hwd⟩
   refine ⟨lines, σc, ⟨hpc, ?_, ?_, ?_, tasksM_lt he, ⟨hA, hk, fun p hp ↦ hs p fun h ↦ hp (.inl h),
-    fun p hp ↦ .inl ?_, hr, hm.df.trans hB.k.df⟩, fun r hr ↦ (by cases hr), .inr hit⟩, hit⟩
+    fun p hp ↦ .inl ?_, hr, hm.df.trans hB.k.df⟩, fun r hr ↦ (by cases hr), .inr hit⟩, hit, hV⟩
   · rw [show rspOf st1.data = _ from hm.regs .rsp _ rsp]
     show (c1394.envAt k g st.data).base 0 + BitVec.ofInt 64 16 = _
     rw [Env.base_eq hb0]
@@ -137,7 +165,7 @@ theorem value_head (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
       AtHead valueSite k c c1394 (P1394 c) g st (InLim (c1394.envAt k g st.data) lim0) lines
         ((g 131, 128 * c.X.T) :: blk1239 c g) σc (tasksM c) ⟨d0, Host.addrOf (k + 1406)⟩ ∧
       (AtInl valueSite k c [] d0 st' ∨ AtPool valueHead k c (tasksM c) d0 st')) st :=
-  (head_at hp he hA).bind fun st1 ⟨lines, σc, h, _⟩ ↦ by
+  (head_at hp he hA).bind fun st1 ⟨lines, σc, h, _, _⟩ ↦ by
     obtain ⟨d0, pc⟩ := st1
     have hpc : pc = Host.addrOf (k + 1406) := h.pc
     subst hpc
