@@ -45,8 +45,10 @@ end
 /-- `verifier::hash::keccak_f`. -/
 def verifierKeccakFLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier4hash8keccak_f"
 
-/-- The verifier's `keccak_f`'s stack: the return address, six pushes and 304 bytes of locals. -/
-def verifierKeccakFStack : Nat := 8 + 48 + 304
+/-- The verifier's `keccak_f`'s stack below RSP, in `Statement.Keccak.keccakFStack`'s convention (the return address
+not counted): six pushes, the 304 bytes of `subq $304, %rsp`, and the red zone below them, which the code writes down
+to `-128(%rsp)`. -/
+def verifierKeccakFStack : Nat := 48 + 304 + 128
 
 section
 variable [Kraken.Labels]
