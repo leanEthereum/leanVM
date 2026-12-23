@@ -137,16 +137,12 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem noRet_mDa : Stmt.noRetList mDa = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem noRet_mDaZ : Stmt.noRetList mDaZ = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem noRet_mLeaf : Stmt.noRetList mLeaf = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem noRet_mAgg : Stmt.noRetList mAgg = true := by decide +kernel
 
 theorem gen_add_one_ne : gen + (1 : E) ≠ 0 := by
@@ -154,7 +150,6 @@ theorem gen_add_one_ne : gen + (1 : E) ≠ 0 := by
   have h1 : gen ^ 1 = gen ^ 0 := by rw [pow_one, pow_zero]; exact e_add_eq_zero_iff.mp h
   exact absurd (gen_pow_inj' (by norm_num) (by norm_num) h1) (by norm_num)
 
-set_option maxRecDepth 100000 in
 /-- **The facts of a run of `main`'s body**, on a memory image read through a table's reader,
 given `exponent_tables`' (B1-a) and `claim_list_digest`'s statements. -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)

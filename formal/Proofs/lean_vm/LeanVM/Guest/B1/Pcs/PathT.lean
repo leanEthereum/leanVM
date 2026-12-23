@@ -323,7 +323,6 @@ def pcsPathNames : List FnId :=
 def pcsPathBody (i : ℕ) : List Stmt :=
   pcsPathT (pcsPathShapes.getD i (0, 0)).1 (pcsPathShapes.getD i (0, 0)).2
 
-set_option maxRecDepth 100000 in
 /-- **Every specialisation of `pcs_path` is the template**, by the kernel. -/
 theorem pcsPath_found :
     coreRunB [

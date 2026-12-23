@@ -68,7 +68,6 @@ instance (p : FnId × FnId × FnId × OqShape) : Decidable (OqSide p) := by
 /-- No entry: `getD`'s fallback. -/
 def oqNone : FnId × FnId × FnId × OqShape := (0, 0, 0, ⟨0, 0, 0, 0⟩)
 
-set_option maxRecDepth 100000 in
 /-- **Every entry has its shape facts**, by the kernel. -/
 theorem oqSide_all : ∀ p ∈ openingQueriesLoops, OqSide p := by decide +kernel
 

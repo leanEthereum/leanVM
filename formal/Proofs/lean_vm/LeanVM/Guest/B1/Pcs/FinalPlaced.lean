@@ -151,7 +151,6 @@ def finalLoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 1) && (decide (q.2 = lsQ) || decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5))) ||
   gcLoadOk queryGrind 44 q
 
-set_option maxRecDepth 100000 in
 /-- Every load of the body is one of `finalLoadOk`. -/
 theorem finalFlat_loads : (finalFlat.filterMap Stmt.loadS).all finalLoadOk = true := rfl
 
@@ -198,15 +197,12 @@ def finalPreA : List Stmt := finalLoads ⧺ finalChecks ⧺ finalMessage
 /-- The body after the inlined grind, before its `ret`. -/
 def finalPreB : List Stmt := finalQueries 93 ⧺ finalClosing 95
 
-set_option maxRecDepth 100000 in
 /-- The body before its `ret` around its inlined grind. -/
 theorem finalFlat_split :
     finalFlat = finalPreA ++ (gcInlineT queryGrind 44 (.n 41) (.n 3) ++ finalPreB) := rfl
 
-set_option maxRecDepth 100000 in
 theorem finalPreA_noWin : finalPreA.all noWinS = true := rfl
 
-set_option maxRecDepth 100000 in
 theorem finalPreB_noWin : finalPreB.all noWinS = true := rfl
 
 /-- **`pcs_final`'s events are exact at a valuation under which its body holds**, with the inlined
@@ -242,7 +238,6 @@ theorem dispOk_of_dispIn {σ : Val} {l : List (V × ℕ)}
     exact dispOk_pow hx (lt_of_lt_of_le hj hlen) h64
   | _ => trivial
 
-set_option maxRecDepth 100000 in
 /-- The body dispatches on the grind's bits, the final polynomial's selector and the pair. -/
 theorem finalFlat_disp :
     finalFlat.all (dispIn [(.n 8, pcsGrindArms), (.n 4, pcsYrCap), (.n 10, pcsPairs)]) = true :=

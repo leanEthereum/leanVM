@@ -78,7 +78,6 @@ theorem deferOfCells_of {d : BytecodeClaim} (hl : d.bytecodePoint.length = bytec
     List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl]
   simp
 
-set_option maxRecDepth 100000 in
 
 theorem length_readCells (rd : Reader) (p : E) (n : ℕ) : (readCells rd p n).length = n := by
   rw [readCells_eq_memRun, length_memRun]

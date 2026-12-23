@@ -42,13 +42,10 @@ open LeanPcs
 
 /-! ## The body before its `ret` -/
 
-set_option maxRecDepth 100000 in
 theorem finalFlat_cflat : finalFlat.all LeanVM.Guest.Core.Stmt.flat = true := rfl
 
-set_option maxRecDepth 100000 in
 theorem finalFlat_flatND : finalFlat.all Digest.flatND = true := rfl
 
-set_option maxRecDepth 100000 in
 theorem finalFlat_noLoadIte : finalFlat.all noLoadIte = true := rfl
 
 /-- The body pops nothing itself: its skeleton is its eight frames. -/

@@ -15,7 +15,6 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 /-- **`main_loop3`'s body** is `atomDeadOk` throughout. -/
 theorem deadBody_loop2 : listDeadOk (deadList (fn_idx% «main_loop3»)) (fn% «main_loop3»).body = true :=
   listDeadB_sound (m := deadMask xDeadIdx) (by decide +kernel) _ (by rw [← deadB.kc_eq]; decide +kernel)

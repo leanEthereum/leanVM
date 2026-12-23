@@ -153,7 +153,6 @@ theorem mem_of_addrRuns {p : V} {outs : List V} :
       obtain ⟨rfl, rfl⟩ := List.cons.inj heq
       exact List.mem_cons_of_mem _ (mem_of_addrRuns h)
 
-set_option maxRecDepth 100000 in
 /-- The body's three frame pointers and their runs: the next root's permutation's, the query
 grind's and `λ`'s. -/
 theorem levelBody_addrRuns (folds : ℕ) (tree : FnId) :

@@ -61,7 +61,6 @@ private theorem segAtomK_eq (a : Atom) : segAtomK a = (atomUnplaced a && segLoad
   case hint h => cases h <;> rfl
   all_goals rfl
 
-set_option maxRecDepth 100000 in
 /-- **The check's statements of `main_loop3` load only the claim**, by the kernel. -/
 theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop3»).body.drop
     (pos% «main_loop3» "s3.i4:verify_lean_xmss.s0#0")).take

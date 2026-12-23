@@ -60,7 +60,6 @@ structure OsCalleesRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
 
 /-! ### The kernel's checks -/
 
-set_option maxRecDepth 100000 in
 theorem merkleCap_leafSpec :
     (merkleCapNames.all fun p => leafSpecB p.1 (merkleCapSpec p.2)) = true := by
   decide +kernel
@@ -69,7 +68,6 @@ theorem iz_leafSpec : LeafSpecOk fn_idx% «is_zero» [] := by
   have hf : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core := find% «is_zero»
   exact ⟨_, hf, fun _ hq ↦ absurd hq List.not_mem_nil, by decide +kernel⟩
 
-set_option maxRecDepth 100000 in
 theorem foldFinal_leafSpec :
     (foldFinalMsgNames.all fun p => leafSpecB p.1 (foldFinalSpec p.2)) = true := by
   decide +kernel

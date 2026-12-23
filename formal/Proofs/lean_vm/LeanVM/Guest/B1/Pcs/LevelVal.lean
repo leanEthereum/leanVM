@@ -325,7 +325,6 @@ def levelLoadOk (q : V × ℕ) : Bool :=
     decide (8 ≤ q.2 ∧ q.2 < 13)) ||
   gcLoadOk queryGrind 122 q
 
-set_option maxRecDepth 100000 in
 /-- Every load of the body is one of `levelLoadOk`. -/
 theorem levelPre_loads (folds : ℕ) (tree : FnId) :
     ((levelPre folds tree).filterMap Stmt.loadS).all levelLoadOk = true := rfl
@@ -427,10 +426,8 @@ theorem levelPre_split (folds : ℕ) (tree : FnId) :
     levelPre folds tree =
       levelPreA folds ++ (gcInlineT queryGrind 122 (.n 118) (.n 3) ++ levelPreB tree) := rfl
 
-set_option maxRecDepth 100000 in
 theorem levelPreA_noWin (folds : ℕ) : (levelPreA folds).all noWinS = true := rfl
 
-set_option maxRecDepth 100000 in
 theorem levelPreB_noWin (tree : FnId) : (levelPreB tree).all noWinS = true := rfl
 
 /-- **`pcs_level`'s events are exact at a valuation under which its body holds**, with the inlined

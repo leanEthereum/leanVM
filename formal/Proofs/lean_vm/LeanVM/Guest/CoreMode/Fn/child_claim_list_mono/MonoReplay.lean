@@ -155,7 +155,6 @@ private theorem loop_facts {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some
       64 ≤ B2C.fs f :=
   ⟨fn, hf, hl, he, hp, hs⟩
 
-set_option maxRecDepth 100000 in
 private theorem monoFacts5 : MonoFacts listFns5 where
   find := find_coreOf find% «child_claim_list_mono__L5»
   loops := by
@@ -172,7 +171,6 @@ private theorem monoFacts5 : MonoFacts listFns5 where
   top := by decide +kernel
   params := by decide +kernel
 
-set_option maxRecDepth 100000 in
 private theorem monoFacts3 : MonoFacts listFns3 where
   find := find_coreOf find% «child_claim_list_mono__L3»
   loops := by

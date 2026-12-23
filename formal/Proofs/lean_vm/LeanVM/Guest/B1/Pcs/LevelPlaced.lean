@@ -261,13 +261,11 @@ theorem levelBuf_reads {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
 
 /-! ## The body's static facts -/
 
-set_option maxRecDepth 100000 in
 /-- The body's three dispatches. -/
 theorem levelPre_dispS (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap dispS =
       [(.n 7, foldArms), (.n 9, oodArms), (.n 10, positionsArms)] := rfl
 
-set_option maxRecDepth 100000 in
 /-- **The six frames the body sets up.** -/
 theorem levelPre_callsFull (folds : ℕ) (tree : FnId) (σ : Val) :
     flatCalls (levelPre folds tree) σ =
