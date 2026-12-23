@@ -136,10 +136,11 @@ def callTo (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) (c : Label) (r : 
 last, to the join with no pairs (the dangling `8`, length and capacity `0`). -/
 def fA (k : Nat) (lf : Leaf) : Bool :=
   stopLf lf ||
-    (edgeTo (cA k) (tgtA k) lf 839 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
-    (callTo (cA k) (tgtA k) lf "malloc" 853 (plW k) (rD + 3) && hasC lf.conds [(tagC k, false)] &&
-      regIs lf .rdi (.lit 96)) ||
-    edgeTo (cA k) (tgtA k) lf 907 [(165, .label ".LCPI325_1"), (166, .lit 8), (167, .lit 0), (168, .lit 0)] (rD + 2)
+    (decide (k < 210) && edgeTo (cA k) (tgtA k) lf 839 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
+    (decide (k < 210) && callTo (cA k) (tgtA k) lf "malloc" 853 (plW k) (rD + 3) &&
+      hasC lf.conds [(tagC k, false)] && regIs lf .rdi (.lit 96)) ||
+    (k == 210 && edgeTo (cA k) (tgtA k) lf 907
+      [(165, .label ".LCPI325_1"), (166, .lit 8), (167, .lit 0), (168, .lit 0)] (rD + 2))
 
 /-- `cM1 k`: the block not null, on to `cM1b k`. -/
 def fM1 (k : Nat) (lf : Leaf) : Bool :=
@@ -156,14 +157,16 @@ def fM1b (k : Nat) (lf : Leaf) : Bool :=
 last, to the sort (two pairs or more) or the join. -/
 def fB (k : Nat) (lf : Leaf) : Bool :=
   stopLf lf ||
-    (edgeTo (cB k) (tgtB k) lf 865 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
-    (edgeTo (cB k) (tgtB k) lf 885 ((172, slotS) :: plW k) (rD + 3) &&
+    (decide (k < 210) && edgeTo (cB k) (tgtB k) lf 865 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
+    (decide (k < 210) && edgeTo (cB k) (tgtB k) lf 885 ((172, slotS) :: plW k) (rD + 3) &&
       hasC lf.conds [(lenC, true), (tagC k, false)]) ||
-    (callTo (cB k) (tgtB k) lf ProverAsm.Statement.RawVec.coreReserveSym 883 (plW k) (rD + 3) &&
+    (decide (k < 210) &&
+      callTo (cB k) (tgtB k) lf ProverAsm.Statement.RawVec.coreReserveSym 883 (plW k) (rD + 3) &&
       hasC lf.conds [(lenC, false), (tagC k, false)] && regIs lf .rdi (.ptr 0 1352) && regIs lf .rsi (.var 168) &&
       regIs lf .rdx (.lit 1) && regIs lf .rcx (.lit 8) && regIs lf .r8 (.lit 24)) ||
-    (edgeTo (cB k) (tgtB k) lf 1408 [] (rD + 2) && hasC lf.conds [(twoC, true)]) ||
-    (edgeTo (cB k) (tgtB k) lf 907 [(165, .label ".LCPI325_1")] (rD + 2) && hasC lf.conds [(twoC, false)])
+    (k == 210 && edgeTo (cB k) (tgtB k) lf 1408 [] (rD + 2) && hasC lf.conds [(twoC, true)]) ||
+    (k == 210 && edgeTo (cB k) (tgtB k) lf 907 [(165, .label ".LCPI325_1")] (rD + 2) &&
+      hasC lf.conds [(twoC, false)])
 
 /-- `cRv k`: on to the push, its slot. -/
 def fRv (k : Nat) (lf : Leaf) : Bool :=
