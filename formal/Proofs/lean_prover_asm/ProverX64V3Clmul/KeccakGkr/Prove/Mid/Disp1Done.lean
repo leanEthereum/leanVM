@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Pre
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Words
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.GotRegion
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSpec
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
@@ -23,7 +24,8 @@ with `P883`, the head's ghosts:
   for the first claim's `mu`), the `BitFold`s (`Val1`, their bytes none of the dispatch's writes
   after the call, `notDispW_block`), the run with the new blocks (`apart_new`).
 
-`disp_883`: from `c746` with `P746` to `c883` with `P883` or a stop, under the kit's `DispSpec`.
+`disp_883`: from `c746` with `P746` to `c883` with `P883` or a stop, by the kit's `disp_spec` for
+the site's walks `D`, `I`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -249,21 +251,22 @@ theorem c883_of_done (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746
     subst hq
     exact align0 he hb0'
 
-/-- **The dispatch** from `c746` to `c883`, or a stop, under the kit's `DispSpec` and the calls'
-contracts. -/
+/-- **The dispatch** from `c746` to `c883`, or a stop, by the kit's `disp_spec` on the site's
+walks, under the calls' contracts. -/
 theorem disp_883 (hp : Placed WitnessProve.code k) (he : Entry c) {Sd Si Sw : Nat}
     (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S)
     (hwake : FutexWakeSpec Sw) (hdr : FoldsDrainSpec c.rt Sd c.X.T c.X.tbs c.X.off c.X.cell)
     (hin : FoldsInlineSpec c.rt Si c.X.T c.X.tbs c.X.off c.X.cell)
-    (D : DispCode WitnessProve.code K1)
-    (hds : DispSpec D k c (nG c) Sd Si Sw (Bf1 c g) (Val1 c (yOf c g st.data.dmem) st.data)
-      (Pre1 (Sd + drainFrame) c (yOf c g st.data.dmem) st.data)
-      (Pre1 Si c (yOf c g st.data.dmem) st.data))
+    (hvt : ProveVt c.Rd c.m0.dmem foldsVt foldsTramp) (D : DispCode WitnessProve.code K1)
+    (I : InlCode WitnessProve.code K1)
     (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g' st') st := by
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.p.p.run
-  refine (hds hp he hSd hSi hSw hwake c746 (P746 c) g st (fun _ ↦ False) lines (blk731 c g) σc st
+  refine (disp_spec D I k c (nG c) Sd Si Sw (Bf1 c g) (Val1 c (yOf c g st.data.dmem) st.data)
+    (Pre1 (Sd + drainFrame) c (yOf c g st.data.dmem) st.data)
+    (Pre1 Si c (yOf c g st.data.dmem) st.data) hp he hSd hSi hSw hwake hvt c746 (P746 c) g st
+    (fun _ ↦ False) lines (blk731 c g) σc st hA.p.p.p.run.2.1
     (fun q hq ↦ ⟨_, (buf_byte hA.p.p.p hq).2, hq⟩) (drain_conv hdr g st.data σc lines)
     (fun _ h ↦ pre1_at he hA hr h.keep h.rsp hSd) (tramp_conv hin g st.data σc lines)
     (fun _ h ↦ pre1_at he hA hr h.keep h.rsp hSi) (fun h0 ↦ val1_empty h0 g st.data σc lines)

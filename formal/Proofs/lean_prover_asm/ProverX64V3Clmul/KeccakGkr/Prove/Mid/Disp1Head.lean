@@ -53,7 +53,8 @@ theorem head_of_c746 {g : Nat → BitVec 64} {st : MachineState}
     rw [Env.base_eq hb0] at this
     rw [add_add_ofNat]
     exact this
-  refine ⟨hA.pc, hrsp, ?_, ?_, nG_lt hP.p.p.p, Away.of_at2 hA hrun hP.p.p.p.k.df, ?_⟩
+  refine ⟨hA.pc, hrsp, ?_, ?_, nG_lt hP.p.p.p, Away.of_at2 hA hrun hP.p.p.p.k.df, ?_,
+    .inl (by simp [K1])⟩
   · show BinOp.apply .add .W64 (reg st.data .rax) (addrOf ProverX64V3Clmul.Mle.FillTab.inTaskDtpoff) =
       c.X.it
     simp only [BinOp.apply, low_W64, ext_W64]
