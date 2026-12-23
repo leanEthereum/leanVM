@@ -206,7 +206,7 @@ theorem lut_bytes :
     (∀ u < 8, ProverAsm.Statement.Commit.X64.nibbleReduceBytes[0 + u]? =
       some (Sym.byteOf (BitVec.ofNat 64 ProverAsm.Commit.X64.Standard.lutLo) u)) ∧
     (∀ u < 8, ProverAsm.Statement.Commit.X64.nibbleReduceBytes[8 + u]? =
-      some (Sym.byteOf (BitVec.ofNat 64 ProverAsm.Commit.X64.Standard.lutHi) u)) := by heavy_decide
+      some (Sym.byteOf (BitVec.ofNat 64 ProverAsm.Commit.X64.Standard.lutHi) u)) := by decide +kernel
 
 /-- **The product's lookup** (`.LCPI426_0`, region 9) at a cut with `dirtyAll` and `TABLES` region 5: its two
 words, as `eval_mulR` asks. -/

@@ -606,6 +606,20 @@ def cZ8 : Cut2 where
   labels := labs
   born := [13]
 
+/-- `g_at` of the count `bytecode_read`: the load of `gpow[i]` (`i` below `gpow`'s length), at `cZ8`'s directive, its
+word the program's, not born. -/
+def cG8 : Cut2 where
+  i := 695
+  ret := 764
+  rs := [(17, 3936), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48), (35, 8)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rbp, .ptr 7 0), (.rax, .var 100), (.rcx, .var 101), (.rdx, .var 102), (.rsi, .var 106), (.rdi, .var 107), (.r8, .var 108), (.r9, .var 109), (.r10, .var 110), (.r11, .var 111), (.r12, .var 112), (.r13, .var 113), (.r14, .var 114), (.r15, .var 115)]
+  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
+  dirty := dirtyAll
+  aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
+  labels := labs
+
 /-- `g_at` of the count `bytecode_read`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT8 : Cut2 where
   i := 671
@@ -874,6 +888,47 @@ def cellS (x : Sym) : Sym :=
   .ite (.cmp .eq .W64 (.bin .and .W64 (.load 13 0 8) (.load 13 0 8)) (.lit 0))
     (.label ProverAsm.Statement.Build.X64.unwrittenCellLabel)
     (.bin .add .W64 (.load 13 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 x) (.lit 5)))
+
+/-! ## What a lookup leaf's ghosts are -/
+
+/-- Ghost `q.1` after the edge is ghost `q.2` before. -/
+def ren (R : List (Nat × Nat)) : List (Nat × Sym) := R.map fun q => (q.1, .var q.2)
+
+/-- A key of only ghosts and literals. -/
+def varsOnly : Sym → Bool
+  | .var _ => true
+  | .lit _ => true
+  | .bin _ _ a b => varsOnly a && varsOnly b
+  | .un _ _ a => varsOnly a
+  | _ => false
+
+/-- `B`'s new regions' keys (from region 13 on) are the ghosts the edge gives their bases. -/
+def alNew (σ : List (Nat × Sym)) (B : Cut2) : Bool :=
+  B.aliases.all fun q => decide (q.2.1 < 13) || (q.2.2 == 0 && varsOnly q.1 &&
+    match B.rs[q.2.1]? with
+    | some (v, _) => sv σ v == subst σ q.1
+    | none => false)
+
+/-- `gpow[i]`'s address, `i` the value of `ix`. -/
+def gKey (ix : Sym) : Sym := .bin .add .W64 (.load 7 40 8) (.bin .mul .W64 ix (.lit 8))
+/-- `TABLES.0[i]`'s address. -/
+def zKey (ix : Sym) : Sym := .bin .add .W64 (.load 5 8 8) (.bin .mul .W64 ix (.lit 8))
+/-- `i mod 2^16`, as `movzwl`. -/
+def lo16 (ix : Sym) : Sym := .un (.zext .W16) .W32 ix
+/-- `i / 2^16` of a `u32`, as `shrl $16`. -/
+def hi16 (ix : Sym) : Sym := .bin .shr .W32 (.un .trunc .W32 ix) (.lit 16)
+/-- `i / 2^16` of a loaded `u32`. -/
+def hi16L (ix : Sym) : Sym := .bin .shr .W32 ix (.lit 16)
+/-- `TABLES.1[h]`'s address, `h` the value of `hi`. -/
+def tKey (hi : Sym) : Sym := .bin .add .W64 (.load 5 32 8) (.bin .mul .W64 hi (.lit 8))
+
+/-- `hi ^ hi >>> 60 ^ hi >>> 61`, as the reduction computes it. -/
+def sS (hi : Sym) : Sym := .bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 hi (.lit 60)) (.bin .shr .W64 hi (.lit 61))) hi
+
+/-- The reduction `g_at` inlines after `clmul` (`reduceTail`), as the walks compute it. -/
+def redS (lo hi : Sym) : Sym :=
+  .bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (sS hi) (sS hi)) lo)
+    (.bin .xor .W64 (.bin .shl .W64 (sS hi) (.lit 4)) (.bin .mul .W64 (sS hi) (.lit 8)))) (sS hi)
 
 end
 

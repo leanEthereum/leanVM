@@ -162,7 +162,7 @@ def pendOf : Nat → LK → List (Nat × Nat)
 
 /-- What lookup `i`'s cut of kind `k` reads. -/
 def LkFact (j i : Nat) : LK → (Nat → BitVec 64) → MachineData → Prop
-  | .G, g, m => Ld 35 (J.gw j i) g m ∧ (i ≠ 4 → g 100 = BitVec.ofNat 64 (J.a.gpow.size))
+  | .G, g, m => Ld 35 (J.gw j i) g m ∧ (i ≠ 4 ∧ i < 8 → g 100 = BitVec.ofNat 64 (J.a.gpow.size))
   | .Z, g, m => Ld 35 (J.gw j i) g m ∧ WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0
   | .T, g, m => ∃ w1 w2, Ld 35 w1 g m ∧ Ld 36 w2 g m ∧ NativeRustcVm.Field.kmul w1 w2 = J.gw j i
   | .M, g, _ => ∃ w1 w2, g 100 = (NativeRustcVm.Field.clmul w1 w2).1 ∧ g 102 = (NativeRustcVm.Field.clmul w1 w2).2 ∧
@@ -230,7 +230,7 @@ def lkCut : Nat → LK → Cut2
   | 5, .G => cG5 | 5, .Z => cZ5 | 5, .T => cT5 | 5, .M => cM5 | 5, .I => cI5
   | 6, .G => cG6 | 6, .Z => cZ6 | 6, .T => cT6 | 6, .M => cM6 | 6, .I => cI6
   | 7, .G => cG7 | 7, .Z => cZ7 | 7, .T => cT7 | 7, .M => cM7 | 7, .I => cI7
-  | _, .Z => cZ8 | _, .T => cT8 | _, .M => cM8 | _, _ => cI8
+  | _, .G => cG8 | _, .Z => cZ8 | _, .T => cT8 | _, .M => cM8 | _, .I => cI8
 
 /-- The kinds in the table's order. -/
 def lkOf : Nat → LK
