@@ -71,7 +71,7 @@ RULES = [
     # `whir_table` too.
     (r"formal/(?P<project>Proofs/lean_vm)/(cli/GuestArtifact\.lean|scripts/guest-artifact"
      r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
-     r"|LeanVM/(Cli/Names|Generated|GetElemDecide)\.lean)",
+     r"|LeanVM/(Cli/(Generate|Names)|Generated|GetElemDecide)\.lean)",
      RUST_READERS, "project"),
     (r"formal/(?P<project>Proofs/common)/Common/(FieldBridgeK|FieldLaws|FieldModulus|KBits)\.lean", RUST_READERS,
      "project"),
