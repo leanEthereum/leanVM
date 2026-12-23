@@ -8,8 +8,9 @@ public import ProverAsm.Runtime.MerkleInst.Claim
 
 - `sim_skip`: a step past the tree's blocks, or of a block whose flag is set, does nothing, and the
   task is done;
-- `sim_claim`: a claim (the flags allocated if their `Once` is not complete, the block's flag set) and
-  the block's first step represent the model's first step of the block.
+- `sim_claim`: a claim (the flags allocated if their `Once` is not complete, the block's flag set), the
+  task then held `claimed`, represents the model's first step of the block (`sim_some` the claimed
+  block's step).
 -/
 
 namespace ProverAsm.Runtime
@@ -30,14 +31,14 @@ variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat
 theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat} {d : DataMem}
     {ls : Claim → MLoc} {x : Conf} (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
     (hc : ls c t = none) (hfree : ∀ c', c' ≠ c → ls c' t = none)
-    (h1 : cx.G0 ≤ t ∨ (OnceDone p d ∧ flagByte p d t ≠ 0)) :
+    (h1 : Skip cx p Arena d t) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (liftStep c (cstep cx p base uptr N cut fa c t) (d, ls)) (cx.advStep t x) := by
-  have e : liftStep c (cstep cx p base uptr N cut fa c t) (d, ls) = (d, ls) := by
-    have h2 : cstep cx p base uptr N cut fa c t (d, ls c) = (d, ls c) := by
+      (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
+  have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) = (d, ls) := by
+    have h2 : cstep cx p base uptr N cut Arena fa c t (d, ls c) = (d, ls c) := by
       simp only [cstep, hc]; rw [ite_eq_left h1]
-    show ((cstep cx p base uptr N cut fa c t (d, ls c)).1,
-        fun c' ↦ if c' = c then (cstep cx p base uptr N cut fa c t (d, ls c)).2 else ls c') = (d, ls)
+    show ((cstep cx p base uptr N cut Arena fa c t (d, ls c)).1,
+        fun c' ↦ if c' = c then (cstep cx p base uptr N cut Arena fa c t (d, ls c)).2 else ls c') = (d, ls)
     rw [h2]
     exact Prod.ext rfl (funext fun c' ↦ by by_cases h : c' = c <;> simp [h])
   have hR0 := hR
@@ -46,13 +47,14 @@ theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
     by_cases hlt : t < cx.G0
     · rcases h1 with h1 | ⟨ho, hb⟩
       · omega
-      · have hall : ∀ c', ls c' t = none := fun c' ↦ by
+      · have hlen : flagsLen p d = cx.G0 := (len_word hL.hdr hR0 ((onceDone_iff hL.hdr hR0).mp ho)).2
+        have hb : flagByte p d t ≠ 0 := hb.resolve_right fun h ↦ h ⟨⟨(hF ho).1, (hF ho).2.1⟩, hlen⟩
+        have hall : ∀ c', ls c' t = none := fun c' ↦ by
           by_cases h : c' = c
           · subst h; exact hc
           · exact hfree c' h
         rcases hLoc.2 t hall with hs | hd
         · exfalso; apply hb
-          have hlen : flagsLen p d = cx.G0 := (len_word hL.hdr hR0 ((onceDone_iff hL.hdr hR0).mp ho)).2
           unfold flagByte
           rw [(hF ho).2.2 t (by rw [hlen]; exact hlt)]
           simp [OutFlags, hs]
@@ -60,20 +62,21 @@ theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
     · exact hRun.outside t (by omega)
   rw [e, Ctx.advStep_done hdone]; exact hR0
 
-/-- **A claim and its block's first step.** -/
+/-- **A claim**: the flags allocated if their `Once` is not complete, the block's flag set, and the task
+held `claimed`; the model's first step of the block, which claims it. -/
 theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ d, NoWrap (fa d) cx.G0 ∧ ∀ i < cx.G0, Arena (fa d + BitVec.ofNat 64 i))
     {c : Claim} {t : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (ht : t ∈ Ctx.claimBlocks first c)
     (hc : ls c t = none) (hfree : ∀ c', c' ≠ c → ls c' t = none)
-    (h1 : ¬ (cx.G0 ≤ t ∨ (OnceDone p d ∧ flagByte p d t ≠ 0))) :
+    (h1 : ¬ Skip cx p Arena d t) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (liftStep c (cstep cx p base uptr N cut fa c t) (d, ls)) (cx.advStep t x) := by
+      (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
   have hR0 := hR
   obtain ⟨hM, hO, hP, hF, hLoc, B0, C, B, φ, hRun⟩ := hR
   have hI := hRun.inv
   have hlt : t < cx.G0 := Nat.lt_of_not_le fun h ↦ h1 (.inl h)
-  have hnf : ¬ (OnceDone p d ∧ flagByte p d t ≠ 0) := fun h ↦ h1 (.inr h)
+  have hnf : ¬ (OnceDone p d ∧ flagByte p d t ≠ 0) := fun h ↦ h1 (.inr ⟨h.1, .inl h.2⟩)
   have hiff := onceDone_iff hL.hdr hR0
   have hlen0 : OnceDone p d → flagsLen p d = cx.G0 := fun ho ↦ (len_word hL.hdr hR0 (hiff.mp ho)).2
   -- The task stands at its first step.
@@ -86,28 +89,16 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
       exact Classical.byContradiction fun hs ↦ by simp [OutFlags, hs] at h0
     · exact Classical.byContradiction fun hs ↦ ho (hiff.mpr ⟨t, hlt, hs⟩)
   have hfresh := fresh_of_run hRun hlt hat
-  have hcut : cut = cx.sh.c := hM.cut_eq.symm.trans hI.cut
-  obtain ⟨hpcm, hstm, hwm⟩ := start_exact (π := cx.π) (β := t) x.1 (cx.rows t) (cx.rows_len t) hI.cut
-    cx.sh.c_le_b cx.sh.c_le
-  -- The memory: the claim, then the block's nodes of the cut.
-  have hpc' : (memStep cx base uptr N cut (.start (t * 2 ^ cx.sh.b) (cx.rows t))
-      (claimMem cx p fa d t)).2 = .node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut)) :=
-    memStep_start_pc t _ (cx.rows_len t) (hcut ▸ cx.sh.c_le_b) _
-  have hns' : ¬ AtStart (.node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut))) := by
+  have hns' : ¬ AtStart (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) := by
     rintro ⟨_, _, h⟩; cases h
-  have e : liftStep c (cstep cx p base uptr N cut fa c t) (d, ls) =
-      (putNodes cx base N cut (claimMem cx p fa d t)
-          (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut)),
-        fun c' ↦ if c' = c then setAt (ls c) t (some (.node 64 cut (t * 2 ^ (cx.sh.b - cut))
-          (2 ^ (cx.sh.b - cut)))) else ls c') := by
-    rw [← hpc']
-    simp only [liftStep, cstep, hc, h1, ↓reduceIte]
-    simp only [memStep, cx.rows_len t]
+  have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
+      (claimMem cx p fa d t,
+        fun c' ↦ if c' = c then setLoc (ls c) t (some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t))) else ls c') := by
+    simp only [liftStep, cstep, hc, h1, ↓reduceIte, memStep]
   rw [e]
-  have hx1 : (cx.advStep t x).1 = (absorbStep cx.π (.start (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1 := by
-    rw [Ctx.advStep_start hfresh]; rfl
-  have hx2 : (cx.advStep t x).2 = upd x.2 t (.node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut))) := by
-    rw [Ctx.advStep_start hfresh]; show upd x.2 t (absorbStep cx.π _ x.1).2 = _; rw [hpcm, hcut]
+  have hx1 : (cx.advStep t x).1 = x.1 := by rw [Ctx.advStep_start hfresh]
+  have hx2 : (cx.advStep t x).2 = upd x.2 t (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) := by
+    rw [Ctx.advStep_start hfresh]
   obtain ⟨B', φ', hRun'⟩ := hRun.step t
   -- The flags before the `xchg`: allocated, `G0` of them, in `Arena`.
   obtain ⟨d', hd'⟩ : ∃ d', d' = preClaim cx p fa d := ⟨_, rfl⟩
@@ -140,53 +131,19 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
     fun q hq ↦ hoff q (fun h ↦ hL.arena q h hq) (fun h ↦ hptrB q h hq) (fun h ↦ hFB q h hq)
   have hd1hdr : ∀ i < mbBytes, (claimMem cx p fa d t).get? (p + BitVec.ofNat 64 i) =
       d'.get? (p + BitVec.ofNat 64 i) := fun i hi ↦ by rw [hd1]; exact setFlag_hdr hL ha hi
-  have hd2 : ∀ q, ¬ InBuilder base uptr N cut q →
-      (putNodes cx base N cut (claimMem cx p fa d t)
-        (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut))).get? q =
-        (claimMem cx p fa d t).get? q := fun q hq ↦ putNodes_get_outB _ hq _
-  have hd2hdr : ∀ i < mbBytes, (putNodes cx base N cut (claimMem cx p fa d t)
-        (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut))).get?
-        (p + BitVec.ofNat 64 i) = d'.get? (p + BitVec.ofNat 64 i) := fun i hi ↦ by
-    rw [hd2 _ (hL.hdr i hi).1, hd1hdr i hi]
-  have hw2 : ∀ o n, o + n ≤ mbBytes → wordOf (putNodes cx base N cut (claimMem cx p fa d t)
-        (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut)))
-        (p + BitVec.ofNat 64 o) n = wordOf d' (p + BitVec.ofNat 64 o) n :=
-    fun o n hon ↦ wordOf_congr fun i hi ↦ by rw [add_ofNat_add]; exact hd2hdr _ (by omega)
-  have hbeg' : Begun cx (upd x.2 t (.node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut)))) :=
+  have hw2 : ∀ o n, o + n ≤ mbBytes → wordOf (claimMem cx p fa d t) (p + BitVec.ofNat 64 o) n =
+      wordOf d' (p + BitVec.ofNat 64 o) n :=
+    fun o n hon ↦ wordOf_congr fun i hi ↦ by rw [add_ofNat_add]; exact hd1hdr _ (by omega)
+  have hbeg' : Begun cx (upd x.2 t (.claimed (t * 2 ^ cx.sh.b) (cx.rows t))) :=
     ⟨t, hlt, by simp only [upd, ↓reduceIte]; exact hns'⟩
-  have hst : ∀ f : Builder → Nat, (∀ st : Builder, f { st with nodes := (absorbStep cx.π
-      (.start (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1.nodes } = f st) →
-      f (absorbStep cx.π (.start (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1 = f x.1 := fun f hf ↦ by
-    rw [hstm, hf]
   refine ⟨?_, fun q h1' h2' h3' h4' ↦ ?_, fun i hi ↦ ?_, fun _ ↦ ?_, ?_, _, _, _, _, hRun'⟩
-  · -- The builder: the block's nodes of the cut written.
+  · -- The builder: unchanged.
     rw [hx1]
-    refine ⟨by rw [hst Builder.numLeaves (fun _ ↦ rfl)]; exact hM.numLeaves_eq,
-      by rw [hst Builder.cut (fun _ ↦ rfl)]; exact hM.cut_eq,
-      nodes_eq_of_nodesAt (hx1 ▸ hRun'.inv.good) ?_, fun j u hin k hk ↦ ?_⟩
-    · refine nodesAt_putNodes hL.node_apart _ (nodesAt_congr hB1 (nodesAt_of_rep hI.good hM))
-        fun j i hin ↦ ?_
-      rw [hwm j i, mem_levelNodes]
-      have hj := hin.1
-      constructor
-      · rintro (h | ⟨h2, h3, h4⟩)
-        · exact .inl h
-        · have hjc : j = cut := by omega
-          rw [hjc] at h3 h4
-          exact .inr ⟨hjc, h3, h4⟩
-      · rintro (h | ⟨h2, h3, h4⟩)
-        · exact .inl h
-        · rw [← h2] at h3 h4
-          exact .inr ⟨by omega, h3, h4⟩
-    · have hU : InBuilder base uptr N cut (unitAddr uptr j u + BitVec.ofNat 64 k) :=
-        .inr ⟨j, u, hin, inRange_add hk⟩
-      rw [putNodes_get_out _ _ (fun ji _ hin' ↦ hL.unit_node ji.1 ji.2 j u hin' hin k hk), hB1 _ hU,
-        hM.units_eq j u hin k hk]
-      have : (absorbStep cx.π (.start (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1.units = x.1.units := by
-        rw [hstm]
-      rw [this]
+    refine ⟨hM.numLeaves_eq, hM.cut_eq, fun j i hin k hk ↦ ?_, fun j u hin k hk ↦ ?_⟩
+    · rw [hB1 _ (.inl ⟨j, i, hin, inRange_add hk⟩)]; exact hM.nodes_eq j i hin k hk
+    · rw [hB1 _ (.inr ⟨j, u, hin, inRange_add hk⟩)]; exact hM.units_eq j u hin k hk
   · -- Off the builder: `Out`.
-    rw [hd2 q h1', hx2]
+    rw [hx2]
     by_cases hf : F p q
     · have e := eq_hdr (o := mbFlagsLen) hf
       have hk : (q - (p + BitVec.ofNat 64 mbFlagsLen)).toNat < 12 := hf
@@ -207,20 +164,18 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
           rw [ite_eq_left h8, ite_eq_left (show InRange (p + BitVec.ofNat 64 mbFlagsLen) 8 q from h8)]
     · rw [hoff q h2' h4' hf, hO q h1' h2' h3' h4', out_off_F hf, out_off_F hf]
   · -- The pointer's bytes, mapped.
-    rw [hd2hdr _ (by unfold mbFlagsPtr mbBytes; omega), hd']
+    rw [hd1hdr _ (by unfold mbFlagsPtr mbBytes; omega), hd']
     unfold preClaim; split
     · exact hP i hi
     · exact initFlags_ptr_mapped d hi
   · -- The flags.
-    have hptr2 : flagsPtr p (putNodes cx base N cut (claimMem cx p fa d t)
-        (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut))) =
-        flagsPtr p d' := by simp only [flagsPtr]; rw [hw2 mbFlagsPtr 8 (by decide)]
-    have hlen2 : flagsLen p (putNodes cx base N cut (claimMem cx p fa d t)
-        (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut))) =
-        cx.G0 := by rw [← hd'len]; exact hw2 mbFlagsLen 8 (by decide)
+    have hptr2 : flagsPtr p (claimMem cx p fa d t) = flagsPtr p d' := by
+      simp only [flagsPtr]; rw [hw2 mbFlagsPtr 8 (by decide)]
+    have hlen2 : flagsLen p (claimMem cx p fa d t) = cx.G0 := by
+      rw [← hd'len]; exact hw2 mbFlagsLen 8 (by decide)
     rw [hptr2, hlen2, hx2]
     refine ⟨hd'arena.1, hd'arena.2, fun g hg ↦ ?_⟩
-    rw [hd2 _ (hL.arena _ (hd'arena.2 g hg)), hd1, setFlag_get]
+    rw [hd1, setFlag_get]
     by_cases hgt : g = t
     · subst hgt
       rw [ite_eq_left ((off_off_sub _ (Nat.lt_of_lt_of_le hg (G0_le cx)) (Nat.lt_of_lt_of_le hg (G0_le cx))).mpr rfl)]
@@ -228,7 +183,7 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
       rw [ite_eq_right hns']
     · rw [ite_eq_right fun h ↦ hgt ((off_off_sub _ (Nat.lt_of_lt_of_le hg (G0_le cx))
         (Nat.lt_of_lt_of_le hlt (G0_le cx))).mp h)]
-      have hu : upd x.2 t (.node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut))) g = x.2 g := by
+      have hu : upd x.2 t (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) g = x.2 g := by
         simp [upd, hgt]
       rw [outFlags_congr (b := x.2) (by rw [hu])]
       rw [hd']; unfold preClaim

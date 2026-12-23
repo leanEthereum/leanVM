@@ -256,16 +256,23 @@ def DispatchRt [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (pool wp cell :
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) ∧
     ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (freed ++ sc.blocks T) p
 
-/-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime and the pool
-after it (`DispatchRt`, the scratches holding `lines'`, no block freed), the callee-saved registers and the mapped
+/-- **The return of a call into code that dispatches, the workers' scratches holding `lines'`**, its memory stated
+against `d`: the runtime and the pool after it (`DispatchRt`, no block freed), the callee-saved registers and the mapped
 memory kept, the direction flag clear (the caller's next callees, `free` and `memcpy` after `transform`, ask it),
 and memory `d` up to `DispatchMem` and `W`, but for the heap blocks handed out during the call and still live, no
 scratch line (`NewLive`, as the pool's `DrainPost`): their bytes are `d`'s, so that the blocks a claim allocates
 and keeps hold what `d` (its effect) says. -/
+def DispatchPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
+    (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) :
+    Prop :=
+  DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ Saved m m' ∧ m'.df = false ∧
+    SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
+
+/-- **The return of a call into code that dispatches** (`DispatchPostAt`, the workers' scratches holding some
+`lines'`). -/
 def DispatchPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
-  ∃ lines', DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ Saved m m' ∧ m'.df = false ∧
-    SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
+  ∃ lines', DispatchPostAt rt S σ σ' pool wp cell T sc W d lines' m m'
 
 /-! ## `AdditiveNttF64::twiddle` -/
 
@@ -975,9 +982,11 @@ always set on a window of half the domain (`windowRows < 2^N`); the
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
-what code that dispatches may write; the job's heap `H` live (the blocks the sink's calls allocated and keep
-among them); the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
-dispatch (`DispatchPost`'s `DispatchRt`: `commit_keeping` calls `transform` once a window).
+what code that dispatches may write (`DispatchPostAt`, the workers' scratches ending with `lines'`); the
+job's heap `H` in place there (`JobHeap` at `lines'`, as the drain's post states it: live, none of the runtime's
+and no byte of a worker's scratch, so no block the sink's calls allocated and keep is a new scratch line, whose
+bytes the dispatch's frame does not keep); the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for
+the next dispatch (`DispatchRt`: `commit_keeping` calls `transform` once a window).
 
 On a window of half the domain, `commit_keeping` keeps nothing, and it needs the flag set there: a `transform`
 that did not defer would leave it keeping `Codeword::Whole` over half a domain. The Rust always defers on such a
@@ -990,10 +999,10 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   let len := a.windowRows * a.numNtts
   let res := reg m .rdi
   let k := a.blockLog T
-  ∃ σ', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
+  ∃ σ' lines', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
     j.Same d (sinkRun j.eff a.N a.start a.numNtts k a.lane bs m.dmem) ∧
-    DispatchPost rt S σ σ' pool wp cell T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d m m' ∧
-    (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧ UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
+    DispatchPostAt rt S σ σ' pool wp cell T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d lines' m m' ∧
+    JobHeap σ' T sc.tbs sc.off lines' H m'.dmem ∧ UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
     UsizeAt m'.dmem (off res 24) deep ∧ UsizeAt m'.dmem (off res 32) maxG ∧ a.start ≤ deep ∧ deep ≤ a.N ∧
     BytesAt m'.dmem (off res 40) [if deferred = true then 1 else 0] ∧
     (deferred = true → 0 < deep ∧ deep < a.N) ∧ (a.windowRows < 2 ^ a.N → deferred = true) ∧

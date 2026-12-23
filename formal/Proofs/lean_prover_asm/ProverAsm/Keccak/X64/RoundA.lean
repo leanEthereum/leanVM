@@ -118,14 +118,14 @@ public theorem lanesA [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 11) {rc : 
 executor computed, at the block's end. -/
 public theorem specA [Host] {p : Nat} (hp : Placed code p) {k : Nat} (hk : k < 11) {env : Env}
     (hwf : env.WFRo) {m : MachineData} (hm : Match env (startA k) m) :
-    Eventually (step1 Host.exe) (fun st => Match env (outA k) st.data ∧
+    Eventually (step1Env env Host.exe) (fun st => Match env (outA k) st.data ∧
       st.pc = Host.addrOf (p + loopOff + blkA.length)) ⟨m, Host.addrOf (p + loopOff)⟩ := by
   have hb : blkA.IsInfixAt code loopOff := by
     have := loopBlk_in_code
     rw [← List.take_append_drop 191 loopBlk] at this
     exact this.append.1
-  exact NativeRustcX64.Eventually.mono
-    (exec_sound_ro (hb.trans hp.1 (by decide)) (runA k hk) hwf (fun _ h => nomatch h) hm)
+  exact Eventually.monoR
+    (exec_soundE (hb.trans hp.1 (by decide)) (runA k hk) hwf (fun _ h => nomatch h) hm)
     fun st ⟨hm', hpc⟩ => ⟨hm', hpc⟩
 
 end ProverAsm.Keccak.X64

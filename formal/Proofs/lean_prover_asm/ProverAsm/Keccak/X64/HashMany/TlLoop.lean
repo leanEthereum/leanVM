@@ -60,9 +60,11 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 
 /-- **The last block's 4-way Keccak-f**: from `tlC`, the loop and the block after it; the group's
 128 bytes of `out` (ghost 33) then hold the first four lanes of `keccakF1600` of each state. -/
-theorem tl_loop (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
+theorem tl_loop {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
+    (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
     ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧
-      BytesAt st.data.dmem (reg m0 .r8) (groupsOut m0 G) ∧ Eventually (step1 Host.exe) (fun st' =>
+      BytesAt st.data.dmem (reg m0 .r8) (groupsOut m0 G) ∧ Eventually tr (fun st' =>
       let E := renEnv (tlC.envAt k g st.data) πT (startA 0).roRegions
       ∃ d : MachineData, (envOf E d).WFRo ∧ Match (envOf E d) outC st'.data ∧
       PcOk (envOf E d) exitC (Host.addrOf (k + postOff + postBlk.length)) st' ∧
@@ -72,7 +74,14 @@ theorem tl_loop (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC 
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E postLim) ∧
       st'.data.df = st.data.df ∧ (∀ r ∈ keepRegs, d.regs.get64 r = st.data.regs.get64 r) ∧
       SameOutside st.data.dmem d.dmem (InLim E loopLim)) st := by
-  obtain ⟨-, h40, -, -, G, hG, hGA, hgo, hl, hpar⟩ := hA.p
+  obtain ⟨-, h40, h64, -, G, hG, hGA, hgo, hl, hpar⟩ := hA.p
+  have hin : tlC.In (hashManyRd S m0) (hashManyWr S m0) g :=
+    in_slot hpre hA (X := [(33, 128)]) rfl rfl (by decide) h40 h64 fun j p hp => by
+      match j, hp with
+      | 0, hp =>
+        cases hp
+        exact ⟨128 * G, hGA.2.1, by unfold outLenN at hG; omega⟩
+      | _ + 1, hp => simp at hp
   have h9 : (tlC.envAt k g st.data).base 9 = g 40 :=
     Env.base_eq (env := tlC.envAt k g st.data) (show (tlC.regions g)[9]? = some (g 40, 3136) from rfl)
   have h11 : (tlC.envAt k g st.data).base 11 = g 33 :=
@@ -102,7 +111,7 @@ theorem tl_loop (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC 
     simp only [laneAt_lt (s := s) (i := x) (by omega), laneAt_lt (s := s) (i := x + 5) (by omega),
       laneAt_lt (s := s) (i := x + 10) (by omega), laneAt_lt (s := s) (i := x + 15) (by omega),
       laneAt_lt (s := s) (i := x + 20) (by omega), ← UInt64.toBitVec_xor]
-  refine ⟨G, hG, hGA, hgo, (loop_edge hp hA rfl tl_ren hrc hP).mono fun st' h => ?_⟩
+  refine ⟨G, hG, hGA, hgo, (loop_edge hR.lift hp hA hin rfl tl_ren hrc hP).monoR fun st' h => ?_⟩
   obtain ⟨d, hw, hm, hpc, hout, hk, hso, hdf, hkr, hsoD⟩ := h
   refine ⟨d, hw, hm, hpc, fun j i hi4 => ?_, hk, hso, hdf, hkr, hsoD⟩
   have := hout j i hi4

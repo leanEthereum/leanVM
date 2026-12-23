@@ -65,9 +65,9 @@ def claimBlocks (first : Nat) (c : Claim) : List Nat := (claimTasks c).map (firs
 theorem claimBlocks_nodup (first : Nat) (c : Claim) : (claimBlocks first c).Nodup :=
   nodup_map_add first (List.nodup_range' 1 (by decide))
 
-/-- A claim's labels: `130` steps of each of its blocks, in turn. -/
+/-- A claim's labels: `131` steps of each of its blocks, in turn. -/
 theorem claimLabels_eq (first : Nat) (c : Claim) :
-    claimLabels first c = (claimBlocks first c).flatMap fun k ↦ List.replicate 130 k := by
+    claimLabels first c = (claimBlocks first c).flatMap fun k ↦ List.replicate 131 k := by
   rw [claimLabels, claimBlocks, List.flatMap_map]
 
 theorem mem_claimBlocks_of_labels {first t : Nat} {c : Claim} (h : t ∈ claimLabels first c) :
@@ -118,7 +118,7 @@ theorem labels_interleaving_perm {first T c n : Nat} {cs : List Claim} (ht : Til
   rw [List.filter_eq_self.mpr fun k hk ↦ by simpa using ht.worker_lt k hk]
 
 theorem tiling_count {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs) (t : Nat) :
-    (cs.flatMap (claimLabels first)).count t = 0 ∨ 129 ≤ (cs.flatMap (claimLabels first)).count t := by
+    (cs.flatMap (claimLabels first)).count t = 0 ∨ 130 ≤ (cs.flatMap (claimLabels first)).count t := by
   rw [tiling_labels ht]
   exact labels_count first (List.nodup_range' 1 (by decide)) t
 

@@ -85,7 +85,7 @@ def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧
+      ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
       ResultAt (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
 
@@ -152,7 +152,8 @@ def NewB (σ0 σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m0 : M
   (RtMem σ0 T lines m0.dmem a ∧ ¬ InRegions os a) ∨ ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ∉ os ∧ InRange c.1 c.2 a
 
 /-- **What the sink's calls change** of the memory at `transform`'s call: the builder's slot, the runtime's
-memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', and the window's buffer.
+memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', the window's buffer, and
+the workers' scratch cells (the claims' `Free`: the pool's trampoline borrows them around each claim).
 The sink's `Same` renames the blocks its calls allocate: `sinkRun`'s model places them where it likes, and the
 fragment's model places them in the window's buffer, which `transform` writes anyway; the real blocks stay
 inside a block the job allocates and keeps live (in its heap `H`, `TransformPost`). -/
@@ -166,12 +167,15 @@ def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg 
       ((keepArgs m0 msg b w buf).blockLog T) (keepArgs m0 msg b w buf).lane bs d.dmem) →
     SameOutside d.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d.dmem.get? p).isNone ∨
       NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
-      InRange buf (8 * winWords m0 b) p)
+      InRange buf (8 * winWords m0 b) p ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
 
 /-- **`J` one window on**: after `transform`'s call on the window `w`, its blocks `bs` handed to the sink and
-the dispatch's return. -/
+the dispatch's return, the job's heap `H` in place there (`JobHeap` at the workers' new lines, `TransformPost`:
+the blocks the sink's calls allocated and keep are live and no scratch line). The Merkle builder's flags' block,
+one of `H`'s, is apart from the window's buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`),
+so distinct entries of `σ'.live`, which `LiveDisjoint` keeps apart. -/
 def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (j : SinkJob) (J : JRel) : Prop :=
+    (msg : List K) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ b w buf ev tb σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     Blocks (keepArgs m0 msg b w buf).firstRow (keepArgs m0 msg b w buf).windowRows
@@ -182,6 +186,7 @@ def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc 
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
       InRange buf (8 * winWords m0 b) p) →
+    JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
 end
@@ -904,7 +909,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c10 => exact hN1
   case c11 => exact hrdx
   case w6 => exact hfb.2.2.2.1
-  case w7 => exact hal
+  case w7 => exact hal.1
   case w8 => exact hfb1.2.2.1
   case c13 => exact hrcx
   case c14 => exact hρ1
@@ -927,12 +932,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c34 => exact hframe (by decide)
   case c35 => exact hR
   case c36 => exact hSP
-  case c37 => exact ⟨hPF.1, fun p hp ⟨r, hr, hin⟩ => hPF.2 p hp ⟨r, by
-      rcases List.mem_append.mp hr with hr | hr
-      · rcases List.mem_append.mp hr with hr | hr
-        · exact List.mem_append_left _ (List.mem_append_left _ hr)
-        · exact List.mem_append_left _ (List.mem_append_right _ hr)
-      · exact List.mem_append_right _ hr, hin⟩⟩
+  case c37 => exact hPF
   case c38 => exact hRS
   case c39 => exact hSA
   case c40 => exact sShared

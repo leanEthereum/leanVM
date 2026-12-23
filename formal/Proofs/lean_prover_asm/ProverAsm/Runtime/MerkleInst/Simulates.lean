@@ -66,8 +66,9 @@ So, in a dispatch:
   block is begun (`Out`, `flagsOk`).
 
 The `Once` word is the only word of the flags that claims race on, and `Once::call` linearizes. The
-allocation and the `xchgb` are therefore one step of the claim, between the `Once` word's reads and
-its next atomic access (`complete`'s `lock xadd` on a counter).
+allocation and the `xchgb` are therefore one step of the claim, ending with the `xchgb`, an atomic
+access; the block's leaves and its nodes of the cut, up to `complete`'s first `lock xadd` on a counter,
+are the next step (the task held `claimed`).
 -/
 
 namespace ProverAsm.Runtime
@@ -110,14 +111,14 @@ that no other claim holds represents the model's step of that task, given the bu
 theorem simulates (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ d, NoWrap (fa d) cx.G0 ∧ ∀ i < cx.G0, Arena (fa d + BitVec.ofNat 64 i)) :
     cx.SimulatesL (Rep cx p base uptr N cut d0 Arena Free first) held
-      (cstep cx p base uptr N cut fa) first := by
+      (cstep cx p base uptr N cut Arena fa) first := by
   intro c t ht d ls x hR hfree
   have hfree' : ∀ c', c' ≠ c → ls c' t = none := fun c' h ↦
     Option.not_isSome_iff_eq_none.mp (hfree c' h)
   cases hc : ls c t with
   | some pc => exact sim_some hL hR hc hfree'
   | none =>
-    by_cases h1 : cx.G0 ≤ t ∨ (OnceDone p d ∧ flagByte p d t ≠ 0)
+    by_cases h1 : Skip cx p Arena d t
     · exact sim_skip hL hR hc hfree' h1
     · exact sim_claim hL hfa hR ht hc hfree' h1
 

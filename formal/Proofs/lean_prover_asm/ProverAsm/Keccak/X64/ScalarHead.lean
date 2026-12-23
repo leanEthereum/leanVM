@@ -92,10 +92,10 @@ public theorem runH : ∀ k < 12, run code (jumpTable code) cuts 74 (head k).S =
   | 11, _ => exact wH11
 
 /-- The prologue's leaf is the loop's head before the first round. -/
-public theorem chkE : EntryChk σE outE := by heavy_decide
+public theorem chkE : EntryChk σE outE := by decide +kernel
 
 /-- Each first round's leaf is the second round's start a round further. -/
 public theorem chkH : ∀ k < 12, EdgeChk (σH k) (head k) (mid k) (outH k) (8 * (2 * k)) := by
-  heavy_decide
+  decide +kernel
 
 end ProverAsm.Keccak.X64.Scalar

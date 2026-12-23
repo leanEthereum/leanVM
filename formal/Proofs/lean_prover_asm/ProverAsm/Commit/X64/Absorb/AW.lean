@@ -7,7 +7,8 @@ public import ProverAsm.Commit.X64.Absorb.AM
 
 From `cK`, after a level of chunk `k`'s climb: the next level, or the tops into the tree (`cK_next`). From
 `cM`, after chunk `k`'s tops: a whole chunk left goes to the loop's head with chunk `k + 1`, else the cut tree
-completes its tops, `complete(cut, first >> cut, n >> cut)`, to `cC` (`cM_next`). The model's
+calls `complete(cut, first >> cut, n >> cut)` on its tops, each return in `complete`'s contract at `cC`
+(`cM_next`, `IntoComplete`). The model's
 `absorb` of a cut block is that `complete` of the builder after its chunks (`cut_complete`).
 -/
 
@@ -70,7 +71,8 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
 
 /-- **A cut block's `absorb`**: the model's `absorb` is `complete(cut, first >> cut, n >> cut)` of the builder
 after the block's `n / c` chunks, which keeps every written node and is safe. -/
-theorem cut_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hl0 : 0 < lanes)
+theorem cut_complete (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done) (hl0 : 0 < lanes)
     (hl : lanes ≤ 512) {g : Nat → BitVec 64} (hsh : Shape st xs g) (hbl : Block st first g) (hc0 : st.cut ≠ 0)
     (hd : done (first >>> (g 25).toNat) = false) (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) :
     absorbSt st first xs = Builder.complete keccakF1600 64
@@ -89,7 +91,7 @@ theorem cut_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs
   generalize hb : (g 25).toNat = b at hpow hd h24 hcb
   obtain ⟨hbK, hfirst, hgK⟩ := block_facts hbl hK hb
   have hlen : (rowsOf st.leaves.rowBytes xs).length = 2 ^ b := (rows_length hsh).trans hpow
-  have hS := stage_of_flags (apre_flags h) hK hK62 hbK hcb (hlanes ▸ hl0) (hlanes ▸ hl)
+  have hS := stage_of_flags hF hK hK62 hbK hcb (hlanes ▸ hl0) (hlanes ▸ hl)
     fun f hf => by rw [h24f f hf, h24]
   have hT := absorb_cut (π := keccakF1600) (N := st.numLeaves) (lanes := st.lanes) hK (hlanes ▸ hl0) (hlanes ▸ hl) rfl rfl rfl hcb hc8 hbK hlen hS hd hgK
   dsimp only at hT
@@ -105,7 +107,7 @@ theorem cut_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs
 
 /-- **The tops' `complete`'s arguments**: `n >> cut` a power of two, `first >> cut` a multiple of it, both
 inside level `cut`. -/
-theorem cut_args (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
+theorem cut_args (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
     (hsh : Shape st xs g) (hbl : Block st first g) :
     (∃ e, (g 20).toNat >>> st.cut = 2 ^ e) ∧ (first >>> st.cut) % ((g 20).toNat >>> st.cut) = 0 ∧
       first >>> st.cut + (g 20).toNat >>> st.cut ≤ st.numLeaves >>> st.cut := by
@@ -130,7 +132,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **After a level of chunk `k`'s climb**: from `cK`, the next level below the cut, or the tops into the
 tree. -/
-theorem cK_next (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat} {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
@@ -143,17 +145,19 @@ theorem cK_next (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     ⟨fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cI_next h hS hA hm hc.1 hpc) fun _ h => .inl h,
       fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cM_tops h hS hSm hmc hA hm hc.1 hpc) fun _ h => .inr h, trivial⟩
 
-/-- **After chunk `k`'s tops**: from `cM`, the next chunk's head, or the cut tree's `complete` to `cC`, or a
-stop. -/
-theorem cM_next (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **After chunk `k`'s tops**: from `cM`, the next chunk's head, or the cut tree's call of `complete`, at its
+entry with every return in its contract at `cC`, or a stop. -/
+theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done)
     (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hspec : CompleteSpec Sc lanes) {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
+    {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
       (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s) ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s0 := by
+      IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+      s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hPB, ⟨h46, h47, h45⟩, hkn⟩ := id hA.p
@@ -174,7 +178,7 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     change ((!CmpOp.apply .ult .W64 (g 31) (g 45)) && !CmpOp.apply .eq .W64 (g 31) (g 45)) = true at hcond
     rw [chunkTest_apply, decide_eq_true_iff] at hcond
     rw [hlast.mp hcond] at hkx hB
-    obtain ⟨hst, hgrow, hok⟩ := cut_complete h hl0 hl hsh hbl hc0 hd h24f
+    obtain ⟨hst, hgrow, hok⟩ := cut_complete h hF hl0 hl hsh hbl hc0 hd h24f
     obtain ⟨hpow', hal', hfn'⟩ := cut_args h hsh hbl
     generalize cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) = stF at hkx hB hst hgrow hok
     have hfs := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
@@ -234,13 +238,12 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → Xn m0 st np up ups a :=
       fun a hw => builderWrites_xn h (by rw [hst]; exact hFN) (by rw [hst]; exact hFc) hw
     rw [← hst] at hgrow
-    refine Eventually.mono (At2.callS hA hm hpc
-      (hspec stF np up ups (some fl) st.cut (first >>> st.cut) ((g 20).toNat >>> st.cut)) hPc
-      rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := []) (B := cC)
-      (H' := fun _ _ => False)
+    refine .done _ (.inr (.inr ⟨hpc.1, _, _, _, _, _, _, _, _, hPc, fun s2 hpc2 hsp2 hq => ⟨_,
+      At2.call_result hA hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [])
+      (cp := []) (H' := fun _ _ => False)
       (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
       (Rc := fun a => scratch s1.data Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a)
-      eCM_ok ?_) fun s2 h => h.elim (fun h => .inr (.inr ⟨_, h⟩)) .inl
+      eCM_ok (hpc2.trans hpc.2) hsp2 hq ?_⟩⟩))
     rintro st2 ⟨hB2, hdf2, hfr, hsv⟩
     rw [hrdi, ← hst] at hB2 hfr
     refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha), fun a ha => ha.elim

@@ -264,11 +264,12 @@ end
 and its stop `stop`, is its claim. -/
 theorem allOf_refute [Host] {env : Env} {atom : Sym → Option Lin} {m L X : Nat}
     (hv : AtomOk atom env L X) (hb : X + m ≤ L) (h4 : 4 * L < 2 ^ 64) {k : Nat}
-    {R : MachineState → Prop} {S : SState} {stop : Stop} :
+    {tr : MachineState → (MachineState → Prop) → Prop} {R : MachineState → Prop} {S : SState}
+    {stop : Stop} :
     ∀ {lv : List Leaf}, lv.getLast?.map (fun lf => (lf.S, lf.stop)) = some (S, stop) →
       lv.dropLast.all (refutes atom m) = true →
-      (∀ st', Match env S st'.data → stop.Ok env k st' → Eventually (step1 Host.exe) R st') →
-      AllOf (fun lf => ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st') lv
+      (∀ st', Match env S st'.data → stop.Ok env k st' → Eventually tr R st') →
+      AllOf (fun lf => ∀ st', lf.Holds env k st' → Eventually tr R st') lv
   | [], h, _, _ => by cases h
   | [x], h, _, hl => by
     simp only [List.getLast?_singleton, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
@@ -282,8 +283,9 @@ theorem allOf_refute [Host] {env : Env} {atom : Sym → Option Lin} {m L X : Nat
 /-- A refuted leaf's claim holds. -/
 theorem refuted_leaf [Host] {env : Env} {atom : Sym → Option Lin} {m L X : Nat}
     (hv : AtomOk atom env L X) (hb : X + m ≤ L) (h4 : 4 * L < 2 ^ 64) {k : Nat}
-    {R : MachineState → Prop} {lf : Leaf} (hr : refutes atom m lf = true) :
-    ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st' :=
+    {tr : MachineState → (MachineState → Prop) → Prop} {R : MachineState → Prop}
+    {lf : Leaf} (hr : refutes atom m lf = true) :
+    ∀ st', lf.Holds env k st' → Eventually tr R st' :=
   fun _ hh => absurd hh.2.1 (not_condsOk hv hb h4 hr)
 
 /-- A stop that is not a call. -/

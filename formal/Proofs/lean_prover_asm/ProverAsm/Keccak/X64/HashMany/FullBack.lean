@@ -155,9 +155,10 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From the 4-way Keccak-f's head to after it.** -/
-theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem full_back {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun st' => At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st' ∧ NoNew m0 st'.data)
       st := by
   obtain ⟨hdf, h40, hst, G, b, hG, hGA, hout, hb, hBA, hl, hpar⟩ := hA.p
@@ -208,7 +209,8 @@ theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
     exact ⟨q0, hq0, h1, h2⟩
   have hfl : ∀ q ∈ Full.fullLim, q.2.2 ≤ 3136 := by decide
   have hnw9 := hwf.noWrap 9 _ _ hr9
-  refine (full_edge hp hA rfl full_ren hrc hP).mono fun st' h => ?_
+  refine (full_edge hR.lift hp hA (block_in hpre hA rfl rfl rfl h40 hG hBA hb) rfl full_ren hrc
+    hP).monoR fun st' h => ?_
   obtain ⟨-, hm', hpc, hL', hk, hso, hdf', hkr⟩ := h
   have hEb : (backC.envAt k g st'.data).regions = (fullC.envAt k g st.data).regions := rfl
   refine ⟨?_, hn.of_regions hwf rfl hso fun a h => by
