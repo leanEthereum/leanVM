@@ -173,7 +173,8 @@ theorem outL_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (N
     {i p0 : Nat} {L R : List T} (g21 : g 21 = BitVec.ofNat 64 p0) (hD : LeftDone rt σ xs m0 i p0 L R st'.data)
     (hend : i + 1 = hl xs) (hpr : p0 < xs.length - hl xs) {n : Nat} (hn : 3 < rank n) :
     Next k S rt σ xs m0 n g st.data st' := by
-  obtain ⟨g', hA'⟩ := left_to_ra hpre hSt hA hA0 hdA hm hpc hok hr hrest g21 hD hend hpr
+  have hp01 : p0 = 1 ∨ p0 = 4 := by have := hD.hp0; unfold P0 at this; omega
+  obtain ⟨g', hA'⟩ := left_to_ra hpre hSt hA hA0 hdA hm hpc hok hr hrest g21 (ev_p24 g21 hp01) hD hend hpr
   exact Next.to 7 hA' (μ_rank (n' := 7) (n := n) hn _ _ _ _)
 
 /-- **To the left half's next element.** -/
@@ -189,7 +190,9 @@ theorem outL_la (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (N
     {n : Nat} (hn : rank n = 5) (hin : (64 - i) * 2048 ≤ inner n g) : Next k S rt σ xs m0 n g st.data st' := by
   have h32 := hpre.2
   have hh : hl xs = xs.length / 2 := rfl
-  obtain ⟨g', hA', h22⟩ := left_to_la hpre hSt hA hA0 hdA hm hpc hok hr hrest g21 g22 g29 hD hnx
+  obtain ⟨g', hA', h22⟩ := left_to_la hpre hSt hA hA0 hdA hm hpc hok hr hrest g21
+    (by rw [ev_addL, ev_var, Coarsen.envAt_vars, g22, ofNat_add1])
+    (by rw [nx24, ev_add, ev_lit, ev_var, Coarsen.envAt_vars, g29, ofNat_24add]) hD hnx
   refine Next.to 4 hA' (μ_inner (n := n) (n' := 4) (hn.symm ▸ rfl) ?_ _ _)
   show (64 - min 64 (g' 22).toNat) * 2048 + 1000 < inner n g
   rw [h22, toNat_small (show i + 1 < 2 ^ 64 by omega)]
@@ -264,7 +267,7 @@ theorem la_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     rw [ea] at hput
     have hsc' := sp_eat_snoc hpre hSt h0 (by omega) (by rw [hLi]; exact r2) (by omega) hso hsc hput
     rw [hxi, getD_eq (by omega), ← List.take_succ_eq_append_getElem (by omega)] at hsc'
-    refine ⟨⟨hb, hv', ?_, hsc', by omega, hP0, hp0i, hIR,
+    refine ⟨⟨hb, hv', ?_, hsc', by omega, hP0, by omega, hIR,
       sp_eat_keep hpre hSt h0 r2 hpt hso hRp (.inr (by omega)) hscR⟩, hrest⟩
     have := ins_step (src := srcL xs) (h := i) (by omega) hI (Nat.le_refl i) (fun _ => hle) (fun r h1 h2 => by omega)
     rwa [holeAt_self (by omega)] at this
@@ -542,7 +545,7 @@ theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     obtain ⟨hb, hv', hI', hsc', hso, hrest⟩ := fillC hpre hSt hA rfl hm (o := 0) (t := p - 2)
       (by rw [Nat.zero_add]; exact r1) r2 (by omega) (by decide) hw hcp hdf hinv hv (hr26.trans k1.symm) hI
       (by omega) (by omega) (srcL_get (by omega)) (by omega) hp1 hpi hsc hlt (fun _ => hle)
-    exact ⟨⟨hb, hv', hI', hsc', by omega, hP0, hp0i, hIR, keepR hpre hSt h0 r2 (by omega) hso hIR hscR⟩, hrest⟩
+    exact ⟨⟨hb, hv', hI', hsc', by omega, hP0, by omega, hIR, keepR hpre hSt h0 r2 (by omega) hso hIR hscR⟩, hrest⟩
   have move : ∀ {Sy : SState} {st' : MachineState}, Match (lb.envAt k g st.data) Sy st'.data →
       writesWithin Sy (frD ++ [(2, 24, 48)]) = true → cpW Sy 2 24 (ldW 2) = true →
       (L.getD i default).2.2 < (L.getD (p - 2) default).2.2 →
@@ -652,7 +655,7 @@ theorem lz_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     obtain ⟨hb, hv', hI', hsc', hso, hrest⟩ := fillC hpre hSt hA rfl hm (o := 0) (t := 0) (p := 1)
       (by rw [Nat.zero_add]; exact r1) r2 (by omega) (by decide) hw hcp hdf hinv hv (hr26.trans k1.symm) hI
       (by omega) (by omega) (srcL_get (by omega)) (by omega) hp1 hpi hsc hlt (fun h => absurd h (by decide))
-    exact ⟨⟨hb, hv', hI', hsc', by omega, hP0, hp0i, hIR, keepR hpre hSt h0 r2 (by omega) hso hIR hscR⟩, hrest⟩
+    exact ⟨⟨hb, hv', hI', hsc', by omega, hP0, by omega, hIR, keepR hpre hSt h0 r2 (by omega) hso hIR hscR⟩, hrest⟩
   have hin : (64 - i) * 2048 ≤ inner 6 g := by simp only [inner, hg22]; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLz ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

@@ -213,6 +213,9 @@ def limR (r a b : Nat) : List (Nat × Nat × Nat) := frD ++ [(r, a, b)]
 /-- The presort's: the frame, the scratch's groups of `k` elements. -/
 def limS (k : Nat) : List (Nat × Nat × Nat) := frD ++ [(3, 0, 24 * k), (4, 0, 24 * k)]
 
+/-- The second `sort4_stable`'s leaf: the first group's maximum's first two words, the second group. -/
+def limQ2 : List (Nat × Nat × Nat) := frD ++ [(3, 72, 88), (4, 0, 96)]
+
 /-- The merge's step: the output's front and back. -/
 def limM : List (Nat × Nat × Nat) := frD ++ [(5, 0, 24), (6, 0, 24)]
 

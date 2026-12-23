@@ -90,7 +90,7 @@ structure LeftDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
   sc : EAt d (el (sp m0) 0) (L.take (i + 1))
   hi : i < hl xs
   hp0 : P0 xs p0
-  hp0i : p0 ≤ i
+  hp0i : p0 ≤ i + 1
   insR : Ins (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
@@ -121,21 +121,21 @@ theorem left_to_la (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
     (hA : AtP k S xs m0 A P g st) (hA0 : A.rs[0]? = some fr) (hdA : A.dirty = frD)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + la.i))
     (hok : edgeOk2 (σLa Sy) A la 1 Sy (frD ++ rest) = true)
-    (hr : toLa Sy (.var 21) (addL (.var 22) 1) nx24 = true)
+    {a b c : Sym} (hr : toLa Sy a b c = true)
     (hrest : ∀ a, InLim (A.envAt k g st.data) rest a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a)
-    {i p0 : Nat} {L R : List T} (g21 : g 21 = BitVec.ofNat 64 p0) (g22 : g 22 = BitVec.ofNat 64 i)
-    (g29 : g 29 = BitVec.ofNat 64 (24 * i)) (hD : LeftDone rt σ xs m0 i p0 L R st'.data) (hnx : i + 1 < hl xs) :
+    {i p0 : Nat} {L R : List T} (va : a.eval (A.envAt k g st.data) = BitVec.ofNat 64 p0)
+    (v22 : b.eval (A.envAt k g st.data) = BitVec.ofNat 64 (i + 1))
+    (vc : c.eval (A.envAt k g st.data) = BitVec.ofNat 64 (24 * (i + 1)))
+    (hD : LeftDone rt σ xs m0 i p0 L R st'.data) (hnx : i + 1 < hl xs) :
     ∃ g', AtP k S xs m0 la (PLa rt σ xs m0) g' st' ∧ g' 22 = BitVec.ofNat 64 (i + 1) := by
   have hlb := len_bound hpre
   have h32 := hpre.2
   obtain ⟨e4, e5⟩ := fixed45 hpre hA
   have h0 := env0 hA hA0 (d := st.data)
   obtain ⟨f21, f22, f29, f23, f24⟩ := gLa (E := A.envAt k g st.data) hr
-  have v22 : (addL (.var 22) 1).eval (A.envAt k g st.data) = BitVec.ofNat 64 (i + 1) := by
-    rw [ev_addL, ev_var, Coarsen.envAt_vars, g22, ofNat_add1]
-  rw [ev_var, Coarsen.envAt_vars, g21] at f21
+  rw [va] at f21
   rw [v22] at f22
-  rw [nx24, ev_add, ev_lit, ev_var, Coarsen.envAt_vars, g29, ofNat_24add] at f29
+  rw [vc] at f29
   rw [ev_add, ev_var, Coarsen.envAt_vars, e5, ev_x24n v22] at f23
   rw [ev_subL, ev_add, ev_spS h0, ev_x24n v22, el_pred _ (by omega), Nat.add_sub_cancel] at f24
   let g' := gOf (σLa Sy) (A.envAt k g st.data)
@@ -149,7 +149,7 @@ theorem left_to_la (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
       ((Env.base_eq r1).trans f23) ((Env.base_eq r2).trans (f24.trans (by rw [Nat.add_sub_cancel]))))
     ⟨hD.base, hD.v, ⟨i + 1, L, by omega, by omega, hD.ins, hD.sc, f22, f29, by rw [Nat.zero_add]; exact f23,
       by rw [Nat.zero_add, Nat.add_sub_cancel]; exact f24⟩,
-      ⟨p0, R, hD.hp0, by rw [f22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; have := hD.hp0i; omega, f21,
+      ⟨p0, R, hD.hp0, by rw [f22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hD.hp0i, f21,
         hD.insR, hD.scR⟩⟩, f22⟩
 
 /-- At the left half's end: its elements sorted in the scratch. -/
@@ -169,9 +169,10 @@ theorem left_to_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
     {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState} {rest : List (Nat × Nat × Nat)}
     (hA : AtP k S xs m0 A P g st) (hA0 : A.rs[0]? = some fr) (hdA : A.dirty = frD)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + ra.i))
-    (hok : edgeOk2 (σRa Sy) A ra 1 Sy (frD ++ rest) = true) (hr : toRa Sy (.var 21) vH spH p24 = true)
+    (hok : edgeOk2 (σRa Sy) A ra 1 Sy (frD ++ rest) = true) {a c : Sym} (hr : toRa Sy a vH spH c = true)
     (hrest : ∀ a, InLim (A.envAt k g st.data) rest a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a)
-    {i p0 : Nat} {L R : List T} (g21 : g 21 = BitVec.ofNat 64 p0) (hD : LeftDone rt σ xs m0 i p0 L R st'.data)
+    {i p0 : Nat} {L R : List T} (v21 : a.eval (A.envAt k g st.data) = BitVec.ofNat 64 p0)
+    (vc : c.eval (A.envAt k g st.data) = BitVec.ofNat 64 (24 * p0)) (hD : LeftDone rt σ xs m0 i p0 L R st'.data)
     (hend : i + 1 = hl xs) (hp0 : p0 < xs.length - hl xs) :
     ∃ g', AtP k S xs m0 ra (PRa rt σ xs m0) g' st' := by
   have hlb := len_bound hpre
@@ -184,11 +185,10 @@ theorem left_to_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
   have hP0 := hD.hp0
   have hp01 : p0 = 1 ∨ p0 = 4 := by unfold P0 at hP0; omega
   obtain ⟨f22, f27, f28, f29, f23, f24⟩ := gRa (E := A.envAt k g st.data) hr
-  have v21 : (Sym.var 21).eval (A.envAt k g st.data) = BitVec.ofNat 64 p0 := g21
   rw [v21] at f22
   rw [ev_vH h5 h4 (by omega)] at f27
   rw [spH, ev_spH h0 h4 (by omega)] at f28
-  rw [ev_p24 g21 hp01] at f29
+  rw [vc] at f29
   rw [ev_add, ev_vH h5 h4 (by omega), ev_x24n v21, el_add] at f23
   rw [ev_subL, ev_add, spH, ev_spH h0 h4 (by omega), ev_x24n v21, el_add, el_pred _ (by omega)] at f24
   obtain ⟨hLp, hLs, hLsc⟩ := hD.sorted hpre hend

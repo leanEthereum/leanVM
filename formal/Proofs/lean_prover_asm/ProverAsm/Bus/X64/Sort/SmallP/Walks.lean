@@ -146,13 +146,13 @@ theorem covS8Q1 : (s8.dirty ++ limF).all (covered (σQ1 wS8.S0) [] s8 q1) = true
 theorem okQ1Q2 : edgeOk2 (σQ2 wQ1.S0) q1 q2 6 wQ1.S0 (limR 3 0 96) = true := by decide +kernel
 theorem covQ1Q2 : (q1.dirty ++ limF).all (covered (σQ2 wQ1.S0) [] q1 q2) = true := by
   decide +kernel
-theorem okQ2La : edgeOk2 (σLa wQ2.S0) q2 la 1 wQ2.S0 (limS 4) = true := by decide +kernel
+theorem okQ2La : edgeOk2 (σLa wQ2.S0) q2 la 1 wQ2.S0 (limQ2) = true := by decide +kernel
 theorem covQ2La : (q2.dirty ++ limF).all (covered (σLa wQ2.S0) [] q2 la) = true := by
   decide +kernel
-theorem okQ2Mg : edgeOk2 (σMg wQ2.S1) q2 mg 1 wQ2.S1 (limS 4) = true := by decide +kernel
+theorem okQ2Mg : edgeOk2 (σMg wQ2.S1) q2 mg 1 wQ2.S1 (limQ2) = true := by decide +kernel
 theorem covQ2Mg : (q2.dirty ++ limF).all (covered (σMg wQ2.S1) [] q2 mg) = true := by
   decide +kernel
-theorem okQ2Ra : edgeOk2 (σRa wQ2.S2) q2 ra 1 wQ2.S2 (limS 4) = true := by decide +kernel
+theorem okQ2Ra : edgeOk2 (σRa wQ2.S2) q2 ra 1 wQ2.S2 (limQ2) = true := by decide +kernel
 theorem covQ2Ra : (q2.dirty ++ limF).all (covered (σRa wQ2.S2) [] q2 ra) = true := by
   decide +kernel
 theorem okS2Mg : edgeOk2 (σMg wS2.S0) s2 mg 1 wS2.S0 (limS 1) = true := by decide +kernel
