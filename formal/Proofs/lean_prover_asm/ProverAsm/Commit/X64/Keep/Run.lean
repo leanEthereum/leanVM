@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Post
-public import ProverAsm.Commit.X64.Keep.JInst
+public import ProverAsm.Commit.X64.Keep.Model
 
 /-!
 # `commit_keeping` from its start to its stop
@@ -13,10 +13,10 @@ window copied). `keep_run` chains the cuts: `c0` (`start_at`) to `new`'s call (`
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitPost`.
 
-`keep_spec` is `CommitSpec` with `J := fun pin => JInst … (Model pin) pin` (`jStart`, `jFrame`, `jFree`,
-`jFinish`), under the callees' contracts and the hypotheses it leaves open at each start (`KeepOpen`): for each
-pin the model's part of `J` (`ModelFrame`, at `new`'s builder, giving `finish`'s tree after the windows) and a
-sink job with `SinkReady`, `SinkFoot` and `SinkStep`.
+`keep_spec` is `CommitSpec` with `J := fun pin => JInst … (keepModel … pin) pin` (`jStart`, `jFrame`, `jFree`,
+`jFinish`; the model's part `keepModel_frame`, `keepModel_zero`, `keepModel_finish`), under the callees' contracts,
+the batch width in `1..512`, and the hypotheses it leaves open at each start (`KeepOpen`): for each pin a sink job
+with `SinkReady`, `SinkFoot` and `SinkStep`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -152,24 +152,15 @@ variable [Host]
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0` (the runtime at `σ0`, `T` workers, the
 scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Sr`/`Ss` the stack of `transform` and of its
-sink: for each pin, a model's part of `J` that reads only the
-builder (`ModelFrame`), holds of `new`'s builder before the windows and, after all `2^b` windows, gives the tree
-`finish` returns with the committed word's nodes; and a sink job whose contract holds (`SinkSpec`, `Steps`), and
-whose clauses at `transform`'s calls (`SinkReady`), footprint (`SinkFoot`) and step (`SinkStep`) hold of
-`JInst`. -/
+sink: for each pin, a sink job whose contract holds (`SinkSpec`, `Steps`), and whose clauses at `transform`'s
+calls (`SinkReady`), footprint (`SinkFoot`) and step (`SinkStep`) hold of `JInst` with the model's part
+`keepModel`. -/
 def KeepOpen (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ∃ Model : JPins → Nat → Builder → (Nat → Bool) → DataMem → Prop, (∀ pin, ModelFrame (Model pin)) ∧
-    (∀ pin d, Model pin 0 (builder0 lanes m0) (fun _ => false) d) ∧
-    (∀ pin b st done d, b ≤ 1 → Model pin (2 ^ b) st done d → ∃ t, st.finish = some t ∧
-      t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
-      ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
-        t.node j i = treeNode (codeLogOf m0)
-          (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) ∧
-    ∀ pin, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
-      SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (JInst σ0 T sc lanes m0 (Model pin) pin) ∧
-      SinkFoot σ0 T sc m0 msg j (JInst σ0 T sc lanes m0 (Model pin) pin) ∧
-      SinkStep rt Sr T pool wp cell sc m0 msg j H (JInst σ0 T sc lanes m0 (Model pin) pin)
+  ∀ pin, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
+    SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin) ∧
+    SinkFoot σ0 T sc m0 msg j (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin) ∧
+    SinkStep rt Sr T pool wp cell sc m0 msg j H (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin)
 
 end
 
@@ -177,25 +168,25 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
 /-- **`commit_keeping`'s contract** (`CommitSpec`) from 3267 to 3673 of `code` placed at `k`: under the callees'
-contracts, each with `8` bytes of stack less than the fragment's `S`, and what the proof leaves open at each start
-(`KeepOpen`). -/
+contracts, each with `8` bytes of stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what
+the proof leaves open at each start (`KeepOpen`). -/
 theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
       KeepOpen rt Sr Ss lanes σ0 T pool wp cell sc msg m0) :
     CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
   intro σ0 T pool wp sc msg htb hoff m0 h
-  obtain ⟨Model, hMF, hM0, hMX, hsk⟩ := hopen σ0 T pool wp sc msg m0 h
   have hS : 8 ≤ S := by omega
   exact keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
-    (J := fun pin => JInst σ0 T sc lanes m0 (Model pin) pin) (jStart hM0) (fun pin => jFrame (hMF pin))
-    (fun pin => jFree (hMF pin) fun _ ha =>
+    (J := fun pin => JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin)
+    (jStart fun _ => keepModel_zero) (fun _ => jFrame keepModel_frame)
+    (fun _ => jFree keepModel_frame fun _ ha =>
       prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
-    (fun pin => jFinish (hMX pin)) hsk
+    (fun _ => jFinish (keepModel_finish h hl0 hl)) (hopen σ0 T pool wp sc msg m0 h)
 
 #guard_axioms keep_spec
 
