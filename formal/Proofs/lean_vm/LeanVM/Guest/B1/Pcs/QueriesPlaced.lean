@@ -262,9 +262,6 @@ theorem SubRun.region' {N : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun N e
   have := h.region (i := i - e) (by omega)
   rwa [Nat.add_sub_cancel' h1] at this
 
-/-- **Every entry of `N` lies in `M`.** -/
-def SubL (N M : Main.Layout) : Prop := ∀ q ∈ N, SubRun M q.1 q.2
-
 /-- A load of word `k` of words that lie in a layout, through any pointer and offset to its
 address: it holds on a memory that holds the layout, in the layout's region. -/
 theorem SubRun.loadAt {M : Main.Layout} {a : ℕ} {ws : List E} (h : SubRun M a ws) {rd : Reader}

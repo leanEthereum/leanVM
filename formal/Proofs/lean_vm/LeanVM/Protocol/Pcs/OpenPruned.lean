@@ -67,10 +67,6 @@ theorem rootOfScalars_rootScalars (root : Digest320) :
   match l, hl with
   | [_, _, _, _, _], _ => rfl
 
-/-- The 48 bytes a root takes in a proof: its two scalars. -/
-def rootBytes (root : Digest320) : Bytes :=
-  (rootScalars root).1.toBytes ++ (rootScalars root).2.toBytes
-
 /-- A scalar is `24` bytes. -/
 theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
   simp [E.toBytes, K.toBytes, wordBytes]

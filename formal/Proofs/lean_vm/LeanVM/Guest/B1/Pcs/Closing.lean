@@ -190,52 +190,5 @@ def ClosingHeld (rd : Reader) (tail : E) :
             (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.1) * r.2.1))
           ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.2.state p claim'
 
-/-- **The rounds from round `j` hold on an honest memory**, of a valuation extending `σ`, whose
-values `4j`, `4j + 1`, `4j + 2` hold the sponge, the cursor and the claim. -/
-theorem closingRounds_complete
-    (hT : ∀ a r, MeaningPlainRound rd a r → C fn_idx% «plain_round» a r) {tail : E} :
-    ∀ (rounds : List (E × E × E)) (j : ℕ) (σ : Val) {fs cur claim : E} {S : KeccakState}
-      {p claim' : E}, σ (.n (4 * j)) = fs → σ (.n (4 * j + 1)) = cur →
-      σ (.n (4 * j + 2)) = claim → σ (.n 3) = tail →
-      ClosingHeld rd tail j rounds fs cur claim S p claim' →
-      ∃ σ' : Val, (∀ k < 4 * j + 4, σ' (.n k) = σ (.n k)) ∧
-        (∀ i, j ≤ i → i < j + rounds.length → ClosingRoundOk C rd σ' i) ∧
-        σ' (.n (4 * (j + rounds.length))) = p ∧ σ' (.n (4 * (j + rounds.length) + 2)) = claim'
-  | [], j, σ, _, _, _, _, _, _, h0, _, h2, _, h =>
-    ⟨σ, fun _ _ ↦ rfl, fun i h1 h2 ↦ absurd h2 (by simp; omega), by rw [h.1]; exact h0,
-      by rw [h.2]; exact h2⟩
-  | r :: rest, j, σ, fs, cur, claim, S, p, claim', h0, h1, h2, h3,
-      ⟨hptr, hreads, hload, fs', hst, h⟩ => by
-    set c := ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.1 with hc
-    set σ1 := setl σ (4 * j + 4) [fs', cur * gen ^ 2, r.1 + c * (claim + (1 + c) * r.2.1), c]
-      with hσ1
-    have low : ∀ k < 4 * j + 4, σ1 (.n k) = σ (.n k) := fun k hk ↦ set_n_lt hk
-    have hi : ∀ i < 4, σ1 (.n (4 * j + 4 + i)) =
-        [fs', cur * gen ^ 2, r.1 + c * (claim + (1 + c) * r.2.1), c].getD i 0 := fun i hi ↦ by
-      rw [hσ1, setl, set_n_in (Nat.le_add_right _ _) (by simp; omega), Nat.add_sub_cancel_left]
-    obtain ⟨σ', hlow, hok, hp, hcl⟩ := closingRounds_complete hT rest (j + 1) σ1
-      (show σ1 (.n (4 * (j + 1))) = fs' from hi 0 (by omega))
-      (show σ1 (.n (4 * (j + 1) + 1)) = cur * gen ^ 2 from hi 1 (by omega))
-      (show σ1 (.n (4 * (j + 1) + 2)) = _ from hi 2 (by omega))
-      (by rw [low 3 (by omega)]; exact h3) h
-    refine ⟨σ', fun k hk ↦ by rw [hlow k (by omega), low k hk], fun i hji hi' ↦ ?_,
-      by rw [List.length_cons, show j + (rest.length + 1) = j + 1 + rest.length by ring]; exact hp,
-      by rw [List.length_cons, show j + (rest.length + 1) = j + 1 + rest.length by ring]
-         exact hcl⟩
-    rcases Nat.eq_or_lt_of_le hji with rfl | hlt
-    · refine ⟨?_, ?_⟩
-      · rw [hlow (4 * j) (by omega), hlow (4 * j + 1) (by omega), hlow (4 * j + 2) (by omega),
-          hlow (4 * j + 4) (by omega), hlow (4 * j + 5) (by omega), hlow (4 * j + 6) (by omega),
-          hlow (4 * j + 7) (by omega), low (4 * j) (by omega), low (4 * j + 1) (by omega),
-          low (4 * j + 2) (by omega), h0, h1, h2, hi 0 (by omega),
-          show σ1 (.n (4 * j + 5)) = _ from hi 1 (by omega),
-          show σ1 (.n (4 * j + 6)) = _ from hi 2 (by omega),
-          show σ1 (.n (4 * j + 7)) = _ from hi 3 (by omega)]
-        exact hT _ _ (meaningPlainRound_of hreads hptr hst)
-      · rw [hlow 3 (by omega), hlow (4 * j + 7) (by omega), low 3 (by omega), h3,
-          show σ1 (.n (4 * j + 7)) = _ from hi 3 (by omega)]
-        exact hload
-    · exact hok i (by omega) (by rw [List.length_cons] at hi'; omega)
-
 end
 end LeanVM.Guest.B1.Pcs

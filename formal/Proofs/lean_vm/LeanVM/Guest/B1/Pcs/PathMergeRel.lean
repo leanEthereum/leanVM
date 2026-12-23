@@ -39,29 +39,6 @@ open LeanPcs
 
 variable {rd : Reader}
 
-/-- **`pcs_path` at a tie `3 + d`, on the relation, from its loads and its `shake` calls**, at its
-honest frame. -/
-theorem ppMerge_rel_of {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {M : MergeV} (hw1 : 1 ≤ M.w)
-    (hw4 : M.w ≤ 4) (hd : M.d < qw * M.w) (hoj : M.o < M.j) (hj : M.j ≤ 2 ^ κ)
-    (hrest : M.rest ≤ M.d) (hbit : pathWindow M.q (ppI M.w M.d) / 2 ^ ppB M.d % 2 = 1)
-    (hwalk : ∀ v < ppI M.w M.d, coreProgram.Rel rd
-      (shakeWindowNames.getD (pathWindow M.q v) 0)
-      [if v = 0 then M.leaf else M.run (v - 1) * gen ^ pcsTop] [M.run v])
-    (hpart : ppB M.d ≠ 0 → coreProgram.Rel rd
-      (shakePartNames.getD (partArmOf (ppB M.d) (pathWindow M.q (ppI M.w M.d))) 0) [M.top]
-      [M.prun])
-    (hL : LoadsHeld rd (ppMergeLoads M)) :
-    coreProgram.Rel rd (pcsPathName (3 + M.d) M.w) M.args [0] := by
-  obtain ⟨f, hf, hp, hb⟩ := pcsPath_shape hw1 hw4 (c := 3 + M.d) (by
-    rw [qw_eq] at hd
-    omega)
-  refine (rel_iff_sem hf _ _).mpr ⟨ppMergeVal rd M, ?_, ?_⟩
-  · rw [hp]
-    exact ppMergeVal_params rd M
-  · rw [hb]
-    exact ppMerge_holds hκ hlow (ppMergeVal_at rd M) hd hw4 hoj hj hrest hbit hwalk hpart
-      (pcs_same_digest_complete rd M.node) hL
-
 /-- **The node above a part's levels lies in the part's run**: for a walked path that hashes `b`
 levels of window `v`, `b < QW`, its node there lies `PCS_BLK · b` cells into the run of the part's
 call. -/

@@ -181,35 +181,6 @@ theorem pairAgrees_of_tie {t : ℕ} {o o' : Opening}
     rw [hown d (by omega), hbit (t + 1 + d) (by omega), habove (t + 1 + d) (by omega) hk]
     exact ⟨rfl, rfl⟩
 
-/-- In a list sorted by position whose neighbours agree, any two openings agree. -/
-theorem pairAgrees_of_chain : ∀ {l : List Opening},
-    l.Pairwise (fun a b ↦ a.leafIndex ≤ b.leafIndex) → l.IsChain (PairAgrees H height) →
-    ∀ o ∈ l, ∀ o' ∈ l, PairAgrees H height o o'
-  | [], _, _ => by simp
-  | [a], _, _ => by
-    intro o ho o' ho'
-    rw [List.mem_singleton.mp ho, List.mem_singleton.mp ho']
-    exact PairAgrees.refl a
-  | a :: b :: tl, hp, hc => by
-    have hab : PairAgrees H height a b := (List.isChain_cons_cons.mp hc).1
-    have ih := pairAgrees_of_chain (List.pairwise_cons.mp hp).2 (List.isChain_cons_cons.mp hc).2
-    have hale : ∀ y ∈ b :: tl, a.leafIndex ≤ y.leafIndex := (List.pairwise_cons.mp hp).1
-    have hble : ∀ y ∈ b :: tl, b.leafIndex ≤ y.leafIndex := fun y hy ↦ by
-      rcases List.mem_cons.mp hy with hyb | hy
-      · rw [hyb]
-      · exact (List.pairwise_cons.mp (List.pairwise_cons.mp hp).2).1 y hy
-    have key : ∀ y ∈ b :: tl, PairAgrees H height a y := fun y hy ↦
-      PairAgrees.trans (hale b List.mem_cons_self) (hble y hy) hab (ih b List.mem_cons_self y hy)
-    intro x hx y hy
-    rcases List.mem_cons.mp hx with hxa | hx <;> rcases List.mem_cons.mp hy with hya | hy
-    · rw [hxa, hya]
-      exact PairAgrees.refl a
-    · rw [hxa]
-      exact key y hy
-    · rw [hya]
-      exact (key x hx).symm
-    · exact ih x hx y hy
-
 end Pair
 
 /-! ## The labelling -/

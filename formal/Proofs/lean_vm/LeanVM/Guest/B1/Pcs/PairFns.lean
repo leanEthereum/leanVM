@@ -113,15 +113,5 @@ theorem pcs_odd_value_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : 
 
 /-! ## `pcs_pack` -/
 
-/-- Cell `i` of `cells` holds the lanes `2 i` and `2 i + 1` of `lanes`. -/
-def PackAt (rd : Reader) (lanes cells : E) (i : ℕ) : Prop :=
-  ∃ u v, LoadHolds rd lanes (2 * i) u ∧ LoadHolds rd lanes (2 * i + 1) v ∧
-    LoadHolds rd cells i (u + word 0 1 * v)
-
-/-- The body of `pcs_pack`'s loop at `x`. -/
-def PackBody (rd : Reader) (lanes cells x : E) : Prop :=
-  ∃ u, LoadHolds rd (lanes * (x * x)) 0 u ∧ ∃ v, LoadHolds rd (lanes * (x * x)) 1 v ∧
-    LoadHolds rd (cells * x) 0 (u + word 0 1 * v)
-
 end
 end LeanVM.Guest.B1.Pcs

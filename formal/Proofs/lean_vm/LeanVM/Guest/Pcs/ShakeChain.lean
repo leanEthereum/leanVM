@@ -49,17 +49,6 @@ theorem shake256_320_eq_absorbChunks (data : Bytes) :
   rw [shake256_320, shake256_320With_eq_absorbChunksWith, absorbChunksWith_keccakF]
   rfl
 
-/-- **SHAKE256-320 after a prefix of whole blocks**: the prefix's blocks, then the padded rest. -/
-theorem shake256_320_append (pre data : Bytes) (n : ℕ) (h : pre.length = rate * n) :
-    shake256_320 (pre ++ data) =
-      digest320Of (absorbChunks (data.length / rate + 1) (absorbChunks n zeroState pre)
-        (shakePadBytes data)) := by
-  have hl : (pre ++ data).length / rate = n + data.length / rate := by
-    rw [List.length_append, h, Nat.mul_comm, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by simp [rate]), Nat.add_comm]
-  rw [shake256_320_eq_absorbChunks, hl, shakePadBytes, padBytesWith_append _ pre data n h,
-    Nat.add_assoc, absorbChunks_append _ _ _ _ _ h]
-
 /-- **A node's hash is Keccak-f[1600] of `pairBlock`**, read to its first five lanes. -/
 theorem shake256_320_pair (left right : Digest320) :
     shake256_320 (digestBytes left ++ digestBytes right) =

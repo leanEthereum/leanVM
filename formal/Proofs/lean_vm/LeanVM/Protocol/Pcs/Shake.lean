@@ -333,22 +333,6 @@ theorem absorbChunksWith_flatMap_wordBytes : ∀ (n : ℕ) (state : KeccakState)
       absorbBlockWith_flatMap_wordBytes, show rate = 8 * 17 from rfl, drop_flatMap_wordBytes]
     simp only [absorbChunksWith_flatMap_wordBytes n]
 
-/-- The last of `n + 1` blocks of lanes. -/
-theorem absorbLanesWith_succ_last [LawfulMonad m] : ∀ (n : ℕ) (state : KeccakState)
-    (lanes : List UInt64),
-    absorbLanesWith π (n + 1) state lanes =
-      absorbLanesWith π n state lanes >>= fun state ↦
-        absorbLanesBlockWith π state (lanes.drop (17 * n))
-  | 0, state, lanes => by simp [absorbLanesWith]
-  | n + 1, state, lanes => by
-    show (absorbLanesBlockWith π state lanes >>= fun s ↦
-        absorbLanesWith π (n + 1) s (lanes.drop 17)) =
-      (absorbLanesBlockWith π state lanes >>= fun s ↦ absorbLanesWith π n s (lanes.drop 17)) >>=
-        fun s ↦ absorbLanesBlockWith π s (lanes.drop (17 * (n + 1)))
-    rw [bind_assoc]
-    refine bind_congr fun s ↦ ?_
-    rw [absorbLanesWith_succ_last n, List.drop_drop, show 17 + 17 * n = 17 * (n + 1) by ring]
-
 omit [Monad m] in
 /-- A block reads its first `17` lanes. -/
 theorem absorbLanesBlockWith_append (state : KeccakState) (a b : List UInt64)
@@ -360,19 +344,6 @@ theorem absorbLanesBlockWith_append (state : KeccakState) (a b : List UInt64)
   · rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
       List.getElem?_append_left (by omega)]
   · rfl
-
-/-- The first `n` blocks read the first `17 n` lanes. -/
-theorem absorbLanesWith_append_of_le : ∀ (n : ℕ) (state : KeccakState) (a b : List UInt64),
-    17 * n ≤ a.length → absorbLanesWith π n state (a ++ b) = absorbLanesWith π n state a
-  | 0, _, _, _, _ => rfl
-  | n + 1, state, a, b, h => by
-    show (absorbLanesBlockWith π state (a ++ b) >>= fun s ↦
-        absorbLanesWith π n s ((a ++ b).drop 17)) =
-      (absorbLanesBlockWith π state a >>= fun s ↦ absorbLanesWith π n s (a.drop 17))
-    rw [absorbLanesBlockWith_append π state a b (by omega),
-      List.drop_append_of_le_length (by omega)]
-    refine bind_congr fun s ↦ ?_
-    exact absorbLanesWith_append_of_le n s _ b (by rw [List.length_drop]; omega)
 
 /-! ## Keccak-256 of whole words and a counter byte, by lanes -/
 
@@ -551,16 +522,6 @@ theorem shake256_320With_words [LawfulMonad M] (words : List UInt64)
     Nat.mul_div_mul_left _ _ (by norm_num)]
 
 /-! ## A leaf and a node -/
-
-/-- **A leaf's hash, by lanes**: its words' lanes, padded, absorbed seventeen at a time. -/
-theorem hashLeafWith_eq [LawfulMonad M] (leaf : List K) (h : leaf.length % 17 ≠ 16) :
-    hashLeafWith π leaf =
-      digest320Of <$> absorbLanesWith π (leaf.length / 17 + 1) (Vector.replicate 25 0)
-        (shakePadLanes (leaf.map K.lane)) := by
-  have hb : leaf.flatMap K.toBytes = (leaf.map K.lane).flatMap wordBytes := by
-    rw [List.flatMap_map]
-    rfl
-  rw [hashLeafWith, hb, shake256_320With_words π _ (by rwa [List.length_map]), List.length_map]
 
 /-- The state a node's hash permutes: its two children's five lanes each, `0x1F`, and `0x80` in
 the top byte of the rate's last lane. -/

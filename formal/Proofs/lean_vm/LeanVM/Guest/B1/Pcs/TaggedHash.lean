@@ -123,26 +123,6 @@ theorem pcs_keccak_counter {rd : Reader} {msg : E} {cells : List E} {data : Byte
   exact list3_congr (hashState_counter hok hl hdata (Or.inl rfl))
     (hashState_counter hok hl hdata (Or.inr rfl))
 
-/-- **The honest `pcs_keccak`** on cells with zero top limbs that hold a message, on a record
-chain that holds the pairs' states. -/
-theorem pcs_keccak_counter_of {rd : Reader} {msg chain : E} {cells : List E} {data : Bytes}
-    {p s : ℕ} (hok : KeccakShapeOk data.length p s) (hl : cells.length = hashLast p s + 1)
-    (hrd : ReadsAt rd msg cells) (htop : ∀ c ∈ cells, c.limb 2 = 0) (hdata : HoldsBytes cells data)
-    (hch : HashChainAt rd cells p s chain) :
-    coreProgram.Rel rd fn_idx% «pcs_keccak»
-      [msg, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
-      [cellN (spongeState 0x01 (data ++ [0])) false 0,
-        cellN (spongeState 0x01 (data ++ [0])) false 1,
-        cellN (spongeState 0x01 (data ++ [1])) false 0] := by
-  have hd : ∀ c ∈ cells.drop (pairCells * p), c.limb 2 = 0 := fun c hm =>
-    htop c (List.mem_of_mem_drop hm)
-  have h := pcs_keccak_of_out (pad0 := counterPad data.length 0) (pad1 := counterPad data.length 1)
-    (lt_of_lt_of_le hok.2.1 (by decide)) hok.1
-    ⟨hl, hrd, fun c hm => htop c (List.mem_of_mem_take hm)⟩
-    (tailTops_of hd (limb2_counterPad _ _) _ _) (tailTops_of hd (limb2_counterPad _ _) _ _) hch
-  rwa [list3_congr (hashState_counter hok hl hdata (Or.inl rfl))
-    (hashState_counter hok hl hdata (Or.inr rfl))] at h
-
 /-! ## SHAKE256 of a message -/
 
 /-- The state `pcs_shake` leaves, as SHAKE256's. -/
@@ -165,21 +145,6 @@ theorem pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : Bytes}
     (lt_of_lt_of_le hok.2.1 (by decide)) hok.1 h
   obtain rfl : cells' = cells := readsAt_unique hrd' hrd (hl'.trans hl.symm)
   rw [hashState_shake hok hl hdata]
-
-/-- **The honest `pcs_shake`** on cells with zero top limbs that hold a message, on a record chain
-that holds the pairs' states. -/
-theorem pcs_shake_sponge_of {rd : Reader} {msg chain : E} {cells : List E} {data : Bytes} {p s : ℕ}
-    (hok : ShakeShapeOk data.length p s) (hl : cells.length = hashLast p s + 1)
-    (hrd : ReadsAt rd msg cells) (htop : ∀ c ∈ cells, c.limb 2 = 0) (hdata : HoldsBytes cells data)
-    (hch : HashChainAt rd cells p s chain) :
-    coreProgram.Rel rd fn_idx% «pcs_shake» [msg, gen ^ p, gen ^ s, byteCell data.length 0x1F]
-      [cellN (spongeState 0x1F data) false 0, cellN (spongeState 0x1F data) false 1,
-        cellN (spongeState 0x1F data) false 2] := by
-  have h := pcs_shake_of_out (pad := byteCell data.length 0x1F)
-    (lt_of_lt_of_le hok.2.1 (by decide)) hok.1
-    ⟨hl, hrd, fun c hm => htop c (List.mem_of_mem_take hm)⟩
-    (tailTops_of (fun c hm => htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hch
-  rwa [hashState_shake hok hl hdata] at h
 
 /-! ## Digests in a state's cells -/
 

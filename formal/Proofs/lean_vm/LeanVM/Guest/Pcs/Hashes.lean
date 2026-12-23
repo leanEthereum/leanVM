@@ -94,15 +94,6 @@ theorem keccak256_counter (tag x : Bytes) (c : UInt8) (htag : tag.length ≤ 32)
   rw [absorbChunks_one]
   rfl
 
-/-- **The tagged hash, its two last blocks apart.** -/
-theorem h40_eq_shared (tag x : Bytes) (htag : tag.length ≤ 32) (hx : (33 + x.length) % rate ≠ 0) :
-    h40 tag x =
-      KeccakHash.digestBytes
-          (digestOf (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [0])))) ++
-        (KeccakHash.digestBytes
-          (digestOf (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [1]))))).take 8 := by
-  rw [h40_eq, keccak256_counter tag x 0 htag hx, keccak256_counter tag x 1 htag hx]
-
 /-- A Keccak-256 digest's bytes are its state's first four lanes'. -/
 theorem digestBytes_digestOf (state : KeccakState) :
     KeccakHash.digestBytes (digestOf state) =
@@ -114,32 +105,10 @@ theorem take_flatMap_wordBytes (w : UInt64) (ws : List UInt64) :
     ((w :: ws).flatMap wordBytes).take 8 = wordBytes w := by
   rw [List.flatMap_cons, List.take_left' (wordBytes_length w)]
 
-/-- The five words of a tagged hash: lanes `0` to `3` of the state after the last block with the
-counter `0`, and lane `0` of the state after the last block with the counter `1`. -/
-def h40Words (tag x : Bytes) : List UInt64 :=
-  [Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [0]))) 0,
-    Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [0]))) 1,
-    Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [0]))) 2,
-    Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [0]))) 3,
-    Keccak.lane (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [1]))) 0]
-
 /-! ## A tag and data of whole words, by lanes -/
 
 /-- Keccak-256 over Keccak-f[1600] in `Id` is the deployed Keccak-256. -/
 theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF1600 = keccak256 := rfl
-
-/-- **Keccak-256 of a tag, whole words and a counter `0` or `1`, by lanes**, the padded tag the
-bytes of the words `tagWords`: those words, the data's, then `counterPadLanes`, absorbed seventeen
-at a time from the zero state. -/
-theorem keccak256_tag_words (tag : Bytes) (tagWords words : List UInt64)
-    (ht : tag32 tag = tagWords.flatMap wordBytes) (c : UInt8) (hc : c = 0 ∨ c = 1) :
-    keccak256 (tag32 tag ++ words.flatMap wordBytes ++ [c]) =
-      digestOf (absorbLanesWith (m := Id) keccakF1600 ((tagWords ++ words).length / 17 + 1)
-        zeroState
-        (tagWords ++ words ++ counterPadLanes ((tagWords ++ words).length % 17) c.toUInt64)) := by
-  rw [ht, ← List.flatMap_append, ← keccak256With_keccakF1600,
-    keccak256With_words_counter (m := Id) keccakF1600 _ c hc]
-  rfl
 
 /-! ## The statement of a list of claims -/
 

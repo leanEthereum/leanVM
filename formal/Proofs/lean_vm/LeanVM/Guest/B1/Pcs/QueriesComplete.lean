@@ -767,29 +767,6 @@ theorem pqLoop_rel (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hlow : Low
       | zero => omega
       | succ t => exact pqLoop_rel hb hw1 hw4 hlow hn hwκ hD hleaf hpath t (j + 1) (by omega)
 
-/-- **`pcs_queries` holds on the honest words**, at the base `base` and `w` windows, for `n ≥ 1`
-queries: on a memory defined below `2^κ` whose record before the first has the windows pointer
-`0` and which holds each path's words (`IterHeld`), from the leaves' and the paths' calls. -/
-theorem pcsQueries_rel_of (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hlow : LowDef κ rd)
-    (hn : n ≤ 2 ^ κ) (hwκ : 3 + qw * w ≤ 2 ^ κ) (hn0 : 0 < n)
-    (hfirst : LoadHolds rd links recWins 0)
-    (hD : ∀ j < n, IterHeld rd w n links queries j (D j))
-    (hleaf : ∀ j < n, coreProgram.Rel rd (pqLeafName base)
-      [eqw, queries * gen ^ (D j).slot] [(D j).leaf])
-    (hpath : ∀ j < n, coreProgram.Rel rd (pcsPathName (D j).tie w)
-      [(D j).leaf, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, cap,
-        flags] [(D j).tied]) :
-    coreProgram.Rel rd (pqName base w) [cap, flags, eqw, queries, tabs, gen ^ n] [0] := by
-  obtain ⟨⟨fm, hfm, hpm, hbm⟩, -⟩ := pcsQueries_shape hb hw1 hw4
-  refine (rel_iff_sem hfm _ _).mpr ⟨pqMainVal n cap flags eqw queries tabs links, ?_, ?_⟩
-  · rw [hpm]
-    exact pqMainVal_params
-  · rw [hbm]
-    refine pqMainT_holds hn0 (fun x hx ↦ ?_)
-      (pqLoop_rel hb hw1 hw4 hlow hn hwκ hD hleaf hpath (n - 1) 0 (by omega))
-    obtain rfl := List.mem_singleton.mp hx
-    exact hfirst
-
 end Rel
 
 /-! ## On the record chain -/

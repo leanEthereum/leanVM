@@ -90,18 +90,6 @@ end Nodes
 
 /-! ## The runs, held -/
 
-/-- **The memory holds the runs of the path's own call** behind the pointers of its record at
-`rec`: for each window it hashes whole, the words of the run of the window's call, from the node
-below the window along the window's siblings; and where it hashes `b` levels of a last window,
-`0 < b < QW`, the words of the run of the part's call, at the window's `b` low order bits. -/
-def OwnRunsHeld (rd : Reader) (rec : E) (p : Walked) : Prop :=
-  (∀ v, qw * v + qw ≤ p.siblings.length → ∃ run : E, LoadHolds rd rec v run ∧
-    ReadsAt rd run (shakeRunW (pathWindow p.leafIndex v) qw (p.nodes.getD (qw * v) default)
-      ((p.siblings.drop (qw * v)).take qw))) ∧
-  ∀ v b, 0 < b → b < qw → p.siblings.length = qw * v + b → ∃ run : E, LoadHolds rd rec v run ∧
-    ReadsAt rd run (shakeRunW (pathWindow p.leafIndex v % 2 ^ b) b
-      (p.nodes.getD (qw * v) default) (p.siblings.drop (qw * v)))
-
 /-! ## The windows' calls -/
 
 /-- **A window's call from its run's words**: for the node `d` that lies at `node` and the

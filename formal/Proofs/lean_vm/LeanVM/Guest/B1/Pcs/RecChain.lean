@@ -56,20 +56,6 @@ structure RecHeld (rd : Reader) (w : ℕ) (rec wins fold leaf : E) (sibs : List 
   sib : ∀ l (hl : l < sibs.length), ∃ run : E, LoadHolds rd rec (l / qw) run ∧
     ReadsAt rd (run * gen ^ sibAt l) (digestSib sibs[l])
 
-/-- **A merged path's read of its owner's record**: the level at bit `b` of window `i` is hashed,
-so the record's cell `i` holds a run pointer and the level's sibling lies behind it, from
-`PCS_BLK·b + PCS_SIB`. -/
-theorem RecHeld.sibAt_merge {rd : Reader} {w : ℕ} {rec wins fold leaf : E}
-    {sibs : List Digest320} (h : RecHeld rd w rec wins fold leaf sibs) {i b : ℕ}
-    (hl : qw * i + b < sibs.length) (hb : b < qw) :
-    ∃ run : E, LoadHolds rd rec i run ∧
-      ReadsAt rd (run * gen ^ (pcsBlk * b + pcsSib)) (digestSib sibs[qw * i + b]) := by
-  have hq : 0 < qw := by decide
-  obtain ⟨run, hrun, hs⟩ := h.sib (qw * i + b) hl
-  rw [sibAt, Nat.mul_add_mod, Nat.mod_eq_of_lt hb] at hs
-  rw [Nat.mul_add_div hq, Nat.div_eq_of_lt hb, Nat.add_zero] at hrun
-  exact ⟨run, hrun, hs⟩
-
 /-- A position's windows lie at `wins`: the `w` windows below a cap of depth `cd`, then the cap
 leaf's index, each in the exponent. -/
 def WinsHeld (rd : Reader) (wins : E) (q w cd : ℕ) : Prop :=

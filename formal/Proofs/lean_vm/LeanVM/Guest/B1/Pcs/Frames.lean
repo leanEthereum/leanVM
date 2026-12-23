@@ -48,10 +48,6 @@ theorem ReadsIf.load (h : ReadsIf rd p xs) {k : ℕ} {v : E} (hl : LoadHolds rd 
     (hk : k < xs.length) : v = xs[k] :=
   h.2 k hk v hl.2
 
-/-- Words that lie at `p` are what is read through it. -/
-theorem ReadsAt.readsIf (h : ReadsAt rd p xs) (hp : IsInK p) : ReadsIf rd p xs :=
-  ⟨hp, fun k hk _ hv ↦ Option.some.inj (hv.symm.trans (h k hk).2)⟩
-
 /-- **The address moved by `g^j`**: a word read at `p·g^(j + k)` is `xs[k]`. -/
 theorem readsIf_mul_gen_pow (rd : Reader) (p : E) (j : ℕ) (xs : List E) :
     ReadsIf rd (p * gen ^ j) xs ↔ IsInK p ∧ ∀ k (hk : k < xs.length) (v : E),
@@ -90,14 +86,6 @@ def LeafIf (rd : Reader) (base folds : ℕ) (eqw query leaf : E) (row : List K) 
   row.length = rowLen base folds ∧ NodeIf rd leaf (leafDigest row) ∧
     ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
       LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
-
-/-- **`shake_window(node, k)` and `shake_part`**, of `levels` levels whose order bits are `k`'s:
-for the node `d` read through `node`, the returned pointer reads a run of `levels` hinted siblings
-from `d` (`RunIf`). -/
-def MeaningShakeLevelsIf (levels k : ℕ) (rd : Reader) : List E → List E → Prop
-  | [node], rets => ∃ run : E, rets = [run] ∧ ∀ d : Digest320, NodeIf rd node d →
-      ∃ sibs : List Digest320, sibs.length = levels ∧ RunIf rd run d k sibs
-  | _, _ => False
 
 /-- **A path's first `w` windows walked along the siblings `sibs`**, from the node `d` at the
 position `q`: there are `QW · w` siblings, window `i`'s run is recorded in `rec`'s cell `i`, and

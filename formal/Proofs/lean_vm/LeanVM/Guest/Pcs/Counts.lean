@@ -346,10 +346,6 @@ theorem phasesBytes_cons (phase : List Opening) (os : List (List Opening)) :
     phasesBytes (phase :: os) = phaseBytes phase + phasesBytes os := by
   simp [phasesBytes]
 
-theorem phasesBytes_append (os os' : List (List Opening)) :
-    phasesBytes (os ++ os') = phasesBytes os + phasesBytes os' := by
-  simp [phasesBytes]
-
 /-- A phase of openings of one size is `8 * width + 40 * height` bytes an opening. -/
 theorem phaseBytes_eq {width height : ℕ} : ∀ {phase : List Opening},
     (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) →
@@ -373,139 +369,6 @@ section Length
 
 variable (H : Bytes → Digest320) (F : KeccakState → KeccakState)
 
-/-- **The walk's bytes along a typed run**: `24` a scalar the run read, and at most `phasesBytes`
-of the phases it opened. -/
-theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : TypedState)
-    (sk : List Op) (cs : List E) (a : α) (st' : TypedState),
-    runTyped (m := Id) H F p st = some (a, st') → Fits cs p (typedHist F p st) sk →
-    (skelBytes H sk st.roots st.stream st.openings).1.length +
-        (skelBytes H sk st.roots st.stream st.openings).2.length + 24 * st'.stream.length +
-        phasesBytes st'.openings ≤ 24 * st.stream.length + phasesBytes st.openings := by
-  induction p with
-  | ret b0 =>
-    intro st sk cs a st' h hf
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-    rw [typedHist, Fits] at hf
-    subst hf
-    rw [skelBytes]
-    simp
-  | fail => intro st sk cs a st' h; cases h
-  | read k ih =>
-    intro st sk cs a st' h hf
-    simp only [runTyped] at h
-    rcases hs : st.stream with _ | ⟨x, xs⟩ <;> rcases hg : st.sponge.ground with _ | g <;>
-      simp only [hs, hg] at h
-    · cases h
-    · cases h
-    · simp only [typedHist, hs] at hf
-      rcases sk with _ | ⟨op, sk⟩
-      · rw [Fits] at hf; exact hf.elim
-      · rw [Fits] at hf
-        obtain ⟨hop, p', hp', hf⟩ := hf
-        cases op <;> simp only [opFits] at hop
-        simp only [VerifierProgram.after, Option.some.injEq] at hp'
-        subst hp'
-        have ih' : (skelBytes H sk st.roots xs st.openings).1.length +
-            (skelBytes H sk st.roots xs st.openings).2.length + 24 * st'.stream.length +
-            phasesBytes st'.openings ≤ 24 * xs.length + phasesBytes st.openings :=
-          ih x _ sk _ a st' h hf
-        rw [skelBytes]
-        dsimp only
-        rw [List.length_append, length_toBytes, List.length_cons]
-        omega
-    · cases h
-  | sample k ih =>
-    intro st sk cs a st' h hf
-    simp only [typedHist] at hf
-    rcases sk with _ | ⟨op, sk⟩
-    · rw [Fits] at hf; exact hf.elim
-    · rw [Fits] at hf
-      obtain ⟨hop, p', hp', hf⟩ := hf
-      cases op <;> simp only [opFits] at hop
-      simp only [VerifierProgram.after, Option.some.injEq] at hp'
-      subst hp'
-      rw [skelBytes]
-      exact ih (squeeze (m := Id) F st.sponge).1
-        { st with sponge := (squeeze (m := Id) F st.sponge).2 } sk _ a st' h hf
-  | grind bits k ih =>
-    intro st sk cs a st' h hf
-    simp only [runTyped] at h
-    rcases hs : st.stream with _ | ⟨n, xs⟩ <;> rcases hg : st.sponge.ground with _ | g <;>
-      simp only [hs, hg] at h
-    · cases h
-    · cases h
-    · change (if _ then _ else _) = _ at h
-      split at h
-      · simp only [typedHist, hs] at hf
-        rcases sk with _ | ⟨op, sk⟩
-        · rw [Fits] at hf; exact hf.elim
-        · rw [Fits] at hf
-          obtain ⟨hop, p', hp', hf⟩ := hf
-          cases op <;> simp only [opFits] at hop
-          simp only [VerifierProgram.after, ↓reduceIte, Option.some.injEq] at hp'
-          subst hp'
-          have ih' : (skelBytes H sk st.roots xs st.openings).1.length +
-              (skelBytes H sk st.roots xs st.openings).2.length +
-              24 * st'.stream.length + phasesBytes st'.openings ≤
-              24 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
-          rw [skelBytes]
-          dsimp only
-          rw [List.length_append, length_toBytes, List.length_cons]
-          omega
-      · cases h
-    · cases h
-  | commit ht w r k ih =>
-    intro st sk cs a st' h hf
-    simp only [runTyped] at h
-    rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
-      rcases hg : st.sponge.ground with _ | g <;> simp only [hs, hg] at h
-    any_goals cases h
-    split_ifs at h
-    simp only [typedHist, hs] at hf
-    rcases sk with _ | ⟨op, sk⟩
-    · rw [Fits] at hf; exact hf.elim
-    · rw [Fits] at hf
-      obtain ⟨hop, p', hp', hf⟩ := hf
-      cases op <;> simp only [opFits] at hop
-      obtain ⟨rfl, rfl, rfl⟩ := hop
-      simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
-      subst hp'
-      have ih' : (skelBytes H sk (st.roots ++ [(rootOfScalars (x0, x1), ht, w, r)]) xs
-          st.openings).1.length +
-          (skelBytes H sk (st.roots ++ [(rootOfScalars (x0, x1), ht, w, r)]) xs
-            st.openings).2.length + 24 * st'.stream.length + phasesBytes st'.openings ≤
-          24 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
-      rw [skelBytes]
-      dsimp only
-      rw [List.length_append, List.length_append, length_toBytes, length_toBytes,
-        List.length_cons, List.length_cons]
-      omega
-  | query i ps k ih =>
-    intro st sk cs a st' h hf
-    obtain ⟨root, height, width, row, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
-      (runTyped_query_eq_some_iff H F i ps k st _).mp h
-    obtain rfl := openPhase_rows H hphase
-    obtain ⟨hshape, -, -⟩ := openPhase_some H hphase
-    simp only [typedHist, hop] at hf
-    rcases sk with _ | ⟨op, sk⟩
-    · rw [Fits] at hf; exact hf.elim
-    · rw [Fits] at hf
-      obtain ⟨hopf, p', hp', hf⟩ := hf
-      cases op <;> simp only [opFits] at hopf
-      obtain ⟨rfl, -⟩ := hopf
-      simp only [VerifierProgram.after, Option.some.injEq] at hp'
-      subst hp'
-      have ih' : (skelBytes H sk st.roots st.stream restO).1.length +
-          (skelBytes H sk st.roots st.stream restO).2.length + 24 * st'.stream.length +
-          phasesBytes st'.openings ≤ 24 * st.stream.length + phasesBytes restO :=
-        ih _ _ sk _ a st' hrun hf
-      have h1 := length_prunedOfOpenings_le H root height row phase
-      have h2 := le_phaseBytes hshape
-      rw [hop, skelBytes, hroot]
-      dsimp only
-      rw [List.length_append, phasesBytes_cons]
-      omega
-
 end Length
 
 /-- The bytes of the leaves and the siblings of an opening of `2^n` words, each query's written
@@ -517,10 +380,6 @@ def openPhasesBytes (n : ℕ) : ℕ :=
 /-- The most bytes a proof of an opening of `2^n` words has: `24` a scalar, and every query's leaf
 and path written whole. -/
 def openBytesBound (n : ℕ) : ℕ := 24 * openScalars n + openPhasesBytes n
-
-theorem openBytesBoundCheck_all :
-    (List.range' 16 17).all (fun n ↦ decide (openBytesBound n ≤ 804656)) = true := by
-  decide +kernel
 
 end LeanPcs
 
