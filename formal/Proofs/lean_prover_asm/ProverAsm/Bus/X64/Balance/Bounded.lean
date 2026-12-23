@@ -46,7 +46,7 @@ theorem table_kappa {bbs : List LeanVM.Protocol.Verifier.BusBlock} (h : ∀ b �
 theorem kappas_bounded {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded L) :
     ∀ bs ∈ [(sidesOf L).1, (sidesOf L).2.1, (sidesOf L).2.2],
       (∀ b ∈ bs, b.kappa < 64) ∧ (bs.map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64 := by
-  obtain ⟨hm, hb, hr, h1, h2, h3⟩ := h
+  obtain ⟨hm, hb, hr, h1, h2, h3, -⟩ := h
   have hm' : L.logMemory ≤ 30 := hm
   have hb' : L.logBytecode ≤ 30 := hb
   have hr' : ∀ b ∈ L.push ++ L.pull ++ L.count, b.logRows ≤ 30 := hr
