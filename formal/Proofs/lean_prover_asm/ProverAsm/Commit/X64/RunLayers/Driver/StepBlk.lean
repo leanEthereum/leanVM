@@ -102,7 +102,7 @@ def CloOk (S Sc : Nat) (a : RunLayersArgs) (m0 : MachineData) (R : Nat) (caps : 
         (8 * (a.numNtts * 2 ^ (a.N - (g 20).toNat))) p ∨ scratch d Sc p) ∧ Saved d d' ∧ d'.df = false ∧
       ∀ r l, r / 2 ^ (a.N - (g 20).toNat) = b → l < a.numNtts →
         bufAt d'.dmem a.bufPtr a.numNtts r l =
-          sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat (bufAt d.dmem (inP a g) a.numNtts) r l
+          sweep (AdditiveNtt.standard a.dim) a.N a.outer a.sub (g 20).toNat (bufAt d.dmem (inP a g) a.numNtts) r l
 
 /-- **A closure's call in a sweep** on block `b`, not yet swept, from the call's leaf of a cut whose regions are
 `R8`'s and `X`: the closure (`CloOk`) sweeps block `b` and keeps the rest; after it the blocks `done` says and
@@ -231,7 +231,7 @@ theorem sw_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B 
       unfold Apart at hxap
       omega
   have hblk1 : Swept st1.data.dmem a.bufPtr a.numNtts (2 ^ (a.N - a.outer)) (2 ^ (a.N - L)) (done g)
-      (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub L Inp) Old :=
+      (sweep (AdditiveNtt.standard a.dim) a.N a.outer a.sub L Inp) Old :=
     fun r hr l hl => by rw [hst1 (pre_mem h).2.2.2.1 hr hl]; exact hblk r hr l hl
   have hinp1 : ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, done g (q / 2 ^ (a.N - L)) = false →
       bufAt st1.data.dmem (inP a g) a.numNtts q l = Inp q l := fun q hq l hl hjq => by
@@ -246,7 +246,7 @@ theorem sw_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B 
       bufAt_outside hso' (by unfold bufLen at hbnw; rw [hrows] at hbnw; exact hbnw) hjR hsc hr hl hrj).congr
       fun x => (hd' x).symm
     refine (hsw r l hrj hl).trans ?_
-    refine sweep_congr a.N a.N a.outer a.sub L le_rfl (by omega) hLN _ _ r l fun q hq' => ?_
+    refine sweep_congr a.dim a.N a.outer a.sub L (pre_dim h).1 (by omega) hLN _ _ r l fun q hq' => ?_
     have hqr : q < 2 ^ (a.N - a.outer) := by
       have := lt_of_sameBlock (k := a.N - L) (a := L - a.outer) hq'
         (by rw [show a.N - L + (L - a.outer) = a.N - a.outer by omega]; exact hr)
@@ -301,14 +301,14 @@ theorem swept_all (h : RunLayersPre S a m0) {r : Nat} {done : (Nat → BitVec 64
     (hall : ∀ q < 2 ^ (a.N - a.outer),
       done g (q / 2 ^ (a.N - (g 20).toNat)) = liveBlock (liveM a) (a.N - (g 20).toNat) q) :
     ∃ f, a.N - ((g 20).toNat + r) ≤ f ∧ ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
-      target a q l = runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
+      target a q l = runLayersLoop (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
         (bufAt d.dmem a.bufPtr a.numNtts) (bufAt d.dmem a.bufPtr a.numNtts) q l := by
   obtain ⟨-, -, hfL, hLN, hrad, -, -, -, -, -, Inp, Old, f, hf, htgt, -, hblk⟩ := hP
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, -, -⟩ := pre_main h
   refine ⟨f, hf, fun q hq l hl => ?_⟩
   rw [htgt q hq l hl]
   have h1 := radixLayers_pos (a.N - (g 20).toNat) (by omega)
-  refine runLayersLoop_congr a.N a.N a.outer a.sub le_rfl (liveM a) a.numNtts f _ _ _ _ _ (by omega)
+  refine runLayersLoop_congr a.dim a.N a.outer a.sub (pre_dim h).1 (liveM a) a.numNtts f _ _ _ _ _ (by omega)
     (fun q' hq' j hj => ?_) q hq l hl
   have e := hblk q' hq' j hj
   rw [hall q' hq'] at e
@@ -349,7 +349,7 @@ theorem end_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
     (hcv : (A.dirty ++ [(0, 0, 224)]).all (covered (σNext r) [] A c44) = true)
     (hfL : a.first ≤ (g 20).toNat) (hlt : (g 20).toNat + r < a.N) {f : Nat} (hf : a.N - ((g 20).toNat + r) ≤ f)
     (hT : ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
-      target a q l = runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
+      target a q l = runLayersLoop (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
         (bufAt st.data.dmem a.bufPtr a.numNtts) (bufAt st.data.dmem a.bufPtr a.numNtts) q l) (hr : 0 < r) :
     ∃ g', At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g' st' ∧ μHead a g' < lay a g := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, hN, -⟩ := pre_main h
@@ -375,7 +375,7 @@ theorem end_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
   unfold inBuf
   rw [e21]
   simp only [↓reduceIte]
-  refine runLayersLoop_congr a.N a.N a.outer a.sub le_rfl (liveM a) a.numNtts _ _ _ _ _ _ (by omega)
+  refine runLayersLoop_congr a.dim a.N a.outer a.sub (pre_dim h).1 (liveM a) a.numNtts _ _ _ _ _ _ (by omega)
     (fun q' hq' j hj => ?_) q hq l hl
   have := bufAt_keep h hS h0 hs hq' hj
   exact ⟨this.symm, this.symm⟩
@@ -388,7 +388,7 @@ theorem end_ret (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
     (hok : exitOk 224 A.toCut Sy (.var 16) [(0, 0, 224)] = true) {L f : Nat} (hge : a.N ≤ L)
     (hT : ∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
-      target a q l = runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f L
+      target a q l = runLayersLoop (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) f L
         (bufAt st.data.dmem a.bufPtr a.numNtts) (bufAt st.data.dmem a.bufPtr a.numNtts) q l) : Fin S a m0 st' :=
   ret_fin h hS hA (R8_of hArs hA.fixed.base_eq hG) hb0 hm hpc hok fun q hq l hl => by
     rw [hT q hq l hl, runLayersLoop_stop _ _ _ _ _ hge]

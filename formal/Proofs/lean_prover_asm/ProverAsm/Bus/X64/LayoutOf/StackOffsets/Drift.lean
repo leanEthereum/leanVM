@@ -221,7 +221,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
     · exact hbufG a h
   · rw [hlive]; exact hbuf.2.1
   · refine ⟨fun i hi => hpost.1.2 _ (hnb1.1 i hi), hnb1.2.1, fun i hi => ⟨(hnb1.2.2 i hi).1, ?_⟩⟩

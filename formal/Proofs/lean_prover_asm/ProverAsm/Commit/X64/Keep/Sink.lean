@@ -6,6 +6,7 @@ public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0
+public import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0
 
 /-!
@@ -143,5 +144,7 @@ theorem closure_spec {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! c
 end
 
 end
+
+#guard_axioms closure_spec
 
 end ProverAsm.Commit.X64.Keep.Sink

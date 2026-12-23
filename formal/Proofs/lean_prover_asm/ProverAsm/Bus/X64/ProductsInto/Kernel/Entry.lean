@@ -93,7 +93,7 @@ theorem rsp_sub_toNat {n : Nat} (h : n ≤ (rspOf m0).toNat) :
 /-- **`KPre`'s facts**, over naturals. -/
 theorem kf_of {a b c d : Fin 8 → E} (hpre : ProverAsm.Bus.X64.ProductsInto.KPre Sk a b c d m0)
     (hSk : 392 ≤ Sk) : KF Sk m0 := by
-  obtain ⟨-, ⟨hle, htop, hstk⟩, -, ⟨htb, ⟨htm, htw, htap⟩, hta⟩, hxa, hxb, hxc, hxd, hmd, hal, hap, hapt⟩ :=
+  obtain ⟨-, ⟨hle, htop, hstk⟩, -, ⟨⟨htb, hta⟩, htm, htw, htap⟩, hxa, hxb, hxc, hxd, hmd, hal, hap, hapt⟩ :=
     hpre
   have hs := rsp_sub_toNat (m0 := m0) hle
   have off : ∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8], (reg m0 r).toNat + 192 ≤ 2 ^ 64 ∧
@@ -234,7 +234,7 @@ theorem entry_at (hf : KF Sk m0) (htab : BytesAt m0.dmem ktbl (Bus.reduceNibbles
       exact hb _ (by decide) (by decide) _ _ rfl
   · have hb := entry_label_base (fsz := 392) (rest := [(Reg64.rdi.idx, 192), (Reg64.rsi.idx, 192),
       (Reg64.rdx.idx, 192), (Reg64.rcx.idx, 192), (Reg64.r8.idx, 192)]) (labs := klabs) (lw := tabW)
-      (ret := 0) (ro := [2, 3, 4, 5, 6]) (m0 := m0) (k := k) (j := 0) (by decide)
+      (ret := 0) (ro := [2, 3, 4, 5, 6]) (bd := []) (m0 := m0) (k := k) (j := 0) (by decide)
     have hw6 : w.r = 6 := by simp only [tabW, List.mem_cons, List.not_mem_nil, or_false] at hw; rcases hw with rfl | rfl | rfl | rfl <;> rfl
     have hn8 : w.n = 8 := by simp only [tabW, List.mem_cons, List.not_mem_nil, or_false] at hw; rcases hw with rfl | rfl | rfl | rfl <;> rfl
     rw [hw6]

@@ -35,14 +35,14 @@ theorem _root_.ProverAsm.Statement.TableAt.parts [Kraken.Labels] {m : MachineDat
     BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2 ∧ Mapped m.dmem (Kraken.label! t.1).toBitVec t.2.length ∧
       OffStack m n (Kraken.label! t.1).toBitVec t.2.length ∧
       (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 :=
-  ⟨h.1, h.2.1.1, h.2.1.2, h.2.2⟩
+  ⟨h.1.1, h.2.1, ⟨h.2.2.1, h.2.2.2⟩, h.1.2⟩
 
 /-- A table from its facts. -/
 theorem _root_.ProverAsm.Statement.TableAt.of_parts [Kraken.Labels] {m : MachineData} {n : Nat} {t : Label × List UInt8}
     (hb : BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2) (hm : Mapped m.dmem (Kraken.label! t.1).toBitVec t.2.length)
     (ho : OffStack m n (Kraken.label! t.1).toBitVec t.2.length)
     (ha : (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0) : TableAt m n t :=
-  ⟨hb, ⟨hm, ho⟩, ha⟩
+  ⟨⟨hb, ha⟩, hm, ho.1, ho.2⟩
 
 /-! ## The lone-layer closure -/
 

@@ -88,7 +88,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
         fun r hr b sz hb => absurd (regions_lt (B := entry.toCut) (g' := g0 m0) hb) (by
           simp [entry, Cut2.entryGot, Cut2.entry, Cut.entry, syms, gotLabs]; omega)
     have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+    have hpos : 0 < (reg st1.data .rdi).toNat := by
+      rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
       (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 192)])
       (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Model.OrchA.Layout
 public import ProverAsm.Model.Bus.Balance.Equiv
-import ProverAsm.Heavy
 public meta import ProverAsm.Model.Bus.Balance.Model
 public meta import Spec.Verifier.Layout
 
@@ -58,7 +57,7 @@ theorem sepStateK_eq : sepState.c0 = Bus.Balance.sepStateK := rfl
 
 theorem sepMemK_eq : sepMem.c0 = Bus.Balance.sepMemK := rfl
 
-theorem sepBytecodeK_eq : sepBytecode.c0 = Bus.Balance.sepBytecodeK := by heavy_decide
+theorem sepBytecodeK_eq : sepBytecode.c0 = Bus.Balance.sepBytecodeK := by decide +kernel
 
 theorem bytecodeBlock_bal (logBytecode : Nat) (count : Layout.Coord) :
     blockBal (Layout.bytecodeBlock logBytecode count) =

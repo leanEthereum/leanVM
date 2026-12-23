@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Lanes.Basic
 public import ProverAsm.Model.KeccakGkr.Witness.Basic
-import ProverAsm.Heavy
 
 /-!
 # The pinned tier's bit transpose
@@ -414,7 +413,7 @@ of row `x` is bit `x` of row `c`. -/
 theorem chain_ok : ∀ x < 64, ∀ c < 64, (∀ q ∈ chain x c, InRange q) ∧
     ((chain x c).getD 4 (0, 0, 0)).1 + 16 * ((chain x c).getD 4 (0, 0, 0)).2.1 = c ∧
     ((chain x c).getD 4 (0, 0, 0)).2.2 = x := by
-  heavy_decide
+  decide +kernel
 
 theorem masks_ok :
     (∀ c < 64, (0x5555555555555555#64).getLsbD c = true → c + 1 < 64) ∧

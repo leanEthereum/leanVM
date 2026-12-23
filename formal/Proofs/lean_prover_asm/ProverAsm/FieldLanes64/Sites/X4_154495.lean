@@ -87,7 +87,7 @@ theorem s154495_spec [Kraken.Labels] (n : Fin 64 → Nat) (s : MachineData) (pc 
     (hb0 : s.zmms.get (⸨reg| %ymm4 ⸩) = b 0)
     (hb1 : s.zmms.get (⸨reg| %ymm5 ⸩) = b 1)
     (hb2 : s.zmms.get (⸨reg| %ymm6 ⸩) = b 2)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI396_0").toBitVec 32 = some (gSpillTable .W256).toInt)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI396_0").toBitVec 32 = some ((gSpillTable .W256).toNat : Int))
     (htal : isAligned 32 (Kraken.label! ".LCPI396_0").toBitVec = true)
     (hmem : Owned3 (s.regs.rsp.toBitVec + 544) (s.regs.rsp.toBitVec + 512) (s.regs.rsp.toBitVec + 480) R s.dmem)
     (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256), v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →

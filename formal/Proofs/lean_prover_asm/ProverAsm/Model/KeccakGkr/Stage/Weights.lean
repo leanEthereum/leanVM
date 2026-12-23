@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Open.Lemmas
-import ProverAsm.Heavy
 public meta import Spec.Verifier.Layout
 
 /-!
@@ -45,7 +44,7 @@ def inputWeights (rho : List E) : Array E :=
 theorem inputWordWindows_bounds :
     (List.range keccakInputWords).all (fun v ↦ (inputWordWindows v).all fun win ↦
       decide (win.slot < 64 ∧ win.fromBit + win.len ≤ 64 ∧ win.toBit + win.len ≤ 64)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem window_bounds {v : Nat} (hv : v < keccakInputWords) {win : Window}
     (hw : win ∈ inputWordWindows v) :
@@ -54,7 +53,7 @@ theorem window_bounds {v : Nat} (hv : v < keccakInputWords) {win : Window}
   simp only [List.all_eq_true, List.mem_range, decide_eq_true_eq] at h
   exact h v hv win hw
 
-theorem qkeccak_slots : qkeccakSlots + qkeccakSpare = 64 := by heavy_decide
+theorem qkeccak_slots : qkeccakSlots + qkeccakSpare = 64 := by decide +kernel
 
 /-- The shift `1 << k` of a lane, below `64`, is `x^k`. -/
 theorem shift_eq {k : Nat} (hk : k < 64) :

@@ -74,16 +74,24 @@ def LiveDisjoint (σ : RtState) : Prop :=
   σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
 /-- Every live heap block is data memory in `d` that does not wrap around, at a nonzero address,
-of fewer than `2 ^ 63` bytes: the allocator hands out only such blocks (a null pointer is a
-failure, and glibc's allocators refuse a size above `PTRDIFF_MAX`), and memory once mapped stays
-mapped. -/
+of fewer than `2 ^ 63` bytes and at least one, ending strictly below `2 ^ 64`: the allocator hands
+out only such blocks (a null pointer is a failure, glibc's allocators refuse a size above
+`PTRDIFF_MAX`, the allocators' contracts ask for a positive size, and glibc's chunks end below the
+top of the address space), and memory once mapped stays mapped. -/
 def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
-  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63
+  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧
+    0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
 
 /-- No live heap block holds a byte that the runtime owns, the live blocks are pairwise apart
 (`LiveDisjoint`), and each is data memory in `d` that does not wrap around (`LiveMapped`). -/
 def LiveApart (σ : RtState) (d : DataMem) : Prop :=
   (∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧ LiveDisjoint σ ∧ LiveMapped σ d
+
+/-- **The stack's `n` bytes from `a` are off the live heap blocks**: every live block is apart from them. The
+allocator hands out blocks from the heap, never from a thread's stack, so a frame on the stack is apart from every
+block live while it is. -/
+def StackOffLive (σ : RtState) (a : BitVec 64) (n : Nat) : Prop :=
+  ∀ b ∈ σ.live, Apart b.1 b.2 a n
 
 /-- The runtime's functions that the prover calls through their GOT slots: directly
 (`callq *sym@GOTPCREL(%rip)` in the pinned assembly), or through the procedure linkage table entry

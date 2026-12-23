@@ -69,12 +69,12 @@ def liveM (a : RunLayersArgs) : Option (List Nat) := a.live.map (·.2)
 
 /-- **The model's call.** -/
 def target (a : RunLayersArgs) : Buf :=
-  runLayersSub (AdditiveNtt.standard a.N) (bufM a) (srcM a) a.N a.first a.outer a.sub (liveM a)
+  runLayersSub (AdditiveNtt.standard a.dim) (bufM a) (srcM a) a.N a.first a.outer a.sub (liveM a)
 
 /-- The rows the call must leave right hold the contract's words. -/
 def Done (a : RunLayersArgs) (d : DataMem) : Prop :=
   ∀ r ∈ a.rowsOut, ∀ l < a.numNtts,
-    bufAt d a.bufPtr a.numNtts r l = runLayersAt a.N a.numNtts a.first a.outer a.sub (input a) r l
+    bufAt d a.bufPtr a.numNtts r l = runLayersAt a.dim a.N a.numNtts a.first a.outer a.sub (input a) r l
 
 section
 variable [Host] {k S : Nat} {a : RunLayersArgs} {m0 : MachineData}
@@ -103,7 +103,7 @@ theorem rowsOut_lt (h : RunLayersPre S a m0) : ∀ r ∈ a.rowsOut, r < 2 ^ (a.N
 theorem target_done (h : RunLayersPre S a m0) {d : DataMem}
     (hd : ∀ r < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, bufAt d a.bufPtr a.numNtts r l = target a r l) :
     Done a d := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, hf, hN, hs⟩ := pre_main h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, hf, -, hs⟩ := pre_main h
   have hin : ∀ i < 2 ^ (a.N - a.outer), ∀ j < a.numNtts,
       (srcM a).getD (bufM a) i j = (input a).getD (i * a.numNtts + j) 0 := fun i _ j _ => by
     unfold srcM bufM input; cases a.src <;> rfl
@@ -115,10 +115,12 @@ theorem target_done (h : RunLayersPre S a m0) {d : DataMem}
   unfold RunLayersArgs.rowsOut at hr
   cases hlv : a.live with
   | none =>
-    exact runLayersSub_eq a.N a.numNtts a.first a.outer a.sub hN ho hf hs _ _ _ hin r hrr l hl
+    exact runLayersSub_eq a.dim a.N a.numNtts a.first a.outer a.sub (pre_dim h).2 (pre_dim h).1 ho hf hs _ _ _ hin
+      r hrr l hl
   | some q =>
     rw [hlv] at hl' hr
-    exact runLayersSub_eq_live a.N a.numNtts a.first a.outer a.sub hN ho hf hs _ _ _ hin q.2 hl'.2.2.2.2.2.1 r hr l hl
+    exact runLayersSub_eq_live a.dim a.N a.numNtts a.first a.outer a.sub (pre_dim h).2 (pre_dim h).1 ho hf hs _ _ _
+      hin q.2 hl'.2.2.2.2.2.1 r hr l hl
 
 /-- A word of the buffer's rows is data memory at the entry. -/
 theorem buf_word_mapped (h : RunLayersPre S a m0) {r l : Nat} (hr : r < 2 ^ (a.N - a.outer))
@@ -185,7 +187,7 @@ def Inv44 [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g : 
   Base S a m0 d ∧ G8 m0 g ∧ a.first ≤ (g 20).toNat ∧ (g 20).toNat < a.N ∧
     (g 21 = 0 ∨ ((g 20).toNat = a.first ∧ ∃ xs, a.src = some (g 21, xs))) ∧
     ∃ f, a.N - (g 20).toNat ≤ f ∧ ∀ r < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
-      target a r l = runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f (g 20).toNat
+      target a r l = runLayersLoop (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) f (g 20).toNat
         (inBuf a g d.dmem) (bufAt d.dmem a.bufPtr a.numNtts) r l
 
 /-- The words the call reads are as many as the buffer's. -/
@@ -274,7 +276,7 @@ theorem c27_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
       | none => intro hq; exact .inl (e21.trans hq)
       | some q => intro hq; exact .inr ⟨e20, q.2, by rw [e21, hq.1]⟩
     · rw [target, runLayersSub, e20]
-      refine runLayersLoop_congr a.N a.N a.outer a.sub le_rfl (liveM a) a.numNtts _ _ _ _ _ _ ho
+      refine runLayersLoop_congr a.dim a.N a.outer a.sub (pre_dim h).1 (liveM a) a.numNtts _ _ _ _ _ _ ho
         (fun q hq j hj => ⟨?_, (bufM_eq h hks' rfl hq hj).symm⟩) r hr l hl
       have hs := pre_src h
       unfold inBuf srcM

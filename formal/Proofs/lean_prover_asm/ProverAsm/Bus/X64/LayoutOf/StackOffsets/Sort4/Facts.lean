@@ -96,7 +96,7 @@ theorem entry_wf (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
     simp only [List.pairwise_cons] at hpw; exact hpw.1 (reg m0 .rdi, 32) (by simp)
   have hv32 : Mapped m0.dmem (reg m0 .rdi) 32 := by
     have := usizes_mapped hv; rwa [hlen] at this
-  refine ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+  refine ProverAsm.Commit.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
     · unfold NoWrap; rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega

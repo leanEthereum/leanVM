@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Clmul.Skip
-import ProverAsm.Heavy
 public meta import ProverAsm.Model.KeccakGkr.Clmul.Skip
 
 /-!
@@ -99,7 +98,7 @@ theorem extendGroup_fst (v : ℕ → ℕ → Ymm) : (extendGroup v).map Prod.fst
   split_ifs <;> rfl
 
 /-- Every output `i < 65` once. -/
-theorem extendIndices_perm : extendIndices.Perm (List.range 65) := by heavy_decide
+theorem extendIndices_perm : extendIndices.Perm (List.range 65) := by decide +kernel
 
 /-- **An output of the register form is `extendAt` on every slice of every group.** -/
 theorem mem_extendGroup {v : ℕ → ℕ → Ymm} {c : ℕ × (ℕ → Ymm)} (hc : c ∈ extendGroup v) :

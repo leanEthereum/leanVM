@@ -152,7 +152,8 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
 in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs' predicates
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
-framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked (`PanicFree`); its
+framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked, and the counter
+apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
 constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
 `fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. -/
@@ -167,7 +168,9 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧
+    PanicFree S (rs ++ ProverAsm.Statement.tableRegions balanceRodata ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
     ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ scratch m S p ∧ (m.dmem.get? p).isSome

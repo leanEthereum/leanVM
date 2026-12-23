@@ -125,8 +125,13 @@ theorem pre_main (h : RunLayersPre S a m0) :
       stackArg m0 1 = a.numNtts ∧ stackArg m0 2 = a.first ∧ stackArg m0 3 = a.outer ∧ stackArg m0 4 = a.sub ∧
       a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ 63 ∧ a.sub < 2 ^ a.outer := by
   obtain ⟨-, -, -, -, -, -, -, h8, h9, h10, -, h12, h13, -, h15, h16, h17, h18, h19, -, -, -, -, h24, h25,
-    h26, h27⟩ := h
-  exact ⟨h8, h9, h10, h12, h13, h15, h16, h17, h18, h19, h24, h25, h26, h27⟩
+    h26, h27, h28⟩ := h
+  exact ⟨h8, h9, h10, h12, h13, h15, h16, h17, h18, h19, h24, h25, by omega, h28⟩
+
+/-- `RunLayersPre`'s table dimension: at least `N`, at most `63`. -/
+theorem pre_dim (h : RunLayersPre S a m0) : a.N ≤ a.dim ∧ a.dim ≤ 63 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h26, h27, -⟩ := h
+  exact ⟨h26, h27⟩
 
 /-- `RunLayersPre`'s source. -/
 theorem pre_src (h : RunLayersPre S a m0) :

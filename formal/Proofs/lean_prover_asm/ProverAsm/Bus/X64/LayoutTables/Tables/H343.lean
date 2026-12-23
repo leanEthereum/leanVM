@@ -108,7 +108,9 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     have hrt1 : RtOk rt σ0 m0 σ st1.data :=
       RtOk.write hrt hs1 hk1 fun a ha => lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
     have hPc := rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, hm.df.trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by
+        rw [show reg st1.data .rdi = _ from hm.regs .rdi padBytes h343_regs.2.1, padBytes_eval hlen]; decide,
+      hm.df.trans hdf⟩ rfl
       (σ := σHMal) (res := [(.rax, 23)]) (resM := []) (p := 7) (lim := [(0, 0, 2064)]) (clim := []) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       h343_call ?_) fun st2 h => ⟨_, h⟩

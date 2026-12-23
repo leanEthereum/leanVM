@@ -5,7 +5,7 @@ public import ProverAsm.Commit.X64.RunLayers.Driver.CallKit
 /-!
 # `run_layers`' driver: the facts every closure's precondition shares
 
-At a call from the frame's base, for a block `bl` of `len` bytes of the buffer: the table of `standard(N)`
+At a call from the frame's base, for a block `bl` of `len` bytes of the buffer: the table of `standard(dim)`
 (`ntt_call`), `twiddle`'s tables and the closure's shuffle table (`tables_call`, `tablesApart_call`), `memcpy`'s
 slot (`got_call`), as the closures' preconditions state them.
 -/
@@ -32,11 +32,11 @@ variable [Host] {k S Sc : Nat} {a : RunLayersArgs} {m0 : MachineData}
 abbrev InBuf (a : RunLayersArgs) (bl : BitVec 64) (len : Nat) : Prop :=
   a.bufPtr.toNat ≤ bl.toNat ∧ bl.toNat + len ≤ a.bufPtr.toNat + bufLen a
 
-/-- **The table of `standard(N)`** at a call. -/
+/-- **The table of `standard(dim)`** at a call. -/
 theorem ntt_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {d : MachineData} (hd : rspOf d = fb m0)
     (hb : Base S a m0 d) {bl : BitVec 64} {len : Nat} (hbl : InBuf a bl len) :
-    ∃ ev tb, NttAt d.dmem (reg m0 .rdi) ev tb a.N ∧
-      ∀ r ∈ nttRegions (reg m0 .rdi) ev tb a.N, OffStack d Sc r.1 r.2 ∧ Apart r.1 r.2 bl len := by
+    ∃ ev tb, NttAt d.dmem (reg m0 .rdi) ev tb a.dim ∧
+      ∀ r ∈ nttRegions (reg m0 .rdi) ev tb a.dim, OffStack d Sc r.1 r.2 ∧ Apart r.1 r.2 bl len := by
   obtain ⟨-, -, -, -, -, -, ⟨ev, tb, hntt, hoff, hap⟩, -⟩ := id h
   exact ⟨ev, tb, hntt.agree fun r hr => agree_call h hb (hoff r hr) (hap r hr),
     fun r hr => ⟨offStack_224 h hd hSc (hoff r hr), apart_sub (hap r hr) hbl.1 hbl.2⟩⟩

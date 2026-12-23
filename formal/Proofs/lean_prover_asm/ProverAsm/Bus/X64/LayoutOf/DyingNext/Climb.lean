@@ -33,10 +33,6 @@ sym_walk wCl := run code (jumpTable code) cuts cl.i cl.S
 sym_walk wCc := run code (jumpTable code) cuts cc.i cc.S
 sym_walk wCa := run code (jumpTable code) cuts ca.i ca.S
 
-theorem split_len {n : Node} {h kk : Nat} {D : DataMem} {pre post : List Step} {s : Step}
-    (hsp : Split D n h kk pre s post) : (path n kk).length = pre.length + 1 + post.length := by
-  rw [hsp.1]; simp; omega
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}
   {g : Nat → BitVec 64} {st : MachineState}

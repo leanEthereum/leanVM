@@ -28,6 +28,13 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
 
+/-- A block the run allocated, live at `σ`. -/
+structure Blk (σ : RtState) (b : BitVec 64) (n : Nat) : Prop where
+  live : (b, n) ∈ σ.live
+  fresh : (b, n) ∉ σ0.live
+  noWrap : NoWrap b n
+  bytes : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)
+
 /-- The runtime at `σ` in `d`, from its entry state `σ0` in `m0`. -/
 structure RtF (σ : RtState) (d : DataMem) : Prop where
   inv : rt.Inv σ d
@@ -35,13 +42,7 @@ structure RtF (σ : RtState) (d : DataMem) : Prop where
   got : GotSlots σ d
   keeps : KeepsLive σ0 σ
   own : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p
-
-/-- A block the run allocated, live at `σ`. -/
-structure Blk (σ : RtState) (b : BitVec 64) (n : Nat) : Prop where
-  live : (b, n) ∈ σ.live
-  fresh : (b, n) ∉ σ0.live
-  noWrap : NoWrap b n
-  bytes : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)
+  blks : ∀ b ∈ σ.live, b ∉ σ0.live → Blk σ0 m0 σ b.1 b.2
 
 variable {rt σ0 m0}
 
@@ -51,7 +52,7 @@ theorem RtF.mapped {σ : RtState} {d : DataMem} (h : RtF rt σ0 m0 σ d) :
   fun b hb => (h.apart.2.2 b hb).1
 
 theorem rtF_entry {S : Nat} (h : RtPre rt S σ0 m0) : RtF rt σ0 m0 σ0 m0.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, fun _ h => h, fun _ h => .inl h⟩
+  ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, fun _ h => h, fun _ h => .inl h, fun _ hb hn => absurd hb hn⟩
 
 /-- **A write outside the runtime's memory and its GOT slots** keeps `RtF`. -/
 theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk : Kept d d')
@@ -60,13 +61,21 @@ theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk :
     RtF rt σ0 m0 σ d' :=
   ⟨rt.inv_frame σ d d' h.inv fun p hp => hs p fun hW => hw p hW hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.apart hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.got hs hgot, h.keeps, h.own⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.got hs hgot, h.keeps, h.own, h.blks⟩
 
-/-- **A runtime call** keeps `RtF`, given that the call keeps the live blocks. -/
+omit [Kraken.Labels] in
+theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n)
+    (hk : KeepsLive σ σ') : Blk σ0 m0 σ' b n :=
+  ⟨hk _ h.live, h.fresh, h.noWrap, h.bytes⟩
+
+/-- **A runtime call** keeps `RtF`, given that the call keeps the live blocks and each block it makes live is
+one the run allocated. -/
 theorem rtF_post {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {d1 d2 : MachineData}
     (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : Kept m0.dmem d1.dmem) (hp : RtPost rt S σ σ' G d1 d2)
-    (hG : ∀ p, G p → σ0.own p ∨ Unm m0 p) (hkeep : KeepsLive σ σ') : RtF rt σ0 m0 σ' d2.dmem := by
-  refine ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_⟩
+    (hG : ∀ p, G p → σ0.own p ∨ Unm m0 p) (hkeep : KeepsLive σ σ')
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2) : RtF rt σ0 m0 σ' d2.dmem := by
+  refine ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_,
+    fun b hb hb0 => if hbs : b ∈ σ.live then (h.blks b hbs hb0).keep hkeep else hnew b hb hbs⟩
   rcases hp.2.2.2.2.1 p hp' with h1 | h1 | h1
   · exact h.own p h1
   · refine .inr ?_
@@ -87,6 +96,20 @@ theorem keeps_cons {σ σ' : RtState} {b : BitVec 64 × Nat} (h : σ'.live = b :
 omit [Kraken.Labels] in
 theorem keeps_eq {σ σ' : RtState} (h : σ'.live = σ.live) : KeepsLive σ σ' := fun x hx => by
   rw [h]; exact hx
+
+omit [Kraken.Labels] in
+/-- A call that keeps the live blocks as they are makes no block live. -/
+theorem new_eq {σ σ' : RtState} (h : σ'.live = σ.live) :
+    ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2 := fun _ hb hn => absurd (h ▸ hb) hn
+
+omit [Kraken.Labels] in
+/-- An allocation that handed out the block `(p, n)` makes only it live. -/
+theorem new_cons {σ σ' : RtState} {p : BitVec 64} {n : Nat} (h : σ'.live = (p, n) :: σ.live)
+    (hb : Blk σ0 m0 σ' p n) : ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2 := fun b hbl hn => by
+  rw [h] at hbl
+  rcases List.mem_cons.mp hbl with rfl | hbl
+  · exact hb
+  · exact absurd hbl hn
 
 /-- **The block an allocation handed out** is a `Blk`. -/
 theorem blk_alloc {S : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
@@ -116,11 +139,6 @@ theorem blk_alloc {S : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec
   · rcases hbyte i hi with h1 | h1
     · exact h.own _ h1
     · exact .inr h1
-
-omit [Kraken.Labels] in
-theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n)
-    (hk : KeepsLive σ σ') : Blk σ0 m0 σ' b n :=
-  ⟨hk _ h.live, h.fresh, h.noWrap, h.bytes⟩
 
 omit [Kraken.Labels] in
 /-- An address the runtime does not own at the entry and that is data memory then is no byte of a

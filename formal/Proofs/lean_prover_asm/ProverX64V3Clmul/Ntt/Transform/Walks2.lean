@@ -1,0 +1,234 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transform.Walks
+public meta import ProverX64V3Clmul.Ntt.Transform.Walks
+
+/-!
+# `transform`'s passes: the walks between its cuts from `c196` on
+
+Each walk from a cut of `Ntt.Transform.Cuts` (directive 196 on) to the next cuts, the calls and the
+stops, checked by the kernel, and each leaf's edge (`edgeOk2`), call (`callOk2`, `__tls_get_addr`'s
+result RAX the ghost `30`; `replicate`'s, none) or return (`exitOk`). The segments between
+`c291` and `c427`, `c439` and `c816` (the gathered passes' loop, `Ntt.Transform.Walks3`), `c926` and `c1158`, `c1022` and `c1158`, `c1231` and `c1417` are
+not walked (`Ntt.Transform.Segs`). The divisions continued from `step_div`'s or `step_divw`'s state
+(`afterDiv`):
+
+| directive | form | ghosts | from | continued by |
+| --- | --- | --- | --- | --- |
+| 233 | `divw %di` | 56, 57 | `w196` | `w234` |
+| 278 | `divl %r10d` | 58, 59 | `w234` | `w279` to `c291` |
+| 272 | `divq %r10` | 60, 61 | `w234` | `w273` to `c291` |
+| 1009, 974 | `divl %ecx`, `divq %rcx` | 70 to 77 | `w842` | `w1010a`, `w975a`, `w1010b`, `w975b` to `c1022` |
+| 1218, 1213 | `divl %ecx`, `divq %rcx` | 70 to 73 | `w1160` | `w1219`, `w1214` to `c1231` |
+
+`replicate`'s call clobbers XMM0, whose two words the code then stores in the source (859, the
+`Replicas` source's unused words): the walk from `c841` starts with XMM0 the ghosts `37`, `38`, its
+value at the cut. The leaves at the calls of stop entries are stops.
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transform
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- Lane `i` of the vector register `r` in the state `S` (`0` if unknown). -/
+def vregV (S : SState) (r : RegMm) (i : Nat) : Sym := ((S.vreg r).bind (·[i]?)).getD (.lit 0)
+
+/-- Where a walk that writes the source writes: the frame and the source's 32 bytes. -/
+def limS : List (Nat × Nat × Nat) := limF ++ [(3, 0, 32)]
+
+/-- Where the return writes: the frame and the result's 48 bytes. -/
+def limR : List (Nat × Nat × Nat) := limF ++ [(4, 0, 48)]
+
+/-! ## `.L…_36` (`c196`) to the transpose's head (`c291`) -/
+
+sym_walk w196 := run code jt cuts c196.i c196.S
+
+sym_walk w234 := run code jt cuts 234 (afterDiv 56 57 w196.S6)
+
+sym_walk w279 := run code jt cuts 279 (afterDiv 58 59 w234.S1)
+
+sym_walk w273 := run code jt cuts 273 (afterDiv 60 61 w234.S2)
+
+/-- `__tls_get_addr`'s call into `c291`: R14 the task count. -/
+theorem w279_0 : callOk2 [(31, regV w279.S0 .r14)] [(.rax, 30)] [] c196 c291 7 w279.S0 limF [] [] = true := by
+  decide +kernel
+
+theorem w273_0 : callOk2 [(31, regV w273.S0 .r14)] [(.rax, 30)] [] c196 c291 7 w273.S0 limF [] [] = true := by
+  decide +kernel
+
+/-- `w196`'s and `w234`'s leaves: RSP 8 into the frame at the panics and the divisions; `4096` by
+`num_ntts` in the window (233 `divw %di`), the window's rows by the tasks' rows (278 `divl %r10d`, 272
+`divq %r10`), RDX zero. -/
+theorem w196_regs : w196.S0.reg .rsp = some (.ptr 0 8) ∧ w196.S1.reg .rsp = some (.ptr 0 8) ∧
+    w196.S2.reg .rsp = some (.ptr 0 8) ∧ w196.S3.reg .rsp = some (.ptr 0 8) ∧
+    w196.S4.reg .rsp = some (.ptr 0 8) ∧ w196.S5.reg .rsp = some (.ptr 0 8) ∧
+    w196.S6.reg .rsp = some (.ptr 0 8) ∧ w196.S6.reg .rdx = some (.lit 0) ∧
+    w196.S6.reg .rdi = some (.load 1 16 8) ∧ w234.S0.reg .rsp = some (.ptr 0 8) ∧
+    w234.S1.reg .rsp = some (.ptr 0 8) ∧ w234.S1.reg .rdx = some (.lit 0) ∧
+    w234.S2.reg .rsp = some (.ptr 0 8) ∧ w234.S2.reg .rdx = some (.lit 0) ∧
+    w234.S1.reg .r10 = w234.S2.reg .r10 := by
+  decide +kernel
+
+/-- The divisions from `c196`: 233 (`divw %di`), 278 (`divl %r10d`), 272 (`divq %r10`). -/
+theorem code_div196 : code[233]? = some (divwDir .rdi) ∧ code[278]? = some (divDir .W32 .r10) ∧
+    code[272]? = some (divDir .W64 .r10) := by
+  decide +kernel
+
+/-- `c196`'s state reads none of its divisions' ghosts, 56 to 61. -/
+theorem c196_free : stFree (some 56) c196.S = true ∧ stFree (some 57) c196.S = true ∧
+    stFree (some 58) c196.S = true ∧ stFree (some 59) c196.S = true ∧ stFree (some 60) c196.S = true ∧
+    stFree (some 61) c196.S = true := by
+  decide +kernel
+
+/-! ## The transpose's end (`c427`) to the gathered passes (`c430`) -/
+
+sym_walk w427 := run code jt cuts c427.i c427.S
+
+/-- The source's tag `1` (`InPlace`), written at 428. -/
+theorem w427_0 : edgeOk2 [(32, .lit 1)] c427 c430 7 w427.S0 limS = true := by
+  decide +kernel
+
+/-! ## `.L…_75` (`c430`) to the passes' dispatch (`c439`) or `.L…_137` (`c820`) -/
+
+sym_walk w430 := run code jt cuts c430.i c430.S
+
+theorem w430_0 : edgeOk2 [(33, .var 32)] c430 c820 7 w430.S0 limF = true := by
+  decide +kernel
+
+theorem w430_1 : callOk2 [] [(.rax, 30)] [] c430 c439 7 w430.S1 limF [] [] = true := by
+  decide +kernel
+
+sym_walk w816 := run code jt cuts c816.i c816.S
+
+theorem w816_0 : edgeOk2 [] c816 c820 7 w816.S0 limF = true := by
+  decide +kernel
+
+/-! ## `.L…_137` (`c820`): `replicate` (`c841`) or `.L…_142` (`c842`) -/
+
+sym_walk w820 := run code jt cuts c820.i c820.S
+
+/-- The edge into `c842`: the source's new tag (R14), its words `8` (RBX) and `16`, `24` (XMM0). -/
+def σ842 (S : SState) : List (Nat × Sym) :=
+  [(34, regV S .r14), (35, regV S .rbx), (36, .var 33), (37, vregV S .mm0 0), (38, vregV S .mm0 1)]
+
+theorem w820_0 : callOk2 [(35, regV w820.S0 .rbx), (36, .var 33)] [] [] c820 c841 7 w820.S0 limF [] [] =
+    true := by
+  decide +kernel
+
+theorem w820_1 : edgeOk2 (σ842 w820.S1) c820 c842 7 w820.S1 limF = true := by
+  decide +kernel
+
+theorem w820_2 : callOk2 [(35, regV w820.S2 .rbx), (36, .var 33)] [] [] c820 c841 7 w820.S2 limF [] [] =
+    true := by
+  decide +kernel
+
+theorem w820_3 : edgeOk2 (σ842 w820.S3) c820 c842 7 w820.S3 limF = true := by
+  decide +kernel
+
+/-- `c841`'s state with XMM0 the ghosts `37`, `38`. -/
+def s841 : SState := { c841.S with vregs := [(.mm0, [.var 37, .var 38])] }
+
+sym_walk w841 := run code jt cuts c841.i s841
+
+theorem w841_0 : edgeOk2 [(34, regV w841.S0 .r14)] c841 c842 7 w841.S0 limF = true := by
+  decide +kernel
+
+/-! ## `.L…_142` (`c842`): `with_message` (`c926`), the deep pass (`c1022`) or `.L…_190` (`c1160`) -/
+
+sym_walk w842 := run code jt cuts c842.i c842.S
+
+/-- The edge out of `c842`: the source's tag the new one, the defer flag (RBP), the sink's vtable (R13). -/
+def σ926 (S : SState) : List (Nat × Sym) := [(36, .var 34), (40, regV S .rbp), (41, regV S .r13)]
+
+theorem w842_0 : edgeOk2 (σ926 w842.S0) c842 c1160 7 w842.S0 limS = true := by
+  decide +kernel
+
+theorem w842_3 : edgeOk2 (σ926 w842.S3) c842 c926 7 w842.S3 limS = true := by
+  decide +kernel
+
+theorem w842_7 : edgeOk2 (σ926 w842.S7) c842 c926 7 w842.S7 limS = true := by
+  decide +kernel
+
+sym_walk w1010a := run code jt cuts 1010 (afterDiv 70 71 w842.S2)
+
+sym_walk w975a := run code jt cuts 975 (afterDiv 72 73 w842.S2)
+
+sym_walk w1010b := run code jt cuts 1010 (afterDiv 74 75 w842.S6)
+
+sym_walk w975b := run code jt cuts 975 (afterDiv 76 77 w842.S6)
+
+/-- `__tls_get_addr`'s call into `c1022`: R14 the task count. -/
+def σ1022 (S : SState) : List (Nat × Sym) := (31, regV S .r14) :: σ926 S
+
+theorem w1010a_0 : callOk2 (σ1022 w1010a.S0) [(.rax, 30)] [] c842 c1022 7 w1010a.S0 limS [] [] = true := by
+  decide +kernel
+
+theorem w975a_0 : callOk2 (σ1022 w975a.S0) [(.rax, 30)] [] c842 c1022 7 w975a.S0 limS [] [] = true := by
+  decide +kernel
+
+theorem w1010b_0 : callOk2 (σ1022 w1010b.S0) [(.rax, 30)] [] c842 c1022 7 w1010b.S0 limS [] [] = true := by
+  decide +kernel
+
+theorem w975b_0 : callOk2 (σ1022 w975b.S0) [(.rax, 30)] [] c842 c1022 7 w975b.S0 limS [] [] = true := by
+  decide +kernel
+
+/-! ## The deep pass's end (`c1158`) to the hand-over (`c1231`) and the return -/
+
+sym_walk w1158 := run code jt cuts c1158.i c1158.S
+
+theorem w1158_0 : edgeOk2 [] c1158 c1160 7 w1158.S0 limF = true := by
+  decide +kernel
+
+sym_walk w1160 := run code jt cuts c1160.i c1160.S
+
+/-- No hand-over (`deep_start` at `log_d`): the result written, the return. -/
+theorem w1160_ret : exitOk fsz c1160.toCut w1160.S3 (.var 16) limR = true := by
+  decide +kernel
+
+sym_walk w1219 := run code jt cuts 1219 (afterDiv 70 71 w1160.S2)
+
+sym_walk w1214 := run code jt cuts 1214 (afterDiv 72 73 w1160.S2)
+
+theorem w1219_0 : callOk2 [(31, regV w1219.S0 .r14)] [(.rax, 30)] [] c1160 c1231 7 w1219.S0 limF [] [] =
+    true := by
+  decide +kernel
+
+theorem w1214_0 : callOk2 [(31, regV w1214.S0 .r14)] [(.rax, 30)] [] c1160 c1231 7 w1214.S0 limF [] [] =
+    true := by
+  decide +kernel
+
+sym_walk w1417 := run code jt cuts c1417.i c1417.S
+
+/-- The hand-over's end: the result written, the return. -/
+theorem w1417_ret : exitOk fsz c1417.toCut w1417.S0 (.var 16) limR = true := by
+  decide +kernel
+
+/-- `__tls_get_addr`'s calls: RDI `IN_TASK`'s `tls_index`, RSP the callee's return address's slot. -/
+theorem tls_regs : w279.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
+    w279.S0.reg .rsp = some (.ptr 0 0) ∧
+    w273.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w273.S0.reg .rsp = some (.ptr 0 0) ∧
+    w430.S1.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w430.S1.reg .rsp = some (.ptr 0 0) ∧
+    w1010a.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
+    w1010a.S0.reg .rsp = some (.ptr 0 0) ∧
+    w975a.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w975a.S0.reg .rsp = some (.ptr 0 0) ∧
+    w1010b.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
+    w1010b.S0.reg .rsp = some (.ptr 0 0) ∧
+    w975b.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w975b.S0.reg .rsp = some (.ptr 0 0) ∧
+    w1219.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w1219.S0.reg .rsp = some (.ptr 0 0) ∧
+    w1214.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w1214.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+
+/-- The defer flag (RBP) at the edges out of `c842`, as `ValPlan` names it. -/
+theorem rbp_842 : regV w842.S0 .rbp = rbpS ∧ regV w1010a.S0 .rbp = rbpS ∧ regV w975a.S0 .rbp = rbpS ∧
+    regV w1010b.S0 .rbp = rbpS ∧ regV w975b.S0 .rbp = rbpS := by
+  decide +kernel
+
+end
+
+end ProverX64V3Clmul.Ntt.Transform

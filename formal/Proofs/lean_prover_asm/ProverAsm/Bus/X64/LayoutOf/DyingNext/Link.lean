@@ -20,33 +20,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub Node)
 
-/-- The place of a list's `j`th element when none before it is equal to it. -/
-theorem idxOf_getElem {α : Type} [BEq α] [LawfulBEq α] :
-    ∀ {l : List α} {j : Nat} (hj : j < l.length), (∀ i (hi : i < j), l[i] ≠ l[j]) → l.idxOf l[j] = j
-  | [], _, hj, _ => absurd hj (Nat.not_lt_zero _)
-  | a :: t, 0, _, _ => by simp
-  | a :: t, j + 1, hj, h => by
-    have ha : (a == (a :: t)[j + 1]) = false := beq_eq_false_iff_ne.mpr (h 0 (by omega))
-    rw [List.idxOf_cons, ha]
-    simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_right_cancel_iff]
-    simp only [List.getElem_cons_succ]
-    exact (idxOf_getElem (by simpa using hj) fun i hi => by simpa using h (i + 1) (by omega))
-
-/-- A path's node is at least 544 bytes. -/
-theorem path_size : ∀ (n : Node) (k : Nat), ∀ x ∈ path n k, 544 ≤ x.size
-  | .mk a keys edges, k, x, hx => by
-    rw [path_mk] at hx
-    split at hx
-    · rcases List.mem_append.mp hx with hx | hx
-      · exact path_size _ _ x hx
-      · rw [List.mem_singleton] at hx; subst hx; exact size_ge edges
-    · rw [List.mem_singleton] at hx; subst hx; exact size_ge edges
-termination_by n => n
-decreasing_by
-  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
-  simp only [Node.mk.sizeOf_spec]
-  omega
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}
 

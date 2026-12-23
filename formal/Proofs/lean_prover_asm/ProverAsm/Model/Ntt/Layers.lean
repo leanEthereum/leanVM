@@ -83,11 +83,11 @@ theorem lt_pow_mul {b j m k : Nat} (hb : b < 2 ^ k) (hj : j < 2 ^ m) : b * 2 ^ m
   have : (b + 1) * 2 ^ m ≤ 2 ^ k * 2 ^ m := Nat.mul_le_mul_right _ hb
   rw [Nat.pow_add]; rw [Nat.succ_mul] at this; omega
 
-/-- **Layer `layer` of a lane is stage `N - layer - 1` of the specification**, with that stage's
-twiddles. -/
-theorem layerPass_col (N layer : Nat) (hl : layer < N) (tw : Nat → K)
-    (htw : ∀ b < 2 ^ layer, tw b = (stageTwiddles N (N - layer - 1)).getD b 0) (f : Buf) (l : Nat) :
-    col N (layerPass tw N layer f) l = nttStage N (N - layer - 1) (stageTwiddles N (N - layer - 1)) (col N f l) := by
+/-- **Layer `layer` of a lane is stage `N - layer - 1` of the specification**, with the twiddles `tws` its blocks
+take. -/
+theorem layerPass_col_of (N layer : Nat) (hl : layer < N) (tw : Nat → K) (tws : Array K)
+    (htw : ∀ b < 2 ^ layer, tw b = tws.getD b 0) (f : Buf) (l : Nat) :
+    col N (layerPass tw N layer f) l = nttStage N (N - layer - 1) tws (col N f l) := by
   set i := N - layer - 1 with hi
   have hN : N = layer + (i + 1) := by omega
   apply Array.ext
@@ -121,6 +121,13 @@ theorem layerPass_col (N layer : Nat) (hl : layer < N) (tw : Nat → K)
     split
     · rw [bfly_fst, Option.getD_some]
     · rw [bfly_snd, Option.getD_some]
+
+/-- **Layer `layer` of a lane is stage `N - layer - 1` of the specification**, with that stage's
+twiddles. -/
+theorem layerPass_col (N layer : Nat) (hl : layer < N) (tw : Nat → K)
+    (htw : ∀ b < 2 ^ layer, tw b = (stageTwiddles N (N - layer - 1)).getD b 0) (f : Buf) (l : Nat) :
+    col N (layerPass tw N layer f) l = nttStage N (N - layer - 1) (stageTwiddles N (N - layer - 1)) (col N f l) :=
+  layerPass_col_of N layer hl tw _ htw f l
 
 /-! ## The transform is the specification's `ntt` -/
 

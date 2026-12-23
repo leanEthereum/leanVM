@@ -51,15 +51,15 @@ def SwP [Kraken.Labels] (r : Nat) (done : (Nat → BitVec 64) → Nat → Bool) 
     g 24 = BitVec.ofNat 64 (a.numNtts * 2 ^ (a.N - (g 20).toNat)) ∧ g 25 = BitVec.ofNat 64 (a.N - (g 20).toNat) ∧
     ∃ Inp Old : Buf, ∃ f, a.N - ((g 20).toNat + r) ≤ f ∧
       (∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, target a q l =
-        runLayersLoop (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
+        runLayersLoop (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) f ((g 20).toNat + r)
           (liveMask (liveM a) (a.N - (g 20).toNat)
-            (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat Inp) Old)
+            (sweep (AdditiveNtt.standard a.dim) a.N a.outer a.sub (g 20).toNat Inp) Old)
           (liveMask (liveM a) (a.N - (g 20).toNat)
-            (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat Inp) Old) q l) ∧
+            (sweep (AdditiveNtt.standard a.dim) a.N a.outer a.sub (g 20).toNat Inp) Old) q l) ∧
       (∀ q < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, done g (q / 2 ^ (a.N - (g 20).toNat)) = false →
         bufAt d.dmem (inP a g) a.numNtts q l = Inp q l) ∧
       Swept d.dmem a.bufPtr a.numNtts (2 ^ (a.N - a.outer)) (2 ^ (a.N - (g 20).toNat)) (done g)
-        (sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat Inp) Old
+        (sweep (AdditiveNtt.standard a.dim) a.N a.outer a.sub (g 20).toNat Inp) Old
 
 /-- **Every block's loop**, at block `g 26`. -/
 def AllP [Kraken.Labels] (r S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g : Nat → BitVec 64)
@@ -222,7 +222,7 @@ theorem swP_start (h : RunLayersPre S a m0) (hS : 224 ≤ S) {env : Env}
     (h25 : g' 25 = BitVec.ofNat 64 (a.N - (g 20).toNat)) {done : (Nat → BitVec 64) → Nat → Bool}
     (hd : ∀ x, done g' x = false) : SwP r done S a m0 g' d' := by
   obtain ⟨-, -, hfL, hLN, h21c, f, hf, htgt⟩ := hI
-  obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a)
+  obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a)
     hLN hf (inBuf a g d.dmem) (bufAt d.dmem a.bufPtr a.numNtts)
   have hio : inBuf a g d.dmem = bufAt d.dmem (inP a g) a.numNtts := by
     unfold inBuf inP; split_ifs <;> rfl
@@ -287,7 +287,7 @@ theorem head_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec
   have e21 : gOf (σNext r) E 21 = 0 := by unfold σNext; split <;> rfl
   have hG' : G8 m0 (gOf (σNext r) E) := by unfold σNext; split <;> exact hG
   have hR' : c44.regions (gOf (σNext r) E) = R8 m0 := R8_of rfl hA.fixed.base_eq hG'
-  obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) hLN hf
+  obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) hLN hf
     (inBuf a g st.data.dmem) (bufAt st.data.dmem a.bufPtr a.numNtts)
   have hr1 := radixLayers_pos (a.N - (g 20).toNat) (by omega)
   refine ⟨_, hA.nextF (B := c44) hm hpc (k0 := 20) (σ := σNext r) (p := 3) (lim := [(0, 0, 224)]) hok
@@ -300,7 +300,7 @@ theorem head_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec
   unfold inBuf
   rw [e21]
   simp only [↓reduceIte]
-  refine runLayersLoop_congr a.N a.N a.outer a.sub le_rfl (liveM a) a.numNtts _ _ _ _ _ _ (by omega)
+  refine runLayersLoop_congr a.dim a.N a.outer a.sub (pre_dim h).1 (liveM a) a.numNtts _ _ _ _ _ _ (by omega)
     (fun q' hq' j hj => ?_) q hq l hl
   have := bufAt_keep h hS h0 hs hq' hj
   exact ⟨this.symm, this.symm⟩
@@ -315,7 +315,7 @@ theorem head_ret (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 
     (hp : a.live = some (p, [])) : Fin S a m0 st' := by
   obtain ⟨hb0, hG, hfL, hLN, h21c, f, hf, htgt⟩ := hA.p
   obtain ⟨hR, -⟩ := head_vals h hA
-  obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.N) a.N a.outer a.sub (liveM a) hLN hf
+  obtain ⟨f', hf', hnext⟩ := runLayersLoop_next (AdditiveNtt.standard a.dim) a.N a.outer a.sub (liveM a) hLN hf
     (inBuf a g st.data.dmem) (bufAt st.data.dmem a.bufPtr a.numNtts)
   refine ret_fin h hS hA hR hb0 hm hpc hok fun q hq l hl => ?_
   rw [htgt q hq l hl, hnext, mask_nil hp, hr, runLayersLoop_stop _ _ _ _ _ (by omega)]

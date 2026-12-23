@@ -29,7 +29,8 @@ builder's address. `TOPOLOGY`'s `Once` word (`+16`) is `0` (`TopologyAt`), so th
 
 The cuts: `c0` the start (3267); `cN` after `new`; `cS` after `standard`; `cM` after `malloc`; `cL` the loop's
 head; `cT` after `transform`; `cFr` at `free`'s call (3614), whose return is not `memcpy`'s; `cF` after `free`;
-`cC` after `memcpy`; `cX` after `finish`; `cE` the stop (3673). A walk's calls return to its cut's `ret`, so the
+`cC` after `memcpy`; `cX` after `finish`; `cY` at the root's load (3639), where the root's 32 bytes become a
+region; `cE` the stop (3673). A walk's calls return to its cut's `ret`, so the
 calls of stop entries are cuts too (`stopSites`), each run on its own (`Keep.Stops`).
 
 The regions: 0 the enclosing frame, from the callees' return slot 8 bytes below RSP to `2888` above it (the slots
@@ -117,7 +118,8 @@ def jt : List (Nat × Nat) :=
 def stopSites : List Nat := [3487, 6873, 7014, 7024, 7032, 7211, 7219, 7851, 7856]
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [3314, 3317, 3337, 3374, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3673] ++ stopSites
+def cuts : List Nat :=
+  [3314, 3317, 3337, 3374, 3400, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3639, 3673] ++ stopSites
 
 /-- The regions of the cuts up to `cM`: the frame, `TOPOLOGY`, the GOT slots. -/
 def rsF : List (Nat × Nat) := [(17, 2896), (18, 20), (19, 8), (20, 8), (21, 8)]
@@ -159,9 +161,10 @@ def c0 : Cut2 where
 /-- The frame's ranges `(0, lo, hi)` the fragment may change (`proveCommitLoc`'s `frame` and its results, each
 `+ 8`), and the callees' return slot at `0`. -/
 def dirtyF : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 88, 96), (0, 104, 112), (0, 112, 120), (0, 120, 128), (0, 128, 136), (0, 152, 160), (0, 168, 176),
-    (0, 200, 208), (0, 248, 288), (0, 304, 312), (0, 328, 400), (0, 488, 816), (0, 1272, 1312), (0, 1352, 1680),
-    (0, 1720, 1768), (0, 2696, 2728), (0, 2728, 2800), (0, 2800, 2848), (0, 2848, 2888), (0, 2888, 2896)]
+  [(0, 0, 8), (0, 8, 16), (0, 88, 96), (0, 104, 112), (0, 112, 120), (0, 120, 128), (0, 128, 136), (0, 152, 160),
+    (0, 168, 176), (0, 200, 208), (0, 248, 288), (0, 304, 312), (0, 328, 400), (0, 488, 816), (0, 1272, 1312),
+    (0, 1352, 1680), (0, 1720, 1768), (0, 2696, 2728), (0, 2728, 2800), (0, 2800, 2848), (0, 2848, 2888),
+    (0, 2888, 2896)]
 
 /-- The words `new`'s set-up leaves: `n_lanes` (`112`, ghost 32), the message's length and buffer (`144`,
 `160`), `row_words` (`192`, ghost 33). -/
@@ -229,12 +232,25 @@ def cR : Cut2 where
   ro := [1, 2, 3, 4]
   ret := 3497
 
-/-- **The plan** (`.LBB325_539`, 3469): R15 the defer flag (ghost 38), RCX the deep layers past `start`
-(ghost 39), R8 `n_rows`, RDI `row_words`, RBP `2^61 - 1`. -/
+/-- **The deep pass's parallel log** (`.LBB325_529`, 3400): RAX `planParLog` (ghost 45), the rest as at `cR`. Past
+`cR` the word at `320` holds the pool's thread count rounded up, not `n_rows`. -/
+def cD : Cut2 where
+  i := 3400
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 45), (.rbx, .var 35), (.rbp, .var 34), (.r8, .var 34), (.r12, .var 36),
+    (.r13, .var 25), (.r14, .var 37)]
+  words := fixedW ++ inW ++ setupW ++ [builderW, ⟨0, 128, 8, .var 25⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := [1, 2, 3, 4]
+  ret := 3497
+
+/-- **The plan** (`.LBB325_539`, 3469): R15 the by-halves flag (ghost 38), RCX a dead value (ghost 39), R8
+`n_rows`, RDI `row_words`, RBP `2^61 - 1` (ghost 44: the start's RBP from `cQ`, a literal from `cD`). -/
 def cP : Cut2 where
   i := 3469
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rbp, .lit 2305843009213693951), (.r8, .var 34), (.rdi, .var 33),
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 44), (.r8, .var 34), (.rdi, .var 33),
     (.r15, .var 38), (.rcx, .var 39)]
   words := fixedW ++ inW ++ setupW ++ [builderW, ⟨0, 128, 8, .var 25⟩]
   dirty := dirtyF
@@ -245,15 +261,37 @@ def cP : Cut2 where
 /-- `log_inv_rate`'s low six bits, the shift count of `1 << log_inv_rate`. -/
 def rate63 : Sym := .bin .and .W32 (.var 22) (.lit 63)
 
+/-- The windows' rows over `n_rows`, `(1 << rate63) >> b` (`b` the by-halves flag, ghost 38): `2^(ρ - b)`. -/
+def heldS : Sym := .bin .shr .W64 (.bin .shl .W64 (.lit 1) rate63) (.var 38)
+
+/-- The window's word count, `n_rows · row_words · heldS` (ghosts 34, 33; `imulq`, wrapping). -/
+def wordsS : Sym := .bin .mul .W64 (.bin .mul .W64 (.var 34) (.var 33)) heldS
+
+/-- The window's bytes, `malloc`'s size: `wordsS · 8`. -/
+def bytesS : Sym := .bin .mul .W64 wordsS (.lit 8)
+
+/-- RBP in the windows' loop: `n_rows` (ghost 34) with its low byte whether the window has `2^23` words or more
+(ghost 43), the byte `transform`'s window takes at `40`. -/
+def onRowsS : Sym :=
+  .bin .merge .W8 (.var 34) (.ite (.not (.cmp .ult .W64 (.var 43) (.lit 8388608))) (.lit 1) (.lit 0))
+
+/-- A window's rows, `heldS · n_rows`. -/
+def winRowsS : Sym := .bin .mul .W64 heldS (.var 34)
+
+/-- The windows, `2^ρ` over `heldS` rounded up: `(1 << rate63) >> (rate63 - b)`, plus one if `heldS - 1` has
+bit `rate63`. -/
+def winsS : Sym :=
+  .bin .add .W64 (.bin .shr .W64 (.bin .shl .W64 (.lit 1) rate63) (.bin .sub .W32 rate63 (.un (.zext .W8) .W32 (.var 38))))
+    (.ite (.cmp .bit .W64 (.bin .add .W64 heldS (.lit 18446744073709551615)) rate63) (.lit 1) (.lit 0))
+
 /-- **After `malloc`** of the window's words (3497): RAX the block (ghost 42), RBX `rate63`, RBP `n_rows`,
-R13 the windows of the domain's half or whole (`(1 << rate63) >> defer`), R14 `1 << rate63`, R15 the defer flag;
-the window's word count at `104` (`112`, ghost 43). -/
+R13 the windows of the domain's half or whole (`heldS`), R14 `1 << rate63`, R15 the by-halves flag; the
+window's word count at `104` (`112`, ghost 43). -/
 def cM : Cut2 where
   i := 3497
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 42), (.rbx, rate63), (.rbp, .var 34),
-    (.r13, .bin .shr .W64 (.bin .shl .W64 (.lit 1) rate63) (.var 38)), (.r14, .bin .shl .W64 (.lit 1) rate63),
-    (.r15, .var 38)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 42), (.rbx, rate63), (.rbp, .var 34), (.r13, heldS),
+    (.r14, .bin .shl .W64 (.lit 1) rate63), (.r15, .var 38)]
   words := fixedW ++ inW ++ setupW ++ [builderW, ⟨0, 128, 8, .var 25⟩, ⟨0, 112, 8, .var 43⟩]
   dirty := dirtyF
   labels := labsF
@@ -299,6 +337,10 @@ codeword's `log_d`, `num_ntts`, `start`, `deep_start`, `max_g`. -/
 def planW : List Write :=
   [⟨0, 336, 8, .var 52⟩, ⟨0, 344, 8, .var 53⟩, ⟨0, 352, 8, .var 54⟩, ⟨0, 360, 8, .var 55⟩, ⟨0, 368, 8, .var 56⟩]
 
+/-- `log_n` at `120` (`128` in the frame, ghost 25), which the code after the fragment reads (`proveCommitLoc`'s
+`slots`). -/
+def logW : Write := ⟨0, 128, 8, .var 25⟩
+
 /-- The codeword's words of a plan that keeps a buffer (`Whole`, tag `0`, or `BeforeDeep`, `1`: ghost 50):
 its `Vec` at `48` (capacity, buffer, length: the window's). -/
 def keptW : List Write :=
@@ -318,7 +360,7 @@ def cFr : Cut2 where
   i := 3614
   rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 304), (.rdi, .var 42)]
-  words := gotW ++ inW ++ setupW ++ [builderW] ++ nothingW
+  words := gotW ++ inW ++ setupW ++ [builderW, logW] ++ nothingW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
@@ -329,7 +371,7 @@ def cF : Cut2 where
   i := 3615
   rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 304)]
-  words := gotW ++ inW ++ setupW ++ [builderW] ++ nothingW
+  words := gotW ++ inW ++ setupW ++ [builderW, logW] ++ nothingW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
@@ -343,33 +385,51 @@ def cC : Cut2 where
   i := 3631
   rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 488)]
-  words := gotW ++ inW ++ setupW ++ copyW ++ keptW
+  words := gotW ++ inW ++ setupW ++ logW :: copyW ++ keptW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
   ret := 3634
 
 /-- **After `memcpy`**, the plan keeping nothing. -/
-def cC2 : Cut2 := { cC with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW }
+def cC2 : Cut2 := { cC with words := gotW ++ inW ++ setupW ++ logW :: copyW ++ nothingW }
 
 /-- The tree `finish` left at `240` (`248` in the frame): its nodes' buffer (ghost 57) and their count (ghost
 58). -/
 def treeW : List Write := [⟨0, 256, 8, .var 57⟩, ⟨0, 264, 8, .var 58⟩]
 
-/-- **After `finish`** (3634), the plan keeping a buffer: region 4 the tree's last node, the root (32 bytes at
-ghost 59, `nodes + 32 · (count − 1)`). -/
+/-- **After `finish`** (3634), the plan keeping a buffer. -/
 def cX : Cut2 where
   i := 3634
-  rs := rsL ++ [(59, 32)]
+  rs := rsL
   regs := doneR
-  words := gotW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
+  words := gotW ++ inW ++ setupW ++ logW :: copyW ++ keptW ++ treeW
   dirty := dirtyF
   labels := labsL
-  ro := [1, 2, 3, 4]
-  aliases := [(.bin .add .W64 (.var 57) (.bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)), 4, 0)]
+  ro := [1, 2, 3]
 
 /-- **After `finish`**, the plan keeping nothing. -/
-def cX2 : Cut2 := { cX with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
+def cX2 : Cut2 := { cX with words := gotW ++ inW ++ setupW ++ logW :: copyW ++ nothingW ++ treeW }
+
+/-- The root's offset in the nodes' buffer, `32 · (count − 1)` (`shlq $5`). -/
+def rootOffS : Sym := .bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)
+
+/-- **At the root's load** (3639, the tree has a node), the plan keeping a buffer: RAX the nodes' buffer (ghost
+57), RDI the root's offset; region 4 the root, the 32 bytes at ghost 59, `nodes + 32 · (count − 1)`, born in
+`finish`. -/
+def cY : Cut2 where
+  i := 3639
+  rs := rsL ++ [(59, 32)]
+  regs := doneR ++ [(.rax, .var 57), (.rdi, rootOffS)]
+  words := gotW ++ inW ++ setupW ++ logW :: copyW ++ keptW ++ treeW
+  dirty := dirtyF
+  born := [4]
+  labels := labsL
+  ro := [1, 2, 3, 4]
+  aliases := [(.bin .add .W64 (.var 57) rootOffS, 4, 0)]
+
+/-- **At the root's load**, the plan keeping nothing. -/
+def cY2 : Cut2 := { cY with words := gotW ++ inW ++ setupW ++ logW :: copyW ++ nothingW ++ treeW }
 
 /-- The state after a division `step_div` steps over: RAX and RDX the variables `a` and `a + 1` (the quotient
 and the remainder), the flags unknown. -/

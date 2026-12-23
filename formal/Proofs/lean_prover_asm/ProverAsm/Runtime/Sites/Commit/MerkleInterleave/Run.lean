@@ -388,6 +388,36 @@ theorem run_new (rowWords dataWords leafWords : Nat)
     | succ s => cases hav 0 (cx.sh.R_pos s)
   · simp [Written, Builder.new, GS.Climbed]
 
+/-- The builder of the shape with nothing written and every counter `0`. -/
+def emptyBuilder (cx : Ctx) : Builder :=
+  ⟨2 ^ cx.sh.h, cx.sh.c, cx.lh, cx.sh.lanes, fun _ _ ↦ none, fun _ _ ↦ 0⟩
+
+/-- **The empty builder, every block at its first step, starts a run** with no block begun. -/
+theorem run_empty :
+    cx.Run (cx.emptyBuilder, cx.initPcs) (fun _ ↦ false) (fun _ ↦ 0) (fun _ ↦ false) (fun _ _ ↦ .pend) := by
+  have hcnt : ∀ s u, cx.cnt (fun _ _ ↦ .pend) s u = 0 := by
+    intro s u; unfold cnt; simp
+  refine {
+    inv := {
+      numLeaves := rfl, lanes := rfl, cut := rfl, leaves := rfl,
+      good := fun _ _ _ h ↦ (by cases h), blocks := fun _ h ↦ (by cases h),
+      rng := fun _ _ h ↦ absurd rfl h, top := fun _ _ _ h ↦ (by cases h),
+      live := fun s g _ _ hav ↦ ?_, base := fun _ _ h ↦ absurd rfl h,
+      held := fun _ _ _ h ↦ (by cases h), climbed := fun _ _ _ h ↦ (by cases h),
+      inj := fun _ _ _ _ _ h ↦ h.elim, task := fun _ _ _ h ↦ h.elim,
+      done := fun _ _ h ↦ (by cases h),
+      count := fun s u _ _ ↦ (by rw [hcnt]; rfl), count0 := fun _ _ _ ↦ rfl,
+      nodes := fun j i ↦ ?_ },
+    fresh := fun t h _ ↦ (by simp [initPcs, h]),
+    outside := fun t h ↦ (by simp [initPcs]; omega),
+    bdef := fun t ↦ (by simp),
+    heldC := fun _ _ _ h ↦ (by cases h),
+    climbedC := fun _ _ _ h ↦ (by cases h) }
+  · cases s with
+    | zero => cases hav
+    | succ s => cases hav 0 (cx.sh.R_pos s)
+  · simp [Written, emptyBuilder, GS.Climbed]
+
 /-- A new builder, every block at its first step, is a dispatch's start. -/
 theorem pre_new (rowWords dataWords leafWords : Nat)
     (hcut : (Builder.new (2 ^ cx.sh.h) rowWords dataWords leafWords cx.sh.lanes).cut = cx.sh.c)

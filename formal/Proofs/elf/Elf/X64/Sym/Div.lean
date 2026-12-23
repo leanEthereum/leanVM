@@ -152,6 +152,40 @@ example : let rax := 0x1122334455660107#64
       (BitVec.ofNat 8 rm ++ BitVec.ofNat 8 q)).get64 .rax = 0x112233445566031a#64 := by
   decide +kernel
 
+/-- `divw r`, `r` a 16-bit register. -/
+abbrev divwDir (r : Reg64) : Directive := divDir .W16 r
+
+/-- `divw`'s dividend: DX:AX, of the registers `rax` and `rdx`. -/
+def divwN (rax rdx : BitVec 64) : Nat := (low .W16 rdx).toNat * 2 ^ 16 + (low .W16 rax).toNat
+
+/-- **`divw r16`**, the divisor nonzero and the quotient of DX:AX by it below `2^16` (else `#DE`): AX
+the quotient and DX the remainder, the other bits of RAX and RDX kept, every other register and the
+memory kept, the flags unknown. RAX and RDX are the variables `i` and `j` of the environment, given as
+those values. -/
+theorem step_divw {r : Reg64} {k : Nat} (hk : [divwDir r].IsInfixAt Host.prog k) (hm : Match env S m)
+    (hb : low .W16 (m.regs.get64 r) ≠ 0)
+    (hn : divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) / (low .W16 (m.regs.get64 r)).toNat < 2 ^ 16)
+    {i j : Nat}
+    (hq : env.vars i = (m.regs.get64 .rax).replaceLow
+      (BitVec.ofNat 16 (divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) / (low .W16 (m.regs.get64 r)).toNat)))
+    (hrm : env.vars j = (m.regs.get64 .rdx).replaceLow
+      (BitVec.ofNat 16 (divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) % (low .W16 (m.regs.get64 r)).toNat))) :
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+      ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hk
+  simp only [Directive.interp, Instr.interp, Operation.interp, RegOrMem.interp, Kraken.Effects.All, get_low]
+  have hc : (low .W16 (m.regs.get64 r) == 0 ||
+      (BitVec.ofNat Width.W16.bits (((low .W16 (m.regs.get64 .rdx)).toNat * 2 ^ Width.W16.bits +
+        (low .W16 (m.regs.get64 .rax)).toNat) / (low .W16 (m.regs.get64 r)).toNat)).toNat !=
+      ((low .W16 (m.regs.get64 .rdx)).toNat * 2 ^ Width.W16.bits + (low .W16 (m.regs.get64 .rax)).toNat) /
+        (low .W16 (m.regs.get64 r)).toNat) = false := by
+    simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, bne_eq_false_iff_eq]
+    exact ⟨hb, by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hn⟩
+  rw [hc]
+  intro st
+  refine ⟨rfl, ((hm.set64 .rax fun u hu ↦ by cases hu; rw [Sym.eval, hq]; rfl).set64 .rdx
+    fun u hu ↦ by cases hu; rw [Sym.eval, hrm]; rfl).setFlags _ (flagsOk_unknown st)⟩
+
 /-- **`div` by a register or memory operand the executor reads as `v`**, the high half of the
 dividend zero and the divisor nonzero: RAX and RDX are the quotient and the remainder, variables `i`
 and `j` of the environment. -/

@@ -41,9 +41,11 @@ obligations hold outright. -/
 theorem readyFrame_true (W : Claim → BitVec 64 → Prop) : ReadyFrame (fun _ _ ↦ True) W :=
   fun _ _ _ _ _ _ ↦ trivial
 
-theorem readySteps_true {L : Type} (steps : Claim → List (DataMem × L → DataMem × L)) :
-    ReadySteps (fun _ _ ↦ True) steps :=
-  fun _ _ _ _ _ _ _ _ ↦ trivial
+theorem readySteps_true {L : Type} (Pre : DataMem → Prop) (l0 : Claim → L)
+    (steps : Claim → List (DataMem × L → DataMem × L)) (n : Nat) :
+    ReadySteps Pre (fun _ ↦ True) l0 (fun _ _ ↦ True) steps n :=
+  ⟨fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial,
+    fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩
 
 /-- Equality keeps every invariant and every readiness. -/
 theorem invSame_eq (Inv : DataMem → Prop) : InvSame Eq Inv := fun _ _ h hi ↦ h ▸ hi
@@ -94,9 +96,10 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
     {Free : BitVec 64 → Prop} [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
     {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop}
+    {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') :
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H Keep m m') :
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
@@ -116,10 +119,10 @@ theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
     [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop}
     {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') :
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H Keep m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨

@@ -18,7 +18,7 @@ lanes copied (`PadPost`); `run_site` asks for them as the bytes of `runVal`, the
 - `pad_word`: a padding block's word, the padding lanes' word of its slot, is the model's column
   word at an instance past the inputs;
 - `decodeInputs_block`: the instances a block task reads are the model's `blockInputs`;
-- `colBlock_bytes`: block `g`'s words of the column, each a `WordAt` (`WordAt.byte`), are the bytes
+- `colBlock_bytes`: block `g`'s words of the column, each a `WordAt` (`Runtime.WordAt.byte`), are the bytes
   `wordByte` that `blocksEff` writes.
 -/
 

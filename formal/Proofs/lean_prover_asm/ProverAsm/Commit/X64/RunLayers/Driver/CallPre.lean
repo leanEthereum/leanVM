@@ -136,12 +136,14 @@ structure CallFacts [Kraken.Labels] (Sc : Nat) (a : RunLayersArgs) (m0 : Machine
   top : ∀ {o n : Nat}, 16 ≤ o → 0 < n → o + n ≤ 280 → Mapped d.dmem (fb m0 + BitVec.ofNat 64 o) n ∧
     OffStack d Sc (fb m0 + BitVec.ofNat 64 o) n ∧
     Apart (fb m0 + BitVec.ofNat 64 o) n (blkAt a L b) (8 * (a.numNtts * 2 ^ (a.N - L)))
-  ntt : ∃ ev tb, NttAt d.dmem (reg m0 .rdi) ev tb a.N ∧ ∀ r ∈ nttRegions (reg m0 .rdi) ev tb a.N,
+  ntt : ∃ ev tb, NttAt d.dmem (reg m0 .rdi) ev tb a.dim ∧ ∀ r ∈ nttRegions (reg m0 .rdi) ev tb a.dim,
     OffStack d Sc r.1 r.2 ∧ Apart r.1 r.2 (blkAt a L b) (8 * (a.numNtts * 2 ^ (a.N - L)))
   tabs : TablesAt d Sc (twiddleTables ++ [(tab, layersShuffleBytes)])
   tabsA : TablesApart (blkAt a L b) (8 * (a.numNtts * 2 ^ (a.N - L))) (twiddleTables ++ [(tab, layersShuffleBytes)])
   got : GotAt d Sc [(blkAt a L b, 8 * (a.numNtts * 2 ^ (a.N - L)))] ["memcpy"]
   N63 : a.N ≤ 63
+  Ndim : a.N ≤ a.dim
+  dim63 : a.dim ≤ 63
   gb : a.sub * 2 ^ (L - a.outer) + b < 2 ^ L
   sub : a.sub < 2 ^ 64
   n : a.numNtts < 2 ^ 64
@@ -182,7 +184,8 @@ theorem call_facts (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {d : Machine
     ⟨by unfold blkAt; rw [hbt]; omega, by unfold blkAt; rw [hbt]; omega⟩
   refine ⟨hb.1, by rw [hd, hf]; have : (rspOf m0).toNat % 16 = 8 := h.2.1; omega, stackOk_224 h hd hk hSc,
     fun h16 hn hon => ?_, ntt_call h hSc hd hb hinb, tables_call h hSc hd hb hk ht, tablesApart_call h ht hinb,
-    got_call h hSc hd hb hinb, hN, ?_, Nat.lt_trans hs (Nat.pow_lt_pow_right (by decide) (by omega)), hn64, hbb, h8,
+    got_call h hSc hd hb hinb, hN, (pre_dim h).1, (pre_dim h).2, ?_,
+    Nat.lt_trans hs (Nat.pow_lt_pow_right (by decide) (by omega)), hn64, hbb, h8,
     hbm, hbo, fun hz => ?_, ?_, ?_⟩
   · obtain ⟨hm, hof, hap⟩ := top_facts (Sc := Sc) h hS hSc hd hk h16 hn hon
     exact ⟨hm, hof, hap hpos hinb.1 hinb.2⟩

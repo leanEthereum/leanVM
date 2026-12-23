@@ -139,6 +139,20 @@ theorem nodes_pos {kk j : Nat} (h : j ≤ kk) : 1 ≤ 2 ^ kk >>> j := by
   rw [pow_shr h]
   exact Nat.one_le_two_pow
 
+omit [Kraken.Labels] in
+/-- The nodes' buffer of a tree with leaves has a node. -/
+theorem lenOf_pos {n : Nat} (h : 1 ≤ n) : 0 < lenOf n := by
+  unfold lenOf cutOf
+  rw [Nat.shiftRight_eq_div_pow]
+  split <;> simp <;> omega
+
+omit [Kraken.Labels] in
+/-- The nodes' buffer's bytes, a power of two of leaves. -/
+theorem lenOf_pos32 {nl : Nat} (h : ∃ kk, nl = 2 ^ kk ∧ kk ≤ 62) : 0 < 32 * lenOf nl := by
+  obtain ⟨kk, rfl, -⟩ := h
+  have := lenOf_pos (n := 2 ^ kk) Nat.one_le_two_pow
+  omega
+
 end
 
 public section
@@ -227,19 +241,19 @@ theorem apart_new [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {G : 
 
 omit [Host] in
 /-- **`calloc`'s block**: the runtime after the call, its live blocks kept, and the block zero or a
-zero block the run allocated, apart from a live block. -/
+zero block the run allocated, apart from every block live before the call. -/
 theorem cal_of [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
     (hf : RtF rt σ0 m0 σ d1.dmem) (hk : Kept m0.dmem d1.dmem)
     (hal : Allocated rt Srt σ σ' d1 d2 p n (MallocAligned n))
-    (hz : p ≠ 0 → n < 2 ^ 64 ∧ BytesAt d2.dmem p (List.replicate n 0)) (hn : 0 < n)
-    {b : BitVec 64} {nb : Nat} (hb : Blk σ0 m0 σ b nb) (hnb : 0 < nb) :
+    (hz : p ≠ 0 → n < 2 ^ 64 ∧ BytesAt d2.dmem p (List.replicate n 0)) (hn : 0 < n) :
     RtF rt σ0 m0 σ' d2.dmem ∧ KeepsLive σ σ' ∧
-      (p = 0 ∨ (Blk σ0 m0 σ' p n ∧ BytesAt d2.dmem p (List.replicate n 0) ∧ Apart p n b nb)) := by
+      (p = 0 ∨ (Blk σ0 m0 σ' p n ∧ BytesAt d2.dmem p (List.replicate n 0) ∧
+        ∀ b nb, (b, nb) ∈ σ.live → 0 < nb → NoWrap b nb → Apart p n b nb)) := by
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, -, hlive⟩
-  · exact ⟨rtF_post hf hk hal.1 (fun _ h => h.elim) (keeps_eq hlive), keeps_eq hlive, .inl h0⟩
+  · exact ⟨rtF_post hf hk hal.1 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive), keeps_eq hlive, .inl h0⟩
   · have hblk := blk_alloc hf hk hH hn hlive
-    exact ⟨rtF_post hf hk hal.1 (fun _ h => h.elim) (keeps_cons hlive), keeps_cons hlive,
-      .inr ⟨hblk, (hz hne).2, apart_new hH (fun _ h => h) hn hf hb.live hnb hb.noWrap⟩⟩
+    exact ⟨rtF_post hf hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk), keeps_cons hlive,
+      .inr ⟨hblk, (hz hne).2, fun _ _ hb hnb hw => apart_new hH (fun _ h => h) hn hf hb hnb hw⟩⟩
 
 omit [Host] in
 /-- The frame's offset `40` is 16-aligned (the entry RSP is 8 above a multiple of 16). -/

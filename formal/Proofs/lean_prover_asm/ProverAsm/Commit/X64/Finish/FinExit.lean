@@ -292,6 +292,8 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
     (hbytes : BytesAt s.data.dmem np' ((levelsOf t (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap digestBytes))
     (hnw : NoWrap np' (32 * lenOf st)) (h0 : np' ≠ 0) (h8 : np'.toNat % 8 = 0)
     (hstk : ∀ i < 32 * lenOf st, ¬scratchRet m0 S (np' + BitVec.ofNat 64 i))
+    (hhand : ∀ i < 32 * lenOf st, σ0.own (np' + BitVec.ofNat 64 i) ∨ Unm m0 (np' + BitVec.ofNat 64 i) ∨
+      Xf st np (np' + BitVec.ofNat 64 i))
     (hapD : ∀ x ∈ fDrop st up ups f nf, 0 < x.2 → Apart np' (32 * lenOf st) x.1 x.2) :
     Eventually (step1 Host.exe) (FDone rt S σ0 st np up ups fp m0) s := by
   have hrt := fpre_rt h
@@ -334,14 +336,39 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
       d.dmem.get? (off (reg m0 .rdi) o + BitVec.ofNat 64 i) := fun o ho i hi => by
     rw [off, addr_add]; exact hq _ (by omega)
   -- the nodes' bytes
+  have hsome : ∀ i < 32 * lenOf st, (d.dmem.get? (np' + BitVec.ofNat 64 i)).isSome := fun i hi => by
+    have := hbytes i (by rw [length_flatMap_digest]; show i < 32 * (levelsOf t _).length; rw [hnl]; exact hi)
+    rw [this]; rfl
   have hn : ∀ i < 32 * lenOf st, s2.data.dmem.get? (np' + BitVec.ofNat 64 i) =
       d.dmem.get? (np' + BitVec.ofNat 64 i) := fun i hi =>
-    hkeep2 _ (by
-        have := hbytes i (by rw [length_flatMap_digest]; show i < 32 * (levelsOf t _).length; rw [hnl]; exact hi)
-        rw [this]; rfl)
-      (hσ.2.1.1 _ hnp i hi) (hstk i hi) (hnotD hnw hapD i hi)
+    hkeep2 _ (hsome i hi) (hσ.2.1.1 _ hnp i hi) (hstk i hi) (hnotD hnw hapD i hi)
+  -- the nodes' block handed out of the runtime's memory, the unmapped or the old nodes' buffer, none of the
+  -- runtime's after the drop
+  have hhd : Handed S σ0 σ2 (Xf st np) m0 s2.data np' (32 * lenOf st) := by
+    refine ⟨fun i hi => by rw [hn i hi]; exact hsome i hi, hnw, fun i hi => ⟨hhand i hi, fun ho => ?_, hstk i hi⟩⟩
+    rcases hpost.2.2.2.2.1 _ ho with h1 | h1 | h1
+    · exact hσ.2.1.1 _ hnp i hi h1
+    · have := hsome i hi
+      rw [Option.isNone_iff_eq_none.mp h1] at this; cases this
+    · exact hnotD hnw hapD i hi h1
+  -- the caller's other blocks: `realloc` keeps them, and the drop, as they are apart from its blocks
+  have hother : ∀ b ∈ σ0.live, 0 < b.2 → b ∉ (builderRegions (reg m0 .rsi) np up ups fp st).tail →
+      b ∈ σ2.live := by
+    intro b hb hb0 hbt
+    have hne : ∀ x ∈ fDrop st up ups f nf, 0 < x.2 → x ≠ (np, 32 * lenOf st) := fun x hx hx0 e => by
+      have := (dblk h hfp hx).2.2.1
+      rw [e] at this
+      unfold Apart at this
+      simp only at this
+      omega
+    have hb1 := hkeep b hb fun e => hbt (by subst e; simp [builderRegions, lenOf])
+    refine hsurv b hb1 hb0 fun x hx hx0 => ?_
+    have htl := (dblk h hfp hx).2.1
+    exact @List.Pairwise.forall _ _ _ ⟨fun _ _ h => apart_symm h⟩ hσ.2.1.2.1 _ hb1 _
+      (hkeep x (fpre_live h x htl hx0) (hne x hx hx0)) fun e => hbt (e ▸ htl)
   refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], σ2, t, np', hf, ?_, ?_, ?_, 32 * lenOf st,
-    hsurv _ hnp (by omega) hapD, fun b hb => hlive b (hsub b hb)⟩
+    hsurv _ hnp (by omega) hapD, by show 32 * (levelsOf t _).length ≤ _; rw [hnl], hhd, hother,
+    fun b hb => hlive b (hsub b hb)⟩
   · -- the runtime, across `finish` and the drop
     have hX : ∀ a, Xf st np a → InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a :=
       fun a ha => ⟨(np, 32 * lenOf st), by simp [builderRegions], ha⟩

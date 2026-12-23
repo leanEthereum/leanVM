@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Merkle.Keep
+public import ProverAsm.Commit.X64.Merkle.Lvl
 public meta import ProverAsm.Commit.X64.Merkle.Keep
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -55,7 +55,13 @@ theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   have hrdi : st1.data.regs.get64 .rdi = (Sym.var 33).eval (cM.envAt k g st.data) :=
     hm.regs .rdi (.var 33) (by decide +kernel)
   have hspec : Spec (Kraken.Labels.label! "malloc") _ _ := hmal σr
-  have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hdf1⟩ : RtPre rt Srt σr st1.data ∧ st1.data.df = false)
+  have hn0 : 0 < (reg st1.data .rdi).toNat := by
+    have h : (reg st1.data .rdi).toNat = 16 * (kOf nl + 1) := by
+      rw [show reg st1.data .rdi = _ from hrdi]
+      exact hmf.2.2
+    omega
+  have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn0, hdf1⟩ :
+    RtPre rt Srt σr st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false)
   have hcall := At2.call (B := cB) (σ := []) (res := [(.rax, 30)]) (resM := []) (p := 6)
     (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0) (P' := fact rt σ0 m0 nl rw dw lw 4)
     (Rc := fun a => σr.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
@@ -82,11 +88,12 @@ theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       fun σ'' hf hkeep => ⟨⟨hf, hdf2, hbase.cm.pow, hbase.cm.cut, hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨hne, hH, -, hlive⟩
-    · exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive)) (keeps_eq hlive), hmf, .inl h0'⟩
+    · exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)) (keeps_eq hlive), hmf, .inl h0'⟩
     · rw [hn] at hH hlive
       have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
-      exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive))
-        (keeps_cons hlive), hmf, .inr ⟨hne, hblk⟩⟩
+      exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk))
+        (keeps_cons hlive), hmf, .inr ⟨hne, hblk, apart_new hH (fun _ h => h) (by omega) hrtf1
+          hbase.nodes.blk.live (lenOf_pos32 hbase.cm.pow) hbase.nodes.blk.noWrap⟩⟩
   · have := W_big
     simp only [μ, phase]
     simp

@@ -24,7 +24,7 @@ set_option Elab.async false
 
 /-- The lone-layer closure's arguments at block `b` of layer `L`. -/
 def loneA (a : RunLayersArgs) (m0 : MachineData) (L b : Nat) (src : BitVec 64) : LoneArgs where
-  N := a.N
+  N := a.dim
   self := reg m0 .rdi
   env := fb m0 + BitVec.ofNat 64 56
   pLayer := fb m0 + BitVec.ofNat 64 16
@@ -74,8 +74,8 @@ theorem lone_pre (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {d : MachineDa
     fun k => addr_add _ _ _
   unfold LonePre
   rw [hblk, hbe]
-  refine ⟨c.df, c.rsp, c.stk, hrdi, hrsi, fun cl hcl => ?_, fun r hr => ?_, c.ntt, c.tabs, c.tabsA, c.got, c.N63,
-    by show L < a.N; omega, c.gb, c.sub, Nat.pow_lt_pow_right (by decide) (by have := c.N63; omega),
+  refine ⟨c.df, c.rsp, c.stk, hrdi, hrsi, fun cl hcl => ?_, fun r hr => ?_, c.ntt, c.tabs, c.tabsA, c.got, c.dim63,
+    by show L < a.dim; have := c.Ndim; omega, c.gb, c.sub, Nat.pow_lt_pow_right (by decide) (by have := c.N63; omega),
     Nat.pow_lt_pow_right (by decide) (by have := c.N63; omega), c.n, c.fits, c.len, c.mapped, c.off, ?_⟩
   · simp only [LoneArgs.cells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hcl
     rcases hcl with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |

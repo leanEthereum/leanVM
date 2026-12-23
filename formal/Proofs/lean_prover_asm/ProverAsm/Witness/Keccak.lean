@@ -235,7 +235,7 @@ theorem tableAt_entry (rdi rsi rdx rcx r8 r9 : UInt64) {n : Nat} (hn : n ≤ 0x1
     (hlen : (Kraken.label! t.1).toBitVec.toNat + t.2.length ≤ 0x300000)
     (halign : (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0) :
     TableAt (entry rdi rsi rdx rcx r8 r9) n t :=
-  ⟨h, bufAt_entry rdi rsi rdx rcx r8 r9 hn hlen, halign⟩
+  ⟨⟨h, halign⟩, bufAt_entry rdi rsi rdx rcx r8 r9 hn hlen⟩
 
 /-- `hash_many_from_state_uninit`'s tables are in the memory. -/
 theorem hashManyTables_at : ∀ t ∈ hashManyTables, HoldsAt mem (Kraken.label! t.1).toBitVec t.2 ∧

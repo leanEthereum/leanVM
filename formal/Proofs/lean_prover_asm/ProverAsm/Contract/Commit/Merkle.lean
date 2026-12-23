@@ -162,14 +162,16 @@ def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves ro
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
-flag clear; the result written, not given to the runtime (`NoGift`). -/
+flag clear; the result written, not given to the runtime (`NoGift`); every block live after the call that was
+not before it fresh (`Fresh`); the builder and its buffers pairwise apart. -/
 def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
-    KeepsLive σ σ' ∧ m'.df = false ∧
+    KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
-    ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
+    (∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2) ∧
+    (builderRegions (reg m .rdi) np up ups none st).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
 
 /-- **`new`'s contract.** -/
 def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
@@ -195,9 +197,10 @@ code); RSP `8` modulo `16` (System V; `OnceLock::initialize` needs it); the buil
 328 bytes data memory, its flags the blocks `done`, its leaf hasher one `new` builds
 (`LeafOk`), its buffers live heap blocks of the sizes `builderRegions` gives; `first_leaf` in RSI, at most the
 leaf count (`absorb` checks `first_leaf + n ≤ num_leaves` with a wrapping add); the rows' words `xs` at RDX,
-RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place. The builder's
-regions, the rows and the tables are apart, off the stack, none of the runtime's and apart from its GOT slots
-(`Regions`), which `memcpy` and `memset` are called through. -/
+RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place; the `call_mut`
+slot of the vtable `OnceLock::initialize` hands to `Once::call` holding its closure (`ClaimOnceVtableAt`). The
+builder's regions, the rows, the tables and the slot are apart, off the stack, none of the runtime's and apart
+from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
@@ -209,8 +212,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     (reg m .rsi).toNat = first ∧ first ≤ st.numLeaves ∧ (reg m .rcx).toNat = xs.length ∧
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
-    ProverAsm.Statement.TablesAt m S absorbTables ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables)
+    ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
@@ -256,14 +259,17 @@ def OnceLockAt (d : DataMem) (q : BitVec 64) (fp : Option (BitVec 64 × Nat)) : 
       Mapped d f n
 
 /-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear, RSP `8` modulo `16`; the
-`OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`), off the stack and none of the runtime's; at RSI the
-closure's capture, the flags' count `n > 0`. The word is `3` or `0`, never `1` (running): the sequential view of
-std's `Once::call` (`OnceCallSpec` on lane B's runtime), whose calls on one `Once` linearize, so a claim racing
-another thread's finds the flags initialized by it. -/
+`OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`); the `call_mut` slot of the closure's vtable, which
+`Once::call` calls through, holding the closure (`ClaimOnceVtableAt`); at RSI the closure's capture, the flags'
+count `n > 0`; the three off the stack, apart, none of the runtime's and apart from its GOT slots. The word is `3` or
+`0`, never `1` (running): the sequential view of std's `Once::call` (`OnceCallSpec`), whose calls on one `Once`
+linearize at the initializer's store of `0`, so a claim racing another thread's finds the flags initialized by
+it. -/
 def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    OnceLockAt m.dmem (reg m .rdi) fp ∧ Regions σ m S [(reg m .rdi, 24)] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
+    OnceLockAt m.dmem (reg m .rdi) fp ∧ ClaimOnceVtableAt m.dmem ∧
+    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 8), claimOnceSlot] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
@@ -277,8 +283,8 @@ def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Na
     ∀ f, fp = some f → fp' = f
 
 /-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
-completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, to be derived from `OnceCallSpec` and
-the closure's contract. -/
+completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, derived from `OnceCallSpec`, `calloc`'s
+contract and the closure's code. -/
 def OnceInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n fp, SpecOrStop (Kraken.label! onceInitLabel) (OnceInitPre rt S σ n fp) (OnceInitPost rt S σ n fp)
 
@@ -319,12 +325,15 @@ def CompleteSpec [Host] (S lanes : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/
 
+/-- The nodes of the model's `CutTree` `t` from the cut up, level by level: the flat layout of its buffer. -/
+def cutTreeNodes (t : CutTree) : List Digest256 :=
+  (List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
+    (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i
+
 /-- **The model's `CutTree` `t` at `p`**, its nodes in the buffer at `np`: the nodes from the cut up, in the
 flat layout, the cut, the leaf count. -/
 def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
-  let nodes := (List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
-    (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i
-  VecAt d p np nodes.length ∧ DigestsAt d np nodes ∧ UsizeAt d (off p 24) t.cut ∧
+  VecAt d p np (cutTreeNodes t).length ∧ DigestsAt d np (cutTreeNodes t) ∧ UsizeAt d (off p 24) t.cut ∧
     UsizeAt d (off p 32) t.numLeaves
 
 /-- `finish`'s entry state: the runtime at `σ`; the direction flag clear (it calls `realloc` and `free`); the
@@ -341,7 +350,9 @@ def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block; the builder's other blocks are taken back; the runtime owns none of the result. -/
+block of at least their bytes, handed out of the runtime's memory, unmapped memory or the builder's nodes'
+buffer (`Handed`: `realloc` may reuse it); the caller's other blocks that are not empty stay live, and no
+other block is new; the runtime owns none of the result. -/
 def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
@@ -349,7 +360,9 @@ def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Bui
     RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
     ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
-    ∃ n, (np', n) ∈ σ'.live ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
+    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧
+      Handed S σ σ' (InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) m m' np' n ∧
+      (∀ b ∈ σ.live, 0 < b.2 → b ∉ rs.tail → b ∈ σ'.live) ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=

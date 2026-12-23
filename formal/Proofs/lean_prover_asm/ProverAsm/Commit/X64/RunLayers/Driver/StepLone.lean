@@ -49,9 +49,10 @@ theorem lone_clo (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) (hlone : LoneS
   · have hso := hq.2.1
     rwa [loneA_blk (by omega), loneA_be (by omega)] at hso
   · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hgb, -⟩ := hPc
-    refine (LonePost.toSweep hq (logD := a.N) (outer := a.outer) hN le_rfl (le_trans ho hfL) hLN hrad rfl rfl hgb
+    refine (LonePost.toSweep hq (logD := a.N) (outer := a.outer) (pre_dim h).2 (pre_dim h).1
+      (le_trans ho hfL) hLN hrad rfl rfl hgb
       (p := r) (l := l) (by show r / (2 * 2 ^ (a.N - (g 20).toNat - 1)) = _; rw [hR8]; exact hrj) hl).trans ?_
-    show sweep (AdditiveNtt.standard a.N) a.N a.outer a.sub (g 20).toNat
+    show sweep (AdditiveNtt.standard a.dim) a.N a.outer a.sub (g 20).toNat
       (bufAt d.dmem (((srcOf a (g 21)).map (·.1)).getD a.bufPtr) a.numNtts) r l = _
     rw [srcOf_inP]
 

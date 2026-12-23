@@ -622,7 +622,7 @@ example : ((exec [vins (.vpsrl .W16 (X .mm0) (X .mm0) (imm 4))]
     some (some [.lit 0x0abc_0123_0fff_0000, .lit 0x0800_0000_0001_0000]) := by
   decide +kernel
 
-/-! ## `VPCMPGTB` and `VPSUBQ` (128-bit) -/
+/-! ## `VPCMPGTB`, `VPCMPGTQ`, `VBLENDVPD`, `VBLENDVPS` and `VPSUBQ` (128-bit) -/
 
 def gtSt : SState :=
   ((init [] []).setVReg .mm5 [.lit 0x7f80ff010080fe7f, .lit 0x80017fff00ff0001]).setVReg .mm6 [.lit 0x80017fff00ff0001, .lit 0x7f80ff010080fe7f]
@@ -630,6 +630,21 @@ def gtSt : SState :=
 /-- Signed bytes: `0x80` is below `0x7f`, `0xff` below `0x01`; equal bytes give zero. -/
 example : ((exec [vins (w := .W128) (.vpcmpgt .W8 (X .mm3) (X .mm5) (X .mm6))] gtSt).map
     (·.1.vreg .mm3)) = some (some [.lit 0xff0000ff000000ff, .lit 0xffff0000ffff00]) := by
+  decide +kernel
+
+/-- Signed qwords: `0x7f80...` is above `0x8001...`, which is below it. -/
+example : ((exec [vins (w := .W128) (.vpcmpgt .W64 (X .mm3) (X .mm5) (X .mm6))] gtSt).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xffffffffffffffff, .lit 0]) := by
+  decide +kernel
+
+/-- `VBLENDVPD` by the top bits of XMM5's qwords: lane 1's is set, so it comes from XMM6. -/
+example : ((exec [vins (w := .W128) (.vblendvp .W64 (X .mm3) (X .mm5) (X .mm6) (.xmm .mm5))]
+    gtSt).map (·.1.vreg .mm3)) = some (some [.lit 0x7f80ff010080fe7f, .lit 0x7f80ff010080fe7f]) := by
+  decide +kernel
+
+/-- `VBLENDVPS` by the top bits of XMM5's dwords: only dword 3's is set. -/
+example : ((exec [vins (w := .W128) (.vblendvp .W32 (X .mm3) (X .mm5) (X .mm6) (.xmm .mm5))]
+    gtSt).map (·.1.vreg .mm3)) = some (some [.lit 0x7f80ff010080fe7f, .lit 0x7f80ff0100ff0001]) := by
   decide +kernel
 
 example : ((exec [vins (w := .W128) (.vpsub .W64 (X .mm3) (X .mm5) (X .mm6))] gtSt).map

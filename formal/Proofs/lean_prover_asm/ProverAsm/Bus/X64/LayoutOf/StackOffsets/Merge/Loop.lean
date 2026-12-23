@@ -109,7 +109,7 @@ theorem entry_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) :
       (rspOf m0).toNat - 72 + i := fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hfr]
   obtain ⟨hnwC, hmC⟩ := ref_mine hpre
   have hwf : (entry.envAt k (g0 m0) m0).WFRo := by
-    refine ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+    refine ProverAsm.Commit.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
       · unfold NoWrap; rw [hfr]; omega

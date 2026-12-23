@@ -199,6 +199,14 @@ handed out of the runtime's memory, unmapped memory or `old` (`Handed`). -/
 def Moved (S : Nat) (σ σ' : RtState) (m m' : MachineData) (old new : List Region) : Prop :=
   new = old ∨ ∀ b ∈ new, Handed S σ σ' (InRegions old) m m' b.1 b.2
 
+/-- `Moved` across code that dispatches: the block `new` is `old`, or one that a call from `m` to `m'`, with `S`
+bytes of scratch stack and the `T` workers' scratches holding `lines` at the start, handed out of `old` or of the
+memory the runtime could change at the start (`RtMem`: its memory, unmapped memory or a scratch line, which a
+dispatch may give back to the runtime, so a grown `Vec`'s new block may be made of a freed line). -/
+def MovedD (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
+    (old new : List Region) : Prop :=
+  new = old ∨ ∀ b ∈ new, Handed S σ σ' (fun p ↦ InRegions old p ∨ RtMem σ T lines m.dmem p) m m' b.1 b.2
+
 end ProverAsm.Statement.TranscriptTier
 
 end

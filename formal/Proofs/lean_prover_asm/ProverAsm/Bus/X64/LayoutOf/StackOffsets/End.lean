@@ -208,7 +208,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
     · exact hbufG a h
   · have hne : ¬((g 32, 8 * sizes.length) == (g 26, 8 * sizes.length)) := by
       simp only [beq_iff_eq, Prod.mk.injEq, and_true]
