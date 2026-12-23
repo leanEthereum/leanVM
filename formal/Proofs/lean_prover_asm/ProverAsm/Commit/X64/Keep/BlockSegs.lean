@@ -15,6 +15,9 @@ machine's call makes an atomic access (`blockSegs`, `blockSegs_flatten`):
 - `63` rounds, each a climb and an arrival, ending with the next `lock xadd` (`round_absorbStep`);
 - the last climb, ending at the call's return.
 
+For `SinkCodeSteps` (`mSplit`, `mFlat`, `mBl0`): block `i` of a claim is task `first0 + i`'s `131` steps
+(`mBsteps`), cut by `blockSegs` (`mSegs`); at its start the claim holds no task from `first0 + i` on (`mBl`).
+
 `64` arrivals at most: a task climbs at most `64` levels (`fuel_le_of_rep`). A call that returns early runs its
 remaining segments as nothing (`runSteps_done`).
 -/
@@ -58,6 +61,37 @@ theorem mStepsL_blockClaim {D L : Type} (cstep : Claim → Nat → D × L → D 
     Ctx.mStepsL cstep 0 (blockClaim β) = List.replicate 131 (cstep (blockClaim β) β) := by
   rw [mStepsL_blocks]
   simp [blockClaim]
+
+
+/-! ## The Merkle sink's cut, for `SinkCodeSteps` -/
+
+section
+variable {D : Type} (cstep : Claim → Nat → D × MerkleInst.MLoc → D × MerkleInst.MLoc) (first0 : Nat)
+
+/-- Block `i`'s steps of claim `c`: the `131` steps of task `first0 + i`. -/
+def mBsteps (c : Claim) (i : Nat) : List (D × MerkleInst.MLoc → D × MerkleInst.MLoc) :=
+  List.replicate 131 (cstep c (first0 + i))
+
+/-- Block `i`'s segments of claim `c` (`blockSegs`). -/
+def mSegs (c : Claim) (i : Nat) : List (List (D × MerkleInst.MLoc → D × MerkleInst.MLoc)) :=
+  blockSegs (cstep c (first0 + i))
+
+/-- The claim's state at the start of block `i`: no task from `first0 + i` on held. -/
+def mBl (_ : Claim) (i : Nat) (l : MerkleInst.MLoc) : Prop := ∀ t, first0 + i ≤ t → l t = none
+
+/-- `SinkCodeSteps.split`. -/
+theorem mSplit (c : Claim) :
+    Ctx.mStepsL cstep first0 c = (List.range' c.start (c.stop - c.start)).flatMap (mBsteps cstep first0 c) :=
+  mStepsL_blocks cstep first0 c
+
+/-- `SinkCodeSteps.flat`. -/
+theorem mFlat (c : Claim) (i : Nat) : (mSegs cstep first0 c i).flatten = mBsteps cstep first0 c i :=
+  blockSegs_flatten _
+
+/-- `SinkCodeSteps.bl0`. -/
+theorem mBl0 (c : Claim) : mBl first0 c c.start (MerkleInst.l0 c) := fun _ _ ↦ rfl
+
+end
 
 end
 
