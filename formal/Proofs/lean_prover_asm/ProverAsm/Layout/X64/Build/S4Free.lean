@@ -508,8 +508,8 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
     obtain ⟨hO, hI, hW⟩ := hb31
     have szne : ∀ {x : BitVec 64 × Nat}, x.2 ≠ n → x ≠ (g 207, n) := fun h e => h (congrArg Prod.snd e)
-    refine ⟨PR.stepσ' hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (Ne.symm hne)) hk2) ⟨hR', ?_, trivial⟩, h165''⟩
+    refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, trivial⟩
+      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (Ne.symm hne)) hk2), h165''⟩
     · unfold Blocks3
       rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
       exact ⟨hO.keep (hkeep _ hO.1 (szne hsz.1.symm)) hk12, hI.keep (hkeep _ hI.1 (szne hsz.2.1.symm)) hk12,
@@ -747,8 +747,8 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
   · have hR' : R₂ σ' st2.data := hFT hSf hr1 hk0 hrsp1 hbl hpost hlive
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
     obtain ⟨hO, hI, hW⟩ := hb31
-    refine ⟨PR.stepσ' hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (fne (hb.keep hb.1 hk))) hk2) ⟨hR', ?_, trivial⟩, h165''⟩
+    refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, trivial⟩
+      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (fne (hb.keep hb.1 hk))) hk2), h165''⟩
     unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
     exact ⟨hO.keep (hkeep _ hO.1 (fne hO)) hk12, hI.keep (hkeep _ hI.1 (fne hI)) hk12,
