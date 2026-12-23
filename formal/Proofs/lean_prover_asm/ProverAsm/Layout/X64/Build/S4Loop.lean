@@ -143,6 +143,37 @@ theorem leafS4_free {t : Nat} {A : Cut2} {lf : Leaf} {l : Label} (h : leafS4Ok t
   next h1 => exact absurd h1.2 (by decide)
   cases h
 
+/-- **A leaf at `fill`'s call** (back at 2113): the table's method, RDI its data, RSI the `FillCtx` (`1344(%rsp)`),
+RDX its windows (`16 · GLOBAL_COLUMN_BASES[t]` into the windows), RCX the column count (ghost 222); the `FillCtx`'s
+words (`ctxWords`); `filled` to ghost 226. -/
+theorem leafS4_fill {t : Nat} {A : Cut2} {lf : Leaf} {l : Label} (h : leafS4Ok t A lf = true)
+    (hs : lf.stop = .call l 2113) :
+    l = methodOf t (·.fill) ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (tableData.getD t (.lit 0)) ∧
+      lf.S.reg .rsi = some (.ptr 0 1352) ∧ lf.S.reg .rcx = some (.var 222) ∧
+      lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) ∧ ctx4 t lf.S = true ∧
+      callS4 [] [(0, 1448, 226)] A (cFl t) lf.S [(0, 1448, 1456)] = true := by
+  rcases lf with ⟨cs, S', stop⟩
+  dsimp only at hs ⊢
+  subst hs
+  unfold leafS4Ok at h
+  simp only [Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨hrsp, -⟩, h⟩ := h
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at h1 h
+    exact ⟨h1.1, hrsp, h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+  cases h
+
 /-! ## `n_committed_columns` -/
 
 section
