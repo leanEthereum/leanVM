@@ -61,7 +61,7 @@ theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
         rw [h11, Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
-          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) fB6_writes (by decide) ρB6 fB6_moved (by decide)
+          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) fB6_writes (by decide) ρB6 (movedOk2_of fB6_moved) (by decide)
   -- `prod(f_fp, v3_0, 0)`, inline: its form at the frame's 152, a record
   obtain ⟨h48, h48a⟩ := hA.p.1.2 (g 48, 16) (by simp)
   have h49 := (hA.p.1.2 (g 49, 544) (by simp)).1

@@ -10,7 +10,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.FormAdd
 `store[0]` is `Form::sum` of `col(v3_0, 0)`, `prod(f_pc, v3_0, 0)`, `prod(f_fp, v3_0, 0)`, `prod(f_pc, pc, 2)` and
 `prod(f_fp, fp, 0)`: five `add`s into the frame's 280 (`fB8_step` to `fT1_step`), the partial sums `sumF i`. Each step
 moves the records its leaf copies (`GFacts.leafMv`), puts the accumulator and the element last (`GFacts.perm`) and
-calls `add` (`g_formAdd`).
+calls `add` (`g_formAdd`, `f_add`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -76,7 +76,7 @@ theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
         rw [h11, Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
-          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) fB8_writes (by decide) ρB8 fB8_moved (by decide)
+          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) fB8_writes (by decide) ρB8 (movedOk2_of fB8_moved) (by decide)
   -- `prod(f_fp, fp, 0)`, inline: its form at the frame's 552, a record
   obtain ⟨h48, h48a⟩ := hA.p.2 (g 48, 16) (by simp)
   have h49 := (hA.p.2 (g 49, 544) (by simp)).1
@@ -132,14 +132,14 @@ theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     obtain ⟨rfl, rfl⟩ := hb
     exact hin (g 49, 544) List.mem_cons_self i hi
 
-/-- **An `add` of `Form::sum`** from a cut `A` of F (no blocks being filled) whose leaf moves the records `fs` by
-`ρ` (the sum from the frame's 280 to 200, the element to 224) and leaves F's other records alone: the moved records a
-permutation of `fsk`'s, the sum `f` and the element `f2`, whose sum is at 280 at `B`. -/
-theorem f_sumAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+/-- **An `add`** from a cut `A` of F (no blocks being filled) whose leaf moves the records `fs` by `ρ` (the sum
+and the element to the frame's `os` and `ox`) and leaves F's other records alone: the moved records a permutation of
+`fsk`'s, the sum `f` and the element `f2`, whose sum is at `od` at `B`. -/
+theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs.take 10)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     (hd : DirtyG A = true) (hl : LimG A [(0, 0, 2064)] = true)
-    {fs fsk : List (Nat × FormRs)} {f f2 : FormRs} (hfs : f.Sorted) (ρ : Nat → Nat)
+    {fs fsk : List (Nat × FormRs)} {f f2 : FormRs} {od os ox : Nat} (hfs : f.Sorted) (ρ : Nat → Nat)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 7 { rFN with fs := fs } []) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call formAddLabel B.i))
@@ -147,27 +147,28 @@ theorem f_sumAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
       (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
         InRegions ([] ++ (g 22, 624) :: s.blocks { rFN with fs := fsk }) (b + BitVec.ofNat 64 i))
     (hun : (recsFN.all fun q => untouched Sy 0 q.1 q.2) = true)
-    (hmvB : ((fs.map Prod.fst).all fun o => movedOk Sy o (ρ o)) = true)
+    (hmvB : ((fs.map Prod.fst).all fun o => movedOk2 A Sy o (ρ o)) = true)
     (hfr : ∀ q ∈ fs, q.1 + 24 ≤ 2064 ∧ ρ q.1 + 24 ≤ 2064)
-    (hperm : (fs.map fun q => (ρ q.1, q.2)).Perm (fsk ++ [(200, f), (224, f2)]))
-    (hok : callOk2 [] [] [] A B 10 Sy [(0, 0, 2064)] addW [] = true)
-    (hcv : (A.dirty ++ [(0, 0, 2064)] ++ addW).all (coveredP [] (exOf [] []) A B 10) = true)
-    (hregs : AddRegs Sy)
-    (hrec : ∀ q ∈ ({ rFN with fs := fsk } : GRecs).recs, ∀ w ∈ [(280, 24), (200, 24), (224, 24)],
+    (hperm : (fs.map fun q => (ρ q.1, q.2)).Perm (fsk ++ [(os, f), (ox, f2)]))
+    (hok : callOk2 [] [] [] A B 10 Sy [(0, 0, 2064)] (addWAt od os ox) [] = true)
+    (hcv : (A.dirty ++ [(0, 0, 2064)] ++ addWAt od os ox).all (coveredP [] (exOf [] []) A B 10) = true)
+    (hregs : AddRegsAt od os ox Sy)
+    (hw : ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
+    (hwp : [(od, 24), (os, 24), (ox, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
+    (hrec : ∀ q ∈ ({ rFN with fs := fsk } : GRecs).recs, ∀ w ∈ [(od, 24), (os, 24), (ox, 24)],
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ rFN with fs := fsk } : GRecs).recs, q.1 + q.2 ≤ 2072) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
-      (GFacts rt σ0 m0 7 { rFN with fs := fsk ++ [(280, f.add f2)] } []) g' st2) st1 := by
+      (GFacts rt σ0 m0 7 { rFN with fs := fsk ++ [(od, f.add f2)] } []) g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hregs
-  have hw := callOk2_within hok
-  have hrod := rod_leaf hpre hS hA hA0 hd hm hw hl
+  have hw' := callOk2_within hok
+  have hrod := rod_leaf hpre hS hA hA0 hd hm hw' hl
   have h2072 : ∀ q ∈ recsFN, q.1 + q.2 ≤ 2072 := by decide
-  have hF := GFacts.leafMv (r := { rFN with fs := fs }) hpre hS hA hA0 hm hw (fun h => .inl h) hun h2072 ρ
+  have hF := GFacts.leafMv (r := { rFN with fs := fs }) hpre hS hA hA0 hm hw' (fun h => .inl h) hun h2072 ρ
     hmvB hfr (fun _ _ h => by cases h)
   exact g_formAdd (rk := { rFN with fs := fsk }) hadd hSr hpre hA0 hB0 hAr (le_refl _) hBr hAl hBal hBb hbn hfs hA
-    hm hpc (GFacts.perm hF hperm) hbl hrod (by decide) (by decide) hok hcv hr1 hr2 hr3 hr4 hrec hrec2
-    (fun h => by cases h)
+    hm hpc (GFacts.perm hF hperm) hbl hrod hw hwp hok hcv hr1 hr2 hr3 hr4 hrec hrec2 (fun h => by cases h)
 
 /-- **The second `add`**, from `fS1` to `fS2`: `prod(f_pc, v3_0, 0)`. -/
 theorem fS1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
@@ -178,10 +179,10 @@ theorem fS1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rS2 = { rFN with fs := [(152, prod 6 8 0), (528, prod 5 0 2), (552, prod 6 1 0)] ++
     [(280, (sumF 1).add (prod 5 8 0))] } from rfl]
-  exact f_sumAdd hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
+  exact f_add hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
     (FormRs.sum_sorted _) (ρS 128) hA hm hpc (fun s _ => cutG_born (by simp) (by simp [blksAt])) fS1_writes
-    fS1_moved (by decide) (List.perm_append_comm (l₁ := [(224, prod 5 8 0)])) fS1_call fS1_cov fS1_regs
-    (by decide) (by decide)
+    (movedOk2_of fS1_moved) (by decide) (List.perm_append_comm (l₁ := [(224, prod 5 8 0)])) fS1_call fS1_cov fS1_regs
+    (by decide) (by decide) (by decide) (by decide)
 
 /-- **The third `add`**, from `fS2` to `fS3`: `prod(f_fp, v3_0, 0)`. -/
 theorem fS2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
@@ -192,10 +193,10 @@ theorem fS2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rS3 = { rFN with fs := [(528, prod 5 0 2), (552, prod 6 1 0)] ++
     [(280, (sumF 2).add (prod 6 8 0))] } from rfl]
-  exact f_sumAdd hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
+  exact f_add hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
     (FormRs.sum_sorted _) (ρS 152) hA hm hpc (fun s _ => cutG_born (by simp) (by simp [blksAt])) fS2_writes
-    fS2_moved (by decide) (List.perm_append_comm (l₁ := [(224, prod 6 8 0)])) fS2_call fS2_cov fS2_regs
-    (by decide) (by decide)
+    (movedOk2_of fS2_moved) (by decide) (List.perm_append_comm (l₁ := [(224, prod 6 8 0)])) fS2_call fS2_cov fS2_regs
+    (by decide) (by decide) (by decide) (by decide)
 
 /-- **The fourth `add`**, from `fS3` to `fT1`: the second array's forms moved to 104 and 128, `prod(f_pc, pc, 2)`. -/
 theorem fS3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
@@ -205,10 +206,10 @@ theorem fS3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
       (GFacts rt σ0 m0 7 rT1 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rT1 = { rFN with fs := [(128, prod 6 1 0)] ++ [(280, (sumF 3).add (prod 5 0 2))] } from rfl]
-  exact f_sumAdd hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
+  exact f_add hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
     (FormRs.sum_sorted _) ρS3 hA hm hpc (fun s _ => cutG_born (by simp) (by simp [blksAt])) fS3_writes
-    fS3_moved (by decide) (List.perm_append_comm (l₁ := [(224, prod 5 0 2)])) fS3_call fS3_cov fS3_regs
-    (by decide) (by decide)
+    (movedOk2_of fS3_moved) (by decide) (List.perm_append_comm (l₁ := [(224, prod 5 0 2)])) fS3_call fS3_cov fS3_regs
+    (by decide) (by decide) (by decide) (by decide)
 
 /-- **The fifth `add`**, from `fT1` to `fT2`: `prod(f_fp, fp, 0)`; the sum of all five at 280. -/
 theorem fT1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
@@ -218,10 +219,10 @@ theorem fT1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
       (GFacts rt σ0 m0 7 rT2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFT1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rT2 = { rFN with fs := [] ++ [(280, (sumF 4).add (prod 6 1 0))] } from rfl]
-  exact f_sumAdd hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
+  exact f_add hadd hSr hpre (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
     (FormRs.sum_sorted _) (ρS 128) hA hm hpc (fun s _ => cutG_born (by simp) (by simp [blksAt])) fT1_writes
-    fT1_moved (by decide) (List.perm_append_comm (l₁ := [(224, prod 6 1 0)])) fT1_call fT1_cov fT1_regs
-    (by decide) (by decide)
+    (movedOk2_of fT1_moved) (by decide) (List.perm_append_comm (l₁ := [(224, prod 6 1 0)])) fT1_call fT1_cov fT1_regs
+    (by decide) (by decide) (by decide) (by decide)
 
 end
 

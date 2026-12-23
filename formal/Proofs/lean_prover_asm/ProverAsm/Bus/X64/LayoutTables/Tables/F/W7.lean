@@ -30,13 +30,20 @@ sym_walk wFS3 := run code jt cutsF fS3.i fS3.S
 
 sym_walk wFT1 := run code jt cutsF fT1.i fT1.S
 
-/-- `add`'s writes: the result at the frame's 280, the two operands at 200 and 224. -/
-def addW : List (Nat × Nat × Nat) := [(280, 24), (200, 24), (224, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)
+/-- `add`'s writes: the result at the frame's `od`, the two operands at `os` and `ox`. -/
+def addWAt (od os ox : Nat) : List (Nat × Nat × Nat) :=
+  [(od, 24), (os, 24), (ox, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)
 
-/-- `<Form as Add>::add`'s arguments: RDI the frame's 280, RSI 200, RDX 224. -/
-abbrev AddRegs (S : SState) : Prop :=
-  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 280) ∧ S.reg .rsi = some (.ptr 0 200) ∧
-    S.reg .rdx = some (.ptr 0 224)
+/-- `Form::sum`'s `add`s here: the result at the frame's 280, the two operands at 200 and 224. -/
+abbrev addW : List (Nat × Nat × Nat) := addWAt 280 200 224
+
+/-- `<Form as Add>::add`'s arguments: RDI the frame's `od`, RSI `os`, RDX `ox`. -/
+abbrev AddRegsAt (od os ox : Nat) (S : SState) : Prop :=
+  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 od) ∧ S.reg .rsi = some (.ptr 0 os) ∧
+    S.reg .rdx = some (.ptr 0 ox)
+
+/-- Those of `Form::sum`'s `add`s here: RDI the frame's 280, RSI 200, RDX 224. -/
+abbrev AddRegs (S : SState) : Prop := AddRegsAt 280 200 224 S
 
 /-! ## `fB8` -/
 

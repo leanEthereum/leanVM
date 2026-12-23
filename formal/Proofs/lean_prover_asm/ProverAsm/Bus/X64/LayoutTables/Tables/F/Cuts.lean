@@ -170,9 +170,10 @@ def fS2 : Cut2 := cutG 2177 (regsS 2) fWS (ret := 2177)
 def fS3 : Cut2 := cutG 2177 (regsS 3) fWS (ret := 2226)
 
 /-- The second loop's registers after its `i`-th `add`: RBX `i`, R12 `2`, R13 the element's address, R14 the frame's
-224, R15 280; the frame's 344 the frame's 200. -/
+224, R15 280, RBP 112 (the array's first element, where `store[1]` and `store[2]` put their `add`s' operand). -/
 def regsT (i : Nat) : List (Reg64 × Sym) :=
-  [(.rbx, .lit i), (.r12, .lit 2), (.r13, .ptr 0 (80 + 24 * i)), (.r14, .ptr 0 224), (.r15, .ptr 0 280)]
+  [(.rbx, .lit i), (.r12, .lit 2), (.r13, .ptr 0 (80 + 24 * i)), (.r14, .ptr 0 224), (.r15, .ptr 0 280),
+    (.rbp, .ptr 0 112)]
 
 /-- The words F keeps in the second loop: `fW1`, the frame's 344 the address of its 200. -/
 def fW3 : List Write := fW1 ++ [⟨0, 344, 8, .ptr 0 200⟩]

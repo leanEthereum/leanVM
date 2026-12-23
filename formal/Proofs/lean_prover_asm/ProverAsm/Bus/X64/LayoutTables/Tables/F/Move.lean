@@ -5,9 +5,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
 /-!
 # `tables`' phase F: a leaf that moves forms
 
-A leaf may copy a form's 24 bytes to another frame offset and then overwrite the source: the form is then a record
-at its new offset (`GAt.reloc`, `GFacts.leafMv`), its tree unchanged. The forms' order among the records is free
-(`GFacts.perm`).
+A leaf may copy a form's 24 bytes to another frame offset and then overwrite the source, or write at another offset
+the three words the cut knows at the form's: the form is then a record at its new offset (`GAt.reloc`,
+`GFacts.leafMv`), its tree unchanged. The forms' order among the records is free (`GFacts.perm`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -22,6 +22,49 @@ set_option Elab.async false
 
 /-- A leaf leaves the frame's 24 bytes at `os` alone (`os = od`) or copies them to `od`. -/
 def movedOk (S : SState) (os od : Nat) : Bool := (os == od && untouched S 0 os 24) || copied S 0 od 0 os 3
+
+/-- The leaf wrote at the frame's `od` the three words the cut `c` knows at the frame's `os`. -/
+def knownCp (c : Cut2) (S : SState) (os od : Nat) : Bool :=
+  (List.range 3).all fun j => c.words.any fun w =>
+    w.r == 0 && w.off == os + 8 * j && w.n == 8 && wrote S 0 (od + 8 * j) w.v
+
+/-- `movedOk`, or the leaf left the frame's 24 bytes at `os` alone and wrote the words the cut knows there at
+`od`. -/
+def movedOk2 (c : Cut2) (S : SState) (os od : Nat) : Bool :=
+  movedOk S os od || (untouched S 0 os 24 && knownCp c S os od)
+
+theorem movedOk2_of {c : Cut2} {S : SState} {l : List Nat} {ρ : Nat → Nat}
+    (h : (l.all fun o => movedOk S o (ρ o)) = true) : (l.all fun o => movedOk2 c S o (ρ o)) = true :=
+  List.all_eq_true.mpr fun o ho => by simp [movedOk2, List.all_eq_true.mp h o ho]
+
+section
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A leaf's copy of words the cut knows**: the 24 bytes at the frame's `od` are those at `os` at the cut. -/
+theorem knownCp_same (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d1) {fr : BitVec 64}
+    (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, 2072)) {os od : Nat} (hos : os + 24 ≤ 2072)
+    (hod : od + 24 ≤ 2072) (hu : untouched Sy 0 os 24 = true) (hc : knownCp c Sy os od = true) :
+    Same st.data.dmem d1.dmem (fr + BitVec.ofNat 64 os) (fr + BitVec.ofNat 64 od) 24 := by
+  intro i hi
+  obtain ⟨j, t, ht, rfl⟩ : ∃ j t, t < 8 ∧ i = 8 * j + t := ⟨i / 8, i % 8, Nat.mod_lt _ (by decide), by omega⟩
+  obtain ⟨w, hw, hwc⟩ := List.any_eq_true.mp (List.all_eq_true.mp hc j (List.mem_range.mpr (by omega)))
+  simp only [Bool.and_eq_true, beq_iff_eq] at hwc
+  obtain ⟨⟨⟨hr, ho⟩, hn⟩, hwr⟩ := hwc
+  have h1 := bytes_at hm hb0 (off := od + 8 * j) (w := 8) (by omega) (wrote_spec hwr) t ht
+  have h2 := known_byte hA hm hw (b := fr) (n := 2072) (by rw [hr]; exact hb0) (by omega)
+    (fun i hi => by
+      rw [hr, ho, show os + 8 * j + i = os + (8 * j + i) by omega]
+      exact untouched_spec hu (8 * j + i) (by omega)) t (by rw [hn]; exact ht)
+  have h3 := untouched_same hm hb0 hos hu (8 * j + t) hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
+  refine Eq.trans ?_ h3
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add,
+    show od + (8 * j + t) = od + 8 * j + t by omega, h1, show os + (8 * j + t) = w.off + t by omega, h2]
+
+end
 
 /-- `r`'s forms at the frame offsets `ρ` gives them. -/
 abbrev GRecs.reloc (r : GRecs) (ρ : Nat → Nat) : GRecs := { r with fs := r.fs.map fun q => (ρ q.1, q.2) }
@@ -77,7 +120,7 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
       InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
     (hun : (({ r with fs := [] } : GRecs).recs.all fun q => untouched Sy 0 q.1 q.2) = true)
     (hrec2 : ∀ q ∈ ({ r with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072) (ρ : Nat → Nat)
-    (hmvB : ((r.fs.map Prod.fst).all fun o => movedOk Sy o (ρ o)) = true)
+    (hmvB : ((r.fs.map Prod.fst).all fun o => movedOk2 c Sy o (ρ o)) = true)
     (hfr : ∀ q ∈ r.fs, q.1 + 24 ≤ 2064 ∧ ρ q.1 + 24 ≤ 2064)
     (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz := by intro _ _ h; first | cases h | simp at h) :
     GFacts rt σ0 m0 n (r.reloc ρ) pad g d1 := by
@@ -86,8 +129,8 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
   have hmv : ∀ q ∈ r.fs, Same st.data.dmem d1.dmem (off (fr0 m0) q.1) (off (fr0 m0) (ρ q.1)) 24 := fun q hq => by
     obtain ⟨h1, h2⟩ := hfr q hq
     have hok := List.all_eq_true.mp hmvB q.1 (List.mem_map.mpr ⟨q, hq, rfl⟩)
-    simp only [movedOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
-    rcases hok with ⟨he, hu⟩ | hcp
+    simp only [movedOk2, movedOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
+    rcases hok with (⟨he, hu⟩ | hcp) | ⟨hu, hkc⟩
     · rw [← he]
       exact untouched_same hm hb0 (by omega) hu
     · have hmap : Mapped (c.envAt k g st.data).mem0
@@ -97,6 +140,7 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
       have hs := copy_same hm hb0 (od := ρ q.1) (by omega) hcp hmap
       rw [Env.base_eq hb0] at hs
       exact hs
+    · exact knownCp_same hA hm hb0 (by omega) (by omega) hu hkc
   have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hw
   have hpw := live_pairwise hrt hperm

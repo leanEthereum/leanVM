@@ -78,8 +78,9 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`<Form as Add>::add` of G's last two records** `f` (sorted, at the frame's `os`) and `f2` (at `ox`), from a cut
-`A` of G to `B`, which keeps `A`'s first `p` regions, the blocks the code is filling `padF g`: their sum a record at
-the frame's `od`, of height `0` if `od` is one of `hz` (then so is `os`, and the sum has at most eleven terms). -/
+`A` of G to `B`, which keeps `A`'s first `p` regions, the blocks the code is filling `padF g`, and may name values of
+the leaf as ghosts (`σs`): their sum a record at the frame's `od`, of height `0` if `od` is one of `hz` (then so is
+`os`, and the sum has at most eleven terms). -/
 theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
@@ -94,16 +95,19 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(od, 24), (os, 24), (ox, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
-    {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 [] [] [] A B p Sy lim
+    {lim : List (Nat × Nat × Nat)} {σs : List (Nat × Sym)}
+    (hok : callOk2 σs [] [] A B p Sy lim
       ([(od, 24), (os, 24), (ox, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
     (hcv : (A.dirty ++ lim ++ [(od, 24), (os, 24), (ox, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
-      (coveredP [] (exOf [] []) A B p) = true)
+      (coveredP σs (exOf [] []) A B p) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 od))
     (hrsi : Sy.reg .rsi = some (.ptr 0 os)) (hrdx : Sy.reg .rdx = some (.ptr 0 ox))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
-    (hzd : od ∈ rk.hz → os ∈ rk.hz ∧ (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide)) :
+    (hzd : od ∈ rk.hz → os ∈ rk.hz ∧ (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide))
+    (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
+      gC σs [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
+    (hpad : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = padF g := by exact fun _ => rfl) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(od, f.add f2)] } (padF g')) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
@@ -120,7 +124,7 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
       s.forms.getD rk.fs.length none = t0 ∧ s.forms.getD (rk.fs.length + 1) none = t1 := fun hst hl0 => by
     rw [hst, ← hl0]
     simp
-  refine Eventually.mono (g_callG (Sr := formAddStack Sa) (l := formAddLabel) (B := B) (σs := []) (res := [])
+  refine Eventually.mono (g_callG (Sr := formAddStack Sa) (l := formAddLabel) (B := B) (σs := σs) (res := [])
     (padF := padF) (rk := rk) (r' := { rk with fs := rk.fs ++ [(od, f.add f2)] })
     (ws := [(od, 24), (os, 24), (ox, 24)])
     (Pc := fun σ s => FormAddPre rt (formAddStack Sa) σ f f2 (s.forms.getD rk.fs.length none)
@@ -128,7 +132,7 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     (Qc := fun σ s => FormAddPost rt (formAddStack Sa) σ f f2 (s.forms.getD rk.fs.length none)
       (s.forms.getD (rk.fs.length + 1) none))
     (fun σ s => hadd _ σ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF
-    (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 (fun _ _ _ => rfl) (fun _ => rfl)
+    (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg hpad
     (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- `add`'s precondition
