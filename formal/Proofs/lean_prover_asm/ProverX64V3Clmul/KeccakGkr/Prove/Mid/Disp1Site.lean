@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FoldsSpec
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispEnter
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1State
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSites
 
 /-!
 # `map_collect`'s `BitFold`s dispatch as a site of the kit (x86-64)
@@ -10,9 +11,10 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1State
 The dispatch from the head (`c746`, `IN_TASK`'s test) to the clear's end (`c883`) as the kit's site
 (`DispKitPub`, `DispKitJoin`):
 
-- `K1`: the site's numbers (directive indices of `WitnessProve.code`; code offset `o` of RSP is
-  region `0`'s `o + 16`): `IN_TASK`'s address at code `32` (`itO`, a head slot), the lock's at `48`, the poison flag at
-  `56`; `drain`'s call at `801`, the trampoline's at `880`, the clear at `881`;
+- `kitK1` (`DispKitSites`): the site's numbers (directive indices of `WitnessProve.code`; code
+  offset `o` of RSP is region `0`'s `o + 16`): `IN_TASK`'s address at code `32` (`itO`, a head
+  slot), the lock's at `48`, the poison flag at `56`; `drain`'s call at `801`, the trampoline's at
+  `880`, the clear at `881`;
 - `yOf c g d`: the job's layout from the head (`FoldsLayout`): the environment's words in the
   frame, the groups (`g 101`, their slots' pointers read from `d`), the weight slices;
 - `Bf1`, `Val1`, `Pre1`: the output's bytes (the buffer), what the dispatch leaves (a `BitFold` per
@@ -31,26 +33,6 @@ open ProverAsm.Statement.TranscriptTier (Region)
 @[expose] public section
 
 variable [Kraken.Labels]
-
-/-- **The `BitFold`s' dispatch site.** -/
-def K1 : DispSite where
-  head := 746
-  inl := 874
-  back := 802
-  tback := 881
-  clear := 881
-  done := 883
-  itS := .bin .add .W64 (.reg .rax) (.label ProverX64V3Clmul.Mle.FillTab.inTaskDtpoff)
-  nS := .reg .r14
-  data := 344
-  vt := foldsVt
-  tramp := foldsTramp
-  slots := [(48, 8, .it), (64, 8, .lock), (72, 4, .zero)]
-  hslots := [(48, 8, .it)]
-  headRegs := [(.rbp, .word 16)]
-  callRegs := [(.r14, .kept .r14)]
-  outRegs := [(.r13, .it), (.r14, .kept .r14), (.r15, .lea 104), (.rbp, .word 16)]
-  itO := 48
 
 /-- Group `i`'s slots' pointer, read from the groups' buffer `g 101` in `d`. -/
 def spOf (g : Nat → BitVec 64) (d : DataMem) (i : Nat) : BitVec 64 :=
@@ -180,7 +162,7 @@ variable [Host] {c : Call}
 theorem drain_conv {Sd : Nat} (hdr : FoldsDrainSpec c.rt Sd c.X.T c.X.tbs c.X.off c.X.cell)
     (g : Nat → BitVec 64) (d0 : MachineData) (σ : RtState) (lines : Nat → BitVec 64 × Nat) :
     SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd c.X.T (K1.job c (nG c)) c.X.cell 0 c.X.w0 m ∧
+      (fun m ↦ DrainPre Sd c.X.T (kitK1.job c (nG c)) c.X.cell 0 c.X.w0 m ∧
         Pre1 (Sd + drainFrame) c (yOf c g d0.dmem) d0 σ lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame)
         (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) (Bf1 c g) c.rt σ c.X.T c.X.tbs
@@ -191,8 +173,8 @@ theorem drain_conv {Sd : Nat} (hdr : FoldsDrainSpec c.rt Sd c.X.T c.X.tbs c.X.of
 /-- **The trampoline's contract for the kit** from `FoldsInlineSpec`. -/
 theorem tramp_conv {Si : Nat} (hin : FoldsInlineSpec c.rt Si c.X.T c.X.tbs c.X.off c.X.cell)
     (g : Nat → BitVec 64) (d0 : MachineData) (σ : RtState) (lines : Nat → BitVec 64 × Nat) :
-    SpecOrStop (Kraken.label! K1.tramp)
-      (fun m ↦ reg m .rdi = K1.e c ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 (nG c) ∧
+    SpecOrStop (Kraken.label! kitK1.tramp)
+      (fun m ↦ reg m .rdi = kitK1.e c ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 (nG c) ∧
         0 < nG c ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
         WordAt m.dmem c.X.cell 8 c.X.w0 ∧ c.X.w0 < c.X.T ∧
         Pre1 Si c (yOf c g d0.dmem) d0 σ lines m)

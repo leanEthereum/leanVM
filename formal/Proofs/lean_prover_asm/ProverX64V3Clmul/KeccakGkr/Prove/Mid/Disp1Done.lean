@@ -12,20 +12,20 @@ public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Words
 /-!
 # `map_collect`'s `BitFold`s dispatch: back at `c883` (x86-64)
 
-`c883_of_done`: at the dispatch's end (`AtDone K1`, directive `883`), with `Val1` (slot `i` of the
+`c883_of_done`: at the dispatch's end (`AtDone kitK1`, directive `883`), with `Val1` (slot `i` of the
 buffer holds group `i`'s `BitFold`, its blocks new blocks of the run), the machine is at `c883`
 with `P883`, the head's ghosts:
 
 - the words (`WordKind`, `Disp1Words`): `c746`'s (`At2.word_again`: frame bytes from offset `16` off the site's slots keep
   their values, `AtDone.frame_get`), `IN_TASK`'s address at code `32` (the site's slot,
   `AtDone.slots`) and the GOT slots (`got_bytes`); `c883_words` checks which is which;
-- the registers: `K1.outRegs`;
+- the registers: `kitK1.outRegs`;
 - `P883`: `P702` across the dispatch (`AtDone.block_get` for the run's blocks, `AtDone.frame_get`
   for the first claim's `mu`), the `BitFold`s (`Val1`, their bytes none of the dispatch's writes
   after the call, `notDispW_block`), the run with the new blocks (`apart_new`).
 
-`disp_883`: from `c746` with `P746` to `c883` with `P883` or a stop, by the kit's `disp_spec` for
-the site's walks `D`, `I`.
+`disp_883`: from `c746` with `P746` to `c883` with `P883` or a stop, by the kit's `disp_spec` on
+the site's walks (`kitD1`, `kitI1`, `DispKitSites`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -54,12 +54,12 @@ public section
 
 variable [Host] {c : Call}
 
-/-- A frame byte off `48`–`56` and `64`–`76` is in none of `K1`'s slots. -/
+/-- A frame byte off `48`–`56` and `64`–`76` is in none of `kitK1`'s slots. -/
 theorem offSlots_K1' (he : Entry c) {o : Nat} (ho : o < 2016) (h1 : o < 48 ∨ 56 ≤ o)
-    (h2 : o < 64 ∨ 76 ≤ o) : OffSlots K1 c o := by
+    (h2 : o < 64 ∨ 76 ≤ o) : OffSlots kitK1 c o := by
   unfold OffSlots
   intro s hs
-  simp only [K1, List.mem_cons, List.not_mem_nil, or_false] at hs
+  simp only [kitK1, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl
   · exact offSlot_of he ho (by decide) (by dsimp only; omega)
   · exact offSlot_of he ho (by decide) (by dsimp only; omega)
@@ -69,7 +69,7 @@ end
 
 public section
 
-theorem K1_slots : ∀ s ∈ K1.slots, s.1 + s.2.1 ≤ 2016 := by decide
+theorem K1_slots : ∀ s ∈ kitK1.slots, s.1 + s.2.1 ≤ 2016 := by decide
 
 end
 
@@ -113,7 +113,7 @@ variable [Host] {k : Nat} {c : Call} {g : Nat → BitVec 64} {st st2 : MachineSt
 abbrev Done1 (k : Nat) (c : Call) (g : Nat → BitVec 64) (st : MachineState)
     (lines : Nat → BitVec 64 × Nat) (σc σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (st2 : MachineState) : Prop :=
-  AtDone K1 k c c746 (P746 c) g st (fun _ ↦ False) lines (blk731 c g) σc (Bf1 c g)
+  AtDone kitK1 k c c746 (P746 c) g st (fun _ ↦ False) lines (blk731 c g) σc (Bf1 c g)
     (Val1 c (yOf c g st.data.dmem) st.data) st.data σ' lines' st2
 
 /-- **Back at `c883`** from the dispatch's end, the head at `c746` with the run `hr`. -/
@@ -134,7 +134,7 @@ theorem c883_of_done (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746
   have haw := h.away (foldsBl y tns) hnew
   have hr2 := haw.run
   -- frame bytes from offset `16` off the slots
-  have hfr : ∀ o, 16 ≤ o → o < 2016 → OffSlots K1 c o →
+  have hfr : ∀ o, 16 ≤ o → o < 2016 → OffSlots kitK1 c o →
       st2.data.dmem.get? (c.base + BitVec.ofNat 64 o) =
         st.data.dmem.get? (c.base + BitVec.ofNat 64 o) := fun o h16 ho hs ↦
     h.frame_get he hw0 hBf h16 ho hs id
@@ -196,7 +196,7 @@ theorem c883_of_done (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746
   -- the registers and the words
   have hhead := head_of_c746 hA hr
   have hw16 : (DVal.word 16).eval c st.data = g 105 :=
-    (hhead.regs (.rbp, .word 16) (by simp [K1])).symm.trans (hA.m.regs .rbp (.var 105) rfl)
+    (hhead.regs (.rbp, .word 16) (by simp [kitK1])).symm.trans (hA.m.regs .rbp (.var 105) rfl)
   have hreq : (c883.envAt k g st2.data).regions = (c746.envAt k g st.data).regions :=
     regions_congr rfl fun _ _ ↦ rfl
   have hbase : ∀ r, (c883.envAt k g st2.data).base r = (c746.envAt k g st.data).base r :=
@@ -209,7 +209,7 @@ theorem c883_of_done (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746
     intro p hp'
     simp only [c883, base, List.mem_cons, List.not_mem_nil, or_false] at hp'
     have hout := h.regs
-    simp only [K1, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+    simp only [kitK1, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at hout
     obtain ⟨h13, h14, h15, hbp⟩ := hout
     rcases hp' with rfl | rfl | rfl | rfl | rfl
@@ -231,7 +231,7 @@ theorem c883_of_done (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746
     intro w hw i hi
     rcases c883_words w hw with rfl | ⟨hw', hgo, hr0, h16, hn, hs1, hs2⟩ | ⟨l, -, hl, hlu, ho, hn, hv⟩
     · -- `IN_TASK`'s address, the site's slot
-      have hsl := h.slots (48, 8, .it) (by simp [K1])
+      have hsl := h.slots (48, 8, .it) (by simp [kitK1])
       have := ProverX64V3Clmul.BitFold.bytes_of_wordAt (x := c.X.it) hsl i hi
       show st2.data.dmem.get? ((c883.envAt k g st2.data).base 0 + BitVec.ofNat 64 (48 + i)) =
         some (Sym.byteOf (g 112) i)
@@ -257,13 +257,12 @@ theorem disp_883 (hp : Placed WitnessProve.code k) (he : Entry c) {Sd Si Sw : Na
     (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S)
     (hwake : FutexWakeSpec Sw) (hdr : FoldsDrainSpec c.rt Sd c.X.T c.X.tbs c.X.off c.X.cell)
     (hin : FoldsInlineSpec c.rt Si c.X.T c.X.tbs c.X.off c.X.cell)
-    (hvt : ProveVt c.Rd c.m0.dmem foldsVt foldsTramp) (D : DispCode WitnessProve.code K1)
-    (I : InlCode WitnessProve.code K1)
+    (hvt : ProveVt c.Rd c.m0.dmem foldsVt foldsTramp)
     (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g' st') st := by
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.p.p.run
-  refine (disp_spec D I k c (nG c) Sd Si Sw (Bf1 c g) (Val1 c (yOf c g st.data.dmem) st.data)
+  refine (disp_spec kitD1 kitI1 k c (nG c) Sd Si Sw (Bf1 c g) (Val1 c (yOf c g st.data.dmem) st.data)
     (Pre1 (Sd + drainFrame) c (yOf c g st.data.dmem) st.data)
     (Pre1 Si c (yOf c g st.data.dmem) st.data) hp he hSd hSi hSw hwake hvt c746 (P746 c) g st
     (fun _ ↦ False) lines (blk731 c g) σc st hA.p.p.p.run.2.1
