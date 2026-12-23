@@ -3,37 +3,19 @@ module
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
-# The blocks a call leaves newly live (`NewLiveIn`)
+# The blocks a call leaves newly live (`NewLiveIn`), calculus
 
-`NewLiveIn σ σ' T lines lines' extra`: each block live after a call (the runtime at `σ'`, the
-workers' scratches holding `lines'`) that was not live before it (at `σ`) or was a scratch line
-there (`lines`) is one of `extra` or a scratch line after it. These are the blocks that `NewLive`
-can see; a dispatch whose claims keep the live blocks leaves none but its scratch lines
-(`DrainPost`'s `Keep`, `extra = []`), so a caller that knows its own blocks `extra` bounds them.
-
-The calculus: a call that keeps the live blocks and the lines (`of_live_eq`), one whose live blocks
-after it are the ones before it or `extra` with the lines kept (`of_sub`: `malloc`,
-`posix_memalign`, `free`), two calls in a row (`trans`), and dropping the extra blocks no longer
-live (`weaken`, with `not_mem_erase` for a block `free` took back).
+`NewLiveIn σ σ' T lines lines' extra` (`Statement/Runtime/Pool.lean`) bounds the blocks a call
+leaves newly live, or leaves live that were scratch lines, by `extra` and the scratch lines after
+it. The lemmas here compose it: a call that keeps the live blocks and the lines (`of_live_eq`), one
+whose live blocks after it are the ones before it or `extra` with the lines kept (`of_sub`:
+`malloc`, `posix_memalign`, `free`), two calls in a row (`trans`, `trans_nil`), and dropping the
+extra blocks no longer live (`weaken`, with `not_mem_erase` for a block `free` took back).
 -/
 
 namespace ProverAsm.Runtime
 
 open NativeRustcX64
-
-@[expose] public section
-
-/-- Each block live in `σ'` that was not live in `σ` or was a scratch line there (`lines`) is one
-of `extra` or a scratch line in `lines'`: the blocks `NewLive` can see, bounded.
-
-Carried here until lane A's `a-drainlive` defines it in `Statement/Runtime/Pool.lean`, next to
-`NewLive`; then this copy is deleted. -/
-def NewLiveIn (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat)
-    (extra : List (BitVec 64 × Nat)) : Prop :=
-  ∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
-    b ∈ extra ∨ ∃ i < T, b = lineBlock (lines' i)
-
-end
 
 public section
 
@@ -61,6 +43,11 @@ theorem trans (h1 : NewLiveIn σ1 σ2 T l1 l2 e1) (h2 : NewLiveIn σ2 σ3 T l2 l
     · exact .inl (List.mem_append_left _ he)
     · exact (h2 b hb (.inr hl)).imp_left (List.mem_append_right _)
   · exact (h2 b hb (.inl hb2)).imp_left (List.mem_append_right _)
+
+/-- **Two calls in a row, the second leaving none newly live** but its lines. -/
+theorem trans_nil (h1 : NewLiveIn σ1 σ2 T l1 l2 e1) (h2 : NewLiveIn σ2 σ3 T l2 l3 []) :
+    NewLiveIn σ1 σ3 T l1 l3 e1 := by
+  simpa using h1.trans h2
 
 /-- **Only the extra blocks still live count**: `e`'s blocks live in `σ'` are among `e'`. -/
 theorem weaken (h : NewLiveIn σ σ' T lines lines' e) (he : ∀ b ∈ e, b ∈ σ'.live → b ∈ e') :

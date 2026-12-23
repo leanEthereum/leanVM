@@ -32,7 +32,9 @@ shared memory, and each other; `fill_eq_doubling`'s constants; `DispAt`.
 `FillTabPost`: `out[x] = eq(r, x)`; the callee-saved registers and mapped memory kept; the
 runtime's effect a `Frame` that writes the stack, `out` and `dispW`, and hands the scratches' lines
 to the runtime; the live blocks of at least one byte kept but the scratches' lines; the scratches' new lines
-in the memory the runtime could change (`RtMem`); `DispAt` again, the workers' array kept.
+in the memory the runtime could change (`RtMem`); `DispAt` again, the workers' array kept; no block
+newly live but the scratches' new lines (`NewLiveIn … []`: `low` and `high` are freed, and the
+dispatch's claims keep the live blocks).
 -/
 
 namespace ProverX64V3Clmul.Mle.FillTab
@@ -197,7 +199,8 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
       (∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
         RtMem σ X.T lines m.dmem q) ∧
       DispAt X σ' lines' m'.dmem ∧
-      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
+      NewLiveIn σ σ' X.T lines lines' []
 
 /-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=

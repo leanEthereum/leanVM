@@ -57,7 +57,13 @@ structure AtFilled [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X :
   own : ∀ q, σc.own q → Born σ m0 q
   low : Table σ m0 X σc lines st.data.dmem lo (r.take 10)
   out : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 16) 8 (reg m0 .rdx).toNat
+  /-- No block newly live but `low`'s. -/
+  fresh : NewLiveIn σ σc X.T lines lines [(lo, 24 * 2 ^ (r.take 10).length)]
 
+/-- The blocks of the two tables, `low` (`eq(r[..10], ·)`) at `lo` and `high` (`eq(r[10..], ·)`)
+at `hi`. -/
+def tableBlocks (r : List E) (lo hi : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(lo, 24 * 2 ^ (r.take 10).length), (hi, 24 * 2 ^ (r.drop 10).length)]
 
 /-- **After the recursive call** (directive 73): RSP `F`, `len` in RBX, `n - 10` in R15, `high` in
 R13, `2^(n - 10)` in R14; `out` at `F + 8`, `low`'s `Vec` at `F + 40`; both tables. -/
@@ -79,6 +85,8 @@ structure AtRows [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   lowPtr : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 56) 8 lo.toNat
   lowLen : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 64) 8 1024
   distinct : lo ≠ hi
+  /-- No block newly live but the tables' and the scratches' lines. -/
+  fresh : NewLiveIn σ σc X.T lines linesc (tableBlocks r lo hi)
 
 end
 
@@ -401,7 +409,12 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         (fun hn ↦ .inr (KeccakGkr.isNone_of_kept h.kept hn)) False.elim
       low := ⟨hlive, hborn, fun i hi j hj hin ↦ hpre.born_not_line (hborn j hj) ⟨i, hi, hin⟩,
         fun x hx ↦ by have := hval x hx; rwa [hrdx'] at this⟩
-      out := hout }
+      out := hout
+      fresh := .of_sub fun b hb ↦ by
+        rw [hlive1, hrdi] at hb
+        rcases List.mem_cons.mp hb with rfl | hb
+        · exact .inr (by simp [hlen])
+        · exact .inl hb }
 
 /-- **`high` filled**: from `AtFilled`, `low`'s `Vec` written, `malloc` for `high` (else
 `handle_error`), and the recursive call under `ih`, to `AtRows` (or a stop). -/
@@ -642,7 +655,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop
       swap
       · exact .done _ (.inr hstop)
-      obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7⟩ := hpost
+      obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
       have hdisp6 := hmid6.disp
       have hrdx6'' : reg d6 .rdx = hi := hrdx6'
       have hrsp6'' : rspOf d6 = fb m0 := hrsp6'
@@ -778,7 +791,12 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           unfold Apart at hap
           simp only at hap
           have : 0 < 2 ^ (r.take 10).length := Nat.two_pow_pos _
-          omega }
+          omega
+        fresh := ((h.fresh.trans (NewLiveIn.of_sub (σ' := σ2)
+            (e := [(hi, 24 * 2 ^ (r.drop 10).length)]) fun b hb ↦ by
+              rw [hlive2] at hb
+              exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr)).trans hnew7).weaken
+          fun _ hb _ ↦ by simpa [tableBlocks] using hb }
   · -- `n - 10 > 58`: `handle_error`.
     obtain ⟨hm, -, hpc⟩ := h4
     have hr : reg st4.data .rsp - 8#64 = fb m0 := by
