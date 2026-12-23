@@ -173,7 +173,7 @@ theorem sub_toNat {a : BitVec 64} {x y : Nat} (hxy : x ≤ y) (hy : a.toNat + y 
   omega
 
 /-- The model's message, `msgW` held apart or the window's first replica. -/
-def msgBuf (inPlace : Bool) (numNtts : Nat) (msgW : List K) : Option Buf :=
+@[expose] def msgBuf (inPlace : Bool) (numNtts : Nat) (msgW : List K) : Option Buf :=
   if inPlace then none else some fun i l ↦ msgW.getD (i * numNtts + l) 0
 
 /-- The byte index of lane `l`, byte `j`, of row `i`: its word, its row, its lane, its byte. -/
