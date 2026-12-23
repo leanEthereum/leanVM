@@ -14,7 +14,8 @@ block's hashed builder keeps every written node and is safe. In a concurrent dis
 - `absorbStep_claimed`: the claimed block's step is the block's hashed builder (`Absorb.hashedSt`), then the
   climb from the cut;
 - `hashedOk_of_run`: a task of a run holding its block claimed, `complete` of the next step's group is
-  `GroupOk` (`MerkleInst.groupOk_of_run`), so `HashedOk`; at the block's first step (a sink call's entry), after the claim step (`hashedOk_of_start`).
+  `GroupOk` (`MerkleInst.groupOk_of_run`), so `HashedOk`;
+- `hashedOk_of_start`: at the block's first step (a sink call's entry), after the claim step.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
