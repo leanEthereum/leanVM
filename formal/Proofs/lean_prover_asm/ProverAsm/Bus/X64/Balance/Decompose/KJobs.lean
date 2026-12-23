@@ -27,6 +27,7 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Contract.Bus LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Bus.LeafProveBalance
+open ProverAsm.Statement.Transcript
 
 @[expose] public section
 
@@ -37,6 +38,50 @@ def sideJobs (a : BalanceArgs) (r : List E × E × List E) (s : Nat) (cs0 : List
 /-- **The claims the jobs `js` add**: each job's column at `ζ`'s first `κ`, its multilinear there. -/
 def jobClaims (cols : Array (Array K)) (zeta : List E) (js : List (Nat × Nat)) : List ColumnClaim :=
   js.map fun x => ⟨x.1, zeta.take x.2, mleK (cols.getD x.1 #[]) (zeta.take x.2)⟩
+
+/-- The sponge after sending the values of the jobs `js`, from `sp`. -/
+def jobsSponge (cols : Array (Array K)) (zeta : List E) : List (Nat × Nat) → Sponge → Sponge
+  | [], sp => sp
+  | x :: js, sp => jobsSponge cols zeta js (observed sp (mleK (cols.getD x.1 #[]) (zeta.take x.2)))
+
+/-- **`evalJobs` sends each job's value and appends its claim.** -/
+theorem evalJobs_run (cols : Array (Array K)) (zeta : List E) :
+    ∀ (js : List (Nat × Nat)) (cs : List ColumnClaim) (sp : Sponge),
+      transcriptRun (evalJobs cols zeta js cs) sp = some (cs ++ jobClaims cols zeta js, jobsSponge cols zeta js sp,
+        ((jobClaims cols zeta js).map (·.value)).flatMap E.toBytes)
+  | [], cs, sp => by simp [evalJobs, jobClaims, jobsSponge, transcriptRun]
+  | x :: js, cs, sp => by
+    rw [evalJobs, transcriptRun_bind]
+    show (transcriptRun (Script.send _ (.ret ())) sp).bind _ = _
+    simp only [transcriptRun, Option.map_some, Option.bind_some]
+    rw [evalJobs_run cols zeta js]
+    simp [jobClaims, jobsSponge]
+
+theorem jobClaims_append (cols : Array (Array K)) (zeta : List E) (js ks : List (Nat × Nat)) :
+    jobClaims cols zeta (js ++ ks) = jobClaims cols zeta js ++ jobClaims cols zeta ks := by
+  simp [jobClaims]
+
+theorem jobsSponge_append (cols : Array (Array K)) (zeta : List E) :
+    ∀ (js ks : List (Nat × Nat)) (sp : Sponge),
+      jobsSponge cols zeta (js ++ ks) sp = jobsSponge cols zeta ks (jobsSponge cols zeta js sp)
+  | [], _, _ => rfl
+  | _ :: js, ks, _ => jobsSponge_append cols zeta js ks _
+
+/-- **The sides loop's first `s` passes' value**: the sides' forms and the claims, which no transcript changes. -/
+def sidesVal (a : BalanceArgs) (r : List E × E × List E) : Nat → List (Array BusForm) × List ColumnClaim
+  | 0 => ([], [])
+  | s + 1 => ((sidesVal a r s).1 ++ [(blocksRun a r s (sidesVal a r s).2 (sideBlks a s).length).1],
+      (sidesVal a r s).2 ++ jobClaims a.colsA r.2.2 (sideJobs a r s (sidesVal a r s).2))
+
+/-- **The sides loop's first `s` passes** leave `sidesVal` from any sponge. -/
+theorem sidesRun_val (a : BalanceArgs) (r : List E × E × List E) :
+    ∀ (s : Nat) (sp : Sponge), ∃ sp' bs, transcriptRun (sidesRun a r s) sp = some (sidesVal a r s, sp', bs)
+  | 0, sp => ⟨sp, [], rfl⟩
+  | s + 1, sp => by
+    obtain ⟨sp0, bs0, hs⟩ := sidesRun_val a r s sp
+    rw [sidesRun, transcriptRun_bind, hs, Option.bind_some, sideProve_eq]
+    simp only [transcriptRun_bind, evalJobs_run, Option.bind_some, transcriptRun, Option.map_some]
+    exact ⟨_, _, rfl⟩
 
 /-- **The sides loop's first `s` passes and side `s`'s first `j` jobs.** -/
 def jobsRun (a : BalanceArgs) (r : List E × E × List E) (s j : Nat) :
@@ -58,12 +103,13 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **The jobs loop's facts at job `j` of side `s`, the side started from the claims `cs0`**: the claims those and
 the first `j` jobs'; side `s`'s forms in a block of `L`, its jobs at ghosts 82 to 84, job `j` one of them at ghost
-143. -/
+143; `cs0` the claims the sides loop's first `s` passes leave (`sidesVal`). -/
 def JbF (s j : Nat) (cs0 : List ColumnClaim) (r : List E × E × List E) (cs : List ColumnClaim)
     (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   cs = cs0 ++ jobClaims a.colsA r.2.2 ((sideJobs a r s cs0).take j) ∧ j < (sideJobs a r s cs0).length ∧
     FormsIn d.dmem L (g (78 + s)) (blocksRun a r s cs0 (sideBlks a s).length).1 ∧
-    JobsAt d.dmem g (sideJobs a r s cs0) ∧ g 143 = off (g 82) (16 * j) ∧ r.2.2.length = (sideLay a s).mu
+    JobsAt d.dmem g (sideJobs a r s cs0) ∧ g 143 = off (g 82) (16 * j) ∧ r.2.2.length = (sideLay a s).mu ∧
+    cs0 = (sidesVal a r s).2
 
 /-- **The jobs loop's facts at job `j` of side `s`.** -/
 def JbFacts (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -89,18 +135,20 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs}
 
-/-- **A side's facts under another script and other facts of its own**, the new script's run the old's. -/
+/-- **A side's facts under another script and other facts of its own**, the new script's run the old's, the new facts
+from the old and the old script's run. -/
 theorem PSideG.script {s : Nat} {R R' : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
     {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {O : TrMod}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
       Prop} {g : Nat → BitVec 64} {d : MachineData}
     (hR : ∀ r sp x, transcriptRun (R r) sp = some x → transcriptRun (R' r) sp = some x)
-    (hQ : ∀ r cs L, Q r cs L g d → Q' r cs L g d) (h : PSideG rt S σ0 m0 a s R C W O Q g d) :
+    (hQ : ∀ r sp fs cs sp' bs L, transcriptRun (R r) sp = some ((fs, cs), sp', bs) → Q r cs L g d → Q' r cs L g d)
+    (h : PSideG rt S σ0 m0 a s R C W O Q g d) :
     PSideG rt S σ0 m0 a s R' C W O Q' g d := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hq⟩ := h
   exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, hR _ _ _ h8, h9, hW,
-    h10, h11, h12, h13, hQ _ _ _ hq⟩
+    h10, h11, h12, h13, hQ _ _ _ _ _ _ _ h8 hq⟩
 
 end
 
@@ -155,13 +203,18 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
       (psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hP hm hw (fun j hj => gne j (by omega))
         (jobsW_ghosts (gne 82 (by decide)) (gne 84 (by decide))) fun _ _ _ _ _ hB hLk hq =>
           blkFacts_keep hs (fun j hj => gne j (by omega)) hB.nw hLk hq)
-    intro r cs L hq
+    intro r sp fs cs sp' bs L hr hq
     obtain ⟨-, -, -, hmu, -, -, -, hF, hJ, -⟩ := hq
     dsimp only at hF hJ
+    have hcs : cs = (sidesVal a r s).2 := by
+      obtain ⟨sp0, bs0, hs'⟩ := sidesRun_val a r s sp
+      rw [hs'] at hr
+      exact (congrArg (fun x : (List (Array BusForm) × List ColumnClaim) × Sponge × List UInt8 => x.1.2)
+        (Option.some.inj hr)).symm
     unfold JbFacts JbF sideJobs
     rw [← hlen]
     refine ⟨cs, by rw [List.take_zero]; simp [jobClaims], ?_, hF, hJ,
-      by rw [g143, gne 82 (by decide)]; simp [off], hmu⟩
+      by rw [g143, gne 82 (by decide)]; simp [off], hmu, hcs⟩
     have := hJ.1
     have : (g' 83).toNat ≠ 0 := fun he => h83' ((gne 83 (by decide)).symm.trans (BitVec.eq_of_toNat_eq he))
     omega

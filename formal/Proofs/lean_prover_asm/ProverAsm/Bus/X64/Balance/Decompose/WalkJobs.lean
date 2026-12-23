@@ -182,9 +182,7 @@ def cbMc (s : Nat) : CallB :=
   { B := cJp s, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
     args := [(.rdi, .var 147), (.rsi, .var 55), (.rdx, ptBytes)] }
 
-/-- The call of `free` on the jobs' buffer at 5313, after the last job's claim. -/
-def cbFw (s : Nat) : CallB :=
-  { B := cS s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))], args := [(.rdi, .var 82)] }
+
 
 /-- `cJs s`'s walk: the claims' room test at `κ = 0`, the point's copy dangling (`S0`), `__rust_alloc` (`S1`,
 `κ > 0`). -/
@@ -213,6 +211,11 @@ def cJgChk (s : Nat) (S0 : SState) : Bool :=
 def claimWs : List Write :=
   [⟨0, 272, 8, addS (.var 36) (.lit 1)⟩, ⟨7, 48, 8, .var 146⟩, ⟨7, 40, 8, .var 145⟩, ⟨7, 32, 8, .var 144⟩,
     ⟨7, 24, 8, .var 142⟩, ⟨7, 16, 8, .var 141⟩, ⟨7, 8, 8, .var 147⟩, ⟨7, 0, 8, .var 141⟩]
+
+/-- The call of `free` on the jobs' buffer at 5313, after the last job's claim, the leaf writing the claim. -/
+def cbFw (s : Nat) : CallB :=
+  { B := cS s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))],
+    ws := some (⟨0, 0, 8, .retAddr⟩ :: claimWs), args := [(.rdi, .var 82)] }
 
 /-- `cJw s`'s walk: the side's end with no jobs' buffer (`S0`), `free` of it (`S1`), the next job (`S2`). -/
 def cJwChk (s : Nat) (S0 S1 S2 : SState) : Bool :=

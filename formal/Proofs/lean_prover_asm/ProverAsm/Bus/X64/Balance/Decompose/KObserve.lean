@@ -279,10 +279,10 @@ theorem JmF.frame [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s j : Na
     (hnw : ∀ x ∈ jobsW g ++ claimsW g ++ L, NoWrap x.1 x.2)
     (hag : ∀ q, InBlk (jobsW g ++ claimsW g ++ L) q → d'.dmem.get? q = d.dmem.get? q)
     (h : JmF m0 a s j r cs L g d) : JmF m0 a s j r cs L g d' := by
-  obtain ⟨cs0, ⟨⟨hcs, hj, hF, hJ, h143, hmu⟩, h142, h141, hc, hk, h148⟩, hv⟩ := h
+  obtain ⟨cs0, ⟨⟨hcs, hj, hF, hJ, h143, hmu, hv0⟩, h142, h141, hc, hk, h148⟩, hv⟩ := h
   have hnwL : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => hnw x (List.mem_append_right _ hx)
   exact ⟨cs0, ⟨⟨hcs, hj, hF.keep hnwL fun q hq => hag q hq.right, JobsAt.keep hnw hag
-    (fun x hx => List.mem_append_left _ (List.mem_append_left _ hx)) hJ, h143, hmu⟩, h142, h141, hc, hk, h148⟩, hv⟩
+    (fun x hx => List.mem_append_left _ (List.mem_append_left _ hx)) hJ, h143, hmu, hv0⟩, h142, h141, hc, hk, h148⟩, hv⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}

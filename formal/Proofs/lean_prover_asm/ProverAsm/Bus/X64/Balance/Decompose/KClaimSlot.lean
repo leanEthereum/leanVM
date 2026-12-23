@@ -78,7 +78,7 @@ theorem PSideG.room {s : Nat} {R : List E × E × List E → Script (List (Array
 /-- **`PJp` with room** is `PJg`. -/
 theorem pjg_of_pjp {s j : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PJp rt S σ0 m0 a s j g d)
     (hne : (g 36).toNat ≠ (g 34).toNat) : PJg rt S σ0 m0 a s j g d :=
-  PSideG.script (fun _ _ _ h => h) (fun _ _ _ hq => ⟨hq, hP.room hne⟩) hP
+  PSideG.script (fun _ _ _ h => h) (fun _ _ _ _ _ _ _ _ hq => ⟨hq, hP.room hne⟩) hP
 
 /-- `PJp` in a state with the same memory and direction flag. -/
 theorem PJp.same {s j : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (hP : PJp rt S σ0 m0 a s j g d)

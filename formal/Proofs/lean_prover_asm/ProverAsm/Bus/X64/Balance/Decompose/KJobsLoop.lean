@@ -146,7 +146,7 @@ theorem cJc_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     rw [g148, args_ofNat h hag (k := 1) (by decide), shl4 rfl]
   -- region 7, job `j`, and region 8, the column's slice
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, L0, _, _, _, hB0, _, _, _, cs00, hq0⟩ := hA.p
-  obtain ⟨-, hj0, -, hJ0, h1430, -⟩ := hq0
+  obtain ⟨-, hj0, -, hJ0, h1430, -, -⟩ := hq0
   have hR7 := heap_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hB0
     ((jobs_blk hJ0 (by omega)).mono fun x hx => by
       rcases List.mem_append.mp hx with hx | hx
@@ -208,7 +208,7 @@ theorem cJc_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     · exact glt 84 (by decide)
     · exact g143
     · exact glt _ (by omega)) rfl hq
-  obtain ⟨-, hj, -, hJ, h143, hmu⟩ := hq
+  obtain ⟨-, hj, -, hJ, h143, hmu, -⟩ := hq
   have hb7 : env.base 7 = off (g 82) (16 * j) := (cut_base (c := cJb s) (j := 143) (n := 16) rfl).trans h143
   obtain ⟨l0, l8⟩ := job_loads hJ hj hb7 hdm.symm
   have hjob : jobOf a r s cs0 j = (sideJobs a r s cs0)[j] := by
