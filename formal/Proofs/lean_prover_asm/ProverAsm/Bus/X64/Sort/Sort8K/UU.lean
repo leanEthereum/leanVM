@@ -1,7 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.Sort8K.UUCuts
-public import ProverAsm.Bus.X64.Sort.Sort8K.Code
+public import ProverAsm.Bus.X64.Sort.Sort8K.UUSem
+public import ProverAsm.Bus.X64.Sort.Sort8K.Merge
 public import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt3
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
@@ -14,13 +15,16 @@ public meta import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt3
 # `sort8_stable<(usize, usize)>`
 
 As the ingested code `ProverX64V3Clmul.Std.UsizeUsizeLt3.code`: 16-byte elements compared lexicographically
-(`UUCuts`).
+(`UUCuts`). Its walks, the writes they find (`wrB1`, ...), what its edges compute (`M`, by `UUSem`), and its
+contract (`sort8_spec`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.Sort8K.UU
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
+open ProverAsm.Model.Sort (LexLe)
 open ProverX64V3Clmul.Std.UsizeUsizeLt3
 
 set_option Elab.async false
@@ -82,6 +86,61 @@ def W : Walks shape where
   wM2 := ⟨wM2, okM2⟩
   wM3 := ⟨_, wM3, by decide +kernel⟩
 
+/-! ## The writes the walks find -/
+
+theorem wrB1 : wrOk 3 wB1.S0 (runW 0) = true := by decide +kernel
+theorem wrB2 : wrOk 3 wB2.S0 (runW 64) = true := by decide +kernel
+theorem wrB2m : wrOk 2 wB2.S0 (m1fW ++ m1bW) = true := by decide +kernel
+theorem wrM1 : wrOk 1 wM1.S0 (upW 16 ++ downW 96) = true := by decide +kernel
+theorem wrM2 : wrOk 1 wM2.S0 (upW 32 ++ downW 80) = true := by decide +kernel
+
+/-- The last walk's leaves: the return writing the last steps', or the panic block under `condL` or `condR`. -/
+theorem last3 : ∃ lv, run code (jumpTable code) (cuts shape) (shape.iM 3) (cm shape 3).S = some lv ∧
+    lv.all (lastChk shape (upW 48 ++ downW 64) [condL, condR]) = true :=
+  ⟨_, wM3, by decide +kernel⟩
+
+/-- `W`'s code and jump table, by `simp`: the elaborator's unifier unfolds the table. -/
+theorem code_eq : W.code = ProverX64V3Clmul.Std.UsizeUsizeLt3.code := by simp only [W]
+theorem jt_eq : W.jt = jumpTable ProverX64V3Clmul.Std.UsizeUsizeLt3.code := by simp only [W]
+
+theorem lastM : ∃ lv, run W.code W.jt (cuts shape) (cm shape 3).i (cm shape 3).S = some lv ∧
+    ∀ lf ∈ lv, LastSem ltUU (s := shape) lf := by
+  obtain ⟨lv, h1, h2⟩ := last3
+  rw [code_eq, jt_eq]
+  refine ⟨lv, h1, last_of (fun _ h => step_of h) (fun c hc _ _ _ h => ?_) h2⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  exacts [condL_met h, condR_met h]
+
+/-- **What the edges compute**: `is_less` the strict part of `LexLe`. -/
+def M : Sem W where
+  lt := ltUU
+  Le := LexLe
+  hlt := ltOf
+  sigA0 _ := sigA rfl
+  sigA4 _ := sigA rfl
+  sigB0 _ := sigB0
+  sigB4 _ := sigB4
+  runB1 := run_of wrB1
+  runB2 := run_of wrB2
+  copyM1 := m1_of wrB2m
+  sigM1 _ := sigM1
+  alM1 := alM1
+  sigM12 _ := sigM
+  sigM23 _ := sigM
+  alM12 g d d' ret ret' _ := alM (j := 1) (by decide) g d d' ret ret'
+  alM23 g d d' ret ret' _ := alM (j := 2) (by decide) g d d' ret ret'
+  copyM12 := step_of wrM1
+  copyM23 := step_of wrM2
+  last := lastM
+
+/-- **`sort8_stable<(usize, usize)>` meets its contract**, with `40` bytes of stack. -/
+theorem sort8_spec [Host] {rt : Runtime} {S k : Nat} (hp : Placed code k) (hS : 40 ≤ S) :
+    Sort8Spec sort8UULabel rt S PairAt 16 LexLe :=
+  Sort8K.sort8_spec M hp (hp.label (j := 0) rfl) hS
+
 end
+
+#guard_axioms sort8_spec
 
 end ProverAsm.Bus.X64.Sort.Sort8K.UU
