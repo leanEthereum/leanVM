@@ -409,7 +409,8 @@ theorem transform_pre_merkle : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr a
     · exact apart (regionsApart_of ownLay [(TranscriptTier.panicCountAddr, 8)] (by decide +kernel)) hr (inRegions_head hp)
     · exact apart (regionsApart_of ownLay poolLay (by decide +kernel)) hr (poolMem_in hp)
     · rw [DispatchStatics, addr_topology, addr_pool] at hp
-      refine apart (regionsApart_of ownLay [(0x2000, 24), (0x3000, 16), (0x6000, 8)] (by decide +kernel)) hr ?_
+      refine apart (regionsApart_of ownLay [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8)]
+        (by decide +kernel)) hr ?_
       rcases hp with hp | hp | hp
       · exact inRegions_head hp
       · exact inRegions_cons_of (inRegions_head hp)

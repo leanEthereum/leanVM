@@ -1072,7 +1072,8 @@ theorem transform_pre :
         have e2 : (0x2000 : BitVec 64).toNat = 0x2000 := rfl
         have e3 : (0x3000 : BitVec 64).toNat = 0x3000 := rfl
         have e6 : (0x6000 : BitVec 64).toNat = 0x6000 := rfl
-        simp only [DispatchStatics, addr_topology, addr_pool, InRange, BitVec.toNat_sub, e2, e3, e6] at hp
+        simp only [DispatchStatics, topoBytes, poolStaticBytes, addr_topology, addr_pool, InRange,
+          BitVec.toNat_sub, e2, e3, e6] at hp
         simp only [jobBytes, InRange, BitVec.toNat_sub, e] at hj
         have := p.isLt
         omega
