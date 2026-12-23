@@ -2,7 +2,8 @@
 import fnrules
 from sigseed import cell, ex, num, run, sig
 
-PCS_MIN_VARIABLES, PCS_CLAIM_REC = (fnrules.guest_const(c) for c in ('PCS_MIN_VARIABLES', 'PCS_CLAIM_REC'))
+PCS_MIN_VARIABLES, PCS_CLAIM_REC, PCS_N_SIZES = (
+    fnrules.guest_const(c) for c in ('PCS_MIN_VARIABLES', 'PCS_CLAIM_REC', 'PCS_N_SIZES'))
 _TERM = ['(%s, %s)' % (ex(2), ex(3))]
 
 
@@ -34,6 +35,71 @@ CONTRACTS = {
     'pcs_claim_loop1': sig(range(12), 12, [], preR=[_each(5, 1), _each(7), _bytes(7)], term=_TERM,
                            postL=[_each(4), _each(6)]),
 }
+
+def _top(k):
+    """The atoms of `pcs_claim`'s block before its `match` on `nsel`."""
+    body = fnrules.I.CORE[k][1]
+    return [s[1] for s in body[:next(i for i, s in enumerate(body) if s[0] == 'match')] if s[0] == 'a']
+
+
+def _size(k):
+    """The value `ng = nsel·g^PCS_MIN_VARIABLES`."""
+    nsel = fnrules.I.CORE[k][0][0]
+    pows = {a[1] for a in _top(k) if a[0] == 'const' and a[2] == (fnrules.I.gf_mulx(1, PCS_MIN_VARIABLES), 0)}
+    d, = (a[1] for a in _top(k) if a[0] == 'mul' and a[2] == nsel and a[3] in pows)
+    return d
+
+
+def arg_bound(k, x):
+    """`e(ng) < e(N) + PCS_MIN_VARIABLES`, `nsel` range checked below `g^N`, `N = PCS_N_SIZES`."""
+    return PCS_N_SIZES + PCS_MIN_VARIABLES if k == 'pcs_claim' and x == _size(k) else None
+
+
+def split(k):
+    """`(x, n)`: the selector of its `match` on the claim's size and its arms."""
+    if k != 'pcs_claim':
+        return None
+    return next((s[1], len(s[2])) for s in fnrules.I.CORE[k][1] if s[0] == 'match')
+
+
+def _match(k):
+    """`(x, arms)` of its `match` on the claim's size."""
+    return next((s[1], s[2]) for s in fnrules.I.CORE[k][1] if s[0] == 'match')
+
+
+def _els(k):
+    """`(el, pairs)`: the elements' buffer and the number of its pairs, the loop's arguments."""
+    a, = (s[3] for s in fnrules.I.CORE[k][1] if s[0] == 'callIf' and s[2] == '__loop0_pcs_claim')
+    return a[3], a[1]
+
+
+def _value(k):
+    """The value's cell `el·ng·g`, `ng = nsel·g^PCS_MIN_VARIABLES`."""
+    el, nsel = _els(k)[0], fnrules.I.CORE[k][0][0]
+    return (tuple(sorted(((el, 1), (nsel, 1)))), PCS_MIN_VARIABLES + 1)
+
+
+def sub(k, c):
+    """The value's cell among the odd elements the pairs' loop wrote, `el[2 j + 1]` (an even `n`; an odd `n`'s is
+    `pcs_odd_value`'s)."""
+    if k != 'pcs_claim' or c != _value(k):
+        return None
+    el, pairs = _els(k)
+    return ('under', None, ('sub', c, ((((el, 1),), 1), 2, ('num', 0), ('val', pairs))))
+
+
+def fam(k, r):
+    """`CoreMode.Own.pcs_claim.fams`."""
+    if k != 'pcs_claim':
+        return False
+    g, r = (r[1], r[2]) if r[0] == 'under' else ((), r)
+    el = _els(k)[0]
+    if r[0] == 'subR':
+        return r[2][1] == 1 and r[1][0][0] == ((el, 1),) and r[2][0][0] == ((el, 1),)
+    if r[0] == 'sub':
+        return r[1] == _value(k)
+    return True
+
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
