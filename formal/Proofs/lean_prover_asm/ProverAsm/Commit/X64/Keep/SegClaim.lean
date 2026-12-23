@@ -4,10 +4,11 @@ public import ProverAsm.Commit.X64.Keep.SegAbsorb
 public import ProverAsm.Commit.X64.Keep.SegXadd
 
 /-!
-# A sink call's claim and start segments, on the machine
+# A sink call's first segment, on the machine
 
-The machine side of a sink call's first two segments (`Keep/SinkSteps.lean`), each ending right after an atomic
-access (`xchg_atomic`, `xadd_atomic`):
+The machine side of a sink call's first segment (`Keep/BlockSegs.lean`), in two runs, the first ending right
+after the block's flag's swap (`xchg_atomic`), the second right after `complete`'s first `lock xadd`
+(`xadd_atomic`):
 
 - `claim_seg`: from the closure's entry to `absorb`'s `xchgb` on the block's flag (`closure_to_xchg`), then that
   one instruction to right after it (`Absorb.cX_xchg`, cut `Absorb.cXs`): the model's claim step (`cstep_claim`);

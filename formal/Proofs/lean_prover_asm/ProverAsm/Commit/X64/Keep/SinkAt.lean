@@ -182,9 +182,8 @@ theorem mSegs_replicate (first0 : Nat) (i b : Nat) :
     ∃ n, (mSegs (cstep cx p base uptr N cut Arena fa) first0 c i).getD b [] =
       List.replicate n (cstep cx p base uptr N cut Arena fa c (first0 + i)) := by
   simp only [mSegs, blockSegs]
-  rcases b with _ | _ | b
-  · exact ⟨1, rfl⟩
-  · exact ⟨3, rfl⟩
+  rcases b with _ | b
+  · exact ⟨4, rfl⟩
   · simp only [List.getD_cons_succ]
     by_cases hb : b < 63
     · refine ⟨2, ?_⟩
@@ -204,6 +203,41 @@ theorem mSeg_done (first0 : Nat) {i b : Nat} {s : DataMem × (Claim → MLoc)} (
     (Arena := Arena) (fa := fa) (c := c) first0 i b
   rw [e]
   exact runSteps_liftDone h n
+
+end
+
+/-! ## The Merkle sink: a call returned with its task done -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {H : DataMem → List (BitVec 64 × Nat)}
+  {Rep : DataMem → DataMem × (Claim → MLoc) → Prop} {first0 : Nat} {c : Claim} {i : Nat} {m0 : MachineData}
+  {st : MachineState} {s : DataMem × (Claim → MLoc)}
+
+/-- **The call returned with its block's task done**: `RetAt` with the claim at the start of block `i + 1`
+(`mBl`), and task `first0 + i` held done. Every later boundary of the call is this one. -/
+def RetDone (rt : Runtime) (H : DataMem → List (BitVec 64 × Nat))
+    (Rep : DataMem → DataMem × (Claim → MLoc) → Prop) (first0 : Nat) (c : Claim) (i : Nat) (m0 : MachineData)
+    (st : MachineState) (s : DataMem × (Claim → MLoc)) : Prop :=
+  RetAt rt H Rep (mBl first0) c i m0 st s ∧ s.2 c (first0 + i) = some .done
+
+/-- `RetDone` survives another claim's step (`SinkCodeSteps.stable`). -/
+theorem RetDone.stable {X : RtState → RtState → Prop} {T n : Nat}
+    {steps : Claim → List (DataMem × MLoc → DataMem × MLoc)} {s' : DataMem × (Claim → MLoc)}
+    (h : RetDone rt H Rep first0 c i m0 st s) (ho : OtherStep T n steps c s s') {M' : DataMem}
+    (hR : Rep M' s') (hk : Kept st.data.dmem M')
+    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ H M', b ∈ σ₁.live) ∧ X σ₀ σ₁) :
+    RetDone rt H Rep first0 c i m0 ⟨{ st.data with dmem := M' }, st.pc⟩ s' :=
+  ⟨h.1.stable ho hR hk hrt, by rw [otherStep_loc ho]; exact h.2⟩
+
+/-- **From `RetDone` every segment is nothing**: the machine stays where it is, at `RetDone` of the segment's
+result, which is the model's state itself (`mSeg_done`). -/
+theorem RetDone.seg {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {Arena : BitVec 64 → Prop} {fa : DataMem → BitVec 64} (h : RetDone rt H Rep first0 c i m0 st s) (b : Nat) :
+    RetDone rt H Rep first0 c i m0 st
+      (runSteps (((mSegs (cstep cx p base uptr N cut Arena fa) first0 c i).getD b []).map (liftStep c)) s) := by
+  rw [mSeg_done first0 h.2]
+  exact h
 
 end
 
