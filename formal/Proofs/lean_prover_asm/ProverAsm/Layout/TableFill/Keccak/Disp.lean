@@ -19,7 +19,7 @@ the inline path tests (227); `IN_TASK`'s address in RBP from the head to the cle
 at RSP + 8 (the kit's `24`), the poison flag at RSP + 4 (`20`); the job's environment at RSP + 2264 (`2280`).
 
 The walks and their checks: the head's (`keccakH`), the wake loop's through `syscall`'s GOT slot (`keccakW`), the
-inline path's and the clear's (`keccakI`).
+inline path's and the clear's (`keccakI`), the pool path's (`keccakD`, the kit's `DispCode`).
 -/
 
 namespace ProverAsm.Layout.TableFill.Keccak
@@ -60,11 +60,11 @@ def keccakK : DispSite where
 def keccakRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r13, .reg .r13), (.rbp, keccakK.itS)]
 
 /-- The wake loop's registers: the counter RBX, the workers' bytes R15, the workers R13, the `Pool` R14 and
-`IN_TASK`'s address RBP kept. -/
-def keccakR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp]⟩
+`IN_TASK`'s address RBP and `CLOSED` R12 kept. -/
+def keccakR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp, .r12]⟩
 
-/-- The walks' cuts: the site's, the stops and the slow paths. -/
-abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ (jt.map Prod.snd).filter (273 ≤ ·)
+/-- The walks' cuts: the site's, the stops, `resume_unwind`'s call (225) and the slow paths. -/
+abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ [225] ++ (jt.map Prod.snd).filter (273 ≤ ·)
 
 sym_walk dHead := run code jt (dCuts [227, 119]) 105 keccakK.headS
 sym_walk dWHead := run code jt (dCuts [254, 156, 261]) 254 keccakR.wakeS
@@ -72,6 +72,17 @@ sym_walk dWPark := run code jt (dCuts [254, 156, 261]) 261 keccakR.parkSG
 sym_walk dWBack := run code jt (dCuts [254, 156, 261]) 272 (init [])
 sym_walk dInl := run code jt (dCuts [234, 236]) 227 (inlS 72480)
 sym_walk dClr := run code jt (dCuts [234, 236]) 234 (clrS keccakK [.rbp])
+
+/-- The pool path's cuts: the wake loop's setup, `drain`'s call, the wake loop, the join's `CLOSED` loop, its
+`exited` wait, the release, the clear. -/
+abbrev pCuts : List Nat := dCuts [244, 156, 254, 161, 172, 177, 236]
+
+sym_walk dLock := run code jt pCuts 119 (lockS 72480)
+sym_walk dSetup := run code jt pCuts 244 (wake0S .r14)
+sym_walk dCall := run code jt pCuts 156 (callS 72480)
+sym_walk dJoin := run code jt pCuts 159 (joinS .r14)
+sym_walk dClose := run code jt pCuts 161 (joinS .r14)
+sym_walk dUn := run code jt pCuts 177 (unS 72480 0 24 .r14 [.rbp] true)
 
 variable [Kraken.Labels]
 
@@ -163,6 +174,7 @@ def keccakI : InlCode code keccakK keccakRs where
   okItR := by decide
   okRs := by decide
   okSv := by decide
+
 
 end
 
