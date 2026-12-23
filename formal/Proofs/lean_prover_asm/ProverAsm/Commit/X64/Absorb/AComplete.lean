@@ -328,10 +328,10 @@ set_option maxRecDepth 20000 in
 /-- The tables `absorb` reads are a byte at least each. -/
 theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide
 
-/-- **`complete`'s entry state** at a call of `absorb`: the builder of `st1` (the entry's model but its nodes
-and counters) with the flags `fl` (the entry's, or fresh ones), `n` nodes of `level` from `f` that
-`complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
-theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+/-- **`complete`'s entry state but its arguments** at a call of `absorb` (`CompletePre` without the registers'
+arguments and their facts): the builder of `st1` (the entry's model but its nodes and counters) with the flags
+`fl` (the entry's, or fresh ones); the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
+theorem completePreC (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -339,12 +339,15 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
     {st1 : Builder} (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut)
     {fl : BitVec 64 × Nat} (hB : BuilderAt d1.dmem (reg m0 .rdi) lanes st1 np up ups (some fl))
     {σ : RtState} {d : MachineData} (hnone : fp = none → Fresh S σ0 σ m0 d fl.1 fl.2)
-    (hsome : ∀ f, fp = some f → fl = f) (hpos : 0 < fl.2)
-    {level f n : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = level)
-    (hrdx : (reg d1 .rdx).toNat = f) (hrcx : (reg d1 .rcx).toNat = n)
-    (hlev : st1.cut ≤ level) (hpow : ∃ k, n = 2 ^ k) (hal : f % n = 0) (hfn : f + n ≤ st1.width level)
-    (hok : Builder.CompleteOk keccakF1600 64 st1 level f n) :
-    CompletePre Sc lanes st1 np up ups (some fl) level f n d1 := by
+    (hsome : ∀ f, fp = some f → fl = f) (hpos : 0 < fl.2) (hrdi : reg d1 .rdi = reg m0 .rdi) :
+    StackOk d1 Sc ∧ d1.df = false ∧ BuilderAt d1.dmem (reg d1 .rdi) lanes st1 np up ups (some fl) ∧
+      Mapped d1.dmem (reg d1 .rdi) builderBytes ∧ NodesBound st1 ∧
+      (∀ r ∈ builderRegions (reg d1 .rdi) np up ups (some fl) st1, OffStack d1 Sc r.1 r.2) ∧
+      (builderRegions (reg d1 .rdi) np up ups (some fl) st1).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+      ProverAsm.Statement.TablesAt d1 Sc absorbTables ∧
+      (∀ r ∈ builderRegions (reg d1 .rdi) np up ups (some fl) st1,
+        ProverAsm.Statement.ApartTables r.1 r.2 absorbTables) ∧
+      GotAt d1 Sc (builderRegions (reg d1 .rdi) np up ups (some fl) st1) ["memcpy"] := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact toNat_sub_ofNat (by omega)
@@ -399,11 +402,11 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
   obtain ⟨hgot, hgown⟩ := apre_got h
   have hmc : "memcpy" ∈ absorbGot := by simp [absorbGot]
   obtain ⟨hgb, hgnw, hgap, hgar⟩ := hgot.1 _ hmc
-  simp only [CompletePre, hrdi, builderRegions_congr _ _ _ _ _ hN hc, builderRegions_some]
+  simp only [hrdi, builderRegions_congr _ _ _ _ _ hN hc, builderRegions_some]
   refine ⟨stackOk_callee hrt hSc hk hrsp, hdf, hB, fun i hi => hk _ (apre_pmap h i hi),
     by have := apre_nodes h; unfold NodesBound at this ⊢; rwa [hN, hc], fun r hr => ?_,
-    List.pairwise_append.mpr ⟨hpwN.1, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩, hrsi, hrdx, hrcx,
-    hlev, hpow, hal, hfn, hok, fun t ht => tableAt_callee h hSc hk hrsp hmine ht, fun r hr t ht => ?_,
+    List.pairwise_append.mpr ⟨hpwN.1, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩,
+    fun t ht => tableAt_callee h hSc hk hrsp hmine ht, fun r hr t ht => ?_,
     gotAt_callee h hSc hrsp hmine (by simp [absorbGot]) (List.pairwise_singleton _ _) fun l hl a ha => ?_⟩
   · rcases List.mem_append.mp hr with hr | hr
     · have hoff := (aRs_off h (mem_aRs_none (fp := fp) (xs := xs) hr)).1
@@ -425,6 +428,26 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
     · obtain rfl := List.mem_singleton.mp ha
       exact apart_symm (hfl (by decide) (fun i hi => ⟨GotAt.mapped hgot hmc i hi, hgown _ hmc i hi⟩)
         fun f0 hf0 => apart_symm (hgar f0 (mem_aRsP (mem_aRs_flags hf0) (by rw [← hsome f0 hf0]; exact hpos))))
+
+/-- **`complete`'s entry state** at a call of `absorb` (`completePreC`): with `n` nodes of `level` from `f` that
+`complete` climbs safely. -/
+theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+    (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
+    (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
+      d1.dmem.get? a = m0.dmem.get? a)
+    {st1 : Builder} (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut)
+    {fl : BitVec 64 × Nat} (hB : BuilderAt d1.dmem (reg m0 .rdi) lanes st1 np up ups (some fl))
+    {σ : RtState} {d : MachineData} (hnone : fp = none → Fresh S σ0 σ m0 d fl.1 fl.2)
+    (hsome : ∀ f, fp = some f → fl = f) (hpos : 0 < fl.2)
+    {level f n : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = level)
+    (hrdx : (reg d1 .rdx).toNat = f) (hrcx : (reg d1 .rcx).toNat = n)
+    (hlev : st1.cut ≤ level) (hpow : ∃ k, n = 2 ^ k) (hal : f % n = 0) (hfn : f + n ≤ st1.width level)
+    (hok : Builder.CompleteOk keccakF1600 64 st1 level f n) :
+    CompletePre Sc lanes st1 np up ups (some fl) level f n d1 :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ :=
+    completePreC h hSc hdf hk hrsp hmine hN hc hB hnone hsome hpos hrdi
+  ⟨h1, h2, h3, h4, h5, h6, h7, hrsi, hrdx, hrcx, hlev, hpow, hal, hfn, hok, h8, h9, h10⟩
 
 end
 
