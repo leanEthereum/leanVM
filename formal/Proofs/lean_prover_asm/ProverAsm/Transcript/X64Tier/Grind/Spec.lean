@@ -60,17 +60,28 @@ theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) 
 end
 
 /-- **`grind` meets its contract** on the placed code, given its callees' contracts and the
-window's dispatch (`DispStep`), with `IN_TASK`'s `tls_index` and `@DTPOFF` at their labels. -/
+window's dispatch (`DispStep`), with `IN_TASK`'s `tls_index` and `@DTPOFF` at their labels, for a
+runtime whose live blocks have a byte each (`LivePos`), as `DispatchRt.trans` asks.
+
+`LivePos σ` is a pending user decision, not a fact of the code: decision 2 in
+`docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
+together with decision 5 (the strict end bound `a.toNat + n < 2^64`). Once the user rules, `GrindPre` gives it. -/
 theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
-    (off : Nat) (hC : GrindCallees rt S tb cell off) (hK : ∀ c : Call, Entry c → DispStep k c) :
-    GrindSpec rt S tb cell off (addrOf inTaskTlsIndex) (addrOf inTaskDtpoff) := by
+    (off : Nat) (hC : GrindCallees rt S tb cell off)
+    (hK : ∀ c : Call, Entry c → LivePos c.σ → DispStep k c) :
+    ∀ σ T p wp (sc : Commit.X64.Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
+      -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
+      (hpos : LivePos σ) →
+      SpecOrStop (Kraken.label! grindSym)
+        (GrindPre rt S tb cell (addrOf inTaskTlsIndex) (addrOf inTaskDtpoff) σ T p wp sc sponge proof openings h)
+        (GrindPost rt S tb cell (addrOf inTaskDtpoff) σ T p wp sc sponge proof openings h) := by
   obtain ⟨-, hD, hFN, -, hT, hplt, -, -, hR⟩ := hC
-  intro σ T p wp sc sponge proof openings h _ _ m0 hpre
+  intro σ T p wp sc sponge proof openings h _ _ hpos m0 hpre
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have he := Entry.of_pre hpre
   exact entry_win he hp hD hT hplt rfl rfl
-    (loop_spec he hp hFN (fun n g st hA kN => hK _ he n g st hA kN)
+    (loop_spec he hp hFN (fun n g st hA kN => hK _ he hpos n g st hA kN)
       (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)
 
 #guard_axioms grind_spec
