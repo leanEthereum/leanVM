@@ -46,7 +46,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
-    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J) (n : Nat) :
+    (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
       At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st →
       Eventually (step1 Host.exe) (fun s =>
@@ -82,7 +82,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
       SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
       SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
-      SinkStep rt Sr T pool wp cell sc m0 msg j H (J pin)) :
+      SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
@@ -191,7 +191,7 @@ def KeepOpen (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool 
     (∀ f, 8 * (blk f).length = 2 ^ cx.sh.b * lh.rowBytes) ∧ 0 < lh.rowBytes ∧
     SinkReady rt Sr σ0 T pool wp cell sc m0 msg (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk)
       Jb H (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin) ∧
-    SinkStep rt Sr T pool wp cell sc m0 msg (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk) H
+    SinkStep rt Sr σ0 T pool wp cell sc m0 msg (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk) H
       (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin)
 
 end
