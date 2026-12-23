@@ -528,13 +528,13 @@ holds with `Pre` (`drainPre`). -/
 theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
-      ReadySteps (L := Unit) (fun _ _ ↦ True) (fun _ ↦ [id]) ∧
+      ReadySteps (L := Unit) (fun _ ↦ True) (fun _ ↦ True) (fun _ ↦ ()) (fun _ _ ↦ True) (fun _ ↦ [id]) 1 ∧
       InvSame Eq (fun _ ↦ True) ∧ ReadySame Eq (fun _ _ ↦ True) ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
       Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
         (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    readySteps_true _, invSame_eq _, readySame_eq _,
+    readySteps_true _ _ _ _, invSame_eq _, readySame_eq _,
     fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
     linearizable_one fun _ _ ↦ rfl⟩
 

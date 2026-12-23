@@ -238,8 +238,9 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
 
 /-- **The Merkle sink's calls keep the other blocks, from the site's simulation**: a job as in
 `sinkAbsorbs_sim`, its `Inv` the site's (`MerkleInv`), with `Out` reading the places only at `F`
-(`MerkleOutOk`), `F` none of the bytes `Inv` reads, and its calls keeping memory mapped (`EffKept`), keeps
-`Inv` and every other aligned block not done and fitting, on the memories `SimRep` represents. -/
+(`MerkleOutOk`), `F` none of the bytes `Inv` reads, its calls keeping memory mapped (`EffKept`) and its
+`Pre` of a block kept by any memory that represents (`hpre`), keeps `Inv` and every other aligned block not
+done, fitting and with its `Pre`, on the memories `SimRep` represents. -/
 theorem repSteps_sim
     (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
     (hheld : MerkleHeldOk 0 held Loc) (l0 : Claim → L)
@@ -254,9 +255,11 @@ theorem repSteps_sim
     (hL : ∀ d, j.Inv d → mbLeaves p d = 2 ^ cx.sh.h) {F : BitVec 64 → Prop} (hOut : MerkleOutOk F Out)
     (hFR : ∀ q, F q → ¬ MerkleRead p units N tabs q) {rowsOf : List K → List (List UInt8)}
     (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β)
-    (hkept : EffKept j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk) :
+    (hkept : EffKept j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk)
+    (hpre : ∀ g d d' st done, SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0 d' st done →
+      j.Pre g (blk g) d → j.Pre g (blk g) d') :
     RepSteps j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk := by
-  intro d st done first hI hND hFit hR
+  intro d st done first _ hI _ hND hFit hR
   have hA := sinkAbsorbs_sim hs hheld l0 hF hn heff hdone hfits hL hrows d st done first hI hND hFit hR
   have hk := hkept d st done first hI hND hFit hR
   obtain ⟨ls, hR, hl⟩ := hR
@@ -297,7 +300,8 @@ theorem repSteps_sim
     (hinv _).mpr (merkle_invFrame (W := fun _ q ↦ ¬ MerkleRead p units N tabs q) base units uptr N cut lh tabs
       (fun _ _ h ↦ h) d _ hI0 hk fun q hq ↦
         hread q (Classical.byContradiction fun h ↦ hq ⟨blockClaim 0, h⟩))
-  refine ⟨hI', fun g hdg hg hndg hfg ↦ ?_⟩
+  refine ⟨hI', fun g hdg hg hndg hfg hpg ↦ ?_⟩
+  have hpg' := hpre g _ _ _ _ hA hpg
   obtain ⟨ls', hR', -⟩ := hA
   have hfg' := (hfits _ _ _ _).mp hfg
   have hγ : g / 2 ^ cx.sh.b < n := by
@@ -314,7 +318,7 @@ theorem repSteps_sim
       exact hread _ (.inl ⟨o + i, by omega, by simp only [mbFlagsPtr, mbOnce] at hp ⊢; omega, rfl⟩)
   have hle := hfg'.2.2.1
   rw [hL d hI] at hle
-  refine ⟨fun hD ↦ ?_, (hfits _ _ _ _).mpr ⟨?_, hdg, by rw [hL']; exact hle, fun ho ↦ ?_, ?_⟩⟩
+  refine ⟨fun hD ↦ ?_, (hfits _ _ _ _).mpr ⟨?_, hdg, by rw [hL']; exact hle, fun ho ↦ ?_, ?_⟩, hpg'⟩
   · have := (merkleDone_iff hF hR' hL' hn hγ).mp ((hdone _ _).mp hD)
     simp [hdγ, hne] at this
   · rw [show mbRows p _ = mbRows p d from hword mbRowBytes (by decide) (.inl (by decide))]
