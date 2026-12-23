@@ -196,6 +196,21 @@ theorem cFl_of_pool {t : Nat} {g : Nat → BitVec 64} {st : MachineState} {Out :
   have hW := At2.withWords hA (pool_words (base3 rfl st.data rs3_19 |>.trans h83) h86 hT hpa)
   exact { hW with p := hA.p.1 }
 
+/-- **A block handed out along the fragment is no scratch line** of a pool ready with `lines`: it is on none
+(`FreshB`'s `OffLinesAt`, through the cells' words `TlsScratch` states) and nonempty. -/
+theorem fresh_not_line {tk : List (BitVec 64 × Nat)} {σ : RtState} {b : BitVec 64 × Nat} {d : MachineData}
+    {lines : Nat → BitVec 64 × Nat} (hf : FreshB σs T sc tk σ m0 b d)
+    (hready : PoolReady σ T pool wp cell { sc with lines } d.dmem) : ∀ i < T, b ≠ lineBlock (lines i) := by
+  intro i hi he
+  have hsa := (hready.2.2.2.1 i hi).1
+  have hpos := hf.2.1
+  rw [he] at hf hpos
+  have hin : InRange (lines i).1 (lineBytes * (lines i).2) (lines i).1 := by
+    unfold InRange
+    rw [BitVec.sub_self, BitVec.toNat_zero]
+    exact hpos
+  exact hf.2.2 i hi _ _ hsa.2.1 hsa.2.2.1 _ hin hin
+
 /-- **`TableFillPre` at table `t`'s fill call from what the call has in hand**, the fill's context `fa`: for the
 runtime `σ` of the cut's facts at `cPd t` (`st`) and the scratches' `lines` at the call (`st1`), the walk to the call
 keeping the runtime along the fragment `R₂`, S2's blocks, S4's buffers, the blocks handed out and `TABLES`' buffers,
@@ -271,7 +286,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (P' := fun g d => PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t g d ∧ ProverAsm.Runtime.PoolAt pool wp T d.dmem)
     hA hm hpc (hfs v (kindOf t) hv σ T pool wp sc' fa htb rfl) hfpre rfl (callS4_lim3 hok)
     fun st2 hq => ?_).mono fun _ h => h.imp (fun hF => ⟨_, cFl_of_pool hF⟩) id
-  obtain ⟨σ', hdp, -, hgt2, hgf, -, hw0, hcols⟩ := hq
+  obtain ⟨σ', hdp, -, hgt2, hgf, -, -, hw0, hcols⟩ := hq
   obtain ⟨lines', hrt, hsv, hdf2, hso⟩ := id hdp
   set g'' := gC [] [] [(0, 1448, 226)] ((cPd t).envAt k g st.data) st2.data with hg''
   have he : ∀ j < 226, g'' j = g j := fun j hj =>
@@ -320,11 +335,13 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       DispatchMem Sl σ pool wp T sc' st1.data q := by
     rintro hnb q ⟨b, hb, hin⟩
     have hbl : b ∈ σ'.live := gPowBlocks_live hgt2.2 b hb
-    rcases hrt.2.2.2.2.2.1 b hbl (hgf hnb b hb) q hin with (ho | hn | ⟨i, hi, hl⟩) | ⟨_, hx, -⟩
-    · exact .inr (.inl ho)
-    · exact .inr (.inr (.inl hn))
-    · exact .inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩))))
-    · cases hx
+    rcases hgf hnb b hb with hbn | ⟨i, hi, rfl⟩
+    · rcases hrt.2.2.2.2.2.1 b hbl hbn q hin with (ho | hn | ⟨i, hi, hl⟩) | ⟨_, hx, -⟩
+      · exact .inr (.inl ho)
+      · exact .inr (.inr (.inl hn))
+      · exact .inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩))))
+      · cases hx
+    · exact .inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hin⟩))))
   -- the dispatch's writes
   have hWc : ∀ q, (InRegions fa.regions q ∨ InRange (off (reg st1.data .rsi) 96) 8 q ∨
       (¬ TablesBuilt st1.data.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨
@@ -416,8 +433,10 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     · exact (fixed_tables h hw).not_src (fun _ h => absurd h List.not_mem_nil) (src_fresh hx (inR _ hj))
     · obtain ⟨b, hb, hin⟩ := hw
       have hbl : b ∈ σ'.live := gPowBlocks_live hgt2.2 b hb
-      have hbn : b ∉ σ.live := hgf hnb b hb
-      exact live_apart hrt.1.2.1 (hfr [] x hx).1.1 hbl (fun e => hbn (e ▸ hx.1.1)) (inR _ hj) hin
+      rcases hgf hnb b hb with hbn | ⟨i, hi, rfl⟩
+      · exact live_apart hrt.1.2.1 (hfr [] x hx).1.1 hbl (fun e => hbn (e ▸ hx.1.1)) (inR _ hj) hin
+      · have hsa := (hready.2.2.2.1 i hi).1
+        exact hx.2.2 i hi _ _ hsa.2.1 hsa.2.2.1 _ (inR _ hj) hin
   have hB42 := Bufs4.fill hB41 hW (hfr []) hcol hsame
   refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, ?_, ?_⟩ ?_, h165''⟩
   · unfold Blocks3
@@ -425,15 +444,15 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     refine ⟨hfr [] _ hO, hfr [] _ hI, hfr [] _ hW, fun x hx => ?_⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
-    · exact hng _ hO.1.1 (hng3 _ (by simp))
-    · exact hng _ hI.1.1 (hng3 _ (by simp))
-    · exact hng _ hW.1.1 (hng3 _ (by simp))
+    · exact hng _ hO.1.1 (hng3 _ (by simp)) (fresh_not_line hO hready)
+    · exact hng _ hI.1.1 (hng3 _ (by simp)) (fresh_not_line hI hready)
+    · exact hng _ hW.1.1 (hng3 _ (by simp)) (fresh_not_line hW hready)
   · obtain ⟨hf, hg0, hnl, hnb⟩ := hpr.1
     unfold PadLive
     rw [he 224 (by omega), he 98 (by omega), he 99 (by omega), he 173 (by omega), he 22 (by omega),
       he 26 (by omega)]
     have hf1 := hkb1 (tkB a) _ hf hf.1.1
-    exact ⟨hfr _ _ hf1, hng _ hf.1.1 (by rw [hgp1]; exact hg0), hnl, hnb⟩
+    exact ⟨hfr _ _ hf1, hng _ hf.1.1 (by rw [hgp1]; exact hg0) (fresh_not_line hf1 hready), hnl, hnb⟩
   · unfold B4
     rw [fillsTo_succ]
     exact Bufs4.congr (fun j hj => he j (by omega)) hB42

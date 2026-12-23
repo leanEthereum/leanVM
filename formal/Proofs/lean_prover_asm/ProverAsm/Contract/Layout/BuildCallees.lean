@@ -337,22 +337,6 @@ def SelfAt (d : DataMem) (a : BitVec 64) : TableKind → Prop
   | .arith isXor => BytesAt d a [boolByte isXor]
   | _ => True
 
-/-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
-constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
-def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
-    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
-      (addrOf gPowInitVtableLabel, 40)]
-
-/-- **The fills' read-only data as the image places it**: the fill tables, `KECCAK`'s round constants' tables, the
-round constants and `TABLES`' initializer's vtable do not wrap around and are apart from `TABLES`' 56 bytes. A fact of
-the placed image alone (the prover's placement proves it for the concrete image). -/
-def FillRodataPlaced [Kraken.Labels] : Prop :=
-  ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
-        (addrOf gPowInitVtableLabel, 40)],
-    NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ InRange (addrOf gPowTablesLabel) 56 (r.1 + BitVec.ofNat 64 i)
-
 /-- `Table::fill`'s entry state (RDI the table, RSI the `FillCtx`, RDX and RCX the windows' slice), with `S` bytes of
 stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the pool set up with the workers' scratches
 `sc` (`FillCtx::runs` dispatches), the thread's `tls_index` at `inTaskTlsIndexLabel` and its `IN_TASK` at
@@ -432,7 +416,8 @@ code that dispatches may write, in the windows, in `filled` and, when it was not
 returns); each window of the height holding its column of the model's
 `TableKind.fill`. The writes include `TABLES`' buffers after the call (`gPowBlocks`) when `TABLES` was not built at
 the entry (`TablesBuilt`): a claim that builds `TABLES` writes them in blocks the call allocates and keeps
-(`GPowBuiltFresh`: each was not live at the entry, or was a worker's scratch line there); a call that finds it built writes neither `TABLES` nor its buffers
+(`GPowBuiltFresh`: each was not live at the entry, or was a worker's scratch line there), and after the call `TABLES`'
+buffers are off the workers' scratches (`OffScratchAt`); a call that finds it built writes neither `TABLES` nor its buffers
 (`OnceLock::get_or_init` on a complete `Once` returns the value without a write). -/
 def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (kind : TableKind) (a : FillArgs) (m m' : MachineData) : Prop :=
@@ -444,6 +429,7 @@ def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
       m.dmem m m' ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     GPowBuiltFresh σ T sc.lines m.dmem m'.dmem ∧
+    (∀ b ∈ gPowBlocks m'.dmem, OffScratchAt m'.dmem T sc.tbs sc.off b) ∧
     UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height → KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList
 

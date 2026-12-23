@@ -952,6 +952,20 @@ theorem gptApart_rsB :
     RegionsApart [(0x7000, 56)] ((rspOf sB, proveBuildLoc.frameBytes) :: rsB) :=
   regionsApart_of _ _ (by decide +kernel)
 
+/-- **The fills' read-only data placed as `Table::fill` asks** in the witness: each region at or above `0x80000`
+(`Cell::UNWRITTEN` at `0`), below `2^64`, and `TABLES` at `0x7000`. -/
+theorem fillRodataPlacedB : FillRodataPlaced := by
+  have hb : ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+        (addrOf gPowInitVtableLabel, 40)], ∀ r' ∈ [((0x7000 : BitVec 64), 56)],
+      r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
+        (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat) := by
+    decide +kernel
+  intro r hr
+  refine ⟨(hb r hr _ List.mem_cons_self).1, fun i hi hin ↦ ?_⟩
+  rw [addr_gpt] at hin
+  exact regionsApart_of _ _ hb _ ⟨r, hr, inRange_add hi⟩ ⟨_, List.mem_cons_self, hin⟩
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -978,7 +992,7 @@ theorem build_pre :
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), by decide,
-    by decide⟩
+    by decide, fillRodataPlacedB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]

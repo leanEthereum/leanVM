@@ -1201,7 +1201,7 @@ theorem freesTo_runD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
       List.mem_append_left _ (List.mem_append_right _ hbt)
     rcases hr.2.2.2 b hb with hb0 | hs
     · exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨b, hb0, hq⟩
-        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ hbr), hq⟩
+        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hbr)), hq⟩
     · rcases hs _ hq with ho | hu | ⟨x, hx, hin⟩
       · exact h.rtPre.2.2.1.1 b hbs 0 hpos ho
       · have := (h.rtPre.2.2.1.2.2 b hbs).1 0 hpos
