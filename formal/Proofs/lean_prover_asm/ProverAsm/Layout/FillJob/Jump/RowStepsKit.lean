@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.FillJob.Jump.Spec
+public import ProverAsm.Layout.FillJob.Jump.StepKit
 public import ProverAsm.Layout.FillJob.Jump.Walks
 public import ProverAsm.Layout.FillJob.Block.Next
 public import ProverAsm.Layout.FillJob.Lookups
@@ -13,10 +13,11 @@ The row loop's cuts (`cR`, the cells' `cC`s, the lookups' `cG`, `cZ`, `cT`, `cM`
 the dirty ranges `dirtyAll`; a load cut adds its 8 loaded bytes as region 13 (and 14), new at each edge (`pOf` at
 most 13). This module gives what each of their edges asks beyond its walk and its edge check:
 
-- `reads_same`: a byte the claims read, off `TABLES`, holds the start's at every cut;
-- `leaf_frame`: a leaf writing only in the frame above the return slot keeps the bytes outside the frame and
-  the runtime (`Common`);
-- `fresh_reads`, `fresh_born`: a new 8-byte region of bytes the claims read, or of a `TABLES` buffer's word;
+- `reads_same`, `rd_leaf`: a byte the claims read, off `TABLES`, holds the start's at every cut and after a leaf;
+- `leaf_out`, `buf_leaf`, `common_leaf`: a leaf writing only in the frame keeps the bytes outside it, the buffer
+  below it, the runtime (`Common`);
+- `fresh13`, `new_reads`: a new 8-byte region of bytes the claims read;
+- `enter_cR`: an edge into the loop's head at the row after (its regions 10 to 12 by their keys, `keysOk`);
 - `row_next`: `At2.next` for an edge between two of the loop's cuts, given the new regions, aliases, bounds and
   facts.
 -/
@@ -82,18 +83,9 @@ structure RowCut (c : Cut2) : Prop where
 theorem reads_same (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
     (h22 : g 22 = addrOf gPowTablesLabel) {p : BitVec 64} (hp : Rd J p) :
-    st.data.dmem.get? p = J.m0.dmem.get? p := by
-  refine hA.frame p fun h => ?_
-  rcases h with h | h | h | h
-  · rcases dirty_cases hA hc.r0 hc.r5 hc.dirty h22 hJ.frame_noWrap hJ.t56_noWrap h with hf | hT
-    · exact hp.not_frame hJ hf
-    · exact hp.not_t56 hJ hT
-  · exact h
-  · exact hp.not_out hJ h
-  · have hs := hp.isSome hJ
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at hs
-    cases hs
+    st.data.dmem.get? p = J.m0.dmem.get? p :=
+  have ⟨_, hpre⟩ := hJ.pre
+  reads_same_pre hpre hJ.s8 hA hc.r0 hc.r5 hc.dirty h22 hp.fillReads (hp.not_t56 hJ)
 
 /-- **A byte of a region but the frame and `TABLES`**, not born and data memory at the start: the start's. -/
 theorem reg_same {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -140,9 +132,6 @@ theorem bytes_same (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
     (h22 : g 22 = addrOf gPowTablesLabel) {b : BitVec 64} {bs : List UInt8} (hb : BytesAt J.m0.dmem b bs)
     (hr : ∀ i < bs.length, Rd J (b + BitVec.ofNat 64 i)) : BytesAt st.data.dmem b bs := fun i hi =>
   (reads_same hJ hc hA h22 (hr i hi)).trans (hb i hi)
-
-/-- The frame proper, from RSP: `frameSize` bytes. -/
-abbrev Fr (J : Job) (p : BitVec 64) : Prop := InRange (rspOf J.m0) frameSize p
 
 /-- **A leaf writing only in the frame from RSP below `hi - 8`** (region 0's `[8, hi)`): every other byte as at the
 cut. -/
@@ -207,62 +196,35 @@ theorem buf_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h
   omega
 
+omit [Host] in
+/-- A leaf's writes within `[lo, hi)` of region `r` are within any wider range of it. -/
+theorem writesWithin_widen {S : SState} {r lo hi lo' hi' : Nat} (h : writesWithin S [(r, lo, hi)] = true)
+    (hl : lo' ≤ lo) (hh : hi ≤ hi') : writesWithin S [(r, lo', hi')] = true := by
+  simp only [writesWithin, List.all_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
+    beq_iff_eq, decide_eq_true_eq] at h ⊢
+  exact fun w hw => ⟨⟨(h w hw).1.1, by have := (h w hw).1.2; omega⟩, by have := (h w hw).2; omega⟩
+
 /-- **The runtime and the start's ghosts after a leaf** writing only in the frame proper. -/
 theorem common_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 8, frameSize + 8)] = true)
     (hC : Common J g st.data) {g' : Nat → BitVec 64} (hkg : ∀ x ∈ keepG, g' x = g x) :
-    Common J g' st'.data := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
-  obtain ⟨⟨σ, hrt⟩, hdf, hk⟩ := hC
-  have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hmap : Mapped J.m0.dmem (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  have hms : ∀ p, Fr J p → (J.m0.dmem.get? p).isSome := fun p hp => by
-    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hp
-    exact hmap i hi
-  have hoff : ∀ p, Fr J p → OffRt J.σ0 J.T J.tbs J.off J.lines p := fun p hp =>
-    hpre.2.2.2.2.2.2.2.2.2.1 p (.inr (.inr hp))
-  refine ⟨⟨σ, hrt.frame (hm.kept_ro hA.wf) (leaf_out hJ hc hA hm le_rfl hw) fun p hp =>
-    ⟨hrt.offRt (hoff p hp) (hms p hp),
-    fun hT => hpre.2.2.2.2.2.2.2.2.2.2.1 p (.inr hp) (fillJ_of_reads (fillReads_of_T56 hT)),
-    hrt.not_blocks (hoff p hp) (hms p hp) fun ⟨b, hb, hin⟩ => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2 b hb p hin hp⟩⟩,
-    hm.df.trans hdf, fun x hx => (hkg x hx).trans (hk x hx)⟩
-
-/-! ## The ghosts an edge gives -/
-
-/-- The ghosts an edge keeps: ghost 17 (the frame's base) and the start's (`keepG`). -/
-def keepOk (σ : List (Nat × Sym)) : Bool := svKeep σ (17 :: keepG)
-
-
-omit [Host] in
-theorem gOf_of_sv [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} {e : Sym} (h : sv σ x = e) :
-    gOf σ env x = e.eval env := by
-  unfold gOf
-  rw [h]
-
-omit [Host] in
-theorem gOf_svIs [Kraken.Labels] {σ : List (Nat × Sym)} {l : List (Nat × Sym)} (h : svIs σ l = true) {env : Env}
-    {x : Nat} {e : Sym} (hx : (x, e) ∈ l) : gOf σ env x = e.eval env :=
-  gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h _ hx))
-
-/-- **An edge keeps the start's ghosts.** -/
-theorem gOf_keep {σ : List (Nat × Sym)} (h : keepOk σ = true) {c : Cut2} {kk : Nat}
-    {g : Nat → BitVec 64} {d : MachineData} {x : Nat} (hx : x ∈ 17 :: keepG) :
-    gOf σ (c.envAt kk g d) x = g x :=
-  gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h x hx))
+    Common J g' st'.data :=
+  have ⟨_, hpre⟩ := hJ.pre
+  common_leaf_pre hpre hJ.s8 hA hc.r0 hC hm (writesWithin_widen hw (Nat.zero_le _) le_rfl) hkg
 
 /-! ## New regions -/
 
 omit [Host] in
-/-- **`B`'s new regions** from 13 on: 8 bytes each, read-only, mapped and not wrapping, apart from the frame and
+/-- **`B`'s new regions** from `p` on: read-only, mapped and not wrapping, apart from the frame and
 `TABLES` (`B`'s only regions not read-only), outer memory exactly when born (else maybe unmapped at the start). -/
 theorem fresh_new {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g' : Nat → BitVec 64}
     (hB : RowCut B) (hro : ∀ r < B.rs.length, r ∉ B.ro → r = 0 ∨ r = 5)
-    (hnew : ∀ r, 13 ≤ r → ∀ x n, B.rs[r]? = some (x, n) → n = 8 ∧ r ∈ B.ro ∧ Mapped d.dmem (g' x) 8 ∧
-      NoWrap (g' x) 8 ∧ Apart (g' x) 8 (g' 17) (frameSize + 8) ∧ Apart (g' x) 8 (g' 22) 56 ∧
-      (r ∉ B.born → ∀ i < 8, ¬Out (g' x + BitVec.ofNat 64 i)) ∧
-      (r ∈ B.born → ∀ i < 8, Out (g' x + BitVec.ofNat 64 i) ∨ m0.dmem.get? (g' x + BitVec.ofNat 64 i) = none)) :
-    Fresh2 m0 d Out B g' 13 := by
+    {p : Nat} (hnew : ∀ r, p ≤ r → ∀ x n, B.rs[r]? = some (x, n) → r ∈ B.ro ∧ Mapped d.dmem (g' x) n ∧
+      NoWrap (g' x) n ∧ Apart (g' x) n (g' 17) (frameSize + 8) ∧ Apart (g' x) n (g' 22) 56 ∧
+      (r ∉ B.born → ∀ i < n, ¬Out (g' x + BitVec.ofNat 64 i)) ∧
+      (r ∈ B.born → ∀ i < n, Out (g' x + BitVec.ofNat 64 i) ∨ m0.dmem.get? (g' x + BitVec.ofNat 64 i) = none)) :
+    Fresh2 m0 d Out B g' p := by
   intro r hr b n hb
   rw [Cut.regions_get] at hb
   cases hx : B.rs[r]? with
@@ -270,8 +232,7 @@ theorem fresh_new {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g'
   | some q =>
     rw [hx, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    obtain ⟨hn, hr13, hmap, hnw, ha0, ha5, hout, hborn⟩ := hnew r hr q.1 q.2 hx
-    rw [hn]
+    obtain ⟨hr13, hmap, hnw, ha0, ha5, hout, hborn⟩ := hnew r hr q.1 q.2 hx
     refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, hout, hborn⟩
     have hlt : r2 < B.rs.length := by
       rw [Cut.regions_get] at hb2
@@ -288,13 +249,13 @@ theorem fresh_new {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g'
 
 /-- **A new region of bytes the claims read**: mapped at a later state, apart from the frame and `TABLES`, no
 outer memory. -/
-theorem new_reads (hJ : Start J) {d : MachineData} (hk : Kept J.m0.dmem d.dmem) {b : BitVec 64}
-    (hnw : NoWrap b 8) (hr : ∀ i < 8, Rd J (b + BitVec.ofNat 64 i)) :
-    Mapped d.dmem b 8 ∧ Apart b 8 (Fragment.fragBase J.m0) (frameSize + 8) ∧
-      Apart b 8 (addrOf gPowTablesLabel) 56 ∧ ∀ i < 8, ¬J.Out (b + BitVec.ofNat 64 i) := by
+theorem new_reads (hJ : Start J) {d : MachineData} (hk : Kept J.m0.dmem d.dmem) {b : BitVec 64} {n : Nat}
+    (hn : 0 < n) (hnw : NoWrap b n) (hr : ∀ i < n, Rd J (b + BitVec.ofNat 64 i)) :
+    Mapped d.dmem b n ∧ Apart b n (Fragment.fragBase J.m0) (frameSize + 8) ∧
+      Apart b n (addrOf gPowTablesLabel) 56 ∧ ∀ i < n, ¬J.Out (b + BitVec.ofNat 64 i) := by
   obtain ⟨d0, hpre⟩ := hJ.pre
-  refine ⟨fun i hi => hk _ ((hr i hi).isSome hJ), (frame_apart_reads hpre hJ.s8 (by decide) hnw
-    fun i hi => (hr i hi).fillReads).symm, (t56_apart hpre.2.1 (by decide) hnw fun i hi => hr i hi).symm,
+  refine ⟨fun i hi => hk _ ((hr i hi).isSome hJ), (frame_apart_reads hpre hJ.s8 hn hnw
+    fun i hi => (hr i hi).fillReads).symm, (t56_apart hpre.2.1 hn hnw fun i hi => hr i hi).symm,
     fun i hi => (hr i hi).not_out hJ⟩
 
 /-! ## `Memory::cell`'s address -/
@@ -422,9 +383,9 @@ theorem fresh13 (hJ : Start J) {B : Cut2} (hB : RowCut B) (hro : ∀ r < B.rs.le
   subst hr
   rw [h13, Option.some.injEq, Prod.mk.injEq] at hx
   obtain ⟨rfl, rfl⟩ := hx
-  obtain ⟨hmp, ha0, ha5, hout⟩ := new_reads hJ hk hnw hr
+  obtain ⟨hmp, ha0, ha5, hout⟩ := new_reads hJ hk (by decide) hnw hr
   rw [h17, h22]
-  exact ⟨rfl, hro13, hmp, hnw, ha0, ha5, fun _ => hout, fun h => absurd h hnb⟩
+  exact ⟨hro13, hmp, hnw, ha0, ha5, fun _ => hout, fun h => absurd h hnb⟩
 
 /-- **A page and its cell**: at a page of the memory, its address nonzero, the cell's 8 bytes bytes the claims read,
 not wrapping, holding the cell's word's low limb. -/
@@ -481,23 +442,19 @@ theorem rowIn_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hwb : writesWithin Sy [(0, 8, bufOff + 8)] = true)
     {σ : List (Nat × Sym)} (hkp : keepOk σ = true) (hrg : svKeep σ rowG = true) {j : Nat}
     (h : RowIn J j g st.data) : RowIn J j (gOf σ (c.envAt k g st.data)) st'.data := by
-  have hwf : writesWithin Sy [(0, 8, frameSize + 8)] = true := by
-    simp only [writesWithin, List.all_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
-      beq_iff_eq, decide_eq_true_eq] at hwb ⊢
-    exact fun w hw => ⟨⟨(hwb w hw).1.1, (hwb w hw).1.2⟩, by
-      have := (hwb w hw).2
-      simp only [bufOff, frameSize] at this ⊢
-      omega⟩
+  have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
   have e : ∀ x ∈ rowG, gOf σ (c.envAt k g st.data) x = g x := fun x hx => gOf_svKeep hrg hx
-  obtain ⟨⟨hC, h27, hjl, h220, h225, hbuf, hrow, hOp⟩, h229, hprog⟩ := h
+  obtain ⟨⟨hC, h27, hjl, h220, h225, hbuf, hrow⟩, h229, hprog, h34, hOp⟩ := h
   refine ⟨⟨common_leaf hJ hc hA hm hwf hC fun x hx => gOf_keep hkp (List.mem_cons_of_mem _ hx),
     by rw [e 27 (by decide)]; exact h27, hjl, by rw [e 220 (by decide)]; exact h220,
-    by rw [e 225 (by decide)]; exact h225, buf_leaf hJ hc hA hm hwb hbuf, by rw [e 33 (by decide)]; exact hrow,
-    by rw [e 34 (by decide)]; exact hOp⟩, by rw [e 229 (by decide)]; exact h229, hprog⟩
+    by rw [e 225 (by decide)]; exact h225, buf_leaf hJ hc hA hm hwb hbuf, by rw [e 33 (by decide)]; exact hrow⟩,
+    by rw [e 229 (by decide)]; exact h229, hprog, by rw [e 34 (by decide)]; exact h34,
+    by rw [e 34 (by decide)]; exact hOp⟩
 
 omit [Host] in
 /-- **The measure falls** from a row-loop cut to a later one of the same row. -/
-theorem mu_lt_row {n n' : Nat} (h0 : n ≠ 0) (h53 : n < 53) (h0' : n' ≠ 0) (h53' : n' < 53) {g g' : Nat → BitVec 64}
+theorem mu_lt_row {n n' : Nat} (h0 : n ≠ 0) (h53 : n < 53 ∨ n = 56) (h0' : n' ≠ 0) (h53' : n' < 53 ∨ n' = 56)
+    {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h27 : g' 27 = g 27) (hr : rank n < rank n') (hr40 : rank n' ≤ 40) :
     μ J n' g' d' < μ J n g d := by
   simp only [μ, h0, h53, h0', h53', ↓reduceIte, h27]
@@ -505,13 +462,13 @@ theorem mu_lt_row {n n' : Nat} (h0 : n ≠ 0) (h53 : n < 53) (h0' : n' ≠ 0) (h
 
 /-! ## An edge of the loop -/
 
-/-- **A leaf of a row-loop cut at another**, its regions to 12 inherited: `At2.next` given the new regions, `B`'s
+/-- **A leaf of a row-loop cut at another**, its regions below `p` inherited: `At2.next` given the new regions, `B`'s
 aliases and bounds and facts. -/
 theorem row_next {A B : Cut2} (hcA : RowCut A) (hcB : RowCut B) {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
-    (hok : edgeOk2 σ A B 13 S dirtyAll = true) (hkp : keepOk σ = true)
-    (hfr : Fresh2 J.m0 st'.data J.Out B (gOf σ (A.envAt k g st.data)) 13)
+    {p : Nat} (hok : edgeOk2 σ A B p S dirtyAll = true) (hkp : keepOk σ = true)
+    (hfr : Fresh2 J.m0 st'.data J.Out B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
