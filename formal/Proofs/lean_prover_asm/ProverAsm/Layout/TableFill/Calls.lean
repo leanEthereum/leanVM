@@ -90,6 +90,45 @@ theorem pub_keep {sl : List (Nat × Nat × DVal)} {d : DataMem} (hk : PubKeep K 
   · exact hpm ((poolMem_head he hd p).mp h)
   · exact hs (hstk (hf.out_stack h).1)
 
+/-- **A byte the publication does not write**: off the call's stack, not `IN_TASK`'s and none of the pool's memory. -/
+theorem not_pubSet {p : BitVec 64} (hs : ¬ scratchRet c.m0 c.S p) (hit : ¬ InRange c.it 1 p)
+    (hpm : ¬ PoolMem c.pool c.wp c.T c.m0.dmem p) : ¬ PubSet K (kctx O c w0) d0 p := by
+  have hf : FrameOk K (kctx O c w0) := kframeOk he hO hK w0
+  have hstk : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
+  rintro (h | h | ⟨-, h⟩ | h)
+  · exact hit (h ▸ inRange_self _)
+  · exact hs (hstk (hf.frame_stk h))
+  · exact hpm ((poolMem_head he hd p).mp h)
+  · exact hs (hstk (hf.out_stack h).1)
+
+/-- **What the claims read besides the environment, or a buffer of `TABLES`**: no byte the publication writes. -/
+theorem ro_notPub {p : BitVec 64}
+    (h : c.a.reads p ∨ InRegions fillRodata p ∨ InRange gtA 56 p ∨ InRegions (gPowBlocks c.m0.dmem) p) :
+    ¬ PubSet K (kctx O c w0) d0 p := by
+  obtain ⟨hs, hws, -, -, hpm, -⟩ := ro_facts he h
+  exact not_pubSet he hO hK hd hs (not_it_of_ws hws) hpm
+
+omit he hO hK hd in
+/-- **The memory the runtime could change at `d`** (kept from the head) holds no byte the publication writes. -/
+theorem rtMem_notPub (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {d : DataMem} (hk : Kept d0.dmem d)
+    {q : BitVec 64} (hq : RtMem σc c.T c.sc.lines d q) : ¬ PubSet K (kctx O c w0) d0 q := by
+  have hf := hI.fr
+  have hfix : (kctx O c w0).X.Fixed d0.dmem q → False := fun hx ↦ by
+    rcases hq with h | h | ⟨i, hi, hl⟩
+    · exact (hI.own q (DispPool.shared_of_fixed hx)).1 h
+    · exact not_isNone_of_isSome (hk _ (hI.mapped q (DispPool.shared_of_fixed hx))) h
+    · exact hI.linesApart i hi q hl hx
+  have hst : K.Stk (kctx O c w0) q → False := fun hs ↦ by
+    rcases hq with h | h | ⟨i, hi, hl⟩
+    · exact hI.stkOwn q hs h
+    · exact not_isNone_of_isSome (hk _ (hI.stkMapped q hs)) h
+    · exact hI.stackX q hs (.inl (.inr (.inr ⟨i, hi, hl⟩)))
+  rintro (h | h | h | h)
+  · exact hfix (.inr (.inl (h ▸ inRange_self _)))
+  · exact hst (hf.frame_stk h)
+  · exact hfix (.inl h)
+  · exact hst (hf.out_stack h).1
+
 /-- **What the claims read besides the environment, at the call**: the entry's. -/
 theorem ro_keep {sl : List (Nat × Nat × DVal)} {d : DataMem} (hk : PubKeep K (kctx O c w0) sl d0 d) {p : BitVec 64}
     (h : c.a.reads p ∨ InRegions fillRodata p ∨ InRange gtA 56 p ∨ InRegions (gPowBlocks c.m0.dmem) p) :
