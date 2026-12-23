@@ -18,7 +18,9 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `standard_pre`: `StandardPre` of `standard(1)`;
 - `runLayers_pre`: `RunLayersPre` of the one layer of `standard(1)` on a buffer of two rows;
 - `transform_pre`: `TransformPre` of a lane-major message of one word on a window of two rows, with a sink
-  (`sink`, an effect that changes nothing, which `SinkJob.Steps` and `SinkAdmissible` accept);
+  (`sinkJob`, an effect that changes nothing on a block handed its finished rows, which `SinkJob.Steps` and
+  `SinkAdmissible` accept), its job bytes the live block at `0x61000` (`jobBytes`) that its heap keeps
+  (`jobHeap`); `sinkCall_clauses`: the sink's call clauses with those bytes and that heap;
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
 - `ood_pre`: `OodPre` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an empty proof;
@@ -705,24 +707,18 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
 
 /-! ## `transform`, with a sink -/
 
-/-- A sink that changes nothing and takes every block. -/
-def sinkJob : SinkJob := ⟨fun _ ↦ True, fun _ _ ↦ False, fun _ _ _ _ ↦ True, fun _ _ d ↦ d, Eq⟩
-
 theorem claimEff_id (c : Claim) (d : DataMem) : claimEff (fun _ d ↦ d) c d = d := by
   unfold claimEff
   induction (List.range' c.start (c.stop - c.start)) generalizing d with
   | nil => rfl
   | cons _ _ ih => exact ih d
 
-theorem sinkJob_steps : sinkJob.Steps :=
-  fun _ _ _ h ↦ ⟨h, fun _ h ↦ h, fun _ _ h ↦ h, fun _ _ _ _ h ↦ h⟩
-
 /-- The sink's calls are admissible: race-free, writing nothing. -/
 theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre : DataMem → Prop)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
     (hR : ∀ c d d', Ready c d → Ready c d') (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
     (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
-    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J H Ready Free rs := by
+    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre (fun _ ↦ True) J H Ready Free rs := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ _ ↦ False, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
@@ -830,37 +826,68 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
   simp [TransformArgs.regions, aTr, nttRegions, length_nttEvals_one]
   exact ⟨rfl, rfl⟩
 
-/-- The sink's heap: the live buffer of 8 bytes at `0x61000`. -/
-def heapTr : DataMem → List (BitVec 64 × Nat) := fun _ ↦ [(0x61000, 8)]
+/-- A sink that changes nothing and takes every block of `aTr`'s window, handed the block's finished rows
+(`Pre`). -/
+def sinkJob : SinkJob :=
+  ⟨fun _ ↦ True, fun _ _ ↦ False, fun _ _ _ _ ↦ True, fun _ _ d ↦ d, Eq,
+    fun f xs _ ↦ xs = blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane f⟩
 
-/-- The sink's heap is live, none of the runtime's, apart from the GOT slots, the scratch and the stack. -/
-theorem heapPre_tr : HeapPre 0 σ 1 scr.tbs scr.off scr.lines heapTr sTr := by
-  have hb : ∀ b ∈ heapTr sTr.dmem, b = (0x61000, 8) := fun b hb ↦ by simpa [heapTr] using hb
-  have hr : ∀ p : BitVec 64, InRange 0x61000 8 p → 0x61000 ≤ p.toNat ∧ p.toNat < 0x61008 := fun p hp ↦ by
-    have e : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
-    simp only [InRange, BitVec.toNat_sub, e] at hp; have := p.isLt; omega
-  have ec : (scratchCell (scr.tbs 0) scr.off).toNat = 0x37000 := rfl
-  have es : (rspOf sTr - BitVec.ofNat 64 0).toNat = 0x720008 := rfl
-  refine ⟨fun b h ↦ ?_, fun b h p hp ↦ ?_⟩
-  · obtain rfl := hb b h
-    refine ⟨by simp [σ], fun p hp ↦ ?_⟩
-    obtain ⟨h1, h2⟩ := hr p hp
-    refine ⟨fun h ↦ h, gotApart_at gotAddr_dm (by omega) (by decide) (.inl (by omega)), fun i hi ↦ ?_⟩
-    obtain rfl : i = 0 := by omega
-    have el : (lineBlock (scr.lines 0)).2 = 0 := rfl
-    rintro (hc | hc)
-    · simp only [InRange, BitVec.toNat_sub, ec, scratchCellBytes] at hc; omega
-    · simp only [InRange, el] at hc; omega
-  · obtain rfl := hb b h
-    obtain ⟨h1, h2⟩ := hr p hp
-    simp only [scratchRet, InRange, BitVec.toNat_sub, es]
-    omega
+theorem sinkJob_steps : sinkJob.Steps :=
+  fun _ _ _ _ _ h _ _ _ ↦ ⟨h, fun _ h ↦ h, fun _ _ _ _ ↦ ⟨fun h ↦ h, fun _ h ↦ h, fun h ↦ h⟩⟩
 
-/-- **`transform`'s preconditions hold, with a sink** and a heap of one block. -/
+/-- The sink's job bytes: the live 8-byte block at `0x61000`, which its heap keeps (`jobHeap`). -/
+def jobBytes (p : BitVec 64) : Prop := InRange 0x61000 8 p
+
+/-- The sink's heap: the live block at `0x61000`. -/
+def jobHeap : DataMem → List (BitVec 64 × Nat) := fun _ ↦ [(0x61000, 8)]
+
+/-- A byte of a region apart from the job's block is no job byte. -/
+theorem not_jobBytes {rs : List (BitVec 64 × Nat)} (hap : RegionsApart rs [(0x61000, 8)]) {p : BitVec 64}
+    (hp : InRegions rs p) : ¬ jobBytes p :=
+  fun h ↦ hap p hp ⟨_, List.mem_singleton_self _, h⟩
+
+/-- **The job's bytes are off the runtime's state** (`OffRt`): none of the runtime's, apart from its GOT slots
+and from the worker's scratch. -/
+theorem jobBytes_offRt {p : BitVec 64} (h : jobBytes p) : OffRt σ 1 scr.tbs scr.off scr.lines p := by
+  refine ⟨fun h ↦ h, ?_, fun i hi hs ↦ ?_⟩
+  · have hb : 104 ≤ p.toNat ∧ p.toNat + 1 ≤ 2 ^ 64 := by
+      simp only [jobBytes, InRange, BitVec.toNat_sub] at h
+      have h0 : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
+      have := p.isLt
+      rw [h0] at h
+      omega
+    exact gotApart_at gotAddr_dm hb.2 (by decide) (Or.inl hb.1)
+  · obtain rfl : i = 0 := by omega
+    refine regionsApart_of (scr.regions 1) [(0x61000, 8)] (by decide) p ?_ ⟨_, List.mem_singleton_self _, h⟩
+    rcases hs with hs | hs
+    · exact ⟨_, List.mem_cons_self, hs⟩
+    · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hs⟩
+
+/-- The job's block is off `transform`'s stack and return address. -/
+theorem jobBytes_off_stack {p : BitVec 64} (hs : scratchRet sTr 0 p) : ¬ jobBytes p :=
+  not_jobBytes (regionsApart_of [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] _ (by decide)) ⟨_, List.mem_singleton_self _, hs⟩
+
+/-- **The sink's call clauses hold, with a job byte and a heap block** (`SinkSpec`'s stack, `J`, `H` and rows
+clauses, S1 to S4), at `transform`'s state and the window's two rows of one word. -/
+theorem sinkCall_clauses :
+    (∀ p, scratchRet sTr 0 p → ¬ jobBytes p) ∧ (∀ p, jobBytes p → ¬ σ.own p ∧ GotApart p 1) ∧
+      (∀ b ∈ jobHeap sTr.dmem, b ∈ σ.live) ∧
+      OffStack sTr 0 0x31000 16 ∧ (∀ i < 16, ¬ σ.own (off 0x31000 i)) ∧ GotApart 0x31000 16 ∧
+      ∀ i < 16, ¬ jobBytes (off 0x31000 i) := by
+  have h := regions_of sTr 0 [(0x31000, 16)] (by decide) (by simp) (by decide)
+  obtain ⟨h1, h2, h3⟩ := h.1 _ List.mem_cons_self
+  exact ⟨fun _ ↦ jobBytes_off_stack, fun _ hp ↦ ⟨fun h ↦ h, (jobBytes_offRt hp).2.1⟩,
+    fun b hb ↦ by simp [jobHeap] at hb; subst hb; simp [σ], h1, h2, h3,
+    fun i hi ↦ not_jobBytes (regionsApart_of [(0x31000, 16)] _ (by decide)) ⟨_, List.mem_singleton_self _,
+      by unfold InRange off; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+         exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi⟩⟩
+
+/-- **`transform`'s preconditions hold, with a sink** whose job bytes are a live block that its heap keeps. -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) heapTr sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr := by
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
+    ⟨trivial, fun _ _ _ h ↦ h, fun _ _ ↦ rfl⟩, fun _ ↦ jobBytes_off_stack, sinkCall_clauses.2.2.2.2.2.2,
+    fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
     vtablesAt_transform, nttEv,
     nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),
@@ -876,14 +903,30 @@ theorem transform_pre :
     ⟨⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
       noWrap_of (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide),
-    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
-    fun _ _ _ ↦ rfl, heapPre_tr⟩
+    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun p hp ↦ ?_,
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ _ (fun _ _ _ h i h1 h2 ↦ h i h1 h2) (fun _ ↦ jobBytes_offRt) _ _,
+    fun _ _ _ ↦ rfl,
+    ⟨fun b hb ↦ by simp [jobHeap] at hb; subst hb; exact ⟨by simp [σ], fun _ ↦ jobBytes_offRt⟩,
+      fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   · rw [aTr_regions]; exact regionsApart_of _ _ (by decide)
+  · rcases hp with hp | hp
+    · exact not_jobBytes (regionsApart_of [(TranscriptTier.panicCountAddr, 8)] _ (by decide))
+        ⟨_, List.mem_singleton_self _, hp⟩
+    · rcases hp with hp | hp
+      · exact not_jobBytes (regionsApart_of poolLay _ (by decide)) (poolMem_in hp)
+      · intro hj
+        have e : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
+        have e2 : (0x2000 : BitVec 64).toNat = 0x2000 := rfl
+        have e3 : (0x3000 : BitVec 64).toNat = 0x3000 := rfl
+        have e6 : (0x6000 : BitVec 64).toNat = 0x6000 := rfl
+        simp only [DispatchStatics, addr_topology, addr_pool, InRange, BitVec.toNat_sub, e2, e3, e6] at hp
+        simp only [jobBytes, InRange, BitVec.toNat_sub, e] at hj
+        have := p.isLt
+        omega
 
 /-- **The sink's job clauses at a claim** (`SinkSpec`'s stack, `J` and `H` clauses): the pool's trampoline has
 them from its own contract, the stack off `J` from `ClaimPre`, `J` off the runtime from `OffRt`, the heap
@@ -895,14 +938,6 @@ theorem sinkJob_clauses {S : Nat} {job : Job} {cell : BitVec 64} {Inv : DataMem 
     (hh : HeapPre S σ' T tbs off lines H m) :
     (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ'.own p ∧ GotApart p 1) ∧ ∀ b ∈ H m.dmem, b ∈ σ'.live :=
   ⟨hc.2.2.2.2.2.1, fun p hp ↦ ⟨(ho p (.inl hp)).1, (ho p (.inl hp)).2.1⟩, fun b hb ↦ (hh.1 b hb).1⟩
-
-/-- **The sink's rows clauses hold** for `transform`'s witness: the window's words, as the rows of a call. -/
-theorem sinkRows_clauses :
-    OffStack sTr 0 0x31000 16 ∧ (∀ i < 16, ¬ σ.own (off 0x31000 i)) ∧ GotApart 0x31000 16 ∧
-      ∀ i < 16, ¬ (fun _ ↦ False : BitVec 64 → Prop) (off 0x31000 i) := by
-  have h := regions_of sTr 0 [(0x31000, 16)] (by decide) (by simp) (by decide)
-  obtain ⟨h1, h2, h3⟩ := h.1 _ List.mem_cons_self
-  exact ⟨h1, h2, h3, fun _ _ h ↦ h⟩
 
 /-! ## `rows` -/
 
