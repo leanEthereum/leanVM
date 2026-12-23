@@ -225,6 +225,13 @@ to the claims' footprints `W` that keeps mapped memory mapped. -/
 def InvFrame (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
   ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ ∃ c, W c p) → Inv d'
 
+/-- The job's invariant reads no byte that a claim writes, the blocks claims allocate included
+(`ConfinedB`'s `B`): it survives a change of memory confined to the footprints `W` and to the blocks
+`B d'` of the memory after it, that keeps mapped memory mapped. -/
+def InvFrameB (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) (B : DataMem → BitVec 64 → Prop) :
+    Prop :=
+  ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ (∃ c, W c p) ∨ B d' p) → Inv d'
+
 /-- A claim's readiness survives the other claims' writes: a change of memory confined to the
 footprints `W` of claims on ranges disjoint from it, that keeps mapped memory mapped, keeps it. -/
 def ReadyFrame (Ready : Claim → DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
@@ -515,10 +522,91 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
           ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H)
 
-/-- **The pool's dispatch contract**: both admissible kinds of job, race-free jobs whose concurrent
-claims commute (`DrainSpecRaceFree`) and linearizable jobs (`DrainSpecLinearizable`). -/
+/-- The block `b` is handed out from `σ` to `σ'` and kept: live in `σ'`, not live in `σ` or a
+worker's scratch line there (`lines`), and no worker's scratch line in `lines'`. -/
+def NewBlock (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat)
+    (b : BitVec 64 × Nat) : Prop :=
+  b ∈ σ'.live ∧ (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) ∧ ∀ i < T, b ≠ lineBlock (lines' i)
+
+/-- **The blocks a job's claims allocate and keep**, `K done d`: the blocks that the claims `done`
+have allocated and left in their results, read from memory `d` (`map_collect`'s slots: the blocks
+each slot's value owns). They read only the footprints of `done` and their own blocks, so the
+claims still running (other footprints) do not change them; the order of `done` does not matter. -/
+def KeptReads (W : Claim → BitVec 64 → Prop) (K : List Claim → DataMem → List (BitVec 64 × Nat)) :
+    Prop :=
+  (∀ done d d', (∀ p, ((∃ c ∈ done, W c p) ∨ ∃ b ∈ K done d, InRange b.1 b.2 p) →
+      d.get? p = d'.get? p) → K done d = K done d') ∧
+    ∀ done done', done.Perm done' → K done = K done'
+
+/-- **The trampoline's contract for a job whose claims allocate and keep blocks**: `JobSpec`, and
+on every claim `c`, from any claims `done` already run whose kept blocks `K done` are in place and
+pairwise apart (`HeapPre`), the kept blocks of `c :: done` are in place after it (`JobHeap`),
+pairwise apart, each one of `K done` or handed out by the claim (`NewBlock`). -/
+def AllocJobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (K : List Claim → DataMem → List (BitVec 64 × Nat)) : Prop :=
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines done, SpecOrStop job.entry
+    (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ HeapPre S σ T tbs off lines H m ∧
+      HeapPre S σ T tbs off lines (K done) m ∧
+      (K done m.dmem).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
+      RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+      ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
+    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
+      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
+      JobHeap σ' T tbs off lines' (K (c :: done)) m'.dmem ∧
+      (K (c :: done) m'.dmem).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
+      ∀ b ∈ K (c :: done) m'.dmem, b ∈ K done m.dmem ∨ NewBlock σ σ' T lines lines' b)
+
+/-- **The pool's dispatch contract for race-free jobs whose claims allocate and keep blocks**
+(`map_collect` of a value that owns heap blocks, `step_sums`' `BitFold`s): `DrainSpecRaceFree`'s
+hypotheses, but with the claims' footprints `ConfinedB` (a claim also writes the blocks `B` of its
+result, which lie in the kept blocks `K` and which `Same` renames), the invariant framed by them
+(`InvFrameB`), the trampoline's contract `AllocJobSpec`, and `RaceFree` on the footprints `W` alone:
+two concurrent claims' blocks are apart because the allocator hands out distinct blocks. From the
+kept blocks of no claim in place (`K []`), `drain` returns with `DrainPost`, and the kept blocks of
+the claims run (`K π`) in place, pairwise apart, each one of `K []` or handed out during the dispatch
+(`NewBlock`). -/
+def DrainSpecAllocating [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
+  ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
+    (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
+    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
+    (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
+    (H : DataMem → List (BitVec 64 × Nat)) (K : List Claim → DataMem → List (BitVec 64 × Nat)),
+    UpToBlocks eff Same B P → AllocJobSpec rt S T tbs off job cell Inv J Ready eff Same H K →
+      HeapReads J H → KeptReads W K →
+      ConfinedB eff W R B cell →
+      (∀ c done d p, B (eff c d) p → ∃ b ∈ K (c :: done) (eff c d), InRange b.1 b.2 p) →
+      InvFrameB Inv W B → ReadyFrame Ready W → InvSame Same Inv →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
+      CommuteUpTo Same eff →
+      SpecOrStop (Kraken.label! drainLabel)
+        (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
+          HeapPre (S + drainFrame) σ T tbs off lines H m ∧
+          HeapPre (S + drainFrame) σ T tbs off lines (K []) m ∧
+          (K [] m.dmem).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
+          RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+          (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
+          ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (fun m m' ↦ let p := reg m .rdi
+          (∃ cs π d σ' lines', Tiles T c job.tasks cs ∧ Reorder cs π ∧ Same d (runClaims eff π m.dmem) ∧
+            SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
+              InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+              (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
+            RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
+            JobHeap σ' T tbs off lines' (K π) m'.dmem ∧
+            (K π m'.dmem).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
+            ∀ b ∈ K π m'.dmem, b ∈ K [] m.dmem ∨ NewBlock σ σ' T lines lines' b) ∧
+          Saved m m' ∧ m'.df = false)
+
+/-- **The pool's dispatch contract**: the admissible kinds of job, race-free jobs whose concurrent
+claims commute (`DrainSpecRaceFree`), linearizable jobs (`DrainSpecLinearizable`) and race-free jobs
+whose claims allocate and keep blocks (`DrainSpecAllocating`). -/
 def DrainSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  DrainSpecRaceFree rt S cell off ∧ DrainSpecLinearizable rt S cell off
+  DrainSpecRaceFree rt S cell off ∧ DrainSpecLinearizable rt S cell off ∧
+    DrainSpecAllocating rt S cell off
 
 /-- The offsets of the dispatch lock (a 4-byte futex word and its poison byte), the panic lock,
 and the panic payload (`0` for `None`). -/
