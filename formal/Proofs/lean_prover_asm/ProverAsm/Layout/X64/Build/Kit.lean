@@ -143,6 +143,36 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : ShiftsFit a.layout :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- Each table's placed columns are over its height (`TableVars`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.tableVars
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : TableVars a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `split_stack` carves the stack (`CarveOk`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.carveOk
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CarveOk a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The bytecode counters' window is within `bytecode_count` (`BytecodeWindowFits`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeWindow
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeWindowFits a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each cell's count is below `build`'s `span` (`CountsBelowSpan`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.counts
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CountsBelowSpan a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each bytecode counter is below the run's `counts` (`BytecodeCountsBelow`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeCounts
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeCountsBelow a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The fills' read-only data placed as `Table::fill` asks (`FillRodataPlaced`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.rodataPlaced
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : FillRodataPlaced :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
 /-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
@@ -153,7 +183,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
       ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
         (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
       a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
@@ -202,16 +232,23 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
     obtain ⟨q, hq, hin⟩ := hq
     exact ⟨q, by rw [List.mem_singleton.mp hq]; exact hr', hin⟩)⟩
 
-/-- The execution's, the `Blocks`', the program's header's and `IN_TASK`'s bytes are data memory. -/
+/-- The execution's, the `Blocks`', the program's header's and instructions' and `IN_TASK`'s bytes are data
+memory. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.read_mapped
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) : Mapped m.dmem r.1 r.2 := by
-  obtain ⟨hex, ⟨_, hpv, -⟩, hbl, -⟩ := h.args
+  obtain ⟨hex, ⟨pb, hpv, hops⟩, hbl, -⟩ := h.args
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl
   · exact execAt_mapped hex
   · exact blocksAt_mapped hbl
   · exact vecAt_mapped hpv
+  · obtain ⟨_, -, h8, h16, -⟩ := hpv
+    rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt h8).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt h16).2,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    intro j hj
+    have := (hops (j / 48) (by omega)).1 (j % 48) (Nat.mod_lt _ (by decide))
+    rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at this
   · exact h.2.2.2.2.2.2.2.2.1.1
 
 /-! ## The read-only data at their labels (`labR`) -/

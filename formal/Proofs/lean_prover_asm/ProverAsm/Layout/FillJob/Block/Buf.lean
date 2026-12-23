@@ -47,6 +47,12 @@ def slotOk (ws : List Write) (r o : Nat) (x v : Sym) (k : Nat) : Bool :=
 def storesOk (ws : List Write) (r o : Nat) (x : Sym) (vs : List Sym) : Bool :=
   (List.range vs.length).all fun c => (List.range 32).all fun k => slotOk ws r (o + 256 * c) x (vs.getD c (.lit 0)) k
 
+/-- **A row's stores, column by column**, each column's 32 slots checked apart (one kernel check per column). -/
+theorem storesOk_of_cols {ws : List Write} {r o : Nat} {x : Sym} {vs : List Sym}
+    (h : ∀ c < vs.length, ((List.range 32).all fun k => slotOk ws r (o + 256 * c) x (vs.getD c (.lit 0)) k) = true) :
+    storesOk ws r o x vs = true :=
+  List.all_eq_true.mpr fun c hc => h c (List.mem_range.mp hc)
+
 /-- **A byte of a slot store**: slot `k`'s byte `u`, the stored value when `x = k`, else the word there. -/
 theorem slotStore_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o k : Nat} {x v : Sym}
@@ -89,6 +95,13 @@ theorem toBytes_getElem (x : K) {u : Nat} (hu : u < x.toBytes.length) :
   simp only [e, List.getElem_map, List.getElem_range]
 
 theorem length_toBytes (x : K) : x.toBytes.length = 8 := NativeRustc.length_wordBytes _
+
+/-- **A load of an `F64` word's 8 bytes** is the word. -/
+theorem load_word [Kraken.Labels] {env : Env} {r o : Nat} {x : K}
+    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) x.toBytes) : env.load r o 8 = kWord x :=
+  load8_of_bytes fun u hu => by
+    have hl : u < x.toBytes.length := by rw [length_toBytes]; exact hu
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc, h u hl, toBytes_getElem]
 
 theorem flatMap_toBytes_getElem : ∀ (xs : List K) {k u : Nat} (hk : k < xs.length) (_hu : u < 8)
     (h : 8 * k + u < (xs.flatMap K.toBytes).length),

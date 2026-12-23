@@ -232,7 +232,8 @@ theorem tables_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       exact ⟨b, hin, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb,
         h.rtPre.2.2.1.1 b (gPowBlocks_live h.gpow.2 b hb) j hj,
         fun hin => hap ⟨_, List.mem_cons_self, hin⟩, fun hin => hap ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+            List.mem_cons_self))))), hin⟩⟩
   refine ⟨hno, Fragment.not_scratchRet_of_offStack hstk hoff hr, fun hfr => ?_, hit⟩
   rw [h.frame.inFrag_iff] at hfr
   have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by

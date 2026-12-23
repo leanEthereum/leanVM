@@ -26,8 +26,8 @@ The regions, the same in every fill:
   `GLOBAL_PANIC_COUNT`'s 8, the GOT slots of `syscall` and `memcpy`;
 - from the head (`c1`) on: `8`, the trace's row count of the table (ghost `23`, the trace's address at `24` in the
   context plus the rows' length's offset); `9`, the padding row (ghost `24`, the context's word `0` of its `Vec`'s
-  pointer at `8`), 8 bytes a column; `10`, `filled` (ghost `25`, the context plus `96`); `11`, `IN_TASK`'s byte
-  (ghost `26`, the thread's block of thread-local storage plus `IN_TASK`'s `@DTPOFF`).
+  pointer at `8`), 8 bytes a column; `10`, `filled` (ghost `25`, the context plus `96`);
+- after the dispatch (`cBack`), only the frame.
 -/
 
 namespace ProverAsm.Layout.TableFill
@@ -57,14 +57,19 @@ def labWords : List Write :=
   [⟨3, 16, 4, .lit 0⟩, ⟨4, 8, 4, .lit 0⟩, ⟨5, 0, 8, .lit 0⟩, ⟨6, 0, 8, .label "syscall"⟩,
     ⟨7, 0, 8, .label "memcpy"⟩]
 
-/-- **The entry**: the frame, the context's 96 bytes (RSI), the windows' slices (RDX). -/
-def c0 : Cut2 :=
-  Cut2.entry O.fsz [(4, 96), (3, 16 * O.nCols)] labs labWords 0 [1, 2, 3, 4, 5, 6, 7]
+/-- The frame words at the offsets `os` (from the frame's bottom) as the memory holds them: a word the entry does not
+know but a later cut names by a ghost (a slot the code writes on some paths only). -/
+def selfWords (os : List Nat) : List Write := os.map fun o => ⟨0, o, 8, .load 0 o 8⟩
+
+/-- **The entry**: the frame, the context's 96 bytes (RSI), the windows' slices (RDX); the frame's words at `os` as
+they are (`selfWords`). -/
+def c0 (os : List Nat) : Cut2 :=
+  Cut2.entry O.fsz [(4, 96), (3, 16 * O.nCols)] labs (labWords ++ selfWords os) 0 [1, 2, 3, 4, 5, 6, 7]
 
 /-- The regions from the head on. -/
 def rsH : List (Nat × Nat) :=
   [(17, O.fsz + 8), (4, 96), (3, 16 * O.nCols), (18, 20), (19, 12), (20, 8), (21, 8), (22, 8), (23, 8),
-    (24, 8 * O.nCols), (25, 8), (26, 1)]
+    (24, 8 * O.nCols), (25, 8)]
 
 /-- The read-only regions from the head on: all but the frame, `filled` and `IN_TASK`. -/
 def roH : List Nat := [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -86,16 +91,26 @@ def savedWords : List Write :=
     ⟨0, O.fsz - 24, 8, .var 14⟩, ⟨0, O.fsz - 16, 8, .var 15⟩, ⟨0, O.fsz - 8, 8, .var 7⟩]
 
 /-- **The head**, after the prologue (directive `i`): RSP 8 into the frame, RSI the context, RDX the windows' slices,
-RCX the column count. -/
-def c1 (i : Nat) : Cut2 where
+RCX the column count, the callee-saved registers as at the entry; the frame's words `fw` (`selfWords`' ghosts). -/
+def c1 (i : Nat) (fw : List Write) : Cut2 where
   i := i
   rs := rsH O
-  regs := [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0), (.rdx, .ptr 2 0), (.rcx, .var 2), (.rdi, .var 5)]
-  words := savedWords O ++ labWords
+  regs := [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0), (.rdx, .ptr 2 0), (.rcx, .var 2), (.rdi, .var 5)] ++ savedRegs
+  words := savedWords O ++ labWords ++ fw
   aliases := aliasH O
   dirty := [(0, 0, O.fsz)]
   labels := labsR
   ro := roH
+
+/-- **After the dispatch** (directive `i`, the kit's `DispSite.done`, after `IN_TASK`'s clear): RSP 8 into the
+frame; the saved registers' words and the return address. The dispatch's end (`DispKit.AtDoneK`) enters the fill
+again here, so the cut holds only what the return reads. -/
+def cBack (i : Nat) : Cut2 where
+  i := i
+  rs := [(17, O.fsz + 8)]
+  regs := [(.rsp, .ptr 0 8)]
+  words := savedWords O
+  dirty := [(0, 0, O.fsz)]
 
 /-- The edge from the entry to the head: the new regions' bases. -/
 def σ1 : List (Nat × Sym) :=
