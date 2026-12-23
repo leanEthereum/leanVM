@@ -145,6 +145,18 @@ def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
 def AtRow (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh B g ∧ Com B d ∧ ∃ j, RowF B j g d ∧ RowAt B j (g 23) d
 
+/-- **The row's `Op`** at `a`: the program's `Op` at the row's `pc` (below the program's length), its 48 bytes
+bytes the claims read. -/
+def OpRowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
+  ∃ h : (B.row j).pc < B.ctx.prog.size, OpAt d.dmem a B.ctx.prog[(B.row j).pc] ∧
+    ∀ i < 48, B.a.reads (a + BitVec.ofNat 64 i)
+
+/-- **The facts at the `Op`'s tag check** (`opC`): the row (region 6, ghost 23, R12 ghost 37), its `pc` (38), the
+`Op` (region 7, ghost 25; RAX ghost 54). -/
+def AtOp (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Gh B g ∧ Com B d ∧ ∃ j, RowF B j g d ∧ RowAt B j (g 23) d ∧ g 37 = g 23 ∧
+    g 38 = BitVec.ofNat 64 (B.row j).pc ∧ g 54 = g 25 ∧ OpRowAt B j (g 25) d
+
 /-- **The end or a stop**: at the piece's end (`tl`) with `FillBlockPost`, or at a stop entry. -/
 def Done [Host] (k : Nat) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + FillPieces.setTl) ∧

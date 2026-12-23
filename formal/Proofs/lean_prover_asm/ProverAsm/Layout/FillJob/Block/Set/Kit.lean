@@ -390,6 +390,39 @@ theorem srow_leaf (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
   have := hag 0 (by omega) i hi
   rwa [← hz] at this
 
+/-- **The context at a leaf** from a cut, its writes in the frame region. -/
+theorem ctx_leaf (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
+    (hf : frameOk buf Sy = true) : FillCtxAt d.dmem B.y.ctx .set B.a :=
+  hpre.2.1.2.2.1 _ fun _ hp => leaf_reads hpre hS8 hc hA hm hf hp
+
+/-- **A read byte from a cut to a leaf**, its writes in the frame region: unchanged. -/
+theorem reads_move (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
+    (hf : frameOk buf Sy = true) {p : BitVec 64} (hp : B.a.reads p) : d.dmem.get? p = st.data.dmem.get? p :=
+  (leaf_reads hpre hS8 hc hA hm hf hp).trans
+    (reads_same hpre hS8 hc hA (fillReads_of_reads hp) (hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 p (.inr hp))).symm
+
+omit [Host] in
+/-- **A row in memories that agree on its 16 bytes.** -/
+theorem srowAt_agree {d d' : DataMem} {a : BitVec 64} {r : ProverAsm.Model.Witness.Tables.Srow}
+    (h : SrowAt d a r) (hag : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    SrowAt d' a r := by
+  obtain ⟨h0, h4, h8, h12⟩ := h
+  have hag' : ∀ o, o ≤ 12 → ∀ i < 4, d'.get? (off a o + BitVec.ofNat 64 i) = d.get? (off a o + BitVec.ofNat 64 i) :=
+    fun o ho i hi => by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact hag _ (by omega)
+  exact ⟨wordAt_agree h0 fun i hi => hag i (by omega), wordAt_agree h4 (hag' 4 (by omega)),
+    wordAt_agree h8 (hag' 8 (by omega)), wordAt_agree h12 (hag' 12 (by omega))⟩
+
+/-- **The row from a cut to a leaf**, its writes in the frame region. -/
+theorem rowAt_move (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
+    (hf : frameOk buf Sy = true) {j : Nat} {a : BitVec 64} (h : RowAt B j a st.data) : RowAt B j a d :=
+  ⟨srowAt_agree h.1 fun i hi => reads_move hpre hS8 hc hA hm hf (h.2.2 i hi), h.2.1, h.2.2⟩
+
 /-- **The context at a cut past the start** with no heap part. -/
 theorem ctx_at (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st) :
