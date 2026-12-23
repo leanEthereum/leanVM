@@ -236,7 +236,8 @@ thread panicked (`PanicFree`); the constants, the counter and the round constant
 entry, which `drain` needs); the thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at
 `tb + dtpoff` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`), which the code reaches through
 `__tls_get_addr` after its allocations. The regions, the `tls_index`, `IN_TASK`'s byte and the round constants with them,
-are apart, off the stack, none of the runtime's; the workers' scratches are apart from them and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
+are apart, off the stack, none of the runtime's; the workers' scratches are apart from them and from the constants,
+and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
 writes, the arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL`
 that a dispatch reads do not wrap around).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
@@ -253,8 +254,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++
       ProverAsm.Statement.tlsIndexRegions [tlsIndex]) ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
+    Regions σ m S rs ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
+    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (sc.tbs 0 + dtpoff) 1 0
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
