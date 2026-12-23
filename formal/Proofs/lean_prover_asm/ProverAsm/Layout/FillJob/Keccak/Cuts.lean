@@ -41,7 +41,12 @@ def jt : List (Nat × Nat) := [(83,2481),(101,2476),(191,2671),(195,2699),(199,2
 def tLabel : Label := ProverAsm.Statement.Build.X64.gPowTablesLabel
 
 /-- The label regions: `TABLES`, the GOT's `memset` and `memcpy` words. -/
-def labs : List (Label × Nat) := [(tLabel, 4), (gotLabel "memset", 5), (gotLabel "memcpy", 6)]
+def labs : List (Label × Nat) :=
+  [(tLabel, 4), (gotLabel "memset", 5), (gotLabel "memcpy", 6),
+    (ProverAsm.Statement.Build.X64.inputWindowsLabel, 7), (ProverAsm.Statement.Build.X64.outputWindowsLabel, 8),
+    (".LCPI420_2", 9), (".LCPI420_3", 10), (".LCPI420_4", 11), (".LCPI420_5", 12), (".LCPI420_6", 13),
+    (".LCPI420_7", 14), (".LCPI420_8", 15), (".LCPI420_9", 16), (".LCPI420_10", 17), (".LCPI420_11", 18),
+    (".LCPI420_12", 19), (".LCPI420_14", 20)]
 
 /-- The frame and `TABLES`, the ranges a cut's walks may write. -/
 def dirtyAll : List (Nat × Nat × Nat) := [(0, 0, 51496), (4, 0, 56)]
@@ -56,13 +61,21 @@ def alignAll : List (Sym × Nat) :=
     ((List.range 51).map fun k => alignFactAt 0 (1760 + 16 * k + 8) 16)
 
 /-- The regions of every cut. -/
-def baseRs : List (Nat × Nat) := [(17, 51496), (18, 16), (19, 96), (20, 8), (21, 56), (22, 8), (23, 8)]
+def baseRs : List (Nat × Nat) :=
+  [(17, 51496), (18, 16), (19, 96), (20, 8), (21, 56), (22, 8), (23, 8), (30, 1944), (31, 2592), (200, 16), (201, 16),
+    (202, 16), (203, 16), (204, 32), (205, 32), (206, 32), (207, 32), (208, 32), (209, 32), (210, 32), (211, 32)]
+
+/-- The read-only regions of every cut: all but the frame. -/
+def roBase : List Nat := (List.range 20).map (1 + ·)
 
 /-- The frame's live slots (`FillJobKeccak.keep`): the task's words, the closure, `clmul`'s mask. -/
 def keepWs : List Write := [⟨0, 32, 8, .var 1003⟩, ⟨0, 320, 8, .var 1039⟩, ⟨0, 336, 8, .var 1041⟩, ⟨0, 648, 8, .var 1080⟩, ⟨0, 656, 8, .var 1081⟩, ⟨0, 664, 8, .var 1082⟩, ⟨0, 672, 8, .var 1083⟩, ⟨0, 952, 8, .ptr 1 0⟩, ⟨0, 960, 8, .var 1119⟩, ⟨0, 968, 8, .var 1120⟩, ⟨0, 976, 8, .var 1121⟩, ⟨0, 984, 8, .var 1122⟩, ⟨0, 2920, 8, .lit 0x8888888888888888⟩, ⟨0, 2928, 8, .lit 0x8888888888888888⟩, ⟨0, 2936, 8, .lit 0x8888888888888888⟩, ⟨0, 2944, 8, .lit 0x8888888888888888⟩]
 
 /-- The closure's words and `ctx`'s. -/
 def ctxWs : List Write := [⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨2, 72, 8, .var 40⟩, ⟨2, 80, 8, .var 41⟩, ⟨2, 24, 8, .var 42⟩, ⟨2, 40, 8, .var 43⟩, ⟨2, 48, 8, .var 44⟩, ⟨2, 56, 8, .var 45⟩, ⟨2, 64, 8, .var 46⟩, ⟨3, 0, 8, .var 47⟩]
+
+/-- The frame words the gather reads that the piece does not write before it: the start's. -/
+def startWs : List Write := [⟨0, 1136, 8, .var 1141⟩, ⟨0, 1144, 8, .var 1142⟩, ⟨0, 1152, 8, .var 1143⟩, ⟨0, 1168, 8, .var 1145⟩, ⟨0, 1176, 8, .var 1146⟩, ⟨0, 1184, 8, .var 1147⟩, ⟨0, 1200, 8, .var 1149⟩, ⟨0, 1208, 8, .var 1150⟩, ⟨0, 1216, 8, .var 1151⟩, ⟨0, 1232, 8, .var 1153⟩, ⟨0, 1240, 8, .var 1154⟩, ⟨0, 1248, 8, .var 1155⟩]
 
 /-- The frame words the gather reads: the lanes' addresses' offsets it computes before its loop. -/
 def gatherWs : List Write := [⟨0, 24, 8, .var 1002⟩, ⟨0, 40, 8, .var 1004⟩, ⟨0, 48, 8, .var 1005⟩, ⟨0, 56, 8, .var 1006⟩, ⟨0, 64, 8, .var 1007⟩, ⟨0, 328, 8, .var 1040⟩, ⟨0, 344, 8, .var 1042⟩, ⟨0, 352, 8, .var 1043⟩, ⟨0, 632, 8, .var 1078⟩, ⟨0, 640, 8, .var 1079⟩, ⟨0, 680, 8, .var 1084⟩, ⟨0, 712, 8, .var 1088⟩, ⟨0, 744, 8, .var 1092⟩, ⟨0, 776, 8, .var 1096⟩, ⟨0, 840, 8, .var 1104⟩, ⟨0, 872, 8, .var 1108⟩, ⟨0, 928, 8, .var 1115⟩, ⟨0, 936, 8, .var 1116⟩, ⟨0, 944, 8, .var 1117⟩, ⟨0, 992, 8, .var 1123⟩, ⟨0, 1000, 8, .var 1124⟩, ⟨0, 1008, 8, .var 1125⟩, ⟨0, 1016, 8, .var 1126⟩, ⟨0, 1024, 8, .var 1127⟩, ⟨0, 1032, 8, .var 1128⟩, ⟨0, 1040, 8, .var 1129⟩, ⟨0, 1048, 8, .var 1130⟩, ⟨0, 1056, 8, .var 1131⟩, ⟨0, 1064, 8, .var 1132⟩, ⟨0, 1072, 8, .var 1133⟩, ⟨0, 1080, 8, .var 1134⟩, ⟨0, 1088, 8, .var 1135⟩, ⟨0, 1096, 8, .var 1136⟩, ⟨0, 1104, 8, .var 1137⟩, ⟨0, 1112, 8, .var 1138⟩, ⟨0, 1120, 8, .var 1139⟩, ⟨0, 1128, 8, .var 1140⟩, ⟨0, 1136, 8, .var 1141⟩, ⟨0, 1144, 8, .var 1142⟩, ⟨0, 1152, 8, .var 1143⟩, ⟨0, 1160, 8, .var 1144⟩, ⟨0, 1168, 8, .var 1145⟩, ⟨0, 1176, 8, .var 1146⟩, ⟨0, 1184, 8, .var 1147⟩, ⟨0, 1192, 8, .var 1148⟩, ⟨0, 1200, 8, .var 1149⟩, ⟨0, 1208, 8, .var 1150⟩, ⟨0, 1216, 8, .var 1151⟩, ⟨0, 1224, 8, .var 1152⟩, ⟨0, 1232, 8, .var 1153⟩, ⟨0, 1240, 8, .var 1154⟩, ⟨0, 1248, 8, .var 1155⟩, ⟨0, 1256, 8, .var 1156⟩]
@@ -82,19 +95,19 @@ def frameCut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 
   regs := regs
   words := words
   bounds := alignAll
-  ro := [1, 2, 3, 4, 5, 6]
+  ro := roBase
   dirty := dirtyAll
   labels := labs
 
 /-- The piece's start (`FillPieces.keccakHd`): the guard `32 t < nRows`. -/
 def c0 : Cut2 :=
   { frameCut 82 [(.rsp, .ptr 0 8), (.rbx, .var 103), (.rbp, .var 105), (.r12, .var 112), (.r13, .var 113),
-      (.r14, .var 114), (.r15, .var 115), (.rcx, .var 101), (.rdx, .var 101)] (keepWs ++ ctxWs) with dirty := [] }
+      (.r14, .var 114), (.r15, .var 115), (.rcx, .var 101), (.rdx, .var 101)] (keepWs ++ startWs ++ ctxWs) with dirty := [] }
 
 /-- After the `memset` of the block's input lanes (`3592(%rsp)`, `32 · 200` bytes). -/
 def cM0 : Cut2 :=
   frameCut 99 [(.rsp, .ptr 0 8), (.rbx, .ptr 3 0), (.rbp, .var 105), (.r12, .var 112), (.r13, .var 113),
-    (.r14, .ptr 0 3600), (.r15, .ptr 2 0)] (keepWs ++ [⟨0, 56, 8, .var 1006⟩, ⟨0, 64, 8, .var 1007⟩, ⟨0, 328, 8, .var 1040⟩, ⟨0, 352, 8, .var 1043⟩, ⟨0, 944, 8, .var 1117⟩] ++ ctxWs)
+    (.r14, .ptr 0 3600), (.r15, .ptr 2 0)] (keepWs ++ [⟨0, 56, 8, .var 1006⟩, ⟨0, 64, 8, .var 1007⟩, ⟨0, 328, 8, .var 1040⟩, ⟨0, 352, 8, .var 1043⟩, ⟨0, 944, 8, .var 1117⟩] ++ startWs ++ ctxWs)
 
 /-- The gather loop's head (`.LClosure0Closure2_8`) at row `j`, R9 its 200 bytes of lanes. -/
 def cG (j : Nat) : Cut2 :=
@@ -113,12 +126,12 @@ where
     | 0 => mkBin .add .W64 (.var 1042) (ea (.var 1124) (.lit j) 8 0)
     | l + 1 => mkBin .add .W64 (.var 115) (laneSum j l)
 
-/-- Row `j`'s 25 loads, after their bounds checks: lane `l` of row `32 t + j`, region `7 + l` (`laneKey`). -/
+/-- Row `j`'s 25 loads, after their bounds checks: lane `l` of row `32 t + j`, region `21 + l` (`laneKey`). -/
 def cL (j : Nat) : Cut2 :=
   { frameCut 288 (regsOv [(.r13, .lit j), (.r9, .ptr 0 (3600 + 200 * j))]) (keepWs ++ gatherWs ++ ctxWs) with
     rs := baseRs ++ (List.range 25).map fun l => (60 + l, 8)
-    aliases := (List.range 25).map fun l => (laneKey j l, 7 + l, 0)
-    ro := [1, 2, 3, 4, 5, 6] ++ (List.range 25).map (7 + ·) }
+    aliases := (List.range 25).map fun l => (laneKey j l, 21 + l, 0)
+    ro := roBase ++ (List.range 25).map (21 + ·) }
 
 /-- After the `memcpy` of the inputs to the outputs (`9992(%rsp)`). -/
 def cC1 : Cut2 := frameCut 405 (regsOv []) (keepWs ++ postWs ++ ctxWs)
@@ -144,12 +157,17 @@ def cA (g : Nat) : Cut2 :=
 /-- After the groups (`.LClosure0Closure2_43`): the remaining `len mod 4` states. -/
 def cR : Cut2 := frameCut 1003 (regsOv []) (keepWs ++ postWs ++ ctxWs)
 
-/-- The `keccak_f` loop's head (`.LClosure0Closure2_45`) at state `k`, RDI its 200 bytes at `9992 + 200 k`. -/
-def cK (k : Nat) : Cut2 := frameCut 1022 (regsOv [(.rdi, .ptr 0 (10000 + 200 * k))]) (keepWs ++ postWs ++ ctxWs)
+/-- The `keccak_f` loop's head (`.LClosure0Closure2_45`): RDI the next state's 200 bytes (ghost 105), RBX `200` times
+the states left. -/
+def cK : Cut2 := frameCut 1022 (regsOv []) (keepWs ++ postWs ++ ctxWs)
 
-/-- After `keccak_f`'s return on state `k`. -/
-def cKr (k : Nat) : Cut2 :=
-  frameCut 1026 (regsOv [(.r14, .ptr 0 (10000 + 200 * (k + 1)))]) (keepWs ++ postWs ++ ctxWs)
+/-- After `keccak_f`'s return: R14 the next state's address. -/
+def cKr : Cut2 := frameCut 1026 (regsOv []) (keepWs ++ postWs ++ ctxWs)
+
+/-- **The piece's end** (`FillPieces.keccakTl`, `.LClosure0Closure2_229`): RBX, RBP, R12, R13 and R14 the start's. -/
+def cE : Cut2 :=
+  frameCut 2481 [(.rsp, .ptr 0 8), (.rbx, .var 103), (.rbp, .var 105), (.r12, .var 112), (.r13, .var 113),
+    (.r14, .var 114)] (keepWs ++ ctxWs)
 
 /-- The cuts' directives, the rows' (`Keccak.RowCuts`) and `FillPieces.keccakTl` among them. -/
 def cuts : List Nat := [82, 99, 189, 288, 405, 412, 418, 502, 941, 1003, 1022, 1026, 1034, 1175, 1196, 1200, 1221, 1234, 1241, 1248, 1256, 1264, 1272, 1280, 1288, 1296, 1304, 1312, 1332, 1336, 1356, 1381, 1385, 1405, 1430, 1434, 1455, 1481, 1485, 1506, 1532, 1536, 1557, 1583, 1587, 1608, 1634, 1638, 1659, 1685, 1689, 1710, 1736, 1740, 1761, 1787, 1791, 1812, 1838, 1842, 1862, 1864, 1882, 1961, 2011, 2026, 2052, 2067, 2241, 2266, 2290, 2294, 2314, 2323, 2405, 2426, 2430, 2434, 2438, 2442, 2446, 2450, 2454, 2458, 2462, 2466, 2470, 2474, 2481]
