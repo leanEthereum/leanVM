@@ -97,6 +97,17 @@ theorem okCpLn0 : edgeOk2 [(144, ldp 232)] cp ln0 26 wkCp.S4 lims = true := by h
 /-- `duplex` from `cp`, back at `dx0`. -/
 theorem callCp : callOk2 [] [] [] cp dx0 26 wkCp.S5 lims duplexLim [] = true := by heavy_decide
 
+/-- From `cp` to `ln0` and to the call of `duplex`, and from `dx0` to `ln0`, the leaves write only
+the stack. -/
+theorem stkCp : writesWithin wkCp.S4 stk = true ∧ writesWithin wkCp.S5 stk = true ∧
+    writesWithin wkDx0.S0 stk = true := by
+  heavy_decide
+
+/-- The call of `duplex` from `cp`: RSP 8 below the local area, RDI `672(%rsp)`, RSI `ps`. -/
+theorem cpRegs : wkCp.S5.reg .rsp = some (.ptr 8 (-8)) ∧ wkCp.S5.reg .rdi = some (.ptr 8 672) ∧
+    wkCp.S5.reg .rsi = some (.var 3) := by
+  heavy_decide
+
 theorem okDx0Ln0 : edgeOk2 [(144, ldp 232)] dx0 ln0 26 wkDx0.S0 lims = true := by heavy_decide
 
 theorem okLn0Push0 : edgeOk2 (pushσ 146) ln0 push0 26 wkLn0.S2 lims = true := by heavy_decide
