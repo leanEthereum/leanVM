@@ -214,6 +214,159 @@ theorem c348_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
       · rw [e105, e107, hkp 43 (by simp [sG]), hkp 103 (by simp), h103, BitVec.toNat_ofNat]; omega
       · rw [e106, e107, hkp 17 (by simp [sG]), hkp 103 (by simp), h103, BitVec.toNat_ofNat]; omega
 
+/-- **The loop's walk** writes only the destination's 64 bytes (region 12): the stage's (region 13). -/
+theorem c360_mem {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH c360 P g st) (hm : Match (c360.envAt k g st.data) wC360.S0 st'.data) :
+    (∀ a, ¬((g 105).toNat ≤ a.toNat ∧ a.toNat < (g 105).toNat + 64) → st'.data.dmem.get? a = st.data.dmem.get? a) ∧
+    ∀ q < 64, st'.data.dmem.get? (g 105 + BitVec.ofNat 64 q) = st.data.dmem.get? (g 106 + BitVec.ofNat 64 q) := by
+  have h12 : (c360.envAt k g st.data).regions[12]? = some (g 105, 64) := region_rs (rs := c360.rs) rfl (by decide)
+  have h13 : (c360.envAt k g st.data).regions[13]? = some (g 106, 64) := region_rs (rs := c360.rs) rfl (by decide)
+  refine ⟨fun a ha => hm.get?_mem0_ro hA.wf fun ⟨w, hw, b, sz, hb, h1, h2⟩ => ha ?_, fun q hq => ?_⟩
+  · have hw' := List.all_eq_true.mp wC360_r12 w hw
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw'
+    rw [hw'.1, h12, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, -⟩ := hb
+    omega
+  · rw [hm.mem 12 (g 105) 64 h12 q hq]
+    have hw := List.all_eq_true.mp wC360_cp q (List.mem_range.mpr hq)
+    rw [beq_iff_eq] at hw
+    unfold memByte
+    rw [hw]
+    show some (Sym.byteOf ((c360.envAt k g st.data).load 13 (8 * (q / 8)) 8) (q % 8)) = _
+    rw [byteOf_load (by omega) le_rfl, Env.base_eq h13, show 8 * (q / 8) + q % 8 = q by omega]
+    have hmp := hA.wf.mapped 13 (g 106) 64 h13 q hq
+    revert hmp
+    show ((st.data.dmem.get? (g 106 + BitVec.ofNat 64 q)).isSome = true →
+      some ((st.data.dmem.get? (g 106 + BitVec.ofNat 64 q)).getD 0) = st.data.dmem.get? (g 106 + BitVec.ofNat 64 q))
+    cases st.data.dmem.get? (g 106 + BitVec.ofNat 64 q) <;> simp
+
+/-- **The loop's 64 bytes copied**: the stage's at the offset to the output's. -/
+theorem QK.add64 (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {k0 c : Nat} {g : Nat → BitVec 64}
+    {d d' : MachineData} (h : QK n identity values r base m0 k0 g d c) (hf : Fixed m0 440 g)
+    (h105 : (g 105).toNat = (g 43).toNat + c) (h106 : (g 106).toNat = (g 17).toNat + 96 + c)
+    (hc : c + 64 ≤ 24 * (g 44).toNat)
+    (hk : ∀ a, ¬((g 105).toNat ≤ a.toNat ∧ a.toNat < (g 105).toNat + 64) → d'.dmem.get? a = d.dmem.get? a)
+    (hcp : ∀ q < 64, d'.dmem.get? (g 105 + BitVec.ofNat 64 q) = d.dmem.get? (g 106 + BitVec.ofNat 64 q)) :
+    QK n identity values r base m0 k0 g d' (c + 64) := by
+  have := stack_facts hI
+  have e17 : (g 17).toNat = (rspOf m0).toNat - 440 := by rw [hf.base_eq, rsp_sub hI (by omega)]
+  obtain ⟨e43, hle⟩ := h.qc.sl.a_toNat hI
+  have hn := hI.outOff.1
+  have ho := out_apart hI
+  unfold NoWrap at hn
+  unfold outN at hle hn ho
+  have hs4 := h.qc.sl.four
+  have hst : ∀ i < 192, d'.dmem.get? (g 17 + BitVec.ofNat 64 96 + BitVec.ofNat 64 i) =
+      d.dmem.get? (g 17 + BitVec.ofNat 64 96 + BitVec.ofNat 64 i) := fun i hi =>
+    hk _ (by rw [addr_add, toNat_add_ofNat _ _ (by omega)]; omega)
+  refine ⟨h.qc.mem hI hS hf fun a ha => hk a (by omega), h.h103, h.h104, fun i hi => ?_, by omega⟩
+  by_cases hic : i < c
+  · rw [hk _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), h.cp i hic, hst i (by omega)]
+  · have ea : g 43 + BitVec.ofNat 64 i = g 105 + BitVec.ofNat 64 (i - c) := BitVec.eq_of_toNat_eq (by
+      rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega)
+    have eb : g 106 + BitVec.ofNat 64 (i - c) = g 17 + BitVec.ofNat 64 96 + BitVec.ofNat 64 i :=
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega), addr_add, toNat_add_ofNat _ _ (by omega)]; omega)
+    rw [ea, hcp _ (by omega), eb, hst i (by omega)]
+
+/-- **The loop**: its 64 bytes, then the loop again while 64 more fit, else the rest. -/
+theorem c360_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      ((At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g' st' ∧
+        g' 108 = g 108 ∧ (g' 107).toNat = (g 107).toNat + 64) ∨
+      At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g' st') ∧
+      g' 33 = g 33) st := by
+  obtain ⟨hB, k0, hq, h108, h107m, h107, a105, a111, a110, e105, e106⟩ := hA.p
+  have hf := hA.fixed
+  have hsf := stack_facts hI
+  have e17 : (g 17).toNat = (rspOf m0).toNat - 440 := by rw [hf.base_eq, rsp_sub hI (by omega)]
+  obtain ⟨e43, hle⟩ := hq.qc.sl.a_toNat hI
+  have hn := hI.outOff.1
+  unfold NoWrap at hn
+  unfold outN at hle hn
+  have hs4 := hq.qc.sl.four
+  have h103 := hq.h103
+  have h104 := hq.h104
+  have hal := hI.align
+  have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 := by unfold hd; omega
+  unfold Q108 at h108
+  have hL : (g 103).toNat + (g 107).toNat + 64 ≤ 24 * (g 44).toNat := by omega
+  have hv : ∀ i, (c360.envAt k g st.data).vars i = g i := fun _ => rfl
+  have hlim : ∀ a, InLim (c360.envAt k g st.data) limO a →
+      InLim (c360.envAt k g st.data) [(0, 0, 440)] a ∨ InRange (reg m0 .rdx) (outN n) a := by
+    rintro a ⟨q, hq', b, sz, hb, h1, h2⟩
+    simp only [limO, List.mem_cons, List.not_mem_nil, or_false] at hq'
+    rcases hq' with rfl | rfl
+    · exact .inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
+    · rw [region_rs (rs := c360.rs) rfl (by decide), Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, -⟩ := hb
+      rw [show c360.rs[12].1 = 105 from rfl] at h1 h2
+      simp only at h1 h2
+      exact .inr ((out_iff hI).mpr (by unfold outN; omega))
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC360 ⟨trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- 64 more fit: the loop again
+    have c1 := hc.1
+    simp only [SBool.eval, Sym.eval, hv, ult64, add64, decide_eq_true_eq] at c1
+    rw [BitVec.add_comm, toNat_add_ofNat _ _ (by omega)] at c1
+    obtain ⟨m1, m2⟩ := c360_mem hA hm
+    have hq' := hq.add64 hI hS hf (by rw [e105]; omega) (by rw [e106]; omega) hL m1 m2
+    let env := c360.envAt k g st.data
+    obtain ⟨hlb, h23, h24, h27⟩ := hB.keep (σ := σC360l) (env := env) rfl (edgeOk2_low eC360l) (by decide)
+    have hkp : ∀ i ∈ sG ++ itG ++ [102, 103, 104, 108, 109, 110, 111], gOf σC360l env i = g i :=
+      gOf_keepAll rfl (by decide)
+    have s64 : ∀ i, gOf σC360l env i = BinOp.apply .add .W64 (BitVec.ofNat 64 64) (g i) →
+        gOf σC360l env i = g i + BitVec.ofNat 64 64 := fun i h => by rw [h, add64, BitVec.add_comm]
+    have f107 := s64 107 rfl
+    have f105 := s64 105 rfl
+    have f106 := s64 106 rfl
+    have e107' : (gOf σC360l env 107).toNat = (g 107).toNat + 64 := by rw [f107, toNat_add_ofNat _ _ (by omega)]
+    have e105' : (gOf σC360l env 105).toNat = (g 105).toNat + 64 := by rw [f105, toNat_add_ofNat _ _ (by omega)]
+    have e106' : (gOf σC360l env 106).toNat = (g 106).toNat + 64 := by rw [f106, toNat_add_ofNat _ _ (by omega)]
+    have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hfix := fixed_gOf (env := env) hf rfl (edgeOk2_low eC360l)
+    have hb1 := hq.qc.b1
+    have hm64 : ((g 43).toNat + hd g) % 64 = 0 := hd_al (by omega)
+    have a1 : ∀ x : BitVec 64, x + (g 107 + BitVec.ofNat 64 64) = x + g 107 + BitVec.ofNat 64 64 := fun x => by
+      rw [BitVec.add_assoc]
+    refine .done _ ⟨_, .inl ⟨fstep hI hS hA rfl rfl rfl rfl hm hpc (A := c360) (B := c360) (σ := σC360l) (p := 12)
+      (Q' := Q360 n identity values r base m0) eC360l (by decide) hlim
+      (fresh_by hI (by omega) hk0 ksL c360_kinds (c360_inK hI hS hfix hlb h23 h24 h27
+        ((hkp 25 (by simp [sG])).trans hb1.2.1) ((hkp 26 (by simp [sG])).trans hb1.2.2)
+        ⟨by rw [e105']; omega, by rw [e105']; unfold outN; omega⟩ ⟨by rw [e106']; omega, by rw [e106']; omega⟩))
+      (fun _ => c360_al h27 ?_ ?_ ?_) (c360_bd (by rw [e105']; omega)) ?_, hkp 108 (by simp), e107'⟩,
+      hkp 33 (by simp [sG])⟩
+    · rw [hkp 109 (by simp), f107, f105, a1, a105]
+    · rw [hkp 111 (by simp), f107, f105, a1, a111, BitVec.add_assoc, BitVec.add_comm 32#64, ← BitVec.add_assoc]
+    · rw [hkp 110 (by simp), f107, f106, a1, a110, BitVec.add_assoc, BitVec.add_comm 32#64, ← BitVec.add_assoc]
+    · refine ⟨k0, ?_, by unfold Q108; rw [hkp 108 (by simp), hkp 104 (by simp)]; exact h108, by rw [e107']; omega,
+        by rw [e107', hkp 108 (by simp)]; omega, by rw [hkp 109 (by simp), f107, f105, a1, a105], ?_, ?_, ?_, ?_⟩
+      · rw [e107', hkp 103 (by simp), ← Nat.add_assoc]
+        have hsub : ∀ i ∈ sG ++ itG ++ [102, 103, 104], i ∈ sG ++ itG ++ [102, 103, 104, 108, 109, 110, 111] := by
+          decide
+        exact hq'.congr fun i hi => hkp i (hsub i hi)
+      · rw [hkp 111 (by simp), f107, f105, a1, a111, BitVec.add_assoc, BitVec.add_comm 32#64, ← BitVec.add_assoc]
+      · rw [hkp 110 (by simp), f107, f106, a1, a110, BitVec.add_assoc, BitVec.add_comm 32#64, ← BitVec.add_assoc]
+      · rw [e105', e107', hkp 43 (by simp [sG]), hkp 103 (by simp), e105]; omega
+      · rw [e106', e107', hkp 17 (by simp [sG]), hkp 103 (by simp), e106]; omega
+  · -- the loop's end: the rest
+    have c1 := hc.1
+    simp only [SBool.eval, Sym.eval, hv, ult64, add64, decide_eq_false_iff_not, Nat.not_lt] at c1
+    rw [BitVec.add_comm, toNat_add_ofNat _ _ (by omega)] at c1
+    obtain ⟨m1, m2⟩ := c360_mem hA hm
+    have hq' := hq.add64 hI hS hf (by rw [e105]; omega) (by rw [e106]; omega) hL m1 m2
+    let env := c360.envAt k g st.data
+    obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σC360t) (env := env) rfl (edgeOk2_low eC360t) (by decide)
+    have hg : gOf σC360t env = g := funext fun i => gOf_keep rfl
+    refine .done _ ⟨_, .inr (fstep hI hS hA rfl rfl rfl rfl hm hpc (A := c360) (B := c55) (σ := σC360t) (p := 12)
+      (Q' := Q55 n identity values r base m0) eC360t (by decide) hlim (fresh2_none (by decide))
+      (fun _ => al0_ok rfl h27) (fun q hq => by cases hq) ?_), by rw [hg]⟩
+    rw [hg]
+    refine ⟨k0, ?_, h108⟩
+    rw [show (g 103).toNat + (g 108).toNat = (g 103).toNat + (g 107).toNat + 64 by omega]
+    exact hq'
+
 end
 
 end
