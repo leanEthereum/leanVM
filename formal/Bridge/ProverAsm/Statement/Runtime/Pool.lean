@@ -222,9 +222,13 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
 
 /-- The job's heap `H` gains, from `m` to `m'`, only blocks that were not live in `σ` (blocks the claim or
-call allocated): each block of `H m'` was in `H m` or was not live. -/
-abbrev HeapOld (H : DataMem → List (BitVec 64 × Nat)) (σ : RtState) (m m' : MachineData) : Prop :=
-  ∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live
+call allocated) or that were an old scratch line, one of `T` workers' lines `lines` at `m` and none of
+their lines `lines'` at `m'` (a claim that regrows its scratch line frees the old one, which a later
+allocation can hand back): each block of `H m'` was in `H m`, was not live, or was such a line. -/
+abbrev HeapOld (H : DataMem → List (BitVec 64 × Nat)) (σ : RtState) (T : Nat)
+    (lines lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  ∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live ∨
+    ∃ i < T, b = lineBlock (lines i) ∧ ∀ k < T, b ≠ lineBlock (lines' k)
 
 /-- **The trampoline's contract on claims from runtime states that hand out only `Fresh`**: `JobSpec`
 with a stronger precondition, the memory the runtime could hand out at the claim's entry (`RtMem`
@@ -235,10 +239,10 @@ dispatch starts from a state the dispatch's own `RtStep`s reach from its start (
 `DrainSpecLinearizable`). A job whose claims hand the runtime's blocks to code that places them by
 a model (the Merkle sink's flags' block, `SinkJob.Fresh`) states this contract; any other job's
 `JobSpec` gives it for every `Fresh`, its precondition being the weaker, when its heap is empty. Its post
-also has the job's heap gain only blocks the claim allocated (`HeapOld`, as `SinkSpec`'s post has it): a
-claim that writes its heap only through the sink meets it, and on the linearizable route another claim then
-never moves a live block of a claim's (its window, its stack, its worker's line) into the heap between
-that claim's segments (`TCB-runtime.md`). -/
+also has the job's heap gain only blocks the claim allocated or old scratch lines it gave up (`HeapOld`, as
+`SinkSpec`'s post has it): a claim that writes its heap only through the sink meets it, and on the
+linearizable route another claim then never moves a live block of a claim's (its window, its stack, its
+worker's line) into the heap between that claim's segments (`TCB-runtime.md`). -/
 def JobSpecIn [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
@@ -249,7 +253,7 @@ def JobSpecIn [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
       ∀ p, RtMem σ T lines m.dmem p → Fresh p)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-      HeapOld H σ m m')
+      HeapOld H σ T lines lines' m m')
 
 /-- **A job whose claims keep the live blocks**: the trampoline's contract (`JobSpec`) with, on
 every claim, the live heap blocks after it those before it (`σ'.live = σ.live`): the claim frees no

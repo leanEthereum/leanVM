@@ -620,7 +620,7 @@ theorem merkle_post_of_ret
   · rw [hHs, List.mem_singleton] at hb
     rw [hb]
     rcases hfo : flagsOf (reg m1 .rdi) m.dmem with _ | f
-    · exact .inr (hfresh hfo).2.2
+    · exact .inr (.inl (hfresh hfo).2.2)
     · have hmem : fl ∈ (flagsOf (reg m1 .rdi) m.dmem).toList := by rw [hfo, hsome f hfo]; exact List.mem_singleton_self _
       obtain ⟨ho, hfe, -⟩ := flags_of_rep hL hR hmem
       exact .inl (mem_merkleHeap_iff.mpr ⟨ho, hfe⟩)
