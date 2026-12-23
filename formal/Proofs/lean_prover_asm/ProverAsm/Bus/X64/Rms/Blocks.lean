@@ -69,6 +69,8 @@ theorem t142_180 : lkAll (σE w142.S1 h0 5 33) ([(60, .var 60), (61, .bin .mul .
     (33, bendS), (44, nextS), (45, blkS)]) &&
     keeps (σE w142.S1 h0 5 33) (lbG ++ totG ++ runG ++ itG ++ [39]) = true := by heavy_decide
 
+theorem t142_acc : lkAll (σE w142.S1 h0 5 33) (accG.map fun j => (j, .lit 0)) = true := by heavy_decide
+
 theorem t180_201 : lkAll (σE w180.S5 b0 5 37) [(20, .bin .sub .W64 (.var 63) (.lit 184)), (21, loAt)] &&
     keeps (σE w180.S5 b0 5 37) (lbG ++ totG ++ runG ++ itG ++ blkG ++ [60, 61, 63] ++ accG) = true := by
   heavy_decide
