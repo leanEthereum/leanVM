@@ -128,12 +128,15 @@ def RtFrame (S : Nat) (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVe
 /-- The trampoline's postcondition on a claim from the runtime at `σ` with the workers' scratches
 holding `lines`, to the runtime at `σ'`: memory is the claim's effect `eff c` up to `Same` outside
 `RtFrame` (the scratch stack and the memory the runtime may change, but for the blocks the claim
-allocates and keeps); the callee-saved registers are kept, and the direction flag is clear. -/
+allocates and keeps); the callee-saved registers are kept, the direction flag is clear, and the
+hole is left alone (`HoleKept`: the claim's code writes only mapped bytes, and its runtime calls
+map none of the hole). Every form of the trampoline's contract (`JobSpec`, `JobSpecIn`,
+`KeepsLiveJob`) states this post, so each has `HoleKept`. -/
 def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
     (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat) (c : Claim)
     (m m' : MachineData) : Prop :=
   (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (RtFrame S σ σ' T lines lines' m)) ∧
-    Saved m m' ∧ m'.df = false
+    Saved m m' ∧ m'.df = false ∧ HoleKept m m'
 
 /-- The byte `p` is off the runtime's state: not the runtime's memory, no byte of its GOT slots,
 and in no worker's scratch. -/
@@ -205,8 +208,8 @@ memory that meets `Inv` and the claim's `Ready` and a stack apart from `J`, with
 up to `Same`; from any runtime state `σ` and workers' scratches `lines` in place, with the job's
 bytes, the job's heap `H` (`HeapPre`) and the stack off them (`OffRt`) (`JobPre`), it either reaches
 a stop entry (a failed allocation's `handle_error`) or returns keeping them, to some `σ'` and
-`lines'` (`RtStep`), with the job's heap in place there (`JobHeap`) and its effect outside
-`RtFrame` of those. -/
+`lines'` (`RtStep`), with the job's heap in place there (`JobHeap`), its effect outside
+`RtFrame` of those and the hole left alone (`ClaimPost`). -/
 def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
