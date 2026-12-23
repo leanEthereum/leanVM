@@ -70,7 +70,8 @@ def SinkCallPre (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec
     (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
     (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
     OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
-    GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)
+    GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
+    ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p
 
 /-- `SinkSpec`'s postcondition with the memory `e` the call is to leave up to `Same` (definitionally
 `SinkSpec`'s, with `e := j.eff first xs m.dmem`). -/

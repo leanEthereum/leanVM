@@ -285,7 +285,7 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
-`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes` with its bytes `A` off the
+`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes`, its `Fresh` off the
 window's words); `J`'s bridge gives the sink's clauses
 (`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -298,10 +298,10 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st)
-    {A : BitVec 64 → Prop} (hcomp : j.Composes Jb H A)
+    (hcomp : j.Composes Jb H)
     (hAw : ∀ b ≤ 1, ∀ p, InRange (keepArgs m0 msg b (g 48).toNat (g 42)).w
       (8 * ((keepArgs m0 msg b (g 48).toNat (g 42)).windowRows * (keepArgs m0 msg b (g 48).toNat (g 42)).numNtts))
-      p → ¬ A p) :
+      p → ¬ j.Fresh p) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
       (PT rt σ0 T pool wp cell sc m0 msg J) g' s ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ AtStop s) st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p

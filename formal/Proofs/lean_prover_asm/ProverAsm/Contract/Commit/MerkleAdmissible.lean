@@ -432,8 +432,20 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
     (hJrt : ∀ q, J q → OffRt σ T sc.tbs sc.off sc.lines q)
     (hH : ∀ d q, FlagsBlk p d q → Arena q → ∃ b ∈ H d, InRange b.1 b.2 q)
     (hcell : ∀ i < 8, ¬ Hdr p (cell + BitVec.ofNat 64 i) ∧
-      ¬ InBuilder base uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i)) :
-    SinkAdmissible σ T sc cell
+      ¬ InBuilder base uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i))
+    {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink}
+    (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) (hLw : ∀ d, AlignedWords (L d))
+    (hOw : AlignedWords O)
+    (hSR : SinkStepsRealized exe rt Ss sink
+      (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)) J H T wt aT.firstRow k blkR L O
+      (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) l0
+      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows k blkR)
+      (MerkleSame p Arena Free)) :
+    SinkAdmissible exe rt Ss sink
+      (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)) aT.firstRow k blkR σ T sc cell
       (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
         (MerklePre cx p base uptr N cut Arena Free wt blk)) k)
       (MerkleSame p Arena Free)
@@ -483,10 +495,10 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
     ⟨fun d d' hi hk hs ↦ inv_of_read hi hk fun q hq ↦ hs q (hi.1 q (merkleRead_own hq)).2.1,
       fun c d d' hr _ hs ↦ ?_, fun c d d' hs q hq ↦ ?_⟩,
     hJrt, fun _ q hq ↦ hJ q hq,
-    .inr ⟨MLoc, Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0, l0, hlin,
-      MQ cx p base units uptr N cut lh tabs Arena Free first0 wt,
-      fun d hd ↦ mq_of_window hL hfirst hwt hw0 hw hd, fun _ hs ↦ hs.1, fun c hc f hf s hs ↦ ?_,
-      fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩⟩
+    .inr ⟨MLoc, Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0, l0, L, O, hlin,
+      ⟨MQ cx p base units uptr N cut lh tabs Arena Free first0 wt,
+        fun d hd ↦ mq_of_window hL hfirst hwt hw0 hw hd, fun _ hs ↦ hs.1, fun c hc f hf s hs ↦ ?_,
+        fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩, hLw, hOw, hSR⟩⟩
   · -- `congr`
     rw [hEff, hEff]; exact eff_same hL hF hfa first0 c h
   · -- a claim writes its footprint and the flags' block of `Arena`

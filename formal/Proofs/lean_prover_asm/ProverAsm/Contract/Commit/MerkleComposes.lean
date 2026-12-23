@@ -447,13 +447,13 @@ theorem merklePre_congr {wt : Nat} {blk : Nat → List K} {f : Nat} {xs : List K
 (`Layout`), its nodes and counters off the scratch cells `Free`, the model's flags placed at `a`, `G0` bytes of
 `Arena` that do not wrap around: its bytes the builder's own memory and the header words the claims write
 (`merkleJ`), its heap the flags' block once allocated (`merkleHeap`), and the bytes it allocates the `G0` at
-`a`. -/
+`a`, inside `Arena`, the job's `Fresh`. -/
 theorem merkle_composes (hL : Layout p base uptr N cut Arena Free)
     (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (wt : Nat) (blk : Nat → List K) :
     (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
       (MerklePre cx p base uptr N cut Arena Free wt blk)).Composes (merkleJ p base units uptr N cut tabs)
-      (merkleHeap p) (InRange a cx.G0) := by
+      (merkleHeap p) := by
   have hhdr : ∀ {d d' : DataMem}, AgreeJH (merkleJ p base units uptr N cut tabs) (merkleHeap p) d d' →
       ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) :=
     fun h i hi ↦ (h _ (.inl (merkleJ_hdr ⟨i, hi, rfl⟩))).symm
@@ -470,7 +470,7 @@ theorem merkle_composes (hL : Layout p base uptr N cut Arena Free)
       rcases eff_flagsBlk_cases hL hfa.2 0 (blockClaim (f / 2 ^ cx.sh.b)) d (heapAt_merkleHeap.mp hq)
         with h | ⟨i, hi, rfl⟩
       · exact .inl (heapAt_merkleHeap.mpr h)
-      · exact .inr (inRange_add hi)
+      · exact .inr (hfa.2 i hi)
     mapped := fun d q hi hq ↦ by
       rcases hq with hq | hq
       · exact (hi.1 q hq).2.2.2

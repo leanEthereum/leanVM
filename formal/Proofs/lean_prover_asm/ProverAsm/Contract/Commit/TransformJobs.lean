@@ -286,14 +286,14 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
-    JobSpec rt S T tbs off job cell
+    JobSpecIn rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
         DeepCapsAt d cl ntt p lt firstRow (sink.map (·.1)) defer ∧ NttAt d ntt ev tb p.logD ∧
         (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ ∀ s ∈ sink, s.2.Inv d)
       (fun q ↦ InRegions rs q ∨ (sink.isSome ∧ J q))
       (deepReady p lt firstRow w (sink.map (·.2)))
       (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
-      (match sink with | some s => s.2.Same | none => Eq) H
+      (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
 
 /-! ## `hand_over` -/
 
@@ -328,8 +328,8 @@ structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (
 /-- **A job that composes composes in a row**, its heap reading only `J` and its blocks (`HeapReads`), for
 caller's bytes `Out` off `J` and off `A`. -/
 theorem SinkSeq.of_composes {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {A Out : BitVec 64 → Prop} (hc : j.Composes J H A) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
-    (hA : ∀ p, Out p → ¬ A p) : SinkSeq j J H Out where
+    {Out : BitVec 64 → Prop} (hc : j.Composes J H) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
+    (hA : ∀ p, Out p → ¬ j.Fresh p) : SinkSeq j J H Out where
   refl := hc.refl
   mapped := hc.mapped
   keep f xs d p ho hh := by
@@ -374,15 +374,15 @@ realized by the claims (decision 10's `StepsRealized`, or the trusted route of t
 def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (numNtts firstRow held lr : Nat) (env e clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)
-    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (A : BitVec 64 → Prop),
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
     let rs : List (BitVec 64 × Nat) := [(env, 8), (e, 16), (clp, 8), (view, 24), (hs, 32), (pf, 8), (pl, 1),
       (s.vtable + BitVec.ofNat 64 vtableCall, 8), winRegion w numNtts held]
     lr ≤ 63 → 2 ^ lr ∣ held → 2 ^ lr ∣ firstRow → firstRow + held < 2 ^ 64 → Ss + 32 ≤ S →
     (∀ r ∈ rs, NoWrap r.1 r.2) → (∀ p, InRegions rs p → ¬ J p) →
-    SinkSpec rt Ss s j J H → j.Steps → j.Composes J H A → (∀ p, A p → ¬ InRange w (8 * (held * numNtts)) p) →
+    SinkSpec rt Ss s j J H → j.Steps → j.Composes J H → (∀ p, j.Fresh p → ¬ InRange w (8 * (held * numNtts)) p) →
     HeapReads J H →
     let job : Job := ⟨env, addrOf handOverVtableLabel, held / 2 ^ lr, vtEntry handOverVtableLabel⟩
-    JobSpec rt S T tbs off job cell
+    JobSpecIn rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧
         WordsAt d hs [(0, s.data.toNat), (8, s.vtable.toNat), (16, pf.toNat), (24, pl.toNat)] ∧
         UsizeAt d pf firstRow ∧ BytesAt d pl [UInt8.ofNat lr] ∧ Mapped d w (8 * (held * numNtts)) ∧
@@ -393,7 +393,7 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
         ¬ j.Done d (firstRow + i * 2 ^ lr) ∧ j.Fits lr (firstRow + i * 2 ^ lr) (2 ^ lr * numNtts) d ∧
           j.Pre (firstRow + i * 2 ^ lr) (handRows numNtts firstRow lr i (winBuf d w numNtts firstRow)) d)
       (loopEff fun i d ↦ j.eff (firstRow + i * 2 ^ lr) (handRows numNtts firstRow lr i (winBuf d w numNtts firstRow)) d)
-      j.Same H
+      j.Same H j.Fresh
 
 /-! ## `source::replicate` -/
 

@@ -147,7 +147,7 @@ variable [Host] {k : Nat}
 theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : BitVec 64}
     {tbs : Nat → BitVec 64} {off : Nat} :
     HandOverSpec rt S Ss cell tbs off := by
-  intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H A _ hlr hdh hdf hfh hss hnw hrsJ hsink hsteps
+  intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H _ hlr hdh hdf hfh hss hnw hrsJ hsink hsteps
     hcomp hA hHR _ c hc σ lines m hpre
   let x : Ctx := ⟨rt, S, Ss, T, tbs, off, cell, numNtts, firstRow, held, lr, env, e, clp, hs, view, w, pf, pl, s, j,
     J, H, c, σ, lines, m⟩
@@ -156,8 +156,7 @@ theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : B
     SinkSeq.of_composes hcomp hHR (fun p hp ↦ hrsJ' p ⟨winRegion x.w x.numNtts x.held, by simp [Ctx.rs], hp⟩)
       fun p hp ha ↦ hA p ha hp
   have h : Ctx.Ok x := Ctx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ (sinkSpecR_of_sinkSpec hsink) hsteps hseq hHR hc
-    hpre.1 hpre.2.1
-    hpre.2.2.1 hpre.2.2.2.1 hpre.2.2.2.2
+    hpre.1.1 hpre.1.2.1 hpre.1.2.2.1 hpre.1.2.2.2.1 hpre.1.2.2.2.2 hpre.2
   show Eventually (step1 Host.exe) _ { data := m, pc := vtEntry handOverVtableLabel }
   rw [vtEntry_eq, hp.label code_0]
   refine (entry_step h hp).mono fun _ h' ↦ ?_
