@@ -23,6 +23,7 @@ public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Vec4
 public import Bridge.ProverX64V3Clmul.Code.Prove.DecodeClosure7Map
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinDecodeHint
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
+public import Bridge.ProverX64V3Clmul.Code.Prove.VecWithU32
 
 /-!
 # `start`'s callees: their contracts
@@ -220,28 +221,41 @@ def StatusRHintAt (d : DataMem) (a : BitVec 64) : Except Nat RHint → Prop
   | .ok h => RHintAt d a h
   | .error s => u32At d a 0 = 2 ^ 32 - 1 ∧ u32At d a 4 = s
 
+/-- **`vec_with::<u32>(out, n)`'s contract** (RDI, RSI), `decode_hint`'s for `AllocArm`'s sizes:
+the family `VecWith.VwSpecAl` for elements of `4` bytes aligned to `4`. `finish_grow`'s contract
+(`FinishGrow.FgSpec`, its `AlignOk`) admits the alignment `4` only for an even count of at least
+`2`, so `VecWith.vec_with_gen` does not discharge this instance until that contract is widened. -/
+abbrev VwU32Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Callees.VecWith.VwSpecAl ProverX64V3Clmul.Prove.VecWithU32.entryLabel 4 4 rt S
+
 /-- **`decode_hint(out, rec, names, len, arm)`'s precondition** (RDI, RSI, RDX, RCX, R8) for the
 names `names` and the sizes `arms`: the frame's with `out` (40 bytes) and `arm` (16 bytes, the
-`&[u64]` slice's pointer and count); the record's 88 bytes, the names' bytes and the sizes data
-memory, off the stack and the runtime's memory; the pool and the jump table placed. -/
+`&[u64]` slice's pointer and count); the record's 88 bytes, the names' slice and bytes and the
+sizes data memory, off the stack and the runtime's memory, as are the pool and the two jump tables
+(`.LJTI18_0` on the kind, `.LJTI18_1` on the tag of a hint the unused words refuse), which are
+placed. -/
 def DecodeHintPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
     (arms : List Nat) (m : MachineData) : Prop :=
   let arm := reg m .r8
   Callees.FPre rt S σ [(.rdi, 40), (.r8, 16)] m ∧ (reg m .rcx).toNat = names.length ∧
     NamesAt m.dmem (reg m .rdx) names ∧ fieldOf m.dmem arm 1 = arms.length ∧
     (∀ j < arms.length, fieldOf m.dmem (BitVec.ofNat 64 (fieldOf m.dmem arm 0)) j = arms.getD j 0) ∧
-    Mapped m.dmem (reg m .rsi) 88 ∧
+    Mapped m.dmem (reg m .rsi) 88 ∧ Mapped m.dmem (reg m .rdx) (16 * names.length) ∧
+    Mapped m.dmem (BitVec.ofNat 64 (fieldOf m.dmem arm 0)) (8 * arms.length) ∧
     (∀ r ∈ (reg m .rsi, 88) :: (BitVec.ofNat 64 (fieldOf m.dmem arm 0), 8 * arms.length) ::
+        ((Kraken.label! ".LJTI18_0").toBitVec, 64) :: ((Kraken.label! ".LJTI18_1").toBitVec, 64) ::
         namesRegions m.dmem (reg m .rdx) names.length ++
         ProverAsm.Statement.tableRegions decodeHintPools,
       NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧
         ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧ ¬ InRange (reg m .rdi) 40 (r.1 + BitVec.ofNat 64 i) ∧
         ¬ InRange arm 16 (r.1 + BitVec.ofNat 64 i)) ∧
-    PoolsAt m.dmem decodeHintPools ∧ RelJtAt m.dmem ".LJTI18_0" decodeHintJt
+    PoolsAt m.dmem decodeHintPools ∧ RelJtAt m.dmem ".LJTI18_0" decodeHintJt ∧
+    RelJtAt m.dmem ".LJTI18_1" decodeHintErrJt
 
 /-- **`decode_hint`'s postcondition**: memory changed in `out` and `arm` (`RtPost`), the runtime
 giving nothing; for some oracle `o` the model's `decodeHint` consumes whole, its result at `out`
-(`StatusRHintAt`, `Consumes`); on success the slice at `arm` advanced past the sizes used, the hint's blocks
+(`StatusRHintAt`, `Consumes`); on success the slice at `arm` advanced past the sizes used (its
+pointer modulo `2^64`), the hint's blocks
 (`rhintBlocks`) handed out and live, and on failure the live blocks unchanged. -/
 def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
     (arms : List Nat) (m m' : MachineData) : Prop :=
@@ -255,7 +269,7 @@ def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (name
       | .ok (h, arms') => StatusRHintAt (restrict m'.dmem ((o, 40) ::
             ProverAsm.Model.End.rhintBlocks m'.dmem o)) o (.ok h) ∧
           fieldOf m'.dmem arm 1 = arms'.length ∧
-          fieldOf m'.dmem arm 0 = fieldOf m.dmem arm 0 + 8 * (arms.length - arms'.length) ∧
+          fieldOf m'.dmem arm 0 = (fieldOf m.dmem arm 0 + 8 * (arms.length - arms'.length)) % 2 ^ 64 ∧
           (∀ b ∈ ProverAsm.Model.End.rhintBlocks m'.dmem o, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
           σ'.live = ProverAsm.Model.End.rhintBlocks m'.dmem o ++ σ.live
 

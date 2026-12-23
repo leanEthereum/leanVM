@@ -50,25 +50,36 @@ abbrev objs : List (Reg64 × Nat) := [(.rdi, 24)]
 abbrev VwPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   FPre rt S σ objs m
 
-/-- **`vec_with`'s postcondition** for elements of `size` bytes: DF clear; the runtime from `σ` to
-some `σ'`, memory changed only in `out` (`RtPost`), the runtime owning only what it owned or what
-was not data memory; at `out` `ALLOC_FAILED` (the capacity word all ones, the bytes `4, 0, 0, 0` at
-`8`), or the `Vec` of capacity `n` (RSI) and length `0` whose pointer `q` is `8` for `n = 0`, else
-a new live block of `size · n` bytes, aligned to `8`, the allocator's. -/
-def VwPost [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) :
-    Prop :=
+/-- **`vec_with`'s postcondition** for elements of `size` bytes aligned to `al`: DF clear; the
+runtime from `σ` to some `σ'`, memory changed only in `out` (`RtPost`), the runtime owning only
+what it owned or what was not data memory; at `out` `ALLOC_FAILED` (the capacity word all ones, the
+bytes `4, 0, 0, 0` at `8`), or the `Vec` of capacity `n` (RSI) and length `0` whose pointer `q` is
+the dangling `al` for `n = 0`, else a new live block of `size · n` bytes, aligned to `al`, the
+allocator's. -/
+def VwPostAl [Kraken.Labels] (al size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
+    (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := (reg m .rsi).toNat; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
     ((word m'.dmem out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0]) ∨
       (word m'.dmem out = reg m .rsi ∧ word m'.dmem (out + 16#64) = 0#64 ∧
-        ((n = 0 ∧ q = 8#64 ∧ σ'.live = σ.live) ∨
-          (n ≠ 0 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧ size * n + 8 ≤ 2 ^ 63 ∧
+        ((n = 0 ∧ q = BitVec.ofNat 64 al ∧ σ'.live = σ.live) ∨
+          (n ≠ 0 ∧ q ≠ 0 ∧ q.toNat % al = 0 ∧ size * n + al ≤ 2 ^ 63 ∧
             Handed S σ σ' (fun _ ↦ False) m m' q (size * n) ∧ σ'.live = (q, size * n) :: σ.live))))
 
-/-- **`vec_with`'s contract** at the copy `sym`, for every runtime state. -/
-def VwSpec [Host] (sym : Label) (size : Nat) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (VwPre rt S σ) (VwPost size rt S σ)
+/-- **`vec_with`'s postcondition** for elements aligned to `8`, the copies `vec_with_gen` serves. -/
+abbrev VwPost [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
+    (m m' : MachineData) : Prop :=
+  VwPostAl 8 size rt S σ m m'
+
+/-- **`vec_with`'s contract** at the copy `sym`, for elements of `size` bytes aligned to `al`, for
+every runtime state. -/
+def VwSpecAl [Host] (sym : Label) (al size : Nat) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! sym) (VwPre rt S σ) (VwPostAl al size rt S σ)
+
+/-- **`vec_with`'s contract** at the copy `sym`, for elements aligned to `8`. -/
+abbrev VwSpec [Host] (sym : Label) (size : Nat) (rt : Runtime) (S : Nat) : Prop :=
+  VwSpecAl sym 8 size rt S
 
 /-! ## The cuts and their walks -/
 
