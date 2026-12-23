@@ -261,6 +261,14 @@ theorem w1214_0 : callOk2 [(31, regV w1214.S0 .r14)] [(.rax, 30)] [] c1160 c1231
     true := by
   decide +kernel
 
+theorem w1219_cov : (c1160.dirty ++ limF ++ []).all
+    (covered [(31, regV w1219.S0 .r14)] (exOf [(.rax, 30)] []) c1160 c1231) = true := by
+  decide +kernel
+
+theorem w1214_cov : (c1160.dirty ++ limF ++ []).all
+    (covered [(31, regV w1214.S0 .r14)] (exOf [(.rax, 30)] []) c1160 c1231) = true := by
+  decide +kernel
+
 sym_walk w1417 := run code jt cuts c1417.i c1417.S
 
 /-- The hand-over's end: the result written, the return. -/
@@ -318,6 +326,65 @@ def ret1160 : Leaf := ⟨cond1160, w1160.S3, .ret (.var 16)⟩
 
 theorem w1160_retLeaf : ret1160 ∈ (run code jt cuts c1160.i c1160.S).getD [] := by
   rw [w1160]
+  decide +kernel
+
+/-- The hand-over's task count, `(4 · num_threads()).next_power_of_two()`: `1` below `1`, else
+`(!0 >> lzcnt(4T - 1)) + 1`, `T` `TOPOLOGY`'s thread count (region `5`). -/
+def npo4S : Sym :=
+  .ite (.not (.cmp .ult .W64 (.bin .shl .W64 (.bin .add .W64 (.load 5 8 8) (.load 5 0 8)) (.lit 2)) (.lit 1)))
+    (.bin .add .W64 (.bin .shr .W64 (.lit 18446744073709551615)
+      (.un .clz .W64 (.bin .add .W64 (.bin .shl .W64 (.bin .add .W64 (.load 5 8 8) (.load 5 0 8)) (.lit 2))
+        (.lit 18446744073709551615)))) (.lit 1))
+    (.bin .add .W64 (.lit 0) (.lit 1))
+
+/-- The hand-over's tasks' log, `bsr` of `npo4S` (or `0` when it is `0`). -/
+def hoLogS : Sym := .ite (.cmp .eq .W64 npo4S (.lit 0)) npo4S (.un .bsr .W64 npo4S)
+
+/-- The hand-over's rows a task, as a shift: `log_d ∸ hoLogS`. -/
+def hoShiftS : Sym := .ite (.not (.cmp .ult .W64 (.var 21) hoLogS)) (.bin .sub .W64 (.var 21) hoLogS) (.lit 0)
+
+/-- The hand-over's chunk, `num_ntts << hoShiftS` words. -/
+def hoChunkS : Sym := .bin .shl .W64 (.var 29) hoShiftS
+
+/-- `w1160`'s leaves: the panics at 1569 (`npo4S` zero, as `next_power_of_two` overflows) and 1559 (the chunk
+zero, `chunks_exact_mut`'s assert), the divisions of the window's length by the chunk (1218 `divl %ecx` when both
+are below `2^32`, 1213 `divq %rcx`), the return; the state at the divisions. -/
+theorem w1160_leaves : run code jt cuts c1160.i c1160.S = some
+    [⟨[(.cmp .eq .W64 npo4S (.lit 0), true), (.cmp .eq .W64 (.bin .and .W64 (.var 26) (.var 26)) (.lit 0), true)],
+      w1160.S0, .at 1569⟩,
+     ⟨[(.cmp .eq .W64 (.bin .and .W64 hoChunkS hoChunkS) (.lit 0), true), (.cmp .eq .W64 npo4S (.lit 0), false),
+       (.cmp .eq .W64 (.bin .and .W64 (.var 26) (.var 26)) (.lit 0), true)], w1160.S1, .at 1559⟩,
+     ⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) hoChunkS) (.lit 32)) (.lit 0), true),
+       (.cmp .eq .W64 (.bin .and .W64 hoChunkS hoChunkS) (.lit 0), false), (.cmp .eq .W64 npo4S (.lit 0), false),
+       (.cmp .eq .W64 (.bin .and .W64 (.var 26) (.var 26)) (.lit 0), true)], w1160.S2, .stuck 1218⟩,
+     ⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) hoChunkS) (.lit 32)) (.lit 0), false),
+       (.cmp .eq .W64 (.bin .and .W64 hoChunkS hoChunkS) (.lit 0), false), (.cmp .eq .W64 npo4S (.lit 0), false),
+       (.cmp .eq .W64 (.bin .and .W64 (.var 26) (.var 26)) (.lit 0), true)], w1160.S2, .stuck 1213⟩,
+     ret1160,
+     ⟨[(.cmp .eq .W64 npo4S (.lit 0), true)] ++ cond1160.map fun q => (q.1, false), w1160.S0, .at 1569⟩,
+     ⟨[(.cmp .eq .W64 (.bin .and .W64 hoChunkS hoChunkS) (.lit 0), true), (.cmp .eq .W64 npo4S (.lit 0), false)] ++
+       cond1160.map fun q => (q.1, false), w1160.S1, .at 1559⟩,
+     ⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) hoChunkS) (.lit 32)) (.lit 0), true),
+       (.cmp .eq .W64 (.bin .and .W64 hoChunkS hoChunkS) (.lit 0), false), (.cmp .eq .W64 npo4S (.lit 0), false)] ++
+       cond1160.map fun q => (q.1, false), w1160.S2, .stuck 1218⟩,
+     ⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) hoChunkS) (.lit 32)) (.lit 0), false),
+       (.cmp .eq .W64 (.bin .and .W64 hoChunkS hoChunkS) (.lit 0), false), (.cmp .eq .W64 npo4S (.lit 0), false)] ++
+       cond1160.map fun q => (q.1, false), w1160.S2, .stuck 1213⟩] := by
+  rw [w1160]
+  decide +kernel
+
+/-- The divisions from `c1160`: RDX zero, RAX the window's length, RCX the chunk. -/
+theorem w1160_div : w1160.S2.reg .rdx = some (.lit 0) ∧ w1160.S2.reg .rax = some (.load 1 8 8) ∧
+    w1160.S2.reg .rcx = some hoChunkS := by
+  decide +kernel
+
+/-- The divisions from `c1160`: 1218 (`divl %ecx`), 1213 (`divq %rcx`). -/
+theorem code_div1160 : code[1218]? = some (divDir .W32 .rcx) ∧ code[1213]? = some (divDir .W64 .rcx) := by
+  decide +kernel
+
+/-- `c1160`'s state reads none of its divisions' ghosts, 70 to 73. -/
+theorem c1160_free : stFree (some 70) c1160.S = true ∧ stFree (some 71) c1160.S = true ∧
+    stFree (some 72) c1160.S = true ∧ stFree (some 73) c1160.S = true := by
   decide +kernel
 
 end

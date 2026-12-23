@@ -2,12 +2,13 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Tp196
 public import ProverX64V3Clmul.Ntt.Transform.Tp430
+public import ProverX64V3Clmul.Ntt.Transform.Tp1160
 
 /-!
 # `transform` meets its contract
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
-(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, and those still open,
+(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, `Call.s1160` of `Tp1160`, and those still open,
 `Call.Steps`), the segments the walks do not cross (`Segments`), the returns (`Call.ret1160`, `Call.s1417`) and
 what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`). Outside the segments the cuts' graph has no loop
 (the gathered passes' loop is inside `Call.Steps.s439`), so the run is the steps one after another (`Spec`).
@@ -34,7 +35,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
   have f1417 : ∀ s, c.Lands k PM c1417 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     (Call.s1417 hk hp hX hA).mono fun _ h ↦ .inl h
   have f1160 : ∀ s, c.Lands k PM c1160 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s1160 g s hA) fun s h ↦ h.elim
+    Call.andThen (Call.s1160 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ h.elim
       (fun ⟨g, h⟩ ↦ Call.andThen (Call.seg hseg.handOver g s h) f1417)
       (fun h ↦ .done _ (.inl (Call.ret1160 hp hX h)))
   have f1158 : ∀ s, c.Lands k PM c1158 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦

@@ -33,14 +33,13 @@ def Call.From (k : Nat) (c : Call) (PM : PMem) (A : Cut2) (R : MachineState → 
   ∀ g st, c.AtF k PM A g st → Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ R s) st
 
 /-- **The steps from cut to cut not yet proved**, the walks' edges through a call (`__tls_get_addr`'s at
-842 and 1160, `replicate`'s at 820) and the gathered passes' loop (`s439`, its dispatch's segment
+842, `replicate`'s at 820) and the gathered passes' loop (`s439`, its dispatch's segment
 `Segments.gathered` among its hypotheses). -/
 structure Call.Steps (k : Nat) (c : Call) (PM : PMem) : Prop where
   s439 : c.From k PM c439 (c.Lands k PM c816)
   s820 : c.From k PM c820 (fun s ↦ c.Lands k PM c841 s ∨ c.Lands k PM c842 s)
   s841 : c.From k PM c841 (c.Lands k PM c842)
   s842 : c.From k PM c842 (fun s ↦ c.Lands k PM c926 s ∨ c.Lands k PM c1022 s ∨ c.Lands k PM c1160 s)
-  s1160 : c.From k PM c1160 (fun s ↦ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s)
 
 /-- **`transform`'s run ends** at a stop or its return. -/
 def Call.Fin (c : Call) (s : MachineState) : Prop := c.Ret s ∨ AtStop s
