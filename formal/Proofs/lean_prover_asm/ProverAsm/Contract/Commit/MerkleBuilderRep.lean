@@ -174,6 +174,53 @@ theorem sinkRun_canon (hL : Layout p np uptr N cut Arena Free) {a : BitVec 64}
     rw [e, ← Builder.absorbAll_append] at hR2
     exact ⟨hR2, hI2, fun q hq ↦ (hr2 q hq).trans (eff_reads hL hfa hFR hR hβ hI hq)⟩
 
+/-- **`new`'s builder is a representation of the dispatch's start**, from itself: memory that meets the sink's
+invariant and holds a builder `st` with its flags not allocated, level `j`'s counters at `ups[j]`, represents
+`st` with no block begun, every claim at its first state, the configuration a run reaches (`hrun`). -/
+theorem rep_of_builderAt (hI : MerkleInv p np up uptr N cut lh tabs Arena Free d)
+    {lanes : Nat} {st : Builder} (hB : BuilderAt d p lanes st np up ups none)
+    (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
+    (hrun : ∃ B0 C B φ, cx.Run (st, cx.pcsOf fun _ ↦ false) B0 C B φ) :
+    Rep cx p np uptr N cut d Arena Free first (d, l0) (st, cx.pcsOf fun _ ↦ false) := by
+  obtain ⟨-, -, -, -, -, -, -, -, hpl, hpc, -, -, hnodes, -, -, hlen, hlev, honce⟩ := hB
+  have honce : WordAt d (p + BitVec.ofNat 64 mbOnce) 4 onceIncomplete := honce
+  obtain rfl : st.numLeaves = N := (wordOf_of_usizeAt hpl).symm.trans (inv_leaves hI)
+  obtain rfl : st.cut = cut := (wordOf_of_usizeAt hpc).symm.trans (inv_cut hI)
+  have hnb : ¬ Begun cx (cx.pcsOf fun _ ↦ false) := fun ⟨t, ht, hs⟩ ↦ hs ((atStart_pcsOf _ ht).mpr rfl)
+  refine ⟨⟨rfl, rfl, fun j i hin k hk ↦ ?_, fun j u hin k hk ↦ ?_⟩, fun q _ _ _ _ ↦ ?_, hI.2.2.1,
+    fun ho ↦ absurd (honce.2.symm.trans ho) (by decide), loc_l0 fun t ↦ ?_, hrun⟩
+  · -- a node `st` holds is its digest's bytes
+    obtain ⟨hcj, hjl, hi⟩ := hin
+    split
+    · rename_i v hv
+      have hb := hnodes j i v hcj hjl hi hv k
+        (by rw [ProverAsm.Commit.X64.Finish.length_digestBytes]; exact hk)
+      rw [ProverAsm.Commit.X64.Absorb.nodeAddr_eq np hcj, hb, ProverAsm.Commit.X64.Absorb.site_digestBytes v hk,
+        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem
+          (by rw [ProverAsm.Commit.X64.Finish.length_digestBytes]; exact hk), Option.getD_some]
+    · rfl
+  · -- a counter's bytes
+    obtain ⟨hjl, hu⟩ := hin
+    have hj : j < ups.length := by omega
+    have hcnt : unitsOf st.numLeaves j = unitCount st j := by
+      simp only [unitsOf, unitCount, Builder.width, show unitNodes = unitSize from rfl]
+    have hU := (hlev j hj).2.2 u (by rw [← hcnt]; exact hu)
+    dsimp only
+    rw [unitAddr, huptr j hj, show ups[j] + BitVec.ofNat 64 (8 * u) = off ups[j] (8 * u) from rfl,
+      ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt hU k hk]
+    simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU.1, Nat.pow_mul]
+  · -- outside the builder: the start's bytes, the `Once` word `INCOMPLETE`
+    unfold Out
+    split
+    · rename_i hq
+      have e := honce.byte hq
+      rw [← eq_add_of_inRange hq] at e
+      exact e
+    · rw [ite_eq_right fun h ↦ hnb h.2]
+  · by_cases ht : t < cx.G0
+    · exact .inl ((atStart_pcsOf (cx := cx) (fun _ ↦ false) ht).mpr rfl)
+    · exact .inr (show cx.pcsOf (fun _ ↦ false) t = .done from ite_eq_left (.inr (Nat.not_lt.mp ht)))
+
 /-- A word of the header reads the same in memories that agree on the header. -/
 theorem hdr_word {d' : DataMem} (hs : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
     {o n : Nat} (hon : o + n ≤ mbBytes) : wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n :=
@@ -230,6 +277,7 @@ end
 #guard_axioms once_of_rep
 #guard_axioms builderAt_of_rep
 #guard_axioms units_lt_of_run
+#guard_axioms rep_of_builderAt
 #guard_axioms sinkRun_canon
 
 end ProverAsm.Contract.Commit.Merkle

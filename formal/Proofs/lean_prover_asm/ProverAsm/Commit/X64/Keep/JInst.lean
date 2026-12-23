@@ -136,10 +136,10 @@ theorem not_mem_of_apart {r : BitVec 64 × Nat} {os : List (BitVec 64 × Nat)} (
 `done`, in memory `d`. -/
 abbrev JModel : Type := Nat → Builder → Option (BitVec 64 × Nat) → (Nat → Bool) → DataMem → Prop
 
-/-- **The model's part reads only the builder**: it holds of a memory that agrees on the builder's slot and
-regions and keeps the mapped memory. -/
-def ModelFrame (Model : JModel) : Prop :=
-  ∀ i st done (p np up : BitVec 64) ups fp (d d' : DataMem), Model i st fp done d → Kept d d' →
+/-- **The model's part reads only the builder** at `p` over the buffers `np`, `up`, `ups`: it holds of a memory
+that agrees on the builder's slot and regions and keeps the mapped memory. -/
+def ModelFrame (p np up : BitVec 64) (ups : List (BitVec 64)) (Model : JModel) : Prop :=
+  ∀ i st done fp (d d' : DataMem), Model i st fp done d → Kept d d' →
     (∀ a, InRegions (builderRegions p np up ups fp st) a → d'.get? a = d.get? a) → Model i st fp done d'
 
 /-- **`commit_keeping`'s `J` at the blocks `pin`**: after `i` windows, the other blocks `pin`'s, not
@@ -186,13 +186,13 @@ omit [Kraken.Labels] in
 /-- **The builder's part of `J` in a memory that agrees on its slot and regions**, its flags' block not wrapping
 around. -/
 theorem builder_congr {i : Nat} {d d' : DataMem} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
-    {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} (hM : ModelFrame Model)
+    {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} (hM : ModelFrame (frameAt m0 1344) np up ups Model)
     (hB : BuilderAt d (frameAt m0 1344) lanes st np up ups fp) (hF : FlagsAt d st fp done)
     (hMd : Model i st fp done d) (hk : Kept d d') (hnw : ∀ f, fp = some f → NoWrap f.1 f.2)
     (ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) np up ups fp st) a → d'.get? a = d.get? a) :
     BuilderAt d' (frameAt m0 1344) lanes st np up ups fp ∧ FlagsAt d' st fp done ∧ Model i st fp done d' :=
   ⟨builderAt_congr hB ha, flagsAt_congr hF (fun f hf a hin => ha a ⟨f, by subst hf; simp [builderRegions], hin⟩) hnw,
-    hM _ _ _ _ _ _ _ _ _ _ hMd hk ha⟩
+    hM _ _ _ _ _ _ hMd hk ha⟩
 
 omit [Kraken.Labels] in
 /-- The flags' block, a builder's block (`BlocksOk`), does not wrap around. -/
@@ -213,7 +213,7 @@ theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk 
 
 omit [Kraken.Labels] in
 /-- **`J` reads no protected byte but the builder's slot** (`JFrame`). -/
-theorem jFrame (hM : ModelFrame Model) :
+theorem jFrame (hM : ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups Model) :
     JFrame σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
   intro os i σ lines d d' ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF, hO, hMd⟩ hk hs
   have ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st) a →
@@ -236,7 +236,7 @@ theorem live_apart_byte {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c
 /-- **`J` across `free` of one of the other blocks** (`JFree`), the builder's slot protected: the runtime's
 writes miss the builder's slot (protected) and its blocks (live, apart from the block freed), the builder's
 blocks stay live. -/
-theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame Model)
+theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups Model)
     (hslot : ∀ a, InRange (frameAt m0 1344) 328 a → Prot σ0 T sc m0 a) :
     JFree rt Sr σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
   intro os i σ σ' lines d d' bb G ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF, hO, hMd⟩ hbb hfb hG

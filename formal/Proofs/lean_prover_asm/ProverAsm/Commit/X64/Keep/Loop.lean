@@ -293,13 +293,54 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
     exact .inr ⟨"memcpy", by simp [runtimeSyms], hin⟩
   | _ + 4, hr' => cases hr'
 
+/-- **What `transform`'s call keeps**: a byte neither of what it writes of the frame (`climL`: the result's slot
+at `480`, the source's at `240`, the builder's at `1344`) nor of its footprint (`TrW`) keeps its bytes, across
+the sink's calls (`SinkFoot`) and the dispatch's frame (`TransformPost`'s). -/
+theorem keep_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
+    (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {σ σ' : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d1 d2 : MachineData} {dd : DataMem} {bb : BitVec 64 × Nat}
+    {os : List (BitVec 64 × Nat)} {NL : BitVec 64 → Prop} (hg1 : GotSlots σ d1.dmem) (hg2 : GotSlots σ' d2.dmem)
+    (hso : SameOutside dd d2.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d1 p ∧ NL p) ∨
+      InRange (frameAt m0 480) 48 p ∨ InRange bb.1 bb.2 p ∨ InRange (frameAt m0 240) 32 p))
+    (hfoot : SameOutside d1.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨
+      (d1.dmem.get? p).isNone ∨ NewB σ0 σ T sc.lines m0 os p ∨ InRange bb.1 bb.2 p ∨
+      ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)) :
+    ∀ a, ¬ InLim env climL a → ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb os d1 a →
+      d2.dmem.get? a = d1.dmem.get? a := fun a hl hw => by
+  by_cases hg : GotB a
+  · exact got_same hg1 hg2 hg
+  · have hnw := fun hx => hw ⟨hg, hx⟩
+    refine (hso a fun hx => ?_).trans (hfoot a fun hx => ?_)
+    · rcases hx with ⟨hx, -⟩ | hx | hx | hx
+      · exact hnw (.inl hx)
+      · exact hl (inLim_slot h h0 (o := 480) (n := 48) (by decide) (show (0, 488, 536) ∈ climL by decide)
+          (by decide) (by decide) hx)
+      · exact hnw (.inr (.inl hx))
+      · exact hl (inLim_slot h h0 (o := 240) (n := 32) (by decide) (show (0, 248, 280) ∈ climL by decide)
+          (by decide) (by decide) hx)
+    · rcases hx with hx | hx | hx | hx | hx | ⟨i, hi, hx⟩
+      · exact hl (inLim_slot h h0 (o := 1344) (n := 328) (by decide) (show (0, 1352, 1680) ∈ climL by decide)
+          (by decide) (by decide) hx)
+      · exact hnw (.inl (.inr (.inl hx)))
+      · exact hnw (.inl (.inr (.inr (.inl hx))))
+      · exact hnw (.inr (.inr hx))
+      · exact hnw (.inr (.inl hx))
+      · exact hnw (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
+
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
 `TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`); `J`'s bridge gives the sink's clauses
-(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`). -/
+(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`); the live blocks at the start have a byte
+each (`LivePos`), as `DispatchRt.trans` asks.
+
+`LivePos σ0` is a pending user decision, not a fact of the code: decision 2 in
+`docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
+together with decision 5 (the strict end bound `a.toNat + n < 2^64`). Once the user rules, `CommitPre` gives it. -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
+    (hpos : LivePos σ0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
@@ -343,27 +384,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have keep12 : ∀ a, ¬ InLim (cL.envAt k g st.data) climL a →
       ¬ TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
         (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data a →
-      st2.data.dmem.get? a = st1.data.dmem.get? a := fun a hl hw => by
-    by_cases hg : GotB a
-    · exact got_same hrt1.1.2.2 hD2.1.2.2 hg
-    · have hnw := fun hx => hw ⟨hg, hx⟩
-      refine (hso a fun hx => ?_).trans (hfoot a fun hx => ?_)
-      · rcases hx with ⟨hx, -⟩ | hx | hx | hx
-        · exact hnw (.inl hx)
-        · rw [hrdi] at hx
-          exact hl (inLim_slot h h0 (o := 480) (n := 48) (by decide) (show (0, 488, 536) ∈ climL by decide)
-            (by decide) (by decide) hx)
-        · exact hnw (.inr (.inl hx))
-        · exact hl (inLim_slot h h0 (o := 240) (n := 32) (by decide) (show (0, 248, 280) ∈ climL by decide)
-            (by decide) (by decide) hx)
-      · rcases hx with hx | hx | hx | hx | hx | ⟨i, hi, hx⟩
-        · exact hl (inLim_slot h h0 (o := 1344) (n := 328) (by decide) (show (0, 1352, 1680) ∈ climL by decide)
-            (by decide) (by decide) hx)
-        · exact hnw (.inl (.inr (.inl hx)))
-        · exact hnw (.inl (.inr (.inr (.inl hx))))
-        · exact hnw (.inr (.inr hx))
-        · exact hnw (.inr (.inl hx))
-        · exact hnw (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
+      st2.data.dmem.get? a = st1.data.dmem.get? a :=
+    keep_call h h0 hrt1.1.2.2 hD2.1.2.2 (fun p hp => hso p (by rwa [hrdi])) hfoot
   have hE0 : ∀ a, InLim (cL.envAt k g st.data) climL a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
   refine ⟨⟨fun a ha => keep12 a (fun h => ha (.inl h)) (fun h => ha (.inr (.inl h))),
@@ -371,7 +393,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (regionL hA rfl rfl hr hi).elim (fun hf => frame_not_trW h hSr hrt1 hk1 hrsp hfb1 hf hx) fun hg => hx.1 hg,
       hk12, hsaved.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq => by simp [cT] at hq, fun q hq => by simp [cT] at hq,
-    fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)), ?_⟩
+    fun a ha => .inl (covered_all (l := cL.dirty ++ limL ++ climL) (gC_gok _ _ _ _ st2.data) hcov
+      (ha.resolve_right fun h => h)), ?_⟩
   -- `PT` at `cT`: the ghosts but 48 as at `cL`, 48 the windows left after this one
   have look : ∀ i, i ≠ 48 → gC σT [] [] (cL.envAt k g st.data) st2.data i = g i := fun i hi => by
     rw [gC_gok σT [] [] _ st2.data i (by simp [exOf])]
@@ -388,7 +411,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (look 47 (by decide)).trans v47, (look 49 (by decide)).trans (v49.trans (look 38 (by decide)).symm),
     (look 46 (by decide)).trans v46, by omega, σ', lines', ev, tb,
     DispatchRt.trans hrt1 hD2 hk1 ⟨(rtK_start h).1, (rtK_start h).2.1, (rtK_start h).2.2.1⟩ h.2.2.2.2.1
-      (fun _ h => absurd h List.not_mem_nil), ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep
+      (fun _ h => absurd h List.not_mem_nil) hpos, ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep
         (live_step hD2 (hft r hr hn).1.1 hn (hft r hr hn).2.1) hk12, offLines_step hD2 hrt1.1.2.1 (hft r hr hn).1.1
         (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep (live_step hD2 hfb1.1 hpos8 hlb) hk12,
     offLines_step hD2 hrt1.1.2.1 hfb1.1 hlb, hal, ?_, ?_⟩
