@@ -77,6 +77,8 @@ structure P1610 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop wher
   count : (g 124).toNat = (preAbs (sp1 c)).pending.length
   lt : (preAbs (sp1 c)).pending.length < 4
   ground : (sp1 c).ground = none
+  /-- Region `8` the reduction table (ghost `93`). -/
+  tab : g 93 = addrOf redLabel
 
 /-- The scalar's limbs (ghosts `64`, `65`, `66`), the model's committed value. -/
 def CvAt (c : Call) (g : Nat → BitVec 64) : Prop :=

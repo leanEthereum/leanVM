@@ -142,6 +142,9 @@ theorem e1610b_cov : (c1608.dirty ++ lim0).all (covered (σCount w1608.S0) [] c1
 theorem w1608_ok : writesWithin w1608.S0 lim0 = true ∧
     writesWithin w1608.S0 [(0, 8, 1576)] = true := by
   heavy_decide
+/-- The sponge's count, RDI at `.LBB220_291`: its word at the transcript's `232`. -/
+theorem w1610_rdi : regOf w1598.S1 .rdi = .load 3 232 8 ∧ regOf w1608.S0 .rdi = .load 3 232 8 := by
+  heavy_decide
 
 /-! ### `1610`, the count `k` -/
 
