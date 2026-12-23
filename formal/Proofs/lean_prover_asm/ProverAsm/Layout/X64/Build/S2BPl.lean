@@ -165,7 +165,6 @@ theorem PlAt.keep {b : BitVec 64} {pl : List (Option LeanVM.Protocol.Verifier.Pl
 
 end
 
-end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
@@ -205,6 +204,8 @@ theorem start_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   have hq' := inRange_mono hq hlen
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq'
   exact ⟨(hin _ hq').1, (hin _ hq').2, hm j hj⟩
+
+end
 
 end
 
