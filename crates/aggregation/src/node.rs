@@ -10,7 +10,8 @@ use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
-use super::hints::{Hints, lean_pcs_hints, lean_sphincs_hints, lean_xmss_hints};
+use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
+use super::lean_pcs::lean_pcs_hints;
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
 use super::{AggregateClaims, LeanPcsStatement, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};

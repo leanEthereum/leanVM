@@ -4,9 +4,10 @@ use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, byte
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{
-    DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_pcs_claim_hints,
-    lean_sphincs_hints, lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
+    DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
+    lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
 };
+use super::lean_pcs::lean_pcs_claim_hints;
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
@@ -3695,7 +3696,7 @@ fn the_guest_refuses_too_many_raw_openings() {
     let opening = openings(0..1).remove(0);
     let second = [opening.clone()];
     let slot = lean_pcs_cells(&statement_of(&second));
-    let witness = super::hints::lean_pcs_hints(&second).expect("an honest opening");
+    let witness = super::lean_pcs::lean_pcs_hints(&second).expect("an honest opening");
     FORGE.with(|forge| {
         *forge.borrow_mut() = Some(Box::new(move |hints| {
             let meta = hints.entry_mut("meta", 0);
@@ -4317,7 +4318,7 @@ fn forged_lean_pcs_counts_are_rejected() {
     let refused = pcs_forgery_refusal(&claims, "one claim fewer", forge(count(0)));
     assert_refused_at(&refused, "pcs_statement", published);
     // A third claim's witness, so that no stream runs out.
-    let third = super::hints::lean_pcs_hints(&claims[1..]).unwrap();
+    let third = super::lean_pcs::lean_pcs_hints(&claims[1..]).unwrap();
     let refused = pcs_forgery_refusal(
         &claims,
         "one claim more",

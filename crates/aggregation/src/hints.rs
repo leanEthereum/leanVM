@@ -2,11 +2,9 @@
 
 use super::cells::{count, low_limb, pack_16_bytes};
 use super::error::AggregateError;
-use super::lean_pcs;
 use super::statement::{lean_sphincs_claim_hint, lean_xmss_claim_hint};
-use lean_pcs_verifier::PcsClaim;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
-use lean_vm_core::cpu::{from_scalar, to_scalar};
+use lean_vm_core::cpu::to_scalar;
 use lean_xmss::internals::{self as lx, PREFIX_LEN};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
@@ -86,32 +84,6 @@ impl Hints {
             .map(|(name, entries)| (name, entries.into_iter().map(scalars).collect()))
             .collect()
     }
-}
-
-/// A raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
-/// its bytes' hints ([`lean_pcs_claim_hints`]) and its opening's ([`lean_pcs::opening_hints`]).
-///
-/// # Errors
-///
-/// [`AggregateError::InvalidOpening`] if the native verifier rejects an opening.
-///
-/// # Panics
-///
-/// If the statement holds no claim or more than `lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`.
-pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
-    assert!((1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
-    let mut hints: SubHints = vec![("pcs_claims", vec![count(openings.len() - 1)])];
-    for (claim, proof) in openings {
-        // An opening of a size leanPCS has not is none the native verifier accepts.
-        let size = (claim.n().checked_sub(lean_pcs_verifier::MIN_VARIABLES))
-            .filter(|_| claim.n() <= lean_pcs_verifier::MAX_VARIABLES)
-            .ok_or(AggregateError::InvalidOpening)?;
-        let opening = lean_pcs::opening_hints(claim, proof)?;
-        hints.push(("pcs_n", vec![count(size)]));
-        hints.extend(lean_pcs_claim_hints(claim));
-        hints.extend(opening);
-    }
-    Ok(hints)
 }
 
 /// The digits of a WOTS+C codeword as the guest dispatches on them, `group` at a time, each group's index in base
@@ -369,18 +341,4 @@ pub(super) fn lean_sphincs_hints_at(
     }
     hints.push(("sp_top_q", top_q.collect()));
     (hints, valid && signed == *pk_root(pk))
-}
-
-// ============================ leanPCS: a claim's hints ============================
-
-/// The guest's `pcs_claim` hints: the root's five lanes (`pcs_root`), then `ood`, the point's coordinates and the
-/// value, one entry each (`pcs_elem`).
-pub(super) fn lean_pcs_claim_hints(claim: &lean_pcs_verifier::PcsClaim) -> SubHints {
-    let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
-    let elements = std::iter::once(&claim.commitment.ood)
-        .chain(&claim.point)
-        .chain([&claim.value]);
-    std::iter::once(("pcs_root", root.to_vec()))
-        .chain(elements.map(|&x| ("pcs_elem", vec![from_scalar(x)])))
-        .collect()
 }

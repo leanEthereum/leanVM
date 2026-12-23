@@ -1,4 +1,5 @@
-//! The guest's shapes and witness for a leanPCS opening (`pcs_open` in `guests/lean_ethereum.py`).
+//! The guest's shapes and witness for a raw leanPCS statement (`verify_lean_pcs_statement` in
+//! `guests/lean_ethereum.py`) and each of its openings (`pcs_open`).
 
 use super::cells::count;
 use super::child::QUERY_WINDOW_BITS;
@@ -97,11 +98,6 @@ pub(super) fn stream_cap() -> usize {
     sizes().map(stream_len).max().expect("a size")
 }
 
-/// A digest's five lanes.
-fn lanes(digest: &lean_pcs_verifier::Digest) -> [u64; 5] {
-    digest.words()
-}
-
 /// A node of a tree as the guest holds it, in the odd layout: `(0, d0) (d1, d2) (d3, d4)`.
 fn node_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
     [F192::new(0, d0, 0), F192::new(d1, d2, 0), F192::new(d3, d4, 0)]
@@ -160,7 +156,7 @@ fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut S
             queries.push(("pcs_owners", vec![count(owners[hashed])]));
         }
         for sibling in &path.siblings[..hashed] {
-            queries.push(("pcs_siblings", sibling_cells(lanes(sibling)).to_vec()));
+            queries.push(("pcs_siblings", sibling_cells(sibling.words()).to_vec()));
         }
         owners[..hashed].fill(at);
         let bytes: Vec<u8> = leaf.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -174,14 +170,14 @@ fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut S
             };
             if height >= walked {
                 // Several paths write the same cap node, each with the one value the proof gives it.
-                nodes[index] = lanes(&node);
-                nodes[index ^ 1] = lanes(sibling);
+                nodes[index] = node.words();
+                nodes[index ^ 1] = sibling.words();
                 active[index] = F192::ONE;
             }
             node = shake256_320(&[left.0, right.0].concat());
             index >>= 1;
         }
-        nodes[1] = lanes(&node);
+        nodes[1] = node.words();
     }
     hints.push(("pcs_caps", nodes[1..].iter().copied().flat_map(node_cells).collect()));
     hints.push(("pcs_cap_active", active[2..].to_vec()));
@@ -207,6 +203,42 @@ pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, 
     let levels = levels(claim.n());
     for (level, (shape, paths)) in levels.iter().zip(&replay.openings).enumerate() {
         tree_hints(level, shape, paths, &mut hints);
+    }
+    Ok(hints)
+}
+
+/// The guest's `pcs_claim` hints: the root's five lanes (`pcs_root`), then `ood`, the point's coordinates and the
+/// value, one entry each (`pcs_elem`).
+pub(super) fn lean_pcs_claim_hints(claim: &PcsClaim) -> SubHints {
+    let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
+    let elements = std::iter::once(&claim.commitment.ood)
+        .chain(&claim.point)
+        .chain([&claim.value]);
+    std::iter::once(("pcs_root", root.to_vec()))
+        .chain(elements.map(|&x| ("pcs_elem", vec![from_scalar(x)])))
+        .collect()
+}
+
+/// A raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
+/// its bytes' hints ([`lean_pcs_claim_hints`]) and its opening's ([`opening_hints`]).
+///
+/// # Errors
+///
+/// [`AggregateError::InvalidOpening`] if the native verifier rejects an opening.
+///
+/// # Panics
+///
+/// If the statement holds no claim or more than `lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`.
+pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
+    assert!((1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
+    let mut hints: SubHints = vec![("pcs_claims", vec![count(openings.len() - 1)])];
+    for (claim, proof) in openings {
+        // This refuses every opening the native verifier refuses, one of a size leanPCS has not among them, so the
+        // size below is in range.
+        let opening = opening_hints(claim, proof)?;
+        hints.push(("pcs_n", vec![count(claim.n() - MIN_VARIABLES)]));
+        hints.extend(lean_pcs_claim_hints(claim));
+        hints.extend(opening);
     }
     Ok(hints)
 }
