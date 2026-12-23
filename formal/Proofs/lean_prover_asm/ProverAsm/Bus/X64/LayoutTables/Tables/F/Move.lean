@@ -7,7 +7,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
 
 A leaf may copy a form's 24 bytes to another frame offset and then overwrite the source, or write at another offset
 the three words the cut knows at the form's: the form is then a record at its new offset (`GAt.reloc`,
-`GFacts.leafMv`), its tree unchanged. The forms' order among the records is free (`GFacts.perm`).
+`GFacts.leafMv`), its tree unchanged. The forms' order among the records is free (`GFacts.perm`). Likewise the
+`Flushes`' 48 bytes (`GAt.relocFl`, `GFacts.leafFl`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -19,6 +20,9 @@ open ProverAsm.Model.Layout.Verifier
 set_option Elab.async false
 
 @[expose] public section
+
+/-- A leaf leaves the frame's `w` words at `os` alone (`os = od`) or copies them to `od`. -/
+def movedW (S : SState) (os od w : Nat) : Bool := (os == od && untouched S 0 os (8 * w)) || copied S 0 od 0 os w
 
 /-- A leaf leaves the frame's 24 bytes at `os` alone (`os = od`) or copies them to `od`. -/
 def movedOk (S : SState) (os od : Nat) : Bool := (os == od && untouched S 0 os 24) || copied S 0 od 0 os 3
@@ -149,6 +153,58 @@ theorem GFacts.perm {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : N
   GFacts.regroup h h.2 fun _ hat =>
     let ⟨s', h1, h2⟩ := hat.perm hp
     ⟨s', h1, (h2.append_left _).symm⟩
+
+end
+
+
+/-- **G's records with their `Flushes` moved** to the frame's `fo'`: the other records' frame bytes kept, the
+`Flushes`' 48 bytes copied there. -/
+theorem GAt.relocFl {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s) (fo' : Nat)
+    (hb : Agree d d' (s.blocks r))
+    (hr : ∀ q ∈ ({ r with fl := none } : GRecs).recs, Same d d' (off fr q.1) (off fr q.1) q.2)
+    (hfl : r.fl.isSome → Same d d' (off fr r.fo) (off fr fo') 48) :
+    GAt { r with fo := fo' } d' fr s := by
+  have h0 : GAt { r with fl := none } d fr s :=
+    ⟨h.1, h.2.1, fun _ (hf : (none : Option FlushesRs) = some _) => absurd hf (by simp), h.2.2.2⟩
+  have hsub : ∀ x ∈ GShape.blocks { r with fl := none } s, x ∈ s.blocks r := fun x hx => by
+    simp only [GShape.blocks, Option.isSome_none, Bool.false_eq_true, ite_false, List.append_nil,
+      List.mem_append] at hx ⊢
+    tauto
+  obtain ⟨h1, h2, -, h4⟩ := h0.move (hb.mono hsub) hr
+  refine ⟨h1, h2, fun f hf => ?_, h4⟩
+  have hs : r.fl.isSome = true := by rw [hf]; rfl
+  exact ⟨(h.2.2.1 f hf).1.move (hfl hs) (hb.mono fun x hx => by
+    simp only [GShape.blocks, hs, ite_true, List.mem_append]; tauto), (h.2.2.1 f hf).2⟩
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+
+/-- **G's facts across a leaf that moves the `Flushes`** to the frame's `fo'` (`movedW`, six words), the other
+records' frame bytes left alone. -/
+theorem GFacts.leafFl (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+    {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hlim : ∀ {a}, InLim (c.envAt k g st.data) lim a →
+      InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
+    (hun : (({ r with fl := none } : GRecs).recs.all fun q => untouched Sy 0 q.1 q.2) = true)
+    (hrec2 : ∀ q ∈ ({ r with fl := none } : GRecs).recs, q.1 + q.2 ≤ 2072) (fo' : Nat)
+    (hmv : movedW Sy r.fo fo' 6 = true) (hfo : r.fo + 48 ≤ 2064 ∧ fo' + 48 ≤ 2064) :
+    GFacts rt σ0 m0 n { r with fo := fo' } pad g d1 := by
+  have hb0 := frame_region (d := st.data) hA hc
+  refine GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl fun s hat hag => ⟨s, hat.relocFl fo' hag (fun q hq =>
+    untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)) (fun _ => ?_), .refl _⟩
+  simp only [movedW, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hmv
+  rcases hmv with ⟨he, hu⟩ | hcp
+  · rw [← he]
+    exact untouched_same hm hb0 (by omega) hu
+  · have hmap : Mapped (c.envAt k g st.data).mem0
+        ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 r.fo) (8 * 6) := fun j hj => by
+      rw [Env.base_eq hb0, addr_add]
+      exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
+    have hs := copy_same hm hb0 (od := fo') (by omega) hcp hmap
+    rw [Env.base_eq hb0] at hs
+    exact hs
 
 end
 

@@ -27,14 +27,17 @@ set_option Elab.async false
 /-- The three stores at the frame's 88, 112 and 136, the `[Form; 3]` `memory` reads. -/
 abbrev storeR : List (Nat × FormRs) := [(88, sumF 5), (112, sumS 9 3), (136, sumS 10 3)]
 
+/-- The stores' offsets: their forms of height `0`, as `memory` needs. -/
+abbrev hzF : List Nat := [88, 112, 136]
+
 /-- F's records once the `Flushes` is one, empty, at the frame's 408. -/
-abbrev rFL : GRecs := { rFN with fl := some {} }
+abbrev rFL : GRecs := { rFN with fl := some {}, hz := hzF }
 
 /-- F's records at `fC1`: the stores, `col(pc, 1)` at 280. -/
 abbrev fsC1 : List (Nat × FormRs) := storeR ++ [(280, col 0 1)]
 
 /-- F's records at `fS`: the `Flushes` its first row, the stores. -/
-abbrev rFS : GRecs := { rFN with fl := some (({} : FlushesRs).stateStep 0 1), fs := storeR }
+abbrev rFS : GRecs := { rFN with fl := some (({} : FlushesRs).stateStep 0 1), fs := storeR, hz := hzF }
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
@@ -43,10 +46,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 408, `col(pc, 1)`'s form at 280. -/
 theorem fA3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 s2A3 (GFacts rt σ0 m0 7 { rFN with fs := pS2 ++ [(280, sumS 10 3)] } []) g st) :
+    (hA : AtT k S σ0 m0 s2A3 (GFacts rt σ0 m0 7 { rFNa with fs := pS2 ++ [(280, sumS 10 3)] } []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fC1
       (GFacts rt σ0 m0 7 { rFL with fs := fsC1 } []) g' st') st := by
   have hS : 2064 ≤ S := by omega
+  have hA := hA.reP (P' := GFacts rt σ0 m0 7
+    { rFN with hz := [280, 88, 56, 24, 112, 136], fs := pS2 ++ [(280, sumS 10 3)] } []) (hA.p.setHz (by decide))
   refine At2.walk hp hA (cuts := cutsT) (jt := jt) wTA ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := fA3_regs
   have hA0 : Std0 s2A3 = true := by decide
@@ -54,9 +59,9 @@ theorem fA3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
   have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
   have hb0 := frame_region (d := st.data) hA hA0
   have hF0 := GFacts.leafMv hpre hS hA hA0 hm hw (fun h => .inl h) (all_of_eq fA3_writes rfl) (by decide)
-    (mv [(280, 136), (56, 88), (24, 112)]) (all_of_eq (movedOk2_of fA3_moved) rfl) (by decide)
+    (mv [(280, 136), (56, 88), (24, 112)]) (all_of_eq (movedOk2_of fA3_moved) rfl) (by decide) (by decide)
   have hF : GFacts rt σ0 m0 7 { rFL with fs := storeR } [] g st1.data :=
-    hF0.addFl rfl (flushes_default hm hb0 (by decide) fA3_fl)
+    (hF0.setHz (hz := hzF) (by decide)).addFl rfl (flushes_default hm hb0 (by decide) fA3_fl)
   have hrdi : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 280 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hr2]
     show (s2A3.envAt k g st.data).base 0 + BitVec.ofInt 64 ((280 : Nat) : Int) = _
@@ -155,7 +160,7 @@ theorem fSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
   have hrdx : (reg st1.data .rdx).toNat = 1 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
     rfl
-  exact g_stateDerived (r0 := rFN) (fs0 := storeR) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl
+  exact g_stateDerived (r0 := { rFN with hz := hzF }) (fs0 := storeR) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl
     rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) fSD_call
     (by decide) hr1 hr2 hr5 hr6 hrsi hrdx (by decide) (by decide)
 

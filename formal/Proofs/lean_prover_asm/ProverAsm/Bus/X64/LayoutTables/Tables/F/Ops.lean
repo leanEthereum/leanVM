@@ -31,7 +31,7 @@ abbrev opsU (i : Nat) : List (Nat × FormRs) := ([(56, col 2 0), (24, col 3 0), 
 abbrev opsD : List FormRs := [col 2 0, col 3 0, col 4 0, col 5 0, col 6 0]
 
 /-- F's records at `fV`: the stores, the `Flushes` its first row, the operands at the frame's 280. -/
-abbrev rUV : GRecs := { rFS with vs := [(280, opsD)], hz := [280] }
+abbrev rUV : GRecs := { rFS with vs := [(280, opsD)], hz := hzF ++ [280] }
 
 /-- The `Flushes` after `bytecode`: `pc` `0`, `cnt_bc` `14`, `OP_DEREF`. -/
 abbrev flUB : FlushesRs := (({} : FlushesRs).stateStep 0 1).bytecode 0 14 opDerefRs opsD

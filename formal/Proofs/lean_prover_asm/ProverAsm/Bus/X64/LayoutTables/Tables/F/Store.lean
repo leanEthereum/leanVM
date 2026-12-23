@@ -93,7 +93,7 @@ theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
     (hpad : ∀ d2, blksAt bl (gC σs [(.rax, j)] [] ((cutG iA regsA wA bl retA).envAt k g st.data) d2) = blksAt bl g)
     (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] ((cutG iA regsA wA bl retA).envAt k g st.data) d2))
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
-    (hhz : r0.hz = [] := by rfl) :
+    (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FM rt σ0 m0 r0 (fs.map fun q => (ρ q.1, q.2)) bl j sz Q c) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -101,7 +101,7 @@ theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hA1 := hA.reP (P' := GFacts rt σ0 m0 c { r0 with fs := fs } (blksAt bl g)) hA.p.1
   have hF := GFacts.leafMv hpre hS hA1 hA0 hm (callOk2_within hok) (fun h => cutG_lim hA1 hl h) hun h2072 ρ hmv
-    hfr (fun _ _ h => by simp [hhz] at h)
+    hfr hz
   exact g_malloc (B := B) (padF := blksAt bl) hmal hSr hpre hA0 hB0 (take_rsG bl) hBr rfl hBal hBb hbn hA hm hpc
     hF (fun s _ => cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hok hcv hrsp hrdi h8 hsz hrec2 hg hj
     hpad hQ
@@ -171,8 +171,7 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
       (FS rt σ0 m0 r0 fs (bl0 ++ [(48, 8 * n), (49, 544)]) Q c) g st)
     (hkv : GP r0.cl c g → Q g →
       (ks.map fun s =>
-        (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).envAt k g st.data)).toNat) = ns)
-    (hhz : r0.hz = [] := by rfl) :
+        (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).envAt k g st.data)).toNat) = ns) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, f)]) bl0 (fun _ => True) c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
@@ -190,7 +189,7 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
     rw [hfb, show blksAt (bl0 ++ [(48, 8 * n), (49, 544)]) g = blksAt bl0 g ++ [(g 48, 8 * n), (g 49, 544)] from
       List.map_append ..]
     exact List.perm_append_comm.trans ((List.Perm.swap _ _ []).append_right _))
-    (by rw [off]; exact hform) fun h => by simp [hhz] at h
+    (by rw [off]; exact hform) fun _ => height_has hA hm hb0 ho (List.all_eq_true.mp hinl _ (by simp [formW]))
   exact g_drop (B := B) (p := p) hpre hS hA0 hB0 (take_rsG _) hp10 hBr rfl hBal hBb hbn hA hA.p.1
     (cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv ⟨hF2, trivial⟩
 
@@ -242,7 +241,8 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + 7)) →
       gC σs [] [] ((cutG iA regsA wA [(48, 16), (49, 544)] retA).envAt k g st.data) d2 j = g j)
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
-    (hhz : r0.hz = [] := by rfl) :
+    (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide) (hos0 : os ∉ r0.hz := by decide)
+    (hf2 : f2.terms ≠ [] := by decide) (hf2l : f2.terms.length ≤ 11 := by decide) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(280, ({} : FormRs).add f2)] } []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
@@ -257,7 +257,7 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
   have hb0 := frame_region (d := st.data) hA hA0
   have hA1 := hA.reP (P' := GFacts rt σ0 m0 7 { r0 with fs := fs } (blksAt [(48, 16), (49, 544)] g)) hA.p.1
   have hF := GFacts.leafMv hpre hS hA1 hA0 hm hw' (fun h => cutG_lim hA1 hl h) hun h2072 ρ hmv hfr
-    (fun _ _ h => by simp [hhz] at h)
+    hz
   -- the inline form at the frame's `oi`, a record
   obtain ⟨h48, h48a⟩ := hA.p.1.2 (g 48, 16) (by simp [blksAt])
   have h49 := (hA.p.1.2 (g 49, 544) (by simp [blksAt])).1
@@ -269,7 +269,8 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     Term.leaf_blocks _ _ (by decide) _
   have hF2 := GFacts.addForm hF (by
     rw [hfb, List.append_nil]
-    exact List.Perm.swap _ _ []) hform' fun h => by simp [hhz] at h
+    exact List.Perm.swap _ _ []) hform' fun _ =>
+      height_has hA hm hb0 hoi (List.all_eq_true.mp hinl _ (by simp [formW]))
   -- `Form::default()` at the frame's `os`
   have hwe := List.all_eq_true.mp hempty
   have e0 : UsizeAt st1.data.dmem (fr0 m0 + BitVec.ofNat 64 os) 0 :=
@@ -280,12 +281,14 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     refine ⟨e0, ?_, rfl⟩
     rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact e16
-  have hF3 := GFacts.addForm (pad' := []) hF2 List.Perm.nil hempty' fun h => by simp [hhz] at h
+  have hF3 := GFacts.addForm (pad' := []) hF2 List.Perm.nil hempty' fun h => absurd h hos0
   have hF4 : GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(os, ({} : FormRs)), (ox, f2)] } [] g st1.data :=
     GFacts.perm hF3 hperm
   refine g_formAdd (rk := { r0 with fs := fsk }) hadd hSr hpre hA0 hB0 (take_rsG _) (le_refl _)
     (by rw [hBr]; exact (take_rsG _).symm) rfl hBal hBb hbn FormRs.empty_sorted hA hm hpc hF4
-    (fun s hat j hj b sz hb i hi => ?_) hrod hw3 hwp hok hcv hr1 hr2 hr3 hr4 hrec hrec2 (fun h => by simp [hhz] at h) hg
+    (fun s hat j hj b sz hb i hi => ?_) hrod hw3 hwp hok hcv hr1 hr2 hr3 hr4 hrec hrec2
+    (fun _ => ⟨.inr ⟨by rw [off]; exact e0, hf2⟩, le_trans (FormRs.add_length_le _ _)
+      (by show 0 + f2.terms.length ≤ 11; omega)⟩) hg
   -- the born regions: the result's buffer, and the inline form's two blocks, now the record's at `oi`
   have hj : j = 6 ∨ j = 10 ∨ j = 11 := by simpa [cutG] using hj
   obtain ⟨-, -, -, hl', hfs'⟩ := hat
