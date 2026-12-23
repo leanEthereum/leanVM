@@ -111,8 +111,8 @@ def bB2 : Cut2 := cutB 429 (bR1 ++ [(.r15, .ptr 50 0), (.rax, .ptr 51 0)]) (bWS 
 /-- `col(fp, 0)` a record at the frame's 408; `state_derived` returns to 446. -/
 def bSD : Cut2 := cutB 440 bR1 bWS (ret := 446)
 
-/-- After `state_derived`: the `Flushes` at the frame's 1176 its first row; `malloc(8)` returns to 447. -/
-def bS : Cut2 := cutB 446 bR1 bWS (ret := 447)
+/-- After `state_derived`: the `Flushes` at the frame's 1176 its first row; `malloc(8)` returns to 448. -/
+def bS : Cut2 := cutB 446 bR1 bWS (ret := 448)
 
 /-- `bEnd`: phase B done, KECCAK's `Flushes` at the frame's 88, the columns' capacity at 384 and pointer at 376,
 their length in RBX; `free` (the cells' `Vec`) returns to 1294 at phase C's `malloc`. -/
