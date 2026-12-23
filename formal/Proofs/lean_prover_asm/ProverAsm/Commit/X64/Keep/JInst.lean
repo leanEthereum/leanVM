@@ -305,7 +305,22 @@ theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
     exact ⟨hf.1, .inl hf.2.1, fun a ha => (hf.byte ha).elim .inl fun h => .inr (.inl h), hoff r hr h0,
       hos r hr h0⟩
 
+omit [Kraken.Labels] in
+/-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them
+giving a tree `finish` returns with the committed word's nodes (`hfin`). -/
+theorem jFinish {msg : List K}
+    (hfin : ∀ b st done d, b ≤ 1 → Model (2 ^ b) st done d → ∃ t, st.finish = some t ∧
+      t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
+      ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
+        t.node j i = treeNode (codeLogOf m0)
+          (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) :
+    JFinish σ0 T sc lanes m0 msg (JInst σ0 T sc lanes m0 Model) := by
+  rintro os b σ lines d hb ⟨-, st, np, up, ups, fp, done, hB, hF, hO, hMd⟩
+  obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st done d.dmem hb hMd
+  exact ⟨st, np, up, ups, fp, done, t, hB, hF, hft, hn, hc, hnode, hO.1, hO.2⟩
+
 #guard_axioms jFrame
+#guard_axioms jFinish
 #guard_axioms jStart
 #guard_axioms jFree
 
