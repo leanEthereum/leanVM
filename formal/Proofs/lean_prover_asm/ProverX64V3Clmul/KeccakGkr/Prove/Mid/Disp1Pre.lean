@@ -33,13 +33,13 @@ public section
 
 variable [Host] {c : Call}
 
-/-- `K1`'s slots are region `0`'s `48`–`56`, `64`–`72`, `72`–`76`: a frame byte below `48` or from
+/-- `kitK1`'s slots are region `0`'s `48`–`56`, `64`–`72`, `72`–`76`: a frame byte below `48` or from
 `76` is in none. -/
 theorem offSlots_K1 (he : Entry c) {o : Nat} (ho : o < 2016) (h : o < 48 ∨ 76 ≤ o) :
-    OffSlots K1 c o := by
+    OffSlots kitK1 c o := by
   unfold OffSlots
   intro s hs
-  simp only [K1, List.mem_cons, List.not_mem_nil, or_false] at hs
+  simp only [kitK1, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl
   · exact offSlot_of he ho (by decide) (by dsimp only; omega)
   · exact offSlot_of he ho (by decide) (by dsimp only; omega)
@@ -83,16 +83,16 @@ public section
 variable [Host] {k : Nat} {c : Call} {g : Nat → BitVec 64} {st : MachineState}
   {lines : Nat → BitVec 64 × Nat} {σc : RtState} {sl : List (Nat × Nat × DVal)} {m : DataMem}
 
-/-- The `8` bytes of a frame word from region `0`'s `o`, `76 ≤ o`, miss `K1`'s slots. -/
+/-- The `8` bytes of a frame word from region `0`'s `o`, `76 ≤ o`, miss `kitK1`'s slots. -/
 theorem offK1 (he : Entry c) {o : Nat} (h76 : 76 ≤ o) (ho : o + 8 ≤ 2016) :
-    ∀ i < 8, OffSlots K1 c (o + i) := fun _ _ ↦ offSlots_K1 he (by omega) (.inr (by omega))
+    ∀ i < 8, OffSlots kitK1 c (o + i) := fun _ _ ↦ offSlots_K1 he (by omega) (.inr (by omega))
 
 /-- **The job's memory at the call's entry** (`FoldsMem`): the environment's words in the frame
 (`frame_ptr`, `frame_var`, off the site's slots), the groups and their slots and
 `committed_weights` (bytes of the run's blocks, `block_same`), `block_weights` (read bytes,
 `rd_same`), the buffer a block of the run. -/
 theorem foldsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g st)
-    (hr : RunAt c lines (blk731 c g) (sp1 c) σc st.data) (hk : PubKeep K1 c sl st.data m) :
+    (hr : RunAt c lines (blk731 c g) (sp1 c) σc st.data) (hk : PubKeep kitK1 c sl st.data m) :
     FoldsMem (yOf c g st.data.dmem) m := by
   have hP := hA.p.p.p
   have hp := hP.p
@@ -304,7 +304,7 @@ theorem foldsR_cases (hP : P731 c g st.data) {p : BitVec 64}
 bytes of stack within the call's, memory as the publication left it from the head (`PubKeep`). -/
 theorem pre1_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g st)
     (hr : RunAt c lines (blk731 c g) (sp1 c) σc st.data) {m : MachineData}
-    (hk : PubKeep K1 c sl st.data m.dmem) (hrsp : rspOf m = c.base + 8#64) {S : Nat}
+    (hk : PubKeep kitK1 c sl st.data m.dmem) (hrsp : rspOf m = c.base + 8#64) {S : Nat}
     (hS : S + 8 ≤ c.S) : Pre1 S c (yOf c g st.data.dmem) st.data σc lines m := by
   have hP := hA.p.p.p
   have hdj := List.pairwise_append.mp hP.run.2.2
