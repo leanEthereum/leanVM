@@ -190,7 +190,7 @@ theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
     (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => by
       rcases h with ⟨h1, h2, h3, -⟩ | h
       exacts [.inl ⟨h1, h2, h3⟩, .inr h]
-  rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩
+  rcases hs with ⟨g, hA, -⟩ | ⟨g, hA⟩
   · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
       (j := 0) hA
   · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
