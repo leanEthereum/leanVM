@@ -676,11 +676,18 @@ flag clear and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the o
 live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as `ClaimPre`,
 `OffRt` and `JobHeap` give the trampoline); it either reaches a stop entry (a failed allocation's
 `handle_error`) or returns to the
-runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live (the blocks it allocated
-and keeps among them), and owns only what `σ` owned or was unmapped (it may allocate: the Merkle builder's
-`OnceLock`), with memory `eff first xs` up to `Same` but for the pool's frame of
-a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and unmapped memory but for the blocks
-it allocated and keeps), and the callee-saved registers kept; as the pool's `JobSpec` asks of a claim. -/
+runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and owns only what
+`σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to
+`Same` but for the pool's frame of a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and
+unmapped memory but for the blocks it allocated and keeps), and the callee-saved registers kept; as the pool's
+`JobSpec` asks of a claim. The blocks it allocates and keeps are tracked: each block live after the call and
+not before is made of memory the runtime owned or that was unmapped (`RtMem` with no scratch lines, as
+`RtStep`'s last clause asks of a claim) and is in the job's heap after the call; and each block of the heap
+after the call was in the heap before it or was not live before it: one the trampoline's `HeapPre` placed off
+the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the claim needs). The call
+writes only the job's bytes `J`, the blocks of the job's heap before or after it (the Merkle builder's flags'
+block, allocated by an earlier call, gets each later flag) and its frame (`RtFrame`): the claim that calls
+the sink several times in a row keeps every other byte. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -694,7 +701,11 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
     (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
         SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
-      ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
+      (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
+      (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ 0 noLines m.dmem p) ∧
+      (∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live) ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
+      SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
+        (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
         Saved m m' ∧ m'.df = false)
 
 /-! ### Admissible over blocks -/

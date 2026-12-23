@@ -19,9 +19,9 @@ went from `σ0` to `σ` as a claim may take it.
 - `safe_call`: a byte that is not the sink's, the runtime's or its heap's at the claim's start, nor
   on the sink's stack, is kept by a call (`Safe`).
 
-`SinkPost` holds three facts of the sink's return that `SinkSpec` does not state yet (each new live
-block was the runtime's or unmapped memory, is in the job's heap, and the heap's blocks are its old
-ones or new): `SinkSpecR` is `SinkSpec` with them, which the proof takes until `SinkSpec` states them.
+`SinkPost` holds the facts of the sink's return the calls use (each new live block was the runtime's
+or unmapped memory, is in the job's heap, and the heap's blocks are its old ones or new): `SinkSpecR`
+is `SinkSpec` with them in this form, and `sinkSpecR_of_sinkSpec` gives it from `SinkSpec`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.HandOver
@@ -59,6 +59,16 @@ def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : B
       GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i))
     (fun m m' ↦ (∃ σ', SinkRel j (RtFrame S σ σ' 0 noLines noLines m) m'.dmem (j.eff first xs m.dmem) ∧
         SinkPost rt H σ σ' m.dmem m'.dmem) ∧ Saved m m' ∧ m'.df = false)
+
+/-- `SinkSpec` states `SinkPost`'s facts: each new live block's bytes are `RtMem` with no scratch lines,
+the runtime's or unmapped memory. -/
+theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
+    SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
+  (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
+      hold, hnh, _⟩, hsv, hdf⟩ ↦
+    ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl
+      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh, hold⟩⟩, hsv, hdf⟩
 
 /-- **What a claim keeps from call to call**, the runtime from `σ0` at its start `m0` (`S` bytes of
 stack, the workers' scratches holding `lines`), now at `σ` with memory `m`, the calls' effects `E`,
