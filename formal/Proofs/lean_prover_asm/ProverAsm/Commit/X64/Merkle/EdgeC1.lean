@@ -69,6 +69,17 @@ theorem cut_le_log {kk : Nat} : cutOf (2 ^ kk) ≤ Nat.log2 (2 ^ kk) := by
     omega
   · exact Nat.zero_le _
 
+/-- A list `f 0, …, f (n - 1)` is pairwise `R` when each earlier one is `R` to each later one. -/
+theorem pairwise_map_range {α : Type} {R : α → α → Prop} {f : Nat → α} :
+    ∀ {n : Nat}, (∀ i i', i < i' → i' < n → R (f i) (f i')) → ((List.range n).map f).Pairwise R
+  | 0, _ => by simp
+  | n + 1, h => by
+    rw [List.range_succ, List.map_append, List.pairwise_append]
+    refine ⟨pairwise_map_range fun i i' hii hi' => h i i' hii (by omega), by simp, ?_⟩
+    simp only [List.map_cons, List.map_nil, List.mem_singleton, List.mem_map, List.mem_range]
+    rintro _ ⟨i, hi, rfl⟩ _ rfl
+    exact h i n hi (by omega)
+
 variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
@@ -147,7 +158,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       rw [not_eval, andSelf_eval] at h
       have h' : ¬(Sym.var 43).eval (cC1.envAt k g st.data) = 0 := by simpa using h
       exact h'
-    obtain ⟨hblk43, hz43, hap43⟩ := hcal0.resolve_left hne
+    obtain ⟨hblk43, hz43, hap43, hnp43, hpr43⟩ := hcal0.resolve_left hne
     obtain ⟨hr1, hr2, hsaved, hso⟩ := hA.exit hm hpc (lim := limX) (by decide +kernel)
     have hrtf' : RtF rt σ0 m0 σr st'.data.dmem :=
       rtf_walk hbase.cm.rtf hA.wf hm (lim := limX) (by decide +kernel) (fun q hq b sz hbq => by
@@ -159,8 +170,8 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         · exact (h b sz hbq).1) hreg
         fun q hq _ _ hr _ hi => notGot_rsL hpre (by omega) hA.fixed rfl hbase.cm.rtf hbox (j := kOf nl)
           (by omega) (by rw [← h40]; exact h42) (idx_of (P := fun r => r < 2 ∨ r = 6) (by decide) hq) hr hi
-    obtain ⟨u, hu⟩ := Slots.step hm hA.wf (by decide +kernel) hent h6 hbox.blk (by omega) rfl hsl
-      (by decide +kernel) (by decide +kernel) hun.1 hblk43 hz43 hap43
+    obtain ⟨u, hu, hpw⟩ := Slots.step hm hA.wf (by decide +kernel) hent h6 hbox.blk (by omega) rfl hsl
+      (by decide +kernel) (by decide +kernel) hun.1 hblk43 hz43 hap43 hnp43 hpr43
     have hlh' : LeafHasherAt st'.data.dmem (g 5) (hasher rw dw lw) := lh_move (p := g 17 + BitVec.ofNat 64 336)
       hbase.lh fun i hi => by
         have := copy_get2 hm h1r (o := 0) (n := 224) (by decide) h0 (src := 336) (by decide +kernel) hi
@@ -213,7 +224,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
     refine .done _ (.inl ⟨hr1, hr2, σr, g 25, g 30, (List.range (kOf nl + 1)).map u,
       ⟨hsaved, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_, hrtf'.got⟩,
       fun p hp => hrtf'.own p hp, hrtf'.keeps, fun b hb hn => fresh_of_blk hpre.1 (hrtf'.blks b hb hn) hrtf',
-      hm.df.trans hbase.cm.df, ?_, ?_⟩)
+      hm.df.trans hbase.cm.df, ?_, ?_, ?_⟩)
     · rcases h with h | h | h | h
       · rcases hcl a h with h | h | h | h
         · exact .inr (.inl h)
@@ -265,6 +276,52 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       · exact fresh_of_blk hpre.1 hbox.blk hrtf'
       · rw [unitCount_eq, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj]
         exact fresh_of_blk hpre.1 (hu j hj).blk hrtf'
+    · -- the builder and its buffers pairwise apart: the result is none of the run's blocks, and each block
+      -- the run allocated is apart from those allocated before it
+      rw [← hg5]
+      have hres : ∀ b n, Blk σ0 m0 σr b n → 0 < n → Apart (g 5) 328 b n := fun b n hb hn => by
+        by_contra hna
+        obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (by decide) hn hna
+        have hw5 := hnw1
+        have hwb := hb.noWrap
+        rw [← hg5] at hw5
+        unfold NoWrap at hw5 hwb
+        have ea : g 5 + BitVec.ofNat 64 (a.toNat - (g 5).toNat) = a :=
+          BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+        have eb : b + BitVec.ofNat 64 (a.toNat - b.toNat) = a :=
+          BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+        have he := result_ent (Srt := Srt) hpre hS (i := a.toNat - (g 5).toNat) (by omega)
+        rw [← hg5, ea, ← eb] at he
+        exact ent_not_blk hb (by omega) he
+      have hnp : 0 < 32 * lenOf nl := lenOf_pos32 ⟨kk, hnl, h62⟩
+      have hupos : ∀ j < kOf nl + 1, 0 < 8 * unitsOf nl j := fun j hj => by
+        have := units_pos_of (nl := nl) ⟨kk, hnl, h62⟩ (i := j) (by omega)
+        omega
+      have hslot : ∀ j < kOf nl + 1,
+          (((List.range (kOf nl + 1)).map u).getD j 0, 8 * unitCount (Builder.new nl rw dw lw lanes) j) =
+            (u j, 8 * unitsOf nl j) := fun j hj => by
+        rw [unitCount_eq, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj]
+        rfl
+      simp only [builderRegions, Option.toList, List.append_nil, hlen]
+      refine List.pairwise_cons.mpr ⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => ?_,
+        List.pairwise_cons.mpr ⟨fun r hr => ?_, pairwise_map_range fun i i' hii hi' => ?_⟩⟩⟩
+      · simp only [List.mem_cons, List.mem_map, List.mem_range] at hr
+        rcases hr with rfl | rfl | ⟨j, hj, rfl⟩
+        · exact hres _ _ hbase.nodes.blk hnp
+        · exact hres _ _ hbox.blk (by omega)
+        · rw [hslot j hj]
+          exact hres _ _ (hu j hj).blk (hupos j hj)
+      · simp only [List.mem_cons, List.mem_map, List.mem_range] at hr
+        rcases hr with rfl | ⟨j, hj, rfl⟩
+        · exact apart_comm hbox.nodes
+        · rw [hslot j hj]
+          exact apart_comm (hu j hj).nodes
+      · simp only [List.mem_map, List.mem_range] at hr
+        obtain ⟨j, hj, rfl⟩ := hr
+        rw [hslot j hj]
+        exact apart_comm (hu j hj).apart
+      · rw [hslot i (by omega), hslot i' hi']
+        exact apart_comm (hpw i' hi' i hii)
   · rintro st' ⟨-, hc, -⟩
     have h1 : ((SBool.cmp .ult .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1))).or
         (.cmp .eq .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1)))).eval (cC1.envAt k g st.data) = false := hc.2.1

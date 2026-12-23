@@ -97,13 +97,13 @@ def PC2 (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc 
     (d : MachineData) : Prop :=
   PE rt σ0 T pool wp cell sc m0 J (fun _ _ _ _ d => CopyAt m0 d.dmem) g d
 
-/-- **`J` across `free`** (`Sr` bytes of stack, all protected) of one of the other blocks `bb ∈ os`, handed out
+/-- **`J` across `free`** (`Sr` bytes of stack, all protected and none of the builder's) of one of the other blocks `bb ∈ os`, handed out
 along the fragment: the runtime takes from `σ` to `σ'`, its gift `G` in `bb`, every other live block kept. -/
 def JFree (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (J : JRel) :
     Prop :=
   ∀ os i σ σ' lines (d d' : MachineData) (bb : BitVec 64 × Nat) (G : BitVec 64 → Prop), J os i σ lines d →
     bb ∈ os → FreshK σ0 σ m0 bb d → (∀ a, G a → InRange bb.1 bb.2 a) →
-    (∀ p, scratch d Sr p → Prot σ0 T sc m0 p) → RtPost rt Sr σ σ' G d d' →
+    (∀ p, scratch d Sr p → Prot σ0 T sc m0 p ∧ ¬ InRange (frameAt m0 1344) 328 p) → RtPost rt Sr σ σ' G d d' →
     (∀ c ∈ σ.live, c ≠ bb → c ∈ σ'.live) → J os i σ' lines d'
 
 end
@@ -666,7 +666,9 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   rw [eg]
   exact ⟨hdf2, hG, hfl, v43, deferred, deep, maxG, hpl, σ', lines, ev, tb, hD, hnl2,
     hJE _ _ σ σ' lines s1.data st2.data _ G hJ1 List.mem_cons_self hfb1 hG1
-      (fun p hs => prot_below h (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1) hpost hl1, trivial⟩
+      (fun p hs => ⟨prot_below h (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1, fun hb =>
+        hF.not_below h.2.2.2.1.1 (hF.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hb)
+          (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1⟩) hpost hl1, trivial⟩
 
 /-- **From `cF`: `memcpy` of the builder to `480`**, the plan keeping nothing, to `cC2` with `PC2`
 (`memcpy_call`). -/

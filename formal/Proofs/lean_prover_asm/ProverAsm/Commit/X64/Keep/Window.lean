@@ -117,11 +117,14 @@ def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
       (g 42).toNat % 8 = 0 ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d
 
-/-- **`J` before the first window** (`cM_step`'s bridge hypothesis): the builder `new` left, its buffers handed
-out along the fragment and none of the other blocks `os`. -/
-def JStart (σ0 : RtState) (lanes : Nat) (sc : Scratches) (m0 : MachineData) (J : JRel) : Prop :=
-  ∀ os σ d np up ups, BuilderKe σ0 lanes m0 np up ups σ d →
-    (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) → J os 0 σ sc.lines d
+/-- **`J` before the first window** (`cM_step`'s bridge hypothesis): the runtime from the start a call that
+dispatches, the start's data memory kept, the builder `new` left, its buffers handed out along the fragment,
+pairwise apart and none of the other blocks `os`. -/
+def JStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (lanes : Nat) (sc : Scratches)
+    (m0 : MachineData) (J : JRel) : Prop :=
+  ∀ os σ d np up ups, DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d → Kept m0.dmem d.dmem →
+    BuilderKe σ0 lanes m0 np up ups σ d → (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) →
+    J os 0 σ sc.lines d
 
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
 def aboveB (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
@@ -398,13 +401,13 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         omega
       exact .inr ⟨freshK_of_fresh (b := (reg st2.data .rax, 8 * winWords m0 b)) hRt.2.2.1 hk1 hσ
         ⟨hH, by rw [hl]; exact List.mem_cons_self, hnot⟩ (by omega), hali 3 (by decide) (show 8 ≤ _ by omega),
-        fun r hr hn => hd.1 r (hn1.2 r hr hn).1, fun r hr hn he => hnot (he ▸ (hb1.2 r hr hn).1)⟩
+        fun r hr hn => hd.1 r (hn1.2 r hr hn).1, fun r hr hn he => hnot (he ▸ (hb1.2.1 r hr hn).1)⟩
 
 /-- **From `cM` to the windows' loop** (`cL`): `handle_error` on a null block, the panics, or the division of the
 window's words by `row_words` (32- or 64-bit, exact) to `cL` with `PL`, no window done, `J 0` from the builder
 `new` left. -/
 theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hS : 8 ≤ S) {J : JRel} (hJ : JStart σ0 lanes sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
+    (hS : 8 ≤ S) {J : JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt σ0 T pool wp cell sc lanes m0) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
       (PL rt σ0 T pool wp cell sc m0 J) g' s) ∨ AtStop s) st := by
@@ -504,7 +507,8 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (2 ^ b - (winsS.eval _).toNat) σ sc.lines s.data
       rw [wins_eval env22 env38 (by omega) (by omega), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega)), Nat.sub_self, look 42 (by omega)]
-      refine hJ _ σ _ np up ups (hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
+      refine hJ _ σ _ np up ups (rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw))
+        (hA1.kept.trans hk) (hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
         fun a ha => writes_lim h h0 (by decide) (by decide) ha) fun r hr hn ho => ?_
       rcases List.mem_cons.mp ho with he | ho
       · exact (hbuf.resolve_left h42).2.2.2 r hr hn he

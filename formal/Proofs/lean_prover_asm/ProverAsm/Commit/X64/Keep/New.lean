@@ -173,8 +173,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _ _) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh⟩ := hq
-  rw [hrdi] at hbuild hfresh
+  obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh, hpw⟩ := hq
+  rw [hrdi] at hbuild hfresh hpw
   refine ⟨CallEff.of_rtpost_in hpost hk1 hown
       (fun a ha => .inl (outK_below h hS8 (Fragment.callee_scratch hstk hSr hrsp ha).1))
       (fun a ha => ?_) (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi => ?_),
@@ -184,7 +184,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1344) (n := 328) (by decide) (by rw [hrdi] at ha; exact ha))
       (new_of_fresh hnl), np, up, ups, hbuild,
-    fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn⟩
+    fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn,
+    (List.pairwise_cons.mp hpw).2⟩
   · -- the builder's 328 bytes are the range `(0, 1352, 1680)` of the frame region
     rw [hrdi] at ha
     have hnw : NoWrap (frameAt m0 1344) 328 :=

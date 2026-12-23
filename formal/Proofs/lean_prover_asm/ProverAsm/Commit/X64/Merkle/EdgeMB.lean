@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Merkle.Keep
+public import ProverAsm.Commit.X64.Merkle.Lvl
 public meta import ProverAsm.Commit.X64.Merkle.Keep
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -86,7 +86,8 @@ theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     · rw [hn] at hH hlive
       have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
       exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk))
-        (keeps_cons hlive), hmf, .inr ⟨hne, hblk⟩⟩
+        (keeps_cons hlive), hmf, .inr ⟨hne, hblk, apart_new hH (fun _ h => h) (by omega) hrtf1
+          hbase.nodes.blk.live (lenOf_pos32 hbase.cm.pow) hbase.nodes.blk.noWrap⟩⟩
   · have := W_big
     simp only [μ, phase]
     simp
