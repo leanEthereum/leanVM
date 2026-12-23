@@ -207,9 +207,11 @@ end Entry
 /-! ## The outer memory -/
 
 /-- **What a run may write besides `grind`'s frame**: the stack below the frame, the runtime's
-memory, the pool's (with two threads or more: with one the code never dispatches), the workers' scratches and what they regrow into, and the proof's old block. -/
+memory, the pool's but the workers' array (with two threads or more: with one the code never
+dispatches), the workers' scratches and what they regrow into, and the proof's old block. -/
 def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
-  InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨ (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q) ∨
+  InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨
+    (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q ∧ ¬InRange c.wp (workerBytes * c.T) q) ∨
     ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
 
 /-- **The proof's old block as at the entry**: `Out` lets the proof's growth write it; nothing
@@ -251,7 +253,7 @@ theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hlow h
   · exact hown h
-  · exact (he.shared q (.inl (.inl h.2))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+  · exact (he.shared q (.inl (.inl h.2.1))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
       hreg.choose_spec.2⟩ |>.elim
   · exact he.not_scratch hreg hi hs
   · exact hown h
@@ -289,7 +291,7 @@ theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 6
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hstk (InRange.mono h (by show c.n - 672 ≤ c.n + 8; omega))
   · exact hown h
-  · exact (he.shared q (.inl (.inl h.2))).1 hin'
+  · exact (he.shared q (.inl (.inl h.2.1))).1 hin'
   · exact he.not_scratch hreg hi hs
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h

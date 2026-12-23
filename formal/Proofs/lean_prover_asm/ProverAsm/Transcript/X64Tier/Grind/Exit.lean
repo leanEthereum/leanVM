@@ -95,7 +95,7 @@ theorem oblock_off {q : Region} (hq : q ∈ c.oblocks) {i : Nat} (hi : i < q.2) 
   · rintro (h | h | h | (⟨j, hj, hs⟩ | h | h) | h)
     · exact he.not_block (.inl (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))) hB hin
     · exact hown h
-    · exact (he.shared _ (.inl (.inl h.2))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+    · exact (he.shared _ (.inl (.inl h.2.1))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
         hreg.choose_spec.2⟩
     · exact he.not_scratch hreg hj hs
     · exact hown h
@@ -148,7 +148,7 @@ theorem out_post {q : BitVec 64} (h : Out c q) :
   rcases h with h | h | h | h | h
   · exact .inl (.inl (InRange.mono h (by omega)))
   · exact .inl (.inr (.inl h))
-  · exact .inl (.inr (.inr (.inr (.inl h.2))))
+  · exact .inl (.inr (.inr (.inr (.inl h.2.1))))
   · exact .inl (.inr (.inr (.inr (.inr h))))
   · exact .inr h
 

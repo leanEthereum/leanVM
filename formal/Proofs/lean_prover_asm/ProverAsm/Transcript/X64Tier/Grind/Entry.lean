@@ -179,7 +179,7 @@ theorem topo {q : BitVec 64} (hq : InRange (addrOf topologyLabel) topoBytes q) :
   · exact hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..),
       InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega)⟩
   · exact hown h
-  · exact ((he.poolPre h.1).statics q h.2).1 (.inl (InRange.mono hq (by decide)))
+  · exact ((he.poolPre h.1).statics q h.2.1).1 (.inl (InRange.mono hq (by decide)))
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _

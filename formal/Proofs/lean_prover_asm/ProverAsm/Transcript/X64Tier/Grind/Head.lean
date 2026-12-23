@@ -595,7 +595,7 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hstk (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))
   · exact hown h
-  · exact (he.poolPre h.1).itApart h.2
+  · exact (he.poolPre h.1).itApart h.2.1
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _
