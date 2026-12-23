@@ -108,7 +108,8 @@ theorem fail_path (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.a
 
 /-- **The allocator's core.** -/
 theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre wrt S σ m)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem) :
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
+    (hn0 : 0 < (reg st.data .rdi).toNat) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
       KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem) ∨
         AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat)) st := by
@@ -333,7 +334,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
       exact (hfree _ (by rw [e]; exact Nat.le_refl _) (by rw [e]; omega)).1
     · simp only [grant, List.mem_cons] at hb
       rcases hb with rfl | hb
-      · exact ⟨hmap3, hqn, hne, by omega⟩
+      · exact ⟨hmap3, hqn, hne, by omega, hn0, by rw [hq]; omega⟩
       · exact ⟨fun i hi' => hk3 _ ((hpre.2.2.1.2.2 b hb).1 i hi'), (hpre.2.2.1.2.2 b hb).2⟩
   · refine gotSlots_post (σ' := grant σ q n) (m' := st3.data) (G := fun _ => False) hpre.2.2.2.2.1 hpre.2.2.2.2.2
       (fun p hp' => hsame3 p fun ho => hp' (.inl ho)) (fun _ _ _ _ h => h) (fun _ h => .inl h.1)

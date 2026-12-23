@@ -44,7 +44,7 @@ theorem u32_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : U32At d a v) : v < 2
 
 /-- The start's facts a step uses: `FillBlockPre` with some `d0`, at least 8 bytes of stack. -/
 structure Start [Kraken.Labels] (J : Job) : Prop where
-  pre : ∃ d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0
+  pre : ∃ Fresh d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0
   s8 : 8 ≤ J.S
 
 section
@@ -57,27 +57,27 @@ abbrev Rd (J : Job) [Kraken.Labels] (p : BitVec 64) : Prop :=
 theorem Rd.fillReads {p : BitVec 64} (h : Rd J p) : FillReads .jump J.y J.a p := h.elim .inl fun h => .inr (.inl h)
 
 theorem Rd.not_t56 (hJ : Start J) {p : BitVec 64} (h : Rd J p) : ¬ T56 p := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 p h
 
 theorem Rd.isSome (hJ : Start J) {p : BitVec 64} (h : Rd J p) : (J.m0.dmem.get? p).isSome := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact FillInv.isSome hpre.2.1 h.fillReads
 
 theorem Rd.not_out (hJ : Start J) {p : BitVec 64} (h : Rd J p) : ¬ J.Out p := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact not_outB_of_fillReads hpre h.fillReads
 
 theorem Rd.not_frame (hJ : Start J) {p : BitVec 64} (h : Rd J p) : ¬ InFrameB J.m0 frameSize p := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact fun hf => not_fillJ_of_frame hpre hJ.s8 hf (fillJ_of_reads h.fillReads)
 
 theorem Start.frame_noWrap (hJ : Start J) : NoWrap (Fragment.fragBase J.m0) (frameSize + 8) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact Block.frame_noWrap hpre.2.2.2.2.1 hJ.s8 hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem Start.t56_noWrap (hJ : Start J) : NoWrap (addrOf gPowTablesLabel) 56 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact hpre.2.1.2.2.2.2.2.2.2.2.1.1.2.1
 
 /-- A cut of the row loop: the frame and `TABLES` its regions 0 and 5, its dirty ranges `dirtyAll`. -/
@@ -149,7 +149,7 @@ theorem leaf_out (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 
     (hm : Match (c.envAt k g st.data) Sy st'.data) {hi : Nat} (hhi : hi ≤ frameSize + 8)
     (hw : writesWithin Sy [(0, 8, hi)] = true) :
     SameOutside st.data.dmem st'.data.dmem (InRange (rspOf J.m0) (hi - 8)) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hr0 := Fragment.region0 hA hc.r0 st.data
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -174,7 +174,7 @@ theorem rd_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 6
     (h22 : g 22 = addrOf gPowTablesLabel) {p : BitVec 64} (hp : Rd J p) :
     st'.data.dmem.get? p = J.m0.dmem.get? p := by
   refine (leaf_out hJ hc hA hm le_rfl hw p fun h => hp.not_frame hJ ?_).trans (reads_same hJ hc hA h22 hp)
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hfb := Fragment.fragBase_toNat (m := J.m0) (by have := hS.1; have := hJ.s8; omega)
@@ -192,7 +192,7 @@ theorem buf_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 8, bufOff + 8)] = true)
     {buf : Buf 14} (hb : J.BufIs st.data buf) : J.BufIs st'.data buf := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   intro cc hcc kk hkk u hu
   rw [leaf_out hJ hc hA hm (by decide) hw _ fun h => ?_]
@@ -262,7 +262,7 @@ theorem new_reads (hJ : Start J) {d : MachineData} (hk : Kept J.m0.dmem d.dmem) 
     (hn : 0 < n) (hnw : NoWrap b n) (hr : ∀ i < n, Rd J (b + BitVec.ofNat 64 i)) :
     Mapped d.dmem b n ∧ Apart b n (Fragment.fragBase J.m0) (frameSize + 8) ∧
       Apart b n (addrOf gPowTablesLabel) 56 ∧ ∀ i < n, ¬J.Out (b + BitVec.ofNat 64 i) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   refine ⟨fun i hi => hk _ ((hr i hi).isSome hJ), (frame_apart_reads hpre hJ.s8 hn hnw
     fun i hi => (hr i hi).fillReads).symm, (t56_apart hpre.2.1 hn hnw fun i hi => hr i hi).symm,
     fun i hi => (hr i hi).not_out hJ⟩
@@ -403,7 +403,7 @@ theorem cell_facts (hJ : Start J) {c : Nat} (hpgs : c / 2 ^ 16 < J.a.mem.pages.s
       (∀ i < 8, Rd J (J.a.pages (c / 2 ^ 16) + BitVec.ofNat 64 (32 * (c % 2 ^ 16)) + BitVec.ofNat 64 i)) ∧
       ∀ u < 8, J.m0.dmem.get? (J.a.pages (c / 2 ^ 16) + BitVec.ofNat 64 (32 * (c % 2 ^ 16)) + BitVec.ofNat 64 u) =
         some (Sym.byteOf (kWord ((jctx J.a).mem c |>.limb 0)) u) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   obtain ⟨-, -, hnz, hpnw, -⟩ := hcells.2.2.2.2 _ hpgs
   obtain ⟨-, -, hby⟩ := CellsAt.cell hcells hpgs

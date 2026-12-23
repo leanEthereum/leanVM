@@ -28,6 +28,17 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 section
 variable [Kraken.Labels]
 
+/-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
+def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
+
+/-- The codeword's log at the start, `log_n - 6 + log_inv_rate`. -/
+def codeLogOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0
+
+/-- The builder `new` returns: `2^N` leaves, rows of `rowWordsOf n_lanes` words, `n_lanes` data words, 64 leaf
+words. -/
+def builder0 (lanes : Nat) (m0 : MachineData) : Builder :=
+  Builder.new (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 lanes
+
 /-- The fragment's outer memory: what code that dispatches may write from `m0`, but the cuts' regions. -/
 def OutK (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (a : BitVec 64) : Prop :=
@@ -134,12 +145,11 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
-  · -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts off the stack and the runtime
+  · -- `TOPOLOGY`'s bytes are read by a dispatch, which `SharedApart` puts off the stack and the runtime
     have hin' : InRange (addrOf topologyLabel) 20 p := hin
-    have h24 : InRange (addrOf topologyLabel) 24 p := by unfold InRange at hin' ⊢; omega
-    have hsh := hF.sharedApart.2 p (.inr (.inl h24))
+    have hsh := hF.sharedApart.2.2.2 p (.inr (.inl hin'))
     refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
-    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.2.2.2.2.1 hin'
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.sharedApart.2.1 hin'
     exact TopologyAt.mapped hPool.1 i hi
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact got "free" (by simp [runtimeSyms]) hin

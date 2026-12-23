@@ -32,7 +32,7 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code frameSize bufOff keep regs Fr
 
 /-- The start's facts a step uses: `FillBlockPre` with some `d0`, at least 8 bytes of stack. -/
 structure Start [Kraken.Labels] (J : Job) : Prop where
-  pre : ∃ d0, FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0
+  pre : ∃ Fresh d0, FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0
   s8 : 8 ≤ J.S
 
 /-- A fact table that is `preFact` before the rows (`preCuts`, `cK`, `cKr`). -/
@@ -111,11 +111,11 @@ section
 variable [Host] {k : Nat} {J : Job}
 
 theorem Start.frame_noWrap (hJ : Start J) : NoWrap (Fragment.fragBase J.m0) (frameSize + 8) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact Block.frame_noWrap hpre.2.2.2.2.1 hJ.s8 hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem Start.t56_noWrap (hJ : Start J) : NoWrap (addrOf gPowTablesLabel) 56 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact hpre.2.1.2.2.2.2.2.2.2.2.1.1.2.1
 
 /-- **An edge keeps the start's ghosts.** -/
@@ -130,7 +130,7 @@ theorem common_leaf (hJ : Start J) {A : Cut2} {P : (Nat → BitVec 64) → Machi
     (h0 : A.rs[0]? = some (17, frameSize + 8)) (hc : Common J g st.data) {Sy : SState} {d : MachineData}
     (hm : Match (A.envAt k g st.data) Sy d) (hw : writesWithin Sy [(0, 0, frameSize + 8)] = true)
     {g' : Nat → BitVec 64} (hg : ∀ x ∈ keepG, g' x = g x) : Common J g' d := by
-  obtain ⟨d0, hJ'⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hJ'⟩ := hJ.pre
   obtain ⟨⟨σ, hrt⟩, hdf, hkg⟩ := hc
   have hr0 := Fragment.region0 hA h0 st.data
   have hfnw := hJ.frame_noWrap
@@ -154,7 +154,7 @@ theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : Ma
     {W : BitVec 64 → Prop} (hW : ∀ p, W p → InFrameB J.m0 frameSize p)
     (hso : SameOutside d1.dmem d2.dmem (fun p => W p ∨ scratch d1 Sc p)) (hdf : d2.df = d1.df)
     {g' : Nat → BitVec 64} (hg : ∀ x ∈ keepG, g' x = g x) : Common J g' d2 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, -, hfr⟩ := offs_of_pre hpre hJ.s8
@@ -180,7 +180,7 @@ theorem got_load (hJ : Start J) {c : Cut2} {P : (Nat → BitVec 64) → MachineD
     (hl : l = "memset" ∨ l = "memcpy") (hr : c.rs[r]? = some (v, 8)) (hv : g v = gotAddr l)
     (hd : ∀ a, InLim (c.envAt k g st.data) c.dirty a → InFrameB J.m0 frameSize a ∨ T56 a) :
     Int64.ofBitVec ((c.envAt k g st.data).load r 0 8) = Kraken.Labels.label! l := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hl' : l ∈ runtimeSyms := by rcases hl with rfl | rfl <;> simp [runtimeSyms]
   have hgs : GotSlots J.σ0 J.m0.dmem := hpre.2.2.2.2.2.2.1.2.2
   obtain ⟨-, hT56, hfr⟩ := offs_of_pre hpre hJ.s8
@@ -246,7 +246,7 @@ theorem inLim_keep {A B : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8)) (hA4
 /-- The frame's byte at offset `o < frameSize` from RSP. -/
 theorem frame_off_toNat (hJ : Start J) {o : Nat} (ho : o < frameSize) :
     (rspOf J.m0 + BitVec.ofNat 64 o).toNat = (rspOf J.m0).toNat + o := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   unfold NoWrap at hnw
   exact Sym.toNat_add_ofNat _ _ (by simp only [frameSize] at hnw ho ⊢; omega)
@@ -262,7 +262,7 @@ theorem frag_off (m : MachineData) (o : Nat) :
 theorem frame_not_scratch (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 : MachineData}
     (hrsp1 : rspOf d1 = Fragment.fragBase J.m0) {o : Nat} (ho : o < frameSize) :
     ¬ scratch d1 Sc (rspOf J.m0 + BitVec.ofNat 64 o) := fun h => by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine (scratch_below hrsp1 hSc hS.1 hnw h).2 ?_
@@ -303,7 +303,7 @@ theorem memset_call {Sm : Nat} (hms : MemsetSpec Sm) (hSm : Sm + 8 ≤ J.S) (hJ 
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
       At2 k J.m0 8 J.Out H0 B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hstk := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmap : Mapped J.m0.dmem (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.1
@@ -423,7 +423,7 @@ theorem memcpy_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 8 ≤ J.S) (hJ 
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
       At2 k J.m0 8 J.Out H0 B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hstk := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmap : Mapped J.m0.dmem (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.1
@@ -534,7 +534,7 @@ theorem reads_same (hJ : Start J) {c : Cut2} (hc : KCut c) {P : (Nat → BitVec 
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
     (h21 : g 21 = addrOf gPowTablesLabel) {p : BitVec 64} (hp : FillReads .keccak J.y J.a p) (hT : ¬ T56 p) :
     st.data.dmem.get? p = J.m0.dmem.get? p := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   refine hA.frame p fun h => ?_
   rcases h with h | h | h | h
   · rcases hc.dirty_cases hJ hA h21 h with h | h
@@ -554,7 +554,7 @@ theorem table_reads (hJ : Start J) {t : Label × List UInt8}
       ProverAsm.Statement.Keccak.keccakFTables) {i : Nat} (hi : i < t.2.length) :
     FillReads .keccak J.y J.a ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) ∧
       ¬ T56 ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hreg : InRegions (fillEnvRegions .keccak J.y ++ fillRodata) ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)), inRange_off _ hi⟩
   exact ⟨.inl hreg, hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inl hreg)⟩
@@ -591,7 +591,7 @@ theorem keccakF_call (hkf : ProverAsm.Statement.Keccak.KeccakFSpec)
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
       At2 k J.m0 8 J.Out H0 B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hstk := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmap : Mapped J.m0.dmem (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.1

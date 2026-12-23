@@ -82,13 +82,13 @@ abbrev T56 (p : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 p
 theorem mem_gPowBlocks (hw : WordAt d (addrOf gPowTablesLabel + 48#64) 4 0) (b : BitVec 64 × Nat) :
     b ∈ gPowBlocks d ↔ ∃ k < 2, b = (BitVec.ofNat 64 (wordOf d (off (addrOf gPowTablesLabel) (24 * k + 8)) 8),
       8 * wordOf d (off (addrOf gPowTablesLabel) (24 * k)) 8) := by
-  unfold gPowBlocks
+  rw [gPowBlocks_eq]
   simp only [hw.2, ↓reduceIte, List.mem_map, List.mem_range]
   exact ⟨fun ⟨k, hk, e⟩ ↦ ⟨k, hk, e.symm⟩, fun ⟨k, hk, e⟩ ↦ ⟨k, hk, e.symm⟩⟩
 
 /-- Unbuilt (the `Once` word `3`), `TABLES` has no buffers. -/
 theorem gPowBlocks_nil (hw : WordAt d (addrOf gPowTablesLabel + 48#64) 4 3) : gPowBlocks d = [] := by
-  unfold gPowBlocks
+  rw [gPowBlocks_eq]
   simp only [hw.2]
   rfl
 
@@ -108,6 +108,47 @@ theorem gPowBlocks_live {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d) 
     obtain ⟨buf, cap, hc, hbf, -, -, hl, -⟩ := hk k hk2
     rw [wordOf_usizeAt hc, wordOf_usizeAt hbf, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact hl
+
+/-- **`TABLES`' buffers are apart from what the live blocks are apart from**: a `BuildPre` producer with `TABLES`
+built takes the stack, the regions `R` and the workers' scratches off its buffers. A buffer is a live block
+(`gPowBlocks_live`); a scratch's line, nonempty, is a live block too (`TlsScratch`) and none of `TABLES`' (`hown`:
+each is its own `Vec`'s allocation), so the two are apart (`LiveDisjoint`); a scratch's cell is in no live block
+(`hcell`: it is thread-local storage, not heap). -/
+theorem gPowBlocks_apart_of_live {σ : RtState} {m : MachineData} {S T : Nat} {R : List (BitVec 64 × Nat)}
+    {sc : Scratches} (h : GPowTablesAt σ m.dmem) (hla : LiveApart σ m.dmem)
+    (hst : ∀ b ∈ σ.live, OffStack m S b.1 b.2)
+    (hR : ∀ p, (∃ b ∈ σ.live, InRange b.1 b.2 p) → ¬ InRegions R p)
+    (hts : TlsScratch σ T sc.tbs sc.off sc.lines m.dmem)
+    (hown : ∀ i < T, lineBlock (sc.lines i) ∉ gPowBlocks m.dmem)
+    (hcell : ∀ i < T, ∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p →
+      ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p) :
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) R ∧
+      RegionsApart (sc.regions T) (gPowBlocks m.dmem) := by
+  refine ⟨fun b hb ↦ hst b (gPowBlocks_live h.2 b hb), fun p ⟨b, hb, hin⟩ ↦ hR p ⟨b, gPowBlocks_live h.2 b hb, hin⟩,
+    fun p ⟨r, hr, hc⟩ ⟨b, hb, hin⟩ ↦ ?_⟩
+  have hbl := gPowBlocks_live h.2 b hb
+  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+  have hi := List.mem_range.mp hi
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact hcell i hi b hbl p hin hc
+  have hpos : 0 < (sc.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+    have hc' : (p - (lineBlock (sc.lines i)).1).toNat < lineBytes * (sc.lines i).2 := hc
+    rw [h0, Nat.mul_zero] at hc'
+    exact Nat.not_lt_zero _ hc'
+  have hl := (hts i hi).2.1 hpos
+  have hd : σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hla.2.1
+  have hap : Apart (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 b.1 b.2 :=
+    haveI : Std.Symm fun b b' : BitVec 64 × Nat ↦ Apart b.1 b.2 b'.1 b'.2 :=
+      ⟨fun _ _ h ↦ by unfold Apart at h ⊢; omega⟩
+    hd.forall hl hbl fun e ↦ hown i hi (by rw [e]; exact hb)
+  have hx := (hla.2.2 _ hl).2.1
+  have hy := (hla.2.2 _ hbl).2.1
+  unfold NoWrap at hx hy
+  rw [NativeRustcX64.Sym.inRange_iff hx] at hc
+  rw [NativeRustcX64.Sym.inRange_iff hy] at hin
+  unfold Apart at hap
+  omega
 
 /-- **`GPowTablesMem` reads `TABLES`' 56 bytes and its buffers.** -/
 theorem gPowTablesMem_agree {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d)
@@ -134,10 +175,27 @@ theorem gPowTablesMem_agree {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L
 theorem gPowBlocks_agree (hag : ∀ p, T56 p → d'.get? p = d.get? p) : gPowBlocks d' = gPowBlocks d :=
   gPowBlocks_congr fun p hp ↦ hag p hp
 
-variable {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 : DataMem}
+/-- **`GPowTablesMem` asks `Live` of `TABLES`' buffers alone.** -/
+theorem _root_.ProverAsm.Statement.Build.X64.GPowTablesMem.of_blocks {L L' : BitVec 64 × Nat → Prop}
+    (h : GPowTablesMem L d) (hL : ∀ b ∈ gPowBlocks d, L' b) : GPowTablesMem L' d := by
+  obtain ⟨hmap, hnw, hal, h3 | ⟨h0, hk⟩⟩ := h
+  · exact ⟨hmap, hnw, hal, .inl h3⟩
+  refine ⟨hmap, hnw, hal, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
+  obtain ⟨buf, cap, hc, hbf, hl, hcap, -, hks⟩ := hk k hk2
+  exact ⟨buf, cap, hc, hbf, hl, hcap, hL _ (vec_mem_gPowBlocks h0 hk2 hc hbf), hks⟩
+
+/-- **`GPowTablesAt` across a change** that keeps `TABLES`' 56 bytes and its buffers, the runtime then owning no
+byte of `TABLES` and its buffers live. -/
+theorem _root_.ProverAsm.Statement.Build.X64.GPowTablesAt.transfer {σ σ' : RtState} (h : GPowTablesAt σ d)
+    (hown : ∀ i < 56, ¬ σ'.own (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) (hl : ∀ b ∈ gPowBlocks d, b ∈ σ'.live)
+    (hag : ∀ p, T56 p ∨ InRegions (gPowBlocks d) p → d'.get? p = d.get? p) : GPowTablesAt σ' d' :=
+  ⟨hown, (gPowTablesMem_agree h.2 hag).of_blocks fun b hb ↦
+    hl b (by rwa [← gPowBlocks_agree fun p hp ↦ hag p (.inl hp)])⟩
+
+variable {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
 
 /-- **A memory of the dispatch keeps its buffers off the job's bytes and the windows.** -/
-theorem FillRel.not_blocks (h : FillRel kind y a d0 d) {p : BitVec 64} (hp : InRegions (gPowBlocks d) p) :
+theorem FillRel.not_blocks (h : FillRel kind y a Fresh d0 d) {p : BitVec 64} (hp : InRegions (gPowBlocks d) p) :
     ¬ FillJ kind y a p ∧ ¬ InRegions (fillColRegions kind a) p := by
   obtain ⟨b, hb, hin⟩ := hp
   have := gPowBlocks_live h.1 b hb _ hin
@@ -145,15 +203,59 @@ theorem FillRel.not_blocks (h : FillRel kind y a d0 d) {p : BitVec 64} (hp : InR
 
 /-- **`FillRel` survives a change that keeps `TABLES`' 56 bytes and its buffers and stays `d0`'s elsewhere but at
 the windows.** -/
-theorem FillRel.transfer (h : FillRel kind y a d0 d)
+theorem FillRel.transfer (h : FillRel kind y a Fresh d0 d)
     (hT : ∀ p, T56 p ∨ InRegions (gPowBlocks d) p → d'.get? p = d.get? p)
     (hout : ∀ q, ¬ T56 q → ¬ InRegions (gPowBlocks d) q → ¬ InRegions (fillColRegions kind a) q →
-      d'.get? q = d.get? q) : FillRel kind y a d0 d' := by
+      d'.get? q = d.get? q) : FillRel kind y a Fresh d0 d' := by
   have hb : gPowBlocks d' = gPowBlocks d := gPowBlocks_agree fun p hp ↦ hT p (.inl hp)
-  refine ⟨gPowTablesMem_agree h.1 hT, fun q h1 h2 h3 ↦ ?_⟩
+  have hw : ∀ q, ¬ InRegions (fillColRegions kind a) q → d'.get? q = d.get? q := fun q h3 ↦ by
+    by_cases h1 : T56 q
+    · exact hT q (.inl h1)
+    by_cases h2 : InRegions (gPowBlocks d) q
+    · exact hT q (.inr h2)
+    · exact hout q h1 h2 h3
+  refine ⟨gPowTablesMem_agree h.1 hT, fun q h1 h2 h3 ↦ ?_, fun hd q h3 ↦ (hw q h3).trans (h.2.2.1 hd q h3),
+    fun hd b hb' ↦ h.2.2.2 hd b (hb ▸ hb')⟩
   rw [hb] at h2
-  rw [hout q h1 h2 h3]
-  exact h.2 q h1 h2 h3
+  rw [hw q h3]
+  exact h.2.1 q h1 h2 h3
+
+/-- Unbuilt, `TABLES` has no buffers. -/
+theorem gPowBlocks_of_unbuilt {d : DataMem} (h : ¬ TablesBuilt d) : gPowBlocks d = [] := by
+  unfold gPowBlocks
+  simp only [h, ↓reduceIte]
+
+/-- **A memory is one of the dispatch from itself**, `TABLES` in place with its buffers apart from the job's bytes
+and the windows. -/
+theorem FillRel.self {d : DataMem}
+    (h : GPowTablesMem (fun b ↦ ∀ i < b.2, ¬ FillJ kind y a (b.1 + BitVec.ofNat 64 i) ∧
+      ¬ InRegions (fillColRegions kind a) (b.1 + BitVec.ofNat 64 i)) d) : FillRel kind y a Fresh d d :=
+  ⟨h, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun hb b hb' ↦ by rw [gPowBlocks_of_unbuilt hb] at hb'; cases hb'⟩
+
+end
+
+/-! ## `TABLES`' new buffers -/
+
+section
+variable [Kraken.Labels]
+
+/-- **A claim's new `TABLES` buffers are `Fresh`**: from the claim's entry `m` (the runtime at `σ`, the scratches
+holding `lines`) to its return `m'` (`σ'`, `lines'`), each buffer of `TABLES` at the return is one at the entry or
+was not live then or was a scratch line then and is none after (`HeapOld` of `gPowBlocks`), is live at the return (`JobHeap`), so it is newly live, of the memory
+the runtime could hand out at the entry (`RtStep`'s new blocks, `RtMem`), which is `Fresh` (the pool's `JobSpecIn`
+precondition). `hold` is `HeapOld gPowBlocks σ T lines lines' m m'`, inline until the join: JOIN: HeapOld (a-absorbsegs b13f8b8011). -/
+theorem gPow_fresh_of_claim {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {σ σ' : RtState}
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {Fresh : BitVec 64 → Prop}
+    (hst : RtStep rt T tbs off σ lines σ' lines' m m') (hheap : JobHeap σ' T tbs off lines' gPowBlocks m'.dmem)
+    (hold : ∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live ∨
+      ∃ i < T, b = lineBlock (lines i) ∧ ∀ k < T, b ≠ lineBlock (lines' k))
+    (hfresh : ∀ p, RtMem σ T lines m.dmem p → Fresh p) :
+    ∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ ∀ i < b.2, Fresh (b.1 + BitVec.ofNat 64 i) := by
+  intro b hb
+  rcases hold b hb with h | hn | ⟨i, hi, rfl, -⟩
+  · exact .inl h
+  · exact .inr fun j hj ↦ hfresh _ (hst.2.2.2.2.2 b (hheap b hb).1 hn _ (inRange_off _ hj))
+  · exact .inr fun j hj ↦ hfresh _ (.inr (.inr ⟨i, hi, inRange_off _ hj⟩))
 
 end
 
@@ -282,9 +384,10 @@ theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get?
       ProverAsm.Statement.TableDataAt d t)
     (hrc : ProverAsm.Statement.TranscriptTier.RcAt d) (hv : GPowInitVtableAt d) :
     (∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables,
-      ProverAsm.Statement.TableDataAt d' t) ∧ ProverAsm.Statement.TranscriptTier.RcAt d' ∧ GPowInitVtableAt d' := by
-  refine ⟨fun t htm ↦ ⟨bytesAt_agree (ht t htm).1 fun i hi ↦ hag _ ⟨(addrOf t.1, t.2.length), ?_, inRange_off _ hi⟩,
-    (ht t htm).2⟩,
+      ProverAsm.Statement.TableDataAt d' t) ∧ ProverAsm.Statement.TranscriptTier.RcAt d' ∧
+      GPowInitVtableAt d' := by
+  refine ⟨fun t htm ↦ ⟨bytesAt_agree (ht t htm).1 fun i hi ↦ hag _ ⟨(addrOf t.1, t.2.length), ?_,
+      inRange_off _ hi⟩, (ht t htm).2⟩,
     bytesAt_agree hrc fun i hi ↦ hag _ ⟨(ProverAsm.Statement.TranscriptTier.rcAddr,
       ProverAsm.Statement.TranscriptTier.rcSize), by simp [fillRodata], inRange_off _ (by rw [length_rcBytes] at hi; exact hi)⟩,
     wordAt_agree hv.1 fun i hi ↦ hag _ ⟨(addrOf gPowInitVtableLabel, 40), by simp [fillRodata],
@@ -293,13 +396,13 @@ theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get?
 
 /-! ## The invariant -/
 
-variable {d0 : DataMem}
+variable {Fresh : BitVec 64 → Prop} {d0 : DataMem}
 
-/-- **`FillInv` holds of a memory of the dispatch** (`FillRel`) that agrees with an invariant memory on what the
-claims read outside `TABLES`' 56 bytes and whose windows are mapped. -/
-theorem fillInv_transfer (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0 d')
+/-- **`FillInv` holds of a memory of a dispatch** (`FillRel`, from any start `d0'`) that agrees with an invariant
+memory on what the claims read outside `TABLES`' 56 bytes and whose windows are mapped. -/
+theorem fillInv_transfer {d0' : DataMem} (h : FillInv kind y a Fresh d0 d) (hrel : FillRel kind y a Fresh d0' d')
     (hag : ∀ p, ¬ T56 p → FillReads kind y a p → d'.get? p = d.get? p)
-    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a d0 d' := by
+    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a Fresh d0' d' := by
   obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, -, hnw, hmap, hT, hcols, hlast, hin⟩ := h
   have hreg : ∀ p, InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (hT p hp) (by

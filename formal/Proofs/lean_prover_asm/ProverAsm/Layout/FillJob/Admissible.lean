@@ -27,12 +27,12 @@ open ProverAsm.Model.Witness.Tables (TableKind)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 : DataMem}
+variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
 
 /-- **A claim keeps a memory of the dispatch one**: it writes only the windows, apart from `TABLES` and its
 buffers. -/
 theorem fillRel_eff (hl : FillLayout kind a) (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)])
-    {d : DataMem} (h : FillRel kind y a d0 d) (c : Claim) : FillRel kind y a d0 (fillEff kind a c d) := by
+    {d : DataMem} (h : FillRel kind y a Fresh d0 d) (c : Claim) : FillRel kind y a Fresh d0 (fillEff kind a c d) := by
   have hout : ∀ p, ¬ InRegions (fillColRegions kind a) p → (fillEff kind a c d).get? p = d.get? p :=
     fun p hp ↦ fillEff_get?_not hl c d fun hw ↦ hp (fillW_windows hw)
   refine h.transfer (fun p hp ↦ hout p ?_) fun q _ _ h3 ↦ hout q h3
@@ -44,7 +44,7 @@ theorem fillRel_eff (hl : FillLayout kind a) (hT56 : RegionsApart (fillWindows k
 pointer word. -/
 theorem fillSame_upToBlocks (hl : FillLayout kind a)
     (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
-    UpToBlocks (fillEff kind a) (FillSame kind y a d0) (fun d p ↦ T56 p ∨ InRegions (gPowBlocks d) p)
+    UpToBlocks (fillEff kind a) (FillSame kind y a Fresh d0) (fun d p ↦ T56 p ∨ InRegions (gPowBlocks d) p)
       (fun _ ↦ False) where
   refl _ := .inl rfl
   symm _ _ h := h.elim (fun e ↦ .inl e.symm) fun ⟨r1, r2, hw⟩ ↦ .inr ⟨r2, r1, fun q hq ↦ (hw q hq).symm⟩
@@ -66,11 +66,11 @@ theorem fillSame_upToBlocks (hl : FillLayout kind a)
     · rfl
     by_cases hwin : InRegions (fillColRegions kind a) p
     · exact hw p hwin
-    · rw [r1.2 p (fun h ↦ hb (.inl h)) (fun h ↦ hb (.inr h)) hwin,
-        r2.2 p (fun h ↦ hb' (.inl h)) (fun h ↦ hb' (.inr h)) hwin]
+    · rw [r1.2.1 p (fun h ↦ hb (.inl h)) (fun h ↦ hb (.inr h)) hwin,
+        r2.2.1 p (fun h ↦ hb' (.inl h)) (fun h ↦ hb' (.inr h)) hwin]
 
 /-- The windows of the height are mapped in an invariant memory. -/
-theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a d0 d) {p : BitVec 64}
+theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a Fresh d0 d) {p : BitVec 64}
     (hp : InRegions (fillColRegions kind a) p) : (d.get? p).isSome := by
   obtain ⟨r, hr, hin⟩ := hp
   have hc : r.1 ∈ fillAddrs kind a := by
@@ -86,7 +86,7 @@ theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a d0 d) {p : Bi
 
 /-- **The claims' writes keep the invariant** (`InvFrame`). -/
 theorem fill_invFrame (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
-    InvFrame (FillInv kind y a d0) (fillW kind a) := by
+    InvFrame (FillInv kind y a Fresh d0) (fillW kind a) := by
   intro d d' h hk hs
   have hout : ∀ p, ¬ InRegions (fillColRegions kind a) p → d'.get? p = d.get? p :=
     fun p hp ↦ hs p fun ⟨c, hc⟩ ↦ hp (fillW_windows hc)
@@ -99,13 +99,13 @@ theorem fill_invFrame (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTab
   · exact (hrel.not_blocks hp).2
 
 /-- **`FillSame` keeps the invariant** (`InvSame`). -/
-theorem fill_invSame : InvSame (FillSame kind y a d0) (FillInv kind y a d0) := by
+theorem fill_invSame : InvSame (FillSame kind y a Fresh d0) (FillInv kind y a Fresh d0) := by
   rintro d d' (rfl | ⟨r1, r2, hw⟩) h
   · exact h
   refine fillInv_transfer h r2 (fun p h56 hp ↦ ?_) fun p hp ↦ by rw [← hw p hp]; exact h.windows_mapped hp
   have hJ : FillJ kind y a p := .inr hp
   have hwin : ¬ InRegions (fillColRegions kind a) p := fun hwp ↦ h.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hwp hp
-  rw [r2.2 p h56 (fun hb ↦ (r2.not_blocks hb).1 hJ) hwin, r1.2 p h56 (fun hb ↦ (r1.not_blocks hb).1 hJ) hwin]
+  rw [r2.2.1 p h56 (fun hb ↦ (r2.not_blocks hb).1 hJ) hwin, r1.2.1 p h56 (fun hb ↦ (r1.not_blocks hb).1 hJ) hwin]
 
 end
 
@@ -118,13 +118,13 @@ words `L`, a claim's steps on a local state `Loc` from `l0`, and the states `Pre
 every memory meets, with every premise of `DrainSpecLinearizable` (no `Free` memory, every claim ready). -/
 theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hspec : FillJobSpec rt S off cell) {v : TableVtable} {kind : TableKind} (hk : (v, kind) ∈ tableKinds)
-    (T : Nat) (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (d0 : DataMem)
+    (T : Nat) (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (hl : FillLayout kind a) (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)])
     (hcell : ∀ i < 8, ¬ InRegions (fillWindows kind a) (cell + BitVec.ofNat 64 i))
     (halign : (addrOf gPowTablesLabel).toNat % 8 = 0) :
     let job := fillJob kind y.data vt a.height
-    let Inv := FillInv kind y a d0
-    let Same := FillSame kind y a d0
+    let Inv := FillInv kind y a Fresh d0
+    let Same := FillSame kind y a Fresh d0
     let Ready : Claim → DataMem → Prop := fun _ _ ↦ True
     let Free : BitVec 64 → Prop := fun _ ↦ False
     ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop)
@@ -139,7 +139,7 @@ theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
   intro job Inv Same Ready Free
   refine ⟨_, _, fillW kind a, fun _ _ ↦ False, [addrOf gPowTablesLabel + 48#64], Unit,
     fun c ↦ [fun s ↦ (fillEff kind a c s.1, s.2)], fun _ ↦ (), fun _ ↦ True,
-    fillSame_upToBlocks hl hT56, hspec v kind hk T tbs y vt a d0 Ready, fill_heapReads kind y a,
+    fillSame_upToBlocks hl hT56, hspec.jobSpec hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
     fill_confined hl hcell, fill_invFrame hT56, fun _ _ _ _ _ _ _ _ ↦ trivial, fill_invSame,
     fun _ _ _ _ _ ↦ trivial, ⟨fun d d' h _ hs ↦ ?_, fun _ _ _ _ _ _ ↦ trivial, fun c d d' hs p _ ↦
       fillEff_get?_congr hl c (.inr (hs p id).symm)⟩, fun w hw ↦ ?_,

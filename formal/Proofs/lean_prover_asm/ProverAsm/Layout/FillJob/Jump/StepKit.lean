@@ -61,7 +61,7 @@ def job (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (y : Fi
 
 /-- A job's start: `FillBlockPre` with some `d0`. -/
 def Pre (J : Job) : Prop :=
-  ∃ d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0
+  ∃ Fresh d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0
 
 omit [Host] in
 /-- A start ghost of a frame word `o(%rsp)` is the word the start holds there. -/
@@ -79,8 +79,8 @@ theorem gOf_keep {σ : List (Nat × Sym)} (h : keepOk σ = true) {c : Cut2} {kk 
   gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h x hx))
 
 /-- **`Common` after a leaf that writes only the frame**, the ghosts `keepG` kept. -/
-theorem common_leaf_pre {k : Nat} {J : Job} {d0 : DataMem}
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+theorem common_leaf_pre {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st) (h0 : A.rs[0]? = some (17, frameSize + 8))
     (hc : Common J g st.data) {Sy : SState} {d : MachineData} (hm : Match (A.envAt k g st.data) Sy d)
@@ -103,8 +103,8 @@ theorem common_leaf_pre {k : Nat} {J : Job} {d0 : DataMem}
   · exact hblk b hb p hin h
 
 /-- **A byte the claims read, none of `TABLES`', is the start's** at a cut with `dirtyAll` and `TABLES` region 5. -/
-theorem reads_same_pre {k : Nat} {J : Job} {d0 : DataMem}
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+theorem reads_same_pre {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st) (h0 : A.rs[0]? = some (17, frameSize + 8))
     (h5 : A.rs[5]? = some (22, 56)) (hd : A.dirty = dirtyAll) (h22 : g 22 = addrOf gPowTablesLabel)
@@ -141,8 +141,8 @@ theorem lut_bytes :
 
 /-- **The product's lookup** (`.LCPI426_0`, region 9) at a cut with `dirtyAll` and `TABLES` region 5: its two
 words, as `eval_mulR` asks. -/
-theorem lut_loads {k : Nat} {J : Job} {d0 : DataMem}
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+theorem lut_loads {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st) (h0 : A.rs[0]? = some (17, frameSize + 8))
     (h5 : A.rs[5]? = some (22, 56)) (h9 : A.rs[9]? = some (26, 16)) (hd : A.dirty = dirtyAll)

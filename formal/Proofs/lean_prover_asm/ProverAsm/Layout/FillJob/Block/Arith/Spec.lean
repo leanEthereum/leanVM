@@ -293,8 +293,8 @@ end
 `Sc` bytes, each with its return address within the block's `S`. -/
 theorem arithBlockSpec [Host] {rt : Runtime} {Sg Sc S : Nat} (hgi : GPowInitSpec rt Sg) (hcl : ClmulSpec Sc)
     (hSg : Sg + 8 ≤ S) (hSc : Sc + 8 ≤ S) : FillJobArith.ArithBlockSpec rt S := by
-  intro k hp isXor T tbs off y a d0 σ lines t m hpre
-  let B : Blk := ⟨rt, S, T, tbs, off, y, a, d0, σ, lines, t, m⟩
+  intro k hp isXor T tbs off y a Fresh d0 σ lines t m hpre
+  let B : Blk := ⟨rt, S, T, tbs, off, y, a, Fresh, d0, σ, lines, t, m⟩
   have hpre' : B.Pre (shape isXor) := hpre
   have hS8 : 8 ≤ S := by omega
   exact Cfg.spec2 node (fun _ => fun _ _ => False) (fact isXor B) (μ isXor B)

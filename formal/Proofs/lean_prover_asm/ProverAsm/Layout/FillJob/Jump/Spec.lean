@@ -25,8 +25,8 @@ section
 variable [Host]
 
 /-- **At the end, `FillBlockPost`**. -/
-theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+theorem e_done {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 cE (EAt J) g st) :
     Q k J st := by
   obtain ⟨⟨⟨σ, hrt⟩, hdf, hkg⟩, hbuf⟩ := hA.p
@@ -109,16 +109,16 @@ theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
 theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < 57, StepOk k J n) :
     ProverAsm.Contract.Layout.FillJobJump.JumpBlockSpec rt S := by
-  intro k hp T tbs off y a d0 σ lines t m0 hpre
+  intro k hp T tbs off y a Fresh d0 σ lines t m0 hpre
   let J := job rt S T tbs off y a σ lines t m0
-  have hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t
+  have hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t
       J.m0 := hpre
   have hP : Common J (startG y m0) m0 :=
     ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) hP
   refine Cfg.spec2 node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < 57
-  · exact hsteps k hp J rfl rfl ⟨d0, hpre⟩ n hn g st hA
+  · exact hsteps k hp J rfl rfl ⟨Fresh, d0, hpre⟩ n hn g st hA
   · have h0 : ¬ n = 0 := by omega
     have h1 : ¬ n = 1 := by omega
     have h8 : ¬ n < 8 := by omega

@@ -144,7 +144,7 @@ def StepOk (fact : Job → Nat → (Nat → BitVec 64) → MachineData → Prop)
 
 /-- A job's start: `FillBlockPre` with some `d0`. -/
 def Pre (J : Job) : Prop :=
-  ∃ d0, FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0
+  ∃ Fresh d0, FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0
 
 omit [Host] in
 /-- A start ghost of a frame word `o(%rsp)` is the word the start holds there. -/
@@ -153,8 +153,8 @@ theorem startG_word [Kraken.Labels] (y : FillEnv) (m0 : MachineData) {x : Nat} (
   simp only [startG, show ¬ x < 18 by omega, hx, ↓reduceIte]
 
 /-- **At the end, `FillBlockPost`**. -/
-theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+theorem e_done {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 cE (EAt J) g st) :
     Q k J st := by
   obtain ⟨⟨⟨σ, hrt⟩, hdf, hkg⟩, hrg, hbuf⟩ := hA.p
@@ -246,14 +246,14 @@ theorem keccakBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (hE : ∀ J : Job, ∀ n, nE ≤ n → ∀ g m, fact J n g m → EAt J g m)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < nE, StepOk fact k J n) :
     ProverAsm.Contract.Layout.FillJobKeccak.KeccakBlockSpec rt S := by
-  intro k hp T tbs off y a d0 σ lines t m0 hpre
+  intro k hp T tbs off y a Fresh d0 σ lines t m0 hpre
   let J : Job := ⟨rt, S, T, tbs, off, y, a, σ, lines, t, m0⟩
-  have hJ : FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t
+  have hJ : FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t
       J.m0 := hpre
-  have hA := c0_at hpre hS8 (k := k) (H := H0) (P := fact J 0) (h0 J ⟨d0, hpre⟩)
+  have hA := c0_at hpre hS8 (k := k) (H := H0) (P := fact J 0) (h0 J ⟨Fresh, d0, hpre⟩)
   refine Cfg.spec2 node (fun _ => H0) (fact J) μ (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < nE
-  · exact hsteps k hp J rfl rfl ⟨d0, hpre⟩ n hn g st hA
+  · exact hsteps k hp J rfl rfl ⟨Fresh, d0, hpre⟩ n hn g st hA
   · have hnE : nE ≤ n := Nat.le_of_not_lt hn
     rw [node_nE hnE] at hA
     exact Eventually.done _ (.inl (e_done hJ hS8 { hA with p := hE J n hnE g st.data hA.p }))

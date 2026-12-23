@@ -54,7 +54,7 @@ end
 /-! ## The `Rows`' and the `Memory`'s bytes -/
 
 section
-variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {d0 d : DataMem}
+variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 d : DataMem}
 
 omit [Kraken.Labels] in
 /-- A `Vec`'s 24 bytes, in memory restricted to `R`, are bytes `R`. -/
@@ -76,7 +76,7 @@ theorem vec_mem {R : BitVec 64 → Prop} {b p : BitVec 64} {n : Nat} (h : VecAt 
     rwa [show 16 + (i - 16) = i by omega] at this
 
 /-- **The `JUMP` rows' `Rows`** at `ta + 128`, in memory restricted to the bytes `reads`. -/
-theorem rowsAt_reads (h : FillInv .jump y a d0 d) :
+theorem rowsAt_reads (h : FillInv .jump y a Fresh d0 d) :
     RowsAt 24 JrowAt (restrictTo d a.reads) (off y.ta 128) a.trace.jump := by
   obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv.ctxAt_reads h
   obtain ⟨hta', -⟩ := UsizeAt.of_restrictTo hta
@@ -86,14 +86,14 @@ theorem rowsAt_reads (h : FillInv .jump y a d0 d) :
   exact htr.2.2.2.2.1
 
 /-- The `Rows`' chunks' `Vec`, 24 bytes at `ta + 128`, are bytes `reads`. -/
-theorem rows_reads (h : FillInv .jump y a d0 d) {i : Nat} (hi : i < 24) :
+theorem rows_reads (h : FillInv .jump y a Fresh d0 d) {i : Nat} (hi : i < 24) :
     a.reads (off y.ta 128 + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, cp, nc, hv, -⟩ := rowsAt_reads h
   exact vec_mem hv hi
 
 /-- **The `Memory`**: its address is the word at `ms`, which copies `ctx`'s at `32`; its pages' `Vec`, 24 bytes,
 are bytes `reads`, not wrapping; its pages, in memory restricted to the bytes `reads`. -/
-theorem mem_reads (h : FillInv .jump y a d0 d) :
+theorem mem_reads (h : FillInv .jump y a Fresh d0 d) :
     ∃ ma : BitVec 64, wordOf d y.ms 8 = ma.toNat ∧ NoWrap ma 24 ∧ (∀ i < 24, a.reads (ma + BitVec.ofNat 64 i)) ∧
       CellsAt (restrictTo d a.reads) ma a.mem a.pages a.pagesBuf := by
   obtain ⟨-, -, ⟨ma, hma, hc⟩, -⟩ := FillInv.ctxAt_reads h
@@ -116,14 +116,14 @@ end
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {T : Nat} {tbs : Nat → BitVec 64} {off' : Nat} {y : FillEnv}
-  {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat} {m0 : MachineData}
+  {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat} {m0 : MachineData}
 
 /-- **The piece's start is at `c0`**, ghosts `startG y m0`, for any heap part and facts that hold at the start. -/
-theorem c0_at (h : FillBlockPre rt S frameSize bufOff .jump FrameAt T tbs off' y a d0 σ lines t m0)
+theorem c0_at (h : FillBlockPre rt S frameSize bufOff .jump FrameAt T tbs off' y a Fresh d0 σ lines t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S frameSize σ T lines m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
-  have hinv : FillInv .jump y a d0 m0.dmem := h.2.1
+  have hinv : FillInv .jump y a Fresh d0 m0.dmem := h.2.1
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, -, hrdx, -, -, -, -, -, -, -, h152, h240, h248⟩ := h.1
   obtain ⟨hc0, hc8, hc16, hc24, -⟩ := hinv.1.2.2.2.2.2.2.2.2.1

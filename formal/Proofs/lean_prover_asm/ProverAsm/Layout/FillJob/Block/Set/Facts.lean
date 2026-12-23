@@ -38,6 +38,7 @@ structure Blk where
   off : Nat
   y : FillEnv
   a : FillArgs
+  Fresh : BitVec 64 → Prop
   d0 : DataMem
   σ0 : RtState
   lines : Nat → BitVec 64 × Nat
@@ -69,7 +70,7 @@ abbrev row (j : Nat) : Srow := B.a.trace.set.getD (B.start + j) default
 
 /-- The block's precondition. -/
 abbrev Pre [Kraken.Labels] : Prop :=
-  FillBlockPre B.rt B.S FillJobSet.frameSize FillJobSet.bufOff .set FillJobSet.FrameAt B.T B.tbs B.off B.y B.a B.d0
+  FillBlockPre B.rt B.S FillJobSet.frameSize FillJobSet.bufOff .set FillJobSet.FrameAt B.T B.tbs B.off B.y B.a B.Fresh B.d0
     B.σ0 B.lines B.t B.m0
 
 end Blk

@@ -15,7 +15,7 @@ namespace ProverAsm.Layout.FillJob.Block.Set
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel)
+open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel TablesBuilt)
 open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec gPowInitializeLabel)
 open ProverAsm.Bus.X64.Coarsen (add64)
 
@@ -185,12 +185,12 @@ theorem enter_i (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} (hgi : GPowInitSpec 
     Eventually (step1 Host.exe) (fun st2 =>
       At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (iC s) (AtSite B s 2)
         (Cfg.gC σ [] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
-  have hun : Block.Unbuilt st1.data.dmem := by
+  have hun : ¬ TablesBuilt st1.data.dmem := by
     have := (wordAt_agree hw fun i hi => t56_leaf hpre hS8 hc hA hm hf (by
       rw [show addrOf gPowTablesLabel + 48#64 + BitVec.ofNat 64 i =
         addrOf gPowTablesLabel + BitVec.ofNat 64 (48 + i) by rw [BitVec.add_assoc, ← BitVec.ofNat_add]]
       exact inRange_off _ (by omega))).2
-    unfold Block.Unbuilt
+    unfold TablesBuilt
     rw [this]
     exact hv
   have hc' : SetCut (iC s) = true := rfl

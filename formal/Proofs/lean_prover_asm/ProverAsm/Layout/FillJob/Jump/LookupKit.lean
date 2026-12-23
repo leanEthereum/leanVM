@@ -334,7 +334,7 @@ theorem leaf_off (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 8, frameSize + 8)] = true)
     {p : BitVec 64} (hp : ¬ InFrameB J.m0 frameSize p) : st'.data.dmem.get? p = st.data.dmem.get? p := by
   refine leaf_out hJ hc hA hm le_rfl hw p fun h => hp ?_
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hfb := Fragment.fragBase_toNat (m := J.m0) (by have := hS.1; have := hJ.s8; omega)
@@ -352,7 +352,7 @@ theorem built_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 8, frameSize + 8)] = true)
     (hb : Built st.data.dmem) : Built st'.data.dmem := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   exact built_agree hb fun p hp => leaf_off hJ hc hA hm hw fun hf => (frame_byte hpre hJ.s8 hf).2.2.1 hp
 
 /-- **`TABLES`' table `kk` at a cut**, built: its buffer as region 5's word `24 kk + 8` loads it, mapped, not
@@ -366,7 +366,7 @@ theorem tables_at (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 
       Apart buf (8 * 2 ^ 16) (Fragment.fragBase J.m0) (frameSize + 8) ∧
       Apart buf (8 * 2 ^ 16) (addrOf gPowTablesLabel) 56 ∧ (∀ i < 8 * 2 ^ 16, J.Out (buf + BitVec.ofNat 64 i)) ∧
       ∀ i < 8 * 2 ^ 16, ¬ scratch J.m0 J.S (buf + BitVec.ofNat 64 i) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨σ, hrt⟩ := hC.1
   obtain ⟨buf, hu, hmap, hnw, hby, haf, hat, hout, hns⟩ := tables_buf hpre hJ.s8 hrt hb hk
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
@@ -425,7 +425,7 @@ theorem gpow_ctx (hJ : Start J) :
     ∃ gb : BitVec 64, UsizeAt J.m0.dmem (off J.y.ctx 40) gb.toNat ∧ UsizeAt J.m0.dmem (off J.y.ctx 48) J.a.gpow.size ∧
       (∀ i < 8, J.a.reads (off J.y.ctx 40 + BitVec.ofNat 64 i)) ∧ (∀ i < 8, J.a.reads (off J.y.ctx 48 + BitVec.ofNat 64 i)) ∧
       KsAt J.m0.dmem gb J.a.gpow.toList ∧ ∀ i < 8 * J.a.gpow.size, J.a.reads (gb + BitVec.ofNat 64 i) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨-, -, -, ⟨gb, hgb, hlen, hks⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   obtain ⟨hgb', hR1⟩ := UsizeAt.of_restrictTo hgb
   obtain ⟨hlen', hR2⟩ := UsizeAt.of_restrictTo hlen
@@ -662,7 +662,7 @@ theorem buf_leaf0 (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, bufOff + 8)] = true)
     {buf : Buf 14} (hb : J.BufIs st.data buf) : J.BufIs st'.data buf := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hfb := Fragment.fragBase_toNat (m := J.m0) (by have := hS.1; have := hJ.s8; omega)
@@ -703,7 +703,7 @@ theorem to_I {Sc : Nat} (hgi : GPowInitSpec J.rt Sc) (hSc : Sc + 8 ≤ J.S) (hJ 
     Eventually (step1 Host.exe) (fun st2 =>
       At2 k J.m0 8 J.Out H0 (lkCut i .I) (LkAt J i .I) (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data)) st2 ∨
         AtStop st2) st1 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   set σ := mkσ edgeCap [] A (lkCut i .I) S with hσ
   set E := A.envAt k g st.data with hE
   have hwf : writesWithin S [(0, 0, frameSize + 8)] = true :=
@@ -883,7 +883,7 @@ theorem once_cond (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 
     (hC : Common J g st.data) {b : Bool}
     (h : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.load 5 48 4) (.load 5 48 4)) (.lit 0))).eval
       (c.envAt k g st.data) = b) : (b = false → Built st.data.dmem) ∧ (b = true → Unbuilt st.data.dmem) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨σ, hrt⟩ := hC.1
   obtain ⟨v, hw, hv⟩ := once_word hrt
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
@@ -909,7 +909,7 @@ theorem unbuilt_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → Bit
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, frameSize + 8)] = true)
     (hb : Unbuilt st.data.dmem) : Unbuilt st'.data.dmem := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hr0 := Fragment.region0 hA hc.r0 st.data
   have hfnw := hJ.frame_noWrap
   unfold Unbuilt at hb ⊢

@@ -116,7 +116,7 @@ theorem c0_tables : ∀ r, 7 ≤ r → r < 21 → ∃ t ∈ tableFillTables, ∃
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {T : Nat} {tbs : Nat → BitVec 64} {off' : Nat} {y : FillEnv}
-  {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat} {m0 : MachineData}
+  {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat} {m0 : MachineData}
 
 /-- **The frame's aligned offsets** (`alignAll`): `ptr 0 o` is RSP plus `o − 8`, a multiple of `n`, RSP `0` modulo
 `32`. -/
@@ -144,11 +144,11 @@ theorem align_ok (h32 : (rspOf m0).toNat % 32 = 0) (h8 : 8 ≤ (rspOf m0).toNat)
   · exact key _ 16 (.inl rfl) (by omega) (by simp only [frameSize]; omega) (by omega)
 
 /-- **The piece's start is at `c0`**, ghosts `startG y m0`, for any heap part and facts that hold at the start. -/
-theorem c0_at (h : FillBlockPre rt S frameSize bufOff .keccak FrameAt T tbs off' y a d0 σ lines t m0)
+theorem c0_at (h : FillBlockPre rt S frameSize bufOff .keccak FrameAt T tbs off' y a Fresh d0 σ lines t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S frameSize σ T lines m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
-  have hinv : FillInv .keccak y a d0 m0.dmem := h.2.1
+  have hinv : FillInv .keccak y a Fresh d0 m0.dmem := h.2.1
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.1
   have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
   have h8 : 8 ≤ (rspOf m0).toNat := by have := h.2.2.2.2.1.1; omega

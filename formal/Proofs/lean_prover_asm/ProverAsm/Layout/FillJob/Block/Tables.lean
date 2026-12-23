@@ -28,7 +28,7 @@ open LeanVM.Protocol.KeccakHash (wordBytes)
 section
 variable [Kraken.Labels] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {ofs : Nat}
-  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ0 : RtState} {lines0 : Nat → BitVec 64 × Nat} {t : Nat}
+  {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ0 : RtState} {lines0 : Nat → BitVec 64 × Nat} {t : Nat}
   {m0 : MachineData}
 
 /-- `TABLES` built: its `Once` word `0`. -/
@@ -36,7 +36,7 @@ def Built (d : DataMem) : Prop := WordAt d (addrOf gPowTablesLabel + 48#64) 4 0
 
 /-- **A frame byte** (from the callees' return slot) is off the runtime, data memory at the start, none of `TABLES`'
 56 and in none of its buffers at the start. -/
-theorem frame_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a d0 σ0 lines0 t m0)
+theorem frame_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a Fresh d0 σ0 lines0 t m0)
     (hS8 : 8 ≤ S) {p : BitVec 64} (hp : InFrameB m0 frameSize p) :
     OffRt σ0 T tbs ofs lines0 p ∧ (m0.dmem.get? p).isSome ∧ ¬ T56 p ∧ ¬ InRegions (gPowBlocks m0.dmem) p := by
   obtain ⟨-, -, hfr⟩ := offs_of_pre hpre hS8
@@ -49,7 +49,7 @@ theorem frame_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs
   · exact hblk b hb p hin h
 
 /-- **A byte of `TABLES`' buffers now is none of its 56 bytes.** -/
-theorem not_t56_blocks (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a d0 σ0 lines0 t m0)
+theorem not_t56_blocks (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a Fresh d0 σ0 lines0 t m0)
     (hS8 : 8 ≤ S) {σ : RtState} {d : DataMem} (hrt : BlockRtAt rt T tbs ofs σ0 lines0 m0.dmem σ d) {p : BitVec 64}
     (hT : T56 p) : ¬ InRegions (gPowBlocks d) p := by
   rintro ⟨b, hb, hin⟩
@@ -59,7 +59,7 @@ theorem not_t56_blocks (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T
 
 /-- **A byte of the stack below the frame** (`S` bytes below RSP at the start): off the runtime, data memory, not
 `TABLES`' 56 bytes, in no block of `TABLES`' buffers. -/
-theorem stack_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a d0 σ0 lines0 t m0)
+theorem stack_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a Fresh d0 σ0 lines0 t m0)
     (hS8 : 8 ≤ S) {p : BitVec 64} (hp : scratch m0 S p) :
     OffRt σ0 T tbs ofs lines0 p ∧ (m0.dmem.get? p).isSome ∧ ¬ T56 p ∧ ¬ InRegions (gPowBlocks m0.dmem) p := by
   have hr := scratchRet_of_scratch hp
@@ -73,7 +73,7 @@ theorem stack_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs
 
 /-- **`TABLES`' table `k`, once built**: its buffer, `2^16` words, mapped, not wrapping, apart from the frame region
 and from `TABLES`' 56 bytes, its bytes outer memory. -/
-theorem tables_buf (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a d0 σ0 lines0 t m0)
+theorem tables_buf (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a Fresh d0 σ0 lines0 t m0)
     (hS8 : 8 ≤ S) {σ : RtState} {d : DataMem} (hrt : BlockRtAt rt T tbs ofs σ0 lines0 m0.dmem σ d) (h0 : Built d)
     {k : Nat} (hk : k < 2) :
     ∃ buf : BitVec 64, UsizeAt d (off (addrOf gPowTablesLabel) (24 * k + 8)) buf.toNat ∧

@@ -51,7 +51,7 @@ only its stack, below the frame. -/
 theorem buf_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : MachineData}
     (hrsp1 : rspOf d1 = Fragment.fragBase J.m0) (hso : SameOutside d1.dmem d2.dmem (scratch d1 Sc)) {buf : Buf 14}
     (hb : J.BufIs d1 buf) : J.BufIs d2 buf := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hfnw := hJ.frame_noWrap
@@ -75,7 +75,7 @@ theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : Ma
     (hrsp1 : rspOf d1 = Fragment.fragBase J.m0) {g : Nat → BitVec 64} (hC : Common J g d1) (hk : Kept d1.dmem d2.dmem)
     (hso : SameOutside d1.dmem d2.dmem (scratch d1 Sc)) (hdf : d2.df = d1.df) {g' : Nat → BitVec 64}
     (hg : ∀ x ∈ keepG, g' x = g x) : Common J g' d2 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hS := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨⟨σ1, hrt⟩, hdf1, hkg⟩ := hC
@@ -107,7 +107,7 @@ theorem to_M {Sc : Nat} (hcl : ClmulSpec Sc) (hSc : Sc + 8 ≤ J.S) (hJ : Start 
     Eventually (step1 Host.exe) (fun st2 => At2 k J.m0 8 J.Out H0 (lkCut i .M) (LkAt J i .M)
       (gC (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) [(.rax, 100), (.rdx, 102)] []
         ((lkCut i .T).envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   set σ := mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S with hσ
   set E := (lkCut i .T).envAt k g st.data with hE
   have hwf : writesWithin S [(0, 0, frameSize + 8)] = true :=

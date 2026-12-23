@@ -27,10 +27,10 @@ namespace ProverAsm.Layout.X64.GPowInit.FromIter
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverAsm.Bus.X64.Coarsen (Out Hp Mine Base)
 open NativeRustcVm.Field (clmul reduce kmul kmul_lane reduce_clmul)
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 
 set_option Elab.async false
 
@@ -193,7 +193,7 @@ theorem tab_mine (hpre : FromIterPre rt S σ0 x s ps n m0) {tb : Label × List U
     {i : Nat} (hi : i < tb.2.length) : Mine σ0 S m0 ((Kraken.label! tb.1).toBitVec + BitVec.ofNat 64 i) := by
   have hB := hpre.base
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, htab, hsafe⟩ := hpre
-  obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := htab tb htb
+  obtain ⟨-, hmap, hnw, hap⟩ := htab tb htb
   refine ProverAsm.Bus.X64.Coarsen.mine_of_region hB hmap ⟨hnw, ?_⟩ (hsafe tb htb) hi
   simpa [Statement.stackOf] using hap
 

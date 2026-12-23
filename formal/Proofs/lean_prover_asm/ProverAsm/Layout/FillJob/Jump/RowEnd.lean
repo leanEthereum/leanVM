@@ -196,7 +196,7 @@ theorem accW_mul (hJ : Start J) {A : Cut2} (hc : LoopCut A) {P : (Nat → BitVec
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st) {j : Nat}
     (hRI : RowIn J j g st.data) (hCl : Cells J j 3 g) (h0 : ((jctx J.a).mem (J.cidx j 0)).limb 0 ≠ 0) :
     (mulR 9 (.var 229) (.var 228)).eval (A.envAt k g st.data) = J.accW (j + 1) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hC := hRI.1.1
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
   have h26 : g 26 = addrOf ".LCPI426_0" := hC.2.2 26 (by decide)
@@ -322,7 +322,7 @@ theorem to_V {Sc : Nat} (hinv : InvTablesSpec Sc) (hSc : Sc + 8 ≤ J.S)
     (hend : J.len = j + 1) :
     Eventually (step1 Host.exe) (fun st2 => At2 k J.m0 8 J.Out H0 cV (VAt J)
       (gC (mkσ edgeCap [100] A cV S) [(.rax, 100)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   set σ := mkσ edgeCap [100] A cV S with hσ
   set E := A.envAt k g st.data with hE
   have hbuf1 := row_end_buf hcA.toRowCut hA hm hst hRI hD hCl hv

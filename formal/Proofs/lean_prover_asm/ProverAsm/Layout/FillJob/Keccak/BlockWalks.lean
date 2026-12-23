@@ -648,6 +648,195 @@ theorem chk_cG31 : ∀ lv, run code jt cuts (cG 31).i (cG 31).S = some lv → GO
   cases h
   decide +kernel
 
+
+/-! ## The gather's loads: the row's lanes stored, to the next row or to the copy -/
+
+/-- Row `j`'s 25 lanes stored at `3592 + 200 j` (region 0's `3600 + 200 j`), lane `l` the word loaded from region
+`21 + l`. -/
+def rowWs (j : Nat) (S : SState) : Bool :=
+  (List.range 25).all fun l => (List.range 8).all fun u =>
+    findWrite 0 (3600 + 200 * j + 8 * l + u) S.mem == some (.load (21 + l) 0 8, u)
+
+/-- The loads' test: R9 past row `j` is not the rows' end. -/
+def lastCond (j : Nat) : SBool := .not (.cmp .eq .W64 (.ptr 0 (3800 + 200 * j)) (.var 1125))
+
+/-- **`cL j`'s leaves**: to `cG (j + 1)` (none from row 31), or `memcpy` of the lanes to the states and `cC1`. -/
+def LOk (j : Nat) (lv : List Leaf) : Bool :=
+  lv.all fun lf =>
+    (lf.stop == .at 189 && lf.conds.contains (lastCond j, true) &&
+      (decide (j = 31) ||
+        edgeOk2 (kσ (cL j) (cG (j + 1)) lf.S) (cL j) (cG (j + 1)) (pOf edgeCap (cL j) (cG (j + 1))) lf.S dirtyAll &&
+        svKeep (kσ (cL j) (cG (j + 1)) lf.S) gatherKeep && rowWs j lf.S &&
+        writesWithin lf.S [(0, 3600 + 200 * j, 3800 + 200 * j)])) ||
+    (lf.stop == .callAt (.load 6 0 8) 405 && lf.conds.contains (lastCond j, false) &&
+      callOk2 (cσ cRes (cL j) cC1 lf.S) cRes [] (cL j) cC1 (pOf edgeCap (cL j) cC1) lf.S dirtyAll [(0, 10000, 16400)] [] &&
+      decide (cC1.rs.length ≤ pOf edgeCap (cL j) cC1) &&
+      svKeep (cσ cRes (cL j) cC1 lf.S) (keepL ++ [1006, 1007, 1040, 1043, 1117]) && rowWs j lf.S &&
+      lf.S.reg .rdi == some (.ptr 0 10000) && lf.S.reg .rsi == some (.ptr 0 3600) &&
+      lf.S.reg .rdx == some (.lit 6400) && lf.S.reg .rsp == some (.ptr 0 0) &&
+      writesWithin lf.S [(0, 0, 8), (0, 3600 + 200 * j, 3800 + 200 * j)] && writesWithin lf.S [(0, 0, 51496)])
+
+theorem chk_cL0 : ∀ lv, run code jt cuts (cL 0).i (cL 0).S = some lv → LOk 0 lv = true := by
+  intro lv h
+  rw [wL0] at h
+  cases h
+  decide +kernel
+theorem chk_cL1 : ∀ lv, run code jt cuts (cL 1).i (cL 1).S = some lv → LOk 1 lv = true := by
+  intro lv h
+  rw [wL1] at h
+  cases h
+  decide +kernel
+theorem chk_cL2 : ∀ lv, run code jt cuts (cL 2).i (cL 2).S = some lv → LOk 2 lv = true := by
+  intro lv h
+  rw [wL2] at h
+  cases h
+  decide +kernel
+theorem chk_cL3 : ∀ lv, run code jt cuts (cL 3).i (cL 3).S = some lv → LOk 3 lv = true := by
+  intro lv h
+  rw [wL3] at h
+  cases h
+  decide +kernel
+theorem chk_cL4 : ∀ lv, run code jt cuts (cL 4).i (cL 4).S = some lv → LOk 4 lv = true := by
+  intro lv h
+  rw [wL4] at h
+  cases h
+  decide +kernel
+theorem chk_cL5 : ∀ lv, run code jt cuts (cL 5).i (cL 5).S = some lv → LOk 5 lv = true := by
+  intro lv h
+  rw [wL5] at h
+  cases h
+  decide +kernel
+theorem chk_cL6 : ∀ lv, run code jt cuts (cL 6).i (cL 6).S = some lv → LOk 6 lv = true := by
+  intro lv h
+  rw [wL6] at h
+  cases h
+  decide +kernel
+theorem chk_cL7 : ∀ lv, run code jt cuts (cL 7).i (cL 7).S = some lv → LOk 7 lv = true := by
+  intro lv h
+  rw [wL7] at h
+  cases h
+  decide +kernel
+theorem chk_cL8 : ∀ lv, run code jt cuts (cL 8).i (cL 8).S = some lv → LOk 8 lv = true := by
+  intro lv h
+  rw [wL8] at h
+  cases h
+  decide +kernel
+theorem chk_cL9 : ∀ lv, run code jt cuts (cL 9).i (cL 9).S = some lv → LOk 9 lv = true := by
+  intro lv h
+  rw [wL9] at h
+  cases h
+  decide +kernel
+theorem chk_cL10 : ∀ lv, run code jt cuts (cL 10).i (cL 10).S = some lv → LOk 10 lv = true := by
+  intro lv h
+  rw [wL10] at h
+  cases h
+  decide +kernel
+theorem chk_cL11 : ∀ lv, run code jt cuts (cL 11).i (cL 11).S = some lv → LOk 11 lv = true := by
+  intro lv h
+  rw [wL11] at h
+  cases h
+  decide +kernel
+theorem chk_cL12 : ∀ lv, run code jt cuts (cL 12).i (cL 12).S = some lv → LOk 12 lv = true := by
+  intro lv h
+  rw [wL12] at h
+  cases h
+  decide +kernel
+theorem chk_cL13 : ∀ lv, run code jt cuts (cL 13).i (cL 13).S = some lv → LOk 13 lv = true := by
+  intro lv h
+  rw [wL13] at h
+  cases h
+  decide +kernel
+theorem chk_cL14 : ∀ lv, run code jt cuts (cL 14).i (cL 14).S = some lv → LOk 14 lv = true := by
+  intro lv h
+  rw [wL14] at h
+  cases h
+  decide +kernel
+theorem chk_cL15 : ∀ lv, run code jt cuts (cL 15).i (cL 15).S = some lv → LOk 15 lv = true := by
+  intro lv h
+  rw [wL15] at h
+  cases h
+  decide +kernel
+theorem chk_cL16 : ∀ lv, run code jt cuts (cL 16).i (cL 16).S = some lv → LOk 16 lv = true := by
+  intro lv h
+  rw [wL16] at h
+  cases h
+  decide +kernel
+theorem chk_cL17 : ∀ lv, run code jt cuts (cL 17).i (cL 17).S = some lv → LOk 17 lv = true := by
+  intro lv h
+  rw [wL17] at h
+  cases h
+  decide +kernel
+theorem chk_cL18 : ∀ lv, run code jt cuts (cL 18).i (cL 18).S = some lv → LOk 18 lv = true := by
+  intro lv h
+  rw [wL18] at h
+  cases h
+  decide +kernel
+theorem chk_cL19 : ∀ lv, run code jt cuts (cL 19).i (cL 19).S = some lv → LOk 19 lv = true := by
+  intro lv h
+  rw [wL19] at h
+  cases h
+  decide +kernel
+theorem chk_cL20 : ∀ lv, run code jt cuts (cL 20).i (cL 20).S = some lv → LOk 20 lv = true := by
+  intro lv h
+  rw [wL20] at h
+  cases h
+  decide +kernel
+theorem chk_cL21 : ∀ lv, run code jt cuts (cL 21).i (cL 21).S = some lv → LOk 21 lv = true := by
+  intro lv h
+  rw [wL21] at h
+  cases h
+  decide +kernel
+theorem chk_cL22 : ∀ lv, run code jt cuts (cL 22).i (cL 22).S = some lv → LOk 22 lv = true := by
+  intro lv h
+  rw [wL22] at h
+  cases h
+  decide +kernel
+theorem chk_cL23 : ∀ lv, run code jt cuts (cL 23).i (cL 23).S = some lv → LOk 23 lv = true := by
+  intro lv h
+  rw [wL23] at h
+  cases h
+  decide +kernel
+theorem chk_cL24 : ∀ lv, run code jt cuts (cL 24).i (cL 24).S = some lv → LOk 24 lv = true := by
+  intro lv h
+  rw [wL24] at h
+  cases h
+  decide +kernel
+theorem chk_cL25 : ∀ lv, run code jt cuts (cL 25).i (cL 25).S = some lv → LOk 25 lv = true := by
+  intro lv h
+  rw [wL25] at h
+  cases h
+  decide +kernel
+theorem chk_cL26 : ∀ lv, run code jt cuts (cL 26).i (cL 26).S = some lv → LOk 26 lv = true := by
+  intro lv h
+  rw [wL26] at h
+  cases h
+  decide +kernel
+theorem chk_cL27 : ∀ lv, run code jt cuts (cL 27).i (cL 27).S = some lv → LOk 27 lv = true := by
+  intro lv h
+  rw [wL27] at h
+  cases h
+  decide +kernel
+theorem chk_cL28 : ∀ lv, run code jt cuts (cL 28).i (cL 28).S = some lv → LOk 28 lv = true := by
+  intro lv h
+  rw [wL28] at h
+  cases h
+  decide +kernel
+theorem chk_cL29 : ∀ lv, run code jt cuts (cL 29).i (cL 29).S = some lv → LOk 29 lv = true := by
+  intro lv h
+  rw [wL29] at h
+  cases h
+  decide +kernel
+theorem chk_cL30 : ∀ lv, run code jt cuts (cL 30).i (cL 30).S = some lv → LOk 30 lv = true := by
+  intro lv h
+  rw [wL30] at h
+  cases h
+  decide +kernel
+theorem chk_cL31 : ∀ lv, run code jt cuts (cL 31).i (cL 31).S = some lv → LOk 31 lv = true := by
+  intro lv h
+  rw [wL31] at h
+  cases h
+  decide +kernel
+
 end
 
 end ProverAsm.Layout.FillJob.Keccak

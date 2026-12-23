@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Layout.Flushes
 public import ProverAsm.Model.Layout.Stack
 public import ProverAsm.Model.Layout.Verifier.Equiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `layout_of`, as the Rust builds it
@@ -18,7 +19,8 @@ stack's placements (`stacked_placements`).
 `layoutOf_eq` proves it `buildLayout`'s: the same heights, the framework blocks then `buildLayout`'s
 table blocks with each form made a coordinate on the global columns (`blockOf`), and the same
 placements, but for the columns on a slot of `q_keccak`, which the prover places nowhere; the
-stack's log-size and lanes. `blockOf_value` proves each such coordinate the block's form at the
+stack's log-size and lanes; `layoutOf_keccakInputs_none`: the `KECCAK` input lanes, on slots of `q_keccak`, have
+no placement, for every program. `blockOf_value` proves each such coordinate the block's form at the
 table's row. The framework blocks' values against the bus phase's (`stateTabA`, `memTabA`,
 `bcTabA`) are the bus leaves' concern.
 -/
@@ -233,6 +235,14 @@ theorem layoutOf_eq {bytecode : List K} {logMemory : Nat} {rows : Vector Nat 6} 
       simp [busBlocks, tables, countColumnsRs_eq, flushesRs, Verifier.tablesFlushesRs_eq, blockOf,
         Function.comp_def,
         List.zipIdx_cons, opXor, opMul, opSet, opDeref, opJump, opKeccak]
+
+/-- **`layout_of` places no `KECCAK` input lane** (global columns `91` to `115`), for every program: each is on a
+slot of `q_keccak`, which `stacked_blocks` leaves out (`crates/verifier/src/layout.rs:819`). -/
+theorem layoutOf_keccakInputs_none (logBytecode logMem : Nat) (rows : Vector Nat 6) {c : Nat} (h1 : 91 ≤ c)
+    (h2 : c < 116) : (layoutOf logBytecode logMem rows).placements.getD c none = none := by
+  have hs : (keccakSlot c).isSome := by interval_cases c <;> decide
+  simp only [layoutOf, stackedPlacementsRs_eq, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx]
+  cases (placementsOf _).1[c]? <;> simp [hs]
 
 end ProverAsm.Model.Layout
 

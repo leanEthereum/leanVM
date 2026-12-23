@@ -384,7 +384,7 @@ structure Frames where
 
 /-- **The x86-64 contracts of the bus's GKR and table sumcheck**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
-`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`). -/
+`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`). -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `prove_products_with` runs the batched GKR on the three trees. -/
   products : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →

@@ -134,7 +134,7 @@ theorem row_at (hJ : Start J) {j : Nat} (hj : j < J.len) :
       NoWrap (off p (24 * ((J.t * runRows + j) % 2 ^ 14))) 24 ∧
       (∀ u < 24, J.a.reads (off p (24 * ((J.t * runRows + j) % 2 ^ 14)) + BitVec.ofNat 64 u)) ∧
       JrowAt J.m0.dmem (off p (24 * ((J.t * runRows + j) % 2 ^ 14))) (J.r j) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hlt : J.t * runRows + j < J.a.trace.jump.size := by
     have := hj; simp only [Job.len, blen] at this; omega
   obtain ⟨-, hsz, cp, nc, ⟨-, -, hcp, -⟩, hr⟩ := rowsAt_reads hpre.2.1
@@ -151,7 +151,7 @@ theorem row_at (hJ : Start J) {j : Nat} (hj : j < J.len) :
 
 /-- `32 t`, the block's first row, in the frame's slot `104(%rsp)`: ghost 213 at the start. -/
 theorem startG_213 (hJ : Start J) : startG J.y J.m0 213 = BitVec.ofNat 64 (runRows * J.t) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   simp only [startG, show ¬ 213 < 18 by decide, show 200 ≤ 213 by decide, ↓reduceIte]
   rw [show 8 * (213 - 200) = 104 from rfl, hpre.1.2.2.2.2.2.2.2.1.2]
 
@@ -178,7 +178,7 @@ theorem enter_cR (hJ : Start J) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     (h225 : gOf σ (A.envAt k g st.data) 225 = BitVec.ofNat 64 J.len)
     (hbuf : J.BufIs st'.data (fwd J.a J.t j)) (h28 : gOf σ (A.envAt k g st.data) 28 = J.accW j) :
     At2 k J.m0 8 J.Out H0 cR (RAt J) (gOf σ (A.envAt k g st.data)) st' := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨hi64, cp, p, hcp, hnw1, hr1, hp, hnw2, hr2, hrow⟩ := row_at hJ hj
   have hkg := hC.2.2
   have e17 : gOf σ (A.envAt k g st.data) 17 = Fragment.fragBase J.m0 :=
@@ -306,7 +306,7 @@ theorem prog_at (hJ : Start J) : ∃ pb : BitVec 64, BitVec.ofNat 64 (wordOf J.m
     UsizeAt J.m0.dmem J.y.cs pb.toNat ∧ UsizeAt J.m0.dmem (off J.y.cs 8) J.a.prog.size ∧
     (∀ i < 16, Rd J (J.y.cs + BitVec.ofNat 64 i)) ∧
     ∀ i (h : i < J.a.prog.size), OpAt (restrictTo J.m0.dmem J.a.reads) (off pb (48 * i)) J.a.prog[i] := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hinv := hpre.2.1
   obtain ⟨-, -, -, -, ⟨pb, hpb, hsz, hops⟩, -⟩ := FillInv.ctxAt_reads hinv
   have hcp : ∀ i < 16, J.m0.dmem.get? (off J.y.cs i) = J.m0.dmem.get? (off J.y.ctx (56 + i)) :=

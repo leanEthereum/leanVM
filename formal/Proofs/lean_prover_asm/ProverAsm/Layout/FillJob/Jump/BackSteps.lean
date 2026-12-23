@@ -219,11 +219,11 @@ theorem prefProd_succ (cs : Nat → K) (j : Nat) :
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {J : Job} {d0 : DataMem}
+variable [Host] {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
 
 /-- **`cB`'s bounds**: RSI below `33`, the reduction's constant at `240(%rsp)` and the lookup 16-byte aligned. -/
 theorem cB_bounds
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {g' : Nat → BitVec 64} {d : MachineData} (h17 : g' 17 = Fragment.fragBase J.m0)
     (h26 : g' 26 = addrOf ".LCPI426_0") (h106 : (g' 106).toNat < 33) :
     ∀ q ∈ cB.bounds, (q.1.eval (cB.envAt k g' d)).toNat < q.2 := by
@@ -297,7 +297,7 @@ theorem trace_lt {a : FillArgs} {t : Nat} (h : 0 < blen a t) : t * runRows < a.t
 
 /-- **The backward pass's head** `cB`: one turn, to `cB` again or, after row `0`, to the end. -/
 theorem cB_step (hp : Placed code k)
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) : StepOk k J 54 := by
   intro g st hA
   change At2 k J.m0 8 J.Out H0 cB (BAt J) g st at hA
@@ -437,7 +437,7 @@ theorem cB_step (hp : Placed code k)
       ← mul_assoc, mul_inv_cancel₀ hpp, one_mul, invOrZero, ite_eq_right hcn]
 
 /-- RBX's ghost and the windows' array's frame word (`136(%rsp)`) agree at the start. -/
-theorem g217 (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t
+theorem g217 (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t
     J.m0) {g : Nat → BitVec 64} (hkg : ∀ x ∈ keepG, g x = startG J.y J.m0 x) : g 217 = g 103 := by
   have hfr := hJ.1
   have hw : wordOf J.m0.dmem (rspOf J.m0 + BitVec.ofNat 64 136) 8 = J.y.wo.toNat := hfr.2.2.2.2.2.2.2.2.2.1.2
@@ -447,7 +447,7 @@ theorem g217 (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tb
 
 /-- **After `F64::inv` of the product** (`cV`): the backward pass's head, RSI the block's row count. -/
 theorem cV_step (hp : Placed code k)
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) : StepOk k J 53 := by
   intro g st hA
   change At2 k J.m0 8 J.Out H0 cV (VAt J) g st at hA

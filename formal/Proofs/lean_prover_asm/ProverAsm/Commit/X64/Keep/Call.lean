@@ -92,7 +92,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) {r : BitVec 64 × Nat}
     (hr : r ∈ ProverAsm.Statement.tableRegions commitTables ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
-    (hmap : Mapped m0.dmem r.1 r.2) {i : Nat} (hi : i < r.2) :
+    {i : Nat} (hi : i < r.2) :
     d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -, hro⟩ := id h
@@ -104,13 +104,14 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     · exact .inl (List.mem_append_right _ h)
     · exact .inr h
   obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
-  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := inRange_add r.1 hi (by unfold NoWrap at hnw; omega)
-  have hro' := hro r (by
+  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := Runtime.inRange_add hi
+  obtain ⟨hmap, hro'⟩ := hro r (by
     rcases List.mem_append.mp hr with h | h
     · exact List.mem_append_left _ h
     · rw [List.mem_singleton] at h
       subst h
-      simp) i hi
+      simp)
+  have hro' := hro' i hi
   have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
@@ -160,7 +161,7 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
     List.mem_append_left _ (List.mem_map_of_mem (hts t ht))
   refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk _ (hmap i hi), hnw, ?_⟩
-  · rw [rodata_same h hS8 hf hr hmap hi]
+  · rw [rodata_same h hS8 hf hr hi]
     exact hb i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
@@ -190,7 +191,7 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   refine ⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => ?_, hpw.sublist hsub⟩⟩
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
-        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (inRange_add _ hi (by omega))),
+        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (Runtime.inRange_add hi)),
         GotApart.sub hF.gotApart hslot⟩
     · obtain ⟨hos, hno, hgot⟩ := hreg r (hsub.subset hr)
       refine ⟨hos.callee hstk hSr hd, fun i hi ho => (hσ _ ho).elim (hno i hi) fun u => ?_, hgot⟩
@@ -244,7 +245,7 @@ theorem keepF_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsF) (hl : A
       rw [← hb, hlab (gotLabel "memcpy") 4 rfl]
       simp [keepRegions, gotAddr]
     | _ + 5, hr' => cases hr'
-  exact ⟨(b, n), key, inRange_add b hi (by omega)⟩
+  exact ⟨(b, n), key, Runtime.inRange_add hi⟩
 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)

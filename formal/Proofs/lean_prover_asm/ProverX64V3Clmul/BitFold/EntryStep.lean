@@ -180,7 +180,12 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       rw [hm.regs .rdi _ hrdi, eval_tabsSym _ (by change (g 3).toNat / 8 < 129; rw [h3]; exact hnc)]
       change tableBytes * ((g 3).toNat / 8) = _
       rw [h3]
-    refine (At2.call hA hm hpc (hmal c.σ) hPc rfl (σ := σE) (res := [(.rax, 21)]) (resM := [])
+    have hnc0 : 0 < c.nc := by
+      have := hrows.2
+      simp only [chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at this
+      rcases this with h | h | h | h | h <;> omega
+    refine (At2.call hA hm hpc (hmal c.σ)
+      ⟨hPc.1, by rw [hrdi']; exact Nat.mul_pos (by decide) hnc0, hPc.2⟩ rfl (σ := σE) (res := [(.rax, 21)]) (resM := [])
       (p := 5) (lim := lim0) (clim := []) (cp := []) (Rc := rtFoot c c.σ st'.data) hok
       fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_).mono fun st2 h => .inr ⟨1, _, h, by simp [μ]⟩
     rw [hrdi'] at hal

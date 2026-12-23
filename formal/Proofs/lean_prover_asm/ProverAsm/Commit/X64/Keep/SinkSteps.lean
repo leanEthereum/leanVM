@@ -15,7 +15,7 @@ whose steps run one after the other are the claim's (`flat`), and a relation `At
 `i`-th boundary to the model's memory and claim state, holding at the entry (`start`), carried by each
 segment (`seg`: the machine reaches the next boundary with the segment's steps run, or stops) and giving the
 sink's postcondition at the last (`done`). `ClosureMatchesSteps`, that every call of the closure has one, is
-the site's instantiation's obligation (`cstep` from lane B's `MerkleInst`).
+the site's instantiation's obligation (its `cstep`).
 
 `closure_stepwise` composes the segments (`eventually_chain`): the closure meets the sink's contract for a
 job whose block effect is its one-block claim's steps, from the calls `MemPre` (the memories the site's
@@ -80,6 +80,13 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (e : Data
     RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     Saved m m' ∧ m'.df = false
 
+/-- `SinkCallPre` and `SinkCallPost` are `SinkSpec`'s precondition and postcondition, by definition. -/
+theorem sinkSpec_iff (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) :
+    SinkSpec rt S sink j J H ↔ ∀ σ k first xs, SpecOrStop sink.entry (SinkCallPre rt S sink j J H σ k first xs)
+      (fun m m' ↦ SinkCallPost rt S σ j (j.eff first xs m.dmem) m m') :=
+  Iff.rfl
+
 /-- **A cut of one closure call at its atomic accesses** (`MemPre` the call's memory, `c` its claim): the
 segments of the claim's steps (`flat`), and `At i` relating the machine at boundary `i` to the model's
 memory and claim state: at the entry from `m` (`start`), carried by each segment (`seg`), and at the last
@@ -94,25 +101,25 @@ def ClosureSegs {L : Type} (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) 
       st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ SinkCallPost rt S σ j s.1 m st.data
 
 /-- **The closure's run is its claim's steps, segment by segment**: every call of the closure from the
-sink's precondition and `MemPre` has a cut at its atomic accesses (`ClosureSegs`) into the steps of its
+sink's precondition and `MemPre` (its block's rows and memory, the call the dispatch makes) has a cut at its atomic accesses (`ClosureSegs`) into the steps of its
 block's one-block claim from the claim's first state. The site's instantiation (`cstep`) discharges it. -/
 def ClosureMatchesSteps {L : Type} (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (cstep : Claim → Nat → DataMem × L → DataMem × L)
-    (l0 : Claim → L) (b : Nat) (MemPre : Nat → DataMem → Prop) : Prop :=
-  ∀ σ k first xs m, SinkCallPre rt S sink j J H σ k first xs m → MemPre first m.dmem →
+    (l0 : Claim → L) (b : Nat) (MemPre : Nat → List K → DataMem → Prop) : Prop :=
+  ∀ σ k first xs m, SinkCallPre rt S sink j J H σ k first xs m → MemPre first xs m.dmem →
     ClosureSegs rt S sink j σ (Ctx.mStepsL cstep 0 (blockClaim (first / 2 ^ b)))
       (m.dmem, l0 (blockClaim (first / 2 ^ b))) m
 
 /-- **The sink closure's contract, step by step**: for a job whose block effect is its one-block claim's
-steps (`heff`), a closure whose calls are cut into its claim's steps (`ClosureMatchesSteps`) meets the sink's
+steps on the calls `MemPre` admits (`heff`; the model's steps ignore the rows, so `MemPre` pins them), a closure whose calls are cut into its claim's steps (`ClosureMatchesSteps`) meets the sink's
 contract from `MemPre`: it returns leaving the job's effect up to `Same` outside the pool's frame, or stops. -/
 theorem closure_stepwise {L : Type} {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {cstep : Claim → Nat → DataMem × L → DataMem × L} {l0 : Claim → L}
-    {b : Nat} {MemPre : Nat → DataMem → Prop}
-    (heff : ∀ first xs d, j.eff first xs d =
+    {b : Nat} {MemPre : Nat → List K → DataMem → Prop}
+    (heff : ∀ first xs d, MemPre first xs d → j.eff first xs d =
       (runSteps (Ctx.mStepsL cstep 0 (blockClaim (first / 2 ^ b))) (d, l0 (blockClaim (first / 2 ^ b)))).1)
     (hm : ClosureMatchesSteps rt S sink j J H cstep l0 b MemPre) (σ : RtState) (k first : Nat) (xs : List K) :
-    SpecOrStop sink.entry (fun m ↦ SinkCallPre rt S sink j J H σ k first xs m ∧ MemPre first m.dmem)
+    SpecOrStop sink.entry (fun m ↦ SinkCallPre rt S sink j J H σ k first xs m ∧ MemPre first xs m.dmem)
       (fun m m' ↦ SinkCallPost rt S σ j (j.eff first xs m.dmem) m m') := by
   intro m ⟨hP, hM⟩
   obtain ⟨segs, At, hflat, h0, hseg, hdone⟩ := hm σ k first xs m hP hM
@@ -123,7 +130,7 @@ theorem closure_stepwise {L : Type} {rt : Runtime} {S : Nat} {sink : Sink} {j : 
   obtain ⟨h1, h2, h3⟩ := hdone _ _ h
   refine ⟨h1, h2, ?_⟩
   show SinkCallPost rt S σ j (j.eff first xs m.dmem) m st.data
-  rw [heff]
+  rw [heff first xs m.dmem hM]
   exact h3
 
 end

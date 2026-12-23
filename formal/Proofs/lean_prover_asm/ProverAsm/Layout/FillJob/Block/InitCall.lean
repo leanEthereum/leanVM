@@ -26,7 +26,7 @@ namespace ProverAsm.Layout.FillJob.Block
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel)
+open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel TablesBuilt)
 open ProverAsm.Contract.Layout.GPowInit (GPowInitPost)
 open ProverAsm.Witness.X64.Tramp (inRange_one)
 
@@ -40,8 +40,8 @@ variable [Kraken.Labels] {rt : Runtime} {S frameSize : Nat} {T : Nat} {tbs : Nat
 frame region (`InFrameB`, from the callees' return slot) and `TABLES`' 56 bytes; the frame region is data
 memory. -/
 theorem offs_of_pre {bufOff : Nat} {kind : ProverAsm.Model.Witness.Tables.TableKind}
-    {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs} {dd : DataMem}
-    {t : Nat} (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a dd σ0 lines0 t m0)
+    {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {dd : DataMem}
+    {t : Nat} (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh dd σ0 lines0 t m0)
     (hS : 8 ≤ S) :
     (∀ p, scratchRet m0 S p → OffRt σ0 T tbs off lines0 p) ∧ (∀ p, T56 p → OffRt σ0 T tbs off lines0 p) ∧
       ∀ p, InFrameB m0 frameSize p → OffRt σ0 T tbs off lines0 p ∧ (m0.dmem.get? p).isSome := by
@@ -142,7 +142,7 @@ theorem initCall_eff (hA : At2 k m0 8 (OutB S frameSize σ0 T lines0 m0) H A P g
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hSc : Sc + 8 ≤ S) (hS : S ≤ (rspOf m0).toNat)
     (hnw : NoWrap (rspOf m0) frameSize)
     (hT : ∀ p, T56 p → InLim (A.envAt k g st.data) clim p)
-    (hun : Unbuilt d1.dmem) (hpost : GPowInitPost rt Sc σ d1 d2) :
+    (hun : ¬ TablesBuilt d1.dmem) (hpost : GPowInitPost rt Sc σ d1 d2) :
     ∃ σ', CallEff (A.envAt k g st.data) (OutB S frameSize σ0 T lines0 m0) m0 B g' p clim
         (fun a ↦ σ.own a ∨ scratch d1 Sc a ∨ (d1.dmem.get? a).isNone) d1 d2 ∧
       BlockRtAt rt T tbs off σ0 lines0 m0.dmem σ' d2.dmem ∧ d2.df = false ∧

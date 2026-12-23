@@ -345,11 +345,12 @@ theorem drainState :
       unfold poolMem scratchMem
       have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
         omega
-      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      rcases this with h | h | h | h | h | h <;> mapped_byte,
+    by unfold NoWrap scratchCellBytes; decide⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega⟩ <;>
+      bv_omega, by simp [lineBlock, scratchEmpty, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
 /-- `σ0` with one live block, the job's environment word at `0x4200`, which the job keeps as its
@@ -406,17 +407,32 @@ theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
     get?_store_in (by decide) (by rw [e]; omega), e]
 
 /-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
-not initialized, and no thread panicking. -/
+not initialized, mapped, not wrapping and off the call's stack, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
-      NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
+      NoPanic m2.dmem ∧ Mapped m2.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m2 16 p) ∧
+      GotApart (addrOf poolLabel) 16 := by
   have hp0 := addrOf_eq poolLabel (by decide)
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) (.inr rsp2)⟩,
-    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ hl i hi h ↦ by
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_,
+    fun i hi ↦ by
+      rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2
+      by_cases h : i < 8
+      · rw [get?_store_in (by decide) (by bv_omega)]; rfl
+      · rw [get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega)]; rfl,
+    by rw [hp0]; unfold NoWrap; decide,
+    fun p hp h ↦ by
+      rw [hp0] at hp
+      unfold scratchRet InRange at h
+      unfold InRange at hp
+      simp only [rspOf, rsp2] at h
+      bv_omega,
+    fun _ hl i hi h ↦ by
       have := (got_labels _ hl).2
       rw [gotAddr_add hl i, hp0] at h
       change ((BitVec.ofNat 64 _) - 0x3000#64).toNat < 16 at h
@@ -452,11 +468,12 @@ theorem tlsScratch :
       unfold tlsMem
       have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
         omega
-      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      rcases this with h | h | h | h | h | h <;> mapped_byte,
+    by unfold NoWrap scratchCellBytes; decide⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega⟩ <;>
+      bv_omega, by simp [lineBlock, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
@@ -584,7 +601,8 @@ theorem gPowersHyps :
 /-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten: the word at
 `0x1000`, mapped and not the runtime's, holds `1` where the words `gw j = 0` were due. -/
 theorem gPowersPost_rejects :
-    ¬ GPowersPost (fun _ ↦ 0) 0x1000#64 1 16 σ0 1 (fun _ ↦ scratchEmpty) m0 m0 := by
+    ¬ GPowersPost (fun _ ↦ 0) 0x1000#64 1 16 σ0 1 (fun _ ↦ scratchEmpty) trivialRuntime
+      (fun _ ↦ 0x1800#64) 0 m0 m0 := by
   intro ⟨h, _⟩
   have hf : ¬ DrainFrame 16 σ0 1 (fun _ ↦ scratchEmpty) m0 0x1000#64 := by
     simp only [DrainFrame, RtMem, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0,

@@ -142,7 +142,7 @@ theorem pages_loads (hJ : Start J) {c : Cut2} (hc : RowCut c) (h6 : c.rs[6]? = s
         (∀ u < 8, Rd J (pb + BitVec.ofNat 64 (8 * p) + BitVec.ofNat 64 u)) ∧
         ∀ u < 8, J.m0.dmem.get? (pb + BitVec.ofNat 64 (8 * p) + BitVec.ofNat 64 u) =
           some (Sym.byteOf (J.a.pages p) u) := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨ma, hma, -, -, hcells⟩ := mem_reads hpre.2.1
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
   have h23 : g 23 = ma := by
@@ -171,7 +171,7 @@ wrapping. -/
 theorem zero_at (hJ : Start J) :
     NoWrap (addrOf unwrittenCellLabel) 32 ∧ ∀ u < 32, Rd J (addrOf unwrittenCellLabel + BitVec.ofNat 64 u) ∧
       J.m0.dmem.get? (addrOf unwrittenCellLabel + BitVec.ofNat 64 u) = some 0 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hinv := hpre.2.1
   have mt : (unwrittenCellLabel, List.replicate 32 (0 : UInt8)) ∈
       ProverAsm.Statement.Build.X64.tableFillTables ++ ProverAsm.Statement.Build.X64.unwrittenCellTables ++
@@ -209,7 +209,7 @@ theorem bounds_new (hJ : Start J) {B : Cut2} (hb : B.bounds = rowBounds) (h0 : B
     (h9 : B.rs[9]? = some (26, 16)) {g' : Nat → BitVec 64} {d : MachineData} (h17 : g' 17 = Fragment.fragBase J.m0)
     (h26 : g' 26 = addrOf ".LCPI426_0") (h27 : (g' 27).toNat < 32) :
     ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
-  obtain ⟨d0, hpre⟩ := hJ.pre
+  obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hb0 : (B.envAt k g' d).base 0 = g' 17 := base_envAt h0 k g' d
   have hb9 : (B.envAt k g' d).base 9 = g' 26 := base_envAt h9 k g' d
   have hstk := hpre.2.2.2.2.1

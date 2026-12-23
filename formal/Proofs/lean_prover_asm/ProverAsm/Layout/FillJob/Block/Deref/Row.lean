@@ -44,7 +44,7 @@ theorem rowAt_agree {j : Nat} {a : BitVec 64} {d d' : MachineData} (h : RowAt B 
   ⟨Block.U6At.agree h.1 fun i hi => hrd _ (h.2.2 i hi), h.2.1, h.2.2⟩
 
 /-- **The memory's 32 bytes** (`Memory` at `ma`, its address `ctx`'s word at `32`): read, not wrapping. -/
-theorem cells_reads {y : FillEnv} {d0 d : DataMem} (h : FillInv .deref y B.a d0 d) :
+theorem cells_reads {y : FillEnv} {Fresh : BitVec 64 → Prop} {d0 d : DataMem} (h : FillInv .deref y B.a Fresh d0 d) :
     ∃ ma : BitVec 64, UsizeAt (restrictTo d B.a.reads) (off y.ctx 32) ma.toNat ∧
       CellsAt (restrictTo d B.a.reads) ma B.a.mem B.a.pages B.a.pagesBuf ∧
       ∀ i < 32, B.a.reads (ma + BitVec.ofNat 64 i) := by

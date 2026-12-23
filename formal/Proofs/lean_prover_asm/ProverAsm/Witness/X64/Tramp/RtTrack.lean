@@ -66,9 +66,9 @@ omit [Kraken.Labels] in
 theorem cell_off (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) {i : Nat} (hi : i < T)
     {p : BitVec 64} (hp : InRange (scratchCell (tbs i) off) scratchCellBytes p) :
     ¬ σ0.own p ∧ ¬ Unm m0 p := by
-  refine ⟨(htls0 i hi).2.2.2 p hp, fun hu ↦ ?_⟩
+  refine ⟨((htls0 i hi).2.2.2 p hp).1, fun hu ↦ ?_⟩
   obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
-  have := (htls0 i hi).1.2.2.2.2.2.2.2.2 j hj
+  have := (htls0 i hi).1.2.2.2.2.2.2.2.2.1 j hj
   unfold Unm at hu
   rw [Option.isNone_iff_eq_none.mp hu] at this
   cases this
@@ -166,7 +166,7 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
     · rw [h] at hu; exact absurd rfl hu
     · rfl)
   refine ⟨σ', ⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
-    fun p hp ho ↦ ?_⟩, hlive, fun p hp ↦ ?_, hborn⟩
+    fun p hp ↦ ⟨fun ho ↦ ?_, ((htls i hi).2.2.2 p hp).2⟩⟩, hlive, fun p hp ↦ ?_, hborn⟩
   · refine (htls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
     have hin : InRange (scratchCell (tbs i) off) scratchCellBytes
         (scratchCell (tbs i) off + BitVec.ofNat 64 j) := by
@@ -174,14 +174,14 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
       simp only [scratchCellBytes] at hj ⊢
       omega
     rcases hR with h | h | h | h
-    · exact (htls i hi).2.2.2 _ hin h
+    · exact ((htls i hi).2.2.2 _ hin).1 h
     · exact hcell i hi _ hin h
     · exact notG i hi _ hin h
     · rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   · rw [hlive]
     exact List.mem_append_right _ ((htls0 i hi).2.1 hpos)
   · rcases hown' p ho with h | h | h
-    · exact (htls i hi).2.2.2 p hp h
+    · exact ((htls i hi).2.2.2 p hp).1 h
     · have := mapped1 p (cell_off htls0 hi hp).2
       rw [Option.isNone_iff_eq_none.mp h] at this; cases this
     · exact notG i hi p hp h
