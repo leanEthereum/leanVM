@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Phase F's cut directives: each call's return, each `malloc`'s null test's other side. -/
-def cutsF : List Nat := [1958, 1963, 1980, 2001, 2004, 2006, 2010, 2012, 2024, 2026, 2028, 2038, 2040, 2051, 2053, 2055, 2065, 2067]
+def cutsF : List Nat := [1958, 1963, 1980, 2001, 2004, 2006, 2010, 2012, 2024, 2026, 2028, 2038, 2040, 2051, 2053, 2055, 2065, 2067, 2106, 2108, 2110, 2115, 2117]
 
 /-- `cols`' `n` columns at the frame's `o` (ghosts from `j`). -/
 def colsW (o n j : Nat) : List Write := (List.range n).map fun i => ⟨0, o + 8 * i, 8, .var (j + i)⟩
@@ -111,7 +111,38 @@ def fM6 : Cut2 := cutG 2065 [(.r14, .var 35), (.r15, .ptr 10 0), (.rax, .var 49)
 
 /-- The leaf (region 11). -/
 def fB6 : Cut2 := cutG 2067 [(.r14, .var 35), (.r15, .ptr 10 0), (.rax, .ptr 11 0)] (fW1 ++ keyBdW)
-  [(48, 16), (49, 544)]
+  [(48, 16), (49, 544)] (ret := 2106)
+
+/-! ## `prod(f_pc, pc, 2)` -/
+
+/-- An `array::IntoIter`'s alive range `0..n` at the frame's `o`. -/
+def aliveW (o n : Nat) : List Write := [⟨0, o, 8, .lit 0⟩, ⟨0, o + 8, 8, .lit n⟩]
+
+/-- After `prod(f_pc, pc, 2)`: its result at the frame's 200, `store[0]`'s three forms an `array::IntoIter` (alive
+`0..3` at the frame's 88, the forms at 104, 128, 152); `malloc(16)` returns to 2108. -/
+def fP : Cut2 := cutG 2106 [] (fW1 ++ aliveW 88 3) (ret := 2108)
+
+/-! ## `prod(f_fp, fp, 0)`, inline -/
+
+/-- The words F keeps from `fP` on: `fW1`, the array's alive range. -/
+def fW2 : List Write := fW1 ++ aliveW 88 3
+
+/-- After `malloc(16)` for `prod(f_fp, fp, 0)`'s key; `handle_alloc_error` returns to 3930. -/
+def fM7 : Cut2 := cutG 2108 [(.rax, .var 48)] fW2 (ret := 3930)
+
+/-- The key's buffer (region 10); `malloc` returns to 2115. -/
+def fB7 : Cut2 := cutG 2110 [(.rax, .ptr 10 0)] fW2 [(48, 16)] (ret := 2115)
+
+/-- The key `[fp, f_fp]` (`[1, 6]`) in its buffer. -/
+def keyFpW : List Write := [⟨10, 0, 8, .lit 1⟩, ⟨10, 8, 8, .lit 6⟩]
+
+/-- After `malloc(544)`, its result RAX (ghost 49), the key in its buffer (R14); `handle_alloc_error` returns to
+3935. -/
+def fM8 : Cut2 := cutG 2115 [(.r14, .ptr 10 0), (.rax, .var 49)] (fW2 ++ keyFpW) [(48, 16)] (ret := 3935)
+
+/-- The leaf (region 11). -/
+def fB8 : Cut2 := cutG 2117 [(.r14, .ptr 10 0), (.rax, .ptr 11 0)] (fW2 ++ keyFpW) [(48, 16), (49, 544)]
+  (ret := 2177)
 
 end
 
