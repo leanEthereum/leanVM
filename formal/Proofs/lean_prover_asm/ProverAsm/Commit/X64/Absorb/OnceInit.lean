@@ -878,8 +878,9 @@ theorem once_init_specIn (hp : Placed code k) (hcl : Once.ClosureSpecIn rt Sc) :
     hpc, hpreO, hdf2, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw, fun q hq ↦ hRd q hq, fun q hq ↦ hWr q hq,
     fun _ m1 hcb1 ↦ ?_, fun _ h ↦ h⟩) fun _ h ↦ .done _ h
   obtain ⟨hcRd, hcWr⟩ := closure_in h a hcb1
-  exact ((hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).step0InMono
-    hcRd hcWr).monoR fun st h' ↦ h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) id
+  exact ((hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).of_imp
+    fun _ _ h ↦ Keccak.X64.step0In_mono hcRd hcWr h).monoR fun st h' ↦
+      h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) id
 
 end Entry
 
