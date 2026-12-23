@@ -237,7 +237,7 @@ theorem malloc_call_of (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : 
     hkx.frame (hm.sameOutside_within hA.wf hw) (lim_not_xs hC hstd hl fun r hr b n hb' i hi =>
       ((hb r hr b n hb').2.2 i hi).2.2)
   have hPc := callee_rtPre hC hSr hrsp hk0 hrt1
-  refine At2.call hA hm hpc (hmal σ1) ⟨hPc, (df_leaf hm).trans hdf⟩ hi hok
+  refine At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hdi]; omega, (df_leaf hm).trans hdf⟩ hi hok
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) ?_
   intro st2 ⟨⟨σ2, hal2⟩, hdf2⟩
   have hpost := hal2.1

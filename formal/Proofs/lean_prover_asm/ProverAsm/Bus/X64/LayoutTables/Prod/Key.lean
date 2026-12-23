@@ -175,7 +175,9 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
       rtOk_leaf hC hA hstd hm (lim := [(0, 0, 144), (5, 0, 16)]) (by decide +kernel)
         (by decide +kernel) hrt hblk
     have hPc := callee_rtPre hC hSr hrsp hk0 hrt1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+    have hpos : 0 < (reg st1.data .rdi).toNat := by
+      rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
       (σ := [(23, .lit 1), (24, .lit 0), (25, .lit 0), (30, minS), (31, maxS)]) (res := [(.rax, 22)])
       (resM := []) (p := 6) (lim := [(0, 0, 144), (5, 0, 16)]) (clim := []) (cp := [])
       (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

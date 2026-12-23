@@ -358,7 +358,7 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hn1 : NttKe σ0 m0 ev tb σ s.data := hnk.same h hS8 hrt hA.kept hkw (fun _ h => h) hs1
     fun a hw => writes_lim h h0 (by decide) (by decide) hw
   refine (At2.call (Rc := fun a => σ.own a ∨ scratch s.data Sr a ∨ (s.data.dmem.get? a).isNone) hA hm hpc
-    (hmal σ) ⟨hpre, hm.df.trans hdf⟩ rfl hok fun st2 hq => ?_).mono fun _ h => .inl ⟨_, h⟩
+    (hmal σ) ⟨hpre, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl hok fun st2 hq => ?_).mono fun _ h => .inl ⟨_, h⟩
   obtain ⟨⟨σ', hpost, hal⟩, hdf2⟩ := hq
   rw [hrdi] at hal
   have hng : NoGift σ σ' s.data := fun p hp => (hpost.2.2.2.2.1 p hp).elim .inl fun h => h.elim .inr False.elim

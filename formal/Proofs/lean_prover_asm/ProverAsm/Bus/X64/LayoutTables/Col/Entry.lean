@@ -75,7 +75,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64
     rtOk_leaf hC hA hstd hm (lim := [(0, 0, 64)]) (by decide +kernel) (by decide +kernel) hrt
       fun r hr b n hb => (hno r hr b n hb).elim
   have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+  have hpos : 0 < (reg st1.data .rdi).toNat := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]; show 0 < 8; decide
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 21)]) (resM := []) (p := 5) (lim := [(0, 0, 64)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

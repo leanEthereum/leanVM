@@ -14,7 +14,7 @@ pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitPost`.
 
 `keep_spec` is `CommitSpec` with `J := fun _ => JInst … Model` (`jStart`, `jFrame`, `jFree`, `jFinish`), under
-the callees' contracts and the hypotheses it leaves open at each start (`KeepOpen`): `LivePos`, the model's part
+the callees' contracts and the hypotheses it leaves open at each start (`KeepOpen`): the model's part
 of `J` (`ModelFrame`, at `new`'s builder, giving `finish`'s tree after the windows), and for each pin a sink job
 with `SinkReady`, `SinkFoot` and `SinkStep`.
 -/
@@ -39,7 +39,7 @@ a stop. -/
 theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S) {tb0 : BitVec 64} {off0 : Nat}
     (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
-    (hmc : MemcpySpec Sm) (hpos : LivePos σ0)
+    (hmc : MemcpySpec Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
@@ -53,7 +53,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro g st hn hA
-  refine (cL_step hp h hSr htr htb hoff hpos hsink hsteps hJF hJR hJT hJS hA).bind fun s hs => ?_
+  refine (cL_step hp h hSr htr htb hoff hsink hsteps hJF hJR hJT hJS hA).bind fun s hs => ?_
   rcases hs with ⟨g', hT, hg'⟩ | hs
   · refine (cT_step hp h hSm hmc hJF hT).bind fun s' hs' => ?_
     rcases hs' with ⟨g'', hL, he⟩ | hr | hr | hr
@@ -73,7 +73,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
-    (hpos : LivePos σ0) {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
+    {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, JFrame σ0 T sc m0 (J pin)) (hJE : ∀ pin, JFree rt Sf σ0 T sc m0 (J pin))
     (hJX : ∀ pin, JFinish σ0 T sc lanes m0 msg (J pin))
     (hsk : ∀ pin, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
@@ -107,14 +107,14 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
     refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, _, hL⟩ => ?_) (stop s)
     obtain ⟨j, Jb, H, hsink, hsteps, hJR, hJT, hJS⟩ := hsk pin
-    refine (windows_run hp h hSr hSm htr htb hoff hmc hpos hsink hsteps (hJF pin) hJR hJT hJS _ rfl hL).bind
+    refine (windows_run hp h hSr hSm htr htb hoff hmc hsink hsteps (hJF pin) hJR hJT hJS _ rfl hL).bind
       fun s hs => ?_
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
     · refine (cFr_step hp h hSf hfree (hJF pin) (hJE pin) hFr).bind fun s ⟨_, hF⟩ => ?_
       refine (cF_step hp h hSm hmc (hJF pin) hF).bind fun s ⟨_, hC2⟩ => ?_
-      exact (cC2_step hp h hSx hfn hpos (hJF pin) (hJX pin) hC2).bind fun s hs =>
+      exact (cC2_step hp h hSx hfn (hJF pin) (hJX pin) hC2).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
-    · exact (cC_step hp h hSx hfn hpos (hJF pin) (hJX pin) hC).bind fun s hs =>
+    · exact (cC_step hp h hSx hfn (hJF pin) (hJX pin) hC).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
     · exact stop s hs
   -- `cS` to `cP`: the shape and the plan
@@ -152,14 +152,14 @@ variable [Host]
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0` (the runtime at `σ0`, `T` workers, the
 scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Sr`/`Ss` the stack of `transform` and of its
-sink: the start's live blocks each of a byte or more (`LivePos`); a model's part of `J` that reads only the
+sink: a model's part of `J` that reads only the
 builder (`ModelFrame`), holds of `new`'s builder before the windows and, after all `2^b` windows, gives the tree
 `finish` returns with the committed word's nodes; for each pin, a sink job whose contract holds (`SinkSpec`,
 `Steps`), and whose clauses at `transform`'s calls (`SinkReady`), footprint (`SinkFoot`) and step (`SinkStep`)
 hold of `JInst`. -/
 def KeepOpen (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  LivePos σ0 ∧ ∃ Model : Nat → Builder → (Nat → Bool) → DataMem → Prop, ModelFrame Model ∧
+  ∃ Model : Nat → Builder → (Nat → Bool) → DataMem → Prop, ModelFrame Model ∧
     (∀ d, Model 0 (builder0 lanes m0) (fun _ => false) d) ∧
     (∀ b st done d, b ≤ 1 → Model (2 ^ b) st done d → ∃ t, st.finish = some t ∧
       t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
@@ -189,9 +189,9 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
       KeepOpen rt Sr Ss lanes σ0 T pool wp cell sc msg m0) :
     CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
   intro σ0 T pool wp sc msg htb hoff m0 h
-  obtain ⟨hpos, Model, hMF, hM0, hMX, hsk⟩ := hopen σ0 T pool wp sc msg m0 h
+  obtain ⟨Model, hMF, hM0, hMX, hsk⟩ := hopen σ0 T pool wp sc msg m0 h
   have hS : 8 ≤ S := by omega
-  exact keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff hpos
+  exact keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
     (J := fun _ => JInst σ0 T sc lanes m0 Model) (jStart hM0) (fun _ => jFrame hMF)
     (fun _ => jFree hMF fun _ ha => prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
     (fun _ => jFinish hMX) hsk
