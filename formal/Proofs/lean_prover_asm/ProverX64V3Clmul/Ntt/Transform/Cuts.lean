@@ -32,6 +32,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
+/-- `transform`'s code, named in this namespace: modules that import `Mathlib` see Lean's docstring role
+`_root_.code` too, which makes the bare name ambiguous with `AdditiveNttF64Transform.code`. -/
+abbrev code : List Directive := AdditiveNttF64Transform.code
+
 /-- The code's jumps (`jumpTable code`, written out: the function has 2113 directives). -/
 def jt : List (Nat × Nat) :=
   [(15, 31), (18, 1912), (23, 46), (29, 53), (30, 1530), (33, 1915), (38, 57), (44, 64), (45, 1530),

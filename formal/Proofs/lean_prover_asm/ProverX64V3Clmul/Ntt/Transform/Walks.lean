@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.Transform.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
 public import Elf.X64.Sym.Cfg.Div
+public import ProverX64V3Clmul.Ntt.Transform.ValPlan
 public meta import ProverX64V3Clmul.Ntt.Transform.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
@@ -178,6 +179,67 @@ theorem w191_0 : edgeOk2 [(28, .var 52)] c180 c196 7 w191.S0 limF = true := by
 
 /-- The division at 195, continued at the cut `c196`. -/
 theorem w180_0 : edgeOk2 [(28, .var 54)] c180 c196 7 (afterDiv 54 55 w180.S0) limF = true := by
+  decide +kernel
+
+/-! ## The plan's leaves: stops, divisions -/
+
+/-- `w66`'s and `w83`'s leaves: RSP 8 into the frame at the panics and the divisions; the divisions of
+`2^18` (82) and `2^17` (97) by `num_ntts` (ghost `29`, ESI), RDX zero. -/
+theorem w66_regs : w66.S0.reg .rsp = some (.ptr 0 8) ∧ w66.S1.reg .rsp = some (.ptr 0 8) ∧
+    w66.S2.reg .rsp = some (.ptr 0 8) ∧
+    w66.S5.reg .rsp = some (.ptr 0 8) ∧ w66.S5.reg .rax = some (.lit 131072) ∧
+    w66.S5.reg .rdx = some (.lit 0) ∧ w66.S5.reg .rsi = some (.var 29) ∧
+    w66.S6.reg .rsp = some (.ptr 0 8) ∧ w66.S6.reg .rax = some (.lit 262144) ∧
+    w66.S6.reg .rdx = some (.lit 0) ∧ w66.S6.reg .rsi = some (.var 29) ∧
+    w83.S2.reg .rsp = some (.ptr 0 8) ∧ w83.S2.reg .rax = some (.lit 131072) ∧
+    w83.S2.reg .rdx = some (.lit 0) ∧ w83.S2.reg .rsi = some (.var 29) := by
+  decide +kernel
+
+/-- `w106`'s panic, `w140`'s division of `2^17` by `num_ntts` at `64(%rsp)` (156), `w180`'s of the
+window's length by `num_ntts` (190 `divq %rcx`, 195 `divl %ecx`). -/
+theorem w106_regs : w106.S1.reg .rsp = some (.ptr 0 8) ∧
+    w140.S1.reg .rsp = some (.ptr 0 8) ∧ w140.S1.reg .rax = some (.lit 131072) ∧
+    w140.S1.reg .rdx = some (.lit 0) ∧
+    w180.S0.reg .rsp = some (.ptr 0 8) ∧ w180.S0.reg .rax = some (.un .trunc .W32 (.load 1 8 8)) ∧
+    w180.S0.reg .rdx = some (.lit 0) ∧ w180.S0.reg .rcx = some (.var 29) ∧
+    w180.S1.reg .rsp = some (.ptr 0 8) ∧ w180.S1.reg .rax = some (.load 1 8 8) ∧
+    w180.S1.reg .rdx = some (.lit 0) ∧ w180.S1.reg .rcx = some (.var 29) := by
+  decide +kernel
+
+/-- `num_ntts` at `64(%rsp)`, four bytes: the divisor at 156. -/
+abbrev div156 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 64⟩
+
+/-- The divisor at 156: `num_ntts`'s four low bytes. -/
+theorem w140_rm : w140.S1.readRM div156 = some (.un (.bytes 0 4) .W64 (.var 29)) := by
+  decide +kernel
+
+/-- The plan's divisions: 82 and 97 (`divl %esi`), 156 (`divl 64(%rsp)`), 190 (`divq %rcx`), 195
+(`divl %ecx`). -/
+theorem code_divP : code[82]? = some (divDir .W32 .rsi) ∧ code[97]? = some (divDir .W32 .rsi) ∧
+    code[156]? = some (.instr (.regular .W64 .W32 (.div div156))) ∧ code[190]? = some (divDir .W64 .rcx) ∧
+    code[195]? = some (divDir .W32 .rcx) := by
+  decide +kernel
+
+/-- The cuts' states read none of their divisions' ghosts. -/
+theorem plan_free : stFree (some 44) c66.S = true ∧ stFree (some 45) c66.S = true ∧
+    stFree (some 46) c66.S = true ∧ stFree (some 47) c66.S = true ∧ stFree (some 48) c66.S = true ∧
+    stFree (some 49) c66.S = true ∧ stFree (some 50) c140.S = true ∧ stFree (some 51) c140.S = true ∧
+    stFree (some 52) c180.S = true ∧ stFree (some 53) c180.S = true ∧ stFree (some 54) c180.S = true ∧
+    stFree (some 55) c180.S = true := by
+  decide +kernel
+
+
+/-- The plan's edges' ghosts, as `ValPlan` names their values: `deep` into `c106` (`22`), `par_log` into
+`c140` (`23`), `L2 / num_ntts`, `max(par_log, log_d ∸ deep)` and `deep_start` into `c157` (`24` to `26`),
+`max_g` into `c180` and `c430` (`27`). -/
+theorem σ_plan : σ106 w66.S3 = [(22, .lit 1)] ∧ σ106 w66.S4 = [(22, .lit 1)] ∧
+    σ106 w83.S0 = [(22, fitS (.var 44) (.var 15))] ∧ σ106 w83.S1 = [(22, .lit 1)] ∧
+    σ106 w98b.S0 = [(22, fitS (.var 48) (fitS (.var 44) (.var 15)))] ∧
+    σ140 w106.S0 = [(23, .lit 0)] ∧ σ140 w106.S2 = [(23, parS)] ∧
+    σ157 w140.S0 = [(24, .lit 0), (25, g25S), (26, g26S)] ∧
+    σ157 (afterDiv 50 51 w140.S1) = [(24, .var 50), (25, g25S), (26, g26S)] ∧
+    σ180 w157.S0 = [(27, fitS (.var 24) (.var 24))] ∧ σ180 w157.S1 = [(27, fitS (.var 24) (.var 24))] ∧
+    σ180 w157.S2 = [(27, fitS (.var 24) (.var 24))] := by
   decide +kernel
 
 end

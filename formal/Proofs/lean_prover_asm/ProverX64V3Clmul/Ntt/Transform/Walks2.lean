@@ -61,6 +61,30 @@ theorem w279_0 : callOk2 [(31, regV w279.S0 .r14)] [(.rax, 30)] [] c196 c291 7 w
 theorem w273_0 : callOk2 [(31, regV w273.S0 .r14)] [(.rax, 30)] [] c196 c291 7 w273.S0 limF [] [] = true := by
   decide +kernel
 
+/-- `w196`'s and `w234`'s leaves: RSP 8 into the frame at the panics and the divisions; `4096` by
+`num_ntts` in the window (233 `divw %di`), the window's rows by the tasks' rows (278 `divl %r10d`, 272
+`divq %r10`), RDX zero. -/
+theorem w196_regs : w196.S0.reg .rsp = some (.ptr 0 8) ∧ w196.S1.reg .rsp = some (.ptr 0 8) ∧
+    w196.S2.reg .rsp = some (.ptr 0 8) ∧ w196.S3.reg .rsp = some (.ptr 0 8) ∧
+    w196.S4.reg .rsp = some (.ptr 0 8) ∧ w196.S5.reg .rsp = some (.ptr 0 8) ∧
+    w196.S6.reg .rsp = some (.ptr 0 8) ∧ w196.S6.reg .rdx = some (.lit 0) ∧
+    w196.S6.reg .rdi = some (.load 1 16 8) ∧ w234.S0.reg .rsp = some (.ptr 0 8) ∧
+    w234.S1.reg .rsp = some (.ptr 0 8) ∧ w234.S1.reg .rdx = some (.lit 0) ∧
+    w234.S2.reg .rsp = some (.ptr 0 8) ∧ w234.S2.reg .rdx = some (.lit 0) ∧
+    w234.S1.reg .r10 = w234.S2.reg .r10 := by
+  decide +kernel
+
+/-- The divisions from `c196`: 233 (`divw %di`), 278 (`divl %r10d`), 272 (`divq %r10`). -/
+theorem code_div196 : code[233]? = some (divwDir .rdi) ∧ code[278]? = some (divDir .W32 .r10) ∧
+    code[272]? = some (divDir .W64 .r10) := by
+  decide +kernel
+
+/-- `c196`'s state reads none of its divisions' ghosts, 56 to 61. -/
+theorem c196_free : stFree (some 56) c196.S = true ∧ stFree (some 57) c196.S = true ∧
+    stFree (some 58) c196.S = true ∧ stFree (some 59) c196.S = true ∧ stFree (some 60) c196.S = true ∧
+    stFree (some 61) c196.S = true := by
+  decide +kernel
+
 /-! ## The transpose's end (`c427`) to the gathered passes (`c430`) -/
 
 sym_walk w427 := run code jt cuts c427.i c427.S
@@ -182,6 +206,27 @@ sym_walk w1417 := run code jt cuts c1417.i c1417.S
 
 /-- The hand-over's end: the result written, the return. -/
 theorem w1417_ret : exitOk fsz c1417.toCut w1417.S0 (.var 16) limR = true := by
+  decide +kernel
+
+/-- `__tls_get_addr`'s calls: RDI `IN_TASK`'s `tls_index`, RSP the callee's return address's slot. -/
+theorem tls_regs : w279.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
+    w279.S0.reg .rsp = some (.ptr 0 0) ∧
+    w273.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w273.S0.reg .rsp = some (.ptr 0 0) ∧
+    w430.S1.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w430.S1.reg .rsp = some (.ptr 0 0) ∧
+    w1010a.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
+    w1010a.S0.reg .rsp = some (.ptr 0 0) ∧
+    w975a.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w975a.S0.reg .rsp = some (.ptr 0 0) ∧
+    w1010b.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
+    w1010b.S0.reg .rsp = some (.ptr 0 0) ∧
+    w975b.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w975b.S0.reg .rsp = some (.ptr 0 0) ∧
+    w1219.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w1219.S0.reg .rsp = some (.ptr 0 0) ∧
+    w1214.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ w1214.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+
+/-- The defer flag (RBP) at the edges out of `c842`, as `ValPlan` names it. -/
+theorem rbp_842 : regV w842.S0 .rbp = rbpS ∧ regV w1010a.S0 .rbp = rbpS ∧ regV w975a.S0 .rbp = rbpS ∧
+    regV w1010b.S0 .rbp = rbpS ∧ regV w975b.S0 .rbp = rbpS := by
   decide +kernel
 
 end
