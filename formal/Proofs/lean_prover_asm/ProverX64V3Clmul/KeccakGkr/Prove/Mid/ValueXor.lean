@@ -74,7 +74,8 @@ theorem AtI.congr' (h : AtI c g d) (e : ∀ i < 114, g' i = g i) : AtI c g' d :=
   have e84 := e 84 (by decide); have e85 := e 85 (by decide); have e86 := e 86 (by decide)
   have e87 := e 87 (by decide); have e88 := e 88 (by decide); have e89 := e 89 (by decide)
   exact ⟨by rw [e82]; exact h.sums, by rw [e83, e81]; exact h.sumsLen, by rw [e85]; exact h.cw,
-    by rw [e86, e84]; exact h.cwLen, by rw [e88]; exact h.bw, by rw [e89, e87]; exact h.bwLen⟩
+    by rw [e86, e84]; exact h.cwLen, by rw [e88]; exact h.bw, by rw [e89, e87]; exact h.bwLen,
+    by rw [e82]; exact h.sumsAl⟩
 
 omit [Kraken.Labels] in
 theorem blk1239_congr' (e : ∀ i < 114, g' i = g i) : blk1239 c g' = blk1239 c g := by

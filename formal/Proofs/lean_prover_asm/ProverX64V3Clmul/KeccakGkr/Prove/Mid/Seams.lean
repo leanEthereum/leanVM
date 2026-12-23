@@ -321,6 +321,8 @@ structure AtI (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 84).toNat < 2 ^ 63
   bw : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 88).toNat c.output.blockWeights.toList
   bwLen : g 89 = BitVec.ofNat 64 c.output.blockWeights.size ∧ g 87 = g 89
+  /-- The sums' buffer aligned to `8` (`FK.sumsAl`). -/
+  sumsAl : (g 82).toNat % 8 = 0
 
 /-- **`P1239`**: the `AtInstance`, the run with its blocks; the dispatch's thread words. -/
 structure P1239 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where

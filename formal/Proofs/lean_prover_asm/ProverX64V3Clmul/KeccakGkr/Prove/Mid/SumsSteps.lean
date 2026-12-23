@@ -149,9 +149,9 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       · exact hpv.midRun
       · exact hpv.midRun.sublist (List.sublist_cons_self _ _)
     refine ⟨(hP.keepF hf hag hrunF hmu hdf).congr e, hb, ?_⟩
-    rcases hres with ⟨h0, -⟩ | ⟨hne, -, hpv⟩
+    rcases hres with ⟨h0, -⟩ | ⟨hne, hal, hpv⟩
     · exact .inl h0
-    · refine .inr ⟨hne, tns, (hf.keep hag).congr e, ?_⟩
+    · refine .inr ⟨hne, hal, tns, (hf.keep hag).congr e, ?_⟩
       rw [blkF_congr e]
       exact hpv.midRun
   · -- the overflow: `handle_error`
@@ -193,7 +193,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
         (by show g 82 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]) (g 82).isLt] at h0
       simp only [decide_eq_false_iff_not] at h0
       exact fun h ↦ h0 (by rw [h]; rfl)
-    obtain ⟨-, tns, hf, hrun⟩ := hP.res.resolve_left hne
+    obtain ⟨-, hal, tns, hf, hrun⟩ := hP.res.resolve_left hne
     set g' := gOf σ910 env
     have hlow : ∀ i < 127, g' i = g i := fun i hi ↦ gOf_keep fun q hq ↦ by
       simp only [σ910, List.mem_singleton] at hq; subst hq; dsimp; omega
@@ -207,7 +207,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     have hmu := agree_muWalk he hb0 (hm.sameOutside_within hA.wf wm1)
     have hdf : st1.data.df = false := hm.df.trans hP.p.k.df
     have hPS : PSum c g st1.data :=
-      PSum.keepF hP.p hP.nle hne hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb) hrun1 hmu hdf
+      PSum.keepF hP.p hP.nle hne hal hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb) hrun1 hmu hdf
     -- `c903`'s regions are the entry's.
     have hlowR : c903.regions g' = entryC.regions (gE c) := by
       rw [← regions_onEntry hA ⟨rfl, rfl⟩]
@@ -229,7 +229,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       rw [Cut.regions_get]
       show some (g' 17, 2016) = _
       rw [hlow 17 (by decide), hA.fixed.base_eq]
-    obtain ⟨-, -, -, tns', -, ⟨lines, σc, hr⟩, -, -⟩ := h0.p
+    obtain ⟨-, -, -, -, tns', -, ⟨lines, σc, hr⟩, -, -⟩ := h0.p
     have hb8 : (c910X0.envAt k g' st1.data).base 8 = gotAddr "memset" := by
       rw [Env.base_eq (n := 8)]
       show (c910X0.regions g')[8]? = _

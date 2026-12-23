@@ -76,6 +76,8 @@ structure FK (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   bw : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 54).toNat c.output.blockWeights.toList
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size ∧ 0 < c.output.blockWeights.size
   tls : g 112 = c.X.it ∧ g 113 = c.X.tb + BitVec.ofNat 64 c.X.dtp
+  /-- The sums' buffer aligned to `8` (`PSum.al`). -/
+  sumsAl : (g 82).toNat % 8 = 0
 
 /-- The folds' facts at the loop's start: `tns` their blocks, `g 102` and `g 107` their count, each
 fold's header in the buffer `g 108`. -/
@@ -244,7 +246,8 @@ theorem FK.congr (h : FK c g d) (e : KeepG g g') : FK c g' d := by
     by rw [e' 83 (by decide), e' 81 (by decide)]; exact h.sumsLen,
     by rw [e' 61 (by decide)]; exact h.cw, by rw [e' 62 (by decide), e' 60 (by decide)]; exact h.cwLen,
     by rw [e' 54 (by decide)]; exact h.bw, by rw [e' 55 (by decide)]; exact h.bwLen,
-    by rw [e 112 (by decide) (by decide), e 113 (by decide) (by decide)]; exact h.tls⟩
+    by rw [e 112 (by decide) (by decide), e 113 (by decide) (by decide)]; exact h.tls,
+    by rw [e' 82 (by decide)]; exact h.sumsAl⟩
 
 omit [Kraken.Labels] in
 /-- The folds' facts read only ghosts below `122`. -/

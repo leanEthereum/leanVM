@@ -736,7 +736,7 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     show baseBlF c (gOf σ1239 (c1222.envAt k g st.data)) ++ capBl (g 88) (g 55) 24 = _
     rw [hcl]
   refine ⟨hFd.k, ⟨hFd.sums, ⟨hFd.sumsLen.1, hFd.sumsLen.2.1, ?_⟩, hF0.cw, hF0.cwLen, hbw',
-    hF0.bwLen.1, rfl⟩, hFd.tls, ?_⟩
+    ⟨hF0.bwLen.1, rfl⟩, hFd.sumsAl⟩, hFd.tls, ?_⟩
   · obtain ⟨-, h83, h81, h58⟩ := hFd.sumsLen
     simp only [h81, h83, toNat_ofNat_lt (a := nM c) (by omega), le_refl]
   · rw [hb, baseBlF_congr e]

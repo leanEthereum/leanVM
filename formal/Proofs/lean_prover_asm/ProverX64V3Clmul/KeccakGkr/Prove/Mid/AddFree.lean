@@ -78,7 +78,8 @@ theorem PAcc.congrL (h : PAcc c sp g d)
       hk.weightsLen, hk.mu, by rw [e52]; exact hk.eq, by rw [e53, e51]; exact hk.eqLen,
       hk.value⟩,
     ⟨by rw [e82]; exact hai.sums, by rw [e83, e81]; exact hai.sumsLen, by rw [e85]; exact hai.cw,
-      by rw [e86, e84]; exact hai.cwLen, by rw [e88]; exact hai.bw, by rw [e89, e87]; exact hai.bwLen⟩,
+      by rw [e86, e84]; exact hai.cwLen, by rw [e88]; exact hai.bw, by rw [e89, e87]; exact hai.bwLen,
+      by rw [e82]; exact hai.sumsAl⟩,
     ?_, by rw [hbl]; exact hrun⟩
   rw [← hacc]
   simp only [accOf, e' 116 (by omega), e' 117 (by omega), e' 118 (by omega), e' 119 (by omega),

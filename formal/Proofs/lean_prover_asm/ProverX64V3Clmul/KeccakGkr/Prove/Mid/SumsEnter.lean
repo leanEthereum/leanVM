@@ -32,7 +32,7 @@ theorem done_P1153 (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
       st0.data)
     (h : AtDone K2 k c c1018 (P1018 c) g st0 (fun _ ↦ False) lines (sumsBl c g :: blkF c g tns)
       σc (Bf2 c g) (Val2 c g) st0.data σ' lines' st) : P1153 c (gS c g) st.data := by
-  obtain ⟨⟨⟨hp883, hnle, -, -⟩, -⟩, -, -⟩ := hA.p
+  obtain ⟨⟨⟨hp883, hnle, -, hal, -⟩, -⟩, -, -⟩ := hA.p
   have hr := hw0.run
   have hdj := hr0.2.2
   have e : ∀ j, badS j = false → gS c g j = g j := fun j h ↦ gS_eq h
@@ -95,7 +95,7 @@ theorem done_P1153 (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   refine ⟨⟨(hp883.k.keep hkept hmu h.df).congrS e, by rw [e 82 rfl]; exact hsums,
     ⟨hsize, gS_83, rfl, hn58⟩, hcw, by rw [e 62 rfl, e 60 rfl]; exact hp883.cwLen,
     by rw [e 54 rfl]; exact hp883.bw, hbwLen,
-    ⟨(e 112 rfl).trans hp883.tls.1, (e 113 rfl).trans hp883.tls.2⟩⟩, tns,
+    ⟨(e 112 rfl).trans hp883.tls.1, (e 113 rfl).trans hp883.tls.2⟩, by rw [e 82 rfl]; exact hal⟩, tns,
     ⟨hl, (e 102 rfl).trans hp883.groupsLen.1, (e 107 rfl).trans h107, by rw [e 108 rfl]; exact hfbuf,
       fun i hi ↦ ?_⟩, ?_⟩
   · have hi' : i < tns.length := by rw [hl]; exact hi
