@@ -355,6 +355,12 @@ def cuts : List Nat :=
   [127, 146, 155, 169, 188, 196, 208] ++ (List.range 9).map (gI ·.succ) ++ (List.range 9).map (cI ·.succ) ++
     [730] ++ (List.range 9).map (loI ·.succ) ++ [841, 861, 877]
 
+/-- A row's fifteen values as the walks store them, site 9's `v`: `g_at` of `pc`, `fp`, `a`, `b`, `c`, the cells'
+limbs, `g_at` of `ra`, `rb`, `rc`, then `bytecode_read`'s. -/
+def rowS (v : Sym) : List Sym :=
+  [.var 60, .var 61, .var 62, .var 63, .var 64, .var 70, .var 71, .var 72, .var 73, .var 74, .var 75, .var 65,
+    .var 66, .var 67, v]
+
 /-- The calls of stop entries (`panic_fmt` for a tag not `XOR`'s or `MUL`'s, `panic_bounds_check`). -/
 def stopSites : List Nat := [841, 861, 877]
 

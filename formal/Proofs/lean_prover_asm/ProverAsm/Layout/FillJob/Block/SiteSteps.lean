@@ -61,22 +61,21 @@ def SiteIn (sh : Shape) (K : Sites) (B : Blk) (k s : Nat) (Bg Bc Bi : Cut2) (g :
 
 end
 
-/-- **Site `s + 1`'s row facts from site `s`'s**, at phase `ph`, `E` the leaf's start: the edge keeping `kp`, setting
-`nl`, the bytes the claims read kept. -/
-def NextTF [Kraken.Labels] (K : Sites) (B : Blk) (s ph : Nat) (kp : List Nat) (nl : List (Nat × Sym)) (E : Env)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∀ j, K.TF B j s g d → PhaseF B (K.x B j s) (s == K.last) ph g d → ∀ (g' : Nat → BitVec 64) (d' : MachineData),
-    (∀ x ∈ kp, g' x = g x) → (∀ q ∈ nl, g' q.1 = q.2.eval E) →
-    (∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) → K.TF B j (s + 1) g' d'
+/-- **Site `s + 1`'s row facts** from row `j`'s facts `R j` at the leaf's start `E`: the edge keeping `kp`, setting `nl`,
+the bytes the claims read kept. -/
+def NextTF [Kraken.Labels] (K : Sites) (B : Blk) (s : Nat) (R : Nat → Prop) (kp : List Nat) (nl : List (Nat × Sym))
+    (E : Env) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∀ j, R j → ∀ (g' : Nat → BitVec 64) (d' : MachineData), (∀ x ∈ kp, g' x = g x) →
+    (∀ q ∈ nl, g' q.1 = q.2.eval E) → (∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) → K.TF B j (s + 1) g' d'
 
 section
 variable [Host] {code : List Directive} {sh : Shape} {K : Sites} {k : Nat} {B : Blk}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From a cut with site `s`'s value, `gpow`'s length tested `≤` the next index**: site `s + 1`'s start. -/
-theorem gA_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat}
+theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat}
     (hgi : GPowInitSpec B.rt Sc) (hSc : Sc + 8 ≤ B.S) {A Bg Bc Bi : Cut2} (hc : sh.IsCut A = true)
-    (hborn : A.born = []) (hret : A.ret = Bi.i) {s ph : Nat} (hBg : GCut sh Bg (X.idx (s + 1)))
+    (hborn : A.born = []) (hret : A.ret = Bi.i) {s : Nat} (hBg : GCut sh Bg (X.idx (s + 1)))
     (hBc : CCut sh Bc (X.idx (s + 1))) (hBi : ICut sh Bi) {jt : List (Nat × Nat)} {cs : List Nat} {L nx : Sym}
     {S0 S1 S2 : SState} {σ0 σ1 σ2 : List (Nat × Sym)}
     (hw : run code jt cs A.i A.S = some
@@ -89,27 +88,27 @@ theorem gA_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 �
     (hrsp : S0.reg .rsp = some (.ptr 0 0)) {kp : List Nat} {nl : List (Nat × Sym)}
     (hk : (svKeep σ0 (rowKeep ++ kp) && svKeep σ1 (rowKeep ++ kp) && svKeep σ2 (rowKeep ++ kp)) = true)
     (his : (svIs σ0 nl && svIs σ1 (nl ++ tIs) && svIs σ2 (nl ++ gIs nx L (s + 1 == K.last))) = true)
-    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A (AtSite sh K B s ph) g st)
-    (hL : ∀ j, K.TF B j s g st.data → PhaseF B (K.x B j s) (s == K.last) ph g st.data →
-      L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size)
-    (hnx : ∀ j, K.TF B j s g st.data → nx.eval (A.envAt k g st.data) = BitVec.ofNat 64 (K.x B j (s + 1)))
-    (hT : NextTF K B s ph kp nl (A.envAt k g st.data) g st.data) :
+    {P : (Nat → BitVec 64) → MachineData → Prop} {R : Nat → Prop}
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
+    (hP : Gh sh B g ∧ Com sh B st.data ∧ ∃ j, RowF sh B j g st.data ∧ R j)
+    (hL : ∀ j, R j → L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size)
+    (hnx : ∀ j, R j → nx.eval (A.envAt k g st.data) = BitVec.ofNat 64 (K.x B j (s + 1)) ∧ K.x B j (s + 1) < 2 ^ 64)
+    (hT : NextTF K B s R kp nl (A.envAt k g st.data) g st.data) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) Bg Bc Bi g st') st := by
   simp only [svKeep_app, svIs_app, Bool.and_eq_true] at he hf hk his
   obtain ⟨⟨e0, e1⟩, e2⟩ := he
   obtain ⟨⟨f0, f1⟩, f2⟩ := hf
   obtain ⟨⟨⟨r0, q0⟩, r1, q1⟩, r2, q2⟩ := hk
   obtain ⟨⟨i0, i1, t1⟩, i2, n2⟩ := his
-  obtain ⟨hgh, hcom, j, hrow, hTF, hph⟩ := hA.p
+  obtain ⟨hgh, hcom, j, hrow, hR⟩ := hP
   set E := A.envAt k g st.data with hE
-  have hx32 := X.x_lt hTF (s + 1)
   obtain ⟨gb, -, -, hlen, -⟩ := gpow_cut hpre hS8 hc hA hgh.2.2.1
   have hcnd : (leS L nx).eval E = decide (B.a.gpow.size ≤ K.x B j (s + 1)) :=
-    leCond_eval (hL j hTF hph) (hnx j hTF) hlen (by omega)
+    leCond_eval (hL j hR) (hnx j hR).1 hlen (hnx j hR).2
   obtain ⟨v, hw0, hb0, hon⟩ := once_cut (k := k) hc hgh.2.2.2.2 hcom
   have tf : ∀ {σ : List (Nat × Sym)}, svKeep σ kp = true → svIs σ nl = true → ∀ d' : MachineData,
       (∀ q, B.a.reads q → d'.dmem.get? q = st.data.dmem.get? q) → K.TF B j (s + 1) (gOf σ E) d' :=
-    fun hq hi d' hrd => hT j hTF hph _ d' (fun x hx => gOf_svKeep hq hx) (fun q hq => gOf_svIs hi hq) hrd
+    fun hq hi d' hrd => hT j hR _ d' (fun x hx => gOf_svKeep hq hx) (fun q hq => gOf_svIs hi hq) hrd
   refine At2.walk hp hA hw ⟨by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => ?_, fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => ?_,
       fun st' ⟨hm, ⟨c1, _⟩, hpc⟩ => ?_, trivial⟩
@@ -122,16 +121,16 @@ theorem gA_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 �
     exact .done _ (.inr ⟨_, .inr (.inl (next_c X hpre hS8 hc hBc hA hgh hcom hrow hm hpc e1 le_rfl f1 r1 hT2.1 hT2.2
       (hb0 hv0) (of_decide_eq_true (hcnd.symm.trans c1)) (tf q1 i1 _))), gOf_svKeep r1 (by decide)⟩)
   · exact .done _ (.inr ⟨_, .inl (next_g X hpre hS8 hc (by omega) hBg hA hgh hcom hrow hm hpc e2 f2 r2 n2
-      (hnx j hTF) (hL j hTF hph) (Nat.lt_of_not_le (of_decide_eq_false (hcnd.symm.trans c1))) (tf q2 i2 _)),
+      (hnx j hR).1 (hL j hR) (Nat.lt_of_not_le (of_decide_eq_false (hcnd.symm.trans c1))) (tf q2 i2 _)),
       gOf_svKeep r2 (by decide)⟩)
 
 /-- **From a cut with site `s`'s value, `gpow`'s length tested `>` the next index**: site `s + 1`'s start. -/
-theorem nB_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat}
+theorem nB_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat}
     (hgi : GPowInitSpec B.rt Sc) (hSc : Sc + 8 ≤ B.S) {A Bg Bc Bi : Cut2} (hc : sh.IsCut A = true)
-    (hret : A.ret = Bi.i) {s ph : Nat} (hBg : GCut sh Bg (X.idx (s + 1))) (hBc : CCut sh Bc (X.idx (s + 1)))
+    (hret : A.ret = Bi.i) {s : Nat} (hBg : GCut sh Bg (X.idx (s + 1))) (hBc : CCut sh Bc (X.idx (s + 1)))
     (hBi : ICut sh Bi) {jt : List (Nat × Nat)} {cs : List Nat} {L nx : Sym} {S0 S1 S2 : SState}
     {σ0 σ1 σ2 : List (Nat × Sym)}
-    (hcall : (∀ j, K.TF B j s g st.data → PhaseF B (K.x B j s) (s == K.last) ph g st.data → Built st.data.dmem) ∨
+    {R : Nat → Prop} (hcall : (∀ j, R j → Built st.data.dmem) ∨
       (A.born = [] ∧ S1.reg .rsp = some (.ptr 0 0)))
     (hw : run code jt cs A.i A.S = some
       [⟨[(gtS L nx, true)], S0, .at Bg.i⟩,
@@ -143,39 +142,39 @@ theorem nB_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 �
     {kp : List Nat} {nl : List (Nat × Sym)}
     (hk : (svKeep σ0 (rowKeep ++ kp) && svKeep σ1 (rowKeep ++ kp) && svKeep σ2 (rowKeep ++ kp)) = true)
     (his : (svIs σ0 (nl ++ gIs nx L (s + 1 == K.last)) && svIs σ1 nl && svIs σ2 nl) = true)
-    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A (AtSite sh K B s ph) g st)
+    {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
+    (hP : Gh sh B g ∧ Com sh B st.data ∧ ∃ j, RowF sh B j g st.data ∧ R j)
     (hT2 : gOf σ2 (A.envAt k g st.data) 40 = (A.envAt k g st.data).load 5 8 8 ∧
       gOf σ2 (A.envAt k g st.data) 41 = (A.envAt k g st.data).load 5 32 8)
-    (hL : ∀ j, K.TF B j s g st.data → PhaseF B (K.x B j s) (s == K.last) ph g st.data →
-      L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size)
-    (hnx : ∀ j, K.TF B j s g st.data → nx.eval (A.envAt k g st.data) = BitVec.ofNat 64 (K.x B j (s + 1)))
-    (hT : NextTF K B s ph kp nl (A.envAt k g st.data) g st.data) :
+    (hL : ∀ j, R j → L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size)
+    (hnx : ∀ j, R j → nx.eval (A.envAt k g st.data) = BitVec.ofNat 64 (K.x B j (s + 1)) ∧ K.x B j (s + 1) < 2 ^ 64)
+    (hT : NextTF K B s R kp nl (A.envAt k g st.data) g st.data) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) Bg Bc Bi g st') st := by
   simp only [svKeep_app, svIs_app, Bool.and_eq_true] at he hf hk his
   obtain ⟨⟨e0, e1⟩, e2⟩ := he
   obtain ⟨⟨f0, f1⟩, f2⟩ := hf
   obtain ⟨⟨⟨r0, q0⟩, r1, q1⟩, r2, q2⟩ := hk
   obtain ⟨⟨⟨i0, n0⟩, i1⟩, i2⟩ := his
-  obtain ⟨hgh, hcom, j, hrow, hTF, hph⟩ := hA.p
+  obtain ⟨hgh, hcom, j, hrow, hR⟩ := hP
   set E := A.envAt k g st.data with hE
-  have hx32 := X.x_lt hTF (s + 1)
   obtain ⟨gb, -, -, hlen, -⟩ := gpow_cut hpre hS8 hc hA hgh.2.2.1
   have hcnd : (gtS L nx).eval E = decide (K.x B j (s + 1) < B.a.gpow.size) :=
-    gtCond_eval (hL j hTF hph) (hnx j hTF) hlen (by omega)
+    gtCond_eval (hL j hR) (hnx j hR).1 hlen (hnx j hR).2
   obtain ⟨v, hw0, hb0, hon⟩ := once_cut (k := k) hc hgh.2.2.2.2 hcom
   have tf : ∀ {σ : List (Nat × Sym)}, svKeep σ kp = true → svIs σ nl = true → ∀ d' : MachineData,
       (∀ q, B.a.reads q → d'.dmem.get? q = st.data.dmem.get? q) → K.TF B j (s + 1) (gOf σ E) d' :=
-    fun hq hi d' hrd => hT j hTF hph _ d' (fun x hx => gOf_svKeep hq hx) (fun q hq => gOf_svIs hi hq) hrd
+    fun hq hi d' hrd => hT j hR _ d' (fun x hx => gOf_svKeep hq hx) (fun q hq => gOf_svIs hi hq) hrd
   refine At2.walk hp hA hw ⟨trivial, by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial, trivial⟩
     ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => ?_, fun st1 ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => ?_,
       fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inr ⟨_, .inl (next_g X hpre hS8 hc (by omega) hBg hA hgh hcom hrow hm hpc e0 f0 r0 n0
-      (hnx j hTF) (hL j hTF hph) (of_decide_eq_true (hcnd.symm.trans c0)) (tf q0 i0 _)),
+      (hnx j hR).1 (hL j hR) (of_decide_eq_true (hcnd.symm.trans c0)) (tf q0 i0 _)),
       gOf_svKeep r0 (by decide)⟩)
   · have hv0 : v ≠ 0 := by have := hon.symm.trans c0; simpa using this
     have hle := Nat.le_of_not_lt (of_decide_eq_false (hcnd.symm.trans c1))
     rcases hcall with hB | ⟨hborn, hrsp⟩
-    · exact absurd (hw0.2.symm.trans (hB j hTF hph).2) hv0
+    · exact absurd (hw0.2.symm.trans (hB j hR).2) hv0
     · exact (next_i X hpre hS8 hgi hSc hc hborn hBi hA hgh hcom hrow hm hpc f1 hrsp e1 r1 hw0 hv0 hle
         (tf q1 i1)).mono fun _ h => h.elim (fun h => .inr ⟨_, .inr (.inr h), gOf_svKeep r1 (by decide)⟩) .inl
   · have hv0 : v = 0 := by have := hon.symm.trans c0; simpa using this
@@ -184,7 +183,7 @@ theorem nB_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 �
       gOf_svKeep r2 (by decide)⟩)
 
 /-- **From after `OnceLock::initialize`'s return**: `TABLES` built. -/
-theorem i_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bi Bc : Cut2} {s : Nat}
+theorem i_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bi Bc : Cut2} {s : Nat}
     (hBi : ICut sh Bi) (hBc : CCut sh Bc (X.idx s)) {jt : List (Nat × Nat)} {cs : List Nat}
     {cnd : List (SBool × Bool)} {Sy : SState} {σ : List (Nat × Sym)}
     (hw : run code jt cs Bi.i Bi.S = some [⟨cnd, Sy, .at Bc.i⟩])
@@ -202,7 +201,7 @@ theorem i_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 �
     fun hrd => K.move hTF (fun x hx => gOf_svKeep hkeep.2 hx) hrd, gOf_svKeep hkeep.1 (by decide)⟩, trivial⟩
 
 /-- **From `TABLES` built**: a stop, `TABLES[0][x]`'s load (`x < 2^16`) or past `clmul`'s call. -/
-theorem c_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : ClmulSpec Sc)
+theorem c_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : ClmulSpec Sc)
     (hSc : Sc + 8 ≤ B.S) {Bc Bl Br : Cut2} {s : Nat} (hs : 1 ≤ s) (hBc : CCut sh Bc (X.idx s)) (hBl : LoCut sh Bl)
     (hBr : ICut sh Br) (hret : Bc.ret = Br.i) (hk45 : ∀ x ∈ K.keep, x ≠ 44 ∧ x ≠ 45) {d : Nat}
     (hstop : ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
@@ -240,7 +239,7 @@ theorem c_step (X : SiteIx K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 �
   have hg22 := hgh.2.2.2.2
   set E := Bc.envAt k g st.data with hE
   have hx : (X.idx s).eval E = BitVec.ofNat 64 (K.x B j s) := X.idx_eval E hs hTF rfl
-  have hx32 := X.x_lt hTF s
+  have hx32 := X.x_lt hpre hTF s
   have hc16 := c16_eval hx hx32
   have hj32 := row_lt32 hrow
   have stop : ∀ {S : SState} {st' : MachineState}, Match E S st'.data → S.reg .rsp = some (.ptr 0 8) →
