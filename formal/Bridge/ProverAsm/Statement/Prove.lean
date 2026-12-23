@@ -184,18 +184,13 @@ the output's words `2` and `3`, and its buffer of `cap` units of `unit` bytes. -
 def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
   InRange (at' outp 16) 16 p ∨ InRange buf (unit * cap) p
 
-/-- **The hole is unmapped** in `d`: no byte of `[2^62, 2^63)` (`ProverAsm.Runtime.InHole`), which
-the runtime never maps or hands out (`TCB-runtime.md`), is data memory. The prover's Merkle sink
-keeps its model's flags, at most `2^62` bytes, there (user decision 11). True of every x86-64
-process: these addresses are non-canonical with four-level and with five-level paging. -/
-def UnmappedGap (d : DataMem) : Prop :=
-  ∀ p, ProverAsm.Runtime.InHole p → (d.get? p).isNone
-
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
 RSP; the runtime's contracts hold, the runtime owning `own`; the input, the output's struct,
-the buffer, the stack and `own` are apart; and the hole is unmapped (`UnmappedGap`). -/
+the buffer, the stack and `own` are apart; and no byte of the hole `[2^62, 2^63)` is data memory
+(`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its model's flags there; true of
+every x86-64 process, as these addresses are non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
   let inp := reg initState .rdi
@@ -208,7 +203,7 @@ def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Pr
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
-    UnmappedGap initState.dmem
+    ProverAsm.Runtime.HoleUnmapped initState.dmem
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped

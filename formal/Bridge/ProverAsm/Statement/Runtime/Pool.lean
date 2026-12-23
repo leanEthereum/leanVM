@@ -94,15 +94,13 @@ def ClaimPre (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
     Inv m.dmem ∧ Ready c m.dmem ∧ m.df = false
 
 /-- **The memory the runtime may change** under a call from `d`, with the runtime at `σ` and the
-workers' scratches holding `lines`: the runtime's memory, what is unmapped outside the hole
-(`InHole`; the runtime may map and take it), and the scratches' lines (which a pass may hand back
-to the runtime when it regrows them). A claim that calls the runtime (`__tls_get_addr`, the
-allocator) changes these bytes in ways its effect cannot state; the job's bytes are never among
-them (`OffRt`). -/
+workers' scratches holding `lines`: the runtime's memory, what is unmapped (which the runtime may
+map and take), and the scratches' lines (which a pass may hand back to the runtime when it regrows
+them). A claim that calls the runtime (`__tls_get_addr`, the allocator) changes these bytes in ways
+its effect cannot state; the job's bytes are never among them (`OffRt`). -/
 def RtMem (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) :
     Prop :=
-  σ.own p ∨ ((d.get? p).isNone ∧ ¬ InHole p) ∨
-    ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+  σ.own p ∨ (d.get? p).isNone ∨ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
 
 /-- The byte `p` is in a heap block that is live in `σ'` and is no worker's scratch line there
 (`lines'`), and that was not live in `σ` or was a scratch line there (`lines`): a block handed out
@@ -146,11 +144,10 @@ def OffRt [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (of
 /-- **The runtime's state after a dispatch**, from `σ` with the workers' scratches holding `lines`
 at `tbs` (`SCRATCH` at `@DTPOFF` `off`), to `σ'` with `lines'`: `σ'` holds in memory (`RtAt`), the
 workers' scratches are in place with `lines'` (`TlsScratch`), each new line comes from the memory
-the runtime could change (`RtMem`: the runtime's, the unmapped outside the hole, or an old line, as
-`Handed` gives), every live block but the scratches' old lines (which a pass may regrow) is still
-live, the runtime owns only what it owned, what was unmapped outside the hole, and the old lines,
-and each block live in `σ'` that was not in `σ` comes from that memory too (as `Handed` gives a
-block). -/
+the runtime could change (`RtMem`: the runtime's, the unmapped, or an old line, as `Handed` gives),
+every live block but the scratches' old lines (which a pass may regrow) is still live, the
+runtime owns only what it owned, what was unmapped, and the old lines, and each block live in `σ'`
+that was not in `σ` comes from that memory too (as `Handed` gives a block). -/
 def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
@@ -158,7 +155,7 @@ def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (o
     (∀ i < T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       RtMem σ T lines m.dmem p) ∧
     (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-    (∀ p, σ'.own p → σ.own p ∨ ((m.dmem.get? p).isNone ∧ ¬ InHole p) ∨
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
       ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
     ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ T lines m.dmem p
 
@@ -436,7 +433,9 @@ dispatch and still live (`NewLive`, whose contents are the claims'); the runtime
 `lines` to the `σ'` and `lines'` of that frame (`RtStep`), with the job's heap `H` in place there
 (`JobHeap`); if `Keep` holds (the job's claims keep the live blocks, `KeepsLiveJob`), each block
 live in `σ'` that was not live in `σ` or was a scratch line in `lines` is a worker's scratch line in
-`lines'` (`NewLiveIn`); the callee-saved registers are kept and the direction flag is clear. -/
+`lines'` (`NewLiveIn`); the hole is left alone (`HoleKept`: neither the pool nor the runtime calls
+of the claims map a byte of it); the callee-saved registers are kept and the direction flag is
+clear. -/
 def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (rt : Runtime) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
@@ -447,7 +446,7 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
     RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-    (Keep → NewLiveIn σ σ' T lines lines' [])) ∧
+    (Keep → NewLiveIn σ σ' T lines lines' []) ∧ HoleKept m m') ∧
     Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
@@ -493,7 +492,8 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
 `Same`, but for the scratch stack, the pool's counter, `Free` and `RtMem` outside `NewLive`; the
 runtime goes to that frame's `σ'` and `lines'` (`RtStep`), with the job's heap in place there
-(`JobHeap`); the callee-saved registers are kept and the direction flag is clear. -/
+(`JobHeap`); the hole is left alone (`HoleKept`); the callee-saved registers are kept and the
+direction flag is clear. -/
 def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
     (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop)
     (rt : Runtime) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
@@ -504,7 +504,8 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-    RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem) ∧
+    RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
+    HoleKept m m') ∧
     Saved m m' ∧ m'.df = false
 
 /-! ### A linearizable job's code, step by step -/
@@ -580,9 +581,9 @@ of their own (the C library's), each called at its entry as its runtime contract
 `MemsetSpec`, `CallocSpec`, with some `S` bytes of stack and, for `calloc`, the runtime at some `σ`),
 whose accesses are the contract's region, within `Rd` and `Wr`, and every return the contract allows
 reaches `post`. The regions: `memcpy` reads its source and writes its destination, `memset` writes
-its destination, `calloc` reads and writes the runtime's memory and unmapped memory outside the
-hole (`InHole`; the block it hands out); each its stack and return address. That a call accesses
-only its region is trusted (`TCB-runtime.md`, the x86-TSO item). -/
+its destination, `calloc` reads and writes the runtime's memory and unmapped memory (the block it
+hands out); each its stack and return address. That a call accesses only its region is trusted
+(`TCB-runtime.md`, the x86-TSO item). -/
 def LeafCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
@@ -596,7 +597,7 @@ def LeafCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st :
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m st' → post st') ∨
   (∃ S σ, st.pc = Kraken.label! "calloc" ∧ RtPre rt S σ m ∧
     0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false ∧
-    (∀ q, σ.own q ∨ ((m.dmem.get? q).isNone ∧ ¬ InHole q) ∨ scratchRet m S q → Rd q ∧ Wr q) ∧
+    (∀ q, σ.own q ∨ (m.dmem.get? q).isNone ∨ scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false) m st' → post st')
 
 /-- One step of a claim's code that accesses only `Rd` and `Wr`: an instruction (`step1In`), or a
@@ -918,9 +919,9 @@ def poolInitLabel : Label :=
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the
 scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
-`TOPOLOGY`, a static it does not take (`NoGift`); then `num_threads()` is some `T ≥ 1`. These
-facts about `TOPOLOGY` are hypotheses: it is the program's `.bss`, not the runtime's memory, so the
-runtime's invariant cannot state them. -/
+`TOPOLOGY`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`); then
+`num_threads()` is some `T ≥ 1`. These facts about `TOPOLOGY` are hypotheses: it is the program's
+`.bss`, not the runtime's memory, so the runtime's invariant cannot state them. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! topologyInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
@@ -928,7 +929,7 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p) ∧
       GotApart (addrOf topologyLabel) 24)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
-      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
+      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m')
 
 /-- `POOL` is not initialized: its `Once` word, at offset 8, is data memory and not `0`
 (`COMPLETE`), which the dispatch's fast path tests before it calls the setup. -/
@@ -937,14 +938,14 @@ def PoolUninit [Kraken.Labels] (d : DataMem) : Prop :=
 
 /-- **The workers' fresh scratches**: worker `i` of `1` to `T - 1` has its block of thread-local
 storage at `tbs i`, whose `SCRATCH` (at `@DTPOFF` `off`) holds the scratch a thread starts with
-(`scratchEmpty`), in bytes taken from the runtime's memory or unmapped outside the hole (`InHole`)
-that the runtime no longer owns, apart from the scratch stack, the return address, the pool's
-memory and the other workers' cells. -/
+(`scratchEmpty`), in bytes taken from the runtime's memory or unmapped that the runtime no longer
+owns, apart from the scratch stack, the return address, the pool's memory and the other workers'
+cells. -/
 def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (m m' : MachineData) : Prop :=
   ∀ i, 0 < i → i < T → ScratchAt m'.dmem (scratchCell (tbs i) off) scratchEmpty ∧
     ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
-      (σ.own q ∨ ((m.dmem.get? q).isNone ∧ ¬ InHole q)) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q ∧
+      (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q ∧
         ¬ PoolMem p wp T m'.dmem q ∧
         ∀ j, 0 < j → j < T → j ≠ i → ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
@@ -956,9 +957,9 @@ def PoolOffLive [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (σ : RtState) (d :
 
 /-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
 `num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
-runtime's or unmapped outside the hole (`InHole`), which the runtime no longer owns, which is apart
-from the scratch stack and the return address and which is in no live heap block (`PoolOffLive`),
-and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`);
+runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
+and the return address and which is in no live heap block (`PoolOffLive`), and writes the 16 bytes
+of `POOL`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`);
 then the pool is at some `p`, between two dispatches, and each worker's thread has its block of
 thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`:
 the C library copies `.tdata` into a thread's block when it creates the thread).
@@ -977,8 +978,8 @@ def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
     (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       (∀ q, PoolMem p wp T m'.dmem q →
-        (σ.own q ∨ ((m.dmem.get? q).isNone ∧ ¬ InHole q)) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      PoolOffLive p wp T σ' m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m')
+        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
+      PoolOffLive p wp T σ' m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m' ∧ HoleKept m m')
 
 /-! ## The pool at a dispatch -/
 

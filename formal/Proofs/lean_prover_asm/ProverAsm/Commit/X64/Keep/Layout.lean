@@ -82,6 +82,33 @@ def FlagsGap (n : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
   NoWrap a n ∧ ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isNone
 
 omit [Host] in
+/-- **The hole stays unmapped across a runtime call** that leaves it alone (`HoleKept`). -/
+theorem _root_.ProverAsm.Runtime.HoleUnmapped.of_kept {m m' : MachineData}
+    (h : HoleUnmapped m.dmem) (hk : HoleKept m m') : HoleUnmapped m'.dmem :=
+  fun p hp => hk p hp (h p hp)
+
+omit [Host] in
+/-- **The hole stays unmapped across a change of mapped bytes only**: a walk, whose writes are to
+its regions, data memory (`Match.outside`, `Env.WFRo.mapped`), or a contract writing its pre's
+regions and the stack. -/
+theorem _root_.ProverAsm.Runtime.HoleUnmapped.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop}
+    (h : HoleUnmapped d) (hs : SameOutside d d' R) (hR : ∀ p, R p → (d.get? p).isSome) :
+    HoleUnmapped d' := fun p hp => by
+  have h0 := h p hp
+  rw [hs p fun hr => by have := hR p hr; rw [Option.isNone_iff_eq_none.mp h0] at this; cases this]
+  exact h0
+
+omit [Host] in
+/-- **The flags' gap at `2^62`**: with the hole unmapped, the `n ≤ 2^62` bytes from `2^62` are a gap. -/
+theorem flagsGap_of_hole {n : Nat} {d : DataMem} (h : HoleUnmapped d) (hn : n ≤ 2 ^ 62) :
+    FlagsGap n d (BitVec.ofNat 64 (2 ^ 62)) := by
+  refine ⟨by unfold NoWrap; rw [BitVec.toNat_ofNat]; omega, fun i hi => h _ ?_⟩
+  unfold InHole
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 2 ^ 62 < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : i < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+  omega
+
+omit [Host] in
 /-- A byte of a block handed out along the fragment is data memory. -/
 theorem FreshK.mapped {σ : RtState} {r : BitVec 64 × Nat} {d : MachineData} (hf : FreshK σ0 σ m0 r d)
     {p : BitVec 64} (hp : InRange r.1 r.2 p) : (d.dmem.get? p).isSome := by

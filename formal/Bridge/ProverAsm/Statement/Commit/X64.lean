@@ -1263,8 +1263,9 @@ that initializes the Merkle builder's flags, which `absorb` hands to `Once::call
 constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
 (`PanicFree`); the tables, the vtables
 (`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
-runtime's or the pool's (`RodataSafe`). The message, the fields, the tables, the vtables and the round constants
-are apart, off the stack, none of the runtime's.
+runtime's or the pool's (`RodataSafe`); no byte of the hole `[2^62, 2^63)` data memory (`HoleUnmapped`: the
+Merkle sink keeps its model's flags there, user decision 11). The message, the fields, the tables, the vtables
+and the round constants are apart, off the stack, none of the runtime's.
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1288,7 +1289,8 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧
+    HoleUnmapped m.dmem
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

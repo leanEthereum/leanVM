@@ -148,32 +148,40 @@ def RtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineDa
   StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ m.dmem ∧ (∀ p, scratchRet m S p → ¬ σ.own p) ∧
     GotSlots σ m.dmem ∧ GotOffStack m S
 
-/-- **The hole**: the `2 ^ 62` bytes from `2 ^ 62`. The runtime (the allocator, the thread-local
-storage loader, the pool) never maps a byte there or hands one out (`TCB-runtime.md`): every
-unmapped byte a runtime contract lets it write, take or hand out is outside the hole. The prover's
-Merkle sink keeps its model's flags there (user decision 11). -/
+/-- **The hole**: the bytes from `2 ^ 62` to `2 ^ 63`, which the runtime (the allocator, the
+thread-local storage loader, the pool) never maps (`HoleKept`, `TCB-runtime.md`). The
+prover's Merkle sink keeps its model's flags there (user decision 11). -/
 def InHole (p : BitVec 64) : Prop := 2 ^ 62 ≤ p.toNat ∧ p.toNat < 2 ^ 63
+
+/-- No byte of the hole is data memory in `d`. -/
+def HoleUnmapped (d : DataMem) : Prop := ∀ p, InHole p → (d.get? p).isNone
+
+/-- **The runtime leaves the hole alone** across a call from `m` to `m'`: a byte of the hole that
+was not data memory in `m` is still not in `m'`. Every trusted runtime contract whose post lets the
+runtime write, take or hand out bytes that were unmapped adds this, so that the contracts alone say
+that the runtime never maps the hole: a block it hands out is data memory (`Handed`), so it holds
+no byte of the hole that was unmapped. -/
+def HoleKept (m m' : MachineData) : Prop :=
+  ∀ p, InHole p → (m.dmem.get? p).isNone → (m'.dmem.get? p).isNone
 
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
-runtime owns it, on the scratch stack, in `G`, and where it was unmapped outside the hole
-(`InHole`). The invariant holds for `σ'`, the live blocks are apart from the runtime's memory and
-from each other and mapped, and the runtime owns only what it owned, what was unmapped outside the
-hole, and `G`. The runtime's GOT slots still hold its functions. -/
+runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
+`σ'`, the live blocks are apart from the runtime's memory and from each other and mapped, and the
+runtime owns only what it owned, what was unmapped, and `G`. The runtime's GOT slots still hold its
+functions. -/
 def RtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
   Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem
-      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ ((m.dmem.get? p).isNone ∧ ¬ InHole p)) ∧
-    (∀ p, σ'.own p → σ.own p ∨ ((m.dmem.get? p).isNone ∧ ¬ InHole p) ∨ G p) ∧
-    GotSlots σ' m'.dmem
+      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem
 
 /-- The call gives the runtime nothing: at its return the runtime owns only what it owned or what
-was unmapped outside the hole (`InHole`) at its entry `m`. A contract whose `RtPost` names bytes `G`
-that the call only writes (an out word, a static it initializes), not a block handed back to the
-allocator, adds this. -/
+was unmapped at its entry `m`. A contract whose `RtPost` names bytes `G` that the call only writes
+(an out word, a static it initializes), not a block handed back to the allocator, adds this. -/
 def NoGift (σ σ' : RtState) (m : MachineData) : Prop :=
-  ∀ p, σ'.own p → σ.own p ∨ ((m.dmem.get? p).isNone ∧ ¬ InHole p)
+  ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone
 
 /-- The runtime keeps every live heap block live. -/
 def KeepsLive (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, b ∈ σ'.live

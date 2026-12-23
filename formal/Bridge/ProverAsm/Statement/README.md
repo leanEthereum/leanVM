@@ -18,7 +18,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `Input.FaultsWith`: a status `32..41` whose fault and pc are `Exec.execute`'s (`faultStatus`), or an unwritten read.
 - `faultStatus`: each fault of `Exec.execute` to its `FAULT_*` status, none for an unwritten read or an instruction that does not decode.
 - `status`: the low 32 bits of RAX, the entries' `uint32_t` result.
-- `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place, the runtime's contracts hold (`RuntimeOk`), and the input, output, buffer, stack and runtime's memory are apart, and the hole `[2^62, 2^63)` is unmapped (`UnmappedGap`, `InHole`, user decision 11).
+- `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place, the runtime's contracts hold (`RuntimeOk`), and the input, output, buffer, stack and runtime's memory are apart, and the hole `[2^62, 2^63)` is unmapped (`HoleUnmapped`, user decision 11).
 - `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
 - `RuntimeOk`: some runtime, stack budget, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.Contracts` hold and the entry state meets `RtPre`.
@@ -44,7 +44,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 
 - `Contracts`: the runtime's contracts together: the C library's memory functions, the allocator, a futex wake, `__tls_get_addr`, `log10`, and the thread pool's setup and dispatch.
 - `RtState`, `Runtime`, `LiveApart`, `RtPre`, `RtPost`, `KeepsLive`: the runtime's ghost state, its invariant, and the frame of a call into it.
-- `InHole`: the hole `[2^62, 2^63)`, which the runtime never maps or hands out: every unmapped byte a runtime contract lets it write, take or hand out is outside it.
+- `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.
 - `stopEntries`, `AtStop`, `SpecOrStop`: the panic and abort entries, and a contract whose run may end at one.
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
