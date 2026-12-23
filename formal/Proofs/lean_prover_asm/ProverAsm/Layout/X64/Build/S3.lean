@@ -46,43 +46,52 @@ def vtFill : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.vtableRegions
     (ProverAsm.Statement.dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
 
-/-- **A block handed out along the fragment that is no worker's scratch line**: `FreshK`, nonempty, and apart from
-the line each of the `T` workers' `SCRATCH` cells records in `d` (its capacity at `8`, its buffer at `16`). A
-dispatch may make a new line of what the runtime owned, which `FreshK` alone does not tell apart. -/
-def FreshB (σs : RtState) (T : Nat) (sc : Scratches) (σ : RtState) (m0 : MachineData) (b : BitVec 64 × Nat)
-    (d : MachineData) : Prop :=
-  FreshK σs σ m0 b d ∧ 0 < b.2 ∧ ∀ i < T, ∀ (n : Nat) (p : BitVec 64),
+/-- **A block handed out along the fragment that is no worker's scratch line**: live at `σ`, not at the start,
+mapped and not wrapping in `d`, each byte the runtime's at the start, not data memory then, or in a block the
+fragment may have given back by then (a scratch's line at the start, which a dispatch may free, or one of `tk`);
+nonempty, and apart from the line each of the `T` workers' `SCRATCH` cells records in `d` (its capacity at `8`, its
+buffer at `16`): a dispatch may make a new line of what the runtime owned. -/
+def FreshB (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (σ : RtState)
+    (m0 : MachineData) (b : BitVec 64 × Nat) (d : MachineData) : Prop :=
+  (b ∈ σ.live ∧ b ∉ σs.live ∧ Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
+    ∀ i < b.2, σs.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) ∨
+      InRegions (sc.blocks T ++ tk) (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2 ∧ ∀ i < T, ∀ (n : Nat) (p : BitVec 64),
     WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 n →
     WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 p.toNat →
     ∀ q, InRange b.1 b.2 q → ¬ InRange p (lineBytes * n) q
 
-/-- The blocks of `FreshB` at `σ` in `d` live at `σ'` are those of `FreshB` at `σ'` in `d'`. -/
+/-- The blocks of `FreshB` at `σ` in `d` live at `σ'` are those of `FreshB` at `σ'` in `d'`, whatever the blocks
+given back. -/
 def KeepsB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ σ' : RtState) (d d' : MachineData) :
     Prop :=
-  ∀ b, FreshB σs T sc σ m0 b d → b ∈ σ'.live → FreshB σs T sc σ' m0 b d'
+  ∀ tk b, FreshB σs T sc tk σ m0 b d → b ∈ σ'.live → FreshB σs T sc tk σ' m0 b d'
 
 omit [Kraken.Labels] in
-theorem FreshB.toFreshK {σs : RtState} {T : Nat} {sc : Scratches} {σ : RtState} {m0 : MachineData}
-    {b : BitVec 64 × Nat} {d : MachineData} (h : FreshB σs T sc σ m0 b d) : FreshK σs σ m0 b d :=
-  h.1
+/-- A block of `FreshB` with fewer blocks given back is one with more. -/
+theorem FreshB.mono {σs : RtState} {T : Nat} {sc : Scratches} {tk tk' : List (BitVec 64 × Nat)} {σ : RtState}
+    {m0 : MachineData} {b : BitVec 64 × Nat} {d : MachineData} (h : FreshB σs T sc tk σ m0 b d)
+    (ht : ∀ x ∈ tk, x ∈ tk') : FreshB σs T sc tk' σ m0 b d :=
+  ⟨⟨h.1.1, h.1.2.1, h.1.2.2.1, h.1.2.2.2.1, fun i hi => (h.1.2.2.2.2 i hi).imp_right (Or.imp_right
+    fun ⟨r, hr, hq⟩ => ⟨r, (List.mem_append.mp hr).elim (List.mem_append_left _)
+      fun hr => List.mem_append_right _ (ht r hr), hq⟩)⟩, h.2⟩
 
 omit [Kraken.Labels] in
 /-- **A block of `FreshB` stays one**: live at a later `σ'`, data memory and the scratches' cells kept. -/
-theorem FreshB.keep {σs : RtState} {T : Nat} {sc : Scratches} {σ σ' : RtState} {m0 : MachineData}
-    {b : BitVec 64 × Nat} {d d' : MachineData} (h : FreshB σs T sc σ m0 b d) (hl : b ∈ σ'.live)
-    (hk : Kept d.dmem d'.dmem)
+theorem FreshB.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec 64 × Nat)} {σ σ' : RtState}
+    {m0 : MachineData} {b : BitVec 64 × Nat} {d d' : MachineData} (h : FreshB σs T sc tk σ m0 b d)
+    (hl : b ∈ σ'.live) (hk : Kept d.dmem d'.dmem)
     (hc : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → d'.dmem.get? q = d.dmem.get? q) :
-    FreshB σs T sc σ' m0 b d' := by
-  refine ⟨h.1.keep hl hk, h.2.1, fun i hi n p h8 h16 => h.2.2 i hi n p (h8.of_agree fun j hj => ?_)
+    FreshB σs T sc tk σ' m0 b d' := by
+  refine ⟨⟨hl, h.1.2.1, fun i hi => hk _ (h.1.2.2.1 i hi), h.1.2.2.2⟩, h.2.1, fun i hi n p h8 h16 => h.2.2 i hi n p (h8.of_agree fun j hj => ?_)
     (h16.of_agree fun j hj => ?_)⟩
   · exact (hc i hi _ (inR2 _ (by unfold scratchCellBytes; omega))).symm
   · exact (hc i hi _ (inR2 _ (by unfold scratchCellBytes; omega))).symm
 
 /-- **A byte a call that dispatches may name** at `σ` in `d`: the frame's, a block's handed out along the fragment
 (`FreshB`), `TABLES`' or a vtable's of `vtFill`. -/
-def CallReg (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ : RtState) (d : MachineData)
-    (q : BitVec 64) : Prop :=
-  Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc σ m0 b d ∧ InRange b.1 b.2 q) ∨
+def CallReg (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData)
+    (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop :=
+  Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
     InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions vtFill q
 
 /-- **What the fragment asks of the runtime along it `R`**, `IN_TASK` at `it`, with `S` bytes of stack, the
@@ -108,35 +117,36 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     (m0.dmem.get? q).isSome → ¬ σ.own q
   walk : ∀ {σ : RtState} {d d' : MachineData} {W : BitVec 64 → Prop}, R σ d → Kept d.dmem d'.dmem →
     SameOutside d.dmem d'.dmem W →
-    (∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange it 1 q ∨ ∃ b, FreshB σs T sc σ m0 b d ∧ InRange b.1 b.2 q) →
+    (∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange it 1 q ∨ ∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) →
     R σ d' ∧ KeepsB σs T sc m0 σ σ d d'
   call : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d →
     Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → RtPost rt Sr σ σ' G d d' → NoGift σ σ' d →
-    KeepsLive σ σ' → (∀ q, G q → Fragment.InFrag m0 2888 q) → R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
-  handed : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G G' : BitVec 64 → Prop} {b : BitVec 64 × Nat},
-    Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → RtPost rt Sr σ σ' G' d d' →
-    Handed Sr σ σ' G d d' b.1 b.2 → b ∈ σ'.live → 0 < b.2 →
-    (∀ q, G q ∨ G' q → Fragment.InFrag m0 2888 q) → FreshB σs T sc σ' m0 b d'
+    KeepsLive σ σ' → (∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) →
+    (∀ q, G q → Fragment.InFrag m0 2888 q) → R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
+  handed : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} {b : BitVec 64 × Nat},
+    Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → RtPost rt Sr σ σ' G d d' →
+    Handed Sr σ σ' (fun _ => False) d d' b.1 b.2 → b ∈ σ'.live → 0 < b.2 →
+    (∀ q, G q → Fragment.InFrag m0 2888 q) → FreshB σs T sc tk σ' m0 b d'
   rod : ∀ {σ : RtState} {d : MachineData} {q : BitVec 64}, R σ d → InRegions buildRod q →
     (m0.dmem.get? q).isSome → d.dmem.get? q = m0.dmem.get? q
   free : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}, Sr + 8 ≤ S → R σ d →
-    Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → FreshB σs T sc σ m0 b d →
+    Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → FreshB σs T sc tk σ m0 b d →
     RtPost rt Sr σ σ' (InRange b.1 b.2) d d' → σ'.live = σ.live.erase b → R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
   live : ∀ {σ : RtState} {d : MachineData} {b : BitVec 64 × Nat}, R σ d → b ∈ σs.live → b ∉ sc.blocks T →
     b ∉ tk → b ∈ σ.live
   ready : ∀ {σ : RtState} {d : MachineData} {Sr : Nat}, R σ d → Kept m0.dmem d.dmem →
     rspOf d = Fragment.fragBase m0 → Sr + 8 ≤ S → ∃ lines, PoolReady σ T pool wp cell { sc with lines } d.dmem ∧
-      (∀ rs, (∀ q, InRegions rs q → CallReg σs T sc m0 σ d q) →
+      (∀ rs, (∀ q, InRegions rs q → CallReg σs T sc tk m0 σ d q) →
         SharedApart σ Sr pool wp T cell { sc with lines } rs d ∧ ScratchPre T { sc with lines } rs) ∧
       ∀ q, DispatchMem Sr σ pool wp T { sc with lines } d q → ¬ Fragment.InFrag m0 2888 q ∧
         ¬ InRegions (buildRegions it m0) q ∧ ¬ InRegions buildRod q ∧
-        ∀ b, FreshB σs T sc σ m0 b d → ¬ InRange b.1 b.2 q
+        ∀ b, FreshB σs T sc tk σ m0 b d → ¬ InRange b.1 b.2 q
   dispatch : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {lines : Nat → BitVec 64 × Nat}
     {W : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 →
     PoolReady σ T pool wp cell { sc with lines } d.dmem →
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
-    (∀ q, W q → CallReg σs T sc m0 σ d q ∨ InRegions (gPowBlocks d'.dmem) q) →
-    R σ' d' ∧ ∀ b, FreshB σs T sc σ m0 b d → FreshB σs T sc σ' m0 b d'
+    (∀ q, W q → CallReg σs T sc tk m0 σ d q ∨ InRegions (gPowBlocks d'.dmem) q) →
+    R σ' d' ∧ ∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d'
 
 /-- **`free` of the start's block `b` takes the runtime along the fragment from `R` to `R'`**, keeping the blocks
 handed out. -/
@@ -147,11 +157,11 @@ def FreesTo (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches) 
     σ'.live = σ.live.erase b → R' σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
 
 /-- S2's blocks at S3: the output words' buffer (ghost 98), the input words' (99) and the windows (173), handed out
-along the fragment. -/
+along the fragment before it gave any block of the start's back. -/
 def Blocks3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  FreshB σs T sc σ m0 (g 98, 864) d ∧ FreshB σs T sc σ m0 (g 99, 648) d ∧
-    FreshB σs T sc σ m0 (g 173, 16 * nCols) d
+  FreshB σs T sc [] σ m0 (g 98, 864) d ∧ FreshB σs T sc [] σ m0 (g 99, 648) d ∧
+    FreshB σs T sc [] σ m0 (g 173, 16 * nCols) d
 
 /-- The model's buffers' addresses: the stack `q`'s, output word `w`'s (`words w`), input word `v`'s (`inputs v`). -/
 structure BufAddrs where
@@ -197,8 +207,9 @@ def P3X (R X : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc :
     g 165 = addrOf ".LCPI325_1"
 
 /-- **S3's facts** at `c3` and `c3L`. -/
-abbrev P3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
-    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+abbrev P3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
+    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) :
+    (Nat → BitVec 64) → MachineData → Prop :=
   P3X R (fun _ _ => True) σs T sc pool wp k tb it m0
 
 /-- `block_lanes_into`'s words: the model's padding block's committed lanes, as `BlockLanesIntoPost` states them. -/
@@ -209,7 +220,7 @@ def padCol (i : Nat) : BitVec 64 :=
 handed out along the fragment, `len` its `blockLanesWords 12` words, the model's. -/
 def PadAt (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (cap ptr len : BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  FreshB σs T sc σ m0 (ptr, 8 * cap.toNat) d ∧ cap.toNat < 2 ^ 63 ∧ len.toNat = blockLanesWords 12 ∧
+  FreshB σs T sc [] σ m0 (ptr, 8 * cap.toNat) d ∧ cap.toNat < 2 ^ 63 ∧ len.toNat = blockLanesWords 12 ∧
     len.toNat ≤ cap.toNat ∧ ∀ i < blockLanesWords 12, WordAt d.dmem (ptr + BitVec.ofNat 64 (8 * i)) 8 (padCol i).toNat
 
 /-- **The padding block** (`PadAt`), not `g_powers`' buffer (ghosts 22 and 26): `free` of the one keeps the
@@ -220,8 +231,9 @@ def PadG (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat 
 
 /-- **The facts after `block_lanes_into`** (`c3B`): `P3`'s, the padding block at ghosts 208 (capacity), 209
 (buffer) and 210 (length). -/
-def P3B (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
-    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) : MachineData → Prop :=
+def P3B (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
+    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+    (g : Nat → BitVec 64) : MachineData → Prop :=
   P3X R (PadG σs T sc m0 g (g 208) (g 209) (g 210)) σs T sc pool wp k tb it m0 g
 
 /-- The padding block at D3's start: none (ghost 206 `-1`), or at ghosts 206 (capacity), 207 (buffer, also R13's
@@ -231,8 +243,9 @@ def PadD3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat
   g 206 = BitVec.allOnes 64 ∨ PadG σs T sc m0 g (g 206) (g 207) (g 208) σ d ∧ g 211 = g 207
 
 /-- **The facts at D3's start** (`cD3`): `P3`'s and the padding block (`PadD3`). -/
-def PD3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
-    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) : MachineData → Prop :=
+def PD3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
+    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+    (g : Nat → BitVec 64) : MachineData → Prop :=
   P3X R (PadD3 σs T sc m0 g) σs T sc pool wp k tb it m0 g
 
 end
@@ -401,9 +414,9 @@ theorem cell_reg {i : Nat} (hi : i < T) {q : BitVec 64}
 
 /-- **A block of `FreshB` across memory that changes only frame bytes.** -/
 theorem FreshB.frame (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
-    {b : BitVec 64 × Nat} {d d' : MachineData} (hf : FreshB σs T sc σ m0 b d) (hk : Kept d.dmem d'.dmem)
+    {b : BitVec 64 × Nat} {d d' : MachineData} (hf : FreshB σs T sc tk σ m0 b d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → Fragment.InFrag m0 2888 q) :
-    FreshB σs T sc σ m0 b d' :=
+    FreshB σs T sc tk σ m0 b d' :=
   hf.keep hf.1.1 hk fun _ hi q hq => hs q fun hw => (h.frame.byte (hW q hw)).2 (cell_reg hi hq)
 
 /-- **The runtime and S2's blocks across a walk of S3**: it writes the frame, `IN_TASK` and the windows; the blocks
@@ -420,9 +433,9 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   obtain ⟨hO, hI, hW⟩ := hb
   suffices hWq : ∀ q, InLim (A.envAt k g st.data) lim3 q → Fragment.InFrag m0 2888 q ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
-      ∃ b, FreshB σs T sc σ m0 b st.data ∧ InRange b.1 b.2 q by
+      ∃ b, FreshB σs T sc tk σ m0 b st.data ∧ InRange b.1 b.2 q by
     obtain ⟨hr', hkb⟩ := hRO.walk hr hk (hm.sameOutside_within hA.wf hw) hWq
-    exact ⟨hr', ⟨hkb _ hO hO.1.1, hkb _ hI hI.1.1, hkb _ hW hW.1.1⟩, hkb, hk⟩
+    exact ⟨hr', ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1⟩, hkb, hk⟩
   intro q hq
   have hq' : InLim (A.envAt k g st.data) (dirtyB ++ ([(4, 0, 1)] ++ [(rWin, 0, 16 * nCols)])) q := hq
   rcases inLim_append.mp hq' with hq | hq
@@ -436,7 +449,7 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · have hbW : (A.envAt k g st.data).regions[rWin]? = some (g 173, 16 * nCols) := by
         show (A.regions g)[rWin]? = _
         rw [Cut.regions_get, hAr, show rs3[rWin]? = some (173, 16 * nCols) from rfl, Option.map_some]
-      exact .inr (.inr ⟨_, hW, inRange_of_inLim hbW hW.1.2.2.2.1 (Nat.le_refl _) hq⟩)
+      exact .inr (.inr ⟨_, hW.mono fun _ h => absurd h List.not_mem_nil, inRange_of_inLim hbW hW.1.2.2.2.1 (Nat.le_refl _) hq⟩)
 
 /-- **An edge of S3 between cuts with its regions**: its ghosts from `200` on, its writes in `lim3`. -/
 theorem edge3 (hA : At2 k m0 8 Out (fun _ _ => False) A P g st) (hAr : A.rs = rs3) (hAd : A.dirty = dirty3)
