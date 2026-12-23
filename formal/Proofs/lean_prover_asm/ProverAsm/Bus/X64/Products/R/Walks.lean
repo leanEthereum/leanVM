@@ -92,14 +92,14 @@ theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 24 wkHd2.S4 lims = true := by heavy_dec
 theorem okCpLn0 : edgeOk2 [(144, ldp 232)] cp ln0 25 wkCp.S4 lims = true := by heavy_decide
 
 /-- `duplex` from `cp`, back at `dx0`. -/
-theorem callCp : callOk2 [] [] [] cp dx0 25 wkCp.S5 lims duplexLim [] = true := by heavy_decide
+theorem callCp : callOk2 [] [] [] cp dx0 26 wkCp.S5 lims duplexLim [] = true := by heavy_decide
 
 theorem okDx0Ln0 : edgeOk2 [(144, ldp 232)] dx0 ln0 25 wkDx0.S0 lims = true := by heavy_decide
 
 theorem okLn0Push0 : edgeOk2 (pushσ 146) ln0 push0 25 wkLn0.S2 lims = true := by heavy_decide
 
 /-- `do_reserve_and_handle` from `ln0`, back at `rv0`. -/
-theorem callLn0 : callOk2 [] [] [] ln0 rv0 25 wkLn0.S1 lims reserveLim [] = true := by heavy_decide
+theorem callLn0 : callOk2 [] [] [] ln0 rv0 26 wkLn0.S1 lims reserveLim [] = true := by heavy_decide
 
 theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 25 wkRv0.S0 lims = true := by heavy_decide
 
@@ -108,14 +108,14 @@ theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 25 wkRv0.S0 lims = true := b
 theorem okPush0Ln2 : edgeOk2 [(144, ldp 232)] push0 ln2 25 wkPush0.S1 lims = true := by heavy_decide
 
 /-- `duplex` from `push0`, back at `dx2`. -/
-theorem callPush0 : callOk2 [] [] [] push0 dx2 25 wkPush0.S2 lims duplexLim [] = true := by heavy_decide
+theorem callPush0 : callOk2 [] [] [] push0 dx2 26 wkPush0.S2 lims duplexLim [] = true := by heavy_decide
 
 theorem okDx2Ln2 : edgeOk2 [(144, ldp 232)] dx2 ln2 25 wkDx2.S0 lims = true := by heavy_decide
 
 theorem okLn2Push2 : edgeOk2 (pushσ 147) ln2 push2 25 wkLn2.S2 lims = true := by heavy_decide
 
 /-- `do_reserve_and_handle` from `ln2`, back at `rv2`. -/
-theorem callLn2 : callOk2 [] [] [] ln2 rv2 25 wkLn2.S1 lims reserveLim [] = true := by heavy_decide
+theorem callLn2 : callOk2 [] [] [] ln2 rv2 26 wkLn2.S1 lims reserveLim [] = true := by heavy_decide
 
 theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 25 wkRv2.S0 lims = true := by heavy_decide
 
