@@ -340,7 +340,7 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     (hfr : Fresh2 m0 st1.data (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B
       (gOf (σOfX [] B S') (A.envAt k g st.data)) (pOf A B))
     (hX : ∀ σ, R σ st1.data → X g σ st.data → KeepsB σs T sc m0 σ σ st.data st1.data →
-      gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem →
+      Kept st.data.dmem st1.data.dmem → gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem →
       X' (gOf (σOfX [] B S') (A.envAt k g st.data)) σ st1.data) :
     At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) B
       (PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) (gOf (σOfX [] B S') (A.envAt k g st.data))
@@ -357,8 +357,8 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     exact aliasD_at hA (by rw [hAr]; exact rsS2_eq _ _) (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _)
       (fun j hj => he j (by omega)) ((he 87 (by omega)).trans h87) _
   · exact PR.step hA.p (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ ⟨hr, hx⟩ => by
-      obtain ⟨hr', hkb, -, hgp⟩ := runS2_walk h hS8 hRO hA hAr hAd hg56 hr (hb σ hx) hm (writes_of_edgeOk2' hok)
-      exact ⟨hr', hX σ hr' hx hkb hgp⟩
+      obtain ⟨hr', hkb, hk, hgp⟩ := runS2_walk h hS8 hRO hA hAr hAd hg56 hr (hb σ hx) hm (writes_of_edgeOk2' hok)
+      exact ⟨hr', hX σ hr' hx hkb hk hgp⟩
 
 omit [Host] in
 /-- **A new block `malloc` hands out** is none of the live blocks before it. -/
