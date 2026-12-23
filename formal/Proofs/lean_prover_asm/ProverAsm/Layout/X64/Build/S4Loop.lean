@@ -204,15 +204,15 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
   have hrs0 : (cH t).rs[0]? = some (17, 2888 + 8) := rfl
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
-  obtain ⟨hr1, -, -, -⟩ := run3_walk h hRO₂ hA rfl hg56 hr hb3 hm (writes_of_callOk2 hok)
+  obtain ⟨hr1, -, -, -⟩ := run3_walk h hRO₂ hA rfl hg56 hr hb3 hm (writes_of_callOk2 (callS4_lim3 hok))
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
   have hstk : StackOk st1.data 0 := (hRO₂.pre hr1 hk0 hrsp1 (Sr := 0) (by omega)).1
-  have hP1 := p3_walk h hRO₂ hA rfl hm (writes_of_callOk2 hok) (g' := g) (fun _ _ => rfl) (X' := fun _ _ => True)
+  have hP1 := p3_walk h hRO₂ hA rfl hm (writes_of_callOk2 (callS4_lim3 hok)) (g' := g) (fun _ _ => rfl) (X' := fun _ _ => True)
     fun _ _ => trivial
   rw [hmeth] at hpc
   refine (At2.call (B := cN t) (σ := []) (res := [(.rax, 222)]) (resM := []) (p := rs3.length) (lim := lim3)
     (clim := []) (cp := []) (Rc := fun _ => False) (H' := fun _ _ => False)
-    (P' := PN R₂ σs T sc pool wp k tb m0 t) hA hm hpc (hnc v (kindOf t) hv 0) hstk rfl hok fun st2 hq => ?_).mono
+    (P' := PN R₂ σs T sc pool wp k tb m0 t) hA hm hpc (hnc v (kindOf t) hv 0) hstk rfl (callS4_lim3 hok) fun st2 hq => ?_).mono
     fun _ h => ⟨_, h⟩
   obtain ⟨hsv, hrax, hso, hdf2⟩ := hq
   have hsame : SameOutside st1.data.dmem st2.data.dmem (fun _ => False) := fun q _ =>
@@ -337,7 +337,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     ProverAsm.Commit.X64.Keep.base0 hA hrs0 _
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
-  obtain ⟨hr1, hb31, -, -⟩ := run3_walk h hRO₂ hA rfl hg56 hr hb3 hm (writes_of_callOk2 hok)
+  obtain ⟨hr1, hb31, -, -⟩ := run3_walk h hRO₂ hA rfl hg56 hr hb3 hm (writes_of_callOk2 (callS4_lim3 hok))
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
   have hpre := hRO₂.pre hr1 hk0 hrsp1 hSp
   have hla : LiveApart σ st1.data.dmem := hpre.2.2.1
@@ -376,7 +376,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     (resM := [(0, 328, 223), (0, 336, 224), (0, 344, 225)]) (p := rs3.length) (lim := lim3)
     (clim := [(0, 328, 352)]) (cp := [])
     (Rc := fun q => σ.own q ∨ scratch st1.data Sp q ∨ (st1.data.dmem.get? q).isNone) (H' := fun _ _ => False)
-    (P' := PPd R₂ σs T sc pool wp k tb m0 (tkB a) t) hA hm hpc (hpad v (kindOf t) hv σ) hpreP rfl hok
+    (P' := PPd R₂ σs T sc pool wp k tb m0 (tkB a) t) hA hm hpc (hpad v (kindOf t) hv σ) hpreP rfl (callS4_lim3 hok)
     fun st2 hq => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, h⟩) id
   obtain ⟨σ', ptr, hpost, hng, hlive, hdf2, hvec, hcap, hfresh, hks⟩ := hq
@@ -518,7 +518,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   have hrs0 : (cFl t).rs[0]? = some (17, 2888 + 8) := rfl
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
-  obtain ⟨hr1, hb31, hkb1, -⟩ := run3_walk h hRO₂ hA rfl hg.2.2 hr hb3 hm (writes_of_callOk2 hok)
+  obtain ⟨hr1, hb31, hkb1, -⟩ := run3_walk h hRO₂ hA rfl hg.2.2 hr hb3 hm (writes_of_callOk2 (callS4_lim3 hok))
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
   have hpre := hRO₂.pre hr1 hk0 hrsp1 hSf
   have hla : LiveApart σ st1.data.dmem := hpre.2.2.1
@@ -533,7 +533,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     (Rc := fun q => σ.own q ∨ scratch st1.data Sf q ∨ InRange (g 224) n q ∨ (st1.data.dmem.get? q).isNone)
     (H' := fun _ _ => False) (P' := PF2 R₂ σs T sc pool wp k tb m0) hA hm hpc
     (Qc := fun m m' => FreePost rt Sf σ n m m' ∧ m'.df = false)
-    (fun m hm => (hfree σ n m hm).mono fun _ h => .inl h) hPc rfl hok fun st2 hq => ?_).mono
+    (fun m hm => (hfree σ n m hm).mono fun _ h => .inl h) hPc rfl (callS4_lim3 hok) fun st2 hq => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, h⟩) id
   obtain ⟨⟨σ', hpost⟩, hdf2⟩ := hq
   rcases hpost with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
@@ -622,15 +622,15 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     have he : ∀ j < 200, gOf [] ((cFl t).envAt k g st.data) j = g j :=
       fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
     exact .done _ (.inr (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
-      (fun _ h => absurd h List.not_mem_nil) hm hpc hok h87 h165
+      (fun _ h => absurd h List.not_mem_nil) hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO₂ hA3 rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩))
+      (p3_walk h hRO₂ hA3 rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he fun _ _ => trivial)⟩))
   · rw [hs] at hpc
     have hσ : ∀ q ∈ σ5 lf.S, 200 ≤ q.1 := by simp [σ5]
     have he : ∀ j < 200, gOf (σ5 lf.S) ((cFl t).envAt k g st.data) j = g j := fun j hj => gOf_low hσ _ hj
-    exact .done _ (.inr (.inr (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := c5) rfl rfl rfl hσ hm hpc hok h87 h165
+    exact .done _ (.inr (.inr (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := c5) rfl rfl rfl hσ hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := c5) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO₂ hA3 rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)))
+      (p3_walk h hRO₂ hA3 rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he fun _ _ => trivial)⟩)))
   · have hr' : r = 2125 := hr
     subst hr'
     obtain ⟨rfl, hrsp, hrdi, hok⟩ := leafS4_free hl hs
@@ -667,15 +667,15 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     have he : ∀ j < 200, gOf [] ((cRf t).envAt k g st.data) j = g j :=
       fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
     exact .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
-      (fun _ h => absurd h List.not_mem_nil) hm hpc hok h87 h165
+      (fun _ h => absurd h List.not_mem_nil) hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
+      (p3_walk h hRO₂ hA rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he fun _ _ => trivial)⟩)
   · rw [hs] at hpc
     have hσ : ∀ q ∈ σ5 lf.S, 200 ≤ q.1 := by simp [σ5]
     have he : ∀ j < 200, gOf (σ5 lf.S) ((cRf t).envAt k g st.data) j = g j := fun j hj => gOf_low hσ _ hj
-    exact .done _ (.inr (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := c5) rfl rfl rfl hσ hm hpc hok h87 h165
+    exact .done _ (.inr (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := c5) rfl rfl rfl hσ hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := c5) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩))
+      (p3_walk h hRO₂ hA rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he fun _ _ => trivial)⟩))
   · have hr' : r = 0 := hr
     exfalso
     rcases hc with ⟨-, h2, -⟩ | ⟨-, h2, -⟩ | h2 | h2 | h2 | h2 <;> omega
