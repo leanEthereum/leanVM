@@ -202,9 +202,6 @@ theorem off_got {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : Of
 
 end
 
-
-end
-
 end
 
 /-! ## The entry -/
@@ -591,6 +588,8 @@ theorem head_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.
     covered_cov (ex := []) (fun _ _ => rfl) hcov (fun _ h => h)
   exact At2.next (B := c1 O i fw) (σ := σ1 O ++ ex) (p := 8) (lim := [(0, 0, O.fsz)])
     (H' := fun _ _ => False) hA hm hpc hok hfr hal (fun q hq => by cases hq) (fun a h => hcv a h) hP
+
+end
 
 end
 
