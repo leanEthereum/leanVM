@@ -213,9 +213,9 @@ theorem pre_of_quiet {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
   exact ⟨B, φ, hR.restart hQ⟩
 
 /-- **A quiet representation is a dispatch's start** (`Ctx.MPreL`), for any `first`. -/
-theorem mpre_of_quiet {first : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
+theorem mpre_of_quiet {first first' : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (hq : Quiet x.2) :
-    Ctx.MPreL cx (Rep cx p base uptr N cut d0 Arena Free first) l0 d := by
+    Ctx.MPreL cx (Rep cx p base uptr N cut d0 Arena Free first') l0 d := by
   obtain ⟨h1, h2, h3, h4, -, B0, C, B, φ, hrun⟩ := hR
   exact ⟨x, ⟨h1, h2, h3, h4, loc_l0 hq, B0, C, B, φ, hrun⟩, pre_of_quiet hrun hq⟩
 
