@@ -84,8 +84,9 @@ noncomputable def memStep (cx : Ctx) (base : BitVec 64) (uptr : Nat → BitVec 6
         putUnit uptr d level (first / min unitNodes (N >>> level))
           (wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n)
       else d,
-      if wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n =
-          min unitNodes (N >>> level) then
+      if InUnits N level (first / min unitNodes (N >>> level)) ∧
+          wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n =
+            min unitNodes (N >>> level) then
         .node fuel level (first - first % min unitNodes (N >>> level)) (min unitNodes (N >>> level))
       else .done)
   | .done, d => (d, .done)
