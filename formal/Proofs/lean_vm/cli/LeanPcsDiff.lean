@@ -11,9 +11,12 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 `lake exe lean-pcs-diff <dir>` reads the openings the Rust makes (`scripts/export-lean-pcs-rust.sh`,
 which documents the files) and checks, at the rate exponent 1:
 
-* **plain**, `2^n` words for each `n` of `sizes.txt`: the claim is of `n` variables, and the
-  verifier (`verifyBytesWith`) accepts the Rust's claim and proof and rejects each of a proof with a
-  byte changed and the claim with its value changed;
+* **plain**, `2^n` words for each `n` of `sizes.txt`: the claim is of `n` variables, and on every
+  case of `cases.txt`, the Rust's opening and changes to its claim and to its proof, the verifier of
+  version 1 (`LeanPcs.verify`) gives the Rust's verdict. The changes are another version, a number
+  of variables outside the sizes, a claim or a proof of another length, a byte that the verifier
+  reads from neither end, a root whose sixth word is not zero, and one byte changed at positions
+  spread over the scalars and over the whole proof;
 * **zero-knowledge layout**, 2^16 data words in a table of 2^18: `Zk.table` of the data and the
   masks the Rust drew is the table it committed (so `Zk.dataWord` is `zk::data_index`); `Zk.point`
   is `zk::point`; `Zk.hides` is `zk::hides` on each point of `hides.txt`; and the verifier accepts
@@ -22,8 +25,8 @@ which documents the files) and checks, at the rate exponent 1:
 Then the statement (`statementWith`) of two claims, the plain one of the first size then the
 zero-knowledge one, is the Rust's (`statement.bin`).
 
-The exit code is `0` when every check passes. Not a proof: evidence that the statement's verifier is
-the crate's.
+The last line counts the cases and the verdicts that differ from the Rust's. The exit code is `0`
+when every check passes. Not a proof: evidence that the statement's verifier is the crate's.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Cli LeanPcs
@@ -62,21 +65,72 @@ def withTime {α : Type} (name : String) (x : IO α) : IO α := do
   IO.println s!"    {name}: {((← IO.monoMsNow) - start).toFloat / 1000} s"
   pure r
 
-def flipAt (bytes : List UInt8) (i : Nat) : List UInt8 :=
-  bytes.mapIdx fun j b ↦ if j = i then b ^^^ 1 else b
+/-- An edit of a case, on the bytes of a claim or of a proof: `xor <offset> <mask>`, `cut <count>`
+bytes from the end, `append <count>` zero bytes, or `insert <offset>` of a zero byte. -/
+def edit (bytes : List UInt8) : List String → Option (List UInt8)
+  | ["xor", offset, mask] => do
+    let (i, mask) := (← offset.toNat?, ← mask.toNat?)
+    guard (i < bytes.length)
+    pure (bytes.modify i (· ^^^ mask.toUInt8))
+  | ["cut", count] => do
+    let count ← count.toNat?
+    guard (count ≤ bytes.length)
+    pure (bytes.take (bytes.length - count))
+  | ["append", count] => count.toNat?.map fun count ↦ bytes ++ List.replicate count 0
+  | ["insert", offset] => offset.toNat?.map fun i ↦ bytes.take i ++ 0 :: bytes.drop i
+  | _ => none
 
-/-- Plain mode at `2^n` words. -/
-def plain (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO Unit := do
+/-- A case, a line of `cases.txt`: the Rust's verdict, the case's name and its edits, each of the
+claim or of the proof, separated by tabs. It gives the name, and whether the verifier of version 1
+has the Rust's verdict on the edited bytes; `none` for a line that is no case. -/
+def runCase (claim proof : List UInt8) (line : String) : Option (String × Bool) :=
+  match line.splitOn "\t" with
+  | verdict :: name :: edits => do
+    guard (verdict == "0" || verdict == "1")
+    let (claim, proof) ← edits.foldlM (init := (claim, proof)) fun (claim, proof) text ↦
+      match text.splitOn " " with
+      | "claim" :: text => (edit claim text).map (·, proof)
+      | "proof" :: text => (edit proof text).map (claim, ·)
+      | _ => none
+    pure (name, LeanPcs.verify claim proof == (verdict == "1"))
+  | _ => none
+
+/-- The cases the verifier runs on at once, each on a thread of its own. -/
+def jobs : Nat := 8
+
+/-- Plain mode at `2^n` words: its cases, and how many have another verdict than the Rust's. -/
+def plain (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) := do
   let claim ← readBytes (dir ++ "/claim.bin")
   let proof ← readBytes (dir ++ "/proof.bin")
   let name := s!"plain n = {n}:"
   report failures s!"{name} the claim is of n variables" (claim[1]? == some n.toUInt8)
-  report failures s!"{name} the Rust's opening is accepted" (accepts claim proof)
-  report failures s!"{name} the verifier of version 1 accepts it" (LeanPcs.verify claim proof)
-  let last := claim.length - 1
-  report failures s!"{name} a changed value is rejected" (!accepts (flipAt claim last) proof)
-  for i in [0, proof.length / 2, proof.length - 1] do
-    report failures s!"{name} proof byte {i} changed is rejected" (!accepts claim (flipAt proof i))
+  let lines := ((← IO.FS.readFile (dir ++ "/cases.txt")).splitOn "\n").filter (· != "")
+  report failures s!"{name} cases.txt starts with the opening, accepted"
+    ((lines.head?.map (·.splitOn "\t")) == some ["1", "the opening"])
+  -- consecutive cases of one name are one line of the report
+  let mut differ := 0
+  let mut group : Option (String × Nat × List String) := none
+  let mut rest := lines ++ [""]
+  while !rest.isEmpty do
+    let batch := (rest.take jobs).map fun line ↦ (line, Task.spawn fun _ ↦ runCase claim proof line)
+    rest := rest.drop jobs
+    for (line, task) in batch do
+      let result := task.get
+      if let some (current, count, different) := group then
+        if result.map (·.1) != some current then
+          report failures s!"{name} {current}: the Rust's verdict{if count == 1 then "" else s!", {count} cases"}"
+            different.isEmpty ("; ".intercalate different.reverse)
+          differ := differ + different.length
+          group := none
+      match result, group with
+      | some (current, same), some (_, count, different) =>
+        group := some (current, count + 1, if same then different else line :: different)
+      | some (current, same), none => group := some (current, 1, if same then [] else [line])
+      | none, _ =>
+        if line != "" then
+          report failures s!"{name} a line of cases.txt is a case" false line
+          differ := differ + 1
+  return (lines.length, differ)
 
 /-- The zero-knowledge layout. -/
 def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
@@ -122,10 +176,15 @@ def main (args : List String) : IO UInt32 := do
   let sizes := lines.filterMap String.toNat?
   let first :: _ := sizes | do IO.eprintln "sizes.txt names no size"; return 1
   report failures "sizes.txt holds sizes alone" (sizes.length == lines.length)
+  let mut cases := 0
+  let mut differ := 0
   for n in sizes do
-    withTime s!"plain n = {n}" (plain failures (dir ++ s!"/plain/{n}") n)
+    let (count, different) ← withTime s!"plain n = {n}" (plain failures (dir ++ s!"/plain/{n}") n)
+    cases := cases + count
+    differ := differ + different
   withTime "zero-knowledge" (zeroKnowledge failures (dir ++ "/zk"))
   withTime "statement" (statement failures dir first)
+  IO.println s!"{cases} cases against the Rust's verdicts, {differ} differ"
   return if (← failures.get) = 0 then 0 else 1
 
 end LeanPcsDiff

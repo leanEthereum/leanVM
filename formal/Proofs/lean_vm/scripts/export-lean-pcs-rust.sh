@@ -13,7 +13,12 @@
 # `plain/<n>/`, for each size, a commitment to 2^n words at the rate exponent 1 and its opening at a point:
 #
 #   claim.bin      the claim's bytes (`PcsClaim::encode`: the commitment, the point, the value);
-#   proof.bin      the opening's bytes.
+#   proof.bin      the opening's bytes;
+#   cases.txt      the opening, then changes to it, a case a line, its fields separated by tabs: the Rust's verdict
+#                  (`PcsClaim::decode` then `verify`), `1` or `0`, the case's name, and its edits, each `claim` or
+#                  `proof` then `xor <offset> <mask>`, `cut <count>` (bytes from the end), `append <count>` (zero
+#                  bytes) or `insert <offset>` (a zero byte). The first size has the most cases (the exporter's
+#                  `FLIPS`).
 #
 # `zk/`, the zero-knowledge layout, 2^16 data words in a table of 2^18, at a point `p` that hides:
 #
