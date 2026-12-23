@@ -16,7 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 The kit's hypotheses on the site's code hold of `WitnessProve.code` for `K2` (the segment
 `1018 → 1153`), on `DispKitSites`' pattern: `kitD2 : DispCode code K2` (the head to `POOL`'s test
-`1031`, the lock to the wake loop `1313`, the loop `1323`/`1330`/`1342` to `drain`'s call `1068`,
+`1031`, the lock to the wake loop `1313`, the loop `1322`/`1329`/`1341` to `drain`'s call `1068`,
 the join from `1072`, the CLOSED loop `1075`, `1086`, the release `1091`, to `1153`) and
 `kitI2 : InlCode code K2 kitRs2` (the inline path `1143`, the clear `1151`).
 -/
@@ -39,15 +39,15 @@ public section
 @[expose] def kitR2 : WakeRegs := ⟨.r13, .rbx, .rbp, .r12, [.r14, .r15]⟩
 
 sym_walk k2Head := run code jt (sCuts [1143, 1031]) 1018 K2.headS
-sym_walk k2Lock := run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1031 lockS
-sym_walk k2Setup := run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1313 (wake0S .r15)
-sym_walk k2Call := run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1068 callS
-sym_walk k2J0 := run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1072 (joinS .r15)
-sym_walk k2Close := run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1075 (joinS .r15)
-sym_walk k2Un := run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1091 (unS 48 312 .r15)
-sym_walk k2WHead := run code jt (sCuts [1323, 1068, 1330]) 1323 kitR2.wakeS
-sym_walk k2WPark := run code jt (sCuts [1323, 1068, 1330]) 1330 kitR2.parkSG
-sym_walk k2WBack := run code jt (sCuts [1323, 1068, 1330]) 1342 (init [])
+sym_walk k2Lock := run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1031 lockS
+sym_walk k2Setup := run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1313 (wake0S .r15)
+sym_walk k2Call := run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1068 callS
+sym_walk k2J0 := run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1072 (joinS .r15)
+sym_walk k2Close := run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1075 (joinS .r15)
+sym_walk k2Un := run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1091 (unS 48 312 .r15)
+sym_walk k2WHead := run code jt (sCuts [1322, 1068, 1329]) 1322 kitR2.wakeS
+sym_walk k2WPark := run code jt (sCuts [1322, 1068, 1329]) 1329 kitR2.parkSG
+sym_walk k2WBack := run code jt (sCuts [1322, 1068, 1329]) 1341 (init [])
 sym_walk k2Inl := run code jt (sCuts [1151, 1153]) 1143 inlS
 sym_walk k2Clr := run code jt (sCuts [1151, 1153]) 1151 (clrS K2 [.r13])
 
@@ -90,10 +90,10 @@ variable [Kraken.Labels]
 /-- The wake loop, through `syscall`'s GOT slot. -/
 @[expose] def kitW2 : WakeCodeG code kitR2 where
   jt := jt
-  cuts := sCuts [1323, 1068, 1330]
-  head := 1323
-  park := 1330
-  back := 1342
+  cuts := sCuts [1322, 1068, 1329]
+  head := 1322
+  park := 1329
+  back := 1341
   done := 1068
   h0 := k2WHead.S0
   h1 := k2WHead.S1
@@ -117,33 +117,33 @@ variable [Kraken.Labels]
   rs := kitRs2
   H := kitH2
   jt := jt
-  cuts := sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]
+  cuts := sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]
   pR := .r15
   lim := .rbx
   kr := []
   wake0 := 1313
-  lvL := (run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1031 lockS).getD []
+  lvL := (run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1031 lockS).getD []
   wL := k2Lock.trans (by rw [k2Lock]; rfl)
   okL := by rw [k2Lock]; heavy_decide
   R := kitR2
   Wk := .got kitW2
-  lvS := (run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1313 (wake0S .r15)).getD []
+  lvS := (run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1313 (wake0S .r15)).getD []
   wS := k2Setup.trans (by rw [k2Setup]; rfl)
   okS := by rw [k2Setup]; heavy_decide
   okKr := by decide
-  lvC := (run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1068 callS).getD []
+  lvC := (run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1068 callS).getD []
   wC := k2Call.trans (by rw [k2Call]; rfl)
   okC := by rw [k2Call]; heavy_decide
   cl := 1075
   un := 1091
   lockO := 312
-  lvJ := (run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1072 (joinS .r15)).getD []
+  lvJ := (run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1072 (joinS .r15)).getD []
   wJ := k2J0.trans (by rw [k2J0]; rfl)
   okJ := by rw [k2J0]; heavy_decide
-  lvCl := (run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1075 (joinS .r15)).getD []
+  lvCl := (run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1075 (joinS .r15)).getD []
   wCl := k2Close.trans (by rw [k2Close]; rfl)
   okCl := by rw [k2Close]; heavy_decide
-  lvU := (run code jt (sCuts [1313, 1068, 1323, 1075, 1086, 1091, 1153]) 1091
+  lvU := (run code jt (sCuts [1313, 1068, 1322, 1075, 1086, 1091, 1153]) 1091
     (unS 48 312 .r15)).getD []
   wU := k2Un.trans (by rw [k2Un]; rfl)
   okU := by rw [k2Un]; heavy_decide
