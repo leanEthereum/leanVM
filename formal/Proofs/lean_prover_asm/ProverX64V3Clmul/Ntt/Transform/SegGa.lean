@@ -114,14 +114,16 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hin : ∀ g d, fact 602 g d → KitIn gaK k Out Bf Val PreD PreI g (g 8) rt X Hd d)
+    (hin : ∀ g st, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
+      KitIn gaK k Out Bf Val PreD PreI g (g 8) rt X Hd st.data)
     (htag : ∀ g d, fact 602 g d → GaTag g)
-    (hout : ∀ g d, (∃ d0, fact 602 g d0) → KitDone gaK k Out Bf Val PreD g (g 8) rt X Hd d →
+    (hout : ∀ g st d, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
+      KitDone gaK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
       fact 457 g d)
     (hheap : ∀ g a, heap 602 g a → heap 457 g a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c602 c457 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st.data hA.p
+  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st hA
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hr12 : st.data.regs.get64 .r12 = g 83 := hA.m.regs .r12 _ rfl
   have hr13 : st.data.regs.get64 .r13 = 0#64 := hA.m.regs .r13 _ rfl
@@ -165,7 +167,7 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
       subst hpc
       refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ by
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h ⊢; tauto) (by decide) (fun p hp ↦ ?_)
-        (hheap g) (hout g d' ⟨st.data, hA.p⟩ ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hHd, hd⟩)⟩
+        (hheap g) (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
       rw [List.mem_singleton.mp hp]
       refine (hd.regs (.r9, .addW .r12 112) (List.mem_singleton_self _)).trans ?_
       show reg st.data .r12 + BitVec.ofNat 64 (wordOf st.data.dmem (c.base + BitVec.ofNat 64 (104 + 8)) 8) =

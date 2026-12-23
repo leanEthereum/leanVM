@@ -32,13 +32,15 @@ theorem dp_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hin : ∀ g d, fact 1022 g d → KitIn dpK k Out Bf Val PreD PreI g (g 8) rt X Hd d)
-    (hout : ∀ g d, (∃ d0, fact 1022 g d0) → KitDone dpK k Out Bf Val PreD g (g 8) rt X Hd d →
+    (hin : ∀ g st, At2 k m0 fsz Out (heap 1022) c1022 (fact 1022) g st →
+      KitIn dpK k Out Bf Val PreD PreI g (g 8) rt X Hd st.data)
+    (hout : ∀ g st d, At2 k m0 fsz Out (heap 1022) c1022 (fact 1022) g st →
+      KitDone dpK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
       fact 1158 g d)
     (hheap : ∀ g a, heap 1022 g a → heap 1158 g a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c1022 c1158 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st.data hA.p
+  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st hA
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hrbp : st.data.regs.get64 .rbp = g 40 := hA.m.regs .rbp _ rfl
   have hr13 : st.data.regs.get64 .r13 = g 41 := hA.m.regs .r13 _ rfl
@@ -52,7 +54,7 @@ theorem dp_seg {k : Nat} {rt : Runtime} {X : DispPool}
   · have hpc : pc' = Host.addrOf (k + dpK.done) := hd.pc
     subst hpc
     refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ h) (by decide) (fun p hp ↦ ?_) (hheap g)
-      (hout g d' ⟨st.data, hA.p⟩ ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hHd, hd⟩)⟩
+      (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · exact (hd.regs (.rbp, .kept .rbp) (List.mem_cons_self ..)).trans hrbp
     · rw [List.mem_singleton.mp hp]
