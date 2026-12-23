@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.S4Bufs
 public import ProverAsm.Layout.X64.Build.S2Post
+public import ProverAsm.Model.Witness.Columns.WinsH
 
 /-!
 # S4's buffers linked to `build`'s model, and `g_powers`' buffer
@@ -12,7 +13,9 @@ What the segments before S4 (S1 to D3) give at S4's start `c4` besides `PD4`:
   `WinsS3`), the windows redirected to the `KECCAK` words' buffers (`virtualWindows`) and to `q_keccak`'s spare slots
   (`spareWindows`), the committed states placed (`place`, `write_committed`), the tables' columns `a.fill`;
 - `GPowAt a g d`: `g_powers`' buffer (ghost 22, its length ghost 26) holds `gPowers a.run.span`;
-- `HdrAt a M g d`: the buffers' headers `S2Bufs` states; `X4` is both;
+- `HdrAt a M g d`: the buffers' headers `S2Bufs` states;
+- `WinsH a M`: each table's windows empty or of its height `2^{taus[t]}` (`TableFillPre`'s), from `Link4` and
+  `BuildPre`'s `TableVars` (`winsH_of_link4`); `X4` is these three and the log-sizes;
 - `TabKeep m0 d`: `TABLES` as at the start when it was built then.
 -/
 
@@ -56,11 +59,26 @@ def TabKeep (m0 d : MachineData) : Prop :=
 
 end
 
+/-- **Each table's windows are empty or of its height** `2^{taus[t]}`, what `TableFillPre` asks of a fill's windows. -/
+def WinsH (a : BuildArgs) (M : Model4) : Prop :=
+  ∀ t < 6, ∀ i < LeanVM.Protocol.Verifier.tableWidths.getD t 0,
+    (ProverAsm.Model.Witness.Columns.tableWin M.wins t i).len = 0 ∨
+      (ProverAsm.Model.Witness.Columns.tableWin M.wins t i).len = 2 ^ a.layout.taus.toList.getD t 0
+
+/-- **`build`'s windows are empty or of their tables' heights** when each placed column of a table is over its
+height (`TableVars`, `BuildPre`'s). -/
+theorem winsH_of_link4 {a : BuildArgs} {M : Model4} (hT : TableVars a.layout) (hL : Link4 a M) : WinsH a M := by
+  obtain ⟨-, qLen, b, wins, -, hs, -, hw, -⟩ := hL
+  intro t ht i hi
+  rw [hw]
+  exact ProverAsm.Model.Witness.Columns.splitStack_hwins (pl := a.layout.placements) hT hs rfl t ht i hi
+
 /-- **What S4's start holds besides `PD4`**: `g_powers`' buffer (`GPowAt`), the buffers' headers (`HdrAt`), the
-memory's log-size (ghost 69, `2144(%rsp)`) and the `KECCAK` reduction's steps' log (ghost 214, `296(%rsp)`). -/
+memory's log-size (ghost 69, `2144(%rsp)`), the `KECCAK` reduction's steps' log (ghost 214, `296(%rsp)`) and the
+tables' windows empty or of their heights (`WinsH`). -/
 def X4 (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GPowAt a g d ∧ HdrAt a M g d ∧ (g 69).toNat = a.mem.len.log2 ∧
-    (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows
+    (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows ∧ WinsH a M
 
 end
 
