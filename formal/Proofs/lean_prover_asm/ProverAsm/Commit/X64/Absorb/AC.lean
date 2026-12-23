@@ -55,7 +55,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- The flags in the `OnceLock` are a byte at least: `N >> b`, the entry's or fresh ones. -/
-theorem flags_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
+theorem flags_pos (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
     (hbl : Block st first g) (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) {fl : BitVec 64 × Nat}
     (hnone : fp = none → fl.2 = (g 24).toNat) (hsome : ∀ f, fp = some f → fl = f) : 0 < fl.2 := by
   obtain ⟨-, ⟨K, hK, -⟩, -⟩ := apre_b h
@@ -70,7 +70,7 @@ theorem flags_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
 /-- **At `cC` after `complete`** returned the builder of `absorbSt` and wrote only on its stack and in the bytes
 `absorbSt` may write: the flags `fl` at the call, the nodes and the counters `Y` as at the entry but those
 bytes. -/
-theorem pc_of_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem pc_of_complete (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {d1 d2 : MachineData}
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hd : done (first >>> (g 25).toNat) = false)
     (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) (hdf : d2.df = false) (hsh : Shape st xs g)
@@ -112,7 +112,8 @@ theorem pc_of_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first 
 
 /-- **The uncut tree's `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, to `cC`, or a
 stop. -/
-theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cC_uncut (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done)
     (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hspec : CompleteSpec Sc lanes) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
@@ -137,7 +138,7 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   generalize hn : (g 20).toNat = n at hpow hal hfn hkx
   have hlen : (rowsOf st.leaves.rowBytes xs).length = n := (rows_length hsh).trans hn
   obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
-  have hS0' := stage_of_flags (apre_flags h) hK hK62 hcK (by rw [hcut]; exact Nat.zero_le _)
+  have hS0' := stage_of_flags hF hK hK62 hcK (by rw [hcut]; exact Nat.zero_le _)
     (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
   rw [hcut, Nat.sub_zero] at hS0'
   obtain ⟨hgrow, hok⟩ := uncut_complete hK (hlanes ▸ hl0) (hlanes ▸ hl) hcK hS0' hd hgK (hlen.trans hpow)

@@ -102,7 +102,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **The chunks' loop**: from chunk `0`'s head, every chunk's leaves, climb and tops, then the cut tree's
 `complete`, to `cC`, or a stop. -/
-theorem absorb_loop (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done)
     (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sl Sh Sm Sc : Nat}
     (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh)
     (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S)
@@ -160,7 +161,7 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
   | j + 4, hA =>
     have hP := afact_M.1 hA.p
     have e46 := hP.2.1.1
-    exact Eventually.mono (cM_next hp h hS hl0 hl hSc hcomp (kc := (g 46).toNat - 1) (g := g) { hA with p := hP })
+    exact Eventually.mono (cM_next hp h hF hS hl0 hl hSc hcomp (kc := (g 46).toNat - 1) (g := g) { hA with p := hP })
       fun s' h' => by
         rcases h' with h' | ⟨g', h'⟩ | ⟨g', h'⟩
         · exact .inl (.inl h')
@@ -178,7 +179,9 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
     (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh) (hSh : hashManyStack Sh + fsz ≤ S)
     (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec Sc lanes) (hSc : Sc + fsz ≤ S) :
     AbsorbSpec rt S lanes := by
-  intro σ0 st np up ups fp done first xs m0 h
+  intro σ0 st np up ups fp done first xs m0 h0
+  have hF := h0.2.2.2.2.2.1
+  have h := AbsorbPre.weak h0
   have hS : fsz ≤ S := by omega
   have hlab : Kraken.label! absorbLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
@@ -186,7 +189,7 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s →
       Eventually (step1 Host.exe) (fun s' => (s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
         AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 s'.data) ∨ AtStop s') s :=
-    fun _ _ hA => (absorb_exit hp h hS hl0 hl hA).mono fun _ h => .inl h
+    fun _ _ hA => (absorb_exit hp h hF hS hl0 hl hA).mono fun _ h => .inl h
   -- from the block's claim to `cC`
   have h13 : ∀ g s, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s →
@@ -202,12 +205,12 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
     refine (cS_step hp h hS hSl hleaf hA).bind fun s hs => ?_
     rcases hs with hs | ⟨g, hA | hA⟩
     · exact .done _ (.inr hs)
-    · refine (cC_uncut hp h hS hl0 hl hSc hcomp hA).bind fun s hs => ?_
+    · refine (cC_uncut hp h hF hS hl0 hl hSc hcomp hA).bind fun s hs => ?_
       rcases hs with hs | ⟨g, hA⟩
       · exact .done _ (.inr hs)
       · exact hexit g s hA
     · refine (c28_step hp h hS hA).bind fun s ⟨g, hA⟩ => ?_
-      refine (absorb_loop hp h hS hl0 hl hleaf hSl hhm hSh hmc hSm hcomp hSc hA).bind fun s hs => ?_
+      refine (absorb_loop hp h hF hS hl0 hl hleaf hSl hhm hSh hmc hSm hcomp hSc hA).bind fun s hs => ?_
       rcases hs with hs | ⟨g, hA⟩
       · exact .done _ (.inr hs)
       · exact hexit g s hA

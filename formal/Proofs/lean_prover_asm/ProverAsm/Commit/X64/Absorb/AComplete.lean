@@ -131,7 +131,7 @@ theorem mem_aRs_none {r : BitVec 64 × Nat} (hr : r ∈ builderRegions (reg m0 .
 
 /-- **A byte of the nodes or the counters was data memory at the entry**: the nodes' buffer is mapped, and
 the counters are `usize`s. -/
-theorem xn_mapped (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
+theorem xn_mapped (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
     (ha : Xn m0 st np up ups a) : (m0.dmem.get? a).isSome := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hmapN, -, -, -, -, hcs, -⟩ := apre_b h
   obtain ⟨r, hr, hin⟩ := ha
@@ -156,7 +156,7 @@ theorem xn_mapped (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj] using this
 
 /-- Each region of the nodes and the counters is a byte at least. -/
-theorem xn_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
+theorem xn_pos (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ (builderRegions (reg m0 .rdi) np up ups none st).tail) : 0 < r.2 := by
   obtain ⟨-, ⟨K, hK, -⟩, hcut, -, -, -, -, -, -, -, -, -, -, -, -, hlen, -⟩ := apre_b h
   rw [hK, Nat.log2_two_pow] at hcut hlen
@@ -196,7 +196,7 @@ theorem flags_apart {σ : RtState} {d : MachineData} {fl : BitVec 64 × Nat}
   · rw [hsome f hfp]; exact hreg f hfp
 
 /-- **A byte of a node's slot is one of the nodes'**, for a model with the entry's leaves' count and cut. -/
-theorem slot_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+theorem slot_xn (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
     (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {j i t : Nat} (hcj : st1.cut ≤ j)
     (hjl : j ≤ Nat.log2 st1.numLeaves) (hi : i < st1.width j) (ht : t < 32) :
     Xn m0 st np up ups (off np (32 * (flatStart st1.numLeaves j - flatStart st1.numLeaves st1.cut + i)) +
@@ -214,7 +214,7 @@ theorem slot_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
 
 /-- **The bytes `absorb` and `complete` may write are the nodes' and the counters'**, for a model with the
 entry's leaves' count and cut. -/
-theorem builderWrites_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+theorem builderWrites_xn (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
     (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {a : BitVec 64}
     (hw : BuilderWrites (reg m0 .rdi) np up ups st1 a) : Xn m0 st np up ups a := by
   rcases hw with ⟨j, i, hcj, hjl, hi, -, hin⟩ | ⟨r, hr, hin⟩
@@ -238,7 +238,7 @@ theorem builderWrites_mono {p : BitVec 64} {s s' : Builder} (hg : Builder.Grows 
 
 /-- **The builder across a change of memory on the stack only**, its model the entry's but its nodes and
 counters, the flags `fl` in its `OnceLock`. -/
-theorem builderAt_of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+theorem builderAt_of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
     (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {d d' : DataMem} {fl : BitVec 64 × Nat}
     (hB : BuilderAt d (reg m0 .rdi) lanes st1 np up ups (some fl))
     (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fl)) (hs : SameOutside d d' (scratchRet m0 S))
@@ -277,7 +277,7 @@ theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide
 /-- **`complete`'s entry state** at a call of `absorb`: the builder of `st1` (the entry's model but its nodes
 and counters) with the flags `fl` (the entry's, or fresh ones), `n` nodes of `level` from `f` that
 `complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
-theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →

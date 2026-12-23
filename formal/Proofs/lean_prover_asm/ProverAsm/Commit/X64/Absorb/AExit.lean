@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **A byte the run may have changed**, by the frame of a cut from the claim on: the runtime's, the stack's,
 the builder's `OnceLock`, one of the builder's buffers, or not data memory at the entry. -/
-theorem exit_cases (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+theorem exit_cases (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s) (hrs : c.rs = rs3) (hd : c.dirty = dirtyO)
     (hb1 : (c.envAt k g s.data).regions[1]? = some (reg m0 .rdi, 328)) {q : BitVec 64}
@@ -74,7 +74,8 @@ theorem exit_cases (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
   · exact .inr (.inr (.inr (.inr hq)))
 
 /-- **The return**: from `cC`, the epilogue returns in `absorb`'s contract. -/
-theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done)
     (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
@@ -104,10 +105,10 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
   -- the model's `Stage` with the block done
   have hsafe : Builder.Grows st (absorbSt st first xs) ∧ Builder.Stage st.numLeaves st.lanes 64 st.cut
       (2 ^ (c - st.cut)) (fun x => done x || x == first >>> c) (absorbSt st first xs) := by
-    have hS := stage_of_flags (apre_flags h) hK hK62 hcK hcutc (hlanes ▸ hl0) (hlanes ▸ hl)
+    have hS := stage_of_flags hF hK hK62 hcK hcutc (hlanes ▸ hl0) (hlanes ▸ hl)
       fun f hf => by rw [h24f f hf, h24]
     have := Builder.absorb_safe (π := keccakF1600) hK (hlanes ▸ hl0) (hlanes ▸ hl) rfl rfl rfl hcutc
-      (apre_flags h).1 hcK hlen hS hd hgK
+      hF.1 hcK hlen hS hd hgK
     rwa [← hfirst] at this
   obtain ⟨hgrow, hS'⟩ := hsafe
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
@@ -122,7 +123,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
       fun l hl i hi hs => hrt.2.2.2.2.2 l hl i hi hs
   refine ⟨hpc', hrsp', σ, (f, nf), ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
     fun q ho => ?_, hkl,
-    (df_leaf hm).trans hdf, ?_, ⟨by rw [hf3]; exact (apre_flags h).1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_,
+    (df_leaf hm).trans hdf, ?_, ⟨by rw [hf3]; exact hF.1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_,
       fun i hi => ?_, ?_⟩, fun q hq => ?_, fun h0 => ?_, hsome,
     show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow⟩
   · -- `RtPost`'s frame
@@ -153,7 +154,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     rw [hso _ hns, hv, hblk]
   · -- no flag past the count
     have hdn : done i = false := by
-      obtain ⟨-, hF⟩ := apre_flags h
+      obtain ⟨-, hF⟩ := hF
       rcases hfp : fp with _ | ⟨f0, n0⟩
       · rw [hfp] at hF; exact hF.1 i
       · rw [hfp] at hF
@@ -188,7 +189,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
             rw [BitVec.add_comm, BitVec.sub_add_cancel]
           have hi : (q - f).toNat < nf := hin
           obtain ⟨-, -, hns, hv⟩ := hfl0 _ hi
-          obtain ⟨-, hF⟩ := apre_flags h
+          obtain ⟨-, hF⟩ := hF
           rw [hfp] at hF
           obtain ⟨-, -, -, hvals, -⟩ := hF
           rw [he, hso _ hns, hv, hvals _ hi]

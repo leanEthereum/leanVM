@@ -151,7 +151,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
 its nodes' buffer `np` and level `j`'s counters `ups[j]`) represents at the return the model's `absorb` of
 the rows and, with `n` the flags' count `N / rows`, the flags of the blocks `done` and the block's. -/
 theorem merkleRep_absorb {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem} {n : Nat}
-    (hpre : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+    (hpre : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hpost : AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 m')
     (hrep : RepMem np uptr N cut d0 m0.dmem st) (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
     (hn : st.numLeaves / (rowsOf st.leaves.rowBytes xs).length = n) :
