@@ -313,7 +313,7 @@ end
 
 /-! ## The return -/
 
-section
+@[expose] public section
 variable [Kraken.Labels] {c : Call}
 
 omit [Kraken.Labels] in

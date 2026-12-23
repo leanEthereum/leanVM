@@ -558,6 +558,21 @@ theorem commit_inline (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     InlineDispatchPre S σ0 T pool wp sc transformVtables m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- **A frame slot holds no byte of the dispatcher's `IN_TASK`**: the frame is apart from `CommitPre`'s
+regions. -/
+theorem slot_not_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n : Nat}
+    (hm : (o, n) ∈ frameOffs) (h3 : o + n ≤ 2888) (hn : 0 < n) {p : BitVec 64} (hp : InRange (frameAt m0 o) n p)
+    (hi : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 p) : False := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
+  exact hap p (slot_loc h hm (Nat.le_refl _) (Nat.le_refl _) h3 hn hp)
+    ⟨(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1), inK_mem (r := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) (m0 := m0)
+      (msg := msg) (by simp [inK]), hi⟩
+
+/-- **The dispatcher's `IN_TASK` byte is protected**: one of `CommitPre`'s regions, mapped at the start. -/
+theorem prot_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {p : BitVec 64}
+    (hp : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 p) : Prot σ0 T sc m0 p :=
+  prot_rs h (r := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) (inK_mem (by simp [inK])) (commit_inline h).2.2.2.2.1 hp
+
 /-- `CommitPre`'s last clause: the stack off the live blocks. -/
 theorem commit_stackOffLive (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     StackOffLive σ0 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) :=

@@ -71,9 +71,11 @@ theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j :
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
     SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
   (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
-      hold, -, hnh, hfr⟩, hsv, hdf⟩ ↦
+      hold, _, hnh, hfr⟩, hsv, hdf⟩ ↦
     ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl
-      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh, hold⟩, hfr⟩, hsv, hdf⟩
+      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh,
+      fun b hb ↦ (hold b hb).imp_right fun h ↦ h.elim id fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _)⟩, hfr⟩,
+      hsv, hdf⟩
 
 /-- **What a claim keeps from call to call**, the runtime from `σ0` at its start `m0` (`S` bytes of
 stack, the workers' scratches holding `lines`), now at `σ` with memory `m`, the calls' effects `E`,

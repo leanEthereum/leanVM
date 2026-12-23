@@ -441,7 +441,7 @@ theorem merklePre_congr {wt : Nat} {blk : Nat → List K} {f : Nat} {xs : List K
 
 /-- **`MerkleSame` survives one write of both sides** off the builder's header and the flags' blocks: the header
 words, so the flags' address, count and `Once`, are kept, and with them the flags' blocks' bytes. -/
-theorem MerkleSame.write {R : BitVec 64 → Prop} {d e d' e' : DataMem} (h : MerkleSame p Arena Free d e)
+theorem _root_.ProverAsm.Runtime.MerkleSame.writeOff {R : BitVec 64 → Prop} {d e d' e' : DataMem} (h : MerkleSame p Arena Free d e)
     (hd : SameOutside d d' R) (he : SameOutside e e' R) (hag : ∀ q, R q → d'.get? q = e'.get? q)
     (hhdr : ∀ i < mbBytes, ¬ R (p + BitVec.ofNat 64 i)) (hfd : ∀ q, FlagsBlk p d q → ¬ R q)
     (hfe : ∀ q, FlagsBlk p e q → ¬ R q) : MerkleSame p Arena Free d' e' := by
@@ -523,7 +523,7 @@ theorem merkle_composes (hL : Layout p base uptr N cut Arena Free)
     fitsSame := fun _ _ h k f n hf ↦ (h.fits_iff k f n).mp hf
     pre := fun d d' h f xs hp ↦ merklePre_congr (fun q hq ↦ h q (hq.imp id heapAt_merkleHeap.mpr)) hp
     preSame := fun _ _ h f xs hp ↦ merklePre_same hL hF h hp
-    sameWrite := fun R d e d' e' h hd he hag hR ↦ h.write hd he hag
+    sameWrite := fun R d e d' e' h hd he hag hR ↦ h.writeOff hd he hag
       (fun i hi hr ↦ (hR _ hr).1 (merkleJ_hdr ⟨i, hi, rfl⟩))
       (fun q hq hr ↦ (hR q hr).2.1 (heapAt_merkleHeap.mpr hq))
       (fun q hq hr ↦ (hR q hr).2.2 (heapAt_merkleHeap.mpr hq))
