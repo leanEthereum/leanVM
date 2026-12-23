@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Shim.Contracts
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Model.End.Repr
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
@@ -95,6 +95,24 @@ def TablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
     GPowInitVtableAt m.dmem ∧
     OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8
 
+/-- `Program::new`'s jump tables: `.LJTI188_0` on the `Op`'s tag (`encode`'s arms) and `.LJTI188_1`
+on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`. -/
+def jumpTables : List (Label × List Label) :=
+  [(".LJTI188_0", [".LBB188_19", ".LBB188_27", ".LBB188_34", ".LBB188_39", ".LBB188_46", ".LBB188_53"]),
+   (".LJTI188_1", [".LBB188_102", ".LBB188_102", ".LBB188_104", ".LBB188_126", ".LBB188_102",
+     ".LBB188_121"])]
+
+/-- **The jump tables** in `d`, as the linker writes them: each table's `4 j` bytes data memory, not
+wrapping around, its `j`th `i32` the offset of target `j`'s address from the table; none of their
+bytes the runtime's, on the call's stack or in the regions `rs`. -/
+def JumpTablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ t ∈ jumpTables, let a := (Kraken.label! t.1).toBitVec
+    OffStack m S a (4 * t.2.length) ∧ Mapped m.dmem a (4 * t.2.length) ∧
+    RegionsApart [(a, 4 * t.2.length)] rs ∧ (∀ i < 4 * t.2.length, ¬ σ.own (a + BitVec.ofNat 64 i)) ∧
+    ∀ j (h : j < t.2.length), ∃ v : BitVec 32,
+      BytesAt m.dmem (a + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
+      a + v.signExtend 64 = (Kraken.label! t.2[j]).toBitVec
+
 /-- The blocks live at `σ'` but not at `σ` are among `bl` or `TABLES`' buffers. -/
 def NewLiveIn (σ σ' : RtState) (d' : DataMem) (bl : List HeapBlock) : Prop :=
   ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ bl ∨ b ∈ gPowBlocks d'
@@ -106,7 +124,8 @@ direction flag clear, RSP `8` modulo `16`, the stack off the live blocks (`TABLE
 them); RSI's 128 bytes `cbs` holding the instructions `prog` and the hint map `hints`
 (`CompiledAt`, read through the restriction to its blocks `cbl`, `compiledBlocks`), `cbl` live and
 pairwise distinct; the slot, the compiled program and `cbl` data memory, apart from the runtime's
-memory, the call's stack, the GOT slots and each other; `TABLES` and the callees' constants. -/
+memory, the call's stack, the GOT slots and each other; `TABLES`, the callees' constants and the
+jump tables. -/
 def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
@@ -116,7 +135,7 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧
     CallerObjs σ m S objs ∧ TranscriptTier.Disjoint objs ∧ GotApart res 216 ∧ GotApart cp 128 ∧
-    TablesOk σ m S objs ∧ ConstsOk σ m S (tablesRegion :: objs)
+    TablesOk σ m S objs ∧ ConstsOk σ m S (tablesRegion :: objs) ∧ JumpTablesOk σ m S (tablesRegion :: objs)
 
 /-- `Program::new`'s return: the runtime at some `σ'`, the direction flag clear, `TABLES` built or
 not (`GPowTablesAt`); by `programNewE prog`:
