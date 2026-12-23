@@ -342,7 +342,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
     exact ⟨h.blkB.live, h.blkB.mapped ht, h.blkB.nowrap⟩
   refine (Spec.apply (hfree σ (8 * dim)) hpc ⟨hpre, hdf⟩).mono fun st' ⟨hpc', hrsp', ⟨σf, hpost⟩, hdf'⟩ => ?_
   simp only [hdi'] at hpost
-  obtain ⟨-, hrp, hlf⟩ := hpost.resolve_left fun h' => h.blkB.ne h'.1
+  obtain ⟨-, hrp, hlf⟩ := hpost.1.resolve_left fun h' => h.blkB.ne h'.1
   obtain ⟨⟨hsv, hk⟩, hinv, hlive, hsame, hown, hgot⟩ := hrp
   have fk : ∀ q, ¬ σ.own q → ¬ scratch m0 S q → ¬ InRange B (8 * dim) q → (s.data.dmem.get? q).isSome →
       st'.data.dmem.get? q = s.data.dmem.get? q := fun q h1 h2 h3 h4 => hsame q fun hq => by

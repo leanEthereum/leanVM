@@ -156,7 +156,8 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
       (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
         m'.df = false) :=
-  Spec.plt hplt (by decide) (htls σ) fun _ h ↦ h.1
+  Spec.plt hplt (by decide) (fun m hm ↦ (htls σ m hm).mono fun _ ⟨a, b, ⟨σ', p, l, r, -⟩, d⟩ ↦
+    ⟨a, b, ⟨σ', p, l, r⟩, d⟩) fun _ h ↦ h.1
 
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
