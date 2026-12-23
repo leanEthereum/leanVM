@@ -316,6 +316,27 @@ theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool
   rw [show addrOf oneConst = (Kraken.label! ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51").toBitVec from rfl,
     hT1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega), one_bytes i hi]
 
+/-- **An argument's region is an area**: a region of the caller's `rs` before `IN_TASK`'s byte, the
+`tls_index` and the regions `R` that hold the vtable's slot and the constant, its first `n` bytes
+mapped. -/
+theorem area_of_arg {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {A Tl R ro : List (BitVec 64 × Nat)} {m0 : MachineData} {w0 : Nat}
+    (h : DispParts rt S0 σ T pool wp cell sc (A ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++ Tl ++ R) ro m0)
+    (htl : (addrOf inTaskTlsIndex, 16) ∈ Tl) (hvt : (addrOf vtLabel, vtableCall + 8) ∈ R)
+    (hc : (addrOf fillConst, 32) ∈ R) {r : BitVec 64 × Nat} (hr : r ∈ A) (hpos : 0 < r.2) {n : Nat}
+    (hn : n ≤ r.2) (hm : Mapped m0.dmem r.1 n) :
+    Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 r.1 n := by
+  have hp := List.pairwise_append.mp h.regions.2
+  have hp1 := List.pairwise_append.mp hp.1
+  have hp2 := List.pairwise_append.mp hp1.1
+  have hrA : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] := List.mem_append_left _ hr
+  have hrB : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++ Tl := List.mem_append_left _ hrA
+  exact h.area (List.mem_append_left _ hrB)
+    (ne_of_apart (hp2.2.2 r hr _ (List.mem_singleton_self _)) hpos)
+    (ne_of_apart (hp1.2.2 r hrA _ htl) hpos)
+    (ne_of_apart (hp.2.2 r hrB _ hvt) hpos)
+    (ne_of_apart (hp.2.2 r hrB _ hc) hpos) hn hm
+
 end
 
 #guard_axioms ProverX64V3Clmul.Mle.PackedEq.pre_of_call
