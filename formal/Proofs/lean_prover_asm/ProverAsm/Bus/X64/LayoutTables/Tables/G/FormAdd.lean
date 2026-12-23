@@ -27,38 +27,59 @@ theorem List.split_two {α : Type _} {l : List α} {n : Nat} (h : l.length = n +
   obtain ⟨x, y, he⟩ := List.length_eq_two.mp h2
   exact ⟨l.take n, x, y, by rw [← he, List.take_append_drop], by simp [h]⟩
 
+/-- `entryAdd` adds at most one entry. -/
+theorem entryAdd_length_le : ∀ (ts : List (List Nat × E)) (m : List Nat) (v : E),
+    (entryAdd ts m v).length ≤ ts.length + 1
+  | [], _, _ => by simp [entryAdd]
+  | (m', c) :: rest, m, v => by
+    have ih := entryAdd_length_le rest m v
+    simp only [entryAdd]
+    split <;> simp only [List.length_cons] <;> omega
+
+/-- A sum has at most the two forms' terms. -/
+theorem FormRs.add_length_le : ∀ f g : FormRs, (f.add g).terms.length ≤ f.terms.length + g.terms.length
+  | ⟨fs⟩, ⟨gs⟩ => by
+    show (gs.foldl (fun acc t ↦ entryAdd acc t.1 (1 * t.2)) fs).length ≤ fs.length + gs.length
+    induction gs generalizing fs with
+    | nil => simp
+    | cons t rest ih =>
+      have h1 := ih (entryAdd fs t.1 (1 * t.2))
+      have h2 := entryAdd_length_le fs t.1 (1 * t.2)
+      simp only [List.foldl_cons, List.length_cons]
+      omega
+
 /-- **G's last two forms split off its records**: the records before, the two forms, and the blocks. -/
 theorem GAt.pop2 {rk : GRecs} {a b : Nat × FormRs} {d : DataMem} {fr : BitVec 64} {s : GShape}
     (h : GAt { rk with fs := rk.fs ++ [a, b] } d fr s) :
     ∃ s0 t0 t1, GAt rk d fr s0 ∧ FormAt d (off fr a.1) a.2 t0 ∧ FormAt d (off fr b.1) b.2 t1 ∧
       s.forms = s0.forms ++ [t0, t1] ∧ s0.forms.length = rk.fs.length ∧
-      GShape.blocks { rk with fs := rk.fs ++ [a, b] } s = GShape.blocks rk s0 ++ (formBlocks t0 ++ formBlocks t1) := by
+      GShape.blocks { rk with fs := rk.fs ++ [a, b] } s = GShape.blocks rk s0 ++ (formBlocks t0 ++ formBlocks t1) ∧
+      (a.1 ∈ rk.hz → HeightsAt d (off fr a.1) 1 0) := by
   obtain ⟨t, cols, names, fl, forms, vecs⟩ := s
   obtain ⟨ht, hc, hfl, hl, hfs⟩ := h
   simp only [List.length_append, List.length_cons, List.length_nil] at hl hfs
   obtain ⟨l0, t0, t1, rfl, hl0⟩ := List.split_two hl
   have hn : rk.fs.length < (l0 ++ [t0, t1]).length := by simp [hl0]
-  refine ⟨⟨t, cols, names, fl, l0, vecs⟩, t0, t1, ⟨ht, hc, hfl, hl0, fun i hi hi' => ?_⟩, ?_, ?_, rfl, hl0,
-    by simp [GShape.blocks, List.flatMap_append, List.append_assoc]⟩
+  have ha := hfs rk.fs.length (by simp) (by simp; omega)
+  simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
+    List.getElem_append_right (show l0.length ≤ rk.fs.length by omega), hl0] at ha
+  refine ⟨⟨t, cols, names, fl, l0, vecs⟩, t0, t1, ⟨ht, hc, hfl, hl0, fun i hi hi' => ?_⟩, ha.1, ?_, rfl, hl0,
+    by simp [GShape.blocks, List.flatMap_append, List.append_assoc], ha.2⟩
   · have := hfs i (by simp; omega) (by simp; omega)
     simp only [List.getElem_append_left hi, List.getElem_append_left hi'] at this
-    exact this
-  · have := hfs rk.fs.length (by simp) (by simp; omega)
-    simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
-      List.getElem_append_right (show l0.length ≤ rk.fs.length by omega), hl0] at this
     exact this
   · have := hfs (rk.fs.length + 1) (by simp) (by simp; omega)
     simp only [List.getElem_append_right (show rk.fs.length ≤ rk.fs.length + 1 by omega),
       List.getElem_append_right (show l0.length ≤ rk.fs.length + 1 by omega), hl0, Nat.add_sub_cancel_left,
       List.getElem_cons_succ, List.getElem_cons_zero] at this
-    exact this
+    exact this.1
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`<Form as Add>::add` of G's last two records** `f` (sorted, at the frame's `os`) and `f2` (at `ox`), from a cut
 `A` of G to `B`, which keeps `A`'s first `p` regions, the blocks the code is filling `padF g`: their sum a record at
-the frame's `od`. -/
+the frame's `od`, of height `0` if `od` is one of `hz` (then so is `os`, and the sum has at most eleven terms). -/
 theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
@@ -81,7 +102,8 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 od))
     (hrsi : Sy.reg .rsi = some (.ptr 0 os)) (hrdx : Sy.reg .rdx = some (.ptr 0 ox))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
-    (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072) :
+    (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
+    (hzd : od ∈ rk.hz → os ∈ rk.hz ∧ (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide)) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(od, f.add f2)] } (padF g')) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
@@ -110,7 +132,7 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- `add`'s precondition
-    obtain ⟨s0, t0, t1, -, hf0, hf1, hst, hl0, hbs⟩ := hat.pop2
+    obtain ⟨s0, t0, t1, -, hf0, hf1, hst, hl0, hbs, -⟩ := hat.pop2
     obtain ⟨e0, e1⟩ := hget hst hl0
     have hsub : ∀ x ∈ formBlocks t0 ++ formBlocks t1, x ∈ padF g ++ (g 22, 624) ::
         GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s := fun x hx => by
@@ -127,13 +149,13 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩)
       ((live_pairwise hrt hperm).sublist hsl)
   · -- the call takes the two forms' blocks and leaves the other records
-    obtain ⟨s0, t0, t1, hat0, -, -, hst, hl0, hbs⟩ := hat.pop2
+    obtain ⟨s0, t0, t1, hat0, -, -, hst, hl0, hbs, hz0⟩ := hat.pop2
     obtain ⟨e0, e1⟩ := hget hst hl0
     refine ⟨s0, formBlocks t0 ++ formBlocks t1, [], hat0, by rw [hbs]; exact List.perm_append_comm,
       hbl s0 hat0, fun σ d2 hq => ?_⟩
     · beta_reduce at hq
       rw [e0, e1] at hq
-      obtain ⟨σ', n', hpost, hform, hswap, hhand, -, -, hno, hdf2⟩ := hq
+      obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, hno, hdf2⟩ := hq
       refine ⟨σ', formBlocks n', _, hpost, fun a h => ?_, fun a h hg => ?_,
         ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩,
         fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩
@@ -148,7 +170,10 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
         · exact hno a ⟨(reg st1.data .rsi, 24), List.mem_cons_of_mem _ List.mem_cons_self, h⟩
         · exact hno a ⟨(reg st1.data .rdx, 24), List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), h⟩
         · exact absurd h hg
-      · obtain ⟨h1, h2⟩ := hat2.push (o := od) (by rw [off, ← hrdi1]; exact hform)
+      · obtain ⟨h1, h2⟩ := hat2.push (o := od) (by rw [off, ← hrdi1]; exact hform) fun hd => by
+          obtain ⟨hs, hl⟩ := hzd hd
+          have := hht (by rw [hrsi1]; exact hz0 hs) hl
+          rwa [hrdi1] at this
         exact ⟨_, h1, h2 ▸ List.perm_append_comm⟩
 
 end

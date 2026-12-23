@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Ops
 
 From `gB17`, the leaf builds the second constant in the operands' buffer, copies the four forms from the frame into
 it and writes the vector's header at the frame's 1144: the operands a record (`gB17_step`), their forms of height
-`0` (`PV`). Then `Flushes::bytecode(pc, cnt_bc, OP_JUMP, operands)` pushes its row to JUMP's `Flushes` and frees the
+`0`. Then `Flushes::bytecode(pc, cnt_bc, OP_JUMP, operands)` pushes its row to JUMP's `Flushes` and frees the
 operands (`gV_step`): `g_callG`, the call taking the `Flushes`' buffers and the operands' blocks, the rows already
 pushed kept.
 -/
@@ -27,19 +27,13 @@ set_option Elab.async false
 abbrev opsJ : List FormRs := [col 2 0, col 3 0, col 4 0, constant 0, constant 0]
 
 /-- G's records at `gV`: JUMP's columns and `Flushes`, the operands at the frame's 1144. -/
-abbrev rV : GRecs := { rS with vs := [(1144, opsJ)] }
+abbrev rV : GRecs := { rS with vs := [(1144, opsJ)], hz := [1144] }
 
 /-- JUMP's `Flushes` after `bytecode`. -/
 abbrev flB : FlushesRs := flS.bytecode 0 11 opJumpRs opsJ
 
 /-- G's records at `gBC`. -/
 abbrev rBC : GRecs := { named := true, fl := some flB }
-
-/-- G's facts at `gV`: the operands a record, the buffer the header at the frame's 1144 names holding forms of
-height `0`. -/
-def PV [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
-    Prop :=
-  GFacts rt σ0 m0 14 rV [] g d ∧ ∃ p : BitVec 64, UsizeAt d.dmem (off (fr0 m0) 1152) p.toNat ∧ HeightsAt d.dmem p 5 0
 
 /-- An empty `Vec<Form>`'s shape. -/
 def vD : FormsShape := ⟨⟨0, 0⟩, []⟩
@@ -55,7 +49,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 copied into it, the header at the frame's 1144; the edge drops regions 10 and 11. -/
 theorem gB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB17 (GFacts rt σ0 m0 14 rO4 [(g 52, 120), (g 49, 544)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV (PV rt σ0 m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV (GFacts rt σ0 m0 14 rV []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB17 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 gB17 = true := by decide
@@ -115,6 +109,13 @@ theorem gB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     have h16 := hut.sub (k := 16) (m := 8) (by omega)
     simp only [off, addr_add] at h16 ⊢
     exact Same.of_two hs16 h16
+  have hH : HeightsAt st1.data.dmem (g 52) 5 0 := fun i hi => ⟨0, by
+    rw [off]
+    by_cases h4 : i < 4
+    · exact hhts i h4
+    · obtain rfl : i = 4 := by omega
+      exact usize_has hA hm (hw ⟨10, 104, 8, .lit 0⟩ (by simp [formWr])) h10 (by show 104 + 8 ≤ 120; omega),
+    le_refl _⟩
   have hF2 : GFacts rt σ0 m0 14 rV [] g st1.data := GFacts.regroup hF (fun _ h => nomatch h) fun s hat => by
     obtain ⟨⟨ht, hvl, -⟩, hcol, hfl, hl, hfs⟩ := hat
     have hv0 : s.vecs = [] := List.length_eq_zero_iff.mp hvl
@@ -126,17 +127,17 @@ theorem gB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     have hc : ∀ i (hi : i < 4) {f : FormRs} {t : Option Node},
         FormAt st1.data.dmem (off (fr0 m0) (opsO.getD i 0)) f t → FormAt st1.data.dmem (off (g 52) (24 * i)) f t :=
       fun i hi f t hf => (hcopy i hi hf).1
-    have c0 := hc 0 (by decide) (hfs 0 (by decide) (by rw [hl]; decide))
-    have c1 := hc 1 (by decide) (hfs 1 (by decide) (by rw [hl]; decide))
-    have c2 := hc 2 (by decide) (hfs 2 (by decide) (by rw [hl]; decide))
-    have c3 := hc 3 (by decide) (hfs 3 (by decide) (by rw [hl]; decide))
+    have c0 := hc 0 (by decide) (hfs 0 (by decide) (by rw [hl]; decide)).1
+    have c1 := hc 1 (by decide) (hfs 1 (by decide) (by rw [hl]; decide)).1
+    have c2 := hc 2 (by decide) (hfs 2 (by decide) (by rw [hl]; decide)).1
+    have c3 := hc 3 (by decide) (hfs 3 (by decide) (by rw [hl]; decide)).1
     simp only [hst, List.getElem_cons_zero, List.getElem_cons_succ] at c0 c1 c2 c3
     refine ⟨{ s with forms := [], vecs := [⟨⟨5, g 52⟩, [t0, t1, t2, t3, some (constNode (g 49))]⟩] },
       ⟨⟨ht, rfl, fun i h _ => ?_⟩, hcol, hfl, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
     · obtain rfl : i = 0 := by simpa using h
-      refine ⟨Term.vecHdrAt_words (o := 1144) (b := ⟨5, g 52⟩) e0 e8 e16 (le_refl _)
+      refine ⟨⟨Term.vecHdrAt_words (o := 1144) (b := ⟨5, g 52⟩) e0 e8 e16 (le_refl _)
         (by show (5 : Nat) < 2 ^ 63; decide) h52 h52a, rfl,
-        fun j hj _ => ?_⟩
+        fun j hj _ => ?_⟩, fun _ => hH⟩
       have hj5 : j < 5 := hj
       interval_cases j
       · exact c0
@@ -148,20 +149,14 @@ theorem gB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
       simp [GShape.blocks, FormsShape.blocks, Buf.block, hv0, hst, constNode_blocks, List.count_append,
         List.count_cons]
       omega
-  refine g_drop (B := gV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
-    (cutG_born (by simp) (by simp [blksAt])) hm hpc gB17_edge gB17_cov (P := PV rt σ0 m0)
-    ⟨hF2, g 52, by rw [off]; exact e8, fun i hi => ⟨0, ?_, le_refl _⟩⟩
-  rw [off]
-  by_cases h4 : i < 4
-  · exact hhts i h4
-  · obtain rfl : i = 4 := by omega
-    exact usize_has hA hm (hw ⟨10, 104, 8, .lit 0⟩ (by simp [formWr])) h10 (by show 104 + 8 ≤ 120; omega)
+  exact g_drop (B := gV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
+    (cutG_born (by simp) (by simp [blksAt])) hm hpc gB17_edge gB17_cov hF2
 
 /-- **`bytecode(pc, cnt_bc, OP_JUMP, operands)`**, from `gV` to `gBC`: JUMP's `Flushes` its second row, the operands
 freed. -/
 theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 gV (PV rt σ0 m0) g st) :
+    (hA : AtT k S σ0 m0 gV (GFacts rt σ0 m0 14 rV []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gBC
       (GFacts rt σ0 m0 14 rBC []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
@@ -171,40 +166,8 @@ theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
   have hw := callOk2_within gV_call
   have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
   have hun : (rV.recs.all fun q => untouched wGV.S0 0 q.1 q.2) = true := gV_writes
-  have hA' := hA.reP (P' := GFacts rt σ0 m0 14 rV []) hA.p.1
-  have hF := GFacts.leaf hpre hS hA' hA0 hm hw (fun h => .inl h) hun (by decide)
+  have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun (by decide)
   have hb0 := frame_region (d := st.data) hA hA0
-  -- the operands' heights, kept: the leaf writes only the frame, and the record's header at 1144 not
-  obtain ⟨p, hp8, hpH⟩ := hA.p.2
-  have hp8' : UsizeAt st1.data.dmem (off (fr0 m0) 1152) p.toNat := by
-    have hu := (untouched_same hm hb0 (o := 1144) (n := 24) (by omega)
-      (List.all_eq_true.mp hun (1144, 24) (by decide))).sub (k := 8) (m := 8) (by omega)
-    rw [Term.off_add] at hu
-    rw [off] at hp8 ⊢
-    exact UsizeAt.move hp8 hu
-  have hpH' : HeightsAt st1.data.dmem p 5 0 := by
-    obtain ⟨s0, hat0, hkeep⟩ := GFacts.leaf_keep hpre hS hA' hA0 hm hw
-    obtain ⟨v0, hv0⟩ := List.length_eq_one_iff.mp hat0.1.2.1
-    have hfv : FormsAt st.data.dmem (off (fr0 m0) 1144) opsJ v0 := by
-      have := hat0.1.2.2 0 (by decide) (by simp [hv0])
-      simpa [hv0] using this
-    have hptr : p = v0.buf.ptr := by
-      have h8 := hfv.1.2.1
-      rw [show off (off (fr0 m0) 1144) 8 = off (fr0 m0) 1152 by
-        rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]] at h8
-      exact BitVec.eq_of_toNat_eq (UsizeAt.unique hp8 h8)
-    subst hptr
-    intro i hi
-    obtain ⟨h, hu, hh⟩ := hpH i hi
-    refine ⟨h, UsizeAt.move hu fun j hj => hkeep _ ?_, hh⟩
-    obtain ⟨y, hy, hya⟩ := Buf.inElem (size := 24) (len := 5) (b := v0.buf) (i := i) (j := 8 + j) hfv.1.2.2.2.1 hi
-      (by omega)
-    refine ⟨y, ?_, ?_⟩
-    · simp only [GShape.blocks, List.mem_append, List.mem_flatMap, hv0, FormsShape.blocks, List.mem_singleton,
-        exists_eq_left]
-      exact .inl (.inl (.inl (.inr (.inl hy))))
-    · simp only [off, addr_add] at hya ⊢
-      rwa [show 24 * i + (8 + j) = 24 * i + 8 + j by omega] at hya
   have hreg : ∀ (r : Reg64) (o : Nat), wGV.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = fr0 m0 + BitVec.ofNat 64 o := fun r o h => by
     rw [show reg st1.data r = _ from hm.regs r _ h]
@@ -215,12 +178,12 @@ theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
   have hrsi : (reg st1.data .rsi).toNat = 0 := by
     rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]
     show (g 31).toNat = 0
-    rw [show g 31 = 0 from hA.p.1.1.2.1.2 0 (by omega)]
+    rw [show g 31 = 0 from hA.p.1.2.1.2 0 (by omega)]
     rfl
   have hrdx : (reg st1.data .rdx).toNat = 11 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
     show (g 43).toNat = 11
-    rw [show g 43 = 11 from hA.p.1.1.2.1.2 12 (by omega)]
+    rw [show g 43 = 11 from hA.p.1.2.1.2 12 (by omega)]
     rfl
   have hrcx : (reg st1.data .rcx).toNat = 4 := by
     rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr5]
@@ -244,9 +207,11 @@ theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
     obtain ⟨v0, hv0, hsf, hge⟩ := hshape s hat
     obtain ⟨⟨-, -, hvs⟩, -, hfl, -, -⟩ := hat
     obtain ⟨hfl, hcap⟩ := hfl flS rfl
-    have hfv : FormsAt st1.data.dmem (off (fr0 m0) 1144) opsJ v0 := by
+    have hfv : FormsAt st1.data.dmem (off (fr0 m0) 1144) opsJ v0 ∧ HeightsAt st1.data.dmem v0.buf.ptr 5 0 := by
       have := hvs 0 (by decide) (by simp [hv0])
-      simpa [hv0] using this
+      simp only [hv0, List.getElem_cons_zero] at this
+      exact ⟨this.1, this.2 (by decide)⟩
+    obtain ⟨hfv, hH⟩ := hfv
     -- the blocks the call takes: the `Flushes`' buffers and the operands'
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ v0.blocks
     let rest := (g 22, 624) :: (s.t.blocks ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
@@ -264,18 +229,12 @@ theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
       (by decide) (by decide) hfl hcap (bl := v0.blocks)
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩)
       (fun x hx => FormsShape.blocks_pos hx) hbp
-    -- the operands' heights, from the header's pointer
-    have hptr : p = v0.buf.ptr := by
-      have h8 := hfv.1.2.1
-      rw [show off (off (fr0 m0) 1144) 8 = off (fr0 m0) 1152 by
-        rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]] at h8
-      exact BitVec.eq_of_toNat_eq (UsizeAt.unique hp8' h8)
     show BytecodePre rt (bytecodeStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf flS.push.length flS.pull.length opsJ
       (s.vecs.getD 0 vD) st1.data
     rw [hge]
     unfold BytecodePre
     rw [hrdi, hr8]
-    exact ⟨hE, hSelf, hfv, hptr ▸ hpH', hArgs, hCon⟩
+    exact ⟨hE, hSelf, hfv, hH, hArgs, hCon⟩
   · -- the call takes JUMP's `Flushes`' buffers and the operands, keeps its rows, the tables and the columns
     obtain ⟨v0, hv0, hsf, hge⟩ := hshape s hat
     obtain ⟨⟨ht, -, -⟩, hcol, hfl, hl, -⟩ := hat

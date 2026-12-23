@@ -175,16 +175,40 @@ theorem GFacts.regroup {n : Nat} {r r' : GRecs} {pad pad' : List (BitVec 64 × N
   exact ⟨⟨hdf, hP, σ, s', hrt, hperm.trans (hall.append_right σ0.live).symm, fun x hx => hnb x (hall.mem_iff.mp hx),
     hat'⟩, hpad⟩
 
-/-- **A leaf that writes only the frame keeps the records' blocks**, for the records' memory at the cut. -/
-theorem GFacts.leaf_keep {k : Nat} (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} {n : Nat} {r : GRecs}
-    {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d : MachineData}
-    (hm : Match (c.envAt k g st.data) Sy d) (hw : writesWithin Sy [(0, 0, 2064)] = true) :
-    ∃ s, GAt r st.data.dmem (fr0 m0) s ∧ ∀ a, InRegions (s.blocks r) a → d.dmem.get? a = st.data.dmem.get? a := by
-  obtain ⟨⟨-, -, σ, s, -, -, hnb, hat⟩, -⟩ := hA.p
-  exact ⟨s, hat, fun a ⟨x, hx, hxa⟩ => hm.sameOutside_within hA.wf hw a fun h =>
-    (blk_safe (S := S) hpre (L := pad ++ ((g 22, 624) :: s.blocks r)) hnb
-      ⟨x, List.mem_append_right _ (List.mem_cons_of_mem _ hx), hxa⟩).1 (frame_write hpre hS hA hc h).1⟩
+/-- **A callee's arguments on the frame**, entered at the frame's base: the frame's ranges `ws` mapped, apart from
+the GOT slots and none of them the runtime's; the blocks `bl` live; the ranges, the callee's stack and the blocks
+pairwise apart. -/
+theorem frameArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) {ws : List (Nat × Nat)}
+    (hw : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
+    (hwp : ws.Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1) {bl : List (BitVec 64 × Nat)}
+    (hbl : ∀ x ∈ bl, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2) (hpos : ∀ x ∈ bl, 0 < x.2)
+    (hbp : bl.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) :
+    (∀ r ∈ frameAreas m0 ws, Mapped d1.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧
+      Statement.TranscriptTier.NotOwned σ (frameAreas m0 ws) ∧ Statement.TranscriptTier.BlocksLive σ d1.dmem bl ∧
+      Statement.TranscriptTier.Disjoint (frameAreas m0 ws ++ Statement.TranscriptTier.stackRegion d1 Sr :: bl) := by
+  have hS : 2064 ≤ S := by omega
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have harea : ∀ r ∈ frameAreas m0 ws, ∃ o, 8 ≤ o ∧ o + r.2 ≤ 2064 ∧ r = (fr0 m0 + BitVec.ofNat 64 o, r.2) :=
+    fun r hr => by
+      unfold frameAreas at hr
+      obtain ⟨w, hw', rfl⟩ := List.mem_map.mp hr
+      obtain ⟨h1, h2, -⟩ := hw w hw'
+      exact ⟨w.1, h1, h2, rfl⟩
+  refine ⟨fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩,
+    callee_disjoint hpre hSr hrsp hw hwp (fun x hx => (hbl x hx).2) hpos hbp⟩
+  · obtain ⟨o, h8, ho, he⟩ := harea r hr
+    rw [he]
+    dsimp only
+    refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
+    rw [addr_add]
+    exact hk0 _ (frame_mine hpre hS (by omega)).1
+  · obtain ⟨o, h8, ho, he⟩ := harea r hr
+    rw [he] at hp
+    dsimp only at hp
+    rw [inRange_iff (by rw [frame_off hpre hS (by omega)]; omega), frame_off hpre hS (by omega)] at hp
+    obtain ⟨h1, h2⟩ := hp
+    exact (frame_byte hpre hS (by omega) (by omega)).1.not_own hrt
 
 omit [Host] in
 theorem rodataF_pos : ∀ t ∈ stateDerivedRodata ++ flushesRodata, 0 < t.2.length := by decide
@@ -253,28 +277,12 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
     · exact .inr (List.mem_append_left _ ht)
     · exact .inr (List.mem_append_right _ ht)
   obtain ⟨h16, hret⟩ := ret_callee hpre hS hrt hrsp
+  obtain ⟨hA1, hA2, hA3, hA4⟩ := frameArgs_of hpre hSr hrt hrsp hk0 hw hwp hbl hpos' hbp
   refine ⟨⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret⟩,
-    ⟨hfl.1.1, hfl.2.1, hcap.1, hcap.2, fun x hx => ?_⟩,
-    ⟨fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, fun x hx => ?_,
-      callee_disjoint hpre hSr hrsp hw hwp (fun x hx => (hbl x hx).2) hpos' hbp⟩,
+    ⟨hfl.1.1, hfl.2.1, hcap.1, hcap.2, fun x hx => hA3 x (List.mem_append_left _ hx)⟩,
+    ⟨hA1, hA2, fun x hx => hA3 x (List.mem_append_right _ hx), hA4⟩,
     fun c hc' => ?_, fun ts hts => ⟨fun t ht => (hsub ts hts t ht).elim (hT1' t) (hT2' t), fun b hb t ht => ?_,
       fun t ht => (hsub ts hts t ht).elim (hO1' t) (hO2' t)⟩⟩
-  · have h := hbl x (hbuf x hx)
-    exact ⟨h.1, h.2.1, h.2.2.1⟩
-  · obtain ⟨o, h8, ho, he⟩ := harea r hr
-    rw [he]
-    dsimp only
-    refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
-    rw [addr_add]
-    exact hk0 _ (frame_mine hpre hS (by omega)).1
-  · obtain ⟨o, h8, ho, he⟩ := harea r hr
-    rw [he] at hp
-    dsimp only at hp
-    rw [inRange_iff (by rw [frame_off hpre hS (by omega)]; omega), frame_off hpre hS (by omega)] at hp
-    obtain ⟨h1, h2⟩ := hp
-    exact (frame_byte hpre hS (by omega) (by omega)).1.not_own hrt
-  · have h := hbl x (List.mem_append_right _ hx)
-    exact ⟨h.1, h.2.1, h.2.2.1⟩
   · obtain ⟨h1, h2, h3, h4⟩ := hc c hc'
     obtain ⟨hes, -, -, hown⟩ := hpre.2.2.2.2.2.2.1 c hc'
     refine ⟨h1, h2, fun r hr => ?_, h4⟩

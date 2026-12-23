@@ -40,6 +40,19 @@ theorem usize_has (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Machine
     subst hw8
     exact known_usize hA hm hc hb hn (untouched_spec hu)
 
+/-- **A form's height `0` written by a leaf**: the word at offset `8` of the frame's 24 bytes at `o`. -/
+theorem height_has (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d1) {fr : BitVec 64} {o : Nat}
+    (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, 2072)) (ho : o + 24 ≤ 2072)
+    (hw : hasWord c Sy ⟨0, o + 8, 8, .lit 0⟩ = true) : HeightsAt d1.dmem (off fr o) 1 0 := fun i hi => by
+  obtain rfl : i = 0 := by omega
+  have h := usize_has hA hm hw hb0 (by show o + 8 + 8 ≤ 2072; omega)
+  have h0 : ((Sym.lit 0).eval (c.envAt k g st.data)).toNat = 0 := rfl
+  rw [h0] at h
+  refine ⟨0, ?_, le_refl _⟩
+  rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h
+
 /-- **A one-term form built inline**, after a leaf from `c`: the frame's 24 bytes at `o` (`formW o rl`) point to
 the leaf (region `rl`, `leafW rl rk n`), whose one key is the `n` columns `ks` in region `rk` (`keyW rk ks`) and
 whose value is `E::ONE`. -/
@@ -185,7 +198,8 @@ variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
 omit [Host] in
 /-- **A form on the frame pushed on G's records**, its tree's blocks the record's. -/
 theorem GAt.push {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s) {o : Nat} {f : FormRs}
-    {t : Option Node} (hf : FormAt d (off fr o) f t) :
+    {t : Option Node} (hf : FormAt d (off fr o) f t)
+    (hz : o ∈ r.hz → HeightsAt d (off fr o) 1 0 := by intro h; exact absurd h (by decide)) :
     GAt { r with fs := r.fs ++ [(o, f)] } d fr { s with forms := s.forms ++ [t] } ∧
       (GShape.blocks { r with fs := r.fs ++ [(o, f)] } { s with forms := s.forms ++ [t] }) =
         GShape.blocks r s ++ formBlocks t := by
@@ -199,17 +213,47 @@ theorem GAt.push {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h : GA
   · obtain rfl : i = r.fs.length := by omega
     simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
       List.getElem_append_right (show s.forms.length ≤ r.fs.length by omega), hl]
-    exact hf
+    exact ⟨hf, hz⟩
+
+omit [Host] in
+/-- **A `Vec<Form>` on the frame pushed on G's records**, its blocks the record's. -/
+theorem GAt.pushVec {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s) {o : Nat}
+    {fs : List FormRs} {v : FormsShape} (hf : FormsAt d (off fr o) fs v)
+    (hz : o ∈ r.hz → HeightsAt d v.buf.ptr fs.length 0 := by intro h; exact absurd h (by decide)) :
+    GAt { r with vs := r.vs ++ [(o, fs)] } d fr { s with vecs := s.vecs ++ [v] } ∧
+      (GShape.blocks { r with vs := r.vs ++ [(o, fs)] } { s with vecs := s.vecs ++ [v] }).Perm
+        (v.blocks ++ GShape.blocks r s) := by
+  obtain ⟨⟨ht, hvl, hvs⟩, hc, hfl, hl, hfs⟩ := h
+  refine ⟨⟨⟨ht, by simp [hvl], fun i hi hi' => ?_⟩, hc, hfl, hl, hfs⟩, ?_⟩
+  · simp only [List.length_append, List.length_singleton] at hi hi'
+    rcases Nat.lt_or_ge i r.vs.length with h1 | h1
+    · simp only [List.getElem_append_left h1, List.getElem_append_left (show i < s.vecs.length by omega)]
+      exact hvs i h1 (by omega)
+    · obtain rfl : i = r.vs.length := by omega
+      simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
+        List.getElem_append_right (show s.vecs.length ≤ r.vs.length by omega), hvl]
+      exact ⟨hf, hz⟩
+  · refine List.perm_iff_count.mpr fun a => ?_
+    simp [GShape.blocks, List.flatMap_append, List.count_append]
+    omega
+
+/-- **G's facts with other offsets of height `0`** (`GAt.setHz`). -/
+theorem GFacts.setHz {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
+    (h : GFacts rt σ0 m0 n r pad g d) {hz : List Nat} (hok : r.HzOk hz) :
+    GFacts rt σ0 m0 n { r with hz := hz } pad g d := by
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
+  exact ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat.setHz hok⟩, hpad⟩
 
 /-- **A form on the frame becomes a record of G**: its tree's blocks move from the blocks the code is filling to
 the record's. -/
 theorem GFacts.addForm {n : Nat} {r : GRecs} {pad pad' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d : MachineData} (h : GFacts rt σ0 m0 n r pad g d) {o : Nat} {f : FormRs} {t : Option Node}
-    (hp : pad.Perm (formBlocks t ++ pad')) (hf : FormAt d.dmem (off (fr0 m0) o) f t) :
+    (hp : pad.Perm (formBlocks t ++ pad')) (hf : FormAt d.dmem (off (fr0 m0) o) f t)
+    (hz : o ∈ r.hz → HeightsAt d.dmem (off (fr0 m0) o) 1 0 := by intro h; exact absurd h (by decide)) :
     GFacts rt σ0 m0 n { r with fs := r.fs ++ [(o, f)] } pad' g d := by
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
   beta_reduce at hperm hnb
-  obtain ⟨hat', he⟩ := hat.push hf
+  obtain ⟨hat', he⟩ := hat.push hf hz
   have hall : (pad' ++ (g 22, 624) :: GShape.blocks { r with fs := r.fs ++ [(o, f)] }
       { s with forms := s.forms ++ [t] }).Perm (pad ++ (g 22, 624) :: s.blocks r) := by
     rw [he]

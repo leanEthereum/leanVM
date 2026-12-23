@@ -199,11 +199,11 @@ theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
     have hf0 : FormAt st1.data.dmem (off (fr0 m0) 56) nextPc t0 := by
       have h0 := hfs 0 (by decide) (by simp [hst])
       simp only [hst, List.getElem_cons_zero] at h0
-      exact h0
+      exact h0.1
     have hf1 : FormAt st1.data.dmem (off (fr0 m0) 200) nextFp t1 := by
       have h1 := hfs 1 (by decide) (by simp [hst])
       simp only [hst, List.getElem_cons_succ, List.getElem_cons_zero] at h1
-      exact h1
+      exact h1.1
     have hb := blocks_A4 hP hL hst
     have hsub : ∀ x ∈ s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0 ++ formBlocks t1,
         x ∈ [] ++ (g 22, 624) :: s.blocks rA4 := fun x hx => by

@@ -28,17 +28,20 @@ set_option Elab.async false
 abbrev cs1 : FormRs := (col 13 0).add (prod 5 12 0)
 abbrev cs2 : FormRs := (prod 5 13 0).add (col 5 0)
 
+/-- The offsets of `constraints`' forms of height `0`: the sums' (56, 24) and their `self`'s (200). -/
+abbrev hzC : List Nat := [200, 56, 24]
+
 /-- G's records while `constraints`' forms are built: the one-term forms at the frame's 200 and 408, the sums at 56
 and 24. -/
-abbrev rD11 : GRecs := { rMC3 with fs := [(200, col 13 0)] }
-abbrev rD12 : GRecs := { rMC3 with fs := [(200, col 13 0), (408, prod 5 12 0)] }
-abbrev rA5 : GRecs := { rMC3 with fs := [(56, cs1)] }
-abbrev rD13 : GRecs := { rMC3 with fs := [(56, cs1), (200, prod 5 13 0)] }
-abbrev rD14 : GRecs := { rMC3 with fs := [(56, cs1), (200, prod 5 13 0), (408, col 5 0)] }
-abbrev rA6 : GRecs := { rMC3 with fs := [(56, cs1), (24, cs2)] }
+abbrev rD11 : GRecs := { rMC3 with fs := [(200, col 13 0)], hz := hzC }
+abbrev rD12 : GRecs := { rMC3 with fs := [(200, col 13 0), (408, prod 5 12 0)], hz := hzC }
+abbrev rA5 : GRecs := { rMC3 with fs := [(56, cs1)], hz := hzC }
+abbrev rD13 : GRecs := { rMC3 with fs := [(56, cs1), (200, prod 5 13 0)], hz := hzC }
+abbrev rD14 : GRecs := { rMC3 with fs := [(56, cs1), (200, prod 5 13 0), (408, col 5 0)], hz := hzC }
+abbrev rA6 : GRecs := { rMC3 with fs := [(56, cs1), (24, cs2)], hz := hzC }
 
 /-- G's records at `gV2`: the two forms a `Vec<Form>` at the frame's 848. -/
-abbrev rV2 : GRecs := { rMC3 with vs := [(848, [cs1, cs2])] }
+abbrev rV2 : GRecs := { rMC3 with vs := [(848, [cs1, cs2])], hz := [848] }
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : MachineData}
@@ -190,9 +193,11 @@ theorem gB26_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   rw [hks, col_term] at hform
   have hfb : formBlocks (some (Node.mk (g 49) [(⟨1, g 48⟩, [13], eNew 1 0 0)] [])) =
       [(g 49, 544), (g 48, 8 * 1)] := Term.leaf_blocks _ _ (by decide) _
-  have hF2 : GFacts rt σ0 m0 14 rD11 [(g 52, 48)] g st1.data := GFacts.addForm hF (by
-    rw [hfb]
-    exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
+  have hF2 : GFacts rt σ0 m0 14 rD11 [(g 52, 48)] g st1.data :=
+    GFacts.addForm (hF.setHz (hz := hzC) (by decide)) (by
+      rw [hfb]
+      exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
+      fun _ => height_has hA hm hb0 (by omega) (List.all_eq_true.mp gB26_inline _ (by simp [formW]))
   exact g_drop (B := gD11) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB26_edge gB26_cov hF2
 
@@ -343,9 +348,10 @@ theorem gD12_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAdd
   have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
   have hun : (rD12.recs.all fun q => untouched wGD12.S0 0 q.1 q.2) = true := gD12_writes
   have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => cutG_lim hA (by decide) h) hun (by decide)
-  exact g_formAdd (rk := rMC3) (padF := fun g => [(g 52, 48)]) hadd hSr hpre hA0 (by decide) rfl (by decide) rfl
-    rfl rfl rfl (by decide) (col_sorted _ _) hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod
-    (by decide) (by decide) gD12_call (by decide) hr1 hr2 hr3 hr4 (by decide) (by decide)
+  exact g_formAdd (rk := { rMC3 with hz := hzC }) (padF := fun g => [(g 52, 48)]) hadd hSr hpre hA0 (by decide) rfl
+    (by decide) rfl rfl rfl rfl (by decide) (col_sorted _ _) hA hm hpc hF
+    (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) gD12_call (by decide) hr1 hr2 hr3
+    hr4 (by decide) (by decide) fun _ => ⟨by decide, le_trans (FormRs.add_length_le _ _) (by decide)⟩
 
 /-! ## `prod(cond, b, 0)`, inline -/
 
@@ -475,6 +481,7 @@ theorem gB30_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rD13 [(g 52, 48)] g st1.data := GFacts.addForm hF (by
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
+    fun _ => height_has hA hm hb0 (by omega) (List.all_eq_true.mp gB30_inline _ (by simp [formW]))
   exact g_drop (B := gD13) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB30_edge gB30_cov hF2
 
@@ -606,10 +613,10 @@ theorem gD14_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAdd
   have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
   have hun : (rD14.recs.all fun q => untouched wGD14.S0 0 q.1 q.2) = true := gD14_writes
   have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => cutG_lim hA (by decide) h) hun (by decide)
-  exact g_formAdd (rk := { rMC3 with fs := [(56, cs1)] }) (padF := fun g => [(g 52, 48)]) hadd hSr hpre hA0 (by
-      decide) rfl (by decide) rfl
-    rfl rfl rfl (by decide) (prod_sorted _ _ _) hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod
-    (by decide) (by decide) gD14_call (by decide) hr1 hr2 hr3 hr4 (by decide) (by decide)
+  exact g_formAdd (rk := { rMC3 with fs := [(56, cs1)], hz := hzC }) (padF := fun g => [(g 52, 48)]) hadd hSr hpre
+    hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) (prod_sorted _ _ _) hA hm hpc hF
+    (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) gD14_call (by decide) hr1 hr2 hr3
+    hr4 (by decide) (by decide) fun _ => ⟨by decide, le_trans (FormRs.add_length_le _ _) (by decide)⟩
 
 /-! ## The two forms' vector -/
 
@@ -641,9 +648,9 @@ theorem gA6_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
       rw [Env.base_eq h10]
       exact BitVec.add_zero _] at this
   -- the two forms copied
-  have hcopy : ∀ i, i < 2 → ∀ {f : FormRs} {t : Option Node},
-      FormAt st1.data.dmem (off (fr0 m0) (csO.getD i 0)) f t → FormAt st1.data.dmem (off (g 52) (24 * i)) f t := by
-    intro i hi f t hf
+  have hcopy : ∀ i, i < 2 → Same st1.data.dmem st1.data.dmem (off (fr0 m0) (csO.getD i 0)) (off (g 52) (24 * i))
+      24 := by
+    intro i hi
     have hcp := List.all_eq_true.mp gA6_copies i (List.mem_range.mpr hi)
     have ho : csO.getD i 0 + 24 ≤ 2064 := by interval_cases i <;> decide
     have hrec : untouched wGA6.S0 0 (csO.getD i 0) 24 = true :=
@@ -655,7 +662,7 @@ theorem gA6_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     have hut := untouched_same hm hb0 (by omega) hrec
     have hs := copy_same hm h10 (od := 24 * i) (by omega) hcp hmap
     rw [Env.base_eq hb0] at hs
-    exact FormAt.move hf (Same.of_two hs hut) fun _ _ => rfl
+    exact Same.of_two hs hut
   have hF2 : GFacts rt σ0 m0 14 rV2 [] g st1.data := GFacts.regroup hF (fun _ h => nomatch h) fun s hat => by
     obtain ⟨⟨ht, hvl, -⟩, hcol, hfl, hl, hfs⟩ := hat
     have hv0 : s.vecs = [] := List.length_eq_zero_iff.mp hvl
@@ -663,18 +670,26 @@ theorem gA6_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
       have hl' : s.forms.length = 2 := hl
       generalize s.forms = l at hl' ⊢
       rcases l with _ | ⟨t0, _ | ⟨t1, _ | ⟨_, _⟩⟩⟩ <;> first | exact ⟨_, _, rfl⟩ | simp at hl'
-    have c0 := hcopy 0 (by decide) (hfs 0 (by decide) (by rw [hl]; decide))
-    have c1 := hcopy 1 (by decide) (hfs 1 (by decide) (by rw [hl]; decide))
+    have f0 := hfs 0 (by decide) (by rw [hl]; decide)
+    have f1 := hfs 1 (by decide) (by rw [hl]; decide)
+    have c0 := FormAt.move f0.1 (hcopy 0 (by decide)) fun _ _ => rfl
+    have c1 := FormAt.move f1.1 (hcopy 1 (by decide)) fun _ _ => rfl
+    have z0 := HeightsAt.move_one (f0.2 (by decide)) (hcopy 0 (by decide))
+    have z1 := HeightsAt.move_one (f1.2 (by decide)) (hcopy 1 (by decide))
     simp only [hst, List.getElem_cons_zero, List.getElem_cons_succ] at c0 c1
     refine ⟨{ s with forms := [], vecs := [⟨⟨2, g 52⟩, [t0, t1]⟩] },
       ⟨⟨ht, rfl, fun i h _ => ?_⟩, hcol, hfl, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
     · obtain rfl : i = 0 := by simpa using h
-      refine ⟨Term.vecHdrAt_words (o := 848) (b := ⟨2, g 52⟩) e0 e8 e16 (le_refl _)
-        (by show (2 : Nat) < 2 ^ 63; decide) h52 h52a, rfl, fun j hj _ => ?_⟩
-      have hj2 : j < 2 := hj
-      interval_cases j
-      · exact c0
-      · exact c1
+      refine ⟨⟨Term.vecHdrAt_words (o := 848) (b := ⟨2, g 52⟩) e0 e8 e16 (le_refl _)
+        (by show (2 : Nat) < 2 ^ 63; decide) h52 h52a, rfl, fun j hj _ => ?_⟩, fun _ => HeightsAt.of_ones fun j hj => ?_⟩
+      · have hj2 : j < 2 := hj
+        interval_cases j
+        · exact c0
+        · exact c1
+      · have hj2 : j < 2 := hj
+        interval_cases j
+        · exact z0
+        · exact z1
     · refine List.perm_iff_count.mpr fun a => ?_
       simp [GShape.blocks, FormsShape.blocks, Buf.block, hv0, hst, List.count_append, List.count_cons]
       omega

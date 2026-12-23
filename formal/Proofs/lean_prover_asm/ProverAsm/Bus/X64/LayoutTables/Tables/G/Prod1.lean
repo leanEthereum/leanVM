@@ -35,10 +35,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 omit [Host] in
 /-- **A callee's form pushed on G's records** (`g_call`'s `hQ`): the call's new blocks the tree's. -/
 theorem push_new {r : GRecs} {d : DataMem} {s : GShape} (h : GAt r d (fr0 m0) s) {o : Nat} {f : FormRs} {t : Node}
-    (hf : FormAt d (off (fr0 m0) o) f (some t)) :
+    (hf : FormAt d (off (fr0 m0) o) f (some t))
+    (hz : o ∈ r.hz → HeightsAt d (off (fr0 m0) o) 1 0 := by intro h; exact absurd h (by decide)) :
     ∃ s', GAt { r with fs := r.fs ++ [(o, f)] } d (fr0 m0) s' ∧
       (GShape.blocks { r with fs := r.fs ++ [(o, f)] } s').Perm (t.blocks ++ s.blocks r) := by
-  obtain ⟨h1, h2⟩ := h.push hf
+  obtain ⟨h1, h2⟩ := h.push hf hz
   exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm⟩
 
 omit [Host] in
@@ -124,7 +125,7 @@ theorem gB2_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
   · -- the born regions: the result's buffer, and the inline form's two blocks, now the record's at 200
     have hj : j = 6 ∨ j = 10 ∨ j = 11 := by simpa [gB2, cutG] using hj
     obtain ⟨-, -, -, hl, hfs⟩ := hat
-    have hf0 := hfs 0 (by decide) (by rw [hl]; decide)
+    have hf0 := (hfs 0 (by decide) (by rw [hl]; decide)).1
     have hin : ∀ x ∈ [(g 49, 544), (g 48, 8 * 2)], ∀ i < x.2,
         InRegions ([] ++ (g 22, 624) :: s.blocks rF) (x.1 + BitVec.ofNat 64 i) := fun x hx i hi => by
       obtain ⟨y, hy, hya⟩ := FormAt.leaf_bytes hform' h49 (by decide) hf0 x hx i hi

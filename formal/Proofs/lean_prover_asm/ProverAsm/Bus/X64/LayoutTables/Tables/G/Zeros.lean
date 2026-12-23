@@ -24,11 +24,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- G's records at `gD15`: the constant at the frame's 56. -/
-abbrev rZ : GRecs := { rV2 with fs := [(56, constant 0)] }
+/-- G's records at `gD15`: the constant at the frame's 56, of height `0` as its clone will be. -/
+abbrev rZ : GRecs := { rV2 with fs := [(56, constant 0)], hz := [848, 56, 408] }
 
-/-- G's records at `gK`: the constant and its clone at the frame's 408. -/
-abbrev rK : GRecs := { rV2 with fs := [(56, constant 0), (408, constant 0)] }
+/-- G's records at `gK`: the constant and its clone at the frame's 408, both of height `0`. -/
+abbrev rK : GRecs := { rV2 with fs := [(56, constant 0), (408, constant 0)], hz := [848, 56, 408] }
 
 /-- The tree of the one form of a shape, `constNode 0` for none. -/
 def GShape.node0 (s : GShape) : Node := (s.forms.getD 0 none).getD (constNode 0)
@@ -88,9 +88,11 @@ theorem gB33_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hb0 := frame_region (d := st.data) hA hA0
   have h10 : (gB33.regions g)[10]? = some (g 49, 544) := rfl
   have hform := inline_const hA hm hb0 (o := 56) (by omega) h10 gB33_inline gB33_len
-  have hF2 : GFacts rt σ0 m0 14 rZ [] g st1.data := GFacts.addForm hF (by
-    rw [constNode_blocks]
-    exact List.Perm.refl _) (by rw [off]; exact hform)
+  have hF2 : GFacts rt σ0 m0 14 rZ [] g st1.data :=
+    GFacts.addForm (hF.setHz (hz := [848, 56, 408]) (by decide)) (by
+      rw [constNode_blocks]
+      exact List.Perm.refl _) (by rw [off]; exact hform)
+      fun _ => height_has hA hm hb0 (by omega) (List.all_eq_true.mp gB33_inline _ (by simp [formWr]))
   refine g_drop (B := gD15) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB33_edge gB33_cov hF2 (funext fun j => ?_)
   by_cases hj : j = 49
@@ -205,7 +207,7 @@ theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr)
       NodeAt st1.data.dmem 0 none s.node0 := fun s hat => by
     obtain ⟨-, -, -, hl, hfs⟩ := hat
     obtain ⟨t, hst⟩ := List.length_eq_one_iff.mp (show s.forms.length = 1 from hl)
-    have hf := hfs 0 (by decide) (by simp [hst])
+    have hf := (hfs 0 (by decide) (by simp [hst])).1
     simp only [hst, List.getElem_cons_zero] at hf
     rcases t with _ | n
     · exact absurd hf.2.2 (by simp [constant, FormRs.term])
@@ -256,7 +258,10 @@ theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr)
         · rw [Clone.count, show s.node0.entries = (constant 0).terms from hf.choose_spec.2.2.2.2] at hr16
           exact hr16
         · rw [he, hf.choose_spec.2.2.2.2]
-      obtain ⟨h1, h2⟩ := hat2.push hc
+      obtain ⟨h1, h2⟩ := hat2.push hc fun _ i hi => ⟨0, by
+        obtain rfl : i = 0 := by omega
+        rw [show off (fr0 m0) 408 = reg st1.data .rdi by rw [hrdi]]
+        exact hr8, le_refl _⟩
       refine ⟨_, h1, ?_⟩
       have h2' : GShape.blocks rK { s with forms := s.forms ++ [some n'] } = s.blocks rZ ++ n'.blocks := h2
       rw [h2', List.nil_append]

@@ -93,7 +93,7 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
     obtain ⟨-, -, hfl, -, hfs⟩ := hat
     obtain ⟨hfl, hcap⟩ := hfl f rfl
     have hfA : FormAt st1.data.dmem (off (fr0 m0) 408) fA t0 := by
-      have := hfs 0 (by simp) (by simp [hst])
+      have := (hfs 0 (by simp) (by simp [hst])).1
       simpa [hst] using this
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0
     let rest := (g 22, 624) :: (s.t.blocks ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++

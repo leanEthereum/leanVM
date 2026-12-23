@@ -27,10 +27,11 @@ set_option Elab.async false
 abbrev zerosJ : List FormRs := [constant 0, constant 0]
 
 /-- G's records at `gV3`: the two forms' vector at the frame's 848, `zeros` at 824. -/
-abbrev rV3 : GRecs := { rMC3 with vs := [(848, [cs1, cs2]), (824, zerosJ)] }
+abbrev rV3 : GRecs := { rMC3 with vs := [(848, [cs1, cs2]), (824, zerosJ)], hz := [848, 824] }
 
 /-- G's records at `gV4`: `zeros` at the frame's 824, `[constant(SEP_CONSTRAINT)]` at 200, the two forms at 224. -/
-abbrev rV4 : GRecs := { rMC3 with vs := [(824, zerosJ), (200, [constant sepConstraintRs]), (224, [cs1, cs2])] }
+abbrev rV4 : GRecs :=
+  { rMC3 with vs := [(824, zerosJ), (200, [constant sepConstraintRs]), (224, [cs1, cs2])], hz := [824, 200, 224] }
 
 /-- A vector's header written on the frame: capacity and length `n`, the buffer `b`. -/
 theorem vecHdr_frame {d : DataMem} {m0 : MachineData} {o n : Nat} {b : BitVec 64}
@@ -75,9 +76,8 @@ theorem gK_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   -- the two forms copied
   obtain ⟨hcp0, hcp1⟩ := Bool.and_eq_true _ _ |>.mp gK_copies
   have hcopy : ∀ {os od : Nat}, os + 24 ≤ 2064 → od + 24 ≤ 48 → copied wGK.S0 10 od 0 os 3 = true →
-      untouched wGK.S0 0 os 24 = true → ∀ {f : FormRs} {t : Option Node},
-      FormAt st1.data.dmem (off (fr0 m0) os) f t → FormAt st1.data.dmem (off (g 52) od) f t := by
-    intro os od hos hod hcp hrec f t hf
+      untouched wGK.S0 0 os 24 = true → Same st1.data.dmem st1.data.dmem (off (fr0 m0) os) (off (g 52) od) 24 := by
+    intro os od hos hod hcp hrec
     have hmap : Mapped (gK.envAt k g st.data).mem0
         ((gK.envAt k g st.data).base 0 + BitVec.ofNat 64 os) (8 * 3) := fun j hj => by
       rw [Env.base_eq hb0, addr_add]
@@ -85,7 +85,7 @@ theorem gK_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     have hut := untouched_same hm hb0 (by omega) hrec
     have hs := copy_same hm h10 (od := od) (by omega) hcp hmap
     rw [Env.base_eq hb0] at hs
-    exact FormAt.move hf (Same.of_two hs hut) fun _ _ => rfl
+    exact Same.of_two hs hut
   have hu : ∀ o, (o, 24) ∈ rK.recs → untouched wGK.S0 0 o 24 = true := fun o ho =>
     List.all_eq_true.mp gK_writes (o, 24) ho
   have hF2 : GFacts rt σ0 m0 14 rV3 [] g st1.data := GFacts.regroup hF (fun _ h => nomatch h) fun s hat => by
@@ -99,18 +99,26 @@ theorem gK_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     have f1 := hfs 1 (by decide) (by simp [hst])
     have fv := hvs 0 (by decide) (by simp [hv0])
     simp only [hst, hv0, List.getElem_cons_zero, List.getElem_cons_succ] at f0 f1 fv
-    have c0 := hcopy (os := 408) (od := 0) (by omega) (by omega) hcp0 (hu 408 (by decide)) f1
-    have c1 := hcopy (os := 56) (od := 24) (by omega) (by omega) hcp1 (hu 56 (by decide)) f0
+    have s0 := hcopy (os := 408) (od := 0) (by omega) (by omega) hcp0 (hu 408 (by decide))
+    have s1 := hcopy (os := 56) (od := 24) (by omega) (by omega) hcp1 (hu 56 (by decide))
+    have c0 := FormAt.move f1.1 s0 fun _ _ => rfl
+    have c1 := FormAt.move f0.1 s1 fun _ _ => rfl
+    have z0 := HeightsAt.move_one (f1.2 (by decide)) s0
+    have z1 := HeightsAt.move_one (f0.2 (by decide)) s1
     refine ⟨{ s with forms := [], vecs := [v0, ⟨⟨2, g 52⟩, [t1, t0]⟩] },
       ⟨⟨ht, rfl, fun i h _ => ?_⟩, hcol, hfl, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
     · have hi2 : i < 2 := h
       interval_cases i
-      · exact fv
-      · refine ⟨hhdr, rfl, fun j hj _ => ?_⟩
-        have hj2 : j < 2 := hj
-        interval_cases j
-        · exact c0
-        · exact c1
+      · exact ⟨fv.1, fun _ => fv.2 (by decide)⟩
+      · refine ⟨⟨hhdr, rfl, fun j hj _ => ?_⟩, fun _ => HeightsAt.of_ones fun j hj => ?_⟩
+        · have hj2 : j < 2 := hj
+          interval_cases j
+          · exact c0
+          · exact c1
+        · have hj2 : j < 2 := hj
+          interval_cases j
+          · exact z0
+          · exact z1
     · refine List.perm_iff_count.mpr fun a => ?_
       simp [GShape.blocks, FormsShape.blocks, Buf.block, hv0, hst, List.count_append, List.count_cons]
       omega
@@ -250,15 +258,21 @@ theorem gB36_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     have fv1 := hvs 1 (by decide) (by simp [hv])
     simp only [hv, List.getElem_cons_zero, List.getElem_cons_succ] at fv0 fv1
     refine ⟨{ s with vecs := [v1, ⟨⟨1, g 28⟩, [some (constNode (g 49) sepConstraintRs)]⟩, v0] },
-      ⟨⟨ht, rfl, fun i h _ => ?_⟩, hcol, hfl, hl, hfs⟩, ?_⟩
+      ⟨⟨ht, rfl, fun i h _ => ?_⟩, hcol, hfl, hl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
     · have hi3 : i < 3 := h
       interval_cases i
-      · exact fv1
-      · refine ⟨hhdr, rfl, fun j hj _ => ?_⟩
-        have hj1 : j < 1 := hj
-        interval_cases j
-        exact hc
-      · exact hmove fv0
+      · exact ⟨fv1.1, fun _ => fv1.2 (by decide)⟩
+      · refine ⟨⟨hhdr, rfl, fun j hj _ => ?_⟩, fun _ j hj => ⟨0, ?_, le_refl _⟩⟩
+        · have hj1 : j < 1 := hj
+          interval_cases j
+          exact hc
+        · obtain rfl : j = 0 := by have hj1 : j < 1 := hj; omega
+          have h8 := usize_has hA hm (hw ⟨10, 0 + 8, 8, .lit 0⟩ (by simp [formWr])) h10
+            (by show 0 + 8 + 8 ≤ 24; omega)
+          have h0 : ((Sym.lit 0).eval (gB36.envAt k g st.data)).toNat = 0 := rfl
+          rw [h0] at h8
+          exact h8
+      · exact ⟨hmove fv0.1, fun _ => fv0.2 (by decide)⟩
     · refine List.perm_iff_count.mpr fun a => ?_
       simp [GShape.blocks, FormsShape.blocks, Buf.block, hv, hf0, constNode_blocks, List.count_append,
         List.count_cons]
