@@ -117,7 +117,7 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
   refine ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2.1 b hb hn),
     PoolReady.of_agree_lines h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq)
-      (fun _ _ _ hb => hkl _ hb) (fun q _ ho => hng q ho) fun b hb hb0 q _ hin => hnew b hb hb0 q hin,
+      (fun _ _ _ hb => hkl _ hb) (fun b hb _ => hkl b hb) fun q _ ho => hng q ho,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), fun b hb hb0 p hp => ?_⟩
   by_cases hbs : b ∈ σ.live
   · exact h.2.2.2.2.2.2.2 b hbs hb0 p hp
@@ -305,14 +305,15 @@ abbrev rsK0 (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]
 
-/-- `CommitPre`'s regions: `rsK0`, the dispatcher's `IN_TASK` byte and the `tls_index`. -/
+/-- `CommitPre`'s regions: `rsK0`, the dispatcher's `IN_TASK` byte and the `tls_index`es (`IN_TASK`'s, `SCRATCH`'s). -/
 abbrev rsK (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
   rsK0 m0 msg ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
 
-/-- `CommitPre`'s regions the inlined dispatches read: the dispatcher's `IN_TASK` byte and the `tls_index`. -/
+/-- `CommitPre`'s regions the inlined dispatches read: the dispatcher's `IN_TASK` byte and the `tls_index`es. -/
 abbrev inK (sc : Scratches) : List (BitVec 64 × Nat) :=
-  [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
 
 theorem inK_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ inK sc) :
     r ∈ rsK sc m0 msg := by

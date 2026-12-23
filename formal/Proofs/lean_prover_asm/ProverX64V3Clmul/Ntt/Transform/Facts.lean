@@ -74,6 +74,11 @@ structure Pre [Kraken.Labels] (c : Call) : Prop where
   pre : TransformPre c.exe c.rt c.S c.Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0
   stack : fsz ≤ c.S
 
+/-- The regions of `TransformPre`'s list after the tables: those of the dispatches `transform` inlines
+(`inlineDispatchRegions`) and `SCRATCH`'s `tls_index`. -/
+abbrev trInl [Kraken.Labels] (sc : Scratches) : List (BitVec 64 × Nat) :=
+  inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]
+
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 fsz labs0
 
@@ -122,7 +127,12 @@ theorem topo : TopologyAt c.T c.m0.dmem := h.pre.2.2.2.1.1
 /-- A row is at most `4096` words, the transpose's tile. -/
 theorem num_le : c.a.numNtts ≤ 4096 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
-  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- The job's heap's blocks hold no byte of the pool's memory at the entry. -/
+theorem heap_pool : ∀ b ∈ c.H c.m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T c.m0.dmem q := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The arguments' part of the precondition. -/
 theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
@@ -134,12 +144,12 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
     c.a.msg.length = c.a.nLanes * 2 ^ (c.a.N - c.a.start) ∧ 0 < c.a.nLanes ∧ c.a.nLanes ≤ c.a.numNtts ∧
     Mapped c.m0.dmem (off (rspOf c.m0) 8) 8 ∧ Mapped c.m0.dmem (reg c.m0 .rdi) 48 ∧
     Regions c.σ c.m0 c.S ((off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      tableRegions transformTables ++ inlineDispatchRegions c.sc transformVtables)) ∧
+      tableRegions transformTables ++ trInl c.sc)) ∧
     SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
-        inlineDispatchRegions c.sc transformVtables)) c.m0 := by
+        trInl c.sc)) c.m0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, -, -, -, hr8, h0, h8, h16,
-    h24, -, hlen, hnl0, hnlN, -, -, hmap8, -, -, hmapres, hR, -, -, -, -, hSA, -⟩ := h.pre
+    h24, -, hlen, hnl0, hnlN, -, -, hmap8, -, -, hmapres, hR, -, -, -, -, -, -, hSA, -⟩ := h.pre
   exact ⟨ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, h0, h8, h16, h24, hlen, hnl0, hnlN, hmap8, hmapres,
     hR, hSA⟩
 
@@ -192,7 +202,7 @@ theorem Pre.entry_facts (h : Pre c) :
   -- the arguments' regions among `Regions`'
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
-        inlineDispatchRegions c.sc transformVtables)) := fun r hr =>
+        trInl c.sc)) := fun r hr =>
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have mres : (reg c.m0 .rdi, 48) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
     simp [TransformArgs.regions]

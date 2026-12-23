@@ -20,7 +20,7 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 
 | Shape | Sites | Reduced | Sums (`×n`) | Products | Variants | Functions | Spec'd | Same variant |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| E mul | 103 | 93 | 35 | 1074 | 90 | 37 | 5 | 5 |
+| E mul | 103 | 93 | 35 | 1074 | 90 | 37 | 6 | 6 |
 | E mul_base | 27 | 26 | 0 | 81 | 14 | 11 | 1 | 2 |
 | K mul | 72 | 72 | 9 | 162 | 16 | 17 | 1 | 12 |
 | K clmul | 6 | 1 | 5 | 54 | 6 | 4 | 0 | 0 |
@@ -46,6 +46,7 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | `ProverAsm.FieldLanes64.Sites.E_122624.e122624Prog` | `Sites/E_122624.lean` | 122624–122663 | E mul |
 | `ProverAsm.FieldLanes64.Sites.E_261119.e261119Prog` | `Sites/E_261119.lean` | 261119–261157 | E mul |
 | `ProverAsm.FieldLanes64.Sites.E_313946.e313946Prog` | `Sites/E_313946.lean` | 313946–313991 | E mul |
+| `ProverAsm.FieldLanes64.Sites.E_314883.e314883Prog` | `Sites/E_314883.lean` | 314883–314921 | E mul |
 | `ProverAsm.FieldLanes64.Sites.E_59909.e59909Prog` | `Sites/E_59909.lean` | 59909–59948 | E mul |
 | `ProverAsm.FieldLanes64.Sites.E_60093.e60093Prog` | `Sites/E_60093.lean` | 60093–60134 | E mul |
 | `ProverAsm.FieldLanes64.Sites.X4_154282.s154282Prog` | `Sites/X4_154282.lean` | 154282–154347 | F192x4 mul |
@@ -95,7 +96,7 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | `primitives::field::powers` | 1 | 1 | 315370–315407 |
 | `primitives::multilinear::eq_eval` | 1 | 1 | 315204–315237 |
 | `primitives::multilinear::fill_eq_doubling` | 1 | 1 | 314304–314438 ×3 |
-| `primitives::multilinear::fold_ladder` | 1 | 1 | 314883–314921 |
+| `primitives::multilinear::fold_ladder` | 1 | 1 | 314883–314921 **E_314883.e314883Prog** |
 | `primitives::multilinear::mle_eval_par::{closure}` | 1 | 1 | 313952–313991 **E_313946.e313946Prog** |
 
 ## E mul_base

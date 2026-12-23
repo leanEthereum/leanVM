@@ -70,9 +70,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.RawVec
 /-- The closure's label in the pinned prover. -/
 abbrev tlmLabel : Label := TransposeLaneMajorClosure0Closure0.entryLabel
 
-/-- `with_scratch`'s thread-local `SCRATCH`. -/
-def scratchSym : Label :=
-  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
+/-- `with_scratch`'s thread-local `SCRATCH` (the statement's `scratchLabel`). -/
+abbrev scratchSym : Label := scratchLabel
 
 /-- `do_reserve_and_handle`'s copy in `pcs`, which takes the element's alignment and size in RCX and R8. -/
 def pcsReserveSym : Label :=

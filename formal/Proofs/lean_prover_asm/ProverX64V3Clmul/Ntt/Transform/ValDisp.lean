@@ -41,7 +41,9 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     (hBf : ∀ q, DispatchReads c.X.p c.X.wp c.X.T c.X.cell d0.dmem q → ¬ Bf q)
     (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
       q ≠ c.X.it ∧ ¬ PoolMem c.X.p c.X.wp c.X.T d0.dmem q)
-    (hit : c.X.it = c.X.tbs 0 + addrOf inTaskDtpoffLabel) :
+    (hit : c.X.it = c.X.tbs 0 + addrOf inTaskDtpoffLabel)
+    (lineOff : ∀ i < c.X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
+      ¬ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) :
     DispatchRt c.rt σc σ' c.X.p c.X.wp c.X.cell c.X.T ⟨c.X.tbs, c.X.off, lines⟩ [] lines' d0 st.data := by
   obtain ⟨hk, hs⟩ := hA.same
   obtain ⟨m, m', -, -, hE⟩ := hA.eff
@@ -54,14 +56,6 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     · exact .inl h1
     · exact .inr (.inl (isNone_of_kept hE.k1 h1))
     · exact .inr (.inr h1)
-  -- a line's byte is none of the pool's memory and none of the fixed shared bytes
-  have lineOff : ∀ i < c.X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
-      ¬ PoolMem c.X.p c.X.wp c.X.T d0.dmem q := fun i hi q hin hq ↦ by
-    have hpos : 0 < (lines i).2 := by
-      have : 0 < (lineBlock (lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hin
-      unfold lineBlock at this
-      exact Nat.pos_of_mul_pos_left this
-    exact h0.2.2.2.2 q hq _ ((h0.2.2.2.1 i hi).2.1 hpos) hin
   -- a byte the publication, the call and the join leave, off the output and what the runtime could change
   have keep : ∀ q, ¬ PubSet K c d0 q → ¬ Bf q → ¬ RtMem σc c.X.T lines d0.dmem q →
       st.data.dmem.get? q = d0.dmem.get? q := fun q h1 h2 h3 ↦ by
@@ -79,7 +73,7 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
           ∀ i < c.X.T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun h ↦ by
       have hfx : c.X.Fixed d0.dmem q := by
         rcases h with rfl | h
-        · exact .inr (.inl (inRange_self _))
+        · exact .inr (.inl (ProverX64V3Clmul.DispKit.inRange_self _))
         · exact .inl h
       exact ⟨(hI.own q (DispPool.shared_of_fixed hfx)).1, (hI.own q (DispPool.shared_of_fixed hfx)).2,
         hI.mapped q (DispPool.shared_of_fixed hfx), fun i hi hl ↦ hI.linesApart i hi q hl hfx⟩
@@ -168,24 +162,24 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     · exact (hcell i hi _ hin).2 h
     · exact hreads _ hpr (hf.out_stack h).1
   obtain ⟨w0, hw0, hlt⟩ := h0.2.2.1
+  have hT0 : 0 < c.X.T := by
+    obtain ⟨_, _, -, -, -, -, h1⟩ := h0.1
+    omega
   refine ⟨RtAt.of_same hrt' hE.k3 hE.s3 (fun q hq ↦ (pubOff q hq).1)
-      (fun l hl i hi hq ↦ (pubOff _ hq).2 l hl i hi (inRange_self _)),
+      (fun l hl i hi hq ↦ (pubOff _ hq).2 l hl i hi (ProverX64V3Clmul.DispKit.inRange_self _)),
     fun b hb hns _ ↦ hlive b hb fun i hi he ↦ hns (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, he.symm⟩),
     ⟨TopologyAt.of_agree h0.1 fun i hi ↦ statKeep _ (.inl (.inl (inRange_of_lt _ hi))), ?_,
       ⟨w0, hw0.of_agree fun i hi ↦ statKeep _ (.inr (inRange_of_lt _ hi)), hlt⟩,
       fun i hi ↦ ⟨(htls' i hi).1.of_sameOutside hE.k3 hE.s3 fun j hj _ ↦ cellPub i hi j hj,
         (htls' i hi).2.1, (htls' i hi).2.2.1, (htls' i hi).2.2.2⟩,
-      PoolOffLive.of_new h0.2.2.2.2 hPP.own (fun q hq ↦ PoolReady.reads_mapped h0 (.inl (.inl hq)))
-        (fun q hq ↦ (hpmEq q).mp hq) fun b hb hnb q hq hin ↦ ?_⟩,
+      h0.2.2.2.2.1, h0.2.2.2.2.2.1,
+      h0.2.2.2.2.2.2.of_agree hT0 arrEq fun b hb ⟨q, hin, hq⟩ ↦
+        hlive b hb fun i hi he ↦ lineOff i hi q (he ▸ hin) hq⟩,
     fun q hq ↦ (hpmEq q).mp hq, fun i hi q hq ↦ .inl (rtm q (hln i hi q hq)),
     fun b hb hnb q hq ↦ .inl (rtm q (hnew b hb hnb q hq)), fun q hq ↦ ?_⟩
   · by_cases h2 : 2 ≤ c.X.T
     · exact PoolPre.of_pool hPP (hE.pool h2) (hE.arr h2) ownPM
     · exact PoolPre.of_agree hPP (fun q hq ↦ hq.elim (pmKeep h2 q) fun h ↦ statKeep q (.inl h)) ownPM
-  · rcases hnew b hb hnb q hin with h | h | ⟨i, hi, hl⟩
-    · exact .inl h
-    · exact .inr (isNone_of_kept hE.k1 h)
-    · exact absurd hq (lineOff i hi q hl)
   · rcases hown q hq with h | h | ⟨i, hi, hl⟩
     · exact .inl h
     · exact .inr (.inl (isNone_of_kept hE.k1 h))
@@ -238,7 +232,7 @@ theorem Call.DoneAt.step (h : Pre c)
     c.DoneAt bs σ' lines' d1 ∧ c.HeapAt σ' lines' d1 := by
   obtain ⟨e, hD, hSame, hSO, hK⟩ := hd
   obtain ⟨-, -, hRt, hPR, -, hsJ, hwJ, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, hSA, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hPRc := hD.2.2.1
   have hD' := hD.trans hD2 hK ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)
@@ -310,6 +304,16 @@ theorem Call.DoneAt.step (h : Pre c)
     · exact .inr (.inl h1)
     · exact .inr (.inr (.inl h1))
     · exact .inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr h1⟩))))
+  -- the pool's memory at the head: none the runtime could change at the entry
+  have pmRt : ∀ q, PoolMem c.pool c.wp c.T d0.dmem q → ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
+    intro q hq hr
+    have hq0 := hD.2.2.2.1 q hq
+    obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
+    rcases hr with h1 | h1 | ⟨i, hi, h1⟩
+    · exact hown h1
+    · exact not_isNone_of_isSome (hPR.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
+    · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+        List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
   -- a byte the dispatch may write: what code that dispatches may, in no block new at the head
   have inX : ∀ q, (scratch c.m0 c.S q ∨ PoolMem c.pool c.wp c.T d0.dmem q ∨ RtMem σc c.T lines d0.dmem q) →
       DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∧ ¬ NewLive c.σ σc c.T c.sc.lines lines q := by
@@ -319,11 +323,17 @@ theorem Call.DoneAt.step (h : Pre c)
       · exact .inl hq
       · exact .inr (.inr (.inr (.inl (hD.2.2.2.1 q hq))))
       · exact dm0 q (rt0 q hq)
-    · rintro ⟨b, hb, -, hnl, hin⟩
+    · rintro ⟨b, hb, hnew, hnl, hin⟩
       obtain ⟨ho, hm, hs'⟩ := liveOff b hb q hin
       rcases hq with hq | hq | hq | hq | ⟨i, hi, hl⟩
       · exact hs' (scratch_ret hq)
-      · exact hPRc.2.2.2.2 q hq b hb hin
+      · -- a block new since the entry holds memory the runtime could change then, none of the pool's
+        refine pmRt q hq ?_
+        rcases hnew with hn | ⟨j, hj, rfl⟩
+        · rcases hD.2.2.2.2.2.1 b hb hn q hin with h1 | ⟨_, hr, _⟩
+          · exact h1
+          · exact absurd hr List.not_mem_nil
+        · exact .inr (.inr ⟨j, hj, hin⟩)
       · exact ho hq
       · exact not_isNone_of_isSome hm hq
       · have hpos : 0 < (lines i).2 := by
@@ -381,9 +391,9 @@ theorem Call.DoneAt.step (h : Pre c)
   have blkEq : ∀ b ∈ c.H d0.dmem, ∀ q, InRange b.1 b.2 q → ¬ c.Wr q →
       d1.dmem.get? q = d0.dmem.get? q := by
     intro b hb q hq hw
-    obtain ⟨hlive, hoff⟩ := hJH b hb
+    obtain ⟨hlive, hoff⟩ := hJH.1 b hb
     obtain ⟨ho, hm, hs'⟩ := liveOff b hlive q hq
-    refine keep q (fun h1 ↦ hs' (scratch_ret h1)) (fun h1 ↦ hPRc.2.2.2.2 q h1 b hlive hq) hw
+    refine keep q (fun h1 ↦ hs' (scratch_ret h1)) (fun h1 ↦ hJH.2 b hb q hq h1) hw
       (fun i hi hc ↦ (hoff q hq).2.2 i hi (.inl hc)) ?_
     rintro (h1 | h1 | ⟨i, hi, h1⟩)
     · exact ho h1
@@ -403,9 +413,12 @@ theorem Call.DoneAt.step (h : Pre c)
       rcases hp with hj | ⟨b, hb, hin⟩
       · exact (jEq p hj).symm
       · exact (blkEq b hb p hin hw).symm
-  intro b hb
+  refine ⟨fun b hb ↦ ?_, fun b hb q hq hpm ↦ ?_⟩
+  swap
+  · rw [← h1, ← h2] at hb
+    exact hJH.2 b hb q hq (hD2.2.2.2.1 q hpm)
   rw [← h1, ← h2] at hb
-  obtain ⟨hlive, hoff⟩ := hJH b hb
+  obtain ⟨hlive, hoff⟩ := hJH.1 b hb
   have nrtB : ∀ q, InRange b.1 b.2 q → ¬ RtMem σc c.T lines d0.dmem q := by
     rintro q hq (h3 | h3 | ⟨i, hi, h3⟩)
     · exact (hoff q hq).1 h3
@@ -452,8 +465,8 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
   set kc : DispCtx := ⟨c.rt, ⟨c.T, c.pool, c.wp, c.sc.tbs 0 + addrOf inTaskDtpoffLabel, c.cell, kw0, c.sc.tbs,
     c.sc.off⟩, kb, klo, kS⟩ with hkc
   have ⟨_, hD, _⟩ := hd
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, hScP, -, -, hIDP, hSA, -⟩ := h.pre
+  obtain ⟨-, -, -, hPR0, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, hScP, -, -, hIDP, -, -, hSA, -⟩ := h.pre
   obtain ⟨hk, -⟩ := hA.same
   obtain ⟨m, m', -, -, hE⟩ := hA.eff
   have hf := hI.fr
@@ -461,6 +474,7 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
   -- the dispatch is a call that dispatches
   have hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines' d0 st.data := by
     refine atDone_dispatchRt hI hPRc hA (fun q hq ↦ ?_) (fun q h1 hb ↦ ?_) (fun i hi q hq ↦ ?_) rfl
+      (fun i hi q hl hpm ↦ ?_)
     · rcases hq with h1 | ⟨i, hi, h1⟩
       · have h1' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := h1.imp_left (hD.2.2.2.1 q)
         exact fun hs' ↦ (hSA.2.2.2 q h1').1 (hStk.ret hs')
@@ -476,9 +490,19 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
       refine ⟨fun he ↦ hScP q hreg ⟨(c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1),
         List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self),
-        by rw [he]; exact inRange_self _⟩, fun hpm ↦ ?_⟩
+        by rw [he]; exact ProverX64V3Clmul.DispKit.inRange_self _⟩, fun hpm ↦ ?_⟩
       exact (hSA.2.2.2 q (.inl (hD.2.2.2.1 q hpm))).2.2.2 ⟨_, List.mem_append_left _
         (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hq⟩
+    · -- a line at the head holds memory the runtime could change at the entry, none of the pool's
+      have hq0 := hD.2.2.2.1 q hpm
+      obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
+      rcases hD.2.2.2.2.1 i hi q hl with h1 | ⟨_, hr, _⟩
+      · rcases h1 with h1 | h1 | ⟨j, hj, h1⟩
+        · exact hown h1
+        · exact not_isNone_of_isSome (hPR0.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
+        · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+            List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
+      · exact absurd hr List.not_mem_nil
   -- what the runtime could change at the call, at the head
   have rtm : ∀ q, RtMem σc c.T lines m.dmem q → RtMem σc c.T lines d0.dmem q := by
     rintro q (h1 | h1 | h1)
