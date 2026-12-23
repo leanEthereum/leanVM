@@ -15,10 +15,6 @@ the callee out of the caller's `S0`. `pre_of_call` gives `packed_eq`'s precondit
 at the call from the caller's: its runtime (`RtPre`), its dispatch's shared memory (`DispAt`) off
 its stack, and the point's and the constants' areas (`Area`) at its entry; the result's 24 bytes at
 `o` in the frame.
-
-`PackedEqPostN`, `PackedEqSpecN`: `packed_eq`'s contract with the blocks it leaves newly live
-(`NewLiveIn`: its weights' block and the workers' new lines). It is a named hypothesis of its callers
-until `PackedEqPost` states it.
 -/
 
 namespace ProverX64V3Clmul.Mle.PackedEq
