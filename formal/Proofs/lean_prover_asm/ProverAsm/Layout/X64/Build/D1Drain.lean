@@ -81,7 +81,7 @@ theorem RunW.tls (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     TlsScratch σ T sc.tbs sc.off sc.lines d.dmem := by
   have hpp := h.2.2.2.2.1.2.1
   intro i hi
-  obtain ⟨hsa, hlive, hdisj, hnown⟩ := h.2.2.2.2.1.2.2.2 i hi
+  obtain ⟨hsa, hlive, hdisj, hnown⟩ := h.2.2.2.2.1.2.2.2.1 i hi
   have hcell : ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → (m0.dmem.get? q).isSome →
       d.dmem.get? q = m0.dmem.get? q := fun q hq hm =>
     hr.2.2 q (.inl (.inr ⟨i, hi, hq⟩)) (fun hp => (h.frame.sharedApart.2.2.2 q (.inl hp.mem)).2.2.2
@@ -112,7 +112,7 @@ theorem kept_offLines (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   intro hl
   have hreg : InRegions (sc.regions T) q :=
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
-  have hts := h.2.2.2.2.1.2.2.2
+  have hts := h.2.2.2.2.1.2.2.2.1
   rcases hq with (hq | ⟨j, hj, hq⟩) | hq | ⟨r, hr, hq⟩
   · obtain ⟨r, hr, hin⟩ := hreg
     exact (h.frame.sharedApart.2.2.2 q hq).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
@@ -143,7 +143,7 @@ theorem line_notB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     obtain ⟨j, hj, -⟩ := inRange_eq hq
     simp only [lineBlock, lineBytes] at hj
     exact Nat.pos_of_ne_zero fun h0 => by rw [h0] at hj; omega
-  have hlive := (h.2.2.2.2.1.2.2.2 i hi).2.1 hpos
+  have hlive := (h.2.2.2.2.1.2.2.2.1 i hi).2.1 hpos
   have got : ∀ l ∈ runtimeSyms, InRange (gotAddr l) 8 q → False := fun l hl hin => by
     obtain ⟨j, hj, rfl⟩ := inRange_eq hin
     exact h.rtPre.2.2.2.2.1.2.1 _ hlive l hl j hj hq
@@ -184,7 +184,7 @@ theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hso : ∀ p, ¬ DrainFrame Sd σ T sc.lines d1 p → ¬ J p → d2.dmem.get? p = d1.dmem.get? p)
     (hJ : ∀ p, J p → σs.own p ∨ Unm m0 p)
     (hst : RtStep rt T sc.tbs sc.off σ sc.lines σ' lines' d1 d2) : RunW rt σs T pool wp cell sc m0 σ' d2 := by
-  have hts0 := h.2.2.2.2.1.2.2.2
+  have hts0 := h.2.2.2.2.1.2.2.2.1
   have hts := hr.tls h hk
   have hstk := h.rtPre.1
   have unm : ∀ {q}, Unm m0 q → (m0.dmem.get? q).isSome → False := fun hu hs => by
@@ -338,7 +338,7 @@ theorem RunW.fresh (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hf : ProverAsm.Commit.X64.Keep.FreshK σs σ m0 b d) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     ¬ RtMem σ T sc.lines d.dmem q ∧ OffRt σ T sc.tbs sc.off sc.lines q := by
   have hla := hr.1.2.1
-  have hts0 := h.2.2.2.2.1.2.2.2
+  have hts0 := h.2.2.2.2.1.2.2.2.1
   have hts := hr.tls h hk
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
   have hno : ¬ σ.own (b.1 + BitVec.ofNat 64 j) := hla.1 b hf.1 j hj
@@ -751,7 +751,7 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     have hn : (g 26).toNat ≠ 0 := fun h0 => hz (BitVec.eq_of_toNat_eq (by simpa using h0))
     have h2 := congrArg Prod.snd he
     simp only [lineBlock, lineBytes] at h2
-    exact hf.2.1 (he ▸ (h.2.2.2.2.1.2.2.2 i hi).2.1 (by omega))
+    exact hf.2.1 (he ▸ (h.2.2.2.2.1.2.2.2.1 i hi).2.1 (by omega))
   · rw [hgc 26] at hj
     rw [hgc 22]
     exact GPowersPost.word hb ⟨hmem, hsv, hdf2, σ', lines', hst⟩ hj fun i hi =>
