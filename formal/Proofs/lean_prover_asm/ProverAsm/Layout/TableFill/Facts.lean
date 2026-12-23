@@ -172,6 +172,53 @@ theorem frame_apart {b : BitVec 64} {n : Nat} (hn : 0 < n) (h : ∀ i < n, Off c
     Apart (fb O c) (O.fsz + 8) b n :=
   apart_of_pt (by omega) hn fun i hi j hj e => (h j hj).not_frame he hS (e ▸ inRange_add _ hi)
 
+/-- **A callee's stack is the call's**: a callee entered at the frame's base with `Sr` bytes of stack. -/
+theorem scratchRet_callee {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) {d : MachineData} (hd : rspOf d = fb O c)
+    {p : BitVec 64} (h : scratchRet d Sr p) : scratchRet c.m0 c.S p := by
+  have h0 := he.rtPre.1.1
+  have h1 := he.rtPre.1.2.1
+  have hfb := fb_toNat he hS (O := O)
+  unfold scratchRet at h ⊢
+  have e1 : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf c.m0).toNat - O.fsz - Sr := by
+    rw [hd, rsp_sub (by omega), hfb]
+  refine inRange_sub h (by rw [e1, rsp_sub h0]; omega) (by rw [e1, rsp_sub h0]; omega)
+
+/-- **The runtime at a callee's entry**: the entry's, in memory kept and as at the entry but on the call's stack and
+the bytes the fill writes, the callee entered at the frame's base with `Sr` bytes of stack. -/
+theorem rtPre_callee {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) {d : MachineData} (hd : rspOf d = fb O c)
+    (hk : Kept c.m0.dmem d.dmem)
+    (hsame : ∀ p, ¬ scratchRet c.m0 c.S p → ¬ InRegions c.ws p → d.dmem.get? p = c.m0.dmem.get? p) :
+    RtPre c.rt Sr c.σ d := by
+  obtain ⟨hstk, hinv, hla, hown, hgot, hgos⟩ := he.rtPre
+  have h0 := hstk.1
+  have h1 := hstk.2.1
+  have hfb := fb_toNat he hS (O := O)
+  have notOwnWs : ∀ p, c.σ.own p → ¬ InRegions c.ws p := fun p ho ⟨r, hr, hin⟩ => by
+    obtain ⟨⟨hnw, -⟩, hro, -⟩ := he.regions.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
+    exact hro i hi ho
+  have gotWs : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRegions c.ws (gotAddr l + BitVec.ofNat 64 i) :=
+    fun l hl i hi ⟨r, hr, hin⟩ =>
+      (he.regions.1 r (List.mem_append_left _ (List.mem_append_left _ hr))).2.2 l hl i hi hin
+  have same_own : ∀ p, c.σ.own p → d.dmem.get? p = c.m0.dmem.get? p := fun p ho =>
+    hsame p (fun hs => hown p hs ho) (notOwnWs p ho)
+  have same_got : ∀ l ∈ runtimeSyms, ∀ i < 8, d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi =>
+    hsame _ (hgos l hl i hi) (gotWs l hl i hi)
+  refine ⟨⟨by rw [hd, hfb]; omega, by rw [hd, hfb]; omega, fun i hi => ?_⟩, c.rt.inv_frame _ _ _ hinv same_own,
+    ⟨hla.1, hla.2.1, fun b hb => ⟨fun i hi => hk _ ((hla.2.2 b hb).1 i hi), (hla.2.2 b hb).2⟩⟩,
+    fun p hp => hown p (scratchRet_callee he hS hSr hd hp),
+    ⟨fun l hl => ⟨(hgot.1 l hl).1.of_agree (same_got l hl), (hgot.1 l hl).2⟩, hgot.2⟩,
+    fun l hl i hi hs => hgos l hl i hi (scratchRet_callee he hS hSr hd hs)⟩
+  have hs : scratchRet d Sr (rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i) := by
+    unfold scratchRet
+    exact inRange_add _ hi
+  have := scratchRet_callee he hS hSr hd hs
+  unfold scratchRet at this
+  obtain ⟨j, hj, e⟩ := InRange.exists this
+  rw [e]
+  exact hk _ (hstk.2.2 j hj)
+
 omit hS in
 theorem stack_nw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
   have h0 := he.rtPre.1.1

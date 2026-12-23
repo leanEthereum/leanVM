@@ -16,7 +16,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill
 One walk from each cut up to the dispatch, each ending at cuts, at `__tls_get_addr`'s call or at a stop (a panic's
 call). Then each edge, a walk's leaf at a cut (`edgeOk2`) or the call's return to one (`callOk2`: `__tls_get_addr`'s
 result in RAX, ghost `63`), checked here with the walks' states (`w<A>_<j>`, `j` the leaf), under the ghosts the
-edge gives (`σE`, `σH`, `σJ`, or written out). The walk from `cD` returns (`wD_exit`).
+edge gives (`σE`, `σJ`); the head's and the windows' walks by `WinSite`'s checker (`headWalk`, `walks`). The walk from
+`cD` returns (`wD_exit`).
 -/
 
 namespace ProverAsm.Layout.TableFill.Set
@@ -30,13 +31,6 @@ set_option Elab.async false
 
 /-- The entry to the head: the new regions' bases (`σ1`), the slots' words as the entry holds them. -/
 def σE : List (Nat × Sym) := σ1 O ++ [(50, .load 0 16 8), (51, .load 0 8 8), (52, .load 0 88 8)]
-
-/-- The head to window `1`'s test: the height, window `0`'s length and tag, its address when it is of the height
-(`ne`), the rows' count, the table's rows. -/
-def σH (ne : Bool) : List (Nat × Sym) :=
-  [(60, .load 1 88 8), (71, .load 2 24 8), (30, .lit (if ne then 1 else 0))] ++
-    (if ne then [(50, .load 2 0 8)] else []) ++
-    [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 64) (.load 1 24 8))]
 
 /-- The windows' checks' end to `__tls_get_addr`'s return: the tasks' count, the padding row's words. -/
 def σJ : List (Nat × Sym) := (64, tasksS) :: (List.range 8).map fun c => (80 + c, .load 9 (8 * c) 8)
@@ -57,6 +51,8 @@ def W : WinSite where
     | 7 => [(57, .var 60)]
     | _ => []
   stops := stops
+  head := head
+  xH := [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 64) (.load 1 24 8))]
 
 theorem W_ok : W.Ok = true := by decide +kernel
 
@@ -64,13 +60,8 @@ sym_walk wE := run code jt cuts entry.i entry.S
 theorem wE_0 : edgeOk2 σE entry head 8 wE.S0 fr = true := by
   decide +kernel
 sym_walk wH := run code jt cuts head.i head.S
-theorem wH_2 : edgeOk2 (σH false) head (cW 1 true) 11 wH.S2 fr = true := by
-  decide +kernel
-theorem wH_3 : edgeOk2 (σH false) head (cW 1 false) 11 wH.S2 fr = true := by
-  decide +kernel
-theorem wH_5 : edgeOk2 (σH true) head (cW 1 false) 11 wH.S4 fr = true := by
-  decide +kernel
-theorem wH_6 : edgeOk2 (σH true) head (cW 1 true) 11 wH.S4 fr = true := by
+theorem headWalk : W.HeadWalk code jt cuts := by
+  rw [WinSite.HeadWalk, show W.head = head from rfl, wH]
   decide +kernel
 sym_walk wW1n := run code jt cuts (cW 1 true).i (cW 1 true).S
 sym_walk wW1e := run code jt cuts (cW 1 false).i (cW 1 false).S

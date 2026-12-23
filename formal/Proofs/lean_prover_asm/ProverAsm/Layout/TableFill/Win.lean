@@ -139,7 +139,59 @@ theorem wins_step {G : Gh} {n : Nat} (hG : G.Ok n) {c : Call} {env : Env} {g : N
           exact ofNat_inj64 hlt (by decide) this
         · rfl
 
+/-- **Window `0`'s test done** at the head's edge: the height, window `0`'s tag and address, window `1`'s length, from
+the edge's ghosts `σ` and the leaf's conditions. -/
+theorem wins_first {G : Gh} {c : Call} {env : Env} {σ : List (Nat × Sym)}
+    {ne ne' : Bool} (hh : σ.lookup G.h = some (.load 1 88 8)) (hht : env.load 1 88 8 = BitVec.ofNat 64 c.a.height)
+    (ht : σ.lookup G.t = some (.lit (if ne then 1 else 0)))
+    (ha : ne = true → σ.lookup G.a = some (.load 2 0 8)) (hadr : env.load 2 0 8 = (c.win 0).1)
+    (hw0 : env.load 2 8 8 = BitVec.ofNat 64 (c.win 0).2) (hlt0 : (c.win 0).2 < 2 ^ 64) (hh64 : c.a.height < 2 ^ 64)
+    (hz0 : (cmpZ 0).eval env = !ne) (hc : ne = true → (SBool.cmp .eq .W64 (.load 2 8 8) (.load 1 88 8)).eval env = true)
+    (hl : σ.lookup (G.l + 1) = some (.load 2 24 8)) (hw1 : env.load 2 24 8 = BitVec.ofNat 64 (c.win 1).2)
+    (hlt1 : (c.win 1).2 < 2 ^ 64) (hz1 : (cmpZ 1).eval env = !ne') :
+    WinsP G c 1 (some ne') (gOf σ env) := by
+  have gv : ∀ {j : Nat} {e : Sym}, σ.lookup j = some e → gOf σ env j = e.eval env := fun h => by
+    show (sv σ _).eval env = _
+    rw [sv, h]
+    rfl
+  have zero : ∀ {x : Nat}, x < 2 ^ 64 → ∀ {b : Bool}, (cmpZ 0).eval env = !b →
+      env.load 2 8 8 = BitVec.ofNat 64 x → (b = true ↔ x ≠ 0) := fun {x} hx {b} hz hw => by
+    simp only [cmpZ, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Nat.mul_zero, Nat.zero_add, hw,
+      BitVec.and_self] at hz
+    constructor
+    · intro h1 h0; rw [h1, h0] at hz; simp at hz
+    · intro h0
+      cases b
+      · exfalso; apply h0
+        have : BitVec.ofNat 64 x = BitVec.ofNat 64 0 := by simpa using hz
+        exact ofNat_inj64 hx (by decide) this
+      · rfl
+  have hne : ne = true ↔ (c.win 0).2 ≠ 0 := zero hlt0 hz0 hw0
+  refine ⟨by rw [gv hh, Sym.eval, hht], fun i hi => ?_, fun b hb => ?_⟩
+  · obtain rfl : i = 0 := by omega
+    refine ⟨by rw [Nat.add_zero, gv ht]; cases ne <;> simp_all <;> rfl, fun hl0 => ?_⟩
+    have hne' := hne.mpr hl0
+    refine ⟨by rw [Nat.add_zero, gv (ha hne')]; exact hadr, ofNat_inj64 hlt0 hh64 ?_⟩
+    have := hc hne'
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, beq_iff_eq] at this
+    rw [← hw0, ← hht, this]
+  · cases hb
+    refine ⟨by rw [gv hl]; exact hw1, ?_⟩
+    simp only [cmpZ, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hw1, BitVec.and_self] at hz1
+    constructor
+    · intro h1 h0; rw [h1, h0] at hz1; simp at hz1
+    · intro h0
+      cases ne'
+      · exfalso; apply h0
+        have : BitVec.ofNat 64 (c.win 1).2 = BitVec.ofNat 64 0 := by simpa using hz1
+        exact ofNat_inj64 hlt1 (by decide) this
+      · rfl
+
 end
+
+/-- **A step that writes the frame only**: data memory kept, memory changed only in the frame's `fsz` bytes. -/
+def FrameStep (O : Offs) (c : Call) (d d' : MachineData) : Prop :=
+  Kept d.dmem d'.dmem ∧ SameOutside d.dmem d'.dmem fun q => (fb O c).toNat ≤ q.toNat ∧ q.toNat < (fb O c).toNat + O.fsz
 
 /-! ## Memory up to the dispatch -/
 
@@ -199,11 +251,11 @@ theorem aliasH_of_match [Kraken.Labels] {O : Offs} {env : Env} {S : SState} {d :
 variable {O : Offs} {c : Call} (he : Entry c) (hS : O.fsz ≤ c.S)
 include he hS
 
-/-- A byte in the first region's range `[0, fsz)` of a cut whose first region is the frame is no byte off the stack. -/
-theorem not_off_of_frame {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.fsz g)
+omit he hS in
+/-- A byte in the first region's range `[0, fsz)` of a cut whose first region is the frame is a byte of the frame. -/
+theorem frame_of_inLim {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.fsz g)
     (hA0 : A.rs[0]? = some (17, O.fsz + 8)) {d : MachineData} {q : BitVec 64}
-    (h : InLim (A.envAt k g d) [(0, 0, O.fsz)] q) : ¬ Off c q := by
-  intro hq
+    (h : InLim (A.envAt k g d) [(0, 0, O.fsz)] q) : (fb O c).toNat ≤ q.toNat ∧ q.toNat < (fb O c).toNat + O.fsz := by
   obtain ⟨p, hp, b, sz, hb, h1, h2⟩ := h
   rw [List.mem_singleton] at hp
   subst hp
@@ -215,7 +267,14 @@ theorem not_off_of_frame {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.
   change (g 17).toNat + 0 ≤ q.toNat at h1
   change q.toNat < (g 17).toNat + O.fsz at h2
   rw [hg] at h1 h2
-  exact hq.not_frame he hS ((inRange_iff (frame_nw he hS)).mpr ⟨by omega, by omega⟩)
+  exact ⟨by omega, h2⟩
+
+/-- A byte in the first region's range `[0, fsz)` of a cut whose first region is the frame is no byte off the stack. -/
+theorem not_off_of_frame {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.fsz g)
+    (hA0 : A.rs[0]? = some (17, O.fsz + 8)) {d : MachineData} {q : BitVec 64}
+    (h : InLim (A.envAt k g d) [(0, 0, O.fsz)] q) : ¬ Off c q := fun hq => by
+  obtain ⟨h1, h2⟩ := frame_of_inLim hfx hA0 h
+  exact hq.not_frame he hS ((inRange_iff (frame_nw he hS)).mpr ⟨h1, by omega⟩)
 
 /-- **The bytes the fill reads are as at the entry**, at a cut with the head's regions and aliases whose dirty ranges
 are the frame's and `filled`'s: a byte the fill reads that is data memory at the entry. -/
@@ -281,7 +340,7 @@ theorem head_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 26 ≤ q.1) (hok : edgeOk2 σ A B 11 S [(0, 0, O.fsz)] = true)
     (hcov : (A.dirty ++ [(0, 0, O.fsz)]).all (covered σ [] A B) = true)
-    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    (hP : FrameStep O c st.data st'.data → P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P' (gOf σ (A.envAt k g st.data)) st' := by
   let env := A.envAt k g st.data
   let g' := gOf σ env
@@ -310,7 +369,7 @@ theorem head_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
   exact At2.next (B := B) (σ := σ) (p := 11) (lim := [(0, 0, O.fsz)]) (H' := fun _ _ => False) hA hm hpc hok
     (fresh2_none (by rw [hBr]; rfl)) hal (fun q hq => by rw [hBb] at hq; cases hq)
     (fun a h => covered_cov (ex := []) (H := fun _ => False) (H' := fun _ => False) (fun _ _ => rfl) hcov
-      (fun _ h => h) a h) hP
+      (fun _ h => h) a h) (hP ⟨hm.kept_ro hA.wf, hso.mono fun q h => frame_of_inLim hA.fixed (by rw [hAr]; rfl) h⟩)
 
 omit hS in
 /-- Window `j`'s words in the windows' slices at the entry. -/
@@ -324,9 +383,9 @@ theorem win_at {j : Nat} (hj : j < c.n) :
 /-- **An edge from window `j`'s test to window `j + 1`'s** (or to the checks' end, `nx` none): `head_edge`, the
 ghosts' meaning by `wins_step`, the windows' words `TableFillPre`'s; the facts `X` kept, of the ghosts `σ` keeps. -/
 theorem win_edge {G : Gh} (hG : G.Ok c.n) {A B : Cut2} {j : Nat} {ne : Bool} {nx : Option Bool}
-    {X : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st st' : MachineState} (hjn : j < c.n)
+    {X : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} (hjn : j < c.n)
     (hnn : ∀ ne', nx = some ne' → j + 1 < c.n)
-    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A (fun g _ => WinsP G c j (some ne) g ∧ X g) g st)
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A (fun g d => WinsP G c j (some ne) g ∧ X g d) g st)
     (hAr : A.rs = rsH O) (hAa : A.aliases = aliasH O) (hAd : A.dirty = [(0, 0, O.fsz)])
     (hBr : B.rs = rsH O) (hBa : B.aliases = aliasH O) (hBb : B.bounds = [])
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
@@ -338,8 +397,9 @@ theorem win_edge {G : Gh} (hG : G.Ok c.n) {A B : Cut2} {j : Nat} {ne : Bool} {nx
     (hl : ∀ ne', nx = some ne' → σ.lookup (G.l + (j + 1)) = some (.load 2 (16 * (j + 1) + 8) 8))
     (hc : ne = true → (cmpH G j).eval (A.envAt k g st.data) = true)
     (hcz : ∀ ne', nx = some ne' → (cmpZ (j + 1)).eval (A.envAt k g st.data) = !ne')
-    (hX : ∀ g' : Nat → BitVec 64, (∀ i, (∀ q ∈ σ, q.1 ≠ i) → g' i = g i) → X g') :
-    At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B (fun g _ => WinsP G c (j + 1) nx g ∧ X g)
+    (hX : ∀ g' : Nat → BitVec 64, (∀ i, (∀ q ∈ σ, q.1 ≠ i) → g' i = g i) → FrameStep O c st.data st'.data →
+      X g' st'.data) :
+    At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B (fun g d => WinsP G c (j + 1) nx g ∧ X g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   have hAd' : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8) := fun q hq => by
     rw [hAd, List.mem_singleton] at hq; exact .inl hq
@@ -348,8 +408,8 @@ theorem win_edge {G : Gh} (hG : G.Ok c.n) {A B : Cut2} {j : Nat} {ne : Bool} {nx
   have h26 : ∀ q ∈ σ, 26 ≤ q.1 := fun q hq => by
     obtain ⟨g1, g2, g3, -⟩ := hG
     rcases hσ q hq with h | h | h <;> omega
-  refine head_edge he hS hA hAr hAa hBr hBa hBb hm hpc h26 hok hcov
-    ⟨wins_step hG hjn hA.p.1 (fun _ => rfl) hσ ht ha ?_ hl0.1 hh hc fun ne' hn => ?_, hX _ fun i hi => ?_⟩
+  refine head_edge he hS hA hAr hAa hBr hBa hBb hm hpc h26 hok hcov fun hfs =>
+    ⟨wins_step hG hjn hA.p.1 (fun _ => rfl) hσ ht ha ?_ hl0.1 hh hc fun ne' hn => ?_, hX _ (fun i hi => ?_) hfs⟩
   · rw [wsl_word he hS hA hAr hAa hAd' (by omega) hw0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · obtain ⟨-, hl1⟩ := win_at he (hnn ne' hn)
     exact ⟨hl ne' hn, wsl_word he hS hA hAr hAa hAd' (by have := hnn ne' hn; omega) hl1, hl1.1, hcz ne' hn⟩
