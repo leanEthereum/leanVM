@@ -374,6 +374,24 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
 
 end
 
+/-- **At `complete`'s entry, called from `absorb`**: the arguments meet `CompletePre` for some builder and
+group, and every return from there in `CompletePost` goes on in `K`. -/
+def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (s : MachineState) : Prop :=
+  s.pc = Kraken.label! completeLabel ∧ ∃ st np up ups fp level first n,
+    CompletePre Sc lanes st np up ups fp level first n s.data ∧
+    ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
+      CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2
+
+/-- **`complete`'s contract runs the call**: from its entry to its continuation `K`, or a stop. -/
+theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
+    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K s) :
+    Eventually (step1 Host.exe) (fun s' => K s' ∨ AtStop s') s := by
+  obtain ⟨m, pc⟩ := s
+  obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h
+  simp only at hpc
+  subst hpc
+  exact (hspec st np up ups fp level first n m hP).mono fun s' h => h.imp (fun h => hK s' h.1 h.2.1 h.2.2) id
+
 end
 
 end ProverAsm.Commit.X64.Absorb

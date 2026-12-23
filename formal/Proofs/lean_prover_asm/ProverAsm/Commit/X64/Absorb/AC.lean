@@ -6,9 +6,10 @@ public import ProverAsm.Commit.X64.Absorb.CU
 /-!
 # `MerkleBuilder::absorb`: the uncut tree's `complete`
 
-From `cU` to `cC` (`cC_uncut`): an uncut tree completes the block's leaves, `complete(0, first, n)`
-(`CompleteSpec`). At `cC` the builder holds the model's `absorb` of the block (`PC`), and the nodes and the
-counters are as at the entry but the bytes the model's `absorb` writes.
+From `cU` to `complete`'s entry (`cU_into`): an uncut tree completes the block's leaves, `complete(0, first, n)`,
+and each return of the call in `complete`'s contract is at `cC` (`IntoComplete`). At `cC` the builder holds
+the model's `absorb` of the block (`PC`), and the nodes and the counters are as at the entry but the bytes the
+model's `absorb` writes.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -110,16 +111,18 @@ theorem pc_of_complete (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
     rw [← onceLockAt_some_unique hol2 hol']
     exact hB
 
-/-- **The uncut tree's `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, to `cC`, or a
-stop. -/
-theorem cC_uncut (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **The uncut tree's call of `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, at its
+entry with every return in its contract at `cC`, or a stop. -/
+theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hF : FlagsAt m0.dmem st fp done)
     (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hspec : CompleteSpec Sc lanes) {g : Nat → BitVec 64} {s0 : MachineState}
+    {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s0 := by
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+      s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hcut, hd, h24f, hdf, hsh, hbl, hon, hkx, hB⟩ := hA.p
@@ -194,13 +197,13 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
   have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups
       (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a → Xn m0 st np up ups a :=
     fun a hw => builderWrites_xn h hcN hcc hw
-  refine Eventually.mono (At2.callS hA hm hpc (hspec (leavesSt st first xs) np up ups (some fl) 0 first n) hPc
-    rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := []) (B := cC)
+  refine .done _ (.inr ⟨hpc.1, _, _, _, _, _, _, _, _, hPc, fun s2 hpc2 hsp2 hq => ⟨_, At2.call_result hA hm
+    (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := [])
     (H' := fun _ _ => False)
     (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
     (Rc := fun a => scratch s1.data Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups
-      (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a) eC_ok ?_)
-    fun s2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
+      (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a) eC_ok (hpc2.trans hpc.2) hsp2 hq
+    ?_⟩⟩)
   rintro st2 ⟨hB2, hdf2, hfr, hsv⟩
   rw [hrdi] at hB2 hfr
   refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha), fun a ha => ha.elim

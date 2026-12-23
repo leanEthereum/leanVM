@@ -14,9 +14,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0
 The sink `commit_keeping` hands `transform` is the closure `|first, rows| builder.absorb(first, rows)`: its
 environment at RDI holds the builder's address, and its code (`ProverX64V3Clmul.Whir.Closure0Closure0`) loads
 it into RDI and tail-jumps to `MerkleBuilder::absorb`. The walk from the entry (`w`) has one leaf, at
-`absorb`'s entry with RDI the loaded word and everything else as at the closure's entry (`Tail`), so the
-closure meets any contract that `absorb`'s gives from there (`closure_spec`), the stack and return address
-being the closure's.
+`absorb`'s entry with RDI the loaded word and everything else as at the closure's entry (`Tail`,
+`closure_tail`), so the closure meets any contract that `absorb`'s gives from there (`closure_spec`), the stack
+and return address being the closure's.
 -/
 
 namespace ProverAsm.Commit.X64.Keep.Sink
@@ -47,21 +47,20 @@ theorem retOf_tail {m m1 : MachineData} (h : Tail m m1) : retOf m1 = retOf m := 
   unfold retOf rspOf
   rw [h.1, show m1.regs.get64 .rsp = m.regs.get64 .rsp from h.2.2.2 .rsp (by decide)]
 
+theorem rspOf_tail {m m1 : MachineData} (h : Tail m m1) : rspOf m1 = rspOf m := by
+  unfold rspOf; exact h.2.2.2 .rsp (by decide)
+
 section
 variable [Host]
 
-/-- **The sink closure's contract from `absorb`'s**: the closure (`movq (%rdi), %rdi; jmp absorb`), placed
-at `k`, meets `P`, `Q` when `absorb` meets `Pa`, `Qa` and each state of `P` has its return address and
-its environment's word mapped and not wrapping, and the state at `absorb`'s entry (`Tail`) meets `Pa`,
-with `Qa` from there giving `Q`. -/
-theorem closure_spec {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
-    {Pa P : MachineData → Prop} {Qa Q : MachineData → MachineData → Prop}
-    (habs : ProverAsm.Runtime.SpecOrStop (Kraken.Labels.label! ProverAsm.Contract.Commit.Merkle.absorbLabel) Pa Qa)
-    (hP : ∀ m, P m → Mapped m.dmem (rspOf m) 8 ∧ NoWrap (rspOf m) 8 ∧ Mapped m.dmem (reg m .rdi) 8 ∧
-      NoWrap (reg m .rdi) 8 ∧ ∀ m1, Tail m m1 → Pa m1 ∧ ∀ m', Qa m1 m' → Q m m') :
-    ProverAsm.Runtime.SpecOrStop (Kraken.Labels.label! closureLabel) P Q := by
-  intro m hm
-  obtain ⟨hrm, hrnw, hdm, hdnw, hcont⟩ := hP m hm
+/-- **The closure's run to `absorb`**: from the closure's entry, placed at `k`, with its return address and
+its environment's word mapped and not wrapping, the machine reaches `absorb`'s entry in the state `Tail`. -/
+theorem closure_tail {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
+    {m : MachineData} (hrm : Mapped m.dmem (rspOf m) 8) (hrnw : NoWrap (rspOf m) 8)
+    (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8) :
+    Eventually (step1 Host.exe) (fun st ↦
+      st.pc = Kraken.Labels.label! ProverAsm.Contract.Commit.Merkle.absorbLabel ∧ Tail m st.data)
+      ⟨m, Kraken.Labels.label! closureLabel⟩ := by
   rw [hk]
   let g := entryG m 0 []
   have hg17 : g 17 = rspOf m := by
@@ -131,14 +130,26 @@ theorem closure_spec {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! c
       show entryG m 0 [] r.idx = _
       rw [entryG_low (by cases r <;> decide)]
       exact fixedG_reg m 0 r
-  have ht : Tail m st'.data := ⟨hmem, hmt.df, hrdi, hregs⟩
+  exact .done _ ⟨hpc, hmem, hmt.df, hrdi, hregs⟩
+
+/-- **The sink closure's contract from `absorb`'s**: the closure (`movq (%rdi), %rdi; jmp absorb`), placed
+at `k`, meets `P`, `Q` when `absorb` meets `Pa`, `Qa` and each state of `P` has its return address and
+its environment's word mapped and not wrapping, and the state at `absorb`'s entry (`Tail`) meets `Pa`,
+with `Qa` from there giving `Q`. -/
+theorem closure_spec {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
+    {Pa P : MachineData → Prop} {Qa Q : MachineData → MachineData → Prop}
+    (habs : ProverAsm.Runtime.SpecOrStop (Kraken.Labels.label! ProverAsm.Contract.Commit.Merkle.absorbLabel) Pa Qa)
+    (hP : ∀ m, P m → Mapped m.dmem (rspOf m) 8 ∧ NoWrap (rspOf m) 8 ∧ Mapped m.dmem (reg m .rdi) 8 ∧
+      NoWrap (reg m .rdi) 8 ∧ ∀ m1, Tail m m1 → Pa m1 ∧ ∀ m', Qa m1 m' → Q m m') :
+    ProverAsm.Runtime.SpecOrStop (Kraken.Labels.label! closureLabel) P Q := by
+  intro m hm
+  obtain ⟨hrm, hrnw, hdm, hdnw, hcont⟩ := hP m hm
+  refine (closure_tail hp hk hrm hrnw hdm hdnw).bind fun ⟨d, pc⟩ ⟨hpc, ht⟩ => ?_
   obtain ⟨hPa, hQ⟩ := hcont _ ht
-  obtain ⟨d, pc⟩ := st'
   simp only at hpc
   subst hpc
   refine (habs d hPa).mono fun s hs => hs.imp (fun ⟨h1, h2, h3⟩ => ⟨h1.trans (retOf_tail ht), ?_, hQ _ h3⟩) id
-  rw [h2]
-  exact congrArg (· + 8#64) (hregs .rsp (by decide))
+  rw [h2, rspOf_tail ht]
 
 end
 
