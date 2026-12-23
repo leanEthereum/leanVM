@@ -123,7 +123,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
         (addrOf gPowInitVtableLabel, 40), (gtA, 56)] ++ gPowBlocks c.m0.dmem) p →
     OffRt c.σ c.T c.sc.tbs c.sc.off c.sc.lines p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p
   rodNw : FillRodataPlaced
-  gbRod : RegionsApart (gPowBlocks c.m0.dmem) fillRodata
+  gbRod : RegionsApart (gPowBlocks c.m0.dmem) (fillRodata ++ [(gtA, 56)])
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
 
 /-- `TableFillPre` gives the entry's facts. -/
