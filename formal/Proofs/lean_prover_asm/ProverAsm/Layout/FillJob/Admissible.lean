@@ -139,7 +139,7 @@ theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
   intro job Inv Same Ready Free
   refine ⟨_, _, fillW kind a, fun _ _ ↦ False, [addrOf gPowTablesLabel + 48#64], Unit,
     fun c ↦ [fun s ↦ (fillEff kind a c s.1, s.2)], fun _ ↦ (), fun _ ↦ True,
-    fillSame_upToBlocks hl hT56, hspec v kind hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
+    fillSame_upToBlocks hl hT56, hspec.jobSpec hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
     fill_confined hl hcell, fill_invFrame hT56, fun _ _ _ _ _ _ _ _ ↦ trivial, fill_invSame,
     fun _ _ _ _ _ ↦ trivial, ⟨fun d d' h _ hs ↦ ?_, fun _ _ _ _ _ _ ↦ trivial, fun c d d' hs p _ ↦
       fillEff_get?_congr hl c (.inr (hs p id).symm)⟩, fun w hw ↦ ?_,

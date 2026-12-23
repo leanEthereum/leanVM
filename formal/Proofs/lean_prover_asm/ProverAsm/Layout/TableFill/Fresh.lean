@@ -16,7 +16,7 @@ could hand out is a scratch line, live and apart from every other live block.
 
 namespace ProverAsm.Layout.TableFill
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64 ProverAsm.Statement.Commit.X64
 
 @[expose] public section
 
@@ -54,6 +54,26 @@ theorem gPowBuiltFresh_of_rtMem {σ0 : RtState} {T : Nat} {tbs : Nat → BitVec 
     (hf : ¬ TablesBuilt m → ∀ b ∈ gPowBlocks m', ∀ i < b.2, RtMem σ0 T lines0 d0 (b.1 + BitVec.ofNat 64 i)) :
     GPowBuiltFresh σ0 T lines0 m m' :=
   fun hnb b hb ↦ not_live_or_line_of_rtMem hla htls (hf hnb b hb)
+
+omit [Kraken.Labels] in
+/-- **The blocks a call keeps, from their bytes**: when every byte of a block the call handed out and kept
+(`NewLive`) is in one of the blocks `H`, all live after the call, each block live after it that was not live before
+it or was a scratch line then is one of `H` or a scratch line after it (`FillJobSpec`'s last clause, the statement's
+`NewLiveIn σ σ' T lines lines' H`): live blocks are pairwise apart and nonempty. -/
+theorem newLiveIn_of_bytes {σ σ' : RtState} {T : Nat} {lines lines' : Nat → BitVec 64 × Nat} {d : DataMem}
+    {H : List (BitVec 64 × Nat)} (hla : LiveApart σ' d) (hH : ∀ b ∈ H, b ∈ σ'.live)
+    (h : ∀ p, NewLive σ σ' T lines lines' p → InRegions H p) :
+    ∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
+      b ∈ H ∨ ∃ i < T, b = lineBlock (lines' i) := by
+  intro b hb hn
+  by_cases hl : ∃ i < T, b = lineBlock (lines' i)
+  · exact .inr hl
+  have hpos := (hla.2.2 b hb).2.2.2.2.1
+  have hq : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 0) := ProverAsm.Contract.Layout.inRange_off _ hpos
+  obtain ⟨g, hg, hin⟩ := h _ ⟨b, hb, hn, fun i hi he ↦ hl ⟨i, hi, he⟩, hq⟩
+  by_cases e : b = g
+  · exact .inl (e ▸ hg)
+  · exact (live_not_both hla hb (hH g hg) e hq hin).elim
 
 end
 
