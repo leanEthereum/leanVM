@@ -415,7 +415,7 @@ def FillCall4 (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec
     (st st1 : MachineState) (lf : Leaf) : Prop :=
   Match ((cPd t).envAt k g st.data) lf.S st1.data → lf.S.reg .rdi = some (tableData.getD t (.lit 0)) →
     lf.S.reg .rsi = some (.ptr 0 1352) → lf.S.reg .rcx = some (.var 222) →
-    lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) → ctx4 t lf.S = true →
+    lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) → ctx4 t lf.S = true → inTask0 lf.S = true →
     ∃ (fa : FillArgs) (taus : List Nat), fa.windows = winsOf st1.data.dmem (g 173) M.wins t ∧
       fa.height = 2 ^ taus.getD t 0 ∧
       (∀ i, M.fill t i = tableFill fa.trace fa.mem fa.gpow fa.prog fa.inputs taus t i) ∧
@@ -448,9 +448,9 @@ theorem cPd_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   all_goals try (rcases hi' with hi' | hi' <;> exact absurd hi' (by rw [hi]; decide))
   have hr' : r = 2113 := hr
   subst hr'
-  obtain ⟨rfl, hrsp, hrdi, hrsi, hrcx, hrdx, hctx, hok⟩ := leafS4_fill hl hs
+  obtain ⟨rfl, hrsp, hrdi, hrsi, hrcx, hrdx, hctx, hit, hok⟩ := leafS4_fill hl hs
   rw [hs] at hpc
-  obtain ⟨fa, taus, hws, hh, hM, hpre⟩ := hcall st1 lf hm hrdi hrsi hrcx hrdx hctx
+  obtain ⟨fa, taus, hws, hh, hM, hpre⟩ := hcall st1 lf hm hrdi hrsi hrcx hrdx hctx hit
   exact fill4 h hS8 hSl hfs htb hRO₂ ht hA hm hpc hrsp hrsi hok hws hh hM hkin hbufB hpre
 
 end

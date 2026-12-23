@@ -93,8 +93,16 @@ def ctxWords (k : Nat) : List (Nat × Sym) :=
 writes. -/
 def climF : List (Nat × Nat × Nat) := [(0, 1448, 1456), (rPool, 0, 640)]
 
+/-- The 8-byte word at `o` of region `r` of a leaf is `v`: each of its bytes is `v`'s, from a write or the cut's
+known words. -/
+def wordIs8 (S : SState) (r o : Nat) (v : Sym) : Bool :=
+  (List.range 8).all fun u => findWrite r (o + u) (S.mem ++ S.known) == some (v, u)
+
 /-- A leaf's `FillCtx` is table `k`'s (`ctxWords`). -/
-def ctx4 (k : Nat) (S : SState) : Bool := (ctxWords k).all fun q => wordOf8 S 0 q.1 == q.2
+def ctx4 (k : Nat) (S : SState) : Bool := (ctxWords k).all fun q => wordIs8 S 0 q.1 q.2
+
+/-- A leaf's `IN_TASK` (region 4) is clear. -/
+def inTask0 (S : SState) : Bool := findWrite 4 0 (S.mem ++ S.known) == some (.lit 0, 0)
 
 /-- The padding block's `free` is skipped for a capacity of `0` or `-1` (none): `cap - 1 ≥ 2^64 - 2`. -/
 def padCond : SBool := .not (.cmp .ult .W64 (.bin .sub .W64 (.var 206) (.lit 1)) (.lit 18446744073709551614))
@@ -129,7 +137,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if l == methodOf k (·.fill) && r == 2113 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && lf.S.reg .rsi == some (.ptr 0 1352) &&
         lf.S.reg .rcx == some (.var 222) && lf.S.reg .rdx == some (.ptr rWin (16 * columnBases.getD k 0)) &&
-        ctx4 k lf.S && callS4 [] [(0, 1448, 226)] A (cFlP k) lf.S climF
+        ctx4 k lf.S && inTask0 lf.S && callS4 [] [(0, 1448, 226)] A (cFlP k) lf.S climF
     else false
   | _ => false
 
