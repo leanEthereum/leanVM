@@ -123,12 +123,15 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
     HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
-base with the runtime after the dispatches so far. -/
+base with the runtime after the dispatches so far, the window's buffer and the table's handed out along the
+fragment, the window's buffer off the scratches' lines. -/
 def SinkReady (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
+    (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d) →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d
 
@@ -873,7 +876,8 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   have hCR := call_regions (msg := msg) h hSr hrt1 hrsp hfb1 hlb hpos hft1
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   have hSK : SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
-      j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1
+      j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hfb1 hlb
+        (fun r hr hn => (hft1 r hr hn).1) hJ1
   obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP⟩ := hSK
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
   have e48 : g 48 = BitVec.ofNat 64 (g 48).toNat := ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl
