@@ -385,6 +385,13 @@ def ShiftsFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
   L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ L.taus.toList.getD opKeccak 0 < 64 ∧
     ∀ c p, L.placements.getD c none = some p → p.variableCount < 64
 
+/-- **Each table's placed columns are over its height**: a placed column `i` of table `t` has `taus[t]` variables
+(`stacked_placements` at `column_kappas`), so `split_stack` hands it `2^{taus[t]}` slots, the height its fill
+asserts. -/
+def TableVars (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  ∀ t < 6, ∀ i < tableWidths.getD t 0, ∀ p, L.placements.getD (globalColumnBases.getD t 0 + i) none = some p →
+    p.variableCount = L.taus.toList.getD t 0
+
 /-- **Each cell's count is below the powers `build` tabulates**: `values(page, i)` reads `gpow[cell.count]`
 (`g_powers(span)`, `span` at least the run's `counts`), a bounds-checked index that panics past the end. The run's
 cells are read at most `counts` times, which the trace model gives the caller. -/
@@ -438,10 +445,11 @@ hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keep
 `q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
 writes no input lane, as `tableFill` says; and the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
 length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
-`2^taus[KECCAK]`, `2^variables`); each cell's count is below `build`'s `span` (`CountsBelowSpan`), so that the
-memory image's `gpow[cell.count]` does not panic; each bytecode counter is below `counts`
-(`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; and the counters' window is
-within `bytecode_count` (`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic. -/
+`2^taus[KECCAK]`, `2^variables`); each table's placed columns are over its height (`TableVars`), so that each
+window a table's fill gets is empty or of the table's height; the counters' window is within `bytecode_count`
+(`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic; each cell's count is below `build`'s
+`span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; and each bytecode counter
+is below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -479,8 +487,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
-    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧
-    BytecodeWindowFits a
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ BytecodeWindowFits a ∧
+    CountsBelowSpan a ∧ BytecodeCountsBelow a
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

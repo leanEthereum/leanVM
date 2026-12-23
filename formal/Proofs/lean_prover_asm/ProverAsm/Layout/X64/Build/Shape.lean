@@ -5,6 +5,7 @@ public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Witness.Columns.Placed
 public import ProverAsm.Model.Witness.Columns.Equiv
 import Common.Log2Ceil
+import ProverAsm.Model.Orch.LayoutFacts
 import ProverAsm.Heavy
 
 /-!
@@ -20,8 +21,10 @@ column, `q_keccak` among them, has at most `2^mu` words.
 - `placedTotal_le_stackLog`: the placed columns fit in the stack `placementsOf` gives;
 - `layoutOf_shape`: `layoutOf`'s shape is `placementsOf`'s stack log-size and committed lanes;
 - `shape_of_layoutOf`: the stack's bounds, from `mu ≤ MAX_STACKED_LOG`;
-- `kappa_le_stackLog`, `shiftsFit_of_layoutOf`, `buildPre_shape_of_layoutOf`: `ShiftsFit`, each placed column and
-  `KECCAK`'s height at most the stack's log-size.
+- `kappa_le_stackLog`, `shiftsFit_of_layoutOf`: `ShiftsFit`, each placed column and `KECCAK`'s height at most the
+  stack's log-size;
+- `tableVars_of_layoutOf`: `TableVars`, each placed column of table `t` over `taus[t]` (`columnKappas`);
+- `buildPre_shape_of_layoutOf`: both, from `layout_of`'s `Ok` exit.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -135,12 +138,39 @@ theorem shiftsFit_of_layoutOf {logBc logMem : Nat} {rows : Vector Nat 6}
         · rw [hsl] at hs
           exact absurd rfl hs
 
-/-- **`BuildPre`'s shape clause from `layout_of`'s `Ok` exit**: the layout `layout_of` leaves (`loc.layoutRs m`). -/
+/-- **`layoutOf`'s placed table columns are over their tables' heights**: a placed column of table `t` has
+`columnKappas`' log-size, `taus[t]`. -/
+theorem tableVars_of_layoutOf (logBc logMem : Nat) (rows : Vector Nat 6) :
+    TableVars (ProverAsm.Model.Layout.layoutOf logBc logMem rows) := by
+  intro t ht i hi p h
+  obtain ⟨hpl, -⟩ := layoutOf_placements logBc logMem rows
+  set ks := layoutKappas logBc logMem rows with hks
+  obtain ⟨c, hc⟩ : ∃ c, c = globalColumnBases.getD t 0 + i := ⟨_, rfl⟩
+  rw [← hc] at h
+  rw [hpl, placementsOf_eq] at h
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx] at h
+  rcases hk : ks[c]? with _ | kc
+  · simp [hk] at h
+  · simp only [hk, Option.map_some, Option.getD_some, Nat.zero_add] at h
+    have hkc : ks.getD c 0 = kc := by
+      rw [List.getD_eq_getElem?_getD, hk, Option.getD_some]
+    have hv : p.variableCount = kc := by
+      split at h
+      · cases h
+      · unfold placementOf at h
+        split at h
+        · cases h; rfl
+        · split at h
+          · cases h
+          · cases h; rfl
+    rw [hv, ← hkc, hks, layoutKappas, hc, ProverAsm.Model.Orch.columnKappas_getD _ _ _ ht hi]
+
+/-- **`BuildPre`'s shape clauses from `layout_of`'s `Ok` exit**: the layout `layout_of` leaves (`loc.layoutRs m`). -/
 theorem buildPre_shape_of_layoutOf [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat}
     {σ : ProverAsm.Runtime.RtState} {loc : LayoutOfLoc} {m m' : MachineData}
-    (h : LayoutOfFragOk rt S σ loc m m') : ShiftsFit (loc.layoutRs m) := by
+    (h : LayoutOfFragOk rt S σ loc m m') : ShiftsFit (loc.layoutRs m) ∧ TableVars (loc.layoutRs m) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hmu⟩ := h
-  exact shiftsFit_of_layoutOf hmu
+  exact ⟨shiftsFit_of_layoutOf hmu, tableVars_of_layoutOf _ _ _⟩
 
 end
 
