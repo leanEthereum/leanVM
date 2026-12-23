@@ -82,8 +82,8 @@ theorem old_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) {a : 
 
 /-- **The frame's context**: the old buffers only `pair` writes. -/
 theorem ctx (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hS : 128 ≤ S) :
-    Ctx rt 128 S (old bP bL) σ0 m0 :=
-  ⟨pre_rt h, hS, fun _ ha => old_mine h ha⟩
+    Ctx 128 S (old bP bL) σ0 m0 :=
+  Ctx.of_pre (pre_rt h) hS fun _ ha => old_mine h ha
 
 end
 

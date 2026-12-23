@@ -239,7 +239,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
       InRegions ([] ++ c.blocks) (b + BitVec.ofNat 64 j) := fun r hr b sz hb j hj => by
     obtain ⟨-, rfl, rfl⟩ := hreg5 r hr b sz hb
     exact node_byte (by omega) hj
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 29)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

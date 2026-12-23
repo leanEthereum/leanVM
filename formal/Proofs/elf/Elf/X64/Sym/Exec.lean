@@ -1140,6 +1140,10 @@ def sllvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .sh
 /-- `~~~x &&& y` of two 64-bit lanes (`VPANDN`). -/
 def andnLane (x y : Sym) : Sym := mkBin .and .W64 (mkUn .not .W64 x) y
 
+/-- The first `n` lanes of `ls` are all zero. -/
+def allZero (n : Nat) (ls : List Sym) : SBool :=
+  (List.range n).foldr (fun j acc => .and (.cmp .eq .W64 (vlaneAt ls j) (.lit 0)) acc) (.lit true)
+
 /-- Byte `t` of a number. -/
 def byteAt (c t : Nat) : Nat := c / 2 ^ (8 * t) % 256
 
@@ -1796,6 +1800,13 @@ def bcastb (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SSt
   let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => rep8 (mkUn .trunc .W8 x))
   fall S'
 
+/-- `VPTEST a, b`: ZF that `a &&& b` is zero, CF that `~~~a &&& b` is, SF and OF cleared. -/
+def ptest (a b : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let lb ← S.readV b
+  let la ← S.readV a
+  fall (S.setFlags ⟨some (allZero (vlanes w) (zipL (vlanes w) andnLane la lb)),
+    some (allZero (vlanes w) (zipL (vlanes w) (mkBin .and .W64) la lb)), some (.lit false), some (.lit false)⟩)
+
 /-- `VPMOVMSKB dst, src`: the top bit of each byte of `src`, in the low bits of the 32-bit `dst`. -/
 def movmskb (dst : Reg .W32) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let ls ← S.vreg src.base
@@ -1890,6 +1901,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vpbroadcast .W32 dst src, S => VStep.bcastd dst src S
   | _, .vpbroadcast .W16 dst src, S => VStep.bcastw dst src S
   | _, .vpbroadcast .W8 dst src, S => VStep.bcastb dst src S
+  | _, .vptest a b, S => VStep.ptest a b S
   | .W128, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
   | .W256, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S

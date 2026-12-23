@@ -55,7 +55,13 @@ theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   have hrdi : st1.data.regs.get64 .rdi = (Sym.var 33).eval (cM.envAt k g st.data) :=
     hm.regs .rdi (.var 33) (by decide +kernel)
   have hspec : Spec (Kraken.Labels.label! "malloc") _ _ := hmal σr
-  have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hdf1⟩ : RtPre rt Srt σr st1.data ∧ st1.data.df = false)
+  have hn0 : 0 < (reg st1.data .rdi).toNat := by
+    have h : (reg st1.data .rdi).toNat = 16 * (kOf nl + 1) := by
+      rw [show reg st1.data .rdi = _ from hrdi]
+      exact hmf.2.2
+    omega
+  have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn0, hdf1⟩ :
+    RtPre rt Srt σr st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false)
   have hcall := At2.call (B := cB) (σ := []) (res := [(.rax, 30)]) (resM := []) (p := 6)
     (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0) (P' := fact rt σ0 m0 nl rw dw lw 4)
     (Rc := fun a => σr.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)

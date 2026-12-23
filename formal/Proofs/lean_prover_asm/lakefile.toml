@@ -26,6 +26,8 @@ defaultTargets = [
   "ProverAsmContractCommit",
   "ProverAsmCommitKeepX64",
   "ProverAsmLayoutFragX64",
+  "ProverAsmLayoutBuildX64",
+  "ProverAsmLayoutTablesX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -69,16 +71,21 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmBusProductsInto",
+  "ProverAsmBusBalanceCallees",
   "ProverAsmBusBalance",
   "ProverAsmBusLeafLayout",
   "ProverAsmRuntimeX64",
+  "ProverAsmBusFlush",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
-  "ProverAsmContractLayout",
   "ProverAsmContractSort",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirRecDrain",
+  "ProverAsmModelSort",
+  "ProverAsmBusSort",
 ]
 
 [leanOptions]
@@ -251,6 +258,20 @@ name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
+# The machine code of `leaf::prove_balance`'s small callees against their contracts
+# (`ProverAsm/Bus/X64/BalanceCallees*`, `Contract.Bus.BalanceCallees`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusBalanceCallees"
+roots = []
+globs = ["ProverAsm.Bus.X64.BalanceCallees.+"]
+
+# `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): its blocks on
+# Kraken's semantics, joined in `flush_spec`.
+[[lean_lib]]
+name = "ProverAsmBusFlush"
+roots = []
+globs = ["ProverAsm.Bus.X64.Flush.+"]
+
 # `leaf::prove_balance`'s machine code against its contract (`ProverAsm/Bus/X64/Balance*`), through the symbolic
 # executor's cuts.
 [[lean_lib]]
@@ -306,6 +327,12 @@ globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 name = "ProverAsmWhirFoldRows"
 roots = []
 globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `recursive_prover_with_prepared_basis`'s pool job `drain_into_slots<F192, map_reduce<…>>` (`ProverAsm/Whir/X64/RecDrain*`).
+[[lean_lib]]
+name = "ProverAsmWhirRecDrain"
+roots = []
+globs = ["ProverAsm.Whir.X64.RecDrain.+"]
 
 # `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
 # (`ProverAsm/Field`).
@@ -394,6 +421,20 @@ name = "ProverAsmLayoutFragX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Frag.+"]
 
+# `layout::build` inlined into `cpu::prove_execution` (`ProverAsm/Layout/X64/Build*`), the fragment of
+# `Contract.Layout.BuildSpec`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutBuildX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Build.+"]
+
+# The tables' `n_committed_columns` and `padding` (`Contract.Layout.NCommittedSpec`, `PaddingSpec`), the build
+# fragment's leaf callees.
+[[lean_lib]]
+name = "ProverAsmLayoutTablesX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Tables.+"]
+
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
 # The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
@@ -409,20 +450,20 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
   "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild", "ProverAsm.Runtime.Sites.NttDrivers"]
 
 # The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
-# witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
-# sites (`ProverX64V3Clmul.Runtime`).
+# witnesses that the contracts' hypotheses hold together, calls that dispatch composed, and the contracts
+# applied at ingested call sites (`ProverX64V3Clmul.Runtime`).
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.Footprint",
-  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.Footprint",
+  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
@@ -693,6 +734,19 @@ globs = ["ProverAsm.Contract.Bus.+"]
 name = "ProverAsmContractLayout"
 roots = []
 globs = ["ProverAsm.Contract.Layout.+"]
+
+# The prover's slice sorts on lists (`ProverAsm/Model/Sort`): orders, stable sorts, the insertion step.
+[[lean_lib]]
+name = "ProverAsmModelSort"
+roots = []
+globs = ["ProverAsm.Model.Sort.+"]
+
+# The prover's slice sorts' machine code against their contracts (`ProverAsm/Bus/X64/Sort*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusSort"
+roots = []
+globs = ["ProverAsm.Bus.X64.Sort.+"]
 
 # The prover's slice sorts' contracts (`ProverAsm/Contract/Sort`): `prove_balance`'s and `split_stack`'s.
 [[lean_lib]]

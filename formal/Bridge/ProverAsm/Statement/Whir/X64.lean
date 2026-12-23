@@ -293,11 +293,11 @@ constants (`RcAt`); `ts` and `calleeTables` at their labels, apart from `rs`; th
 `grind`'s closure vtable none of the runtime's and none of the pool's (`RodataSafe`), which the
 calls that allocate or dispatch may write; the vtable holding its `call` slot; the vtables of the jobs
 the callees publish and of the sink the recursive prover hands to `transform` (`whirVtables`,
-`transformVtables`, `rowsVtables`, `fillEqVtables`); the thread's block of
-thread-local storage at `tb`, the `tls_index` at `tlsIndex` with offset `0` (local-dynamic), the thread's `IN_TASK` at
-`tb + dtpoff` clear; the memory `grind` reads besides its state (`GrindShared`, with the
+`transformVtables`, `rowsVtables`, `fillEqVtables`); the thread's block of thread-local storage at `tb`, the
+`tls_index` at `inTaskTlsIndexLabel` with offset `0` (local-dynamic), the thread's `IN_TASK` at
+`tb + addrOf inTaskDtpoffLabel` clear; the memory `grind` reads besides its state (`GrindShared`, with the
 `WORKER_ID` at `cell`) apart from the stack, the read-only data and `rs`, and not the runtime's. -/
-def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell tlsIndex dtpoff : BitVec 64)
+def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64)
     (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   PanicFree S rs m ∧ TranscriptTier.RcAt m.dmem ∧ TablesAt m S (ts ++ calleeTables) ∧
     (∀ r ∈ rs, ApartTables r.1 r.2 (ts ++ calleeTables)) ∧
@@ -307,8 +307,9 @@ def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
     VtableSlotAt m.dmem (addrOf TranscriptTier.grindVtableLabel) vtableCall
       (Kraken.label! TranscriptTier.grindClaimSym) ∧
     VtablesAt m.dmem (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables) ∧
-    Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (tb + dtpoff) 1 0 ∧
-    ∀ q, TranscriptTier.GrindShared pool wp T tb cell tlsIndex dtpoff m.dmem q →
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    ∀ q, TranscriptTier.GrindShared pool wp T tb cell m.dmem q →
       ¬ InRegions (TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs) q ∧ ¬ σ.own q
 
 /-! ## `stack_open::open_batch_mixed_whir_stacked` -/
@@ -394,10 +395,10 @@ them and none of the read-only data; the pool's memory and the statics a dispatc
 the stack, the scratches, the regions and the blocks (`SharedApart`, which the return's `DispatchRt`
 needs). -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
-    (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
+    (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
-    CalleesPre S σ T pool wp tb cell tlsIndex dtpoff openTables
+    CalleesPre S σ T pool wp tb cell openTables
       (a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions T) m ∧ VtablesAt m.dmem openVtables ∧
     reg m .rdi = a.ps ∧ ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧
     (reg m .rsi).toNat = a.μ ∧ Whir.ladder a.μ a.ρ = some a.levels ∧
@@ -429,14 +430,14 @@ scratches some lines, the pool ready for the next dispatch), the taken blocks an
 old buffers the ones it may hand back; `IN_TASK` is clear; memory changes only in the `ProverState`,
 those blocks, `IN_TASK` and where code that dispatches may write (`DispatchMem`, the scratches with
 what they regrow into among it). -/
-def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
+def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + dtpoff) 1 0 ∧
+    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
-      InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
+      InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
     ProverStateAt m'.dmem a.ps sponge' proof' openings' bufs' ∧
     (Accepts a.program (some a.script) a.sponge a.trees →
       match runBytes a.program a.script a.sponge a.trees with
@@ -446,18 +447,16 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
 
 /-- **`open_batch_mixed_whir_stacked`'s contract**, on a pool of `T` threads, the dispatcher's
 `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`,
-and the local-dynamic access to `IN_TASK` through `tlsIndex` and `dtpoff`. -/
-def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) :
-    Prop :=
+and the local-dynamic access to `IN_TASK` through `inTaskTlsIndexLabel` and `inTaskDtpoffLabel`. -/
+def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! openLabel)
-    (OpenPre rt S σ T pool wp tb cell tlsIndex dtpoff sc a)
-    (OpenPost rt S σ T pool wp cell tb dtpoff sc a)
+    (OpenPre rt S σ T pool wp tb cell sc a)
+    (OpenPost rt S σ T pool wp cell tb sc a)
 
 /-! ## The theorems -/
 
 /-- The runtime's callees' budget, the budget of the stack `open_batch_mixed_whir_stacked`'s
-callees use, `SCRATCH`'s offset in the thread's block of thread-local storage (its `@DTPOFF`),
-and the local-dynamic access to `IN_TASK`: the `tls_index` its `@TLSLD` names and its `@DTPOFF`.
+callees use, and `SCRATCH`'s offset in the thread's block of thread-local storage (its `@DTPOFF`).
 All are free until the end theorem fixes them from the ingested code and the host's relocations
 (`calls` from the call graph's deepest callee, as lane B pins it). -/
 structure Frames where
@@ -467,10 +466,6 @@ structure Frames where
   calls : Nat
   /-- `SCRATCH`'s offset in the thread's block of thread-local storage. -/
   scratchOff : Nat
-  /-- The `tls_index` of `IN_TASK@TLSLD`. -/
-  tlsIndex : BitVec 64
-  /-- `IN_TASK@DTPOFF`, the byte's offset in the thread's block. -/
-  dtpoff : BitVec 64
 
 /-- **The x86-64 contract of the ring switch and the WHIR opening**, on any host placing the pinned
 functions (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local
@@ -480,7 +475,7 @@ ingested code, as `Commit.X64.Theorems`'s. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `open_batch_mixed_whir_stacked` writes the specification's ring switch and opening. -/
   «open» : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    OpenSpec rt (openStack F.calls) cell tb F.scratchOff F.tlsIndex F.dtpoff
+    OpenSpec rt (openStack F.calls) cell tb F.scratchOff
 
 end
 

@@ -111,10 +111,10 @@ theorem blk_mine (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) {
 
 /-- **The frame's context**: the counter's tree only `drop_glue` writes. -/
 theorem ctx (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hS : 144 ≤ S) :
-    Ctx rt 144 S (formBlocks tc) σ0 m0 :=
-  ⟨pre_rt h, hS, fun _ ha => blk_mine h (by
+    Ctx 144 S (formBlocks tc) σ0 m0 :=
+  Ctx.of_pre (pre_rt h) hS fun _ ha => blk_mine h (by
     obtain ⟨b, hb, hin⟩ := ha
-    exact ⟨b, List.mem_append_right _ hb, hin⟩)⟩
+    exact ⟨b, List.mem_append_right _ hb, hin⟩)
 
 /-- The regions `rsA` are data memory at the entry. -/
 theorem rsA_mapped (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) {r : BitVec 64 × Nat}
@@ -132,7 +132,7 @@ theorem rsA_mapped (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
 
 /-- **The regions read from RDI, RSI and RDX are the function's.** -/
 theorem rsA_mine (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {r : BitVec 64 × Nat} (hr : r ∈ rsA m0) {j : Nat} (hj : j < r.2) :
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) {r : BitVec 64 × Nat} (hr : r ∈ rsA m0) {j : Nat} (hj : j < r.2) :
     NoWrap r.1 r.2 ∧ Mine (formBlocks tc) σ0 S m0 (r.1 + BitVec.ofNat 64 j) := by
   have hrP : r ∈ rsP m0 p s suf.length := List.mem_append_left _ hr
   obtain ⟨hnw, hst, hbl⟩ := (pre_rs h).1 r hrP
@@ -200,7 +200,7 @@ theorem base0 (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) 
 
 /-- **A `Std` cut is standard**: `N = 5`, the result apart from the GOT slots. -/
 theorem std_cut (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
     StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g := by
   obtain ⟨h17, h5, h4, h3, h18⟩ := base0 hA hc

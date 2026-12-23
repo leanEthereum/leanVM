@@ -430,7 +430,7 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
   -- `r_i`, as at the entry.
   have hrE : EAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 (24 * i)) r[i] := by
     refine eAt_of_agree (hpre.rAt i hi) fun t ht ↦ hL.same _ ?_ ?_
-    · refine not_inRange_of_apart (Or.symm hpre.apOR) hpre.nwO ?_
+    · refine not_inRange_of_apart (Or.symm (hpre.apOR (by omega))) hpre.nwO ?_
       rw [addr_ofNat_add, toNat_add_ofNat (by omega)]
       omega
     · intro h

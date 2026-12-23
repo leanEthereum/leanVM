@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Twiddle
 public import ProverAsm.Commit.X64.TwiddleSlow
+public import ProverAsm.Heavy
 
 /-!
 # `AdditiveNttF64::twiddle` meets its contract (x86-64)
@@ -24,5 +25,7 @@ theorem twiddle_correct [Host] {k : Nat} (hp : Placed code k) : TwiddleSpec := f
   · exact TwiddleSlow.twiddle_slow hp (by omega) m hpre
 
 end
+
+#guard_axioms twiddle_correct
 
 end ProverAsm.Commit.X64
