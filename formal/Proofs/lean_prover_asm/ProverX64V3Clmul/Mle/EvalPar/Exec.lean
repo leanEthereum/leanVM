@@ -44,7 +44,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearMleEval
 open ProverX64V3Clmul.Pool (slice)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel inTaskTlsIndexLabel)
 
 @[expose] public section
 
@@ -347,6 +347,22 @@ public theorem zero1Facts : ∀ S' ∈ [wZero1.S0],
     S'.mem = [⟨1, 0, 8, .lit 0⟩] ∧
     S'.reg .rdx = some (.bin .sub .W64 (.reg .rdx) (.lit 18446744073709551488)) ∧
     S'.reg .rsp = some (.ptr 0 8) ∧ keepsAll S' [.rax, .rcx, .rbp, .r12, .r13] = true := by
+  decide +kernel
+
+/-- The closure's words and `__tls_get_addr` on `IN_TASK`'s `tls_index`. -/
+public theorem tlsFacts : wTls.S0.reg .rdi = some (.label inTaskTlsIndexLabel) ∧
+    wTls.S0.reg .rsp = some (.ptr 0 0) ∧ wTls.S0.reg .rbx = some (.load 0 40 8) ∧
+    wTls.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 192, 8, .ptr 0 200⟩, ⟨0, 184, 8, .ptr 0 128⟩,
+      ⟨0, 144, 8, .load 0 40 8⟩, ⟨0, 136, 8, .lit 1⟩, ⟨0, 128, 8, .reg .r13⟩] ∧
+    keepsAll wTls.S0 [.rbp, .r12, .r13] = true := by
+  decide +kernel
+
+/-- `IN_TASK` set, the rows `len >> low_vars`, to the inline path or the pool's. -/
+public theorem mleTaskFacts : ∀ S' ∈ [wTask.S2, wTask.S3],
+    S'.reg .r14 = some (.bin .add .W64 (.reg .rax) (.label inTaskDtpoffLabel)) ∧
+    S'.reg .r12 = some (.bin .shr .W64 (.reg .r12) (.load 0 16 8)) ∧
+    S'.reg .rsp = some (.ptr 0 8) ∧ S'.mem = [⟨2, 0, 1, .lit 1⟩] ∧
+    keepsAll S' [.rbx, .rbp, .r13] = true := by
   decide +kernel
 
 sym_walk wStop58 := run code (jumpTable code) [] 58 stopS
