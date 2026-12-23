@@ -991,7 +991,9 @@ theorem build_pre :
       obtain rfl : i = 0 := by change i < 1 at hi; omega
       decide, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide⟩
+      decide, fun p h ↦ by
+      change pls.getD 4 none = some p at h
+      cases h.symm.trans (rfl : pls.getD 4 none = none)⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]

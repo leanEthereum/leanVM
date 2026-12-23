@@ -397,6 +397,14 @@ past every counter (`crates/prover/lean_vm_core/src/cpu/execute.rs:918`), which 
 def BytecodeCountsBelow (a : BuildArgs) : Prop :=
   ∀ i (h : i < a.bytecodeCount.size), a.bytecodeCount[i] < a.counts
 
+/-- **The bytecode counters' window is within `bytecode_count`**: `split_stack` hands the column
+`BYTECODE_FINAL_COUNTERS` `2^variables` slots when placed (none when not), and the counters' fill reads
+`tr.bytecode_count[i]` for each slot `i`, a bounds-checked index that panics past the end. `layout_of` sizes the
+column by the bytecode (`Model.Layout.layoutOf`'s `bytecodeBlock logBytecode`), and `execute` keeps a counter per
+`pc` (`crates/prover/lean_vm_core/src/cpu/execute.rs:480`). -/
+def BytecodeWindowFits (a : BuildArgs) : Prop :=
+  ∀ p, a.layout.placements.getD bytecodeFinalCounters none = some p → 2 ^ p.variableCount ≤ a.bytecodeCount.size
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -431,8 +439,9 @@ hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keep
 writes no input lane, as `tableFill` says; and the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
 length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
 `2^taus[KECCAK]`, `2^variables`); each cell's count is below `build`'s `span` (`CountsBelowSpan`), so that the
-memory image's `gpow[cell.count]` does not panic; and each bytecode counter is below `counts`
-(`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic. -/
+memory image's `gpow[cell.count]` does not panic; each bytecode counter is below `counts`
+(`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; and the counters' window is
+within `bytecode_count` (`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -470,7 +479,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
-    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧
+    BytecodeWindowFits a
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
