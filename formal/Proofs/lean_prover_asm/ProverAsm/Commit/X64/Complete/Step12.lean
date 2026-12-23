@@ -182,7 +182,8 @@ theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
     refine .done _ (.inr ⟨_, hA1.nextF (B := c15) hm hpc (k0 := 18) (σ := σ12) (p := 2) (lim := limF) hok hfr
       hal (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eD32_cov h)) .inr) ?_,
-      ⟨e 20 (by decide) (by decide), e 21 (by decide) (by decide), e 42 (by decide) (by decide)⟩⟩)
+      ⟨e 20 (by decide) (by decide), e 21 (by decide) (by decide), e 42 (by decide) (by decide),
+        e 22 (by decide) (by decide)⟩⟩)
     have e20 : gOf σ12 (c12.envAt k g1 st.data) 20 = g 20 := e 20 (by decide) (by decide)
     have e21 : gOf σ12 (c12.envAt k g1 st.data) 21 = g 21 := e 21 (by decide) (by decide)
     have e22 : gOf σ12 (c12.envAt k g1 st.data) 22 = g 22 := e 22 (by decide) (by decide)

@@ -102,7 +102,7 @@ theorem entry_step (hk : Placed code k) (hp : Pre c) :
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eE8_cov h)) .inr) ?_⟩)
     refine ⟨(df_leaf hm).trans hp.df, hgN σE8 rfl, 64, c.st, hp.mem_tr hN hM0 hs, PreC.fr_tr hF0 hs, ?_⟩
     rw [hg σE8 20 rfl, hgL σE8 21 rfl, hgF σE8 22 rfl]
-    refine ⟨rfl, hp.fits, ?_, hp.cutLe, hp.pow, hp.aligned, hin, hne⟩
+    refine ⟨rfl, hp.fits, ?_, hp.cutLe, hp.pow, hp.aligned, hin, hne, hp.pin0⟩
     unfold Fuel
     split <;> omega
   · -- the whole level: its climb
@@ -120,7 +120,7 @@ theorem entry_step (hk : Placed code k) (hp : Pre c) :
     have hf0 : c.first = 0 := by omega
     have hok := hp.fits
     rw [CompleteOk, ite_eq_left hw] at hok
-    refine ⟨?_, heq, hp.cutLe, hL, fun i hi => hok.1 i (by omega) (by omega)⟩
+    refine ⟨?_, heq, hp.cutLe, hL, fun i hi => hok.1 i (by omega) (by omega), hp.pin0⟩
     show _ = complete keccakF1600 (63 + 1) c.st c.level c.first c.n
     rw [complete, ite_eq_left hw]
 

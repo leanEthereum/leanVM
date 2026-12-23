@@ -180,7 +180,7 @@ theorem c15_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
   refine .done _ (.inr ⟨_, hA.nextF (B := cX) hm hpc (k0 := 18) (σ := σ15) (p := 3) (lim := limF) e15_ok hfr
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e15_cov h)) .inr) ?_,
-    rfl, rfl, rfl⟩)
+    rfl, rfl, rfl, rfl⟩)
   · have hb3 : (cX.envAt k (gOf σ15 (c15.envAt k g st.data)) s.data).base 3 =
         gOf σ15 (c15.envAt k g st.data) 39 := Env.base_eq rfl
     simp only [cX, List.mem_cons, List.not_mem_nil, or_false] at hq

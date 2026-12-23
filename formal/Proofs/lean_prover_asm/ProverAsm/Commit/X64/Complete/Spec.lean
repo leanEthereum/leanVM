@@ -48,7 +48,7 @@ def μ (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Nat
   | _, g, _ => 2 * (g 29).toNat
 
 theorem rnd_keep {c : Call} {g g' : Nat → BitVec 64} (h : Keep g g') : c.rnd g' = c.rnd g := by
-  obtain ⟨h20, h21, -⟩ := h
+  obtain ⟨h20, h21, -, -⟩ := h
   unfold Call.rnd
   rw [h20, h21]
 
@@ -60,6 +60,18 @@ theorem Call.p5_29 {c : Call} {g : Nat → BitVec 64} {d : MachineData} (h : c.P
     · rw [h0]; decide
     · exact (Nat.log2_lt (by omega)).mpr (g 20).isLt
   omega
+
+/-- A call that pins nothing takes the facts of one that does, at the outer loop's head. -/
+theorem Call.P8_top {c : Call} {q : Builder → Prop} (htop : ∀ s, c.pin s) {g : Nat → BitVec 64} {d : MachineData}
+    (h : ({ c with pin := q } : Call).P8 g d) : c.P8 g d := by
+  obtain ⟨hdf, h42, fuel, stc, hM, hF, a, b, c1, d1, e, f, g1, h1, -⟩ := h
+  exact ⟨hdf, h42, fuel, stc, hM, hF, a, b, c1, d1, e, f, g1, h1, htop _⟩
+
+/-- A call that pins nothing takes the facts of one that does, at the whole level's climb. -/
+theorem Call.P2_top {c : Call} {q : Builder → Prop} (htop : ∀ s, c.pin s) {g : Nat → BitVec 64} {d : MachineData}
+    (h : ({ c with pin := q } : Call).P2 g d) : c.P2 g d := by
+  obtain ⟨hdf, h42, stc, hM, hF, a, b, c1, d1, e, -⟩ := h
+  exact ⟨hdf, h42, stc, hM, hF, a, b, c1, d1, e, htop _⟩
 
 section
 variable [Host] {k : Nat} {c : Call}
@@ -73,7 +85,7 @@ theorem PreC.p10_29 (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h :
 
 /-- **A step of `complete`**: from each cut to the return, a stop, or a cut of smaller measure. -/
 theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) (j : Nat)
-    (g : Nat → BitVec 64) (st : MachineState)
+    (g : Nat → BitVec 64) (st : MachineState) (htop : j = 5 → ∀ s, c.pin s)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
       At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st := by
@@ -117,12 +129,12 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
       rw [rnd_keep hK]; omega
   | 5, hA =>
     refine Eventually.mono (cX_step hk hp hA) fun s h => ?_
-    rcases h with h | ⟨g', h, hlt⟩ | ⟨g', h⟩
+    rcases h with h | ⟨g', h, hlt, -⟩ | ⟨g', h, -⟩
     · exact .inl (.inl h)
-    · refine .inr ⟨0, g', h, ?_⟩
+    · refine .inr ⟨0, g', { h with p := Call.P8_top (htop rfl) h.p }, ?_⟩
       show 300 * (c.rnd g' + 1) + 200 < 300 * (c.rnd g + 1)
       omega
-    · refine .inr ⟨6, g', h, ?_⟩
+    · refine .inr ⟨6, g', { h with p := Call.P2_top (htop rfl) h.p }, ?_⟩
       show 200 < 300 * (c.rnd g + 1)
       omega
   | 6, hA =>
@@ -152,12 +164,15 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
 theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
     (hS : fsz + hashManyStack S0 ≤ S) : CompleteSpec S 4 := by
   intro st np up ups fp level first n m hpre
-  let c : Call := ⟨S, S0, m, st, np, up, ups, fp, level, first, n⟩
-  have hp : Pre c := Pre.of hpre hS
+  let c : Call := ⟨S, S0, m, st, np, up, ups, fp, level, first, n, fun _ => True⟩
+  have hp : Pre c := Pre.of hpre hS trivial
   have hl : Kraken.label! completeLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  have hstep := complete_step hk hp.toPreC hHM
-  refine Eventually.mono (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => h
+  have hstep := fun j g st => complete_step hk hp.toPreC hHM j g st fun _ _ => trivial
+  refine Eventually.mono (p := fun s => c.Done s ∨ AtStop s)
+    (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => by
+      rcases h with ⟨h1, h2, h3, -⟩ | h
+      exacts [.inl ⟨h1, h2, h3⟩, .inr h]
   rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩
   · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
       (j := 0) hA

@@ -109,7 +109,7 @@ theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
     refine .done _ (.inr (.inr ⟨_, hA.nextF (B := c5) hm hpc (k0 := 18) (σ := σ2_5) (p := 2) (lim := limF)
       e2_5_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e2_5_cov h)) .inr) ?_,
-      rfl, rfl, rfl⟩))
+      rfl, rfl, rfl, rfl⟩))
     refine ⟨0, ⟨(df_leaf hm).trans hdf, h42, stc, hW, Nat.zero_le _, hp.mem_tr hN hM hs, PreC.fr_tr hF hs⟩,
       ⟨hnp, aSym_eval h42 hNlt hc264 (by omega), twoNSym_eval h42 hNlt, (Nat.add_zero _).symm,
         Nat.shiftRight_zero.symm⟩, ?_, ?_⟩
@@ -127,7 +127,7 @@ theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g 
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
   obtain ⟨hL, hn⟩ := Call.whole_shape hN hW
   have hW' := hW
-  obtain ⟨-, -, hcL, -, hwr⟩ := hW'
+  obtain ⟨-, -, hcL, -, hwr, -⟩ := hW'
   generalize hLd : (g 21).toNat = L at *
   generalize hnd : (g 20).toNat = n at *
   have hlogn : Nat.log2 n = h - L := by rw [hn, Nat.log2_two_pow]
@@ -201,7 +201,7 @@ theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g 
     (σ := σ5) (res := []) (resM := []) (p := 2) (lim := limF) (clim := []) (cp := [])
     (Rc := fun a => InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a ∨
       InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a) e5_ok ?_)
-    fun s2 h => ⟨_, h, ⟨rfl, rfl, rfl⟩, rfl⟩
+    fun s2 h => ⟨_, h, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
   intro s2 ⟨hbytes, ⟨hso, hsv⟩, hdf2⟩
   have hso' : SameOutside s.data.dmem s2.data.dmem fun a =>
       InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a ∨
@@ -328,7 +328,7 @@ theorem c5r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
     refine .done _ (.inr ⟨_, hA.nextF (B := c5) hm hpc (k0 := 18) (σ := σ5r) (p := 2) (lim := limF)
       e5r_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e5r_cov h)) .inr) ?_,
-      ⟨rfl, rfl, rfl⟩, by show (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat < _; omega⟩)
+      ⟨rfl, rfl, rfl, rfl⟩, by show (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat < _; omega⟩)
     refine ⟨t + 1, ⟨(df_leaf hm).trans hdf, h42, stc, hW, htl, hp.mem_tr hN hM hs, PreC.fr_tr hF hs⟩, hL, ?_, ?_⟩
     · show t + 1 + (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat = Nat.log2 (g 20).toNat
       omega

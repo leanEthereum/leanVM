@@ -42,12 +42,12 @@ abbrev Hx : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a => c.X a
 def Group (fuel : Nat) (stc : Builder) (L F n : Nat) : Prop :=
   complete keccakF1600 fuel stc L F n = c.target ∧ CompleteOk keccakF1600 fuel stc L F n ∧
     Fuel (Nat.log2 c.N) L n fuel ∧ c.cut ≤ L ∧ (∃ k, n = 2 ^ k) ∧ F % n = 0 ∧ F + n ≤ c.N >>> L ∧
-    n ≠ c.N >>> L
+    n ≠ c.N >>> L ∧ c.pin stc
 
 /-- **The whole level `L`**, its `n` nodes written, their climb to the root the call's result. -/
 def Whole (stc : Builder) (L n : Nat) : Prop :=
   stc.climb keccakF1600 L 0 n (Nat.log2 n) = c.target ∧ n = c.N >>> L ∧ c.cut ≤ L ∧ L ≤ Nat.log2 c.N ∧
-    ∀ i < n, (stc.nodes L i).isSome
+    (∀ i < n, (stc.nodes L i).isSome) ∧ c.pin stc
 
 /-- At the outer loop's head: `n`, `level`, `first` the ghosts 20, 21, 22, `N` the ghost 42. -/
 def P8 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -120,7 +120,7 @@ def P5r (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end Call
 
 /-- The ghosts the measure reads (`n`, `level`, `N`) kept. -/
-abbrev Keep (g g' : Nat → BitVec 64) : Prop := g' 20 = g 20 ∧ g' 21 = g 21 ∧ g' 42 = g 42
+abbrev Keep (g g' : Nat → BitVec 64) : Prop := g' 20 = g 20 ∧ g' 21 = g 21 ∧ g' 42 = g 42 ∧ g' 22 = g 22
 
 section
 variable [Host] {k : Nat} {c : Call}

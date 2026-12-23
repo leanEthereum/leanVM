@@ -66,7 +66,20 @@ variable (c : Call)
 /-- `complete`'s return: the contract's post. -/
 def Done (s : MachineState) : Prop :=
   s.pc = retOf c.m0 ∧ rspOf s.data = rspOf c.m0 + 8#64 ∧
-    CompletePost c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0 s.data
+    CompletePost c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0 s.data ∧
+    c.Mem c.target s.data ∧ c.Fr c.target s.data
+
+/-- The builder after the climb of `n` nodes of `L` from `F`, `H` levels, and an arrival of `m` at unit `u` of
+`L'`. -/
+def arriveSt (s0 : Builder) (L F n H L' u m : Nat) : Builder :=
+  { s0.climb keccakF1600 L F n H with units := fun l w =>
+      if l = L' ∧ w = u then (s0.climb keccakF1600 L F n H).units L' u + m
+      else (s0.climb keccakF1600 L F n H).units l w }
+
+/-- The builders after the arrival at `cX` with ghosts `g`, from a builder the call pins. -/
+def arrivePin (g : Nat → BitVec 64) (s : Builder) : Prop :=
+  ∃ s0, c.pin s0 ∧ s = arriveSt s0 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat (g 24).toNat (g 40).toNat
+    (g 38).toNat
 
 /-- The rounds left: two per level to the root, one more for a group under eight nodes. -/
 def rnd (g : Nat → BitVec 64) : Nat :=
@@ -147,7 +160,7 @@ theorem done {stc : Builder} {s : MachineState} (hM : c.Mem stc s.data) (hF : c.
     (hsv : Saved c.m0 s.data) (hdf : s.data.df = false) : c.Done s := by
   obtain ⟨h, hN, -, -, -⟩ := hp.shape
   subst ht
-  exact ⟨hpc, hrsp, hp.builderAt_of hN hM hF hsv.2, hdf, PreC.frame_of hM.1 hF, hsv⟩
+  exact ⟨hpc, hrsp, ⟨hp.builderAt_of hN hM hF hsv.2, hdf, PreC.frame_of hM.1 hF, hsv⟩, hM, hF⟩
 
 end PreC
 
@@ -188,15 +201,17 @@ unit's own climb (`c8`, a round fewer) or the whole level's (`c2`). -/
 theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cX c.PX g st) :
     Eventually (step1 Host.exe) (fun s => c.Done s ∨
-      (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ c.rnd g' < c.rnd g) ∨
-      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g' s) st := by
+      (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 ({ c with pin := c.arrivePin g } : Call).P8 g' s ∧
+        c.rnd g' < c.rnd g ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 ({ c with pin := c.arrivePin g } : Call).P2 g' s ∧ g' 21 = g 24 ∧
+        g' 20 = g 31) st := by
   obtain ⟨⟨⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩, h31, h32, h33, h40, h41, h34, h35, h36⟩, h37, h38,
     hidx, h39⟩ := hA.p
   obtain ⟨h, hN, hh, -, hl4⟩ := hp.shape
   have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
   obtain ⟨hL, -, hn0, -, hHle⟩ := hp.group_bounds hG
   rw [hlog] at hL hHle
-  obtain ⟨hres, hok, hfuel, hcut, -, -, hin, hne⟩ := hG
+  obtain ⟨hres, hok, hfuel, hcut, -, -, hin, hne, hpin⟩ := hG
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlen, -, -⟩ := hp.b
   have hL' : (g 24).toNat < c.ups.length := by rw [hlen, hlog]; omega
   have hst1 := hM.1
@@ -222,7 +237,7 @@ theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
   simp only [hshape.2] at hres hok
   rw [← h23, ← h24, hwid, ← h31, ← h33, ← h40, ← h38, ← h41] at hres hok
   obtain ⟨-, hok⟩ := hok
-  generalize stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat = st1 at hres hok hM hF hN1 hst1
+  generalize hst1e : stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat = st1 at hres hok hM hF hN1 hst1
   -- the counter in memory, the leaf count, the arrival's sum
   have hr3 : (cX.envAt k g st.data).regions[3]? = some (g 39, 8) := by
     show (cX.regions g)[3]? = _
@@ -302,7 +317,8 @@ theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
       omega
     obtain ⟨hM2, hF2⟩ := hmem hm wX_mem.2 wX_ww.2
     refine .done _ (.inr (.inl ⟨_, hA.nextF (B := c8) hm hpc (k0 := 18) (σ := σX8) (p := 2) (lim := limX)
-      eX8_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ ?_, ?_⟩))
+      eX8_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ ?_, ?_, rfl, rfl,
+      rfl⟩))
     · intro a ha
       rcases ha with ha | ha
       · rcases inLim_append.mp ha with ha | ha
@@ -321,9 +337,11 @@ theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
             omega
       · exact .inr ha
     · refine ⟨(df_leaf hm).trans hdf, l256, f, _, hM2, hF2, ?_⟩
-      show c.Group f _ (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat
+      show Call.Group { c with pin := c.arrivePin g } f _ (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat
+        (g 31).toNat
       rw [hsub]
-      refine ⟨hres, hok hcu, ?_, by omega, hpow, haln, by rw [hW]; exact hins, by rw [hW]; exact hnw'⟩
+      refine ⟨hres, hok hcu, ?_, show c.cut ≤ (g 24).toNat by omega, hpow, haln, by rw [hW]; exact hins, by rw [hW]; exact hnw',
+        stc, hpin, by subst hcd; subst hst1e; rfl⟩
       unfold Fuel at hfuel ⊢
       rw [hlog, hu]
       rw [hlog] at hfuel
@@ -371,7 +389,7 @@ theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
       rw [hN1, hW]; exact hwe
     rw [complete, ite_eq_left hw2] at hres
     refine .done _ (.inr (.inr ⟨_, hA.nextF (B := c2) hm hpc (k0 := 18) (σ := σX2) (p := 2) (lim := limX)
-      eX2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ ?_⟩))
+      eX2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ ?_, rfl, rfl⟩))
     · intro a ha
       rcases ha with ha | ha
       · rcases inLim_append.mp ha with ha | ha
@@ -392,7 +410,7 @@ theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
     · refine ⟨(df_leaf hm).trans hdf, l256, _, hM2, hF2, hres,
         show (g 31).toNat = c.N >>> (g 24).toNat by rw [hW]; exact hwe,
         show c.cut ≤ (g 24).toNat by omega, show (g 24).toNat ≤ Nat.log2 c.N by rw [hlog]; omega,
-        fun i hi => ?_⟩
+        fun i hi => ?_, stc, hpin, by subst hcd; subst hst1e; rfl⟩
       change i < (g 31).toNat at hi
       rw [CompleteOk] at hok'
       exact hok'.1 i (Nat.zero_le _) (by omega)

@@ -119,7 +119,7 @@ theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
     refine .done _ (.inr ⟨_, hA.nextF (B := c12) hm hpc (k0 := 18) (σ := σ8_12) (p := 2) (lim := limF)
       e8_12_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_12_cov h)) .inr) ?_,
-      rfl, rfl, rfl⟩)
+      rfl, rfl, rfl, rfl⟩)
     refine ⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, hHv, ?_, Nat.le_refl _, ?_, ?_⟩
     · show (lhSym.eval _).toNat = (g 21).toNat + (hSym.eval _).toNat
       rw [hLH, hHv]
@@ -137,7 +137,7 @@ theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
     refine .done _ (.inl ⟨_, hA.nextF (B := c10) hm hpc (k0 := 18) (σ := σ8_10) (p := 2) (lim := limF)
       e8_10_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_10_cov h)) .inr) ?_,
-      rfl, rfl, rfl⟩)
+      rfl, rfl, rfl, rfl⟩)
     refine ⟨0, ⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, hHv, ?_, Nat.zero_le _, hp.mem_tr hN hM hs,
       PreC.fr_tr hF hs⟩, ⟨hnp, ?_, twoNSym_eval h42 hNlt, (Nat.add_zero _).symm, Nat.shiftRight_zero.symm⟩,
       Nat.shiftRight_zero.symm, Nat.zero_add _, ?_⟩

@@ -33,7 +33,7 @@ theorem to_xadd (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {j 
   by_cases h5 : j = 5
   · subst h5; exact (by simpa using hA.p : False).elim
   rw [ite_eq_right h5] at hA
-  refine (complete_step hk hp hHM j g st hA).mono fun s h => ?_
+  refine (complete_step hk hp hHM j g st (fun h => absurd h h5) hA).mono fun s h => ?_
   rcases h with (h | h) | ⟨j', g', h, hlt⟩
   · exact .inl (.inl h)
   · exact .inl (.inr (.inl h))

@@ -44,6 +44,8 @@ structure Call where
   level : Nat
   first : Nat
   n : Nat
+  /-- What the climbs' builders are known to be (`fun _ => True` for the contract): a segment's anchor. -/
+  pin : Builder → Prop
 
 namespace Call
 
@@ -120,11 +122,12 @@ structure Pre [Kraken.Labels] (c : Call) : Prop extends PreC c where
   aligned : c.first % c.n = 0
   inside : c.first + c.n ≤ c.st.width c.level
   fits : CompleteOk keccakF1600 64 c.st c.level c.first c.n
+  pin0 : c.pin c.st
 
 theorem Pre.of [Kraken.Labels] {c : Call} (h : CompletePre c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0)
-    (hs : fsz + hashManyStack c.S0 ≤ c.S) : Pre c :=
+    (hs : fsz + hashManyStack c.S0 ≤ c.S) (hpin : c.pin c.st) : Pre c :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := h
-  ⟨⟨h1, h2, h3, h4, h5, h6, h7, h16, h17, h18, hs⟩, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  ⟨⟨h1, h2, h3, h4, h5, h6, h7, h16, h17, h18, hs⟩, h8, h9, h10, h11, h12, h13, h14, h15, hpin⟩
 
 namespace PreC
 

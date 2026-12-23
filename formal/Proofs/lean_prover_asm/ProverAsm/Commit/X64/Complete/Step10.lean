@@ -238,7 +238,7 @@ theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g
     (σ := σ10) (res := []) (resM := []) (p := 2) (lim := limF) (clim := []) (cp := [])
     (Rc := fun a => InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a ∨
       InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a) e10_ok ?_)
-    fun s2 h => ⟨_, h, ⟨rfl, rfl, rfl⟩, rfl⟩
+    fun s2 h => ⟨_, h, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
   intro s2 ⟨hbytes, ⟨hso, hsv⟩, hdf2⟩
   have hso' : SameOutside s.data.dmem s2.data.dmem fun a =>
       InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a ∨

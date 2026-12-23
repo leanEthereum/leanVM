@@ -53,7 +53,7 @@ theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st
     refine .done _ (.inl ⟨_, hA.nextF (B := c10) hm hpc (k0 := 18) (σ := σ10r) (p := 2) (lim := limF)
       e10r_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e10r_cov h)) .inr) ?_,
-      ⟨rfl, rfl, rfl⟩, by show (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat < _; omega⟩)
+      ⟨rfl, rfl, rfl, rfl⟩, by show (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat < _; omega⟩)
     refine ⟨t + 1, ⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, h23, h24, htH, hp.mem_tr hN hM hs,
       PreC.fr_tr hF hs⟩, hL, h27, ?_, ?_⟩
     · show t + 1 + (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat = (g 23).toNat
@@ -72,7 +72,7 @@ theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st
     refine .done _ (.inr ⟨_, hA.nextF (B := c12) hm hpc (k0 := 18) (σ := σ10r12) (p := 2) (lim := limF)
       e10r12_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e10r12_cov h)) .inr) ?_,
-      ⟨rfl, rfl, hN42.trans h42.symm⟩⟩)
+      ⟨rfl, rfl, hN42.trans h42.symm, rfl⟩⟩)
     have ht : t + 1 = (g 23).toNat := by omega
     refine ⟨(df_leaf hm).trans hdf, hN42, fuel, stc, hG, h23, h24, Nat.le_refl _, ?_, ?_⟩
     · show c.Mem (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat) s.data
