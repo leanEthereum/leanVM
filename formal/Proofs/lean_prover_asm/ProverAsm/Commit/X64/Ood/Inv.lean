@@ -95,7 +95,7 @@ theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : Bi
 theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) {a : BitVec 64}
     (ha : InRange r.1 r.2 a) : ¬ InRange (Fragment.fragBase m0) 8 a := fun hb => by
-  have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
+  have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
   have hstk := h.2.2.2.1.1
   have hsub := Fragment.sub_toNat hstk.1
   have hfb := Fragment.fragBase_toNat h.2.2.1.1
@@ -155,6 +155,110 @@ theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 28
     show InRange (frameAt m0 s.1) s.2 a
     rw [inRange_iff (by rw [hfa]; omega), hfa]
     omega
+
+/-! ## The runtime's memory along the fragment -/
+
+/-- **What the runtime may own along the fragment**, as a runtime state: the start's memory and the `T` workers'
+scratches' lines, which a dispatch may hand it (`DispatchRt`); the start's live blocks. -/
+def rtL (σ0 : RtState) (T : Nat) (sc : Scratches) : RtState :=
+  ⟨fun a => σ0.own a ∨ InRegions (sc.blocks T) a, σ0.live⟩
+
+omit [Kraken.Labels] in
+/-- A byte of a scratch's line is one of the scratches' regions. -/
+theorem blocks_regions {T : Nat} {sc : Scratches} {a : BitVec 64} (h : InRegions (sc.blocks T) a) :
+    InRegions (sc.regions T) a := by
+  obtain ⟨r, hr, hin⟩ := h
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+  exact ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
+
+omit [Kraken.Labels] in
+/-- A byte of a scratch's line is memory the runtime may change (`RtMem`). -/
+theorem rtMem_of_blocks {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} {a : BitVec 64}
+    (h : InRegions (sc.blocks T) a) : RtMem σ T sc.lines d a := by
+  obtain ⟨r, hr, hin⟩ := h
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+  exact .inr (.inr ⟨i, List.mem_range.mp hi, hin⟩)
+
+omit [Kraken.Labels] in
+/-- A byte of a scratch's line is one code that dispatches may write (`ScratchFree`). -/
+theorem scratchFree_of_blocks {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} {a : BitVec 64}
+    (h : InRegions (sc.blocks T) a) : ScratchFree σ T sc.tbs sc.off sc.lines d a := by
+  obtain ⟨r, hr, hin⟩ := h
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+  exact .inl ⟨i, List.mem_range.mp hi, .inr hin⟩
+
+omit [Kraken.Labels] in
+/-- **What the runtime may own along the fragment is outer memory**, but the frame. -/
+theorem outO_of_rtL {a : BitVec 64} (h : (rtL σ0 T sc).own a) (hn : ¬ InRegions (oodRegions m0) a) :
+    OutO S σ0 pool wp T sc buf cap0 m0 a :=
+  ⟨.inl (h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr (.inr (scratchFree_of_blocks h))))), hn⟩
+
+omit [Kraken.Labels] in
+/-- **The outer memory along the fragment** (`Fragment.OutF` at `rtL`) is the fragment's. -/
+theorem outO_of_outFL {a : BitVec 64} (h : Fragment.OutF S (rtL σ0 T sc) pool wp T sc m0 (oodRegions m0) a) :
+    OutO S σ0 pool wp T sc buf cap0 m0 a := by
+  obtain ⟨hd, hn⟩ := h
+  refine ⟨.inl ?_, hn⟩
+  rcases hd with h | h | h | h | h | h | h
+  · exact .inl h
+  · exact h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr (.inr (scratchFree_of_blocks h))))
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr (.inl h))))
+  · exact h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr (.inr (scratchFree_of_blocks h))))
+  · exact .inr (.inr (.inl h))
+
+/-- **The frame is off the callees' footprint along the fragment**: none of what the runtime may own along it. -/
+theorem regionsOffL (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS : 8 ≤ S) : Fragment.RegionsOff (rtL σ0 T sc) S m0 (oodRegions m0) := fun p hp => by
+  obtain ⟨hno, hs, hb⟩ := regionsOff_start h hS p hp
+  refine ⟨fun ho => ho.elim hno fun hl => ?_, hs, hb⟩
+  obtain ⟨r, hr, hin⟩ := hp
+  rw [oodRegions, List.mem_singleton] at hr
+  subst hr
+  exact (h.2.2.1.byte hin).2 (blocks_regions hl)
+
+/-- **A callee's runtime precondition along the fragment**, entered at the frame's base with `Sr + 8 ≤ S` bytes of
+stack, the start's memory kept, at a runtime state `σ` that owns only what it may along the fragment (`rtL`). -/
+theorem callee_rtPreL (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    {Sr : Nat} (hSr : Sr + 8 ≤ S) {σ : RtState} {d : MachineData} (hd : rspOf d = Fragment.fragBase m0)
+    (hk : Kept m0.dmem d.dmem) (hrt : Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d) : RtPre rt Sr σ d := by
+  have hRt := h.2.2.2.1
+  have hF := h.2.2.1
+  have hstk := hRt.1
+  have hS0 := hstk.1
+  have hl := (rspOf m0).isLt
+  have hb := Fragment.fragBase_toNat (m := m0) (by omega)
+  have hsub := Fragment.sub_toNat hS0
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 8 - Sr := by
+    rw [hd, Fragment.sub_toNat (by rw [hb]; omega), hb]
+  have hmap : ∀ a, scratchRet d Sr a → (m0.dmem.get? a).isSome := fun a ha => by
+    have hs := Fragment.callee_scratchRet hstk hSr hd ha
+    unfold scratchRet at hs
+    rw [inRange_iff (by rw [hsub]; have := hstk.2.1; omega), hsub] at hs
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
+      (by rw [hsub]; omega) (by rw [hsub]; omega)
+    exact hstk.2.2 i hi
+  refine ⟨⟨by rw [hd, hb]; omega, by rw [hd, hb]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1, fun a ha ho => ?_,
+    hrt.2.2.1, fun l hl i hi hs => hRt.2.2.2.2.2 l hl i hi (Fragment.callee_scratchRet hstk hSr hd hs)⟩
+  · have ha : scratchRet d Sr (rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i) := by
+      unfold scratchRet InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      exact hi
+    exact hk _ (hmap _ ha)
+  · have hs := Fragment.callee_scratchRet hstk hSr hd ha
+    rcases hrt.2.2.2.1 a ho with (h1 | h1) | h1
+    · exact hRt.2.2.2.1 a hs h1
+    · exact hF.stackScratch hstk hs (blocks_regions h1)
+    · have := hmap a ha
+      unfold Unm at h1
+      rw [Option.isNone_iff_eq_none.mp h1] at this
+      cases this
+
+/-- The runtime along the fragment from the start's: what it owns is what it may own along it. -/
+theorem _root_.ProverAsm.Runtime.Fragment.RtF.toL {σ : RtState} {d : MachineData}
+    (hrt : Fragment.RtF rt σ0 T sc m0 σ d) : Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d :=
+  ⟨hrt.1, hrt.2.1, hrt.2.2.1, fun a ha => (hrt.2.2.2.1 a ha).imp_left Or.inl, hrt.2.2.2.2⟩
 
 end
 

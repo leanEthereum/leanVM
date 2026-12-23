@@ -187,6 +187,17 @@ theorem wW_ok : wW.S0.reg .rbp = some (.var 25) ∧ wW.S0.reg .r13 = some (.var 
     wW.S0.reg .rsp = some (.ptr 0 8) ∧ writesWithin wW.S0 limW = true := by
   decide +kernel
 
+/-- The claim's words `wW` writes from `2360(%rsp)` (region 0's `2368`): the point's `Vec` (the words at `320`), the
+offset `0`, the value's limbs. -/
+def claimS : List Sym := [.load 0 328 8, .load 0 336 8, .load 0 344 8, .lit 0, .var 20, .var 21, .var 22]
+
+/-- **`wW`'s writes**: the value's limbs in region 1 (after the proof's bytes), the proof's new length at `1216`
+(region 0's `1224`), the claim. -/
+theorem wW_writes : (∀ j < 3, ∀ i < 8, findWrite 1 (8 * j + i) wW.S0.mem = some (.var (20 + j), i)) ∧
+    (∀ i < 8, findWrite 0 (1224 + i) wW.S0.mem = some (.bin .add .W64 (.lit 24) (.var 24), i)) ∧
+    (∀ j < 7, ∀ i < 8, findWrite 0 (2368 + 8 * j + i) wW.S0.mem = some (claimS.getD j (.lit 0), i)) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Ood

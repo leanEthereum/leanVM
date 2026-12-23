@@ -1113,7 +1113,8 @@ block of `cap0` bytes at `buf`, the `Vec`'s capacity `cap0`, and no Merkle openi
 capacity and length `0`, no block (`ProverState::new` makes it `Vec::new()`,
 `fiat_shamir_prover/src/transcript.rs:33`; the field is private and only `add_merkle_opening` pushes,
 `transcript.rs:56`, which only `whir::recursive_prover_with_prepared_basis` calls, `pcs/src/whir.rs:717, 775,
-782`, inside `pcs::open`, after `ood_sample`); the stack's words `stack`, at most `2^logN`;
+782`, inside `pcs::open`, after `ood_sample`); the stack's words `stack`, at least one (the stack is
+`commit_keeping`'s message, of `nLanes · 2^(logN - 6)` words with `1 ≤ nLanes`, `CommitPre`) and at most `2^logN`;
 `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots mapped and apart from the arguments; its callees'
 read-only data (`oodTables`) and
 the vtables of the jobs they publish (`mleEvalVtables`, `fillEqVtables`); the round constants, which the
@@ -1140,7 +1141,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     UsizeAt m.dmem (off (loc.ps m) 264) 0 ∧ (∃ p, UsizeAt m.dmem (off (loc.ps m) 272) p) ∧
     UsizeAt m.dmem (off (loc.ps m) 280) 0 ∧
     (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
-    KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
+    KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ 1 ≤ stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧

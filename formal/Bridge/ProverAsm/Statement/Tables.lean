@@ -128,11 +128,14 @@ def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : 
 
 end
 
-/-- **Read-only data no call can write**: no byte of the regions `rs` (the tables a contract reads,
-`GLOBAL_PANIC_COUNT`, the round constants) is the runtime's or the memory of the pool at `pool` with `T` workers at
-`wp`, which the allocator's calls (`RtPost`) and a dispatch (`DispatchMem`) may write. -/
+/-- **Read-only data no call can write**: each region of `rs` (the tables a contract reads,
+`GLOBAL_PANIC_COUNT`, the round constants) is data memory of `d` (`Mapped`: the loader maps `.rodata`,
+`.data.rel.ro` and the statics' sections, which the ELF's `PT_LOAD` segments give, a trusted fact), and no byte of
+it is the runtime's or the memory of the pool at `pool` with `T` workers at `wp`, which the allocator's calls
+(`RtPost`) and a dispatch (`DispatchMem`) may write. -/
 def RodataSafe (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
-  ∀ r ∈ rs, ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T d (r.1 + BitVec.ofNat 64 i)
+  ∀ r ∈ rs, Mapped d r.1 r.2 ∧
+    ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T d (r.1 + BitVec.ofNat 64 i)
 
 end ProverAsm.Statement
 
