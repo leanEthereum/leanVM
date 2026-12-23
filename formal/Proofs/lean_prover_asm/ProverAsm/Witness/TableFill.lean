@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverAsm.Witness.LayoutBuild
-public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.LayoutBuild
 
 /-!
@@ -19,7 +18,7 @@ fill writes before its dispatch, and of `g_pow`'s `TABLES` once built, hold, so 
   `0x2000000`, live, holding `g^i` and `g^(2^16·i)`. The labels are `Witness.LayoutBuild`'s (`TABLES` at `0x7000`).
 
 The memory is the bytes of a list of apart regions (`storeAll`); the padding blocks and the powers are lists of
-words, read back by `holdsAt_flatMap`, so no check decides over their bytes.
+words, read back by `holdsAt_flatMap`, so no check decides over their bytes; `layOkF` decides over the literal `layF`.
 -/
 
 @[expose] public section
@@ -129,7 +128,19 @@ def entsF : List Ent :=
     (0x2000000, 8 * 2 ^ 16, (gpowList 1).flatMap K.toBytes)] ++
     kindEnts .set 0 ++ kindEnts .jump 1 ++ kindEnts .keccak 2
 
-theorem layOkF : ProverAsm.Witness.Commit.LayOk (entsF.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
+/-- `entsF`'s addresses and lengths, literal, so the kernel decides `LayOk` without evaluating the regions. -/
+def layF : List (BitVec 64 × Nat) :=
+  [(0x10000, 104), (0x7000, 56), (0x1000000, 0x80000), (0x2000000, 0x80000),
+    (0x100000, 40), (0x100100, 16), (0x100200, 32), (0x100300, 24), (0x100400, 16), (0x101000, 2048),
+    (0x200000, 40), (0x200100, 16), (0x200200, 32), (0x200300, 24), (0x200400, 16), (0x201000, 3584),
+    (0x300000, 40), (0x300100, 16), (0x300200, 32), (0x300300, 24), (0x300400, 16),
+    (0x301000, 8 * runRows * TableKind.keccak.nCommittedColumns)]
+
+theorem layF_eq : entsF.map (fun e ↦ (e.1, e.2.1)) = layF := rfl
+
+theorem layOkF : ProverAsm.Witness.Commit.LayOk (entsF.map fun e ↦ (e.1, e.2.1)) := by
+  rw [layF_eq]
+  decide +kernel
 
 theorem kindEnts_len (kind : TableKind) (j : Nat) : ∀ e ∈ kindEnts kind j, e.2.2.length = e.2.1 := by
   intro e he
