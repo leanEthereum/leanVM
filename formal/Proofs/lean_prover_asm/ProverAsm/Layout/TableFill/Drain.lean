@@ -122,8 +122,8 @@ theorem fillJ_of_win {d0 d : DataMem} (hinv : FillInv kind y a Fresh d0 d) {p : 
   have hh : a.windows[i].2 = a.height :=
     (hinv.2.2.2.2.1 _ (List.getElem_mem hi)).resolve_left hne
   refine .inl ⟨(a.windows[i].1, 8 * a.windows[i].2), ?_, ?_⟩
-  · simp only [FillArgs.regions, List.mem_map, List.mem_filter]
-    exact ⟨a.windows[i], ⟨List.getElem_mem hi, by simpa using hne⟩, rfl⟩
+  · simp only [FillArgs.regions, List.mem_map]
+    exact ⟨a.windows[i], List.getElem_mem hi, rfl⟩
   · rw [hh]
     show (_ - _ : BitVec 64).toNat < _
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]

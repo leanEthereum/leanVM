@@ -103,10 +103,10 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   readsOff : ∀ p, c.a.reads p → ¬ c.σ.own p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p ∧
     ¬ PoolMem c.pool c.wp c.T c.m0.dmem p ∧ ¬ InRegions (c.sc.regions c.T) p ∧ GotApart p 1 ∧
     ¬ InRange gtA 56 p ∧ ¬ InRegions (gPowBlocks c.m0.dmem) p
-  regions : Regions c.σ c.m0 c.S (c.ws ++ vtR ++ tlR)
+  regions : RegionsNonempty c.σ c.m0 c.S (c.ws ++ vtR ++ tlR)
   wsMapped : ∀ r ∈ c.ws, Mapped c.m0.dmem r.1 r.2
   scratch : ScratchPre c.T c.sc (c.ws ++ vtR)
-  scratchOff : ∀ r ∈ c.sc.regions c.T, OffStack c.m0 c.S r.1 r.2
+  scratchOff : RegionsOffStack c.m0 c.S (c.sc.regions c.T)
   tables : TablesAt c.m0 c.S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables)
   rc : ProverAsm.Statement.TranscriptTier.RcAt c.m0.dmem
   vts : VtablesAt c.m0.dmem tableFillVtables
@@ -125,6 +125,34 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   rodNw : FillRodataPlaced
   gbRod : RegionsApart (gPowBlocks c.m0.dmem) (fillRodata ++ [(gtA, 56)])
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
+
+/-- A byte's range holds a byte. -/
+theorem pos_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) : 0 < n :=
+  Nat.lt_of_le_of_lt (Nat.zero_le _) h
+
+/-- Pairwise on the nonempty regions of `l₁ ++ l₂`: a nonempty region of `l₁` and one of `l₂` are related. -/
+theorem rel_filter_append {R : BitVec 64 × Nat → BitVec 64 × Nat → Prop} {l₁ l₂ : List (BitVec 64 × Nat)}
+    (h : ((l₁ ++ l₂).filter (0 < ·.2)).Pairwise R) {r r' : BitVec 64 × Nat} (hr : r ∈ l₁) (hr' : r' ∈ l₂)
+    (hp : 0 < r.2) (hp' : 0 < r'.2) : R r r' := by
+  rw [List.filter_append, List.pairwise_append] at h
+  exact h.2.2 r (List.mem_filter.mpr ⟨hr, decide_eq_true hp⟩) r' (List.mem_filter.mpr ⟨hr', decide_eq_true hp'⟩)
+
+/-- Pairwise on the nonempty regions of `l₁ ++ l₂`, on those of `l₁`. -/
+theorem pw_filter_left {R : BitVec 64 × Nat → BitVec 64 × Nat → Prop} {l₁ l₂ : List (BitVec 64 × Nat)}
+    (h : ((l₁ ++ l₂).filter (0 < ·.2)).Pairwise R) : (l₁.filter (0 < ·.2)).Pairwise R := by
+  rw [List.filter_append, List.pairwise_append] at h
+  exact h.1
+
+/-- **A nonempty region the fill writes, a vtable or the `tls_index`**: off the stack, none of the runtime's, apart
+from its GOT slots. -/
+theorem Entry.reg [Kraken.Labels] {c : Call} (he : Entry c) {r : BitVec 64 × Nat} (hr : r ∈ c.ws ++ vtR ++ tlR)
+    (hp : 0 < r.2) : OffStack c.m0 c.S r.1 r.2 ∧ (∀ i < r.2, ¬ c.σ.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
+  he.regions.1 r (List.mem_filter.mpr ⟨hr, decide_eq_true hp⟩)
+
+/-- **A scratch's region holding a byte is off the stack.** -/
+theorem Entry.scr [Kraken.Labels] {c : Call} (he : Entry c) {r : BitVec 64 × Nat} (hr : r ∈ c.sc.regions c.T)
+    {q : BitVec 64} (hq : InRange r.1 r.2 q) : OffStack c.m0 c.S r.1 r.2 :=
+  he.scratchOff r hr (pos_of_inRange hq)
 
 /-- `TableFillPre` gives the entry's facts. -/
 theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}

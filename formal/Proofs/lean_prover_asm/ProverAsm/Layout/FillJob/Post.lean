@@ -91,7 +91,7 @@ theorem fill_claimPost {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → 
   have hb : gPowBlocks d = gPowBlocks m'.dmem := gPowBlocks_agree fun p hp ↦ hK p (.inl hp)
   -- the windows of the height are off `TABLES`' 56 bytes and its buffers
   have winNot56 : ∀ p, InRegions (fillColRegions kind a) p → ¬ T56 p := fun p hp h ↦
-    hinv.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp (.inr (.inr h))
+    hinv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hp (.inr (.inr h))
   have winNotB0 : ∀ p, InRegions (fillColRegions kind a) p → ¬ InRegions (gPowBlocks m0.dmem) p :=
     fun p hp hb ↦ (hrel0.not_blocks hb).2 hp
   have effNot : ∀ p, ¬ fillW kind a cl p → (fillEff kind a cl m0.dmem).get? p = m0.dmem.get? p :=
@@ -153,7 +153,7 @@ theorem fill_claimPost_witness {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : 
   have hwin : ∀ p, fillW kind a cl p → InRegions (fillColRegions kind a) p := fun p h ↦ fillW_windows h
   have hT : ∀ p, T56 p ∨ InRegions (gPowBlocks m0.dmem) p →
       (fillEff kind a cl m0.dmem).get? p = m0.dmem.get? p := fun p hp ↦ effNot p fun hw ↦
-    hp.elim (fun h ↦ hinv.2.2.2.2.2.2.2.2.2.2.2.2.2 p (hwin p hw) (.inr (.inr h)))
+    hp.elim (fun h ↦ hinv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p (hwin p hw) (.inr (.inr h)))
       fun h ↦ (hrel0.not_blocks h).2 (hwin p hw)
   have hb : gPowBlocks (fillEff kind a cl m0.dmem) = gPowBlocks m0.dmem :=
     gPowBlocks_agree fun p hp ↦ hT p (.inl hp)

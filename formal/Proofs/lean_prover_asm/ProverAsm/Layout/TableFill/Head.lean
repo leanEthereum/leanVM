@@ -95,22 +95,31 @@ section
 variable [Kraken.Labels] {c : Call} (he : Entry c)
 include he
 
-/-- The fill's written regions, the vtables and the `tls_index` are pairwise apart. -/
-theorem regs_pw : (c.ws ++ vtR ++ tlR).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := he.regions.2
-
 /-- A byte of a region of `L` apart from a region `r'` is not one of `r'`'s. -/
 theorem not_in_of_apart {r r' : BitVec 64 × Nat} (hr : r ∈ c.ws ++ vtR ++ tlR) (hr' : r' ∈ c.ws ++ vtR ++ tlR)
-    (hap : Apart r.1 r.2 r'.1 r'.2) {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ InRange r'.1 r'.2 q :=
-  not_inRange_of_apart' hap (he.regions.1 r hr).1.1 (he.regions.1 r' hr').1.1 hq
+    (hap : Apart r.1 r.2 r'.1 r'.2) {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ InRange r'.1 r'.2 q := fun hq' ↦
+  not_inRange_of_apart' hap (he.reg hr (pos_of_inRange hq)).1.1 (he.reg hr' (pos_of_inRange hq')).1.1 hq hq'
+
+/-- The nonempty written regions and vtables are pairwise apart. -/
+theorem pw_wsvt : ((c.ws ++ vtR).filter (0 < ·.2)).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
+  pw_filter_left he.regions.2
 
 /-- `filled` and `IN_TASK` are apart. -/
 theorem filled_it : Apart (off c.ctx 96) 8 c.it 1 := by
-  have h := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp (regs_pw he)).1).1).2.1
-  exact List.rel_of_pairwise_cons h (List.mem_singleton_self _)
+  have h : ((c.a.regions ++ [(off c.ctx 96, 8), (c.it, 1)]).filter
+      fun r : BitVec 64 × Nat ↦ decide (0 < r.2)).Pairwise
+      fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := pw_filter_left (pw_wsvt he)
+  rw [List.filter_append, List.pairwise_append] at h
+  have h2 := h.2.1
+  have e : [(off c.ctx 96, 8), (c.it, 1)].filter (fun r : BitVec 64 × Nat ↦ decide (0 < r.2)) =
+      [(off c.ctx 96, 8), (c.it, 1)] := rfl
+  rw [e] at h2
+  exact List.rel_of_pairwise_cons h2 (List.mem_singleton_self _)
 
-/-- A write region and a vtable region are apart. -/
-theorem ws_vt {r r' : BitVec 64 × Nat} (hr : r ∈ c.ws) (hr' : r' ∈ vtR) : Apart r.1 r.2 r'.1 r'.2 :=
-  (List.pairwise_append.mp (List.pairwise_append.mp (regs_pw he)).1).2.2 r hr r' hr'
+/-- A nonempty write region and a nonempty vtable region are apart. -/
+theorem ws_vt {r r' : BitVec 64 × Nat} (hr : r ∈ c.ws) (hr' : r' ∈ vtR) (hp : 0 < r.2) (hp' : 0 < r'.2) :
+    Apart r.1 r.2 r'.1 r'.2 :=
+  rel_filter_append (pw_wsvt he) hr hr' hp hp'
 
 omit he in
 theorem filled_ws_mem : (off c.ctx 96, 8) ∈ c.ws := List.mem_append_right _ (List.mem_cons_self ..)
@@ -141,7 +150,7 @@ theorem dr_off {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dm
 theorem sc_off {q : BitVec 64} (h : InRegions (c.sc.regions c.T) q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ InRegions c.ws q := by
   obtain ⟨r, hr, hin⟩ := h
-  refine ⟨not_inRange_of_apart' (he.scratchOff r hr).2 (he.scratchOff r hr).1 (stack_nw he) hin, fun hw ↦ ?_⟩
+  refine ⟨not_inRange_of_apart' (he.scr hr hin).2 (he.scr hr hin).1 (stack_nw he) hin, fun hw ↦ ?_⟩
   obtain ⟨r', hr', hin'⟩ := hw
   exact he.scratch q ⟨r, hr, hin⟩ ⟨r', List.mem_append_left _ hr', hin'⟩
 
@@ -149,7 +158,7 @@ theorem sc_off {q : BitVec 64} (h : InRegions (c.sc.regions c.T) q) :
 theorem ws_own {q : BitVec 64} (h : InRegions c.ws q) : ¬ c.σ.own q ∧ GotApart q 1 := by
   obtain ⟨r, hr, hin⟩ := h
   have hr' : r ∈ c.ws ++ vtR ++ tlR := List.mem_append_left _ (List.mem_append_left _ hr)
-  obtain ⟨⟨hnw, -⟩, hown, hgot⟩ := he.regions.1 r hr'
+  obtain ⟨⟨hnw, -⟩, hown, hgot⟩ := he.reg hr' (pos_of_inRange hin)
   obtain ⟨i, hi, rfl⟩ := InRange.exists hin
   refine ⟨hown i hi, fun l hl j hj hq ↦ ?_⟩
   obtain ⟨k, hk, he'⟩ := InRange.exists hq
@@ -161,11 +170,11 @@ theorem ws_own {q : BitVec 64} (h : InRegions c.ws q) : ¬ c.σ.own q ∧ GotApa
 theorem keep_reg {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {r : BitVec 64 × Nat}
     (hr : r ∈ c.ws ++ vtR ++ tlR) (hap : Apart r.1 r.2 (off c.ctx 96) 8) {q : BitVec 64} (hq : InRange r.1 r.2 q)
     (hm : (c.m0.dmem.get? q).isSome) : d.get? q = c.m0.dmem.get? q :=
-  hd.2.1 q (fun hs ↦ not_inRange_of_apart' (he.regions.1 r hr).1.2 (he.regions.1 r hr).1.1 (stack_nw he) hq
+  hd.2.1 q (fun hs ↦ not_inRange_of_apart' (he.reg hr (pos_of_inRange hq)).1.2 (he.reg hr (pos_of_inRange hq)).1.1 (stack_nw he) hq
       (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)))
     (not_in_of_apart he hr filled_mem hap hq) (by
       obtain ⟨i, hi, rfl⟩ := InRange.exists hq
-      exact (he.regions.1 r hr).2.1 i hi) hm
+      exact (he.reg hr (pos_of_inRange hq)).2.1 i hi) hm
 
 omit he in
 /-- A byte the dispatch reads is one the pool reads. -/
@@ -273,7 +282,7 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
     · exact .inl (.inr (.inr (.inr (.inl h))))
   have itR : ∀ {q}, InRange c.it 1 q → InRegions c.ws q := fun h ↦ ⟨_, it_ws_mem, h⟩
   have itStk : ∀ {q}, InRange c.it 1 q → ¬ scratchRet c.m0 c.S q := fun h ↦
-    not_inRange_of_apart' (he.regions.1 _ it_mem).1.2 (he.regions.1 _ it_mem).1.1 (stack_nw he) h
+    not_inRange_of_apart' (he.reg it_mem Nat.one_pos).1.2 (he.reg it_mem Nat.one_pos).1.1 (stack_nw he) h
   have ownc : ∀ q, ¬ c.σ.own q → (c.m0.dmem.get? q).isSome → ¬ σc.own q := fun q h1 h2 ho ↦
     (hd.2.2.2.2 q ho).elim h1 (not_isNone_of_isSome h2)
   have stkm : ∀ q, scratchRet c.m0 c.S q → (c.m0.dmem.get? q).isSome := fun q hq ↦ by
@@ -349,13 +358,14 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
         (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := fun i hi ↦ by
       rw [add_add_ofNat]; exact inRange_add _ (by unfold vtableCall; omega)
     have hvs := he.vts _ hvt
-    refine ⟨⟨hvs.1.of_agree fun i hi ↦ keep_reg he hd hvr' (ws_vt he filled_ws_mem hvr |>.elim .inr .inl) (hin i hi)
+    have hvp : 0 < (addrOf K.vt, vtableCall + 8).2 := Nat.succ_pos _
+    refine ⟨⟨hvs.1.of_agree fun i hi ↦ keep_reg he hd hvr' (ws_vt he filled_ws_mem hvr (Nat.succ_pos _) hvp |>.elim .inr .inl) (hin i hi)
         (by rw [add_add_ofNat] at *; exact (by have := hvs.1.1 i hi; rwa [add_add_ofNat] at this)),
       hvs.2⟩, fun i hi ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩
-    · exact not_inRange_of_apart' (he.regions.1 _ hvr').1.2 (he.regions.1 _ hvr').1.1 (stack_nw he) (hin i hi) (hst h)
+    · exact not_inRange_of_apart' (he.reg hvr' hvp).1.2 (he.reg hvr' hvp).1.1 (stack_nw he) (hin i hi) (hst h)
     · rcases hsh _ h with h | h | ⟨j, hj, h⟩
       · exact (he.shared.2.2.2 _ h).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ hvr), hin i hi⟩
-      · exact not_in_of_apart he hvr' it_mem (ws_vt he it_ws_mem hvr |>.elim .inr .inl) (hin i hi) h
+      · exact not_in_of_apart he hvr' it_mem (ws_vt he it_ws_mem hvr Nat.one_pos hvp |>.elim .inr .inl) (hin i hi) h
       · exact he.scratch _ ⟨_, line_mem hj, h⟩ ⟨_, List.mem_append_right _ hvr, hin i hi⟩
 
 end

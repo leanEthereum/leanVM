@@ -159,7 +159,7 @@ theorem Ok.winKept (hx : Ok x) {p : BitVec 64} (hw : InRegions (fillColRegions .
   · exact hx.noJ p (hx.outLow h) hJ
   · exact hoff.1 h
   · exact hoff.2.2 i hi (.inr h)
-  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p hw (.inr (.inr h))
+  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hw (.inr (.inr h))
   · exact hn h
   · have := hx.jMapped hJ
     unfold Unm at h
