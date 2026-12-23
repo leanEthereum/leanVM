@@ -98,6 +98,36 @@ theorem turn_regs (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) {eq : Bool} {κ
     exact h.symm
   rw [this, a20, addr_add, e _ _ (show 16 * pre.length + 16 * (kk + 1) = 16 * (P0 + kk) by omega)]
 
+/-- **A turn's element**: the next, `M[gi + 1]`, or at the last turn the copy `ys[0]`; its words the turn's `xW`. -/
+theorem turn_x (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) {eq : Bool} {κ : Nat} {same : Bool} (hκ : κ ≤ 3)
+    (hA : AtK s k S σ xs m0 (turnCut s eq κ same) P g st) {σc : RtState} {pre : List T} {p : T}
+    {ys M : List T} {gi kk : Nat} (hT : TurnSt C rt S L σ xs m0 eq κ g st.data σc pre p ys M gi kk) :
+    let x := if κ = 3 then ys.getD 0 default else M.getD (gi + 1) default
+    (xW (decide (κ = 3)) 0).eval ((turnCut s eq κ same).envAt k g st.data) = BitVec.ofNat 64 x.1 ∧
+      (xW (decide (κ = 3)) 1).eval ((turnCut s eq κ same).envAt k g st.data) = BitVec.ofNat 64 x.2 ∧
+      x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64 := by
+  intro x
+  have hP := hT.part
+  have hcy := hT.cyc
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hP.perm.length_eq
+  have hML : M.length = ys.length := hcy.len
+  have r1 := (turn_regs C hpre hκ hA hT).1
+  by_cases h3 : κ = 3
+  · have hc := hT.copy
+    simp only [x, h3, ↓reduceIte, decide_true, xW]
+    rw [← hc]
+    exact ⟨show g 45 = _ by simp, show g 46 = _ by simp, BitVec.isLt _, BitVec.isLt _⟩
+  · have hr : gi + 1 < M.length := by have := hT.room0; have := hT.room1; omega
+    have hpx := elem_M hP.mem hr
+    simp only [x, h3, ↓reduceIte, decide_false, xW]
+    have b16 : reg m0 .rdi + BitVec.ofNat 64 (16 * (pre.length + 1 + (gi + 1))) =
+        reg m0 .rdi + BitVec.ofNat 64 (16 * (pre.length + 1 + gi)) + BitVec.ofNat 64 16 := by
+      rw [addr_add]; exact congrArg (reg m0 .rdi + BitVec.ofNat 64 ·) (by omega)
+    rw [b16] at hpx
+    refine ⟨Coarsen.load_usize r1 hpx.1, Coarsen.load_usize r1 ?_, hpx.1.1, hpx.2.1⟩
+    have := hpx.2
+    rwa [off, addr_add] at this
+
 /-- **A turn's memory**: the slice `pre ++ p :: M` takes `x` (the next element, or the copy at the last turn) at the
 count `kk` and the count's element at the gap `gi`; `x`'s words are the turn's `xW`. -/
 theorem turn_mem (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S) {eq : Bool} {κ : Nat} {same : Bool}
@@ -146,23 +176,9 @@ theorem turn_mem (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
   -- the old elements
   have hvM : ∀ r, r < M.length → PairAt st.data.dmem (v + BitVec.ofNat 64 (16 * (P0 + r))) (M.getD r default) :=
     fun r hr => by have := elem_M hP.mem hr; rwa [show pre.length + 1 + r = P0 + r from rfl] at this
-  -- the next element and the copy
   have hx : (xW (decide (κ = 3)) 0).eval E = BitVec.ofNat 64 x.1 ∧
-      (xW (decide (κ = 3)) 1).eval E = BitVec.ofNat 64 x.2 ∧ x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64 := by
-    by_cases h3 : κ = 3
-    · have hc := hT.copy
-      simp only [x, h3, ↓reduceIte, decide_true, xW]
-      rw [← hc]
-      exact ⟨show g 45 = _ by simp, show g 46 = _ by simp, BitVec.isLt _, BitVec.isLt _⟩
-    · have hr : gi + 1 < M.length := by have := hT.room0; have := hT.room1; omega
-      have hpx := hvM (gi + 1) hr
-      simp only [x, h3, ↓reduceIte, decide_false, xW]
-      have b16 : v + BitVec.ofNat 64 (16 * (P0 + (gi + 1))) = g 31 + BitVec.ofNat 64 16 := by
-        rw [a31, addr_add]; exact e _ _ (by omega)
-      rw [b16] at hpx
-      refine ⟨Coarsen.load_usize r1 hpx.1, Coarsen.load_usize r1 ?_, hpx.1.1, hpx.2.1⟩
-      have := hpx.2
-      rwa [off, addr_add] at this
+      (xW (decide (κ = 3)) 1).eval E = BitVec.ofNat 64 x.2 ∧ x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64 :=
+    turn_x C hpre hκ hA hT
   refine ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2, ?_⟩
   -- the bytes written
   have hso := hm.sameOutside_within hA.wf hw

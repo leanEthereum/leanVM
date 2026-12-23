@@ -236,6 +236,14 @@ def t2Ok (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (eq same : Bool
           sv (σOf (tt s eq copy' same') lf.S) 37 == x37 s nx32 endA && sv (σOf (tt s eq copy' same') lf.S) 39 == endA)
   | _ => false
 
+/-- `y < n` (ghost 21), its `y`. -/
+def ultN : SBool → Option Sym
+  | .cmp .ult .W64 y (.var 21) => some y
+  | _ => none
+
+theorem ultN_eq {c : SBool} {y : Sym} (h : ultN c = some y) : c = .cmp .ult .W64 y (.var 21) := by
+  unfold ultN at h; split at h <;> simp_all
+
 /-- A leaf of the tail loop's cut: to itself (`g44 ≠ g39`) or the partition's end. -/
 def ttOk (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (eq copy same : Bool) (lf : Leaf) : Bool :=
   match lf.stop with
@@ -247,9 +255,9 @@ def ttOk (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (eq copy same :
           sv (σOf (tt s eq copy' same') lf.S) 37 == x37 s nx16 (.var 39) && keeps (σOf (tt s eq copy' same') lf.S) [39]) ||
     (i == (fnC s eq true).i && condB tlC false lf &&
       [true, false].all fun zero => tEdge cntOk (tt s eq copy same) (fnC s eq zero) eq same copy (.var 30) (.var 30) lf)
-  | .stuck _ => condB tlC false lf && lf.conds.any fun c => match c with
-      | (.cmp .ult .W64 y (.var 21), false) => cntOk eq (.var 30) (xW copy 0) (xW copy 1) y
-      | _ => false
+  | .stuck _ => condB tlC false lf && lf.conds.any fun c => !c.2 && match ultN c.1 with
+      | some y => cntOk eq (.var 30) (xW copy 0) (xW copy 1) y
+      | none => false
   | _ => false
 
 /-- The partition's start: `v + 32 < v + 16 n - 16`, the unrolled loop runs. -/

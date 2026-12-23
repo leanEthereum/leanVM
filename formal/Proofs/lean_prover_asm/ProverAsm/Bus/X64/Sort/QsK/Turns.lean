@@ -292,6 +292,153 @@ theorem step_t2 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       · rw [hκ'] at h; split at h <;> omega
   | _ => rw [hst] at h; exact absurd h (by simp)
 
+
+open Classical in
+/-- **The tail loop's turn**: on an element to the next turn (on the copy at the end); on the copy to the
+partition's end. -/
+theorem step_tt (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
+    (hp : Placed C.code k) {eq same : Bool} {κ : Nat} (h2 : 2 ≤ κ) (h3 : κ ≤ 3)
+    (hA : AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same) g st) :
+    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq) st := by
+  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame⟩ := hA.p
+  have hA' := hA
+  rw [turnCut_tt s eq same h2] at hA'
+  obtain ⟨lv, hw, hall⟩ := C.wTT eq (decide (κ = 3)) same
+  set E := (turnCut s eq κ same).envAt k g st.data with hE
+  have g44 := turn_g44 C h3 hA hT
+  rw [ite_eq_right (by omega : ¬κ = 1)] at g44
+  obtain ⟨e39, -⟩ := hT.tail h2
+  obtain ⟨hb, hb59⟩ := turn_bound C hpre hT
+  have hgi := hT.cyc.hg
+  have hkg := hT.cyc.hk
+  have b0 : E.base 0 = g 17 := Env.base_eq (b := g 17) (n := s.F + 8) (by
+    show ((turnCut s eq κ same).regions g)[0]? = _; rw [Cut.regions_get, turnCut_rs0 s eq κ same h3]; rfl)
+  have hend : g 44 = g 39 ↔ κ = 3 := by
+    rw [g44, e39]
+    constructor
+    · intro h
+      have := ofs_inj (by omega) (by omega) h
+      by_contra h'
+      have := hT.room1 (.inr (by omega)); omega
+    · intro h; have := hT.room3 h; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+  have v_nx16 : nx16.eval E = g 20 + BitVec.ofNat 64 (16 * (gi + 3)) := by
+    rw [ev_nx16]; show g 44 + _ = _; rw [g44, addr_add]; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+  refine At2.walk hp hA' (cuts := cuts s) (jt := C.jt) hw (allOf_of_forall fun lf hlf => ?_)
+    (allOf_of_forall fun lf hlf => ?_)
+  · have h := List.all_eq_true.mp hall lf hlf
+    unfold ttOk at h
+    cases hst : lf.stop with
+    | «at» _ => trivial
+    | stuck _ => trivial
+    | _ => rw [hst] at h; exact absurd h (by simp)
+  intro st' ⟨hm, hc, hpc⟩
+  rw [← turnCut_tt s eq same h2] at hm hc
+  have h := List.all_eq_true.mp hall lf hlf
+  unfold ttOk at h
+  have htl : tlC.eval E = decide (κ ≠ 3) := by
+    rw [ev_tlC]; show (!decide (g 44 = g 39)) = _
+    by_cases h' : κ = 3 <;> simp [h', hend]
+  set kk' := kk + (if Qf C.Le eq p (if κ = 3 then ys.getD 0 default else M.getD (gi + 1) default) then 1 else 0)
+    with hkk'
+  cases hst : lf.stop with
+  | «at» i =>
+    rw [hst] at hpc h
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    rcases h with ⟨⟨hi, hcd⟩, hall'⟩ | ⟨⟨hi, hcd⟩, hall'⟩
+    · -- to the next turn
+      subst hi
+      have hu := condB_eval hc hcd
+      rw [htl] at hu
+      have hκ2 : κ = 2 := by have := of_decide_eq_true hu; omega
+      subst hκ2
+      have hr1 := hT.room1 (.inr rfl)
+      set same' := decide (kk' = gi + 1) with hs'
+      have hsame' : same' = true ↔ kk' = gi + 1 := by simp [hs']
+      set κ' := if gi + 2 = ys.length then 3 else 2 with hκ'
+      have hκ'2 : 2 ≤ κ' := by rw [hκ']; split <;> omega
+      have hh := List.all_eq_true.mp hall' (decide (κ' = 3)) (by cases decide (κ' = 3) <;> simp)
+      have hh := List.all_eq_true.mp hh same' (by cases same' <;> simp)
+      simp only [Bool.and_eq_true, beq_iff_eq] at hh
+      obtain ⟨⟨⟨⟨he, h31⟩, h44⟩, h37⟩, hk⟩ := hh
+      rw [← turnCut_tt s eq same' hκ'2, ← turnCut_tt s eq same h2] at he
+      rw [← turnCut_tt s eq same' hκ'2] at h31 h44 h37 hk
+      have he' : tEdge C.cntOk (turnCut s eq 2 same) (turnCut s eq κ' same') eq same (decide (2 = 3)) (kOf s eq 2)
+          (kOf s eq κ') lf = true := by
+        rw [show kOf s eq κ' = .var 30 by unfold kOf; rw [ite_eq_right (by omega)]]; exact he
+      have k39 := keeps_eq hk (E := E) (j := 39) (by simp)
+      have hne : nx16.eval E = (Sym.var 39).eval E ↔ gi + 2 = ys.length := by
+        rw [v_nx16]; show _ = g 39 ↔ _; rw [e39]
+        constructor
+        · intro h; have := ofs_inj (by omega) (by omega) h; omega
+        · intro h; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+      refine .done _ (.inl ⟨κ', same', _, by rw [hκ']; split <;> omega, turn_to C hs hpre hS (κ := 2) (by omega) hA hT
+        hsame hm (κ' := κ') (by rw [hκ']; split <;> omega) (by rw [turnCut_itt s eq same' hκ'2]; exact hpc) he'
+        hsame' ?_ ?_ (fun h => absurd h (by omega)) (fun _ => ?_) (fun h => ?_) (fun h => ?_)
+        (fun h => absurd h (by omega)) (fun h => ?_) (fun h => ?_)⟩)
+      · rw [gOf_of h31]; show g 44 = _; rw [g44]
+      · rw [gOf_of h44, gOf_of h31, v_nx16, ite_eq_right (by omega),
+          show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl]
+        show _ = g 44 + _
+        rw [g44, addr_add]
+        exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+      · rw [k39]; exact e39
+      · rw [gOf_of h37, ev_x37, ite_eq_right (fun he => by rw [hne] at he; rw [hκ'] at h; split at h <;> omega),
+          gOf_of h31, v_nx16, show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl]
+        show _ = g 44 + _
+        rw [g44, addr_add]
+        exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+      · rw [gOf_of h37, ev_x37, ite_eq_left (hne.mpr (by rw [hκ'] at h; split at h <;> omega)), b0]
+      · rcases h with h | h <;> rw [hκ'] at h <;> split at h <;> omega
+      · rw [hκ'] at h; split at h <;> omega
+    · -- to the partition's end
+      subst hi
+      have hu := condB_eval hc hcd
+      rw [htl] at hu
+      have hκ3 : κ = 3 := by have := of_decide_eq_false hu; simpa using this
+      subst hκ3
+      set zero := decide (kk' = 0) with hz
+      have he := List.all_eq_true.mp hall' zero (by cases zero <;> simp)
+      rw [← turnCut_tt s eq same h2] at he
+      exact .done _ (.inr ⟨zero, _, fin_to C hs hpre hS hA hT hsame hm (by cases eq <;> exact hpc) he
+        (by simp [hz, kk'])⟩)
+  | stuck _ =>
+    -- the count below `n`: no panic
+    exfalso
+    rw [hst] at h
+    simp only [Bool.and_eq_true, List.any_eq_true] at h
+    obtain ⟨-, c, hcm, hcb, hcc⟩ := h
+    have hcv := condsOk_mem hc hcm
+    cases hy : ultN c.1 with
+    | none => rw [hy] at hcc; cases hcc
+    | some y =>
+      rw [hy] at hcc
+      have hpb : p.1 < 2 ^ 64 ∧ p.2 < 2 ^ 64 := by
+        have := hT.part.mem pre.length (by simp)
+        rw [List.getElem_append_right (by omega)] at this
+        simp only [Nat.sub_self, List.getElem_cons_zero] at this
+        exact ⟨this.1.1, this.2.1⟩
+      obtain ⟨hx0, hx1, hxl0, hxl1⟩ := turn_x C hpre h3 hA hT
+      have hk30 : (Sym.var 30).eval E = BitVec.ofNat 64 kk := by
+        have := hT.cnt; unfold kOf at this; rw [ite_eq_right (by omega)] at this; exact this
+      have hcn := C.hcnt E eq _ _ _ y p _ hcc hT.piv hx0 hx1 hxl0 hxl1 hpb.1 hpb.2
+      rw [hk30] at hcn
+      have hyv : (y.eval E).toNat ≤ kk + 1 := by
+        rcases hcn with ⟨h1, -⟩ | ⟨h1, -⟩
+        · rw [h1, show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ← BitVec.ofNat_add, BitVec.toNat_ofNat]
+          exact Nat.mod_le _ _
+        · rw [h1, BitVec.toNat_ofNat]; exact (Nat.mod_le _ _).trans (by omega)
+      have h21 : E.vars 21 = BitVec.ofNat 64 (ys.length + 1) := hT.part.n
+      rw [ultN_eq hy] at hcv
+      have : (SBool.cmp .ult .W64 y (.var 21)).eval E = true := by
+        show CmpOp.apply .ult .W64 (y.eval E) (E.vars 21) = true
+        rw [Coarsen.ult64, h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        simp only [decide_eq_true_eq]; omega
+      rw [this] at hcv
+      simp at hcb
+      rw [hcb] at hcv
+      cases hcv
+  | _ => rw [hst] at h; exact absurd h (by simp)
+
 end
 
 end
