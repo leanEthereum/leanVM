@@ -16,7 +16,7 @@ The traces are in `Guest/Compiled/Trace/T{k}.lean` (`traceOf{j}`, a long one in 
 `lake exe guest-traced --check` writes nothing and fails when a file is stale; then it compiles the
 same input, natively, with the back end (`lowerProgram`, `assemble`) and compares the result with
 the statement's program: its function table (`Cli.guestFunctions`, read off
-`Spec/Data`'s blocks) value for value, and every slot of the program it assembles. `lake exe guest-traced identity` runs the comparison alone.
+`Spec/Data`'s blocks) value for value, and every slot of the program it assembles.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Compiler LeanVM.Guest.Compiled
@@ -157,15 +157,13 @@ end GuestTraced
 open GuestTraced in
 def main (args : List String) : IO UInt32 := do
   let check := args == ["--check"]
-  unless args.isEmpty || check || args == ["identity"] do
-    IO.eprintln "usage: guest-traced [--check | identity]"
+  unless args.isEmpty || check do
+    IO.eprintln "usage: guest-traced [--check]"
     return 2
   unless ← outDir.isDir do
     IO.eprintln s!"{outDir} not found: run from lean_vm"
     return 2
   let P ← input
-  if args == ["identity"] then
-    return if ← identity P then 0 else 1
   let fs := (files P).map fun (n, t) => (outDir / n, LeanVM.Generated.mark t)
   let stale ← sync "lake exe guest-traced" check fs (← leanFiles (outDir / "Trace"))
   if check then return if ← identity P then stale else 1

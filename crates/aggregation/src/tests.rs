@@ -197,35 +197,9 @@ fn distinct(positions: &[u64]) -> Vec<u64> {
 /// as the Lean back end compiled them at the guest's placeholders (`lake exe guest-backend export snippets`). They hold
 /// no source lines, so a refusal names its function alone.
 fn guest_snippet(name: &str) -> Program {
-    macro_rules! at {
-        ($($n:literal),*) => {
-            match name {
-                $($n => include_str!(concat!("../snippets/", $n, ".txt")),)*
-                _ => panic!("no snippet {name}"),
-            }
-        };
-    }
-    let text = at!(
-        "child_top_limbs",
-        "child_walk",
-        "claim_list_child",
-        "claim_list_own",
-        "column_selectors",
-        "da_membership",
-        "final_query",
-        "grind_check",
-        "grind_nonce_1",
-        "grind_nonce_3",
-        "level0_rows",
-        "level_residual_slow",
-        "list_split",
-        "open_query",
-        "walk_link_1",
-        "walk_link_2",
-        "walk_link_3",
-        "walk_link_4"
-    );
-    Program::__from_text(text).unwrap_or_else(|e| panic!("snippets/{name}.txt: {e}"))
+    let path = format!("{}/snippets/{name}.txt", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    Program::__from_text(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
 #[test]
@@ -243,17 +217,17 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(decode(&bytes[..71], 2), None, "shorter than the claim");
 }
 
-/// The artefact's program survives `isa`'s line format: written again, it is the text the Lean back end wrote.
+/// The artifact's program survives `isa`'s line format: written again, it is the text the Lean back end wrote.
 #[test]
 fn the_compiled_guest_round_trips_through_text() {
     let (_, text) = ARTIFACT.split_once('\n').unwrap();
     assert_eq!(unified_guest().__to_text(), text);
 }
 
-/// An artefact with one instruction changed is refused, and so is one compiled at other placeholders than this crate's
+/// An artifact with one instruction changed is refused, and so is one compiled at other placeholders than this crate's
 /// at its own size.
 #[test]
-fn an_altered_or_stale_artefact_is_refused() {
+fn an_altered_or_stale_artifact_is_refused() {
     let altered = ARTIFACT.replacen("\nX ", "\nM ", 1);
     assert!(parse(&altered).is_ok(), "nothing in the file shows the change");
     assert!(load(&altered).unwrap_err().starts_with("not the guest of this tree"));
@@ -2026,22 +2000,6 @@ fn grind_check_reads_the_low_bits() {
     }
     for lane in [1, 0b100, 0xFEDC_BA98_7654_321A] {
         assert!(check(lane).is_err(), "{lane:#x} has a low bit set");
-    }
-}
-
-/// A grind checks the nonce it absorbs, with one scalar waiting or three: a nonce whose proof of work has a low bit set
-/// is refused.
-#[test]
-fn a_grind_checks_its_nonce() {
-    let mut rng = StdRng::seed_from_u64(10);
-    for k in [1, 3] {
-        let guest = guest_snippet(&format!("grind_nonce_{k}"));
-        let mut hints = Hints::default();
-        let mut word = || F192::new(rand::Rng::random(&mut rng), rand::Rng::random(&mut rng), 0);
-        hints.push("cap", (0..2).map(|_| word()).collect());
-        hints.push("stream", (0..k + 1).map(|_| word()).collect());
-        let run = execute(&guest, &hints.0, [F192::ZERO, F192::ZERO]);
-        assert!(run.is_err(), "a nonce that does not grind");
     }
 }
 

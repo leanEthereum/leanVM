@@ -8,7 +8,7 @@ TARGETs as `lake-build.py lean_vm` takes them: a library or an executable of lea
 `@package/+Module`. Prints, one per line, each executable whose modules are all early, and `+Module` for each early
 module of the other targets. A module is late if its file is not tracked by git (written from the guest, or being
 written while this runs) and not written by the first generators (`FIRST`, which its header names), if it imports a
-module of the eight projects that has no file yet, or if it imports a late module. Once the first generators have run,
+module of the projects that has no file yet, or if it imports a late module. Once the first generators have run,
 the early modules read only files no generator writes: `regen-guest.sh`'s `pre2` and `check-all.sh` build them during the rest of the regeneration (`early`). With `--before-export`, those files are late too: what can
 be built while the export runs (`regen-guest.sh`'s `pre`).
 """

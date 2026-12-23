@@ -157,19 +157,6 @@ theorem pick_fall (σ : Val) (x : V) (args rets : List V) :
         simp only [hx, ↓reduceIte] at h
         exact pick_fall σ x args rets fs (j + 1) h
 
-theorem seq_assoc : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
-  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
-  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
-  | .ret es vs, k, l => by simp [Out.seq]
-  | .stuck, k, l => by simp [Out.seq]
-
-theorem walk_append' (σ : Val) : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append' σ l l', seq_assoc]
-
 theorem walk_fall_cons {σ : Val} {s : Stmt} {rest : List Stmt} {e : List Ev}
     (h : walk1 σ s = .fall e) : walk σ (s :: rest) = (walk σ rest).pre e := by
   rw [walk_cons, h]
@@ -352,7 +339,7 @@ theorem chain_ok {h : List LHint} {join x entry one sfp : Cell} {firsts : List �
   obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
   simp only [alS, hcs, Bool.and_eq_true, decide_eq_true_eq] at hal
   obtain ⟨⟨-, hsal⟩, hk⟩ := hal
-  have hsplit := walk_append' σ ((s :: rest).take stages.length) ((s :: rest).drop stages.length)
+  have hsplit := walk_append (σ := σ) ((s :: rest).take stages.length) ((s :: rest).drop stages.length)
   rw [List.take_append_drop] at hsplit
   rw [hw, hsplit] at hns
   have h1 := ns_seq ((ns_pre).mp hns)
@@ -811,7 +798,7 @@ theorem tOk : ∀ ps : List PStmt, TOk (σ := σ) acs ps
         obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
         simp only [alS, hcs, Bool.and_eq_true, decide_eq_true_eq] at hal
         obtain ⟨⟨-, hsal⟩, hk⟩ := hal
-        have hsplit := walk_append' σ ((c0 :: rest).take stages.length)
+        have hsplit := walk_append (σ := σ) ((c0 :: rest).take stages.length)
           ((c0 :: rest).drop stages.length)
         rw [List.take_append_drop] at hsplit
         rw [hw, hsplit] at hns

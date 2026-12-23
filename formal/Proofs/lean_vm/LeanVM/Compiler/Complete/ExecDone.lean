@@ -19,7 +19,7 @@ public import LeanVM.Compiler.Complete.ExecDisp
 
 `program_exec_complete_of_fn`: `ProgramExecCompleteStmt` from `FnTrackedStmt` (piece A, an
 instance's tracked run from its callees'), with B `hint_table`, C `reserve_stmt`, D/E
-`hint_words`, the prologue `prologue`, F `inst_tracked` and G `tracked_run_of`,
+`hint_words`, the prologue `prologue`, `inst_tracked`, `tracked_run_of` and
 `program_exec_complete_of`. `ctl_stmt`: the calls run tracked (`ts_chain_env`, `ts_call`,
 `ts_loop`, `ts_disp`, `nxtOf_loop_end`), so piece A holds (`fn_tracked_of`) and
 `program_exec_complete`.

@@ -21,7 +21,7 @@ import genfiles  # noqa: E402
 
 PART = 512  # rows per part of `guestPlacesRuns` (a longer literal exceeds the elaborator's recursion depth)
 ROW = 1024  # place codes per definition `guestPlaces{j}_{k}` (one literal of a whole part exceeds the heartbeats)
-MODULE_CODES = 65536  # place codes per row module (the whole table in one module passes 8 GB)
+MODULE_CODES = 65536  # place codes per row module (the whole table in one module exceeds its memory cap)
 OUT = "LeanVM/Guest/DecoderTables/GuestPlaces.lean"
 ROWS_DIR = "LeanVM/Guest/DecoderTables/GuestPlaces"
 NS = "LeanVM.Guest.DecoderTables"

@@ -1,14 +1,13 @@
 """What the core route's generators read of the guest beyond its core IR (`coreir.py`): the powers of `g` its
 constants name; and the Lean literals the generators print and read back. The packs' one reader is
-`scripts/bridge-cert/data.py` (`BD`)."""
+`coretext.py` (`BD`)."""
 import re, os, sys, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-BRIDGE = os.path.join(os.path.dirname(HERE), 'bridge-cert')
-if BRIDGE not in sys.path:
-    sys.path.append(BRIDGE)
-import data as BD  # noqa: E402
+if HERE not in sys.path:
+    sys.path.append(HERE)
+import coretext as BD  # noqa: E402
 
 # `Exec.PowTree.OkW`'s bound on the exponents (`Core.Pow.gpowW`)
 POW_BOUND = 1 << 20

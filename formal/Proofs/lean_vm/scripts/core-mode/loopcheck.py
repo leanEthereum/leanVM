@@ -1,8 +1,8 @@
 """Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`,
 evaluated as `termChkT`, the loop facts read by index (`Res.loopsAt`) and its walk by the recursor) over the guest's core IR, by ranges of functions (`Memory.RangeOk`),
-each range at most `BUDGET` bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
+each range at most `BUDGET` bytes of core IR; a function the memory check splits by ranges of its statements
 (`Memory/GuestMem/Fn{j}.lean`) is checked by the same ranges (`Res.entL_drop`). Function `j` of `coreProgram` has
-index `j + 1` (`FnId`, `data.fn_name`), its size its `Pack/*/Core*.lean` text.
+index `j + 1` (`FnId`, `coretext.fn_name`), its size its `Pack/*/Core*.lean` text.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/loopcheck.py [--check]"""
 import sys, os, re, glob
@@ -50,14 +50,6 @@ def sizes():
     return sz
 
 
-def alone():
-    """The functions with a pack of their own (the heavy ones), each checked as a range of its own."""
-    BD = C.BD
-    blocks = BD.bundle_blocks()
-    # a pack of its own holding its bundle too
-    return {BD.code_of(blocks[key][1])[0] for key in BD.own_packs() if key in blocks and blocks[key][0] == key}
-
-
 def splits():
     """Each function the memory check splits: its statement ranges `(a, n)` and the end."""
     out = {}
@@ -80,16 +72,13 @@ def rangeThm(a, n):
 
 
 def render():
-    nm = names(); sz = sizes(); sp = splits(); al = alone(); N = len(nm)
+    nm = names(); sz = sizes(); sp = splits(); N = len(nm)
     ranges = []; cur = None
     for j in range(N):
         if j in sp:
             if cur: ranges.append(cur); cur = None
             ranges.append(('fn', j)); continue
         w = sz.get(nm[j], 0)
-        if nm[j] in al:
-            if cur: ranges.append(cur); cur = None
-            ranges.append(['rng', j, 1, w]); continue
         if cur and (cur[3] + w > BUDGET or cur[2] >= MAXN): ranges.append(cur); cur = None
         if not cur: cur = ['rng', j, 0, 0]
         cur[2] += 1; cur[3] += w

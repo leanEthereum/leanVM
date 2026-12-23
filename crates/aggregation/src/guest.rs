@@ -29,7 +29,7 @@ pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"
 ///
 /// # Panics
 ///
-/// If the artefact is not the one of `guests/lean_ethereum.digest`, or this crate's placeholders are not those it was
+/// If the artifact is not the one of `guests/lean_ethereum.digest`, or this crate's placeholders are not those it was
 /// compiled at.
 pub fn unified_guest() -> &'static Program {
     static GUEST: LazyLock<Program> =
@@ -54,7 +54,7 @@ pub(super) fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// The program of the artefact `text`, once its bytes have the committed digest.
+/// The program of the artifact `text`, once its bytes have the committed digest.
 pub(super) fn load(text: &str) -> Result<Program, String> {
     let digest = hex(&hash(text.as_bytes()));
     let committed = DIGEST
@@ -71,7 +71,7 @@ pub(super) fn load(text: &str) -> Result<Program, String> {
     parse(text)
 }
 
-/// The program an artefact describes, once its `placeholders` line is this crate's at the program's size.
+/// The program an artifact describes, once its `placeholders` line is this crate's at the program's size.
 pub(super) fn parse(text: &str) -> Result<Program, String> {
     let (header, program) = text.split_once('\n').unwrap_or((text, ""));
     let program = Program::__from_text(program)?;

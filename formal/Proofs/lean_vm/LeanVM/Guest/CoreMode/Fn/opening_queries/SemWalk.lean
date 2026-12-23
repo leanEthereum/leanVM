@@ -98,19 +98,11 @@ theorem walk_flatC : ∀ {ss : List Stmt}, FlatC ss → (∃ es, walk σ ss = .f
       · exact .inr (by simp only [walk, h1, h2, Out.seq, Out.pre])
     · exact .inr (by simp only [walk, h1, Out.seq])
 
-theorem walk_append_seq : ∀ (xs ys : List Stmt), walk σ (xs ++ ys) = (walk σ xs).seq (walk σ ys)
-  | [], ys => by
-    simp only [List.nil_append, walk, Out.seq]
-    cases walk σ ys <;> simp [Out.pre]
-  | s :: xs, ys => by
-    rw [List.cons_append, walk, walk, walk_append_seq xs ys]
-    cases walk1 σ s <;> cases walk σ xs <;> cases walk σ ys <;> simp [Out.seq, Out.pre, List.append_assoc]
-
 /-- **A path returning after a flat block** falls through the block. -/
 theorem walk_flatC_ret {A B : List Stmt} (hA : FlatC A) {es : List Ev} {vs : List V}
     (h : walk σ (A ++ B) = .ret es vs) :
     ∃ esA esB, walk σ A = .fall esA ∧ walk σ B = .ret esB vs ∧ es = esA ++ esB := by
-  rw [walk_append_seq] at h
+  rw [walk_append] at h
   rcases walk_flatC (σ := σ) hA with ⟨esA, hA'⟩ | hA'
   · rw [hA', Out.seq] at h
     cases hB : walk σ B with

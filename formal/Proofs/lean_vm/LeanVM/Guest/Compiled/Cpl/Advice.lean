@@ -14,12 +14,12 @@ import all Spec.Data.AdviceHints
 /-!
 # The advice of the guest's assembled program
 
-`assembleAt` lists each function's hints by pc, in layout order (`assembleAt_hints`, `hintsFrom`,
-by function `fnHints`), resolved at the layout, which they read only through its frame sizes
-(`fnHints_frame`). For the guest the layout's frame sizes are the pieces' layout `layG`'s
+`assembleAt` lists each function's hints by pc, in layout order (`Complete.assembleAt_hints`,
+`Complete.hintsFrom`, by function `Complete.insHints`), resolved at the layout, which they read only through its frame sizes
+(`insHints_frame`). For the guest the layout's frame sizes are the pieces' layout `layG`'s
 (`guest_frame`): the hinted functions have the names, lengths and frame sizes of the emitted ones
 (`guest_infoOk`), which the pieces give (`emit_info`). `__jump_tables` holds no hint, and entry `j`
-is laid out from `pcOf j` with frame size `frameOf j` (`guest_withTables`), so the per-entry
+is laid out from `pcOf j` with frame size `frameOf j` (`withTables_gen`), so the per-entry
 `HintsOk` gives function `j + 1`'s hints of the statement's advice; `Data.adviceHints` is their
 concatenation.
 
@@ -35,79 +35,29 @@ open LeanVM.Compiler LeanVM.Core GuestPiece
 
 /-! ## The hints `assembleAt` lists -/
 
-/-- The hints by pc of functions laid out from `pc`, as `assembleAt` lists them. -/
-def hintsFrom (l : Layout) : List Lowered → ℕ → List (ℕ × List RHint)
-  | [], _ => []
-  | f :: fs, pc => fnHints l pc f.frameSize f.code.toList ++ hintsFrom l fs (pc + f.code.size)
-
-theorem inner_fold_hints (l : Layout) (pc0 S : ℕ) : ∀ (is : List LInstr)
-    (code : Array OffsetInstruction) (hints : Array (ℕ × List RHint)),
-    (is.foldl (fun (y : Array OffsetInstruction × Array (ℕ × List RHint)) ins =>
-      (y.1.push (resolveOp l pc0 S ins.op),
-        if ins.hints.isEmpty then y.2 else y.2.push (y.1.size, ins.hints.map (resolveHint l S))))
-      (code, hints)).2.toList = hints.toList ++ fnHints l code.size S is
-  | [], _, _ => by simp [fnHints]
-  | i :: is, code, hints => by
-      rw [List.foldl_cons, inner_fold_hints l pc0 S is]
-      by_cases h : i.hints.isEmpty <;> simp [fnHints, h]
-
-theorem asmStep_hints (l : Layout)
-    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (FnId × ℕ × ℕ)) (f : Lowered) :
-    (asmStep l x f).2.1.toList = x.2.1.toList ++ fnHints l x.1.size f.frameSize f.code.toList := by
-  simp only [asmStep]
-  rw [← Array.foldl_toList]
-  exact inner_fold_hints l _ _ _ _ _
-
-theorem asmStep_size (l : Layout)
-    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (FnId × ℕ × ℕ)) (f : Lowered) :
-    (asmStep l x f).1.size = x.1.size + f.code.size := by
-  rw [← Array.length_toList, asmStep_code]
-  simp [resolvedFn_length]
-
-theorem asm_fold_hints (l : Layout) : ∀ (fns : List Lowered)
-    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (FnId × ℕ × ℕ)),
-    (fns.foldl (asmStep l) x).2.1.toList = x.2.1.toList ++ hintsFrom l fns x.1.size
-  | [], x => by simp [hintsFrom]
-  | f :: fs, x => by
-      rw [List.foldl_cons, asm_fold_hints l fs, asmStep_hints, asmStep_size]
-      simp [hintsFrom]
-
-/-- **The hints of an assembled program**, function by function. -/
-theorem assembleAt_hints (l : Layout) (size : ℕ) (fns : List Lowered) :
-    (assembleAt l size fns).hints.toList = hintsFrom l fns 0 := by
-  rw [assembleAt_eq]
-  simpa using asm_fold_hints l fns (#[], #[], #[])
-
 theorem resolveHint_frame {l l' : Layout} (h : l.frame = l'.frame) : resolveHint l = resolveHint l' := by
   funext S x
   cases x <;> simp [resolveHint, h]
 
-theorem fnHints_frame {l l' : Layout} (h : l.frame = l'.frame) :
-    ∀ (pc S : ℕ) (is : List LInstr), fnHints l pc S is = fnHints l' pc S is
-  | _, _, [] => rfl
-  | pc, S, i :: is => by rw [fnHints, fnHints, fnHints_frame h (pc + 1) S is, resolveHint_frame h]
+theorem insHints_frame {l l' : Layout} (h : l.frame = l'.frame) :
+    ∀ (S : ℕ) (is : List LInstr) (pc : ℕ), Complete.insHints l S is pc = Complete.insHints l' S is pc
+  | _, [], _ => rfl
+  | S, i :: is, pc => by
+      rw [Complete.insHints, Complete.insHints, insHints_frame h S is (pc + 1), resolveHint_frame h]
 
 theorem hintsFrom_frame {l l' : Layout} (h : l.frame = l'.frame) :
-    ∀ (fs : List Lowered) (pc : ℕ), hintsFrom l fs pc = hintsFrom l' fs pc
+    ∀ (fs : List Lowered) (pc : ℕ), Complete.hintsFrom l fs pc = Complete.hintsFrom l' fs pc
   | [], _ => rfl
-  | f :: fs, pc => by rw [hintsFrom, hintsFrom, fnHints_frame h, hintsFrom_frame h fs]
-
-theorem fnHints_of_nil {l : Layout} {S : ℕ} :
-    ∀ {is : List LInstr} (pc : ℕ), (∀ i ∈ is, i.hints = []) → fnHints l pc S is = []
-  | [], _, _ => rfl
-  | i :: is, pc, h => by
-      rw [fnHints, fnHints_of_nil (pc + 1) fun j hj => h j (List.mem_cons_of_mem _ hj),
-        h i List.mem_cons_self]
-      rfl
+  | f :: fs, pc => by rw [Complete.hintsFrom, Complete.hintsFrom, insHints_frame h, hintsFrom_frame h fs]
 
 /-- The functions' hints, function `k` from the pc past the ones before it. -/
 theorem hintsFrom_eq (l : Layout) : ∀ (fs : List Lowered) (pc : ℕ),
-    hintsFrom l fs pc = ((List.range fs.length).map fun k =>
-      fnHints l (pc + ((fs.take k).map (·.code.size)).sum) (fs.getD k default).frameSize
-        (fs.getD k default).code.toList).flatten
+    Complete.hintsFrom l fs pc = ((List.range fs.length).map fun k =>
+      Complete.insHints l (fs.getD k default).frameSize (fs.getD k default).code.toList
+        (pc + ((fs.take k).map (·.code.size)).sum)).flatten
   | [], _ => rfl
   | f :: fs, pc => by
-      rw [hintsFrom, hintsFrom_eq l fs, List.length_cons, List.range_succ_eq_map, List.map_cons,
+      rw [Complete.hintsFrom, hintsFrom_eq l fs, List.length_cons, List.range_succ_eq_map, List.map_cons,
         List.flatten_cons, List.map_map]
       congr 1
       congr 1
@@ -241,9 +191,10 @@ theorem laidOutG_sizes (n : ℕ) (hlen : os.length = p.length) (hos : os ≠ [])
 /-- **The hints of the functions laid out**, function `k` from `n` past the jump tables plus the
 lengths before it. -/
 theorem hints_gen (l : Layout) (n : ℕ) (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
-    hintsFrom l ((List.range p.length).map (laidOutG n os H)) n =
+    Complete.hintsFrom l ((List.range p.length).map (laidOutG n os H)) n =
       ((List.range p.length).map fun k =>
-        fnHints l (n + ((os.take k).map (·.size)).sum) ((framesOf n os).getD k 0) (H k).code.toList).flatten := by
+        Complete.insHints l ((framesOf n os).getD k 0) (H k).code.toList
+          (n + ((os.take k).map (·.size)).sum)).flatten := by
   rw [hintsFrom_eq, List.length_map, List.length_range]
   congr 1
   apply List.map_congr_left
@@ -346,9 +297,9 @@ theorem guestAssembled_hints [GuestChecks] (h0 : (Data.adviceFns.getD 0 default)
   have hse : slotsG.isEmpty = false := by
     rw [Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, slotsG_len]
     exact Nat.pos_of_ne_zero slots_ne
-  rw [guestAssembled_eq, assembleAt_hints, hintsFrom_frame guest_frame, guestHinted,
-    withTables_gen slotsG guest_pos hse outsG_ne guest_infoOk, hintsFrom,
-    fnHints_of_nil _ (jtFn_hints _ _), List.nil_append, Nat.zero_add]
+  rw [guestAssembled_eq, Complete.assembleAt_hints, hintsFrom_frame guest_frame, guestHinted,
+    withTables_gen slotsG guest_pos hse outsG_ne guest_infoOk, Complete.hintsFrom,
+    Complete.insHints_nil _ _ _ _ (jtFn_hints _ _), List.nil_append, Nat.zero_add]
   rw [jtFn_size, hints_gen layG slotsG.size outs_length outsG_ne guest_infoOk, slotsG_len,
     List.map_flatten, List.map_map, Data.adviceHints]
   obtain ⟨a, as, ha⟩ : ∃ a as, Data.adviceFns = a :: as := by
@@ -365,7 +316,7 @@ theorem guestAssembled_hints [GuestChecks] (h0 : (Data.adviceFns.getD 0 default)
   · intro k h1 h2
     have hk : k < guestTraced.length := by simpa using h1
     simp only [List.getElem_map, List.getElem_range, Function.comp_apply]
-    have hE := (hintsG_spec hk).1.fnHints
+    have hE := (hintsG_spec hk).1.insHints
     rw [ha, List.getD_cons_succ, List.getD_eq_getElem _ _ (by omega)] at hE
     exact hE
 

@@ -4,7 +4,7 @@
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
 //! [`Stats`].
 //! [`disassemble`] renders bytecode.
-//! [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, prover and benchmarks print.
+//! [`pretty_integer`] and [`pretty_f64`] format the counts the prover and the benchmarks print.
 //! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
 mod disassemble;

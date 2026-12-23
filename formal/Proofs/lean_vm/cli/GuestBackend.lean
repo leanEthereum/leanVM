@@ -27,7 +27,6 @@ Run from `formal/Proofs/lean_vm`.
   functions) to `crates/aggregation/snippets/`. Only the source lines a program marks by hand
   (`B.line`) are written: with the guest's, an edit that moves its lines would change the snippets.
   Each program's compilation is checked against the back end's invariants (`Compiler.invariants`).
-* `lake exe guest-backend core NAME` prints the core IR of a function of the guest, and `show NAME` its compiled code.
 
 The guest itself is written by `lake exe guest-artifact` (`cli/GuestArtifact.lean`) and compared with the statement's
 program by `lake exe guest-traced --check`.
@@ -76,24 +75,6 @@ def testPrograms : List (LeanVMTests.Programs.TestProgram × Bool) :=
 /-- The aggregation tests' snippets. -/
 def snippets : List (LeanVMTests.Programs.TestProgram × Bool) := LeanVMTests.Programs.Snippets.all.map (·, false)
 
-/-- The guest's traced functions. -/
-def guest : IO (List TracedFn) := do
-  return (← IO.ofExcept (LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program)).map (·.1)
-
-/-- A function's core IR. -/
-def core (name : String) : IO UInt32 := do
-  let some f := (← guest).find? (·.name == name) | do IO.eprintln s!"no function {name}"; return 1
-  IO.println (Interp.showFn f.core)
-  return 0
-
-/-- A function's compiled code. -/
-def «show» (name : String) : IO UInt32 := do
-  let P ← guest
-  let c ← IO.ofExcept (compileTraced P)
-  let some (_, entry, len) := c.fns.find? (fnNames P ·.1 == name) | do IO.eprintln s!"no function {name}"; return 1
-  for k in List.range len do IO.println s!"{k}: {showOp (c.code.getD (entry + k) .padding)}"
-  return 0
-
 end GuestBackend
 
 open GuestBackend in
@@ -104,8 +85,6 @@ def main (args : List String) : IO UInt32 := do
   | ["export", "snippets"] => exportAll "snippets" snippets "../../../crates/aggregation/snippets" check
   | ["export", "programs", dir] => exportAll "programs" testPrograms dir check
   | ["export", "snippets", dir] => exportAll "snippets" snippets dir check
-  | ["core", name] => core name
-  | ["show", name] => «show» name
   | _ =>
-      IO.eprintln "usage: guest-backend export programs|snippets [DIR] [--check] | core NAME | show NAME"
+      IO.eprintln "usage: guest-backend export programs|snippets [DIR] [--check]"
       return 2

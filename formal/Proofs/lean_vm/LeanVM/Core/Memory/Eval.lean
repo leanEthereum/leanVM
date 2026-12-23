@@ -121,6 +121,13 @@ theorem Out.seq_eq_fall {o k : Out} {es : List Ev} (h : o.seq k = .fall es) :
     | _ => simp [Out.seq, Out.pre] at h
   | _ => simp [Out.seq] at h
 
+theorem Out.seq_assoc : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
+  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
+  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
+  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
+  | .ret es vs, k, l => by simp [Out.seq]
+  | .stuck, k, l => by simp [Out.seq]
+
 section
 
 open Classical
@@ -153,6 +160,12 @@ noncomputable def walkArms (σ : Val) (x : V) : ℕ → List (List Stmt) → Out
 end
 
 end
+
+theorem walk_append {σ : Val} : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
+  | [], l' => by
+      rw [List.nil_append, walk]
+      cases walk σ l' <;> simp [Out.seq, Out.pre]
+  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append l l', Out.seq_assoc]
 
 /-- A frame a call event sets up: the callee, its argument and return values, and whether it
 is entered. -/

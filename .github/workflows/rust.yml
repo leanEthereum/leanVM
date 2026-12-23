@@ -53,11 +53,11 @@ jobs:
       cold: ${{ inputs.cold == true }}
 
   # The compiled guest as an asset of the release `guest-artifacts`, named by its digest, which a build downloads
-  # (`crates/aggregation/build.rs`). A manual run on a branch publishes the branch's.
+  # (`crates/aggregation/build.rs`).
   publish-guest:
     name: Publish the compiled guest
     needs: guest-artifact
-    if: github.event_name != 'pull_request' && github.repository == 'leanEthereum/leanVM'
+    if: github.ref == 'refs/heads/main' && github.repository == 'leanEthereum/leanVM'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -78,8 +78,7 @@ jobs:
               --notes "The aggregation guest compiled by Lean, by digest: a build of leanVM downloads the one its tree names."
           GITHUB_REF_NAME=guest-artifacts sh .github/scripts/attach-release-assets.sh "$file"
 
-  # The runner has no Lean. A pull request's guest is not published: its build finds the file in `guests/`. The other
-  # runs download it.
+  # The runner has no Lean. Only main's guest is published: any other build finds the file in `guests/`.
   no-lean:
     name: Build without Lean
     needs: [changes, guest-artifact, publish-guest]
@@ -88,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        if: github.event_name == 'pull_request' || github.repository != 'leanEthereum/leanVM'
+        if: github.ref != 'refs/heads/main' || github.repository != 'leanEthereum/leanVM'
         with:
           name: guest-artifact
           path: guests

@@ -20,9 +20,9 @@ sys.setrecursionlimit(1000000)
 
 
 _GUEST = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
-# what the parse reads: the packs' cores (`data.core_texts`, `compiled.fn_pows`), and the parsing scripts
+# what the parse reads: the packs' cores (`coretext.core_texts`, `compiled.fn_pows`), and the parsing scripts
 INPUTS = [os.path.join(_GUEST, 'Pack', '*', 'Core*.lean'), os.path.join(HERE, 'coreir.py'),
-          os.path.join(HERE, 'compiled.py'), os.path.join(HERE, '..', 'bridge-cert', 'data.py')]
+          os.path.join(HERE, 'compiled.py'), os.path.join(HERE, 'coretext.py')]
 
 
 def _inputs():
@@ -68,16 +68,3 @@ def pack_of():
         has = [(pack, mod) for pack, mod, text in bs if re.search(r'^noncomputable def core : Core\.Fn', text, re.M)]
         out[k] = has[0] if has else bs[0][:2]
     return out
-
-
-def frame_runs(body):
-    """A `frameAddr` atom in the body, nested statements included: a function whose frame walk the core route checks
-    itself, with the frame run cells the walk's states hold at its returns or its tail call."""
-    for s in body:
-        if s[0] == 'a' and s[1][0] == 'frameAddr':
-            return True
-        if s[0] == 'ite' and (frame_runs(s[2]) or frame_runs(s[3])):
-            return True
-        if s[0] == 'match' and any(frame_runs(a) for a in s[2]):
-            return True
-    return False

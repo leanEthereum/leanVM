@@ -114,6 +114,6 @@ These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lea
 | prover                             | the crates of `crates/prover/`, compiled once more per CPU tier in `crates/tiers/`                                                                                                                       |                       |
 | grind                              | the proof of work bound to a verifier message, in bits                                                                                                                                                   |                       |
 | Keccak-256                         | Ethereum's Keccak-256, not SHA3-256                                                                                                                                                                      | Keccak256, SHA-3      |
-| GKR, NTT, PCS, WHIR, zkDSL         | known abbreviations, written without expansion                                                                                                                                                           |                       |
+| GKR, NTT, PCS, WHIR                | known abbreviations, written without expansion                                                                                                                                                           |                       |
 
 Leave clear, correct text as it is: these rules are not a reason to rewrite it.

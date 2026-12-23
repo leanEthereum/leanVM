@@ -112,19 +112,6 @@ theorem guard_taken {i n : ℕ} (hn : n < 2 ^ 34) (hi : i + 1 ≤ n) :
     fun h he => h ?_⟩
   exact gen_pow_inj' (by omega) (by omega) (e_add_eq_zero_iff.mp he)
 
-theorem out_seq_assoc' : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
-  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
-  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
-  | .ret es vs, k, l => by simp [Out.seq]
-  | .stuck, k, l => by simp [Out.seq]
-
-theorem walk_append' (σ : Val) : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append' σ l l', out_seq_assoc']
-
 /-! ## `main_loop2` -/
 
 theorem find_loop2' : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
@@ -228,7 +215,7 @@ theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
     (hsg : σ Sig.xSigner = gen ^ p) (hc : RegionL Lin c) (hp : ∀ k < claimCells, RegionL Lin (p + k)) :
     (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
       ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
-  rw [hb, walk_append', walk_append']
+  rw [hb, walk_append, walk_append]
   refine Out.all_seq (Out.all_seq ?_ ?_) ?_
   · simp only [l2PostT, walk, walk1, Out.seq, Out.pre]
     split_ifs <;> simp [Out.All, Ev.loadAddr?]

@@ -20,7 +20,7 @@ hold: `decoderObligations_hold`) and the stack's
 (`StackFacts`), the end statements of the random-permutation model from their VCVio forms
 (`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`).
 The checks of the guest's placed functions
-(`GuestChecks`) are an instance argument here, so that no module below `LeanVM.lean` imports the generated ones.
+(`GuestChecks`) are an instance argument here, so that no module below `LeanVM/Checked.lean` imports the generated ones.
 `LeanVM.theorems_hold` is this at the compiled programs and at the checks' instance. `LeanVM.theorems_iff_vcv`:
 `Security.Theorems` is equivalent to the end statements in VCVio's model.
 -/

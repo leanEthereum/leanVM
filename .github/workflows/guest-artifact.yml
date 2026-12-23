@@ -2,7 +2,8 @@ name: Guest artifact
 
 # The guest the prover loads (`guests/lean_ethereum.compiled`) is not committed: the Lean back end compiles it
 # (`formal/Proofs/lean_vm/scripts/guest-artifact`). Every workflow whose jobs build `aggregation` calls this one first
-# and hands its upload `guest-artifact` to those jobs (`LEANVM_GUEST_ARTIFACT`), which then run no Lean. The artifact's name is fixed: a run calls this workflow once.
+# and hands its upload `guest-artifact` to those jobs (`LEANVM_GUEST_ARTIFACT`), which then run no Lean. The artifact's
+# name is fixed: a run calls this workflow once.
 on:
   workflow_call:
     inputs:

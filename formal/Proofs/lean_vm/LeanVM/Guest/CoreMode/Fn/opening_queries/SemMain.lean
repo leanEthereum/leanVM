@@ -217,7 +217,7 @@ noncomputable def oqMain1E (first : FnId) : List Ev :=
 theorem oqMain1_walk {s : Oq} (hb : s.base = 1) (first loop : FnId) :
     walk σ (oqMainT s first loop) = .ret (oqMain1P.flatMap (slEvs σ) ++
       (Ev.inK (.n 17) :: (oqMain1E (σ := σ) first ++ (oqMain1Q ++ [oqMain1C loop]).flatMap (slEvs σ)))) [] := by
-  rw [oqMain1_body hb, walk_append_seq, walk_straight_fall σ _ rfl, walk, walk1, walk_straight σ [] _ rfl, oqMain1E]
+  rw [oqMain1_body hb, walk_append, walk_straight_fall σ _ rfl, walk, walk1, walk_straight σ [] _ rfl, oqMain1E]
   by_cases h : σ (.n 17) = 0
   · simp only [h, ↓reduceIte, walk, Out.pre, Out.seq, List.nil_append, List.singleton_append]
   · simp only [h, ↓reduceIte]

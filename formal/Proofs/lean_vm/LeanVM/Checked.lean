@@ -22,7 +22,7 @@ public import LeanVM.Ram.Price.Decoder.LinkTotal
 The proofs below this module take the checks of the guest's placed functions as an instance argument
 (`Guest.Compiled.Cpl.GuestChecks`), so that a changed check rebuilds none of them. Here each such theorem
 `axiom-pins.txt` lists is restated under its own name without that argument, and without the decoder's obligations
-(`decoderObligations_hold`): the generated instance, `Guest/Compiled/Placed/Checks.lean`, proves both. The axiom check
+(`decoderObligations_hold`): the generated `Guest/Compiled/Placed/Checks.lean` gives the instance. The axiom check
 (`tools/axiom-footprint.sh --closed`) refuses a pinned theorem that still takes the checks; it looks for no other
 hypothesis, so read those in the statements below.
 -/

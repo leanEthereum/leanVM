@@ -89,24 +89,11 @@ theorem walkArms_notRet (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.
       · exact walkArms_notRet x as (j + 1) h.2
 end
 
-theorem _root_.LeanVM.Core.Memory.Out.seq_assoc' : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
-  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
-  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
-  | .ret es vs, k, l => by simp [Out.seq]
-  | .stuck, k, l => by simp [Out.seq]
-
-theorem walk_append_seq : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append_seq l l', Out.seq_assoc']
-
 /-- **A block that cannot return falls through before the rest of a returning body.** -/
 theorem walk_append_ret {xs ys : List Stmt} {es : List Ev} {vs : List V} (hx : Stmt.noRetList xs = true)
     (h : walk σ (xs ++ ys) = .ret es vs) :
     ∃ e1 e2, walk σ xs = .fall e1 ∧ walk σ ys = .ret e2 vs ∧ es = e1 ++ e2 := by
-  rw [walk_append_seq] at h
+  rw [walk_append] at h
   have hn := walk_notRet (σ := σ) xs hx
   cases hw : walk σ xs with
   | fall e1 =>

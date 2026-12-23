@@ -30,11 +30,10 @@ certificates and proofs plus a small glue layer, not the whole guest. `tools/dep
    `Spec/Guest/Node.lean` holds both the generic node statement and `guestProgram`, so
    whatever needs a claim or a child imports the bytecode.
 3. **Absolute positions.** Branch and call targets are `SET`s of `g^pc` (decoded through
-   `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs,
-   `Sig.entry` is compared with call targets. A length change moves every later function, so import
+   `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs.
+   A length change moves every later function, so import
    isolation alone leaves most of the cone of a typical edit.
-4. **Unstable keys.** The generated data names functions by global index (`Data.core{j}`, `certOf
-   j`, `Cert.callees`). The compiler names loops per function (`__loop{k}_{caller}`), and the proofs
+4. **Unstable keys.** The generated data names functions by global index (`Data.core{j}`). The compiler names loops per function (`__loop{k}_{caller}`), and the proofs
    cite stable names (`{caller}_loop{k}`, `Guest/CoreRef.lean`), so a loop added elsewhere renames
    none.
 5. **Totals in certificates.** Count and Memory certificates hold call-tree totals, so a cheaper

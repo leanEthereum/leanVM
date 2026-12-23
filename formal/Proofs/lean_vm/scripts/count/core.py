@@ -89,7 +89,7 @@ def vals(e, defs): return [val(x) for x in tolist(e, defs)]
 
 
 def word(e):
-    """A word as `(c0, c1 + 2^64·c2)` (`bridge-cert/data.py`'s `_word`)."""
+    """A word as `(c0, c1 + 2^64·c2)` (`core-mode/coretext.py`'s `_word`)."""
     assert e[0] == 'app' and e[1] == ('id', 'word'), e
     a = [x[1] for x in e[2]]
     return (a[0], a[1] | (a[2] << 64 if len(a) > 2 else 0))

@@ -93,9 +93,12 @@ fn main() {
     // A fresh copy: a file leanVM moved or removed must not linger from an earlier pin.
     let _ = std::fs::remove_dir_all(&out);
     copy_dir(&crate_dir.join("src"), &out.join("src"));
-    copy_dir(&leanvm.join("guests"), &out.join("guests"));
     // The compiled guest's committed digest sits at the repository's root, two levels above the crate: the copy reads it
     // beside itself.
+    let digest = leanvm.join("guests/lean_ethereum.digest");
+    println!("cargo:rerun-if-changed={}", digest.display());
+    std::fs::create_dir_all(out.join("guests")).unwrap();
+    std::fs::copy(&digest, out.join("guests/lean_ethereum.digest")).unwrap();
     let guest = out.join("src/guest.rs");
     let text = std::fs::read_to_string(&guest).unwrap();
     let from = r#"include_str!("../../../guests/"#;
@@ -109,7 +112,7 @@ fn main() {
     let artifact = if artifact.is_file() {
         artifact.canonicalize().unwrap()
     } else {
-        let empty = out.join("no-artefact.compiled");
+        let empty = out.join("no-artifact.compiled");
         std::fs::write(&empty, "").unwrap();
         empty
     };

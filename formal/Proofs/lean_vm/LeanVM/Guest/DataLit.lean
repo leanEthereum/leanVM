@@ -20,8 +20,7 @@ public import LeanVM.Guest.Packed.NatLit
 /-!
 # Data literals as terms
 
-The generated data of the guest's certificates (a pack's copy of a function's code,
-`Pack/*/Bundle.lean`; its core IR, `Pack/*/Core*.lean`) is hundreds of thousands of constructor
+The guest's generated data (each function's core IR, `Pack/*/Core*.lean`) is hundreds of thousands of constructor
 applications of numerals, strings and lists. Lean's term parser reads such text slowly (it tries the
 term notations of every imported module at each token), and the elaborator elaborates every
 application, numeral and list against its expected type, synthesizes each numeral's instance and

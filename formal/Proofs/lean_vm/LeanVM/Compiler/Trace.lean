@@ -33,7 +33,7 @@ moves cells:
 
 The trace (`Event`) is the elaboration's record of them, in the order it runs: one `alloc` a
 `fresh` or `freshRun`, with how placement treats it (`Kind`), one `emit` a core statement, and
-`enter`, `leave` around a branch or an arm. the builder records it (`Dsl.Program.traced`),
+`enter`, `leave` around a branch or an arm. The builder records it (`Dsl.Program.traced`),
 and `Place` walks a core function and its trace together.
 
 The trace is advice. Placement takes from it when a value's cells are taken, how many, and

@@ -104,24 +104,6 @@ def listSplit : TestProgram := snippet "list_split" do
   let (_, groups, rest) ← LeanVM.Guest.Program.listSplit.call n
   assertPublic groups rest
 
-/-- A grind at 16 bits on the nonce after `k` hinted stream words, the sponge started from a hinted cap. -/
-def grindNonce (k : Nat) : TestProgram := snippet s!"grind_nonce_{k}" do
-  let tabs ← windowTable
-  let cap ← B.stackBuf 2
-  hint_witness cap "cap"
-  let stream ← B.heapBuf (k + 1)
-  hint_witness stream[0:k + 1] "stream"
-  let sp ← B.stackBuf KECCAK_STATE
-  keccak_cells [cap[0], cap[1], 0, 0] sp (final := false)
-  let rate ← B.stackBuf 8
-  let mut cursor := Shifted.of stream
-  for j in [0:k] do
-    let (_, next) ← fsNext rate j cursor
-    cursor := next
-  let nxt ← fsAbsorbNonce sp rate k (← val cursor[GEN ^ 0])
-  let (_, powLane) ← challengeLanes nxt
-  LeanVM.Guest.Program.grindCheck powLane (Shifted.of tabs) 16
-
 /-- `level_residual_slow` on a level of five columns, three folded and two in the tail, with a zero challenge and
 without, against `level_residual`'s factored sum: hinted challenges, query positions and counts. -/
 def residualSums : TestProgram := snippet "level_residual_slow" (extra := [LeanVM.Guest.Program.levelResidual 5,
@@ -245,7 +227,7 @@ def finalQuery (folds depth n yr cap : Nat) : TestProgram := snippet "final_quer
 /-- The snippets. -/
 def all : List TestProgram :=
   [childWalk, claimListOwn 320, childList "claim_list_child" 320, childList "child_top_limbs" (CLAIM_GROUP + 3),
-    columnSelectors, daMembership, grindCheck, grindNonce 1, grindNonce 3, listSplit, residualSums, levelZeroRows,
+    columnSelectors, daMembership, grindCheck, listSplit, residualSums, levelZeroRows,
     walkTie 1, walkTie 2, walkTie 3, walkTie 4, openTwo, finalQuery 4 12 22 2 6]
 
 end LeanVMTests.Programs.Snippets

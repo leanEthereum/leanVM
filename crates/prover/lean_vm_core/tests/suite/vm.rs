@@ -266,7 +266,7 @@ fn a_constant_array_of_g_powers_indexes_their_cells() {
     execute(&program, &[], [F192::ZERO; 2]).expect("a g-power from a constant array indexes its cell");
 }
 
-/// `x ** 0` evaluates `x`: the assertion in the call `one()` holds for the witness 1 and fails for 2.
+/// `x ^ 0` evaluates `x`: the assertion in the call `one()` holds for the witness 1 and fails for 2.
 #[test]
 fn a_zero_power_evaluates_its_base() {
     let program = compiled("zero_power_base");

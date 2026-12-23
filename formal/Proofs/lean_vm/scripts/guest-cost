@@ -7,7 +7,7 @@ Run from anywhere; it builds the CLI (`cargo build --release -p leanvm-bench`, s
 each benchmark once with the VM's per-pc profile (`DBG_PROF_DUMP`) and, unless `--repeat 0`, again `--repeat N`
 times for the proving time, and prints for each:
 
-* the rows of each opcode's table, exact (the per-pc counts against the artefact's opcodes), each table's height
+* the rows of each opcode's table, exact (the per-pc counts against the artifact's opcodes), each table's height
   (`2^tau`, the least power of two holding its rows), the memory cells used and the bytecode's slots;
 * `committed`: the words the prover commits, `15 (2^tau_XOR + 2^tau_MUL + 2^tau_DEREF) + 8 2^tau_SET +
   14 2^tau_JUMP + 99 2^tau_KECCAK + 4 2^log_mem + 2^log_bytecode` (the committed columns of each table, `q_keccak`'s

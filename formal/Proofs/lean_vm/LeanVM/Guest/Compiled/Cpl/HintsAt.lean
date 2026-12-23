@@ -11,7 +11,7 @@ public import LeanVM.Compiler.Hoist
 public import LeanVM.Compiler.Kernel.Hints
 public import LeanVM.Compiler.Kernel.HintRes
 public import LeanVM.Compiler.Complete.Checked
-public import LeanVM.Compiler.Complete.ExecSpec
+public import LeanVM.Compiler.Complete.ExecTable
 public import Spec.Data.AdviceHints
 
 /-!
@@ -23,7 +23,7 @@ place them: it moves some `HeapBuf` reservations before a callee's frame. So the
 (`hintedAt_ops`, `hintedAt_hintsAt`).
 
 **The advice.** `assembleAt` lists each instruction's hints, resolved at the layout with the function's frame size, at
-its pc (`fnHints`). Entry `j` starts at `pcOf j`, past the jump tables and the entries before it, with frame size
+its pc (`Complete.insHints`). Entry `j` starts at `pcOf j`, past the jump tables and the entries before it, with frame size
 `frameOf j` (`main`'s holds the jump tables), at the pieces' layout `layG`. `HintsOk j pf H`: the hints `H` so
 listed are those of function `j + 1` of the statement's advice (`Data.adviceFns`).
 
@@ -83,14 +83,6 @@ theorem hintEqB_eq {a b : EHint} (h : hintEqB a b = true) : a = b := by
 
 /-! ## The hints of an entry -/
 
-/-- The hints by pc of instructions `is` from pc `pc`, resolved at the layout `l` with frame size
-`fs`, as `assembleAt` lists them. -/
-def fnHints (l : Layout) (pc fs : ℕ) : List LInstr → List (ℕ × List RHint)
-  | [] => []
-  | ins :: is =>
-      (if ins.hints.isEmpty then [] else [(pc, ins.hints.map (resolveHint l fs))]) ++
-        fnHints l (pc + 1) fs is
-
 /-- The executor's hints of hints by pc. -/
 def advOf (hs : List (ℕ × List RHint)) : List (ℕ × List EHint) :=
   hs.map fun q => (q.1, q.2.map Complete.execHint)
@@ -101,13 +93,13 @@ noncomputable def pcOf (j : ℕ) : ℕ := (tablesEnd outsG).len + ((outsG.take j
 /-- The frame size entry `j` is resolved with (`main`'s holds the jump tables). -/
 noncomputable def frameOf (j : ℕ) : ℕ := (framesOf (tablesEnd outsG).len outsG).getD j 0
 
-theorem fnHints_sparse (l : Layout) (S pc : ℕ) : ∀ (is : List LInstr) (k : ℕ),
-    fnHints l (pc + k) S is =
+theorem insHints_sparse (l : Layout) (S pc : ℕ) : ∀ (is : List LInstr) (k : ℕ),
+    Complete.insHints l S is (pc + k) =
       (hintsSparse k (is.map (·.hints))).map fun q => (pc + q.1, q.2.map (resolveHint l S))
   | [], _ => rfl
   | i :: is, k => by
-      rw [fnHints, List.map_cons, hintsSparse, show pc + k + 1 = pc + (k + 1) by omega,
-        fnHints_sparse l S pc is (k + 1)]
+      rw [Complete.insHints, List.map_cons, hintsSparse, show pc + k + 1 = pc + (k + 1) by omega,
+        insHints_sparse l S pc is (k + 1)]
       by_cases h : i.hints.isEmpty <;> simp [h]
 
 /-- The emitted code of `pf` with the hints `H`, a list per instruction. -/
@@ -136,12 +128,12 @@ structure HintsOk (j : ℕ) (pf : PFn) (H : List (List LHint)) : Prop where
     (Data.adviceFns.getD (j + 1) default).2.2
 
 /-- The advice of the code with these hints, as `assembleAt` lists it. -/
-theorem HintsOk.fnHints {j : ℕ} {pf : PFn} {H : List (List LHint)} (h : HintsOk j pf H) :
-    advOf (Cpl.fnHints layG (pcOf j) (frameOf j) (hintedAt pf H).code.toList) =
+theorem HintsOk.insHints {j : ℕ} {pf : PFn} {H : List (List LHint)} (h : HintsOk j pf H) :
+    advOf (Complete.insHints layG (frameOf j) (hintedAt pf H).code.toList (pcOf j)) =
       (Data.adviceFns.getD (j + 1) default).2.2 := by
   have e : (hintedAt pf H).code.toList.map (·.hints) = H := by
     rw [← Array.toList_map, hintedAt_hints h.length]
-  have hs := fnHints_sparse layG (frameOf j) (pcOf j) (hintedAt pf H).code.toList 0
+  have hs := insHints_sparse layG (frameOf j) (pcOf j) (hintedAt pf H).code.toList 0
   rw [Nat.add_zero, e] at hs
   rw [hs]
   exact h.advice

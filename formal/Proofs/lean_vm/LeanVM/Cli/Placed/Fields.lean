@@ -155,9 +155,9 @@ def modedField : Field where
         ModedWalk.modedB_of_walkN lc{j} mw{j}\n\n" ++
       sites ++ fin, true⟩]
 
-/-- A field with the checks of each function, each in a task. -/
+/-- A field with the checks of each function, each in a task, an error naming the function. -/
 def Field.run (F : Field) (fs : List FnData) : Field × List (Task (Except String (List Chunk))) :=
-  (F, fs.map fun f => Task.spawn fun _ => F.chunks f)
+  (F, fs.map fun f => Task.spawn fun _ => (F.chunks f).mapError (s!"{f.name} ({F.name}): " ++ ·))
 
 /-- The modules of a field, from its functions' chunks: whole functions of at most the budget together; a larger one's
 context, its checks, and what glues them, which imports them. With the chunks, the modules of the field each imports. -/

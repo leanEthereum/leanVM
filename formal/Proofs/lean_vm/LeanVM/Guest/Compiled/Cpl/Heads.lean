@@ -14,7 +14,7 @@ public import LeanVM.Guest.Compiled.Piece.Tables
 # The heads of the guest's placed functions
 
 `guest_heads` and `guest_loopNames` read every core body, so they are apart from the proofs that use them. The first
-is checked in two parts, cut at entry `headCut`: in one evaluation it takes 8 GB.
+is checked in two parts, cut at entry `headCut`: one evaluation exceeds a module's memory cap.
 -/
 
 set_option Elab.async false

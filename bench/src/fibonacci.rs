@@ -14,7 +14,7 @@ const PROGRAM: &str = include_str!("../../crates/prover/lean_vm_core/tests/compi
 /// Steps a block of the program.
 const UNROLL: usize = 1000;
 
-/// The most blocks the program runs (its `assert log(end) < 16385`).
+/// The most blocks the program runs (its `assert log stop < 16385`).
 const MAX_BLOCKS: usize = 16384;
 
 /// Prove and verify Fibonacci-in-the-exponent over a `HeapBuf` (an unrolled

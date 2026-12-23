@@ -5,11 +5,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// The inputs that are not Lean modules: the toolchain and the revisions of the dependencies. Not the placeholders,
-/// constants of this crate and of those below it: `unified_guest` refuses a guest compiled at others.
+/// The inputs that are not Lean modules: the toolchain, the revisions of the dependencies and what writes the
+/// placeholders. Not the placeholders, constants of this crate and of those below it: `unified_guest` refuses a guest
+/// compiled at others.
 const INPUTS: &[&str] = &[
     "formal/Proofs/lean_vm/lean-toolchain",
     "formal/Proofs/lean_vm/lake-manifest.json",
+    "formal/Proofs/lean_vm/scripts/guest-export/src/export/config.rs",
 ];
 
 /// The program that compiles the guest, which imports the guest, its language and the Lean back end.

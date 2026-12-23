@@ -121,19 +121,6 @@ theorem outAg_seq {a' a b' b : Out} (ha : OutAg a' a) (hb : OutAg b' b) : OutAg 
     | stuck => exact Or.inl rfl
   · exact Or.inr rfl
 
-theorem Out.seq_assoc : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
-  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
-  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
-  | .ret es vs, k, l => by simp [Out.seq]
-  | .stuck, k, l => by simp [Out.seq]
-
-theorem walk_append {σ : Val} : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append l l', Out.seq_assoc]
-
 theorem walk_singleC (σ : Val) (s : Stmt) : walk σ [s] = walk1 σ s := by
   rw [walk, walk]
   cases walk1 σ s <;> simp [Out.seq, Out.pre]

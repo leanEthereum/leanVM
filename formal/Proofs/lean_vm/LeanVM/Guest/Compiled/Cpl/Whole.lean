@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Compiled.Cpl.Whole
 
-  Whole-program completeness at the guest: the compiled guest runs from `main`'s entry to the
-  final registers on the honest memory of every run of its core IR, within the budget.
+  The guest's functions pass the per-function conditions of completeness.
 -/
 
 module

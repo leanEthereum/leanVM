@@ -50,9 +50,9 @@ Rules:
 - **A protocol change**: the prover, the three verifiers, `formal/`.
 - **`crates/verifier`'s verdict or the proof's bytes**: the port `formal/Bridge/rustc_vm/vm`, its pinned assembly (`formal/Bridge/rustc_vm/build.sh --pin`) and the machine-code proofs (`formal-vm-asm-repair`). Until the port is in sync, the machine-code theorems do not establish correctness against the changed verifier, and the Linux bindings can reject proofs it accepts.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
-- **The guest or the Lean back end** (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, `formal/Proofs/lean_vm/LeanVM/Compiler/`): if the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`. Any edit to them changes `guests/lean_ethereum.digest`, which the next build writes. A changed Rust placeholder changes the compiled guest too, and no build sees it: run `formal/Proofs/lean_vm/scripts/guest-artifact --digest`.
+- **The guest or the Lean back end** (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, `formal/Proofs/lean_vm/LeanVM/Compiler/`): if the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`. Any edit to them, or to another source `crates/aggregation/guest_sources.rs` finds (a comment too), changes `guests/lean_ethereum.digest`, which the next build writes. A changed Rust placeholder changes the compiled guest too, and no build sees it: run `formal/Proofs/lean_vm/scripts/guest-artifact --digest`.
 - **A test program** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`: `Basic.lean` with its public input and streams, `Vm.lean`, `Chain.lean`, `Fixes.lean`): its compilation and inputs (`crates/prover/lean_vm_core/tests/compiled/<name>.txt`, `.inputs`), written by `lake exe guest-backend export programs`; the counts in `tests/LeanVMTests/Programs/Run.lean` and `crates/prover/lean_vm_core/tests/suite/inputs.rs`.
-- **An aggregation test's snippet** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Snippets.lean`): its compilation `crates/aggregation/snippets/<name>.txt`, written by `lake exe guest-backend export snippets`, and its name in `crates/aggregation/src/tests.rs`'s `guest_snippet`.
+- **An aggregation test's snippet** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Snippets.lean`): its compilation `crates/aggregation/snippets/<name>.txt`, written by `lake exe guest-backend export snippets`.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.
 - **A prover crate's manifest, a new one, or `keccak256`'s manifest**: `crates/tiers/generate.sh`, then run it.
@@ -83,7 +83,7 @@ RUSTFLAGS="-C target-cpu=znver4" \
   cargo check --release --workspace --exclude leanvm-bench --exclude allocator --target x86_64-unknown-linux-gnu
 ```
 
-Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-cpu=native`. A `compile_error!` in the arm confirms it is reached. The guest is compiled by Lean on the host, as for any build.
+Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-cpu=native`. A `compile_error!` in the arm confirms it is reached.
 
 ## Benchmarking
 

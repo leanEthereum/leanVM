@@ -1,6 +1,6 @@
 import LeanVM.Cli.Generate
 import LeanVM.Generated
-import LeanVMTests.Guest.CoreDataCheck
+import LeanVM.Cli.ReadCore
 import LeanVM.Compiler.Sound.Obl.Check
 
 /-!
@@ -44,7 +44,7 @@ a file not written here. Run under `lake env` (as `lake exe` does) after the cor
 -/
 
 open Lean LeanVM.Core
-open LeanVMTests.Guest.CoreData (R list fn nat str app bad unfold)
+open LeanVM.Cli.ReadCore (R list fn nat str app bad unfold)
 open LeanVM.Compiler.Obl (lowBits log2Exact)
 open LeanVM.Cli
 

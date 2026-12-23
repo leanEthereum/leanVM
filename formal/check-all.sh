@@ -156,13 +156,13 @@ regen() {
     Proofs/lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" &
     local pid=$!
     until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
+    pinned "$committed"
     if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
       step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
       : > "$log/early.out"
       marked early early >> "$log/early.out" 2>&1 &
     fi
     wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-    pinned "$committed"
     if [ -n "$key" ] && [ "${REGEN_CACHE:-}" = save ]; then
       python3 -I Proofs/lean_vm/scripts/regen-cache.py save "$REGEN_CACHE_DIR" "$key" || echo "regen cache: not saved" >&2
     fi
