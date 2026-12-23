@@ -167,7 +167,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
     have := hhi (q + BitVec.ofNat 64 i) ⟨q, ⟨hvq, hesq⟩, by unfold InRange; rw [off_sub]; simp at hi ⊢; omega⟩
     unfold InRange at this
     omega
-  obtain ⟨hTb, ⟨-, hTnw, -⟩, hTal⟩ := htab _ (List.mem_singleton_self _)
+  obtain ⟨⟨hTb, hTal⟩, -, hTnw, -⟩ := htab _ (List.mem_singleton_self _)
   have hTap := hapt _ (List.mem_singleton_self _)
   have hTD : Mem.loadInt D (Kraken.label! ".LCPI404_0").toBitVec 32 = some ((gSpillTable .W256).toNat : Int) := by
     have := ProverAsm.Contract.Bus.Callees.loadInt_of_bytesAt (o := 0) (n := 32)

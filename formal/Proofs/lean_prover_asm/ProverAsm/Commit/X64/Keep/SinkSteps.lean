@@ -85,7 +85,7 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (H : Data
 theorem sinkSpec_iff (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) :
     SinkSpec rt S sink j J H ↔ ∀ σ k first xs, SpecOrStop sink.entry (SinkCallPre rt S sink j J H σ k first xs)
-      (fun m m' ↦ SinkCallPost rt S σ j (j.eff first xs m.dmem) m m') :=
+      (fun m m' ↦ SinkCallPost rt S σ j H (j.eff first xs m.dmem) m m') :=
   Iff.rfl
 
 /-- **A cut of one closure call at its atomic accesses** (`MemPre` the call's memory, `c` its claim): the

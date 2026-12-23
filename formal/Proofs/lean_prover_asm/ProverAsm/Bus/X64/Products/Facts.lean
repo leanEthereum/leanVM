@@ -255,12 +255,12 @@ theorem consts_pos : ∀ c ∈ consts, 0 < c.2 := by decide
 memory): a constant's region, from `SharedApart`. -/
 theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {l : Label} {n : Nat}
     (hnw : NoWrap (addrOf l) n) (hn : 0 < n) (hm : Mapped m0.dmem (addrOf l) n)
-    (hd : ∀ i < n, DispatchShared pool wp T cell m0.dmem (addrOf l + BitVec.ofNat 64 i))
+    (hd : ∀ i < n, DispatchReads pool wp T cell m0.dmem (addrOf l + BitVec.ofNat 64 i))
     (hal : tableAlign l = 1) : ConstOk σ0 S m0 (l, n) := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hnw hlnw
   have hx : ∀ i < n, (addrOf l + BitVec.ofNat 64 i).toNat = (addrOf l).toNat + i :=
@@ -300,11 +300,11 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
   · have ht' := List.mem_of_mem_take ht
     have hpos : 0 < t.2.length := consts_pos _ (by
       simp only [consts, List.mem_append, List.mem_map]; exact .inl ⟨t, ht, rfl⟩)
-    obtain ⟨-, ⟨hm, hnw, hst⟩, hal⟩ := hT t ht'
+    obtain ⟨⟨-, hal⟩, hm, hnw, hst⟩ := hT t ht'
     unfold NoWrap at hnw
     have htr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata :=
       List.mem_map_of_mem ht'
-    refine ⟨hnw, hm, hst, ?_, fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_left _ htr)) i hi).1, hal⟩
+    refine ⟨hnw, hm, hst, ?_, fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_left _ htr))).2 i hi).1, hal⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hpos (by omega)
       fun i hi h => hRA _ ⟨_, htr, inRange_add_self hi⟩
         ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
@@ -312,15 +312,15 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
     dsimp only at *
     omega
   · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
-      (fun i hi => .inr (.inl (inRange_add_self (by omega)))) (by decide)
-  · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.1.1 hpool.2.1.1)
+      (fun i hi => .inr (.inl (inRange_add_self (by unfold topoBytes poolStaticBytes at *; omega)))) (by decide)
+  · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.pool.1.1 hpool.pool.2.1.1)
       (fun i hi => .inr (.inr (.inl (inRange_add_self (by omega))))) (by decide)
   · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
     have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
-    refine ⟨hnw, hpool.2.2.2.2.2.2.2.2.2.2.2.2.1, hst, ?_,
-      fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..))) i hi).1,
+    refine ⟨hnw, (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1, hst, ?_,
+      fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi).1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw (by decide) (by omega)
       fun i hi h => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩

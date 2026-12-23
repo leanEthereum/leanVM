@@ -365,7 +365,7 @@ theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2
   -- The round constants.
   have hpre' := hpre
   obtain ⟨-, -, htab, -, -, -, -, -, ⟨-, honw, -⟩, -, -, hot, -⟩ := hpre'
-  obtain ⟨hby, ⟨-, hnwT, hapT⟩, halT⟩ :=
+  obtain ⟨⟨hby, halT⟩, -, hnwT, hapT⟩ :=
     htab (Keccak.rcLabel, Keccak.rcBytes) (by simp [Keccak.hashManyTables])
   have hotT := hot (Keccak.rcLabel, Keccak.rcBytes) (by simp [Keccak.hashManyTables])
   dsimp only at hby hnwT hapT hotT halT
@@ -395,7 +395,7 @@ theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2
     refine ⟨hm.df.trans hdf, stack_ok hpre hk1 ersp hK, fun t ht => ?_, ?_, fun t ht => ?_⟩
     · simp only [Keccak.keccakFTables, List.mem_singleton] at ht
       subst ht
-      refine ⟨fun i hi => htabS i hi, ⟨fun i hi => by rw [htabS i hi]; rfl, hnwT, ?_⟩, halT⟩
+      refine ⟨⟨fun i hi => htabS i hi, halT⟩, fun i hi => by rw [htabS i hi]; rfl, hnwT, ?_⟩
       show _ ∨ _
       dsimp only
       unfold stackOf

@@ -278,7 +278,7 @@ theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 6
   have hmap : (c.m0.dmem.get? q).isSome := by
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
-    exact (he.tables t ht).2.1.1 j hj
+    exact (he.tables t ht).2.1 j hj
   have hstk : ¬InRange c.stk.1 c.stk.2 q := by
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnwr he.stk_nw hj

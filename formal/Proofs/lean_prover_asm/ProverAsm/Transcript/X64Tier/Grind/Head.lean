@@ -120,9 +120,9 @@ theorem getD_append_right' (a b : List UInt8) {i : Nat} (hi : a.length ≤ i) :
     (a ++ b).getD i 0 = b.getD (i - a.length) 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_right hi]
 
-theorem zero_byte : ∀ t : Fin 8, byteOf (BitVec.ofNat 64 0) t = 0 := by decide
+theorem zero_byte : ∀ t : Fin 8, Sym.byteOf (BitVec.ofNat 64 0) t = 0 := by decide
 
-theorem tag_byte : ∀ t : Fin 8, byteOf (BitVec.ofNat 64 4) t = (wordBytes dsPowNonce.toUInt64).getD t 0 := by
+theorem tag_byte : ∀ t : Fin 8, Sym.byteOf (BitVec.ofNat 64 4) t = (wordBytes dsPowNonce.toUInt64).getD t 0 := by
   decide
 
 /-- **The template the walk wrote**scalars waiting, and the walk's writes at the template's 200 bytes at 424 `tmplW`: the template is
@@ -163,7 +163,7 @@ theorem tmpl_at [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm :
     · have h1' : ¬(32 * p ≤ j ∧ j < 32 * p + 32) := by omega
       simp only [h1, h2, h1', ↓reduceIte]
       refine congrArg some ?_
-      show byteOf (env.load 0 (216 + 8 * (j / 8)) 8) (j % 8) = _
+      show Sym.byteOf (env.load 0 (216 + 8 * (j / 8)) 8) (j % 8) = _
       rw [byteOf_load ht (by decide), hbase, show 216 + 8 * (j / 8) + j % 8 = 184 + (32 + j) by omega,
         ← addr_add, hat (32 + j) (by omega), Option.getD_some, List.getD_eq_getElem?_getD,
         List.getElem?_eq_getElem (by omega)]
@@ -284,7 +284,7 @@ theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   ⟨fun hs => he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
       ⟨_, List.mem_cons_self .., hs⟩,
-    (he.ready.2.2.2.1 i hi).2.2.2 q h⟩
+    ((he.ready.2.2.2.1 i hi).2.2.2 q h).1⟩
 
 end
 

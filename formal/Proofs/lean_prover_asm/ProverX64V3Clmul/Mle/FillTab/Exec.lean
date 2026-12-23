@@ -38,7 +38,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqT
 open ProverX64V3Clmul.Pool (slice)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskTlsIndexLabel inTaskDtpoffLabel)
 
 @[expose] public section
 
@@ -237,7 +237,7 @@ public theorem rowsABFacts : wRowsA.S2.reg .rax = some (.reg .rbx) ∧ wRowsA.S2
 
 /-- At `__tls_get_addr`'s call, on each of the four paths. -/
 public theorem tlsFacts : ∀ S ∈ [wTlsAA.S0, wTlsAB.S0, wTlsBA.S0, wTlsBB.S0], S.mem = tlsMem ∧
-    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.label inTaskTlsIndex) ∧
+    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.label inTaskTlsIndexLabel) ∧
     (S.reg .r15 = some (ceilS 2 3) ∨ S.reg .r15 = some (ceil32S 2 3)) ∧
     S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧ S.reg .r12 = some (.reg .r12) ∧
     S.reg .r13 = some (.reg .r13) ∧ S.reg .r14 = some (.reg .r14) := by
@@ -285,7 +285,7 @@ public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 192 8) ∧
 /-! ## `IN_TASK`'s test and set -/
 
 /-- `IN_TASK`'s address as the walk has it: RAX plus its `@DTPOFF`. -/
-public abbrev itS : Sym := .bin .add .W64 (.reg .rax) (.label inTaskDtpoff)
+public abbrev itS : Sym := .bin .add .W64 (.reg .rax) (.label inTaskDtpoffLabel)
 
 /-- After `IN_TASK`'s set, on each path out: RBX `IN_TASK`, the byte set, the frame untouched, the
 callee-saved registers but RBX and R15 kept. -/

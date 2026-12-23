@@ -261,7 +261,7 @@ theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} 
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool.pool) h
   · exact hm hw0.1 h
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1 h
-  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2 h
+  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2.1 h
 
 /-- **The pool's memory stays off the live blocks** (`PoolOffLive`) from `σ` to `σ'`: a block live at `σ'`
 was live at `σ`, or each of its bytes in the pool's memory was the runtime's or unmapped at `σ`; the pool's

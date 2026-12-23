@@ -72,7 +72,7 @@ variable [Kraken.Labels]
 
 /-- `IN_TASK`'s address: `__tls_get_addr`'s result on the `tls_index` (the thread's block plus the
 index's offset word `dtp`), plus `IN_TASK`'s `@DTPOFF`. -/
-def it (X : Disp) : BitVec 64 := X.tb + BitVec.ofNat 64 X.dtp + addrOf inTaskDtpoff
+def it (X : Disp) : BitVec 64 := X.tb + BitVec.ofNat 64 X.dtp + addrOf inTaskDtpoffLabel
 
 /-- **The bytes the dispatch may write**: with `T ≥ 2` the pool's memory, `IN_TASK`, and the
 workers' scratch lines. -/
@@ -91,7 +91,7 @@ def Shared (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitV
 statics, `WORKER_ID`, the `tls_index`, the workers' `SCRATCH` cells, the vtable and the constant. -/
 def Fixed (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
   (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) ∨ InRange X.it 1 q ∨ PubBytes X.it X.cell q ∨
-    InRange (addrOf inTaskTlsIndex) 16 q ∨
+    InRange (addrOf inTaskTlsIndexLabel) 16 q ∨
     (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
     InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
 

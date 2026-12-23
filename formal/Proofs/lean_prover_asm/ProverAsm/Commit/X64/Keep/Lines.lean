@@ -57,7 +57,7 @@ theorem offLines_start {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {
     (hf : FreshK σ0 σ m0 b d) : OffLines T sc.lines b := by
   intro i hi p hl hp
   obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hp
-  have hlive := (hready.2.2.2 i hi).2.1 (line_pos hl)
+  have hlive := (hready.2.2.2.1 i hi).2.1 (line_pos hl)
   rcases hf.2.2.2.2 j hj with ho | hu
   · exact live_not_own hla hlive hl ho
   · have := live_mapped hla hlive hl

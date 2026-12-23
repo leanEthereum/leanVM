@@ -103,9 +103,9 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
     refine ⟨hs.of_sameOutside hk (R := fun q ↦ ¬ X.Shared lines d q)
         (fun q hq ↦ hag q (Classical.not_not.mp hq)) fun j hj _ hR ↦
         hR (hcell _ (inRange_add (by decide) hj)),
-      hlive i hi, hd, fun q hq ↦ hown q (hcell q hq)⟩
+      hlive i hi, hd, fun q hq ↦ ⟨hown q (hcell q hq), (hc q hq).2⟩⟩
   · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
-    have hti : ∀ j < 16, X.Shared lines d (addrOf inTaskTlsIndex + BitVec.ofNat 64 j) :=
+    have hti : ∀ j < 16, X.Shared lines d (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 j) :=
       fun j hj ↦ .inr (.inr (.inl (inRange_add (by decide) hj)))
     refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ hk _ (h2 j hj), h3⟩
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
@@ -163,7 +163,7 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
   have hfix : ∀ q, X.Fixed d q → X.Shared lines d q := fun q hq ↦ Disp.shared_iff.mpr (.inl hq)
   -- The fixed bytes besides the pool's memory are none of it.
   have hap : ∀ q, (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) → ¬ Statics q ∧ ¬ InRange X.cell 8 q ∧
-      ¬ InRange (addrOf inTaskTlsIndex) 16 q ∧ ¬ InRange (addrOf vtLabel) 48 q ∧
+      ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q ∧ ¬ InRange (addrOf vtLabel) 48 q ∧
       ¬ InRange (addrOf fillConst) 32 q := fun q hm ↦
     have ha := h.apart q (.inl hm)
     ⟨ha.1, ha.2.1, ha.2.2.1, ha.2.2.2.2.1, ha.2.2.2.2.2⟩
