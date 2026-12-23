@@ -700,6 +700,34 @@ theorem LeavesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {p : BitVec 64} 
   exact ⟨ku (fun j hj => by rw [hoff]; exact hin _ ho _ (by omega)) u0,
     ku (fun j hj => by rw [hoff]; exact hin _ ho _ (by omega)) u8⟩
 
+omit [Host] in
+/-- **Runs across writes** that miss their `16` bytes each. -/
+theorem RangesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {b : BitVec 64} {rs : List (Nat × Nat)}
+    (h : RangesAt d b rs) (hs : SameOutside d d' R) (hR : ∀ i < 16 * rs.length, ¬R (b + BitVec.ofNat 64 i)) :
+    RangesAt d' b rs := by
+  have hoff : ∀ k j : Nat, off b k + BitVec.ofNat 64 j = b + BitVec.ofNat 64 (k + j) := fun k j => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  have ku : ∀ {k n : Nat}, k + 8 ≤ 16 * rs.length → UsizeAt d (off b k) n → UsizeAt d' (off b k) n :=
+    fun hk hu => ⟨hu.1, fun j hj => by
+      have hj8 : j < 8 := by
+        simpa only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] using hj
+      exact (hs _ (by rw [hoff]; exact hR _ (by omega))).trans (hu.2 j hj)⟩
+  exact ⟨h.1, fun i hi => ⟨ku (by omega) (h.2 i hi).1, ku (by omega) (h.2 i hi).2⟩⟩
+
+/-- **A byte the runtime owned or that was not data memory at the entry** is off the stack. -/
+theorem new_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : σ0.own x ∨ Unm m0 x) : ¬scratchRet m0 S x := by
+  have hst := pre_stack hpre
+  intro h
+  rcases hx with hx | hx
+  · exact (pre_rt hpre).2.2.2.1 x h hx
+  · obtain ⟨h1, h2⟩ := (scratchRet_iff hst).mp h
+    have hm : (m0.dmem.get? x).isSome := by
+      simpa using stack_mapped hst (b := x) (n := 1) h1 (by omega) 0 (by omega)
+    unfold Unm at hx
+    rw [Option.isNone_iff_eq_none.mp hx] at hm
+    cases hm
+
 /-- **An argument's byte** is none of the runtime's at the entry. -/
 theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
@@ -787,6 +815,29 @@ theorem regionsRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
   have e : off r.1 (x - r.1).toNat = x := by
     rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   exact e ▸ hown _ hxr
+
+/-- **An argument's byte or the round constants'** was data memory at the entry. -/
+theorem regionsRc_mapped (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) :
+    (m0.dmem.get? x).isSome := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  obtain ⟨hP, -, hrc⟩ := hpre.2.2.2.2.2.2.2.2.1
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl
+        · exact hpre.2.2.2.2.1 i hi
+        · exact leaves_mapped hpre i hi
+      · exact ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP r hr i hi
+    · exact ((pre_rt hpre).2.2.1.2.2 r (hpre.2.2.2.2.2.2.1 r hr)).1 i hi
+  · simp only [List.mem_singleton] at hr
+    subst hr
+    have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize :=
+      ProverAsm.Keccak.X64.Scalar.rcBytes_length
+    rw [hrc i (hlen ▸ hi)]
+    rfl
 
 /-- An argument's byte or the round constants' is off the stack. -/
 theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
