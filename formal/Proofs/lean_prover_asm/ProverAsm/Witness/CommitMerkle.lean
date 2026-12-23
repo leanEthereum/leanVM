@@ -204,7 +204,7 @@ theorem holdsAt_drop {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsA
     HoldsAt d (a + BitVec.ofNat 64 j) bs' := fun i hi ↦ by
   subst hb
   have hi' : i < n := by simp at hi; omega
-  rw [ProverAsm.Witness.Commit.add_ofNat_add, h (j + i) (by omega)]
+  rw [ProverAsm.Runtime.add_ofNat_add, h (j + i) (by omega)]
   simp
 
 /-- The first bytes `bs'` of a region. -/
@@ -509,7 +509,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
     have hw : ∀ o n, o + n ≤ mbBytes →
         wordOf d' (pM + BitVec.ofNat 64 o) n = wordOf d (pM + BitVec.ofNat 64 o) n := fun o n ho ↦
       wordOf_congr fun i hi ↦ by
-        rw [ProverAsm.Witness.Commit.add_ofNat_add]
+        rw [ProverAsm.Runtime.add_ofNat_add]
         exact hs _ fun hx ↦ apart (regionsApart_of ownLay (transformWrites sTr aTr scr) (by decide +kernel))
           (hdr_in ⟨o + i, by omega, rfl⟩) hx
     unfold HM merkleHeap flagsPtr flagsLen

@@ -290,29 +290,29 @@ theorem absorbTabs_roK (dm : DataMem) {r : BitVec 64 × Nat}
 (`RcAt`) and the slot's own bytes, data memory by `RodataSafe`. -/
 theorem absorbTabs_bytes (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {t : BitVec 64 × List UInt8} (ht : t ∈ absorbTabs (slotBytes m0.dmem)) : BytesAt m0.dmem t.1 t.2 := by
-  obtain ⟨-, -, -, -, -, -, hT, -, -, hrc, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
+  obtain ⟨-, -, -, -, -, -, hT, -, -, hrc, -, -, -, -, -, -, -, -, -, -, -, -, hro, -⟩ := id h
   simp only [absorbTabs, List.mem_append, List.mem_map, List.mem_singleton] at ht
   rcases ht with ⟨t', ht', rfl⟩ | rfl
   · rcases absorb_rc_or ht' with rfl | hc
     · exact hrc
     · exact (hT t' hc).1.1
-  · exact bytesAt_slotBytes (hro claimOnceSlot (List.mem_append_right _
-      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).1
+  · exact bytesAt_slotBytes (hro claimOnceSlot (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))).1
 
 /-- **A byte of `absorb`'s tables** is protected and none the fragment writes of the frame. -/
 theorem absorbTabs_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {t : BitVec 64 × List UInt8} (ht : t ∈ absorbTabs (slotBytes m0.dmem)) {q : BitVec 64}
     (hq : InRange t.1 t.2.length q) : Prot σ0 T sc m0 q ∧ ¬ SlotW m0 q := by
   have hr : (t.1, t.2.length) ∈ roK := absorbTabs_roK m0.dmem (List.mem_map_of_mem ht)
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro⟩ := id h
-  exact ⟨prot_rs h (roK_rs hr) (hro _ (roK_ro hr)).1 hq, slotW_not h hS (.inr hr) hq⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -⟩ := id h
+  exact ⟨prot_rs h (roK_rs hr) (hro _ (roK_ro hr)).1 hq, slotW_not h hS (.inr (.inl hr)) hq⟩
 
 /-- `absorb`'s tables' regions do not wrap around. -/
 theorem absorbTabs_noWrap (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {r : BitVec 64 × Nat} (hr : r ∈ (absorbTabs (slotBytes m0.dmem)).map fun t ↦ (t.1, t.2.length)) :
     NoWrap r.1 r.2 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
-  exact (hreg r (roK_rs (msg := msg) (absorbTabs_roK m0.dmem hr))).1.1
+  exact (hreg r (rsK0_mem (sc := sc) (roK_rs (msg := msg) (absorbTabs_roK m0.dmem hr)))).1.1
 
 /-- **`absorb`'s tables' regions are pairwise apart**: up to moving the round constants after the others, a
 sublist of `CommitPre`'s regions. -/
@@ -344,6 +344,9 @@ theorem absorbTabs_pairwise (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
         [rrc, claimOnceSlot]) :=
     (((List.sublist_append_right _ _).trans (List.sublist_append_right _ _)).trans
       (List.sublist_append_left _ _)).append (List.Sublist.refl _)
+  replace hsub := hsub.trans ((List.sublist_append_left _ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]).trans
+    (List.sublist_append_left _
+      (ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel])))
   have hperm : List.Perm ((f zeroStateTable :: R) ++ [rrc, claimOnceSlot])
       (f zeroStateTable :: rrc :: (R ++ [claimOnceSlot])) :=
     List.Perm.cons _ List.perm_middle

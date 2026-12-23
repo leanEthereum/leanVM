@@ -313,7 +313,7 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
     by_cases hx : X q
     · exact absurd (.inl (.inr (.inl hq))) ((hX q hx).elim (fun h1 ↦ (h.safe_stack (scratch_ret h1)).reads)
         fun h1 ↦ (h.safe_wr h1).reads)
-    · exact (hs q hx).symm
+    · exact hs q hx
   refine ⟨fun b hb ↦ ?_, fun b hb q hq hpm ↦ ?_⟩
   · rw [← h2, h1] at hb
     exact hJH.1 b hb

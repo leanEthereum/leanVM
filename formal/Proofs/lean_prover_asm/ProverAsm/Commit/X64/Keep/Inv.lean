@@ -347,7 +347,8 @@ theorem roK_ro {r : BitVec 64 × Nat} (hr : r ∈ roK) :
     r ∈ ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
       [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8),
-        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] := by
+        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf scratchTlsIndexLabel] := by
   simp only [roK, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
   tauto
 
