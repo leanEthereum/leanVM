@@ -65,11 +65,35 @@ def winAddr (w : BitVec 64) (numNtts firstRow p l : Nat) : BitVec 64 :=
 def winBuf (d : DataMem) (w : BitVec 64) (numNtts firstRow : Nat) : Buf :=
   fun p l ↦ K.ofLane (UInt64.ofNat (wordOf d (winAddr w numNtts firstRow p l) 8))
 
-/-- Memory `d` with the window's `held` rows from `firstRow` set to the buffer `f`'s. -/
+/-- Memory `d` with the window's `held` rows from `firstRow` set to the buffer `f`'s: byte `b` of the
+window's words is byte `b % 8` of word `b / 8`, lane `b / 8 % numNtts` of row `firstRow + b / 8 / numNtts`. -/
 def writeWin (d : DataMem) (w : BitVec 64) (numNtts firstRow held : Nat) (f : Buf) : DataMem :=
-  (List.range held).foldl (fun d i ↦ (List.range numNtts).foldl (fun d l ↦
-    writeBytes d (winAddr w numNtts firstRow (firstRow + i) l)
-      (fun b ↦ (f (firstRow + i) l).toBytes.getD b 0) 8) d) d
+  writeBytes d w (fun b ↦ (f (firstRow + b / 8 / numNtts) (b / 8 % numNtts)).toBytes.getD (b % 8) 0)
+    (8 * (held * numNtts))
+
+/-- **The written window's words**: word `l` of row `firstRow + i` is the buffer's, as `BytesAt` (the
+outputs of `TlmSpec` and `ReplSpec`), for a window that does not wrap around. -/
+theorem bytesAt_writeWin {d : DataMem} {w : BitVec 64} {numNtts firstRow held : Nat} {f : Buf}
+    (hnw : 8 * (held * numNtts) ≤ 2 ^ 64) {i l : Nat} (hi : i < held) (hl : l < numNtts) :
+    BytesAt (writeWin d w numNtts firstRow held f) (winAddr w numNtts firstRow (firstRow + i) l)
+      (f (firstRow + i) l).toBytes := by
+  intro j hj
+  have hj8 : j < 8 := by simpa [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes] using hj
+  have hrow : (i + 1) * numNtts ≤ held * numNtts := Nat.mul_le_mul_right _ hi
+  have hlt : 8 * (i * numNtts + l) + j < 8 * (held * numNtts) := by
+    rw [Nat.succ_mul] at hrow; omega
+  have hb : (winAddr w numNtts firstRow (firstRow + i) l + BitVec.ofNat 64 j - w).toNat =
+      8 * (i * numNtts + l) + j := by
+    unfold winAddr off
+    rw [Nat.add_sub_cancel_left, BitVec.add_assoc, BitVec.add_comm w, BitVec.add_sub_cancel,
+      ← BitVec.ofNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  unfold writeWin
+  rw [get?_writeBytes _ _ _ _ _ hnw, hb, ite_eq_left hlt]
+  have h8 : (8 * (i * numNtts + l) + j) / 8 = i * numNtts + l := by omega
+  have hn : 0 < numNtts := by omega
+  rw [h8, show (8 * (i * numNtts + l) + j) % 8 = j by omega, Nat.add_comm (i * numNtts) l,
+    Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt hl, Nat.zero_add, Nat.add_mul_mod_self_right,
+    Nat.mod_eq_of_lt hl, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
 
 /-- The window's `held` rows of `numNtts` words at `w`, from `firstRow`. -/
 def winRegion (w : BitVec 64) (numNtts held : Nat) : BitVec 64 × Nat := (w, 8 * (held * numNtts))
