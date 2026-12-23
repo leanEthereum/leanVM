@@ -137,8 +137,8 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ rdx1]
     show (BinOp.apply .add .W64 (n48S.eval env) (BitVec.ofNat 64 18446744073709551568)).toNat = _
     rw [n48S_eval he hA.p.p.k.g31, sub48_eval (by have := nM_pos' (c := c); omega)
-      (calc 48 * nM c < 48 * 2 ^ 59 := Nat.mul_lt_mul_of_pos_left hlt (by decide)
-        _ ≤ 2 ^ 64 := by decide)]
+      (calc 48 * nM c ≤ 48 * nMax := Nat.mul_le_mul_left _ hnle
+        _ < 2 ^ 64 := by decide)]
   have hbuf : sumsBl c g ∈ sumsBl c g :: blkF c g tns := List.mem_cons_self
   -- The destination: bytes of the buffer's block, none of the call's stack.
   have hdst : ∀ p, InRange (g 82) n' p → InRange (sumsBl c g).1 (sumsBl c g).2 p := fun p hp ↦
