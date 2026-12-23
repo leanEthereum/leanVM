@@ -326,11 +326,12 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 table's receiver; one window per committed column (a nonempty window not of the height makes `FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` panic, `crates/prover/lean_vm_core/src/tables.rs:165`, so the call may stop); the
 context and the windows'
-slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
-pool's, a scratch's, the GOT's, `IN_TASK`'s, `TABLES`' or its buffers'; the windows and `filled` pairwise apart, off the stack, none
-of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
+slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s,
+`IN_TASK`'s, the pool's, a scratch's, the GOT's, `TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the
+bytes the fill writes, `ws`) pairwise apart, off the stack, none of the runtime's (`Regions`), apart from the
+scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills' read-only data, `Cell::UNWRITTEN`, the round
-constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too (so apart from
+constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from `ws`, its buffers too (so apart from
 the environment the fill writes in its frame before it dispatches); no thread has panicked;
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`). -/
@@ -339,7 +340,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (m : MachineData) : Prop :=
   let ctx := reg m .rsi
   let gt := addrOf gPowTablesLabel
-  let ws := a.regions ++ [(off ctx 96, 8)]
+  let ws := a.regions ++ [(off ctx 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)]
   let vt := vtableRegions (dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
   let ro := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (gt, 56)]
@@ -351,8 +352,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
-      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∧ ¬ InRange gt 56 p ∧
-      ¬ InRegions (gPowBlocks m.dmem) p) ∧
+      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
     Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
@@ -360,6 +360,11 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     PanicFree S (ws ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
+
+/-- A byte the context determines is not `IN_TASK`'s: `IN_TASK`'s byte is among `TableFillPre`'s `ws`. -/
+theorem not_inTask_of_ws {a : FillArgs} {ctx it p : BitVec 64}
+    (h : ¬ InRegions (a.regions ++ [(off ctx 96, 8), (it, 1)]) p) : ¬ InRange it 1 p :=
+  fun hp ↦ h ⟨(it, 1), List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hp⟩
 
 /-- `Table::fill`'s return: the runtime and the pool after a dispatch (`DispatchPost`), memory changed only where
 code that dispatches may write, in the windows, in `filled` and in `TABLES`; `IN_TASK` clear; `TABLES` built or not;
