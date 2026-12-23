@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.TableFill.Keccak.Frame
 public import ProverAsm.Layout.TableFill.Keccak.Walks
 public import ProverAsm.Layout.TableFill.Tls
+public import ProverAsm.Layout.TableFill.Set.Steps
 
 /-!
 # `KeccakTable::fill`: from the entry to `__tls_get_addr`'s return
@@ -24,36 +25,40 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverX64V3Clmul.Witness.TableFill4 (code)
 open ProverAsm.Bus.X64.LayoutTables (wrote wrote_spec usize_leaf bytes_at zero_test eq64)
+open ProverAsm.Model.Witness.Tables (runRows)
 
 @[expose] public section
 
 section
 variable [Kraken.Labels]
 
-/-- The facts along the windows' checks: the height in ghost `60`, the array's first `i` entries, memory since the
-entry. -/
+/-- **The head's ghosts** from the head on: the height (`60`), the table's rows' count (`61`). -/
+def GH (c : Call) (g : Nat → BitVec 64) : Prop :=
+  g 60 = BitVec.ofNat 64 c.a.height ∧ g 61 = BitVec.ofNat 64 c.a.trace.keccak.size
+
+/-- The facts along the windows' checks: the head's ghosts, the array's first `i` entries, memory since the entry. -/
 def KP (c : Call) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 60 = BitVec.ofNat 64 c.a.height ∧ ArrAt c 2272 i d.dmem ∧ MemAt c d
+  GH c g ∧ ArrAt c 2272 i d.dmem ∧ MemAt c d
 
-/-- The facts along the padding block: the height, the padding row's length, the array's copy, the block's first `i`
-columns, memory since the entry. -/
+/-- The facts along the padding block: the head's ghosts, the padding row's length, the array's copy, the block's
+first `i` columns, memory since the entry. -/
 def PP (c : Call) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 60 = BitVec.ofNat 64 c.a.height ∧ g 62 = BitVec.ofNat 64 137 ∧ ArrAt c 80 137 d.dmem ∧ PadAt c 2272 i d.dmem ∧
-    MemAt c d
+  GH c g ∧ g 62 = BitVec.ofNat 64 137 ∧ ArrAt c 80 137 d.dmem ∧ PadAt c 2272 i d.dmem ∧ MemAt c d
 
-/-- The facts at the array's copy's return: the height, the array's copy at `80`, memory since the entry. -/
+/-- The facts at the array's copy's return: the head's ghosts, the array's copy at `80`, memory since the entry. -/
 def M1P (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 60 = BitVec.ofNat 64 c.a.height ∧ ArrAt c 80 137 d.dmem ∧ MemAt c d
+  GH c g ∧ ArrAt c 80 137 d.dmem ∧ MemAt c d
 
-/-- The facts at the padding block's copy's return: the height, the array's copy, the block's copy, memory since the
-entry. -/
+/-- The facts at the padding block's copy's return: the head's ghosts, the array's copy, the block's copy, memory
+since the entry. -/
 def M2P (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 60 = BitVec.ofNat 64 c.a.height ∧ ArrAt c 80 137 d.dmem ∧ PadAt c 37344 137 d.dmem ∧ MemAt c d
+  GH c g ∧ ArrAt c 80 137 d.dmem ∧ PadAt c 37344 137 d.dmem ∧ MemAt c d
 
-/-- The facts the job's environment needs past the copies: the height, the array's copy at `80`, the padding block's
-copy at `37344`. -/
+/-- The facts the job's environment needs past the copies: the head's ghosts, the tasks' count (`64`, `⌈height /
+32⌉`), the array's copy at `80`, the padding block's copy at `37344`. -/
 def KX (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 60 = BitVec.ofNat 64 c.a.height ∧ ArrAt c 80 137 d.dmem ∧ PadAt c 37344 137 d.dmem
+  GH c g ∧ g 64 = BitVec.ofNat 64 ((c.a.height + runRows - 1) / runRows) ∧ ArrAt c 80 137 d.dmem ∧
+    PadAt c 37344 137 d.dmem
 
 end
 
@@ -91,11 +96,10 @@ theorem rcx_ok {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
   exact BitVec.eq_of_toNat_eq hr
 
 omit hp in
-/-- **The table's rows at the head are at most the height** (`Entry.rowsLe`): the rows' `panic_fmt` (295) is not
-reached. -/
-theorem rows_ok {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+/-- **The table's rows' count at the head**, the trace's word (region `8`). -/
+theorem rows_load {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) :
-    rowsS.eval (head.envAt k g st.data) = false := by
+    (head.envAt k g st.data).load 8 0 8 = BitVec.ofNat 64 c.a.trace.keccak.size := by
   obtain ⟨ta, hta, htr⟩ := he.ctxAt.2.1
   have hrows : UsizeAt c.m0.dmem (off (off ta 160) 24) c.a.trace.keccak.size := htr.2.2.2.2.2.1.2.1
   have hAd : ∀ q ∈ head.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8) := fun q hq => by
@@ -110,22 +114,35 @@ theorem rows_ok {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → 
     rw [hal, off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.add_assoc (BitVec.ofInt 64 _)]
     rw [show BitVec.ofInt 64 (-(O.rowsLen : Int)) + BitVec.ofNat 64 160 + BitVec.ofNat 64 24 = 0#64 by decide,
       BitVec.add_zero]
-  have hl8 : env.load 8 0 8 = BitVec.ofNat 64 c.a.trace.keccak.size := by
-    refine load_usize (by rw [hb8, BitVec.add_zero]) (fun i hi => ?_) hrows
-    have hrd := he.rowsReads ta hta i hi
-    rw [hk] at hrd
-    have ea : off (off ta 160) 24 + BitVec.ofNat 64 i = off ta (traceRowsOff .keccak + 24 + i) := by
-      simp only [off, addr_add]; rfl
-    rw [ea]
-    refine reads_eq he hS hA rfl rfl hAd hrd ?_
-    rw [← ea]
-    exact usize_mapped hrows i hi
+  refine load_usize (by rw [hb8, BitVec.add_zero]) (fun i hi => ?_) hrows
+  have hrd := he.rowsReads ta hta i hi
+  rw [hk] at hrd
+  have ea : off (off ta 160) 24 + BitVec.ofNat 64 i = off ta (traceRowsOff .keccak + 24 + i) := by
+    simp only [off, addr_add]; rfl
+  rw [ea]
+  refine reads_eq he hS hA rfl rfl hAd hrd ?_
+  rw [← ea]
+  exact usize_mapped hrows i hi
+
+omit hp in
+/-- **The table's rows at the head are at most the height** (`Entry.rowsLe`): the rows' `panic_fmt` (295) is not
+reached. -/
+theorem rows_ok {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) :
+    rowsS.eval (head.envAt k g st.data) = false := by
+  have hAd : ∀ q ∈ head.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8) := fun q hq => by
+    simp only [head, c1, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq
+  let env := head.envAt k g st.data
+  have hrows : env.load 8 0 8 = BitVec.ofNat 64 c.a.trace.keccak.size := rows_load he hk hS hA
+  have hr : c.a.trace.keccak.size < 2 ^ 64 := by
+    obtain ⟨ta, -, htr⟩ := he.ctxAt.2.1
+    exact htr.2.2.2.2.2.1.2.1.1
   have hhc := he.ctxAt.2.2.2.2.2.2
   have hh : env.load 1 88 8 = BitVec.ofNat 64 c.a.height := ctx_word he hS hA rfl rfl hAd (by decide) hhc
   have hle : c.a.trace.keccak.size ≤ c.a.height := by have := he.rowsLe; rw [hk] at this; exact this
   show (!(CmpOp.apply .ult .W64 (env.load 8 0 8) (env.load 1 88 8)) &&
     !(CmpOp.apply .eq .W64 (env.load 8 0 8) (env.load 1 88 8))) = false
-  rw [hl8, hh, ProverX64V3Clmul.Trace.ult_apply hrows.1 hhc.1, ProverX64V3Clmul.Trace.eq_apply hrows.1 hhc.1]
+  rw [hrows, hh, ProverX64V3Clmul.Trace.ult_apply hr hhc.1, ProverX64V3Clmul.Trace.eq_apply hr hhc.1]
   rcases Nat.lt_or_eq_of_le hle with h | h <;> simp [h]
 
 omit hp in
@@ -186,7 +203,8 @@ theorem toK {g : Nat → BitVec 64} {st : MachineState}
       have h60 : (Sym.load 1 88 8).eval (head.envAt k g st.data) = BitVec.ofNat 64 c.a.height :=
         ctx_word he hS hA rfl rfl hAd (by decide) he.ctxAt.2.2.2.2.2.2
       exact .done _ (.inr ⟨_, head_edge (A := head) (B := cK 0) (σ := σH) he hS hA rfl rfl rfl rfl rfl hm hpc hσ
-        hed hcov fun hfs => ⟨h60, fun _ h => absurd h (Nat.not_lt_zero _), MemAt.step he hS hA.p hfs⟩⟩)
+        hed hcov fun hfs => ⟨⟨h60, rows_load he hk hS hA⟩, fun _ h => absurd h (Nat.not_lt_zero _),
+          MemAt.step he hS hA.p hfs⟩⟩)
 
 omit hp in
 /-- **Window `i`'s entry of the array**, from a leaf of a turn of the windows' checks: the entries before kept (the
@@ -272,13 +290,13 @@ theorem kStep {i : Nat} (hi : i < 136) (hok : kOk i = true) {g : Nat → BitVec 
         simp only [kLeafOk] at h
         split at h
         · rw [Bool.and_eq_true] at h
-          exact (win_ok he hk hS (by omega) hA rfl rfl hAd hA.p.1 hcs h.1 h.2).elim
+          exact (win_ok he hk hS (by omega) hA rfl rfl hAd hA.p.1.1 hcs h.1 h.2).elim
         · simp only [Bool.and_eq_true, beq_iff_eq] at h
           obtain ⟨⟨⟨⟨hd, hed⟩, hcov⟩, hlim⟩, htag⟩ := h
           subst hd
           exact .done _ (.inr ⟨_, head_edge (A := cK i) (B := cK (i + 1)) (σ := []) he hS hA rfl rfl rfl rfl rfl hm
             hpc (fun _ h => absurd h List.not_mem_nil) hed hcov fun hfs =>
-              ⟨hA.p.1, arr_leaf he hk hS (by omega) hA rfl rfl hAd rfl hA.p.1 hm hcs hlim
+              ⟨hA.p.1, arr_leaf he hk hS (by omega) hA rfl rfl hAd rfl hA.p.1.1 hm hcs hlim
                 (fun q hq => by simp only [limK, List.mem_cons, List.not_mem_nil, or_false] at hq
                                 rcases hq with rfl | rfl | rfl <;> exact ⟨rfl, by simp only; omega⟩) hA.p.2.1 htag,
                 MemAt.step he hS hA.p.2.2 hfs⟩⟩)
@@ -330,10 +348,10 @@ theorem toM1 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Na
     have h := List.all_eq_true.mp hlv lf hlf
     rw [kLastOk, Bool.or_eq_true] at h
     rcases h with h | h <;> simp only [Bool.and_eq_true, beq_iff_eq] at h
-    · exact (win_ok he hk hS (i := 136) (by omega) hA rfl rfl hsh.dirty hA.p.1 hcs h.1.2 h.2).elim
+    · exact (win_ok he hk hS (i := 136) (by omega) hA rfl rfl hsh.dirty hA.p.1.1 hcs h.1.2 h.2).elim
     · obtain ⟨⟨⟨⟨⟨⟨⟨hst, hok⟩, hrdi⟩, hrsi⟩, hrdx⟩, hrsp⟩, hlim⟩, htag⟩ := h
       rw [hst] at hpc
-      have hArr := arr_leaf he hk hS (i := 136) (by omega) hA rfl rfl hsh.dirty rfl hA.p.1 hm hcs hlim (by decide)
+      have hArr := arr_leaf he hk hS (i := 136) (by omega) hA rfl rfl hsh.dirty rfl hA.p.1.1 hm hcs hlim (by decide)
         hA.p.2.1 htag
       exact (frame_memcpy_kept he hS hO hSr hmc hA hsh hMsh rfl hA.p.2.2 hm hpc hrdi hrsi hrdx hrsp (by decide)
         (by decide) (by decide) (by decide) (by decide) (fun _ h => absurd h List.not_mem_nil)
@@ -538,7 +556,10 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr
       have keep2 : ∀ x, x < O.fsz + 8 →
           st2.data.dmem.get? (fb O c + BitVec.ofNat 64 x) = st1.data.dmem.get? (fb O c + BitVec.ofNat 64 x) :=
         fun x hx => tls_keep he hS hSr (fun _ h => h) hpost hrsp1 hmem.2.1 hx
-      exact ⟨⟨_, σ', hmem, hpost, hlive, hdf, h63⟩, hA.p.1,
+      have h64 : Set.tasksS.eval (cM2.envAt k g st.data) =
+          BitVec.ofNat 64 ((c.a.height + runRows - 1) / runRows) :=
+        Set.tasks_eval he.ctxAt.2.2.2.2.2.2.1 hA.p.1.1
+      exact ⟨⟨_, σ', hmem, hpost, hlive, hdf, h63⟩, hA.p.1, h64,
         hA.p.2.1.keep fun x hx => (keep2 _ (by omega)).trans (keep1 _ (.inl (by omega))),
         hA.p.2.2.1.keep fun x hx => (keep2 _ (by omega)).trans (keep1 _ (.inr (by omega)))⟩).mono
     fun _ h => ⟨_, h⟩

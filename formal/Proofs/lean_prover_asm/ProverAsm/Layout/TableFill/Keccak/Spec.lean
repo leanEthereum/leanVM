@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.TableFill.Keccak.Steps
+public import ProverAsm.Layout.TableFill.Keccak.Head
 public import ProverAsm.Layout.TableFill.Keccak.Turns
 public import ProverAsm.Layout.TableFill.End
 
@@ -8,26 +8,20 @@ public import ProverAsm.Layout.TableFill.End
 # `KeccakTable::fill`'s contract, from its dispatch's
 
 `run`: the prologue (`toHead`), the windows' checks (`toK`, `kChain`), the array's copy (`toM1`), the padding block
-(`toP0`, `pChain`), its copy (`toM2`), `__tls_get_addr` (`toT`), then the dispatch (`KDisp`, a hypothesis until the
-dispatch kit's bridge lands) and the return (`fill_exit`). `keccak_spec`: `TableFillSpec`'s clause for `KECCAK`.
+(`toP0`, `pChain`), its copy (`toM2`), `__tls_get_addr` (`toT`), then the dispatch (`FillDisp`, `keccakDisp`: lane
+B's kit at `KECCAK`'s site, `fillDisp_of keccakD keccakI`) to its end (`cD`) and the return (`fill_exit`).
+`keccak_spec`: `TableFillSpec`'s clause for `KECCAK`.
 -/
 
 namespace ProverAsm.Layout.TableFill.Keccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit
-open ProverAsm.Contract.Layout
+open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64 ProverAsm.Contract.Layout
 open ProverX64V3Clmul.Witness.TableFill4 (code)
 
 @[expose] public section
 
 variable [Host] {k : Nat}
-
-/-- **`KECCAK`'s dispatch**, its code at `k`: from `__tls_get_addr`'s return (`cT`, `AfterTls` and the job's frame
-words `KX`) to a stop or the dispatch's end (`cD`) with `DoneP`. -/
-def KDisp (k : Nat) (c : Call) (Sr : Nat) : Prop :=
-  ∀ g st, At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (fun g d => AfterTls c Sr 63 g d ∧ KX c g d) g st →
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => True) cD (DoneP c) g' st') st
 
 section
 variable {c : Call} (he : Entry c) (hk : c.kind = .keccak) (hS : O.fsz ≤ c.S) (hp : Placed code k)
@@ -36,7 +30,7 @@ include he hk hS hp
 /-- **The fill's run**, under `memcpy`'s and `__tls_get_addr`'s contracts and the dispatch's: a stop or the return
 with `TableFillPost`. -/
 theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hd : KDisp k c Sr) :
+    (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c (fun g d => AfterTls c Sr 63 g d ∧ KX c g d)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
@@ -67,20 +61,24 @@ theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
 end
 
 /-- **`KeccakTable::fill`'s contract** (`TableFillSpec`'s clause for `KECCAK`), under `memcpy`'s and
-`__tls_get_addr`'s contracts with `Sr` bytes of stack and its dispatch's (`KDisp`). -/
-theorem keccak_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hSr : Sr + O.fsz ≤ S) {cell tb : BitVec 64}
+`__tls_get_addr`'s contracts with `Sr` bytes of stack, `drain`'s on a fill's job and the trampolines' with `Sj`, and the
+futex wake's with `Sw`. -/
+theorem keccak_spec (hp : Placed code k) {rt : Runtime} {S Sr Sj Sw : Nat} (hSr : Sr + O.fsz ≤ S)
+    (hSj : Sj + drainFrame + 8 ≤ S - O.fsz) (hSw : Sw + 8 ≤ S - O.fsz) {cell tb : BitVec 64} {off : Nat}
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .keccak → KDisp k c Sr)
-    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches) (a : FillArgs) :
-    SpecOrStop (Kraken.label! ProverAsm.Statement.Build.X64.keccakVtable.fill)
-      (TableFillPre rt S σ T pool wp cell tb sc .keccak a) (TableFillPost rt S σ T pool wp cell tb sc .keccak a) := by
+    (hdrain : FillDrainSpec rt Sj off cell) (hjob : FillJobSpec rt Sj off cell) (hwake : FutexWakeSpec Sw)
+    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) :
+    SpecOrStop (Kraken.label! keccakVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc .keccak a)
+      (TableFillPost rt S σ T pool wp cell tb sc .keccak a) := by
   intro m hpre
-  have hl : Kraken.label! ProverAsm.Statement.Build.X64.keccakVtable.fill = Host.addrOf (k + 0) :=
-    hp.label (j := 0) rfl
+  have hl : Kraken.label! keccakVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .keccak, a, m⟩
   have he : Entry c := Entry.of_pre hpre
-  exact run he rfl (show O.fsz ≤ S by omega) hp hSr hmc htls hplt (hd c he rfl rfl rfl rfl)
+  subst hoff
+  exact run he rfl (show O.fsz ≤ S by omega) hp hSr hmc htls hplt
+    (keccakDisp hp he rfl hSj hSw htb hdrain hjob hwake)
 
 end
 

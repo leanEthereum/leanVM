@@ -16,10 +16,11 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill4
 site (`DispSite`, `ProverX64V3Clmul.DispKit`): the head at `IN_TASK`'s test (105, RSP 16 into the kit's frame, which
 runs from 16 bytes below RSP to the return address, `72480` bytes), the task count in R15 and the height in R13, which
 the inline path tests (227); `IN_TASK`'s address in RBP from the head to the clear (235); the dispatch lock's address
-at RSP + 8 (the kit's `24`), the poison flag at RSP + 4 (`20`); the job's environment at RSP + 2264 (`2280`).
+at RSP + 8 (the kit's `24`), the poison flag at RSP + 4 (`20`); the job's environment at RSP + 2264 (`2280`), in R12
+from directive 83, before the head (`dataR`).
 
 The walks and their checks: the head's (`keccakH`), the wake loop's through `syscall`'s GOT slot (`keccakW`), the
-inline path's and the clear's (`keccakI`), the pool path's (`keccakD`, the kit's `DispCode`).
+inline path's and the clear's (`keccakI`), the pool path's (`Keccak.DispD`).
 -/
 
 namespace ProverAsm.Layout.TableFill.Keccak
@@ -50,11 +51,12 @@ def keccakK : DispSite where
   hslots := []
   callRegs := [(.rbp, .it)]
   outRegs := []
-  headRegs := []
+  headRegs := [(.r12, .lea 2280)]
   itO := 0
   itRegs := [.rbp]
   cI := .cmp .eq .W64 (.bin .and .W64 (.reg .r13) (.reg .r13)) (.lit 0)
   zR := [(.r13, .reg .r13)]
+  dataR := some .r12
 
 /-- The head's registers at the inline path and the pool: the count, the height (R13), `IN_TASK`'s address. -/
 def keccakRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r13, .reg .r13), (.rbp, keccakK.itS)]
@@ -72,17 +74,6 @@ sym_walk dWPark := run code jt (dCuts [254, 156, 261]) 261 keccakR.parkSG
 sym_walk dWBack := run code jt (dCuts [254, 156, 261]) 272 (init [])
 sym_walk dInl := run code jt (dCuts [234, 236]) 227 (inlS 72480)
 sym_walk dClr := run code jt (dCuts [234, 236]) 234 (clrS keccakK [.rbp])
-
-/-- The pool path's cuts: the wake loop's setup, `drain`'s call, the wake loop, the join's `CLOSED` loop, its
-`exited` wait, the release, the clear. -/
-abbrev pCuts : List Nat := dCuts [244, 156, 254, 161, 172, 177, 236]
-
-sym_walk dLock := run code jt pCuts 119 (lockS 72480)
-sym_walk dSetup := run code jt pCuts 244 (wake0S .r14)
-sym_walk dCall := run code jt pCuts 156 (callS 72480)
-sym_walk dJoin := run code jt pCuts 159 (joinS .r14)
-sym_walk dClose := run code jt pCuts 161 (joinS .r14)
-sym_walk dUn := run code jt pCuts 177 (unS 72480 0 24 .r14 [.rbp] true)
 
 variable [Kraken.Labels]
 
@@ -174,7 +165,6 @@ def keccakI : InlCode code keccakK keccakRs where
   okItR := by decide
   okRs := by decide
   okSv := by decide
-
 
 end
 
