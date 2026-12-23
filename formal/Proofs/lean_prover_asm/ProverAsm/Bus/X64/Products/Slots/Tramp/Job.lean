@@ -38,6 +38,12 @@ theorem slotBytes_eq {y : SlotView} {val : Nat → List E} {c : Claim} {d dT : D
 
 variable [Host]
 
+/-- A contract that may stop, its precondition strengthened and its postcondition weakened. -/
+theorem specOrStop_mono {entry : Int64} {P P' : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}
+    (h : SpecOrStop entry P Q) (hP : ∀ m, P' m → P m) (hQ : ∀ m m', P' m → Q m m' → Q' m m') :
+    SpecOrStop entry P' Q' := fun m hm ↦
+  (h m (hP m hm)).mono fun _ h' ↦ h'.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b, hQ m _ hm c⟩) id
+
 /-- **A slot trampoline's contract** (`SlotJobSpec`): `tc` placed at `k` and the job's trampoline;
 under `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around), its procedure linkage table entry a jump through its GOT

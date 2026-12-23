@@ -128,6 +128,13 @@ def vmsgCode : TrampCode where
   r12 := p12.run
   f12 := by decide +kernel
 
+
+theorem vmsgCode_m3 : vmsgCode.m3 = 1 := by unfold vmsgCode; rfl
+theorem vmsgCode_stride : vmsgCode.stride = 128 := by unfold vmsgCode; rfl
+theorem vmsgCode_cl : vmsgCode.cl = ProverAsm.Bus.X64.Products.vMessageLabel := by unfold vmsgCode; rfl
+/-- The trampoline is the job's, `trampoline 3`. -/
+theorem vmsgCode_entry : ProverAsm.Bus.X64.Products.trampoline 3 = vmsgCode.entry := by unfold vmsgCode; rfl
+
 end
 
 end ProverAsm.Bus.X64.Products.Tramp.VMsgCode

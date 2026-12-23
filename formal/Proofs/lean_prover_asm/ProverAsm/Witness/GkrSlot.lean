@@ -6,13 +6,13 @@ public import ProverAsm.Witness.Commit
 /-!
 # A slot job's invariant holds
 
-`slot_inv`: one memory `dS` and one slot view `yS` on which the invariant of `SlotJobSpec` holds, so
-the slot jobs' contracts are not vacuous. One worker (`T = 1`), its slot of 128 bytes holding an
-`Option<[F192; 4]>` (`k = 4`) at `0x20000`; the environment's words at `0x10000`; the map closure's
-environment `env` at `0x30000`, the one input, a word `42` (`PS`); an output of 24 bytes at `0x40000`
-(`WS`); the `tls_index` at `0x70000`; the products' constants from `0x80000`, `0x80` bytes apart
-(`labelsS`). The memory is the bytes of a list of apart regions (`storeAll`), whose layout is
-checked once (`layOk`).
+`slot_inv`: one memory `dS` and, for each slot size, one slot view `yS st k` on which the invariant
+of `SlotJobSpec` holds, so the slot jobs' contracts are not vacuous. One worker (`T = 1`), its slot of
+`st ≤ 384` bytes holding `k` `F192`s at `0x20000` (`yS 128 4`, an `Option<[F192; 4]>`; `yS 384 12`, an
+`Option<[[F192; 4]; 3]>`); the environment's words at `0x10000`; the map closure's environment `env`
+at `0x30000`, the one input, a word `42` (`PS`); outputs within `1536` bytes at `0x40000` (`WS`); the
+`tls_index` at `0x70000`; the products' constants from `0x80000`, `0x80` bytes apart (`labelsS`). The
+memory is the bytes of a list of apart regions (`storeAll`), whose layout is checked once (`layOk`).
 -/
 
 @[expose] public section
@@ -32,15 +32,15 @@ instance (priority := high) labelsS : Kraken.Labels where
     else if l ∈ rodNames then Int64.ofNat (0x80000 + 0x80 * rodNames.idxOf l) else 0x60000
 
 /-- The slot view: the environment's words at `0x10000` (`data`), `0x10100` (the view `v`),
-`0x10200` (the closures `rc`); the closure's environment at `0x30000`; one slot of 128 bytes, an
-`Option<[F192; 4]>`, at `0x20000`. -/
-def yS : SlotView := ⟨0x10000, 0x10100, 0x10200, 0x30000, 0x20000, 1, 128, 4⟩
+`0x10200` (the closures `rc`); the closure's environment at `0x30000`; one slot of `st` bytes holding
+`k` `F192`s at `0x20000`. -/
+def yS (st k : Nat) : SlotView := ⟨0x10000, 0x10100, 0x10200, 0x30000, 0x20000, 1, st, k⟩
 
 /-- The input: the environment's word. -/
 def inRegs : List (BitVec 64 × Nat) := [(0x30000, 8)]
 
 /-- The output. -/
-def outRegs : List (BitVec 64 × Nat) := [(0x40000, 24)]
+def outRegs : List (BitVec 64 × Nat) := [(0x40000, 1536)]
 
 /-- The inputs' bytes. -/
 def inS (p : BitVec 64) : Prop := InRegions inRegs p
@@ -56,9 +56,9 @@ def baseEnts : List Ent := [
   (0x10000, 8, w 0x10100), (0x10008, 8, w 0x10200),
   (0x10100, 8, w 0x20000), (0x10108, 8, w 1), (0x10110, 8, w 1),
   (0x10200, 8, w 0x30000),
-  (0x20000, 128, z 128),
+  (0x20000, 384, z 384),
   (0x30000, 8, w 42),
-  (0x40000, 24, z 24),
+  (0x40000, 1536, z 1536),
   (0x70000, 8, w 0), (0x70008, 8, w 0)]
 
 /-- The constants, at their labels. -/
@@ -91,26 +91,34 @@ theorem mappedS {e : Ent} (h : e ∈ baseEnts) {q : BitVec 64} (hq : InRange e.1
 
 theorem addr_tls : addrOf tlsIndex = (0x70000 : BitVec 64) := by decide
 
-theorem slots_eq (p : BitVec 64) : yS.Slots p ↔ InRegions [(0x20000, 128)] p :=
-  ⟨fun h ↦ ⟨_, List.mem_singleton_self _, h⟩, fun ⟨_, hr, h⟩ ↦ by
-    rw [List.mem_singleton] at hr; subst hr; exact h⟩
+/-- A slot byte of a view of at most `384` bytes is in the slot's region. -/
+theorem slots_le {st k : Nat} (hst : st ≤ 384) {p : BitVec 64} (h : (yS st k).Slots p) :
+    InRegions [(0x20000, 384)] p :=
+  ⟨_, List.mem_singleton_self _, by
+    unfold SlotView.Slots InRange at h; unfold InRange; simp only [yS] at h ⊢; omega⟩
 
 /-- No byte of the `n` bytes from `a` is the slot's, by deciding each. -/
-theorem notSlots {a : BitVec 64} {n : Nat} (h : ∀ i < n, ¬ ((a + BitVec.ofNat 64 i - 0x20000).toNat < 128)) :
-    ∀ i < n, ¬ yS.Slots (a + BitVec.ofNat 64 i) := h
+theorem notSlots {st k : Nat} (hst : st ≤ 384) {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, ¬ ((a + BitVec.ofNat 64 i - 0x20000).toNat < 384)) :
+    ∀ i < n, ¬ (yS st k).Slots (a + BitVec.ofNat 64 i) := fun i hi hs ↦ by
+  obtain ⟨_, hr, hin⟩ := slots_le hst hs
+  rw [List.mem_singleton] at hr; subst hr
+  exact h i hi hin
 
 theorem rod_ok : ∀ t ∈ productsRodata, NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
     (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 := by unfold NoWrap; decide +kernel
 
-/-- **The slots' invariant holds** on `dS`. -/
-theorem slotView_inv : yS.Inv dS := by
-  refine ⟨fun x hx ↦ ?_, fun i hi ↦ mappedS (e := (0x20000, 128, z 128)) (by decide)
-      (inRange_off_self (by simpa [yS] using hi)),
-    by decide, by decide, ⟨fun i hi ↦ ?_, by rw [addr_tls]; unfold NoWrap; decide, ?_⟩,
-    by rw [addr_tls]; exact notSlots (by decide), by unfold NoWrap; decide, by unfold NoWrap; decide⟩
+/-- **The slots' invariant holds** on `dS`, a slot of `st ≤ 384` bytes holding `k` `F192`s. -/
+theorem slotView_inv {st k : Nat} (hst : st ≤ 384) (hk : 8 + 24 * k ≤ st) : (yS st k).Inv dS := by
+  refine ⟨fun x hx ↦ ?_, fun i hi ↦ mappedS (e := (0x20000, 384, z 384)) (by simp [baseEnts])
+      (inRange_off_self (show i < 384 by simp [yS] at hi; omega)),
+    by simp [yS]; omega, hk, ⟨fun i hi ↦ ?_, by rw [addr_tls]; unfold NoWrap; decide, ?_⟩,
+    by rw [addr_tls]; exact notSlots hst (by decide),
+    show (0x10000 : BitVec 64).toNat + 16 ≤ 2 ^ 64 by decide,
+    show (0x10100 : BitVec 64).toNat + 24 ≤ 2 ^ 64 by decide⟩
   · simp only [SlotView.words, yS, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      exact ⟨wordAtS (by decide) (by decide), by decide, notSlots (by decide)⟩
+      exact ⟨wordAtS (by decide) (by decide), by decide, notSlots hst (by decide)⟩
   · rw [addr_tls]
     rcases Nat.lt_or_ge i 8 with h | h
     · exact mappedS (e := (0x70000, 8, w 0)) (by decide) (inRange_off_self h)
@@ -127,24 +135,26 @@ theorem reads_in : Reads inS PS dS := fun d hd ↦
   (wordAtS (by decide) (by decide)).of_agree fun i hi ↦
     hd _ ⟨_, List.mem_singleton_self _, inRange_off_self hi⟩
 
-/-- **The invariant of `SlotJobSpec` holds** on `dS`, for the input `inS`, the environment `PS` and
-the output `WS`. -/
-theorem slot_inv : yS.Inv dS ∧ RodataIn dS ∧ Reads inS PS dS ∧
-    (∀ p, inS p ∨ RodataBytes p → ¬ yS.Slots p ∧ ¬ WS p) ∧ (∀ p, WS p → ¬ yS.Slots p) ∧
-    ∀ p, inS p ∨ WS p → (dS.get? p).isSome := by
-  have hs := regionsApart_of (inRegs ++ tableRegions productsRodata) [(0x20000, 128)] (by decide +kernel)
+/-- **The invariant of `SlotJobSpec` holds** on `dS`, a slot of `st ≤ 384` bytes holding `k`
+`F192`s, for the input `inS`, the environment `PS` and outputs `W` within `WS`. -/
+theorem slot_inv {st k : Nat} (hst : st ≤ 384) (hk : 8 + 24 * k ≤ st) {W : BitVec 64 → Prop}
+    (hW : ∀ p, W p → WS p) : (yS st k).Inv dS ∧ RodataIn dS ∧ Reads inS PS dS ∧
+    (∀ p, inS p ∨ RodataBytes p → ¬ (yS st k).Slots p ∧ ¬ W p) ∧ (∀ p, W p → ¬ (yS st k).Slots p) ∧
+    ∀ p, inS p ∨ W p → (dS.get? p).isSome := by
+  have hs := regionsApart_of (inRegs ++ tableRegions productsRodata) [(0x20000, 384)] (by decide +kernel)
   have hw := regionsApart_of (inRegs ++ tableRegions productsRodata) outRegs (by decide +kernel)
-  have ho := regionsApart_of outRegs [(0x20000, 128)] (by decide +kernel)
+  have ho := regionsApart_of outRegs [(0x20000, 384)] (by decide +kernel)
   have hin : ∀ p, inS p ∨ RodataBytes p → InRegions (inRegs ++ tableRegions productsRodata) p :=
     fun p h ↦ h.elim (fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_left _ hr, h⟩)
       fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_right _ hr, h⟩
-  refine ⟨slotView_inv, rodata_in, reads_in, fun p hp ↦ ⟨fun h ↦ hs p (hin p hp) ((slots_eq p).mp h),
-    hw p (hin p hp)⟩, fun p hp h ↦ ho p hp ((slots_eq p).mp h), fun p hp ↦ ?_⟩
-  rcases hp with ⟨r, hr, h⟩ | ⟨r, hr, h⟩
+  refine ⟨slotView_inv hst hk, rodata_in, reads_in, fun p hp ↦ ⟨fun h ↦ hs p (hin p hp) (slots_le hst h),
+    fun h ↦ hw p (hin p hp) (hW p h)⟩, fun p hp h ↦ ho p (hW p hp) (slots_le hst h), fun p hp ↦ ?_⟩
+  rcases hp with ⟨r, hr, h⟩ | hp
   · simp only [inRegs, List.mem_singleton] at hr; subst hr
     exact mappedS (e := (0x30000, 8, w 42)) (by decide) h
-  · simp only [outRegs, List.mem_singleton] at hr; subst hr
-    exact mappedS (e := (0x40000, 24, z 24)) (by decide) h
+  · obtain ⟨r, hr, h⟩ := hW p hp
+    simp only [outRegs, List.mem_singleton] at hr; subst hr
+    exact mappedS (e := (0x40000, 1536, z 1536)) (by simp [baseEnts]) h
 
 end ProverAsm.Witness.GkrSlot
 

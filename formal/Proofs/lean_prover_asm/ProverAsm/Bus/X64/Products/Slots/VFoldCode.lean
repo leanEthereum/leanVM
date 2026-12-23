@@ -132,6 +132,13 @@ def vfoldCode : TrampCode where
   r12 := p12.run
   f12 := by decide +kernel
 
+
+theorem vfoldCode_m3 : vfoldCode.m3 = 3 := by unfold vfoldCode; rfl
+theorem vfoldCode_stride : vfoldCode.stride = 384 := by unfold vfoldCode; rfl
+theorem vfoldCode_cl : vfoldCode.cl = ProverAsm.Bus.X64.Products.vFoldLabel := by unfold vfoldCode; rfl
+/-- The trampoline is the job's, `trampoline 0`. -/
+theorem vfoldCode_entry : ProverAsm.Bus.X64.Products.trampoline 0 = vfoldCode.entry := by unfold vfoldCode; rfl
+
 end
 
 end ProverAsm.Bus.X64.Products.Tramp.VFoldCode
