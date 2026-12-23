@@ -241,18 +241,21 @@ variable [Kraken.Labels]
 
 /-- **A claim's new `TABLES` buffers are `Fresh`**: from the claim's entry `m` (the runtime at `σ`, the scratches
 holding `lines`) to its return `m'` (`σ'`, `lines'`), each buffer of `TABLES` at the return is one at the entry or
-was not live then (`HeapOld` of `gPowBlocks`), is live at the return (`JobHeap`), so it is newly live, of the memory
+was not live then or was a scratch line then and is none after (`HeapOld` of `gPowBlocks`), is live at the return (`JobHeap`), so it is newly live, of the memory
 the runtime could hand out at the entry (`RtStep`'s new blocks, `RtMem`), which is `Fresh` (the pool's `JobSpecIn`
-precondition). `hold` is `HeapOld gPowBlocks σ m m'`, inline until the join: JOIN: HeapOld (a-absorbsegs b13f8b8011). -/
+precondition). `hold` is `HeapOld gPowBlocks σ T lines lines' m m'`, inline until the join: JOIN: HeapOld (a-absorbsegs b13f8b8011). -/
 theorem gPow_fresh_of_claim {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {σ σ' : RtState}
     {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {Fresh : BitVec 64 → Prop}
     (hst : RtStep rt T tbs off σ lines σ' lines' m m') (hheap : JobHeap σ' T tbs off lines' gPowBlocks m'.dmem)
-    (hold : ∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live)
+    (hold : ∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live ∨
+      ∃ i < T, b = lineBlock (lines i) ∧ ∀ k < T, b ≠ lineBlock (lines' k))
     (hfresh : ∀ p, RtMem σ T lines m.dmem p → Fresh p) :
     ∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ ∀ i < b.2, Fresh (b.1 + BitVec.ofNat 64 i) := by
   intro b hb
-  refine (hold b hb).imp_right fun hn i hi ↦ hfresh _ ?_
-  exact hst.2.2.2.2.2 b (hheap b hb).1 hn _ (inRange_off _ hi)
+  rcases hold b hb with h | hn | ⟨i, hi, rfl, -⟩
+  · exact .inl h
+  · exact .inr fun j hj ↦ hfresh _ (hst.2.2.2.2.2 b (hheap b hb).1 hn _ (inRange_off _ hj))
+  · exact .inr fun j hj ↦ hfresh _ (.inr (.inr ⟨i, hi, inRange_off _ hj⟩))
 
 end
 
