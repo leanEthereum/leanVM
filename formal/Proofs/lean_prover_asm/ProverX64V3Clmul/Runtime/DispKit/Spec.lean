@@ -285,21 +285,22 @@ theorem stackOk_of (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base +
   rw [e2]
   omega
 
-/-- The frame's word at `itO` holds `IN_TASK`'s address, from the head's slots and the head's
-frame words off the slots. -/
-theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itOk K = true)
+/-- The frame's word at `itO` holds `IN_TASK`'s address where it does from the head on (`itH`),
+from the head's slots and the head's frame words off the slots. -/
+theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itH K = true)
     {d : DataMem}
     (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
       WordAt d (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c sh.data).toNat)
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
       d.get? (c.base + BitVec.ofNat 64 (o + i)) = sh.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
     WordAt d (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat := by
-  simp only [itOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hit
-  rcases hit with ⟨hs, -⟩ | ⟨hf, hnh⟩
+  simp only [itH, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hit
+  rcases hit with hs | ⟨hf, hnh⟩
   · have h' := hsl' _ hs rfl
     simp only [DVal.eval] at h'
     exact h'
-  · refine (hh.itW.resolve_left hnh).of_agree fun i hi ↦ ?_
+  · refine ((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hf)).of_agree
+      fun i hi ↦ ?_
     rw [add_add_ofNat]
     exact hfr _ hf i hi
 
@@ -464,7 +465,7 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
       rw [hrsp2, ht.rsp, BitVec.add_assoc]
       rfl
     refine Eventually.bind (clear_step hp hh I.okItR I.wT I.okT (hpc2.trans ht.retA) hrsp2'
-      (fun q hq ↦ hsv.2 q (hkm q hq)) (itW_of hh D.okIt hsl2' hff2) hregs2 hsl2' hff2)
+      (fun q hq ↦ hsv.2 q (hkm q hq)) (fun h ↦ itW_of hh h hsl2' hff2) hregs2 hsl2' hff2)
       fun s3 h3 ↦ .done _ (.inr ⟨σ', lines', ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
     have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
@@ -500,7 +501,7 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
     have hsl1' : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt s1.data.dmem (c.base + BitVec.ofNat 64 s.1) 8
         (s.2.2.eval c sh.data).toNat := fun s hs h8 ↦ by rw [← h8]; exact hsl1 s hs
     refine Eventually.bind (clear_step hp hh I.okItR I.wE I.okE hpc1 hrsp1 hkd1
-      (itW_of hh D.okIt hsl1' hff1) hregs1 hsl1' hff1) fun s3 h3 ↦ .done _ (.inr ⟨σc, lines, ?_⟩)
+      (fun h ↦ itW_of hh h hsl1' hff1) hregs1 hsl1' hff1) fun s3 h3 ↦ .done _ (.inr ⟨σc, lines, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
     have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=

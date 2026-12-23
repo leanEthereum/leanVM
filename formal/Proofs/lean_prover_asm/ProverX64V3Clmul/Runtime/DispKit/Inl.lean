@@ -45,9 +45,16 @@ def inlOk (K : DispSite) (tr : List (Reg64 × DVal)) (lv : List Leaf) : Bool :=
       decide (lf.S.mem = [⟨0, 8, 8, .retAddr⟩]) && writesIn [0] lf.S &&
       keepsAll lf.S (K.callRegs.map Prod.fst ++ tr.map Prod.fst))
 
-/-- At the trampoline's return or the clear: the frame, `IN_TASK` (aliased by the frame word at
-`itO` and the registers `itR`). -/
-def clrS (K : DispSite) (itR : List Reg64) : SState := endS K.fsz K.itO itR [] [] [] [] []
+/-- `IN_TASK`'s aliases at the trampoline's return and the clear: the frame word at `itO` where it
+holds `IN_TASK`'s address from the head on (`itH`; not a slot only the lock's walk writes), and
+the registers `itR`. -/
+def clrAl (K : DispSite) (itR : List Reg64) : List (Sym × Nat × Int) :=
+  (if itH K then [(.load 0 K.itO 8, 1, 0)] else []) ++ itR.map fun x ↦ (.reg x, 1, 0)
+
+/-- At the trampoline's return or the clear: the frame (RSP its `16`), `IN_TASK` (aliased by
+`clrAl`). -/
+def clrS (K : DispSite) (itR : List Reg64) : SState :=
+  initRo [] [K.fsz, 1] [(.rsp, .ptr 0 16)] [] [] (clrAl K itR)
 
 /-- The registers the clear knows, those `tr` the inline path keeps: by their value, or kept
 from the head (`.kept x`) where the head's `headRegs` name them. -/
@@ -281,7 +288,7 @@ theorem clear_step (hp : Placed code k)
     {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K tr lv = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
     (hkd : Kept sh.data.dmem st.data.dmem)
-    (hitW : WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
+    (hitW : itH K = true → WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
     (hregs : ∀ r ∈ tr, reg st.data r.1 = r.2.eval c sh.data)
     (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
       WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c sh.data).toNat)
@@ -312,8 +319,8 @@ theorem clear_step (hp : Placed code k)
       trivial⟩ (List.pairwise_pair.mpr h01)).toWFRo
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl
-  have hLit : env.load 0 K.itO 8 = c.X.it := by
-    rw [eval_load (v := c.X.it.toNat) hitW, ProverX64V3Clmul.Trace.ofNat_toNat']
+  have hLit (h : itH K = true) : env.load 0 K.itO 8 = c.X.it := by
+    rw [eval_load (v := c.X.it.toNat) (hitW h), ProverX64V3Clmul.Trace.ofNat_toNat']
   have hkn : ∀ x v, knTr K tr x v = true → env.regs x = v.eval c sh.data := fun x v hx ↦ by
     simp only [knTr, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hx
     rcases hx with ⟨q, hq, rfl, rfl⟩ | ⟨⟨q, hq, rfl, hq2⟩, q', hq', hx, rfl⟩
@@ -322,16 +329,21 @@ theorem clear_step (hp : Placed code k)
       rw [hregs q hq, hq2, ← hx]
       exact hh.regs q' hq'
   have hm0 : Match env (clrS K itR) st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, ?_⟩
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial
+      (allOf_of_forall fun x hx ↦ ?_)
     · show reg st.data .rsp = c.base + BitVec.ofInt 64 16
       exact hrsp
-    · show env.load 0 K.itO 8 = c.X.it + BitVec.ofInt 64 0
-      rw [hLit, ProverX64V3Clmul.Trace.add_ofInt_zero]
-    · refine allOf_of_forall fun x hx ↦ ?_
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp (by simpa using hx)
-      show env.regs r = c.X.it + BitVec.ofInt 64 0
-      rw [hkn r .it (List.all_eq_true.mp hitR r hr), ProverX64V3Clmul.Trace.add_ofInt_zero]
-      rfl
+    · rcases List.mem_append.mp hx with hx | hx
+      · split at hx
+        · next h =>
+          obtain rfl := List.mem_singleton.mp hx
+          show env.load 0 K.itO 8 = c.X.it + BitVec.ofInt 64 0
+          rw [hLit h, ProverX64V3Clmul.Trace.add_ofInt_zero]
+        · exact absurd hx List.not_mem_nil
+      · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
+        show env.regs r = c.X.it + BitVec.ofInt 64 0
+        rw [hkn r .it (List.all_eq_true.mp hitR r hr), ProverX64V3Clmul.Trace.add_ofInt_zero]
+        rfl
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st' h' ↦ ?_
   · have := List.all_eq_true.mp hok lf hlf
     simp only [endOk, Bool.and_eq_true, decide_eq_true_eq] at this

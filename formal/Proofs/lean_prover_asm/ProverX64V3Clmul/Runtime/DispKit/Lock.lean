@@ -202,6 +202,15 @@ theorem offSlots_of_free (hF : FrameOk K c) (hsl : slotsOk K = true) {o w : Nat}
   have h2 := hf.2 s hs
   exact offSlot_of hF (by omega) (by omega) (by omega)
 
+omit [Host] in
+/-- A `frameFree` word is none of the slots. -/
+theorem not_mem_slots_of_free {o : Nat} {v : DVal} (hf : frameFree K o 8 = true) :
+    (o, 8, v) ∉ K.slots := fun hs ↦ by
+  simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hf
+  have := hf.2 _ hs
+  dsimp only at this
+  omega
+
 /-- A shared byte of the dispatch is none of the bytes `PubKeep` lets change but the pool's memory
 and `IN_TASK`: no frame byte and no byte of the callees' stack. -/
 theorem shared_not_stack (hI : HeadInv K c σc lines d0) {q : BitVec 64}

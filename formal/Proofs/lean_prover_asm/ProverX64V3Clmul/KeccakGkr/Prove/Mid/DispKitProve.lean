@@ -347,7 +347,8 @@ theorem headInv_of (he : Entry c) (ha : Away k c A P g st0 W lines bl σc d)
 theorem AtHead.kit (he : Entry c) (hvt : ProveVt c.Rd c.m0.dmem K.vt K.tramp) {st : MachineState}
     (hh : AtHead K k c A P g st0 W lines bl σc n st) :
     ProverX64V3Clmul.DispKit.AtHeadK K.kit k c σc lines n st :=
-  ⟨hh.pc, hh.rsp, hh.it, hh.cnt, hh.nLt, headInv_of he hh.away hvt, hh.away.df, hh.regs, hh.itW⟩
+  ⟨hh.pc, hh.rsp, hh.it, hh.cnt, hh.nLt, headInv_of he hh.away hvt, hh.away.df, hh.regs,
+    hh.itW.imp_right .inr⟩
 
 /-- **The output's bytes**, bytes of the run's blocks, are none of the call's stack and none of the
 dispatch's shared bytes. -/
