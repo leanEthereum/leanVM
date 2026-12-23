@@ -274,14 +274,6 @@ end
 
 /-! ## A row's indices -/
 
-theorem wordOf4_lt (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := by
-  have h := ProverAsm.Commit.X64.LeafHash.sum_bytes_lt (fun i => (d.get? (a + BitVec.ofNat 64 i)).getD 0) 4
-  unfold wordOf
-  exact h
-
-theorem u32_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : U32At d a v) : v < 2 ^ 32 :=
-  h.2 ▸ wordOf4_lt d a
-
 section
 variable [Kraken.Labels] {J : Job}
 

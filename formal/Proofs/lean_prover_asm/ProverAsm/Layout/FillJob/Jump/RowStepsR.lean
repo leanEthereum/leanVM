@@ -300,19 +300,6 @@ theorem rowCut_cR : RowCut cR := ⟨rfl, rfl, rfl, by decide, by decide⟩
 omit [Host] in
 theorem rowCut_cO : RowCut cO := ⟨rfl, rfl, rfl, by decide, by decide⟩
 
-omit [Host] in
-/-- A word of 4 bytes is below `2^64`. -/
-theorem wordOf4_lt (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 64 := by
-  unfold wordOf
-  have h := fun i => UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 i)).getD 0)
-  have h0 := h 0
-  have h1 := h 1
-  have h2 := h 2
-  have h3 := h 3
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_append, List.map_cons, List.map_nil,
-    List.sum_append, List.sum_cons, List.sum_nil]
-  omega
-
 /-- **The program** (`Vec<Op>`, the closure's copy at `cs`): its buffer `pb` (the word at `cs`), its length at
 `cs + 8`, the 16 bytes bytes the claims read, `Op` `i` at `pb + 48 i`. -/
 theorem prog_at (hJ : Start J) : ∃ pb : BitVec 64, BitVec.ofNat 64 (wordOf J.m0.dmem J.y.cs 8) = pb ∧
@@ -393,7 +380,7 @@ theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
   have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
   have h20 : g 20 = J.y.cs := hB.1.2.2 20 (by decide)
   obtain ⟨pb, hpb, -, hsz, -, hops⟩ := prog_at hJ
-  have hpc64 : (J.r j).pc < 2 ^ 64 := hB.2.2.2.2.2.2.1.1.2 ▸ wordOf4_lt _ _
+  have hpc64 : (J.r j).pc < 2 ^ 64 := Nat.lt_trans (u32_lt hB.2.2.2.2.2.2.1.1) (by decide)
   obtain ⟨h3, h3s, h11⟩ := env_loads hJ (env := cR.envAt k g st.data) (fun p h => reads_same hJ rowCut_cR hA h22 h)
     (by rw [base_envAt (show cR.rs[3]? = some (20, 16) from rfl), h20])
     (base_envAt (show cR.rs[11]? = some (33, 24) from rfl) k g st.data) hB.2.2.2.2.2.2.1 hB.2.2.2.2.2.2.2
@@ -442,7 +429,8 @@ theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
   refine .done _ (.inr ⟨56, gOf σ E, ?_, mu_lt_row (n := 1) (by decide) (.inl (by decide)) (by decide)
     (.inr rfl) (ek 27 (by decide)) (by decide) (by decide)⟩)
   refine row_next rowCut_cR rowCut_cO hA hm hpc edge_cR_cO_3 hkp ?_ ?_ ?_
-    ⟨j, hB', by rw [ek 28 (by decide)]; exact h28, hlt, by rw [e34, ← hpb]; rfl⟩
+    ⟨j, hB', by rw [ek 28 (by decide)]; exact h28, hlt, by rw [e34, ← hpb]; rfl,
+      (gOf_svIs sv_cR_cO (x := 113) (e := .load 11 0 4) (by decide)).trans h11⟩
   · refine fresh_new rowCut_cO (by decide) fun r hr x n hx => ?_
     have hr12 : r = 12 := by
       have := (List.getElem?_eq_some_iff.mp hx).1
