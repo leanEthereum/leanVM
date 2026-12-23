@@ -40,50 +40,50 @@ def callD4 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
 def leafD4Ok (A : Cut2) (lf : Leaf) : Bool := leafGen cutD4 callD4 [] A lf
 
 sym_walk_shared wkD4 := run code jt cutsD4 c5.i c5.S
-sym_walk_shared wkP4 := run code jt cutsD4 cP4.i cP4.S
-sym_walk_shared wkL4 := run code jt cutsD4 cL4.i cL4.S
-sym_walk_shared wkC4 := run code jt cutsD4 cC4.i cC4.S
-sym_walk_shared wkG4 := run code jt cutsD4 cG4.i cG4.S
-sym_walk_shared wkS4 := run code jt cutsD4 cS4.i cS4.S
-sym_walk_shared wkJ4 := run code jt cutsD4 cJ4.i cJ4.S
-sym_walk_shared wkR4 := run code jt cutsD4 cR4.i cR4.S
-sym_walk_shared wkWH4 := run code jt cutsD4 cWH4.i cWH4.S
-sym_walk_shared wkWP4 := run code jt cutsD4 cWP4.i cWP4.S
-sym_walk_shared wkWF4 := run code jt cutsD4 cWF4.i cWF4.S
+sym_walk_shared wkPD4 := run code jt cutsD4 cP4.i cP4.S
+sym_walk_shared wkLD4 := run code jt cutsD4 cL4.i cL4.S
+sym_walk_shared wkCD4 := run code jt cutsD4 cC4.i cC4.S
+sym_walk_shared wkGD4 := run code jt cutsD4 cG4.i cG4.S
+sym_walk_shared wkSD4 := run code jt cutsD4 cS4.i cS4.S
+sym_walk_shared wkJD4 := run code jt cutsD4 cJ4.i cJ4.S
+sym_walk_shared wkRD4 := run code jt cutsD4 cR4.i cR4.S
+sym_walk_shared wkWHD4 := run code jt cutsD4 cWH4.i cWH4.S
+sym_walk_shared wkWPD4 := run code jt cutsD4 cWP4.i cWP4.S
+sym_walk_shared wkWFD4 := run code jt cutsD4 cWF4.i cWF4.S
 
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkD4_ok : leavesOk (run code jt cutsD4 c5.i c5.S) (leafD4Ok c5) = true := by
   decide +kernel
 
-theorem wkP4_ok : leavesOk (run code jt cutsD4 cP4.i cP4.S) (leafD4Ok cP4) = true := by
+theorem wkPD4_ok : leavesOk (run code jt cutsD4 cP4.i cP4.S) (leafD4Ok cP4) = true := by
   decide +kernel
 
-theorem wkL4_ok : leavesOk (run code jt cutsD4 cL4.i cL4.S) (leafD4Ok cL4) = true := by
+theorem wkLD4_ok : leavesOk (run code jt cutsD4 cL4.i cL4.S) (leafD4Ok cL4) = true := by
   decide +kernel
 
-theorem wkC4_ok : leavesOk (run code jt cutsD4 cC4.i cC4.S) (leafD4Ok cC4) = true := by
+theorem wkCD4_ok : leavesOk (run code jt cutsD4 cC4.i cC4.S) (leafD4Ok cC4) = true := by
   decide +kernel
 
-theorem wkG4_ok : leavesOk (run code jt cutsD4 cG4.i cG4.S) (leafD4Ok cG4) = true := by
+theorem wkGD4_ok : leavesOk (run code jt cutsD4 cG4.i cG4.S) (leafD4Ok cG4) = true := by
   decide +kernel
 
-theorem wkS4_ok : leavesOk (run code jt cutsD4 cS4.i cS4.S) (leafD4Ok cS4) = true := by
+theorem wkSD4_ok : leavesOk (run code jt cutsD4 cS4.i cS4.S) (leafD4Ok cS4) = true := by
   decide +kernel
 
-theorem wkJ4_ok : leavesOk (run code jt cutsD4 cJ4.i cJ4.S) (leafD4Ok cJ4) = true := by
+theorem wkJD4_ok : leavesOk (run code jt cutsD4 cJ4.i cJ4.S) (leafD4Ok cJ4) = true := by
   decide +kernel
 
-theorem wkR4_ok : leavesOk (run code jt cutsD4 cR4.i cR4.S) (leafD4Ok cR4) = true := by
+theorem wkRD4_ok : leavesOk (run code jt cutsD4 cR4.i cR4.S) (leafD4Ok cR4) = true := by
   decide +kernel
 
-theorem wkWH4_ok : leavesOk (run code jt cutsD4 cWH4.i cWH4.S) (leafD4Ok cWH4) = true := by
+theorem wkWHD4_ok : leavesOk (run code jt cutsD4 cWH4.i cWH4.S) (leafD4Ok cWH4) = true := by
   decide +kernel
 
-theorem wkWP4_ok : leavesOk (run code jt cutsD4 cWP4.i cWP4.S) (leafD4Ok cWP4) = true := by
+theorem wkWPD4_ok : leavesOk (run code jt cutsD4 cWP4.i cWP4.S) (leafD4Ok cWP4) = true := by
   decide +kernel
 
-theorem wkWF4_ok : leavesOk (run code jt cutsD4 cWF4.i cWF4.S) (leafD4Ok cWF4) = true := by
+theorem wkWFD4_ok : leavesOk (run code jt cutsD4 cWF4.i cWF4.S) (leafD4Ok cWF4) = true := by
   decide +kernel
 
 end
