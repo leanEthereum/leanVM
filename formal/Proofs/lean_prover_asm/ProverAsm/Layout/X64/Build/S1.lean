@@ -250,8 +250,15 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           · obtain ⟨q, hq, -⟩ := ha; cases hq)
       · exact ha.elim
     · exact gC_gok σ0 [(.rax, 22)] [] _ st2.data j (by simp [exOf]; omega)
-    · exact hrb.call h hSr hk1 hrsp hpost fun b hb' => by
-        rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']
+    · refine hrb.call h hSr hk1 hrsp hpost (fun b hb' => by
+        rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']) fun b hb hn q hq => ?_
+      rcases hres with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+      · exact absurd (hl ▸ hb) hn
+      · rw [hl] at hb
+        rcases List.mem_cons.mp hb with rfl | hb
+        · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+          exact (hH.2.2 j hj).1.elim .inl fun h => .inr (h.resolve_right id)
+        · exact absurd hb hn
     · rcases hres with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
       · exact .inl h0'
       · refine .inr ?_
@@ -358,7 +365,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => ?_,
     aligned_at (B := cT) (g' := gC [] [(.rax, 23)] [] _ st2.data) h hA rfl rfl (hgC 17 (by decide)) _,
     fun a ha => .inl ?_, ⟨⟨⟨hdf2, ?_, ?_, ?_, fun j h1 h2 => ?_, ?_⟩, σ', hrb1.call h hSr hk1 hrsp hpost
-      fun b hb => hlive ▸ hb, ?_⟩, h23⟩⟩
+      (fun b hb => hlive ▸ hb) (fun b hb hn => absurd (hlive ▸ hb) hn), ?_⟩, h23⟩⟩
   · -- `IN_TASK` at `tb + @DTPOFF`, region 4's base
     simp only [cT, List.mem_singleton] at hq
     subst hq
