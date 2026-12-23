@@ -140,7 +140,42 @@ theorem shared_rt {q : BitVec 64}
       exact hreg ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), h⟩
 
+omit he in
+/-- **The outer memory is in `GrindPost`'s write set**: where code that dispatches may write
+(`DispatchMem`), or the proof's old block. -/
+theorem out_post {q : BitVec 64} (h : Out c q) :
+    DispatchMem c.n c.σ c.p c.wp c.T c.sc c.m0 q ∨ InRegions c.old q := by
+  rcases h with h | h | h | h | h
+  · exact .inl (.inl (InRange.mono h (by omega)))
+  · exact .inl (.inr (.inl h))
+  · exact .inl (.inr (.inr (.inr (.inl h.2))))
+  · exact .inl (.inr (.inr (.inr (.inr h))))
+  · exact .inr h
+
+/-- The frame's 672 bytes below the return address are the call's scratch stack. -/
+theorem frame_scratch {a : BitVec 64} (h : InRange (rspOf c.m0 - BitVec.ofNat 64 672) 672 a) :
+    scratch c.m0 c.n a := by
+  have hsN : (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = (rspOf c.m0).toNat - c.n := stk_toNat he
+  have hB := base_toNat he
+  have := he.stack.1
+  have := n_S c
+  exact inRange_sub h (by rw [hsN, hB]; omega) (by rw [hsN, hB]; omega)
+
+/-- The stack apart from the state and its blocks, as `GrindPost` states it. -/
+theorem stk_disj : Statement.TranscriptTier.Disjoint (stackRegion c.m0 c.n :: (c.ps, psSize) :: c.h.blocks) :=
+  Disjoint.sublist ((List.sublist_append_right _ _).cons_cons _) he.disj
+
 end
+
+/-- `AL` after a byte move of `v` into it. -/
+theorem setWidth_merge8 (x : BitVec 64) (v : BitVec 64) :
+    (BinOp.apply .merge .W8 x v).setWidth 8 = v.setWidth 8 := by
+  show BitVec.setWidth 8 (x.replaceLow (v.setWidth 8)) = _
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp [BitVec.replaceLow, hi]
+  rw [BitVec.getLsbD_append]
+  simp [hi]
 
 /-! ## From `push` -/
 
@@ -232,7 +267,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
       · exact .inl (.inr (.inr (.inr (.inr (.inl ⟨j, hj, .inr h⟩)))))
   have hsN : (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = (rspOf c.m0).toNat - c.n := stk_toNat he
   have hfrS : ∀ {a : BitVec 64}, InRange (rspOf c.m0 - BitVec.ofNat 64 672) 672 a →
-      scratch c.m0 c.n a := fun h => inRange_sub h (by rw [hsN, hB]; omega) (by rw [hsN, hB]; omega)
+      scratch c.m0 c.n a := frame_scratch he
   have hfrStk : ∀ {a : BitVec 64}, InRange (rspOf c.m0 - BitVec.ofNat 64 672) 672 a →
       InRange c.stk.1 c.stk.2 a := fun h => (frame_in he (InRange.mono h (by decide))).1
   -- The runtime and the pool: the walk's writes are the state's and the proof's block's.
@@ -259,12 +294,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
         · exact .inl h
         · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr (by rw [h]; show (c.it - c.it).toNat < 1; rw [BitVec.sub_self]; decide)))
-    · rcases h with h | h | h | h | h
-      · exact .inl (.inl (InRange.mono h (by omega)))
-      · exact .inl (.inr (.inl h))
-      · exact .inl (.inr (.inr (.inr (.inl h.2))))
-      · exact .inl (.inr (.inr (.inr (.inr h))))
-      · exact .inr (.inr (.inl h))
+    · exact (out_post h).imp_right fun h => .inr (.inl h)
     · exact .inl (.inr (.inr (.inl h)))
   -- The bytes not written: the state's but its length, the openings' header and blocks.
   have hnotW : ∀ {a : BitVec 64}, (∀ j, 256 ≤ j → j < 264 → a ≠ c.ps + BitVec.ofNat 64 j) →
@@ -372,7 +402,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
       have hmap := he.inTask.1 0 (by decide)
       rw [BitVec.add_zero] at hmap
       exact shared_rt he hgi (by rw [hmap]) hrt' fun b hb => hb
-  -- The stack apart from the state and its blocks.
+  -- The stack apart from the state and its blocks, the proof's block the new one.
   have hdisj : Statement.TranscriptTier.Disjoint
       (stackRegion c.m0 c.n :: (c.ps, psSize) :: ({ c.h with proof := pv } : PsHeap).blocks) := by
     refine Disjoint.cons he.stk_nw (fun r hr => ?_) mid.disj
@@ -423,6 +453,157 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   exact ⟨hpc', hrsp, σ', pv, lines', hrt', hsaved, hso, fun b hb => (hblk b hb).1, MovedD.kept mid.moved hk, hit',
     hm.df.trans mid.df, mid.psNO, hpoolNO, hdisj, .inr ⟨LeanVM.Prover.nonceOf x.toNat, mid.found, hal,
       hfs, hvec', hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, mid.disj⟩⟩
+
+/-- **No nonce found**: after the last window with no hit (`join_spec`'s return leaf), `IN_TASK`
+cleared, AL `1`, the return, the state, the proof and the openings as at the entry: `GrindPost`'s
+case of no nonce (`grindFound_eq`: no batch of the `2^19` hits). -/
+theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st)
+    (hmiss : ∀ b < 512 * 1024, batchHits (tmplOf c.sponge) (posOf c.sponge)
+      (grindMask Whir.queryGrindingBits) b = false) (st' : MachineState)
+    (hl : Leaf.Holds (joinW.envAt k g st.data) k
+      ⟨[(.cmp .eq .W64 (.bin .sub .W64 (.var 32) (.lit 1)) (.lit 0), true),
+        (.cmp .eq .W64 (.load 0 88 8) (.lit 18446744073709551615), true)], wJoinW.S0,
+        .ret (.var 16)⟩ st') :
+    Done c st' := by
+  obtain ⟨hm, -, hpc⟩ := hl
+  obtain ⟨hex, hwin, hfw, hdec⟩ := ret_leafS
+  obtain ⟨⟨-, hdf, -, -, h34, -, -, -, -, hold, σ', lines', hrt⟩, -⟩ := hA.p
+  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc hex
+  have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hs := hm.sameOutside_within hA.wf hwin
+  have hB := base_toNat he
+  have hst1 := he.stack.1
+  have hst2 := he.stack.2.1
+  have hnwF : NoWrap (rspOf c.m0 - BitVec.ofNat 64 672) 680 := by unfold NoWrap; omega
+  have hb0 : (joinW.envAt k g st.data).regions[0]? = some (rspOf c.m0 - BitVec.ofNat 64 672, 680) := by
+    rw [← hg17]; rfl
+  have hb3 : (joinW.envAt k g st.data).regions[3]? = some (g 34, 1) := rfl
+  have hitSelf : InRange c.it 1 c.it := by
+    show (c.it - c.it).toNat < 1
+    rw [BitVec.sub_self]; decide
+  have hit1 : ∀ {q : BitVec 64}, InLim (joinW.envAt k g st.data) [(3, 0, 1)] q → q = c.it := fun h => by
+    have h' := inLim_single (r := 3) (lo := 0) (hi := 1) hb3 (by
+      unfold NoWrap; have := (g 34).isLt; omega) h
+    obtain ⟨j, hj, rfl⟩ := InRange.exists h'
+    obtain rfl : j = 0 := by omega
+    rw [BitVec.add_zero, h34]
+  -- What the run wrote: the frame, `IN_TASK`, the outer memory.
+  have hW : ∀ {q : BitVec 64}, InLim (joinW.envAt k g st.data) (joinW.dirty ++ [(3, 0, 1)]) q →
+      InRange (rspOf c.m0 - BitVec.ofNat 64 672) 672 q ∨ q = c.it := fun h => by
+    rcases inLim_cons h with h | h
+    · exact .inl (inLim_single hb0 (by unfold NoWrap at hnwF ⊢; omega) h)
+    rcases inLim_cons h with h | h
+    · exact .inr (hit1 h)
+    · exact .inr (hit1 h)
+  have keep0 : ∀ q, (c.m0.dmem.get? q).isSome → ¬InRange c.stk.1 c.stk.2 q → ¬InRange c.it 1 q →
+      ¬Out c q → st'.data.dmem.get? q = c.m0.dmem.get? q := fun q hmap hst hit ho => hsame q fun h => by
+    rcases h with h | h | h | h
+    · rcases hW h with h | rfl
+      · exact hst (frame_in he (InRange.mono h (by decide))).1
+      · exact hit hitSelf
+    · exact h
+    · exact ho h
+    · unfold Unm at h
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at hmap
+      exact absurd hmap (by decide)
+  -- The state, the proof's old block and the openings' blocks as at the entry.
+  have hps : ∀ i < psSize, st'.data.dmem.get? (c.ps + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? (c.ps + BitVec.ofNat 64 i) := fun i hi => by
+    obtain ⟨t1, t2, t3, t4⟩ := ps_off he hi
+    exact keep0 _ t4 t1 t2 t3
+  have hold' : ∀ q, InRegions c.old q → st'.data.dmem.get? q = c.m0.dmem.get? q := fun q hq =>
+    (hs q fun h => (he.old_off hq).2.2.1 (by rw [hit1 h]; exact hitSelf)).trans (hold q hq)
+  have hob : ∀ b ∈ c.oblocks, ∀ i < b.2, st'.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi => by
+    obtain ⟨t1, -, t3, t4, t5, -⟩ := oblock_off he hb hi
+    exact keep0 _ t5 t1 t3 t4
+  -- The runtime and the pool: the walk wrote `IN_TASK` only.
+  have hrt' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st'.data :=
+    hrt.keep hk hs (fun q h => by rw [hit1 h]; exact it_rt he hrt)
+      fun l hl i hi h => he.itGot l hl i hi (by rw [hit1 h]; exact hitSelf)
+  have hlive : ∀ b ∈ c.old, b ∈ σ'.live := fun b hb =>
+    hrt.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
+  have hrtO : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 st'.data :=
+    hrt'.mono (by simp) fun b hb hns _ => hrt'.2.1 b hb hns (by simp)
+  have hso : SameOutside c.m0.dmem st'.data.dmem (fun q => DispatchMem c.n c.σ c.p c.wp c.T c.sc c.m0 q ∨
+      InRange c.ps psSize q ∨ InRegions c.old q ∨ InRange c.it 1 q) := hsame.mono fun q h => by
+    rcases h with h | h | h | h
+    · rcases hW h with h | rfl
+      · exact .inl (.inl (frame_scratch he h))
+      · exact .inr (.inr (.inr hitSelf))
+    · exact h.elim
+    · exact (out_post h).imp_right fun h => .inr (.inl h)
+    · exact .inl (.inr (.inr (.inl h)))
+  -- `IN_TASK` cleared.
+  have hit' : WordAt st'.data.dmem c.it 1 0 := by
+    refine ProverAsm.Runtime.wordAt_of_digits (by decide) fun i hi => ?_
+    obtain rfl : i = 0 := by omega
+    have e : (joinW.envAt k g st.data).base 3 = c.it := h34
+    rw [← e]
+    have := hm.mem 3 (g 34) 1 rfl 0 (by decide)
+    rw [show g 34 = (joinW.envAt k g st.data).base 3 from rfl] at this
+    rw [this]
+    unfold memByte
+    rw [hfw]
+    rfl
+  -- The pool's memory and `IN_TASK`, none of the runtime's.
+  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it :=
+    .inr (.inr (.inr (.inr hitSelf)))
+  have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
+    rintro q (h | h)
+    · have h0 := hrt'.2.2.2.1 q h
+      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
+    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+      obtain rfl : j = 0 := by omega
+      rw [BitVec.add_zero]
+      have hmap := he.inTask.1 0 (by decide)
+      rw [BitVec.add_zero] at hmap
+      exact shared_rt he hgi (by rw [hmap]) hrt' (by simp)
+  -- No nonce.
+  have hnone : grindFound c.sponge = none := by
+    rw [grindFound_eq (FsAt.count_le he.fs)]
+    have hf : (List.range ProverAsm.Model.Transcript.batches).find? (fun b => batchHits (tmplOf c.sponge) (posOf c.sponge)
+        (grindMask Whir.queryGrindingBits) b) = none :=
+      List.find?_eq_none.mpr fun b hb => by
+        have := List.mem_range.mp hb
+        rw [ProverAsm.Runtime.batches_eq] at this
+        simp [hmiss b (by omega)]
+    rw [hf]
+    rfl
+  have hal : (reg st'.data .rax).setWidth 8 = 1 := by
+    split at hdec
+    · rename_i o hr
+      rw [show reg st'.data .rax = _ from hm.regs .rax _ hr]
+      exact setWidth_merge8 _ _
+    · cases hdec
+  -- The state, the proof and the openings as at the entry.
+  have hsoR : SameOutside c.m0.dmem st'.data.dmem (fun q => st'.data.dmem.get? q ≠ c.m0.dmem.get? q) :=
+    fun q hq => by by_contra h; exact hq h
+  have hfs : FsAt st'.data.dmem c.ps c.sponge :=
+    FsAt.keep he.fs hsoR fun i hi h => h (hps i (Nat.lt_of_lt_of_le hi (by decide)))
+  have hvec := vec_now he (fun i _ h2 => hps i h2) (fun q hq => hold' q hq) (hA.kept.trans hk) hlive
+  have hopen : OpenAt c σ' st'.data.dmem := by
+    refine (OpenAt.keep (open0 he) (hA.kept.trans hk) hsoR fun a ha => ⟨fun hin => ha ?_,
+        fun b hb hin => ha ?_⟩).relive fun q hq => oblock_live he hrtO hq
+    · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
+      unfold vecSize at hi
+      rw [addr_add]
+      exact hps _ (by unfold openingsOff psSize; omega)
+    · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
+      exact hob b hb i hi
+  exact .inl ⟨hpc', hrsp, σ', c.h.proof, lines', hrtO, hsaved, hso, fun b hb => hlive b hb, .inl rfl,
+    hit', hm.df.trans hdf, fun q ⟨r, hr, hin⟩ => by
+      rw [List.mem_singleton] at hr
+      subst hr
+      obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+      exact (ps_rt he hj hrt').1,
+    hpoolNO, stk_disj he, .inl ⟨hnone, hal, rfl,
+      List.map_congr_left fun i hi => by rw [hps i (List.mem_range.mp hi)],
+      hfs, hvec, hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, he.ps.2.2.2.2.2.2⟩⟩
 
 end
 

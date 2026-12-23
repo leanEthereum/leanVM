@@ -32,6 +32,13 @@ sym_walk wJoinW := run code (jumpTable code) cuts joinW.i joinW.S
 
 @[expose] public section
 
+/-- **The return leaf after the last window**: the walk writes only `IN_TASK` (cleared), sets AL to
+`1`, and returns. -/
+theorem ret_leafS : exitOk 672 joinW.toCut wJoinW.S0 (.var 16) [(3, 0, 1)] = true ∧
+    writesWithin wJoinW.S0 [(3, 0, 1)] = true ∧ findWrite 3 0 wJoinW.S0.mem = some (.lit 0, 0) ∧
+    (match wJoinW.S0.reg .rax with | some (.bin .merge .W8 _ (.lit 1)) => true | _ => false) = true :=
+  ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+
 section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
