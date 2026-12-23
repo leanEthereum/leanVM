@@ -26,9 +26,8 @@ cap's leaves.
 * **`MeaningPcsQueries`**: the walked paths pass the guest's checks at the cap's leaves
   (`LeanPcs.WalkOk`), each opens a query, and a path at the position of the path before has that
   path's fold;
-* **`pathsOut_of_queries`**: with a cap that holds the flagged leaves, the level's paths
-  (`PathsOut`), from which `treeOpens_of_paths` opens the level's tree; `pathsOut_of_queries_idx`
-  names each query's walk index and its mark.
+* **`pathsOut_of_queries_idx`**: with a cap that holds the flagged leaves, the level's paths
+  (`PathsOut`), from which `treeOpens_of_paths` opens the level's tree; it names each query's walk index and its mark.
 -/
 
 @[expose] public section

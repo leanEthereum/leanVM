@@ -41,10 +41,6 @@ the two words its callees return: the pointer to the leaf's node and `pcs_path`'
 
 `pqMainVal` is the function's frame, on the address `links` of its records, `pqMainLoads` its one
 load, and **`pqMainT_holds`** its body there, for any call relation holding the loop's first call.
-
-On the relation: `IterHeld` is an iteration's loads on the path's record `pathRecPtr links j`,
-`pqLoop_rel` the loop from the `j`-th path on, by induction on the paths left, and
-**`pcsQueries_rel_of`** the function, from the leaves' and the paths' calls.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -741,31 +737,6 @@ theorem IterHeld.loads {j : ℕ} {d : PqIter} (h : IterHeld rd w n links queries
   · exact loadHolds_prev h.rleaf
 
 variable {D : ℕ → PqIter}
-
-/-- **The loop from the `j`-th path on**, on the relation: with `t` paths after it. -/
-theorem pqLoop_rel (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hlow : LowDef κ rd)
-    (hn : n ≤ 2 ^ κ) (hwκ : 3 + qw * w ≤ 2 ^ κ)
-    (hD : ∀ j < n, IterHeld rd w n links queries j (D j))
-    (hleaf : ∀ j < n, coreProgram.Rel rd (pqLeafName base)
-      [eqw, queries * gen ^ (D j).slot] [(D j).leaf])
-    (hpath : ∀ j < n, coreProgram.Rel rd (pcsPathName (D j).tie w)
-      [(D j).leaf, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, cap,
-        flags] [(D j).tied]) :
-    ∀ (t j : ℕ), j + t + 1 = n →
-      coreProgram.Rel rd (pqLoopName base w) (pqLoopArgs n links queries eqw tabs cap flags j) []
-  | t, j, hN => by
-    obtain ⟨-, fl, hfl, hpl, hbl⟩ := pcsQueries_shape hb hw1 hw4
-    refine (rel_iff_sem hfl _ _).mpr
-      ⟨pqIterVal rd w n links queries eqw tabs cap flags j (D j), ?_, ?_⟩
-    · rw [hpl]
-      exact pqIterVal_params
-    · rw [hbl]
-      have hjn : j < n := by omega
-      refine pqLoopT_holds hlow hn hwκ hw4 hjn (hD j hjn).slot_lt (hD j hjn).tie_lt
-        (hD j hjn).loads (hleaf j hjn) (hpath j hjn) fun hlt ↦ ?_
-      cases t with
-      | zero => omega
-      | succ t => exact pqLoop_rel hb hw1 hw4 hlow hn hwκ hD hleaf hpath t (j + 1) (by omega)
 
 end Rel
 

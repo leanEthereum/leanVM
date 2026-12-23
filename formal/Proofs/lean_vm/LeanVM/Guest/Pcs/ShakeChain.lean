@@ -18,8 +18,7 @@ A chain of `KECCAK` atoms over message cells is `absorbChunks` of the cells' byt
 writes it as data, in cells that hold `shakePadBytes` of the message.
 
 * `shake256_320`: SHAKE256-320 over Keccak-f[1600];
-* `shake256_320_eq_absorbChunks`, `shake256_320_append`: it is `absorbChunks` of the padded message
-  from the zero state, or from the state after a prefix of whole blocks;
+* `shake256_320_eq_absorbChunks`: it is `absorbChunks` of the padded message from the zero state;
 * `shake256_320_pair`: a node's hash is Keccak-f[1600] of `pairBlock`.
 -/
 

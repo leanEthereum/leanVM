@@ -133,22 +133,6 @@ theorem length_foldRun {bits : ℕ} :
 
 variable {rd : Reader}
 
-/-- `plain_round`'s meaning on an honest memory: the two words at the cursor, the capacity of `S`
-at `fs0` and a run of the state after the squeeze at `p`. -/
-theorem meaningPlainRound_of {fs0 cur claim p c0 c2 : E} {S : KeccakState}
-    (hcur : ReadsAt rd cur [c0, c2]) (hfs : PtrAt rd fs0 S)
-    (hp : StateAt rd p ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state) :
-    MeaningPlainRound rd [fs0, cur, claim]
-      [p, cur * gen ^ 2,
-        c0 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-          (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2),
-        ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1] := by
-  have e := ((sim_ofWords S).absorbAll [c0, c2] dsObserve).squeeze
-  refine ⟨c0, c2, hcur, capOf S, hfs.capAt, ?_⟩
-  dsimp only
-  rw [e]
-  exact ⟨p, hp, rfl⟩
-
 /-! ## The verifier's programs -/
 
 /-- A fold round's part of the program before the rounds after it: its polynomial, its grind, its

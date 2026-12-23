@@ -21,8 +21,7 @@ loads. So a node or a run behind such an address is stated on what a load reads.
 * `ReadsIf rd p xs`: `p` is in `K`, and a word read at `p·g^k` is `xs[k]`; `ReadsIf.load` gives a
   load's word, `readsIf_mul_gen_pow` moves the pointer.
 * `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf`.
-* `MeaningShakeLevelsIf`: the meaning of the levels' hashes, on `NodeIf` and `RunIf`; `WalkedIf` is
-  a walk along named siblings.
+* `WalkedIf`: a walk along named siblings, on `NodeIf` and `RunIf`.
 -/
 
 @[expose] public section

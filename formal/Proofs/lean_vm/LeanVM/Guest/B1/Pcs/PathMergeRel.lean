@@ -1,13 +1,14 @@
 /-
   LeanVM.Guest.B1.Pcs.PathMergeRel
 
-  `pcs_path` on the relation, for a path that parts from the path before below the cap.
+  The run of a merged path's part: the node above the part's levels.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Pcs.PathMergeComplete2
-public import LeanVM.Guest.B1.Pcs.PathReachRel
+public import LeanVM.Guest.B1.Pcs.PathOwn
+public import LeanVM.Guest.B1.Pcs.PathReachComplete
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.ShakeComplete
@@ -15,18 +16,9 @@ import LeanVM.Guest.B1.Pcs.SameDigest
 import LeanVM.Guest.Value.Bits
 
 /-!
-# A merged path, on the relation
+# The run of a merged path's part
 
-* `ppMerge_rel_of`: `pcs_path` at a tie `3 + d` has its call on the relation, at the honest frame
-  (`ppMergeVal`), where the memory holds the call's loads and the `shake` calls are on the
-  relation; `pcs_same_digest`'s is (`pcs_same_digest_complete`);
-* `partRun_node`: the node above the part's levels lies in the part's run;
-* **`ppMerge_rel`**: so does it for the `j`-th walked path of a walk that passes the guest's
-  checks (`WalkOk`), on a memory that holds the record chain (`ChainHeld`), the runs of the path's
-  own call (`OwnRunsHeld`) and the split tables. The tie's check gives the path before and the
-  owner, earlier paths from which the position parts at the tie's level; the owner hashes that
-  level, so its record holds the run of the parting window and its sibling there, which is the
-  path's node (`Walked.TieOk`).
+* `partRun_node`: the node above the part's levels lies in the part's run.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

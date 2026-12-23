@@ -29,8 +29,6 @@ writes, every specialization's relation holds.
 * `RoundHeld bits rd chain cursor alphas j fs claim S r c S' fs'`: the honest memory of the round
   at `g^j`: the chain's four cells, the capacity of `S` at the sponge's pointer, the round's words
   at its cursor, its challenge at `alphas·g^j`, and a run of the state left at the next pointer.
-* `plainLoop_iter`, `grindLoop_iter`: on it, the loop's iteration holds of a valuation, the honest
-  one (`grindAt`, then the grind's `gcVals` and the round's tail).
 * `RoundsHeld`: the rounds' honest memory in order.
 
 A grind's window range checks pass on a memory defined below `2^κ`, `11 ≤ κ` (`LowDef`).

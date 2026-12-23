@@ -128,17 +128,6 @@ theorem PairAgrees.symm {o o' : Opening} (h : PairAgrees H height o o') :
   ⟨fun e ↦ (h.1 e.symm).symm, fun k hk e ↦
     ⟨(h.2 k hk e.symm).1.symm, (h.2 k hk e.symm).2.symm⟩⟩
 
-/-- Agreement passes through an opening at a position between the two. -/
-theorem PairAgrees.trans {a b c : Opening} (hab : a.leafIndex ≤ b.leafIndex)
-    (hbc : b.leafIndex ≤ c.leafIndex) (h1 : PairAgrees H height a b)
-    (h2 : PairAgrees H height b c) : PairAgrees H height a c := by
-  refine ⟨fun e ↦ (h1.1 (by omega)).trans (h2.1 (by omega)), fun k hk e ↦ ?_⟩
-  have hb1 := Nat.div_le_div_right (c := 2 ^ (k + 1)) hab
-  have hb2 := Nat.div_le_div_right (c := 2 ^ (k + 1)) hbc
-  obtain ⟨l1, r1⟩ := h1.2 k hk (by omega)
-  obtain ⟨l2, r2⟩ := h2.2 k hk (by omega)
-  exact ⟨l1.trans l2, r1.trans r2⟩
-
 /-- **Two openings tied where they part agree.** They part at level `t`: one node above it, two at
 it. There each one's sibling is the other's node, and above it they have the same siblings. -/
 theorem pairAgrees_of_tie {t : ℕ} {o o' : Opening}

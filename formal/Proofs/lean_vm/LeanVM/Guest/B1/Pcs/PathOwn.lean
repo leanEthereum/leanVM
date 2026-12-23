@@ -24,8 +24,6 @@ window through the run, to start the next window from, and the node above its la
 
 * `Walked.Ok.node_eq`, `Walked.Ok.window_node`: a walked path's nodes are climbs from its leaf's
   node, and within a window from the node below the window, at the window's order bits;
-* `OwnRunsHeld rd rec p`: the memory holds the runs of the windows the path `p` hashes, whole or
-  in part, behind the pointers of its record at `rec`;
 * `shakeWindow_rel`: a window's call from the run's words;
 * **`ownWalk`**: for a path's first `n` whole windows, their runs given: the node above `m ≤ n`
   windows is read through the run of window `m - 1`, and each window's call holds.

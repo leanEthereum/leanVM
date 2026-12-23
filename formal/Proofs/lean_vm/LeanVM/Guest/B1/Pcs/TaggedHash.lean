@@ -20,11 +20,11 @@ import Mathlib.Tactic.IntervalCases
 hold a message then zeros, at a shape of the message's length (`KeccakShapeOk`, `ShakeShapeOk`) and
 with the pads of that length:
 
-* **`pcs_keccak_counter`**, `pcs_keccak_counter_of`: `pcs_keccak` returns the first two cells of
+* **`pcs_keccak_counter`**: `pcs_keccak` returns the first two cells of
   the state of Keccak-256 of the message and the byte `0`, and the first of that of the message and
-  the byte `1`, and conversely on a record chain that holds the pairs' states;
-* **`pcs_shake_sponge`**, `pcs_shake_sponge_of`: `pcs_shake` returns the first three cells of
-  SHAKE256's state of the message, and conversely.
+  the byte `1`;
+* **`pcs_shake_sponge`**: `pcs_shake` returns the first three cells of
+  SHAKE256's state of the message.
 * `digestOfBytes_h40`: the five words of a tagged hash from those cells.
 -/
 

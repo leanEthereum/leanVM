@@ -29,8 +29,6 @@ is elaborated.
 * **`pcs_keccak_out`**, **`pcs_shake_out`**: at `pairs_g = g^p` and `sel = g^s`, the cells read at
   `msg`, `17 p` in the pairs and up to the tail's last, and the returned words, cells of
   `tailState` from the state after the pairs.
-* `pcs_keccak_of_out`, `pcs_shake_of_out`: the converse, on a record chain that holds the pairs'
-  states.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -201,35 +199,6 @@ private theorem absorb_of_chain {rd : Reader} {msg chain : E} {p s : ℕ} {cells
   rw [hl1] at hr2
   exact ⟨(pcs_absorb_iff rd _ _).mpr (absorbM_of_pairs hp hr hz
     (pairsAt_of_states hl1 hr1 ht hS)), hS p le_rfl, hr2, by rw [List.length_drop, hl]; omega⟩
-
-/-- **The honest `pcs_keccak`**: on cells with the top limbs the hash asks zero and a record chain
-holding the pairs' states, it returns the cells of the states it leaves. -/
-theorem pcs_keccak_of_out {rd : Reader} {msg pad0 pad1 chain : E} {p s : ℕ} {cells : List E}
-    (hp : p < ordG) (hs : s < pcsTails) (hc : HashCells rd msg p s cells)
-    (ht0 : HashTops cells p s pad0) (ht1 : HashTops cells p s pad1)
-    (hch : HashChainAt rd cells p s chain) :
-    coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, gen ^ p, gen ^ s, pad0, pad1]
-      [cellN (hashState cells p s pad0) false 0, cellN (hashState cells p s pad0) false 1,
-        cellN (hashState cells p s pad1) false 0] := by
-  obtain ⟨hab, hS, hr2, hl2⟩ := absorb_of_chain hp hc hch
-  refine (pcs_keccak_iff rd _ _ _ _ _ _).mpr ⟨rfl, _, _, hab, hch.2.1, s,
-    by simpa [ktailFns] using hs, rfl, ?_⟩
-  rw [← List.getD_eq_getElem _ 0]
-  exact (pcs_keccak_tail_iff hs hS _).mpr ⟨_, hl2, hr2, ht0, ht1, rfl⟩
-
-/-- **The honest `pcs_shake`**: on cells with the top limbs the hash asks zero and a record chain
-holding the pairs' states, it returns the cells of the state it leaves. -/
-theorem pcs_shake_of_out {rd : Reader} {msg pad chain : E} {p s : ℕ} {cells : List E}
-    (hp : p < ordG) (hs : s < pcsTails) (hc : HashCells rd msg p s cells)
-    (ht : HashTops cells p s pad) (hch : HashChainAt rd cells p s chain) :
-    coreProgram.Rel rd fn_idx% «pcs_shake» [msg, gen ^ p, gen ^ s, pad]
-      [cellN (hashState cells p s pad) false 0, cellN (hashState cells p s pad) false 1,
-        cellN (hashState cells p s pad) false 2] := by
-  obtain ⟨hab, hS, hr2, hl2⟩ := absorb_of_chain hp hc hch
-  refine (pcs_shake_iff rd _ _ _ _ _).mpr ⟨rfl, _, _, hab, hch.2.1, s,
-    by simpa [stailFns] using hs, rfl, ?_⟩
-  rw [← List.getD_eq_getElem _ 0]
-  exact (pcs_shake_tail_iff hs hS _).mpr ⟨_, hl2, hr2, ht, rfl⟩
 
 end
 end LeanVM.Guest.B1.Pcs

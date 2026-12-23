@@ -15,13 +15,8 @@ import LeanVM.Protocol.KeccakHash
 # The tagged hash of a claim and of a statement
 
 `h40With` hashes the tag padded to `32` bytes, the data and a counter byte `0`, then the same with
-the counter `1`, and keeps `40` bytes. Over Keccak-f[1600] (`h40`), where the counter byte is not
-the last of a block, the two hashes absorb the same whole blocks (`h40Shared`) and differ in the
-last block alone, which holds what is left of the data (`h40Rest`), the counter and the padding.
+the counter `1`, and keeps `40` bytes.
 
-* **`keccak256_counter`**, `h40_eq_shared`: each hash is one block absorbed into the shared state;
-* `keccak256_tag_words`: for data of whole words, as a statement's hashes are, each hash by lanes
-  (`counterPadLanes`);
 * `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s;
 * `oodPointWith_keccakF1600`, `claimSeedWith_keccakF1600`: an opening's out-of-domain point, one
   Keccak-256 hash a coordinate, and its seed, Keccak-f[1600] of the stock seed input from the
@@ -39,10 +34,6 @@ open LeanVM.Guest.Value.Keccak
 /-- A tag then zeros to `32` bytes. -/
 def tag32 (tag : Bytes) : Bytes := tag ++ List.replicate (32 - tag.length) 0
 
-theorem length_tag32 {tag : Bytes} (h : tag.length ≤ 32) : (tag32 tag).length = 32 := by
-  simp only [tag32, List.length_append, List.length_replicate]
-  omega
-
 /-- **The `40`-byte hash with a tag** over Keccak-f[1600]. -/
 def h40 (tag x : Bytes) : Bytes := h40With (M := Id) keccakF1600 tag x
 
@@ -50,49 +41,10 @@ theorem h40_eq (tag x : Bytes) :
     h40 tag x = KeccakHash.digestBytes (keccak256 (tag32 tag ++ x ++ [0])) ++
       (KeccakHash.digestBytes (keccak256 (tag32 tag ++ x ++ [1]))).take 8 := rfl
 
-/-! ## The two hashes share every block but the last -/
-
-/-- The whole blocks of the tag and the data. -/
-def h40Blocks (x : Bytes) : ℕ := (32 + x.length) / rate
-
-/-- The state both hashes reach: the whole blocks of the tag and the data, absorbed. -/
-def h40Shared (tag x : Bytes) : KeccakState :=
-  absorbChunks (h40Blocks x) zeroState (tag32 tag ++ x)
-
-/-- What is left of the tag and the data past their whole blocks: the start of the last block. -/
-def h40Rest (tag x : Bytes) : Bytes := (tag32 tag ++ x).drop (rate * h40Blocks x)
-
 /-- One block absorbed. -/
 theorem absorbChunks_one (state : KeccakState) (bytes : Bytes) :
     absorbChunks 1 state bytes = absorbBlock state bytes :=
   absorbBlock_take state bytes
-
-/-- **Keccak-256 of the tag, the data and a counter byte is one block absorbed into the shared
-state**, where the counter byte is not the last of a block: the block is what is left of the data,
-the counter and the padding. -/
-theorem keccak256_counter (tag x : Bytes) (c : UInt8) (htag : tag.length ≤ 32)
-    (hx : (33 + x.length) % rate ≠ 0) :
-    keccak256 (tag32 tag ++ x ++ [c]) =
-      digestOf (absorbBlock (h40Shared tag x) (padBlock (h40Rest tag x ++ [c]))) := by
-  have hlen : (tag32 tag ++ x).length = 32 + x.length := by
-    rw [List.length_append, length_tag32 htag]
-  have hq : rate * h40Blocks x ≤ (tag32 tag ++ x).length := by
-    rw [hlen]
-    exact Nat.mul_div_le _ _
-  have hrest : (h40Rest tag x ++ [c]).length < rate := by
-    rw [List.length_append, h40Rest, List.length_drop, hlen, h40Blocks, List.length_singleton]
-    simp only [rate] at hx ⊢
-    omega
-  have hpre : ((tag32 tag ++ x).take (rate * h40Blocks x)).length = rate * h40Blocks x := by
-    rw [List.length_take, min_eq_left hq]
-  have hsplit : tag32 tag ++ x ++ [c] =
-      (tag32 tag ++ x).take (rate * h40Blocks x) ++ (h40Rest tag x ++ [c]) := by
-    rw [h40Rest, ← List.append_assoc, List.take_append_drop]
-  rw [hsplit, keccak256_append _ _ _ hpre, Nat.div_eq_of_lt hrest, absorbChunks_take, padBytes,
-    Nat.div_eq_of_lt hrest]
-  simp only [Nat.mul_zero, List.take_zero, List.drop_zero, List.nil_append, Nat.zero_add]
-  rw [absorbChunks_one]
-  rfl
 
 /-- A Keccak-256 digest's bytes are its state's first four lanes'. -/
 theorem digestBytes_digestOf (state : KeccakState) :

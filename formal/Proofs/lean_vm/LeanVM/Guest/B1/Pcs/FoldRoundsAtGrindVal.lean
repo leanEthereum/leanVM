@@ -23,8 +23,7 @@ import Mathlib.Tactic.Ring
 /-!
 # A grinding iteration at its honest valuation
 
-`grindLoop_iter` (`FoldRoundsComplete.lean`) gives a valuation of which a grinding iteration holds.
-The placement names it: the iteration's tree is the node of `grindVal`, whose window hints are the
+A grinding iteration holds of a valuation, the honest one (`grindVal`). The placement names it: the iteration's tree is the node of `grindVal`, whose window hints are the
 honest ones, and the statements after the iteration's block are the loop's guarded call and its
 return.
 

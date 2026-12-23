@@ -30,7 +30,6 @@ sampled at (`skQueries`).
   `levelWidth i` words and a path of `levelDepth n i` siblings at a position below
   `2^(levelDepth n i)`;
 * `openQueryCount_le`: an opening has at most `492` queries;
-* `length_skelBytes_le`: the bytes of the proof written from such a run.
 -/
 
 @[expose] public section
@@ -342,10 +341,6 @@ def phaseBytes (phase : List Opening) : ℕ :=
 /-- The bytes of the phases' openings. -/
 def phasesBytes (os : List (List Opening)) : ℕ := (os.map phaseBytes).sum
 
-theorem phasesBytes_cons (phase : List Opening) (os : List (List Opening)) :
-    phasesBytes (phase :: os) = phaseBytes phase + phasesBytes os := by
-  simp [phasesBytes]
-
 /-- A phase of openings of one size is `8 * width + 40 * height` bytes an opening. -/
 theorem phaseBytes_eq {width height : ℕ} : ∀ {phase : List Opening},
     (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) →
@@ -358,13 +353,6 @@ theorem phaseBytes_eq {width height : ℕ} : ∀ {phase : List Opening},
     rw [List.map_cons, List.sum_cons, ih, ho.1, ho.2, List.length_cons, Nat.add_mul, Nat.one_mul,
       Nat.add_comm]
 
-/-- A phase of openings of one shape is at least `8 * row + 40 * height` bytes an opening. -/
-theorem le_phaseBytes {width row height : ℕ} {phase : List Opening}
-    (h : ∀ o ∈ phase, LeafShaped width row o.leaf ∧ o.path.length = height) :
-    phase.length * (8 * row + 40 * height) ≤ phaseBytes phase := by
-  rw [phaseBytes_eq fun o ho ↦ ⟨(h o ho).1.1, (h o ho).2⟩]
-  exact Nat.mul_le_mul_left _ (by omega)
-
 section Length
 
 variable (H : Bytes → Digest320) (F : KeccakState → KeccakState)
@@ -376,10 +364,6 @@ whole. -/
 def openPhasesBytes (n : ℕ) : ℕ :=
   ((List.range (levelCount n)).map fun i ↦
     levelQueries n i * (8 * levelWidth i + 40 * levelDepth n i)).sum
-
-/-- The most bytes a proof of an opening of `2^n` words has: `24` a scalar, and every query's leaf
-and path written whole. -/
-def openBytesBound (n : ℕ) : ℕ := 24 * openScalars n + openPhasesBytes n
 
 end LeanPcs
 

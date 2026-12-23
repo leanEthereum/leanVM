@@ -253,7 +253,7 @@ theorem capLeafAt_eq (rd : Reader) (cap : E) (cd k i : ℕ) :
     show 3 * 2 ^ cd + (3 * i + 2) = 3 * (2 ^ cd + i) + 2 by ring]
 
 /-- **A leaf the walk flags is flagged in the cap and has its node**, the cap's leaves at any level
-`pd`: what `pathsOut_of_queries` asks of the cap. -/
+`pd`: what `pathsOut_of_queries_idx` asks of the cap. -/
 theorem capLeaf_of_flag (rd : Reader) (cap flags : E) (pd cd i : ℕ)
     (h : capLeafFlag rd (flags * gen ^ 2 ^ cd) pd i) :
     flagLevel (capFlagAt rd flags) pd cd pd i ∧

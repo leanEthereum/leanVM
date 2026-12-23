@@ -25,7 +25,7 @@ verifier reading them from the back. What does not depend on the digest (`parent
 `readLeaves_pruned`) is that module's.
 
 * the bytes read back: a digest from the back (`takeDigestBack_digestBytes`), a root's two scalars
-  from the front (`takeRoot_toBytes_append`, `rootBytes`, `takeRoot_eq_some`);
+  from the front (`takeRoot_toBytes_append`, `takeRoot_eq_some`);
 * `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
 * `climbLevelsWithHash_pruned`: the levels' siblings are read back, the climb reaching the
   labelling's top nodes;
