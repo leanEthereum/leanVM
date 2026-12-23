@@ -331,6 +331,13 @@ def gPowBlocks [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
     (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off a (24 * k + 8)) 8), 8 * wordOf d (off a (24 * k)) 8)
   else []
 
+/-- `gPowBlocks` by its `Once` word. -/
+theorem gPowBlocks_eq [Kraken.Labels] (d : DataMem) : gPowBlocks d =
+    if wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 then
+      (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off (addrOf gPowTablesLabel) (24 * k + 8)) 8),
+        8 * wordOf d (off (addrOf gPowTablesLabel) (24 * k)) 8)
+    else [] := rfl
+
 /-- **`TABLES`' buffers built by a call are new**: when `TABLES` was not built at the call's entry `m`, none of its
 buffers at the return `m'` was live at the entry (`σ`): a claim that builds it allocates them. -/
 def GPowBuiltFresh [Kraken.Labels] (σ : RtState) (m m' : DataMem) : Prop :=

@@ -26,7 +26,7 @@ namespace ProverAsm.Layout.FillJob.Block
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel)
+open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel TablesBuilt)
 open ProverAsm.Contract.Layout.GPowInit (GPowInitPost)
 open ProverAsm.Witness.X64.Tramp (inRange_one)
 
@@ -142,7 +142,7 @@ theorem initCall_eff (hA : At2 k m0 8 (OutB S frameSize σ0 T lines0 m0) H A P g
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hSc : Sc + 8 ≤ S) (hS : S ≤ (rspOf m0).toNat)
     (hnw : NoWrap (rspOf m0) frameSize)
     (hT : ∀ p, T56 p → InLim (A.envAt k g st.data) clim p)
-    (hun : Unbuilt d1.dmem) (hpost : GPowInitPost rt Sc σ d1 d2) :
+    (hun : ¬ TablesBuilt d1.dmem) (hpost : GPowInitPost rt Sc σ d1 d2) :
     ∃ σ', CallEff (A.envAt k g st.data) (OutB S frameSize σ0 T lines0 m0) m0 B g' p clim
         (fun a ↦ σ.own a ∨ scratch d1 Sc a ∨ (d1.dmem.get? a).isNone) d1 d2 ∧
       BlockRtAt rt T tbs off σ0 lines0 m0.dmem σ' d2.dmem ∧ d2.df = false ∧

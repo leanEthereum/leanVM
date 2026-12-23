@@ -82,13 +82,13 @@ abbrev T56 (p : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 p
 theorem mem_gPowBlocks (hw : WordAt d (addrOf gPowTablesLabel + 48#64) 4 0) (b : BitVec 64 × Nat) :
     b ∈ gPowBlocks d ↔ ∃ k < 2, b = (BitVec.ofNat 64 (wordOf d (off (addrOf gPowTablesLabel) (24 * k + 8)) 8),
       8 * wordOf d (off (addrOf gPowTablesLabel) (24 * k)) 8) := by
-  unfold gPowBlocks TablesBuilt
+  rw [gPowBlocks_eq]
   simp only [hw.2, ↓reduceIte, List.mem_map, List.mem_range]
   exact ⟨fun ⟨k, hk, e⟩ ↦ ⟨k, hk, e.symm⟩, fun ⟨k, hk, e⟩ ↦ ⟨k, hk, e.symm⟩⟩
 
 /-- Unbuilt (the `Once` word `3`), `TABLES` has no buffers. -/
 theorem gPowBlocks_nil (hw : WordAt d (addrOf gPowTablesLabel + 48#64) 4 3) : gPowBlocks d = [] := by
-  unfold gPowBlocks TablesBuilt
+  rw [gPowBlocks_eq]
   simp only [hw.2]
   rfl
 

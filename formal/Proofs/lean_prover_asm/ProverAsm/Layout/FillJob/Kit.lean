@@ -158,7 +158,7 @@ theorem gPowBlocks_congr {d d' : DataMem}
     List.map_congr_left fun k hk ↦ by
       have hk2 : k < 2 := List.mem_range.mp hk
       rw [hw (24 * k + 8) 8 (by omega), hw (24 * k) 8 (by omega)]
-  unfold gPowBlocks TablesBuilt
+  rw [gPowBlocks_eq, gPowBlocks_eq]
   simp only [h48, hblk]
 
 /-- **The job's heap reads only the job's bytes**: `TABLES`' 56 bytes are among what the claims read. -/
