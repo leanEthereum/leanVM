@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Mle.FillTab.Exec
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Runtime.Publish
 public import ProverAsm.Runtime.Sites.FillEqTableSite
+public import ProverX64V3Clmul.Runtime.Live
 
 /-!
 # `fill_eq_table`'s contract (x86-64)
