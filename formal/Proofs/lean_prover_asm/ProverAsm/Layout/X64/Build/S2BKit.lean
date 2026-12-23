@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.S2Chain
 public import ProverAsm.Layout.X64.Build.WalkOk
+public import ProverAsm.Layout.X64.Build.S2BChk
 
 /-!
 # `split_stack` (S2), its placements: the steps' kit
@@ -322,10 +323,6 @@ theorem edgeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
 end
 
 /-! ## A leaf's words -/
-
-/-- The leaf `S` holds the word `v` at `off` of region `r`, its `8` bytes each. -/
-def wordsIn (S : SState) (r off : Nat) (v : Sym) : Bool :=
-  (List.range 8).all fun i => findWrite r (off + i) (S.mem ++ S.known) == some (v, i)
 
 theorem wordsIn_bytes [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r off : Nat} {v : Sym} (h : wordsIn S r off v = true) {b : BitVec 64} {n : Nat}
