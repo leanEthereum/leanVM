@@ -55,7 +55,7 @@ theorem ofNat_shr (n j : Nat) (hn : n < 2 ^ 64) :
     Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
 
 /-- The entry's lengths as the cuts' ghosts. -/
-theorem lens_of (hpre : PIPre S cur m0) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) :
+theorem lens_of (hpre : ProductsIntoPre S cur m0) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) :
     g 4 = BitVec.ofNat 64 cur.length ∧ g 2 = BitVec.ofNat 64 (cur.length / 4) ∧
       g 3 = reg m0 .rdx ∧ g 5 = reg m0 .rdi ∧ 24 * cur.length ≤ 2 ^ 64 := by
   obtain ⟨-, -, -, hl, ⟨hnw, -⟩, hc, -⟩ := pre_parts hpre
@@ -149,7 +149,7 @@ def FOut (k S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Pro
     (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) p18 (fun _ _ => True) g st)
 
 /-- **After the realignment.** -/
-theorem f_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem f_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st) :
     Eventually (step1 Host.exe) (FOut k S cur m0) st := by
   have hB := hA.p

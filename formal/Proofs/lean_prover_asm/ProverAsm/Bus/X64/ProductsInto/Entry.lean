@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProductsInto
 /-!
 # `gkr::products_into`: the entry
 
-The entry cut from `PIPre` (`entry_at`), and its walk through the prologue to the realignment
+The entry cut from `ProductsIntoPre` (`entry_at`), and its walk through the prologue to the realignment
 (`entry_step`): the local area, new at the edge, its base the realigned RSP.
 -/
 
@@ -60,7 +60,7 @@ theorem entry_regions {d : MachineData} :
 
 /-- Each region of the entry: not wrapping, data memory, not outer memory; the frame apart from
 the others. -/
-theorem entry_wf (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
+theorem entry_wf (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre hS
@@ -92,7 +92,7 @@ theorem entry_wf (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
     | 2, _, _, _ => simp at hro'
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
+theorem entry_at (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) :
     At2 k m0 48 (Out S m0) (Hout cur m0) entry (fun _ d => d.df = false ∧ Mem S cur m0 d) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hsf := stack_facts hpre
@@ -127,7 +127,7 @@ def rspF : Sym :=
 def σF : List (Nat × Sym) := [(20, rspF), (21, .bin .sub .W64 rspF (.lit 8))]
 
 /-- **From the entry to the realignment.** -/
-theorem entry_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) :
+theorem entry_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st)
       ⟨m0, Host.addrOf k⟩ := by

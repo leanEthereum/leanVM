@@ -73,6 +73,8 @@ defaultTargets = [
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
   "ProverAsmBusProductsInto",
+  "ProverAsmBusProducts",
+  "ProverAsmBusRms",
   "ProverAsmBusBalanceCallees",
   "ProverAsmBusBalance",
   "ProverAsmRuntimeX64",
@@ -313,6 +315,20 @@ globs = ["ProverAsm.Commit.X64.Complete.+"]
 name = "ProverAsmBusProductsInto"
 roots = []
 globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
+# `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
+# symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
+[[lean_lib]]
+name = "ProverAsmBusProducts"
+roots = []
+globs = ["ProverAsm.Bus.X64.Products.+"]
+
+# `round_message_scalar`'s window's machine code against its contract (`ProverAsm/Bus/X64/Rms*`), through
+# the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusRms"
+roots = []
+globs = ["ProverAsm.Bus.X64.Rms.+"]
 
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.
@@ -754,3 +770,18 @@ globs = ["ProverAsm.Bus.X64.Sort.+"]
 name = "ProverAsmContractSort"
 roots = []
 globs = ["ProverAsm.Contract.Sort.+"]
+
+# `vertical::fold`'s task closure (`folds2_0`) against `VFoldSpec` (`ProverAsm/Bus/X64/VFold*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusVFold"
+roots = []
+globs = ["ProverAsm.Bus.X64.VFold.+"]
+
+# The scalar closures of `QuaternaryLayerState` (`fold_scalar`'s window, `round_message_scalar`'s window,
+# `fold_and_message_scalar`'s task) against their contracts (`ProverAsm/Bus/X64/{FoldWindow,Rms,Fams}*`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusScalarClosures"
+roots = []
+globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
