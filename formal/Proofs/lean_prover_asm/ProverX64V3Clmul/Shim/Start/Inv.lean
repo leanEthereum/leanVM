@@ -193,12 +193,15 @@ def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
     ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p
 
 /-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
-each name's bytes in the input's areas (`from_utf8` gives slices of the names' bytes). -/
+each name's bytes in the input's areas and data memory at the entry (`from_utf8` gives slices of
+the names' bytes). -/
 def NamesVec (c : SC) (d : DataMem) (g : Nat → BitVec 64) (names : List String) : Prop :=
   (g 32).toNat = names.length ∧ (g 30).toNat = c.A.names.length ∧ names.length ≤ (g 30).toNat ∧
     16 * (g 30).toNat < 2 ^ 63 ∧ NamesAt d (g 31) names ∧
     ∀ j (h : j < names.length), ∀ i < names[j].toUTF8.size,
-      c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) + BitVec.ofNat 64 i)
+      c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) + BitVec.ofNat 64 i) ∧
+        (c.m0.dmem.get? (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) +
+          BitVec.ofNat 64 i)).isSome
 
 /-- The instructions' `Vec<Op>` (ghosts `33` to `35`) holds `prog`. -/
 def OpsVec (d : DataMem) (g : Nat → BitVec 64) (prog : List Op) : Prop :=

@@ -1,9 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Shim.Start.Cuts
-public import Elf.X64.Sym.WalkCmd
-public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.Shim.Start.Cuts
 
 /-!
 # `start`'s phases A to E: the inner cuts and their walks
@@ -103,14 +100,6 @@ def a39 : Cut2 :=
 /-- Phase A's cuts, and the failures' labels `.LBB19_2` (41) and `.LBB19_135` (201). -/
 def cutsA : List Nat := [41, 50, 63, 80, 91, 112, 132, 151, 180, 201]
 
-sym_walk wEntry := run code jt cutsA entry.i entry.S
-sym_walk wA10 := run code jt cutsA a10.i a10.S
-sym_walk wA13 := run code jt cutsA a13.i a13.S
-sym_walk wA17 := run code jt cutsA a17.i a17.S
-sym_walk wA20 := run code jt cutsA a20.i a20.S
-sym_walk wA25 := run code jt cutsA a25.i a25.S
-sym_walk wA30 := run code jt cutsA a30.i a30.S
-sym_walk wA34 := run code jt cutsA a34.i a34.S
 
 end
 
