@@ -373,7 +373,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
           exact ho.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hw⟩
         · rw [hrsi] at hw
           exact ho.2.2 ⟨_, List.mem_append_left _ hpsM, hw⟩)
-      (fun _ h => absurd h List.not_mem_nil) (fun _ _ _ _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil)
+      (fun _ h => absurd h List.not_mem_nil) (fun _ _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil)
       (fun b hb _ => hkl b hb)
       (fun b hb hnb q hq => by
         rw [hlive'] at hb
