@@ -1,0 +1,315 @@
+module
+
+public import ProverAsm.Layout.FillJob.Jump.Cuts
+public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Heavy
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Layout.FillJob.Jump.Cuts
+
+/-!
+# `JUMP`'s block closure: the walks between its cuts (`Layout.FillJob.Jump.Cuts`)
+
+One walk from each cut. Each ends at cuts, at the calls of `clmul`, `OnceLock::initialize` and `F64::inv`, or at
+the calls of `panic_bounds_check` and `panic_fmt` (an index out of bounds, an `Op` that is no `JUMP`).
+
+Then each edge between cuts, a walk's leaf at a cut (`edgeOk2`) or a call's return to one (`callOk2`: `clmul`'s
+product in RAX and RDX, `F64::inv`'s inverse in RAX, `OnceLock::initialize` writing `TABLES`' 56 bytes), checked
+here with the walks' states (`edge_A_B_j`, `j` the leaf's state), under the ghosts `mkσ` gives.
+-/
+
+namespace ProverAsm.Layout.FillJob.Jump
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Layout.FillJobJump (code)
+
+set_option Elab.async false
+
+@[expose] public section
+
+sym_walk wG0 := run code jt cuts cG0.i cG0.S
+sym_walk wZ0 := run code jt cuts cZ0.i cZ0.S
+sym_walk wT0 := run code jt cuts cT0.i cT0.S
+sym_walk wM0 := run code jt cuts cM0.i cM0.S
+sym_walk wI0 := run code jt cuts cI0.i cI0.S
+sym_walk wG1 := run code jt cuts cG1.i cG1.S
+sym_walk wZ1 := run code jt cuts cZ1.i cZ1.S
+sym_walk wT1 := run code jt cuts cT1.i cT1.S
+sym_walk wM1 := run code jt cuts cM1.i cM1.S
+sym_walk wI1 := run code jt cuts cI1.i cI1.S
+sym_walk wG2 := run code jt cuts cG2.i cG2.S
+sym_walk wZ2 := run code jt cuts cZ2.i cZ2.S
+sym_walk wT2 := run code jt cuts cT2.i cT2.S
+sym_walk wM2 := run code jt cuts cM2.i cM2.S
+sym_walk wI2 := run code jt cuts cI2.i cI2.S
+sym_walk wG3 := run code jt cuts cG3.i cG3.S
+sym_walk wZ3 := run code jt cuts cZ3.i cZ3.S
+sym_walk wT3 := run code jt cuts cT3.i cT3.S
+sym_walk wM3 := run code jt cuts cM3.i cM3.S
+sym_walk wI3 := run code jt cuts cI3.i cI3.S
+sym_walk wG4 := run code jt cuts cG4.i cG4.S
+sym_walk wZ4 := run code jt cuts cZ4.i cZ4.S
+sym_walk wT4 := run code jt cuts cT4.i cT4.S
+sym_walk wM4 := run code jt cuts cM4.i cM4.S
+sym_walk wI4 := run code jt cuts cI4.i cI4.S
+sym_walk wG5 := run code jt cuts cG5.i cG5.S
+sym_walk wZ5 := run code jt cuts cZ5.i cZ5.S
+sym_walk wT5 := run code jt cuts cT5.i cT5.S
+sym_walk wM5 := run code jt cuts cM5.i cM5.S
+sym_walk wI5 := run code jt cuts cI5.i cI5.S
+sym_walk wG6 := run code jt cuts cG6.i cG6.S
+sym_walk wZ6 := run code jt cuts cZ6.i cZ6.S
+sym_walk wT6 := run code jt cuts cT6.i cT6.S
+sym_walk wM6 := run code jt cuts cM6.i cM6.S
+sym_walk wI6 := run code jt cuts cI6.i cI6.S
+sym_walk wG7 := run code jt cuts cG7.i cG7.S
+sym_walk wZ7 := run code jt cuts cZ7.i cZ7.S
+sym_walk wT7 := run code jt cuts cT7.i cT7.S
+sym_walk wM7 := run code jt cuts cM7.i cM7.S
+sym_walk wI7 := run code jt cuts cI7.i cI7.S
+sym_walk wZ8 := run code jt cuts cZ8.i cZ8.S
+sym_walk wT8 := run code jt cuts cT8.i cT8.S
+sym_walk wM8 := run code jt cuts cM8.i cM8.S
+sym_walk wI8 := run code jt cuts cI8.i cI8.S
+sym_walk wC0 := run code jt cuts cC0.i cC0.S
+sym_walk wC1 := run code jt cuts cC1.i cC1.S
+sym_walk wC2 := run code jt cuts cC2.i cC2.S
+sym_walk wC3 := run code jt cuts cC3.i cC3.S
+sym_walk wC4 := run code jt cuts cC4.i cC4.S
+sym_walk wC5 := run code jt cuts cC5.i cC5.S
+sym_walk wR := run code jt cuts cR.i cR.S
+sym_walk w0 := run code jt cuts c0.i c0.S
+sym_walk wV := run code jt cuts cV.i cV.S
+sym_walk wB := run code jt cuts cB.i cB.S
+sym_walk wW := run code jt cuts cW.i cW.S
+
+/-! ## The edges -/
+
+theorem edge_cG0_cI1_0 :
+    callOk2 (mkσ [] cG0 cI1 wG0.S0) [] [] cG0 cI1 13 wG0.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG0_cZ1_2 : edgeOk2 (mkσ [] cG0 cZ1 wG0.S2) cG0 cZ1 14 wG0.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG0_cT1_5 : edgeOk2 (mkσ [] cG0 cT1 wG0.S5) cG0 cT1 14 wG0.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG0_cG1_6 : edgeOk2 (mkσ [] cG0 cG1 wG0.S6) cG0 cG1 14 wG0.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ0_cG1_0 : edgeOk2 (mkσ [] cZ0 cG1 wZ0.S0) cZ0 cG1 14 wZ0.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ0_cI1_1 :
+    callOk2 (mkσ [] cZ0 cI1 wZ0.S1) [] [] cZ0 cI1 13 wZ0.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ0_cZ1_3 : edgeOk2 (mkσ [] cZ0 cZ1 wZ0.S3) cZ0 cZ1 14 wZ0.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ0_cT1_6 : edgeOk2 (mkσ [] cZ0 cT1 wZ0.S6) cZ0 cT1 14 wZ0.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT0_cM0_0 :
+    callOk2 (mkσ [100, 102] cT0 cM0 wT0.S0) [(.rax, 100), (.rdx, 102)] [] cT0 cM0 13 wT0.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM0_cG1_0 : edgeOk2 (mkσ [] cM0 cG1 wM0.S0) cM0 cG1 13 wM0.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM0_cI1_1 :
+    callOk2 (mkσ [] cM0 cI1 wM0.S1) [] [] cM0 cI1 13 wM0.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM0_cZ1_3 : edgeOk2 (mkσ [] cM0 cZ1 wM0.S3) cM0 cZ1 13 wM0.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM0_cT1_6 : edgeOk2 (mkσ [] cM0 cT1 wM0.S6) cM0 cT1 13 wM0.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI0_cZ0_1 : edgeOk2 (mkσ [] cI0 cZ0 wI0.S1) cI0 cZ0 13 wI0.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI0_cT0_4 : edgeOk2 (mkσ [] cI0 cT0 wI0.S4) cI0 cT0 13 wI0.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG1_cI2_0 :
+    callOk2 (mkσ [] cG1 cI2 wG1.S0) [] [] cG1 cI2 13 wG1.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG1_cZ2_2 : edgeOk2 (mkσ [] cG1 cZ2 wG1.S2) cG1 cZ2 14 wG1.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG1_cT2_5 : edgeOk2 (mkσ [] cG1 cT2 wG1.S5) cG1 cT2 14 wG1.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG1_cG2_6 : edgeOk2 (mkσ [] cG1 cG2 wG1.S6) cG1 cG2 14 wG1.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ1_cG2_0 : edgeOk2 (mkσ [] cZ1 cG2 wZ1.S0) cZ1 cG2 14 wZ1.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ1_cI2_1 :
+    callOk2 (mkσ [] cZ1 cI2 wZ1.S1) [] [] cZ1 cI2 13 wZ1.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ1_cZ2_3 : edgeOk2 (mkσ [] cZ1 cZ2 wZ1.S3) cZ1 cZ2 14 wZ1.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ1_cT2_6 : edgeOk2 (mkσ [] cZ1 cT2 wZ1.S6) cZ1 cT2 14 wZ1.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT1_cM1_0 :
+    callOk2 (mkσ [100, 102] cT1 cM1 wT1.S0) [(.rax, 100), (.rdx, 102)] [] cT1 cM1 13 wT1.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM1_cG2_0 : edgeOk2 (mkσ [] cM1 cG2 wM1.S0) cM1 cG2 13 wM1.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM1_cI2_1 :
+    callOk2 (mkσ [] cM1 cI2 wM1.S1) [] [] cM1 cI2 13 wM1.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM1_cZ2_3 : edgeOk2 (mkσ [] cM1 cZ2 wM1.S3) cM1 cZ2 13 wM1.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM1_cT2_6 : edgeOk2 (mkσ [] cM1 cT2 wM1.S6) cM1 cT2 13 wM1.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI1_cZ1_1 : edgeOk2 (mkσ [] cI1 cZ1 wI1.S1) cI1 cZ1 13 wI1.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI1_cT1_4 : edgeOk2 (mkσ [] cI1 cT1 wI1.S4) cI1 cT1 13 wI1.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG2_cI3_0 :
+    callOk2 (mkσ [] cG2 cI3 wG2.S0) [] [] cG2 cI3 13 wG2.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG2_cZ3_2 : edgeOk2 (mkσ [] cG2 cZ3 wG2.S2) cG2 cZ3 14 wG2.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG2_cT3_5 : edgeOk2 (mkσ [] cG2 cT3 wG2.S5) cG2 cT3 14 wG2.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG2_cG3_6 : edgeOk2 (mkσ [] cG2 cG3 wG2.S6) cG2 cG3 14 wG2.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ2_cG3_0 : edgeOk2 (mkσ [] cZ2 cG3 wZ2.S0) cZ2 cG3 14 wZ2.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ2_cI3_1 :
+    callOk2 (mkσ [] cZ2 cI3 wZ2.S1) [] [] cZ2 cI3 13 wZ2.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ2_cZ3_3 : edgeOk2 (mkσ [] cZ2 cZ3 wZ2.S3) cZ2 cZ3 14 wZ2.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ2_cT3_6 : edgeOk2 (mkσ [] cZ2 cT3 wZ2.S6) cZ2 cT3 14 wZ2.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT2_cM2_0 :
+    callOk2 (mkσ [100, 102] cT2 cM2 wT2.S0) [(.rax, 100), (.rdx, 102)] [] cT2 cM2 13 wT2.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM2_cG3_0 : edgeOk2 (mkσ [] cM2 cG3 wM2.S0) cM2 cG3 13 wM2.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM2_cI3_1 :
+    callOk2 (mkσ [] cM2 cI3 wM2.S1) [] [] cM2 cI3 13 wM2.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM2_cZ3_3 : edgeOk2 (mkσ [] cM2 cZ3 wM2.S3) cM2 cZ3 13 wM2.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM2_cT3_6 : edgeOk2 (mkσ [] cM2 cT3 wM2.S6) cM2 cT3 13 wM2.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI2_cZ2_1 : edgeOk2 (mkσ [] cI2 cZ2 wI2.S1) cI2 cZ2 13 wI2.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI2_cT2_4 : edgeOk2 (mkσ [] cI2 cT2 wI2.S4) cI2 cT2 13 wI2.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG3_cI4_0 :
+    callOk2 (mkσ [] cG3 cI4 wG3.S0) [] [] cG3 cI4 13 wG3.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG3_cZ4_2 : edgeOk2 (mkσ [] cG3 cZ4 wG3.S2) cG3 cZ4 14 wG3.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG3_cT4_5 : edgeOk2 (mkσ [] cG3 cT4 wG3.S5) cG3 cT4 14 wG3.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG3_cG4_6 : edgeOk2 (mkσ [] cG3 cG4 wG3.S6) cG3 cG4 14 wG3.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ3_cG4_0 : edgeOk2 (mkσ [] cZ3 cG4 wZ3.S0) cZ3 cG4 14 wZ3.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ3_cI4_1 :
+    callOk2 (mkσ [] cZ3 cI4 wZ3.S1) [] [] cZ3 cI4 13 wZ3.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ3_cZ4_3 : edgeOk2 (mkσ [] cZ3 cZ4 wZ3.S3) cZ3 cZ4 14 wZ3.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ3_cT4_6 : edgeOk2 (mkσ [] cZ3 cT4 wZ3.S6) cZ3 cT4 14 wZ3.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT3_cM3_0 :
+    callOk2 (mkσ [100, 102] cT3 cM3 wT3.S0) [(.rax, 100), (.rdx, 102)] [] cT3 cM3 13 wT3.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM3_cG4_0 : edgeOk2 (mkσ [] cM3 cG4 wM3.S0) cM3 cG4 13 wM3.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM3_cI4_1 :
+    callOk2 (mkσ [] cM3 cI4 wM3.S1) [] [] cM3 cI4 13 wM3.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM3_cZ4_3 : edgeOk2 (mkσ [] cM3 cZ4 wM3.S3) cM3 cZ4 13 wM3.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM3_cT4_6 : edgeOk2 (mkσ [] cM3 cT4 wM3.S6) cM3 cT4 13 wM3.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI3_cZ3_1 : edgeOk2 (mkσ [] cI3 cZ3 wI3.S1) cI3 cZ3 13 wI3.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI3_cT3_4 : edgeOk2 (mkσ [] cI3 cT3 wI3.S4) cI3 cT3 13 wI3.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG4_cC3_0 : edgeOk2 (mkσ [] cG4 cC3 wG4.S0) cG4 cC3 14 wG4.S0 dirtyAll = true := by heavy_decide
+theorem edge_cG4_cC2_1 : edgeOk2 (mkσ [] cG4 cC2 wG4.S1) cG4 cC2 14 wG4.S1 dirtyAll = true := by heavy_decide
+theorem edge_cZ4_cC3_0 : edgeOk2 (mkσ [] cZ4 cC3 wZ4.S0) cZ4 cC3 14 wZ4.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ4_cC2_1 : edgeOk2 (mkσ [] cZ4 cC2 wZ4.S1) cZ4 cC2 14 wZ4.S1 dirtyAll = true := by heavy_decide
+theorem edge_cT4_cM4_0 :
+    callOk2 (mkσ [100, 102] cT4 cM4 wT4.S0) [(.rax, 100), (.rdx, 102)] [] cT4 cM4 13 wT4.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM4_cC3_0 : edgeOk2 (mkσ [] cM4 cC3 wM4.S0) cM4 cC3 13 wM4.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM4_cC2_1 : edgeOk2 (mkσ [] cM4 cC2 wM4.S1) cM4 cC2 13 wM4.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI4_cZ4_1 : edgeOk2 (mkσ [] cI4 cZ4 wI4.S1) cI4 cZ4 13 wI4.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI4_cT4_4 : edgeOk2 (mkσ [] cI4 cT4 wI4.S4) cI4 cT4 13 wI4.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG5_cI6_0 :
+    callOk2 (mkσ [] cG5 cI6 wG5.S0) [] [] cG5 cI6 13 wG5.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG5_cZ6_2 : edgeOk2 (mkσ [] cG5 cZ6 wG5.S2) cG5 cZ6 14 wG5.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG5_cT6_5 : edgeOk2 (mkσ [] cG5 cT6 wG5.S5) cG5 cT6 14 wG5.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG5_cG6_6 : edgeOk2 (mkσ [] cG5 cG6 wG5.S6) cG5 cG6 14 wG5.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ5_cG6_0 : edgeOk2 (mkσ [] cZ5 cG6 wZ5.S0) cZ5 cG6 14 wZ5.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ5_cI6_1 :
+    callOk2 (mkσ [] cZ5 cI6 wZ5.S1) [] [] cZ5 cI6 13 wZ5.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ5_cZ6_3 : edgeOk2 (mkσ [] cZ5 cZ6 wZ5.S3) cZ5 cZ6 14 wZ5.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ5_cT6_6 : edgeOk2 (mkσ [] cZ5 cT6 wZ5.S6) cZ5 cT6 14 wZ5.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT5_cM5_0 :
+    callOk2 (mkσ [100, 102] cT5 cM5 wT5.S0) [(.rax, 100), (.rdx, 102)] [] cT5 cM5 13 wT5.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM5_cG6_0 : edgeOk2 (mkσ [] cM5 cG6 wM5.S0) cM5 cG6 13 wM5.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM5_cI6_1 :
+    callOk2 (mkσ [] cM5 cI6 wM5.S1) [] [] cM5 cI6 13 wM5.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM5_cZ6_3 : edgeOk2 (mkσ [] cM5 cZ6 wM5.S3) cM5 cZ6 13 wM5.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM5_cT6_6 : edgeOk2 (mkσ [] cM5 cT6 wM5.S6) cM5 cT6 13 wM5.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI5_cZ5_1 : edgeOk2 (mkσ [] cI5 cZ5 wI5.S1) cI5 cZ5 13 wI5.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI5_cT5_4 : edgeOk2 (mkσ [] cI5 cT5 wI5.S4) cI5 cT5 13 wI5.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG6_cI7_0 :
+    callOk2 (mkσ [] cG6 cI7 wG6.S0) [] [] cG6 cI7 13 wG6.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG6_cZ7_2 : edgeOk2 (mkσ [] cG6 cZ7 wG6.S2) cG6 cZ7 14 wG6.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG6_cT7_5 : edgeOk2 (mkσ [] cG6 cT7 wG6.S5) cG6 cT7 14 wG6.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG6_cG7_6 : edgeOk2 (mkσ [] cG6 cG7 wG6.S6) cG6 cG7 14 wG6.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ6_cG7_0 : edgeOk2 (mkσ [] cZ6 cG7 wZ6.S0) cZ6 cG7 14 wZ6.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ6_cI7_1 :
+    callOk2 (mkσ [] cZ6 cI7 wZ6.S1) [] [] cZ6 cI7 13 wZ6.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ6_cZ7_3 : edgeOk2 (mkσ [] cZ6 cZ7 wZ6.S3) cZ6 cZ7 14 wZ6.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ6_cT7_6 : edgeOk2 (mkσ [] cZ6 cT7 wZ6.S6) cZ6 cT7 14 wZ6.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT6_cM6_0 :
+    callOk2 (mkσ [100, 102] cT6 cM6 wT6.S0) [(.rax, 100), (.rdx, 102)] [] cT6 cM6 13 wT6.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM6_cG7_0 : edgeOk2 (mkσ [] cM6 cG7 wM6.S0) cM6 cG7 13 wM6.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM6_cI7_1 :
+    callOk2 (mkσ [] cM6 cI7 wM6.S1) [] [] cM6 cI7 13 wM6.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM6_cZ7_3 : edgeOk2 (mkσ [] cM6 cZ7 wM6.S3) cM6 cZ7 13 wM6.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM6_cT7_6 : edgeOk2 (mkσ [] cM6 cT7 wM6.S6) cM6 cT7 13 wM6.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI6_cZ6_1 : edgeOk2 (mkσ [] cI6 cZ6 wI6.S1) cI6 cZ6 13 wI6.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI6_cT6_4 : edgeOk2 (mkσ [] cI6 cT6 wI6.S4) cI6 cT6 13 wI6.S4 dirtyAll = true := by heavy_decide
+theorem edge_cG7_cI8_0 :
+    callOk2 (mkσ [] cG7 cI8 wG7.S0) [] [] cG7 cI8 13 wG7.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cG7_cZ8_2 : edgeOk2 (mkσ [] cG7 cZ8 wG7.S2) cG7 cZ8 14 wG7.S2 dirtyAll = true := by heavy_decide
+theorem edge_cG7_cT8_5 : edgeOk2 (mkσ [] cG7 cT8 wG7.S5) cG7 cT8 14 wG7.S5 dirtyAll = true := by heavy_decide
+theorem edge_cG7_cZ8_6 : edgeOk2 (mkσ [] cG7 cZ8 wG7.S6) cG7 cZ8 14 wG7.S6 dirtyAll = true := by heavy_decide
+theorem edge_cZ7_cZ8_0 : edgeOk2 (mkσ [] cZ7 cZ8 wZ7.S0) cZ7 cZ8 14 wZ7.S0 dirtyAll = true := by heavy_decide
+theorem edge_cZ7_cI8_1 :
+    callOk2 (mkσ [] cZ7 cI8 wZ7.S1) [] [] cZ7 cI8 13 wZ7.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cZ7_cZ8_3 : edgeOk2 (mkσ [] cZ7 cZ8 wZ7.S3) cZ7 cZ8 14 wZ7.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ7_cT8_6 : edgeOk2 (mkσ [] cZ7 cT8 wZ7.S6) cZ7 cT8 14 wZ7.S6 dirtyAll = true := by heavy_decide
+theorem edge_cT7_cM7_0 :
+    callOk2 (mkσ [100, 102] cT7 cM7 wT7.S0) [(.rax, 100), (.rdx, 102)] [] cT7 cM7 13 wT7.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM7_cZ8_0 : edgeOk2 (mkσ [] cM7 cZ8 wM7.S0) cM7 cZ8 13 wM7.S0 dirtyAll = true := by heavy_decide
+theorem edge_cM7_cI8_1 :
+    callOk2 (mkσ [] cM7 cI8 wM7.S1) [] [] cM7 cI8 13 wM7.S1 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cM7_cZ8_3 : edgeOk2 (mkσ [] cM7 cZ8 wM7.S3) cM7 cZ8 13 wM7.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM7_cT8_6 : edgeOk2 (mkσ [] cM7 cT8 wM7.S6) cM7 cT8 13 wM7.S6 dirtyAll = true := by heavy_decide
+theorem edge_cI7_cZ7_1 : edgeOk2 (mkσ [] cI7 cZ7 wI7.S1) cI7 cZ7 13 wI7.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI7_cT7_4 : edgeOk2 (mkσ [] cI7 cT7 wI7.S4) cI7 cT7 13 wI7.S4 dirtyAll = true := by heavy_decide
+theorem edge_cZ8_cV_0 :
+    callOk2 (mkσ [100] cZ8 cV wZ8.S0) [(.rax, 100)] [] cZ8 cV 10 wZ8.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cZ8_cR_1 : edgeOk2 (mkσ [] cZ8 cR wZ8.S1) cZ8 cR 13 wZ8.S1 dirtyAll = true := by heavy_decide
+theorem edge_cZ8_cV_2 :
+    callOk2 (mkσ [100] cZ8 cV wZ8.S2) [(.rax, 100)] [] cZ8 cV 10 wZ8.S2 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cZ8_cR_3 : edgeOk2 (mkσ [] cZ8 cR wZ8.S3) cZ8 cR 13 wZ8.S3 dirtyAll = true := by heavy_decide
+theorem edge_cT8_cM8_0 :
+    callOk2 (mkσ [100, 102] cT8 cM8 wT8.S0) [(.rax, 100), (.rdx, 102)] [] cT8 cM8 13 wT8.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM8_cV_0 :
+    callOk2 (mkσ [100] cM8 cV wM8.S0) [(.rax, 100)] [] cM8 cV 10 wM8.S0 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM8_cR_1 : edgeOk2 (mkσ [] cM8 cR wM8.S1) cM8 cR 13 wM8.S1 dirtyAll = true := by heavy_decide
+theorem edge_cM8_cV_2 :
+    callOk2 (mkσ [100] cM8 cV wM8.S2) [(.rax, 100)] [] cM8 cV 10 wM8.S2 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_cM8_cR_3 : edgeOk2 (mkσ [] cM8 cR wM8.S3) cM8 cR 13 wM8.S3 dirtyAll = true := by heavy_decide
+theorem edge_cI8_cZ8_1 : edgeOk2 (mkσ [] cI8 cZ8 wI8.S1) cI8 cZ8 13 wI8.S1 dirtyAll = true := by heavy_decide
+theorem edge_cI8_cT8_4 : edgeOk2 (mkσ [] cI8 cT8 wI8.S4) cI8 cT8 13 wI8.S4 dirtyAll = true := by heavy_decide
+theorem edge_cC0_cC1_0 : edgeOk2 (mkσ [] cC0 cC1 wC0.S0) cC0 cC1 14 wC0.S0 dirtyAll = true := by heavy_decide
+theorem edge_cC1_cI0_0 :
+    callOk2 (mkσ [] cC1 cI0 wC1.S0) [] [] cC1 cI0 13 wC1.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cC1_cZ0_2 : edgeOk2 (mkσ [] cC1 cZ0 wC1.S2) cC1 cZ0 14 wC1.S2 dirtyAll = true := by heavy_decide
+theorem edge_cC1_cT0_5 : edgeOk2 (mkσ [] cC1 cT0 wC1.S5) cC1 cT0 14 wC1.S5 dirtyAll = true := by heavy_decide
+theorem edge_cC1_cG0_6 : edgeOk2 (mkσ [] cC1 cG0 wC1.S6) cC1 cG0 14 wC1.S6 dirtyAll = true := by heavy_decide
+theorem edge_cC2_cC3_0 : edgeOk2 (mkσ [] cC2 cC3 wC2.S0) cC2 cC3 14 wC2.S0 dirtyAll = true := by heavy_decide
+theorem edge_cC3_cC5_0 : edgeOk2 (mkσ [] cC3 cC5 wC3.S0) cC3 cC5 14 wC3.S0 dirtyAll = true := by heavy_decide
+theorem edge_cC3_cC4_1 : edgeOk2 (mkσ [] cC3 cC4 wC3.S1) cC3 cC4 14 wC3.S1 dirtyAll = true := by heavy_decide
+theorem edge_cC4_cC5_0 : edgeOk2 (mkσ [] cC4 cC5 wC4.S0) cC4 cC5 14 wC4.S0 dirtyAll = true := by heavy_decide
+theorem edge_cC5_cI5_0 :
+    callOk2 (mkσ [] cC5 cI5 wC5.S0) [] [] cC5 cI5 13 wC5.S0 dirtyAll [(5, 0, 56)] [] = true := by
+  heavy_decide
+theorem edge_cC5_cZ5_2 : edgeOk2 (mkσ [] cC5 cZ5 wC5.S2) cC5 cZ5 14 wC5.S2 dirtyAll = true := by heavy_decide
+theorem edge_cC5_cT5_5 : edgeOk2 (mkσ [] cC5 cT5 wC5.S5) cC5 cT5 14 wC5.S5 dirtyAll = true := by heavy_decide
+theorem edge_cC5_cG5_6 : edgeOk2 (mkσ [] cC5 cG5 wC5.S6) cC5 cG5 14 wC5.S6 dirtyAll = true := by heavy_decide
+theorem edge_cR_cC1_4 : edgeOk2 (mkσ [] cR cC1 wR.S4) cR cC1 13 wR.S4 dirtyAll = true := by heavy_decide
+theorem edge_cR_cC0_5 : edgeOk2 (mkσ [] cR cC0 wR.S5) cR cC0 13 wR.S5 dirtyAll = true := by heavy_decide
+theorem edge_c0_cE_0 : edgeOk2 (mkσ [] c0 cE w0.S0) c0 cE 10 w0.S0 dirtyAll = true := by heavy_decide
+theorem edge_c0_cW_1 :
+    callOk2 (mkσ [] c0 cW w0.S1) [] [] c0 cW 10 w0.S1 dirtyAll [] [] = true := by
+  heavy_decide
+theorem edge_c0_cR_2 : edgeOk2 (mkσ [] c0 cR w0.S2) c0 cR 10 w0.S2 dirtyAll = true := by heavy_decide
+theorem edge_cV_cB_0 : edgeOk2 (mkσ [] cV cB wV.S0) cV cB 10 wV.S0 dirtyAll = true := by heavy_decide
+theorem edge_cB_cE_0 : edgeOk2 (mkσ [] cB cE wB.S0) cB cE 10 wB.S0 dirtyAll = true := by heavy_decide
+theorem edge_cB_cB_0 : edgeOk2 (mkσ [] cB cB wB.S0) cB cB 10 wB.S0 dirtyAll = true := by heavy_decide
+theorem edge_cB_cB_1 : edgeOk2 (mkσ [] cB cB wB.S1) cB cB 10 wB.S1 dirtyAll = true := by heavy_decide
+theorem edge_cB_cE_1 : edgeOk2 (mkσ [] cB cE wB.S1) cB cE 10 wB.S1 dirtyAll = true := by heavy_decide
+theorem edge_cW_cE_0 : edgeOk2 (mkσ [] cW cE wW.S0) cW cE 10 wW.S0 dirtyAll = true := by heavy_decide
+
+end
+
+end ProverAsm.Layout.FillJob.Jump

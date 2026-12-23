@@ -64,19 +64,28 @@ def CellAt (d : DataMem) (a : BitVec 64) (c : ProverAsm.Model.Witness.Columns.Ce
   BytesAt d a c.word.toBytes ∧ U32At d (off a 24) c.count
 
 /-- `cpu::Memory` at `a`, 32 bytes: its pages, a `Vec<Box<[Cell; 2^16]>>`, at `0`, its buffer at `buf` holding the
-pages' addresses `pages`, and its length at `24`. -/
+pages' addresses `pages`, none of them null (a `Box`'s), and its length at `24`. None of its bytes wraps around: the
+struct's 32, the buffer's 8-byte words (`movq (%r8,%rdi,8), %rdi`, assembly line 171131) and each page's `2^16` cells of 32 bytes (`movzwl
+%si, %esi; shll $5, %esi`, lines 171138 and 171139, `DerefTable`'s fill). -/
 def CellsAt (d : DataMem) (a : BitVec 64) (mem : ProverAsm.Model.Witness.Columns.Memory) (pages : Nat → BitVec 64)
     (buf : BitVec 64) : Prop :=
-  UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧
+  NoWrap a 32 ∧ UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧ NoWrap buf (8 * mem.pages.size) ∧
     ∀ p (h : p < mem.pages.size), mem.pages[p].size = 2 ^ 16 ∧ UsizeAt d (off buf (8 * p)) (pages p).toNat ∧
+      (pages p).toNat ≠ 0 ∧
+      NoWrap (pages p) (32 * 2 ^ 16) ∧
       ∀ i < 2 ^ 16, CellAt d (off (pages p) (32 * i)) (mem.pages[p].getD i ProverAsm.Model.Witness.Columns.Cell.unwritten)
 
 /-- `cpu::trace::Rows<T>` at `a`, 32 bytes: its chunks, a `Vec<Vec<T>>`, at `0`, and its length at `24`; row `i`
-is entry `i mod 2^14` of chunk `i / 2^14`, `size` bytes an entry, as `rowAt` says. -/
+is entry `i mod 2^14` of chunk `i / 2^14`, `size` bytes an entry, as `rowAt` says. None of the bytes a row's read
+goes through wraps around: the struct's 32 (`Trace`'s rows `32` apart), the chunk's 24-byte `Vec` header
+(`leaq (%rbx,%rbx,2), %rdx` then `movq 16(%rcx,%rdx,8), %rsi`, assembly lines 165056 and 165058, `KeccakTable`'s fill)
+and the row's `size` bytes (`imulq $176, %rax, %r15`, line 165065, a `Krow`'s). -/
 def RowsAt {α : Type} (size : Nat) (rowAt : DataMem → BitVec 64 → α → Prop) (d : DataMem) (a : BitVec 64)
     (rows : Array α) : Prop :=
-  UsizeAt d (off a 24) rows.size ∧ ∃ cp nc, VecAt d a cp nc ∧ ∀ i (h : i < rows.size), i / 2 ^ 14 < nc ∧
-    ∃ p len, VecAt d (off cp (24 * (i / 2 ^ 14))) p len ∧ i % 2 ^ 14 < len ∧ rowAt d (off p (size * (i % 2 ^ 14))) rows[i]
+  NoWrap a 32 ∧ UsizeAt d (off a 24) rows.size ∧ ∃ cp nc, VecAt d a cp nc ∧ ∀ i (h : i < rows.size), i / 2 ^ 14 < nc ∧
+    NoWrap (off cp (24 * (i / 2 ^ 14))) 24 ∧
+    ∃ p len, VecAt d (off cp (24 * (i / 2 ^ 14))) p len ∧ i % 2 ^ 14 < len ∧
+      NoWrap (off p (size * (i % 2 ^ 14))) size ∧ rowAt d (off p (size * (i % 2 ^ 14))) rows[i]
 
 /-- `Xrow`, 24 bytes: `pc`, `fp`, `ra`, `rb`, `rc`, `bytecode_read`, `u32`s in that order. -/
 def XrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Xrow) : Prop :=
@@ -152,17 +161,21 @@ def derefModeByte : DerefMode → UInt8
 /-- `isa::Op` at `a`, 48 bytes: the variant's byte at `0` (`Xor`, `Mul`, `Set`, `Deref`, `Jump`, `Keccak` in that
 order); a ternary's offsets at `4`, `8`, `12`; `Set`'s offset at `4` and word at `8`; `Deref`'s mode at `1`;
 `Keccak`'s flags at `1`, its four message offsets at `8`, `tail`, `b8`, `cap`, `out` at `24` to `36`, its two value
-offsets at `40` (`-Zprint-type-sizes` of the pinned build). -/
-def OpAt (d : DataMem) (a : BitVec 64) : ProverAsm.Model.Witness.Tables.Op → Prop
-  | .xor x y z => BytesAt d a [0] ∧ U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z
-  | .mul x y z => BytesAt d a [1] ∧ U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z
-  | .set o k => BytesAt d a [2] ∧ U32At d (off a 4) o ∧ BytesAt d (off a 8) k.toBytes
-  | .deref o1 o2 o3 mode => BytesAt d a [3, derefModeByte mode] ∧ U32At d (off a 4) o1 ∧ U32At d (off a 8) o2 ∧
-      U32At d (off a 12) o3
-  | .jump oc od of => BytesAt d a [4] ∧ U32At d (off a 4) oc ∧ U32At d (off a 8) od ∧ U32At d (off a 12) of
-  | .keccak mm tail b8 cap out x flags => BytesAt d a [5] ∧ KeccakFlagsAt d (off a 1) flags ∧
-      (∀ j : Fin 4, U32At d (off a (8 + 4 * j.val)) (mm j)) ∧ U32At d (off a 24) tail ∧ U32At d (off a 28) b8 ∧
-      U32At d (off a 32) cap ∧ U32At d (off a 36) out ∧ ∀ j : Fin 2, U32At d (off a (40 + 4 * j.val)) (x j)
+offsets at `40` (`-Zprint-type-sizes` of the pinned build). All 48 bytes are mapped and do not wrap around, whatever
+the variant: the `JUMP` fill's `unreachable!` on another variant (`.LBB426_123`, assembly lines 168712 to 168730)
+copies the whole `Op` (`vmovdqu (%rax), %ymm0; vmovups 16(%rax), %ymm1`) to `Debug`-format it for `panic_fmt`. -/
+def OpAt (d : DataMem) (a : BitVec 64) (op : ProverAsm.Model.Witness.Tables.Op) : Prop :=
+  Mapped d a 48 ∧ NoWrap a 48 ∧
+    match op with
+    | .xor x y z => BytesAt d a [0] ∧ U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z
+    | .mul x y z => BytesAt d a [1] ∧ U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z
+    | .set o k => BytesAt d a [2] ∧ U32At d (off a 4) o ∧ BytesAt d (off a 8) k.toBytes
+    | .deref o1 o2 o3 mode => BytesAt d a [3, derefModeByte mode] ∧ U32At d (off a 4) o1 ∧ U32At d (off a 8) o2 ∧
+        U32At d (off a 12) o3
+    | .jump oc od of => BytesAt d a [4] ∧ U32At d (off a 4) oc ∧ U32At d (off a 8) od ∧ U32At d (off a 12) of
+    | .keccak mm tail b8 cap out x flags => BytesAt d a [5] ∧ KeccakFlagsAt d (off a 1) flags ∧
+        (∀ j : Fin 4, U32At d (off a (8 + 4 * j.val)) (mm j)) ∧ U32At d (off a 24) tail ∧ U32At d (off a 28) b8 ∧
+        U32At d (off a 32) cap ∧ U32At d (off a 36) out ∧ ∀ j : Fin 2, U32At d (off a (40 + 4 * j.val)) (x j)
 
 /-- `isa::Program` at `a`: its instructions, `compiled.prog` (a `Vec<Op>`), at `0`. -/
 def ProgAt (d : DataMem) (a : BitVec 64) (prog : Array ProverAsm.Model.Witness.Tables.Op) : Prop :=

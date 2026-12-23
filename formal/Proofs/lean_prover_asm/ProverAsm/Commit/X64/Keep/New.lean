@@ -151,8 +151,9 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht
       subst ht
       have hoff := hrcReg.1.callee hstk hSr hrsp
-      refine ⟨hrc1, ⟨fun i hi => (hrc1 i hi).symm ▸ rfl, by rw [hrcl]; exact hoff.1, by rw [hrcl]; exact hoff.2⟩,
-        ?_⟩
+      refine ⟨⟨hrc1, ?_⟩, ⟨fun i hi => (hrc1 i hi).symm ▸ rfl, by rw [hrcl]; exact hoff.1,
+        by rw [hrcl]; exact hoff.2⟩⟩
+      show _ % ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
       rw [show ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 1 by decide, Nat.mod_one]
     · rw [hrdi]
       show Regions σ0 st1.data Sr [(frameAt m0 1344, 328),

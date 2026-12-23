@@ -156,11 +156,11 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     ProverAsm.Statement.TablesAt d Sr ts := by
   have hS8 : 8 ≤ S := by omega
   intro t ht
-  obtain ⟨hb, ⟨hmap, hnw, hap⟩, hal⟩ := h.2.2.2.2.2.2.1 t (hts t ht)
+  obtain ⟨⟨hb, hal⟩, hmap, hnw, hap⟩ := h.2.2.2.2.2.2.1 t (hts t ht)
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ ProverAsm.Statement.tableRegions commitTables ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
     List.mem_append_left _ (List.mem_map_of_mem (hts t ht))
-  refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (hmap i hi), hnw, ?_⟩, hal⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk _ (hmap i hi), hnw, ?_⟩
   · rw [rodata_same h hS8 hf hr hi]
     exact hb i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
