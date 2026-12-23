@@ -54,7 +54,7 @@ theorem mulWFail2 : run mulTab.fail2 (jumpTable mulTab.fail2) [] 0 frS = some fa
 
 /-- **The `MUL` table's resize walks.** -/
 theorem mulTab_rszOk : mulTab.RszOk :=
-  ⟨mulWRsz, mulWR72, mulWMal, mulWMalPost, mulWRsv, mulWRsvPost, mulWFail, rfl, rfl, rfl, by decide, by decide⟩
+  ⟨mulWRsz, mulWR72, mulWMal, mulWMalPost, mulWRsv, mulWRsvPost, mulWFail, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 /-- **The `MUL` table's copy walks.** -/
 theorem mulTab_copyOk : mulTab.CopyOk :=

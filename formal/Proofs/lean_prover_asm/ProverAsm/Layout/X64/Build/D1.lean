@@ -43,9 +43,7 @@ variable [Host]
 /-- The dispatch's facts, the runtime along the fragment `R`: `PT`'s with `R` for `RunB`, but the buffer only empty
 when `n = 0`; the `Pool` (ghost 83) at `pool`, the workers (86) at `wp`, `TOPOLOGY`'s counts (84, 85) adding to `T`;
 `.LCPI325_0`'s base (87) its label.
-
-The buffer's disjunct is `PT`'s weakened for `drain`: a zero-size block may be a scratch's empty line, which `drain`
-may drop from the live blocks (`RtStep`). Strengthen it back once live blocks are nonempty (`a-rtdecide`). -/
+ -/
 def PR (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ((PB k it m0 g d ∧ ∃ σ, R σ d ∧
@@ -571,16 +569,10 @@ def ReadyKeptW (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratche
   ∀ q, KeptBytes pool wp T cell sc m0.dmem q → ¬ PoolW pool wp T m0.dmem q → (m0.dmem.get? q).isSome →
     d.dmem.get? q = m0.dmem.get? q
 
-/-- **The start's live blocks live**, but a scratch's empty line, which a `drain` may drop (`RtStep`). Weaker than
-`KeepsLive` for zero-size blocks only: strengthen it back once live blocks are nonempty (`a-rtdecide`). -/
-def LiveKept (σs σ : RtState) (T : Nat) (sc : Scratches) : Prop :=
-  ∀ b ∈ σs.live, b ∈ σ.live ∨ ∃ i < T, b = lineBlock (sc.lines i) ∧ (sc.lines i).2 = 0
-
-/-- **The runtime along a dispatch**: `RunB` with the pool's memory written, the start's live blocks live but the
-scratches' empty lines (`LiveKept`); after a `drain` too (`RunW.drain`). -/
+/-- **The runtime along a dispatch**: `RunB` with the pool's memory written; after a `drain` too (`RunW.drain`). -/
 def RunW (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  RtK rt σs T sc m0 σ d ∧ LiveKept σs σ T sc ∧ ReadyKeptW pool wp T cell sc m0 d
+  RtK rt σs T sc m0 σ d ∧ KeepsLive σs σ ∧ ReadyKeptW pool wp T cell sc m0 d
 
 end
 
@@ -718,7 +710,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- `RunB` is `RunW`. -/
 theorem RunB.toW {σ : RtState} {d : MachineData} (hr : RunB rt σs T pool wp cell sc m0 σ d) :
     RunW rt σs T pool wp cell sc m0 σ d :=
-  ⟨hr.1, fun b hb => .inl (hr.2.1 b hb), fun q hq _ hs => hr.2.2 q hq hs⟩
+  ⟨hr.1, hr.2.1, fun q hq _ hs => hr.2.2 q hq hs⟩
 
 omit [Host] in
 /-- A byte of `PoolW` is the pool's memory. -/

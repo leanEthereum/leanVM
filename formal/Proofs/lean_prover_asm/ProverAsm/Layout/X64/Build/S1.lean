@@ -228,7 +228,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
       (cp := []) (Rc := fun q => σs.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ _ => False) (P' := PM rt σs T pool wp cell sc k (tb + addrOf inTaskDtpoffLabel) m0)
-      hA hm ⟨hpc, hret⟩ (hmal σs) ⟨hpre, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
+      hA hm ⟨hpc, hret⟩ (hmal σs) ⟨hpre, by rw [hrdi]; exact Nat.mul_pos (by decide) hnp, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => .inl ⟨_, h⟩
     obtain ⟨⟨σ', hpost, hres⟩, hdf2⟩ := hq
     refine ⟨call_effB h hSr hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨rfl, rfl, rfl⟩ hr hi) hm hrsp

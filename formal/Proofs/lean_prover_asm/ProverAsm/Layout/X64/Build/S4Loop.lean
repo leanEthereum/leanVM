@@ -207,7 +207,7 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
         obtain ⟨hO, hI, hW⟩ := hr.2.1
         unfold Blocks3
         rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
-        exact ⟨hK _ hO hO.1.1, hK _ hI hI.1.1, hK _ hW hW.1.1⟩, trivial⟩
+        exact ⟨hK _ _ hO hO.1.1, hK _ _ hI hI.1.1, hK _ _ hW hW.1.1⟩, trivial⟩
   · show (g'' 222).toNat = _
     rw [show g'' 222 = reg st2.data .rax from rfl, hrax]
 

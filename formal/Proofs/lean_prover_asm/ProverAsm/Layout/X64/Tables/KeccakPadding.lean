@@ -436,9 +436,10 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   refine stageA hp hst (by omega) hom hnw hap hgot fun st hA ↦ ?_
   have hpre1 : RtPre rt Sc σ st.data :=
     RtPre.of_push (j := 512) (RtPre.mono hrt (by omega)) hA.rsp hA.kept hA.same
-  refine Eventually.bind (Spec.apply (hcal σ) hA.pc ⟨hpre1, hA.df.trans hdf⟩) fun st2 ⟨hpc2, hrsp2, hcp, hdf2⟩ ↦ ?_
-  obtain ⟨σ', ⟨hrtp, halloc⟩, hzero⟩ := id hcp
   have hN : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = 1096 := by rw [hA.rdi, hA.rsi]; rfl
+  refine Eventually.bind (Spec.apply (hcal σ) hA.pc ⟨hpre1, by rw [hN]; decide, hA.df.trans hdf⟩)
+    fun st2 ⟨hpc2, hrsp2, hcp, hdf2⟩ ↦ ?_
+  obtain ⟨σ', ⟨hrtp, halloc⟩, hzero⟩ := id hcp
   rw [hN] at halloc hzero
   have hsv2 := hrtp.1
   -- A byte of `m` that is mapped and none of the runtime's, off `calloc`'s scratch stack, keeps its value there.
