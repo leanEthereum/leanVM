@@ -1,18 +1,16 @@
 module
 
-public import ProverX64V3Clmul.Ntt.HandOver.Rows
-public import ProverX64V3Clmul.Ntt.HandOver.Walks
+public import ProverX64V3Clmul.Ntt.HandOver.Site
 public import ProverX64V3Clmul.Pool.Basic
 
 /-!
-# `hand_over`'s closure: the walks' environments
+# `hand_over`'s task loop: the walks' environments
 
-- `entryEnv`: the entry's, the frame (40 bytes, `F` 32 below the entry's RSP) and the word at RDI;
-- `headEnv k d`: the head's, at the machine `d`: the frame and the job's words the closure reads (the
-  environment's two words, the view, the captures' word, the captures, `first_row`, `log_rows`, the
-  sink's `call` slot), read only; the division's quotient and remainder its variables `0` and `1`;
-  the return address the sink's call's, directive `30`;
-- `retEnv d`: after the sink's call, the frame; `stEnv k d`: at the panic's site, the word below RSP.
+- `headEnv k d`: the head's, at the machine `d`: the frame (`F`, `fsz` bytes) and the job's words
+  the loop reads (the environment's two words, the view, the captures' word, the captures,
+  `first_row`, `log_rows`, the sink's `call` slot), read only; the division's quotient and remainder
+  its variables `0` and `1`; the return address the sink's call's (`ret`);
+- `retEnv d`: after the sink's call, the frame; `stEnv k d`: at the panic's site, the frame.
 
 `Head`: the machine at the loop's head for task `t`. `headEnv_wf`, `match_head`: the head's machine
 is `headS`'s; `head_loads`: the values of the job's words.
@@ -34,7 +32,7 @@ def vtSlot : BitVec 64 := x.s.vtable + BitVec.ofNat 64 vtableCall
 
 /-- The head's regions. -/
 def regionsH : List (BitVec 64 × Nat) :=
-  [(x.F, 40), (x.e, 16), (x.view, 24), (x.clp, 8), (x.hs, 32), (x.pf, 8), (x.pl, 1), (x.vtSlot, 8)]
+  [(x.F, x.L.fsz), (x.e, 16), (x.view, 24), (x.clp, 8), (x.hs, 32), (x.pf, 8), (x.pl, 1), (x.vtSlot, 8)]
 
 /-- The division's quotient and remainder. -/
 def divVars (i : Nat) : BitVec 64 :=
@@ -42,22 +40,22 @@ def divVars (i : Nat) : BitVec 64 :=
 
 /-- The head's environment at `d`. -/
 def headEnv [Host] (k : Nat) (d : MachineData) : Env :=
-  { Env.ofMachine d x.regionsH x.divVars (Host.addrOf (k + 30)).toBitVec with roRegions := [1, 2, 3, 4, 5, 6, 7] }
-
-/-- The entry's environment. -/
-def entryEnv : Env := { Env.ofMachine x.m0 [(x.F, 40), (x.env, 8)] with roRegions := [1] }
+  { Env.ofMachine d x.regionsH x.divVars (Host.addrOf (k + x.L.ret)).toBitVec with
+    roRegions := [1, 2, 3, 4, 5, 6, 7] }
 
 /-- After the sink's call. -/
-def retEnv (d : MachineData) : Env := Env.ofMachine d [(x.F, 40)]
+def retEnv (d : MachineData) : Env := Env.ofMachine d [(x.F, x.L.fsz)]
 
 /-- At the panic's site. -/
 def stEnv [Host] (k : Nat) (d : MachineData) : Env :=
-  Env.ofMachine d [(x.F, 8)] (fun _ ↦ 0) (Host.addrOf (k + 72)).toBitVec
+  Env.ofMachine d [(x.F, x.L.fsz)] (fun _ ↦ 0) (Host.addrOf (k + x.L.panicRet)).toBitVec
 
-/-- The pushed registers in the frame: RBX, R14, R15 at `F + 8` to `F + 24`. -/
-def Pushed (d : DataMem) : Prop :=
-  KeccakF.WordAt d (x.F + 8#64) (reg x.m0 .rbx) ∧ KeccakF.WordAt d (x.F + 16#64) (reg x.m0 .r14) ∧
-    KeccakF.WordAt d (x.F + 24#64) (reg x.m0 .r15)
+/-- The frame's bytes from `F + 8` as at the start (`mf`). -/
+def FrameAt (d : DataMem) : Prop :=
+  ∀ i, 8 ≤ i → i < x.L.fsz → d.get? (x.F + BitVec.ofNat 64 i) = x.mf.get? (x.F + BitVec.ofNat 64 i)
+
+/-- The registers the loop keeps, as at the start (`r0`). -/
+def Saved3 (d : MachineData) : Prop := ∀ r ∈ [Reg64.rbp, .r12, .r13], reg d r = x.r0 r
 
 end Ctx
 
@@ -66,14 +64,15 @@ structure Head [Kraken.Labels] (x : Ctx) (G : BitVec 64 → Prop) (σ : RtState)
     Prop where
   lo : x.c.start ≤ t
   hi : t < x.c.stop
-  r14 : reg d .r14 = BitVec.ofNat 64 t
-  rbx : reg d .rbx = BitVec.ofNat 64 x.c.stop
-  r15 : reg d .r15 = x.e
+  rc : reg d x.L.cR = BitVec.ofNat 64 t
+  rb : reg d x.L.bR = BitVec.ofNat 64 x.c.stop
+  re : reg d x.L.eR = x.e
   rsp : reg d .rsp = x.F + 8#64
-  saved : ∀ r ∈ [Reg64.rbp, .r12, .r13], reg d r = reg x.m0 r
-  pushed : x.Pushed d.dmem
+  saved : x.Saved3 d
+  frame : x.FrameAt d.dmem
   keep : ∀ p, x.Keep p → d.dmem.get? p = x.m0.dmem.get? p
-  acc : Acc x.rt x.S x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ d.dmem (x.E t)
+  wr : SameOutside x.m0.dmem d.dmem x.Wr
+  acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ d.dmem (x.E t)
   df : d.df = false
 
 /-! ## Words -/
@@ -131,12 +130,12 @@ theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ 
   | [], _ => trivial
   | _ :: _, h => ⟨h _ List.mem_cons_self, allOf_of_forall fun b hb ↦ h b (List.mem_cons_of_mem _ hb)⟩
 
-theorem regionsH_tail {x : Ctx} : ∀ q ∈ x.regionsH.tail, q ∈ x.rs ∧ 0 < q.2 := by
+theorem regionsH_tail {x : Ctx} : ∀ q ∈ x.regionsH.tail, q ∈ x.rs.tail ∧ 0 < q.2 := by
   intro q hq
   simp only [Ctx.regionsH, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.rs, Ctx.vtSlot]
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [HoArgs.rs, Ctx.vtSlot]
 
-theorem regionsH_eq (x : Ctx) : x.regionsH = (x.F, 40) :: x.regionsH.tail := rfl
+theorem regionsH_eq (x : Ctx) : x.regionsH = (x.F, x.L.fsz) :: x.regionsH.tail := rfl
 
 section
 variable [Host] {x : Ctx}
@@ -146,20 +145,10 @@ namespace Ctx.Ok
 variable (h : x.Ok)
 include h
 
-theorem F_nw : x.F.toNat + 40 ≤ 2 ^ 64 := by
-  have := h.F_toNat; have := h.rsp_lt; have := h.S_le; have := h.ss; omega
-
-/-- The frame is on the claim's stack. -/
-theorem frame_stack {i : Nat} (hi : i < 40) : scratchRet x.m0 x.S (x.F + BitVec.ofNat 64 i) := by
-  have := h.F_toNat; have := h.rsp_lt; have := h.S_le; have := h.ss
-  rw [h.scratchRet_iff, toNat_add_ofNat _ _ (by omega)]
-  omega
-
-/-- The frame's bytes below `32` are the claim's scratch stack. -/
-theorem frame_scratch {i : Nat} (hi : i < 32) : scratch x.m0 x.S (x.F + BitVec.ofNat 64 i) := by
-  have := h.F_toNat; have := h.rsp_lt; have := h.S_le; have := h.ss
-  rw [h.scratch_iff, toNat_add_ofNat _ _ (by omega)]
-  omega
+/-- A frame byte's address. -/
+theorem frame_toNat {i : Nat} (hi : i < x.L.fsz) : (x.F + BitVec.ofNat 64 i).toNat = x.F.toNat + i := by
+  have := h.frNw
+  rw [toNat_add_ofNat _ _ (by omega)]
 
 /-- A region of the job's is data memory at `d`, which keeps the entry's mapped memory. -/
 theorem rs_mapped_at {d : DataMem} (hk : Kept x.m0.dmem d) {q : BitVec 64 × Nat} (hq : q ∈ x.rs) :
@@ -167,14 +156,15 @@ theorem rs_mapped_at {d : DataMem} (hk : Kept x.m0.dmem d) {q : BitVec 64 × Nat
 
 /-- **The head's environment is well formed.** -/
 theorem headEnv_wf {k : Nat} {d : MachineData} (hk : Kept x.m0.dmem d.dmem) : (x.headEnv k d).WFRo := by
-  have hF := h.F_nw
+  have hF := h.frNw
+  have h8 := h.fsz8
   refine Env.wf_of_ro (allOf_of_forall fun q hq ↦ ?_) ?_
   · change q ∈ x.regionsH at hq
     rw [regionsH_eq] at hq
     rcases List.mem_cons.mp hq with rfl | hq
-    · exact ⟨fun i hi ↦ hk _ (h.stack_safe (h.frame_stack hi)).2.2.1, by unfold NoWrap; omega⟩
+    · exact ⟨fun i hi ↦ hk _ (h.frSafe i hi).2.2.1, by unfold NoWrap; omega⟩
     · obtain ⟨hmem, -⟩ := regionsH_tail q hq
-      exact ⟨h.rs_mapped_at hk hmem, h.nw q hmem⟩
+      exact ⟨h.rs_mapped_at hk (List.mem_of_mem_tail hmem), h.nw q (List.mem_of_mem_tail hmem)⟩
   · intro r r' b b' n n' hr hne h1 h2
     change x.regionsH[r]? = some (b, n) at h1
     change x.regionsH[r']? = some (b', n') at h2
@@ -188,8 +178,8 @@ theorem headEnv_wf {k : Nat} {d : MachineData} (hk : Kept x.m0.dmem d.dmem) : (x
     rw [regionsH_eq, List.getElem?_cons_succ] at h2
     obtain ⟨hmem, hpos⟩ := regionsH_tail _ (List.mem_of_getElem? h2)
     cases h1
-    exact apart_of_ne hF (by decide) hpos fun i hi j hj he ↦
-      h.stackJ _ (h.frame_stack hi) (.inl ⟨(b', n'), hmem, he ▸ inRange_add' hj⟩)
+    exact apart_of_ne hF (by omega) hpos fun i hi j hj he ↦
+      h.frRs i hi ⟨(b', n'), hmem, he ▸ inRange_add' hj⟩
 
 /-- **The job's words at the head**, read where the claim keeps the entry's bytes. -/
 theorem head_loads {k : Nat} {d : MachineData} (hkp : ∀ p, x.Keep p → d.dmem.get? p = x.m0.dmem.get? p) :
@@ -243,15 +233,15 @@ theorem head_loads {k : Nat} {d : MachineData} (hkp : ∀ p, x.Keep p → d.dmem
 
 /-- **The head's machine is `headS`'s.** -/
 theorem match_head {k : Nat} {G : BitVec 64 → Prop} {σ : RtState} {t : Nat} {d : MachineData}
-    (hd : Head x G σ t d) : Match (x.headEnv k d) headS d := by
+    (hd : Head x G σ t d) : Match (x.headEnv k d) x.L.headS d := by
   obtain ⟨l1, l2, -, -, -, l3, -, l4, l5, l6, -, -, -⟩ := h.head_loads (k := k) hd.keep
   have z : ∀ a : BitVec 64, a = a + BitVec.ofInt 64 0 := fun a ↦ (BitVec.add_zero a).symm
   refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial
     ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · show reg d .rsp = x.F + BitVec.ofInt 64 8
     rw [hd.rsp]; rfl
-  · show reg d .r15 = x.e + BitVec.ofInt 64 0
-    rw [hd.r15]; exact z _
+  · show reg d x.L.eR = x.e + BitVec.ofInt 64 0
+    rw [hd.re]; exact z _
   · show (x.headEnv k d).load 1 8 8 = x.view + BitVec.ofInt 64 0
     rw [l2]; exact z _
   · show (x.headEnv k d).load 1 0 8 = x.clp + BitVec.ofInt 64 0
@@ -265,38 +255,6 @@ theorem match_head {k : Nat} {G : BitVec 64 → Prop} {σ : RtState} {t : Nat} {
   · show (x.headEnv k d).load 4 8 8 = x.s.vtable + BitVec.ofNat 64 vtableCall + BitVec.ofInt 64 (-40)
     rw [l4, BitVec.add_assoc, show BitVec.ofNat 64 vtableCall + BitVec.ofInt 64 (-40) = 0#64 by decide,
       BitVec.add_zero]
-
-/-- **The entry's environment is well formed.** -/
-theorem entryEnv_wf : x.entryEnv.WFRo := by
-  have hF := h.F_nw
-  have hmem : (x.env, 8) ∈ x.rs := by simp [Ctx.rs]
-  refine Env.wf_of_ro ⟨⟨fun i hi ↦ (h.stack_safe (h.frame_stack hi)).2.2.1, by unfold NoWrap; omega⟩,
-    ⟨rs_mapped_at h (fun _ hp ↦ hp) hmem, h.nw _ hmem⟩, trivial⟩ ?_
-  intro r r' b b' n n' hr hne h1 h2
-  change [(x.F, 40), (x.env, 8)][r]? = some (b, n) at h1
-  change [(x.F, 40), (x.env, 8)][r']? = some (b', n') at h2
-  change r ∉ [1] at hr
-  have hr2 := (List.getElem?_eq_some_iff.mp h1).1
-  have hr2' := (List.getElem?_eq_some_iff.mp h2).1
-  simp only [List.mem_singleton, List.length_cons, List.length_nil] at hr hr2 hr2'
-  obtain rfl : r = 0 := by omega
-  obtain rfl : r' = 1 := by omega
-  simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq, Prod.mk.injEq] at h1 h2
-  obtain ⟨rfl, rfl⟩ := h1
-  obtain ⟨rfl, rfl⟩ := h2
-  exact apart_of_ne hF (by decide) (by decide) fun i hi j hj he ↦
-    h.stackJ _ (h.frame_stack hi) (.inl ⟨(x.env, 8), hmem, he ▸ inRange_add' hj⟩)
-
-omit [Host] h in
-theorem F_add32 : x.F + BitVec.ofInt 64 32 = rspOf x.m0 := by
-  show rspOf x.m0 - 32#64 + BitVec.ofInt 64 32 = _
-  rw [show BitVec.ofInt 64 32 = 32#64 by decide, BitVec.sub_add_cancel]
-
-/-- **The entry's machine is `entryS`'s.** -/
-theorem match_entry : Match x.entryEnv entryS x.m0 :=
-  match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨F_add32.symm, by
-    show reg x.m0 .rdi = x.env + BitVec.ofInt 64 0
-    rw [h.pre.1]; exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
 
 end Ctx.Ok
 

@@ -4,18 +4,17 @@ public import ProverX64V3Clmul.Ntt.HandOver.Call
 public import Elf.X64.Sym.Cfg.Div
 
 /-!
-# `hand_over`'s closure: the task loop
+# `hand_over`'s task loop: the tasks
 
-`task_step`: from the head of task `t`, the chunk's test (`0`: the panic, `wPanic`), the division
-(`step_div`, 32-bit when the window's words and the chunk are below `2^32`, else 64-bit), then the
-sink's call (`call_step`). `loop`: the tasks from `t` to the claim's last, by the tasks left.
+`task_step`: from the head of task `t`, the chunk's test (`0`: the panic), the division (`step_div`,
+32-bit when the window's words and the chunk are below `2^32`, else 64-bit), then the sink's call
+(`call_step`). `loop`: the tasks from `t` to the claim's last, by the tasks left, to the loop's exit.
 -/
 
 namespace ProverX64V3Clmul.Ntt.HandOver
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters
-open ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0
 
 public section
 
@@ -33,7 +32,7 @@ theorem nS_eval [Kraken.Labels] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.
   exact e _
 
 section
-variable [Host] {x : Ctx} {k : Nat}
+variable [Host] {x : Ctx} {code : List Directive} {k : Nat}
 
 namespace Ctx.Ok
 variable (h : x.Ok)
@@ -70,65 +69,85 @@ theorem smallC_eval {d : MachineData} (hkp : ∀ p, x.Keep p → d.dmem.get? p =
 
 /-- The task is one of the chunks: the division's count of them is past it. -/
 theorem inC_eval {G : BitVec 64 → Prop} {σ : RtState} {t : Nat} {d : MachineData} (hd : Head x G σ t d)
-    (hc0 : x.chunk ≠ 0) : inC.eval (x.headEnv k d) = true := by
+    (hc0 : x.chunk ≠ 0) : x.L.inC.eval (x.headEnv k d) = true := by
   have hq : (x.headEnv k d).vars 0 = BitVec.ofNat 64 (x.held / 2 ^ x.lr) := by
     show x.divVars 0 = _; simp only [Ctx.divVars, ↓reduceIte, h.div_eq hc0]
   have hr : (x.headEnv k d).vars 1 = BitVec.ofNat 64 0 := by
     show x.divVars 1 = _; simp only [Ctx.divVars, Nat.one_ne_zero, ↓reduceIte, h.mod_eq]
   have h1 := hd.hi; have h2 := h.stop_le; have h3 := Nat.div_le_self x.held (2 ^ x.lr); have h4 := h.fh
-  show CmpOp.apply .ult .W64 ((x.headEnv k d).regs .r14) (nS.eval (x.headEnv k d)) = true
-  rw [nS_eval hq hr, show (x.headEnv k d).regs .r14 = BitVec.ofNat 64 t from hd.r14,
+  show CmpOp.apply .ult .W64 ((x.headEnv k d).regs x.L.cR) (nS.eval (x.headEnv k d)) = true
+  rw [nS_eval hq hr, show (x.headEnv k d).regs x.L.cR = BitVec.ofNat 64 t from hd.rc,
     ProverX64V3Clmul.Calib.ult_ofNat (by omega) (by omega)]
   simp only [decide_eq_true_eq]
   omega
 
 end Ctx.Ok
 
-/-- **From the division on**: the walk to the sink's call (`wD64`, `wD32`), then the call. -/
-theorem after_div (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ : RtState} {t : Nat}
-    {d : MachineData} (hd : Head x G σ t d) (hR : x.ReadyE t) (hc0 : x.chunk ≠ 0) {i : Nat} {lv : List Leaf}
-    {S0 : SState} (hw : run code jt cuts i S0 = some lv)
-    (hlv : ∀ lf ∈ lv, lf.stop = .callAt (.load 7 0 8) 30 ∧ ((lf.conds = [(inC, true)] ∧ callOk lf.S = true) ∨
-      lf.conds = [(inC, false)]))
+/-- **From the division on**: the walk to the sink's call (`divOk`), then the call. -/
+theorem after_div (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
+    {σ : RtState} {t : Nat} {d : MachineData} (hd : Head x G σ t d) (hR : x.ReadyE t) (hc0 : x.chunk ≠ 0)
+    {i : Nat} {lv : List Leaf} {S0 : SState} (hw : run code C.jt C.cuts i S0 = some lv)
+    (hok : x.L.divOk lv = true)
     {st : MachineState} (hm : Match (x.headEnv k d) S0 st.data) (hpc : st.pc = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) (Out x k t) st := by
   have hwf := h.headEnv_wf (k := k) hd.acc.kept
+  have hlv : ∀ lf ∈ lv, lf.stop = .callAt (.load 7 0 8) x.L.ret ∧
+      ((x.L.inLeaf lf.conds = true ∧ x.L.callOk lf.S = true) ∨ x.L.outLeaf lf.conds = true) := fun lf hlf ↦ by
+    have := List.all_eq_true.mp hok lf hlf
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at this
+    exact this
   refine walk_cases hp hw hwf (fun lf hlf ↦ by rw [(hlv lf hlf).1]; rfl) hpc hm fun lf hlf st' ⟨hm', hc', hpc'⟩ ↦ ?_
   obtain ⟨hs, hk | hk⟩ := hlv lf hlf
   · rw [hs] at hpc'
-    exact call_step h hp hd hR hc0 hk.2 hm' hpc'
-  · rw [hk] at hc'
-    have h1 : inC.eval (x.headEnv k d) = false := hc'.1
+    exact call_step h C hp hd hR hc0 hk.2 hm' hpc'
+  · have h1 : x.L.inC.eval (x.headEnv k d) = false := by
+      unfold HoSite.outLeaf at hk
+      simp only [Bool.or_eq_true] at hk
+      exact cond_false hc' hk
     rw [h.inC_eval hd hc0] at h1
     cases h1
 
 /-- **A task**, from its head. -/
-theorem task_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ : RtState} {t : Nat}
-    {st : MachineState} (hd : Head x G σ t st.data) (hpc : st.pc = Host.addrOf (k + 32)) (hR : x.ReadyE t) :
+theorem task_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
+    {σ : RtState} {t : Nat} {st : MachineState} (hd : Head x G σ t st.data)
+    (hpc : st.pc = Host.addrOf (k + x.L.head)) (hR : x.ReadyE t) :
     Eventually (step1 Host.exe) (Out x k t) st := by
   have hwf := h.headEnv_wf (k := k) hd.acc.kept
   have hm := h.match_head (k := k) hd
   obtain ⟨-, -, -, lc, ll, -⟩ := h.head_loads (k := k) hd.keep
   have hz := h.zeroC_eval (k := k) hd.keep
-  obtain ⟨hax32, hr832, hdx32, hax64, hr864, hdx64⟩ := head_ok
-  have hD : ∀ (S : SState), wD64.S0 = S ∨ True := fun _ ↦ .inr trivial
-  clear hD
-  refine walk_then hp wHead hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm ⟨?_, ?_, ?_, trivial⟩
+  have hokH := C.okH
+  simp only [headOk, Bool.and_eq_true, beq_iff_eq] at hokH
+  obtain ⟨⟨⟨⟨⟨⟨hrspP, hax32⟩, hr832⟩, hdx32⟩, hax64⟩, hr864⟩, hdx64⟩ := hokH
+  have hFn := h.frNw; have h8 := h.fsz8
+  refine walk_then hp C.wH hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm ⟨?_, ?_, ?_, trivial⟩
   · -- The chunk `0`: the panic.
     intro st1 ⟨hm1, hc1, hpc1⟩
-    have hc0 : x.chunk = 0 := by
-      have h1 : zeroC.eval (x.headEnv k st.data) = true := hc1.1
-      rw [hz] at h1; simpa using h1
     have hk1 : Kept x.m0.dmem st1.data.dmem := fun p hp' ↦ hm1.kept_ro hwf p (hd.acc.kept p hp')
-    have hF := h.F_nw
     have hwf4 : (x.stEnv k st1.data).WF :=
-      Env.wf_of ⟨⟨fun i hi ↦ hk1 _ (h.stack_safe (h.frame_stack (by omega))).2.2.1,
-        by show x.F.toNat + 8 ≤ 2 ^ 64; omega⟩,
-        trivial⟩ (List.pairwise_singleton _ _)
-    have hm4 : Match (x.stEnv k st1.data) stS st1.data :=
-      match_ofMachine ⟨rfl, trivial⟩ ⟨(hm1.regs _ _ panic_ok).trans rfl, trivial⟩ trivial trivial trivial
-    exact walk_then hp wPanic hwf4.toWFRo ⟨rfl, trivial⟩ hpc1 hm4
-      ⟨fun st' ⟨_, _, hpc'⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc'.1⟩), trivial⟩
+      Env.wf_of ⟨⟨fun i hi ↦ hk1 _ (h.frSafe i hi).2.2.1, by unfold NoWrap; omega⟩, trivial⟩
+        (List.pairwise_singleton _ _)
+    have hm4 : Match (x.stEnv k st1.data) x.L.retS st1.data :=
+      match_ofMachine ⟨rfl, trivial⟩ ⟨(hm1.regs _ _ hrspP).trans rfl, trivial⟩ trivial trivial trivial
+    refine walk_cases hp C.wP hwf4.toWFRo (fun lf hlf ↦ ?_) hpc1 hm4 fun lf hlf st' ⟨_, _, hpc'⟩ ↦ ?_
+    · have := List.all_eq_true.mp C.okP lf hlf
+      revert this
+      cases lf.stop with
+      | call l i =>
+        intro this
+        simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at this
+        show (x.stEnv k st1.data).ret = _
+        rw [this.2]
+        rfl
+      | _ => intro this; cases this
+    · have := List.all_eq_true.mp C.okP lf hlf
+      revert this hpc'
+      cases lf.stop with
+      | call l i =>
+        intro hpc' this
+        simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at this
+        exact .done _ (.inl ⟨l, this.1, hpc'.1⟩)
+      | _ => intro _ this; cases this
   · -- The 32-bit division.
     intro ⟨m1, pc1⟩ ⟨hm1, hc1, hpc1⟩
     change pc1 = _ at hpc1
@@ -146,7 +165,8 @@ theorem task_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
       rw [toNat_low, BitVec.toNat_ofNat]; simp only [Width.bits]; omega
     have hlowt : (low .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 x.len))).toNat = x.len := by
       simp only [UnOp.apply]; rw [toNat_low, toNat_ext, toNat_low, BitVec.toNat_ofNat]; simp only [Width.bits]; omega
-    refine Eventually.bind (step_div (i := 0) (j := 1) (Or.inl rfl) (NativeRustcX64.Sym.Cfg.placed_infix hp code_55) hm1
+    refine Eventually.bind (step_div (i := 0) (j := 1) (Or.inl rfl)
+      (NativeRustcX64.Sym.Cfg.placed_infix hp C.c32) hm1
       (by rw [hm1.regs _ _ hdx32]; rfl) (by
         rw [hr8]; intro h0; have := congrArg BitVec.toNat h0; rw [hlow _ hc32] at this; exact hc0 this)
       (by
@@ -157,12 +177,7 @@ theorem task_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
         show x.divVars 1 = _
         simp only [Ctx.divVars, Nat.one_ne_zero, ↓reduceIte]
         rw [umodW, hax, hr8, hlowt, hlow _ hc32])) fun st2 ⟨hpc2, hm2⟩ ↦ ?_
-    refine after_div h hp hd hR hc0 wD32 ?_ hm2 hpc2
-    intro lf hlf
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl
-    · exact ⟨rfl, .inl ⟨rfl, call_ok.2⟩⟩
-    · exact ⟨rfl, .inr rfl⟩
+    exact after_div h C hp hd hR hc0 C.w32 C.ok32 hm2 hpc2
   · -- The 64-bit division.
     intro ⟨m1, pc1⟩ ⟨hm1, hc1, hpc1⟩
     change pc1 = _ at hpc1
@@ -174,7 +189,8 @@ theorem task_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
     have hax : m1.regs.get64 .rax = BitVec.ofNat 64 x.len := (hm1.regs _ _ hax64).trans ll
     have hl := h.len_lt
     have hc := h.chunk_lt
-    refine Eventually.bind (step_div (i := 0) (j := 1) (Or.inr rfl) (NativeRustcX64.Sym.Cfg.placed_infix hp code_45) hm1
+    refine Eventually.bind (step_div (i := 0) (j := 1) (Or.inr rfl)
+      (NativeRustcX64.Sym.Cfg.placed_infix hp C.c64) hm1
       (by rw [hm1.regs _ _ hdx64]; rfl) (by
         rw [hr8, low_W64]; intro h0; have := congrArg BitVec.toNat h0
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc] at this; exact hc0 this)
@@ -188,27 +204,74 @@ theorem task_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
         simp only [Ctx.divVars, Nat.one_ne_zero, ↓reduceIte]
         rw [umodW, hax, hr8, low_W64, low_W64, BitVec.toNat_ofNat,
           BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl, Nat.mod_eq_of_lt hc])) fun st2 ⟨hpc2, hm2⟩ ↦ ?_
-    refine after_div h hp hd hR hc0 wD64 ?_ hm2 hpc2
-    intro lf hlf
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl
-    · exact ⟨rfl, .inl ⟨rfl, call_ok.1⟩⟩
-    · exact ⟨rfl, .inr rfl⟩
+    exact after_div h C hp hd hR hc0 C.w64 C.ok64 hm2 hpc2
 
-/-- **The task loop**, by the tasks left: from the head of task `t` to the closure's return or a
-stop entry. -/
-theorem loop (h : x.Ok) (hp : Placed code k) :
+/-- **The task loop**, by the tasks left: from the head of task `t` to the loop's exit or a stop
+entry. -/
+theorem loop (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) :
     ∀ n t (G : BitVec 64 → Prop) (σ : RtState) (st : MachineState), x.c.stop - t ≤ n → Head x G σ t st.data →
-      st.pc = Host.addrOf (k + 32) → x.ReadyE t →
+      st.pc = Host.addrOf (k + x.L.head) → x.ReadyE t →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-        (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ Final x st'.data)) st
+        (st'.pc = Host.addrOf (k + x.L.exit) ∧ Exit x st'.data)) st
   | 0, _, _, _, _, hn, hd, _, _ => absurd hd.hi (by omega)
   | n + 1, t, _, _, st, hn, hd, hpc, hR =>
-    (task_step h hp hd hpc hR).bind fun st' h' ↦ by
+    (task_step h C hp hd hpc hR).bind fun st' h' ↦ by
       rcases h' with hs | ⟨hpc', G', σ', hd'⟩ | hf
       · exact .done _ (.inl hs)
-      · exact loop h hp n (t + 1) G' σ' st' (by omega) hd' hpc' (h.readyE_succ hd.lo hd.hi hR)
+      · exact loop h C hp n (t + 1) G' σ' st' (by omega) hd' hpc' (h.readyE_succ hd.lo hd.hi hR)
       · exact .done _ (.inr hf)
+
+
+/-- A byte of a live block holds no byte of the runtime's GOT slots. -/
+theorem gotApart_live {rt : Runtime} {σ : RtState} {d : DataMem} (hrt : RtAt rt σ d) {b : BitVec 64 × Nat}
+    (hb : b ∈ σ.live) {p : BitVec 64} (hp : InRange b.1 b.2 p) : GotApart p 1 :=
+  ProverX64V3Clmul.Runtime.GotApart.mono (hrt.2.2.2.1 b hb) fun q hq ↦ by rw [inRange_one.mp hq]; exact hp
+
+/-- **What the loop did**, from what its exit keeps (`Exit.acc`, `Exit.keep`): memory the calls'
+effects up to `Same` but for `Stk` and the memory the runtime could change outside the blocks it
+handed out and still live; the runtime stepped (`RtStep`, the workers' scratches kept); the job's
+heap in place (`JobHeap`); its blocks the start's or new (`HeapOld`'s shape). -/
+theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm : MachineData}
+    (acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.m0 x.j x.J x.H G σ mm.dmem (x.E x.c.stop))
+    (hkeep : ∀ p, x.Keep p → mm.dmem.get? p = x.m0.dmem.get? p) :
+    (∃ d, x.j.Same d (x.E x.c.stop) ∧ SameOutside d mm.dmem (fun p ↦ x.Stk p ∨
+      (RtMem x.σ0 x.T x.lines x.m0.dmem p ∧ ¬ NewLive x.σ0 σ x.T x.lines x.lines p))) ∧
+    RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ x.lines x.m0 mm ∧
+    JobHeap σ x.T x.tbs x.off x.lines x.H mm.dmem ∧
+    ∀ b ∈ x.H mm.dmem, b ∈ x.H x.m0.dmem ∨ b ∉ x.σ0.live := by
+  obtain ⟨d, hd, ho⟩ := acc.rel
+  have hk : Kept x.m0.dmem mm.dmem := acc.kept
+  have hso : SameOutside x.m0.dmem mm.dmem (fun p ↦ ¬ x.Keep p) := fun p hp' ↦ hkeep p (not_not.mp hp')
+  refine ⟨⟨d, hd, fun p hp' ↦ ho p fun hg ↦ hp' (acc.sub p hg)⟩,
+    ⟨acc.rtAt, fun i hi ↦ ⟨?_, fun hpos ↦ acc.keeps _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
+      fun p hp' ↦ ⟨acc.safe_not_own (h.cell_safe hi hp'), ((h.tls i hi).2.2.2 p hp').2⟩⟩,
+      fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), fun b hb _ ↦ acc.keeps b hb,
+      fun p hp' ↦ (acc.own p hp').imp_right .inl,
+      fun b hb hn p hin ↦ (acc.newMem b hb hn p hin).imp_right .inl⟩,
+    fun b hb ↦ ⟨acc.heapLive b hb, fun p hin ↦ ⟨(live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).1,
+      gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩, acc.heapOld⟩
+  · exact ScratchAt.of_sameOutside (h.tls i hi).1 hk hso fun j hj _ hn ↦
+      hn (.inr ⟨i, hi, inRange_add' hj⟩)
+  · rcases acc.heapOld b hb with hbm | hbs
+    · exact ((h.heap b hbm).2 p hin).2.2 i hi hsc
+    · have hnot : x.σ0.own p ∨ (x.m0.dmem.get? p).isNone := acc.newMem b (acc.heapLive b hb) hbs p hin
+      rcases hsc with hc | hl'
+      · have hown := ((h.tls i hi).2.2.2 p hc).1
+        obtain ⟨e, hj⟩ := inRange_base hc
+        have hmap : (x.m0.dmem.get? p).isSome := by
+          rw [← e]; exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hj
+        rcases hnot with h1 | h1
+        · exact hown h1
+        · exact some_none hmap h1
+      · have hpos : 0 < (x.lines i).2 := by
+          rcases Nat.eq_zero_or_pos (x.lines i).2 with h0 | h0
+          · exfalso; unfold InRange lineBlock at hl'; simp [h0] at hl'
+          · exact h0
+        have hlive := (h.tls i hi).2.1 hpos
+        obtain ⟨hno, hmap⟩ := live_not_rtMem h.rtAt hlive hl'
+        rcases hnot with h1 | h1
+        · exact hno h1
+        · exact some_none hmap h1
 
 end
 
