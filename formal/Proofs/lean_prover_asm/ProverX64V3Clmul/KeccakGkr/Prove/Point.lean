@@ -360,7 +360,13 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
         (hm.df.trans rfl)
     obtain ⟨lines1, σc, hrun1⟩ := hP1.run
     have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
-    refine (At2.call hA hm hpc (hmal σc) ⟨hpre, by show (st1.data.regs.get64 .rdi).toNat > 0; rw [hdi, BitVec.toNat_ofNat]; omega, hP1.df⟩ rfl (σ := σ94) (res := [(.rax, 38)])
+    refine (At2.call hA hm hpc (hmal σc) ⟨hpre, by
+      have hb := ptLen_bounds he
+      show (st1.data.regs.get64 .rdi).toNat > 0
+      rw [hdi]
+      show (BitVec.ofNat 64 (24 * ptLen c)).toNat > 0
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      omega, hP1.df⟩ rfl (σ := σ94) (res := [(.rax, 38)])
       (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) e94
       fun st2 hq ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
