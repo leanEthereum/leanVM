@@ -1056,6 +1056,27 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · exact hSA.1
   · exact hSA.2
 
+/-- **Table `t`'s fill call's needs** (`FillCall4`), the runtime along the fragment `RunD`: the context `fa4`, its
+height `2^{taus[t]}`, from what S4's cuts do not carry (`Ctx4`), the windows pairwise apart (`WinsApart`),
+`g_powers`' buffer empty or handed out (`hbufB`) and `M`'s columns `tableFill`'s of the build's arguments (`hM`). -/
+theorem fillCall4_of (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
+    (hSl : Sl + 8 ≤ S)
+    (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
+      (RunD rt σs T pool wp cell sc m0 (tkB a)))
+    {M : Model4} {t : Nat} (ht : t < 6) {st : MachineState}
+    (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
+      (PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st)
+    (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins)
+    (hbufB : ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
+      g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
+    (hM : ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span) a.prog
+      (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i)
+    (st1 : MachineState) (lf : Leaf) :
+    FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M Sl t g st st1 lf :=
+  fun hm hrdi hrsi hrcx hrdx hctx hit hrsp hok => ⟨fa4 a M t m0 g st1.data.dmem, a.layout.taus.toList, rfl, rfl, hM,
+    fun _ _ hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm => fillPre4 h hS8 hSl hRO₂ ht hA hm hrsp hrdi hrsi hrcx hrdx
+      hctx hit hok hc4 hwap hbufB hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm⟩
+
 end
 
 end

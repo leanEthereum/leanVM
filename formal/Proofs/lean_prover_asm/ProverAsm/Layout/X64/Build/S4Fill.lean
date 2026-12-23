@@ -196,6 +196,25 @@ theorem cFl_of_pool {t : Nat} {g : Nat → BitVec 64} {st : MachineState} {Out :
   have hW := At2.withWords hA (pool_words (base3 rfl st.data rs3_19 |>.trans h83) h86 hT hpa)
   exact { hW with p := hA.p.1 }
 
+/-- **`TableFillPre` at table `t`'s fill call from what the call has in hand**, the fill's context `fa`: for the
+runtime `σ` of the cut's facts at `cPd t` (`st`) and the scratches' `lines` at the call (`st1`), the walk to the call
+keeping the runtime along the fragment `R₂`, S2's blocks, S4's buffers, the blocks handed out and `TABLES`' buffers,
+the pool ready, and `RunOk.ready`'s apartness of the call's regions and of what code that dispatches may write. -/
+def FillPre4 (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
+    (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (Sl t : Nat) (g : Nat → BitVec 64)
+    (st st1 : MachineState) (fa : FillArgs) : Prop :=
+  ∀ σ lines, (R₂ σ st.data ∧ Blocks3 σs T sc m0 g σ st.data ∧ PadRow σs T sc (tkB a) m0 M t g σ st.data ∧
+      B4 σs T sc m0 M t g σ st.data) →
+    R₂ σ st1.data → Blocks3 σs T sc m0 g σ st1.data → B4 σs T sc m0 M t g σ st1.data →
+    KeepsB σs T sc m0 σ σ st.data st1.data → gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem →
+    PoolReady σ T pool wp cell { sc with lines } st1.data.dmem →
+    (∀ rs, (∀ q, InRegions rs q → CallReg σs T sc (tkB a) m0 (tb + addrOf inTaskDtpoffLabel) σ st1.data q) →
+      SharedApart σ Sl pool wp T cell { sc with lines } rs st1.data ∧ ScratchPre T { sc with lines } rs) →
+    (∀ q, DispatchMem Sl σ pool wp T { sc with lines } st1.data q → ¬ Fragment.InFrag m0 2888 q ∧
+      ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q ∧ ¬ InRegions buildRod q ∧
+      ∀ b, FreshB σs T sc (tkB a) σ m0 b st1.data → ¬ InRange b.1 b.2 q) →
+    TableFillPre rt Sl σ T pool wp cell tb { sc with lines } (kindOf t) fa st1.data
+
 /-- **Table `t`'s fill** (`fill` at 2112, back at 2113), from the context `fa` (its windows table `t`'s, its height
 `2^{taus[t]}`, `M`'s columns `tableFill`'s of it) and `TableFillPre`: to `cFl t` with the buffers after table `t`'s
 fill (`PFl`), or a stop. -/
@@ -214,9 +233,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (hM : ∀ i, M.fill t i = tableFill fa.trace fa.mem fa.gpow fa.prog fa.inputs taus t i)
     (hkin : kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut → (tableWin M.wins t i).len = 0)
     (hbufB : ∀ σ, R₂ σ st.data → g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
-    (hpre : ∀ σ lines, R₂ σ st1.data → Blocks3 σs T sc m0 g σ st1.data →
-      PoolReady σ T pool wp cell { sc with lines } st1.data.dmem →
-      TableFillPre rt Sl σ T pool wp cell tb { sc with lines } (kindOf t) fa st1.data) :
+    (hpre : FillPre4 rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 fa) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8
       (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
       (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st2) ∨ AtStop st2) st1 := by
@@ -235,8 +252,8 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
   have hpre1 := hRO₂.pre hr1 hk0 hrsp1 hSl
   have hla : LiveApart σ st1.data.dmem := hpre1.2.2.1
-  obtain ⟨lines, hready, -, hdm⟩ := hRO₂.ready hr1 hk0 hrsp1 hSl
-  have hfpre := hpre σ lines hr1 hb31 hready
+  obtain ⟨lines, hready, hsa, hdm⟩ := hRO₂.ready hr1 hk0 hrsp1 hSl
+  have hfpre := hpre σ lines ⟨hr, hb3, hpr, hB4⟩ hr1 hb31 hB41 hkb1 hgp1 hready hsa hdm
   rw [hmeth] at hpc
   have hb0 : ((cPd t).envAt k g st.data).base 0 = Fragment.fragBase m0 :=
     ProverAsm.Commit.X64.Keep.base0 hA hrs0 _
@@ -432,17 +449,16 @@ RSI the `FillCtx` at `1344(%rsp)`, RCX the column count, RDX the windows, the `F
 windows are table `t`'s, of height `2^{taus[t]}`, `M`'s columns `tableFill`'s of it, and `TableFillPre` at the call
 with the runtime along the fragment and S2's blocks. -/
 def FillCall4 (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (Sl t : Nat) (g : Nat → BitVec 64)
+    (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (Sl t : Nat) (g : Nat → BitVec 64)
     (st st1 : MachineState) (lf : Leaf) : Prop :=
   Match ((cPd t).envAt k g st.data) lf.S st1.data → lf.S.reg .rdi = some (tableData.getD t (.lit 0)) →
     lf.S.reg .rsi = some (.ptr 0 1352) → lf.S.reg .rcx = some (.var 222) →
     lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) → ctx4 t lf.S = true → inTask0 lf.S = true →
+    lf.S.reg .rsp = some (.ptr 0 0) → callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true →
     ∃ (fa : FillArgs) (taus : List Nat), fa.windows = winsOf st1.data.dmem (g 173) M.wins t ∧
       fa.height = 2 ^ taus.getD t 0 ∧
       (∀ i, M.fill t i = tableFill fa.trace fa.mem fa.gpow fa.prog fa.inputs taus t i) ∧
-      ∀ σ lines, R₂ σ st1.data → Blocks3 σs T sc m0 g σ st1.data →
-        PoolReady σ T pool wp cell { sc with lines } st1.data.dmem →
-        TableFillPre rt Sl σ T pool wp cell tb { sc with lines } (kindOf t) fa st1.data
+      FillPre4 rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 fa
 
 /-- **From after `padding`** (`cPd t`): table `t`'s `fill`, to `cFl t`, or a stop. -/
 theorem cPd_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -454,7 +470,7 @@ theorem cPd_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
     (hkin : kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut → (tableWin M.wins t i).len = 0)
     (hbufB : ∀ σ, R₂ σ st.data → g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
-    (hcall : ∀ st1 lf, FillCall4 (k := k) rt σs T pool wp cell tb sc m0 R₂ M Sl t g st st1 lf) :
+    (hcall : ∀ st1 lf, FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 lf) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g,
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) (cFl t) (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st2) ∨ AtStop st2) st := by
@@ -471,7 +487,7 @@ theorem cPd_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   subst hr'
   obtain ⟨rfl, hrsp, hrdi, hrsi, hrcx, hrdx, hctx, hit, hok⟩ := leafS4_fill hl hs
   rw [hs] at hpc
-  obtain ⟨fa, taus, hws, hh, hM, hpre⟩ := hcall st1 lf hm hrdi hrsi hrcx hrdx hctx hit
+  obtain ⟨fa, taus, hws, hh, hM, hpre⟩ := hcall st1 lf hm hrdi hrsi hrcx hrdx hctx hit hrsp hok
   exact fill4 h hS8 hSl hfs htb hRO₂ ht hA hm hpc hrsp hrsi hok hws hh hM hkin hbufB hpre
 
 end
