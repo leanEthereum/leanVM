@@ -84,14 +84,18 @@ def leafOk (j : Nat) (ne : Bool) (lf : Leaf) : Bool :=
 /-- Window `0`'s length is the height. -/
 def cmpH0 : SBool := .cmp .eq .W64 (.load 2 8 8) (.load 1 88 8)
 
-/-- **A leaf of the head's walk**: at a panic site, the column count (RCX at the entry, ghost `2`) not `n` or window
-`0` nonempty and its length not the height (no run gets there); a stop call; or an edge to window `1`'s cut, window
-`0` empty or not (`ne`) as the leaf's conditions say. -/
+/-- The table's trace rows above the height (region `8`'s word, the context's at `88`): neither below nor equal. -/
+def rowsGt : SBool :=
+  (SBool.cmp .ult .W64 (.load 8 0 8) (.load 1 88 8)).not.and (SBool.cmp .eq .W64 (.load 8 0 8) (.load 1 88 8)).not
+
+/-- **A leaf of the head's walk**: at a panic site, the column count (RCX at the entry, ghost `2`) not `n`, window
+`0` nonempty and its length not the height, or the trace's rows above the height (no run gets there); a stop call; or
+an edge to window `1`'s cut, window `0` empty or not (`ne`) as the leaf's conditions say. -/
 def headLeafOk (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i => if W.panics.contains i then
       condOk lf.conds (.cmp .eq .W64 (.var 2) (.lit W.n)) false ||
-        (condOk lf.conds (cmpZ 0) false && condOk lf.conds cmpH0 false) else
+        (condOk lf.conds (cmpZ 0) false && condOk lf.conds cmpH0 false) || condOk lf.conds rowsGt true else
     if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
     [false, true].any fun ne => [false, true].any fun ne' =>
       let B := W.cw 1 ne'
@@ -125,6 +129,11 @@ def HeadWalk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) 
     | none => false) = true
 
 end WinSite
+
+/-- **The padding row shorter than `n`**: a leaf's conditions say its length (the context's word at `16`) is some
+`j < n`, the padding row's `panic_bounds_check`'s condition. -/
+def padShort (n : Nat) (cs : List (SBool × Bool)) : Bool :=
+  (List.range n).any fun j => cs.contains (.cmp .eq .W64 (.load 1 16 8) (.lit j), true)
 
 /-- Directive `d`'s walk from `stopS` ends, every leaf a call of a stop entry returning to `d + 1`. -/
 def stopOk (code : List Directive) (jt : List (Nat × Nat)) (d : Nat) : Bool :=
@@ -242,17 +251,34 @@ theorem win_panic (hn : W.n = c.n) {j : Nat} {ne : Bool} (hjn : j < W.n) {P : (N
   rw [hl, hgh, hlen, ProverX64V3Clmul.Trace.eq_apply hh64 hh64] at hv
   simp at hv
 
-/-- **No run reaches a panic leaf of the head's walk**: its conditions say the column count is not `n`, or window `0`
-is nonempty and its length not the height, which `TableFillPre` contradicts. -/
-theorem head_panic (hn : W.n = c.n) (h1 : 0 < W.n) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+/-- **No run reaches a panic leaf of the head's walk**: its conditions say the column count is not `n`, window `0`
+is nonempty and its length not the height, or the trace's rows are above the height, which `TableFillPre`
+contradicts. -/
+theorem head_panic (hn : W.n = c.n) (h1 : 0 < W.n) (hrows : W.O.rowsLen = traceRowsOff c.kind + 24)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) W.head P g st)
     (hAr : W.head.rs = rsH W.O) (hAa : W.head.aliases = aliasH W.O)
     (hAd : ∀ q ∈ W.head.dirty, q = (0, 0, W.O.fsz) ∨ q = (10, 0, 8)) {cs : List (SBool × Bool)}
     (hcs : CondsOk (W.head.envAt k g st.data) cs)
     (h : (WinSite.condOk cs (.cmp .eq .W64 (.var 2) (.lit W.n)) false ||
-      (WinSite.condOk cs (cmpZ 0) false && WinSite.condOk cs WinSite.cmpH0 false)) = true) : False := by
-  rw [Bool.or_eq_true, Bool.and_eq_true] at h
-  rcases h with hc | ⟨hz, hc⟩
+      (WinSite.condOk cs (cmpZ 0) false && WinSite.condOk cs WinSite.cmpH0 false) ||
+        WinSite.condOk cs WinSite.rowsGt true) = true) : False := by
+  rw [Bool.or_eq_true, Bool.or_eq_true, Bool.and_eq_true] at h
+  have hht : (W.head.envAt k g st.data).load 1 88 8 = BitVec.ofNat 64 c.a.height :=
+    ctx_word he hS hA hAr hAa hAd (by decide) he.ctxAt.2.2.2.2.2.2
+  have hh64 := (he.ctxAt.2.2.2.2.2.2 : UsizeAt c.m0.dmem (off c.ctx 88) c.a.height).1
+  rcases h with (hc | ⟨hz, hc⟩) | hr
+  rotate_right
+  · have hv := condOk_eval hcs hr
+    have hrw := rowsCount_word he hS hA hAr hAa hAd hrows
+    have hle := he.rowsLe
+    change (!CmpOp.apply .ult .W64 ((W.head.envAt k g st.data).load 8 0 8) ((W.head.envAt k g st.data).load 1 88 8) &&
+      !CmpOp.apply .eq .W64 ((W.head.envAt k g st.data).load 8 0 8) ((W.head.envAt k g st.data).load 1 88 8)) =
+        true at hv
+    rw [hrw, hht, ProverX64V3Clmul.Trace.ult_apply (by omega) hh64,
+      ProverX64V3Clmul.Trace.eq_apply (by omega) hh64] at hv
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hv
+    omega
   · have hv := condOk_eval hcs hc
     have hg2 : g 2 = BitVec.ofNat 64 c.n := by
       have h2 : g 2 = reg c.m0 .rcx := hA.fixed.regs .rcx
@@ -264,9 +290,6 @@ theorem head_panic (hn : W.n = c.n) (h1 : 0 < W.n) {P : (Nat → BitVec 64) → 
   · have hvz := condOk_eval hcs hz
     have hvc := condOk_eval hcs hc
     have hc0 : 0 < c.n := hn ▸ h1
-    have hht : (W.head.envAt k g st.data).load 1 88 8 = BitVec.ofNat 64 c.a.height :=
-      ctx_word he hS hA hAr hAa hAd (by decide) he.ctxAt.2.2.2.2.2.2
-    have hh64 := (he.ctxAt.2.2.2.2.2.2 : UsizeAt c.m0.dmem (off c.ctx 88) c.a.height).1
     have hw01 := (win_at he (j := 0) hc0).2
     have hw0 := wsl_word he hS hA hAr hAa hAd (o := 8) (by omega) hw01
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((W.head.envAt k g st.data).load 2 8 8)
@@ -278,6 +301,26 @@ theorem head_panic (hn : W.n = c.n) (h1 : 0 < W.n) {P : (Nat → BitVec 64) → 
     have hjl : 0 < c.a.windows.length := by rw [he.winLen]; exact hc0
     have hw : c.win 0 = c.a.windows[0] := by simp [Call.win, hjl]
     rcases he.winsH _ (List.getElem_mem hjl) with h0 | h0 <;> rw [← hw] at h0 <;> simp_all
+
+omit hS in
+/-- **No run reaches the padding row's `panic_bounds_check`**: at a cut with the head's regions and aliases, its
+leaf's conditions say the padding row is shorter than its `n` words, which `TableFillPre`'s padding row contradicts. -/
+theorem pad_panic {O : Offs} (hO : O.fsz ≤ c.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hAr : A.rs = rsH O)
+    (hAa : A.aliases = aliasH O) (hAd : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8)) {n : Nat}
+    (hpad : c.kind.padding.size = n) {cs : List (SBool × Bool)} (hcs : CondsOk (A.envAt k g st.data) cs)
+    (h : padShort n cs = true) : False := by
+  obtain ⟨j, hj, hc⟩ := List.any_eq_true.mp h
+  rw [List.mem_range] at hj
+  have hv := mem_of_allOf hcs (List.contains_iff_mem.mp hc)
+  obtain ⟨⟨pp, ⟨-, -, -, hlen, -⟩, -⟩, -⟩ := he.ctxAt
+  have hl16 := ctx_word he hO hA hAr hAa hAd (by decide) hlen
+  rw [hpad] at hl16
+  have hn : n < 2 ^ 64 := hpad ▸ hlen.1
+  change CmpOp.apply .eq .W64 ((A.envAt k g st.data).load 1 16 8) (BitVec.ofNat 64 j) = true at hv
+  rw [hl16, ProverX64V3Clmul.Trace.eq_apply hn (by omega)] at hv
+  simp only [decide_eq_true_eq] at hv
+  omega
 
 /-- **A step of the windows' checks**: from window `j`'s cut, the run reaches a stop, the next window's cut or, after
 the last, the checks' end, every window up to the next tested. -/
@@ -439,7 +482,8 @@ theorem WinSite.chain (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {cod
 
 /-- **The head's step**: from the head, the run reaches a stop or window `1`'s cut, window `0` tested; the facts `X` of
 the head's other ghosts (`xH`) from the caller, at their values in the head's environment. -/
-theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code : List Directive}
+theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n)
+    (hrows : W.O.rowsLen = traceRowsOff c.kind + 24) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (hhw : W.HeadWalk code jt cuts)
     (hs : ∀ d ∈ W.stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
       Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
@@ -505,7 +549,7 @@ theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {
       | «at» i =>
         dsimp only at h hpc
         split at h
-        · exact (head_panic he hS hn (by omega) hA hAr hAa hAd' hcs h).elim
+        · exact (head_panic he hS hn (by omega) hrows hA hAr hAa hAd' hcs h).elim
         split at h
         · rename_i hst
           exact (fill_stop hA (by rw [hAr]; rfl) (by omega) hm (by simpa using h) (hs i (by simpa using hst))
