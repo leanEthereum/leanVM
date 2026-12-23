@@ -27,10 +27,10 @@ set_option Elab.async false
 
 sym_walk wJ := run code jt cuts cJ.i cJ.S
 
-/-- **A leaf of the walk from `cJ`**: the padding row's `panic_bounds_check`, RSP 8 into the frame; or `memcpy`'s call
-from `wJ.S14` (`wJ_call`, `wJ_regs`). -/
+/-- **A leaf of the walk from `cJ`**: the padding row's `panic_bounds_check`, the padding row shorter than its
+columns (`padShort`, no run gets there); or `memcpy`'s call from `wJ.S14` (`wJ_call`, `wJ_regs`). -/
 def jLeafOk (lf : Leaf) : Bool :=
-  (lf.stop == .at 650 && lf.S.reg .rsp == some (.ptr 0 8)) ||
+  (lf.stop == .at 650 && padShort 14 lf.conds) ||
     (lf.stop == .call "memcpy" 339 && lf.S == wJ.S14)
 
 theorem wJ_ok : (match run code jt cuts cJ.i cJ.S with

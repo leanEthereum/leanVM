@@ -51,6 +51,7 @@ def W : WinSite where
     | 14 => [(134, .ptr 2 0)]
     | _ => []
   stops := stops
+  panics := [550, 557, 562]
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 96) (.load 1 24 8))]
 

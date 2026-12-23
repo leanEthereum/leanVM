@@ -207,7 +207,7 @@ theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitV
       (fun g d => WinsP W.G c 8 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind (W.headStep he hS W_ok hn hG hp headWalk (stop_sites hp)
+  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk (stop_sites hp)
     (X := fun g d => MemAt c d ∧ GX c g) hA
     fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
   rcases h with h | ⟨ne, g1, h⟩

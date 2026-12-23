@@ -48,6 +48,7 @@ def W (x : Bool) : WinSite where
     | 14 => [(134, .ptr 2 0)]
     | _ => []
   stops := stops
+  panics := [553, 560, 565]
   head := head x
   xH := [(61, .load 8 0 8), (62, if x then .load 1 24 8 else .bin .add .W64 (.load 1 24 8) (.lit 32))]
 
@@ -57,10 +58,11 @@ def wOk (x : Bool) (j : Nat) (ne : Bool) : Prop :=
     | some lv => lv.all ((W x).leafOk j ne)
     | none => false) = true
 
-/-- **A leaf of the walk from `cJ x`**: the padding row's `panic_bounds_check`, RSP 8 into the frame; or `memcpy`'s
-call from `S` (the walk's call state: `wJT_call`, `wJT_regs`). -/
+/-- **A leaf of the walk from `cJ x`**: the padding row's `panic_bounds_check`, the padding row shorter than its
+columns (`padShort`, no run gets there); or `memcpy`'s call from `S` (the walk's call state: `wJT_call`,
+`wJT_regs`). -/
 def jLeafOk (S : SState) (lf : Leaf) : Bool :=
-  (lf.stop == .at 669 && lf.S.reg .rsp == some (.ptr 0 8)) || (lf.stop == .call "memcpy" 358 && lf.S == S)
+  (lf.stop == .at 669 && padShort 15 lf.conds) || (lf.stop == .call "memcpy" 358 && lf.S == S)
 
 /-- The stop calls' sites each call a stop entry. -/
 theorem stops_ok : stops.all (stopOk code jt) = true := by

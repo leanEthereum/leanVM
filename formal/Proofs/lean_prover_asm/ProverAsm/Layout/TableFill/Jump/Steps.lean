@@ -57,7 +57,7 @@ theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitV
       (fun g d => WinsP W.G c 14 none g ∧ MemAt c d) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind (W.headStep he hS W_ok hn hG hp headWalk (stop_sites hp) (X := fun _ d => MemAt c d) hA
+  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk (stop_sites hp) (X := fun _ d => MemAt c d) hA
     fun _ d _ hfs => MemAt.step he hS hmem hfs) fun st1 h => ?_
   rcases h with h | ⟨ne, g1, h⟩
   · exact .done _ (.inl h)
@@ -84,13 +84,11 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
     simp only [jLeafOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
     rcases h with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] <;> trivial
   · intro st1 hl
-    obtain ⟨hm, -, hpc⟩ := hl
+    obtain ⟨hm, hcs, hpc⟩ := hl
     have h := List.all_eq_true.mp hlv lf hlf
     simp only [jLeafOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
-    rcases h with ⟨hst, hrsp⟩ | ⟨hst, hSJ⟩
-    · rw [hst] at hpc
-      exact (fill_stop (W := W) hA rfl (by decide) hm hrsp (stop_sites hp 650 (by decide)) hpc).mono
-        fun _ h => .inl h
+    rcases h with ⟨-, hps⟩ | ⟨hst, hSJ⟩
+    · exact (pad_panic he hS hA hsh.rs hsh.al hsh.dirty hO.pad hcs hps).elim
     · rw [hst] at hpc
       rw [hSJ] at hm
       obtain ⟨hrdi, hrsi, hrdx, hrsp⟩ := wJ_regs
