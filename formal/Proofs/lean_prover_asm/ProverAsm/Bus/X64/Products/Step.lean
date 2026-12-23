@@ -606,6 +606,66 @@ theorem PoolMid.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
         (.inr (.inr (.inr (.inr ⟨i, hi, ProverAsm.Commit.X64.inRange_add _ hj⟩)))),
       (hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2⟩
 
+omit [Host] in
+/-- **The pool between a publication and the join across a step** that keeps data memory, the
+`Pool`'s bytes but at the publication's and the join's offsets, the workers' array, the statics and
+the `WORKER_ID` cell, to the runtime at `σ'` with the scratches holding `lines'` (a dispatch's
+`RtStep`). -/
+theorem PoolMid.step [Kraken.Labels] {σ0 : RtState} {m0 : MachineData} {σ σ' : RtState} {T : Nat}
+    {pool wp cell : BitVec 64} {sc : Scratches} {d d' : DataMem} (h : PoolMid σ0 m0 σ T pool wp cell sc d)
+    (hk : Kept d d')
+    (hag : ∀ i < poolBytes, ¬ProverX64V3Clmul.Runtime.PubOff i → ¬ProverX64V3Clmul.Runtime.JoinOff i →
+      d'.get? (pool + BitVec.ofNat 64 i) = d.get? (pool + BitVec.ofNat 64 i))
+    (hst : ∀ q, InRange wp (workerBytes * T) q ∨ ProverX64V3Clmul.Runtime.Statics q ∨ InRange cell 8 q →
+      d'.get? q = d.get? q)
+    {lines' : Nat → BitVec 64 × Nat} (hts : TlsScratch σ' T sc.tbs sc.off lines' d')
+    (hli : LinesIn σ0 m0 T sc lines') : PoolMid σ0 m0 σ' T pool wp cell sc d' :=
+  let ⟨d0, h0, hk0, hag0, hst0, _⟩ := h
+  ⟨d0, h0, hk0.trans hk, fun i hi h1 h2 => (hag i hi h1 h2).trans (hag0 i hi h1 h2),
+    fun q hq => (hst q hq).trans (hst0 q hq), lines', hts, hli⟩
+
+/-! ## The runtime across a dispatch -/
+
+omit [Host] in
+/-- The runtime's state for a callee that may call the runtime or dispatch (`next_site`,
+`next_inline`). -/
+theorem RtAtM.rtAt [Kraken.Labels] {σ0 σ : RtState} {m0 d : MachineData} {T : Nat}
+    {lines : Nat → BitVec 64 × Nat} (h : RtAtM rt σ0 m0 T lines σ d) : ProverAsm.Runtime.RtAt rt σ d.dmem :=
+  ⟨h.1, h.2.1⟩
+
+omit [Host] in
+/-- **Memory a call may change now is memory it could change at the entry**: the runtime now at
+`σ` (`RtAtM`), the scratches now holding `lines` (`LinesIn`), memory since kept mapped. -/
+theorem RtMem.entry [Kraken.Labels] {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : RtAtM rt σ0 m0 T sc.lines σ d) (hli : LinesIn σ0 m0 T sc lines) (hk : Kept m0.dmem d.dmem)
+    {p : BitVec 64} (h : RtMem σ T lines d.dmem p) : RtMem σ0 T sc.lines m0.dmem p := by
+  rcases h with h | h | ⟨i, hi, h⟩
+  · exact hrt.2.2 p h
+  · refine .inr (.inl ?_)
+    cases h0 : m0.dmem.get? p
+    · rfl
+    · have := hk p (by rw [h0]; rfl)
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  · rcases hli i hi p h with h | h | ⟨r, hr, h⟩
+    · exact .inl h
+    · exact .inr (.inl h)
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+      exact .inr (.inr ⟨j, List.mem_range.mp hj, h⟩)
+
+omit [Host] in
+/-- **The runtime after a dispatch** (`RtStep`) from the runtime at `σ` (`RtAtM`), the scratches
+holding `lines` (`LinesIn`) and memory kept mapped since the entry: the runtime at `σ'` as `RtAtM`,
+the scratches holding `lines'` (`TlsScratch`, `LinesIn`). -/
+theorem RtStep.entry [Kraken.Labels] {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
+    {d d' : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines σ d) (hli : LinesIn σ0 m0 T sc lines)
+    (hk : Kept m0.dmem d.dmem) (hs : RtStep rt T sc.tbs sc.off σ lines σ' lines' d d') :
+    RtAtM rt σ0 m0 T sc.lines σ' d' ∧ TlsScratch σ' T sc.tbs sc.off lines' d'.dmem ∧
+      LinesIn σ0 m0 T sc lines' :=
+  ⟨⟨hs.1.1, hs.1.2, fun p hp => RtMem.entry hrt hli hk (hs.2.2.2.2.1 p hp)⟩, hs.2.1,
+    fun i hi p hp => (RtMem.entry hrt hli hk (hs.2.2.1 i hi p hp)).imp_right
+      (Or.imp_right fun ⟨j, hj, h⟩ => ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩, h⟩)⟩
+
 end
 
 end
