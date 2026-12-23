@@ -122,13 +122,15 @@ structure Ok (O : Offs) (x : Ctx) : Prop where
 
 /-- **The runtime now**: at some `σ` in memory with the workers' scratches in place and the job's heap; owning only
 what the runtime could change from the entry; every live block of the entry but the scratches' lines still live;
-the blocks handed out since and kept `TABLES`' buffers. -/
+the blocks handed out since and kept `TABLES`' buffers; every block live now and not at the entry from what the
+runtime could change from the entry. -/
 def RtCur (x : Ctx) (d : DataMem) : Prop :=
   ∃ σ : RtState, RtAt x.rt σ d ∧ TlsScratch σ x.T x.tbs x.off x.lines d ∧
     JobHeap σ x.T x.tbs x.off x.lines gPowBlocks d ∧
     (∀ p, σ.own p → RtMem x.σ0 x.T x.lines x.m0.dmem p) ∧
     (∀ b ∈ x.σ0.live, (∀ i < x.T, b ≠ lineBlock (x.lines i)) → b ∈ σ.live) ∧
-    ∀ p, NewLive x.σ0 σ x.T x.lines x.lines p → InRegions (gPowBlocks d) p
+    (∀ p, NewLive x.σ0 σ x.T x.lines x.lines p → InRegions (gPowBlocks d) p) ∧
+    ∀ b ∈ σ.live, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p
 
 /-- **The memory at a cut**: the runtime now, `TABLES` in place with its buffers apart from the job's bytes and the
 windows and off the claim's stack, a built `TABLES` as at the entry, the direction flag clear. -/

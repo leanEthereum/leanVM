@@ -24,7 +24,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows Buf)
 public section
 
 /-- The frame's words of the cuts from the piece on: their offsets from RSP. -/
-def frameOffs (O : Offs) : List Nat :=
+@[expose] def frameOffs (O : Offs) : List Nat :=
   [O.stop, O.hp, O.pad, O.np, O.clo, O.wo] ++ O.extra.map (·.1) ++ [O.s32, O.n32, O.p63, O.n256, O.p256] ++
     [O.t, O.h, O.L, O.b32]
 
@@ -94,13 +94,14 @@ theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 :
     {σ σ' : RtState} (hown : ∀ p, σ.own p → RtMem x.σ0 x.T x.lines x.m0.dmem p)
     (hlive : ∀ b ∈ x.σ0.live, (∀ i < x.T, b ≠ lineBlock (x.lines i)) → b ∈ σ.live)
     (hnew : ∀ p, NewLive x.σ0 σ x.T x.lines x.lines p → InRegions (gPowBlocks m.dmem) p)
+    (hfr : ∀ b ∈ σ.live, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p)
     (hstep : RtStep x.rt x.T x.tbs x.off σ x.lines σ' x.lines m m')
     (hjh : JobHeap σ' x.T x.tbs x.off x.lines gPowBlocks m'.dmem) (hgp : GPowTablesMem (fun _ ↦ True) m'.dmem)
     (hnew' : ∀ p, NewLive σ σ' x.T x.lines x.lines p → InRegions (gPowBlocks m'.dmem) p)
     (hbuilt : gPowBlocks m.dmem ≠ [] → gPowBlocks m'.dmem = gPowBlocks m.dmem)
     (hfresh : gPowBlocks m.dmem = [] → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2,
       RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i)) (hdf : m'.df = false) : MemOk x m' := by
-  obtain ⟨hrt', htls', -, hlv, hown'⟩ := hstep
+  obtain ⟨hrt', htls', -, hlv, hown', hfr'⟩ := hstep
   have back : ∀ p, RtMem σ x.T x.lines m.dmem p → RtMem x.σ0 x.T x.lines x.m0.dmem p :=
     fun p h ↦ rtMem_back hown hk0 h
   have blk : ∀ b ∈ gPowBlocks m'.dmem, (b ∈ gPowBlocks m.dmem) ∨
@@ -109,8 +110,10 @@ theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 :
     by_cases h0 : gPowBlocks m.dmem = []
     · exact .inr fun i hi ↦ back _ (hfresh h0 b hb i hi)
     · exact .inl (hbuilt h0 ▸ hb)
-  refine ⟨⟨σ', hrt', htls', hjh, fun p ho ↦ ?_, fun b hb hnl ↦ hlv b (hlive b hb hnl) hnl, fun p hp ↦ ?_⟩,
-    gPowTablesMem_mono hgp fun b hb ↦ ?_, fun hne ↦ ?_, fun b hb i hi hs ↦ ?_, hdf⟩
+  refine ⟨⟨σ', hrt', htls', hjh, fun p ho ↦ ?_, fun b hb hnl ↦ hlv b (hlive b hb hnl) hnl, fun p hp ↦ ?_,
+      fun b hb hb0 p hp ↦ (Classical.em (b ∈ σ.live)).elim (fun hbs ↦ hfr b hbs hb0 p hp)
+        fun hbs ↦ back p (hfr' b hb hbs p hp)⟩,
+    gPowTablesMem_of_blocks hgp fun b hb ↦ ?_, fun hne ↦ ?_, fun b hb i hi hs ↦ ?_, hdf⟩
   · exact back p (hown' p ho)
   · obtain ⟨b, hb, hn, hnl, hin⟩ := hp
     by_cases hbs : b ∈ σ.live
@@ -180,7 +183,7 @@ theorem Ok.stdFrame (hx : Ok O x) (hcr : CutRegs O) {g : Nat → BitVec 64} {st 
 /-- **The block piece**: from `c67`, the table's piece (`FillBlockSpec`) to `c730`, block `t` in the buffer; or a
 stop. -/
 theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutRegs O)
-    {keep : List (Nat × Nat)} {regs : List Reg64} (hkeep : ∀ o ∈ frameOffs O, (o, 8) ∈ keep)
+    {keep : List (Nat × Nat)} {regs : List Reg64} (hkeep : ∀ o ∈ frameOffs O, ∃ e ∈ keep, e.1 ≤ o ∧ o + 8 ≤ e.1 + e.2)
     (hrbx : O.woRbx = true → .rbx ∈ regs) {FA : FillEnv → FillArgs → Nat → MachineData → Prop}
     (hFA : ∀ t m, StdFrame O x t m → FA x.y x.a t m)
     (hspec : FillBlockSpec x.rt x.Sb x.kind k O.hd O.tl fs bo keep regs FA)
@@ -210,7 +213,7 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
   have hl := hx.lo_le_fr
   have hf := hx.fr_toNat
   have hlo := hx.lo_toNat
-  obtain ⟨σ, hrt, htls, hjh, hown, hlive, hnew⟩ := hM.rt
+  obtain ⟨σ, hrt, htls, hjh, hown, hlive, hnew, hfr⟩ := hM.rt
   set t := (g 25).toNat
   -- the stack below RSP and the piece's frame: on the claim's stack
   have below : ∀ a, scratchRet st.data x.Sb a → scratchRet x.m0 x.S a ∧ (x.fr O).toNat + 8 - x.Sb ≤ a.toNat ∧
@@ -277,8 +280,9 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
     · exact h3.2.2 (.inr (.inr (.inl h)))
     · exact h3.2.2 (.inr (.inl (rtMem_back hown hk0 h)))
   have notW_keep : ∀ o ∈ frameOffs O, ∀ i < 8, ¬ W (x.fr O + BitVec.ofNat 64 (o + 8 + i)) :=
-    fun o ho i hi ⟨_, hk'⟩ ↦ hk' ⟨(o, 8), hkeep o ho, i, hi, by
-      rw [hrsp, Ctx.rsp, add_add_ofNat]; congr 2; dsimp only; omega⟩
+    fun o ho i hi ⟨_, hk'⟩ ↦ by
+      obtain ⟨e, he, h1, h2⟩ := hkeep o ho
+      exact hk' ⟨e, he, o - e.1 + i, by omega, by rw [hrsp, Ctx.rsp, add_add_ofNat]; congr 2; omega⟩
   have hgot : E.base 2 = gotAddr "memcpy" := by
     show ((((c67 O).regions g)[2]?).map (·.1)).getD 0 = _
     rw [hreg]; rfl
@@ -333,7 +337,7 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
   · simp [c730, base] at hq
   · -- the facts at the piece's end
     have hdfm : st'.data.df = false := hdf'
-    have hM' := MemOk.ofPiece hx hM hk0 hown hlive hnew hstep hjh' hgp' hnew' hbuilt' hfresh' hdfm
+    have hM' := MemOk.ofPiece hx hM hk0 hown hlive hnew hfr hstep hjh' hgp' hnew' hbuilt' hfresh' hdfm
     have hW' : WinOk x (tk g) 0 0 st'.data.dmem := hW.frame hframe (fun p hp hwin ↦ by
       rcases hp.1 with h | h | h | h
       · exact hx.stk_notWin (below _ (by simp only [scratch, scratchRet, InRange] at h ⊢; omega)).1 hwin

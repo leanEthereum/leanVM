@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.FillJob.Tramp.Ctx
 public import ProverAsm.Witness.X64.Tramp.RtTrack
 public import ProverAsm.Runtime.FirstDispatch
+public import ProverAsm.Layout.FillJob.Post
 
 /-!
 # The fills' trampolines: what the entry gives
@@ -162,6 +163,27 @@ theorem Ok.lowStack (hx : Ok O x) {p : BitVec 64}
   have := p.isLt; have := x.lo.isLt; have := (x.fr O).isLt
   exact hx.stackOf (by omega) (by omega)
 
+/-- A byte between the claim's stack's bottom and RSP at the entry is on its scratch stack (`RtFrame`'s). -/
+theorem Ok.scratchOf (hx : Ok O x) {p : BitVec 64} (h1 : x.lo.toNat ≤ p.toNat) (h2 : p.toNat < x.rsp0.toNat) :
+    scratch x.m0 x.S p := by
+  have hlo := hx.lo_toNat
+  simp only [scratch, InRange]
+  rw [BitVec.toNat_sub]
+  simp only [Ctx.lo, Ctx.rsp0] at *
+  have := (rspOf x.m0 - BitVec.ofNat 64 x.S).isLt
+  omega
+
+/-- The outer stack lies in the claim's scratch stack. -/
+theorem Ok.lowScratch (hx : Ok O x) {p : BitVec 64}
+    (h : InRange x.lo (x.fr O - x.lo).toNat p) : scratch x.m0 x.S p := by
+  have hf := hx.lo_le_fr
+  have hfr := hx.fr_toNat
+  have := hx.fsz56
+  simp only [InRange] at h
+  rw [BitVec.toNat_sub, BitVec.toNat_sub] at h
+  have := p.isLt; have := x.lo.isLt; have := (x.fr O).isLt
+  exact hx.scratchOf (by omega) (by omega)
+
 /-- **A byte of the claim's stack above the outer stack is no outer memory.** -/
 theorem Ok.notOut_stack (hx : Ok O x) {p : BitVec 64} (h : scratchRet x.m0 x.S p)
     (hlow : ¬ InRange x.lo (x.fr O - x.lo).toNat p) : ¬ x.Out O p := by
@@ -207,15 +229,6 @@ theorem Ok.notOut_got (hx : Ok O x) {l : Label} (hm : l ∈ runtimeSyms) {j : Na
 
 /-! ## The memory facts survive the trampoline's writes -/
 
-/-- `TABLES`' buffers meet `LiveJ`, from `GPowTablesMem`. -/
-theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d)
-    (hL : ∀ b ∈ gPowBlocks d, L' b) : GPowTablesMem L' d := by
-  obtain ⟨hmap, hnw, hal, h3 | ⟨h0, hk⟩⟩ := h
-  · exact ⟨hmap, hnw, hal, .inl h3⟩
-  refine ⟨hmap, hnw, hal, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
-  obtain ⟨buf, cap, hc, hbf, hl, hcap, -, hks⟩ := hk k hk2
-  exact ⟨buf, cap, hc, hbf, hl, hcap, hL _ (vec_mem_gPowBlocks h0 hk2 hc hbf), hks⟩
-
 /-- A byte of the claim's stack or of the windows of the height. -/
 abbrev StkWin (x : Ctx) (p : BitVec 64) : Prop :=
   scratchRet x.m0 x.S p ∨ InRegions (fillColRegions x.kind x.a) p
@@ -240,7 +253,7 @@ theorem MemOk.frame (hx : Ok O x) {d d' : MachineData} (h : MemOk x d) (hk : Kep
     · exact (gPowBlocks_live h.gp b hb j hj).2 hw
   have hT : ∀ p, T56 p → d'.dmem.get? p = d.dmem.get? p := fun p hp ↦ hs p fun hw ↦ (hoff p hw).2.2 hp
   have hg : gPowBlocks d'.dmem = gPowBlocks d.dmem := gPowBlocks_agree hT
-  obtain ⟨σ, hrt, htls, hjh, hown, hlive, hnew⟩ := h.rt
+  obtain ⟨σ, hrt, htls, hjh, hown, hlive, hnew, hfresh⟩ := h.rt
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp ho ↦
     notRtMem (hoff p hp).1 (hoff p hp).2.1 (hown p ho)
   refine ⟨⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun h ↦ notOwn p h hp,
@@ -251,7 +264,7 @@ theorem MemOk.frame (hx : Ok O x) {d d' : MachineData} (h : MemOk x d) (hk : Kep
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun b hb ↦ hjh b (hg ▸ hb), hown, hlive, fun p hp ↦ by rw [hg]; exact hnew p hp⟩,
+    fun b hb ↦ hjh b (hg ▸ hb), hown, hlive, (fun p hp ↦ by rw [hg]; exact hnew p hp), hfresh⟩,
     gPowTablesMem_agree h.gp fun p hp ↦ hs p fun hw ↦ hp.elim (fun h56 ↦ (hoff p hw).2.2 h56) (hblk p hw),
     fun hne ↦ hg.trans (h.built hne), by rw [hg]; exact h.off, hdf⟩
 

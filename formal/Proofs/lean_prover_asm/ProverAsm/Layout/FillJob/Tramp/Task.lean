@@ -30,6 +30,7 @@ structure BufOk (O : Offs) : Prop where
   bufIn : O.buf + 8 + 256 * O.nCols ≤ O.fsz - 48
   slots : ∀ o ∈ [O.stop, O.hp, O.pad, O.np, O.clo, O.wo, O.s32, O.n32, O.p63, O.n256, O.p256, O.t, O.h, O.L,
     O.b32, O.src], o + 8 ≤ O.buf
+  extra : ∀ e ∈ O.extra, e.1 + 8 ≤ O.buf
 
 /-! ## Arithmetic -/
 
