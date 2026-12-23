@@ -1,9 +1,11 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeCuts
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeCuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public import ProverAsm.Heavy
@@ -35,6 +37,9 @@ open ProverX64V3Clmul.KeccakGkr.WitnessProve
 set_option Elab.async false
 
 public section
+
+/-- A call's return address, region `0`'s bytes `8` to `16`. -/
+@[expose] def cretF : List (Nat × Nat × Nat) := [(0, 8, 16)]
 
 /-- The cuts of the stretch. -/
 @[expose] def freeCuts : List Nat := [1165, 1171, 1177, 1178, 1184, 1191, 1197, 1203, 1215, 1222, 1239]
@@ -69,6 +74,13 @@ capacity and length (`87`, `89`). -/
 @[expose] def σ1239 : List (Nat × Sym) :=
   [(84, .var 60), (85, .var 61), (86, .var 62), (87, .var 55), (89, .var 55)]
 
+/-- The loop's ghosts at its two entries, as the code computes them: the first fold's cursor
+`108 + 32` and count `102` (`leaq 32(%rbx), %r14`, `1157`); the next's `56` on and one fewer
+(`addq $56, %r14`, `decq %r15`, `1162`, `1163`). -/
+theorem σ1165_eq : σ1165a = [(122, .bin .add .W64 (.var 108) (.lit 32)), (123, .var 102),
+      (124, .var 108)] ∧
+    σ1165c = [(122, .bin .add .W64 (.lit 56) (.var 122)), (123, .bin .sub .W64 (.var 123) (.lit 1)),
+      (124, .bin .add .W64 (.lit 56) (.var 124))] := by heavy_decide
 
 theorem e1178a : edgeOkF 18 [] c1153 c1178 8 w1153.S0 lim0 = true := by heavy_decide
 theorem e1178a_cov : (c1153.dirty ++ lim0).all (covered [] [] c1153 c1178) = true := by heavy_decide
@@ -141,6 +153,20 @@ theorem ww1215 : writesWithin w1215.S1 lim0 = true ∧ w1215.S1.reg .rsp = some 
     w1215.S1.reg .rdx = some (times24 (.var 55)) ∧ w1215.S0.reg .rsp = some (.ptr 0 16) := by
   heavy_decide
 theorem ww1222 : writesWithin w1222.S0 lim0 = true := by heavy_decide
+
+
+/-- The leaves that reach a cut write below region `0`'s `1576` (`limMu`), off the first claim's
+`mu`. -/
+theorem wmuF : writesWithin w1153.S0 limMu = true ∧ writesWithin w1153.S1 limMu = true ∧
+    writesWithin w1177.S0 limMu = true ∧ writesWithin w1178.S0 limMu = true ∧
+    writesWithin w1184.S0 limMu = true ∧ writesWithin w1191.S0 limMu = true ∧
+    writesWithin w1197.S0 limMu = true ∧ writesWithin w1203.S1 limMu = true ∧
+    writesWithin w1215.S1 limMu = true ∧ writesWithin w1222.S0 limMu = true := by heavy_decide
+
+/-- The leaves that call `free` write nothing but the return address (`cretF`). -/
+theorem wcF : writesWithin w1165.S1 cretF = true ∧ writesWithin w1171.S1 cretF = true ∧
+    writesWithin w1178.S1 cretF = true ∧ writesWithin w1184.S1 cretF = true ∧
+    writesWithin w1191.S1 cretF = true ∧ writesWithin w1197.S1 cretF = true := by heavy_decide
 
 end
 

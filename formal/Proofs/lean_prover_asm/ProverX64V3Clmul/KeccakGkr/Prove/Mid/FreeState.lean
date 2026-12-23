@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SeamsKeep
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeRun
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1State
 
 /-!
 # `Witness::prove` after `step_sums`' dispatch: the states of the frees and `to_vec` (x86-64)
@@ -115,13 +116,26 @@ def PF (bl : Call → (Nat → BitVec 64) → List Region) (c : Call) (g : Nat �
     (d : MachineData) : Prop :=
   FK c g d ∧ MidRun c (bl c g) d
 
+/-- `block_weights`' clone (ghost `88`), `24` bytes a weight. -/
+def cloneBl (c : Call) (g : Nat → BitVec 64) : Region := (g 88, 24 * c.output.blockWeights.size)
+
+/-- **After `to_vec`'s `malloc`** (`c1215`): the clone (ghost `88`) null, or `8`-aligned and a new
+block of the run. -/
+def P1215 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  FK c g d ∧ (g 88 ≠ 0 → (g 88).toNat % 8 = 0 ∧ MidRun c (cloneBl c g :: baseBlF c g) d)
+
+/-- **After `to_vec`'s `memcpy`** (`c1222`): the clone a block of the run holding `block_weights`. -/
+def P1222 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  FK c g d ∧ g 88 ≠ 0 ∧ MidRun c (cloneBl c g :: baseBlF c g) d ∧
+    SliceAt 24 8 (F192At fun _ ↦ True) d.dmem (g 88).toNat c.output.blockWeights.toList
+
 end
 
 /-! ## The facts across a change of memory -/
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
+variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 omit [Kraken.Labels] in
 theorem nM_pos : 0 < nM c := Nat.two_pow_pos _
@@ -182,17 +196,74 @@ theorem FoldsH.keep {tns : List (BitVec 64 × BitVec 64)} (h : FoldsH c g tns d)
     agreeOn_capBl hag (by rw [h.g107, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64])
   exact { h with hdr := fun i hi ↦ (h.hdr i hi).keep (hA.sub (by omega)) }
 
-/-- `MidRun` over a permutation of the blocks. -/
-theorem MidRun.perm {bl bl' : List Region} (h : MidRun c bl d) (hp : bl.Perm bl') :
-    MidRun c bl' d := by
-  obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := h
-  refine ⟨⟨lines, σc, { hr with
-    blocks := fun b hb ↦ hr.blocks b (hp.mem_iff.mpr hb)
-    blOff := fun b hb ↦ hr.blOff b (hp.mem_iff.mpr hb) }⟩,
-    fun b hb ↦ hpos b (hp.mem_iff.mpr hb), (List.Pairwise.perm hdj hp ?_)⟩
-  intro a b hab
-  unfold Apart at hab ⊢
-  omega
+
+/-- **`FK` across a change of memory** that keeps `baseBlF`'s blocks and the first claim's `mu`. -/
+theorem FK.keepB (h : FK c g d) (hag : AgreeBl (baseBlF c g) d.dmem d'.dmem)
+    (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
+    (hdf : d'.df = false) : FK c g d' :=
+  h.keep (hag.of_sub fun _ hb ↦ List.mem_append_left _ hb)
+    (hag _ (List.mem_append_right _ List.mem_cons_self))
+    (hag _ (List.mem_append_right _ (List.mem_cons_of_mem _ (by
+      rw [capBl_sums h.sumsLen.2.2.1 h.sumsLen.2.1 h.sumsLen.2.2.2]; exact List.mem_singleton_self _))))
+    hmu hdf
+
+/-- **The first claim's `mu`** from the frame's bytes `16` to `2016` (region `0`'s). -/
+theorem mu_of_frame (he : Entry c) {dd dd' : DataMem}
+    (h : AgreeOn dd dd' (c.base + BitVec.ofNat 64 16) 2000) :
+    AgreeOn dd dd' (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length) := by
+  have hl : (firstM c).mu.length = 16 := muM_length he
+  rw [ofNat_fr, hl, show (1560 + 16 : Nat) = 16 + 1560 from rfl, ← add_add_ofNat]
+  exact h.sub (by omega)
+
+omit [Kraken.Labels] in
+/-- `MidK` reads only ghosts below `84`. -/
+theorem MidK.congr84 (h : MidK c g d) (e : ∀ i < 84, g' i = g i) : MidK c g' d := by
+  have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
+  have e35 := e 35 (by decide); have e36 := e 36 (by decide); have e37 := e 37 (by decide)
+  have e38 := e 38 (by decide); have e39 := e 39 (by decide); have e43 := e 43 (by decide)
+  have e51 := e 51 (by decide); have e52 := e 52 (by decide); have e53 := e 53 (by decide)
+  exact ⟨h.df, e30.trans h.g30, e31.trans h.g31, e56.trans h.g56, by rw [e36]; exact h.seg,
+    e37.trans h.segLen, by rw [e35]; exact h.segCap, fun h0 ↦ e35.trans (h.segCap0 h0),
+    by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
+    h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
+
+/-- The ghosts the facts read: below `84` (and `100`–`121` for the loop's). -/
+abbrev KeepG (g g' : Nat → BitVec 64) : Prop := ∀ i < 122, (i < 84 ∨ 89 < i) → g' i = g i
+
+omit [Kraken.Labels] in
+theorem baseBlF_congr (e : KeepG g g') : baseBlF c g' = baseBlF c g := by
+  simp only [baseBlF, keptBl, segBl, capBl, e 35 (by decide) (by decide), e 36 (by decide) (by decide),
+    e 38 (by decide) (by decide), e 43 (by decide) (by decide), e 51 (by decide) (by decide),
+    e 52 (by decide) (by decide), e 60 (by decide) (by decide), e 61 (by decide) (by decide),
+    e 81 (by decide) (by decide), e 82 (by decide) (by decide)]
+
+/-- `FK` reads only the ghosts `KeepG` keeps. -/
+theorem FK.congr (h : FK c g d) (e : KeepG g g') : FK c g' d := by
+  have e' : ∀ i, i < 84 → g' i = g i := fun i hi ↦ e i (by omega) (.inl hi)
+  exact ⟨h.k.congr84 e', by rw [e' 82 (by decide)]; exact h.sums,
+    by rw [e' 83 (by decide), e' 81 (by decide)]; exact h.sumsLen,
+    by rw [e' 61 (by decide)]; exact h.cw, by rw [e' 62 (by decide), e' 60 (by decide)]; exact h.cwLen,
+    by rw [e' 54 (by decide)]; exact h.bw, by rw [e' 55 (by decide)]; exact h.bwLen,
+    by rw [e 112 (by decide) (by decide), e 113 (by decide) (by decide)]; exact h.tls⟩
+
+omit [Kraken.Labels] in
+/-- The folds' facts read only ghosts below `122`. -/
+theorem FoldsH.congr {tns : List (BitVec 64 × BitVec 64)} (h : FoldsH c g tns d)
+    (e : ∀ i < 122, g' i = g i) : FoldsH c g' tns d := by
+  exact ⟨h.len, by rw [e 102 (by decide)]; exact h.g102, by rw [e 107 (by decide)]; exact h.g107,
+    by rw [e 108 (by decide)]; exact h.buf, by rw [e 108 (by decide)]; exact h.hdr⟩
+
+omit [Kraken.Labels] in
+theorem bl1178_congr (e : ∀ i < 122, g' i = g i) : bl1178 c g' = bl1178 c g := by
+  simp only [bl1178, bl1184, bl1191, bl1197, baseBlF_congr (fun i hi _ ↦ e i hi),
+    e 100 (by decide), e 101 (by decide), e 103 (by decide), e 104 (by decide), e 105 (by decide),
+    e 106 (by decide), e 107 (by decide), e 108 (by decide)]
+
+
+/-- **`block_weights` is not empty** at `c883`: `64 · 2^slot_log` weights (`P883.bws`), so that
+`FK.bwLen` holds from there and `to_vec` allocates. -/
+theorem P883.bwPos (h : P883 c g d) : 0 < c.output.blockWeights.size := by
+  rw [h.bws]; exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
 
 end
 
