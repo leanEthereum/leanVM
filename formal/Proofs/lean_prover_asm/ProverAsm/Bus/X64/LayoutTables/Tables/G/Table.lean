@@ -141,8 +141,8 @@ theorem GFacts.regh {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g g' 
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
   have h22 : g' 22 = g 22 := hg 22 (.inl rfl)
   refine ⟨⟨hdf, hP.keep hg, σ, s, hrt, ?_, ?_, hat⟩, hpad⟩
-  · simpa only [h22] using hperm
-  · simpa only [h22] using hnb
+  · simpa only [GRecs.rb_eq h22] using hperm
+  · simpa only [GRecs.rb_eq h22] using hnb
 
 /-- **G's facts with other `cols` columns**, none of them in a ghost. -/
 theorem GFacts.reset {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -198,7 +198,8 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     {c : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (GFacts rt σ0 m0 c r []) g st)
     (hg : ∀ d2 j', (j' = 17 ∨ j' = 22 ∨ j' = 46 ∨ (31 ≤ j' ∧ j' < 31 + c)) →
-      gC (σTab (r.co + 16)) [(.rax, 48)] [] ((cutG iA regsA wA [] retA).envAt k g st.data) d2 j' = g j') :
+      gC (σTab (r.co + 16)) [(.rax, 48)] [] ((cutG iA regsA wA [] retA).envAt k g st.data) d2 j' = g j')
+    (hbuf : r.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (TabM rt σ0 m0 c { r with co := co, fo := fo } r.cn.length) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -243,7 +244,7 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
         have := copy_same hm hb0 h2 hcp hmap
         rwa [Env.base_eq hb0] at this
     have hF1 : GFacts rt σ0 m0 c { r with co := co, fo := fo } [] g st1.data :=
-      GFacts.leafWith hpre hS hA hA0 hm hwi (fun h => .inl h) (fun x hx => by cases hx) rfl fun s hat hag =>
+      GFacts.leafWith hpre hS hA hA0 hm hwi (fun h => .inl h) (fun x hx => by cases hx) rfl rfl fun s hat hag =>
         ⟨s, hat.moveCF (hcp := hcpo) hn hf hfs hvs hag (fun q hq => untouched_same hm hb0 (hts q hq)
           (List.all_eq_true.mp hun q hq)) (hsame hmc (by omega) (by omega))
           (hsame hmf (by omega) (by omega)), .refl _⟩
@@ -252,7 +253,8 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
         Nat.mod_eq_of_lt hlen']
     exact g_mallocR (A := cutG iA regsA wA [] retA) (B := cutG iB regsB wB [] retB) (padF := fun _ => [])
       (Q := TabG r.cn.length) hmal hSr hpre hA0 rfl rfl rfl rfl rfl rfl rfl hA hm
-      hpc hF1 (fun s _ => cutG_born (by simp) fun x hx => by simp [blksAt] at hx) hok hcv hrsp hrdi1 (by omega)
+      hpc hF1 (fun s _ => cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => by simp [blksAt] at hx)
+      hok hcv hrsp hrdi1 (by omega)
       hrec2 hg (fun _ => rfl) (fun _ => rfl) fun _ => ⟨hlenL, tabBytes_eval hlenL⟩
 
 /-- **`malloc`'s null test**, from a cut `A` of G (no blocks) to `B`: a null block stops at the error handler `l`;
@@ -268,7 +270,8 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     (hcv : ((cutG iA regsA wA [] retA).dirty ++ []).all
       (coveredP [] [] (cutG iA regsA wA [] retA) (cutG iB regsB wB [] retB) 10) = true)
     {c len : Nat} {r : GRecs} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabM rt σ0 m0 c r len) g st) :
+    (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabM rt σ0 m0 c r len) g st)
+    (hbuf : r.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (TabB rt σ0 m0 c r len) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
@@ -283,7 +286,8 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   have hF' := hF.same (fun a _ => hs a fun ⟨q, hq, _⟩ => by cases hq) (hm.kept_ro hA.wf) hm.df
   exact g_drop (A := cutG iA regsA wA [] retA) (B := cutG iB regsB wB [] retB) (p := 10) hpre hS rfl rfl rfl le_rfl
     rfl rfl rfl rfl rfl hA hF
-    (cutG_born (by simp) fun x hx => by simp [blksAt] at hx) hm hpc hok hcv ⟨hF', hQ⟩
+    (cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => by simp [blksAt] at hx) hm hpc hok hcv
+    ⟨hF', hQ⟩
 
 /-- **`memset` of the padding's first `len - 1` elements**, from a cut `A` of G (no blocks) past the null test to
 `B`: the branch for one element is impossible (`2 ≤ len`); `memset` zeroes the first `24 · len - 24` bytes. -/
@@ -302,7 +306,8 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
     {c len : Nat} {r : GRecs} (hlen : 2 ≤ len) (hlen' : 24 * len < 2 ^ 64)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabB rt σ0 m0 c r len) g st) :
+    (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabB rt σ0 m0 c r len) g st)
+    (hbuf : r.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (TabS rt σ0 m0 c r len) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -330,8 +335,11 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
     exact BitVec.add_zero _
   have hF1 := GFacts.leaf hpre hS (hA.reP (P' := GFacts rt σ0 m0 c r [(g 48, 24 * len)]) hA.p.1) hA0 hm
     (callOk2_within hok) (fun h => .inl h) hun hrec2
-  obtain ⟨⟨hdf1, hP1, σ, s, hrt1, hperm1, hnb1, hat1⟩, hpad⟩ := hF1
-  beta_reduce at hperm1 hnb1
+  obtain ⟨⟨hdf1, hP1, σ, s, hrt1, hperm1o, hnb1o, hat1⟩, hpad⟩ := hF1
+  beta_reduce at hperm1o hnb1o
+  have hperm1 := hperm1o
+  have hnb1 := hnb1o
+  simp only [GRecs.rb_true hbuf, List.singleton_append] at hperm1 hnb1
   have hB := hnb1 (g 48, 24 * len) (by simp)
   have hBnw : (g 48).toNat + 24 * len ≤ 2 ^ 64 := hB.2.1
   have hpw := live_pairwise hrt1 hperm1
@@ -378,7 +386,7 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
     · exact ⟨(newBlk_byte (S := S) hnb1 ⟨(g 48, 24 * len), by simp, (hblkB h).1⟩).2.2.1,
         not_in_rest hpw (fun x hx => (hnb1 x hx).2.1) (hblkB h).1⟩
     · refine ⟨fun hm => (callee_out hpre hSr hrsp h).2 hm rfl, fun ⟨x, hx, hxp⟩ => ?_⟩
-      have hbx := hnb1 x (List.mem_append_right _ hx)
+      have hbx := hnb1 x (List.mem_cons_of_mem _ hx)
       have hxp' := (inRange_iff hbx.2.1).mp hxp
       obtain ⟨i, hi, rfl⟩ := addr_of_range hxp'.1 hxp'.2
       exact NewBlk.not_stack hpre hbx hi (hscB h)
@@ -387,7 +395,7 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq => by cases hq),
     alignedG_ok hpre hS rfl rfl (show g 17 = _ from h17) (show g 46 = _ from g46_label hA rfl rfl),
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)),
-    ⟨⟨⟨hdf2, hP1, σ, s, ?_, hperm1, fun x hx => (hnb1 x hx).kept hk2, ?_⟩, hpad⟩, h53, h54⟩, fun i hi => ?_⟩
+    ⟨⟨⟨hdf2, hP1, σ, s, ?_, hperm1o, fun x hx => (hnb1o x hx).kept hk2, ?_⟩, hpad⟩, h53, h54⟩, fun i hi => ?_⟩
   · -- the call's bytes are outer memory or were not data memory
     rcases h with h | h
     · obtain ⟨-, i, hi, rfl⟩ := hblkB h
@@ -427,7 +435,8 @@ theorem g_tabLast (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (hcv : ((cutG iA regsA wA [] retA).dirty ++ []).all
       (covered [(55, lastAt)] [] (cutG iA regsA wA [] retA) (cutG iB regsB wB [(55, 24)] retB)) = true)
     {c len : Nat} {r : GRecs} (hlen : 2 ≤ len) (hc : c ≤ 24) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabS rt σ0 m0 c r len) g st) :
+    (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabS rt σ0 m0 c r len) g st)
+    (hbuf : r.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(55, 24)] retB)
       (TabL rt σ0 m0 c r len) g' st') st := by
   have hA0 : Std0 (cutG iA regsA wA [] retA) = true := rfl
@@ -437,6 +446,7 @@ theorem g_tabLast (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hB := hF.1.2.2.choose_spec.choose_spec.2.2.1 (g 48, 24 * len) (by simp)
   have hBnw : (g 48).toNat + 24 * len ≤ 2 ^ 64 := hB.2.1
   have hpw := live_pairwise hF.1.2.2.choose_spec.choose_spec.1 hF.1.2.2.choose_spec.choose_spec.2.1
+  simp only [GRecs.rb_true hbuf, List.singleton_append] at hpw
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hs := hm.sameOutside_within hA.wf hwi
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a => hs a fun ⟨q, hq, _⟩ => by cases hq
@@ -484,7 +494,8 @@ theorem g_tabLast (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     · rw [h55, addr_add] at he
       exact NewBlk.not_mine (S := S) hB (show 24 * len - 24 + i < 24 * len by omega) (he ▸ hmn)
     · exact apart_ne (x := (g 48, 24 * len)) (y := (g 22, 624)) (List.rel_of_pairwise_cons hpw
-        (List.mem_cons_self)) hBnw (hF.1.2.2.choose_spec.choose_spec.2.2.1 (g 22, 624) (by simp)).2.1 hblk
+        (List.mem_cons_self)) hBnw
+        (hF.1.2.2.choose_spec.choose_spec.2.2.1 (g 22, 624) (by simp [GRecs.rb, hbuf])).2.1 hblk
         (he ▸ h22)
   · -- handed out of the runtime's memory or unmapped memory
     rw [h55, addr_add]
@@ -516,7 +527,8 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     (hz : ((List.range 3).all fun j => wrote Sy 10 (8 * j) (.lit 0)) = true)
     (hts' : r'.ts.Perm (r.ts ++ [(ot, i)])) (hn' : r'.named = false) (hf' : r'.fl = none) (hfs' : r'.fs = [])
     (hvs' : r'.vs = []) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 (cutG iA regsA wA [(55, 24)] retA) (TabL rt σ0 m0 c r len) g st) :
+    (hA : AtT k S σ0 m0 (cutG iA regsA wA [(55, 24)] retA) (TabL rt σ0 m0 c r len) g st)
+    (hbuf : r.buf = true := by rfl) (hbuf' : r'.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (GFacts rt σ0 m0 0 r' []) g' st') st := by
   have hA0 : Std0 (cutG iA regsA wA [(55, 24)] retA) = true := rfl
@@ -526,6 +538,7 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   have hpk := hF.2 (g 48, 24 * len) (by simp)
   obtain ⟨⟨-, -, σ, s0, hrt, hperm, hnb, -⟩, -⟩ := hF
   beta_reduce at hperm hnb
+  simp only [GRecs.rb_true hbuf, List.singleton_append] at hperm hnb
   have hB := hnb (g 48, 24 * len) (by simp)
   have hBnw : (g 48).toNat + 24 * len ≤ 2 ^ 64 := hB.2.1
   have hlast : (g 55).toNat = (g 48).toNat + (24 * len - 24) := by
@@ -588,7 +601,7 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   -- the records: the `Table` joins the `Table`s
   have hF1 : GFacts rt σ0 m0 c { r' with cl := r.cl } [] g st1.data := by
     refine GFacts.leafWith hpre hS (hA.reP (P' := GFacts rt σ0 m0 c r [(g 48, 24 * len)]) hA.p.1.1.1) hA0 hm hwi
-      hlim (fun x hx => by cases hx) rfl fun s hat hag => ?_
+      hlim (fun x hx => by cases hx) rfl (hbuf'.trans hbuf.symm) fun s hat hag => ?_
     obtain ⟨⟨htA, hvl, -⟩, hcA, hfA, hfl, -⟩ := hat
     have hsv : s.vecs = [] := List.eq_nil_of_length_eq_zero (by rw [hvl, hvs]; rfl)
     have hsf : s.forms = [] := List.eq_nil_of_length_eq_zero (by rw [hfl, hfs]; rfl)
@@ -643,7 +656,7 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   · rw [show ((cutG iA regsA wA [(55, 24)] retA).regions g)[6]? = some (g 22, 624) from rfl, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add hi⟩
+    exact ⟨(g 22, 624), List.mem_append_right _ (by simp [GRecs.rb, hbuf]), inRange_add hi⟩
   · rw [show ((cutG iA regsA wA [(55, 24)] retA).regions g)[10]? = some (g 55, 24) from rfl, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb

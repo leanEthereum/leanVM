@@ -255,12 +255,12 @@ theorem GFacts.addForm {n : Nat} {r : GRecs} {pad pad' : List (BitVec 64 × Nat)
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
   beta_reduce at hperm hnb
   obtain ⟨hat', he⟩ := hat.push hf hz
-  have hall : (pad' ++ (g 22, 624) :: GShape.blocks { r with fs := r.fs ++ [(o, f)] }
-      { s with forms := s.forms ++ [t] }).Perm (pad ++ (g 22, 624) :: s.blocks r) := by
+  have hall : (pad' ++ (r.rb g ++ GShape.blocks { r with fs := r.fs ++ [(o, f)] }
+      { s with forms := s.forms ++ [t] })).Perm (pad ++ (r.rb g ++ s.blocks r)) := by
     rw [he]
     refine List.perm_iff_count.mpr fun a => ?_
     have := hp.count_eq a
-    simp only [List.count_append, List.count_cons] at this ⊢
+    simp only [List.count_append] at this ⊢
     omega
   exact ⟨⟨hdf, hP, σ, { s with forms := s.forms ++ [t] }, hrt, hperm.trans (hall.append_right σ0.live).symm,
     fun x hx => hnb x (hall.mem_iff.mp hx), hat'⟩, fun x hx => hpad x (hp.mem_iff.mpr (List.mem_append_right _ hx))⟩

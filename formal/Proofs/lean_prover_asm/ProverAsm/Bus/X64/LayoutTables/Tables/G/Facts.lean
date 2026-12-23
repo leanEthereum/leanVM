@@ -49,7 +49,8 @@ def TabsAt (d : DataMem) (fr : BitVec 64) (ts : List (Nat × Nat)) (t : List Tab
 columns `named` returns (the names `cn`), the offset `fo` of the `Flushes` under construction, the columns `cl`
 `cols` returns (`GP`). What it holds: the columns (`named`), the `Flushes` so far, the forms on the frame, the
 `Vec<Form>`s on the frame (offset, forms), and the frame offsets `hz` whose form or vector's forms have height `0`
-(the height word `concat` and `add` read). When `cpo` is `some p`, the columns' header is split: their capacity at
+(the height word `concat` and `add` read); whether the result's buffer is there yet (`buf`: from phase D's
+`malloc(624)` on). When `cpo` is `some p`, the columns' header is split: their capacity at
 `co`, their pointer at `p`, their length kept elsewhere (`ColumnsSplitAt`; phase B's KECCAK columns). The defaults
 are G's (`flushes_jump`). -/
 structure GRecs where
@@ -64,6 +65,19 @@ structure GRecs where
   fs : List (Nat × FormRs) := []
   vs : List (Nat × List FormRs) := []
   hz : List Nat := []
+  buf : Bool := true
+
+/-- The result's buffer (ghost 22) as a block, once it is there. -/
+@[simp] def GRecs.rb (r : GRecs) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := if r.buf then [(g 22, 624)] else []
+
+theorem GRecs.rb_eq {r : GRecs} {g g' : Nat → BitVec 64} (h : g' 22 = g 22) : r.rb g' = r.rb g := by
+  simp only [GRecs.rb, h]
+
+theorem GRecs.rb_true {r : GRecs} (h : r.buf = true) (g : Nat → BitVec 64) : r.rb g = [(g 22, 624)] := by
+  simp only [GRecs.rb, h, ite_true]
+
+theorem GRecs.rb_of {r r' : GRecs} (h : r'.buf = r.buf) (g : Nat → BitVec 64) : r'.rb g = r.rb g := by
+  simp only [GRecs.rb, h]
 
 /-- The memory of the records. -/
 structure GShape where
@@ -124,18 +138,19 @@ def GRecs.recs (r : GRecs) : List (Nat × Nat) :=
 
 /-! ## The facts -/
 
-/-- The ghosts at the cuts: the result's buffer, and the first `n` columns of `cl` (ghosts from 31). -/
-def GP (cl : List Nat) (n : Nat) (g : Nat → BitVec 64) : Prop :=
-  ResultBuf g ∧ ∀ i < n, g (31 + i) = BitVec.ofNat 64 (cl.getD i 0)
+/-- The ghosts at the cuts: the result's buffer once it is there (`buf`; before, ghost 22 is `0`, the base of the
+cuts' empty region 6), and the first `n` columns of `cl` (ghosts from 31). -/
+def GP (buf : Bool) (cl : List Nat) (n : Nat) (g : Nat → BitVec 64) : Prop :=
+  (if buf then ResultBuf g else g 22 = 0) ∧ ∀ i < n, g (31 + i) = BitVec.ofNat 64 (cl.getD i 0)
 
 /-- The blocks the code is filling: `malloc`'s, nonzero and 8-aligned. -/
 def PadOk (pad : List (BitVec 64 × Nat)) : Prop := ∀ x ∈ pad, x.1 ≠ 0 ∧ x.1.toNat % 8 = 0
 
-/-- **G's facts** in `d`: `Stage` at the records `r`, with the first `n` columns in their ghosts, the blocks `pad`
-new besides (`PadOk`). -/
+/-- **G's facts** in `d`: `Stage` at the records `r` and the result's buffer once it is there, with the first `n`
+columns in their ghosts, the blocks `pad` new besides (`PadOk`). -/
 def GFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (r : GRecs)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Stage rt σ0 m0 (GP r.cl n) (fun g s => (g 22, 624) :: s.blocks r) (GAt r) pad g d ∧ PadOk pad
+  Stage rt σ0 m0 (GP r.buf r.cl n) (fun g s => r.rb g ++ s.blocks r) (GAt r) pad g d ∧ PadOk pad
 
 /-- After a `malloc` of `n` bytes, its result the ghost `j`: null, or a new block of `n` bytes, 8-aligned, besides
 `pad`. -/

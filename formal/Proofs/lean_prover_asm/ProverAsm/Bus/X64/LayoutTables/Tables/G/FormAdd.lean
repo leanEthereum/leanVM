@@ -83,7 +83,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : Mach
 the leaf as ghosts (`σs`): their sum a record at the frame's `od`, of height `0` if `od` is one of `hz` (then so is
 `os`, or `os`'s root is null and `f2` has terms; and the sum has at most eleven terms). -/
 theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {rk : GRecs} {od os ox : Nat} {f f2 : FormRs}
@@ -92,7 +92,7 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call formAddLabel B.i))
     (hF : GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } (padF g) g st1.data)
     (hbl : ∀ s, GAt rk st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks rk) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (padF g ++ (rk.rb g ++ s.blocks rk)) (b + BitVec.ofNat 64 i))
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(od, 24), (os, 24), (ox, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -140,14 +140,15 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
   · -- `add`'s precondition
     obtain ⟨s0, t0, t1, -, hf0, hf1, hst, hl0, hbs, -⟩ := hat.pop2
     obtain ⟨e0, e1⟩ := hget hst hl0
-    have hsub : ∀ x ∈ formBlocks t0 ++ formBlocks t1, x ∈ padF g ++ (g 22, 624) ::
-        GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s := fun x hx => by
+    have hsub : ∀ x ∈ formBlocks t0 ++ formBlocks t1, x ∈ padF g ++ (rk.rb g ++
+        GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s) := fun x hx => by
       rw [hbs]
-      exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ hx))
+      exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hx))
     have hsl : (formBlocks t0 ++ formBlocks t1).Sublist
-        (padF g ++ (g 22, 624) :: GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s) := by
+        (padF g ++ (rk.rb g ++ GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s)) := by
       rw [hbs]
-      exact ((List.sublist_append_right _ _).cons _).trans (List.sublist_append_right _ _)
+      exact ((List.sublist_append_right _ _).trans (List.sublist_append_right _ _)).trans
+        (List.sublist_append_right _ _)
     show FormAddPre rt (formAddStack Sa) σ f f2 (s.forms.getD rk.fs.length none)
       (s.forms.getD (rk.fs.length + 1) none) st1.data
     rw [e0, e1]

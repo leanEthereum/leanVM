@@ -124,7 +124,7 @@ theorem GFacts.opsVec (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A : Cut2
     simp only [Bool.and_eq_true] at hc
     rw [off]
     exact usize_leaf hm hb (by omega) (wrote_spec hc.2)
-  refine GFacts.leafWith hpre hS hA hA0 hm hw hlim hpK rfl fun s hat hag => ?_
+  refine GFacts.leafWith hpre hS hA hA0 hm hw hlim hpK rfl rfl fun s hat hag => ?_
   obtain ⟨hat0, htl, hts, hbs⟩ := GAt.split (rk := { r0 with fs := fs0 }) hat
   generalize { s with forms := s.forms.take ({ r0 with fs := fs0 } : GRecs).fs.length } = s0 at hat0 hbs
   generalize s.forms.drop ({ r0 with fs := fs0 } : GRecs).fs.length = ts at htl hts hbs
@@ -194,7 +194,7 @@ def vD : FormsShape := ⟨⟨0, 0⟩, []⟩
 `fo`, no vector) and the operands' vector at the frame's `oV`, its forms of height `0`; `bytecode` pushes its row to
 the `Flushes` and frees the operands, the other records kept. -/
 theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs} {f : FlushesRs}
     (hfl0 : r0.fl = some f) (hvs0 : r0.vs = []) {oV pc cnt op : Nat} {ops : List FormRs}
@@ -204,7 +204,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (hF : GFacts rt σ0 m0 n { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } [] g st1.data)
     (hbl : ∀ s, GAt { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born,
       ∀ b sz, (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
-        InRegions ([] ++ (g 22, 624) :: (rowsBlocks s.fl ++ GShape.blocks { r0 with fl := none } { s with vecs := [] }))
+        InRegions ([] ++ (r0.rb g ++ (rowsBlocks s.fl ++ GShape.blocks { r0 with fl := none } { s with vecs := [] })))
           (b + BitVec.ofNat 64 i))
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(r0.fo, 48), (oV, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
@@ -247,7 +247,8 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn hfl0 rfl rfl rfl hA hm hpc hF
+    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
+    hfl0 rfl rfl rfl rfl hA hm hpc hF
     (fun s hat => ?_) hbl (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun σ s d2 hq => ?_)
   · -- the records the call keeps
@@ -270,13 +271,12 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     obtain ⟨hfv, hH⟩ := hfv
     -- the blocks the call takes: the `Flushes`' buffers and the operands'
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ v0.blocks
-    let rest := (g 22, 624) :: (rowsBlocks s.fl ++ GShape.blocks { r0 with fl := none } { s with vecs := [] })
-    have hL : ([] ++ (g 22, 624) :: s.blocks { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] }).Perm (bl ++ rest) :=
+    let rest := r0.rb g ++ (rowsBlocks s.fl ++ GShape.blocks { r0 with fl := none } { s with vecs := [] })
+    have hL : ([] ++ (r0.rb g ++ s.blocks { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] })).Perm (bl ++ rest) :=
       List.perm_iff_count.mpr fun a => by
-        simp [bl, rest, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hfl0, List.count_append,
-          List.count_cons]
+        simp [bl, rest, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hfl0, List.count_append]
         omega
-    have hsub : ∀ x ∈ bl, x ∈ [] ++ (g 22, 624) :: s.blocks { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } :=
+    have hsub : ∀ x ∈ bl, x ∈ [] ++ (r0.rb g ++ s.blocks { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] }) :=
       fun x hx => hL.mem_iff.mpr (List.mem_append_left _ hx)
     have hbp : bl.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 :=
       ((hL.pairwise_iff fun {a b} h => apart_symm h).mp (live_pairwise hrt hperm)).sublist

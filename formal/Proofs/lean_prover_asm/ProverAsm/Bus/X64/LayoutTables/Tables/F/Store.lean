@@ -93,7 +93,8 @@ theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
     (hpad : ∀ d2, blksAt bl (gC σs [(.rax, j)] [] ((cutG iA regsA wA bl retA).envAt k g st.data) d2) = blksAt bl g)
     (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] ((cutG iA regsA wA bl retA).envAt k g st.data) d2))
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
-    (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide) :
+    (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide)
+    (hbuf : r0.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FM rt σ0 m0 r0 (fs.map fun q => (ρ q.1, q.2)) bl j sz Q c) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -103,7 +104,8 @@ theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
   have hF := GFacts.leafMv hpre hS hA1 hA0 hm (callOk2_within hok) (fun h => cutG_lim hA1 hl h) hun h2072 ρ hmv
     hfr hz
   exact g_malloc (B := B) (padF := blksAt bl) hmal hSr hpre hA0 hB0 (take_rsG bl) hBr rfl hBal hBb hbn hA hm hpc
-    hF (fun s _ => cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hok hcv hrsp hrdi h8 hsz hrec2 hg hj
+    hF (fun s _ => cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => List.mem_append_left _ hx) hok hcv hrsp
+    hrdi h8 hsz hrec2 hg hj
     hpad hQ
 
 /-- **`malloc`'s null test**, from a cut `A` of F (`cutG`, the blocks `bl` being filled) to `B`: a null block
@@ -121,7 +123,8 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
     (hok : edgeOk2 [] (cutG iA regsA wA bl retA) B (rsG ++ bl).length Sy [] = true)
     (hwi : writesWithin Sy [] = true)
     {r0 : GRecs} {fs : List (Nat × FormRs)} {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA) (FM rt σ0 m0 r0 fs bl j sz Q c) g st) :
+    {st : MachineState} (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA) (FM rt σ0 m0 r0 fs bl j sz Q c) g st)
+    (hbuf : r0.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
@@ -131,9 +134,10 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
     have := (zero_test (.var j) hc.1).mpr h0
     cases this
   have h := g_blk (A := cutG iA regsA wA bl retA) (B := B) (n := c) (r := { r0 with fs := fs })
-    (pad := blksAt bl g) (j := j) (sz := sz) hpre hS hA0 hB0 (take_rsG bl) rfl hbn hBr hBborn hBal hBb hpos hsz hBd
+    (pad := blksAt bl g) (j := j) (sz := sz) hpre hS hA0 hB0 (take_rsG bl) rfl hbn hBr hBborn hBal hBb
+    (fun q hq => .inl (hpos q hq)) hsz hBd
     (hA.reP (P' := fun g' d => GMal rt σ0 m0 c { r0 with fs := fs } (blksAt bl g) j sz g' d ∧ Q g') hA.p) hnz
-    (fun s _ => cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc hok hwi
+    (fun s _ => cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => List.mem_append_left _ hx) hm hpc hok hwi
   rw [show gOf [] ((cutG iA regsA wA bl retA).envAt k g st.data) = g from funext fun _ => rfl] at h
   refine h.reP ⟨?_, h.p.2⟩
   rw [show blksAt (bl ++ [(j, sz)]) g = blksAt bl g ++ [(g j, sz)] from List.map_append ..]
@@ -169,9 +173,10 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
     {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA)
       (FS rt σ0 m0 r0 fs (bl0 ++ [(48, 8 * n), (49, 544)]) Q c) g st)
-    (hkv : GP r0.cl c g → Q g →
+    (hkv : GP r0.buf r0.cl c g → Q g →
       (ks.map fun s =>
-        (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).envAt k g st.data)).toNat) = ns) :
+        (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).envAt k g st.data)).toNat) = ns)
+    (hbuf : r0.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, f)]) bl0 (fun _ => True) c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
@@ -191,7 +196,8 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
     exact List.perm_append_comm.trans ((List.Perm.swap _ _ []).append_right _))
     (by rw [off]; exact hform) fun _ => height_has hA hm hb0 ho (List.all_eq_true.mp hinl _ (by simp [formW]))
   exact g_drop (B := B) (p := p) hpre hS hA0 hB0 (take_rsG _) hp10 hBr rfl hBal hBb hbn hA hA.p.1
-    (cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv ⟨hF2, trivial⟩
+    (cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv
+    ⟨hF2, trivial⟩
 
 /-- **The first `add` of a store**, from a cut `A` of F whose blocks being filled are a two-column form's key's
 buffer (region 10) and leaf (region 11) to `B`: the leaf moves the records `fs` by `ρ`, writes the inline form at the
@@ -242,7 +248,8 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
       gC σs [] [] ((cutG iA regsA wA [(48, 16), (49, 544)] retA).envAt k g st.data) d2 j = g j)
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide) (hos0 : os ∉ r0.hz := by decide)
-    (hf2 : f2.terms ≠ [] := by decide) (hf2l : f2.terms.length ≤ 11 := by decide) :
+    (hf2 : f2.terms ≠ [] := by decide) (hf2l : f2.terms.length ≤ 11 := by decide)
+    (hbuf : r0.buf = true := by rfl) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(280, ({} : FormRs).add f2)] } []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
@@ -296,15 +303,16 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
   have hf0 := (hfs' idx hidx (by rw [hl']; exact hidx)).1
   rw [he] at hf0
   have hin : ∀ x ∈ [(g 49, 544), (g 48, 8 * 2)], ∀ i < x.2,
-      InRegions ([] ++ (g 22, 624) :: s.blocks { r0 with fs := fsk }) (x.1 + BitVec.ofNat 64 i) := fun x hx i hi => by
+      InRegions ([] ++ (r0.rb g ++ s.blocks { r0 with fs := fsk })) (x.1 + BitVec.ofNat 64 i) :=
+      fun x hx i hi => by
     obtain ⟨y, hy, hya⟩ := FormAt.leaf_bytes hform' h49 (by decide) hf0 x hx i hi
-    refine ⟨y, List.mem_cons_of_mem _ ?_, hya⟩
+    refine ⟨y, List.mem_append_right _ (List.mem_append_right _ ?_), hya⟩
     simp only [GShape.blocks, List.mem_append, List.mem_flatMap]
     exact .inr ⟨_, List.getElem_mem _, hy⟩
   rcases hj with rfl | rfl | rfl
   · rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨_, List.mem_cons_self, inRange_add hi⟩
+    exact GRecs.rb_born (by rw [hbuf]; exact hi)
   · rw [h10, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact hin (g 48, 8 * 2) (List.mem_cons_of_mem _ List.mem_cons_self) i hi

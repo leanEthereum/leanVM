@@ -27,10 +27,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 `o + 24`, …, from a cut `A` of G (no blocks besides the result's buffer) to `B`: the forms' trees freed, the other
 records kept. -/
 theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs.take 10)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
+    (hBr : B.rs = A.rs.take 10)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
-    (hborn : ∀ j ∈ A.born, j = 6) (h6 : ∀ g, (A.regions g)[6]? = some (g 22, 624))
-    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs} (hfs0 : r0.fs = [])
+    (hborn : ∀ j ∈ A.born, j = 6) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
+    (h6 : ∀ g, (A.regions g)[6]? = some (g 22, rbSize r0.buf)) (hfs0 : r0.fs = [])
     {fs : List (Nat × FormRs)} {o : Nat} (ho : ∀ i (h : i < fs.length), fs[i].1 = o + 24 * i)
     (hw : 8 ≤ o ∧ o + 24 * fs.length ≤ 2064 ∧ 0 < 24 * fs.length)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
@@ -74,13 +75,13 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
   · -- `drop_glue`'s precondition
     obtain ⟨-, hl, hts, hbs⟩ := hsplit s hat
     let gone := s.forms.flatMap formBlocks
-    have hL : ([] ++ (g 22, 624) :: s.blocks { r0 with fs := fs }).Perm
-        (gone ++ (g 22, 624) :: GShape.blocks r0 { s with forms := [] }) := by
+    have hL : ([] ++ (r0.rb g ++ s.blocks { r0 with fs := fs })).Perm
+        (gone ++ (r0.rb g ++ GShape.blocks r0 { s with forms := [] })) := by
       rw [List.nil_append, hbs]
       refine List.perm_iff_count.mpr fun a => ?_
-      simp only [gone, List.count_append, List.count_cons]
+      simp only [gone, List.count_append]
       omega
-    have hsub : ∀ x ∈ gone, x ∈ [] ++ (g 22, 624) :: s.blocks { r0 with fs := fs } :=
+    have hsub : ∀ x ∈ gone, x ∈ [] ++ (r0.rb g ++ s.blocks { r0 with fs := fs }) :=
       fun x hx => hL.mem_iff.mpr (List.mem_append_left _ hx)
     have hbp : gone.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 :=
       ((hL.pairwise_iff fun {a b} h => apart_symm h).mp (live_pairwise hrt hperm)).sublist
@@ -112,7 +113,7 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
     · obtain rfl := hborn j hj
       rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      exact ⟨_, List.mem_cons_self, inRange_add hi⟩
+      exact GRecs.rb_born hi
 
 end
 

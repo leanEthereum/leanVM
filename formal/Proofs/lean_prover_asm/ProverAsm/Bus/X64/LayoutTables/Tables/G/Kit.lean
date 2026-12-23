@@ -25,32 +25,35 @@ def blksAt (bl : List (Nat × Nat)) (g : Nat → BitVec 64) : List (BitVec 64 ×
 
 /-- A cut of G's regions from 10 on are its blocks. -/
 theorem cutG_region {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl : List (Nat × Nat)} {ret : Nat}
-    {g : Nat → BitVec 64} {j : Nat} (hj : 10 ≤ j) {b : BitVec 64} {sz : Nat}
-    (hb : ((cutG i regs words bl ret).regions g)[j]? = some (b, sz)) : (b, sz) ∈ blksAt bl g := by
-  have hb' : ((rsG ++ bl)[j]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
-    (Cut.regions_get (cutG i regs words bl ret).toCut g j).symm.trans hb
-  have hl10 : rsG.length = 10 := rfl
+    {buf : Bool} {g : Nat → BitVec 64} {j : Nat} (hj : 10 ≤ j) {b : BitVec 64} {sz : Nat}
+    (hb : ((cutG i regs words bl ret buf).regions g)[j]? = some (b, sz)) : (b, sz) ∈ blksAt bl g := by
+  have hb' : ((rsGb buf ++ bl)[j]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
+    (Cut.regions_get (cutG i regs words bl ret buf).toCut g j).symm.trans hb
+  have hl10 : (rsGb buf).length = 10 := rfl
   rw [List.getElem?_append_right (by omega), hl10] at hb'
   obtain ⟨p, hp, hpe⟩ := Option.map_eq_some_iff.mp hb'
   rw [← hpe]
   exact List.mem_map.mpr ⟨p, List.mem_of_getElem? hp, rfl⟩
 
-/-- **A cut of G's born regions**: the result's buffer and its blocks. -/
+/-- **A cut of G's born regions**: the result's buffer, once it is there, and its blocks. -/
 theorem cutG_born {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl : List (Nat × Nat)} {ret : Nat}
-    {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)} (h22 : (g 22, 624) ∈ L) (hbl : ∀ x ∈ blksAt bl g, x ∈ L) :
-    ∀ j ∈ (cutG i regs words bl ret).born, ∀ b sz, ((cutG i regs words bl ret).regions g)[j]? = some (b, sz) →
+    {buf : Bool} {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)} (h22 : buf = true → (g 22, 624) ∈ L)
+    (hbl : ∀ x ∈ blksAt bl g, x ∈ L) :
+    ∀ j ∈ (cutG i regs words bl ret buf).born, ∀ b sz, ((cutG i regs words bl ret buf).regions g)[j]? = some (b, sz) →
       ∀ i' < sz, InRegions L (b + BitVec.ofNat 64 i') := by
   intro j hj b sz hb i' hi
-  refine ⟨(b, sz), ?_, inRange_add hi⟩
   simp only [cutG, List.mem_cons, List.mem_map] at hj
   rcases hj with rfl | ⟨⟨q, j'⟩, -, rfl⟩
-  · have hb' : ((rsG ++ bl)[6]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
-      (Cut.regions_get (cutG i regs words bl ret).toCut g 6).symm.trans hb
-    rw [List.getElem?_append_left (by decide), show rsG[6]? = some (22, 624) from rfl, Option.map_some,
-      Option.some.injEq] at hb'
-    rw [← hb']
-    exact h22
-  · exact hbl _ (cutG_region (by omega) hb)
+  · have hb' : ((rsGb buf ++ bl)[6]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
+      (Cut.regions_get (cutG i regs words bl ret buf).toCut g 6).symm.trans hb
+    rw [List.getElem?_append_left (by rw [show (rsGb buf).length = 10 from rfl]; decide),
+      show (rsGb buf)[6]? = some (22, rbSize buf) from rfl, Option.map_some,
+      Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    cases buf
+    · exact absurd hi (Nat.not_lt_zero _)
+    · exact ⟨_, h22 rfl, inRange_add hi⟩
+  · exact ⟨(b, sz), hbl _ (cutG_region (by omega) hb), inRange_add hi⟩
 
 /-- The ranges a leaf from a cut of G with the blocks `bl` may write: the frame's, or within a block. -/
 def limG (bl : List (Nat × Nat)) (lim : List (Nat × Nat × Nat)) : Bool :=
@@ -62,18 +65,18 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **A leaf from a cut of G writes the frame and its blocks**: `GFacts.leaf`'s `hlim`. -/
 theorem cutG_lim {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl : List (Nat × Nat)} {ret : Nat}
-    {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 (cutG i regs words bl ret) P0 g st) {lim : List (Nat × Nat × Nat)}
-    (hl : limG bl lim = true) {a : BitVec 64} (h : InLim ((cutG i regs words bl ret).envAt k g st.data) lim a) :
-    InLim ((cutG i regs words bl ret).envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions (blksAt bl g) a := by
+    {buf : Bool} {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 (cutG i regs words bl ret buf) P0 g st) {lim : List (Nat × Nat × Nat)}
+    (hl : limG bl lim = true) {a : BitVec 64} (h : InLim ((cutG i regs words bl ret buf).envAt k g st.data) lim a) :
+    InLim ((cutG i regs words bl ret buf).envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions (blksAt bl g) a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hc := List.all_eq_true.mp hl q hq
   simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at hc
   rcases hc with rfl | ⟨⟨h10, hlt⟩, hle⟩
   · exact .inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
-  · have hb' : ((rsG ++ bl)[q.1]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
-      (Cut.regions_get (cutG i regs words bl ret).toCut g q.1).symm.trans hb
-    have hl10 : rsG.length = 10 := rfl
+  · have hb' : ((rsGb buf ++ bl)[q.1]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
+      (Cut.regions_get (cutG i regs words bl ret buf).toCut g q.1).symm.trans hb
+    have hl10 : (rsGb buf).length = 10 := rfl
     rw [List.getElem?_append_right (by omega), hl10] at hb'
     obtain ⟨p, hp, hpe⟩ := Option.map_eq_some_iff.mp hb'
     simp only [Prod.mk.injEq] at hpe
@@ -91,7 +94,7 @@ theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
     (hA : AtT k S σ0 m0 A P0 g st) {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)}
     (hF : GFacts rt σ0 m0 n r pad g st.data)
     (hbl : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (pad ++ [(g 22, 624)]) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (pad ++ r.rb g) (b + BitVec.ofNat 64 i))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hcv : (A.dirty ++ lim).all (coveredP σ [] A B 10) = true)
@@ -106,8 +109,7 @@ theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
     refine (newBlk_byte (S := S) hnb ⟨x, ?_, hxa⟩).1
     rcases List.mem_append.mp hx with hx | hx
     · exact List.mem_append_left _ hx
-    · rw [List.mem_singleton.mp hx]
-      exact List.mem_append_right _ List.mem_cons_self
+    · exact List.mem_append_right _ (List.mem_append_left _ hx)
   have h := hA.next hm hpc hok (fresh2_none hBl)
     (by rw [hBal]; exact fun q hq => by cases hq) (by rw [hg]; exact hbd) (fun a h => ?_) (H' := Hp σ0 m0) (P' := P)
     (by rw [hg]; exact hP)
@@ -140,13 +142,14 @@ theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
 /-- **An edge from a cut `A` of G to a cut `B` of G that drops `A`'s regions from `p` on**: `g_edge`, `B`'s bounds
 G's. -/
 theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
-    (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p)
+    (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p)
+    (hBr : B.rs = A.rs.take p)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)}
     (hF : GFacts rt σ0 m0 n r pad g st.data)
     (hbl : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (pad ++ [(g 22, 624)]) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (pad ++ r.rb g) (b + BitVec.ofNat 64 i))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hcv : (A.dirty ++ lim).all (coveredP σ [] A B p) = true)
@@ -156,7 +159,7 @@ theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA
     have h := List.all_eq_true.mp hcv q hq
     simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h ⊢
     exact h.imp_left fun h => ⟨by omega, h.2⟩
-  have hAr' : B.rs.take 10 = rsG := by rw [hBr, List.take_take, Nat.min_eq_left hp10]; exact hAr
+  have hAr' : B.rs.take 10 = rsGb buf := by rw [hBr, List.take_take, Nat.min_eq_left hp10]; exact hAr
   have hbd := alignedG_ok (k := k) (d := st'.data) hpre hS hB0 hAr' (base0 hA hA0).1 (g46_label hA hAl hAr)
   rw [← hBb] at hbd
   exact g_edge (by rw [hBr]; exact List.length_take_le _ _) hBal hbn hA hF hbl hm hpc hok hcv10 hbd hP hg

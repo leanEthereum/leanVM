@@ -396,12 +396,18 @@ def outputWindowsTable : List Nat :=
 /-- `OUTPUT_WINDOWS`' 2592 bytes, its words little-endian. -/
 def outputWindowsBytes : List UInt8 := wordsLE outputWindowsTable
 
+/-- `VALUE_AT` (`crates/verifier/src/keccak.rs`, `[42, 42 + VALUE_BYTES]`: the input bytes the value slots `o_x0`
+and `o_x1` hold), at `.Lanon….287` (`.rodata.cst16`, 16 bytes, `.p2align 3`; `prover-x86v3clmul.s` line 461677):
+`tables` reads `VALUE_AT[k / 2]` from it in `flushes_keccak`'s slot loop (directives 812 to 1019,
+`keccak_slot_limbs`, inlined). -/
+def valueAtLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.287"
+
 /-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores
 whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8` (`.Lanon….106`, a key `[8]`'s
 leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s),
 `KECCAK_HEAD`'s names (`keccakHeadNames`), `JUMP_COLUMNS`' others (`jumpColumnNames`), `DEREF_COLUMNS`' others
 (`derefColumnNames`), `SET_COLUMNS`' others (`setColumnNames`) and `verifier::keccak::OUTPUT_WINDOWS`, which the
-`KECCAK` padding's loop reads (`outputWindowsBytes`). -/
+`KECCAK` padding's loop reads (`outputWindowsBytes`), and `VALUE_AT`, which the slot loop reads (`valueAtLabel`). -/
 def tablesRodata : List (Label × List UInt8) :=
   [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
     (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
@@ -455,7 +461,8 @@ def tablesRodata : List (Label × List UInt8) :=
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", [0x6b, 0x5f, 0x31]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [0x6b, 0x5f, 0x32]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [0x63, 0x6e, 0x74]),
-      (outputWindowsLabel, outputWindowsBytes)]
+      (outputWindowsLabel, outputWindowsBytes),
+      (valueAtLabel, wordsLE [42, 62])]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]

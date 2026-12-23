@@ -399,6 +399,11 @@ theorem outputWindowsTable_rs :
   ⟨by decide +kernel, by decide +kernel⟩
 
 omit [Host] in
+/-- `VALUE_AT`'s words, which the slot loop reads, are the model's (`valueAtRs`), the generator's `valueAt`
+(`RustTables.valueAt_eq`). -/
+theorem valueAt_rs : (valueAtLabel, wordsLE valueAtRs) ∈ tablesRodata := by decide
+
+omit [Host] in
 /-- `ARITH_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
 (`arithColumnsRs`), each name under a label of its own. -/
 theorem arithColumnNames_rs :
@@ -624,9 +629,11 @@ address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN`, `clmul`
 which `col`, `prod`, `<E as Mul>::mul` and `E::square` read, as `ProdPre` has them; its own constants
 (`tablesRodata`), at their labels apart from the stack, aligned as `tableAlign` has them, none of them the
 runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns` and `flushes_jump` read
-(`RefTableAt`); the constants of the `Flushes` methods it calls (`stateDerivedRodata`, `flushesRodata`), as their
-contracts have them, none of them the runtime's; `DEREF_COLUMNS` and `SET_COLUMNS`, the tables of names
-`flushes_deref` and `flushes_set` read. The runtime's GOT slots are `RtPre`'s. -/
+(`RefTableAt`); the constants of the `Flushes` methods it calls and of `flushes_arith` (`stateDerivedRodata`,
+`flushesRodata`, `flushesArithRodata`), as their contracts have them, none of them the runtime's; `DEREF_COLUMNS` and
+`SET_COLUMNS`, the tables of names `flushes_deref` and `flushes_set` read; `ARITH_COLUMNS` (`.Lanon….249`, which
+`named` reads, directives 1550 and 1606) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
+`flushes_arith` (directives 1554 and 1610, XOR's and MUL's `Flushes`). The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -637,10 +644,13 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
     (∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
     RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
-    Statement.TablesAt m S (stateDerivedRodata ++ flushesRodata) ∧
-    (∀ t ∈ stateDerivedRodata ++ flushesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    Statement.TablesAt m S (stateDerivedRodata ++ flushesRodata ++ flushesArithRodata) ∧
+    (∀ t ∈ stateDerivedRodata ++ flushesRodata ++ flushesArithRodata, ∀ i < t.2.length,
+      ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m ∧
-    RefTableAt σ S setColumnsLabel (strRefs setColumnNames) m
+    RefTableAt σ S setColumnsLabel (strRefs setColumnNames) m ∧
+    RefTableAt σ S arithColumnsLabel (strRefs arithColumnNames) m ∧
+    RefTableAt σ S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

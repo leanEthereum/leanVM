@@ -47,7 +47,8 @@ theorem and31_toNat (x : BitVec 64) :
 
 /-- **`alignedG`'s facts** at a cut of G: RSP 8 into the frame 16-aligned, `.LCPI1172_22` 32-aligned. -/
 theorem alignedG_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} (hc : Std0 c = true)
-    (hr : c.rs.take 10 = rsG) {g : Nat → BitVec 64} {d : MachineData} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 2064)
+    {buf : Bool} (hr : c.rs.take 10 = rsGb buf) {g : Nat → BitVec 64} {d : MachineData}
+    (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 2064)
     (h46 : g 46 = (Kraken.label! constLabel).toBitVec) : ∀ q ∈ alignedG, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
@@ -128,9 +129,10 @@ theorem colsRes_eq {n j : Nat} : colsRes n j = colsResAt 200 n j := rfl
 frame's 408 and points RDI at the frame's `o`; the call writes `cols rs ns` there, `rs` the strings of a table of
 names (`StrTab`, at the label `l`), the ghosts from `31 + n0` at `B`. -/
 theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) (hAr : A.rs = rsG)
-    (hBr : B.rs = rsG) (hAl : A.labels = labsG) (hAb : A.born = [6]) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
-    {r : GRecs} {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n0 r []) g st)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
+    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : A.labels = labsG) (hAb : A.born = [6])
+    (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n0 r []) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call (colsLabel n) B.i))
     {l : Label} {tn : List (Label × List UInt8)} {rs : List String} (ht : StrTab σ0 S m0 l tn rs)
@@ -264,8 +266,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           obtain ⟨rfl, rfl⟩ := he
           have hit : i < tn.length := by simp at hi; omega
           have hir : i < rs.length := by rw [← ht.length]; exact hit
-          have hm' : tn[i] ∈ tablesRodata := ht.2.1 _ (List.getElem_mem _)
-          have hbuf := (hT _ hm').2.1
+          have hm' : tn[i] ∈ namesRod := ht.2.1 _ (List.getElem_mem _)
+          have hbuf := ((namesRod_at hpre).1 _ hm').2.1
           rw [ht.len_get hit hir] at hbuf
           exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
   -- the call
@@ -287,9 +289,10 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       · obtain ⟨h1, h2⟩ := hresIn h
         obtain ⟨hmn, -, hgot⟩ := frame_byte hpre hS (a := a) (by omega) (by omega)
         exact ⟨hmn.not_own hrt1, hgot⟩
-  have hblk : ∀ p, InRegions ((g 22, 624) :: s.blocks r) p → st2.data.dmem.get? p = st.data.dmem.get? p :=
+  have hblk : ∀ p, InRegions (r.rb g ++ s.blocks r) p → st2.data.dmem.get? p = st.data.dmem.get? p :=
     fun p hp => by
-      have hnp := blk_safe (S := S) hpre (L := (g 22, 624) :: s.blocks r) (fun x hx => hnb x (by simpa using hx)) hp
+      have hnp := blk_safe (S := S) hpre (L := r.rb g ++ s.blocks r)
+        (fun x hx => hnb x (by simpa only [List.nil_append] using hx)) hp
       refine (hso p fun h => ?_).trans (hs1 p fun h => hnp.1 (hF h).1)
       rcases h with h | h
       · exact hnp.2 (rtPre_callee_scratch (pre_rt hpre) hSr hrsp h).2.1
@@ -304,7 +307,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     unfold Stage
     refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 fun a h => hW h,
       ?_, fun x hx => ?_, ?_⟩
-    · unfold ResultBuf
+    · unfold ResultBuf at hrb ⊢
       rw [hg22]
       exact hrb
     · rcases Nat.lt_or_ge i n0 with hi0 | hi0
@@ -320,13 +323,13 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
         rw [word_of_usizeAt hu, ← hcg j hj, List.getD_eq_getElem?_getD,
           List.getElem?_eq_getElem (by simp [cols, hn, hj])]
         rfl
-    · simp only [List.nil_append, hg22]
-      simpa using hperm
-    · simp only [List.nil_append, hg22] at hx
-      exact (hnb x (by simpa using hx)).kept (hk1.trans hsv.2)
+    · simp only [List.nil_append, GRecs.rb_eq (r := r) hg22]
+      simpa only [List.nil_append] using hperm
+    · simp only [List.nil_append, GRecs.rb_eq (r := r) hg22] at hx
+      exact (hnb x (by simpa only [List.nil_append] using hx)).kept (hk1.trans hsv.2)
     · refine hat.move (fun p hp => hblk p (by
         obtain ⟨x, hx, hxp⟩ := hp
-        exact ⟨x, List.mem_cons_of_mem _ hx, hxp⟩)) fun q hq => ?_
+        exact ⟨x, List.mem_append_right _ hx, hxp⟩)) fun q hq => ?_
       have hq2 := hrec2 q hq
       have h1 : Same st.data.dmem st1.data.dmem (off (fr0 m0) q.1) (off (fr0 m0) q.1) q.2 :=
         untouched_same hm hb0 hq2 (List.all_eq_true.mp hun q hq)
@@ -345,11 +348,14 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     by_cases hrb' : r' ∈ A.born
     · rw [hAb, List.mem_singleton] at hrb'
       subst hrb'
-      rw [Cut.regions_get, hAr] at hr'
-      simp only [rsG, rsH, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+      rw [Cut.regions_get, hAr, show (rsGb r.buf)[6]? = some (22, rbSize r.buf) from rfl, Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hr'
       obtain ⟨rfl, rfl⟩ := hr'
-      have hN := hnb (g 22, 624) (by simp only [List.nil_append]; exact List.mem_cons_self)
+      cases hbf : r.buf
+      · rw [hbf] at hi
+        exact absurd hi (Nat.not_lt_zero _)
+      have hN := hnb (g 22, 624) (by simp [hbf])
+      rw [hbf] at hi
       exact NewBlk.not_stack hpre hN hi (rtPre_callee_scratch (pre_rt hpre) hSr hrsp h).2.1
     · exact hA.outer r' b n' hr' hrb' i hi (callee_out hpre hSr hrsp h).1
   have hcl : ∀ a, InRange (reg st1.data .rdi) (8 * ns.length) a → InLim E0 [(0, o, o + 8 * n)] a :=
@@ -358,7 +364,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       exact ⟨_, List.mem_singleton_self _, fr0 m0, 2072, hb0, by simp only; omega, by simp only; omega⟩
   exact ⟨⟨hso.mono fun a h => h.elim (fun h => .inr (.inl h)) fun h => .inl (hcl a h),
       fun a h => .inl (callee_out hpre hSr hrsp h).1, hap, hsv.2, hsv.1⟩,
-    (fun c hc => by cases hc), fresh2_none (by rw [hBr]; decide), (by rw [hBal]; exact fun q hq => by cases hq),
+    (fun c hc => by cases hc), fresh2_none (by rw [hBr]; exact Nat.le_of_eq rfl),
+    (by rw [hBal]; exact fun q hq => by cases hq),
     (by rw [hBb]; exact alignedG_ok hpre hS hB0 (by rw [hBr]; rfl) hB17 hB46),
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)), hP⟩
 

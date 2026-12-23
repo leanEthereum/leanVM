@@ -47,8 +47,18 @@ def cutsG : List Nat :=
     3413, 3424, 3426, 3428, 3438, 3441, 3443, 3450, 3463, 3465, 3467, 3470, 3472, 3488, 3493, 3495, 3497, 3500, 3502,
     3518, 3523, 3527]
 
-/-- The regions every cut of G has: phase H's, then the label regions `E::ONE`, `.LCPI1172_22`, `.Lanon….106`. -/
-def rsG : List (Nat × Nat) := rsH ++ [(45, 24), (46, 32), (47, 24)]
+/-- The result's buffer's bytes at a cut: 624 once `malloc(624)` (directive 1542) has run (`buf`), none before. -/
+def rbSize : Bool → Nat
+  | true => 624
+  | false => 0
+
+/-- The regions every cut has: the frame, the result, the GOT slots, the result's buffer (region 6, `rbSize buf`
+bytes), then the label regions `E::ONE`, `.LCPI1172_22`, `.Lanon….106`. -/
+def rsGb (buf : Bool) : List (Nat × Nat) :=
+  [(17, 2072), (5, 24), (18, 8), (19, 8), (20, 8), (21, 8), (22, rbSize buf), (45, 24), (46, 32), (47, 24)]
+
+/-- The regions every cut from phase D's `malloc(624)` on has: phase H's, then the label regions. -/
+abbrev rsG : List (Nat × Nat) := rsGb true
 
 /-- The label regions: the GOT slots, then G's three. -/
 def labsG : List (Label × Nat) := labsH ++ [(oneLabel, 7), (constLabel, 8), (eightLabel, 9)]
@@ -66,21 +76,37 @@ on, which `B` drops. -/
 def coveredP (σs : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (p : Nat) (q : Nat × Nat × Nat) : Bool :=
   (decide (p ≤ q.1) && decide (q.2.2 ≤ (A.rs.getD q.1 (0, 0)).2)) || covered σs ex A B q
 
-/-- A cut of phase G at `i`, with the registers `regs` besides RSP, the words `words` besides phase H's and the
-label regions', the blocks `blks` (base ghost, bytes; regions from 10 on, born); its walk's call returns to
-`ret`. -/
-def cutG (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (blks : List (Nat × Nat) := []) (ret : Nat := 0) :
-    Cut2 where
+/-- Phase H's words with the result's buffer's address on the frame (`buf`), or without it (before phase D's
+`malloc(624)`). -/
+def wordsGb : Bool → List Write
+  | true => wordsH
+  | false => wordsH.filter (·.off != 392)
+
+/-- A cut of phases B to G at `i`, with the registers `regs` besides RSP, the words `words` besides phase H's and
+the label regions', the blocks `blks` (base ghost, bytes; regions from 10 on, born); its walk's call returns to
+`ret`. Before phase D's `malloc(624)` (`buf = false`) the result's buffer, region 6, has no bytes and its address
+is not on the frame. Phases A to C read more read-only data: the label regions `labs` (label, base ghost, bytes),
+read-only, after the blocks; and their loops' cuts bound an index (`bnds`, besides `alignedG`). -/
+def cutG (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (blks : List (Nat × Nat) := []) (ret : Nat := 0)
+    (buf : Bool := true) (labs : List (Label × Nat × Nat) := []) (bnds : List (Sym × Nat) := []) : Cut2 where
   i := i
   ret := ret
-  rs := rsG ++ blks
+  rs := match labs with
+    | [] => rsGb buf ++ blks
+    | _ => rsGb buf ++ blks ++ labs.map fun q => (q.2.1, q.2.2)
   regs := (.rsp, .ptr 0 8) :: regs
-  words := wordsH ++ labWG ++ words
-  labels := labsG
-  ro := [2, 3, 4, 5, 7, 8, 9]
-  dirty := [(0, 0, 2064), (6, 0, 624)] ++ blks.zipIdx.map fun (q, j) => (10 + j, 0, q.2)
+  words := wordsGb buf ++ labWG ++ words
+  labels := match labs with
+    | [] => labsG
+    | _ => labsG ++ labs.zipIdx.map fun (q, j) => (q.1, 10 + blks.length + j)
+  ro := match labs with
+    | [] => [2, 3, 4, 5, 7, 8, 9]
+    | _ => [2, 3, 4, 5, 7, 8, 9] ++ labs.zipIdx.map fun (_, j) => 10 + blks.length + j
+  dirty := [(0, 0, 2064), (6, 0, rbSize buf)] ++ blks.zipIdx.map fun (q, j) => (10 + j, 0, q.2)
   born := 6 :: blks.zipIdx.map fun (_, j) => 10 + j
-  bounds := alignedG
+  bounds := match bnds with
+    | [] => alignedG
+    | _ => alignedG ++ bnds
 
 /-! ## `named` and `cols` -/
 
