@@ -77,7 +77,7 @@ def w3 : List Write :=
     ⟨0, 2152, 8, .var 69⟩, ⟨0, 2160, 8, .var 25⟩]
 
 /-- **S3's start** (`.LBB325_250`, 1552): RSP 8 into the frame, R12 the output words' buffer, R13 `steps`; the
-program (ghost `Reg64.r12.idx`, `224(%rsp)`) its header's region, S1's last. -/
+program (ghost `Reg64.r12.idx`, `224(%rsp)`) its header's region, S1's last; `block_lanes_into` returns to 1829. -/
 def c3 : Cut2 where
   i := 1552
   rs := rs3
@@ -89,6 +89,7 @@ def c3 : Cut2 where
   born := [rPool, rOut, rIn, rWin]
   labels := labs1
   ro := roD ++ [rD + 2]
+  ret := 1829
 
 /-! ## S3's other cuts and D3's start -/
 
@@ -114,6 +115,7 @@ def c3L : Cut2 where
   born := c3.born
   labels := labs1
   ro := c3.ro
+  ret := 1829
 
 /-- `1704(%rsp)`: the execution's word `240` (ghost 205), the `KECCAK` rows, checked equal to the `Blocks`' length. -/
 def wBL : List Write := [⟨0, 1712, 8, .var 205⟩]

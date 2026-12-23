@@ -171,8 +171,10 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     | 8, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "memcpy", by decide, rfl, rfl⟩)))
     | 9, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (topologyLabel, 80, 20), by decide, rfl, rfl⟩)))
     | 10, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (poolLabel, 81, 12), by decide, rfl, rfl⟩)))
-    | 11, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (globalPanicCountLabel, 82, 8), by decide, rfl, rfl⟩)))
-    | 12, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (globalColumnBasesLabel, 76, 48), by decide, rfl, rfl⟩)))
+    | 11, hr =>
+      cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (globalPanicCountLabel, 82, 8), by decide, rfl, rfl⟩)))
+    | 12, hr =>
+      cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (globalColumnBasesLabel, 76, 48), by decide, rfl, rfl⟩)))
     | 13, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (arithVtableLabel, 71, 56), by decide, rfl, rfl⟩)))
     | 14, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (setVtableLabel, 72, 56), by decide, rfl, rfl⟩)))
     | 15, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (derefVtableLabel, 73, 56), by decide, rfl, rfl⟩)))
@@ -266,7 +268,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     rcases List.mem_append.mp hw' with hw | hw
     swap
     · simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
-      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+        rfl | rfl | rfl | rfl | rfl
       · exact cslot h 0 (by decide) hi
       · exact cslot h 1 (by decide) hi
       · exact cslot h 2 (by decide) hi
@@ -281,7 +284,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         exact vslot h arithVtable hv 40 arithVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : arithVtable ∈ tableVtables :=
           List.mem_cons_self
-        exact vslot h arithVtable hv 48 arithVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+        exact vslot h arithVtable hv 48 arithVtable.fill
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : setVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
         exact vslot h setVtable hv 24 setVtable.nCommitted List.mem_cons_self hi
@@ -290,7 +294,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         exact vslot h setVtable hv 40 setVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : setVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        exact vslot h setVtable hv 48 setVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+        exact vslot h setVtable hv 48 setVtable.fill
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : derefVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
         exact vslot h derefVtable hv 24 derefVtable.nCommitted List.mem_cons_self hi
@@ -299,7 +304,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         exact vslot h derefVtable hv 40 derefVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : derefVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-        exact vslot h derefVtable hv 48 derefVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+        exact vslot h derefVtable hv 48 derefVtable.fill
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : jumpVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self))))
@@ -311,7 +317,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       · have hv : jumpVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self))))
-        exact vslot h jumpVtable hv 48 jumpVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+        exact vslot h jumpVtable hv 48 jumpVtable.fill
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : keccakVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)))))
@@ -323,7 +330,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       · have hv : keccakVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)))))
-        exact vslot h keccakVtable hv 48 keccakVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+        exact vslot h keccakVtable hv 48 keccakVtable.fill
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact slot "malloc" (by decide) i hi

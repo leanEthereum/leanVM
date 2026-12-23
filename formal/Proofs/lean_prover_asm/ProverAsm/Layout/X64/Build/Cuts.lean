@@ -156,8 +156,8 @@ def labR : List (Label × Nat × Nat) :=
     (ProverAsm.Statement.Build.X64.keccakVtableLabel, 75, 56)]
 
 /-- S1's regions: the frame, the execution, the steps' `Blocks`, `malloc`'s GOT slot, `IN_TASK`'s byte, the GOT
-slots of `free`, `syscall`, `memset` and `memcpy` (`gotS1`), the read-only data of `labR`, the program's `Vec` header (18,
-R12's start value). -/
+slots of `free`, `syscall`, `memset` and `memcpy` (`gotS1`), the read-only data of `labR`, the program's `Vec`
+header (18, R12's start value). -/
 def rs1 : List (Nat × Nat) :=
   [(17, 2896), (18, 296), (19, 24), (20, 8), (56, 1), (57, 8), (58, 8), (59, 8), (70, 8)] ++ labR.map (·.2) ++
     [(Reg64.r12.idx, 24)]
