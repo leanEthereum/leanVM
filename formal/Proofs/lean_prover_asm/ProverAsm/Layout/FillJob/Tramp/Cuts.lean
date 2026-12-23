@@ -148,7 +148,7 @@ def base (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words 
   ret := ret
 
 /-- The entry: the frame (RSP at `fsz`), the environment (RDI), `memcpy`'s GOT slot. -/
-def entry : Cut2 :=
+abbrev entry : Cut2 :=
   Cut2.entry O.fsz [(5, 40)] (gotLabs ["memcpy"]) (gotWords 1 ["memcpy"]) 0 (gotRo 1 1)
     (O.entryAl.map fun o ↦ alignFactAt 0 o 16)
 
@@ -222,6 +222,9 @@ def cuts : List Nat := [O.i47, O.hd, O.i745, O.i761, O.i802, O.i814]
 
 /-- The frame's writes. -/
 def limF : List (Nat × Nat × Nat) := [(0, 0, O.fsz)]
+
+/-- The writes from a block's piece on: below the buffer. -/
+def limB : List (Nat × Nat × Nat) := [(0, 0, O.buf + 8)]
 
 /-- The entry's condition: `start ≥ stop`. -/
 def cE : SBool := .not (.cmp .ult .W64 (.var 4) (.var 3))
@@ -327,7 +330,7 @@ def chk47 (S : SState) : Bool :=
 /-- The head's copy's call: the destination, the source, the head's length; the edge to its return. -/
 def chk761 (S : SState) : Bool :=
   S.reg .rdi == some dstS && S.reg .rsi == some (srcS O) && S.reg .rdx == some headS &&
-    S.reg .rsp == some (.ptr 0 0) && callOk2 (σH O) [] [] (c761 O) (c786 O) 8 S (limF O) [] []
+    S.reg .rsp == some (.ptr 0 0) && callOk2 (σH O) [] [] (c761 O) (c786 O) 8 S (limB O) [] []
 
 /-- The streaming loop's entry: its destination, source and offset, the bound; nothing written, the other
 registers kept. -/
@@ -340,7 +343,7 @@ def chk802 (S : SState) : Bool :=
 def chk745 (S : SState) : Bool :=
   S.reg .rdi == some (.bin .add .W64 tailOff (.var 41)) && S.reg .rsi == some (.bin .add .W64 tailOff (.var 44)) &&
     S.reg .rdx == some (.bin .and .W32 (.var 43) (.lit 63)) && S.reg .rsp == some (.ptr 0 0) &&
-    callOk2 [] [] [] (c745 O) (c755 O) 8 S (limF O) [] []
+    callOk2 [] [] [] (c745 O) (c755 O) 8 S (limB O) [] []
 
 /-- An iteration of the streaming loop: its bytes the source's, RDX the next offset, the other registers but RSI
 kept, its writes in the destination. -/
@@ -356,26 +359,26 @@ structure WalksOk (code : List Directive) (jt : List (Nat × Nat)) : Prop where
     edgeOk2 σE (entry O) (c47 O) 3 S1 (limF O) = true
   w47 : ∃ S, run code jt (cuts O) O.i47 (c47 O).S = some [⟨[], S, .call "memcpy" O.i63⟩] ∧ chk47 O S = true
   w63 : ∃ S, run code jt (cuts O) O.i63 (c63 O).S = some [⟨[], S, .at O.hd⟩] ∧
-    edgeOk2 σ67 (c63 O) (c67 O) 7 S (limF O) = true
+    edgeOk2 σ67 (c63 O) (c67 O) 7 S (limB O) = true
   w730 : ∃ S, run code jt (cuts O) O.tl (c730 O).S = some [⟨[], S, .at O.i761⟩] ∧
-    edgeOk2 (σC0 O) (c730 O) (c761 O) 7 S (limF O) = true
+    edgeOk2 (σC0 O) (c730 O) (c761 O) 7 S (limB O) = true
   w761 : ∃ S0 S1 S2, run code jt (cuts O) O.i761 (c761 O).S =
       some [⟨[(cT, true), (cC O, true), (cW, true)], S0, .at O.i814⟩,
         ⟨[(cT, false), (cC O, true), (cW, true)], S0, .at O.i47⟩,
         ⟨[(cC O, false), (cW, true)], S1, .at O.i761⟩, ⟨[(cW, false)], S2, .call "memcpy" O.i786⟩] ∧
-    edgeOk2 [] (c761 O) (c814 O) 7 S0 (limF O) = true ∧ edgeOk2 σN (c761 O) (c47 O) 7 S0 (limF O) = true ∧
-    edgeOk2 σC (c761 O) (c761 O) 7 S1 (limF O) = true ∧ chk761 O S2 = true
+    edgeOk2 [] (c761 O) (c814 O) 7 S0 (limB O) = true ∧ edgeOk2 σN (c761 O) (c47 O) 7 S0 (limB O) = true ∧
+    edgeOk2 σC (c761 O) (c761 O) 7 S1 (limB O) = true ∧ chk761 O S2 = true
   w786 : ∃ S0 S1, run code jt (cuts O) O.i786 (c786 O).S =
       some [⟨[(cB, true)], S0, .at O.i745⟩, ⟨[(cB, false)], S1, .at O.i802⟩] ∧
-    edgeOk2 [] (c786 O) (c745 O) 8 S0 (limF O) = true ∧ chk802 O S1 = true
+    edgeOk2 [] (c786 O) (c745 O) 8 S0 (limB O) = true ∧ chk802 O S1 = true
   wLoop : ∃ S, run code jt [O.i802, O.i745] O.i802 tLoop.S =
       some [⟨[(cL, true)], S, .at O.i802⟩, ⟨[(cL, false)], S, .at O.i745⟩] ∧ chkLoop S = true
   w745 : ∃ S, run code jt (cuts O) O.i745 (c745 O).S = some [⟨[], S, .call "memcpy" O.i755⟩] ∧ chk745 O S = true
   w755 : ∃ S0 S1, run code jt (cuts O) O.i755 (c755 O).S =
       some [⟨[(cT, true), (cC O, true)], S0, .at O.i814⟩, ⟨[(cT, false), (cC O, true)], S0, .at O.i47⟩,
         ⟨[(cC O, false)], S1, .at O.i761⟩] ∧
-    edgeOk2 [] (c755 O) (c814 O) 7 S0 (limF O) = true ∧ edgeOk2 σN (c755 O) (c47 O) 7 S0 (limF O) = true ∧
-    edgeOk2 σC (c755 O) (c761 O) 7 S1 (limF O) = true
+    edgeOk2 [] (c755 O) (c814 O) 7 S0 (limB O) = true ∧ edgeOk2 σN (c755 O) (c47 O) 7 S0 (limB O) = true ∧
+    edgeOk2 σC (c755 O) (c761 O) 7 S1 (limB O) = true
   w814 : ∃ S, run code jt (cuts O) O.i814 (c814 O).S = some [⟨[], S, .ret (.var 16)⟩] ∧
     exitOk O.fsz (c814 O).toCut S (.var 16) [] = true
 
