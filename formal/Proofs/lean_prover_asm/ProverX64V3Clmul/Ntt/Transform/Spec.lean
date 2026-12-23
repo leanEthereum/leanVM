@@ -1,16 +1,17 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValPM
-public import ProverX64V3Clmul.Ntt.Transform.Steps1
+public import ProverX64V3Clmul.Ntt.Transform.Steps2
 public import ProverX64V3Clmul.Ntt.Transform.Segs
 
 /-!
 # `transform` meets its contract
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
-(`Call.s66`, and those past `c106`, `Call.Steps`), the segments the walks do not cross (`Segments`), the
-returns (`Call.s1160`, `Call.s1417`) and what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`). Outside the
-segments the cuts' graph has no loop (the gathered passes' loop is inside `Call.Steps.s439`), so the run is
+(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, and those still open, `Call.Steps`), the segments the
+walks do not cross (`Segments`), the returns (`Call.ret1160`, `Call.s1417`) and what the phase-memory part
+`Call.pm` gives (`pm_ok`, `pm_exit`). Outside the segments the cuts' graph has no loop (the gathered passes'
+loop is inside `Call.Steps.s439`), so the run is
 the steps one after another:
 
 `entry → c66 → c106 → c140 → c157 → (c180 → c196 → c291 ⇒ c427 →) c430 → (c439 → c816 →) c820 → (c841 →) c842`,
@@ -35,22 +36,16 @@ variable [Host]
 def Call.From (k : Nat) (c : Call) (PM : PMem) (A : Cut2) (R : MachineState → Prop) : Prop :=
   ∀ g st, c.AtF k PM A g st → Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ R s) st
 
-/-- **The steps from cut to cut past `c106`**, each a lemma of the walks; `s439` runs the gathered
-passes' loop, its dispatch's segment (`Segments.gathered`) among its hypotheses. -/
+/-- **The steps from cut to cut not yet proved**, the walks' edges through a call (`__tls_get_addr`'s at 196,
+430, 842 and 1160, `replicate`'s at 820) and the gathered passes' loop (`s439`, its dispatch's segment
+`Segments.gathered` among its hypotheses). -/
 structure Call.Steps (k : Nat) (c : Call) (PM : PMem) : Prop where
-  s106 : c.From k PM c106 (c.Lands k PM c140)
-  s140 : c.From k PM c140 (c.Lands k PM c157)
-  s157 : c.From k PM c157 (fun s ↦ c.Lands k PM c180 s ∨ c.Lands k PM c430 s)
-  s180 : c.From k PM c180 (c.Lands k PM c196)
   s196 : c.From k PM c196 (c.Lands k PM c291)
-  s427 : c.From k PM c427 (c.Lands k PM c430)
   s430 : c.From k PM c430 (fun s ↦ c.Lands k PM c439 s ∨ c.Lands k PM c820 s)
   s439 : c.From k PM c439 (c.Lands k PM c816)
-  s816 : c.From k PM c816 (c.Lands k PM c820)
   s820 : c.From k PM c820 (fun s ↦ c.Lands k PM c841 s ∨ c.Lands k PM c842 s)
   s841 : c.From k PM c841 (c.Lands k PM c842)
   s842 : c.From k PM c842 (fun s ↦ c.Lands k PM c926 s ∨ c.Lands k PM c1022 s ∨ c.Lands k PM c1160 s)
-  s1158 : c.From k PM c1158 (c.Lands k PM c1160)
   s1160 : c.From k PM c1160 (fun s ↦ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s)
 
 /-- **`transform`'s run ends** at a stop or its return. -/
@@ -94,7 +89,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
       (fun ⟨g, h⟩ ↦ Call.andThen (Call.seg hseg.handOver g s h) f1417)
       (fun h ↦ .done _ (.inl (Call.ret1160 hp hX h)))
   have f1158 : ∀ s, c.Lands k PM c1158 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s1158 g s hA) f1160
+    Call.andThen (Call.s1158 hk hPM hA) f1160
   have f842 : ∀ s, c.Lands k PM c842 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (hs.s842 g s hA) fun s h ↦ by
       rcases h with ⟨g, h⟩ | ⟨g, h⟩ | h
@@ -105,14 +100,14 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
     Call.andThen (hs.s820 g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (hs.s841 g s h) f842) (f842 s)
   have f430 : ∀ s, c.Lands k PM c430 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (hs.s430 g s hA) fun s h ↦ h.elim
-      (fun ⟨g, h⟩ ↦ Call.andThen (hs.s439 g s h) fun s ⟨g, h⟩ ↦ Call.andThen (hs.s816 g s h) f820) (f820 s)
+      (fun ⟨g, h⟩ ↦ Call.andThen (hs.s439 g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s816 hk hPM h) f820) (f820 s)
   have f180 : ∀ s, c.Lands k PM c180 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s180 g s hA) fun s ⟨g, h⟩ ↦ Call.andThen (hs.s196 g s h) fun s ⟨g, h⟩ ↦
-      Call.andThen (Call.seg hseg.transpose g s h) fun s ⟨g, h⟩ ↦ Call.andThen (hs.s427 g s h) f430
+    Call.andThen (Call.s180 hk hp hPM hA) fun s ⟨g, h⟩ ↦ Call.andThen (hs.s196 g s h) fun s ⟨g, h⟩ ↦
+      Call.andThen (Call.seg hseg.transpose g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s427 hk hPM h) f430
   refine Call.andThen (hp.entry_step hk) fun s ⟨g, hA⟩ ↦ ?_
   refine Call.andThen (Call.s66 hk hp hPM (hp.at66 hPM hA)) fun s ⟨g, h⟩ ↦ ?_
-  refine Call.andThen (hs.s106 g s h) fun s ⟨g, h⟩ ↦ Call.andThen (hs.s140 g s h) fun s ⟨g, h⟩ ↦ ?_
-  exact Call.andThen (hs.s157 g s h) fun s h ↦ h.elim (f180 s) (f430 s)
+  refine Call.andThen (Call.s106 hk hp hPM h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s140 hk hp hPM h) fun s ⟨g, h⟩ ↦ ?_
+  exact Call.andThen (Call.s157 hk hp hPM h) fun s h ↦ h.elim (f180 s) (f430 s)
 
 /-- **A call of the contract**: the runtime `rt` with `S` bytes of stack, the dispatcher's `WORKER_ID` at
 `cell`, its block of thread-local storage at `tb` and `SCRATCH` at `@DTPOFF` `off`, a sink that meets its
@@ -132,7 +127,7 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
   fits : TransformFits S Ss
 
 /-- **`transform` meets its contract**, given for each call of the contract, with the phase-memory part of its
-facts `Call.pm` (`ValPM`), the segments the walks do not cross (`Segments`) and the steps past `c106`
+facts `Call.pm` (`ValPM`), the segments the walks do not cross (`Segments`) and the steps not yet proved
 (`Call.Steps`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat}
