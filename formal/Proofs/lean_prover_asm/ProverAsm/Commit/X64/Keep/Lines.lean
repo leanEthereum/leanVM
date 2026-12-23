@@ -57,7 +57,7 @@ theorem offLines_start {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {
     (hf : FreshK σ0 σ m0 b d) : OffLines T sc.lines b := by
   intro i hi p hl hp
   obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hp
-  have hlive := (hready.2.2.2 i hi).2.1 (line_pos hl)
+  have hlive := (hready.2.2.2.1 i hi).2.1 (line_pos hl)
   rcases hf.2.2.2.2 j hj with ho | hu
   · exact live_not_own hla hlive hl ho
   · have := live_mapped hla hlive hl
@@ -118,7 +118,7 @@ theorem rtPre_dispatch {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} 
     · exfalso
       rw [List.nil_append] at hr
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
-      exact h.2.2.1.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd ha)
+      exact h.2.2.1.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd ha)
         ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
 
 omit [Kraken.Labels] in
@@ -145,7 +145,7 @@ theorem dispatchRt_walk {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {p
   refine ⟨⟨rt.inv_frame σ _ _ hrt.1.1 fun p hp => hs p fun hw => ?_, LibcWitness.LiveApart.kept hrt.1.2.1 hk,
     LibcWitness.GotSlots.frame hrt.1.2.2 fun l hl i hi => hs _ fun hw => hF.gotApart l hl i hi (hfr _ hw)⟩,
     hrt.2.1, PoolReady.of_agree hrt.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq) (fun _ hb => hb)
-      fun _ ho => .inl ho,
+      (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => hrt.2.2.2.1 q (poolMem_back hrt.2.2.1 hs hP hq), hrt.2.2.2.2⟩
   exact hF.not_own hstk hS (X := fun a => InRegions ([] ++ sc.blocks T) a)
     (fun a hx hf => (hF.byte hf).2 (blocks_regions hx)) (fun a ho => hrt.2.2.2.2.2.2 a ho) (hfr p hw) hp

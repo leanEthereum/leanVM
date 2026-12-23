@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.AComplete
-public import ProverAsm.Contract.Commit.MerkleSink
+public import ProverAsm.Contract.Commit.MerkleSinkSim
 public import ProverAsm.Heavy
 public import ProverAsm.Commit.X64.Absorb.SiteBytes
 
@@ -11,7 +11,8 @@ public import ProverAsm.Commit.X64.Absorb.SiteBytes
 `merkleRep_absorb`: memory that represents the builder `st` (`MerkleRep`) at `absorb`'s entry represents,
 at its return (`AbsorbPost`), the model's `absorb` of the rows with the block done: a node the result
 holds is in its slot (`BuilderAt`), a node it does not was not written before either (`Grows`) and its slot
-is one `absorb` leaves alone; the counters are `BuilderAt`'s and the flags `FlagsAt`'s.
+is one `absorb` leaves alone; the counters are `BuilderAt`'s and the flags `FlagsAt`'s. `new`'s builder meets
+the sink's invariant (`merkleInv_of_builderAt`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -60,6 +61,70 @@ theorem MerkleInv.leaves {p base units : BitVec 64} {uptr : Nat → BitVec 64} {
 theorem flags_count {N n b : Nat} {rows : List (List UInt8)} (hb : n * 2 ^ b = N) (hrows : rows.length = 2 ^ b) :
     N / rows.length = n := by
   rw [hrows, ← hb, Nat.mul_div_cancel _ (Nat.two_pow_pos b)]
+
+/-- A byte of the builder's own memory is in its header outside the flags' pointer, or in another of its
+regions (`merkleRegions`' tail). -/
+theorem merkleOwn_regions {p base units q : BitVec 64} {uptr : Nat → BitVec 64} {N cut K : Nat}
+    {tabs : List (BitVec 64 × List UInt8)} (hN : N = 2 ^ K)
+    (hnw : ∀ r ∈ merkleRegions p base units uptr N cut tabs, NoWrap r.1 r.2)
+    (h : MerkleOwn p base units uptr N cut tabs q) :
+    (InRange p mbBytes q ∧ ¬ PtrWord p q) ∨
+      ∃ r ∈ (merkleRegions p base units uptr N cut tabs).tail, InRange r.1 r.2 q := by
+  have hmC : ∀ j ≤ Nat.log2 N,
+      (uptr j, 8 * unitsOf N j) ∈ (merkleRegions p base units uptr N cut tabs).tail := fun j hj ↦
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩)))
+  have hwc : ∀ j ≤ Nat.log2 N, NoWrap (uptr j) (8 * unitsOf N j) := fun j hj ↦
+    hnw _ (List.mem_of_mem_tail (hmC j hj))
+  have hw1 := hnw _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hw2 := hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  rcases h with h | ⟨j, hj, hr⟩ | h | h | ⟨t, ht, hr⟩
+  · exact .inl h
+  · exact .inr ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, InRange.of_off hw2 (by omega) hr⟩
+  · exact .inr ⟨_, List.mem_cons_self, h⟩
+  · rcases inBuilder_regions hN hw1 hwc h with h | ⟨j, hj, h⟩
+    · exact .inr ⟨_, List.mem_cons_self, h⟩
+    · exact .inr ⟨_, hmC j hj, h⟩
+  · exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _
+      (List.mem_map.mpr ⟨t, ht, rfl⟩))), hr⟩
+
+/-- **`new`'s builder meets the sink's invariant**: the builder at `p` as `BuilderAt` states it, its level `j`'s
+counters at `uptr j = ups[j]`, with its regions and the tables `tabs` mapped, not wrapping and pairwise apart,
+its own memory off `Arena` and `Free`, and the tables' bytes in place. -/
+theorem merkleInv_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes : Nat}
+    {st : Builder} {fp : Option (BitVec 64 × Nat)} {uptr : Nat → BitVec 64} {tabs : List (BitVec 64 × List UInt8)}
+    {Arena Free : BitVec 64 → Prop} (hB : BuilderAt d p lanes st np up ups fp)
+    (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
+    (hmap : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, Mapped d r.1 r.2)
+    (hnw : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, NoWrap r.1 r.2)
+    (hap : (merkleRegions p np up uptr st.numLeaves st.cut tabs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (hAF : ∀ q, MerkleOwn p np up uptr st.numLeaves st.cut tabs q → ¬ Arena q ∧ ¬ Free q)
+    (htab : ∀ t ∈ tabs, BytesAt d t.1 t.2) :
+    MerkleInv p np up uptr st.numLeaves st.cut st.leaves tabs Arena Free d := by
+  obtain ⟨-, ⟨K, hK, hK62⟩, hcut, hlh, hvec, u248, u256, u264, u312, u320, -, -, -, u272, u280, hlen, hcs, -⟩ := hB
+  have hw0 := hnw _ List.mem_cons_self
+  have hmapped : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, ∀ q, InRange r.1 r.2 q →
+      (d.get? q).isSome := fun r hr q hq ↦ by
+    rw [eq_add_of_inRange hq]; exact hmap r hr _ hq
+  refine ⟨fun q hq ↦ ?_, ⟨⟨K, hK, hK62⟩, hcut, hlh, hvec, u248, u256, u264, u312, u320, u272,
+    by rw [← hlen]; exact u280, fun j hj ↦ ?_⟩, fun i hi ↦ ?_, htab, hnw, hap⟩
+  · obtain ⟨h1, h2⟩ := hAF q hq
+    rcases merkleOwn_regions hK hnw hq with ⟨hin, hp⟩ | ⟨r, hr, hin⟩
+    · exact ⟨h1, h2, hp, hmapped _ List.mem_cons_self q hin⟩
+    · refine ⟨h1, h2, fun hp ↦ ?_, hmapped r (List.mem_of_mem_tail hr) q hin⟩
+      have hr' : r ∈ (merkleRegions p np up uptr st.numLeaves st.cut tabs).tail := hr
+      unfold merkleRegions at hap hr'
+      exact not_inRange_both ((List.pairwise_cons.mp hap).1 r hr') hw0 (hnw r (List.mem_of_mem_tail hr))
+        (InRange.of_off hw0 (show mbFlagsPtr + 8 ≤ mbBytes by decide) hp) hin
+  · have hj' : j < ups.length := by rw [hlen]; omega
+    obtain ⟨c0, c8, -⟩ := hcs j hj'
+    rw [huptr j hj']
+    refine ⟨c0, ?_⟩
+    rw [add_ofNat_add]
+    exact c8
+  · have := hmapped _ List.mem_cons_self (p + BitVec.ofNat 64 (mbFlagsPtr + i))
+      (ProverAsm.Runtime.inRange_add (show mbFlagsPtr + i < mbBytes by simp only [mbFlagsPtr, mbBytes]; omega))
+    exact this
 
 /-! ## `absorb`'s return -/
 
@@ -126,7 +191,7 @@ theorem merkleRep_absorb {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
       have hpos : 0 < 2 ^ (K - j) := Nat.two_pow_pos _
       obtain ⟨hout, hnwO, hO, hapO, -, hapC⟩ := out_facts hpre (o := idx) (n := 1) (by decide) (by rw [hL]; omega)
       have hin : InRange (np + BitVec.ofNat 64 (32 * idx)) (32 * 1) (off np (32 * idx) + BitVec.ofNat 64 k) :=
-        inRange_add (by omega) (by omega)
+        ProverAsm.Runtime.inRange_add (by omega)
       obtain ⟨hxa, hxn, hown, hmap, hscr⟩ := hO _ hin
       refine hso _ fun hR => ?_
       rcases hR with h1 | h1 | h1 | h1 | h1 | ⟨f, nf, hf, he⟩
@@ -163,7 +228,7 @@ theorem merkleRep_absorb {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
       · -- the builder's `OnceLock`
         have hnwP := (aRs_off hpre (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
         exact not_inRange_of_apart hnwO hnwP hapO (show k < 32 * 1 by omega)
-          (inRange_mono hnwP (show 288 + 24 ≤ builderBytes by decide) h1)
+          (InRange.of_off hnwP (show 288 + 24 ≤ builderBytes by decide) h1)
       · -- a flag
         obtain ⟨-, rfl⟩ := Prod.mk.inj (hsome _ hf)
         exact xn_not_fp hpre hf hblk (he ▸ hxn)
@@ -196,5 +261,6 @@ end
 
 #guard_axioms merkleRep_absorb
 #guard_axioms merkleAt_builderAt
+#guard_axioms merkleInv_of_builderAt
 
 end ProverAsm.Commit.X64.Absorb

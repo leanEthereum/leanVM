@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.LeafHash.Loop
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.LeafHash.Basic
 public meta import ProverAsm.Commit.X64.LeafHash.Loop
@@ -454,5 +455,7 @@ theorem leaf_hash_correct [Host] {k : Nat} (hp : Placed code k) {S : Nat} (hc : 
     by simpa [stageTileBytes] using hT, hp'.rowsLt, hp'.outLt⟩
 
 end
+
+#guard_axioms leaf_hash_correct
 
 end ProverAsm.Commit.X64.LeafHash

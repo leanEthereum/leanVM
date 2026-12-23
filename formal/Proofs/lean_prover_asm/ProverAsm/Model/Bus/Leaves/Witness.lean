@@ -3,7 +3,6 @@ module
 public import ProverAsm.Model.Bus.Leaves.Equiv
 public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Balance.Bytecode
-public import ProverAsm.Heavy
 public meta import Spec.Verifier.Layout
 
 /-!
@@ -149,13 +148,23 @@ def tablesColsOK : Bool :=
   tables.all fun t ↦ (t.flushes.push ++ t.flushes.pull).all (·.all (formColsOK t.width)) &&
     t.countColumns.all (· < t.width)
 
-theorem tablesColsOK_true : tablesColsOK = true := by heavy_decide
+/-- A table's count columns are among its columns, read off `zipIdx` (the kernel does not reduce
+`String.startsWith` here). -/
+theorem countColumns_lt (t : LeanVM.Protocol.Verifier.Table) :
+    t.countColumns.all (· < t.width) = true := by
+  simp only [Table.countColumns, Table.width, List.all_eq_true, List.mem_map, List.mem_filter]
+  rintro _ ⟨⟨_, i⟩, ⟨h, -⟩, rfl⟩
+  exact decide_eq_true (by simpa using (List.mem_zipIdx h).2.1)
+
+theorem tablesColsOK_true : tablesColsOK = true := by
+  simp only [tablesColsOK, countColumns_lt, Bool.and_true]
+  decide +kernel
 
 /-- Every table's columns lie among the witness's `210`. -/
 def basesOK : Bool :=
   (List.range 6).all fun t ↦ globalColumnBases.getD t 0 + (tables.getD t default).width ≤ 210
 
-theorem basesOK_true : basesOK = true := by heavy_decide
+theorem basesOK_true : basesOK = true := by decide +kernel
 
 theorem tables_opcode : ∀ t ∈ tables, t.opcode < 6 ∧ tables.getD t.opcode default = t := by
   simp only [tables, List.mem_cons, List.not_mem_nil, or_false]

@@ -148,12 +148,12 @@ theorem tableAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
     {t : Label × List UInt8} (ht : t ∈ absorbTables) : TableAt d1 Sc t := by
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
   have hBR : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions absorbTables := List.mem_map.mpr ⟨t, ht, rfl⟩
-  obtain ⟨hb, ⟨hm, hnw, hap⟩, hal⟩ := apre_tables h t ht
+  obtain ⟨⟨hb, hal⟩, hm, hnw, hap⟩ := apre_tables h t ht
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables :=
     List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs, Apart x.1 x.2 (Kraken.label! t.1).toBitVec t.2.length :=
     fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ hBR
-  refine ⟨fun i hi => ?_, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩, hal⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩⟩
   rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
     (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]
   exact hb i hi
@@ -274,15 +274,6 @@ def PU [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     ∀ fp', OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') →
       BuilderAt d.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fp')
 
-/-- A range inside another, by its offset. -/
-theorem inRange_mono {a x : BitVec 64} {n m o : Nat} (hnw : NoWrap a m) (h : o + n ≤ m)
-    (hx : InRange (a + BitVec.ofNat 64 o) n x) : InRange a m x := by
-  unfold NoWrap at hnw
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · exact absurd hx (Nat.not_lt_zero _)
-  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hx
-  rw [inRange_iff hnw]
-  omega
 
 /-- A byte of the builder's `OnceLock`, by address. -/
 theorem once_of_lt {p a : BitVec 64} (hnw : p.toNat + 328 ≤ 2 ^ 64)
@@ -317,7 +308,7 @@ theorem out_facts (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
   unfold NoWrap at hnwN
   have hout : out.toNat = np.toNat + 32 * o := toNat_add_ofNat _ _ (by omega)
   have hin : ∀ a, InRange out (32 * n) a → InRange np (32 * L) a :=
-    fun a ha => inRange_mono hnwN (by omega) ha
+    fun a ha => InRange.of_off hnwN (by omega) ha
   refine ⟨hout, by unfold NoWrap; omega, fun a ha => ?_, ?_, ⟨by unfold NoWrap; omega, ?_⟩, fun r hr => ?_⟩
   · have hi := hin a ha
     obtain ⟨i, hi', rfl⟩ := addr_of_range (b := np) (a := a) (n := 32 * L)
@@ -453,7 +444,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     exact leafPre h hSl ((df_leaf hm).trans hdf) hk0 hrsp hmine (o := 0) hrdi
       (by rw [hrsi, BitVec.add_zero]) hrdx (by omega) hmul.symm hrcx hr8 hn0 (by omega)
       (bufAt_callee hrt (by omega) hk0 hrsp (fun i hi => by
-        exact (hO _ (inRange_add (a := out) hi (by omega))).2.2.2.1) hoffO) hapO
+        exact (hO _ (Runtime.inRange_add (a := out) hi)).2.2.2.1) hoffO) hapO
       (hsubN (apart_symm ((aRs_pw h).1 _ (List.mem_of_mem_tail hNmem))))
       (fun t ht => hsubN ((List.pairwise_append.mp (apre_regions h).2).2.2 _ (mem_aRs_of_tail hNmem) _ (hBR t ht)))
       (fun l hl => apart_symm (hsubN (apart_symm (((apre_got h).1.1 l hl).2.2.2 _
@@ -573,7 +564,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
           unfold off; rw [addr_add]
         have hL : 32 * sl + t < 32 * (2 * st.numLeaves - 1) := by omega
         have hxn : Xn m0 st np up ups (off np (32 * sl) + BitVec.ofNat 64 t) := by
-          rw [ha]; exact ⟨_, hNmem0, inRange_add hL (by have := (apre_b h).2.2.2.2.2.2.2.2.2.2.1; unfold NoWrap at this; rw [hcut, Nat.shiftRight_zero] at this; omega)⟩
+          rw [ha]; exact ⟨_, hNmem0, Runtime.inRange_add hL⟩
         have hm0 : (m0.dmem.get? (off np (32 * sl) + BitVec.ofNat 64 t)).isSome := by
           rw [ha]; exact hmapN _ hL
         refine (hst2 _ (xa_off h (xn_xa hxn)) fun ho => ?_).trans

@@ -26,8 +26,8 @@ namespace ProverAsm.Witness.LayoutFrag
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover XmssAsm.Witness ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of
-  regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at addr_topology addr_pool addr_panic wordOf_at
-  staticLay statics_in sharedApart_regions)
+  regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at addr_topology addr_pool addr_panic
+  wordOf_at staticLay statics_in sharedApart_regions)
 
 set_option maxRecDepth 100000
 
@@ -109,7 +109,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   have h3 : HoldsAt dmL execL (z 24 ++ w 1 ++ z 264) := holdL 3 (by decide)
   refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩, ?_,
     gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide)),
-    fun _ _ ⟨r, hr, _⟩ ↦ by simp [Scratches.regions] at hr⟩,
+    fun _ hr ↦ by simp [Scratches.regions] at hr, fun _ h ↦ absurd h List.not_mem_nil⟩,
     ⟨⟨Nat.zero_le _, by decide, by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
@@ -118,8 +118,9 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
     exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in)
-      (fun _ ↦ statics_in addr_topology addr_pool addr_panic) (by rw [addr_topology]; exact noWrap_of (by decide))
-      (by rw [addr_pool]; exact noWrap_of (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
+      (fun _ ↦ statics_in addr_topology addr_pool addr_panic)
+      (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
+      (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
   · intro r hr
     simp only [proveLayoutOfLoc, execReads, execAt_sL, List.mem_cons, List.not_mem_nil, or_false] at hr

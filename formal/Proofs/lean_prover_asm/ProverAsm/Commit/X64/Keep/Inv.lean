@@ -29,6 +29,17 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 section
 variable [Kraken.Labels]
 
+/-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
+def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
+
+/-- The codeword's log at the start, `log_n - 6 + log_inv_rate`. -/
+def codeLogOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0
+
+/-- The builder `new` returns: `2^N` leaves, rows of `rowWordsOf n_lanes` words, `n_lanes` data words, 64 leaf
+words. -/
+def builder0 (lanes : Nat) (m0 : MachineData) : Builder :=
+  Builder.new (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 lanes
+
 /-- The fragment's outer memory: what code that dispatches may write from `m0`, but the cuts' regions. -/
 def OutK (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (a : BitVec 64) : Prop :=
@@ -61,7 +72,7 @@ theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ :
     (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d a) {q : BitVec 64}
     (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
   (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
-    have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hx
+    have hm := h.2.1.pool.2.2.2.2.2.2.2.2.2.1 _ hx
     rw [eq_add_off] at hm
     exact hP x hw hm (.inl (.inl (.inr (.inl hx))))) q).mp hq
 
@@ -76,7 +87,7 @@ theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : Bi
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2.1,
     h.2.2.2.2.1, PoolReady.of_agree h.2.2.2.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq)
-      (fun _ hb => hb) fun _ ho => .inl ho,
+      (fun _ hb => hb) (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), h.2.2.2.2.2.2.2⟩
 
 omit [Kraken.Labels] in
@@ -105,7 +116,8 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
   have hs := hpost.2.2.2.1
   refine ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2.1 b hb hn),
-    PoolReady.of_agree h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq) hkl hng,
+    PoolReady.of_agree_lines h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq)
+      (fun _ _ _ hb => hkl _ hb) (fun q _ ho => hng q ho) fun b hb hb0 q _ hin => hnew b hb hb0 q hin,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), fun b hb hb0 p hp => ?_⟩
   by_cases hbs : b ∈ σ.live
   · exact h.2.2.2.2.2.2.2 b hbs hb0 p hp
@@ -187,7 +199,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
   · -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts off the stack and the runtime
     have hin' : InRange (addrOf topologyLabel) 20 p := hin
-    have hsh := hF.reads (.inr (.inl hin'))
+    have hsh := hF.sharedApart.2.2.2 p (.inr (.inl hin'))
     refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.sharedApart.2.1 hin'
     exact TopologyAt.mapped hPool.1 i hi
@@ -325,7 +337,7 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
     (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK)
     {a : BitVec 64} (ha : InRange r.1 r.2 a) : ¬ SlotW m0 a := by
-  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
@@ -380,15 +392,8 @@ theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
 /-- **The bytes the pool ready for a dispatch reads are data memory.** -/
 theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d : DataMem}
     (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off d q) :
-    (d.get? q).isSome := by
-  obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
-  rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
-  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo) hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) hq
-  · exact mapped_at hw0.1 hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool).1 hq
-  · exact mapped_at (htls i hi).1.2.2.2.2.2.2.2.2.1 hq
+    (d.get? q).isSome :=
+  PoolReady.reads_mapped h hq
 
 /-- A byte of a frame slot the fragment writes is a frame byte. -/
 theorem slotW_frag {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -442,7 +447,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · rcases ho with ho | hu
     · rcases hq0 with hc | ⟨i, hi, hc⟩
       · exact (hF.reads hc).2.1 ho
-      · exact ((hPR.2.2.2 i hi).2.2.2 a hc).1 ho
+      · exact ((hPR.2.2.2.1 i hi).2.2.2 a hc).1 ho
     · have := poolReads_mapped hPR hq0
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this
@@ -450,7 +455,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · have hr := stk (.inl hs)
     rcases hq0 with hc | ⟨i, hi, hc⟩
     · exact (hF.reads hc).1 hr
-    · exact hF.stackScratch hr (hcell i hi hc)
+    · exact hF.stackScratch hstk hr (hcell i hi hc)
   · have hf := hfr hw
     rcases hq0 with hc | ⟨i, hi, hc⟩
     · exact (hF.reads hc).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩

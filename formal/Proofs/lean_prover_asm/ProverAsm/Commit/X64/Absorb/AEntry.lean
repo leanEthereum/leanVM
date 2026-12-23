@@ -19,7 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf)
-open ProverAsm.Bus.X64 (wfro_of)
+
 open LeanVM.Parameters
 
 set_option Elab.async false

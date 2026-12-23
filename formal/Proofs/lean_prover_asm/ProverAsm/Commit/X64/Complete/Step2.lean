@@ -257,7 +257,7 @@ theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g 
         List.replicate 200 0 := by
       have hb : BytesAt s.data.dmem (Kraken.label! zeroStateTable.1).toBitVec (List.replicate 200 0) :=
         fun i hi => (hp.table_keep hst hN hF1 (t := zeroStateTable) List.mem_cons_self hi).trans
-          ((hp.tables _ List.mem_cons_self).1 i hi)
+          ((hp.tables _ List.mem_cons_self).1.1 i hi)
       have := bytesOf_of_bytesAt hb
       rwa [List.length_replicate] at this
     have hout : BytesAt s2.data.dmem (c.nodeAddr (L + t + 1) (0 / 2))

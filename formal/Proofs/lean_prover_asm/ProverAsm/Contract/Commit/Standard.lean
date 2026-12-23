@@ -56,7 +56,7 @@ theorem StandardPre.frob {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m 
   have hreg : ((Kraken.label! frobeniusLabel).toBitVec, 6144) ∈ tableRegions standardTables := by
     rw [← length_frobeniusBytes]
     exact List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) hmem
-  obtain ⟨hb, hbuf, -⟩ := ht _ hmem
+  obtain ⟨⟨hb, -⟩, hbuf⟩ := ht _ hmem
   rw [length_frobeniusBytes] at hbuf
   exact ⟨hb, hbuf, (hr _ (List.mem_cons_of_mem _ hreg)).2.1, List.rel_of_pairwise_cons hp hreg⟩
 

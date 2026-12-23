@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Model.Witness.Tables.Model
-import ProverAsm.Heavy
 meta import ProverAsm.Model.Witness.Tables.Model
 meta import Spec.Verifier.Layout
 
@@ -22,7 +21,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 /-- The tables' widths are the verifier's. -/
 theorem nCommittedColumns_eq :
     tables.map TableKind.nCommittedColumns = LeanVM.Protocol.Verifier.tables.map Table.width := by
-  heavy_decide
+  decide +kernel
 
 /-- The tables' read-count columns are the verifier's, the columns named `cnt…`: `simp` reads each
 column name's prefix. -/
@@ -40,13 +39,13 @@ theorem padding_eq_of_lt (i : Fin 5) :
     (tables.getD i .keccak).padding.toList.map ofK =
       (LeanVM.Protocol.Verifier.tables.getD i default).padding := by
   revert i
-  heavy_decide
+  decide +kernel
 
 /-- `KECCAK`'s padding row, the zero state's output words, is the verifier's. -/
 theorem padding_keccak :
     TableKind.keccak.padding.toList.map ofK =
       (LeanVM.Protocol.Verifier.tables.getD 5 default).padding := by
-  have hw : (LeanVM.Protocol.Verifier.tables.getD 5 default).width = keccakN := by heavy_decide
+  have hw : (LeanVM.Protocol.Verifier.tables.getD 5 default).width = keccakN := by decide +kernel
   have ho : (LeanVM.Protocol.Verifier.tables.getD 5 default).opcode = opKeccak := rfl
   unfold Table.padding
   rw [hw, ho]

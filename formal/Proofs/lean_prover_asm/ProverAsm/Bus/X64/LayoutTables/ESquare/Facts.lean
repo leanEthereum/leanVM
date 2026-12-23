@@ -67,7 +67,7 @@ theorem off_frame (hpre : ESquarePre S x m0) (hS : 48 ≤ S) {b : BitVec 64} {n 
 
 /-- The constant is apart from the frame. -/
 theorem cst_frame (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : Apart cst 16 (rspOf m0 - BitVec.ofNat 64 48) 56 := by
-  obtain ⟨-, ⟨-, hcnw, hcap⟩, -⟩ := cst_at hpre
+  obtain ⟨-, -, hcnw, hcap⟩ := cst_at hpre
   change NoWrap cst 16 at hcnw
   change Apart cst 16 (Statement.stackOf m0 S) (S + 8) at hcap
   obtain ⟨hS0, -, -⟩ := hpre.1
@@ -80,7 +80,7 @@ theorem cst_frame (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : Apart cst 16 (rsp
 
 /-- **The entry is well formed.** -/
 theorem entry_wf (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
-  obtain ⟨-, ⟨hcm, hcnw, -⟩, -⟩ := cst_at hpre
+  obtain ⟨-, hcm, hcnw, -⟩ := cst_at hpre
   change Mapped m0.dmem cst 16 at hcm
   change NoWrap cst 16 at hcnw
   have hFX := off_frame hpre hS hpre.2.2.2.2.2.1
@@ -129,7 +129,7 @@ theorem entry_words (hpre : ESquarePre S x m0) :
   have hb : (entry.envAt k (g0 m0) m0).base 2 = cst := by
     show (((entry.envAt k (g0 m0) m0).regions[2]?).map (·.1)).getD 0 = _
     rw [entry_regions]; rfl
-  have hbytes := (cst_at hpre).1
+  have hbytes := (cst_at hpre).1.1
   have hv : ∀ i < 8, byteOf (BitVec.ofNat 64 0x5555555555555555) i = 85 := by decide
   intro w hw i hi
   simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
@@ -144,7 +144,7 @@ theorem entry_bounds (hpre : ESquarePre S x m0) :
   have hb : (entry.envAt k (g0 m0) m0).base 2 = cst := by
     show (((entry.envAt k (g0 m0) m0).regions[2]?).map (·.1)).getD 0 = _
     rw [entry_regions]; rfl
-  have hal : cst.toNat % Statement.tableAlign ".LCPI1161_0" = 0 := (cst_at hpre).2.2
+  have hal : cst.toNat % Statement.tableAlign ".LCPI1161_0" = 0 := (cst_at hpre).1.2
   intro q hq
   simp only [alignW, alignFactAt, List.mem_singleton] at hq
   subst hq

@@ -196,7 +196,7 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     cases this
   · have hpm0 := hrt.2.2.2.1 p hpm
     exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
-  · have htls := h.2.2.2.2.1.2.2.2 i hi
+  · have htls := h.2.2.2.2.1.2.2.2.1 i hi
     exact old ⟨(htls.2.2.2 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
   · exact hl i hi p hl' hp
   · exact live_not_own hla hf.1 hp ho
@@ -263,7 +263,7 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
   have hb := base_of_get hr
   have hr' := hr
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
-  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi (by omega)
+  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi
   match r, hr' with
   | 0, hr' =>
     cases hr'
@@ -286,21 +286,14 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
 `TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`); `J`'s bridge gives the sink's clauses
-(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`); the live blocks at the start have a byte
-each (`LivePos`), as `DispatchRt.trans` asks.
-
-`LivePos σ0` is a pending user decision, not a fact of the code: decision 2 in
-`docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
-together with decision 5 (the strict end bound `a.toNat + n < 2^64`). Once the user rules, `CommitPre` gives it. -/
+(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
-    -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
-    (hpos : LivePos σ0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
+    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
     (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
@@ -383,7 +376,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (look 47 (by decide)).trans v47, (look 49 (by decide)).trans (v49.trans (look 38 (by decide)).symm),
     (look 46 (by decide)).trans v46, by omega, σ', lines', ev, tb,
     DispatchRt.trans hrt1 hD2 hk1 ⟨(rtK_start h).1, (rtK_start h).2.1, (rtK_start h).2.2.1⟩ h.2.2.2.2.1
-      (fun _ h => absurd h List.not_mem_nil) hpos, ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep
+      (fun _ h => absurd h List.not_mem_nil), ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep
         (live_step hD2 (hft r hr hn).1.1 hn (hft r hr hn).2.1) hk12, offLines_step hD2 hrt1.1.2.1 (hft r hr hn).1.1
         (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep (live_step hD2 hfb1.1 hpos8 hlb) hk12,
     offLines_step hD2 hrt1.1.2.1 hfb1.1 hlb, hal, ?_, ?_⟩

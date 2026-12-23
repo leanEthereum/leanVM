@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Runtime.Drain
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.GPowersSite
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # The contracts' hypotheses can hold, and their conclusions are not empty
@@ -407,17 +408,32 @@ theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
     get?_store_in (by decide) (by rw [e]; omega), e]
 
 /-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
-not initialized, and no thread panicking. -/
+not initialized, mapped, not wrapping and off the call's stack, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
-      NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
+      NoPanic m2.dmem ∧ Mapped m2.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m2 16 p) ∧
+      GotApart (addrOf poolLabel) 16 := by
   have hp0 := addrOf_eq poolLabel (by decide)
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) (.inr rsp2)⟩,
-    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ hl i hi h ↦ by
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_,
+    fun i hi ↦ by
+      rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2
+      by_cases h : i < 8
+      · rw [get?_store_in (by decide) (by bv_omega)]; rfl
+      · rw [get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega)]; rfl,
+    by rw [hp0]; unfold NoWrap; decide,
+    fun p hp h ↦ by
+      rw [hp0] at hp
+      unfold scratchRet InRange at h
+      unfold InRange at hp
+      simp only [rspOf, rsp2] at h
+      bv_omega,
+    fun _ hl i hi h ↦ by
       have := (got_labels _ hl).2
       rw [gotAddr_add hl i, hp0] at h
       change ((BitVec.ofNat 64 _) - 0x3000#64).toNat < 16 at h
@@ -515,13 +531,47 @@ theorem linearizableHyps :
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       ReadySteps (L := Unit) (fun _ ↦ True) (fun _ ↦ True) (fun _ ↦ ()) (fun _ _ ↦ True) (fun _ ↦ [id]) 1 ∧
       InvSame Eq (fun _ ↦ True) ∧ ReadySame Eq (fun _ _ ↦ True) ∧
-      (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
+      (∀ _ : DataMem, AlignedWords [(0x4080#64, 8)]) ∧
       Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
         (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     readySteps_true _ _ _ _, invSame_eq _, readySame_eq _,
-    fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
+    fun _ a ha ↦ by rw [List.mem_singleton.mp ha]; decide,
     linearizable_one fun _ _ ↦ rfl⟩
+
+attribute [-instance] labels in
+/-- **A dispatch with no task realizes its steps** (`StepsRealized`, with `Same` equality and no heap),
+whatever the code, from `drain`'s entry with the runtime's state and the workers' scratches in place and
+`drain`'s stack and the pool's counter off them (`OffRt`): the representation is the entry's memory and
+first local states, up to the pool's own writes; no claim starts, so no boundary is ever reached. A
+job with claims needs its trampoline's code, as `JobSpec` does. The host's labels, not `labels`, are the
+contract's. -/
+theorem stepsRealized_noTasks [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {job : Job} (h0 : job.tasks = 0) {cell : BitVec 64} {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
+    {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Inv : DataMem → Prop}
+    {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop} {Free : BitVec 64 → Prop} {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {m : MachineData} (hrt : RtAt rt σ m.dmem)
+    (htls : TlsScratch σ T tbs off lines m.dmem)
+    (hoff : ∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p)
+    (hctr : ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → OffRt σ T tbs off lines p) :
+    StepsRealized rt S T tbs off job cell L O steps l0 Eq Inv J Ready Free σ lines (fun _ ↦ []) m := by
+  refine ⟨fun M s ↦ s = (m.dmem, l0) ∧ Kept m.dmem M ∧ SameOutside m.dmem M (fun q ↦
+      scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q),
+    fun _ _ _ ↦ False, fun _ _ _ _ _ ↦ False, fun _ _ _ _ _ ↦ False, fun c ↦ [steps c],
+    fun _ _ _ _ _ ↦ False, ?_⟩
+  refine ⟨⟨rfl, fun _ h ↦ h, fun _ _ ↦ rfl⟩, fun M s ⟨hs, hk, hso⟩ ↦ ⟨m.dmem, σ, lines, by subst hs; rfl,
+      fun q hq ↦ hso q fun h ↦ hq (h.elim .inl (.inr ∘ .inl)),
+      ProverX64V3Clmul.Runtime.rtStep_of_offRt (m' := { m with dmem := M }) hrt htls hk hso
+        fun p hp ↦ hp.elim (fun h ↦ hoff p (by unfold scratch InRange at h; unfold scratchRet InRange; omega))
+          (hctr p),
+      jobHeap_nil⟩,
+    ⟨fun _ _ _ ⟨hs, hk, hso⟩ hk' hso' ↦ ⟨hs, fun p hp ↦ hk' p (hk p hp),
+      fun q hq ↦ (hso' q hq).trans (hso q hq)⟩, fun _ _ _ h ↦ h.elim⟩,
+    fun _ ↦ List.flatten_singleton, fun c _ _ hc ↦ absurd hc.2.1 (by have := hc.1; omega),
+    fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ h ↦ h.elim,
+    fun _ _ _ _ _ _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ h ↦ h.elim,
+    fun _ _ _ _ _ h ↦ h.elim (fun h ↦ h.elim) (fun h ↦ h.elim),
+    fun _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ h ↦ h.elim⟩
 
 /-! ### A job that is not linearizable
 
@@ -645,7 +695,7 @@ environment word, mapped and not the runtime's), outside the stack, the counter 
 runtime may change, with the runtime at `drainState`'s `σ0`. -/
 theorem drainPost_rejects :
     ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0
-      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) m1
+      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) False m1
       { m1 with dmem := store poolMem 0x4200#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, _, _, hd, hs, _⟩, _⟩
   subst hd

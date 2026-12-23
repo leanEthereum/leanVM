@@ -10,8 +10,10 @@ public import ProverAsm.Runtime.MerkleInst.WitnessLayout
 `transform_pre_merkle`: `TransformPre` of `Witness/Commit.lean`'s window of two rows (`aTr`, blocks of one row:
 `blockLog_aTr`), with the real Merkle sink's job (`jM`: `merkleJob` with the claims' effect `merkleEff`, the flags
 placed at `0x31000`, and `MerklePre`), its bytes `JM` the builder's header words and its nodes and counters, its
-heap `HM` the flags' block once allocated. So `TransformPre` with the Merkle job is satisfiable, the flags placed
-as ruling (c) has them: inside the window's words `[0x31000, 0x31010)`, which `J` is off.
+heap `HM` the flags' block once allocated, in a program `exe` whose sink code realizes the claims' steps
+(`SinkStepsRealized`, which the machine proof of the sink gives). So `TransformPre` with the Merkle job is
+satisfiable once that holds, the flags placed as ruling (c) has them: inside the window's words
+`[0x31000, 0x31010)`, which `J` is off.
 
 The builder (`Witness/Commit.lean`'s `mHdr` at `0xA0000`, `mUnits` at `0xA1000`): a tree of `2` leaves of one
 `8`-byte row each, cut at `0`, a `Direct` leaf hasher, its nodes and counters at `MerkleInst/Witness.lean`'s
@@ -378,8 +380,13 @@ theorem jM_offRt {q : BitVec 64} (h : JM q) : OffRt σ 1 scr.tbs scr.off scr.lin
   · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hs⟩
 
 /-- **The real Merkle sink's job meets `transform`'s preconditions**, the flags placed in the window's words
-(ruling (c)), `J` off them. -/
-theorem transform_pre_merkle : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
+(ruling (c)), `J` off them, in a program `exe` whose sink code realizes the claims' steps (`hreal`). -/
+theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
+    (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
+    (hreal : SinkStepsRealized exe rt Ss aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
+      (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
+      (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM)) :
+    TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hk := blockLog_aTr
   have hHM : HM dm = [] := by
     unfold HM
@@ -389,7 +396,7 @@ theorem transform_pre_merkle : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr a
   have hn : aTr.windowRows / 2 ^ aTr.blockLog 1 = 2 := by rw [hk]; rfl
   have hrows : ∀ i, aTr.firstRow + i * 2 ^ aTr.blockLog 1 = i := fun i ↦ by
     rw [hk]; show 0 + i * 1 = i; omega
-  refine transform_pre_of jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
+  refine transform_pre_of exe Ss jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
     (fun p hs hj ↦ apart (regionsApart_of ownLay [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel))
       (jM_in hj) (inRegions_head hs))
     (fun i hi hj ↦ apart (regionsApart_of ownLay [(0x31000, 16)] (by decide +kernel)) (jM_in hj)
@@ -397,6 +404,7 @@ theorem transform_pre_merkle : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr a
     (fun i hi ↦ ?_) (fun p hp hj ↦ ?_) ?_ (fun d d' h ↦ ?_)
     ⟨fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil,
       fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil⟩
+    (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil)
   · -- each block's `Pre`
     have hi' : i < 2 := by rw [hn] at hi; exact hi
     exact pre_of (f := aTr.firstRow + i * 2 ^ aTr.blockLog 1) (by rw [hrows]; exact hi')
@@ -421,7 +429,8 @@ theorem transform_pre_merkle : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr a
       (fun q ha hf ↦ apart (regionsApart_of [(0x31000, 16)] _ (by decide +kernel)) (arena_iff.mp ha) (free_iff.mp hf))
       ⟨by unfold NoWrap; decide, fun i hi ↦ inRange_add (by rw [G0_W] at hi; omega)⟩ rfl hk rfl rfl
       (by decide) (Nat.dvd_zero _) (fun q hq ↦ ⟨hq, fun hr ↦ apart (regionsApart_of ownLay _ (by decide +kernel))
-        (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) fun i hi ↦ ?_
+        (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) (fun i hi ↦ ?_)
+      exe rt Ss L O hLa hOa hreal
     · unfold HM
       split
       · exact List.mem_singleton_self _

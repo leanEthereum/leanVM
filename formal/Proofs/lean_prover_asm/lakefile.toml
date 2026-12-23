@@ -25,7 +25,10 @@ defaultTargets = [
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
   "ProverAsmCommitKeepX64",
+  "ProverAsmCommitOodX64",
   "ProverAsmLayoutFragX64",
+  "ProverAsmLayoutBuildX64",
+  "ProverAsmLayoutTablesX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -69,12 +72,22 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmBusProductsInto",
+  "ProverAsmBusProducts",
+  "ProverAsmBusRms",
+  "ProverAsmBusBalanceCallees",
+  "ProverAsmBusBalance",
   "ProverAsmRuntimeX64",
+  "ProverAsmBusFlush",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirRecDrain",
+  "ProverAsmContractSort",
+  "ProverAsmModelSort",
+  "ProverAsmBusSort",
 ]
 
 [leanOptions]
@@ -247,6 +260,27 @@ name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
+# The machine code of `leaf::prove_balance`'s small callees against their contracts
+# (`ProverAsm/Bus/X64/BalanceCallees*`, `Contract.Bus.BalanceCallees`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusBalanceCallees"
+roots = []
+globs = ["ProverAsm.Bus.X64.BalanceCallees.+"]
+
+# `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): its blocks on
+# Kraken's semantics, joined in `flush_spec`.
+[[lean_lib]]
+name = "ProverAsmBusFlush"
+roots = []
+globs = ["ProverAsm.Bus.X64.Flush.+"]
+
+# `leaf::prove_balance`'s machine code against its contract (`ProverAsm/Bus/X64/Balance*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusBalance"
+roots = []
+globs = ["ProverAsm.Bus.X64.Balance.+"]
+
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
 [[lean_lib]]
@@ -282,12 +316,32 @@ name = "ProverAsmBusProductsInto"
 roots = []
 globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 
+# `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
+# symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
+[[lean_lib]]
+name = "ProverAsmBusProducts"
+roots = []
+globs = ["ProverAsm.Bus.X64.Products.+"]
+
+# `round_message_scalar`'s window's machine code against its contract (`ProverAsm/Bus/X64/Rms*`), through
+# the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusRms"
+roots = []
+globs = ["ProverAsm.Bus.X64.Rms.+"]
+
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.
 [[lean_lib]]
 name = "ProverAsmWhirFoldRows"
 roots = []
 globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `recursive_prover_with_prepared_basis`'s pool job `drain_into_slots<F192, map_reduce<…>>` (`ProverAsm/Whir/X64/RecDrain*`).
+[[lean_lib]]
+name = "ProverAsmWhirRecDrain"
+roots = []
+globs = ["ProverAsm.Whir.X64.RecDrain.+"]
 
 # `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
 # (`ProverAsm/Field`).
@@ -369,12 +423,33 @@ name = "ProverAsmCommitKeepX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Keep.+"]
 
+# `pcs::ood::ood_sample` inlined into `cpu::prove_execution`, its machine code against `OodSpec`, through the
+# symbolic executor's cuts (`ProverAsm/Commit/X64/Ood/`).
+[[lean_lib]]
+name = "ProverAsmCommitOodX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Ood.+"]
+
 # `layout_of` and the `mu` check inlined into `cpu::prove_execution` (`ProverAsm/Layout/X64/Frag*`), the fragment
 # of `Contract.Layout.LayoutOfFragSpec`, through the symbolic executor's cuts.
 [[lean_lib]]
 name = "ProverAsmLayoutFragX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Frag.+"]
+
+# `layout::build` inlined into `cpu::prove_execution` (`ProverAsm/Layout/X64/Build*`), the fragment of
+# `Contract.Layout.BuildSpec`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutBuildX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Build.+"]
+
+# The tables' `n_committed_columns` and `padding` (`Contract.Layout.NCommittedSpec`, `PaddingSpec`), the build
+# fragment's leaf callees.
+[[lean_lib]]
+name = "ProverAsmLayoutTablesX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Tables.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
@@ -396,7 +471,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",
@@ -676,3 +751,37 @@ globs = ["ProverAsm.Contract.Bus.+"]
 name = "ProverAsmContractLayout"
 roots = []
 globs = ["ProverAsm.Contract.Layout.+"]
+
+# The prover's slice sorts on lists (`ProverAsm/Model/Sort`): orders, stable sorts, the insertion step.
+[[lean_lib]]
+name = "ProverAsmModelSort"
+roots = []
+globs = ["ProverAsm.Model.Sort.+"]
+
+# The prover's slice sorts' machine code against their contracts (`ProverAsm/Bus/X64/Sort*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusSort"
+roots = []
+globs = ["ProverAsm.Bus.X64.Sort.+"]
+
+# The prover's slice sorts' contracts (`ProverAsm/Contract/Sort`): `prove_balance`'s and `split_stack`'s.
+[[lean_lib]]
+name = "ProverAsmContractSort"
+roots = []
+globs = ["ProverAsm.Contract.Sort.+"]
+
+# `vertical::fold`'s task closure (`folds2_0`) against `VFoldSpec` (`ProverAsm/Bus/X64/VFold*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusVFold"
+roots = []
+globs = ["ProverAsm.Bus.X64.VFold.+"]
+
+# The scalar closures of `QuaternaryLayerState` (`fold_scalar`'s window, `round_message_scalar`'s window,
+# `fold_and_message_scalar`'s task) against their contracts (`ProverAsm/Bus/X64/{FoldWindow,Rms,Fams}*`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusScalarClosures"
+roots = []
+globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]

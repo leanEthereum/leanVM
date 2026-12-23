@@ -18,7 +18,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Pair
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 open ProverX64V3Clmul.Verifier.FlushesPair
 
 set_option Elab.async false
@@ -79,15 +79,26 @@ theorem handed_end (hpre : PairPre rt S σ0 bP bL lP lL m0) {σ : RtState} {d : 
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- **The live blocks at the end**: the entry's with the old blocks replaced by the buffers. -/
-theorem liveSwap_end (hpre : PairPre rt S σ0 bP bL lP lL m0) {σ : RtState} {cP cL : Buf}
+theorem swapLive_end (hpre : PairPre rt S σ0 bP bL lP lL m0) {σ : RtState} {cP cL : Buf}
     (hperm : σ.live.Perm (cP.block 24 ++ cL.block 24 ++ (old bP bL).foldl List.erase σ0.live)) :
-    LiveSwap σ0 σ (bP.block 24 ++ bL.block 24) (cP.block 24 ++ cL.block 24) := fun b => by
-  have hpw : σ0.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hpre.1.2.2.1.2.1
+    SwapLive σ0 σ (bP.block 24 ++ bL.block 24) (cP.block 24 ++ cL.block 24) := by
   have hy : ∀ y ∈ old bP bL, ¬Apart y.1 y.2 y.1 y.2 := fun y hy => by
     rcases List.mem_append.mp hy with h | h <;>
       exact not_apart_self (by rw [(mem_block h).1]; simp only; have := (mem_block h).2; omega)
-  rw [hperm.mem_iff, List.mem_append, mem_foldl_erase hpw hy, List.mem_append]
-  tauto
+  -- the old blocks: pairwise apart, so each once, and live
+  have hpwo : (old bP bL).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
+    (hpre.2.2.2.2.2.2.2.2.2.1.2).sublist (List.sublist_append_right [_, _, _, _] _)
+  have hnd : (old bP bL).Nodup :=
+    hpwo.imp_of_mem (R := fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) fun {a _} ha _ hab he =>
+      hy a ha (by subst he; exact hab)
+  have hlive : ∀ y ∈ old bP bL, y ∈ σ0.live := fun y hy => (hpre.2.2.2.2.2.2.1 y hy).1
+  refine ⟨(old bP bL).foldl List.erase σ0.live, List.perm_iff_count.mpr fun b => ?_, ?_⟩
+  · rw [List.count_append, count_foldl_erase, hnd.count]
+    split
+    · have := List.count_pos_iff.mpr (hlive b ‹_›)
+      omega
+    · omega
+  · exact hperm
 
 /-- **From `t2` to the return**: `pull`'s store, then `PairPost`. -/
 theorem t2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S)
@@ -174,7 +185,7 @@ theorem t2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
       hlt, hcap hP, hP.2.1, hP.2.2.1⟩,
     ⟨u24, by rw [off, off, addr_add]; exact u32, by rw [off, off, addr_add]; exact u40, hlt2, hcap hL, hL.2.1,
       hL.2.2.1⟩,
-    hP.1, hL.1, hP.2.2.2.2.2, hL.2.2.2.2.2, fun x hx => ?_, liveSwap_end hpre hperm, .inr (handed_end hpre hP),
+    hP.1, hL.1, hP.2.2.2.2.2, hL.2.2.2.2.2, fun x hx => ?_, swapLive_end hpre hperm, .inr (handed_end hpre hP),
     .inr (handed_end hpre hL), fun p ⟨r, hr, hin⟩ => ?_, hm.df.trans hdf⟩)
   · -- what changed
     have hx : ∀ {a}, (σX σ0 bP bL).own a ∨ Unm m0 a →

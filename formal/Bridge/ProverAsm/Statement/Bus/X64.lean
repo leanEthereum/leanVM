@@ -232,10 +232,19 @@ three `Leaves`, tree
 depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); the
 vtables of the jobs it and its callees publish (`gkrVtables`, `fillEqVtables`); no
 thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
-(`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. When the push and
-pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
+(`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16` (the System V ABI's
+entry, which `drain` needs); the thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its
+`IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`),
+which the code reaches through
+`__tls_get_addr` after its allocations. The regions, the `tls_index` and `IN_TASK`'s byte with them, are apart, off
+the stack, none of the runtime's. The pool's memory and the statics a dispatch reads are safe from the call's other
+writes, the arguments and the constants among them (`SharedApart`), and the bytes of `TOPOLOGY` and `POOL` that a
+dispatch reads (20 and 12) do not wrap around.
+When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
+  let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
@@ -243,8 +252,13 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m) m ∧
     VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared) ∧
-    Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
+    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧
+    SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
+    NoWrap (addrOf topologyLabel) 20 ∧ NoWrap (addrOf poolLabel) 12 ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
@@ -269,15 +283,19 @@ def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Na
 /-! ## `gkr::products_into` -/
 
 /-- `products_into(current, out)`'s entry state, with `S` bytes of stack: the level `cur` at RDI, RSI; at RDX, RCX
-the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the constant in place; the direction flag
-clear. -/
+the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the constant in place; the loader's GOT slot
+holding `memcpy`'s address, apart from the stack and both slices (`GotAt`); the level's bytes below `2 ^ 63`, as
+Rust bounds a slice by `isize::MAX` bytes (the code's tail starts at `|cur| / 4` masked to 57 bits); the direction
+flag clear. -/
 def ProductsIntoPre [Kraken.Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ RodataPre S productsIntoRodata
     [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] m ∧
     (reg m .rsi).toNat = cur.length ∧ EsAt m.dmem (reg m .rdi) cur ∧
     (reg m .rcx).toNat = cur.length / 4 ∧ Mapped m.dmem (reg m .rdx) (24 * (cur.length / 4)) ∧
     OffStack m S (reg m .rdi) (24 * cur.length) ∧ OffStack m S (reg m .rdx) (24 * (cur.length / 4)) ∧
-    Apart (reg m .rdi) (24 * cur.length) (reg m .rdx) (24 * (cur.length / 4))
+    Apart (reg m .rdi) (24 * cur.length) (reg m .rdx) (24 * (cur.length / 4)) ∧
+    GotAt m S [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] ["memcpy"] ∧
+    24 * cur.length < 2 ^ 63
 
 /-- `products_into`'s return: the output slice in RAX, RDX, holding the products of the level's four-tuples, the
 level two above it (`mulPairsA` twice); memory changed only in the output and the stack; the direction flag
@@ -384,7 +402,7 @@ structure Frames where
 
 /-- **The x86-64 contracts of the bus's GKR and table sumcheck**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
-`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`). -/
+`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`). -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `prove_products_with` runs the batched GKR on the three trees. -/
   products : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
