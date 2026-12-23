@@ -168,12 +168,14 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hon' : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp
       (fun i => done i || i == first >>> (g 25).toNat) g s.data := by
     refine ⟨σ, (f, nf), hσ.frame hso hk (fun a ha => ?_) (fun l hl i hi hx =>
-        (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))), hkl,
+        (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))),
+      hkl.of_agree (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)),
       onceLockAt_of_agree hol (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)) hk, hnw,
       fun i hi => ?_, fun h0 => ?_, hsome⟩
     · rcases hR a ha with h1 | rfl
       · exact hσ.not_stack hrt (fun _ h => h.elim) h1
       · exact hno
+    · simp only [off]; rw [addr_add]; exact p_mine h (show 288 + i < 328 by omega)
     · simp only [off]; rw [addr_add]; exact p_mine h (show 288 + i < 328 by omega)
     · obtain ⟨h1, h2, h3, h4⟩ := hfl i hi
       refine ⟨h1, h2, h3, ?_⟩
