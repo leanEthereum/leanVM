@@ -121,7 +121,8 @@ def Keep (p : BitVec 64) : Prop :=
 
 end Ctx
 
-/-- **The claim's hypotheses**: `HandOverSpec`'s, and the trampoline's precondition. -/
+/-- **The claim's hypotheses**: `HandOverSpec`'s, and the trampoline's precondition (`JobSpecIn`'s, the
+memory the runtime could hand out at the claim's entry among the sink's `Fresh`). -/
 structure Ctx.Ok [Host] (x : Ctx) : Prop where
   lr : x.lr ≤ 63
   dvdHeld : 2 ^ x.lr ∣ x.held
@@ -140,6 +141,7 @@ structure Ctx.Ok [Host] (x : Ctx) : Prop where
   rtAt : RtAt x.rt x.σ0 x.m0.dmem
   tls : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem
   offRt : ∀ p, x.Jc p ∨ scratchRet x.m0 x.S p → OffRt x.σ0 x.T x.tbs x.off x.lines p
+  fresh : ∀ p, RtMem x.σ0 x.T x.lines x.m0.dmem p → x.j.Fresh p
 
 section
 variable [Host] {x : Ctx}

@@ -640,7 +640,10 @@ to the ones the dispatch makes, which the pool's readiness (`claimReady`, kept b
 the window's (`SinkJob.Ready`) carry. The sink is still specified on every call it gets only because the
 dispatch hands each block exactly its finished rows `blockRows` (the transform's calls, `TransformSpec`) and
 `claimReady` states `Pre` of exactly those rows: a `Pre` that pins `xs` to other rows would leave the real calls
-unspecified. -/
+unspecified. `Fresh` holds the bytes where the model places the blocks a call allocates and where `Same`
+may rename them (the Merkle builder's flags' block). The memory the runtime could hand out at a call is among
+them (`SinkSpec`), and the caller's memory that the effect must keep is not (`TransformSpec`: the window's
+words). -/
 structure SinkJob where
   Inv : DataMem → Prop
   Done : DataMem → Nat → Prop
@@ -648,6 +651,7 @@ structure SinkJob where
   eff : Nat → List K → DataMem → DataMem
   Same : DataMem → DataMem → Prop
   Pre : Nat → List K → DataMem → Prop
+  Fresh : BitVec 64 → Prop
 
 /-- The job ready for a window of `rows` rows from `first`, cut into blocks of `2^k` rows each handed `blk` of its
 first row: `Inv`, none of the window's rows done (rows of another window may be: `encode_lane_major`'s second
@@ -685,12 +689,11 @@ def AgreeJH (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (
   ∀ p, J p ∨ HeapAt H d p → d.get? p = d'.get? p
 
 /-- **The sink's job composes**: the laws of its model that let one claim call the sink on several blocks in a
-row (`SinkSeq.of_composes`), for its bytes `J`, its heap `H` and the bytes `A` where its effect places the
-blocks it allocates. The footprints are `J` and the heap's blocks, as `ConfinedB`'s, `InvFrame`'s and
+row (`SinkSeq.of_composes`), for its bytes `J` and its heap `H`. The footprints are `J` and the heap's blocks, as `ConfinedB`'s, `InvFrame`'s and
 `InvSame`'s:
 - `refl`, `symm`: `Same` is reflexive and symmetric (`UpToBlocks`);
 - `writes`: a call's effect writes only `J` and its result's heap blocks (`ConfinedB`'s first clause), and
-  `heap`: those blocks' bytes are the old heap's or in `A`;
+  `heap`: those blocks' bytes are the old heap's or `Fresh` (where the model places the blocks it allocates);
 - `mapped`: `J` is mapped wherever `Inv` holds;
 - `inv`, `notDone`, `fits`, `pre`: `Inv`, a block not done, its fit and its `Pre` read only `J` and the heap's
   blocks (`InvFrame`, without the change of mapping, which a call's frame does not keep); `invSame`,
@@ -702,12 +705,12 @@ blocks it allocates. The footprints are `J` and the heap's blocks, as `ConfinedB
   `F` and the bytes of `G` outside the heap blocks it allocated (`NewHeap`, whose contents are the call's). It is
   a law of the model, not a consequence of the others: `Same` renames the blocks a call allocates, and only
   the model knows which bytes the renaming leaves free. -/
-structure SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
-    (A : BitVec 64 → Prop) : Prop where
+structure SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) :
+    Prop where
   refl : ∀ d, j.Same d d
   symm : ∀ d d', j.Same d d' → j.Same d' d
   writes : ∀ f xs d, SameOutside d (j.eff f xs d) fun p ↦ J p ∨ HeapAt H (j.eff f xs d) p
-  heap : ∀ f xs d p, HeapAt H (j.eff f xs d) p → HeapAt H d p ∨ A p
+  heap : ∀ f xs d p, HeapAt H (j.eff f xs d) p → HeapAt H d p ∨ j.Fresh p
   mapped : ∀ d p, j.Inv d → J p → (d.get? p).isSome
   inv : ∀ d d', AgreeJH J H d d' → j.Inv d → j.Inv d'
   invSame : InvSame j.Same j.Inv
@@ -730,8 +733,9 @@ rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, wit
 flag clear and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the ones `transform` hands the pool:
 `TransformPre`, `JobSpec`) off its stack, none of the runtime's and apart from its GOT slots, the heap's blocks
 live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as `ClaimPre`,
-`OffRt` and `JobHeap` give the trampoline); it either reaches a stop entry (a failed allocation's
-`handle_error`) or returns to the
+`OffRt` and `JobHeap` give the trampoline); and the memory the runtime could hand out (`RtMem` with no scratch
+lines: the runtime's or unmapped) among the bytes `Fresh` where the model places the blocks a call allocates;
+it either reaches a stop entry (a failed allocation's `handle_error`) or returns to the
 runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and owns only what
 `σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to
 `Same` but for the pool's frame of a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and
@@ -753,7 +757,8 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
       (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
       OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
-      GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i))
+      GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
+      ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p)
     (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
         SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
@@ -805,9 +810,10 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   writes, the pool's), and gives the model's memory up to `Same` on the job's bytes;
 - `split`, `bl0`, `flat`: the claim's steps are its blocks', its first block starts at `l0 c`, and the
   segments of a block's call run one after the other are the block's steps;
-- `start`: a call of the sink for block `i` of claim `c` (`SinkCallAt`), from memory that `Rep`
-  relates to a state where the claim is at the start of block `i` and the model meets the sink's
-  invariant and the block's `Pre`, not done and fitting, is at its boundary `0`;
+- `start`: a call of the sink for block `i` of claim `c` (`SinkCallAt`, the memory the runtime could
+  hand out among the job's `Fresh` as `SinkSpec` has it), from memory that `Rep` relates to a state
+  where the claim is at the start of block `i` and the model meets the sink's invariant and the
+  block's `Pre`, not done and fitting, is at its boundary `0`;
 - `rep`, `seg`, `stable`: as `CodeSteps`', the segment's accesses before its last atomic confined to
   `Rd` and `Wr` (`SegStepIn`: the prover's own code instruction by instruction, `step1In`, the
   functions with machine proofs it calls among it; `memcpy`, `memset`, `calloc` and `Once::call` one
@@ -843,6 +849,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
   flat : ∀ c i, (segs c i).flatten = bsteps c i
   start : ∀ c i σ m0 s, ClaimOf T n c → c.start ≤ i → i < c.stop →
     SinkCallAt rt S sink J H σ (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) m0 →
+    (∀ p, RtMem σ 0 noLines m0.dmem p → j.Fresh p) →
     Rep m0.dmem s → Bl c i (s.2 c) → j.Inv s.1 → j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 →
     ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
     At c i σ m0 0 ⟨m0, sink.entry⟩ s
@@ -1008,7 +1015,10 @@ and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.
 reads those bytes. The regions, the tables among them, are apart, off the
 stack and none of the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
 only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
-pool's `JobSpec` takes them. -/
+pool's `JobSpec` takes them. The memory the runtime could hand out at the entry, the workers' scratch lines
+among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
+the runtime owned at the entry, memory unmapped there, or a scratch line, so each sink call gets
+`SinkSpec`'s `Fresh` clause from this one. -/
 def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
@@ -1047,7 +1057,8 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
       (a.windowRows / 2 ^ k) ∧
     HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧
-    ∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)
+    (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
+    ∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -1094,16 +1105,18 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
 `WORKER_ID` is at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`: for a sink
 that meets its contract (with `Ss` bytes of stack, the job's bytes `J` and heap `H`) and whose calls keep its
 invariant, its done blocks and the other aligned blocks' fit and `Pre` (`SinkJob.Steps`), and whose calls compose
-(`SinkJob.Composes`, with the bytes `A` where its model places the blocks it allocates apart from the window's
-words, which a claim hands the sink and its effect must keep). Among `transform`'s
+(`SinkJob.Composes`), the bytes `Fresh` where its model places the blocks it allocates apart from the window's
+words, which a claim hands the sink and its effect must keep. The window's words are a live block of the
+caller's (`commit_keeping`'s window buffer, one of the blocks it holds), never memory the runtime could hand
+out, so a `Fresh` of that memory alone (`TransformPre`) can avoid them. Among `transform`'s
 obligations toward the sink's contract: each call hands the sink its block's finished rows (its `Pre`), in the
 window or the calling worker's scratch line, off the calling worker's stack, none of the runtime's, apart from
 its GOT slots and from `J` (`SinkSpec`'s rows clauses); the pool's trampoline gives the stack, `J` and `H`
 clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`). -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H A, sc.tbs 0 = tb → sc.off = off →
+  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
     SinkSpec rt Ss a.sink j J H →
-    j.Steps → j.Composes J H A → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ A p) →
+    j.Steps → j.Composes J H → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
     SpecOrStop (Kraken.label! transformLabel) (TransformPre Host.exe rt S Ss σ T pool wp cell sc a j J H)
       (TransformPost rt S σ T pool wp cell sc a j H)
 

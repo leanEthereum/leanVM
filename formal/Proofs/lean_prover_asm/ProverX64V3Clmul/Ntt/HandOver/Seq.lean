@@ -58,7 +58,8 @@ def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : B
       (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
       (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
       OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
-      GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i))
+      GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
+      ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p)
     (fun m m' ↦ (∃ σ', SinkRel j (RtFrame S σ σ' 0 noLines noLines m) m'.dmem (j.eff first xs m.dmem) ∧
         SinkPost rt H σ σ' m.dmem m'.dmem ∧
         SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ HeapAt H m.dmem p ∨ HeapAt H m'.dmem p ∨
@@ -214,6 +215,16 @@ theorem isNone_of_kept {d d' : DataMem} (hk : Kept d d') {p : BitVec 64} (h : (d
     have := hk p (by rw [hd]; rfl)
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
+
+/-- **What the runtime could hand out along the claim it could hand out at its start**: the runtime
+owns only what it owned or was unmapped then, and the claim keeps mapped memory mapped. -/
+theorem Acc.rtMem_back {G : BitVec 64 → Prop} {σ : RtState} {m E : DataMem}
+    (h : Acc rt S σ0 T lines m0 j J H G σ m E) {p : BitVec 64} (hp : RtMem σ 0 noLines m p) :
+    RtMem σ0 T lines m0.dmem p := by
+  rcases hp with ho | hu | ⟨_, hi, _⟩
+  · exact (h.own p ho).elim .inl fun h ↦ .inr (.inl h)
+  · exact .inr (.inl (isNone_of_kept h.kept hu))
+  · exact absurd hi (Nat.not_lt_zero _)
 
 /-- The sink's bytes are neither the runtime's nor unmapped along the claim. -/
 theorem Acc.j_ok {G : BitVec 64 → Prop} {σ : RtState} {m E : DataMem}
