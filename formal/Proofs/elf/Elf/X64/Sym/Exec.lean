@@ -54,6 +54,18 @@ def clean32 : Sym → Bool
   | .tern _ w _ _ _ => w != .W64
   | _ => false
 
+/-- The largest value a value can have by its form, if it has one by it: a literal; a conditional
+of two such (`SETcc`, `CMOVcc`); a zero extension or truncation of one; a merge of one into the low
+bits of a value below them (`SETcc` into a cleared register); one's `XOR` with a literal. -/
+def symMax : Sym → Option Nat
+  | .lit n => some n
+  | .ite _ a b => (symMax a).bind fun x => (symMax b).map (max x)
+  | .un (.zext _) _ a => symMax a
+  | .un .trunc _ a => symMax a
+  | .bin .merge w a b => (symMax a).bind fun x => if x < 2 ^ w.bits then symMax b else none
+  | .bin .xor _ a (.lit c) => (symMax a).map fun x => 2 ^ (Nat.log2 (max x c) + 1) - 1
+  | _ => none
+
 /-- The signed reading of a 64-bit literal. -/
 def litInt (c : Nat) : Int :=
   if c % 2 ^ 64 < 2 ^ 63 then (c % 2 ^ 64 : Nat) else (c % 2 ^ 64 : Nat) - 2 ^ 64
@@ -382,11 +394,23 @@ def access (S : SState) (a : Sym) (n : Nat) : Option (Nat × Nat) :=
     | none => none
   | none => none
 
-/-- The largest value an index can have by the bounds: a value `x` with a bound `(x, B)`,
-possibly scaled (`x * s`, an index register of an address). -/
+/-- A bound on a value: its bound `(x, B)` in `S.bounds`, else one above its form's largest value
+(`symMax`). -/
+def boundOf (S : SState) (x : Sym) : Option Nat :=
+  match S.bounds.lookup x with
+  | some B => some B
+  | none => (symMax x).map (· + 1)
+
+/-- The largest value an index can have by the bounds (`boundOf`): a value `x` below `B`,
+possibly scaled (`x * s`, an index register of an address), or a 32-bit shift `x << j` of a value
+below `B` (at most `2 ^ 32 - 1`, where it wraps). -/
 def idxMax (S : SState) : Sym → Option Nat
-  | .bin .mul .W64 x (.lit s) => (S.bounds.lookup x).map fun B => (B - 1) * s
-  | x => (S.bounds.lookup x).map fun B => B - 1
+  | .bin .mul .W64 x (.lit s) => (S.boundOf x).map fun B => (B - 1) * s
+  | .bin .shl .W32 x (.lit j) =>
+    match (if j < 32 then S.boundOf x else none) with
+    | some B => some (min ((B - 1) * 2 ^ j) (2 ^ 32 - 1))
+    | none => (S.boundOf (.bin .shl .W32 x (.lit j))).map fun B => B - 1
+  | x => (S.boundOf x).map fun B => B - 1
 
 /-- An indexed access of `n` bytes at `p + i + d`: the region, offset, index and index bound. -/
 def accessIdxAt (S : SState) (p i : Sym) (d : Int) (n : Nat) : Option (Nat × Nat × Sym × Nat) :=
@@ -449,15 +473,22 @@ conditional over the slots of their bytes (`slotLoad`), where a slot's bytes con
 (an earlier indexed store at `x`) are picked (`underEq`). -/
 
 /-- An index as a value times a scale: `x * s` (a scaled index register, a multiplication by a
-constant), `x << j` (a shift by a constant below 64), `x * s + y * s` (two indices of one scale) as
-`x + y` at scale `s`, else the index itself at scale `1`. -/
+constant), `x << j` (a shift by a constant below 64, or below 32 at 32 bits, `idxCap`), `x * s + y * s`
+(two indices of one scale) as `x + y` at scale `s`, else the index itself at scale `1`. -/
 def idxScale : Sym → Sym × Nat
   | .bin .mul .W64 x (.lit s) => (x, s)
   | .bin .shl .W64 x (.lit j) => if j < 64 then (x, 2 ^ j) else (.bin .shl .W64 x (.lit j), 1)
+  | .bin .shl .W32 x (.lit j) => if j < 32 then (x, 2 ^ j) else (.bin .shl .W32 x (.lit j), 1)
   | .bin .add .W64 (.bin .mul .W64 x (.lit s)) (.bin .mul .W64 y (.lit s')) =>
     if s = s' then (.bin .add .W64 x y, s)
     else (.bin .add .W64 (.bin .mul .W64 x (.lit s)) (.bin .mul .W64 y (.lit s')), 1)
   | x => (x, 1)
+
+/-- The bound below which an index's scaled value (`idxScale`) must stay to be its value: `2 ^ 32`
+for a 32-bit shift, which wraps there, else `2 ^ 64`. -/
+def idxCap : Sym → Nat
+  | .bin .shl .W32 _ (.lit _) => 2 ^ 32
+  | _ => 2 ^ 64
 
 /-- Where `x = k`: a conditional on whether `x = j` is its branch. -/
 def pickEq (x : Sym) (k : Nat) : Sym → Sym
@@ -485,15 +516,16 @@ def slotLoad (ws : List Write) (r o s n : Nat) (x : Sym) : Nat → Nat → Sym
 namespace SState
 
 /-- An indexed access of `n` bytes at `p + i + d` as slots: the region, the offset, the bounded
-value `x`, the scale `s` and the bound `B`, `i = s * x` (`idxScale`), `0 < n ≤ s`, every slot in
-the region. -/
+value `x` (`boundOf`), the scale `s` and the bound `B`, `i = s * x` (`idxScale`, `s * (B - 1)`
+below `idxCap i`), `0 < n ≤ s`, every slot in the region. -/
 def slotsAt (S : SState) (p i : Sym) (d : Int) (n : Nat) :
     Option (Nat × Nat × Sym × Nat × Nat) :=
-  match S.toPtr p, S.bounds.lookup (idxScale i).1 with
+  match S.toPtr p, S.boundOf (idxScale i).1 with
   | some (r, o), some B =>
     match S.regions[r]? with
     | some sz =>
       if 0 ≤ o + d ∧ n ≤ (idxScale i).2 ∧ 0 < n ∧ 0 < B ∧
+          (idxScale i).2 * (B - 1) < idxCap i ∧
           (o + d).toNat + (idxScale i).2 * (B - 1) + n ≤ sz then
         some (r, (o + d).toNat, (idxScale i).1, (idxScale i).2, B)
       else none

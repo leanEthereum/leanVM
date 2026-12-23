@@ -106,11 +106,6 @@ theorem ofNat_beq {X k : Nat} (hX : X < 2 ^ 64) (hk : k < 2 ^ 64) :
       rwa [Nat.mod_eq_of_lt hX, Nat.mod_eq_of_lt hk] at this)
     simp [h, hne]
 
-theorem shiftCount_lit : ∀ (w : Width) (j : Nat), j < w.bits →
-    shiftCount w (BitVec.ofNat 64 j) = j := by
-  intro w
-  cases w <;> decide +kernel
-
 variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 theorem memByte_append_none {L ws : List Write} {r i : Nat} {b : BitVec 64}
@@ -138,9 +133,15 @@ theorem toNat_mul_lit {X : BitVec 64} {s B : Nat} (hx : X.toNat < B) (hB : s * (
     have h2 : s * X.toNat ≤ s * (B - 1) := Nat.mul_le_mul_left _ (by omega)
     rw [Nat.mod_eq_of_lt (show s < 2 ^ 64 by omega), Nat.mul_comm, Nat.mod_eq_of_lt (by omega)]
 
+omit [Kraken.Labels] in
+theorem idxCap_le (i : Sym) : idxCap i ≤ 2 ^ 64 := by
+  unfold idxCap
+  split <;> decide
+
 theorem idxScale_spec {i x : Sym} {s B : Nat} (h : idxScale i = (x, s))
-    (hx : (x.eval env).toNat < B) (hB : s * (B - 1) < 2 ^ 64) :
+    (hx : (x.eval env).toNat < B) (hcap : s * (B - 1) < idxCap i) :
     (i.eval env).toNat = s * (x.eval env).toNat := by
+  have hB : s * (B - 1) < 2 ^ 64 := Nat.lt_of_lt_of_le hcap (idxCap_le i)
   unfold idxScale at h
   split at h
   · rename_i x' s'
@@ -158,6 +159,24 @@ theorem idxScale_spec {i x : Sym} {s B : Nat} (h : idxScale i = (x, s))
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hc, BitVec.toNat_shiftLeft,
         Nat.shiftLeft_eq]
       rw [Nat.mod_eq_of_lt (by rw [Nat.mul_comm]; omega), Nat.mul_comm]
+    · simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      rw [Nat.one_mul]
+  · rename_i x' j
+    split at h
+    · rename_i hj
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      have hcap : 2 ^ j * (B - 1) < 2 ^ 32 := hcap
+      have hX : 2 ^ j * (x'.eval env).toNat ≤ 2 ^ j * (B - 1) := Nat.mul_le_mul_left _ (by omega)
+      have hc : shiftCount .W32 (BitVec.ofNat 64 j) = j := shiftCount_lit .W32 j hj
+      have hx32 : (x'.eval env).toNat < 2 ^ 32 := by
+        have : 1 ≤ 2 ^ j := Nat.one_le_two_pow
+        have : (x'.eval env).toNat ≤ 2 ^ j * (x'.eval env).toNat := Nat.le_mul_of_pos_left _ this
+        omega
+      simp only [Sym.eval, BinOp.apply, hc, toNat_ext, BitVec.toNat_shiftLeft, toNat_low,
+        Nat.shiftLeft_eq, Width.bits]
+      rw [Nat.mod_eq_of_lt hx32, Nat.mul_comm, Nat.mod_eq_of_lt (by omega)]
     · simp only [Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [Nat.one_mul]
@@ -188,7 +207,7 @@ theorem Match.slotsAt (hm : Match env S m) (hwf : env.WFRo) {p i x : Sym} {d : I
   | none => simp [hp] at h
   | some ro =>
     obtain ⟨r', o'⟩ := ro
-    cases hB : S.bounds.lookup (idxScale i).1 with
+    cases hB : S.boundOf (idxScale i).1 with
     | none => simp [hp, hB] at h
     | some B' =>
       simp only [hp, hB] at h
@@ -201,12 +220,11 @@ theorem Match.slotsAt (hm : Match env S m) (hwf : env.WFRo) {p i x : Sym} {d : I
           simp only [Option.some.injEq, Prod.mk.injEq] at h
           obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
           obtain ⟨b, hb⟩ := hm.regions r' sz hr
-          have hx := hm.bounds _ B' (mem_of_lookup hB)
+          have hx := hm.boundOf hB
           have hnw := hwf.noWrap r' b sz hb
-          obtain ⟨hc1, hc2, hc3, hc4, hc5⟩ := hc
-          have hsB : (idxScale i).2 * (B' - 1) < 2 ^ 64 := by omega
+          obtain ⟨hc1, hc2, hc3, hc4, hcap, hc5⟩ := hc
           have hi := idxScale_spec (env := env) (x := (idxScale i).1) (s := (idxScale i).2) (B := B')
-            (rfl : idxScale i = ((idxScale i).1, (idxScale i).2)) hx hsB
+            (rfl : idxScale i = ((idxScale i).1, (idxScale i).2)) hx hcap
           have hsX : (idxScale i).2 * ((idxScale i).1.eval env).toNat ≤ (idxScale i).2 * (B' - 1) :=
             Nat.mul_le_mul_left _ (by omega)
           refine ⟨b, sz, hb, hc2, hc3, by omega, hx, ?_⟩
