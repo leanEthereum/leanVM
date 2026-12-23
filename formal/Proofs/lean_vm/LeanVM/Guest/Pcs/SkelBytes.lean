@@ -32,7 +32,7 @@ phase's bytes a level at a time (`prunedOfOpeningsF`), so it computes no hash ei
   back.
 * **`verifyWith_proofOfRead`**, **`verify_proofOfRead`**: where a typed run of the opening up to
   its terminal passes the terminal's check and its phases of openings agree, the verifier accepts
-  `proofOfRead`, over any permutation and for the claim's bytes at version `1`.
+  `proofOfRead`, over any permutation and for the claim's bytes.
 -/
 
 @[expose] public section

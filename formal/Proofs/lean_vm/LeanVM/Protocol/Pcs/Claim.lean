@@ -169,7 +169,7 @@ theorem decodeClaim_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsC
   rw [claimBytes_eq, decodeClaim_cons, ht, Option.bind_some]
   generalize hm : n.toUInt8.toNat = m
   obtain rfl : m = n := hm.symm.trans hn
-  rw [hc, hcl, ite_eq_left ⟨hv, claimBytes_eq _ _ _⟩]
+  rw [hc, hcl, ite_eq_left ⟨hv, claimBytes_eq _ _⟩]
 
 /-! ## The verifier on bytes -/
 

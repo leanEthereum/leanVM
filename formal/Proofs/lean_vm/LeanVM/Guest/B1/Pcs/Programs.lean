@@ -144,7 +144,7 @@ structure OpenRun (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) (xs :
         (oodPointWith (M := Id) keccakF1600 n commitment.root) epsilon)
   agrees : ∀ phase ∈ os, LeanPcs.PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase
 
-/-- **The verifier of version `1` accepts the proof written from a run of a whole opening**, on the
+/-- **The verifier accepts the proof written from a run of a whole opening**, on the
 claim's bytes. -/
 theorem OpenRun.verify {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {xs : List E}
     {os : List (List LeanPcs.Opening)} (h : OpenRun n commitment claim xs os) :
