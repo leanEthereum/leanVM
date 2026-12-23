@@ -52,13 +52,13 @@ theorem cS_free (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
     psideO_leaf h hS (by omega) hA hb0 hA.p hm hwO (fun _ _ => rfl) rfl fun _ _ _ _ _ hB hLk hq =>
       blkFacts_keep hs (fun _ _ => rfl) hB.nw hLk hq
   obtain ⟨hdf1, hin1, hag1, σ, hPI⟩ := id hP1
-  obtain ⟨hrt1, hk01, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, hB1, -⟩ := id hPI
+  obtain ⟨hrt1, hk01, -, -, -, -, -, -, -, -, -, -, -, -, L1, -, -, -, hB1, -⟩ := id hPI
   have hWnw : ∀ x ∈ jobsW g, NoWrap x.1 x.2 := fun x hx => hB1.nw x (List.mem_append_left _ (List.mem_append_left _ hx))
   have hjw : jobsW g = [(g 82, 16 * (g 84).toNat)] := by simp only [jobsW, h84, ↓reduceIte]
   have hrdi : reg st1.data .rdi = g 82 :=
     (hm.regs .rdi (.var 82) (leafOk_call_arg hok (c := cbF s) (by simp [cbF]))).trans rfl
   have hpre : FreePre rt Sr σ (16 * (g 84).toNat) st1.data ∧ st1.data.df = false := by
-    refine ⟨⟨callee_rtPre h hSr hrsp1 hk01 hrt1, .inr ?_⟩, hdf1⟩
+    refine ⟨⟨callee_rtPreW h hSr hrsp1 hk01 hrt1, .inr ?_⟩, hdf1⟩
     rw [hrdi]
     obtain ⟨-, hnb, hlv⟩ := hB1.2 _
       (List.mem_append_left _ (List.mem_append_left _ (by rw [hjw]; exact List.mem_singleton_self _)))
@@ -82,14 +82,14 @@ theorem cS_free (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
         fun x hx hxW => ?_⟩
       rw [hlv]
       exact (List.mem_erase_of_ne fun he => hxW (by rw [he, hjw]; exact List.mem_singleton_self _)).mpr hx
-  have hcall := rt_call_eff_mix (B := cS s) (g' := (cbF s).ghosts (cH s) lf.S ((cH s).envAt k g st.data) st2.data)
+  have hcall := rt_call_eff_mixW (B := cS s) (g' := (cbF s).ghosts (cH s) lf.S ((cH s).envAt k g st.data) st2.data)
     (p := 7) h hSr hA h0 hrsp1 hk1 hrt1 hpost (Gx := InBlk (jobsW g)) (clim := []) (fun q hq => .inr (hGj q hq))
     (fun q hq => (blk_byte hB1 hq.left.left).1)
     (fun r b' n hr t ht hc => by
-      have := cut_bytes (B := cH s) h hS rfl rfl hA (bCut_nib hA) hr t ht
+      have := cut_bytes (B := cH s) h hS rfl rfl rfl hA (bCut_nib hA) hr t ht
       exact not_src this.1 this.2.1 (blk_byte hB1 hc.left.left).1)
     (fun r b' n hr t ht => by
-      have := cut_bytes (B := cH s) h hS rfl rfl hA (bCut_nib hA) hr t ht
+      have := cut_bytes (B := cH s) h hS rfl rfl rfl hA (bCut_nib hA) hr t ht
       exact ⟨entry_not_own hrt1 this.1 this.2.1, this.2.2⟩)
   -- the ghosts after the call: as they were
   have hg' : (cbF s).ghosts (cH s) lf.S ((cH s).envAt k g st.data) st2.data = g := funext fun j => by

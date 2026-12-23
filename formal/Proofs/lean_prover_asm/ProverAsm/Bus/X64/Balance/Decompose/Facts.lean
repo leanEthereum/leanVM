@@ -99,9 +99,6 @@ theorem jobsW_ghosts {g g' : Nat → BitVec 64} (h82 : g' 82 = g 82) (h84 : g' 8
 /-- No block written: the sides loop's head's. -/
 def noW (_ : Nat → BitVec 64) : List (BitVec 64 × Nat) := []
 
-/-- The ghosts of the blocks the drops free (`DecLive`). -/
-def liveGhosts : List Nat := [33, 37, 38, 43, 47, 51]
-
 /-- **The blocks `W` hold none of the bytes `DecStatic` reads**, nor the first byte of a block the drops free. -/
 def WFree (a : BalanceArgs) (w zeta : List E) (g : Nat → BitVec 64) (W : List (BitVec 64 × Nat)) : Prop :=
   (∀ x ∈ staticRegs a w zeta g, ∀ i < x.2, ¬InBlk W (x.1 + BitVec.ofNat 64 i)) ∧ ∀ j ∈ liveGhosts, ¬InBlk W (g j)
@@ -137,19 +134,20 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 /-- **`PSideG`'s facts with the runtime at `σ`**: the transcript the script `R` leaves on the model's `(w, β, ζ)`,
 the `ProverState`'s sponge and bytes `O r cs` of the script's (`TrMod`, `noObs` for none); its claims
 within the claims' blocks `C g` and the blocks `L`; the blocks `W g` written, `C g` and `L` apart; the transcript's
-bytes and the data's none of `W g`'s or `C g`'s. -/
+bytes none of `W g`'s, `C g`'s, `L`'s or the data's (`DecAvoid`), the data's none of `W g`'s or `C g`'s. The blocks
+handed out since the entry count the entry's proof block among their sources (`widen`), which a `send` may free. -/
 def PSideGIn (s : Nat) (R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim))
     (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (O : TrMod)
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  RtAt rt σ0 m0 σ d ∧ Kept m0.dmem d.dmem ∧
-    ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
-      DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
+  RtAt rt (widen a σ0) m0 σ d ∧ Kept m0.dmem d.dmem ∧
+    ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a (widen a σ0) m0 w beta zeta σ g d ∧
+      DecLive (widen a σ0) m0 σ g d ∧ ∃ fs cs sp' bytes' L,
         transcriptRun (R (w, beta, zeta)) sp = some ((fs, cs), sp', bytes') ∧
         DecTranscript a S σ0 m0 (O (w, beta, zeta) cs (sp', bytes')).1 (bytes ++ (O (w, beta, zeta) cs (sp', bytes')).2)
-          σ g d (InBlk (W g ++ C g)) ∧
+          σ g d (fun p => InBlk (W g ++ C g ++ L) p ∨ DecAvoid a w zeta g p) ∧
         WFree a w zeta g (W g ++ C g) ∧
-        ∃ L, Blocks σ0 m0 σ d (W g ++ C g ++ L) ∧ ClaimsIn d.dmem (C g ++ L) g cs ∧
+        Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) ∧ ClaimsIn d.dmem (C g ++ L) g cs ∧
           (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
 
@@ -216,6 +214,16 @@ theorem below_entry (hrt : RtPre rt S σ0 m0) {p : BitVec 64} (hp : Below S m0 p
   rw [Option.isNone_iff_eq_none.mp hu] at hm
   cases hm
 
+/-- The runtime at `σ`, counted from the widened entry. -/
+theorem RtAt.widen {σ : RtState} {d : MachineData} (h : RtAt rt σ0 m0 σ d) : RtAt rt (widen a σ0) m0 σ d :=
+  ⟨h.1, h.2.1, fun p hp => (h.2.2 p hp).imp_left .inl⟩
+
+omit [Kraken.Labels] in
+/-- The blocks, counted from the widened entry. -/
+theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.widen {σ : RtState} {d : MachineData}
+    {L : List (BitVec 64 × Nat)} (h : Blocks σ0 m0 σ d L) : Blocks (widen a σ0) m0 σ d L :=
+  ⟨h.1, fun x hx => ⟨(h.2 x hx).1, NewBlk.widen (fun _ => own_widen) (h.2 x hx).2.1, (h.2 x hx).2.2⟩⟩
+
 /-- **The sides loop's start**: Part C1's `PD`, the claims empty, gives `PDec 0`, when the facts `X` of the part
 before give `DecNeed`. -/
 theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
@@ -227,9 +235,10 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
   rw [← List.append_nil bytes] at hT
   have hcw : claimsW g = [] := by simp only [claimsW, h34, ↓reduceIte]
-  refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
-    hT.weaken fun _ hq => not_inBlk_nil (by rwa [noW, hcw] at hq), by rw [noW, hcw]; exact wFree_nil, Lo,
-    by rw [noW, hcw]; exact hbl,
+  refine ⟨hdf, hin, hag, σ, RtAt.widen hrt, hk0, w, beta, zeta, sp, bytes, hM, hS.widen fun _ => own_widen,
+    hL.widen fun _ => own_widen, [], [], sp, [], Lo, rfl,
+    hT.weaken fun _ hq => hq.elim (fun hb => .inr (by simpa [noW, hcw] using hb)) .inl,
+    by rw [noW, hcw]; exact wFree_nil, by rw [noW, hcw]; exact hbl.widen,
     ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _), fun _ => h35⟩,
     fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
 
@@ -241,13 +250,13 @@ theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array
     (hQ : ∀ r cs L g (d d' : MachineData), d'.dmem = d.dmem → Q r cs L g d → Q r cs L g d')
     {g : Nat → BitVec 64} {d d' : MachineData} (h : PSideG rt S σ0 m0 a s R C W O Q g d)
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a s R C W O Q g d' := by
-  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
+  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hq⟩ := h
   obtain ⟨r, z, st, df, dm⟩ := d'
   obtain ⟨r0, z0, st0, df0, dm0⟩ := d
   simp only at hm hdf
   subst hm hdf
-  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
+  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/

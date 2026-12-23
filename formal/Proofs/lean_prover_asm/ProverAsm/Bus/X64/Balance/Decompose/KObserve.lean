@@ -130,31 +130,6 @@ theorem rcBytes_len : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   simp only [NativeRustc.length_wordBytes]
   rfl
 
-/-- The `ProverState`'s address, the eighth stack argument. -/
-abbrev psOf (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
-
-/-- The entry's regions, the stack arguments and the result first. -/
-theorem pre_regs' (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) :: (a.ps.regions (psOf m0) ++
-      (balanceBlocks m0 a ++ (ProverAsm.Statement.tableRegions balanceRodata ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)])))) := by
-  simpa [preRs, balanceArgs, List.append_assoc] using pre_regsRc h
-
-/-- **The `ProverState`'s facts at the entry**: off the stack, none of the runtime's, apart from the GOT slots, the
-stack arguments, the result and the round constants. -/
-theorem ps_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    OffStack m0 S (psOf m0) psSize ∧ (∀ i < psSize, ¬σ0.own (off (psOf m0) i)) ∧ GotApart (psOf m0) psSize ∧
-      Apart (off (rspOf m0) 8) 64 (psOf m0) psSize ∧ Apart (reg m0 .rdi) 120 (psOf m0) psSize ∧
-      Apart (psOf m0) psSize ProverAsm.Statement.TranscriptTier.rcAddr rcSize := by
-  have hr := pre_regs' h
-  have hin : (psOf m0, psSize) ∈ a.ps.regions (psOf m0) ++
-      (balanceBlocks m0 a ++ (ProverAsm.Statement.tableRegions balanceRodata ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)])) :=
-    List.mem_append_left _ List.mem_cons_self
-  obtain ⟨h1, h2, h3⟩ := hr.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hin))
-  exact ⟨h1, h2, h3, (List.pairwise_cons.mp hr.2).1 _ (List.mem_cons_of_mem _ hin),
-    (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).1 _ hin,
-    (List.pairwise_append.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).2).2.2 _ List.mem_cons_self _
-      (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self))⟩
-
 /-- **The round constants' facts at the entry**: in place, off the stack, none of the runtime's, apart from the
 stack arguments and the result, not outer memory. -/
 theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
@@ -196,40 +171,6 @@ theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     toNat_add_ofNat _ _ (by omega)] at hs
   omega
 
-/-- **The `ProverState`'s bytes are outer memory**: the transcript's, none of the start's regions. -/
-theorem ps_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {i : Nat} (hi : i < psSize) :
-    Out σ0 S pool wp T sc a m0 (psOf m0 + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, -, hgot, hargs, hres, -⟩ := ps_facts h
-  have hS0 : S ≤ (rspOf m0).toNat := (pre_rt h).1.1
-  have h72 := (pre_frame h).2.2.2.1
-  have hfz : fsz = 2464 := rfl
-  have hnw := hoff.1
-  have hstk := hoff.2
-  unfold NoWrap at hnw
-  unfold Apart at hstk hargs hres
-  rw [toNat_sub_ofNat hS0] at hstk
-  have hargs8 : (off (rspOf m0) 8).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by omega)
-  rw [hargs8] at hargs
-  have hp : (psOf m0 + BitVec.ofNat 64 i).toNat = (psOf m0).toNat + i := toNat_add_ofNat _ _ (by omega)
-  refine .inr (.inr ⟨.inr ⟨_, List.mem_cons_self, inRange_off hi⟩, fun ⟨x, hx, hq⟩ => ?_⟩)
-  simp only [startRegions, List.mem_cons, List.mem_map] at hx
-  rcases hx with rfl | rfl | ⟨l, hl, rfl⟩ <;> dsimp only at hq
-  · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega), hp] at hq
-    omega
-  · have hnwR := ((pre_frame h).2.2.2.2.2.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)).1.1
-    unfold NoWrap at hnwR
-    rw [inRange_iff hnwR, hp] at hq
-    dsimp only at hnwR hq
-    omega
-  · have hgl := (pre_got h).1.1 l hl
-    obtain ⟨-, hnwg, -, -⟩ := hgl
-    unfold NoWrap at hnwg
-    rw [inRange_iff hnwg] at hq
-    obtain ⟨t, ht, he⟩ := addr_of_range hq.1 hq.2
-    refine hgot l (List.Sublist.subset (by decide) hl) t ht ?_
-    rw [← he]
-    exact inRange_off hi
-
 end
 
 /-! ## The side's facts across `observe` -/
@@ -251,23 +192,23 @@ theorem PSideG.observe (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat
       (∀ x ∈ W g ++ C g ++ L, NoWrap x.1 x.2) ∧ ∀ (O' : TrMod)
         (Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
           Prop) (d' : MachineData),
-        d'.df = false → InputsKept a m0 d'.dmem → (∀ σ, RtAt rt σ0 m0 σ d → RtAt rt σ0 m0 σ d') →
+        d'.df = false → InputsKept a m0 d'.dmem → (∀ σ, RtAt rt (widen a σ0) m0 σ d → RtAt rt (widen a σ0) m0 σ d') →
         Kept d.dmem d'.dmem →
         (∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p ∨ InRange (g 30) stateSize p) →
         (O' r cs x).2 = (O r cs x).2 → FsAt d'.dmem (g 30) (O' r cs x).1 → (O' r cs x).1.ground = none →
         ((∀ q, InBlk (W g ++ C g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q' r cs L g d') →
         PSideG rt S σ0 m0 a s R C W O' Q' g d' := by
-  obtain ⟨-, -, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun,
-    ⟨pv, hps, hgr, hpb, hpr⟩, hWf, L, hB, hC, hF, hO, hq⟩ := hP
+  obtain ⟨-, -, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun,
+    ⟨pv, hps, hgr, hpb, hpr⟩, hWf, hB, hC, hF, hO, hq⟩ := hP
   refine ⟨(w, beta, zeta), cs, (sp', bytes'), L, hps.1, hgr, hq, hB.nw,
     fun O' Q' d' hdf hin hrt hk hchg hby hfs hgr' hQ' => ?_⟩
   have h30 : g 30 = psOf m0 := args_ofNat h hag (k := 7) (by decide)
   obtain ⟨-, hown, -, -, -, -⟩ := ps_facts h
   have hfsm : Mapped m0.dmem (psOf m0) stateSize := FsAt.mapped (h.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1)
   -- a byte handed out since the entry is kept: neither the stack's nor the sponge's
-  have hsrc : ∀ q, (σ0.own q ∨ Unm m0 q) → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
+  have hsrc : ∀ q, ((widen a σ0).own q ∨ Unm m0 q) → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     Classical.byContradiction fun hne => (hchg q hne).elim
-      (fun hs => not_src (stack_entry h hs).1 (stack_entry h hs).2 hq) fun hr => by
+      (fun hs => stack_srcW h hs hq) fun hr => by
         rw [h30] at hr
         have hnw : NoWrap (psOf m0) stateSize := by
           have := (ps_facts h).1.1
@@ -276,17 +217,18 @@ theorem PSideG.observe (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat
           omega
         rw [inRange_iff hnw] at hr
         obtain ⟨t, ht, rfl⟩ := addr_of_range hr.1 hr.2
-        exact not_src (hfsm t ht) (hown t (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize] at *; omega))) hq
-  have hB' : Blocks σ0 m0 σ d (W g ++ (C g ++ L)) := by rw [← List.append_assoc]; exact hB
+        exact not_srcW (hfsm t ht) (hown t (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize] at *; omega)))
+          (ps_pb h (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize] at *; omega))) hq
+  have hB' : Blocks (widen a σ0) m0 σ d (W g ++ (C g ++ L)) := by rw [← List.append_assoc]; exact hB
   have hall : ∀ q, InBlk (W g ++ C g ++ L) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hsrc q (blk_byte hB hq).1
-  have hBCL : Blocks σ0 m0 σ d (C g ++ L) := hB'.right
+  have hBCL : Blocks (widen a σ0) m0 σ d (C g ++ L) := hB'.right
   have hCLk : ∀ q, InBlk (C g ++ L) q → d'.dmem.get? q = d.dmem.get? q := fun q hq => hall q (by
     obtain ⟨x, hx, h1, h2⟩ := hq
     exact ⟨x, by rw [List.append_assoc]; exact List.mem_append_right _ hx, h1, h2⟩)
   have hLk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q := fun q hq => hCLk q hq.right
   have hnw := hBCL.right.nw
-  have hS' : DecStatic a σ0 m0 w beta zeta σ g d' := hS.frame (fun _ _ _ _ h _ => h) hk
+  have hS' : DecStatic a (widen a σ0) m0 w beta zeta σ g d' := hS.frame (fun _ _ _ _ h _ => h) hk
     (fun _ _ _ _ _ hnb i hi => (hnb.2.2 i hi).2) fun x hx i hi => by
       rcases hS.held x hx with h0 | ⟨k, hn, -, -, -, hnew⟩
       · omega
@@ -317,8 +259,8 @@ theorem PSideG.observe (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat
           toNat_add_ofNat _ _ (by omega)] at hc
         (simp (config := { failIfUnchanged := false }) only [stateSize, psSize] at *; omega)
   refine ⟨hdf, hin, hag, σ, hrt σ hrt0, hk0.trans hk, w, beta, zeta, sp, bytes, hM, hS', fun j hj => ?_, fs, cs,
-    sp', bytes', hrun, ⟨pv, by rw [hby]; exact ProverStateAt.keepFs hps hfs (fun _ _ h => h) hk hsame hpsR hblkR,
-      hgr', hpb, fun p hp => ?_⟩, hWf, L,
+    sp', bytes', L, hrun, ⟨pv, by rw [hby]; exact ProverStateAt.keepFs hps hfs (fun _ _ h => h) hk hsame hpsR hblkR,
+      hgr', hpb, fun p hp => ?_⟩, hWf,
     hB.step (fun _ h => h) hk fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2,
     (ClaimsIn.keep hBCL.nw hCLk hC), fun l hl => (hF l hl).keep hnw hLk,
     fun l h1 h2 => SideOk.keep hnw hLk (hO l h1 h2), hQ' hall⟩
@@ -429,7 +371,7 @@ theorem cJo_obs (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSo : observeS
   have hP1 : PJm rt S σ0 m0 a s j g st1.data :=
     PSideG.keep h (by omega) hA.p (by rw [hm.df]; exact hA.p.1)
       (fun p hp => (leaf_kept h hS hA h0 hm hw (input_facts h hp).2.1).trans (hA.p.2.1 p hp))
-      (fun σ hrt => rtAt_leaf h hS hA h0 hm hw hrt) hk1 hchg1 (fun _ _ => rfl) rfl rfl
+      (fun σ hrt => rtAt_leafW h hS hA h0 hm hw hrt) hk1 hchg1 (fun _ _ => rfl) rfl rfl
       fun _ _ _ _ _ hB hLk hq => JmF.frame hB.nw hLk hq
   have hag : ArgsG g m0 := hP1.2.2.1
   have h30 : g 30 = psOf m0 := args_ofNat h hag (k := 7) (by decide)
@@ -470,7 +412,7 @@ theorem cJo_obs (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSo : observeS
   obtain ⟨cs0, hjc, hv⟩ := hq
   have hjv : jobVal a s j r cs = mleK (a.colsA.getD (jobOf a r s cs0 j).1 #[]) (r.2.2.take (jobOf a r s cs0 j).2) :=
     jobVal_eq hjc.1.1 hjc.1.2.1
-  have hcallee := callee_rtPre h hSo hrsp1 hk01 hrt1
+  have hcallee := callee_rtPreW h hSo hrsp1 hk01 hrt1
   obtain ⟨hpoff, hpown, hpgot, -, -, hprc⟩ := ps_facts h
   obtain ⟨-, hrcoff, -, -, -, -⟩ := rc_facts h
   have hpnw := hpoff.1
@@ -561,9 +503,10 @@ theorem cJo_obs (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSo : observeS
         obtain ⟨t, ht, rfl⟩ := addr_of_range hp.1 hp.2
         have hm0 : (m0.dmem.get? (psOf m0 + BitVec.ofNat 64 t)).isSome :=
           FsAt.mapped (h.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1) t (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize, rcSize] at *; omega))
-        exact entry_not_own hrt hm0 (hpown t (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize, rcSize] at *; omega))) ho
+        exact entry_not_ownW hrt hm0 (hpown t (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize, rcSize] at *; omega)))
+          (ps_pb h (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize, rcSize] at *; omega))) ho
       · have hs := (scratch_below h hSo hrsp1 hp).1
-        exact entry_not_own hrt (stack_entry h hs).1 (stack_entry h hs).2 ho
+        exact entry_not_ownW hrt (stack_entry h hs).1 (stack_entry h hs).2 (stack_pb h hs) ho
     · rcases hp with hp | hp
       · rw [hrdi, h30] at hp
         refine hpgot l hl i hi ?_

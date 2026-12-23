@@ -113,17 +113,17 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     (hnew : ∀ x ∈ W' g', ∀ i < x.2, σ.own (x.1 + BitVec.ofNat 64 i) ∨
       (d1.dmem.get? (x.1 + BitVec.ofNat 64 i)).isNone ∨ InBlk (jobsW g) (x.1 + BitVec.ofNat 64 i))
     (hg : ∀ j < 81, g' j = g j)
-    (hQ : ∀ r cs L, Blocks σ0 m0 σ d1 (jobsW g ++ L) → (∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q) →
+    (hQ : ∀ r cs L, Blocks (widen a σ0) m0 σ d1 (jobsW g ++ L) → (∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q) →
       Q r cs L g d1 → Q' r cs L g' d2) :
     PSide rt S σ0 m0 a s W' Q' g' d2 := by
-  obtain ⟨hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, ⟨pv, hps, hgr, hpb, hpr⟩, hWf,
-    L, hB, hC, hF, hO, hq⟩ := hP
-  have hB' : Blocks σ0 m0 σ d1 (jobsW g ++ (claimsW g ++ L)) := by rw [← List.append_assoc]; exact hB
+  obtain ⟨hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun, ⟨pv, hps, hgr, hpb, hpr⟩,
+    hWf, hB, hC, hF, hO, hq⟩ := hP
+  have hB' : Blocks (widen a σ0) m0 σ d1 (jobsW g ++ (claimsW g ++ L)) := by rw [← List.append_assoc]; exact hB
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hfr := hpost.2.2.2.1
   have hLD : ∀ x ∈ σ.live, ∀ y ∈ σ.live, x ≠ y → Apart x.1 x.2 y.1 y.2 := apart_of_pairwise hrt.2.1.1.2.1
   -- the old block: its bytes handed out since the entry, none of the runtime's, live
-  have hWsrc : ∀ p, InBlk (jobsW g) p → (σ0.own p ∨ Unm m0 p) ∧ ¬σ.own p ∧ (d1.dmem.get? p).isSome := fun p hp =>
+  have hWsrc : ∀ p, InBlk (jobsW g) p → ((widen a σ0).own p ∨ Unm m0 p) ∧ ¬σ.own p ∧ (d1.dmem.get? p).isSome := fun p hp =>
     blk_byte hB' hp.left
   have hWl : ∀ y ∈ jobsW g, y ∈ σ.live := fun y hy => (hB'.2 y (List.mem_append_left _ hy)).2.2
   -- a byte none of the runtime's, data memory, off the entry's stack and not the old block's: kept, not the runtime's
@@ -140,16 +140,16 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     · exact hR (.inl hc)
     · exact hR (.inr (.inr (.inr hc)))
     · exact hR (.inr (.inr (.inl hc)))
-  have hkeepS : ∀ p, (σ0.own p ∨ Unm m0 p) → ¬σ.own p → (d1.dmem.get? p).isSome → ¬InBlk (jobsW g) p →
+  have hkeepS : ∀ p, ((widen a σ0).own p ∨ Unm m0 p) → ¬σ.own p → (d1.dmem.get? p).isSome → ¬InBlk (jobsW g) p →
       d2.dmem.get? p = d1.dmem.get? p ∧ ¬σ'.own p := fun p hsrc hno hmp hW =>
-    hkeep p hno hmp (fun hs => not_src (stack_entry h hs).1 (stack_entry h hs).2 hsrc) hW
+    hkeep p hno hmp (fun hs => stack_srcW h hs hsrc) hW
   -- a live block not the old one: none of its bytes the old block's
   have hnotW : ∀ x ∈ σ.live, x ∉ jobsW g → NoWrap x.1 x.2 → ∀ i < x.2, ¬InBlk (jobsW g) (x.1 + BitVec.ofNat 64 i) :=
     fun x hx hxW hnw i hi ⟨y, hy, h1, h2⟩ =>
       not_in_apart (hLD x hx y (hWl y hy) fun he => hxW (he ▸ hy)) hnw hi ⟨h1, h2⟩
   -- a block handed out since the entry, live and not the old one, after the call
-  have hblk : ∀ x ∈ σ.live, NewBlk σ0 m0 σ d1 x.1 x.2 → x ∉ jobsW g →
-      x ∈ σ'.live ∧ NewBlk σ0 m0 σ' d2 x.1 x.2 ∧
+  have hblk : ∀ x ∈ σ.live, NewBlk (widen a σ0) m0 σ d1 x.1 x.2 → x ∉ jobsW g →
+      x ∈ σ'.live ∧ NewBlk (widen a σ0) m0 σ' d2 x.1 x.2 ∧
         ∀ i < x.2, d2.dmem.get? (x.1 + BitVec.ofNat 64 i) = d1.dmem.get? (x.1 + BitVec.ofNat 64 i) :=
     fun x hx hnb hxW => by
       have hc := fun i (hi : i < x.2) => hkeepS _ (hnb.2.2 i hi).1 (hnb.2.2 i hi).2 (hnb.1 i hi)
@@ -167,7 +167,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     · rw [Option.isNone_iff_eq_none.mp hc] at hmp; cases hmp
     · exact hW hc
   -- the blocks `L`: none of their bytes the old block's
-  have hBL : Blocks σ0 m0 σ d1 (claimsW g ++ L) := hB'.right
+  have hBL : Blocks (widen a σ0) m0 σ d1 (claimsW g ++ L) := hB'.right
   have hLW : ∀ q, InBlk (claimsW g ++ L) q → ¬InBlk (jobsW g) q := fun q ⟨x, hx, hx1, hx2⟩ ⟨y, hy, hy1, hy2⟩ => by
     have := (List.pairwise_append.1 hB'.1).2.2 y hy x hx
     unfold Apart at this
@@ -179,7 +179,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have hLkL : ∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q := fun q hq => hLk q hq.right
   have hgs : ∀ j, 37 ≤ j → j < 78 → g' j = g j := fun j _ hj => hg j (by omega)
   have hcl : claimsW g' = claimsW g := claimsW_ghosts (hg 34 (by decide)) (hg 35 (by decide))
-  have hBn : Blocks σ0 m0 σ' d2 (W' g' ++ (claimsW g ++ L)) := by
+  have hBn : Blocks (widen a σ0) m0 σ' d2 (W' g' ++ (claimsW g ++ L)) := by
     refine ⟨?_, fun x hx => ?_⟩
     · -- the blocks: the new ones apart from `L`'s
       refine List.pairwise_append.2 ⟨hpw, (List.pairwise_append.1 hB'.1).2.1, fun y hy x hx => ?_⟩
@@ -206,14 +206,15 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
         exact ⟨hxn, (hblk x hlv hnbx hxW).2.1, (hblk x hlv hnbx hxW).1⟩
   refine ⟨hdf, fun p hp => ?_, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ', ⟨⟨hpost.2.1,
     ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_⟩, hk0.trans hk, w, beta, zeta, sp, bytes, hM, ?_, fun j hj => ?_,
-    fs, cs, sp', bytes', hrun, ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩, L,
+    fs, cs, sp', bytes', L, hrun, ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩,
     by rw [hcl, List.append_assoc]; exact hBn, ?_, fun l hl => ?_, fun l h1 h2 => ?_,
     hQ (w, beta, zeta) cs L hB.drop_mid hLkL hq⟩⟩
   · -- the inputs
     obtain ⟨hno, hsc, hmp⟩ := input_facts h hp
     have hmp1 : (d1.dmem.get? p).isSome := by rw [hin p hp]; exact hmp
-    refine (hkeep p (entry_not_own hrt hmp hno) hmp1 hsc fun hW => ?_).1.trans (hin p hp)
-    exact not_src hmp hno (hWsrc p hW).1
+    refine (hkeep p (entry_not_ownW hrt hmp hno fun hb => (pb_facts h hb).2.2.2.1 hp) hmp1 hsc fun hW => ?_).1.trans
+      (hin p hp)
+    exact input_srcW h hp (hWsrc p hW).1
   · -- the runtime's bytes
     rcases hpost.2.2.2.2.1 p hp with hc | hc | hc
     · exact hrt.2.2 p hc
@@ -238,7 +239,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   · -- the `ProverState`
     have hPS : ∀ p, ProverAsm.Statement.TranscriptTier.InRegions ((g 30, ProverAsm.Statement.TranscriptTier.psSize) ::
         { a.ps.heap with proof := pv }.blocks) p → ¬InBlk (jobsW g) p := fun p hp hw =>
-      (hpr p hp).2.2.2 (hw.left)
+      (hpr p hp).2.2.2 (.inl hw.left.left)
     rw [hg 30 (by decide)]
     refine ProverStateAt.keep hps (fun x hx hlv => hkl x hlv fun hxW => hPS x.1 ⟨x, List.mem_cons_of_mem _ hx,
       by have := inRange_off (a := x.1) (jobsW_pos hxW); rwa [BitVec.add_zero] at this⟩ (jobsW_base hxW)) hk hfr
@@ -247,15 +248,17 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       rcases hR with hc | hc | hc | hc
       · exact h1 hc
       · exact h2 (scratch_byte h hSr hd hc).2
-      · exact (hG p hc).elim h2 fun hw => h4 (hw.left)
+      · exact (hG p hc).elim h2 fun hw => h4 (.inl hw.left.left)
       · rw [Option.isNone_iff_eq_none.mp hc] at h3; cases h3
   · exact hpb
   · -- the `ProverState`'s bytes
     rw [hg 30 (by decide)] at hp
     obtain ⟨h1, h2, h3, h4⟩ := hpr p hp
-    have h4' : ¬InBlk (jobsW g) p := fun hw => h4 (hw.left)
-    exact ⟨(hkeep p h1 h3 h2 h4').2, h2, hk _ h3, not_inBlk_append (hnotN p h1 h3 h4')
-      (by rw [hcl]; exact fun hc => h4 hc.right)⟩
+    have h4' : ¬InBlk (jobsW g) p := fun hw => h4 (.inl hw.left.left)
+    refine ⟨(hkeep p h1 h3 h2 h4').2, h2, hk _ h3, fun hc => hc.elim (fun hb => not_inBlk_append
+      (not_inBlk_append (hnotN p h1 h3 h4') (by rw [hcl]; exact fun hc => h4 (.inl hc.right.left)))
+      (fun hl => h4 (.inl hl.right)) hb) fun hA => h4 (.inr ?_)⟩
+    rwa [decAvoid_ghosts fun j _ hj => hg j (by omega)] at hA
   · -- the data's bytes, none of the new block's
     rw [staticRegs_ghosts hgs] at hx
     rcases hS.held x hx with h0' | ⟨k, hn, hlv, hnbk⟩
@@ -288,7 +291,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 
 /-- **A byte of a region of a cut of the blocks loop with no regions of its own** (`cJh s`, `cH s`): data memory at the
 entry and none of the runtime's then; off the entry's stack but the frame's (region 0). -/
-theorem cut_bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2}
+theorem cut_bytes0 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2}
     (hBrs : B.rs = c0.rs ++ [(140, 16)]) (hlab : B.labels = c0.labels)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H B P g st) (h140 : g 140 = nibAt)
@@ -327,6 +330,20 @@ theorem cut_bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   rw [hlf] at hfr
   omega
 
+/-- **A byte of a region of a cut of the blocks loop with no regions of its own and none born**: `cut_bytes0`, none
+of the entry's proof block either, so not where the blocks come from. -/
+theorem cut_bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2}
+    (hBrs : B.rs = c0.rs ++ [(140, 16)]) (hlab : B.labels = c0.labels) (hborn : B.born = [])
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H B P g st) (h140 : g 140 = nibAt)
+    {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat} (hb : (B.envAt k g d).regions[r]? = some (b, n)) :
+    ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬(widen a σ0).own (b + BitVec.ofNat 64 i) ∧
+      (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) := fun i hi =>
+  have h0 := cut_bytes0 h hS hBrs hlab hA h140 hb i hi
+  have hb' : (B.regions g)[r]? = some (b, n) := hb
+  ⟨h0.1, fun ho => ho.elim h0.2.1 fun hp =>
+    hA.outer r b n hb' (by rw [hborn]; simp) i hi (pb_out h hS hp), h0.2.2⟩
+
 /-- **`grow_one` on the full jobs** (5020): from `cJh s` at the jobs' scan's end, the jobs' length their capacity,
 after the call at `cG s` with the jobs' new buffer and capacity (ghosts 82, 84, the words at `744`, `752`), or a stop;
 `PJh s b i j` to `PN s b i`. -/
@@ -363,7 +380,7 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
     · rw [h0']; decide
     · exact (PSide.jobs_new hP1 h0').1
   obtain ⟨hdf1, hin1, hag1, σ, hPI⟩ := id hP1
-  obtain ⟨hrt1, hk01, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, hB1, -⟩ := id hPI
+  obtain ⟨hrt1, hk01, -, -, -, -, -, -, -, -, -, -, -, -, L1, -, -, -, hB1, -⟩ := id hPI
   have hWnw : ∀ x ∈ jobsW g, NoWrap x.1 x.2 := fun x hx => hB1.nw x (List.mem_append_left _ (List.mem_append_left _ hx))
   -- the jobs' `RawVecInner` in the frame, at `744`
   have hnone : ∀ o, 8 ≤ o → ∀ t < 8, findWrite 0 (o + t) lf.S.mem = none := fun o ho t ht => by
@@ -388,10 +405,10 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
     rfl
   have hblk : VecHdr.block ⟨g 84, g 82⟩ 16 = jobsW g := rfl
   have hframe : ∀ t < 16, (m0.dmem.get? (fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t)).isSome ∧
-      ¬σ0.own (fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t) := fun t ht => by
+      ¬(widen a σ0).own (fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t) := fun t ht => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     obtain ⟨h1, h2, -⟩ := frame_entry h hS (i := 744 + t) (by omega)
-    exact ⟨h1, h2⟩
+    exact ⟨h1, fun ho => ho.elim h2 (frame_pb h hS (by omega))⟩
   have hinR : ∀ q, InRange (fb + BitVec.ofNat 64 744) 16 q →
       ∃ t < 16, q = fb + BitVec.ofNat 64 744 + BitVec.ofNat 64 t := fun q hq => by
     rw [inRange_iff (by rw [hfr 744 (by omega)]; omega)] at hq
@@ -402,7 +419,7 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
       rw [BitVec.add_comm, BitVec.add_sub_cancel, toNat_ofNat_lt (by omega)]
       exact ht)).1
   have hdr : GrowOnePreFor 16 rt Sr σ ⟨g 84, g 82⟩ st1.data := by
-    refine ⟨hdf1, callee_rtPre h hSr hrsp1 hk01 hrt1, ?_, h63, ?_, ?_, ?_, ?_⟩
+    refine ⟨hdf1, callee_rtPreW h hSr hrsp1 hk01 hrt1, ?_, h63, ?_, ?_, ?_, ?_⟩
     · show RawVecAt st1.data.dmem (reg st1.data .rdi) _
       rw [hrdi]
       refine ⟨wordAt_of_usizeAt hcapU, ?_⟩
@@ -423,7 +440,7 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
         blk_apart hB1 (List.mem_append_left _ (List.mem_append_left _ hx)) (by omega) fun t ht => by
           have := hstkU t ht
           rw [hrsp1] at this
-          exact stack_entry h this
+          exact ⟨(stack_entry h this).1, fun ho => ho.elim (stack_entry h this).2 (stack_pb h this)⟩
       refine ⟨fun r hr => ?_, List.Pairwise.cons (fun r hr => ?_) (List.Pairwise.cons (fun r hr => ?_) ?_)⟩
       · simp only [List.mem_cons] at hr
         rcases hr with rfl | rfl | hr
@@ -470,17 +487,17 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
   have hGs : ∀ q, (InRange (fb + BitVec.ofNat 64 744) 16 q ∨ ProverAsm.Statement.TranscriptTier.InRegions (jobsW g) q) →
       InRange (fb + BitVec.ofNat 64 744) 16 q ∨ InBlk (jobsW g) q :=
     fun q hq => hq.imp_right (inBlk_of_inRegions hWnw)
-  have hcall := rt_call_eff_mix (B := cG s) (g' := (cbG s).ghosts (cJh s) lf.S ((cJh s).envAt k g st.data) st2.data)
+  have hcall := rt_call_eff_mixW (B := cG s) (g' := (cbG s).ghosts (cJh s) lf.S ((cJh s).envAt k g st.data) st2.data)
     (p := 8) h hSr hA h0 hrsp1 hk1 hrt1 hpost (Gx := InBlk (jobsW g)) (clim := [(0, 744, 760)])
     (fun q hq => (hGs q hq).imp_left fun hq => by
       rw [inRange_iff (by rw [hfr 744 (by omega)]; omega), hfr 744 (by omega)] at hq
       exact ⟨(0, 744, 760), List.mem_singleton_self _, fb, fsz + 72, hb0, hq.1, by dsimp only; omega⟩)
     (fun q hq => (blk_byte hB1 hq.left.left).1)
     (fun r b' n hr t ht hc => by
-      have := cut_bytes (B := cJh s) h hS rfl rfl hA (bCut_nib hA) hr t ht
+      have := cut_bytes (B := cJh s) h hS rfl rfl rfl hA (bCut_nib hA) hr t ht
       exact not_src this.1 this.2.1 (blk_byte hB1 hc.left.left).1)
     (fun r b' n hr t ht => by
-      have := cut_bytes (B := cJh s) h hS rfl rfl hA (bCut_nib hA) hr t ht
+      have := cut_bytes (B := cJh s) h hS rfl rfl rfl hA (bCut_nib hA) hr t ht
       exact ⟨entry_not_own hrt1 this.1 this.2.1, this.2.2⟩)
   -- the ghosts after the call
   set g' := (cbG s).ghosts (cJh s) lf.S ((cJh s).envAt k g st.data) st2.data with hg'
@@ -600,7 +617,7 @@ theorem cN_gr (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) 
   have h0r : (cGr s).rs[0]? = some (17, fsz + 72) := rfl
   refine bq_nextW h hS hA (ext := [(140, 16)]) rfl rfl hm hpc he (fun r hr => gne r (by omega))
     ((gne 140 (by decide)).trans (cut_nib rfl rfl hA)) (fun q hq => ?_) (σ1 := σ1) ?_ (by decide)
-    (fun x hx => hx.imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcv hx) ?_
+    (fun x hx => (hx.imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcv hx).imp_right .inl) ?_
   · simp only [List.mem_singleton] at hq
     subst hq
     show g' 82 + BinOp.apply .shl .W64 (g' 83) (BitVec.ofNat 64 4) = _

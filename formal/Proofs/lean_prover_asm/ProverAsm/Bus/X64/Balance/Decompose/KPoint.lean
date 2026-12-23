@@ -187,7 +187,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 
 /-- **`ζ`'s coordinate `t`** as a region, born. -/
 theorem zeta_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState} {d : MachineData}
-    {r : List E × E × List E} {g : Nat → BitVec 64} (hD : DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d) {t : Nat}
+    {r : List E × E × List E} {g : Nat → BitVec 64} (hD : DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d) {t : Nat}
     (ht : t < r.2.2.length) : RgOk σ0 S pool wp T sc a m0 d.dmem (off (g 55) (24 * t)) 24 true := by
   rcases hD.2.1 with h0 | ⟨n, hn, -, hnb⟩
   · omega
@@ -195,7 +195,7 @@ theorem zeta_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
 
 /-- **The claim's coordinate `t`** as a region, born. -/
 theorem pt_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState} {d : MachineData}
-    {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) {p : BitVec 64} {n t : Nat} (hp : InBlks L p (24 * n))
+    {L : List (BitVec 64 × Nat)} (hB : Blocks (widen a σ0) m0 σ d L) {p : BitVec 64} {n t : Nat} (hp : InBlks L p (24 * n))
     (ht : t < n) : RgOk σ0 S pool wp T sc a m0 d.dmem (off p (24 * t)) 24 true :=
   heap_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hB hp (by omega) (by decide)
 
@@ -348,7 +348,7 @@ theorem cQ_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
 
 /-- **Coordinate `t` of the point and of `ζ`**, regions 8 and 9 at `cPt s`: equal when their limbs are. -/
 theorem pt_cmp {s q t : Nat} {g : Nat → BitVec 64} {st : MachineState} {σ : RtState} {r : List E × E × List E}
-    {cs : List ColumnClaim} {d : MachineData} (hD : DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d) (hq : q < cs.length)
+    {cs : List ColumnClaim} {d : MachineData} (hD : DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d) (hq : q < cs.length)
     (hv : VecEAt d.dmem (g 125) (g 126) cs[q].point) (h128 : g 128 = off (g 126) (24 * t))
     (h129 : g 129 = off (g 55) (24 * t)) (ht : t < cs[q].point.length) (hz : t < r.2.2.length)
     (hd : ((cPt s).envAt k g st.data).mem0 = d.dmem) :

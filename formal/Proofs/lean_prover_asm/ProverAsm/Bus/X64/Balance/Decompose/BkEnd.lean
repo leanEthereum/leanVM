@@ -53,7 +53,7 @@ theorem blocks_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
     (hend : BitVec.ofNat 64 40 + g 85 =
       g (57 + 7 * s) + (g (58 + 7 * s) + g (58 + 7 * s) * BitVec.ofNat 64 4) * BitVec.ofNat 64 8) :
     b + 1 = (sideBlks a s).length := by
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
     hbf⟩ := hP
   obtain ⟨hb, -, h85, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
@@ -72,7 +72,7 @@ theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).l
     {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h83 : g 83 = 0)
     (hW : W g = []) (hP : PSide rt S σ0 m0 a s W (BlkFacts m0 a s b fun r cs => blocksRun a r s cs (b + 1)) g d) :
     PDec rt S σ0 m0 a (s + 1) g d := by
-  obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, hT, hWf, L,
+  obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun, hT, hWf,
     hB, hC, hF, hO, hQ⟩ := hP
   rw [hW] at hT hB hWf
   obtain ⟨-, -, -, -, -, -, -, hFs, hJ, -⟩ := hQ
@@ -81,8 +81,8 @@ theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).l
     List.eq_nil_of_length_eq_zero (by rw [← hJ.1, h83]; rfl)
   have hlen' := sidesRun_length hrun
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL,
-    fs ++ [(blocksRun a (w, beta, zeta) s cs (sideBlks a s).length).1], cs, sp', bytes', sidesRun_succ_done hj hrun,
-    hT, hWf, L, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2,
+    fs ++ [(blocksRun a (w, beta, zeta) s cs (sideBlks a s).length).1], cs, sp', bytes', L, sidesRun_succ_done hj hrun,
+    hT, hWf, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2,
     fun h3 => hO (s + 1) (by omega) h3⟩
   rw [List.getD_eq_getElem?_getD]
   rcases Nat.lt_or_ge l s with hl' | hl'

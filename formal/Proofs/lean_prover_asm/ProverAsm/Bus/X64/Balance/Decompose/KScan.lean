@@ -112,14 +112,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 
 /-- **A region on a block the runtime handed out**, born. -/
 theorem newBlk_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState}
-    {d : MachineData} {x : BitVec 64} {m : Nat} (hnb : NewBlk σ0 m0 σ d x m) (hm : 0 < m) :
+    {d : MachineData} {x : BitVec 64} {m : Nat} (hnb : NewBlk (widen a σ0) m0 σ d x m) (hm : 0 < m) :
     RgOk σ0 S pool wp T sc a m0 d.dmem x m true :=
-  ⟨hnb.1, hnb.2.1, new_apart h hS hnb hm (r := 0) rfl, new_apart h hS hnb hm (r := 1) rfl,
-    ⟨fun hf => absurd hf (by decide), fun _ i hi => (hnb.2.2 i hi).1.imp Or.inl Option.isNone_iff_eq_none.mp⟩⟩
+  ⟨hnb.1, hnb.2.1, new_apartW h hS hnb hm (r := 0) rfl, new_apartW h hS hnb hm (r := 1) rfl,
+    ⟨fun hf => absurd hf (by decide), fun _ i hi => (newW_out h hS hnb i hi).imp id Option.isNone_iff_eq_none.mp⟩⟩
 
 /-- **A region on a block the code allocated**: `m` bytes `o` into a range within the blocks `L`, born. -/
 theorem heap_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState} {d : MachineData}
-    {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) {p : BitVec 64} {n o m : Nat} (hp : InBlks L p n)
+    {L : List (BitVec 64 × Nat)} (hB : Blocks (widen a σ0) m0 σ d L) {p : BitVec 64} {n o m : Nat} (hp : InBlks L p n)
     (hom : o + m ≤ n) (hm : 0 < m) : RgOk σ0 S pool wp T sc a m0 d.dmem (off p o) m true := by
   have hnw := hB.nw
   have hlt := inBlks_lt hnw hp (by omega)

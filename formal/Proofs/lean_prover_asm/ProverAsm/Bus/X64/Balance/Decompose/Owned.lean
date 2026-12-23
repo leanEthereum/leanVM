@@ -101,7 +101,7 @@ theorem cOw_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have g132 : g' 132 = g 90 + BitVec.ofNat 64 8 := by
     show BinOp.apply .add .W64 (g 90) (BitVec.ofNat 64 8) = _
     simp only [BinOp.apply, low_W64, ext_W64]
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
     hbf⟩ := hA.p
   obtain ⟨hb, h81, h85, -, -, hbo, hown, -, -, h88⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
@@ -216,7 +216,7 @@ theorem cOf_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hlt : ∀ j < 91, g' j = g j := fun j hj => gne j (by omega) (by omega) (by omega)
   have hbase : ∀ r, env.base r = ((((cOw s).regions g)[r]?).map (·.1)).getD 0 := fun _ => rfl
   have hin : InputsKept a m0 st.data.dmem := hA.p.2.1
-  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -, hof⟩ :=
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -, hof⟩ :=
     hA.p
   obtain ⟨⟨hb, h81, h85, -, -, hbo, hown, -, -, h88⟩, hoffb, q, hq⟩ := hof
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
@@ -325,9 +325,9 @@ theorem cOf_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         rw [g97]
-        exact ⟨hnb8.1, hnb8.2.1, new_apart h hS hnb8 (by decide) (r := 0) rfl,
-          new_apart h hS hnb8 (by decide) (r := 1) rfl, fun hn => absurd (List.mem_singleton_self 10) hn,
-          fun _ i hi => (hnb8.2.2 i hi).1.imp Or.inl Option.isNone_iff_eq_none.mp⟩
+        exact ⟨hnb8.1, hnb8.2.1, new_apartW h hS hnb8 (by decide) (r := 0) rfl,
+          new_apartW h hS hnb8 (by decide) (r := 1) rfl, fun hn => absurd (List.mem_singleton_self 10) hn,
+          fun _ i hi => (newW_out h hS hnb8 i hi).imp id Option.isNone_iff_eq_none.mp⟩
   refine hA.next (σ := σF s) (p := 9) (lim := limO) hm hpc hok (fun r hr => hF r (by omega)) (fun q hq => ?_)
     (fun q hq => ?_) (fun x hx => ?_) hP'
   · have hr : ∀ r, ((cOf s).envAt k g' st'.data).base r = ((((cOf s).regions g')[r]?).map (·.1)).getD 0 :=

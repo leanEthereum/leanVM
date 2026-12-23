@@ -132,7 +132,7 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   have g95 : g' 95 = BinOp.apply .add .W64 (g 91) (BinOp.apply .shl .W64 (g 92) (BitVec.ofNat 64 5)) := rfl
   have hlt : ∀ j < 91, g' j = g j := fun j hj => if h85 : j = 85 then h85 ▸ g85 else gne j h85 (by omega) (by omega)
   have hin : InputsKept a m0 st.data.dmem := hA.p.2.1
-  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -, hbf⟩ :=
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -, hbf⟩ :=
     hA.p
   obtain ⟨hb, h81, h85, -, -, hbo, hown, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS

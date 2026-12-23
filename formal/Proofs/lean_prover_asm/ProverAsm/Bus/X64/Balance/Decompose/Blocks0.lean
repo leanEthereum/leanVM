@@ -48,12 +48,12 @@ theorem sideBlocks_len (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat
 /-- **A side with no blocks**: the sides loop's pass done, side `s`'s forms `BusForm::new`'s. -/
 theorem pdec_succ_empty {s : Nat} (hs : s < 3) (he : sideBlks a s = []) {g : Nat → BitVec 64} {d : MachineData}
     (hP : PDec rt S σ0 m0 a s g d) : PDec rt S σ0 m0 a (s + 1) g d := by
-  obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, hT, hWf, L,
+  obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun, hT, hWf,
     hB, hC, hF, hO, hQ⟩ := hP
   have hlen := sidesRun_length hrun
   have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x (List.mem_append_right _ hx)).2.1.2.1
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs ++ [forms0], cs, sp', bytes',
-    sidesRun_succ_empty he hrun, hT, hWf, L, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2,
+    L, sidesRun_succ_empty he hrun, hT, hWf, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2,
     fun h3 => hO (s + 1) (by omega) h3⟩
   rw [List.getD_eq_getElem?_getD]
   rcases Nat.lt_or_ge l s with hl' | hl'
@@ -101,7 +101,7 @@ theorem psideW_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
     (hlim : ∀ p, InLim (A.envAt k g st.data) lim p → scratchRet m0 S p ∨ InBlk (W g) p)
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
-    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks σ0 m0 σ st.data (W g ++ L) →
+    (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks (widen a σ0) m0 σ st.data (W g ++ L) →
       (∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data →
         Q' r cs L g' st'.data) :
     PSide rt S σ0 m0 a s W' Q' g' st'.data := by
@@ -110,23 +110,20 @@ theorem psideW_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
   have hchg : ∀ p, st'.data.dmem.get? p ≠ st.data.dmem.get? p → scratchRet m0 S p ∨ InBlk (W g) p := fun p hne =>
     hlim p (Classical.byContradiction fun hn => hne (hso p hn))
   have hpre := pre_rt h
-  obtain ⟨-, -, -, σ1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, hB1, -⟩ := id hP
-  have hWsrc : ∀ p, InBlk (W g) p → σ0.own p ∨ Unm m0 p := fun p hp => (blk_byte hB1 hp.left.left).1
+  obtain ⟨-, -, -, σ1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, -, -, -, hB1, -⟩ := id hP
+  have hWsrc : ∀ p, InBlk (W g) p → (widen a σ0).own p ∨ Unm m0 p := fun p hp => (blk_byte hB1 hp.left.left).1
   refine PSide.keepW h hs hP (by rw [hm.df]; exact hP.1) (fun p hp => ?_) (fun σ L hrt hB => ?_) hk hchg hg hW hQ
   · obtain ⟨hno, hsc, hmp⟩ := input_facts h hp
     have hkp : st'.data.dmem.get? p = st.data.dmem.get? p := Classical.byContradiction fun hne =>
-      (hchg p hne).elim hsc fun hb => not_src hmp hno (hWsrc p hb)
+      (hchg p hne).elim hsc fun hb => input_srcW h hp (hWsrc p hb)
     exact hkp.trans (hP.2.1 p hp)
   · refine hrt.frame hso hk (fun p hp => ?_) fun l hl i hi hp => ?_
     · rcases hlim p hp with hs | hb
-      · exact entry_not_own hrt (stack_entry h hs).1 (stack_entry h hs).2
+      · exact entry_not_ownW hrt (stack_entry h hs).1 (stack_entry h hs).2 (stack_pb h hs)
       · exact (blk_byte hB hb.left).2.1
-    · obtain ⟨hw8, -, hno⟩ := hpre.2.2.2.2.1.1 l hl
-      rcases hlim _ hp with hs | hb
+    · rcases hlim _ hp with hs | hb
       · exact hpre.2.2.2.2.2 l hl i hi hs
-      · have hm8 : (m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome := by
-          rw [WordAt.get? hw8 hi]; rfl
-        exact not_src hm8 (hno i hi) (hWsrc _ hb)
+      · exact got_srcW h hl hi (hWsrc _ hb)
 
 /-- **The side's facts across a leaf from a cut whose region 0 is the frame**, writing `limO`, the ghosts below 81
 and the written blocks kept. -/
@@ -140,7 +137,7 @@ theorem psideO_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (h0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72))
     (hP : PSide rt S σ0 m0 a s W Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy limO = true) (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
-    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks σ0 m0 σ st.data (W g ++ L) →
+    (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks (widen a σ0) m0 σ st.data (W g ++ L) →
       (∀ q, InBlk (W g ++ L) q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data →
         Q' r cs L g' st'.data) :
     PSide rt S σ0 m0 a s W' Q' g' st'.data :=

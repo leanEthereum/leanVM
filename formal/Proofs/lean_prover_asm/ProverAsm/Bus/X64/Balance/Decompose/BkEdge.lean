@@ -317,7 +317,7 @@ theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs 
     {st : MachineState}
     (hB : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s b) g st) :
     ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g' st := by
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
     hbf⟩ := hB.p
   obtain ⟨hlen, -, h85, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS

@@ -153,11 +153,13 @@ handed out since the entry. -/
 def DecLive (σ0 : RtState) (m0 : MachineData) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∀ j ∈ [33, 37, 38, 43, 47, 51], ∃ n, 0 < n ∧ (g j, n) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g j) n
 
-/-- **What the decomposition needs at the sides loop's head**, of the parts before it. -/
-def DecNeed [Kraken.Labels] (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
-    DecTranscript a S σ0 m0 sp bytes σ g d (fun _ => False) ∧ DecLive σ0 m0 σ g d
+/-- **The runtime at the entry, widened by the entry's proof block**: what the runtime owned then, or a byte of
+the proof's block then. A `send` may free that block, and a later allocation may hand its bytes out again, so the
+decomposition counts them where the blocks come from. -/
+def widen (a : BalanceArgs) (σ0 : RtState) : RtState :=
+  { σ0 with own := fun p => σ0.own p ∨ InRegions a.ps.proofBlock p }
+
+theorem own_widen {a : BalanceArgs} {σ0 : RtState} {p : BitVec 64} (h : σ0.own p) : (widen a σ0).own p := .inl h
 
 /-! ## The data across a step
 
@@ -179,6 +181,22 @@ theorem sideRegs_mem {a : BalanceArgs} {w zeta : List E} {g : Nat → BitVec 64}
     ∀ x ∈ sideRegs a w g l, x ∈ staticRegs a w zeta g := fun x hx => by
   unfold staticRegs
   rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> simp only [List.mem_append] <;> tauto
+
+/-- The ghosts of the blocks the drops free (`DecLive`). -/
+def liveGhosts : List Nat := [33, 37, 38, 43, 47, 51]
+
+/-- **The bytes the `ProverState` keeps off**: those `DecStatic` reads and the first byte of each block the drops
+free. -/
+def DecAvoid (a : BalanceArgs) (w zeta : List E) (g : Nat → BitVec 64) (p : BitVec 64) : Prop :=
+  (∃ x ∈ staticRegs a w zeta g, ∃ i < x.2, p = x.1 + BitVec.ofNat 64 i) ∨ ∃ j ∈ liveGhosts, p = g j
+
+/-- **What the decomposition needs at the sides loop's head**, of the parts before it: the model, the data, the
+transcript, its `ProverState` and blocks apart from the data's and the drops' blocks (`DecAvoid`), and the blocks the
+drops free. -/
+def DecNeed [Kraken.Labels] (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
+    DecTranscript a S σ0 m0 sp bytes σ g d (DecAvoid a w zeta g) ∧ DecLive σ0 m0 σ g d
 
 section
 variable {σ0 σ σ' : RtState} {m0 d d' : MachineData}
@@ -307,6 +325,34 @@ theorem DecStatic.ghosts {a : BalanceArgs} {w zeta : List E} {beta : E} {g g' : 
     hg (44 + 4 * l) (by omega) (by omega), hg (45 + 4 * l) (by omega) (by omega)]
   exact hs l hl
 
+/-! ## The entry's runtime widened -/
+
+section
+variable {σ0' : RtState}
+
+/-- A block handed out since the entry, counted from more of the entry's bytes. -/
+theorem NewBlk.widen (hw : ∀ p, σ0.own p → σ0'.own p) {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) :
+    NewBlk σ0' m0 σ d b n :=
+  ⟨h.1, h.2.1, fun i hi => ⟨(h.2.2 i hi).1.imp_left (hw _), (h.2.2 i hi).2⟩⟩
+
+theorem Held.widen (hw : ∀ p, σ0.own p → σ0'.own p) {b : BitVec 64} {n : Nat} (h : Held σ0 m0 σ d b n) :
+    Held σ0' m0 σ d b n :=
+  h.imp id fun ⟨k, hn, hlv, hnb⟩ => ⟨k, hn, hlv, NewBlk.widen hw hnb⟩
+
+theorem DecStatic.widen (hw : ∀ p, σ0.own p → σ0'.own p) {a : BalanceArgs} {w zeta : List E} {beta : E}
+    {g : Nat → BitVec 64} (h : DecStatic a σ0 m0 w beta zeta σ g d) : DecStatic a σ0' m0 w beta zeta σ g d := by
+  obtain ⟨hz, hzH, hz1, hz2, hz3, hw', hwH, hw1, hs, hp1, hp2, hpH, hp⟩ := h
+  refine ⟨hz, hzH.widen hw, hz1, hz2, hz3, hw', hwH.widen hw, hw1, fun l hl => ?_, hp1, hp2, hpH.widen hw, hp⟩
+  obtain ⟨h1, h2, h3, h3H, h4, h5, h6, h6H, h7, h8⟩ := hs l hl
+  exact ⟨h1, h2, h3, h3H.widen hw, h4, h5, h6, h6H.widen hw, h7, h8⟩
+
+theorem DecLive.widen (hw : ∀ p, σ0.own p → σ0'.own p) {g : Nat → BitVec 64} (h : DecLive σ0 m0 σ g d) :
+    DecLive σ0' m0 σ g d := fun j hj =>
+  let ⟨n, hn, hlv, hnb⟩ := h j hj
+  ⟨n, hn, hlv, NewBlk.widen hw hnb⟩
+
+end
+
 /-- **`staticRegs` on other ghosts** that agree from 37 to 77. -/
 theorem staticRegs_ghosts {a : BalanceArgs} {w zeta : List E} {g g' : Nat → BitVec 64}
     (hg : ∀ j, 37 ≤ j → j < 78 → g' j = g j) : staticRegs a w zeta g' = staticRegs a w zeta g := by
@@ -314,6 +360,18 @@ theorem staticRegs_ghosts {a : BalanceArgs} {w zeta : List E} {g g' : Nat → Bi
     rw [sideRegs, sideRegs, hg (59 + 7 * l) (by omega) (by omega), hg (43 + 4 * l) (by omega) (by omega)]
   rw [staticRegs, staticRegs, hg 55 (by omega) (by omega), hg 37 (by omega) (by omega), hg 38 (by omega) (by omega),
     hs 0 (by decide), hs 1 (by decide), hs 2 (by decide)]
+
+/-- **`DecAvoid` on other ghosts** that agree from 33 to 77. -/
+theorem decAvoid_ghosts {a : BalanceArgs} {w zeta : List E} {g g' : Nat → BitVec 64}
+    (hg : ∀ j, 33 ≤ j → j < 78 → g' j = g j) : DecAvoid a w zeta g' = DecAvoid a w zeta g := by
+  funext p
+  have hl : ∀ j ∈ liveGhosts, g' j = g j := fun j hj => by
+    simp only [liveGhosts, List.mem_cons, List.not_mem_nil, or_false] at hj
+    exact hg j (by omega) (by omega)
+  unfold DecAvoid
+  rw [staticRegs_ghosts fun j h1 h2 => hg j (by omega) h2]
+  exact propext (or_congr_right ⟨fun ⟨j, hj, he⟩ => ⟨j, hj, he.trans (hl j hj)⟩,
+    fun ⟨j, hj, he⟩ => ⟨j, hj, he.trans (hl j hj).symm⟩⟩)
 
 end
 

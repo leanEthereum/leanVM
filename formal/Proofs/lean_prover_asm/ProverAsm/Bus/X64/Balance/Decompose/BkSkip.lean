@@ -145,7 +145,7 @@ theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p
   have hdm : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
     hbf⟩ := hP
   obtain ⟨hb, h81, h85, -, -, hbo, hown, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS

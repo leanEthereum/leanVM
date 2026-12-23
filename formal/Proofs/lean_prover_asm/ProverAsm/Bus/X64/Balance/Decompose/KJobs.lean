@@ -97,9 +97,9 @@ theorem PSideG.script {s : Nat} {R R' : List E × E × List E → Script (List (
     (hR : ∀ r sp x, transcriptRun (R r) sp = some x → transcriptRun (R' r) sp = some x)
     (hQ : ∀ r cs L, Q r cs L g d → Q' r cs L g d) (h : PSideG rt S σ0 m0 a s R C W O Q g d) :
     PSideG rt S σ0 m0 a s R' C W O Q' g d := by
-  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
+  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hq⟩ := h
-  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', hR _ _ _ h8, h9, hW, L,
+  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, hR _ _ _ h8, h9, hW,
     h10, h11, h12, h13, hQ _ _ _ hq⟩
 
 end

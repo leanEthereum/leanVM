@@ -123,7 +123,7 @@ theorem cBk_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     have hv : ((cH s).envAt k g st.data).vars = g := rfl
     simpa only [Sym.eval, BinOp.apply, low_W64, ext_W64, Balance.sv, hv] using this
   have hP := hA.p
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
     hbf⟩ := hP
   obtain ⟨hb, h81, h85, -, h89', hbo, hown, -, -, h88⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS

@@ -42,8 +42,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineD
 theorem PSide.jobs_new {s : Nat}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s jobsW Q g d) (h0 : g 84 ≠ 0) :
-    16 * (g 84).toNat < 2 ^ 63 ∧ ∃ σ1, NewBlk σ0 m0 σ1 d (g 82) (16 * (g 84).toNat) := by
-  obtain ⟨-, -, -, σ, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L, hB, -⟩ := hP
+    16 * (g 84).toNat < 2 ^ 63 ∧ ∃ σ1, NewBlk (widen a σ0) m0 σ1 d (g 82) (16 * (g 84).toNat) := by
+  obtain ⟨-, -, -, σ, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, L, -, -, -, hB, -⟩ := hP
   have hx : (g 82, 16 * (g 84).toNat) ∈ jobsW g ++ claimsW g ++ L :=
     List.mem_append_left _ (List.mem_append_left _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton]))
   exact ⟨(hrt.2.1.1.2.2 _ (hB.2 _ hx).2.2).2.2.2.1, σ, (hB.2 _ hx).2.1⟩
@@ -212,7 +212,7 @@ theorem cKs_new (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         have hq : InBlk (jobsW g ++ (claimsW g ++ L0)) (off (g 82) o + BitVec.ofNat 64 t) := by
           rw [hjw]
           exact ⟨_, List.mem_append_left _ (List.mem_singleton_self _), show (g 82).toNat ≤ _ by omega, show _ < (g 82).toNat + _ by omega⟩
-        exact not_src (stack_entry h hs').1 (stack_entry h hs').2 (blk_byte hB0 hq).1
+        exact stack_srcW h hs' (blk_byte hB0 hq).1
       · obtain ⟨q, hq, b', sz, hb', h1, -⟩ := hp
         rw [List.mem_singleton] at hq
         subst hq
@@ -221,13 +221,17 @@ theorem cKs_new (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         simp only at h1
         omega
   have hcov : ∀ x, InLim env ((cN s).dirty ++ limN) x ∨ Hp σ0 m0 g x →
-      InLim ((cKs s).envAt k g' st'.data) (cKs s).dirty x ∨ Hp σ0 m0 g' x := fun x hx => by
+      InLim ((cKs s).envAt k g' st'.data) (cKs s).dirty x ∨ Hp σ0 m0 g' x ∨ Out σ0 S pool wp T sc a m0 x :=
+    fun x hx => by
     rcases hx with hx | hx
     · rw [limN, ← List.append_assoc] at hx
       rcases inLim_append.mp hx with hx | hx
       · exact .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)
-      · exact .inr (blk_byte hB0 (hslot x hx).left).1
-    · exact .inr hx
+      · rcases (blk_byte hB0 (hslot x hx).left).1 with (ho | hp) | hu
+        · exact .inr (.inl (.inl ho))
+        · exact .inr (.inr (pb_out h hS hp))
+        · exact .inr (.inl (.inr hu))
+    · exact .inr (.inl hx)
   refine bq_core h hS hA hm (extra := []) rfl rfl rfl hpc he (gne 17 (by decide))
     ((gne 140 (by decide)).trans (bCut_nib hA)) (fun _ hq => by cases hq)
     (fresh2_none (by rw [show (cKs s).rs = c0.rs ++ [(140, 16)] from rfl, c0_rs]; decide)) hcov ?_

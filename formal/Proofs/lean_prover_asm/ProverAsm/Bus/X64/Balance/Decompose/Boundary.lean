@@ -13,7 +13,8 @@ now (`decNeed_of_snap`): every buffer `DecStatic` reads is a block handed out si
 neither the stack below the pushes, which the runtime did not own and which was data memory at the entry, nor the
 runtime's memory, and `Snap` changed none of its bytes (`blkKept_of_snap`); the `ProverState` and its blocks are
 data memory, none of the runtime's and off the stack, so `Snap` changed none of their bytes either
-(`ProverStateAt.keep`).
+(`ProverStateAt.keep`). The blocks `L` allocated since the snapshot were the runtime's or not data memory then, so
+the `ProverState` and its blocks hold none of their bytes.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -98,14 +99,16 @@ theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 �
     (List.mem_append_left _ (List.mem_append_right _ (by simp [VecHdr.block]; exact hne)))
     _ (by have := hoh.2.2.2; simp only [vecSize] at hj ⊢; omega)
 
-/-- **What the part before gives at the sides loop's head**: when its facts `X` give `DecNeed`, `DecNeed` holds now.
+/-- **What the part before gives at the sides loop's head**: when its facts `X` give `DecNeed`, `DecNeed` holds now,
+the `ProverState` and its blocks apart from the blocks `L` allocated since the snapshot too.
 `hstk`: the stack below the pushes was data memory at the entry and not the runtime's (`RtPre`). -/
 theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0 d : MachineData} {S : Nat}
     {X : XFacts} {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)}
     (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
     (hstk : ∀ p, Below S m0 p → ¬σ0.own p ∧ ¬Unm m0 p) (h : Snap X S m0 σ g d.dmem L) :
-    DecNeed a S σ0 m0 σ g d := by
-  obtain ⟨σS, dS, gS, hXS, hg, hl, hk, ho, hc, -⟩ := h
+    ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
+      DecTranscript a S σ0 m0 sp bytes σ g d (fun p => DecAvoid a w zeta g p ∨ InBlk L p) ∧ DecLive σ0 m0 σ g d := by
+  obtain ⟨σS, dS, gS, hXS, hg, hl, hk, ho, hc, hLs⟩ := h
   let mdS : MachineData := { d with dmem := dS }
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, ⟨pv, hP, hgr, hpb, hpr⟩, hL⟩ := hX gS σS mdS hXS
   have hb := blkKept_of_snap (σS := σS) (dS := mdS) (d := d) hstk ho hc
@@ -132,10 +135,18 @@ theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0
       fun p hp => ?_⟩,
     fun j hj => ?_⟩
   · exact hpb
-  · obtain ⟨h1, h2, h3, -⟩ := hpr p (h30 ▸ hp)
-    refine ⟨fun hown => (ho p hown).elim h1 fun h0 => ?_, h2, hk _ h3, id⟩
-    rw [h0] at h3
-    cases h3
+  · obtain ⟨h1, h2, h3, h4⟩ := hpr p (h30 ▸ hp)
+    refine ⟨fun hown => (ho p hown).elim h1 fun h0 => ?_, h2, hk _ h3, fun hU => hU.elim (fun hA => h4 ?_)
+      fun hLp => (hLs p hLp).elim h1 fun h0 => by rw [h0] at h3; cases h3⟩
+    · rw [h0] at h3
+      cases h3
+    · have hgs : ∀ j, 37 ≤ j → j < 78 → g j = gS j := hgX
+      unfold DecAvoid at hA ⊢
+      rw [staticRegs_ghosts hgs] at hA
+      refine hA.imp id fun ⟨j, hj, he⟩ => ⟨j, hj, he.trans (hg j ?_).symm⟩
+      simp only [liveGhosts, List.mem_cons, List.not_mem_nil, or_false] at hj
+      unfold XGhost
+      rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   · have hjX : XGhost j := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       unfold XGhost

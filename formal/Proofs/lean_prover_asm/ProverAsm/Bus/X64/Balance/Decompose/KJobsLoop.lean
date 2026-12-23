@@ -145,7 +145,7 @@ theorem cJc_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have e148 : g' 148 = off (BitVec.ofNat 64 (stackArg m0 2)) (16 * (env.load 7 0 8).toNat) := by
     rw [g148, args_ofNat h hag (k := 1) (by decide), shl4 rfl]
   -- region 7, job `j`, and region 8, the column's slice
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, L0, hB0, _, _, _, cs00, hq0⟩ := hA.p
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, L0, _, _, _, hB0, _, _, _, cs00, hq0⟩ := hA.p
   obtain ⟨-, hj0, -, hJ0, h1430, -⟩ := hq0
   have hR7 := heap_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hB0
     ((jobs_blk hJ0 (by omega)).mono fun x hx => by
