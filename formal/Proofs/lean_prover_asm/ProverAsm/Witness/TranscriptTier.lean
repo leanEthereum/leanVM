@@ -779,9 +779,19 @@ theorem tlsScratch_w {e : UInt64} {l : List (BitVec 64 × Nat)} (he : e.toNat �
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hp⟩
   intro i hi
   refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun p hp ↦ ⟨fun h ↦ h, ?_, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
   · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     exacts [h0, h1]
+  rotate_left
+  · -- The cells lie above the runtime's GOT slots.
+    rw [show p = BitVec.ofNat 64 p.toNat by simp]
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · rw [cell0_eq] at hp
+      unfold InRange at hp; simp only [scratchCellBytes, cell0A] at hp
+      exact gotApart_above (by bv_omega) (by bv_omega)
+    · rw [cell1_eq] at hp
+      unfold InRange at hp; simp only [scratchCellBytes, cell1A] at hp
+      exact gotApart_above (by bv_omega) (by bv_omega)
   · have cell : ∀ k < 2, InScratch (scratchCell (scW.tbs k) scW.off) (scW.lines k) p →
         InRange (scratchCell (scW.tbs k) scW.off) scratchCellBytes p := fun k _ h ↦ h.elim id fun h ↦ by
       change InRange 0x40#64 (lineBytes * 0) p at h

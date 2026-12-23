@@ -469,7 +469,9 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
   intro i hi
   obtain rfl : i = 0 := by omega
   refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ hp ↦ ⟨fun h ↦ h, gotApart_cell (g := 0x91000) (by decide +kernel) (c := sc) (by decide) (by decide)
+      (.inr (by decide)) (by rwa [show scratchCell (scr.tbs 0) scr.off = sc by decide] at hp),
+      fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
   rw [show scratchCell (scr.tbs 0) scr.off = sc by decide]
   exact ⟨⟨mapped_of (holdE 10 (by decide)) 8 (by decide), (word0E 10 (by decide) 8 (by decide)).trans (by decide)⟩,
     ⟨mapped_of (holdE 11 (by decide)) 8 (by decide), (word0E 11 (by decide) 8 (by decide)).trans (by decide)⟩,
