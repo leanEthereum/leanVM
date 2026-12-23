@@ -498,8 +498,8 @@ and is exact, within the shape's words. -/
 theorem claimLoop1_placed : ClaimLoop1Placed := by
   intro n root xs c0 c1 c2 rend sqE pointE elE oodpE Lin hn1 hn32 hxl hbytes htop hsq hel hpoint
     hoodp
-  have e : oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ root =
-      (List.range n).map (oodCoordinate n root) := oodPointWith_keccakF1600 ⟨n, 1⟩ root
+  have e : oodPointWith (M := Id) keccakF1600 n root =
+      (List.range n).map (oodCoordinate n root) := oodPointWith_keccakF1600 n root
   rw [e] at hoodp
   obtain ⟨v, hv, hle⟩ := claimLoop1_words_le (n := n) (by omega) (by omega)
   refine ⟨v, hv, ?_⟩

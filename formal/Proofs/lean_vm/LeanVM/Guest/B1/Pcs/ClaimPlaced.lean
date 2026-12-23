@@ -110,7 +110,7 @@ theorem claimPs_eq {n : ℕ} (b : Bool) (hb : b = true ↔ n % 2 = 1) (commitmen
     (hrs : rootNats commitment.root = [r0, r1, r2, r3, r4]) :
     claimPs b r0 r1 r2 r3 r4 ((claimElements commitment claim).take (2 * (n / 2 + 1)))
         claim.value =
-      LeanVM.Guest.Prover.pcsClaimHints n (claimBytes ⟨n, 1⟩ commitment claim) := by
+      LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim) := by
   rw [claimHints_eq, hrs, claimPs]
   refine congrArg₂ List.cons rfl ?_
   have hxs := length_claimElements commitment claim
@@ -221,10 +221,10 @@ shape's words. -/
 theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b = true ↔ n % 2 = 1)
     (commitment : Commitment) (claim : PcsClaim n) {r0 r1 r2 r3 r4 : ℕ}
     (hrs : rootNats commitment.root = [r0, r1, r2, r3, r4]) {s0 s1 s2 k0 k1 k2 : E}
-    (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2])
+    (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2])
     (sqE pointE oodpE outE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hpoint : (pointE, claim.point.toList) ∈ Lin)
-    (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) ∈ Lin)
+    (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin)
     {v0 vk vs v1 : ℕ}
     (hv0 : (Shp.loop fn_idx% pcs_claim_loop0 0 (n / 2 + 1)).eval true wcertOf
       LeanVM.Guest.B2C.fs = some v0)
@@ -377,7 +377,7 @@ its callees' entries. -/
 theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b = true ↔ n % 2 = 1)
     (commitment : Commitment) (claim : PcsClaim n) {r0 r1 r2 r3 r4 : ℕ}
     (hrs : rootNats commitment.root = [r0, r1, r2, r3, r4]) {s0 s1 s2 k0 k1 k2 : E}
-    (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2])
+    (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2])
     (sqE pointE oodpE outE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hout : (outE, (claimRecOf n commitment claim).cells) ∈ Lin) (B : ℕ)
     (outs : List (List E × Layout))
@@ -664,12 +664,12 @@ which pops the claim's hints. -/
 theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment)
     (claim : PcsClaim n) (sqE pointE oodpE outE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hpoint : (pointE, claim.point.toList) ∈ Lin)
-    (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) ∈ Lin)
+    (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin)
     (hout : (outE, (claimRecOf n commitment claim).cells) ∈ Lin) :
     PlacedAt fn_idx% «pcs_claim» Lin
       [gen ^ (n - pcsMinVars), ptr sqE * gen ^ winTabAt, ptr pointE, ptr oodpE, ptr outE]
       (Returns []) (claimShp n)
-      (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes ⟨n, 1⟩ commitment claim)) := by
+      (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim)) := by
   obtain ⟨b, hb⟩ : ∃ b : Bool, b = true ↔ n % 2 = 1 := ⟨decide (n % 2 = 1), by simp⟩
   obtain ⟨r0, r1, r2, r3, r4, hrs⟩ : ∃ r0 r1 r2 r3 r4,
       rootNats commitment.root = [r0, r1, r2, r3, r4] := by
@@ -677,7 +677,7 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
     match rootNats commitment.root, hl with
     | [a0, a1, a2, a3, a4], _ => exact ⟨a0, a1, a2, a3, a4, rfl⟩
   obtain ⟨s0, s1, s2, k0, k1, k2, hwords⟩ : ∃ s0 s1 s2 k0 k1 k2,
-      claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2] :=
+      claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2] :=
     ⟨_, _, _, _, _, _, rfl⟩
   -- the shape's words: the frame, the three buffers and the callees'
   have hW := openingShp_words h16 h32

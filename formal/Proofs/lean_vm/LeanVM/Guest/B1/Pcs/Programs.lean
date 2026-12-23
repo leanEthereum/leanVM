@@ -69,7 +69,7 @@ def levelStep (logN index : ℕ) (level : Level) (next : Whir.Level) (s : WhirSt
 
 /-- **The final level**, as a program from the state `s`: `whirLevelsOpen` at one level. -/
 def finalStep (logN laneFolds index : ℕ) (level : Level) (s : WhirState) :
-    VerifierProgram OpenEnd :=
+    VerifierProgram WhirEnd :=
   whirLevelsOpen logN laneFolds index [level] s
 
 /-- **The levels are a `levelStep`, then the levels after it.** -/
@@ -136,23 +136,23 @@ structure OpenRun (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) (xs :
     (os : List (List LeanPcs.Opening)) : Prop where
   h16 : 16 ≤ n
   h32 : n ≤ 32
-  runs : ∃ (epsilon : E) (opened : OpenEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
+  runs : ∃ (epsilon : E) (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
     RunsWith (whirOpen (levelsOf n) n claim.value commitment.oodValue)
-        ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩ xs os
-        (openRoots ⟨n, 1⟩ commitment (levelAt n 0)) (epsilon, opened) s' roots' ∧
+        ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ xs os
+        (openRoots n commitment (levelAt n 0)) (epsilon, opened) s' roots' ∧
       opened.Accepts (batchedWeight claim.point.toList
-        (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) epsilon)
+        (oodPointWith (M := Id) keccakF1600 n commitment.root) epsilon)
   agrees : ∀ phase ∈ os, LeanPcs.PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase
 
 /-- **The verifier of version `1` accepts the proof written from a run of a whole opening**, on the
 claim's bytes. -/
 theorem OpenRun.verify {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {xs : List E}
     {os : List (List LeanPcs.Opening)} (h : OpenRun n commitment claim xs os) :
-    LeanPcs.verify (claimBytes ⟨n, 1⟩ commitment claim) (proofOfRead n commitment.root xs os) =
+    LeanPcs.verify (claimBytes commitment claim) (proofOfRead n commitment.root xs os) =
       true := by
   obtain ⟨epsilon, opened, s', roots', hrun, hacc⟩ := h.runs
   obtain ⟨sp', -, hr⟩ :=
-      hrun ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, [], none⟩
+      hrun ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, [], none⟩
     ⟨rfl, rfl, rfl⟩ [] []
   rw [List.append_nil, List.append_nil] at hr
   exact verify_proofOfRead h.h16 h.h32 hr hacc h.agrees

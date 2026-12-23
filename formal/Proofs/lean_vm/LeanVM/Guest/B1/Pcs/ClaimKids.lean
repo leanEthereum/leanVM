@@ -74,7 +74,7 @@ def ClaimLoop1Placed : Prop :=
     cellsBytes [c0, c1, c2, rend] = oodInput n root ++ List.replicate 11 0 →
     (c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0) →
     (sqE, expTabAllWords) ∈ Lin → (elE + 1, xs) ∈ Lin → (pointE, xs) ∈ Lin →
-    (oodpE, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ root) ∈ Lin →
+    (oodpE, oodPointWith (M := Id) keccakF1600 n root) ∈ Lin →
     PlacedAt fn_idx% pcs_claim_loop1 Lin
       [gen ^ 0, gen ^ n, ptr pointE, ptr elE, ptr oodpE, ptr sqE * gen ^ winTabAt, c0, c1, c2,
         rend] (Returns []) (.loop fn_idx% pcs_claim_loop1 0 n) []

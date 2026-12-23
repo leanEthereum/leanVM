@@ -61,7 +61,7 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
     (hcells : ReadsAt rd (msg * gen ^ 2) (claimCells n commitment claim))
     (hel : ReadsAt rd el ((claimElements commitment claim).take (2 * (n / 2 + 1))))
     (hcar : ReadsAt rd carry (claimCarries n commitment claim)) {s0 s1 s2 k0 k1 k2 : E}
-    (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2]) :
+    (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2]) :
     ClaimLoads rd n tabs out el msg carry r0 r1 r2 r3 r4 commitment.oodValue claim.value k0 k1 k2
       s0 s1 s2 := by
   have hlt := rootNats_lt commitment.root
@@ -72,8 +72,8 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
   have h3 : r3 < 2 ^ 64 := hlt r3 (by simp)
   have h4 : r4 < 2 ^ 64 := hlt r4 (by simp)
   have hxs := length_claimElements commitment claim
-  have hmean := meaningClaimHashes_words (claimBytes ⟨n, 1⟩ commitment claim)
-  have htops : ∀ c ∈ claimHashWords (claimBytes ⟨n, 1⟩ commitment claim), c.limb 2 = 0 := by
+  have hmean := meaningClaimHashes_words (claimBytes commitment claim)
+  have htops : ∀ c ∈ claimHashWords (claimBytes commitment claim), c.limb 2 = 0 := by
     intro c hc
     simp only [claimHashWords, List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Digest.limb2_cellN _ _ _

@@ -184,7 +184,7 @@ theorem wordBytes_eq_digits (w : UInt64) : wordBytes w = (digits8 w.toNat).map U
 /-- **A claim's bytes are its digits**: those of its root's words and of its elements, the
 out-of-domain value, the point and the value. -/
 theorem claimBytes_eq_digits (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) :
-    claimBytes ⟨n, 1⟩ commitment claim =
+    claimBytes commitment claim =
       (claimDigits n (commitment.root.toList.map UInt64.toNat)
         (commitment.oodValue :: (claim.point.toList ++ [claim.value]))).map UInt8.ofNat := by
   rw [claimBytes_eq, claimDigits]

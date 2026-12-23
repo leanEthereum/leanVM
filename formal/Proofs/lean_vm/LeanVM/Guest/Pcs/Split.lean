@@ -14,15 +14,13 @@ public import Spec.Schemes.LeanPcsVerifier
 # `LeanPcs.verifyWhir`, split at its terminal
 
 The sibling of `LeanVM.Guest.B1.Whir.Split` for leanPCS's levels, whose fold rounds grind
-(`foldRounds`) and whose program returns the fold challenges.
+(`foldRounds`). The opening leaves for its terminal what the stock one does (`WhirEnd`).
 
-* `OpenEnd`: what the opening leaves for its terminal, the stock `WhirEnd` and the fold
-  challenges;
 * `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final `require`,
   returning what the terminal reads (the final level's query checks stay); `whirOpen` also returns
   the batching challenge `ε`;
 * `whirLevels_split`, **`verifyWhir_split`**: `verifyWhir` is `whirOpen`, then the terminal's check
-  `WhirEnd.Accepts` at the weight `eq(point, ·) + ε eq(oodPoint, ·)`, then the fold challenges.
+  `WhirEnd.Accepts` at the weight `eq(point, ·) + ε eq(oodPoint, ·)`.
 -/
 
 namespace LeanPcs
@@ -32,15 +30,9 @@ open LeanVM.Guest.B1.Whir (WhirEnd foldl_add_shift prog_bind_congr)
 
 @[expose] public section
 
-/-- What leanPCS's opening leaves for its terminal: what the stock terminal reads, and every fold
-round's challenge, those of level `0` first. -/
-structure OpenEnd extends WhirEnd where
-  /-- Every fold round's challenge, those of level `0` first. -/
-  alphas : List E
-
-/-- `whirLevels` without its final `require`: it returns what the terminal reads and the fold
-challenges. The final level's query checks stay. -/
-def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState → VerifierProgram OpenEnd
+/-- `whirLevels` without its final `require`: it returns what the terminal reads. The final level's
+query checks stay. -/
+def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState → VerifierProgram WhirEnd
   | _, [], _ => VerifierProgram.fail
   | index, ⟨level, foldGrindingBits⟩ :: rest, s => do
     let (alphas, claim) ← foldRounds foldGrindingBits level.fold s.claim
@@ -62,7 +54,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
       let inner := s.glued.foldl
         (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart)) 0
       return { point := point.drop laneFolds ++ point.take laneFolds, inner := inner,
-               residual := multilinearEval folded tail, target := claim, alphas := s.alphas }
+               residual := multilinearEval folded tail, target := claim }
     | ⟨next, _⟩ :: _ => do
       VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
@@ -79,7 +71,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
 
 /-- `verifyWhir` up to its terminal: the batching challenge `ε`, and what the levels leave. -/
 def whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) :
-    VerifierProgram (E × OpenEnd) := do
+    VerifierProgram (E × WhirEnd) := do
   let epsilon ← VerifierProgram.sampleChallenge
   let opened ← whirLevelsOpen n ((levels.head?.map (·.whir.fold)).getD 0) 0 levels
     ⟨value + epsilon * oodValue, [], []⟩
@@ -94,7 +86,7 @@ theorem whirLevels_split (logN laneFolds : ℕ) (eb : List E → E) :
     ∀ (index : ℕ) (levels : List Level) (s : WhirState),
       whirLevels logN laneFolds eb index levels s =
         (whirLevelsOpen logN laneFolds index levels s).bind fun opened ↦
-          (VerifierProgram.require (opened.Accepts eb)).bind fun _ ↦ .ret opened.alphas
+          VerifierProgram.require (opened.Accepts eb)
   | _, [], _ => rfl
   | index, [⟨level, bits⟩], s => by
     rw [whirLevels, whirLevelsOpen]
@@ -108,13 +100,12 @@ theorem whirLevels_split (logN laneFolds : ℕ) (eb : List E → E) :
     simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc,
       whirLevels_split logN laneFolds eb (index + 1) (⟨next, nextBits⟩ :: rest)]
 
-/-- **`verifyWhir` is `whirOpen`, then the terminal's check, then the fold challenges.** -/
+/-- **`verifyWhir` is `whirOpen`, then the terminal's check.** -/
 theorem verifyWhir_split (levels : List Level) (n : ℕ) (point : List E) (value : E)
     (oodPoint : List E) (oodValue : E) :
     verifyWhir levels n point value oodPoint oodValue =
       (whirOpen levels n value oodValue).bind fun r ↦
-        (VerifierProgram.require (r.2.Accepts (batchedWeight point oodPoint r.1))).bind fun _ ↦
-          .ret r.2.alphas := by
+        VerifierProgram.require (r.2.Accepts (batchedWeight point oodPoint r.1)) := by
   simp only [verifyWhir, whirOpen, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind, whirLevels_split]
   rfl

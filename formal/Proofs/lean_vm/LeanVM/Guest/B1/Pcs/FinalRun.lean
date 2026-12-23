@@ -17,7 +17,7 @@ import Mathlib.Tactic.Ring
 # The final level's run
 
 * `finalStep_eq`: the final level is its fold rounds, then the stock final level's rest
-  (`Whir.levelLast`), and the fold challenges kept beside what it returns.
+  (`Whir.levelLast`).
 * `levelLast_runs`: the stock rest runs in leanPCS's tree: the final polynomial `fold` read, the
   query nonce read and its grind passing, the positions sampled from its challenge, one phase of
   openings the tree's check accepts at the positions, each row's fold the polynomial's novel
@@ -48,14 +48,12 @@ theorem runsW_require {c : Prop} [Decidable c] (hc : c) (P : Sponge → Prop)
 
 /-! ## The final level, split -/
 
-/-- **The final level is its fold rounds, then the stock final level's rest**, with the fold
-challenges beside what the rest returns. -/
+/-- **The final level is its fold rounds, then the stock final level's rest.** -/
 theorem finalStep_eq (logN laneFolds index : ℕ) (level : Level) (s : WhirState) :
     finalStep logN laneFolds index level s =
       (foldRounds level.foldGrindingBits level.whir.fold s.claim).bind fun r ↦
-        (levelLast logN laneFolds index level.whir
-          { s with claim := r.2, alphas := s.alphas ++ r.1 } r.1).bind fun e ↦
-          .ret { toWhirEnd := e, alphas := s.alphas ++ r.1 } := by
+        levelLast logN laneFolds index level.whir
+          { s with claim := r.2, alphas := s.alphas ++ r.1 } r.1 := by
   obtain ⟨lv, bits⟩ := level
   rw [finalStep, whirLevelsOpen]
   simp only [levelLast, specLanes, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
@@ -163,8 +161,7 @@ theorem finalStep_runs (logN laneFolds index : ℕ) (level : Level) (ws : WhirSt
           (ws.alphas ++ as ++ tail).take laneFolds,
         inner := gluedWeight ws.glued (ws.alphas ++ as ++ tail),
         residual := multilinearEval fold tail,
-        target := claimF + (ws.claim - claim) * as.prod * tail.prod,
-        alphas := ws.alphas ++ as }
+        target := claimF + (ws.claim - claim) * as.prod * tail.prod }
       ⟨S2, []⟩ R := by
   subst hmu
   have hf := foldRounds_runsTo (foldRun_claim hfold ws.claim) R
@@ -177,16 +174,8 @@ theorem finalStep_runs (logN laneFolds index : ℕ) (level : Level) (ws : WhirSt
   have hl := levelLast_runs logN laneFolds index level.whir
     { ws with claim := claim1 + (ws.claim - claim) * as.prod, alphas := ws.alphas ++ as } as
     ⟨S1, []⟩ R hi fold hfl nn hP hQ hok qs hqs F3 hF3 phase hlen hopen hreq hcl hclose'
-  have hr := runsW_ret
-    ({ point := (ws.alphas ++ as ++ tail).drop laneFolds ++
-          (ws.alphas ++ as ++ tail).take laneFolds,
-        inner := gluedWeight ws.glued (ws.alphas ++ as ++ tail),
-        residual := multilinearEval fold tail,
-        target := claimF + (ws.claim - claim) * as.prod * tail.prod,
-        alphas := ws.alphas ++ as } : OpenEnd) (⟨S2, []⟩ : Fs).Carries R
   rw [finalStep_eq]
-  exact RunsW.toWith (RunsW.of_eq (RunsW.bind hf.toW (RunsW.bind hl.toW hr)) (by simp) (by simp)
-    rfl rfl rfl)
+  exact RunsW.toWith (RunsW.of_eq (RunsW.bind hf.toW hl.toW) (by simp) (by simp) rfl rfl rfl)
 
 end LeanVM.Guest.B1.Pcs
 

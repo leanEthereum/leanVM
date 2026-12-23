@@ -360,7 +360,7 @@ theorem openDat_rec {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {H0
         digestLanes (claimRecOf n commitment claim).hash) 0 0 0 0 0 0
   have hS1 : I0.S1 = (openSeedFs n commitment claim).state :=
     (OpenIn.S1_seed I0 (seed := (claimRecOf n commitment claim).seed) rfl).trans
-      (claimSeedWith_keccakF1600 ⟨n, 1⟩ commitment claim).symm
+      (claimSeedWith_keccakF1600 commitment claim).symm
   have hsq : (openSeedFs n commitment claim).squeeze = (I0.eps, ⟨I0.S2, []⟩) := by
     have h := OpenIn.squeeze I0
     rw [hS1] at h
@@ -404,13 +404,13 @@ theorem pcs_open_placed
   obtain ⟨hS, hcl, hroot⟩ := hc.first (Nat.zero_lt_succ _)
   obtain ⟨-, -, hx1, -, hrest⟩ := hc.at_level 0 (Nat.zero_lt_succ _)
   have hpl : claim.point.toList.length = n := by simp
-  have hol : (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root).length = n := by
+  have hol : (oodPointWith (M := Id) keccakF1600 n commitment.root).length = n := by
     rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
   have hF := openDat_facts h16 h32 hc hpl hol (fun k hk ↦ hag _ (by
     rw [hop]
     exact List.mem_append_left _ (List.mem_map_of_mem (List.getElem_mem hk)))) heq
   have hR := openDat_rec (Hs := Hs) (F := F) (point := claim.point.toList)
-    (oodp := oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) hS hcl hroot
+    (oodp := oodPointWith (M := Id) keccakF1600 n commitment.root) hS hcl hroot
   have h := OpenDat.placed h16 h32 hF (fun H k hk hok ↦ hlev H n k h16 h32 hk hok)
     (hfin F n h16 h32 hc.finalOk) hrest hx1 hR hsq hcrec hpoint hoodp
   rw [pcsOpenHints, hsc, hop]

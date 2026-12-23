@@ -9,21 +9,15 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 # `lean-pcs-diff`: the statement's leanPCS verifier against the Rust's, compiled
 
 `lake exe lean-pcs-diff <dir>` reads the openings the Rust makes (`scripts/export-lean-pcs-rust.sh`,
-which documents the files) and checks, at the rate exponent 1:
+which documents the files) and checks, for `2^n` words at each `n` of `sizes.txt`, that the claim is
+of `n` variables, and that on every case of `cases.txt`, the Rust's opening and changes to its claim
+and to its proof, `LeanPcs.verify` gives the Rust's verdict. The changes are another version, a
+number of variables outside the sizes, a claim or a proof of another length, a byte that the
+verifier reads from neither end, a root whose sixth word is not zero, and one byte changed at
+positions spread over the scalars and over the whole proof.
 
-* **plain**, `2^n` words for each `n` of `sizes.txt`: the claim is of `n` variables, and on every
-  case of `cases.txt`, the Rust's opening and changes to its claim and to its proof, the verifier of
-  version 1 (`LeanPcs.verify`) gives the Rust's verdict. The changes are another version, a number
-  of variables outside the sizes, a claim or a proof of another length, a byte that the verifier
-  reads from neither end, a root whose sixth word is not zero, and one byte changed at positions
-  spread over the scalars and over the whole proof;
-* **zero-knowledge layout**, 2^16 data words in a table of 2^18: `Zk.table` of the data and the
-  masks the Rust drew is the table it committed (so `Zk.dataWord` is `zk::data_index`); `Zk.point`
-  is `zk::point`; `Zk.hides` is `zk::hides` on each point of `hides.txt`; and the verifier accepts
-  the Rust's claim and proof.
-
-Then the statement (`statementWith`) of two claims, the plain one of the first size then the
-zero-knowledge one, is the Rust's (`statement.bin`).
+Then the statement (`statementWith`) of the claims of the first two sizes, or of the only one, is
+the Rust's (`statement.bin`).
 
 The last line counts the cases and the verdicts that differ from the Rust's. The exit code is `0`
 when every check passes. Not a proof: evidence that the statement's verifier is the crate's.
@@ -34,25 +28,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 namespace LeanPcsDiff
 
 def readBytes (path : String) : IO (List UInt8) := do return (← IO.FS.readBinFile path).toList
-
-def readWords (path : String) : IO (Array K) := do
-  match wordsOfBytes (← IO.FS.readBinFile path) with
-  | some ws => pure ws
-  | none => throw (IO.userError s!"{path}: not whole words")
-
-def readElements (path : String) : IO (Array E) := do
-  match scalarsOfBytes (← IO.FS.readBinFile path) with
-  | some xs => pure xs
-  | none => throw (IO.userError s!"{path}: not whole elements")
-
-/-- The vector of an array of the right size. -/
-def vectorOf {α : Type} (n : Nat) (xs : Array α) (what : String) : IO (Vector α n) :=
-  if h : xs.size = n then pure ⟨xs, h⟩
-  else throw (IO.userError s!"{what}: {xs.size} entries, expected {n}")
-
-/-- The verifier's verdict of the bytes, at rate 1/2. -/
-def accepts (claim proof : List UInt8) : Bool :=
-  Id.run (verifyBytesWith (M := Id) keccakF1600 1 claim proof)
 
 /-- Report a check; `ok` is its verdict. -/
 def report (failures : IO.Ref Nat) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
@@ -81,7 +56,7 @@ def edit (bytes : List UInt8) : List String → Option (List UInt8)
   | _ => none
 
 /-- A case, a line of `cases.txt`: the Rust's verdict, the case's name and its edits, each of the
-claim or of the proof, separated by tabs. It gives the name, and whether the verifier of version 1
+claim or of the proof, separated by tabs. It gives the name, and whether `LeanPcs.verify`
 has the Rust's verdict on the edited bytes; `none` for a line that is no case. -/
 def runCase (claim proof : List UInt8) (line : String) : Option (String × Bool) :=
   match line.splitOn "\t" with
@@ -98,11 +73,11 @@ def runCase (claim proof : List UInt8) (line : String) : Option (String × Bool)
 /-- The cases the verifier runs on at once, each on a thread of its own. -/
 def jobs : Nat := 8
 
-/-- Plain mode at `2^n` words: its cases, and how many have another verdict than the Rust's. -/
-def plain (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) := do
+/-- The openings of `2^n` words: their cases, and how many have another verdict than the Rust's. -/
+def openings (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) := do
   let claim ← readBytes (dir ++ "/claim.bin")
   let proof ← readBytes (dir ++ "/proof.bin")
-  let name := s!"plain n = {n}:"
+  let name := s!"n = {n}:"
   report failures s!"{name} the claim is of n variables" (claim[1]? == some n.toUInt8)
   let lines := ((← IO.FS.readFile (dir ++ "/cases.txt")).splitOn "\n").filter (· != "")
   report failures s!"{name} cases.txt starts with the opening, accepted"
@@ -132,37 +107,12 @@ def plain (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) := 
           differ := differ + 1
   return (lines.length, differ)
 
-/-- The zero-knowledge layout. -/
-def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
-  let claim ← readBytes (dir ++ "/claim.bin")
-  let proof ← readBytes (dir ++ "/proof.bin")
-  let data ← vectorOf (2 ^ 16) (← readWords (dir ++ "/data.bin")) "data"
-  let p ← vectorOf 16 (← readElements (dir ++ "/point.bin")) "point"
-  let masks ← vectorOf (2 ^ (16 + 2)) (← readWords (dir ++ "/masks.bin")) "masks"
-  -- the table
-  let table ← readWords (dir ++ "/table.bin")
-  let leanTable := Zk.table data masks
-  report failures "zk: the table of the data and the masks is the Rust's" (leanTable.toArray == table)
-  -- the point
-  let tablePoint ← readElements (dir ++ "/table_point.bin")
-  report failures "zk: Zk.point is zk::point" ((Zk.point p).toArray == tablePoint)
-  -- hides
-  let mut hidesPoints := 0
-  for line in (← IO.FS.readFile (dir ++ "/hides.txt")).splitOn "\n" do
-    if let [name, verdict] := line.splitOn " " then
-      let q ← vectorOf 16 (← readElements (dir ++ "/" ++ name ++ ".bin")) name
-      report failures s!"zk: Zk.hides is zk::hides on {name} ({verdict})" (Zk.hides q == (verdict == "1"))
-      hidesPoints := hidesPoints + 1
-  report failures "zk: hides.txt holds the five points" (hidesPoints == 5) s!"{hidesPoints} points"
-  -- the opening
-  report failures "zk: the Rust's opening is accepted" (accepts claim proof)
-
-/-- The statement of the two claims, the plain one of size `n`, in Lean, against the Rust's. -/
-def statement (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO Unit := do
-  let claims ← [dir ++ s!"/plain/{n}/claim.bin", dir ++ "/zk/claim.bin"].mapM readBytes
+/-- The statement of the claims of the sizes `ns`, in Lean, against the Rust's. -/
+def statement (failures : IO.Ref Nat) (dir : String) (ns : List Nat) : IO Unit := do
+  let claims ← ns.mapM fun n ↦ readBytes (dir ++ s!"/{n}/claim.bin")
   let rust ← readBytes (dir ++ "/statement.bin")
   let lean := Id.run (statementWith (M := Id) keccakF1600 claims)
-  report failures "statement: the two claims' statement is the Rust's" (lean == some rust)
+  report failures "statement: the claims' statement is the Rust's" (lean == some rust)
   report failures "statement: so is it as its 40 bytes"
     ((LeanPcs.statement claims).map (·.toList) == some rust)
   report failures "statement: no claim has none" (Id.run (statementWith (M := Id) keccakF1600 [])).isNone
@@ -174,16 +124,17 @@ def main (args : List String) : IO UInt32 := do
   let failures ← IO.mkRef 0
   let lines := ((← IO.FS.readFile (dir ++ "/sizes.txt")).splitOn "\n").filter (· != "")
   let sizes := lines.filterMap String.toNat?
-  let first :: _ := sizes | do IO.eprintln "sizes.txt names no size"; return 1
+  if sizes.isEmpty then
+    IO.eprintln "sizes.txt names no size"
+    return 1
   report failures "sizes.txt holds sizes alone" (sizes.length == lines.length)
   let mut cases := 0
   let mut differ := 0
   for n in sizes do
-    let (count, different) ← withTime s!"plain n = {n}" (plain failures (dir ++ s!"/plain/{n}") n)
+    let (count, different) ← withTime s!"n = {n}" (openings failures (dir ++ s!"/{n}") n)
     cases := cases + count
     differ := differ + different
-  withTime "zero-knowledge" (zeroKnowledge failures (dir ++ "/zk"))
-  withTime "statement" (statement failures dir first)
+  withTime "statement" (statement failures dir (sizes.take 2))
   IO.println s!"{cases} cases against the Rust's verdicts, {differ} differ"
   return if (← failures.get) = 0 then 0 else 1
 

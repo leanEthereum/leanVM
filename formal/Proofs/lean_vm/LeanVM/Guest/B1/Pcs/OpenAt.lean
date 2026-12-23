@@ -56,11 +56,11 @@ noncomputable def pcsOpenArgs (n crecE pointE oodpE sqE : ℕ) : List E :=
 /-- **`pcs_open` is complete, placed, on every accepted opening.** -/
 def PcsOpenPlaced : Prop :=
   ∀ (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) (read : LeanPcs.Read),
-    LeanVM.Guest.Prover.pcsRead (claimBytes ⟨n, 1⟩ commitment claim) proof = some (n, read) →
+    LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof = some (n, read) →
     ∀ (sqE crecE pointE oodpE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
       (crecE, (claimRecOf n commitment claim).cells) ∈ Lin →
       (pointE, claim.point.toList) ∈ Lin →
-      (oodpE, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) ∈ Lin →
+      (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin →
       PlacedAt fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
         (openShp n) (pcsOpenHints read)
 

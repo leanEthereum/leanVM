@@ -92,7 +92,7 @@ theorem claim_elem_at (v nb : UInt8) (root : Digest320) (xs : List E) {k : ℕ}
 
 /-- **A claim's hints**: its root's five lanes, an entry, then its elements, an entry each. -/
 theorem claimHints_eq (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) :
-    LeanVM.Guest.Prover.pcsClaimHints n (claimBytes ⟨n, 1⟩ commitment claim) =
+    LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim) =
       ("pcs_root", (rootNats commitment.root).map (word · 0)) ::
         (claimElements commitment claim).map fun x ↦ ("pcs_elem", [x]) := by
   rw [LeanVM.Guest.Prover.pcsClaimHints, claimBytes_eq]
@@ -145,16 +145,16 @@ theorem length_claimCarries {n : ℕ} (commitment : Commitment) (claim : PcsClai
 the claim's an entry of the caller's words. -/
 theorem claim_keccak_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment)
     (claim : PcsClaim n) {s0 s1 s2 k0 k1 k2 : E}
-    (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2])
+    (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2])
     (msgE : ℕ) (L : Layout) (hmsg : (msgE, claimTagCells ++ claimCells n commitment claim) ∈ L) :
     PlacedAt fn_idx% «pcs_keccak» L
       [ptr msgE, rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7, rowAt (n - 16) 8]
       (Returns [k0, k1, k2]) (.leaf fn_idx% «pcs_keccak» [(1, (122 + 24 * n) / 136 / 2)]) [] := by
-  have hb : (claimBytes ⟨n, 1⟩ commitment claim).length = 90 + 24 * n :=
-    claimBytes_length ⟨n, 1⟩ commitment claim
+  have hb : (claimBytes commitment claim).length = 90 + 24 * n :=
+    claimBytes_length commitment claim
   obtain ⟨e3, e4, -, -, e7, e8, -⟩ := rowAt_tail h16 h32 hb
   obtain ⟨hK, hKl, -⟩ := claimShape_ok h16 h32
-  have hD : (tag32 claimTag ++ claimBytes ⟨n, 1⟩ commitment claim).length = 122 + 24 * n := by
+  have hD : (tag32 claimTag ++ claimBytes commitment claim).length = 122 + 24 * n := by
     rw [List.length_append, tag32_len, hb]
     omega
   simp only [claimHashWords, List.cons.injEq, and_true] at hw
@@ -175,13 +175,13 @@ theorem claim_keccak_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitm
 entry of the caller's words. -/
 theorem claim_shake_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment)
     (claim : PcsClaim n) {s0 s1 s2 k0 k1 k2 : E}
-    (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2])
+    (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2])
     (cellsE : ℕ) (L : Layout) (hmsg : (cellsE, claimCells n commitment claim) ∈ L) :
     PlacedAt fn_idx% «pcs_shake» L
       [ptr cellsE, rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 9]
       (Returns [s0, s1, s2]) (.leaf fn_idx% «pcs_shake» [(1, (90 + 24 * n) / 136 / 2)]) [] := by
-  have hb : (claimBytes ⟨n, 1⟩ commitment claim).length = 90 + 24 * n :=
-    claimBytes_length ⟨n, 1⟩ commitment claim
+  have hb : (claimBytes commitment claim).length = 90 + 24 * n :=
+    claimBytes_length commitment claim
   obtain ⟨-, -, e5, e6, -, -, e9⟩ := rowAt_tail h16 h32 hb
   obtain ⟨-, -, hS, hSl, -⟩ := claimShape_ok h16 h32
   simp only [claimHashWords, List.cons.injEq, and_true] at hw

@@ -262,7 +262,7 @@ def pcsLevelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
   | 0, _ => []
   | m + 1, i => pcsLevelR T d L n ow tabs i :: pcsLevelsR T d L n ow tabs m (i + 1)
 
-/-- **A claim's bytes** (`LeanPcs.claimBytes` at the rate exponent `1`), its point a list. -/
+/-- **A claim's bytes** (`LeanPcs.claimBytes`), its point a list. -/
 def claimBytesL (n : ℕ) (root : Digest320) (ood : E) (point : List E) (value : E) : Bytes :=
   [version.toUInt8, n.toUInt8] ++ (digestBytes root ++ elementBytes ood) ++
     point.flatMap elementBytes ++ elementBytes value
@@ -1032,7 +1032,7 @@ theorem pcsLevelsR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {o
 theorem claimBytesL_eq (n : ℕ) (point crec : E) :
     claimBytesL n (digestAtLanesR d L crec) (wordR d L (crec.limb 0 * addressOfIndex 5))
         (wordsFromR d L (point.limb 0) n) (wordR d L (crec.limb 0 * addressOfIndex 6)) =
-      claimBytes ⟨n, 1⟩ (commitmentAt (rdR d L) crec) (claimAt (rdR d L) n point crec) := by
+      claimBytes (commitmentAt (rdR d L) crec) (claimAt (rdR d L) n point crec) := by
   have hp : (claimAt (rdR d L) n point crec).point.toList = wordsFromR d L (point.limb 0) n := by
     rw [wordsFromR_eq, ← wordsAt_eq_wordsFrom]
     refine List.ext_getElem (by simp [claimAt, VerifySub.wordsAt]) fun j h1 h2 ↦ ?_

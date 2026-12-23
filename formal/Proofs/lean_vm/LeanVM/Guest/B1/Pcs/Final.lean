@@ -368,7 +368,7 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
     have hr := finalStep_runs n (levelFold 0) i (levelAt n i) ws (rounds := rs)
       (by rw [hrsl]; exact hfold.symm) hrun roots hroots hmu m hfl nn hP1 hQ0 hgok qs rfl F3 rfl
       phase hphl hopens.openPhase hreq hcl hclose
-    refine ⟨_, _, hr, rfl, by rw [cp117, hret5], rfl, rfl, ?_⟩
+    refine ⟨_, _, hr, by rw [cp117, hret5], rfl, rfl, ?_⟩
     show claimF + (ws.claim - σ (.n 7)) * as.prod * ps.prod - σ (.n 116) = _
     rw [cp116, e112, e7, List.prod_append]
     ring

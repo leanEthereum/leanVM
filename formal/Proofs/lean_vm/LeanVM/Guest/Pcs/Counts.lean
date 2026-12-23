@@ -40,6 +40,7 @@ namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Guest.B1.Whir (WhirEnd)
 open LeanVM.Guest.B1 (LeafShaped)
 
 /-! ## The positions -/
@@ -281,7 +282,7 @@ openings, each a leaf of `levelWidth i` words and a path of `levelDepth n i` sib
 position below `2^(levelDepth n i)`. -/
 theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
     (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
-    {xs : List E} {os : List (List Opening)} {a : E × OpenEnd} {st' : TypedState}
+    {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
       ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
     xs.length = openScalars n + st'.stream.length ∧
@@ -337,7 +338,7 @@ theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQuer
 it takes. -/
 theorem whirOpen_queryCount (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
     (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
-    {xs : List E} {os : List (List Opening)} {a : E × OpenEnd} {st' : TypedState}
+    {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
       ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
     ∃ used : List (List Opening), os = used ++ st'.openings ∧
@@ -548,7 +549,7 @@ theorem openBytesBound_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openByte
 words returns, `proofOfRead` has at most `openBytesBound n` bytes. -/
 theorem length_proofOfRead_le (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
     (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
-    {xs : List E} {os : List (List Opening)} {a : E × OpenEnd} {st' : TypedState}
+    {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
       ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
     (proofOfRead n root xs os).length ≤ openBytesBound n := by

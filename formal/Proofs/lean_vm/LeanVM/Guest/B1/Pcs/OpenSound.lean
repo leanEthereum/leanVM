@@ -99,7 +99,7 @@ theorem OpenRun.length_xs {n : ℕ} {commitment : Commitment} {claim : PcsClaim 
     xs.length = openScalars n := by
   obtain ⟨epsilon, opened, s', roots', hrun, -⟩ := h.runs
   obtain ⟨sp', -, hr⟩ := hrun
-    ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, [], none⟩ ⟨rfl, rfl, rfl⟩ [] []
+    ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, [], none⟩ ⟨rfl, rfl, rfl⟩ [] []
   rw [List.append_nil, List.append_nil, openRoots_eq] at hr
   have := (whirOpen_reads (shake256_320With (M := Id) keccakF1600) keccakF1600 h.h16 h.h32 hr).1
   simpa using this
@@ -358,14 +358,14 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   -- the sponge and level `0`'s start
   have hrec : ClaimRecAt rd (σ (.n 1)) (claimRecOf n commitment claim) := e1 ▸ hco.record
   obtain ⟨heps, hptr, hb⟩ := openSeed_sound (hrec.parts.2.2.2.1) hb
-  have hseedEq : claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim =
+  have hseedEq : claimSeedWith (M := Id) keccakF1600 commitment claim =
       keccakF1600 (Compile.seedInput
         #v[(claimRecOf n commitment claim).seed[0], (claimRecOf n commitment claim).seed[1],
           (claimRecOf n commitment claim).seed[2], (claimRecOf n commitment claim).seed[3]]
         #v[(claimRecOf n commitment claim).seed[4], 0, 0, 0]) :=
-    claimSeedWith_keccakF1600 ⟨n, 1⟩ commitment claim
+    claimSeedWith_keccakF1600 commitment claim
   rw [← hseedEq] at heps hptr
-  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩ with hs0
+  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ with hs0
   obtain ⟨hstart, hb⟩ := openRecord_sound hrec heps hb
   -- the levels
   rw [openLevels, holdsList_append, holdsList_append] at hb
@@ -534,8 +534,8 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   have hmv : word (2 ^ (pcsMaxVars + 1)) 0 = gen ^ (pcsMaxVars + 1) := word_two_pow (by decide)
   have hpnt : ReadsAt rd (σ (.n 2)) claim.point.toList := e2 ▸ hco.point
   have hood : ReadsAt rd (σ (.n 3))
-      (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) := e3 ▸ hco.oodPoint
-  have hoodl : (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root).length = n := by
+      (oodPointWith (M := Id) keccakF1600 n commitment.root) := e3 ▸ hco.oodPoint
+  have hoodl : (oodPointWith (M := Id) keccakF1600 n commitment.root).length = n := by
     rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
   -- the claim's point
   rw [c118, m120, c119, hf0, h117, word_one] at heq0

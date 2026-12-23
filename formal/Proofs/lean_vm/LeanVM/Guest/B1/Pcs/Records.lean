@@ -182,13 +182,13 @@ def ClaimRecAt (rd : Reader) (p : E) (c : ClaimRec) : Prop := ReadsAt rd p c.cel
 /-- Where a claim record's hash starts: the five cells `pcs_claim_opening` copies out. -/
 def claimHashAt : ℕ := 10
 
-/-- **The record of the claim `claim` on `commitment`**, of `2^n` words at the rate exponent `1`. -/
+/-- **The record of the claim `claim` on `commitment`**, of `2^n` words. -/
 def claimRecOf (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : ClaimRec where
   root := commitment.root
   oodValue := commitment.oodValue
   value := claim.value
-  seed := shake256_320 (claimBytes ⟨n, 1⟩ commitment claim)
-  hash := digestOfBytes (h40 "leanPCS-claim".toUTF8.toList (claimBytes ⟨n, 1⟩ commitment claim))
+  seed := shake256_320 (claimBytes commitment claim)
+  hash := digestOfBytes (h40 "leanPCS-claim".toUTF8.toList (claimBytes commitment claim))
 
 /-! ## The shape record -/
 

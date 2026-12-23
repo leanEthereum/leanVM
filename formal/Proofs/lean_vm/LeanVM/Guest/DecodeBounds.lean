@@ -172,7 +172,7 @@ theorem length_encode_claimProof_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (commitment : LeanPcs.Commitment) (claim : LeanPcs.PcsClaim n) (root : LeanPcs.Digest320)
     (xs : List E) (os : List (List LeanPcs.Opening))
     (hos : (os.map List.length).sum = LeanPcs.openQueryCount n) :
-    (encode (LeanPcs.claimBytes ⟨n, 1⟩ commitment claim,
+    (encode (LeanPcs.claimBytes commitment claim,
       LeanPcs.proofOfRead n root xs os)).length ≤ 913364 := by
   have hp := LeanPcs.length_proofOfRead_count_le h16 h32 root xs os
   have hs := LeanPcs.openScalars_le h16 h32

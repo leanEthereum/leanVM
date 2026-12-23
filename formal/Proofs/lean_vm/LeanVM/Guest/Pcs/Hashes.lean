@@ -136,8 +136,8 @@ theorem h40_words (tag x : Bytes) (htag : tag.length ≤ 32) (hx : (33 + x.lengt
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
 
 /-- The counter byte after a claim's bytes is not the last of a block. -/
-theorem counter_ne_claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    (33 + (claimBytes shape commitment claim).length) % rate ≠ 0 := by
+theorem counter_ne_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
+    (33 + (claimBytes commitment claim).length) % rate ≠ 0 := by
   rw [claimBytes_length]
   simp only [rate]
   omega
@@ -221,50 +221,49 @@ theorem statementWith_keccakF1600 (claims : List Bytes) (h1 : 1 ≤ claims.lengt
 
 /-- The out-of-domain point of a root over a permutation in `Id`: a coordinate the element of the
 last `24` bytes of one Keccak-256 hash. -/
-theorem oodPointWith_id (F : KeccakState → Id KeccakState) (shape : Shape) (root : Digest320) :
-    oodPointWith (M := Id) F shape root =
-      (List.range shape.n).map fun b ↦
+theorem oodPointWith_id (F : KeccakState → Id KeccakState) (n : ℕ) (root : Digest320) :
+    oodPointWith (M := Id) F n root =
+      (List.range n).map fun b ↦
         elementOfBytes ((KeccakHash.digestBytes (keccak256With (m := Id) F
-          ("leanPCS-ood".toUTF8.toList ++ [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++
+          ("leanPCS-ood".toUTF8.toList ++ [version.toUInt8, n.toUInt8] ++ digestBytes root ++
             [b.toUInt8]))).drop (32 - 24)) := by
   rw [oodPointWith, mapM_id]
   rfl
 
 /-- **The out-of-domain point of a root over Keccak-f[1600]**: coordinate `b` the element of the
 last `24` bytes of one Keccak-256 hash. -/
-theorem oodPointWith_keccakF1600 (shape : Shape) (root : Digest320) :
-    oodPointWith (M := Id) keccakF1600 shape root =
-      (List.range shape.n).map fun b ↦
+theorem oodPointWith_keccakF1600 (n : ℕ) (root : Digest320) :
+    oodPointWith (M := Id) keccakF1600 n root =
+      (List.range n).map fun b ↦
         elementOfBytes ((KeccakHash.digestBytes (keccak256 ("leanPCS-ood".toUTF8.toList ++
-          [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [b.toUInt8]))).drop
+          [version.toUInt8, n.toUInt8] ++ digestBytes root ++ [b.toUInt8]))).drop
             (32 - 24)) := by
   rw [oodPointWith_id, keccak256With_keccakF1600]
 
 /-- The seed of an opening over a permutation in `Id`: the permutation of the stock seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/
-theorem claimSeedWith_id (F : KeccakState → Id KeccakState) (shape : Shape)
-    (commitment : Commitment) (claim : PcsClaim shape.n) :
-    claimSeedWith (M := Id) F shape commitment claim =
+theorem claimSeedWith_id (F : KeccakState → Id KeccakState) {n : ℕ}
+    (commitment : Commitment) (claim : PcsClaim n) :
+    claimSeedWith (M := Id) F commitment claim =
       F (Compile.seedInput
-        #v[(Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[0],
-          (Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[1],
-          (Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[2],
-          (Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[3]]
-        #v[(Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[4],
+        #v[(Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[0],
+          (Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[1],
+          (Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[2],
+          (Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[3]]
+        #v[(Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[4],
             0, 0, 0]) := rfl
 
 /-- **The seed of an opening over Keccak-f[1600]**: the permutation of the stock seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/
-theorem claimSeedWith_keccakF1600 (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) :
-    claimSeedWith (M := Id) keccakF1600 shape commitment claim =
+theorem claimSeedWith_keccakF1600 {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
+    claimSeedWith (M := Id) keccakF1600 commitment claim =
       keccakF1600 (Compile.seedInput
-        #v[(shake256_320 (claimBytes shape commitment claim))[0],
-          (shake256_320 (claimBytes shape commitment claim))[1],
-          (shake256_320 (claimBytes shape commitment claim))[2],
-          (shake256_320 (claimBytes shape commitment claim))[3]]
-        #v[(shake256_320 (claimBytes shape commitment claim))[4], 0, 0, 0]) :=
-  claimSeedWith_id keccakF1600 shape commitment claim
+        #v[(shake256_320 (claimBytes commitment claim))[0],
+          (shake256_320 (claimBytes commitment claim))[1],
+          (shake256_320 (claimBytes commitment claim))[2],
+          (shake256_320 (claimBytes commitment claim))[3]]
+        #v[(shake256_320 (claimBytes commitment claim))[4], 0, 0, 0]) :=
+  claimSeedWith_id keccakF1600 commitment claim
 
 end LeanPcs
 

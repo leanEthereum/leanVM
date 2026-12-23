@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Pcs.LadderQueries
 
-  Every level of leanPCS's opening at the rate exponent `1` has at least `14` queries: one kernel
+  Every level of leanPCS's opening has at least `14` queries: one kernel
   check of the query table.
 -/
 

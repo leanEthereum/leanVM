@@ -347,7 +347,7 @@ noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : Byte
   let n := pcsMinVars + logGT nsel pcsNSizes
   let σo := V (fn_idx% «pcs_open»)
     [nsel, crec, point, σc (.n (val% «pcs_claim_opening» "oodp")), tabs] []
-  (claimBytes ⟨n, 1⟩ (commitmentAt rd crec) (claimAt rd n point crec),
+  (claimBytes (commitmentAt rd crec) (claimAt rd n point crec),
     proofOfRead n (commitmentAt rd crec).root
       (readN rd (σo (.n (val% «pcs_open» "stream"))) (openScalars n))
       ((List.range (levelCount n)).map (pcsLevelOf rd V n σo tabs)))

@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Pcs.Ladder
 
-  The levels of a leanPCS opening at the rate exponent `1`, in closed form, for every size.
+  The levels of a leanPCS opening in closed form, for every size.
 -/
 
 module
@@ -10,9 +10,9 @@ public import Common.FieldLaws
 public import Spec.Schemes.LeanPcsVerifier
 
 /-!
-# leanPCS's levels at the rate exponent `1`
+# leanPCS's levels
 
-`LeanPcs.ladder n 1` is tabulated: its shape is computed (`ladderShape`) and its query counts and
+`LeanPcs.ladder n` is tabulated: its shape is computed (`ladderShape`) and its query counts and
 fold grinds read from tables. For `16 ≤ n ≤ 32` it is `levelsOf n` (**`ladder_eq`**, one kernel
 check of the seventeen sizes): `levelCount n = (n - 2) / 5` levels, level `i` folding `levelFold i`
 variables (`6` then `5`) at the rate exponent `levelRate i` (`1`, then `4 i - 1`), with
@@ -42,31 +42,31 @@ def levelCount (n : ℕ) : ℕ := (n - 2) / 5
 /-- The variables level `i` folds: the lanes at level `0`, then `subsequentFold`. -/
 def levelFold (i : ℕ) : ℕ := if i = 0 then Whir.initialFold else subsequentFold
 
-/-- The rate exponent of level `i` at the rate exponent `1`. -/
+/-- The rate exponent of level `i`: `logInvRate` at level `0`. -/
 def levelRate (i : ℕ) : ℕ := if i = 0 then 1 else 4 * i - 1
 
 /-- The queries of level `i`, the table's entry. -/
 def levelQueries (n i : ℕ) : ℕ :=
-  ((queryTable.getD 0 []).getD (n - minVariables) []).getD i 0
+  (queryTable.getD (n - minVariables) []).getD i 0
 
 /-- The bits of the fold grind of level `i`, the table's entry. -/
 def levelFoldGrind (n i : ℕ) : ℕ :=
-  ((foldGrindingTable.getD 0 []).getD (n - minVariables) []).getD i 0
+  (foldGrindingTable.getD (n - minVariables) []).getD i 0
 
 /-- Level `i` of `2^n` words. -/
 def levelAt (n i : ℕ) : Level :=
   ⟨⟨levelFold i, levelRate i, levelQueries n i⟩, levelFoldGrind n i⟩
 
-/-- The levels of `2^n` words at the rate exponent `1`, in closed form. -/
+/-- The levels of `2^n` words, in closed form. -/
 def levelsOf (n : ℕ) : List Level := (List.range (levelCount n)).map (levelAt n)
 
-/-- Whether `ladder n 1` is `levelsOf n`. -/
-def ladderCheck (n : ℕ) : Bool := decide (ladder n 1 = some (levelsOf n))
+/-- Whether `ladder n` is `levelsOf n`. -/
+def ladderCheck (n : ℕ) : Bool := decide (ladder n = some (levelsOf n))
 
 theorem ladderCheck_all : (List.range' 16 17).all ladderCheck = true := by decide +kernel
 
-/-- **The levels of `2^n` words at the rate exponent `1` are `levelsOf n`**, for `16 ≤ n ≤ 32`. -/
-theorem ladder_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : ladder n 1 = some (levelsOf n) :=
+/-- **The levels of `2^n` words are `levelsOf n`**, for `16 ≤ n ≤ 32`. -/
+theorem ladder_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : ladder n = some (levelsOf n) :=
   of_decide_eq_true
     (List.all_eq_true.mp ladderCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
 

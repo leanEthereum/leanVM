@@ -66,7 +66,7 @@ def oodCoordinate (n : ℕ) (root : Digest320) (b : ℕ) : E :=
 
 /-- **`oodCoordinate` is the Spec's**: coordinate `b < n` of the out-of-domain point of `root`. -/
 theorem oodPoint_getElem? {n b : ℕ} (hb : b < n) (root : Digest320) :
-    (Id.run (LeanPcs.oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ root))[b]? =
+    (Id.run (LeanPcs.oodPointWith (M := Id) keccakF1600 n root))[b]? =
       some (oodCoordinate n root b) := by
   rw [LeanPcs.oodPointWith_keccakF1600]
   show ((List.range n).map _)[b]? = _

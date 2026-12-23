@@ -63,12 +63,12 @@ def PcsClaimPlaced : Prop :=
   ∀ (n : ℕ), 16 ≤ n → n ≤ 32 → ∀ (commitment : Commitment) (claim : PcsClaim n)
     (sqE pointE oodpE outE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
     (pointE, claim.point.toList) ∈ Lin →
-    (oodpE, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) ∈ Lin →
+    (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin →
     (outE, (claimRecOf n commitment claim).cells) ∈ Lin →
     PlacedAt fn_idx% «pcs_claim» Lin
       [gen ^ (n - pcsMinVars), ptr sqE * gen ^ winTabAt, ptr pointE, ptr oodpE, ptr outE]
       (Returns []) (claimShp n)
-      (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes ⟨n, 1⟩ commitment claim))
+      (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim))
 
 /-! ## Placed nodes -/
 
@@ -203,12 +203,12 @@ noncomputable abbrev openingKids (n sqE b : ℕ) (Lk : Layout) : List Kid :=
 and the claim's record. -/
 noncomputable abbrev claimOwn {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
     List (List E) :=
-  [claim.point.toList, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root,
+  [claim.point.toList, oodPointWith (M := Id) keccakF1600 n commitment.root,
     (claimRecOf n commitment claim).cells]
 
 /-- The out-of-domain point of a commitment to `2^n` words has `n` coordinates. -/
 theorem length_oodPoint (n : ℕ) (root : Digest320) :
-    List.length (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ root) = n := by
+    List.length (oodPointWith (M := Id) keccakF1600 n root) = n := by
   rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
 
 theorem length_digestLanes (d : Digest320) : (digestLanes d).length = 5 := by
@@ -239,13 +239,13 @@ lanes of the claim's hash, by a tree of the shape `openingShp n`, exact at every
 shape's words, which pops one claim's hints (`Prover.pcsOpeningHints`). -/
 theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced) {n : ℕ}
     (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) (read : LeanPcs.Read)
-    (hread : LeanVM.Guest.Prover.pcsRead (claimBytes ⟨n, 1⟩ commitment claim) proof =
+    (hread : LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof =
       some (n, read))
     (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, digestLanes (claimRecOf n commitment claim).hash) ∈ Lin) :
     PlacedAt fn_idx% «pcs_claim_opening» Lin [ptr hlE, ptr sqE * gen ^ winTabAt] (Returns [])
       (openingShp n)
-      (LeanVM.Guest.Prover.pcsOpeningHints (claimBytes ⟨n, 1⟩ commitment claim) proof) := by
+      (LeanVM.Guest.Prover.pcsOpeningHints (claimBytes commitment claim) proof) := by
   obtain ⟨-, -, -, -, h16, h32, -⟩ := LeanPcs.pcsRead_eq_some hread
   obtain ⟨fn, hf, hps, hb⟩ := claimOpening_body
   -- the shape's words: the frame, the three buffers and the two callees'
@@ -272,7 +272,7 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
   have hmp : ∀ B, (B, claim.point.toList) ∈
       bufL B [pcsMaxVars, pcsMaxVars, pcsClaimRec] (claimOwn commitment claim) :=
     fun B ↦ mem_bufL_head _ _ _ _ _
-  have hmo : ∀ B, (B + pcsMaxVars, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) ∈
+  have hmo : ∀ B, (B + pcsMaxVars, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈
       bufL B [pcsMaxVars, pcsMaxVars, pcsClaimRec] (claimOwn commitment claim) :=
     fun B ↦ mem_bufL_tail (mem_bufL_head _ _ _ _ _)
   have hmc : ∀ B, (B + pcsMaxVars + pcsMaxVars, (claimRecOf n commitment claim).cells) ∈
@@ -288,7 +288,7 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
         (claimOwn commitment claim) ++ Lin))
     (fun _ σ ↦ σ (.n 2) = gen ^ (n - pcsMinVars))
     (fun rd ↦ [PlacedT (claimShp n)
-        (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes ⟨n, 1⟩ commitment claim)) rd,
+        (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim)) rd,
       PlacedT (openShp n) (pcsOpenHints read) rd])
     [vc, vo] (vc + vo)
     (fun fp ↦ ⟨fun _ ↦ ?_, fun _ ↦ ?_, trivial⟩)
@@ -409,7 +409,7 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
 
 /-- A claim's bytes hold its number of variables. -/
 theorem claimSize_claimBytes {m : ℕ} (h32 : m ≤ 32) (commitment : Commitment)
-    (claim : PcsClaim m) : claimSize (claimBytes ⟨m, 1⟩ commitment claim) = m := by
+    (claim : PcsClaim m) : claimSize (claimBytes commitment claim) = m := by
   rw [claimSize, LeanPcs.claimBytes_eq]
   have hm : m.toUInt8.toNat = m := by
     rw [Nat.toUInt8, UInt8.toNat_ofNat']

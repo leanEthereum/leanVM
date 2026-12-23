@@ -14,9 +14,9 @@ import Mathlib.Tactic.Ring
 /-!
 # A leanPCS claim and its bytes
 
-`decodeClaim` reads a shape, a commitment and a claim off bytes and keeps them only if they encode
+`decodeClaim` reads a size, a commitment and a claim off bytes and keeps them only if they encode
 to those bytes (`claimBytes`). So what it returns encodes to its input (`decodeClaim_eq_some`), and
-the bytes of a valid shape's claim decode to it (`decodeClaim_claimBytes`): an element's `24`
+the bytes of a claim of a valid size decode to it (`decodeClaim_claimBytes`): an element's `24`
 big-endian bytes read back (`elementOfBytes_elementBytes`), at every position of the claim
 (`elementAt_flatMap`).
 
@@ -75,9 +75,9 @@ theorem elementAt_flatMap (xs : List E) (k : ℕ) (hk : k < xs.length) :
 
 /-- **A claim's bytes written out**: the version, `n`, the root's `40` bytes, then the bytes of the
 elements: the commitment's value, the point's coordinates and the claim's value. -/
-theorem claimBytes_eq (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    claimBytes shape commitment claim =
-      version.toUInt8 :: shape.n.toUInt8 :: (digestBytes commitment.root ++
+theorem claimBytes_eq {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
+    claimBytes commitment claim =
+      version.toUInt8 :: n.toUInt8 :: (digestBytes commitment.root ++
         (commitment.oodValue :: (claim.point.toList ++ [claim.value])).flatMap elementBytes) := by
   simp only [claimBytes, Commitment.bytes, List.flatMap_cons, List.flatMap_append,
     List.flatMap_nil, List.append_nil, List.cons_append, List.nil_append, List.append_assoc]
@@ -91,8 +91,8 @@ private theorem length_flatMap_elementBytes (xs : List E) :
     ring
 
 /-- A claim on `2^n` words has `90 + 24 n` bytes. -/
-theorem claimBytes_length (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
+theorem claimBytes_length {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
+    (claimBytes commitment claim).length = 90 + 24 * n := by
   rw [claimBytes_eq]
   simp only [List.length_cons, List.length_append, digestBytes_length, length_flatMap_elementBytes,
     Vector.length_toList, List.length_nil]
@@ -106,32 +106,29 @@ then element `n + 1`. -/
 def decodedClaim (n : ℕ) (rest : Bytes) : PcsClaim n :=
   ⟨Vector.ofFn fun j ↦ elementAt rest (j + 1), elementAt rest (n + 1)⟩
 
-/-- **`decodeClaim` past the header**: the root's `40` bytes, then the shape, the commitment and
-the claim read, kept if the shape is valid and they encode to the bytes. -/
-theorem decodeClaim_cons (logInvRate : ℕ) (v n : UInt8) (rest : Bytes) :
-    decodeClaim logInvRate (v :: n :: rest) =
+/-- **`decodeClaim` past the header**: the root's `40` bytes, then the size, the commitment and
+the claim read, kept if the size is valid and they encode to the bytes. -/
+theorem decodeClaim_cons (v n : UInt8) (rest : Bytes) :
+    decodeClaim (v :: n :: rest) =
       (takeBytes 40 rest).bind fun p ↦
-        if Shape.Valid ⟨n.toNat, logInvRate⟩ ∧
-            claimBytes ⟨n.toNat, logInvRate⟩ (decodedCommitment p.1 p.2)
-              (decodedClaim n.toNat p.2) = v :: n :: rest then
-          some ⟨⟨n.toNat, logInvRate⟩, decodedCommitment p.1 p.2, decodedClaim n.toNat p.2⟩
+        if ValidSize n.toNat ∧
+            claimBytes (decodedCommitment p.1 p.2) (decodedClaim n.toNat p.2) = v :: n :: rest then
+          some ⟨n.toNat, decodedCommitment p.1 p.2, decodedClaim n.toNat p.2⟩
         else none := by
   show ((takeBytes 40 rest).bind fun p ↦
-      Option.bind (guard (Shape.Valid ⟨n.toNat, logInvRate⟩ ∧
-        claimBytes ⟨n.toNat, logInvRate⟩ (decodedCommitment p.1 p.2)
-          (decodedClaim n.toNat p.2) = v :: n :: rest)) fun _ ↦
-        some (⟨⟨n.toNat, logInvRate⟩, decodedCommitment p.1 p.2, decodedClaim n.toNat p.2⟩ :
-          (shape : Shape) × Commitment × PcsClaim shape.n)) = _
+      Option.bind (guard (ValidSize n.toNat ∧
+        claimBytes (decodedCommitment p.1 p.2) (decodedClaim n.toNat p.2) = v :: n :: rest)) fun _ ↦
+        some (⟨n.toNat, decodedCommitment p.1 p.2, decodedClaim n.toNat p.2⟩ :
+          (n : ℕ) × Commitment × PcsClaim n)) = _
   rcases takeBytes 40 rest with _ | ⟨root, rest'⟩
   · rfl
   · simp only [Option.bind_some, guard]
     split <;> rfl
 
-/-- **What `decodeClaim` returns encodes to its input**, at a valid shape of the rate exponent. -/
-theorem decodeClaim_eq_some {logInvRate : ℕ} {bytes : Bytes} {shape : Shape}
-    {commitment : Commitment} {claim : PcsClaim shape.n}
-    (h : decodeClaim logInvRate bytes = some ⟨shape, commitment, claim⟩) :
-    shape.logInvRate = logInvRate ∧ shape.Valid ∧ claimBytes shape commitment claim = bytes := by
+/-- **What `decodeClaim` returns encodes to its input**, at a valid size. -/
+theorem decodeClaim_eq_some {bytes : Bytes} {n : ℕ} {commitment : Commitment} {claim : PcsClaim n}
+    (h : decodeClaim bytes = some ⟨n, commitment, claim⟩) :
+    ValidSize n ∧ claimBytes commitment claim = bytes := by
   rcases bytes with _ | ⟨v, _ | ⟨n, rest⟩⟩
   · simp [decodeClaim] at h
   · simp [decodeClaim] at h
@@ -142,17 +139,15 @@ theorem decodeClaim_eq_some {logInvRate : ℕ} {bytes : Bytes} {shape : Shape}
     · rw [ht, Option.bind_some] at h
       split_ifs at h with hc
       cases h
-      exact ⟨rfl, hc.1, hc.2⟩
+      exact hc
 
-/-- **The bytes of a claim at a valid shape decode to it.** -/
-theorem decodeClaim_claimBytes (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (hv : shape.Valid) :
-    decodeClaim shape.logInvRate (claimBytes shape commitment claim) =
-      some ⟨shape, commitment, claim⟩ := by
-  obtain ⟨n, logInvRate⟩ := shape
+/-- **The bytes of a claim of a valid size decode to it.** -/
+theorem decodeClaim_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n)
+    (hv : ValidSize n) :
+    decodeClaim (claimBytes commitment claim) = some ⟨n, commitment, claim⟩ := by
   obtain ⟨point, value⟩ := claim
   have hn : n.toUInt8.toNat = n := by
-    have h32 : n ≤ maxVariables := hv.2.1
+    have h32 : n ≤ maxVariables := hv.2
     simp only [Nat.toUInt8, UInt8.toNat_ofNat', maxVariables] at h32 ⊢
     omega
   have hlen : (commitment.oodValue :: (point.toList ++ [value])).length = n + 2 := by simp
@@ -182,34 +177,32 @@ section Verify
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **The verifier on a claim's bytes is the verifier on the claim**, at a valid shape. -/
-theorem verifyBytesWith_claimBytes (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (hv : shape.Valid) (proof : Bytes) :
-    verifyBytesWith π shape.logInvRate (claimBytes shape commitment claim) proof =
-      verifyWith π shape commitment claim proof := by
-  rw [verifyBytesWith, decodeClaim_claimBytes shape commitment claim hv]
+/-- **The verifier on a claim's bytes is the verifier on the claim**, at a valid size. -/
+theorem verifyBytesWith_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n)
+    (hv : ValidSize n) (proof : Bytes) :
+    verifyBytesWith π (claimBytes commitment claim) proof =
+      verifyWith π commitment claim proof := by
+  rw [verifyBytesWith, decodeClaim_claimBytes commitment claim hv]
 
 end Verify
 
-/-- **The verifier on bytes accepts exactly the bytes of a claim it accepts**, at a valid shape of
-the rate exponent. -/
-theorem verifyBytesWith_eq_true_iff (F : KeccakState → Id KeccakState) (logInvRate : ℕ)
-    (bytes proof : Bytes) :
-    verifyBytesWith (M := Id) F logInvRate bytes proof = true ↔
-      ∃ (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n),
-        shape.logInvRate = logInvRate ∧ shape.Valid ∧ claimBytes shape commitment claim = bytes ∧
-          verifyWith (M := Id) F shape commitment claim proof = true := by
+/-- **The verifier on bytes accepts exactly the bytes of a claim it accepts**, of a valid size. -/
+theorem verifyBytesWith_eq_true_iff (F : KeccakState → Id KeccakState) (bytes proof : Bytes) :
+    verifyBytesWith (M := Id) F bytes proof = true ↔
+      ∃ (n : ℕ) (commitment : Commitment) (claim : PcsClaim n),
+        ValidSize n ∧ claimBytes commitment claim = bytes ∧
+          verifyWith (M := Id) F commitment claim proof = true := by
   constructor
   · intro h
     rw [verifyBytesWith] at h
-    rcases hd : decodeClaim logInvRate bytes with _ | ⟨shape, commitment, claim⟩
+    rcases hd : decodeClaim bytes with _ | ⟨n, commitment, claim⟩
     · rw [hd] at h
       exact absurd h (by simp [pure])
     · rw [hd] at h
-      obtain ⟨h1, h2, h3⟩ := decodeClaim_eq_some hd
-      exact ⟨shape, commitment, claim, h1, h2, h3, h⟩
-  · rintro ⟨shape, commitment, claim, rfl, hv, rfl, h⟩
-    rw [verifyBytesWith_claimBytes F shape commitment claim hv]
+      obtain ⟨h1, h2⟩ := decodeClaim_eq_some hd
+      exact ⟨n, commitment, claim, h1, h2, h⟩
+  · rintro ⟨n, commitment, claim, hv, rfl, h⟩
+    rw [verifyBytesWith_claimBytes F commitment claim hv]
     exact h
 
 end LeanPcs

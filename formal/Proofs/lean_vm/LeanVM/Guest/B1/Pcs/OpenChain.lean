@@ -293,7 +293,7 @@ theorem LevelsRun.opens {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ → Lis
     ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
       ws.alphas.length + levelFold i + levelVars n i = n → roots.length = i + 1 →
       roots[i]? = some (levelRoot n i st.root) →
-      ∃ (opened : OpenEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
+      ∃ (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
         RunsWith (whirLevelsOpen n (levelFold 0) i ((levelsOf n).drop i) ws) ⟨S, []⟩
           (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase]) roots opened s' roots' ∧
         opened.residual = residual ∧
@@ -306,7 +306,7 @@ theorem LevelsRun.opens {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ → Lis
   induction h with
   | nil i S st =>
     intro ws roots hlen hrl hroot
-    obtain ⟨opened, s', hrun, -, hres, hinner, hpoint, htarget⟩ := hfin.run ws roots hlen hroot
+    obtain ⟨opened, s', hrun, hres, hinner, hpoint, htarget⟩ := hfin.run ws roots hlen hroot
     have hdrop : (levelsOf n).drop i = [levelAt n i] := by
       rw [levelsOf_drop (by omega), List.drop_eq_nil_of_le (by rw [length_levelsOf]; omega)]
     refine ⟨opened, s', roots, ?_, hres, ?_, ?_, ?_⟩
@@ -427,27 +427,27 @@ theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 
     {ph : ℕ → List LeanPcs.Opening} {st0 st' : LevelStart} {S' : KeccakState}
     {ds : List LevelData} {fd : FinalData} {cl residual : E}
     (hc0 : st0.claim = claim.value +
-      (⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩ : Fs).squeeze.1 *
+      (⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ : Fs).squeeze.1 *
         commitment.oodValue)
     (hr0 : st0.root = commitment.root)
     (hlev : LevelsRun rd n chain pt ph 0 (levelCount n - 1)
-      (⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩ : Fs).squeeze.2.state
+      (⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ : Fs).squeeze.2.state
       st0 ds S' st')
     (hfin : FinalRuns rd n (levelCount n - 1) (levelPt pt (levelCount n - 1)) S' st' fd cl
       residual)
     (hacc : (gluedTerms n fd 0 ds +
         batchedWeight claim.point.toList
-          (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root)
-          (⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩ : Fs).squeeze.1
+          (oodPointWith (M := Id) keccakF1600 n commitment.root)
+          (⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ : Fs).squeeze.1
           ((tailPoint ds fd).drop (levelFold 0) ++ (tailPoint ds fd).take (levelFold 0))) *
         residual = cl + deficitTerms fd 0 ds) :
     OpenRun n commitment claim (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase]) := by
   have hL := levelCount_bounds h16 h32
   have hm : levelCount n - 1 + 1 = levelCount n := by omega
-  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩ with hs0
+  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ with hs0
   obtain ⟨opened, s', roots', hrun, hres, hpoint, hinner, htarget⟩ := hlev.opens hm hfin
     ⟨claim.value + s0.squeeze.1 * commitment.oodValue, [], []⟩
-    (openRoots ⟨n, 1⟩ commitment (levelAt n 0))
+    (openRoots n commitment (levelAt n 0))
     (by
       show 0 + levelFold 0 + levelVars n 0 = n
       rw [levelVars_zero]
@@ -457,8 +457,8 @@ theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 
     (by rw [openRoots_eq, hr0]; rfl)
   refine ⟨h16, h32, ⟨s0.squeeze.1, opened, s', roots', ?_, ?_⟩, fun phase hp ↦ ?_⟩
   · have hsample : RunsWith VerifierProgram.sampleChallenge s0 [] []
-        (openRoots ⟨n, 1⟩ commitment (levelAt n 0)) s0.squeeze.1 s0.squeeze.2
-        (openRoots ⟨n, 1⟩ commitment (levelAt n 0)) :=
+        (openRoots n commitment (levelAt n 0)) s0.squeeze.1 s0.squeeze.2
+        (openRoots n commitment (levelAt n 0)) :=
       RunsTo.of_b1 spongeOnly_sampleChallenge (runsTo_sampleE s0) _
     have hfold : (((levelsOf n).head?.map (·.whir.fold)).getD 0) = levelFold 0 := by
       have h0 := levelsOf_drop (n := n) (i := 0) (by omega)
@@ -476,7 +476,7 @@ theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 
     have hrun0 : RunsWith (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
         ⟨claim.value + s0.squeeze.1 * commitment.oodValue, [], []⟩) s0.squeeze.2
         (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase])
-        (openRoots ⟨n, 1⟩ commitment (levelAt n 0)) opened s' roots' := hrun
+        (openRoots n commitment (levelAt n 0)) opened s' roots' := hrun
     have := RunsWith.bind
       (f := fun epsilon ↦ (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
         ⟨claim.value + epsilon * commitment.oodValue, [], []⟩).bind fun opened ↦

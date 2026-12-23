@@ -141,7 +141,7 @@ def MeaningClaimHashes (b : Bytes) : List E → Prop
 /-- **`pcs_ood_coordinate`**, on its returned word: coordinate `b` of the out-of-domain point of
 the root `root` of a commitment to `2^n` words. -/
 def MeaningOodCoordinate (n : ℕ) (root : Digest320) (b : ℕ) (ret : E) : Prop :=
-  (Id.run (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ root))[b]? = some ret
+  (Id.run (oodPointWith (M := Id) keccakF1600 n root))[b]? = some ret
 
 /-- **What `pcs_claim` establishes of the claim `claim` on `commitment`**, of `2^n` words: its
 record at `crec`, its point at `point` and the commitment's out-of-domain point at `oodp`. -/
@@ -149,7 +149,7 @@ structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (commitment : C
     (claim : PcsClaim n) : Prop where
   record : ClaimRecAt rd crec (claimRecOf n commitment claim)
   point : ReadsAt rd point claim.point.toList
-  oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root)
+  oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 n commitment.root)
 
 /-! ## The shape and one opening -/
 
@@ -161,7 +161,7 @@ theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {commitment : C
     (hh : ReadsAt rd hl (digestLanes (claimRecOf n commitment claim).hash))
     (hr : OpenRun n commitment claim xs os) :
     ClaimOpeningOut rd hl
-      (claimBytes ⟨n, 1⟩ commitment claim, proofOfRead n commitment.root xs os) :=
+      (claimBytes commitment claim, proofOfRead n commitment.root xs os) :=
   ⟨hh, hr.verify⟩
 
 /-! ## Fold rounds -/
@@ -412,7 +412,7 @@ polynomial's value `residual` it returns:
 * it drew one challenge a fold round and one closing challenge a variable it leaves;
 * from any Spec state whose folds so far leave the level its variables, and any commitments whose
   `i`-th is its tree, the Spec's `finalStep` reads `d.xs` and `d.phase` from `⟨S, []⟩` and returns
-  an end whose fold challenges are the state's then `d.alphas`, whose point is every challenge
+  an end whose point is every challenge, the state's then the level's and the closing rounds',
   rotated left by level `0`'s folds, whose inner weight is the state's glued claims' at every
   challenge (`gluedWeight`), whose residual is `residual`, and whose target is `claim` plus the
   deficit of the claim the level started from times its challenges. -/
@@ -424,10 +424,10 @@ structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : L
   shape : d.alphas.length = levelFold i ∧ d.tail.length = levelVars n i
   run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
-    ∃ (opened : OpenEnd) (s' : Fs),
+    ∃ (opened : WhirEnd) (s' : Fs),
       RunsWith (finalStep n (levelFold 0) i (levelAt n i) ws) ⟨S, []⟩ d.xs [d.phase] roots opened
         s' roots ∧
-      opened.alphas = ws.alphas ++ d.alphas ∧ opened.residual = residual ∧
+      opened.residual = residual ∧
       opened.inner = gluedWeight ws.glued (ws.alphas ++ d.alphas ++ d.tail) ∧
       opened.point = (ws.alphas ++ d.alphas ++ d.tail).drop (levelFold 0) ++
         (ws.alphas ++ d.alphas ++ d.tail).take (levelFold 0) ∧

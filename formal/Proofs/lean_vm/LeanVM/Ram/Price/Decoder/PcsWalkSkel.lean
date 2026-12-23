@@ -38,10 +38,9 @@ theorem levelQueries_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) :
     Auto.LeanPcs.levelQueries.c0.price n i ≤ 33000 := by
   have hm : LeanPcs.minVariables = 16 := rfl
   have e0 := queryTable_price_le
-  have e1 := getD_le LeanPcs.queryTable (i := 0) (by omega) []
-  have e2 := (getD_le (LeanPcs.queryTable.getD 0 []) (i := n - LeanPcs.minVariables) (by omega)
-    []).trans (nth_mono (i' := 16) (by omega))
-  have e3 := (getD_le ((LeanPcs.queryTable.getD 0 []).getD (n - LeanPcs.minVariables) [])
+  have e1 := (getD_le LeanPcs.queryTable (i := n - LeanPcs.minVariables)
+    (by omega) []).trans (nth_mono (i' := 16) (by omega))
+  have e2 := (getD_le (LeanPcs.queryTable.getD (n - LeanPcs.minVariables) [])
     (i := i) (by omega) 0).trans (nth_mono (i' := 8) hi)
   rw [Auto.LeanPcs.levelQueries.c0.price_eq]
   generalize Auto.LeanPcs.queryTable.c0.price = t at *
@@ -55,10 +54,9 @@ theorem levelFoldGrind_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) :
     Auto.LeanPcs.levelFoldGrind.c0.price n i ≤ 33000 := by
   have hm : LeanPcs.minVariables = 16 := rfl
   have e0 := foldGrindingTable_price_le
-  have e1 := getD_le LeanPcs.foldGrindingTable (i := 0) (by omega) []
-  have e2 := (getD_le (LeanPcs.foldGrindingTable.getD 0 []) (i := n - LeanPcs.minVariables)
+  have e1 := (getD_le LeanPcs.foldGrindingTable (i := n - LeanPcs.minVariables)
     (by omega) []).trans (nth_mono (i' := 16) (by omega))
-  have e3 := (getD_le ((LeanPcs.foldGrindingTable.getD 0 []).getD (n - LeanPcs.minVariables) [])
+  have e2 := (getD_le (LeanPcs.foldGrindingTable.getD (n - LeanPcs.minVariables) [])
     (i := i) (by omega) 0).trans (nth_mono (i' := 8) hi)
   rw [Auto.LeanPcs.levelFoldGrind.c0.price_eq]
   generalize Auto.LeanPcs.foldGrindingTable.c0.price = t at *

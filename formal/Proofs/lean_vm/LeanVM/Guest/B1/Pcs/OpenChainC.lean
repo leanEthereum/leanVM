@@ -329,7 +329,7 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
     {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
     {root : Digest320} (hroot : R[i]? = some (levelRoot n i root))
     (hlen : ws.alphas.length + levelFold i + levelVars n i = n)
-    (hag : ∀ ph ∈ os, PhaseAgrees treeHash ph) (g : E) {e : OpenEnd}
+    (hag : ∀ ph ∈ os, PhaseAgrees treeHash ph) (g : E) {e : WhirEnd}
     {st' : LeanPcs.TypedState}
     (h : runPcs (finalStep n (levelFold 0) i (levelAt n i) ws) ⟨sp, xs, os, R⟩ = some (e, st')) :
     ∃ (F : FinalHonest) (xs' : List E) (orest : List (List LeanPcs.Opening)),
@@ -461,7 +461,7 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
         R[i]? = some (levelRoot n i root) →
         ws.alphas.length + levelFold i + levelVars n i = n →
         (∀ ph ∈ os, PhaseAgrees treeHash ph) →
-        ∀ (g : E) (e : OpenEnd) (st' : LeanPcs.TypedState),
+        ∀ (g : E) (e : WhirEnd) (st' : LeanPcs.TypedState),
           runPcs (whirLevelsOpen n (levelFold 0) i ((levelsOf n).drop i) ws) ⟨sp, xs, os, R⟩ =
             some (e, st') →
           ∃ (Hs : List LevelHonest) (F : FinalHonest),
@@ -574,16 +574,16 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 
 /-- The sponge an opening starts from: the claim's seed, nothing waiting. -/
 def openSeedFs (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : Fs :=
-  ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, []⟩
+  ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩
 
 /-- **A claim's bytes determine it**, at a size of leanPCS. -/
 theorem claimBytes_inj {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {c c' : Commitment}
-    {cl cl' : PcsClaim n} (h : claimBytes ⟨n, 1⟩ c' cl' = claimBytes ⟨n, 1⟩ c cl) :
+    {cl cl' : PcsClaim n} (h : claimBytes c' cl' = claimBytes c cl) :
     c' = c ∧ cl' = cl := by
   have hv : (⟨n, 1⟩ : LeanPcs.Shape).Valid :=
     show minVariables ≤ n ∧ n ≤ maxVariables ∧ 1 ≤ 1 ∧ 1 ≤ 4 from ⟨h16, h32, le_rfl, by norm_num⟩
-  have e1 := decodeClaim_claimBytes ⟨n, 1⟩ c' cl' hv
-  have e2 := decodeClaim_claimBytes ⟨n, 1⟩ c cl hv
+  have e1 := decodeClaim_claimBytes c' cl' hv
+  have e2 := decodeClaim_claimBytes c cl hv
   rw [h, e2] at e1
   have e := eq_of_heq (Sigma.mk.inj (Option.some.inj e1)).2
   exact ⟨(Prod.mk.inj e).1.symm, (Prod.mk.inj e).2.symm⟩
@@ -597,7 +597,7 @@ holds of the guest's words: the chain's glued weights and the two batched claims
 final polynomial's value, is the closing claim and the chain's query batches. -/
 theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof : Proof}
     {read : LeanPcs.Read}
-    (h : LeanVM.Guest.Prover.pcsRead (claimBytes ⟨n, 1⟩ commitment claim) proof =
+    (h : LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof =
       some (n, read)) :
     16 ≤ n ∧ n ≤ 32 ∧ ∃ (Hs : List LevelHonest) (F : FinalHonest),
       ChainC n 0 (openSeedFs n commitment claim).squeeze.2.state
@@ -607,7 +607,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
       read.openings = Hs.map (·.openings) ++ [F.openings] ∧
       (gluedTerms n (F.data n) 0 (chainData n 0 Hs) +
           batchedWeight claim.point.toList
-            (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root)
+            (oodPointWith (M := Id) keccakF1600 n commitment.root)
             (openSeedFs n commitment claim).squeeze.1
             ((tailPoint (chainData n 0 Hs) (F.data n)).drop (levelFold 0) ++
               (tailPoint (chainData n 0 Hs) (F.data n)).take (levelFold 0))) *
@@ -642,16 +642,16 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
     rw [List.drop_zero, ← hfold]
     rfl
   have hrun' : runPcs (whirOpen (levelsOf n) n claim'.value commitment'.oodValue)
-      ⟨⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment' claim', [], none⟩, read'.scalars,
-        read'.openings, openRoots ⟨n, 1⟩ commitment' (levelAt n 0)⟩ =
+      ⟨⟨claimSeedWith (M := Id) keccakF1600 commitment' claim', [], none⟩, read'.scalars,
+        read'.openings, openRoots n commitment' (levelAt n 0)⟩ =
       some ((epsilon, opened), ⟨sponge, [], [], roots⟩) := hrun
   rw [hprog] at hrun'
   obtain ⟨eps, st1, hs1, hrest⟩ := runPcs_bind hrun'
   -- the first challenge
   obtain ⟨sp1, hc1, hr1⟩ := RunsTo.of_b1 spongeOnly_sampleChallenge
     (runsTo_sampleE (openSeedFs n commitment' claim'))
-    (openRoots ⟨n, 1⟩ commitment' (levelAt n 0))
-    ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment' claim', [], none⟩ ⟨rfl, rfl, rfl⟩
+    (openRoots n commitment' (levelAt n 0))
+    ⟨claimSeedWith (M := Id) keccakF1600 commitment' claim', [], none⟩ ⟨rfl, rfl, rfl⟩
     read'.scalars read'.openings
   rw [List.nil_append, List.nil_append] at hr1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hs1.symm.trans hr1))
@@ -676,7 +676,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
     hlev
   refine ⟨Hs, F, hch, hxs.trans (List.append_nil _), hos.trans (List.append_nil _), ?_, hagree⟩
   have hacc' : (opened'.inner + batchedWeight claim'.point.toList
-      (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment'.root)
+      (oodPointWith (M := Id) keccakF1600 n commitment'.root)
       (openSeedFs n commitment' claim').squeeze.1 opened'.point) * opened'.residual =
       opened'.target := hacc
   rw [hin, hpt, hres, htg] at hacc'

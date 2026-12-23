@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.Shape
 
-  The guest's `PCS_*` shape tables are leanPCS's levels at the rate exponent `1`, for every size:
+  The guest's `PCS_*` shape tables are leanPCS's levels, for every size:
   one kernel check.
 -/
 

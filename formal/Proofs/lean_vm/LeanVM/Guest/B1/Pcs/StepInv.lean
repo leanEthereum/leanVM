@@ -380,7 +380,7 @@ theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirSta
     {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp) {xs : List E}
     {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
     (hP : 1 ≤ 192 / (logN - (ws.alphas.length + level.whir.fold) + level.whir.logInvRate))
-    (hQ : 0 < level.whir.queries) {e : OpenEnd} {st' : LeanPcs.TypedState}
+    (hQ : 0 < level.whir.queries) {e : WhirEnd} {st' : LeanPcs.TypedState}
     (h : runPcs (finalStep logN laneFolds index level ws) ⟨sp, xs, os, R⟩ = some (e, st')) :
     ∃ rounds as claim1 S1 root height width row mu fold nn qs F3 phase crounds tail claimF S2 xs'
         orest,
@@ -408,8 +408,7 @@ theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirSta
               (ws.alphas ++ as ++ tail).take laneFolds,
             inner := gluedWeight ws.glued (ws.alphas ++ as ++ tail),
             residual := multilinearEval fold tail,
-            target := claimF,
-            alphas := ws.alphas ++ as } ∧
+            target := claimF } ∧
       (⟨S2, []⟩ : Fs).Carries st'.sponge ∧ st' = ⟨st'.sponge, xs', orest, R⟩ := by
   have h0 := h
   rw [finalStep_eq] at h
@@ -418,7 +417,7 @@ theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirSta
     foldRun_of_runPcs hs hA
   subst r
   rw [est1] at hB
-  obtain ⟨e0, st2, hC, -⟩ := runPcs_bind_some hB
+  have hC := hB
   simp only at hC hcar1
   have hP' : 1 ≤ 192 / (logN - (ws.alphas ++ as).length + level.whir.logInvRate) := by
     rw [List.length_append, show as.length = level.whir.fold from (length_foldRun hfold).trans hrl]

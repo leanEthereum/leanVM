@@ -25,7 +25,7 @@ positions, opens, and runs the tail sumcheck (`skFinal`).
 * `skel_foldRounds`, `skel_whirLevelsOpen`: the fold rounds and the levels perform them;
 * **`skel_whirOpen`**, **`skel_verifyWhir`**: the opening up to its terminal, and the whole
   verifier, perform `skOpenOf levels n`;
-* `skOpen n`: the skeleton of an opening of `2^n` words at the rate exponent `1`, the levels
+* `skOpen n`: the skeleton of an opening of `2^n` words, the levels
   `levelsOf n`.
 
 A walk of the skeleton writes a proof's bytes from what a run read, without the verifier's
@@ -38,6 +38,7 @@ namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Guest.B1.Whir (WhirEnd)
 
 /-! ## The fold rounds -/
 
@@ -167,10 +168,10 @@ theorem skel_verifyWhir (levels : List Level) (n : ℕ) (point : List E) (value 
     (oodPoint : List E) (oodValue : E) :
     Skel (verifyWhir levels n point value oodPoint oodValue) (skOpenOf levels n) := by
   rw [verifyWhir_split]
-  exact (Skel.bind (skel_whirOpen levels n value oodValue) fun r _ ↦
-    Skel.bind (skel_require _).1 fun _ _ ↦ Skel.ret _).mono (by simp)
+  exact (Skel.bind (skel_whirOpen levels n value oodValue) (sk₂ := []) fun _ _ ↦
+    (skel_require _).1).mono (by simp)
 
-/-- **The skeleton of an opening of `2^n` words** at the rate exponent `1`. -/
+/-- **The skeleton of an opening of `2^n` words.** -/
 def skOpen (n : ℕ) : List Op := skOpenOf (levelsOf n) n
 
 end LeanPcs
