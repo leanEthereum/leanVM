@@ -9,9 +9,9 @@ public import Bridge.ProverAsm.Statement.Build.X64
 S4 runs from `c4` (2009) to `c5` (2158, D4's start). It clears `IN_TASK`, frees the padding block's buffer (if
 any, to `cF1`, 2022) and the `Blocks`' buffer (if any, to `cF2`, 2027), lays out the six tables' `(data, vtable)`
 pairs at `960(%rsp)` and walks them (`.LBB325_334`, 2060): for table `k`, `n_committed_columns` (`*24`, to `cN k`,
-2068), `padding` into `320(%rsp)` (`*40`, to `cP k`, 2076), the `FillCtx` at `1344(%rsp)`, `fill` of the windows
+2068), `padding` into `320(%rsp)` (`*40`, to `cPd k`, 2076), the `FillCtx` at `1344(%rsp)`, `fill` of the windows
 from `GLOBAL_COLUMN_BASES[k]` (`*48`, to `cFl k`, 2113), the check that it filled every column, and `free` of the
-padding row (to `cR k`, 2125). Then it checks the first four windows' lengths against the memory's (to `c5`).
+padding row (to `cRf k`, 2125). Then it checks the first four windows' lengths against the memory's (to `c5`).
 
 The loop is unrolled: each cut of the loop is one of `k < 6` (RBX `GLOBAL_COLUMN_BASES[k]` or `96 - 16 k`, R14 `8 k`),
 so that each vtable call resolves through the vtable's region (`tableVtables`, BuildKit's label regions). Ghosts
@@ -80,7 +80,7 @@ def cN (k : Nat) : Cut2 := { cutD3 2068 (regsT k ++ [(.rax, .var 222)]) (wS4 ++ 
 
 /-- **After `padding`** (2076): RBP `gpow`'s buffer, R13 the table's log-height (the `Layout`'s word `112 + 8 k`);
 `160(%rsp)` the column count, `104(%rsp)` `gpow`'s length, the padding row's `Vec` at `320(%rsp)` (223 to 225). -/
-def cP (k : Nat) : Cut2 :=
+def cPd (k : Nat) : Cut2 :=
   { cutD3 2076 (regsT k ++ [(.rbp, .var 22), (.r13, .var (44 + k))])
     (wS4 ++ [wLeft k, ⟨0, 168, 8, .var 222⟩, ⟨0, 112, 8, .var 26⟩, ⟨0, 328, 8, .var 223⟩, ⟨0, 336, 8, .var 224⟩,
       ⟨0, 344, 8, .var 225⟩]) with ret := 2113 }
@@ -93,7 +93,7 @@ def cFl (k : Nat) : Cut2 :=
       ⟨0, 1360, 8, .var 224⟩, ⟨0, 1448, 8, .var 226⟩]) with ret := 2125 }
 
 /-- **After the padding row's `free`** (2125): RBX `96 - 16 k`. -/
-def cR (k : Nat) : Cut2 :=
+def cRf (k : Nat) : Cut2 :=
   cutD3 2125 [(.rsp, .ptr 0 8), (.rbx, .lit (96 - 16 * k))] (wS4 ++ [⟨0, 128, 8, .lit (8 * k)⟩])
 
 /-- **D4's start** (2158): RAX `&2168(%rsp)`, RDI the memory's length, R13 `&1264(%rsp)`, R15 the windows;

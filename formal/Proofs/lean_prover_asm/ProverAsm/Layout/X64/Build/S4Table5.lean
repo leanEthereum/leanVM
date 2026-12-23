@@ -9,8 +9,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # The tables' loop (S4): table 5's walks
 
-Table `KECCAK` (5): from its head (`cH 5`), after `n_committed_columns` (`cN 5`), after `padding` (`cP 5`), after
-`fill` (`cFl 5`) and after the padding row's `free` (`cR 5`); each leaf checked by `leafS4Ok 5`.
+Table `KECCAK` (5): from its head (`cH 5`), after `n_committed_columns` (`cN 5`), after `padding` (`cPd 5`), after
+`fill` (`cFl 5`) and after the padding row's `free` (`cRf 5`); each leaf checked by `leafS4Ok 5`.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -24,9 +24,9 @@ set_option Elab.async false
 
 sym_walk_shared wkH5 := run code jt cuts4 (cH 5).i (cH 5).S
 sym_walk_shared wkN5 := run code jt cuts4 (cN 5).i (cN 5).S
-sym_walk_shared wkP5 := run code jt cuts4 (cP 5).i (cP 5).S
+sym_walk_shared wkP5 := run code jt cuts4 (cPd 5).i (cPd 5).S
 sym_walk_shared wkFl5 := run code jt cuts4 (cFl 5).i (cFl 5).S
-sym_walk_shared wkR5 := run code jt cuts4 (cR 5).i (cR 5).S
+sym_walk_shared wkR5 := run code jt cuts4 (cRf 5).i (cRf 5).S
 
 /-! ## The edge checks, each in the module of its walk -/
 
@@ -36,13 +36,13 @@ theorem wkH5_ok : leavesOk (run code jt cuts4 (cH 5).i (cH 5).S) (leafS4Ok 5 (cH
 theorem wkN5_ok : leavesOk (run code jt cuts4 (cN 5).i (cN 5).S) (leafS4Ok 5 (cN 5)) = true := by
   heavy_decide
 
-theorem wkP5_ok : leavesOk (run code jt cuts4 (cP 5).i (cP 5).S) (leafS4Ok 5 (cP 5)) = true := by
+theorem wkP5_ok : leavesOk (run code jt cuts4 (cPd 5).i (cPd 5).S) (leafS4Ok 5 (cPd 5)) = true := by
   heavy_decide
 
 theorem wkFl5_ok : leavesOk (run code jt cuts4 (cFl 5).i (cFl 5).S) (leafS4Ok 5 (cFl 5)) = true := by
   heavy_decide
 
-theorem wkR5_ok : leavesOk (run code jt cuts4 (cR 5).i (cR 5).S) (leafS4Ok 5 (cR 5)) = true := by
+theorem wkR5_ok : leavesOk (run code jt cuts4 (cRf 5).i (cRf 5).S) (leafS4Ok 5 (cRf 5)) = true := by
   heavy_decide
 
 end

@@ -37,41 +37,49 @@ set_option Elab.async false
 /-- Table `k`'s method `f`'s label. -/
 def methodOf (k : Nat) (f : TableVtable → Label) : Label := ((tableVtables[k]?).map f).getD ""
 
-/-- An edge from `A` to `B` with the ghosts `σ`. -/
+/-- An edge from `A` to `B` with the ghosts `σ`, its writes in S3's (`lim3`). -/
 def edgeS4 (σ : List (Nat × Sym)) (A B : Cut2) (S : SState) : Bool :=
-  edgeOk2 σ A B rs3.length S c3.dirty && (A.dirty ++ c3.dirty).all (covered σ [] A B)
+  edgeOk2 σ A B rs3.length S lim3
 
 /-- A call from `A` returning to `B`: results `res` (registers) and `resM` (words), the callee's writes `clim`. -/
 def callS4 (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) (A B : Cut2) (S : SState)
     (clim : List (Nat × Nat × Nat)) : Bool :=
-  callOk2 [] res resM A B rs3.length S c3.dirty clim [] &&
-    (A.dirty ++ c3.dirty ++ clim).all (covered [] (res.map (·.2) ++ resM.map (·.2.2)) A B)
+  callOk2 [] res resM A B rs3.length S lim3 clim []
 
 /-- The ghosts of the edge to `c5`: the first four windows' buffers. -/
 def σ5 (S : SState) : List (Nat × Sym) :=
   [(227, wordOf8 S 0 968), (228, wordOf8 S 0 976), (229, wordOf8 S 0 984), (230, wordOf8 S 0 992)]
+
+/-- The padding block's `free` is skipped for a capacity of `0` or `-1` (none): `cap - 1 ≥ 2^64 - 2`. -/
+def padCond : SBool := .not (.cmp .ult .W64 (.bin .sub .W64 (.var 206) (.lit 1)) (.lit 18446744073709551614))
+
+/-- The `Blocks`' buffer's `free` is skipped for a capacity (ghost 27) of `0`. -/
+def blocksCond : SBool := .cmp .eq .W64 (.var 27) (.lit 0)
 
 /-- **A leaf of a walk of S4 from `A`, a cut of table `k`.** -/
 def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at j =>
     if stopSites.contains j then lf.S.reg .rsp == some (.ptr 0 8)
-    else if j == 2022 then edgeS4 [] A cF1 lf.S
-    else if j == 2027 then edgeS4 [] A cF2 lf.S
+    else if j == 2022 then A.i == 2009 && edgeS4 [] A cF1 lf.S
+    else if j == 2027 then A.i == 2022 && edgeS4 [] A cF2 lf.S
     else if j == 2060 then
-      if A.i == 2027 then edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S else edgeS4 [] A (cH (k + 1)) lf.S
+      if A.i == 2027 then edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S
+      else (A.i == 2113 || A.i == 2125) && edgeS4 [] A (cH (k + 1)) lf.S
     else if j == 2158 then k == 5 && edgeS4 (σ5 lf.S) A c5 lf.S
     else false
   | .call l r =>
-    lf.S.reg .rsp == some (.ptr 0 0) &&
-    if l == "free" && r == 2022 then lf.S.reg .rdi == some (.var 211) && callS4 [] [] A cF1 lf.S []
-    else if l == "free" && r == 2027 then lf.S.reg .rdi == some (.var 28) && callS4 [] [] A cF2 lf.S []
-    else if l == "free" && r == 2125 then lf.S.reg .rdi == some (.var 224) && callS4 [] [] A (cR k) lf.S []
+    lf.S.reg .rsp == some (.ptr 0 0) && r == A.ret &&
+    if l == "free" && r == 2022 then
+      lf.S.reg .rdi == some (.var 211) && lf.conds.contains (padCond, false) && callS4 [] [] A cF1 lf.S []
+    else if l == "free" && r == 2027 then
+      lf.S.reg .rdi == some (.var 28) && lf.conds.contains (blocksCond, false) && callS4 [] [] A cF2 lf.S []
+    else if l == "free" && r == 2125 then lf.S.reg .rdi == some (.var 224) && callS4 [] [] A (cRf k) lf.S []
     else if l == methodOf k (·.nCommitted) && r == 2068 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && callS4 [(.rax, 222)] [] A (cN k) lf.S []
     else if l == methodOf k (·.padding) && r == 2076 then
       lf.S.reg .rdi == some (.ptr 0 328) && lf.S.reg .rsi == some (tableData.getD k (.lit 0)) &&
-        callS4 [] [(0, 328, 223), (0, 336, 224), (0, 344, 225)] A (cP k) lf.S [(0, 328, 352)]
+        callS4 [] [(0, 328, 223), (0, 336, 224), (0, 344, 225)] A (cPd k) lf.S [(0, 328, 352)]
     else if l == methodOf k (·.fill) && r == 2113 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && lf.S.reg .rsi == some (.ptr 0 1352) &&
         lf.S.reg .rcx == some (.var 222) && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S [(0, 1448, 1456)]
