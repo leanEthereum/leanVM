@@ -34,6 +34,13 @@ sym_walk w115 := run code jt cuts c115.i c115.S
 
 theorem e250 : callOk2 [(26, .bin .add .W64 (.var 26) (.lit 1))] [] [] c250 c254 3 w250.S0 [(0, 0, 224)] [] [] =
     true := by heavy_decide
+theorem c250c : (c250.dirty ++ [(0, 0, 224)] ++ []).all
+    (covered [(26, .bin .add .W64 (.var 26) (.lit 1))] (exOf [] []) c250 c254) = true := by heavy_decide
+theorem r250 : w250.S0.reg .rsp = some (.ptr 0 0) ∧ w250.S0.reg .rdi = some (.ptr 0 56) ∧
+    w250.S0.reg .rsi = some (.var 26) := by heavy_decide
+theorem k250 : (swW ++ capsO).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w250.S0.mem ++ w250.S0.known) == some (w.v, u))) = true := by
+  heavy_decide
 theorem e254a : edgeOkF 20 [] c254 c250 3 w254.S0 [] = true := by heavy_decide
 theorem e254b : edgeOkF 20 (σNext 3) c254 c44 3 w254.S2 [(0, 0, 224)] = true := by heavy_decide
 
