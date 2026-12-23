@@ -27,7 +27,7 @@ pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,
     min_execution_stacked_log,
 };
-pub use merkle::MerklePath;
+pub use merkle::{MerklePath, Opening};
 pub use transcript::{RATE_SCALARS, Read, SECURITY_BITS};
 pub use whir::{
     INITIAL_FOLDING_FACTOR, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG,

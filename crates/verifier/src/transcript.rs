@@ -9,7 +9,7 @@
 
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
-use crate::merkle::{MerklePath, hash_leaf, hash_pair};
+use crate::merkle::{MerklePath, Opening, hash_leaf, hash_pair};
 use crate::multilinear::poly_eval;
 use crate::{VerifierError, require};
 
@@ -155,7 +155,7 @@ impl<'a> Transcript<'a> {
 
     /// The last `n` bytes left, for the back cursor. They are not absorbed: the caller authenticates them, as a
     /// Merkle opening does against its root.
-    pub fn back(&mut self, n: usize) -> Result<&'a [u8], VerifierError> {
+    fn back(&mut self, n: usize) -> Result<&'a [u8], VerifierError> {
         let at = self.proof.len().checked_sub(n).ok_or(VerifierError::ProofExhausted)?;
         let (rest, token) = self.proof.split_at(at);
         self.proof = rest;
@@ -204,17 +204,21 @@ impl<'a> Transcript<'a> {
         Ok(())
     }
 
-    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
-    /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
-    /// query is below `2^height`, as sampling makes it: a larger one would open the leaf at its residue.
-    pub fn merkle(
+    /// Reads and checks the opening at `queries` in a tree of `2^height` leaves against `root`, its digests of `N` bytes
+    /// and its hashes `hash_leaf` and `hash_pair`. Each leaf is `leaf_words - row_words` zeros, then the row the proof
+    /// carries. A replay hashes too, to record the paths. Every query is below `2^height`, as sampling makes it: a
+    /// larger one would open the leaf at its residue.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_merkle<D: Copy + PartialEq + From<[u8; N]>, const N: usize>(
         &mut self,
-        root: Digest,
+        root: D,
         height: usize,
         queries: &[u64],
         row_words: usize,
         leaf_words: usize,
-    ) -> Result<Vec<Vec<K>>, VerifierError> {
+        hash_leaf: impl Fn(&[K]) -> D,
+        hash_pair: impl Fn(&D, &D) -> D,
+    ) -> Result<Opening<D>, VerifierError> {
         let mut positions = queries.to_vec();
         positions.sort_unstable();
         positions.dedup();
@@ -226,7 +230,7 @@ impl<'a> Transcript<'a> {
             leaves.push((position, leaf));
         }
         // Level by level, ascending, every node the paths climb through beside its sibling, read where no path gives it.
-        let mut nodes: Vec<(u64, Digest)> = leaves.iter().map(|(q, leaf)| (*q, hash_leaf(leaf))).collect();
+        let mut nodes: Vec<(u64, D)> = leaves.iter().map(|(q, leaf)| (*q, hash_leaf(leaf))).collect();
         let mut levels = Vec::with_capacity(height);
         for _ in 0..height {
             let mut level = Vec::with_capacity(2 * nodes.len());
@@ -234,14 +238,14 @@ impl<'a> Transcript<'a> {
             while let Some((index, node)) = rest.next() {
                 let sibling = match rest.next_if(|&(next, _)| next == index ^ 1) {
                     Some((_, sibling)) => sibling,
-                    None => Digest(self.back(32)?.try_into().unwrap()),
+                    None => D::from(<[u8; N]>::try_from(self.back(N)?).unwrap()),
                 };
                 let pair = [(index, node), (index ^ 1, sibling)];
                 level.extend(if index % 2 == 0 { pair } else { [pair[1], pair[0]] });
             }
             nodes = level
                 .chunks(2)
-                .map(|pair| (pair[0].0 >> 1, hash_pair(&pair[0].1.0, &pair[1].1.0)))
+                .map(|pair| (pair[0].0 >> 1, hash_pair(&pair[0].1, &pair[1].1)))
                 .collect();
             levels.push(level);
         }
@@ -249,19 +253,29 @@ impl<'a> Transcript<'a> {
             !self.checked || nodes.iter().all(|&(_, node)| node == root),
             VerifierError::MerkleRootMismatch,
         )?;
-        fn find<T>(nodes: &[(u64, T)], index: u64) -> &T {
-            &nodes[nodes.binary_search_by_key(&index, |node| node.0).unwrap()].1
-        }
-        let path = |&query: &u64| MerklePath {
-            leaf_index: query,
-            leaf: find(&leaves, query).clone(),
-            siblings: levels
-                .iter()
-                .enumerate()
-                .map(|(level, nodes)| find(nodes, query >> level ^ 1).0)
-                .collect(),
-        };
-        let paths: Vec<MerklePath> = queries.iter().map(path).collect();
+        Ok(Opening { leaves, levels })
+    }
+
+    /// The leaves at `queries`, one for each, in leanVM's tree of Keccak-256 ([`Self::open_merkle`]): their paths are
+    /// recorded.
+    pub fn merkle(
+        &mut self,
+        root: Digest,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
+        let opening = self.open_merkle::<[u8; 32], 32>(
+            root.0,
+            height,
+            queries,
+            row_words,
+            leaf_words,
+            |leaf| hash_leaf(leaf).0,
+            |left, right| hash_pair(left, right).0,
+        )?;
+        let paths = opening.paths(queries);
         let rows = paths.iter().map(|path| path.leaf.clone()).collect();
         self.read.openings.push(paths);
         Ok(rows)
