@@ -860,7 +860,7 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
   · exact .inl h0
   · refine .inr ⟨hne, ?_⟩
     rw [scanBl_congr e64, preBl_congr eT]
-    exact hpv.midRun.perm perm_snoc_scanBl
+    exact hpv.midRun.perm1 perm_snoc_scanBl
 
 end
 

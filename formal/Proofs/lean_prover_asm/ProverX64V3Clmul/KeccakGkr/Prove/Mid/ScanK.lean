@@ -213,7 +213,7 @@ theorem ScanK.sub (h : ScanK c ex g d) (hs : ex'.Sublist ex) : ScanK c ex' g d :
 
 /-- `ScanK` with the blocks reordered. -/
 theorem ScanK.perm (h : ScanK c ex g d) (hp : ex.Perm ex') : ScanK c ex' g d :=
-  { h with run := h.run.perm (List.Perm.append_left _ (hp.cons _)) }
+  { h with run := h.run.perm1 (List.Perm.append_left _ (hp.cons _)) }
 
 /-- **`ScanK` across a change of memory** that keeps the scans' blocks and the first claim's `mu`,
 with the run at the new memory. -/

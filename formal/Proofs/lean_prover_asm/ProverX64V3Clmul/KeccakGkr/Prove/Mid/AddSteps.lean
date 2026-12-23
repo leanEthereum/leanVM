@@ -64,7 +64,7 @@ theorem midRunS_sp1 {c : Call} {bl : List Region} {d : MachineData} :
 
 /-- **The accumulators freed**, the transcript's sponge `sp`: the `AtInstance`, the XOR, the run
 with `blk1239`'s blocks. -/
-structure PA (c : Call) (sp : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure PAcc (c : Call) (sp : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   k : MidK c g d
   ai : AtI c g d
   acc : accOf g = accM c
@@ -73,7 +73,7 @@ structure PA (c : Call) (sp : Sponge) (g : Nat → BitVec 64) (d : MachineData) 
 /-- **`.LBB220_291`** (`c1610`): the sponge `preAbs (sp1 c)`, fewer than four scalars waiting, its
 count in ghost `124`, no grind's challenge waiting. -/
 structure P1610 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  pa : PA c (preAbs (sp1 c)) g d
+  pa : PAcc c (preAbs (sp1 c)) g d
   count : (g 124).toNat = (preAbs (sp1 c)).pending.length
   lt : (preAbs (sp1 c)).pending.length < 4
   ground : (sp1 c).ground = none

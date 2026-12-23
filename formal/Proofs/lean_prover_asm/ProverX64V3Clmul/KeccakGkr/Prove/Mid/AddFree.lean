@@ -14,8 +14,8 @@ From the seam `c1590` (`P1590`) to `.LBB220_288` (`c1598`, `P1598`): the accumul
 freed when there are workers (`c1590_step`, through `c1597`), then the reduction table brought in as
 region `8` (`c1597_step`).
 
-- `MidRunS.keep`, `PA.keep`: the state across the function's writes on its stack, below `mu`;
-- `PA.congr`: `PA` reads the ghosts below `122` but the table's (`93`).
+- `MidRunS.keep`, `PAcc.keep`: the state across the function's writes on its stack, below `mu`;
+- `PAcc.congr`: `PAcc` reads the ghosts below `122` but the table's (`93`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -34,7 +34,7 @@ variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineDa
 /-- **`.LBB220_288`** (`c1598`): the accumulators freed, the transcript's sponge after the segment,
 region `8` the reduction table. -/
 structure P1598 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  pa : PA c (sp1 c) g d
+  pa : PAcc c (sp1 c) g d
   tab : g 93 = addrOf redLabel
 
 /-- **The run across the function's writes** on its stack. -/
@@ -44,12 +44,12 @@ theorem MidRunS.keep (he : Entry c) {bl : List Region} (h : MidRunS c bl sp d)
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := h
   exact ⟨⟨lines, σc, hr.write he hk hs fun p hp ↦ .inl (hW p hp)⟩, hpos, hdj⟩
 
-/-- **`PA` across the function's writes** on its stack (`W`) that keep the first claim's `mu`. -/
-theorem PA.keep (he : Entry c) (h : PA c sp g d) (hk : Kept d.dmem d'.dmem)
+/-- **`PAcc` across the function's writes** on its stack (`W`) that keep the first claim's `mu`. -/
+theorem PAcc.keep (he : Entry c) (h : PAcc c sp g d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p)
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) 384) (hdf : d'.df = false) :
-    PA c sp g d' := by
+    PAcc c sp g d' := by
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := h.run
   have hag : AgreeBl (blk1239 c g) d.dmem d'.dmem := hr.agree_stack he hs hW
   have hmuL : 24 * (firstM c).mu.length = 384 := by
@@ -57,8 +57,8 @@ theorem PA.keep (he : Entry c) (h : PA c sp g d) (hk : Kept d.dmem d'.dmem)
   exact ⟨h.k.keep (hag.of_sub fun b hb ↦ by simp [blk1239, hb]) (by rw [hmuL]; exact hmu) hdf,
     h.ai.keep hag, h.acc, h.run.keep he hk hs hW⟩
 
-/-- **`PA` with other ghosts**, the same below `122` but the table's (`93`). -/
-theorem PA.congr (h : PA c sp g d) (e : ∀ i < 122, i ≠ 93 → g' i = g i) : PA c sp g' d := by
+/-- **`PAcc` with other ghosts**, the same below `122` but the table's (`93`). -/
+theorem PAcc.congr (h : PAcc c sp g d) (e : ∀ i < 122, i ≠ 93 → g' i = g i) : PAcc c sp g' d := by
   have e' : ∀ i, i < 93 ∨ (93 < i ∧ i < 122) → g' i = g i := fun i hi ↦
     e i (by omega) (by omega)
   obtain ⟨hk, hai, hacc, hrun⟩ := h
@@ -207,7 +207,7 @@ theorem σTab_93 {env : Env} : gOf σTab env 93 = addrOf redLabel := by
 
 /-- **After the accumulators' `free`** (`c1597`): the table brought in, at `c1598`. -/
 theorem c1597_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1597 (fun g d ↦ PA c (sp1 c) g d) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1597 (fun g d ↦ PAcc c (sp1 c) g d) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st') st := by
   obtain ⟨cW, cWm⟩ := w1597_ok
@@ -242,7 +242,7 @@ theorem c1590_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
       exact midRunS_sp1.mpr (by simpa only [capBl, h115, ↓reduceIte, List.append_nil] using this)
     refine .done _ ⟨_, edge_stepTab (B := c1598) (PB := P1598 c) he hA rfl (fun _ _ ↦ rfl) rfl hm hpc cW0 e1598a e1598a_cov
       (by decide) rfl rfl rfl rfl rfl σTab_93 fun hk hs hdf ↦ ⟨?_, σTab_93⟩⟩
-    refine (PA.keep (sp := sp1 c) he ⟨hP.k, hP.ai, hP.acc, hrun⟩ hk hs (fun p hp ↦ hp)
+    refine (PAcc.keep (sp := sp1 c) he ⟨hP.k, hP.ai, hP.acc, hrun⟩ hk hs (fun p hp ↦ hp)
       (mu_walk he hA rfl hm cWm) (hdf.trans hP.k.df)).congr fun i _ hi ↦ gOf_keep fun q hq ↦ ?_
     simp only [σTab, List.mem_singleton] at hq
     subst hq
@@ -258,7 +258,7 @@ theorem c1590_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
       have := hP.run
       simp only [capBl, h115, ↓reduceIte] at this
       exact this.perm (List.perm_append_singleton _ _)
-    refine (free_stepMu (B := c1597) (PB := fun g d ↦ PA c (sp1 c) g d) he hfree hA rfl hP.k.df
+    refine (free_stepMu (B := c1597) (PB := fun g d ↦ PAcc c (sp1 c) g d) he hfree hA rfl hP.k.df
       hrun (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hm hpc cW1 cWf r8
       ((hm.regs .rdi _ rdi).trans rfl) e1597 e1597_cov rfl (by decide) rfl rfl
       fun d hdf hrun' hag hmu ↦ ?_).bind fun _ h ↦ c1597_step hp he h

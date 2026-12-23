@@ -289,7 +289,7 @@ theorem grow_step (he : Entry c)
     (by rw [hnbE]; exact List.pairwise_singleton _ _)
   rw [hrepl] at hr2 hdj2
   have hrun2 : MidRun c (keep ++ h'.block 24) st2.data :=
-    MidRun.perm ⟨⟨lines, σ2, hr2⟩, fun x hx ↦ (List.mem_append.mp hx).elim (hnbpos x)
+    MidRun.perm1 ⟨⟨lines, σ2, hr2⟩, fun x hx ↦ (List.mem_append.mp hx).elim (hnbpos x)
       fun hx ↦ hpos x (hkb x hx), hdj2⟩ List.perm_append_comm
   -- The blocks kept and the first claim's `mu`, across the call.
   have hag : AgreeBl keep st1.data.dmem st2.data.dmem :=

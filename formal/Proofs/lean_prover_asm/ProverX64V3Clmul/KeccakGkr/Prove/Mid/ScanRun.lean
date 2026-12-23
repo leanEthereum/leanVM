@@ -32,7 +32,7 @@ theorem P267.scanK (he : Entry c) (h : P267 c g d) : ScanK c [] g d := by
     .cons _ (.cons _ (.cons _ (List.perm_append_singleton _ _).symm))
   exact ⟨⟨h.df, h.g30, h.g31, h.g56, h.seg, h.segLen, h.segCap, h.segCap0, h.point, h.pointLen,
       h.clone, h.weightsLen, h.mu, h.eq, h.eqLen, he.output.2.2.2⟩,
-    MidRun.perm ⟨h.run, h.blPos, h.disj⟩ hp, h.cw, h.cwLen, h.bw, h.bwLen⟩
+    MidRun.perm1 ⟨h.run, h.blPos, h.disj⟩ hp, h.cw, h.cwLen, h.bw, h.bwLen⟩
 
 end
 

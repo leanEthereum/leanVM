@@ -258,7 +258,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
       rw [hbl_eq, List.filter_append, List.filter_eq_self.mpr (fun x hx ↦ by simpa using hko x hx),
         List.filter_eq_nil_iff.mpr (fun x hx ↦ by simp at hx ⊢; exact hx), List.append_nil]
     rw [hrepl] at hr2 hdj2
-    exact MidRun.perm ⟨⟨lines, σ2, hr2⟩, fun x hx ↦ (List.mem_append.mp hx).elim
+    exact MidRun.perm1 ⟨⟨lines, σ2, hr2⟩, fun x hx ↦ (List.mem_append.mp hx).elim
       (fun hx ↦ (hnb x hx).2.1) fun hx ↦ hpos x (hkb x hx), hdj2⟩ List.perm_append_comm
   have hsk0 : ScanK c (preBl g t) g st1.data := hPB1.sk.sub (List.sublist_append_left _ _)
   have hskOf : MidRun c keep st2.data → ScanK c (preBl g' t) g' st2.data := fun hrk ↦ by

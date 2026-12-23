@@ -14,7 +14,7 @@ the scalar into the sponge's slot, all in the transcript's first `240` bytes (it
 
 - `load_count`, `ground_none_of_load`: the count and the tag of a sponge as a walk loads them;
 - `psAt_state`: the transcript after a change of its state's bytes, to a sponge `sp'`;
-- `RunAt.state`, `MidRunS.state`, `PA.state`: the run across writes on the stack and in the
+- `RunAt.state`, `MidRunS.state`, `PAcc.state`: the run across writes on the stack and in the
   transcript's state;
 - `RunAt.toRunT`: the run as `RunT`, before the proof grew (its block and bytes the entry's).
 -/
@@ -210,14 +210,14 @@ theorem MidRunS.state (he : Entry c) (h : MidRunS c bl sp d) (hk : Kept d.dmem d
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := h
   exact ⟨⟨lines, σc, hr.state he hk hs hW hfs⟩, hpos, hdj⟩
 
-/-- **`PA` across writes on the stack and in the transcript's state** that keep the first claim's
+/-- **`PAcc` across writes on the stack and in the transcript's state** that keep the first claim's
 `mu`. -/
-theorem PA.state (he : Entry c) (h : PA c sp g d) (hk : Kept d.dmem d'.dmem)
+theorem PAcc.state (he : Entry c) (h : PAcc c sp g d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p ∨ InRange (reg c.m0 .rdx) stateSize p)
     (hfs : FsAt d'.dmem (reg c.m0 .rdx) sp')
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) 384) (hdf : d'.df = false) :
-    PA c sp' g d' := by
+    PAcc c sp' g d' := by
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := h.run
   have hag : AgreeBl (blk1239 c g) d.dmem d'.dmem := hr.agree_state he hs hW
   have hmuL : 24 * (firstM c).mu.length = 384 := by

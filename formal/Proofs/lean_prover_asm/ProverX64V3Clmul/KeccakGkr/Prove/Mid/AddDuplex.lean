@@ -59,8 +59,8 @@ theorem tabRs_pre : ∀ r < 8, (rs0 ++ [(93, 16)])[r]? = rs0[r]? := fun r hr ↦
 
 variable [Kraken.Labels] {c : Call} {sp : Sponge} {g : Nat → BitVec 64} {d : MachineData}
 
-/-- The transcript's state at `PA`. -/
-theorem PA.fsAt (h : PA c sp g d) : FsAt d.dmem (reg c.m0 .rdx) sp := by
+/-- The transcript's state at `PAcc`. -/
+theorem PAcc.fsAt (h : PAcc c sp g d) : FsAt d.dmem (reg c.m0 .rdx) sp := by
   obtain ⟨⟨_, _, hr⟩, -, -⟩ := h.run
   exact hr.ps.1
 
@@ -155,7 +155,7 @@ variable [Kraken.Labels]
 /-- **After `duplex`** (`c1608`): the accumulators freed, the transcript's sponge `duplexed`, four
 scalars having waited, no grind's challenge, region `8` the table. -/
 structure P1608 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  pa : PA c (duplexed (sp1 c)) g d
+  pa : PAcc c (duplexed (sp1 c)) g d
   four : (sp1 c).pending.length = 4
   ground : (sp1 c).ground = none
   tab : g 93 = addrOf redLabel
@@ -255,7 +255,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hs1 := hm.sameOutside_within hA.wf cW2
-    have hpa1 : PA c (sp1 c) g st1.data :=
+    have hpa1 : PAcc c (sp1 c) g st1.data :=
       hP.pa.keep he hk1 hs1 (fun p hp ↦ lim0_stack he hb0 hp) (mu_walk he hA rfl hm cWm2)
         (hm.df.trans hP.pa.k.df)
     obtain ⟨⟨lines, σc, hrun1⟩, -, -⟩ := hpa1.run

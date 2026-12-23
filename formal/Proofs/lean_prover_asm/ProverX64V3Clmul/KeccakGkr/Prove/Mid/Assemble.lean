@@ -14,7 +14,7 @@ those steps bundled in `MidH`:
 | step | proof | contracts |
 | --- | --- | --- |
 | `267 → 702` | `scan_267_702` | `ScanH` |
-| `702 → 883` | `folds_883` (with the dispatch's `DispSpec`) | `Folds883H` |
+| `702 → 883` | `folds_883` (with `K1`'s walk structures) | `Folds883H` |
 | `1590 → 1610` | `add_free` | `FreeSpec`, `DuplexSpec` |
 
 The steps still open (`883 → 1239`, `1239 → 1590`, `1610 → 1651`, `1651 → 1658`) stay hypotheses,
@@ -47,7 +47,7 @@ theorem SegStmt.mono (h : SegStmt H O₁ O₂ c₁ c₂ P₁ P₂) (hH : ∀ c, 
 /-- **From `267` to `1658`**, or a stop, with the proved steps (`MidH`) and the open ones under
 the contracts `Hr`. -/
 theorem mid_267_1658_of {Hr : Call → Prop} (D : DispCode WitnessProve.code K1)
-    (hds : ∀ {k c n Sd Si Sw Bf Val PreD PreI}, DispSpec D k c n Sd Si Sw Bf Val PreD PreI)
+    (I : InlCode WitnessProve.code K1)
     (h1239 : Sums1239Stmt Hr) (h1590 : Value1590Stmt Hr) (h1651 : AddSlotStmt Hr)
     (h1658 : AddPushStmt Hr) {k : Nat} {c : Call}
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
@@ -57,7 +57,7 @@ theorem mid_267_1658_of {Hr : Call → Prop} (D : DispCode WitnessProve.code K1)
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At1658 k c pl g' st') st :=
   mid_267_1658 (H := fun c ↦ MidH c ∧ Hr c)
     (scan_267_702.mono fun _ h ↦ h.1.1)
-    ((folds_883 (H := fun c ↦ MidH c ∧ Hr c) (fun _ h ↦ h.1.2.1) D hds))
+    ((folds_883 (H := fun c ↦ MidH c ∧ Hr c) (fun _ h ↦ h.1.2.1) D I))
     (h1239.mono fun _ h ↦ h.2) (h1590.mono fun _ h ↦ h.2)
     (add_1658 (add_free fun _ h ↦ ⟨h.1.2.2.1, h.1.2.2.2⟩) (h1651.mono fun _ h ↦ h.2)
       fun pl ↦ (h1658 pl).mono fun _ h ↦ h.2)
