@@ -100,10 +100,6 @@ def BufIs (m : MachineData) (buf : Buf 14) : Prop :=
 
 end Job
 
-/-- The ghosts that hold the start's: the regions' bases, the frame words the piece keeps, RBX. -/
-def keepG : List Nat :=
-  [18, 19, 20, 21, 22, 23, 24, 25, 26, 103, 202, 203, 204, 210, 213, 214, 215, 216, 217, 221, 222, 223, 224, 226]
-
 /-- The ghosts of the lookups' slots: the frame's for the first five, registers for the next three. -/
 def slotG : Nat → Nat
   | 0 => 209 | 1 => 208 | 2 => 207 | 3 => 206 | 4 => 205 | 5 => 115 | 6 => 112 | _ => 114

@@ -222,7 +222,8 @@ theorem common_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitV
     exact hmap i hi
   have hoff : ∀ p, Fr J p → OffRt J.σ0 J.T J.tbs J.off J.lines p := fun p hp =>
     hpre.2.2.2.2.2.2.2.2.2.1 p (.inr (.inr hp))
-  refine ⟨⟨σ, hrt.frame (hm.kept_ro hA.wf) (leaf_out hJ hc hA hm le_rfl hw) fun p hp => ⟨hrt.offRt (hoff p hp) (hms p hp),
+  refine ⟨⟨σ, hrt.frame (hm.kept_ro hA.wf) (leaf_out hJ hc hA hm le_rfl hw) fun p hp =>
+    ⟨hrt.offRt (hoff p hp) (hms p hp),
     fun hT => hpre.2.2.2.2.2.2.2.2.2.2.1 p (.inr hp) (fillJ_of_reads (fillReads_of_T56 hT)),
     hrt.not_blocks (hoff p hp) (hms p hp) fun ⟨b, hb, hin⟩ => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2 b hb p hin hp⟩⟩,
     hm.df.trans hdf, fun x hx => (hkg x hx).trans (hk x hx)⟩
@@ -230,10 +231,8 @@ theorem common_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitV
 /-! ## The ghosts an edge gives -/
 
 /-- The ghosts an edge keeps: ghost 17 (the frame's base) and the start's (`keepG`). -/
-def keepOk (σ : List (Nat × Sym)) : Bool := (17 :: keepG).all fun x => sv σ x == .var x
+def keepOk (σ : List (Nat × Sym)) : Bool := svKeep σ (17 :: keepG)
 
-/-- The ghosts `σ` gives are the expressions `l` says. -/
-def svIs (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun q => sv σ q.1 == q.2
 
 omit [Host] in
 theorem gOf_of_sv [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} {e : Sym} (h : sv σ x = e) :
@@ -299,13 +298,6 @@ theorem new_reads (hJ : Start J) {d : MachineData} (hk : Kept J.m0.dmem d.dmem) 
     fun i hi => (hr i hi).not_out hJ⟩
 
 /-! ## `Memory::cell`'s address -/
-
-/-- `Memory::cell`'s address of the cell `x` from its page's address, the 8 bytes of region 13: the zero cell when
-the page is null, else the page plus `32 (x mod 2^16)`. -/
-def cellS (x : Sym) : Sym :=
-  .ite (.cmp .eq .W64 (.bin .and .W64 (.load 13 0 8) (.load 13 0 8)) (.lit 0))
-    (.label ProverAsm.Statement.Build.X64.unwrittenCellLabel)
-    (.bin .add .W64 (.load 13 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 x) (.lit 5)))
 
 omit [Host] in
 /-- **The cell's address** in a page at a nonzero address. -/
@@ -396,12 +388,21 @@ theorem bounds_row {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
 
 /-! ## Kept ghosts, new regions, cells -/
 
-/-- The ghosts `l` that `σ` keeps. -/
-def svKeep (σ : List (Nat × Sym)) (l : List Nat) : Bool := l.all fun x => sv σ x == .var x
 
 omit [Host] in
 theorem svKeep_sub {σ : List (Nat × Sym)} {l l' : List Nat} (h : svKeep σ (l ++ l') = true) : svKeep σ l = true :=
   List.all_eq_true.mpr fun x hx => List.all_eq_true.mp h x (List.mem_append_left _ hx)
+
+omit [Host] in
+/-- `keepOk` from the ghosts an edge keeps, a list holding `17` and `keepG`. -/
+theorem keepOk_of {σ : List (Nat × Sym)} {l : List Nat} (h : svKeep σ l = true)
+    (hs : (17 :: keepG).all (· ∈ l) = true) : keepOk σ = true :=
+  List.all_eq_true.mpr fun x hx => List.all_eq_true.mp h x (of_decide_eq_true (List.all_eq_true.mp hs x hx))
+
+omit [Host] in
+theorem svKeep_of {σ : List (Nat × Sym)} {l l' : List Nat} (h : svKeep σ l = true) (hs : l'.all (· ∈ l) = true) :
+    svKeep σ l' = true :=
+  List.all_eq_true.mpr fun x hx => List.all_eq_true.mp h x (of_decide_eq_true (List.all_eq_true.mp hs x hx))
 
 /-- **The ghosts an edge keeps.** -/
 theorem gOf_svKeep {σ : List (Nat × Sym)} {l : List Nat} (h : svKeep σ l = true) {c : Cut2} {kk : Nat}
@@ -473,8 +474,6 @@ theorem op4 {c : Cut2} (hc : RowCut c) (h12 : c.rs[12]? = some (34, 48)) (hro : 
   rw [off_off]
   exact reg_same hc hA hr12 (by decide) (by decide) hro (by omega) (hmap _ (by omega))
 
-/-- The ghosts a row-loop edge keeps for `RowIn`: the row, its regions' bases, the count, the product. -/
-def rowG : List Nat := [27, 33, 34, 220, 225, 229]
 
 /-- **`RowIn` after a leaf** that keeps `rowG` and the start's ghosts and writes the frame below the buffer. -/
 theorem rowIn_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -485,7 +484,10 @@ theorem rowIn_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
   have hwf : writesWithin Sy [(0, 8, frameSize + 8)] = true := by
     simp only [writesWithin, List.all_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
       beq_iff_eq, decide_eq_true_eq] at hwb ⊢
-    exact fun w hw => ⟨⟨(hwb w hw).1.1, (hwb w hw).1.2⟩, by have := (hwb w hw).2; simp only [bufOff, frameSize] at this ⊢; omega⟩
+    exact fun w hw => ⟨⟨(hwb w hw).1.1, (hwb w hw).1.2⟩, by
+      have := (hwb w hw).2
+      simp only [bufOff, frameSize] at this ⊢
+      omega⟩
   have e : ∀ x ∈ rowG, gOf σ (c.envAt k g st.data) x = g x := fun x hx => gOf_svKeep hrg hx
   obtain ⟨⟨hC, h27, hjl, h220, h225, hbuf, hrow, hOp⟩, h229, hprog⟩ := h
   refine ⟨⟨common_leaf hJ hc hA hm hwf hC fun x hx => gOf_keep hkp (List.mem_cons_of_mem _ hx),

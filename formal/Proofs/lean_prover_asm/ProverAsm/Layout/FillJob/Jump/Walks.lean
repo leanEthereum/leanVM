@@ -22,7 +22,7 @@ here with the walks' states (`edge_A_B_j`, `j` the leaf's state), under the ghos
 namespace ProverAsm.Layout.FillJob.Jump
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Contract.Layout.FillJobJump (code)
+open ProverAsm.Contract.Layout.FillJobJump (code bufOff)
 
 set_option Elab.async false
 
@@ -309,6 +309,28 @@ theorem edge_cB_cB_0 : edgeOk2 (mkσ [] cB cB wB.S0) cB cB 10 wB.S0 dirtyAll = t
 theorem edge_cB_cB_1 : edgeOk2 (mkσ [] cB cB wB.S1) cB cB 10 wB.S1 dirtyAll = true := by heavy_decide
 theorem edge_cB_cE_1 : edgeOk2 (mkσ [] cB cE wB.S1) cB cE 10 wB.S1 dirtyAll = true := by heavy_decide
 theorem edge_cW_cE_0 : edgeOk2 (mkσ [] cW cE wW.S0) cW cE 10 wW.S0 dirtyAll = true := by heavy_decide
+
+/-! ## The row loop's leaves: their ghosts and writes (`Jump.RowStepsC`) -/
+
+theorem sv_cC0 : svIs (mkσ [] cC0 cC1 wC0.S0) [(112, .load 12 8 4), (201, .load 12 12 4),
+    (101, cellS (.var 101)), (35, cellS (.var 101))] = true := by heavy_decide
+theorem kp_cC0 : svKeep (mkσ [] cC0 cC1 wC0.S0) (rowG ++ [200, 113, 114, 115] ++ 17 :: keepG) = true := by
+  heavy_decide
+theorem wb_cC0 : writesWithin wC0.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
+
+theorem sv_cC2 : svIs (mkσ [] cC2 cC3 wC2.S0) [(106, cellS (.var 112)), (35, cellS (.var 112))] = true := by
+  heavy_decide
+theorem kp_cC2 : svKeep (mkσ [] cC2 cC3 wC2.S0)
+    (rowG ++ [200, 101, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 228] ++ 17 :: keepG) = true := by
+  heavy_decide
+theorem wb_cC2 : writesWithin wC2.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
+
+theorem sv_cC4 : svIs (mkσ [] cC4 cC5 wC4.S0) [(101, cellS (.var 115)), (35, cellS (.var 115))] = true := by
+  heavy_decide
+theorem kp_cC4 : svKeep (mkσ [] cC4 cC5 wC4.S0)
+    (rowG ++ [200, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 227, 228] ++ 17 :: keepG) = true := by
+  heavy_decide
+theorem wb_cC4 : writesWithin wC4.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
 
 end
 

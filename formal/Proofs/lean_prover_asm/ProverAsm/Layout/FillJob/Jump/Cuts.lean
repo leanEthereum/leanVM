@@ -821,6 +821,28 @@ def mkσ (ex : List Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
       | _, _ => σ
     else σ) σ2
 
+/-! ## What a leaf's ghosts are -/
+
+/-- The ghosts that hold the start's: the regions' bases, the frame words the piece keeps, RBX. -/
+def keepG : List Nat :=
+  [18, 19, 20, 21, 22, 23, 24, 25, 26, 103, 202, 203, 204, 210, 213, 214, 215, 216, 217, 221, 222, 223, 224, 226]
+
+/-- The ghosts `σ` gives are the expressions `l` says. -/
+def svIs (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun q => sv σ q.1 == q.2
+
+/-- The ghosts `l` that `σ` keeps. -/
+def svKeep (σ : List (Nat × Sym)) (l : List Nat) : Bool := l.all fun x => sv σ x == .var x
+
+/-- The ghosts a row-loop edge keeps for `RowIn`: the row, its regions' bases, the count, the product. -/
+def rowG : List Nat := [27, 33, 34, 220, 225, 229]
+
+/-- `Memory::cell`'s address of the cell `x` from its page's address, the 8 bytes of region 13: the zero cell when
+the page is null, else the page plus `32 (x mod 2^16)`. -/
+def cellS (x : Sym) : Sym :=
+  .ite (.cmp .eq .W64 (.bin .and .W64 (.load 13 0 8) (.load 13 0 8)) (.lit 0))
+    (.label ProverAsm.Statement.Build.X64.unwrittenCellLabel)
+    (.bin .add .W64 (.load 13 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 x) (.lit 5)))
+
 end
 
 end ProverAsm.Layout.FillJob.Jump

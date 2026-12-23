@@ -1,8 +1,6 @@
 module
 
 public import ProverAsm.Layout.FillJob.Jump.RowStepsKit
-public meta import ProverAsm.Layout.FillJob.Jump.RowStepsKit
-public meta import ProverAsm.Layout.FillJob.Jump.Walks
 
 /-!
 # `JUMP`'s row loop: the steps of `Memory::cell`'s page loads
@@ -30,30 +28,12 @@ theorem rowCut_cC3 : RowCut cC3 := ⟨rfl, rfl, rfl, by decide, by decide⟩
 theorem rowCut_cC4 : RowCut cC4 := ⟨rfl, rfl, rfl, by decide, by decide⟩
 theorem rowCut_cC5 : RowCut cC5 := ⟨rfl, rfl, rfl, by decide, by decide⟩
 
-/-! ## The edges' decidable facts -/
-
-theorem sv_cC0 : svIs (mkσ [] cC0 cC1 wC0.S0) [(112, .load 12 8 4), (201, .load 12 12 4),
-    (101, cellS (.var 101)), (35, cellS (.var 101))] = true := by heavy_decide
-theorem kp_cC0 : svKeep (mkσ [] cC0 cC1 wC0.S0) (rowG ++ [200, 113, 114, 115]) = true := by heavy_decide
-theorem keep_cC0 : keepOk (mkσ [] cC0 cC1 wC0.S0) = true := by heavy_decide
-theorem wb_cC0 : writesWithin wC0.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
-theorem al_cC0 : cC0.S.aliases.lookup (.var 200) = some (11, 0) := by heavy_decide
-
-theorem sv_cC2 : svIs (mkσ [] cC2 cC3 wC2.S0) [(106, cellS (.var 112)), (35, cellS (.var 112))] = true := by
-  heavy_decide
-theorem kp_cC2 : svKeep (mkσ [] cC2 cC3 wC2.S0)
-    (rowG ++ [200, 101, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 228]) = true := by heavy_decide
-theorem keep_cC2 : keepOk (mkσ [] cC2 cC3 wC2.S0) = true := by heavy_decide
-theorem wb_cC2 : writesWithin wC2.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
-theorem al_cC2 : cC2.S.aliases.lookup (.var 200) = some (11, 0) := by heavy_decide
-
-theorem sv_cC4 : svIs (mkσ [] cC4 cC5 wC4.S0) [(101, cellS (.var 115)), (35, cellS (.var 115))] = true := by
-  heavy_decide
-theorem kp_cC4 : svKeep (mkσ [] cC4 cC5 wC4.S0)
-    (rowG ++ [200, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 227, 228]) = true := by heavy_decide
-theorem keep_cC4 : keepOk (mkσ [] cC4 cC5 wC4.S0) = true := by heavy_decide
-theorem wb_cC4 : writesWithin wC4.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
-theorem al_cC4 : cC4.S.aliases.lookup (.var 200) = some (11, 0) := by heavy_decide
+theorem keep_cC0 : keepOk (mkσ [] cC0 cC1 wC0.S0) = true := keepOk_of kp_cC0 (by decide)
+theorem keep_cC2 : keepOk (mkσ [] cC2 cC3 wC2.S0) = true := keepOk_of kp_cC2 (by decide)
+theorem keep_cC4 : keepOk (mkσ [] cC4 cC5 wC4.S0) = true := keepOk_of kp_cC4 (by decide)
+theorem al_cC0 : cC0.S.aliases.lookup (.var 200) = some (11, 0) := by decide
+theorem al_cC2 : cC2.S.aliases.lookup (.var 200) = some (11, 0) := by decide
+theorem al_cC4 : cC4.S.aliases.lookup (.var 200) = some (11, 0) := by decide
 
 theorem fr_cC1 : ∀ r < cC1.rs.length, r ∉ cC1.ro → r = 0 ∨ r = 5 := by decide
 theorem fr_cC3 : ∀ r < cC3.rs.length, r ∉ cC3.ro → r = 0 ∨ r = 5 := by decide
@@ -67,7 +47,10 @@ theorem wf_of_wb {S : SState} (h : writesWithin S [(0, 8, bufOff + 8)] = true) :
     writesWithin S [(0, 8, frameSize + 8)] = true := by
   simp only [writesWithin, List.all_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
     beq_iff_eq, decide_eq_true_eq] at h ⊢
-  exact fun w hw => ⟨⟨(h w hw).1.1, (h w hw).1.2⟩, by have := (h w hw).2; simp only [bufOff, frameSize] at this ⊢; omega⟩
+  exact fun w hw => ⟨⟨(h w hw).1.1, (h w hw).1.2⟩, by
+    have := (h w hw).2
+    simp only [bufOff, frameSize] at this ⊢
+    omega⟩
 
 /-- **`cC0`'s step**: to `cC1`, the cell's load. -/
 theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
@@ -92,8 +75,8 @@ theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wC0 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have ek := fun x (hx : x ∈ rowG ++ [200, 113, 114, 115]) => gOf_svKeep kp_cC0 hx (c := cC0) (kk := k) (g := g)
-    (d := st.data)
+  have ek := fun x (hx : x ∈ rowG ++ [200, 113, 114, 115]) =>
+    gOf_svKeep (svKeep_sub kp_cC0) hx (c := cC0) (kk := k) (g := g) (d := st.data)
   have e101 := (gOf_svIs sv_cC0 (x := 101) (e := cellS (.var 101)) (by decide)).trans hcell
   have e35 := (gOf_svIs sv_cC0 (x := 35) (e := cellS (.var 101)) (by decide)).trans hcell
   have e17 := gOf_keep keep_cC0 (c := cC0) (kk := k) (g := g) (d := st.data) (x := 17) (by decide)
@@ -112,7 +95,7 @@ theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
     · exact alias_keep hA (e := .var 200) (r := 11) (o := 0) al_cC0 rfl rfl (ek 33 (by decide))
         (by rw [eval_var_envAt, eval_var_envAt, ek 200 (by decide)])
     · exact alias_new (c := cC1) (r := 13) rfl (by rw [eval_var_envAt, e101, e35])
-  refine ⟨j, rowIn_leaf hJ rowCut_cC0 hA hm wb_cC0 keep_cC0 (svKeep_sub kp_cC0) hRI,
+  refine ⟨j, rowIn_leaf hJ rowCut_cC0 hA hm wb_cC0 keep_cC0 (svKeep_of kp_cC0 (by decide)) hRI,
     fun i hi => absurd hi (by simp), ⟨fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide)⟩, ?_, fun h => absurd h (by decide),
     fun _ => ld_leaf hJ rowCut_cC0 hA hm (wf_of_wb wb_cC0) h22 e35 hrd hby, fun h => absurd h (by decide)⟩
@@ -148,7 +131,7 @@ theorem step_cC2 (hp : Placed code k) (hJ : Start J) : StepOk k J 4 := by
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have ek := fun x (hx : x ∈ rowG ++ [200, 101, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 228]) =>
-    gOf_svKeep kp_cC2 hx (c := cC2) (kk := k) (g := g) (d := st.data)
+    gOf_svKeep (svKeep_sub kp_cC2) hx (c := cC2) (kk := k) (g := g) (d := st.data)
   have e106 := (gOf_svIs sv_cC2 (x := 106) (e := cellS (.var 112)) (by decide)).trans hcell
   have e35 := (gOf_svIs sv_cC2 (x := 35) (e := cellS (.var 112)) (by decide)).trans hcell
   have e17 := gOf_keep keep_cC2 (c := cC2) (kk := k) (g := g) (d := st.data) (x := 17) (by decide)
@@ -167,7 +150,7 @@ theorem step_cC2 (hp : Placed code k) (hJ : Start J) : StepOk k J 4 := by
     · exact alias_keep hA (e := .var 200) (r := 11) (o := 0) al_cC2 rfl rfl (ek 33 (by decide))
         (by rw [eval_var_envAt, eval_var_envAt, ek 200 (by decide)])
     · exact alias_new (c := cC3) (r := 13) rfl (by rw [eval_var_envAt, e106, e35])
-  refine ⟨j, rowIn_leaf hJ rowCut_cC2 hA hm wb_cC2 keep_cC2 (svKeep_sub kp_cC2) hRI, fun i hi => ?_,
+  refine ⟨j, rowIn_leaf hJ rowCut_cC2 hA hm wb_cC2 keep_cC2 (svKeep_of kp_cC2 (by decide)) hRI, fun i hi => ?_,
     ⟨fun _ => by rw [ek 228 (by decide)]; exact hCl.1 (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide)⟩, ?_, fun h => absurd h (by decide),
     fun _ => ld_leaf hJ rowCut_cC2 hA hm (wf_of_wb wb_cC2) h22 e35 hrd hby,
@@ -203,7 +186,7 @@ theorem step_cC4 (hp : Placed code k) (hJ : Start J) : StepOk k J 6 := by
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have ek := fun x (hx : x ∈ rowG ++ [200, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 227, 228]) =>
-    gOf_svKeep kp_cC4 hx (c := cC4) (kk := k) (g := g) (d := st.data)
+    gOf_svKeep (svKeep_sub kp_cC4) hx (c := cC4) (kk := k) (g := g) (d := st.data)
   have e101 := (gOf_svIs sv_cC4 (x := 101) (e := cellS (.var 115)) (by decide)).trans hcell
   have e35 := (gOf_svIs sv_cC4 (x := 35) (e := cellS (.var 115)) (by decide)).trans hcell
   have e17 := gOf_keep keep_cC4 (c := cC4) (kk := k) (g := g) (d := st.data) (x := 17) (by decide)
@@ -222,7 +205,7 @@ theorem step_cC4 (hp : Placed code k) (hJ : Start J) : StepOk k J 6 := by
     · exact alias_keep hA (e := .var 200) (r := 11) (o := 0) al_cC4 rfl rfl (ek 33 (by decide))
         (by rw [eval_var_envAt, eval_var_envAt, ek 200 (by decide)])
     · exact alias_new (c := cC5) (r := 13) rfl (by rw [eval_var_envAt, e101, e35])
-  refine ⟨j, rowIn_leaf hJ rowCut_cC4 hA hm wb_cC4 keep_cC4 (svKeep_sub kp_cC4) hRI, fun i hi => ?_,
+  refine ⟨j, rowIn_leaf hJ rowCut_cC4 hA hm wb_cC4 keep_cC4 (svKeep_of kp_cC4 (by decide)) hRI, fun i hi => ?_,
     ⟨fun _ => by rw [ek 228 (by decide)]; exact hCl.1 (by decide),
       fun _ => by rw [ek 227 (by decide)]; exact hCl.2.1 (by decide), fun h => absurd h (by decide)⟩,
     fun q hq => absurd hq (by simp [cPend]), fun h => absurd h (by decide),
