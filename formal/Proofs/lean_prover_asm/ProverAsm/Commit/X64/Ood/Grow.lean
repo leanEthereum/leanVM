@@ -124,13 +124,18 @@ theorem poolReads_not_own (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc spo
     {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d) (hD : DispatchRt rt σ0 σ pool wp cell T sc fr lines m0 d)
     {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) : ¬ σ.own q := fun ho => by
-  rcases hq with hs | ⟨i, hi, hc⟩
+  have hq' : DispatchReads pool wp T cell m0.dmem q ∨
+      ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q := by
+    rcases hq with h | h | h | h | h | h
+    exacts [.inl (.inl h), .inl (.inr (.inl h)), .inl (.inr (.inr (.inl h))), .inl (.inr (.inr (.inr (.inl h)))),
+      .inl (.inr (.inr (.inr (.inr h)))), .inr h]
+  rcases hq' with hs | ⟨i, hi, hc⟩
   · obtain ⟨-, ho0, -, hin⟩ := h.2.2.1.2.2.2.2.1.2.2.2 q hs
     rcases hrt.2.2.2.1 q ho with (h0 | h0) | h0
     · exact ho0 h0
     · obtain ⟨r, hr, hin'⟩ := blocks_regions h0
       exact hin ⟨r, List.mem_append_left _ hr, hin'⟩
-    · have := PoolReady.reads_mapped h.2.2.2.2.1 (.inl hs)
+    · have := PoolReady.reads_mapped h.2.2.2.2.1 hq
       unfold Unm at h0
       rw [Option.isNone_iff_eq_none.mp h0] at this
       cases this
