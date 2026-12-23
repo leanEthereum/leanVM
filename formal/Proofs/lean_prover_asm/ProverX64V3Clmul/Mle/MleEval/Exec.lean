@@ -64,7 +64,7 @@ open ProverX64V3Clmul.Mle.FoldLadder (withAtoms)
 @[expose] public section
 
 /-- `mle_eval`'s reduction table. -/
-def evalConst : Label := ".LCPI751_0"
+def reduceConst : Label := ".LCPI751_0"
 
 /-- The frame's environment, RSP at offset `o`. -/
 def frameS (o : Nat) : SState := init [168] [(.rsp, .ptr 0 o)] (bounds := [alignFactAt 0 56 16])
@@ -83,7 +83,7 @@ def bS : SState :=
 
 /-- After `malloc` in path B: region 1 the reduction's table. -/
 def b2S : SState :=
-  initRo [1] [168, 16] [(.rsp, .ptr 0 8)] [(evalConst, 1)] [alignFactAt 0 56 16, alignFact 1 16]
+  initRo [1] [168, 16] [(.rsp, .ptr 0 8)] [(reduceConst, 1)] [alignFactAt 0 56 16, alignFact 1 16]
 
 /-- At `L37`: region 0 `table[i]` and `table[i + 1]` at `R12 + 8 RAX`; XMM0, XMM1, XMM6 (the
 coordinate and the table) their atoms. -/
@@ -226,12 +226,12 @@ open ProverX64V3Clmul.Pool.MleEvalPar.Eval (acc0L acc1L acc2L xl xr)
 theorem entry_mem : wEntry.S0.mem = entryWrites ∧ wEntry.S1.mem = entryWrites ∧
     wEntry.S2.mem = entryWrites ∧ wEntry.S3.mem = entryWrites ∧
     wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S4.reg .rsp = some (.ptr 0 0) := by
-  heavy_decide
+  decide +kernel
 
 theorem entry_regs : ∀ S ∈ [wEntry.S1, wEntry.S2, wEntry.S3],
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rbx = some (.reg .r8) ∧ S.reg .r12 = some (.reg .rsi) ∧
     S.reg .r15 = some (.reg .rdx) ∧ keepsAll S [.rcx, .rdi, .rbp, .r13, .r14] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem entryWrites_in : ∀ w ∈ entryWrites, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 160 := by decide
 
@@ -241,7 +241,7 @@ theorem entryWrites_pushed : ∀ j < 6, ∀ t < 8,
 
 theorem a_out : wA.S0.mem = aWrites ∧ wA.S0.reg .rsp = some (.ptr 0 168) ∧
     ∀ j < 6, wA.S0.reg (pushedAt j) = some (.load 0 (112 + 8 * j) 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem aWrites_find : ∀ t < 8, findWrite 2 (0 + t) aWrites = some (.load 1 0 8, t) ∧
     findWrite 2 (8 + t) aWrites = some (.lit 0, t) ∧ findWrite 2 (16 + t) aWrites = some (.lit 0, t) := by
@@ -253,7 +253,7 @@ theorem b_out : wB.S1.mem = bWrites ∧ wB.S1.reg .rsp = some (.ptr 0 0) ∧
     wB.S1.reg .rdi = some (x24 halfS) ∧ wB.S1.reg .rbp = some (x24 halfS) ∧
     wB.S1.reg .r14 = some halfS ∧ wB.S1.reg .r13 = some (.load 1 16 8) ∧
     keepsAll wB.S1 [.rbx, .r12, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem bWrites_in : ∀ w ∈ bWrites, w.r = 0 ∧ w.off + w.n ≤ 72 := by decide
 
@@ -272,7 +272,7 @@ theorem b2_loop : wB2.S1.mem = [] ∧ wB2.S1.reg .rax = some (.lit 0) ∧
     wB2.S1.vreg .mm6 = some [.load 0 56 8, .load 0 64 8] ∧
     wB2.S1.vreg .mm1 = some [.load 1 0 8, .load 1 8 8] ∧ wB2.S1.vreg .mm0 = some [.reg .r13] ∧
     wB2.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem kPre_out : wKPre.S1.mem = [] ∧ wKPre.S1.reg .r8 = some (.load 0 0 8) ∧
     wKPre.S1.reg .r9 = some (.bin .xor .W64 (.load 0 8 8) (.load 0 0 8)) ∧
@@ -280,7 +280,7 @@ theorem kPre_out : wKPre.S1.mem = [] ∧ wKPre.S1.reg .r8 = some (.load 0 0 8) �
     wKPre.S1.vreg .mm2 = some [.bin .xor .W64 (.load 0 8 8) (.load 0 0 8)] ∧
     wKPre.S1.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧ wKPre.S1.vreg .mm1 = some (mkLanes 8 (.vreg .mm1)) ∧
     wKPre.S1.vreg .mm6 = some (mkLanes 8 (.vreg .mm6)) ∧ wKPre.S0.reg .rsp = some (.reg .rsp) := by
-  heavy_decide
+  decide +kernel
 
 theorem kPost_out : wKPost.S0.mem = kWrites ∧ wKPost.S1.mem = kWrites ∧
     wKPost.S0.reg .rax = some (.bin .add .W64 (.lit 2) (.reg .rax)) ∧
@@ -291,7 +291,7 @@ theorem kPost_out : wKPost.S0.mem = kWrites ∧ wKPost.S1.mem = kWrites ∧
     keepsAll wKPost.S1 [.rbx, .rsi, .rdi, .rbp, .r12, .r13, .r14, .r15] = true ∧
     (∀ S ∈ [wKPost.S0, wKPost.S1], S.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧
       S.vreg .mm1 = some (mkLanes 8 (.vreg .mm1)) ∧ S.vreg .mm6 = some (mkLanes 8 (.vreg .mm6))) := by
-  heavy_decide
+  decide +kernel
 
 theorem kWrites_in : ∀ w ∈ kWrites, w.r = 0 ∧ w.off + w.n ≤ 24 := by decide
 
@@ -305,7 +305,7 @@ theorem l41_out : wL41.S0.mem = l41Writes ∧ wL41.S0.reg .rsp = some (.ptr 0 0)
     wL41.S0.reg .rdx = some (.bin .add .W64 (.lit 24) (.reg .rcx)) ∧
     wL41.S0.reg .rcx = some (.bin .sub .W64 (.reg .rbx) (.lit 1)) ∧
     keepsAll wL41.S0 [.rdi, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem l41Writes_in : ∀ w ∈ l41Writes, w.r = 0 ∧ w.off + w.n ≤ 56 := by decide
 
@@ -317,26 +317,26 @@ theorem l41Writes_find : ∀ t < 8, findWrite 0 (0 + t) l41Writes = some (.retAd
 
 theorem epi_out : ∀ S ∈ [wEpi.S0, wRet.S0], S.mem = [] ∧ S.reg .rsp = some (.ptr 0 168) ∧
     ∀ j < 6, S.reg (pushedAt j) = some (.load 0 (112 + 8 * j) 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem c_out : wC.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 16, 8, .reg .rcx⟩, ⟨0, 24, 8, .reg .rdi⟩] ∧
     wC.S0.reg .rsp = some (.ptr 0 0) ∧ wC.S0.reg .rdi = some (.ptr 0 72) ∧
     wC.S0.reg .rsi = some (.reg .rcx) ∧ wC.S0.reg .rdx = some lvS ∧ wC.S0.reg .r13 = some lvS ∧
     keepsAll wC.S0 [.rbx, .rbp, .r12, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem c2_out : wC2.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 56, 8, rowsS⟩] ∧
     wC2.S1.reg .rsp = some (.ptr 0 0) ∧ wC2.S1.reg .rdi = some (x24 rowsS) ∧
     wC2.S1.reg .rbp = some (x24 rowsS) ∧ wC2.S1.reg .r14 = some (.bin .shl .W64 (.lit 1) (.reg .r13)) ∧
     wC2.S1.reg .r15 = some (.bin .and .W64 (.reg .r15) (.un .neg .W64 (.bin .shl .W64 (.lit 1) (.reg .r13)))) ∧
     keepsAll wC2.S1 [.rbx, .r12, .r13] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem c3_out : wC3.S1.mem = [] ∧ wC3.S1.reg .rsp = some (.ptr 0 8) ∧
     wC3.S1.reg .rdi = some (.load 0 24 8) ∧
     keepsAll wC3.S1 [.rax, .rbx, .rbp, .r12, .r13, .r14, .r15] = true ∧
     wC3.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem c4_out : wC4.S2.mem = [] ∧ wC4.S2.reg .rcx = some (.lit 0) ∧
     wC4.S2.reg .rdx = some (.bin .shl .W64 chunksS (.lit 6)) ∧
@@ -345,21 +345,21 @@ theorem c4_out : wC4.S2.mem = [] ∧ wC4.S2.reg .rcx = some (.lit 0) ∧
     wC4.S2.reg .rsp = some (.ptr 0 8) ∧
     keepsAll wC4.S2 [.rax, .rbx, .rdi, .rbp, .r12, .r13, .r14, .r15] = true ∧
     wC4.S2.vreg .mm0 = some [.load 1 0 8, .load 1 8 8] ∧ wC4.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem row_out : wRow.S0.mem = [] ∧ wRow.S0.reg .r9 = some (.reg .rsi) ∧
     wRow.S0.reg .r10 = some (.lit 0) ∧
     keepsAll wRow.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r12, .r13, .r14, .r15] = true ∧
     wRow.S0.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧ wRow.S0.vreg .mm1 = some [.lit 0, .lit 0] ∧
     wRow.S0.vreg .mm2 = some [.lit 0, .lit 0] ∧ wRow.S0.vreg .mm3 = some [.lit 0, .lit 0] := by
-  heavy_decide
+  decide +kernel
 
 theorem dot_out : wDot.S0.mem = [] ∧ wDot.S0.reg .r9 = some (.bin .add .W64 (.lit 192) (.reg .r9)) ∧
     wDot.S0.reg .r10 = some (.bin .add .W64 (.lit 64) (.reg .r10)) ∧
     keepsAll wDot.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r12, .r13, .r14, .r15] = true ∧
     wDot.S0.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧ wDot.S0.vreg .mm1 = some acc2L ∧
     wDot.S0.vreg .mm2 = some acc1L ∧ wDot.S0.vreg .mm3 = some acc0L := by
-  heavy_decide
+  decide +kernel
 
 theorem fold_out : wFold.S0.mem = [] ∧
     wFold.S0.reg .r15 = some (.bin .sub .W64 (.reg .r15) (.reg .r14)) ∧
@@ -369,14 +369,14 @@ theorem fold_out : wFold.S0.mem = [] ∧
     wFold.S0.vreg .mm2 = some [xl .mm3 3 1, xl .mm2 3 1] ∧
     wFold.S0.vreg .mm3 = some [.bin .shr .W64 (xl .mm3 3 1) (.lit 60), .bin .shr .W64 (xl .mm2 3 1) (.lit 60)] ∧
     wFold.S0.vreg .mm4 = some [xl .mm3 2 0, xl .mm2 2 0] := by
-  heavy_decide
+  decide +kernel
 
 theorem rowEnd_out : wRowEnd.S0.mem = rowWrites ∧
     wRowEnd.S0.reg .rcx = some (.bin .add .W64 (.reg .rcx) (.lit 1)) ∧
     wRowEnd.S0.reg .r12 = some (.bin .add .W64 (.reg .r8) (.reg .r12)) ∧
     keepsAll wRowEnd.S0 [.rax, .rbx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r13, .r14, .r15] = true ∧
     wRowEnd.S0.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) := by
-  heavy_decide
+  decide +kernel
 
 theorem rowWrites_in : ∀ w ∈ rowWrites, w.r = 0 ∧ w.off + w.n ≤ 24 := by decide
 
@@ -390,7 +390,7 @@ theorem l24_out : wL24.S0.mem = l24Writes ∧ wL24.S0.reg .rsp = some (.ptr 0 0)
     wL24.S0.reg .rdx = some (.bin .add .W64 (.load 0 16 8) (.bin .mul .W64 l3S (.lit 8))) ∧
     wL24.S0.reg .rcx = some (.bin .sub .W64 (.reg .rbx) (.reg .r13)) ∧
     keepsAll wL24.S0 [.rdi, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem l24Writes_in : ∀ w ∈ l24Writes, w.r = 0 ∧ w.off + w.n ≤ 56 := by decide
 
@@ -405,17 +405,17 @@ theorem free_out : wFree.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wFree.S1.reg .rs
     keepsAll wFree.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true ∧
     wFree.S0.mem = [] ∧ wFree.S0.reg .rsp = some (.ptr 0 8) ∧
     keepsAll wFree.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem stops_out : ∀ S ∈ [wP287.S0, wP309.S0, wP315.S0],
     S.mem = [⟨0, 0, 8, .retAddr⟩] := by
-  heavy_decide
+  decide +kernel
 
-theorem code_len : 224 ≤ code.length := by heavy_decide
+theorem code_len : 224 ≤ code.length := by decide +kernel
 
-theorem k_eq : ProverX64V3Clmul.Pool.slice code 199 25 = kProg := by heavy_decide
+theorem k_eq : ProverX64V3Clmul.Pool.slice code 199 25 = kProg := by decide +kernel
 
-theorem rowTail_eq : ProverX64V3Clmul.Pool.slice code 139 18 = rowTailProg := by heavy_decide
+theorem rowTail_eq : ProverX64V3Clmul.Pool.slice code 139 18 = rowTailProg := by decide +kernel
 
 end
 

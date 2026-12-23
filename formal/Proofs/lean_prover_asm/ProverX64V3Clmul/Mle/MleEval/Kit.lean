@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Mle.FillTab.Mid
 public import ProverX64V3Clmul.Mle.EqTab.Proof
 public import ProverX64V3Clmul.Field.Powers.Facts
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverX64V3Clmul.Mle.FillTab.Bridge
+public import ProverAsm.Runtime.DispatchRt
 
 /-!
 # `mle_eval`'s runtime bookkeeping
@@ -18,6 +20,8 @@ What the paths share about the runtime and the frame:
 - `apart_handed`: a block `malloc` hands out is apart from bytes mapped at its call and not the
   runtime's.
 - `frame_writes`: the frame's own writes, below the entry's RSP, keep the runtime's state.
+- `live_of_pos`: with every live block of a byte (`LivePos`), a callee's live blocks of a byte
+  that are no scratch line are the old blocks that are none of the scratches' blocks.
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval
@@ -45,22 +49,41 @@ theorem Area.below {S T d : Nat} {a : BitVec 64} {n : Nat} (h : Area S σ m0 a n
   rw [toNat_sub_of (by omega), hrd]
   omega
 
-/-- The first `n'` bytes of a region from offset `o`. -/
-theorem Area.sub {S : Nat} {a : BitVec 64} {n o n' : Nat} (h : Area S σ m0 a n) (hon : o + n' ≤ n)
-    (hn' : 0 < n') :
-    Area S σ m0 (a + BitVec.ofNat 64 o) n' := by
-  obtain ⟨hm, hnw, hap, hga, hown⟩ := h
+omit [Kraken.Labels] in
+/-- Apartness of a region's bytes from offset `o`. -/
+theorem Apart.sub_left {a b : BitVec 64} {n N o : Nat} (h : Apart a n b N) (hnw : NoWrap a n) (ho : o ≤ n) :
+    Apart (a + BitVec.ofNat 64 o) (n - o) b N := by
   unfold NoWrap at hnw
-  have ht : (a + BitVec.ofNat 64 o).toNat = a.toNat + o :=
-    ProverX64V3Clmul.Mle.EqTabSer.toNat_add (by omega)
-  refine ⟨fun i hi ↦ ?_, by unfold NoWrap; rw [ht]; omega, by unfold Apart at hap ⊢; rw [ht]; omega, fun l hl i hi hin ↦ ?_,
-    fun i hi ↦ ?_⟩
+  unfold Apart at h ⊢
+  have := b.isLt
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+omit [Kraken.Labels] in
+theorem Apart.sub_right {a b : BitVec 64} {n N o : Nat} (h : Apart b N a n) (hnw : NoWrap a n) (ho : o ≤ n) :
+    Apart b N (a + BitVec.ofNat 64 o) (n - o) := by
+  have := Apart.sub_left (by unfold Apart at h ⊢; omega) hnw ho (b := b) (N := N)
+  unfold Apart at this ⊢; omega
+
+/-- The first `n'` bytes of a region. -/
+theorem Area.take {S : Nat} {a : BitVec 64} {n n' : Nat} (h : Area S σ m0 a n) (hn : n' ≤ n) :
+    Area S σ m0 a n' := by
+  obtain ⟨hm, hnw, hap, hga, hown⟩ := h
+  refine ⟨fun i hi ↦ hm i (by omega), by unfold NoWrap at *; omega, by unfold Apart at *; omega,
+    fun l hl i hi hin ↦ hga l hl i hi (by unfold InRange at *; omega), fun i hi ↦ hown i (by omega)⟩
+
+/-- The bytes of a region from offset `o`. -/
+theorem Area.sub {S : Nat} {a : BitVec 64} {n o : Nat} (h : Area S σ m0 a n) (hon : o ≤ n) :
+    Area S σ m0 (a + BitVec.ofNat 64 o) (n - o) := by
+  obtain ⟨hm, hnw, hap, hga, hown⟩ := h
+  refine ⟨fun i hi ↦ ?_, ?_, Apart.sub_right hap hnw hon, fun l hl i hi hin ↦ ?_, fun i hi ↦ ?_⟩
   · rw [FillDbl.addr_ofNat_add]; exact hm _ (by omega)
+  · unfold NoWrap at hnw ⊢
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   · refine hga l hl i hi ?_
-    unfold InRange at hin ⊢
-    rw [BitVec.toNat_sub, ht] at hin
-    rw [BitVec.toNat_sub]
-    omega
+    obtain ⟨j, hj, he⟩ := ProverX64V3Clmul.Mle.EqTabSer.eq_add_of_inRange hin
+    rw [he, FillDbl.addr_ofNat_add]
+    exact FillTab.inRange_add_of_lt (by omega)
   · rw [FillDbl.addr_ofNat_add]; exact hown _ (by omega)
 
 /-- **A block `malloc` hands out is apart** from `n` bytes mapped at its call, none of the runtime's. -/
@@ -102,6 +125,16 @@ theorem frame_writes {S d n : Nat} (h : RtPre rt S σ m0) (hk : Kept m0.dmem m.d
   refine (EqTab.frame_of_rtAt ⟨hinv, hla, hgs⟩ hk hs (fun q hq ↦ hsc q
       (Trace.scratchRet_of_scratch (hin q hq))) fun l hl i hi hq ↦
     hgo l hl i hi (Trace.scratchRet_of_scratch (hin _ hq))).mono (fun q hq ↦ hin q hq) fun _ h ↦ h
+
+omit [Kraken.Labels] in
+/-- **The live blocks kept**, with every live block of a byte (`LivePos`): a callee keeping the
+live blocks of a byte that are no scratch line keeps those that are none of the scratches'
+blocks (`DispatchRt`'s form). -/
+theorem live_of_pos {σ σ' : RtState} {T : Nat} {sc : ProverAsm.Statement.Commit.X64.Scratches}
+    (hp : LivePos σ)
+    (h : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∈ σ'.live) :
+    ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live := fun b hb hn ↦
+  h b hb (hp b hb) fun i hi he ↦ hn (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, he.symm⟩)
 
 end
 

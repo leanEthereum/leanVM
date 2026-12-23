@@ -40,7 +40,7 @@ public section
 
 /-- `dot_base` is the sums after every chunk. -/
 theorem dotBaseYmm_eq (ws : List Weights8) (ks : List (Fin 8 → BitVec 64)) {W : Nat}
-    (hw : ws.length = W) (hk : ks.length = W) : dotBaseYmm ws ks = accUnreduced (accN ws ks W) := by
+    (hw : ws.length = W) : dotBaseYmm ws ks = accUnreduced (accN ws ks W) := by
   rw [accN, List.take_of_length_le (by simp; omega)]
   rfl
 
@@ -51,7 +51,7 @@ theorem ofE_rowVal (d : DataMem) (wp tp : BitVec 64) (P W8 h : Nat) :
       ⟨ProverAsm.Field.reduceHalves (u.d0.lane 64 0) (u.d0.lane 64 1),
         ProverAsm.Field.reduceHalves (u.d1.lane 64 0) (u.d1.lane 64 1),
         ProverAsm.Field.reduceHalves (u.d2.lane 64 0) (u.d2.lane 64 1)⟩ := by
-  rw [rowVal, EqEval.ofE_toE, dotBaseYmm_eq _ _ (by simp [weightsAt]) (by simp [ksRow]),
+  rw [rowVal, EqEval.ofE_toE, dotBaseYmm_eq (W := W8) _ _ (by simp [weightsAt]),
     F192Unreduced.reduce_eq]
   simp only [reduce_eq_lanes]
 
@@ -282,7 +282,7 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
         rcases hr with h' | h' | h' | h' | h' | h' | h' | h' | h' | h' <;> simp [h']
     · rw [xmm_of_atoms (fun _ ↦ rfl) hm3 hv03]; exact hx02
     · exact hm3.df.trans (hm1.df.trans B.df)
-    · exact fun q hq ↦ hm3.kept hwf' q (by rw [hdd2]; exact B.kept q hq)
+    · exact fun q hq ↦ hm3.kept hwf' q (by show (d2.dmem.get? q).isSome; rw [hdd2]; exact B.kept q hq)
     · rw [hs3 q fun h' ↦ hq (by
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h' ⊢
         rw [hBt] at h'
