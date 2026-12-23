@@ -6,7 +6,7 @@
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
 #   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core deployed changes vt core-mode
 #                                          # memory whir count tables decoder backend traced pieces placed
-#   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
+#   scripts/regen-guest.sh --jobs N        # the job cap of the Lean builds (lake-build.py's --jobs) and of core-mode
 #   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --keep-going    # a function the core route or the counts cannot take is reported and left
@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --from) from=$2; shift ;;
-    --jobs) jobs+=(--jobs "$2"); shift ;;
+    --jobs) jobs+=(--jobs "$2"); export CORE_MODE_JOBS=$2; shift ;;
     --mem) jobs+=(--mem "$2"); shift ;;
     --lean-done) lean_done=$2; shift ;;
     --keep-going) keep_going=1 ;;
@@ -445,7 +445,7 @@ if [ ${#check[@]} -eq 0 ]; then
       sleep 0.2
     done
   }
-  pids=() failed=()
+  pids=() failed=() skipped=()
   for p in "${todo[@]}"; do
     (
       # however the part ends, the parts waiting on it see it end
@@ -454,7 +454,7 @@ if [ ${#check[@]} -eq 0 ]; then
       for d in ${deps[@]+"${deps[@]}"}; do
         case " ${todo[*]} " in *" $d "*) ;; *) continue ;; esac
         await "$d"
-        [ -e "$tmp/$d.ok" ] || exit 1
+        [ -e "$tmp/$d.ok" ] || { touch "$tmp/$p.skipped"; exit 1; }
       done
       # not in an `if`'s condition, where `set -e` would not stop the part at its first failing command
       set +e
@@ -479,18 +479,19 @@ if [ ${#check[@]} -eq 0 ]; then
     ) & watcher=$!
   fi
   for i in "${!todo[@]}"; do
-    wait "${pids[$i]}" || failed+=("${todo[$i]}")
+    wait "${pids[$i]}" ||
+      if [ -e "$tmp/${todo[$i]}.skipped" ]; then skipped+=("${todo[$i]}"); else failed+=("${todo[$i]}"); fi
     [ -e "$tmp/${todo[$i]}.out" ] && cat "$tmp/${todo[$i]}.out"
   done
   [ -z "$watcher" ] || wait "$watcher"
   if [ ${#failed[@]} -gt 0 ]; then
-    echo "error: failed: ${failed[*]}" >&2
+    echo "error: failed: ${failed[*]}${skipped[*]:+; not run: ${skipped[*]}}" >&2
     kept_going || true
     exit 1
   fi
   kept_going
   [ ! -s .lake/guest-before/pending ] || rm .lake/guest-before/pending
-  step "done: adapt the proofs guest-changes listed, then python3 -I ../../lake-build.py . LeanVM LeanVMTests (formal/AGENTS.md, Changing the spec)"
+  step "done: commit what git status shows, adapt the proofs of the functions guest-changes listed, if any, then python3 -I ../../lake-build.py . LeanVM LeanVMTests (formal/AGENTS.md, Changing the spec)"
   exit 0
 fi
 
