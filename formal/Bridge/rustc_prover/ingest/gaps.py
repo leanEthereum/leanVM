@@ -3,10 +3,11 @@
 
 Usage: gaps.py USES REJECTED DEMANGLER KRAKEN > report.md (KRAKEN describes the Kraken checkout)
 
-Each function is assigned a component of the prover's proof (`C1` to `C14`, `rt` for the standard library and the
+Each function is assigned a component of the prover's proof (`C1` to `C15`, `rt` for the standard library and the
 runtime) by the first crate path its demangled name holds, a closure taking its caller's: a pool entry's generic
 argument names the caller. Outside code a component calls (`CLOSURES`) joins it: the functions its roots reach by
-direct calls (`forms.py`'s `calls.tsv`).
+direct calls (`forms.py`'s `calls.tsv`). C15 (`INSTANCES`): the standard library's code compiled for a component's
+crate that the components reach.
 """
 
 import collections
@@ -49,12 +50,58 @@ OUTSIDE = [
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
 # `from_utf8`, ...), not its panic paths (`rt:backtrace`). A closure takes no standard-library (`rt`) instance compiled
-# for a component's crate (a symbol ending in `x86v3clmul`), so that the list of those the proofs need
-# (`do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and `fiat_shamir_prover`) ingests each once.
+# for a tier crate (a symbol ending in `x86v3clmul`): those are C15's.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
     ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove"], ["rt:isa", "rt:verifier", "rt"]),
 ]
+# C15: the standard library's generic code (`rt`: `alloc`, `core`, `hashbrown`, ...) instantiated in a component's crate
+# (`COMPONENT_CRATES`, the crate that ends its symbol: `instance_crate`) and reached from a component's function by
+# direct calls through such code: the prover's own code, compiled from the library's source, which the ingestion
+# takes as it takes the rest. But `RUNTIME_OWNED`: `do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and
+# `fiat_shamir_prover`, which `prover-fv/a-reserve`'s `RUNTIME` (`wrappers.py`) ingests on its own, each once.
+INSTANCES = ("C15", 2)
+COMPONENT_CRATES = frozenset({"primitives_x86v3clmul", "keccak256_x86v3clmul", "fiat_shamir_prover_x86v3clmul",
+                              "pcs_x86v3clmul", "keccak_gkr_x86v3clmul", "lean_vm_core_x86v3clmul", "parallel"})
+RUNTIME_OWNED = frozenset({
+    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+    "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+    "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+    "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+    "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+})
+B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def crate_at(sym: str, i: int) -> tuple[str, int] | None:
+    """The crate root of Rust's v0 mangling (`C`, a disambiguator `s<base62>_` or none, a length and the name) at
+    `sym[i]`, and the index after it."""
+    m = re.compile(r"C(?:s[0-9A-Za-z]*_)?(\d+)").match(sym, i)
+    if m is None:
+        return None
+    end = m.end() + int(m.group(1))
+    return (sym[m.end():end], end) if end <= len(sym) else None
+
+
+def instance_crate(sym: str) -> str | None:
+    """The crate a generic instance was compiled in: the crate root that ends its v0 symbol, written out or as a
+    back-reference `B<base62>_` to an earlier one (its offset after `_R`); `None` if none ends it."""
+    if not sym.startswith("_R"):
+        return None
+    m = re.search(r"B([0-9A-Za-z]*)_$", sym)
+    if m:
+        # `_` is 0, `<digits>_` the digits' value plus 1.
+        at = 0
+        for c in m.group(1):
+            at = at * 62 + B62.index(c)
+        root = crate_at(sym, 2 + (at + 1 if m.group(1) else 0))
+        return root[0] if root else None
+    for m in re.finditer(r"C(?:s[0-9A-Za-z]*_)?\d+", sym):
+        root = crate_at(sym, m.start())
+        if root and root[1] == len(sym):
+            return root[0]
+    return None
 
 
 def component(name: str) -> str:
@@ -86,6 +133,12 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
                 if comp.get(g) in outside and not (comp[g] == "rt" and g.endswith("x86v3clmul")):
                     comp[g] = c
                     todo.append(g)
+    todo = [s for s in syms if not comp[s].startswith("rt")]
+    while todo:
+        for g in calls[todo.pop()]:
+            if comp.get(g) == "rt" and g not in RUNTIME_OWNED and instance_crate(g) in COMPONENT_CRATES:
+                comp[g] = INSTANCES[0]
+                todo.append(g)
     return comp
 
 
@@ -178,7 +231,7 @@ def main() -> None:
     out = subprocess.run([demangler], input="\n".join(syms), capture_output=True, text=True, check=True).stdout
     demangled = dict(zip(syms, out.splitlines()))
     comp = components(syms, demangled, os.path.join(os.path.dirname(uses_path), "calls.tsv"))
-    phase = {c: ph for c, ph, _ in RULES} | {c: ph for c, ph, _, _ in CLOSURES}
+    phase = {c: ph for c, ph, _ in RULES} | {c: ph for c, ph, _, _ in CLOSURES} | dict([INSTANCES])
     for c in ["rt"] + [o for o, _ in OUTSIDE]:
         phase[c] = 0
 
@@ -212,7 +265,7 @@ def main() -> None:
     p("## By component\n")
     p("| component | phase | instructions | not parsed | share |")
     p("|---|---|---:|---:|---:|")
-    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13", "C14"] +
+    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13", "C14", "C15"] +
              [o for o, _ in OUTSIDE] + ["rt"])
     for c in order:
         if total[c]:

@@ -1,12 +1,13 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.RawVec
 public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
-public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
+public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
@@ -82,6 +83,7 @@ end
 /-! ## The contract -/
 
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.RawVec
 
 /-- `layout_of`'s closure `bytecode_block`. -/
 def blockLabel : Label :=
@@ -92,13 +94,15 @@ variable [Host]
 
 /-- `bytecode_block(count)`'s entry state, with `S` bytes of stack and the runtime at `σ`: the
 `Block`'s 40 bytes at RDI, `log_bytecode` in RSI, the count's 32 bytes `cnt` at RDX (moved in),
-neither the runtime's nor on the stack; the return address not the runtime's; the direction flag
-clear (`malloc` needs it). The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
+neither the runtime's nor on the stack nor holding a byte of the runtime's GOT slots (`Regions`);
+the return address not the runtime's. The GOT slot of `malloc` is `RtPre`'s (`GotSlots`,
+`GotOffStack`). -/
 def BlockPre (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UInt8)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ (reg m .rsi).toNat = lb ∧ lb < 64 ∧
     cnt.length = 32 ∧ BytesAt m.dmem (reg m .rdx) cnt ∧ Mapped m.dmem (reg m .rdi) 40 ∧
-    Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧ m.df = false
+    Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧
+    m.df = false
 
 /-- The coordinates `[Const(SEP_BYTECODE), Index, count, Public(3), .., Public(15)]` from `q`, 32
 bytes each: a tag word, then the separator `4`, the count's bytes `cnt`, a public column's slot. -/
@@ -136,8 +140,7 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The runtime at `σ` in `d`: its invariant, its live blocks apart from its memory and mapped, its
 GOT slots, its memory what it owned at the entry or was not data memory then. -/
-def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
-    (d : MachineData) : Prop :=
+def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
@@ -152,19 +155,20 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
 were, or the new live block of 96 bytes. -/
 def Ppost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 19 = 0 ∧ σ1.live = σ0.live) ∨
+  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 19 = 0 ∧ σ1.live = σ0.live) ∨
     (g 19 ≠ 0 ∧ σ1.live = (g 19, 96) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 19) 96))
 
 /-- At `blk`: the new block of 96 bytes at ghost 19. -/
 def Pblk (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 19, 96) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 19) 96
+  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 19, 96) :: σ0.live ∧
+    NewBlk σ0 m0 σ1 d (g 19) 96
 
 /-- After `do_reserve_and_handle`: the `Vec`'s block of `32 · cap` bytes at ghost 21 (capacity ghost
 20), the one new live block. -/
 def Ppost2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ σ2.live = (g 21, (g 20).toNat * 32) :: σ0.live ∧
+  d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ σ2.live = (g 21, (g 20).toNat * 32) :: σ0.live ∧
     NewBlk σ0 m0 σ2 d (g 21) ((g 20).toNat * 32) ∧ 16 ≤ (g 20).toNat ∧
     (g 20).toNat * 32 < 2 ^ 63 ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0
 
@@ -305,13 +309,15 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  have hreg := hpre.2.2.2.2.2.2.2.2.1
-  obtain ⟨hgot, hgown⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions hpre.1 hreg (syms := ["malloc"])
-    (by decide)
-  obtain ⟨hrs, hpw⟩ := hreg
+  obtain ⟨hrs, hpw⟩ := hpre.2.2.2.2.2.2.2.2.1
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     List.pairwise_cons] at hrs hpw
-  obtain ⟨⟨⟨hnwo, hapo⟩, hono, -⟩, ⟨⟨hnwc, hapc⟩, honc, -⟩⟩ := hrs
+  obtain ⟨⟨⟨hnwo, hapo⟩, hono, hgar⟩, ⟨⟨hnwc, hapc⟩, honc, hgac⟩⟩ := hrs
+  obtain ⟨hgot, hgown⟩ := RtPre.gotAt hpre.1 (syms := ["malloc"]) (by decide)
+    (areas := [(reg m0 .rdi, 40), (reg m0 .rdx, 32)]) (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+      exact ⟨⟨hnwo, by decide, hgar⟩, ⟨hnwc, by decide, hgac⟩⟩)
+  have hgm : ∀ j < 8, ¬σ0.own (off (gotAddr "malloc") j) := hgown "malloc" (by simp)
   obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp)
   have hgo := hareas (reg m0 .rdi, 40) (by simp)
   have hgc := hareas (reg m0 .rdx, 32) (by simp)
@@ -327,8 +333,7 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       ⟨hnwc, fun i hi => arg_ent hpre hS hnwc (by unfold Apart; rw [hlo]; exact hapc)
         hpre.2.2.2.2.2.2.2.1 honc hi⟩,
       ⟨hnwg, fun i hi => arg_ent hpre hS hnwg (by unfold Apart; rw [hlo]; exact hapg)
-        (fun j hj => GotAt.mapped hgot (by simp) j hj)
-        (hgown "malloc" (by simp)) hi⟩⟩
+        (fun j hj => GotAt.mapped hgot (by simp) j hj) hgm hi⟩⟩
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
   · simp only [rs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
@@ -422,47 +427,47 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
       rcases entry_regions hb with ⟨-, -, h⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> simp_all
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     exact hent i hi
-  have hlimS : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 64)] a → scratchRet m0 S a := by
+  have h64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have hscr : ∀ a, scratchRet st1.data Sr a → scratchRet m0 S a := fun a ha => by
+    unfold scratchRet at ha ⊢
+    rw [hrsp] at ha
+    have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 Sr).toNat =
+        (rspOf m0).toNat - 64 - Sr := by rw [rsp_sub (by omega), h64]
+    rw [inRange_iff (by omega), h3] at ha
+    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+  -- the walk writes the frame, on the stack, which holds no byte of the runtime's GOT slots
+  have hfr : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 64)] a → scratchRet m0 S a := by
     intro a ⟨q, hq, b, sz, hb, h1, h2⟩
     simp only [List.mem_singleton] at hq
     subst hq
     simp only at h1 h2
-    rcases entry_regions hb with ⟨-, rfl, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩
-    · rw [g0_17, rsp_sub (by omega)] at h1 h2
-      unfold scratchRet
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      omega
-    all_goals simp at h
-  have hretS : ∀ a, scratchRet st1.data Sr a → scratchRet m0 S a := by
-    intro a ha
-    unfold scratchRet at ha ⊢
-    rw [hrsp] at ha
-    have h2 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-    have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 64 - Sr := by
-      rw [rsp_sub (by omega), h2]
-    rw [inRange_iff (by omega), h3] at ha
+    rcases entry_regions hb with ⟨-, rfl, rfl⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> try cases h
+    rw [g0_17, h64] at h1 h2
+    unfold scratchRet
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
-  have hPc : RtPre rt Sr σ0 st1.data := by
-    refine ⟨⟨by rw [hrsp, rsp_sub (by omega)]; omega, by rw [hrsp, rsp_sub (by omega)]; omega,
-      fun i hi => ?_⟩, rt.inv_frame σ0 _ _ hpre.1.2.1 fun a ha => ?_,
-      ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.2.1 hk1, fun a ha ho => ?_,
+  have hPc : RtPre rt Sr σ0 st1.data :=
+    ⟨⟨by rw [hrsp, rsp_sub (by omega)]; omega, by rw [hrsp, rsp_sub (by omega)]; omega,
+      fun i hi => by
+        have := hk1 _ (hpre.1.1.2.2 (S - 64 - Sr + i) (by omega))
+        have he : rspOf m0 - 64#64 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
+            rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - Sr + i) := by
+          bv_omega
+        rw [hrsp, he]
+        exact this⟩,
+      rt.inv_frame σ0 _ _ hpre.1.2.1 fun a ha => hso1 a fun h => (hlim a h).2.1 ha,
+      ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.2.1 hk1,
+      fun a ha ho => hpre.1.2.2.2.1 a (hscr a ha) ho,
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.1.2.2.2.2.1 hso1
-        fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hlimS _ h),
-      fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hretS _ h)⟩
-    · have := hk1 _ (hpre.1.1.2.2 (S - 64 - Sr + i) (by omega))
-      have he : rspOf m0 - 64#64 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-          rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - Sr + i) := by
-        bv_omega
-      rw [hrsp, he]
-      exact this
-    · exact hso1 a fun h => (hlim a h).2.1 ha
-    · exact hpre.1.2.2.2.1 a (hretS a ha) ho
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hm.df]; exact hpre.2.2.2.2.2.2.2.2.2⟩ rfl (σ := []) (res := [(.rax, 19)])
+        fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hfr _ h),
+      fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hscr _ h)⟩
+  have hdf1 : st1.data.df = false := hm.df.trans hpre.2.2.2.2.2.2.2.2.2
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hdf1⟩ rfl (σ := []) (res := [(.rax, 19)])
     (resM := []) (p := 3) (lim := [(0, 0, 64)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨⟨σ1, hal⟩, _⟩
+  intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
   refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
       (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => h.elim)
@@ -477,7 +482,7 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     · exact he.2.2 (scratch_out hpre hS hrsp h)
     · exact h
   · have h19 : gC [] [(.rax, 19)] [] (entry.envAt k (g0 m0) m0) st2.data 19 = reg st2.data .rax := rfl
-    refine ⟨σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a h => ?_⟩, ?_⟩
+    refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a h => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
@@ -541,7 +546,7 @@ theorem RtAt.of_eq {σ : RtState} {d d' : MachineData} (h : RtAt rt σ0 m0 σ d)
     (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) : RtAt rt σ0 m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun a _ => he a,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 fun a ha => by rw [he]; exact ha,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ => False) h.2.2.1
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 (W := fun _ => False)
       (fun a _ => he a) fun _ _ _ _ h => h, h.2.2.2⟩
 
 /-- **After `malloc`**: a null result ends at `handle_alloc_error`, a stop entry; a block is the cut
@@ -560,7 +565,7 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
       (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) a fun ⟨q, hq, _⟩ => by cases hq
     have hg : gOf [] (post.envAt k g st.data) = g := rfl
-    obtain ⟨σ1, hrt, hcase⟩ := hA.p
+    obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
     have h19 : g 19 ≠ 0 := by
       intro h0
       have hc1 : (SBool.cmp CmpOp.eq Width.W64 (.bin BinOp.and Width.W64 (.var 19) (.var 19))
@@ -593,7 +598,7 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
         · exact .inl (.inl h)
         · exact .inr (Option.isNone_iff_eq_none.mp h)
     · rw [hg]
-      exact ⟨σ1, hrt.of_eq hsame, hl, hnb'⟩
+      exact ⟨hm.df.trans hdf, σ1, hrt.of_eq hsame, hl, hnb'⟩
 
 omit [Host] in
 /-- The word whose bytes are `x`'s is `x`. -/
