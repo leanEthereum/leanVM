@@ -44,7 +44,8 @@ def closeGood (pR : Reg64) (kr : List Reg64) (un : Nat) (lf : Leaf) : Bool :=
 /-- The locks' release's state: the frame, `IN_TASK` (aliased by the frame word at `itO`), the
 `Pool` (`pR`, and the frame word at `lockO` its dispatch lock), `GLOBAL_PANIC_COUNT`. -/
 def unS (fsz itO lockO : Nat) (pR : Reg64) : SState :=
-  endS fsz itO [] [640, 8] [3] [(pR, .ptr 2 0)] [(globalPanicCountLabel, 3)] [(.load 0 lockO 8, 2, 536)]
+  initRo [3] [fsz, 1, 640, 8] [(.rsp, .ptr 0 16), (pR, .ptr 2 0)] [(globalPanicCountLabel, 3)] []
+    [(.load 0 itO 8, 1, 0), (.load 0 lockO 8, 2, 536)]
 
 /-- The registers `drain`'s return knows: the site's `callRegs` among the kept `kr`. -/
 def knDrain (K : DispSite) (kr : List Reg64) (x : Reg64) (v : DVal) : Bool :=
@@ -456,11 +457,12 @@ theorem join_step (hp : Placed code k)
     exact frame_same hI hd.keep (by omega) (by omega) (offSlots_of_free hI.fr hsl hf hi)
   have hit5 : WordAt st5.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat := by
     simp only [itOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hit
-    rcases hit with ⟨-, hs⟩ | ⟨hf, hnh⟩
+    rcases hit with hs | ⟨hf, hnh⟩
     · have h' := hslot5 _ hs rfl
       simp only [DVal.eval] at h'
       exact h'
-    · refine (hh.itW.resolve_left hnh).of_agree fun i hi ↦ ?_
+    · refine ((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hf)).of_agree
+        fun i hi ↦ ?_
       rw [add_add_ofNat]
       exact hfrF _ hf i hi
   have hPW : ∀ {o m v : Nat}, 264 ≤ o → o + m ≤ poolBytes →

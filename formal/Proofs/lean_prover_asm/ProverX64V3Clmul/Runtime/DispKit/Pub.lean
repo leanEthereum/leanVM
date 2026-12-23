@@ -153,8 +153,9 @@ structure DispSite where
   /-- The registers the site's head cut states, in terms of the head's data (`AtHeadK.regs`), so
   that `outRegs` may name a value both paths leave (a frame word one path reloads). -/
   headRegs : List (Reg64 × DVal)
-  /-- The frame word (region `0`'s offset) that holds `IN_TASK`'s address from the head's walk to
-  the clear: one of the head's slots, or a word the head's cut holds (`AtHeadK.itW`). -/
+  /-- The frame word (region `0`'s offset) that holds `IN_TASK`'s address at the join: one of the
+  head's slots, one of the slots the lock's walk writes (the inline path then holds the address in
+  registers only), or a word the head's cut holds (`AtHeadK.itW`). -/
   itO : Nat
 
 namespace DVal
@@ -249,8 +250,7 @@ variable [Host]
 
 /-- **At the head** (`K.head`), `n` tasks: RSP region `0`'s `16`, `itS` `IN_TASK`'s address and
 `nS` the count `n`, the context's facts (`HeadInv`, the runtime at `σc`, the lines `lines`), the
-direction flag clear, `K.headRegs`, `IN_TASK`'s address in the frame word `itO` (or a head's
-slot). -/
+direction flag clear, `K.headRegs`, `IN_TASK`'s address in the frame word `itO` (or a slot). -/
 structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (n : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + K.head)
@@ -261,7 +261,7 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
   inv : HeadInv K c σc lines st.data
   df : st.data.df = false
   regs : ∀ r ∈ K.headRegs, reg st.data r.1 = r.2.eval c st.data
-  itW : (K.itO, 8, DVal.it) ∈ K.hslots ∨
+  itW : (K.itO, 8, DVal.it) ∈ K.hslots ∨ (K.itO, 8, DVal.it) ∈ K.slots ∨
     WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest

@@ -7,10 +7,11 @@ public import ProverX64V3Clmul.Runtime.DispKit.Drain
 
 The walks that end at the dispatch's end (`DispSite.done`) clear `IN_TASK` and leave the site's
 `outRegs`. Their states hold region `0` the frame (RSP its `16`) and region `1` `IN_TASK`, aliased
-by the frame word at `DispSite.itO` and by the registers `itR` that hold its address. A leaf passes
-`endOk` when it is at `done`, `IN_TASK` cleared, writes only in its regions `wr` (region `0` not
-among them), and each of `outRegs` names its value (`denotes`): a register the walk's start knows
-(`kn`), a frame slot of `sl`, a frame word off the slots (the head's), an address in the frame.
+by the frame word at `DispSite.itO` where it holds the address (`itOk`, `itH`) and by registers
+that hold it. A leaf passes `endOk` when it is at `done`, `IN_TASK` cleared, writes only in its
+regions `wr` (region `0` not among them), and each of `outRegs` names its value (`denotes`): a
+register the walk's start knows (`kn`), a frame slot of `sl`, a frame word off the slots (the
+head's), an address in the frame.
 
 - `denotes_eval`: a value `denotes` names has the `DVal`'s value;
 - `end_leaf`: a leaf that passes `endOk` gives the end's registers and memory.
@@ -35,18 +36,18 @@ def denotes (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat
   | .ptr 0 o, v => decide (0 ≤ o ∧ v = .lea o.toNat)
   | _, _ => false
 
-/-- The states of the ends' walks: region `0` the frame (RSP its `16`), region `1` `IN_TASK`
-(aliased by the frame word at `itO` and the registers `itR`), then the regions `more`. -/
-def endS (fsz itO : Nat) (itR : List Reg64) (more : List Nat) (ro : List Nat)
-    (known : List (Reg64 × Sym)) (labels : List (Label × Nat)) (al : List (Sym × Nat × Int)) :
-    SState :=
-  initRo ro ([fsz, 1] ++ more) ((.rsp, .ptr 0 16) :: known) labels []
-    ((.load 0 itO 8, 1, 0) :: itR.map (fun x ↦ (.reg x, 1, 0)) ++ al)
+/-- `IN_TASK`'s frame word holds its address from the head on: one of the head's slots, or a frame
+word off the slots that is no head's slot (the head's cut holds it, `AtHeadK.itW`). The clear's
+walk aliases it then (`clrS`). -/
+def itH (K : DispSite) : Bool :=
+  decide ((K.itO, 8, DVal.it) ∈ K.hslots) ||
+    (frameFree K K.itO 8 && decide ((K.itO, 8, DVal.it) ∉ K.hslots))
 
-/-- `IN_TASK`'s frame word: one of the head's slots (so one of the slots), or a frame word off the
-slots that is no head's slot (the head's cut holds it, `AtHeadK.itW`). -/
+/-- `IN_TASK`'s frame word at the join: one of the slots (a head's slot or one the lock's walk
+writes, `DispSite.lslots`), or a frame word off the slots that is no head's slot (the head's cut
+holds it, `AtHeadK.itW`). -/
 def itOk (K : DispSite) : Bool :=
-  (decide ((K.itO, 8, DVal.it) ∈ K.hslots) && decide ((K.itO, 8, DVal.it) ∈ K.slots)) ||
+  decide ((K.itO, 8, DVal.it) ∈ K.slots) ||
     (frameFree K K.itO 8 && decide ((K.itO, 8, DVal.it) ∉ K.hslots))
 
 /-- **A leaf at the dispatch's end**: at `done`, RSP region `0`'s `16`, `IN_TASK` cleared, writes in
@@ -104,7 +105,7 @@ public section
 
 variable [Host] {c : DispCtx} {K : DispSite} {k : Nat} {d0 : MachineData}
 
-/-- **A leaf at the dispatch's end**: from a state in which `endS`'s first two regions are the frame
+/-- **A leaf at the dispatch's end**: from a state whose first two regions are the frame
 and `IN_TASK`, a leaf that passes `endOk` is at `done` with RSP region `0`'s `16`, `IN_TASK` `0`,
 the frame and memory off `IN_TASK` and the regions `wr` unchanged, `outRegs` the named values. -/
 theorem end_leaf {env : Env} (hwf : env.WFRo)
