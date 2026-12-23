@@ -334,8 +334,7 @@ mod tests {
         }
     }
 
-    /// The root over the one-byte leaves `0x00` and `0x01` is a test case of the EIP draft. Its out-of-domain point at
-    /// `n = 1` is pinned.
+    /// Pins the root over the one-byte leaves `0x00` and `0x01`, and the out-of-domain point of that root at `n = 1`.
     #[test]
     fn the_root_and_its_ood_point_are_pinned() {
         let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
