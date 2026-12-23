@@ -71,8 +71,8 @@ include he hS
 a walk's leaf at the call (RDI region `0`'s `dO`, at least `8`, RSI its `sO`, RDX `n`, the two ranges in the frame and
 apart, RSP the frame's base) whose writes are in the frame and `filled` reaches the cut `B` after it, under `memcpy`'s
 contract with `Sr` bytes of stack. The facts `P'` from the call's return, where the frame's bytes at `dO` are those at
-`sO`. -/
-theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec Sr) {A B : Cut2}
+`sO` and the frame's other bytes those at the call. -/
+theorem frame_memcpy_kept (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec Sr) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) (hBsh : HeadShape O B)
     (hBb : B.bounds = []) (hmem : MemAt c st.data) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -84,6 +84,8 @@ theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hs
     (hok : callOk2 σ [] [] A B 11 S lim [(0, dO, dO + n)] [] = true)
     (hcov : (A.dirty ++ lim ++ [(0, dO, dO + n)]).all (covered σ [] A B) = true)
     (hP : ∀ st2 : MachineState, MemAt c st2.data → FrameCopied O c dO sO n st2.data →
+      (∀ o, o < O.fsz → (o < dO ∨ dO + n ≤ o) →
+        st2.data.dmem.get? (fb O c + BitVec.ofNat 64 o) = st1.data.dmem.get? (fb O c + BitVec.ofNat 64 o)) →
       P' (gOf σ (A.envAt k g st.data)) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
       (gOf σ (A.envAt k g st.data)) st2) st1 := by
@@ -217,8 +219,17 @@ theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hs
     · have := hscr_lt _ h
       rw [hfo (sO + j) (by omega)] at this
       omega
+  have hkeep : ∀ o, o < O.fsz → (o < dO ∨ dO + n ≤ o) →
+      st2.data.dmem.get? (fb O c + BitVec.ofNat 64 o) = st1.data.dmem.get? (fb O c + BitVec.ofNat 64 o) :=
+    fun o ho hout => hso2 _ fun h => by
+      rcases h with h | h
+      · rw [inRange_iff (by rw [hfo dO (by omega)]; omega), hfo dO (by omega), hfo o (by omega)] at h
+        omega
+      · have := hscr_lt _ h
+        rw [hfo o (by omega)] at this
+        omega
   refine ⟨heff, fun q hq => absurd hq List.not_mem_nil, fresh2_none (by rw [hBsh.rs]; rfl), ?_, ?_, ?_,
-    hP st2 hmem2 hcopy⟩
+    hP st2 hmem2 hcopy hkeep⟩
   · rw [hBsh.al]
     refine alias_carry (hbB 1 4 96 rfl (by decide)) (hbB 8 23 8 rfl (by decide)) (hbB 9 24 _ rfl (by decide))
       (hbB 10 25 8 rfl (by decide)) (fun o ho => load_congr (hbB 1 4 96 rfl (by decide)) fun i hi => ?_)
@@ -250,6 +261,25 @@ theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hs
     rcases ha with ha | ha
     · exact covered_all (gC_gok σ [] [] env st2.data) hcov ha
     · exact ha.elim
+
+/-- **A call of `memcpy` within the frame**, `frame_memcpy_kept` without the frame's other bytes. -/
+theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec Sr) {A B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) (hBsh : HeadShape O B)
+    (hBb : B.bounds = []) (hmem : MemAt c st.data) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i)) {dO sO n : Nat}
+    (hrdi : S.reg .rdi = some (.ptr 0 dO)) (hrsi : S.reg .rsi = some (.ptr 0 sO))
+    (hrdx : S.reg .rdx = some (.lit n)) (hrsp : S.reg .rsp = some (.ptr 0 0)) (h8 : 8 ≤ dO) (hn : 0 < n)
+    (hd : dO + n ≤ O.fsz) (hs : sO + n ≤ O.fsz) (hap : dO + n ≤ sO ∨ sO + n ≤ dO) {σ : List (Nat × Sym)}
+    (hσ : ∀ q ∈ σ, 26 ≤ q.1) {lim : List (Nat × Nat × Nat)} (hlim : ∀ q ∈ lim, q = (0, 0, O.fsz) ∨ q = (10, 0, 8))
+    (hok : callOk2 σ [] [] A B 11 S lim [(0, dO, dO + n)] [] = true)
+    (hcov : (A.dirty ++ lim ++ [(0, dO, dO + n)]).all (covered σ [] A B) = true)
+    (hP : ∀ st2 : MachineState, MemAt c st2.data → FrameCopied O c dO sO n st2.data →
+      P' (gOf σ (A.envAt k g st.data)) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
+      (gOf σ (A.envAt k g st.data)) st2) st1 :=
+  frame_memcpy_kept he hS hO hSr hspec hA hsh hBsh hBb hmem hm hpc hrdi hrsi hrdx hrsp h8 hn hd hs hap hσ hlim hok hcov
+    fun st2 h1 h2 _ => hP st2 h1 h2
 
 end
 
