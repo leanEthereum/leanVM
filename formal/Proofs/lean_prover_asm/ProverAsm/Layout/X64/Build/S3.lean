@@ -107,7 +107,8 @@ handed out (`KeepsB`); the start's blocks but the scratches' lines and `tk` stay
 hands out is one of the fragment's (`handed`); the tables keep their bytes (`rod`); at a call
 from the frame's base the pool is ready with some lines in the scratches, apart from what the call names, and what
 code that dispatches may write is none of the frame, S1's regions, the tables and the blocks handed out (`ready`);
-a call that dispatches with those lines and writes what it names keeps `R` and the blocks handed out (`dispatch`). -/
+a call that dispatches with those lines and writes the frame, blocks handed out, `TABLES` and `TABLES`' buffers after
+it, live then, keeps `R` and the blocks handed out (`dispatch`). -/
 structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (it : BitVec 64) (m0 : MachineData) (tk : List (BitVec 64 × Nat)) (R : RtState → MachineData → Prop) :
     Prop where
@@ -148,7 +149,9 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     {W : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 →
     PoolReady σ T pool wp cell { sc with lines } d.dmem →
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
-    (∀ q, W q → CallReg σs T sc tk m0 σ d q ∨ InRegions (gPowBlocks d'.dmem) q) →
+    (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
+      InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q) →
+    (∀ b ∈ gPowBlocks d'.dmem, b ∈ σ'.live) →
     R σ' d' ∧ ∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d'
 
 /-- **`free` of the start's block `b` takes the runtime along the fragment from `R` to `R'`**, keeping the blocks
