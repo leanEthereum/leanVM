@@ -31,9 +31,9 @@ theorem capBl_byte {a cap : BitVec 64} {size len : Nat} (hl : len ≤ cap.toNat)
   unfold capBl
   by_cases h0 : cap = 0
   · subst h0
-    have h0' : (0#64).toNat = 0 := rfl
+    have hl0 : len = 0 := Nat.le_zero.mp (by simpa using hl)
     unfold InRange at hp
-    have : size * len = 0 := by rw [show len = 0 by omega, Nat.mul_zero]
+    have : size * len = 0 := by rw [hl0, Nat.mul_zero]
     omega
   · simp only [h0, ↓reduceIte, List.mem_singleton, exists_eq_left]
     unfold InRange at hp ⊢
