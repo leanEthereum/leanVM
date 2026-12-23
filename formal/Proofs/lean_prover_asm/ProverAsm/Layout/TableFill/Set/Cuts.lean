@@ -23,7 +23,7 @@ the padding row's word `c`.
 
 The cuts: `entry` (0); `head` (8, after the prologue); `cW c ne` (window `c`'s test done, `1 ≤ c ≤ 7`); `cJ` (150,
 the windows' checks done); `cT` (266, `__tls_get_addr`'s return); `cD` (400, after the dispatch and `IN_TASK`'s clear); the stops
-(`stops`: the panics' calls).
+(`panicCalls`, none reached).
 -/
 
 namespace ProverAsm.Layout.TableFill.Set
@@ -48,8 +48,9 @@ def jt : List (Nat × Nat) :=
     (611,584), (616,612), (617,584)]
 
 /-- The calls that panic (the windows' `assert_failed` at 449, the column count's at 456, the rows' `panic_fmt` at
-461, `IN_TASK`'s at 467, the padding row's `panic_bounds_check` at 571) and the pool's stops. -/
-def stops : List Nat := [388, 449, 456, 461, 467, 503, 511, 534, 571]
+461, `IN_TASK`'s at 467, the padding row's `panic_bounds_check` at 571), the walks' ends, none reached (decision
+14(c)). -/
+def panicCalls : List Nat := [449, 456, 461, 467, 571]
 
 /-- The frame's slots of the first three windows' addresses. -/
 def slots : List Nat := [16, 8, 88]
@@ -151,8 +152,8 @@ def cT : Cut2 where
 def cD : Cut2 := cBack O 400
 
 /-- The cuts' directives: the head, the windows' tests, the checks' end, `__tls_get_addr`'s return, the dispatch's
-end, the stops. -/
-def cuts : List Nat := [8] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [150, 266, 400] ++ stops
+end, the panic calls. -/
+def cuts : List Nat := [8] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [150, 266, 400] ++ panicCalls
 
 /-- The frame, the walks' writes up to the windows' checks' end. -/
 def fr : List (Nat × Nat × Nat) := [(0, 0, O.fsz)]

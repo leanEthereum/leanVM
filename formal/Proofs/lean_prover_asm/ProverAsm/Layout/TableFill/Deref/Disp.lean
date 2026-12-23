@@ -66,12 +66,12 @@ def derefRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r14, .reg .r14), (.rb
 `IN_TASK`'s address RBP and `CLOSED` R12 kept. -/
 def derefR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp, .r12]⟩
 
-/-- The pool's stops: `resume_unwind` (492), the poisoned locks' `unwrap_failed` (598, 628), no worker's
-`slice_index_fail` (605). -/
-def pStops : List Nat := [492, 598, 605, 628]
+/-- The pool's panic calls, none reached (the kit's `lockBad`, `unlockBad`): `resume_unwind` (492), the poisoned
+locks' `unwrap_failed` (598, 628), no worker's `slice_index_fail` (605). -/
+def poolPanics : List Nat := [492, 598, 605, 628]
 
-/-- The walks' cuts: the site's, the stops and the slow paths. -/
-abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ pStops ++ (jt.map Prod.snd).filter (540 ≤ ·)
+/-- The walks' cuts: the site's, the panic calls and the slow paths. -/
+abbrev dCuts (l : List Nat) : List Nat := l ++ panicCalls ++ poolPanics ++ (jt.map Prod.snd).filter (540 ≤ ·)
 
 sym_walk dHead := run code jt (dCuts [494, 386]) 372 derefK.headS
 sym_walk dWHead := run code jt (dCuts [521, 423, 528]) 521 derefR.wakeS

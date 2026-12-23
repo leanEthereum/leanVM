@@ -13,9 +13,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill3
 /-!
 # `JumpTable::fill`: the walks of the windows' checks (`Layout.TableFill.Jump.Cuts`)
 
-The entry's walk to the head (`wE_0`, under `σE`), the head's walk by `WinSite`'s checker (`headWalk`), the stop
-calls' sites (`stops_ok`). The windows' walks (`wOk`) are in `WalksA` and `WalksB`, the walks from the checks' end in
-`WalksC`, each module small enough for one build worker.
+The entry's walk to the head (`wE_0`, under `σE`), the head's walk by `WinSite`'s checker (`headWalk`): every
+panic site a window's walk reaches is one `TableFillPre` refutes (`panics`), none a stop (`stops` empty). The windows'
+walks (`wOk`) are in `WalksA` and `WalksB`, the walks from the checks' end in `WalksC`, each module small enough for one
+build worker.
 -/
 
 namespace ProverAsm.Layout.TableFill.Jump
@@ -50,7 +51,7 @@ def W : WinSite where
     | 12 => [(132, .reg .r9)]
     | 13 => [(133, .ptr 2 0)]
     | _ => []
-  stops := stops
+  stops := []
   panics := [534, 541, 546]
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .sub .W64 (.load 1 24 8) (.lit 18446744073709551488)), (65, .load 1 32 8),
@@ -81,10 +82,6 @@ def σT : List (Nat × Sym) := [(64, Set.tasksS)]
 
 /-- `memcpy`'s range: the padding block's copy. -/
 def clim : List (Nat × Nat × Nat) := [(0, 448, 4032)]
-
-/-- The stop calls' sites each call a stop entry. -/
-theorem stops_ok : stops.all (stopOk code jt) = true := by
-  decide +kernel
 
 end
 

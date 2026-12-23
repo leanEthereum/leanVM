@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.TableFill.Set.Steps
 public import ProverAsm.Layout.TableFill.Set.Disp
 public import ProverAsm.Layout.TableFill.FillDisp
+public import ProverAsm.Layout.TableFill.HeadWords
 
 /-!
 # `SetTable::fill`: the facts at `__tls_get_addr`'s return the dispatch kit asks
@@ -29,13 +30,6 @@ def yOf [Kraken.Labels] (c : Call) (ta : BitVec 64) : FillEnv :=
   ⟨fb O c + BitVec.ofNat 64 48, fb O c + BitVec.ofNat 64 24, fb O c + BitVec.ofNat 64 256,
     fb O c + BitVec.ofNat 64 104, fb O c + BitVec.ofNat 64 240, fb O c + BitVec.ofNat 64 112, c.ctx, ta,
     fb O c + BitVec.ofNat 64 96, 0⟩
-
-/-- A `usize` below `256 ^ m` is the word of its low `m` bytes. -/
-theorem wordAt_usize {d : DataMem} {a : BitVec 64} {v m : Nat} (h : UsizeAt d a v) (hm : m ≤ 8)
-    (hv : v < 256 ^ m) : WordAt d a m v :=
-  wordAt_of_digits hv fun i hi => by
-    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i (by omega)]
-    simp only [Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
 /-! ## `cT`'s words -/
 
@@ -106,15 +100,6 @@ theorem frame_byte (hO : FrameNums O c) {x n : Nat} (hx : 24 ≤ x) (hxn : x + n
     · exact offSlot_of hf (by omega) (by rw [hK]; decide) (.inr (by omega))
   · show _ = fb O c - 8#64 + BitVec.ofNat 64 (x + i + 8)
     rw [fb_off, addr_add]
-
-omit hk in
-theorem frame_nw' {x n : Nat} (hxn : x + n ≤ O.fsz + 8) : NoWrap (fb O c + BitVec.ofNat 64 x) n := by
-  have h := frame_nw he hS (O := O)
-  unfold NoWrap at h ⊢
-  by_cases hn : n = 0
-  · subst hn; omega
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
 
 /-- **`FillHead` and the kit's head at `cT`**, from `cT`'s words and `TP`. -/
 theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : MachineState}

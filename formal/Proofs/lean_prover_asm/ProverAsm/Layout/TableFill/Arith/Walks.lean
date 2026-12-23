@@ -14,9 +14,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill5
 /-!
 # `Arith::fill`: the walks' checks
 
-The windows' checks (`W x`, `DEREF`'s), the leaves of the walk from their end (`jLeafOk`), the stop calls' sites
-(`stops_ok`). The walks and their checks for `is_xor` `x` are in `WalksT*` (`true`) and `WalksF*` (`false`), each
-module small enough for one build worker.
+The windows' checks (`W x`, `DEREF`'s: every panic site a window's walk reaches is one `TableFillPre` refutes, none a
+stop), the leaves of the walk from their end (`jLeafOk`). The walks and their checks for `is_xor` `x` are in
+`WalksT*` (`true`) and `WalksF*` (`false`), each module small enough for one build worker.
 -/
 
 namespace ProverAsm.Layout.TableFill.Arith
@@ -47,7 +47,7 @@ def W (x : Bool) : WinSite where
     | 13 => [(133, .var 153)]
     | 14 => [(134, .ptr 2 0)]
     | _ => []
-  stops := stops
+  stops := []
   panics := [553, 560, 565]
   head := head x
   xH := [(61, .load 8 0 8), (62, if x then .load 1 24 8 else .bin .add .W64 (.load 1 24 8) (.lit 32))]
@@ -63,10 +63,6 @@ columns (`padShort`, no run gets there); or `memcpy`'s call from `S` (the walk's
 `wJT_regs`). -/
 def jLeafOk (S : SState) (lf : Leaf) : Bool :=
   (lf.stop == .at 669 && padShort 15 lf.conds) || (lf.stop == .call "memcpy" 358 && lf.S == S)
-
-/-- The stop calls' sites each call a stop entry. -/
-theorem stops_ok : stops.all (stopOk code jt) = true := by
-  decide +kernel
 
 theorem cM'_words (x : Bool) : (cM x).words.filter offBlock ++ copyW 4288 448 3840 (cM x).words = (cM' x).words := by
   cases x <;> decide +kernel

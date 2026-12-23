@@ -3,7 +3,7 @@ module
 public import ProverAsm.Layout.TableFill.Arith.WalksT2
 public import ProverAsm.Layout.TableFill.Arith.WalksTC
 public import ProverAsm.Layout.TableFill.Arith.WalksT
-public import ProverAsm.Layout.TableFill.Arith.Entry
+public import ProverAsm.Layout.TableFill.Arith.Gx
 public import ProverAsm.Layout.TableFill.End
 
 /-!
@@ -28,12 +28,6 @@ include he hk hS hp
 omit [Host] he hS hp in
 theorem offsOkT : OffsOk (O true) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
 
-omit he hk hS in
-/-- The stop calls' sites reach a stop. -/
-theorem stop_sitesT : ∀ d ∈ stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-    Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st :=
-  fun d hd _ hpc h8 hmap => stop_site hp (List.all_eq_true.mp stops_ok d hd) hpc h8 hmap
-
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
 theorem toHeadT (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun st => ∃ g,
     At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (head true)
@@ -50,26 +44,26 @@ theorem toJT {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → Bit
     (hA : At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (head true) P g st) (hmem : MemAt c st.data) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cJ true)
-      (fun g d => WinsP (W true).G c 15 none g ∧ MemAt c d) g' st') st := by
+      (fun g d => WinsP (W true).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g' st') st := by
   have hn : (W true).n = c.n := (n_eq hk).symm
   have hG : (W true).G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind ((W true).headStep he hS W_okT hn hG (offsOkT hk).rows hp headWalkT (stop_sitesT hp)
-    (X := fun _ d => MemAt c d) hA
-    fun _ d _ hfs => MemAt.step he hS hmem hfs) fun st1 h => ?_
+  refine Eventually.bind ((W true).headStep he hS W_okT hn hG (offsOkT hk).rows hp headWalkT
+    (fun _ hd => absurd hd List.not_mem_nil) (X := fun g d => MemAt c d ∧ Deref.GX c g) hA
+    fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
   rcases h with h | ⟨ne, g1, h⟩
   · exact .done _ (.inl h)
-  · exact (W true).chain he hS W_okT hn hG hp walksT (stop_sitesT hp)
-      (fun _ _ _ _ _ hfs hm => MemAt.step he hS hm hfs) 14 1 ne
+  · exact (W true).chain he hS W_okT hn hG hp walksT (fun _ hd => absurd hd List.not_mem_nil)
+      (gx_stable he hk hS) 14 1 ne
       g1 st1 rfl (by decide) (by decide) h
 
 /-- **From the windows' checks' end to `__tls_get_addr`'s return**: ghost `63` the thread's block. -/
 theorem toTT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cJ true)
-      (fun g d => WinsP (W true).G c 15 none g ∧ MemAt c d) g st) :
+      (fun g d => WinsP (W true).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cT true)
-      (AfterTls c Sr 63) g' st') st := by
+      (Deref.TP c Sr) g' st') st := by
   have hO := offsOkT hk
   have hsh : HeadShape (O true) (cJ true) := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩
   have hMsh : HeadShape (O true) (cM true) := ⟨rfl, rfl, rfl, fun q hq => by
@@ -77,6 +71,8 @@ theorem toTT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) 
   have hMsh' : HeadShape (O true) (cM' true) := ⟨rfl, rfl, rfl, hMsh.4⟩
   have hTsh : HeadShape (O true) (cT true) := ⟨rfl, rfl, rfl, fun q hq => by
     simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩
+  obtain ⟨hW, -, h61, ta, hta, h62⟩ := hA.p
+  have hh : c.a.height < 2 ^ 64 := he.ctxAt.2.2.2.2.2.2.1
   have hlv := wJT_ok
   rw [wJT] at hlv
   refine hA.walk hp wJT (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf => ?_)
@@ -92,24 +88,48 @@ theorem toTT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) 
     · rw [hst] at hpc
       rw [hSJ] at hm
       obtain ⟨hrdi, hrsi, hrdx, hrsp⟩ := wJT_regs
-      refine (frame_memcpy he hS hO hSr hmc hA hsh hMsh rfl hA.p.2 hm hpc hrdi hrsi hrdx hrsp (by decide)
+      -- the ghosts across `memcpy`'s edge: the padding row's words new (`σJ`), the others kept
+      have e : ∀ j, j < 160 ∨ 175 ≤ j → gOf Deref.σJ ((cJ true).envAt k g st.data) j = g j := fun j hj => by
+        unfold gOf; rw [Deref.sv_J_other hj]; rfl
+      have hW' : WinsP (W true).G c 15 none (gOf Deref.σJ ((cJ true).envAt k g st.data)) :=
+        ⟨by rw [e _ (by decide)]; exact hW.1, fun i hi =>
+          (hW.2.1 i hi).congr (e _ (by simp only [W]; omega)) (e _ (by simp only [W]; omega)), fun _ h => by cases h⟩
+      have hX' : Deref.GX c (gOf Deref.σJ ((cJ true).envAt k g st.data)) :=
+        ⟨by rw [e _ (by decide)]; exact h61, ta, hta, by rw [e _ (by decide)]; exact h62⟩
+      have hpad' : ∀ j < 15, gOf Deref.σJ ((cJ true).envAt k g st.data) (160 + j) = kWord (c.kind.padding.getD j 0) :=
+        fun j hj => by
+          unfold gOf
+          rw [Deref.sv_J_pad hj]
+          exact padWord_load he hS hA hsh.rs hsh.al hsh.dirty (by rw [hO.pad]; exact hj)
+      refine (frame_memcpy he hS hO hSr hmc hA hsh hMsh rfl hA.p.2.1 hm hpc hrdi hrsi hrdx hrsp (by decide)
         (by decide) (by decide) (by decide) (by decide) (fun q hq => (show ∀ q ∈ Deref.σJ, 26 ≤ q.1 by decide) q hq)
         (fun q hq => by simp only [frF, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq) wJT_call wJT_cov
-        (P' := fun _ d => MemAt c d ∧ FrameCopied (O true) c 448 4288 3840 d) fun _ h1 h2 => ⟨h1, h2⟩).bind
+        (P' := fun g d => (MemAt c d ∧ FrameCopied (O true) c 448 4288 3840 d) ∧ WinsP (W true).G c 15 none g ∧
+          Deref.GX c g ∧ ∀ j < 15, g (160 + j) = kWord (c.kind.padding.getD j 0))
+        fun _ h1 h2 => ⟨⟨h1, h2⟩, hW', hX', hpad'⟩).bind
         fun st2 hA2 => ?_
       have hA2' := ProverAsm.Layout.TableFill.At2.copied (O := O true) (c := c) hA2
         (rsH_base hMsh.rs _ st2.data (r := 0) (j := 17) (n := (O true).fsz + 8) rfl ▸
-          eq_sub_of_add_eq hA2.fixed.base) hA2.p.2 Deref.offBlock
+          eq_sub_of_add_eq hA2.fixed.base) hA2.p.1.2 Deref.offBlock
       rw [cM'_words true] at hA2'
       change At2 _ _ _ _ _ (cM' true) _ _ _ at hA2'
       refine hA2'.walk hp wMT ⟨show (Host.addrOf (k + 375)).toBitVec = _ from rfl, trivial⟩
         ⟨fun st3 hl => ?_, trivial⟩
       obtain ⟨hm3, -, hpc3⟩ := hl
-      exact (tls_call he hS hO hSr htls hplt hA2' hMsh' hTsh rfl hA2'.p.1 hm3 hpc3 wMT_regs.1 wMT_regs.2
+      obtain ⟨-, hW2, ⟨h61', ta', hta', h62'⟩, hpad2⟩ := hA2'.p
+      refine (tls_call he hS hO hSr htls hplt hA2' hMsh' hTsh rfl hA2'.p.1.1 hm3 hpc3 wMT_regs.1 wMT_regs.2
         (fun q hq => by simp only [Deref.σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; decide)
         (by decide) (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq)
-        wMT_1 wMT_cov fun _ σ' hpost hlive hdf hmem h63 => ⟨_, σ', hmem, hpost, hlive, hdf, h63⟩).mono
+        wMT_1 wMT_cov fun _ σ' hpost hlive hdf hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, h63⟩, ?_, ?_, ?_⟩).mono
         fun _ h => .inr ⟨_, h⟩
+      · refine ⟨by rw [Deref.gC_T_keep (by decide) (by decide)]; exact hW2.1, fun i hi => ?_, fun _ h => by cases h⟩
+        exact (hW2.2.1 i hi).congr (Deref.gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))
+          (Deref.gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))
+      · exact ⟨by rw [Deref.gC_T_keep (by decide) (by decide)]; exact h61', ta', hta',
+          by rw [Deref.gC_T_keep (by decide) (by decide)]; exact h62'⟩
+      · refine ⟨fun j hj => by rw [Deref.gC_T_keep (by omega) (by omega)]; exact hpad2 j hj, ?_⟩
+        rw [Deref.gC_T_tasks]
+        exact Set.tasks_eval hh hW2.1
 
 end
 
@@ -125,7 +145,7 @@ include he hk hS hp
 with `TableFillPost`. -/
 theorem runT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hrd : Off c (reg c.m0 .rdi))
-    (hd : FillDisp k (O true) (cT true) (cD true) c (AfterTls c Sr 63)) :
+    (hd : FillDisp k (O true) (cT true) (cD true) c (Deref.TP c Sr)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by

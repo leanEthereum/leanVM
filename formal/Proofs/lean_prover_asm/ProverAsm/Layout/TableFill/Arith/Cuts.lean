@@ -40,9 +40,9 @@ def jt : List (Nat × Nat) :=
     (518, 524), (523, 426), (527, 520), (530, 520), (535, 520), (542, 520), (573, 382), (576, 392), (583, 404),
     (590, 409), (602, 632), (609, 632), (616, 457), (622, 462), (642, 479), (643, 484), (651, 504), (652, 492),
     (656, 472), (658, 472), (662, 484), (664, 484), (671, 673), (704, 700), (709, 682), (714, 710), (715, 682)]
-/-- The calls that panic: the windows' `assert_failed` (553), the column count's (560), the rows' `panic_fmt` (565),
-`IN_TASK`'s (570), the padding row's `panic_bounds_check` (669). -/
-def stops : List Nat := [553, 560, 565, 570, 669]
+/-- The panic calls the walks end at, none reached (decision 14(c)): the windows' `assert_failed` (553), the column
+count's (560), the rows' `panic_fmt` (565), `IN_TASK`'s (570), the padding row's `panic_bounds_check` (669). -/
+def panicCalls : List Nat := [553, 560, 565, 570, 669]
 
 /-- The directives after window `j`'s test: nonempty (`nIdx`), empty (`eIdx`). -/
 def nIdx : List Nat := [0, 42, 54, 66, 78, 90, 102, 114, 126, 137, 148, 158, 168, 178, 188]
@@ -104,11 +104,11 @@ def cM (x : Bool) : Cut2 where
 def cM' (x : Bool) : Cut2 :=
   { cM x with words := wordsW ++ doneWords 15 ++ arrayWords ++ [⟨10, 0, 8, .lit 15⟩] ++ padWords 448 }
 
-/-- **`__tls_get_addr`'s return** (375). -/
+/-- **`__tls_get_addr`'s return** (375), R12 the job's environment. -/
 def cT (x : Bool) : Cut2 where
   i := 375
   rs := rsH (O x)
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64), (.r12, .ptr 0 4288)]
   words := wordsW ++ doneWords 15 ++ arrayWords ++ padWords 448 ++ envWords ++ [⟨10, 0, 8, .lit 15⟩]
   aliases := aliasH (O x)
   dirty := [(0, 0, (O x).fsz), (10, 0, 8)]
@@ -119,7 +119,7 @@ def cT (x : Bool) : Cut2 where
 def cD (x : Bool) : Cut2 := cBack (O x) 506
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [11] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [281, 358, 375, 506] ++ stops
+def cuts : List Nat := [11] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [281, 358, 375, 506] ++ panicCalls
 
 /-- The frame and `filled`. -/
 def frF : List (Nat × Nat × Nat) := [(0, 0, 8176), (10, 0, 8)]

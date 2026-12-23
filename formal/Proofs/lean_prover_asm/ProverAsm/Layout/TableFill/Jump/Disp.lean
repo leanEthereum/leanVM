@@ -66,12 +66,12 @@ def jumpRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r14, .reg .r14), (.rbp
 `IN_TASK`'s address RBP and `CLOSED` R12 kept. -/
 def jumpR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp, .r12]⟩
 
-/-- The pool's stops: `resume_unwind` (476), the poisoned locks' `unwrap_failed` (582, 612), no worker's
-`slice_index_fail` (589). -/
-def pStops : List Nat := [476, 582, 589, 612]
+/-- The pool's panic calls, none reached (the kit's `lockBad`, `unlockBad`): `resume_unwind` (476), the poisoned
+locks' `unwrap_failed` (582, 612), no worker's `slice_index_fail` (589). -/
+def poolPanics : List Nat := [476, 582, 589, 612]
 
-/-- The walks' cuts: the site's, the stops and the slow paths. -/
-abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ pStops ++ (jt.map Prod.snd).filter (524 ≤ ·)
+/-- The walks' cuts: the site's, the panic calls and the slow paths. -/
+abbrev dCuts (l : List Nat) : List Nat := l ++ panicCalls ++ poolPanics ++ (jt.map Prod.snd).filter (524 ≤ ·)
 
 sym_walk dHead := run code jt (dCuts [478, 370]) 356 jumpK.headS
 sym_walk dWHead := run code jt (dCuts [505, 407, 512]) 505 jumpR.wakeS

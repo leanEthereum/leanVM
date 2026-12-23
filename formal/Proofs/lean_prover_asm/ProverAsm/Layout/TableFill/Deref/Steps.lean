@@ -13,8 +13,8 @@ public import ProverAsm.Layout.TableFill.Set.Steps
 checks' end (`cJ`) with every window tested (`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, a stop (the
 padding row's `panic_bounds_check`) or, through `memcpy` of the padding block (`frame_memcpy`, `At2.copied`) and
 `__tls_get_addr` (`tls_call`), `__tls_get_addr`'s return (`cT`). Memory since the entry is the call's stack and the
-bytes the fill writes (`MemAt`) all the way. Then the dispatch (`FillDisp`, a hypothesis until lane B's kit fits) and
-the return (`fill_exit`): `deref_spec`.
+bytes the fill writes (`MemAt`) all the way. Then the dispatch (`FillDisp`, `Deref.Head`'s `derefDisp`) and the return
+(`fill_exit`): `run`.
 -/
 
 namespace ProverAsm.Layout.TableFill.Deref
@@ -28,11 +28,11 @@ open ProverX64V3Clmul.Witness.TableFill2 (code)
 section
 variable [Kraken.Labels]
 
-/-- **The trace's ghosts** from the head on: the table's rows' count (`61`), the trace's rows' word's address
-(`62`, the closure's second word). -/
+/-- **The trace's ghosts** from the head on: the table's rows' count (`61`), the table's rows' address (`62`, the
+closure's second word). `Arith`'s fill has them too. -/
 def GX (c : Call) (g : Nat → BitVec 64) : Prop :=
   g 61 = BitVec.ofNat 64 (fillRows c.kind c.a.trace) ∧
-    ∃ ta : BitVec 64, UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat ∧ g 62 = BitVec.ofNat 64 96 + ta
+    ∃ ta : BitVec 64, UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat ∧ g 62 = BitVec.ofNat 64 (traceRowsOff c.kind) + ta
 
 /-- **The ghosts at `__tls_get_addr`'s return**: the padding row's words (`160 + j`), the tasks' count (`64`). -/
 def GT (c : Call) (g : Nat → BitVec 64) : Prop :=
@@ -97,8 +97,8 @@ theorem gx_head {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → 
   refine ⟨?_, ta, hta, ?_⟩
   · rw [hx (61, .load 8 0 8) (by simp [W])]
     exact rowsCount_word he hS hA rfl rfl hAd (offsOk hk).rows
-  · rw [hx (62, .bin .add .W64 (.lit 96) (.load 1 24 8)) (by simp [W])]
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 96) ((head.envAt k g st.data).load 1 24 8) = _
+  · rw [hx (62, .bin .add .W64 (.lit 96) (.load 1 24 8)) (by simp [W]), hk]
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 96) ((head.envAt k g st.data).load 1 24 8) = BitVec.ofNat 64 96 + ta
     rw [ctx_word he hS hA rfl rfl hAd (by decide) hta, BitVec.ofNat_toNat, BitVec.setWidth_eq,
       ProverX64V3Clmul.Trace.add_apply]
 
@@ -111,12 +111,6 @@ theorem gx_stable : XStable O c W.G (fun g d => MemAt c d ∧ GX c g) := by
     rw [hn] at hj; simp only [W]; omega
   refine ⟨MemAt.step he hS hm hfs, by rw [keep 61 (by decide) (by decide), h61], ta, hta, ?_⟩
   rw [keep 62 (by decide) (by decide), h62]
-
-omit he hk hS in
-/-- The stop calls' sites reach a stop. -/
-theorem stop_sites : ∀ d ∈ stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-    Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st :=
-  fun d hd _ hpc h8 hmap => stop_site hp (List.all_eq_true.mp stops_ok d hd) hpc h8 hmap
 
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
 theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head
@@ -135,12 +129,14 @@ theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitV
       (fun g d => WinsP W.G c 15 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk (stop_sites hp)
+  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk
+    (fun _ hd => absurd hd List.not_mem_nil)
     (X := fun g d => MemAt c d ∧ GX c g) hA
     fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
   rcases h with h | ⟨ne, g1, h⟩
   · exact .done _ (.inl h)
-  · exact W.chain he hS W_ok hn hG hp walks (stop_sites hp) (gx_stable he hk hS) 14 1 ne g1 st1 rfl (by decide)
+  · exact W.chain he hS W_ok hn hG hp walks (fun _ hd => absurd hd List.not_mem_nil) (gx_stable he hk hS) 14 1 ne g1
+      st1 rfl (by decide)
       (by decide) h
 
 /-- **From the windows' checks' end to `__tls_get_addr`'s return**: ghost `63` the thread's block. -/
@@ -248,22 +244,6 @@ theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
     trivial⟩
 
 end
-
-/-- **`DerefTable::fill`'s contract** (`TableFillSpec`'s clause for `DEREF`), under `memcpy`'s and `__tls_get_addr`'s
-contracts with `Sr` bytes of stack and its dispatch's (`FillDisp`). -/
-theorem deref_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hSr : Sr + O.fsz ≤ S) {cell tb : BitVec 64}
-    (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .deref → FillDisp k O cT cD c (TP c Sr))
-    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches) (a : FillArgs) :
-    SpecOrStop (Kraken.label! ProverAsm.Statement.Build.X64.derefVtable.fill)
-      (TableFillPre rt S σ T pool wp cell tb sc .deref a) (TableFillPost rt S σ T pool wp cell tb sc .deref a) := by
-  intro m hpre
-  have hl : Kraken.label! ProverAsm.Statement.Build.X64.derefVtable.fill = Host.addrOf (k + 0) :=
-    hp.label (j := 0) rfl
-  rw [hl, Nat.add_zero]
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .deref, a, m⟩
-  have he : Entry c := Entry.of_pre hpre
-  exact run he rfl (show O.fsz ≤ S by omega) hp hSr hmc htls hplt (hd c he rfl rfl rfl rfl)
 
 end
 

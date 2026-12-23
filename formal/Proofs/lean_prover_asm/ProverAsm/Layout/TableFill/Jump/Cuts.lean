@@ -42,9 +42,9 @@ def jt : List (Nat × Nat) :=
     (590, 613), (597, 438), (603, 443), (623, 460), (624, 465), (632, 485), (633, 473), (637, 453), (639, 453),
     (643, 465), (645, 465), (652, 654), (685, 681), (690, 663), (695, 691), (696, 663)]
 
-/-- The calls that panic: the windows' `assert_failed` (534), the column count's (541), the rows' `panic_fmt` (546),
-`IN_TASK`'s (551), the padding row's `panic_bounds_check` (650). -/
-def stops : List Nat := [534, 541, 546, 551, 650]
+/-- The panic calls the walks end at, none reached (decision 14(c)): the windows' `assert_failed` (534), the column
+count's (541), the rows' `panic_fmt` (546), `IN_TASK`'s (551), the padding row's `panic_bounds_check` (650). -/
+def panicCalls : List Nat := [534, 541, 546, 551, 650]
 
 /-- Each window's tag. -/
 def tagL : List Loc :=
@@ -158,12 +158,12 @@ def envWords : List Write :=
   [⟨0, 4032, 8, .ptr 0 80⟩, ⟨0, 4040, 8, .ptr 0 448⟩, ⟨0, 4048, 8, .ptr 0 168⟩, ⟨0, 4056, 8, .ptr 0 400⟩,
     ⟨0, 4064, 8, .ptr 0 176⟩]
 
-/-- **`__tls_get_addr`'s return** (356): RAX the thread's block, R14 the height, R15 the tasks' count; `filled` set;
-the windows' array, the padding block's copy and the job's environment written. -/
+/-- **`__tls_get_addr`'s return** (356): RAX the thread's block, R14 the height, R15 the tasks' count, R12 the job's
+environment; `filled` set; the windows' array, the padding block's copy and the job's environment written. -/
 def cT : Cut2 where
   i := 356
   rs := rsH O
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64), (.r12, .ptr 0 4032)]
   words := wordsW ++ doneWords 14 ++ arrayWords ++ padWords 448 ++ envWords ++ [⟨10, 0, 8, .lit 14⟩]
   aliases := aliasH O
   dirty := [(0, 0, O.fsz), (10, 0, 8)]
@@ -174,8 +174,8 @@ def cT : Cut2 where
 def cD : Cut2 := cBack O 487
 
 /-- The cuts' directives: the head, the windows' tests, the checks' end, `memcpy`'s and `__tls_get_addr`'s returns,
-the dispatch's end, the stops. -/
-def cuts : List Nat := [10] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [266, 339, 356, 487] ++ stops
+the dispatch's end, the panic calls. -/
+def cuts : List Nat := [10] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [266, 339, 356, 487] ++ panicCalls
 
 /-- The frame and `filled`. -/
 def frF : List (Nat × Nat × Nat) := [(0, 0, O.fsz), (10, 0, 8)]

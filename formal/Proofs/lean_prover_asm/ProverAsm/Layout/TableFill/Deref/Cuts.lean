@@ -41,9 +41,9 @@ def jt : List (Nat × Nat) :=
     (488,501), (493,629), (496,501), (515,521), (520,423), (524,517), (527,517), (532,517), (539,517), (570,379),
     (573,389), (580,401), (587,406), (599,629), (606,629), (613,454), (619,459), (639,476), (640,481), (648,501),
     (649,489), (653,469), (655,469), (659,481), (661,481), (668,670), (701,697), (706,679), (711,707), (712,679)]
-/-- The calls that panic: the windows' `assert_failed` (550), the column count's (557), the rows' `panic_fmt` (562),
-`IN_TASK`'s (567), the padding row's `panic_bounds_check` (666). -/
-def stops : List Nat := [550, 557, 562, 567, 666]
+/-- The panic calls the walks end at, none reached (decision 14(c)): the windows' `assert_failed` (550), the column
+count's (557), the rows' `panic_fmt` (562), `IN_TASK`'s (567), the padding row's `panic_bounds_check` (666). -/
+def panicCalls : List Nat := [550, 557, 562, 567, 666]
 
 /-- Where a window's value lives: a frame word (region `0`'s offset) or a register. -/
 inductive Loc where
@@ -166,12 +166,12 @@ def envWords : List Write :=
 bits are not all clear). -/
 def tasksS : Sym := Set.tasksS
 
-/-- **`__tls_get_addr`'s return** (372): RAX the thread's block, R14 the height, R15 the tasks' count; `filled` set;
-the windows' array, the padding block's copy and the job's environment written. -/
+/-- **`__tls_get_addr`'s return** (372): RAX the thread's block, R14 the height, R15 the tasks' count, R12 the job's
+environment; `filled` set; the windows' array, the padding block's copy and the job's environment written. -/
 def cT : Cut2 where
   i := 372
   rs := rsH O
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64), (.r12, .ptr 0 4288)]
   words := wordsW ++ doneWords 15 ++ arrayWords ++ padWords 448 ++ envWords ++ [⟨10, 0, 8, .lit 15⟩]
   aliases := aliasH O
   dirty := [(0, 0, O.fsz), (10, 0, 8)]
@@ -182,8 +182,8 @@ def cT : Cut2 where
 def cD : Cut2 := cBack O 503
 
 /-- The cuts' directives: the head, the windows' tests, the checks' end, `memcpy`'s and `__tls_get_addr`'s returns,
-the dispatch's end, the stops. -/
-def cuts : List Nat := [10] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [278, 355, 372, 503] ++ stops
+the dispatch's end, the panic calls. -/
+def cuts : List Nat := [10] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [278, 355, 372, 503] ++ panicCalls
 
 /-- The frame and `filled`. -/
 def frF : List (Nat × Nat × Nat) := [(0, 0, O.fsz), (10, 0, 8)]
