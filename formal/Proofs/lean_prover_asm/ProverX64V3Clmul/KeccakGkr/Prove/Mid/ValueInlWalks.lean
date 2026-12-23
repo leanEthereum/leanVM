@@ -86,7 +86,9 @@ theorem ok_w1526 : edgeOkF 18 [] c1526 c1529 10 w1526.S0 [(11, 0, 1)] = true ∧
 /-- **The head's cut's words** at the inline path's head: of the ghosts below `150`, each a frame
 word the head's walk leaves (`headWord`), the site's slot at code `56` or a GOT slot. -/
 theorem c1558_words : c1558.words.all (fun w ↦ w.v.ghostsBelow 150 &&
-    (headWord w || decide (w = slotWord) || headGotWord w)) = true := by decide +kernel
+    (headWord w || decide (w = slotWord) || headGotWord w)) = true := by
+  -- as `c1529_words`: `headWord` reads `w1394`'s leaf, which `decide +kernel` does not reduce
+  heavy_decide
 
 /-- The regions of `c1394` lie below ghost `150`. -/
 theorem c1394_rs : ∀ p ∈ c1394.rs, p.1 < 150 := by decide
