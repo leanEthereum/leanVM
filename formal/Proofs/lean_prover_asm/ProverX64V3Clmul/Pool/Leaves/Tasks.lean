@@ -60,7 +60,7 @@ theorem g17_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
   rw [← this, BitVec.add_sub_cancel]
 
 /-- What a task's head reaches: the task's end, its first chunk, or a stop entry. -/
-def HeadEnd (x : Ctx) (t : Nat) (st : MachineState) : Prop :=
+@[expose] def HeadEnd (x : Ctx) (t : Nat) (st : MachineState) : Prop :=
   (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st ∧ (g' 22).toNat = t) ∨
     (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st ∧ (g' 22).toNat = t) ∨ AtStop st
 
@@ -254,7 +254,8 @@ theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       subst hp'
       obtain ⟨rfl, rfl⟩ := region0 rfl hb
       rw [g17_of hA] at hq1 hq2
-      exact .inl (hx.frameRet (by simp only at hq1; omega) (by simp only at hq2; omega))
+      have := hx.fb_toNat; have := hx.lo_toNat; have := hx.big; have := hx.rsp_toNat
+      exact .inl (hx.scratchOf (by simp only at hq1; omega) (by simp only at hq2; omega))
     · exact h.elim
     · exact .inr (.inl h)
     · exact .inr (.inr h)

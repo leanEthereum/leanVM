@@ -44,7 +44,7 @@ theorem ro_block : ∀ r < block.rs.length, r ∉ block.ro → r = 0 := by decid
 theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' ∧
-      g' 22 = g 22) ∨ AtStop st') st := by
+      g' 22 = g 22 ∧ g' 28 = g 28) ∨ AtStop st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ci, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, hrt, hst, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
@@ -109,7 +109,7 @@ theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
     have o22 : gOf σG env 22 = g 22 := ov 22 (by decide)
     refine .done _ (.inl ⟨gOf σG env, frameEdge (B := grp) (σ := σG) (p := 10) (P' := Pg x) hA rfl
       (fun q hq ↦ by simp only [chunk, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩) hm hpc
-      e_chunk_grp rfl rfl ?_ ?_ (fun q hq ↦ by cases hq) ?_, o22⟩)
+      e_chunk_grp rfl rfl ?_ ?_ (fun q hq ↦ by cases hq) ?_, o22, ov 28 (by decide)⟩)
     · refine fresh_in hx hk0 ro_grp rfl rfl ((ov 17 (by decide)).trans (g17_of hA)) (by decide) fun r hr10 b n hb ↦ ?_
       have hr10' : r = 10 := by have := regions_lt (B := grp.toCut) hb; have : grp.rs.length = 11 := rfl; omega
       subst hr10'
@@ -191,6 +191,15 @@ theorem z0_lt {y : LeavesJob} {t ci : Nat} (h : (task y t).2.2 < 2 ^ 64) (hc : c
 
 omit [Host] in
 theorem ro_chunk' : ∀ r < chunk.rs.length, r ∉ chunk.ro → r = 0 := by decide
+
+omit [Host] in
+/-- **The chunks left drop** at the edge to the next chunk. -/
+theorem chunk28_lt [Kraken.Labels] {env : Env} {n : Nat} (h28 : env.vars 28 = BitVec.ofNat 64 n)
+    (hn : 1 < n) (hl : n < 2 ^ 64) : (gOf σN env 28).toNat < (env.vars 28).toNat := by
+  rw [gOf_some rfl]
+  show (BinOp.apply .sub .W64 (env.vars 28) (BitVec.ofNat 64 1)).toNat < _
+  rw [h28, sub_ofNat (by omega) hl, toNat_ofNat_lt (by omega), toNat_ofNat_lt hl]
+  omega
 
 /-- **A chunk's end, the task's last**: the task's end. -/
 theorem chunkEnd_tend {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -315,8 +324,8 @@ theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     (hA : At2 k x.m0 fsz x.Out NoH grp (Pg x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' ∧ g' 22 = g 22) ∨
-      (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' ∧ g' 22 = g 22) ∨
-      (∃ g', At2 k x.m0 fsz x.Out NoH block (Pb x) g' st' ∧ g' 22 = g 22)) st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' ∧ g' 22 = g 22 ∧ (g' 28).toNat < (g 28).toNat) ∨
+      (∃ g', At2 k x.m0 fsz x.Out NoH block (Pb x) g' st' ∧ g' 22 = g 22 ∧ g' 28 = g 28)) st := by
   obtain ⟨hB, ci, hT, hC, hne, ⟨hgrp, f30, f33, f34⟩, hrt, hst, hdf⟩ := hA.p
   obtain ⟨f20, f21, f81⟩ := hB
   obtain ⟨ht1, ht2, f22, f23⟩ := hT
@@ -375,7 +384,7 @@ theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     obtain ⟨hrt', hst'⟩ := hx.lowKeep hA rfl hm low_wGrp_S0 hrt hst
     have hr' := (hx.leaf hA (.inl rfl) rfl hm (writes_edge e_grp_chunk)).2.2.2
     exact .done _ (.inr (.inl ⟨_, chunkEnd_chunk hx hA rfl rfl hm hpc e_grp_chunk
-      (hEnd st' h0 hrt' hst' (hm.df.trans hdf)) hr' hnext, gOf_var rfl⟩))
+      (hEnd st' h0 hrt' hst' (hm.df.trans hdf)) hr' hnext, gOf_var rfl, chunk28_lt (env := env) f28 (by omega) (by omega)⟩))
   · -- the group's first block
     have hpos : 0 < (grpOf x.y t).length := by
       have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 10 8 8) (.load 10 8 8)) (.lit 0)).eval env = false := hc.1
@@ -403,7 +412,7 @@ theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     have o22 : gOf σB env 22 = g 22 := ov 22 (by decide)
     refine .done _ (.inr (.inr ⟨gOf σB env, frameEdge (B := block) (σ := σB) (p := 11) (P' := Pb x) hA rfl
       (fun q hq ↦ by simp only [grp, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩) hm hpc
-      e_grp_block rfl rfl ?_ ?_ (fun q hq ↦ by cases hq) ?_, o22⟩))
+      e_grp_block rfl rfl ?_ ?_ (fun q hq ↦ by cases hq) ?_, o22, ov 28 (by decide)⟩))
     · refine fresh_in hx hk0 ro_block rfl rfl ((ov 17 (by decide)).trans (g17_of hA)) (by decide)
         fun r hr11 b n hb ↦ ?_
       have hr11' : r = 11 := by have := regions_lt (B := block.toCut) hb; have : block.rs.length = 12 := rfl; omega

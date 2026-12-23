@@ -28,12 +28,11 @@ theorem and_mask64 (y : BitVec 64) :
 /-- The bytes up to the next 64-byte boundary. -/
 def toAlign (D : Nat) : Nat := (64 - D % 64) % 64
 
-theorem al_val {D : BitVec 64} (h8 : D.toNat % 8 = 0) (hD : D.toNat + 64 ≤ 2 ^ 64) {s : BitVec 64}
-    (hs : s = D + BitVec.ofNat 64 56) :
+theorem al_val {D : BitVec 64} (h8 : D.toNat % 8 = 0) {s : BitVec 64} (hs : s = D + BitVec.ofNat 64 56) :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 s (BitVec.ofNat 64 mask64)) D =
       BitVec.ofNat 64 (toAlign D.toNat) := by
-  have hst : s.toNat = D.toNat + 56 := by
-    rw [hs, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hst : s.toNat = (D.toNat + 56) % 2 ^ 64 := by rw [hs, BitVec.toNat_add, BitVec.toNat_ofNat]
+  have hD := D.isLt
   rw [sub_apply]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, and_mask64, hst, BitVec.toNat_ofNat, toAlign]
@@ -50,29 +49,31 @@ theorem head_eval [Kraken.Labels] {env : Env} {nS aS : Sym} {n a : Nat} (hn : nS
   · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]; congr 1; omega
 
 theorem al1_eval [Kraken.Labels] {env : Env} {DS : Sym} {D : BitVec 64} (hD : DS.eval env = D)
-    (h8 : D.toNat % 8 = 0) (hD' : D.toNat + 64 ≤ 2 ^ 64) :
+    (h8 : D.toNat % 8 = 0) :
     (al1 DS).eval env = BitVec.ofNat 64 (toAlign D.toNat) := by
   show BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (DS.eval env) (BitVec.ofNat 64 56))
     (BitVec.ofNat 64 mask64)) (DS.eval env) = _
-  rw [hD]; exact al_val h8 hD' (add_apply _ _)
+  rw [hD]; exact al_val h8 (add_apply _ _)
 
 theorem al2_eval [Kraken.Labels] {env : Env} {DS : Sym} {D : BitVec 64} (hD : DS.eval env = D)
-    (h8 : D.toNat % 8 = 0) (hD' : D.toNat + 64 ≤ 2 ^ 64) :
+    (h8 : D.toNat % 8 = 0) :
     (al2 DS).eval env = BitVec.ofNat 64 (toAlign D.toNat) := by
   show BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 56) (DS.eval env))
     (BitVec.ofNat 64 mask64)) (DS.eval env) = _
-  rw [hD]; exact al_val h8 hD' (by rw [add_apply, BitVec.add_comm])
+  rw [hD]; exact al_val h8 (by rw [add_apply, BitVec.add_comm])
 
 theorem alL_eval [Kraken.Labels] {env : Env} {SS BS QS : Sym} {B Q : BitVec 64} (hB : BS.eval env = B)
-    (hQ : QS.eval env = Q) (hS : SS.eval env = B + Q) (h8 : (B + Q).toNat % 8 = 0)
-    (hD' : (B + Q).toNat + 64 ≤ 2 ^ 64) :
+    (hQ : QS.eval env = Q) (hS : SS.eval env = B + Q) (h8 : (B + Q).toNat % 8 = 0) :
     (alL SS BS QS).eval env = BitVec.ofNat 64 (toAlign (B + Q).toNat) := by
   show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64
     (BitVec.ofNat 64 56) (SS.eval env)) (BitVec.ofNat 64 mask64)) (BS.eval env)) (QS.eval env) = _
   rw [hB, hQ, hS, sub_apply, sub_apply, BitVec.sub_sub, ← sub_apply,
-    al_val h8 hD' (s := BinOp.apply .add .W64 (BitVec.ofNat 64 56) (B + Q)) (by rw [add_apply, BitVec.add_comm])]
+    al_val h8 (s := BinOp.apply .add .W64 (BitVec.ofNat 64 56) (B + Q)) (by rw [add_apply, BitVec.add_comm])]
 
 theorem toAlign_lt (D : Nat) : toAlign D < 64 := by unfold toAlign; omega
+
+/-- The destination plus its head is 64-aligned, when the head is the whole alignment. -/
+theorem toAlign_mod8 {D : Nat} (h : D % 8 = 0) : toAlign D % 8 = 0 := by unfold toAlign; omega
 
 /-- The destination plus its head is 64-aligned, when the head is the whole alignment. -/
 theorem toAlign_add (D : Nat) : (D + toAlign D) % 64 = 0 := by unfold toAlign; omega

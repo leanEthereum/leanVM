@@ -63,6 +63,15 @@ theorem Ok.frameRet (hx : Ok x) {a : BitVec 64} (h1 : x.fb.toNat ≤ a.toNat)
   have := hx.rsp_toNat
   exact hx.stackOf (by omega) (by omega)
 
+/-- A byte between the claim's stack's bottom and RSP at the entry is on the scratch stack. -/
+theorem Ok.scratchOf (hx : Ok x) {a : BitVec 64} (h1 : x.lo.toNat ≤ a.toNat)
+    (h2 : a.toNat < x.rsp0.toNat) : scratch x.m0 x.S a := by
+  have hlo := hx.lo_toNat
+  have := hx.rsp_toNat
+  unfold scratch InRange
+  rw [show rspOf x.m0 - BitVec.ofNat 64 x.S = x.lo from rfl, BitVec.toNat_sub]
+  omega
+
 /-- The outer stack is on the claim's stack. -/
 theorem Ok.lowRet (hx : Ok x) {a : BitVec 64} (h : InRange x.lo (x.fb - x.lo).toNat a) :
     scratchRet x.m0 x.S a := by
