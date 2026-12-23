@@ -403,7 +403,7 @@ theorem merkle_post_of_ret
         (merkleEff cx p np uptr N cut Arena a) (MerklePre cx p np uptr N cut Arena Free wt blk)) J (merkleHeap p)
         (merkleEff cx p np uptr N cut Arena a first xs m.dmem) m s.data := by
   obtain ⟨hpc, hrsp, hdf, hfr, hY, σ', fl, hpost, hng, hkl, hlv, hfresh, hsome, hB', hflv, hfl2⟩ := hret
-  obtain ⟨hrt, -, -, -, -, hI, -, -, -, -, -, hsJ, hJo, hHl, -, -, -, -, hFr⟩ := hpre
+  obtain ⟨hrt, -, -, -, -, hI, -, -, -, -, -, hsJ, hJo, hHl, -, -, -, -, -, hFr⟩ := hpre
   subst hp
   have hd1 : m1.dmem = m.dmem := ht.1
   have hrsp1 : rspOf m1 = rspOf m := Sink.rspOf_tail ht

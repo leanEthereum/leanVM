@@ -740,20 +740,25 @@ structure SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem �
 /-- No scratch lines: the sink neither reads nor regrows a worker's scratch. -/
 def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
 
+/-- The rows `xs` at RDX are off every block of the job's heap `H` (in `m`'s memory): a call writes a block of
+its heap (the Merkle builder's flags) before it reads its rows. -/
+def RowsOffHeap (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) (xs : List K) : Prop :=
+  ∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)
+
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
 rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv` and `Pre`, the direction
 flag clear and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the ones `transform` hands the pool:
 `TransformPre`, `JobSpec`) off its stack, none of the runtime's and apart from its GOT slots, the heap's blocks
-live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as `ClaimPre`,
-`OffRt` and `JobHeap` give the trampoline); and the memory the runtime could hand out (`RtMem` with no scratch
-lines: the runtime's or unmapped) among the bytes `Fresh` where the model places the blocks a call allocates;
-it either reaches a stop entry (a failed allocation's `handle_error`) or returns to the
-runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and owns only what
-`σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to
-`Same` but for the pool's frame of a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and
-unmapped memory but for the blocks it allocated and keeps), and the callee-saved registers kept; as the pool's
-`JobSpec` asks of a claim. The blocks it allocates and keeps are tracked: each block live after the call and
-not before is made of memory the runtime owned or that was unmapped (`RtMem` with no scratch lines, as
+live, and the rows off its stack, none of the runtime's, apart from its GOT slots, from `J` and from the heap's
+blocks (`RowsOffHeap`; as `ClaimPre`, `OffRt` and `JobHeap` give the trampoline); and the memory the runtime
+could hand out (`RtMem` with no scratch lines: the runtime's or unmapped) among the bytes `Fresh` where the
+model places the blocks a call allocates; it either reaches a stop entry (a failed allocation's `handle_error`)
+or returns to the runtime at some `σ'` (`RtAt`) that keeps every live block, has the job's heap there live, and
+owns only what `σ` owned or was unmapped (it may allocate: the Merkle builder's `OnceLock`), with memory
+`eff first xs` up to `Same` but for the pool's frame of a claim that calls the runtime (`RtFrame`: its stack, and
+the runtime's and unmapped memory but for the blocks it allocated and keeps), and the callee-saved registers kept;
+as the pool's `JobSpec` asks of a claim. The blocks it allocates and keeps are tracked: each block live after the
+call and not before is made of memory the runtime owned or that was unmapped (`RtMem` with no scratch lines, as
 `RtStep`'s last clause asks of a claim) and is in the job's heap after the call; and each block of the heap
 after the call was in the heap before it or was not live before it: one the trampoline's `HeapPre` placed off
 the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the claim needs). The call
@@ -770,7 +775,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
       OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
       GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-      ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p)
+      RowsOffHeap H m xs ∧ ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p)
     (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
         SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
@@ -800,7 +805,7 @@ def SinkCallAt [Kraken.Labels] (rt : Runtime) (S : Nat) (sink : Sink) (J : BitVe
     (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
     OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
     GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-    ∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)
+    RowsOffHeap H m xs
 
 /-- The byte `q` is the job's: one of its bytes `J` or a byte of a block of its heap `H` read from `d`. -/
 def JobByte (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) (q : BitVec 64) :
