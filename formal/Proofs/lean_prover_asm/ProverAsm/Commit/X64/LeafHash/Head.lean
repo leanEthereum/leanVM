@@ -32,24 +32,25 @@ sym_walk wY := run code (jumpTable code) (152 :: panics) cutY.i cutY.S
 public section
 
 section
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {tr : MachineState → (MachineState → Prop) → Prop}
+  {Rd Wr : BitVec 64 → Prop}
 
 /-- **A `div`** of the placed code at directive `d`: RAX `x` by `y`, RDX zero, both below the
-width; its results ghosts `i` and `j`. -/
+width; its results ghosts `i` and `j`. It accesses no memory: within any `Rd` and `Wr`. -/
 theorem div_step (hp : Placed code k) {d : Nat} {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64}
     (hc : code[d]? = some (divDir w r)) {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {x y : Nat} (hx : m.regs.get64 .rax = BitVec.ofNat 64 x)
     (hy : m.regs.get64 r = BitVec.ofNat 64 y) (hz : m.regs.get64 .rdx = 0#64)
     (hxl : x < 2 ^ w.bits) (hyl : y < 2 ^ w.bits) (hy0 : 0 < y) {i j : Nat}
     (hi : env.vars i = BitVec.ofNat 64 (x / y)) (hj : env.vars j = BitVec.ofNat 64 (x % y)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + d + 1) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st => st.pc = Host.addrOf (k + d + 1) ∧
       Match env (dvS S i j) st.data) ⟨m, Host.addrOf (k + d)⟩ := by
   have hb : w.bits ≤ 64 := by rcases hw with rfl | rfl <;> decide
   have hlow : ∀ v, v < 2 ^ w.bits → (low w (BitVec.ofNat 64 v)).toNat = v := fun v hv => by
     have : (2 : Nat) ^ w.bits ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) hb
     simp only [low, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show v < 2 ^ 64 by omega), Nat.mod_eq_of_lt hv]
-  refine step_div hw (div_infix hp hc) hm ?_ ?_ ?_ ?_
+  refine step_divAcc hw (div_infix hp hc) hm ?_ ?_ ?_ ?_
   · rw [hz]
     apply BitVec.eq_of_toNat_eq
     simp [low]
@@ -108,7 +109,7 @@ theorem staged_exit (hs : Stg c) {A : Cut2} {P : (Nat → BitVec 64) → Machine
     (hP : c.Fr st.data ∧ BytesAt st.data.dmem c.out (c.dig c.count)) (hdf : st.data.df = false)
     (hout : ∀ i < 32 * c.count, st'.data.dmem.get? (c.out + BitVec.ofNat 64 i) =
       st.data.dmem.get? (c.out + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Done c) st' := by
+    Eventually tr (Done c) st' := by
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc hok
   have hb0 := region0 (A := A) (k := k) (d := st.data) hrs (base17 hA)
   have hsame := hm.sameOutside_within hA.wf (lim := [(0, 0, fsz)]) (by
@@ -190,10 +191,11 @@ theorem Stg.nt_eq (hs : Stg c) : c.count / c.pt + (if c.count % c.pt = 0 then 0 
   ceil_div hs.pt_pos
 
 /-- **From `afterMemset`**: with no digests the return, else the rows' `div`, `cutY`. -/
-theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g st) :
-    Eventually (step1 Host.exe)
+theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g st) :
+    Eventually tr
       (fun st' => Done c st' ∨ ∃ g', At2 k c.m0 fsz c.Out NoH cutY (PY c) g' st') st := by
+  have hin := hpre.cut_in hA rfl rfl rfl
   obtain ⟨⟨hFr, hdf, h48, h49, hlow⟩, h50, hz⟩ := hA.p
   have g8 : (g 8).toNat = c.count := by rw [show g 8 = reg c.m0 .r8 from hA.fixed.regs .r8]
   have g3 : (g 3).toNat = c.rowsLen := by rw [show g 3 = reg c.m0 .rdx from hA.fixed.regs .rdx]
@@ -222,7 +224,7 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
     constructor
     · intro h0; rw [← g3, h0]; rfl
     · intro h0; apply BitVec.eq_of_toNat_eq; rw [g3, h0]; rfl
-  refine At2.walk hp hA wMem (by simp [AllOf, Stop.RetOk])
+  refine At2.walkR hr.lift hp hA hin wMem (by simp [AllOf, Stop.RetOk])
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_,
       fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩ <;> obtain ⟨hm, hc, hpc⟩ := hl <;>
     simp only [CondsOk, AllOf] at hc
@@ -256,7 +258,7 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
     exact absurd (h2.mp this) (by simp)
   · -- No digests: the return.
     have h1 := (hv8 _ (cond_zero hc.2.1)).mpr rfl
-    refine Eventually.mono (staged_exit hs hA rfl hpre hm hpc (by decide +kernel) ⟨hFr, ?_⟩ hdf ?_)
+    refine Eventually.monoR (staged_exit hs hA rfl hpre hm hpc (by decide +kernel) ⟨hFr, ?_⟩ hdf ?_)
       fun _ h => .inl h
     · intro i hi
       rw [length_leafDigests, h1] at hi
@@ -280,7 +282,7 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
       omega
     have hy : d1.regs.get64 .rsi = BitVec.ofNat 64 c.pt := (hm.regs .rsi (.var 50) rfl).trans h50
     have hz0 : d1.regs.get64 .rdx = 0#64 := hm.regs .rdx (.lit 0) rfl
-    refine Eventually.bind (div_step hp (d := 84) (w := .W32) (Or.inl rfl) (r := .rsi) rfl hm hx hy
+    refine Eventually.thenR hr.lift (div_step hp (d := 84) (w := .W32) (Or.inl rfl) (r := .rsi) rfl hm hx hy
       hz0 hlt (by show c.pt < 2 ^ _; simp only [Width.bits]; omega) hpt1 (i := 42) (j := 43) ?_ ?_)
       fun st2 h2 => ?_
     · show g 42 = _
@@ -305,7 +307,8 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
       rw [ceilS_eval hX (show g 43 = _ by rw [hlow 43 (by decide) (by decide), gE_quot (by decide)]; rfl)
         (by have := Nat.div_le_self c.count c.pt; omega)
         (by have := Nat.mod_lt c.count (show 0 < c.pt by omega); omega), hs.nt_eq]
-    refine walk_then hp wC84 hA.wf (by simp [AllOf, Stop.RetOk]) (hpc2.trans rfl) hm2
+    refine walk_thenR hr.lift hp wC84 hA.wf (by simp [AllOf, Stop.RetOk]) (hin.rd _ _) (hin.wr _ _)
+      (hpc2.trans rfl) hm2
       ⟨fun st3 hl3 => ?_, fun st3 hl3 => ?_, fun st3 hl3 => ?_, trivial⟩ <;>
       obtain ⟨hm3, hc3, hpc3⟩ := hl3 <;> simp only [CondsOk, AllOf] at hc3
     · -- No rows: ruled out.
@@ -335,8 +338,8 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
         omega
       have hy3 : d3.regs.get64 .rdi = BitVec.ofNat 64 c.cb :=
         (hm3.regs .rdi (.bin .mul .W64 (.var 50) (.var 49)) rfl).trans hcbE
-      refine Eventually.mono (div_step hp (d := 105) (w := .W32) (Or.inl rfl) (r := .rdi) rfl hm3 hx3 hy3
-        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_) fun st4 h4 => ?_
+      refine Eventually.monoR ((div_step hp (d := 105) (w := .W32) (Or.inl rfl) (r := .rdi) rfl hm3 hx3 hy3
+        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_).of_imp hr.lift) fun st4 h4 => ?_
       · show g 44 = _
         rw [hlow 44 (by decide) (by decide), gE_quot (by decide)]
         rfl
@@ -357,7 +360,7 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
         omega
       have hy3 : d3.regs.get64 .rdi = BitVec.ofNat 64 c.cb :=
         (hm3.regs .rdi (.bin .mul .W64 (.var 50) (.var 49)) rfl).trans hcbE
-      refine Eventually.bind (div_step hp (d := 100) (w := .W64) (Or.inr rfl) (r := .rdi) rfl hm3 hx3 hy3
+      refine Eventually.thenR hr.lift (div_step hp (d := 100) (w := .W64) (Or.inr rfl) (r := .rdi) rfl hm3 hx3 hy3
         (hm3.regs .rdx (.lit 0) rfl) (by simp only [Width.bits]; omega) (by simp only [Width.bits]; omega)
         hcb0 (i := 44) (j := 45) ?_ ?_) fun st4 h4 => ?_
       · show g 44 = _
@@ -366,7 +369,8 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
       · show g 45 = _
         rw [hlow 45 (by decide) (by decide), gE_quot (by decide)]
         rfl
-      refine walk_then hp wR84 hA.wf (by simp [AllOf, Stop.RetOk]) (h4.1.trans rfl) h4.2
+      refine walk_thenR hr.lift hp wR84 hA.wf (by simp [AllOf, Stop.RetOk]) (hin.rd _ _) (hin.wr _ _)
+        (h4.1.trans rfl) h4.2
         ⟨fun st5 hl5 => ?_, trivial⟩
       obtain ⟨hm5, -, hpc5⟩ := hl5
       exact .done _ (.inr ⟨_, toY hpre hA hm5 hpc5 (rc := ceilS (.un .trunc .W32 (.var 42)) 43) (by decide +kernel)
@@ -385,7 +389,7 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
       omega
     have hy : d1.regs.get64 .rsi = BitVec.ofNat 64 c.pt := (hm.regs .rsi (.var 50) rfl).trans h50
     have hz0 : d1.regs.get64 .rdx = 0#64 := hm.regs .rdx (.lit 0) rfl
-    refine Eventually.bind (div_step hp (d := 73) (w := .W64) (Or.inr rfl) (r := .rsi) rfl hm hx hy
+    refine Eventually.thenR hr.lift (div_step hp (d := 73) (w := .W64) (Or.inr rfl) (r := .rsi) rfl hm hx hy
       hz0 hlt (by show c.pt < 2 ^ _; simp only [Width.bits]; omega) hpt1 (i := 42) (j := 43) ?_ ?_)
       fun st2 h2 => ?_
     · show g 42 = _
@@ -404,7 +408,8 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
       rw [ceilS_eval hX (show g 43 = _ by rw [hlow 43 (by decide) (by decide), gE_quot (by decide)]; rfl)
         (by have := Nat.div_le_self c.count c.pt; omega)
         (by have := Nat.mod_lt c.count (show 0 < c.pt by omega); omega), hs.nt_eq]
-    refine walk_then hp wC73 hA.wf (by simp [AllOf, Stop.RetOk]) (hpc2.trans rfl) hm2
+    refine walk_thenR hr.lift hp wC73 hA.wf (by simp [AllOf, Stop.RetOk]) (hin.rd _ _) (hin.wr _ _)
+      (hpc2.trans rfl) hm2
       ⟨fun st3 hl3 => ?_, fun st3 hl3 => ?_, fun st3 hl3 => ?_, trivial⟩ <;>
       obtain ⟨hm3, hc3, hpc3⟩ := hl3 <;> simp only [CondsOk, AllOf] at hc3
     · -- No rows: ruled out.
@@ -434,8 +439,8 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
         omega
       have hy3 : d3.regs.get64 .rdi = BitVec.ofNat 64 c.cb :=
         (hm3.regs .rdi (.bin .mul .W64 (.var 50) (.var 49)) rfl).trans hcbE
-      refine Eventually.mono (div_step hp (d := 105) (w := .W32) (Or.inl rfl) (r := .rdi) rfl hm3 hx3 hy3
-        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_) fun st4 h4 => ?_
+      refine Eventually.monoR ((div_step hp (d := 105) (w := .W32) (Or.inl rfl) (r := .rdi) rfl hm3 hx3 hy3
+        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_).of_imp hr.lift) fun st4 h4 => ?_
       · show g 44 = _
         rw [hlow 44 (by decide) (by decide), gE_quot (by decide)]
         rfl
@@ -456,7 +461,7 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
         omega
       have hy3 : d3.regs.get64 .rdi = BitVec.ofNat 64 c.cb :=
         (hm3.regs .rdi (.bin .mul .W64 (.var 50) (.var 49)) rfl).trans hcbE
-      refine Eventually.bind (div_step hp (d := 100) (w := .W64) (Or.inr rfl) (r := .rdi) rfl hm3 hx3 hy3
+      refine Eventually.thenR hr.lift (div_step hp (d := 100) (w := .W64) (Or.inr rfl) (r := .rdi) rfl hm3 hx3 hy3
         (hm3.regs .rdx (.lit 0) rfl) (by simp only [Width.bits]; omega) (by simp only [Width.bits]; omega)
         hcb0 (i := 44) (j := 45) ?_ ?_) fun st4 h4 => ?_
       · show g 44 = _
@@ -465,7 +470,8 @@ theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g :
       · show g 45 = _
         rw [hlow 45 (by decide) (by decide), gE_quot (by decide)]
         rfl
-      refine walk_then hp wR73 hA.wf (by simp [AllOf, Stop.RetOk]) (h4.1.trans rfl) h4.2
+      refine walk_thenR hr.lift hp wR73 hA.wf (by simp [AllOf, Stop.RetOk]) (hin.rd _ _) (hin.wr _ _)
+        (h4.1.trans rfl) h4.2
         ⟨fun st5 hl5 => ?_, trivial⟩
       obtain ⟨hm5, -, hpc5⟩ := hl5
       exact .done _ (.inr ⟨_, toY hpre hA hm5 hpc5 (rc := ceilS (.var 42) 43) (by decide +kernel)
@@ -575,10 +581,9 @@ theorem add_ofNat_sub {x : BitVec 64} {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 6
   omega
 
 /-- **From `cutY` to the loop**: tile `0`, no digests written. -/
-theorem staged_toL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutY (PY c) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutL (PL c 0) g' st') st := by
+theorem staged_toL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutY (PY c) g st) :
+    Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutL (PL c 0) g' st') st := by
   obtain ⟨⟨⟨hFr, hdf, h48, h49, hlow⟩, h50, hz⟩, h56, hc0⟩ := hA.p
   have hrb := hs.rb
   have hrbT := hs.rbT
@@ -594,7 +599,7 @@ theorem staged_toL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {g : Nat →
       (by show g 45 = _; rw [hlow 45 (by decide) (by decide), gE_quot (by decide)]; rfl) h56
   have hntp : 0 < c.nt := hs.nt_pos hc0
   have hntl := hs.nt_le
-  refine At2.walk hp hA wY (by simp [AllOf, Stop.RetOk])
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wY (by simp [AllOf, Stop.RetOk])
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩ <;>
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf] at hc
   · -- No tiles: ruled out.
