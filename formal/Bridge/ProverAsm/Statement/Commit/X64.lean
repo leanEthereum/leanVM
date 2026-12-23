@@ -728,6 +728,11 @@ structure SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem �
 /-- No scratch lines: the sink neither reads nor regrows a worker's scratch. -/
 def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
 
+/-- The memory the runtime at `σ` could hand out in `d` (`RtMem` with no scratch lines: the runtime's or
+unmapped) is among the bytes `Fresh` where the job's model places the blocks a call allocates. -/
+def RtFresh (j : SinkJob) (σ : RtState) (d : DataMem) : Prop :=
+  ∀ q, RtMem σ 0 noLines d q → j.Fresh q
+
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
 rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv` and `Pre`, the direction
 flag clear and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the ones `transform` hands the pool:
@@ -811,7 +816,7 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
 - `split`, `bl0`, `flat`: the claim's steps are its blocks', its first block starts at `l0 c`, and the
   segments of a block's call run one after the other are the block's steps;
 - `start`: a call of the sink for block `i` of claim `c` (`SinkCallAt`, the memory the runtime could
-  hand out among the job's `Fresh` as `SinkSpec` has it), from memory that `Rep` relates to a state
+  hand out among the job's `Fresh` as `SinkSpec` has it, `RtFresh`), from memory that `Rep` relates to a state
   where the claim is at the start of block `i` and the model meets the sink's invariant and the
   block's `Pre`, not done and fitting, is at its boundary `0`;
 - `rep`, `seg`, `stable`: as `CodeSteps`', the segment's accesses before its last atomic confined to
@@ -819,7 +824,7 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   functions with machine proofs it calls among it; `memcpy`, `memset`, `calloc` and `Once::call` one
   step each, within their contracts' regions), and the call's stack and rows unchanged by the others
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
-  or the job's bytes that it did not own before;
+  or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`);
 - `wrIn`: the call writes only the job's bytes, its stack, and the runtime's or unmapped memory;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
   model state, a byte of the job's one may write the other may neither read nor write, but for the
@@ -850,7 +855,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
   flat : ∀ c i, (segs c i).flatten = bsteps c i
   start : ∀ c i σ m0 s, ClaimOf T n c → c.start ≤ i → i < c.stop →
     SinkCallAt rt S sink J H σ (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) m0 →
-    (∀ p, RtMem σ 0 noLines m0.dmem p → j.Fresh p) →
+    RtFresh j σ m0.dmem →
     Rep m0.dmem s → Bl c i (s.2 c) → j.Inv s.1 → j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 →
     ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
     At c i σ m0 0 ⟨m0, sink.entry⟩ s
@@ -876,8 +881,9 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
       M'.get? q = st.data.dmem.get? q) →
     (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ₀.live) →
       ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ H M', b ∈ σ₁.live) ∧
-        ∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m0 S q ∨
-          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H st.data.dmem q)) →
+        (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m0 S q ∨
+          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H st.data.dmem q)) ∧
+        RtFresh j σ₁ M') →
     At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   done : ∀ c i σ m0 st s, At c i σ m0 (segs c i).length st s →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧
