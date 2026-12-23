@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.FillJob.Block.Cut
 public import ProverAsm.Layout.FillJob.Block.Op
 public import ProverAsm.Layout.FillJob.Lookups
+public import ProverAsm.Bus.X64.Coarsen.Exit
 
 /-!
 # The fills' block closures: a memory cell
@@ -167,6 +168,30 @@ theorem pageLt_eval {p n : Nat} (hp : p < 2 ^ 64) (hn : n < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 p) (BitVec.ofNat 64 n) = decide (p < n) := by
   rw [ult64, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp, Nat.mod_eq_of_lt hn]
 
+/-- **A cell's page below the pages' count**, as the walks test it (`cmpq`, `jae`), from `fp`, the offset and the
+count. -/
+theorem pageCond_eval [Kraken.Labels] {env : Env} {a b c : Sym} {x y n : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
+    (hb : b.eval env = BitVec.ofNat 64 y) (hc : c.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+    (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.bin .add .W64 a b)) (.lit 16)) c)).eval env =
+      !decide (ProverAsm.Model.Witness.Tables.addU32 x y / 2 ^ 16 < n) := by
+  show (!CmpOp.apply .ult .W64 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (BinOp.apply .add .W64
+    (a.eval env) (b.eval env))) (BitVec.ofNat 64 16)) (c.eval env)) = _
+  rw [ha, hb, hc, pageS_eval, pageLt_eval (by have := addU32_lt x y; omega) hn]
+
+/-- A page below the pages' count: `pageOr` is its address. -/
+theorem pageOr_lt {B : Blk} {p : Nat} (h : p < B.a.mem.pages.size) : pageOr B p = B.a.pages p := by
+  unfold pageOr
+  split
+  · rfl
+  · exact absurd h ‹_›
+
+/-- A page past the pages: `pageOr` is `0`. -/
+theorem pageOr_ge {B : Blk} {p : Nat} (h : ¬ p < B.a.mem.pages.size) : pageOr B p = 0 := by
+  unfold pageOr
+  split
+  · exact absurd ‹_› h
+  · rfl
+
 /-- **A cell's address in its page**, as the walks compute it (`testq`, `cmove` of `Cell::UNWRITTEN`), from the
 page's address. -/
 theorem cellAddr_eval [Kraken.Labels] (env : Env) {pg : Sym} {c : Nat}
@@ -210,6 +235,22 @@ theorem pageWord_noWrap {buf : BitVec 64} {n p : Nat} (h : NoWrap buf (8 * n)) (
 section
 variable [Host] {sh : Shape} {k : Nat} {B : Blk} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A 4-byte word of the restricted memory, loaded at a cut** whose region `r` is at `a`. -/
+theorem load4_cut (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {r o v : Nat} {a : BitVec 64} (hb : (c.envAt k g st.data).base r = a)
+    (h : ProverAsm.Contract.Layout.U32At (restrictTo B.m0.dmem B.a.reads) (off a o) v) :
+    (c.envAt k g st.data).load r o 4 = BitVec.ofNat 64 v :=
+  ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) (by rw [hb]; exact wordAt_cut hpre hS8 hc hA h)
+
+/-- **A `usize` of the restricted memory, loaded at a cut** whose region `r` is at `a`. -/
+theorem load8_cut (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {r n o : Nat} {a x : BitVec 64} (hr : (c.envAt k g st.data).regions[r]? = some (a, n))
+    (h : UsizeAt (restrictTo B.m0.dmem B.a.reads) (off a o) x.toNat) :
+    (c.envAt k g st.data).load r o 8 = x := by
+  rw [ProverAsm.Bus.X64.Coarsen.load_usize hr (usize_cut hpre hS8 hc hA h), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **A cell's limb, loaded at a cut** whose region `r` is the cell. -/
 theorem cellIn_limb (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
