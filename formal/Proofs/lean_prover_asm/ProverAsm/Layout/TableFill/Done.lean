@@ -207,7 +207,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
     · exact (hown q h).elim .inl (.inr ∘ .inl)
     · exact .inr (.inl (isNone_of_kept hkm h))
     · exact .inr (.inr h)
-  refine ⟨hA.df, σ', lines', hrt, fun p hp ↦ ?_, ?_, ⟨fun i hi ho ↦ ?_, ?_⟩, ?_, ?_, hH.wins, fun i hi hh ↦ ?_⟩
+  refine ⟨hA.df, σ', lines', hrt, fun p hp ↦ ?_, ?_, ⟨fun i hi ho ↦ ?_, ?_⟩, ?_, fun b hb ↦ ?_, ?_, hH.wins, fun i hi hh ↦ ?_⟩
   · -- memory: the entry's but where code that dispatches may write and the fill's bytes
     have hNW : ¬ FillW c st.data.dmem p := fun h ↦ hp (.inr h)
     have hNDM : ¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p := fun h ↦
@@ -262,6 +262,29 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
     refine gPowBuiltFresh_of_rtMem he.rtPre.2.2.1 he.ready.2.2.2.1 fun hnb b hb i hi ↦ ?_
     rw [hgbst] at hb
     exact rtm _ (hfresh' (fun h ↦ hnb (hbm.mp h)) b hb i hi)
+  · -- `TABLES`' buffers off the workers' scratches: on no line (`FillVal`), on no cell (the entry's)
+    have hts := hrt.2.2.1.2.2.2.1
+    have hb' : b ∈ gPowBlocks m'.dmem := hgbst ▸ hb
+    refine ⟨fun i hi n p hn hp q hq hl ↦ ?_, fun i hi q hq hc ↦ ?_⟩
+    · obtain ⟨-, h8, h16, -⟩ := (hts i hi).1
+      have e1 : n = (lines' i).2 := hn.2.symm.trans h8.2
+      have e2 : p = (lines' i).1 := BitVec.eq_of_toNat_eq (hp.2.symm.trans h16.2)
+      subst e1 e2
+      exact hoffL b hb' i hi q hq hl
+    · have h0 := (he.ready.2.2.2.1 i hi).2.2.2 q hc
+      by_cases hbu : TablesBuilt c.m0.dmem
+      · rw [hbuilt' (hbm.mpr hbu), hgbm] at hb'
+        exact (he.rodOff q ⟨b, List.mem_append_right _ hb', hq⟩).1.2.2 i hi (.inl hc)
+      · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+        rcases rtm _ (hfresh' (fun h ↦ hbu (hbm.mp h)) b hb' j hj) with h | h | ⟨i', hi', hl⟩
+        · exact h0.1 h
+        · have hmc := ((he.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1)
+          obtain ⟨u, hu, e⟩ := InRange.exists hc
+          rw [e] at h
+          exact not_isNone_of_isSome (hmc u hu) h
+        · by_cases hii : i = i'
+          · subst hii; exact h0.2 hl
+          · exact (he.ready.2.2.2.1 i hi).2.2.1 i' hi' hii _ (.inl hc) (.inr hl)
   · -- `filled`
     refine usizeAt_agree hH.filled fun i hi ↦ hs0 _ ?_
     have hq : InRange (off c.ctx 96) 8 (off c.ctx 96 + BitVec.ofNat 64 i) := inRange_add _ hi
