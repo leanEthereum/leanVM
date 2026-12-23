@@ -84,14 +84,16 @@ def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false)
 
 /-- `realloc(p, n)` (RDI, RSI) of the live block of `n0` bytes at `p`, data memory that does not
-wrap around (the caller's: the runtime does not own a live block), to `n > 0` bytes. On failure
+wrap around (the caller's: the runtime does not own a live block) and apart from the scratch stack
+and the return address (`scratchRet`), to `n > 0` bytes. On failure
 (RAX is `0`) the block stays live and unchanged. Otherwise RAX is a handed-out block of `n` bytes,
 which may reuse the old block's bytes, holding the old block's first `min n0 n` bytes; it replaces
 the old block among the live blocks. -/
 def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n0, Spec (Kraken.label! "realloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
-      NoWrap (reg m .rdi) n0 ∧ 0 < (reg m .rsi).toNat ∧ m.df = false)
+      NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
+      0 < (reg m .rsi).toNat ∧ m.df = false)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       (∃ σ', (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPost rt S σ σ' (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
@@ -166,12 +168,14 @@ def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0)))
 
 /-- `__rust_realloc(p, old, align, n)` (RDI, RSI, RDX, RCX), `GlobalAlloc::realloc` of the live
-block of `old` bytes at `p`, data memory that does not wrap around, to `n > 0` bytes: as `realloc`,
+block of `old` bytes at `p`, data memory that does not wrap around and apart from the scratch stack
+and the return address, to `n > 0` bytes: as `realloc`,
 with the block aligned to `align`. -/
 def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustReallocLabel)
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
       Mapped m.dmem (reg m .rdi) (reg m .rsi).toNat ∧ NoWrap (reg m .rdi) (reg m .rsi).toNat ∧
+      (∀ i < (reg m .rsi).toNat, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
       let q := reg m' .rax
