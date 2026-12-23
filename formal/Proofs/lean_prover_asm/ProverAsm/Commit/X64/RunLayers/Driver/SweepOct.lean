@@ -42,6 +42,9 @@ theorem k250 : (swW ++ capsO).all (fun w => w.r != 0 || (w.n == 8 &&
     (List.range 8).all fun u => findWrite 0 (w.off + u) (w250.S0.mem ++ w250.S0.known) == some (w.v, u))) = true := by
   heavy_decide
 theorem e254a : edgeOkF 20 [] c254 c250 3 w254.S0 [] = true := by heavy_decide
+theorem x254 : exitOk 224 c254.toCut w254.S1 (.var 16) [(0, 0, 224)] = true := by heavy_decide
+theorem v254a : (c254.dirty ++ []).all (covered [] [] c254 c250) = true := by heavy_decide
+theorem v254b : (c254.dirty ++ [(0, 0, 224)]).all (covered (σNext 3) [] c254 c44) = true := by heavy_decide
 theorem e254b : edgeOkF 20 (σNext 3) c254 c44 3 w254.S2 [(0, 0, 224)] = true := by heavy_decide
 
 theorem e117a : callOk2 [(27, .bin .add .W64 (.var 27) (.lit 8)), (29, .lit 1)] [] [] c117 c115 3 w117.S0

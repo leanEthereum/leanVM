@@ -30,7 +30,7 @@ abbrev s0Label : Label :=
 /-- **After a call of every block's loop**: block `g 26 - 1` swept, at most the sweep's blocks. -/
 def RetP [Kraken.Labels] (r S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  SwP r doneA S a m0 g d ∧ 0 < (g 26).toNat ∧ (g 26).toNat ≤ 2 ^ ((g 20).toNat - a.outer)
+  SwP r doneA S a m0 g d ∧ 0 < (g 26).toNat ∧ (g 26).toNat ≤ 2 ^ ((g 20).toNat - a.outer) ∧ a.live = none
 
 section
 variable [Host] {k S Sc : Nat} {a : RunLayersArgs} {m0 : MachineData}
@@ -60,7 +60,7 @@ theorem c250_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224
       (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH c254 (RetP 3 S a m0) g' s) ∨ AtStop s) st := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨⟨hb0, hG, hfL, hLN, hrad, h21c, g22, g23, g24, g25, Inp, Old, f, hf, htgt, hinp, hblk⟩, hj⟩ := hA.p
+  obtain ⟨⟨hb0, hG, hfL, hLN, hrad, h21c, g22, g23, g24, g25, Inp, Old, f, hf, htgt, hinp, hblk⟩, hj, hnl⟩ := hA.p
   obtain ⟨hrsi0, hrdx0, -, hlen, hn0, -, -, -, -, -, ho, hfN, hN, hs⟩ := pre_main h
   obtain ⟨hbnw, hboff⟩ := buf_off h
   have h3 : 3 ≤ a.N - (g 20).toNat := hrad ▸ radixLayers_le _
@@ -176,7 +176,7 @@ theorem c250_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224
   have hiP : inP a (gOf [(26, .bin .add .W64 (.var 26) (.lit 1))] E') = inP a g := by unfold inP; rw [h21]
   have hdA : doneA (gOf [(26, .bin .add .W64 (.var 26) (.lit 1))] E') = fun x => decide (x < j + 1) := by
     funext x; unfold doneA; rw [e26]
-  refine ⟨?_, by rw [e26]; omega, by rw [e26, h20]; exact hj⟩
+  refine ⟨?_, by rw [e26]; omega, by rw [e26, h20]; exact hj, hnl⟩
   unfold SwP
   rw [hdA, hiP, h20, h21, h22, h23, h24, h25]
   -- the source's rows outside block `j`, and the buffer's

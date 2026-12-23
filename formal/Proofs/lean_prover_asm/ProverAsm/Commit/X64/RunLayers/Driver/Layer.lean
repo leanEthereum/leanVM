@@ -64,7 +64,7 @@ def SwP [Kraken.Labels] (r : Nat) (done : (Nat → BitVec 64) → Nat → Bool) 
 /-- **Every block's loop**, at block `g 26`. -/
 def AllP [Kraken.Labels] (r S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  SwP r doneA S a m0 g d ∧ (g 26).toNat < 2 ^ ((g 20).toNat - a.outer)
+  SwP r doneA S a m0 g d ∧ (g 26).toNat < 2 ^ ((g 20).toNat - a.outer) ∧ a.live = none
 
 /-- **The live loop**, at a run's first row `len - g 28`, its address in ghosts `27` and `32`. -/
 def LvP [Kraken.Labels] (r S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g : Nat → BitVec 64)
@@ -300,6 +300,18 @@ theorem head_sw (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 6
     (by show (sv σ 22).eval E = _; rw [hσ22]; exact n22) (by show (sv σ 23).eval E = _; rw [hσ23]; exact n23)
     (by show (sv σ 24).eval E = _; rw [hσ24]; exact n24) (by show (sv σ 25).eval E = _; rw [hσ25]; exact n25) hd
 
+/-- No live rows' address: no live rows. -/
+theorem live_none (h : RunLayersPre S a m0) (h5 : decide (stackArg m0 5 = 0) = true) : a.live = none := by
+  have hl := pre_live h
+  revert hl
+  cases a.live with
+  | none => intro; rfl
+  | some q =>
+    obtain ⟨p, rs⟩ := q
+    intro hq
+    have h0 : p.toNat = (0 : BitVec 64).toNat := hq.1.symm.trans (of_decide_eq_true h5)
+    exact absurd (BitVec.eq_of_toNat_eq h0) hq.2.1
+
 /-- **To every block's loop** (`c250`, `c261`, `c275`), without live rows. -/
 theorem head_all (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 64} {st st' : MachineState}
     {Sy : SState} (hA : At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st)
@@ -307,7 +319,7 @@ theorem head_all (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 
     (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = [])
     (hok : edgeOkF 20 (σAll r) c44 B 3 Sy [(0, 0, 224)] = true)
     (hcv : (c44.dirty ++ [(0, 0, 224)]).all (covered (σAll r) [] c44 B) = true)
-    (hr : radixLayers (a.N - (g 20).toNat) = r) :
+    (hr : radixLayers (a.N - (g 20).toNat) = r) (hnl : a.live = none) :
     ∃ g', At2 k m0 224 (Out S a m0) NoH B (AllP r S a m0) g' st' := by
   obtain ⟨-, hG, -⟩ := hA.p
   let E := c44.envAt k g st.data
@@ -324,7 +336,7 @@ theorem head_all (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 
     (fresh2_none (by rw [hBrs]; decide)) (fun q hq => argAl_ok hR' q (hBal ▸ hq))
     (fun q hq => by rw [hBbd] at hq; cases hq)
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)) fun hx => hx.elim)
-    ⟨hsw, ?_⟩⟩
+    ⟨hsw, ?_, hnl⟩⟩
   rw [e26, hlow 20 (by omega)]
   simp
 
@@ -536,7 +548,7 @@ theorem c44_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- radix 4, every block
     have r2 := of_decide_eq_true (hrad 2 (by decide) _ hc.2.1)
-    exact .done _ (.inr (.inr (.inr (.inl (head_all (B := c261) h hS hA hm hpc rfl rfl rfl e44a v44a r2)))))
+    exact .done _ (.inr (.inr (.inr (.inl (head_all (B := c261) h hS hA hm hpc rfl rfl rfl e44a v44a r2 (live_none h (hz5 _ hc.1)))))))
   · -- radix 4, no live row: the return
     have hge := of_decide_eq_true (hnx 2 (by decide) _ (xr 2) _ hc.1)
     obtain ⟨p, rs, hp, h0⟩ := hlv true (hz5 _ hc.2.2.1) (hz6 _ hc.2.1)
@@ -558,7 +570,7 @@ theorem c44_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
     have n3 := of_decide_eq_false (hradn 3 (by decide) _ hc.2.1)
     have n2 := of_decide_eq_false (hrad 2 (by decide) _ hc.2.2.1)
     exact .done _ (.inr (.inr (.inr (.inr (.inl (head_all (B := c275) h hS hA hm hpc rfl rfl rfl e44d v44d
-      (by omega)))))))
+      (by omega) (live_none h (hz5 _ hc.1))))))))
   · -- a lone layer, no live row: the return
     have hge := of_decide_eq_true (hnx 1 (by decide) _ x1 _ hc.1)
     obtain ⟨p, rs, hp, h0⟩ := hlv true (hz5 _ hc.2.2.1) (hz6 _ hc.2.1)
@@ -581,7 +593,7 @@ theorem c44_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
       (by decide) (by omega) hp (Nat.pos_of_ne_zero (of_decide_eq_false h0))))))))))
   · -- radix 8, every block
     have e3 := of_decide_eq_true (hradn 3 (by decide) _ hc.2.1)
-    exact .done _ (.inr (.inr (.inl (head_all (B := c250) h hS hA hm hpc rfl rfl rfl e44g v44g e3))))
+    exact .done _ (.inr (.inr (.inl (head_all (B := c250) h hS hA hm hpc rfl rfl rfl e44g v44g e3 (live_none h (hz5 _ hc.1))))))
   · -- radix 8, no live row: the return
     have hge := of_decide_eq_true (hnx 3 (by decide) _ (xr 3) _ hc.1)
     obtain ⟨p, rs, hp, h0⟩ := hlv true (hz5 _ hc.2.2.1) (hz6 _ hc.2.1)
