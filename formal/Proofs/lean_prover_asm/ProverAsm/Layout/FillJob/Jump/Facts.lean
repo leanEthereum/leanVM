@@ -100,10 +100,6 @@ def BufIs (m : MachineData) (buf : Buf 14) : Prop :=
 
 end Job
 
-/-- The ghosts that hold the start's: the regions' bases, the frame words the piece keeps, RBX. -/
-def keepG : List Nat :=
-  [18, 19, 20, 21, 22, 23, 24, 25, 26, 103, 202, 203, 204, 210, 213, 214, 215, 216, 217, 221, 222, 223, 224, 226]
-
 /-- The ghosts of the lookups' slots: the frame's for the first five, registers for the next three. -/
 def slotG : Nat → Nat
   | 0 => 209 | 1 => 208 | 2 => 207 | 3 => 206 | 4 => 205 | 5 => 115 | 6 => 112 | _ => 114
@@ -182,14 +178,14 @@ def cPend : Nat → List (Nat × Nat)
   | _ => []
 
 /-- **The cells' cuts** (`Memory::cell` of `oc`, `od`, `of`): at the page's load (`k` even) the page's address,
-at the cell's load (`k` odd) the cell's low limb. -/
+at the cell's load (`k` odd) the cell's low limb; at `od`'s, RCX the pages' count, which `of`'s test reads. -/
 def CAt (k : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ j, RowIn J j g m ∧ Done J j (if k < 2 then 0 else 5) g ∧ Cells J j (k / 2) g ∧
     Pend J j (cPend k) g ∧
     (k % 2 = 0 → ∃ cx, (cx = 0 ∧ g 101 = BitVec.ofNat 64 (J.cidx j 0) ∨ cx = 1 ∧ g 112 = BitVec.ofNat 64 (J.cidx j 1) ∨
         cx = 2 ∧ g 115 = BitVec.ofNat 64 (J.cidx j 2)) ∧ cx = k / 2 ∧
       J.cidx j cx / 2 ^ 16 < J.a.mem.pages.size ∧ Ld 35 (J.a.pages (J.cidx j cx / 2 ^ 16)) g m) ∧
-    (k % 2 = 1 → Ld 35 (J.cw j (k / 2)) g m)
+    (k % 2 = 1 → Ld 35 (J.cw j (k / 2)) g m) ∧ (k / 2 = 1 → g 101 = BitVec.ofNat 64 J.a.mem.pages.size)
 
 /-- **The loop's head** at row `j`: the running product in RDI. -/
 def RAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
