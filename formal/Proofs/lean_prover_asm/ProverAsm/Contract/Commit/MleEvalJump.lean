@@ -173,7 +173,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [hmr]
     unfold PanicFree
     rw [hOS]
-    exact hpf
+    exact ⟨hpf.1, fun p hp hin ↦ hpf.2 p hp (hmono (hsub.append_right _) p hin)⟩
   · -- `SharedApart`: the pool's memory is the same.
     rw [hmr]
     refine ⟨fun q hq ↦ hsa.1 q ((poolMem_congr harr q).mp hq), hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_⟩
