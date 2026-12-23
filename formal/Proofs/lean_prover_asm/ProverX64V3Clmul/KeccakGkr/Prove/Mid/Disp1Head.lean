@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Site
 # `map_collect`'s `BitFold`s dispatch: its head (x86-64)
 
 `head_of_c746`: at the head's cut (`c746`, `P746`) the machine is at the kit's head (`AtHead`) of
-the site `K1`, `n` the groups' count, away from the cuts since `c746` itself, with the run's blocks
+the site `kitK1`, `n` the groups' count, away from the cuts since `c746` itself, with the run's blocks
 `blk731`.
 -/
 
@@ -25,11 +25,11 @@ theorem nG_lt {g : Nat → BitVec 64} {d : MachineData} (h : P702 c g d) : nG c 
   lt_of_le_of_lt h.groupsLen.2 (g 100).isLt
 
 /-- **The head**: at `c746` with `P746`, the run at `RunAt … lines (blk731 c g) … σc`, the machine
-is at `K1`'s head, `n` the groups' count. -/
+is at `kitK1`'s head, `n` the groups' count. -/
 theorem head_of_c746 {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g st) {lines : Nat → BitVec 64 × Nat}
     {σc : RtState} (hrun : RunAt c lines (blk731 c g) (sp1 c) σc st.data) :
-    AtHead K1 k c c746 (P746 c) g st (fun _ ↦ False) lines (blk731 c g) σc (nG c) st := by
+    AtHead kitK1 k c c746 (P746 c) g st (fun _ ↦ False) lines (blk731 c g) σc (nG c) st := by
   have hP := hA.p
   have hb0 := region0 hA (A := c746) rfl
   have hrax : reg st.data .rax = g 113 := hA.m.regs .rax (.var 113) rfl
@@ -54,7 +54,7 @@ theorem head_of_c746 {g : Nat → BitVec 64} {st : MachineState}
     rw [add_add_ofNat]
     exact this
   refine ⟨hA.pc, hrsp, ?_, ?_, nG_lt hP.p.p.p, Away.of_at2 hA hrun hP.p.p.p.k.df, ?_,
-    .inl (by simp [K1])⟩
+    .inl (by simp [kitK1])⟩
   · show BinOp.apply .add .W64 (reg st.data .rax) (addrOf ProverX64V3Clmul.Mle.FillTab.inTaskDtpoff) =
       c.X.it
     simp only [BinOp.apply, low_W64, ext_W64]
@@ -64,10 +64,16 @@ theorem head_of_c746 {g : Nat → BitVec 64} {st : MachineState}
     rw [hr14]
     exact hP.p.p.p.groupsLen.1
   · intro r hr
-    simp only [K1, List.mem_singleton] at hr
-    subst hr
-    show reg st.data .rbp = BitVec.ofNat 64 (wordOf st.data.dmem (c.base + BitVec.ofNat 64 16) 8)
-    rw [hrbp, hw16.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    simp only [kitK1, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · -- `&groups`, region `0`'s `104`
+      show reg st.data .r15 = c.base + BitVec.ofNat 64 104
+      rw [show reg st.data .r15 = _ from hA.m.regs .r15 (.ptr 0 104) rfl]
+      show (c746.envAt k g st.data).base 0 + BitVec.ofInt 64 104 = _
+      rw [Env.base_eq hb0]
+      rfl
+    · show reg st.data .rbp = BitVec.ofNat 64 (wordOf st.data.dmem (c.base + BitVec.ofNat 64 16) 8)
+      rw [hrbp, hw16.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 end
 

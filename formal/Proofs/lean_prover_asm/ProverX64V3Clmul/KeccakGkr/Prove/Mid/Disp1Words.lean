@@ -22,7 +22,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 def itWord : Write := ⟨0, 48, 8, .var 112⟩
 
 /-- **A word of `c883`**: `itWord`; a ghost-only word of `c746` in the frame's region from offset
-`16`, off `K1`'s slots (`48`–`56`, `64`–`76`); or the GOT slot of a runtime function `l`, region
+`16`, off `kitK1`'s slots (`48`–`56`, `64`–`76`); or the GOT slot of a runtime function `l`, region
 `r` of `c746`'s labels. -/
 def WordKind (w : Write) : Prop :=
   w = itWord ∨
