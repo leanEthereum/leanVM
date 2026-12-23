@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.Exit
+public import ProverX64V3Clmul.Ntt.Transform.ValPM
 public import ProverX64V3Clmul.Ntt.Transform.Steps1
 public import ProverX64V3Clmul.Ntt.Transform.Segs
 
@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Ntt.Transform.Segs
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
 (`Call.s66`, and those past `c106`, `Call.Steps`), the segments the walks do not cross (`Segments`), the
-returns (`Call.s1160`, `Call.s1417`) and what the phase-memory part gives (`PMOk`, `PMExit`). Outside the
+returns (`Call.s1160`, `Call.s1417`) and what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`). Outside the
 segments the cuts' graph has no loop (the gathered passes' loop is inside `Call.Steps.s439`), so the run is
 the steps one after another:
 
@@ -130,15 +130,13 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
     ∀ p, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) p → ¬ A p
   fits : TransformFits S Ss
 
-/-- **`transform` meets its contract**, for a frame within the stack, given for each call of the contract
-the phase-memory part `PM c` of its facts with what the walks and the returns need of it (`PMOk`,
-`PMExit`), the segments the walks do not cross (`Segments`) and the steps past `c106` (`Call.Steps`). -/
+/-- **`transform` meets its contract**, given for each call of the contract, with the phase-memory part of its
+facts `Call.pm` (`ValPM`), the segments the walks do not cross (`Segments`) and the steps past `c106`
+(`Call.Steps`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
-    {off : Nat} (PM : Call → PMem)
-    (hPM : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMOk c (PM c))
-    (hX : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMExit c (PM c))
-    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c (PM c)) AtStop)
-    (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k (PM c)) :
+    {off : Nat}
+    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop)
+    (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k c.pm) :
     TransformSpec rt S Ss cell tb off := by
   intro σ T pool wp sc a j J H A htb hoff hsink hsteps hcomp hwA hfits m hpre
   let c : Call := ⟨rt, S, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
@@ -146,7 +144,7 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨A, hcomp, hwA⟩, hfits⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
-  exact Call.run hk hp (hPM c hp hc) (hX c hp hc) (hseg c hp hc) (hs c hp hc)
+  exact Call.run hk hp pm_ok pm_exit (hseg c hp hc) (hs c hp hc)
 
 end
 
