@@ -26,7 +26,10 @@ must discharge it, as `tlm_spec` and `repl_spec` discharge `TlmSpec` and `ReplSp
 The three task closures are stated as the pool's `JobSpec` of their job: a claim `[lo, hi)` runs the
 tasks `lo, …, hi - 1` of the model's site (`Runtime.Sites.Commit.Ntt`), its effect on the window's
 words the tasks' (`loopEff`, `ownEff` of the site's owner) on the window read as the model's buffer
-(`winBuf`), written back (`writeWin`). Each job's environment is the words the assembly stores
+(`winBuf`), written back (`writeWin`). `loopEff` is the pool's (`Runtime.Order`), as every task
+model's; `writeWin` is the one write of a window's words, by `writeBytes` (`Runtime.Bytes`): no
+existing contract of `transform`'s callees writes a window as the model's buffer (`TlmSpec` and
+`ReplSpec` state their words by `BytesAt`). Each job's environment is the words the assembly stores
 before the publication, listed by offset:
 
 - `GatheredPass::run` (directives 555 to 601): the environment at RDI, four words (the pass, the
@@ -242,7 +245,11 @@ the captures, the table, `twiddle`'s tables and the sink's invariant (`Inv`); it
 the window's words, the environment and the captures, besides the sink's bytes `J`; a claim is ready
 when each of its tasks' blocks is (`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up to
 the sink's `Same`, with the sink's heap. (pinned assembly: the closure
-`…for_each_chunks_mut…DeepPass8in_place0E0E0E0B2C_`, `transform`'s directives 903 to 1155.) -/
+`…for_each_chunks_mut…DeepPass8in_place0E0E0E0B2C_`, `transform`'s directives 903 to 1155.)
+
+With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
+not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
+realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
 def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool) (env clp cl view w ntt ev tb : BitVec 64)
@@ -275,7 +282,11 @@ from `firstRow` at `w`, `numNtts` words a row, blocks of `2^lr` rows, and the si
 the sink's captures (`hs`: the sink's two words, the addresses of `first_row` and `log_rows`) and the
 sink's invariant; a claim is ready when each of its blocks is; its effect is the sink's calls on its
 blocks in order, handed the window's rows, up to the sink's `Same`. (pinned assembly: the closure
-`…for_each_chunks_mut…hand_over0E0E0E0B2E_`, `transform`'s directives 1187 to 1286.) -/
+`…for_each_chunks_mut…hand_over0E0E0E0B2E_`, `transform`'s directives 1187 to 1286.)
+
+With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
+not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
+realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
 def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (numNtts firstRow held lr : Nat) (env clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)
