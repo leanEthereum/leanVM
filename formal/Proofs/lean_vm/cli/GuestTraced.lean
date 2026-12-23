@@ -80,7 +80,7 @@ def traceDefs (j : Nat) (name : String) (trace : Array Event) : List String × O
     size := size + it.length + 4
   if !cur.isEmpty || chunks.isEmpty then chunks := chunks.push cur.toList
   if chunks.size == 1 then
-    return ([s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event := data%\n  {pList (chunks[0]!)}.toArray\n\n"], none)
+    return ([s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event := data%\n  ⟨{pList (chunks[0]!)}⟩\n\n"], none)
   let names := (List.range chunks.size).map fun i => s!"traceOf{j}_c{i}"
   let parts := (chunks.toList.zip names).zipIdx.map fun ((c, n), i) =>
     s!"/-- `{name}`: part {i} of its trace. -/\nnoncomputable def {n} : List Event := data%\n  {pList c}\n\n"
