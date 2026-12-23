@@ -557,7 +557,7 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
   · -- `PostG`
     refine ⟨hdf2, by rw [hg20]; exact hncap, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
+    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
     · exact .inl hw
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf size st1.data = size * (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]

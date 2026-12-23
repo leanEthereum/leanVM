@@ -291,7 +291,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
     rw [hg4, hg3] at hn1'
     refine ⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn8, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hH, hby, hlv⟩
+    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hH, hby, hlv⟩
     · exact .inl hw
     have hnb' : FinishGrow.nbOf size st1.data = size * (ncapFsS.eval (entry.envAt k (g0R m0) m0)).toNat := by
       unfold FinishGrow.nbOf; rw [hrcx1]
