@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Got
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import ProverAsm.Commit.X64.Mem
+public import ProverAsm.Keccak.X64.HashManyIn
 
 /-!
 # `LeafHasher::hash` of the x86v3clmul tier: the frame, the entry and the facts
@@ -23,6 +24,12 @@ regions 2 and 3 (read-only label regions, `Cut2.entry` with `gotLabs`).
 The outer memory (`Out`) is the stack below the frame, where the callees' stacks are, and the
 digests' bytes, which only `hash_many_from_state_uninit` writes. `Fr` is what the run has done to
 memory so far: changed nothing but the stack and the digests.
+
+What the run accesses (`LeafHashSpecIn`): it writes its stack and return address and the digests
+(`leafHashWr`); it reads them, the hasher, the rows, the tables and the GOT slots of `memset` and
+`memcpy` (`leafHashRd`). `Run c tr` is a step relation `tr` the proof runs under: each instruction
+within them, and the callees' contracts as `SpecR tr`, each called within them. `step1` with the
+callees' `Spec`s is one (`LeafHashSpec`), `step0In` with `HashManySpecIn` another.
 -/
 
 namespace ProverAsm.Commit.X64.LeafHash
@@ -329,6 +336,41 @@ def Fr (d : MachineData) : Prop :=
   SameOutside c.m0.dmem d.dmem fun a => InRange c.out (32 * c.count) a ∨ InRange (stackOf c.m0 c.n) c.n a
 
 end Call
+
+/-- **What `LeafHasher::hash` writes**, entered at `m`: its `leafHashStack S` bytes of stack and the
+return address, and the digests (RCX, `32 * R8` bytes). -/
+def leafHashWr (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m (leafHashStack S) q ∨ InRange (reg m .rcx) (32 * (reg m .r8).toNat) q
+
+/-- **What `LeafHasher::hash` reads**: what it writes, the hasher (RDI, 224 bytes), the rows (RSI,
+RDX bytes), `hash_many_from_state_uninit`'s tables and the GOT slots of `memset` and `memcpy`. -/
+def leafHashRd [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+  leafHashWr S m q ∨ InRange (reg m .rdi) 224 q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
+    (∃ t ∈ tableRegions hashManyTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memset") 8 q ∨
+    InRange (gotAddr "memcpy") 8 q
+
+/-- What the call reads. -/
+abbrev Call.Rd [Kraken.Labels] (c : Call) : BitVec 64 → Prop := leafHashRd c.S c.m0
+
+/-- What the call writes. -/
+abbrev Call.Wr (c : Call) : BitVec 64 → Prop := leafHashWr c.S c.m0
+
+/-- **A step relation the run goes under**: each instruction within `c.Rd` and `c.Wr` is a step of
+`tr` (`lift`), and the callees, called within them, meet their contracts under `tr`. -/
+structure Run [Host] (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop where
+  lift : ∀ s P, step1Acc c.Rd c.Wr Host.exe s P → tr s P
+  hm : SpecR tr (Kraken.label! hashManySym)
+    (fun m ↦ HashManyPre c.S m ∧ (∀ q, ProverAsm.Keccak.X64.hashManyRd c.S m q → c.Rd q) ∧
+      ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S m q → c.Wr q) (HashManyPost c.S)
+  mc : SpecR tr (Kraken.label! "memcpy")
+    (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ m.df = false ∧
+      (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m c.S q → c.Rd q) ∧
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m c.S q → c.Wr q)
+    (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false)
+  ms : SpecR tr (Kraken.label! "memset")
+    (fun m ↦ MemsetPre m ∧ StackOk m c.S ∧ m.df = false ∧ (∀ q, scratchRet m c.S q → c.Rd q) ∧
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m c.S q → c.Wr q)
+    (fun m m' ↦ UpToScratch c.S MemsetPost m m' ∧ m'.df = false)
 
 /-- No heap part of the frame: the digests are outer memory. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False

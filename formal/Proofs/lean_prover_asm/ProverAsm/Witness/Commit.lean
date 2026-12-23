@@ -337,16 +337,6 @@ theorem rcW_eq : rcW = ProverAsm.Statement.Keccak.rcBytes := by unfold rcW; rfl
 
 theorem length_rcW : rcW.length = 192 := by rw [rcW_eq]; decide
 
-/-- A Merkle builder's header (`MerkleAt`): a `Direct` leaf hasher of `8`-byte rows from the zero state, the
-`Vec` of `3` nodes at `2^62` and their base, `2` leaves, the cut `0`, the units' slices at `0xA1000` (`2` of
-them), the flags' pointer and count `0`, the `Once` word `INCOMPLETE` (`3`), `2` leaves and the cut `0` again. -/
-def mHdr : List UInt8 :=
-  w 0 ++ w 8 ++ z 200 ++ z 8 ++ w 3 ++ w (2 ^ 62) ++ w 3 ++ w (2 ^ 62) ++ w 2 ++ w 0 ++ w 0xA1000 ++ w 2 ++
-    z 8 ++ z 8 ++ w 3 ++ w 2 ++ w 0
-
-/-- Its units' slices: level `j`'s counters at `2^60 + j 2^45`, one each. -/
-def mUnits : List UInt8 := w (2 ^ 60) ++ w 1 ++ w (2 ^ 60 + 2 ^ 45) ++ w 1
-
 /-- The vtables' bytes before their `call` slots, zero, the `i`-th vtable at `base + 64 i`. -/
 def vtHeads (base n : Nat) : List Ent :=
   (List.range n).map fun i ↦ (BitVec.ofNat 64 (base + 0x40 * i), vtableCall, z vtableCall)
@@ -363,6 +353,16 @@ theorem vtHeads_len (base n : Nat) : ∀ e ∈ vtHeads base n, e.2.2.length = e.
   intro e he
   obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
   exact List.length_replicate
+
+/-- A Merkle builder's header (`MerkleAt`): a `Direct` leaf hasher of `8`-byte rows from the zero state, the
+`Vec` of `3` nodes at `2^62` and their base, `2` leaves, the cut `0`, the units' slices at `0xA1000` (`2` of
+them), the flags' pointer and count `0`, the `Once` word `INCOMPLETE` (`3`), `2` leaves and the cut `0` again. -/
+def mHdr : List UInt8 :=
+  w 0 ++ w 8 ++ z 200 ++ z 8 ++ w 3 ++ w (2 ^ 62) ++ w 3 ++ w (2 ^ 62) ++ w 2 ++ w 0 ++ w 0xA1000 ++ w 2 ++
+    z 8 ++ z 8 ++ w 3 ++ w 2 ++ w 0
+
+/-- Its units' slices: level `j`'s counters at `2^60 + j 2^45`, one each. -/
+def mUnits : List UInt8 := w (2 ^ 60) ++ w 1 ++ w (2 ^ 60 + 2 ^ 45) ++ w 1
 
 /-- The regions. -/
 def ents : List Ent := [
@@ -485,7 +485,8 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   refine ⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
-    length_frameO, length_frobW, length_rcW, mHdr, mUnits, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
+    length_frameO, length_frobW, length_rcW, mHdr, mUnits, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes,
+    List.length_append,
     List.length_replicate,
     List.length_cons, List.length_nil]
   simp only [and_true]
@@ -572,7 +573,7 @@ theorem poolPre_one [Kraken.Labels] {d : DataMem} {σ : RtState} {it : BitVec 64
   · refine off q ?_ hq
     unfold DispatchStatics at hs
     rw [htopo, hpl] at hs
-    rcases hs with hs | hs | hs <;> simp only [InRange] at hs <;> bv_omega
+    rcases hs with hs | hs | hs <;> simp only [InRange, topoBytes, poolStaticBytes] at hs <;> bv_omega
   · refine off q ?_ hq
     simp only [InRange] at hs
     bv_omega
@@ -1275,8 +1276,8 @@ theorem sinkCall_clauses :
 
 /-- **`transform`'s preconditions hold at `sTr`, for a sink's job `j` with bytes `J` and heap `H`**, in the laid out
 program `exe` with `Ss` bytes of stack for the sink, from the clauses that name them: the window's readiness, `J` off
-the stack, the window's words and the dispatch's shared memory, each block's fit, the calls admissible, the heap,
-and the heap's blocks off the window's words. -/
+the stack, the window's words and the dispatch's shared memory, each block's fit, the calls admissible, the heap, the
+window's words off the heap, and the memory the runtime could hand out among `j.Fresh`. -/
 theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat))
     (hready : j.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1)
@@ -1284,8 +1285,7 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     (hstack : ∀ p, scratchRet sTr 0 p → ¬ J p) (hwin : ∀ i < 16, ¬ J (off 0x31000 i))
     (hfits : ∀ i < aTr.windowRows / 2 ^ aTr.blockLog 1,
       j.Fits (aTr.blockLog 1) (aTr.firstRow + i * 2 ^ aTr.blockLog 1) (2 ^ aTr.blockLog 1 * aTr.numNtts) dm)
-    (hshared : ∀ p, InRange TranscriptTier.panicCountAddr 8 p ∨ DispatchShared 0x4000 0x5000 1 0x6000 dm p →
-      ¬ J p)
+    (hshared : ∀ p, DispatchReads 0x4000 0x5000 1 0x6000 dm p → ¬ J p)
     (hadm : SinkAdmissible exe rt Ss aTr.sink j aTr.firstRow (aTr.blockLog 1)
       (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) σ 1 scr 0x6000
       (aTr.blockEff j (aTr.blockLog 1)) j.Same
@@ -1297,7 +1297,8 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
         (nttTb, 6144)] ++ tableRegions transformTables ++ scr.regions 1)
       (aTr.windowRows / 2 ^ aTr.blockLog 1))
     (hreads : HeapReads J H) (hheap : HeapPre 0 σ 1 scr.tbs scr.off scr.lines H sTr)
-    (hwH : ∀ i < 8 * (aTr.windowRows * aTr.numNtts), ∀ b ∈ H dm, ¬ InRange b.1 b.2 (off aTr.w i)) :
+    (hwh : ∀ i < 8 * (aTr.windowRows * aTr.numNtts), ∀ b ∈ H dm, ¬ InRange b.1 b.2 (off aTr.w i))
+    (hfresh : ∀ p, RtMem σ 1 scr.lines dm p → j.Fresh p) :
     TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
@@ -1319,7 +1320,7 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, hshared,
-    by rw [aTr_regions]; exact hadm, hreads, hheap, hwH⟩
+    by rw [aTr_regions]; exact hadm, hreads, hheap, hwh, hfresh⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
@@ -1342,21 +1343,7 @@ theorem transform_pre :
       simp only [jobHeap, List.mem_singleton] at hb; subst hb
       unfold InRange off; simp only [aTr] at hi ⊢; bv_omega)
     fun _ h ↦ h
-  · rcases hp with hp | hp
-    · exact not_jobBytes (regionsApart_of [(TranscriptTier.panicCountAddr, 8)] _ (by decide))
-        ⟨_, List.mem_singleton_self _, hp⟩
-    · rcases hp with hp | hp
-      · exact not_jobBytes (regionsApart_of poolLay _ (by decide)) (poolMem_in hp)
-      · intro hj
-        have e : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
-        have e2 : (0x2000 : BitVec 64).toNat = 0x2000 := rfl
-        have e3 : (0x3000 : BitVec 64).toNat = 0x3000 := rfl
-        have e6 : (0x6000 : BitVec 64).toNat = 0x6000 := rfl
-        simp only [DispatchStatics, topoBytes, poolStaticBytes, addr_topology, addr_pool, InRange,
-          BitVec.toNat_sub, e2, e3, e6] at hp
-        simp only [jobBytes, InRange, BitVec.toNat_sub, e] at hj
-        have := p.isLt
-        omega
+  · exact not_jobBytes (regionsApart_of (poolLay ++ staticLay) _ (by decide)) (dispatchReads_in hp)
   · exact fun h ↦ not_jobBytes (regionsApart_of _ _ (by decide)) h (by unfold jobBytes InRange; decide)
   · rintro ⟨i, hi, hin⟩
     obtain rfl : i = 0 := by omega

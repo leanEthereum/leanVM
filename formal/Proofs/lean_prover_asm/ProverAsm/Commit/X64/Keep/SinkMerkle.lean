@@ -33,7 +33,7 @@ theorem merkleJob_spec {rt : Runtime} {S : Nat} {sink : Sink} {J : BitVec 64 →
     (hm : Sink.ClosureMatchesSteps rt S sink
       (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
         (MerklePre cx p base uptr N cut Arena Free wt blk)) J H (cstep cx p base uptr N cut Arena fun _ ↦ a) l0
-      cx.sh.b fun _ _ ↦ True)
+      cx.sh.b fun _ _ _ ↦ True)
     (hL : Layout p base uptr N cut Arena Free)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
     (hN : N = 2 ^ cx.sh.h) (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q)
@@ -42,7 +42,7 @@ theorem merkleJob_spec {rt : Runtime} {S : Nat} {sink : Sink} {J : BitVec 64 →
         (MerklePre cx p base uptr N cut Arena Free wt blk)) J H ∧
       (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
         (MerklePre cx p base uptr N cut Arena Free wt blk)).Steps :=
-  ⟨fun σ k first xs m hP ↦ Sink.closure_stepwise (fun _ _ _ ↦ rfl) hm σ k first xs m ⟨hP, trivial⟩,
+  ⟨fun σ k first xs m hP ↦ Sink.closure_stepwise (fun _ _ _ _ ↦ rfl) hm σ k first xs m ⟨hP, trivial⟩,
     merkleJob_steps hL hfa hN hFR hlen hrb⟩
 
 end

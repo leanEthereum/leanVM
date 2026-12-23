@@ -92,7 +92,7 @@ theorem inBuilder_common (hI : MerkleInv p base units uptr N cut lh tabs Arena F
     show InRange base (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q
     rw [eq_add_of_inRange hr, off, add_ofNat_add, hn, hc]
     have := base.isLt
-    exact ProverAsm.Commit.X64.Absorb.inRange_add (by omega) (by omega)
+    exact ProverAsm.Runtime.inRange_add (by omega)
   · have hj : j < ups.length := by omega
     have hcnt : unitsOf (2 ^ K) j = unitCount st j := by
       simp only [unitsOf, unitCount, Builder.width, hn, show unitNodes = unitSize from rfl]
@@ -108,7 +108,30 @@ theorem inBuilder_common (hI : MerkleInv p base units uptr N cut lh tabs Arena F
     rw [eq_add_of_inRange hr, unitAddr, add_ofNat_add, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem hj, Option.getD_some, ← huptr j hj, ← hcnt]
     have := (uptr j).isLt
-    exact ProverAsm.Commit.X64.Absorb.inRange_add (by omega) (by omega)
+    exact ProverAsm.Runtime.inRange_add (by omega)
+
+/-- **The builder's own memory**, with no tables, is its header or a byte of its regions: the units' slices,
+the nodes' buffer, the nodes and counters. -/
+theorem merkleOwn_common (hI : MerkleInv p base units uptr N cut lh [] Arena Free d) (hK : ∃ K, N = 2 ^ K)
+    (hn : st.numLeaves = N) (hc : st.cut = cut) (hups : ups.length = Nat.log2 N + 1)
+    (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j]) {q : BitVec 64}
+    (hq : MerkleOwn p base units uptr N cut [] q) :
+    InRange p mbBytes q ∨ ∃ r ∈ commonRegions base units ups st, InRange r.1 r.2 q := by
+  have hnw := hI.2.2.2.2.1
+  rcases hq with h | ⟨j, hj, hr⟩ | h | h | ⟨t, ht, -⟩
+  · exact .inl h.1
+  · have hw : NoWrap units (16 * (Nat.log2 N + 1)) :=
+      hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    refine .inr ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, ?_⟩
+    show InRange units (16 * ups.length) q
+    rw [hups]
+    exact InRange.of_off hw (by omega) hr
+  · refine .inr ⟨_, List.mem_cons_self, ?_⟩
+    show InRange base (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q
+    rw [hn, hc]
+    exact h
+  · exact .inr (inBuilder_common hI hK hn hc hups huptr h)
+  · exact absurd ht List.not_mem_nil
 
 /-- **Each region but the slot and the flags has a byte**, for a tree of `2^K` leaves cut at most at `K`. -/
 theorem common_pos {K : Nat} (hn : st.numLeaves = 2 ^ K) (hc : st.cut ≤ K) (hups : ups.length = K + 1)
@@ -169,8 +192,8 @@ theorem merkleModelX_frame {tw nw : Nat} {X : Nat → Builder → (Nat → Bool)
   intro i st done fp d d' ⟨⟨x, hR, hI, hxs, hfp, hq, hst, hdn⟩, hX⟩ hk ha
   subst hxs hfp
   have hhdr : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi ↦
-    ha _ ⟨_, List.mem_cons_self, ProverAsm.Commit.X64.Absorb.inRange_add (n := builderBytes)
-      (by unfold mbBytes at hi; omega) (by unfold mbBytes at hi; omega)⟩
+    ha _ ⟨_, List.mem_cons_self, ProverAsm.Runtime.inRange_add (n := builderBytes)
+      (by unfold mbBytes at hi; omega)⟩
   have htail : ∀ r ∈ (builderRegions p base units ups (flagsOf p d) x.1).tail, ∀ q, InRange r.1 r.2 q →
       d'.get? q = d.get? q := fun r hr q hq ↦ ha q ⟨r, List.mem_cons_of_mem _ hr, hq⟩
   have hcom : ∀ r ∈ commonRegions base units ups x.1, ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q :=
@@ -181,7 +204,7 @@ theorem merkleModelX_frame {tw nw : Nat} {X : Nat → Builder → (Nat → Bool)
   have hf : OnceDone p d → ∀ i < flagsLen p d,
       d'.get? (flagsPtr p d + BitVec.ofNat 64 i) = d.get? (flagsPtr p d + BitVec.ofNat 64 i) := fun ho i hi ↦ by
     have hnw : (flagsPtr p d).toNat + flagsLen p d ≤ 2 ^ 64 := (hR.2.2.2.1 ho).1
-    refine htail (flagsPtr p d, flagsLen p d) ?_ _ (ProverAsm.Commit.X64.Absorb.inRange_add hi (by omega))
+    refine htail (flagsPtr p d, flagsLen p d) ?_ _ (ProverAsm.Runtime.inRange_add hi)
     rw [regions_tail]
     refine List.mem_append_right _ ?_
     unfold flagsOf
@@ -195,7 +218,7 @@ theorem merkleModelX_frame {tw nw : Nat} {X : Nat → Builder → (Nat → Bool)
       have hnw : NoWrap units (16 * (Nat.log2 N + 1)) :=
         hI.2.2.2.2.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
       rw [hups]
-      exact ProverAsm.Commit.X64.Absorb.inRange_mono hnw (by omega) hq
+      exact ProverAsm.Runtime.InRange.of_off hnw (by omega) hq
     · exact absurd ht List.not_mem_nil
   have hfo : flagsOf p d' = flagsOf p d := by
     have hO : OnceDone p d' ↔ OnceDone p d := by unfold OnceDone; rw [hdr_word hhdr (by decide)]
@@ -276,7 +299,7 @@ data memory, and off every start line. -/
 theorem cell_not_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {i : Nat} (hi : i < T)
     {q : BitVec 64} (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) :
     ¬ RtMem σ0 T sc.lines m0.dmem q := by
-  have htls := h.2.2.2.2.1.2.2.2 i hi
+  have htls := h.2.2.2.2.1.2.2.2.1 i hi
   rintro (ho | hu | ⟨j, hj, hl⟩)
   · exact (htls.2.2.2 q hq).1 ho
   · have := mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq
@@ -303,7 +326,7 @@ theorem heap_not_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
   rintro (hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu))
   · have hs' : scratchRet d Sr q := inRange_mono hs (Nat.le_add_right _ _)
     obtain ⟨h1, h2⟩ := callee_old h hSr hd hs'
-    exact rtMem_not_prot hm ⟨h1, h2, hF.2.2.2.2.2.2 q (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs')⟩
+    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs')⟩
   · exact live_not_own hla hr hq ho
   · exact hmapped hu
   · have hpm0 := hrt.2.2.2.1 q hpm
@@ -338,7 +361,7 @@ theorem fresh_of_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     · have := live_mapped hla hr hself
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
-    · have hL := (h.2.2.2.2.1.2.2.2 i hi).2.1 (Nat.lt_of_le_of_lt (Nat.zero_le _) (line_pos hl))
+    · have hL := (h.2.2.2.2.1.2.2.2.1 i hi).2.1 (Nat.lt_of_le_of_lt (Nat.zero_le _) (line_pos hl))
       by_cases e : r = lineBlock (sc.lines i)
       · exact .inr (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩)
       · exact absurd (live_not_both hla hr hL e hself hl) id
@@ -445,7 +468,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · exact rtMem_not_prot (hrm q hq) (prot_frame h hS (h.2.2.1.inFrag_slot (show 240 + 32 ≤ 2888 by decide) h2))
   have hhdr : ∀ i < mbBytes, d'.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 i) =
       dd.get? (frameAt m0 1344 + BitVec.ofNat 64 i) := fun i hi ↦
-    hslot _ (ProverAsm.Commit.X64.Absorb.inRange_add (by unfold mbBytes at hi; omega) (by unfold mbBytes at hi; omega))
+    hslot _ (ProverAsm.Runtime.inRange_add (by unfold mbBytes at hi; omega))
   have hbld : ∀ q, InBuilder pin.np uptr N cut q → d'.dmem.get? q = dd.get? q := fun q hq ↦
     let ⟨r, hr, hrq⟩ := inBuilder_common hI ⟨cx.sh.h, hN⟩ hR.1.numLeaves_eq hR.1.cut_eq hups huptr hq
     hcom r hr q hrq
@@ -471,10 +494,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     obtain ⟨hfbl, hoffrt⟩ := hfbH
     have hq : InRange (flagsPtr (frameAt m0 1344) dd) (flagsLen (frameAt m0 1344) dd)
         (flagsPtr (frameAt m0 1344) dd + BitVec.ofNat 64 i) :=
-      ProverAsm.Commit.X64.Absorb.inRange_add hi (by
-        have := MerkleInst.G0_lt cx
-        have : (256 : Nat) ^ 8 = 2 ^ 64 := by decide
-        omega)
+      ProverAsm.Runtime.inRange_add hi
     have hrm := (hA _ (hfar i hi)).1
     refine hso _ fun hw ↦ ?_
     rcases hw with ⟨hdm, hnl⟩ | h4 | hbf | h2
@@ -482,7 +502,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
           lineBlock (lines i)
       · exact hnl ⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩
       · simp only [not_or, not_not, not_exists, not_and] at hnew
-        exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.2.2.2 hnew.1 hnew.2)
+        exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.2.2.2.1 hnew.1 hnew.2)
           hq hrm hdm
     · exact rtMem_not_prot hrm (prot_frame h hS (h.2.2.1.inFrag_slot (show 480 + 48 ≤ 2888 by decide) h4))
     · refine live_not_both hlive' hfbl hbufl (fun e ↦ ?_) hq hbf
@@ -502,7 +522,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         have hnw : NoWrap pin.up (16 * (Nat.log2 N + 1)) :=
           hI.2.2.2.2.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
         rw [hups]
-        exact ProverAsm.Commit.X64.Absorb.inRange_mono hnw (by omega) hq
+        exact ProverAsm.Runtime.InRange.of_off hnw (by omega) hq
       · exact absurd ht List.not_mem_nil
   -- the run after the window
   obtain ⟨B0, C, B, φ, hrun⟩ := hR3.2.2.2.2.2

@@ -18,6 +18,20 @@ open ProverAsm.Statement ProverAsm.Statement.Keccak
 
 public section
 
+theorem InRange.toNat {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange b n a) :
+    b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n := by
+  obtain ⟨i, hi, rfl⟩ := InRange.exists h
+  unfold NoWrap at hnw
+  rw [toNat_add_ofNat _ _ (by omega)]
+  omega
+
+theorem inRange_of_toNat {b a : BitVec 64} {n : Nat} (h1 : b.toNat ≤ a.toNat)
+    (h2 : a.toNat < b.toNat + n) : InRange b n a := by
+  unfold InRange
+  rw [BitVec.toNat_sub]
+  have := a.isLt
+  omega
+
 /-- Bytes where memory did not change. -/
 theorem bytesOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
@@ -103,6 +117,124 @@ theorem Pre.gotAt_callee (hp : Pre c) {d : MachineData}
   · rw [List.mem_singleton] at ha
     subst ha
     exact ho l (hsl.subset hl)
+
+/-! ## What the run accesses -/
+
+/-- A byte of the stack below the entry RSP or of the return address is written. -/
+theorem Pre.wr_of_toNat (hp : Pre c) {q : BitVec 64} (h1 : (rspOf c.m0).toNat - c.n ≤ q.toNat)
+    (h2 : q.toNat < (rspOf c.m0).toNat + 8) : c.Wr q := by
+  obtain ⟨-, -, -, -, hst, -⟩ := hp.rsp
+  exact .inl (show InRange (stackOf c.m0 c.n) (c.n + 8) q from
+    inRange_of_toNat (by rw [hst]; omega) (by rw [hst]; omega))
+
+/-- A byte of the frame is written. -/
+theorem Pre.frame_wr (hp : Pre c) {i : Nat} (hi : i < fsz + 8) :
+    c.Wr (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by
+  obtain ⟨-, hfs, hle, hlt, -, hfb⟩ := hp.rsp
+  have := hp.callee_le
+  have hq : (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i).toNat = (rspOf c.m0).toNat - fsz + i := by
+    rw [toNat_add_ofNat _ _ (by omega), hfb]
+  exact hp.wr_of_toNat (by rw [hq]; omega) (by rw [hq]; omega)
+
+/-- A byte of a callee's stack or its return address, entered from the frame's base with `S'` bytes
+of stack that fit below the frame, is written. -/
+theorem Pre.callee_wr (hp : Pre c) {d : MachineData} (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz)
+    {S' : Nat} (hS : fsz + S' ≤ c.n) {q : BitVec 64} (h : scratchRet d S' q) : c.Wr q := by
+  obtain ⟨-, hfs, hle, hlt, -, hfb⟩ := hp.rsp
+  have hs : (rspOf d - BitVec.ofNat 64 S').toNat = (rspOf c.m0).toNat - fsz - S' := by
+    rw [hrsp, toNat_sub_ofNat (by rw [hfb]; omega), hfb]
+  have := InRange.toNat (by unfold NoWrap; rw [hs]; omega) h
+  rw [hs] at this
+  exact hp.wr_of_toNat (by omega) (by omega)
+
+/-- `memset`'s and `memcpy`'s stack fits below the frame. -/
+theorem Pre.scratch_le (hp : Pre c) : fsz + c.S ≤ c.n := by
+  obtain ⟨hn, hfs, -⟩ := hp.rsp
+  have := Nat.le_max_right (hashManyStack c.S) c.S
+  omega
+
+/-- A byte of a range within the frame is written. -/
+theorem Pre.wr_of_frame (hp : Pre c) {a q : BitVec 64} {len : Nat} (h : InRange a len q)
+    (h1 : (rspOf c.m0).toNat - fsz ≤ a.toNat) (h2 : a.toNat + len ≤ (rspOf c.m0).toNat + 8) :
+    c.Wr q := by
+  obtain ⟨-, hfs, hle, hlt, -, -⟩ := hp.rsp
+  have := hp.callee_le
+  have := InRange.toNat (by unfold NoWrap; omega) h
+  exact hp.wr_of_toNat (by omega) (by omega)
+
+/-- A byte of a range within the rows is read. -/
+theorem rd_of_rows {a q : BitVec 64} {len : Nat} (h : InRange a len q) (h1 : c.rows.toNat ≤ a.toNat)
+    (h2 : a.toNat + len ≤ c.rows.toNat + c.rowsLen) : c.Rd q :=
+  .inr (.inr (.inl (inRange_sub h h1 h2)))
+
+omit [Kraken.Labels] in
+/-- A byte of a range within the digests is written. -/
+theorem wr_of_out {a q : BitVec 64} {len : Nat} (h : InRange a len q) (h1 : c.out.toNat ≤ a.toNat)
+    (h2 : a.toNat + len ≤ c.out.toNat + 32 * c.count) : c.Wr q :=
+  .inr (inRange_sub h h1 h2)
+
+/-- A byte of a range within the hasher is read. -/
+theorem rd_of_hasher {a q : BitVec 64} {len : Nat} (h : InRange a len q) (h1 : c.h.toNat ≤ a.toNat)
+    (h2 : a.toNat + len ≤ c.h.toNat + 224) : c.Rd q :=
+  .inr (.inl (inRange_sub h h1 h2))
+
+omit [Kraken.Labels] in
+/-- A callee's stack: its return address's bytes too. -/
+theorem scratchRet_of_scratch {d : MachineData} {S' : Nat} {q : BitVec 64} (h : scratch d S' q) :
+    scratchRet d S' q := by
+  unfold scratch InRange at h
+  unfold scratchRet InRange
+  omega
+
+omit [Kraken.Labels] in
+/-- A byte of the digests is written. -/
+theorem out_wr {q : BitVec 64} (h : InRange c.out (32 * c.count) q) : c.Wr q := .inr h
+
+end
+
+section
+variable [Host] {k : Nat} {c : Call}
+
+/-- **A cut of the run reads and writes within `c.Rd` and `c.Wr`**: its regions those of `entry`, the
+frame (written), the hasher and the GOT slots (read-only). -/
+theorem Pre.cut_in (hp : Pre c) {A : Cut2} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz Out H A P g st)
+    (hrs : A.rs = entry.rs) (hro : A.ro = entry.ro) (hlab : A.labels = entry.labels) :
+    A.In c.Rd c.Wr g := by
+  intro r b n hb i hi
+  have h' : (entry.envAt k g st.data).regions[r]? = some (b, n) := by
+    show (entry.regions g)[r]? = _
+    rw [Cut.regions_get, ← hrs, ← Cut.regions_get]
+    exact hb
+  have hlabel : ∀ (l : Label) (j : Nat), A.labels.lookup l = some j → (A.regions g)[j]? = some (b, n) →
+      b = (Kraken.Labels.label! l).toBitVec := fun l j hl hj =>
+    (Env.base_eq (env := A.envAt k g st.data) hj).symm.trans (hA.m.labels l j hl)
+  have hro' : ∀ j, j ∈ entry.ro → j ∉ A.ro → False := fun j hj h => h (by rw [hro]; exact hj)
+  rcases entry_regions h' with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+  · rw [show g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz from BitVec.eq_sub_iff_add_eq.mpr hA.fixed.base]
+    exact ⟨.inl (hp.frame_wr hi), fun _ => hp.frame_wr hi⟩
+  · rw [hA.fixed.regs .rdi]
+    exact ⟨.inr (.inl (inRange_base_add hi)), fun h => (hro' 1 (by decide) h).elim⟩
+  · rw [hlabel (gotLabel "memset") 2 (by rw [hlab]; rfl) hb]
+    exact ⟨.inr (.inr (.inr (.inr (.inl (inRange_base_add hi))))), fun h => (hro' 2 (by decide) h).elim⟩
+  · rw [hlabel (gotLabel "memcpy") 3 (by rw [hlab]; rfl) hb]
+    exact ⟨.inr (.inr (.inr (.inr (.inr (inRange_base_add hi))))), fun h => (hro' 3 (by decide) h).elim⟩
+
+/-- `afterDirect`, the frame only, reads and writes within `c.Rd` and `c.Wr`. -/
+theorem Pre.direct_in (hp : Pre c) {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz Out H afterDirect P g st) :
+    afterDirect.In c.Rd c.Wr g := by
+  intro r b n hb i hi
+  match r, hb with
+  | 0, hb =>
+    have : (some (g 17, fsz + 8) : Option (BitVec 64 × Nat)) = some (b, n) := hb
+    simp only [Option.some.injEq, Prod.mk.injEq] at this
+    obtain ⟨rfl, rfl⟩ := this
+    rw [show g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz from BitVec.eq_sub_iff_add_eq.mpr hA.fixed.base]
+    exact ⟨.inl (hp.frame_wr hi), fun _ => hp.frame_wr hi⟩
+  | _ + 1, hb => simp [afterDirect, Cut.regions] at hb
 
 end
 

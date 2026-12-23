@@ -103,7 +103,7 @@ theorem keepLog_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     cutFrom ≤ 2 ^ codeLogOf m0 → cutLevels ≤ keepLog T m0 := by
   intro hc
   obtain ⟨hLρ, -, hρ1, hrw8, hrw64, -, -⟩ := plan_vals h
-  have h6 : 6 < proveCommitLoc.logN m0 := h.2.2.2.2.2.2.2.2.2.2.2.1
+  have h6 : 6 < proveCommitLoc.logN m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hlr : logRowsOf m0 = proveCommitLoc.logN m0 - 6 := rfl
   have h12 : 12 ≤ codeLogOf m0 := by
     refine Nat.le_of_not_lt fun hlt => ?_
@@ -136,7 +136,7 @@ theorem exists_keepCtx (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     obtain ⟨cx, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hx
     exact ⟨cx, h1, h2, h3, h4, h5, h6, h7, h8⟩
   obtain ⟨-, h57, -, -, -, -, -⟩ := plan_vals h
-  obtain ⟨nL, hsize, -, hn64⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨nL, hsize, -, hn64⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hk := keepLog_le (T := T) (m0 := m0)
   have hcut := keepLog_cut h
   have hnl : msg.toArray.size >>> (proveCommitLoc.logN m0 - 6) = nL := by

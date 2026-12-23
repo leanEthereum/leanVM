@@ -839,8 +839,8 @@ theorem poolPre_w {e : UInt64} (he : e.toNat ≤ 1) :
   · unfold DispatchStatics at hs
     rw [topo_eq, pool_eq] at hs
     rcases hs with hs | hs | hs
-    · exact off (0x1600#64, 24) hs (by decide +kernel) hq
-    · exact off (0x1780#64, 16) hs (by decide +kernel) hq
+    · exact off (0x1600#64, topoBytes) hs (by decide +kernel) hq
+    · exact off (0x1780#64, poolStaticBytes) hs (by decide +kernel) hq
     · exact off (BitVec.ofNat 64 cellA, 8) hs (by decide +kernel) hq
   · rw [gpc_eq] at hs
     exact off (0x1700#64, 8) hs (by decide +kernel) hq

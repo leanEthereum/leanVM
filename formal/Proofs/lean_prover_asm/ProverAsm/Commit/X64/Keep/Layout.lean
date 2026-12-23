@@ -159,7 +159,7 @@ theorem not_free_of_prot {q : BitVec 64} (hp : Prot σ0 T sc m0 q) : ¬ keepFree
 theorem cell_old (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
     (hq : keepFree T sc q) : ¬ σ0.own q ∧ (m0.dmem.get? q).isSome := by
   obtain ⟨i, hi, hc⟩ := hq
-  obtain ⟨hsa, -, -, hcell⟩ := h.2.2.2.2.1.2.2.2 i hi
+  obtain ⟨hsa, -, -, hcell⟩ := h.2.2.2.2.1.2.2.2.1 i hi
   obtain ⟨k, hk, rfl⟩ := Fragment.off_of_inRange hsa.2.2.2.2.2.2.2.2.2 hc
   exact ⟨(hcell _ hc).1, hsa.2.2.2.2.2.2.2.2.1 k hk⟩
 
