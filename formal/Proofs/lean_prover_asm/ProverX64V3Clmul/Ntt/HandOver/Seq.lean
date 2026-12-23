@@ -229,6 +229,7 @@ the call allocated, and the call's frame. -/
 theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitVec 64 → Prop}
     {σ σ' : RtState} {mc : MachineData} {m' E : DataMem} {Ss f : Nat} {xs : List K}
     (h : Acc rt S σ0 T lines m0 j J H G σ mc.dmem E) (hp : SinkPost rt H σ σ' mc.dmem m')
+    (hpre : j.Pre f xs mc.dmem)
     (hrel : SinkRel j (RtFrame Ss σ σ' 0 noLines noLines mc) m' (j.eff f xs mc.dmem))
     (hk : Kept mc.dmem m') (hstk : ∀ p, scratch mc Ss p → scratch m0 S p ∧ Safe σ0 m0 J H p)
     (hJ : ∀ p, J p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome) :
@@ -266,7 +267,7 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
     · by_cases hbs : b ∈ σ.live
       · exact hlive p h1 b hbs hin
       · exact hnl p h2 b (hp.heapLive b hb) hbs hin
-  refine ⟨hseq.step G _ f xs mc.dmem E m' (fun p hg ↦ ⟨h.offJ p hg, fun ⟨b, hb, hin⟩ ↦ h.offH p hg b hb hin⟩)
+  refine ⟨hseq.step G _ f xs mc.dmem E m' hpre (fun p hg ↦ ⟨h.offJ p hg, fun ⟨b, hb, hin⟩ ↦ h.offH p hg b hb hin⟩)
     (fun p hf ↦ ⟨hFJ p hf, fun ⟨b, hb, hin⟩ ↦ hFH p hf b hb hin⟩) h.rel hrel,
     ?_, ?_, ?_, fun p hp0 ↦ hk p (h.kept p hp0), hp.rtAt, fun b hb ↦ hp.keeps b (h.keeps b hb), ?_, ?_,
     hp.heapLive, ?_⟩

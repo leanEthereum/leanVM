@@ -232,6 +232,7 @@ theorem ret_step (h : x.Ok) (hp : Placed code k) {G G' : BitVec 64 → Prop} {σ
     (keepc : ∀ p, x.Keep p → mc.dmem.get? p = x.m0.dmem.get? p)
     (acc : Acc x.rt x.S x.σ0 x.T x.lines x.m0 x.j x.J x.H G' σ mc.dmem (x.E t))
     {st2 : MachineState} (hpost : SinkPost x.rt x.H σ σ' mc.dmem st2.data.dmem)
+    (hpre : x.j.Pre (x.first t) (x.rows (x.E t) t) mc.dmem)
     (hrel : SinkRel x.j (RtFrame x.Ss σ σ' 0 noLines noLines mc) st2.data.dmem
       (x.j.eff (x.first t) (x.rows (x.E t) t) mc.dmem))
     (hfr : SameOutside mc.dmem st2.data.dmem fun p ↦ x.J p ∨ HeapAt x.H mc.dmem p ∨
@@ -242,7 +243,7 @@ theorem ret_step (h : x.Ok) (hp : Placed code k) {G G' : BitVec 64 → Prop} {σ
   have hF := h.F_toNat; have hFn := h.F_nw
   have hss : ∀ p, scratch x.m0 x.S p → Safe x.σ0 x.m0 x.J x.H p := fun p hp' ↦ h.stack_safe (h.scratch_ret hp')
   have hJ : ∀ p, x.J p → ¬ x.σ0.own p ∧ (x.m0.dmem.get? p).isSome := fun p hp' ↦ h.j_ok hp'
-  have acc2 := acc_call h.seq acc hpost hrel hsaved.2
+  have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
     (fun p hp' ↦ ⟨h.sink_scratch ersp hp', hss _ (h.sink_scratch ersp hp')⟩) hJ
   rw [show x.j.eff (x.first t) (x.rows (x.E t) t) (x.E t) = x.E (t + 1) from (E_succ hd.lo).symm] at acc2
   have hsafe2 : ∀ p, Safe x.σ0 x.m0 x.J x.H p → ¬ scratch mc x.Ss p →
@@ -463,11 +464,12 @@ theorem call_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
   have hgot : GotApart (reg mc .rdx) (8 * (x.rows (x.E t) t).length) := fun l hl i hi hin ↦ by
     obtain ⟨e, hj⟩ := inRange_base hin
     exact GotApart.ne (h.offRt _ (.inl (.inl (hrow _ hj)))).2.1 l hl i hi (by rw [e])
+  have hPre : x.j.Pre (x.first t) (x.rows (x.E t) t) mc.dmem := hpre _ _ (by rw [hxs]; exact hp0)
   have hpreS := h.sink σ x.lr (x.first t) (x.rows (x.E t) t) mc ⟨hrtpre,
     erdi, by rw [ersi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold Ctx.first; omega)],
     by rw [ercx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hch, hxl, hchunk, Nat.mul_comm],
     by rw [erdx, hxs]; exact hks,
-    hinv hR.1, hpre _ _ (by rw [hxs]; exact hp0), hdone _ hd0, by rw [hxl]; exact hfits _ _ _ hf0,
+    hinv hR.1, hPre, hdone _ hd0, by rw [hxl]; exact hfits _ _ _ hf0,
     hm.df.trans hd.df, by rw [ersp]; omega,
     fun p hp' hj ↦ (h.stack_safe (hstk p hp')).1 hj,
     fun p hj ↦ ⟨(acc.j_ok hJ hj).1, (h.offRt p (.inl (.inr hj))).2.1⟩,
@@ -476,7 +478,8 @@ theorem call_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
     fun i hi hj ↦ h.rsJ _ (hrow i hi) hj⟩
   refine (hpreS.bind fun st2 hst2 ↦ ?_)
   rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2⟩⟩ | hstop
-  · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hrel hfr hsaved hdf2 hpc2 hrsp2 hpc.2
+  · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hpc2 hrsp2
+      hpc.2
   · exact .done _ (.inl hstop)
 
 end

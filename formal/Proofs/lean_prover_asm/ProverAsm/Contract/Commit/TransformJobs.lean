@@ -335,9 +335,10 @@ blocks it allocates. The footprints are `J` and the heap's blocks, as `ConfinedB
 - `step`: `Same`'s renaming composes with a call's frame (`UpToBlocks`'s `congr` and `agree`, the call's frame
   `F` and the bytes `G` off `J` and the heaps' blocks). From `m`, which is the effects `e` but for `G`, a call
   that leaves `m'` as its effect on `m` but for `F` leaves `m'` as its effect on `e`, but for `F` and the bytes
-  of `G` outside the heap blocks it allocated (`NewHeap`, whose contents are the call's). It is a law of the
-  model, not a consequence of the others: `Same` renames the blocks a call allocates, and only the model
-  knows which bytes the renaming leaves free. -/
+  of `G` outside the heap blocks it allocated (`NewHeap`, whose contents are the call's), from a call memory
+  with the call's `Pre`. It is a law of the model, not a consequence of the others: `Same` renames the blocks
+  a call allocates, and only the model knows which bytes the renaming leaves free (the Merkle builder's
+  `Pre` places its flags' block in the region its `Same` renames). -/
 structure _root_.ProverAsm.Statement.Commit.X64.SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (A : BitVec 64 → Prop) : Prop where
   refl : ∀ d, j.Same d d
@@ -353,7 +354,7 @@ structure _root_.ProverAsm.Statement.Commit.X64.SinkJob.Composes (j : SinkJob) (
   fitsSame : ∀ d d', j.Same d d' → ∀ k f n, j.Fits k f n d → j.Fits k f n d'
   pre : ∀ d d', AgreeJH J H d d' → ∀ f xs, j.Pre f xs d → j.Pre f xs d'
   preSame : ∀ d d', j.Same d d' → ∀ f xs, j.Pre f xs d → j.Pre f xs d'
-  step : ∀ (G F : BitVec 64 → Prop) f xs m e m',
+  step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
     (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
     SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
     SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
@@ -365,7 +366,7 @@ its heap `H` and the caller's bytes `Out`, off `J`, that its effect keeps:
 - `keep`: a call's effect keeps a byte of `Out` off the heap's blocks, and leaves it off them;
 - `transfer`: `Inv`, the blocks not done, their fit and their `Pre` move from the calls' effects `e` to the
   memory `m` the calls leave (`SinkRel`), across bytes `G` off `J` and the heap;
-- `step`: the next call composes (`SinkJob.Composes.step`).
+- `step`: the next call, from memory with its `Pre`, composes (`SinkJob.Composes.step`).
 What a call changes in memory itself is a fact of its run, not of the model: the sink's contract states it. -/
 structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (Out : BitVec 64 → Prop) : Prop where
@@ -375,7 +376,7 @@ structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (
   transfer : ∀ (G : BitVec 64 → Prop) m e, (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → SinkRel j G m e →
     (j.Inv e → j.Inv m) ∧ (∀ f, ¬ j.Done e f → ¬ j.Done m f) ∧
       (∀ k f n, j.Fits k f n e → j.Fits k f n m) ∧ ∀ f xs, j.Pre f xs e → j.Pre f xs m
-  step : ∀ (G F : BitVec 64 → Prop) f xs m e m',
+  step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
     (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
     SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
     SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
