@@ -4,7 +4,9 @@ public import ProverX64V3Clmul.BitFold.Cuts
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import Elf.X64.Sym.Cfg.Rt
 public meta import Elf.X64.Sym.Cfg.Rt
+public import ProverX64V3Clmul.Runtime.StopCall
 public meta import ProverX64V3Clmul.BitFold.Cuts
+public meta import ProverX64V3Clmul.Runtime.StopCall
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
@@ -14,7 +16,7 @@ A walk's calls must all return to its cut's `ret` (`Stop.RetOk`), so the calls o
 whose return address is another are cuts of the main walks (`cuts`): `capacity_overflow` at 31,
 `panic_fmt` at `.LBB744_50` (299), `handle_error` at `.LBB744_52` (307) and `.LBB744_15` (311).
 From any machine state at one of them whose stack has room for the return address, the call is
-reached (`stop_call`, a walk from a one-region environment of the stack): the run is at a stop entry.
+reached (`Runtime.StopCall`'s `stop_call`): the run is at a stop entry.
 -/
 
 namespace ProverX64V3Clmul.BitFold
@@ -32,9 +34,7 @@ sym_walk wStop307 := run code (jumpTable code) [] 307 stopS
 sym_walk wStop311 := run code (jumpTable code) [] 311 stopS
 
 /-- The directives of the stop calls' cuts. -/
-def stopCuts : List Nat := [31, 299, 307, 311]
-
-end
+@[expose] public def stopCuts : List Nat := [31, 299, 307, 311]
 
 public section
 
