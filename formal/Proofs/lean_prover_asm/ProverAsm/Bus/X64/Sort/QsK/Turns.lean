@@ -169,6 +169,129 @@ theorem step_t1 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
   · show gOf (σOf (t2 s eq same') lf.S) _ 32 = _ ∧ gOf (σOf (t2 s eq same') lf.S) _ 38 = _
     rw [k32, k38]; exact hT.ends (by omega)
 
+
+/-- A turn's addresses below `2^64`: `v + 16 (m + 1)`, the slice after the pivot `m` elements. -/
+theorem turn_bound (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) {eq : Bool} {κ : Nat} {σc : RtState}
+    {pre : List T} {p : T} {ys M : List T} {gi kk : Nat} {d : MachineData}
+    (hT : TurnSt C rt S L σ xs m0 eq κ g d σc pre p ys M gi kk) :
+    (g 20).toNat + 16 * (ys.length + 1) < 2 ^ 64 ∧ ys.length + 1 < 2 ^ 59 := by
+  have hlb := len_bound hpre
+  have hend := slice_end hpre.1.1
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hT.part.perm.length_eq
+  rw [hT.part.v, off, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+omit [Host] in
+theorem ofs_toNat {b : BitVec 64} {a : Nat} (h : b.toNat + a < 2 ^ 64) : (b + BitVec.ofNat 64 a).toNat = b.toNat + a :=
+  toNat_add_ofNat _ _ h
+
+open Classical in
+/-- **The unrolled loop's second turn**: to its first while two elements remain before the end, else to the tail
+loop, on the element or, at the end, on the copy. -/
+theorem step_t2 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
+    (hp : Placed C.code k) {eq same : Bool}
+    (hA : AtK s k S σ xs m0 (turnCut s eq 1 same) (PT C rt S L σ xs m0 eq 1 same) g st) :
+    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq) st := by
+  obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame⟩ := hA.p
+  obtain ⟨lv, hw, hall⟩ := C.wT2 eq same
+  set E := (turnCut s eq 1 same).envAt k g st.data with hE
+  have g44 := turn_g44 C (by omega) hA hT
+  simp only [↓reduceIte] at g44
+  obtain ⟨e32, e38⟩ := hT.ends (by omega)
+  have hr1 := hT.room1 (.inl rfl)
+  obtain ⟨hb, hb59⟩ := turn_bound C hpre hT
+  have hgi := hT.cyc.hg
+  have b0 : E.base 0 = g 17 := Env.base_eq (b := g 17) (n := s.F + 8) (by
+    show ((turnCut s eq 1 same).regions g)[0]? = _; rw [Cut.regions_get, turnCut_rs0 s eq 1 same (by omega)]; rfl)
+  -- the values
+  have v_nx32 : nx32.eval E = g 20 + BitVec.ofNat 64 (16 * (gi + 3)) := by
+    rw [ev_nx32]; show g 44 + _ = _; rw [g44, addr_add]; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+  have v_gap32 : gap32.eval E = g 20 + BitVec.ofNat 64 (16 * (gi + 2)) := by
+    rw [ev_gap32]; show g 44 + _ = _; rw [g44, addr_add]; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+  have v_endA : endA.eval E = g 20 + BitVec.ofNat 64 (16 * (ys.length + 1)) := by
+    rw [ev_endA]; show g 20 + g 38 = _; rw [e38]
+  have nx_end : nx32.eval E = endA.eval E ↔ gi + 2 = ys.length := by
+    rw [v_nx32, v_endA]
+    constructor
+    · intro h; have := ofs_inj (by omega) (by omega) h; omega
+    · intro h; exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+  refine At2.walk hp hA (cuts := cuts s) (jt := C.jt) hw (allOf_of_forall fun lf hlf => ?_)
+    (allOf_of_forall fun lf hlf => ?_)
+  · have h := List.all_eq_true.mp hall lf hlf
+    unfold t2Ok at h
+    cases hst : lf.stop with
+    | «at» _ => trivial
+    | _ => rw [hst] at h; exact absurd h (by simp)
+  intro st' ⟨hm, hc, hpc⟩
+  have h := List.all_eq_true.mp hall lf hlf
+  unfold t2Ok at h
+  set kk' := kk + (if Qf C.Le eq p (M.getD (gi + 1) default) then 1 else 0) with hkk'
+  set same' := decide (kk' = gi + 1) with hs'
+  have hsame' : same' = true ↔ kk' = gi + 1 := by simp [hs']
+  cases hst : lf.stop with
+  | «at» i =>
+    rw [hst] at hpc h
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    rcases h with ⟨⟨hi, hcd⟩, hall'⟩ | ⟨⟨hi, hcd⟩, hall'⟩
+    · -- to the first turn
+      subst hi
+      have hu := condB_eval hc hcd
+      rw [ev_unrC] at hu
+      have hlt : (g 44 + BitVec.ofNat 64 32).toNat < (g 32).toNat := of_decide_eq_true hu
+      have v1 : g 44 + BitVec.ofNat 64 32 = g 20 + BitVec.ofNat 64 (16 * (gi + 3)) := by rw [← v_nx32, ev_nx32]; rfl
+      rw [v1, e32, ofs_toNat (by omega), ofs_toNat (by omega)] at hlt
+      have hh := List.all_eq_true.mp hall' same' (by cases same' <;> simp)
+      simp only [Bool.and_eq_true, beq_iff_eq] at hh
+      obtain ⟨⟨⟨he, h31⟩, h44⟩, hk⟩ := hh
+      have k32 := keeps_eq hk (E := E) (j := 32) (by simp)
+      have k38 := keeps_eq hk (E := E) (j := 38) (by simp)
+      refine .done _ (.inl ⟨0, same', _, by omega, turn_to C hs hpre hS (κ := 1) (by omega) hA hT hsame hm (κ' := 0)
+        (by omega) (by rw [turnCut_i0]; exact hpc) he hsame' ?_ ?_ (fun _ => ?_) (fun h => absurd h (by omega))
+        (fun h => absurd h (by omega)) (fun h => absurd h (by omega)) (fun _ => by omega)
+        (fun h => by omega) (fun h => absurd h (by omega))⟩)
+      · show gOf (σOf (t1 s eq same') lf.S) _ 31 = _
+        rw [gOf_of h31]; exact v_gap32
+      · show gOf (σOf (t1 s eq same') lf.S) _ 44 = gOf (σOf (t1 s eq same') lf.S) _ 31 + _
+        rw [gOf_of h44, gOf_of h31, v_nx32, v_gap32]
+        simp only [show ¬(0 = 1) from by omega, ↓reduceIte]
+        rw [show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, addr_add]
+        exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+      · show gOf (σOf (t1 s eq same') lf.S) _ 32 = _ ∧ gOf (σOf (t1 s eq same') lf.S) _ 38 = _
+        rw [k32, k38]; exact ⟨e32, e38⟩
+    · -- to the tail loop
+      subst hi
+      have hu := condB_eval hc hcd
+      rw [ev_unrC] at hu
+      have hge : ¬(g 44 + BitVec.ofNat 64 32).toNat < (g 32).toNat := of_decide_eq_false hu
+      have v1 : g 44 + BitVec.ofNat 64 32 = g 20 + BitVec.ofNat 64 (16 * (gi + 3)) := by rw [← v_nx32, ev_nx32]; rfl
+      rw [v1, e32, ofs_toNat (by omega), ofs_toNat (by omega)] at hge
+      set κ' := if gi + 2 = ys.length then 3 else 2 with hκ'
+      have hκ'2 : 2 ≤ κ' := by rw [hκ']; split <;> omega
+      have hh := List.all_eq_true.mp hall' (decide (κ' = 3)) (by cases decide (κ' = 3) <;> simp)
+      have hh := List.all_eq_true.mp hh same' (by cases same' <;> simp)
+      simp only [Bool.and_eq_true, beq_iff_eq] at hh
+      obtain ⟨⟨⟨⟨he, h31⟩, h44⟩, h37⟩, h39⟩ := hh
+      rw [← turnCut_tt s eq same' hκ'2] at he h31 h44 h37 h39
+      have he' : tEdge C.cntOk (turnCut s eq 1 same) (turnCut s eq κ' same') eq same (decide (1 = 3)) (kOf s eq 1)
+          (kOf s eq κ') lf = true := by
+        rw [show kOf s eq κ' = .var 30 by unfold kOf; rw [ite_eq_right (by omega)]]; exact he
+      refine .done _ (.inl ⟨κ', same', _, by rw [hκ']; split <;> omega, turn_to C hs hpre hS (κ := 1) (by omega) hA hT
+        hsame hm (κ' := κ') (by rw [hκ']; split <;> omega) (by rw [turnCut_itt s eq same' hκ'2]; exact hpc) he'
+        hsame' ?_ ?_ (fun h => absurd h (by omega)) (fun _ => ?_) (fun h => ?_) (fun h => ?_)
+        (fun h => absurd h (by omega)) (fun h => ?_) (fun h => ?_)⟩)
+      · rw [gOf_of h31]; exact v_gap32
+      · rw [gOf_of h44, gOf_of h31, v_nx32, v_gap32, ite_eq_right (by omega),
+          show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, addr_add]
+        exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+      · rw [gOf_of h39]; exact v_endA
+      · rw [gOf_of h37, ev_x37, ite_eq_right (fun he => by rw [nx_end] at he; rw [hκ'] at h; split at h <;> omega),
+          gOf_of h31, v_nx32, v_gap32, show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, addr_add]
+        exact congrArg (g 20 + BitVec.ofNat 64 ·) (by omega)
+      · rw [gOf_of h37, ev_x37, ite_eq_left (nx_end.mpr (by rw [hκ'] at h; split at h <;> omega)), b0]
+      · rcases h with h | h <;> rw [hκ'] at h <;> split at h <;> omega
+      · rw [hκ'] at h; split at h <;> omega
+  | _ => rw [hst] at h; exact absurd h (by simp)
+
 end
 
 end
