@@ -62,12 +62,12 @@ theorem same_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 → 
     scratchRet_of_scratch (inLim_scratch hrt hS hA hrs (l := limF) (by decide) hl)
 
 /-- The builder's `OnceLock` is off the stack. -/
-theorem once_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+theorem once_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) := fun i hi => by
   simp only [off]; rw [addr_add]; exact (p_mine h (show 288 + i < 328 by omega)).2.2.1
 
 /-- **From `cO` to `c13`.** -/
-theorem cO_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
@@ -86,7 +86,7 @@ theorem cO_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       fun a ha hm0 => (same_leaf hrt hS hA rfl hm eO13_ww a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩⟩
 
 /-- **From `c13` to `cX`**, or a panic. -/
-theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :

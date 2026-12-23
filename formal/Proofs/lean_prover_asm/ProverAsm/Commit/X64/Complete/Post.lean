@@ -82,9 +82,9 @@ theorem ro_p (c : Call) {k i : Nat} (h : k + i < builderBytes) :
 end Call
 
 
-namespace Pre
+namespace PreC
 
-variable [Kraken.Labels] {c : Call} (hp : Pre c)
+variable [Kraken.Labels] {c : Call} (hp : PreC c)
 include hp
 
 theorem pw' : (∀ r ∈ (c.np, 32 * c.len) :: (c.up, 16 * c.ups.length) :: c.rest, Apart c.p builderBytes r.1 r.2) ∧
@@ -248,7 +248,7 @@ theorem frame_of {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes
     simp only [builderRegions, List.tail_cons, Option.toList_none, List.append_nil]
     exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
 
-end Pre
+end PreC
 
 
 end

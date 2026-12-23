@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.At
 public import Elf.X64.Sym.Cfg.At2
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.WalkAcc
 
 /-!
@@ -11,7 +12,9 @@ public import Elf.X64.Sym.WalkAcc
 `At.walk`, `At2.walk`, `Cfg.spec` and `Cfg.spec2` for runs whose every step reads only bytes of `Rd`
 and writes only bytes of `Wr` (`step1Acc`): a walk from a cut, given `Rd` holding every byte of every
 region of the cut's environment and `Wr` every byte of every writable one (`walk_thenAcc`), and a
-function as a table of cuts, each step under `step1Acc`.
+function as a table of cuts, each step under `step1Acc`. Under any step relation `tr` such steps
+lift to: a walk (`At2.walkR`, `walk_thenR`), a block to a panic (`panic_walkR`), a call leaf
+(`At2.callR`), a function as a table of cuts (`Cfg.spec2R`).
 -/
 
 namespace NativeRustcX64.Sym.Cfg
@@ -240,6 +243,23 @@ theorem walk_thenR {tr : MachineState → (MachineState → Prop) → Prop}
   subst hpc
   exact Eventually.thenR hlift (run_reachesAcc hp hw hwf (fun _ h => mem_of_allOf hret h) hm hRd hWr)
     fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
+
+/-- **A block whose only leaf calls `l`** (`panic_walk`), under any step relation `tr` that takes every step
+reading only `Rd` and writing only `Wr`, which hold `env`'s regions. -/
+theorem panic_walkR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive}
+    {jt : List (Nat × Nat)} {cuts : List Nat} {env : Env} {S : SState} (hp : Placed code k)
+    (hwf : env.WFRo) (hS : stFree none S = true) {j r : Nat} {cs : List (SBool × Bool)} {S' : SState}
+    {l : Label} (hw : run code jt cuts j S = some [⟨cs, S', .call l r⟩]) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + j)) (hm : Match env S st.data)
+    (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i))
+    (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      r ∉ env.roRegions → ∀ i < n, Wr (b + BitVec.ofNat 64 i)) :
+    Eventually tr (fun s => s.pc = Kraken.Labels.label! l) st :=
+  walk_thenR (env := { env with ret := (Host.addrOf (k + r)).toBitVec }) hlift hp hw
+    ⟨hwf.noWrap, hwf.mapped, hwf.disjointOf⟩ ⟨rfl, trivial⟩ hRd hWr hpc (Match.ret hm hS)
+    ⟨fun _ ⟨_, _, hpc'⟩ => .done _ hpc'.1, trivial⟩
 
 /-- **`At2.call` under any step relation `tr`**: the callee's contract a `SpecR tr`. -/
 theorem At2.callR {tr : MachineState → (MachineState → Prop) → Prop} {Out : BitVec 64 → Prop}

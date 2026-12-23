@@ -106,10 +106,13 @@ theorem kept_putNodes (l : List (Nat × Nat)) : ∀ d, Kept d (putNodes cx base 
 
 theorem kept_memStep (pc : AbsorbPc) (d : DataMem) : Kept d (memStep cx base uptr N cut pc d).1 := by
   match pc with
-  | .start _ _ => exact kept_putNodes _ d
+  | .start _ _ => exact kept_refl d
+  | .claimed _ _ => exact kept_putNodes _ d
   | .node 0 _ _ _ => exact kept_refl d
   | .node (_ + 1) _ _ _ => exact kept_putNodes _ d
-  | .arrive _ _ _ _ => exact kept_writeBytes _ _ _ _
+  | .arrive _ _ _ _ =>
+    simp only [memStep]
+    split <;> first | exact kept_writeBytes _ _ _ _ | exact kept_refl d
   | .done => exact kept_refl d
 
 theorem memStep_not_start (pc : AbsorbPc) (d : DataMem) :
@@ -117,7 +120,8 @@ theorem memStep_not_start (pc : AbsorbPc) (d : DataMem) :
   rintro ⟨f, r, h⟩
   revert h
   match pc with
-  | .start _ _ => simp only [memStep]; split <;> simp
+  | .start _ _ => simp [memStep]
+  | .claimed _ _ => simp only [memStep]; split <;> simp
   | .node 0 _ _ _ => simp [memStep]
   | .node (_ + 1) _ _ _ => simp only [memStep]; split <;> simp
   | .arrive _ _ _ _ => simp only [memStep]; split <;> simp
@@ -137,8 +141,8 @@ theorem kept_claimMem (cx : Ctx) (p : BitVec 64) (fa : DataMem → BitVec 64) (d
 
 /-- **A claim's step keeps memory mapped** (`EffKept`'s step). -/
 theorem cstep_kept (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (c : Claim) (t : Nat) (s : DataMem × MLoc) :
-    Kept s.1 (cstep cx p base uptr N cut fa c t s).1 := by
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (c : Claim) (t : Nat) (s : DataMem × MLoc) :
+    Kept s.1 (cstep cx p base uptr N cut Arena fa c t s).1 := by
   unfold cstep
   split
   · exact kept_memStep _ _
@@ -148,30 +152,30 @@ theorem cstep_kept (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N
 
 /-- A claim's steps keep memory mapped. -/
 theorem runSteps_kept (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (c : Claim) :
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (c : Claim) :
     ∀ (ts : List Nat) (s : DataMem × MLoc),
-      Kept s.1 (runSteps (ts.map (cstep cx p base uptr N cut fa c)) s).1
+      Kept s.1 (runSteps (ts.map (cstep cx p base uptr N cut Arena fa c)) s).1
   | [], s => kept_refl s.1
-  | t :: ts, s => kept_trans (cstep_kept cx p base uptr N cut fa c t s) (runSteps_kept cx p base uptr N cut fa c ts _)
+  | t :: ts, s => kept_trans (cstep_kept cx p base uptr N cut Arena fa c t s) (runSteps_kept cx p base uptr N cut Arena fa c ts _)
 
 /-- **A claim's effect keeps memory mapped.** -/
 theorem eff_kept (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (first : Nat) (c : Claim) (d : DataMem) :
-    Kept d (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut fa) first c) (d, l0 c)).1 :=
-  runSteps_kept cx p base uptr N cut fa c _ (d, l0 c)
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (first : Nat) (c : Claim) (d : DataMem) :
+    Kept d (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena fa) first c) (d, l0 c)).1 :=
+  runSteps_kept cx p base uptr N cut Arena fa c _ (d, l0 c)
 
 /-- A claim's step does not depend on the claim. -/
-theorem cstep_claim (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (c : Claim) (t : Nat) :
-    cstep cx p base uptr N cut fa c t = cstep cx p base uptr N cut fa ⟨0, 0, 0⟩ t := rfl
+theorem cstep_indep (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (c : Claim) (t : Nat) :
+    cstep cx p base uptr N cut Arena fa c t = cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t := rfl
 
 /-- **A claim's step of task `t` reads and writes only its state's entry for `t`.** -/
 theorem cstep_loc (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (t : Nat) (d : DataMem) (l l' : MLoc) (h : l t = l' t) :
-    (cstep cx p base uptr N cut fa ⟨0, 0, 0⟩ t (d, l)).1 =
-        (cstep cx p base uptr N cut fa ⟨0, 0, 0⟩ t (d, l')).1 ∧
-      (cstep cx p base uptr N cut fa ⟨0, 0, 0⟩ t (d, l)).2 =
-        setAt l t ((cstep cx p base uptr N cut fa ⟨0, 0, 0⟩ t (d, l')).2 t) := by
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (t : Nat) (d : DataMem) (l l' : MLoc) (h : l t = l' t) :
+    (cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l)).1 =
+        (cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l')).1 ∧
+      (cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l)).2 =
+        setLoc l t ((cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l')).2 t) := by
   unfold cstep
   simp only
   rw [← h]
@@ -180,17 +184,17 @@ theorem cstep_loc (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N 
   | none =>
     simp only
     split
-    · exact ⟨rfl, by show l = setAt l t (l' t); rw [← h, setAt_self]⟩
+    · exact ⟨rfl, by show l = setLoc l t (l' t); rw [← h, setLoc_self]⟩
     · simp
 
 /-- **The instance's claims' effect is its one-block claims' effects in turn.** -/
 theorem eff_blocks (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (first : Nat) (c : Claim) (d : DataMem) :
-    (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut fa) first c) (d, l0 c)).1 =
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (first : Nat) (c : Claim) (d : DataMem) :
+    (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena fa) first c) (d, l0 c)).1 =
       (claimTasks c).foldl (fun d i ↦
-        (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut fa) first ⟨i, i + 1, c.worker⟩)
+        (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena fa) first ⟨i, i + 1, c.worker⟩)
           (d, l0 ⟨i, i + 1, c.worker⟩)).1) d :=
-  mStepsL_eff_blocks (cstep_claim cx p base uptr N cut fa) (cstep_loc cx p base uptr N cut fa) first c d
+  mStepsL_eff_blocks (cstep_indep cx p base uptr N cut Arena fa) (cstep_loc cx p base uptr N cut Arena fa) first c d
 
 end MerkleInst
 

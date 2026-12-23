@@ -91,13 +91,17 @@ def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
         NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
         TreeK S σ0 σ T sc m0 msg g d ∧ X deferred deep σ lines d
 
+/-- `PC`'s codeword: the plan in one window, the tag (ghost 50), all rows in the buffer, the buffer. -/
+def XC (σ0 : RtState) (T : Nat) (m0 : MachineData) (msg : List K) (g : Nat → BitVec 64) (deferred : Bool)
+    (deep : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
+  (g 38).toNat = 0 ∧ g 50 = BitVec.ofNat 64 (if deferred = true then 1 else 0) ∧
+    RowsAt m0 msg (g 42) deferred deep d.dmem ∧ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
+    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64)
+
 /-- **After `finish`, the codeword keeping the buffer** (`cX`): `PX` with `PC`'s codeword. -/
 def PXC (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PX rt S σ0 T pool wp cell sc m0 msg (fun deferred deep σ lines d => (g 38).toNat = 0 ∧
-    g 50 = BitVec.ofNat 64 (if deferred = true then 1 else 0) ∧ RowsAt m0 msg (g 42) deferred deep d.dmem ∧
-    FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
-    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat)) g d
+  PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g d
 
 /-- **After `finish`, the plan keeping nothing** (`cX2`). -/
 def PX2 (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -319,7 +323,7 @@ theorem rtMem_not_poolReads (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
         · exact .inr h2
       exact (h.2.2.1.reads hq0).2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩), hl⟩
-    · exact cellsApart h.2.2.2.2.1.2.2.2 j hj i hi q hc hl
+    · exact cellsApart h.2.2.2.2.1.2.2.2.1 j hj i hi q hc hl
 
 /-- **`finish`'s call** from a cut whose regions are `rsL` to `B`, `Sf + 8 ≤ S` bytes of stack for it, after the
 windows: `J (2^b)` holds the builder at `1344`, copied to `480` (`CopyAt`). `finish` frees the builder's blocks;
@@ -431,12 +435,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         · exact not_poolReads_of h hS8 hrt1.2.2.2.1
             (.inr (.inr (slotW_frame (o := 240) (n := 40) (by decide) ht))) hq
         · exact rtMem_not_poolReads h hS8 hrt1 hq (rtmT q hr))
-      (fun i hi q hc hr => by
-        have htls := h.2.2.2.2.1.2.2.2.1 i hi
-        rcases rtmT q (notFreed q hr) with ho | hu | ⟨j, hj, hl⟩
-        · exact (htls.2.2.2 q hc).1 ho
-        · exact none_of_some hu (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc)
-        · exact cellsApart h.2.2.2.2.1.2.2.2.1 i hi j hj q hc hl)
+      (fun q hq hr => rtMem_not_poolReads h hS8 hrt1 (hq.imp_left .inl) (rtmT q (notFreed q hr)))
       (fun c hc _ hcf => by
         by_cases hc' : c ∈ σ'.live
         · exact hc'
@@ -525,7 +524,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       · exact absurd ho (live_not_own hla0 h0 hq)
       · exact (none_of_some hu (live_mapped hla0 h0 hq)).elim
       · exact ⟨j, hj, Classical.byContradiction fun hne =>
-          live_not_both hla0 h0 ((h.2.2.2.2.1.2.2.2 j hj).2.1 (line_pos hl)) hne hq hl⟩
+          live_not_both hla0 h0 ((h.2.2.2.2.1.2.2.2.1 j hj).2.1 (line_pos hl)) hne hq hl⟩
     · exact .inl h0
   have e5 : ∀ j o, (j = 57 ∧ o = 256) ∨ (j = 58 ∧ o = 264) →
       gC [] [] resX (A.envAt k g st.data) st2.data j = word st2.data.dmem (frameAt m0 (o - 8)) := by
@@ -569,7 +568,7 @@ theorem copyAt_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hc : CopyAt m0 d) : CopyAt m0 d' := fun i hi => by
   have k1 : ∀ o, o + 328 ≤ 2888 → LimApart o 328 lim = true →
       d'.get? (frameAt m0 o + BitVec.ofNat 64 i) = d.get? (frameAt m0 o + BitVec.ofNat 64 i) := fun o ho hl =>
-    hs _ fun hw => (lim_frame h h0 ho hl hw).2 (inRange_add _ hi (by decide))
+    hs _ fun hw => (lim_frame h h0 ho hl hw).2 (inRange_add _ hi)
   rw [k1 480 (by decide) h1, k1 1344 (by decide) h2]
   exact hc i hi
 
@@ -588,12 +587,11 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (PXC rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, h38, h50, hrows, hfb, hlb,
-    hcopy⟩ := hA.p
+    hal, hcopy⟩ := hA.p
   obtain ⟨rdi, rsi, rsp, -, -, -⟩ := wC_regs
   obtain ⟨⟨hok, hwr, hcov⟩, -⟩ := wC_ok
   have hrs : cC.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 := Fragment.region0 hA hrs st.data
-  have hn8 : 8 * winWords m0 0 ≤ 2 ^ 64 := by have := hfb.2.2.2.1; rw [h38] at this; unfold NoWrap at this; omega
   have hpos8 : 0 < 8 * winWords m0 (g 38).toNat :=
     Nat.mul_pos (by decide) (Nat.mul_pos (Nat.two_pow_pos _) (by have := (plan_vals h).2.2.2.1; omega))
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wC ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -608,12 +606,12 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
   obtain ⟨hfb2, hbuf⟩ := hbb hpos8 hfb1
-  unfold PXC PX
+  unfold PXC PX XC
   rw [look 38 (by decide) (by decide), look 42 (by decide) (by decide), look 43 (by decide) (by decide),
     look 50 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, h38, h50, hrows.keep hn8 fun p hp => ?_, hfb2, hlb⟩
+    hD, hnl2, hT, h38, h50, hrows.keep fun p hp => ?_, hfb2, hlb, hal⟩
   · unfold PlanG
     rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
       look 55 (by decide) (by decide), look 56 (by decide) (by decide)]

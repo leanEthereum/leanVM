@@ -85,7 +85,7 @@ def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧
+      ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
       ResultAt (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
 
@@ -152,7 +152,8 @@ def NewB (σ0 σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m0 : M
   (RtMem σ0 T lines m0.dmem a ∧ ¬ InRegions os a) ∨ ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ∉ os ∧ InRange c.1 c.2 a
 
 /-- **What the sink's calls change** of the memory at `transform`'s call: the builder's slot, the runtime's
-memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', and the window's buffer.
+memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', the window's buffer, and
+the workers' scratch cells (the claims' `Free`: the pool's trampoline borrows them around each claim).
 The sink's `Same` renames the blocks its calls allocate: `sinkRun`'s model places them where it likes, and the
 fragment's model places them in the window's buffer, which `transform` writes anyway; the real blocks stay
 inside a block the job allocates and keeps live (in its heap `H`, `TransformPost`). -/
@@ -166,12 +167,15 @@ def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg 
       ((keepArgs m0 msg b w buf).blockLog T) (keepArgs m0 msg b w buf).lane bs d.dmem) →
     SameOutside d.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d.dmem.get? p).isNone ∨
       NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
-      InRange buf (8 * winWords m0 b) p)
+      InRange buf (8 * winWords m0 b) p ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
 
 /-- **`J` one window on**: after `transform`'s call on the window `w`, its blocks `bs` handed to the sink and
-the dispatch's return. -/
+the dispatch's return, the job's heap `H` in place there (`JobHeap` at the workers' new lines, `TransformPost`:
+the blocks the sink's calls allocated and keep are live and no scratch line). The Merkle builder's flags' block,
+one of `H`'s, is apart from the window's buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`),
+so distinct entries of `σ'.live`, which `LiveDisjoint` keeps apart. -/
 def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (j : SinkJob) (J : JRel) : Prop :=
+    (msg : List K) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ b w buf ev tb σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     Blocks (keepArgs m0 msg b w buf).firstRow (keepArgs m0 msg b w buf).windowRows
@@ -182,6 +186,7 @@ def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc 
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
       InRange buf (8 * winWords m0 b) p) →
+    JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
 end
@@ -306,17 +311,17 @@ theorem prot_frame (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
 theorem prot_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {r : BitVec 64 × Nat}
     (hr : r ∈ rsK m0 msg) (hmap : Mapped m0.dmem r.1 r.2) {p : BitVec 64} (hp : InRange r.1 r.2 p) :
     Prot σ0 T sc m0 p := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := h
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hreg r hr).1.1 hp
   exact ⟨(hreg r hr).2.1 i hi, hmap i hi, fun hs => hsp _ hs ⟨r, List.mem_append_left _ hr, hp⟩⟩
 
 /-- `GLOBAL_PANIC_COUNT`'s bytes are protected. -/
 theorem prot_panic (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {p : BitVec 64}
     (hp : InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p) : Prot σ0 T sc m0 p := by
-  obtain ⟨-, -, -, -, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
+  obtain ⟨-, -, -, -, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hPF.1.1 hp
   exact ⟨((hRO _ (List.mem_append_right _ List.mem_cons_self)).2 i hi).1,
-    (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.2.1).1 i hi,
+    (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.2.1.pool).1 i hi,
     fun ⟨r, hr, hin⟩ => hPF.2 _ ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, List.mem_append_right _ hr, hin⟩⟩
 
 /-- A byte of a callee's stack (entered at the frame's base with `Sr + 8 ≤ S` bytes) is none of the runtime's at the
@@ -449,7 +454,7 @@ theorem regP_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     exact ⟨prot_frame h (by omega) (hF.inFrag_slot hon hp), ⟨q, List.mem_append_right _ hq, hq'⟩⟩
   have hnw := hoff.1
   unfold NoWrap at hnw
-  exact ⟨⟨hoff, fun i hi => (hP _ (inRange_add _ hi (by omega))).1.not_own hrt,
+  exact ⟨⟨hoff, fun i hi => (hP _ (inRange_add _ hi)).1.not_own hrt,
     GotApart.sub hF.gotApart fun x hx => hF.inFrag_slot hon hx⟩, hn, hP⟩
 
 /-- **One of the start's regions at the call**, mapped at the start. -/
@@ -458,12 +463,12 @@ theorem regP_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hd : rspOf d = Fragment.fragBase m0)
     {r : BitVec 64 × Nat} (hr : r ∈ rsK m0 msg) (hmap : Mapped m0.dmem r.1 r.2) (hn : 0 < r.2) :
     RegP σ0 σ T sc m0 msg Sr d r := by
-  obtain ⟨hos, -, hgot⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr
+  obtain ⟨hos, -, hgot⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr
   have hP : ∀ p, InRange r.1 r.2 p → Prot σ0 T sc m0 p ∧ InRegions (rsK m0 msg ++ proveCommitLoc.frame m0) p :=
     fun p hp => ⟨prot_rs h hr hmap hp, ⟨r, List.mem_append_left _ hr, hp⟩⟩
   have hnw := hos.1
   unfold NoWrap at hnw
-  exact ⟨⟨hos.callee h.2.2.2.1.1 hSr hd, fun i hi => (hP _ (inRange_add _ hi (by omega))).1.not_own hrt, hgot⟩,
+  exact ⟨⟨hos.callee h.2.2.2.1.1 hSr hd, fun i hi => (hP _ (inRange_add _ hi)).1.not_own hrt, hgot⟩,
     hn, hP⟩
 
 /-- **A block handed out along the fragment at the call**, off the scratches' lines. -/
@@ -479,7 +484,7 @@ theorem apart_slot_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     (hm : (o', n') ∈ frameOffs) (h1 : o' ≤ o) (h2 : o + n ≤ o' + n') (h3 : o' + n' ≤ 2888) (hn : 0 < n)
     {r : BitVec 64 × Nat} (hr : r ∈ rsK m0 msg) (hrn : 0 < r.2) :
     Apart (frameAt m0 o, n).1 (frameAt m0 o, n).2 r.1 r.2 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
   exact Fragment.apart_of_disjoint hn hrn (noWrap_slot h hn (by omega)) (hreg r hr).1.1 fun p h1' h2' =>
     hap p (slot_loc h hm h1 h2 h3 hn h1') ⟨r, hr, h2'⟩
 
@@ -497,7 +502,7 @@ theorem start_sub (m0 : MachineData) (msg : List K) [Kraken.Labels] :
 theorem start_pairwise (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     ((proveCommitLoc.msg m0, 8 * msg.length) :: ProverAsm.Statement.tableRegions transformTables).Pairwise
       fun r r' => Apart r.1 r.2 r'.1 r'.2 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.sublist (start_sub m0 msg)
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.sublist (start_sub m0 msg)
 
 /-- `transform`'s tables each have some bytes. -/
 theorem transformTables_pos : ∀ r ∈ ProverAsm.Statement.tableRegions transformTables, 0 < r.2 := by
@@ -514,15 +519,15 @@ theorem regP_table (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     RegP σ0 σ T sc m0 msg Sr d r := by
   refine regP_rs h hSr hrt hd ((start_sub m0 msg).subset (List.mem_cons_of_mem _ hr)) ?_ (transformTables_pos r hr)
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact mapped_of_bytes (h.2.2.2.2.2.2.1 t (List.mem_append_right _ ht)).1
+  exact mapped_of_bytes (h.2.2.2.2.2.2.1 t (List.mem_append_right _ ht)).1.1
 
 /-- The message at the call. -/
 theorem regP_msg (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hd : rspOf d = Fragment.fragBase m0) :
     RegP σ0 σ T sc m0 msg Sr d (proveCommitLoc.msg m0, 8 * msg.length) := by
-  obtain ⟨nl, hmsg, h1, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hks := h.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨nl, hmsg, h1, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hks := h.2.2.2.2.2.2.2.2.2.2.1
   refine regP_rs h hSr hrt hd ((start_sub m0 msg).subset List.mem_cons_self) ?_ ?_
   · have := mapped_of_bytes hks.2
     rwa [ProverAsm.Contract.Commit.length_flatMap_toBytes] at this
@@ -560,9 +565,9 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       ProverAsm.Statement.RodataSafe σ pool wp T d.dmem (ProverAsm.Statement.tableRegions transformTables ++
         [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)]) ∧
       SharedApart σ Sr pool wp T cell { sc with lines := lines } (callRegions m0 msg buf n ev tb) d := by
-  have h57 : codeLogOf m0 ≤ 57 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hρ1 : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := id h
+  have h57 : codeLogOf m0 ≤ 57 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hρ1 : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := id h
   have hN : 0 < codeLogOf m0 := by unfold codeLogOf; omega
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hevp : 0 < 8 * (nttEvals (codeLogOf m0)).length := Nat.mul_pos (by decide) (evals_pos hN)
@@ -665,7 +670,7 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     · obtain ⟨q, hq, hq'⟩ := hs
       obtain ⟨i, hi, hq⟩ := List.mem_flatMap.mp hq
       rcases List.mem_cons.mp hq with rfl | hq
-      · have htls := h.2.2.2.2.1.2.2.2 i (List.mem_range.mp hi)
+      · have htls := h.2.2.2.2.1.2.2.2.1 i (List.mem_range.mp hi)
         exact not_new_of (htls.2.2.2 p hq').1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq') (hF.2.2.1.byte hin)
       · rw [List.mem_singleton.mp hq] at hq'
         exact hF.2.2.2 i (List.mem_range.mp hi) p hq' hin
@@ -690,12 +695,12 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
         exact List.mem_append_right _ hr
       have hro := hRO r (List.mem_append_left _ (List.mem_append_left _ hc))
       refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
-      have hp := ((rTab r hr).2.2 _ (inRange_add _ hi (by have := (rTab r hr).1.1.1; unfold NoWrap at this; omega))).1
+      have hp := ((rTab r hr).2.2 _ (inRange_add _ hi)).1
       exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
     · obtain rfl := List.mem_singleton.mp hr
       have hro := hRO _ (List.mem_append_right _ List.mem_cons_self)
       refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
-      have hp := prot_panic (msg := msg) h (inRange_add _ hi (by have := hPF.1.1; unfold NoWrap at this; omega))
+      have hp := prot_panic (msg := msg) h (inRange_add _ hi)
       exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
   · -- the bytes a dispatch reads: the start's, protected, so apart from the regions and the new lines
     have hFF := h.2.2.1
@@ -751,7 +756,7 @@ theorem vtablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
 /-- **The message keeps its words** along the fragment. -/
 theorem msg_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) : KsAt d.dmem (proveCommitLoc.msg m0) msg := by
-  have hks := h.2.2.2.2.2.2.2.2.2.1
+  have hks := h.2.2.2.2.2.2.2.2.2.2.1
   have hmap := mapped_of_bytes hks.2
   rw [ProverAsm.Contract.Commit.length_flatMap_toBytes] at hmap
   refine ksAt_agree hks fun x hx => ?_
@@ -784,7 +789,7 @@ theorem msg_ghost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
 theorem len_ghost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     (startG m0 24).toNat = msg.length := by
   have hmap : Mapped m0.dmem (rspOf m0) 2888 := h.2.2.1.2.2.1
-  exact (word_frameAt hmap (o := 1840) (by omega)).trans h.2.2.2.2.2.2.2.2.2.2.1
+  exact (word_frameAt hmap (o := 1840) (by omega)).trans h.2.2.2.2.2.2.2.2.2.2.2.1
 
 end
 
@@ -908,7 +913,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c10 => exact hN1
   case c11 => exact hrdx
   case w6 => exact hfb.2.2.2.1
-  case w7 => exact hal
+  case w7 => exact hal.1
   case w8 => exact hfb1.2.2.1
   case c13 => exact hrcx
   case c14 => exact hρ1
@@ -931,10 +936,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c34 => exact hframe (by decide)
   case c35 => exact hR
   case c36 => exact hSP
-  case c37 => exact ⟨hPF.1, fun p hp ⟨r, hr, hin⟩ => hPF.2 p hp ⟨r, by
-      rcases List.mem_append.mp hr with hr | hr
-      · exact List.mem_append_left _ (List.mem_append_left _ hr)
-      · exact List.mem_append_right _ hr, hin⟩⟩
+  case c37 => exact hPF
   case c38 => exact hRS
   case c39 => exact hSA
   case c40 => exact sShared
