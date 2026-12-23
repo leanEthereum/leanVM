@@ -418,6 +418,73 @@ theorem turn_leaf (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S
     rw [h36 h]
     exact ev_substLeft hkB hcnt (by omega)
 
+
+open Classical in
+/-- **A turn to the next**, `κ ≤ 2` (on an element), into the turn's cut `κ'`: the gap one on, the count by `x`'s bit,
+the count at the gap when `same'`; the next turn's ghosts as `TurnSt` needs. -/
+theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S) {eq : Bool} {κ : Nat}
+    {same : Bool} (hκ : κ ≤ 2) (hA : AtK s k S σ xs m0 (turnCut s eq κ same) P g st) {σc : RtState} {pre : List T}
+    {p : T} {ys M : List T} {gi kk : Nat} (hT : TurnSt C rt S L σ xs m0 eq κ g st.data σc pre p ys M gi kk)
+    (hsame : same = true ↔ kk = gi) {lf : Leaf}
+    (hm : Match ((turnCut s eq κ same).envAt k g st.data) lf.S st'.data) {κ' : Nat} {same' : Bool} (hκ' : κ' ≤ 3)
+    (hpc : st'.pc = Host.addrOf (k + (turnCut s eq κ' same').i))
+    (he : tEdge C.cntOk (turnCut s eq κ same) (turnCut s eq κ' same') eq same (decide (κ = 3)) (kOf s eq κ)
+      (kOf s eq κ') lf = true)
+    (hsame' : same' = true ↔ kk + (if Qf C.Le eq p (M.getD (gi + 1) default) then 1 else 0) = gi + 1)
+    (h31 : gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 31 =
+      g 20 + BitVec.ofNat 64 (16 * (gi + 2)))
+    (h44 : gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 44 =
+      gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 31 +
+        BitVec.ofInt 64 (if κ' = 1 then 0 else 16))
+    (hends : κ' ≤ 1 → gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 32 =
+        g 20 + BitVec.ofNat 64 (16 * ys.length) ∧
+      gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 38 =
+        BitVec.ofNat 64 (16 * (ys.length + 1)))
+    (h39 : 2 ≤ κ' → gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 39 =
+      g 20 + BitVec.ofNat 64 (16 * (ys.length + 1)))
+    (h37 : κ' = 2 → gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 37 =
+      gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 31 + BitVec.ofInt 64 16)
+    (h37c : κ' = 3 → gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 37 =
+      g 17 + BitVec.ofInt 64 s.copyO)
+    (hr0 : κ' = 0 → gi + 3 < ys.length) (hr1 : κ' = 1 ∨ κ' = 2 → gi + 2 < ys.length)
+    (hr3 : κ' = 3 → gi + 2 = ys.length) :
+    AtK s k S σ xs m0 (turnCut s eq κ' same') (PT C rt S L σ xs m0 eq κ' same')
+      (gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data)) st' := by
+  set B := turnCut s eq κ' same' with hB
+  set g' := gOf (σOf B lf.S) ((turnCut s eq κ same).envAt k g st.data) with hg'
+  have hκ3 : κ ≠ 3 := by omega
+  have hgsB : gs (kOf s eq κ') = true := by unfold kOf; split; exacts [C.hk2 eq, rfl]
+  obtain ⟨hpart, hpiv, hcopy, hcnt, hkeep, h36⟩ := turn_leaf C hpre hS (by omega) hA hT hsame hm hgsB he
+  simp only [hκ3, ↓reduceIte] at hpart hcnt h36
+  have hg1 : gi + 1 < ys.length := by
+    rcases Nat.lt_or_ge (gi + 1) ys.length with h | h
+    · exact h
+    · exfalso
+      obtain rfl | rfl | rfl : κ = 0 ∨ κ = 1 ∨ κ = 2 := by omega
+      · have := hT.room0 rfl; omega
+      · have := hT.room1 (.inl rfl); omega
+      · have := hT.room1 (.inr rfl); omega
+  have hcy := cyc_step hT.cyc hg1
+  rw [← hT.cyc.len] at hg1
+  have hok := (tEdge_parts he).1
+  have g20 : g' 20 = g 20 := hkeep 20 (by simp)
+  refine to_turn C hs hpre hS hA (turnCut_rs0 s eq κ same (by omega)) (turnCut_dirty s eq κ same (by omega)) hm hκ'
+    hpc hok (turn_lim C hpre (by omega) hA hT) (σc := σc) (pre := pre) (p := p) (ys := ys)
+    (M := cyc M kk gi (M.getD (gi + 1) default)) (gi := gi + 1) ?_ hsame' (fun _ => h44) (fun h2 => ?_) h37 h37c
+  · refine ⟨hpart, hcy, hpiv, hcopy, ?_, hcnt, fun h => ?_, fun h => ⟨?_, ?_⟩, hr0, hr1, hr3⟩
+    · show g' 31 = g' 20 + _
+      rw [h31, g20]
+    · show g' 32 = g' 20 + _ ∧ g' 38 = _
+      rw [g20]; exact hends h
+    · show g' 39 = g' 20 + _
+      rw [g20]; exact h39 h
+    · show g' 44 = g' 31 + 16
+      rw [h44, ite_eq_right (by omega)]
+      rfl
+  · have hb : (B.rs.any (·.1 == 36)) = true := by
+      rw [hB, turnCut_rs s eq κ' same' hκ', h2]; simp
+    exact h36 hb
+
 end
 
 end
