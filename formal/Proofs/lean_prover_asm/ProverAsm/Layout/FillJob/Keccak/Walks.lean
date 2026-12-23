@@ -55,17 +55,26 @@ theorem chk_head : writesWithin wHead.S0 limR = true ∧ wHead.S0.reg .rsp = som
     callOk2 σ78 [] [] head c78 7 wHead.S0 limR [(4, 0, 8), (4, 16400, 51472)] [] = true := by
   decide +kernel
 
-theorem chk_78 : writesWithin w78.S0 limF = true ∧ edgeOk2 σ82 c78 c82 7 w78.S0 limF = true := by
+/-- The frame word `32 t` (code offset `664`). -/
+def lim672 : List (Nat × Nat × Nat) := [(4, 672, 680)]
+
+theorem chk_78 : writesWithin w78.S0 lim672 = true ∧ edgeOk2 σ82 c78 c82 7 w78.S0 lim672 = true := by
   decide +kernel
 
-theorem chk_2481 : writesWithin w2481.S0 limF = true ∧ edgeOk2 σC0 c2481 c2514 7 w2481.S0 limF = true := by
+/-- The column loop's frame words: the block's bytes twice, `t + 1` (code offsets `56`, `344`, `320`). -/
+def limC : List (Nat × Nat × Nat) := [(4, 64, 72), (4, 328, 336), (4, 352, 360)]
+
+theorem chk_2481 : writesWithin w2481.S0 limC = true ∧ edgeOk2 σC0 c2481 c2514 7 w2481.S0 limC = true := by
   decide +kernel
+
+/-- The head's copy's frame words and the return address. -/
+def limH : List (Nat × Nat × Nat) := [(4, 0, 8), (4, 72, 80), (4, 360, 368)]
 
 theorem chk_2514 : writesWithin w2514.S0 [] = true ∧ edgeOk2 [] c2514 c52 7 w2514.S0 [] = true ∧
-    edgeOk2 σCn c2514 c2514 7 w2514.S0 [] = true ∧ writesWithin w2514.S1 limF = true ∧
+    edgeOk2 σCn c2514 c2514 7 w2514.S0 [] = true ∧ writesWithin w2514.S1 limH = true ∧
     w2514.S1.reg .rsp = some (.ptr 4 0) ∧ w2514.S1.reg .rdi = some dstE ∧ w2514.S1.reg .rsi = some srcE ∧
     w2514.S1.reg .rdx = some headE ∧
-    callOk2 σ2539 [] [] c2514 c2539 8 w2514.S1 limF limR [] = true := by decide +kernel
+    callOk2 σ2539 [] [] c2514 c2539 8 w2514.S1 limH limR [] = true := by decide +kernel
 
 theorem chk_2539 : writesWithin w2539.S0 [] = true ∧ edgeOk2 σ2497a c2539 c2497 8 w2539.S0 [] = true ∧
     writesWithin w2539.S1 [] = true ∧ edgeOk2 σ2555 c2539 c2555 8 w2539.S1 [] = true := by decide +kernel
