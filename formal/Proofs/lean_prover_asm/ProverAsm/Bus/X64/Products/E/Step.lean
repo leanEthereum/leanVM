@@ -264,6 +264,46 @@ theorem rsp_call {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineDa
   rw [hAs.base (by omega), show BitVec.ofInt 64 (-8) = -8#64 by decide, ← BitVec.sub_eq_add_neg]
   rfl
 
+/-- **A callee's stack apart from the cut's regions**, the callee entered by a call from the local
+area's base: the local area and its return slot above it, a region not born outside the outer
+memory, a born one off the stack (`hborn`). -/
+theorem callee_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st) {d1 : MachineData}
+    (hr : rspOf d1 = g 24 - 8#64)
+    (hborn : ∀ r ∈ A.born, r ≠ 8 → r ≠ 9 → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    {r : Nat} {b : BitVec 64} {n : Nat} (hbr : (A.envAt k g st.data).regions[r]? = some (b, n))
+    {i : Nat} (hi : i < n) : ¬scratch d1 Sr (b + BitVec.ofNat 64 i) := by
+  intro hx
+  have hb := hA.p.1
+  have hs := pre_stack hpre
+  have hS0 := hs.1
+  have hS1 := hs.2.1
+  obtain ⟨hl64, hl1, hl2⟩ := hb.loc
+  have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
+  by_cases hrb : r ∈ A.born
+  · by_cases hr89 : r = 8 ∨ r = 9
+    · have hnw := hA.wf.noWrap r b n hbr
+      have hbn : (b, n) = (g 24, 3072) ∨ (b, n) = (g 24 - 8#64, 8) := by
+        rcases hr89 with rfl | rfl
+        · exact .inl (Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm
+        · refine .inr ((Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm.trans ?_)
+          show (g 25, 8) = _
+          rw [hb.ret]
+      have hlo : (g 24).toNat - 8 ≤ (b + BitVec.ofNat 64 i).toNat := by
+        replace hnw : b.toNat + n ≤ 2 ^ 64 := hnw
+        rw [toNat_add_ofNat _ _ (by omega)]
+        rcases hbn with e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e <;> (try rw [h8]) <;> omega
+      unfold scratch at hx
+      rw [hr, inRange_iff (by rw [toNat_sub_ofNat (by rw [h8]; omega)]; omega),
+        toNat_sub_ofNat (by rw [h8]; omega), h8] at hx
+      omega
+    · exact hborn r hrb (fun h => hr89 (.inl h)) (fun h => hr89 (.inr h)) b n hbr i hi
+        (callee_stack hpre hSr hb.loc hr (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))).1
+  · exact hA.outer r b n hbr hrb i hi (callee_out hpre hSr hb.loc hr hx)
+
 /-- **`malloc(16 n)` for tree `t`'s clone**, `n` its `ones`' length, nonempty, from a cut with base
 regions only: its block (ghost `blkG t`, RAX) null, or a live block the runtime handed out during the
 call, at `B` (the clone's `pmC`); `PE` at the leaf with `t` clones done. -/
@@ -308,28 +348,17 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
       · unfold Unm at h
         rw [Option.isNone_iff_eq_none.mp h] at hmap
         cases hmap
-    rotate_left
+    · exact callee_apart hpre hSr hAs hA hr (fun r hrb h8 h9 => by
+        rcases hAborn r hrb with h | h | h
+        · exact absurd h h8
+        · exact absurd h h9
+        · intro b n hbr
+          have := (List.getElem?_eq_some_iff.mp hbr).1
+          simp only [Cut.envAt, Cut.env, Env.ofMachine, Cut.regions, List.length_map] at this
+          omega) hbr hi hx
     · have := hk0 _ hmap
       rw [Option.isNone_iff_eq_none.mp hx] at this
       cases this
-    by_cases hrb : r ∈ A.born
-    · have hr89 : r = 8 ∨ r = 9 := by rcases hAborn r hrb with h | h | h <;> omega
-      have hnw := hA.wf.noWrap r b n hbr
-      have hbn : (b, n) = (g 24, 3072) ∨ (b, n) = (g 24 - 8#64, 8) := by
-        rcases hr89 with rfl | rfl
-        · exact .inl (Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm
-        · refine .inr ((Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm.trans ?_)
-          show (g 25, 8) = _
-          rw [hb.ret]
-      have hlo : (g 24).toNat - 8 ≤ (b + BitVec.ofNat 64 i).toNat := by
-        replace hnw : b.toNat + n ≤ 2 ^ 64 := hnw
-        rw [toNat_add_ofNat _ _ (by omega)]
-        rcases hbn with e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e <;> (try rw [h8]) <;> omega
-      unfold scratch at hx
-      rw [hr, inRange_iff (by rw [toNat_sub_ofNat (by rw [h8]; omega)]; omega),
-        toNat_sub_ofNat (by rw [h8]; omega), h8] at hx
-      omega
-    · exact hA.outer r b n hbr hrb i hi (callee_out hpre hSr hb.loc hr hx)
   refine Eventually.mono (pcall hpre hS hAs hBs hA hm hpc (hmal σ')
     ⟨callee_rtPre hpre hSr hb.loc hr hk0 hrt1, hm.df.trans hb.df⟩
     (σ := σ) (res := [(.rax, blkG t)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
