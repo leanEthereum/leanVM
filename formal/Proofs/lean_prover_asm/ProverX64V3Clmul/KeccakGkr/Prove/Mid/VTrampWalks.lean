@@ -33,6 +33,7 @@ sym_walk w60 := run code (jumpTable code) cuts c60.i c60.S
 sym_walk w76 := run code (jumpTable code) cuts c76.i c76.S
 sym_walk w82 := run code (jumpTable code) cuts c82.i c82.S
 sym_walk w125 := run code (jumpTable code) cuts c125.i c125.S
+sym_walk w143 := run code (jumpTable code) cuts c143.i c143.S
 
 @[expose] public section
 
@@ -50,7 +51,8 @@ theorem ok_wE : edgeOkF 18 [] entry c12 10 wE.S0 limF = true ∧
 
 theorem ok_w12 : callOk2 [] [(.rax, 26)] [] c12 c14 10 w12.S0 [(0, 0, 8)] [] [] = true ∧
     (c12.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [(.rax, 26)] []) c12 c14) = true ∧
-    w12.S0.reg .rdi = some (.label tlsLabel) ∧ w12.S0.reg .rsp = some (.ptr 0 0) := by
+    w12.S0.reg .rdi = some (.label tlsLabel) ∧ w12.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin w12.S0 [(0, 0, 8)] = true := by
   heavy_decide
 
 theorem ok_w14_clear : edgeOkF 18 σClear c14 c60 10 w14.S2 limFS = true ∧
@@ -67,6 +69,9 @@ theorem ok_w60_end : edgeOkF 18 [] c60 c125 10 w60.S0 limFS = true ∧
 
 theorem ok_w60_inner : edgeOkF 18 σInner c60 c76 10 w60.S1 limFS = true ∧
     (c60.dirty ++ limFS).all (covered σInner [] c60 c76) = true := by heavy_decide
+
+theorem ok_w76_143 : edgeOkF 18 [] c76 c143 10 w76.S1 limFS = true ∧
+    (c76.dirty ++ limFS).all (covered [] [] c76 c143) = true := by heavy_decide
 
 theorem ok_w76 : edgeOkF 18 σElem c76 c82 10 w76.S2 limFS = true ∧
     (c76.dirty ++ limFS).all (covered σElem [] c76 c82) = true := by heavy_decide

@@ -124,6 +124,7 @@ def loopAl : List (Sym × Nat × Int) := [(cellA, 8, 0), (slotA, 9, 0)]
 /-- **After `__tls_get_addr`** (directive `14`): RAX the module's block (ghost `26`). -/
 def c14 : Cut2 where
   i := 14
+  ret := 149
   rs := rs10
   regs := preRegs ++ [(.rax, .var 26)]
   words := chainWords
@@ -168,8 +169,9 @@ def stepRegs : List (Reg64 × Sym) :=
   loopRegs ++ [(.rdi, .var 43), (.r9, .var 44), (.r15, .var 45), (.r12, .var 46), (.r13, .var 30),
     (.rsi, .var 31), (.rbp, .ptr 7 0)]
 
-/-- **A step's start** (`.LBB270_8`): R14 the next task. -/
-def c76 : Cut2 := { c60 with i := 76, regs := stepRegs }
+/-- **A step's start** (`.LBB270_8`): R14 the next task. Its walk calls `panic_bounds_check` for
+`eq`'s bound, back at `139`. -/
+def c76 : Cut2 := { c60 with i := 76, ret := 139, regs := stepRegs }
 
 /-- `eq[s]`'s and `sums[s]`'s addresses. -/
 def eqA : Sym := .bin .add .W64 (.var 30) (.var 45)
@@ -195,8 +197,18 @@ def c125 : Cut2 where
   dirty := [(0, 0, 80), (9, 0, 56)]
   ro := ro9
 
+/-- **`sums`' bound's panic** (directive `143`, its `callq`). -/
+def c143 : Cut2 where
+  i := 143
+  ret := 144
+  rs := rs10
+  regs := [(.rsp, .ptr 0 8)]
+  words := []
+  dirty := [(0, 0, 80), (9, 0, 56)]
+  ro := ro9
+
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [12, 14, 60, 76, 82, 125]
+def cuts : List Nat := [12, 14, 60, 76, 82, 125, 143]
 
 /-! ## A step's product, as the walk from `c82` leaves it -/
 
