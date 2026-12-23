@@ -87,13 +87,6 @@ theorem placedG_id {i : ℕ} (hi : i < guestTraced.length) :
 theorem guest_placed {i : ℕ} (hi : i < guestTraced.length) : W0.PlacedAs (guestTraced.getD i default) (placedG i) :=
   ⟨List.mem_of_getElem? (guestPlaced_get hi), placedG_id hi⟩
 
-theorem loc_of_cellP {locs : VMap Loc} {v : V} {n : ℕ} (h : Complete.cellP locs v = some n) :
-    locs[v]? = some (.cell n) := by
-  unfold Complete.cellP at h
-  split at h
-  · next m hm => cases h; exact hm
-  · cases h
-
 set_option maxRecDepth 100000 in
 /-- **The frame sizes** are the completeness instance's. -/
 theorem guest_frames : guestPlaced.map (·.fn.frameSize) =
@@ -129,8 +122,8 @@ theorem guest_placedOk {i : ℕ} (hi : i < guestTraced.length) :
     rw [List.getD_eq_getElem _ _ hi, List.getElem?_eq_getElem hi]
   exact .of_head (headsAll_get guest_heads i _ _ hget (guestPlaced_get hi))
     (PlacedSound.of_soundFn hsound (GuestPlaced.guest_placed.shared.shared hs))
-    (fun k hk => loc_of_cellP (S.params k hk))
-    fun vs hvs k hk => loc_of_cellP (S.rets vs hvs k hk)
+    (fun k hk => CheckC.cellP_loc (S.params k hk))
+    fun vs hvs k hk => CheckC.cellP_loc (S.rets vs hvs k hk)
 
 /-- **The guest's placed functions are the guest compiled to the statement's bytecode.** -/
 theorem guest_compiles : GuestCompiles guestPlaced slotsG where

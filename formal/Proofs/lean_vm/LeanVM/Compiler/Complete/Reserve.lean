@@ -33,16 +33,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 /-! ## Words and cells -/
 
-theorem ofK_gpow_ne (n : ℕ) : ofK (g ^ n) ≠ 0 := fun h ↦
-  pow_ne_zero n g_ne_zero (ofK_injective (h.trans (map_zero (algebraMap K E)).symm))
-
 /-- A cell of the reference memory holding a power of `g` is in the memory. -/
 theorem lt_of_refMem {κ : ℕ} {img : MemoryImage κ} {c n : ℕ}
     (h : LeanVM.Prover.Exec.refMem img c = ofK (g ^ n)) : c < 2 ^ κ := by
   unfold LeanVM.Prover.Exec.refMem at h
   split_ifs at h with hc
   · exact hc
-  · exact absurd h.symm (ofK_gpow_ne n)
+  · exact absurd h.symm (Prover.Exec.ofK_gpow_ne n)
 
 /-- **An allocation at the bump pointer `n`** whose base cell holds `g^n`, ending within the
 memory. -/

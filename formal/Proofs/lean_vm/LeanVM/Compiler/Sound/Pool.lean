@@ -81,9 +81,7 @@ theorem word_low (a : ℕ) : Core.word a 0 0 = ofK (K.ofBits a) := by
 theorem ofBits_one : ofK (K.ofBits 1) = 1 := by rw [← word_low, word_one]
 
 theorem gpowBits_ok {e : ℕ} (he : e < 1048576) : K.ofBits (gpowBits e) = addressOfIndex e := by
-  rw [gpowBits_eq, ofBits_toNat, gpowK_eq (lt_trans he (by decide))]
-
-theorem ofK_one : ofK (1 : K) = 1 := map_one (algebraMap K E)
+  rw [gpowBits_eq, K.ofBits_toNat, gpowK_eq (lt_trans he (by decide))]
 
 theorem ofK_gpow_zero : ofK (addressOfIndex 0) = 1 := by rw [addressOfIndex, pow_zero, ofK_one]
 

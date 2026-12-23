@@ -133,15 +133,11 @@ theorem isInK_of_mul_ofK {x : E} {y : K} (h : IsInK (x * ofK y)) (hy : y ≠ 0) 
   refine (isInK_iff _).mpr ⟨z * y⁻¹, mul_right_cancel₀ hy' ?_⟩
   rw [hz, ← ofK_mul, mul_assoc, inv_mul_cancel₀ hy, mul_one]
 
-theorem addressOfIndex_ne_zero (e : ℕ) : addressOfIndex e ≠ 0 := by
-  rw [addressOfIndex]
-  exact pow_ne_zero _ (by decide)
-
 /-- A load through `x · g^e` at `off` is a load through `x` at `e + off`. -/
 theorem load_shift {x : E} {e off : ℕ} {rd : Reader} {d : E}
     (h : LoadHolds rd (x * ofK (addressOfIndex e)) off d) :
     IsInK x ∧ rd (x.limb 0 * addressOfIndex (e + off)) = some d := by
-  have hx := isInK_of_mul_ofK h.1 (addressOfIndex_ne_zero e)
+  have hx := isInK_of_mul_ofK h.1 (gpow_ne_zero e)
   refine ⟨hx, ?_⟩
   have := h.2
   rw [limb_mul_ofK hx, mul_assoc, addressOfIndex, addressOfIndex, ← pow_add] at this

@@ -316,7 +316,7 @@ theorem storeArgs_spec {st0 st4 : MSt} {nfp : Cell} {args : List Cell}
     (h : storeArgs st0 nfp args = some st4) :
     (∀ x, st4.has x = st0.has x) ∧ st4.res = st0.res ∧ st4.cur = st0.cur ∧
       ∀ i < args.length, st4.hasH nfp (2 + i) = true := by
-  obtain ⟨-, rfl⟩ := has_need h
+  obtain ⟨-, rfl⟩ := need_some h
   clear h
   refine ⟨fun x => by unfold MSt.has; rw [MSt.foldAddH_S], ?_, ?_, fun i hi => ?_⟩
   · generalize List.range args.length = l

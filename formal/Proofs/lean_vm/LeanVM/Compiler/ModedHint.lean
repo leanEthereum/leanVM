@@ -106,9 +106,6 @@ theorem slotOf_cell {cx : MCx} {p : V} {off : ℕ} {ptr : Cell} (h : cellIs cx.l
   · next n hn => rw [hn]; cases this; rfl
   · cases this
 
-theorem has_need {b : Bool} {st st' : MSt} (h : need b st = some st') : b = true ∧ st' = st :=
-  need_some h
-
 set_option linter.unusedSimpArgs false in
 /-- **After a core hint fires**, placed as its core hint, every value it names held in a cell has
 that cell written. -/

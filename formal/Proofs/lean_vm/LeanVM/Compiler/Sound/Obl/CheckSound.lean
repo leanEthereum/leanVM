@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Compiler.Sound.Obl.Check
+public import LeanVM.Compiler.Sound.Pool
 public import LeanVM.Compiler.Sound.Spec
 public import LeanVM.Core.Lemmas
 public import LeanVM.Core.Loc
@@ -80,24 +81,14 @@ def CtxHolds (R : Nat → Reader → E → Prop) (rd : Reader) (σ : Val) (ctx :
 
 /-! ## Words -/
 
-theorem ofBits_toNat (x : K) : K.ofBits x.lane.toNat = x := by
-  cases x
-  simp [K.ofBits]
-
-theorem ofBits_zero : K.ofBits 0 = 0 := by decide
-
-theorem ofK_one' : ofK 1 = 1 := map_one (algebraMap K E)
-
-theorem gp_zero : ofK (addressOfIndex 0) = 1 := by rw [addressOfIndex, pow_zero, ofK_one']
-
 theorem lowBits_spec {c : E} {a : Nat} (h : lowBits c = some a) : c = ofK (K.ofBits a) := by
   unfold lowBits at h
   split at h
   · rename_i h1
     obtain rfl := Option.some.inj h
-    have h0 : c.limb 1 = 0 := by rw [← ofBits_toNat (c.limb 1), h1.1, ofBits_zero]
-    have h2 : c.limb 2 = 0 := by rw [← ofBits_toNat (c.limb 2), h1.2, ofBits_zero]
-    rw [ofBits_toNat, ofK_eq_ofLimbs]
+    have h0 : c.limb 1 = 0 := by rw [← ofBits_lane (c.limb 1), h1.1, K.ofBits_zero]
+    have h2 : c.limb 2 = 0 := by rw [← ofBits_lane (c.limb 2), h1.2, K.ofBits_zero]
+    rw [ofBits_lane, ofK_eq_ofLimbs]
     calc c = E.ofLimbs (c.limb 0) (c.limb 1) (c.limb 2) := (ofLimbs_limb c).symm
       _ = _ := by rw [h0, h2]
   · exact absurd h (by simp)
@@ -381,11 +372,11 @@ theorem hypB_sound (hT : PowsOk T) (hκ : κ ≤ 32) (hc : CtxHolds R L.read σ 
         have key : ∀ {p q : V}, gpOf T ctx p = some 0 → ∀ {k : Nat}, bscOf ctx q = some k →
             Bnd (σ p + σ q) (k + 1) := by
           intro p q hp k hq
-          rw [gpOf_spec hT hc hp, gp_zero]
+          rw [gpOf_spec hT hc hp, ofK_gpow_zero]
           rcases bscOf_spec hc hq with h0 | h1
-          · exact ⟨0, by omega, by rw [h0, add_zero, gp_zero]⟩
+          · exact ⟨0, by omega, by rw [h0, add_zero, ofK_gpow_zero]⟩
           · refine ⟨k, by omega, ?_⟩
-            rw [h1, ofK_add, ofK_one', ← add_assoc, CharTwo.add_self_eq_zero, zero_add]
+            rw [h1, ofK_add, ofK_one, ← add_assoc, CharTwo.add_self_eq_zero, zero_add]
         split at hm
         · rename_i ha'
           obtain ⟨k, hk, rfl⟩ := Option.map_eq_some_iff.mp hm

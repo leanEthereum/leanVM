@@ -59,9 +59,6 @@ theorem gpowTable_spec {n k : ℕ} (h : k < n) (hk : k < u128Bound) :
     (gpowTable n)[k]? = some (gpowK k).toBitVec.toNat := by
   rw [gpowTable_getElem? h, gpowK_eq hk]
 
-theorem ofBits_toNat (a : K) : K.ofBits a.toBitVec.toNat = a := by
-  simp [K.ofBits]
-
 /-- The layout's powers are a g-power table. -/
 def Layout.PowOk (l : Layout) : Prop := ∃ n, l.gpow = gpowTable n
 
@@ -72,12 +69,12 @@ theorem Layout.ofBits_pow {l : Layout} (hl : l.PowOk) {k : ℕ} (hk : k < u128Bo
   unfold Layout.pow
   by_cases h : k < n
   · rw [hn, gpowTable_getElem? h]
-    exact ofBits_toNat _
+    exact K.ofBits_toNat _
   · have hnone : (gpowTable n)[k]? = none := by
       rw [Array.getElem?_eq_none_iff, gpowTable_size]
       omega
     rw [hn, hnone]
-    simp only [gpowBits_eq, ofBits_toNat]
+    simp only [gpowBits_eq, K.ofBits_toNat]
     exact gpowK_eq hk
 
 /-- A `SET` of `g^k`'s limb writes the word `g^k`. -/
