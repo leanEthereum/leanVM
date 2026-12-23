@@ -75,8 +75,8 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (hc : ls c t = some pc)
     (hfree : ∀ c', c' ≠ c → ls c' t = none) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (liftStep c (cstep cx p base uptr N cut fa c t) (d, ls)) (cx.advStep t x) := by
-  have e : liftStep c (cstep cx p base uptr N cut fa c t) (d, ls) =
+      (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
+  have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
       ((memStep cx base uptr N cut pc d).1,
         fun c' ↦ if c' = c then setAt (ls c) t (some (memStep cx base uptr N cut pc d).2) else ls c') := by
     simp [liftStep, cstep, hc]

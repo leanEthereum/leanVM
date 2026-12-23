@@ -108,9 +108,16 @@ def setFlag (p : BitVec 64) (d : DataMem) (t : Nat) : DataMem :=
 noncomputable def claimMem (cx : Ctx) (p : BitVec 64) (fa : DataMem → BitVec 64) (d : DataMem) (t : Nat) : DataMem :=
   setFlag p (if OnceDone p d then d else initFlags cx p fa d) t
 
+/-- **A claim skips task `t`**: past the tree's blocks, or the flags allocated and the block's flag set, or
+the flags allocated but not `G0` bytes of `Arena` (memory that no dispatch reaches: `absorb` asserts the count,
+and a block not in `Arena` was not handed out by the dispatch's allocator). The last case keeps the step from
+reading or writing a byte outside `Arena` through the flags' pointer, whatever the memory. -/
+abbrev Skip (cx : Ctx) (p : BitVec 64) (Arena : BitVec 64 → Prop) (d : DataMem) (t : Nat) : Prop :=
+  cx.G0 ≤ t ∨ (OnceDone p d ∧ (flagByte p d t ≠ 0 ∨ ¬ (FlagsIn p Arena d ∧ flagsLen p d = cx.G0)))
+
 /-- **A claim's step of its task `t`**, the same for every claim. Holding `t` at `pc`, `pc`'s step on
-memory (`memStep`). Holding nothing: past the tree's blocks, or its flag set (the block is done),
-nothing; else the claim (`claimMem`: the flags allocated if needed, flag `t` set) and the block's
+memory (`memStep`). Holding nothing: when it skips (`Skip`: past the tree's blocks, or its flag set,
+the block done), nothing; else the claim (`claimMem`: the flags allocated if needed, flag `t` set) and the block's
 first step.
 
 The claim is one step although the machine's `get_or_init` and `xchg` are several atomic accesses:
@@ -119,12 +126,13 @@ a tiling gives each block one claim), and while the `Once` word is not complete 
 (`Out`), so no step reads a flag. `MerkleInst/Simulates.lean`'s module doc cites the assembly's
 directives. -/
 noncomputable def cstep (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (fa : DataMem → BitVec 64) (_ : Claim) (t : Nat) (s : DataMem × MLoc) : DataMem × MLoc :=
+    (Arena : BitVec 64 → Prop) (fa : DataMem → BitVec 64) (_ : Claim) (t : Nat) (s : DataMem × MLoc) :
+    DataMem × MLoc :=
   match s.2 t with
   | some pc =>
     ((memStep cx base uptr N cut pc s.1).1, setAt s.2 t (some (memStep cx base uptr N cut pc s.1).2))
   | none =>
-    if cx.G0 ≤ t ∨ (OnceDone p s.1 ∧ flagByte p s.1 t ≠ 0) then s
+    if Skip cx p Arena s.1 t then s
     else
       ((memStep cx base uptr N cut (.start (t * 2 ^ cx.sh.b) (cx.rows t)) (claimMem cx p fa s.1 t)).1,
         setAt s.2 t
