@@ -305,7 +305,7 @@ theorem absorbTabs_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     (hq : InRange t.1 t.2.length q) : Prot σ0 T sc m0 q ∧ ¬ SlotW m0 q := by
   have hr : (t.1, t.2.length) ∈ roK := absorbTabs_roK m0.dmem (List.mem_map_of_mem ht)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -⟩ := id h
-  exact ⟨prot_rs h (roK_rs hr) (hro _ (roK_ro hr)).1 hq, slotW_not h hS (.inr (.inl hr)) hq⟩
+  exact ⟨prot_rs h (rsK0_mem (roK_rs hr)) (hro _ (roK_ro hr)).1 hq, slotW_not h hS (.inr (.inl hr)) hq⟩
 
 /-- `absorb`'s tables' regions do not wrap around. -/
 theorem absorbTabs_noWrap (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
