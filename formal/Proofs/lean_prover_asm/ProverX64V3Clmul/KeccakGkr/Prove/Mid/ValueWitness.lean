@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueJob
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValuePre
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -244,8 +245,16 @@ theorem worker_dm : WorkerIdCell wX ∧ WorkerTls (VJ wE wM) dm wX ∧ WordAt dm
   rw [addr_dtpoff]
   decide
 
+/-- **`WORKER_ID`'s cell is off the worker's `SCRATCH` cell** (`CellOffScratch`, a hypothesis of
+the dispatch's pool path): `0x4040` is not among `0x5000`'s `40` bytes. -/
+theorem cellOff_wX : CellOffScratch wX := by
+  intro i hi j hj h
+  simp only [wX, scratchCell, scratchCellBytes, InRange] at h
+  bv_omega
+
 end
 
+#guard_axioms cellOff_wX
 #guard_axioms vInv_dm
 #guard_axioms tramp_pre
 #guard_axioms worker_dm
