@@ -118,6 +118,15 @@ theorem arith_of_tag {op : Op} (h : ProverAsm.Runtime.WordAt env.mem0 (env.base 
   · exact ⟨_, _, _, .inl rfl⟩
   · exact ⟨_, _, _, .inr rfl⟩
 
+/-- **The `Op` whose tag byte, loaded, is `3`** (`cmpb $3`, `jne`) is a `DEREF`. -/
+theorem deref_of_tag {op : Op} (h : ProverAsm.Runtime.WordAt env.mem0 (env.base r + BitVec.ofNat 64 0) 1 (opTag op))
+    (ht : CmpOp.apply .eq .W8 (env.load r 0 1) (BitVec.ofNat 64 3) = true) :
+    ∃ o1 o2 o3 mode, op = .deref o1 o2 o3 mode := by
+  rw [ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) h] at ht
+  have h3 := eq8_toNat (by cases op <;> simp [opTag]) (by decide) ht
+  cases op <;> simp [opTag] at h3
+  exact ⟨_, _, _, _, rfl⟩
+
 /-- **An unsigned `≤` test on 64 bits** (`cmp`, `jbe`), of two values below `2^64`. -/
 theorem leCond_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
     (hb : b.eval env = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :

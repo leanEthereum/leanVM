@@ -23,16 +23,16 @@ open ProverAsm.Layout.FillJob.Block.Set (opOff_eq)
 
 @[expose] public section
 
-/-- **The row's `Op`** at `a`: the row's `pc` below the program's length, the `Op` there, its 48 bytes read. -/
-def OpIn (B : Blk) (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
-  ∃ h : (row B j).pc < B.a.prog.size, OpAt d.dmem a B.a.prog[(row B j).pc] ∧
-    ∀ i < 48, B.a.reads (a + BitVec.ofNat 64 i)
+/-- **The row's `Op`** at `a`: the row's `pc` below the program's length, the `Op` there in the bytes the claims
+read. -/
+def OpIn (B : Blk) (j : Nat) (a : BitVec 64) : Prop :=
+  ∃ h : (row B j).pc < B.a.prog.size, OpAt (restrictTo B.m0.dmem B.a.reads) a B.a.prog[(row B j).pc]
 
 /-- **The facts at the `Op`'s tag check** (`opC`): the row (region 6), its address (ghost 90), its `pc` (ghost 38), the `Op`
 (region 7, ghost 25 = 54). -/
 def AtOp [Kraken.Labels] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh shape B g ∧ Com shape B d ∧ ∃ j, RowF shape B j g d ∧ RowAt B j (g 23) d ∧
-    g 90 = g 23 ∧ g 38 = BitVec.ofNat 64 (row B j).pc ∧ g 54 = g 25 ∧ OpIn B j (g 25) d
+    g 90 = g 23 ∧ g 38 = BitVec.ofNat 64 (row B j).pc ∧ g 54 = g 25 ∧ OpIn B j (g 25)
 
 section
 variable [Kraken.Labels] {B : Blk}
@@ -157,12 +157,6 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
       have : ma' = ma := usize_unique (UsizeAt.of_restrictTo hmaR').1 (UsizeAt.of_restrictTo hmaR).1
       subst this
       exact ⟨by decide, hcells.1, fun i hi => .inr (hmaRd i hi)⟩
-  -- the `Op` at the leaf
-  have hopD : OpAt st'.data.dmem (off pb (48 * (row B j).pc)) B.a.prog[(row B j).pc] := by
-    obtain ⟨-, -, -, -, ⟨pb', hpb', -, hops'⟩, -⟩ := ctx_leaf hpre hS8 hc hA hm f1
-    have hpbD := usize_leaf' hpre hS8 hc hA hm f1 hpbR
-    rw [usize_unique hpbD hpb']
-    exact hops' _ hpcl
   have hc' : shape.IsCut opC = true := by decide
   refine .done _ (.inr ⟨g', hA.next (B := opC) hm hpc (σ := σRow_1) (p := 7) (lim := dirtyAll) wRow_edges
     (fresh_readsN hpre hS8 hk (fun r h1 h2 => by
@@ -176,8 +170,7 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
       ⟨hrow.1, hrow.2.1, hrow.2.2.1, hrow.2.2.2.1, buf_leaf hpre hc hA hrow.2.2.2.2 hm f1⟩,
       rowAt_agree ⟨hsr, hnwR, hrR⟩ (fun q h => reads_move hpre hS8 hc hA hm f1 h), eRow,
       by show g' 38 = _; exact hl70, e54,
-      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopD,
-        by show ∀ i < 48, B.a.reads (g' 25 + BitVec.ofNat 64 i); rw [e25]; exact hopReads⟩⟩, rfl⟩)
+      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopR⟩⟩, rfl⟩)
   · -- the aliases: the row, the `Op` twice, the memory
     simp only [opC, rowAl, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl
