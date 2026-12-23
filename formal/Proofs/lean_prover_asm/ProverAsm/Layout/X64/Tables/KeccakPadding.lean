@@ -483,7 +483,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
       NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧ Apart F 520 (Kraken.label! t.1).toBitVec t.2.length ∧
       Apart p 1096 (Kraken.label! t.1).toBitVec t.2.length := by
     intro t ht
-    obtain ⟨hb, ⟨hmap, hnwt, hapt⟩, -⟩ := htab t ht
+    obtain ⟨⟨hb, -⟩, hmap, hnwt, hapt⟩ := htab t ht
     have hno : ∀ i < t.2.length, ¬ σ.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
       hnown _ (List.mem_map_of_mem (hsub t ht))
     unfold NoWrap at hnwt

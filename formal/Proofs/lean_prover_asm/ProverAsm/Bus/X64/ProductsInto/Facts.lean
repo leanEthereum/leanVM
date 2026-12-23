@@ -460,7 +460,7 @@ theorem ktbl_facts (hpre : ProductsIntoPre S cur m0) :
 theorem ktbl_parts (hpre : ProductsIntoPre S cur m0) :
     NoWrap ktblAddr 32 ∧ Apart ktblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Mapped m0.dmem ktblAddr 32 ∧ ktblAddr.toNat % 32 = 0 := by
-  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := ktbl_facts hpre
+  obtain ⟨⟨⟨hb, hal⟩, hm, hnw, hap⟩, -⟩ := ktbl_facts hpre
   simp only [kernelTable, List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
   exact ⟨hnw, hap, hm, by simpa [tableAlign, kernelTable, ktblAddr] using hal⟩
 
@@ -557,7 +557,7 @@ theorem post_of (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S 
 theorem tbl_parts (hpre : ProductsIntoPre S cur m0) :
     NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Mapped m0.dmem tblAddr 32 ∧ tblAddr.toNat % 32 = 0 := by
-  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := tbl_facts hpre
+  obtain ⟨⟨⟨hb, hal⟩, hm, hnw, hap⟩, -⟩ := tbl_facts hpre
   simp only [List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
   exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
 

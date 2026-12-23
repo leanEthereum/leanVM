@@ -136,7 +136,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     · rwa [length_flatMap_E] at hi
   · -- The tables: their own `BufAt` keeps them off the stack.
     intro t ht
-    obtain ⟨hb, ⟨hm, hnw, hap⟩, hal'⟩ := htab t ht
+    obtain ⟨⟨hb, hal'⟩, hm, hnw, hap⟩ := htab t ht
     refine ⟨fun i hi ↦ (ag _ (Fragment.not_scratchRet_of_offStack hstk ⟨hnw, hap⟩ (inRange_of_lt hi))).trans (hb i hi),
       ⟨fun i hi ↦ hk _ (hm i hi), hnw, ?_⟩, hal'⟩
     unfold stackOf

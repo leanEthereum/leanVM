@@ -468,7 +468,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     exact hk _ (hF.isSome hstk hS8 (hA1 _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)))
   · -- the tables
     intro t ht
-    obtain ⟨hb, ⟨hmap, hnw, hap⟩, hal⟩ := htab t ht
+    obtain ⟨⟨hb, hal⟩, hmap, hnw, hap⟩ := htab t ht
     have hrK : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
       List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))))

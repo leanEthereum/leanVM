@@ -94,7 +94,7 @@ theorem const_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Label ×
         Apart (Kraken.label! t.1).toBitVec t.2.length q.1 q.2) ∧
       (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 := by
   obtain ⟨-, -, -, ⟨htab, hra⟩, -⟩ := pre_parts hpre
-  obtain ⟨hb, ⟨hm, hnw, hap⟩, hal⟩ := htab t (consts_sub t ht)
+  obtain ⟨⟨hb, hal⟩, hm, hnw, hap⟩ := htab t (consts_sub t ht)
   have hpos : 0 < t.2.length := by
     simp only [consts, List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl | rfl <;> decide
