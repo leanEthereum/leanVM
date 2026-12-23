@@ -248,7 +248,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOo
   have hslotN : (buf + BitVec.ofNat 64 proof.length).toNat = buf.toNat + proof.length :=
     toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)
   have hapS : Apart (buf + BitVec.ofNat 64 proof.length) 24 (Fragment.fragBase m0) 2896 :=
-    ProverAsm.Transcript.X64Tier.Apart.sub hapB (by omega) (by omega)
+    ProverAsm.Commit.X64.Apart.sub hapB (by omega) (by omega)
   have h27 : gOf σJ (cJ.envAt k g st.data) 27 = buf + BitVec.ofNat 64 proof.length := by
     show BinOp.apply .add .W64 ((cJ.envAt k g st.data).load 0 1216 8) ((cJ.envAt k g st.data).load 0 1224 8) = _
     rw [hptr, hlen]

@@ -319,7 +319,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
   have hnew0 : 0 < h'.cap.toNat := by omega
   have hnbF : Apart h'.ptr h'.cap.toNat (Fragment.fragBase m0) 2896 :=
     Fragment.apart_of_disjoint hnew0 (by decide) hnbL.2.2 hF.noWrap fun q h1 h2 => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h1
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h1
       exact (byteOk_off h hS8 (hbyte i hi)).1 h2
   -- the frame's bytes but the `RawVecInner`'s: kept
   have hfrW : ∀ q, Fragment.InFrag m0 2888 q → ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 240) 16 q →
@@ -440,7 +440,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
     · have hbn : b ∈ h'.block 1 := ((hswap b).mp hb).resolve_left fun h => hnb h.1
       rcases hmoved with heq | hh
       · exact .inr (.inr ⟨b, by rw [heq] at hbn; exact hbn, hq⟩)
-      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hq
+      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
         exact ((hh b hbn).2.2 i hi).1
     · rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1 | h1
       · exact .inl h1
@@ -519,7 +519,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       · exact .inl h1
       · exact .inr (.inl h1)
       · exact .inr (.inr (.inl ⟨_, List.mem_singleton_self _, h1⟩))
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hq
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
     exact hbyte i hi
   · -- the challenges, kept
     obtain ⟨dz, hv, hzc, hzp, hag⟩ := hz
@@ -529,7 +529,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       rw [inRange_iff (by rw [hfa 320 (by decide)]; unfold NoWrap at hnwF; omega), hfa 320 (by decide)] at hq
       rw [inRange_iff (by rw [h240N]; unfold NoWrap at hnwF; omega), h240N] at h2
       omega
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hq
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
       exact hzW i hi hw'
   · exact ⟨⟨fun i hi => hk2 _ (hfr.1.1 i hi), hfr.1.2.1, fun i hi => ⟨(hfr.1.2.2 i hi).1,
       hpost.2.2.1.1 _ hzL' i hi, (hfr.1.2.2 i hi).2.2⟩⟩, hzL', hfr.2.2⟩
@@ -668,7 +668,7 @@ theorem cR_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
   have hslotN : (pv.ptr + BitVec.ofNat 64 proof.length).toNat = pv.ptr.toNat + proof.length :=
     toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)
   have hapS : Apart (pv.ptr + BitVec.ofNat 64 proof.length) 24 (Fragment.fragBase m0) 2896 :=
-    ProverAsm.Transcript.X64Tier.Apart.sub hapB (by omega) (by omega)
+    ProverAsm.Commit.X64.Apart.sub hapB (by omega) (by omega)
   have h27 : gOf σR (cR.envAt k g st.data) 27 = pv.ptr + BitVec.ofNat 64 proof.length := by
     show BinOp.apply .add .W64 ((cR.envAt k g st.data).load 0 1216 8) ((cR.envAt k g st.data).load 0 1224 8) = _
     rw [hptr, hlen]
