@@ -241,21 +241,23 @@ theorem fresh_off3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       g 56 = tb + addrOf inTaskDtpoffLabel)
     (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d : MachineData} (hla : LiveApart σ d.dmem) (hb3 : Blocks3 σs T sc m0 g σ d)
-    {b : BitVec 64 × Nat} (hf : FreshB σs T sc [] σ m0 b d) (hn : b.2 ≠ 864 ∧ b.2 ≠ 648 ∧ b.2 ≠ 16 * nCols)
+    {tk : List (BitVec 64 × Nat)} (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {b : BitVec 64 × Nat} (hf : FreshB σs T sc tk σ m0 b d) (hn : b.2 ≠ 864 ∧ b.2 ≠ 648 ∧ b.2 ≠ 16 * nCols)
     {r : Nat} {bb : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (bb, n)) {i : Nat}
     (hi : i < n) : ¬ InRange b.1 b.2 (bb + BitVec.ofNat 64 i) := by
   intro hq
   by_cases hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24
-  · obtain ⟨ho, hs, -, hl⟩ := rs3_start h hS8 hA hAr hAl hg h83 h87 h165 hr hrb hi
+  · obtain ⟨ho, hs, htak, hl⟩ := rs3_start h hS8 hA hAr hAl hg h83 h87 h165 hr hrb hi
     obtain ⟨j, hj, he⟩ := inRange_eq hq
-    rw [he] at ho hs hl
+    rw [he] at ho hs hl htak
     rcases hf.1.2.2.2.2 j hj with hown | hu | ⟨x, hx, hin⟩
     · exact ho hown
     · unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at hs
       cases hs
-    · rw [List.append_nil] at hx
-      exact hl x hx hin
+    · rcases List.mem_append.mp hx with hx | hx
+      · exact hl x hx hin
+      · exact htak x (htk x hx) hin
   · have hrb' := hrb
     rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
     rcases (show r = 21 ∨ r = 22 ∨ r = 24 by omega) with rfl | rfl | rfl
@@ -403,7 +405,8 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     rcases hh with hh | hh | hh
     · exact ho hh
     · exact hbel (Fragment.callee_scratch hstk hSf hrsp1 hh).1
-    · exact fresh_off3 h hS8 hA rfl rfl hg h83 h87 h165 hla hb31 hf1 hsz hrb hi hh
+    · exact fresh_off3 h hS8 hA rfl rfl hg h83 h87 h165 hla hb31 (fun _ h => absurd h List.not_mem_nil) hf1 hsz hrb hi
+        hh
   · rcases hq with hq | hq
     · refine .inl (inLim_sub (regions3 rfl rfl he) (fun q hq => lim3_sub q ?_) hq)
       rw [List.append_nil] at hq
