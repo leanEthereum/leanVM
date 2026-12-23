@@ -259,34 +259,52 @@ def bytecodeBlocks (d : DataMem) (cap ptr len : Nat) : List HeapBlock :=
         vecBlock 32 (u64At d o 0) (u64At d o 8)) ++
     vecBlock 24 cap ptr
 
-/-- **The blocks a `Program` of bytes `bs` owns**, in its drop's order: `prog`'s buffer, the hint
-map's, the stacked bytecode's, `bytecode.blocks`' (`fn_ranges` and `src_lines` own none). -/
-def progBlocks (bs : List UInt8) (d : DataMem) : List HeapBlock :=
+/-- The blocks of the `CompiledProgram` in the bytes `bs` (`0` to `128`), in its drop's order:
+`prog`'s buffer, the hint map's (`fn_ranges` and `src_lines` own none). -/
+def compiledBlocks (bs : List UInt8) (d : DataMem) : List HeapBlock :=
   vecBlock 48 (bsWord bs 0 8) (bsWord bs 8 8) ++
-    hintsBlocks d (bsWord bs 72 8) (bsWord bs 80 8) (bsWord bs 96 8) ++
-    vecBlock 8 (bsWord bs 128 8) (bsWord bs 136 8) ++
+    hintsBlocks d (bsWord bs 72 8) (bsWord bs 80 8) (bsWord bs 96 8)
+
+/-- The blocks `Program::new` adds (bytes `128` to `216`): the stacked bytecode's buffer,
+`bytecode.blocks`'. -/
+def stackedBlocks (bs : List UInt8) (d : DataMem) : List HeapBlock :=
+  vecBlock 8 (bsWord bs 128 8) (bsWord bs 136 8) ++
     bytecodeBlocks d (bsWord bs 152 8) (bsWord bs 160 8) (bsWord bs 168 8)
+
+/-- **The blocks a `Program` of bytes `bs` owns**, in its drop's order: the compiled program's,
+then the stacked bytecode's and `bytecode.blocks`'. -/
+def progBlocks (bs : List UInt8) (d : DataMem) : List HeapBlock :=
+  compiledBlocks bs d ++ stackedBlocks bs d
 
 /-! ## The program -/
 
+/-- **A `CompiledProgram` of bytes `bs` holds the instructions `prog` and the hint map `hints`**
+in `d` (bytes `0` to `120`; `main_frame` at `120` apart): its instructions; no function ranges nor
+source lines; its hint map. -/
+def CompiledAt (d : DataMem) (bs : List UInt8) (prog : List Op) (hints : List (Nat × List RHint)) :
+    Prop :=
+  bsWord bs 16 8 = prog.length ∧ VecBody d 48 8 (OpAt d) (bsWord bs 0 8) (bsWord bs 8 8) prog ∧
+    bsWord bs 24 8 = 0 ∧ bsWord bs 40 8 = 0 ∧ bsWord bs 48 8 = 0 ∧ bsWord bs 64 8 = 0 ∧
+    HintsAt d (bsWord bs 72 8) (bsWord bs 80 8) (bsWord bs 96 8) hints
+
+/-- **The bytes `128` to `216` of a `Program` hold the stacked bytecode `stacked`** in `d`, as
+`Program::new` writes them: the stacked words; `bytecode`'s blocks (`⌈len / 2^14⌉` of them, their
+shape), length and IV. -/
+def StackedAt (d : DataMem) (bs : List UInt8) (stacked : Array Nat) : Prop :=
+  bsWord bs 144 8 = stacked.size ∧
+    VecBody d 8 8 (fun a w ↦ u64At d a 0 = w) (bsWord bs 128 8) (bsWord bs 136 8) stacked.toList ∧
+    bsWord bs 168 8 = (stacked.size + 2 ^ 14 - 1) / 2 ^ 14 ∧
+    BlocksShape d (bsWord bs 152 8) (bsWord bs 160 8) (bsWord bs 168 8) ∧
+    bsWord bs 176 8 = stacked.size ∧
+    bs.drop 184 = LeanVM.Protocol.KeccakHash.digestBytes
+      (LeanVM.Protocol.Verifier.fiatShamirIv (stacked.map ProverAsm.Model.Shim.kOf).toList)
+
 /-- **A `Program` of bytes `bs` holds `p`** in `d`, its heap the blocks `bl` (its own, `progBlocks`):
-its instructions; no function ranges nor source lines; its hint map; `main`'s frame; the stacked
-bytecode; `bytecode`'s blocks (`⌈len / 2^14⌉` of them, their shape), length and IV. -/
+its compiled program (`CompiledAt`), `main`'s frame, its stacked bytecode (`StackedAt`). -/
 def ProgLayout (d : DataMem) (bs : List UInt8) (p : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) : Prop :=
-  bl = progBlocks bs d ∧
-    bsWord bs 16 8 = p.decoded.prog.length ∧
-    VecBody d 48 8 (OpAt d) (bsWord bs 0 8) (bsWord bs 8 8) p.decoded.prog ∧
-    bsWord bs 24 8 = 0 ∧ bsWord bs 40 8 = 0 ∧ bsWord bs 48 8 = 0 ∧ bsWord bs 64 8 = 0 ∧
-    HintsAt d (bsWord bs 72 8) (bsWord bs 80 8) (bsWord bs 96 8) p.decoded.hints ∧
-    bsWord bs 120 4 = p.decoded.mainFrame ∧
-    bsWord bs 144 8 = p.stacked.size ∧
-    VecBody d 8 8 (fun a w ↦ u64At d a 0 = w) (bsWord bs 128 8) (bsWord bs 136 8) p.stacked.toList ∧
-    bsWord bs 168 8 = (p.stacked.size + 2 ^ 14 - 1) / 2 ^ 14 ∧
-    BlocksShape d (bsWord bs 152 8) (bsWord bs 160 8) (bsWord bs 168 8) ∧
-    bsWord bs 176 8 = p.stacked.size ∧
-    bs.drop 184 = LeanVM.Protocol.KeccakHash.digestBytes
-      (LeanVM.Protocol.Verifier.fiatShamirIv (shimStacked p).toList)
+  bl = progBlocks bs d ∧ CompiledAt d bs p.decoded.prog p.decoded.hints ∧
+    bsWord bs 120 4 = p.decoded.mainFrame ∧ StackedAt d bs p.stacked
 
 /-! ## The witness element -/
 
