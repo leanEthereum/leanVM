@@ -46,9 +46,6 @@ def cDb : Cut2 := { cD with words := inW ++ w1 ++ wJ ++ wTask }
 
 /-! ## The publication -/
 
-/-- `g_powers`' job's vtable. -/
-def gPowersVt : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.7"
-
 /-- The task count `⌈n / 4096⌉`, as RBX holds it. -/
 def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.var 26) (.lit 4095)) (.lit 12)
 
@@ -58,8 +55,8 @@ counters zeroed, the dispatch lock taken (`1`) and not poisoned, the panic lock 
 the workers. -/
 def wPub : List Write :=
   [⟨0, 88, 4, .lit 0⟩, ⟨0, 128, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨rPool, 128, 8, .lit 0⟩,
-    ⟨rPool, 256, 8, .lit 0⟩, ⟨rPool, 384, 8, .lit 0⟩, ⟨rPool, 512, 8, .ptr 0 328⟩, ⟨rPool, 520, 8, .label gPowersVt⟩,
-    ⟨rPool, 528, 8, tasksS⟩, ⟨rPool, 536, 4, .lit 1⟩, ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩,
+    ⟨rPool, 256, 8, .lit 0⟩, ⟨rPool, 384, 8, .lit 0⟩, ⟨rPool, 512, 8, .ptr 0 328⟩,
+    ⟨rPool, 520, 8, .label ProverAsm.Statement.Build.X64.gPowersVtableLabel⟩, ⟨rPool, 528, 8, tasksS⟩, ⟨rPool, 536, 4, .lit 1⟩, ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩,
     ⟨rPool, 548, 1, .lit 0⟩, ⟨rPool, 552, 8, .lit 0⟩, ⟨rPool, 576, 8, .var 86⟩, ⟨rPool, 584, 8, nThreads⟩]
 
 /-! ## The wake loop -/
