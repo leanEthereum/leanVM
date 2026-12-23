@@ -189,7 +189,7 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
           min unitNodes (N >>> (cx.sh.L s + cx.sh.H s))) := by
       rw [hu]; exact (wordAt_of_digits hbound (hM.units_eq _ _ hin)).2
     have hstep := absorbStep_arrive_eq (cx := cx) (base := base) (cut := cut) hN d (64 - (s + 1))
-      (cx.sh.L s + cx.sh.H s) (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s)) hw
+      (cx.sh.L s + cx.sh.H s) (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s)) hw (by rw [hu]; exact hin)
     have hmem : (memStep cx base uptr N cut (.arrive (64 - (s + 1)) (cx.sh.L s + cx.sh.H s)
         (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s))) d).1 =
         putUnit uptr d (cx.sh.L s + cx.sh.H s) (g / cx.sh.R s)
