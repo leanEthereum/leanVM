@@ -155,7 +155,10 @@ theorem jumpTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 jumpColumnsLabe
   ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.1, jumpColumnNames_rs.2.1, jumpColumnNames_utf8⟩
 
 theorem derefTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 derefColumnsLabel derefColumnNames derefColumnsRs :=
-  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, derefColumnNames_rs.2.1, derefColumnNames_utf8⟩
+  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, derefColumnNames_rs.2.1, derefColumnNames_utf8⟩
+
+theorem setTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 setColumnsLabel setColumnNames setColumnsRs :=
+  ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, setColumnNames_rs.2.1, setColumnNames_utf8⟩
 
 theorem StrTab.length {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
     (ht : StrTab σ0 S m0 l tn rs) : tn.length = rs.length := by

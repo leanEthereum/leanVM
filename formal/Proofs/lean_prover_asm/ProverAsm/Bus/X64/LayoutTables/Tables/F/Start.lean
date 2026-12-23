@@ -39,10 +39,6 @@ theorem colsLabel_4 : colsLabel 4 =
     "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej4_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuitjENCINvMBO_BL_10wrap_mut_1By_NCINvNtCs2L9M1WNSt1a_8verifier6layout4colsKBA_E0E0EB22_" := by
   simp [colsLabel]
 
-theorem colsLabel_3 : colsLabel 3 =
-    "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej3_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuitjENCINvMBO_BL_10wrap_mut_1By_NCINvNtCs2L9M1WNSt1a_8verifier6layout4colsKBA_E0E0EB22_" := by
-  simp [colsLabel]
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 

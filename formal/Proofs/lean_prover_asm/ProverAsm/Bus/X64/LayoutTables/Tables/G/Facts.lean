@@ -160,6 +160,12 @@ theorem derefColumnNames_utf8 :
       derefColumnNames.map (·.2.length) = derefColumnsRs.map (·.utf8ByteSize) := by
   decide +kernel
 
+/-- `SET_COLUMNS`' names, as `named` and the two `cols` read them. -/
+theorem setColumnNames_utf8 :
+    setColumnNames.map (·.2) = setColumnsRs.map (·.toUTF8.toList) ∧
+      setColumnNames.map (·.2.length) = setColumnsRs.map (·.utf8ByteSize) := by
+  decide +kernel
+
 /-! ## The records across a step -/
 
 /-- **A vector's heights carried** by a change that keeps its blocks. -/
