@@ -42,13 +42,33 @@ def Block (st : Builder) (first : Nat) (g : Nat → BitVec 64) : Prop :=
   (g 20).toNat = 2 ^ (g 25).toNat ∧ (g 25).toNat < 64 ∧ first % (g 20).toNat = 0 ∧
     first + (g 20).toNat ≤ st.numLeaves ∧ (g 24).toNat = st.numLeaves >>> (g 25).toNat
 
+/-- The runtime at `σ` keeps what was live at `σ0`, its one new live block the flags `fp'` if there were none
+(`fp`), and the `OnceLock`'s padding, the builder's bytes `308` to `312`, is as at the entry `m0`. -/
+def OnceKeep (σ0 σ : RtState) (fp : Option (BitVec 64 × Nat)) (fp' : BitVec 64 × Nat) (m0 d : MachineData) :
+    Prop :=
+  KeepsLive σ0 σ ∧ (∀ b ∈ σ.live, b ∈ σ0.live ∨ (fp = none ∧ b = fp')) ∧
+    ∀ i, 308 ≤ i → i < 312 →
+      d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i)
+
+/-- `OnceKeep` in memory that agrees on the `OnceLock`'s 24 bytes. -/
+theorem OnceKeep.of_agree {σ0 σ : RtState} {fp : Option (BitVec 64 × Nat)} {fp' : BitVec 64 × Nat}
+    {m0 d d' : MachineData} (h : OnceKeep σ0 σ fp fp' m0 d)
+    (he : ∀ i < 24, d'.dmem.get? (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) =
+      d.dmem.get? (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i)) : OnceKeep σ0 σ fp fp' m0 d' :=
+  ⟨h.1, h.2.1, fun i h1 h2 => by
+    have e := he (i - 288) (by omega)
+    simp only [off] at e
+    rw [addr_add, show 288 + (i - 288) = i by omega] at e
+    rw [e]; exact h.2.2 i h1 h2⟩
+
 /-- The runtime at `σ`, which keeps what was live and owns only what it owned or what was not data memory
-at the entry; the builder's `OnceLock` holding `fp'`'s flags: each the runtime's at the entry, not data
+at the entry, its one new live block the flags if there were none (`OnceKeep`); the builder's `OnceLock`
+holding `fp'`'s flags, its padding as at the entry: each flag the runtime's at the entry, not data
 memory then or in `X` (the builder's buffers), none the runtime's now and none on the stack, flag `i` the
 byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s. -/
 def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ KeepsLive σ0 σ ∧
+  ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ OnceKeep σ0 σ fp fp' m0 d ∧
     OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') ∧ NoWrap fp'.1 fp'.2 ∧
     (∀ i < fp'.2, (σ0.own (off fp'.1 i) ∨ Unm m0 (off fp'.1 i) ∨ X (off fp'.1 i)) ∧ ¬σ.own (off fp'.1 i) ∧
       ¬scratchRet m0 S (off fp'.1 i) ∧ d.dmem.get? (off fp'.1 i) = some (if done i then 1 else 0)) ∧
@@ -111,7 +131,8 @@ theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
   obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
   have hfR := hf σ (f, n) (fun h0 => (hnone h0).2) hsome
   refine ⟨σ, (f, n), hσ.frame hs hk (fun a ha ho => ?_)
-      (fun l hl i hi hx => hx.elim (hrt.2.2.2.2.2 l hl i hi) (hRg l hl i hi)), hkl,
+      (fun l hl i hi hx => hx.elim (hrt.2.2.2.2.2 l hl i hi) (hRg l hl i hi)),
+    hkl.of_agree (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2),
     onceLockAt_of_agree hol (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2) hk, hnw,
     fun i hi => ?_, fun h0 => ?_, hsome⟩
   · rcases ha with ha | ha
@@ -407,7 +428,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) (Xn m0 st np up ups) st none done first xs)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
       fun s2 h => h.elim (fun h => .inr ⟨_, .inl h⟩) .inl
-    rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -⟩
+    rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -, hlive, hpad⟩
     refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi hrc => ?_, hpost.1.2,
         hpost.1.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
@@ -439,13 +460,21 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       have hfe := fresh_entry hrt hk0 hfr
       rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hkl,
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
+        ⟨hkl, hlive, fun i h1 h2 => ?_⟩,
         by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩,
         fun a ha hm0 => ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h' | h' | h'
         · exact .inl h'
         · exact .inr (.inl (unm_of_kept hk0 h'))
         · exact absurd ha (hno a h')
+      · -- the padding: as at the call, as at the entry
+        have e := hpad (i - 288) (by omega) (by omega)
+        rw [hrdi] at e
+        simp only [off] at e
+        rw [addr_add, show 288 + (i - 288) = i by omega] at e
+        rw [e]
+        exact mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (p_mine h (show i < 328 by omega))
       · obtain ⟨hold, hno', hstk⟩ := hfe.1.2.2 i hi
         refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
         rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2 i]
@@ -494,7 +523,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, hσ'.2.2.1, fun a ha => .inl ha⟩,
-        fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
+        ⟨fun _ h => h, fun _ h => .inl h, fun i _ h2 => hpl i (by omega)⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
         fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=
       ⟨(f, nf), by simp [builderRegions], by
