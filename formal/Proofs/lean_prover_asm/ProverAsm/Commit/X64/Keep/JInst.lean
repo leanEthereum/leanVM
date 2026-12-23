@@ -294,15 +294,17 @@ theorem line_of_blocks {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions
 
 /-- **`J` before the first window** (`JStart`), at the blocks `pin` with the model's part `Mf pin`: `new`'s
 builder (`builder0`, its flags not allocated, no block done), its buffers handed out along the fragment and
-apart from the other blocks, the model's part at the new builder. -/
+apart from the other blocks, the model's part at the new builder in the pins' entry memory (`hM0`). -/
 theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
     {Mf : JPins → JModel}
-    (hM0 : ∀ pin d, Mf pin 0 (builder0 lanes m0) none (fun _ => false) d) :
+    (hM0 : ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d →
+      Mf pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem) :
     JStart rt σ0 T pool wp cell lanes sc m0 fun pin => JInst σ0 T sc lanes m0 (Mf pin) pin := by
-  rintro pin σ d ⟨hD, hk, ⟨hB, hfr, hpw⟩, hoff, hos, hnwo, -⟩
+  intro pin σ d hps
+  obtain ⟨hD, hk, ⟨hB, hfr, hpw⟩, hoff, hos, hnwo, -, -, -⟩ := id hps
   refine ⟨rfl, hnwo, ⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
     builder0 lanes m0, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
-    hM0 _ _⟩
+    hM0 _ _ _ hps⟩
   · rcases hD.2.2.2.2.2.2 a ho with h | h | h
     · exact .inl h
     · exact .inr (.inl h)

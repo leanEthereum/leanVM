@@ -60,6 +60,44 @@ theorem chosenLog_ge {T N r ρ : Nat} (hN : 12 ≤ N) (hρ1 : 1 ≤ ρ) (hρ : �
   simp only [hds1, hds2, and_self, ↓reduceIte]
   omega
 
+omit [Host] in
+/-- A larger cache budget fits as many rows or more. -/
+theorem planFit_mono {w w' r : Nat} (hw : w ≤ w') : planFit w r ≤ planFit w' r := by
+  unfold planFit
+  have h0 : max (w / r) 2 ≠ 0 := by omega
+  refine le_log2_of_pow_le ((Nat.log2_self_le h0).trans ?_)
+  exact Nat.max_le.mpr ⟨(Nat.div_le_div_right hw).trans (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
+
+omit [Host] in
+/-- **When the plan rebuilds from the lanes the block log leaves a layer**: the deep pass starts strictly inside
+the layers, past a layer, so a block of `2^k` rows fits a window of half the domain. -/
+theorem chosenLog_lt {T N r ρ : Nat} (hρ1 : 1 ≤ ρ) (hr : RebuildsFromLanes T N r ρ) : chosenLog T N r ρ + 1 ≤ N := by
+  have hm := planFit_mono (w := 2 ^ 17) (w' := 2 ^ 18) (r := r) (by decide)
+  obtain ⟨h1, -, h3, h4⟩ := hr
+  unfold chosenLog
+  dsimp only at h1 h3 h4 ⊢
+  unfold planDeepStart at h1 h3 h4 ⊢
+  dsimp only at h1 h3 h4 ⊢
+  generalize planFit (2 ^ 17) r = f17 at *
+  generalize planFit (2 ^ 18) r = f18 at *
+  generalize planParLog T N = pl at *
+  have hdeep : f17 ≤ (if N - ρ ≤ f18 then f18 else f17) := by split <;> omega
+  generalize (if N - ρ ≤ f18 then f18 else f17) = dp at *
+  generalize hds : max (max (N - dp) pl) ρ = ds at *
+  have hds1 : 0 < ds := by omega
+  have hds2 : ds < N := by omega
+  simp only [hds1, hds2, and_self, ↓reduceIte]
+  omega
+
+/-- **The block log and the by-halves flag within the codeword's log**: the flag `0`, or `1` when the plan
+rebuilds from the lanes (`chosenLog_lt`). -/
+theorem keepLog_add_b (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {b : Nat}
+    (hb : b = 0 ∨ b = 1 ∧ RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)) :
+    keepLog T m0 + b ≤ codeLogOf m0 := by
+  rcases hb with rfl | ⟨rfl, hr⟩
+  · rw [Nat.add_zero]; exact keepLog_le
+  · exact chosenLog_lt (plan_vals h).2.2.1 hr
+
 /-- **From `2^12` leaves on, the block log holds the cut's levels** (`chosenLog_ge`). -/
 theorem keepLog_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     cutFrom ≤ 2 ^ codeLogOf m0 → cutLevels ≤ keepLog T m0 := by
@@ -74,14 +112,29 @@ theorem keepLog_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     omega
   exact chosenLog_ge h12 hρ1 (by omega) (by omega) hrw64
 
-/-- **The Merkle sink's context of `commit_keeping`**: `new`'s tree of `2^N` leaves and cut, the block log
-`keepLog`, the batch width `lanes`, the committed word, `new`'s leaf hasher, the codeword's blocks of rows. -/
+omit [Host] in
+/-- **The Merkle sink's context of `commit_keeping`** at a start `m0` (`T` workers, the message `msg`, the batch
+width `lanes`): `new`'s tree of `2^N` leaves and cut, the block log `keepLog`, the batch width, the committed
+word, `new`'s leaf hasher, the codeword's blocks of rows. -/
+structure KeepCtx [Kraken.Labels] (cx : Ctx) (T lanes : Nat) (m0 : MachineData) (msg : List K) : Prop where
+  hh : cx.sh.h = codeLogOf m0
+  hb : cx.sh.b = keepLog T m0
+  hc : cx.sh.c = (builder0 lanes m0).cut
+  hl : cx.sh.lanes = lanes
+  hπ : cx.π = keccakF1600
+  hword : cx.word = committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg
+  hlh : cx.lh = (builder0 lanes m0).leaves
+  hrows : cx.rows = keepRows msg m0 (keepLog T m0)
+
+/-- **`commit_keeping`'s start has its Merkle sink's context** (`KeepCtx`), the batch width in `1..512`. -/
 theorem exists_keepCtx (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hl0 : 0 < lanes)
-    (hl : lanes ≤ 512) :
-    ∃ cx : Ctx, cx.sh.h = codeLogOf m0 ∧ cx.sh.b = keepLog T m0 ∧ cx.sh.c = (builder0 lanes m0).cut ∧
+    (hl : lanes ≤ 512) : ∃ cx : Ctx, KeepCtx cx T lanes m0 msg := by
+  suffices hx : ∃ cx : Ctx, cx.sh.h = codeLogOf m0 ∧ cx.sh.b = keepLog T m0 ∧ cx.sh.c = (builder0 lanes m0).cut ∧
       cx.sh.lanes = lanes ∧ cx.π = keccakF1600 ∧
       cx.word = committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
-      cx.lh = (builder0 lanes m0).leaves ∧ cx.rows = keepRows msg m0 (keepLog T m0) := by
+      cx.lh = (builder0 lanes m0).leaves ∧ cx.rows = keepRows msg m0 (keepLog T m0) by
+    obtain ⟨cx, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hx
+    exact ⟨cx, h1, h2, h3, h4, h5, h6, h7, h8⟩
   obtain ⟨-, h57, -, -, -, -, -⟩ := plan_vals h
   obtain ⟨nL, hsize, -, hn64⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hk := keepLog_le (T := T) (m0 := m0)
@@ -118,6 +171,7 @@ theorem exists_keepCtx (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
 end
 
 #guard_axioms keepLog_cut
+#guard_axioms keepLog_add_b
 #guard_axioms exists_keepCtx
 
 end

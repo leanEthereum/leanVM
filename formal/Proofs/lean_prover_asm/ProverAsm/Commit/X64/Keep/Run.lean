@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Post
-public import ProverAsm.Commit.X64.Keep.Model
+public import ProverAsm.Commit.X64.Keep.MerkleModel
 public import ProverAsm.Commit.X64.Keep.JMerkle
 public import ProverAsm.Commit.X64.Keep.SinkMerkle
 
@@ -15,11 +15,12 @@ window copied). `keep_run` chains the cuts: `c0` (`start_at`) to `new`'s call (`
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitPost`.
 
-`keep_spec` is `CommitSpec` with `J := fun pin => JInst … (keepModel … pin) pin` (`jStart`, `jFrame`, `jFree`,
-`jFinish`; the model's part `keepModel_frame`, `keepModel_zero`, `keepModel_finish`), under the callees' contracts,
-the batch width in `1..512`, and the hypotheses it leaves open at each start (`KeepOpen`): for each pin the Merkle
-sink's job (`keepJob`), its contract and `Steps` from the closure's cut into its claims' steps (`merkleJob_spec`),
-its footprint from `sinkFoot`, with `SinkReady` and `SinkStep` open.
+`keep_spec` is `CommitSpec` with `J := fun pin => JInst … (keepModel cx … pin) pin` at the Merkle sink's context
+`cx` (`jStart`, `jFrame`, `jFree`, `jFinish`; the model's part `keepModel_start`, `keepModel_frame`,
+`keepX_finish`), under the callees' contracts, the batch width in `1..512`, and the hypotheses it leaves open at
+each start (`KeepOpen`): for each pin the job bytes of the Merkle sink's job (`keepJob`), the closure's calls cut
+into its claims' steps (which gives its contract and `Steps`, `merkleJob_spec`), and `SinkReady`. Its footprint
+is `sinkFoot`'s, its step `sinkStep`'s.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -68,8 +69,8 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
 
 /-- **`commit_keeping` from its start to its stop**: from `CommitPre` at directive 3267, under the callees'
 contracts (each with `8` bytes of stack less than the fragment's), `CommitPost` at 3673 or a stop. `J` is the
-builder's state through the windows, at the pins `cM` fixes (`JStart`, `JFrame`, `JFree`, `JFinish`), with a sink
-job for each pin (`SinkReady`, `SinkFoot`, `SinkStep`). -/
+builder's state through the windows, at the pins `cM` fixes (`JStart`; `JFrame`, `JFree`, `JFinish` at pins with
+an entry), with a sink job for each pin (`SinkReady`, `SinkFoot`, `SinkStep`). -/
 theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat} {tb0 : BitVec 64} {off0 : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
@@ -77,8 +78,10 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
-    (hJF : ∀ pin, JFrame σ0 T sc m0 (J pin)) (hJE : ∀ pin, JFree rt Sf σ0 T sc m0 (J pin))
-    (hJX : ∀ pin, JFinish σ0 T sc lanes m0 msg (J pin))
+    (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
+    (hJE : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFree rt Sf σ0 T sc m0 (J pin))
+    (hJX : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
+      JFinish σ0 T sc lanes m0 msg (J pin))
     (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
       SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
       SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
@@ -111,14 +114,14 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
     refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
     obtain ⟨j, Jb, H, hsink, hsteps, hJR, hJT, hJS⟩ := hsk pin hps
-    refine (windows_run hp h hSr hSm htr htb hoff hmc hsink hsteps (hJF pin) hJR hJT hJS _ rfl hL).bind
+    refine (windows_run hp h hSr hSm htr htb hoff hmc hsink hsteps (hJF pin hps) hJR hJT hJS _ rfl hL).bind
       fun s hs => ?_
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
-    · refine (cFr_step hp h hSf hfree (hJF pin) (hJE pin) hFr).bind fun s ⟨_, hF⟩ => ?_
-      refine (cF_step hp h hSm hmc (hJF pin) hF).bind fun s ⟨_, hC2⟩ => ?_
-      exact (cC2_step hp h hSx hfn (hJF pin) (hJX pin) hC2).bind fun s hs =>
+    · refine (cFr_step hp h hSf hfree (hJF pin hps) (hJE pin hps) hFr).bind fun s ⟨_, hF⟩ => ?_
+      refine (cF_step hp h hSm hmc (hJF pin hps) hF).bind fun s ⟨_, hC2⟩ => ?_
+      exact (cC2_step hp h hSx hfn (hJF pin hps) (hJX pin hps) hC2).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
-    · exact (cC_step hp h hSx hfn (hJF pin) (hJX pin) hC).bind fun s hs =>
+    · exact (cC_step hp h hSx hfn (hJF pin hps) (hJX pin hps) hC).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
     · exact stop s hs
   -- `cS` to `cP`: the shape and the plan
@@ -154,45 +157,42 @@ end
 section
 variable [Host]
 
-/-- **The Merkle sink's job at the blocks `pin`**: the builder at `1344(%rsp)`, its nodes at `base` and counters at
-`uptr`, the claims' effect with the model's flags at the window's buffer `pin.buf`, `Pre` `MerklePre`. -/
-noncomputable abbrev keepJob (m0 : MachineData) (pin : JPins) (cx : Ctx) (base units : BitVec 64) (uptr : Nat → BitVec 64)
-    (N cut wt : Nat) (lh : LeafHasher) (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop)
-    (blk : Nat → List K) : SinkJob :=
-  merkleJob (frameAt m0 1344) base units uptr N cut lh tabs Arena Free
-    (merkleEff cx (frameAt m0 1344) base uptr N cut Arena pin.buf)
-    (MerklePre cx (frameAt m0 1344) base uptr N cut Arena Free wt blk)
+/-- The finished rows of the block from row `f` of `2^k` rows, `k` the block log (`blockRows` of `keepArgs`). -/
+def keepBlk (T : Nat) (m0 : MachineData) (msg : List K) : Nat → List K :=
+  blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) (keepLog T m0)
+    (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0)))
+
+open Classical in
+/-- The Merkle sink's heap: the flags' block once allocated. -/
+noncomputable def keepHeap (m0 : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
+  if OnceDone (frameAt m0 1344) d then [(flagsPtr (frameAt m0 1344) d, flagsLen (frameAt m0 1344) d)] else []
+
+/-- **The Merkle sink's job at the blocks `pin`**: the builder at `1344(%rsp)`, its nodes at `pin.np` and
+counters at `pin.ups`, the claims' effect with the model's flags at the window's buffer `pin.buf`, `Pre`
+`MerklePre` with the windows' tasks and the blocks' finished rows. -/
+noncomputable abbrev keepJob (cx : Ctx) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (msg : List K)
+    (pin : JPins) : SinkJob :=
+  merkleJob (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
+    (builder0 lanes m0).leaves [] (keepArena m0 pin) (keepFree T sc)
+    (merkleEff cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
+      (keepArena m0 pin) pin.buf)
+    (MerklePre cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
+      (keepArena m0 pin) (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepBlk T m0 msg))
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0` (the runtime at `σ0`, `T` workers, the
 scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Sr`/`Ss` the stack of `transform` and of its
-sink: for each pin, the Merkle sink's job (`keepJob`) with its job bytes `Jb` and heap `H`, the closure's calls cut
-into its claims' steps (`ClosureMatchesSteps`); its layout, the thread-local memory `Free` among the scratch
-cells, the flags' bytes at `pin.buf` in `Arena`, `Arena` of the memory the runtime could change at the start and
-off the table's blocks, the builder's nodes and counters in its regions, `2^h` leaves, the bytes the invariant reads
-off `F`, and `2^b` rows of `rowBytes` bytes a block (`merkleJob_spec`, `sinkFoot`); and the job's clauses at
-`transform`'s calls (`SinkReady`) and step (`SinkStep`) of `JInst` with the model's part `keepModel`. -/
+sink: for each pin with an entry and the Merkle sink's context `cx`, the job bytes `Jb` of its job (`keepJob`),
+the closure's calls cut into its claims' steps (`ClosureMatchesSteps`), and the job's clauses at `transform`'s
+calls (`SinkReady`) for `JInst` with the model's part `keepModel`. -/
 def KeepOpen (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
-    ∃ (cx : Ctx) (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut wt : Nat) (lh : LeafHasher)
-      (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop) (blk : Nat → List K)
-      (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
-    Sink.ClosureMatchesSteps rt Ss (keepSink m0) (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk)
-      Jb H (MerkleInst.cstep cx (frameAt m0 1344) base uptr N cut Arena fun _ => pin.buf) MerkleInst.l0 cx.sh.b
-      (fun _ _ => True) ∧
-    MerkleInst.Layout (frameAt m0 1344) base uptr N cut Arena Free ∧
-    (∀ q, Free q → ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) ∧
-    NoWrap pin.buf cx.G0 ∧ (∀ i < cx.G0, Arena (pin.buf + BitVec.ofNat 64 i)) ∧
-    (∀ q, Arena q → RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (tableBlocks m0 pin.ev pin.tb) q) ∧
-    (∀ i st done d fp, keepModel T lanes m0 msg pin i st fp done d →
-      BuilderAt d (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp → ∀ q, InBuilder base uptr N cut q →
-        ∃ r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail, InRange r.1 r.2 q) ∧
-    N = 2 ^ cx.sh.h ∧ (∀ q, MerkleInst.F (frameAt m0 1344) q → ¬ MerkleRead (frameAt m0 1344) units N tabs q) ∧
-    (∀ f, 8 * (blk f).length = 2 ^ cx.sh.b * lh.rowBytes) ∧ 0 < lh.rowBytes ∧
-    SinkReady rt Sr σ0 T pool wp cell sc m0 msg (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk)
-      Jb H (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin) ∧
-    SinkStep rt Sr σ0 T pool wp cell sc m0 msg (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk) H
-      (JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin)
+  ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∀ cx, KeepCtx cx T lanes m0 msg →
+    ∃ Jb : BitVec 64 → Prop,
+    Sink.ClosureMatchesSteps rt Ss (keepSink m0) (keepJob cx T sc lanes m0 msg pin) Jb (keepHeap m0)
+      (MerkleInst.cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
+        (builder0 lanes m0).cut (keepArena m0 pin) fun _ => pin.buf) MerkleInst.l0 cx.sh.b (fun _ _ => True) ∧
+    SinkReady rt Sr σ0 T pool wp cell sc m0 msg (keepJob cx T sc lanes m0 msg pin) Jb (keepHeap m0)
+      (JInst σ0 T sc lanes m0 (keepModel cx T sc lanes m0 msg pin) pin)
 
 end
 
@@ -201,7 +201,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
 /-- **`commit_keeping`'s contract** (`CommitSpec`) from 3267 to 3673 of `code` placed at `k`: under the callees'
 contracts, each with `8` bytes of stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what
-the proof leaves open at each start (`KeepOpen`). -/
+the proof leaves open at each start (`KeepOpen`). `J` is `JInst` with the model's part `keepModel` at the Merkle
+sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`), reading only the builder
+(`keepModel_frame`), giving `finish`'s tree after the windows (`keepX_finish`); the sink's contract and `Steps`
+(`merkleJob_spec`), footprint (`sinkFoot`) and step (`sinkStep`, `keepX_step`). -/
 theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
@@ -213,16 +216,34 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
   intro σ0 T pool wp sc msg htb hoff m0 h
   have hS : 8 ≤ S := by omega
+  obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
   refine keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
-    (J := fun pin => JInst σ0 T sc lanes m0 (keepModel T lanes m0 msg pin) pin)
-    (jStart fun _ => keepModel_zero) (fun _ => jFrame keepModel_frame)
-    (fun _ => jFree keepModel_frame fun _ ha =>
+    (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx T sc lanes m0 msg pin) pin)
+    (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
+    (fun _ ⟨_, _, hps⟩ => jFree (keepModel_frame hps) fun _ ha =>
       prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
-    (fun _ => jFinish (keepModel_finish h hl0 hl)) fun pin hps => ?_
-  obtain ⟨cx, base, units, uptr, N, cut, wt, lh, tabs, Arena, Free, blk, Jb, H, hm, hL, hFree, hnw, hfa, hA, hIB,
-    hN, hFR, hlen, hrb, hR, hJS⟩ := hopen σ0 T pool wp sc msg m0 h pin hps
-  obtain ⟨hsink, hsteps⟩ := merkleJob_spec hm hL ⟨hnw, hfa⟩ hN hFR hlen hrb
-  exact ⟨_, Jb, H, hsink, hsteps, hR, sinkFoot hL hFree hfa hA hIB, hJS⟩
+    (fun _ ⟨_, _, hps⟩ => jFinish fun b st _ done _ hb hw hM =>
+      keepX_finish h hl0 hl (b_of_pin h hps).2 (keepLog_cut h) b st done hb hw hM.2)
+    fun pin ⟨σ, d, hps⟩ => ?_
+  obtain ⟨Jb, hm, hR⟩ := hopen σ0 T pool wp sc msg m0 h pin ⟨σ, d, hps⟩ cx hcx
+  have hL := layout_of_pin h hS hps
+  have hI := inv_of_pin h hS hps
+  have hfa := flags_of_pin h hcx hps
+  have hN : 2 ^ codeLogOf m0 = 2 ^ cx.sh.h := by rw [hcx.hh]
+  have hrw := (log_rw_pos h).2
+  obtain ⟨hsink, hsteps⟩ := merkleJob_spec hm hL hfa hN (read_off_F hI)
+    (fun f => by
+      rw [hcx.hb]
+      show 8 * ((List.range (2 ^ keepLog T m0 * rwOf m0)).map _).length = 2 ^ keepLog T m0 * (8 * rwOf m0)
+      rw [List.length_map, List.length_range, Nat.mul_left_comm])
+    (by show 0 < 8 * rwOf m0; omega)
+  have hbb := (b_of_pin h hps).2
+  refine ⟨_, Jb, keepHeap m0, hsink, hsteps, hR,
+    sinkFoot hL (fun _ hq => hq) hfa.2 (arena_of_pin hps) (keepModel_regions hps),
+    sinkStep h hSr hL (fun q hq => (hI.1 q (.inr (.inr (.inr (.inl hq))))).2.1) hfa (arena_of_pin hps)
+      (read_off_F hI) (fun d ho => by simp [keepHeap, ho]) hcx.hl hcx.hlh hcx.hh.symm hN
+      (hcx.hh ▸ (log_rw_pos h).1) hrw (fun _ _ _ => hcx.hb.symm) (by rw [hcx.hb, hcx.hh]; exact hbb)
+      (b_of_pin h hps).1 (ups_of_pin hps).1 (ups_of_pin hps).2 (keepX_step hcx hbb)⟩
 
 #guard_axioms keep_spec
 

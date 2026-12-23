@@ -6,16 +6,14 @@ public import ProverAsm.Commit.X64.Keep.JInst
 /-!
 # `commit_keeping`'s windows: the model's part of `J`
 
-`keepModel … pin i st fp done` is `JInst`'s model's part at the blocks `pin` after `i` windows: the builder `st` is
-`new`'s (`builder0`) with the blocks of `2^k` rows of the windows done so far absorbed in some order, `k` the
-block log of `transform`'s calls (`keepLog`, `TransformArgs.blockLog` of `keepArgs`), and its flags `done` those
-blocks. The windows go from the last (`keepArgs`' first row `2^(N - b) · (w - 1)`, `w` the windows left), so after
-`i` of `2^b` windows the blocks absorbed are those from row `2^(N - b) · (2^b - i)` on. Once a window is absorbed
-its blocks fit the builder's cut (`MerkleFits`' cut clause), so the block log is at least the cut's levels.
+`keepX … pin i st done` is the caller's part of `J`'s model (`merkleModelX`'s `X`) at the blocks `pin` after `i`
+windows: the builder `st` is `new`'s (`builder0`) with the blocks of `2^k` rows of the windows done so far absorbed
+in some order, `k` the block log of `transform`'s calls (`keepLog`, `TransformArgs.blockLog` of `keepArgs`), and
+`done` those blocks. The windows go from the last (`keepArgs`' first row `2^(N - b) · (w - 1)`, `w` the windows
+left), so after `i` of `2^b` windows the blocks absorbed are the tasks from `2^(N - k - b) · (2^b - i)` on.
 
-- `keepModel_frame`: it reads no memory (`ModelFrame`).
-- `keepModel_zero`: it holds of `new`'s builder, no block done.
-- `keepModel_finish`: after all `2^b` windows (`b` the pin's), `finish` returns `commitKeeping`'s tree, whose
+- `keepX_zero`: it holds of `new`'s builder, no block done.
+- `keepX_finish`: after all `2^b` windows (`b` the pin's), `finish` returns `commitKeeping`'s tree, whose
   nodes are the committed word's (`commitKeeping_spec`).
 -/
 
@@ -38,27 +36,24 @@ def keepRows (msg : List K) (m0 : MachineData) (k : Nat) : Nat → List (List UI
   commitRows (encodeBuf (ProverAsm.Model.Ntt.AdditiveNtt.standard (logN - 6 + proveCommitLoc.rate m0)) msg.toArray
     nLanes rw (logN - 6) (proveCommitLoc.rate m0)) rw k
 
-/-- **The model's part of `J`** at the blocks `pin` after `i` windows, `T` workers, the batch width `lanes`: at most
-`2^b` windows (`b` the pin's), the block log at least the cut's levels once a window is absorbed, and `st` `new`'s
-builder with the windows' blocks of `2^k` rows absorbed in some order `order`, its flags `done` those blocks. -/
-def keepModel (T lanes : Nat) (m0 : MachineData) (msg : List K) (pin : JPins) : JModel := fun i st _ done _ =>
-  let N := codeLogOf m0
-  let k := keepLog T m0
-  i ≤ 2 ^ pin.b ∧ (0 < i → cutFrom ≤ 2 ^ N → cutLevels ≤ k) ∧
-    ∃ order : List Nat,
-      order.Perm (List.range' ((2 ^ pin.b - i) * 2 ^ (N - pin.b) / 2 ^ k) (i * 2 ^ (N - pin.b) / 2 ^ k)) ∧
+/-- **What the windows absorbed** at the blocks `pin` after `i` windows, `T` workers, the batch width `lanes`: at
+most `2^b` windows (`b` the pin's), and `st` `new`'s builder with the windows' blocks of `2^k` rows absorbed in some
+order `order`, `done` those blocks: the windows go from the last, so after `i` windows the blocks from
+`tw · (2^b - i)` on, `tw = 2^(N - k - b)` a window. -/
+def keepX (T lanes : Nat) (m0 : MachineData) (msg : List K) (pin : JPins) : Nat → Builder → (Nat → Bool) → Prop :=
+  fun i st done =>
+    let N := codeLogOf m0
+    let k := keepLog T m0
+    i ≤ 2 ^ pin.b ∧ ∃ order : List Nat,
+      order.Perm (List.range' (2 ^ (N - k - pin.b) * (2 ^ pin.b - i)) (2 ^ (N - k - pin.b) * i)) ∧
       st = Builder.absorbAll keccakF1600 k (keepRows msg m0 k) order (builder0 lanes m0) ∧
       ∀ g, done g = true ↔ g ∈ order
 
 variable {T lanes : Nat} {m0 : MachineData} {msg : List K} {pin : JPins}
 
-/-- **The model's part reads no memory.** -/
-theorem keepModel_frame : ModelFrame (keepModel T lanes m0 msg pin) :=
-  fun _ _ _ _ _ _ _ _ _ _ h _ _ => h
-
-/-- **The model's part holds of `new`'s builder**, no block done. -/
-theorem keepModel_zero (d : DataMem) : keepModel T lanes m0 msg pin 0 (builder0 lanes m0) none (fun _ => false) d :=
-  ⟨Nat.zero_le _, fun h => absurd h (Nat.lt_irrefl 0), [], by simp, rfl, by simp⟩
+/-- **Before the windows** `new`'s builder, no block done. -/
+theorem keepX_zero : keepX T lanes m0 msg pin 0 (builder0 lanes m0) (fun _ => false) :=
+  ⟨Nat.zero_le _, [], by simp, rfl, by simp⟩
 
 /-- The block log is at most the codeword's log. -/
 theorem keepLog_le : keepLog T m0 ≤ codeLogOf m0 := by
@@ -80,17 +75,18 @@ theorem builder0_eq (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   rw [builder0, hnl, codeLogOf]
   rfl
 
-/-- **After all `2^b` windows `finish` returns the committed word's tree**: the model's part after `2^b` windows,
-`b` the pin's (its window of as many words), gives a tree `finish` returns of `2^N` leaves, cut at `cutOf N`, with
-the committed word's nodes from the cut up (`commitKeeping_spec`), the batch width in `1..512`. -/
-theorem keepModel_finish (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hl0 : 0 < lanes)
-    (hl : lanes ≤ 512) :
-    ∀ b st fp done d, b ≤ 1 → winWords m0 b = winWords m0 pin.b → keepModel T lanes m0 msg pin (2 ^ b) st fp done d →
+/-- **After all `2^b` windows `finish` returns the committed word's tree**: what the windows absorbed after `2^b`
+windows, `b` the pin's (its window of as many words), gives a tree `finish` returns of `2^N` leaves, cut at
+`cutOf N`, with the committed word's nodes from the cut up (`commitKeeping_spec`), the batch width in `1..512`. -/
+theorem keepX_finish (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hl0 : 0 < lanes)
+    (hl : lanes ≤ 512) (hbb : keepLog T m0 + pin.b ≤ codeLogOf m0)
+    (hcut : cutFrom ≤ 2 ^ codeLogOf m0 → cutLevels ≤ keepLog T m0) :
+    ∀ b st done, b ≤ 1 → winWords m0 b = winWords m0 pin.b → keepX T lanes m0 msg pin (2 ^ b) st done →
       ∃ t, st.finish = some t ∧ t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
         ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
           t.node j i = treeNode (codeLogOf m0)
             (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i := by
-  rintro b st fp done d hb hw ⟨hi, hcut, order, hperm, hst, -⟩
+  rintro b st done hb hw ⟨hi, order, hperm, hst, -⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hlen, h6, hρ, h57, ⟨nL, hsize, hn1, hn64⟩, -⟩ := id h
   have hrw : 0 < rwOf m0 := by
     have hnl : nLanesOf m0 = nL := by rw [nLanesOf, hlen, hsize, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
@@ -108,12 +104,12 @@ theorem keepModel_finish (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
   subst hbp
   have hk := keepLog_le (T := T) (m0 := m0)
   have hperm' : order.Perm (List.range (2 ^ (codeLogOf m0 - keepLog T m0))) := by
-    rw [Nat.sub_self, Nat.zero_mul, Nat.zero_div, ← Nat.pow_add, Nat.add_sub_cancel' (by omega : pin.b ≤ codeLogOf m0),
-      Nat.pow_div hk (by decide), ← List.range_eq_range'] at hperm
+    rw [Nat.sub_self, Nat.mul_zero, ← Nat.pow_add, show codeLogOf m0 - keepLog T m0 - pin.b + pin.b =
+      codeLogOf m0 - keepLog T m0 by omega, ← List.range_eq_range'] at hperm
     exact hperm
   obtain ⟨t, ht, -, hc, hn, hnode⟩ := ProverAsm.Contract.Commit.Equiv.commitKeeping_spec msg
     (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) lanes (keepLog T m0) order nL hsize hn1 hn64 hl0 hl
-    (by omega) hk (hcut (Nat.two_pow_pos _)) hperm'
+    (by omega) hk hcut hperm'
   refine ⟨t, ?_, hn, hc, hnode⟩
   subst hst
   rw [← ht, builder0_eq h]
@@ -122,9 +118,8 @@ theorem keepModel_finish (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
 
 end
 
-#guard_axioms keepModel_frame
-#guard_axioms keepModel_zero
-#guard_axioms keepModel_finish
+#guard_axioms keepX_zero
+#guard_axioms keepX_finish
 
 end
 

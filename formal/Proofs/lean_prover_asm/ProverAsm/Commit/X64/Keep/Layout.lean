@@ -147,7 +147,7 @@ theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     Layout (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
       (keepArena m0 pin) (keepFree T sc) := by
-  obtain ⟨-, -, ⟨hB, hfr, hpw⟩, -, hos, hnwo, hbuf, -⟩ := hps
+  obtain ⟨-, -, ⟨hB, hfr, hpw⟩, -, hos, hnwo, hbuf, -, -⟩ := hps
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
   rw [hnl] at hnw hups
@@ -233,7 +233,7 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena m0 pin) (keepFree T sc) d.dmem := by
-  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, hos, -, hbuf, -⟩ := hps
+  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, hos, -, hbuf, -, -⟩ := hps
   have hMA := merkleAt_of_builderAt hB
   obtain ⟨-, hpow, hcl, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
