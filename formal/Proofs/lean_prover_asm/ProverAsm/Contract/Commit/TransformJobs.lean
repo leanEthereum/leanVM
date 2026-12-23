@@ -382,7 +382,8 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       (fun q ↦ InRegions (rs ++ [win]) q ∨ (sink.isSome ∧ J q))
       (deepReady p lt firstRow w (sink.map (·.2)))
       (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
-      (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q) (LiveInHeap T H)
+      (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
+      (LiveInHeap T H)
 
 /-! ## `hand_over` -/
 

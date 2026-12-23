@@ -555,7 +555,9 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
 `Same`, but for the scratch stack, the pool's counter, `Free` and `RtMem` outside `NewLive`; the
 runtime goes to that frame's `σ'` and `lines'` (`RtStep`), with the job's heap in place there
-(`JobHeap`); the callee-saved registers are kept and the direction flag is clear. -/
+(`JobHeap`) and each block live there that was not live in `σ` or was a scratch line in `lines` in the
+job's heap there or a scratch line in `lines'` (`NewLiveIn` with the heap as `extra`); the callee-saved
+registers are kept and the direction flag is clear. -/
 def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
     (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop)
     (rt : Runtime) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
@@ -566,7 +568,8 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-    RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem) ∧
+    RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
+    NewLiveIn σ σ' T lines lines' (H m'.dmem)) ∧
     Saved m m' ∧ m'.df = false
 
 /-! ### A linearizable job's code, step by step -/
@@ -848,7 +851,10 @@ trampoline's code realizing the steps (`StepsRealized`), meets `DrainPre` and ei
 entry among `Fresh`, the trampoline's contract need hold only on claims from runtime states with the
 same property (`JobSpecIn`): in the sequential view each claim runs from the state the claims before
 it left, and each of their posts (`RtStep`) hands out only what the runtime owned, unmapped memory
-or an old scratch line, so only memory the runtime could hand out at `drain`'s entry.
+or an old scratch line, so only memory the runtime could hand out at `drain`'s entry. Each claim leaves
+live, of the blocks new to it, only blocks of the job's heap and scratch lines, and drops no block from the
+heap (`JobSpecInLive` at `LiveInHeap`), so the dispatch does too (`DrainPostAnyOrder`'s
+`NewLiveIn`; `TCB-runtime.md`).
 
 `StepsRealized` ties the trampoline's code to `steps`: run from any boundary of a claim, on memory
 that the job's representation relates to the model's state, the code runs the claim's next segment of
@@ -873,7 +879,8 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
     (Free : BitVec 64 → Prop) (σ : RtState) (tbs : Nat → BitVec 64)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop),
-    UpToBlocks eff Same B P → JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh →
+    UpToBlocks eff Same B P →
+      JobSpecInLive rt S T tbs off job cell Inv J Ready eff Same H Fresh (LiveInHeap T H) →
       HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
