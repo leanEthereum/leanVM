@@ -23,8 +23,7 @@ import LeanVM.Guest.Value.Bits
 * `pwSibs`: the walk's siblings read off the frames of its windows' calls, the arm of a window the
   one its order bits pick (`logGT`);
 * **`pcsWalk_walked`**: under a call relation unfolding at a frame map, the walk's statements walk
-  the path's windows along `pwSibs`; **`pcsWalk_sound`**: so they have the walk's meaning
-  (`MeaningPcsWalkIf`).
+  the path's windows along `pwSibs`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -188,13 +187,6 @@ theorem pcsWalk_walked {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) {leaf 
     cases hr
     simp only [hx, logGT_gen_pow hk (by decide)]
     exact ⟨length_shakeSibs _ _ _, hrun d' hd'⟩) d q hd hwins
-
-/-- **The walk's meaning**: under a call relation unfolding at a frame map, the walk's statements
-walk a path's windows along some siblings, the node above them read through `pwTop`. -/
-theorem pcsWalk_sound {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) {leaf wins rec : V}
-    {w c : ℕ} (h : BlockOkC C rd σ (pcsWalkT leaf wins rec w c)) :
-    MeaningPcsWalkIf w rd (σ leaf) (σ wins) (σ rec) (pwTop σ leaf c w) :=
-  fun _ _ hd hwins ↦ ⟨_, pcsWalk_walked hU h hd hwins⟩
 
 end
 end LeanVM.Guest.B1.Pcs

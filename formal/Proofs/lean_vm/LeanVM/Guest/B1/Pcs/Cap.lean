@@ -28,8 +28,8 @@ leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
 * `pcs_cap_loop_iff`, `pcs_cap_iff`: the loop's body and the function, from their core IR;
 * `CapStep`: what the loop checks of the node `x`. A flagged node is the hash of its children
   (`pcs_cap_node`), and an unflagged one has its children's flags zero;
-* **`pcs_cap_sound`**, `pcs_cap_complete`, **`pcs_cap_holds`**: the function's relation is that
-  every node below `nodes` passes `CapStep`;
+* **`pcs_cap_sound`**, `pcs_cap_complete`: the function's relation and every node below `nodes`
+  passing `CapStep`, each way;
 * `capFlagAt`: a node's flag read off memory. **`capHeap_of_steps`**, **`pcs_cap_capHeap`**: the
   cap's nodes read off memory (`capNode`, the witness's reading) and these flags satisfy `CapHeap`,
   so `CapHeap.capOk` gives `LeanPcs.CapOk` of them;
@@ -200,14 +200,6 @@ theorem pcs_cap_complete {rd : Reader} {cap flags : E} {nodes : ℕ} (hn : 1 ≤
   · have := pcs_cap_loop_complete hs (nodes - 2) 1 le_rfl (by omega)
     rw [pow_one] at this
     exact ⟨_, this⟩
-
-/-- **`pcs_cap`'s relation is its checks**, for `nodes_g = g^nodes`, `nodes` below the order of
-`g`: it returns nothing and every node below `nodes` passes `CapStep`. -/
-theorem pcs_cap_holds {rd : Reader} {cap flags : E} {rets : List E} {nodes : ℕ} (hn1 : 1 ≤ nodes)
-    (hn : nodes < ordG) :
-    coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ nodes] rets ↔
-      rets = [] ∧ ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x :=
-  ⟨pcs_cap_sound hn rfl, fun ⟨hr, hs⟩ ↦ hr ▸ pcs_cap_complete hn1 hs⟩
 
 /-! ## The cap's nodes and flags, read off memory -/
 

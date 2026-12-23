@@ -28,8 +28,6 @@ The siblings and the nodes a frame holds are `ShakeFrame.lean`'s `shakeSibs k le
 * `shakeNodeIn_eq`: the nodes read off the frame are `d` climbed along the frame's siblings.
 * `shakeLevels_holds`: the body returns that address; `shakeLevels_call`: the same of a call under a
   call relation unfolding at a frame map, the siblings read off the callee's frame.
-* **`shake_window_holds`, `shake_part_holds`**: every specialization's relation gives
-  `MeaningShakeLevelsIf`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -400,31 +398,6 @@ theorem partLevels_pos (a : ℕ) : 1 ≤ partLevels a := by
 theorem partLevels_le (a : ℕ) : partLevels a ≤ 6 := by
   unfold partLevels
   split_ifs <;> omega
-
-/-- **`shake_window`'s relation is the levels' meaning**, every specialization: six levels of
-order bits `k`. -/
-theorem shake_window_holds {k : ℕ} (hk : k < 64) (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd (shakeWindowNames.getD k 0) args rets) :
-    MeaningShakeLevelsIf qw k rd args rets :=
-  have ⟨_, hf, hp, hb⟩ := shake_window_fn hk
-  shakeLevels_meaning (by decide) (by decide) hf hp hb rd args rets h
-
-/-- **`shake_part`'s relation is the levels' meaning**, every specialization: the part `a`'s
-levels and order bits. -/
-theorem shake_part_holds {a : ℕ} (ha : a < 62) (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd (shakePartNames.getD a 0) args rets) :
-    MeaningShakeLevelsIf (partLevels a) (partBits a) rd args rets :=
-  have ⟨_, hf, hp, hb⟩ := shake_part_fn ha
-  shakeLevels_meaning (partLevels_pos a) (partLevels_le a) hf hp hb rd args rets h
-
-/-- **A call of `shake_window__L{k}`**, under a call relation unfolding at `V`: the returned pointer
-reads a run of the six siblings in the callee's frame. -/
-theorem shake_window_call {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V) {k : ℕ}
-    (hk : k < 64) {args rets : List E} (h : C (shakeWindowNames.getD k 0) args rets) :
-    ∃ node run : E, args = [node] ∧ rets = [run] ∧ ∀ d : Digest320, NodeIf rd node d →
-      RunIf rd run d k (shakeSibs k 6 (V (shakeWindowNames.getD k 0) args rets)) :=
-  have ⟨_, hf, hp, hb⟩ := shake_window_fn hk
-  shakeLevels_call hU (by decide) (by decide) hf hp hb h
 
 /-- **A call of `shake_part__L{a}`**, under a call relation unfolding at `V`: the returned pointer
 reads a run of the part's siblings in the callee's frame. -/

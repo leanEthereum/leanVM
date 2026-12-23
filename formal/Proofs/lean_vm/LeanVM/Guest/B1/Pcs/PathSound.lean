@@ -18,8 +18,6 @@ import LeanVM.Guest.B1.Pcs.SameDigest
 * `pcsPathT_holds`: `pcs_path`'s body holds exactly when its statements before the return do, and
   it returns `0`;
 * `ppMerge_at`: `pcs_merge` with its part's dispatch, the part's run a hypothesis;
-* **`pcsPath_meaning`**: `pcs_path`'s body has its meaning (`MeaningPcsPath`), where the window
-  walk, `shake_part` and `pcs_same_digest` have theirs;
 * `WalkSibs`, `PartSibs`: the siblings of a window walk and of a `shake_part` call, read off the
   callees' frames;
 * `pathWitnessOf`: the walked path read off a frame of `pcs_path`, the siblings of the levels it
@@ -126,45 +124,6 @@ theorem ppMerge_at (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 : w
     exact ppMerge_sound hw4 hd hsame hB hpre hT hW1 hl2 (fun _ ↦ by rw [← hbits]; exact hr2)
 
 /-! ## The meaning -/
-
-/-- **`pcs_path`'s body has its meaning**, where the window walk, `shake_part` and
-`pcs_same_digest` have theirs. -/
-theorem pcsPath_meaning (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4)
-    (hc : c < 3 + 6 * w) (hcd8 : cd ≤ 8)
-    (hwalk : ∀ {leaf wins rec : V} {n k : ℕ}, BlockOkC C rd σ (pcsWalkT leaf wins rec n k) →
-      MeaningPcsWalkIf n rd (σ leaf) (σ wins) (σ rec) (pwTop σ leaf k n))
-    (hpart : ∀ a < 62, ∀ args rets, C (shakePartNames.getD a 0) args rets →
-      MeaningShakeLevelsIf (partLevels a) (partBits a) rd args rets)
-    (hsame : ∀ args rets, C fn_idx% «pcs_same_digest» args rets → MeaningPcsSameDigest args rets)
-    {rets : List E} (h : Stmt.HoldsList C rd σ (pcsPathT c w) False (fun rs ↦ rs = rets)) :
-    MeaningPcsPath c w cd rd (ppParams.map σ) rets := by
-  obtain ⟨hB, hr⟩ := pcsPathT_holds h
-  refine ⟨hr, fun j ws folds q row wins fold hpre ↦ ?_⟩
-  unfold pcsPathA at hB
-  by_cases h2 : c < 2
-  · rw [ite_eq_left h2] at hB
-    obtain ⟨hWk, hwins⟩ := ppReach_walk hB hpre
-    obtain ⟨sibs, hW⟩ := hwalk hWk _ q hpre.node hwins
-    exact ⟨_, rfl, rfl, rfl, ppReach_sound hκ hrd h2 hw4 hcd8 hB hpre hW 0⟩
-  · rw [ite_eq_right h2] at hB
-    by_cases h3 : c = 2
-    · subst h3
-      rw [ite_eq_left rfl] at hB
-      exact ⟨_, rfl, rfl, rfl, ppSame_sound hrd hw4 hcd8 hB hpre 0⟩
-    · rw [ite_eq_right h3] at hB
-      obtain ⟨d, rfl⟩ : ∃ d, c = 3 + d := ⟨c - 3, by omega⟩
-      rw [Nat.add_sub_cancel_left] at hB
-      have hd : d < qw * w := by rw [qw_eq]; omega
-      obtain ⟨o, -, -, hwins, hk⟩ := ppMerge_at hκ hrd hw4 hd hcd8 hsame hB hpre
-      obtain ⟨s1, hW1⟩ := hwalk (ppMerge_parts hB).2.2.2.1 _ q hpre.node hwins
-      obtain ⟨h0, h1⟩ := hk s1 hW1
-      by_cases hb0 : ppB d = 0
-      · exact ⟨_, rfl, rfl, rfl, h0 hb0⟩
-      · obtain ⟨a, ha, -, hlv, -, hcall, hnode, hfin⟩ := h1 hb0
-        obtain ⟨run, hrun, hm⟩ := hpart a ha _ _ hcall
-        obtain ⟨s2, hl2, hr2⟩ := hm _ hnode
-        cases hrun
-        exact ⟨_, rfl, rfl, rfl, hfin s2 (hl2.trans hlv) hr2⟩
 
 /-! ## The walked path, off the frames -/
 

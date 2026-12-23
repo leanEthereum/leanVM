@@ -47,7 +47,7 @@ three cells.
   the witness reads;
 * `PcsQueriesSound`: what this module takes of `pcs_queries`, under a precondition `Pre` on the
   query records and the tables;
-* `MeaningPcsTreeP`, **`pcs_tree_sound`**: the function's meaning, from a call of it;
+* `MeaningPcsTreeP`: the function's meaning;
 * `treeFn_mem`, `levelFolds_eq`, `rowLen_level`, `pcsQueriesFns_getElem`: a level's
   specializations are deployed ones, at its base, folds and windows.
 -/
@@ -345,38 +345,6 @@ def MeaningPcsTreeP (base folds : ℕ) (Pre : Reader → E → E → ℕ → ℕ
         ∃ (root : Digest320) (phase : List LeanPcs.Opening), rets = digestOdd root ∧
           TreeOpens rd queries base as root (qw * w + cd) (rowLen base folds) positions phase
   | _, _ => False
-
-/-- **A call of a deployed `pcs_tree` has its meaning**, under a call relation below the program's
-that unfolds at a frame map, given `pcs_queries`' soundness (`PcsQueriesSound`). -/
-theorem pcs_tree_sound {p : FnId × ℕ × ℕ} (hp : p ∈ pcsTreeNames)
-    {Pre : Reader → E → E → ℕ → ℕ → ℕ → Prop} (hq : PcsQueriesSound p.2.1 p.2.2 Pre)
-    {rd : Reader} {C : CallRel} {V : FrameMap} (hV : UnfoldsVP coreProgram rd C V)
-    (hC : CallRel.Le C (coreProgram.Rel rd)) {args rets : List E} (h : C p.1 args rets) :
-    MeaningPcsTreeP p.2.1 p.2.2 Pre rd args rets := by
-  obtain ⟨fn, hfind, hpar, hbody⟩ := hV _ _ _ h
-  obtain ⟨fn', hfind', hpar', hbody'⟩ := ptFound hp
-  obtain rfl : fn = fn' := Option.some.inj (hfind.symm.trans hfind')
-  rw [hbody'] at hbody
-  rw [hpar'] at hpar
-  have hf : 1 ≤ p.2.2 ∧ 2 ^ p.2.2 - 2 < 64 := by
-    simp only [pcsTreeNames, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl <;> decide
-  generalize V p.1 args rets = σ at hpar hbody
-  subst hpar
-  intro cd w n as positions hcd1 hcd2 hw1 hw2 hn hnG hcapsel hwsel hpre hal has hpl hp64 hpos
-  obtain ⟨hE, ⟨flags, hlv, hre, hheap⟩, ⟨hw, r, hcall⟩, hr⟩ :=
-    pt_sound_at hC hf.1 hf.2 hbody hcd1 hcd2 hw1 hw2 hcapsel hwsel
-  have hnG' : σ (.n 3) = gen ^ n := hnG
-  rw [hnG', hlv, hre] at hcall
-  obtain ⟨ws, hm⟩ := hq rd C V hV hC (w - 1) cd n hw _ _ _ _ _ _ hcd1 hcd2 hn
-    (by rw [Nat.sub_add_cancel hw1]; exact hpre) hcall
-  rw [Nat.sub_add_cancel hw1] at hm
-  have hd : qw * w + cd ≤ 64 := by
-    have h1 : qw * w ≤ qw * pcsWindows := Nat.mul_le_mul_left _ hw2
-    have h2 : qw * pcsWindows + (pcsCapMin + pcsCaps) ≤ 64 := by decide
-    omega
-  obtain ⟨slots, ht⟩ := treeOpens_of_cap_queries hheap hm hd hn hpl hp64 hpos hal (hE as hal has)
-  exact ⟨_, _, hr, ht⟩
 
 /-! ## A level's specializations -/
 

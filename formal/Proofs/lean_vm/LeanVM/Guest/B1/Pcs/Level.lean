@@ -43,8 +43,7 @@ The tree's call is assumed to open a given phase (`MeaningPcsTreeAt`), which is 
 
 * **`pcs_level_soundW`**: under a call relation that unfolds at a frame map `V`, a call of a
   specialization runs the level, its phase the one the witness reads off the frames
-  (`levelPhaseOf`, `pcsLevelOf`'s);
-* **`pcs_level_sound`**: both specializations' relations give `MeaningPcsLevel`.
+  (`levelPhaseOf`, `pcsLevelOf`'s).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -439,30 +438,6 @@ theorem pcs_level_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
   refine ⟨d, next, g, hruns, ?_⟩
   rw [hphase, e2, e3]
   rfl
-
-open Classical in
-/-- **`pcs_level` is sound**: at level `i` of `2^n` words, a level before the final one, its
-relation gives `MeaningPcsLevel`, once its tree's relation opens some phase (`MeaningPcsTreeAt`). -/
-theorem pcs_level_sound {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
-    (rd : Reader)
-    (htree : ∀ a r, coreProgram.Rel rd (treeFn i) a r → ∃ phase, MeaningPcsTreeAt n i rd phase a r)
-    (args rets : List E) (h : coreProgram.Rel rd (levelFn i) args rets) :
-    MeaningPcsLevel n i rd args rets := by
-  obtain ⟨fn, hfind, hps, hbody⟩ := levelFn_is i
-  obtain ⟨σ, hargs, hb⟩ := (rel_iff_fnSem hfind _ _).mp h
-  obtain rfl : args = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3)] := by
-    rw [← hargs, hps]
-    simp [osParams, List.range_succ]
-  rw [hbody] at hb
-  obtain ⟨hr, hrun⟩ := level_holds (ph := fun a r ↦
-      if h : ∃ phase, MeaningPcsTreeAt n i rd phase a r then h.choose else [])
-    h16 h32 hi (fun _ _ _ h ↦ h) (fun a r hc ↦ by
-      have hex := htree a r hc
-      rw [dite_eq_left hex]
-      exact hex.choose_spec) hb
-  refine ⟨hr, fun S st hG hst hS hls hwt hsp ↦ ?_⟩
-  obtain ⟨d, next, g, hruns, -⟩ := hrun S st hG hst hS hls hwt hsp
-  exact ⟨d, next, g, hruns⟩
 
 end
 end LeanVM.Guest.B1.Pcs

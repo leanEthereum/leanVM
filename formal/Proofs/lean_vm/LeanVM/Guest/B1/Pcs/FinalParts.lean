@@ -30,7 +30,7 @@ The final level of leanPCS's opening checks every query's row against the final 
   table's inverses folded into one constant. `scaledBody yr` is its body, a template over `yr`
   (`scaledTable_ok`); `MeaningFinalScaled yr`; **`pcs_final_scaled_sound`**, and its converse
   **`pcs_final_scaled_complete`** on a memory that holds both copies (`scaledVals`, the honest
-  values): together `pcs_final_scaled_holds`.
+  values).
 * `pcs_final_folds(queries, hs, n_g, yr)` calls `final_folds__L{yr}`: every query's fold is the
   scaled polynomial's value at its position (`MeaningFinalFolds`). **`pcs_final_folds_sound`**;
   `pcs_final_folds_complete`: it holds where its `final_folds` does.
@@ -212,19 +212,6 @@ theorem pcs_final_scaled_complete : ∀ e ∈ scaledTable, ∀ (rd : Reader) {ms
       one_mul]
     exact lb
   · rw [ofArgs_n, Nat.add_comm, List.getD_cons_succ, List.getD_cons_succ]
-
-open Classical in
-/-- **`pcs_final_scaled`'s core IR is its meaning**, at every specialization. -/
-theorem pcs_final_scaled_holds : ∀ e ∈ scaledTable, ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd e.2 args rets ↔ MeaningFinalScaled e.1 rd args rets := by
-  intro e he rd args rets
-  refine ⟨pcs_final_scaled_sound e he rd args rets, fun h ↦ ?_⟩
-  rcases args with _ | ⟨msg, _ | ⟨hs, _ | ⟨_, _⟩⟩⟩ <;> try exact h.elim
-  obtain ⟨rfl, hc⟩ := h
-  exact pcs_final_scaled_complete e he rd
-    (fun c ↦ if h : c < 2 ^ e.1 then (hc c h).choose else 0) fun c h ↦ by
-      rw [dite_eq_left h]
-      exact (hc c h).choose_spec
 
 /-! ## `pcs_final_folds` -/
 

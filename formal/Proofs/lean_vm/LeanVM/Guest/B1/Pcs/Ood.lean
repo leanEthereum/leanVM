@@ -25,8 +25,6 @@ reads its hinted limb in a sum before the `assert_in_k` that names it).
 * **`pcs_ood_coordinate_iff`**: on a memory image, the window table, four cells with zero top
   limbs that hold the out-of-domain input, and `b = g^i` with `i < 32`, the function's core
   relation is "it returns `oodCoordinate n root i`".
-* `pcs_ood_coordinate_meaning`: `MeaningOodCoordinate n root i` (`Roles.lean`) of the returned
-  word, for `i < n ≤ 32`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -82,19 +80,6 @@ theorem pcs_ood_coordinate_iff {rd : Reader} (hr : GrindImage rd) {tabs c0 c1 c2
   ((rel_iff_sem find% «pcs_ood_coordinate» _ _).trans
     (Map.checkC_sem_iff oc_linked _ _ (oc_callsOk rd))).trans
     (ocRef_sem ht hi (fun x rets => pcs_reverse_holds hr ht x rets) hbytes htop rets)
-
-/-- **`pcs_ood_coordinate` returns a coordinate of the out-of-domain point**
-(`MeaningOodCoordinate`), for a commitment to `2^n` words, `n ≤ 32`, and `b = g^i`, `i < n`. -/
-theorem pcs_ood_coordinate_meaning {rd : Reader} (hr : GrindImage rd) {tabs c0 c1 c2 rend : E}
-    (ht : WinTabs rd tabs) {n i : ℕ} {root : Digest320} (hin : i < n) (h32 : n ≤ 32)
-    (hbytes : cellsBytes [c0, c1, c2, rend] = oodInput n root ++ List.replicate 11 0)
-    (htop : c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0) {ret : E}
-    (h : coreProgram.Rel rd fn_idx% «pcs_ood_coordinate» [tabs, c0, c1, c2, rend, gen ^ i] [ret]) :
-    MeaningOodCoordinate n root i ret := by
-  have he := (pcs_ood_coordinate_iff hr ht (by omega) hbytes htop _).mp h
-  simp only [List.cons.injEq, and_true] at he
-  rw [MeaningOodCoordinate, he]
-  exact oodPoint_getElem? hin root
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -311,11 +311,5 @@ theorem pcs_element_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Wi
       c6, hc6, c7, hc7, (element_sums ha0 ha1 ha2 ha3 ha4 ha5 ha6 ha7 hb0 hb1 hb2 hb3 hb4 hb5 hb6
       hb7 hc0 hc1 hc2 hc3 hc4 hc5 hc6 hc7 x rets).mpr ⟨hx, h⟩⟩⟩⟩
 
-/-- **`pcs_element` is sound**: on a memory image, its relation gives `MeaningPcsElement`. -/
-theorem pcs_element_sound {rd : Reader} (hr : GrindImage rd) {tabs x : E} {rets : List E}
-    (h : coreProgram.Rel rd fn_idx% «pcs_element» [tabs, x] rets) :
-    MeaningPcsElement rd [tabs, x] rets :=
-  fun ht ↦ (pcs_element_holds hr ht x rets).mp h
-
 end
 end LeanVM.Guest.B1.Pcs

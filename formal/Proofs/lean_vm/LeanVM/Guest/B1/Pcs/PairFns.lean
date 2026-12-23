@@ -23,8 +23,8 @@ import LeanVM.Guest.Value.FieldBits
 `el[0]`, `el[1]`, takes their pieces (`pcs_element`) and writes three of the claim's cells and the
 carry of the next pair. `pcs_odd_value(tabs, el_value, carry, at)` does the same for the last
 element of a claim of an odd number of variables. `pcs_pack(lanes, cells, n_g)` writes each cell
-of two lanes. On a memory image and the window table each relation is its meaning, both ways
-(`pcs_pair_holds`, `pcs_odd_value_holds`, `pcs_pack_holds`), the cells as numbers of the elements'
+of two lanes. On a memory image and the window table the relations of the first two are their meanings, both ways
+(`pcs_pair_holds`, `pcs_odd_value_holds`), the cells as numbers of the elements'
 pieces (`pNat`, `qNat`, `rNat`, `sNat`).
 -/
 
@@ -159,17 +159,6 @@ def MeaningPcsPack (rd : Reader) : List E → List E → Prop
   | [lanes, cells, ng], rets => rets = [] ∧
       ∃ m < ordG, ng = gen ^ m ∧ ∀ i < m, PackAt rd lanes cells i
   | _, _ => False
-
-/-- **`pcs_pack`'s core IR is its meaning.** -/
-theorem pcs_pack_holds (rd : Reader) (lanes cells ng : E) (rets : List E) :
-    coreProgram.Rel rd fn_idx% «pcs_pack» [lanes, cells, ng] rets ↔
-      MeaningPcsPack rd [lanes, cells, ng] rets := by
-  rw [rel_iff_fnSem (find% «pcs_pack»)]
-  vc [word_one]
-  rw [← and_assoc, guarded_loop_rel_iff (B := PackBody rd lanes cells)
-    (pack_loop_sound rd ng cells lanes) (pack_loop_complete rd ng cells lanes), MeaningPcsPack]
-  simp only [packBody_gen_pow]
-  exact ⟨fun ⟨h, e⟩ ↦ ⟨e.symm, h⟩, fun ⟨e, h⟩ ↦ ⟨h, e.symm⟩⟩
 
 end
 end LeanVM.Guest.B1.Pcs

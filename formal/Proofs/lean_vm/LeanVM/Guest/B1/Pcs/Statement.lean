@@ -369,11 +369,5 @@ theorem pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
   rw [slotCells_eq]
   exact hslot
 
-/-- **`pcs_statement`'s core IR gives its role's meaning** (`MeaningPcsStatement`, `Roles.lean`). -/
-theorem pcs_statement_meaning {rd : Reader} {hl slot ksel : E} {rets : List E}
-    (h : coreProgram.Rel rd fn_idx% «pcs_statement» [hl, slot, ksel] rets) :
-    MeaningPcsStatement rd [hl, slot, ksel] rets :=
-  pcs_statement_sound h
-
 end
 end LeanVM.Guest.B1.Pcs
