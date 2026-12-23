@@ -506,74 +506,54 @@ fn absorb_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], 
     st
 }
 
-/// Batched SHAKE256 of `data` split into `len`-byte inputs, each read to its first `out_len` bytes into `out`, bytes
-/// not yet written, every one of which it writes. `out_len` is a multiple of 8 up to 40: the first row of the state,
-/// which the last permutation alone computes. Every sponge starts from `state`, which has absorbed whole blocks (see
+/// Batched SHAKE256 of `data` split into `len`-byte inputs, each read to 320 bits, 40 bytes, into `out`, bytes not yet
+/// written, every one of which it writes: the first five lanes of the state, which the last permutation alone computes.
+/// Every sponge starts from `state`, which has absorbed whole blocks (see
 /// [`zero_prefix_state`](crate::zero_prefix_state)): byte-identical to hashing each full image. For public inputs of
 /// any length, where [`shake256_many`](crate::shake256_many) takes one block and wipes its states.
 ///
 /// # Panics
 ///
-/// If `out_len` is not such a length, or `data` and `out` do not hold the same number of inputs.
+/// If `data` and `out` do not hold the same number of inputs.
 // `#[inline]` keeps it out of the crate's symbols, as the secret-input functions are (`crate::hash_secret`).
 #[inline]
-pub fn shake256_hash_many_from_state_uninit(
+pub fn shake256_320_hash_many_from_state_uninit(
     data: &[u8],
     len: usize,
     state: &[u64; STATE_LANES],
     out: &mut [MaybeUninit<u8>],
-    out_len: usize,
 ) {
-    assert!(
-        out_len.is_multiple_of(8) && (8..=40).contains(&out_len),
-        "a whole number of lanes of the first row"
-    );
-    let n = out.len() / out_len;
-    assert_eq!((data.len(), out.len()), (n * len, n * out_len));
-    dispatch!(
-        shake_many_with(
-            data: &[u8],
-            len: usize,
-            state: &[u64; STATE_LANES],
-            out: &mut [MaybeUninit<u8>],
-            out_len: usize,
-        )
-    )
+    let n = out.len() / SHAKE_320_LEN;
+    assert_eq!((data.len(), out.len()), (n * len, n * SHAKE_320_LEN));
+    dispatch!(shake_many_with(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]))
 }
 
-/// [`shake256_hash_many_from_state_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder one at
-/// a time.
+/// The bytes of a 320-bit digest.
+const SHAKE_320_LEN: usize = 40;
+
+/// [`shake256_320_hash_many_from_state_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder one
+/// at a time.
 #[inline(always)]
-fn shake_many_with<S: Lane>(
-    data: &[u8],
-    len: usize,
-    state: &[u64; STATE_LANES],
-    out: &mut [MaybeUninit<u8>],
-    out_len: usize,
-) {
-    let n = out.len() / out_len;
-    for (g, out) in out.chunks_exact_mut(S::WIDTH * out_len).enumerate() {
+fn shake_many_with<S: Lane>(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+    let n = out.len() / SHAKE_320_LEN;
+    for (g, out) in out.chunks_exact_mut(S::WIDTH * SHAKE_320_LEN).enumerate() {
         let inputs = &data[g * S::WIDTH * len..][..S::WIDTH * len];
-        first_row(
-            &absorb_group::<S>(inputs, len, state, crate::SHAKE_PAD_FIRST),
-            out_len,
-            out,
-        );
+        first_row(&absorb_group::<S>(inputs, len, state, crate::SHAKE_PAD_FIRST), out);
     }
     for i in n / S::WIDTH * S::WIDTH..n {
         let st = absorb_group::<u64>(&data[i * len..][..len], len, state, crate::SHAKE_PAD_FIRST);
-        first_row(&st, out_len, &mut out[i * out_len..][..out_len]);
+        first_row(&st, &mut out[i * SHAKE_320_LEN..][..SHAKE_320_LEN]);
     }
 }
 
-/// The first `out_len` bytes of every state, within its first row, state `l`'s at `out[l * out_len..]`.
+/// The first 320 bits of every state, its first row, state `l`'s at `out[40 * l..]`.
 #[inline(always)]
-fn first_row<S: Lane>(st: &[S; STATE_LANES], out_len: usize, out: &mut [MaybeUninit<u8>]) {
-    let mut words = [[0; MAX_WIDTH]; 5];
+fn first_row<S: Lane>(st: &[S; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+    let mut words = [[0; MAX_WIDTH]; SHAKE_320_LEN / 8];
     for (words, &lane) in words.iter_mut().zip(st) {
         *words = scatter(lane);
     }
-    for (l, bytes) in out.chunks_exact_mut(out_len).enumerate() {
+    for (l, bytes) in out.as_chunks_mut::<SHAKE_320_LEN>().0.iter_mut().enumerate() {
         for (w, bytes) in bytes.as_chunks_mut::<8>().0.iter_mut().enumerate() {
             bytes.write_copy_of_slice(&words[w][l].to_le_bytes());
         }
@@ -907,13 +887,13 @@ mod tests {
             let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
             assert_eq!(got, want, "{name} hash_many {len}");
 
-            let mut got = vec![MaybeUninit::uninit(); n * 40];
-            let mut want = vec![MaybeUninit::uninit(); n * 40];
-            shake_many_with::<S>(&data, len, &template, &mut got, 40);
-            shake_many_with::<u64>(&data, len, &template, &mut want, 40);
+            let mut got = vec![MaybeUninit::uninit(); n * SHAKE_320_LEN];
+            let mut want = vec![MaybeUninit::uninit(); n * SHAKE_320_LEN];
+            shake_many_with::<S>(&data, len, &template, &mut got);
+            shake_many_with::<u64>(&data, len, &template, &mut want);
             // SAFETY: the hash writes every byte of its output.
             let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
-            assert_eq!(got, want, "{name} shake256_hash_many_from_state_uninit {len}");
+            assert_eq!(got, want, "{name} shake256_320_hash_many_from_state_uninit {len}");
         }
     }
 

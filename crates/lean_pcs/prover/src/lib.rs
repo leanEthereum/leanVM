@@ -12,17 +12,17 @@ use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim
 use pcs::stack_open::{StackClaim, open_points};
 use pcs::whir::{ProverData, TreeHash, commit_oracle};
 use primitives::field::{F64, F192};
-use primitives::hash::{STATE_LANES, shake256_hash_many_from_state_uninit};
+use primitives::hash::{STATE_LANES, shake256_320_hash_many_from_state_uninit};
 use primitives::multilinear::mle_eval_par;
 use verifier::{E, WhirConfig};
 
 /// The trees of leanPCS, of SHAKE256-320.
 struct ShakeTree;
 
-// SAFETY: `shake256_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
+// SAFETY: `shake256_320_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
 unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
     fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
-        shake256_hash_many_from_state_uninit(data, len, state, out, DIGEST_BYTES);
+        shake256_320_hash_many_from_state_uninit(data, len, state, out);
     }
 
     /// A root travels as two scalars: its first three words, then its last two and a zero word.

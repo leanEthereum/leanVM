@@ -7,7 +7,7 @@
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
 //! - [`shake256`], FIPS 202's SHAKE256, for the signature schemes' secrets, [`shake256_many`], its batched form over
-//!   one-block inputs, [`shake256_hash_many_from_state_uninit`], over public inputs, and [`hash_secret`], of a secret.
+//!   one-block inputs, [`shake256_320_hash_many_from_state_uninit`], over public inputs, and [`hash_secret`], of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -426,7 +426,7 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
 }
 
 // Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
-pub use lanes::shake256_hash_many_from_state_uninit;
+pub use lanes::shake256_320_hash_many_from_state_uninit;
 
 #[cfg(test)]
 mod tests {
@@ -515,23 +515,21 @@ mod tests {
         }
     }
 
-    /// The batched SHAKE256 of public inputs, whole groups and the remainder, at lengths on each side of a block
-    /// boundary and each output length, against the one-input form.
+    /// The batched SHAKE256-320 of public inputs, whole groups and the remainder, at lengths on each side of a block
+    /// boundary, against the one-input form.
     #[test]
     fn batched_shake_hash_matches_one_shot() {
         for len in [0usize, 8, 80, 135, 136, 137, 384, 408, 512] {
-            for out_len in [8, 16, 24, 32, 40] {
-                for n in [0, 1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
-                    let data = pattern(n * len);
-                    let mut got = vec![MaybeUninit::uninit(); n * out_len];
-                    shake256_hash_many_from_state_uninit(&data, len, &[0; STATE_LANES], &mut got, out_len);
-                    // SAFETY: the hash writes every byte of its output.
-                    let got = unsafe { got.assume_init_ref() };
-                    for (i, got) in got.chunks(out_len).enumerate() {
-                        let mut want = vec![0; out_len];
-                        shake256(&[&data[i * len..][..len]], &mut want);
-                        assert_eq!(got, want, "{len} {out_len} {n}");
-                    }
+            for n in [0, 1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
+                let data = pattern(n * len);
+                let mut got = vec![MaybeUninit::uninit(); n * 40];
+                shake256_320_hash_many_from_state_uninit(&data, len, &[0; STATE_LANES], &mut got);
+                // SAFETY: the hash writes every byte of its output.
+                let got = unsafe { got.assume_init_ref() };
+                for (i, got) in got.chunks(40).enumerate() {
+                    let mut want = [0; 40];
+                    shake256(&[&data[i * len..][..len]], &mut want);
+                    assert_eq!(got, want, "{len} {n}");
                 }
             }
         }
