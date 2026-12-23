@@ -186,7 +186,63 @@ theorem repMem_ret (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
     rw [huptr j hj]
     exact usizeAt_byte hU hk
 
+/-- A byte of a level's counters (`ups[j]`'s `unitCount` words) is a counter of the builder. -/
+theorem inBuilder_of_level (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    {uptr : Nat → BitVec 64} (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j]) {j : Nat}
+    (hj : j < ups.length) {q : BitVec 64} (hq : InRange (ups.getD j 0) (8 * Contract.Commit.Merkle.unitCount st j) q) :
+    InBuilder np uptr st.numLeaves st.cut q := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlen0, -⟩ := Absorb.apre_b h
+  have hr : (ups.getD j 0, 8 * Contract.Commit.Merkle.unitCount st j) ∈ Absorb.aRs m0 st np up ups fp xs := by
+    simp only [Absorb.aRs, builderRegions, List.cons_append, List.mem_cons, List.mem_append, List.mem_map,
+      List.mem_range]
+    exact .inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩))))
+  have hnw : NoWrap (ups.getD j 0) (8 * Contract.Commit.Merkle.unitCount st j) :=
+    ((Absorb.apre_regions h).1 _ (List.mem_append_left _ hr)).1.1
+  unfold NoWrap at hnw
+  rw [inRange_iff hnw] at hq
+  have hg : ups.getD j 0 = ups[j] := by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
+  refine .inr ⟨j, (q.toNat - (ups.getD j 0).toNat) / 8, ⟨by omega, ?_⟩, ?_⟩
+  · have e : Contract.Commit.Merkle.unitCount st j = (st.numLeaves >>> j + unitSize - 1) / unitSize := by
+      simp only [Contract.Commit.Merkle.unitCount, Builder.width, show unitNodes = unitSize from rfl]
+    rw [← e]; omega
+  · unfold unitAddr
+    rw [huptr j hj, ← hg, inRange_iff (by rw [MerkleInst.toNat_add_ofNat (by omega)]; omega),
+      MerkleInst.toNat_add_ofNat (by omega)]
+    omega
+
+omit [Kraken.Labels] in
+/-- A byte of a node's slot from the cut up (`NodeSlots`) is a node of the builder. -/
+theorem inBuilder_of_nodeSlots {st' : Builder} {uptr : Nat → BitVec 64} {q : BitVec 64}
+    (hq : NodeSlots np st' q) : InBuilder np uptr st'.numLeaves st'.cut q := by
+  obtain ⟨j, i, hc, hj, hi, -, hr⟩ := hq
+  exact .inl ⟨j, i, ⟨hc, hj, hi⟩, by rw [nodeAddr_eq np hc]; exact hr⟩
+
 end
+
+/-! ## The return, with the model -/
+
+/-- **`absorb`'s return, with the model**, a sequential call from its entry `m0` (`absorb_exit_m`): at the return
+address, RSP `8` above, the direction flag clear; memory as at `m0` but the runtime's memory, the stack, the
+builder's `OnceLock` but its padding (its first `20` bytes), its buffers and what was not data memory, and of the
+nodes and counters only the bytes the model's `absorb` may write (`BuilderWrites`); the runtime in `absorb`'s
+`RtPost`, given nothing, its live blocks kept, the one new live block the flags' if they were not allocated; the
+builder the model's `absorb` of the block, its flags at `fl` the blocks done and the block's, one per block of the
+block's size. -/
+def AbsorbRetM [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
+    (m0 : MachineData) (s : MachineState) : Prop :=
+  s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ s.data.df = false ∧
+    SameOutside m0.dmem s.data.dmem (fun q => σ0.own q ∨ scratch m0 S q ∨ InRange (off (reg m0 .rdi) 288) 20 q ∨
+      Xa m0 st np up ups fp q ∨ (m0.dmem.get? q).isNone) ∧
+    (∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome →
+      ¬ BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → s.data.dmem.get? a = m0.dmem.get? a) ∧
+    ∃ σ fl, RtPost rt S σ0 σ (InRegions (builderRegions (reg m0 .rdi) np up ups fp st)) m0 s.data ∧
+      NoGift σ0 σ m0 ∧ KeepsLive σ0 σ ∧ (∀ b ∈ σ.live, b ∈ σ0.live ∨ (fp = none ∧ b = fl)) ∧
+      (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ (∀ f, fp = some f → fl = f) ∧
+      BuilderAt s.data.dmem (reg m0 .rdi) lanes (absorbSt st first xs) np up ups (some fl) ∧
+      (∀ i < fl.2, s.data.dmem.get? (off fl.1 i) =
+        some (if done i || i == first / (rowsOf st.leaves.rowBytes xs).length then 1 else 0)) ∧
+      fl.2 = st.numLeaves / (rowsOf st.leaves.rowBytes xs).length
 
 end
 
