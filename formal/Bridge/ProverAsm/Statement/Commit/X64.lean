@@ -735,11 +735,15 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   relates to a state where the claim is at the start of block `i` and the model meets the sink's
   invariant and the block's `Pre`, not done and fitting, is at its boundary `0`;
 - `rep`, `seg`, `stable`: as `CodeSteps`', the segment's accesses before its last atomic confined to
-  `Rd` and `Wr` (`step1In`), and the call's stack and rows unchanged by the others;
+  `Rd` and `Wr` (`SegStepIn`: the prover's own code instruction by instruction, `step1In`, the
+  functions with machine proofs it calls among it; `memcpy`, `memset`, `calloc` and `Once::call` one
+  step each, within their contracts' regions), and the call's stack and rows unchanged by the others;
 - `wrIn`: the call writes only the job's bytes, its stack, and the runtime's or unmapped memory;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
   model state, a byte of the job's one may write the other may neither read nor write, but for the
   `Once` words `O`, and the access sets survive the others' steps;
+- `atomicOnly`: no access set holds a byte of a word of `L` (in the boundary's memory): the call
+  accesses those words only by the atomic instruction that ends a segment;
 - `done`: at the last boundary the call returns as `SinkSpec`'s postcondition says, the claim's local
   state at the start of block `i + 1`. -/
 structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
@@ -767,7 +771,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
   rep : ∀ c i σ m0 b st s, At c i σ m0 b st s → Rep st.data.dmem s
   seg : ∀ c i σ m0 b st s, b < (segs c i).length → At c i σ m0 b st s →
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
-    Eventually (step1In exe (Rd c i σ m0 b s) (Wr c i σ m0 b s))
+    Eventually (SegStepIn exe rt (Rd c i σ m0 b s) (Wr c i σ m0 b s))
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
@@ -776,6 +780,8 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
   excl : ∀ c c' i i' σ σ' m0 m0' b b' st st' s q, Concurrent c c' →
     At c i σ m0 b st s → At c' i' σ' m0' b' st' s → Wr c i σ m0 b s q → JobByte J H s.1 q →
     ¬ InWords O q → ¬ Rd c' i' σ' m0' b' s q ∧ ¬ Wr c' i' σ' m0' b' s q
+  atomicOnly : ∀ c i σ m0 b st s q, At c i σ m0 b st s → Rd c i σ m0 b s q ∨ Wr c i σ m0 b s q →
+    ¬ InWords (L st.data.dmem) q
   keep : ∀ c i σ m0 b st s s' q, At c i σ m0 b st s → OtherStep T n steps c s s' →
     (Rd c i σ m0 b s q → Rd c i σ m0 b s' q) ∧ (Wr c i σ m0 b s q → Wr c i σ m0 b s' q)
   stable : ∀ c i σ m0 b st s s' M', At c i σ m0 b st s → OtherStep T n steps c s s' → Rep M' s' →

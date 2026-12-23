@@ -569,7 +569,7 @@ theorem stepsRealized_noTasks [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → B
       fun q hq ↦ (hso' q hq).trans (hso q hq)⟩, fun _ _ _ h ↦ h.elim⟩,
     fun _ ↦ List.flatten_singleton, fun c _ _ hc ↦ absurd hc.2.1 (by have := hc.1; omega),
     fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ h ↦ h.elim,
-    fun _ _ _ _ _ _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ _ h ↦ h.elim,
+    fun _ _ _ _ _ _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ h ↦ h.elim,
     fun _ _ _ _ _ h ↦ h.elim (fun h ↦ h.elim) (fun h ↦ h.elim),
     fun _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ h ↦ h.elim⟩
 

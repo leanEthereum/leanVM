@@ -1,7 +1,10 @@
 module
 
+public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import Bridge.ProverAsm.Statement.Runtime.Claims
+public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import Bridge.ProverAsm.Statement.Runtime.Once
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 
 /-!
@@ -533,6 +536,84 @@ def step1In (exe : Executable) (Rd Wr : BitVec 64 → Prop) (s : MachineState)
     (post : MachineState → Prop) : Prop :=
   AllIn Rd Wr post (Executable.step exe s .done)
 
+/-- The return of a call entered at `m`, as `Spec` states it: at `m`'s return address, RSP `8` above,
+in a state `Q` relates to `m`. -/
+def RetOf (Q : MachineData → MachineData → Prop) (m : MachineData) (st : MachineState) : Prop :=
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data
+
+/-- **A call of `memcpy`, `memset` or `calloc`, taken as one step**: functions with no machine proof
+of their own (the C library's), each called at its entry as its runtime contract asks (`MemcpySpec`,
+`MemsetSpec`, `CallocSpec`, with some `S` bytes of stack and, for `calloc`, the runtime at some `σ`),
+whose accesses are the contract's region, within `Rd` and `Wr`, and every return the contract allows
+reaches `post`. The regions: `memcpy` reads its source and writes its destination, `memset` writes
+its destination, `calloc` reads and writes the runtime's memory and unmapped memory (the block it
+hands out); each its stack and return address. That a call accesses only its region is trusted
+(`TCB-runtime.md`, the x86-TSO item). -/
+def LeafCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
+    (post : MachineState → Prop) : Prop :=
+  let m := st.data
+  let n := (reg m .rdx).toNat
+  (∃ S, st.pc = Kraken.label! "memcpy" ∧ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+    (∀ q, InRange (reg m .rsi) n q ∨ scratchRet m S q → Rd q) ∧
+    (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
+    ∀ st', RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) m st' → post st') ∨
+  (∃ S, st.pc = Kraken.label! "memset" ∧ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧
+    (∀ q, scratchRet m S q → Rd q) ∧ (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
+    ∀ st', RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m st' → post st') ∨
+  (∃ S σ, st.pc = Kraken.label! "calloc" ∧ RtPre rt S σ m ∧
+    0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false ∧
+    (∀ q, σ.own q ∨ (m.dmem.get? q).isNone ∨ scratchRet m S q → Rd q ∧ Wr q) ∧
+    ∀ st', RetOf (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false) m st' → post st')
+
+/-- One step of a claim's code that accesses only `Rd` and `Wr`: an instruction (`step1In`), or a
+call of the C library's `memcpy`, `memset` or `calloc` (`LeafCallIn`). -/
+def step0In [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+    (st : MachineState) (post : MachineState → Prop) : Prop :=
+  step1In exe Rd Wr st post ∨ LeafCallIn rt Rd Wr st post
+
+/-- **A call of std's `Once::call`, taken as one step**, as its contract (`OnceCallSpec`) with the
+runtime at `σ` and `S` bytes of stack for the closure: from its entry, the `Once` word `3` or `0`,
+the closure at `f` (the vtable's `call_mut` word) running, from every `OnceCallback`, under `step0In`
+with the closure's accesses `Rc` and `Wc` to its return (`OnceReturn`, and `Q`) or a stop entry;
+`Once::call`'s own accesses (the `Once` word, the vtable's word, its stack) and the closure's are
+within `Rd` and `Wr`, and every return `OnceCallSpec` allows, or a stop entry, reaches `post`. The
+closure is the prover's code, whose own steps are confined (`step1In`); that `Once::call`'s own code
+accesses only its region is trusted (`TCB-runtime.md`). -/
+def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+    (st : MachineState) (post : MachineState → Prop) : Prop :=
+  let m := st.data
+  ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
+    (Q : MachineData → MachineData → MachineData → Prop),
+    st.pc = Kraken.label! onceCallLabel ∧ RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧
+    (rspOf m).toNat % 16 = 8 ∧ (WordAt m.dmem (reg m .rdi) 4 3 ∨ WordAt m.dmem (reg m .rdi) 4 0) ∧
+    NoWrap (reg m .rdi) 4 ∧
+    (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
+    GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
+    NoWrap (reg m .rdx + 32#64) 8 ∧
+    (∀ q, InRange (reg m .rdi) 4 q ∨ InRange (reg m .rdx + 32#64) 8 q ∨
+      scratchRet m (S + onceFrame) q ∨ Rc q → Rd q) ∧
+    (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (S + onceFrame) q ∨ Wc q → Wr q) ∧
+    (WordAt m.dmem (reg m .rdi) 4 3 → ∀ m1, OnceCallback rt S σ m m1 →
+      Eventually (step0In exe rt Rc Wc)
+        (fun st₂ ↦ RetOf (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2) m1 st₂ ∨ AtStop st₂) ⟨m1, f⟩) ∧
+    ∀ st', RetOf (fun m m' ↦ Saved m m' ∧ m'.df = false ∧
+        (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧
+          OnceReturn m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
+          WordAt m'.dmem (reg m .rdi) 4 0 ∧
+          SameOutside m2.dmem m'.dmem
+            (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (S + onceFrame) p)) ∧
+        (WordAt m.dmem (reg m .rdi) 4 0 → Kept m.dmem m'.dmem ∧
+          SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)))) m st' ∨ AtStop st' → post st'
+
+/-- **One step of a segment, its accesses confined to `Rd` and `Wr`**: an instruction of the
+prover's code (`step1In`: the claim's own code, and the code of every function it calls that has a
+machine proof of its own, which runs inline), or a call, taken as one step, of a function with no
+machine proof (`LeafCallIn`: `memcpy`, `memset`, `calloc`; `OnceCallIn`: `Once::call`) whose
+contract's region is within `Rd` and `Wr`. -/
+def SegStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+    (st : MachineState) (post : MachineState → Prop) : Prop :=
+  step0In exe rt Rd Wr st post ∨ OnceCallIn exe rt Rd Wr st post
+
 /-- Two claims entered from `m0` and `m0'` with `S` bytes of stack: their stacks and return addresses
 are apart. -/
 def StacksApart (S : Nat) (m0 m0' : MachineData) : Prop :=
@@ -567,15 +648,19 @@ model's state `s` (what it owns there, and what no claim writes any more).
   no private byte of a concurrent claim whose stack is apart from its own; every segment but the last
   ends with an atomic access to a word of `L` (`AtomicAt`), the boundary right after it, or with none
   (a claim that has returned early runs its remaining segments as nothing), and the last ends at the
-  claim's return; every instruction of the segment before that atomic access reads only `Rd` and
-  writes only `Wr` of the boundary (`step1In`);
-- `excl`, `keep`, `accPool`: **no data race**. Two concurrent claims at boundaries of one model state:
+  claim's return; every step of the segment before that atomic access reads only `Rd` and
+  writes only `Wr` of the boundary (`SegStepIn`: each instruction of the prover's code, the
+  functions with machine proofs it calls inline, `step1In`; each call of `memcpy`, `memset`,
+  `calloc` or `Once::call` one step, its contract's region within `Rd` and `Wr`);
+- `excl`, `keep`, `atomicOnly`, `accPool`: **no data race**. Two concurrent claims at boundaries of one model state:
   a byte one may write the other may neither read nor write, but for the runtime's memory, the
   thread-local `Free` and the words `O` (a `OnceLock`'s `Once` word and the words its initializer
   writes, which `Once::call` publishes: the initializer writes them inside the call, every other claim
   reads them only after its call returned, under `Once::call`'s linearization); what a claim may
   access at a boundary it still may after another claim's step or the
-  pool's writes; and no claim accesses the pool's counter. So a byte that two concurrent claims access,
+  pool's writes; no access set holds a byte of a word of `L` (in the boundary's memory), so a
+  claim accesses those words only by the atomic instruction that ends a segment, which runs outside
+  the access check (`step1`); and no claim accesses the pool's counter. So a byte that two concurrent claims access,
   one writing, is accessed in no segment of one of them while the other may access it: their accesses
   are ordered through the atomics on `L` that end the segments;
 - `stable`: the claim at a boundary stays there while another claim runs a step or the pool writes
@@ -615,7 +700,7 @@ structure CodeSteps [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) 
     let G := fun st' : MachineState ↦ At c m0 (i + 1) st' s' ∧
       ∀ c' m0', Concurrent c c' → StacksApart S m0 m0' → ∀ q, Priv c' m0' q →
         st'.data.dmem.get? q = st.data.dmem.get? q
-    Eventually (step1In Host.exe (Rd c m0 i s) (Wr c m0 i s))
+    Eventually (SegStepIn Host.exe rt (Rd c m0 i s) (Wr c m0 i s))
       (fun st₁ ↦ AtStop st₁ ∨ (i + 1 < (segs c).length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧ step1 Host.exe st₁ G) ∨
         G st₁) st
   excl : ∀ c c' m0 m0' i i' st st' s q, Concurrent c c' → StacksApart S m0 m0' →
@@ -624,6 +709,8 @@ structure CodeSteps [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) 
     ¬ Rd c' m0' i' s q ∧ ¬ Wr c' m0' i' s q
   keep : ∀ c m0 i st s s' q, At c m0 i st s → OtherStep T job.tasks steps c s s' →
     (Rd c m0 i s q → Rd c m0 i s' q) ∧ (Wr c m0 i s q → Wr c m0 i s' q)
+  atomicOnly : ∀ c m0 i st s q, At c m0 i st s → Rd c m0 i s q ∨ Wr c m0 i s q →
+    ¬ InWords (L st.data.dmem) q
   accPool : ∀ c m0 i s q, Rd c m0 i s q ∨ Wr c m0 i s q →
     ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
   stable : ∀ c m0 i st s s' M', At c m0 i st s → OtherStep T job.tasks steps c s s' → Rep M' s' →
