@@ -358,10 +358,12 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
 /-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes, the steps'
-`Blocks`' 24 and the program's `Vec<Op>` header's 24 (its buffer word, read by the tables' loop at directive
-`2049`). -/
+`Blocks`' 24, the program's `Vec<Op>` header's 24 (its buffer word, read by the tables' loop at directive
+`2049`) and its instructions, 48 bytes each at the header's buffer word (the tables' fills read them, after the
+fragment frees the `Blocks`' buffer). -/
 def buildReads (loc : BuildLoc) (m : MachineData) : List (BitVec 64 × Nat) :=
-  [(loc.exec m, 296), (loc.blocks m, 24), (loc.program m, 24)]
+  [(loc.exec m, 296), (loc.blocks m, 24), (loc.program m, 24),
+    (BitVec.ofNat 64 (wordOf m.dmem (off (loc.program m) 8) 8), 48 * wordOf m.dmem (off (loc.program m) 16) 8)]
 
 /-- The vtables the fragment and its callees read after a call that allocates or dispatches, with their sizes
 (`vtableRegions`): the jobs' it and the tables' fills publish (`dispatchVtables`, 48 bytes each); the five distinct
@@ -387,7 +389,7 @@ live-ins; the arguments, determined by the bytes `inputs` (the same in any memor
 none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, which the fragment copies out of the
 frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
 trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live; they, the execution's
-296 bytes and the steps' `Blocks` (`buildReads`), the vtables (`buildVtables`) and the `tls_index`
+296 bytes, the steps' `Blocks` and the program's header and instructions (`buildReads`), the vtables (`buildVtables`) and the `tls_index`
 (`tlsIndexRegions`), read after the fragment's allocations and dispatches, the tables and the constants it and its
 callees read (`rod`: the tables, the round constants, `g_powers`' constant), and `IN_TASK`, which it reads and
 writes, pairwise apart, off the stack,

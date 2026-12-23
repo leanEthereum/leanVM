@@ -185,16 +185,23 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
     obtain ⟨q, hq, hin⟩ := hq
     exact ⟨q, by rw [List.mem_singleton.mp hq]; exact hr', hin⟩)⟩
 
-/-- The execution's, the `Blocks`', the program's header's and `IN_TASK`'s bytes are data memory. -/
+/-- The execution's, the `Blocks`', the program's header's and instructions' and `IN_TASK`'s bytes are data
+memory. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.read_mapped
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) : Mapped m.dmem r.1 r.2 := by
-  obtain ⟨hex, ⟨_, hpv, -⟩, hbl, -⟩ := h.args
+  obtain ⟨hex, ⟨pb, hpv, hops⟩, hbl, -⟩ := h.args
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl
   · exact execAt_mapped hex
   · exact blocksAt_mapped hbl
   · exact vecAt_mapped hpv
+  · obtain ⟨_, -, h8, h16, -⟩ := hpv
+    rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt h8).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt h16).2,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    intro j hj
+    have := (hops (j / 48) (by omega)).1 (j % 48) (Nat.mod_lt _ (by decide))
+    rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at this
   · exact h.2.2.2.2.2.2.2.2.1.1
 
 /-! ## The read-only data at their labels (`labR`) -/
