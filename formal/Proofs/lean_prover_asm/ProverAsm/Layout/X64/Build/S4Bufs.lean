@@ -525,11 +525,18 @@ theorem Bufs4.free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (fun x hx q hq hxq => live_apart hla (hB.fresh hW hx).1.1 hy (hne x hx) hxq hq)
     fun x hx hf => hkb [] x hf (by rw [hlive]; exact (List.mem_erase_of_ne (hne x hx)).mpr hf.1.1)
 
+/-- **S3's facts with `X` and S4's buffers holding `b`** (`Bufs4` at the model's addresses and windows). -/
+def P4B (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
+    (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4)
+    (b : Bufs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  P3X R (fun σ d => X g σ d ∧ Bufs4 σs T sc [] m0 M.ba b M.wins g σ d) σs T sc pool wp k tb
+    (tb + addrOf inTaskDtpoffLabel) m0 g d
+
 /-- **S3's facts with `X` and S4's buffers** (`B4`), the model's after the fills of tables `0` to `t - 1`. -/
 def P4X (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
     (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4)
-    (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  P3X R (fun σ d => X g σ d ∧ B4 σs T sc m0 M t g σ d) σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g d
+    (t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  P4B R X σs T sc pool wp k tb m0 M (fillsTo M.b M.wins M.fill t)
 
 /-- **S3's facts and S4's buffers across a walk of S4** (its writes in `lim4`) to ghosts `g'` that keep those below
 `200`, `X` to `X'`. -/
