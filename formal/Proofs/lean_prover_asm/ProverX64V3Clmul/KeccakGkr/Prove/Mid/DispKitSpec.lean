@@ -108,22 +108,25 @@ structure DispCode (code : List Directive) (K : DispSite) where
 
 /-- **A site's inline path and clear**, with their checks: the inline path (`inlS` from
 `K.inl`), the clear from the trampoline's return (`K.tback`) and from the clear (`K.clear`), the
-registers `itR` that hold `IN_TASK`'s address there. -/
-structure InlCode (code : List Directive) (K : DispSite) where
+registers `tr` the inline path keeps (callee-saved, named by the head's walk `rs`), those `itR`
+that hold `IN_TASK`'s address there. -/
+structure InlCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × Sym)) where
   jt : List (Nat × Nat)
   cuts : List Nat
+  tr : List (Reg64 × DVal)
   itR : List Reg64
   lvI : List Leaf
   wI : run code jt cuts K.inl inlS = some lvI
-  okI : inlOk K lvI = true
+  okI : inlOk K tr lvI = true
   lvT : List Leaf
   wT : run code jt cuts K.tback (clrS K itR) = some lvT
-  okT : clrOk K lvT = true
+  okT : clrOk K tr lvT = true
   lvE : List Leaf
   wE : run code jt cuts K.clear (clrS K itR) = some lvE
-  okE : clrOk K lvE = true
-  okItR : itROk K itR = true
-  okSv : callSavedOk K = true
+  okE : clrOk K tr lvE = true
+  okItR : itROk K tr itR = true
+  okRs : rsOk K tr rs = true
+  okSv : savedOk tr = true
 
 end
 
@@ -152,7 +155,7 @@ bytes, `PreI` from `AtTramp`), each in `DispPost`'s shape with the output's byte
 the run's blocks `bl`, of positive sizes) and the site's facts `Val`, the machine reaches a stop
 entry or the dispatch's end. With no task the call does not run: `Val` must then hold of the
 head's memory. -/
-def DispSpec {code : List Directive} {K : DispSite} (_D : DispCode code K) (_I : InlCode code K)
+def DispSpec {code : List Directive} {K : DispSite} (D : DispCode code K) (_I : InlCode code K D.rs)
     (k : Nat) (c : Call) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
@@ -382,7 +385,7 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k) (he : Entry c)
 
 /-- **The inline path**: from its head, under the trampoline's contract, to a stop entry or the
 dispatch's end. -/
-theorem inl_done (D : DispCode code K) (I : InlCode code K) (hp : Placed code k) (he : Entry c)
+theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed code k) (he : Entry c)
     (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hpos : ∀ b ∈ bl, 0 < b.2)
     {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
@@ -402,7 +405,7 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K) (hp : Placed code k)
   have hrun := hh.away.run
   have hdisp := hrun.disp
   have hsl := D.okSl
-  have hrs : callRsOk K D.rs = true := List.all_eq_true.mpr fun r hr ↦ by
+  have hrs : rsOk K K.callRegs D.rs = true := List.all_eq_true.mpr fun r hr ↦ by
     have := List.all_eq_true.mp D.okCR r hr
     simp only [Bool.and_eq_true] at this
     exact this.2
@@ -420,8 +423,8 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K) (hp : Placed code k)
         d.get? q = sh.data.dmem.get? q := fun hk _ hT hq ↦ by
     obtain ⟨a, b, e⟩ := statics_shared hrun hT hq
     exact hk.shared he hrun a b e
-  refine Eventually.bind (inl_step hp he hh hsl D.okHs D.okN hrs I.wI I.okI h) fun s1 h1 ↦ ?_
-  rcases h1 with ht | ⟨hn0, hpc1, hrsp1, hdf1, hd1, hregs1⟩
+  refine Eventually.bind (inl_step hp he hh hsl D.okHs D.okN hrs I.okRs I.wI I.okI h) fun s1 h1 ↦ ?_
+  rcases h1 with ⟨ht, htr1⟩ | ⟨hn0, hpc1, hrsp1, hdf1, hd1, hregs1⟩
   · -- the trampoline
     have hPre := hpre s1 ht
     obtain ⟨dm, pcm⟩ := s1
@@ -465,8 +468,8 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K) (hp : Placed code k)
       exact frame_same he hrun ht.keep (by omega) (by omega) (offSlots_of_free he hsl hf hi)
     have hsl2' : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt s2.data.dmem (c.base + BitVec.ofNat 64 s.1) 8
         (s.2.2.eval c sh.data).toNat := fun s hs h8 ↦ by rw [← h8]; exact hsl2 s hs
-    have hregs2 : ∀ r ∈ K.callRegs, reg s2.data r.1 = r.2.eval c sh.data := fun r hr ↦
-      (hsv.1 r.1 (List.all_eq_true.mp I.okSv r hr)).trans (ht.regs r hr)
+    have hregs2 : ∀ r ∈ I.tr, reg s2.data r.1 = r.2.eval c sh.data := fun r hr ↦
+      (hsv.1 r.1 (List.all_eq_true.mp I.okSv r hr)).trans (htr1 r hr)
     have hrsp2' : rspOf s2.data = c.base + 16#64 := by
       rw [hrsp2, ht.rsp, BitVec.add_assoc]
       rfl
@@ -541,7 +544,7 @@ theorem pub_spec (D : DispCode code K) (k : Nat) (c : Call) (n Sd Sw : Nat) :
   · exact (pool_drain D hp he hh hvt hSd hSw hwake hpl).mono fun _ h ↦ .inl h.1
 
 /-- **A dispatch.** -/
-theorem disp_spec (D : DispCode code K) (I : InlCode code K) (k : Nat) (c : Call)
+theorem disp_spec (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c : Call)
     (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)

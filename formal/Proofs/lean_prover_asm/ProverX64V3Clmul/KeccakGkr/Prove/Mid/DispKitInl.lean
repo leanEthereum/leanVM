@@ -34,41 +34,45 @@ def inlS : SState := init [2016] [(.rsp, .ptr 0 16)]
 /-- No task: the task count `0`. -/
 def cZ (K : DispSite) : SBool := .cmp .eq .W64 (.bin .and .W64 K.nS K.nS) (.lit 0)
 
-/-- **The inline path's leaves**: with no task at the clear, memory and RSP and `callRegs` kept;
-else the trampoline called on `[0, n)` (RDI the environment, RSI `0`, RDX the count), returning to
-`tback`, the return address pushed at region `0`'s `8`, `callRegs` kept. -/
-def inlOk (K : DispSite) (lv : List Leaf) : Bool :=
+/-- **The inline path's leaves**: with no task at the clear, memory and RSP and the registers `tr`
+kept; else the trampoline called on `[0, n)` (RDI the environment, RSI `0`, RDX the count),
+returning to `tback`, the return address pushed at region `0`'s `8`, `callRegs` and `tr` kept. -/
+def inlOk (K : DispSite) (tr : List (Reg64 × DVal)) (lv : List Leaf) : Bool :=
   lv.all fun lf ↦
     (decide (lf.stop = .at K.clear) && decide ((cZ K, true) ∈ lf.conds) && decide (lf.S.mem = []) &&
-      keepsAll lf.S (.rsp :: K.callRegs.map Prod.fst)) ||
+      keepsAll lf.S (.rsp :: tr.map Prod.fst)) ||
     (decide (lf.stop = .call K.tramp K.tback) && decide ((cZ K, false) ∈ lf.conds) &&
       decide (lf.S.reg .rdi = some (.ptr 0 K.data)) && decide (lf.S.reg .rsi = some (.lit 0)) &&
       decide (lf.S.reg .rdx = some K.nS) && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
       decide (lf.S.mem = [⟨0, 8, 8, .retAddr⟩]) && writesIn [0] lf.S &&
-      keepsAll lf.S (K.callRegs.map Prod.fst))
+      keepsAll lf.S (K.callRegs.map Prod.fst ++ tr.map Prod.fst))
 
 /-- At the trampoline's return or the clear: the frame, `IN_TASK` (aliased by the frame word at
 `itO` and the registers `itR`). -/
 def clrS (K : DispSite) (itR : List Reg64) : SState := endS K.itO itR [] [] [] [] []
 
-/-- The registers the clear knows: the site's `callRegs`. -/
-def knCall (K : DispSite) (x : Reg64) (v : DVal) : Bool :=
-  K.callRegs.any fun q ↦ decide (q.1 = x) && decide (q.2 = v)
+/-- The registers the clear knows, those `tr` the inline path keeps: by their value, or kept
+from the head (`.kept x`) where the head's `headRegs` name them. -/
+def knTr (K : DispSite) (tr : List (Reg64 × DVal)) (x : Reg64) (v : DVal) : Bool :=
+  (tr.any fun q ↦ decide (q.1 = x) && decide (q.2 = v)) ||
+    ((tr.any fun q ↦ decide (q.1 = x) && decide (q.2 = .kept x)) &&
+      K.headRegs.any fun q ↦ decide (q.1 = x) && decide (q.2 = v))
 
 /-- **The clear's leaves**: each at the dispatch's end (`endOk` with the head's slots, writing only
 `IN_TASK`). -/
-def clrOk (K : DispSite) (lv : List Leaf) : Bool :=
-  lv.all fun lf ↦ endOk K (knCall K) K.hslots [] lf.S lf.stop
+def clrOk (K : DispSite) (tr : List (Reg64 × DVal)) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ endOk K (knTr K tr) K.hslots [] lf.S lf.stop
 
-/-- The registers `itR` hold `IN_TASK`'s address: `callRegs` that say so. -/
-def itROk (K : DispSite) (itR : List Reg64) : Bool := itR.all fun r ↦ knCall K r .it
+/-- The registers `itR` hold `IN_TASK`'s address: registers of `tr` that say so. -/
+def itROk (K : DispSite) (tr : List (Reg64 × DVal)) (itR : List Reg64) : Bool :=
+  itR.all fun r ↦ knTr K tr r .it
 
-/-- The `callRegs` are callee-saved, so the trampoline keeps them. -/
-def callSavedOk (K : DispSite) : Bool := K.callRegs.all fun r ↦ calleeSaved r.1
+/-- The registers `l` are callee-saved, so the trampoline keeps them. -/
+def savedOk (l : List (Reg64 × DVal)) : Bool := l.all fun r ↦ calleeSaved r.1
 
-/-- The `callRegs` are named by the head's walk (`rs`). -/
-def callRsOk (K : DispSite) (rs : List (Reg64 × Sym)) : Bool :=
-  K.callRegs.all fun r ↦ match r.2.sym K with
+/-- The registers `l` are named by the head's walk (`rs`). -/
+def rsOk (K : DispSite) (l : List (Reg64 × DVal)) (rs : List (Reg64 × Sym)) : Bool :=
+  l.all fun r ↦ match r.2.sym K with
     | some s => rs.any fun q ↦ decide (q = (r.1, s))
     | none => false
 
@@ -148,11 +152,11 @@ theorem nS_eval (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0) (hsl : s
     rw [ProverX64V3Clmul.Trace.load_eq_wordOf', ProverX64V3Clmul.Trace.load_eq_wordOf', hb0, hm]
     exact congrArg (BitVec.ofNat 64) hwo
 
-/-- **The `callRegs`' values**: from registers that hold the head's walk's values (`rs`). -/
-theorem callRegs_val {rs : List (Reg64 × Sym)} (hcr : callRsOk K rs = true)
+/-- **The registers' values**: from registers that hold the head's walk's values (`rs`). -/
+theorem rs_val {l : List (Reg64 × DVal)} {rs : List (Reg64 × Sym)} (hcr : rsOk K l rs = true)
     (hit : K.itS.eval (DispSite.headEnv c d0) = c.X.it) {v : Reg64 → BitVec 64}
     (hv : ∀ r ∈ rs, v r.1 = r.2.eval (DispSite.headEnv c d0)) :
-    ∀ r ∈ K.callRegs, v r.1 = r.2.eval c d0 := fun r hr ↦ by
+    ∀ r ∈ l, v r.1 = r.2.eval c d0 := fun r hr ↦ by
   have hc := List.all_eq_true.mp hcr r hr
   cases hsym : r.2.sym K with
   | none => simp only [hsym] at hc; cases hc
@@ -183,17 +187,19 @@ variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)
   {st0 : MachineState} {W : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {σc : RtState} {n : Nat} {sh : MachineState}
 
-/-- **The inline path**: from its head, with no task to the clear, memory and `callRegs` kept;
-else to the trampoline's entry on `[0, n)`. -/
+/-- **The inline path**: from its head, with no task to the clear, memory and `tr` kept;
+else to the trampoline's entry on `[0, n)`, `tr` kept. -/
 theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st0 W lines bl σc n sh)
     (hsl : slotsOk K = true) (hhs : hslotsOk K = true) (hn : nOk K rs = true)
-    (hcr : callRsOk K rs = true) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
-    (hw : run code jt cuts K.inl inlS = some lv) (hok : inlOk K lv = true) {st : MachineState}
+    (hcr : rsOk K K.callRegs rs = true) {tr : List (Reg64 × DVal)} (htr : rsOk K tr rs = true)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
+    (hw : run code jt cuts K.inl inlS = some lv) (hok : inlOk K tr lv = true) {st : MachineState}
     (h : AtInl K k c rs sh.data st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtTramp K k c n sh.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
+      (AtTramp K k c n sh.data st' ∧ ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c sh.data) ∨
       (n = 0 ∧ st'.pc = Host.addrOf (k + K.clear) ∧ rspOf st'.data = c.base + 16#64 ∧
         st'.data.df = false ∧ st'.data.dmem = st.data.dmem ∧
-        ∀ r ∈ K.callRegs, reg st'.data r.1 = r.2.eval c sh.data)) st := by
+        ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c sh.data)) st := by
   have hrun := hh.away.run
   obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
   have hfc := he.frame_clean
@@ -213,7 +219,8 @@ theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (K.nS.eval env) (K.nS.eval env))
       (BitVec.ofNat 64 0) = _
     rw [hnS, and64_self', ProverX64V3Clmul.Trace.eq_apply hh.nLt (by decide)]
-  have hcv := callRegs_val hcr hh.it h.regs
+  have hcv := rs_val hcr hh.it h.regs
+  have htv := rs_val htr hh.it h.regs
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) h.pc hm0 fun lf hlf st' h' ↦ ?_
   · have := List.all_eq_true.mp hok lf hlf
     simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this
@@ -227,11 +234,11 @@ theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st
   · have hz := mem_of_allOf hcs hc
     rw [hcZ] at hz
     rw [hst] at hpc'
-    have kp : ∀ r ∈ Reg64.rsp :: K.callRegs.map Prod.fst, reg st'.data r = reg st.data r :=
+    have kp : ∀ r ∈ Reg64.rsp :: tr.map Prod.fst, reg st'.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
     exact .done _ (.inr ⟨of_decide_eq_true hz, hpc', (kp .rsp (by simp)).trans h.rsp,
       hm'.df.trans h.df, hm'.dmem_eq_ro hwf hmem,
-      fun r hr ↦ (kp r.1 (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨r, hr, rfl⟩))).trans (hcv r hr)⟩)
+      fun r hr ↦ (kp r.1 (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨r, hr, rfl⟩))).trans (htv r hr)⟩)
   · have hz := mem_of_allOf hcs hc
     rw [hcZ] at hz
     rw [hst] at hpc'
@@ -250,9 +257,9 @@ theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st
     have hret := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
       (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by decide)
         (wroteAt_get (by rw [hmem]; decide)))
-    have kp : ∀ r ∈ K.callRegs.map Prod.fst, reg st'.data r = reg st.data r :=
+    have kp : ∀ r ∈ K.callRegs.map Prod.fst ++ tr.map Prod.fst, reg st'.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
-    refine .done _ (.inl ⟨hpc1, (hm'.regs .rsp _ hsp).trans (by
+    refine .done _ (.inl ⟨⟨hpc1, (hm'.regs .rsp _ hsp).trans (by
         show c.base + BitVec.ofInt 64 8 = c.base + 8#64; rfl),
       hret, hret1, (hm'.regs .rdi _ hdi).trans (by
         show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
@@ -263,18 +270,19 @@ theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st
         (hm'.kept_ro hwf) hs,
       fun q hT hq ↦ (hs q fun h16 ↦ hrun.stackX q (.inl (frame_scratch he (low_frame he h16)))
         (.inl (.inl ⟨hT, hq⟩))).trans (h.pool q hT hq),
-      fun r hr ↦ (kp r.1 (List.mem_map.mpr ⟨r, hr, rfl⟩)).trans (hcv r hr)⟩)
+      fun r hr ↦ (kp r.1 (List.mem_append_left _ (List.mem_map.mpr ⟨r, hr, rfl⟩))).trans (hcv r hr)⟩,
+      fun r hr ↦ (kp r.1 (List.mem_append_right _ (List.mem_map.mpr ⟨r, hr, rfl⟩))).trans (htv r hr)⟩)
 
 /-- **The clear**: from the trampoline's return or the clear (`a`), `IN_TASK` cleared, to the
 dispatch's end with `outRegs`. -/
 theorem clear_step (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) {itR : List Reg64}
-    (hitR : itROk K itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
-    {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K lv = true)
+    (hh : AtHead K k c A P g st0 W lines bl σc n sh) {tr : List (Reg64 × DVal)} {itR : List Reg64}
+    (hitR : itROk K tr itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
+    {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K tr lv = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
     (hkd : Kept sh.data.dmem st.data.dmem)
     (hitW : WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
-    (hregs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c sh.data)
+    (hregs : ∀ r ∈ tr, reg st.data r.1 = r.2.eval c sh.data)
     (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
       WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c sh.data).toNat)
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
@@ -307,6 +315,13 @@ theorem clear_step (hp : Placed code k) (he : Entry c)
   have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl
   have hLit : env.load 0 K.itO 8 = c.X.it := by
     rw [eval_load (v := c.X.it.toNat) hitW, ProverX64V3Clmul.Trace.ofNat_toNat']
+  have hkn : ∀ x v, knTr K tr x v = true → env.regs x = v.eval c sh.data := fun x v hx ↦ by
+    simp only [knTr, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hx
+    rcases hx with ⟨q, hq, rfl, rfl⟩ | ⟨⟨q, hq, rfl, hq2⟩, q', hq', hx, rfl⟩
+    · exact hregs q hq
+    · show reg st.data q.1 = _
+      rw [hregs q hq, hq2, ← hx]
+      exact hh.regs q' hq'
   have hm0 : Match env (clrS K itR) st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, ?_⟩
     · show reg st.data .rsp = c.base + BitVec.ofInt 64 16
@@ -315,16 +330,9 @@ theorem clear_step (hp : Placed code k) (he : Entry c)
       rw [hLit, ProverX64V3Clmul.Trace.add_ofInt_zero]
     · refine allOf_of_forall fun x hx ↦ ?_
       obtain ⟨r, hr, rfl⟩ := List.mem_map.mp (by simpa using hx)
-      have hk := List.all_eq_true.mp hitR r hr
-      simp only [knCall, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hk
-      obtain ⟨q, hq, rfl, hq2⟩ := hk
-      show reg st.data q.1 = c.X.it + BitVec.ofInt 64 0
-      rw [hregs q hq, hq2, ProverX64V3Clmul.Trace.add_ofInt_zero]
+      show env.regs r = c.X.it + BitVec.ofInt 64 0
+      rw [hkn r .it (List.all_eq_true.mp hitR r hr), ProverX64V3Clmul.Trace.add_ofInt_zero]
       rfl
-  have hkn : ∀ x v, knCall K x v = true → env.regs x = v.eval c sh.data := fun x v hx ↦ by
-    simp only [knCall, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hx
-    obtain ⟨q, hq, rfl, rfl⟩ := hx
-    exact hregs q hq
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st' h' ↦ ?_
   · have := List.all_eq_true.mp hok lf hlf
     simp only [endOk, Bool.and_eq_true, decide_eq_true_eq] at this
