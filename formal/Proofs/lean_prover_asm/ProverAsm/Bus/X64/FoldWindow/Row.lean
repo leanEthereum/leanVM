@@ -78,6 +78,17 @@ theorem fQ2 : factsOk RX (σE wQ2.S0 p2 []) Fq2 Fp2 (fun _ _ _ => []) = true := 
 theorem eP2 : edgeOk2 (σE wP2.S0 st []) p2 st 12 wP2.S0 limS = true := by heavy_decide
 theorem fP2 : factsOk RX (σE wP2.S0 st []) Fp2 Fst (fun _ _ _ => []) = true := by heavy_decide
 
+/-- The ghosts the row's fold keeps: the slot's, the iterator's, the callees' return slot, the half,
+the row, the rows' buffer, the label regions and the environment's objects. -/
+@[expose] def keepG : List Nat := [17, 25, 26, 32, 33, 43, 44, 45, 46, 112, 113, 35, 36, 37, 38, 39, 40, 41, 42, 27, 48,
+  49, 114, 18, 19, 20, 21, 22, 23, 24]
+
+theorem kRw : keepG.all (fun j => (σE wRw.S0 q1 []).lookup j == none) = true := by heavy_decide
+theorem kQ1 : keepG.all (fun j => (σE wQ1.S0 q2 []).lookup j == none) = true := by heavy_decide
+theorem kQ2 : keepG.all (fun j => (σE wQ2.S0 p2 []).lookup j == none) = true := by heavy_decide
+theorem kP2 : keepG.all (fun j => (σE wP2.S0 st []).lookup j == none) = true := by heavy_decide
+theorem kP2f : (σE wP2.S0 st []).lookup 102 = some (.lit 0) := by heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.FoldWindow

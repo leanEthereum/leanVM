@@ -55,6 +55,12 @@ public section
 
 theorem rw_kinds : kindsOk rw ksW 12 = true := by decide +kernel
 
+/-- The facts' checks read a row's arithmetic only through its products' operands and its loads: the
+same as `RX`'s. -/
+theorem factsOk_row (x : Nat → E) (r : E) (σ : List (Nat × Sym)) (F F' : List (Nat × Closure.Fact RA))
+    (acc : Nat → Nat → Nat → List (Closure.TermD (Lf RA))) :
+    Closure.factsOk (rowArith x r) σ F F' acc = Closure.factsOk RX σ F F' acc := rfl
+
 /-- The identity's limbs. -/
 theorem lwk_one (m : Nat) : lwk m (1 : E) = if m = 0 then 1#64 else 0#64 := by
   rcases m with _ | _ | m <;> rfl
@@ -338,6 +344,175 @@ theorem r18_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
         e114, by rw [e49, e35], fun q hq' => by cases hq'⟩
       rw [← f0]
       exact hq.keep (fun i hi => hkp i (by simp [hi])) hd hs (hq.it.congr fun i hi => hkp i (by simp [hi]))
+
+/-- **The aliases of a cut of the row's fold**: the callees' return slot, the rows' `Vec`, the
+challenge, the row. -/
+theorem rw_aliases {c : Cut2} (hrs : c.rs = rw.rs) (hal : c.aliases = rw.aliases) {g : Nat → BitVec 64}
+    {d : MachineData} (h27 : g 27 = g 17 - BitVec.ofNat 64 8) (h41 : g 41 = g 25) (h42 : g 42 = g 26)
+    (h49 : g 49 = g 114 + BitVec.ofNat 64 (192 * (g 35).toNat)) :
+    ∀ q ∈ c.aliases, q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hc : c.rs.take rs0.length = rs0 := by rw [hrs]; rfl
+  intro q hq
+  rw [hal] at hq
+  simp only [rw, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl
+  · exact al0_ok (c := c) hc h27 _ (List.mem_singleton_self _)
+  · show g 41 = (c.envAt k g d).base 10 + BitVec.ofInt 64 0
+    rw [base_rs (rs := rw.rs) (by rw [hrs]; simp) (by decide), show rw.rs[10].1 = 25 from rfl, h41,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · show g 42 = (c.envAt k g d).base 11 + BitVec.ofInt 64 0
+    rw [base_rs (rs := rw.rs) (by rw [hrs]; simp) (by decide), show rw.rs[11].1 = 26 from rfl, h42,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · show BinOp.apply .add .W64 (g 114) (BinOp.apply .mul .W64 (BinOp.apply .add .W64
+      (BinOp.apply .mul .W64 (g 35) (BitVec.ofNat 64 8)) (BinOp.apply .mul .W64
+        (BinOp.apply .mul .W64 (g 35) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) =
+      (c.envAt k g d).base 12 + BitVec.ofInt 64 0
+    rw [rowOff, add64, base_rs (rs := rw.rs) (by rw [hrs]; simp) (by decide), show rw.rs[12].1 = 49 from rfl, h49,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+/-- The ghosts a step of the row's fold keeps. -/
+@[expose] def rwG : List Nat := sG ++ itG ++ [27, 48, 49, 114]
+
+omit [Host] in
+theorem keepG_eq : keepG = rwG ++ [18, 19, 20, 21, 22, 23, 24] := rfl
+
+/-- **A step of the row's fold**, its facts checked. -/
+theorem qw_next (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {A B : Cut2}
+    {F F' : List (Nat × Closure.Fact RA)} {g : Nat → BitVec 64} {st : MachineState}
+    (hArs : A.rs = rw.rs) (hBrs : B.rs = rw.rs) (hAd : A.dirty = [(0, 0, 440)]) (hBd : B.dirty = [(0, 0, 440)])
+    (hBal : B.aliases = rw.aliases) (hBbd : B.bounds = alignC)
+    (hA : At2 k m0 440 (Out S n m0) NoH A (fun g d => Bs S n m0 g d ∧ QW F n identity values r base m0 g d) g st)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 13 Sy limS = true)
+    (hkeep : (rwG ++ [18, 19, 20, 21, 22, 23, 24]).all (fun j => σ.lookup j == none) = true)
+    (hf : Closure.factsOk RX σ F F' (fun _ _ _ => []) = true) :
+    At2 k m0 440 (Out S n m0) NoH B (fun g d => Bs S n m0 g d ∧ QW F' n identity values r base m0 g d)
+      (gOf σ (A.envAt k g st.data)) st' := by
+  obtain ⟨hB, k0, j, hq, hlt, h48, h114, h49, hF⟩ := hA.p
+  have hf0 := hA.fixed
+  have hkp : ∀ i ∈ rwG ++ [18, 19, 20, 21, 22, 23, 24], gOf σ (A.envAt k g st.data) i = g i := gOf_keepAll rfl hkeep
+  have hk1 : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σ.lookup j == none) = true := by
+    simp only [List.all_eq_true] at hkeep ⊢
+    intro x hx; exact hkeep x (by simp [rwG] at hx ⊢; omega)
+  obtain ⟨hlb, h23, h24, h27⟩ := hB.keep (σ := σ) (env := A.envAt k g st.data) rfl (edgeOk2_low hok) hk1
+  have hA0 : A.rs[0]? = some (17, 448) := by rw [hArs]; rfl
+  have hB0 : B.rs[0]? = some (17, 448) := by rw [hBrs]; rfl
+  have e : ∀ i ∈ rwG, gOf σ (A.envAt k g st.data) i = g i := fun i hi => hkp i (by simp [hi])
+  obtain ⟨-, -, -, hv⟩ := hq.it
+  obtain ⟨h41, h42⟩ := hv (by decide)
+  refine lstep hI hS hA hA0 hB0 hAd hBd hm hpc hok hk1 (fresh2_none (by rw [hBrs]; decide))
+    (fun _ => rw_aliases hBrs hBal h27 ?_ ?_ ?_) (by rw [hBbd]; exact alignC_ok hI (by rw [hBrs]; rfl) hlb)
+    fun hk => ?_
+  · rw [e 41 (by simp [rwG, itG]), e 25 (by simp [rwG, sG]), h41, hq.b1.2.1]
+  · rw [e 42 (by simp [rwG, itG]), e 26 (by simp [rwG, sG]), h42, hq.b1.2.2]
+  · rw [e 49 (by simp [rwG]), e 114 (by simp [rwG]), e 35 (by simp [rwG, itG]), h49, h114]
+  obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf0 hk
+  have e35 := e 35 (by simp [rwG, itG])
+  refine ⟨k0, j, hq.keep (fun i hi => e i (List.mem_append.mpr (.inl (List.mem_append.mpr (.inl hi))))) hd hs
+      (hq.it.congr fun i hi => e i (List.mem_append.mpr (.inl (List.mem_append.mpr (.inr hi))))),
+    by rw [e35, e 36 (by simp [rwG, itG])]; exact hlt, by rw [e 48 (by simp [rwG])]; exact h48,
+    by rw [e 114 (by simp [rwG])]; exact h114, by rw [e 49 (by simp [rwG]), e35]; exact h49, ?_⟩
+  rw [e35]
+  have h12 : (A.envAt k g st.data).base 12 = qA m0 + BitVec.ofNat 64 (192 * (g 35).toNat) := by
+    rw [base_rs (rs := rw.rs) (by rw [hArs]; simp) (by decide)]; exact h49
+  have h11 : (A.envAt k g st.data).base 11 = xA m0 := by
+    rw [base_rs (rs := rw.rs) (by rw [hArs]; simp) (by decide)]; exact hq.b1.2.2
+  exact Closure.factsOk_inv (rowArith_ok _ r) (by rw [factsOk_row]; exact hf) hF
+    (row_loads hI hB.mem (env := A.envAt k g st.data) rfl (row_in hI (by
+      obtain ⟨ν, ok, -, -⟩ := hq.it; have := (ok.front (by decide)).2.2.2.2.1; have := hq.row_left; omega)) h12 h11)
+
+/-- **The row's loads**: to `q1`, its facts checked. -/
+theorem rw_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH rw (fun g d => Bs S n m0 g d ∧ QW [] n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 440 (Out S n m0) NoH q1 (fun g d => Bs S n m0 g d ∧ QW Fq1 n identity values r base m0 g d) g' st') st := by
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wRw ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := rw) (B := q1) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eRw
+    (keepG_eq ▸ kRw) fRw⟩, trivial⟩
+
+/-- **The first products**: to `q2`, its facts checked. -/
+theorem q1_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH q1 (fun g d => Bs S n m0 g d ∧ QW Fq1 n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 440 (Out S n m0) NoH q2 (fun g d => Bs S n m0 g d ∧ QW Fq2 n identity values r base m0 g d) g' st') st := by
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wQ1 ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := q1) (B := q2) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eQ1
+    (keepG_eq ▸ kQ1) fQ1⟩, trivial⟩
+
+/-- **The second products**: to `p2`, its facts checked. -/
+theorem q2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH q2 (fun g d => Bs S n m0 g d ∧ QW Fq2 n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 440 (Out S n m0) NoH p2 (fun g d => Bs S n m0 g d ∧ QW Fp2 n identity values r base m0 g d) g' st') st := by
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wQ2 ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := q2) (B := p2) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eQ2
+    (keepG_eq ▸ kQ2) fQ2⟩, trivial⟩
+
+/-- **The row's four scalars**, folded: to its store. -/
+theorem p2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH p2 (fun g d => Bs S n m0 g d ∧ QW Fp2 n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st')
+      st := by
+  obtain ⟨hB, k0, j, hq, hlt, h48, h114, h49, hF⟩ := hA.p
+  have hf0 := hA.fixed
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wP2 ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  let env := p2.envAt k g st.data
+  have hkeep : (rwG ++ [18, 19, 20, 21, 22, 23, 24]).all (fun j => (σE wP2.S0 FoldWindow.st []).lookup j == none) = true :=
+    keepG_eq ▸ kP2
+  have hkp : ∀ i ∈ rwG ++ [18, 19, 20, 21, 22, 23, 24], gOf (σE wP2.S0 FoldWindow.st []) env i = g i :=
+    gOf_keepAll rfl hkeep
+  have e : ∀ i ∈ rwG, gOf (σE wP2.S0 FoldWindow.st []) env i = g i := fun i hi => hkp i (by simp [hi])
+  have hk1 : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => (σE wP2.S0 FoldWindow.st []).lookup j == none) = true := by
+    simp only [List.all_eq_true] at hkeep ⊢
+    intro x hx; exact hkeep x (by simp [rwG] at hx ⊢; omega)
+  obtain ⟨hlb, h23, h24, h27⟩ := hB.keep (σ := σE wP2.S0 FoldWindow.st []) (env := env) rfl (edgeOk2_low eP2) hk1
+  obtain ⟨-, -, -, hv⟩ := hq.it
+  obtain ⟨h41, h42⟩ := hv (by decide)
+  have h102 := kP2f
+  have f102 : flag (gOf (σE wP2.S0 FoldWindow.st []) env 102) = 0 := by rw [gOf_lookup h102]; rfl
+  have h12 : env.base 12 = qA m0 + BitVec.ofNat 64 (192 * (g 35).toNat) := by
+    rw [base_rs (rs := rw.rs) rfl (by decide)]; exact h49
+  have h11 : env.base 11 = xA m0 := by rw [base_rs (rs := rw.rs) rfl (by decide)]; exact hq.b1.2.2
+  have hcur : (g 35).toNat < base + n := by
+    obtain ⟨ν, ok, -, -⟩ := hq.it; have := (ok.front (by decide)).2.2.2.2.1; have := hq.row_left; omega
+  have hrow := row_in hI hcur
+  have hFst := Closure.factsOk_inv (rowArith_ok _ r) (by rw [factsOk_row]; exact fP2) hF
+    (row_loads hI hB.mem (env := env) rfl hrow h12 h11)
+  have hcov : ¬Covered identity (g 35).toNat := by
+    obtain ⟨ν, ok, -, -⟩ := hq.it
+    have := (ok.front (by decide)).2.2.2.2.2 _ (by have := (ok.front (by decide)).2.1; omega) hlt
+    simpa using this
+  refine .done _ ⟨_, lstep hI hS hA rfl rfl rfl rfl hm hpc (A := p2) (B := FoldWindow.st) eP2 hk1
+    (fresh2_none (by decide)) (fun _ q hq' => ?_) (fun q hq' => by cases hq') fun hk => ?_⟩
+  · simp only [FoldWindow.st, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hq'
+    rcases hq' with rfl | rfl | rfl
+    · exact al0_ok (c := FoldWindow.st) rfl h27 _ (List.mem_singleton_self _)
+    · show gOf _ env 41 = (FoldWindow.st.envAt k _ st'.data).base 10 + BitVec.ofInt 64 0
+      rw [base_rs (rs := rs1) rfl (by decide), show rs1[10].1 = 25 from rfl, e 41 (by simp [rwG, itG]),
+        e 25 (by simp [rwG, sG]), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h41, hq.b1.2.1]
+    · show gOf _ env 42 = (FoldWindow.st.envAt k _ st'.data).base 11 + BitVec.ofInt 64 0
+      rw [base_rs (rs := rs1) rfl (by decide), show rs1[11].1 = 26 from rfl, e 42 (by simp [rwG, itG]),
+        e 26 (by simp [rwG, sG]), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h42, hq.b1.2.2]
+  · obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf0 hk
+    have e35 := e 35 (by simp [rwG, itG])
+    refine ⟨k0, j, ?_, by rw [f102]; decide, by rw [e35, e 36 (by simp [rwG, itG])]; exact hlt,
+      by rw [e 48 (by simp [rwG])]; exact h48, fun c hc m hm => ?_⟩
+    · rw [f102]
+      exact hq.keep (fun i hi => e i (List.mem_append.mpr (.inl (List.mem_append.mpr (.inl hi))))) hd hs
+        (hq.it.congr fun i hi => e i (List.mem_append.mpr (.inl (List.mem_append.mpr (.inr hi)))))
+    · rw [fst_vals hFst hc hm, e35]
+      simp only [rowOut, LayerState.foldRow, decide_eq_false hcov, Bool.false_eq_true, ite_false]
+      congr 1
+      simp only [Array.toList_ofFn, List.getD_eq_getElem?_getD, List.getElem?_ofFn, rowX]
+      match c, hc with
+      | 0, _ | 1, _ | 2, _ | 3, _ => simp [Nat.add_assoc]
 
 end
 
