@@ -82,7 +82,10 @@ fn main() {
             }
             match lean_bin() {
                 Some(bin) => write_artifact(&root, bin),
-                None => fetch_artifact(&root),
+                None => {
+                    warn_edited(&root);
+                    fetch_artifact(&root)
+                }
             }
             root.join("guests/lean_ethereum.compiled")
         }
@@ -136,6 +139,19 @@ fn is_pinned(path: &Path, digest: &str) -> bool {
     std::fs::read(path).is_ok_and(|bytes| hex(keccak256::hash(&bytes)) == digest)
 }
 
+/// Warns that uncommitted edits to the guest have no effect.
+fn warn_edited(root: &Path) {
+    const GUEST: &str = "formal/Proofs/lean_vm/LeanVM/Guest/Program";
+    let git = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["status", "--porcelain", "--", GUEST])
+        .output();
+    if git.is_ok_and(|o| !o.stdout.is_empty()) {
+        println!("cargo:warning=Lean is not installed: the edits to {GUEST} have no effect on this build");
+    }
+}
+
 /// The published artefact of the committed digest, unless `guests/` holds it. It is checked before it takes its name,
 /// so a build beside this one reads a whole file.
 fn fetch_artifact(root: &Path) {
@@ -169,7 +185,7 @@ fn fetch_artifact(root: &Path) {
             "the compiled guest: Lean is not installed, guests/lean_ethereum.compiled is not the file of the digest in \
              guests/lean_ethereum.digest, and downloading {url} failed ({failure}). Either install elan \
              (https://github.com/leanprover/elan) and python3, and the build compiles the guest (not on Windows), or \
-             set LEANVM_GUEST_ARTIFACT to a guests/lean_ethereum.compiled written from this tree"
+             set LEANVM_GUEST_ARTIFACT to the absolute path of a guests/lean_ethereum.compiled written from this tree"
         );
     }
 }
