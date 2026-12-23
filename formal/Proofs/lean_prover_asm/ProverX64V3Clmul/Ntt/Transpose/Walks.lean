@@ -480,6 +480,15 @@ theorem w23_cov :
 theorem w306_0_cov : (c306.dirty ++ []).all (covered [] [] c306 c23) = true := by
   decide +kernel
 
+/-- At the stream copy's first `memcpy`: RDI the tile in the output, RSI the buffer, RDX the bytes to
+the output's next 64-byte boundary or the tile's. -/
+theorem w306_1_regs : w306.S1.reg .rsp = some (.ptr 0 0) ∧ w306.S1.reg .rdi = some (.var 44) ∧
+    w306.S1.reg .rsi = some (.var 54) ∧ w306.S1.reg .rdx = some v60S := by
+  decide +kernel
+theorem w306_1_cov :
+    (c306.dirty ++ [(0, 0, 8)] ++ []).all (covered [(60, v60S), (61, v61S)] (exOf [] []) c306 c322) = true := by
+  decide +kernel
+
 sym_walk w322 := run code (jumpTable code) cuts c322.i c322.S
 theorem w322_0 :
     callOk2 ([]) [] [] c322 c354 14 w322.S0 [(0, 0, 8)] [] [] = true := by
@@ -488,6 +497,22 @@ theorem w322_1 :
     edgeOk2 ([(67, .bin .add .W64 (.var 44) (.var 60)), (68, .bin .add .W64 (.var 60) (.var 54)),
       (66, v66S), (62, .bin .add .W64 (.var 44) (.var 60)), (63, v63S), (64, v64S), (65, .lit 0)])
       c322 c334 14 w322.S1 [] = true := by
+  decide +kernel
+
+/-- The stream copy's last `memcpy`: from the bytes the first and the blocks copied, the rest. -/
+def vLastS (v : Sym) (base : Nat) : Sym := .bin .add .W64 (.bin .or .W64 v (.var 60)) (.var base)
+/-- The rest's bytes past its 64-byte blocks. -/
+def vTailS : Sym := .bin .and .W32 (.var 61) (.lit 56)
+theorem w322_0_regs : w322.S0.reg .rsp = some (.ptr 0 0) ∧
+    w322.S0.reg .rdi = some (vLastS (.bin .and .W64 (.var 61) (.lit 18446744073709551552)) 44) ∧
+    w322.S0.reg .rsi = some (vLastS (.bin .and .W64 (.var 61) (.lit 18446744073709551552)) 54) ∧
+    w322.S0.reg .rdx = some vTailS := by
+  decide +kernel
+theorem w322_0_cov : (c322.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c322 c354) = true := by
+  decide +kernel
+theorem w322_1_cov : (c322.dirty ++ []).all (covered [(67, .bin .add .W64 (.var 44) (.var 60)),
+    (68, .bin .add .W64 (.var 60) (.var 54)), (66, v66S), (62, .bin .add .W64 (.var 44) (.var 60)), (63, v63S),
+    (64, v64S), (65, .lit 0)] [] c322 c334) = true := by
   decide +kernel
 
 sym_walk w334 := run code (jumpTable code) cuts c334.i c334.S
@@ -499,9 +524,27 @@ theorem w334_1 :
     callOk2 ([]) [] [] c334 c354 14 w334.S1 [(0, 0, 8), (14, 0, 64)] [] [] = true := by
   decide +kernel
 
+theorem w334_0_cov : c334.dirty.all (covered [(67, .bin .add .W64 (.var 67) (.lit 64)),
+    (68, .bin .add .W64 (.var 68) (.lit 64)), (65, .bin .add .W64 (.lit 64) (.var 65))] [] c334 c334) = true := by
+  decide +kernel
+/-- A block's 64 bytes, copied from region `15` to region `14` word by word. -/
+theorem w334_copy : (List.range 64).all (fun i ↦
+    findWrite 14 i w334.S0.mem == some (.load 15 (8 * (i / 8)) 8, i % 8) &&
+    findWrite 14 i w334.S1.mem == some (.load 15 (8 * (i / 8)) 8, i % 8)) = true := by
+  decide +kernel
+theorem w334_1_regs : w334.S1.reg .rsp = some (.ptr 0 0) ∧ w334.S1.reg .rdi = some (vLastS (.var 66) 44) ∧
+    w334.S1.reg .rsi = some (vLastS (.var 66) 54) ∧ w334.S1.reg .rdx = some vTailS := by
+  decide +kernel
+theorem w334_1_cov : (c334.dirty ++ [(0, 0, 8)]).all
+    (covered [] (exOf [] []) c334 c354) = true := by
+  decide +kernel
+
 sym_walk w354 := run code (jumpTable code) cuts c354.i c354.S
 theorem w354_0 :
     edgeOk2 ([]) c354 c30 14 w354.S0 [] = true := by
+  decide +kernel
+
+theorem w354_0_cov : (c354.dirty ++ []).all (covered [] [] c354 c30) = true := by
   decide +kernel
 
 sym_walk w30 := run code (jumpTable code) cuts c30.i c30.S
