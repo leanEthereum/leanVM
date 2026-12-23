@@ -17,8 +17,8 @@ so the pool is ready there again (`poolReady_at`).
   `.LCPI325_0` is not outer memory;
 - `cT_step`: `wT` panics (`panic_fmt`, 1296) or sets `IN_TASK`, to `cDb`, the `Pool` and the constant new; the
   statics' and the `Pool`'s words, kept since the start, take it to `cD` (`At2.withWords`);
-- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`), stops (`slice_index_fail`, 1347) or publishes the job, to
-  the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`).
+- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`, task `0`), stops (`slice_index_fail`, 1347) or publishes the
+  job, to the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`).
   Past the publication the `Pool` and the parker words are written, so the facts there (`PW`) keep `KeptBytes`
   but those (`PoolW`, `RunW`).
 -/
@@ -894,7 +894,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c377
-        (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+        (fun g d => PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
         (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
@@ -915,17 +915,19 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have inl : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S0 st1.data →
       st1.pc = Host.addrOf (k + c377.i) →
       ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c377
-        (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st1 := fun st1 hm hpc => by
+        (fun g d => PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st1 :=
+      fun st1 hm hpc => by
     obtain ⟨hok, hcov⟩ := wD_i_ok
     have hg : ∀ j < 88, gOf σDI (cD.envAt k g st.data) j = g j := fun j hj =>
       gOf_low (n := 93) (by decide) _ (by omega)
     have h87' := (hg 87 (by decide)).trans h87
     exact ⟨_, At2.next (B := c377) (σ := σDI) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
-      (P' := PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok (fresh2_none (by decide))
+      (P' := fun g d => PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) hA hm hpc
+      hok (fresh2_none (by decide))
       (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c377) (rest' := []) rfl hg h87' _ q hq)
       (boundsD_at h hA (B := c377) rfl rfl rfl (hg 17 (by decide)) h87' _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
-      (PR.step hA.p hg hm.df (hm.kept_ro hA.wf) fun σ hr => RunB.walk h hS8 hA hrs hr hm (by decide) (wr hok))⟩
+      ⟨PR.step hA.p hg hm.df (hm.kept_ro hA.wf) fun σ hr => RunB.walk h hS8 hA hrs hr hm (by decide) (wr hok), rfl⟩⟩
   -- `drain`'s call, to `cS`
   have drn : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S3 st1.data →
       st1.pc = Host.addrOf (k + cS.i) →

@@ -303,8 +303,6 @@ theorem inline_next (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 
 end
 
-end
-
 /-! ## The loop's conditions and counters -/
 
 section
@@ -1731,6 +1729,8 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       rw [nlt] at c2'
       simp only [Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not] at c1' c2'
       exact to436 (.inr ⟨rfl, c2'⟩) hm2 hpc2 mq3 q3.1 q3.2 c1'
+
+end
 
 end
 
