@@ -7,11 +7,11 @@ public import ProverAsm.Layout.TableFill.Fresh
 # The fills' trampolines: the pool's contract on claims that hand out only `Fresh`
 
 `FillSpecIn`: the pool's `JobSpecIn` (a-absorbsegs) unfolded, `HeapOld` with the scratch lines (a released old line
-allowed, as `gPow_fresh_of_claim` has it), and `FillJobSpec`'s no-leak clause (`NewLiveIn … (gPowBlocks m'.dmem)`):
-the contract a fill's trampoline meets. `FillRel`'s `Fresh` is `JobSpecIn`'s, the memory the runtime could hand out
-at a claim's entry, so the claim's new `TABLES` buffers are `Fresh` (`gPow_fresh_of_claim`). JOIN: JobSpecIn
-(a-absorbsegs): where both meet, `FillJobSpec` is `JobSpecIn` with the no-leak clause, `FillSpecIn` per job, and
-`FillSpecIn` goes.
+allowed, as `gPow_fresh_of_claim` has it), and `FillJobSpec`'s no-leak clause (`NewLiveIn … (gPowBlocks m'.dmem)`)
+and heap growth (`HeapMono`): the contract a fill's trampoline meets. `FillRel`'s `Fresh` is `JobSpecIn`'s, the
+memory the runtime could hand out at a claim's entry, so the claim's new `TABLES` buffers are `Fresh`
+(`gPow_fresh_of_claim`). JOIN: JobSpecIn (a-absorbsegs): where both meet, `FillJobSpec` is `JobSpecIn` with the
+no-leak and `HeapMono` clauses, `FillSpecIn` per job, and `FillSpecIn` goes.
 
 - `JobHeap.not_rtMem`: a byte of the job's heap is none the runtime may change;
 - `gPow_heapOld`: across a call that keeps a built `TABLES` and builds one from the runtime's memory, `TABLES`'
@@ -26,8 +26,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
 
 -- JOIN: JobSpecIn (a-absorbsegs)
 /-- **The pool's contract on claims from runtime states that hand out only `Fresh`**, `JobSpecIn` unfolded
-(`JobPre` and `HeapOld` with it), with `FillJobSpec`'s no-leak clause: each block live after the claim that was not
-live before it or was a scratch line then is one of the job's heap after it or a scratch line after it. -/
+(`JobPre` and `HeapOld` with it), with `FillJobSpec`'s no-leak clause (each block live after the claim that was not
+live before it or was a scratch line then is one of the job's heap after it or a scratch line after it) and its
+`HeapMono` (the job's heap only grows). -/
 def FillSpecIn [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
@@ -42,8 +43,9 @@ def FillSpecIn [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off 
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
       (∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live ∨
         ∃ i < T, b = lineBlock (lines i) ∧ ∀ k < T, b ≠ lineBlock (lines' k)) ∧
-      ∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
-        b ∈ H m'.dmem ∨ ∃ i < T, b = lineBlock (lines' i))
+      (∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
+        b ∈ H m'.dmem ∨ ∃ i < T, b = lineBlock (lines' i)) ∧
+      ∀ b ∈ H m.dmem, b ∈ H m'.dmem)
 
 variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat}

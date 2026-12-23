@@ -193,7 +193,8 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
   have hold := gPow_heapOld hrt.2.1 hts hc.heap hc.built hc.newRt
   -- the blocks the claim keeps: `TABLES`' buffers, from the bytes of those it handed out
   have hleak := ProverAsm.Layout.TableFill.newLiveIn_of_bytes hc.rtAt.2.1 (fun b hb ↦ (hc.heap b hb).1) hc.newLive
-  refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap, hold, hleak⟩
+  refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap, hold, hleak,
+    fun b hb ↦ by rw [hc.built (List.ne_nil_of_mem hb)]; exact hb⟩
   refine fill_claimPost hinv hx.layout hc.tables (fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
     hc.built hc.keep (gPow_fresh_of_claim hc.rtStep hc.heap hold hF) (fun p ⟨kk, hk⟩ ↦ ?_)
     (fun p hw hn ↦ hso p (hx.winKept hw hn)) (fun p hK hR ↦ hso p ?_) hsv hdf'

@@ -76,7 +76,8 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
   have hold := gPow_heapOld hrt.2.1 hts hjh hM.built hM.newRt
   -- the blocks the claim keeps: `TABLES`' buffers, from the bytes of those it handed out
   have hleak := ProverAsm.Layout.TableFill.newLiveIn_of_bytes hrt'.2.1 (fun b hb ↦ (hjh b hb).1) hnew
-  refine ⟨hpc, hsp, σ', lines, ?_, hstep, hjh, hold, hleak⟩
+  refine ⟨hpc, hsp, σ', lines, ?_, hstep, hjh, hold, hleak,
+    fun b hb ↦ by rw [hM.built (List.ne_nil_of_mem hb)]; exact hb⟩
   -- the windows of the height: the claim's rows the effect's, the others the entry's
   have heff : ∀ p, InRegions (fillColRegions kind a) p → st'.data.dmem.get? p = (fillEff kind a cl m.dmem).get? p :=
     fun p hq ↦ winMem_eff hx.layout hW (wr_stop x) hq
