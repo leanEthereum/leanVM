@@ -177,7 +177,7 @@ its closure's, placed at `ki` and `kc`, `Once::call`'s contract and `calloc`'s),
 between `1` and `512` (`complete`'s climb; `Merkle.Theorems` discharges it, x86v3's `Lane::WIDTH` is `4`). -/
 theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {ki kc So Sl Sh Sm Sc : Nat}
     (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc) (hdk : DfKept)
+    (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
     (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
     (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec Sl)
     (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh) (hSh : hashManyStack Sh + fsz ≤ S)
@@ -223,7 +223,7 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inr hs)
   refine (c8_step hp h hS
-    (OnceInit.once_init_spec hpi hdk hcall (Once.closure_spec hpc hdk hcal)) hSo hA).bind fun s hs => ?_
+    (OnceInit.once_init_spec hpi hcall (Once.closure_spec hpc hcal)) hSo hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inr hs)
   · exact (cO_step hp h hS hA).bind fun s ⟨g, hA⟩ => h13 g s hA
