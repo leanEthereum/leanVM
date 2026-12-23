@@ -72,7 +72,7 @@ public section
 /-! ## The roots -/
 
 /-- `rt → hd`: the root layers' `Vec`s at `ptr_t + 24 D`. -/
-theorem okRtHd : edgeOk2 [(129, hdr 0), (130, hdr 1), (131, hdr 2)] rt hd 24 wkRt.S1 lims = true := by
+theorem okRtHd : edgeOk2 [(129, hdr 0), (130, hdr 1), (131, hdr 2)] rt hd 25 wkRt.S1 lims = true := by
   heavy_decide
 
 /-- `hd → hd2`: the roots at the `Vec`s' pointers. -/
@@ -85,46 +85,46 @@ theorem okHdHd2 :
 def rootsσ : List (Nat × Sym) := (List.range 9).map fun k => (135 + k, .load (own (3 + k / 3)) (8 * (k % 3)) 8)
 
 /-- `hd2 → cp`: the roots copied. -/
-theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 24 wkHd2.S4 lims = true := by heavy_decide
+theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 25 wkHd2.S4 lims = true := by heavy_decide
 
 /-! ## The first push: the root of tree 0 -/
 
-theorem okCpLn0 : edgeOk2 [(144, ldp 232)] cp ln0 25 wkCp.S4 lims = true := by heavy_decide
+theorem okCpLn0 : edgeOk2 [(144, ldp 232)] cp ln0 26 wkCp.S4 lims = true := by heavy_decide
 
 /-- `duplex` from `cp`, back at `dx0`. -/
-theorem callCp : callOk2 [] [] [] cp dx0 25 wkCp.S5 lims duplexLim [] = true := by heavy_decide
+theorem callCp : callOk2 [] [] [] cp dx0 26 wkCp.S5 lims duplexLim [] = true := by heavy_decide
 
-theorem okDx0Ln0 : edgeOk2 [(144, ldp 232)] dx0 ln0 25 wkDx0.S0 lims = true := by heavy_decide
+theorem okDx0Ln0 : edgeOk2 [(144, ldp 232)] dx0 ln0 26 wkDx0.S0 lims = true := by heavy_decide
 
-theorem okLn0Push0 : edgeOk2 (pushσ 146) ln0 push0 25 wkLn0.S2 lims = true := by heavy_decide
+theorem okLn0Push0 : edgeOk2 (pushσ 146) ln0 push0 26 wkLn0.S2 lims = true := by heavy_decide
 
 /-- `do_reserve_and_handle` from `ln0`, back at `rv0`. -/
-theorem callLn0 : callOk2 [] [] [] ln0 rv0 25 wkLn0.S1 lims reserveLim [] = true := by heavy_decide
+theorem callLn0 : callOk2 [] [] [] ln0 rv0 26 wkLn0.S1 lims reserveLim [] = true := by heavy_decide
 
-theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 25 wkRv0.S0 lims = true := by heavy_decide
+theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 26 wkRv0.S0 lims = true := by heavy_decide
 
 /-! ## The second push: the root of tree 2 -/
 
-theorem okPush0Ln2 : edgeOk2 [(144, ldp 232)] push0 ln2 25 wkPush0.S1 lims = true := by heavy_decide
+theorem okPush0Ln2 : edgeOk2 [(144, ldp 232)] push0 ln2 26 wkPush0.S1 lims = true := by heavy_decide
 
 /-- `duplex` from `push0`, back at `dx2`. -/
-theorem callPush0 : callOk2 [] [] [] push0 dx2 25 wkPush0.S2 lims duplexLim [] = true := by heavy_decide
+theorem callPush0 : callOk2 [] [] [] push0 dx2 26 wkPush0.S2 lims duplexLim [] = true := by heavy_decide
 
-theorem okDx2Ln2 : edgeOk2 [(144, ldp 232)] dx2 ln2 25 wkDx2.S0 lims = true := by heavy_decide
+theorem okDx2Ln2 : edgeOk2 [(144, ldp 232)] dx2 ln2 26 wkDx2.S0 lims = true := by heavy_decide
 
-theorem okLn2Push2 : edgeOk2 (pushσ 147) ln2 push2 25 wkLn2.S2 lims = true := by heavy_decide
+theorem okLn2Push2 : edgeOk2 (pushσ 147) ln2 push2 26 wkLn2.S2 lims = true := by heavy_decide
 
 /-- `do_reserve_and_handle` from `ln2`, back at `rv2`. -/
-theorem callLn2 : callOk2 [] [] [] ln2 rv2 25 wkLn2.S1 lims reserveLim [] = true := by heavy_decide
+theorem callLn2 : callOk2 [] [] [] ln2 rv2 26 wkLn2.S1 lims reserveLim [] = true := by heavy_decide
 
-theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 25 wkRv2.S0 lims = true := by heavy_decide
+theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 26 wkRv2.S0 lims = true := by heavy_decide
 
 /-! ## `LH`'s exits: the binary layer, or the result with one layer -/
 
-theorem okPush2Bin : edgeOk2 [] push2 bin 25 wkPush2.S0 lims = true := by heavy_decide
+theorem okPush2Bin : edgeOk2 [] push2 bin 26 wkPush2.S0 lims = true := by heavy_decide
 
 /-- The result with the empty point: its cap `0`, its pointer dangling (`8`). -/
-theorem okPush2Res : edgeOk2 [(150, .lit 0), (151, .lit 8)] push2 res 24 wkPush2.S1 lims = true := by
+theorem okPush2Res : edgeOk2 [(150, .lit 0), (151, .lit 8)] push2 res 25 wkPush2.S1 lims = true := by
   heavy_decide
 
 end

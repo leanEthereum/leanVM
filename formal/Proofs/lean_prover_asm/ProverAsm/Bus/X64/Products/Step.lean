@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Entry
+public import ProverX64V3Clmul.Runtime.Join
+public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # `gkr::prove_products_with`: from cut to cut
@@ -361,6 +363,74 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact hrt.2.2 x h
     · exact .inr (unm x h)
     · exact hG' x h
+
+
+/-! ## The pool across a leaf or a call -/
+
+/-- The pool's bytes, the workers' array, the statics a dispatch reads, the dispatcher's `WORKER_ID`
+cell and the workers' scratch cells: what `PoolReady` reads. -/
+def PoolFoot [Kraken.Labels] (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (q : BitVec 64) : Prop :=
+  InRange pool poolBytes q ∨ InRange wp (workerBytes * T) q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
+    InRange cell 8 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
+
+omit [Host] in
+/-- **The pool ready across a change of memory** that keeps data memory and its bytes
+(`PoolFoot`), the runtime's state now `σ'`: the scratches' lines still live, their cells still
+none of the runtime's. -/
+theorem PoolReady.keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {d d' : DataMem} (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d')
+    {R : BitVec 64 → Prop} (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q)
+    (hl : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∈ σ'.live)
+    (ho : ∀ i < T, ∀ p, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p → σ'.own p → σ.own p) :
+    PoolReady σ' T pool wp cell sc d' := by
+  obtain ⟨htop, ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, ⟨w0, hw⟩, htls⟩ := h
+  have ag : ∀ q, PoolFoot T pool wp cell sc q → d'.get? q = d.get? q := fun q hq => hs q fun hr => hR q hr hq
+  have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (pool + BitVec.ofNat 64 o) n v →
+      WordAt d' (pool + BitVec.ofNat 64 o) n v := fun hon hw =>
+    ProverX64V3Clmul.Runtime.wordAt_pool (X := fun _ => False)
+      (fun i hi _ => ag _ (.inl (ProverAsm.Commit.X64.inRange_add _ hi))) hon (fun _ _ h => h) hw
+  have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, ProverX64V3Clmul.Runtime.Statics (a + BitVec.ofNat 64 i)) →
+      WordAt d a n v → WordAt d' a n v := fun ha hw => hw.of_agree fun i hi => ag _ (.inr (.inr (.inl (ha i hi))))
+  refine ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree htop fun i hi => ag _ (.inr (.inr (.inl
+      (.inl (ProverAsm.Commit.X64.inRange_add _ hi))))), ⟨hS (fun i hi => .inr (.inl (ProverAsm.Commit.X64.inRange_add _
+      (by unfold ProverX64V3Clmul.Runtime.poolStaticBytes; omega)))) h1, hS (fun i hi => .inr (.inl (by
+        rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverX64V3Clmul.Runtime.add_off]
+        exact ProverAsm.Commit.X64.inRange_add _ (by unfold ProverX64V3Clmul.Runtime.poolStaticBytes; omega)))) h2,
+      fun i hi => hk _ (h3 i hi), h4, hP (by decide) h5, hP (by decide) h6, hP (by decide) h7,
+      hP (by decide) h8, hP (by decide) h9, fun i hi => hk _ (h10 i hi), h11,
+      fun q hq => hk _ (h12 q ((ProverX64V3Clmul.Runtime.poolMem_congr (fun q hq => ag _ (.inr (.inl hq))) q).mp hq)),
+      ProverX64V3Clmul.Runtime.NoPanic.of_agree h13 fun i hi => ag _ (.inr (.inr (.inl
+        (.inr (.inr (ProverAsm.Commit.X64.inRange_add _ hi))))))⟩,
+    ⟨w0, hw.of_agree fun i hi => ag _ (.inr (.inr (.inr (.inl (ProverAsm.Commit.X64.inRange_add _ hi)))))⟩,
+    fun i hi => ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ hr => hR _ hr
+        (.inr (.inr (.inr (.inr ⟨i, hi, ProverAsm.Commit.X64.inRange_add _ hj⟩)))), hl i hi,
+      (htls i hi).2.2.1, fun p hp hown => (htls i hi).2.2.2 p hp (ho i hi p hp hown)⟩⟩
+
+
+/-- **The pool ready across writes to the stack.** -/
+theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {σ : RtState} {d d' : DataMem}
+    (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PoolReady σ T pool wp cell sc d' := by
+  refine PoolReady.keep h hk hs (fun q hr hf => ?_) (fun i hi h0 => (h.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h
+  have hsr := hR q hr
+  have hst := pre_stack hpre
+  have := hst.1
+  have := hst.2.1
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcells := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
+  have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd => (hsa.2.2.2 q hd).1 hsr
+  rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
+  · exact sh (.inl (.inl h))
+  · exact sh (.inl (.inr (.inl h)))
+  · exact sh (.inr (.inl h))
+  · exact sh (.inr (.inr (.inl h)))
+  · exact sh (.inr (.inr (.inr (.inr h))))
+  · exact sh (.inr (.inr (.inr (.inl h))))
+  · have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)
+    exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
 
 end
 

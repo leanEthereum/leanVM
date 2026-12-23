@@ -20,7 +20,8 @@ The cuts:
 
 - `rt` (1207): `R`'s entry (`BL`'s exit), the words of `bl` but the tree 3 at 128, and the layers'
   `Vec`s;
-- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`);
+- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`; born, as
+  every region in a layer's block: the runtime's at the entry, or a `Leaves`' block);
 - `R.hd2` (1223): the roots too (own regions 3 to 5, read-only, at their pointers);
 - `R.cp` (1259): the roots copied (ghosts 135 to 143), the `ProverState` (own region 0, ghost 3, at
   `64(%rsp)`);
@@ -78,7 +79,7 @@ def hdA : List (Sym × Nat × Int) := [(hdr 0, own 0, 0), (hdr 1, own 1, 0), (hd
 
 def hd : Cut2 :=
   cut3 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp) (rs := hdR)
-    (al := hdA) (ro := [own 0, own 1, own 2])
+    (al := hdA) (ro := [own 0, own 1, own 2]) (born := [own 0, own 1, own 2])
 
 /-- The roots too (own regions 3 to 5, at the `Vec`s' pointers, new: their bases are loads from
 `hd`'s regions at the edge). -/
@@ -87,7 +88,7 @@ def hd2 : Cut2 :=
     (rs := hdR ++ [(132, 24), (133, 24), (134, 24)])
     (al := hdA ++ [(.load (own 0) 8 8, own 3, 0), (.load (own 1) 8 8, own 4, 0),
       (.load (own 2) 8 8, own 5, 0)])
-    (ro := [own 0, own 1, own 2, own 3, own 4, own 5])
+    (ro := [own 0, own 1, own 2, own 3, own 4, own 5]) (born := [own 0, own 1, own 2, own 3, own 4, own 5])
 
 /-- The `ProverState` (own region 0, ghost 3), `64(%rsp)` its pointer. -/
 def psR : List (Nat × Nat) := [(3, 288)]
@@ -134,11 +135,12 @@ def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut3 i lanes wPush (rs 
 def rv0 : Cut2 := rv 8841 lanes0
 def rv2 : Cut2 := rv 8849 lanes2
 
-/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`); `ret`
-the return of the next push's `duplex`. -/
+/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`, born:
+in the proof's block, the caller's or one `do_reserve_and_handle` handed out); `ret` the return of
+the next push's `duplex`. -/
 def push (i g : Nat) (lanes : List (Reg64 × Sym)) (ret : Nat := 0) : Cut2 :=
   cut3 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, own 1, 0)])
-    (ret := ret)
+    (born := [own 1]) (ret := ret)
 
 /-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics'
 calls of stop entries (`panicSites`). -/

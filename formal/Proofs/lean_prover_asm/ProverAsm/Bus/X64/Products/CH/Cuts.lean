@@ -60,7 +60,7 @@ def cutC (i : Nat) (regs : List (Reg64 × Sym)) (rs : List (Nat × Nat) := []) (
 
 /-- Tree `t`'s children (after their length's check): RAX their pointer, own region 1. -/
 def kid (t : Nat) : Cut2 :=
-  cutC ([2694, 2718, 2742].getD t 0) [(.rax, .ptr (own 1) 0)] [(195 + t, 96)] [own 1] (ret := [2705, 2729, 2753].getD t 0)
+  cutC ([2694, 2718, 2742].getD t 0) [(.rax, .ptr (own 1) 0)] [(195 + t, 96)] [own 1] [own 1] (ret := [2705, 2729, 2753].getD t 0)
 
 /-- The returns of `add_scalar`: RBX `ps`. Each calls the next `add_scalar` (3 directives on) but
 the last of a tree's; the last calls the low challenge's `duplex`. -/
@@ -104,7 +104,7 @@ def turnB : List (Sym × Nat) := [(v 198, 29), (v 199, 3)]
 `vr`; the turn's tree's children (own region 1, ghost 200, read-only) when `kid`. -/
 def turnCut (i : Nat) (regs : List (Reg64 × Sym)) (vr : List (RegMm × List Sym)) (kid : Bool := false) :
     Cut2 :=
-  let c := if kid then cutC i ((.rdi, .ptr (own 1) 0) :: regs ++ turnRegs) [(200, 96)] [own 1]
+  let c := if kid then cutC i ((.rdi, .ptr (own 1) 0) :: regs ++ turnRegs) [(200, 96)] [own 1] [own 1]
     else cutC i (regs ++ turnRegs)
   { c with vregs := turnV ++ vr, bounds := c.bounds ++ turnB }
 

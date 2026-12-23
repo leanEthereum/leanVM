@@ -125,195 +125,195 @@ sym_walk wkPh5 := run code jumpTargets BIN.stops (P 5).hdC.i (P 5).hdC.S
 
 public section
 
-theorem okBinLp : edgeOk2 (srcσ wkBin.S0 σBinLp) Products.bin lp 25 wkBin.S0 R.lims = true := by
+theorem okBinLp : edgeOk2 (srcσ wkBin.S0 σBinLp) Products.bin lp 26 wkBin.S0 R.lims = true := by
   heavy_decide
 
-theorem okLpHd : edgeOk2 (srcσ wkLp.S0 σLpHd) lp hd 25 wkLp.S0 R.lims = true := by
+theorem okLpHd : edgeOk2 (srcσ wkLp.S0 σLpHd) lp hd 26 wkLp.S0 R.lims = true := by
   heavy_decide
 
-theorem okNxHd : edgeOk2 (srcσ wkNx.S0 σNxHd) nx hd 25 wkNx.S0 R.lims = true := by
+theorem okNxHd : edgeOk2 (srcσ wkNx.S0 σNxHd) nx hd 26 wkNx.S0 R.lims = true := by
   heavy_decide
 
-theorem okNxRes : edgeOk2 (srcσ wkNx.S0 σNxRes) nx res 24 wkNx.S0 R.lims = true := by
+theorem okNxRes : edgeOk2 (srcσ wkNx.S0 σNxRes) nx res 25 wkNx.S0 R.lims = true := by
   heavy_decide
 
-theorem okHdLb : edgeOk2 (srcσ wkHd.S1 belowσ) hd lb 25 wkHd.S1 R.lims = true := by
+theorem okHdLb : edgeOk2 (srcσ wkHd.S1 belowσ) hd lb 26 wkHd.S1 R.lims = true := by
   heavy_decide
 
-theorem okDlLb : edgeOk2 (srcσ wkDl.S0 belowσ) dl lb 25 wkDl.S0 R.lims = true := by
+theorem okDlLb : edgeOk2 (srcσ wkDl.S0 belowσ) dl lb 26 wkDl.S0 R.lims = true := by
   heavy_decide
 
-theorem okLbT0 : edgeOk2 (srcσ wkLb.S2 σLbT0) lb t0 28 wkLb.S2 R.lims = true := by
+theorem okLbT0 : edgeOk2 (srcσ wkLb.S2 σLbT0) lb t0 29 wkLb.S2 R.lims = true := by
   heavy_decide
 
-theorem okLbT0_2 : edgeOk2 (srcσ wkLb.S3 σLbT0) lb t0 28 wkLb.S3 R.lims = true := by
+theorem okLbT0_2 : edgeOk2 (srcσ wkLb.S3 σLbT0) lb t0 29 wkLb.S3 R.lims = true := by
   heavy_decide
 
-theorem okT0T1 : edgeOk2 (srcσ wkT0.S2 σT0T1) t0 t1 28 wkT0.S2 R.lims = true := by
+theorem okT0T1 : edgeOk2 (srcσ wkT0.S2 σT0T1) t0 t1 29 wkT0.S2 R.lims = true := by
   heavy_decide
 
-theorem okT0T1_2 : edgeOk2 (srcσ wkT0.S3 σT0T1) t0 t1 28 wkT0.S3 R.lims = true := by
+theorem okT0T1_2 : edgeOk2 (srcσ wkT0.S3 σT0T1) t0 t1 29 wkT0.S3 R.lims = true := by
   heavy_decide
 
-theorem okT1T2 : edgeOk2 (srcσ wkT1.S2 σT1T2) t1 t2 28 wkT1.S2 R.lims = true := by
+theorem okT1T2 : edgeOk2 (srcσ wkT1.S2 σT1T2) t1 t2 29 wkT1.S2 R.lims = true := by
   heavy_decide
 
-theorem okT1T2_2 : edgeOk2 (srcσ wkT1.S3 σT1T2) t1 t2 28 wkT1.S3 R.lims = true := by
+theorem okT1T2_2 : edgeOk2 (srcσ wkT1.S3 σT1T2) t1 t2 29 wkT1.S3 R.lims = true := by
   heavy_decide
 
-theorem okT2Ln0 : edgeOk2 (srcσ wkT2.S1 σT2Ln0) t2 (P 0).lnC 25 wkT2.S1 R.lims = true := by
+theorem okT2Ln0 : edgeOk2 (srcσ wkT2.S1 σT2Ln0) t2 (P 0).lnC 26 wkT2.S1 R.lims = true := by
   heavy_decide
 
-theorem okDx0Ln0 : edgeOk2 (srcσ wkDx0.S0 cntσ) (P 0).dxC (P 0).lnC 25 wkDx0.S0 R.lims = true := by
+theorem okDx0Ln0 : edgeOk2 (srcσ wkDx0.S0 cntσ) (P 0).dxC (P 0).lnC 26 wkDx0.S0 R.lims = true := by
   heavy_decide
 
-theorem okLn0Hd0 : edgeOk2 (srcσ wkLn0.S2 hdσ) (P 0).lnC (P 0).hdC 25 wkLn0.S2 R.lims = true := by
+theorem okLn0Hd0 : edgeOk2 (srcσ wkLn0.S2 hdσ) (P 0).lnC (P 0).hdC 26 wkLn0.S2 R.lims = true := by
   heavy_decide
 
-theorem okRv0Hd0 : edgeOk2 (srcσ wkRv0.S0 hdσ) (P 0).rvC (P 0).hdC 25 wkRv0.S0 R.lims = true := by
+theorem okRv0Hd0 : edgeOk2 (srcσ wkRv0.S0 hdσ) (P 0).rvC (P 0).hdC 26 wkRv0.S0 R.lims = true := by
   heavy_decide
 
-theorem okDx1Ln1 : edgeOk2 (srcσ wkDx1.S0 cntσ) (P 1).dxC (P 1).lnC 25 wkDx1.S0 R.lims = true := by
+theorem okDx1Ln1 : edgeOk2 (srcσ wkDx1.S0 cntσ) (P 1).dxC (P 1).lnC 26 wkDx1.S0 R.lims = true := by
   heavy_decide
 
-theorem okLn1Hd1 : edgeOk2 (srcσ wkLn1.S2 hdσ) (P 1).lnC (P 1).hdC 25 wkLn1.S2 R.lims = true := by
+theorem okLn1Hd1 : edgeOk2 (srcσ wkLn1.S2 hdσ) (P 1).lnC (P 1).hdC 26 wkLn1.S2 R.lims = true := by
   heavy_decide
 
-theorem okRv1Hd1 : edgeOk2 (srcσ wkRv1.S0 hdσ) (P 1).rvC (P 1).hdC 25 wkRv1.S0 R.lims = true := by
+theorem okRv1Hd1 : edgeOk2 (srcσ wkRv1.S0 hdσ) (P 1).rvC (P 1).hdC 26 wkRv1.S0 R.lims = true := by
   heavy_decide
 
-theorem okDx2Ln2 : edgeOk2 (srcσ wkDx2.S0 cntσ) (P 2).dxC (P 2).lnC 25 wkDx2.S0 R.lims = true := by
+theorem okDx2Ln2 : edgeOk2 (srcσ wkDx2.S0 cntσ) (P 2).dxC (P 2).lnC 26 wkDx2.S0 R.lims = true := by
   heavy_decide
 
-theorem okLn2Hd2 : edgeOk2 (srcσ wkLn2.S2 hdσ) (P 2).lnC (P 2).hdC 25 wkLn2.S2 R.lims = true := by
+theorem okLn2Hd2 : edgeOk2 (srcσ wkLn2.S2 hdσ) (P 2).lnC (P 2).hdC 26 wkLn2.S2 R.lims = true := by
   heavy_decide
 
-theorem okRv2Hd2 : edgeOk2 (srcσ wkRv2.S0 hdσ) (P 2).rvC (P 2).hdC 25 wkRv2.S0 R.lims = true := by
+theorem okRv2Hd2 : edgeOk2 (srcσ wkRv2.S0 hdσ) (P 2).rvC (P 2).hdC 26 wkRv2.S0 R.lims = true := by
   heavy_decide
 
-theorem okDx3Ln3 : edgeOk2 (srcσ wkDx3.S0 cntσ) (P 3).dxC (P 3).lnC 25 wkDx3.S0 R.lims = true := by
+theorem okDx3Ln3 : edgeOk2 (srcσ wkDx3.S0 cntσ) (P 3).dxC (P 3).lnC 26 wkDx3.S0 R.lims = true := by
   heavy_decide
 
-theorem okLn3Hd3 : edgeOk2 (srcσ wkLn3.S2 hdσ) (P 3).lnC (P 3).hdC 25 wkLn3.S2 R.lims = true := by
+theorem okLn3Hd3 : edgeOk2 (srcσ wkLn3.S2 hdσ) (P 3).lnC (P 3).hdC 26 wkLn3.S2 R.lims = true := by
   heavy_decide
 
-theorem okRv3Hd3 : edgeOk2 (srcσ wkRv3.S0 hdσ) (P 3).rvC (P 3).hdC 25 wkRv3.S0 R.lims = true := by
+theorem okRv3Hd3 : edgeOk2 (srcσ wkRv3.S0 hdσ) (P 3).rvC (P 3).hdC 26 wkRv3.S0 R.lims = true := by
   heavy_decide
 
-theorem okDx4Ln4 : edgeOk2 (srcσ wkDx4.S0 cntσ) (P 4).dxC (P 4).lnC 25 wkDx4.S0 R.lims = true := by
+theorem okDx4Ln4 : edgeOk2 (srcσ wkDx4.S0 cntσ) (P 4).dxC (P 4).lnC 26 wkDx4.S0 R.lims = true := by
   heavy_decide
 
-theorem okLn4Hd4 : edgeOk2 (srcσ wkLn4.S2 hdσ) (P 4).lnC (P 4).hdC 25 wkLn4.S2 R.lims = true := by
+theorem okLn4Hd4 : edgeOk2 (srcσ wkLn4.S2 hdσ) (P 4).lnC (P 4).hdC 26 wkLn4.S2 R.lims = true := by
   heavy_decide
 
-theorem okRv4Hd4 : edgeOk2 (srcσ wkRv4.S0 hdσ) (P 4).rvC (P 4).hdC 25 wkRv4.S0 R.lims = true := by
+theorem okRv4Hd4 : edgeOk2 (srcσ wkRv4.S0 hdσ) (P 4).rvC (P 4).hdC 26 wkRv4.S0 R.lims = true := by
   heavy_decide
 
-theorem okDx5Ln5 : edgeOk2 (srcσ wkDx5.S0 cntσ) (P 5).dxC (P 5).lnC 25 wkDx5.S0 R.lims = true := by
+theorem okDx5Ln5 : edgeOk2 (srcσ wkDx5.S0 cntσ) (P 5).dxC (P 5).lnC 26 wkDx5.S0 R.lims = true := by
   heavy_decide
 
-theorem okLn5Hd5 : edgeOk2 (srcσ wkLn5.S2 hdσ) (P 5).lnC (P 5).hdC 25 wkLn5.S2 R.lims = true := by
+theorem okLn5Hd5 : edgeOk2 (srcσ wkLn5.S2 hdσ) (P 5).lnC (P 5).hdC 26 wkLn5.S2 R.lims = true := by
   heavy_decide
 
-theorem okRv5Hd5 : edgeOk2 (srcσ wkRv5.S0 hdσ) (P 5).rvC (P 5).hdC 25 wkRv5.S0 R.lims = true := by
+theorem okRv5Hd5 : edgeOk2 (srcσ wkRv5.S0 hdσ) (P 5).rvC (P 5).hdC 26 wkRv5.S0 R.lims = true := by
   heavy_decide
 
-theorem okHd0Ln1 : edgeOk2 (srcσ wkPh0.S1 cntσ) (P 0).hdC (P 1).lnC 25 wkPh0.S1 R.lims = true := by
+theorem okHd0Ln1 : edgeOk2 (srcσ wkPh0.S1 cntσ) (P 0).hdC (P 1).lnC 26 wkPh0.S1 R.lims = true := by
   heavy_decide
 
-theorem okHd1Ln2 : edgeOk2 (srcσ wkPh1.S1 cntσ) (P 1).hdC (P 2).lnC 25 wkPh1.S1 R.lims = true := by
+theorem okHd1Ln2 : edgeOk2 (srcσ wkPh1.S1 cntσ) (P 1).hdC (P 2).lnC 26 wkPh1.S1 R.lims = true := by
   heavy_decide
 
-theorem okHd2Ln3 : edgeOk2 (srcσ wkPh2.S1 cntσ) (P 2).hdC (P 3).lnC 25 wkPh2.S1 R.lims = true := by
+theorem okHd2Ln3 : edgeOk2 (srcσ wkPh2.S1 cntσ) (P 2).hdC (P 3).lnC 26 wkPh2.S1 R.lims = true := by
   heavy_decide
 
-theorem okHd3Ln4 : edgeOk2 (srcσ wkPh3.S1 cntσ) (P 3).hdC (P 4).lnC 25 wkPh3.S1 R.lims = true := by
+theorem okHd3Ln4 : edgeOk2 (srcσ wkPh3.S1 cntσ) (P 3).hdC (P 4).lnC 26 wkPh3.S1 R.lims = true := by
   heavy_decide
 
-theorem okHd4Ln5 : edgeOk2 (srcσ wkPh4.S1 cntσ) (P 4).hdC (P 5).lnC 25 wkPh4.S1 R.lims = true := by
+theorem okHd4Ln5 : edgeOk2 (srcσ wkPh4.S1 cntσ) (P 4).hdC (P 5).lnC 26 wkPh4.S1 R.lims = true := by
   heavy_decide
 
-theorem okHd5Chl : edgeOk2 (srcσ wkPh5.S1 σChl) (P 5).hdC chl 25 wkPh5.S1 R.lims = true := by
+theorem okHd5Chl : edgeOk2 (srcσ wkPh5.S1 σChl) (P 5).hdC chl 26 wkPh5.S1 R.lims = true := by
   heavy_decide
 
-theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 25 wkMl.S1 R.lims = true := by
+theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 26 wkMl.S1 R.lims = true := by
   heavy_decide
 
-theorem okMkNx : edgeOk2 (srcσ wkMk.S0 σNx) mk nx 25 wkMk.S0 R.lims = true := by
+theorem okMkNx : edgeOk2 (srcσ wkMk.S0 σNx) mk nx 26 wkMk.S0 R.lims = true := by
   heavy_decide
 
-theorem okFrNx : edgeOk2 (srcσ wkFr.S0 σNx) fr nx 25 wkFr.S0 R.lims = true := by
+theorem okFrNx : edgeOk2 (srcσ wkFr.S0 σNx) fr nx 26 wkFr.S0 R.lims = true := by
   heavy_decide
 
 theorem callHdDl :
-    callOk2 (srcσ wkHd.S0 []) [] [] hd dl 25 wkHd.S0 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkHd.S0 []) [] [] hd dl 26 wkHd.S0 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callT2Dx0 :
-    callOk2 (srcσ wkT2.S2 wT2σ) [] [] t2 (P 0).dxC 25 wkT2.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkT2.S2 wT2σ) [] [] t2 (P 0).dxC 26 wkT2.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callLn0Rv0 :
-    callOk2 (srcσ wkLn0.S1 []) [] [] (P 0).lnC (P 0).rvC 25 wkLn0.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn0.S1 []) [] [] (P 0).lnC (P 0).rvC 26 wkLn0.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn1Rv1 :
-    callOk2 (srcσ wkLn1.S1 []) [] [] (P 1).lnC (P 1).rvC 25 wkLn1.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn1.S1 []) [] [] (P 1).lnC (P 1).rvC 26 wkLn1.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn2Rv2 :
-    callOk2 (srcσ wkLn2.S1 []) [] [] (P 2).lnC (P 2).rvC 25 wkLn2.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn2.S1 []) [] [] (P 2).lnC (P 2).rvC 26 wkLn2.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn3Rv3 :
-    callOk2 (srcσ wkLn3.S1 []) [] [] (P 3).lnC (P 3).rvC 25 wkLn3.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn3.S1 []) [] [] (P 3).lnC (P 3).rvC 26 wkLn3.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn4Rv4 :
-    callOk2 (srcσ wkLn4.S1 []) [] [] (P 4).lnC (P 4).rvC 25 wkLn4.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn4.S1 []) [] [] (P 4).lnC (P 4).rvC 26 wkLn4.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn5Rv5 :
-    callOk2 (srcσ wkLn5.S1 []) [] [] (P 5).lnC (P 5).rvC 25 wkLn5.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn5.S1 []) [] [] (P 5).lnC (P 5).rvC 26 wkLn5.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callHd0Dx1 :
-    callOk2 (srcσ wkPh0.S2 []) [] [] (P 0).hdC (P 1).dxC 25 wkPh0.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh0.S2 []) [] [] (P 0).hdC (P 1).dxC 26 wkPh0.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd1Dx2 :
-    callOk2 (srcσ wkPh1.S2 []) [] [] (P 1).hdC (P 2).dxC 25 wkPh1.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh1.S2 []) [] [] (P 1).hdC (P 2).dxC 26 wkPh1.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd2Dx3 :
-    callOk2 (srcσ wkPh2.S2 []) [] [] (P 2).hdC (P 3).dxC 25 wkPh2.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh2.S2 []) [] [] (P 2).hdC (P 3).dxC 26 wkPh2.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd3Dx4 :
-    callOk2 (srcσ wkPh3.S2 []) [] [] (P 3).hdC (P 4).dxC 25 wkPh3.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh3.S2 []) [] [] (P 3).hdC (P 4).dxC 26 wkPh3.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd4Dx5 :
-    callOk2 (srcσ wkPh4.S2 []) [] [] (P 4).hdC (P 5).dxC 25 wkPh4.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh4.S2 []) [] [] (P 4).hdC (P 5).dxC 26 wkPh4.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd5Chl :
-    callOk2 (srcσ wkPh5.S0 []) [] chlM (P 5).hdC chl 25 wkPh5.S0 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh5.S0 []) [] chlM (P 5).hdC chl 26 wkPh5.S0 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callChlMl :
-    callOk2 (srcσ wkChl.S0 []) [(.rax, 181)] [] chl ml 25 wkChl.S0 R.lims [] [] = true := by
+    callOk2 (srcσ wkChl.S0 []) [(.rax, 181)] [] chl ml 26 wkChl.S0 R.lims [] [] = true := by
   heavy_decide
 
 theorem callMkFr :
-    callOk2 (srcσ wkMk.S1 [(181, .reg .r15)]) [] [] mk fr 25 wkMk.S1 R.lims [] [] = true := by
+    callOk2 (srcσ wkMk.S1 [(181, .reg .r15)]) [] [] mk fr 26 wkMk.S1 R.lims [] [] = true := by
   heavy_decide
 
 /-- An even layer: `Q`. -/
-theorem okHdQs : edgeOk2 (srcσ wkHd.S1 σQs) hd qs 24 wkHd.S1 R.lims = true := by
+theorem okHdQs : edgeOk2 (srcσ wkHd.S1 σQs) hd qs 25 wkHd.S1 R.lims = true := by
   heavy_decide
 
-theorem okDlQs : edgeOk2 (srcσ wkDl.S0 σQs) dl qs 24 wkDl.S0 R.lims = true := by
+theorem okDlQs : edgeOk2 (srcσ wkDl.S0 σQs) dl qs 25 wkDl.S0 R.lims = true := by
   heavy_decide
 
 end

@@ -106,223 +106,223 @@ sym_walk wkFR3093 := run code jumpTargets stops (freeRet 3093).i (freeRet 3093).
 
 public section
 
-theorem okChKid0 : edgeOk2 (srcσ wkCh.S1 [(195, .reg .rax)]) ch (kid 0) 25 wkCh.S1 lims = true := by
+theorem okChKid0 : edgeOk2 (srcσ wkCh.S1 [(195, .reg .rax)]) ch (kid 0) 26 wkCh.S1 lims = true := by
   heavy_decide
 
-theorem okAs2714Kid1 : edgeOk2 (srcσ wkAS2714.S1 [(196, .reg .rax)]) (asRet 2714) (kid 1) 25 wkAS2714.S1 lims = true := by
+theorem okAs2714Kid1 : edgeOk2 (srcσ wkAS2714.S1 [(196, .reg .rax)]) (asRet 2714) (kid 1) 26 wkAS2714.S1 lims = true := by
   heavy_decide
 
-theorem okAs2738Kid2 : edgeOk2 (srcσ wkAS2738.S1 [(197, .reg .rax)]) (asRet 2738) (kid 2) 25 wkAS2738.S1 lims = true := by
+theorem okAs2738Kid2 : edgeOk2 (srcσ wkAS2738.S1 [(197, .reg .rax)]) (asRet 2738) (kid 2) 26 wkAS2738.S1 lims = true := by
   heavy_decide
 
-theorem okDx1Dx2 : edgeOk2 (srcσ wkDx1.S1 []) dx1 dx2 25 wkDx1.S1 lims = true := by
+theorem okDx1Dx2 : edgeOk2 (srcσ wkDx1.S1 []) dx1 dx2 26 wkDx1.S1 lims = true := by
   heavy_decide
 
-theorem okDx2Lh : edgeOk2 (srcσ wkDx2.S0 σLh) dx2 lh 25 wkDx2.S0 lims = true := by
+theorem okDx2Lh : edgeOk2 (srcσ wkDx2.S0 σLh) dx2 lh 26 wkDx2.S0 lims = true := by
   heavy_decide
 
-theorem okLhLk : edgeOk2 (srcσ wkLh.S1 [(200, .reg .rdi)]) lh lk 25 wkLh.S1 lims = true := by
+theorem okLhLk : edgeOk2 (srcσ wkLh.S1 [(200, .reg .rdi)]) lh lk 26 wkLh.S1 lims = true := by
   heavy_decide
 
-theorem okLkLp1 : edgeOk2 (srcσ wkLk.S0 σLp1) lk lp1 26 wkLk.S0 lims = true := by
+theorem okLkLp1 : edgeOk2 (srcσ wkLk.S0 σLp1) lk lp1 27 wkLk.S0 lims = true := by
   heavy_decide
 
-theorem okLp1LmA : edgeOk2 (srcσ wkLp1.S0 σLmA) lp1 lmA 26 wkLp1.S0 lims = true := by
+theorem okLp1LmA : edgeOk2 (srcσ wkLp1.S0 σLmA) lp1 lmA 27 wkLp1.S0 lims = true := by
   heavy_decide
 
-theorem okLmALp2 : edgeOk2 (srcσ wkLmA.S0 σLp2) lmA lp2 25 wkLmA.S0 lims = true := by
+theorem okLmALp2 : edgeOk2 (srcσ wkLmA.S0 σLp2) lmA lp2 26 wkLmA.S0 lims = true := by
   heavy_decide
 
-theorem okLp2Lm : edgeOk2 (srcσ wkLp2.S0 σLm) lp2 lm 25 wkLp2.S0 lims = true := by
+theorem okLp2Lm : edgeOk2 (srcσ wkLp2.S0 σLm) lp2 lm 26 wkLp2.S0 lims = true := by
   heavy_decide
 
-theorem okLmLp3 : edgeOk2 (srcσ wkLm.S0 σLp3) lm lp3 25 wkLm.S0 lims = true := by
+theorem okLmLp3 : edgeOk2 (srcσ wkLm.S0 σLp3) lm lp3 26 wkLm.S0 lims = true := by
   heavy_decide
 
-theorem okLp3Lh : edgeOk2 (srcσ wkLp3.S0 σTurn) lp3 lh 25 wkLp3.S0 lims = true := by
+theorem okLp3Lh : edgeOk2 (srcσ wkLp3.S0 σTurn) lp3 lh 26 wkLp3.S0 lims = true := by
   heavy_decide
 
-theorem okLp3Ex : edgeOk2 (srcσ wkLp3.S0 []) lp3 ex 25 wkLp3.S0 lims = true := by
+theorem okLp3Ex : edgeOk2 (srcσ wkLp3.S0 []) lp3 ex 26 wkLp3.S0 lims = true := by
   heavy_decide
 
-theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 25 wkMl.S1 lims = true := by
+theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 26 wkMl.S1 lims = true := by
   heavy_decide
 
-theorem okMkFr : edgeOk2 (srcσ wkMk.S0 [(192, .reg .r15)]) mk fr 25 wkMk.S0 lims = true := by
+theorem okMkFr : edgeOk2 (srcσ wkMk.S0 [(192, .reg .r15)]) mk fr 26 wkMk.S0 lims = true := by
   heavy_decide
 
-theorem okFrCh368 : edgeOk2 (srcσ wkFr.S1 [(150, .word 2192), (151, .reg .r12)]) fr ch368 25 wkFr.S1 lims = true := by
+theorem okFrCh368 : edgeOk2 (srcσ wkFr.S1 [(150, .word 2192), (151, .reg .r12)]) fr ch368 26 wkFr.S1 lims = true := by
   heavy_decide
 
-theorem okFrCh369 : edgeOk2 (srcσ wkFr.S1 [(151, .reg .r12)]) fr ch369 25 wkFr.S1 lims = true := by
+theorem okFrCh369 : edgeOk2 (srcσ wkFr.S1 [(151, .reg .r12)]) fr ch369 26 wkFr.S1 lims = true := by
   heavy_decide
 
-theorem okCh369Fr3037 : edgeOk2 (srcσ wkCh369.S0 frσ) ch369 (freeRet 3037) 25 wkCh369.S0 lims = true := by
+theorem okCh369Fr3037 : edgeOk2 (srcσ wkCh369.S0 frσ) ch369 (freeRet 3037) 26 wkCh369.S0 lims = true := by
   heavy_decide
 
-theorem okFr3037Fr3042 : edgeOk2 (srcσ wkFR3037.S0 frσ) (freeRet 3037) (freeRet 3042) 25 wkFR3037.S0 lims = true := by
+theorem okFr3037Fr3042 : edgeOk2 (srcσ wkFR3037.S0 frσ) (freeRet 3037) (freeRet 3042) 26 wkFR3037.S0 lims = true := by
   heavy_decide
 
-theorem okFr3042Fr3047 : edgeOk2 (srcσ wkFR3042.S0 frσ) (freeRet 3042) (freeRet 3047) 25 wkFR3042.S0 lims = true := by
+theorem okFr3042Fr3047 : edgeOk2 (srcσ wkFR3042.S0 frσ) (freeRet 3042) (freeRet 3047) 26 wkFR3042.S0 lims = true := by
   heavy_decide
 
-theorem okFr3047Fr3052 : edgeOk2 (srcσ wkFR3047.S0 frσ) (freeRet 3047) (freeRet 3052) 25 wkFR3047.S0 lims = true := by
+theorem okFr3047Fr3052 : edgeOk2 (srcσ wkFR3047.S0 frσ) (freeRet 3047) (freeRet 3052) 26 wkFR3047.S0 lims = true := by
   heavy_decide
 
-theorem okFr3052Fr3057 : edgeOk2 (srcσ wkFR3052.S0 frσ) (freeRet 3052) (freeRet 3057) 25 wkFR3052.S0 lims = true := by
+theorem okFr3052Fr3057 : edgeOk2 (srcσ wkFR3052.S0 frσ) (freeRet 3052) (freeRet 3057) 26 wkFR3052.S0 lims = true := by
   heavy_decide
 
-theorem okFr3057Fr3062 : edgeOk2 (srcσ wkFR3057.S0 frσ) (freeRet 3057) (freeRet 3062) 25 wkFR3057.S0 lims = true := by
+theorem okFr3057Fr3062 : edgeOk2 (srcσ wkFR3057.S0 frσ) (freeRet 3057) (freeRet 3062) 26 wkFR3057.S0 lims = true := by
   heavy_decide
 
-theorem okFr3062Fr3067 : edgeOk2 (srcσ wkFR3062.S0 frσ) (freeRet 3062) (freeRet 3067) 25 wkFR3062.S0 lims = true := by
+theorem okFr3062Fr3067 : edgeOk2 (srcσ wkFR3062.S0 frσ) (freeRet 3062) (freeRet 3067) 26 wkFR3062.S0 lims = true := by
   heavy_decide
 
-theorem okFr3067Fr3072 : edgeOk2 (srcσ wkFR3067.S0 frσ) (freeRet 3067) (freeRet 3072) 25 wkFR3067.S0 lims = true := by
+theorem okFr3067Fr3072 : edgeOk2 (srcσ wkFR3067.S0 frσ) (freeRet 3067) (freeRet 3072) 26 wkFR3067.S0 lims = true := by
   heavy_decide
 
-theorem okFr3072Fr3077 : edgeOk2 (srcσ wkFR3072.S0 frσ) (freeRet 3072) (freeRet 3077) 25 wkFR3072.S0 lims = true := by
+theorem okFr3072Fr3077 : edgeOk2 (srcσ wkFR3072.S0 frσ) (freeRet 3072) (freeRet 3077) 26 wkFR3072.S0 lims = true := by
   heavy_decide
 
-theorem okFr3077Fr3082 : edgeOk2 (srcσ wkFR3077.S0 frσ) (freeRet 3077) (freeRet 3082) 25 wkFR3077.S0 lims = true := by
+theorem okFr3077Fr3082 : edgeOk2 (srcσ wkFR3077.S0 frσ) (freeRet 3077) (freeRet 3082) 26 wkFR3077.S0 lims = true := by
   heavy_decide
 
-theorem okFr3082Fr3087 : edgeOk2 (srcσ wkFR3082.S0 frσ) (freeRet 3082) (freeRet 3087) 25 wkFR3082.S0 lims = true := by
+theorem okFr3082Fr3087 : edgeOk2 (srcσ wkFR3082.S0 frσ) (freeRet 3082) (freeRet 3087) 26 wkFR3082.S0 lims = true := by
   heavy_decide
 
-theorem okFr3087Fr3093 : edgeOk2 (srcσ wkFR3087.S0 frσ) (freeRet 3087) (freeRet 3093) 25 wkFR3087.S0 lims = true := by
+theorem okFr3087Fr3093 : edgeOk2 (srcσ wkFR3087.S0 frσ) (freeRet 3087) (freeRet 3093) 26 wkFR3087.S0 lims = true := by
   heavy_decide
 
-theorem okFr3093Lp : edgeOk2 (srcσ wkFR3093.S0 σLp) (freeRet 3093) lp 25 wkFR3093.S0 lims = true := by
+theorem okFr3093Lp : edgeOk2 (srcσ wkFR3093.S0 σLp) (freeRet 3093) lp 26 wkFR3093.S0 lims = true := by
   heavy_decide
 
-theorem okFr3093Res : edgeOk2 (srcσ wkFR3093.S0 [(150, .reg .rax), (151, .reg .r15)]) (freeRet 3093) res 24 wkFR3093.S0 lims = true := by
+theorem okFr3093Res : edgeOk2 (srcσ wkFR3093.S0 [(150, .reg .rax), (151, .reg .r15)]) (freeRet 3093) res 25 wkFR3093.S0 lims = true := by
   heavy_decide
 
 theorem callKid0As2705 :
-    callOk2 (srcσ wkKid0.S0 []) [] [] (kid 0) (asRet 2705) 25 wkKid0.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkKid0.S0 []) [] [] (kid 0) (asRet 2705) 26 wkKid0.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callKid1As2729 :
-    callOk2 (srcσ wkKid1.S0 []) [] [] (kid 1) (asRet 2729) 25 wkKid1.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkKid1.S0 []) [] [] (kid 1) (asRet 2729) 26 wkKid1.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callKid2As2753 :
-    callOk2 (srcσ wkKid2.S0 []) [] [] (kid 2) (asRet 2753) 25 wkKid2.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkKid2.S0 []) [] [] (kid 2) (asRet 2753) 26 wkKid2.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2705As2708 :
-    callOk2 (srcσ wkAS2705.S0 []) [] [] (asRet 2705) (asRet 2708) 25 wkAS2705.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2705.S0 []) [] [] (asRet 2705) (asRet 2708) 26 wkAS2705.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2708As2711 :
-    callOk2 (srcσ wkAS2708.S0 []) [] [] (asRet 2708) (asRet 2711) 25 wkAS2708.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2708.S0 []) [] [] (asRet 2708) (asRet 2711) 26 wkAS2708.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2711As2714 :
-    callOk2 (srcσ wkAS2711.S0 []) [] [] (asRet 2711) (asRet 2714) 25 wkAS2711.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2711.S0 []) [] [] (asRet 2711) (asRet 2714) 26 wkAS2711.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2729As2732 :
-    callOk2 (srcσ wkAS2729.S0 []) [] [] (asRet 2729) (asRet 2732) 25 wkAS2729.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2729.S0 []) [] [] (asRet 2729) (asRet 2732) 26 wkAS2729.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2732As2735 :
-    callOk2 (srcσ wkAS2732.S0 []) [] [] (asRet 2732) (asRet 2735) 25 wkAS2732.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2732.S0 []) [] [] (asRet 2732) (asRet 2735) 26 wkAS2732.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2735As2738 :
-    callOk2 (srcσ wkAS2735.S0 []) [] [] (asRet 2735) (asRet 2738) 25 wkAS2735.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2735.S0 []) [] [] (asRet 2735) (asRet 2738) 26 wkAS2735.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2753As2756 :
-    callOk2 (srcσ wkAS2753.S0 []) [] [] (asRet 2753) (asRet 2756) 25 wkAS2753.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2753.S0 []) [] [] (asRet 2753) (asRet 2756) 26 wkAS2753.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2756As2759 :
-    callOk2 (srcσ wkAS2756.S0 []) [] [] (asRet 2756) (asRet 2759) 25 wkAS2756.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2756.S0 []) [] [] (asRet 2756) (asRet 2759) 26 wkAS2756.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2759As2762 :
-    callOk2 (srcσ wkAS2759.S0 []) [] [] (asRet 2759) (asRet 2762) 25 wkAS2759.S0 lims asLim [] = true := by
+    callOk2 (srcσ wkAS2759.S0 []) [] [] (asRet 2759) (asRet 2762) 26 wkAS2759.S0 lims asLim [] = true := by
   heavy_decide
 
 theorem callAs2762Dx1 :
-    callOk2 (srcσ wkAS2762.S0 []) [] [] (asRet 2762) dx1 25 wkAS2762.S0 lims lowLim [] = true := by
+    callOk2 (srcσ wkAS2762.S0 []) [] [] (asRet 2762) dx1 26 wkAS2762.S0 lims lowLim [] = true := by
   heavy_decide
 
-theorem okAs2762Dl2 : edgeOk2 (srcσ wkAS2762.S1 []) (asRet 2762) dl2 25 wkAS2762.S1 lims = true := by
+theorem okAs2762Dl2 : edgeOk2 (srcσ wkAS2762.S1 []) (asRet 2762) dl2 26 wkAS2762.S1 lims = true := by
   heavy_decide
 
-theorem okDx1Dl2 : edgeOk2 (srcσ wkDx1.S0 []) dx1 dl2 25 wkDx1.S0 lims = true := by heavy_decide
+theorem okDx1Dl2 : edgeOk2 (srcσ wkDx1.S0 []) dx1 dl2 26 wkDx1.S0 lims = true := by heavy_decide
 
 theorem callDl2Dx2 :
-    callOk2 (srcσ wkDl2.S0 []) [] [] dl2 dx2 25 wkDl2.S0 lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkDl2.S0 []) [] [] dl2 dx2 26 wkDl2.S0 lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callExMl :
-    callOk2 (srcσ wkEx.S0 []) [(.rax, 192)] [] ex ml 25 wkEx.S0 lims [] [] = true := by
+    callOk2 (srcσ wkEx.S0 []) [(.rax, 192)] [] ex ml 26 wkEx.S0 lims [] [] = true := by
   heavy_decide
 
 theorem callMkFr :
-    callOk2 (srcσ wkMk.S1 [(192, .reg .r15)]) [] [] mk fr 25 wkMk.S1 lims [] [] = true := by
+    callOk2 (srcσ wkMk.S1 [(192, .reg .r15)]) [] [] mk fr 26 wkMk.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callCh368Ch369 :
-    callOk2 (srcσ wkCh368.S0 []) [] [] ch368 ch369 25 wkCh368.S0 lims [] [] = true := by
+    callOk2 (srcσ wkCh368.S0 []) [] [] ch368 ch369 26 wkCh368.S0 lims [] [] = true := by
   heavy_decide
 
 theorem callCh369Fr3037 :
-    callOk2 (srcσ wkCh369.S1 frσ) [] [] ch369 (freeRet 3037) 25 wkCh369.S1 lims [] [] = true := by
+    callOk2 (srcσ wkCh369.S1 frσ) [] [] ch369 (freeRet 3037) 26 wkCh369.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3037Fr3042 :
-    callOk2 (srcσ wkFR3037.S1 frσ) [] [] (freeRet 3037) (freeRet 3042) 25 wkFR3037.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3037.S1 frσ) [] [] (freeRet 3037) (freeRet 3042) 26 wkFR3037.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3042Fr3047 :
-    callOk2 (srcσ wkFR3042.S1 frσ) [] [] (freeRet 3042) (freeRet 3047) 25 wkFR3042.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3042.S1 frσ) [] [] (freeRet 3042) (freeRet 3047) 26 wkFR3042.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3047Fr3052 :
-    callOk2 (srcσ wkFR3047.S1 frσ) [] [] (freeRet 3047) (freeRet 3052) 25 wkFR3047.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3047.S1 frσ) [] [] (freeRet 3047) (freeRet 3052) 26 wkFR3047.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3052Fr3057 :
-    callOk2 (srcσ wkFR3052.S1 frσ) [] [] (freeRet 3052) (freeRet 3057) 25 wkFR3052.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3052.S1 frσ) [] [] (freeRet 3052) (freeRet 3057) 26 wkFR3052.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3057Fr3062 :
-    callOk2 (srcσ wkFR3057.S1 frσ) [] [] (freeRet 3057) (freeRet 3062) 25 wkFR3057.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3057.S1 frσ) [] [] (freeRet 3057) (freeRet 3062) 26 wkFR3057.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3062Fr3067 :
-    callOk2 (srcσ wkFR3062.S1 frσ) [] [] (freeRet 3062) (freeRet 3067) 25 wkFR3062.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3062.S1 frσ) [] [] (freeRet 3062) (freeRet 3067) 26 wkFR3062.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3067Fr3072 :
-    callOk2 (srcσ wkFR3067.S1 frσ) [] [] (freeRet 3067) (freeRet 3072) 25 wkFR3067.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3067.S1 frσ) [] [] (freeRet 3067) (freeRet 3072) 26 wkFR3067.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3072Fr3077 :
-    callOk2 (srcσ wkFR3072.S1 frσ) [] [] (freeRet 3072) (freeRet 3077) 25 wkFR3072.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3072.S1 frσ) [] [] (freeRet 3072) (freeRet 3077) 26 wkFR3072.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3077Fr3082 :
-    callOk2 (srcσ wkFR3077.S1 frσ) [] [] (freeRet 3077) (freeRet 3082) 25 wkFR3077.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3077.S1 frσ) [] [] (freeRet 3077) (freeRet 3082) 26 wkFR3077.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3082Fr3087 :
-    callOk2 (srcσ wkFR3082.S1 frσ) [] [] (freeRet 3082) (freeRet 3087) 25 wkFR3082.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3082.S1 frσ) [] [] (freeRet 3082) (freeRet 3087) 26 wkFR3082.S1 lims [] [] = true := by
   heavy_decide
 
 theorem callFr3087Fr3093 :
-    callOk2 (srcσ wkFR3087.S1 frσ) [] [] (freeRet 3087) (freeRet 3093) 25 wkFR3087.S1 lims [] [] = true := by
+    callOk2 (srcσ wkFR3087.S1 frσ) [] [] (freeRet 3087) (freeRet 3093) 26 wkFR3087.S1 lims [] [] = true := by
   heavy_decide
 
 /-- A nonempty round point: `RL`'s `.LBB384_1034`. -/
 theorem okFrRv1034 :
-    edgeOk2 (srcσ wkFr.S0 [(281, .reg .rbx), (282, .reg .r14)]) fr RL.rv1034 24 wkFr.S0 lims = true := by
+    edgeOk2 (srcσ wkFr.S0 [(281, .reg .rbx), (282, .reg .r14)]) fr RL.rv1034 25 wkFr.S0 lims = true := by
   heavy_decide
 
 end
