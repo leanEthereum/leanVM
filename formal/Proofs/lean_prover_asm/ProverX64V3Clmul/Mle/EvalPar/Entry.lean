@@ -8,6 +8,8 @@ public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Model.Bus.Balance.ShareEquiv
 public import ProverAsm.Contract.Commit.MleEvalJump
+import ProverAsm.Heavy
+public import ProverAsm.Mle.Eval
 
 /-!
 # `mle_eval_par`'s entry (x86-64)
@@ -88,6 +90,15 @@ theorem mleValue_nil (point : List E) : mleValue [] point = 0 := by
   exact ProverAsm.Model.Bus.Balance.ofK_zero
 
 theorem toBytes_zero : E.toBytes 0 = List.replicate 24 0 := by decide
+
+/-- **`mleValue` is the model's padded table's multilinear** (`ProverAsm.Mle.padTable`), the value
+`mle_site_mleK` gives. -/
+theorem mleValue_eq_padTable (table : List K) (point : List E) :
+    mleValue table point = mleK (ProverAsm.Mle.padTable table.toArray point.length) point := by
+  unfold mleValue ProverAsm.Mle.padTable
+  congr 2
+  funext i
+  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
 /-- `1 << n` for `n < 64`. -/
 theorem shl_one_toNat {x : BitVec 64} (hx : x.toNat < 64) :
@@ -456,5 +467,8 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     · rw [h2, hrsp]
 
 end
+
+#guard_axioms ProverX64V3Clmul.Mle.EvalPar.entry
+#guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleValue_eq_padTable
 
 end ProverX64V3Clmul.Mle.EvalPar

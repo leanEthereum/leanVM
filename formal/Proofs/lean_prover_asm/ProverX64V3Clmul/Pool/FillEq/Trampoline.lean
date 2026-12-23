@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Pool.FillEq.Task
 public import ProverX64V3Clmul.Pool.FillEq.Ends
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
 public import ProverX64V3Clmul.Pool.FillEq.Group
+import ProverAsm.Heavy
 
 /-!
 # `fill_eq_table`'s trampoline (x86-64)
@@ -352,5 +353,7 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept
     fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end
+
+#guard_axioms ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live
 
 end ProverX64V3Clmul.Pool.FillEq

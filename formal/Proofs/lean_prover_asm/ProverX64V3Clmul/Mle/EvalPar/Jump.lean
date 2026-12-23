@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.MleEvalJump
 public import ProverX64V3Clmul.Runtime.Publish
+import ProverAsm.Heavy
 
 /-!
 # `mle_eval_par`'s return through its tail jump
@@ -113,5 +114,7 @@ theorem MleEvalParPost.of_jump {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
     hrsp hsv hk hd hdp, hit, hval⟩
 
 end
+
+#guard_axioms ProverX64V3Clmul.Mle.EvalPar.MleEvalParPost.of_jump
 
 end ProverX64V3Clmul.Mle.EvalPar

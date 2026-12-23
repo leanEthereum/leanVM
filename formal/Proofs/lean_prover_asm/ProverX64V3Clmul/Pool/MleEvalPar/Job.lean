@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch
+import ProverAsm.Heavy
 
 /-!
 # The trampoline's contract (x86-64)
@@ -166,5 +167,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
     fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end
+
+#guard_axioms ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live
 
 end ProverX64V3Clmul.Pool.MleEvalPar
