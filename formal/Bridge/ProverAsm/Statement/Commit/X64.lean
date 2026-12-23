@@ -814,6 +814,13 @@ def TransformArgs.claimReady (a : TransformArgs) (j : SinkJob) (k : Nat) (c : Cl
 def TransformArgs.blockEff (a : TransformArgs) (j : SinkJob) (k i : Nat) : DataMem → DataMem :=
   j.eff (a.firstRow + i * 2 ^ k) (blockRows a.N a.start a.numNtts k a.lane (a.firstRow + i * 2 ^ k))
 
+/-- **What `transform` writes outside its frame and the runtime's memory**, called from `m` on the arguments `a`
+with the workers' scratches `sc`: the result's 48 bytes at RDI, the window's words, the source's 32 bytes, and
+the dispatcher's `IN_TASK` byte (in its thread-local block `sc.tbs 0`), which the dispatches set and clear. -/
+def transformWrites [Kraken.Labels] (m : MachineData) (a : TransformArgs) (sc : Scratches) :
+    List (BitVec 64 × Nat) :=
+  [(reg m .rdi, 48), (a.w, 8 * (a.windowRows * a.numNtts)), (a.src, 32), (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+
 /-- `transform`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
 System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`); the result's 48 bytes at RDI; the table of `standard(N)` at RSI; the window at RDX over
@@ -825,8 +832,10 @@ the source `Lanes` (tag `3`) of the message, `0 < nLanes ≤ numNtts`, `2^(N - s
 environment in R9 and its vtable in the first stack word, its `call` slot the trampoline (`VtableSlotAt`);
 `twiddle`'s tables (`run_layers`' closures call it); the vtables of the jobs it publishes (`transformVtables`).
 The sink's job is ready for the window (`SinkJob.Ready`, each block handed its finished rows), takes each block
-of the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack and from the window's words (the
-rows `transform` hands the sink there), and its calls on blocks of that
+of the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack (`scratchRet`, which holds
+`transform`'s frame: the epilogue's and the plan's writes there) and from what `transform` writes outside its frame
+(`transformWrites`): the result, the window's words (the rows `transform` hands the sink there), the source and
+the dispatcher's `IN_TASK` byte, and its calls on blocks of that
 size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch, its
 thread-local memory `Free` the workers' scratch cells alone, not their lines: an old line is the runtime's
 memory, and a line a claim regrows, or a block a claim allocates and keeps (even at an old line's address),
@@ -850,7 +859,10 @@ and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.
 reads those bytes. The regions, the tables among them, are apart, off the
 stack and none of the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
 only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
-pool's `JobSpec` takes them. -/
+pool's `JobSpec` takes them; which blocks it lists does not depend on what `transform` writes (`HeapIgnores`,
+`transformWrites`). The stack's `S` bytes and the return address are off every live heap block
+(`StackOffLive`): the sink's calls in the dispatches run on stacks inside them, so the heap's blocks, which are
+live, are off those calls' stacks. -/
 def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
@@ -859,7 +871,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   let blk := blockRows a.N a.start a.numNtts k a.lane
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ j.Ready a.firstRow a.windowRows k blk m.dmem ∧
-  (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ i < 8 * (a.windowRows * a.numNtts), ¬ J (off a.w i)) ∧
+  (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, InRegions (transformWrites m a sc) p → ¬ J p) ∧
   (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
   TablesAt m S transformTables ∧ VtablesAt m.dmem transformVtables ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
@@ -892,7 +904,8 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
       (a.windowRows / 2 ^ k) ∧
-    HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m
+    HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧
+    HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -1097,6 +1110,8 @@ constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no
 runtime's or the pool's (`RodataSafe`); what the dispatches `transform` inlines need (`InlineDispatchPre` of
 `transformVtables`: `transform` is called inline, `TransformPre` asks it). The message, the fields, the tables, the
 vtables, the round constants, `IN_TASK`'s byte and the `tls_index` are apart, off the stack, none of the runtime's.
+The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
+`FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack.
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1122,7 +1137,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧
-    InlineDispatchPre S σ T pool wp sc transformVtables m
+    InlineDispatchPre S σ T pool wp sc transformVtables m ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

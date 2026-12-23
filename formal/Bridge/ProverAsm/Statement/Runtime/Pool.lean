@@ -173,6 +173,10 @@ from both) does not change it. -/
 def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ d d', (∀ p, (J p ∨ ∃ b ∈ H d, InRange b.1 b.2 p) → d.get? p = d'.get? p) → H d = H d'
 
+/-- The job's heap `H` ignores the bytes `R`: memory that differs from `d` only in `R` lists `d`'s blocks. -/
+def HeapIgnores (H : DataMem → List (BitVec 64 × Nat)) (R : BitVec 64 → Prop) : Prop :=
+  ∀ d d', SameOutside d d' R → H d' = H d
+
 /-- The job's heap at a call from `m` whose stack has `S` bytes: `JobHeap`, and no byte of its
 blocks is on the stack or the return address. -/
 def HeapPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
