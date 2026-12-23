@@ -30,31 +30,6 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- The start's regions are nonempty. -/
-theorem start_pos {x : BitVec 64 × Nat} (hx : x ∈ startRegions m0) : 0 < x.2 := by
-  simp only [startRegions, List.mem_cons, List.mem_map] at hx
-  rcases hx with rfl | rfl | ⟨l, -, rfl⟩ <;> simp
-
-/-- **A block the runtime handed out is apart from the start's regions**: its bytes were the runtime's or not data
-memory at the entry, theirs data memory and none of the runtime's. -/
-theorem new_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ1 : RtState} {d : MachineData}
-    {b : BitVec 64} {n : Nat} (hb : NewBlk σ0 m0 σ1 d b n) (hn : 0 < n) {r : Nat} {b2 : BitVec 64} {n2 : Nat}
-    (hr : (startRegions m0)[r]? = some (b2, n2)) : Apart b n b2 n2 := by
-  have hx := (start_facts h hS).1 _ (List.mem_of_getElem? hr)
-  have hn2 := start_pos (List.mem_of_getElem? hr)
-  refine Classical.byContradiction fun hap => ?_
-  obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
-  rcases (hb.2.2 i hi).1 with ho | hu
-  · rw [hj'] at ho
-    exact hx.2.2 j hj (.inl ho)
-  · rw [hj'] at hu
-    have := hx.2.1 j hj
-    unfold Unm at hu
-    rw [Option.isNone_iff_eq_none.mp hu] at this
-    cases this
-
 /-- **A new region 7 in a block the runtime handed out**, at a cut whose other regions are the start's. -/
 theorem fresh_win (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} {d : MachineData} (hlen : B.rs.length = 8) (hborn : 7 ∈ B.born)

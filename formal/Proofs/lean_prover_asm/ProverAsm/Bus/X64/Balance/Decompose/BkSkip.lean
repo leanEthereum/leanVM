@@ -57,6 +57,44 @@ theorem cBk_base {s : Nat} {g : Nat → BitVec 64} {d : MachineData} {r : Nat} {
     rw [Cut.regions_get, hr, Option.map_some]
   exact Env.base_eq this
 
+/-- **The owner entry's address** at `cBk s` (ghost 90, region 9's base), block `b`: `24 b` bytes into `owners[s]`'
+buffer. -/
+theorem cBk_base9 {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (h81 : (g 81).toNat = b) :
+    g 90 = off (g 88) (24 * b) := by
+  have hal := hA.m.aliases ownerAddr 9 0 rfl
+  rw [cBk_base (r := 9) (j := 90) (n := 8) rfl] at hal
+  have hv : ((cBk s).envAt k g st.data).vars = g := rfl
+  simp only [ownerAddr, Sym.eval, BinOp.apply, low_W64, ext_W64, hv, BitVec.ofInt_ofNat, BitVec.add_zero] at hal
+  rw [← hal, ← h81, off, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  grind
+
+/-- The owner entry's tag's byte at `cBk s`: its byte at `24 b` into `owners[s]`' buffer. -/
+theorem owner_tag {s b : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (h81 : (g 81).toNat = b) :
+    ((cBk s).envAt k g st.data).load 9 0 1 =
+      BitVec.ofInt 64 (Int.ofBytes [(st.data.dmem.get? (off (g 88) (24 * b) + BitVec.ofNat 64 0)).getD 0]) := by
+  unfold Env.load
+  rw [show List.range 1 = [0] from rfl, List.map_cons, List.map_nil, cBk_base (r := 9) (j := 90) (n := 8) rfl,
+    cBk_base9 hA h81]
+  rfl
+
+/-- **The owner entry's tag's byte nonzero** at `cBk s`: `owners[s][b]` is a `Some`. -/
+theorem owner_some {s b : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (h81 : (g 81).toNat = b)
+    (hb : b < (sideOwners a s).length)
+    (hown : OptPairAt st.data.dmem (off (g 88) (24 * b)) (sideOwners a s)[b])
+    (htag : ((cBk s).envAt k g st.data).load 9 0 1 ≠ 0) : ∃ q, (sideOwners a s)[b] = some q := by
+  cases ho : (sideOwners a s)[b] with
+  | some q => exact ⟨q, rfl⟩
+  | none =>
+    rw [ho] at hown
+    rw [owner_tag hA h81, bytes_of_usizeAt hown 0 (by decide)] at htag
+    exact absurd (by decide) htag
+
 /-- **The owner entry's tag's byte zero** at `cBk s`: `owners[s][b]` is `None`. -/
 theorem owner_none {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -69,22 +107,8 @@ theorem owner_none {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : 
   | none => rfl
   | some q =>
     exfalso
-    have hal := hA.m.aliases ownerAddr 9 0 rfl
-    rw [cBk_base (r := 9) (j := 90) (n := 8) rfl] at hal
-    have h9 : ((cBk s).envAt k g st.data).base 9 = off (g 88) (24 * b) := by
-      rw [cBk_base (r := 9) (j := 90) (n := 8) rfl]
-      have hv : ((cBk s).envAt k g st.data).vars = g := rfl
-      simp only [ownerAddr, Sym.eval, BinOp.apply, low_W64, ext_W64, hv, BitVec.ofInt_ofNat, BitVec.add_zero]
-        at hal
-      rw [← hal, ← h81, off, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      grind
     rw [ho] at hown
-    have hby := tag_byte hown rfl
-    unfold Env.load at htag
-    rw [show List.range 1 = [0] from rfl, List.map_cons, List.map_nil, h9] at htag
-    change BitVec.ofInt 64 (Int.ofBytes [(st.data.dmem.get? (off (g 88) (24 * b) + BitVec.ofNat 64 (0 + 0))).getD 0])
-      = 0 at htag
-    rw [hby] at htag
+    rw [owner_tag hA h81, tag_byte hown rfl] at htag
     exact absurd htag (by decide)
 
 /-- **The block's count's word zero** at `cBk s`: block `b` has no coordinates. -/

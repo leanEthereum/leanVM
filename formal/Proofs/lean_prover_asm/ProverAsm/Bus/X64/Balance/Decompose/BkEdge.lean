@@ -108,42 +108,58 @@ theorem input_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz 
   ⟨fun i hi => by rw [hd _ (hin i hi)]; exact (input_facts h (hin i hi)).2.2, hnw,
     inputs_apart_frame h hS hn hnw hin, inputs_apart_res h hn hnw hin, fun i hi => input_not_out h (hin i hi)⟩
 
-/-- **`cBk0 s`'s new regions** (from 7, all read-only), each with its facts. -/
-theorem fresh_bk {s : Nat} {g : Nat → BitVec 64} {d : MachineData}
+/-- **A cut's new regions** (from 7 of its `n`, regions 2 to `n` read-only, 0 and 1 the frame and the result), each
+with its facts: born ones outer memory or not data memory at the entry, the others not outer memory. -/
+theorem fresh_ro {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} {n : Nat} (hlen : B.rs.length = n)
+    (hro : ∀ r, 2 ≤ r → r < n → r ∈ B.ro) (h0 : (B.regions g)[0]? = some (g 17, fsz + 72))
+    (h1 : (B.regions g)[1]? = some (g 5, 120))
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 fsz) (h5 : g 5 = reg m0 .rdi)
-    (hnew : ∀ r, 7 ≤ r → ∀ b n, ((cBk0 s).regions g)[r]? = some (b, n) →
-      Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
-        Apart b n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i)) :
-    Fresh2 m0 d (Out σ0 S pool wp T sc a m0) (cBk0 s) g 7 := by
-  intro r hr b n hb
-  obtain ⟨hm, hnw, hf, hres, ho⟩ := hnew r hr b n hb
-  have hr10 : r < 10 := Classical.byContradiction fun hc => by
-    rw [cBk0_regions, List.getElem?_eq_none (by simp; omega)] at hb
+    (hnew : ∀ r, 7 ≤ r → ∀ b n', (B.regions g)[r]? = some (b, n') →
+      Mapped d.dmem b n' ∧ NoWrap b n' ∧ Apart b n' (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
+        Apart b n' (reg m0 .rdi) 120 ∧ (r ∉ B.born → ∀ i < n', ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i)) ∧
+        (r ∈ B.born → ∀ i < n', Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i) ∨
+          m0.dmem.get? (b + BitVec.ofNat 64 i) = none)) :
+    Fresh2 m0 d (Out σ0 S pool wp T sc a m0) B g 7 := by
+  intro r hr b n' hb
+  obtain ⟨hm, hnw, hf, hres, ho, hbo⟩ := hnew r hr b n' hb
+  have hrn : r < n := Classical.byContradiction fun hc => by
+    rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb
     cases hb
-  refine ⟨hm, hnw, fun r2 b2 n2 hne hb2 hro => ?_, fun _ => ho, fun hb' => by rw [cBk0_born] at hb'; cases hb'⟩
-  have hrro : r ∈ (cBk0 s).ro := by
-    rw [cBk0_ro]
-    exact List.mem_append_right _ (by interval_cases r <;> decide)
-  have hr2 : r2 ∉ (cBk0 s).ro := hro.resolve_left (not_not.mpr hrro)
-  rw [cBk0_regions] at hb2
-  have h10 : r2 < 10 := Classical.byContradiction fun hc => by
-    rw [List.getElem?_eq_none (by simp; omega)] at hb2
+  refine ⟨hm, hnw, fun r2 b2 n2 hne hb2 hro' => ?_, ho, hbo⟩
+  have hr2 : r2 ∉ B.ro := hro'.resolve_left (not_not.mpr (hro r (by omega) hrn))
+  have h2n : r2 < n := Classical.byContradiction fun hc => by
+    rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb2
     cases hb2
   rcases Nat.lt_or_ge r2 2 with h2 | h2
   · obtain rfl | rfl : r2 = 0 ∨ r2 = 1 := by omega
-    · simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb2
+    · rw [h0, Option.some.injEq, Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
       rw [h17]
       exact hf
-    · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb2
+    · rw [h1, Option.some.injEq, Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
       rw [h5]
       exact hres
-  · refine absurd ?_ hr2
-    rw [cBk0_ro]
-    rcases Nat.lt_or_ge r2 7 with h7 | h7
-    · exact List.mem_append_left _ (c0_ro_got r2 h7 h2)
-    · exact List.mem_append_right _ (by interval_cases r2 <;> decide)
+  · exact absurd (hro r2 h2 h2n) hr2
+
+/-- **A blocks loop's cut's new regions** (from 7 of its 10, all read-only, none born, regions 0 and 1 the frame and
+the result), each with its facts. -/
+theorem fresh_bk {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} (hlen : B.rs.length = 10)
+    (hro : B.ro = c0.ro ++ [7, 8, 9]) (hborn : B.born = []) (h0 : (B.regions g)[0]? = some (g 17, fsz + 72))
+    (h1 : (B.regions g)[1]? = some (g 5, 120))
+    (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 fsz) (h5 : g 5 = reg m0 .rdi)
+    (hnew : ∀ r, 7 ≤ r → ∀ b n, (B.regions g)[r]? = some (b, n) →
+      Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
+        Apart b n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i)) :
+    Fresh2 m0 d (Out σ0 S pool wp T sc a m0) B g 7 :=
+  fresh_ro hlen (fun r h2 hr => by
+      rw [hro]
+      rcases Nat.lt_or_ge r 7 with h7 | h7
+      · exact List.mem_append_left _ (c0_ro_got r h7 h2)
+      · exact List.mem_append_right _ (by interval_cases r <;> decide)) h0 h1 h17 h5
+    fun r hr b n hb => by
+      obtain ⟨hm, hnw, hf, hres, ho⟩ := hnew r hr b n hb
+      exact ⟨hm, hnw, hf, hres, fun _ => ho, fun hb' => by rw [hborn] at hb'; cases hb'⟩
 
 /-- **The blocks loop's facts on other ghosts** that agree below 91. -/
 theorem blk_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b n : Nat} (hs : s < 3)
@@ -252,7 +268,8 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hin' : InputsKept a m0 st'.data.dmem := hP'.2.1
   have hk' : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   refine hA.next (σ := σO s) (p := 7) (lim := limO) hm hpc hok
-    (fresh_bk ((hlt 17 (by decide)).trans (base17 hA)) ((hlt 5 (by decide)).trans (hA.fixed.regs .rdi))
+    (fresh_bk (B := cBk0 s) rfl (cBk0_ro s) (cBk0_born s) (by rw [cBk0_regions]; rfl) (by rw [cBk0_regions]; rfl)
+      ((hlt 17 (by decide)).trans (base17 hA)) ((hlt 5 (by decide)).trans (hA.fixed.regs .rdi))
       fun r hr b n hb => ?_)
     (bk_aliases rfl (by
       rw [show gOf (σO s) ((cO s).envAt k g st.data) 81 = 0 from rfl,

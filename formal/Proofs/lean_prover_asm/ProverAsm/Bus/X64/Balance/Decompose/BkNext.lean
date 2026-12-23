@@ -40,12 +40,12 @@ theorem off24 {x y : BitVec 64} {n : Nat} (hy : y.toNat = n) :
   obtain rfl : y = BitVec.ofNat 64 n := by rw [← hy, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   rw [off, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, ← BitVec.ofNat_mul, show (n + n * 2) * 8 = 24 * n by omega]
 
-/-- An 8-aligned address `24 n` bytes on from an 8-aligned one: its 8 bytes do not wrap. -/
-theorem nowrap_off24 {x : BitVec 64} (h : x.toNat % 8 = 0) (n : Nat) : NoWrap (off x (24 * n)) 8 := by
-  have ha : (off x (24 * n)).toNat % 8 = 0 := by
+/-- An address `8 n` bytes on from an 8-aligned one: its 8 bytes do not wrap. -/
+theorem nowrap_off8 {x : BitVec 64} (h : x.toNat % 8 = 0) (n : Nat) : NoWrap (off x (8 * n)) 8 := by
+  have ha : (off x (8 * n)).toNat % 8 = 0 := by
     rw [off, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide : 8 ∣ 2 ^ 64), Nat.add_mod, h,
-      Nat.mod_mod_of_dvd _ (by decide : 8 ∣ 2 ^ 64), show 24 * n = 8 * (3 * n) by omega, Nat.mul_mod_right]
-  have := (off x (24 * n)).isLt
+      Nat.mod_mod_of_dvd _ (by decide : 8 ∣ 2 ^ 64), Nat.mul_mod_right]
+  have := (off x (8 * n)).isLt
   unfold NoWrap
   omega
 
@@ -154,8 +154,9 @@ theorem cBk_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hin' : InputsKept a m0 st'.data.dmem := hP'.2.1
   have hk' : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have h140 : g' 140 = nibAt := e140.trans (cH_nib hA)
-  have hF := fresh_bk (s := s) (d := st'.data) (g := g') (σ0 := σ0) (S := S) (pool := pool) (wp := wp) (T := T)
-    (sc := sc) (a := a) ((hlt 17 (by decide)).trans (base17 hA)) ((hlt 5 (by decide)).trans (hA.fixed.regs .rdi))
+  have hF := fresh_bk (B := cBk0 s) (d := st'.data) (g := g') (σ0 := σ0) (S := S) (pool := pool) (wp := wp) (T := T)
+    (sc := sc) (a := a) rfl (cBk0_ro s) (cBk0_born s) (by rw [cBk0_regions]; rfl) (by rw [cBk0_regions]; rfl)
+    ((hlt 17 (by decide)).trans (base17 hA)) ((hlt 5 (by decide)).trans (hA.fixed.regs .rdi))
     fun r hr b' n hb' => by
       rw [cBk0_regions] at hb'
       have hr10 : r < 10 := Classical.byContradiction fun hc => by
@@ -174,7 +175,8 @@ theorem cBk_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         rw [h90']
-        refine input_region h hS (by decide) (nowrap_off24 h88 _)
+        refine input_region h hS (by decide)
+          (by rw [show 24 * (b + 1) = 8 * (3 * (b + 1)) by omega]; exact nowrap_off8 h88 _)
           (fun i hi => inputs_words (m0 := m0) (n := 1) (fun j hj d hd => ?_) (by omega)) hin'
         obtain rfl : j = 0 := by omega
         obtain ⟨v, hv⟩ := OptPairAt.tag (hown d hd (b + 1) hb1o)
