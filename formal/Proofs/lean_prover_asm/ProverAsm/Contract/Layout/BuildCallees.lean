@@ -417,9 +417,10 @@ def fillRows (kind : TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Na
 
 /-- A fill's job's environment (`FillCtx::runs`, in the fill's frame): at `data` the addresses of the height's word
 `hp`, the padding block `pad` (`[[F64; RUN]; N]`), the rows' count's word `np`, the closure `clo` and the windows'
-array `wo`; the context `ctx`, its trace `ta`; the closure's slots: `cs` (`XOR`, `MUL`, `SET`, `DEREF`: the word
-holding `ctx`; `JUMP`: a copy of the instructions' slice, `ctx`'s 16 bytes at `56`) and `ms` (`JUMP`: a copy of
-the memory's word, `ctx`'s at `32`). -/
+array `wo`; the context `ctx`, its trace `ta`; the closure's slots: `cs`, per kind, `XOR`, `MUL`, `SET`, `DEREF`: the
+word holding `ctx`; `JUMP`: a copy of the instructions' slice, `ctx`'s 16 bytes at `56`; `KECCAK`: the fill's local
+copy of the height (`let height = ctx.height`), a copy of `hp`'s word; and `ms` (`JUMP`: a copy of the memory's word,
+`ctx`'s at `32`). -/
 structure FillEnv where
   data : BitVec 64
   hp : BitVec 64
@@ -434,7 +435,9 @@ structure FillEnv where
 
 /-- The closure a fill hands `runs`, as the pinned compiler lays it out: `cols`' closures (`XOR`, `MUL`, `SET`,
 `DEREF`) the word `cs` holding `ctx` and the table's rows (`ta + traceRowsOff`); `JUMP`'s the rows, `cs`, `ms` and
-`ctx`; `KECCAK`'s `ctx` alone. -/
+`ctx`; `KECCAK`'s `ctx` and `cs`, the height's word it captures by reference (`let height = ctx.height`, a copy of
+`hp`'s): `KeccakTable::fill` builds it at `56(%rsp)` as `[ctx, 40(%rsp)]`, and the block closure reads the height
+through its second word (`FillJobKeccak.code`'s directives 93 and 107). -/
 def FillClosureAt (d : DataMem) (kind : TableKind) (y : FillEnv) : Prop :=
   match kind with
   | .jump =>
@@ -442,7 +445,9 @@ def FillClosureAt (d : DataMem) (kind : TableKind) (y : FillEnv) : Prop :=
       ProverAsm.Runtime.WordAt d (off y.clo 16) 8 y.ms.toNat ∧ ProverAsm.Runtime.WordAt d (off y.clo 24) 8 y.ctx.toNat ∧
       (∀ i < 16, d.get? (off y.cs i) = d.get? (off y.ctx (56 + i))) ∧
       ∀ i < 8, d.get? (off y.ms i) = d.get? (off y.ctx (32 + i))
-  | .keccak => ProverAsm.Runtime.WordAt d y.clo 8 y.ctx.toNat
+  | .keccak =>
+    ProverAsm.Runtime.WordAt d y.clo 8 y.ctx.toNat ∧ ProverAsm.Runtime.WordAt d (off y.clo 8) 8 y.cs.toNat ∧
+      ∀ i < 8, d.get? (off y.cs i) = d.get? (off y.hp i)
   | kind =>
     ProverAsm.Runtime.WordAt d y.clo 8 y.cs.toNat ∧ ProverAsm.Runtime.WordAt d y.cs 8 y.ctx.toNat ∧
       ProverAsm.Runtime.WordAt d (off y.clo 8) 8 (off y.ta (traceRowsOff kind)).toNat
@@ -451,7 +456,7 @@ def FillClosureAt (d : DataMem) (kind : TableKind) (y : FillEnv) : Prop :=
 def fillClosureRegions (kind : TableKind) (y : FillEnv) : List (BitVec 64 × Nat) :=
   match kind with
   | .jump => [(y.clo, 32), (y.cs, 16), (y.ms, 8)]
-  | .keccak => [(y.clo, 8)]
+  | .keccak => [(y.clo, 16), (y.cs, 8)]
   | _ => [(y.clo, 16), (y.cs, 8)]
 
 /-- The environment's bytes: its five words, the height's and the count's words, the padding block (`RUN` words a
