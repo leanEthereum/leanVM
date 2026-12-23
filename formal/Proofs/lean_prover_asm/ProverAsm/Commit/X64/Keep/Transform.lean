@@ -97,6 +97,11 @@ the runtime's, a scratch's or a block's. -/
 def Prot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (p : BitVec 64) : Prop :=
   ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRegions (sc.regions T) p
 
+/-- **The tables of the Merkle sink's invariant**: `absorb`'s with the `call_mut` slot's bytes at the start
+(`absorbTabs`), then the sink's environment holding the builder's address (`envTab`). -/
+def keepTabs (m0 : MachineData) : List (BitVec 64 × List UInt8) :=
+  absorbTabs (slotBytes m0.dmem) ++ [envTab m0]
+
 /-- `J` reads no protected byte but the builder's: the frame's slots and the stack below the frame may change. -/
 def JFrame (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (J : JRel) : Prop :=
@@ -134,13 +139,15 @@ def SinkClauses (rt : Runtime) (Sr Ss : Nat) (σ : RtState) (T : Nat) (pool wp c
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
 base with the runtime after the dispatches so far, the window's buffer and the table's handed out along the
-fragment and off the scratches' lines, RDI at the result's slot `480(%rsp)`; and the window's buffer off the job's
-`Fresh`, as `TransformSpec` asks. -/
+fragment and off the scratches' lines, RDI at the result's slot `480(%rsp)`, the read-only data `CommitPre` names
+with its bytes at the start (`RoKept`) and the sink's environment holding the builder's address (`envTab`); and the
+window's buffer off the job's `Fresh`, as `TransformSpec` asks. -/
 def SinkReady (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
-    reg d .rdi = frameAt m0 480 → DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    reg d .rdi = frameAt m0 480 → RoKept m0 d → BytesAt d.dmem (envTab m0).1 (envTab m0).2 →
+    DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
     FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
     (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d ∧ OffLines T lines r) →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
@@ -1114,7 +1121,12 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [hrsp, fragBase_frame m0 (o := 0) rfl]
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   obtain ⟨⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sHI, sJM, sWH, sPool, sFr⟩, sAw⟩ :=
-    hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrdi hrt1 hfb1 hlb
+    hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrdi (roKept_of h hS8 hfs)
+      (fun i hi => by
+        rw [hs1 _ fun hw => (lim_frame h h0 (o := 296) (n := 8) (by decide) (by decide) hw).2 (by
+          rw [envTab_length] at hi
+          exact ProverAsm.Runtime.inRange_add hi)]
+        exact envTab_cut hA hrs (by decide) i hi) hrt1 hfb1 hlb
       (fun r hr hn => ⟨(hft1 r hr hn).1, (hft1 r hr hn).2.1⟩) hJ1
   refine ⟨sAw, ?_⟩
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
