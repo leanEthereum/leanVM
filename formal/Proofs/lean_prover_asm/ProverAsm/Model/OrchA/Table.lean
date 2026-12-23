@@ -4,7 +4,6 @@ public import ProverAsm.Model.OrchA.Bus
 public import ProverAsm.Model.OrchA.Shape
 public import ProverAsm.Model.Table.Witness
 import Mathlib.Tactic.Ring
-import ProverAsm.Heavy
 public meta import Spec.Verifier.Layout
 
 /-!
@@ -144,7 +143,7 @@ theorem formsOk_of_busRelA {W : LeanVM.Prover.Witness} (hdeg : BusFormsDeg2 W) {
 
 set_option maxRecDepth 10000 in
 /-- Every table has a push block. -/
-theorem tables_push : (tables.all fun t ↦ !t.flushes.push.isEmpty) = true := by heavy_decide
+theorem tables_push : (tables.all fun t ↦ !t.flushes.push.isEmpty) = true := by decide +kernel
 
 /-- A list's `max` fold is below a bound of its entries. -/
 theorem foldl_max_le : ∀ (l : List Nat) (m d : Nat), m ≤ d → (∀ x ∈ l, x ≤ d) → l.foldl max m ≤ d

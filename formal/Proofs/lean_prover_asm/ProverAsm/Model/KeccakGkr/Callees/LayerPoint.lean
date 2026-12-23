@@ -6,7 +6,6 @@ public import ProverAsm.Model.KeccakGkr.Layer.Product
 public import Mathlib.FieldTheory.Minpoly.Field
 public import Mathlib.FieldTheory.IntermediateField.Adjoin.Basic
 public import Mathlib.FieldTheory.Tower
-import ProverAsm.Heavy
 
 /-!
 # A layer point lies in no proper subfield of `E`
@@ -58,13 +57,13 @@ theorem traceLoop_eq (x : E) : traceLoop x = absTrace x := by
 /-- `y`, the generator of `E` over `K`. -/
 def yE : E := ⟨0, 1, 0⟩
 
-theorem y_mul_yInv : yE * yInv = 1 := by heavy_decide
+theorem y_mul_yInv : yE * yInv = 1 := by decide +kernel
 
-theorem y_frob64 : yE + sqIter 64 yE + sqIter 128 yE = 0 := by heavy_decide
+theorem y_frob64 : yE + sqIter 64 yE + sqIter 128 yE = 0 := by decide +kernel
 
-theorem y_frob96 : yE + sqIter 96 yE = 0 := by heavy_decide
+theorem y_frob96 : yE + sqIter 96 yE = 0 := by decide +kernel
 
-theorem traceLoop_offset : traceLoop keccakPointOffset = 1 := by heavy_decide
+theorem traceLoop_offset : traceLoop keccakPointOffset = 1 := by decide +kernel
 
 /-! ## The trace -/
 
@@ -151,7 +150,7 @@ theorem layerPoint_not_fixed (t : E) :
 noncomputable abbrev algebraZ2 : Algebra (ZMod 2) E := (ZMod.castHom (dvd_refl 2) E).toAlgebra
 
 /-- The proper divisors of `192` divide `64` or `96`. -/
-theorem dvd_64_or_96 : ∀ d < 192, d ∣ 192 → d ∣ 64 ∨ d ∣ 96 := by heavy_decide
+theorem dvd_64_or_96 : ∀ d < 192, d ∣ 192 → d ∣ 64 ∨ d ∣ 96 := by decide +kernel
 
 /-- **An element fixed by neither `x ↦ x^(2^64)` nor `x ↦ x^(2^96)` generates `E` over `GF(2)`**:
 no nonempty set of its powers below `192` sums to zero. -/

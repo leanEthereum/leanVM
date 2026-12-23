@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Model.KeccakGkr.Clmul.Products
 public import ProverAsm.Lanes.Basic
-import ProverAsm.Heavy
 public meta import Spec.Prover.KeccakLayer
 
 /-!
@@ -332,13 +331,13 @@ theorem lane16_unpack (high? : Bool) (a b : BitVec 256) {l : ℕ} (hl : l < 16) 
 theorem embedLow_bytes : ∀ x < 256, ∀ k < 3,
     (embedLow.getD x 0 >>> (8 * k)) % 256 =
       nibbleByte (4 * k) (x % 16) ^^^ nibbleByte (4 * k + 1) (x / 16) := by
-  heavy_decide
+  decide +kernel
 
 /-- The high byte table's byte `k` from its two nibbles. -/
 theorem embedHigh_bytes : ∀ x < 256, ∀ k < 3,
     (embedHigh.getD x 0 >>> (8 * k)) % 256 =
       nibbleByte (4 * k + 2) (x % 16) ^^^ nibbleByte (4 * k + 3) (x / 16) := by
-  heavy_decide
+  decide +kernel
 
 theorem nibbleByte_lt (i v : ℕ) : nibbleByte i v < 256 := Nat.mod_lt _ (by norm_num)
 
