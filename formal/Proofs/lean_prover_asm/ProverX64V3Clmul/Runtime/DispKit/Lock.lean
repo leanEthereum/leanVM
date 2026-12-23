@@ -1,9 +1,9 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitWalk
+public import ProverX64V3Clmul.Runtime.DispKit.Walk
 
 /-!
-# `Witness::prove`'s inline dispatches: the dispatch lock and the job's words (x86-64)
+# Inline pool dispatches: the dispatch lock and the job's words (x86-64)
 
 From `POOL`'s test (`AtPool`, two tasks and two threads) a site's code takes `POOL` (initialized),
 the dispatch lock (free), reads `GLOBAL_PANIC_COUNT` (`0`) and the poison byte (clear), writes the
@@ -12,7 +12,7 @@ count `DispSite.nS`), the counters `0`, the generation, the lock, and in the fra
 `DispSite.slots` the head did not write (the lock's address, the "was panicking" flag `0`), then
 reads the workers' count and goes to the wake loop's setup (`AtLockK`).
 
-The lock's walk (`lockS`): region `0` the frame (`2016` bytes from `c.base`, RSP its `16`), `1`
+The lock's walk (`lockS`): region `0` the frame (`K.fsz` bytes from `c.base`, RSP its `16`), `1`
 `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool` (at `POOL`'s word). Its leaves pass
 `leavesOk (lockGood …) lockBad`: the slow paths are infeasible (`lock_step`).
 
@@ -21,21 +21,19 @@ The lock's walk (`lockS`): region `0` the frame (`2016` bytes from `c.base`, RSP
 the counters and the lock.
 -/
 
-namespace ProverX64V3Clmul.KeccakGkr.Prove
+namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+open NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime (PubOff keepsOff keepsOff_none wroteAt wroteAt_get)
 open ProverX64V3Clmul.Trace (eval_load writesIn get?_of_unwritten apart_of_not_inRange apart_symm)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
-open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
-/-- At `POOL`'s test: region `0` the frame (RSP its `16`), `1` `POOL`'s `12` bytes, `2`
+/-- At `POOL`'s test: region `0` the frame's `fsz` bytes (RSP its `16`), `1` `POOL`'s `12` bytes, `2`
 `GLOBAL_PANIC_COUNT` (both read-only), `3` the `Pool` (at `POOL`'s word). -/
-def lockS : SState := initRo [1, 2] [2016, 12, 8, 640] [(.rsp, .ptr 0 16)]
+def lockS (fsz : Nat) : SState := initRo [1, 2] [fsz, 12, 8, 640] [(.rsp, .ptr 0 16)]
   [(poolLabel, 1), (globalPanicCountLabel, 2)] [] [(.load 1 0 8, 3, 0)]
 
 namespace DVal
@@ -48,10 +46,10 @@ def lockSym : DVal → Option Sym
 
 end DVal
 
-/-- The `w` bytes at region `0`'s `o` lie in the frame's `2008` bytes above the calls' slot and in
+/-- The `w` bytes at region `0`'s `o` lie in the frame's `(K.fsz - 8)` bytes above the calls' slot and in
 none of the site's slots. -/
 def frameFree (K : DispSite) (o w : Nat) : Bool :=
-  decide (16 ≤ o ∧ o + w ≤ 2008) && K.slots.all fun s ↦ decide (s.1 + s.2.1 ≤ o ∨ o + w ≤ s.1)
+  decide (16 ≤ o ∧ o + w ≤ (K.fsz - 8)) && K.slots.all fun s ↦ decide (s.1 + s.2.1 ≤ o ∨ o + w ≤ s.1)
 
 /-- The task count, a register the head's walk keeps (`rs`) or a frame word off the slots. -/
 def nOk (K : DispSite) (rs : List (Reg64 × Sym)) : Bool :=
@@ -82,7 +80,7 @@ def lockGood (K : DispSite) (pR lim : Reg64) (kr : List Reg64) (wake0 : Nat) (lf
     wroteAt 3 528 8 K.nS S.mem && wroteAt 3 128 8 (.lit 0) S.mem &&
     wroteAt 3 256 8 (.lit 0) S.mem && wroteAt 3 384 8 (.lit 0) S.mem &&
     wroteAt 3 536 4 (.lit 1) S.mem &&
-    keepsOff 0 2016 ((0, 16) :: K.lslots.map fun s ↦ (s.1, s.1 + s.2.1)) S.mem &&
+    keepsOff 0 K.fsz ((0, 16) :: K.lslots.map fun s ↦ (s.1, s.1 + s.2.1)) S.mem &&
     K.lslots.all (fun s ↦ decide (s.2.1 = 8 ∨ s.2.2 = .zero) &&
       match s.2.2.lockSym with
       | some v => wroteAt 0 s.1 s.2.1 v S.mem
@@ -90,22 +88,22 @@ def lockGood (K : DispSite) (pR lim : Reg64) (kr : List Reg64) (wake0 : Nat) (lf
     K.hslots.all (fun s ↦ unwritten 0 s.1 s.2.1 S.mem) &&
     keepsAll S kr
 
-/-- The site's slots: in the frame's `2008` bytes above the calls' slot, of `8` bytes or `0`. -/
+/-- The site's slots: in the frame's `(K.fsz - 8)` bytes above the calls' slot, of `8` bytes or `0`. -/
 def slotsOk (K : DispSite) : Bool :=
-  K.slots.all fun s ↦ decide (16 ≤ s.1 ∧ s.1 + s.2.1 ≤ 2008 ∧ 0 < s.2.1 ∧ s.2.1 ≤ 8)
+  K.slots.all fun s ↦ decide (16 ≤ s.1 ∧ s.1 + s.2.1 ≤ (K.fsz - 8) ∧ 0 < s.2.1 ∧ s.2.1 ≤ 8)
 
 section
 variable [Host]
 
 /-- The lock's environment over a machine's data. -/
-def lockEnv (c : Call) (d : MachineData) : Env :=
-  { Env.ofMachine d [(c.base, 2016), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
+def lockEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (d : MachineData) : Env :=
+  { Env.ofMachine d [(c.base, K.fsz), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
     (c.X.p, 640)] with roRegions := [1, 2] }
 
 /-- **What memory keeps from the lock to `drain`'s call**, from the head's `d0`, `n` tasks:
 `PubKeep` with every slot; the `Pool` the head's off the publication's offsets; the workers' array
 the head's; the job's words, the counters `0`, the lock taken. -/
-structure PubMemK (K : DispSite) (c : Call) (n : Nat) (d0 : MachineData) (d : DataMem) : Prop where
+structure PubMemK (K : DispSite) (c : DispCtx) (n : Nat) (d0 : MachineData) (d : DataMem) : Prop where
   keep : PubKeep K c K.slots d0 d
   pool : ∀ i < poolBytes, ¬ PubOff i →
     d.get? (c.X.p + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.p + BitVec.ofNat 64 i)
@@ -125,7 +123,7 @@ variable [Host]
 
 /-- **At the wake loop's setup** (`wake0`): RSP region `0`'s `16`, the direction flag clear, `pR`
 the `Pool`, `lim` the workers' bytes `24 T`, the registers `kr` at `v`; memory `PubMemK`. -/
-structure AtLockK (K : DispSite) (k : Nat) (c : Call) (pR lim : Reg64) (kr : List Reg64)
+structure AtLockK (K : DispSite) (k : Nat) (c : DispCtx) (pR lim : Reg64) (kr : List Reg64)
     (wake0 n : Nat) (d0 : MachineData) (v : Reg64 → BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + wake0)
   rsp : rspOf st.data = c.base + 16#64
@@ -143,79 +141,81 @@ end
 
 public section
 
-variable [Host] {c : Call} {K : DispSite} {lines : Nat → BitVec 64 × Nat}
-  {bl : List Region} {σc : RtState} {d0 : MachineData} {d : DataMem}
+variable [Host] {c : DispCtx} {K : DispSite} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {d0 : MachineData} {d : DataMem}
 
 omit [Host] in
 /-- `IN_TASK` is a shared byte of the dispatch. -/
-theorem shared_it [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp}
+theorem shared_it [Kraken.Labels] {X : DispPool}
     {lines : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : q = X.it) :
     X.Shared lines d q := by
   subst h
   exact Or.inl (Or.inr (Or.inl (by unfold InRange; simp)))
 
 /-- The frame byte at region `0`'s `o` is in none of the site's slots. -/
-@[expose] def OffSlots (K : DispSite) (c : Call) (o : Nat) : Prop :=
+@[expose] def OffSlots (K : DispSite) (c : DispCtx) (o : Nat) : Prop :=
   ∀ s ∈ K.slots, ¬InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 (c.base + BitVec.ofNat 64 o)
 
 /-- **A frame byte from offset `16`, off the site's slots, is none of the dispatch's writes.** -/
-theorem notDispW_frame (he : Entry c) (hr : RunAt c lines bl (sp1 c) σc d0) {o : Nat}
-    (h16 : 16 ≤ o) (ho : o < 2016) (hs : OffSlots K c o) :
+theorem notDispW_frame (hI : HeadInv K c σc lines d0) {o : Nat}
+    (h16 : 16 ≤ o) (ho : o < K.fsz) (hs : OffSlots K c o) :
     ¬DispW K c d0 (c.base + BitVec.ofNat 64 o) := by
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  have hqn : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
-  have hst := he.frame_stack ho
+  have hf := hI.fr
+  have := hf.top
+  have hqn : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := hf.base_add (by omega)
+  have hst := hf.frame_stack ho
   rintro (hx | hx | ⟨s, hs', hin⟩ | hx | hx)
-  · exact hr.stackX _ (.inl hst) (shared_it hx)
+  · exact hI.stackX _ (hst) (shared_it hx)
   · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hqn] at hx
     omega
   · exact hs s hs' hin
-  · exact hr.stackX _ (.inl hst) (.inl (.inl hx))
-  · have := (he.out_stack hx).2
+  · exact hI.stackX _ (hst) (.inl (.inl hx))
+  · have := (hI.fr.out_stack hx).2
     omega
 
+omit [Host] in
 /-- The frame byte `o` avoids the slot of `s` bytes at `a` when it is before it or after it. -/
-theorem offSlot_of {o a s : Nat} (he : Entry c) (ho : o < 2016) (ha : a + s ≤ 2016)
+theorem offSlot_of {o a s : Nat} (hf : FrameOk K c) (ho : o < K.fsz) (ha : a + s ≤ K.fsz)
     (h : o < a ∨ a + s ≤ o) :
     ¬InRange (c.base + BitVec.ofNat 64 a) s (c.base + BitVec.ofNat 64 o) := fun hin ↦ by
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  have hqn : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
+  have := hf.top
+  have hqn : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := hf.base_add (by omega)
   by_cases hs0 : s = 0
   · subst hs0; exact Nat.not_lt_zero _ hin
-  have han : (c.base + BitVec.ofNat 64 a).toNat = c.base.toNat + a := toNat_add_ofNat _ _ (by omega)
+  have han : (c.base + BitVec.ofNat 64 a).toNat = c.base.toNat + a := hf.base_add (by omega)
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [han]; omega), han, hqn] at hin
   omega
 
 /-- **A frame byte** from offset `16`, off the slots, keeps its value. -/
-theorem frame_same (he : Entry c) (hr : RunAt c lines bl (sp1 c) σc d0)
+theorem frame_same (hI : HeadInv K c σc lines d0)
     {sl : List (Nat × Nat × DVal)} (hk : PubKeep K c sl d0 d) {o : Nat}
-    (h16 : 16 ≤ o) (ho : o < 2016) (hs : OffSlots K c o) :
+    (h16 : 16 ≤ o) (ho : o < K.fsz) (hs : OffSlots K c o) :
     d.get? (c.base + BitVec.ofNat 64 o) = d0.dmem.get? (c.base + BitVec.ofNat 64 o) :=
-  hk.frame _ (notDispW_frame he hr h16 ho hs) (inRange_of_lt _ ho)
+  hk.frame _ (notDispW_frame hI h16 ho hs) (inRange_of_lt _ ho)
 
+omit [Host] in
 /-- `frameFree`'s bytes are off the slots. -/
-theorem offSlots_of_free (he : Entry c) (hsl : slotsOk K = true) {o w : Nat}
+theorem offSlots_of_free (hF : FrameOk K c) (hsl : slotsOk K = true) {o w : Nat}
     (hf : frameFree K o w = true) {i : Nat} (hi : i < w) : OffSlots K c (o + i) := by
   simp only [frameFree, slotsOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hf hsl
   intro s hs
   have h1 := hsl s hs
   have h2 := hf.2 s hs
-  exact offSlot_of he (by omega) (by omega) (by omega)
+  exact offSlot_of hF (by omega) (by omega) (by omega)
 
 /-- A shared byte of the dispatch is none of the bytes `PubKeep` lets change but the pool's memory
 and `IN_TASK`: no frame byte and no byte of the callees' stack. -/
-theorem shared_not_stack (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0) {q : BitVec 64}
-    (hs : c.X.Shared lines d0.dmem q) : ¬ InRange c.base 2016 q ∧ ¬ InRange c.lo (c.S - 8) q :=
-  ⟨fun h ↦ hrun.stackX q (.inl (frame_scratch he h)) hs,
-    fun h ↦ hrun.stackX q (.inl (he.out_stack h).1) hs⟩
+theorem shared_not_stack (hI : HeadInv K c σc lines d0) {q : BitVec 64}
+    (hs : c.X.Shared lines d0.dmem q) : ¬ InRange c.base K.fsz q ∧ ¬ InRange c.lo (c.S - 8) q :=
+  ⟨fun h ↦ hI.stackX q ((hI.fr.frame_stk h)) hs,
+    fun h ↦ hI.stackX q ((hI.fr.out_stack h).1) hs⟩
 
 /-- **A shared byte off the pool's memory and `IN_TASK` is the head's** under `PubKeep`. -/
-theorem PubKeep.shared (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0)
+theorem PubKeep.shared (hI : HeadInv K c σc lines d0)
     {sl : List (Nat × Nat × DVal)} (hk : PubKeep K c sl d0 d) {q : BitVec 64}
     (hs : c.X.Shared lines d0.dmem q) (hp : ¬ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q))
     (hi : q ≠ c.X.it) : d.get? q = d0.dmem.get? q :=
   hk.same q fun hx ↦ by
-    have ⟨h1, h2⟩ := shared_not_stack he hrun hs
+    have ⟨h1, h2⟩ := shared_not_stack hI hs
     rcases hx with hx | hx | hx | hx
     · exact hi hx
     · exact h1 hx
@@ -223,12 +223,12 @@ theorem PubKeep.shared (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0)
     · exact h2 hx
 
 /-- A static is a shared byte, off the pool's memory and `IN_TASK`. -/
-theorem statics_shared (hrun : RunAt c lines bl (sp1 c) σc d0) (hT : 2 ≤ c.X.T) {q : BitVec 64}
+theorem statics_shared (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T) {q : BitVec 64}
     (hq : ProverX64V3Clmul.Runtime.Statics q) :
     c.X.Shared lines d0.dmem q ∧ ¬ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∧
       q ≠ c.X.it :=
-  ⟨.inr (.inl (.inl hq)), fun hm ↦ (hrun.disp.pool hT).not_statics hm.2 hq,
-    fun he ↦ hrun.disp.pub.itStatics (he ▸ hq)⟩
+  ⟨.inr (.inl hq), fun hm ↦ (hI.pool hT).not_statics hm.2 hq,
+    fun he ↦ hI.pub.itStatics (he ▸ hq)⟩
 
 end
 
@@ -237,35 +237,33 @@ end
 public section
 
 variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {k : Nat}
-  {c : Call} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-  {st0 : MachineState} {W : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
-  {σc : RtState} {n : Nat}
+  {c : DispCtx} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {n : Nat}
 
 /-- **The dispatch lock and the job's words**: from `POOL`'s test with two tasks and two threads,
 to the wake loop's setup. -/
-theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
-    {sh : MachineState} (hh : AtHead K k c A P g st0 W lines bl σc n sh)
+theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
+    {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR lim : Reg64} {kr : List Reg64}
-    {wake0 : Nat} (hw : run code jt cuts H.pool lockS = some lv)
+    {wake0 : Nat} (hw : run code jt cuts H.pool (lockS K.fsz) = some lv)
     (hok : leavesOk (lockGood K pR lim kr wake0) lockBad lv = true) (hn : nOk K rs = true)
     (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
     Eventually (step1 Host.exe)
       (AtLockK K k c pR lim kr wake0 n sh.data (fun r ↦ reg st.data r)) st := by
-  have hrun := hh.away.run
-  have hdisp := hrun.disp
+  have hI := hh.inv
   have hT := h.T2
-  have PP := hdisp.pool hT
+  have PP := hI.pool hT
   have hpa := PP.pool
   set d0 := sh.data with hd0
-  obtain ⟨hr1, hr2, hr3, hr4, hrn, hrS⟩ := he.rsp_toNat
-  have hS0 : ∀ q, InRange c.base 2016 q → ¬ c.X.Shared lines d0.dmem q := fun q hq ↦
-    hrun.stackX q (.inl (frame_scratch he hq))
+  have hf := hI.fr
+  have htop := hf.top
+  have hS0 : ∀ q, InRange c.base K.fsz q → ¬ c.X.Shared lines d0.dmem q := fun q hq ↦
+    hI.stackX q ((hI.fr.frame_stk hq))
   have hpool : ∀ q, PoolMem c.X.p c.X.wp c.X.T d0.dmem q → st.data.dmem.get? q = d0.dmem.get? q :=
     fun q hq ↦ h.pool q hT hq
   have hstat : ∀ q, ProverX64V3Clmul.Runtime.Statics q → st.data.dmem.get? q = d0.dmem.get? q :=
     fun q hq ↦ by
-      obtain ⟨a, b, e⟩ := statics_shared hrun hT hq
-      exact h.keep.shared he hrun a b e
+      obtain ⟨a, b, e⟩ := statics_shared hI hT hq
+      exact h.keep.shared hI a b e
   have inR : ∀ {a : BitVec 64} {N o i : Nat}, o + i < N → N < 2 ^ 64 →
       InRange a N (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun h1 h2 ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact ProverX64V3Clmul.Runtime.inRange_add h2 h1
@@ -280,25 +278,22 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
       WordAt st.data.dmem (c.X.p + BitVec.ofNat 64 o) n v := fun hon hw ↦
     hw.of_agree fun i hi ↦ hpool _ (.inl (inR (by omega) (by decide)))
   -- The lock's environment.
-  set env := lockEnv c st.data with henv
-  have hfc := he.frame_clean
-  have hkd : ∀ q, (c.m0.dmem.get? q).isSome → (st.data.dmem.get? q).isSome := fun q hq ↦
-    h.keep.kept _ (hh.away.kept _ (hh.away.at0.kept _ hq))
+  set env := lockEnv K c st.data with henv
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env)
-      ⟨⟨fun i hi ↦ hkd _ (hfc.2.1 i hi), hfc.1⟩,
-        ⟨fun i hi ↦ h.keep.kept _ (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpa i hi), hdisp.pub.poolNw⟩,
-        ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.noPanic hpa).1 i hi), hdisp.pub.panicNw⟩,
+      ⟨⟨fun i hi ↦ h.keep.kept _ (hI.stkMapped _ (hf.frame_stack hi)), hf.frame_nw⟩,
+        ⟨fun i hi ↦ h.keep.kept _ (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpa i hi), hI.pub.poolNw⟩,
+        ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.noPanic hpa).1 i hi), hI.pub.panicNw⟩,
         ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).1 i hi), (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2⟩, trivial⟩ ?_
-    have h01 : Apart c.base 2016 (addrOf poolLabel) 12 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hS0 _ hin (.inr (.inl (.inl (by
-          have := hPSt (o := 0) (i := i) (by omega); rwa [BitVec.add_zero] at this))))
-    have h02 : Apart c.base 2016 (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hS0 _ hin (.inr (.inl (.inl (hGS i hi))))
-    have h03 : Apart c.base 2016 c.X.p 640 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
+    have h01 : Apart c.base K.fsz (addrOf poolLabel) 12 :=
+      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+        hS0 _ hin (.inr (.inl (by
+          have := hPSt (o := 0) (i := i) (by omega); rwa [BitVec.add_zero] at this)))
+    have h02 : Apart c.base K.fsz (addrOf globalPanicCountLabel) 8 :=
+      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+        hS0 _ hin (.inr (.inl (hGS i hi)))
+    have h03 : Apart c.base K.fsz c.X.p 640 :=
+      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inl (.inl ⟨hT, .inl (hPm i hi)⟩))
     have h31 : Apart c.X.p 640 (addrOf poolLabel) 12 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
@@ -329,7 +324,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
       refine hpa.1.of_agree fun i hi ↦ ?_
       have := hstat _ (hPSt (o := 0) (i := i) (by omega))
       rwa [BitVec.add_zero] at this), ProverX64V3Clmul.Trace.ofNat_toNat']
-  have hm0 : Match env lockS st.data := by
+  have hm0 : Match env (lockS K.fsz) st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, trivial⟩ ⟨rfl, rfl, trivial⟩ trivial
       ⟨?_, trivial⟩
     · show reg st.data .rsp = c.base + BitVec.ofInt 64 16
@@ -392,7 +387,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hlim⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w256⟩,
     w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩, hkr⟩ := hg
   rw [hstop] at hpc'
-  have hb0 : env.regions[0]? = some (c.base, 2016) := rfl
+  have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb3 : env.regions[3]? = some (c.X.p, 640) := rfl
   -- A byte of a region no write covers is as before.
   have rbyte : ∀ {r : Nat} {b : BitVec 64} {sz : Nat}, env.regions[r]? = some (b, sz) →
@@ -403,7 +398,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
       unfold memByte at this
       rw [hn] at this
       exact this
-  have hout : ∀ q, ¬ InRange c.base 2016 q → ¬ InRange c.X.p 640 q →
+  have hout : ∀ q, ¬ InRange c.base K.fsz q → ¬ InRange c.X.p 640 q →
       st'.data.dmem.get? q = st.data.dmem.get? q := fun q h0 h3 ↦
     get?_of_unwritten hm' hwf hwi fun r hr b sz hb hin ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -435,8 +430,8 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
       have hwo : wordOf st.data.dmem (c.base + BitVec.ofNat 64 o) 8 =
           wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8 := wordOf_congr fun i hi ↦ by
         rw [add_add_ofNat]
-        exact frame_same he hrun h.keep (by omega) (by omega) (offSlots_of_free he hsl hf hi)
-      show env.load 0 o 8 = (DispSite.headEnv c d0).load 0 o 8
+        exact frame_same hI h.keep (by omega) (by omega) (offSlots_of_free hI.fr hsl hf hi)
+      show env.load 0 o 8 = (K.headEnv c d0).load 0 o 8
       rw [ProverX64V3Clmul.Trace.load_eq_wordOf', ProverX64V3Clmul.Trace.load_eq_wordOf']
       exact congrArg (BitVec.ofNat 64) hwo
   have hnLt := hh.nLt
@@ -445,7 +440,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
       rfl), hm'.df.trans h.df, (hm'.regs pR _ hpR).trans hLp, (hm'.regs lim _ hlim).trans e24,
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkr hr, ?_⟩
   -- Memory.
-  have hitF : ¬ InRange c.base 2016 c.X.it := fun hin ↦ hS0 _ hin (shared_it rfl)
+  have hitF : ¬ InRange c.base K.fsz c.X.it := fun hin ↦ hS0 _ hin (shared_it rfl)
   have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart (.inl hin)
   refine ⟨⟨hkd', fun q hq ↦ ?_, (hout _ hitF hitP).trans h.keep.it, fun q hq hin ↦ ?_,
     fun s hs ↦ ?_⟩, fun i hi hn ↦ ?_, fun q hq ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -518,4 +513,4 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k) (he : Entry c)
 
 end
 
-end ProverX64V3Clmul.KeccakGkr.Prove
+end ProverX64V3Clmul.DispKit

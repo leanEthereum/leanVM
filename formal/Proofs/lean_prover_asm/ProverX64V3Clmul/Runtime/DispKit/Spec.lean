@@ -1,30 +1,31 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitInl
+public import ProverX64V3Clmul.Runtime.DispKit.Inl
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 
 /-!
-# `Witness::prove`'s inline dispatches: the kit's theorems (x86-64)
+# Inline pool dispatches: the kit's theorems (x86-64)
 
 A site gives its numbers (`DispSite`) and its walks with their checks: `DispCode` (the head, the
 dispatch lock and the job's words, the wake loop, `drain`'s call, the join) and, for a site whose
 inline path calls the trampoline, `InlCode` (the inline path and the clear). The kit proves:
 
-- `pub_spec` (`PubSpec`): from the head, to `drain`'s entry or the inline path's head;
-- `disp_spec` (`DispSpec`): from the head, under `drain`'s and the trampoline's contracts, to a
-  stop entry or the dispatch's end (`AtDone`);
-- `disp_spec_pool` (`DispSpecPool`): as `disp_spec` for a site whose inline path is its own
-  (`fold_reduce`'s), to a stop entry, the dispatch's end or the inline path's head.
+- `pub_specK` (`PubSpecK`): from the head, to `drain`'s entry or the inline path's head;
+- `disp_specK` (`DispSpecK`): from the head, under `drain`'s and the trampoline's contracts, to a
+  stop entry or the dispatch's end (`AtDoneK`);
+- `disp_spec_poolK` (`DispSpecPoolK`): as `disp_specK` for a site whose inline path is its own,
+  to a stop entry, the dispatch's end or the inline path's head.
+
+The context's facts at the head (`HeadInv`) are the site's: `KeccakGkr.Prove.DispKitProve` derives
+them for `Witness::prove`'s three sites from `ProvePre` and the run so far.
 -/
 
-namespace ProverX64V3Clmul.KeccakGkr.Prove
+namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+open NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime.WakeLoop (WakeRegs WakeCode WakeCodeG)
-open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
@@ -74,7 +75,7 @@ structure DispCode (code : List Directive) (K : DispSite) where
   kr : List Reg64
   wake0 : Nat
   lvL : List Leaf
-  wL : run code jt cuts H.pool lockS = some lvL
+  wL : run code jt cuts H.pool (lockS K.fsz) = some lvL
   okL : leavesOk (lockGood K pR lim kr wake0) lockBad lvL = true
   R : WakeRegs
   Wk : DispWake code R
@@ -83,7 +84,7 @@ structure DispCode (code : List Directive) (K : DispSite) where
   okS : setupOk R pR lim kr Wk.sysR Wk.head lvS = true
   okKr : krOk R pR kr = true
   lvC : List Leaf
-  wC : run code jt cuts Wk.done callS = some lvC
+  wC : run code jt cuts Wk.done (callS K.fsz) = some lvC
   okC : callOk pR kr K.back lvC = true
   cl : Nat
   un : Nat
@@ -95,7 +96,7 @@ structure DispCode (code : List Directive) (K : DispSite) where
   wCl : run code jt cuts cl (joinS pR) = some lvCl
   okCl : leavesOk (closeGood pR kr un) closeBad lvCl = true
   lvU : List Leaf
-  wU : run code jt cuts un (unS K.itO lockO pR) = some lvU
+  wU : run code jt cuts un (unS K.fsz K.itO lockO pR) = some lvU
   okU : leavesOk (unlockGood K kr) unlockBad lvU = true
   okCR : callRegsOk K rs kr = true
   okData : dataOk K = true
@@ -116,7 +117,7 @@ structure InlCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × Sy
   tr : List (Reg64 × DVal)
   itR : List Reg64
   lvI : List Leaf
-  wI : run code jt cuts K.inl inlS = some lvI
+  wI : run code jt cuts K.inl (inlS K.fsz) = some lvI
   okI : inlOk K tr lvI = true
   lvT : List Leaf
   wT : run code jt cuts K.tback (clrS K itR) = some lvT
@@ -139,33 +140,28 @@ variable [Host]
 
 /-- **The publication**: from the head, to `drain`'s entry (two tasks and two threads at least)
 or the inline path's head. `Sd`: the claims' stack below `drain`'s frame; `Sw`: the futex wake's. -/
-def PubSpec {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat) (c : Call)
+def PubSpecK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat) (c : DispCtx)
     (n Sd Sw : Nat) : Prop :=
-  Placed code k → Entry c → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
-  ProveVt c.Rd c.m0.dmem K.vt K.tramp →
-  ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
-    (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
-    (σc : RtState) (st : MachineState), AtHead K k c A P g st0 W lines bl σc n st →
+  Placed code k → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
+  ∀ (lines : Nat → BitVec 64 × Nat) (σc : RtState) (st : MachineState),
+    AtHeadK K k c σc lines n st →
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
       AtInl K k c D.rs st.data st') st
 
 /-- **A dispatch**: from the head, under `drain`'s contract on the published job (`Sd` bytes of
 stack for the claims, the site's precondition `PreD` from `AtDrain`) and the trampoline's (`Si`
-bytes, `PreI` from `AtTramp`), each in `DispPost`'s shape with the output's bytes `Bf` (bytes of
-the run's blocks `bl`, of positive sizes) and the site's facts `Val`, the machine reaches a stop
-entry or the dispatch's end. With no task the call does not run: `Val` must then hold of the
-head's memory. -/
-def DispSpec {code : List Directive} {K : DispSite} (D : DispCode code K) (_I : InlCode code K D.rs)
-    (k : Nat) (c : Call) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
+bytes, `PreI` from `AtTramp`), each in `DispPost`'s shape with the output's bytes `Bf` (none of the
+call's stack or the dispatch's shared bytes at the head) and the site's facts `Val`, the machine
+reaches a stop entry or the dispatch's end. With no task the call does not run: `Val` must then
+hold of the head's memory. -/
+def DispSpecK {code : List Directive} {K : DispSite} (D : DispCode code K)
+    (_I : InlCode code K D.rs) (k : Nat) (c : DispCtx) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  Placed code k → Entry c → Sd + drainFrame + 8 ≤ c.S → Si + 8 ≤ c.S → Sw + 8 ≤ c.S →
-  FutexWakeSpec Sw → ProveVt c.Rd c.m0.dmem K.vt K.tramp →
-  ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
-    (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
-    (σc : RtState) (st : MachineState),
-    (∀ b ∈ bl, 0 < b.2) → (∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) →
+  Placed code k → Sd + drainFrame + 8 ≤ c.S → Si + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
+  ∀ (lines : Nat → BitVec 64 × Nat) (σc : RtState) (st : MachineState),
+    (∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines st.data.dmem q) →
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
@@ -178,32 +174,29 @@ def DispSpec {code : List Directive} {K : DispSite} (D : DispCode code K) (_I : 
       (DispPost Si (fun _ ↦ False) Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val) →
     (∀ st', AtTramp K k c n st.data st' → PreI σc lines st'.data) →
     (n = 0 → Val σc lines σc lines st.data st.data) →
-    AtHead K k c A P g st0 W lines bl σc n st →
+    AtHeadK K k c σc lines n st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val st.data σ' lines' st') st
+      ∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') st
 
-/-- **A dispatch's pool path** (`fold_reduce`'s, whose inline path is the site's own): as
-`DispSpec` without the trampoline, the machine reaches a stop entry, the dispatch's end after the
-join, or the inline path's head (`AtInl`), which the site goes on from. -/
-def DispSpecPool {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat) (c : Call)
-    (n Sd Sw : Nat) (Bf : BitVec 64 → Prop)
+/-- **A dispatch's pool path** (for a site whose inline path is its own): as `DispSpecK` without
+the trampoline, the machine reaches a stop entry, the dispatch's end after the join, or the inline
+path's head (`AtInl`), which the site goes on from. -/
+def DispSpecPoolK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat)
+    (c : DispCtx) (n Sd Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  Placed code k → Entry c → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
-  ProveVt c.Rd c.m0.dmem K.vt K.tramp →
-  ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
-    (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
-    (σc : RtState) (st : MachineState),
-    (∀ b ∈ bl, 0 < b.2) → (∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) →
+  Placed code k → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
+  ∀ (lines : Nat → BitVec 64 × Nat) (σc : RtState) (st : MachineState),
+    (∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines st.data.dmem q) →
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
     (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
-    AtHead K k c A P g st0 W lines bl σc n st →
+    AtHeadK K k c σc lines n st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val st.data σ' lines' st') ∨
+      (∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') ∨
       AtInl K k c D.rs st.data st') st
 
 end
@@ -212,14 +205,13 @@ end
 
 public section
 
-variable [Host] {code : List Directive} {K : DispSite} {k : Nat} {c : Call} {A : Cut2}
-  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st0 : MachineState}
-  {W : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {σc : RtState}
+variable [Host] {code : List Directive} {K : DispSite} {k : Nat} {c : DispCtx}
+  {lines : Nat → BitVec 64 × Nat} {σc : RtState}
   {n : Nat} {sh : MachineState}
 
 /-- The wake loop, either way. -/
-theorem DispWake.step {R : WakeRegs} (Wk : DispWake code R) (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
+theorem DispWake.step {R : WakeRegs} (Wk : DispWake code R) (hp : Placed code k)
+    (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     {pR lim : Reg64} {kr : List Reg64} {wake0 : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts wake0 (wake0S pR) = some lv)
     (hok : setupOk R pR lim kr Wk.sysR Wk.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
@@ -227,63 +219,62 @@ theorem DispWake.step {R : WakeRegs} (Wk : DispWake code R) (hp : Placed code k)
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
     Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wk.done n sh.data v) st := by
   cases Wk with
-  | got Wc => exact wake_stepG hp he hh hT hsl Wc hw hok hkr hSw hwake h
-  | viaReg Wc => exact wake_stepR hp he hh hT hsl Wc hw hok hkr hSw hwake h
+  | got Wc => exact wake_stepG hp hh hT hsl Wc hw hok hkr hSw hwake h
+  | viaReg Wc => exact wake_stepR hp hh hT hsl Wc hw hok hkr hSw hwake h
 
 /-- **From `POOL`'s test to `drain`'s entry.** -/
-theorem pool_drain (D : DispCode code K) (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hvt : ProveVt c.Rd c.m0.dmem K.vt K.tramp)
+theorem pool_drain (D : DispCode code K) (hp : Placed code k)
+    (hh : AtHeadK K k c σc lines n sh)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : AtPool D.H k c n sh.data st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data D.pR = c.X.p) st := by
-  refine Eventually.bind (lock_step hp he hh D.wL D.okL D.okN D.okSl h) fun s1 h1 ↦ ?_
-  refine Eventually.bind (D.Wk.step hp he hh h.T2 D.okSl D.wS D.okS D.okKr hSw hwake h1)
+  refine Eventually.bind (lock_step hp hh D.wL D.okL D.okN D.okSl h) fun s1 h1 ↦ ?_
+  refine Eventually.bind (D.Wk.step hp hh h.T2 D.okSl D.wS D.okS D.okKr hSw hwake h1)
     fun s2 h2 ↦ ?_
-  exact (call_step hp he hh h.T2 D.okSl D.okData hvt D.wC D.okC D.okCR hSd
+  exact (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC D.okCR hSd
     (v := fun r ↦ reg st.data r) h.regs h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1⟩
 
 /-- **The pool between two dispatches** in memory that agrees with the head's on the pool's memory
 and the statics. -/
-theorem pool_of_agree (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T)
+theorem pool_of_agree (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T)
     {d : DataMem} (hag : ∀ q, PoolMem c.X.p c.X.wp c.X.T sh.data.dmem q ∨
       ProverX64V3Clmul.Runtime.Statics q → d.get? q = sh.data.dmem.get? q) :
     PoolAt c.X.p c.X.wp c.X.T d ∧ ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       d.get? q = sh.data.dmem.get? q := by
-  have PP := hh.away.run.disp.pool hT
+  have PP := hh.inv.pool hT
   exact ⟨(PP.of_agree (σ' := σc) hag PP.own).pool, fun q hq ↦ hag q (.inl (.inr (.inl hq)))⟩
 
 /-- **A call from the frame keeps the dispatch's fixed bytes** off `X`. -/
-theorem call_keeps_fixed (hh : AtHead K k c A P g st0 W lines bl σc n sh) {Bf : BitVec 64 → Prop}
-    (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) {m m' : MachineData}
+theorem call_keeps_fixed (hh : AtHeadK K k c σc lines n sh) {Bf : BitVec 64 → Prop}
+    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q) {m m' : MachineData}
     (hkm : Kept sh.data.dmem m.dmem) {S : Nat} {X : BitVec 64 → Prop}
     (hs2 : SameOutside m.dmem m'.dmem
       (fun q ↦ scratch m S q ∨ X q ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q))
-    (hS : ∀ q, scratch m S q → scratchRet c.m0 c.n q) {q : BitVec 64}
+    (hS : ∀ q, scratch m S q → K.Stk c q) {q : BitVec 64}
     (hf : c.X.Fixed sh.data.dmem q) (hX : ¬ X q) : m'.dmem.get? q = m.dmem.get? q := by
-  have hrun := hh.away.run
-  have hdisp := hrun.disp
-  have hs : c.X.Shared lines sh.data.dmem q := Disp.shared_iff.mpr (.inl hf)
+  have hI := hh.inv
+  have hs : c.X.Shared lines sh.data.dmem q := DispPool.shared_of_fixed hf
   refine hs2 q fun hx ↦ ?_
   rcases hx with hx | hx | hx | hx
-  · exact hrun.stackX q (.inl (hS q hx)) hs
+  · exact hI.stackX q ((hS q hx)) hs
   · exact hX hx
-  · obtain ⟨b, hb, hin⟩ := hBf q hx
-    exact (hrun.blOff b hb q hin).1 hs
+  · exact (hBf q hx).2 hs
   · rcases hx with hx | hx | ⟨i, hi, hin⟩
-    · exact (hdisp.own q hs).1 hx
-    · exact KeccakGkr.not_isNone_of_isSome (hkm q (hdisp.mapped q hs)) hx
-    · exact hdisp.linesApart i hi q hin hf
+    · exact (hI.own q hs).1 hx
+    · exact not_isNone_of_isSome (hkm q (hI.mapped q hs)) hx
+    · exact hI.linesApart i hi q hin hf
 
+omit [Host] in
 /-- **A stack of `S` bytes** from region `0`'s `8`. -/
-theorem stackOk_of (he : Entry c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {S : Nat}
-    (hS : S + 8 ≤ c.S) (hk : ∀ q, (c.m0.dmem.get? q).isSome → (m.dmem.get? q).isSome) :
+theorem stackOk_of (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {S : Nat}
+    (hS : S + 8 ≤ c.S) (hk : ∀ q, K.Stk c q → (m.dmem.get? q).isSome) :
     StackOk m S := by
-  obtain ⟨h1, h2, h3, h4, hn, hS0⟩ := he.rsp_toNat
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
   have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   refine ⟨by rw [hr, hbase]; omega, by rw [hr, hbase]; omega, fun i hi ↦ ?_⟩
-  refine hk _ (he.stack_mapped ?_)
-  rw [he.stack_iff, hr]
+  refine hk _ ?_
+  rw [hf.stk_iff, hr]
   have e1 : (c.base + 8#64 - BitVec.ofNat 64 S).toNat = c.base.toNat + 8 - S := by
     rw [BitVec.toNat_sub_of_le (by
         rw [BitVec.le_def, hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
@@ -296,7 +287,7 @@ theorem stackOk_of (he : Entry c) {m : MachineData} (hr : rspOf m = c.base + 8#6
 
 /-- The frame's word at `itO` holds `IN_TASK`'s address, from the head's slots and the head's
 frame words off the slots. -/
-theorem itW_of (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hit : itOk K = true)
+theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itOk K = true)
     {d : DataMem}
     (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
       WordAt d (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c sh.data).toNat)
@@ -314,9 +305,9 @@ theorem itW_of (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hit : itOk K =
 
 /-- **The pool's path after the publication**: from `drain`'s entry, under `drain`'s contract, to a
 stop entry or the dispatch's end. -/
-theorem pool_done (D : DispCode code K) (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hpos : ∀ b ∈ bl, 0 < b.2)
-    {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q)
+theorem pool_done (D : DispCode code K) (hp : Placed code k)
+    (hh : AtHeadK K k c σc lines n sh)
+    {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {Sd : Nat}
@@ -328,12 +319,13 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k) (he : Entry c)
     (hpre : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data) {md : MachineState}
     (hd : AtDrain K k c n Sd sh.data md) (hpR : reg md.data D.pR = c.X.p) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val sh.data σ' lines' st') md := by
-  have hrun := hh.away.run
+      ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') md := by
+  have hI := hh.inv
   have hT := hd.T2
-  have PP := hrun.disp.pool hT
+  have PP := hI.pool hT
   have hsl := D.okSl
-  obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
+  have hf := hI.fr
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
   have hPre := hpre md hd
   obtain ⟨dm, pcm⟩ := md
   have hpc0 : pcm = Kraken.label! drainLabel := hd.pc
@@ -345,24 +337,23 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k) (he : Entry c)
   obtain ⟨hsv, hdf, σ', lines', hst, hso, hval⟩ := hpost
   have hrdi : reg dm .rdi = c.X.p := hd.rdi
   rw [hrdi] at hso
-  refine Eventually.bind (join_step hp he hh hT D.okSl D.okIt (of_decide_eq_true D.okLo) D.okCs D.wJ
+  refine Eventually.bind (join_step hp hh hT D.okSl D.okIt (of_decide_eq_true D.okLo) D.okCs D.wJ
     D.okJ D.wCl D.okCl D.wU D.okU hSd hd hpR hBf hpc hrsp hsv hdf hso) fun st' h' ↦
       .done _ (.inr ⟨σ', lines', ?_⟩)
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := h'
-  have hS0 : ∀ q, scratchRet c.m0 c.n q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
-    hrun.stackX q (.inl hq)
+  have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hjoin : ∀ q, q ≠ c.X.it → ¬ InRange c.X.p poolBytes q →
       st'.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 ↦
     e6 q fun hx ↦ hx.elim h1 h2
-  have hstk : ∀ q, scratchRet c.m0 c.n q → q ≠ c.X.it ∧ ¬ InRange c.X.p poolBytes q := fun q hq ↦
+  have hstk : ∀ q, K.Stk c q → q ≠ c.X.it ∧ ¬ InRange c.X.p poolBytes q := fun q hq ↦
     ⟨fun e ↦ hS0 q hq (shared_it e), fun hp ↦ hS0 q hq (.inl (.inl ⟨hT, .inl hp⟩))⟩
   have hdrainK : ∀ {q : BitVec 64},
       (c.X.Fixed sh.data.dmem q ∧ ¬ InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q) ∨
-        (scratchRet c.m0 c.n q ∧ c.base.toNat + 8 ≤ q.toNat) →
+        (K.Stk c q ∧ c.base.toNat + 8 ≤ q.toNat) →
         st.data.dmem.get? q = dm.dmem.get? q :=
-    fun hq ↦ drain_keeps he hh hT hSd hd.rsp hd.keep.kept hBf hso hq
-  refine done_of he hh D.okSl hpos hBf hd.keep.kept hd.keep.same hd.keep.frame hst hsv.2 hso
-    (fun q hq ↦ callee_low he hd.rsp hSd hq) (fun q hq ↦ ⟨hT, counter_pool hq⟩) hval e5 e6
+    fun hq ↦ drain_keeps hh hT hSd hd.rsp hd.keep.kept hBf hso hq
+  refine done_of (sh := sh) hd.keep.kept hd.keep.same hd.keep.frame hst hsv.2 hso
+    (fun q hq ↦ callee_low hf hd.rsp hSd hq) (fun q hq ↦ ⟨hT, counter_pool hq⟩) hval e5 e6
     (fun q hq ↦ hq.elim (fun e ↦ .inl e) fun hp ↦ .inr (.inr (.inl ⟨hT, .inl hp⟩)))
     (fun q hq _ ↦ e6 q fun hx ↦ hx.elim (fun e ↦ hq (.inl e))
       fun hp ↦ hq (.inr (.inr (.inr (.inl ⟨hT, .inl hp⟩))))) (fun s hs ↦ ?_) e7 (fun _ ↦ e8)
@@ -371,9 +362,9 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k) (he : Entry c)
     have hsl8 := of_decide_eq_true (List.all_eq_true.mp hsl s hs')
     refine (hd.keep.slots s hs').of_agree fun i hi ↦ ?_
     rw [add_add_ofNat]
-    obtain ⟨f1, f2, f3⟩ := frame_hi he (o := s.1 + i) (by omega) (by omega)
+    obtain ⟨f1, f2, f3⟩ := frame_hi hf (o := s.1 + i) (by omega) (by omega)
     exact (hjoin _ (hstk _ f1).1 (hstk _ f1).2).trans
-      (call_keeps he hh hBf hd.keep.kept hso (fun q hq ↦ callee_low he hd.rsp hSd hq)
+      (call_keeps hh hBf hd.keep.kept hso (fun q hq ↦ callee_low hf hd.rsp hSd hq)
         (fun q hq ↦ ⟨hT, counter_pool hq⟩) f1 f2 f3)
   · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers
@@ -385,9 +376,9 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k) (he : Entry c)
 
 /-- **The inline path**: from its head, under the trampoline's contract, to a stop entry or the
 dispatch's end. -/
-theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hpos : ∀ b ∈ bl, 0 < b.2)
-    {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q)
+theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed code k)
+    (hh : AtHeadK K k c σc lines n sh)
+    {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {Si : Nat}
@@ -401,29 +392,28 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
     (hempty : n = 0 → Val σc lines σc lines sh.data sh.data) {st : MachineState}
     (h : AtInl K k c D.rs sh.data st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val sh.data σ' lines' st') st := by
-  have hrun := hh.away.run
-  have hdisp := hrun.disp
+      ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') st := by
+  have hI := hh.inv
   have hsl := D.okSl
+  have hf := hI.fr
   have hrs : rsOk K K.callRegs D.rs = true := List.all_eq_true.mpr fun r hr ↦ by
     have := List.all_eq_true.mp D.okCR r hr
     simp only [Bool.and_eq_true] at this
     exact this.2
-  obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
-  have hS0 : ∀ q, scratchRet c.m0 c.n q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
-    hrun.stackX q (.inl hq)
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8; have := hf.al
+  have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hhs : ∀ s ∈ K.hslots, s ∈ K.slots := fun s hs ↦
     of_decide_eq_true (List.all_eq_true.mp D.okHs s hs)
-  have hsl8 : ∀ s ∈ K.slots, 16 ≤ s.1 ∧ s.1 + s.2.1 ≤ 2008 ∧ 0 < s.2.1 ∧ s.2.1 ≤ 8 := fun s hs ↦
+  have hsl8 : ∀ s ∈ K.slots, 16 ≤ s.1 ∧ s.1 + s.2.1 ≤ (K.fsz - 8) ∧ 0 < s.2.1 ∧ s.2.1 ≤ 8 := fun s hs ↦
     of_decide_eq_true (List.all_eq_true.mp hsl s hs)
-  have hfrIt : ∀ {o : Nat}, o < 2016 → c.base + BitVec.ofNat 64 o ≠ c.X.it := fun ho e ↦
-    hS0 _ (he.frame_stack ho) (shared_it e)
+  have hfrIt : ∀ {o : Nat}, o < K.fsz → c.base + BitVec.ofNat 64 o ≠ c.X.it := fun ho e ↦
+    hS0 _ (hI.fr.frame_stack ho) (shared_it e)
   have hstat : ∀ {d : DataMem} {sl : List (Nat × Nat × DVal)}, PubKeep K c sl sh.data d →
       ∀ {q : BitVec 64}, 2 ≤ c.X.T → ProverX64V3Clmul.Runtime.Statics q →
         d.get? q = sh.data.dmem.get? q := fun hk _ hT hq ↦ by
-    obtain ⟨a, b, e⟩ := statics_shared hrun hT hq
-    exact hk.shared he hrun a b e
-  refine Eventually.bind (inl_step hp he hh hsl D.okHs D.okN hrs I.okRs I.wI I.okI h) fun s1 h1 ↦ ?_
+    obtain ⟨a, b, e⟩ := statics_shared hI hT hq
+    exact hk.shared hI a b e
+  refine Eventually.bind (inl_step hp hh hsl D.okHs D.okN hrs I.okRs I.wI I.okI h) fun s1 h1 ↦ ?_
   rcases h1 with ⟨ht, htr1⟩ | ⟨hn0, hpc1, hrsp1, hdf1, hd1, hregs1⟩
   · -- the trampoline
     have hPre := hpre s1 ht
@@ -431,28 +421,28 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
     have hpc0 : pcm = Kraken.label! K.tramp := ht.pc
     subst hpc0
     have hkm : Kept sh.data.dmem dm.dmem := ht.keep.kept
-    have hcell : WordAt dm.dmem c.X.cell 8 c.X.w0 := hdisp.pub.cellW.of_agree fun i hi ↦ by
+    have hcell : WordAt dm.dmem c.X.cell 8 c.X.w0 := hI.pub.cellW.of_agree fun i hi ↦ by
       have hin : InRange c.X.cell 8 (c.X.cell + BitVec.ofNat 64 i) :=
         ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
-      exact ht.keep.shared he hrun (.inr (.inl (.inr (.inr hin))))
-        (fun hm ↦ (hdisp.pool hm.1).cellApart i hi hm.2) fun he' ↦ hdisp.pub.itCell (he' ▸ hin)
+      exact ht.keep.shared hI (.inr (.inr (.inr hin)))
+        (fun hm ↦ (hI.pool hm.1).cellApart i hi hm.2) fun he' ↦ hI.pub.itCell (he' ▸ hin)
     have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
     refine Eventually.bind (htr dm ⟨ht.rdi, ht.rsi, ht.rdx, ht.pos,
-      stackOk_of he ht.rsp hSi (fun q hq ↦ hkm q (hh.away.kept _ (hh.away.at0.kept _ hq))),
-      by rw [ht.rsp, hbase]; have := he.rsp16; omega, ht.df, hcell, hdisp.pub.w0, hPre⟩)
+      stackOk_of hf ht.rsp hSi (fun q hq ↦ hkm q (hI.stkMapped q hq)),
+      by rw [ht.rsp, hbase]; omega, ht.df, hcell, hI.pub.w0, hPre⟩)
       fun s2 h2 ↦ ?_
     rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
     swap
     · exact .done _ (.inl hstop)
     obtain ⟨hsv, hdf2, σ', lines', hst, hso, hval⟩ := hpost
-    have hcallS : ∀ q, scratch dm Si q → scratchRet c.m0 c.n q := fun q hq ↦
-      (callee_low he ht.rsp hSi hq).elim (fun h ↦ frame_scratch he (low_frame he h))
-        fun h ↦ (he.out_stack h).1
-    have hfr2 : ∀ {o : Nat}, 16 ≤ o → o < 2016 →
+    have hcallS : ∀ q, scratch dm Si q → K.Stk c q := fun q hq ↦
+      (callee_low hf ht.rsp hSi hq).elim (fun h ↦ hf.frame_stk (low_frame hf h))
+        fun h ↦ (hf.out_stack h).1
+    have hfr2 : ∀ {o : Nat}, 16 ≤ o → o < K.fsz →
         s2.data.dmem.get? (c.base + BitVec.ofNat 64 o) = dm.dmem.get? (c.base + BitVec.ofNat 64 o) :=
       fun h16 ho ↦ by
-        obtain ⟨f1, f2, f3⟩ := frame_hi he h16 ho
-        exact call_keeps he hh hBf hkm hso (fun q hq ↦ callee_low he ht.rsp hSi hq)
+        obtain ⟨f1, f2, f3⟩ := frame_hi hf h16 ho
+        exact call_keeps hh hBf hkm hso (fun q hq ↦ callee_low hf ht.rsp hSi hq)
           (fun _ hq ↦ hq.elim) f1 f2 f3
     have hsl2 : ∀ s ∈ K.hslots, WordAt s2.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1
         (s.2.2.eval c sh.data).toNat := fun s hs ↦ (ht.keep.slots s hs).of_agree fun i hi ↦ by
@@ -465,7 +455,7 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
       have hf' := hf
       simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
       rw [hfr2 (by omega) (by omega)]
-      exact frame_same he hrun ht.keep (by omega) (by omega) (offSlots_of_free he hsl hf hi)
+      exact frame_same hI ht.keep (by omega) (by omega) (offSlots_of_free hI.fr hsl hf hi)
     have hsl2' : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt s2.data.dmem (c.base + BitVec.ofNat 64 s.1) 8
         (s.2.2.eval c sh.data).toNat := fun s hs h8 ↦ by rw [← h8]; exact hsl2 s hs
     have hregs2 : ∀ r ∈ I.tr, reg s2.data r.1 = r.2.eval c sh.data := fun r hr ↦
@@ -473,23 +463,23 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
     have hrsp2' : rspOf s2.data = c.base + 16#64 := by
       rw [hrsp2, ht.rsp, BitVec.add_assoc]
       rfl
-    refine Eventually.bind (clear_step hp he hh I.okItR I.wT I.okT (hpc2.trans ht.retA) hrsp2'
+    refine Eventually.bind (clear_step hp hh I.okItR I.wT I.okT (hpc2.trans ht.retA) hrsp2'
       (fun q hq ↦ hsv.2 q (hkm q hq)) (itW_of hh D.okIt hsl2' hff2) hregs2 hsl2' hff2)
       fun s3 h3 ↦ .done _ (.inr ⟨σ', lines', ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
     have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
-        have PP := hdisp.pool hT
+        have PP := hI.pool hT
         rcases hq with hq | hq
         · rw [e6 q fun e ↦ PP.itApart (e ▸ hq),
             call_keeps_fixed hh hBf hkm hso hcallS (.inl ⟨hT, hq⟩) (fun h ↦ h)]
           exact ht.pool q hT hq
-        · rw [e6 q fun e ↦ hdisp.pub.itStatics (e ▸ hq),
-            call_keeps_fixed hh hBf hkm hso hcallS (.inr (.inr (.inl (.inl hq)))) (fun h ↦ h)]
+        · rw [e6 q fun e ↦ hI.pub.itStatics (e ▸ hq),
+            call_keeps_fixed hh hBf hkm hso hcallS (.inr (.inr (.inl hq))) (fun h ↦ h)]
           exact hstat ht.keep hT hq
-    exact done_of he hh hsl hpos hBf hkm ht.keep.same ht.keep.frame hst hsv.2 hso
-      (fun q hq ↦ callee_low he ht.rsp hSi hq) (fun _ hq ↦ hq.elim) hval e5 e6 (fun q hq ↦ .inl hq)
+    exact done_of (sh := sh) hkm ht.keep.same ht.keep.frame hst hsv.2 hso
+      (fun q hq ↦ callee_low hf ht.rsp hSi hq) (fun _ hq ↦ hq.elim) hval e5 e6 (fun q hq ↦ .inl hq)
       (fun q hq _ ↦ e6 q fun e ↦ hq (.inl e))
       (fun s hs ↦ (hsl2 s hs).of_agree fun i hi ↦ by
         have := hsl8 s (hhs s hs)
@@ -506,25 +496,25 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
       have hf' := hf
       simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
       rw [hd1]
-      exact frame_same he hrun h.keep (by omega) (by omega) (offSlots_of_free he hsl hf hi)
+      exact frame_same hI h.keep (by omega) (by omega) (offSlots_of_free hI.fr hsl hf hi)
     have hsl1' : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt s1.data.dmem (c.base + BitVec.ofNat 64 s.1) 8
         (s.2.2.eval c sh.data).toNat := fun s hs h8 ↦ by rw [← h8]; exact hsl1 s hs
-    refine Eventually.bind (clear_step hp he hh I.okItR I.wE I.okE hpc1 hrsp1 hkd1
+    refine Eventually.bind (clear_step hp hh I.okItR I.wE I.okE hpc1 hrsp1 hkd1
       (itW_of hh D.okIt hsl1' hff1) hregs1 hsl1' hff1) fun s3 h3 ↦ .done _ (.inr ⟨σc, lines, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
     have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
-        have PP := hdisp.pool hT
+        have PP := hI.pool hT
         rcases hq with hq | hq
         · rw [e6 q fun e ↦ PP.itApart (e ▸ hq), hd1]
           exact h.pool q hT hq
-        · rw [e6 q fun e ↦ hdisp.pub.itStatics (e ▸ hq), hd1]
+        · rw [e6 q fun e ↦ hI.pub.itStatics (e ▸ hq), hd1]
           exact hstat h.keep hT hq
-    exact done_of (m := sh.data) (m' := sh.data) (S := 0) (X := fun _ ↦ False) he hh hsl hpos hBf
-      (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (rtStep_refl hrun) (fun _ h ↦ h)
+    exact done_of (m := sh.data) (m' := sh.data) (S := 0) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
+      (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (rtStep_refl hI) (fun _ h ↦ h)
       (fun _ _ ↦ rfl) (fun q hq ↦ absurd (show _ < 0 from hq) (Nat.not_lt_zero _))
-      (fun _ hq ↦ hq.elim) (hempty hn0) (fun q hq ↦ e5 q (hkd1 q hq)) (W3 := PubSet c sh.data)
+      (fun _ hq ↦ hq.elim) (hempty hn0) (fun q hq ↦ e5 q (hkd1 q hq)) (W3 := PubSet K c sh.data)
       (fun q hq ↦ (e6 q fun e ↦ hq (.inl e)).trans (by rw [hd1]; exact h.keep.same q hq))
       (fun _ h ↦ h)
       (fun q hq hin ↦ (e6 q fun e ↦ hq (.inl e)).trans (by rw [hd1]; exact h.keep.frame q hq hin))
@@ -535,48 +525,47 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
       e7 (fun hT ↦ (hpa hT).1) (fun hT ↦ (hpa hT).2) e1 e2 (e3.trans hdf1) e4
 
 /-- **The publication.** -/
-theorem pub_spec (D : DispCode code K) (k : Nat) (c : Call) (n Sd Sw : Nat) :
-    PubSpec D k c n Sd Sw := by
-  intro hp he hSd hSw hwake hvt A P g st0 W lines bl σc st hh
-  refine Eventually.bind (head_step D.H hp he hh) fun s1 h1 ↦ ?_
+theorem pub_specK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw : Nat) :
+    PubSpecK D k c n Sd Sw := by
+  intro hp hSd hSw hwake lines σc st hh
+  refine Eventually.bind (head_step D.H hp hh) fun s1 h1 ↦ ?_
   rcases h1 with hi | hpl
   · exact .done _ (.inr hi)
-  · exact (pool_drain D hp he hh hvt hSd hSw hwake hpl).mono fun _ h ↦ .inl h.1
+  · exact (pool_drain D hp hh hSd hSw hwake hpl).mono fun _ h ↦ .inl h.1
 
 /-- **A dispatch.** -/
-theorem disp_spec (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c : Call)
+theorem disp_specK (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c : DispCtx)
     (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) :
-    DispSpec D I k c n Sd Si Sw Bf Val PreD PreI := by
-  intro hp he hSd hSi hSw hwake hvt A P g st0 W lines bl σc st hpos hBf hdrain hpreD htr hpreI
-    hempty hh
-  refine Eventually.bind (head_step D.H hp he hh) fun s1 h1 ↦ ?_
+    DispSpecK D I k c n Sd Si Sw Bf Val PreD PreI := by
+  intro hp hSd hSi hSw hwake lines σc st hBf hdrain hpreD htr hpreI hempty hh
+  refine Eventually.bind (head_step D.H hp hh) fun s1 h1 ↦ ?_
   rcases h1 with hi | hpl
-  · exact inl_done D I hp he hh hpos hBf hSi htr hpreI hempty hi
-  · exact Eventually.bind (pool_drain D hp he hh hvt hSd hSw hwake hpl) fun s2 h2 ↦
-      pool_done D hp he hh hpos hBf hSd hdrain hpreD h2.1 h2.2
+  · exact inl_done D I hp hh hBf hSi htr hpreI hempty hi
+  · exact Eventually.bind (pool_drain D hp hh hSd hSw hwake hpl) fun s2 h2 ↦
+      pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2
 
 /-- **A dispatch's pool path.** -/
-theorem disp_spec_pool (D : DispCode code K) (k : Nat) (c : Call) (n Sd Sw : Nat)
+theorem disp_spec_poolK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw : Nat)
     (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) :
-    DispSpecPool D k c n Sd Sw Bf Val PreD := by
-  intro hp he hSd hSw hwake hvt A P g st0 W lines bl σc st hpos hBf hdrain hpreD hh
-  refine Eventually.bind (head_step D.H hp he hh) fun s1 h1 ↦ ?_
+    DispSpecPoolK D k c n Sd Sw Bf Val PreD := by
+  intro hp hSd hSw hwake lines σc st hBf hdrain hpreD hh
+  refine Eventually.bind (head_step D.H hp hh) fun s1 h1 ↦ ?_
   rcases h1 with hi | hpl
   · exact .done _ (.inr (.inr hi))
-  · exact Eventually.bind (pool_drain D hp he hh hvt hSd hSw hwake hpl) fun s2 h2 ↦
-      (pool_done D hp he hh hpos hBf hSd hdrain hpreD h2.1 h2.2).mono fun _ h ↦
+  · exact Eventually.bind (pool_drain D hp hh hSd hSw hwake hpl) fun s2 h2 ↦
+      (pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2).mono fun _ h ↦
         h.elim .inl fun h' ↦ .inr (.inl h')
 
 end
 
-#guard_axioms pub_spec
-#guard_axioms disp_spec
-#guard_axioms disp_spec_pool
+#guard_axioms pub_specK
+#guard_axioms disp_specK
+#guard_axioms disp_spec_poolK
 
-end ProverX64V3Clmul.KeccakGkr.Prove
+end ProverX64V3Clmul.DispKit

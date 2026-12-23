@@ -1,9 +1,9 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitPub
+public import ProverX64V3Clmul.Runtime.DispKit.Pub
 
 /-!
-# The dispatch kit's walks: leaves by a check (x86-64)
+# Inline pool dispatches: walks: leaves by a check (x86-64)
 
 A site's walks through the pool's path fork on tests whose outcome the pool's state fixes (the
 lock free, no panic, no payload, …). The kit does not fix the order or the number of a walk's
@@ -17,7 +17,7 @@ The conditions are the ones the three dispatches' code tests, in the walks' regi
 the `Pool`, `3` `GLOBAL_PANIC_COUNT`).
 -/
 
-namespace ProverX64V3Clmul.KeccakGkr.Prove
+namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 NativeRustcX64.Sym
 
@@ -126,4 +126,4 @@ theorem leaf_good [Kraken.Labels] {good : Leaf → Bool} {bad : List (SBool × B
 
 end
 
-end ProverX64V3Clmul.KeccakGkr.Prove
+end ProverX64V3Clmul.DispKit

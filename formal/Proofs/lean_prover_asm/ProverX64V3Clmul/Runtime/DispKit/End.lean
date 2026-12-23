@@ -1,9 +1,9 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitDrain
+public import ProverX64V3Clmul.Runtime.DispKit.Drain
 
 /-!
-# `Witness::prove`'s inline dispatches: the ends' walks (x86-64)
+# Inline pool dispatches: the ends' walks (x86-64)
 
 The walks that end at the dispatch's end (`DispSite.done`) clear `IN_TASK` and leave the site's
 `outRegs`. Their states hold region `0` the frame (RSP its `16`) and region `1` `IN_TASK`, aliased
@@ -16,15 +16,13 @@ among them), and each of `outRegs` names its value (`denotes`): a register the w
 - `end_leaf`: a leaf that passes `endOk` gives the end's registers and memory.
 -/
 
-namespace ProverX64V3Clmul.KeccakGkr.Prove
+namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+open NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime (PubOff JoinAt keepsOff keepsOff_none wroteAt wroteAt_get)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
 open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
-open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
@@ -39,14 +37,14 @@ def denotes (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat
 
 /-- The states of the ends' walks: region `0` the frame (RSP its `16`), region `1` `IN_TASK`
 (aliased by the frame word at `itO` and the registers `itR`), then the regions `more`. -/
-def endS (itO : Nat) (itR : List Reg64) (more : List Nat) (ro : List Nat)
+def endS (fsz itO : Nat) (itR : List Reg64) (more : List Nat) (ro : List Nat)
     (known : List (Reg64 × Sym)) (labels : List (Label × Nat)) (al : List (Sym × Nat × Int)) :
     SState :=
-  initRo ro ([2016, 1] ++ more) ((.rsp, .ptr 0 16) :: known) labels []
+  initRo ro ([fsz, 1] ++ more) ((.rsp, .ptr 0 16) :: known) labels []
     ((.load 0 itO 8, 1, 0) :: itR.map (fun x ↦ (.reg x, 1, 0)) ++ al)
 
 /-- `IN_TASK`'s frame word: one of the head's slots (so one of the slots), or a frame word off the
-slots that is no head's slot (the head's cut holds it, `AtHead.itW`). -/
+slots that is no head's slot (the head's cut holds it, `AtHeadK.itW`). -/
 def itOk (K : DispSite) : Bool :=
   (decide ((K.itO, 8, DVal.it) ∈ K.hslots) && decide ((K.itO, 8, DVal.it) ∈ K.slots)) ||
     (frameFree K K.itO 8 && decide ((K.itO, 8, DVal.it) ∉ K.hslots))
@@ -67,7 +65,7 @@ end
 
 public section
 
-variable [Host] {c : Call} {K : DispSite} {d0 : MachineData}
+variable [Host] {c : DispCtx} {K : DispSite} {d0 : MachineData}
 
 /-- **What `denotes` names**: in an environment whose region `0` is the frame, whose known
 registers hold their values, whose slots of `sl` hold theirs and whose frame words off the slots
@@ -104,13 +102,13 @@ end
 
 public section
 
-variable [Host] {c : Call} {K : DispSite} {k : Nat} {d0 : MachineData}
+variable [Host] {c : DispCtx} {K : DispSite} {k : Nat} {d0 : MachineData}
 
 /-- **A leaf at the dispatch's end**: from a state in which `endS`'s first two regions are the frame
 and `IN_TASK`, a leaf that passes `endOk` is at `done` with RSP region `0`'s `16`, `IN_TASK` `0`,
 the frame and memory off `IN_TASK` and the regions `wr` unchanged, `outRegs` the named values. -/
 theorem end_leaf {env : Env} (hwf : env.WFRo)
-    (hb0 : env.regions[0]? = some (c.base, 2016)) (hb1 : env.regions[1]? = some (c.X.it, 1))
+    (hb0 : env.regions[0]? = some (c.base, K.fsz)) (hb1 : env.regions[1]? = some (c.X.it, 1))
     {kn : Reg64 → DVal → Bool} (hkn : ∀ x v, kn x v = true → env.regs x = v.eval c d0)
     {sl : List (Nat × Nat × DVal)}
     (hsl' : ∀ s ∈ sl, s.2.1 = 8 → WordAt env.mem0 (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c d0).toNat)
@@ -148,4 +146,4 @@ theorem end_leaf {env : Env} (hwf : env.WFRo)
 
 end
 
-end ProverX64V3Clmul.KeccakGkr.Prove
+end ProverX64V3Clmul.DispKit

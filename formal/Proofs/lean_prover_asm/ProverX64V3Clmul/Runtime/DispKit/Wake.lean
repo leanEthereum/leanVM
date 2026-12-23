@@ -1,9 +1,10 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitLock
+public import ProverX64V3Clmul.Runtime.DispKit.Lock
+public import ProverX64V3Clmul.Runtime.WakeLoopGot
 
 /-!
-# `Witness::prove`'s inline dispatches: the wake loop (x86-64)
+# Inline pool dispatches: the wake loop (x86-64)
 
 From the wake loop's setup (`AtLockK`): the workers' array in `R.wp` (the `Pool`'s word at `576`),
 the counter `R.ctr` `0`, the limit `R.lim` `24 (T - 1)` (`wake0S`'s walk, its leaf checked by
@@ -14,16 +15,14 @@ the counter `R.ctr` `0`, the limit `R.lim` `24 (T - 1)` (`wake0S`'s walk, its le
 the pool's memory (`parkers_pool`), so `PubMemK` holds on (`PubMemK.of_woken`).
 -/
 
-namespace ProverX64V3Clmul.KeccakGkr.Prove
+namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+open NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime (PubOff Woken WakeOk Parkers once_congr parkerOf_congr addr_of_sub')
 open ProverX64V3Clmul.Runtime.WakeLoop (WakeRegs WakeCode WakeCodeG WCtx GotCtx WHead WHeadG WDone
   WDoneG wakeSt wakeSt_toNat wake_loop wake_loopG)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
-open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
@@ -55,7 +54,7 @@ variable [Host]
 
 /-- **At `drain`'s call** (`call`): RSP region `0`'s `16`, the direction flag clear, `pR` the
 `Pool`, the registers `kr` at `v`; memory `PubMemK`. -/
-structure AtWokenK (K : DispSite) (k : Nat) (c : Call) (pR : Reg64) (kr : List Reg64) (call n : Nat)
+structure AtWokenK (K : DispSite) (k : Nat) (c : DispCtx) (pR : Reg64) (kr : List Reg64) (call n : Nat)
     (d0 : MachineData) (v : Reg64 → BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + call)
   rsp : rspOf st.data = c.base + 16#64
@@ -72,27 +71,28 @@ end
 
 public section
 
-variable [Host] {c : Call} {K : DispSite} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : DispCtx} {K : DispSite} {lines : Nat → BitVec 64 × Nat}
   {σc : RtState} {d0 : MachineData} {n : Nat}
 
+omit [Host] in
 /-- **The futex wake's stack** below the loop's RSP (region `0`'s `16`): on the call's stack, in the
 frame's lowest `16` bytes or the callees' stack below the frame. -/
-theorem wakeSt_facts (he : Entry c) {Sw : Nat} (hSw : Sw + 8 ≤ c.S) {q : BitVec 64}
+theorem wakeSt_facts (hf : FrameOk K c) {Sw : Nat} (hSw : Sw + 8 ≤ c.S) {q : BitVec 64}
     (h : wakeSt (c.base + 16#64) Sw q) :
-    scratchRet c.m0 c.n q ∧ (InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) := by
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  have hF : (c.base + 16#64).toNat = c.base.toNat + 16 := toNat_add_ofNat _ _ (by omega)
+    K.Stk c q ∧ (InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) := by
+  have := hf.lo; have := hf.top; have := hf.f16
+  have hF : (c.base + 16#64).toNat = c.base.toNat + 16 := hf.base_add (by omega)
   have e := wakeSt_toNat (F := c.base + 16#64) (Sw := Sw) (by omega)
   unfold wakeSt at h
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e, hF] at h
-  refine ⟨by rw [he.stack_iff]; omega, ?_⟩
+  refine ⟨by rw [hf.stk_iff]; omega, ?_⟩
   by_cases hq : c.base.toNat ≤ q.toNat
   · exact .inl (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega)
   · exact .inr (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega)
 
 /-- **A parker word the loop writes** (`Parkers` of memory whose workers' array is the head's) is the
 pool's memory at the head, apart from the `Pool` and the array. -/
-theorem parkers_pool (hrun : RunAt c lines bl (sp1 c) σc d0) (hT : 2 ≤ c.X.T) {d1 : DataMem}
+theorem parkers_pool (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T) {d1 : DataMem}
     (harr : ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → d1.get? q = d0.dmem.get? q)
     {q : BitVec 64} (h : Parkers c.X.wp c.X.T d1 q) :
     PoolMem c.X.p c.X.wp c.X.T d0.dmem q ∧ ¬ InRange c.X.p poolBytes q ∧
@@ -100,31 +100,31 @@ theorem parkers_pool (hrun : RunAt c lines bl (sp1 c) σc d0) (hT : 2 ≤ c.X.T)
   obtain ⟨i, hi, ho, hin⟩ := h
   have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
   rw [parkerOf_congr hi harr] at hin
-  have hpk := ((hrun.disp.pool hT).parker i hi ho0).2 (q - parkerOf d0.dmem c.X.wp i).toNat hin
+  have hpk := ((hI.pool hT).parker i hi ho0).2 (q - parkerOf d0.dmem c.X.wp i).toNat hin
   rw [addr_of_sub'] at hpk
   exact ⟨.inr (.inr ⟨i, hi, ho0, hin⟩), hpk⟩
 
 /-- **`PubMemK` holds on** across the wake loop. -/
-theorem PubMemK.of_woken (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0)
+theorem PubMemK.of_woken (hI : HeadInv K c σc lines d0)
     (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true) {Sw : Nat} (hSw : Sw + 8 ≤ c.S) {d1 d : DataMem}
     (hM : PubMemK K c n d0 d1) (hw : Woken c.X.wp c.X.T (wakeSt (c.base + 16#64) Sw) d1 d) :
     PubMemK K c n d0 d := by
-  have hS0 : ∀ q, scratchRet c.m0 c.n q → ¬ c.X.Shared lines d0.dmem q := fun q hq ↦
-    hrun.stackX q (.inl hq)
+  have hf := hI.fr
+  have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines d0.dmem q := hI.stackX
   have hPS : ∀ q, PoolMem c.X.p c.X.wp c.X.T d0.dmem q → c.X.Shared lines d0.dmem q :=
     fun q hq ↦ .inl (.inl ⟨hT, hq⟩)
   -- A byte off the parker words and the futex wake's stack is as before.
   have hu : ∀ q, (PoolMem c.X.p c.X.wp c.X.T d0.dmem q → ¬ Parkers c.X.wp c.X.T d1 q) →
-      (scratchRet c.m0 c.n q → InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q → False) →
+      (K.Stk c q → InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q → False) →
       d.get? q = d1.get? q := fun q hp hs ↦ hw.2 q fun hx ↦ hx.elim
-    (fun hpk ↦ hp (parkers_pool hrun hT hM.arr hpk).1 hpk)
-    (fun hst ↦ hs (wakeSt_facts he hSw hst).1 (wakeSt_facts he hSw hst).2)
+    (fun hpk ↦ hp (parkers_pool hI hT hM.arr hpk).1 hpk)
+    (fun hst ↦ hs (wakeSt_facts hf hSw hst).1 (wakeSt_facts hf hSw hst).2)
   -- A shared byte off the pool's memory or in the `Pool` or the array.
   have huS : ∀ q, c.X.Shared lines d0.dmem q →
       (PoolMem c.X.p c.X.wp c.X.T d0.dmem q → ¬ InRange c.X.p poolBytes q ∧
         ¬ InRange c.X.wp (workerBytes * c.X.T) q → False) →
       d.get? q = d1.get? q := fun q hs hp ↦
-    hu q (fun hpm hpk ↦ hp hpm ((parkers_pool hrun hT hM.arr hpk).2)) fun hst _ ↦ hS0 q hst hs
+    hu q (fun hpm hpk ↦ hp hpm ((parkers_pool hI hT hM.arr hpk).2)) fun hst _ ↦ hS0 q hst hs
   have hPool : ∀ q, InRange c.X.p poolBytes q → d.get? q = d1.get? q := fun q hq ↦
     huS q (hPS q (.inl hq)) fun _ h' ↦ h'.1 hq
   have hP : ∀ {o m v : Nat}, o + m ≤ poolBytes → WordAt d1 (c.X.p + BitVec.ofNat 64 o) m v →
@@ -133,9 +133,9 @@ theorem PubMemK.of_woken (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0)
       rw [add_add_ofNat]
       exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))
   -- A frame byte from offset `16`.
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  have hFr : ∀ q, InRange c.base 2016 q → ¬ InRange c.base 16 q → d.get? q = d1.get? q :=
-    fun q hq h16 ↦ hu q (fun hpm _ ↦ hrun.stackX q (.inl (frame_scratch he hq)) (hPS q hpm))
+  have := hf.lo; have := hf.top; have := hf.f16
+  have hFr : ∀ q, InRange c.base K.fsz q → ¬ InRange c.base 16 q → d.get? q = d1.get? q :=
+    fun q hq h16 ↦ hu q (fun hpm _ ↦ hI.stackX q ((hI.fr.frame_stk hq)) (hPS q hpm))
       fun _ hx ↦ hx.elim h16 fun hl ↦ by
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hq hl
         omega
@@ -149,14 +149,14 @@ theorem PubMemK.of_woken (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0)
     · exact hq (.inr (.inl (by
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hx ⊢; omega)))
     · exact hq (.inr (.inr (.inr hx)))
-  · exact (huS _ (shared_it rfl) fun hpm _ ↦ (hrun.disp.pool hT).itApart hpm).trans hM.keep.it
+  · exact (huS _ (shared_it rfl) fun hpm _ ↦ (hI.pool hT).itApart hpm).trans hM.keep.it
   · exact (hFr q hin fun h16 ↦ hq (.inr (.inl h16))).trans (hM.keep.frame q hq hin)
   · have hsl' := List.all_eq_true.mp hsl s hs
     simp only [decide_eq_true_eq] at hsl'
     refine (hM.keep.slots s hs).of_agree fun i hi ↦ ?_
     rw [add_add_ofNat]
     have hb : (c.base + BitVec.ofNat 64 (s.1 + i)).toNat = c.base.toNat + (s.1 + i) :=
-      toNat_add_ofNat _ _ (by omega)
+      hf.base_add (by omega)
     exact hFr _ (inRange_of_lt _ (by omega)) fun h16 ↦ by
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hb] at h16
       omega
@@ -164,43 +164,41 @@ theorem PubMemK.of_woken (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d0)
 
 /-- **The loop's context** from memory `d1` where `PubMemK` holds: `WCtx` and `GotCtx` with the
 futex wake's stack below region `0`'s `16`. -/
-theorem wake_ctx {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st0 : MachineState} {W : BitVec 64 → Prop} {sh : MachineState}
-    (he : Entry c) (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T) {Sw : Nat}
+theorem wake_ctx {k : Nat} {sh : MachineState} (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) {d1 : DataMem} (hM : PubMemK K c n sh.data d1) :
     WCtx Sw (c.base + 16#64) c.X.p c.X.wp c.X.T d1 ∧ GotCtx Sw (c.base + 16#64) c.X.wp c.X.T d1 ∧
       WordAt d1 (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat ∧
       NoWrap (gotAddr "syscall") 8 := by
-  have hrun := hh.away.run
-  have PP := hrun.disp.pool hT
+  have hI := hh.inv
+  have PP := hI.pool hT
   have hpa := PP.pool
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
+  have hf := hI.fr
+  have := hf.lo; have := hf.top; have := hf.f16
   have hkd : ∀ q, (sh.data.dmem.get? q).isSome → (d1.get? q).isSome := hM.keep.kept
-  have hS0 : ∀ q, scratchRet c.m0 c.n q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
-    hrun.stackX q (.inl hq)
+  have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hsys : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
-  have hgs := (hrun.frame.2.2.2.2.2.1 _ hsys)
+  have hgs := (hI.rt.2.2.1 _ hsys)
   have hgot : WordAt d1 (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
     hgs.1.of_agree fun i hi ↦ hM.keep.same _ fun hx ↦ by
-      have hoff := he.rt.2.2.2.2.2 _ hsys i hi
+      have hoff := hI.stkGot _ hsys i hi
       rcases hx with hx | hx | hx | hx
-      · exact hrun.disp.pub.itGot _ hsys i hi (by rw [← hx]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)
-      · exact hoff (frame_scratch he hx)
+      · exact hI.pub.itGot _ hsys i hi (by rw [← hx]; exact inRange_self _)
+      · exact hoff (hI.fr.frame_stk hx)
       · exact PP.got _ hsys i hi hx.2
-      · exact hoff (he.out_stack hx).1
+      · exact hoff (hI.fr.out_stack hx).1
   have hFt : 8 + Sw ≤ (c.base + 16#64).toNat := by
-    rw [toNat_add_ofNat _ _ (by omega)]; omega
+    rw [hf.base_add (by omega)]; omega
   have hpk : ∀ {q : BitVec 64}, Parkers c.X.wp c.X.T d1 q → PoolMem c.X.p c.X.wp c.X.T sh.data.dmem q :=
-    fun hq ↦ (parkers_pool hrun hT hM.arr hq).1
+    fun hq ↦ (parkers_pool hI hT hM.arr hq).1
   refine ⟨⟨hFt, PP.wakeOk.of_agree hM.arr,
     fun i hi ↦ hkd _ ((ProverX64V3Clmul.Runtime.PoolAt.array hpa).1 i hi),
-    fun q hq ↦ hkd _ (hh.away.kept _ (hh.away.at0.kept _ (he.stack_mapped (wakeSt_facts he hSw hq).1))),
-    fun q hq hst ↦ hS0 q (wakeSt_facts he hSw hst).1 (.inl (.inl ⟨hT, .inr (.inl hq)⟩)),
-    fun i hi ho j hj hst ↦ hS0 _ (wakeSt_facts he hSw hst).1
+    fun q hq ↦ hkd _ (hI.stkMapped _ (wakeSt_facts hf hSw hq).1),
+    fun q hq hst ↦ hS0 q (wakeSt_facts hf hSw hst).1 (.inl (.inl ⟨hT, .inr (.inl hq)⟩)),
+    fun i hi ho j hj hst ↦ hS0 _ (wakeSt_facts hf hSw hst).1
       (.inl (.inl ⟨hT, hpk ⟨i, hi, ho, ProverX64V3Clmul.Runtime.inRange_add (by decide) hj⟩⟩)),
     fun i hi ho ↦ ?_, ProverX64V3Clmul.Runtime.mul24_lt (by
       have := (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega)⟩,
-    ⟨hgot, hgs.2.1, fun j hj hst ↦ he.rt.2.2.2.2.2 _ hsys j hj (wakeSt_facts he hSw hst).1,
+    ⟨hgot, hgs.2.1, fun j hj hst ↦ hI.stkGot _ hsys j hj (wakeSt_facts hf hSw hst).1,
       fun i hi ho j hj hin ↦ PP.got _ hsys j hj (hpk ⟨i, hi, ho, hin⟩)⟩, hgot, hgs.2.1⟩
   have ho0 := once_congr hi (fun q hq ↦ (hM.arr q hq).symm) ho
   rw [parkerOf_congr hi hM.arr]
@@ -212,14 +210,13 @@ end
 
 public section
 
-variable [Host] {code : List Directive} {K : DispSite} {k : Nat} {c : Call} {A : Cut2}
-  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st0 : MachineState}
-  {W : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {σc : RtState}
+variable [Host] {code : List Directive} {K : DispSite} {k : Nat} {c : DispCtx}
+  {lines : Nat → BitVec 64 × Nat} {σc : RtState}
   {n : Nat} {sh : MachineState} {R : WakeRegs} {pR lim : Reg64} {kr : List Reg64} {wake0 : Nat}
 
 /-- **The setup**: from `AtLockK`, the loop's head with the counter `0`, the limit `24 (T - 1)`,
 the workers' array, memory unchanged. -/
-theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st0 W lines bl σc n sh)
+theorem setup_step (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh)
     (hT : 2 ≤ c.X.T) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {sysR : Bool}
     {head : Nat} (hw : run code jt cuts wake0 (wake0S pR) = some lv)
     (hok : setupOk R pR lim kr sysR head lv = true) {v : Reg64 → BitVec 64} {st : MachineState}
@@ -230,11 +227,11 @@ theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g 
       reg st'.data R.lim = BitVec.ofNat 64 (24 * (c.X.T - 1)) ∧ reg st'.data R.wp = c.X.wp ∧
       (sysR = true → reg st'.data R.sys = (Kraken.label! "syscall").toBitVec) ∧
       (∀ r ∈ kr, reg st'.data r = v r) ∧ st'.data.dmem = st.data.dmem) st := by
-  have hrun := hh.away.run
-  have PP := hrun.disp.pool hT
+  have hI := hh.inv
+  have PP := hI.pool hT
   have hpa := PP.pool
   have hM := h.mem
-  obtain ⟨-, -, hgot, hgnw⟩ := wake_ctx (Sw := 0) he hh hT (by have := he.big; omega) hM
+  obtain ⟨-, -, hgot, hgnw⟩ := wake_ctx (Sw := 0) hh hT (by have := hI.fr.S8; omega) hM
   have hsys : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
   let env : Env := { Env.ofMachine st.data [(c.X.p, poolBytes), (gotAddr "syscall", 8)] with
     roRegions := [1] }
@@ -309,16 +306,16 @@ theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g 
     · exact (hm'.regs _ _ h1).trans rfl
 
 /-- **The wake loop through `syscall`'s GOT slot**: from `AtLockK` to `drain`'s call. -/
-theorem wake_stepG (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
+theorem wake_stepG (hp : Placed code k)
+    (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     (Wc : WakeCodeG code R) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts wake0 (wake0S pR) = some lv)
     (hok : setupOk R pR lim kr false Wc.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
     Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
-  obtain ⟨hc, hg, -, -⟩ := wake_ctx he hh hT hSw h.mem
-  refine Eventually.bind (setup_step hp he hh hT hw hok h) fun st1 h1 ↦ ?_
+  obtain ⟨hc, hg, -, -⟩ := wake_ctx hh hT hSw h.mem
+  refine Eventually.bind (setup_step hp hh hT hw hok h) fun st1 h1 ↦ ?_
   obtain ⟨hpc, hrsp, hdf, hpR, hctr, hlim, hwp, -, hkr1, hd1⟩ := h1
   rw [← hd1] at hc hg
   have hhead : WHeadG k Wc (c.base + 16#64) c.X.wp (fun r ↦ reg st1.data r) c.X.T Sw 0
@@ -334,20 +331,20 @@ theorem wake_stepG (hp : Placed code k) (he : Entry c)
   refine ⟨hpc2, hrsp2, hdf2, (hk pR (by simp)).trans hpR,
     fun r hr ↦ (hk r (List.mem_cons_of_mem _ hr)).trans (hkr1 r hr), ?_⟩
   rw [hd1] at hwk
-  exact h.mem.of_woken he hh.away.run hT hsl hSw hwk
+  exact h.mem.of_woken hh.inv hT hsl hSw hwk
 
 /-- **The wake loop through a register that holds `syscall`'s address**: from `AtLockK` to
 `drain`'s call. -/
-theorem wake_stepR (hp : Placed code k) (he : Entry c)
-    (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
+theorem wake_stepR (hp : Placed code k)
+    (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     (Wc : WakeCode code R) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts wake0 (wake0S pR) = some lv)
     (hok : setupOk R pR lim kr true Wc.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
     Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
-  obtain ⟨hc, -, -, -⟩ := wake_ctx he hh hT hSw h.mem
-  refine Eventually.bind (setup_step hp he hh hT hw hok h) fun st1 h1 ↦ ?_
+  obtain ⟨hc, -, -, -⟩ := wake_ctx hh hT hSw h.mem
+  refine Eventually.bind (setup_step hp hh hT hw hok h) fun st1 h1 ↦ ?_
   obtain ⟨hpc, hrsp, hdf, hpR, hctr, hlim, hwp, hsys, hkr1, hd1⟩ := h1
   rw [← hd1] at hc
   have hhead : WHead k Wc (c.base + 16#64) c.X.wp (fun r ↦ reg st1.data r) c.X.T Sw 0
@@ -363,8 +360,8 @@ theorem wake_stepR (hp : Placed code k) (he : Entry c)
   refine ⟨hpc2, hrsp2, hdf2, (hk pR (by simp)).trans hpR,
     fun r hr ↦ (hk r (List.mem_cons_of_mem _ hr)).trans (hkr1 r hr), ?_⟩
   rw [hd1] at hwk
-  exact h.mem.of_woken he hh.away.run hT hsl hSw hwk
+  exact h.mem.of_woken hh.inv hT hsl hSw hwk
 
 end
 
-end ProverX64V3Clmul.KeccakGkr.Prove
+end ProverX64V3Clmul.DispKit

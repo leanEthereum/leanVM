@@ -1,11 +1,11 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSpec
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitProve
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSpec
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitProve
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 /-!
@@ -63,17 +63,17 @@ abbrev sCuts (l : List Nat) : List Nat := l ++ stopSites ++ (jt.map Prod.snd).fi
 @[expose] def kitR1 : WakeRegs := ⟨.r13, .rbx, .rbp, .r12, [.r14, .r15]⟩
 
 sym_walk k1Head := run code jt (sCuts [874, 761]) 746 kitK1.headS
-sym_walk k1Lock := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 lockS
+sym_walk k1Lock := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 (lockS 2016)
 sym_walk k1Setup := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 928 (wake0S .r15)
-sym_walk k1Call := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 callS
+sym_walk k1Call := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 (callS 2016)
 sym_walk k1J0 := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 802 (joinS .r15)
 sym_walk k1Close := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 805 (joinS .r15)
-sym_walk k1Un := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 48 64 .r15)
+sym_walk k1Un := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 2016 48 64 .r15)
 sym_walk k1WHead := run code jt (sCuts [938, 799, 945]) 938 kitR1.wakeS
 sym_walk k1WPark := run code jt (sCuts [938, 799, 945]) 945 kitR1.parkSG
 sym_walk k1WBack := run code jt (sCuts [938, 799, 945]) 956 (init [])
-sym_walk k1Inl := run code jt (sCuts [881, 883]) 874 inlS
-sym_walk k1Clr := run code jt (sCuts [881, 883]) 881 (clrS kitK1 [.r13])
+sym_walk k1Inl := run code jt (sCuts [881, 883]) 874 (inlS 2016)
+sym_walk k1Clr := run code jt (sCuts [881, 883]) 881 (clrS kitK1.kit [.r13])
 
 /-- A walk's leaves. -/
 def lvOf : Option (List Leaf) → List Leaf
@@ -151,7 +151,7 @@ variable [Kraken.Labels]
   lim := .rbx
   kr := [.r14]
   wake0 := 928
-  lvL := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 lockS)
+  lvL := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 (lockS 2016))
   wL := k1Lock.trans (by rw [k1Lock]; rfl)
   okL := by rw [k1Lock]; heavy_decide
   R := kitR1
@@ -160,7 +160,7 @@ variable [Kraken.Labels]
   wS := k1Setup.trans (by rw [k1Setup]; rfl)
   okS := by rw [k1Setup]; heavy_decide
   okKr := by decide
-  lvC := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 callS)
+  lvC := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 (callS 2016))
   wC := k1Call.trans (by rw [k1Call]; rfl)
   okC := by rw [k1Call]; heavy_decide
   cl := 805
@@ -172,7 +172,7 @@ variable [Kraken.Labels]
   lvCl := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 805 (joinS .r15))
   wCl := k1Close.trans (by rw [k1Close]; rfl)
   okCl := by rw [k1Close]; heavy_decide
-  lvU := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 48 64 .r15))
+  lvU := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 2016 48 64 .r15))
   wU := k1Un.trans (by rw [k1Un]; rfl)
   okU := by rw [k1Un]; heavy_decide
   okCR := by decide
@@ -190,13 +190,13 @@ variable [Kraken.Labels]
   cuts := sCuts [881, 883]
   tr := [(.r13, .it), (.r14, .kept .r14), (.r15, .kept .r15), (.rbp, .kept .rbp)]
   itR := [.r13]
-  lvI := lvOf (run code jt (sCuts [881, 883]) 874 inlS)
+  lvI := lvOf (run code jt (sCuts [881, 883]) 874 (inlS 2016))
   wI := k1Inl.trans (by rw [k1Inl]; rfl)
   okI := by rw [k1Inl]; heavy_decide
-  lvT := lvOf (run code jt (sCuts [881, 883]) 881 (clrS kitK1 [.r13]))
+  lvT := lvOf (run code jt (sCuts [881, 883]) 881 (clrS kitK1.kit [.r13]))
   wT := k1Clr.trans (by rw [k1Clr]; rfl)
   okT := by rw [k1Clr]; heavy_decide
-  lvE := lvOf (run code jt (sCuts [881, 883]) 881 (clrS kitK1 [.r13]))
+  lvE := lvOf (run code jt (sCuts [881, 883]) 881 (clrS kitK1.kit [.r13]))
   wE := k1Clr.trans (by rw [k1Clr]; rfl)
   okE := by rw [k1Clr]; heavy_decide
   okItR := by decide
