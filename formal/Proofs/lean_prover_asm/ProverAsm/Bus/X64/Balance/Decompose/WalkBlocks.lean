@@ -120,6 +120,17 @@ theorem w_cH1_N : cHNChk 1 w_cH1.S3 w_cH1.S4 = true := by heavy_decide
 
 theorem w_cH2_N : cHNChk 2 w_cH2.S3 w_cH2.S4 = true := by heavy_decide
 
+/-- `cH s`'s walk's leaf at the blocks' end with no jobs and none allocated (`S0`): the side's end, an edge that
+drops region 7. -/
+def cHSChk (s : Nat) (S : SState) : Bool :=
+  edgeOk2 [] (cH s) (cS s) 7 S limO && ((cH s).dirty ++ limO).all (covered [] [] (cH s) (cS s))
+
+theorem w_cH0_S : cHSChk 0 w_cH0.S0 = true := by heavy_decide
+
+theorem w_cH1_S : cHSChk 1 w_cH1.S0 = true := by heavy_decide
+
+theorem w_cH2_S : cHSChk 2 w_cH2.S0 = true := by heavy_decide
+
 sym_walk w_cOw0 := run code jumpTargets cutsB (cOw 0).i (cOw 0).S
 
 sym_walk w_cOw1 := run code jumpTargets cutsB (cOw 1).i (cOw 1).S

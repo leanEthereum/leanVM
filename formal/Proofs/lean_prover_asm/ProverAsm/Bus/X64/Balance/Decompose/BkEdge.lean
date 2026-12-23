@@ -78,6 +78,11 @@ theorem cond_eq {x y : Nat}
   simp only [SBool.eval, Sym.eval, eq_apply, Bool.not_eq_false', decide_eq_true_eq] at h
   exact BitVec.eq_of_toNat_eq h
 
+/-- A `cmp x, y; je` taken: `x = y`. -/
+theorem cond_true {x y : Sym} (h : (SBool.cmp .eq .W64 x y).eval env = true) : x.eval env = y.eval env := by
+  simp only [SBool.eval, eq_apply, decide_eq_true_eq] at h
+  exact BitVec.eq_of_toNat_eq h
+
 /-- A `cmp x, y; je` not taken: `x ≠ y`. -/
 theorem cond_ne {x y : Sym} (h : (SBool.cmp .eq .W64 x y).eval env = false) : x.eval env ≠ y.eval env :=
   fun he => by simp only [SBool.eval, eq_apply, he, decide_true, Bool.true_eq_false] at h
