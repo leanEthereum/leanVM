@@ -27,6 +27,11 @@ fn in_k(x: E) -> bool {
 
 /// The index in a table of `2^n` words of word `j` of the data: cell `x + 2^(n-7)` of lane `2 u`, for
 /// `j = x + 2^(n-7) u` with `x < 2^(n-7)`.
+///
+/// # Panics
+///
+/// With overflow checks, if `n < 7` or `n >= 70`, or if `n = 7` and `j >= 2^63`. Without them, the index such a call
+/// returns has no meaning.
 pub fn data_index(n: usize, j: usize) -> usize {
     let half = 1 << (n - INITIAL_FOLDING_FACTOR - 1);
     (j % half + half) + ((2 * (j / half)) << (n - INITIAL_FOLDING_FACTOR))
@@ -34,6 +39,10 @@ pub fn data_index(n: usize, j: usize) -> usize {
 
 /// The point of the table at which it takes the value of the data at `p`: `p` with the coordinate one at the top
 /// cell bit and the coordinate zero at the first lane bit, before its last five coordinates.
+///
+/// # Panics
+///
+/// If `p` has fewer than 5 coordinates.
 pub fn point(p: &[E]) -> Vec<E> {
     let cells = p.len() - (INITIAL_FOLDING_FACTOR - 1);
     [&p[..cells], &[E::ONE, E::ZERO], &p[cells..]].concat()
