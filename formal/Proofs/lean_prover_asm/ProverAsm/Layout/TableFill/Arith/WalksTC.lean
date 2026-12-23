@@ -26,7 +26,7 @@ set_option Elab.async false
 
 sym_walk wJT := run code jt cuts (cJ true).i (cJ true).S
 theorem wJT_ok : (match run code jt cuts (cJ true).i (cJ true).S with
-    | some lv => lv.all (jLeafOk true wJT.S15)
+    | some lv => lv.all (jLeafOk wJT.S15)
     | none => false) = true := by
   rw [wJT]; decide +kernel
 
@@ -68,7 +68,7 @@ theorem wJT_w8 : (chunk 64 8 (cM true).words).all
   decide +kernel
 
 theorem wJT_call : callOk2 Deref.σJ [] [] (cJ true) (cM true) 11 wJT.S15 frF Deref.clim [] = true :=
-  callOk2_of_chunks 64 9 (by decide) wJT_rest fun i hi => by
+  callOk2_of_chunks 64 9 (by decide +kernel) wJT_rest fun i hi => by
     interval_cases i
     exacts [wJT_w0, wJT_w1, wJT_w2, wJT_w3, wJT_w4, wJT_w5, wJT_w6, wJT_w7, wJT_w8]
 theorem wJT_cov : ((cJ true).dirty ++ frF ++ Deref.clim).all (covered Deref.σJ [] (cJ true) (cM true)) = true := by
@@ -109,7 +109,7 @@ theorem wMT_w8 : (chunk 64 8 (cT true).words).all
   decide +kernel
 
 theorem wMT_1 : callOk2 Deref.σT [(.rax, 63)] [] (cM' true) (cT true) 11 wMT.S0 fr [] [] = true :=
-  callOk2_of_chunks 64 9 (by decide) wMT_rest fun i hi => by
+  callOk2_of_chunks 64 9 (by decide +kernel) wMT_rest fun i hi => by
     interval_cases i
     exacts [wMT_w0, wMT_w1, wMT_w2, wMT_w3, wMT_w4, wMT_w5, wMT_w6, wMT_w7, wMT_w8]
 theorem wMT_cov : ((cM' true).dirty ++ fr).all (covered Deref.σT [63] (cM' true) (cT true)) = true := by

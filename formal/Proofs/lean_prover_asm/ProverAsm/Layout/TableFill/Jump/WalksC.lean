@@ -28,10 +28,10 @@ set_option Elab.async false
 sym_walk wJ := run code jt cuts cJ.i cJ.S
 
 /-- **A leaf of the walk from `cJ`**: the padding row's `panic_bounds_check`, RSP 8 into the frame; or `memcpy`'s call
-from `wJ.S15` (`wJ_call`, `wJ_regs`). -/
+from `wJ.S14` (`wJ_call`, `wJ_regs`). -/
 def jLeafOk (lf : Leaf) : Bool :=
   (lf.stop == .at 650 && lf.S.reg .rsp == some (.ptr 0 8)) ||
-    (lf.stop == .call "memcpy" 339 && lf.S == wJ.S15)
+    (lf.stop == .call "memcpy" 339 && lf.S == wJ.S14)
 
 theorem wJ_ok : (match run code jt cuts cJ.i cJ.S with
     | some lv => lv.all jLeafOk
@@ -39,35 +39,35 @@ theorem wJ_ok : (match run code jt cuts cJ.i cJ.S with
   rw [wJ]; decide +kernel
 
 /-- `memcpy`'s call: RDI the copy, RSI the block, RDX its bytes, RSP the frame's base. -/
-theorem wJ_regs : wJ.S15.reg .rdi = some (.ptr 0 448) ∧ wJ.S15.reg .rsi = some (.ptr 0 4032) ∧
-    wJ.S15.reg .rdx = some (.lit 3584) ∧ wJ.S15.reg .rsp = some (.ptr 0 0) := by
+theorem wJ_regs : wJ.S14.reg .rdi = some (.ptr 0 448) ∧ wJ.S14.reg .rsi = some (.ptr 0 4032) ∧
+    wJ.S14.reg .rdx = some (.lit 3584) ∧ wJ.S14.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
 /-! `memcpy`'s edge to `cM`, its words 64 at a time. -/
 
-theorem wJ_rest : callRest σJ [] [] cJ cM 11 wJ.S15 frF = true := by
+theorem wJ_rest : callRest σJ [] [] cJ cM 11 wJ.S14 frF = true := by
   decide +kernel
-theorem wJ_w0 : (chunk 64 0 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w0 : (chunk 64 0 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w1 : (chunk 64 1 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w1 : (chunk 64 1 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w2 : (chunk 64 2 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w2 : (chunk 64 2 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w3 : (chunk 64 3 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w3 : (chunk 64 3 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w4 : (chunk 64 4 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w4 : (chunk 64 4 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w5 : (chunk 64 5 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w5 : (chunk 64 5 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w6 : (chunk 64 6 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w6 : (chunk 64 6 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w7 : (chunk 64 7 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w7 : (chunk 64 7 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
-theorem wJ_w8 : (chunk 64 8 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S15 clim [] 11) = true := by
+theorem wJ_w8 : (chunk 64 8 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
   decide +kernel
 
-theorem wJ_call : callOk2 σJ [] [] cJ cM 11 wJ.S15 frF clim [] = true :=
-  callOk2_of_chunks 64 9 (by decide) wJ_rest fun i hi => by
+theorem wJ_call : callOk2 σJ [] [] cJ cM 11 wJ.S14 frF clim [] = true :=
+  callOk2_of_chunks 64 9 (by decide +kernel) wJ_rest fun i hi => by
     interval_cases i
     exacts [wJ_w0, wJ_w1, wJ_w2, wJ_w3, wJ_w4, wJ_w5, wJ_w6, wJ_w7, wJ_w8]
 theorem wJ_cov : (cJ.dirty ++ frF ++ clim).all (covered σJ [] cJ cM) = true := by
@@ -102,7 +102,7 @@ theorem wM_w8 : (chunk 64 8 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCu
   decide +kernel
 
 theorem wM_1 : callOk2 σT [(.rax, 63)] [] cM' cT 11 wM.S0 fr [] [] = true :=
-  callOk2_of_chunks 64 9 (by decide) wM_rest fun i hi => by
+  callOk2_of_chunks 64 9 (by decide +kernel) wM_rest fun i hi => by
     interval_cases i
     exacts [wM_w0, wM_w1, wM_w2, wM_w3, wM_w4, wM_w5, wM_w6, wM_w7, wM_w8]
 theorem wM_cov : (cM'.dirty ++ fr).all (covered σT [63] cM' cT) = true := by

@@ -14,7 +14,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill5
 /-!
 # `Arith::fill`: the walks' checks
 
-The windows' checks (`W x`, `DEREF`'s), the leaves of the walk from their end (`jLeafOk x`), the stop calls' sites
+The windows' checks (`W x`, `DEREF`'s), the leaves of the walk from their end (`jLeafOk`), the stop calls' sites
 (`stops_ok`). The walks and their checks for `is_xor` `x` are in `WalksT*` (`true`) and `WalksF*` (`false`), each
 module small enough for one build worker.
 -/
@@ -59,7 +59,7 @@ def wOk (x : Bool) (j : Nat) (ne : Bool) : Prop :=
 
 /-- **A leaf of the walk from `cJ x`**: the padding row's `panic_bounds_check`, RSP 8 into the frame; or `memcpy`'s
 call from `S` (the walk's call state: `wJT_call`, `wJT_regs`). -/
-def jLeafOk (x : Bool) (S : SState) (lf : Leaf) : Bool :=
+def jLeafOk (S : SState) (lf : Leaf) : Bool :=
   (lf.stop == .at 669 && lf.S.reg .rsp == some (.ptr 0 8)) || (lf.stop == .call "memcpy" 358 && lf.S == S)
 
 /-- The stop calls' sites each call a stop entry. -/

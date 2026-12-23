@@ -67,7 +67,7 @@ theorem wJ_w8 : (chunk 64 8 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut 
   decide +kernel
 
 theorem wJ_call : callOk2 σJ [] [] cJ cM 11 wJ.S15 frF clim [] = true :=
-  callOk2_of_chunks 64 9 (by decide) wJ_rest fun i hi => by
+  callOk2_of_chunks 64 9 (by decide +kernel) wJ_rest fun i hi => by
     interval_cases i
     exacts [wJ_w0, wJ_w1, wJ_w2, wJ_w3, wJ_w4, wJ_w5, wJ_w6, wJ_w7, wJ_w8]
 theorem wJ_cov : (cJ.dirty ++ frF ++ clim).all (covered σJ [] cJ cM) = true := by
@@ -102,7 +102,7 @@ theorem wM_w8 : (chunk 64 8 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCu
   decide +kernel
 
 theorem wM_1 : callOk2 σT [(.rax, 63)] [] cM' cT 11 wM.S0 fr [] [] = true :=
-  callOk2_of_chunks 64 9 (by decide) wM_rest fun i hi => by
+  callOk2_of_chunks 64 9 (by decide +kernel) wM_rest fun i hi => by
     interval_cases i
     exacts [wM_w0, wM_w1, wM_w2, wM_w3, wM_w4, wM_w5, wM_w6, wM_w7, wM_w8]
 theorem wM_cov : (cM'.dirty ++ fr).all (covered σT [63] cM' cT) = true := by
