@@ -27,8 +27,11 @@ _tabs = fnrules.rule('pcs_level').tabs
 
 
 def _open():
-    """`pcs_open(nsel, crec, point, oodp, tabs)`: the claim record's ten cells read at `crec`, the window tables."""
-    return sig(range(7), None, [], pre=[cell(k, [(3, 1)]) for k in (7, 8, 9, 6, 5, 0, 1, 2, 3, 4)], preR=_tabs(6))
+    """`pcs_open(nsel, crec, point, oodp, tabs)`: the claim record's ten cells read at `crec`, the claim's point and
+    its out-of-domain point, a coordinate a variable (`nsel`'s exponent past `PCS_MIN_VARIABLES` of them), the tables."""
+    coords = lambda o: run(cell(0, [(o, 1)]), num(0), ex(2, _C('PCS_MIN_VARIABLES')), 1, 0)
+    return sig(range(7), None, [], pre=[cell(k, [(3, 1)]) for k in (7, 8, 9, 6, 5, 0, 1, 2, 3, 4)],
+               preR=_tabs(6) + [coords(4), coords(5)])
 
 
 def _loop0():
@@ -74,6 +77,12 @@ def split(k):
     if fnrules.I.callee(k) != 'pcs_open':
         return None
     return fnrules.I.CORE[k][0][0], _C('PCS_N_SIZES')
+
+
+def arm_root(k):
+    """Each arm starts on the path holding its arm's condition (`HCert.rooted`): its residuals are stated under it, for
+    the rows family, which takes them at the rows of that arm."""
+    return fnrules.I.callee(k) == 'pcs_open'
 
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

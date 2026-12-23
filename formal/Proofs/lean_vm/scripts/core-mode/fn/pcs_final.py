@@ -53,6 +53,12 @@ def split(k):
     return fnrules.val('pcs_final', 'pair'), fnrules.guest_const('PCS_PAIRS')
 
 
+def arm_root(k):
+    """Each arm starts on the path holding its arm's condition (`HCert.rooted`): its residuals are stated under it, for
+    the rows family, which takes them at the rows of that arm."""
+    return fnrules.I.callee(k) in LK_LOOPS
+
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []
