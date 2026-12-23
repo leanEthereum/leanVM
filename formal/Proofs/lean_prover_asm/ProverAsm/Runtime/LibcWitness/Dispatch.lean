@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverAsm.Runtime.Mono
 
 /-!
 # `drain` meets its contract
@@ -65,37 +66,6 @@ def DrainDone [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
       JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧
       (Keep → NewLiveIn σ σ' T lines lines' [])) ∧
     Saved m st.data ∧ st.data.df = false
-
-omit [Host] in
-theorem scratch_mono {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S ≤ S') {p : BitVec 64}
-    (h : scratchRet m S p) : scratchRet m S' p := by
-  obtain ⟨h1, h2, -⟩ := hs
-  unfold scratchRet InRange at h ⊢
-  have e : p - (rspOf m - BitVec.ofNat 64 S') =
-      (p - (rspOf m - BitVec.ofNat 64 S)) + BitVec.ofNat 64 (S' - S) := by
-    bv_omega
-  rw [e, toNat_add_ofNat _ _ (by omega)]
-  omega
-
-omit [Host] in
-theorem scratch_mono' {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S ≤ S') {p : BitVec 64}
-    (h : scratch m S p) : scratch m S' p := by
-  obtain ⟨h1, h2, -⟩ := hs
-  unfold scratch InRange at h ⊢
-  have e : p - (rspOf m - BitVec.ofNat 64 S') =
-      (p - (rspOf m - BitVec.ofNat 64 S)) + BitVec.ofNat 64 (S' - S) := by
-    bv_omega
-  rw [e, toNat_add_ofNat _ _ (by omega)]
-  omega
-
-omit [Host] in
-theorem StackOk.down {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S ≤ S') :
-    StackOk m S := by
-  obtain ⟨h1, h2, h3⟩ := hs
-  refine ⟨by omega, h2, fun i hi => ?_⟩
-  have := h3 (S' - S + i) (by omega)
-  rwa [show rspOf m - BitVec.ofNat 64 S' + BitVec.ofNat 64 (S' - S + i) =
-    rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 i by bv_omega] at this
 
 /-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around. -/
 theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64}
