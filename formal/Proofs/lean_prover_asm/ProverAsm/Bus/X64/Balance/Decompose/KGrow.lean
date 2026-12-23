@@ -276,7 +276,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     exact not_inBlk_append h' (by rw [hcl]; exact fun hc => hWf.2 j hj hc.right)
   · -- the claims
     rw [hcl]
-    exact (ClaimsIn.keep hnw hLk hC).ghosts (hg 34 (by decide)) (hg 35 (by decide)) (hg 36 (by decide))
+    exact (ClaimsInP.keep hnw hLk (fun _ h => List.mem_append_right _ h) hC).ghosts (hg 34 (by decide)) (hg 35 (by decide)) (hg 36 (by decide))
   · rw [hg (78 + l) (by omega)]
     exact (hF l hl).keep hnwL hLkL
   · rw [hg (78 + l) (by omega)]

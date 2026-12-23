@@ -262,7 +262,7 @@ theorem PSideG.observe (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat
     sp', bytes', L, hrun, ⟨pv, by rw [hby]; exact ProverStateAt.keepFs hps hfs (fun _ _ h => h) hk hsame hpsR hblkR,
       hgr', hpb, fun p hp => ?_⟩, hWf,
     hB.step (fun _ h => h) hk fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2,
-    (ClaimsIn.keep hBCL.nw hCLk hC), fun l hl => (hF l hl).keep hnw hLk,
+    (ClaimsInP.keep hBCL.nw hCLk (fun _ h => List.mem_append_right _ h) hC), fun l hl => (hF l hl).keep hnw hLk,
     fun l h1 h2 => SideOk.keep hnw hLk (hO l h1 h2), hQ' hall⟩
   · obtain ⟨n, hn, hlv, hnb⟩ := hL j hj
     exact ⟨n, hn, hlv, hnb.kept hk⟩

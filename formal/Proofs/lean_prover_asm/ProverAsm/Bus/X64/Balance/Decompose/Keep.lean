@@ -100,22 +100,28 @@ theorem FormIn.keep {b : BitVec 64} (hb : (b, 432) ∈ L) {t : Nat} (ht : t < 6)
 theorem FormsIn.keep {b : BitVec 64} {fs : Array BusForm} (h : FormsIn d L b fs) : FormsIn d' L b fs :=
   ⟨h.1, h.2.1, fun t ht => FormIn.keep hnw hag h.1 (by rw [h.2.1] at ht; exact ht) (h.2.2 t ht)⟩
 
-/-- **A claim** within `InBlks L p n`, `o` into it. -/
-theorem ClaimIn.keep {p a : BitVec 64} {n o : Nat} (hp : InBlks L p n) (ha : a.toNat = p.toNat + o)
-    (hl : o + 56 ≤ n) {c : ColumnClaim} (h : ClaimIn d L a c) : ClaimIn d' L a c := by
+/-- **A claim** within `InBlks L p n`, `o` into it, its point within blocks of `Lp`, among `L`'s. -/
+theorem ClaimIn.keep {Lp : List (BitVec 64 × Nat)} (hsub : ∀ x ∈ Lp, x ∈ L) {p a : BitVec 64} {n o : Nat}
+    (hp : InBlks L p n) (ha : a.toNat = p.toNat + o)
+    (hl : o + 56 ≤ n) {c : ColumnClaim} (h : ClaimIn d Lp a c) : ClaimIn d' Lp a c := by
   have hlt := inBlks_lt hnw hp (by omega)
   obtain ⟨⟨q, ⟨hv, he⟩, hq⟩, h24, h32⟩ := h
-  exact ⟨⟨q, ⟨vec_in hnw hag hp ha (by omega) hv, es_in hnw hag hq he⟩, hq⟩,
+  exact ⟨⟨q, ⟨vec_in hnw hag hp ha (by omega) hv, es_in hnw hag (hq.mono hsub) he⟩, hq⟩,
     usize_in hnw hag hp (o := o + 24) (by rw [toNat_off (by omega), ha]; omega) (by omega) h24,
     bytes_in hnw hag hp (o := o + 32) (by rw [toNat_off (by omega), ha]; omega)
       (by rw [E_toBytes_length]; omega) h32⟩
 
-/-- **The claims**, in a memory that agrees on `L`. -/
-theorem ClaimsIn.keep {g : Nat → BitVec 64} {cs : List ColumnClaim} (h : ClaimsIn d L g cs) : ClaimsIn d' L g cs := by
+/-- **The claims**, in a memory that agrees on `L`, their points within blocks of `Lp`, among `L`'s. -/
+theorem ClaimsInP.keep {Lp : List (BitVec 64 × Nat)} (hsub : ∀ x ∈ Lp, x ∈ L) {g : Nat → BitVec 64}
+    {cs : List ColumnClaim} (h : ClaimsInP d L Lp g cs) : ClaimsInP d' L Lp g cs := by
   obtain ⟨h36, h34, hb, hc, h8⟩ := h
   refine ⟨h36, h34, hb, fun i hi => ?_, h8⟩
   have hlt := inBlks_lt hnw hb (by omega)
-  exact ClaimIn.keep hnw hag hb (o := 56 * i) (toNat_off (by omega)) (by omega) (hc i hi)
+  exact ClaimIn.keep hnw hag hsub hb (o := 56 * i) (toNat_off (by omega)) (by omega) (hc i hi)
+
+/-- **The claims**, in a memory that agrees on `L`. -/
+theorem ClaimsIn.keep {g : Nat → BitVec 64} {cs : List ColumnClaim} (h : ClaimsIn d L g cs) : ClaimsIn d' L g cs :=
+  ClaimsInP.keep hnw hag (fun _ h => h) h
 
 /-- **The jobs**, in a memory that agrees on `L`, their block among `L`. -/
 theorem JobsAt.keep {g : Nat → BitVec 64} {js : List (Nat × Nat)} (hj : ∀ x ∈ jobsW g, x ∈ L)
@@ -249,7 +255,7 @@ theorem PSideG.keepW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     rw [hW, hC', hg j hj81]
     exact hWf.2 j hj
   · rw [hC']
-    exact (ClaimsIn.keep hBCL.nw hCLk hC).ghosts (hg 34 (by decide)) (hg 35 (by decide)) (hg 36 (by decide))
+    exact (ClaimsInP.keep hBCL.nw hCLk (fun _ h => List.mem_append_right _ h) hC).ghosts (hg 34 (by decide)) (hg 35 (by decide)) (hg 36 (by decide))
   · rw [hg (78 + l) (by omega)]
     exact (hF l hl).keep hnw hLk
   · rw [hg (78 + l) (by omega)]

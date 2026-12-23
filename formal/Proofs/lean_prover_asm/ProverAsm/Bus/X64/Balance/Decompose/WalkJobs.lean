@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.Balance.Forms.Edges
 public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Contract.Bus.BalanceCallees
+public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
@@ -152,6 +153,81 @@ sym_walk w_cS0 := run code jumpTargets cutsB (cS 0).i (cS 0).S
 sym_walk w_cS1 := run code jumpTargets cutsB (cS 1).i (cS 1).S
 
 sym_walk w_cS2 := run code jumpTargets cutsB (cS 2).i (cS 2).S
+
+/-- The point's copy's bytes, `24 κ` (ghost 141). -/
+abbrev ptBytes : Sym := addS (mulS (.var 141) (.lit 8)) (mulS (mulS (.var 141) (.lit 8)) (.lit 2))
+
+/-- The claim's slot (ghost 149): the claims' end. -/
+abbrev slotS : Sym := addS (.var 35) (mulS (.var 36) (.lit 56))
+
+/-- The call of `__rust_alloc(24 κ, 8)` at 5290: the point's copy at ghost 147 (RAX). -/
+def cbA (s : Nat) : CallB :=
+  { B := cJa s, p := 7, res := [(.rax, 147)], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
+    args := [(.rdi, ptBytes), (.rsi, .lit 8)] }
+
+/-- The call of `grow_one` on the claims at 5306: their capacity and buffer (`256`, `264`) its memory results
+(ghosts 34, 35), the point's copy `σ`'s. -/
+def cbCg (s : Nat) (σ : List (Nat × Sym)) : CallB :=
+  { B := cJg s, p := 7, res := [], resM := [(0, 256, 34), (0, 264, 35)], clim := [(0, 256, 272)], σ := some σ,
+    ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .ptr 0 256)] }
+
+/-- The call of `memcpy` at 5297: `ζ`'s first `κ` scalars to the point's copy. -/
+def cbMc (s : Nat) : CallB :=
+  { B := cJp s, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
+    args := [(.rdi, .var 147), (.rsi, .var 55), (.rdx, ptBytes)] }
+
+/-- The call of `free` on the jobs' buffer at 5313, after the last job's claim. -/
+def cbFw (s : Nat) : CallB :=
+  { B := cS s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))], args := [(.rdi, .var 82)] }
+
+/-- `cJs s`'s walk: the claim's slot at `κ = 0` (`S0`, room), `grow_one` (`S1`, the claims full), `__rust_alloc`
+(`S2`, `κ > 0`). -/
+def cJsChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
+  leafOk (cJs s) (.edge (cJw s) 7 (some [(147, .lit 8), (149, slotS)]) (some [])) ⟨[], S0, .at 5241⟩ &&
+    leafOk (cJs s) (.callTo (cbCg s [(147, .lit 8)]))
+      ⟨[], S1, .call ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel 5307⟩ &&
+    leafOk (cJs s) (.callTo (cbA s)) ⟨[], S2, .call ProverAsm.Runtime.rustAllocLabel 5291⟩
+
+/-- `cJa s`'s walk: the allocation's failure (`S0`), `memcpy` (`S1`). -/
+def cJaChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cJa s) .stop ⟨[], S0, .at 5430⟩ && leafOk (cJa s) (.callTo (cbMc s)) ⟨[], S1, .call "memcpy" 5298⟩
+
+/-- `cJp s`'s walk: the claim's slot (`S0`, room), `grow_one` (`S1`, the claims full). -/
+def cJpChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cJp s) (.edge (cJw s) 7 (some [(149, slotS)]) (some [])) ⟨[], S0, .at 5241⟩ &&
+    leafOk (cJp s) (.callTo (cbCg s [])) ⟨[], S1, .call ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel 5307⟩
+
+/-- `cJg s`'s walk: the claim's slot. -/
+def cJgChk (s : Nat) (S0 : SState) : Bool :=
+  leafOk (cJg s) (.edge (cJw s) 7 (some [(149, slotS)]) (some [])) ⟨[], S0, .at 5241⟩
+
+/-- The claim's words and the claims' new length, written by `cJw s`'s leaves. -/
+def claimWs : List Write :=
+  [⟨0, 272, 8, addS (.var 36) (.lit 1)⟩, ⟨7, 48, 8, .var 146⟩, ⟨7, 40, 8, .var 145⟩, ⟨7, 32, 8, .var 144⟩,
+    ⟨7, 24, 8, .var 142⟩, ⟨7, 16, 8, .var 141⟩, ⟨7, 8, 8, .var 147⟩, ⟨7, 0, 8, .var 141⟩]
+
+/-- `cJw s`'s walk: the side's end with no jobs' buffer (`S0`), `free` of it (`S1`), the next job (`S2`). -/
+def cJwChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
+  leafOk (cJw s) (.edge (cS s) 7 (some [(36, addS (.var 36) (.lit 1))]) (some claimWs)) ⟨[], S0, .at 5314⟩ &&
+    leafOk (cJw s) (.callTo (cbFw s)) ⟨[], S1, .call "free" 5314⟩ &&
+    leafOk (cJw s) (.edge (cJb s) 7 (some [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))])
+      (some claimWs)) ⟨[], S2, .at 5257⟩
+
+theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 w_cJs0.S2 = true := by decide +kernel
+theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 w_cJs1.S2 = true := by decide +kernel
+theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 w_cJs2.S2 = true := by decide +kernel
+theorem w_cJa0_ok : cJaChk 0 w_cJa0.S0 w_cJa0.S1 = true := by decide +kernel
+theorem w_cJa1_ok : cJaChk 1 w_cJa1.S0 w_cJa1.S1 = true := by decide +kernel
+theorem w_cJa2_ok : cJaChk 2 w_cJa2.S0 w_cJa2.S1 = true := by decide +kernel
+theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 w_cJp0.S1 = true := by decide +kernel
+theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 w_cJp1.S1 = true := by decide +kernel
+theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 w_cJp2.S1 = true := by decide +kernel
+theorem w_cJg0_ok : cJgChk 0 w_cJg0.S0 = true := by decide +kernel
+theorem w_cJg1_ok : cJgChk 1 w_cJg1.S0 = true := by decide +kernel
+theorem w_cJg2_ok : cJgChk 2 w_cJg2.S0 = true := by decide +kernel
+theorem w_cJw0_ok : cJwChk 0 w_cJw0.S0 w_cJw0.S1 w_cJw0.S2 = true := by decide +kernel
+theorem w_cJw1_ok : cJwChk 1 w_cJw1.S0 w_cJw1.S1 w_cJw1.S2 = true := by decide +kernel
+theorem w_cJw2_ok : cJwChk 2 w_cJw2.S0 w_cJw2.S1 w_cJw2.S2 = true := by decide +kernel
 
 end
 

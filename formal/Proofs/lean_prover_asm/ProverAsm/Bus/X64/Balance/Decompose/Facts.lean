@@ -44,16 +44,21 @@ def ClaimIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (c : Col
 def claimsW (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
   if g 34 = 0 then [] else [(g 35, 56 * (g 34).toNat)]
 
-/-- **The claims** `cs` in the `Vec` at ghosts 34 (capacity), 35 (buffer), 36 (length), the buffer and the points'
-within blocks of `L`; the buffer dangling (`8`) at capacity `0`. -/
-def ClaimsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
-  (g 36).toNat = cs.length ∧ cs.length ≤ (g 34).toNat ∧ InBlks L (g 35) (56 * cs.length) ∧
-    (∀ i (h : i < cs.length), ClaimIn d L (off (g 35) (56 * i)) cs[i]) ∧ (g 34 = 0 → g 35 = BitVec.ofNat 64 8)
+/-- **The claims** `cs` in the `Vec` at ghosts 34 (capacity), 35 (buffer), 36 (length), the buffer within blocks
+of `Lb`, the points' within blocks of `Lp`; the buffer dangling (`8`) at capacity `0`. -/
+def ClaimsInP (d : DataMem) (Lb Lp : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
+  (g 36).toNat = cs.length ∧ cs.length ≤ (g 34).toNat ∧ InBlks Lb (g 35) (56 * cs.length) ∧
+    (∀ i (h : i < cs.length), ClaimIn d Lp (off (g 35) (56 * i)) cs[i]) ∧ (g 34 = 0 → g 35 = BitVec.ofNat 64 8)
+
+/-- **The claims** `cs`, the buffer and the points' within blocks of `L`. -/
+abbrev ClaimsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
+  ClaimsInP d L L g cs
 
 /-- **The claims on ghosts that agree at 34 to 36.** -/
-theorem ClaimsIn.ghosts {d : DataMem} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {cs : List ColumnClaim}
-    (h34 : g' 34 = g 34) (h35 : g' 35 = g 35) (h36 : g' 36 = g 36) (h : ClaimsIn d L g cs) : ClaimsIn d L g' cs := by
-  unfold ClaimsIn at *
+theorem ClaimsInP.ghosts {d : DataMem} {Lb Lp : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
+    {cs : List ColumnClaim} (h34 : g' 34 = g 34) (h35 : g' 35 = g 35) (h36 : g' 36 = g 36)
+    (h : ClaimsInP d Lb Lp g cs) : ClaimsInP d Lb Lp g' cs := by
+  unfold ClaimsInP at *
   rw [h34, h35, h36]
   exact h
 
@@ -72,14 +77,11 @@ theorem InBlks.mono {L L' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (
   h.imp id fun ⟨x, hx, h1, h2⟩ => ⟨x, hL x hx, h1, h2⟩
 
 /-- **The claims within more blocks.** -/
-theorem ClaimsIn.mono {d : DataMem} {L L' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim}
-    (h : ClaimsIn d L g cs) (hL : ∀ x ∈ L, x ∈ L') : ClaimsIn d L' g cs :=
-  ⟨h.1, h.2.1, h.2.2.1.mono hL, fun i hi => have hc := h.2.2.2.1 i hi
-    ⟨hc.1.imp fun _ hp => ⟨hp.1, hp.2.mono hL⟩, hc.2⟩, h.2.2.2.2⟩
-
-theorem ClaimsIn.append {d : DataMem} {L M : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim}
-    (h : ClaimsIn d L g cs) : ClaimsIn d (M ++ L) g cs :=
-  h.mono fun _ hx => List.mem_append_right _ hx
+theorem ClaimsInP.mono {d : DataMem} {Lb Lp Lb' Lp' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+    {cs : List ColumnClaim} (h : ClaimsInP d Lb Lp g cs) (hb : ∀ x ∈ Lb, x ∈ Lb') (hp : ∀ x ∈ Lp, x ∈ Lp') :
+    ClaimsInP d Lb' Lp' g cs :=
+  ⟨h.1, h.2.1, h.2.2.1.mono hb, fun i hi => have hc := h.2.2.2.1 i hi
+    ⟨hc.1.imp fun _ hq => ⟨hq.1, hq.2.mono hp⟩, hc.2⟩, h.2.2.2.2⟩
 
 theorem FormIn.busFormAt {d : DataMem} {L : List (BitVec 64 × Nat)} {a : BitVec 64} {f : BusForm}
     (h : FormIn d L a f) : BusFormAt d a f :=
@@ -147,7 +149,7 @@ def PSideGIn (s : Nat) (R : List E × E × List E → Script (List (Array BusFor
         DecTranscript a S σ0 m0 (O (w, beta, zeta) cs (sp', bytes')).1 (bytes ++ (O (w, beta, zeta) cs (sp', bytes')).2)
           σ g d (fun p => InBlk (W g ++ C g ++ L) p ∨ DecAvoid a w zeta g p) ∧
         WFree a w zeta g (W g ++ C g) ∧
-        Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) ∧ ClaimsIn d.dmem (C g ++ L) g cs ∧
+        Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) ∧ ClaimsInP d.dmem (C g ++ L) L g cs ∧
           (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
 

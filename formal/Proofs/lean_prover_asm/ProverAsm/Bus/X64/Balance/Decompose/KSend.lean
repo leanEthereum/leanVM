@@ -292,7 +292,7 @@ theorem PSideG.send (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       fun x hx i hi => (hkeepU _ (.inr (.inl ⟨x, hx, i, hi, rfl⟩))).1
   refine ⟨hdf, fun p hp => ?_, hag, σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_⟩, hk0.trans hk,
     w, beta, zeta, sp, bytes, hM, hS', fun j hj => ?_, fs, cs, sp', bytes', L, hrun, ⟨pv', ?_, ?_, ?_, ?_⟩, hWf, hBn,
-    ClaimsIn.keep hnwCL hCL hC, fun l hl => (hF l hl).keep hnwL hLk, fun l h1 h2 => SideOk.keep hnwL hLk (hO l h1 h2),
+    ClaimsInP.keep hnwCL hCL (fun _ h => List.mem_append_right _ h) hC, fun l hl => (hF l hl).keep hnwL hLk, fun l h1 h2 => SideOk.keep hnwL hLk (hO l h1 h2),
     hQ' hBk⟩
   · -- the inputs: none of the runtime's, off the stack, none of the `ProverState`'s or the old block's
     obtain ⟨hno, hsc, hmp⟩ := input_facts h hp

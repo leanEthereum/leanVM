@@ -157,7 +157,7 @@ theorem PSide.quiet (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
     obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
       h11, h12, h13, hq⟩ := PSideG.same hQd hP hdm hdf
     exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
-      h11, h12, h13, h11, hq⟩
+      h11, h12, h13, h11.mono (fun _ h => h) fun _ h => List.mem_append_right _ h, hq⟩
   exact PSideG.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
     (fun j hj => hg j (by omega)) (jobsW_ghosts (hg 82 (by decide)) (hg 84 (by decide)))
     (claimsW_ghosts (hg 34 (by decide)) (hg 35 (by decide)))
@@ -170,7 +170,9 @@ theorem PSide.parts {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Na
     InputsKept a m0 d.dmem ∧ ∃ σ r cs L, Blocks (widen a σ0) m0 σ d (W g ++ (claimsW g ++ L)) ∧
       ClaimsIn d.dmem (W g ++ (claimsW g ++ L)) g cs ∧ DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d ∧ Q r cs L g d := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, -, -, -, hS, -, -, cs, -, -, L, -, -, -, hB, hC, -, -, hq⟩ := hP
-  exact ⟨hin, σ, (w, beta, zeta), cs, L, by rw [← List.append_assoc]; exact hB, hC.append, hS, hq⟩
+  exact ⟨hin, σ, (w, beta, zeta), cs, L, by rw [← List.append_assoc]; exact hB,
+    hC.mono (fun _ h => List.mem_append_right _ h) fun _ h => List.mem_append_right _ (List.mem_append_right _ h),
+    hS, hq⟩
 
 omit [Host] in
 theorem c0_rs : c0.rs = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := rfl
