@@ -41,14 +41,7 @@ theorem op_loads (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) (hc : shape.IsCut c = tr
       UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 ((c.envAt k g st.data).load r 1 1)) = modeG B j := by
   obtain ⟨hpcl, hopR⟩ := hop
   obtain ⟨hpc', x, y, z, md, h⟩ := hok
-  have hg : B.a.prog.getD (row B j).pc default = B.a.prog[(row B j).pc] := by
-    unfold Array.getD
-    split
-    · rfl
-    · exact absurd hpcl ‹_›
-  have ho : opOf B j = (x, y, z, md) := by
-    unfold opOf
-    rw [hg, h]
+  have ho : opOf B j = (x, y, z, md) := opOf_eq hpcl h
   rw [h] at hopR
   obtain ⟨hx, hy, hz⟩ := OpAt.derefOffs hopR
   have w : ∀ {o n v : Nat}, WordAt (restrictTo B.m0.dmem B.a.reads) (a + BitVec.ofNat 64 o) n v → n ≤ 8 →

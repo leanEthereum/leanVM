@@ -4,6 +4,8 @@ public import ProverAsm.Layout.FillJob.Block.Deref.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Layout.FillJob.Block.Buf
+public import ProverAsm.Layout.FillJob.Block.Reduce
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Deref.Cuts
@@ -1250,6 +1252,96 @@ theorem wR9_frame :
 
 theorem wLo9_frame :
     (frameOk1 false wLo9.S0) = true := by
+  decide +kernel
+
+/-! ## The calls' RSP and arguments, the row's stores -/
+
+/-- RSP at the `OnceLock::initialize` calls the sites' starts may take (`TABLES` unbuilt): the callee's return slot. -/
+theorem wI_rsp :
+    wCelB.S0.reg .rsp = some (.ptr 0 0) ∧ wG1.S0.reg .rsp = some (.ptr 0 0) ∧ wG2.S0.reg .rsp = some (.ptr 0 0) ∧
+      wG3.S0.reg .rsp = some (.ptr 0 0) ∧ wG4.S0.reg .rsp = some (.ptr 0 0) ∧ wG5.S0.reg .rsp = some (.ptr 0 0) ∧
+      wG6.S0.reg .rsp = some (.ptr 0 0) ∧ wG7.S0.reg .rsp = some (.ptr 0 0) ∧ wG8.S1.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- Site 1's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC1_call :
+    wC1.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC1.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 1)) (.lit 8)) 8) ∧
+      wC1.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 1)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 2's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC2_call :
+    wC2.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC2.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 2)) (.lit 8)) 8) ∧
+      wC2.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 2)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 3's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC3_call :
+    wC3.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC3.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 3)) (.lit 8)) 8) ∧
+      wC3.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 3)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 4's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC4_call :
+    wC4.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC4.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 4)) (.lit 8)) 8) ∧
+      wC4.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 4)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 5's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC5_call :
+    wC5.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC5.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 5)) (.lit 8)) 8) ∧
+      wC5.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 5)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 6's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC6_call :
+    wC6.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC6.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 6)) (.lit 8)) 8) ∧
+      wC6.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 6)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 7's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC7_call :
+    wC7.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC7.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 7)) (.lit 8)) 8) ∧
+      wC7.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 7)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 8's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC8_call :
+    wC8.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC8.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 8)) (.lit 8)) 8) ∧
+      wC8.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 8)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 9's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
+theorem wC9_call :
+    wC9.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC9.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 9)) (.lit 8)) 8) ∧
+      wC9.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 9)) (.lit 16))
+        (.lit 8)) 8) := by
+  decide +kernel
+
+/-- **Site 9's walks store the row's fifteen values** at `328(%rsp)` (region 0's `336`), column `c`'s at `256 c + 8 j`;
+RSP the frame's. -/
+theorem w9_stores :
+    Block.storesOk wG9.S0.mem 0 336 (.var 26) (rowS (.load 7 0 8)) = true ∧
+      Block.storesOk wR9.S0.mem 0 336 (.var 26) (rowS (Block.redS (.var 44) (.var 45))) = true ∧
+      Block.storesOk wLo9.S0.mem 0 336 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)) = true ∧
+      wG9.S0.reg .rsp = some (.ptr 0 8) ∧ wR9.S0.reg .rsp = some (.ptr 0 8) ∧ wLo9.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 end

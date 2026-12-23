@@ -62,6 +62,17 @@ abbrev cellB (B : Blk) (j : Nat) : Nat := addU32 (row B j).fp (opOf B j).2.2.1
 def OpOk (B : Blk) (j : Nat) : Prop :=
   ∃ h : (row B j).pc < B.a.prog.size, ∃ o1 o2 o3 mode, B.a.prog[(row B j).pc] = .deref o1 o2 o3 mode
 
+/-- **The row's `Op`'s offsets and mode**, its `Op` the program's `Deref` at its `pc`. -/
+theorem opOf_eq {B : Blk} {j o1 o2 o3 : Nat} {md : LeanVM.Semantics.DerefMode} (hpc : (row B j).pc < B.a.prog.size)
+    (h : B.a.prog[(row B j).pc] = .deref o1 o2 o3 md) : opOf B j = (o1, o2, o3, md) := by
+  have hg : B.a.prog.getD (row B j).pc default = B.a.prog[(row B j).pc] := by
+    unfold Array.getD
+    split
+    · rfl
+    · exact absurd hpc ‹_›
+  unfold opOf
+  rw [hg, h]
+
 section
 variable [Kraken.Labels] (B : Blk)
 

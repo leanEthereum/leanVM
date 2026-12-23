@@ -360,6 +360,19 @@ def cuts : List Nat :=
   [132, 151, 160, 173, 193, 202, 210] ++ (List.range 9).map (gI ·.succ) ++ (List.range 9).map (cI ·.succ) ++
     [732] ++ (List.range 9).map (loI ·.succ) ++ [842, 862, 874]
 
+/-- The mode's flag `m`, as the walks compute it: `sete` of the mode's byte (ghost 91) against `m`, into a zeroed
+register. -/
+def flagS (m : Nat) : Sym :=
+  .bin .merge .W8 (.lit 0)
+    (.ite (.cmp .eq .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var 91))) (.lit m)) (.lit 1) (.lit 0))
+
+/-- A row's fifteen values as the walks store them, site 9's `v`: `g_at` of `pc`, `fp`, `o1`, `o2`, `o3`, the mode's
+flags `Pc` and `Fp`, the pointer cell's low limb, the local cell's limbs, `g_at` of `r1`, `r2`, `r3`, then
+`bytecode_read`'s. -/
+def rowS (v : Sym) : List Sym :=
+  [.var 60, .var 61, .var 62, .var 63, .var 64, flagS 1, flagS 2, .var 70, .var 73, .var 74, .var 75, .var 65,
+    .var 66, .var 67, v]
+
 /-- The calls of stop entries (`panic_fmt` for a tag not `DEREF`'s, `panic_bounds_check`). -/
 def stopSites : List Nat := [842, 862, 874]
 
