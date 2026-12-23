@@ -20,7 +20,8 @@ One memory `dm` and one entry state `mW` of the trampoline on which the hypothes
 - `worker_dm`: `WorkerIdCell` and `WorkerTls` of the dispatch `wX` whose block of thread-local
   storage is at `0x4000`, `WORKER_ID` at its `@DTPOFF` `0x40`;
 - `dispData_wX`: `ValueDispH`'s data facts at once on `wX` and `dm` (`WorkerTls`, `CellOffScratch`,
-  `WorkerIdCell`, `WORKER_ID`'s cell not wrapping around) and stack sizes meeting its inequalities.
+  `WorkerIdCell`, `WORKER_ID`'s cell not wrapping around) and stack sizes meeting its inequalities;
+- `value_witness`: those and `tramp_pre` in one instance.
 
 The labels put `WORKER_ID`'s `tls_index` at `0x1000`, its `@DTPOFF` at `0x40`, the runtime's GOT
 slots at `8 j` and every other label at `0`; the runtime's invariant always holds, it owns nothing
@@ -262,6 +263,19 @@ theorem dispData_wX : WorkerTls (VJ wE wM) dm wX ∧ CellOffScratch wX ∧ Worke
   ⟨worker_dm.2.1, cellOff_wX, worker_dm.1, by unfold NoWrap; decide,
     88 + drainFrame + 8, 88, 0, 0, le_refl _, by omega, le_refl _⟩
 
+/-- **`ValueDispH`'s data facts and the trampoline's precondition hold together** on `wX`, `wE`,
+`wM` and `dm` (the entry state `mW` over `dm`). -/
+theorem value_witness :
+    (WorkerTls (VJ wE wM) dm wX ∧ CellOffScratch wX ∧ WorkerIdCell wX ∧ NoWrap wX.cell 8 ∧
+      ∃ S Sd Sw St : Nat, Sd + drainFrame + 8 ≤ S ∧ Sw + 8 ≤ S ∧ St + 88 ≤ Sd) ∧
+    (∀ i < 8, ¬ VJ wE wM (wX.cell + BitVec.ofNat 64 i)) ∧ ClaimOf wM.T wM.tasks wc ∧
+      ClaimPre wS (vJob wE wM) wX.cell (VInv wX.dtp wE wM) (VJc wE wM wX.cell) (fun _ _ ↦ True) wc
+        mW ∧
+      HeapPre wS σ0 wM.T wX.tbs 0 lines (fun _ ↦ []) mW ∧ RtAt ProverAsm.Witness.Commit.rt σ0 mW.dmem ∧
+      TlsScratch σ0 wM.T wX.tbs 0 lines mW.dmem ∧
+      ∀ p, VJc wE wM wX.cell p ∨ scratchRet mW wS p → OffRt σ0 wM.T wX.tbs 0 lines p :=
+  ⟨dispData_wX, tramp_pre⟩
+
 end
 
 #guard_axioms cellOff_wX
@@ -269,5 +283,6 @@ end
 #guard_axioms tramp_pre
 #guard_axioms worker_dm
 #guard_axioms dispData_wX
+#guard_axioms value_witness
 
 end ProverX64V3Clmul.KeccakGkr.Prove.ValueWitness
