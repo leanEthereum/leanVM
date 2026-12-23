@@ -42,10 +42,10 @@ theorem env_regions {c : Cut2} (hc : c.rs = rsF) {Out : BitVec 64 → Prop}
 theorem cD_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cD
-      (PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PD rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wD ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨s0, ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
@@ -81,12 +81,12 @@ theorem cM_step (hp : Placed code k)
     {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
-      (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PM rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
     (hDS : ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S)
     (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec)
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hrs : cM.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
@@ -247,7 +247,7 @@ theorem cM_step (hp : Placed code k)
           refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_⟩ <;> omega
     have hregs := env_regions rfl hA st.data
     refine Eventually.bind (At2.call (B := cD) (H' := fun _ _ => False)
-      (P' := PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (σ := []) (res := []) (resM := [])
+      (P' := PD rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) (σ := []) (res := []) (resM := [])
       (p := 1) (lim := [(0, 0, 8)]) (clim := [(0, 488, 512), (0, 968, 1208)]) (cp := [])
       (Rc := scratch s.data ProverAsm.Statement.TranscriptTier.duplexStack)
       hA hm hpc (hDup (zOf sponge m0).2) hpre rfl hok fun st2 hq => ?_) fun st2 hA2 => cD_step h hS8 hp hA2 hJ

@@ -47,11 +47,11 @@ as after a call that dispatches and frees nothing; the `ProverState` holding the
 proof and heap as at the start (`heap0`, the openings' pointer `p`); the challenges in the point's `Vec` at
 `320(%rsp)`, whose capacity `zcap` and pointer `zp` name the one block live since the start, each byte the
 runtime's at the start or not data memory then. -/
-def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (sponge : Sponge)
+def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (sponge : Sponge)
     (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ p zcap zp, Fragment.RtF rt σ0 T sc m0 σ d ∧
-    DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d ∧
+    DispatchRt rt σ0 σ pool wp cell dtpoff T sc [] sc.lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0) (zOf sponge m0).2 proof [] (heap0 buf cap0 p) ∧
     ProverAsm.Statement.VecEAt (fun _ ↦ True) d.dmem (frameAt m0 320) (zOf sponge m0).1 ∧
     WordAt d.dmem (frameAt m0 320) 8 zcap ∧ WordAt d.dmem (frameAt m0 320 + 8#64) 8 zp ∧
@@ -266,7 +266,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! sampleVecSym) (hret : retOf st1.data = Host.addrOf (k + 3681)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
-      (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) (gC [] [] [] (c0.envAt k (startG m0) st.data) st2.data)
+      (PS rt σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0) (gC [] [] [] (c0.envAt k (startG m0) st.data) st2.data)
         st2 ∨ AtStop st2) st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
@@ -322,7 +322,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
     omega
   have harr : ∀ q, InRange wp (workerBytes * T) q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
     hs1 q fun hr => (hrdOff q (.inl (.inr (.inl hq)))).2.1 (hretS q hr)
-  have hD1 : DispatchRt rt σ0 σ0 pool wp cell T sc [] sc.lines m0 st1.data :=
+  have hD1 : DispatchRt rt σ0 σ0 pool wp cell dtpoff T sc [] sc.lines m0 st1.data :=
     DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready hk1
       (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl fun _ h => .inl h
   have hG : ∀ a, (InRange (reg st1.data .rdi) 24 a ∨ InRange (reg st1.data .rsi) psSize a) →
@@ -361,7 +361,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
     hdf2, σ', p, zcap, zp, Fragment.RtF.post hrt1 hk1 hpost hown' hkl, ?_, hps', hvec, hzc, hzp, hlive',
     fun i hi => (hbytes' _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).imp_right (Fragment.unm_of_kept hk1)⟩
   -- the walk and the call, one call that dispatches with no new lines
-  have hD2 : DispatchRt rt σ0 σ' pool wp cell T sc [] sc.lines st1.data st2.data :=
+  have hD2 : DispatchRt rt σ0 σ' pool wp cell dtpoff T sc [] sc.lines st1.data st2.data :=
     DispatchRt.of_rtPost (freed := []) hpost hD1.2.2.1
       (fun q hq _ hw => by
         have ho := hrdOff q (PoolReads.congr harr hq)

@@ -42,10 +42,10 @@ runtime at some `σ` along the fragment and since the start as after code that d
 (`RcAt`); the challenges in the
 point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memory `dz` that agrees with `d` on the
 `Vec`'s 24 bytes and its block, the block handed out since the start. -/
-def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (s : Sponge)
     (d : MachineData) : Prop :=
-  ∃ σ lines p zcap zp, Fragment.RtF rt σ0 T sc m0 σ d ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+  ∃ σ lines p zcap zp, Fragment.RtF rt σ0 T sc m0 σ d ∧ DispatchRt rt σ0 σ pool wp cell dtpoff T sc [] lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0) s proof [] (heap0 buf cap0 p) ∧
     ProverAsm.Statement.TranscriptTier.RcAt d.dmem ∧
     (∃ dz : DataMem, ProverAsm.Statement.VecEAt (fun _ ↦ True) dz (frameAt m0 320) (zOf sponge m0).1 ∧
@@ -55,28 +55,28 @@ def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVe
 
 /-- **The facts at `cM`**, after `mle_eval_par`: `Mid` at the sponge after the challenges, the value's limbs in
 ghosts 20 to 22, the direction flag clear. -/
-def PM (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PM (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 (zOf sponge m0).2 d ∧
+  Mid rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0 (zOf sponge m0).2 d ∧
     Limbs (valOf sponge stack m0) g ∧ d.df = false
 
 /-- **The facts at `cD`**, after `duplex`: `Mid` at a sponge with nothing waiting whose `observe` of the value is
 the sponge's after the challenges, the limbs, the direction flag clear. -/
-def PD (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PD (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ s, Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s d ∧ s.pending.length = 0 ∧
+  ∃ s, Mid rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0 s d ∧ s.pending.length = 0 ∧
     ProverAsm.Statement.Transcript.observed s (valOf sponge stack m0) =
       ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0) ∧
     Limbs (valOf sponge stack m0) g ∧ d.df = false
 
 /-- **The facts at `cJ`**, the store's join: `Mid` at a sponge with `c < 4` scalars waiting (ghost 23) whose
 `observe` of the value is the sponge's after the challenges, the limbs, the direction flag clear. -/
-def PJ (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PJ (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ s, Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s d ∧ s.pending.length = (g 23).toNat ∧
+  ∃ s, Mid rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0 s d ∧ s.pending.length = (g 23).toNat ∧
     (g 23).toNat < 4 ∧
     ProverAsm.Statement.Transcript.observed s (valOf sponge stack m0) =
       ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0) ∧
@@ -210,10 +210,10 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
 sponge's state then a state of `s'`. -/
 theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {s s' : Sponge} {d d' : MachineData}
-    (hM : Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s d)
+    (hM : Mid rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0 s d)
     (hfs : FsAt d'.dmem (proveOodLoc.ps m0) s') (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → MidW S m0 q) :
-    Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s' d' := by
+    Mid rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0 s' d' := by
   obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, ⟨dz, hvec, hzc, hzp, hag⟩, hfr⟩ := hM
   have hoff := fun q (hq : W q) => midW_off h hS8 (hW q hq)
   have hno : ∀ q, W q → ¬ σ.own q := fun q hq ho => by

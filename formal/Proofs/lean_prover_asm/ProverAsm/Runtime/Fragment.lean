@@ -81,6 +81,17 @@ theorem apart_of_disjoint {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k
     obtain ⟨p, h1, h2⟩ := common_of_not_apart hn hk hap
     exact h p ((inRange_iff hnw).mpr h1) ((inRange_iff hnw').mpr h2)
 
+/-- A byte of a region off the stack is not on the stack or the return address. -/
+theorem not_scratchRet_of_offStack {m : MachineData} {S : Nat} {a q : BitVec 64} {n : Nat} (hst : StackOk m S)
+    (ho : OffStack m S a n) (hq : InRange a n q) : ¬ scratchRet m S q := fun hs ↦ by
+  have hnw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap
+    rw [sub_toNat hst.1]
+    have := hst.1
+    have := hst.2.1
+    omega
+  exact not_apart ho.1 hnw hq hs ho.2
+
 section
 variable [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {Sf size : Nat}
   {rs : List (BitVec 64 × Nat)} {m : MachineData}
@@ -105,16 +116,9 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratchOffStack
 
 /-- The callees' stack below the frame and the return address are in no worker's scratch. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackScratch
-    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) (hstk : StackOk m Sf) {p : BitVec 64}
-    (hp : scratchRet m Sf p) : ¬ InRegions (sc.regions T) p := fun ⟨r, hr, hq⟩ => by
-  obtain ⟨hnw, hap⟩ := h.scratchOffStack r hr
-  have hsub := sub_toNat hstk.1
-  unfold scratchRet at hp
-  rw [inRange_iff hnw] at hq
-  rw [inRange_iff (by rw [hsub]; have := hstk.1; have := hstk.2.1; omega)] at hp
-  unfold Apart at hap
-  rw [hsub] at hp hap
-  omega
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) (hst : StackOk m Sf) {p : BitVec 64}
+    (hp : scratchRet m Sf p) : ¬ InRegions (sc.regions T) p := fun ⟨r, hr, hin⟩ ↦
+  not_scratchRet_of_offStack hst (h.scratchOffStack r hr) hin hp
 
 /-- The frame with the return slot is off every live heap block. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive

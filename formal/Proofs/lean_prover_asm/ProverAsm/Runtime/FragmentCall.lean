@@ -239,9 +239,9 @@ theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
 /-- **The bytes the pool reads at the start (`PoolReads`) are off a callee's footprint**: none of the runtime's,
 of the start's stack and return address, or of the regions `rs` the frame names (`FragmentFrame`); from
 `SharedApart` (the bytes a dispatch reads), the scratches (`PoolReady`, `FragmentFrame`) and `ScratchPre`. -/
-theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : Nat}
+theorem poolReads_off {cell dtpoff : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : Nat}
     (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0) (hstk : StackOk m0 S)
-    (hready : PoolReady σ0 T pool wp cell sc m0.dmem)
+    (hready : PoolReady σ0 T pool wp cell dtpoff sc m0.dmem)
     (hsp : ScratchPre T sc rs) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
   have hdr : ∀ hs : DispatchReads pool wp T cell m0.dmem q,

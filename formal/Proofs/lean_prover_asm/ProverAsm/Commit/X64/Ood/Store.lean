@@ -55,10 +55,10 @@ code that dispatches from the start and may free the proof's old block; the `Pro
 observed the value, its proof in `pv`'s block with room for the value, the old block or one grown from it
 (`Regrown`, `BlockOk`), the rest of its heap as at the start; the challenges in the point's `Vec` (`PointAt`), its
 block handed out since the start. -/
-def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (p zcap zp : Nat) (pv : VecHdr) (d : MachineData) : Prop :=
-  DispatchRt rt σ0 σ pool wp cell T sc [(buf, cap0)] lines m0 d ∧
+  DispatchRt rt σ0 σ pool wp cell dtpoff T sc [(buf, cap0)] lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0)
       (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) proof []
       { heap0 buf cap0 p with proof := pv } ∧
@@ -67,20 +67,20 @@ def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitV
     Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
 
 /-- **The facts at `cR`**, after `do_reserve_and_handle`: `Room`, the value's limbs, the direction flag clear. -/
-def PR (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PR (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ lines p zcap zp pv, Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d ∧
+  ∃ σ lines p zcap zp pv, Room rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d ∧
     Limbs (valOf sponge stack m0) g ∧ d.df = false
 
 /-- **The facts at `cW`**, the append: `Room`; the proof's length (ghost 24), RBP and R13 the words at
 `1696(%rsp)` and `136(%rsp)` (ghosts 25, 26), region 1 (ghost 27) the 24 bytes after the proof's; the value's
 limbs; the direction flag clear. -/
-def PW (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PW (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ lines p zcap zp, ∃ pv : VecHdr,
-    Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d ∧
+    Room rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d ∧
     g 24 = BitVec.ofNat 64 proof.length ∧ g 27 = pv.ptr + BitVec.ofNat 64 proof.length ∧
     g 25 = BitVec.ofNat 64 (frameWord m0 1696) ∧ g 26 = BitVec.ofNat 64 (frameWord m0 136) ∧
     Limbs (valOf sponge stack m0) g ∧ d.df = false
@@ -130,10 +130,10 @@ count `c` (`StoredAt`) and wrote only `limSt`, `Mid` holds at the sponge that ob
 theorem store_mid (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
     {S' : SState} {d : MachineData} (hm : Match (cJ.envAt k g st.data) S' d) (hw : writesWithin S' limSt = true)
     (hst : StoredAt S' (g 23).toNat) :
-    Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0
+    Mid rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 m0
       (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) d := by
   obtain ⟨s, hMid, hc, hc4, hobs, hlimbs, -⟩ := hA.p
   have hF := h.2.2.1
@@ -189,12 +189,12 @@ block (region 1 in it). -/
 theorem room_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
     {S' : SState} {st' : MachineState} (hm : Match (cJ.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Host.addrOf (k + cW.i)) (hw : writesWithin S' limSt = true) (hst : StoredAt S' (g 23).toNat)
     (hok : edgeOk2 σJ cJ cW 1 S' limJ = true) (hcond : fullC.eval (cJ.envAt k g st.data) = false) :
     At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st' := by
+      (PW rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st' := by
   obtain ⟨-, -, hF, hRt, hready, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
     ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
@@ -334,14 +334,14 @@ theorem cJ_step (hp : Placed code k)
     (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PJ rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g st)
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hRes : ∀ (S' : SState) (st1 : MachineState), ResLeaf (cJ.envAt k g st.data) (g 23).toNat S' →
       Match (cJ.envAt k g st.data) S' st1.data →
       st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym →
       retOf st1.data = Host.addrOf (k + 7231) → Eventually (step1 Host.exe) R st1)
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PW rt S σ0 T pool wp cell dtpoff sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hrs : cJ.rs[0]? = some (17, 2896) := rfl
   obtain ⟨_, -, -, hc4, -, -, -⟩ := hA.p

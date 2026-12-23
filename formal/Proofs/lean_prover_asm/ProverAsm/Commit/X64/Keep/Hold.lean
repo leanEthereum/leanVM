@@ -47,7 +47,7 @@ def NttK (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : P
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 omit [Kraken.Labels] in
@@ -63,7 +63,7 @@ def Writes (S : Nat) (m0 : MachineData) (o n : Nat) (σ : RtState) (d : MachineD
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ (d.dmem.get? a).isNone
 
 /-- **The callees' return slot** is a frame byte outside the slot `o`. -/
-theorem writes_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n : Nat} (hon : o + n ≤ 2888)
+theorem writes_ret (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) {o n : Nat} (hon : o + n ≤ 2888)
     {σ : RtState} {d : MachineData} {a : BitVec 64}
     (ha : (rspOf m0).toNat - 8 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) : Writes S m0 o n σ d a := by
   have hF := h.2.2.1
@@ -76,7 +76,7 @@ theorem writes_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   omega
 
 /-- **Another frame slot** `o'` of `n'` bytes, apart from the slot `o`, is frame bytes outside it. -/
-theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n o' n' : Nat}
+theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) {o n o' n' : Nat}
     (hon : o + n ≤ 2888) (ho'n' : o' + n' ≤ 2888) (hap : o + n ≤ o' ∨ o' + n' ≤ o) {σ : RtState}
     {d : MachineData} {a : BitVec 64} (ha : InRange (frameAt m0 o') n' a) : Writes S m0 o n σ d a := by
   have hF := h.2.2.1
@@ -92,7 +92,7 @@ theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
 
 /-- **A slot and its buffers keep their bytes**: the slot `o` of `n` bytes of the frame and blocks handed out
 along the fragment, live at `σ`, across a change of memory that writes only `Writes`. -/
-theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
+theorem same_on (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
     {d d' : MachineData} (hrt : RtK rt σ0 T sc m0 σ d) (hk0 : Kept m0.dmem d.dmem) {o n : Nat}
     (hon : o + n ≤ 2888) {bufs : List (BitVec 64 × Nat)} (hb : ∀ r ∈ bufs, 0 < r.2 → FreshK σ0 σ m0 r d)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 o n σ d a)

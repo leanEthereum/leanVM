@@ -64,7 +64,7 @@ def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
   let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
   let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧
     KsAt m.dmem (reg m .rsi) table ∧ (reg m .rdx).toNat = table.length ∧
     BytesAt m.dmem (reg m .rcx) (point.flatMap E.toBytes) ∧ (reg m .r8).toNat = point.length ∧
     point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧
@@ -80,7 +80,7 @@ again; memory changed only in the result, `IN_TASK` and what code that dispatche
 the next dispatch (`DispatchPost`). -/
 def MleEvalParPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m m' : MachineData) : Prop :=
-  ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
+  ∃ σ', DispatchPost rt S σ σ' pool wp cell dtpoff T sc
       (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (sc.tbs 0 + dtpoff) 1 p) m.dmem m m' ∧
     WordAt m'.dmem (sc.tbs 0 + dtpoff) 1 0 ∧ BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes
 
@@ -107,7 +107,7 @@ def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell t
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
   let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
   let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧
     KsAt m.dmem (reg m .rsi) table ∧ (reg m .rdx).toNat = table.length ∧
     BytesAt m.dmem (reg m .rcx) (point.flatMap E.toBytes) ∧ (reg m .r8).toNat = point.length ∧
     point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧

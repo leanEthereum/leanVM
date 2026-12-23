@@ -49,7 +49,7 @@ theorem standardTables_pos : ∀ r ∈ ProverAsm.Statement.tableRegions standard
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
 theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -64,7 +64,7 @@ theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bi
 
 /-- **`standard`'s call to `cS`**: from `wN`'s leaf at the call, `standard`'s contract (with `Sr + 8 ≤ S` bytes of
 stack) returns at `cS` with `PS`, or the run stops. -/
-theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+theorem std_call (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hstd : StandardSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T sc lanes m0) g st)
     (hm : Match (cN.envAt k g st.data) wN.S0 st1.data)

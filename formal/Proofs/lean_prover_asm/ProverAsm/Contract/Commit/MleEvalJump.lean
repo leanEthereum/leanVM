@@ -34,17 +34,6 @@ theorem inRange_of_lt {b : BitVec 64} {n i : Nat} (h : i < n) : InRange b n (b +
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
-/-- A byte of a region off the stack is not on the stack or the return address. -/
-theorem not_scratchRet_of_offStack {m : MachineData} {S : Nat} {a q : BitVec 64} {n : Nat} (hst : StackOk m S)
-    (ho : OffStack m S a n) (hq : InRange a n q) : ¬ scratchRet m S q := fun hs ↦ by
-  have hnw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
-    unfold NoWrap
-    rw [Fragment.sub_toNat hst.1]
-    have := hst.1
-    have := hst.2.1
-    omega
-  exact Fragment.not_apart ho.1 hnw hq hs ho.2
-
 theorem length_flatMap_K : ∀ xs : List K, (xs.flatMap K.toBytes).length = 8 * xs.length
   | [] => rfl
   | x :: xs => by
@@ -98,7 +87,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
       tlsIndexRegions [tlsIndex] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))),
       ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q :=
-    fun r hr q hq ↦ not_scratchRet_of_offStack hstk (hrg.1 r hr).1 hq
+    fun r hr q hq ↦ Fragment.not_scratchRet_of_offStack hstk (hrg.1 r hr).1 hq
   have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q :=
     fun q hq ↦ ag q (hsa.2.2.2 q (.inl (.inr (.inl hq)))).1
   have hroSub : (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)).Sublist
@@ -130,7 +119,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     · exact (hsa.2.2.2 q (.inr (.inr (.inl hq)))).1
     · exact (hsa.2.2.2 q (.inr (.inr (.inr (.inl hq))))).1
     · exact (hsa.2.2.2 q (.inr (.inr (.inr (.inr hq))))).1
-    · exact not_scratchRet_of_offStack hstk
+    · exact Fragment.not_scratchRet_of_offStack hstk
         (hss _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩)) hq
   · -- The table.
     rw [hrsi]
@@ -148,7 +137,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   · -- The tables: their own `BufAt` keeps them off the stack.
     intro t ht
     obtain ⟨hb, ⟨hm, hnw, hap⟩, hal'⟩ := htab t ht
-    refine ⟨fun i hi ↦ (ag _ (not_scratchRet_of_offStack hstk ⟨hnw, hap⟩ (inRange_of_lt hi))).trans (hb i hi),
+    refine ⟨fun i hi ↦ (ag _ (Fragment.not_scratchRet_of_offStack hstk ⟨hnw, hap⟩ (inRange_of_lt hi))).trans (hb i hi),
       ⟨fun i hi ↦ hk _ (hm i hi), hnw, ?_⟩, hal'⟩
     unfold stackOf
     rw [hrsp]

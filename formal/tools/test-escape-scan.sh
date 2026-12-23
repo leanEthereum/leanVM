@@ -184,11 +184,11 @@ def f := addDecl
 LEAN
 # A pinned word: its reviewed number of uses in the file's code passes, one more is a hit, and a mention in a comment
 # is not a use.
-leaves=formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean
-at "$leaves" 0 < "$here/../../$leaves"
-{ cat "$here/../../$leaves"; printf '%s\n' '-- addDecl' '/-- addDecl -/' 'def g := 1'; } | at "$leaves" 0
-{ cat "$here/../../$leaves"; echo 'def f := addDecl'; } | at "$leaves" 1
-grep -qF 'beyond its 4 reviewed occurrences' "$work/$leaves.out"
+walk=formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean
+at "$walk" 0 < "$here/../../$walk"
+{ cat "$here/../../$walk"; printf '%s\n' '-- implemented_by' '/-- implemented_by -/' 'def g := 1'; } | at "$walk" 0
+{ cat "$here/../../$walk"; echo 'def f := implemented_by'; } | at "$walk" 1
+grep -qF 'beyond its 1 reviewed occurrences' "$work/$walk.out"
 # A lone carriage return: Lean ends the line comment only at the newline, so `sorry` is code, while a reader with
 # universal newlines ends it at the return and reads `/-` as an opener that hides `sorry`.
 printf 'theorem t : 1 = 2 := by\n-- \r/-\n  sorry\n-- -/\n' | case_ lone_cr 1
