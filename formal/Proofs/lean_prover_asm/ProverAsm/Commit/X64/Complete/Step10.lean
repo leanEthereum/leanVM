@@ -145,7 +145,7 @@ end PreC
 /-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
 `level + t`, to `c10r`. -/
 theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    (hp : PreC c) {g : Nat → BitVec 64} (hHM : HashManyR c (g 21).toNat (g 22).toNat (g 20).toNat tr)
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
@@ -154,7 +154,7 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
   have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
   obtain ⟨hL, -, hn0, -, hHle⟩ := hp.group_bounds hG
   have hG' := hG
-  obtain ⟨-, hok, hfuel, hcL, ⟨kk, hkk⟩, haln, hin, -⟩ := hG'
+  obtain ⟨-, hok, hfuel, hcL, ⟨kk, hkk⟩, haln, hin, hne, -⟩ := hG'
   generalize hLd : (g 21).toNat = L at *
   generalize hFd : (g 22).toNat = F at *
   generalize hnd : (g 20).toNat = n at *
@@ -230,7 +230,9 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     rfl
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrdx
     hrcx hr8 hr9
-  have hacc := hp.call_acc hN hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrcx hr8 hr9
+  have hcl : c.climbOf L F n = (F, climbHeight 4 n) := by simp [Call.climbOf, hne]
+  have hacc := hp.call_acc hrsp (L := L) (F := F) (n := n) (t := t) rfl (by rw [hcl]) rfl
+    (by rw [hcl]; exact ht) hrdi hrsi hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
       InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   -- The parents' slots, in the buffer.
