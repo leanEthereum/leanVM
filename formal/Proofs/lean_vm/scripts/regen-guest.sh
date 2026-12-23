@@ -375,7 +375,7 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_exes3=(deployed) after_pre2=(memory pows callees)
 after_programs=(export)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
-after_callees=(core_ir) after_deployed=(pre2)
+after_callees=(core_ir core_valnames) after_deployed=(pre2)
 after_changes=(core_ir)
 after_pows=(exes2)
 after_vt=(core_ir core_valnames)
@@ -389,7 +389,7 @@ after_count_gen=(whir_queries memory deployed)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(tables deployed)
-after_backend_obl=(decoder) after_traced=(pre2) after_pieces=(traced) after_placed=(exes3)
+after_backend_obl=(decoder core_vsat) after_traced=(pre2) after_pieces=(traced) after_placed=(exes3)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or its first
 # generators' files (`FIRST`) only.
 early_build() {
