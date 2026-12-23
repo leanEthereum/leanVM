@@ -191,7 +191,14 @@ end
 
 /-- **A step that writes the frame only**: data memory kept, memory changed only in the frame's `fsz` bytes. -/
 def FrameStep (O : Offs) (c : Call) (d d' : MachineData) : Prop :=
-  Kept d.dmem d'.dmem ∧ SameOutside d.dmem d'.dmem fun q => (fb O c).toNat ≤ q.toNat ∧ q.toNat < (fb O c).toNat + O.fsz
+  d'.df = d.df ∧ Kept d.dmem d'.dmem ∧
+    SameOutside d.dmem d'.dmem fun q => (fb O c).toNat ≤ q.toNat ∧ q.toNat < (fb O c).toNat + O.fsz
+
+/-- **Memory since the entry**, up to the dispatch: the direction flag clear, data memory kept, memory changed only on
+the call's stack and in the bytes the fill writes. -/
+def MemAt [Kraken.Labels] (c : Call) (d : MachineData) : Prop :=
+  d.df = false ∧ Kept c.m0.dmem d.dmem ∧
+    ∀ p, ¬ scratchRet c.m0 c.S p → ¬ InRegions c.ws p → d.dmem.get? p = c.m0.dmem.get? p
 
 /-! ## Memory up to the dispatch -/
 
@@ -276,6 +283,40 @@ theorem not_off_of_frame {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.
   obtain ⟨h1, h2⟩ := frame_of_inLim hfx hA0 h
   exact hq.not_frame he hS ((inRange_iff (frame_nw he hS)).mpr ⟨h1, by omega⟩)
 
+/-- **Memory since the entry** across a step that writes the frame only. -/
+theorem MemAt.step {d d' : MachineData} (h : MemAt c d) (hs : FrameStep O c d d') : MemAt c d' := by
+  refine ⟨hs.1.trans h.1, h.2.1.trans hs.2.1, fun p h1 h2 => (hs.2.2 p fun hf => h1 ?_).trans (h.2.2 p h1 h2)⟩
+  exact frame_ret he hS ((inRange_iff (frame_nw he hS)).mpr ⟨hf.1, by omega⟩)
+
+omit he hS in
+/-- `filled`'s region (`10`) at a cut with the head's aliases: the context plus `96`. -/
+theorem base10 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hAr : A.rs = rsH O)
+    (hAa : A.aliases = aliasH O) (d : MachineData) : (A.envAt k g d).base 10 = off c.ctx 96 := by
+  have hal := hA.m.aliases (.ptr 1 96) 10 0 (by rw [show A.S.aliases = A.aliases from rfl, hAa]; rfl)
+  change (A.envAt k g st.data).base 1 + BitVec.ofInt 64 96 = _ at hal
+  rw [rsH_base hAr g st.data (r := 1) (j := 4) (n := 96) rfl, rsH_base hAr g st.data (r := 10) (j := 25) (n := 8) rfl,
+    show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
+  have hg4 : g 4 = c.ctx := hA.fixed.regs .rsi
+  rw [rsH_base hAr g d (r := 10) (j := 25) (n := 8) rfl, ← hal, hg4]
+  rfl
+
+/-- **A byte of the frame's or `filled`'s range** at a cut with the head's regions and aliases: on the call's stack
+or one of the bytes the fill writes. -/
+theorem lim_ws {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hAr : A.rs = rsH O)
+    (hAa : A.aliases = aliasH O) {l : List (Nat × Nat × Nat)} (hl : ∀ q ∈ l, q = (0, 0, O.fsz) ∨ q = (10, 0, 8))
+    {d : MachineData} {p : BitVec 64} (h : InLim (A.envAt k g d) l p) : scratchRet c.m0 c.S p ∨ InRegions c.ws p := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  rcases hl q hq with rfl | rfl
+  · obtain ⟨f1, f2⟩ := frame_of_inLim hA.fixed (by rw [hAr]; rfl) ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
+    exact .inl (frame_ret he hS ((inRange_iff (frame_nw he hS)).mpr ⟨f1, by omega⟩))
+  · have hb10 : (A.envAt k g d).base 10 = b := Env.base_eq hb
+    rw [base10 hA hAr hAa] at hb10
+    subst hb10
+    have hnw := (he.regions.1 (off c.ctx 96, 8) (by simp [Call.ws])).1.1
+    exact .inr ⟨(off c.ctx 96, 8), by simp [Call.ws], (inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩⟩
+
 /-- **The bytes the fill reads are as at the entry**, at a cut with the head's regions and aliases whose dirty ranges
 are the frame's and `filled`'s: a byte the fill reads that is data memory at the entry. -/
 theorem reads_eq {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -284,22 +325,10 @@ theorem reads_eq {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
     (hp : c.a.reads p) (hmap : (c.m0.dmem.get? p).isSome) : st.data.dmem.get? p = c.m0.dmem.get? p := by
   refine hA.frame p fun h => ?_
   have hoff := off_reads he hp
-  rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
-  · rcases hAd q hq with rfl | rfl
-    · exact not_off_of_frame he hS hA.fixed (by rw [hAr]; rfl) ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩ hoff
-    · -- `filled`, the context plus `96`: among the bytes the fill writes, which it does not read
-      have hb10 : (A.envAt k g st.data).base 10 = b := Env.base_eq hb
-      have hal := hA.m.aliases (.ptr 1 96) 10 0 (by rw [show A.S.aliases = A.aliases from rfl, hAa]; rfl)
-      change (A.envAt k g st.data).base 1 + BitVec.ofInt 64 96 = _ at hal
-      rw [hb10, rsH_base hAr g st.data (r := 1) (j := 4) (n := 96) rfl] at hal
-      have hg4 : g 4 = c.ctx := hA.fixed.regs .rsi
-      have e : b = off c.ctx 96 := by
-        rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
-        rw [← hal, hg4]; rfl
-      subst e
-      have hnw := (he.regions.1 (off c.ctx 96, 8) (by simp [Call.ws])).1.1
-      refine (he.readsOff p hp).2.2.1 ⟨(off c.ctx 96, 8), by simp [Call.ws], ?_⟩
-      exact (inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩
+  rcases h with h | h | h | h
+  · rcases lim_ws he hS hA hAr hAa hAd h with h | h
+    · exact hoff.2 h
+    · exact (he.readsOff p hp).2.2.1 h
   · exact h
   · exact hoff.not_out he hS h
   · simp only [Unm, Option.isNone_iff_eq_none] at h
@@ -369,7 +398,7 @@ theorem head_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
   exact At2.next (B := B) (σ := σ) (p := 11) (lim := [(0, 0, O.fsz)]) (H' := fun _ _ => False) hA hm hpc hok
     (fresh2_none (by rw [hBr]; rfl)) hal (fun q hq => by rw [hBb] at hq; cases hq)
     (fun a h => covered_cov (ex := []) (H := fun _ => False) (H' := fun _ => False) (fun _ _ => rfl) hcov
-      (fun _ h => h) a h) (hP ⟨hm.kept_ro hA.wf, hso.mono fun q h => frame_of_inLim hA.fixed (by rw [hAr]; rfl) h⟩)
+      (fun _ h => h) a h) (hP ⟨hm.df, hm.kept_ro hA.wf, hso.mono fun q h => frame_of_inLim hA.fixed (by rw [hAr]; rfl) h⟩)
 
 omit hS in
 /-- Window `j`'s words in the windows' slices at the entry. -/

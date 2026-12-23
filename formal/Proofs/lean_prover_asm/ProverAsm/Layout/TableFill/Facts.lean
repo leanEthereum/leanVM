@@ -226,6 +226,21 @@ theorem stack_nw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
   unfold NoWrap; rw [rsp_sub h0]; omega
 
 omit hS in
+/-- **The `tls_index`'s bytes** are off the stack and none of the bytes the fill writes. -/
+theorem tls_off {i : Nat} (hi : i < 16) :
+    ¬ scratchRet c.m0 c.S (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) ∧
+      ¬ InRegions c.ws (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) := by
+  have hmem : (addrOf inTaskTlsIndexLabel, 16) ∈ c.ws ++ vtR ++ tlR := by simp [tlR, ProverAsm.Statement.tlsIndexRegions]
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := he.regions.1 _ hmem
+  refine ⟨not_inRange_of_apart' hap hnw (stack_nw he) (inRange_add _ hi), fun ⟨r, hr, hin⟩ => ?_⟩
+  have hpw := he.regions.2
+  rw [List.pairwise_append] at hpw
+  have hr' : r ∈ c.ws ++ vtR := List.mem_append_left _ hr
+  have hap2 := hpw.2.2 r hr' (addrOf inTaskTlsIndexLabel, 16) (by simp [tlR, ProverAsm.Statement.tlsIndexRegions])
+  obtain ⟨⟨hnw2, -⟩, -, -⟩ := he.regions.1 r (List.mem_append_left _ hr')
+  exact not_inRange_of_apart' hap2 hnw2 hnw hin (inRange_add _ hi)
+
+omit hS in
 /-- The context's bytes are off the stack. -/
 theorem off_reads {p : BitVec 64} (h : c.a.reads p) : Off c p :=
   ⟨(he.readsOff p h).1, (he.readsOff p h).2.1⟩
@@ -250,6 +265,25 @@ theorem off_got {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : Of
 end
 
 end
+
+/-- **The entry's regions but the frame are off the stack**: the context's 96 bytes, the windows' slices, the
+read-only data at their labels. -/
+theorem static_off [Kraken.Labels] {O : Offs} {c : Call} (he : Entry c) (hn : O.nCols = c.n) (hpos : 0 < O.nCols) :
+    ∀ r ∈ [(reg c.m0 .rsi, 96), (reg c.m0 .rdx, 16 * O.nCols), (addrOf topologyLabel, 20),
+      (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8), (gotAddr "syscall", 8), (gotAddr "memcpy", 8)],
+      0 < r.2 ∧ ∀ i < r.2, Off c (r.1 + BitVec.ofNat 64 i) := by
+  have hsy : "syscall" ∈ runtimeSyms := by decide
+  have hmc : "memcpy" ∈ runtimeSyms := by decide
+  intro r hr
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨by simp, fun i hi => off_reads he (he.ctxReads i hi)⟩
+  · exact ⟨by omega, fun i hi => off_reads he (he.wslReads i (by rw [← hn]; exact hi))⟩
+  · exact ⟨by simp, fun i hi => off_static he (.inr (.inl (inRange_add _ hi)))⟩
+  · exact ⟨by simp, fun i hi => off_static he (.inr (.inr (.inl (inRange_add _ hi))))⟩
+  · exact ⟨by simp, fun i hi => off_static he (.inr (.inr (.inr (.inr (inRange_add _ hi)))))⟩
+  · exact ⟨by simp, fun i hi => off_got he hsy hi⟩
+  · exact ⟨by simp, fun i hi => off_got he hmc hi⟩
 
 /-! ## The entry -/
 
@@ -283,19 +317,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
     · exact hpool.1.1 j h8
     · have := hpool.2.1.1 (j - 8) (by omega)
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (j - 8) = j by omega] at this
-  have offR : ∀ r ∈ [(reg c.m0 .rsi, 96), (reg c.m0 .rdx, 16 * O.nCols), (addrOf topologyLabel, 20),
-      (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8), (gotAddr "syscall", 8), (gotAddr "memcpy", 8)],
-      0 < r.2 ∧ ∀ i < r.2, Off c (r.1 + BitVec.ofNat 64 i) := by
-    intro r hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨by simp, fun i hi => off_reads he (he.ctxReads i hi)⟩
-    · exact ⟨by omega, fun i hi => off_reads he (he.wslReads i (by rw [← hn]; exact hi))⟩
-    · exact ⟨by simp, fun i hi => off_static he (.inr (.inl (inRange_add _ hi)))⟩
-    · exact ⟨by simp, fun i hi => off_static he (.inr (.inr (.inl (inRange_add _ hi))))⟩
-    · exact ⟨by simp, fun i hi => off_static he (.inr (.inr (.inr (.inr (inRange_add _ hi)))))⟩
-    · exact ⟨by simp, fun i hi => off_got he hsy hi⟩
-    · exact ⟨by simp, fun i hi => off_got he hmc hi⟩
+  have offR := static_off he hn hn0
   have base : ∀ r b n, ((c0 O os).regions (entryG c.m0 O.fsz labs))[r]? = some (b, n) → env.base r = b :=
     fun r b n h => Env.base_eq (env := env) (r := r) (n := n) (by rw [hL]; exact h)
   have hwf : env.WFRo := by
