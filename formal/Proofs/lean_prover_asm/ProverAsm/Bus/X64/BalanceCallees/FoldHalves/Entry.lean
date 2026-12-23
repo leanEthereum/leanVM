@@ -15,8 +15,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.BalanceCallees
 open ProverX64V3Clmul.Bus.Closure7Closure0FromIter (code)
-open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat toNat_off)
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat toNat_off unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Shim.Callees (rtpre_callee scratch_out)
 
 set_option Elab.async false
@@ -201,7 +201,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_frame hpre hS hA hstd hm wwCall (by decide) hrt
     have hPc := rtpre_callee (fpre hpre) hSr (by decide) hrsp hk1 hrt1.1 hrt1.2.1.2
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hm.df.trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl
       (σ := σCall) (res := [(.rax, 25)]) (resM := []) (p := 5) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       okCall ?_) fun st2 h => .inr ⟨_, h⟩

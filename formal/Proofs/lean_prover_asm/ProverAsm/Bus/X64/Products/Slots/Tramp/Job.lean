@@ -210,20 +210,20 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       · exact absurd (by rw [hq]; rfl) fun h ↦ hp (.inr (.inr (.inl h)))
       · rfl
     refine ⟨ScratchAt.of_sameOutside hsa hkeptT hsoM fun q hq hm h ↦ ?_, fun h ↦ by rw [hkl]; exact hlv h,
-      hdis, fun q hq h ↦ ?_⟩
+      hdis, fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩⟩
     · have hq' : InScratch (scratchCell (tbs j) dtp) (lines j) (scratchCell (tbs j) dtp + BitVec.ofNat 64 q) :=
         .inl (inRange_self_add hq (by decide))
       rcases h with h | h | h | h
       · exact (hoff _ (.inr (by rw [scratchRet_iff hx.st]; rw [scratch_iff hx.st] at h; omega))).2.2 j hj hq'
-      · exact hcown _ (inRange_self_add hq (by decide)) h
+      · exact (hcown _ (inRange_self_add hq (by decide))).1 h
       · simp_all
       · rcases h with h | h | ⟨j', _, hj', hw⟩
         · exact (hoff _ (.inr (hlowR _ h))).2.2 j hj hq'
         · exact (hoff _ (.inl (hx.slotB_JS h))).2.2 j hj hq'
         · exact (hoff _ (.inl (hWJS j' hj' _ hw))).2.2 j hj hq'
     · rcases hown' q h with h | h
-      · exact hcown q hq h
-      · have := hsa.2.2.2.2.2.2.2.2 (q - scratchCell (tbs j) dtp).toNat hq
+      · exact (hcown q hq).1 h
+      · have := hsa.2.2.2.2.2.2.2.2.1 (q - scratchCell (tbs j) dtp).toNat hq
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
         simp_all
 

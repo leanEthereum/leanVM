@@ -90,12 +90,36 @@ theorem SlotsAt.extract0 {d : DataMem} {a : BitVec 64} {xs : Array (Option E)} (
 section
 variable [Host] {x : Ctx}
 
+/-- **`memcpy`'s GOT slot at a call** from RSP the frame's base, apart from two frame ranges: from the
+slot's apartness from the frame's first `fsz + 7` bytes (`RtPre.gotAt`). -/
+theorem Ok.gotMemcpyF (hx : Ok x) {σ : RtState} {m1 : MachineData} (hrt : RtPre x.rt x.S' σ m1)
+    {o1 n1 o2 n2 : Nat} (h1 : o1 + n1 < fsz + 8) (h2 : o2 + n2 < fsz + 8) :
+    GotAt m1 x.S' [(off x.fb o1, n1), (off x.fb o2, n2)] ["memcpy"] := by
+  have hfb := hx.frameNoWrap
+  unfold NoWrap at hfb
+  have e : ∀ o, o < fsz + 8 → (off x.fb o).toNat = x.fb.toNat + o := fun o ho ↦ toNat_off (by omega)
+  obtain ⟨⟨hg, hpw⟩, -⟩ := RtPre.gotAt hrt (syms := ["memcpy"]) (by decide)
+    (areas := [(off x.fb 0, fsz + 7)]) fun a ha ↦ by
+      rw [List.mem_singleton] at ha
+      subst ha
+      exact ⟨by unfold NoWrap; rw [e 0 (by omega)]; omega, by omega, hx.gotApartF (by omega)⟩
+  refine ⟨fun l hl ↦ ?_, hpw⟩
+  obtain ⟨hb, hnw, hst, hA⟩ := hg l hl
+  have hF := hA _ (List.mem_singleton_self _)
+  refine ⟨hb, hnw, hst, fun a ha ↦ ?_⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+  unfold Apart at hF ⊢
+  rw [e 0 (by omega)] at hF
+  rcases ha with rfl | rfl
+  · rw [e o1 (by omega)]; omega
+  · rw [e o2 (by omega)]; omega
+
 /-- **`products_into`'s constants at a call** from RSP the frame's base, apart from frame ranges. -/
 theorem Ok.prodRodata (hx : Ok x) {m1 : MachineData} (hrs : rspOf m1 = x.fb) (hr1 : x.y.ReadsAt m1.dmem)
     {o1 n1 o2 n2 : Nat} (h1 : o1 + n1 < fsz + 8) (h2 : o2 + n2 < fsz + 8) :
     RodataPre x.S' productsIntoRodata [(off x.fb o1, n1), (off x.fb o2, n2)] m1 := by
   have hrod := hx.inv.2.2.2.2.2.2.1
-  refine ⟨fun t ht ↦ ⟨R.rodata hr1 t ht, ⟨fun i hi ↦ ?_, (hrod t ht).1, ?_⟩, (hrod t ht).2.1⟩, ?_⟩
+  refine ⟨fun t ht ↦ ⟨⟨R.rodata hr1 t ht, (hrod t ht).2.1⟩, fun i hi ↦ ?_, (hrod t ht).1, ?_⟩, ?_⟩
   · have := R.rodata hr1 t ht i hi
     show (m1.dmem.get? (addrOf t.1 + _)).isSome = true
     rw [this]; rfl
@@ -258,7 +282,7 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
   have hfr4 : 3264 + 24 * (liveB x.y t ci j / 4) < fsz + 8 := by omega
   have hpre : ProductsIntoPre x.S' cur st1.data := by
     refine ⟨hdf1, (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
-      by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_⟩
+      by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [e_rdi, e_rdx, hcl]; exact hx.prodRodata hrs hr1 hfr1 hfr4
     · rw [e_rdi]
       have := esAt_vals (SlotsAt.extract0 h1' (n := liveB x.y t ci j) (by rw [size_lvsB]; omega))
@@ -274,6 +298,8 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
       unfold Apart
       rw [toNat_off (by omega), toNat_off (by omega)]
       omega
+    · rw [e_rdi, e_rdx, hcl]; exact hx.gotMemcpyF (hx.rtPreF hrs hk1 hrtσ hown) hfr1 hfr4
+    · rw [hcl]; omega
   refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc (hps cur) hpre rfl
       (σ := σP) (res := [(.rax, 42), (.rdx, 43)]) (p := 12) (clim := [(0, 3264, 15552)])
       e_filled_prod1 (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
@@ -389,7 +415,7 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S'
   have hfr4 : 192 + 24 * (liveB x.y t ci j / 4 / 4) < fsz + 8 := by omega
   have hpre : ProductsIntoPre x.S' cur st1.data := by
     refine ⟨hdf1, (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
-      by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_⟩
+      by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [e_rdi, e_rdx, hcl]; exact hx.prodRodata hrs hr1 hfr1 hfr4
     · rw [e_rdi]
       exact esAt_vals (SlotsAt.extract0 h4' (n := liveB x.y t ci j / 4)
@@ -404,6 +430,8 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S'
       unfold Apart
       rw [toNat_off (by omega), toNat_off (by omega)]
       omega
+    · rw [e_rdi, e_rdx, hcl]; exact hx.gotMemcpyF (hx.rtPreF hrs hk1 hrtσ hown) hfr1 hfr4
+    · rw [hcl]; omega
   refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc (hps cur) hpre rfl
       (σ := []) (res := []) (p := 12) (clim := [(0, 192, 3264)])
       e_prod1_prod2 (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
