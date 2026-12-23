@@ -51,13 +51,23 @@ theorem gatheredPasses_fst (pool : Pool) (t : AdditiveNtt) (p : Plan) (firstRow 
     rw [gatheredPasses_fst pool t p firstRow held rest]
     split <;> simp
 
-/-- A plan that reads the lanes has a gathered pass. -/
-theorem gathered_ne_nil_of_readsLanes {p : Plan} (h : p.readsLanes = true) : p.gathered ≠ [] := by
-  simp only [Plan.readsLanes, Bool.and_eq_true, decide_eq_true_eq] at h
+/-- A plan with layers before `deep_start` has a gathered pass. -/
+theorem gathered_ne_nil {p : Plan} (h : p.start < p.deepStart) : p.gathered ≠ [] := by
   unfold Plan.gathered
   obtain ⟨k, hk⟩ : ∃ k, p.deepStart - p.start = k + 1 := ⟨p.deepStart - p.start - 1, by omega⟩
   rw [hk, Plan.gatheredFrom]
-  simp [h.1.1]
+  simp [h]
+
+/-- A plan with no layer before `deep_start` has no gathered pass. -/
+theorem gathered_nil {p : Plan} (h : ¬ p.start < p.deepStart) : p.gathered = [] := by
+  unfold Plan.gathered
+  rw [show p.deepStart - p.start = 0 by omega]
+  rfl
+
+/-- A plan that reads the lanes has a gathered pass. -/
+theorem gathered_ne_nil_of_readsLanes {p : Plan} (h : p.readsLanes = true) : p.gathered ≠ [] := by
+  simp only [Plan.readsLanes, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact gathered_ne_nil h.1.1
 
 /-- **On a lane-major message the model defers exactly when the sink is set, `defer` holds and the plan fuses
 rows**: the stages before the deep pass leave the source's replicas. -/
