@@ -116,7 +116,7 @@ theorem vertical_products_spec [Host] {k : Nat} (hp : Placed code k) {Sk : Nat} 
     ProverAsm.Bus.X64.ProductsInto.VerticalProductsSpec Sk := by
   intro a b c d m0 hpre
   have hf := kf_of hpre hSk
-  obtain ⟨hdf0, -, -, ⟨htab, -⟩, ha, hb, hc, hd, -⟩ := hpre
+  obtain ⟨hdf0, -, -, ⟨⟨htab, -⟩, -⟩, ha, hb, hc, hd, -⟩ := hpre
   have hl : Kraken.label! ProverAsm.Bus.X64.ProductsInto.kernelLabel = Host.addrOf (k + 0) :=
     hp.label (j := 0) (by decide)
   rw [hl]

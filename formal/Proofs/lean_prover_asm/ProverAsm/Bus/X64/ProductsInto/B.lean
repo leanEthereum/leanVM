@@ -104,7 +104,7 @@ variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The table's words at the entry are `tblConst`'s. -/
 theorem tblWord_eq (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 4) : tblWord m0 i = tblConst i := by
-  obtain ⟨⟨hb, -, -⟩, -⟩ := tbl_facts hpre
+  obtain ⟨⟨⟨hb, -⟩, -⟩, -⟩ := tbl_facts hpre
   unfold tblWord tblConst
   congr 2
   apply List.map_congr_left
