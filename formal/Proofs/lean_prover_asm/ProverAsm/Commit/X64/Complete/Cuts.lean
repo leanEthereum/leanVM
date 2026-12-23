@@ -144,16 +144,16 @@ def cX : Cut2 where
   ro := [1, 2]
   aliases := [(.bin .add .W64 (.var 37) (.bin .mul .W64 (.var 40) (.lit 8)), 3, 0)]
 
-/-- Right after the `lock xadd`: R9 the counter's old value (ghost 44), the rest as at `cX`. -/
+/-- Right after the `lock xadd`: R9 the counter's old value (ghost 44), the registers as at `cX`, the frame
+and the builder: the walk from it reads neither the counters' outer box nor the counter (a claim accesses the
+counters only by their atomic instructions). -/
 def cXa : Cut2 where
   i := 123
-  rs := rs2 ++ [(36, 16), (39, 8)]
-  born := [2, 3]
+  rs := rs2
   regs := divRegs ++ [(.rcx, .var 38), (.r8, .var 37), (.r9, .var 44)]
   words := pW
   dirty := limF
-  ro := [1, 2]
-  aliases := [(.bin .add .W64 (.var 37) (.bin .mul .W64 (.var 40) (.lit 8)), 3, 0)]
+  ro := [1]
 
 /-- The whole level's climb: `n` (RSI), `level` (RDI). -/
 def c2 : Cut2 where

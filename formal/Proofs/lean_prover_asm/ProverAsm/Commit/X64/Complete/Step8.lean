@@ -80,10 +80,11 @@ theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec
 
 end PreC
 
-/-- **From the outer loop's head**, to the climb's loop or after it. -/
-theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
+/-- **From the outer loop's head**, to the climb's loop or after it, under any step relation that takes the
+steps within `complete`'s accesses. -/
+theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
+    Eventually tr (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st := by
   obtain ⟨hdf, h42, fuel, stc, hM, hF, hG⟩ := hA.p
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
@@ -109,7 +110,8 @@ theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
       decide (0 < climbHeight 4 (g 20).toNat) := by
     rw [ult_toNat, hLH]
     simp
-  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) w8 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w8
+    ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no level to climb: after the climb
     have hc1 : (!(CmpOp.apply .ult .W64 (g 21) (lhSym.eval (c8.envAt k g st.data)))) = true := hc.1
@@ -147,6 +149,13 @@ theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
     · show 0 < (hSym.eval _).toNat
       rw [hHv]
       exact hH0
+
+/-- **From the outer loop's head** (`c8_stepR`). -/
+theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
+  c8_stepR lift_step1 hk hp hA
 
 end
 

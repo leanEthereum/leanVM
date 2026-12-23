@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Complete.Inv
+public import ProverAsm.Commit.X64.Complete.Acc
 public import ProverAsm.Commit.X64.Complete.WEntry
 
 /-!
@@ -57,9 +57,11 @@ theorem loadN {g : Nat → BitVec 64} (hg : g 5 = c.p) {d : MachineData} (hd : d
 
 end Pre
 
-/-- **From the entry**, to the outer loop's head, the group's ghosts the call's, or the whole level's climb. -/
-theorem entry_step (hk : Placed code k) (hp : Pre c) :
-    Eventually (step1 Host.exe) (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
+/-- **From the entry**, to the outer loop's head, the group's ghosts the call's, or the whole level's climb,
+under any step relation that takes the steps within `complete`'s accesses. -/
+theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : Pre c) :
+    Eventually tr (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
         (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) ∨
       ∃ g, At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g s) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := hp.entry_at (k := k)
@@ -91,7 +93,8 @@ theorem entry_step (hk : Placed code k) (hp : Pre c) :
   have hgN : ∀ (σ : List (Nat × Sym)), sv σ 42 = .load 1 256 8 →
       gOf σ (entry.envAt k (g0 c.m0) c.m0) 42 = BitVec.ofNat 64 c.N := fun σ h => by
     rw [gOf, h]; exact hload
-  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial⟩
+  refine At2.walkR hlift hk hA (hp.toPreC.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code)
+    wEntry ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not the whole level: the outer loop's head, the full fuel
     have hc1 : (!(SBool.cmp .eq .W64 (.var 2) (.bin .shr .W64 (.load 1 256 8) (.var 4))).eval
@@ -126,6 +129,13 @@ theorem entry_step (hk : Placed code k) (hp : Pre c) :
     refine ⟨?_, heq, hp.cutLe, hL, fun i hi => hok.1 i (by omega) (by omega), hp.pin0⟩
     show _ = complete keccakF1600 (63 + 1) c.st c.level c.first c.n
     rw [complete, ite_eq_left hw]
+
+/-- **From the entry** (`entry_stepR`). -/
+theorem entry_step (hk : Placed code k) (hp : Pre c) :
+    Eventually (step1 Host.exe) (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
+        (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) ∨
+      ∃ g, At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g s) ⟨c.m0, Host.addrOf k⟩ :=
+  entry_stepR lift_step1 hk hp
 
 end
 

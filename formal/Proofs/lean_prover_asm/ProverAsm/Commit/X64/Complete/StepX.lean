@@ -295,12 +295,8 @@ theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
   simp only [Option.all_some, Bool.and_eq_true, List.all_eq_true, List.mem_range, decide_eq_true_eq] at hstep
   obtain ⟨⟨hedge, hww⟩, hfw⟩ := hstep
   refine step1_mono (hA.step1_at hk hS') fun s ⟨hm, hpc⟩ => ⟨_, hA.nextF (B := cXa) hm (by rw [hpc]; rfl)
-    (k0 := 18) (σ := σXa) (p := 4) (lim := limX) hedge (fresh2_none (by decide)) (fun q hq => ?_)
+    (k0 := 18) (σ := σXa) (p := 2) (lim := limX) hedge (fresh2_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => by cases hq) (fun a ha => ?_) ?_, fun j hj => ?_⟩
-  · -- the counter's alias, as at `cX`
-    simp only [cXa, List.mem_singleton] at hq
-    subst hq
-    exact hA.m.aliases (.bin .add .W64 (.var 37) (.bin .mul .W64 (.var 40) (.lit 8))) 3 0 (by decide)
   · -- the step's writes: the frame, or the counter, the builder's
     rcases ha with ha | ha
     · rcases inLim_append.mp ha with ha | ha
@@ -399,10 +395,10 @@ theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
 
 /-- **The unit's arrival, after its `lock xadd`**: not the unit's last arrival, the return; else the unit's own
 climb (`c8`, a group of `1024` nodes from `level + h`), or, the unit the whole level, the whole level's climb
-(`c2`). -/
-theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
-    Eventually (step1 Host.exe) (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
+(`c2`); under any step relation that takes the steps within `complete`'s accesses. -/
+theorem cXa_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
+    Eventually tr (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
         g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024 ∧
         (g 44).toNat + (g 38).toNat = (g 31).toNat) ∨
@@ -430,7 +426,8 @@ theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
   rw [← h41] at haln hins
   have h41le : (g 41).toNat ≤ (g 33).toNat := by rw [h41]; exact Nat.mod_le _ _
   have hsub : (BinOp.apply .sub .W64 (g 33) (g 41)).toNat = (g 33).toNat - (g 41).toNat := sub_toNat h41le
-  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) wXa ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) wXa
+    ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not the unit's last arrival: the return
     have hc1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = true := hc.1
@@ -477,6 +474,17 @@ theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
       (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX2_cov) id)
       ⟨(df_leaf hm).trans hdf, l256, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, hwl hcu hwe⟩, rfl, rfl, hcu,
       hwe⟩))
+
+/-- **The unit's arrival, after its `lock xadd`** (`cXa_stepR`). -/
+theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
+    Eventually (step1 Host.exe) (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
+      (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
+        g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024 ∧
+        (g 44).toNat + (g 38).toNat = (g 31).toNat) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g' s ∧ g' 21 = g 24 ∧ g' 20 = g 31 ∧
+        (g 44).toNat + (g 38).toNat = (g 31).toNat ∧ (g 31).toNat = c.N >>> (g 24).toNat) st :=
+  cXa_stepR lift_step1 hk hp hA
 
 end
 
