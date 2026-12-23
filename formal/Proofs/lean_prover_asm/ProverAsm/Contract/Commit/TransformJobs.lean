@@ -355,7 +355,7 @@ def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T :
     (sc : Scratches) (numNtts firstRow held msgRows : Nat) (msgW : List K) (m m' : MachineData) : Prop :=
   let w := reg m .rdi
   let msg : Option Buf := if reg m .rdx = 0 then none else some fun i l ↦ msgW.getD (i * numNtts + l) 0
-  ∃ σ' lines', DispatchPostAt rt S σ σ' pool wp cell T sc (fun p ↦ InRange w (8 * (held * numNtts)) p)
+  ∃ σ' lines', DispatchPostAt rt S σ σ' pool wp cell T sc (fun _ ↦ False)
     (writeWin m.dmem w numNtts firstRow held
       (replicate msg numNtts msgRows firstRow held (winBuf m.dmem w numNtts firstRow))) lines' m m'
 
