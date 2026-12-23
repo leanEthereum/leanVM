@@ -121,10 +121,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
         (addrOf gPowInitVtableLabel, 40), (gtA, 56)] ++ gPowBlocks c.m0.dmem) p →
     OffRt c.σ c.T c.sc.tbs c.sc.off c.sc.lines p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p
-  rodNw : ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
-        (addrOf gPowInitVtableLabel, 40)],
-    NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ InRange gtA 56 (r.1 + BitVec.ofNat 64 i)
+  rodNw : FillRodataPlaced
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
 
 /-- `TableFillPre` gives the entry's facts. -/
