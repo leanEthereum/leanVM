@@ -173,6 +173,37 @@ theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 8)
   have hP : P < 2 ^ 64 := by omega
   exact ⟨by omega, by omega⟩
 
+/-- **The size test passes** when the size `size · new_cap` and the alignment (ghost 8) fit in
+`2^63` bytes. -/
+theorem cOk_of_le [Kraken.Labels] {env : Env}
+    (h : (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63) :
+    cOk.eval env = true := by
+  simp only [cOk, lim8, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
+    Width.bits, BitVec.setWidth_eq, setWidth_replaceLow]
+  generalize env.vars 9 = x at *
+  generalize env.vars 2 = y at *
+  generalize env.vars 8 = a at *
+  generalize hL : 9223372036854775808#64 - a = L
+  have hl : L.toNat = 9223372036854775808 - a.toNat := by
+    rw [← hL, BitVec.toNat_sub]
+    have : (9223372036854775808#64).toNat = 9223372036854775808 := rfl
+    rw [this]
+    omega
+  have hm := BitVec.toNat_mul x y
+  generalize hP : x.toNat * y.toNat = P at *
+  have hxy : (x * y).toNat = P := by rw [hm]; exact Nat.mod_eq_of_lt (by omega)
+  have h1 : (!BitVec.ult (x * y) L && !x * y == L) = false := by
+    by_cases he : x * y = L
+    · simp [he]
+    · have hne : (x * y).toNat ≠ L.toNat := fun h => he (BitVec.eq_of_toNat_eq h)
+      have hlt : BitVec.ult (x * y) L = true := by
+        simp only [BitVec.ult, decide_eq_true_eq]
+        omega
+      simp [hlt]
+  have h2 : (BitVec.unsigned (x * y) != x.unsigned * y.unsigned) = false := by
+    simp [BitVec.unsigned, hxy, ← Int.natCast_mul, hP]
+  simp [h1, h2]
+
 theorem cLe_spec [Kraken.Labels] {env : Env} {b : Bool}
     (h : cLe.eval env = b) : b = decide ((env.vars 8).toNat ≤ (nbytes.eval env).toNat) := by
   subst h
@@ -271,13 +302,15 @@ def FgPreAl [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Ma
 
 /-- `finish_grow`'s postcondition for every alignment its code serves: as `FgPost`, the new block
 of `n` bytes with `n + align ≤ 2^63` (R8 at the entry) and aligned as `malloc`'s
-(`MallocAligned n`, so to `align ≤ n` when `align` is a power of two). -/
+(`MallocAligned n`, so to `align ≤ n` when `align` is a power of two). When `n + align ≤ 2^63`
+(the layout is valid), an error is `AllocError`: the error's first word, the layout's alignment,
+is not `0` (`0` is `CapacityOverflow`, which `handle_error` tests). -/
 def FgPostAl [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
     Prop :=
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ (n + (reg m .r8).toNat ≤ 2 ^ 63 → q ≠ 0)) ∨
       (word m'.dmem out = 0#64 ∧ n + (reg m .r8).toNat ≤ 2 ^ 63 ∧ q ≠ 0 ∧ MallocAligned n q ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
@@ -302,8 +335,8 @@ theorem FgPost.of_al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState
     FgPost rt S size σ m m' := by
   obtain ⟨-, -, ⟨ha0, -, ha⟩, -, h8, -⟩ := hpre
   obtain ⟨hdf, σ', hpost, hown, hcase⟩ := h
-  refine ⟨hdf, σ', hpost, hown, hcase.imp_right fun ⟨h0, hb, hq, hal, hrest⟩ =>
-    ⟨h0, ?_, hq, hal 3 (by decide) h8, hrest⟩⟩
+  refine ⟨hdf, σ', hpost, hown, hcase.imp (fun h => ⟨h.1, h.2.1⟩)
+    fun ⟨h0, hb, hq, hal, hrest⟩ => ⟨h0, ?_, hq, hal 3 (by decide) h8, hrest⟩⟩
   rcases ha with ha | ⟨c, hc⟩
   · omega
   · omega
@@ -1078,7 +1111,15 @@ theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt
       (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
-    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
+    refine .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl ⟨hw, rfl, fun hle => ?_⟩⟩)
+    exfalso
+    obtain ⟨-, hg92, -⟩ := ghosts hpre hA.fixed
+    have hok := cOk_of_le (env := entry.envAt k (g0 m0) m0) (by
+      show (g0 m0 9).toNat * (g0 m0 2).toNat + (g0 m0 8).toNat ≤ 2 ^ 63
+      rw [hg92, show g0 m0 8 = reg m0 .r8 from hA.fixed.regs .r8]
+      exact hle)
+    have hf : cOk.eval (entry.envAt k (g0 m0) m0) = false := hc.1
+    exact absurd (hok.symm.trans hf) (by decide)
 
 /-- **The call of `malloc`**, capacity `0`. -/
 theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
@@ -1149,7 +1190,8 @@ theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g
     (hok : exitOk 80 (mid i 0 [(.rax, .var 20)]).toCut S' (.var 16) lim = true)
     (hL : ((mid i 0 [(.rax, .var 20)]).dirty ++ lim).all
       (fun q => (q.1 == 0 && decide (q.2.2 ≤ 80)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
-    (hw : (word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0) ∨
+    (hw : (word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0 ∧
+        word st'.data.dmem (reg m0 .rdi + 8#64) = g 8) ∨
       (word st'.data.dmem (reg m0 .rdi) = 0#64 ∧ g 20 ≠ 0 ∧
         word st'.data.dmem (reg m0 .rdi + 8#64) = g 20)) :
     Done rt S size σ0 m0 st' := by
@@ -1161,9 +1203,13 @@ theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr h)
-  rcases hw with ⟨hw, h20⟩ | ⟨hw0, hq, hw8⟩
+  rcases hw with ⟨hw, h20, hw8⟩ | ⟨hw0, hq, hw8⟩
   · rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl⟩
+    · refine .inl ⟨hw, hl, fun _ h => ?_⟩
+      rw [hw8, show g 8 = reg m0 .r8 from hA.fixed.regs .r8] at h
+      have := hpre.2.2.1.1
+      rw [h] at this
+      exact absurd this (by decide)
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hal, hH, hby, hl⟩
   · exact absurd h0 hq
@@ -1205,9 +1251,10 @@ theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
         false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
+    have hw8 := word_at hm (r := 1) (off := 8) (v := .var 8) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
     exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inl ⟨hw0, of_decide_eq_true (cZero_spec hz).symm⟩))
+      (by decide +kernel) (.inl ⟨hw0, of_decide_eq_true (cZero_spec hz).symm, hw8⟩))
 
 /-- **After `malloc`.** -/
 theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
@@ -1235,9 +1282,10 @@ theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
         false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
+    have hw8 := word_at hm (r := 1) (off := 8) (v := .var 8) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
     exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inl ⟨hw0, of_decide_eq_true (cZero_spec hz).symm⟩))
+      (by decide +kernel) (.inl ⟨hw0, of_decide_eq_true (cZero_spec hz).symm, hw8⟩))
 
 end
 
