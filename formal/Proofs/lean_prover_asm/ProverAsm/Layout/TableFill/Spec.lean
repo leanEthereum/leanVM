@@ -47,7 +47,7 @@ theorem tableFill_of {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
 theorem tableFill_spec {k : Nat} (hp : Placed ProverX64V3Clmul.Witness.TableFill.code k) {rt : Runtime} {S Sr : Nat}
     (hSr : Sr + Set.O.fsz ≤ S) {cell tb : BitVec 64} {off : Nat} (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set → FillDisp k Set.O Set.cT Set.cD c (AfterTls c Sr 63))
+    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set → FillDisp k Set.O Set.cT Set.cD c (Set.TP c Sr))
     (hA : ∀ isXor, FillClause rt S cell tb arithVtable (.arith isXor))
     (hD : FillClause rt S cell tb derefVtable .deref) (hJ : FillClause rt S cell tb jumpVtable .jump)
     (hK : FillClause rt S cell tb keccakVtable .keccak) : TableFillSpec rt S cell tb off :=
