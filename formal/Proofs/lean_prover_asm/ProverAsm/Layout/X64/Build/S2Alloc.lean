@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Layout.X64.Build.S2Kit
 public import ProverAsm.Layout.X64.Build.S2AWalks
+public import ProverAsm.Layout.X64.Build.S2AWalksLA
+public import ProverAsm.Layout.X64.Build.S2AWalksUA
 
 /-!
 # `split_stack` (S2): the allocations' facts
@@ -12,8 +14,7 @@ and the `27` input blocks (ghosts 137 to 163), `8 · 2^steps` bytes each, `steps
 (ghost 49, `start_taus`). The facts carry the blocks handed out so far, each with some byte a block handed out along
 the fragment, none of `TABLES`' buffers, pairwise apart (`Blks`), and `steps`' ghosts (`StepsG`).
 
-A walk's leaves, besides `walkOkS`'s check, pass `leafA`: a stop call, or the one way on, its ghosts kept (`σId`) or
-the expected ones, the failed null check of the last block and `malloc`'s size (RDI).
+A walk's leaves, besides `walkOkS`'s check, pass `leafA` (`S2AWalksA`, `S2AWalksLA`, `S2AWalksUA`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -27,65 +28,6 @@ open LeanVM.Protocol.Verifier (opKeccak)
 set_option Elab.async false
 
 @[expose] public section
-
-/-! ## The leaves' ghosts and conditions -/
-
-/-- The null check of ghost `j`'s block: `j & j == 0`. -/
-def nullC (j : Nat) : SBool := .cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)
-
-/-- An edge's ghosts keep their values: each entry is the ghost itself. -/
-def σId (σ : List (Nat × Sym)) : Bool := σ.all fun q => q.2 == .var q.1
-
-/-- **A leaf of the allocations**: a stop call, or the one way on (`stop`) to `B`, its ghosts (but `ex`), its
-conditions and state passing `chk`. -/
-def leafA (stop : Stop) (B : Cut2) (ex : List Nat)
-    (chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool) (lf : Leaf) : Bool :=
-  (match lf.stop with | .at i => stopSites.contains i | _ => false) ||
-    (lf.stop == stop && chk (σOfX ex B lf.S) lf.conds lf.S)
-
-/-- `malloc`'s call of `n` bytes (RDI), RSP the callees' return slot. -/
-def mallocA (rdi : Sym) (S : SState) : Bool := S.reg .rdi == some rdi && S.reg .rsp == some (.ptr 0 0)
-
-/-- Every leaf of the walk from `A` passes `f`. -/
-def walkA (A : Cut2) (f : Leaf → Bool) : Bool :=
-  match run code jt cutsS2 A.i A.S with
-  | some lv => lv.all f
-  | none => false
-
-/-- `taus[KECCAK]` masked by `63` (ghost 93), as `w580` computes it. -/
-def s49 : Sym := .bin .and .W32 (.var 49) (.lit 63)
-
-/-- `w580`'s ghosts into `cL 0`: `2^steps` (96), `8 · 2^steps` (97), `log2` of the memory's length (100), `steps`
-(93). -/
-def σ580 : List (Nat × Sym) :=
-  [(96, .bin .shl .W64 (.lit 1) s49), (97, .bin .shl .W64 (.lit 8) s49), (100, .un .ctz .W64 (.var 24)), (93, s49)]
-
-/-- `w580`'s condition into `cL 0`: `8 · 2^steps` overflows nothing and `steps < 61`. -/
-def cond580 : SBool :=
-  .cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 (.reg .rcx) (.ite ((SBool.cmp .ult .W64 (.bin .shl .W64 (.lit 8) s49)
-    (.lit 9223372036854775800)).not.and (SBool.cmp .eq .W64 (.bin .shl .W64 (.lit 8) s49)
-    (.lit 9223372036854775800)).not) (.lit 1) (.lit 0)))
-    (.bin .merge .W8 (.lit 8) (.ite (SBool.cmp .ult .W64 s49 (.lit 61)).not (.lit 1) (.lit 0)))) (.lit 0)
-
-/-! ## The leaves' checks -/
-
-theorem gx574 : walkA c574 (leafA (.call "malloc" 578) c578 [98] fun σ _ S => σ.isEmpty && mallocA (.lit 864) S) =
-    true := by
-  decide +kernel
-
-theorem gx578 : walkA c578 (leafA (.at 580) c580 [] fun σ c _ => σId σ && c.contains (nullC 98, false)) = true := by
-  decide +kernel
-
-theorem gx580 : walkA c580 (leafA (.at 607) (cL 0) [] fun σ c _ => σ == σ580 && c.contains (cond580, true)) =
-    true := by
-  decide +kernel
-
-theorem gx622 : walkA c622 (leafA (.at 625) c625 [] fun σ c _ => σId σ && c.contains (nullC 99, false)) = true := by
-  decide +kernel
-
-theorem gx625 : walkA c625 (leafA (.call "malloc" 640) (cU 0) [137] fun σ _ S => σ.isEmpty && mallocA (.var 97) S) =
-    true := by
-  decide +kernel
 
 /-! ## Reading the checks -/
 

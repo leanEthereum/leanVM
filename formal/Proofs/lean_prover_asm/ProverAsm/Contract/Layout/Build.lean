@@ -420,6 +420,10 @@ column by the bytecode (`Model.Layout.layoutOf`'s `bytecodeBlock logBytecode`), 
 def BytecodeWindowFits (a : BuildArgs) : Prop :=
   ∀ p, a.layout.placements.getD bytecodeFinalCounters none = some p → 2 ^ p.variableCount ≤ a.bytecodeCount.size
 
+/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
+def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -451,14 +455,16 @@ for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.r
 the `KECCAK` input lanes (global columns `91` to `115`), which `q_keccak`'s states carry, so that `split_stack`
 hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keeps no column on a slot of
 `q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
-writes no input lane, as `tableFill` says; and the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
+writes no input lane, as `tableFill` says; the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
 length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
 `2^taus[KECCAK]`, `2^variables`); each table's placed columns are over its height (`TableVars`), so that each
 window a table's fill gets is empty or of the table's height; `split_stack` carves the stack along the placed columns
 sorted by index (`CarveOk`), so that its assertions hold; the counters' window is within `bytecode_count`
 (`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic; each cell's count is below `build`'s
-`span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; and each bytecode counter
-is below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic. -/
+`span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; each bytecode counter is
+below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; and the
+layout's placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has
+written its frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -472,6 +478,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
   let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
+  let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
       vt ++ [(addrOf gPowTablesLabel, 56)]) m ∧
@@ -497,11 +504,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
     GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
-    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a
-
-/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
-def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
-  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧
+    Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ ∀ p, InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and
 each of their `36` output words' and `27` input words' buffers. -/

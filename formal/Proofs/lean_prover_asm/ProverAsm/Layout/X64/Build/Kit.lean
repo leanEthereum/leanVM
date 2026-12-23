@@ -166,7 +166,19 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.counts
 /-- Each bytecode counter is below the run's `counts` (`BytecodeCountsBelow`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeCounts
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeCountsBelow a :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    Mapped m.dmem (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      NoWrap (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
+      a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
