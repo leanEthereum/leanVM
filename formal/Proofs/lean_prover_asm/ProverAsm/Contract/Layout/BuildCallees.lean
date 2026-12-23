@@ -325,8 +325,8 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 `tb + addrOf inTaskDtpoffLabel` clear; the
 table's receiver; one window per committed column (a nonempty window not of the height makes `FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` panic, `crates/prover/lean_vm_core/src/tables.rs:165`, so the call may stop); the
-context and the windows'
-slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s,
+context's 96 bytes and the windows'
+slices, not wrapping around, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s,
 `IN_TASK`'s, the pool's, a scratch's, the GOT's, `TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the
 bytes the fill writes, `ws`) pairwise apart, off the stack, none of the runtime's (`Regions`), apart from the
 scratches, and so are the jobs' vtables and `TABLES`' initializer's
@@ -349,6 +349,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ SelfAt m.dmem (reg m .rdi) kind ∧
     (reg m .rcx).toNat = kind.nCommittedColumns ∧ a.windows.length = kind.nCommittedColumns ∧
     FillCtxAt m.dmem ctx kind a ∧ WindowsAt m.dmem (reg m .rdx) a.windows ∧
+    NoWrap ctx 96 ∧ NoWrap (reg m .rdx) (16 * kind.nCommittedColumns) ∧
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
