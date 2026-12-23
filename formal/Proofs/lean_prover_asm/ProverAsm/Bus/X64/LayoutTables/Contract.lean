@@ -573,11 +573,12 @@ def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m 
 
 /-- `format_inner`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `String` holding `s ++ "_" ++ displayUsize n` (`n` in decimal), its buffer the call's new
-live block, if any; the direction flag clear. -/
+live block, if any; the result's 24 bytes, the caller's, not the runtime's after the call (`NotOwned`); the direction
+flag clear. -/
 def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' b, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     StringAt m'.dmem (reg m .rdi) b (s ++ "_" ++ Model.Layout.Verifier.displayUsize n) ∧
-    NewBlocks S σ σ' m m' (b.block 1) ∧ m'.df = false
+    NewBlocks S σ σ' m m' (b.block 1) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 /-- **`format_inner`'s contract on `format!("{}_{}", s, n)`**, standard library code (`alloc::fmt`, the standard
 I/O and formatting class of `callees.txt`) left as a contract: the proofs take it as a hypothesis, as they take the
