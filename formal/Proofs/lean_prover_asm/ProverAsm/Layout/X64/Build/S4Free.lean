@@ -399,7 +399,7 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
     obtain ⟨hO, hI, hW, hng3⟩ := hb31
     have szne : ∀ {x : BitVec 64 × Nat}, x.2 ≠ n → x ≠ (g 207, n) := fun h e => h (congrArg Prod.snd e)
-    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) rfl hm (writes_callS4 hok4)
+    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hf1.1.1 (fun x hx e => by
       subst e
@@ -408,7 +408,7 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       · rw [(blocks_fillsTo _ _ _ _ 0).1] at hx
         exact hpo' hx) hpost hlive hkb
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      ⟨hR', ?_, trivial, Bufs4.congr (he 173 (by omega)) hB42⟩
+      ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (Ne.symm hne)) hk2), h165''⟩
     · unfold Blocks3
       rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
@@ -645,11 +645,11 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
   · obtain ⟨hR', hkb⟩ := hFT hSf hr1 hk0 hrsp1 hbl hpost hlive
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
     obtain ⟨hO, hI, hW, hng3⟩ := hb31
-    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) rfl hm (writes_callS4 hok4)
+    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hbl (fun x hx => fne (hB41.fresh hW hx).1.2.1) hpost hlive hkb
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      ⟨hR', ?_, trivial, Bufs4.congr (he 173 (by omega)) hB42⟩
+      ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hb.2.1 (e ▸ hbs)) hk2), h165''⟩
     unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]

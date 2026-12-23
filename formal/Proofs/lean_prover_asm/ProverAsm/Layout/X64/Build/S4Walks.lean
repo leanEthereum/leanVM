@@ -89,6 +89,12 @@ def ctxWords (k : Nat) : List (Nat × Sym) :=
     (1400, .var 26), (1408, .var 221), (1416, .var 21), (1424, .var 204),
     (1432, .bin .shl .W64 (.lit 50) (.var 62)), (1440, .bin .shl .W64 (.lit 1) (.var (44 + k))), (1448, .lit 0)]
 
+/-- What a table's `fill` writes of the cut's regions: `filled` (`1440(%rsp)`) and the `Pool`'s bytes its
+dispatch writes, all but the words `wPool` states (the locks, the panic payload, the workers and their count), which
+the pool between two dispatches holds again (`PoolAt`). -/
+def climF : List (Nat × Nat × Nat) :=
+  [(0, 1448, 1456), (rPool, 0, 536), (rPool, 541, 544), (rPool, 549, 552), (rPool, 560, 576), (rPool, 592, 640)]
+
 /-- A leaf's `FillCtx` is table `k`'s (`ctxWords`). -/
 def ctx4 (k : Nat) (S : SState) : Bool := (ctxWords k).all fun q => wordOf8 S 0 q.1 == q.2
 
@@ -125,7 +131,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if l == methodOf k (·.fill) && r == 2113 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && lf.S.reg .rsi == some (.ptr 0 1352) &&
         lf.S.reg .rcx == some (.var 222) && lf.S.reg .rdx == some (.ptr rWin (16 * columnBases.getD k 0)) &&
-        ctx4 k lf.S && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S [(0, 1448, 1456)]
+        ctx4 k lf.S && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S climF
     else false
   | _ => false
 

@@ -151,7 +151,7 @@ theorem leafS4_fill {t : Nat} {A : Cut2} {lf : Leaf} {l : Label} (h : leafS4Ok t
     l = methodOf t (·.fill) ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (tableData.getD t (.lit 0)) ∧
       lf.S.reg .rsi = some (.ptr 0 1352) ∧ lf.S.reg .rcx = some (.var 222) ∧
       lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) ∧ ctx4 t lf.S = true ∧
-      callS4 [] [(0, 1448, 226)] A (cFl t) lf.S [(0, 1448, 1456)] = true := by
+      callS4 [] [(0, 1448, 226)] A (cFl t) lf.S climF = true := by
   rcases lf with ⟨cs, S', stop⟩
   dsimp only at hs ⊢
   subst hs
@@ -236,7 +236,7 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
   · refine PR.step hP1.1 (fun j hj => he j (by omega)) hdf2 hk12 fun σ hr => ?_
     have hK := (hRO₂.walk hr.1 hk12 hsame fun _ h => h.elim).2
     refine ⟨(hRO₂.walk hr.1 hk12 hsame fun _ h => h.elim).1, ?_, trivial,
-      Bufs4.congr (he 173 (by omega)) (hr.2.2.2.keep hr.2.1.2.2.1 (fun x _ hf => hK [] x hf hf.1.1)
+      Bufs4.congr (fun j hj => he j (by omega)) (hr.2.2.2.keep hr.2.1.2.2.1 (fun x _ hf => hK [] x hf hf.1.1)
         fun x _ _ i _ => hsame _ id)⟩
     obtain ⟨hO, hI, hW, hng3⟩ := hr.2.1
     unfold Blocks3
@@ -303,12 +303,13 @@ def PadLive (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × 
       [(g 98, 864), (g 99, 648), (g 173, 16 * nCols), (g 22, 8 * (g 26).toNat)] ∧
     (g 224, 8 * (kindOf t).padding.size) ∉ M.ba.blocks M.b
 
-/-- The padding row of table `t` at ghosts 223 (capacity), 224 (buffer) and 225 (length), at `σ` in `d`: its block
-(`PadLive`) holding the row. -/
+/-- The padding row of table `t` at ghosts 223 (capacity), 224 (buffer, nonzero and 8-aligned, as `VecAt` states a
+`Vec`'s) and 225 (length), at `σ` in `d`: its block (`PadLive`) holding the row. -/
 def PadRow (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData) (M : Model4)
     (t : Nat) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   PadLive σs T sc tk m0 M t g σ d ∧ g 223 = BitVec.ofNat 64 (kindOf t).padding.size ∧
-    g 225 = BitVec.ofNat 64 (kindOf t).padding.size ∧ KsAt d.dmem (g 224) (kindOf t).padding.toList
+    g 225 = BitVec.ofNat 64 (kindOf t).padding.size ∧ KsAt d.dmem (g 224) (kindOf t).padding.toList ∧
+    g 224 ≠ 0 ∧ (g 224).toNat % 8 = 0
 
 /-- The facts at `cPd t`: `PN`'s, with the padding row (`PadRow`). -/
 def PPd (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
@@ -344,7 +345,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
   obtain ⟨hr1, hb31, hkb1, -⟩ := run3_walk h hS8 hRO₂ hA rfl hg56 hr hb3 hm (writes_of_callOk2 (callS4_lim3 hok))
-  have hB41 := Bufs4.walk h hS8 hA rfl hg56 (fun _ h => absurd h List.not_mem_nil) rfl hm (writes_callS4 hok) hkb1
+  have hB41 := Bufs4.walk h hS8 hA rfl hg56 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok) hkb1
     hB4 hb3.2.2.1
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
   have hpre := hRO₂.pre hr1 hk0 hrsp1 hSp
@@ -397,7 +398,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
   have h87'' : g'' 87 = addrOf ".LCPI325_0" := (he 87 (by omega)).trans h87
   have h165'' : g'' 165 = addrOf ".LCPI325_1" := (he 165 (by omega)).trans h165
   have hk12 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
-  obtain ⟨cap', hc', hp', hl', -, -, -, -⟩ := hvec
+  obtain ⟨cap', hc', hp', hl', -, -, hp0, hp8⟩ := hvec
   have hw223 : g'' 223 = BitVec.ofNat 64 n := by
     show word st2.data.dmem (((cN t).envAt k g st.data).base 0 + BitVec.ofNat 64 328) = _
     rw [hb0, ← hrdi']
@@ -457,7 +458,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
         (by rw [hrdi', e328] at hq; exact slot (by decide) _ hq))
       fun x _ hf => hKB [] x hf (hkl _ hf.1.1)
     refine PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      ⟨hR', ?_, ?_, Bufs4.congr (he 173 (by omega)) hB42⟩
+      ⟨hR', ?_, ?_, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) ((hm.kept_ro hA.wf).trans hk12))
     · unfold Blocks3
       rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
@@ -466,7 +467,8 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     · refine ⟨⟨by rw [hw224]; exact hrow, by
         rw [hw224]
         exact handed_notGPow h hS8 hRO₂ (fun _ => tkB_sub) hSp hr1 hk0 hrsp1 hpost (fun q hq => .inl (hG q hq))
-          hfresh.1 hpos, ?_, ?_⟩, hw223, hw225, by rw [hw224]; exact hks⟩
+          hfresh.1 hpos, ?_, ?_⟩, hw223, hw225, by rw [hw224]; exact hks, by rw [hw224]; exact hp0,
+          by rw [hw224]; exact hp8⟩
       rw [hw224, he 98 (by omega), he 99 (by omega), he 173 (by omega), he 22 (by omega), he 26 (by omega)]
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro (e | e | e | e)
@@ -604,7 +606,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
     obtain ⟨hO, hI, hW, hng3⟩ := hb31
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hne
-    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) rfl hm (writes_callS4 hok)
+    have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hf1.1.1 (fun x hx e => by
       subst e
@@ -613,7 +615,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       · rw [(blocks_fillsTo _ _ _ _ (t + 1)).1] at hx
         exact hpm hx) hpost hlive hkb
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
-      ⟨hR', ?_, trivial, Bufs4.congr (he 173 (by omega)) hB42⟩
+      ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hne.2.2.2 e.symm) hk2), h165''⟩
     unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
