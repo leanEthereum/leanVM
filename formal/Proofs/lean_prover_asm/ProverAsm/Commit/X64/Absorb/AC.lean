@@ -18,6 +18,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf)
+open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 open LeanVM.Parameters LeanVM.Semantics
 
 set_option Elab.async false
@@ -32,7 +33,7 @@ abbrev absorbSt (st : Builder) (first : Nat) (xs : List K) : Builder :=
 the direction flag is clear, the shape, the block, the flags `done` with the block's set; the nodes and the
 counters `Y` as at the entry but the bytes the model's `absorb` writes (`BuilderWrites` of `absorbSt`); the
 builder of `absorbSt` with whatever flags its `OnceLock` holds. -/
-def PC (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PC [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧ d.df = false ∧
@@ -52,6 +53,62 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
+
+/-- The flags in the `OnceLock` are a byte at least: `N >> b`, the entry's or fresh ones. -/
+theorem flags_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
+    (hbl : Block st first g) (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) {fl : BitVec 64 × Nat}
+    (hnone : fp = none → fl.2 = (g 24).toNat) (hsome : ∀ f, fp = some f → fl = f) : 0 < fl.2 := by
+  obtain ⟨-, ⟨K, hK, -⟩, -⟩ := apre_b h
+  obtain ⟨hcK, -, -⟩ := block_facts hbl hK rfl
+  have hfl24 : fl.2 = (g 24).toNat := by
+    rcases hfp : fp with _ | f0
+    · exact hnone hfp
+    · rw [hsome f0 hfp]; exact h24f f0 hfp
+  rw [hfl24, hbl.2.2.2.2, hK, Nat.shiftRight_eq_div_pow, Nat.pow_div hcK (by decide)]
+  exact Nat.two_pow_pos _
+
+/-- **At `cC` after `complete`** returned the builder of `absorbSt` and wrote only on its stack and in the bytes
+`absorbSt` may write: the flags `fl` at the call, the nodes and the counters `Y` as at the entry but those
+bytes. -/
+theorem pc_of_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+    (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {d1 d2 : MachineData}
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hd : done (first >>> (g 25).toNat) = false)
+    (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) (hdf : d2.df = false) (hsh : Shape st xs g)
+    (hbl : Block st first g)
+    (hon : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp (fun i => done i || i == first >>> (g 25).toNat) g d1)
+    (hY : ∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome →
+      ¬BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → d1.dmem.get? a = m0.dmem.get? a)
+    (hfr : SameOutside d1.dmem d2.dmem
+      (fun a => scratch d1 Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a))
+    (hk : Kept d1.dmem d2.dmem) {fl : BitVec 64 × Nat}
+    (hol : OnceLockAt d1.dmem (off (reg m0 .rdi) 288) (some fl))
+    (hB : BuilderAt d2.dmem (reg m0 .rdi) lanes (absorbSt st first xs) np up ups (some fl)) :
+    PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs g d2 := by
+  have hrt := apre_rt h
+  obtain ⟨hN, -, hc, -⟩ := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
+  have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → Xn m0 st np up ups a :=
+    fun a hw => builderWrites_xn h hN hc hw
+  have hst2 : ∀ a, ¬scratchRet m0 S a → ¬BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a →
+      d2.dmem.get? a = d1.dmem.get? a := fun a hs hw =>
+    hfr a fun h' => h'.elim (fun h' => hs (callee_stack hrt hSc hrsp (scratchRet_of_scratch h')).1) hw
+  have hnotW : ∀ i < 328, ¬BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs)
+      (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi hw => xn_not_builder h hi (hW _ hw)
+  have hnotO : ∀ i < 24, ¬BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs)
+      (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) := fun i hi => by
+    simp only [off]; rw [addr_add]; exact hnotW _ (by omega)
+  refine ⟨hd, h24f, hdf, hsh, hbl, ?_, fun a ha hm0 hno => (hst2 a (xa_off h (xn_xa ha)) hno).trans
+    (hY a ha hm0 hno), fun fp' hol' => ?_⟩
+  · -- the flags
+    exact hon.of_sameR hrt (R := BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs))
+      (hfr.mono fun a ha => ha.elim (fun h' => .inl (callee_stack hrt hSc hrsp (scratchRet_of_scratch h')).1) .inr)
+      hk (fun i hi => ⟨once_off h i hi, hnotO i hi⟩) (fun a ha => ⟨xn_not_own h (hW a ha), xn_mapped h (hW a ha)⟩)
+      (fun l hl i hi hr => xn_not_got h hl hi (hW _ hr))
+      (fun σ' fl' hn hs i hi hr => xn_not_flag h hn hs (hW _ hr) (xn_mapped h (hW _ hr)) hi rfl) rfl
+  · -- the builder of `absorbSt`
+    have hol2 : OnceLockAt d2.dmem (off (reg m0 .rdi) 288) (some fl) :=
+      onceLockAt_of_agree hol (fun i hi => hst2 _ (once_off h i hi) (hnotO i hi)) hk
+    rw [← onceLockAt_some_unique hol2 hol']
+    exact hB
 
 /-- **The uncut tree's `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, to `cC`, or a
 stop. -/
@@ -79,16 +136,7 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   generalize hc : (g 25).toNat = c at hpow hd hon h24
   generalize hn : (g 20).toNat = n at hpow hal hfn hkx
   have hlen : (rowsOf st.leaves.rowBytes xs).length = n := (rows_length hsh).trans hn
-  have hcK : c ≤ K := by
-    have : 2 ^ c ≤ 2 ^ K := by rw [← hpow, ← hK]; omega
-    exact (Nat.pow_le_pow_iff_right (by decide)).mp this
-  have hfirst : first = (first >>> c) * 2 ^ c := by
-    rw [Nat.shiftRight_eq_div_pow]; rw [hpow] at hal; exact (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hal)).symm
-  have hgK : first >>> c < 2 ^ (K - c) := by
-    have h1 : (first >>> c + 1) * 2 ^ c ≤ 2 ^ (K - c) * 2 ^ c := by
-      rw [← Nat.pow_add, Nat.sub_add_cancel hcK, ← hK, Nat.succ_mul, ← hfirst, ← hpow]; exact hfn
-    have := Nat.le_of_mul_le_mul_right h1 (Nat.two_pow_pos c)
-    omega
+  obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
   have hS0' := stage_of_flags (apre_flags h) hK hK62 hcK (by rw [hcut]; exact Nat.zero_le _)
     (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
   rw [hcut, Nat.sub_zero] at hS0'
@@ -99,13 +147,7 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     rw [Builder.absorb_eq (π := keccakF1600), ite_eq_left hcut, hlen]
   -- the flags and the builder at `cU`
   obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome⟩ := id hon
-  have hpos : 0 < fl.2 := by
-    have hfl24 : fl.2 = (g 24).toNat := by
-      rcases hfp : fp with _ | f0
-      · exact (hnone hfp).1
-      · rw [hsome f0 hfp]; exact h24f f0 hfp
-    rw [hfl24, h24, hK, Nat.shiftRight_eq_div_pow, Nat.pow_div hcK (by decide)]
-    exact Nat.two_pow_pos _
+  have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
   have hB0 := hB fl hol0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wU ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eC_ww
@@ -121,16 +163,8 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   -- the builder at the call
   have hol1 : OnceLockAt s1.data.dmem (off (reg m0 .rdi) 288) (some fl) :=
     onceLockAt_of_agree hol0 (fun i hi => hleafS _ (once_off h i hi)) hk1
-  have hB1 : BuilderAt s1.data.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fl) := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnodes, -⟩ := id hB0
-    refine builderAt_transport hB0 rfl rfl rfl rfl rfl (fun i hi _ => hleafS _ (p_mine h hi).2.2.1)
-      (fun a ha _ => hleafS a (xa_off h (xn_xa (by
-        rw [builderRegions_congr _ _ _ _ _ hnN hnc] at ha
-        obtain ⟨r, hr, hin⟩ := ha
-        exact ⟨r, List.mem_of_mem_tail hr, hin⟩))))
-      hk1 (fun j i v hcj hjl hiw hv t ht => ?_) hol1
-    rw [hleafS _ (xa_off h (xn_xa (slot_xn h hnN hnc hcj hjl hiw (by rwa [length_digestBytes] at ht))))]
-    exact hnodes j i v hcj hjl hiw hv t ht
+  have hB1 : BuilderAt s1.data.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fl) :=
+    builderAt_of_same h hnN hnc hB0 hol0 hleafS hk1
   -- the call's arguments
   have hrsp : rspOf s1.data = rspOf m0 - BitVec.ofNat 64 fsz := by
     rw [show rspOf s1.data = _ from hm.regs .rsp _ wU_call_regs.2.2.2.2]
@@ -154,8 +188,8 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     rw [hreg] at hr
     exact aregs_ok h (List.mem_of_getElem? hr)
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
-    rtIn_leaf hrt hS hX hA hregOk hm eC_ww (by decide)
-      ⟨hσ.1, hσ.2.1, fun a ho => (hσ.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
+    rtIn_leaf hrt hS hX hA hregOk hm eC_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
+      ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups
       (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a → Xn m0 st np up ups a :=
     fun a hw => builderWrites_xn h hcN hcc hw
@@ -178,47 +212,26 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
       (fun h => .inr (.inl h)), ?_⟩
   -- at `cC`
   rw [show gC [] [] [] (cU.envAt k g s0.data) st2.data = g from funext fun _ => rfl]
-  have hst2 : ∀ a, ¬scratchRet m0 S a → ¬BuilderWrites (reg m0 .rdi) np up ups
-      (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a →
-      st2.data.dmem.get? a = s1.data.dmem.get? a := fun a hs hw =>
-    hfr a fun h' => h'.elim (fun h' => hs (callee_stack hrt hSc hrsp (scratchRet_of_scratch h')).1) hw
-  have hnotW : ∀ i < 328, ¬BuilderWrites (reg m0 .rdi) np up ups
-      (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) (reg m0 .rdi + BitVec.ofNat 64 i) :=
-    fun i hi hw => xn_not_builder h hi (hW _ hw)
-  unfold PC
-  rw [hc]
-  refine ⟨hd, h24f, hdf2, hsh, hbl, ?_, fun a ha hm0 hno => ?_, fun fp' hol' => ?_⟩
-  · -- the flags
-    refine (hon.of_same hrt hleafS hk1 (once_off h) rfl).of_sameR hrt
-      (R := BuilderWrites (reg m0 .rdi) np up ups (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n))
-      (hfr.mono fun a ha => ha.elim (fun h' => .inl (callee_stack hrt hSc hrsp (scratchRet_of_scratch h')).1) .inr)
-      hsv.2 (fun i hi => ⟨once_off h i hi, by simp only [off]; rw [addr_add]; exact hnotW _ (by omega)⟩)
-      (fun a ha => ⟨xn_not_own h (hW a ha), xn_mapped h (hW a ha)⟩)
-      (fun σ' fl' hn hs i hi hr => xn_not_flag h hn hs (hW _ hr) (xn_mapped h (hW _ hr)) hi rfl) rfl
-  · -- the nodes and the counters but the bytes `absorb` writes
-    rw [hst] at hno
-    refine (hst2 a (xa_off h (xn_xa ha)) hno).trans ((hleafS a (xa_off h (xn_xa ha))).trans
-      (hkx a ha hm0 fun hin => hno (.inl ?_)))
-    -- a leaf's slot is one of the written nodes'
-    obtain ⟨hout, hnwO, -⟩ := out_facts h hcut (n := n) (by rw [hpow]; exact Nat.two_pow_pos _) hfn
-    have hnw' : (np + BitVec.ofNat 64 (32 * first)).toNat + 32 * n ≤ 2 ^ 64 := hnwO
-    rw [inRange_iff hnwO, hout] at hin
-    obtain ⟨q, hq, rfl⟩ := addr_of_range (b := np + BitVec.ofNat 64 (32 * first)) (a := a) (n := 32 * n) (by rw [hout]; omega)
-      (by rw [hout]; omega)
-    refine ⟨0, first + q / 32, by simp [hcut], Nat.zero_le _, by simp [Builder.width]; omega,
-      hgrow 0 _ ((Builder.hashLeaves_written (π := keccakF1600) st first _).2 _ (by omega) (by rw [hlen]; omega)), ?_⟩
-    rw [hcc, hcut, Nat.sub_self, Nat.zero_add]
-    have e : np + BitVec.ofNat 64 (32 * first) + BitVec.ofNat 64 q =
-        off np (32 * (first + q / 32)) + BitVec.ofNat 64 (q % 32) := by
-      simp only [off]; rw [addr_add, addr_add]; congr 2; omega
-    rw [e]
-    exact inRange_add (Nat.mod_lt _ (by decide)) (by omega)
-  · -- the builder of `absorbSt`
-    have hol2 : OnceLockAt st2.data.dmem (off (reg m0 .rdi) 288) (some fl) :=
-      onceLockAt_of_agree hol1 (fun i hi => hst2 _ (once_off h i hi) (by
-        simp only [off]; rw [addr_add]; exact hnotW _ (by omega))) hsv.2
-    rw [← onceLockAt_some_unique hol2 hol', hst]
-    exact hB2
+  rw [← hst] at hB2 hfr
+  refine pc_of_complete h hSc hrsp (by rw [hc]; exact hd) h24f hdf2 hsh hbl
+    (by rw [hc]; exact hon.of_same hrt hleafS hk1 (once_off h) rfl) (fun a ha hm0 hno => ?_) hfr hsv.2 hol1 hB2
+  -- the nodes and the counters but the bytes `absorb` writes
+  rw [hst] at hno
+  refine (hleafS a (xa_off h (xn_xa ha))).trans (hkx a ha hm0 fun hin => hno (.inl ?_))
+  -- a leaf's slot is one of the written nodes'
+  obtain ⟨hout, hnwO, -⟩ := out_facts h (n := n) (by rw [hpow]; exact Nat.two_pow_pos _) (leaves_fit h hcut hfn)
+  have hnw' : (np + BitVec.ofNat 64 (32 * first)).toNat + 32 * n ≤ 2 ^ 64 := hnwO
+  rw [inRange_iff hnwO, hout] at hin
+  obtain ⟨q, hq, rfl⟩ := addr_of_range (b := np + BitVec.ofNat 64 (32 * first)) (a := a) (n := 32 * n) (by rw [hout]; omega)
+    (by rw [hout]; omega)
+  refine ⟨0, first + q / 32, by simp [hcut], Nat.zero_le _, by simp [Builder.width]; omega,
+    hgrow 0 _ ((Builder.hashLeaves_written (π := keccakF1600) st first _).2 _ (by omega) (by rw [hlen]; omega)), ?_⟩
+  rw [hcc, hcut, Nat.sub_self, Nat.zero_add]
+  have e : np + BitVec.ofNat 64 (32 * first) + BitVec.ofNat 64 q =
+      off np (32 * (first + q / 32)) + BitVec.ofNat 64 (q % 32) := by
+    simp only [off]; rw [addr_add, addr_add]; congr 2; omega
+  rw [e]
+  exact inRange_add (Nat.mod_lt _ (by decide)) (by omega)
 
 end
 

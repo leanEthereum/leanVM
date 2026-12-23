@@ -22,8 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Commit.MerkleBuilderNew
 
-set_option maxRecDepth 100000
-
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
@@ -53,7 +51,7 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   have hgot := gotG_of hA rfl rfl
   refine At2.walk hp hA wE ⟨trivial, trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS280 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS280 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · rintro st' ⟨hm, hc, hpc⟩
     obtain ⟨kk, -, -, -, hbytes, hpos, -⟩ := condsEA hN hc.2.1 hc.2.2.1
     have := bytesZ_eval hc.1
@@ -117,7 +115,7 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       simp
       omega
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS30 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS30 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
 
 end
 
