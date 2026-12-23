@@ -16,8 +16,10 @@ captures `clo` (`152(%rsp)`: the rows, the program, the memory's handle, the con
 program (`Vec<Op>`); 4 the memory's handle; 5 `TABLES` (a label region); 6 the memory (`Memory`); 7 the context
 (`gpow` at `40`, its length at `48`); 8 the zero cell `Memory::cell` falls back to (a label region); 9 the spill
 table of `F64`'s product (`.LCPI426_0`, a label region). In the row loop also 10 the row's chunk header, 11 the
-row, 12 its `Op`; a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address. Every
-region is read-only but the frame and `TABLES`, which `OnceLock::initialize` writes.
+row, 12 its `Op`; a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address, new at
+each load cut (`pOf` at most 13); a word of `TABLES`' buffers (the `cZ`s' 13, the `cT`s' 13 and 14) is born, outer
+memory or the runtime's at the start. Every region is read-only but the frame and `TABLES`, which
+`OnceLock::initialize` writes.
 
 Ghosts: 27 the row `j` (RBX), 28 the running product; register `r` at a cut of the row loop is ghost
 `100 + r.idx`; the frame word at `o(%rsp)` ghost `200 + o / 8` (`32 t` at `104`, ghost 213; the row's address at
@@ -89,6 +91,7 @@ def cZ0 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the row's `pc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT0 : Cut2 where
@@ -102,6 +105,7 @@ def cT0 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the row's `pc`: after `clmul` of the two (RAX, RDX the product). -/
 def cM0 : Cut2 where
@@ -153,6 +157,7 @@ def cZ1 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 115) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of `fp`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT1 : Cut2 where
@@ -166,6 +171,7 @@ def cT1 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of `fp`: after `clmul` of the two (RAX, RDX the product). -/
 def cM1 : Cut2 where
@@ -217,6 +223,7 @@ def cZ2 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 114) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the offset `oc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT2 : Cut2 where
@@ -230,6 +237,7 @@ def cT2 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the offset `oc`: after `clmul` of the two (RAX, RDX the product). -/
 def cM2 : Cut2 where
@@ -281,6 +289,7 @@ def cZ3 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 112) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the offset `od`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT3 : Cut2 where
@@ -294,6 +303,7 @@ def cT3 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the offset `od`: after `clmul` of the two (RAX, RDX the product). -/
 def cM3 : Cut2 where
@@ -343,6 +353,7 @@ def cZ4 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the offset `of`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT4 : Cut2 where
@@ -356,6 +367,7 @@ def cT4 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the offset `of`: after `clmul` of the two (RAX, RDX the product). -/
 def cM4 : Cut2 where
@@ -406,6 +418,7 @@ def cZ5 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the count `rc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT5 : Cut2 where
@@ -419,6 +432,7 @@ def cT5 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the count `rc`: after `clmul` of the two (RAX, RDX the product). -/
 def cM5 : Cut2 where
@@ -470,6 +484,7 @@ def cZ6 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the count `rd`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT6 : Cut2 where
@@ -483,6 +498,7 @@ def cT6 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the count `rd`: after `clmul` of the two (RAX, RDX the product). -/
 def cM6 : Cut2 where
@@ -534,6 +550,7 @@ def cZ7 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the count `rf`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT7 : Cut2 where
@@ -547,6 +564,7 @@ def cT7 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the count `rf`: after `clmul` of the two (RAX, RDX the product). -/
 def cM7 : Cut2 where
@@ -585,6 +603,7 @@ def cZ8 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
+  born := [13]
 
 /-- `g_at` of the count `bytecode_read`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def cT8 : Cut2 where
@@ -598,6 +617,7 @@ def cT8 : Cut2 where
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
+  born := [13, 14]
 
 /-- `g_at` of the count `bytecode_read`: after `clmul` of the two (RAX, RDX the product). -/
 def cM8 : Cut2 where
@@ -767,8 +787,10 @@ def cW : Cut2 where
 /-- `A`'s index of the region whose base ghost is `B`'s region `r`'s. -/
 def regIdxOf (A B : Cut2) (r : Nat) : Option Nat := (B.rs[r]?).bind fun q => findVar q.1 A.rs
 
-/-- The regions `B` takes from `A`: its first, as long as `A` has them. -/
-def pOf (A B : Cut2) : Nat := ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
+/-- The regions `B` takes from `A`: its first, as long as `A` has them, and never a load's (13 and 14, new at each
+load cut, though their base ghosts are the same). -/
+def pOf (A B : Cut2) : Nat :=
+  min 13 ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
 
 /-- `e` with the ghosts `σ` gives in place of theirs. -/
 def subst (σ : List (Nat × Sym)) : Sym → Sym

@@ -20,7 +20,8 @@ Past the head, each cut has the row's lookups done so far (`Done`: `g_at` of the
 `slotG`), the cells read (`Cells`), the indices still needed (`Pend`), and what the cut's load reads (`Ld`: the 8
 bytes at region 13's base, ghost 35, or 14's, ghost 36): `gpow`'s word (`G`), `TABLES.0`'s (`Z`), both tables'
 words whose product is the lookup (`T`), their carry-less product in RAX, RDX (`M`); after `OnceLock::initialize`
-(`I`), `TABLES` built and the index past `gpow`.
+(`I`), `TABLES` built and the index past `gpow`. At `TABLES.0`'s load `TABLES` is built too, which refutes the next
+lookup's call of `OnceLock::initialize` there.
 -/
 
 namespace ProverAsm.Layout.FillJob.Jump
@@ -161,7 +162,7 @@ def pendOf : Nat → LK → List (Nat × Nat)
 /-- What lookup `i`'s cut of kind `k` reads. -/
 def LkFact (j i : Nat) : LK → (Nat → BitVec 64) → MachineData → Prop
   | .G, g, m => Ld 35 (J.gw j i) g m ∧ (i ≠ 4 → g 100 = BitVec.ofNat 64 (J.a.gpow.size))
-  | .Z, g, m => Ld 35 (J.gw j i) g m
+  | .Z, g, m => Ld 35 (J.gw j i) g m ∧ WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0
   | .T, g, m => ∃ w1 w2, Ld 35 w1 g m ∧ Ld 36 w2 g m ∧ NativeRustcVm.Field.kmul w1 w2 = J.gw j i
   | .M, g, _ => ∃ w1 w2, g 100 = (NativeRustcVm.Field.clmul w1 w2).1 ∧ g 102 = (NativeRustcVm.Field.clmul w1 w2).2 ∧
       NativeRustcVm.Field.kmul w1 w2 = J.gw j i
