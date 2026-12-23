@@ -3,8 +3,8 @@
 
   `pcs_queries`' own routing data (`CoreMode/FnReg.lean`): its semantic contract, every query's fold, and its
   loop's, the cells of the record chain and the folds the iterations write (`CoreMode/Fam/PcsRecDefs.lean`); its
-  caller `pcs_tree` among the functions whose obligations are proved by hand; the exponent bound of the last query's
-  word `n_last` in its loops.
+  caller `pcs_tree`'s, the windows' cells of the level's queries; the exponent bound of the last query's word
+  `n_last` in its loops.
 -/
 
 module
@@ -38,13 +38,14 @@ than `512` queries. -/
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   ((loops).map fun k ↦ (k, valf% «pcs_queries» «_loop0» "n_last", none, 512))
 
-/-- **Its semantic contracts** (`FnReg.semOf`): each specialisation's (`pqSem`), each loop's (`pqLoopSem`). -/
+/-- **Its semantic contracts** (`FnReg.semOf`): each specialisation's (`pqSem`), each loop's (`pqLoopSem`), and each
+`pcs_tree`'s (`pcsTreeSem`). -/
 def sems : List (FnId × SemC) :=
-  rows.map (fun p ↦ (p.1, pqSem)) ++ rows.map fun p ↦ (p.2.1, pqLoopSem p.2.2.2)
+  rows.map (fun p ↦ (p.1, pqSem p.2.2.2)) ++ rows.map (fun p ↦ (p.2.1, pqLoopSem p.2.2.2)) ++
+    treeFns.map (·, pcsTreeSem)
 
 /-- **Their obligations are proved by hand** (`CoreMode.semB`): each specialisation with its fold run exempt at
-return (`pqXpost`), each loop with no run exempt, and each `pcs_tree`, which has no contract and calls
-`pcs_queries`, with none either. -/
+return (`pqXpost`), each loop with no run exempt, and each `pcs_tree` with none either. -/
 def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
   rows.map (fun p ↦ (p.1, (fun _ ↦ false), (· == pqXpost))) ++
     rows.map (fun p ↦ (p.2.1, (fun _ ↦ false), fun _ ↦ false)) ++

@@ -36,9 +36,11 @@ theorem rows_spec : ∀ p ∈ rows, p.2.2.1 ≤ 1 ∧ 1 ≤ p.2.2.2 ∧ p.2.2.2 
 
 /-- A row's contracts in the registry: the specialisation's, the loop's. -/
 theorem sems_main {p : FnId × FnId × ℕ × ℕ} (hp : p ∈ rows) :
-    FnReg.semOf p.1 = some pqSem ∧ FnReg.semOf p.2.1 = some (pqLoopSem p.2.2.2) :=
-  ⟨semOf_of_mem (FnReg.sems_of_pcs_queries _ (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩))),
-    semOf_of_mem (FnReg.sems_of_pcs_queries _ (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))⟩
+    FnReg.semOf p.1 = some (pqSem p.2.2.2) ∧ FnReg.semOf p.2.1 = some (pqLoopSem p.2.2.2) :=
+  ⟨semOf_of_mem (FnReg.sems_of_pcs_queries _
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))),
+    semOf_of_mem (FnReg.sems_of_pcs_queries _
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩))))⟩
 
 /-- A loop's paths are `pcs_path`'s specialisations of its window count. -/
 theorem path_rows : ∀ v < 4, ∀ g ∈ pqPathNames (v + 1), ∃ p ∈ Own.pcs_path.rows, p.1 = g ∧ p.2.2 = v + 1 := by
@@ -113,12 +115,17 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
 /-- `pcs_tree`'s specialisations are its template's. -/
 theorem treeFns_eq : treeFns = pcsTreeNames.map (·.1) := rfl
 
-/-- `pcs_tree`'s specialisations and `pcs_cap_hints`' have no contract. -/
-theorem sems_tree : (∀ f ∈ treeFns, FnReg.semOf f = none) ∧ ∀ g ∈ capHintsFns, FnReg.semOf g = none := by
+/-- `pcs_tree`'s contracts in the registry. -/
+theorem sems_tree : ∀ f ∈ treeFns, FnReg.semOf f = some pcsTreeSem := fun f hf ↦
+  semOf_of_mem (FnReg.sems_of_pcs_queries _ (List.mem_append_right _ (List.mem_map.mpr ⟨f, hf, rfl⟩)))
+
+/-- `pcs_cap_hints`' specialisations have no contract. -/
+theorem sems_cap : ∀ g ∈ capHintsFns, FnReg.semOf g = none := by
   decide +kernel
 
-/-- A `pcs_tree`'s `pcs_queries` callees are rows. -/
-theorem tree_pq_rows : ∀ p ∈ pcsTreeNames, ∀ g ∈ pcsQueriesFns p.2.1, ∃ q ∈ rows, q.1 = g := by
+/-- A `pcs_tree`'s `pcs_queries` callee at index `a` is the row of `a + 1` windows. -/
+theorem tree_pq_rows : ∀ p ∈ pcsTreeNames, ∀ a < 4,
+    ∃ q ∈ rows, q.1 = (pcsQueriesFns p.2.1).getD a 0 ∧ q.2.2.2 = a + 1 := by
   decide +kernel
 
 /-- **`pcs_tree`'s obligations** (`pcsTree_semF`), a caller of `pcs_queries`: its callees' contracts the registry's. -/
@@ -127,15 +134,18 @@ theorem tree_semAt {f : FnId} (hf : f ∈ treeFns) : SemFnOk (f, (fun _ ↦ fals
   have hf' := hf
   rw [treeFns_eq] at hf'
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hf'
-  obtain ⟨fn, hfn, -, hbody⟩ := ptFound hp
+  obtain ⟨fn, hfn, hpar, hbody⟩ := ptFound hp
   change coreProgram.find? p.1 = some Cf.fn at hfind
   obtain rfl : fn = Cf.fn := Option.some.inj (hfn.symm.trans hfind)
   have hid : Cf.fn.id = p.1 := Program.id_of_find? hfind
-  exact pcsTree_semF hbody (by rw [hsm, hid]; exact sems_tree.1 _ hf)
-    (fun g hg ↦ by rw [hsm]; exact sems_tree.2 g hg)
-    (fun g hg ↦ by
-      obtain ⟨q, hq, rfl⟩ := tree_pq_rows p hp g hg
-      rw [hsm]
+  exact pcsTree_semF hbody hpar (by rw [hsm, hid]; exact sems_tree _ hf)
+    (fun g hg ↦ by rw [hsm]; exact sems_cap g hg)
+    (fun a ha ↦ by
+      have ha4 : a < 4 := by
+        have hlen : (pcsQueriesFns p.2.1).length = 4 := by cases p.2.1 <;> rfl
+        omega
+      obtain ⟨q, hq, h1, h2⟩ := tree_pq_rows p hp a ha4
+      rw [hsm, ← List.getD_eq_getElem _ 0 ha, ← h1, ← h2]
       exact (sems_main hq).1)
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))

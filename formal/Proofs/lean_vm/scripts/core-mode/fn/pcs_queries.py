@@ -1,7 +1,7 @@
 """`pcs_queries`' contracts (`sigc.py`): its specializations `pcs_queries__L{base}_L{w}` and their loops, a level's `n_g`
 queries each hashed up its path of `w` windows, the path of iteration `g^i` tied to record `i` of `links` and written to
 record `i + 1`."""
-from sigseed import cell, num, ex, run, prun, lt, sig
+from sigseed import cell, num, ex, run, lt, sig
 import fnrules
 
 _P = fnrules.rule('pcs_path')
@@ -12,13 +12,14 @@ Q_WINS, Q_FOLD = fnrules.guest_const('Q_WINS'), fnrules.guest_const('Q_FOLD')
 LANES_0, PCS_ROW = fnrules.guest_const('LANES_0'), fnrules.guest_const('PCS_ROW')
 
 
-def reads(base, w, eqw, queries, tabs, hi):
-    """What a level's queries read: the eq table's entries at `eqw`, the windows' pointers of the queries below `hi`,
-    each pointer's windows and cap leaf's index, and the split tables past `tabs`."""
+def reads(base, eqw, queries, tabs, hi):
+    """What a level's queries read, but for the cells behind a pointer: the eq table's entries at `eqw`, the windows'
+    pointers of the queries below `hi`, and the split tables past `tabs`. Each pointer's windows and cap leaf's index
+    are the semantic preconditions' (`CoreMode/Fam/PcsRecDefs.lean`'s `QWin`): no static pointer fact is stated over a
+    run of run-time bound."""
     wins = run(cell(Q_WINS, [(queries, 1)]), num(0), hi, 1, 0)
     split = run(cell(SPLIT_TAB, [(tabs, 1)]), num(0), num(2 * SPLIT_TAB_LEN), 1, 0)
-    return ([cell(j, [(eqw, 1)]) for j in range(LANES_0 if base else PCS_ROW)], [wins, split],
-            [prun(wins, range(w + 1))])
+    return [cell(j, [(eqw, 1)]) for j in range(LANES_0 if base else PCS_ROW)], [wins, split]
 
 
 # every query's fold, written at its return
@@ -27,20 +28,18 @@ _FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(7), 1, 0)
 
 # `pcs_queries(cap, flags, eqw, queries, tabs, n_g)`, returning `0`
 def _main(base, w):
-    pre, preR, preP = reads(base, w, 4, 5, 6, ex(7))
-    return sig(range(8), None, [8], pre=pre, preR=preR, preP=preP,
-               postR=[_FOLDS] if _P.SEMANTIC else [])
+    pre, preR = reads(base, 4, 5, 6, ex(7))
+    return sig(range(8), None, [8], pre=pre, preR=preR, postR=[_FOLDS] if _P.SEMANTIC else [])
 
 
 # its loop (`xi, n_g, links, queries, n_last, eqw, tabs, cap, flags`): records `1 .. e(xi)` written by the iterations
-# before, record `0`'s windows' pointer by the caller.
+# before, record `0`'s windows' pointer by the caller. The cells behind a record's windows and leaf pointers are its
+# semantic precondition's (`RecPtr`).
 def _loop(base, w):
-    pre, preR, preP = reads(base, w, 7, 5, 8, ex(6, 1))
+    pre, preR = reads(base, 7, 5, 8, ex(6, 1))
     rec = lambda k: _P.records(4, 2, k)
     preR += [rec(k) for k in (REC_WINS, REC_FOLD, REC_LEAF, REC_REST)]
-    preP += [prun(rec(REC_WINS), range(w + 1)), prun(rec(REC_LEAF), range(3))]
-    return sig(range(11), 11, [], pre=pre + [cell(REC_WINS, [(4, 1)])], preR=preR, preP=preP,
-               term=[lt(ex(2), ex(3))])
+    return sig(range(11), 11, [], pre=pre + [cell(REC_WINS, [(4, 1)])], preR=preR, term=[lt(ex(2), ex(3))])
 
 
 CONTRACTS = {}
@@ -125,10 +124,7 @@ def _capped(k, r):
 
 
 # the loop's exponent facts (`Res.expFacts`, `ExpOk`): its `n_last` below the cap, as its Lean data lists them
-try:
-    EXP_FACTS = fnrules.lean_def('pcs_queries', 'Data', 'expFacts') if _P.SEMANTIC else []
-except (AttributeError, KeyError, OSError, SystemExit, ValueError):
-    EXP_FACTS = []
+EXP_FACTS = fnrules.lean_def('pcs_queries', 'Data', 'expFacts') if _P.SEMANTIC else []
 
 
 def _below(k, r):

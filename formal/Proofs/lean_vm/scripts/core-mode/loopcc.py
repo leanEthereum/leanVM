@@ -26,7 +26,8 @@ HELD = set()
 
 def candidates(S=None):
     """Loop helpers: atoms and calls, the tail `callIf` to itself with a word per parameter, `ret []`; or
-    (`CoreMode.loopBB`) a body with branches and `match`es, its statements before the tail (nested ones included) atoms, calls, branches, `match`es."""
+    (`CoreMode.loopBB`) a body with a branch, a `match` or a dispatch, its statements before the tail (nested ones
+    included) atoms, calls, branches, `match`es, dispatches and conditional calls of other functions."""
     out = []
     for k in sorted(I.IS_LOOP):
         params, body = CORE[k]
@@ -40,7 +41,7 @@ def candidates(S=None):
         if k in HELD:
             continue
         # (`CoreMode.isBS`: conditional calls of other functions too)
-        if kinds & {'ite', 'match'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf', 'dispatch'} and \
+        if kinds & {'ite', 'match', 'dispatch'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf', 'dispatch'} and \
                 all(I.callee(s[2]) != k for s in I.stmts(body[:-2]) if s[0] == 'callIf'):
             out.append(k)
             continue

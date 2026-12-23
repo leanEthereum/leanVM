@@ -16,6 +16,7 @@ public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fn.pcs_glued.Data
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.Data
 import LeanVM.Guest.CoreMode.Fam.PcsLevelSemAt
 import LeanVM.Guest.CoreMode.Fam.PcsLevelTreeAt
 import LeanVM.Guest.CoreMode.Fn.pcs_open.Loop0Ret
@@ -83,17 +84,13 @@ theorem sem_pre {e : FnId × SemC} (he : e ∈ sems) : ∀ rd ws y, ¬ e.2.pre r
 theorem sem_gluedLoop : FnReg.semOf fn_idx% «pcs_open_loop1» = some gluedLoopSem :=
   semOf_of_mem (FnReg.sems_of_pcs_glued _ (by simp [Own.pcs_glued.sems]))
 
-/-- **A tree's contract in the registry is `pcsTreeSem`**, where it has one. -/
+/-- **A tree's contract in the registry is `pcsTreeSem`** (`Fn/pcs_queries/Data.lean`'s row). -/
 theorem tree_sem {t : FnId} (ht : t = fn_idx% «pcs_tree__L1_L6» ∨ t = fn_idx% «pcs_tree__L0_L5») {S : SemC}
     (hS : FnReg.semOf t = some S) : S = pcsTreeSem := by
-  have hb : semsBits.testBit fn_idx% «pcs_tree__L1_L6» = false ∧
-      semsBits.testBit fn_idx% «pcs_tree__L0_L5» = false := by decide +kernel
-  have h := semOf_isNone t
-  rcases ht with rfl | rfl
-  · rw [hS, hb.1] at h
-    cases h
-  · rw [hS, hb.2] at h
-    cases h
+  have hm : (t, pcsTreeSem) ∈ Own.pcs_queries.sems :=
+    List.mem_append_right _ (List.mem_map.mpr
+      ⟨t, by rcases ht with rfl | rfl <;> simp [Own.pcs_queries.treeFns], rfl⟩)
+  exact Option.some.inj (hS.symm.trans (semOf_of_mem (FnReg.sems_of_pcs_queries _ hm)))
 
 /-- **The contract on `treeKnown`**: the registry's has those counts. -/
 theorem tree_known {t : FnId} (ht : t = fn_idx% «pcs_tree__L1_L6» ∨ t = fn_idx% «pcs_tree__L0_L5») :

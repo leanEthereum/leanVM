@@ -52,8 +52,8 @@ def _contract(c, w):
     preR, preP, post, postR, postP = [], [], [], [], []
 
     def ptr(r, offs):
+        # the pointer's own cell only: the cells behind it, at `offs`, are its semantic precondition's (`SEM_XPRE`)
         preR.append(r)
-        preP.append(prun(r, offs))
 
     def made(v, levels):
         post.append(cell(v, [(REC, 1)]))
