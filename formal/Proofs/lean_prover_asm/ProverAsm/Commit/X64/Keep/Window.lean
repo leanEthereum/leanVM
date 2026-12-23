@@ -123,7 +123,8 @@ pairwise apart and none of the other blocks `os`. -/
 def JStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (lanes : Nat) (sc : Scratches)
     (m0 : MachineData) (J : JRel) : Prop :=
   ∀ os σ d np up ups, DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d → Kept m0.dmem d.dmem →
-    BuilderKe σ0 lanes m0 np up ups σ d → (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) →
+    BuilderKe σ0 lanes m0 np up ups σ d → (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → OffLines T sc.lines r) →
+    (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) →
     J os 0 σ sc.lines d
 
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
@@ -509,7 +510,8 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega)), Nat.sub_self, look 42 (by omega)]
       refine hJ _ σ _ np up ups (rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw))
         (hA1.kept.trans hk) (hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
-        fun a ha => writes_lim h h0 (by decide) (by decide) ha) fun r hr hn ho => ?_
+        fun a ha => writes_lim h h0 (by decide) (by decide) ha)
+        (fun r hr hn => offLines_start h.2.2.2.2.1 (rtK_start h).2.1 (hbk.2.1 r hr hn)) fun r hr hn ho => ?_
       rcases List.mem_cons.mp ho with he | ho
       · exact (hbuf.resolve_left h42).2.2.2 r hr hn he
       · exact hap r hr hn ho

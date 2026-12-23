@@ -251,7 +251,7 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
   have hb : ∀ i < 48, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
     ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi (by omega)⟩
   have hp : ∀ o, o + 8 ≤ 48 → ∀ {v : Nat}, UsizeAt d (off p o) v → UsizeAt d' (off p o) v :=
-    fun o ho v hv => ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq hv fun i hi => by
+    fun o ho v hv => ProverAsm.Bus.X64.UsizeAt.of_eq hv fun i hi => by
       simp only [off]; rw [addr_add]; exact hb _ (by omega)
   have e : 8 * (nttTables dim).length = tableBytes * dim := by
     rw [length_nttTables, ← Nat.mul_assoc]

@@ -4,14 +4,18 @@ public import Elf.X64.Sym
 public import NativeRustcX64.Spec.Keccak
 
 /-!
-# Runs of straight chains of blocks, and a leaf function's frame (x86-64)
+# Runs of paths of blocks, and a leaf function's frame (x86-64)
 
 What the calibration proof needs around `Sym.exec` that `Elf.X64.Sym.Run` does not have:
 
-- `execChain bs S`: the blocks `bs` run one after the other, each ending in a conditional branch
-  that falls through (rustc's bounds checks: the branch goes to a panic), with the conditions it
-  falls through on. `chainPart` is it as a block's run, for `sym_part`, which stores the last
-  state as a literal. `chain_then`: the machine follows the chain where each condition is false.
+- `execPath ps S`: a path of blocks run one after the other, each step a block and the branch the
+  path takes at its end (`none`: it falls through, also past a conditional branch not taken;
+  `some l`: a jump or a conditional branch taken to `l`), with the conditions of its conditional
+  branches and the values the path takes. `pathPart` is it as a block's run, for `sym_part`, which
+  stores the last state as a literal and the conditions as one test (`condsB`). `path_then`: the
+  machine follows the path where its tests hold, the blocks placed as it says (`Linked`). A chain of
+  bounds checks (rustc's: each branch goes to a panic) is a path that falls through everywhere
+  (`chain`, `linked_chain`).
 - `withBounds x B ps S`: `S` with the bounds `x p < B` for `p ∈ ps` (`Match.withBounds`).
 - A leaf function's frame, region 0 of the environment: the `F` bytes below the entry's RSP and
   the return address above them (`frameEnv`), the further regions `rest` after it; at its `ret`
@@ -24,29 +28,63 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- The condition of a conditional branch. -/
-def condOf : Exit → Option SBool
-  | .cond c _ => some c
+/-- A step's exit as the path takes it (`o`: the label it branches to, or `none` where it falls
+through): the condition of a conditional branch with the value taken, if any. -/
+def stepOk (o : Option Label) : Exit → Option (Option (SBool × Bool))
+  | .fall => if o = none then some none else none
+  | .jump l => if o = some l then some none else none
+  | .cond c l => match o with
+    | none => some (some (c, false))
+    | some l' => if l' = l then some (some (c, true)) else none
   | _ => none
 
-/-- The blocks `bs` run in turn from `S`, each ending in a conditional branch, falling through:
-the last state and the conditions. -/
-def execChain : List (List Directive) → SState → Option (SState × List SBool)
+/-- The path `ps` run from `S`: the last state, the conditions and the values the path takes. -/
+def execPath : List (List Directive × Option Label) → SState → Option (SState × List (SBool × Bool))
   | [], S => some (S, [])
-  | b :: bs, S =>
+  | (b, o) :: ps, S =>
     match exec b S with
-    | some (S', .cond c _) =>
-      match execChain bs S' with
-      | some (S'', cs) => some (S'', c :: cs)
-      | none => none
-    | _ => none
+    | some (S1, x) =>
+      match stepOk o x, execPath ps S1 with
+      | some oc, some (S', cs) => some (S', oc.toList ++ cs)
+      | _, _ => none
+    | none => none
 
-/-- `execChain` as one block's run that falls through, where its conditions are `cs`. -/
-def chainPart (bs : List (List Directive)) (cs : List SBool) (S : SState) :
-    Option (SState × Exit) :=
-  match execChain bs S with
-  | some (S', cs') => if cs' = cs then some (S', .fall) else none
-  | none => none
+/-- The conditions `cs` hold with the values taken, as one test. -/
+def condsB : List (SBool × Bool) → SBool
+  | [] => .lit true
+  | (c, t) :: cs => .and (if t then c else .not c) (condsB cs)
+
+/-- `execPath` as one block's run: its last state, and its conditions as the test of a branch
+(to no label: only the test is read). -/
+def pathPart (ps : List (List Directive × Option Label)) (S : SState) : Option (SState × Exit) :=
+  (execPath ps S).map fun r ↦ (r.1, .cond (condsB r.2) "")
+
+/-- The blocks `bs` as a path that falls through each. -/
+def chain (bs : List (List Directive)) : List (List Directive × Option Label) := bs.map (·, none)
+
+/-- The places of a chain's blocks from `k`. -/
+def chainAt : List (List Directive) → Nat → List Nat
+  | [], _ => []
+  | b :: bs, k => k :: chainAt bs (k + b.length)
+
+/-- Where a path goes in `code` after the block `b` at `j`: right after it where it falls through,
+`l`'s directive where it branches to `l`. -/
+def nextAt (code : List Directive) (j : Nat) (b : List Directive) : Option Label → Option Nat
+  | none => some (j + b.length)
+  | some l =>
+    let j' := code.findIdx (· = .label l)
+    if code[j']? = some (.label l) then some j' else none
+
+/-- **The places of a path's blocks in `code`**, the first at `j`: each block there (nonempty), the
+next where the path goes after it (`nextAt`); with where the path goes after its last. -/
+def pathAt (code : List Directive) : List (List Directive × Option Label) → Nat → Option (List Nat × Nat)
+  | [], j => some ([], j)
+  | (b, o) :: ps, j =>
+    if decide (b <+: code.drop j) && !b.isEmpty then
+      match nextAt code j b o with
+      | some j' => (pathAt code ps j').map fun r ↦ (j :: r.1, r.2)
+      | none => none
+    else none
 
 /-- `S` with the bound `x p < B` for each `p ∈ ps`. -/
 def withBounds (x : Nat → Sym) (B : Nat) : List Nat → SState → SState
@@ -62,17 +100,33 @@ end
 
 public section
 
-theorem execChain_of_part {bs : List (List Directive)} {cs : List SBool} {S S' : SState}
-    {x : Exit} (h : chainPart bs cs S = some (S', x)) : execChain bs S = some (S', cs) := by
-  unfold chainPart at h
-  split at h
-  next S'' cs' hc =>
-    split at h
-    next e =>
-      cases h
-      rw [hc, e]
-    next => cases h
-  next => cases h
+theorem execPath_of_part {ps : List (List Directive × Option Label)} {S S' : SState} {x : Exit}
+    (h : pathPart ps S = some (S', x)) : ∃ cs, execPath ps S = some (S', cs) ∧ x = .cond (condsB cs) "" := by
+  unfold pathPart at h
+  cases he : execPath ps S with
+  | none => rw [he] at h; cases h
+  | some r =>
+    rw [he] at h
+    cases h
+    exact ⟨r.2, rfl, rfl⟩
+
+theorem condsB_eval [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)}, (condsB cs).eval env = true →
+    ∀ p ∈ cs, p.1.eval env = p.2
+  | [], _, p, hp => nomatch hp
+  | (c, t) :: cs, h, p, hp => by
+    simp only [condsB, SBool.eval, Bool.and_eq_true] at h
+    rcases List.mem_cons.mp hp with rfl | hp
+    · cases t <;> simpa [SBool.eval] using h.1
+    · exact condsB_eval h.2 p hp
+
+theorem condsB_eval_of [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)}, (∀ p ∈ cs, p.1.eval env = p.2) →
+    (condsB cs).eval env = true
+  | [], _ => rfl
+  | (c, t) :: cs, h => by
+    have h1 := h (c, t) List.mem_cons_self
+    simp only [condsB, SBool.eval, Bool.and_eq_true]
+    refine ⟨?_, condsB_eval_of fun p hp ↦ h p (List.mem_cons_of_mem _ hp)⟩
+    cases t <;> simp_all [SBool.eval]
 
 theorem infixAt_append {α : Type} {a b c : List α} {k : Nat} (h : (a ++ b).IsInfixAt c k) :
     a.IsInfixAt c k ∧ b.IsInfixAt c (k + a.length) := by
@@ -83,35 +137,146 @@ theorem infixAt_append {α : Type} {a b c : List α} {k : Nat} (h : (a ++ b).IsI
 section
 variable [Host] {env : Env}
 
-/-- **A chain of blocks** run where each condition is false: from `S` at its first block, the
-machine reaches `S'` past its last one. -/
-theorem chain_then (hwf : env.WF) {R : MachineState → Prop} :
-    ∀ (bs : List (List Directive)) {k : Nat} {S S' : SState} {cs : List SBool}
-      {st : MachineState},
-      bs.flatten.IsInfixAt Host.prog k → execChain bs S = some (S', cs) →
-      (∀ c ∈ cs, c.eval env = false) → Match env S st.data → st.pc = Host.addrOf k →
-      (∀ st', Match env S' st'.data → st'.pc = Host.addrOf (k + bs.flatten.length) →
-        Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
-  | [], _, _, _, _, _, _, hx, _, hm, hpc, cont => by
-    cases hx
-    exact cont _ hm (by rw [hpc]; rfl)
-  | b :: bs, k, S, S', cs, st, hk, hx, hc, hm, hpc, cont => by
+/-- **The path's blocks placed**: block `i` at `ks[i]`, and where the path goes after it: the next
+block's place (the last's: `kf`), right after it where the path falls through, `l`'s address where it
+branches to `l`. -/
+def Linked : List (List Directive × Option Label) → List Nat → Nat → Prop
+  | [], [], _ => True
+  | (b, o) :: ps, k :: ks, kf => b.IsInfixAt Host.prog k ∧
+      (match o with
+        | none => k + b.length = ks.headD kf
+        | some l => Kraken.Labels.label! l = Host.addrOf (ks.headD kf)) ∧ Linked ps ks kf
+  | _, _, _ => False
+
+omit [Host] in
+/-- A path's places start at its first. -/
+theorem pathAt_headD {code : List Directive} :
+    ∀ {ps : List (List Directive × Option Label)} {j : Nat} {js : List Nat} {jf : Nat},
+      pathAt code ps j = some (js, jf) → js.headD jf = j
+  | [], _, _, _, h => by cases h; rfl
+  | (b, o) :: ps, j, js, jf, h => by
+    unfold pathAt at h
+    split at h
+    · split at h
+      · cases hr : pathAt code ps _ <;> rw [hr] at h <;> cases h
+        rfl
+      · cases h
+    · cases h
+
+/-- **A path placed in a placed function** is linked: `pathAt`'s places, offset by the function's. -/
+theorem linked_pathAt {code : List Directive} {k : Nat} (hp : Placed code k) :
+    ∀ (ps : List (List Directive × Option Label)) {j : Nat} {js : List Nat} {jf : Nat},
+      pathAt code ps j = some (js, jf) → Linked ps (js.map (k + ·)) (k + jf)
+  | [], _, _, _, h => by
+    cases h
+    trivial
+  | (b, o) :: ps, j, js, jf, h => by
+    unfold pathAt at h
+    split at h
+    next hb =>
+      simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, decide_eq_true_eq] at hb
+      split at h
+      next j' hn =>
+        cases hr : pathAt code ps j' with
+        | none => rw [hr] at h; cases h
+        | some r =>
+          rw [hr] at h
+          cases h
+          have hhead : (r.1.map (k + ·)).headD (k + r.2) = k + j' := by
+            rw [← pathAt_headD hr]
+            cases r.1 <;> rfl
+          refine ⟨List.IsInfixAt.trans (hb.1 : b.IsInfixAt code j) hp.1 hb.2, ?_,
+            linked_pathAt hp ps hr⟩
+          rw [hhead]
+          cases o with
+          | none =>
+            simp only [nextAt, Option.some.injEq] at hn
+            show k + j + b.length = k + j'
+            omega
+          | some l =>
+            simp only [nextAt] at hn
+            split at hn
+            next hl =>
+              cases hn
+              exact hp.label hl
+            next => cases hn
+      next => cases h
+    next => cases h
+
+theorem linked_chain : ∀ (bs : List (List Directive)) {k : Nat}, bs.flatten.IsInfixAt Host.prog k →
+    Linked (chain bs) (chainAt bs k) (k + bs.flatten.length)
+  | [], _, _ => trivial
+  | b :: bs, k, hk => by
     rw [List.flatten_cons] at hk
     obtain ⟨hb, hbs⟩ := infixAt_append hk
-    unfold execChain at hx
+    refine ⟨hb, ?_, ?_⟩
+    · show k + b.length = (chainAt bs (k + b.length)).headD (k + (b :: bs).flatten.length)
+      cases bs with
+      | nil => simp [chainAt]
+      | cons b' bs' => rfl
+    · have := linked_chain bs hbs
+      rwa [List.flatten_cons, List.length_append, ← Nat.add_assoc]
+
+/-- **A path of blocks** run where its tests hold: from `S` at its first block, the machine reaches
+`S'` where the path goes after its last one. -/
+theorem path_then (hwf : env.WF) {R : MachineState → Prop} :
+    ∀ (ps : List (List Directive × Option Label)) (ks : List Nat) {kf : Nat} {S S' : SState}
+      {cs : List (SBool × Bool)} {st : MachineState},
+      Linked ps ks kf → execPath ps S = some (S', cs) → (∀ p ∈ cs, p.1.eval env = p.2) →
+      Match env S st.data → st.pc = Host.addrOf (ks.headD kf) →
+      (∀ st', Match env S' st'.data → st'.pc = Host.addrOf kf → Eventually (step1 Host.exe) R st') →
+      Eventually (step1 Host.exe) R st
+  | [], [], _, _, _, _, _, _, hx, _, hm, hpc, cont => by
+    cases hx
+    exact cont _ hm hpc
+  | (b, o) :: ps, k :: ks, kf, S, S', cs, st, ⟨hb, hn, hl⟩, hx, hc, hm, hpc, cont => by
+    unfold execPath at hx
     split at hx
-    next S1 c l he =>
+    next S1 x he =>
       split at hx
-      next S2 cs' hr =>
+      next oc S2 cs' ho hr =>
         cases hx
-        refine exec_at hb he hwf nofun hpc hm fun st1 hm1 hp1 ↦ ?_
-        simp only [PcOk, hc c List.mem_cons_self, Bool.false_eq_true, ↓reduceIte] at hp1
-        refine chain_then hwf bs hbs hr (fun c' h ↦ hc c' (List.mem_cons_of_mem _ h)) hm1 hp1
-          fun st2 hm2 hp2 ↦ cont st2 hm2 ?_
-        rw [hp2, List.flatten_cons, List.length_append, Nat.add_assoc]
+        refine exec_at hb he hwf (fun l hx ↦ by subst hx; cases o <;> simp [stepOk] at ho) hpc hm
+          fun st1 hm1 hp1 ↦ path_then hwf ps ks hl hr
+            (fun p hp ↦ hc p (List.mem_append_right _ hp)) hm1 ?_ cont
+        cases x with
+        | fall =>
+          cases o with
+          | none => change k + b.length = _ at hn; rw [← hn]; exact hp1
+          | some l => simp [stepOk] at ho
+        | jump l =>
+          cases o with
+          | none => simp [stepOk] at ho
+          | some l' =>
+            simp only [stepOk, Option.some.injEq] at ho
+            split at ho
+            next e => cases e; change Kraken.Labels.label! l = _ at hn; rw [← hn]; exact hp1
+            next => cases ho
+        | cond c l =>
+          cases o with
+          | none =>
+            simp only [stepOk, Option.some.injEq] at ho
+            subst ho
+            have := hc _ (List.mem_append_left _ (List.mem_singleton_self _))
+            simp only [PcOk, this, Bool.false_eq_true, ↓reduceIte] at hp1
+            change k + b.length = _ at hn; rw [← hn]; exact hp1
+          | some l' =>
+            simp only [stepOk] at ho
+            split at ho
+            next e =>
+              cases e
+              simp only [Option.some.injEq] at ho
+              subst ho
+              have := hc _ (List.mem_append_left _ (List.mem_singleton_self _))
+              simp only [PcOk, this, ↓reduceIte] at hp1
+              change Kraken.Labels.label! l = _ at hn; rw [← hn]; exact hp1
+            next => cases ho
+        | call l => cases o <;> simp [stepOk] at ho
+        | ret a => cases o <;> simp [stepOk] at ho
       next => cases hx
     next => cases hx
+  | [], _ :: _, _, _, _, _, _, h, _, _, _, _, _ => h.elim
+  | _ :: _, [], _, _, _, _, _, h, _, _, _, _, _ => h.elim
 
 end
 

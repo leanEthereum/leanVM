@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderFinish
-open ProverAsm.Bus.X64.Coarsen (rsp_sub df_leaf usize_leaf eq64 and64 envAt_vars)
+open ProverAsm.Bus.X64.Coarsen (df_leaf usize_leaf eq64 and64 envAt_vars)
 
 set_option Elab.async false
 

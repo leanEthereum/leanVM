@@ -16,7 +16,7 @@ namespace ProverAsm.Commit.X64.Absorb
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -96,7 +96,7 @@ theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
 theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
     GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
       ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
+  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
     (by decide)
   refine ⟨hg.areas fun a ha => ?_, ho⟩
   obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
@@ -152,9 +152,9 @@ theorem off_not_scratch [Kraken.Labels] (hrt : RtPre rt S σ0 m0) {b : BitVec 64
   unfold scratchRet at hs
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at hs
   rw [inRange_iff hnw] at ha
-  rw [rsp_sub hS0] at hap
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 section
@@ -265,7 +265,7 @@ theorem xn_not_flag (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
 theorem got_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h)
+  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h)
     (List.singleton_sublist.mpr hl)
   have hl' : l ∈ [l] := List.mem_singleton_self _
   obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl'

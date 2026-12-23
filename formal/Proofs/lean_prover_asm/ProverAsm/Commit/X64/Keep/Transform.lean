@@ -651,7 +651,7 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       obtain ⟨i, hi, hq⟩ := List.mem_flatMap.mp hq
       rcases List.mem_cons.mp hq with rfl | hq
       · have htls := h.2.2.2.2.1.2.2.2 i (List.mem_range.mp hi)
-        exact not_new_of (htls.2.2.2 p hq') (mapped_at htls.1.2.2.2.2.2.2.2.2 hq') (hF.2.2.1.byte hin)
+        exact not_new_of (htls.2.2.2 p hq').1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq') (hF.2.2.1.byte hin)
       · rw [List.mem_singleton.mp hq] at hq'
         exact hF.2.2.2 i (List.mem_range.mp hi) p hq' hin
   · -- `GLOBAL_PANIC_COUNT`
