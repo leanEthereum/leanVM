@@ -4,6 +4,7 @@ public import ProverAsm.Model.Merkle.Complete.Stage
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+public import ProverAsm.Runtime.MerkleHeader
 
 /-!
 # The Merkle builder's machine-code contracts, on the model
@@ -193,7 +194,8 @@ leaf count (`absorb` checks `first_leaf + n ≤ num_leaves` with a wrapping add)
 RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place; the `call_mut`
 slot of the vtable `OnceLock::initialize` hands to `Once::call` holding its closure (`ClaimOnceVtableAt`). The
 builder's regions, the rows, the tables and the slot are apart, off the stack, none of the runtime's and apart
-from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. -/
+from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. The block fits and is not done
+(`MerkleFits`, `MerkleDone`, the sink job's `Fits` and `Done`): `absorb` panics otherwise. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
@@ -206,7 +208,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
     ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) ∧
+    ∃ k, MerkleFits (reg m .rdi) k first xs.length m.dmem ∧ ¬ MerkleDone (reg m .rdi) m.dmem first
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
