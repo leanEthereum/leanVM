@@ -1,8 +1,8 @@
 module
 
-public import ProverAsm.Runtime.X64.GrowOne
+public import ProverAsm.Runtime.X64.GrowOneFrame
 public import ProverAsm.Runtime.X64.FinishGrowKg
-public meta import ProverAsm.Runtime.X64.GrowOne
+public meta import ProverAsm.Runtime.X64.GrowOneFrame
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 
@@ -23,7 +23,7 @@ namespace ProverAsm.Runtime.X64.GrowOneKg
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Std.RawVecGrowOne5 ProverAsm.Runtime.X64.FinishGrow
-open ProverAsm.Runtime.X64.GrowOne
+open ProverAsm.Runtime.X64.GrowOneFrame
 open ProverAsm.Runtime.X64.Reserve (OutR EntR frameR cut_regionsR not_entR RtAtR
   bytesAt_prefix apart_of wordAt_at g0R inLim_frame inLim_outR load_wordAt wordAt_of_bytes)
 

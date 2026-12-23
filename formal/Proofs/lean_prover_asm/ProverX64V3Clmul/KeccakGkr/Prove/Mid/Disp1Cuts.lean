@@ -56,7 +56,7 @@ def limMu : List (Nat × Nat × Nat) := [(0, 8, 1576)]
 
 /-- The edge into the head: `IN_TASK`'s address (ghost `112`), RAX plus `IN_TASK@DTPOFF`. -/
 def σ746 : List (Nat × Sym) :=
-  [(112, .bin .add .W64 (.var 113) (.label ProverX64V3Clmul.Mle.FillTab.inTaskDtpoff))]
+  [(112, .bin .add .W64 (.var 113) (.label ProverAsm.Runtime.inTaskDtpoffLabel))]
 
 /-- The words from `__tls_get_addr`'s return on. -/
 def d2Words : List Write := d1Words ++ bufWords
