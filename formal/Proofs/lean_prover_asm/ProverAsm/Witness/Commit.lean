@@ -729,7 +729,7 @@ theorem mapped_tables [Kraken.Labels] {m : MachineData} {n : Nat} {ts : List (La
     (h : TablesAt m n ts) : ∀ r ∈ tableRegions ts, Mapped m.dmem r.1 r.2 := by
   intro r hr
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact (h t ht).2.1.1
+  exact (h t ht).2.1
 
 /-- The round constants' bytes are data memory where they hold. -/
 theorem mapped_rc [Kraken.Labels] {d : DataMem} (h : TranscriptTier.RcAt d) :

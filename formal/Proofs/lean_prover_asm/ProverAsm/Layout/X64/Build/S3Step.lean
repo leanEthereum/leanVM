@@ -77,7 +77,7 @@ theorem lcpi0_rod : (addrOf ".LCPI325_0", 16) ∈ buildRod :=
 theorem lcpi1_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) :
     LabOk σs S (tb + addrOf inTaskDtpoffLabel) m0 (addrOf ".LCPI325_1") 16 :=
   lab_rod h hS (List.mem_append_right _ lcpi1_rod)
-    (h.tables _ (List.mem_append_left _ lcpi1_mem)).2.1.1
+    (h.tables _ (List.mem_append_left _ lcpi1_mem)).2.1
 
 omit [Kraken.Labels] in
 theorem rs3_eq : rs3 = rs1 ++ [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16), (173, 16 * nCols)] := rfl
@@ -399,7 +399,7 @@ theorem rodT (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       ProverAsm.Statement.Keccak.keccakFTables) :
     ((Kraken.label! t.1).toBitVec, t.2.length) ∈ buildRod ∧
       Mapped m0.dmem (Kraken.label! t.1).toBitVec t.2.length := by
-  refine ⟨?_, (h.tables t ht).2.1.1⟩
+  refine ⟨?_, (h.tables t ht).2.1⟩
   rcases List.mem_append.mp ht with ht | ht
   · exact rod_of_table ht
   · rw [List.mem_singleton.mp ht]
@@ -435,9 +435,9 @@ theorem blTables (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Keccak.keccakFTables :=
     List.mem_append_right _ List.mem_cons_self
   refine ⟨fun t ht => ?_, fun i hi => ?_, fun r hr' i hi => ?_⟩
-  · obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h.tables t (blT_mem ht)
+  · obtain ⟨⟨hby, hal⟩, hmap, hnw, hap⟩ := h.tables t (blT_mem ht)
     obtain ⟨hrod, -⟩ := rodT h (blT_mem ht)
-    refine ⟨fun i hi => ?_, ⟨fun i hi => hk0 _ (hmap i hi), hnw, ?_⟩, hal⟩
+    refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk0 _ (hmap i hi), hnw, ?_⟩
     · rw [hRO.rod hr ⟨_, hrod, inR _ hi⟩ (hmap i hi)]
       exact hby i hi
     · exact (OffStack.callee h.rtPre.1 hSb hrsp ⟨hnw, hap⟩).2

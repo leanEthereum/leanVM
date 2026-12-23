@@ -78,7 +78,7 @@ theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} (h : GPowTablesMem
 
 /-- Unbuilt, `TABLES` has no buffers. -/
 theorem gPowBlocks_unbuilt (h : Unbuilt d) : gPowBlocks d = [] := by
-  unfold gPowBlocks
+  unfold gPowBlocks TablesBuilt
   simp only [Unbuilt] at h
   simp only [h, ↓reduceIte]
 
@@ -242,13 +242,13 @@ theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
   have cellMapped : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
       (d1.dmem.get? p).isSome := fun i hi p hp ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
-    exact (h.tls i hi).1.2.2.2.2.2.2.2.2 j hj
+    exact (h.tls i hi).1.2.2.2.2.2.2.2.1 j hj
   have cellNotOwn : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ σ.own p :=
-    fun i hi p hp ↦ (h.tls i hi).2.2.2 p hp
+    fun i hi p hp ↦ ((h.tls i hi).2.2.2 p hp).1
   have cellNotT : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ T56 p :=
     fun i hi p hp hT ↦ hTs i hi p hT (.inl hp)
   refine ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ hkl _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
-    fun p hp ho ↦ ?_⟩, fun b hb hnl ↦ hkl _ (h.live b hb hnl), fun p hp ↦ ?_, fun b hb hn0 p hp ↦ ?_, ?_, htab,
+    fun p hp ↦ ⟨fun ho ↦ ?_, ((h.tls i hi).2.2.2 p hp).2⟩⟩, fun b hb hnl ↦ hkl _ (h.live b hb hnl), fun p hp ↦ ?_, fun b hb hn0 p hp ↦ ?_, ?_, htab,
     ?_, ?_, ?_, ?_⟩
   · -- the scratch cell is kept
     refine (h.tls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_

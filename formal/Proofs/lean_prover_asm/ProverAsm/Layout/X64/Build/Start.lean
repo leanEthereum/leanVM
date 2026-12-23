@@ -102,7 +102,7 @@ theorem cslot (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (k :
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))
-  have hb := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ht).1
+  have hb := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ht).1.1
   have hd : ∀ k < 6, ∀ i < 8, ∀ hj : 8 * k + i < ([6, 21, 36, 44, 59, 73].flatMap
       LeanVM.Protocol.KeccakHash.wordBytes).length,
       ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes)[8 * k + i] =
