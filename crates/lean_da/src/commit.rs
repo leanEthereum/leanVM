@@ -26,8 +26,8 @@ impl BlobMatrix {
     /// # Errors
     ///
     /// If there are not 1 to [`DA_MAX_ROWS`] blobs.
-    #[tracing::instrument(name = "Commit", skip_all)]
     pub fn build(blobs: &[Blob]) -> Result<Self, BlobCountError> {
+        let _span = tracing::info_span!("Commit").entered();
         if !(1..=DA_MAX_ROWS).contains(&blobs.len()) {
             return Err(BlobCountError { blobs: blobs.len() });
         }
@@ -150,8 +150,8 @@ pub fn root_of_padding_blob() -> Hash {
 }
 
 /// Each blob's flat Merkle tree, its leaves the cell digests.
-#[tracing::instrument(name = "Hashing blobs", skip_all)]
 fn blob_merkle_nodes(codewords: &[Codeword]) -> Vec<Hash> {
+    let _span = tracing::info_span!("Hashing blobs").entered();
     let mut trees = vec![Hash::default(); codewords.len() * BLOB_MERKLE_NODES];
     for (codeword, tree) in codewords.iter().zip(trees.chunks_mut(BLOB_MERKLE_NODES)) {
         hash_many(
