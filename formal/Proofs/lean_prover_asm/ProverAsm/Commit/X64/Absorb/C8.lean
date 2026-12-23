@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Absorb.Div
 public import ProverAsm.Commit.X64.Absorb.Cuts
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Cfg.AccRo
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -30,6 +31,16 @@ sym_walk w8 := run code (jumpTable code) cuts c8.i c8.S
 sym_walk w8P274a := run code (jumpTable code) cuts 274 w8.S0
 sym_walk w8P274b := run code (jumpTable code) cuts 274 w8.S1
 sym_walk w8P286 := run code (jumpTable code) cuts 286 w8.S2
+
+/-- The walks re-run with the builder (region 1) read-only have the same leaves: they store to none of it. -/
+theorem w8Ro : runRo code (jumpTable code) cuts c8.i c8.S [1, 2] = run code (jumpTable code) cuts c8.i c8.S := by
+  rw [w8]; decide +kernel
+theorem w8P274aRo : runRo code (jumpTable code) cuts 274 w8.S0 [1, 2] = run code (jumpTable code) cuts 274 w8.S0 := by
+  rw [w8P274a]; decide +kernel
+theorem w8P274bRo : runRo code (jumpTable code) cuts 274 w8.S1 [1, 2] = run code (jumpTable code) cuts 274 w8.S1 := by
+  rw [w8P274b]; decide +kernel
+theorem w8P286Ro : runRo code (jumpTable code) cuts 286 w8.S2 [1, 2] = run code (jumpTable code) cuts 286 w8.S2 := by
+  rw [w8P286]; decide +kernel
 
 /-- The panics' states do not read the return address. -/
 theorem w8_noRet : stFree none w8.S0 = true ∧ stFree none w8.S1 = true ∧ stFree none w8.S2 = true := by

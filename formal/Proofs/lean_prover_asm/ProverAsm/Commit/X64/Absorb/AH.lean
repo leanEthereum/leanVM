@@ -47,13 +47,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **Chunk `k`'s leaves**: from `cH`, `LeafHasher::hash` of its rows into the scratch's first half, to
-`cL`. -/
-theorem cL_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {kc : Nat}
+`cL`; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR σ0 S m0 st np first xs tr Sl) {kc : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s)
       s0 := by
   have hrt := apre_rt h
@@ -84,7 +85,8 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
   have hDB : DirtyB fsz 328 288 312 cH = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkR hlift hp hA (cut_in h hS hA rfl rfl rfl) (cuts := cuts) (jt := jumpTable code) wH ⟨rfl, trivial⟩
+    ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eL_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
@@ -136,7 +138,12 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rtIn_leaf hrt hS hX hA hregOk hm eL_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cL) (σ := []) (res := []) (resM := []) (p := 3)
+  have hacc := leaf_acc h hSl hrsp hrdi hrsi hrdx (by rw [Nat.succ_mul] at hR; omega) fun q hq => by
+    rw [hrcx, hr8] at hq
+    have hfA := frameAt_toNat hrt hS (o := 96) (by omega)
+    rw [inRange_iff (by omega), hfA] at hq
+    exact .inl (frame_scratch_of hrt hS (by omega) (by omega))
+  refine Eventually.monoR (At2.callR hA hm hpc hspec ⟨hPc, hacc⟩ rfl (B := cL) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc)
     (Rc := fun a => scratch s1.data (leafHashStack Sl) a) eL_ok ?_)
@@ -191,6 +198,17 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
   · rw [show first + kc * c + i - first = kc * c + i by omega]
   · rename_i hno
     exact absurd ⟨rfl, by omega, by omega⟩ hno
+
+/-- **Chunk `k`'s leaves** (`cL_stepR`). -/
+theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {kc : Nat}
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
+      (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s)
+      s0 :=
+  cL_stepR lift_step1 hp h hS hSl hspec.toR hA
 
 end
 

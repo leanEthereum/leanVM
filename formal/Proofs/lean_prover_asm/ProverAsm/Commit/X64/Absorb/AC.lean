@@ -6,9 +6,10 @@ public import ProverAsm.Commit.X64.Absorb.CU
 /-!
 # `MerkleBuilder::absorb`: the uncut tree's `complete`
 
-From `cU` to `cC` (`cC_uncut`): an uncut tree completes the block's leaves, `complete(0, first, n)`
-(`CompleteSpec`). At `cC` the builder holds the model's `absorb` of the block (`PC`), and the nodes and the
-counters are as at the entry but the bytes the model's `absorb` writes.
+From `cU` to `complete`'s entry (`cU_into`): an uncut tree completes the block's leaves, `complete(0, first, n)`,
+and each return of the call in `complete`'s contract is at `cC` (`IntoComplete`). At `cC` the builder holds
+the model's `absorb` of the block (`PC`), and the nodes and the counters are as at the entry but the bytes the
+model's `absorb` writes.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -55,7 +56,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- The flags in the `OnceLock` are a byte at least: `N >> b`, the entry's or fresh ones. -/
-theorem flags_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
+theorem flags_pos (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
     (hbl : Block st first g) (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) {fl : BitVec 64 × Nat}
     (hnone : fp = none → fl.2 = (g 24).toNat) (hsome : ∀ f, fp = some f → fl = f) : 0 < fl.2 := by
   obtain ⟨-, ⟨K, hK, -⟩, -⟩ := apre_b h
@@ -70,7 +71,7 @@ theorem flags_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
 /-- **At `cC` after `complete`** returned the builder of `absorbSt` and wrote only on its stack and in the bytes
 `absorbSt` may write: the flags `fl` at the call, the nodes and the counters `Y` as at the entry but those
 bytes. -/
-theorem pc_of_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem pc_of_complete (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {d1 d2 : MachineData}
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hd : done (first >>> (g 25).toNat) = false)
     (h24f : ∀ f, fp = some f → f.2 = (g 24).toNat) (hdf : d2.df = false) (hsh : Shape st xs g)
@@ -110,15 +111,33 @@ theorem pc_of_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first 
     rw [← onceLockAt_some_unique hol2 hol']
     exact hB
 
-/-- **The uncut tree's `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, to `cC`, or a
-stop. -/
-theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hspec : CompleteSpec Sc lanes) {g : Nat → BitVec 64} {s0 : MachineState}
+/-- **`HashedOk` from the entry's flags**, at the claimed block (`PS`): the flags' `Stage` for the block's size
+(`stage_of_flags`, `hashedOk_of_stage`). -/
+theorem hashedOk_of_flags (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {X Y : BitVec 64 → Prop}
+    {g : Nat → BitVec 64} {d : MachineData} (hP : PS rt S σ0 m0 X Y st fp done first xs g d) :
+    HashedOk st first xs := by
+  obtain ⟨hd, h24f, -, hsh, hbl, -⟩ := hP
+  obtain ⟨hpow, -, -, -, h24⟩ := id hbl
+  obtain ⟨hlanes, ⟨K, hK, hK62⟩, -⟩ := apre_b h
+  have hcb := cut_le_block hsh hbl
+  obtain ⟨hbK, hfirst, hgK⟩ := block_facts hbl hK rfl
+  have hS := stage_of_flags hF hK hK62 hbK hcb (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
+  rw [hfirst]
+  exact hashedOk_of_stage hK (hlanes ▸ hl0) (hlanes ▸ hl) hcb hF.1 hbK ((rows_length hsh).trans hpow) hS hd hgK
+
+/-- **The uncut tree's call of `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, at its
+entry with every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s0 := by
+    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+      s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hcut, hd, h24f, hdf, hsh, hbl, hon, hkx, hB⟩ := hA.p
@@ -137,11 +156,8 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   generalize hn : (g 20).toNat = n at hpow hal hfn hkx
   have hlen : (rowsOf st.leaves.rowBytes xs).length = n := (rows_length hsh).trans hn
   obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
-  have hS0' := stage_of_flags (apre_flags h) hK hK62 hcK (by rw [hcut]; exact Nat.zero_le _)
-    (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
-  rw [hcut, Nat.sub_zero] at hS0'
-  obtain ⟨hgrow, hok⟩ := uncut_complete hK (hlanes ▸ hl0) (hlanes ▸ hl) hcK hS0' hd hgK (hlen.trans hpow)
-  rw [← hfirst, ← hpow] at hgrow hok
+  obtain ⟨hgrow, hok⟩ := hC
+  simp only [hashedSt, hcut, ↓reduceIte, Nat.shiftRight_zero, hlen] at hgrow hok
   have hst : absorbSt st first xs = Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n := by
     show st.absorb keccakF1600 first _ = _
     rw [Builder.absorb_eq (π := keccakF1600), ite_eq_left hcut, hlen]
@@ -149,7 +165,8 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome⟩ := id hon
   have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
   have hB0 := hB fl hol0
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wU ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wU ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eC_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
@@ -193,13 +210,13 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups
       (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a → Xn m0 st np up ups a :=
     fun a hw => builderWrites_xn h hcN hcc hw
-  refine Eventually.mono (At2.callS hA hm hpc (hspec (leavesSt st first xs) np up ups (some fl) 0 first n) hPc
-    rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := []) (B := cC)
+  refine .done _ (.inr ⟨hpc.1, _, _, _, _, _, _, _, _, hPc, fun s2 hpc2 hsp2 hq => ⟨_, At2.call_result hA hm
+    (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := [])
     (H' := fun _ _ => False)
     (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
     (Rc := fun a => scratch s1.data Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups
-      (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a) eC_ok ?_)
-    fun s2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
+      (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a) eC_ok (hpc2.trans hpc.2) hsp2 hq
+    ?_⟩⟩)
   rintro st2 ⟨hB2, hdf2, hfr, hsv⟩
   rw [hrdi] at hB2 hfr
   refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha), fun a ha => ha.elim
@@ -232,6 +249,18 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     simp only [off]; rw [addr_add, addr_add]; congr 2; omega
   rw [e]
   exact Runtime.inRange_add (Nat.mod_lt _ (by decide))
+
+/-- **The uncut tree's call of `complete`** (`cU_intoR`). -/
+theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+      (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+      s0 :=
+  cU_intoR lift_step1 hp h hC hS hSc hA
 
 end
 

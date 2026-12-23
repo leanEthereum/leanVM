@@ -165,16 +165,16 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **Chunk `k`'s tops into the tree**: from `cK` after the climb's last level, `memcpy` of the tops from the
-scratch into their slots, to `cM` with the builder after chunk `k`. -/
-theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat}
+scratch into their slots, to `cM` with the builder after chunk `k`; under any step relation `memcpy`'s contract holds under. -/
+theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpyR σ0 S m0 st np first xs tr Sm) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0)
     (hm : Match (cK.envAt k g s0.data) wK.S1 s1.data)
     (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = false)
     (hpc : Stop.Ok (cK.envAt k g s0.data) k s1 (.call "memcpy" 208)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
       (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s1 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -302,7 +302,35 @@ theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eM_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
-  refine Eventually.mono (At2.call hA hm hpc hmc hPc rfl (B := cM) (σ := σM) (res := []) (resM := []) (p := 3)
+  -- the call's accesses, within `absorb`'s: the scratch, the block's band of the nodes
+  have h16 : 16480 ≤ fsz + 8 := Nat.le_of_ble_eq_true rfl
+  have hband : ∀ q, InRange tops (32 * w) q → bandAt st np first xs q := by
+    intro q hq
+    have hwn : (kc + 1) * w ≤ n >>> (t + 1) := by
+      rw [← hw, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, ← Nat.mul_div_assoc _ hdc]
+      exact Nat.div_le_div_right hkc
+    rw [Nat.succ_mul] at hwn
+    have htl := tops.isLt
+    have hb : (np + BitVec.ofNat 64 (32 * (first >>> (t + 1)))).toNat = np.toNat + 32 * (first >>> (t + 1)) :=
+      toNat_add_ofNat _ _ (by omega)
+    show InRange (np + BitVec.ofNat 64 (32 * (first >>> st.cut)))
+      (32 * ((8 * xs.length / st.leaves.rowBytes) >>> st.cut)) q
+    rw [← htc', ← h20]
+    exact inRange_sub hq (by rw [hb, hout]; omega) (by rw [hb, hout]; omega)
+  have hacc : (∀ q, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data Sm q →
+        absorbRd σ0 S m0 st np first xs q) ∧
+      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratch s1.data Sm q →
+        absorbWr σ0 S m0 st np first xs q := by
+    refine ⟨fun q hq => .inl ?_, fun q hq => ?_⟩
+    · rcases hq with hq | hq
+      · rw [hrsi, hrdx] at hq
+        exact .inl (frame_scratch_of hrt hS (by have := (hYr q hq).1; omega) (by have := (hYr q hq).2; omega))
+      · exact .inl (callee_stack hrt hSm hrsp hq).1
+    · rcases hq with hq | hq
+      · rw [hrdi, hrdx] at hq
+        exact .inr (.inr (.inl (hband q hq)))
+      · exact .inl (callee_stack hrt hSm hrsp (scratchRet_of_scratch hq)).1
+  refine Eventually.monoR (At2.callR hA hm hpc hmc ⟨hPc.1, hPc.2.1, hPc.2.2, hacc⟩ rfl (B := cM) (σ := σM) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)
     (P' := PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc)
     (Rc := fun a => scratch s1.data Sm a ∨ InRange tops (32 * w) a) eM_ok ?_) fun s hs => ⟨_, hs⟩
@@ -484,6 +512,19 @@ theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     generalize kc * x = P at hrows ⊢
     omega
 
+
+/-- **Chunk `k`'s tops into the tree** (`cM_topsR`). -/
+theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat}
+    {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0)
+    (hm : Match (cK.envAt k g s0.data) wK.S1 s1.data)
+    (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = false)
+    (hpc : Stop.Ok (cK.envAt k g s0.data) k s1 (.call "memcpy" 208)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
+      (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s1 :=
+  cM_topsR h hS hSm hmc.toR hA hm hc hpc
 end
 
 end

@@ -181,7 +181,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **The builder after a cut tree's leaves**, in memory as at the entry: the leaves are below the cut. -/
-theorem builderAt_leaves (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hc0 : st.cut ≠ 0)
+theorem builderAt_leaves (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hc0 : st.cut ≠ 0)
     {d : DataMem}
     (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) →
       d.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i))
@@ -316,7 +316,7 @@ theorem PB.of_eq [Kraken.Labels] {X Y : BitVec 64 → Prop} {stc : Builder} {g g
     by unfold OnceAt at hon ⊢; rw [he 24 (by omega)]; exact hon, hkx, hB⟩
 
 /-- **The loop's facts across a change on the stack only**, the ghosts up to 32, 36 and 37 kept. -/
-theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {stc : Builder}
+theorem PB.of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {stc : Builder}
     (hN : stc.numLeaves = st.numLeaves) (hc : stc.cut = st.cut) {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hP : PB rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs stc g d)
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
@@ -333,12 +333,13 @@ theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
     rw [← onceLockAt_some_unique hol2 hol']
     exact builderAt_of_same h hN hc (hB fl hol) hol hs hk
 
-/-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered. -/
-theorem c28_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem c28_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
       (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s)
       s0 := by
   have hrt := apre_rt h
@@ -369,7 +370,8 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   have v41 : g 41 = 0#64 := eq_ofNat_toNat h41'
   have hleft : (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length := by
     rw [v41]; simp only [BinOp.apply, low_W64, ext_W64, BitVec.sub_zero]; exact h21
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w28 ⟨rfl, trivial, trivial⟩
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) w28 ⟨rfl, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => absurd hc.1 ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no whole chunk: the block holds one at least
     simp only [SBool.eval, Sym.eval]
@@ -411,6 +413,16 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     · show (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length - 0 * _
       rw [hleft, Nat.zero_mul, Nat.sub_zero]
   · rw [hg 20 (by omega), hg 23 (by omega), hq, Nat.mul_div_cancel _ hc0']; exact hq0
+
+/-- **From `c28` to the head of chunk `0`** (`c28_stepR`). -/
+theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
+      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s)
+      s0 :=
+  c28_stepR lift_step1 hp h hS hA
 
 end
 

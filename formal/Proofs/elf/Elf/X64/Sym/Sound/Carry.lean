@@ -31,7 +31,7 @@ theorem mulW_ok (hw : (w == .W8) = false) {src : RegOrMem w} {S S' : SState} {x 
     {m : MachineData} (p : Std.Rco Int64) (hwf : env.WFRo) (hm : Match env S m)
     (h : Step.mulW src S = some (S', x)) :
     ((Operation.mul src).interp p m (fun m' => .done ⟨m', p.upper⟩)
-      (fun a m' => .done ⟨m', a⟩)).All
+      (fun a m' => .done ⟨m', a⟩)).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [Step.mulW, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
     Prod.mk.injEq] at h

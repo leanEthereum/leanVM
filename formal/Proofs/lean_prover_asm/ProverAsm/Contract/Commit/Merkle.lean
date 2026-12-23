@@ -273,14 +273,17 @@ def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
-runtime's memory and the stack; the runtime owns none of the `OnceLock`. -/
+runtime's memory and the stack, and in the `OnceLock` not its padding (bytes `20` to `24`, after the flags' box
+and the `Once` word); the runtime owns none of the `OnceLock`; the one block live after the call and not before
+it the fresh flags'. -/
 def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m m' : MachineData) : Prop :=
   ∃ σ' fp', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ (∀ x, InRange (reg m .rdi) 24 x → ¬ σ'.own x) ∧
     KeepsLive σ σ' ∧ m'.df = false ∧
     OnceLockAt m'.dmem (reg m .rdi) (some fp') ∧
     (fp = none → fp'.2 = n ∧ (∀ g < n, m'.dmem.get? (off fp'.1 g) = some 0) ∧ Fresh S σ σ' m m' fp'.1 n) ∧
-    ∀ f, fp = some f → fp' = f
+    (∀ f, fp = some f → fp' = f) ∧ (∀ b ∈ σ'.live, b ∈ σ.live ∨ (fp = none ∧ b = fp')) ∧
+    ∀ i, 20 ≤ i → i < 24 → m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)
 
 /-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
 completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, derived from `OnceCallSpec`, `calloc`'s

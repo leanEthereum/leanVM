@@ -578,8 +578,7 @@ and its return address are off the live blocks (`StackOffLive`), and the heap's 
 theorem heapOffStack_of_live {σ : RtState} {S : Nat} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
     {d : DataMem} (hs : StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8))
     (hnw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hlm : LiveMapped σ d)
-    (hlv : ∀ b ∈ H m.dmem, b ∈ σ.live) :
-    ∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ scratchRet m S p := by
+    (hlv : ∀ b ∈ H m.dmem, b ∈ σ.live) : HeapOffStack S H m := by
   intro b hb p hp hsr
   have ha := hs b (hlv b hb)
   unfold scratchRet at hsr

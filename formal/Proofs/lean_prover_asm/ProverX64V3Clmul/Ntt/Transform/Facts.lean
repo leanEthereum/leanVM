@@ -30,12 +30,15 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **A call of `transform`**: the runtime `rt` with `S` bytes of stack, at `σ`; the pool of `T`
+/-- **A call of `transform`**, in the laid out program `exe`: the runtime `rt` with `S` bytes of stack (the
+sink's calls `Ss`), at `σ`; the pool of `T`
 threads at `pool`, its workers at `wp`, the dispatcher's `WORKER_ID` at `cell`, the scratches `sc`;
 the arguments `a`; the sink's job `j`, its bytes `J` and heap `H`; the entry's data `m0`. -/
 structure Call where
   rt : Runtime
+  exe : Executable
   S : Nat
+  Ss : Nat
   σ : RtState
   T : Nat
   pool : BitVec 64
@@ -68,7 +71,7 @@ end Call
 
 /-- **The precondition**, with the frame's bytes of stack. -/
 structure Pre [Kraken.Labels] (c : Call) : Prop where
-  pre : TransformPre c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0
+  pre : TransformPre c.exe c.rt c.S c.Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0
   stack : fsz ≤ c.S
 
 /-- The entry's ghosts. -/

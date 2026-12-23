@@ -8,8 +8,8 @@ public import ProverAsm.Heavy
 # `hand_over`'s task closure on x86-64
 
 **`handOver_spec`**: the closure (`TwiddlesAdditiveNttF64Closure0.code`, `handOverVtableLabel`'s
-trampoline), placed anywhere in the program, meets its contract (`HandOverSpec`), for a sink whose
-contract states the three facts of its return that `SinkSpec` does not state yet (`SinkSpecR`). From
+trampoline), placed anywhere in the program, meets its contract (`HandOverSpec`), the sink's contract
+read as `SinkSpecR` (`sinkSpecR_of_sinkSpec`). From
 the entry: the pushes (`wEntry`, `entry_step`) to the head of the claim's first task, the task loop
 (`loop`), and from the closure's return (`Final`) the trampoline's postcondition (`post_of_final`):
 memory the sink's calls' effects up to `Same` but for the claim's frame (`ClaimPost`), the runtime's
@@ -143,18 +143,20 @@ theorem vtEntry_eq [Kraken.Labels] : vtEntry handOverVtableLabel = Kraken.label!
 
 variable [Host] {k : Nat}
 
-/-- **`hand_over`'s task closure meets its contract**, for a sink whose contract states the facts of
-its return `SinkSpecR` adds to `SinkSpec`. -/
+/-- **`hand_over`'s task closure meets its contract.** -/
 theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : BitVec 64}
-    {tbs : Nat → BitVec 64} {off : Nat}
-    (hR : ∀ s j J H, SinkSpec rt Ss s j J H → SinkSpecR rt Ss s j J H) :
+    {tbs : Nat → BitVec 64} {off : Nat} :
     HandOverSpec rt S Ss cell tbs off := by
   intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H _ hlr hdh hdf hfh hss hnw hrsJ hsink hsteps
-    hseq hHR _ c hc σ lines m hpre
+    hcomp hA hHR _ c hc σ lines m hpre
   let x : Ctx := ⟨rt, S, Ss, T, tbs, off, cell, numNtts, firstRow, held, lr, env, e, clp, hs, view, w, pf, pl, s, j,
     J, H, c, σ, lines, m⟩
-  have h : Ctx.Ok x := Ctx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ (hR _ _ _ _ hsink) hsteps hseq hHR hc hpre.1 hpre.2.1
-    hpre.2.2.1 hpre.2.2.2.1 hpre.2.2.2.2
+  have hrsJ' : ∀ p, InRegions x.rs p → ¬ J p := hrsJ
+  have hseq : SinkSeq j J H (InRange w (8 * (held * numNtts))) :=
+    SinkSeq.of_composes hcomp hHR (fun p hp ↦ hrsJ' p ⟨winRegion x.w x.numNtts x.held, by simp [Ctx.rs], hp⟩)
+      fun p hp ha ↦ hA p ha hp
+  have h : Ctx.Ok x := Ctx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ (sinkSpecR_of_sinkSpec hsink) hsteps hseq hHR hc
+    hpre.1.1 hpre.1.2.1 hpre.1.2.2.1 hpre.1.2.2.2.1 hpre.1.2.2.2.2 hpre.2
   show Eventually (step1 Host.exe) _ { data := m, pc := vtEntry handOverVtableLabel }
   rw [vtEntry_eq, hp.label code_0]
   refine (entry_step h hp).mono fun _ h' ↦ ?_

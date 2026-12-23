@@ -569,7 +569,7 @@ theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY (PYC rt S σ0 T pool wp cell sc m0 msg) g st) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
-  obtain ⟨-, -, v43, _, _, _, -, _, _, _, _, -, -, -, ⟨-, -, -, -, -, -⟩⟩ := hA.p.1
+  obtain ⟨-, -, v43, -⟩ := hA.p.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
       (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩

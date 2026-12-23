@@ -62,21 +62,23 @@ theorem same_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 → 
     scratchRet_of_scratch (inLim_scratch hrt hS hA hrs (l := limF) (by decide) hl)
 
 /-- The builder's `OnceLock` is off the stack. -/
-theorem once_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+theorem once_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) := fun i hi => by
   simp only [off]; rw [addr_add]; exact (p_mine h (show 288 + i < 328 by omega)).2.2.1
 
-/-- **From `cO` to `c13`.** -/
-theorem cO_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **From `cO` to `c13`**; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem cO_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually tr (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
         (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ?_
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   exact .done _ ⟨_, hA.nextF (B := c13) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limF) eO13_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
@@ -85,12 +87,23 @@ theorem cO_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       hon.of_same hrt (same_leaf hrt hS hA rfl hm eO13_ww) (hm.kept_ro hA.wf) (once_off h) rfl,
       fun a ha hm0 => (same_leaf hrt hS hA rfl hm eO13_ww a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩⟩
 
-/-- **From `c13` to `cX`**, or a panic. -/
-theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **From `cO` to `c13`** (`cO_stepR`). -/
+theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s =>
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
+        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
+  cO_stepR lift_step1 hp h hS hA
+
+/-- **From `c13` to `cX`**, or a panic; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually tr (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
         (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
@@ -111,9 +124,10 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     simp only [off] at this
     rw [addr_add] at this
     exact this
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w13 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w13_noRet.1 w13P296 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w13_noRet.2 w13P321 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) w13 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w13_noRet.1 w13P296 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w13_noRet.2 w13P321 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- the conditions: the flags' count the blocks', the block's index below it
   have hult := hc.1
@@ -218,6 +232,16 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     · rw [e 24 (by decide), ← heq]
       exact ProverAsm.Bus.X64.UsizeAt.of_eq hu8' fun i hi => hsame _ (hoff 296 i (by omega))
     · rw [e28]; exact low8_merge _ _
+
+/-- **From `c13` to `cX`** (`c13_stepR`). -/
+theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
+        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
+  c13_stepR lift_step1 hp h hS hA
 
 end
 

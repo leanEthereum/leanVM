@@ -136,8 +136,8 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
     (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c (PM c)) AtStop)
     (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k (PM c)) :
     TransformSpec rt S Ss cell tb off := by
-  intro σ T pool wp sc a j J H htb hoff hsink hsteps m hpre
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
+  intro σ T pool wp sc a j J H htb hoff hsink hsteps _ _ _ m hpre
+  let c : Call := ⟨rt, Host.exe, S, Ss, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
   have hp : Pre c := ⟨hpre, hS⟩
   have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl

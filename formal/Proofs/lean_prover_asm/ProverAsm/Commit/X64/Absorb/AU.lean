@@ -52,7 +52,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- A byte of a region of the entry state apart from the builder's buffers is the function's to read. -/
-theorem rmine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
+theorem rmine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables) (hmap : Mapped m0.dmem r.1 r.2)
     (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
     (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
@@ -61,7 +61,7 @@ theorem rmine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r
     not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
 
 /-- A byte of a range apart from the builder is not its `OnceLock`'s. -/
-theorem not_once (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {b : BitVec 64} {n : Nat}
+theorem not_once (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {b : BitVec 64} {n : Nat}
     (hnw : NoWrap b n) (hap : Apart b n (reg m0 .rdi) builderBytes) {i : Nat} (hi : i < n) :
     ¬InRange (off (reg m0 .rdi) 288) 24 (b + BitVec.ofNat 64 i) := by
   have hp : NoWrap (reg m0 .rdi) 328 := (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
@@ -85,7 +85,7 @@ theorem bufAt_callee (hrt : RtPre rt S σ0 m0) {n : Nat} (hn : n + fsz ≤ S) {d
   omega
 
 /-- **The rows' bytes**, in memory that keeps the function's bytes but the `OnceLock`'s. -/
-theorem rows_bytesOf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {d : DataMem}
+theorem rows_bytesOf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {d : DataMem}
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d.get? a = m0.dmem.get? a) :
     NativeRustcX64.bytesOf d (reg m0 .rdx) (8 * xs.length) = xs.flatMap LeanVM.Parameters.K.toBytes := by
@@ -140,7 +140,7 @@ theorem stackOk_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ 
   exact hk _ (hrt.1.2.2 _ (by omega))
 
 /-- **A table `absorb` reads, at a callee's entry**: in place, read as at the entry, off its stack. -/
-theorem tableAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem tableAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -160,7 +160,7 @@ theorem tableAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first 
 
 /-- **`absorb`'s GOT slots at a callee's entry**: in place, read as at the entry, off its stack, apart from
 the callee's `areas`. -/
-theorem gotAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem gotAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d1.dmem.get? a = m0.dmem.get? a)
@@ -180,7 +180,7 @@ theorem gotAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs
 /-- **`LeafHasher::hash`'s entry state** at a call of `absorb`: the builder's hasher, `len` bytes of the rows
 from `o`, `cnt` rows, their leaves' slots at `out`, apart from the hasher, the rows, the tables and the GOT
 slots, which are in place. -/
-theorem leafPre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sl : Nat}
+theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sl : Nat}
     (hSl : leafHashStack Sl + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -254,6 +254,31 @@ theorem leafPre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
       subst ha
       exact hapG l (hl l hl')
 
+/-- **A call of `LeafHasher::hash` accesses only `absorb`'s bytes**: entered from the frame's base, on the
+builder's hasher and `len` of the rows' bytes from `o`, its digests within `absorb`'s writes. -/
+theorem leaf_acc (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sl : Nat}
+    (hSl : leafHashStack Sl + fsz ≤ S) {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
+    {o len : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : reg d1 .rsi = reg m0 .rdx + BitVec.ofNat 64 o)
+    (hrdx : (reg d1 .rdx).toNat = len) (hol : o + len ≤ 8 * xs.length)
+    (hout : ∀ q, InRange (reg d1 .rcx) (32 * (reg d1 .r8).toNat) q → absorbWr σ0 S m0 st np first xs q) :
+    (∀ q, LeafHash.leafHashRd Sl d1 q → absorbRd σ0 S m0 st np first xs q) ∧
+      ∀ q, LeafHash.leafHashWr Sl d1 q → absorbWr σ0 S m0 st np first xs q := by
+  have hwr : ∀ q, LeafHash.leafHashWr Sl d1 q → absorbWr σ0 S m0 st np first xs q := fun q hq =>
+    hq.elim (fun hq => .inl (callee_stack (apre_rt h) hSl hrsp hq).1) (hout q)
+  refine ⟨fun q hq => ?_, hwr⟩
+  rcases hq with hq | hq | hq | hq | hq | hq
+  · exact .inl (hwr q hq)
+  · rw [hrdi] at hq
+    exact .inr (.inl (by unfold InRange at hq ⊢; simp only [builderBytes]; omega))
+  · rw [hrsi, hrdx] at hq
+    have hnw := (aRs_off h (r := (reg m0 .rdx, 8 * xs.length)) List.mem_cons_self).1.1
+    exact .inr (.inr (.inl (InRange.of_off hnw hol hq)))
+  · obtain ⟨t, ht, hq⟩ := hq
+    obtain ⟨t', ht', rfl⟩ := List.mem_map.mp ht
+    exact .inr (.inr (.inr (.inl ⟨_, List.mem_map.mpr ⟨t', List.mem_cons_of_mem _ ht', rfl⟩, hq⟩)))
+  · exact .inr (.inr (.inr (.inr (.inr ⟨"memset", by decide, hq⟩))))
+  · exact .inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, hq⟩))))
+
 end
 
 /-- The builder after the uncut tree's leaves: the model's `hashLeaves` of the block's rows. -/
@@ -289,7 +314,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
 
 /-- **Slots of the nodes' buffer**, `n` nodes from node `o`: in the buffer, so among the builder's buffers,
 apart from the builder, off the stack, data memory at the entry and none of the runtime's. -/
-theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {o n : Nat}
+theorem out_facts (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {o n : Nat}
     (hn0 : 0 < n) (hon : o + n ≤ (2 * st.numLeaves) >>> st.cut - 1) :
     let out := np + BitVec.ofNat 64 (32 * o)
     out.toNat = np.toNat + 32 * o ∧ NoWrap out (32 * n) ∧
@@ -331,7 +356,7 @@ theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     exact apart_sub hap (by omega) (by rw [hout]; omega)
 
 /-- An uncut tree's block's leaves fit its nodes' buffer. -/
-theorem leaves_fit (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hcut : st.cut = 0) {n : Nat}
+theorem leaves_fit (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hcut : st.cut = 0) {n : Nat}
     (hfn : first + n ≤ st.numLeaves) : first + n ≤ (2 * st.numLeaves) >>> st.cut - 1 := by
   obtain ⟨-, ⟨K, hK, -⟩, -⟩ := apre_b h
   have : 1 ≤ st.numLeaves := hK ▸ Nat.one_le_two_pow
@@ -345,9 +370,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **The uncut tree's leaves**: from `cS`, `LeafHasher::hash` of the block's rows into its leaves' slots, to
-`cU`. -/
-theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
-    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
+`cU`; under any step relation `tr` `LeafHasher::hash`'s contract holds under. -/
+theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
+    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR σ0 S m0 st np first xs tr Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
     (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
@@ -355,7 +380,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
       (cS.envAt k g s0.data) = true)
     (hpc : Stop.Ok (cS.envAt k g s0.data) k s1
       (.call "_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" 136)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s1 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -459,7 +484,14 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eU_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cU) (σ := []) (res := []) (resM := []) (p := 3)
+  have hacc := leaf_acc h hSl hrsp hrdi (o := 0) (by rw [hrsi, BitVec.add_zero]) hrdx (by omega) fun q hq => by
+    rw [hrcx, hr8] at hq
+    refine .inr (.inr (.inl ?_))
+    show InRange (np + BitVec.ofNat 64 (32 * (first >>> st.cut)))
+      (32 * ((8 * xs.length / st.leaves.rowBytes) >>> st.cut)) q
+    rw [hcut, Nat.shiftRight_zero, Nat.shiftRight_zero, ← h20, hout']
+    exact hq
+  refine Eventually.monoR (At2.callR hA hm hpc hspec ⟨hPc, hacc⟩ rfl (B := cU) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)
     (P' := PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
     (Rc := fun a => scratch s1.data (leafHashStack Sl) a ∨ InRange out (32 * (g 20).toNat) a) eU_ok ?_)
@@ -594,6 +626,20 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
         rw [inRange_iff hnwO, toNat_add_ofNat _ _ (by omega), hout] at ho
         omega
 
+
+/-- **The uncut tree's leaves** (`cU_leafR`). -/
+theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
+    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
+    (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
+    (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
+      (cS.envAt k g s0.data) = true)
+    (hpc : Stop.Ok (cS.envAt k g s0.data) k s1
+      (.call "_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" 136)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+      (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s1 :=
+  cU_leafR h hS hSl hspec.toR hA hm hc hpc
 end
 
 end

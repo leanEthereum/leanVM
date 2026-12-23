@@ -106,10 +106,14 @@ theorem E_succ {t : Nat} (ht : x.c.start ≤ t) : x.E (t + 1) = x.body t (x.E t)
   rw [show t + 1 - x.c.start = t - x.c.start + 1 by omega, List.range'_concat, List.foldl_append,
     List.foldl_cons, List.foldl_nil, show x.c.start + 1 * (t - x.c.start) = t by omega]
 
-theorem foldl_keep {p : BitVec 64} (f : Nat → DataMem → DataMem) (hf : ∀ i d, (f i d).get? p = d.get? p) :
-    ∀ (l : List Nat) (d : DataMem), (l.foldl (fun d i ↦ f i d) d).get? p = d.get? p
-  | [], _ => rfl
-  | _ :: l, d => by rw [List.foldl_cons, foldl_keep f hf l, hf]
+/-- Steps that keep the byte `p` while it is off the heap's blocks, and leave it off them, keep it. -/
+theorem foldl_keep {H : DataMem → List (BitVec 64 × Nat)} {p : BitVec 64} (f : Nat → DataMem → DataMem)
+    (hf : ∀ i d, ¬ HeapAt H d p → (f i d).get? p = d.get? p ∧ ¬ HeapAt H (f i d) p) :
+    ∀ (l : List Nat) (d : DataMem), ¬ HeapAt H d p → (l.foldl (fun d i ↦ f i d) d).get? p = d.get? p
+  | [], _, _ => rfl
+  | i :: l, d, hd => by
+    obtain ⟨e, hd'⟩ := hf i d hd
+    rw [List.foldl_cons, foldl_keep f hf l _ hd', e]
 
 variable [Host]
 
@@ -159,9 +163,17 @@ namespace Ctx.Ok
 variable (h : x.Ok)
 include h
 
-/-- **The calls' effects keep the window's words** (`SinkSeq.keep`). -/
+/-- The window's words are off the heap's blocks at the claim's start. -/
+theorem win_off_heap {u : Nat} (hu : u < 8 * (x.held * x.numNtts)) :
+    ¬ HeapAt x.H x.m0.dmem (x.w + BitVec.ofNat 64 u) := fun ⟨b, hb, hin⟩ ↦ by
+  obtain ⟨e, hi⟩ := inRange_base hin
+  exact h.inv.2.2.2.2.2.2.2 b hb _ hi (by rw [e]; exact ⟨winRegion x.w x.numNtts x.held, by simp [Ctx.rs],
+    inRange_add' hu⟩)
+
+/-- **The calls' effects keep the window's words** (`SinkSeq.keep`), off the heap's blocks at the claim's
+start and so after each call. -/
 theorem E_win (t : Nat) : x.WinEq (x.E t) x.m0.dmem := fun _ hi ↦
-  foldl_keep _ (fun _ d ↦ h.seq.keep _ _ d _ (inRange_add' hi)) _ _
+  foldl_keep _ (fun _ d hd ↦ h.seq.keep _ _ d _ (inRange_add' hi) hd) _ _ (h.win_off_heap hi)
 
 theorem first_dvd (i : Nat) : 2 ^ x.lr ∣ x.first i :=
   Nat.dvd_add h.dvdFirst (Dvd.intro_left _ rfl)

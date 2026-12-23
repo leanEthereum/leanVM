@@ -215,7 +215,7 @@ theorem Pre.fr_walk (hpre : Pre c) {env : Env} {d d' : MachineData}
 end
 
 section
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- The frame's base, ghost 17, at a cut of the run. -/
 theorem base17 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -273,17 +273,17 @@ theorem Pre.scratch_out (hpre : Pre c) {d : MachineData} (hrsp : rspOf d = c.bas
   omega
 
 /-- **The call of `memset`**: the tile zeroed, then `afterMemset`. -/
-theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMS : MemsetSpec c.S)
+theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterDiv (PA c) g st) :
-    Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g' st2) st := by
+    Eventually tr (fun st2 => ∃ g', At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g' st2) st := by
   obtain ⟨hFr, hdf, h48, h49, hlow⟩ := hA.p
   have h17 := base17 hA
   have hb0 := region0 (A := afterDiv) (k := k) (d := st.data) rfl h17
   obtain ⟨hn', hfs, hle, hlt, hst, hfb⟩ := hpre.rsp
   have hbN : c.base.toNat = (rspOf c.m0).toNat - fsz := hfb
   have htN : c.tile.toNat = c.base.toNat + 208 := toNat_add_ofNat _ _ (by omega)
-  refine At2.walk hp hA wDiv (by simp [AllOf, Stop.RetOk]; rfl) ⟨fun st1 hl => ?_, trivial⟩
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wDiv (by simp [AllOf, Stop.RetOk]; rfl)
+    ⟨fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk
@@ -314,7 +314,17 @@ theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMS : Me
       unfold Apart
       rw [htN]
       simp
-  refine Eventually.mono (At2.call hA hm hpc hMS hPc rfl (B := afterMemset) (H' := NoH) (P' := PM c)
+  -- `memset`'s accesses: its stack, below the frame, and the tile.
+  have hwr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data c.S q →
+      c.Wr q := fun q h => h.elim
+    (fun h => by
+      rw [hrdi', hrdx] at h
+      exact hpre.wr_of_frame h (by rw [htN, hbN]; omega)
+        (by rw [htN, hbN, show (BitVec.ofNat 64 16384).toNat = 16384 from rfl]; omega))
+    fun h => hpre.callee_wr hrsp hpre.scratch_le (scratchRet_of_scratch h)
+  refine Eventually.monoR (At2.callR hA hm hpc hr.ms
+    ⟨hPc.1, hPc.2.1, hPc.2.2, fun q h => .inl (hpre.callee_wr hrsp hpre.scratch_le h), hwr⟩ rfl
+    (B := afterMemset) (H' := NoH) (P' := PM c)
     (σ := [(50, ptSym)]) (res := []) (resM := []) (p := 4) (lim := [(0, 0, fsz)]) (clim := tileLim)
     (cp := []) (Rc := scratch st1.data c.S) (by decide +kernel) fun st2 hq => ?_)
     fun st2 h => ⟨_, h⟩
@@ -364,10 +374,10 @@ theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMS : Me
     rfl
 
 /-- **The first `div`**: `per_tile` (ghost 40), then `afterDiv`. -/
-theorem staged_div (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {st1 : MachineState}
+theorem staged_div (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data)
     (hpc : st1.pc = Host.addrOf (k + 32)) :
-    Eventually (step1 Host.exe) (fun st => At2 k c.m0 fsz c.Out NoH afterDiv (PA c)
+    Eventually tr (fun st => At2 k c.m0 fsz c.Out NoH afterDiv (PA c)
       (gOf σImg (entry.envAt k (gE c) c.m0)) st) st1 := by
   have hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ :=
     at_entry hpre (fun p _ => rfl)
@@ -394,8 +404,8 @@ theorem staged_div (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {st1 : Machi
     rw [hlow] at this
     simp at this
     omega
-  refine Eventually.mono (step_div (w := .W32) (r := .rcx) (Or.inl rfl) (div_infix hp (d := 32) rfl)
-    hm (by rw [hrdx]; rfl) hb0 (i := 40) (j := 41) ?_ ?_) fun st ⟨hpc2, hm2⟩ => ?_
+  refine Eventually.monoR ((step_divAcc (w := .W32) (r := .rcx) (Or.inl rfl) (div_infix hp (d := 32) rfl)
+    hm (by rw [hrdx]; rfl) hb0 (i := 40) (j := 41) ?_ ?_).of_imp hr.lift) fun st ⟨hpc2, hm2⟩ => ?_
   · rw [hrax, hrcx]
     show gE c 40 = _
     rw [gE_quot (by decide)]

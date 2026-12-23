@@ -311,7 +311,7 @@ def merkleJob (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat
     (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop)
     (eff : Nat → List K → DataMem → DataMem) (Pre : Nat → List K → DataMem → Prop) : SinkJob :=
   ⟨MerkleInv p base units uptr N cut lh tabs Arena Free, MerkleDone p,
-    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free, Pre⟩
+    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free, Pre, Arena⟩
 
 theorem MerkleSame.leaves_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     mbLeaves p a = mbLeaves p b := h.word (by decide) (.inr (by decide))

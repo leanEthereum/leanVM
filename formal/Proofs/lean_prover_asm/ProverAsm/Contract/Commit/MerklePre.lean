@@ -3,7 +3,7 @@ module
 public import ProverAsm.Contract.Commit.MerkleSinkSim
 public import ProverAsm.Runtime.MerkleInst.Simulates
 public import ProverAsm.Runtime.MerkleInst.Congr
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 
 /-!
 # The Merkle sink's per-call precondition
@@ -23,7 +23,7 @@ is existential: the fragment writes between two windows.
 - `eff_rep`: the effect of the call on a block at its first step represents the model's absorb of it;
 - `merklePre_same`: the site's renaming keeps `Pre`;
 - `merkleJob_steps`: the job with the claims' effect (`merkleEff`) meets `SinkJob.Steps`;
-- `mpre_of_window`: every block of a window with its `Pre` is a dispatch's start (`Ctx.MPreL`).
+- `mpre_of_quiet`: a quiet representation is a dispatch's start (`Ctx.MPreL`); `MerkleAdmissible.quiet_of_window`: a window's readiness is one.
 -/
 
 namespace ProverAsm.Contract.Commit.Merkle
@@ -67,7 +67,7 @@ theorem G0_mul (cx : Ctx) : cx.G0 * 2 ^ cx.sh.b = 2 ^ cx.sh.h := by
 theorem wordOf_of_usizeAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
     wordOf d a 8 = v :=
   (wordAt_of_digits (n := 8) (h.1.trans_eq (by decide)) fun i hi ↦ by
-    rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]
+    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
 section
@@ -210,7 +210,8 @@ theorem pre_of_quiet {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
         subst ht
         rw [hR.inv.climbed s g t' hφ] at e; cases e
     · exact hnd e
-  exact ⟨B, φ, hR.restart hQ⟩
+  exact ⟨B, φ, hR.restart hQ fun t hl hB ↦ (hq t).elim (fresh_of_run hR hl) fun e ↦
+    absurd (e.symm.trans (hR.fresh t hl hB)).symm (Ctx.freshPc_ne_done _ _)⟩
 
 /-- **A quiet representation is a dispatch's start** (`Ctx.MPreL`), for any `first`. -/
 theorem mpre_of_quiet {first first' : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
@@ -305,6 +306,39 @@ theorem merklePre_same (hL : Layout p base uptr N cut Arena Free)
   obtain ⟨hxs, d0, x, hR, h1, h2⟩ := hp
   exact ⟨hxs, d0, x, rep_of_same hL hF h hR, h1, h2⟩
 
+/-- **The call on a block at its first step keeps every byte the invariant reads**, the bytes it reads none of
+the `Once` word and the flags' count (`hFR`). -/
+theorem eff_reads (hL : Layout p base uptr N cut Arena Free) {a : BitVec 64}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q) {d : DataMem} {x : Conf}
+    (hR : Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x) {β : Nat} (hβ : AtStart (x.2 β))
+    (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) {q : BitVec 64}
+    (hq : MerkleRead p units N tabs q) :
+    (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) 0 (blockClaim β))
+      (d, l0 (blockClaim β))).1.get? q = d.get? q := by
+  have hs := simulates (d0 := d0) (first := 0) hL (fa := fun _ ↦ a) fun _ ↦ hfa
+  have hfree : ∀ c', c' ≠ blockClaim β → ∀ t ∈ Ctx.claimBlocks 0 (blockClaim β), ¬ held (canonLs x.2 c') t := by
+    intro c' _ t ht hh
+    rw [claimBlocks_blockClaim, List.mem_singleton] at ht
+    subst ht
+    simp [held, canonLs_none (.inl hβ)] at hh
+  obtain ⟨h1, h2, h3, -⟩ := hI.1 q (merkleRead_own hq)
+  exact merkle_frame hs heldOk l0 _ (outOk cx p d0) hR (canonLs_blockClaim hβ) hfree q
+    (merkleRead_not_inBuilder hI hq) h1 h2 h3 fun hf ↦ hFR q hf hq
+
+/-- **The call on a block at its first step keeps the invariant** (`eff_reads`). -/
+theorem eff_inv (hL : Layout p base uptr N cut Arena Free) {a : BitVec 64}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q) {d : DataMem} {x : Conf}
+    (hR : Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x) {β : Nat} (hβ : AtStart (x.2 β))
+    (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
+    MerkleInv p base units uptr N cut lh tabs Arena Free
+      (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) 0 (blockClaim β))
+        (d, l0 (blockClaim β))).1 :=
+  merkle_invFrame (W := fun _ q ↦ ¬ MerkleRead p units N tabs q) base units uptr N cut lh tabs
+    (fun _ _ h ↦ h) d _ hI (eff_kept cx p base uptr N cut Arena (fun _ ↦ a) 0 _ d) fun _ hq ↦
+      eff_reads hL hfa hFR hR hβ hI (Classical.byContradiction fun h ↦ hq ⟨blockClaim 0, h⟩)
+
 /-! ## The job's steps -/
 
 /-- **The Merkle sink's job meets `SinkJob.Steps`**, its effect the claims' (`merkleEff`, the flags placed
@@ -334,28 +368,10 @@ theorem merkleJob_steps {a : BitVec 64} {wt : Nat} {blk : Nat → List K}
   subst hk
   have hlv : ∀ d, MerkleInv p base units uptr N cut lh tabs Arena Free d → mbLeaves p d = 2 ^ cx.sh.h :=
     fun _ h ↦ (inv_leaves h).trans hN
-  -- the call represents the model's absorb of block `β`
+  -- the call represents the model's absorb of block `β` and keeps the invariant
   have hR' := eff_rep hL hfa hR hβ
-  have hs := simulates (d0 := d0) (first := 0) hL (fa := fun _ ↦ a) fun _ ↦ hfa
-  have hl0 := canonLs_blockClaim hβ
-  have hfree : ∀ c', c' ≠ blockClaim (f / 2 ^ cx.sh.b) →
-      ∀ t ∈ Ctx.claimBlocks 0 (blockClaim (f / 2 ^ cx.sh.b)), ¬ held (canonLs x.2 c') t := by
-    intro c' _ t ht hh
-    rw [claimBlocks_blockClaim, List.mem_singleton] at ht
-    subst ht
-    simp [held, canonLs_none (.inl hβ)] at hh
-  have hI0 := hI
-  -- the call keeps every byte `Inv` reads
-  have hread : ∀ q, MerkleRead p units N tabs q →
-      (merkleEff cx p base uptr N cut Arena a f (blk f) d).get? q = d.get? q := by
-    intro q hq
-    obtain ⟨h1, h2, h3, -⟩ := hI0.1 q (merkleRead_own hq)
-    exact merkle_frame hs heldOk l0 _ (outOk cx p d0) hR hl0 hfree q (merkleRead_not_inBuilder hI0 hq) h1 h2 h3
-      fun hf ↦ hFR q hf hq
   have hI' : MerkleInv p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a f (blk f) d) :=
-    merkle_invFrame (W := fun _ q ↦ ¬ MerkleRead p units N tabs q) base units uptr N cut lh tabs
-      (fun _ _ h ↦ h) d _ hI0 (eff_kept cx p base uptr N cut Arena (fun _ ↦ a) 0 _ d) fun q hq ↦
-        hread q (Classical.byContradiction fun h ↦ hq ⟨blockClaim 0, h⟩)
+    eff_inv hL hfa hFR hR hβ hI
   have hdone := merkleDone_iff_at hL hR (hlv d hI)
   have hdone' := merkleDone_iff_at hL hR' (hlv _ hI')
   have hβ' : f / 2 ^ cx.sh.b * 2 ^ cx.sh.b = f := Nat.div_mul_cancel hdvk
@@ -402,6 +418,8 @@ end
 #guard_axioms atStart_det
 #guard_axioms merkleDone_iff_at
 #guard_axioms merklePre_same
+#guard_axioms eff_reads
+#guard_axioms eff_inv
 #guard_axioms merkleJob_steps
 
 end ProverAsm.Contract.Commit.Merkle
