@@ -571,22 +571,6 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratch_callee_dispa
   · exact hF.stackScratch hs0 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
       List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
 
-omit [Kraken.Labels] in
-/-- **The job's heap off a call's stack** (`HeapPre`'s clause, `HeapOffStack`): the call's `S` bytes of stack
-and its return address are off the live blocks (`StackOffLive`), and the heap's blocks are live and do not wrap
-(`LiveMapped`). -/
-theorem heapOffStack_of_live {σ : RtState} {S : Nat} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
-    {d : DataMem} (hs : StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8))
-    (hnw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hlm : LiveMapped σ d)
-    (hlv : ∀ b ∈ H m.dmem, b ∈ σ.live) : HeapOffStack S H m := by
-  intro b hb p hp hsr
-  have ha := hs b (hlv b hb)
-  unfold scratchRet at hsr
-  rw [inRange_iff (hlm b (hlv b hb)).2.1] at hp
-  rw [inRange_iff hnw] at hsr
-  unfold Apart at ha
-  omega
-
 /-- **A callee's stack stays off the live blocks across code that dispatches** from the fragment's start, the
 callee entered at the frame's base with `Sr + 8 ≤ S` bytes: inside the start's stack, which is off the start's
 live blocks, and a block the dispatches hand out is of the runtime's memory at the start (`DispatchRt`, no block

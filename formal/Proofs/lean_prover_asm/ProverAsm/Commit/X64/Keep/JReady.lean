@@ -274,7 +274,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       (merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut []) (merkleHeap (frameAt m0 1344))
       (JInst σ0 T sc lanes m0 (merkleModelX cx (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena (keepFree T sc)
         (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (2 ^ pin.b) X) pin) := by
-  intro b w buf ev tb σ lines d hb1 hw0 hwb hrsp hrt hfb hlb hft hJ
+  intro b w buf ev tb σ lines d hb1 hw0 hwb hrsp hrdi hrt hfb hlb hft hJ
   obtain ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, -, -, hO, ⟨x, hR, hI, rfl, rfl, hq, hst, -⟩, -⟩ := hJ
   -- the pins: the window's buffer and the by-halves flag
   have hos' : (buf, 8 * winWords m0 b) :: tableBlocks m0 ev tb =
@@ -304,6 +304,39 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       · exact slot_byte h hSr hrt hrsp hfb hft1 hs
       · exact hreg r hr q hrq
     · exact slot_byte h hSr hrt hrsp hfb hft1 (hdrW_slot hw)
+  -- a job's byte is of the builder's slot or of one of its regions
+  have hcase : ∀ q, merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut [] q →
+      InRange (frameAt m0 1344) 328 q ∨ ∃ r ∈ commonRegions pin.np pin.up pin.ups x.1, InRange r.1 r.2 q := by
+    rintro q (ho | hw)
+    · exact merkleOwn_common hI ⟨cx.sh.h, hN⟩ hR.1.numLeaves_eq hR.1.cut_eq hups huptr ho
+    · exact .inl (hdrW_slot hw)
+  have hrO : ∀ r ∈ commonRegions pin.np pin.up pin.ups x.1, ∀ q, InRange r.1 r.2 q →
+      r ∈ σ.live ∧ RtMem σ0 T sc.lines m0.dmem q := fun r hr q hrq ↦ by
+    obtain ⟨hrl, -, hrm, -, -⟩ := hO.2 r (by rw [regions_tail]; exact List.mem_append_left _ hr)
+      (pos_of_inRange hrq)
+    exact ⟨hrl, hrm q hrq⟩
+  -- the job's bytes are mapped, and none is the dispatcher's `IN_TASK`
+  have hJmap : ∀ q, merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut [] q → (d.dmem.get? q).isSome :=
+    fun q hj ↦ (hcase q hj).elim
+      (fun hs ↦ hk0 q (prot_frame h (by omega) (h.2.2.1.inFrag_slot (by decide) hs)).2.1)
+      fun ⟨r, hr, hrq⟩ ↦ live_mapped hla (hrO r hr q hrq).1 hrq
+  have hJi : ∀ q, merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut [] q →
+      ¬ InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q := fun q hj hi ↦ (hcase q hj).elim
+    (fun hs ↦ slot_not_inTask h (o := 1344) (n := 328) (by decide) (by decide) (by decide) hs hi)
+    fun ⟨r, hr, hrq⟩ ↦ rtMem_not_prot (hrO r hr q hrq).2 (prot_inTask h hi)
+  -- none of the job's bytes is one `transform` writes
+  have hTW : ∀ q, merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut [] q →
+      ¬ InRegions (transformWrites d (keepArgs m0 msg pin.b w pin.buf) { sc with lines := lines }) q := by
+    rintro q hj ⟨r, hr, hin⟩
+    simp only [transformWrites, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    · rw [hrdi] at hin
+      exact (hJb q hj).2.2.1 ⟨_, List.mem_append_left _ List.mem_cons_self, hin⟩
+    · exact (hJb q hj).2.2.1 ⟨(pin.buf, 8 * winWords m0 pin.b),
+        List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), hin⟩
+    · exact (hJb q hj).2.2.1 ⟨(frameAt m0 240, 32), List.mem_append_left _
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))), hin⟩
+    · exact hJi q hj hin
   have hJm : ∀ q, MerkleInst.HdrW (frameAt m0 1344) q ∨ InBuilder pin.np uptr N cut q →
       merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut [] q :=
     fun q hq ↦ hq.elim Or.inr merkleJ_builder
@@ -366,19 +399,16 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     · exact absurd hb' List.not_mem_nil
   simp only [SinkClauses, hk pin.b w pin.buf]
   refine ⟨⟨hI, fun f _ f2 hd ↦ ((merkleDone_iff_at hL hR hlv f).mp hd).2 (hat f f2).2, fun i hi ↦ ?_⟩,
-    fun q hs hj ↦ (hJb q hj).1 hs, fun i hi hj ↦ ?_, fun i hi ↦ ?_,
+    fun q hs hj ↦ (hJb q hj).1 hs, fun q hq hj ↦ hTW q hj hq, fun i hi ↦ ?_,
     fun q hq hj ↦ (hJb q hj).2.2.2 (shared_reads hrt hq), ?_, merkleHeap_reads fun _ h ↦ Or.inr h,
     ⟨fun b' hb' ↦ ⟨(hHb b' hb').1, fun q hq ↦ ((hHb b' hb').2 q hq).2.1⟩,
-      fun b' hb' q hq ↦ ((hHb b' hb').2 q hq).1⟩, fun i hi b' hb' hin ↦ ?_, fun q hm ↦ ?_⟩
+      fun b' hb' q hq ↦ ((hHb b' hb').2 q hq).1⟩, merkleHeap_ignores fun q hq ↦ hTW q (Or.inr hq), hJmap,
+    fun i hi b' hb' hin ↦ ?_, fun q hm ↦ ?_⟩
   · -- each block's `Pre`
     rw [hwt] at hi
     refine ⟨hblk _, d.dmem, x, hR, ?_, fun t _ ↦ hq t⟩
     rw [row_div hfirst i]
     exact (hst _ (by omega)).mpr (by omega)
-  · -- the window's words
-    exact (hJb _ hj).2.2.1 ⟨(pin.buf, 8 * winWords m0 pin.b),
-      List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
-      ProverAsm.Commit.X64.inRange_add _ hi⟩
   · -- each block fits
     rw [hwt] at hi
     show MerkleFits _ _ _ _ _

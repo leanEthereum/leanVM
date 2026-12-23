@@ -281,7 +281,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     rw [← hrdx, show reg st1.data .rdx = _ from hm.regs .rdx _ w98_8_regs.2.2.2.1]
     rfl
   have hcapN : needOf x ≤ h'.cap.toNat := by omega
-  have hown1 : ∀ p, σ1.own p → x.Out p ∨ Unm x.m0 p := hR1.2.2.2.2.2
+  have hown1 : ∀ p, σ1.own p → x.Out p ∨ Unm x.m0 p := hR1.2.2.2.2.2.1
   have hfoot : ∀ a, InLim env [(0, 0, 104), (8, 0, 8)] a ∨ (σ1.own a ∨ scratch st1.data x.S a ∨
       (InRange (x.cell + 8#64) 16 a ∨ InRegions ((hdrOf l).block lineBytes) a) ∨
       (st1.data.dmem.get? a).isNone) → Foot x a := fun a h ↦ by

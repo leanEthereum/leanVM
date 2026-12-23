@@ -189,15 +189,18 @@ end
 section
 variable [Kraken.Labels] {c : Call}
 
-/-- **At the entry** nothing is done: no dispatch, no sink call. -/
-theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := by
+/-- **At the entry** nothing is done: no dispatch, no sink call, the runtime at the entry's. -/
+theorem Pre.doneAt_start (h : Pre c) : c.DoneAt [] c.σ c.sc.lines c.m0 := by
   obtain ⟨-, -, hRt, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, hAdm, -, -, -⟩ := h.pre
   obtain ⟨B, P, W, R, hU, -⟩ := hAdm
-  exact ⟨c.σ, c.sc.lines, c.m0.dmem,
+  exact ⟨c.m0.dmem,
     DispatchRt.of_agree ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ h) (fun _ _ _ ↦ rfl) rfl
       (fun _ h ↦ .inl h),
     hU.refl _, fun _ _ ↦ rfl, fun _ h ↦ h⟩
+
+/-- **At the entry** nothing is done: no dispatch, no sink call. -/
+theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := ⟨c.σ, c.sc.lines, h.doneAt_start⟩
 
 /-- **At the entry the job's heap is in place.** -/
 theorem Pre.heap_start (h : Pre c) : c.HeapAt c.σ c.sc.lines c.m0 := by
@@ -309,7 +312,6 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
 
 end
 
-end
 
 /-! ## The return -/
 
@@ -397,6 +399,8 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
     obtain ⟨n1, n2⟩ := h.win_apart hin
     rw [hs _ (by rintro (h1 | h1) <;> contradiction)]
     exact hw r hr l hl i hi
+
+end
 
 end
 

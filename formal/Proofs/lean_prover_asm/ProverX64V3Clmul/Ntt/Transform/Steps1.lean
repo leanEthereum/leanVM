@@ -87,9 +87,9 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 /-- The base part at `c106`: `B0` and `deep` (ghost `22`). -/
 theorem baseF_106 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h22 : (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start) : baseF c 106 g d :=
-  ⟨by decide, h, fun _ => h22, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
+  ⟨by decide, h, fun _ => h22, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega⟩
 
 /-- `start`, ghost `2` (RCX at the entry). -/
 theorem g_start {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -172,7 +172,7 @@ theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA1 hm hpc hok
-      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide)
+      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_106 (B0.next hB0 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
         (by simp only [gOf, sv, hσ, List.lookup, beq_self_eq_true, Option.getD_some]; exact hv))⟩)
   have hl2 : ∀ {n}, l2Words < n → ¬ c.a.N - c.a.start ≤ fit l3Words n → deepFit c.a.N n c.a.start = 1 :=
