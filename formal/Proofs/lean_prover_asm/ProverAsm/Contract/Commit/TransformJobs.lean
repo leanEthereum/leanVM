@@ -45,7 +45,9 @@ before the publication, listed by offset:
 `ReplicateFnSpec` is a function's contract, as `RowsSpec`: from `transform`'s call (RDI the window's
 words, RSI their count, RDX the message or `0` for the window's own first replica, RCX the message's
 words), the window's words `replicate` leaves (`ProverAsm.Model.Ntt.replicate`), memory changed only
-there and in what code that dispatches may write (`DispatchPostAt`).
+there and in what code that dispatches may write (`DispatchPostAt`). `replicate` inlines the pool's
+dispatch, so its entry states, as `MleEvalParPre`, `IN_TASK` clear, its `tls_index` and the job's
+vtable as regions.
 -/
 
 @[expose] public section
@@ -419,27 +421,46 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
 
 /-! ## `source::replicate` -/
 
+/-- `replicate`'s job's vtable, with its trampoline (`for_each`'s closure). -/
+def replicateVtables : List (Label × Label) :=
+  [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")]
+
+/-- The regions `replicate` writes: the window's words, `IN_TASK` (set, then cleared); and those it reads:
+the message held apart (none when it is the window's first replica), `IN_TASK`'s `tls_index`. -/
+def replRegions [Kraken.Labels] (m : MachineData) (numNtts held : Nat) (msgW : List K) (tb : BitVec 64) :
+    List (BitVec 64 × Nat) :=
+  winRegion (reg m .rdi) numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)]) ++
+    [(tb + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
 /-- `replicate`'s entry, with `S` bytes of stack: the runtime at `σ` and the pool set up with the
-workers' scratches `sc`; RDI the window's words `w`, RSI their count, `held` rows of `numNtts` words; RCX the message's words, `msgRows` rows (a divisor of `held`, `held / msgRows` replicas);
-RDX the message held apart at `msg` (`msgW` its words) or `0`, the window's first replica; `replicate`'s
-job's vtable; the regions apart, off the stack and none of the runtime's (`Regions`, `ScratchPre`,
-`PanicFree`, `SharedApart`, as `RowsPre`). -/
+workers' scratches `sc`; RDI the window's words `w`, RSI their count, `held` rows of `numNtts` words; RCX the
+message's words, `msgRows` rows (a divisor of `held`, `held / msgRows` replicas); RDX the message held apart
+(`msgW` its words) or `0`, the window's first replica; `replicate`'s job's vtable (`replicateVtables`),
+read-only; what the dispatch it inlines needs (`InlineDispatchPre`: the vtable and `IN_TASK`'s `tls_index`
+none of the runtime's or the pool's, the workers' scratches off the stack, the `tls_index` with offset word
+`0`, `IN_TASK` clear); the regions (`replRegions`, which holds `IN_TASK`'s byte and the `tls_index`, and the
+vtable's) apart, off the stack and none of the runtime's (`Regions`, `ScratchPre`, `PanicFree`,
+`SharedApart`). -/
 def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts held msgRows : Nat) (msgW : List K) (m : MachineData) : Prop :=
   let w := reg m .rdi
-  let rs := winRegion w numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)])
+  let rs := replRegions m numNtts held msgW (sc.tbs 0)
+  let ro := vtableRegions (dispatchVtables replicateVtables)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (reg m .rsi).toNat = held * numNtts ∧ (reg m .rcx).toNat = msgRows * numNtts ∧ 0 < numNtts ∧
     0 < msgRows ∧ msgRows ∣ held ∧ Mapped m.dmem w (8 * (held * numNtts)) ∧ NoWrap w (8 * (held * numNtts)) ∧
     (reg m .rdx ≠ 0 → KsAt m.dmem (reg m .rdx) msgW ∧ msgW.length = msgRows * numNtts) ∧
-    VtablesAt m.dmem [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")] ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧ SharedApart σ S pool wp T cell sc rs m
+    VtablesAt m.dmem replicateVtables ∧ InlineDispatchPre S σ T pool wp sc replicateVtables m ∧
+    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
+    SharedApart σ S pool wp T cell sc (rs ++ ro) m
 
 /-- `replicate`'s return: the window's words as `replicate` leaves them (`ProverAsm.Model.Ntt.replicate`,
 the message the words `msgW` or the window's first replica), memory changed only there and in what code
 that dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`); each block live after
 it that was not live before or was a scratch line a scratch line after it (`NewLiveIn` with no `extra`:
-`replicate` keeps no block, its closure only copies). -/
+`replicate` keeps no block, its closure only copies). The memory `writeWin` states holds every byte
+`replicate` writes, so no other byte is left unstated (`W` empty): the window's words are exactly the
+model's. -/
 def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts firstRow held msgRows : Nat) (msgW : List K) (m m' : MachineData) : Prop :=
   let w := reg m .rdi
@@ -449,11 +470,12 @@ def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T :
       (replicate msg numNtts msgRows firstRow held (winBuf m.dmem w numNtts firstRow))) lines' m m' ∧
     NewLiveIn σ σ' T sc.lines lines' []
 
-/-- **`source::replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`.
+/-- **`source::replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its
+block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off` (as `RowsSpec`).
 (pinned assembly: `_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate`, called at `transform`'s
 directive 840.) -/
-def ReplicateFnSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) numNtts firstRow held msgRows msgW,
+def ReplicateFnSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) numNtts firstRow held msgRows msgW, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! "_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate")
       (ReplicateFnPre rt S σ T pool wp cell sc numNtts held msgRows msgW)
       (ReplicateFnPost rt S σ T pool wp cell sc numNtts firstRow held msgRows msgW)

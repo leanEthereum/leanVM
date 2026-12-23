@@ -6,7 +6,6 @@ public import ProverX64V3Clmul.Pool.Basic
 public meta import ProverX64V3Clmul.Pool.Basic
 public import Bridge.ProverX64V3Clmul.Code.Ntt.ReplicateClosure1Closure0
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.ReplicateClosure1Closure0
-public import ProverAsm.Heavy
 
 /-!
 # `replicate`'s task closure, run by the symbolic executor (x86-64)
@@ -162,51 +161,51 @@ sym_part epi := exec b13 epiS
 
 public section
 
-theorem entZ_exit : entZ.exit = .cond (condsB [(noTaskC, true)]) "" := by heavy_decide
-theorem zret_exit : zret.exit = .ret (.load 0 64 8) := by heavy_decide
-theorem zret_rsp : zret.out.reg .rsp = some (.ptr 0 ((64 + 8 : Nat) : Int)) := by heavy_decide
-theorem zret_keeps : keeps entry0S zret.out = true := by heavy_decide
-theorem zret_mem : ∀ w ∈ zret.out.mem, w.r = 0 ∧ w.off + w.n ≤ 64 := by heavy_decide
+theorem entZ_exit : entZ.exit = .cond (condsB [(noTaskC, true)]) "" := by decide +kernel
+theorem zret_exit : zret.exit = .ret (.load 0 64 8) := by decide +kernel
+theorem zret_rsp : zret.out.reg .rsp = some (.ptr 0 ((64 + 8 : Nat) : Int)) := by decide +kernel
+theorem zret_keeps : keeps entry0S zret.out = true := by decide +kernel
+theorem zret_mem : ∀ w ∈ zret.out.mem, w.r = 0 ∧ w.off + w.n ≤ 64 := by decide +kernel
 
-theorem ent_exit : ent.exit = .cond (condsB [(noTaskC, false)]) "" := by heavy_decide
-theorem ent_ok : entOk ent.out = true := by heavy_decide
+theorem ent_exit : ent.exit = .cond (condsB [(noTaskC, false)]) "" := by decide +kernel
+theorem ent_ok : entOk ent.out = true := by decide +kernel
 
-theorem pre64_exit : pre64.exit = .cond (condsB [(zeroC, false), (smallC, false)]) "" := by heavy_decide
-theorem pre64_ok : preOk pre64.out (.reg .r14) = true := by heavy_decide
-theorem pre32_exit : pre32.exit = .cond (condsB [(zeroC, false), (smallC, true)]) "" := by heavy_decide
-theorem pre32_ok : preOk pre32.out (.un .trunc .W32 (.reg .r14)) = true := by heavy_decide
+theorem pre64_exit : pre64.exit = .cond (condsB [(zeroC, false), (smallC, false)]) "" := by decide +kernel
+theorem pre64_ok : preOk pre64.out (.reg .r14) = true := by decide +kernel
+theorem pre32_exit : pre32.exit = .cond (condsB [(zeroC, false), (smallC, true)]) "" := by decide +kernel
+theorem pre32_ok : preOk pre32.out (.un .trunc .W32 (.reg .r14)) = true := by decide +kernel
 
-theorem p64n_exit : p64n.exit = .cond (condsB [(remC, false)]) "" := by heavy_decide
-theorem p64z_exit : p64z.exit = .cond (condsB [(remC, true), (inPlaceC, false)]) "" := by heavy_decide
-theorem p64s_exit : p64s.exit = .cond (condsB [(remC, true), (inPlaceC, true)]) "" := by heavy_decide
-theorem p32n_exit : p32n.exit = .cond (condsB [(.not remC, true)]) "" := by heavy_decide
-theorem p32z_exit : p32z.exit = .cond (condsB [(.not remC, false), (inPlaceC, false)]) "" := by heavy_decide
-theorem p32s_exit : p32s.exit = .cond (condsB [(.not remC, false), (inPlaceC, true)]) "" := by heavy_decide
-theorem to_skip_ok : keepsLoop p64s.out = true ∧ keepsLoop p32s.out = true := by heavy_decide
+theorem p64n_exit : p64n.exit = .cond (condsB [(remC, false)]) "" := by decide +kernel
+theorem p64z_exit : p64z.exit = .cond (condsB [(remC, true), (inPlaceC, false)]) "" := by decide +kernel
+theorem p64s_exit : p64s.exit = .cond (condsB [(remC, true), (inPlaceC, true)]) "" := by decide +kernel
+theorem p32n_exit : p32n.exit = .cond (condsB [(.not remC, true)]) "" := by decide +kernel
+theorem p32z_exit : p32z.exit = .cond (condsB [(.not remC, false), (inPlaceC, false)]) "" := by decide +kernel
+theorem p32s_exit : p32s.exit = .cond (condsB [(.not remC, false), (inPlaceC, true)]) "" := by decide +kernel
+theorem to_skip_ok : keepsLoop p64s.out = true ∧ keepsLoop p32s.out = true := by decide +kernel
 
 theorem copy_ok : copyOk copy64n.out copy64n.exit = true ∧ copyOk copy64z.out copy64z.exit = true ∧
-    copyOk copy32n.out copy32n.exit = true ∧ copyOk copy32z.out copy32z.exit = true := by heavy_decide
+    copyOk copy32n.out copy32n.exit = true ∧ copyOk copy32z.out copy32z.exit = true := by decide +kernel
 
 theorem tail_exit : tail.exit = .cond (.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.reg .r14) (.lit 1)))
-    ".LReplicateClosure1Closure0_10" := by heavy_decide
-theorem tail_r14 : tail.out.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) := by heavy_decide
+    ".LReplicateClosure1Closure0_10" := by decide +kernel
+theorem tail_r14 : tail.out.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) := by decide +kernel
 theorem tail_keeps : [Reg64.rbx, .rbp, .r12, .r13, .r15, .rsp].all (fun r ↦ tail.out.reg r == some (.reg r)) = true ∧
-    tail.out.mem = [] := by heavy_decide
+    tail.out.mem = [] := by decide +kernel
 
-theorem epi_exit : epi.exit = .ret (.load 0 64 8) := by heavy_decide
-theorem epi_rsp : epi.out.reg .rsp = some (.ptr 0 72) := by heavy_decide
-theorem epi_mem : epi.out.mem = [] := by heavy_decide
+theorem epi_exit : epi.exit = .ret (.load 0 64 8) := by decide +kernel
+theorem epi_rsp : epi.out.reg .rsp = some (.ptr 0 72) := by decide +kernel
+theorem epi_mem : epi.out.mem = [] := by decide +kernel
 /-- The entry pushes the registers to the frame's offsets 8 to 56. -/
 theorem ent_pushed : ∀ q ∈ [(16, Reg64.rbx), (24, .r12), (32, .r13), (40, .r14), (48, .r15), (56, .rbp)],
-    firstOverlap 0 q.1 8 ent.out.mem = some ⟨0, q.1, 8, .reg q.2⟩ := by heavy_decide
+    firstOverlap 0 q.1 8 ent.out.mem = some ⟨0, q.1, 8, .reg q.2⟩ := by decide +kernel
 
-theorem ent_mem : ∀ w ∈ ent.out.mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 64 := by heavy_decide
+theorem ent_mem : ∀ w ∈ ent.out.mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 64 := by decide +kernel
 
 theorem label10 : label_10Offset = b13Offset := by decide
 
 theorem epi_regs : epi.out.reg .rbx = some (.load 0 16 8) ∧ epi.out.reg .r12 = some (.load 0 24 8) ∧
     epi.out.reg .r13 = some (.load 0 32 8) ∧ epi.out.reg .r14 = some (.load 0 40 8) ∧
-    epi.out.reg .r15 = some (.load 0 48 8) ∧ epi.out.reg .rbp = some (.load 0 56 8) := by heavy_decide
+    epi.out.reg .r15 = some (.load 0 48 8) ∧ epi.out.reg .rbp = some (.load 0 56 8) := by decide +kernel
 
 /-- The paths in the code. -/
 theorem paths_at :
@@ -220,7 +219,7 @@ theorem paths_at :
       (pathAt code p32nPath (b10Offset + 4)).map Prod.snd = some b3Offset ∧
       (pathAt code p32zPath (b10Offset + 4)).map Prod.snd = some b3Offset ∧
       (pathAt code p32sPath (b10Offset + 4)).map Prod.snd = some b4Offset := by
-  heavy_decide
+  decide +kernel
 
 end
 

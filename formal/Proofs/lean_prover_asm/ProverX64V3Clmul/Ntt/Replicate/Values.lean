@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Replicate.Env
 public import ProverX64V3Clmul.Pool.FillEq.Head
 public import Elf.X64.Sym.LinSound
+public import ProverX64V3Clmul.Ntt.Replicate.Arith
 
 /-!
 # `replicate`'s task: its values in the head's environment
@@ -12,7 +13,7 @@ In the environment of task `t` at the head (`Run.env`), under `ReplPre`: the cap
 `smallC` iff both `t` and `replicas` are below `2^32`, `remC` iff `replicas` divides `t`, `inPlaceC`
 iff `in_place`); the `div`'s quotient and remainder, the environment's variables; and the copy's
 arguments as `copyOk` gives them: `copyDst t`, `copySrc t` and `8 · len t` (`eval_dstS`, `eval_srcS`,
-`eval_lenS`).
+`eval_cntS`, by `Arith`'s `eval_dstOf`, `eval_srcOf`, `eval_cntOf`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Replicate
@@ -139,76 +140,22 @@ theorem div32 (h1 : t < 2 ^ 32) (h2 : R.c.replicas < 2 ^ 32) :
         (R.env k t d).vars 1 :=
   Pool.FillEq.div32_apply t R.c.replicas h1 h2
 
-omit [Host] h hd in
-theorem shl_ofNat {a j : Nat} (hj : j < 64) :
-    BinOp.apply .shl .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 j) = BitVec.ofNat 64 (a * 2 ^ j) := by
-  simp only [BinOp.apply, low_W64, ext_W64, Lin.shiftCount_lit hj]
-  rw [BitVec.shiftLeft_eq_mul_twoPow, BitVec.ofNat_mul]
-  congr 1
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.toNat_twoPow]
-
 variable (htask : t < R.c.chunks * R.c.replicas)
 include htask
 
-omit [Host] h hd htask in
-theorem mul_ofNat (a b : Nat) :
-    BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) := by
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_mul]
-
 omit htask in
 /-- **The copy's destination** is task `t`'s. -/
-theorem eval_dstS : dstS.eval (R.env k t d) = R.c.copyDst t := by
-  simp only [dstS, Sym.eval]
-  rw [var0, var1, load_dst h hd, load_len h hd, mul_ofNat, shl_ofNat (by decide), shl_ofNat (by decide)]
-  simp only [BinOp.apply, low_W64, ext_W64]
-  unfold Capture.copyDst Capture.start
-  rw [show 8 * (t % R.c.replicas * R.c.msgLen + chunk * (t / R.c.replicas)) =
-      t % R.c.replicas * R.c.msgLen * 2 ^ 3 + t / R.c.replicas * 2 ^ 17 by simp only [chunk]; ring,
-    BitVec.ofNat_add]
-  ac_rfl
+theorem eval_dstS : dstS.eval (R.env k t d) = R.c.copyDst t :=
+  eval_dstOf (D := .load 5 0 8) (L := .load 4 0 8) (load_dst h hd) (load_len h hd) var0 var1
 
 omit htask in
 /-- **The copy's source** is task `t`'s. -/
-theorem eval_srcS : srcS.eval (R.env k t d) = R.c.copySrc t := by
-  simp only [srcS, Sym.eval]
-  rw [var0, load_msg h hd, shl_ofNat (by decide)]
-  simp only [BinOp.apply, low_W64, ext_W64]
-  unfold Capture.copySrc Capture.start
-  rw [show 8 * (chunk * (t / R.c.replicas)) = t / R.c.replicas * 2 ^ 17 by simp only [chunk]; ring]
+theorem eval_srcS : srcS.eval (R.env k t d) = R.c.copySrc t :=
+  eval_srcOf (M := .load 6 0 8) (load_msg h hd) var0
 
 /-- **The copy's bytes** are task `t`'s `8 · len`. -/
-theorem eval_cntS : cntS.eval (R.env k t d) = BitVec.ofNat 64 (8 * R.c.len t) := by
-  have hs := start_lt htask (replicas_pos h)
-  have hL := len_lt h
-  have hst : t / R.c.replicas * 2 ^ 14 = R.c.start t := by
-    unfold Capture.start
-    simp only [chunk]
-    ring
-  have hsub : BinOp.apply .sub .W64 (BitVec.ofNat 64 R.c.msgLen) (BitVec.ofNat 64 (R.c.start t)) =
-      BitVec.ofNat 64 (R.c.msgLen - R.c.start t) := by
-    simp only [BinOp.apply, low_W64, ext_W64]
-    rw [show R.c.msgLen = (R.c.msgLen - R.c.start t) + R.c.start t by omega, BitVec.ofNat_add,
-      BitVec.add_sub_cancel, Nat.add_sub_cancel]
-  have hlen : (lenS.eval (R.env k t d)) = BitVec.ofNat 64 (R.c.len t) := by
-    have hu := ult_ofNat (a := R.c.msgLen - R.c.start t) (b := 16384) (by omega) (by decide)
-    simp only [lenS, Sym.eval, SBool.eval, var0, load_len h hd, shl_ofNat (show 14 < 64 by decide), hst, hsub]
-    rw [show BitVec.ofNat 64 16384 = 16384#64 from rfl] at hu
-    simp only [hu]
-    unfold Capture.len
-    by_cases hc : R.c.msgLen - R.c.start t < 16384
-    · simp only [hc, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      rw [Nat.min_eq_right (by simp only [chunk]; omega)]
-    · simp only [hc, decide_false, Bool.not_false, ↓reduceIte]
-      rw [Nat.min_eq_left (by simp only [chunk]; omega)]
-  have hl : R.c.len t ≤ 16384 := len_le t
-  simp only [cntS, Sym.eval]
-  rw [hlen]
-  apply BitVec.eq_of_toNat_eq
-  have hc3 : shiftCount .W32 (BitVec.ofNat 64 3) = 3 := by decide
-  simp only [BinOp.apply, toNat_ext, hc3, BitVec.toNat_shiftLeft, toNat_low, BitVec.toNat_ofNat]
-  rw [show Width.W32.bits = 32 from rfl, Nat.shiftLeft_eq]
-  omega
+theorem eval_cntS : cntS.eval (R.env k t d) = BitVec.ofNat 64 (8 * R.c.len t) :=
+  eval_cntOf (L := .load 4 0 8) (load_len h hd) var0 htask (replicas_pos h) (len_lt h)
 
 end
 

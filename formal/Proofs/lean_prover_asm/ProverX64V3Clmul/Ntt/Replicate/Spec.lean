@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Heavy
 public import ProverX64V3Clmul.Ntt.Replicate.Loop
 public import Elf.X64.Got
 
