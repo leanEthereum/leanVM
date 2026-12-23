@@ -246,67 +246,67 @@ theorem okFrNx : edgeOk2 (srcσ wkFr.S0 σNx) fr nx 25 wkFr.S0 R.lims = true := 
   heavy_decide
 
 theorem callHdDl :
-    callOk2 (srcσ wkHd.S0 []) [] [] hd dl 25 wkHd.S0 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkHd.S0 []) [] [] hd dl 26 wkHd.S0 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callT2Dx0 :
-    callOk2 (srcσ wkT2.S2 wT2σ) [] [] t2 (P 0).dxC 25 wkT2.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkT2.S2 wT2σ) [] [] t2 (P 0).dxC 26 wkT2.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callLn0Rv0 :
-    callOk2 (srcσ wkLn0.S1 []) [] [] (P 0).lnC (P 0).rvC 25 wkLn0.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn0.S1 []) [] [] (P 0).lnC (P 0).rvC 26 wkLn0.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn1Rv1 :
-    callOk2 (srcσ wkLn1.S1 []) [] [] (P 1).lnC (P 1).rvC 25 wkLn1.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn1.S1 []) [] [] (P 1).lnC (P 1).rvC 26 wkLn1.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn2Rv2 :
-    callOk2 (srcσ wkLn2.S1 []) [] [] (P 2).lnC (P 2).rvC 25 wkLn2.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn2.S1 []) [] [] (P 2).lnC (P 2).rvC 26 wkLn2.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn3Rv3 :
-    callOk2 (srcσ wkLn3.S1 []) [] [] (P 3).lnC (P 3).rvC 25 wkLn3.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn3.S1 []) [] [] (P 3).lnC (P 3).rvC 26 wkLn3.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn4Rv4 :
-    callOk2 (srcσ wkLn4.S1 []) [] [] (P 4).lnC (P 4).rvC 25 wkLn4.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn4.S1 []) [] [] (P 4).lnC (P 4).rvC 26 wkLn4.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callLn5Rv5 :
-    callOk2 (srcσ wkLn5.S1 []) [] [] (P 5).lnC (P 5).rvC 25 wkLn5.S1 R.lims R.reserveLim [] = true := by
+    callOk2 (srcσ wkLn5.S1 []) [] [] (P 5).lnC (P 5).rvC 26 wkLn5.S1 R.lims R.reserveLim [] = true := by
   heavy_decide
 
 theorem callHd0Dx1 :
-    callOk2 (srcσ wkPh0.S2 []) [] [] (P 0).hdC (P 1).dxC 25 wkPh0.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh0.S2 []) [] [] (P 0).hdC (P 1).dxC 26 wkPh0.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd1Dx2 :
-    callOk2 (srcσ wkPh1.S2 []) [] [] (P 1).hdC (P 2).dxC 25 wkPh1.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh1.S2 []) [] [] (P 1).hdC (P 2).dxC 26 wkPh1.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd2Dx3 :
-    callOk2 (srcσ wkPh2.S2 []) [] [] (P 2).hdC (P 3).dxC 25 wkPh2.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh2.S2 []) [] [] (P 2).hdC (P 3).dxC 26 wkPh2.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd3Dx4 :
-    callOk2 (srcσ wkPh3.S2 []) [] [] (P 3).hdC (P 4).dxC 25 wkPh3.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh3.S2 []) [] [] (P 3).hdC (P 4).dxC 26 wkPh3.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd4Dx5 :
-    callOk2 (srcσ wkPh4.S2 []) [] [] (P 4).hdC (P 5).dxC 25 wkPh4.S2 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh4.S2 []) [] [] (P 4).hdC (P 5).dxC 26 wkPh4.S2 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callHd5Chl :
-    callOk2 (srcσ wkPh5.S0 []) [] chlM (P 5).hdC chl 25 wkPh5.S0 R.lims R.duplexLim [] = true := by
+    callOk2 (srcσ wkPh5.S0 []) [] chlM (P 5).hdC chl 26 wkPh5.S0 R.lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callChlMl :
-    callOk2 (srcσ wkChl.S0 []) [(.rax, 181)] [] chl ml 25 wkChl.S0 R.lims [] [] = true := by
+    callOk2 (srcσ wkChl.S0 []) [(.rax, 181)] [] chl ml 26 wkChl.S0 R.lims [] [] = true := by
   heavy_decide
 
 theorem callMkFr :
-    callOk2 (srcσ wkMk.S1 [(181, .reg .r15)]) [] [] mk fr 25 wkMk.S1 R.lims [] [] = true := by
+    callOk2 (srcσ wkMk.S1 [(181, .reg .r15)]) [] [] mk fr 26 wkMk.S1 R.lims [] [] = true := by
   heavy_decide
 
 /-- An even layer: `Q`. -/
