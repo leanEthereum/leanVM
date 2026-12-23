@@ -76,8 +76,7 @@ def fitBL (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Bool :=
       match monoC r.q, runPts ⟨[], 0⟩ r with
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ h.pre
       | _, _ => false)) || (monoS G na true (rngM r) && h.preR.any (rngXIs r ·))) &&
-    h.post.all (fun c ↦ G.post.any (fun m ↦ monoS G (na + nr) false m && monoIs m c) ||
-      G.postR.any fun r ↦ monoS G (na + nr) false r.q && ptIn c r) &&
+    fitPost G h (na + nr) &&
     (h.postR.all fun q ↦ ((G.postR ++ G.postL).any fun r ↦ (monoS G (na + nr) false r.q && rngIs r q) ||
       (monoS G (na + nr) false (rngM r) && rngXIs r q)) ||
       (G.postP ++ G.postLP).any fun r ↦ monoS G (na + nr) false (rngM r.1) && rngXIs r.1 q) && Nat.beq h.ghosts 0
@@ -87,8 +86,7 @@ def fitBLpost (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Bool :=
   h.postP.all (hpAll G (na + nr) G.post) &&
     (h.postPR.all fun p ↦ (G.postP ++ G.postLP).any fun r ↦ monoS G (na + nr) false (rngM r.1) && prunIs r p) &&
     (h.retM.isEmpty && h.postQ.isEmpty) &&
-    h.post.all (fun c ↦ G.post.any (fun m ↦ monoS G (na + nr) false m && monoIs m c) ||
-      G.postR.any fun r ↦ monoS G (na + nr) false r.q && ptIn c r) &&
+    fitPost G h (na + nr) &&
     (h.postR.all fun q ↦ ((G.postR ++ G.postL).any fun r ↦ (monoS G (na + nr) false r.q && rngIs r q) ||
       (monoS G (na + nr) false (rngM r) && rngXIs r q)) ||
       (G.postP ++ G.postLP).any fun r ↦ monoS G (na + nr) false (rngM r.1) && rngXIs r.1 q)
@@ -121,14 +119,14 @@ structure FitBL (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Prop where
   ghosts : Nat.beq h.ghosts 0 = true
 
 theorem FitBL.of_ok {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitBL G h na nr = true) : FitBL G h na nr := by
-  simp only [fitBL, Bool.and_eq_true] at hf
+  simp only [fitBL, fitPost, Bool.and_eq_true] at hf
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, ⟨h7, h8⟩⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, presIn_all _ _ (fun _ h ↦ h) h9, h10, h11, h12, h13⟩
 
 theorem fitBLpost_of {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitBL G h na nr = true) :
     fitBLpost G h na nr = true := by
   have h := FitBL.of_ok hf
-  simp only [fitBLpost, Bool.and_eq_true]
+  simp only [fitBLpost, fitPost, Bool.and_eq_true]
   exact ⟨⟨⟨⟨h.postP, h.postPR⟩, ⟨h.retM, h.postQ⟩⟩, h.post⟩, h.postR⟩
 
 /-- **A call's callee in a loop helper**: `fitBL`, or one naming ghosts (the function route's `fitB` at its pointer
@@ -1388,7 +1386,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
           hW2 hW2' hcs2 (fun hwe ↦ ?_) hy
         -- the callee's guarantees
         rcases hpostE with hpostC | hfb
-        · simp only [fitBLpost, Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true] at hpostC
+        · simp only [fitBLpost, fitPost, Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true] at hpostC
           obtain ⟨⟨⟨⟨hhpostP, hhpostPR⟩, ⟨-, hhpostQ⟩⟩, hhpost⟩, hhpostR⟩ := hpostC
           refine post_wrk hκ ham' hm' hf'.fp hwsE2 hrd2 hR hL hLP hhpost (fun q hq ↦ ?_)
             (fun p hp ↦ Bool.or_eq_true_iff.mpr (.inl (hhpostP p hp))) hhpostPR
