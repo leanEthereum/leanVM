@@ -16,7 +16,7 @@ public import ProverAsm.Heavy
 - **S4** (`S4X`): from `c4` with those facts, D4's start `c5` with the buffers after the six tables' fills, `X4`
   and `TABLES` kept (`TabKeep`), or a stop: `s4_run` (proved, its tables' fill calls `FillStep4` a hypothesis)
   carrying `X4` and `TabKeep`, which BuildSegS13 adds;
-- **D4 to S6** (`Rest`): from `c5`, the steps of D4 (`c5` to S5's start `c6`), S5 (to the counters' dispatch
+- **D4 to S6** (`Rest`): from `c5`, the steps of D4 (`c5` to S5's start `c6`, a `SegF`: outer memory S4's, widened at `c6`), S5 (to the counters' dispatch
   `cT5`), D5 (to S6's start `c7`) and S6 (to the stop `c8`), each a `Seg` between facts `P6`, `PT5`, `P7` and
   `P8`, whose state at `c8` is the build's result (`atEnd`, proved);
 
@@ -43,12 +43,21 @@ def Seg (k S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratc
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False)
       B Q g st2) ∨ AtStop st2) st
 
+/-- **D4's segment**: as `Seg`, the outer memory S4's (`OutF`). -/
+def SegF (k S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64) (a : BuildArgs)
+    (m0 : MachineData) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (B : Cut2)
+    (Q : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
+  ∀ g st, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A P g st →
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel)
+      m0 a) (fun _ _ => False) B Q g st2) ∨ AtStop st2) st
+
 /-- **D4 to S6**: from D4's start with the buffers after the six tables' fills (`M`, the runtime `R₂`), the four
 segments' steps and the result at the stop. -/
 def Rest (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
   ∃ P6 PT5 P7,
-    Seg k S σs T pool wp sc tb a m0 c5
+    (∀ g d, P6 g d → ∃ X b, P4B R₂ X σs T sc pool wp k tb m0 M b g d) ∧
+    SegF k S σs T pool wp sc tb a m0 c5
       (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ X4 a M g d ∧ TabKeep m0 d ∧ Win5 a M g) c6 P6 ∧
     Seg k S σs T pool wp sc tb a m0 c6 P6 cT5 PT5 ∧ Seg k S σs T pool wp sc tb a m0 cT5 PT5 c7 P7 ∧
     Seg k S σs T pool wp sc tb a m0 c7 P7 c8 (P8 rt S σs T pool wp cell tb sc a k m0)
@@ -87,13 +96,13 @@ theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {p
     (hD : Done4X k S σs T pool wp sc tb a m0 R₂ M st) :
     Eventually (step1 Host.exe) (fun st2 => (st2.pc = Host.addrOf (k + 2656) ∧
       BuildPost rt S σs T pool wp cell tb sc proveBuildLoc a m0 st2.data) ∨ AtStop st2) st := by
-  obtain ⟨P6, PT5, P7, h4, h5, h5d, h6⟩ := hR
+  obtain ⟨P6, PT5, P7, hP6, h4, h5, h5d, h6⟩ := hR
   rcases hD with ⟨g, hA⟩ | hs
-  · refine (h4 g st (widenE h hS8 rfl rfl (fun _ _ h => h.1) hA)).bind fun st1 h1 => ?_
+  · refine (h4 g st hA).bind fun st1 h1 => ?_
     rcases h1 with ⟨g1, hA1⟩ | hs
     swap
     · exact .done _ (.inr hs)
-    refine (h5 g1 st1 hA1).bind fun st2 h2 => ?_
+    refine (h5 g1 st1 (widenE h hS8 rfl rfl hP6 hA1)).bind fun st2 h2 => ?_
     rcases h2 with ⟨g2, hA2⟩ | hs
     swap
     · exact .done _ (.inr hs)

@@ -45,12 +45,13 @@ variable {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp c
 /-- **The outer memory widened to every block of `a.taken`** at a cut of S3's regions with S4's facts. -/
 theorem widenE (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) {R : RtState → MachineData → Prop}
-    {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat}
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : ∀ g d, P g d → P4X R X σs T sc pool wp k tb m0 M t g d)
+    {M : Model4} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hP : ∀ g d, P g d → ∃ X b, P4B R X σs T sc pool wp k tb m0 M b g d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A P g st) :
     At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) A P g st := by
-  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩ := (hP _ _ hA.p).1
+  obtain ⟨X, b, hPB⟩ := hP _ _ hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩ := hPB.1
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
@@ -58,18 +59,13 @@ theorem widenE (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     fun r b n hrb hnb i hi ho => ?_
   rcases ho with ho | ⟨x, hx, hin⟩ | ho
   · exact hA.outer r b n hrb hnb i hi (.inl ho)
-  · exact taken_off3 h hS8 hA hAr hAl hg h83 h87 (hP _ _ hA.p).2 hb3 hx hrb hi hin
+  · exact taken_off3 h hS8 hA hAr hAl hg h83 h87 hPB.2 hb3 hx hrb hi hin
   · exact hA.outer r b n hrb hnb i hi (.inr (.inr ho))
 
 end
 
 section
 variable [Host]
-
-/-- `TABLES`' 56 bytes in `d` are the start's, if `TABLES` was built then. -/
-def TabKeep (m0 d : MachineData) : Prop :=
-  TablesBuilt m0.dmem → ∀ i < 56, d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
-    m0.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i)
 
 /-- **The facts at the stop** (`c8`): S1's (`PB`), the `Pool` at ghost 83, `TABLES` kept if built (`TabKeep`), the
 moved `mem_used` (ghost 271); the runtime after the dispatches, `a.taken` freed (`DispatchRt`), `TABLES`' buffers
@@ -119,6 +115,7 @@ theorem inRange_of_le {b p : BitVec 64} {n : Nat} (h1 : b.toNat ≤ p.toNat) (h2
   rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr h1)]
   omega
 
+omit [Host] in
 /-- A byte of a region off the stack is not the stack's. -/
 theorem off_notScratch {m : MachineData} {Sx : Nat} (hstk : StackOk m Sx) {b : BitVec 64} {n : Nat}
     (hoff : OffStack m Sx b n) {q : BitVec 64} (hq : InRange b n q) : ¬ scratchRet m Sx q := by
