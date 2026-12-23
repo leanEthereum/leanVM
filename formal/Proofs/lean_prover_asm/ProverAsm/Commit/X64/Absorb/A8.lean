@@ -418,8 +418,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
         refine ⟨Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _),
           Nat.lt_of_le_of_lt (Nat.div_le_self _ _)
             (Nat.lt_of_le_of_lt hN62 (Nat.pow_lt_pow_right (by decide) (by decide))), fun h0 => ?_⟩
-        have h0N := congrArg BitVec.toNat h0
-        rw [hrsiN, BitVec.toNat_zero] at h0N
+        have h0N : (rspOf m0).toNat - fsz + 24 = 0 := hrsiN.symm.trans (congrArg BitVec.toNat h0)
         omega
     have hinO : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
       intro a ha
