@@ -109,6 +109,71 @@ theorem builderAt_of_rep (hL : Layout p np uptr N cut Arena Free)
     rw [← huptr j hj]
     exact hrep.units_eq j u hin k hk
 
+/-- **A run's counters are below `2^64`**: level `L s + H s`'s count a multiple `2^(K s - H s) ≤ 2^9` of the
+arrived groups, at most `R s ≤ 2^10`, every other level's `0`. -/
+theorem units_lt_of_run {x' : Conf} {B0 : Nat → Bool}
+    {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hrun : cx.Run x' B0 C B φ) (j u : Nat) :
+    x'.1.units j u < 2 ^ 64 := by
+  by_cases hs : ∃ s, cx.sh.IsStage s ∧ ¬ cx.sh.Top s ∧ j = cx.sh.L s + cx.sh.H s
+  · obtain ⟨s, h1, h2, rfl⟩ := hs
+    rw [hrun.inv.count s u h1 h2]
+    have hc := Ctx.cnt_le (cx := cx) φ s u
+    have hH := (Shape.H_le (sh := cx.sh) s).2
+    have hR : cx.sh.R s ≤ 2 ^ 10 :=
+      Nat.pow_le_pow_right (by decide) (by rw [Shape.K_succ]; omega)
+    have hK : 2 ^ (cx.sh.K s - cx.sh.H s) ≤ 2 ^ 9 := Nat.pow_le_pow_right (by decide) (by omega)
+    calc _ ≤ 2 ^ 9 * 2 ^ 10 := Nat.mul_le_mul hK (hc.trans hR)
+      _ < 2 ^ 64 := by decide
+  · rw [hrun.inv.count0 j u fun s h1 h2 e ↦ hs ⟨s, h1, h2, e⟩]
+    exact Nat.two_pow_pos _
+
+/-- The places with the tasks `l` done. -/
+def donePcs (l : List Nat) (pcs : Nat → AbsorbPc) : Nat → AbsorbPc :=
+  fun t ↦ if t ∈ l then .done else pcs t
+
+/-- **The sink's calls on distinct blocks at their first step represent their absorbs**: from a canonical
+representation of `d`, which meets the invariant, the calls on the blocks from the rows `bs` (tasks
+`f / 2^b`, distinct, each at its first step) represent the builder with those blocks absorbed in order and
+their tasks done, keep the invariant and every byte it reads. -/
+theorem sinkRun_canon (hL : Layout p np uptr N cut Arena Free) {a : BitVec 64}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p up N tabs q) (Nc start numNtts k : Nat)
+    (lane : Nat → Array K) :
+    ∀ (bs : List Nat) (d : DataMem) (x : Conf), Rep cx p np uptr N cut d0 Arena Free 0 (d, canonLs x.2) x →
+      MerkleInv p np up uptr N cut lh tabs Arena Free d → (bs.map (· / 2 ^ cx.sh.b)).Nodup →
+      (∀ f ∈ bs, AtStart (x.2 (f / 2 ^ cx.sh.b))) →
+      Rep cx p np uptr N cut d0 Arena Free 0
+          (sinkRun (merkleEff cx p np uptr N cut Arena a) Nc start numNtts k lane bs d,
+            canonLs (donePcs (bs.map (· / 2 ^ cx.sh.b)) x.2))
+          (Builder.absorbAll cx.π cx.sh.b cx.rows (bs.map (· / 2 ^ cx.sh.b)) x.1,
+            donePcs (bs.map (· / 2 ^ cx.sh.b)) x.2) ∧
+        MerkleInv p np up uptr N cut lh tabs Arena Free
+          (sinkRun (merkleEff cx p np uptr N cut Arena a) Nc start numNtts k lane bs d) ∧
+        ∀ q, MerkleRead p up N tabs q →
+          (sinkRun (merkleEff cx p np uptr N cut Arena a) Nc start numNtts k lane bs d).get? q = d.get? q
+  | [], d, x, hR, hI, _, _ => by
+    have e : donePcs [] x.2 = x.2 := funext fun t ↦ by simp [donePcs]
+    simp only [List.map_nil, e]
+    exact ⟨hR, hI, fun _ _ ↦ rfl⟩
+  | f :: bs, d, x, hR, hI, hnd, hst => by
+    have hβ := hst f List.mem_cons_self
+    have hR1 := eff_rep hL hfa hR hβ
+    have hI1 := eff_inv hL hfa hFR hR hβ hI
+    rw [List.map_cons, List.nodup_cons] at hnd
+    have hst1 : ∀ f' ∈ bs, AtStart ((donePcs [f / 2 ^ cx.sh.b] x.2) (f' / 2 ^ cx.sh.b)) := fun f' hf' ↦ by
+      have hne : f' / 2 ^ cx.sh.b ≠ f / 2 ^ cx.sh.b := fun e ↦
+        hnd.1 (e ▸ List.mem_map_of_mem hf')
+      simp only [donePcs, List.mem_singleton, hne, ↓reduceIte]
+      exact hst f' (List.mem_cons_of_mem _ hf')
+    obtain ⟨hR2, hI2, hr2⟩ := sinkRun_canon hL hfa hFR Nc start numNtts k lane bs _
+      (Builder.absorbAll cx.π cx.sh.b cx.rows [f / 2 ^ cx.sh.b] x.1, donePcs [f / 2 ^ cx.sh.b] x.2) hR1 hI1 hnd.2 hst1
+    have e : donePcs (bs.map (· / 2 ^ cx.sh.b)) (donePcs [f / 2 ^ cx.sh.b] x.2) =
+        donePcs ((f :: bs).map (· / 2 ^ cx.sh.b)) x.2 := funext fun t ↦ by
+      simp only [donePcs, List.map_cons, List.mem_cons]
+      by_cases h1 : t = f / 2 ^ cx.sh.b <;> by_cases h2 : t ∈ bs.map (· / 2 ^ cx.sh.b) <;> simp [h1, h2]
+    rw [e, ← Builder.absorbAll_append] at hR2
+    exact ⟨hR2, hI2, fun q hq ↦ (hr2 q hq).trans (eff_reads hL hfa hFR hR hβ hI hq)⟩
+
 /-- A word of the header reads the same in memories that agree on the header. -/
 theorem hdr_word {d' : DataMem} (hs : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
     {o n : Nat} (hon : o + n ≤ mbBytes) : wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n :=
@@ -164,5 +229,7 @@ end
 #guard_axioms rep_reanchor
 #guard_axioms once_of_rep
 #guard_axioms builderAt_of_rep
+#guard_axioms units_lt_of_run
+#guard_axioms sinkRun_canon
 
 end ProverAsm.Contract.Commit.Merkle
