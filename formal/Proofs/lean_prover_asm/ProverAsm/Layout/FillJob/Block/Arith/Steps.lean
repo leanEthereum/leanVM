@@ -182,7 +182,7 @@ theorem gC9_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
     Eventually (step1 Host.exe) (RowNext isXor B k g) st :=
   s9_step hp hpre hS8 (gC_cut isXor 9).1 hA
     (fun _ _ _ hT hph => gC_val (gC_cut isXor 9) hA hph (idxS_eval _ (by decide) hT rfl))
-    wG9 wG9_edges wG9_frame w9_stores.1 w9_stores.2.2.2.1 (by decide +kernel) (by decide +kernel)
+    wG9 wG9_edges wG9_frame wG9_stores.1 wG9_stores.2 (by decide +kernel) (by decide +kernel)
 
 /-- **From after `clmul` at site 9.** -/
 theorem rC9_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S)
@@ -190,7 +190,7 @@ theorem rC9_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
       (AtSite (shape isXor) (sites isXor) B 9 3) g st) :
     Eventually (step1 Host.exe) (RowNext isXor B k g) st :=
   s9_step hp hpre hS8 (rC_cut isXor 9).1 hA (fun _ _ _ _ hph => rC_val (sh := shape isXor) hph _ rfl rfl)
-    wR9 wR9_edges wR9_frame w9_stores.2.1 w9_stores.2.2.2.2.1 (by decide +kernel) (by decide +kernel)
+    wR9 wR9_edges wR9_frame wR9_stores.1 wR9_stores.2 (by decide +kernel) (by decide +kernel)
 
 /-- **From `TABLES[0][x]`'s load at site 9.** -/
 theorem loC9_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S)
@@ -199,7 +199,7 @@ theorem loC9_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
     Eventually (step1 Host.exe) (RowNext isXor B k g) st :=
   s9_step hp hpre hS8 (loC_cut isXor 9).1 hA
     (fun _ hgh hcom _ hph => loC_val hpre hS8 (loC_cut isXor 9) hA hgh.2.2.2.2 hcom hph)
-    wLo9 wLo9_edges wLo9_frame w9_stores.2.2.1 w9_stores.2.2.2.2.2 (by decide +kernel) (by decide +kernel)
+    wLo9 wLo9_edges wLo9_frame wLo9_stores.1 wLo9_stores.2 (by decide +kernel) (by decide +kernel)
 
 end
 
