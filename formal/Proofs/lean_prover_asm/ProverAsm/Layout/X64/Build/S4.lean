@@ -7,6 +7,7 @@ public import ProverAsm.Layout.X64.Build.S4Table2
 public import ProverAsm.Layout.X64.Build.S4Table3
 public import ProverAsm.Layout.X64.Build.S4Table4
 public import ProverAsm.Layout.X64.Build.S4Table5
+public import ProverAsm.Model.Witness.Columns.SplitApart
 
 /-!
 # The tables' loop (S4): from its start to D4's
@@ -58,33 +59,60 @@ def FillStep4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
         (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4 g st.data g' st2.data) ∨ AtStop st2) st
 
+/-- **What each table's fill call needs** at `cPd t` that S4's cuts do not carry, the runtime along `RunG`:
+`g_powers`' buffer, if any, a block handed out along the fragment, and `Ctx4`. -/
+def FillCtx4 (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) (M : Model4) : Prop :=
+  ∀ t < 6, ∀ (g : Nat → BitVec 64) (st : MachineState),
+    At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
+      (PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st →
+    (∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
+      g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data) ∧ Ctx4 a M t m0 g st.data
+
+/-- `BuildPre`'s `KECCAK` input lanes' columns (91 to 115) unplaced. -/
+theorem lanes_none (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
+    ∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- **The `KECCAK` input lanes' windows are empty** in `build`'s model buffers (`Link4`), their columns unplaced. -/
+theorem kin_of_link4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hL : Link4 a M) :
+    ∀ t < 6, kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut →
+      (ProverAsm.Model.Witness.Columns.tableWin M.wins t i).len = 0 := by
+  intro t ht hk i h1 h2
+  have h5 : t = 5 := by
+    rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      first | rfl | exact absurd hk (by decide)
+  subst h5
+  obtain ⟨-, qLen, b, wins, -, hs, -, hw, -⟩ := hL
+  have hIn : ProverAsm.Model.Witness.Columns.keccakBase + keccakIn = 91 := by decide
+  have hOut : ProverAsm.Model.Witness.Columns.keccakBase + keccakOut = 116 := by decide
+  rw [ProverAsm.Model.Witness.Columns.tableWin, hw,
+    show LeanVM.Protocol.Verifier.globalColumnBases.getD 5 0 = ProverAsm.Model.Witness.Columns.keccakBase from rfl]
+  exact ProverAsm.Model.Witness.Columns.splitStack_lanes (fun c hc => lanes_none h c (by omega) (by omega)) hs _ _
+    ⟨by omega, by omega⟩
+
 /-- **Table `t`'s fill** for each `t < 6` (`cPd_step`), the runtime along S4 `RunG` (`TABLES`' buffers the start's or
-off the scratches), from: the `KECCAK` input lanes' windows empty in the model (`hkin`); `g_powers`' buffer, if any, a
-block handed out along the fragment (`hbufB`); what S4's cuts do not carry to each fill call (`Ctx4`, `hc4`); the
-windows pairwise apart (`hwap`) and each empty or of its table's height (`hwh`); and `M`'s columns `tableFill`'s of
-the build's arguments (`hM`). -/
+off the scratches), `M` `build`'s up to `place` (`Link4`: the windows pairwise apart, each empty or of its table's
+height, the `KECCAK` input lanes' empty, the columns `tableFill`'s), from what the cuts do not carry to each fill call
+(`FillCtx4`). -/
 theorem fillStep4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sl : Nat} (hSl : Sl + 8 ≤ S) (hfs : TableFillSpec rt Sl cell tb sc.off) (htb : sc.tbs 0 = tb)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
-    (hkin : ∀ t < 6, kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut →
-      (ProverAsm.Model.Witness.Columns.tableWin M.wins t i).len = 0)
-    (hbufB : ∀ t < 6, ∀ (g : Nat → BitVec 64) (st : MachineState),
-      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-        (PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st →
-      ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
-        g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
-    (hc4 : ∀ t < 6, ∀ (g : Nat → BitVec 64) (st : MachineState),
-      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-        (PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st →
-      Ctx4 a M t m0 g st.data)
-    (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins) (hwh : WinsH a M)
-    (hM : ∀ t < 6, ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span)
-      a.prog (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i) :
+    (hL : Link4 a M) (hctx : FillCtx4 k rt S σs T pool wp cell sc tb a m0 M) :
     FillStep4 k S σs T pool wp sc tb a m0 (RunG rt σs T pool wp cell sc m0 (tkB a)) M := fun t ht g st hA =>
-  cPd_step hp h hS8 hSl hfs htb (runG_ok h hS8 (fun _ hx => tkB_sub hx) hRO₂) ht (wkT_ok ht).2.2.1 hA (hkin t ht)
-    (fun σ hr => hbufB t ht g st hA σ hr.1) (hc4 t ht g st hA).2.2.2.1
-    (fillCall4_of h hS8 hSl hRO₂ ht hA (hc4 t ht g st hA) hwap hwh (hbufB t ht g st hA) (hM t ht))
+  have hM : ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span)
+      a.prog (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i := fun i => by
+    rw [hL.1]
+    rfl
+  have hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins := by
+    obtain ⟨-, qLen, b, wins, -, hs, -, hw, -⟩ := hL
+    rw [hw]
+    exact ProverAsm.Model.Witness.Columns.splitStack_winsApart hs _
+  cPd_step hp h hS8 hSl hfs htb (runG_ok h hS8 (fun _ hx => tkB_sub hx) hRO₂) ht (wkT_ok ht).2.2.1 hA
+    (kin_of_link4 h hL t ht) (fun σ hr => (hctx t ht g st hA).1 σ hr.1) (hctx t ht g st hA).2.2.2.2.1
+    (fillCall4_of h hS8 hSl hRO₂ ht hA (hctx t ht g st hA).2 hwap (winsH_of_link4 h.tableVars hL)
+      (hctx t ht g st hA).1 hM)
 
 /-- D4's start (`c5`) with the buffers after the six tables' fills and the memory's four windows (`Win5`), what
 `X4` reads kept since ghosts `g0` in `d0` (`Keep4`), or a stop. -/

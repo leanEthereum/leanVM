@@ -16,8 +16,8 @@ public import ProverAsm.Heavy
   headers (`X4`), `M` `build`'s up to `place` (`Link4`), or a stop;
 - **S4** (`S4X`): from `c4` with those facts, D4's start `c5` with the buffers after the six tables' fills, `X4`
   and `TABLES` kept (`TabKeep`), or a stop: `s4X`, from `s4_runG` (proved) whose steps keep what `X4` reads
-  (`Keep4`); its tables' fill calls (`FillStep4`) and the workers' cells apart from the GOT slots (`RunD`'s `RunOk`)
-  are hypotheses;
+  (`Keep4`), its tables' fill calls `fillStep4`; what those calls need that S4's cuts do not carry (`FillCtx4`) and
+  the workers' cells apart from the GOT slots (`RunD`'s `RunOk`) are hypotheses;
 - **D4 to S6** (`Rest`): from `c5`, the steps of D4 (`c5` to S5's start `c6`, a `SegF`: outer memory S4's, widened at `c6`), S5 (to the counters' dispatch
   `cT5`), D5 (to S6's start `c7`) and S6 (to the stop `c8`), each a `Seg` between facts `P6`, `PT5`, `P7` and
   `P8`, whose state at `c8` is the build's result (`atEnd`, proved);
@@ -137,28 +137,29 @@ theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {p
     · exact .done _ (.inr hs)
   · exact .done _ (.inr hs)
 
-/-- **The build's contract** at `prove_execution`'s placement, from the segments not yet proved (`Early`, S4's
-tables' fill calls `FillStep4` with the workers' cells apart from the GOT slots, `Rest`); S4 carrying `X4` and
-`TabKeep` is `s4X`, its `free` the runtime's (`Contracts`). -/
+/-- **The build's contract** at `prove_execution`'s placement, from the segments not yet proved (`Early`, what S4's
+tables' fill calls need that its cuts do not carry `FillCtx4`, the workers' cells apart from the GOT slots, `Rest`);
+S4 carrying `X4` and `TabKeep` is `s4X` with `fillStep4`, its `free` the runtime's (`Contracts`). -/
 theorem build_spec {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp Sf Ss : Nat}
     {cell tb : BitVec 64} {off : Nat}
     (hearly : ∀ σs T pool wp sc a m0, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 →
       Early k rt S σs T pool wp cell tb sc a m0)
     (hcg : ∀ σs T pool wp sc a m0, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 →
       ∀ i < T, GotApart (scratchCell (sc.tbs i) sc.off) scratchCellBytes)
-    (hfill : ∀ σs T pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
-      FillStep4 k S σs T pool wp sc tb a m0 (RunG rt σs T pool wp cell sc m0 (tkB a)) M)
+    (hctx : ∀ σs T pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
+      FillCtx4 k rt S σs T pool wp cell sc tb a m0 M)
     (hrest : ∀ σs T pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
       Rest k rt S σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M) :
     BuildSpec rt S Sj Sl Sb Sp Sf Ss cell tb off (Host.addrOf (k + 118)) (Host.addrOf (k + 2656)) proveBuildLoc := by
-  intro hSb hSj hSp _ _ hC _ _ _ _ _ _ _ hnc hpad _ _ σs T pool wp sc a _ _ m0 h
+  intro hSb hSj hSp hSf _ hC _ _ _ _ _ _ _ hnc hpad hTF _ σs T pool wp sc a htb hoff m0 h
   have hS8 : 8 ≤ S := by omega
   have hcg' := hcg σs T pool wp sc a m0 h
   refine (hearly σs T pool wp sc a m0 h).bind fun st1 h1 => ?_
   rcases h1 with ⟨g, M, hL, hA⟩ | hs
   · exact (s4X hp h hS8 (by omega : Sj + 8 ≤ S) hC.2.2.2.2.2.2.2.2.1 hSp hpad hnc
       (runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg') (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg')
-      (hfill σs T pool wp sc a m0 M h hL) g st1 hA).bind fun st2 h2 =>
+      (fillStep4 hp h hS8 hSf (hoff ▸ hTF) htb (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg') hL
+        (hctx σs T pool wp sc a m0 M h hL)) g st1 hA).bind fun st2 h2 =>
       rest_run h hS8 (hrest σs T pool wp sc a m0 M h hL) h2
   · exact .done _ (.inr hs)
 
