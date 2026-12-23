@@ -191,10 +191,10 @@ omit [Kraken.Labels] in
 /-- `malloc`'s size `24 · 2^n`, for `n ≤ 49`, is positive. -/
 theorem size_pos {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 (24 * 2 ^ n)) (hn : n ≤ 49) :
     0 < x.toNat := by
-  rw [h, BitVec.toNat_ofNat]
-  have : 2 ^ n ≤ 2 ^ 49 := Nat.pow_le_pow_right (by decide) hn
-  have : 0 < 2 ^ n := Nat.two_pow_pos _
-  omega
+  have hlt : 24 * 2 ^ n < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 24 (Nat.pow_le_pow_right (by decide) hn)) (by decide)
+  rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
+  exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
 
 end
 

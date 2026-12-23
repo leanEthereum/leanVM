@@ -262,7 +262,7 @@ theorem ro_bound : ∀ r ∈ roB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
 
 theorem rd_bound : ∀ r ∈ rdB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x7000 ∧ r.2 = 56)) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The memory -/
 

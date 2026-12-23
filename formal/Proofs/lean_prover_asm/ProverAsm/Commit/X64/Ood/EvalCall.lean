@@ -113,7 +113,7 @@ theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hoff.1 hq
   exact ⟨(hreg r hr).2.1 i hi, fun hb => Fragment.not_apart hoff.1 hnwS hq
       (ProverAsm.Transcript.X64Tier.InRange.mono hb (by omega)) hoff.2,
-    fun hp => (Fragment.poolReads_off hF hstk hready hsp (.inl hp)).2.2 hrs, fun hs => hsp _ hs hrs⟩
+    fun hp => (Fragment.poolReads_off hF hstk hready hsp (.inl (.inl hp))).2.2 hrs, fun hs => hsp _ hs hrs⟩
 
 /-- **The arguments but `IN_TASK`'s byte and the `tls_index` are apart from `IN_TASK`'s byte.** -/
 theorem it_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
@@ -239,7 +239,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hD1 : DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 st1.data :=
     hD0.keep (hm.kept_ro hA.wf) hs1 (fun q hq => ⟨hnoF q (hinF q hq), fun hr => by
         have hr0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q :=
-          hr.imp_left fun hp => hD0.2.2.2.1 q hp
+          hr.imp_left (Or.imp_left fun hp => hD0.2.2.2.1 q hp)
         have ho := Fragment.poolReads_off hF hstk hready hsp hr0
         rcases hlimS q hq with h1 | h1
         · exact ho.2.1 (retSlot_scratchRet hstk hS8 hF.1 h1)
@@ -393,7 +393,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact hown h1
     · exact hmd h1
     · have hp0 := hD1.2.2.2.1 q h1
-      exact hmo q hq (PoolReady.reads_mapped hready (.inl hp0))
+      exact hmo q hq (PoolReady.reads_mapped hready (.inl (.inl hp0)))
         (hF.2.2.2.2.1.2.2.2 q (.inl hp0)).2.1
     · exact hmo q hq (hscm q (inScratch_regions hi h1)).1 (hscm q (inScratch_regions hi h1)).2
     · exact hown h1

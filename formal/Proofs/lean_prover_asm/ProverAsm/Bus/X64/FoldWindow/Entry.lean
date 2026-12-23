@@ -140,7 +140,7 @@ theorem entry_at (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) :
         rfl
       have ht : cTabs.getD j default ∈ cTabs := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [cTabs]; omega)]; exact List.getElem_mem _
-      obtain ⟨⟨hbytes, -⟩, -⟩ := table_at hI ht
+      obtain ⟨⟨⟨hbytes, -⟩, -⟩, -⟩ := table_at hI ht
       have hb := hby i hi
       rw [show w.r - 3 = j by omega] at hb
       obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hb

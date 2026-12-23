@@ -304,8 +304,8 @@ theorem disp_inv {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   · obtain ⟨-, -, hm, -, -⟩ := frame_byte he hrspF (o := 80 + i) (by omega)
     rw [← addr_add] at hm
     exact hA.kept _ hm
-  · obtain ⟨hb, hnw, hal⟩ := he.tables t ht
-    refine ⟨fun i hi => ?_, hnw.2.1, hal⟩
+  · obtain ⟨⟨hb, hal⟩, -, hnw, -⟩ := he.tables t ht
+    refine ⟨fun i hi => ?_, hnw, hal⟩
     rw [htabs _ ⟨_, List.mem_map.mpr ⟨t, ht, rfl⟩, inRange_add _ hi⟩]
     exact hb i hi
   · -- `best` apart from what the closure reads and from the tables.

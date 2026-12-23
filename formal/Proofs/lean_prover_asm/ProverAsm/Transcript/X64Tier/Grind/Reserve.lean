@@ -124,7 +124,7 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
   · obtain ⟨hg, hmap⟩ := reads_shared he hrt h
     exact ⟨shared_rt he hg hmap hrt hf,
       fun ⟨r, hr, hin⟩ => (he.shared q hg).1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
-  · exact ⟨(hrt.2.2.1.2.2.2 i hi).2.2.2 q h, fun hr => he.scratch q
+  · exact ⟨((hrt.2.2.1.2.2.2.1 i hi).2.2.2 q h).1, fun hr => he.scratch q
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hr⟩
 
 end
@@ -346,7 +346,6 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · cases hr
   have hrt2 : DispatchRt c.rt c.σ σ2 c.p c.wp c.cell c.T c.sc c.old lines1 c.m0 st2.data := by
     have h := hrt1.trans hrt2' hk01 ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
-      fun b _ hb1 hno => .inr ((hswap b).mpr (.inl ⟨hb1, hno⟩))
     rwa [List.nil_append] at h
   -- The bytes of the new block: the runtime's at the entry, unmapped then, the old block's, or a
   -- scratch line's.
@@ -490,8 +489,8 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
           exact absurd this (by decide)
         · exact (he.shared q hg).1 ⟨r, List.mem_append_left _ (old_rest hr), hin⟩
       · rcases hby with h' | h' | h'
-        · exact (hrt1.2.2.1.2.2.2 i hi).2.2.2 q h h'
-        · have hm0 := (he.ready.2.2.2 i hi).1.2.2.2.2.2.2.2.2 _ h
+        · exact ((hrt1.2.2.1.2.2.2.1 i hi).2.2.2 q h).1 h'
+        · have hm0 := (he.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 _ h
           rw [eq_add_off] at hm0
           have := hk01 _ hm0
           rw [Option.isNone_iff_eq_none] at h'

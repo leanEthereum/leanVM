@@ -391,7 +391,7 @@ theorem mem_fillColRegions {kind : TableKind} {a : FillArgs} {r : BitVec 64 × N
 
 /-- The read-only data the fills' claims read is below `0x1000000`. -/
 theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.toNat + r.2 ≤ 0x1000000 := by
-  heavy_decide
+  decide +kernel
 
 /-- **`SET`'s fill's first environment is a memory of the dispatch from `dmF`** (`FillRel`), with `TABLES` built:
 its buffers, at `0x1000000` and `0x2000000`, are apart from the job's bytes and the window. -/

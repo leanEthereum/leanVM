@@ -90,8 +90,7 @@ theorem blend_eq (x : BitVec 64) :
 
 theorem blendS_eval [Kraken.Labels] (env : Env) (o : Nat) :
     (blendS o).eval env = (Sym.load 0 o 8).eval env := by
-  simp only [blendS, Sym.eval]
-  exact blend_eq _
+  simp only [blendS, Sym.eval, blend_eq]
 
 /-- The weights at `p` are `W` blocks. -/
 theorem weightsAt_eq (d : DataMem) (p : BitVec 64) (W : Nat) :
@@ -121,7 +120,7 @@ theorem blockAt_congr {d d' : DataMem} {c : Nat} (hp : NoWrap p (192 * (c + 1)))
     blockAt d p c = blockAt d' p c := by
   have hr : ∀ off, off + 8 ≤ 192 * (c + 1) →
       word64 d (p + BitVec.ofNat 64 off) = word64 d' (p + BitVec.ofNat 64 off) := fun off h ↦ by
-    rw [word64, word64, wordOf_congr fun i hi ↦ by
+    rw [word64, word64, wordOf_congr (d' := d') fun i hi ↦ by
       rw [addr_ofNat_add]
       exact hd _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hp (by omega))]
   unfold blockAt
@@ -235,8 +234,11 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
   unfold NoWrap at hpnw hbnw
   have hap := ok.ap
   unfold Apart at hap
-  let A := buf + BitVec.ofNat 64 (192 * c)
-  let B := p + BitVec.ofNat 64 (192 * c)
+  have hplt := p.isLt
+  have hblt := buf.isLt
+  have h192W : 192 * W < 2 ^ 64 := by omega
+  set A := buf + BitVec.ofNat 64 (192 * c) with hAdef
+  set B := p + BitVec.ofNat 64 (192 * c) with hBdef
   have hA : A.toNat = buf.toNat + 192 * c := toNat_add (by omega)
   have hB : B.toNat = p.toNat + 192 * c := toNat_add (by omega)
   -- `buf` and `p` as at the loop's entry, but for the blocks packed.
@@ -246,12 +248,12 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
       omega
   let env : Env := Env.ofMachine m [(A, 192), (B, 192)] (fun _ ↦ 0) 0
   have hwf : env.WF := by
-    refine Env.wf_of ⟨⟨fun i hi ↦ L.kept _ (ok.bm _ (by omega)) |> fun h ↦ ?_, by
-      unfold NoWrap; omega⟩, ⟨fun i hi ↦ ?_, by unfold NoWrap; omega⟩, trivial⟩
-      (List.pairwise_pair.mpr ?_)
-    · rw [addr_ofNat_add] at h ⊢; exact h
+    refine Env.wf_of ⟨⟨fun i hi ↦ ?_, by unfold NoWrap; rw [hA]; omega⟩,
+      ⟨fun i hi ↦ ?_, by unfold NoWrap; rw [hB]; omega⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
+    · have := L.kept _ (ok.bm (192 * c + i) (by omega))
+      rwa [← addr_ofNat_add] at this
     · have := L.kept _ (ok.pm (192 * c + i) (by omega))
-      rwa [addr_ofNat_add]
+      rwa [← addr_ofNat_add] at this
     · show Apart A 192 B 192
       unfold Apart
       rw [hA, hB]
@@ -262,15 +264,19 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
       (aliases := [(.bin .add .W64 (.reg .rbx) (.reg .rcx), 0, 0),
         (.bin .add .W64 (.reg .rax) (.reg .rcx), 1, 0)]) ⟨rfl, rfl, trivial⟩ trivial trivial
       ⟨by
+        simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, Nat.reduceSub]
         show ((B + BitVec.ofInt 64 0) &&& BitVec.ofNat 64 31).toNat < 1
-        rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, and31_eq (by rw [hB]; have := ok.al; omega)]
+        rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
+          and31_eq (by rw [hB]; have := ok.al; omega)]
         omega, trivial⟩
       ⟨by
+        simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
         show reg m .rbx + reg m .rcx = A + BitVec.ofInt 64 0
-        rw [L.rbx, L.rcx]; rfl,
+        rw [L.rbx, L.rcx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero],
         by
+          simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
           show reg m .rax + reg m .rcx = B + BitVec.ofInt 64 0
-          rw [L.rax, L.rcx]; rfl, trivial⟩
+          rw [L.rax, L.rcx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩
   obtain ⟨hmem, hrcx, hkeep⟩ := loopStep
   -- The step's effect, at either leaf.
   have step : ∀ st' : MachineState, Match env wLoop.S0 st'.data →
@@ -302,7 +308,7 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
       (hreg .r15 (by simp)).trans L.r15, (hreg .rbp (by simp)).trans L.rbp,
       (hreg .rsp (by simp)).trans L.rsp, hm'.df.trans L.df,
       fun q h ↦ hm'.kept hwf q (L.kept q h), fun q hq ↦ ?_, fun c' hc' ↦ ?_⟩
-    · rw [hm'.regs _ _ hrcx]
+    · refine (hm'.regs _ _ hrcx).trans ?_
       simp only [rcxS, Sym.eval, BinOp.apply, low_W64, ext_W64]
       show BitVec.ofNat 64 192 + reg m .rcx = _
       rw [L.rcx, ← BitVec.ofNat_add]
@@ -315,13 +321,14 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
       exact L.same q fun h ↦ hq (by
         rw [Runtime.inRange_iff (by omega)] at h ⊢
         omega)
-    · rcases Nat.lt_succ_iff_lt_or_eq.mp hc' with hc' | rfl
+    · rcases Nat.lt_succ_iff_lt_or_eq.mp hc' with hc' | hceq
       · rw [blockAt_congr (d' := m.dmem) (by unfold NoWrap; omega) fun q hq ↦ hsame q fun h ↦ by
           rw [Runtime.inRange_iff (by omega)] at h hq
           rw [hB] at h
           omega]
         exact L.done c' hc'
-      · refine block_eq ok hc hbufM (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun q hq ↦ ?_
+      · rw [hceq]
+        refine block_eq ok hc hbufM (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun q hq ↦ ?_
         · rw [hword (8 * q) _ (by omega) fun t ht ↦ (packWrites_find q hq t ht).1, blendS_eval,
             hload]
         · rw [show 192 * c + 64 + 8 * q = 192 * c + (64 + 8 * q) by omega,
@@ -330,32 +337,39 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
         · rw [show 192 * c + 128 + 8 * q = 192 * c + (128 + 8 * q) by omega,
             hword (128 + 8 * q) _ (by omega) fun t ht ↦ (packWrites_find q hq t ht).2.2, hload]
   -- The loop's test: `R12 = RCX + 192`, the next offset, iff all blocks are packed.
-  have htest : ∀ st' : MachineState, Match env wLoop.S0 st'.data →
-      ((SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env = true ↔
-        c + 1 = W) := fun st' _ ↦ by
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, beq_iff_eq]
-    show reg m .r12 = BitVec.ofNat 64 192 + reg m .rcx ↔ _
-    rw [L.r12, L.rcx, ← BitVec.ofNat_add]
+  have hr12 : env.regs .r12 = BitVec.ofNat 64 (192 * W) := L.r12
+  have hrcx0 : env.regs .rcx = BitVec.ofNat 64 (192 * c) := L.rcx
+  have hv : (SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env =
+      (BitVec.ofNat 64 (192 * W) == BitVec.ofNat 64 (192 * (c + 1))) := by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+    rw [hr12, hrcx0, ← BitVec.ofNat_add, show 192 + 192 * c = 192 * (c + 1) by ring]
+  have htest : (SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env =
+      true ↔ c + 1 = W := by
+    rw [hv, beq_iff_eq]
     constructor
     · intro h
+      have h2 : 192 * (c + 1) < 2 ^ 64 := by omega
       have := congrArg BitVec.toNat h
-      rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
-        Nat.mod_eq_of_lt (by omega)] at this
+      simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h192W, Nat.mod_eq_of_lt h2] at this
       omega
     · intro h
-      congr 1
-      omega
-  refine walk_then hp wLoop hwf.toWFRo (by simp [AllOf, Stop.RetOk]) hpc hm
+      rw [h]
+  refine walk_then hp wLoop hwf.toWFRo ⟨trivial, trivial, trivial⟩ hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · obtain ⟨hm', hc', hpc'⟩ := h
-    simp only [CondsOk, AllOf, and_true, SBool.eval, Bool.not_eq_true'] at hc'
+    have hx : (!(SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env) =
+        true := hc'.1
     have hne : c + 1 ≠ W := fun h ↦ by
-      have := (htest st' hm').mpr h
-      simp_all
+      rw [htest.mpr h] at hx
+      exact Bool.false_ne_true hx
     exact ih (c + 1) st' (by omega) (by omega) hpc' (step st' hm')
   · obtain ⟨hm', hc', hpc'⟩ := h
-    simp only [CondsOk, AllOf, and_true, SBool.eval, Bool.not_eq_false'] at hc'
-    have he : c + 1 = W := (htest st' hm').mp hc'
+    have hx : (!(SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env) =
+        false := hc'.1
+    have he : c + 1 = W := htest.mp (by
+      cases h : (SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env
+      · rw [h] at hx; exact absurd hx (by decide)
+      · rfl)
     exact cont st' hpc' (he ▸ step st' hm')
 
 

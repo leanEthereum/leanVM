@@ -161,7 +161,7 @@ public section
 /-- An element's limb `m`, as a word of its bytes. -/
 theorem es_word {dm : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt dm a xs) {i m : Nat}
     (hi : i < xs.length) (hm : m < 3) : word dm (off a (24 * i + 8 * m)) = lwk m xs[i] := by
-  refine ProverAsm.Bus.X64.word_of_bytes fun t ht => ?_
+  refine ProverAsm.Commit.X64.word_of_bytes fun t ht => ?_
   rw [lwk_eq hm, off, addr_add]
   have hl : 24 * i + 8 * m + t < (xs.flatMap E.toBytes).length := by
     rw [ProverAsm.Bus.X64.ProductsInto.flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length]

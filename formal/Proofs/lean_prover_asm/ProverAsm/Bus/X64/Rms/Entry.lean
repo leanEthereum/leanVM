@@ -57,7 +57,7 @@ abbrev baseB (m0 : MachineData) : List (BitVec 64 × Nat) :=
 theorem nib_facts (hI : Inp S R fullPairs identity eq values index m0) :
     NoWrap (lab nibL) 32 ∧ Mapped m0.dmem (lab nibL) 32 ∧
       Apart (lab nibL) 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧ Apart (lab nibL) 32 (reg m0 .rdi) 96 := by
-  obtain ⟨⟨-, ⟨hm, hnw, hap⟩, -⟩, hra⟩ := nib_table hI
+  obtain ⟨⟨-, hm, hnw, hap⟩, hra⟩ := nib_table hI
   have hl : (reduceNibbles ++ reduceNibbles).length = 32 := by decide
   rw [hl] at hm hnw hap
   refine ⟨hnw, hm, hap, ?_⟩
@@ -209,7 +209,7 @@ theorem entry_at (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 
     rw [h8] at hi
     rw [h3, hb, hv]
     obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp (hby i hi)
-    have := (nib_table hI).1.1 _ hlt
+    have := (nib_table hI).1.1.1 _ hlt
     rw [heq] at this
     exact this
   · have h' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := h

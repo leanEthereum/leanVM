@@ -461,8 +461,6 @@ theorem regP_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       Prot σ0 T sc m0 p ∧ InRegions (rsK m0 msg ++ proveCommitLoc.frame m0) p := fun p hp => by
     obtain ⟨q, hq, hq'⟩ := slot_loc h hm h1 h2 h3 hn hp
     exact ⟨prot_frame h (by omega) (hF.inFrag_slot hon hp), ⟨q, List.mem_append_right _ hq, hq'⟩⟩
-  have hnw := hoff.1
-  unfold NoWrap at hnw
   exact ⟨⟨hoff, fun i hi => (hP _ (inRange_add _ hi)).1.not_own hrt,
     GotApart.sub hF.gotApart fun x hx => hF.inFrag_slot hon hx⟩, hn, hP⟩
 
@@ -475,8 +473,6 @@ theorem regP_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
   obtain ⟨hos, -, hgot⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr
   have hP : ∀ p, InRange r.1 r.2 p → Prot σ0 T sc m0 p ∧ InRegions (rsK m0 msg ++ proveCommitLoc.frame m0) p :=
     fun p hp => ⟨prot_rs h hr hmap hp, ⟨r, List.mem_append_left _ hr, hp⟩⟩
-  have hnw := hos.1
-  unfold NoWrap at hnw
   exact ⟨⟨hos.callee h.2.2.2.1.1 hSr hd, fun i hi => (hP _ (inRange_add _ hi)).1.not_own hrt, hgot⟩,
     hn, hP⟩
 
