@@ -12,7 +12,8 @@ The cut proof of `transform` (`AdditiveNttF64Transform.code`, pinned assembly li
 on these cuts (`Cut2`), each a template at a directive. The frame is region `0` (ghost `17`, 632 bytes):
 a callee's return address, the 568 bytes `subq` reserves, the six pushes and the return address; in the body
 RSP is its offset `8`, so the code's `o(%rsp)` is the region's offset `o + 8`. The regions of the entry, each with its base ghost: `1` the
-window at RDX (ghost `3`, `windowBytes`), `2` the table at RSI (ghost `4`, 48 bytes: its evaluations'
+window at RDX (ghost `3`, 33 bytes: its four words and the `stream` flag, the bytes `WindowAt` maps), `2` the
+table at RSI (ghost `4`, 48 bytes: its evaluations'
 `Vec` and its tables' `Vec`, `log_domain_size` the length at `40`), `3` the source at R8 (ghost `8`,
 32 bytes: the tag `3`, `Lanes`, the message's address and length, the lane count; `transform` writes it,
 the source being its own by-value copy), `4` the result at RDI (ghost `5`, 48 bytes), `5` `TOPOLOGY`'s 20
@@ -86,7 +87,7 @@ def fsz : Nat := 624
 
 /-- The entry's regions but the frame: the window, the table, the source, the result. -/
 def rest0 : List (Nat × Nat) :=
-  [(Reg64.rdx.idx, 40), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
+  [(Reg64.rdx.idx, 33), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
 
 /-- The entry's label regions: `TOPOLOGY`'s 20 bytes. -/
 def labs0 : List (Label × Nat) := [(ProverAsm.Runtime.topologyLabel, 20)]
@@ -176,8 +177,8 @@ def c180 : Cut2 :=
 /-- **`.L…_36`** (directive `196`): RAX the window's rows (ghost `28`, its length by `num_ntts`, the
 division at 190 or 195). -/
 def c196 : Cut2 :=
-  base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2),
-    (.r14, .lit 3)] planW
+  { base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2),
+    (.r14, .lit 3)] planW with ret := 291 }
 
 /-- **After the transpose's `__tls_get_addr`** (directive `291`, its dispatch's head): RAX the thread's
 block of thread-local storage (ghost `30`), R14 the task count (ghost `31`). -/
@@ -191,7 +192,7 @@ def c427 : Cut2 :=
 /-- **`.L…_75`** (directive `430`): the gathered passes; R14 and the source's tag the ghost `32` (`3`,
 `Lanes`, or `1`, `InPlace`, after the transpose). -/
 def c430 : Cut2 :=
-  baseT (.var 32) 430 [(.rbp, .var 25), (.r12, .var 2), (.r14, .var 32)] planW
+  { baseT (.var 32) 430 [(.rbp, .var 25), (.r12, .var 2), (.r14, .var 32)] planW with ret := 439 }
 
 /-- **After the gathered passes' `__tls_get_addr`** (directive `439`, the passes' dispatch): RAX the
 thread's block of thread-local storage (ghost `30`). -/
@@ -204,7 +205,7 @@ def c816 : Cut2 :=
 
 /-- **`.L…_137`** (directive `820`): R14 the source's tag (ghost `33`), R12 `start`. -/
 def c820 : Cut2 :=
-  baseT (.var 33) 820 [(.rbp, .var 21), (.r12, .var 2), (.r14, .var 33)] planW
+  { baseT (.var 33) 820 [(.rbp, .var 21), (.r12, .var 2), (.r14, .var 33)] planW with ret := 841 }
 
 /-- **After `replicate`** (directive `841`): RBX the source's word `8` (ghost `35`). -/
 def c841 : Cut2 :=
@@ -214,7 +215,7 @@ def c841 : Cut2 :=
 and `16`, `24` (ghosts `35`, `37`, `38`), the source's tag in memory the ghost `36`. -/
 def c842 : Cut2 :=
   { baseT (.var 36) 842 [(.rbp, .var 21), (.r14, .var 34), (.rbx, .var 35)] planW with
-    vregs := [(.mm0, [.var 37, .var 38])] }
+    vregs := [(.mm0, [.var 37, .var 38])], ret := 1022 }
 
 /-- **`DeepPass::with_message`'s call** (directive `926`): RBP's low byte the defer flag (ghost `40`),
 R13 the sink's vtable (ghost `41`). -/
@@ -231,7 +232,7 @@ def c1158 : Cut2 :=
 
 /-- **`.L…_190`** (directive `1160`): RDX the plan's start (ghost `26`). -/
 def c1160 : Cut2 :=
-  baseT (.var 36) 1160 [(.rdx, .var 26), (.rbp, .var 40), (.r13, .var 41)] planW
+  { baseT (.var 36) 1160 [(.rdx, .var 26), (.rbp, .var 40), (.r13, .var 41)] planW with ret := 1231 }
 
 /-- **After the hand-over's `__tls_get_addr`** (directive `1231`, its dispatch's head). -/
 def c1231 : Cut2 :=

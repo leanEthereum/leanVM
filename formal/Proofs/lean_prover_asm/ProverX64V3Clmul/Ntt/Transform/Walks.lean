@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transform.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
+public import Elf.X64.Sym.Cfg.Div
 public meta import ProverX64V3Clmul.Ntt.Transform.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
@@ -68,6 +69,23 @@ theorem w26_0 : edgeOk2 (σ66 40) entry c66 6 w26.S0 limF = true := by
   decide +kernel
 
 theorem w49_1 : edgeOk2 (σ66 42) entry c66 6 w49.S1 limF = true := by
+  decide +kernel
+
+/-- The entry walk's leaves: RSP 8 into the frame at the panics and the divisions, and the divisions'
+operands, the message's length (RAX), `0` (RDX) and the lane count (RCX). -/
+theorem wE_regs : wE.S0.reg .rsp = some (.ptr 0 8) ∧ wE.S1.reg .rsp = some (.ptr 0 8) ∧
+    wE.S1.reg .rax = some (.load 3 16 8) ∧ wE.S1.reg .rdx = some (.lit 0) ∧
+    wE.S1.reg .rcx = some (.load 3 24 8) ∧ w26.S1.reg .rsp = some (.ptr 0 8) ∧
+    w49.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- The entry's state reads none of the divisions' ghosts 40 to 43. -/
+theorem entry_free : stFree (some 40) entry.S = true ∧ stFree (some 41) entry.S = true ∧
+    stFree (some 42) entry.S = true ∧ stFree (some 43) entry.S = true := by
+  decide +kernel
+
+/-- The divisions of the entry walk: `divq %rcx` (25), `divl %ecx` (48). -/
+theorem code_divE : code[25]? = some (divDir .W64 .rcx) ∧ code[48]? = some (divDir .W32 .rcx) := by
   decide +kernel
 
 /-! ## `.L…_11` to `.L…_22` (`c106`) -/
