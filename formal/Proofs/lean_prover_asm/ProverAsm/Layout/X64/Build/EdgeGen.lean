@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.WalkGen
 public import ProverAsm.Layout.X64.Build.S4Free
+public import ProverAsm.Layout.X64.Build.Link4
 
 /-!
 # D4 to S6's leaves: what `leafGen` gives
@@ -419,6 +420,113 @@ theorem p4b_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     exact ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1, hng⟩
   · refine Bufs4.congr he (hB.keep hW (fun x _ hx => hkb [] x hx hx.1.1) (fun x _ hx i hi =>
       hs _ fun hq => notFresh hx _ hq (inR _ hi)) hgp)
+
+end
+
+/-! ## `X4` and `TabKeep` across a step -/
+
+section
+variable [Kraken.Labels]
+
+omit [Kraken.Labels] in
+/-- Bytes `o` on from `b` kept where memory agrees on the `n` bytes from `b`. -/
+private theorem bytesAt_keepIn {d d' : DataMem} {b : BitVec 64} {n o : Nat} {bs : List UInt8}
+    (h : BytesAt d (b + BitVec.ofNat 64 o) bs) (hn : o + bs.length ≤ n)
+    (hs : ∀ q, InRange b n q → d'.get? q = d.get? q) : BytesAt d' (b + BitVec.ofNat 64 o) bs := fun i hi => by
+  rw [hs _ (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact inR _ (by omega))]
+  exact h i hi
+
+omit [Kraken.Labels] in
+/-- A `usize` `o` bytes from `b` kept where memory agrees on the `n` bytes from `b`. -/
+private theorem usizeAt_keepIn {d d' : DataMem} {b : BitVec 64} {n o v : Nat} (h : UsizeAt d (b + BitVec.ofNat 64 o) v)
+    (hn : o + 8 ≤ n) (hs : ∀ q, InRange b n q → d'.get? q = d.get? q) : UsizeAt d' (b + BitVec.ofNat 64 o) v :=
+  ⟨h.1, bytesAt_keepIn h.2 (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hn) hs⟩
+
+omit [Kraken.Labels] in
+/-- A `Vec` header `o` bytes from `b` kept where memory agrees on the `n` bytes from `b`. -/
+private theorem vecAt_keepIn {d d' : DataMem} {b p : BitVec 64} {n o len : Nat} (h : VecAt d (off b o) p len)
+    (hn : o + 24 ≤ n) (hs : ∀ q, InRange b n q → d'.get? q = d.get? q) : VecAt d' (off b o) p len := by
+  obtain ⟨cap, h0, h8, h16, hrest⟩ := h
+  have e : ∀ j, off (off b o) j = b + BitVec.ofNat 64 (o + j) := fun j => by
+    simp only [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  refine ⟨cap, usizeAt_keepIn h0 (by omega) hs, ?_, ?_, hrest⟩
+  · rw [e] at h8 ⊢
+    exact usizeAt_keepIn h8 (by omega) hs
+  · rw [e] at h16 ⊢
+    exact usizeAt_keepIn h16 (by omega) hs
+
+omit [Kraken.Labels] in
+/-- **`X4` kept**: ghosts agreeing below `200` and at `214`, memory agreeing on `g_powers`' buffer (ghost 22, `8 n`
+bytes, `n` ghost 26) and the output and input words' `Vec`s (ghosts 98 and 99). -/
+theorem X4.keep {a : BuildArgs} {M : Model4} {g g' : Nat → BitVec 64} {d d' : MachineData} (h : X4 a M g d)
+    (he : ∀ j < 200, g' j = g j) (h214 : g' 214 = g 214)
+    (hs : ∀ q, InRange (g 22) (8 * (g 26).toNat) q ∨ InRange (g 98) 864 q ∨ InRange (g 99) 648 q →
+      d'.dmem.get? q = d.dmem.get? q) : X4 a M g' d' := by
+  obtain ⟨⟨h26, hnw, hks⟩, ⟨hq, h68, hw, hv⟩, h69, h214'⟩ := h
+  have hlen : ((ProverAsm.Model.Witness.Columns.gPowers a.run.span).toList.flatMap
+      LeanVM.Parameters.K.toBytes).length =
+      8 * (g 26).toNat := by
+    rw [ProverAsm.Layout.FillJob.Block.length_flatMap_toBytes, h26]
+    simp [ProverAsm.Model.Witness.Columns.gPowers]
+  refine ⟨⟨by rw [he 26 (by omega)]; exact h26, by rw [he 22 (by omega)]; exact hnw, ?_⟩,
+    ⟨by rw [he 67 (by omega)]; exact hq, by rw [he 68 (by omega)]; exact h68, fun w hw' => ?_, fun v hv' => ?_⟩,
+    by rw [he 69 (by omega)]; exact h69, by rw [h214]; exact h214'⟩
+  · rw [he 22 (by omega)]
+    exact fun i hi => by
+      rw [hs _ (.inl (inR _ (by omega)))]
+      exact hks i hi
+  · have h36 : LeanVM.Protocol.Verifier.keccakOutputWords = 36 := by decide
+    rw [he 98 (by omega)]
+    exact vecAt_keepIn (hw w hw') (by omega) fun q hq => hs q (.inr (.inl hq))
+  · have h27 : LeanVM.Protocol.Verifier.keccakInputWords = 27 := by decide
+    rw [he 99 (by omega)]
+    exact vecAt_keepIn (hv v hv') (by omega) fun q hq => hs q (.inr (.inr hq))
+
+/-- **`TabKeep` kept** where memory agrees on `TABLES`' 56 bytes. -/
+theorem TabKeep.keep {m0 d d' : MachineData} (h : TabKeep m0 d)
+    (hs : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → d'.dmem.get? q = d.dmem.get? q) : TabKeep m0 d' :=
+  fun hT i hi => (hs _ (inR _ hi)).trans (h hT i hi)
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
+
+/-- **`X4` across a walk** that writes only `lim4` (the frame, `IN_TASK`), from a cut with S3's regions whose
+facts give S3's runtime (`P4B`): `g_powers`' buffer and the words' `Vec`s are handed out along the fragment, so no
+written byte is theirs. -/
+theorem X4.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
+    {b : Bufs} (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) (hAr : A.rs = rs3)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
+    {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (h214 : g' 214 = g 214) (hX : X4 a M g st.data) :
+    X4 a M g' st1.data := by
+  obtain ⟨hPR, -⟩ := hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, hbuf⟩, -⟩, -⟩ := hPR
+  have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
+  have hs := hm.sameOutside_within hA.wf hw
+  have noTk : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ a.taken := fun _ h => absurd h List.not_mem_nil
+  refine X4.keep hX he h214 fun q hq => hs q fun hl => ?_
+  rcases hq with hq | hq | hq
+  · rcases hbuf with h0 | hf
+    · rw [h0] at hq
+      exact absurd hq (by simp [InRange])
+    rcases lim4_byte h hA hAr hg56 hl with hl | hl
+    · exact FreshK_byte hf hq (fixed_frag h hS8 hl).1 (fixed_frag h hS8 hl).2.1
+    · exact FreshK_byte hf hq (fixed_it h hS8 hl).1 (fixed_it h hS8 hl).2.1
+  · exact fresh_lim4 h hS8 hA hAr hg56 noTk hb3.1 hl hq
+  · exact fresh_lim4 h hS8 hA hAr hg56 noTk hb3.2.1 hl hq
+
+/-- **`TabKeep` across a walk** that writes only `lim4` (the frame, `IN_TASK`): `TABLES` is neither. -/
+theorem TabKeep.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true) (hT : TabKeep m0 st.data) :
+    TabKeep m0 st1.data :=
+  TabKeep.keep hT fun q hq => hm.sameOutside_within hA.wf hw q fun hl =>
+    (lim4_byte h hA hAr hg56 hl).elim (tables_off h hS8 (.inl hq)).2.2.1 (tables_off h hS8 (.inl hq)).2.2.2
 
 end
 
