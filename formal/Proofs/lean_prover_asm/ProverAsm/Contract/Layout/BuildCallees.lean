@@ -363,16 +363,18 @@ code that dispatches may write, in the windows, in `filled` and in `TABLES`; `IN
 `filled` the column count (`fill_table`'s `assert_eq!`); every window empty or of the height (`FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` for a nonempty window, `crates/prover/lean_vm_core/src/tables.rs:165`, before it
 returns); each window of the height holding its column of the model's
-`TableKind.fill`. The writes include `TABLES`' buffers after the call (`gPowBlocks`): a claim that builds `TABLES`
-writes them in blocks the call allocates and keeps. -/
+`TableKind.fill`. The writes include `TABLES`' buffers after the call (`gPowBlocks`) when `TABLES` was not built at
+the entry (`TablesBuilt`): a claim that builds `TABLES` writes them in blocks the call allocates and keeps
+(`GPowBuiltFresh`: none was live at the entry); a call that finds it built writes none of its buffers. -/
 def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (kind : TableKind) (a : FillArgs) (m m' : MachineData) : Prop :=
   let ctx := reg m .rsi
   let cols := kind.fill (a.ctx kind) a.out
   ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
       (fun p ↦ InRegions a.regions p ∨ InRange (off ctx 96) 8 p ∨ InRange (addrOf gPowTablesLabel) 56 p ∨
-        InRegions (gPowBlocks m'.dmem) p) m.dmem m m' ∧
+        (¬ TablesBuilt m.dmem ∧ InRegions (gPowBlocks m'.dmem) p)) m.dmem m m' ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
+    GPowBuiltFresh σ m.dmem m'.dmem ∧
     UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height → KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList
 
