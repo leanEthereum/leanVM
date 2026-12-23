@@ -7,7 +7,8 @@ use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F192;
 
-/// Entries the guest hashes a loop frame: 85 cells of a signature claim, five whole block pairs.
+/// The entries the guest hashes in a loop frame: a frame's cells are whole pairs of Keccak blocks, at either size of
+/// entry.
 pub(super) const CLAIM_GROUP: usize = 17;
 const _: () = assert!((CLAIM_GROUP * CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
 /// Groups of [`CLAIM_GROUP`] the guest's main list loop hashes a frame.

@@ -12,10 +12,7 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_pcs_hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
-use super::statement::{
-    CLAIM_CELLS, PCS_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split,
-    statement_digest,
-};
+use super::statement::{lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
 use super::{AggregateClaims, LeanPcsStatement, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -238,57 +235,32 @@ pub fn aggregate(
         ],
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
-    // The lists in the guest's order, leanXMSS, leanSPHINCS, leanPCS statements: each one's split, its declared
-    // entries, then its duplicates.
-    let signature_lists: [Vec<[F192; CLAIM_CELLS]>; 2] = [
-        cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect(),
-        cover
-            .lean_sphincs
-            .signers
-            .iter()
-            .map(lean_sphincs_claim_cells)
-            .collect(),
+    // The lists in the guest's order, leanXMSS, leanSPHINCS, leanPCS statements: each one's split and declared
+    // entries, then all their duplicates.
+    let xmss_entry = |claim| lean_xmss_claim_cells(claim).to_vec();
+    let sphincs_entry = |claim| lean_sphincs_claim_cells(claim).to_vec();
+    let pcs_entry = |statement| lean_pcs_cells(statement).to_vec();
+    let lists: [Vec<Vec<F192>>; 3] = [
+        cover.lean_xmss.signers.iter().map(xmss_entry).collect(),
+        cover.lean_sphincs.signers.iter().map(sphincs_entry).collect(),
+        cover.lean_pcs.signers.iter().map(pcs_entry).collect(),
     ];
-    let pcs_list: Vec<[F192; PCS_CELLS]> = cover.lean_pcs.signers.iter().map(lean_pcs_cells).collect();
-    let lists = (signature_lists
-        .iter()
-        .map(|list| list.iter().map(|cells| cells.to_vec()).collect()))
-    .chain([pcs_list.iter().map(|cells| cells.to_vec()).collect()]);
-    for cells in lists.collect::<Vec<Vec<Vec<F192>>>>() {
-        if !cells.is_empty() {
-            hints.push("signers_split", list_split(cells.len()));
+    for list in lists {
+        if !list.is_empty() {
+            hints.push("signers_split", list_split(list.len()));
         }
-        for claim in cells {
-            hints.push("claims", claim);
+        for entry in list {
+            hints.push("claims", entry);
         }
     }
-    let dups = cover
-        .lean_xmss
-        .dups
-        .iter()
-        .map(lean_xmss_claim_cells)
-        .map(|cells| cells.to_vec());
-    let dups = dups.chain(
-        cover
-            .lean_sphincs
-            .dups
-            .iter()
-            .map(lean_sphincs_claim_cells)
-            .map(|cells| cells.to_vec()),
-    );
-    let dups = dups.chain(
-        cover
-            .lean_pcs
-            .dups
-            .iter()
-            .map(lean_pcs_cells)
-            .map(|cells| cells.to_vec()),
-    );
-    for claim in dups {
-        hints.push("dup_claims", claim);
+    let dups = (cover.lean_xmss.dups.iter().map(xmss_entry))
+        .chain(cover.lean_sphincs.dups.iter().map(sphincs_entry))
+        .chain(cover.lean_pcs.dups.iter().map(pcs_entry));
+    for entry in dups {
+        hints.push("dup_claims", entry);
     }
-    // Each slot is hinted as an offset into its scheme's region, which is how one range check keeps a scheme's
-    // writers off the other's claims.
+    // Each slot is hinted as an offset into its list's region, which is how one range check keeps a list's writers
+    // off the other lists' entries.
     let raw = [
         (
             "raw_index",
