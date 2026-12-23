@@ -39,7 +39,7 @@ def isOk {α : Type} : Except String α → Bool
   | .ok _ => true
   | .error _ => false
 
-/- The fourteen test programs, the fixture program at six step counts, the VM's twenty-seven programs, `keccak_steps` at five counts among them. -/
+/- The number of test programs, of the fixture program's step counts and of the VM's programs, `keccak_steps` at each of its counts among them. -/
 #guard Basic.all.length = 14 && Chain.all.length = 6 && Vm.all.length = 27
 
 #guard Basic.all.all fun t => isOk (runTest t t.publicInput)
