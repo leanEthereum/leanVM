@@ -550,36 +550,44 @@ def gM36 : Cut2 := cutG 3470 [(.r14, .ptr 10 0), (.rax, .var 49)] [] [(28, 24)] 
 /-- The leaf (region 11). -/
 def gB36 : Cut2 := cutG 3472 [(.r14, .ptr 10 0), (.rax, .ptr 11 0)] [] [(28, 24), (49, 544)]
 
+/-- The first `[constant(SEP_CONSTRAINT)]`'s buffer, ghost 28, in its header at the frame's 200 (`dPair`'s R14). -/
+def sepW28 : List Write := [⟨0, 208, 8, .var 28⟩]
+
+/-- Both `[constant(SEP_CONSTRAINT)]`s' buffers in their headers: ghost 28 at the frame's 200, ghost 27 at 408
+(`dPair`'s R14 and R12). -/
+def sepW : List Write := [⟨0, 208, 8, .var 28⟩, ⟨0, 416, 8, .var 27⟩]
+
 /-- `[constant(SEP_CONSTRAINT)]` a record at the frame's 200, the two forms' header moved to the frame's 224, the
 buffer in R14; `concat` returns to 3493. -/
-def gV4 : Cut2 := cutG 3488 [(.r14, .var 28)] [] (ret := 3493)
+def gV4 : Cut2 := cutG 3488 [(.r14, .var 28)] sepW28 (ret := 3493)
 
 /-- After the first `concat` into the frame's 56; `malloc(24)` returns to 3495. -/
-def gC1 : Cut2 := cutG 3493 [(.r14, .var 28)] [] (ret := 3495)
+def gC1 : Cut2 := cutG 3493 [(.r14, .var 28)] sepW28 (ret := 3495)
 
 /-- After `malloc(24)` for the second `[constant(SEP_CONSTRAINT)]`'s buffer (ghost 27, as at `dPair`);
 `handle_alloc_error` returns to 4220. -/
-def gM37 : Cut2 := cutG 3495 [(.r14, .var 28), (.rax, .var 27)] [] (ret := 4220)
+def gM37 : Cut2 := cutG 3495 [(.r14, .var 28), (.rax, .var 27)] sepW28 (ret := 4220)
 
 /-- The buffer (region 10); `malloc(544)` returns to 3500. -/
-def gB37 : Cut2 := cutG 3497 [(.r14, .var 28), (.rax, .ptr 10 0)] [] [(27, 24)] (ret := 3500)
+def gB37 : Cut2 := cutG 3497 [(.r14, .var 28), (.rax, .ptr 10 0)] sepW28 [(27, 24)] (ret := 3500)
 
 /-- After `malloc(544)` for the leaf; `handle_alloc_error` returns to 4225. -/
-def gM38 : Cut2 := cutG 3500 [(.r14, .var 28), (.r12, .ptr 10 0), (.rax, .var 49)] [] [(27, 24)] (ret := 4225)
+def gM38 : Cut2 :=
+  cutG 3500 [(.r14, .var 28), (.r12, .ptr 10 0), (.rax, .var 49)] sepW28 [(27, 24)] (ret := 4225)
 
 /-- The leaf (region 11). -/
-def gB38 : Cut2 := cutG 3502 [(.r14, .var 28), (.r12, .ptr 10 0), (.rax, .ptr 11 0)] [] [(27, 24), (49, 544)]
+def gB38 : Cut2 := cutG 3502 [(.r14, .var 28), (.r12, .ptr 10 0), (.rax, .ptr 11 0)] sepW28 [(27, 24), (49, 544)]
 
 /-- `[constant(SEP_CONSTRAINT)]` a record at the frame's 408, `zeros`' header moved to the frame's 432, the buffer
 in R12; `concat` returns to 3523. -/
-def gV5 : Cut2 := cutG 3518 [(.r14, .var 28), (.r12, .var 27)] [] (ret := 3523)
+def gV5 : Cut2 := cutG 3518 [(.r14, .var 28), (.r12, .var 27)] sepW (ret := 3523)
 
 /-- After the second `concat` into the frame's 24; `Flushes::pair` returns to 3527. -/
-def gC2 : Cut2 := cutG 3523 [(.r14, .var 28), (.r12, .var 27)] [] (ret := 3527)
+def gC2 : Cut2 := cutG 3523 [(.r14, .var 28), (.r12, .var 27)] sepW (ret := 3527)
 
 /-- After `Flushes::pair`: JUMP's `Flushes` done, the four temporaries at the frame's 408, 432, 200 and 224, R12
 and R14 the first and the third's buffers: `dPair` with G's regions. -/
-def gPr : Cut2 := cutG 3527 [(.r12, .var 27), (.r14, .var 28)] []
+def gPr : Cut2 := cutG 3527 [(.r12, .var 27), (.r14, .var 28)] sepW
 
 end
 

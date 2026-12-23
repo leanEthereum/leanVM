@@ -233,6 +233,16 @@ theorem gC2_writes :
       untouched wGC2.S0 0 q.1 q.2) = true := by
   decide +kernel
 
+/-! ## `gPr` as `dPair` -/
+
+/-- **`gPr` is `dPair`**, the drops' entry: the same directive, G's label regions dropped. -/
+theorem gPr_edge : edgeOk2 [] gPr dPair 7 gPr.S [] = true := by decide +kernel
+
+theorem gPr_cov : (gPr.dirty ++ []).all (coveredP [] [] gPr dPair 10) = true := by decide +kernel
+
+/-- The two `[constant(SEP_CONSTRAINT)]`s' buffers in their headers (ghosts 28 and 27). -/
+theorem gPr_sep : sepW.all (hasWord gPr gPr.S) = true := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutTables.Tables
