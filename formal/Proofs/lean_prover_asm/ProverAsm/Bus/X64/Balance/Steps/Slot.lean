@@ -50,7 +50,7 @@ theorem e1608_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1605.rs.length - 7)).all c1605.born.contains = true := by decide
   have hbd : c1605.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, hi, h31, h1034, h32, h100, h33⟩ := hq
+  obtain ⟨L0, p, ks, i, cap, hV, hi, h31, h1034, h32, h100, h33, h34r⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   obtain ⟨hkap, -⟩ := kr1608 hV hi h100
@@ -60,7 +60,7 @@ theorem e1608_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rw [chunk_take_succ hi]
     simp only [show ¬4 ≤ (ks.getD i (0, 0)).1 by omega, ↓reduceIte, List.append_nil]
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i + 1, cap, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i + 1, cap, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [show gOf (sigmaOf c1608 c1605 lf.S) (c1608.envAt k g st.data) 1035 = g 1035 by rw [hσ]; rfl]
     exact (hV.keep hk).next hi hy
   · rw [show gOf (sigmaOf c1608 c1605 lf.S) (c1608.envAt k g st.data) 1035 = g 1035 by rw [hσ]; rfl,
@@ -72,6 +72,7 @@ theorem e1608_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       (c1608.envAt k g st.data).base 7 + BitVec.ofInt 64 88 by rw [hσ]; rfl, Env.base_eq (region7 rfl g), h100]
     exact off_add88 p i
   · rw [show gOf (sigmaOf c1608 c1605 lf.S) (c1608.envAt k g st.data) 34 = g 33 by rw [hσ]; rfl]; exact h33
+  · rw [show gOf (sigmaOf c1608 c1605 lf.S) (c1608.envAt k g st.data) 35 = g 34 by rw [hσ]; rfl, hy]; exact h34r
 
 
 omit [Host] in
@@ -120,7 +121,7 @@ theorem e1608_1625 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1625.rs.length - 7)).all c1625.born.contains = true := by decide
   have hbd : c1625.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, hi, h31, h1034, h32, h100, h33⟩ := hq
+  obtain ⟨L0, p, ks, i, cap, hV, hi, h31, h1034, h32, h100, h33, h34r⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   obtain ⟨hkap, hrow⟩ := kr1608 hV hi h100
@@ -148,7 +149,8 @@ theorem e1608_1625 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine ⟨hblk, hap, hal, (fun _ hq => by cases hq), ⟨L0, p, ks, i, cap, by rw [g1035]; exact hV', hi, by omega, hlt,
     by rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 1034 = g 1034 by rw [hσ]; rfl]; exact h1034,
     g31.trans h32, by rw [hσ]; exact hkap, by rw [hσ]; exact hrow, ?_,
-    by rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 34 = g 33 by rw [hσ]; rfl]; exact h33⟩,
+    by rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 34 = g 33 by rw [hσ]; rfl]; exact h33,
+    by rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 35 = g 34 by rw [hσ]; rfl]; exact h34r⟩,
     by rw [g40, g1035]; exact h31, by rw [hslot, g1035, g31, h32, toNat_ofNat_lt (by omega)]⟩
   rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 33 =
     (c1608.envAt k g st.data).base 7 + BitVec.ofInt 64 88 by rw [hσ]; rfl, Env.base_eq (region7 rfl g), h100]
@@ -175,7 +177,7 @@ theorem e1608_1620 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1620.rs.length - 7)).all c1620.born.contains = true := by decide
   have hbd : c1620.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, hi, h31, h1034, h32, h100, h33⟩ := hq
+  obtain ⟨L0, p, ks, i, cap, hV, hi, h31, h1034, h32, h100, h33, h34r⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   obtain ⟨hkap, hrow⟩ := kr1608 hV hi h100
@@ -198,7 +200,8 @@ theorem e1608_1620 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 31 = g 32 by rw [hσ]; rfl]; exact h32,
     by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 34 = g 32 by rw [hσ]; rfl]; exact h32,
     by rw [hσ]; rfl, by rw [hσ]; rfl, by rw [hσ]; rfl, ?_, by rw [hσ]; exact hkap, by rw [hσ]; exact hrow, ?_,
-    by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 39 = g 33 by rw [hσ]; rfl]; exact h33⟩
+    by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 39 = g 33 by rw [hσ]; rfl]; exact h33,
+    by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 40 = g 34 by rw [hσ]; rfl]; exact h34r⟩
   · rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 35 =
       (c1608.envAt k g st.data).base 0 + BitVec.ofInt 64 280 by rw [hσ]; rfl, Env.base_eq hb0,
       show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 17 = g 17 by rw [hσ]; rfl]
@@ -225,7 +228,7 @@ theorem e1621_1625 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1625.rs.length - 7)).all c1625.born.contains = true := by decide
   have hbd : c1625.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, hi, hk4, hlt, h1034, h31, h32, h36, h33, h34⟩ := hq
+  obtain ⟨L0, p, ks, i, cap, hV, hi, hk4, hlt, h1034, h31, h32, h36, h33, h34, h35r⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   have hL := hV.1
@@ -248,7 +251,8 @@ theorem e1621_1625 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     g31.trans h31, by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 32 = g 32 by rw [hσ]; rfl]; exact h32,
     by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 36 = g 36 by rw [hσ]; rfl]; exact h36,
     by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 33 = g 33 by rw [hσ]; rfl]; exact h33,
-    by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 34 = g 34 by rw [hσ]; rfl]; exact h34⟩,
+    by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 34 = g 34 by rw [hσ]; rfl]; exact h34,
+    by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 35 = g 35 by rw [hσ]; rfl]; exact h35r⟩,
     by rw [g40, g1035], by rw [hslot, g1035, g31, h31, toNat_ofNat_lt (by omega)]⟩
 
 /-- **Block `i`'s pair stored** (1625 to 1605): the length one more, the next block. -/
@@ -270,7 +274,7 @@ theorem e1625_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1605.rs.length - 7)).all c1605.born.contains = true := by decide
   have hbd : c1605.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨⟨L0, p, ks, i, cap, hV, hi, hk4, hlt, h1034, h31, h32, h36, h33, h34⟩, h40, h102⟩ := hq
+  obtain ⟨⟨L0, p, ks, i, cap, hV, hi, hk4, hlt, h1034, h31, h32, h36, h33, h34, h35r⟩, h40, h102⟩ := hq
   obtain ⟨hL, ⟨hkr, hin, -⟩, -, -, h63, hpr⟩ := hV
   have hB := hs'.2.2.1
   rw [hL] at hB
@@ -324,7 +328,7 @@ theorem e1625_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [g1035, show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 31 = g 40 by rw [hσ]; rfl]; exact h40,
     by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 1034 = g 1034 by rw [hσ]; rfl]; exact h1034,
     ?_, by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 33 = g 33 by rw [hσ]; rfl]; exact h33,
-    by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 34 = g 34 by rw [hσ]; rfl]; exact h34⟩
+    by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 34 = g 34 by rw [hσ]; rfl]; exact h34, ?_⟩
   · rw [g1035, hy]
     refine hpr'.snoc (by unfold NoWrap; omega) ?_ ?_
     · simpa using u1
@@ -332,6 +336,10 @@ theorem e1625_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   · rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 32 =
       BinOp.apply .add .W64 (g 31) (BitVec.ofNat 64 1) by rw [hσ]; rfl, add_eq, h31, hy, List.length_append,
       List.length_singleton, BitVec.ofNat_add]
+  · rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 35 =
+      BinOp.apply .add .W64 (g 35) (BitVec.ofNat 64 1) by rw [hσ]; rfl, add_eq, hy, List.length_append,
+      List.length_singleton, BitVec.ofNat_add, ← h35r]
+    ac_rfl
 
 
 /-- **From the shapes' block** (`c1598`): the pushes' head. -/
