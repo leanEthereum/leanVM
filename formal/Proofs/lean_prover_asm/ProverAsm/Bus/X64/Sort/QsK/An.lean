@@ -92,7 +92,7 @@ theorem an_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     {born : Bool} (hA : AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 C.Le rt S L σ xs m0 born) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ eq i g', AtK s k S σ xs m0
       (pc s (if eq then s.iPe else s.iPl) (posOf i).1 (posOf i).2)
-      (PPc C.Le rt S L σ xs m0 eq (posOf i).1 (posOf i).2) g' st') st := by
+      (PPc C.Le rt S L σ xs m0 eq (posOf i).1 (posOf i).2) g' st' ∧ g' 21 = g 21) st := by
   obtain ⟨hdf, h33, hlim, σc, pre, cur, i, hrt, ⟨hv, hperm, hdone, e20, e21, hanc⟩, hi, e24, h23, -⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ : ∃ lv, run C.code C.jt (cuts s) (anC s born).i (anC s born).S = some lv ∧
       lv.all (anOk s (anC s born) C.anC) = true := by
@@ -158,14 +158,15 @@ theorem an_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         st'.pc = Host.addrOf (k + (if eq then s.iPe else s.iPl)) →
         Eventually (step1 Host.exe) (fun st' => ∃ eq i g', AtK s k S σ xs m0
           (pc s (if eq then s.iPe else s.iPl) (posOf i).1 (posOf i).2)
-          (PPc C.Le rt S L σ xs m0 eq (posOf i).1 (posOf i).2) g' st') st' := by
+          (PPc C.Le rt S L σ xs m0 eq (posOf i).1 (posOf i).2) g' st' ∧ g' 21 = g 21) st' := by
       intro eq r o hpos he hle hpc'
-      obtain ⟨hok, -, -, -, -, -, h29⟩ := edgeK_parts he
+      obtain ⟨hok, -, t21, -, -, -, h29⟩ := edgeK_parts he
       have hr := (posOf_ok i).1
       rw [hpos] at hr
       have hP := mk _ eq he hle
       rw [hpos] at hP
-      refine .done _ ⟨eq, i, gOf (σOf (pc s (if eq then s.iPe else s.iPl) r o) lf.S) E, ?_⟩
+      refine .done _ ⟨eq, i, gOf (σOf (pc s (if eq then s.iPe else s.iPl) r o) lf.S) E, ?_,
+        by show (sv _ 21).eval E = _; rw [t21]; rfl⟩
       rw [hpos]
       exact to_pc hs hpre hS hA hA0 hAd hm hr hpc' hok hl0 h29 (fun _ _ _ h => h.1) hP
     have pos2 : 2 ≤ i → posOf i = (2, 0) := fun h2 => by

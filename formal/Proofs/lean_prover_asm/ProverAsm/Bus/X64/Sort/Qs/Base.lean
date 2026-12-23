@@ -147,6 +147,20 @@ abbrev DoneP [Host] {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz
     (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) : MachineState → Prop :=
   ProverAsm.Bus.X64.Sort.Done rt S σ At sz (List.Pairwise Le) xs m0
 
+/-- A cut's facts replaced by others that hold. -/
+theorem AtQ.withP [Host] {α : Type} {sz F k S : Nat} {σ : RtState} {xs : List α} {m0 : MachineData} {c : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtQ sz F k S σ xs m0 c P g st) (hP : P' g st.data) : AtQ sz F k S σ xs m0 c P' g st :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hP⟩
+
+/-- The pivot's facts weakened. -/
+theorem Piv.mono [Kraken.Labels] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} {Le : α → α → Prop}
+    {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
+    {Q Q' : List α → List α → Nat → Prop} (hQ : ∀ pre cur i, Q pre cur i → Q' pre cur i) {g : Nat → BitVec 64}
+    {d : MachineData} (h : Piv At sz Le rt S L σ xs m0 Q g d) : Piv At sz Le rt S L σ xs m0 Q' g d := by
+  obtain ⟨h1, h2, h3, σc, pre, cur, i, h4, h5, h6, h7, h8⟩ := h
+  exact ⟨h1, h2, h3, σc, pre, cur, i, h4, h5, h6, h7, hQ _ _ _ h8⟩
+
 theorem ww_of_edgeOk2 [Kraken.Labels] {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ' A B p Sy lim = true) : writesWithin Sy lim = true := by
   simp only [edgeOk2, Bool.and_eq_true] at h

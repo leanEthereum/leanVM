@@ -465,7 +465,8 @@ theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     (hr0 : κ' = 0 → gi + 3 < ys.length) (hr1 : κ' = 1 ∨ κ' = 2 → gi + 2 < ys.length)
     (hr3 : κ' = 3 → gi + 2 = ys.length) :
     AtK s k S σ xs m0 (turnCut s eq κ' same') (PT C rt S L σ xs m0 eq κ' same' (ys.length - (gi + 1)))
-      (gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data)) st' := by
+      (gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data)) st' ∧
+      gOf (σOf (turnCut s eq κ' same') lf.S) ((turnCut s eq κ same).envAt k g st.data) 21 = g 21 := by
   set B := turnCut s eq κ' same' with hB
   set g' := gOf (σOf B lf.S) ((turnCut s eq κ same).envAt k g st.data) with hg'
   have hκ3 : κ ≠ 3 := by omega
@@ -484,9 +485,10 @@ theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
   rw [← hT.cyc.len] at hg1
   have hok := (tEdge_parts he).1
   have g20 : g' 20 = g 20 := hkeep 20 (by simp)
-  refine to_turn C hs hpre hS hA (turnCut_rs0 s eq κ same (by omega)) (turnCut_dirty s eq κ same (by omega)) hm hκ'
+  refine ⟨to_turn C hs hpre hS hA (turnCut_rs0 s eq κ same (by omega)) (turnCut_dirty s eq κ same (by omega)) hm hκ'
     hpc hok (turn_lim C hpre (by omega) hA hT) (σc := σc) (pre := pre) (p := p) (ys := ys)
-    (M := cyc M kk gi (M.getD (gi + 1) default)) (gi := gi + 1) ?_ hsame' (fun _ => h44) (fun h2 => ?_) h37 h37c
+    (M := cyc M kk gi (M.getD (gi + 1) default)) (gi := gi + 1) ?_ hsame' (fun _ => h44) (fun h2 => ?_) h37 h37c,
+    hkeep 21 (by simp)⟩
   · refine ⟨hpart, hcy, hpiv, hcopy, ?_, hcnt, fun h => ?_, fun h => ⟨?_, ?_⟩, hr0, hr1, hr3⟩
     · show g' 31 = g' 20 + _
       rw [h31, g20]
@@ -609,17 +611,18 @@ theorem fin_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (
     (he : tEdge C.cntOk (turnCut s eq 3 same) (fnC s eq zero) eq same true (.var 30) (.var 30) lf = true)
     (hzero : zero = true ↔ kk + (if Qf C.Le eq p (ys.getD 0 default) then 1 else 0) = 0) :
     AtK s k S σ xs m0 (fnC s eq zero) (PFn C rt S L σ xs m0 eq zero)
-      (gOf (σOf (fnC s eq zero) lf.S) ((turnCut s eq 3 same).envAt k g st.data)) st' := by
+      (gOf (σOf (fnC s eq zero) lf.S) ((turnCut s eq 3 same).envAt k g st.data)) st' ∧
+      gOf (σOf (fnC s eq zero) lf.S) ((turnCut s eq 3 same).envAt k g st.data) 21 = g 21 := by
   set g' := gOf (σOf (fnC s eq zero) lf.S) ((turnCut s eq 3 same).envAt k g st.data) with hg'
-  obtain ⟨hpart, -, -, hcnt, -, -⟩ := turn_leaf C hpre hS (κ := 3) le_rfl hA hT hsame hm (kB := .var 30) rfl he
+  obtain ⟨hpart, -, -, hcnt, hkeep, -⟩ := turn_leaf C hpre hS (κ := 3) le_rfl hA hT hsame hm (kB := .var 30) rfl he
   simp only [↓reduceIte] at hpart hcnt
   obtain ⟨-, hperm, hsplit⟩ := cyc_last hT.cyc (hT.room3 rfl)
   obtain ⟨hok, -, -, -, -, h40⟩ := tEdge_parts he
   have hkg := hT.cyc.hk
   have hgi := hT.room3 rfl
-  refine to_fn C hs hpre hS hA (turnCut_rs0 s eq 3 same le_rfl) (turnCut_dirty s eq 3 same le_rfl) hm hpc hok
+  refine ⟨to_fn C hs hpre hS hA (turnCut_rs0 s eq 3 same le_rfl) (turnCut_dirty s eq 3 same le_rfl) hm hpc hok
     (turn_lim C hpre le_rfl hA hT)
-    ⟨σc, pre, p, ys, _, _, hpart, hperm, hsplit, hcnt, by split <;> omega, hzero⟩ fun h => ?_
+    ⟨σc, pre, p, ys, _, _, hpart, hperm, hsplit, hcnt, by split <;> omega, hzero⟩ fun h => ?_, hkeep 21 (by simp)⟩
   have hb : ((fnC s eq zero).rs.any (·.1 == 40)) = true := by rw [fnC_rs, h]; simp
   show (sv _ 40).eval _ = _
   rw [h40 hb]

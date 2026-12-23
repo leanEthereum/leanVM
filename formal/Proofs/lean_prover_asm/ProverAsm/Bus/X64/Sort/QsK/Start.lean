@@ -264,7 +264,8 @@ theorem pl_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     (hp : Placed C.code k) {eq : Bool} {r : Nat} {o : Int} (hro : (r, o) ∈ [((1 : Nat), (0 : Int)), (1, 16), (2, 0)])
     (hA : AtK s k S σ xs m0 (pcOf s eq r o) (PPc C.Le rt S L σ xs m0 eq r o) g st) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g μ, AtK s k S σ xs m0 (turnCut s eq 0 true) (PT C rt S L σ xs m0 eq 0 true μ) g st) st := by
+      (fun st => ∃ g' μ, AtK s k S σ xs m0 (turnCut s eq 0 true) (PT C rt S L σ xs m0 eq 0 true μ) g' st ∧
+        g' 21 = g 21) st := by
   obtain ⟨hdf, h33, ⟨hL0, hL1, hL2⟩, σc, pre, cur, i, hrt, ⟨hv, hperm, hdone, e20, e21, hanc⟩, hi, e24, hpos, hle⟩ :=
     hA.p
   obtain ⟨lv, hw, hall⟩ := C.wPc eq r o hro
@@ -413,7 +414,7 @@ theorem pl_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     · show (sv _ 38).eval E = _
       rw [h.s38, ev_n16 e21 (by omega), hyl]
   refine .done _ ⟨_, _, to_turn C hs hpre hS hA hA0 hAd hm (κ := 0) (same := true) (by omega) hpc h.ok hl hT
-    (by simp) (fun _ => ?_) (fun h => nomatch h) (fun h => absurd h (by omega)) (fun h => absurd h (by omega))⟩
+    (by simp) (fun _ => ?_) (fun h => nomatch h) (fun h => absurd h (by omega)) (fun h => absurd h (by omega)), g21⟩
   show (sv _ 44).eval E = (sv _ 31).eval E + _
   rw [h.s44, h.s31, ev_v16, ev_add]
   show g 20 + BitVec.ofNat 64 32 = g 20 + BitVec.ofNat 64 16 + BitVec.ofInt 64 16

@@ -133,14 +133,20 @@ theorem posOf_ok (i : Nat) : ((posOf i).1 = 1 ∨ (posOf i).1 = 2) ∧ PosK (pos
     · subst_vars; simp
     · refine ⟨.inr rfl, .inl ⟨rfl, rfl, by omega⟩⟩
 
-/-- Where a step of the loop goes: the function's end or a stop; `m3`; the ancestor test; a partition's start. -/
-def LpNext (s : Shape) (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
-    (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=
-  DoneP PairAt 16 Le rt S σ xs m0 st ∨
-    (∃ g, AtK s k S σ xs m0 (m3 s) (PM3 PairAt 16 Le rt S L σ xs m0) g st) ∨
-    (∃ born g, AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g st) ∨
+/-- Where the pivot's choice goes: the ancestor test or a partition's start, ghost 21 (the elements' count) `n`. -/
+def PivNext (s : Shape) (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+    (m0 : MachineData) (k : Nat) (n : BitVec 64) (st : MachineState) : Prop :=
+  (∃ born g, AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g st ∧ g 21 = n) ∨
     (∃ i g, AtK s k S σ xs m0 (pc s s.iPl (posOf i).1 (posOf i).2)
-      (Piv PairAt 16 Le rt S L σ xs m0 (fun _ _ j => PosK (posOf i).1 (posOf i).2 j)) g st)
+      (Piv PairAt 16 Le rt S L σ xs m0 (fun _ _ j => PosK (posOf i).1 (posOf i).2 j)) g st ∧ g 21 = n)
+
+/-- Where a step of the loop goes: the function's end or a stop; `m3`; the ancestor test; a partition's start; ghost
+21 `n`. -/
+def LpNext (s : Shape) (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+    (m0 : MachineData) (k : Nat) (n : BitVec 64) (st : MachineState) : Prop :=
+  DoneP PairAt 16 Le rt S σ xs m0 st ∨
+    (∃ g, AtK s k S σ xs m0 (m3 s) (PM3 PairAt 16 Le rt S L σ xs m0) g st ∧ g 21 = n) ∨
+    PivNext s Le rt S L σ xs m0 k n st
 
 omit [Host] in
 theorem edgeP_parts [Kraken.Labels] {A B : Cut2} {piv : Sym → Bool} {lf : Leaf} (h : edgeP A B piv lf = true) :
@@ -218,18 +224,20 @@ theorem an_next (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S
     (heb : edgeP A (anB s) piv lf = true) (h23 : g 23 ≠ 0)
     (hj : ∀ B, edgeP A B piv lf = true →
       ∃ j < cur.length, (sv (σOf B lf.S) 24).eval (A.envAt k g st.data) = BitVec.ofNat 64 (16 * j)) :
-    ∃ born g', AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g' st' := by
+    ∃ born g', AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g' st' ∧ g' 21 = g 21 := by
   have hl0 : LimOk 16 s.F xs m0 A g (limOf A) := fun q hq => .inl (hfr q hq)
   have go : ∀ born, edgeP A (anC s born) piv lf = true → (born = true ↔ pre ≠ []) →
-      ∃ born g', AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g' st' := by
+      ∃ born g', AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g' st' ∧ g' 21 = g 21 := by
     intro born he hb
     obtain ⟨hok, hσ, h29⟩ := edgeP_parts he
-    obtain ⟨-, -, -, t23, -⟩ := σPiv_parts hσ
+    obtain ⟨-, t21, -, t23, -⟩ := σPiv_parts hσ
     obtain ⟨j, hjl, ej⟩ := hj _ he
     refine ⟨born, _, to_an hs hpre hS hA hA0 hAd hm hpc hok hl0 h29
-      (piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt hloop h33 hL1 hL2 hz hjl ej ⟨?_, hb⟩)⟩
-    show (sv _ 23).eval _ ≠ 0
-    rw [t23]; exact h23
+      (piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt hloop h33 hL1 hL2 hz hjl ej ⟨?_, hb⟩), ?_⟩
+    · show (sv _ 23).eval _ ≠ 0
+      rw [t23]; exact h23
+    · show (sv _ 21).eval _ = _
+      rw [t21]; rfl
   by_cases hpre0 : pre = []
   · exact go false hea (by simp [hpre0])
   · exact go true heb (by simp [hpre0])
@@ -246,11 +254,12 @@ theorem pl_next (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S
     (ej : (sv (σOf (pc s s.iPl (posOf j).1 (posOf j).2) lf.S) 24).eval (A.envAt k g st.data) =
       BitVec.ofNat 64 (16 * j)) :
     ∃ i g', AtK s k S σ xs m0 (pc s s.iPl (posOf i).1 (posOf i).2)
-      (Piv PairAt 16 Le rt S L σ xs m0 (fun _ _ j => PosK (posOf i).1 (posOf i).2 j)) g' st' := by
+      (Piv PairAt 16 Le rt S L σ xs m0 (fun _ _ j => PosK (posOf i).1 (posOf i).2 j)) g' st' ∧ g' 21 = g 21 := by
   obtain ⟨hok, hσ, h29⟩ := edgeP_parts he
+  obtain ⟨-, t21, -⟩ := σPiv_parts hσ
   exact ⟨j, _, to_pc hs hpre hS hA hA0 hAd hm (posOf_ok j).1 hpc hok (fun q hq => .inl (hfr q hq)) h29
     (fun _ _ _ h => h) (piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt hloop h33 hL1 hL2 hz hjl ej
-      (posOf_ok j).2)⟩
+      (posOf_ok j).2), by show (sv _ 21).eval _ = _; rw [t21]; rfl⟩
 
 /-- **The loop's head**: the limit spent, `heapsort`'s tail call; from `64` elements, `median3_rec`; else the pivot
 the median of the candidates, to the ancestor test or a partition's start. -/
@@ -258,7 +267,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1) (hheap : UnstableSpec C.lH rt S PairAt 16 0 n1 C.Le)
     (hm3 : Median3Spec C.lM rt S' PairAt 16)
     (hA : AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st) :
-    Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k) st := by
+    Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k (g 21)) st := by
   have hS : s.F ≤ S := by omega
   obtain ⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, e20, e21, hanc⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wLp
@@ -352,7 +361,8 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         ∀ q ∈ (m3 s).bounds, (q.1.eval env).toNat < q.2 := fun env h0 =>
       bd0_ok h0 (by rw [← b17]; have := hs.align; have := hs.copy; have := pre_align hpre.1.1; omega)
         (by rw [← b17]; omega) hs.copy
-    refine Eventually.mono (call_at (B := m3 s) (P' := PM3 PairAt 16 C.Le rt S L σ xs m0) hpre hS hS' hA hA0 hAd hregs hrt rfl rfl hb0 rfl hm hrsp hpc
+    refine Eventually.mono (call_at (B := m3 s) (P' := fun g' d => PM3 PairAt 16 C.Le rt S L σ xs m0 g' d ∧ g' 21 = g 21)
+      hpre hS hS' hA hA0 hAd hregs hrt rfl rfl hb0 rfl hm hrsp hpc
       (hm3 σc cur (g 20)) hPc rfl hok hl0 (G := fun _ => False) (fun _ h => h.elim) (fun _ _ _ _ _ _ _ (h : False) => h.elim)
       (fun a ⟨q, hq, _⟩ => nomatch hq) (fun d2 ⟨hpost, _, hdf2⟩ => ⟨σc, hpost, rfl, fun _ h => h.elim, hdf2⟩)
       (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)) fun st2 h => ?_
@@ -381,7 +391,8 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         have h' : ¬(g 22).toNat % 2 ^ 32 = 0 := of_decide_eq_false this
         rw [Nat.mod_eq_of_lt hL1] at h'
         omega
-      refine ⟨⟨hdf2, ?_, ?_, σc', pre, cur, hrt2, hvd2, hperm, hdone, ?_, ?_, ?_⟩, by rw [g22]; exact hz, i, ?_, ?_⟩
+      refine ⟨⟨⟨hdf2, ?_, ?_, σc', pre, cur, hrt2, hvd2, hperm, hdone, ?_, ?_, ?_⟩, by rw [g22]; exact hz, i, ?_, ?_⟩,
+        g21⟩
       · rw [g21]; exact h33
       · show (gC _ _ _ E d2 22).toNat < _ ∧ (gC _ _ _ E d2 22).toNat ≤ L
         rw [g22]; exact ⟨hL1, hL2⟩
@@ -390,8 +401,8 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       · rw [g23]; exact hanc
       · rw [g21, e21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hi
       · rw [gC28, g20]; exact hrax
-    · rcases h with h | h
-      · exact .inr (.inl h)
+    · rcases h with ⟨g', h⟩ | h
+      · exact .inr (.inl ⟨g', AtQ.withP h h.p.1, h.p.2⟩)
       · exact .inl (.inr h)
   | «at» i =>
     -- to the ancestor test or a partition
@@ -435,7 +446,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 decremented. -/
 theorem m3_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) (hA : AtK s k S σ xs m0 (m3 s) (PM3 PairAt 16 C.Le rt S L σ xs m0) g st) :
-    Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k) st := by
+    Eventually (step1 Host.exe) (PivNext s C.Le rt S L σ xs m0 k (g 21)) st := by
   obtain ⟨⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hloop⟩, hz, i, hi, e28⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wM3
   have hlb := len_bound hpre
@@ -477,8 +488,7 @@ theorem m3_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         have := condB_eval hc haz
         rw [ev_ancZ] at this
         exact of_decide_eq_false this
-      exact .done _ (.inr (.inr (.inl (an_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hpc hea heb
-        h23 (hj lf)))))
+      exact .done _ (.inl (an_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hpc hea heb h23 (hj lf)))
     · subst hi0
       have hpe : edgeP (m3 s) (pc s s.iPl (posOf i).1 (posOf i).2) m3Off lf = true := by
         unfold posOf
@@ -487,8 +497,8 @@ theorem m3_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         · split
           · exact hp1
           · exact hpA
-      exact .done _ (.inr (.inr (.inr (pl_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hil hpc
-        hpe (ej _ (σPiv_parts (edgeP_parts hpe).2.1).2.2.2.2)))))
+      exact .done _ (.inr (pl_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hil hpc
+        hpe (ej _ (σPiv_parts (edgeP_parts hpe).2.1).2.2.2.2)))
   | _ => rw [hst] at h; exact absurd h (by simp)
 
 end

@@ -341,8 +341,6 @@ theorem fe_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 
 end
 
-end
-
 
 /-! ## The recursive call -/
 
@@ -711,6 +709,8 @@ theorem rq_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       · show (sv _ 20).eval E = _; rw [h20]; exact e42
       · show (sv _ 21).eval E = _; rw [h21]; exact e43
   | _ => rw [hst] at h; exact absurd h (by simp)
+
+end
 
 end
 
