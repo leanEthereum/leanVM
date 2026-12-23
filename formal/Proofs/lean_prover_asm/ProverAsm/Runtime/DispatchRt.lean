@@ -636,6 +636,19 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_swap {rt : Runtime} 
     · exact .inr (.inl h)
     · exact .inr (.inr ⟨r, List.mem_append_left _ hr, h⟩)
 
+/-- **`InlineDispatchPre` of fewer vtables**: a call that publishes jobs of some of the caller's vtables `vts'`
+(`replicate`'s of `transform`'s) has the caller's `InlineDispatchPre` for them. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.InlineDispatchPre.mono_vtables {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp : BitVec 64} {sc : Scratches} {vts vts' : List (Label × Label)} {m : MachineData} (hv : vts' ⊆ vts)
+    (h : InlineDispatchPre S σ T pool wp sc vts m) : InlineDispatchPre S σ T pool wp sc vts' m := by
+  obtain ⟨hro, hrest⟩ := h
+  refine ⟨fun r hr => hro r ?_, hrest⟩
+  rcases List.mem_append.mp hr with hr | hr
+  · obtain ⟨v, hv', rfl⟩ := List.mem_map.mp hr
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv'
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨w, hv hw, rfl⟩, rfl⟩)
+  · exact List.mem_append_right _ hr
+
 end
 
 end
