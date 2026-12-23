@@ -11,6 +11,7 @@ defaultTargets = [
   "ProverAsmFast",
   "ProverAsmRuntime",
   "ProverAsmModelTranscript",
+  "ProverAsmTranscriptX64Tier",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
   "ProverAsmTranscriptX64Tier",
