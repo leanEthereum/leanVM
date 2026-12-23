@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S4Pre
+public import ProverAsm.Layout.X64.Build.RunG
 public import ProverAsm.Model.Witness.Columns.BuildWindows
 
 /-!
@@ -536,6 +537,15 @@ def Ctx4 (a : BuildArgs) (M : Model4) (t : Nat) (m0 : MachineData) (g : Nat → 
     (BinOp.apply .shl .W64 1#64 (g (44 + t))).toNat = 2 ^ a.layout.taus.toList.getD t 0 ∧
     ∀ x ∈ M.ba.blocks M.b, 0 < x.2 → x ∉ gPowBlocks d.dmem
 
+/-- **`fa4`'s windows are empty or of its height** (`TableFillPre`'s) from `WinsH`. -/
+theorem winsH_fa4 {a : BuildArgs} {M : Model4} (hwh : WinsH a M) {t : Nat} (ht : t < 6) {m0 : MachineData}
+    {g : Nat → BitVec 64} {d : DataMem} :
+    ∀ w ∈ (fa4 a M t m0 g d).windows, w.2 = 0 ∨ w.2 = (fa4 a M t m0 g d).height := by
+  intro w hw
+  simp only [fa4, winsOf, List.mem_map, List.mem_range] at hw
+  obtain ⟨i, hi, rfl⟩ := hw
+  exact hwh t ht i (nc_width ht ▸ hi)
+
 theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
     (hSl : Sl + 8 ≤ S)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
@@ -548,7 +558,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hrsi : lf.S.reg .rsi = some (.ptr 0 1352)) (hrcx : lf.S.reg .rcx = some (.var 222))
     (hrdx : lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0))) (hctx : ctx4 t lf.S = true)
     (hit : inTask0 lf.S = true) (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true)
-    (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins)
+    (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins) (hwh : WinsH a M)
     (hbufB : ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
       g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
     (hgbo : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ gPowBlocks m0.dmem ∨ OffScratchAt st.data.dmem T sc.tbs sc.off b)
@@ -958,7 +968,8 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   refine ⟨hm.df.trans hB.1, ?_, hpre1, hready, fun i hi => hk0 _ (b6 i hi), wordAt_agree b7 fun i hi =>
       hrk _ ⟨(addrOf inTaskTlsIndexLabel, 16), List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), inR2 (k := 8) (j := i) _ (by omega)⟩ (b7.1 i hi), ?_, ?_, ?_, by simp [fa4, winsOf],
     (hdet _ fun _ _ => rfl).1, (hdet _ fun _ _ => rfl).2, ?_, ?_, fun i hi => .inl (inR _ hi),
-    fun i hi => .inr (.inl (inR _ hi)), harith, ?_, ?_, hdet, ?_, fa4_keccak a M ht m0 g st1.data.dmem, ?_, ?_, ?_,
+    fun i hi => .inr (.inl (inR _ hi)), harith, ?_, ?_, hdet, ?_, fa4_keccak a M ht m0 g st1.data.dmem,
+    winsH_fa4 hwh ht, h.rowsFit t ht, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrodOff, h.rodataPlaced, hgbRod, ?_, ?_⟩
   · rw [hrsp1, hfbN]
     have := h.2.1
@@ -1284,27 +1295,34 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · exact hSA.1
   · exact hSA.2
 
-/-- **Table `t`'s fill call's needs** (`FillCall4`), the runtime along the fragment `RunD`: the context `fa4`, its
-height `2^{taus[t]}`, from what S4's cuts do not carry (`Ctx4`), the windows pairwise apart (`WinsApart`),
-`g_powers`' buffer empty or handed out (`hbufB`) and `M`'s columns `tableFill`'s of the build's arguments (`hM`). -/
+/-- **The fill cut's facts with `RunG` are those with `RunD`.** -/
+theorem PPd.runD {M : Model4} {t : Nat} {d : MachineData}
+    (hp : PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t g d) :
+    PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t g d :=
+  ⟨⟨PR.step hp.1.1 (fun _ _ => rfl) rfl (fun _ h => h) fun _ hr => ⟨hr.1.1, hr.2⟩, hp.1.2⟩, hp.2⟩
+
+/-- **Table `t`'s fill call's needs** (`FillCall4`), the runtime along S4 `RunG`: the context `fa4`, its height
+`2^{taus[t]}`, from what S4's cuts do not carry (`Ctx4`), the windows pairwise apart (`WinsApart`) and each empty or
+of its table's height (`WinsH`), `g_powers`' buffer empty or handed out (`hbufB`) and `M`'s columns `tableFill`'s of
+the build's arguments (`hM`); `TABLES`' buffers the start's or off the scratches from `RunG` (`GbOff`). -/
 theorem fillCall4_of (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
     (hSl : Sl + 8 ≤ S)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
     {M : Model4} {t : Nat} (ht : t < 6) {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st)
-    (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins)
+      (PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st)
+    (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins) (hwh : WinsH a M)
     (hbufB : ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
       g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
-    (hgbo : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ gPowBlocks m0.dmem ∨ OffScratchAt st.data.dmem T sc.tbs sc.off b)
     (hM : ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span) a.prog
       (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i)
     (st1 : MachineState) (lf : Leaf) :
-    FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M Sl t g st st1 lf :=
+    FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 (RunG rt σs T pool wp cell sc m0 (tkB a)) M Sl t g st st1 lf :=
   fun hm hrdi hrsi hrcx hrdx hctx hit hrsp hok => ⟨fa4 a M t m0 g st1.data.dmem, a.layout.taus.toList, rfl, rfl, hM,
-    fun _ _ hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm => fillPre4 h hS8 hSl hRO₂ ht hA hm hrsp hrdi hrsi hrcx hrdx
-      hctx hit hok hc4 hwap hbufB hgbo hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm⟩
+    fun _ _ hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm => fillPre4 h hS8 hSl hRO₂ ht { hA with p := hA.p.runD } hm hrsp
+      hrdi hrsi hrcx hrdx hctx hit hok hc4 hwap hwh hbufB hP.1.2.1 ⟨hP.1.1, hP.2⟩ hr1.1 hb31 hB41 hkb1 hgpb hready
+      hsa hdm⟩
 
 end
 

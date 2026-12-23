@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.End
 public import ProverAsm.Layout.X64.Build.Win5
+public import ProverAsm.Layout.X64.Build.RunG
 public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverAsm.Heavy
 
@@ -69,7 +70,7 @@ def Early (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp 
   Eventually (step1 Host.exe) (fun st => (∃ g M, Link4 a M ∧
     At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
       (fun g d => PD4 (RunD rt σs T pool wp cell sc m0 []) σs T sc pool wp k tb m0 M g d ∧ X4 a M g d ∧
-        TabKeep m0 d) g st) ∨
+        TabKeep m0 d ∧ GbOff T sc m0 d) g st) ∨
     AtStop st) ⟨m0, Host.addrOf (k + 118)⟩
 
 /-- D4's start (`c5`) with the buffers after the six tables' fills, `X4`, `TABLES` kept and the first four windows
@@ -85,7 +86,7 @@ def Done4X (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (
 def S4X (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
     (a : BuildArgs) (m0 : MachineData) (R R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
   ∀ g st, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
-    (fun g d => PD4 R σs T sc pool wp k tb m0 M g d ∧ X4 a M g d ∧ TabKeep m0 d) g st →
+    (fun g d => PD4 R σs T sc pool wp k tb m0 M g d ∧ X4 a M g d ∧ TabKeep m0 d ∧ GbOff T sc m0 d) g st →
     Eventually (step1 Host.exe) (Done4X k S σs T pool wp sc tb a m0 R₂ M) st
 
 /-- **D4 to S6 give the build's result**: from `c5`, the stop with `BuildPost`, or a stop. -/

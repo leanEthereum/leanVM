@@ -286,7 +286,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (P' := fun g d => PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t g d ∧ ProverAsm.Runtime.PoolAt pool wp T d.dmem)
     hA hm hpc (hfs v (kindOf t) hv σ T pool wp sc' fa htb rfl) hfpre rfl (callS4_lim3 hok)
     fun st2 hq => ?_).mono fun _ h => h.imp (fun hF => ⟨_, cFl_of_pool hF⟩) id
-  obtain ⟨σ', hdp, -, hgt2, hgf, -, -, hw0, hcols⟩ := hq
+  obtain ⟨σ', hdp, -, hgt2, hgf, hoff, -, hw0, hcols⟩ := hq
   obtain ⟨lines', hrt, hsv, hdf2, hso⟩ := id hdp
   set g'' := gC [] [] [(0, 1448, 226)] ((cPd t).envAt k g st.data) st2.data with hg''
   have he : ∀ j < 226, g'' j = g j := fun j hj =>
@@ -355,7 +355,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     · obtain ⟨j, -, hj, rfl⟩ := hfl q hq
       exact .inl (inR _ (by omega))
     · exact .inr (.inr hq)
-  obtain ⟨hR', hfr, -, hng⟩ := hRO₂.dispatch hSl hr1 hk0 hrsp1 hready hdp hWc hgt2 hgf
+  obtain ⟨hR', hfr, -, hng⟩ := hRO₂.dispatch hSl hr1 hk0 hrsp1 hready hdp hWc hgt2 hgf hoff
   have hfbN := Fragment.fragBase_toNat (m := m0) h.frame.1
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   -- the call's ranges: the `Pool` and `filled`

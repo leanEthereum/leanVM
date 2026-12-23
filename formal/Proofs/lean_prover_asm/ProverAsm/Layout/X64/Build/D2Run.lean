@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.D2End
-public import ProverAsm.Layout.X64.Build.Link4
+public import ProverAsm.Layout.X64.Build.RunG
 
 /-!
 # From S2's end to S4's start, over the segments not yet proved
@@ -22,11 +22,12 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 section
 variable [Host]
 
-/-- **What S4's start holds**: `PD4` for some model's buffers `M` linked to `build`'s, with `X4` and `TabKeep`. -/
+/-- **What S4's start holds**: `PD4` for some model's buffers `M` linked to `build`'s, with `X4`, `TabKeep` and
+`TABLES`' buffers the start's or off the scratches (`GbOff`). -/
 def At4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (m0 : MachineData) (R : RtState → MachineData → Prop) (st : MachineState) : Prop :=
   ∃ g M, Link4 a M ∧ At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
-    (fun g d => PD4 R σs T sc pool wp k tb m0 M g d ∧ X4 a M g d ∧ TabKeep m0 d) g st
+    (fun g d => PD4 R σs T sc pool wp k tb m0 M g d ∧ X4 a M g d ∧ TabKeep m0 d ∧ GbOff T sc m0 d) g st
 
 /-- **The pad tail's dispatch** (D2): from `c1038` with `X1038` to `c1552` with `q`'s rest zeroed (`XD2`), or a
 stop. -/

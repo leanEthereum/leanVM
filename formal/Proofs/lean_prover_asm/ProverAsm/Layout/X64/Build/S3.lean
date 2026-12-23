@@ -145,7 +145,8 @@ apart from what the call names, and what code that dispatches may write is none 
 tables and the blocks handed out (`ready`), and is the fragment's outer memory, unmapped at the start or one of `tk`
 (`out`); the read-only bytes `rodD` are kept (`rodK`); `g_pow`'s `TABLES` is in place (`gpow`); a call that
 dispatches with those lines, writes the frame, blocks handed out and, when `TABLES` was not built before it, `TABLES`
-and its buffers after it, and leaves `TABLES` in place, its buffers new if it built them, keeps `R` and the blocks
+and its buffers after it, and leaves `TABLES` in place, its buffers new if it built them and off the workers'
+scratches after it (`OffScratchAt`, as a table's fill's post states), keeps `R` and the blocks
 handed out, each block it hands out is the fragment's outer memory, unmapped at the start or one of `tk`, and a block
 live before it that was none of `TABLES`' buffers is none after it (`dispatch`). -/
 structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -210,6 +211,7 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q))) →
     GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ T lines d.dmem d'.dmem →
+    (∀ b ∈ gPowBlocks d'.dmem, OffScratchAt d'.dmem T sc.tbs sc.off b) →
     R σ' d' ∧ (∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d') ∧
       (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨
         InRegions tk q) ∧

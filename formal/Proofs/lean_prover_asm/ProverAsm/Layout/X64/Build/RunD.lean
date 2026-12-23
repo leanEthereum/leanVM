@@ -1283,7 +1283,7 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   out {σ d Sr lines q} hr hk hrsp hSr hready hq := runD_out h hS hcg hr hk hrsp hSr hready hq
   rodK hr := hr.2.1
   gpow hr := hr.2.2.1
-  dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgt hfr :=
+  dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgt hfr _ :=
     runD_dispatch h hS htk hr hk hrsp hSr hready hpost hW hgt hfr
 
 /-- The `Blocks`' buffer, if any: the block of `a.taken` S4 frees. -/
