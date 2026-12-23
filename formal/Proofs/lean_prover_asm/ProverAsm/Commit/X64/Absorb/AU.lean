@@ -159,12 +159,12 @@ theorem leafPre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     exact hk _ (hrt.1.2.2 _ (by omega))
   · -- a table
     have hT : TableAt m0 S t := apre_tables h t (hBT t ht)
-    obtain ⟨hb, ⟨hm, hnw, hap⟩, hal⟩ := hT
+    obtain ⟨⟨hb, hal⟩, hm, hnw, hap⟩ := hT
     have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables :=
       List.mem_append_right _ (hBR t ht)
     have hapB : ∀ x ∈ aRs m0 st np up ups fp xs, Apart x.1 x.2 (Kraken.label! t.1).toBitVec t.2.length :=
       fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ (hBR t ht)
-    refine ⟨fun i hi => ?_, hbuf hm ⟨hnw, hap⟩, hal⟩
+    refine ⟨⟨fun i hi => ?_, hal⟩, hbuf hm ⟨hnw, hap⟩⟩
     rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
       (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]
     exact hb i hi

@@ -139,8 +139,8 @@ theorem productsInto_pre : ProductsIntoPre 0 cur4 sPi := by
   · exact mapped_of (holdPi 3 (by decide)) 8 (by decide)
   · simp only [productsIntoRodata, List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl <;>
-      exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
-        by unfold Apart; decide⟩, by decide⟩
+      exact ⟨⟨holdPi 0 (by decide), by decide⟩, mapped_of (holdPi 0 (by decide)) _ (by decide),
+        by unfold NoWrap; decide, by unfold Apart; decide⟩
   · exact regionsApart_of _ _ (by decide)
 
 end ProverAsm.Witness.Bus

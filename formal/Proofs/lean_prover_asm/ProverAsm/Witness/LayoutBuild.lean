@@ -37,7 +37,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prot
 open ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
+open ProverAsm.Statement (TablesAt TableAt TableDataAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
@@ -503,8 +503,8 @@ theorem tablesAtB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   have hh := tabHold i hi
   have hn : (BitVec.ofNat 64 (tabAddr i)).toNat = tabAddr i := by
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  rw [TableAt, BufAt, hm, ha]
-  refine ⟨hh, ⟨mapped_of hh _ (le_refl _), ?_, ?_⟩, by rw [hn]; exact hal⟩
+  rw [TableAt, TableDataAt, BufAt, hm, ha]
+  refine ⟨⟨hh, by rw [hn]; exact hal⟩, mapped_of hh _ (le_refl _), ?_, ?_⟩
   · unfold NoWrap; rw [hn]; omega
   · unfold Apart; rw [hn]; omega
 
@@ -521,11 +521,11 @@ theorem tablesRcB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   have hn : (0x82800 : BitVec 64).toNat = 0x82800 := rfl
   have ha : (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec = (0x82800 : BitVec 64) := addr_rc
   have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by heavy_decide
-  show BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
-    BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length ∧
-    (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
+  show (BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
+    (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0) ∧
+    BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length
   rw [ha, hm, ← rcW_eq, length_rcW, BufAt]
-  refine ⟨h_rc, ⟨hm ▸ mapped_of h_rc 192 (by rw [length_rcW]), ?_, ?_⟩, hal⟩
+  refine ⟨⟨h_rc, hal⟩, hm ▸ mapped_of h_rc 192 (by rw [length_rcW]), ?_, ?_⟩
   · unfold NoWrap; rw [hn]; omega
   · unfold Apart; rw [hn]; omega
 
