@@ -376,6 +376,15 @@ def buildVtables : List (Label × Nat) :=
     [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56) ++
     [(gPowInitVtableLabel, 40)]
 
+/-- **The layout's shifts fit in 64 bits**: Rust's `<<` on `usize` drops the bits shifted out and masks the count
+by `63` without a panic, so the model's powers of two are the machine's only where these hold. `split_stack`'s
+length `n_lanes << (mu - LOG_BATCH)` (`mu < 70`, the length below `2^64`), `build`'s steps
+`1 << taus[KECCAK]` (`cpu/layout.rs:224`) and each placed column's window `1 << p.variables`
+(`witness.rs:76`): their counts below `64`. -/
+def ShiftsFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ L.taus.toList.getD opKeccak 0 < 64 ∧
+    ∀ c p, L.placements.getD c none = some p → p.variableCount < 64
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -407,7 +416,9 @@ for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.r
 the `KECCAK` input lanes (global columns `91` to `115`), which `q_keccak`'s states carry, so that `split_stack`
 hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keeps no column on a slot of
 `q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
-writes no input lane, as `tableFill` says. -/
+writes no input lane, as `tableFill` says; and the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
+length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
+`2^taus[KECCAK]`, `2^variables`). -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -445,7 +456,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
-    GotApart (addrOf gPowTablesLabel) 56
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

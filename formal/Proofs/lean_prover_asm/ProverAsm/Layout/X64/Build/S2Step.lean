@@ -1,17 +1,18 @@
 module
 
-public import ProverAsm.Layout.X64.Build.RunD
+public import ProverAsm.Layout.X64.Build.S4Free
 public import ProverAsm.Layout.X64.Build.S2Walks
-public import ProverAsm.Layout.X64.Build.D1Drain
+public import ProverAsm.Layout.X64.Build.D1End
 
 /-!
 # `split_stack` (S2): the stack's allocation
 
 S2 starts at `c339`, where D1 joins. From there the runtime along the fragment is any `R` that meets `RunOk` (`RunD`
-after D1's dispatch, `runD_ok`); D1 hands it over at `c339` (`D1Hand`, the D1 lane's). The facts along S2 (`PA`) are
-`PR`'s with more of the state `X` at the same runtime state.
+after D1's dispatch, `runD_ok`; D1 hands it over at `c339`, `c339_runD`). The facts along S2 (`PA`) are `PR`'s with more
+of the state `X` at the same runtime state.
 
-- `D1Hand`, `c339_of_D1`: D1's facts at `c339` (`PJ`) give `PR` with `RunD`;
+- `QLen.committed`: `q`'s length is the model's `committed_len` (`qLenV_committed`: ghosts 42 and 43 are the
+  `Layout`'s `mu` and `n_lanes`, `start_shape`, and `BuildPre`'s shape clause keeps the shift exact);
 - `runA_walk`: a walk that writes the frame and `IN_TASK` keeps `R` and the blocks handed out;
 - `rsD_off`: a byte of the dispatch's regions is none of the runtime's and off the callees' stack;
 - `c339_step`: `w339` panics (`log_n_rows ≤ 5`), stops (`handle_error`), takes the dangling `q` (no slot) to `c574`,
@@ -41,12 +42,6 @@ def PA (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtSta
     (d : MachineData) : Prop :=
   PR (fun σ d => R σ d ∧ X g σ d) σs T pool wp k tb it m0 g d
 
-/-- **D1's hand-off at `c339`** (the D1 lane discharges it): after `drain`'s join the runtime along the fragment is
-`RunD` with no block given back. -/
-def D1Hand (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (k : Nat)
-    (tb it : BitVec 64) (m0 : MachineData) : Prop :=
-  ∀ g d, PJ rt σs T pool wp cell sc k tb it m0 g d → PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb it m0 g d
-
 end
 
 /-- `q`'s length as `w339` computes it (`qLenS`): the `Layout`'s `n_lanes` (ghost 43) shifted by
@@ -57,20 +52,90 @@ def qLenV (g : Nat → BitVec 64) : BitVec 64 :=
 /-- `q`'s length (ghost 94): `qLenV`, below `2^61`, `log_n_rows` above `5`. -/
 def QLen (g : Nat → BitVec 64) : Prop := g 94 = qLenV g ∧ (g 94).toNat < 2 ^ 61 ∧ 5 < (g 42).toNat
 
+/-- `w339`'s shift count from `log_n_rows` (`58 + log_n_rows` in its low byte, masked by `63`): `log_n_rows - 6`. -/
+theorem qShift_eq : ∀ mu < 70, 6 ≤ mu → shiftCount .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 mu)
+    (BinOp.apply .add .W8 (BitVec.ofNat 64 58) (BitVec.ofNat 64 mu))) = mu - 6 := by
+  decide +kernel
+
+/-- A 64-bit `shl`: the value shifted by the masked count. -/
+theorem shl_W64 (x y : BitVec 64) : BinOp.apply .shl .W64 x y = x <<< shiftCount .W64 y := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- **The `Layout`'s `mu` and `n_lanes`** (ghosts 42, 43), the start's words. -/
+theorem start_shape (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
+    g 42 = BitVec.ofNat 64 a.layout.shape.mu ∧ g 43 = BitVec.ofNat 64 a.layout.shape.nLanes := by
+  obtain ⟨-, -, -, -, hσ, -⟩ := hB
+  have hb : (c0.envAt k (startG it m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 8 := by
+    show ((c0.regions (startG it m0))[0]?.map (·.1)).getD 0 = _
+    rw [c0_regions]
+    rfl
+  have ha : ∀ o, (c0.envAt k (startG it m0) m0).base 0 + BitVec.ofNat 64 (2440 + o) =
+      off (proveBuildLoc.layout m0) o := fun o => by
+    rw [hb, Fragment.fragBase_add m0 (by omega), show 2440 + o - 8 = 2432 + o by omega, BitVec.ofNat_add,
+      ← BitVec.add_assoc]
+    rfl
+  have h96 := ha 96
+  have h104 := ha 104
+  simp only [Nat.reduceAdd] at h96 h104
+  obtain ⟨-, -, -, -, -, -, -, -, hmu, hn, -⟩ := h.args
+  refine ⟨?_, ?_⟩
+  · rw [hσ 42 (by omega) (by omega), show sv σ0 42 = .load 0 2536 8 from rfl]
+    refine (NativeRustcProverX64.Transcript.load_word (w := a.layout.shape.mu.toUInt64) ?_).trans rfl
+    rw [h96]
+    exact hmu.2
+  · rw [hσ 43 (by omega) (by omega), show sv σ0 43 = .load 0 2544 8 from rfl]
+    refine (NativeRustcProverX64.Transcript.load_word (w := a.layout.shape.nLanes.toUInt64) ?_).trans rfl
+    rw [h104]
+    exact hn.2
+
+/-- **`q`'s length is `committed_len`**: `w339`'s `qLenV` over the start's `mu` and `n_lanes`, `log_n_rows`
+above `5`. -/
+theorem qLenV_committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h5 : 5 < (g 42).toNat) :
+    ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (qLenV g).toNat := by
+  obtain ⟨h42, h43⟩ := start_shape h hB
+  obtain ⟨hmu, hlen, -⟩ := h.shape
+  have hm : (g 42).toNat = a.layout.shape.mu := by
+    rw [h42, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hmu (by decide))
+  have hn : a.layout.shape.nLanes < 2 ^ 64 :=
+    lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)) hlen
+  show (if 6 ≤ a.layout.shape.mu then some (a.layout.shape.nLanes <<< (a.layout.shape.mu - 6)) else none) = _
+  simp only [show 6 ≤ a.layout.shape.mu by omega, ↓reduceIte]
+  unfold qLenV
+  rw [shl_W64, h42, h43, qShift_eq _ hmu (by omega), BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hn, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlen]
+
+/-- **`q`'s length (ghost 94) is `committed_len`** wherever S2 carries `QLen`. -/
+theorem QLen.committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (hq : QLen g) :
+    ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (g 94).toNat := by
+  rw [hq.1]
+  exact qLenV_committed h hB hq.2.2
+
+end
+
 section
 variable [Kraken.Labels]
 
 /-- **After `q`'s `malloc`** (`c534`): `q`'s length positive, the result (ghost 95) null or a block of its
-`8 · qLen` bytes handed out along the fragment. -/
+`8 · qLen` bytes handed out along the fragment, none of `TABLES`' buffers. -/
 def X534 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  QLen g ∧ 0 < (g 94).toNat ∧ (g 95 = 0 ∨ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d)
+  QLen g ∧ 0 < (g 94).toNat ∧
+    (g 95 = 0 ∨ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d ∧ (g 95, 8 * (g 94).toNat) ∉ gPowBlocks d.dmem)
 
 /-- **`q` allocated** (`c574` on): no slot and the dangling `8`, or a block of `8 · qLen` bytes handed out along the
-fragment. -/
+fragment, none of `TABLES`' buffers. -/
 def QAt (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  QLen g ∧ ((g 94 = 0 ∧ g 95 = 8) ∨ (0 < (g 94).toNat ∧ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d))
+  QLen g ∧ ((g 94 = 0 ∧ g 95 = 8) ∨ (0 < (g 94).toNat ∧ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d ∧
+    (g 95, 8 * (g 94).toNat) ∉ gPowBlocks d.dmem))
 
 end
 
@@ -82,29 +147,28 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState}
 
-/-- **D1's hand-off** at `c339`. -/
-theorem c339_of_D1 (hD1 : D1Hand rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0)
-    (hA : At2 k m0 8 Out H c339 (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    At2 k m0 8 Out H c339
-      (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
-  { hA with p := hD1 g st.data hA.p }
-
-/-- **A walk of S2** that writes the frame and `IN_TASK` (`limA`) keeps `R` and the blocks handed out. -/
-theorem runA_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **A walk of S2** that writes the frame and `IN_TASK` (`limA`) keeps `R`, the blocks handed out and `TABLES`'
+buffers. -/
+theorem runA_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     (hrs0 : A.rs[0]? = some (17, 2888 + 8)) (hrs4 : A.rs[4]? = some (56, 1))
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hr : R σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' limA = true) :
-    R σ st1.data ∧ KeepsB σs T sc m0 σ σ st.data st1.data ∧ Kept st.data.dmem st1.data.dmem := by
+    R σ st1.data ∧ KeepsB σs T sc m0 σ σ st.data st1.data ∧ Kept st.data.dmem st1.data.dmem ∧
+      gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem := by
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  obtain ⟨hr', hkb⟩ := hRO.walk hr hk (hm.sameOutside_within hA.wf hw) fun q hq => by
+  have hs := hm.sameOutside_within hA.wf hw
+  have hW : ∀ q, InLim (A.envAt k g st.data) limA q → Fragment.InFrag m0 2888 q ∨
+      InRange (tb + addrOf inTaskDtpoffLabel) 1 q := fun q hq => by
     rcases inLim_append.mp hq with hq | hq
     · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs0 _) h.frame.noWrap (by decide) hq)
     · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
         show (A.regions g)[4]? = _
         rw [Cut.regions_get, hrs4, Option.map_some, hg56]
-      exact .inr (.inl (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq))
-  exact ⟨hr', hkb, hk⟩
+      exact .inr (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq)
+  obtain ⟨hr', hkb⟩ := hRO.walk hr hk hs fun q hq => (hW q hq).imp_right .inl
+  exact ⟨hr', hkb, hk, gPow_walk (tk := []) (σ := σ) h hS8 (fun _ h => absurd h List.not_mem_nil) hs
+    fun q hq => (hW q hq).imp_right .inl⟩
 
 /-- **A byte of the dispatch's regions** (`rsD`) is none of the runtime's at a state `R` holds of, and off the
 callees' stack. -/
@@ -141,6 +205,50 @@ theorem rsD_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     rw [h87]
     obtain ⟨-, hmap, -, hby⟩ := lcpi0_ok (σ := σs) h hS8
     exact ⟨hRO.notOwn hr (.inr (.inr ⟨_, lcpi0_rod, inR _ hi⟩)) (hmap i hi), below (hby i hi).2⟩
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- **A block handed out along the fragment, born at a cut** as its last region `p`: data memory, not wrapping,
+outer memory or unmapped at the start, and apart from the cut's other regions, each the dispatch's (a `StartByte`
+each byte) or another live block. -/
+theorem fresh2_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+    {g' : Nat → BitVec 64} {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born) {x : BitVec 64 × Nat}
+    (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData} (hf : FreshB σs T sc [] σ m0 x d)
+    (hla : LiveApart σ d.dmem)
+    (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) →
+      (0 < n2 ∧ ∀ j < n2, StartByte σs T sc a m0 (b2 + BitVec.ofNat 64 j)) ∨ ((b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
+    Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' p := by
+  obtain ⟨⟨hl, -, hmap, hnw, hsrc⟩, hpos, -⟩ := hf
+  refine fresh2_new hlen hborn hb hmap hnw (fun r2 b2 n2 hne hb2 _ => ?_) (fun i hi => ?_)
+  · rcases hreg r2 b2 n2 hne hb2 with ⟨hn2, hs⟩ | ⟨hl2, hne2⟩
+    · refine Classical.byContradiction fun hap => ?_
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+      obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+      obtain ⟨ho, hsome, -, hline⟩ := hs j hj
+      rw [← hj'] at ho hsome hline
+      rcases hsrc i hi with hown | hu | ⟨y, hy, hin⟩
+      · exact ho hown
+      · unfold Unm at hu
+        rw [Option.isNone_iff_eq_none.mp hu] at hsome
+        cases hsome
+      · rw [List.append_nil] at hy
+        exact hline y hy hin
+    · refine Classical.byContradiction fun hap => ?_
+      have hn2 := (hla.2.2 _ hl2).2.2.2.2.1
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+      obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+      exact live_apart hla hl hl2 (Ne.symm hne2) (inR _ hi) (by rw [hj']; exact inR _ hj)
+  · rcases hsrc i hi with hown | hu | hin
+    · exact .inl (outB_own h hS8 hown)
+    · exact .inr (Option.isNone_iff_eq_none.mp hu)
+    · rw [List.append_nil] at hin
+      exact .inl (line_outB h (by rwa [List.append_nil]))
 
 end
 
@@ -229,7 +337,7 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       (boundsD_at h hA (B := c574) rfl rfl rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov hq) False.elim))
       (PR.step hA.p (fun j hj => he j (by omega)) hm.df hk fun σ' hr' =>
-        ⟨(runA_walk h hRO hA rfl rfl hg56 hr' hm hw).1, ⟨?_, ?_, ?_⟩, .inl ⟨?_, e95⟩⟩)⟩))
+        ⟨(runA_walk h hS8 hRO hA rfl rfl hg56 hr' hm hw).1, ⟨?_, ?_, ?_⟩, .inl ⟨?_, e95⟩⟩)⟩))
     · rw [e94]
       unfold qLenV
       rw [he 42 (by omega), he 43 (by omega)]
@@ -247,7 +355,7 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     obtain ⟨rdi, rsp⟩ := w339_malloc_regs
     obtain ⟨hok, hcov⟩ := w339_malloc_ok
     have hw := writes_of_callOk2 hok
-    obtain ⟨hr1, -, hk⟩ := runA_walk h hRO hA rfl rfl hg56 hr hm hw
+    obtain ⟨hr1, -, hk, -⟩ := runA_walk h hS8 hRO hA rfl rfl hg56 hr hm hw
     have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
     have hrsp1 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
     have hrdi : (reg st1.data .rdi).toNat = 8 * (qLenS.eval (c339.envAt k g st.data)).toNat := by
@@ -317,10 +425,12 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         · exact .inl (e95.trans h0)
         · refine .inr ?_
           rw [e95, e94, ← hrdi]
-          exact hRO.handed hSr hr1 hk0 hrsp1 hpost hH (by rw [hl]; exact List.mem_cons_self) (by omega) hG
+          exact ⟨hRO.handed hSr hr1 hk0 hrsp1 hpost hH (by rw [hl]; exact List.mem_cons_self) (by omega) hG,
+            handed_notGPow h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSr hr1 hk0 hrsp1 hpost (fun _ h => h.elim)
+              hH (by omega)⟩
 
 /-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/
-theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c534
@@ -348,11 +458,11 @@ theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov hq) False.elim)) ?_⟩)
   rw [hg]
   refine PR.step hA.p (fun _ _ => rfl) hm.df hk fun σ ⟨hr, hq, hpos, hx⟩ => ?_
-  obtain ⟨hr', hkb, -⟩ := runA_walk h hRO hA rfl rfl hg56 hr hm hw
+  obtain ⟨hr', hkb, -, hgp⟩ := runA_walk h hS8 hRO hA rfl rfl hg56 hr hm hw
   refine ⟨hr', hq, .inr ⟨hpos, ?_⟩⟩
-  rcases hx with h0 | hf
+  rcases hx with h0 | ⟨hf, hng⟩
   · exact absurd h0 h95
-  · exact hkb _ _ hf hf.1.1
+  · exact ⟨hkb _ _ hf hf.1.1, by rw [hgp]; exact hng⟩
 
 end
 
