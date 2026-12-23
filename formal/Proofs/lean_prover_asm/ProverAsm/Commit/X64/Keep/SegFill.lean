@@ -145,11 +145,67 @@ theorem sinkRep_own (hL : Layout p base uptr N cut Arena Free) (hJ : ∀ q, Hdr 
       rw [hout q hq' hnb]
       exact ha q hq'
 
+/-- **Another claim's step keeps the builder's header but its `OnceLock`** in the memories that represent the
+model's states before and after it (`sinkRep`): the renamings keep the header but the flags' pointer
+(`MerkleSame.header`), and a claim's step writes no header byte outside the `OnceLock` (`cstep_foot`; its
+flags' block, in `Arena`, is no header byte). The job's bytes hold the header (`hJ`). `DoneRun.stable`'s
+`hbld`. -/
+theorem hdr_otherStep {a : BitVec 64} (hL : Layout p base uptr N cut Arena Free)
+    (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hJ : ∀ q, Hdr p q → J q) {T n : Nat} {c : Claim}
+    {M M' : DataMem} {s s' : DataMem × (Claim → MLoc)}
+    (h : sinkRep cx p base units uptr N cut lh tabs Arena Free first0 wt J H M s)
+    (h' : sinkRep cx p base units uptr N cut lh tabs Arena Free first0 wt J H M' s')
+    (ho : OtherStep T n (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) c s s')
+    {i : Nat} (hi : i < mbBytes) (hO : ¬ (mbFlagsPtr ≤ i ∧ i < mbOnce + 8)) :
+    M'.get? (p + BitVec.ofNat 64 i) = M.get? (p + BitVec.ofNat 64 i) := by
+  obtain ⟨⟨-, d0, x, hR, -⟩, d, hd, -, ha⟩ := h
+  obtain ⟨-, d', hd', -, ha'⟩ := h'
+  have hJq : J (p + BitVec.ofNat 64 i) := hJ _ ⟨i, hi, rfl⟩
+  have hnp : ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) := fun h ↦
+    hO ⟨h.1, by simp only [mbFlagsPtr, mbOnce] at h ⊢; omega⟩
+  rw [ha' _ (.inl hJq), ha _ (.inl hJq), hd'.header i hi hnp, hd.header i hi hnp]
+  rcases ho with rfl | ⟨c', -, -, f, hf, rfl⟩
+  · rfl
+  obtain ⟨t, -, rfl⟩ := List.mem_map.mp hf
+  have hAh : ¬ Arena (p + BitVec.ofNat 64 i) := (hL.hdr i hi).2.1
+  refine (cstep_foot (cx := cx) hL hfa c' t (s.1, s.2 c')).1 _ (fun hW ↦ ?_) (hL.hdr i hi).1 fun hB ↦ ?_
+  · obtain ⟨j, hj, e⟩ := hdr_of_hdrW hW
+    have hjW : 288 ≤ j ∧ j < 308 := by
+      rcases hW with hW | hW
+      · have := (ptrWord_hdr p hj).mp (e ▸ hW); unfold mbFlagsPtr at this; omega
+      · have h12 : (p + BitVec.ofNat 64 i - (p + BitVec.ofNat 64 mbFlagsLen)).toNat < 12 := hW
+        rw [e] at h12
+        have := p.isLt
+        simp only [mbFlagsLen, mbBytes, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h12 hj ⊢
+        omega
+    have hij : j = i := by
+      have e' := congrArg BitVec.toNat e
+      have := p.isLt
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at e'
+      unfold mbBytes at hi hj
+      omega
+    subst hij
+    exact hO ⟨by unfold mbFlagsPtr; omega, by unfold mbOnce; omega⟩
+  · rcases cstep_flagsBlk hL hfa c' t (s.1, s.2 c') hB with ⟨ho, hq⟩ | ⟨k, hk, e⟩
+    · have hA := (hR.2.2.2.1 ho).2.1 _ hq
+      rw [← eq_add_of_inRange hq] at hA
+      exact hAh hA
+    · exact hAh (e ▸ hfa k hk)
+
 end
 
 end
+
+/-- **`memcpy`'s GOT slot is the same in two memories where the runtime is in some state** (`RtAt`'s
+`GotSlots`: the slot holds `memcpy`'s address). `DoneRun.stable`'s `hgot`. -/
+theorem got_of_rtAt [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {M M' : DataMem} (h : RtAt rt σ M)
+    (h' : RtAt rt σ' M') {q : BitVec 64} (hq : InRange (gotAddr "memcpy") 8 q) : M'.get? q = M.get? q := by
+  have hm : "memcpy" ∈ runtimeSyms := by simp [runtimeSyms]
+  rw [eq_add_of_inRange hq, (h'.2.2.1 _ hm).1.get? hq, (h.2.2.1 _ hm).1.get? hq]
 
 #guard_axioms units_of_node
 #guard_axioms sinkRep_own
+#guard_axioms hdr_otherStep
+#guard_axioms got_of_rtAt
 
 end ProverAsm.Commit.X64.Keep
