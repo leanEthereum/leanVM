@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeState
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeCuts
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeCuts
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsCuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispEnter
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public import ProverAsm.Model.KeccakGkr.Open.Prove
@@ -33,19 +34,6 @@ open ProverX64V3Clmul.Mle.FillTab (Disp)
 
 @[expose] public section
 
-/-- The value reads only the ghosts off `bad` and the regions' bases (and labels). -/
-def Sym.ghostOff (bad : Nat → Bool) : Sym → Bool
-  | .lit _ => true
-  | .var i => !bad i
-  | .ptr _ _ => true
-  | .label _ => true
-  | .bin _ _ a b => a.ghostOff bad && b.ghostOff bad
-  | .un _ _ a => a.ghostOff bad
-  | _ => false
-
-/-- `sums`' capacity's and length's ghosts. -/
-def badS (j : Nat) : Bool := j == 81 || j == 83
-
 variable [Kraken.Labels]
 
 /-- The ghosts at `c1153`: the head's, `sums`' capacity (`81`) and length (`83`) both `n`. -/
@@ -54,39 +42,9 @@ def gS (c : Call) (g : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
 
 end
 
-/-- `c1153`'s words that are no ghost-only word of `c1018` off `81` and `83`: `sums`' capacity,
-`n`, `n >> 32`. -/
-@[expose] public def nWords : List Write :=
-  [⟨0, 72, 8, .var 81⟩, ⟨0, 320, 8, .var 83⟩, ⟨0, 544, 8, .bin .shr .W64 (.var 83) (.lit 32)⟩]
-
 /-! ## The words -/
 
 public section
-
-/-- A ghost-only value off `bad` has the same value in two environments that agree on the ghosts
-off `bad` and on the regions. -/
-theorem Sym.eval_ghostOff [Kraken.Labels] {bad : Nat → Bool} {env env' : Env}
-    (hv : ∀ i, bad i = false → env.vars i = env'.vars i) (hr : env.regions = env'.regions) :
-    ∀ s : Sym, s.ghostOff bad = true → s.eval env = s.eval env'
-  | .lit _, _ => rfl
-  | .var i, h => by
-    simp only [Sym.ghostOff, Bool.not_eq_true'] at h
-    simp only [Sym.eval, hv i h]
-  | .ptr r o, _ => by simp only [Sym.eval, Env.base, hr]
-  | .label _, _ => rfl
-  | .bin op w a b, h => by
-    simp only [Sym.ghostOff, Bool.and_eq_true] at h
-    simp only [Sym.eval, eval_ghostOff hv hr a h.1, eval_ghostOff hv hr b h.2]
-  | .un op w a, h => by
-    simp only [Sym.ghostOff] at h
-    simp only [Sym.eval, eval_ghostOff hv hr a h]
-  | .reg _, h => Bool.noConfusion h
-  | .load .., h => Bool.noConfusion h
-  | .loadx .., h => Bool.noConfusion h
-  | .retAddr, h => Bool.noConfusion h
-  | .vreg .., h => Bool.noConfusion h
-  | .tern .., h => Bool.noConfusion h
-  | .ite .., h => Bool.noConfusion h
 
 theorem c1153_words : c1153.words.filter (fun w ↦
     !(decide (w ∈ c1018.words) && w.v.ghostOnly && w.v.ghostOff badS)) = nWords := by
@@ -135,6 +93,7 @@ theorem MidK.congrS [Kraken.Labels] {g' : Nat → BitVec 64} {d : MachineData} (
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
 /-- **The run's blocks at the head are `P1153`'s**, up to order. -/
+omit [Kraken.Labels] in
 theorem blk1153_perm {tns : List (BitVec 64 × BitVec 64)} (hn : nM c < 2 ^ 58) :
     (sumsBl c g :: blkF c g tns).Perm (foldsFrom c tns 0 ++ bl1178 c (gS c g)) := by
   have e : ∀ j, badS j = false → gS c g j = g j := fun j h ↦ gS_eq h
@@ -257,7 +216,8 @@ theorem done_word (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 
   · simp only [Bool.and_eq_true, decide_eq_true_eq] at hgen
     obtain ⟨⟨hwA, hgo⟩, hgf⟩ := hgen
     have := hA.word_again (B := c1153) rfl hwA hgo (d := st.data) hag i hi
-    rw [hbaseG, this, Sym.eval_ghostOff (bad := badS) (fun j hj ↦ (gS_eq hj).symm)
+    rw [hbaseG, this, Sym.eval_ghostOff (bad := badS)
+      (fun j hj ↦ show gS c g j = g j from gS_eq hj)
       (hreg.trans hregG.symm) w.v hgf]
   · have hn : w ∈ nWords := by
       rw [← c1153_words]
