@@ -58,14 +58,15 @@ fn hash_leaf(leaf: &[K]) -> Digest {
     )
 }
 
-/// The trees of leanPCS, of SHAKE256-320.
-pub(crate) struct ShakeTree;
+/// The trees of leanPCS, of SHAKE256-320. `Some` also keeps every path they open: a level's paths, one for each
+/// query, in the order sampled.
+pub(crate) struct ShakeTree(pub(crate) Option<Vec<Vec<ShakePath>>>);
 
 impl Tree for ShakeTree {
     type Root = Digest;
 
     /// A root travels as two scalars: its first three words, then its last two and a zero word.
-    fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
+    fn next_root(&mut self, transcript: &mut Transcript) -> Result<Digest, VerifierError> {
         let (low, high) = (transcript.next_scalar()?, transcript.next_scalar()?);
         require(high.c2 == 0, VerifierError::MerkleRootMismatch)?;
         let words = [low.c0, low.c1, low.c2, high.c0, high.c1].map(u64::to_le_bytes);
@@ -75,6 +76,7 @@ impl Tree for ShakeTree {
     /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`, one for each query
     /// ([`open_levels`]).
     fn open(
+        &mut self,
         transcript: &mut Transcript,
         root: Digest,
         height: usize,
@@ -82,9 +84,21 @@ impl Tree for ShakeTree {
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let (positions, leaves, _) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
-        let leaf_at = |query: &u64| leaves[positions.binary_search(query).expect("a queried position")].clone();
-        Ok(queries.iter().map(leaf_at).collect())
+        let (positions, leaves, levels) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
+        let at = |query: u64| positions.binary_search(&query).expect("a queried position");
+        if let Some(opened) = &mut self.0 {
+            let sibling =
+                |level: &Level, index: u64| level[level.binary_search_by_key(&index, |node| node.0).unwrap()].1;
+            let path = |&query: &u64| ShakePath {
+                leaf_index: query,
+                leaf: leaves[at(query)].clone(),
+                siblings: (levels.iter().enumerate())
+                    .map(|(height, level)| sibling(level, query >> height ^ 1))
+                    .collect(),
+            };
+            opened.push(queries.iter().map(path).collect());
+        }
+        Ok(queries.iter().map(|&query| leaves[at(query)].clone()).collect())
     }
 }
 
@@ -159,51 +173,6 @@ pub struct ShakePath {
     pub siblings: Vec<Digest>,
 }
 
-thread_local! {
-    /// What [`RecordedTree`] opened on this thread: a level's paths, one for each query, in the order sampled.
-    static OPENED: std::cell::RefCell<Vec<Vec<ShakePath>>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// The paths [`RecordedTree`] opened on this thread since the last call.
-pub(crate) fn take_opened() -> Vec<Vec<ShakePath>> {
-    OPENED.with(|opened| opened.take())
-}
-
-/// [`ShakeTree`], which also keeps every path it opens ([`take_opened`]).
-pub(crate) struct RecordedTree;
-
-impl Tree for RecordedTree {
-    type Root = Digest;
-
-    fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
-        ShakeTree::next_root(transcript)
-    }
-
-    fn open(
-        transcript: &mut Transcript,
-        root: Digest,
-        height: usize,
-        queries: &[u64],
-        row_words: usize,
-        leaf_words: usize,
-    ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let (positions, leaves, levels) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
-        let at = |query: u64| positions.binary_search(&query).expect("a queried position");
-        let sibling = |level: &Level, index: u64| level[level.binary_search_by_key(&index, |node| node.0).unwrap()].1;
-        let path = |&query: &u64| ShakePath {
-            leaf_index: query,
-            leaf: leaves[at(query)].clone(),
-            siblings: (levels.iter().enumerate())
-                .map(|(height, level)| sibling(level, query >> height ^ 1))
-                .collect(),
-        };
-        let paths: Vec<ShakePath> = queries.iter().map(path).collect();
-        let rows = paths.iter().map(|path| path.leaf.clone()).collect();
-        OPENED.with(|opened| opened.borrow_mut().push(paths));
-        Ok(rows)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -218,8 +187,8 @@ mod tests {
     }
 
     /// Every query set of trees of up to 8 leaves, a leaf a zero word then its row of two: the opening reads back, and
-    /// a changed, short or long one fails. [`RecordedTree`] returns the same rows and errors, and records each query's
-    /// path of the tree only when the opening passes.
+    /// a changed, short or long one fails. A tree that keeps its paths returns the same rows and errors, and records each
+    /// query's path of the tree only when the opening passes.
     #[test]
     fn open_reads_the_opening_the_doc_gives() {
         let leaf = |q: u64| vec![K(0), K(q + 1), K(7 * q + 3)];
@@ -247,20 +216,16 @@ mod tests {
                     known = known.iter().map(|i| i >> 1).collect();
                 }
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
-                let open = |proof: &[u8]| {
+                let open_in = |tree: &mut ShakeTree, proof: &[u8]| {
                     let mut transcript = transcript(proof);
-                    let rows = ShakeTree::open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
+                    let rows = tree.open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
                     transcript.finish().map(|_| rows)
                 };
+                let open = |proof: &[u8]| open_in(&mut ShakeTree(None), proof);
                 let rows: Vec<Vec<K>> = queries.iter().map(|&q| leaf(q)).collect();
                 assert_eq!(open(&proof), Ok(rows.clone()));
-                let record = |proof: &[u8]| {
-                    let mut transcript = transcript(proof);
-                    let rows = RecordedTree::open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
-                    transcript.finish().map(|_| rows)
-                };
-                take_opened();
-                assert_eq!(record(&proof), Ok(rows));
+                let mut recorded = ShakeTree(Some(Vec::new()));
+                assert_eq!(open_in(&mut recorded, &proof), Ok(rows));
                 let paths: Vec<ShakePath> = queries
                     .iter()
                     .map(|&q| ShakePath {
@@ -269,13 +234,14 @@ mod tests {
                         siblings: (0..height).map(|h| levels[h][(q >> h ^ 1) as usize]).collect(),
                     })
                     .collect();
-                assert_eq!(take_opened(), [paths]);
+                assert_eq!(recorded.0, Some(vec![paths]));
                 for at in 0..proof.len() {
                     let mut bad = proof.clone();
                     bad[at] ^= 1;
+                    let mut recorded = ShakeTree(Some(Vec::new()));
                     assert_eq!(open(&bad), Err(VerifierError::MerkleRootMismatch));
-                    assert_eq!(record(&bad), Err(VerifierError::MerkleRootMismatch));
-                    assert!(take_opened().is_empty());
+                    assert_eq!(open_in(&mut recorded, &bad), Err(VerifierError::MerkleRootMismatch));
+                    assert_eq!(recorded.0, Some(Vec::new()));
                 }
                 assert_eq!(open(&proof[1..]), Err(VerifierError::ProofExhausted));
                 assert_eq!(open(&[&[0], &proof[..]].concat()), Err(VerifierError::ProofNotConsumed));
@@ -289,9 +255,9 @@ mod tests {
         let root = shake256_320(b"root");
         let [w0, w1, w2, w3, w4] = root.words();
         let proof = |last: u64| [E::new(w0, w1, w2).to_bytes(), E::new(w3, w4, last).to_bytes()].concat();
-        assert_eq!(ShakeTree::next_root(&mut transcript(&proof(0))), Ok(root));
+        assert_eq!(ShakeTree(None).next_root(&mut transcript(&proof(0))), Ok(root));
         assert_eq!(
-            ShakeTree::next_root(&mut transcript(&proof(1))),
+            ShakeTree(None).next_root(&mut transcript(&proof(1))),
             Err(VerifierError::MerkleRootMismatch)
         );
     }

@@ -30,9 +30,9 @@ pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
 pub use params::{LADDER, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, Statement, h40, statement};
 
-use hash::{RecordedTree, ShakeTree};
+use hash::ShakeTree;
 use verifier::{
-    E, INITIAL_FOLDING_FACTOR, Transcript, Tree, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
+    E, INITIAL_FOLDING_FACTOR, Transcript, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
 };
 
 /// The bytes of an element of `E` in a claim.
@@ -146,9 +146,10 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     seed.map(verifier::Digest)
 }
 
-/// Verifies the opening on `config`, in the trees `T`: one WHIR opening of the claim and of the commitment's
+/// Verifies the opening on `config`, in `tree`: one WHIR opening of the claim and of the commitment's
 /// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the scalars read.
-fn verify_read<T: Tree<Root = Digest>>(
+fn verify_read(
+    tree: &mut ShakeTree,
     claim: &PcsClaim,
     config: &WhirConfig,
     proof: &[u8],
@@ -162,7 +163,7 @@ fn verify_read<T: Tree<Root = Digest>>(
     let target = claim.value + epsilon * commitment.ood;
     let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    verify_whir::<T>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
+    verify_whir(&mut transcript, tree, config, lanes, target, commitment.root, &weight)?;
     Ok(transcript.finish()?.scalars)
 }
 
@@ -173,7 +174,7 @@ fn verify_read<T: Tree<Root = Digest>>(
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
 pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
-    verify_read::<ShakeTree>(claim, config, proof).map(drop)
+    verify_read(&mut ShakeTree(None), claim, config, proof).map(drop)
 }
 
 /// What [`verify`] reads of an opening it accepts: the scalars, nonces included, in transcript order, and each level's
@@ -193,10 +194,10 @@ pub struct Replay {
 #[doc(hidden)]
 pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
     let config = config(claim.n()).ok_or(VerifierError::WhirShape)?;
-    drop(hash::take_opened());
-    let read = verify_read::<RecordedTree>(claim, &config, proof);
-    let openings = hash::take_opened();
-    read.map(|scalars| Replay { scalars, openings })
+    let mut tree = ShakeTree(Some(Vec::new()));
+    let scalars = verify_read(&mut tree, claim, &config, proof)?;
+    let openings = tree.0.unwrap_or_default();
+    Ok(Replay { scalars, openings })
 }
 
 /// Verifies the opening of `claim`.

@@ -159,11 +159,12 @@ pub trait Tree {
     type Root: Copy;
 
     /// Reads the root of the next oracle, bound into the transcript.
-    fn next_root(transcript: &mut Transcript) -> Result<Self::Root, VerifierError>;
+    fn next_root(&mut self, transcript: &mut Transcript) -> Result<Self::Root, VerifierError>;
 
     /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
     /// `leaf_words - row_words` zeros, then the row the proof carries.
     fn open(
+        &mut self,
         transcript: &mut Transcript,
         root: Self::Root,
         height: usize,
@@ -179,11 +180,12 @@ pub struct KeccakTree;
 impl Tree for KeccakTree {
     type Root = Digest;
 
-    fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
+    fn next_root(&mut self, transcript: &mut Transcript) -> Result<Digest, VerifierError> {
         transcript.next_digest()
     }
 
     fn open(
+        &mut self,
         transcript: &mut Transcript,
         root: Digest,
         height: usize,
@@ -347,7 +349,7 @@ fn fold_rounds(
     Ok((point, claim))
 }
 
-/// Verify the base-field multilevel opening at `config`, in the trees `T`, with a one-point terminal check.
+/// Verify the base-field multilevel opening at `config`, in `tree`, with a one-point terminal check.
 ///
 /// Each fold round is a degree-2 sumcheck round, its challenge folding the next lane variable of the oracle and of the
 /// weight, so the folds are the weight's point. A non-final level then commits the folded polynomial, and glues its
@@ -356,6 +358,7 @@ fn fold_rounds(
 /// the others zero.
 pub fn verify_whir<T: Tree>(
     transcript: &mut Transcript,
+    tree: &mut T,
     config: &WhirConfig,
     lanes: usize,
     target: E,
@@ -394,7 +397,7 @@ pub fn verify_whir<T: Tree>(
             let residual = transcript.next_scalars(1 << mu)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
             let queries = sample_queries(transcript, depth, config.queries[level]);
-            let words = T::open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
+            let words = tree.open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
             if transcript.checked() {
                 let subspace = Subspace::new(mu);
                 for (&query, row) in queries.iter().zip(words) {
@@ -419,7 +422,7 @@ pub fn verify_whir<T: Tree>(
             return require(terminal == claim, VerifierError::WhirTerminal);
         }
 
-        let next_root = T::next_root(transcript)?;
+        let next_root = tree.next_root(transcript)?;
         let ood_point = transcript.samples(mu);
         let ood_value = transcript.next_scalar()?;
         // The queries and lambda, one message.
@@ -427,7 +430,7 @@ pub fn verify_whir<T: Tree>(
         let queries = sample_queries(transcript, depth, config.queries[level]);
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = T::open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
+        let words = tree.open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
         let batched: E = words
             .iter()
             .zip(&query_weights)
