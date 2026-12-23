@@ -296,14 +296,14 @@ theorem slotW_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : N
 abbrev roK : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions commitTables ++
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]
 
 /-- `roK` is part of `CommitPre`'s regions. -/
 theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roK) :
     r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] := by
   simp only [roK, List.mem_append] at hr ⊢
   tauto
 
@@ -312,7 +312,7 @@ theorem roK_ro {r : BitVec 64 × Nat} (hr : r ∈ roK) :
     r ∈ ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
       [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8),
-        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] := by
   simp only [roK, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
   tauto
 
@@ -341,7 +341,7 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] := by
     rcases hr with rfl | hr
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
     · exact roK_rs hr
@@ -366,7 +366,7 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
     have hq' : q ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
         ProverAsm.Statement.tableRegions commitTables ++
         ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hq)))
     refine Fragment.not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
     rcases hr with rfl | hr

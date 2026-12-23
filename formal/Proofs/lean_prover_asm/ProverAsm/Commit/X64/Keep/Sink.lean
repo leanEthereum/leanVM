@@ -183,3 +183,53 @@ end
 #guard_axioms closure_spec
 
 end ProverAsm.Commit.X64.Keep.Sink
+
+namespace ProverAsm.Commit.X64.Keep
+
+open NativeRustcX64 ProverAsm.Statement.Commit.X64
+
+@[expose] public section
+
+/-! ## The tables of `absorb` -/
+
+section
+variable [Kraken.Labels] {sb : List UInt8}
+
+/-- The tables the sink's invariant holds for `absorb`: `absorbTables` at their labels, then the bytes `sb`
+of the `call_mut` slot `OnceLock::initialize` calls through. -/
+def absorbTabs (sb : List UInt8) : List (BitVec 64 × List UInt8) :=
+  absorbTables.map (fun t ↦ ((Kraken.label! t.1).toBitVec, t.2)) ++ [(claimOnceSlot.1, sb)]
+
+theorem absorbTabs_regions (hsb : sb.length = 8) :
+    (absorbTabs sb).map (fun t ↦ (t.1, t.2.length)) =
+      ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot] := by
+  simp [absorbTabs, ProverAsm.Statement.tableRegions, hsb, claimOnceSlot]
+
+theorem absorbTabs_pos (hsb : sb.length = 8) : ∀ t ∈ absorbTabs sb, 0 < t.2.length := by
+  have h : ∀ t ∈ absorbTables, 0 < t.2.length := by decide +kernel
+  simp only [absorbTabs, List.mem_append, List.mem_map, List.mem_singleton]
+  rintro t (⟨t', ht', rfl⟩ | rfl)
+  · exact h t' ht'
+  · rw [hsb]; decide
+
+/-- The eight bytes of the `call_mut` slot (`claimOnceSlot`) in `d`. -/
+def slotBytes (d : DataMem) : List UInt8 :=
+  (List.range 8).map fun i ↦ (d.get? (claimOnceSlot.1 + BitVec.ofNat 64 i)).getD 0
+
+theorem slotBytes_length (d : DataMem) : (slotBytes d).length = 8 := by simp [slotBytes]
+
+/-- The slot holds its bytes where it is data memory. -/
+theorem bytesAt_slotBytes {d : DataMem} (h : Mapped d claimOnceSlot.1 8) :
+    BytesAt d claimOnceSlot.1 (slotBytes d) := by
+  intro i hi
+  have hi8 : i < 8 := by rwa [slotBytes_length] at hi
+  have hs := h i hi8
+  simp only [slotBytes, List.getElem_map, List.getElem_range]
+  revert hs
+  cases d.get? (claimOnceSlot.1 + BitVec.ofNat 64 i) <;> simp
+
+end
+
+end
+
+end ProverAsm.Commit.X64.Keep

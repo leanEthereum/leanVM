@@ -365,8 +365,19 @@ def runLayersTables : List (Label × List UInt8) :=
 def transformTables : List (Label × List UInt8) :=
   runLayersTables ++ [(".Lanon.8452a034753561ef8dfe2924a1481160.106", List.replicate 8 0)]
 
-/-- `commit_keeping`'s read-only data: `standard`'s and `transform`'s. -/
-def commitTables : List (Label × List UInt8) := standardTables ++ transformTables
+/-- `ZERO_STATE`, the zero Keccak state whose address `MerkleBuilder::absorb` hands `hash_many_from_state_uninit`
+for the climb to the cut: 200 zero bytes (`.zero 200` in `.rodata..Lanon.8452a034753561ef8dfe2924a1481160.226`,
+the pinned assembly's line 455000). -/
+def zeroStateTable : Label × List UInt8 := (".Lanon.8452a034753561ef8dfe2924a1481160.226", List.replicate 200 0)
+
+/-- The read-only data `MerkleBuilder::absorb` and its callees read: `ZERO_STATE` and
+`hash_many_from_state_uninit`'s tables. -/
+def absorbTables : List (Label × List UInt8) := zeroStateTable :: Keccak.hashManyTables
+
+/-- `commit_keeping`'s read-only data: `standard`'s, `transform`'s and `absorb`'s but the round constants
+(`Keccak.rcLabel`), which `CommitPre` states apart (`RcAt`). -/
+def commitTables : List (Label × List UInt8) :=
+  standardTables ++ transformTables ++ absorbTables.filter (·.1 ≠ Keccak.rcLabel)
 
 /-! ## The vtables -/
 
@@ -465,7 +476,8 @@ def claimOnceClosureLabel : Label :=
 /-- The offset of a `dyn FnMut` vtable's `call_mut` slot. -/
 def vtableCallMut : Nat := 32
 
-/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes. -/
+/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes, in `.data.rel.ro` (the pinned assembly's line 453811):
+a relocated word the loader fills with `claimOnceClosureLabel`'s address. -/
 def claimOnceSlot [Kraken.Labels] : BitVec 64 × Nat :=
   (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut, 8)
 
@@ -1262,9 +1274,10 @@ the jobs `transform` publishes (`commitVtables`, `transformVtables`); the `call_
 that initializes the Merkle builder's flags, which `absorb` hands to `Once::call` (`ClaimOnceVtableAt`); the round
 constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
 (`PanicFree`); the tables, the vtables
-(`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
-runtime's or the pool's (`RodataSafe`). The message, the fields, the tables, the vtables and the round constants
-are apart, off the stack, none of the runtime's.
+(`vtableRegions`, read after the fragment's first allocations), the round constants, the `call_mut` slot
+(`claimOnceSlot`, in `.data.rel.ro`) and the counter none of the runtime's or the pool's (`RodataSafe`). The
+message, the fields, the tables, the vtables, the round constants and the `call_mut` slot are apart, off the stack,
+none of the runtime's.
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1276,7 +1289,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
@@ -1288,7 +1301,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot])
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

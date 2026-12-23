@@ -14,7 +14,7 @@ the caller's facts `keepX` (the windows' blocks absorbed in order).
 
 - `keepX_step`: one window on, its blocks absorbed (`sinkStep`'s `hX`).
 - `keepModel_start`: it holds at the pins' entry (`PinStart`), of `new`'s builder, no block begun
-  (`rep_of_builderAt`, `inv_of_pin`).
+  (`rep_of_builderAt`, `inv0_of_pin`).
 - `keepModel_frame`, `keepModel_regions`: it reads only the builder (`ModelFrame`), whose nodes and counters
   lie in its regions (`sinkFoot`'s `hIB`).
 - `flags_of_pin`, `keepArena_rt`, `read_off_F`: the sink's side conditions at the pins: the flags' `G0` bytes at
@@ -70,17 +70,18 @@ theorem keepX_step (hcx : KeepCtx cx T lanes m0 msg) (hbb : keepLog T m0 + pin.b
 
 omit [Kraken.Labels] in
 /-- The invariant's bytes are none of those `Out` reads the places at (`F`): the header's but its `OnceLock`,
-and the units' slices, a region apart from the header. -/
+and the units' slices and the tables, regions apart from the header. -/
 theorem read_off_F {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
-    {Arena Free : BitVec 64 → Prop} {d : DataMem} (hI : MerkleInv p base units uptr N cut lh [] Arena Free d) :
-    ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N [] q := by
+    {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d : DataMem}
+    (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
+    ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q := by
   have hnwp : NoWrap p mbBytes := hI.2.2.2.2.1 _ List.mem_cons_self
   have hnwu : NoWrap units (16 * (Nat.log2 N + 1)) :=
     hI.2.2.2.2.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hap : Apart p mbBytes units (16 * (Nat.log2 N + 1)) :=
     (List.pairwise_cons.mp hI.2.2.2.2.2).1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
   intro q hF hr
-  rcases hr with ⟨i, hi, hno, rfl⟩ | ⟨j, hj, hu⟩ | ⟨t, ht, -⟩
+  rcases hr with ⟨i, hi, hno, rfl⟩ | ⟨j, hj, hu⟩ | ⟨t, ht, hr⟩
   · simp only [MerkleInst.F, InRange, mbFlagsLen] at hF
     simp only [mbBytes] at hi
     simp only [mbFlagsPtr, mbOnce] at hno
@@ -90,7 +91,12 @@ theorem read_off_F {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut 
   · have hq : InRange p mbBytes q :=
       ProverAsm.Runtime.InRange.of_off hnwp (show mbFlagsLen + 12 ≤ mbBytes by decide) hF
     exact not_inRange_both hap hnwp hnwu hq (ProverAsm.Runtime.InRange.of_off hnwu (by omega) hu)
-  · exact absurd ht List.not_mem_nil
+  · have hq : InRange p mbBytes q :=
+      ProverAsm.Runtime.InRange.of_off hnwp (show mbFlagsLen + 12 ≤ mbBytes by decide) hF
+    have hmem : (t.1, t.2.length) ∈ (merkleRegions p base units uptr N cut tabs).tail :=
+      List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map_of_mem ht)))
+    exact not_inRange_both ((List.pairwise_cons.mp hI.2.2.2.2.2).1 _ hmem) hnwp
+      (hI.2.2.2.2.1 _ (List.mem_of_mem_tail hmem)) hq hr
 
 /-- The counters' boxes are as many as the levels, `uptr j` level `j`'s. -/
 theorem ups_of_pin {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches} {d : MachineData}
@@ -130,7 +136,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell
 theorem b_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     pin.b ≤ 1 ∧ keepLog T m0 + pin.b ≤ codeLogOf m0 :=
-  ⟨by rcases hps.2.2.2.2.2.2.2.2 with e | ⟨e, -⟩ <;> omega, keepLog_add_b h hps.2.2.2.2.2.2.2.2⟩
+  ⟨by rcases hps.2.2.2.2.2.2.2.2.1 with e | ⟨e, -⟩ <;> omega, keepLog_add_b h hps.2.2.2.2.2.2.2.2.1⟩
 
 /-- The codeword's log is at least `1`, a row of a word or more. -/
 theorem log_rw_pos (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
@@ -164,12 +170,12 @@ theorem keepArena_rt :
 
 /-- **The model's part at the pins' entry**: memory there represents `new`'s builder with no block begun, from
 itself (`rep_of_builderAt`, a run of `new`'s builder: `Ctx.pre_new`), and meets the sink's invariant
-(`inv_of_pin`); the flags not allocated, every task of the tree at its first step. -/
+(`inv0_of_pin`); the flags not allocated, every task of the tree at its first step. -/
 theorem keepModel_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hcx : KeepCtx cx T lanes m0 msg) (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     keepModel cx σ0 T sc lanes m0 msg pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem := by
   have hB := hps.2.2.1.1
-  have hI := inv_of_pin h hS hps
+  have hI := inv0_of_pin h hS hps
   have hrun : ∃ B0 C B φ, cx.Run (builder0 lanes m0, cx.pcsOf fun _ ↦ false) B0 C B φ := by
     obtain ⟨B0, φ, hr⟩ := Ctx.pre_new (cx := cx) (rwOf m0) (nLanesOf m0) 64
       (by rw [hcx.hh, hcx.hl, hcx.hc]; rfl) (hcx.hlh.trans rfl)
