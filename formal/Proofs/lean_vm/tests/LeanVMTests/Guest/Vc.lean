@@ -54,8 +54,8 @@ The parts, in order:
 ## The guest's advice text against its data
 
 `scripts/guest-export` writes the guest's advice twice: as the text the executor parses
-(`Data.adviceText`, `parseAdvice`) and as data (`Spec.Data.AdviceHints`), which the alignment's
-hints are proved to be (`EndExec.advAl_alignA`). The text parses to the data.
+(`Data.adviceText`, `parseAdvice`) and as data (`Spec.Data.AdviceHints`), which the placed functions' hints are checked
+to be (`GuestChecks.moded`). The text parses to the data.
 -/
 
 section
@@ -1355,7 +1355,7 @@ def block (P : List E) (S : KeccakState) (k : ℕ) : KeccakState :=
   keccakF1600 (stateOfCells (fun c ↦ cellsOfState S (inLayout k) c +
     if c.val < 9 then (P.drop (17 * k / 2)).getD c 0 else 0) (inLayout k))
 
-/-- `emit_keccak_message` over the cells `P`, `B` blocks after the state `S0`. -/
+/-- The sponge over the cells `P`, `B` blocks after the state `S0`. -/
 def chain (P : List E) (S0 : KeccakState) (B : ℕ) : KeccakState := (List.range B).foldl (block P) S0
 
 /-- The output cells of a state: its first two cells in the even layout. -/

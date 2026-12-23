@@ -2,8 +2,7 @@
   LeanVM.Guest.Memory.Uniform
 
   Layouts of buffers in memory, and the uniform placed form of a function's completeness (`CompleteAtB`), its
-  composition along a caller's calls, and its lift from the `Rel`-level completeness of pure functions. Ported
-  from leanVM `3f7dc219`'s `B1/Main/Restrict.lean` and `B1/Uniform.lean`.
+  composition along a caller's calls, and its lift from the `Rel`-level completeness of pure functions.
 -/
 
 module

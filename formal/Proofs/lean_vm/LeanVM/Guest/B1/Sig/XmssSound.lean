@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 
 `xmssRef_sound`: when the reference commands hold of the names' words `ρ`, there are a claim `cl`
 and a signature `sig` such that the five words at `signer` are the cells of the claim's bytes
-(`cellsOfBytes`, `Statement/LeanVmGuestProver.lean`) and `sig` verifies the claim with Keccak-256. The pieces are the prologue (`xPrologue_sound`: the claim's cells), the
+(`cellsOfBytes`, `Spec/Guest/Prover.lean`) and `sig` verifies the claim with Keccak-256. The pieces are the prologue (`xPrologue_sound`: the claim's cells), the
 windows (`xWindows_sound`: the leaf index and the path), the groups (`xGroups_digest`,
 `xGroups_chains`: the codeword and the chains), the key (`xKey_sound`: the leaf) and the digest
 (`xDigest_glue`); `xmss_verify_of_bytes` puts them together. The signature is read off the words:

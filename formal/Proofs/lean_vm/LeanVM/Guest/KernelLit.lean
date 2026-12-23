@@ -79,7 +79,7 @@ when it adds the theorem. Its evaluator is not compiled code:
 * **Substitution, no sharing.** It beta-reduces by substitution and shares no evaluation between the
   copies of a term, nor between declarations: two theorems that start from the same costly term
   evaluate it twice. A value read many times is evaluated first and handed on as a value
-  (`Exec.natSeq`, `seqN`, the `seq` of `ExecCore.lean`, `Bridge.AlignCtx.seq`), and a common part of
+  (`Exec.natSeq`, `seqN`, the `seq` of `ExecCore.lean`), and a common part of
   several checks is computed once into a literal (`kernel_lit`, `KernelLit.lean`; `KernelRfl.lean`;
   a heap certificate's tries, `HLoc.gOfL`).
 * **Caches.** It caches `whnf` and definitional-equality results, keyed by the term's hash, so a
@@ -480,7 +480,7 @@ checked by the kernel alone: the elaborator's unifier walks a long list one recu
 element (`coreOf j`, `certOf j` far into the guest's functions), where the kernel does not.
 `kernel_rfl x : a = b using h` proves it as `h rfl` instead, `h` a lemma whose conclusion is the
 statement and whose last hypothesis an equation the kernel checks by `rfl`: `h` reads `a` in a
-faster form (an entry of a list by index, from a trie, `Bridge.fnOf_of_idx`).
+faster form (an entry of a list by index, from a trie).
 `kernel_rfl x : a = b on_copies` checks `a` against `b` with each definition that has a
 `kernel_copy` copy read as the copy (`onCopies`); each template `b` is made of must have one. -/
 syntax (name := kernelRfl) (docComment)? ("private ")? "kernel_rfl " ident " : " term

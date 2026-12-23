@@ -10,7 +10,7 @@ public import Spec.Verifier.Lib
 # Phase 6: the model simulates `keccakPhase`
 
 Each transcript-reading function of `NativeVm/Model/KeccakGkr.lean` simulates the corresponding
-steps of `Statement/Verifier/Keccak.lean` and `Statement/Verifier/Lib.lean`. The pure steps are
+steps of `Spec/Verifier/Keccak.lean` and `Spec/Verifier/Lib.lean`. The pure steps are
 related by `NativeVm/Equiv/KeccakPure.lean`. The claims are read through `KeccakClaimW.toSpec`,
 and `KeccakRel` reads the opening point and slices through `EW.toE`.
 -/

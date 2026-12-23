@@ -19,8 +19,7 @@ public import Mathlib.Algebra.Group.Defs
 
 `tbSquares n x` is `x, x², x⁴, …` (`n` terms), computed by one squaring an entry, never by a naive
 power; `tbGSquaresBits` lists `g^(2^j)`, `j < 34`, as 64-bit words, checked against it by kernel
-decision (`eOfNat_tbGSquaresBits`). Ported from the BLAKE2s-era `Value/Tables` (branch `mumbai`),
-local until a shared module has it.
+decision (`eOfNat_tbGSquaresBits`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -32,7 +31,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 /-- `SIZE_BITS`. -/
 abbrev tbSizeBits : ℕ := guest_const% SIZE_BITS
 
-/-- `n` successive tbSquares from `x`: `x, x², x⁴, …`, as `sq_run *= sq_run` computes them. -/
+/-- `n` successive tbSquares from `x`: `x, x², x⁴, …`. -/
 def tbSquares {R : Type} [Mul R] : ℕ → R → List R
   | 0, _ => []
   | n + 1, x => x :: tbSquares n (x * x)

@@ -1,5 +1,5 @@
-//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and the prover, which executes and proves
-//! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
+//! The leanVM instruction set, which the guest's compiler, written in Lean, emits and the prover executes and
+//! proves: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
 //! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
 //! [`Stats`].
@@ -291,9 +291,8 @@ pub enum RHint {
     FieldLimbs { value: Off, base: Off, len: u32 },
     /// Write `m[fp+value]⁻¹` to `m[fp+dst]`, or `0` when the value is zero.
     /// Untrusted: `assert a != b` multiplies the two back together and asserts
-    /// `1`, which a zero value cannot satisfy (`FnLower::lower_assert_ne`).
+    /// `1`, which a zero value cannot satisfy.
     Inverse { value: Off, dst: Off },
-    /// Prover-side debug print (`print(...)` in the zkDSL): display the value
-    /// of `m[fp+cell]` at this program point. Witness generation only.
+    /// Prover-side debug print: display the value of `m[fp+cell]` at this program point. Witness generation only.
     Print { label: String, cell: Off },
 }

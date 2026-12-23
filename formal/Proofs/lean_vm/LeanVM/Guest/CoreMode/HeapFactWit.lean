@@ -24,10 +24,7 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
 * a run inside a run: its bounds compared by `LoLe` and `HiLe`, each from one of the checker's
   cases (`loLe_eq`, `loLe_const`, `loLe_succ`; `hiLe_eq`, `hiLe_const`, `hiLe_lt`, `hiLe_pred`, `hiLe_next`,
   `hiLe_constFact`); `run_of_subR` (a residual `subR`);
-* a value's monomial: `env_base`, `env_const`;
-* a callee's signature at a site: a post cell or run instantiated
-  (`instC`, `instR`) written where its slot form is (`w_of_inst`, `run_of_inst`) and conversely (`inst_of_w`,
-  `inst_of_run`).
+* a value's monomial: `env_base`, `env_const`.
 -/
 
 namespace LeanVM.Guest.CoreMode

@@ -16,8 +16,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # B1 of the bus and the tables: machinery
 
-Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`), beside
-`B1/Common/Basic` (words, loads, `stmtsEqb`, `setv`):
+Beside `B1/Common/Basic` (words, loads, `stmtsEqb`, `setv`):
 
 * `tb_rel_pre`: a function's relation is its body's;
 * `tb_holds_slice`, `tb_holds_atom`, `tb_holds_callIf`: a run of a `ret`-free body's statements

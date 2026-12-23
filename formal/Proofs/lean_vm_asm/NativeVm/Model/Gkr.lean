@@ -6,7 +6,7 @@ public import Spec.Verifier.Bus
 /-!
 # Phase 3a: the bus's GKR walk
 
-Models `gkrStep`, `gkrLayers` and `verifyGkrGrandProducts` (`Statement/Verifier/Bus.lean`,
+Models `gkrStep`, `gkrLayers` and `verifyGkrGrandProducts` (`Spec/Verifier/Bus.lean`,
 `bus.rs`).
 
 `verifyGkrGrandProducts depth` **reads** the shared and count roots, then walks the push, pull and

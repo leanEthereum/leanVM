@@ -33,7 +33,7 @@ import Mathlib.RingTheory.SimpleRing.Principal
 /-!
 # `certify_placement`'s residuals
 
-At an honest frame (`TopAt`) the frame's function is `certify_placement`, an instance whose body
+At an honest frame the frame's function is `certify_placement`, an instance whose body
 holds at its valuation (`Res.holds_of_valid`) and whose `g_squares` is the exponent tables
 (`(certify_placement, 1, .tab)` in `Res.carried`, `carryQ_all`). B1's decomposition of the body
 (`holds_cpGroup`, `CpFacts`) then gives (`cp_keys`): each group's key word, `g^(κ·RANK_STRIDE)`

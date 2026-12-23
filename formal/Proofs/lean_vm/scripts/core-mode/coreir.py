@@ -72,7 +72,7 @@ def pack_of():
 
 def frame_runs(body):
     """A `frameAddr` atom in the body, nested statements included: a function whose frame walk the core route checks
-    itself, with the frame run cells the walk's states hold at its returns or its tail call (`frameCoreK`)."""
+    itself, with the frame run cells the walk's states hold at its returns or its tail call."""
     for s in body:
         if s[0] == 'a' and s[1][0] == 'frameAddr':
             return True

@@ -1,5 +1,5 @@
 """The core route's loop helpers (`LeanVM/Guest/CoreMode/HeapC.lean`): bodies of atoms and calls, their tail call to themselves and `ret []`, checked by `heapOkC`'s loop rules
-with the function's heap signature its mode signature's translated (`CoreMode.sigOkLP`: `loopc.py`'s helpers, its pointer
+with the function's heap signature its mode signature's translated (`loopc.py`'s helpers, its pointer
 runs `preP`/`postLP` as `prePR`/`postPR`) and each
 callee's its mode signature's (as `callc.py`). The certificate's witnesses come from the emitter's
 solver (`emitc.solve`) in `infer.py`'s pass at those signatures, which must not grow.
@@ -24,7 +24,8 @@ HELD = set()
 
 def candidates(S=None):
     """Loop helpers: atoms and calls, the tail `callIf` to itself with a word per parameter, `ret []`; or
-    (`CoreMode.loopBB`) a body with branches and `match`es, its statements before the tail (nested ones included) atoms, calls, branches, `match`es."""
+    a body with branches and `match`es, its statements before the tail (nested ones included) atoms, calls, branches,
+    `match`es."""
     out = []
     for k in sorted(I.IS_LOOP):
         params, body = CORE[k]
@@ -37,7 +38,7 @@ def candidates(S=None):
         nkinds = {s[0] for s in I.stmts(body[:-2])}
         if k in HELD:
             continue
-        # (`CoreMode.isBS`: conditional calls of other functions too)
+        # conditional calls of other functions too
         if kinds & {'ite', 'match'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf', 'dispatch'} and \
                 all(I.callee(s[2]) != k for s in I.stmts(body[:-2]) if s[0] == 'callIf'):
             out.append(k)
@@ -49,7 +50,7 @@ def candidates(S=None):
 
 
 def own_of(k, S, drop=(), extra=()):
-    """The loop helper's own heap signature (`CoreMode.sigOkLP`), with the guarantees `extra` stated besides and
+    """The loop helper's own heap signature, with the guarantees `extra` stated besides and
     `drop` left out, `(field, item)` (`callc.infer_one`'s)."""
     params, body = CORE[k]
     np = len(params)
@@ -60,18 +61,18 @@ def own_of(k, S, drop=(), extra=()):
         raise No('no self cell')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('header')
-    # `CoreMode.LoopOkC.rdFree`: a range check or `touch` reads memory only where the loop guarantees no pointer run (a
+    # a range check or `touch` reads memory only where the loop guarantees no pointer run (a
     # `frameAddr`'s cells are written at the tail call, `CoreMode.faTail`, which the frame walk checks)
     mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
     if mem_read and G['postLP']:
         raise No('memory read')
-    # `CoreMode.tailPass`: the parameters' cells the tail call passes on unchanged
+    # the parameters' cells the tail call passes on unchanged
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)
     G2['preP'], G2['postLP'] = [], []
     # the caller's cells as ghost slots
     own = loopc.own_sig(G2, np, ps, callc.gl_of(k) or None)
-    # `sigOkLP`: the loop's pointer runs, its preconditions' and its loop's, translated, offsets as they are
+    # the loop's pointer runs, its preconditions' and its loop's, translated, offsets as they are
     for f, src, kps in (('prePR', G['preP'], ps), ('postPR', G['postLP'], loopc.exp_cells(G))):
         for r, offs in src:
             if list(offs) != sorted(set(offs)):
@@ -108,10 +109,10 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
     calls = []
     for s in I.stmts(body[:-2]):
         if s[0] == 'callIf':
-            # a conditional call of another function (`CoreMode.callsBL`): checked as a call returning nothing
+            # a conditional call of another function: checked as a call returning nothing
             calls.append(('call', s[2], s[3], []))
         elif s[0] == 'dispatch':
-            # a dispatch (`CoreMode.callsBL`): each callee checked as a call
+            # a dispatch: each callee checked as a call
             calls += [('call', f, s[3], s[4]) for f in s[2]]
         elif s[0] == 'call':
             calls.append(s)
@@ -135,7 +136,7 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
         if h.postP:
             raise No('callee pointer base')
         callc.exp_bounds(h, s[2], body, np, callc.exp_cells(G))
-        # `CoreMode.fitBL`: a callee's pointer run's run (its loop's too) is a run it guarantees written
+        # a callee's pointer run's run (its loop's too) is a run it guarantees written
         for r, _ in Gf['postP'] + Gf['postLP']:
             try:
                 q = callc.runX(r, len(s[2]) + len(s[3]))
@@ -177,7 +178,7 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
     if pas.fails or Sv.miss:
         raise No('unwitnessed: ' + str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
     # frame run cells guaranteed at return only where the guarantees need them, beside a pointer run and each within
-    # its run (`CoreMode.LoopOkC.fas`)
+    # its run
     fas, H.fas = H.fas, []
     if EM.check(k, H, sigOf) is not None:
         H.fas = fas
@@ -185,14 +186,14 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
             raise No('frame run cells')
         if EM.check(k, H, sigOf) is not None:
             raise No('recheck')
-    # `CoreMode.hiRes`: a linked upper bound over the parameters, its exponent by a residual
+    # a linked upper bound over the parameters, its exponent by a residual
     gl = callc.gl_of(k) or None
     for r in G['preR']:
         q = loopc.run_h(r, np, gl)
         if q is not None and q[3][0]:
             hi = EM.cidx(q[3], np)
             if len(q[3][0]) == 1 and q[3][0][0][0] >= I.GB and q[3][0][0][1] == 1 and q[3][1] == 0:
-                # a ghost slot's exponent (`CoreMode.hiG`), by its family's residual over the ghost's value
+                # a ghost slot's exponent, by its family's residual over the ghost's value
                 x = ('lt', ('num', 0), ('val', q[3][0][0][0]))
                 if x not in H.res:
                     H.res.append(x)
@@ -200,7 +201,7 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
             if any(b >= np for b, _ in q[3][0]) or not any(x[0] == 'lt' and x[2] == hi for x in H.res):
                 raise No('linked bound without residual')
     import callcres
-    # `CoreMode.offRes`: an entry run's bound a parameter's exponent plus an offset, its cell one the tail call passes
+    # an entry run's bound a parameter's exponent plus an offset, its cell one the tail call passes
     # on, the room for the offset by the parameter's exponent fact as a residual
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     for b in [bd for r in list(G['preR']) + [p[0] for p in G['preP']] for bd in (r[1], r[2])]:

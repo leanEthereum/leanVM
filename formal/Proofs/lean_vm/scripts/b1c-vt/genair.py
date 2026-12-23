@@ -1,7 +1,7 @@
 import os, sys
 # usage: python3 -I genair.py  writes Tables/Vt/Air.lean (each table's weight and form value, on the window
 # `VtF`; their sum `air_acc`; the final claim).
-# First run: python3 -I dump.py ../../LeanVM/Guest/Data/Core00.lean vt_ir.txt (from this directory).
+# First run: python3 -I dump.py ../../LeanVM/Guest/Data vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write

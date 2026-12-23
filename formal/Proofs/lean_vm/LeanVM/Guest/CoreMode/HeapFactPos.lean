@@ -28,7 +28,6 @@ what a path has written before each position it runs. Here:
 * `readsOkP_of_pos`: the needs of every event of a path (`ReadsOkP`, `HeapCSpec`'s) written, from each run
   statement's needs written at its position; `wAt_ret`: what is written at a `ret`'s position is written by the path's
   events (its guarantees, `PostOkC`).
-* At a `ret` (`retC1_ok`'s parts): `retEq_of_eq`, `retV_of_sv`, `retM_of_env`.
 * The facts a statement establishes (`HeapCStmt.lean`'s steps, restated): a call's guarantees at its words
   (`wAt_call`), at `q + 1`.
 -/

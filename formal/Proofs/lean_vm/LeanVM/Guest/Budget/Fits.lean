@@ -27,7 +27,7 @@ counts of `work`, each child charged at most at the largest opening arm, `μ = 3
 `SignatureClaimsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25` words) and each
 opcode's instructions at most `2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`), the
 instructions within the executor's step limit, and the coverage table below `2^23` (`GuestLimits.of_limits`), what the
-executor's completeness on the guest needs (`EndExec.execute_guest_complete`).
+executor's completeness on the guest needs (`EndExec.guestExecution_complete_holds`).
 -/
 
 namespace LeanVM.Guest.Budget

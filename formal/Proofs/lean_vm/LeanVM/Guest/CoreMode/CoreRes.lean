@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.CoreRes
 
   The residuals the core route takes, by family: a heap certificate's statements on core names that
-  its honest instances make true (`HonF.res`, discharged in `EndExecCoreRes`).
+  its honest instances make true (`resFam_inst`, in `EndExecCoreRes`).
 -/
 
 module

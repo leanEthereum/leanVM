@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.B1.Digest.Chain
 
-  A chain of `KECCAK`s over message cells (`keccak` and `keccak_cells`, as `emit_keccak_message`
-  lowers them), as a relation on words, its digest and its state, and a checker, by kernel
-  evaluation, that a straight-line list of atoms holds one.
+  A chain of `KECCAK`s over message cells (what `keccak` and `keccak_cells` emit), as a relation on words, its digest
+  and its state, and a checker, by kernel evaluation, that a straight-line list of atoms holds one.
 -/
 
 module

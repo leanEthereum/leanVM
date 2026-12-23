@@ -2,8 +2,7 @@
   LeanVM.Guest.B1.Place.OsKids
 
   The callees of a straight-line body placed in sequence: blocks reading fixed words, and per
-  level a loop whose layout depends on where it is placed, then callees reading it. Ported from
-  mumbai's `B1/Whir/OsKids.lean`.
+  level a loop whose layout depends on where it is placed, then callees reading it.
 -/
 
 module

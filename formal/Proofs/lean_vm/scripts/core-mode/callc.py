@@ -40,7 +40,7 @@ def top_ok(s):
 
 
 def nest_sel(params, s):
-    """`CoreMode.nestSel` but for the selectors' cells: each dispatch nested in the branch `s` on a parameter."""
+    """Each dispatch nested in the branch `s` on a parameter."""
     return s[0] != 'ite' or all(x[1] in params for b in (s[2], s[3]) for x in I.stmts(b) if x[0] == 'dispatch')
 
 
@@ -997,8 +997,8 @@ def split_check(k, H, sigOf):
 
 
 def has_fa(body):
-    """Not `CoreMode.noFA`: a `frameAddr` atom anywhere in the body (then `CoreOk.faret` checks the frame run cells
-    the guarantees take at the returns, `CoreMode.faNeed`)."""
+    """Not `CoreMode.noFA`: a `frameAddr` atom anywhere in the body (then the
+    frame run cells the guarantees take at the returns are checked, `CoreMode.faNeed`)."""
     for s in body:
         if s[0] == 'a' and s[1][0] == 'frameAddr':
             return True

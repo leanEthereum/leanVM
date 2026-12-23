@@ -204,7 +204,7 @@ def xorByte (cs : List E) (pos v : ℕ) : List E := cs.modify (pos / 16) (· + b
 /-- The cells the last of the `len / 136 + 1` blocks reads up to (`read`). -/
 def padRead (len : ℕ) : ℕ := 17 * (len / rate) / 2 + 9
 
-/-- **`emit_keccak_message`'s cells for a message of `len` bytes**: the cells zero-extended to
+/-- **The padded cells of a message of `len` bytes**: the cells zero-extended to
 `padRead len`, `0x01` XORed into byte `len` and `0x80` into the last block's last byte. -/
 def padCells (cells : List E) (len : ℕ) : List E :=
   xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len 0x01)

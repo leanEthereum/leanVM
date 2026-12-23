@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Whir.TemplatesK
 
   `open_stacked`'s templates and its helpers', copied with the fast forms of the library functions
-  they call (`Sig.XmssSegK`), for the bodies' checks and the arms' (`Place.ArmK`).
+  they call, for the bodies' checks and the arms' (`Place.ArmK`).
 -/
 
 module
@@ -16,9 +16,8 @@ public import LeanVM.Guest.FormsK
 /-!
 # `open_stacked`'s templates on fast forms
 
-`kernel_copy verbatim` copies the templates of `open_stacked` and its helpers (`SlowT`) as
-`Sig/XmssSegK.lean` does `main_loop2`'s: `++`, `List.map`, `List.range`, `if` and `g^e` replaced by
-their fast forms, each copy `X.kc` with `X.kc_eq : @X.kc = @X`, for `kernel_rfl … on_copies`.
+`kernel_copy verbatim` copies the templates of `open_stacked` and its helpers (`SlowT`): `++`, `List.map`, `List.range`,
+`if` and `g^e` replaced by their fast forms, each copy `X.kc` with `X.kc_eq : @X.kc = @X`, for `kernel_rfl … on_copies`.
 -/
 
 namespace LeanVM.Guest.B1.Whir

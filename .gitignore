@@ -95,9 +95,8 @@ __pycache__/
 /formal/Proofs/lean_vm/tests/fixtures/verifier/
 # What `Proofs/lean_vm/scripts/b1c-vt` writes
 /formal/Proofs/lean_vm/scripts/b1c-vt/**/vt_ir.txt
-# What the core route's, the hint bridge's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`,
-# `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
-# (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
+# What the core route's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`, `core-mode`, `decoder`
+# steps): never committed either.
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean

@@ -22,8 +22,7 @@ record, at `queries[g^(qWins + j)]`.
 A walk (`walk_path`, inline in `opening_first` and in `opening_queries`' loops) opens the query a
 hinted, range-checked slot names and dispatches on its path windows, `pwN pd` of them at path
 depth `pd = d - cd`, each read through the record's pointer. `QWins` is what those dispatches
-need of the records: the functions on the way from `open_stacked` assume it of their `queries`
-and `n_last` (`qwTag`, `lqTag`).
+need of the records: the functions on the way from `open_stacked` assume it of their `queries` and `n_last`.
 
 They are defined here so that the check context, and with it the kernel-checked certificates and the
 decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean` re-exports them).

@@ -7,7 +7,7 @@ public import NativeVm.Model.Program
 # The verifier
 
 Models `verifyWith (m := Id) keccakF1600 bytecode publicInput proof`
-(`Statement/Verifier/Lib.lean`) on the prepared program (`Program`, `prepare`): the seed
+(`Spec/Verifier/Lib.lean`) on the prepared program (`Program`, `prepare`): the seed
 (`spongeSeedWith`, the IV the program's first four words), the walk (`verifyExecution
 computedBytecodeValue`), and the end check (`runProof`: the proof's bytes all read).
 

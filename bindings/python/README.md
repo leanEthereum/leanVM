@@ -73,7 +73,7 @@ A key is a 32-byte seed. `VrfKey.from_seed(seed)` builds the key over the full t
 
 ## Build and test
 
-Needs Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)) and [uv](https://docs.astral.sh/uv/). From `bindings/python`:
+Needs Rust (and `curl`, or the Lean toolchain: see [Build and test](../README.md#build-and-test)) and [uv](https://docs.astral.sh/uv/). From `bindings/python`:
 
 ```bash
 uv run --extra dev pytest tests/ -v

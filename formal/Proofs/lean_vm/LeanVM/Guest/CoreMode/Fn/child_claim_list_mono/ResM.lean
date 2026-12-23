@@ -40,7 +40,7 @@ instance of `child_claim_list_mono` has counts not all `g^0`.
 
 `monoQ_all`: at every honest instance (`MonoOk`, the checks), by `Res.insts_down`: called by
 `child_claim_list_mono`, its own valuation's replay (`Res.mono_replay`) gives the arguments, the header the
-call site's (`H_eq_kidHdr`), the cells the frame's; a frame loop's tail call keeps the header and the
+call site's, the cells the frame's; a frame loop's tail call keeps the header and the
 records and steps the counter; called by `child_claim_list_digest` past its empty list's branch,
 `child_claim_list_mono` gets `list_split`'s counts of a nonzero count.
 

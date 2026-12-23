@@ -17,9 +17,8 @@ The core IR keeps a function's relations, not its frame: it names a value only w
 elaboration makes values wherever it runs (`B.fresh`, `B.freshRun`). The trace says what each of these is, and each
 moves cells:
 
-* a value no statement names (a `StackBuf` cell never read, the destination of an `@inline` call
-  whose return aliases a run or an address, the site of an `@inline` call): the trace marks it
-  `Kind.unnamed` and it takes no cell;
+* a value no statement names (a `StackBuf` cell never read, the destination of an `inline_fn` call whose return aliases
+  a run or an address, the site of an `inline_fn` call): the trace marks it `Kind.unnamed` and it takes no cell;
 * which values are no cell at all: an `addr` pointer, the return area;
 * which constants, sums, products and loads placement takes from a pool, and which it writes into a
   cell of their own (an operand's against a stored value, a message's padding byte, an anchor); a
@@ -59,7 +58,7 @@ inductive Kind where
   pool's cell if the scope holds one, else the next free one, written by the statement that
   follows. -/
   | pooled
-  /-- A value no statement of the function names, such as the site of an `@inline` call
+  /-- A value no statement of the function names, such as the site of an `inline_fn` call
   (`Core.Seg.i`): no cell. -/
   | unnamed
   /-- An `addr` pointer: no cell, the frame pointer and an offset. -/
@@ -123,7 +122,7 @@ its returned values and its loop entry; and, for a loop helper, its constant par
 structure TracedFn where
   core : Core.Fn
   trace : Array Event
-  /-- The cells of its returned values (`returnShapes`). -/
+  /-- The cells of its returned values. -/
   rets : Nat
   /-- Of a loop helper: whether its frames are reserved in one run (the loop's body
   has no `return` and does not bind the counter), and its constant exit bound. -/

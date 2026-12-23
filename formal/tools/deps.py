@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What an edit rebuilds, from the import graph of the eight projects and the recorded build times.
+"""What an edit rebuilds, from the import graph of `PROJECTS` and the recorded build times.
 
   python3 -I tools/deps.py cone MODULE|FILE ...   what changing these modules' interface rebuilds
   python3 -I tools/deps.py slow [N]               the N slowest modules, and what rebuilds them

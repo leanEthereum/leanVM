@@ -14,9 +14,9 @@ public import LeanVM.Core.Renumber
 /-!
 # Values no statement names
 
-A function's expansion makes values its core function never names: the destination of an `@inline`
+A function's expansion makes values its core function never names: the destination of an `inline_fn`
 call whose return aliases a run or an address, a `StackBuf` cell never read, the site of an
-`@inline` call. No instruction or hint touches a cell such a value takes. `markUnnamedLines` rewrites the
+`inline_fn` call. No instruction or hint touches a cell such a value takes. `markUnnamedLines` rewrites the
 trace so that it takes none: each `alloc` event of `Kind.cell` is split into its maximal segments of
 values the core function names (`namedVals`: its parameters and `Stmt.valsList` of its body), which
 stay `Kind.cell`, and of values it does not, which become `Kind.unnamed`. Placement gives

@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Opening.TemplatesK
 
   The templates of `opening_queries`, its loops, `opening_first`, `level0_row` and `level0_rows`,
-  copied with the fast forms of the library functions they call (`Sig.XmssSegK`), for the bodies'
+  copied with the fast forms of the library functions they call, for the bodies'
   checks.
 -/
 
@@ -17,8 +17,8 @@ public import LeanVM.Guest.FormsK
 /-!
 # The opening's templates on fast forms
 
-`kernel_copy verbatim` copies the templates of `opening_queries` and `level0_row` (`Level0T`) as
-`Sig/XmssSegK.lean` does `main_loop2`'s, for `kernel_rfl … on_copies`.
+`kernel_copy verbatim` copies the templates of `opening_queries` and `level0_row` (`Level0T`), for
+`kernel_rfl … on_copies`.
 -/
 
 namespace LeanVM.Guest.B1

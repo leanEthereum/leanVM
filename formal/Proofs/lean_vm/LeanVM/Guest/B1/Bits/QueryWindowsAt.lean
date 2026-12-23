@@ -86,8 +86,8 @@ def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd
           (RegionL (qwRunL cert name fp d cd w)) fp (fs name) name [w, queries, tabs] [] []
 
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
-body sits `k` cells past the run's first. The certificates' fact (`B2C.FnStatic.run`), as
-`Lift.RunsFit` is. -/
+body sits `k` cells past the run's first. A checked fact of the placed
+guest (`runsConsecW0`), as `Lift.RunsFit` is. -/
 def RunsConsec (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs,
     Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →

@@ -124,7 +124,7 @@ parts_pieces=(pieces) targets_pieces=(guest-pieces)
 parts_placed=(placed) targets_placed=(guest-placed)
 
 part_export() {
-  step "export: the compiled guest and its digest (guest-artifact), then bytecode, source, programs (guest-export)"
+  step "export: the compiled guest and its digest (guest-artifact), then the bytecode (guest-export)"
   # The core IR before the change, for the `changes` step: that of the last run that succeeded, so kept (`pending`)
   # until a run succeeds with its changes listed. None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ] && [ ! -e .lake/guest-before/pending ]; then

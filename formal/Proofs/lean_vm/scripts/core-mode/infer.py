@@ -1217,8 +1217,8 @@ class Pass:
         return None
 
     def argword(self, st, args, a):
-        """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there
-        (`CoreMode.hpValS`), as its monomial."""
+        """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there, as its
+        monomial."""
         import callc
         n = callc.hp_val_s(self.body, args[a[1] - 2], a[2])
         return self.mono(st, n) if n is not None else None
@@ -1231,7 +1231,7 @@ class Pass:
         if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw', 'link', 'gw') for a in G.ghosts):
             # a callee's caller cells (`hp1`; a loop's or a ghost family's linked cells, `link`), the caller's own
             # parameters' words; the words at its arguments' cells (`hpw`; the callee's own parameter words, `gw`,
-            # `HSig.gw`), the values a top-level `load` names (`CoreMode.hpArgOk`)
+            # `HSig.gw`), the values a top-level `load` names
             self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] in ('hp1', 'link') else
                           self.argword(st, args, ('hpw', a[1][0] + 2, a[1][1]) if a[0] == 'gw' else a)
                           for a in G.ghosts]
@@ -1455,8 +1455,8 @@ class Pass:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
         elif G.ghosts and all(a[0] in ('link', 'fp', 'vg') for a in G.ghosts):
-            # a loop's caller's cells and frame (`CoreMode.loopGl`), or its body values (`CoreMode.vgK`): its tail call
-            # names its own ghosts (`tailG`)
+            # a loop's caller's cells and frame, or its body values (`CoreMode.vgK`): its tail call
+            # names its own ghosts
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:
             t = self.tr(st, c, args, None)

@@ -337,8 +337,7 @@ theorem stLoadT_capOf {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p 
 
 /-! ## One permutation -/
 
-/-- The value slots of a `KECCAK` without `val`: both at the scope's zero run `z`, `z + 1`
-(`keccak_pad_run() + 1`). -/
+/-- The value slots of a `KECCAK` without `val`: both at the scope's zero run `z`, `z + 1`. -/
 def zeroSlots (z : ℕ) : List V := [.n z, .n (z + 1), .n z, .n (z + 1)]
 
 /-- `fs_perm`'s `KECCAK` atom: the thirteen values `ins` it reads, the eight rate values then the

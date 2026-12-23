@@ -229,9 +229,8 @@ def keepOrder (k : Nat) : TestProgram :=
 
 /-! ## Rejected: a `HeapBuf` the back end cannot reserve before the first call -/
 
-/-- `f(a)` then `late = HeapBuf(2)`, `late[1] = a`, where `late` would pass `early`
-(`heap_buf_passing_one_that_stays_fails`): `0`: `early` in the call's arm before it; `1`: `early`
-in the other arm; `2`: the call's arm returns, and `early` is allocated before a second call. -/
+/-- `f(a)` then `late = HeapBuf(2)`, `late[1] = a`, where `late` would pass `early`: `0`: `early` in the call's arm
+before it; `1`: `early` in the other arm; `2`: the call's arm returns, and `early` is allocated before a second call. -/
 def passing (k : Nat) : TestProgram :=
   withF s!"heap_buf_passing_{k}" 1 fun ps => do
     let a := ps[0]!
@@ -264,7 +263,7 @@ def setbuf : GFn where
     return []
 
 /-- A `HeapBuf` not sized before the function's first call, or in a branch some run reaches after
-one (`heap_buf_not_sized_before_the_first_call_fails`): `0`: `late = HeapBuf(sq(g))`; `1`:
+one: `0`: `late = HeapBuf(sq(g))`; `1`:
 `late = HeapBuf(buf[1])`, a load linked before `setbuf(buf)` writes it; `2`: `if n != 1:
 late = HeapBuf(sq(n))`; `3`: `if n != 1: m = sq(n)`, then `if n != 3: late = HeapBuf(2)`. -/
 def notSized (k : Nat) : TestProgram :=

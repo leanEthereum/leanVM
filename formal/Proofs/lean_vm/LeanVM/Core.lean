@@ -2,8 +2,8 @@
   LeanVM.Core
 
   The core IR of the aggregation guest: straight-line statements over named field values, forward
-  branches, `match`, calls and loop functions, as the zkDSL compiler emits them per compiled
-  function; and its relational semantics.
+  branches, `match`, calls and loop functions, as the builder emits them per compiled function; and its relational
+  semantics.
 -/
 
 module
@@ -17,11 +17,10 @@ public import Mathlib.Data.Nat.Notation
 
 One core function (`Fn`) per function the compiler lowers: an original function, a `Const`
 specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), numbered as the compiled functions
-(`FnId`, `Fn.id`): a call names its callee by that index, never by the compiler's name, which only the front end
-(`Expand`) and the generated data's comments keep. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
-frame offset: a certificate from the compiler maps each to the frame cell holding it, several
-names possibly to one cell (the compiler shares pure results, pooled constants and repeated
-loads, which changes no relation).
+(`FnId`, `Fn.id`): a call names its callee by that index, never by the compiler's name, which only the builder (`Dsl/`)
+and the generated data's comments keep. Its values (`V`) are named by their position in the expansion (`Seg`), never by
+a frame offset: a certificate from the compiler maps each to the frame cell holding it, several names possibly to one
+cell (the compiler shares pure results, pooled constants and repeated loads, which changes no relation).
 
 **Statements.** An `Atom` is one or a few instructions on values: constants (`SET`), `+`
 (`XOR`), `*` (`MUL`), copies (`MUL` by the frame's one cell), memory words through a pointer
@@ -183,7 +182,7 @@ inductive Stmt where
   | match_ (x : V) (arms : List (List Stmt))
   /-- A call: the callee's relation on the argument and return words. -/
   | call (f : FnId) (args rets : List V)
-  /-- The conditional call ending a loop helper (`CallIfNe`): `f` runs at `c ≠ 0`. -/
+  /-- The conditional call ending a loop helper: `f` runs at `c ≠ 0`. -/
   | callIf (c : V) (f : FnId) (args : List V)
   /-- A fused `match` of calls: `fs[j]` runs at `x = g^j`, `j < fs.length`, on one shared
   frame. -/

@@ -53,7 +53,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 /-! ## Runs of products -/
 
-/-- `n` successive squares from `x`: `x, x², x⁴, …`, as `sq_run *= sq_run` computes them. -/
+/-- `n` successive squares from `x`: `x, x², x⁴, …`. -/
 def squares {R : Type} [Mul R] : ℕ → R → List R
   | 0, _ => []
   | n + 1, x => x :: squares n (x * x)

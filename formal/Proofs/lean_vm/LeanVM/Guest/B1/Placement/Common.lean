@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 /-!
 # Range checks, exponents and stack offsets
 
-Ported from the BLAKE2s-era `B1/Tables/Common` (branch `mumbai`), prefixed `tb`:
+The lemmas, prefixed `tb`:
 
 * `tb_rc_sound'`: `assert log(x) < K` on a memory image of `2^μ`
   words, `μ ≤ 32` (`rangeCheck_iff`), with a choice of the gadget's auxiliary words for an honest

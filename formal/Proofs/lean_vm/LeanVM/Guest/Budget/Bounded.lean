@@ -18,7 +18,7 @@ import LeanVM.Core.Memory.Retemp
 
 `main`'s words must be bounded before any memory exists (the honest memory is built from them),
 so each callee's size `n` must be bounded in its existential, before the memory: `CompleteAtDTB …
-T B` is `CompleteAtDT … T` with `n ≤ B` (mumbai's `CompleteAtB`, with a tree predicate); `CompleteAtDTBR` takes a predicate of the memory, for what a tree reads through it (its pops).
+T B` is `CompleteAtDT … T` with `n ≤ B` (`T` a tree predicate); `CompleteAtDTBR` takes a predicate of the memory, for what a tree reads through it (its pops).
 
 * `kidsFromInT_of_kidsDTBR`: callees with bounds `Bs` (`KidsDTBR`, their tree predicates `Ts rd`
   functions of the memory) give a total `N` at most `kidsBoundL`: each entered call's bound, each

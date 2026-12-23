@@ -1,4 +1,4 @@
-"""A loop helper's heap signature, its mode signature's translated (`CoreMode.sigOkLP`: bounds over the
+"""A loop helper's heap signature, its mode signature's translated (bounds over the
 parameters' exponents, the loop's runs `postL` among `postR`): `loopcc.py`'s, which certifies every loop helper on
 the core route (`LeanVM/Guest/CoreMode/HeapModed.lean`)."""
 import os, sys
@@ -45,7 +45,7 @@ def exp_cells(G):
 
 
 def idx_kx(G, ps, i):
-    """`CoreMode.idxKX`: `idx_k`, or an entry run's bound cell's exponent among `ps`, with no offset."""
+    """`idx_k`, or an entry run's bound cell's exponent among `ps`, with no offset."""
     if idx_k(G, i):
         return True
     return (i[0] == 'ex' and i[1][0] == 'fr' and i[2] == 0 and i[1][1] in exp_cells(G) and i[1][1] in ps and
@@ -53,7 +53,7 @@ def idx_kx(G, ps, i):
 
 
 def idx_ko(G, ps, i):
-    """`CoreMode.idxKO`: `idx_kx`, or a bound with an offset (its exponent by a residual, `CoreMode.offRes`)."""
+    """`idx_kx`, or a bound with an offset (its exponent by a residual)."""
     return idx_kx(G, ps, i) or (i[0] == 'ex' and i[2] != 0)
 
 
@@ -101,8 +101,8 @@ def run(G, np, r, ps=None, gl=None, off=False):
 
 
 def own_sig(G, np, ps=None, gl=None):
-    """The loop's heap signature, its mode signature's translated field by field (`CoreMode.sigOkLP`, its bounds
-    with the cells `ps` the tail call passes on, if given)."""
+    """The loop's heap signature, its mode signature's translated field by field (its bounds with the cells `ps` the
+    tail call passes on, if given)."""
     for f in ('ret', 'postP', 'postLP', 'preP', 'retV', 'postT', 'postC'):
         if G[f]:
             raise No('own ' + f)
@@ -112,7 +112,7 @@ def own_sig(G, np, ps=None, gl=None):
     if lo != ('ex', ('fr', 2), 0) or not par_cell(G, np, 2):
         raise No('counter')
     if hi[0] == 'ex' and hi[2] != 0:
-        # (`CoreMode.sigOkLP`: the termination fact's bounds with no offset)
+        # the termination fact's bounds have no offset
         raise No('bound offset')
     ei = idx(G, np, hi)
     h = I.Sig(np)
@@ -122,7 +122,7 @@ def own_sig(G, np, ps=None, gl=None):
     post_ps = None if ps is None else exp_cells(G)
     h.preR = [run(G, np, r, ps, gl, off=ps is not None) for r in G['preR']]
     if gl:
-        # the caller's cells linked to ghosts or to parameters the tail call passes on (`sigOkLP`),
+        # the caller's cells linked to ghosts or to parameters the tail call passes on,
         # each cell a run's base or upper bound; ghost `j` (slot `np + j`) the caller's parameter `d - 2`'s
         # word, which its parent's call passes as its `gargs` and its tail call as its own ghost
         links = sorted((b, d, kk) for d, (b, kk) in gl.items() if b >= np)
