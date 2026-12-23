@@ -194,14 +194,14 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 /-- **`J` at `transform`'s call gives the Merkle sink's clauses** (`SinkReady`), for the Merkle sink's job at the
 builder's slot `1344(%rsp)` with `MerklePre` (windows of `2^(h - b - pin.b)` tasks, the blocks' rows `blk`, as
 `transform` hands them, `hblk`), its nodes at `pin.np` and counters at `uptr` laid out apart (`Layout`), the
-scratch cells the dispatch's (`keepFree`), the flags placed at the window's buffer `pin.buf` inside `Arena`, which is of the memory the runtime
+scratch cells the dispatch's (`keepFree`), the model's flags placed at `fa` inside `Arena`, which is of the memory the runtime
 could change at the start (`hA`), rows of `8 · rwOf m0` bytes (`hrb`); the job's bytes `merkleBytes`, its heap
 `merkleHeap`; `J`'s model part `merkleModelX`. -/
 theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {cx : Ctx} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {Arena : BitVec 64 → Prop}
     {lanes : Nat} {pin : JPins} {X : Nat → Builder → (Nat → Bool) → Prop} {blk : Nat → List K}
     (hL : MerkleInst.Layout (frameAt m0 1344) pin.np uptr N cut Arena (keepFree T sc))
-    (hfa : NoWrap pin.buf cx.G0 ∧ ∀ i < cx.G0, Arena (pin.buf + BitVec.ofNat 64 i))
+    {fa : BitVec 64} (hfa : NoWrap fa cx.G0 ∧ ∀ i < cx.G0, Arena (fa + BitVec.ofNat 64 i))
     (hA : ∀ q, Arena q → RtMem σ0 T sc.lines m0.dmem q) (hrb : lh.rowBytes = 8 * rwOf m0)
     (hh : codeLogOf m0 = cx.sh.h) (hN : N = 2 ^ cx.sh.h) (h1 : 1 ≤ cx.sh.h) (hrw : 0 < rwOf m0)
     (hk : ∀ b w buf, (keepArgs m0 msg b w buf).blockLog T = cx.sh.b) (hbb : cx.sh.b + pin.b ≤ cx.sh.h)
@@ -211,7 +211,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0))) f = blk f) :
     SinkReady rt Sr σ0 T pool wp cell sc m0 msg
       (merkleJob (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena (keepFree T sc)
-        (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena pin.buf)
+        (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena fa)
         (MerklePre cx (frameAt m0 1344) pin.np uptr N cut Arena (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b))
           blk))
       (merkleBytes (frameAt m0 1344) pin.np uptr N cut) (merkleHeap (frameAt m0 1344))

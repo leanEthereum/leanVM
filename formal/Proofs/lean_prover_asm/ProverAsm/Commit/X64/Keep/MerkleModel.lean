@@ -8,8 +8,8 @@ public import ProverAsm.Commit.X64.Keep.Layout
 # `commit_keeping`'s windows: the model's part of `J` with the Merkle sink
 
 `keepModel cx … pin` is the model's part of `J` at the blocks `pin` for the Merkle sink's context `cx`
-(`KeepCtx`): `merkleModelX` at the builder's slot `1344(%rsp)` over `pin`'s buffers, the flags' bytes the
-window's buffer (`keepArena`), the scratch cells (`keepFree`), `2^b` windows of `2^(h - k - b)` tasks, and
+(`KeepCtx`): `merkleModelX` at the builder's slot `1344(%rsp)` over `pin`'s buffers, the flags' bytes
+`keepArena`, the scratch cells (`keepFree`), `2^b` windows of `2^(h - k - b)` tasks, and
 the caller's facts `keepX` (the windows' blocks absorbed in order).
 
 - `keepX_step`: one window on, its blocks absorbed (`sinkStep`'s `hX`).
@@ -17,9 +17,10 @@ the caller's facts `keepX` (the windows' blocks absorbed in order).
   (`rep_of_builderAt`, `inv_of_pin`).
 - `keepModel_frame`, `keepModel_regions`: it reads only the builder (`ModelFrame`), whose nodes and counters
   lie in its regions (`sinkFoot`'s `hIB`).
-- `flags_of_pin`, `arena_of_pin`, `read_off_F`: the sink's side conditions at the pins: the flags' `G0` bytes
-  fit the window's buffer (`G0_lt_win`), which was the runtime's or unmapped at the start and is off the
-  table's blocks; the bytes `Out` reads the places at are none the invariant reads.
+- `flags_of_pin`, `keepArena_rt`, `read_off_F`: the sink's side conditions at the pins: the flags' `G0` bytes at
+  a gap of unmapped bytes at the pins' entry (`FlagsGap`) are in `keepArena`, which is of the memory the runtime
+  could change at the start and off the table's blocks; the bytes `Out` reads the places at are none the
+  invariant reads.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -32,10 +33,10 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 
 /-- **The model's part of `J`** at the blocks `pin`, the Merkle sink's context `cx`, `T` workers, the scratches
 `sc`, the batch width `lanes`. -/
-abbrev keepModel [Kraken.Labels] (cx : Ctx) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (msg : List K) (pin : JPins) : JModel :=
+abbrev keepModel [Kraken.Labels] (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
+    (m0 : MachineData) (msg : List K) (pin : JPins) : JModel :=
   merkleModelX cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-    (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena m0 pin) (keepFree T sc)
+    (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
     (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (2 ^ pin.b) (keepX T lanes m0 msg pin)
 
 section
@@ -103,14 +104,14 @@ theorem ups_of_pin {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} 
 /-- **The model's part reads only the builder** (`ModelFrame`), at pins with an entry. -/
 theorem keepModel_frame {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
     {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
-    ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups (keepModel cx T sc lanes m0 msg pin) :=
+    ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups (keepModel cx σ0 T sc lanes m0 msg pin) :=
   merkleModelX_frame ⟨_, rfl⟩ (ups_of_pin hps).1 (ups_of_pin hps).2
 
 /-- **The builder's nodes and counters lie in its regions** in every state the model's part allows
 (`sinkFoot`'s `hIB`). -/
 theorem keepModel_regions {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
     {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
-    ∀ i st done d fp, keepModel cx T sc lanes m0 msg pin i st fp done d →
+    ∀ i st done d fp, keepModel cx σ0 T sc lanes m0 msg pin i st fp done d →
       BuilderAt d (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp →
       ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut q →
         ∃ r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail, InRange r.1 r.2 q := by
@@ -137,30 +138,36 @@ theorem log_rw_pos (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   obtain ⟨e, -, hρ, h8, -⟩ := plan_vals h
   omega
 
-/-- **The flags' `G0` bytes fit the window's buffer** (`G0_lt_win`), which does not wrap around. -/
-theorem flags_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hcx : KeepCtx cx T lanes m0 msg)
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
-    NoWrap pin.buf cx.G0 ∧ ∀ i < cx.G0, keepArena m0 pin (pin.buf + BitVec.ofNat 64 i) := by
-  have hG := G0_lt_win (cx := cx) (b_of_pin h hps).1 (hcx.hh ▸ (log_rw_pos h).1) hcx.hh.symm (log_rw_pos h).2
-  have hnw : NoWrap pin.buf (8 * winWords m0 pin.b) := hps.2.2.2.2.2.2.1.2.2.2.1
-  unfold NoWrap at hnw
-  exact ⟨by unfold NoWrap; omega, fun i hi => ProverAsm.Commit.X64.Absorb.inRange_add (by omega) (by omega)⟩
+/-- **The flags' `G0` bytes at a gap of the pins' entry are in `keepArena`**: unmapped there, they were unmapped
+at the start, and are none of the builder's blocks, the table's or the window's buffer, which are mapped there. -/
+theorem flags_of_pin (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) {a : BitVec 64}
+    (hg : FlagsGap cx.G0 d.dmem a) :
+    NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i) := by
+  obtain ⟨-, hk, ⟨-, hfr, -⟩, -, -, -, hbuf, htab, -⟩ := hps
+  refine ⟨hg.1, fun i hi => ⟨.inr (.inl (unm_of_kept hk (hg.2 i hi))), fun ⟨r, hr, hq⟩ => ?_⟩⟩
+  have hm : (d.dmem.get? (a + BitVec.ofNat 64 i)).isSome := by
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (hfr r hr (pos_of_inRange hq)).mapped hq
+      · exact (htab r hr (pos_of_inRange hq)).2.mapped hq
+    · obtain rfl := List.mem_singleton.mp hr
+      exact hbuf.mapped hq
+  rw [Option.isNone_iff_eq_none.mp (hg.2 i hi)] at hm
+  cases hm
 
-/-- **The window's buffer was the runtime's or unmapped at the start**, and is off the table's blocks. -/
-theorem arena_of_pin (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
-    ∀ q, keepArena m0 pin q → RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (tableBlocks m0 pin.ev pin.tb) q := by
-  obtain ⟨-, -, -, -, -, hnwo, hbuf, htab, -⟩ := hps
-  intro q hq
-  refine ⟨(hbuf.byte hq).elim .inl fun h => .inr (.inl h), fun ⟨r, hr, hrq⟩ => ?_⟩
-  have h0 := pos_of_inRange hrq
-  exact not_inRange_both (htab r hr h0) hbuf.2.2.2.1 (hnwo r (List.mem_cons_of_mem _ hr) h0) hq hrq
+omit [Host] in
+/-- **The flags' bytes were what the runtime could change at the start**, and are off the table's blocks. -/
+theorem keepArena_rt :
+    ∀ q, keepArena σ0 T sc lanes m0 pin q →
+      RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (tableBlocks m0 pin.ev pin.tb) q := fun _ hq =>
+  ⟨hq.1, fun ⟨r, hr, hrq⟩ => hq.2 ⟨r, List.mem_append_left _ (List.mem_append_right _ hr), hrq⟩⟩
 
 /-- **The model's part at the pins' entry**: memory there represents `new`'s builder with no block begun, from
 itself (`rep_of_builderAt`, a run of `new`'s builder: `Ctx.pre_new`), and meets the sink's invariant
 (`inv_of_pin`); the flags not allocated, every task of the tree at its first step. -/
 theorem keepModel_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hcx : KeepCtx cx T lanes m0 msg) (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
-    keepModel cx T sc lanes m0 msg pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem := by
+    keepModel cx σ0 T sc lanes m0 msg pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem := by
   have hB := hps.2.2.1.1
   have hI := inv_of_pin h hS hps
   have hrun : ∃ B0 C B φ, cx.Run (builder0 lanes m0, cx.pcsOf fun _ ↦ false) B0 C B φ := by
@@ -198,7 +205,7 @@ end
 #guard_axioms keepModel_frame
 #guard_axioms keepModel_regions
 #guard_axioms flags_of_pin
-#guard_axioms arena_of_pin
+#guard_axioms keepArena_rt
 #guard_axioms keepModel_start
 
 end

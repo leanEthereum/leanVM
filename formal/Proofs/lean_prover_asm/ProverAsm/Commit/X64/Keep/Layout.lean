@@ -9,7 +9,8 @@ public import ProverAsm.Runtime.MerkleInst.WitnessLayout
 At the loop's entry (`PinStart`) `new`'s builder at `1344(%rsp)` meets the steps' layout (`layout_of_pin`): its
 nodes in the nodes' buffer `pin.np` (`node_toNat`) and its counters in the boxes `pin.ups` (`unit_toNat`), the
 buffers pairwise apart and handed out along the fragment; the header a frame slot; the flags' bytes `keepArena`
-the window's buffer, apart from the builder's buffers; the scratch cells `keepFree`, none of the frame.
+what the runtime could change at the start, none of the builder's blocks, the table's or the window's buffer; the
+scratch cells `keepFree`, none of the frame. `FlagsGap` is a gap of unmapped bytes the model's flags may sit at.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -63,8 +64,29 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat}
 
-/-- The flags' bytes the Merkle sink may use: the window's buffer. -/
-def keepArena (m0 : MachineData) (pin : JPins) (q : BitVec 64) : Prop := InRange pin.buf (8 * winWords m0 pin.b) q
+/-- The flags' bytes the Merkle sink may use: what the runtime could change at the start (`RtMem`), none of the
+builder's blocks, the table's or the window's buffer. -/
+def keepArena (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
+    (q : BitVec 64) : Prop :=
+  RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (builderBlocks lanes m0 pin.np pin.up pin.ups ++
+    tableBlocks m0 pin.ev pin.tb ++ [(pin.buf, 8 * winWords m0 pin.b)]) q
+
+omit [Host] in
+/-- The window's buffer is none of the flags' bytes. -/
+theorem window_not_keepArena {pin : JPins} {q : BitVec 64} (hq : InRange pin.buf (8 * winWords m0 pin.b) q) :
+    ¬ keepArena σ0 T sc lanes m0 pin q :=
+  fun ha => ha.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
+
+/-- **A gap of `n` bytes at `a`** in `d`: not wrapping around, none of them data memory. -/
+def FlagsGap (n : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
+  NoWrap a n ∧ ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isNone
+
+omit [Host] in
+/-- A byte of a block handed out along the fragment is data memory. -/
+theorem FreshK.mapped {σ : RtState} {r : BitVec 64 × Nat} {d : MachineData} (hf : FreshK σ0 σ m0 r d)
+    {p : BitVec 64} (hp : InRange r.1 r.2 p) : (d.dmem.get? p).isSome := by
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hp
+  exact hf.2.2.1 i hi
 
 /-- The thread-local memory the claims borrow: the workers' scratch cells. -/
 def keepFree (T : Nat) (sc : Scratches) (q : BitVec 64) : Prop :=
@@ -142,30 +164,28 @@ theorem cell_old (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   exact ⟨(hcell _ hc).1, hsa.2.2.2.2.2.2.2.2.1 k hk⟩
 
 /-- **The Merkle sink's layout at the loop's entry**: `new`'s builder at `1344(%rsp)`, its nodes at `pin.np` and
-counters in `pin.ups` (`2^N` leaves, `new`'s cut), the flags' bytes the window's buffer, the scratch cells. -/
+counters in `pin.ups` (`2^N` leaves, `new`'s cut), the flags' bytes `keepArena`, the scratch cells. -/
 theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     Layout (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (keepArena m0 pin) (keepFree T sc) := by
-  obtain ⟨-, -, ⟨hB, hfr, hpw⟩, -, hos, hnwo, hbuf, -, -⟩ := hps
+      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) := by
+  obtain ⟨-, -, ⟨hB, hfr, hpw⟩, -, -, -, -, -, -⟩ := hps
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
   rw [hnl] at hnw hups
   have hnwu : ∀ j < pin.ups.length, 0 < unitCount (builder0 lanes m0) j →
       NoWrap (pin.ups.getD j 0) (8 * unitCount (builder0 lanes m0) j) := fun j hj h0 =>
     (hfr _ (mem_builderBlocks_ups hj) (by show 0 < 8 * _; omega)).2.2.2.1
-  have hnwb : NoWrap pin.buf (8 * winWords m0 pin.b) := hbuf.2.2.2.1
   -- a byte of the builder's blocks was the runtime's or not data memory at the start
   have hnew : ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut q →
       σ0.own q ∨ Unm m0 q := fun q hq => by
     obtain ⟨r, hr, h0, hq'⟩ := inBuilder_blocks hnw hups hnwu hq
     exact (hfr r hr h0).byte hq'
-  -- the builder's blocks are apart from the window's buffer
-  have harena : ∀ q, keepArena m0 pin q → ¬ InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut q := fun q ha hq => by
-    obtain ⟨r, hr, h0, hq'⟩ := inBuilder_blocks hnw hups hnwu hq
-    have hw0 : 0 < 8 * winWords m0 pin.b := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
-    exact not_inRange_both (hos r hr h0 _ List.mem_cons_self hw0) (hfr r hr h0).2.2.2.1 hnwb hq' ha
+  -- the flags' bytes are none of the builder's blocks
+  have harena : ∀ q, keepArena σ0 T sc lanes m0 pin q → ¬ InBuilder pin.np (fun j => pin.ups.getD j 0)
+      (2 ^ codeLogOf m0) (builder0 lanes m0).cut q := fun q ha hq => by
+    obtain ⟨r, hr, -, hq'⟩ := inBuilder_blocks hnw hups hnwu hq
+    exact ha.2 ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hq'⟩
   refine ⟨fun j i j' i' hin hin' hne k hk hr => ?_, fun j u j' u' hin hin' hne k hk hr => ?_,
     fun j i j' u hin hin' k hk hr => ?_, fun j i j' u hin hin' k hk hr => ?_, fun i hi => ?_, harena⟩
   · obtain ⟨e, hlt⟩ := node_toNat hnw hin
@@ -206,10 +226,9 @@ theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     unfold Apart at hap
     rw [Sym.inRange_iff (by rw [e]; omega), MerkleInst.toNat_add_ofNat (by rw [e']; omega), e, e'] at hr
     omega
-  · -- the header is a frame slot: protected, so none of the builder's blocks, the buffer or a scratch cell
+  · -- the header is a frame slot: protected, so none of the builder's blocks, the flags' or a scratch cell
     have hp := hdr_prot h hS (show i < 328 from hi)
-    exact ⟨fun hq => not_new_of hp.1 hp.2.1 (hnew _ hq), fun ha => not_new_of hp.1 hp.2.1 (hbuf.byte ha),
-      not_free_of_prot hp⟩
+    exact ⟨fun hq => not_new_of hp.1 hp.2.1 (hnew _ hq), fun ha => hp.not_rtMem ha.1, not_free_of_prot hp⟩
 
 
 omit [Host] in
@@ -228,12 +247,13 @@ theorem merkleAt_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (B
   exact h2
 
 /-- **The Merkle sink's invariant at the loop's entry**: `new`'s builder at `1344(%rsp)`, no tables, the flags'
-bytes the window's buffer, the scratch cells. -/
+bytes `keepArena`, the scratch cells. -/
 theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena m0 pin) (keepFree T sc) d.dmem := by
-  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, hos, -, hbuf, -, -⟩ := hps
+      (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
+      d.dmem := by
+  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, -, -, -, -, -⟩ := hps
   have hMA := merkleAt_of_builderAt hB
   obtain ⟨-, hpow, hcl, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
@@ -242,7 +262,6 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hnwu : ∀ j < pin.ups.length, 0 < unitCount (builder0 lanes m0) j →
       NoWrap (pin.ups.getD j 0) (8 * unitCount (builder0 lanes m0) j) := fun j hj h0 =>
     (hfr _ (mem_builderBlocks_ups hj) (by show 0 < 8 * _; omega)).2.2.2.1
-  have hnwb : NoWrap pin.buf (8 * winWords m0 pin.b) := hbuf.2.2.2.1
   -- the header does not wrap around
   have hnwp : NoWrap (frameAt m0 1344) 328 := by
     have hf : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
@@ -278,15 +297,15 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hhdr : ∀ q, InRange (frameAt m0 1344) 328 q → Prot σ0 T sc m0 q := fun q hq => by
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwp hq
     exact hdr_prot h hS hi
-  -- the bytes of the builder's blocks: none of the buffer, a scratch cell or the flags' pointer, mapped
+  -- the bytes of the builder's blocks: none of the flags', a scratch cell or the flags' pointer, mapped
   have hbox : ∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, ∀ q, InRange r.1 r.2 q →
-      ¬ keepArena m0 pin q ∧ ¬ keepFree T sc q ∧ ¬ PtrWord (frameAt m0 1344) q ∧ (d.dmem.get? q).isSome := by
+      ¬ keepArena σ0 T sc lanes m0 pin q ∧ ¬ keepFree T sc q ∧ ¬ PtrWord (frameAt m0 1344) q ∧
+        (d.dmem.get? q).isSome := by
     intro r hr q hq
     have h0 := hpos r hr
     have hf := hfr r hr h0
-    refine ⟨fun ha => ?_, fun hc => not_new_of (cell_old h hc).1 (cell_old h hc).2 (hf.byte hq), fun hw => ?_, ?_⟩
-    · have hw0 : 0 < 8 * winWords m0 pin.b := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
-      exact not_inRange_both (hos r hr h0 _ List.mem_cons_self hw0) hf.2.2.2.1 hnwb hq ha
+    refine ⟨fun ha => ha.2 ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hq⟩,
+      fun hc => not_new_of (cell_old h hc).1 (cell_old h hc).2 (hf.byte hq), fun hw => ?_, hf.mapped hq⟩
     · have hp := hhdr q (by
         rw [Sym.inRange_iff hnwp]
         have e : (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr).toNat = (frameAt m0 1344).toNat + 288 := by
@@ -296,8 +315,6 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
         rw [Sym.inRange_iff (by rw [e]; unfold NoWrap at hnwp; omega), e] at hw'
         omega)
       exact not_new_of hp.1 hp.2.1 (hf.byte hq)
-    · obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hq
-      exact hf.2.2.1 i hi
   -- the up box: the units' slices
   have hup : (pin.up, 16 * pin.ups.length) ∈ builderBlocks lanes m0 pin.np pin.up pin.ups :=
     List.mem_cons_of_mem _ List.mem_cons_self
@@ -312,7 +329,7 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     fun t ht => absurd ht List.not_mem_nil, ?_, ?_⟩
   · rcases hq with ⟨hh, hnp⟩ | ⟨j, hj, hu⟩ | hnb | hib | ⟨t, ht, -⟩
     · have hp := hhdr q hh
-      exact ⟨fun ha => not_new_of hp.1 hp.2.1 (hbuf.byte ha), not_free_of_prot hp, hnp, hk _ hp.2.1⟩
+      exact ⟨fun ha => hp.not_rtMem ha.1, not_free_of_prot hp, hnp, hk _ hp.2.1⟩
     · refine hbox _ hup q ?_
       unfold NoWrap at hnwup
       have e : (pin.up + BitVec.ofNat 64 (16 * j)).toNat = pin.up.toNat + 16 * j :=
@@ -339,6 +356,8 @@ end
 #guard_axioms node_toNat
 #guard_axioms unit_toNat
 #guard_axioms inBuilder_blocks
+#guard_axioms window_not_keepArena
+#guard_axioms FreshK.mapped
 #guard_axioms layout_of_pin
 #guard_axioms merkleAt_of_builderAt
 #guard_axioms inv_of_pin

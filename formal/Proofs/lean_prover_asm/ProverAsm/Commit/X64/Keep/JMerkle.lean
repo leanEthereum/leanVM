@@ -8,12 +8,12 @@ public import ProverAsm.Runtime.MerkleInst.Foot
 # `commit_keeping`'s windows: the Merkle sink's job against `J`
 
 The bridge's obligations on `J` (`JInst … pin`) for the Merkle sink's job (`merkleJob`), its effect the claims'
-(`merkleEff`) with the model's flags placed in the window's buffer `pin.buf`, its `Same` the renaming of the
+(`merkleEff`) with the model's flags placed at `fa` in `Arena`, its `Same` the renaming of the
 flags' block (`MerkleSame`) over the memory the allocator hands out, `Arena`, and no thread-local memory.
 
 - `sinkFoot`: what the sink's calls change (`SinkFoot`). A call writes the builder's header words (its slot),
-  the flags at `pin.buf` (`Arena`), the builder's nodes and counters, and the flags' block of its result
-  (`MerkleInst.eff_foot`); that block is the one before the call or the one at `pin.buf`
+  the flags at `fa` (`Arena`), the builder's nodes and counters, and the flags' block of its result
+  (`MerkleInst.eff_foot`); that block is the one before the call or the one at `fa`
   (`MerkleInst.eff_flagsBlk_cases`), and before the first call it is the builder's flags' region (`flagsBlk_region`).
   The builder's regions are blocks the sink may take (`NewB`), `Arena` is the buffer's or one (`hA`), and
   `MerkleSame` differs only on `Arena` and the flags' pointer.
@@ -87,7 +87,7 @@ variable {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineD
 
 /-- **What the Merkle sink's calls change** (`SinkFoot`), for `J` at the blocks `pin` and the Merkle sink's job
 at the builder's slot `1344(%rsp)`, its nodes at `base` and counters at `uptr` laid out apart (`Layout`, no
-thread-local memory), the model's flags placed at the window's buffer `pin.buf` inside `Arena` (`hfa`), `Arena`
+thread-local memory), the model's flags placed at `fa` inside `Arena` (`hfa`), `Arena`
 of the memory the runtime could change at the start and off the table's blocks (`hA`), and the builder's nodes
 and counters inside its regions in every state the model's part allows (`hIB`). -/
 theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
@@ -95,14 +95,14 @@ theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat 
     {Free : BitVec 64 → Prop} {Pre : Nat → List K → DataMem → Prop}
     (hL : MerkleInst.Layout (frameAt m0 1344) base uptr N cut Arena Free)
     (hFree : ∀ q, Free q → ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
-    (hfa : ∀ i < cx.G0, Arena (pin.buf + BitVec.ofNat 64 i))
+    {fa : BitVec 64} (hfa : ∀ i < cx.G0, Arena (fa + BitVec.ofNat 64 i))
     (hA : ∀ q, Arena q → RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (tableBlocks m0 pin.ev pin.tb) q)
     (hIB : ∀ i st done d fp, Model i st fp done d → BuilderAt d (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp →
       ∀ q, InBuilder base uptr N cut q →
         ∃ r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail, InRange r.1 r.2 q) :
     SinkFoot σ0 T sc m0 msg
       (merkleJob (frameAt m0 1344) base units uptr N cut lh tabs Arena Free
-        (merkleEff cx (frameAt m0 1344) base uptr N cut Arena pin.buf) Pre)
+        (merkleEff cx (frameAt m0 1344) base uptr N cut Arena fa) Pre)
       (JInst σ0 T sc lanes m0 Model pin) := by
   rintro b w buf ev tb σ lines d bs dd - - - ⟨hos, hnwo, ⟨hla, -, -, -⟩, st, fp, done, hB, -, hO, hMd⟩ - hsame
   have hos' : (buf, 8 * winWords m0 b) :: tableBlocks m0 ev tb =
@@ -134,10 +134,10 @@ theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat 
   -- each call: off `P` it keeps memory, and its flags' block stays in `P`
   let G : DataMem → Prop := fun e ↦ ∀ q, MerkleInst.FlagsBlk (frameAt m0 1344) e q → P q
   have hstep : ∀ f xs e, G e →
-      SameOutside e (merkleEff cx (frameAt m0 1344) base uptr N cut Arena pin.buf f xs e) P ∧
-        G (merkleEff cx (frameAt m0 1344) base uptr N cut Arena pin.buf f xs e) := fun f xs e hg ↦ by
+      SameOutside e (merkleEff cx (frameAt m0 1344) base uptr N cut Arena fa f xs e) P ∧
+        G (merkleEff cx (frameAt m0 1344) base uptr N cut Arena fa f xs e) := fun f xs e hg ↦ by
     have hc : ∀ q, MerkleInst.FlagsBlk (frameAt m0 1344)
-        (merkleEff cx (frameAt m0 1344) base uptr N cut Arena pin.buf f xs e) q → P q := fun q h ↦
+        (merkleEff cx (frameAt m0 1344) base uptr N cut Arena fa f xs e) q → P q := fun q h ↦
       (MerkleInst.eff_flagsBlk_cases hL hfa 0 (blockClaim (f / 2 ^ cx.sh.b)) e h).elim (hg q) fun ⟨i, hi, he⟩ ↦ he ▸ harena _ (hfa i hi)
     refine ⟨fun q hq ↦ MerkleInst.eff_foot hL hfa 0 (blockClaim (f / 2 ^ cx.sh.b)) e q fun h ↦ hq ?_, hc⟩
     rcases h with h | ⟨i, hi, rfl⟩ | h | h

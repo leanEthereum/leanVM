@@ -355,7 +355,7 @@ theorem offLines_of_live {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : 
 
 /-- **`J` one window on** (`SinkStep`) for the Merkle sink's job at the builder's slot `1344(%rsp)`, its nodes
 at `pin.np`, its units' slices at `pin.up` and level `j`'s counters at `pin.ups[j]` laid out apart (`Layout`),
-the flags placed at the window's buffer `pin.buf` (`hfa`, ruling (c)) inside `Arena`, which is of the memory
+the model's flags placed at `fa` (`hfa`) inside `Arena`, which is of the memory
 the runtime could change at the start and off the table's blocks (`hA`); the job's heap holding the flags'
 block once allocated (`hH`); `J`'s model part `merkleModelX`, the windows `2^pin.b` of `2^(h - b - pin.b)`
 tasks each, the caller's facts `X` kept by each window's absorbs (`hX`). -/
@@ -365,7 +365,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     {X : Nat → Builder → (Nat → Bool) → Prop}
     (hL : MerkleInst.Layout (frameAt m0 1344) pin.np uptr N cut Arena Free)
     (hF : ∀ q, InBuilder pin.np uptr N cut q → ¬ Free q)
-    (hfa : NoWrap pin.buf cx.G0 ∧ ∀ i < cx.G0, Arena (pin.buf + BitVec.ofNat 64 i))
+    {fa : BitVec 64} (hfa : NoWrap fa cx.G0 ∧ ∀ i < cx.G0, Arena (fa + BitVec.ofNat 64 i))
     (hA : ∀ q, Arena q → RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (tableBlocks m0 pin.ev pin.tb) q)
     (hFR : ∀ q, MerkleInst.F (frameAt m0 1344) q → ¬ MerkleRead (frameAt m0 1344) pin.up N [] q)
     (hH : ∀ d, OnceDone (frameAt m0 1344) d →
@@ -382,7 +382,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         (fun g ↦ done g || decide (g ∈ bs.map (· / 2 ^ cx.sh.b)))) :
     SinkStep rt Sr σ0 T pool wp cell sc m0 msg
       (merkleJob (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free
-        (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena pin.buf) Pre) H
+        (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena fa) Pre) H
       (JInst σ0 T sc lanes m0 (merkleModelX cx (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free
         (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (2 ^ pin.b) X) pin) := by
   intro b w buf ev tb σ σ' lines lines' d d' bs dd hb1 hw0 hwb hrsp hrt hfb hlb hJ hbl hsame hD hso hk' hheap
