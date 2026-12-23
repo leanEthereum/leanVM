@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Transcript.X64Tier.Grind.Reserve
+public import ProverAsm.Transcript.X64Tier.Grind.Disp
 import ProverAsm.Heavy
 
 /-!
@@ -11,9 +11,9 @@ the calling thread or dispatched to its join (`join_spec`); after the last windo
 return with AL `1` (`miss_exit`); at the first hitting window `first_nonce` on its first hitting
 batch (`join_call`), the hit (`batch_hit`, `hit_join`), the nonce bound into the state
 (`join1_ground`), the challenge kept as the ground (`ground_spec`), the proof's block grown if it has
-fewer than 24 bytes free (`reserve_leaf`), and the nonce sent (`push_exit`).
-
-The window's dispatch, from `disp` to `joinW`, is the hypothesis `DispStep`.
+fewer than 24 bytes free (`reserve_leaf`), and the nonce sent (`push_exit`). With two threads or
+more a window is dispatched (`disp_step`), by `dispatch_spec` from `drain`'s, the closure's and the
+futex wake's contracts.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -24,13 +24,6 @@ open ProverAsm.Statement.Keccak
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 
 @[expose] public section
-
-/-- **The window's dispatch of a call `c`**: from `disp` in window `n`, with two threads or more,
-the run reaches `joinW` with window `n`'s facts (`Pj`), or `grind`'s end (`Done`). -/
-def DispStep [Host] (k : Nat) (c : Call) : Prop :=
-  ∀ n g st, At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st →
-    (∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st → Eventually (step1 Host.exe) (Done c) st) →
-    Eventually (step1 Host.exe) (Done c) st
 
 section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
@@ -58,29 +51,28 @@ theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) 
 
 end
 
-/-- **`grind` meets its contract** on the placed code, given its callees' contracts and the
-window's dispatch (`DispStep`), with `IN_TASK`'s `tls_index` and `@DTPOFF` at their labels, for a
-runtime whose live blocks have a byte each (`LivePos`), as `DispatchRt.trans` asks.
+/-- **`grind` meets its contract** on the placed code, given its callees' contracts, for a runtime
+whose live blocks have a byte each (`LivePos`), as `DispatchRt.trans` asks.
 
 `LivePos σ` is a pending user decision, not a fact of the code: decision 2 in
 `docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
 together with decision 5 (the strict end bound `a.toNat + n < 2^64`). Once the user rules, `GrindPre` gives it. -/
 theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
-    (off : Nat) (hC : GrindCallees rt S tb cell off)
-    (hK : ∀ c : Call, Entry c → LivePos c.σ → DispStep k c) :
+    (off : Nat) (hC : GrindCallees rt S tb cell off) :
     ∀ σ T p wp (sc : Commit.X64.Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
       -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
       (hpos : LivePos σ) →
       SpecOrStop (Kraken.label! grindSym)
         (GrindPre rt S tb cell σ T p wp sc sponge proof openings h)
         (GrindPost rt S tb cell σ T p wp sc sponge proof openings h) := by
-  obtain ⟨-, hD, hFN, -, hT, hplt, -, -, hR⟩ := hC
-  intro σ T p wp sc sponge proof openings h _ _ hpos m0 hpre
+  obtain ⟨hS, hD, hFN, hcl, hT, hplt, hwake, hdr, hR⟩ := hC
+  have hDS := dispatch_spec hp hdr.1 hcl hS hwake
+  intro σ T p wp sc sponge proof openings h htb _ hpos m0 hpre
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have he := Entry.of_pre hpre
   exact entry_win he hp hD hT hplt
-    (loop_spec he hp hFN (fun n g st hA kN => hK _ he hpos n g st hA kN)
+    (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step he hDS htb hpos (fun _ h => .inr h) hA kN)
       (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)
 
 #guard_axioms grind_spec
