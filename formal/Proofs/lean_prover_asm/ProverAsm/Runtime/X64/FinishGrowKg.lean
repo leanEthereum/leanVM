@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
+import ProverAsm.Heavy
 
 /-!
 # `finish_grow` of `keccak_gkr`, by its cuts
@@ -982,4 +983,5 @@ theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size 
 
 end
 
+#guard_axioms fg_spec
 end ProverAsm.Runtime.X64.FinishGrowKg

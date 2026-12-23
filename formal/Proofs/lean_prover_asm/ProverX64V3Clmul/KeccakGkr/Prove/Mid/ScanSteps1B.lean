@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanSteps1P
+import ProverAsm.Heavy
 
 /-!
 # `Witness::prove`'s scan of table `1`: phase `b` (x86-64)
@@ -250,4 +251,5 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
 
 end
 
+#guard_axioms c523_step
 end ProverX64V3Clmul.KeccakGkr.Prove

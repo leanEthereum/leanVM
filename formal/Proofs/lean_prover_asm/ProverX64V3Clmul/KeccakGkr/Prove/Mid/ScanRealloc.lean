@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanPushB
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanLoopG
+import ProverAsm.Heavy
 
 /-!
 # `Witness::prove`'s slot scans: phase `b`'s growth by `realloc` (x86-64)
@@ -466,4 +467,5 @@ theorem regrow_push (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
 
 end
 
+#guard_axioms realloc_stepB
 end ProverX64V3Clmul.KeccakGkr.Prove

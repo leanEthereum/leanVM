@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanSteps0
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanRealloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanHeadG
+import ProverAsm.Heavy
 
 /-!
 # `Witness::prove`'s scan of table `0`: phase `b`'s steps (x86-64)
@@ -277,4 +278,5 @@ theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
 
 end
 
+#guard_axioms c361_step
 end ProverX64V3Clmul.KeccakGkr.Prove
