@@ -216,7 +216,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hag1 := hP.run.agree_stack he hs1 fun p ↦ lim0_stack he hb0
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := hrun1
   have hpre : RtPre c.rt c.S σc st1.data := hr.rtPre he hr1
-  have hrdi : reg st1.data .rdi = addrOf ProverX64V3Clmul.Mle.FillTab.inTaskTlsIndex :=
+  have hrdi : reg st1.data .rdi = addrOf ProverAsm.Runtime.inTaskTlsIndexLabel :=
     hm.regs .rdi _ rdi1
   have hidx := hr.disp.tlsIdx
   have hdf1 : st1.data.df = false := hm.df.trans hP.p.k.df

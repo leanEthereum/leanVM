@@ -57,7 +57,7 @@ theorem w724_ok : w724.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w724.S1 l
 theorem e731 : edgeOkF 18 σ731 c724 c731 8 w724.S1 lim0 = true := by heavy_decide
 theorem e731_cov : (c724.dirty ++ lim0).all (covered σ731 [] c724 c731) = true := by heavy_decide
 theorem w731_ok : w731.S0.reg .rsp = some (.ptr 0 8) ∧
-    w731.S0.reg .rdi = some (.label ProverX64V3Clmul.Mle.FillTab.inTaskTlsIndex) ∧
+    w731.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
     writesWithin w731.S0 lim0 = true ∧ writesWithin w731.S0 limMu = true := by
   heavy_decide
 theorem e745 : callOk2 [] [(.rax, 113)] [] c731 c745 8 w731.S0 lim0 [cstk] [] = true := by
