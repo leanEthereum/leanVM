@@ -17,13 +17,23 @@ The frame (region 0, ghost 17) is the six pushes, the `64696` bytes below them a
 return slot: `64760` bytes from `64752` below the return address, RSP at its offset `8` in the body;
 a code offset `o(%rsp)` is region offset `o + 8`. The stages: `stage16` at `192`, `stage4` at
 `3264`, `stage` at `15552`. Regions `1` the data word (ghost 5), `2` `memcpy`'s GOT slot (18), `3`
-`F192::ONE` (19); `4` the captures (20), `5` the tasks' `Vec` (21), `6` task `t`'s entry (23),
-`7`, `8`, `9` the groups', the columns' `Vec`s and the level pointers' table (25, 26, 27), `10` the
-group's entry (30), `11` the block (31).
+`F192::ONE` (19); `4` the captures (20), `5` the tasks' `Vec` (81), `6` task `t`'s entry (23),
+`7`, `8`, `9` the groups', the columns' `Vec`s and the level pointers' table (82, 83, 27), `10` the
+group's entry (30), `11` the block (85).
+
+A region holds only bytes the job's invariant names (`LeavesJob.ReadsAt`), so that they are the
+job's input bytes: a `Vec`'s region is its pointer and length (`8` bytes past its address), a
+group entry's likewise, a block's its side, offset, `kappa` and rows (`24` bytes past its address).
+An object's address is a ghost of its own (`21`, `25`, `26` the `Vec`s, `30`'s entry `geS`, `31` the
+block), aliased below its region.
 
 Ghosts: `22` the task, `24` its group, `28` the chunks left, `29` `z0`, `33` `len`, `34` the
 task's rows, `32` the group's blocks' end, `40`, `41` `fill`'s slice, `42`, `43` the products of
 four, `44` `live`, `46` the block's rows.
+
+The cuts at the copies' loops of non-temporal stores (`nt1`, `nt2`, `nt3`) and at the paddings'
+loops (`pad4`, `pad16`) are each loop's head on entry; the loops' iterations are run outside the
+cuts (their stores' addresses move), and each loop's exit is the cut after it.
 -/
 
 namespace ProverX64V3Clmul.Pool.Leaves
@@ -61,7 +71,10 @@ def rs4 : List (Nat × Nat) := [(17, fsz + 8), (5, 8), (18, 8), (19, 24)]
 captures' address in the frame and in the data word. -/
 def baseW : List Write := pushW ++ labW ++ [⟨0, 112, 8, .var 3⟩, ⟨0, 96, 8, .var 20⟩]
 
-/-- After the captures' load (directive `21`): region 4 the captures (ghost 20). -/
+/-- `x + c`. -/
+def addS (x : Sym) (c : Nat) : Sym := .bin .add .W64 x (.lit c)
+
+/-- After the captures' address (directive `21`): region 4 the captures (ghost 20). -/
 def k21 : Cut2 where
   i := 21
   rs := rs4 ++ [(20, 32)]
@@ -72,21 +85,40 @@ def k21 : Cut2 where
   ro := [1, 2, 3, 4]
   aliases := [(.var 20, 4, 0)]
 
-/-- Task `t`'s entry, as the code forms its address: the tasks' buffer plus `24 t`. -/
-def teS (t : Sym) : Sym :=
-  .bin .add .W64 (.load 5 8 8) (.bin .mul .W64 (.bin .add .W64 t (.bin .mul .W64 t (.lit 2))) (.lit 8))
-
-/-- Group `g`'s entry, as the code forms its address. -/
-def geS (g : Sym) : Sym :=
-  .bin .add .W64 (.load 7 8 8) (.bin .mul .W64 (.bin .add .W64 g (.bin .mul .W64 g (.lit 2))) (.lit 8))
-
 /-- The words of the claim: and the tasks' `Vec` in the frame and in the captures. -/
 def claimW : List Write := baseW ++ [⟨0, 104, 8, .var 21⟩]
 
-/-- The regions of a task. -/
-def rsT : List (Nat × Nat) := rs4 ++ [(20, 32), (21, 24), (23, 24)]
+/-- The regions of the claim: and the tasks' `Vec`'s pointer and length. -/
+def rsK : List (Nat × Nat) := rs4 ++ [(20, 32), (81, 16)]
 
-def taskAl : List (Sym × Nat × Int) := [(.var 20, 4, 0), (.var 21, 5, 0), (teS (.var 22), 6, 0)]
+def claimAl : List (Sym × Nat × Int) := [(.var 20, 4, 0), (.var 21, 5, -8)]
+
+/-- **Before the task loop** (directive `24`): RAX the tasks' `Vec` (ghost 21), region 5. -/
+def k24 : Cut2 where
+  i := 24
+  rs := rsK
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 21), (.rcx, .var 4), (.r12, .ptr 0 192)]
+  words := claimW
+  dirty := [(0, 0, fsz)]
+  labels := labsAt
+  ro := [1, 2, 3, 4, 5]
+  aliases := claimAl
+
+/-- The edge from `k21` to `k24`. -/
+def σK : List (Nat × Sym) := [(21, .load 4 0 8), (81, addS (.load 4 0 8) 8)]
+
+/-- Task `t`'s entry, as the code forms its address: the tasks' buffer plus `24 t`. -/
+def teS (t : Sym) : Sym :=
+  .bin .add .W64 (.load 5 0 8) (.bin .mul .W64 (.bin .add .W64 t (.bin .mul .W64 t (.lit 2))) (.lit 8))
+
+/-- Group `g`'s entry, as the code forms its address. -/
+def geS (g : Sym) : Sym :=
+  .bin .add .W64 (.load 7 0 8) (.bin .mul .W64 (.bin .add .W64 g (.bin .mul .W64 g (.lit 2))) (.lit 8))
+
+/-- The regions of a task. -/
+def rsT : List (Nat × Nat) := rsK ++ [(23, 24)]
+
+def taskAl : List (Sym × Nat × Int) := claimAl ++ [(teS (.var 22), 6, 0)]
 
 /-- **The task loop's head** (directive `33`): RAX the tasks' `Vec`, RCX the task (ghost 22). -/
 def head : Cut2 where
@@ -99,19 +131,25 @@ def head : Cut2 where
   ro := [1, 2, 3, 4, 5, 6]
   aliases := taskAl
 
+/-- The edge from `k24` to the first task: the claim's start. -/
+def σH0 : List (Nat × Sym) := [(22, .var 4), (23, teS (.var 4))]
+
 /-- **A task's end** (directive `26`): the task in the frame. -/
 def tend : Cut2 where
   i := 26
-  rs := rs4 ++ [(20, 32), (21, 24)]
+  rs := rsK
   regs := [(.rsp, .ptr 0 8), (.r12, .ptr 0 192)]
   words := claimW ++ [⟨0, 120, 8, .var 22⟩]
   dirty := [(0, 0, fsz)]
   labels := labsAt
   ro := [1, 2, 3, 4, 5]
-  aliases := [(.var 20, 4, 0), (.var 21, 5, 0)]
+  aliases := claimAl
+
+/-- The edge from a task's end to the next task. -/
+def σH : List (Nat × Sym) := [(22, addS (.var 22) 1), (23, teS (addS (.var 22) 1))]
 
 /-- The regions of a chunk: and the groups' `Vec`, the columns', the level pointers' table. -/
-def rsC : List (Nat × Nat) := rsT ++ [(25, 24), (26, 24), (27, 72)]
+def rsC : List (Nat × Nat) := rsT ++ [(82, 16), (83, 16), (27, 72)]
 
 /-- A task's rows `stop - start` (its range nonempty). -/
 def rowsD : Sym := .bin .sub .W64 (.load 6 16 8) (.load 6 8 8)
@@ -123,17 +161,19 @@ def nchS : Sym :=
 
 /-- The edge from the task loop's head to its first chunk. -/
 def σC : List (Nat × Sym) :=
-  [(24, .load 6 0 8), (25, .load 4 8 8), (26, .load 4 16 8), (27, .load 4 24 8), (28, nchS), (29, .load 6 8 8)]
+  [(24, .load 6 0 8), (25, .load 4 8 8), (82, addS (.load 4 8 8) 8), (26, .load 4 16 8),
+    (83, addS (.load 4 16 8) 8), (27, .load 4 24 8), (28, nchS), (29, .load 6 8 8)]
 
 /-- A task's rows `stop - start`, `0` if negative, and `len = min rows 2048`. -/
 def rowsE : Sym := .ite (.cmp .ult .W64 (.load 6 16 8) (.load 6 8 8)) (.lit 0) rowsD
 def lenE : Sym := .ite (.cmp .ult .W64 rowsE (.lit 2048)) rowsE (.lit 2048)
 
 /-- The edge from a chunk's head to its group. -/
-def σG : List (Nat × Sym) := [(30, geS (.var 24)), (33, lenE), (34, rowsE)]
+def σG : List (Nat × Sym) := [(30, addS (geS (.var 24)) 8), (33, lenE), (34, rowsE)]
 
 /-- The edge to the next chunk. -/
-def σN : List (Nat × Sym) := [(28, .bin .sub .W64 (.var 28) (.lit 1)), (29, .bin .add .W64 (.lit 2048) (.var 29))]
+def σN : List (Nat × Sym) :=
+  [(28, .bin .sub .W64 (.var 28) (.lit 1)), (29, .bin .add .W64 (.lit 2048) (.var 29))]
 
 /-- The words of a chunk: the task, its entry, its group, `z0`, the captured addresses. -/
 def chunkW : List Write :=
@@ -141,7 +181,7 @@ def chunkW : List Write :=
     ⟨0, 128, 8, .var 25⟩, ⟨0, 160, 8, .var 26⟩, ⟨0, 72, 8, .var 27⟩]
 
 def chunkAl : List (Sym × Nat × Int) :=
-  taskAl ++ [(.load 0 144 8, 6, 0), (.var 25, 7, 0), (.var 26, 8, 0), (.var 27, 9, 0)]
+  taskAl ++ [(.load 0 144 8, 6, 0), (.var 25, 7, -8), (.var 26, 8, -8), (.var 27, 9, 0)]
 
 /-- **A chunk's head** (directive `70`): RSI the chunks left (ghost 28), RDI the group, RCX the
 groups' `Vec`. -/
@@ -158,12 +198,12 @@ def chunk : Cut2 where
 /-- The words of a chunk after its length: the chunks left, the task's rows (ghost 34), `len` (33). -/
 def lenW : List Write := chunkW ++ [⟨0, 152, 8, .var 28⟩, ⟨0, 80, 8, .var 34⟩, ⟨0, 32, 8, .var 33⟩]
 
-def grpAl : List (Sym × Nat × Int) := chunkAl ++ [(geS (.var 24), 10, 0)]
+def grpAl : List (Sym × Nat × Int) := chunkAl ++ [(geS (.var 24), 10, -8)]
 
 /-- **The group's entry** (directive `85`): region 10 (ghost 30). -/
 def grp : Cut2 where
   i := 85
-  rs := rsC ++ [(30, 24)]
+  rs := rsC ++ [(30, 16)]
   regs := [(.rsp, .ptr 0 8), (.rdi, .var 24), (.rcx, .var 25), (.r12, .ptr 0 192)]
   words := lenW
   dirty := [(0, 0, fsz)]
@@ -183,7 +223,7 @@ def m24w (x : Sym) : Sym :=
   .bin .add .W64 (.un .trunc .W32 (.bin .mul .W64 x (.lit 8))) (.bin .mul .W64 (.un .trunc .W32 (.bin .mul .W64 x (.lit 8))) (.lit 2))
 
 /-- The regions of a block: and the group's entry, the block. -/
-def rsB : List (Nat × Nat) := rsC ++ [(30, 24), (31, 88)]
+def rsB : List (Nat × Nat) := rsC ++ [(30, 16), (85, 32)]
 
 /-- The words of a block: the group's blocks' end (ghost 32), `len / 4`, `len / 16`, `24 len`,
 `24 (len / 4)`, `24 (len / 16)`. -/
@@ -191,7 +231,7 @@ def blockW : List Write :=
   lenW ++ [⟨0, 168, 8, .var 32⟩, ⟨0, 48, 8, len4S⟩, ⟨0, 40, 8, len16S⟩, ⟨0, 88, 8, m24 (.var 33)⟩,
     ⟨0, 64, 8, m24 len4S⟩, ⟨0, 56, 8, m24w len16S⟩]
 
-def blockAl : List (Sym × Nat × Int) := grpAl ++ [(.var 31, 11, 0)]
+def blockAl : List (Sym × Nat × Int) := grpAl ++ [(.var 31, 11, -24)]
 
 /-- A cut of a block. -/
 def bcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (ret : Nat := 0)
@@ -216,6 +256,11 @@ def blkW : List Write := [⟨0, 24, 8, .var 31⟩]
 /-- **After `fill`** (directive `137`): RAX, RDX its slice (ghosts 40, 41). -/
 def filled : Cut2 := bcut 137 [(.rax, .var 40), (.rdx, .var 41), (.r12, .ptr 0 192)] blkW 161
 
+/-- The block's rows, side and offset. -/
+def rowsS : Sym := .load 11 24 8
+def sideS : Sym := .load 11 0 8
+def offS : Sym := .load 11 8 8
+
 /-- `live`: the block's rows past `z0`, to a multiple of `16`, at most `len`. -/
 def liveOf (rb : Sym) : Sym :=
   let r : Sym := .bin .and .W64
@@ -225,11 +270,12 @@ def liveOf (rb : Sym) : Sym :=
 
 /-- The edge from the group to its first block, and from a block to the next. -/
 def σB : List (Nat × Sym) :=
-  [(31, .load 10 8 8), (32, .bin .add .W64 (.load 10 8 8) (.bin .mul .W64 (.load 10 16 8) (.lit 88)))]
-def σB' : List (Nat × Sym) := [(31, .bin .add .W64 (.var 31) (.lit 88))]
+  [(31, .load 10 0 8), (85, addS (.load 10 0 8) 24),
+    (32, .bin .add .W64 (.load 10 0 8) (.bin .mul .W64 (.load 10 8 8) (.lit 88)))]
+def σB' : List (Nat × Sym) := [(31, addS (.var 31) 88), (85, addS (.var 31) 112)]
 
 /-- The edge over the products of four: the block's rows, `live`. -/
-def σP : List (Nat × Sym) := [(44, liveOf (.load 11 48 8)), (46, .load 11 48 8)]
+def σP : List (Nat × Sym) := [(44, liveOf rowsS), (46, rowsS)]
 
 /-- The registers of the products: the fill's slice (R13, RBX), the block's rows (R14, ghost 46). -/
 def prodRegs : List (Reg64 × Sym) :=
@@ -262,26 +308,18 @@ def pad16 : Cut2 := bcut 215 (prodRegs ++ [(.rax, .var 49), (.rsi, m24w len16S),
 /-- **After the sixteens' padding** (directive `222`): RDX the block. -/
 def ones16 : Cut2 := bcut 222 (prodRegs ++ [(.rdx, .var 31)]) blkW
 
-
-/-- A walk leaf's registers as ghosts: register `r`'s value as ghost `j`, for the edge to a cut
-whose register `r` is `.var j`. -/
-def σOf (S : SState) (rs : List (Reg64 × Nat)) : List (Nat × Sym) :=
-  rs.map fun q => (q.2, (S.reg q.1).getD (.lit 0))
-
-/-- The block's side, below `3` after the check. -/
-def sideS : Sym := .load 11 24 8
-
 /-- A cut of a block's copies: the side's bound. -/
 def ccut (i : Nat) (regs : List (Reg64 × Sym)) (ret : Nat := 0) : Cut2 :=
   bcut i regs blkW ret [(sideS, 3)]
 
-/-- **The side checked** (directive `229`). -/
+/-- **The side checked** (directive `229`, the load of the side's leaves' pointer): RAX the side,
+RCX the level pointers' table, R14 the block's offset (ghost 51). -/
 def side : Cut2 :=
-  ccut 229 [(.rax, .var 50), (.rcx, .var 27), (.r14, .var 51), (.r13, .var 40), (.rbx, .var 41),
+  ccut 229 [(.rax, sideS), (.rcx, .var 27), (.r14, .var 51), (.r13, .var 40), (.rbx, .var 41),
     (.r12, .ptr 0 192)] 250
 
-/-- The edge to `side`: the side and the block's offset. -/
-def σS : List (Nat × Sym) := [(50, sideS), (51, .load 11 32 8)]
+/-- The edge to `side`: the block's offset. -/
+def σS : List (Nat × Sym) := [(51, offS)]
 
 /-- The leaves' copy: its destination (RBX, ghost 53), what is left after the head (R12, 54), the
 stage (R13), `at` (R14, 55), the head's bytes (R15, 56), the side's leaves (RBP, 57). -/
@@ -290,6 +328,10 @@ def c1Regs : List (Reg64 × Sym) :=
 
 /-- **After the leaves' head** (directive `250`). -/
 def m1 : Cut2 := ccut 250 (c1Regs ++ [(.rbp, .var 57)])
+
+/-- **The leaves' loop's head** (directive `269`): RAX its bytes (58), RBP its destination (59), RCX
+its source past `32` (60), RDX `0`. -/
+def nt1 : Cut2 := ccut 269 (c1Regs ++ [(.rax, .var 58), (.rbp, .var 59), (.rcx, .var 60), (.rdx, .lit 0)])
 
 /-- **After the leaves' loop** (directive `280`): RAX its bytes (58). -/
 def x1 : Cut2 := ccut 280 (c1Regs ++ [(.rax, .var 58)]) 290
@@ -305,26 +347,45 @@ def c2Regs : List (Reg64 × Sym) :=
 /-- **After the fours' head** (directive `313`). -/
 def m3 : Cut2 := ccut 313 c2Regs
 
+/-- **The fours' loop's head** (directive `335`): RAX its bytes (66), RCX its destination (67), RSI
+it past `32` (68), RDX its source past `32` (69), RDI `0`. -/
+def nt2 : Cut2 :=
+  ccut 335 (c2Regs ++ [(.rax, .var 66), (.rcx, .var 67), (.rsi, .var 68), (.rdx, .var 69), (.rdi, .lit 0)])
+
 /-- **After the fours' loop** (directive `345`): RAX its bytes (66). -/
 def x2 : Cut2 := ccut 345 (c2Regs ++ [(.rax, .var 66)]) 356
 
 /-- **After the fours' tail** (directive `356`). -/
 def m4 : Cut2 := ccut 356 [(.rbx, .label "memcpy"), (.r14, .var 55)] 380
 
-/-- The sixteens' copy: its destination (RBX, 71), the head (RBP, 72), what is left (R13, 73), the
-side's sixteens (R15, 74), the stage (R12). -/
+/-- The sixteens' copy after its head: its destination (RBX, 71), the head (RBP, 72), what is left
+(R13, 73), the side's sixteens (R15, 74), the stage (R12). -/
 def c3Regs : List (Reg64 × Sym) :=
-  [(.rbx, .var 71), (.rbp, .var 72), (.r13, .var 73), (.r15, .var 74), (.r12, .ptr 0 192), (.r14, .var 55)]
+  [(.rbx, .var 71), (.rbp, .var 72), (.r13, .var 73), (.r15, .var 74), (.r12, .ptr 0 192)]
 
-/-- **After the sixteens' head** (directive `380`). -/
-def m5 : Cut2 := ccut 380 c3Regs
+/-- **After the sixteens' head** (directive `380`): and R14 `at`. -/
+def m5 : Cut2 := ccut 380 (c3Regs ++ [(.r14, .var 55)])
+
+/-- **The sixteens' loop's head** (directive `402`): RAX its bytes (75), RCX its destination (76),
+RSI it past `32` (77), RDX its source past `32` (78), RDI `0`. -/
+def nt3 : Cut2 :=
+  ccut 402 (c3Regs ++ [(.rax, .var 75), (.rcx, .var 76), (.rsi, .var 77), (.rdx, .var 78), (.rdi, .lit 0)])
 
 /-- **After the sixteens' loop** (directive `112`): RAX its bytes (75). -/
 def x3 : Cut2 := ccut 112 (c3Regs ++ [(.rax, .var 75)]) 125
 
 /-- **After the sixteens' tail** (directive `125`): R14 the next block. -/
-def m6 : Cut2 := bcut 125 [(.r14, .bin .add .W64 (.var 31) (.lit 88)), (.r12, .ptr 0 192)] blkW
+def m6 : Cut2 := bcut 125 [(.r14, addS (.var 31) 88), (.r12, .ptr 0 192)] blkW
 
+/-- A walk leaf's registers as ghosts: register `r`'s value as ghost `j`, for the edge to a cut
+whose register `r` is `.var j`. -/
+def σOf (S : SState) (rs : List (Reg64 × Nat)) : List (Nat × Sym) :=
+  rs.map fun q => (q.2, (S.reg q.1).getD (.lit 0))
+
+/-- The cuts the walks stop at. -/
+def cuts : List Nat :=
+  [21, 24, 26, 33, 70, 85, 112, 125, 127, 137, 161, 169, 188, 195, 215, 222, 229, 250, 269, 280, 290,
+    313, 335, 345, 356, 380, 402]
 
 end
 
