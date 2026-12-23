@@ -62,7 +62,7 @@ theorem vecAt_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a p 
 /-- A `Rows<T>`'s 32 bytes are data memory. -/
 theorem rowsAt_mapped {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 → α → Prop} {d : DataMem}
     {a : BitVec 64} {rows : Array α} (h : RowsAt size rowAt d a rows) : Mapped d a 32 := by
-  obtain ⟨h24, _, _, hv, -⟩ := h
+  obtain ⟨-, h24, _, _, hv, -⟩ := h
   exact mapped_append (n := 24) (vecAt_mapped hv) (usize_mapped h24)
 
 /-- A `Trace`'s 224 bytes are data memory. -/
@@ -76,7 +76,7 @@ theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witne
 
 /-- **The execution's 296 bytes are data memory**: its 37 words. -/
 theorem execAt_mapped {d : DataMem} {e : BitVec 64} {a : BuildArgs} (h : ExecAt d e a) : Mapped d e 296 := by
-  obtain ⟨⟨h24, hv, -⟩, -, h32, h40, h48, htr, h280, h288⟩ := h
+  obtain ⟨⟨-, h24, hv, -⟩, -, h32, h40, h48, htr, h280, h288⟩ := h
   exact mapped_append (n := 288) (mapped_append (n := 280) (mapped_append (n := 56) (mapped_append (n := 48)
     (mapped_append (n := 40) (mapped_append (n := 32) (mapped_append (n := 24) (vecAt_mapped hv)
       (usize_mapped h24)) (usize_mapped h32)) (usize_mapped h40)) (usize_mapped h48)) (traceAt_mapped htr))
@@ -270,7 +270,7 @@ theorem lcpi0_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (
   have hrod : (addrOf ".LCPI325_0", nibbleReduceBytes.length) ∈ buildRod :=
     List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
-  exact lab_rod h hS (List.mem_append_right _ hrod) (lcpi0_table h).2.1.1
+  exact lab_rod h hS (List.mem_append_right _ hrod) (lcpi0_table h).2.1
 
 omit [Kraken.Labels] in
 theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n ≤ n') : InRange a n' q :=
@@ -323,7 +323,7 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS
       rw [← hlen]
       exact List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
         ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
-    have hmap := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ hts)).2.1.1
+    have hmap := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ hts)).2.1
     rw [hlen] at hmap
     exact lab_rod h hS (List.mem_append_right _ hrod) hmap
   all_goals exact vt _ (by simp)

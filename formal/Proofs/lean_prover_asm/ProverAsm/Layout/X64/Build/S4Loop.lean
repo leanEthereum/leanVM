@@ -279,9 +279,9 @@ theorem tablesOf (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     ProverAsm.Statement.TablesAt d Sc L ∧
       ∀ r ∈ ProverAsm.Statement.tableRegions L, ∀ i < r.2, ¬ σ.own (off r.1 i) := by
   refine ⟨fun t ht => ?_, fun r hr' i hi => ?_⟩
-  · obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h.tables t (hL t ht)
+  · obtain ⟨⟨hby, hal⟩, hmap, hnw, hap⟩ := h.tables t (hL t ht)
     obtain ⟨hrod, -⟩ := rodT h (hL t ht)
-    refine ⟨fun i hi => ?_, ⟨fun i hi => hk0 _ (hmap i hi), hnw, ?_⟩, hal⟩
+    refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk0 _ (hmap i hi), hnw, ?_⟩
     · rw [hRO₂.rod hr ⟨_, hrod, inR _ hi⟩ (hmap i hi)]
       exact hby i hi
     · exact (OffStack.callee h.rtPre.1 hSc hrsp ⟨hnw, hap⟩).2
