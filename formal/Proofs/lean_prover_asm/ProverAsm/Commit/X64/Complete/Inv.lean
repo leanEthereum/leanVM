@@ -100,6 +100,32 @@ def PX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   c.P15 g d ∧ g 37 = c.ups.getD (g 24).toNat 0 ∧ (g 38).toNat = (g 20).toNat >>> (g 23).toNat ∧
     (g 40).toNat < unitCount c.st (g 24).toNat ∧ g 39 = off (c.ups.getD (g 24).toNat 0) (8 * (g 40).toNat)
 
+/-- The builder after the climb of `n` nodes of `L` from `F`, `H` levels, and an arrival of `m` at unit `u` of
+`L'`. -/
+def arriveSt (s0 : Builder) (L F n H L' u m : Nat) : Builder :=
+  { s0.climb keccakF1600 L F n H with units := fun l w =>
+      if l = L' ∧ w = u then (s0.climb keccakF1600 L F n H).units L' u + m
+      else (s0.climb keccakF1600 L F n H).units l w }
+
+/-- **Right after the `lock xadd`**: `PX`'s ghosts, the counter's old value (ghost 44) the climbed state's count,
+and memory holding the climbed state with the arrival added (`arriveSt`). -/
+def PXa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧
+    (∃ fuel stc, c.Group fuel stc (g 21).toNat (g 22).toNat (g 20).toNat ∧
+      (g 23).toNat = climbHeight 4 (g 20).toNat ∧ (g 24).toNat = (g 21).toNat + (g 23).toNat ∧
+      (g 44).toNat = (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).units
+        (g 24).toNat (g 40).toNat ∧ (g 44).toNat + (g 38).toNat < 2 ^ 64 ∧
+      c.Mem (arriveSt stc (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat (g 24).toNat (g 40).toNat
+        (g 38).toNat) d ∧
+      c.Fr (arriveSt stc (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat (g 24).toNat (g 40).toNat
+        (g 38).toNat) d) ∧
+    (g 31).toNat = min unitNodes (c.N >>> (g 24).toNat) ∧ (g 32).toNat = (g 24).toNat ∧
+    (g 33).toNat = (g 22).toNat >>> (g 23).toNat ∧ (g 40).toNat = (g 33).toNat / (g 31).toNat ∧
+    (g 41).toNat = (g 33).toNat % (g 31).toNat ∧ g 34 = c.up ∧ (g 35).toNat = 16 * (g 24).toNat ∧
+    g 36 = off c.up (16 * (g 24).toNat) ∧ g 37 = c.ups.getD (g 24).toNat 0 ∧
+    (g 38).toNat = (g 20).toNat >>> (g 23).toNat ∧ (g 40).toNat < unitCount c.st (g 24).toNat ∧
+    g 39 = off (c.ups.getD (g 24).toNat 0) (8 * (g 40).toNat)
+
 /-- **The whole level's climb, `t` levels up.** -/
 def WCore (g : Nat → BitVec 64) (d : MachineData) (t : Nat) : Prop :=
   d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧
