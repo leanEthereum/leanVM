@@ -451,11 +451,13 @@ theorem PoolReady.keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cel
       (htls i hi).2.2.1, fun p hp hown => (htls i hi).2.2.2 p hp (ho i hi p hp hown)⟩⟩
 
 
-/-- **The pool ready across writes to the stack.** -/
-theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    {σ : RtState} {d d' : DataMem}
-    (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PoolReady σ T pool wp cell sc d' := by
+/-- **The pool ready across writes to the stack**, the scratches holding any lines (a dispatch
+changes them). -/
+theorem PoolReady.stackL (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
+    (h : PoolReady σ T pool wp cell { sc with lines := lines } d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) :
+    PoolReady σ T pool wp cell { sc with lines := lines } d' := by
   refine PoolReady.keep h hk hs (fun q hr hf => ?_) (fun i hi h0 => (h.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h
   have hsr := hR q hr
   have hst := pre_stack hpre
@@ -475,6 +477,39 @@ theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
   · exact sh (.inr (.inr (.inr (.inl h))))
   · have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)
     exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
+
+/-- **The pool ready across writes to the stack.** -/
+theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {σ : RtState} {d d' : DataMem}
+    (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PoolReady σ T pool wp cell sc d' :=
+  PoolReady.stackL hpre (lines := sc.lines) h hk hs hR
+
+omit [Host] in
+/-- **The pool ready now**, the scratches holding some `lines` (a dispatch changes them, `RtStep`),
+each line's bytes memory the call may change: the runtime's at the entry, not data memory then, or
+an entry line's. -/
+def PoolNow [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (d : DataMem) : Prop :=
+  ∃ lines : Nat → BitVec 64 × Nat, PoolReady σ T pool wp cell { sc with lines := lines } d ∧
+    ∀ i < T, ∀ p, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p →
+      σ0.own p ∨ Unm m0 p ∨ InRegions (sc.blocks T) p
+
+omit [Host] in
+/-- The pool ready with the entry's lines. -/
+theorem PoolNow.of_ready [Kraken.Labels] {σ0 : RtState} {m0 : MachineData} {σ : RtState} {T : Nat}
+    {pool wp cell : BitVec 64} {sc : Scratches} {d : DataMem} (h : PoolReady σ T pool wp cell sc d) :
+    PoolNow σ0 m0 σ T pool wp cell sc d :=
+  ⟨sc.lines, h, fun i hi _ hp => .inr (.inr ⟨lineBlock (sc.lines i),
+    List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hp⟩)⟩
+
+/-- **The pool ready now across writes to the stack.** -/
+theorem PoolNow.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {σ : RtState} {d d' : DataMem} (h : PoolNow σ0 m0 σ T pool wp cell sc d) (hk : Kept d d')
+    {R : BitVec 64 → Prop} (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) :
+    PoolNow σ0 m0 σ T pool wp cell sc d' :=
+  let ⟨lines, hr, hl⟩ := h
+  ⟨lines, PoolReady.stackL hpre hr hk hs hR, hl⟩
 
 end
 
