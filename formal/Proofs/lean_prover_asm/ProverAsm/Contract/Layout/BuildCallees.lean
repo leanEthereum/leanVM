@@ -261,6 +261,15 @@ def PaddingSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind)
     (PaddingPost rt S σ kind)
 
+/-- A table's trace rows' count. -/
+def fillRows (kind : TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
+  match kind with
+  | .arith isXor => (if isXor then tr.xor else tr.mul).size
+  | .set => tr.set.size
+  | .deref => tr.deref.size
+  | .jump => tr.jump.size
+  | .keccak => tr.keccak.size
+
 /-- The offset in `Trace` of a table's rows (`TraceAt`). -/
 def traceRowsOff : TableKind → Nat
   | .arith isXor => if isXor then 0 else 32
@@ -393,6 +402,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → (m.dmem.get? p).isSome) ∧
     (kind = .keccak → 25 * a.height ≤ a.inputs.size) ∧
+    (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧ fillRows kind a.trace ≤ a.height ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
       ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
     RegionsNonempty σ m S (ws ++ vt ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
@@ -464,15 +474,6 @@ the height. -/
 def fillJob [Kraken.Labels] (kind : TableKind) (data vt : BitVec 64) (height : Nat) : Job :=
   ⟨data, vt, (height + ProverAsm.Model.Witness.Tables.runRows - 1) / ProverAsm.Model.Witness.Tables.runRows,
     Kraken.label! (fillTrampoline kind)⟩
-
-/-- A table's trace rows' count. -/
-def fillRows (kind : TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
-  match kind with
-  | .arith isXor => (if isXor then tr.xor else tr.mul).size
-  | .set => tr.set.size
-  | .deref => tr.deref.size
-  | .jump => tr.jump.size
-  | .keccak => tr.keccak.size
 
 /-- A fill's job's environment (`FillCtx::runs`, in the fill's frame): at `data` the addresses of the height's word
 `hp`, the padding block `pad` (`[[F64; RUN]; N]`), the rows' count's word `np`, the closure `clo` and the windows'
