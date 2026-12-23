@@ -118,7 +118,8 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap)) :
     CoarsenPost rt S σ0 ones m0 m' := by
   subst hlen
-  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.2.1⟩, hkl,
+  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.2.1⟩,
+    fun a h => hrt.2.2.2 a h, hkl,
     ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (frame_scratch hpre hS h))
