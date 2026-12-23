@@ -134,7 +134,8 @@ theorem held_of_node (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x.2 t 
     ∃ s g, φ s g = .held t ∧ fuel = 64 - s ∧ L = cx.sh.L s ∧ F = g * 2 ^ cx.sh.K s ∧
       n = 2 ^ cx.sh.K s := by
   have h0 : ¬ AtStart (x.2 t) := by rintro ⟨_, _, h⟩; rw [hx] at h; cases h
-  obtain ⟨s, g, hh | hc⟩ := holder_of_run hR h0 (by rw [hx]; exact AbsorbPc.noConfusion)
+  obtain ⟨s, g, hh | hc⟩ := holder_of_run hR h0 (fun _ _ ↦ by rw [hx]; exact AbsorbPc.noConfusion)
+    (by rw [hx]; exact AbsorbPc.noConfusion)
   · have h := hx.symm.trans (hR.inv.held s g t hh)
     obtain ⟨rfl, rfl, rfl, rfl⟩ := AbsorbPc.node.inj h
     exact ⟨s, g, hh, rfl, rfl, rfl, rfl⟩
@@ -146,7 +147,8 @@ theorem climbed_of_arrive (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x
     ∃ s g, φ s g = .climbed t ∧ fuel = 64 - (s + 1) ∧ L = cx.sh.L s + cx.sh.H s ∧
       F = g * 2 ^ (cx.sh.K s - cx.sh.H s) ∧ n = 2 ^ (cx.sh.K s - cx.sh.H s) := by
   have h0 : ¬ AtStart (x.2 t) := by rintro ⟨_, _, h⟩; rw [hx] at h; cases h
-  obtain ⟨s, g, hh | hc⟩ := holder_of_run hR h0 (by rw [hx]; exact AbsorbPc.noConfusion)
+  obtain ⟨s, g, hh | hc⟩ := holder_of_run hR h0 (fun _ _ ↦ by rw [hx]; exact AbsorbPc.noConfusion)
+    (by rw [hx]; exact AbsorbPc.noConfusion)
   · have h := hx.symm.trans (hR.inv.held s g t hh)
     cases h
   · have h := hx.symm.trans (hR.inv.climbed s g t hc)
@@ -424,6 +426,15 @@ theorem arrive_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) {t
   exact ⟨hin, (wordAt_of_digits hbound (hM.units_eq _ _ hin)).2,
     Nat.lt_of_le_of_lt hle (by decide), hok⟩
 
+/-- **A claimed task, under the representation, is a block of the tree claimed at its first row with its
+rows** (`cstep_start`'s step then writes its nodes of the cut). -/
+theorem claimed_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) {t f : Nat}
+    {rows : List (List UInt8)} (hx : x.2 t = .claimed f rows) :
+    t < cx.G0 ∧ f = t * 2 ^ cx.sh.b ∧ rows = cx.rows t := by
+  obtain ⟨B0, C, B, φ, hRun⟩ := hR.2.2.2.2.2
+  obtain ⟨h1, -, h3, h4⟩ := claimed_of_run hRun hx
+  exact ⟨h1, h3, h4⟩
+
 /-- **Every node the builder holds is the specification's** (`Good`, which a climb keeps: `good_climb`). -/
 theorem spec_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) : Good cx.π cx.word x.1 := by
   obtain ⟨B0, C, B, φ, hRun⟩ := hR.2.2.2.2.2
@@ -474,5 +485,6 @@ end
 #guard_axioms MerkleInst.fuel_le_of_rep
 #guard_axioms MerkleInst.arrive_group_of_rep
 #guard_axioms MerkleInst.spec_of_rep
+#guard_axioms MerkleInst.claimed_of_rep
 
 end ProverAsm.Runtime
