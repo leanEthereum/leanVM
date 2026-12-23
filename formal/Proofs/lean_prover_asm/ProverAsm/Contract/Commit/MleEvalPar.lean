@@ -50,39 +50,42 @@ def mleRegions (m : MachineData) (tableLen pointLen : Nat) : List (BitVec 64 × 
 System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers' scratches `sc`;
 the table's words `table` at RSI, its length in RDX; the point's scalars `point` at RCX, its length in R8, at most
 `63`; the result's 24 bytes at RDI mapped; the read-only data (`oodTables`) and the jobs' vtables
-(`mleEvalVtables`, `fillEqVtables`); the thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its
-`IN_TASK` at `tb + dtpoff` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`), which the
-dispatch path reaches through `__tls_get_addr` after its allocations and sets for the dispatch; its `WORKER_ID`
-at `cell` one of the `T` workers (`drain`'s `w0 < T`). The arguments,
+(`mleEvalVtables`, `fillEqVtables`); the thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`,
+local-dynamic) and its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of
+thread-local storage, `sc.tbs 0`), which the dispatch path reaches through `__tls_get_addr` after its allocations
+and sets for the dispatch. The arguments,
 `IN_TASK`'s byte, the `tls_index`, the tables and the vtables are apart, off the stack, none of the runtime's (the
 call writes its frame before a dispatch reads the vtables); no thread has panicked, and the counter is apart from
 what the call writes and from the tables and the vtables (`PanicFree`); the tables, the vtables, the `tls_index`
 and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`); the workers'
 scratches are off the stack (the call writes it, and a dispatch reads the scratches). -/
-def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex dtpoff : BitVec 64)
+def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
-  let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
+  let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     KsAt m.dmem (reg m .rsi) table ∧ (reg m .rdx).toNat = table.length ∧
     BytesAt m.dmem (reg m .rcx) (point.flatMap E.toBytes) ∧ (reg m .r8).toNat = point.length ∧
     point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧
-    RodataSafe σ pool wp T m.dmem (ro ++ tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
+    RodataSafe σ pool wp T m.dmem
+      (ro ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (sc.tbs 0 + dtpoff) 1 0 ∧
-    (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T)
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- `mle_eval_par`'s return: the table's multilinear at the point (`mleValue`) at the result; `IN_TASK` clear
 again; memory changed only in the result, `IN_TASK` and what code that dispatches may write; the pool ready for
 the next dispatch (`DispatchPost`). -/
-def MleEvalParPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+def MleEvalParPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m m' : MachineData) : Prop :=
-  ∃ σ', DispatchPost rt S σ σ' pool wp cell dtpoff T sc
-      (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (sc.tbs 0 + dtpoff) 1 p) m.dmem m m' ∧
-    WordAt m'.dmem (sc.tbs 0 + dtpoff) 1 0 ∧ BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes
+  ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
+      (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 p) m.dmem m m' ∧
+    WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes
 
 /-- `primitives::multilinear::mle_eval`. -/
 def mleEvalLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear8mle_eval"
@@ -95,49 +98,49 @@ the table's words `table` at RSI, its length in RDX; the point's scalars `point`
 the table's length with `1` and read past the table); the result's 24 bytes at RDI mapped; the read-only data
 (`oodTables`, which holds `.LCPI751_0`, read by `mle_eval`, `.LCPI758_0`, `.LCPI758_1` and
 `.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51`, read by `fill_eq_doubling` under `packed_eq`, and `.LCPI761_0`, read
-by `fold_ladder`) and `fill_eq_table`'s job vtable (`fillEqVtables`); the `tls_index` at `tlsIndex` and `IN_TASK`
-at `tb + dtpoff` clear, which `fill_eq_table`'s dispatch path reaches; `WORKER_ID` at `cell` one of the `T`
-workers. The arguments, `IN_TASK`'s byte, the
+by `fold_ladder`) and `fill_eq_table`'s job vtable (`fillEqVtables`); the `tls_index` at `inTaskTlsIndexLabel`
+and `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear, which `fill_eq_table`'s dispatch path reaches. The
+arguments, `IN_TASK`'s byte, the
 `tls_index`, the tables and the vtable are apart, off the stack, none of the runtime's; no thread has panicked, and
 the counter is apart from what the call writes and from the tables and the vtable (`PanicFree`); the tables, the
 vtable, the `tls_index` and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory
 and the statics a dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`);
 the workers' scratches are off the stack. -/
-def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex dtpoff : BitVec 64)
+def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
-  let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
+  let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     KsAt m.dmem (reg m .rsi) table ∧ (reg m .rdx).toNat = table.length ∧
     BytesAt m.dmem (reg m .rcx) (point.flatMap E.toBytes) ∧ (reg m .r8).toNat = point.length ∧
     point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem fillEqVtables ∧
-    RodataSafe σ pool wp T m.dmem (ro ++ tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
+    RodataSafe σ pool wp T m.dmem
+      (ro ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (sc.tbs 0 + dtpoff) 1 0 ∧
-    (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T)
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 end
 
 /-- **`mle_eval`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
-thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`, and the local-dynamic access to `IN_TASK` through
-`tlsIndex` and `dtpoff`: from `MleEvalPre`, it returns as `mle_eval_par` does (`MleEvalParPost`: the table's
-multilinear at the point at the result, the table having `2^|point|` words, and the pool ready for the next
-dispatch), or panics. -/
-def MleEvalSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) :
+thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`: from `MleEvalPre`, it returns as `mle_eval_par`
+does (`MleEvalParPost`: the table's multilinear at the point at the result, the table having `2^|point|` words,
+and the pool ready for the next dispatch), or panics. -/
+def MleEvalSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! mleEvalLabel) (MleEvalPre rt S σ T pool wp cell tlsIndex dtpoff sc table point)
-      (MleEvalParPost rt S σ T pool wp cell dtpoff sc table point)
+    SpecOrStop (Kraken.label! mleEvalLabel) (MleEvalPre rt S σ T pool wp cell sc table point)
+      (MleEvalParPost rt S σ T pool wp cell sc table point)
 
 /-- **`mle_eval_par`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
-thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`, and the local-dynamic access to `IN_TASK` through
-`tlsIndex` and `dtpoff`. -/
-def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) :
+thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
+def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff sc table point)
-      (MleEvalParPost rt S σ T pool wp cell dtpoff sc table point)
+    SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
+      (MleEvalParPost rt S σ T pool wp cell sc table point)
 
 end ProverAsm.Contract.Commit.MleEvalPar

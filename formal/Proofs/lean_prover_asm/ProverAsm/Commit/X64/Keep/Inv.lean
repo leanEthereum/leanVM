@@ -117,12 +117,12 @@ theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ 
 /-! ## The start's regions -/
 
 section
-variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData}
 
 /-- **The cuts' regions at the start** (`keepRegions`) are none of the runtime's, data memory, and above the
 stack the fragment's callees use (the `S - 8` bytes below the frame). -/
-theorem keep_off (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hS : 8 ≤ S) {p : BitVec 64}
+theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {p : BitVec 64}
     (hp : InRegions (keepRegions m0) p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
   obtain ⟨-, -, hF, hRt, hPool, -⟩ := h
@@ -156,14 +156,14 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc
   · exact got "memcpy" (by simp [runtimeSyms]) hin
 
 /-- **The runtime along the fragment at its start.** -/
-theorem rtK_start (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) :
+theorem rtK_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     RtK rt σ0 T sc m0 σ0 m0 :=
   ⟨h.2.2.2.1.2.1, h.2.2.2.1.2.2.1, h.2.2.2.1.2.2.2.2.1, fun _ h => .inl h, fun _ hb _ => hb⟩
 
 /-- **The cuts' regions are off a callee's footprint**: none of the runtime's at a state `σ` that owns only what
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
 `Sr + 8 ≤ S`). -/
-theorem keep_callee (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+theorem keep_callee (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (keepRegions m0) p) :
     ¬ σ.own p ∧ ¬ scratch d Sr p := by
@@ -176,12 +176,12 @@ theorem keep_callee (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommit
     cases hsome
 
 /-- The runtime's memory at the start is the fragment's outer memory. -/
-theorem outK_own (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hS : 8 ≤ S) {p : BitVec 64}
+theorem outK_own (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {p : BitVec 64}
     (hp : σ0.own p) : OutK S σ0 pool wp T sc m0 p :=
   ⟨.inr (.inl hp), fun hk => (keep_off h hS hk).1 hp⟩
 
 /-- The stack below the frame is the fragment's outer memory. -/
-theorem outK_below (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+theorem outK_below (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutK S σ0 pool wp T sc m0 p :=
   ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (keep_off h hS hk).2.2 hp⟩
 
@@ -241,8 +241,8 @@ theorem slotW_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : N
 
 /-- **The fragment writes none of its arguments' read-only bytes**: the message, the tables and the round
 constants hold no byte it may write of the frame. -/
-theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64} {sc : Scratches}
-    {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0)
+theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
     (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨
       r ∈ ProverAsm.Statement.tableRegions commitTables ++

@@ -38,20 +38,12 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqT
 open ProverX64V3Clmul.Pool (slice)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel inTaskTlsIndexLabel)
 
 @[expose] public section
 
 /-- The frame's region: `F - 8` to the entry's return address. -/
 def frameBytes : Nat := 248
-
-/-- The `tls_index` of `IN_TASK`'s local-dynamic access (`…@TLSLD`). -/
-def inTaskTlsIndex : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
-/-- `IN_TASK`'s offset in its module's block of thread-local storage (`…@DTPOFF`). -/
-def inTaskDtpoff : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
 /-- The dispatch closure's vtable. -/
 def vtLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.8"
@@ -74,7 +66,7 @@ def topoS : SState := initRo [1] [frameBytes, 20] [(.rsp, .ptr 0 8)] [(topologyL
 
 /-- After `__tls_get_addr`: region 1 `TOPOLOGY`, region 2 `IN_TASK` (RAX plus its `@DTPOFF`). -/
 def taskS : SState := initRo [1] [frameBytes, 20, 1] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)] []
-  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoff), 2, 0)]
+  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoffLabel), 2, 0)]
 
 /-- At `POOL` (`.LBB754_53`): region 1 `POOL`'s 12 bytes, region 2 `GLOBAL_PANIC_COUNT`, region 3
 the `Pool` (at `POOL`'s word). -/
@@ -245,7 +237,7 @@ public theorem rowsABFacts : wRowsA.S2.reg .rax = some (.reg .rbx) ∧ wRowsA.S2
 
 /-- At `__tls_get_addr`'s call, on each of the four paths. -/
 public theorem tlsFacts : ∀ S ∈ [wTlsAA.S0, wTlsAB.S0, wTlsBA.S0, wTlsBB.S0], S.mem = tlsMem ∧
-    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.label inTaskTlsIndex) ∧
+    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.label inTaskTlsIndexLabel) ∧
     (S.reg .r15 = some (ceilS 2 3) ∨ S.reg .r15 = some (ceil32S 2 3)) ∧
     S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧ S.reg .r12 = some (.reg .r12) ∧
     S.reg .r13 = some (.reg .r13) ∧ S.reg .r14 = some (.reg .r14) := by
@@ -293,7 +285,7 @@ public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 192 8) ∧
 /-! ## `IN_TASK`'s test and set -/
 
 /-- `IN_TASK`'s address as the walk has it: RAX plus its `@DTPOFF`. -/
-public abbrev itS : Sym := .bin .add .W64 (.reg .rax) (.label inTaskDtpoff)
+public abbrev itS : Sym := .bin .add .W64 (.reg .rax) (.label inTaskDtpoffLabel)
 
 /-- After `IN_TASK`'s set, on each path out: RBX `IN_TASK`, the byte set, the frame untouched, the
 callee-saved registers but RBX and R15 kept. -/
