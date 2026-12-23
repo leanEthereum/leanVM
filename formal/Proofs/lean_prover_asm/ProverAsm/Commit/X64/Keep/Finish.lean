@@ -96,7 +96,7 @@ def XC (σ0 : RtState) (T : Nat) (m0 : MachineData) (msg : List K) (g : Nat → 
     (deep : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
   (g 38).toNat = 0 ∧ g 50 = BitVec.ofNat 64 (if deferred = true then 1 else 0) ∧
     RowsAt m0 msg (g 42) deferred deep d.dmem ∧ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
-    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat)
+    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64)
 
 /-- **After `finish`, the codeword keeping the buffer** (`cX`): `PX` with `PC`'s codeword. -/
 def PXC (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -591,7 +591,7 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (PXC rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, h38, h50, hrows, hfb, hlb,
-    hcopy⟩ := hA.p
+    hal, hcopy⟩ := hA.p
   obtain ⟨rdi, rsi, rsp, -, -, -⟩ := wC_regs
   obtain ⟨⟨hok, hwr, hcov⟩, -⟩ := wC_ok
   have hrs : cC.rs[0]? = some (17, 2888 + 8) := rfl
@@ -616,7 +616,7 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     look 50 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, h38, h50, hrows.keep hn8 fun p hp => ?_, hfb2, hlb⟩
+    hD, hnl2, hT, h38, h50, hrows.keep hn8 fun p hp => ?_, hfb2, hlb, hal⟩
   · unfold PlanG
     rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
       look 55 (by decide) (by decide), look 56 (by decide) (by decide)]

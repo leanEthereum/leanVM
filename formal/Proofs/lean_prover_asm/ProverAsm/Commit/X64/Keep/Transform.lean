@@ -85,7 +85,7 @@ def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧
+      ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
       ResultAt (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
 
@@ -889,7 +889,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c10 => exact hN1
   case c11 => exact hrdx
   case w6 => exact hfb.2.2.2.1
-  case w7 => exact hal
+  case w7 => exact hal.1
   case w8 => exact hfb1.2.2.1
   case c13 => exact hrcx
   case c14 => exact hρ1

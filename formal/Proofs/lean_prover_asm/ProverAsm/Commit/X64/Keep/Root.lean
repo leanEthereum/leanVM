@@ -83,8 +83,8 @@ def XKeep (σ0 : RtState) (m0 : MachineData)
 
 /-- `PXC`'s buffer facts keep across a change of memory that keeps the bytes of blocks handed out since the start. -/
 theorem xKeepC (g : Nat → BitVec 64) (hn8 : 8 * winWords m0 0 ≤ 2 ^ 64) : XKeep σ0 m0 (XC σ0 T m0 msg g) :=
-  fun _ _ _ _ _ _ ⟨h38, h50, hrows, hfb, hlb⟩ hk hag =>
-    ⟨h38, h50, hrows.keep hn8 fun p hp => hag _ hfb p (by rw [h38]; exact hp), hfb.keep hfb.1 hk, hlb⟩
+  fun _ _ _ _ _ _ ⟨h38, h50, hrows, hfb, hlb, hal⟩ hk hag =>
+    ⟨h38, h50, hrows.keep hn8 fun p hp => hag _ hfb p (by rw [h38]; exact hp), hfb.keep hfb.1 hk, hlb, hal⟩
 
 end
 
@@ -318,7 +318,7 @@ theorem cX_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX (PXC rt S σ0 T pool wp cell sc m0 msg) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
       (PYC rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
-  obtain ⟨-, -, -, _, _, _, -, _, _, _, _, -, -, -, ⟨h38, -, -, hfb, -⟩⟩ := hA.p
+  obtain ⟨-, -, -, _, _, _, -, _, _, _, _, -, -, -, ⟨h38, -, -, hfb, -, -⟩⟩ := hA.p
   have hn8 : 8 * winWords m0 0 ≤ 2 ^ 64 := by
     have := hfb.2.2.2.1; rw [h38] at this; unfold NoWrap at this; omega
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX

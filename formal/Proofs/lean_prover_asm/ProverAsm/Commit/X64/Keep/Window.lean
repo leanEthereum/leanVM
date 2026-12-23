@@ -114,7 +114,7 @@ def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧
+      ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d
 
 /-- **`J` before the first window** (`cM_step`'s bridge hypothesis): the runtime from the start a call that
@@ -477,7 +477,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       by rw [look 42 (by omega)]; exact NttKe.lines hready hla0 (hnk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
         fun a ha => writes_lim h h0 (by decide) (by decide) ha) (hbuf.resolve_left h42).2.2.1,
       by rw [look 42 (by omega)]; exact hfr1, by rw [look 42 (by omega)]; exact offLines_start hready hla0 hfr1,
-      by rw [look 42 (by omega)]; exact (hbuf.resolve_left h42).2.1, ?_⟩
+      by rw [look 42 (by omega)]; exact ⟨(hbuf.resolve_left h42).2.1, h42⟩, ?_⟩
     · show winRowsS.eval _ = _
       rw [winRows_eval env34 env22 env38 (by omega) (by omega), hLρ]
     · show UnOp.apply (.zext .W8) .W32 ((cM.envAt k g1 st.data).vars 38) = _
