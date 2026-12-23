@@ -186,13 +186,14 @@ theorem od_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have hcO : (SBool.cmp .ult .W64 (.var 38) (.bin .add .W64 (.lit 24) (.var 40))).eval E = decide (a < p) := by
     rw [ev_ult, v38, lend, el_sp_toNat hpre hSt (by omega), el_sp_toNat hpre hSt (by omega)]
     exact decide_eq_decide.mpr (by omega)
-  have nl : (Sym.ite (.cmp .ult .W64 (.var 38) (.bin .add .W64 (.lit 24) (.var 40))) (.bin .add .W64 (.var 38) (.lit 24))
-      (.var 38)).eval E = el (sp m0) (if a < p then a + 1 else a) := by
+  have nl : (Sym.ite (.cmp .ult .W64 (.var 38) (.bin .add .W64 (.lit 24) (.var 40)))
+      (.bin .add .W64 (.var 38) (.lit 24)) (.var 38)).eval E = el (sp m0) (if a < p then a + 1 else a) := by
     rw [ev_ite, hcO, ev_add, ev_lit, v38]
     by_cases hap : a < p <;> simp only [hap, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte]
     rw [el_succ]
   have nr : (Sym.ite (.not (.cmp .ult .W64 (.var 38) (.bin .add .W64 (.lit 24) (.var 40))))
-      (.bin .add .W64 (.var 37) (.lit 24)) (.var 37)).eval E = el (sp m0) (if a < p then hl xs + b else hl xs + b + 1) := by
+      (.bin .add .W64 (.var 37) (.lit 24)) (.var 37)).eval E =
+        el (sp m0) (if a < p then hl xs + b else hl xs + b + 1) := by
     rw [ev_ite, ev_not, hcO, ev_add, ev_lit, v37]
     by_cases hap : a < p <;> simp only [hap, decide_true, decide_false, Bool.not_true, Bool.not_false,
       Bool.false_eq_true, ↓reduceIte]

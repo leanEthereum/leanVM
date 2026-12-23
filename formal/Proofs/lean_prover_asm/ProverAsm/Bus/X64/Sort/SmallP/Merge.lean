@@ -196,7 +196,8 @@ theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have h0 := env0 hA (A := mg) rfl (d := st.data)
   have hR : ∀ r, (mg.envAt k g st.data).regions[r]? = (mg.rs[r]?).map fun (p : Nat × Nat) => (g p.1, p.2) :=
     Cut.regions_get mg.toCut g
-  have r1 : (mg.envAt k g st.data).regions[1]? = some (el (sp m0) a, 24) := by rw [hR]; show some (g 31, 24) = _; rw [g31]
+  have r1 : (mg.envAt k g st.data).regions[1]? = some (el (sp m0) a, 24) := by
+    rw [hR]; show some (g 31, 24) = _; rw [g31]
   have r2 : (mg.envAt k g st.data).regions[2]? = some (el (sp m0) (hl xs + b), 24) := by
     rw [hR]; show some (g 30, 24) = _; rw [g30]
   have r3 : (mg.envAt k g st.data).regions[3]? = some (el (sp m0) (p - 1), 24) := by
@@ -222,12 +223,14 @@ theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
       exact hW _ hi
   have x1 : TripleAt (mg.envAt k g st.data).mem0 ((mg.envAt k g st.data).base (if cF.eval (mg.envAt k g st.data)
       then 2 else 1) + BitVec.ofNat 64 0) (W.getD (if TF then a else hl xs + b) default) := by
-    rw [hcF]; rcases Bool.eq_false_or_eq_true TF with hT | hT <;> rw [hT] <;> simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+    rw [hcF]; rcases Bool.eq_false_or_eq_true TF with hT | hT <;> rw [hT] <;>
+      simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     · exact hsc r1 (by omega)
     · exact hsc r2 (by omega)
   have x2 : TripleAt (mg.envAt k g st.data).mem0 ((mg.envAt k g st.data).base (if cB.eval (mg.envAt k g st.data)
       then 3 else 4) + BitVec.ofNat 64 0) (W.getD (if TB then hl xs + q - 1 else p - 1) default) := by
-    rw [hcB]; rcases Bool.eq_false_or_eq_true TB with hT | hT <;> rw [hT] <;> simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+    rw [hcB]; rcases Bool.eq_false_or_eq_true TB with hT | hT <;> rw [hT] <;>
+      simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     · exact hsc r4 (by omega)
     · exact hsc r3 (by omega)
   have hsrc : ∀ (c : SBool) r1 r2, ∀ w, 8 * w < 24 → (iteW c r1 r2 w).eval (mg.envAt k g st.data) =
@@ -245,17 +248,20 @@ theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     rw [el_succ']; rfl
   have v31 : (rg wMg.S0 .rdi).eval E = el (sp m0) (if TF then a + 1 else a) := by
     rw [e31, ev_ite, hcF, ev_addL, ev_var, Coarsen.envAt_vars, g31]
-    rcases Bool.eq_false_or_eq_true TF with hT | hT <;> rw [hT] <;> simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+    rcases Bool.eq_false_or_eq_true TF with hT | hT <;> rw [hT] <;>
+      simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     rw [el_succ]
   have v33 : (rg wMg.S0 .rdx).eval E + BitVec.ofNat 64 24 = el (sp m0) (if TB then p else p - 1) := by
     rw [e33, ev_add, ev_var, Coarsen.envAt_vars, ev_backL, hcB]
-    rcases Bool.eq_false_or_eq_true TB with hT | hT <;> rw [hT] <;> simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+    rcases Bool.eq_false_or_eq_true TB with hT | hT <;> rw [hT] <;>
+      simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     · rw [BitVec.add_zero, g33]
     · rw [pred_of hp1 g33, BitVec.add_assoc, z24, BitVec.add_zero]
   have v32 : (rg wMg.S0 .rsi).eval E + BitVec.ofNat 64 24 =
       el (sp m0) (hl xs + (if TB then q - 1 else q)) := by
     rw [e32, ev_add, ev_var, Coarsen.envAt_vars, ev_backR, hcB]
-    rcases Bool.eq_false_or_eq_true TB with hT | hT <;> rw [hT] <;> simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+    rcases Bool.eq_false_or_eq_true TB with hT | hT <;> rw [hT] <;>
+      simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     · rw [BitVec.add_assoc, z24, BitVec.add_zero, pred_of (by omega) g32, show hl xs + q - 1 = hl xs + (q - 1) by omega]
     · rw [BitVec.add_zero, g32]
   have v34 : (rg wMg.S0 .r8).eval E = el (reg m0 .rdi) (kk + 1) := by
@@ -318,7 +324,8 @@ theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     have hfr := fresh_od (m0 := m0) (B := od) (g' := gOf (σOd wMg.S0) E) (d := st'.data) hpre hSt
       (hA.kept.trans (hm.kept_ro hA.wf)) rfl rfl rfl (e17'.trans (base17 hA))
       (a1 := if TF then a + 1 else a) (a2 := hl xs + (if TF then b else b + 1))
-      (by split <;> omega) (by split <;> omega) v31 v30 (k1 := hl xs) (by omega) (v34.trans (by rw [show kk + 1 = hl xs by omega]))
+      (by split <;> omega) (by split <;> omega) v31 v30 (k1 := hl xs) (by omega)
+      (v34.trans (by rw [show kk + 1 = hl xs by omega]))
     have hA' : AtP k S xs m0 od (POd rt σ xs m0) (gOf (σOd wMg.S0) E) st' :=
       to_cut hA hm hpc okMgOd rfl rfl rfl rfl e17' hrest hfr (al_of (by decide) _ _) (fun q hq => by cases hq)
         ⟨hb, by omega, W, _, _, _, _, _, ⟨hWl, hWlp, hWls, hWrp, hWrs, hsc'⟩,

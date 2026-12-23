@@ -89,20 +89,23 @@ theorem ev_nh' {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
 /-- `i + 1 = h`. -/
 theorem c_end {i n : Nat} (h22 : E.vars 22 = BitVec.ofNat 64 i) (h4 : E.vars 4 = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) (hi : i < 2 ^ 63) :
-    (SBool.cmp .eq .W64 (.bin .add .W64 (.var 22) (.lit 1)) (.bin .shr .W64 (.var 4) (.lit 1))).eval E = decide (i + 1 = n / 2) :=
+    (SBool.cmp .eq .W64 (.bin .add .W64 (.var 22) (.lit 1)) (.bin .shr .W64 (.var 4) (.lit 1))).eval E =
+      decide (i + 1 = n / 2) :=
   ev_eqN (by rw [ev_add, ev_var, ev_lit, h22, ofNat_add1]) (ev_h h4 hn) (by omega) (by omega)
 
 /-- `i + 1 = n - h`. -/
 theorem c_endR {i n : Nat} (h22 : E.vars 22 = BitVec.ofNat 64 i) (h4 : E.vars 4 = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) (hi : i < 2 ^ 63) :
-    (SBool.cmp .eq .W64 (.bin .add .W64 (.var 22) (.lit 1)) (.bin .sub .W64 (.var 4) (.bin .shr .W64 (.var 4) (.lit 1)))).eval E =
+    (SBool.cmp .eq .W64 (.bin .add .W64 (.var 22) (.lit 1))
+      (.bin .sub .W64 (.var 4) (.bin .shr .W64 (.var 4) (.lit 1)))).eval E =
       decide (i + 1 = n - n / 2) :=
   ev_eqN (by rw [ev_add, ev_var, ev_lit, h22, ofNat_add1]) (ev_nh' h4 hn) (by omega) (by omega)
 
 /-- The right half presorted: `n - h ≤ p0`. -/
 theorem c_pre {p0 n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 p0) (h4 : E.vars 4 = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) (hp : p0 < 2 ^ 64) :
-    (SBool.not (.cmp .ult .W64 (.var 21) (.bin .sub .W64 (.var 4) (.bin .shr .W64 (.var 4) (.lit 1))))).eval E = decide (n - n / 2 ≤ p0) := by
+    (SBool.not (.cmp .ult .W64 (.var 21) (.bin .sub .W64 (.var 4) (.bin .shr .W64 (.var 4) (.lit 1))))).eval E =
+      decide (n - n / 2 ≤ p0) := by
   rw [ev_not, ev_ultN (by rw [ev_var, h21]) (ev_nh' h4 hn) hp (by omega)]
   by_cases h : p0 < n - n / 2
   · simp [h]; omega
@@ -298,7 +301,8 @@ theorem la_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have hx10 : (Sym.bin .add .W64 (.var 5) (x24 (.var 22))).eval (la.envAt k g st.data) = el (reg m0 .rdi) i := by
     rw [ev_add, ev_var, Coarsen.envAt_vars, e5, ev_x24n (by rw [ev_var]; exact hr22)]
   have hg22 : (g 22).toNat = i := by rw [g22, toNat_small (by omega)]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLa ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLa
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last element, the right half presorted: the merge
@@ -557,7 +561,8 @@ theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     exact ⟨⟨hb, hv', hI, hi1, by omega, by omega, by omega, hsc', hlt', hP0, hp0i, hIR,
       keepR hpre hSt h0 r2 (lo := 24) (by omega) hso hIR hscR⟩, hrest⟩
   have hin : (64 - i) * 2048 ≤ inner 5 g := by simp only [inner, hg22]; omega
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLb ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLb
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- below, the hole at `1`: to `0`
