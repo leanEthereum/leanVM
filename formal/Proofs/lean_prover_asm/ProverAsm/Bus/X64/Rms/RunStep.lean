@@ -46,9 +46,9 @@ def RS (S : Msg) (g : Nat → BitVec 64) : Prop := ∀ q ∈ runSumAt, g q.1 = l
 
 /-- **The peeked run `j`.** -/
 def Q116 (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
-    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+    (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LB R fullPairs index identity eq m0 g ∧ (g 102).toNat < hi R fullPairs index ∧
-    ∃ j T, j < identity.length ∧ g 104 = pA m0 + BitVec.ofNat 64 (16 * j) ∧
+    ∃ T, j < identity.length ∧ g 104 = pA m0 + BitVec.ofNat 64 (16 * j) ∧
       (flag (g 101) % 2 = 0 → g 100 = pA m0 + BitVec.ofNat 64 (16 * j)) ∧
       (flag (g 101) % 2 = 1 → g 100 = pA m0 + BitVec.ofNat 64 (16 * (j + 1))) ∧
       g 48 = (if g 100 = g 30 then 1#64 else 0#64) ∧ PastJ identity (g 102).toNat j ∧
@@ -268,19 +268,19 @@ theorem rows_loads (hI : Inp S R fullPairs identity eq values index m0) (hS : 72
     ProverAsm.Bus.X64.word_of_usizeAt h16, toNat_ofNat_lt h16.1]
   simp
 
-/-- Where the runs' head goes. -/
+/-- Where the runs' head at run `j` and the position `pos` goes. -/
 def Head (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
-    (m0 : MachineData) (st : MachineState) : Prop :=
-  ∃ g, AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st ∨
-    AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0) g st
+    (m0 : MachineData) (pos j : Nat) (st : MachineState) : Prop :=
+  ∃ g, (AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st ∧ (g 60).toNat = pos) ∨
+    (AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0 j) g st ∧ (g 102).toNat = pos)
 
 /-- **The runs' head**: no run left, the rest of the window one open run (to `k142`); else the
 peeked run (`q116`). -/
 theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtR k S m0 r103 (QR R fullPairs index identity eq values m0) g st) :
-    Eventually (step1 Host.exe) (Head (k := k) (S := S) R fullPairs index identity eq values m0) st := by
-  obtain ⟨hB, hpos, j, T, hit, hpast, hmsg, hT⟩ := hA.p.2
+    {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g st) :
+    Eventually (step1 Host.exe) (Head (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
+  obtain ⟨hB, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p.2
   have hpk := peek_run hI hB.fin hit
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (r103.envAt k g st.data) Sy st'.data →
       Kept m0.dmem st'.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
@@ -328,8 +328,8 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       rw [lv 60 (.var 102) (by simp)]; rfl
     have g42 : (gOf (σE w103.S1 k142 5 37) (r103.envAt k g st.data) 42).toNat = hi R fullPairs index := by
       rw [lv 42 (.var 35) (by simp)]; exact hB.hi
-    refine .done _ ⟨_, .inl (rstep (B := k142) hI hS hA rfl rfl (fun q hq => by simpa [r103, mkR, mkL, dirtyB] using hq)
-      (List.mem_singleton_self _) rfl rfl rfl hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) ?_)⟩
+    refine .done _ ⟨_, .inl ⟨rstep (B := k142) hI hS hA rfl rfl (fun q hq => by simpa [r103, mkR, mkL, dirtyB] using hq)
+      (List.mem_singleton_self _) rfl rfl rfl hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, g60⟩⟩
     refine ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), by rw [lv 39 rows184 (by simp)]; show BinOp.apply .add .W64 (BitVec.ofNat 64 184) ((r103.envAt k g st.data).load 4 8 8) = _; rw [add64, eQ],
       by rw [lv 62 (.load 4 16 8) (by simp)]; exact eN, by rw [g60, g42]; exact hpos, by rw [g42],
       ⟨j, T, 0, fun h => by rw [g42] at h; omega, ?_, qf_keep hT rfl (keeps_sub hkp (by decide)),
@@ -357,13 +357,13 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       rw [lkAll_eval hl (j := 104) (T := peekS) (by simp), peekS_eval]; exact hv
     have hf := fixed_next (env := r103.envAt k g st.data) hA.fixed rfl (edge_low hok)
     have hdrop : q116.rs.drop 5 = [(104, 16)] := rfl
-    refine .done _ ⟨_, .inr (rstep (B := q116) hI hS hA rfl rfl (fun q hq => by simpa [r103, mkR, mkL, dirtyB] using hq)
+    refine .done _ ⟨_, .inr ⟨rstep (B := q116) hI hS hA rfl rfl (fun q hq => by simpa [r103, mkR, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc hok
       (fresh_obj hI hS (hk hm) hf rfl rfl (by decide) (by decide) rfl (by
         rw [hdrop]; intro q hq; simp only [List.mem_singleton] at hq; subst hq
         exact ⟨by rw [g104]; exact run_obj hI hjl, by decide⟩))
       (fun q hq => by cases hq) ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), by rw [kv 102 (by decide)]; exact hpos,
-        j, T, hjl, g104, ?_, ?_, ?_, ?_, ?_, qf_keep hT rfl (keeps_sub hkp (by decide))⟩)⟩
+        T, hjl, g104, ?_, ?_, ?_, ?_, ?_, qf_keep hT rfl (keeps_sub hkp (by decide))⟩, by rw [kv 102 (by decide)]⟩⟩
     · rw [kv 101 (by decide), kv 100 (by decide)]; exact hit.2.2.1
     · rw [kv 101 (by decide), kv 100 (by decide)]
       intro h1
@@ -404,20 +404,20 @@ theorem to923 (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤
     (fun q hq => by cases hq) ?_
   rw [he]; exact qf_keep hT rfl hkp
 
-/-- Where the peeked run goes. -/
+/-- Where the peeked run `j` at the position `pos` goes. -/
 def Peeked (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
-    (m0 : MachineData) (st : MachineState) : Prop :=
+    (m0 : MachineData) (pos j : Nat) (st : MachineState) : Prop :=
   ∃ g, AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st ∨
-    AtR k S m0 r103 (QR R fullPairs index identity eq values m0) g st ∨
-    AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st
+    (AtR k S m0 r103 (QR R fullPairs index identity eq values m0 (j + 1)) g st ∧ pos ≤ (g 102).toNat) ∨
+    (AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st ∧ (g 60).toNat = pos)
 
 /-- **The peeked run**: covered from the position, its rows skipped (the runs' head, or the final
 store at the window's end); else the open run up to its start (the blocks' loop). -/
 theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0) g st) :
-    Eventually (step1 Host.exe) (Peeked (k := k) (S := S) R fullPairs index identity eq values m0) st := by
-  obtain ⟨hB, hpos, j, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p.2
+    {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0 j) g st) :
+    Eventually (step1 Host.exe) (Peeked (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
+  obtain ⟨hB, hpos, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p.2
   obtain ⟨eS, eE⟩ := ld_run hI hS hA (r := 5) rfl hj g104
   have hs := hI.sorted
   have hsl := ProverAsm.Bus.X64.FoldWindow.sorted_lt hs hj
@@ -486,11 +486,11 @@ theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     have g100 : gOf (σE w116.S0 r103 5 37) (q116.envAt k g st.data) 100 = pA m0 + BitVec.ofNat 64 (16 * (j + 1)) := by
       rw [lkAll_eval hl (j := 100) (T := advS (.var 101) (.var 48) (.var 100)) (by simp), advS_eval]
       exact adv_run hI hB.fin hj c0 c1 g48
-    refine .done _ ⟨_, .inr (.inl (rstep (B := r103) hI hS hA rfl rfl (fun q hq => by simpa [q116, mkR, mkL, dirtyB] using hq)
+    refine .done _ ⟨_, .inr (.inl ⟨rstep (B := r103) hI hS hA rfl rfl (fun q hq => by simpa [q116, mkR, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq)
-      ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), by rw [g102]; exact hend, j + 1, T, ⟨hj, by rw [g101]; decide,
+      ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), by rw [g102]; exact hend, T, ⟨hj, by rw [g101]; decide,
         fun _ => g100, fun h => by rw [g101] at h; cases h⟩, by rw [g102]; exact pastJ_next hs hj le_rfl, ?_,
-        qf_keep hT rfl (keeps_sub hkp (by decide))⟩))⟩
+        qf_keep hT rfl (keeps_sub hkp (by decide))⟩, by rw [g102]; exact hpast _ (by rw [hd]; exact List.mem_cons_self ..)⟩)⟩
     rw [hmsg, g102, hd, openSum_in (hd ▸ hP) hpos hcov, Nat.min_eq_left hend.le]
   · -- excluded: a gap at the window's end
     have c2 := hc.2.2.1
@@ -548,10 +548,10 @@ theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         (gOf (σE w116.S2 k142 5 37) (q116.envAt k g st.data) 37) = pA m0 + BitVec.ofNat 64 (16 * (j + 1)) := by
       rw [lv 43 (.var 101) (by simp), lv 48 (.var 48) (by simp), lv 37 (.var 100) (by simp)]
       exact adv_run hI hB.fin hj c0 c1 g48
-    refine .done _ ⟨_, .inr (.inr (rstep (B := k142) hI hS hA rfl rfl (fun q hq => by simpa [q116, mkR, mkL, dirtyB] using hq)
+    refine .done _ ⟨_, .inr (.inr ⟨rstep (B := k142) hI hS hA rfl rfl (fun q hq => by simpa [q116, mkR, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq)
       ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), ?_, ?_, ?_, ?_, ⟨j, T, 0, ?_, ?_, qf_keep hT rfl (keeps_sub hkp (by decide)),
-        rs_zero fun j h1 h2 => by rw [lv j (.lit 0) (List.mem_append_right _ (run0_lookup j h1 h2))]; rfl⟩⟩))⟩
+        rs_zero fun j h1 h2 => by rw [lv j (.lit 0) (List.mem_append_right _ (run0_lookup j h1 h2))]; rfl⟩⟩, g60⟩)⟩
     · rw [lv 39 rows184 (by simp)]
       show BinOp.apply .add .W64 (BitVec.ofNat 64 184) ((q116.envAt k g st.data).load 4 8 8) = _
       rw [add64, eQ]

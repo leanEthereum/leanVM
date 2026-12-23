@@ -67,9 +67,9 @@ def PastJ (identity : List (Nat × Nat)) (pos j : Nat) : Prop := ∀ r ∈ ident
 /-- **The runs' head**: the loops' words, the position below the window's end, the iterator at run
 `j`, the runs from `j` past the position, the message the totals plus the open runs' sums from it. -/
 def QR (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
-    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+    (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LB R fullPairs index identity eq m0 g ∧ (g 102).toNat < hi R fullPairs index ∧
-    ∃ j T, ItR identity m0 (g 100) (flag (g 101) % 2) (g 103) j ∧ PastJ identity (g 102).toNat j ∧
+    ∃ T, ItR identity m0 (g 100) (flag (g 101) % 2) (g 103) j ∧ PastJ identity (g 102).toNat j ∧
       rmsWindow R fullPairs identity eq values index =
         add4 T (openSum (hi R fullPairs index) (fR eq values) (g 102).toNat (identity.drop j)) ∧ QF T g d
 
@@ -137,7 +137,8 @@ theorem lbS_val {x : BitVec 64} {b : Nat} (hx : x = BitVec.ofNat 64 b) (hb : b <
 /-- **From the `SplitEq`'s words to the runs' head.** -/
 theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 r103 (QR R fullPairs index identity eq values m0) g' st') st := by
+    Eventually (step1 Host.exe)
+      (fun st' => ∃ g' j, AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g' st') st := by
   obtain ⟨g25, g26, hlh, g55, g30, g56, g57, g58⟩ := hA.p.2
   have hl := len_le hI
   refine At2.walk hp hA (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
@@ -162,7 +163,8 @@ theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     rw [kv 19 _ (by rw [hσ]; rfl)]; exact l4
   have g102 : (gOf (σE w63.S0 r103 4 20) (n63.envAt k g st.data) 102).toNat = lo R index := by
     rw [kv 102 _ (by rw [hσ]; rfl)]; exact g25
-  refine .done _ ⟨_, rstep (B := r103) hI hS hA rfl rfl (fun q hq => by simpa [n63, mkS, dirtyB] using hq)
+  refine .done _ ⟨_, skipN identity R index, rstep (B := r103) hI hS hA rfl rfl
+    (fun q hq => by simpa [n63, mkS, dirtyB] using hq)
     (List.mem_singleton_self _) rfl rfl rfl hm hpc hok
     (fresh_obj hI hS (hA.kept.trans (hm.kept_ro hA.wf)) hf rfl rfl (by decide) (by decide) rfl (by
       rw [hdrop]; intro q hq; simp only [List.mem_singleton] at hq; subst hq
@@ -180,7 +182,7 @@ theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
   · rw [kv 46 _ (by rw [hσ]; rfl)]; exact l5 8 (by decide)
   · rw [kv 41 _ (by rw [hσ]; rfl)]; exact v41
   · rw [kv 47 _ (by rw [hσ]; rfl), kv 41 _ (by rw [hσ]; rfl)]; rfl
-  · refine ⟨skipN identity R index, 0, ⟨?_, ?_, fun _ => ?_, fun h => ?_⟩, ?_, ?_, ?_⟩
+  · refine ⟨0, ⟨?_, ?_, fun _ => ?_, fun h => ?_⟩, ?_, ?_, ?_⟩
     · have hlE : (ProverAsm.Bus.X64.FoldWindow.endsL identity).length = identity.length := by
         simp [ProverAsm.Bus.X64.FoldWindow.endsL]
       show pp _ _ ≤ _
