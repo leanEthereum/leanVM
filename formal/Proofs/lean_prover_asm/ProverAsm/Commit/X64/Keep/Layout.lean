@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.JInst
 public import ProverAsm.Runtime.MerkleInst.WitnessLayout
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The Merkle sink's layout at the windows' loop
@@ -80,23 +81,6 @@ theorem window_not_keepArena {pin : JPins} {q : BitVec 64} (hq : InRange pin.buf
 /-- **A gap of `n` bytes at `a`** in `d`: not wrapping around, none of them data memory. -/
 def FlagsGap (n : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
   NoWrap a n ∧ ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isNone
-
-omit [Host] in
-/-- **The hole stays unmapped across a runtime call** that leaves it alone (`HoleKept`). -/
-theorem _root_.ProverAsm.Runtime.HoleUnmapped.of_kept {m m' : MachineData}
-    (h : HoleUnmapped m.dmem) (hk : HoleKept m m') : HoleUnmapped m'.dmem :=
-  fun p hp => hk p hp (h p hp)
-
-omit [Host] in
-/-- **The hole stays unmapped across a change of mapped bytes only**: a walk, whose writes are to
-its regions, data memory (`Match.outside`, `Env.WFRo.mapped`), or a contract writing its pre's
-regions and the stack. -/
-theorem _root_.ProverAsm.Runtime.HoleUnmapped.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop}
-    (h : HoleUnmapped d) (hs : SameOutside d d' R) (hR : ∀ p, R p → (d.get? p).isSome) :
-    HoleUnmapped d' := fun p hp => by
-  have h0 := h p hp
-  rw [hs p fun hr => by have := hR p hr; rw [Option.isNone_iff_eq_none.mp h0] at this; cases this]
-  exact h0
 
 omit [Host] in
 /-- **The flags' gap at `2^62`**: with the hole unmapped, the `n ≤ 2^62` bytes from `2^62` are a gap. -/

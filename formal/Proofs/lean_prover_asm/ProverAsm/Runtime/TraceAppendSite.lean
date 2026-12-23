@@ -330,8 +330,8 @@ theorem append_inline {S w n : Nat} {k : RowKind} {chunkPtr : Nat → BitVec 64}
       m') :
     AppendBytes k chunkPtr bytes pos n (RtFrame S σ σ' T lines lines' m) m.dmem
       m'.dmem ∧ Saved m m' ∧ m'.df = false := by
-  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
-  exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv⟩
+  obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
+  exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv, hdf⟩
 
 /-- **A row after the dispatch**: its bytes, where they are outside the frame. -/
 theorem AppendBytes.row {k : RowKind} {chunkPtr : Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
