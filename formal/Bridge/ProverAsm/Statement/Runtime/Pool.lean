@@ -207,11 +207,18 @@ def ReadyFrame (Ready : Claim → DataMem → Prop) (W : Claim → BitVec 64 →
   ∀ c d d', Ready c d → Kept d d' → SameOutside d d' (fun p ↦ ∃ c', RangesApart c c' ∧ W c' p) →
     Ready c d'
 
-/-- A claim's readiness survives each step of the claims on ranges disjoint from it, whatever
-their local state. -/
-def ReadySteps {L : Type} (Ready : Claim → DataMem → Prop)
-    (steps : Claim → List (DataMem × L → DataMem × L)) : Prop :=
-  ∀ c c', RangesApart c c' → ∀ f ∈ steps c', ∀ d l, Ready c d → Ready c (f (d, l)).1
+/-- A claim's readiness survives each step of the claims on ranges disjoint from it, among the
+dispatch's claims (inside its `n` tasks), in every state of the run that a run invariant `Q` covers:
+`Q` holds of each memory `Pre` with every claim at its first local state `l0`, gives the job's
+invariant `Inv`, every step of the dispatch's claims keeps it, and from a state in `Q` a step of a
+claim on a range apart from `c` keeps `c`'s readiness. The interleavings `Linearizable` covers start
+from such a state and run only the dispatch's claims' steps, so each of their states is in `Q`. -/
+def ReadySteps {L : Type} (Pre Inv : DataMem → Prop) (l0 : Claim → L) (Ready : Claim → DataMem → Prop)
+    (steps : Claim → List (DataMem × L → DataMem × L)) (n : Nat) : Prop :=
+  ∃ Q : DataMem × (Claim → L) → Prop, (∀ d, Pre d → Q (d, l0)) ∧ (∀ s, Q s → Inv s.1) ∧
+    (∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s, Q s → Q (liftStep c f s)) ∧
+    ∀ c c', c.stop ≤ n → c'.stop ≤ n → RangesApart c c' → ∀ f ∈ steps c', ∀ s, Q s → Ready c s.1 →
+      Ready c (liftStep c' f s).1
 
 /-- The job's invariant holds of every memory that `Same` relates to one where it holds: in the
 concurrent run a claim starts from memory that is only `Same` as the sequential run's (the
@@ -426,7 +433,8 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
 renaming of the blocks it allocates, confined to footprints that the invariant does not read, whose
-steps keep each other claim's readiness, with an invariant and a readiness that the renaming keeps,
+steps keep each other claim's readiness and the invariant in the states a run invariant from `Pre`
+covers, with an invariant and a readiness that the renaming keeps,
 whose claims interleave only at their atomic accesses to the aligned 8-byte words `L`, and whose
 interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to the renaming,
 the run of whole claims in some order), whose thread-local memory `Free` neither the invariant, the
@@ -455,7 +463,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)),
     UpToBlocks eff Same B P → JobSpec rt S T tbs off job cell Inv J Ready eff Same H →
       HeapReads J H →
-      Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
+      Confined eff W R cell → InvFrame Inv W → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
       SpecOrStop (Kraken.label! drainLabel)

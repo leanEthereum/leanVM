@@ -13,10 +13,10 @@ window copied). `keep_run` chains the cuts: `c0` (`start_at`) to `new`'s call (`
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitPost`.
 
-`keep_spec` is `CommitSpec` with `J := fun _ => JInst … Model` (`jStart`, `jFrame`, `jFree`, `jFinish`), under
-the callees' contracts and the hypotheses it leaves open at each start (`KeepOpen`): the model's part
-of `J` (`ModelFrame`, at `new`'s builder, giving `finish`'s tree after the windows), and for each pin a sink job
-with `SinkReady`, `SinkFoot` and `SinkStep`.
+`keep_spec` is `CommitSpec` with `J := fun pin => JInst … (Model pin) pin` (`jStart`, `jFrame`, `jFree`,
+`jFinish`), under the callees' contracts and the hypotheses it leaves open at each start (`KeepOpen`): for each
+pin the model's part of `J` (`ModelFrame`, at `new`'s builder, giving `finish`'s tree after the windows) and a
+sink job with `SinkReady`, `SinkFoot` and `SinkStep`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -43,7 +43,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
-    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j J) (n : Nat) :
+    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
       At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st →
       Eventually (step1 Host.exe) (fun s =>
@@ -78,7 +78,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hJX : ∀ pin, JFinish σ0 T sc lanes m0 msg (J pin))
     (hsk : ∀ pin, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
       SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
-      SinkStep rt Sr T pool wp cell sc m0 msg j (J pin)) :
+      SinkStep rt Sr T pool wp cell sc m0 msg j H (J pin)) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
@@ -152,24 +152,24 @@ variable [Host]
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0` (the runtime at `σ0`, `T` workers, the
 scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Sr`/`Ss` the stack of `transform` and of its
-sink: a model's part of `J` that reads only the
+sink: for each pin, a model's part of `J` that reads only the
 builder (`ModelFrame`), holds of `new`'s builder before the windows and, after all `2^b` windows, gives the tree
-`finish` returns with the committed word's nodes; for each pin, a sink job whose contract holds (`SinkSpec`,
-`Steps`), and whose clauses at `transform`'s calls (`SinkReady`), footprint (`SinkFoot`) and step (`SinkStep`)
-hold of `JInst`. -/
+`finish` returns with the committed word's nodes; and a sink job whose contract holds (`SinkSpec`, `Steps`), and
+whose clauses at `transform`'s calls (`SinkReady`), footprint (`SinkFoot`) and step (`SinkStep`) hold of
+`JInst`. -/
 def KeepOpen (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ∃ Model : Nat → Builder → (Nat → Bool) → DataMem → Prop, ModelFrame Model ∧
-    (∀ d, Model 0 (builder0 lanes m0) (fun _ => false) d) ∧
-    (∀ b st done d, b ≤ 1 → Model (2 ^ b) st done d → ∃ t, st.finish = some t ∧
+  ∃ Model : JPins → Nat → Builder → (Nat → Bool) → DataMem → Prop, (∀ pin, ModelFrame (Model pin)) ∧
+    (∀ pin d, Model pin 0 (builder0 lanes m0) (fun _ => false) d) ∧
+    (∀ pin b st done d, b ≤ 1 → Model pin (2 ^ b) st done d → ∃ t, st.finish = some t ∧
       t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
       ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
         t.node j i = treeNode (codeLogOf m0)
           (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) ∧
-    ∀ _ : JPins, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
-      SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (JInst σ0 T sc lanes m0 Model) ∧
-      SinkFoot σ0 T sc m0 msg j (JInst σ0 T sc lanes m0 Model) ∧
-      SinkStep rt Sr T pool wp cell sc m0 msg j (JInst σ0 T sc lanes m0 Model)
+    ∀ pin, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
+      SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (JInst σ0 T sc lanes m0 (Model pin) pin) ∧
+      SinkFoot σ0 T sc m0 msg j (JInst σ0 T sc lanes m0 (Model pin) pin) ∧
+      SinkStep rt Sr T pool wp cell sc m0 msg j H (JInst σ0 T sc lanes m0 (Model pin) pin)
 
 end
 
@@ -192,9 +192,10 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
   obtain ⟨Model, hMF, hM0, hMX, hsk⟩ := hopen σ0 T pool wp sc msg m0 h
   have hS : 8 ≤ S := by omega
   exact keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
-    (J := fun _ => JInst σ0 T sc lanes m0 Model) (jStart hM0) (fun _ => jFrame hMF)
-    (fun _ => jFree hMF fun _ ha => prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
-    (fun _ => jFinish hMX) hsk
+    (J := fun pin => JInst σ0 T sc lanes m0 (Model pin) pin) (jStart hM0) (fun pin => jFrame (hMF pin))
+    (fun pin => jFree (hMF pin) fun _ ha =>
+      prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
+    (fun pin => jFinish (hMX pin)) hsk
 
 #guard_axioms keep_spec
 

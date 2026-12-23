@@ -294,7 +294,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
-    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j J)
+    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
@@ -325,7 +325,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
     (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
       hsteps) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
-  obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, -, u0, u8, u16, u24, u32,
+  obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
@@ -399,7 +399,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr') hf.1 hf.2.1 hf.2.2 ha
   · -- `J` one window on
     have hJ2 := hJS b (g 48).toNat (g 42) ev tb σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hJ1 hbl hsame hD2
-      fun p hp => hso p (by rwa [hrdi])
+      (fun p hp => hso p (by rwa [hrdi])) hheap
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]

@@ -136,7 +136,7 @@ def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
 /-- **`J` before the first window** (`cM_step`'s bridge hypothesis), for the blocks `pin` the loop holds: the
 runtime from the start a call that dispatches, the start's data memory kept, the builder `new` left with the
 buffers `pin.np`, `pin.up`, `pin.ups` handed out along the fragment, pairwise apart, off the start's lines and
-apart from the other blocks `pin.os`. -/
+apart from the other blocks `pin.os`, which do not wrap around. -/
 def JStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (lanes : Nat) (sc : Scratches)
     (m0 : MachineData) (J : JPins → JRel) : Prop :=
   ∀ (pin : JPins) σ (d : MachineData), DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d →
@@ -144,6 +144,7 @@ def JStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (
     (∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 → OffLines T sc.lines r) →
     (∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 → ∀ o ∈ pin.os m0, 0 < o.2 →
       Apart r.1 r.2 o.1 o.2) →
+    (∀ o ∈ pin.os m0, 0 < o.2 → NoWrap o.1 o.2) →
     J pin (pin.os m0) 0 σ sc.lines d
 
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
@@ -532,14 +533,19 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw))
         (hA1.kept.trans hk) (hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
         fun a ha => writes_lim h h0 (by decide) (by decide) ha)
-        (fun r hr hn => offLines_start h.2.2.2.2.1 (rtK_start h).2.1 (hbk.2.1 r hr hn)) fun r hr hn o ho hno => ?_
-      have hrl : r ∈ σ.live := (hbk.2.1 r hr hn).1
-      rcases List.mem_cons.mp ho with he | ho
-      · subst he
-        exact ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hrt.2.1.2.1 hrl
-          (hbuf.resolve_left h42).1.1 ((hbuf.resolve_left h42).2.2.2 r hr hn)
-      · exact ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hrt.2.1.2.1 hrl
-          (hnk.2 o ho hno).1 fun he => hap r hr hn (he ▸ ho)
+        (fun r hr hn => offLines_start h.2.2.2.2.1 (rtK_start h).2.1 (hbk.2.1 r hr hn))
+        (fun r hr hn o ho hno => ?_) fun o ho hno => ?_
+      · have hrl : r ∈ σ.live := (hbk.2.1 r hr hn).1
+        rcases List.mem_cons.mp ho with he | ho
+        · subst he
+          exact ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hrt.2.1.2.1 hrl
+            (hbuf.resolve_left h42).1.1 ((hbuf.resolve_left h42).2.2.2 r hr hn)
+        · exact ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hrt.2.1.2.1 hrl
+            (hnk.2 o ho hno).1 fun he => hap r hr hn (he ▸ ho)
+      · rcases List.mem_cons.mp ho with he | ho
+        · subst he
+          exact (hbuf.resolve_left h42).1.2.2.2.1
+        · exact (hnk.2 o ho hno).2.2.2.1
   have hne : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 42) (.var 42)) (.lit 0)).eval
       (cM.envAt k g1 st.data) = false → g 42 ≠ 0#64 := fun hc he => by
     have h0 : (cM.envAt k g1 st.data).vars 42 = 0#64 := (elow 42 (by omega)).trans he
