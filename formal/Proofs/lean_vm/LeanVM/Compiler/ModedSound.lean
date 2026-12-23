@@ -646,29 +646,6 @@ theorem lhintIn_reads {cx : MCx} {fired : List Core.Hint} {h : LHint}
   | inverse => exact hI.S _ (need_some hr).1
   | _ => trivial
 
-/-- **Hints in order**: the track the executor's hints leave holds the check's state after them. -/
-theorem hintsIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired : List Core.Hint}
-    {hs : List LHint} {hs' : List LeanVM.Prover.Exec.Hint} (h2 : List.Forall₂ HintOf hs hs') :
-    ∀ {st st' : MSt} {a a' : Track}, hs.foldlM (lhintIn cx fired) st = some st' →
-      MInv M fp st a → HintsAt C M U fp a hs' a' → MInv M fp st' a' := by
-  induction h2 with
-  | nil =>
-      intro st st' a a' hf hI hat
-      simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hf
-      subst hf
-      simp only [HintsAt] at hat
-      subst hat
-      exact hI
-  | cons hh _ ih =>
-      intro st st' a a' hf hI hat
-      obtain ⟨a1, hat1, hats⟩ := hat
-      rw [List.foldlM_cons] at hf
-      cases e : lhintIn cx fired st _ with
-      | none => rw [e] at hf; cases hf
-      | some st1 =>
-          rw [e] at hf
-          exact ih hf (lhintIn_sound e hh hI hat1) hats
-
 /-! ## Joins and atoms done -/
 
 theorem nmap_foldInsert {d : ℕ} : ∀ (l : List ℕ) (S : NMap Unit),
@@ -778,9 +755,6 @@ theorem constPow_holds {rd : Reader} {σ : Val} {v : V} {k : ℕ} :
 #guard_msgs in
 #print axioms lhintIn_sound
 
-/-- info: 'LeanVM.Compiler.hintsIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms hintsIn_sound
 
 /-- info: 'LeanVM.Compiler.joinAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

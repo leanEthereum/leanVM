@@ -39,9 +39,6 @@ open LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak
 /-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
 def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
 
-/-- The 256-bit value of two cells, the first low. -/
-def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
-
 /-! ## Little-endian bytes of numbers -/
 
 /-- The `k` low little-endian bytes of `n`. -/
@@ -132,14 +129,6 @@ theorem cellBytes_eq_leBytes (x : E) : cellBytes x = leBytes (cellNat x) 16 := b
   rw [cellBytes, kBytes_eq, kBytes_eq, cellNat, show (2 : Nat) ^ 64 = 256 ^ 8 by norm_num,
     show 16 = 8 + 8 from rfl, leBytes_add_mul _ _ _ _ (by
       have := kToNat_lt (x.limb 0); norm_num; omega)]
-
-theorem toNat_cellVal (x : E) : (cellVal x).toNat = cellNat x := by
-  have h0 := kToNat_lt (x.limb 0)
-  show ((x.limb 1).toBitVec ++ (x.limb 0).toBitVec).toNat = kToNat (x.limb 0) + 2 ^ 64 * kToNat (x.limb 1)
-  rw [BitVec.toNat_append, Nat.shiftLeft_eq, mul_comm]
-  change 2 ^ 64 * kToNat (x.limb 1) ||| kToNat (x.limb 0) = _
-  rw [two_pow_mul_or h0]
-  omega
 
 /-! ## Hash outputs -/
 

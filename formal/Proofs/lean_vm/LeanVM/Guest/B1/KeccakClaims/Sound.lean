@@ -35,8 +35,6 @@ challenge, and the sponge it leaves. -/
 theorem squeeze_fst (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.1 = kcCh (⟨S, []⟩ : Fs).perm :=
   Keccak.challengeOf_cells _
 
-theorem squeeze_snd (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.2 = ⟨(⟨S, []⟩ : Fs).perm, []⟩ := rfl
-
 theorem squeezeN_length (n : ℕ) (s : Fs) : (s.squeezeN n).1.length = n := by
   induction n generalizing s with
   | zero => rfl

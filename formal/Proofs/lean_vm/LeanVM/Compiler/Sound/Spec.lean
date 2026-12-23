@@ -26,8 +26,6 @@ bytecode jumps through a table slot whatever the selector is, so no theorem abou
 gives that. `Obl` is the hypothesis in the form the cut obligations have: at each `match` and
 `dispatch` of the body the selector is in range, and at each call the callee's precondition
 `U callee args` holds, each *given everything the statements before it on its path establish*.
-For a function with no `match`, no `dispatch` and no precondition asked, it is true
-(`oblList_of_selFree`).
 
 **A compiled program on a memory** (`World`): the traced functions, their placed functions and
 the jump table slots, one memory image and the preconditions `U` the callers are asked for.
@@ -44,7 +42,7 @@ per function, `PlacedOk`. Nothing in it says how they were found.
 
 **The statements.**
 
-* (a) per pass: assembly is `Compiler.assemble_fetch` and `layout_consecutive`, emission is
+* (a) per pass: assembly is `Compiler.assemble_fetch`, emission is
   `PStmt.sem_of_run` with `emitFn_ops`, `emitFn_fills`, both proved, composed in
   `lowered_sound`; placement is `PlacedSound`, of a placed function that is given: a check of it
   (`CheckT.chkBT`) proves it.
@@ -94,45 +92,6 @@ def OblList : List Stmt → Prop → Prop
 def OblArms (x : V) : Nat → List (List Stmt) → Prop → Prop
   | _, [], _ => True
   | j, a :: as, next => (σ x = ofK (addressOfIndex j) → OblList a next) ∧ OblArms x (j + 1) as next
-end
-
-mutual
-/-- A statement with no `match` and no `dispatch`, at any depth. -/
-def selFree : Stmt → Bool
-  | .ite _ z n => selFreeList z && selFreeList n
-  | .match_ .. => false
-  | .dispatch .. => false
-  | _ => true
-
-def selFreeList : List Stmt → Bool
-  | [] => true
-  | s :: ss => selFree s && selFreeList ss
-end
-
-variable {C U rd σ}
-
-mutual
-theorem obl_of_selFree (hU : ∀ f a, U f a) : ∀ (s : Stmt) (next : Prop), selFree s = true →
-    next → Obl C U rd σ s next
-  | .atom _, _, _, hn => fun _ => hn
-  | .ite _ z n, next, h, hn => by
-      simp only [selFree, Bool.and_eq_true] at h
-      exact fun _ => ⟨fun _ => oblList_of_selFree hU z next h.1 hn,
-        fun _ => oblList_of_selFree hU n next h.2 hn⟩
-  | .match_ .., _, h, _ => by simp [selFree] at h
-  | .call .., _, _, hn => ⟨hU _ _, fun _ => hn⟩
-  | .callIf .., _, _, hn => fun _ => ⟨fun _ => hU _ _, fun _ => hn⟩
-  | .dispatch .., _, h, _ => by simp [selFree] at h
-  | .ret _, _, _, _ => trivial
-
-/-- **A block with no `match` and no `dispatch`, no precondition asked of its callees, has no
-obligations.** -/
-theorem oblList_of_selFree (hU : ∀ f a, U f a) : ∀ (ss : List Stmt) (next : Prop),
-    selFreeList ss = true → next → OblList C U rd σ ss next
-  | [], _, _, hn => hn
-  | s :: ss, next, h, hn => by
-      simp only [selFreeList, Bool.and_eq_true] at h
-      exact obl_of_selFree hU s _ h.1 (oblList_of_selFree hU ss next h.2 hn)
 end
 
 end Obligations
@@ -360,20 +319,6 @@ def FnSound (tf : TracedFn) : Prop :=
 def MainHolds : Prop := ∃ tf ∈ W.p, tf.core.id = 1 ∧ W.BodyHolds tf 1
 
 end World
-
-/-- **For every program**: every function other than `main` of a compiled program whose
-obligations hold is compiled correctly, where the callers' preconditions carry the constant
-parameters. -/
-def FnSoundStmt : Prop :=
-  ∀ {κ : ℕ} (W : World κ), W.Compiled → κ < 64 → W.ConstsIn → ∀ tf ∈ W.p,
-    tf.core.id ≠ 1 → W.Obligations tf → W.FnSound tf
-
-/-- **(c), for every program**: on a memory where a run of the compiled program from `(g^0, 1)`
-halts, every function's obligations holding, `main`'s core body holds at frame `1`. -/
-def ProgramSoundStmt : Prop :=
-  ∀ {κ : ℕ} (W : World κ), W.Compiled → κ < 64 → (∀ tf ∈ W.p, W.Obligations tf) →
-    (∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1)) →
-    ∀ k, Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩ → W.MainHolds
 
 end
 end LeanVM.Compiler

@@ -230,23 +230,7 @@ theorem program_sound {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64
     (fun tf htf hn => ⟨hU tf htf hn, by rw [ConstsOk.main hT]; intro x hx; cases hx⟩) hs
   exact ⟨tf, htf, hn, hp, holdsList_mono World.c_withConsts _ id (fun _ h => h) hb⟩
 
-/-- (c) for a valid execution of the compiled program. -/
-theorem program_sound_valid {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64)
-    (hobl : ∀ tf ∈ W.p, W.Obligations tf)
-    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1))
-    {input : PublicInput} {steps : ℕ}
-    (h : ValidExecution W.prog input ⟨κ, W.L, steps⟩) : W.MainHolds :=
-  program_sound hW hκ hobl hU (safe_of_validExecution h)
-
 /-! ## The statements -/
-
-/-- **(b), for every program.** -/
-theorem fnSound : FnSoundStmt :=
-  fun _ hW hκ hUc _ htf hne hobl => fn_sound hW hκ hUc htf hne hobl
-
-/-- **(c), for every program.** -/
-theorem programSound : ProgramSoundStmt :=
-  fun _ hW hκ hobl hU _ hs => program_sound hW hκ hobl hU hs
 
 end
 end LeanVM.Compiler

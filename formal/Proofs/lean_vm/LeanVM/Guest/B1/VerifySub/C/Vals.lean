@@ -124,9 +124,6 @@ theorem vsOodT_good (hl : args.length = 6) : ∀ s ∈ vsOodT, GoodS rd vsSL w �
 theorem vsFpwT_mem : ∀ s ∈ vsFpwT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 350) (by decide +kernel) hs
 
-theorem vsFpwT_good (hl : args.length = 6) : ∀ s ∈ vsFpwT, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsFpwT_mem s hs)
-
 theorem vsCallsT_mem : ∀ s ∈ vsCallsT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 457) (by decide +kernel) hs
 

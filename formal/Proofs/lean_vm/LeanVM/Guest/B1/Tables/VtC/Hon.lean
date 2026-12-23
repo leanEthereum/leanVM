@@ -208,11 +208,6 @@ theorem vt_goodAt (hl : args.length = 16) (n : ℕ) (s : Stmt)
     GoodS rd vtSL w (vtσ rd w args) (fixNe s) :=
   (vt_goodL (rd := rd) (w := w) hl n [s] (vtPre_drop n ▸ heq)).1
 
-theorem vt_copyAt (hl : args.length = 16) (n : ℕ) {d x : V}
-    (heq : stmtsEqb [.atom (.copy d x)] ((vtAt n).take 1) = true) :
-    vtσ rd w args d = vtσ rd w args x :=
-  vt_goodAt (rd := rd) (w := w) hl n _ heq
-
 theorem vt_constAt (hl : args.length = 16) (n : ℕ) {d : V} {e : E}
     (heq : stmtsEqb [.atom (.const d e)] ((vtAt n).take 1) = true) : vtσ rd w args d = e :=
   vt_goodAt (rd := rd) (w := w) hl n _ heq

@@ -23,9 +23,6 @@ last slot is the halting pc.
 `resolve` then makes each instruction an `OffsetInstruction`: a `SET` of a pc becomes the limbs
 of `g^pc`, a loop frame's copy an offset past the frame, a table read a `DEREF` at the tables'
 base; and each hint its runtime form, the callee's frame size known.
-
-Invariant (stated, not proved here): a function's entry is the sum of the lengths before it
-(`Layout.Consecutive`), which is what `LeanVM.Core.consecutive` asks of `Spec/Data/`.
 -/
 
 namespace LeanVM.Compiler
@@ -121,11 +118,6 @@ def layout (fns : List Lowered) (tablesBase : Nat) : Layout × Nat :=
     (entry.insert f.id pc, frame.insert f.id f.frameSize, pc + f.code.size)
   let size := nextPow2 (total + 1)
   ({ entry, frame, tablesBase, sentinel := size - 1, gpow := gpowTable size }, size)
-
-/-- Every function's entry is the end of the one before it. -/
-def Layout.Consecutive (l : Layout) (fns : List Lowered) : Prop :=
-  ∀ (pre : List Lowered) (f : Lowered) (post : List Lowered), fns = pre ++ f :: post →
-    l.entry[f.id]? = some (pre.foldl (fun n g => n + g.code.size) 0)
 
 /-- The program of the functions `fns` (`__jump_tables` among them) at the layout `l`, padded to
 `size` slots. -/

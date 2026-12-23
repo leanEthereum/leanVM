@@ -234,14 +234,6 @@ theorem vt_xs5_split {xs5 : List E} (h : xs5.length = 5) :
   match xs5, h with
   | [a, b, c, d, e], _ => rfl
 
-/-- The sponge after the five framework words, read as three, one and one. -/
-theorem vt_s1_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :
-    ((H.s0.absorbAll (H.xs5.take 3) dsObserve).absorb (H.xs5.getD 3 0) dsObserve).absorb
-      (H.xs5.getD 4 0) dsObserve = H.s1 := by
-  unfold VtHonest.s1
-  conv_rhs => rw [vt_xs5_split hx5]
-  simp [Fs.absorbAll, List.foldl_append]
-
 /-- The sponge after the five framework words and the bytecode's value. -/
 theorem vt_sB_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :
     H.s0.absorbAll (H.xs5.take 3 ++ [H.xs5.getD 3 0, H.xs5.getD 4 0, H.bv]) dsObserve = H.sB := by

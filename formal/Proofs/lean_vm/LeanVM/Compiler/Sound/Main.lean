@@ -254,13 +254,6 @@ theorem fn_sound (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) {tf : Trac
   exact ⟨k', hk', rg, hr, ⟨tf', htf, rfl, ⟨hparams, holdsList_mono (fun _ _ _ h => h) _ id
     (fun _ h => h.1) hbody⟩, inMem_of_retRegs hκ hr, hpre', hs.2, tf', htf, rfl, rfl, rfl⟩, hs'⟩
 
-/-- A function with no `match` and no `dispatch`, nothing asked of the callers (`U` true), is
-compiled correctly with no obligation: the hypotheses of `fn_sound` are met. -/
-theorem fn_sound_plain (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) {tf : TracedFn}
-    (htf : tf ∈ W.p) (hne : tf.core.id ≠ 1) (hU : ∀ f a, W.U f a)
-    (hsel : selFreeList tf.core.body = true) : W.FnSound tf :=
-  fn_sound hW hκ hUc htf hne fun _ _ _ => oblList_of_selFree hU _ _ hsel trivial
-
 /-! ## The whole program -/
 
 /-- `main` is no loop helper. -/

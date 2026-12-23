@@ -11,11 +11,10 @@ public import LeanVM.Compiler.Complete.ProgramDone
 public import LeanVM.Guest.Compiled.Cpl.Placed
 
 /-!
-# Whole-program completeness at the guest
+# The guest's functions pass the completeness conditions
 
-`guestConds`: every function of the guest passes the per-function conditions of `ProgramCompleteStmt`
-(`GuestChecks.complete`, by `Complete.fnConds_of_check`). Then
-`guest_run_complete` is `program_complete` at `W0`, the guest compiled (`guest_compiles`), counting no arms separately.
+`guestConds`: every function of the guest passes the per-function conditions of `Complete.FnConds`
+(`GuestChecks.complete`, by `Complete.fnConds_of_check`).
 -/
 
 namespace LeanVM.Guest.Compiled.Cpl
@@ -58,19 +57,6 @@ theorem guestConds : ∀ tf ∈ W0.p, Complete.FnConds W0 tf := by
     rw [W0_loops, ← placedAs_unique W0_compiled (guest_placed hi) hp]
     exact checks.complete i (GuestPiece.guestTraced_length ▸ hi)
 
-/-- **The guest is complete through the back end**: on the honest memory of every run of its
-core IR at the back end's frame sizes and cells, the compiled guest runs from `main`'s entry at
-frame `g^0` to the final registers, within each running instance's placed path maxima summed
-over the call tree. -/
-theorem guest_run_complete : ∀ (hdr : E × E) (rd : Reader) (T : Tree), T.name = 1 →
-    HonestAt W0.core W0.fsB W0.hdrB W0.cellsB hdr T W0.cellB rd [] [] →
-    ∃ c : Opcode → ℕ, RunC W0.prog (W0.honestB hdr T) ⟨addressOfIndex (W0.ent 1), 1⟩
-      (Registers.final W0.prog) c ∧ ∀ op, c op ≤ W0.progCost (fun _ => false) T op :=
-  Complete.program_complete W0 W0_compiled guestConds (fun _ => false)
-
 end
 end LeanVM.Guest.Compiled.Cpl
 
-/-- info: 'LeanVM.Guest.Compiled.Cpl.guest_run_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Compiled.Cpl.guest_run_complete

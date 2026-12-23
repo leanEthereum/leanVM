@@ -2,8 +2,8 @@
   LeanVM.Compiler.Complete.Program
 
   Whole-program completeness of the back end, for every program: the honest memory at the back
-  end's own frame sizes, cells, frame words and callee headers, the budget summed over the call
-  tree from the back end's own path maxima, and the statement `ProgramCompleteStmt`.
+  end's own frame sizes, cells, frame words and callee headers, and the budget summed over the call
+  tree from the back end's own path maxima.
 -/
 
 module
@@ -17,7 +17,8 @@ public import LeanVM.Guest.Memory.HonestX
 # Whole-program completeness
 
 `FnCompleteStmt`, `FSOk` and `PathOpsStmt` speak of one function at a time. This
-file states their composition over a whole run, for any compiled program `W`.
+file has what their composition over a whole run is stated with, for any compiled program `W`: the honest memory, the
+budget and the per-function conditions (`FnConds`). `program_complete_covers` (`ProgramDone.lean`) is the composition.
 
 **The run of the core IR** is a call tree `T` of `main` in the form `Memory.HonestAt` takes: valid
 on some reader, placed by the bump allocator from `main`'s frame at word `0` and its cursor after
@@ -41,11 +42,7 @@ maxima `pmaxP` and the separately counted arms its path passes (`armsCost`), sum
 tree. Which functions count their arms separately is a free choice `keyed`; a choice whose arms
 are not on distinct selectors is ignored (`World.keyedB`). A function whose placed body does not
 pair up with its core body (`alL`)
-costs its path's instructions `pathOps` instead, so that the statement asks no alignment.
-
-**The statement** (`ProgramCompleteStmt`): for a compiled program whose every function passes the
-decidable per-function conditions, on the honest memory of every such run, the emitted bytecode
-runs from `main`'s entry at frame `g^0` to the final registers within the budget.
+costs its path's instructions `pathOps` instead, so that nothing asks an alignment.
 -/
 
 namespace LeanVM.Core.Memory
@@ -222,11 +219,6 @@ noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
               [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))] else []))
       | none => []
 
-/-- **The honest memory** of the run `T` with `main`'s header `hdr`, at the back end's frame
-sizes, headers and cells. -/
-noncomputable abbrev honestB (hdr : E × E) (T : Tree) : MemoryImage (logMem (T.total W.fsB)) :=
-  honest W.core W.fsB W.hdrB W.cellsB hdr T
-
 /-! ## The budget -/
 
 /-- Whether function `tf` placed as `pf` counts its arms separately: `keyed` asks it and its
@@ -259,7 +251,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-/-! ## The statement -/
+/-! ## The per-function conditions -/
 
 /-- The run of a `frameAddr` is in consecutive cells, its pointer placed, and if kept shifted then
 shifted by the run's first cell (a run of some value). -/
@@ -283,19 +275,6 @@ structure FnConds {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) : Prop where
       2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize
   frame : ∀ pf, World.PlacedAs W tf pf → ∀ fp, (tf.core.id = 1 → fp = 0) →
     ∀ (kfps : List ℕ) (hdr : E × E), ∃ FS, FSOk W tf pf fp kfps hdr FS
-
-/-- **Whole-program completeness**: for a compiled program whose every function passes the
-per-function conditions, on the honest memory of every run `T` of `main` at the back end's frame
-sizes and cells, the emitted bytecode runs from `main`'s entry at frame `g^0` to the final
-registers, executing at most the budget of each opcode. -/
-def ProgramCompleteStmt : Prop :=
-  ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → (∀ tf ∈ W.p, FnConds W tf) →
-    ∀ (keyed : FnId → Bool) (hdr : E × E) (rd : Reader) (T : Tree), T.name = 1 →
-      HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
-      ∃ c : Opcode → ℕ,
-        RunC W.prog (W.honestB hdr T) ⟨addressOfIndex (W.ent 1), 1⟩
-          (Registers.final W.prog) c ∧
-        ∀ op, c op ≤ W.progCost keyed T op
 
 end
 end LeanVM.Compiler.Complete

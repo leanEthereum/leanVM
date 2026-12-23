@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Compiler.Complete.ExecTrack
-public import LeanVM.Compiler.Complete.ProgramCoreDone
+public import LeanVM.Compiler.Complete.ProgramDone
+public import LeanVM.Compiler.Complete.CoreHonest
 
 /-!
 # The whole tracked run

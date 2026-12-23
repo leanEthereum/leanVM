@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Compiler.Complete.Tmps
-public import LeanVM.Compiler.Complete.ProgramCore
+public import LeanVM.Compiler.Complete.Program
+public import LeanVM.Core.Memory.Discharge
 public import LeanVM.Compiler.Complete.ProgFrames
 
 /-!

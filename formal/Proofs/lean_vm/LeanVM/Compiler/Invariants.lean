@@ -23,7 +23,7 @@ states for every program what the check finds of one.
 * **Frames** (`withinFrame`): every cell an instruction or a hint names is below its function's
   frame size, a loop frame's copy below the next frame's.
 * **Jump tables** (`tablesFilled`): every slot is filled once, by an arm or by a callee's entry.
-* **Assembly** (`laidOut`, `Layout.Consecutive`): the functions lie one after another from pc
+* **Assembly** (`laidOut`): the functions lie one after another from pc
   `0`, as `LeanVM.Core.consecutive` asks of `Spec/Data/`, and the code fits the padded size
   with the halting slot left.
 -/

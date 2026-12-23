@@ -596,11 +596,8 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     node := hIt
     walk := hw
     frame := hfok
-    loopFn := hW.loopFn tf htf
     loopOk := hW.loop tf htf pf hpa
     kidsValid := hkv
-    ckLen := (by simp [hck] : ck.length = (calls es).length)
-    kidsRun := hK
     kids := hkids
     ret := fun h => hpre.ret (by rw [hIt]; exact h) }
   have hX : X.Ok := IW.ok_of_env hE hplace hpplace hpreId

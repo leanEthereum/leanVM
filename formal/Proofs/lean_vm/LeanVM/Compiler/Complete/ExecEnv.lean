@@ -64,11 +64,8 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   /-- The frame on the memory: its header, cells and callee frames. -/
   frame : FrameOK X.L (loopTable X.W.p) X.tf X.pf.fn.frameSize X.fp
     (X.W.famB X.tf X.pf X.fp X.I.kidFps X.I.hdr X.σ) X.σ X.es X.I.kidFps X.I.hdr
-  loopFn : loopFnB (loopTable X.W.p) X.tf = true
   loopOk : loopB (loopTable X.W.p) X.tf X.pf = true
   kidsValid : Tree.KidsValid X.W.core X.rd X.σ (calls X.es) X.kids
-  ckLen : ck.length = (calls X.es).length
-  kidsRun : World.KidsRunP (World.withL X.W X.L) X.σ X.es X.I.kidFps ck
   /-- Each entered callee is tracked at any place. -/
   kids : ∀ (i : ℕ) (k : Tree) (J : Memory.Inst), X.kids[i]? = some k →
     J ∈ honestInsts X.W.core X.W.fsB X.W.hdrB X.hdr X.T → J.t = k → X.I.kidFps[i]? = some J.fp →

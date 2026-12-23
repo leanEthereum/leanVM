@@ -9,7 +9,9 @@
 
 module
 
-public import LeanVM.Compiler.Complete.ProgramChecked
+public import LeanVM.Compiler.Complete.ProgramDone
+public import LeanVM.Compiler.Complete.CoreHonest
+public import LeanVM.Compiler.Complete.Checked
 public import LeanVM.Compiler.HintFor
 public import LeanVM.Compiler.ModedSound
 public import LeanVM.Prover.ExecuteSound
@@ -24,7 +26,7 @@ public import LeanVM.Guest.Memory.PlacedBytes
 
 `ProgramExecCompleteStmt`: for a checked program (`World.Checked`, so every function passes the
 modedness check) and its code with hints `a` (`World.Hoists`), and every core run `T` of `main` valid on a memory `M`
-with the hypotheses of `program_complete_traced`, if there are words `X` (`ExecHyps`), each at a word of the run's data or
+with the hypotheses `RunHyps`, if there are words `X` (`ExecHyps`), each at a word of the run's data or
 header and `M`'s word there (the words its hints write: the executor writes every one, read later or not, where the
 honest memory holds only what something reads), such that for each choice `ν` of the range checks' temporaries at which
 the honest memory extended by `X` is consistent (`Guest.Memory.HonestX`), the re-chosen run `T'` is
@@ -143,7 +145,7 @@ noncomputable abbrev honestXT {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T 
     (ν : ℕ → FnId → Val → V → E) (X : List Write) : MemoryImage (logMem ((reT W T ν).total W.fsB)) :=
   LeanVM.Guest.Memory.honestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) X
 
-/-- **What the executor needs of the run beyond `program_complete_traced`**, for each choice `ν`
+/-- **What the executor needs of the run beyond `RunHyps`**, for each choice `ν`
 of the temporaries: (a) moded, (d) its heap hint runs within the memory, (e) its dynamic `HeapBuf`
 sizes powers of `g`, (f) its placed writes' fresh outputs zero past the value, its budget within
 `maxSteps`; and words `X`, each at a word of the run's data
@@ -166,7 +168,8 @@ structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) (hdr 
       (reT W T ν).Exact W.core (honestXT W hdr T ν X).read ∧
       StreamsOf ((reT W T ν).pops W.core (honestXT W hdr T ν X).read) streams
 
-/-- The hypotheses of `program_complete_traced` on the run, a memory of at most `2^28` words, and
+/-- The hypotheses on the run: it is `main`'s, valid on `M`, its free values where the back end puts them, its loads in
+its own data or `main`'s header, its equations at addresses of the memory; a memory of at most `2^28` words, and
 `main`'s frame short of it. -/
 structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
     (M : MemoryImage (logMem (T.total W.fsB))) : Prop where

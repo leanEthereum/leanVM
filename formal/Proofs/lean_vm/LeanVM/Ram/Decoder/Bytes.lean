@@ -43,11 +43,6 @@ theorem bytesOnto_eq_leBytes : ∀ (k n : ℕ) (tl : List UInt8),
       Nat.shiftRight_eq_div_pow, pow_one]
     rfl
 
-/-- **`bytesOnto` writes a bit vector's little-endian bytes.** -/
-theorem bytesOnto_eq (k : ℕ) (v : BitVec (8 * k)) (tl : List UInt8) :
-    bytesOnto k v.toNat tl = HashSig.littleEndianBytes k v ++ tl := by
-  rw [bytesOnto_eq_leBytes, B1.Sig.bytesLE_eq]
-
 /-- `k` bytes of `n`, the most significant first, before `tl`. -/
 def beOnto : ℕ → ℕ → List UInt8 → List UInt8
   | 0, _, tl => tl

@@ -15,8 +15,6 @@ public import LeanVM.Core.Code
 
 For functions with distinct names:
 
-* `layout_consecutive`: a function's entry is the sum of the lengths before it
-  (`Layout.Consecutive`, stated in `Assemble`);
 * `assembleAt_fetch`: fetching `entry_f + i` from `LeanVM.Core.assemble a.toFunctions logSize`
   gives `resolveOp l entry_f frameSize_f` of instruction `i` of `f`, for every layout `l` that
   gives `f` its entry, and `assemble_fetch` for the layout `assemble` computes;
@@ -117,12 +115,6 @@ def totalSize (fns : List Lowered) : ℕ := (fns.map (·.code.size)).sum
 @[simp] theorem totalSize_append (a b : List Lowered) :
     totalSize (a ++ b) = totalSize a + totalSize b := by simp [totalSize]
 
-theorem foldl_size (fns : List Lowered) (a : ℕ) :
-    fns.foldl (fun n g => n + g.code.size) a = a + totalSize fns := by
-  induction fns generalizing a with
-  | nil => simp
-  | cons f fs ih => simp [ih, Nat.add_assoc]
-
 /-- One step of `layout`'s fold. -/
 def layoutStep (x : FMap Nat × FMap Nat × Nat) (f : Lowered) :
     FMap Nat × FMap Nat × Nat :=
@@ -199,14 +191,6 @@ theorem layout_frame {fns pre post : List Lowered} {f : Lowered} (tb : ℕ)
   have := ((layout_fold fns {} {} 0).2.2 pre f post hsplit (nodup_split hnd hsplit)).2
   rw [layout_eq]
   simpa using this
-
-/-- **`Layout.Consecutive`**: with distinct names, every function's entry is the end of the one
-before it. -/
-theorem layout_consecutive (fns : List Lowered) (tb : ℕ) (hnd : (fns.map (·.id)).Nodup) :
-    (layout fns tb).1.Consecutive fns := by
-  intro pre f post hsplit
-  rw [layout_entry tb hnd hsplit, foldl_size]
-  simp
 
 /-! ## The assembled code -/
 

@@ -15,14 +15,14 @@ public import LeanVM.Compiler.Sound.OfCheck
 # What is proved of the back end
 
 Emission and assembly (`Compiler.Emit`, `Assemble`) are proved correct, control flow included. Placement
-(`Compiler.Place`) is not: each placed function is checked instead. The end statements (`fnSound`, `programSound`)
+(`Compiler.Place`) is not: each placed function is checked instead. The end theorems (`fn_sound`, `program_sound`)
 hold for a program whose placed functions pass (`World.Compiled`), whatever wrote them.
 
 By pass:
 
 * **assembly** (`Sound/Asm.lean`): `assemble_fetch`, the program holds at `entry + i` the
-  resolved instruction `i` of each function; `layout_consecutive`; `gpowTable_spec`;
-* **hints** (`Sound/Hints.lean`): `assemble_dropHints`, `layoutOf_dropHints`, the program and the
+  resolved instruction `i` of each function; `gpowTable_spec`;
+* **hints** (`Sound/Hints.lean`): `assemble_dropHints`, `layout_dropHints`, the program and the
   layout read no hint, so every theorem here holds whatever advice the provers' executors follow;
 * **emission** (`Sound/Ops.lean`, `Fills.lean`, `Sem.lean`, `Run.lean`): `emitFn_ops`,
   `emitFn_fills`, `emitBlockSize`; `PStmt.sem_of_run`, a halting run through a placed statement's
@@ -59,17 +59,10 @@ example {κ : ℕ} (W : World κ) (hW : W.Compiled) (hκ : κ < 64) (hUc : W.Con
     (htf : tf ∈ W.p) (hne : tf.core.id ≠ 1) (hobl : W.Obligations tf) : W.FnSound tf :=
   fn_sound hW hκ hUc htf hne hobl
 
-example : FnSoundStmt := fnSound
-
-example : ProgramSoundStmt := programSound
-
 /-- info: 'LeanVM.Compiler.assemble_fetch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.assemble_fetch
 
-/-- info: 'LeanVM.Compiler.layout_consecutive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.layout_consecutive
 
 /-- info: 'LeanVM.Compiler.gpowTable_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -79,9 +72,6 @@ example : ProgramSoundStmt := programSound
 #guard_msgs in
 #print axioms LeanVM.Compiler.assemble_dropHints
 
-/-- info: 'LeanVM.Compiler.layoutOf_dropHints' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.layoutOf_dropHints
 
 /-- info: 'LeanVM.Compiler.emitBlockSize' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
@@ -107,9 +97,6 @@ example : ProgramSoundStmt := programSound
 #guard_msgs in
 #print axioms LeanVM.Compiler.fn_sound
 
-/-- info: 'LeanVM.Compiler.fn_sound_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.fn_sound_plain
 
 /-- info: 'LeanVM.Compiler.program_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -119,17 +106,8 @@ example : ProgramSoundStmt := programSound
 #guard_msgs in
 #print axioms LeanVM.Compiler.program_rel
 
-/-- info: 'LeanVM.Compiler.program_sound_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.program_sound_valid
 
-/-- info: 'LeanVM.Compiler.fnSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.fnSound
 
-/-- info: 'LeanVM.Compiler.programSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.programSound
 
 
 /-- info: 'LeanVM.Compiler.World.params_vf' depends on axioms: [propext, Classical.choice, Quot.sound] -/

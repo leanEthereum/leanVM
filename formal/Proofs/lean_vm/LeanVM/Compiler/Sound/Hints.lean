@@ -16,7 +16,7 @@ An instruction's hints (`LInstr.hints`) fire before it in the provers' executors
 computed advice, which write memory cells and assert nothing. Assembly resolves them into
 `Assembled.hints`, which the program the statement reads (`Assembled.program`, from the code and
 the function ranges) never consults, and the layout (`layoutOf`) reads only names, frame sizes and
-code lengths. So dropping every hint changes neither (`assemble_dropHints`, `layoutOf_dropHints`):
+code lengths. So dropping every hint changes neither (`assemble_dropHints`, `layout_dropHints`):
 every theorem about a compiled program's bytecode (`World.prog`, `World.layout`), soundness among
 them, holds whatever its hints are, the selected allocation of a dispatch's frame
 (`LHint.allocFrameSel`) included.
@@ -69,11 +69,6 @@ theorem assembleAt_toFunctions_dropHints (l : Layout) (size : ℕ) (fns : List L
     rw [assembleAt_fns, assembleAt_fns, rangesFrom_dropHints]
   unfold Assembled.toFunctions
   rw [hc, hf]
-
-/-- **The layout does not read the hints.** -/
-theorem layoutOf_dropHints (fns : List Lowered) (slots : Array KVal) :
-    layoutOf (fns.map Lowered.dropHints) slots = layoutOf fns slots := by
-  simp only [layoutOf, withTables_dropHints, layout_dropHints]
 
 /-- **The assembled program does not read the hints**: its padded size and the program the
 statement reads are those of the functions with every hint dropped. -/
