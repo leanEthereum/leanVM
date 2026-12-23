@@ -30,13 +30,13 @@ section
 variable [Kraken.Labels]
 
 /-- **At `cM1b k`**: placement `k` the first stacked one, its words at ghosts 169 and 170, the pairs' first block
-(ghost 166, `96` bytes) new, apart from the allocations' blocks. -/
+(ghost 166, `96` bytes) new, apart from the allocations' blocks, not `g_powers`' buffer. -/
 def XM1b (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   X829 σs T sc m0 a g σ d ∧ g 171 = g 40 ∧ k < 210 ∧ (∀ i < k, a.layout.placements.getD i none = none) ∧
     (∃ p, a.layout.placements.getD k none = some p ∧ g 169 = BitVec.ofNat 64 p.variableCount ∧
       g 170 = BitVec.ofNat 64 p.index) ∧
-    Blks σs T sc m0 (LU a g 27 ++ [(g 166, 96)]) σ d
+    Blks σs T sc m0 (LU a g 27 ++ [(g 166, 96)]) σ d ∧ (g 26 = 0 ∨ (g 166, 96) ≠ (g 22, 8 * (g 26).toNat))
 
 /-- **At the scan's head after the first stacked placement** (`cB k`): the pairs the placed columns among the
 first `k`, at least one, in a block (`PairsB`). -/
@@ -206,7 +206,7 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
         rcases hx.2.2.2.2.2.1 with h0 | ⟨hb1, hn1⟩
         · exact absurd h0 hne
         · exact ⟨hb1.keep hkb hb1.1.1.1 hgp, hn1⟩
-      have hla : LiveApart σ st1.data.dmem := LiveApart.keep hx.2.2.2.2.2.2 hk1
+      have hla : LiveApart σ st1.data.dmem := LiveApart.keep hx.2.2.2.2.2.2.1 hk1
       have hfr : Fresh2 m0 st1.data (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (cM1b n)
           (gOf (σB e lf.S) ((cM1 n).envAt k g st.data)) (pB (σB e lf.S) [] (cM1 n) e.B) := by
         rw [hpB, hg']
@@ -257,9 +257,9 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
         (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
         fun σ' _ hx' hkb' hk' hgp' => ?_⟩)
       rw [hg']
-      obtain ⟨hx829, h171, hn, hpr, hpw, hnew, hla'⟩ := hx'
+      obtain ⟨hx829, h171, hn, hpr, hpw, hnew, hla', hg22⟩ := hx'
       have hL := hx829.2.2.keep hkb' (fun _ h => h) hgp'
-      refine ⟨hx829.keep hkb' (fun _ h => h) hgp', h171, hn, hpr, hpw, ?_⟩
+      refine ⟨hx829.keep hkb' (fun _ h => h) hgp', h171, hn, hpr, hpw, ?_, hg22.resolve_left hne⟩
       exact (hnew.keep hkb' (fun _ h => h) hgp').add hL hne (LiveApart.keep hla' hk')
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
@@ -268,7 +268,7 @@ theorem XM1b_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineD
     (hx : XM1b σs T sc m0 a n g σ d) :
     BlksB σs T sc m0 ((cM1b n).envAt k g d) [(rD + 3, 0, 96)] g σ d := by
   refine ⟨(X829.blks (env := (cM1b n).envAt k g d) hx.1).1, fun q hq => ?_⟩
-  have hb : Blk σs T sc m0 (g 166, 96) σ d := hx.2.2.2.2.2.1 _ (by simp) (by simp)
+  have hb : Blk σs T sc m0 (g 166, 96) σ d := hx.2.2.2.2.2.1.1 _ (by simp) (by simp)
   refine ⟨_, hb, inRange_of_inLim (b := g 166) (n := 96) ?_ hb.1.1.2.2.2.1 (Nat.le_refl _) hq⟩
   show ((cM1b n).regions g)[rD + 3]? = _
   rw [Cut.regions_get, cM1b_rs]
@@ -386,7 +386,7 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       have he : ∀ j < 164, g' j = g j := fun j hj => hlow j (by omega)
       have hLU : LU a g' 27 = LU a g 27 := LU_congr_lt fun i hi => he i (by omega)
       refine ⟨(hx.1.keep hkb (fun _ h => h) hgp).congr he, (hlow 171 (by omega)).trans
-        (hx.2.1.trans (hlow 40 (by omega)).symm), by omega, ?_, ?_, ?_, ?_, ?_, ?_⟩
+        (hx.2.1.trans (hlow 40 (by omega)).symm), by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · show (g' 168).toNat = _
         rw [hpairs, h168]
         rfl
@@ -398,7 +398,7 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         exact Nat.one_pos
       · show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
         rw [hLU, h166, h167]
-        exact hx.2.2.2.2.2.keep hkb (fun _ h => h) hgp
+        exact hx.2.2.2.2.2.1.keep hkb (fun _ h => h) hgp
       · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166)
           ((pairsUpTo a.layout.placements (n + 1)).map tri)
         rw [hpairs, h166]
@@ -414,6 +414,9 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       · show 24 * (g' 167).toNat < 2 ^ 63
         rw [h167]
         decide
+      · show g' 26 = 0 ∨ (g' 166, 24 * (g' 167).toNat) ≠ (g' 22, 8 * (g' 26).toNat)
+        rw [h166, h167, hlow 22 (by omega), hlow 26 (by omega)]
+        exact hx.2.2.2.2.2.2
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
 end

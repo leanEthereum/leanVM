@@ -10,9 +10,9 @@ public import ProverAsm.Layout.X64.Build.S3Step
 At `cA k` (`XA`) the placements before `k` are `None`. Placement `k` `None` goes on to `cA (k + 1)`; `Some p`
 calls `malloc` of `4` pairs, to `cM1 k` (`XM1`: `p`'s words at ghosts 169, 170, the block null or new); past the
 last, the scan joins at `c907b` with no pairs (`X907`: the pairs, `split_stack`'s `order`, are the placed columns
-in column order, `placedCols`).
+sorted by index, `placedOrder`).
 
-- `pairsUpTo`, `tri`: the placed columns among the first `k`, a pair's three words;
+- `pairsUpTo`, `tri`, `placedOrder_short`: the placed columns among the first `k`, a pair's three words;
 - `PairsB`, `PairsAt`, `X907`: the pairs at the join;
 - `rod_notOut`, `fresh2_lcpi1`: `.LCPI325_1`, a region of the join;
 - `XM1`, `cA_step`.
@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
 open ProverX64V3Clmul.Prove.CpuProveExecution
-open ProverAsm.Model.Witness.Columns (placedCols placedCols_eq_range)
+open ProverAsm.Model.Witness.Columns (placedCols placedCols_eq_range placedOrder placedOrder_perm)
 open LeanVM.Protocol.Verifier (Placement)
 
 set_option Elab.async false
@@ -55,6 +55,14 @@ theorem pairsUpTo_nil {pl : List (Option Placement)} {k : Nat} (h : ∀ i < k, p
     rw [pairsUpTo_succ, ih fun i hi => h i (by omega), h k (by omega)]
     rfl
 
+/-- At most one placed column: `placedOrder` is the placed columns. -/
+theorem placedOrder_short {pl : List (Option Placement)} (h : (placedCols pl).length ≤ 1) :
+    placedOrder pl = placedCols pl := by
+  have hp := placedOrder_perm pl
+  match hc : placedCols pl, h with
+  | [], _ => rw [hc] at hp; exact hp.eq_nil
+  | [x], _ => rw [hc] at hp; exact List.perm_singleton.mp hp
+
 /-- All the placements: `placedCols`. -/
 theorem pairsUpTo_length (pl : List (Option Placement)) : pairsUpTo pl pl.length = placedCols pl :=
   (placedCols_eq_range pl).symm
@@ -63,12 +71,12 @@ section
 variable [Kraken.Labels]
 
 /-- **The pairs `ps` in a block** at ghost 166 of capacity ghost 167, `24` bytes a pair: handed out along the
-fragment, apart from the allocations' blocks, below `2^63` bytes. -/
+fragment, apart from the allocations' blocks, below `2^63` bytes, not `g_powers`' buffer (ghosts 22, 26). -/
 def PairsB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (ps : List (Nat × Placement))
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   Blks σs T sc m0 (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ d ∧
     ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 d.dmem (g 166) (ps.map tri) ∧
-    24 * (g 167).toNat < 2 ^ 63
+    24 * (g 167).toNat < 2 ^ 63 ∧ (g 26 = 0 ∨ (g 166, 24 * (g 167).toNat) ≠ (g 22, 8 * (g 26).toNat))
 
 /-- **The pairs at ghost 166**: their length (ghost 168) and capacity (ghost 167), the dangling `8` with no
 capacity, else in a block (`PairsB`). -/
@@ -78,19 +86,20 @@ def PairsAt (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : B
     ((g 167 = 0 ∧ g 166 = 8#64) ∨ PairsB σs T sc m0 a ps g σ d)
 
 /-- **At the join `c907b`**: the allocations' blocks (`X829`), the placements at ghost 171, the pairs all the
-placed columns in column order. -/
+placed columns sorted by index (`placedOrder`). -/
 def X907 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
-  X829 σs T sc m0 a g σ d ∧ g 171 = g 40 ∧ PairsAt σs T sc m0 a (placedCols a.layout.placements) g σ d
+  X829 σs T sc m0 a g σ d ∧ g 171 = g 40 ∧ PairsAt σs T sc m0 a (placedOrder a.layout.placements) g σ d
 
 /-- **After the first block's `malloc`** (`cM1 k`): placement `k` the first stacked one, its words at ghosts 169 and
-170; the block (ghost 166) null or new. -/
+170; the block (ghost 166) null or new, not `g_powers`' buffer. -/
 def XM1 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   X829 σs T sc m0 a g σ d ∧ g 171 = g 40 ∧ k < 210 ∧ (∀ i < k, a.layout.placements.getD i none = none) ∧
     (∃ p, a.layout.placements.getD k none = some p ∧ g 169 = BitVec.ofNat 64 p.variableCount ∧
       g 170 = BitVec.ofNat 64 p.index) ∧
-    NewB σs T sc m0 (g 166, 96) (LU a g 27) σ d ∧ LiveApart σ d.dmem
+    NewB σs T sc m0 (g 166, 96) (LU a g 27) σ d ∧ LiveApart σ d.dmem ∧
+    (g 166 = 0 ∨ g 26 = 0 ∨ (g 166, 96) ≠ (g 22, 8 * (g 26).toNat))
 
 end
 
@@ -429,7 +438,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
             · rw [List.getElem?_eq_none (by show (rsB rsP).length ≤ r; exact h3)] at hb'
               cases hb') hpl hlen hr)
         hm hpc (by simpa using hrsp) hrdi' (by decide) hP3 hok hcov
-        fun σ σ' st2 hx hR' hkb hgp hla hkl _ hnew => ?_).mono fun _ h => .inr (.inl h)
+        fun σ σ' st2 hx hbuf hR' hkb hgp hla hkl _ hnew => ?_).mono fun _ h => .inr (.inl h)
       set env := (cA n).envAt k g st.data
       set g2 := gC (σB e lf.S) [(.rax, 166)] [] env st2.data
       have hgv := σIs_gOf hσ env
@@ -450,13 +459,19 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         rfl
       refine ⟨X829.congr ⟨hx.1.1, hx.1.2.1, hx.1.2.2.keep hkb hkl hgp⟩ he,
         (hlow 171 (by decide) (by decide) (by decide)).trans (hx.2.1.trans (hlow 40 (by decide) (by decide)
-          (by decide)).symm), hn, hx.2.2.2, ⟨p, hpn', ?_, ?_⟩, ?_, hla⟩
+          (by decide)).symm), hn, hx.2.2.2, ⟨p, hpn', ?_, ?_⟩, ?_, hla, ?_⟩
       · rw [hgo 169 (by decide)]
         exact hw169.1
       · rw [hgo 170 (by decide)]
         exact hw169.2
       · rw [hLU, h166]
         exact NewB.of_malloc hx.1.2.2 hnew
+      · rw [he 22 (by omega), he 26 (by omega), h166]
+        rcases hnew with h0 | ⟨-, hnl⟩
+        · exact .inl h0
+        · rcases hbuf with h0 | hf
+          · exact .inr (.inl h0)
+          · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
   · -- past the last placement: the join, no pairs
     simp only [Bool.and_eq_true, beq_iff_eq] at hX
     obtain ⟨rfl, hE⟩ := hX
@@ -523,7 +538,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       · intro σ _ hx hkb _ hgp
         refine ⟨X829.congr ⟨hx.1.1, hx.1.2.1, hx.1.2.2.keep hkb (fun _ h => h) hgp⟩ fun j hj => hlow j (by omega),
           (hlow 171 (by omega)).trans (hx.2.1.trans (hlow 40 (by omega)).symm), ?_⟩
-        rw [hnil]
+        rw [placedOrder_short (by rw [hnil]; decide), hnil]
         exact ⟨by show (g' 168).toNat = 0; rw [h168]; rfl, Nat.zero_le _, .inl ⟨h167, h166⟩⟩
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 

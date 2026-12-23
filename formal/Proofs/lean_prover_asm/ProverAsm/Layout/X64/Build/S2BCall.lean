@@ -102,7 +102,8 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) {p : Nat} (hp : B.rs.length ≤ p)
     (hok : callOk2 σl [(.rax, res)] [] A B p lf.S (limS2 A) [] [] = true)
     (hcov : (covL A p (A.dirty ++ [])).all (covered σl (exOf [(.rax, res)] []) A B) = true)
-    (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data → R σ' st2.data →
+    (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data →
+      (g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) → R σ' st2.data →
       KeepsB σs T sc m0 σ σ' st.data st2.data → gPowBlocks st2.data.dmem = gPowBlocks st.data.dmem →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
@@ -185,7 +186,7 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       rw [hpost.2.2.2.1 q fun hw => hq (.inr (hw.imp_right fun hw => hw.imp_right fun hw =>
         hw.elim (fun hg => hg.elim) id)), hs1 q fun hw => hq (.inl hw)]
       rfl
-    refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', hX σ σ' st2 hx hR'
+    refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', hX σ σ' st2 hx hbuf hR'
       (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hpost.2.2.1 hkl hs2 ?_⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) (hk.trans hpost.1.2))
     rcases hres' with ⟨h0, -⟩ | ⟨-, hH, -, hl⟩
