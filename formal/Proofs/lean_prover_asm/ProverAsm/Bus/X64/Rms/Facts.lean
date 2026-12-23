@@ -22,7 +22,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.FoldWindow (ptr_word usize_some vec_some bytes_some lab)
-open ProverAsm.Bus.X64 (word_of_usizeAt bytes_of_usizeAt word_of_bytes)
+open ProverAsm.Bus.X64 (word_of_usizeAt bytes_of_usizeAt)
+open ProverAsm.Commit.X64 (word_of_bytes)
 
 @[expose] public section
 

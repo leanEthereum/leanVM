@@ -145,7 +145,7 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     rcases hW p hp with h | h
     · exact hF.stack hx h hown
     · have ho := outByte_off hx h
-      rcases hF.2.2.2.2.2 p hown with h' | h'
+      rcases hF.2.2.2.2.2.1 p hown with h' | h'
       · exact ho.2.2.2.2.1 h'
       · unfold Unm at h'
         have := ho.2.2.2.2.2

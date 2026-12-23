@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.VFold.Entry
 public import ProverAsm.Bus.X64.Kit
+import all ProverAsm.Contract.Bus.Lanes
 
 /-!
 # `vertical::fold`'s task: the environment's objects
@@ -33,7 +34,7 @@ def envSz : List Nat := [24, 80, 24, 72, 120, 192, 24]
 theorem load_usize {env : Env} {r o n : Nat} (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) n) :
     env.load r o 8 = BitVec.ofNat 64 n := by
   rw [← word_of_usizeAt h]
-  refine (word_of_bytes fun t ht => ?_).symm
+  refine (ProverAsm.Commit.X64.word_of_bytes fun t ht => ?_).symm
   rw [byteOf_load ht le_rfl, ← addr_add, h.2 t (by rw [NativeRustc.length_wordBytes]; exact ht)]
   rfl
 

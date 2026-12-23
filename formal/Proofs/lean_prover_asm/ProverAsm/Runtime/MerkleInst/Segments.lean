@@ -39,7 +39,7 @@ variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat
 /-- **Holding the task at `pc`, a step is `pc`'s step on memory.** -/
 theorem cstep_held {pc : AbsorbPc} (h : s.2 t = some pc) :
     cstep cx p base uptr N cut Arena fa c t s =
-      ((memStep cx base uptr N cut pc s.1).1, setLoc s.2 t (some (memStep cx base uptr N cut pc s.1).2)) := by
+      ((memStep cx base uptr N cut pc s.1).1, setAt s.2 t (some (memStep cx base uptr N cut pc s.1).2)) := by
   unfold cstep; rw [h]
 
 /-- **Holding nothing and skipping, a step is nothing.** -/
@@ -51,7 +51,7 @@ theorem cstep_skip (h : s.2 t = none) (hs : Skip cx p Arena s.1 t) :
 `claimed`. -/
 theorem cstep_claim (h : s.2 t = none) (hs : ¬ Skip cx p Arena s.1 t) :
     cstep cx p base uptr N cut Arena fa c t s =
-      (claimMem cx p fa s.1 t, setLoc s.2 t (some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)))) := by
+      (claimMem cx p fa s.1 t, setAt s.2 t (some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)))) := by
   unfold cstep; rw [h, ite_eq_right hs]; rfl
 
 /-- **Holding the task `claimed`, a step writes the block's nodes of the cut** and holds it before
@@ -59,7 +59,7 @@ theorem cstep_claim (h : s.2 t = none) (hs : ¬ Skip cx p Arena s.1 t) :
 theorem cstep_start {f : Nat} {rows : List (List UInt8)} (h : s.2 t = some (.claimed f rows)) :
     cstep cx p base uptr N cut Arena fa c t s =
       (putNodes cx base N cut s.1 (levelNodes cut (f / 2 ^ cut) ((f + rows.length) / 2 ^ cut)),
-        setLoc s.2 t (some (if cut = 0 then .node 64 0 f rows.length
+        setAt s.2 t (some (if cut = 0 then .node 64 0 f rows.length
           else .node 64 cut (f >>> cut) (rows.length >>> cut)))) := by
   rw [cstep_held h]; rfl
 
@@ -69,10 +69,10 @@ theorem cstep_done (h : s.2 t = some .done) : cstep cx p base uptr N cut Arena f
   obtain ⟨d, l⟩ := s
   simp only [memStep]
   refine Prod.ext rfl (funext fun t' ↦ ?_)
-  show setLoc l t (some .done) t' = l t'
+  show setAt l t (some .done) t' = l t'
   by_cases e : t' = t
-  · subst e; rw [setLoc_same]; exact h.symm
-  · exact setLoc_ne _ _ e
+  · subst e; rw [setAt_same]; exact h.symm
+  · exact setAt_ne _ _ e
 
 /-- **A climb's step writes its band**: holding the task at `.node (fuel + 1) level first n`, the step writes the
 band `climbNodes` of the climb `climbArgs` gives, and holds the task done at the top of the tree or at the
@@ -81,7 +81,7 @@ theorem cstep_node {fuel level first n : Nat} (h : s.2 t = some (.node (fuel + 1
     cstep cx p base uptr N cut Arena fa c t s =
       (putNodes cx base N cut s.1 (climbNodes level (climbArgs cx N level first n).1 n
           (climbArgs cx N level first n).2),
-        setLoc s.2 t (some (if n = N >>> level then .done
+        setAt s.2 t (some (if n = N >>> level then .done
           else .arrive fuel (level + (climbArgs cx N level first n).2)
             (first >>> (climbArgs cx N level first n).2) (n >>> (climbArgs cx N level first n).2)))) := by
   rw [cstep_held h]; rfl
@@ -94,7 +94,7 @@ theorem cstep_arrive {fuel level first n : Nat} (h : s.2 t = some (.arrive fuel 
     cstep cx p base uptr N cut Arena fa c t s =
       (putUnit uptr s.1 level (first / min unitNodes (N >>> level))
           (wordOf s.1 (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n),
-        setLoc s.2 t (some (if wordOf s.1 (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n =
+        setAt s.2 t (some (if wordOf s.1 (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n =
             min unitNodes (N >>> level) then
           .node fuel level (first - first % min unitNodes (N >>> level)) (min unitNodes (N >>> level))
           else .done))) := by

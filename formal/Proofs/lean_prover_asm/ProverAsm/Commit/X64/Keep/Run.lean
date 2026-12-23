@@ -45,7 +45,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 a stop. -/
 theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S) {tb0 : BitVec 64} {off0 : Nat}
-    (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    (htr : TransformSpec rt Sr Ss cell tb0 off0) (hfit : TransformFits Sr Ss)
+    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     (hmc : MemcpySpec Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
@@ -60,7 +61,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro g st hn hA
-  refine (cL_step hp h hSr htr htb hoff hsink hsteps hJF hcomp hJR hJT hJS hA).bind fun s hs => ?_
+  refine (cL_step hp h hSr htr hfit htb hoff hsink hsteps hJF hcomp hJR hJT hJS hA).bind fun s hs => ?_
   rcases hs with ⟨g', hT, hg'⟩ | hs
   · refine (cT_step hp h hSm hmc hJF hT).bind fun s' hs' => ?_
     rcases hs' with ⟨g'', hL, he⟩ | hr | hr | hr
@@ -80,7 +81,8 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (hfit : TransformFits Sr Ss)
+    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
     (hJE : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFree rt Sf σ0 T sc m0 (J pin))
@@ -118,7 +120,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
     refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
     obtain ⟨j, Jb, H, hsink, hsteps, hcomp, hJR, hJT, hJS⟩ := hsk pin hps
-    refine (windows_run hp h hSr hSm htr htb hoff hmc hsink hsteps (hJF pin hps) hcomp hJR hJT hJS _ rfl hL).bind
+    refine (windows_run hp h hSr hSm htr hfit htb hoff hmc hsink hsteps (hJF pin hps) hcomp hJR hJT hJS _ rfl hL).bind
       fun s hs => ?_
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
     · refine (cFr_step hp h hSf hfree (hJF pin hps) (hJE pin hps) hFr).bind fun s ⟨_, hF⟩ => ?_
@@ -167,22 +169,24 @@ def keepBlk (T : Nat) (m0 : MachineData) (msg : List K) : Nat → List K :=
     (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0)))
 
 /-- **The Merkle sink's job at the blocks `pin`**: the builder at `1344(%rsp)`, its nodes at `pin.np` and
-counters at `pin.ups`, the flags' bytes `keepArena`, the claims' effect with the model's flags at `a`, `Pre`
-`MerklePre` with the windows' tasks and the blocks' finished rows. -/
+counters at `pin.ups`, its tables `keepTabs` (`absorb`'s and the sink's environment holding the builder's address),
+the flags' bytes `keepArena`, the claims' effect with the model's flags at `a`, `Pre` `MerklePre` with the windows'
+tasks and the blocks' finished rows. -/
 noncomputable abbrev keepJob (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (msg : List K) (pin : JPins) (a : BitVec 64) : SinkJob :=
   merkleJob (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (builder0 lanes m0).leaves [] (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
+    (builder0 lanes m0).leaves (keepTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
     (merkleEff cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
       (keepArena σ0 T sc lanes m0 pin) a)
     (MerklePre cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
       (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepBlk T m0 msg))
 
 /-- **The Merkle sink's job's bytes at the blocks `pin`** (`merkleJ`): the builder's own memory at `1344(%rsp)`,
-its nodes at `pin.np`, its units' slices at `pin.up` and its counters at `pin.ups`, and the header words the
-claims write. -/
+its nodes at `pin.np`, its units' slices at `pin.up` and its counters at `pin.ups`, its tables `keepTabs`, and the
+header words the claims write. -/
 abbrev keepJ (m0 : MachineData) (lanes : Nat) (pin : JPins) : BitVec 64 → Prop :=
-  merkleJ (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut []
+  merkleJ (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
+    (keepTabs m0)
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0` (the runtime at `σ0`, `T` workers, the
 scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Ss` the stack of `transform`'s sink: for
@@ -226,14 +230,15 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hfit : TransformFits Sr Ss)
+    (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
       KeepOpen rt Ss lanes σ0 T pool wp cell sc msg m0) :
     CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
   intro σ0 T pool wp sc msg htb hoff m0 h
   have hS : 8 ≤ S := by omega
   obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
-  refine keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
+  refine keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr hfit htb hoff
     (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
     (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
     (fun _ ⟨_, _, hps⟩ => jFree (keepModel_frame hps) fun _ ha =>
@@ -244,7 +249,7 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
   obtain ⟨⟨a, hg⟩, hm⟩ := hopen σ0 T pool wp sc msg m0 h pin σ d hps cx hcx
   obtain ⟨hm, hSR⟩ := hm a hg
   have hL := layout_of_pin h hS hps
-  have hI := inv0_of_pin h hS hps
+  have hI := inv_of_pin h hS hps
   have hfa := flags_of_pin hps hg
   have hN : 2 ^ codeLogOf m0 = 2 ^ cx.sh.h := by rw [hcx.hh]
   have hrw := (log_rw_pos h).2
@@ -264,7 +269,7 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
       (ups_of_pin hps).2 (fun f => by rw [hcx.hb]; rfl) hSR,
     sinkFoot hL (fun _ hq => hq) hfa.2 keepArena_rt (keepModel_regions hps),
     sinkStep h hSr hL hF hfa keepArena_rt
-      (read_off_F hI) (fun _ ho => mem_merkleHeap ho) hcx.hl hcx.hlh hcx.hh.symm hN
+      (read_off_F (MerkleInv.of_sublist (List.nil_sublist _) hI)) (fun _ ho => mem_merkleHeap ho) hcx.hl hcx.hlh hcx.hh.symm hN
       (hcx.hh ▸ (log_rw_pos h).1) hrw (fun _ _ _ => hcx.hb.symm) (by rw [hcx.hb, hcx.hh]; exact hbb)
       (b_of_pin h hps).1 (ups_of_pin hps).1 (ups_of_pin hps).2 (keepX_step hcx hbb)⟩
 

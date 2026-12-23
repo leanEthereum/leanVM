@@ -176,6 +176,16 @@ from both) does not change it. -/
 def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ d d', (∀ p, (J p ∨ ∃ b ∈ H d, InRange b.1 b.2 p) → d.get? p = d'.get? p) → H d = H d'
 
+/-- The job's heap `H` ignores the bytes `R`: memory that differs from `d` only in `R` lists `d`'s blocks. -/
+def HeapIgnores (H : DataMem → List (BitVec 64 × Nat)) (R : BitVec 64 → Prop) : Prop :=
+  ∀ d d', SameOutside d d' R → H d' = H d
+
+/-- The memory the runtime at `σ` could hand out in `d`, the scratches holding `lines` (`RtMem`), is among the
+bytes `Fresh`. -/
+def RtFreshAt (Fresh : BitVec 64 → Prop) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) :
+    Prop :=
+  ∀ q, RtMem σ T lines d q → Fresh q
+
 /-- The job's heap's blocks are off the stack of a call from `m` whose stack has `S` bytes: no byte of
 them is on the stack or the return address. -/
 abbrev HeapOffStack (S : Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
@@ -286,20 +296,31 @@ scratch line after it (`NewLiveIn` with `H m'` as `extra`), and the heap drops n
 abbrev LiveInHeap (T : Nat) (H : DataMem → List (BitVec 64 × Nat)) : LiveBound :=
   fun σ lines σ' lines' m m' ↦ NewLiveIn σ σ' T lines lines' (H m'.dmem) ∧ HeapMono H m m'
 
-/-- **A job whose claims keep the live blocks**: the trampoline's contract (`JobSpec`) with, on
-every claim, the live heap blocks after it those before it (`σ'.live = σ.live`): the claim frees no
-block, and every block it allocates it frees before it returns; and each block live after it that
-was a scratch line before it is a scratch line after it (`NewLiveIn` with no `extra`): the claim
-hands no scratch line to the job. -/
-def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+/-- **The trampoline's contract with a bound on the blocks a claim leaves live** (`Live`, a
+`LiveBound`): `JobSpec` with `Live` on every claim. `KeepsLiveJob` is its instance. -/
+def JobSpecLive [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Live : LiveBound) :
+    Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (JobPre rt S T tbs off job cell Inv J Ready H c σ lines)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-      σ'.live = σ.live ∧ NewLiveIn σ σ' T lines lines' [])
+      Live σ lines σ' lines' m m')
+
+/-- **A job whose claims hand out no block they keep but scratch lines**: the trampoline's contract
+(`JobSpecLive`) with, on every claim, each block live after it that was not live before it or was a
+scratch line before it a scratch line after it (`NewLiveIn` with no `extra`). A claim may regrow its
+worker's scratch line (the transpose's `do_reserve_and_handle`, the gathered pass's `with_scratch`:
+`GrownPost` frees the old line and hands out the new one), so the live blocks after it need not be
+those before it; every block but the old lines stays live (`RtStep`). -/
+abbrev KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  JobSpecLive rt S T tbs off job cell Inv J Ready eff Same H
+    fun σ lines σ' lines' _ _ ↦ NewLiveIn σ σ' T lines lines' []
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/
@@ -400,8 +421,36 @@ the shim's `…IN_TASK…@DTPOFF` operand, which the code adds to `__tls_get_add
 def inTaskDtpoffLabel : Label :=
   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
+/-- The label of the `tls_index` (a module id and an offset, 8 bytes each) of the local-dynamic access to the
+thread-local `parallel::WORKER_ID` in the pinned prover: the shim's `…WORKER_ID…@TLSLD` operand, RDI at each
+`callq __tls_get_addr@PLT` that reaches `WORKER_ID` (`worker_main`'s, which sets it, and each `drain_into_slots`
+trampoline's, `mle_eval_par`'s among them, which reads it). -/
+def workerIdTlsIndexLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
+/-- The label of `WORKER_ID`'s offset in its module's block of thread-local storage in the pinned prover:
+the shim's `…WORKER_ID…@DTPOFF` operand, which the code adds to `__tls_get_addr`'s result. -/
+def workerIdDtpoffLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
 /-- A label's address. -/
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
+
+/-- The label of the NTT's thread-local `ntt::scratch::SCRATCH` (`with_scratch`'s) in the pinned prover. -/
+def scratchLabel : Label :=
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
+
+/-- The label of the `tls_index` of the local-dynamic access to `SCRATCH`: the `…SCRATCH…@TLSLD` operand, RDI at
+the `callq __tls_get_addr@PLT` of `transpose_lane_major`'s closure. -/
+def scratchTlsIndexLabel : Label := scratchLabel ++ "@TLSLD"
+
+/-- The label of `SCRATCH`'s offset in its module's block of thread-local storage: the `…SCRATCH…@DTPOFF`
+operand, which the code adds to `__tls_get_addr`'s result. -/
+def scratchDtpoffLabel : Label := scratchLabel ++ "@DTPOFF"
+
+/-- **`SCRATCH`'s `@DTPOFF` is `off`**, a link-time constant: the contracts that name the workers' scratches at
+`scratchCell tb off` (`TlsScratch`) read them at `__tls_get_addr`'s result plus `scratchDtpoffLabel`. -/
+def ScratchDtpoff [Kraken.Labels] (off : Nat) : Prop := BitVec.ofNat 64 off = addrOf scratchDtpoffLabel
 
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
 performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`
@@ -906,6 +955,14 @@ def workerParked : Nat := 16
 /-- The offset of the 4-byte parker word in a thread's handle. -/
 def threadParker : Nat := 40
 
+/-- The byte size of a thread handle's block: `std::thread::Thread` is `Pin<Arc<Inner, System>>`, a pointer to
+the `Arc`'s block of 48 bytes from `malloc` (its strong and weak counts at `0` and `8`, then `Inner`, the parker
+word at `threadParker`). The pinned assembly's `Thread::new`
+(`_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new`, `rustc_prover/shim/asm/prover-x86v3clmul.s`,
+lines 405704 to 405726) calls `malloc(48)` and writes the counts `1` at `0` and `8` and the parker word `0` at
+`40`. -/
+def threadBytes : Nat := 48
+
 /-- The pool's memory: the `Pool` at `p`, its workers' array of `T` workers at `wp`, and the
 parker word of each started worker's thread, which the dispatcher's wake writes. -/
 def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -1004,38 +1061,6 @@ def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs 
         ¬ PoolMem p wp T m'.dmem q ∧
         ∀ j, 0 < j → j < T → j ≠ i → ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
-/-- The pool's memory at `p`, its `T` workers at `wp`, is in no live heap block of `σ`. The pool and
-its workers' array are allocated once and never freed or reallocated, so the program never hands them
-back to the allocator, and the runtime's ghost state does not count them among the live blocks. -/
-def PoolOffLive [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (σ : RtState) (d : DataMem) : Prop :=
-  ∀ q, PoolMem p wp T d q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
-
-/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
-`num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
-runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
-and the return address and which is in no live heap block (`PoolOffLive`), and writes the 16 bytes
-of `POOL`, a static it does not take (`NoGift`);
-then the pool is at some `p`, between two dispatches, and each worker's thread has its block of
-thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`:
-the C library copies `.tdata` into a thread's block when it creates the thread).
-
-Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
-goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
-memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
-`POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
-address, apart from the GOT slots. -/
-def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
-      Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
-      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
-      GotApart (addrOf poolLabel) 16)
-    (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
-      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
-      (∀ q, PoolMem p wp T m'.dmem q →
-        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      PoolOffLive p wp T σ' m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m')
-
 /-! ## The pool at a dispatch -/
 
 section
@@ -1048,6 +1073,30 @@ def onceAddr (wp : BitVec 64) (i : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (wor
 plus `threadParker`. -/
 def parkerOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) + BitVec.ofNat 64 threadParker
+
+/-- Worker `i`'s thread handle, in memory `d`: the word at worker `i` in the workers' array at `wp`, the address
+of its thread's block (`threadBytes`). `parkerOf d wp i` is this plus `threadParker`. -/
+def threadOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
+  BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8)
+
+/-- **The pool's heap blocks are live**: the `Pool` at `p` (`poolBytes`), the workers' array of `T` workers at
+`wp` and each started worker's thread block (`threadOf`, `threadBytes`: the `Once` word at `onceAddr` is `0`, its
+handle set) are heap blocks the runtime handed out and has not taken back, a thread's block not the array's. With
+`LiveDisjoint` they share no byte (`poolSep_of_ready`).
+
+`parallel`'s pool (`crates/prover/parallel/src/lib.rs`, `fn pool`): `Box::leak(Box::new(Pool { .. }))`
+(lib.rs:145), whose alignment of `128` takes `posix_memalign(&p, 128, 640)` (the pinned assembly's
+`OnceLock<&Pool>::initialize` closure, `rustc_prover/shim/asm/prover-x86v3clmul.s` lines 238752 to 238754); its
+`workers: (0..n).map(..).collect()` (lib.rs:151), a `Vec<Worker>` of exactly `n = num_threads()` workers,
+`malloc(24 * n)` (lines 238690 to 238695). Each worker sets its handle once, to `std::thread::current()`
+(lib.rs:181), a clone of the `Thread` its spawn made (`Thread::new`'s `malloc(48)`, `threadBytes`), so the block is
+the thread's and not the array. None is ever freed: the pool is leaked and the workers never exit
+(`worker_main` loops for good), so each `Arc`'s strong count stays positive. `POOL` (`poolLabel`), the static
+that holds `p`, is the program's `.bss`, not one of these blocks. -/
+def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+  (p, poolBytes) ∈ σ.live ∧ (wp, workerBytes * T) ∈ σ.live ∧
+    ∀ i < T, WordAt d (onceAddr wp i) 4 0 →
+      (threadOf d wp i, threadBytes) ∈ σ.live ∧ (threadOf d wp i, threadBytes) ≠ (wp, workerBytes * T)
 
 /-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
 apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and
@@ -1085,6 +1134,33 @@ def DispatchReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64
 def PoolReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat)
     (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
+
+/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
+`num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
+runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
+and the return address, and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`);
+then the pool is at some `p`, between two dispatches, its blocks live heap blocks the runtime handed
+out (`PoolLive`: the `Pool`, the workers' array and each started worker's thread block), and each
+worker's thread has its block of thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as
+`.tdata` holds it (`WorkersFresh`:
+the C library copies `.tdata` into a thread's block when it creates the thread).
+
+Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
+goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
+memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
+`POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
+address, apart from the GOT slots. -/
+def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
+  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
+    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+      Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
+      GotApart (addrOf poolLabel) 16)
+    (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
+      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
+      (∀ q, PoolMem p wp T m'.dmem q →
+        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
+      PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m')
 
 end
 

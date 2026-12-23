@@ -45,7 +45,9 @@ before the publication, listed by offset:
 `ReplicateFnSpec` is a function's contract, as `RowsSpec`: from `transform`'s call (RDI the window's
 words, RSI their count, RDX the message or `0` for the window's own first replica, RCX the message's
 words), the window's words `replicate` leaves (`ProverAsm.Model.Ntt.replicate`), memory changed only
-there and in what code that dispatches may write (`DispatchPostAt`).
+there and in what code that dispatches may write (`DispatchPostAt`). `replicate` inlines the pool's
+dispatch, so its entry states, as `MleEvalParPre`, `IN_TASK` clear, its `tls_index` and the job's
+vtable as regions.
 -/
 
 @[expose] public section
@@ -182,37 +184,112 @@ def gatheredEff (gp : Gathered) (src : Source) (batch : Nat) (w : BitVec 64) (c 
 scratches at `tbs` (`SCRATCH` at `@DTPOFF` `off`), the dispatcher's `WORKER_ID` at `cell`: for a pass
 `gp` (`Gathered.Ok`, a table of `standard(D)` at `ntt`) from the source `src` (the lanes `lane` of the
 message at `msg`), its job (the environment `env`, the vtable `gatheredRunVtableLabel`, `step / batch`
-tasks) meets the pool's `JobSpec`: memory holds the environment, the table and the message (`Inv`), its
-claims read and write the window's words, the environment, the pass, the table and the message (`J`), and
-a claim's effect is its tasks' layers on the window (`gatheredEff`), up to equality, with no heap.
+tasks) meets the pool's `JobSpec`, its claims handing out no block they keep but scratch lines
+(`KeepsLiveJob`: a claim may regrow its worker's line, `with_scratch`): memory holds the environment, the
+table and the message (`Inv`), its claims read and write the window's words, the environment, the pass, the
+table and the message (`J`), and a claim's effect is its tasks' layers on the window (`gatheredEff`), up to
+equality, with no heap. A pass from the message's lanes (`src.staged`, the first pass when it reads the lanes)
+takes whole 8-lane batches (`8 ∣ num_ntts`) and at least 8 rows a step (`3 ≤ log_step`, `gatheredPass_eq`'s
+`hlanes`); every pass has `0 < num_ntts`, a step's words below `2^64`, and a streamed pass's
+window 64-byte aligned, as `drain`'s `vmovntdq` stores need. `stream` is the pass's flag (its byte at `192`), the
+value `Window::streams_lines` computes (`crates/prover/pcs/src/ntt/window.rs:65`: the window's `stream` byte,
+`num_ntts % 8 = 0` and the words 64-byte aligned; stored by `GatheredPass::new`, `gathered.rs:104`), not the
+window's own `stream` byte, which may be set over unaligned words.
 (pinned assembly: the closure `_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8gatheredNtB4_12GatheredPass3run0B8_`,
 `transform`'s directives 555 to 659 and 722 to 728.) -/
 def GatheredRunSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (gp : Gathered) (src : GSrc) (stream : Bool) (msg : Array K) (env pass win ntt basep w ev tb : BitVec 64),
-    gp.Ok →
+    gp.Ok → 0 < gp.numNtts → (src.staged → 8 ∣ gp.numNtts ∧ 3 ≤ gp.logStep) → gp.step * gp.numNtts < 2 ^ 64 →
+    (stream = true → 64 ∣ w.toNat) →
     let batch := if src.staged then 8 else 1
     let job : Job := ⟨env, addrOf gatheredRunVtableLabel, gp.step / batch, vtEntry gatheredRunVtableLabel⟩
     let rs : List (BitVec 64 × Nat) :=
       [(env, 32), (pass, 193), (win, windowBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
         nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++
         (match src with | .lanes m len _ => [(m, 8 * len)] | _ => [])
-    JobSpec rt S T tbs off job cell
+    KeepsLiveJob rt S T tbs off job cell
       (fun d ↦ GEnvAt d env pass win ntt basep w gp src stream ∧ NttAt d ntt ev tb gp.D ∧
         (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧
         (match src with | .lanes m len _ => KsAt d m msg.toList ∧ msg.size = len | _ => True))
       (fun p ↦ InRegions rs p) (fun _ _ ↦ True) (gatheredEff gp (src.model msg) batch w) Eq (fun _ ↦ [])
 
+/-! ## A claim that calls the sink -/
+
+/-- **The sink's calls compose** (one claim calling the sink on several blocks in a row), for its bytes `J`,
+its heap `H` and the caller's bytes `Out`, off `J`, that its effect keeps:
+- `refl`: `Same` is reflexive;
+- `mapped`: `J` is mapped wherever `Inv` holds;
+- `keep`: a call's effect keeps a byte of `Out` off the heap's blocks, and leaves it off them;
+- `transfer`: `Inv`, the blocks not done, their fit and their `Pre` move from the calls' effects `e` to the
+  memory `m` the calls leave (`SinkRel`), across bytes `G` off `J` and the heap;
+- `step`: the next call, from memory with its `Pre`, composes (`SinkJob.Composes.step`).
+What a call changes in memory itself is a fact of its run, not of the model: the sink's contract states it. -/
+structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (Out : BitVec 64 → Prop) : Prop where
+  refl : ∀ d, j.Same d d
+  mapped : ∀ d p, j.Inv d → J p → (d.get? p).isSome
+  keep : ∀ f xs d p, Out p → ¬ HeapAt H d p → (j.eff f xs d).get? p = d.get? p ∧ ¬ HeapAt H (j.eff f xs d) p
+  transfer : ∀ (G : BitVec 64 → Prop) m e, (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → SinkRel j G m e →
+    (j.Inv e → j.Inv m) ∧ (∀ f, ¬ j.Done e f → ¬ j.Done m f) ∧
+      (∀ k f n, j.Fits k f n e → j.Fits k f n m) ∧ ∀ f xs, j.Pre f xs e → j.Pre f xs m
+  step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
+    (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
+    SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
+    SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
+
+/-- **A job that composes composes in a row**, its heap reading only `J` and its blocks (`HeapReads`), for
+caller's bytes `Out` off `J` and off the bytes `Fresh` where the model places the blocks it allocates. -/
+theorem SinkSeq.of_composes {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {Out : BitVec 64 → Prop} (hc : j.Composes J H) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
+    (hA : ∀ p, Out p → ¬ j.Fresh p) : SinkSeq j J H Out where
+  refl := hc.refl
+  mapped := hc.mapped
+  keep f xs d p ho hh := by
+    have hn : ¬ HeapAt H (j.eff f xs d) p := fun h' ↦ (hc.heap f xs d p h').elim hh (hA p ho)
+    exact ⟨hc.writes f xs d p fun h' ↦ h'.elim (hJ p ho) hn, hn⟩
+  transfer G m e hG := by
+    rintro ⟨d, hd, hdm⟩
+    -- `m` and `d` agree on `J` and `m`'s heap, so they have one heap, and agree on `J` and `d`'s heap
+    have hmd : AgreeJH J H m d := fun p hp ↦ hdm p fun hg ↦ hp.elim (hG p hg).1 (hG p hg).2
+    have hH : H m = H d := hR m d hmd
+    have hdm' : AgreeJH J H d m := fun p hp ↦
+      (hmd p (hp.imp id fun ⟨b, hb, hin⟩ ↦ ⟨b, by rw [hH]; exact hb, hin⟩)).symm
+    have hed := hc.symm d e hd
+    exact ⟨fun hi ↦ hc.inv d m hdm' (hc.invSame e d hed hi),
+      fun f hn ↦ hc.notDone d m hdm' f (hc.notDoneSame e d hed f hn),
+      fun k f n hf ↦ hc.fits d m hdm' k f n (hc.fitsSame e d hed k f n hf),
+      fun f xs hp ↦ hc.pre d m hdm' f xs (hc.preSame e d hed f xs hp)⟩
+  step := hc.step
+
+/-- **The context of a claim that calls the sink** on several blocks in a row (`HandOverSpec`,
+`DeepInPlaceSpec`), the sink `s` with `Ss` bytes of stack, its job `j`, bytes `J` and heap `H`, the claim's
+regions `rs`, the caller's bytes `Out` that the sink's effect keeps: the sink meets its contract
+(`SinkSpec`), its calls keep the next aligned block ready (`SinkJob.Steps`) and compose (`SinkSeq`), and the
+claim's regions are none of the sink's bytes. -/
+structure SinkCallCtx [Host] (rt : Runtime) (Ss : Nat) (s : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat)) (Out : BitVec 64 → Prop) : Prop where
+  spec : SinkSpec rt Ss s j J H
+  steps : j.Steps
+  seq : SinkSeq j J H Out
+  apart : ∀ p, InRegions rs p → ¬ J p
+
+/-- **What a claim that calls the sink needs of memory** for the sink `s` and its job `j`, the heap `H`, the
+claim's regions `rs`: the sink's `call` slot holds its entry, the sink's invariant, and no byte of the heap's
+blocks in the regions. -/
+def SinkInv [Kraken.Labels] (s : Sink) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat))
+    (rs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  VtableSlotAt d s.vtable vtableCall s.entry ∧ j.Inv d ∧ ∀ b ∈ H d, ∀ i < b.2, ¬ InRegions rs (b.1 + BitVec.ofNat 64 i)
+
 /-! ## `DeepPass::in_place` -/
 
-/-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963): the
-addresses of the window's first task, the plan's copy (`p`: `log_d`, `num_ntts`, `start`, `deep_start`,
-`max_g`, `log_task`, the task's words, `outer`, the sink's environment or `0`, its vtable (stated with a
-sink), the defer byte at `80`), the task's words, the table, `log_d`, `num_ntts`, `deep_start`, `outer`, the
-sink's two words, `log_task`. -/
-def DeepCapsAt (d : DataMem) (cl ntt : BitVec 64) (p : Plan) (lt firstRow : Nat) (sink : Option Sink)
-    (defer : Bool) : Prop :=
-  ∃ a0 a1 a2 a4 a5 a6 a7 a8 a9 : BitVec 64,
+/-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963), the
+addresses `a0` to `a9` (`a3` the table `ntt`): the addresses of the window's first task, the plan's copy (`p`:
+`log_d`, `num_ntts`, `start`, `deep_start`, `max_g`, `log_task`, the task's words, `outer`, the sink's
+environment or `0`, its vtable (stated with a sink), the defer byte at `80`), the task's words, the table,
+`log_d`, `num_ntts`, `deep_start`, `outer`, the sink's two words, `log_task`. -/
+def DeepCapsAt (d : DataMem) (cl ntt a0 a1 a2 a4 a5 a6 a7 a8 a9 : BitVec 64) (p : Plan) (lt firstRow : Nat)
+    (sink : Option Sink) (defer : Bool) : Prop :=
     WordsAt d cl [(0, a0.toNat), (8, a1.toNat), (16, a2.toNat), (24, ntt.toNat), (32, a4.toNat), (40, a5.toNat),
       (48, a6.toNat), (56, a7.toNat), (64, a8.toNat), (72, a9.toNat)] ∧
     UsizeAt d a0 (firstRow / 2 ^ lt) ∧
@@ -263,34 +340,48 @@ def deepReady (p : Plan) (lt firstRow : Nat) (w : BitVec 64) (sink : Option Sink
 
 /-- **`DeepPass::in_place`'s `chunks_mut` closure**, on a pool of `T` threads: for the plan `p` (its
 deep pass `log_task = lt`, at least the deep layers, `log_d ≤ 63`), the window of `held` rows from
-`firstRow` at `w`, a table of `standard(log_d)` at `ntt`, and the sink `sink` (meeting `SinkSpec` with
-the job `j`, its bytes `J` and heap `H`) or none, the job (the environment `env`, the vtable
-`deepInPlaceVtableLabel`, `held / 2^lt` tasks) meets the pool's `JobSpec`: memory holds the environment,
-the captures, the table, `twiddle`'s tables and the sink's invariant (`Inv`); its claims read and write
-the window's words, the environment and the captures, besides the sink's bytes `J`; a claim is ready
-when each of its tasks' blocks is (`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up to
-the sink's `Same`, with the sink's heap. (pinned assembly: the closure
-`…for_each_chunks_mut…DeepPass8in_place0E0E0E0B2C_`, `transform`'s directives 903 to 1155.)
+`firstRow` at `w`, inside the domain, a table of `standard(log_d)` at `ntt`, and the sink `sink` (in the
+context of a claim that calls it, `SinkCallCtx`, with the job `j`, its bytes `J` and heap `H`, its `Same`
+surviving the window's write, `SinkJob.SameWrite`) or none, the job (the environment `env`, the vtable
+`deepInPlaceVtableLabel`, `held / 2^lt` tasks) meets the pool's `JobSpec`, the blocks its claims hand out
+and keep in the heap (`JobSpecInLive` at `LiveInHeap`): memory holds the environment, the captures (their targets `a0` to `a9`
+named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, the window mapped and, with a
+sink, the sink's (`SinkInv`); its claims read and write the window's words, the environment, the captures and
+the bytes the closure reads through them (`rs`: `a1`'s words `8` and `72` and its byte `80`, the other
+targets' words), besides the sink's bytes `J`; a claim is ready when each of its tasks' blocks is
+(`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up to the sink's `Same`, with the sink's
+heap. The regions do not wrap around, the window is apart from the others and from `run_layers`' tables, and
+the heap reads only `J` and its blocks (`HeapReads`, with or without a sink). The sink runs `160` bytes below
+the claim's stack pointer, its `Ss` bytes inside the claim's `S`. (pinned assembly: the closure
+`…for_each_chunks_mut…DeepPass8in_place0E0E0E0B2C_`, `transform`'s directives 903 to 1155, the closure's
+lines 250735 to 251078.)
 
 With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
 not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
 realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
 def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
-  ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool) (env e clp cl view w ntt ev tb : BitVec 64)
+  ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool)
+    (env e clp cl view w ntt ev tb a0 a1 a2 a4 a5 a6 a7 a8 a9 : BitVec 64)
     (sink : Option (Sink × SinkJob)) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
-    p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
-    (∀ s ∈ sink, SinkSpec rt Ss s.1 s.2 J H) →
-    let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
+    let win := winRegion w p.numNtts held
     let rs : List (BitVec 64 × Nat) :=
-      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++
+      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 8#64, 8), (a1 + 72#64, 8), (a1 + 80#64, 1),
+        (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
+    p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
+    firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S →
+    (∀ r ∈ rs ++ [win], NoWrap r.1 r.2) → (∀ q, InRegions rs q → ¬ InRange win.1 win.2 q) →
+    ApartTables w (8 * (held * p.numNtts)) runLayersTables → HeapReads J H →
+    (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rs ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H) →
+    let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
     JobSpecInLive rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
-        DeepCapsAt d cl ntt p lt firstRow (sink.map (·.1)) defer ∧ NttAt d ntt ev tb p.logD ∧
-        (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ ∀ s ∈ sink, s.2.Inv d)
-      (fun q ↦ InRegions rs q ∨ (sink.isSome ∧ J q))
+        DeepCapsAt d cl ntt a0 a1 a2 a4 a5 a6 a7 a8 a9 p lt firstRow (sink.map (·.1)) defer ∧
+        NttAt d ntt ev tb p.logD ∧ (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧
+        Mapped d w (8 * (held * p.numNtts)) ∧ ∀ s ∈ sink, SinkInv s.1 s.2 H (rs ++ [win]) d)
+      (fun q ↦ InRegions (rs ++ [win]) q ∨ (sink.isSome ∧ J q))
       (deepReady p lt firstRow w (sink.map (·.2)))
       (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
       (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
@@ -302,67 +393,20 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
 def handRows (numNtts firstRow lr i : Nat) (f : Buf) : List K :=
   (List.range (2 ^ lr * numNtts)).map fun x ↦ f (firstRow + i * 2 ^ lr + x / numNtts) (x % numNtts)
 
-/-! ### The sink's calls in a row -/
-
-/-- **The sink's calls compose** (one claim calling the sink on several blocks in a row), for its bytes `J`,
-its heap `H` and the caller's bytes `Out`, off `J`, that its effect keeps:
-- `refl`: `Same` is reflexive;
-- `mapped`: `J` is mapped wherever `Inv` holds;
-- `keep`: a call's effect keeps a byte of `Out` off the heap's blocks, and leaves it off them;
-- `transfer`: `Inv`, the blocks not done, their fit and their `Pre` move from the calls' effects `e` to the
-  memory `m` the calls leave (`SinkRel`), across bytes `G` off `J` and the heap;
-- `step`: the next call, from memory with its `Pre`, composes (`SinkJob.Composes.step`).
-What a call changes in memory itself is a fact of its run, not of the model: the sink's contract states it. -/
-structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
-    (Out : BitVec 64 → Prop) : Prop where
-  refl : ∀ d, j.Same d d
-  mapped : ∀ d p, j.Inv d → J p → (d.get? p).isSome
-  keep : ∀ f xs d p, Out p → ¬ HeapAt H d p → (j.eff f xs d).get? p = d.get? p ∧ ¬ HeapAt H (j.eff f xs d) p
-  transfer : ∀ (G : BitVec 64 → Prop) m e, (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → SinkRel j G m e →
-    (j.Inv e → j.Inv m) ∧ (∀ f, ¬ j.Done e f → ¬ j.Done m f) ∧
-      (∀ k f n, j.Fits k f n e → j.Fits k f n m) ∧ ∀ f xs, j.Pre f xs e → j.Pre f xs m
-  step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
-    (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
-    SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
-    SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
-
-/-- **A job that composes composes in a row**, its heap reading only `J` and its blocks (`HeapReads`), for
-caller's bytes `Out` off `J` and off `A`. -/
-theorem SinkSeq.of_composes {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {Out : BitVec 64 → Prop} (hc : j.Composes J H) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
-    (hA : ∀ p, Out p → ¬ j.Fresh p) : SinkSeq j J H Out where
-  refl := hc.refl
-  mapped := hc.mapped
-  keep f xs d p ho hh := by
-    have hn : ¬ HeapAt H (j.eff f xs d) p := fun h' ↦ (hc.heap f xs d p h').elim hh (hA p ho)
-    exact ⟨hc.writes f xs d p fun h' ↦ h'.elim (hJ p ho) hn, hn⟩
-  transfer G m e hG := by
-    rintro ⟨d, hd, hdm⟩
-    -- `m` and `d` agree on `J` and `m`'s heap, so they have one heap, and agree on `J` and `d`'s heap
-    have hmd : AgreeJH J H m d := fun p hp ↦ hdm p fun hg ↦ hp.elim (hG p hg).1 (hG p hg).2
-    have hH : H m = H d := hR m d hmd
-    have hdm' : AgreeJH J H d m := fun p hp ↦
-      (hmd p (hp.imp id fun ⟨b, hb, hin⟩ ↦ ⟨b, by rw [hH]; exact hb, hin⟩)).symm
-    have hed := hc.symm d e hd
-    exact ⟨fun hi ↦ hc.inv d m hdm' (hc.invSame e d hed hi),
-      fun f hn ↦ hc.notDone d m hdm' f (hc.notDoneSame e d hed f hn),
-      fun k f n hf ↦ hc.fits d m hdm' k f n (hc.fitsSame e d hed k f n hf),
-      fun f xs hp ↦ hc.pre d m hdm' f xs (hc.preSame e d hed f xs hp)⟩
-  step := hc.step
 
 /-- **`hand_over`'s `chunks_mut` closure**, on a pool of `T` threads: for the window of `held` rows
 from `firstRow` at `w`, `numNtts` words a row, blocks of `2^lr` rows, and the sink `s` meeting
 `SinkSpec` with the job `j`, its bytes `J` and heap `H`, the job (the environment `env`, the vtable
-`handOverVtableLabel`, `held / 2^lr` tasks) meets the pool's `JobSpec`: memory holds the environment,
-the sink's captures (`hs`: the sink's two words, the addresses of `first_row` and `log_rows`), the
-window's words mapped, the sink's `call` slot and the sink's invariant; a claim is ready when each of
+`handOverVtableLabel`, `held / 2^lr` tasks) meets the pool's `JobSpec`, the blocks its claims hand out and
+keep in the heap (`JobSpecInLive` at `LiveInHeap`): memory holds the environment, the sink's captures (`hs`: the sink's two
+words, the addresses of `first_row` and `log_rows`), the window's words mapped and the sink's (`SinkInv`: its
+`call` slot, its invariant, the heap off the regions); a claim is ready when each of
 its blocks is; its effect is the sink's calls on its blocks in order, handed the window's rows, up to
 the sink's `Same`. (pinned assembly: the closure `…for_each_chunks_mut…hand_over0E0E0E0B2E_`,
 `transform`'s directives 1187 to 1286.)
 
-A claim calls the sink once a block, so the sink's model must compose (`SinkJob.Composes`, the blocks its
-effect allocates placed in bytes `A` off the window's words, so that the effect keeps them), and each call
-must find the next block ready (`SinkJob.Steps` on aligned blocks,
+A claim calls the sink once a block, in the context `SinkCallCtx`: the calls must compose (`SinkSeq`, the
+window's words kept by its effect), and each call must find the next block ready (`SinkJob.Steps` on aligned blocks,
 `2^lr ∣ firstRow`). The sink runs 32 bytes below the claim's stack pointer (three pushes and the return
 address), with its `Ss` bytes inside the claim's `S`. Its first row, `firstRow + i · 2^lr`, is computed
 modulo `2^64`, hence `firstRow + held < 2^64`; the claim's regions do not wrap around, and they
@@ -379,16 +423,14 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
     let rs : List (BitVec 64 × Nat) := [(env, 8), (e, 16), (clp, 8), (view, 24), (hs, 32), (pf, 8), (pl, 1),
       (s.vtable + BitVec.ofNat 64 vtableCall, 8), winRegion w numNtts held]
     lr ≤ 63 → 2 ^ lr ∣ held → 2 ^ lr ∣ firstRow → firstRow + held < 2 ^ 64 → Ss + 32 ≤ S →
-    (∀ r ∈ rs, NoWrap r.1 r.2) → (∀ p, InRegions rs p → ¬ J p) →
-    SinkSpec rt Ss s j J H → j.Steps → j.Composes J H → (∀ p, j.Fresh p → ¬ InRange w (8 * (held * numNtts)) p) →
-    HeapReads J H →
+    (∀ r ∈ rs, NoWrap r.1 r.2) → HeapReads J H →
+    SinkCallCtx rt Ss s j J H rs (InRange w (8 * (held * numNtts))) →
     let job : Job := ⟨env, addrOf handOverVtableLabel, held / 2 ^ lr, vtEntry handOverVtableLabel⟩
     JobSpecInLive rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧
         WordsAt d hs [(0, s.data.toNat), (8, s.vtable.toNat), (16, pf.toNat), (24, pl.toNat)] ∧
         UsizeAt d pf firstRow ∧ BytesAt d pl [UInt8.ofNat lr] ∧ Mapped d w (8 * (held * numNtts)) ∧
-        VtableSlotAt d s.vtable vtableCall s.entry ∧ j.Inv d ∧
-        ∀ b ∈ H d, ∀ i < b.2, ¬ InRegions rs (b.1 + BitVec.ofNat 64 i))
+        SinkInv s j H rs d)
       (fun q ↦ InRegions rs q ∨ J q)
       (fun c d ↦ ∀ i, c.start ≤ i → i < c.stop →
         ¬ j.Done d (firstRow + i * 2 ^ lr) ∧ j.Fits lr (firstRow + i * 2 ^ lr) (2 ^ lr * numNtts) d ∧
@@ -398,38 +440,61 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
 
 /-! ## `source::replicate` -/
 
+/-- `replicate`'s job's vtable, with its trampoline (`for_each`'s closure). -/
+def replicateVtables : List (Label × Label) :=
+  [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")]
+
+/-- The regions `replicate` writes: the window's words, `IN_TASK` (set, then cleared); and those it reads:
+the message held apart (none when it is the window's first replica), `IN_TASK`'s `tls_index`. -/
+def replRegions [Kraken.Labels] (m : MachineData) (numNtts held : Nat) (msgW : List K) (tb : BitVec 64) :
+    List (BitVec 64 × Nat) :=
+  winRegion (reg m .rdi) numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)]) ++
+    [(tb + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
 /-- `replicate`'s entry, with `S` bytes of stack: the runtime at `σ` and the pool set up with the
-workers' scratches `sc`; RDI the window's words `w`, RSI their count, `held` rows of `numNtts` words; RCX the message's words, `msgRows` rows (a divisor of `held`, `held / msgRows` replicas);
-RDX the message held apart at `msg` (`msgW` its words) or `0`, the window's first replica; `replicate`'s
-job's vtable; the regions apart, off the stack and none of the runtime's (`Regions`, `ScratchPre`,
-`PanicFree`, `SharedApart`, as `RowsPre`). -/
+workers' scratches `sc`; RDI the window's words `w`, RSI their count, `held` rows of `numNtts` words; RCX the
+message's words, `msgRows` rows (a divisor of `held`, `held / msgRows` replicas); RDX the message held apart
+(`msgW` its words) or `0`, the window's first replica; `replicate`'s job's vtable (`replicateVtables`),
+read-only; what the dispatch it inlines needs (`InlineDispatchPre`: the vtable and `IN_TASK`'s `tls_index`
+none of the runtime's or the pool's, the workers' scratches off the stack, the `tls_index` with offset word
+`0`, `IN_TASK` clear); the regions (`replRegions`, which holds `IN_TASK`'s byte and the `tls_index`, and the
+vtable's) apart, off the stack and none of the runtime's (`Regions`, `ScratchPre`, `PanicFree`,
+`SharedApart`). -/
 def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts held msgRows : Nat) (msgW : List K) (m : MachineData) : Prop :=
   let w := reg m .rdi
-  let rs := winRegion w numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)])
+  let rs := replRegions m numNtts held msgW (sc.tbs 0)
+  let ro := vtableRegions (dispatchVtables replicateVtables)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (reg m .rsi).toNat = held * numNtts ∧ (reg m .rcx).toNat = msgRows * numNtts ∧ 0 < numNtts ∧
     0 < msgRows ∧ msgRows ∣ held ∧ Mapped m.dmem w (8 * (held * numNtts)) ∧ NoWrap w (8 * (held * numNtts)) ∧
     (reg m .rdx ≠ 0 → KsAt m.dmem (reg m .rdx) msgW ∧ msgW.length = msgRows * numNtts) ∧
-    VtablesAt m.dmem [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")] ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧ SharedApart σ S pool wp T cell sc rs m
+    VtablesAt m.dmem replicateVtables ∧ InlineDispatchPre S σ T pool wp sc replicateVtables m ∧
+    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
+    SharedApart σ S pool wp T cell sc (rs ++ ro) m
 
 /-- `replicate`'s return: the window's words as `replicate` leaves them (`ProverAsm.Model.Ntt.replicate`,
 the message the words `msgW` or the window's first replica), memory changed only there and in what code
-that dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`). -/
+that dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`); each block live after
+it that was not live before or was a scratch line a scratch line after it (`NewLiveIn` with no `extra`:
+`replicate` keeps no block, its closure only copies). The memory `writeWin` states holds every byte
+`replicate` writes, so no other byte is left unstated (`W` empty): the window's words are exactly the
+model's. -/
 def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts firstRow held msgRows : Nat) (msgW : List K) (m m' : MachineData) : Prop :=
   let w := reg m .rdi
   let msg : Option Buf := if reg m .rdx = 0 then none else some fun i l ↦ msgW.getD (i * numNtts + l) 0
   ∃ σ' lines', DispatchPostAt rt S σ σ' pool wp cell T sc (fun _ ↦ False)
     (writeWin m.dmem w numNtts firstRow held
-      (replicate msg numNtts msgRows firstRow held (winBuf m.dmem w numNtts firstRow))) lines' m m'
+      (replicate msg numNtts msgRows firstRow held (winBuf m.dmem w numNtts firstRow))) lines' m m' ∧
+    NewLiveIn σ σ' T sc.lines lines' []
 
-/-- **`source::replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`.
+/-- **`source::replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its
+block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off` (as `RowsSpec`).
 (pinned assembly: `_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate`, called at `transform`'s
 directive 840.) -/
-def ReplicateFnSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) numNtts firstRow held msgRows msgW,
+def ReplicateFnSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) numNtts firstRow held msgRows msgW, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! "_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate")
       (ReplicateFnPre rt S σ T pool wp cell sc numNtts held msgRows msgW)
       (ReplicateFnPost rt S σ T pool wp cell sc numNtts firstRow held msgRows msgW)

@@ -69,6 +69,15 @@ theorem RtStep.rtMem_back [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat �
       cases this
   · exact h.2.2.1 i hi p hl
 
+/-- **`RtFreshAt` carries across a claim's runtime step**: what the runtime could hand out after a claim
+(`RtStep`, mapped memory kept) it could hand out before, so `JobSpecIn`'s `Fresh` clause at `drain`'s entry holds
+at every claim's start. -/
+theorem RtFreshAt.of_drain [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {Fresh : BitVec 64 → Prop}
+    (h : RtStep rt T tbs off σ lines σ' lines' m m') (hk : Kept m.dmem m'.dmem)
+    (hf : RtFreshAt Fresh σ T lines m.dmem) : RtFreshAt Fresh σ' T lines' m'.dmem :=
+  fun _ hp ↦ hf _ (h.rtMem_back hk hp)
+
 /-! A job whose claims need no readiness of their own takes `Ready := fun _ _ ↦ True`: its
 obligations hold outright. -/
 

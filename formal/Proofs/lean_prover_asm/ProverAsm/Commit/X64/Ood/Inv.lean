@@ -74,14 +74,14 @@ abbrev vtR : List (BitVec 64 × Nat) :=
 byte at `it`, the `tls_index` at `tls`. -/
 abbrev argRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
   proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [tls]
+    ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
 
 /-- `OodPre`'s regions but the `ProverState`: the proof's block, the stack, the claim, the tables, the vtables, the
 round constants, `IN_TASK`'s byte, the `tls_index`. -/
 abbrev restRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
     List (BitVec 64 × Nat) :=
   [(buf, cap0), (proveOodLoc.stack m0, 8 * n), (proveOodLoc.claim m0, stackClaimBytes)] ++
-    ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tls]
+    ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
 
 theorem argRegions_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
     argRegions m0 buf cap0 n it tls = (proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 n it tls := rfl
@@ -249,7 +249,7 @@ theorem callee_rtPreL (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge 
   · have hs := Fragment.callee_scratchRet hstk hSr hd ha
     rcases hrt.2.2.2.1 a ho with (h1 | h1) | h1
     · exact hRt.2.2.2.1 a hs h1
-    · exact hF.stackScratch hstk hs (blocks_regions h1)
+    · exact hF.stackScratch hs (blocks_regions h1)
     · have := hmap a ha
       unfold Unm at h1
       rw [Option.isNone_iff_eq_none.mp h1] at this

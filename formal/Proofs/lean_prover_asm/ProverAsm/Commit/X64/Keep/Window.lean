@@ -139,7 +139,7 @@ handed out along the fragment, pairwise apart, off the start's lines and apart f
 which do not wrap around; the window's buffer `pin.buf` handed out along the fragment, apart from the table's,
 which are handed out along the fragment;
 the by-halves flag `pin.b` `0`, or `1` when the plan rebuilds from the lanes; the read-only data `CommitPre`
-names with its bytes at the start (`RoKept`). -/
+names with its bytes at the start (`RoKept`); the sink's environment holding the builder's address (`envTab`). -/
 def PinStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (lanes : Nat) (sc : Scratches)
     (m0 : MachineData) (pin : JPins) (σ : RtState) (d : MachineData) : Prop :=
   DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d ∧ Kept m0.dmem d.dmem ∧
@@ -151,7 +151,7 @@ def PinStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (∀ r ∈ tableBlocks m0 pin.ev pin.tb, 0 < r.2 → Apart pin.buf (8 * winWords m0 pin.b) r.1 r.2 ∧
       FreshK σ0 σ m0 r d) ∧
     (pin.b = 0 ∨ pin.b = 1 ∧ RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)) ∧
-    RoKept m0 d
+    RoKept m0 d ∧ BytesAt d.dmem (envTab m0).1 (envTab m0).2
 
 /-- **`J` before the first window** (`cM_step`'s bridge hypothesis), for the blocks `pin` the loop holds, at
 their entry (`PinStart`). -/
@@ -503,6 +503,10 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have hla0 := h.2.2.2.1.2.2.1
     have hnk1 : NttKe σ0 m0 ev tb σ s.data := hnk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
       fun a ha => writes_lim h h0 (by decide) (by decide) ha
+    have hAL : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (fun _ _ => True) _ s :=
+      At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cL] at hq)
+        (fun q hq => by simp [cL] at hq)
+        (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov h)) fun h => h.elim) trivial
     have hps : PinStart rt σ0 T pool wp cell lanes sc m0 ⟨b, np, up, ups, ev, tb, g 42⟩ σ s.data := by
       refine ⟨rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw),
         hA1.kept.trans hk, hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
@@ -511,7 +515,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         fun r hr hn o ho hno => ?_, fun o ho hno => ?_, hfr1,
         fun r hr hn => ⟨(hbuf.resolve_left h42).2.2.1 r hr hn, hnk1.2 r hr hn⟩,
         hfl.elim (fun e => .inl (by rw [← hb38, e]; rfl)) fun e => .inr ⟨by rw [← hb38, e.1]; rfl, e.2⟩,
-        roKept_of h hS (fragSame_leaf h hA1 hrs (by decide) hm (by decide) hw)⟩
+        roKept_of h hS (fragSame_leaf h hA1 hrs (by decide) hm (by decide) hw), envTab_cut hAL rfl (by decide)⟩
       · have hrl : r ∈ σ.live := (hbk.2.1 r hr hn).1
         rcases List.mem_cons.mp ho with he | ho
         · subst he

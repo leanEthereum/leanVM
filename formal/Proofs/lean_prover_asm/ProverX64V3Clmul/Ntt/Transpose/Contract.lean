@@ -51,7 +51,8 @@ are its obligations, not assumptions of `transform`'s statement:
 
 `TlmPost`: each tile of `[lo, hi)` in the output (`tileBytes`); memory as it was but there, on the
 stack below RSP, in worker `0`'s scratch, in the runtime's memory and what was unmapped; the runtime
-and the scratches after the call as the pool's `RtStep` has them, worker `0`'s holding some lines;
+and the scratches after the call as the pool's `RtStep` has them, worker `0`'s holding some lines,
+and no block newly live but the lines (`NewLiveIn` with no `extra`, as the pool's `KeepsLiveJob`);
 the callee-saved registers and the direction flag kept. This is a package contract (untrusted).
 
 `TlmCallees` lists the contracts the closure calls: `memcpy`, `memset`, `__tls_get_addr` on the
@@ -69,9 +70,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.RawVec
 /-- The closure's label in the pinned prover. -/
 abbrev tlmLabel : Label := TransposeLaneMajorClosure0Closure0.entryLabel
 
-/-- `with_scratch`'s thread-local `SCRATCH`. -/
-def scratchSym : Label :=
-  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
+/-- `with_scratch`'s thread-local `SCRATCH` (the statement's `scratchLabel`). -/
+abbrev scratchSym : Label := scratchLabel
 
 /-- `do_reserve_and_handle`'s copy in `pcs`, which takes the element's alignment and size in RCX and R8. -/
 def pcsReserveSym : Label :=
@@ -207,8 +207,10 @@ def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb
 
 /-- **The closure's return**: each tile of `[lo, hi)` in the output; memory the same but there, on the
 stack below RSP, in worker `0`'s scratch, the runtime's memory and what was unmapped; the runtime and
-the scratches as the pool's `RtStep` has them, every worker's lines but worker `0`'s kept; the
-callee-saved registers and the direction flag kept. -/
+the scratches as the pool's `RtStep` has them, every worker's lines but worker `0`'s kept, and each
+block live after the call that was not live before it or was a scratch line before it a scratch line
+after it (`NewLiveIn` with no `extra`: the closure keeps no block it allocates but worker `0`'s lines);
+the callee-saved registers and the direction flag kept. -/
 def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m m' : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
@@ -216,7 +218,8 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
     SameOutside m.dmem m'.dmem (fun p ↦ (∃ t, lo ≤ t ∧ t < hi ∧ InRange (c.outAddr t 0) (8 * c.chunk) p) ∨
       InRange (stackBelow m n) n p ∨ InScratch (scratchCell (tbs 0) off) (lines 0) p ∨ σ.own p ∨
       (m.dmem.get? p).isNone) ∧
-    (∃ σ' l0, RtStep rt T tbs off σ lines σ' (Function.update lines 0 l0) m m') ∧
+    (∃ σ' l0, RtStep rt T tbs off σ lines σ' (Function.update lines 0 l0) m m' ∧
+      NewLiveIn σ σ' T lines (Function.update lines 0 l0) []) ∧
     Saved m m' ∧ m'.df = m.df
 
 /-- The contracts the closure calls, each with `S` bytes of stack: `memcpy`, `memset`,

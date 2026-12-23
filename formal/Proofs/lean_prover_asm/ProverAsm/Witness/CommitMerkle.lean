@@ -204,7 +204,7 @@ theorem holdsAt_drop {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsA
     HoldsAt d (a + BitVec.ofNat 64 j) bs' := fun i hi ↦ by
   subst hb
   have hi' : i < n := by simp at hi; omega
-  rw [ProverAsm.Witness.Commit.add_ofNat_add, h (j + i) (by omega)]
+  rw [ProverAsm.Runtime.add_ofNat_add, h (j + i) (by omega)]
   simp
 
 /-- The first bytes `bs'` of a region. -/
@@ -472,12 +472,13 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
   refine transform_pre_of exe Ss jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
     (fun p hs hj ↦ apart (regionsApart_of ownLay [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel))
       (jM_in hj) (inRegions_head hs))
-    (fun i hi hj ↦ apart (regionsApart_of ownLay [(0x31000, 16)] (by decide +kernel)) (jM_in hj)
-      (inRegions_head (inRange_add hi)))
+    (fun p hs hj ↦ apart (regionsApart_of ownLay (transformWrites sTr aTr scr) (by decide +kernel)) (jM_in hj) hs)
     (fun i hi ↦ ?_) (fun p hp hj ↦ ?_) ?_ (merkleHeap_reads fun _ h ↦ .inl h)
     ⟨fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil,
       fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil⟩
-    (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil) fun _ h ↦ h
+    (fun d d' hs ↦ ?_) (fun p hj ↦ ?_)
+    (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil)
+    (fun b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil) fun _ h ↦ h
   · -- each block's `Pre`
     have hi' : i < 2 := by rw [hn] at hi; exact hi
     exact pre_of (f := aTr.firstRow + i * 2 ^ aTr.blockLog 1) (by rw [hrows]; exact hi')
@@ -504,6 +505,20 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
         fun h ↦ apart (regionsApart_of bLay _ (by decide +kernel)) (inBuilder_in h) hc,
         fun h ↦ arena_none h (mapped_inRange (mapped_of (hold 7 (by decide)) 16 (by decide))
           (inRange_add (show i < 16 by omega)))⟩
+  · -- the heap reads only the header's words, which `transform` does not write
+    have hw : ∀ o n, o + n ≤ mbBytes →
+        wordOf d' (pM + BitVec.ofNat 64 o) n = wordOf d (pM + BitVec.ofNat 64 o) n := fun o n ho ↦
+      wordOf_congr fun i hi ↦ by
+        rw [ProverAsm.Runtime.add_ofNat_add]
+        exact hs _ fun hx ↦ apart (regionsApart_of ownLay (transformWrites sTr aTr scr) (by decide +kernel))
+          (hdr_in ⟨o + i, by omega, rfl⟩) hx
+    unfold HM merkleHeap flagsPtr flagsLen
+    rw [hw mbOnce 4 (by decide), hw mbFlagsPtr 8 (by decide), hw mbFlagsLen 8 (by decide)]
+  · -- the job's bytes are mapped: the builder's
+    obtain ⟨r, hr, hq⟩ := jM_in hj
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact mapped_inRange (mapped_of hH0 328 (by decide +kernel)) hq
+    · exact mapped_tLay ⟨r, hr, hq⟩
 
 end ProverAsm.Witness.CommitMerkle
 

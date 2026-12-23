@@ -140,10 +140,10 @@ theorem cstep_snd_ne (c : Claim) {t t' : Nat} (h : t' ≠ t) (s : DataMem × MLo
     (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).2 t' = s.2 t' := by
   unfold cstep
   split
-  · simp [setLoc, h]
+  · simp [setAt, h]
   · split
     · rfl
-    · simp [setLoc, h]
+    · simp [setAt, h]
 
 /-- **A step of the window's claims from the run invariant**: it skips, when another claim holds its task,
 or represents the model's step, no other claim holding the task, each task held by one claim at most. -/
@@ -419,6 +419,17 @@ theorem merkleHeap_reads {J : BitVec 64 → Prop} (hJ : ∀ q, HdrW p q → J q)
   have hw : ∀ o n, (∀ i < n, HdrW p (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) →
       wordOf d (p + BitVec.ofNat 64 o) n = wordOf d' (p + BitVec.ofNat 64 o) n :=
     fun o n hH ↦ wordOf_congr fun i hi ↦ h _ (.inl (hJ _ (hH i hi)))
+  have e1 := hw mbOnce 4 fun i hi ↦ .inr (inRange_once_F (inRange_add hi))
+  have e2 := hw mbFlagsPtr 8 fun i hi ↦ .inl (inRange_add hi)
+  have e3 := hw mbFlagsLen 8 fun i hi ↦ .inr (inRange_add (by omega))
+  simp only [merkleHeap, flagsPtr, flagsLen, e1, e2, e3]
+
+/-- **The heap ignores bytes off the header words** (`HeapIgnores`). -/
+theorem merkleHeap_ignores {R : BitVec 64 → Prop} (hR : ∀ q, HdrW p q → ¬ R q) : HeapIgnores (merkleHeap p) R := by
+  intro d d' h
+  have hw : ∀ o n, (∀ i < n, HdrW p (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) →
+      wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n :=
+    fun o n hH ↦ wordOf_congr fun i hi ↦ h _ (hR _ (hH i hi))
   have e1 := hw mbOnce 4 fun i hi ↦ .inr (inRange_once_F (inRange_add hi))
   have e2 := hw mbFlagsPtr 8 fun i hi ↦ .inl (inRange_add hi)
   have e3 := hw mbFlagsLen 8 fun i hi ↦ .inr (inRange_add (by omega))

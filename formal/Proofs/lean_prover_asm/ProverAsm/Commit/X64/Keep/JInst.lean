@@ -71,7 +71,7 @@ theorem nodes_agree (hB : BuilderAt d p lanes st np up ups fp)
   refine ha _ ?_
   simp only [off]
   rw [addr_add]
-  exact ProverAsm.Runtime.inRange_add (by omega)
+  exact ProverAsm.Commit.X64.inRange_add _ (by omega)
 
 /-- **The builder in a memory that agrees on its regions.** -/
 theorem builderAt_congr (hB : BuilderAt d p lanes st np up ups fp)
@@ -97,7 +97,7 @@ theorem flagsAt_congr {done : Nat → Bool} (hF : FlagsAt d st fp done)
     have := hnw _ rfl
     unfold NoWrap at this
     simp only [off]
-    exact ha _ rfl _ (ProverAsm.Runtime.inRange_add hg)
+    exact ha _ rfl _ (ProverAsm.Commit.X64.inRange_add _ hg)
 
 end
 

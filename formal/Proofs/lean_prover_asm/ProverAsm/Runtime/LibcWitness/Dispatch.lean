@@ -347,7 +347,7 @@ theorem claimLive_keep {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {dtp
   by_cases hK : KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H
   · exact fun cl hc σ lines m hm => (hK cl hc σ lines m hm.1).mono fun _ h =>
       h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
-        ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6.2⟩
+        ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6⟩
   · exact fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
       h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, _⟩ =>
         ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩

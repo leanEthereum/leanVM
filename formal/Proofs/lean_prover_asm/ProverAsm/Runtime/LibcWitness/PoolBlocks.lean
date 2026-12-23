@@ -6,8 +6,8 @@ meta import ProverAsm.Runtime.LibcWitness.Common
 /-!
 # The thread pool's blocks, run by the symbolic executor
 
-`POOL`'s setup's loads from `sPl` (`TOPOLOGY`'s words and the area's flag) and its stores from
-`sPool` (`POOL`'s 16 bytes, the pool's area and the flag); `drain`'s loads from `sDr0` (the counter and the job's task count), `sDr1` (the job's
+`POOL`'s setup's loads from `sPl` (`TOPOLOGY`'s words and the bump word) and its stores from
+`sPool` (`POOL`'s 16 bytes, the heap from the bump value and the bump word); `drain`'s loads from `sDr0` (the counter and the job's task count), `sDr1` (the job's
 environment and vtable) and `sDr2` (the vtable's `call` slot); a `retq` from `sRet`. `drain`'s
 indirect jump is not the executor's: `Pool.lean` steps it by Kraken's semantics.
 -/
@@ -20,13 +20,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem
 
 set_option Elab.async false
 
-/-- `TOPOLOGY`'s two words (region 0) and the area's flag (region 1, at `0x9400`). -/
+/-- `TOPOLOGY`'s two words (region 0) and the bump word (region 1, at `bumpAddr`). -/
 def sPl : SState :=
-  init [16, 8] [] [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 0)] [] [(.lit 0x9400, (1, 0))]
+  init [16, 8] [] [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 0)] [] [(.lit bumpAddr, (1, 0))]
 
-/-- `POOL`'s 16 bytes (region 0, at RCX), the pool's area (region 1, at RAX) and the area's flag
-(region 2, at RDX). -/
-def sPool : SState := init [16, 664, 8] [(.rcx, .ptr 0 0), (.rax, .ptr 1 0), (.rdx, .ptr 2 0)]
+/-- `POOL`'s 16 bytes (region 0, at RCX), the heap's 688 bytes from the bump value (region 1, at RAX)
+and the bump word (region 2, at RDX). -/
+def sPool : SState := init [16, 688, 8] [(.rcx, .ptr 0 0), (.rax, .ptr 1 0), (.rdx, .ptr 2 0)]
 
 /-- The pool's counter (region 0) and its job's 24 bytes (region 1), from RDI. -/
 def sDr0 : SState := init [8, 24] [] [] []
