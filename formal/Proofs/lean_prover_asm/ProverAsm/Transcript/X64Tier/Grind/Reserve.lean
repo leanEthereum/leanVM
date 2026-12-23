@@ -81,7 +81,7 @@ include he
 `POOL`'s and `GLOBAL_PANIC_COUNT`'s bytes, the `WORKER_ID` word. -/
 theorem reads_mapped {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q) :
     (c.m0.dmem.get? q).isSome := by
-  obtain ⟨htopo, ⟨hpool, -⟩, ⟨w0, hw0⟩, -⟩ := he.ready
+  obtain ⟨htopo, ⟨hpool, -⟩, ⟨w0, hw0, -⟩, -⟩ := he.ready
   rcases h with h | h | h | h | h
   · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q h
   · obtain ⟨i, hi, rfl⟩ := InRange.exists h
@@ -101,9 +101,9 @@ theorem reads_mapped {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell c.m0
 /-- **A byte a dispatch reads, after calls that dispatch**: shared memory at the entry, mapped
 then. -/
 theorem reads_shared {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat}
-    {d : MachineData} (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
+    {d : MachineData} (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell d.dmem q) :
-    GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q ∧
+    GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q ∧
       (c.m0.dmem.get? q).isSome := by
   have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q := h.imp_left (hrt.2.2.2.1 q)
   refine ⟨?_, reads_mapped he h0⟩
@@ -117,7 +117,7 @@ theorem reads_shared {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 
 /-- **A byte `PoolReady` reads, after calls that dispatch** and may hand back some of the proof's
 old block: none of the runtime's, in none of the stack, the tables, the state and its blocks. -/
 theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d) (hf : ∀ b ∈ f, b ∈ c.old)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d) (hf : ∀ b ∈ f, b ∈ c.old)
     {q : BitVec 64} (hq : PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q) :
     ¬σ'.own q ∧ ¬InRegions (c.stk :: c.rest) q := by
   rcases hq with h | ⟨i, hi, h⟩
@@ -313,7 +313,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       ¬InRegions c.old q := fun i hi q hq ⟨b, hb, hin⟩ => he.scratch q
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hq⟩
     ⟨b, old_rest hb, hin⟩
-  have hrt2' : DispatchRt c.rt σ1 σ2 c.p c.wp c.cell c.dtpoff c.T { c.sc with lines := lines1 } c.old lines1
+  have hrt2' : DispatchRt c.rt σ1 σ2 c.p c.wp c.cell c.T { c.sc with lines := lines1 } c.old lines1
       st1.data st2.data := by
     refine DispatchRt.of_swap ⟨hinv, hla, hgot⟩ hrt1.2.2.1 hsv.2 (fun q hq hmap => ?_) hswap
       (fun b hb _ q hq => hbyNew b hb q hq) (fun q hq => ?_) (fun i hi hpos hb => ?_) hcell
@@ -344,7 +344,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · exact he.scratch _ ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
           List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩ ⟨_, old_rest hb, hq⟩
       · cases hr
-  have hrt2 : DispatchRt c.rt c.σ σ2 c.p c.wp c.cell c.dtpoff c.T c.sc c.old lines1 c.m0 st2.data := by
+  have hrt2 : DispatchRt c.rt c.σ σ2 c.p c.wp c.cell c.T c.sc c.old lines1 c.m0 st2.data := by
     have h := hrt1.trans hrt2' hk01 ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
       fun b _ hb1 hno => .inr ((hswap b).mpr (.inl ⟨hb1, hno⟩))
     rwa [List.nil_append] at h

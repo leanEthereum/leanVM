@@ -40,12 +40,12 @@ include he
 /-- **The thread's `IN_TASK` byte, after calls that dispatch** and may hand back some of the proof's
 old block: none of the runtime's, none of the bytes `PoolReady` reads. -/
 theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own c.it ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem c.it := by
-  have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
+  have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
-    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨fun ho => ?_, fun hr => he.itReads ?_⟩
   · rcases hrt.2.2.2.2.2.2 _ ho with h | h | ⟨r, hr, h⟩
@@ -83,9 +83,9 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
     (hg : ∀ j, j < 36 → g' j = g j) : Pl c n g' d' := by
   obtain ⟨hfs, hdf0, htm, hpos, h34, hn, h32, h33, hno, hold, σ', lines', hrt⟩ := hP
   have hito := it_off he
-  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
+  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
-    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨?_, hdf.trans hdf0, ?_, ?_, ?_, hn, ?_, ?_, hno, fun q hq => (hs q fun h => (hW q h).elim
     (fun h' => (he.old_off hq).1 h'.1) fun e => (he.old_off hq).2.2.1 (by

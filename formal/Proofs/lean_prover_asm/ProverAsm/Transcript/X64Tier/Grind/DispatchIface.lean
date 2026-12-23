@@ -84,7 +84,7 @@ memory, `TOPOLOGY`'s 20 bytes, `POOL`'s 12, `WORKER_ID` and `GLOBAL_PANIC_COUNT`
 slot; `IN_TASK`) are apart from the scratches, the tables and `dispatchArea`, and not the runtime's.
 The statics' padding and the vtable's other words, which no dispatch reads, are not among them. -/
 structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
-    (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it dtpoff : BitVec 64) (tmpl : KeccakState)
+    (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 153)
   align : (rspOf st.data).toNat % 16 = 0
@@ -93,7 +93,7 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   rbp : reg st.data .rbp = BitVec.ofNat 64 (2 ^ 63)
   df : st.data.df = false
   two : 2 ≤ T
-  ready : ProverAsm.Statement.Commit.X64.PoolReady σ T p wp cell dtpoff sc st.data.dmem
+  ready : ProverAsm.Statement.Commit.X64.PoolReady σ T p wp cell sc st.data.dmem
   pool : PoolPre p wp T it cell σ st.data.dmem
   w0 : ∃ w0, WordAt st.data.dmem cell 8 w0 ∧ w0 < T
   inTask : WordAt st.data.dmem it 1 1
@@ -131,7 +131,7 @@ write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFram
 array (the handles `parkerOf` reads and the `Once` words, so that `PoolPre` holds at the next
 dispatch) and the dispatcher's `WORKER_ID` word are as at the dispatch. -/
 def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
-    (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it dtpoff : BitVec 64) (tmpl : KeccakState)
+    (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st st' : MachineState) : Prop :=
   let F := rspOf st.data
   st'.pc = Host.addrOf (k + 259) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = BitVec.ofNat 64 w ∧
@@ -140,7 +140,7 @@ def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (�
     (∃ (cs ρ : List Claim), Tiles T 0 512 cs ∧ Reorder cs ρ ∧
       WordAt st'.data.dmem (F + 80#64) 8
         (runClaims (findClaim (windowPred tmpl pos bits w)) ρ usizeMax)) ∧
-    (∃ σ' lines', DispatchRt rt σ σ' p wp cell dtpoff T sc [] lines' st.data st'.data) ∧
+    (∃ σ' lines', DispatchRt rt σ σ' p wp cell T sc [] lines' st.data st'.data) ∧
     Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem
       (fun q ↦ DispatchMem (dispatchStack S) σ p wp T sc st.data q ∨ dispatchFrameW F q)
     ∧ (∀ q, InRange wp (workerBytes * T) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
@@ -149,10 +149,10 @@ def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (�
 /-- **`grind`'s window dispatch meets its interface**: from directive 153 with `DispatchPre`, the
 machine reaches directive 259 with `DispatchPost`, or a stop entry. -/
 def DispatchSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
-  ∀ σ T p wp sc it dtpoff tmpl pos bits w st,
-    DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st →
+  ∀ σ T p wp sc it tmpl pos bits w st,
+    DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st →
     Eventually (step1 Host.exe)
-      (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st st' ∨ AtStop st') st
+      (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st' ∨ AtStop st') st
 
 end
 

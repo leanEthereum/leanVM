@@ -83,7 +83,7 @@ def W (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64
 /-- **The dispatch's shared bytes**: what it writes (`W`), the statics, `WORKER_ID`, the
 `tls_index`, the workers' `SCRATCH` cells, the vtable and the trampoline's constant. -/
 def Shared (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
-  X.W lines d q ∨ PubBytes X.it X.cell q ∨ InRange (addrOf inTaskTlsIndex) 16 q ∨
+  X.W lines d q ∨ PubBytes X.it X.cell q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q ∨
     (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
     InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
 
@@ -98,15 +98,15 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
   pub : PubPre X.T X.it X.cell X.w0 σ d
   pool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σ d
   tls : TlsScratch σ X.T X.tbs X.off lines d
-  tlsIdx : WordAt d (addrOf inTaskTlsIndex + 8#64) 8 X.dtp ∧
-    Mapped d (addrOf inTaskTlsIndex) 16 ∧ NoWrap (addrOf inTaskTlsIndex) 16
+  tlsIdx : WordAt d (addrOf inTaskTlsIndexLabel + 8#64) 8 X.dtp ∧
+    Mapped d (addrOf inTaskTlsIndexLabel) 16 ∧ NoWrap (addrOf inTaskTlsIndexLabel) 16
   vt : FillVtableAt d (addrOf vtLabel) ∧ NoWrap (addrOf vtLabel) 48
   const : WordAt d (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 ∧
     NoWrap (addrOf fillConst) 32
   own : ∀ q, X.Shared lines d q → ¬ σ.own q ∧ GotApart q 1
   /-- The static bytes are apart from what the dispatch writes. -/
   apart : ∀ q, X.W lines d q → ¬ Statics q ∧ ¬ InRange X.cell 8 q ∧
-    ¬ InRange (addrOf inTaskTlsIndex) 16 q ∧
+    ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q ∧
     (∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∧
     ¬ InRange (addrOf vtLabel) 48 q ∧ ¬ InRange (addrOf fillConst) 32 q
 

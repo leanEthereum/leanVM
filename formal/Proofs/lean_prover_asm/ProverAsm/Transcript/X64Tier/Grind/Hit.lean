@@ -71,7 +71,7 @@ dispatch. -/
 def Qh [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RcAt d.dmem ∧ OldAt c d ∧ WordAt d.dmem c.it 1 0 ∧
     grindFound c.sponge = some (LeanVM.Prover.nonceOf x.toNat) ∧ g 38 = x.toBitVec ∧ TailAt c d ∧
-    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d
+    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the hit** (`hit`): `Qh`, the state as at the entry. -/
 def Ph [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -119,9 +119,9 @@ theorem ps_off {i : Nat} (hi : i < psSize) :
     not_inRange_of_apart (Apart.symm he.stk_ps) he.ps_nw he.stk_nw hi
   refine ⟨hstk, fun h => ?_, he.not_out (.inr (inRange_add _ hi))
     fun h' => hstk (InRange.mono h' (show c.n - 672 ≤ c.n + 8 by omega)), he.psMap i hi⟩
-  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
+  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
-    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   obtain ⟨j, hj, e⟩ := InRange.exists h
   obtain rfl : j = 0 := by omega
@@ -136,9 +136,9 @@ theorem Qh.keep {x : UInt64} {g g' : Nat → BitVec 64} {d d' : MachineData} (hQ
     (hW : ∀ q, W q → InRange c.stk.1 c.stk.2 q ∨ InRange c.ps stateSize q) (h38 : g' 38 = g 38) :
     Qh c x g' d' := by
   obtain ⟨hdf0, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ := hQ
-  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
+  have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
-    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   have hrcm := rc_tables
   have hrcnw : NoWrap Statement.TranscriptTier.rcAddr rcSize :=

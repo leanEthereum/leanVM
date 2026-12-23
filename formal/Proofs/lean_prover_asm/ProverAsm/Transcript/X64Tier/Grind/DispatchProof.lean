@@ -62,12 +62,12 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtState} {T : Nat}
-  {p wp : BitVec 64} {sc : Scratches} {it dtpoff : BitVec 64} {tmpl : KeccakState} {pos bits w : Nat}
+  {p wp : BitVec 64} {sc : Scratches} {it : BitVec 64} {tmpl : KeccakState} {pos bits w : Nat}
   {st : MachineState}
 
 /-- **The bytes the dispatch reads are off the dispatch's area**, none of the scratches' lines and
 not the runtime's. -/
-theorem reads_off (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {q : BitVec 64}
+theorem reads_off (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {q : BitVec 64}
     (hq : DispatchReads p wp T cell st.data.dmem q ∨
       InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q) :
     ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∧ ¬ σ.own q ∧
@@ -77,14 +77,14 @@ theorem reads_off (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos b
     ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), hl⟩⟩
 
 /-- No byte of a scratch's cell is the `Pool`'s. -/
-theorem cell_notPool (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {i : Nat} (hi : i < T)
+theorem cell_notPool (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {i : Nat} (hi : i < T)
     {q : BitVec 64} (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) :
     ¬ InRange p poolBytes q := fun hp ↦
   (h.shared q (.inl (.inl (.inl hp)))).1 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr
     ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩), hq⟩
 
 /-- The workers' array is as at the dispatch after the lock. -/
-theorem arr_lock (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {m1 : MachineData}
+theorem arr_lock (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {m1 : MachineData}
     (hl : Lock.GLockOut (rspOf st.data) p wp T st.data.dmem m1) :
     ∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
   have hfb : frameBytes = 672 := rfl
@@ -96,7 +96,7 @@ theorem arr_lock (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bi
 
 /-- **The wake loop's context** after the lock, the futex wake's stack the `S` bytes below the return
 slot `F - 8`. -/
-theorem wctx (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {m1 : MachineData}
+theorem wctx (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {m1 : MachineData}
     (hl : Lock.GLockOut (rspOf st.data) p wp T st.data.dmem m1) :
     Wake.WCtx S (rspOf st.data) p wp T m1.dmem := by
   set F := rspOf st.data with hF
@@ -150,7 +150,7 @@ reaches directive 259 with `DispatchPost`, or a stop entry. -/
 theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree rt S cell off)
     (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S) (hwake : FutexWakeSpec S) :
     DispatchSpec k rt S cell := by
-  intro σ T p wp sc it dtpoff tmpl pos bits w st h
+  intro σ T p wp sc it tmpl pos bits w st h
   set F := rspOf st.data with hF
   set d0 := st.data.dmem with hd0
   have PP := h.pool
@@ -467,7 +467,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
             rw [hj5 i hi hJ, poolKeep4 i hi (by unfold PubOff at hP; omega), hP13 _ (pIn i hi)]
             exact hl1.poolKeep i hi hP)
           harr5 hst5 hl5 hpl5 hpay5) harr5 hpown,
-        ⟨w0, hw0.of_agree hcell5⟩, htls5⟩,
+        ⟨w0, hw0.of_agree hcell5, hlt⟩, htls5⟩,
       fun q hq ↦ (poolMem_congr harr5 q).mp hq,
       fun i hi q hq ↦ .inl (rtMem03 q (hln i hi q hq)),
       fun b hb hnb q hq ↦ .inl (rtMem03 q (hnew b hb hnb q hq)),

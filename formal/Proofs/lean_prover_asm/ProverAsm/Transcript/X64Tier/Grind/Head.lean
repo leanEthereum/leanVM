@@ -27,7 +27,6 @@ open NativeRustc NativeRustcX64.Hasher NativeProver.Transcript NativeRustcProver
 open NativeRustcProverX64.Transcript.Observe LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
 open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
-open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -274,7 +273,7 @@ theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 
     fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hd h)⟩
 
 /-- Shared memory (`GrindShared`) is no byte of the stack and none of the runtime's. -/
-theorem shared_off {q : BitVec 64} (h : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q) :
+theorem shared_off {q : BitVec 64} (h : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q) :
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   let ⟨hreg, hown⟩ := he.shared q h
   ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
@@ -298,7 +297,7 @@ def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Pr
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
     (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧
-    ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] c.sc.lines c.m0 d
+    ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d
 
 /-- The lane `4 p` the walk stores at the frame's offset 80. -/
 abbrev σLane : List (Nat × Sym) :=
@@ -312,13 +311,13 @@ include he
 store (`p` scalars waiting) and the template's copy (`hfw`): `TlsGetAddrSpec` on the runtime at the
 entry, RDI `IN_TASK`'s `tls_index`; then `afterTls`. -/
 theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
-    (hld : addrOf inTaskTlsIndex = c.tlsIndex) {g : Nat → BitVec 64} {st : MachineState}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st) {p : Nat} (hp : (g 30).toNat = p)
     {S : SState} {st1 : MachineState} (hm : Match (join0.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (join0.envAt k g st.data) k st1 (.call "__tls_get_addr@PLT" 78))
     (hok : callOk2 σLane [(.rax, 31)] [] join0 afterTls 3 S [(0, 0, 672)] [] [] = true)
     (hlim : writesWithin S [(0, 0, 672)] = true)
-    (hrdi : S.reg .rdi = some (.label inTaskTlsIndex)) (hrsp : S.reg .rsp = some (.ptr 0 0))
+    (hrdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hfw : ∀ j < 200, findWrite 0 (424 + j) S.mem = tmplW p j) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g' st2)
       st1 := by
@@ -347,12 +346,12 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     rw [show rspOf st1.data = _ from (hm.regs .rsp (.ptr 0 0) hrsp).trans (eval_ptr (sz := 680) rfl 0),
       hg17]
     exact BitVec.add_zero _
-  have hrdi1 : reg st1.data .rdi = c.tlsIndex := (hm.regs .rdi _ hrdi).trans hld
+  have hrdi1 : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs .rdi _ hrdi
   -- Bytes off the stack and not the runtime's, mapped at the entry, are as at the entry at the call.
   have off1 : ∀ q, ¬InRange c.stk.1 c.stk.2 q → st1.data.dmem.get? q = c.m0.dmem.get? q :=
     fun q hq => hstk1 q fun h => hq (InRange.mono h (Nat.le_add_right _ _))
   have hpre := rtPre_at he hrsp1 hk1 hstk1
-  have htls1 : WordAt st1.data.dmem (c.tlsIndex + 8#64) 8 0 := he.tlsOff.of_agree fun i hi => off1 _
+  have htls1 : WordAt st1.data.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := he.tlsOff.of_agree fun i hi => off1 _
     fun h => (shared_off he (.inr (.inr (.inr (.inl (by
       rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 (8 + i) by
         rw [← BitVec.ofNat_add]]
@@ -527,7 +526,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
 counted, copied to the template; then `__tls_get_addr` (`tls_call`) and `afterTls`. -/
 theorem join0_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k)
     (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
-    (hld : addrOf inTaskTlsIndex = c.tlsIndex) {g : Nat → BitVec 64} {st : MachineState}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st) {R : MachineState → Prop}
     (kT : ∀ g st, At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -558,19 +557,19 @@ theorem join0_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.cod
     generalize hc : (g 30).toNat = cc at hm' hc4
     obtain rfl | rfl | rfl | rfl : cc = 0 ∨ cc = 1 ∨ cc = 2 ∨ cc = 3 := by omega
     · exact walk_then hp wStore00 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hld hA hc hm1 hpc1
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hA hc hm1 hpc1
           (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel))
           fun _ ⟨_, hA2⟩ => kT _ _ hA2, trivial⟩
     · exact walk_then hp wStore01 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hld hA hc hm1 hpc1
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hA hc hm1 hpc1
           (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel))
           fun _ ⟨_, hA2⟩ => kT _ _ hA2, trivial⟩
     · exact walk_then hp wStore02 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hld hA hc hm1 hpc1
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hA hc hm1 hpc1
           (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel))
           fun _ ⟨_, hA2⟩ => kT _ _ hA2, trivial⟩
     · exact walk_then hp wStore03 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hld hA hc hm1 hpc1
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => Eventually.bind (tls_call he hT hplt hA hc hm1 hpc1
           (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel))
           fun _ ⟨_, hA2⟩ => kT _ _ hA2, trivial⟩
 
@@ -585,9 +584,9 @@ include he
 
 /-- **The thread's `IN_TASK` byte** is off the stack, none of the runtime's, and no outer memory. -/
 theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c c.it := by
-  have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
+  have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
-    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   obtain ⟨hreg, hown⟩ := he.shared _ hg
   have hstk : ¬InRange c.stk.1 c.stk.2 c.it := fun h =>
@@ -618,11 +617,11 @@ calls that dispatch** and may hand back the blocks `f` (none of its): none of th
 of the bytes `PoolReady` reads. -/
 theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q)
     {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     (hmap : (c.m0.dmem.get? q).isSome) (hf : ¬InRegions f q) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
   have off : ∀ {q : BitVec 64}, InRegions (c.stk :: c.rest) q →
-      ¬GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := fun hq h => by
+      ¬GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := fun hq h => by
     obtain ⟨r, hr, hin⟩ := hq
     exact (he.shared _ h).1 ⟨r, List.mem_append_left _ hr, hin⟩
   refine ⟨fun ho => ?_, fun hr => ?_⟩
@@ -649,7 +648,7 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
 block: none of the runtime's, none of the bytes `PoolReady` reads. -/
 theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     (hmap : (c.m0.dmem.get? q).isSome) (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q :=
   rest_rt he ⟨_, List.mem_cons_self .., hq⟩ (he.scrRet q hq) hrt hmap
@@ -659,7 +658,7 @@ theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState} 
 block: none of the runtime's, none of the bytes `PoolReady` reads. -/
 theorem ps_rt {i : Nat} (hi : i < psSize) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own (c.ps + BitVec.ofNat 64 i) ∧
       ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem (c.ps + BitVec.ofNat 64 i) :=
@@ -679,7 +678,7 @@ def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : Machine
     (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
     (∀ b < 512 * n,
       batchHits (tmplOf c.sponge) (posOf c.sponge) (grindMask Whir.queryGrindingBits) b = false) ∧
-    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d
+    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
 def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -687,7 +686,7 @@ def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : Machine
 
 /-- The window loop's ghosts from `afterTls`: `1024` windows, the first batch `0`, `IN_TASK`. -/
 abbrev σWin : List (Nat × Sym) :=
-  [(32, .lit 1024), (33, .lit 0), (34, .bin .add .W64 (.var 31) (.label inTaskDtpoff))]
+  [(32, .lit 1024), (33, .lit 0), (34, .bin .add .W64 (.var 31) (.label inTaskDtpoffLabel))]
 
 section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
@@ -696,7 +695,7 @@ include he
 /-- **From `afterTls` to the first window's head**: `IN_TASK`'s address (the thread's block plus
 `IN_TASK@DTPOFF`) stored at the frame's offset 64, `1024` windows from batch `0`. -/
 theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k)
-    (hdt : addrOf inTaskDtpoff = c.dtpoff) {g : Nat → BitVec 64} {st : MachineState}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st) {R : MachineState → Prop}
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -737,10 +736,10 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
       show (j == 33) = false from by simpa using h33, show (j == 34) = false from by simpa using h34]
     rfl
   have h34 : gOf σWin (afterTls.envAt k g st.data) 34 = c.it := by
-    show (Sym.bin .add .W64 (.var 31) (.label inTaskDtpoff)).eval (afterTls.envAt k g st.data) = c.it
+    show (Sym.bin .add .W64 (.var 31) (.label inTaskDtpoffLabel)).eval (afterTls.envAt k g st.data) = c.it
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (afterTls.envAt k g st.data).vars 31 = g 31 from rfl, h31]
-    exact congrArg (c.tb + ·) hdt
+    rfl
   have hitm : ∀ i < 1, (st'.data.dmem.get? (c.it + BitVec.ofNat 64 i)).isSome := fun i hi =>
     hk1 _ (hA.kept _ (he.inTask.1 i hi))
   have hfr : Fresh2 c.m0 st'.data (Out c) win (gOf σWin (afterTls.envAt k g st.data)) 3 := by
@@ -777,7 +776,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
           obtain ⟨rfl, rfl⟩ := hb2
           rw [hg' 5 (by decide) (by decide) (by decide), hg5]
           exact hnot (by decide) fun h => (he.shared _ (.inr (.inr (.inr (.inr (by
-            show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+            show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
             rw [BitVec.sub_self]; decide)))))).1
             ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _
               (List.mem_cons_self ..))), h⟩
@@ -831,11 +830,10 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
 /-- **From the entry to the first window's head**: `entry_join`, `join0_spec`, `tls_win`. -/
 theorem entry_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k) (hD : DuplexSpec)
     (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
-    (hld : addrOf inTaskTlsIndex = c.tlsIndex) (hdt : addrOf inTaskDtpoff = c.dtpoff)
     {R : MachineState → Prop}
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨c.m0, Host.addrOf k⟩ :=
-  entry_join he hp hD fun _ _ hA => join0_spec he hp hT hplt hld hA fun _ _ hA => tls_win he hp hdt hA kW
+  entry_join he hp hD fun _ _ hA => join0_spec he hp hT hplt hA fun _ _ hA => tls_win he hp hA kW
 end
 
 end

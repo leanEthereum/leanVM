@@ -260,7 +260,7 @@ theorem area_stk {q : BitVec 64}
 theorem grindShared_of_reads {q : BitVec 64}
     (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
       InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q) :
-    GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := by
+    GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := by
   rcases hq with (h | h | h | h | h) | h | h
   · exact .inl (.inl h)
   · exact .inl (.inr (.inl (InRange.mono h (by decide))))

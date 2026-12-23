@@ -183,18 +183,18 @@ section
 variable [Host]
 
 variable {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtState} {T : Nat}
-  {p wp : BitVec 64} {sc : Scratches} {it dtpoff : BitVec 64} {tmpl : KeccakState} {pos bits w : Nat}
+  {p wp : BitVec 64} {sc : Scratches} {it : BitVec 64} {tmpl : KeccakState} {pos bits w : Nat}
   {st : MachineState}
 
-theorem _root_.ProverAsm.Transcript.X64Tier.Grind.DispatchPre.lo (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) :
+theorem _root_.ProverAsm.Transcript.X64Tier.Grind.DispatchPre.lo (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
     dispatchStack S ≤ (rspOf st.data).toNat := h.stack.1
 
-theorem _root_.ProverAsm.Transcript.X64Tier.Grind.DispatchPre.hi (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) :
+theorem _root_.ProverAsm.Transcript.X64Tier.Grind.DispatchPre.hi (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
     (rspOf st.data).toNat + frameBytes ≤ 2 ^ 64 := h.frameNw
 
 /-- A write before `drain`'s call is in the dispatch's area below the frame's offset `24`, or the
 pool's memory. -/
-theorem preW_cases (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {q : BitVec 64}
+theorem preW_cases (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {q : BitVec 64}
     (hq : PreW S (rspOf st.data) p wp T st.data.dmem q) :
     ((rspOf st.data).toNat - dispatchStack S ≤ q.toNat ∧ q.toNat < (rspOf st.data).toNat + 24) ∨
       PoolMem p wp T st.data.dmem q := by
@@ -230,7 +230,7 @@ theorem jFrame {F q : BitVec 64} (hF : F.toNat + frameBytes ≤ 2 ^ 64)
   · exact .inr ⟨r, ht.resolve_left id, hq⟩
 
 /-- `best` is 8-aligned. -/
-theorem best_align (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) :
+theorem best_align (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
     (frameEnv (rspOf st.data)).best.toNat % 8 = 0 := by
   have h2 := h.hi
   have hfb : frameBytes = 672 := rfl
@@ -240,7 +240,7 @@ theorem best_align (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos 
   omega
 
 /-- No byte of the dispatcher's `WORKER_ID` is one of the job's. -/
-theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) :
+theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
     ∀ i < 8, ¬ GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data))
       (cell + BitVec.ofNat 64 i) := fun i hi hJ ↦ by
   have hfb : frameBytes = 672 := rfl
@@ -254,7 +254,7 @@ theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos b
 memory changed only where the lock and the wake loop write (`PreW`) and mapped memory kept, RSP the
 return slot `F - 8`, RDI the `Pool`, the direction flag clear, the job's words and the counter `0`
 in the `Pool`. -/
-theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) (off : Nat)
+theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) (off : Nat)
     {w0 : Nat} (hw0 : WordAt st.data.dmem cell 8 w0) (hlt : w0 < T) {m : MachineData}
     (hrsp : rspOf m = rspOf st.data - 8#64) (hrdi : reg m .rdi = p) (hdf : m.df = false)
     (hk : Kept st.data.dmem m.dmem)

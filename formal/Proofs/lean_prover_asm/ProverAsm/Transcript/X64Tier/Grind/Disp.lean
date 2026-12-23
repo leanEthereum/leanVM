@@ -72,7 +72,7 @@ theorem rest_not_stk {q : BitVec 64} (hq : InRegions c.rest q) : ¬InRange c.stk
 
 /-- A byte of the stack, the tables, the state or its blocks is none of the shared memory. -/
 theorem rest_not_shared {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) :
-    ¬GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := fun h =>
+    ¬GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := fun h =>
   let ⟨r, hr, hin⟩ := hq
   (he.shared q h).1 ⟨r, List.mem_append_left _ hr, hin⟩
 
@@ -84,7 +84,7 @@ omit he in
 /-- **A byte a later scratch line holds** that is not the runtime's at the entry and mapped then
 lies in an entry scratch's line. -/
 theorem line_src {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d) {i : Nat}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) {i : Nat}
     (hi : i < c.T) {q : BitVec 64} (hq : InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q)
     (hown : ¬c.σ.own q) (hmap : (c.m0.dmem.get? q).isSome) : InRegions (c.sc.regions c.T) q := by
   rcases hrt.2.2.2.2.1 i hi q hq with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, -⟩
@@ -107,7 +107,7 @@ theorem cell_sc {i : Nat} (hi : i < c.T) {q : BitVec 64}
 the stack, the tables, the state or its blocks that is not the runtime's at the entry, mapped then,
 neither below `F` (the dispatch's stack) nor one of the frame's slots. -/
 theorem disp_keep {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
     (hk : Kept c.m0.dmem d.dmem) (hF : rspOf d = Fd c) {q : BitVec 64}
     (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q) (hmap : (c.m0.dmem.get? q).isSome)
     (hlo : ¬scratch d (dispatchStack c.S) q) (hfw : ¬dispatchFrameW (Fd c) q) :
@@ -178,7 +178,7 @@ theorem shared_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH A P g st)
     (hdirty : ∀ a, InLim (A.envAt k g st.data) A.dirty a →
       InRange c.stk.1 c.stk.2 a ∨ InRange c.it 1 a) {q : BitVec 64}
-    (hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q)
+    (hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q)
     (hit : ¬InRange c.it 1 q) (hp : ¬PoolMem c.p c.wp c.T c.m0.dmem q)
     (hmap : (c.m0.dmem.get? q).isSome) : st.data.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨hreg, hown⟩ := he.shared q hg
@@ -352,8 +352,8 @@ the template and lane of the state, `17` bits. -/
 theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 st.data) :
-    DispatchPre k c.rt c.S c.cell σ' c.T c.p c.wp (scOf c lines') c.it c.dtpoff (tmplOf c.sponge)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st.data) :
+    DispatchPre k c.rt c.S c.cell σ' c.T c.p c.wp (scOf c lines') c.it (tmplOf c.sponge)
       (posOf c.sponge) Whir.queryGrindingBits (512 * n) st := by
   obtain ⟨⟨-, hdf, -, -, h34, hn, -, h33, -⟩, h2⟩ := hA.p
   obtain ⟨hb0, hFo, hrspF⟩ := win_frame he hA rfl rfl
@@ -374,7 +374,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
   have E0 := dispatchPre_of_grindPre he
   have hitR : ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem c.it := he.itReads
   -- Bytes of the shared memory but `IN_TASK` and the pool's are as at the entry.
-  have keepS : ∀ {q : BitVec 64}, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →
+  have keepS : ∀ {q : BitVec 64}, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q →
       ¬InRange c.it 1 q → ¬PoolMem c.p c.wp c.T c.m0.dmem q → (c.m0.dmem.get? q).isSome →
       st.data.dmem.get? q = c.m0.dmem.get? q := fun hg hit hp hmap => shared_keep he hA hdirty hg hit hp hmap
   have hvt40 : ∀ i < 8, InRange (addrOf grindVtableLabel) 48
@@ -408,10 +408,10 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
       ready := hrt.2.2.1
       pool := by
         have h := hrt.2.2.1.2.1
-        change PoolPre _ _ _ (c.sc.tbs 0 + c.dtpoff) _ _ _ at h
+        change PoolPre _ _ _ (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) _ _ _ at h
         rwa [htb] at h
       w0 := by
-        obtain ⟨w0, hw0, hlt⟩ := he.w0
+        obtain ⟨w0, hw0, hlt⟩ := he.ready.2.2.1
         refine ⟨w0, hw0.of_agree fun i hi => keepS (.inl (.inr (.inr (.inr (inRange_add _ hi)))))
           (fun hit => ?_) ((he.poolPre h2).cellApart i hi) (hw0.1 i hi), hlt⟩
         have e := eq_of_inRange1 hit
@@ -507,7 +507,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
 theorem disp_cover {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 st.data)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st.data)
     {a : BitVec 64}
     (hw : DispatchMem (dispatchStack c.S) σ' c.p c.wp c.T (scOf c lines') st.data a ∨
       dispatchFrameW (rspOf st.data) a)
@@ -572,7 +572,7 @@ mapped then, below `F - dispatchStack` or above the frame's slots. -/
 theorem disp_keep' {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 st.data)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st.data)
     {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q)
     (hmap : (c.m0.dmem.get? q).isSome)
     (hoff : ¬InRange c.stk.1 c.stk.2 q ∨ ∃ o, o < 672 ∧ q = Fd c + BitVec.ofNat 64 o ∧

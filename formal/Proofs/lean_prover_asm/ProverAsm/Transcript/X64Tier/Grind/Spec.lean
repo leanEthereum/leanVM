@@ -22,7 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.Keccak
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
-open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
 
 @[expose] public section
 
@@ -73,14 +72,14 @@ theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat
       -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
       (hpos : LivePos σ) →
       SpecOrStop (Kraken.label! grindSym)
-        (GrindPre rt S tb cell (addrOf inTaskTlsIndex) (addrOf inTaskDtpoff) σ T p wp sc sponge proof openings h)
-        (GrindPost rt S tb cell (addrOf inTaskDtpoff) σ T p wp sc sponge proof openings h) := by
+        (GrindPre rt S tb cell σ T p wp sc sponge proof openings h)
+        (GrindPost rt S tb cell σ T p wp sc sponge proof openings h) := by
   obtain ⟨-, hD, hFN, -, hT, hplt, -, -, hR⟩ := hC
   intro σ T p wp sc sponge proof openings h _ _ hpos m0 hpre
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have he := Entry.of_pre hpre
-  exact entry_win he hp hD hT hplt rfl rfl
+  exact entry_win he hp hD hT hplt
     (loop_spec he hp hFN (fun n g st hA kN => hK _ he hpos n g st hA kN)
       (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)
 
