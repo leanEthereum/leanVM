@@ -2143,6 +2143,123 @@ fn level_residual_slow_is_the_factored_sum() {
     }
 }
 
+/// The leanPCS form of the same branch, which no honest opening reaches either: `pcs_glued`, on a level with a zero
+/// challenge and on one without, adds to the weight lam times the eq weight of the out-of-domain point and lam^(2+q)
+/// times the column weight of each query q, `prod_t (1 + c_t (1 + What_t(x_q)))`, and adds to the claim lam^(2+q)
+/// times prod_t c_t times query q's row fold. `What_t` is the native verifier's [`verifier::Subspace`].
+#[test]
+fn pcs_glued_takes_a_zero_challenge() {
+    let guest = guest_snippet(
+        r#"    batches_g = hint_witness("batches")
+    rest_g = hint_witness("rest")
+    mu_g = hint_witness("mu")
+    pts = HeapBuf(PCS_MU_CAP)
+    hint_witness(pts[0:PCS_MU_CAP], "pts")
+    ood = HeapBuf(PCS_MU_CAP)
+    hint_witness(ood[0:PCS_MU_CAP], "ood")
+    pts1 = HeapBuf(PCS_MU_CAP)
+    for t in unroll(0, PCS_MU_CAP):
+        pts1[GEN ** t] = 1 + pts[GEN ** t]
+    queries = HeapBuf(GEN ** (Q_FOLD + 64))
+    for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
+        x = hint_witness("position")
+        f = hint_witness("fold")
+        queries[xq] = x
+        queries[GEN ** Q_FOLD * xq] = f
+    lv = HeapBuf(PCS_LV)
+    lv[GEN ** LV_QUERIES] = queries
+    lam = hint_witness("lam")
+    lv[GEN ** LV_LAM] = lam
+    lv[GEN ** LV_LAM_INV] = 1 / lam
+    scale = hint_witness("scale")
+    lv[GEN ** LV_SCALE] = scale
+    lv[GEN ** LV_OOD] = ood
+    ls = HeapBuf(PCS_LS)
+    musel = hint_witness("musel")
+    ls[GEN ** LS_MUSEL] = musel
+    ls[GEN ** LS_MU] = mu_g
+    ls[GEN ** LS_QB] = batches_g
+    ls[GEN ** LS_QR] = rest_g
+    acc = HeapBuf(4)
+    weight = hint_witness("weight")
+    claim = hint_witness("claim")
+    acc[GEN ** 0] = weight
+    acc[GEN ** 1] = claim
+    pcs_glued(lv, ls, pts, pts1, acc)
+    want_weight = hint_witness("want_weight")
+    want_claim = hint_witness("want_claim")
+    assert acc[GEN ** 2] == want_weight
+    assert acc[GEN ** 3] == want_claim
+    return
+"#,
+        20,
+    );
+    // The message variables of the levels before the final one.
+    let mus: Vec<usize> = super::lean_pcs::sizes()
+        .map(super::lean_pcs::levels)
+        .flat_map(|levels| levels[..levels.len() - 1].iter().map(|l| l.mu).collect::<Vec<_>>())
+        .collect();
+    let (least, most) = (*mus.iter().min().unwrap(), *mus.iter().max().unwrap());
+    let mut rng = StdRng::seed_from_u64(6);
+    let element = |rng: &mut StdRng| {
+        let [c0, c1, c2]: [u64; 3] = rand::Rng::random(rng);
+        verifier::E::new(c0, c1, c2)
+    };
+    for (mu, zero, batches, rest) in [
+        (least, None, 1, 3),
+        (least, Some(0), 1, 3),
+        (least, Some(least - 1), 3, 7),
+        (most, Some(0), 0, 1),
+        (most, Some(most - 1), 1, 0),
+    ] {
+        let mut challenges: Vec<verifier::E> = (0..=most).map(|_| element(&mut rng)).collect();
+        if let Some(t) = zero {
+            challenges[t] = verifier::E::ZERO;
+        }
+        let ood: Vec<verifier::E> = (0..=most).map(|_| element(&mut rng)).collect();
+        let [lam, weight, claim] = [(); 3].map(|()| element(&mut rng));
+        let n = 8 * batches + rest;
+        let positions: Vec<u64> = (0..n).map(|_| rand::Rng::random(&mut rng)).collect();
+        let folds: Vec<verifier::E> = (0..n).map(|_| element(&mut rng)).collect();
+
+        let subspace = verifier::Subspace::new(mu);
+        let (mut columns, mut rows, mut power) = (verifier::E::ZERO, verifier::E::ZERO, lam * lam);
+        for (&x, &fold) in positions.iter().zip(&folds) {
+            let what = subspace.at(verifier::K(x));
+            let column = challenges[..mu].iter().zip(&what).fold(power, |acc, (&c, &w)| {
+                acc * (verifier::E::ONE + c * (verifier::K::ONE + w))
+            });
+            columns += column;
+            rows += power * fold;
+            power *= lam;
+        }
+        let eq = (ood.iter().zip(&challenges).take(mu)).fold(lam, |acc, (&z, &c)| acc * (verifier::E::ONE + z + c));
+        let product = challenges[..mu].iter().fold(verifier::E::ONE, |acc, &c| acc * c);
+
+        let mut hints = Hints::default();
+        hints.push("batches", vec![count(batches)]);
+        hints.push("rest", vec![count(rest)]);
+        hints.push("mu", vec![count(mu)]);
+        hints.push("musel", vec![count(mu - least)]);
+        // `PCS_MU_CAP` is `most + 1`.
+        hints.push("pts", challenges.iter().map(|&c| from_scalar(c)).collect());
+        hints.push("ood", ood.iter().map(|&z| from_scalar(z)).collect());
+        for (&x, &fold) in positions.iter().zip(&folds) {
+            hints.push("position", vec![F192::new(x, 0, 0)]);
+            hints.push("fold", vec![from_scalar(fold)]);
+        }
+        hints.push("lam", vec![from_scalar(lam)]);
+        hints.push("scale", vec![from_scalar(power)]);
+        hints.push("weight", vec![from_scalar(weight)]);
+        hints.push("claim", vec![from_scalar(claim)]);
+        hints.push("want_weight", vec![from_scalar(weight + columns + eq)]);
+        hints.push("want_claim", vec![from_scalar(claim + product * rows)]);
+        let execution = execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
+            .unwrap_or_else(|err| panic!("mu = {mu}, zero = {zero:?}: {err}"));
+        assert!(execution.unconstrained_reads.is_empty());
+    }
+}
+
 /// `level0_row` and `level0_rows`, at every count of zero lanes, give the native verifier's leaf digest and fold of
 /// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a row word outside
 /// `K`.
