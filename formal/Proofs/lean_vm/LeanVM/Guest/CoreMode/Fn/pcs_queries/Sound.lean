@@ -20,6 +20,7 @@ import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqAt
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Data
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqCallers
+import LeanVM.Guest.CoreMode.Fn.pcs_shape.StreamSem
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
@@ -59,15 +60,11 @@ theorem sems_paths {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) : ∀ g ∈ pqPathN
 theorem sems_leaf : ∀ base ≤ 1, FnReg.semOf (pqLeafName base) = none := by
   decide +kernel
 
-/-- The registry's callee guarantees are keyed by distinct functions. -/
-theorem semPosts_nodup : (FnReg.semPosts.map (·.1)).Nodup := by
-  decide +kernel
-
 /-- A loop's callee guarantees in the registry: its leaf's cells. -/
 theorem semPost_loop {p : FnId × FnId × ℕ × ℕ} (hp : p ∈ rows) :
     (pqLeafName p.2.2.1, leafCells, [], [], []) ∈ FnReg.semPostOf p.2.1 := by
   have h : FnReg.semPosts.lookup p.2.1 = some [(pqLeafName p.2.2.1, leafCells, [], [], [])] :=
-    lookup_of_mem semPosts_nodup (FnReg.semPosts_of_pcs_queries _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
+    lookup_of_mem Own.pcs_shape.semPosts_nodup (FnReg.semPosts_of_pcs_queries _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
   rw [FnReg.semPostOf, h]
   exact List.mem_singleton_self _
 
