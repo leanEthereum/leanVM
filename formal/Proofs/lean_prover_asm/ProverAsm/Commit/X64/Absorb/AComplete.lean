@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AU
 public import ProverAsm.Model.Merkle.Complete.Finish
+public import ProverAsm.Commit.X64.Keep.Reanchor
 
 /-!
 # `MerkleBuilder::absorb`: `complete`'s entry state
@@ -327,10 +328,10 @@ set_option maxRecDepth 20000 in
 /-- The tables `absorb` reads are a byte at least each. -/
 theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide
 
-/-- **`complete`'s entry state** at a call of `absorb`: the builder of `st1` (the entry's model but its nodes
-and counters) with the flags `fl` (the entry's, or fresh ones), `n` nodes of `level` from `f` that
-`complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
-theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+/-- **`complete`'s entry state but its arguments** at a call of `absorb` (`CompletePre` without the registers'
+arguments and their facts): the builder of `st1` (the entry's model but its nodes and counters) with the flags
+`fl` (the entry's, or fresh ones); the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
+theorem completePreC (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -338,12 +339,15 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
     {st1 : Builder} (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut)
     {fl : BitVec 64 × Nat} (hB : BuilderAt d1.dmem (reg m0 .rdi) lanes st1 np up ups (some fl))
     {σ : RtState} {d : MachineData} (hnone : fp = none → Fresh S σ0 σ m0 d fl.1 fl.2)
-    (hsome : ∀ f, fp = some f → fl = f) (hpos : 0 < fl.2)
-    {level f n : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = level)
-    (hrdx : (reg d1 .rdx).toNat = f) (hrcx : (reg d1 .rcx).toNat = n)
-    (hlev : st1.cut ≤ level) (hpow : ∃ k, n = 2 ^ k) (hal : f % n = 0) (hfn : f + n ≤ st1.width level)
-    (hok : Builder.CompleteOk keccakF1600 64 st1 level f n) :
-    CompletePre Sc lanes st1 np up ups (some fl) level f n d1 := by
+    (hsome : ∀ f, fp = some f → fl = f) (hpos : 0 < fl.2) (hrdi : reg d1 .rdi = reg m0 .rdi) :
+    StackOk d1 Sc ∧ d1.df = false ∧ BuilderAt d1.dmem (reg d1 .rdi) lanes st1 np up ups (some fl) ∧
+      Mapped d1.dmem (reg d1 .rdi) builderBytes ∧ NodesBound st1 ∧
+      (∀ r ∈ builderRegions (reg d1 .rdi) np up ups (some fl) st1, OffStack d1 Sc r.1 r.2) ∧
+      (builderRegions (reg d1 .rdi) np up ups (some fl) st1).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+      ProverAsm.Statement.TablesAt d1 Sc absorbTables ∧
+      (∀ r ∈ builderRegions (reg d1 .rdi) np up ups (some fl) st1,
+        ProverAsm.Statement.ApartTables r.1 r.2 absorbTables) ∧
+      GotAt d1 Sc (builderRegions (reg d1 .rdi) np up ups (some fl) st1) ["memcpy"] := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact toNat_sub_ofNat (by omega)
@@ -398,11 +402,11 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
   obtain ⟨hgot, hgown⟩ := apre_got h
   have hmc : "memcpy" ∈ absorbGot := by simp [absorbGot]
   obtain ⟨hgb, hgnw, hgap, hgar⟩ := hgot.1 _ hmc
-  simp only [CompletePre, hrdi, builderRegions_congr _ _ _ _ _ hN hc, builderRegions_some]
+  simp only [hrdi, builderRegions_congr _ _ _ _ _ hN hc, builderRegions_some]
   refine ⟨stackOk_callee hrt hSc hk hrsp, hdf, hB, fun i hi => hk _ (apre_pmap h i hi),
     by have := apre_nodes h; unfold NodesBound at this ⊢; rwa [hN, hc], fun r hr => ?_,
-    List.pairwise_append.mpr ⟨hpwN.1, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩, hrsi, hrdx, hrcx,
-    hlev, hpow, hal, hfn, hok, fun t ht => tableAt_callee h hSc hk hrsp hmine ht, fun r hr t ht => ?_,
+    List.pairwise_append.mpr ⟨hpwN.1, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩,
+    fun t ht => tableAt_callee h hSc hk hrsp hmine ht, fun r hr t ht => ?_,
     gotAt_callee h hSc hrsp hmine (by simp [absorbGot]) (List.pairwise_singleton _ _) fun l hl a ha => ?_⟩
   · rcases List.mem_append.mp hr with hr | hr
     · have hoff := (aRs_off h (mem_aRs_none (fp := fp) (xs := xs) hr)).1
@@ -425,22 +429,212 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
       exact apart_symm (hfl (by decide) (fun i hi => ⟨GotAt.mapped hgot hmc i hi, hgown _ hmc i hi⟩)
         fun f0 hf0 => apart_symm (hgar f0 (mem_aRsP (mem_aRs_flags hf0) (by rw [← hsome f0 hf0]; exact hpos))))
 
+/-- **`complete`'s entry state** at a call of `absorb` (`completePreC`): with `n` nodes of `level` from `f` that
+`complete` climbs safely. -/
+theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+    (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
+    (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
+      d1.dmem.get? a = m0.dmem.get? a)
+    {st1 : Builder} (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut)
+    {fl : BitVec 64 × Nat} (hB : BuilderAt d1.dmem (reg m0 .rdi) lanes st1 np up ups (some fl))
+    {σ : RtState} {d : MachineData} (hnone : fp = none → Fresh S σ0 σ m0 d fl.1 fl.2)
+    (hsome : ∀ f, fp = some f → fl = f) (hpos : 0 < fl.2)
+    {level f n : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = level)
+    (hrdx : (reg d1 .rdx).toNat = f) (hrcx : (reg d1 .rcx).toNat = n)
+    (hlev : st1.cut ≤ level) (hpow : ∃ k, n = 2 ^ k) (hal : f % n = 0) (hfn : f + n ≤ st1.width level)
+    (hok : Builder.CompleteOk keccakF1600 64 st1 level f n) :
+    CompletePre Sc lanes st1 np up ups (some fl) level f n d1 :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ :=
+    completePreC h hSc hdf hk hrsp hmine hN hc hB hnone hsome hpos hrdi
+  ⟨h1, h2, h3, h4, h5, h6, h7, hrsi, hrdx, hrcx, hlev, hpow, hal, hfn, hok, h8, h9, h10⟩
+
 end
 
+/-! ## A weak return of `complete` -/
+
+/-- **`absorb`'s regions at its cuts from the claim on** (`rs3`), from its entry `m0`: its frame and return slot,
+the builder's `328` bytes and `memcpy`'s GOT slot. -/
+def absorbProt [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) : Prop :=
+  InRange (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 8) a ∨ InRange (reg m0 .rdi) 328 a ∨
+    InRange (gotAddr "memcpy") 8 a
+
+/-- The builder's `OnceLock`, bytes `288` to `312` from `p`: the flags' pointer, their count and the lock's
+state. Other claims set it, and the model's renaming moves the flags' pointer. -/
+def OnceB (p a : BitVec 64) : Prop := p.toNat + 288 ≤ a.toNat ∧ a.toNat < p.toNat + 312
+
+instance (p a : BitVec 64) : Decidable (OnceB p a) := by unfold OnceB; infer_instance
+
+/-- **`absorb`'s regions that a weak return of `complete` keeps**: `absorbProt` but the builder's `OnceLock`. -/
+def absorbProtW [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) : Prop :=
+  InRange (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 8) a ∨ (InRange (reg m0 .rdi) 328 a ∧ ¬ OnceB (reg m0 .rdi) a) ∨
+    InRange (gotAddr "memcpy") 8 a
+
+/-- **A weak return**, from `m` to `m'`: the callee-saved registers and mapped memory kept, the direction flag
+clear and the bytes `Prot` unchanged; nothing of the model. -/
+def RetW (Prot : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ m'.df = false ∧ ∀ a, Prot a → m'.dmem.get? a = m.dmem.get? a
+
+/-- **`absorb` back at `cC` from a weak return of `complete`** (called at `m`): `absorb`'s cut `cC`, from its
+entry `m0`, with any change outside its regions as outer memory and only the direction flag known. The return
+keeps `absorb`'s regions but the builder's `OnceLock` (`absorbProtW`), which `cC` holds dirty. -/
+def BackW [Host] (k : Nat) (m0 : MachineData) (σ0 : RtState) (S : Nat) (X : BitVec 64 → Prop) (m : MachineData)
+    (s : MachineState) : Prop :=
+  RetW (absorbProtW m0) m s.data →
+    ∃ g', AtF k m0 fsz σ0 S (fun a => X a ∨ ¬ absorbProt m0 a) cC (fun _ d => d.df = false) g' s
+
+/-- **A cut with more outer memory**: `Out'` holds `Out` and no byte of a region the cut does not bear. -/
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.weakenOut [Host] {k fsz : Nat} {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {C : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz Out H C P g st) {Out' : BitVec 64 → Prop} (hO : ∀ a, Out a → Out' a)
+    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (C.regions g)[r]? = some (b, n) → r ∉ C.born →
+      ∀ i < n, ¬ Out' (b + BitVec.ofNat 64 i)) :
+    At2 k m0 fsz Out' H C P g st :=
+  { hA with
+    frame := hA.frame.mono fun _ h ↦ h.elim .inl fun h ↦ h.elim (.inr ∘ .inl) fun h ↦
+      h.elim (fun h ↦ .inr (.inr (.inl (hO _ h)))) (.inr ∘ .inr ∘ .inr)
+    outer := hout
+    born := fun r hr b n hb i hi ↦ (hA.born r hr b n hb i hi).imp_left (hO _) }
+
+/-- `d2` with the bytes `O` of `d1`. -/
+def patchMem (O : BitVec 64 → Prop) [DecidablePred O] (d1 d2 : DataMem) : DataMem :=
+  d2.filter (fun a _ => !decide (O a)) ∪ d1.filter (fun a _ => decide (O a))
+
+theorem patchMem_get (O : BitVec 64 → Prop) [DecidablePred O] (d1 d2 : DataMem) (a : BitVec 64) :
+    (patchMem O d1 d2).get? a = if O a then d1.get? a else d2.get? a := by
+  simp only [patchMem, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_union,
+    Std.ExtHashMap.getElem?_filter']
+  by_cases h : O a
+  · simp [h]; cases d1[a]? <;> rfl
+  · simp [h]; cases d2[a]? <;> rfl
+
+/-- `cC`'s words lie in its frame (region `0`) and `memcpy`'s GOT slot (region `2`). -/
+theorem cC_words : ∀ w ∈ cC.words, (w.r = 0 ∧ w.off + w.n ≤ fsz + 8) ∨ (w.r = 2 ∧ w.off + w.n ≤ 8) := by
+  decide +kernel
+
+theorem cC_memFree : ProverAsm.Commit.X64.Keep.MemFree cC := by decide +kernel
+
+/-- **The call of `complete` gives `absorb`'s weak return** (`BackW`): at a call from a cut `A` of `absorb` whose
+regions are `absorb`'s (`rs3`), to `cC` (`hok`, the cut's writes covered by `cC`'s, `hcov`), every weak return
+of the call lands at `cC` with the outer memory all but `absorb`'s regions. The return with the `OnceLock` as at
+the call (`patchMem`) is the callee's (`At2.call_result`); the `OnceLock` is dirty at `cC`, whose template reads
+no memory (`At2.drift`). -/
+theorem backW_of_call [Host] {k : Nat} {m0 : MachineData} {σ0 : RtState} {S : Nat} {X : BitVec 64 → Prop}
+    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    {Sy : SState} (hA : AtF k m0 fsz σ0 S X A P g s0) (hm : Match (A.envAt k g s0.data) Sy s1.data)
+    (hreg : (A.envAt k g s0.data).regions =
+      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)])
+    (hok : callOk2 [] [] [] A cC 3 Sy limF [] [] = true)
+    (hcov : ∀ (d : MachineData) a, InLim (A.envAt k g s0.data) (A.dirty ++ limF ++ []) a →
+      InLim (cC.envAt k (gC [] [] [] (A.envAt k g s0.data) d) d) cC.dirty a)
+    (hret : retOf s1.data = Host.addrOf (k + cC.i)) :
+    ∀ s2 : MachineState, s2.pc = retOf s1.data → rspOf s2.data = rspOf s1.data + 8#64 →
+      BackW k m0 σ0 S X s1.data s2 := by
+  intro s2 hpc2 hsp2 hw0
+  -- the return with the `OnceLock` as at the call
+  let p := reg m0 .rdi
+  let s2p : MachineState := ⟨{ s2.data with dmem := patchMem (OnceB p) s1.data.dmem s2.data.dmem }, s2.pc⟩
+  have hget : ∀ a, s2p.data.dmem.get? a = if OnceB p a then s1.data.dmem.get? a else s2.data.dmem.get? a :=
+    patchMem_get _ _ _
+  have hW : ∀ a, absorbProt m0 a → ¬ OnceB p a → absorbProtW m0 a := fun a ha ho => by
+    rcases ha with ha | ha | ha
+    exacts [.inl ha, .inr (.inl ⟨ha, ho⟩), .inr (.inr ha)]
+  have hw : RetW (absorbProt m0) s1.data s2p.data := by
+    refine ⟨⟨hw0.1.1, fun a ha => ?_⟩, hw0.2.1, fun a ha => ?_⟩
+    · rw [hget]
+      split
+      · exact ha
+      · exact hw0.1.2 a ha
+    · rw [hget]
+      split
+      · rfl
+      · rename_i ho
+        exact hw0.2.2 a (hW a ha ho)
+  have hprot : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g s0.data).regions[r]? = some (b, n) →
+      ∀ i < n, absorbProt m0 (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦ by
+    rw [hreg] at hb
+    match r, hb with
+    | 0, hb =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inl (Runtime.inRange_add hi)
+    | 1, hb =>
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inr (.inl (Runtime.inRange_add hi))
+    | 2, hb =>
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inr (.inr (Runtime.inRange_add hi))
+  have hA' : At2 k m0 fsz (OutF σ0 S fsz m0 (fun a => X a ∨ ¬ absorbProt m0 a)) (fun _ _ => False) A P g s0 :=
+    hA.weakenOut (fun a h ↦ by
+        unfold OutF at h ⊢
+        rcases h with h | h | h
+        exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h))])
+      fun r b n hb hr i hi h ↦ by
+        have ho := hA.outer r b n hb hr i hi
+        unfold OutF at h ho
+        rcases h with h | h | h | h
+        · exact ho (.inl h)
+        · exact ho (.inr (.inl h))
+        · exact ho (.inr (.inr h))
+        · exact h (hprot r b n hb i hi)
+  have hC := At2.call_result hA' hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF)
+    (clim := []) (cp := []) (H' := fun _ _ => False) (P' := fun _ d => d.df = false)
+    (Rc := fun a => ¬ absorbProt m0 a) hok (st2 := s2p) (hpc2.trans hret) hsp2 hw ?_
+  · -- back to the return itself: it differs only on the `OnceLock`, dirty at `cC`
+    revert hC
+    generalize gC [] [] [] (A.envAt k g s0.data) s2p.data = g'
+    intro hC
+    have hreg2 := rs3_regions hC rfl rfl (d := s2p.data)
+    refine ⟨_, Keep.At2.drift hC cC_memFree (d' := s2.data.dmem) (fun a ha => ?_) (fun a ha => ?_) (fun w hw i hi => ?_)
+      hw0.2.1⟩
+    · rw [hget] at ha
+      split at ha
+      · exact hw0.1.2 a ha
+      · exact ha
+    · rw [hget]
+      split
+      · rename_i ho
+        refine absurd ⟨(1, 288, 312), by simp [cC, dirtyO], reg m0 .rdi, 328, ?_, ho⟩ ha
+        rw [hreg2]
+        rfl
+      · rfl
+    · rw [hget]
+      split
+      · refine hw0.2.2 _ ?_
+        rcases cC_words w hw with ⟨hr, hn⟩ | ⟨hr, hn⟩
+        · rw [hr, Env.base_eq (env := cC.envAt k g' s2p.data) (r := 0) (n := fsz + 8) (by rw [hreg2]; rfl)]
+          exact .inl (Runtime.inRange_add (by omega))
+        · rw [hr, Env.base_eq (env := cC.envAt k g' s2p.data) (r := 2) (n := 8) (by rw [hreg2]; rfl)]
+          exact .inr (.inr (Runtime.inRange_add (by omega)))
+      · rfl
+  rintro st2 ⟨⟨hsv, hkept⟩, hdf2, hsame⟩
+  refine ⟨⟨by intro a ha; exact hsame a (Classical.byContradiction fun h ↦ ha (.inr (.inl h))),
+      fun a ha ↦ .inl (by unfold OutF; exact .inr (.inr (.inr ha))), fun r b n hb i hi h ↦ h (hprot r b n hb i hi),
+      hkept, hsv⟩,
+    (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
+    fun a h => h.elim (fun h => .inl (hcov _ a h)) (fun h => False.elim h), hdf2⟩
+
 /-- **At `complete`'s entry, called from `absorb`**: the arguments meet `CompletePre` for some builder and
-group, and every return from there in `CompletePost` goes on in `K`. -/
-def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (s : MachineState) : Prop :=
-  s.pc = Kraken.label! completeLabel ∧ ∃ st np up ups fp level first n,
+group, every return from there in `CompletePost` goes on in `K`, and every return goes on in `Kw` of the entry
+(`absorb`'s `BackW`, for a weak return). -/
+def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (Kw : MachineData → MachineState → Prop)
+    (s : MachineState) : Prop :=
+  s.pc = Kraken.label! completeLabel ∧ (∃ st np up ups fp level first n,
     CompletePre Sc lanes st np up ups fp level first n s.data ∧
     ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
-      CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2
+      CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2) ∧
+    ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 → Kw s.data s2
 
 /-- **`complete`'s contract runs the call**: from its entry to its continuation `K`. -/
-theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
-    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K s) :
+theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop}
+    {Kw : MachineData → MachineState → Prop} {s : MachineState}
+    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K Kw s) :
     Eventually (step1 Host.exe) K s := by
   obtain ⟨m, pc⟩ := s
-  obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h
+  obtain ⟨hpc, ⟨st, np, up, ups, fp, level, first, n, hP, hK⟩, -⟩ := h
   simp only at hpc
   subst hpc
   exact (hspec st np up ups fp level first n m hP).mono fun s' h => hK s' h.1 h.2.1 h.2.2

@@ -10,7 +10,8 @@ public import ProverAsm.Commit.X64.Absorb.CX
 From `cX` to `cS` (`cX_step`): `xchgb` writes `1` to the block's flag (region 3, which `cXs` drops: a byte of
 the outer memory or of none at the entry, `At2.nextFO`) and reads the old flag, in one machine step to `cXs`
 (`cX_xchg`, the boundary after the claim's atomic access); from there a panic if the flag was set, else `cS`
-(`cXs_step`). At `cXs` and `cS` the flags are `done` with the block's added (`PXs`, `PS`).
+(`cXs_step`). A block not done (`MerkleDone`, `absorb`'s contract) has its flag clear (`done_of_fits`), so the
+panic is unreachable. At `cXs` and `cS` the flags are `done` with the block's added (`PXs`, `PS`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -83,13 +84,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **The swap of the block's flag**: one machine step from `cX` to `cXs`, the flag set, CL the old flag. -/
+/-- **The swap of the block's flag**: one machine step from `cX` to `cXs`, the flag set, CL the old flag, the
+block's size (ghost `25`) kept. -/
 theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) := by
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∧ g' 25 = g 25) := by
   have hrt := apre_rt h
   obtain ⟨⟨hdf, hsh, hbl, hon, hkx⟩, h27, hlt, hu288, hu296, hlow⟩ := hA.p
   obtain ⟨σ, ⟨f, nf⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := hon
@@ -205,7 +207,7 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     ⟨by rw [h48, low8_merge, hl3, hg 27 (by decide)], by rw [hg 27 (by decide), hg 25 (by decide)]; exact h27,
       fun hd => PS.of_eq (g := g) ⟨hd, fun f0 hf0 => by rw [← hsome f0 hf0]; exact hnf, (df_leaf hm).trans hdf,
         hsh, hbl, hon', fun a ha hm0 => (hkeep a (xa_off h (xn_xa ha)) (hxf a ha hm0)).trans (hkx a ha hm0)⟩
-        fun j hj => hg j (by omega)⟩⟩
+        fun j hj => hg j (by omega)⟩, hg 25 (by decide)⟩
   rcases ha with ha | ha
   · rcases inLim_append.mp ha with h1 | h1
     · exact .inl (covered_all (ex := []) (fun _ _ => rfl) eXs_cov (inLim_append.mpr (.inl h1)))
@@ -218,37 +220,46 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         · exact .inr (.inr (.inl (.inr (.inr h0))))
   · exact ha.elim
 
-/-- **After the swap**: from `cXs`, a panic if the old flag was set, else `cS`; under any step relation that takes the steps within `absorb`'s accesses. -/
+omit [Host] in
+/-- The flag's test at `cXs` (`test cl, cl`): CL the old flag, `done` at the block's index. -/
+theorem cXs_test {g : Nat → BitVec 64}
+    (hlow : low .W8 (g 48) = low .W8 (BitVec.ofNat 64 (if done (g 27).toNat then (1 : UInt8) else 0).toNat))
+    (h27 : (g 27).toNat = first >>> (g 25).toNat) :
+    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 48) (g 48)) (BitVec.ofNat 64 0) =
+      !done (first >>> (g 25).toNat) := by
+  rw [flag_test, hlow, ← h27]
+  cases done (g 27).toNat <;> decide
+
+/-- **After the swap**: from `cXs`, the block's flag clear at the entry (`hnd`), to `cS`; under any step relation
+that takes the steps within `absorb`'s accesses. The panic of a set flag (`wXsP303`) is unreachable: CL holds
+the old flag, `done` at the block. -/
 theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually tr (fun s => AtStop s ∨
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
+    (hnd : done (first >>> (g 25).toNat) = false) :
+    Eventually tr (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hlow, h27, hPS⟩ := hA.p
+  have ht := cXs_test hlow h27
+  rw [hnd] at ht
   have hin := cut_in h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wXs ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf wXs_noRet wXsP303 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
-    fun _ h => .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  -- the old flag was clear
-  have hc1 := hc.1
-  simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hc1
-  change CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 48) (g 48)) (BitVec.ofNat 64 0) = true at hc1
-  rw [flag_test, hlow] at hc1
-  have hd : done (first >>> (g 25).toNat) = false := by
-    rw [← h27]
-    cases hdi : done (g 27).toNat
-    · rfl
-    · rw [hdi] at hc1; exact absurd hc1 (by decide)
-  obtain ⟨hd', h24f, hdf, hsh, hbl, hon, hkx⟩ := hPS hd
+  refine ⟨fun s ⟨_, hc, _⟩ => absurd hc.1 fun hc1 => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- the set flag's panic
+    simp only [SBool.eval, Sym.eval, Bool.not_eq_true'] at hc1
+    change CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 48) (g 48)) (BitVec.ofNat 64 0) = false at hc1
+    rw [ht] at hc1
+    exact absurd hc1 (by decide)
+  obtain ⟨hd', h24f, hdf, hsh, hbl, hon, hkx⟩ := hPS hnd
   have hso : SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eS_ww
   have hk : Kept s0.data.dmem s.data.dmem := hm.kept_ro hA.wf
-  refine .done _ (.inr ⟨_, hA.nextF (B := cS) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limF) eS_ok
+  refine .done _ ⟨_, hA.nextF (B := cS) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limF) eS_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eS_cov h)) .inr) ?_⟩)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eS_cov h)) .inr) ?_⟩
   rw [show gOf [] (cXs.envAt k g s0.data) = g from funext fun _ => rfl]
   exact ⟨hd', h24f, (df_leaf hm).trans hdf, hsh, hbl, hon.of_same hrt hso hk (once_off h) rfl,
     fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩
@@ -257,21 +268,29 @@ theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop}
 theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
+    (hnd : done (first >>> (g 25).toNat) = false) :
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  cXs_stepR lift_step1 hp h hS hA
+  cXs_stepR lift_step1 hp h hS hA hnd
 
-/-- **The swap of the block's flag**, or a panic if it was set. -/
+/-- **The swap of the block's flag** to `cS`, for a block that fits and is not done (`MerkleFits`, `MerkleDone`):
+its flag clear at the entry (`done_of_fits`). -/
 theorem cX_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
+    {kb : Nat} (hfit : MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem)
+    (hnd : ¬ MerkleDone (reg m0 .rdi) m0.dmem first) :
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
-        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  .step _ _ (cX_xchg hp h hS hA) fun _ ⟨_, hA'⟩ => cXs_step hp h hS hA'
+        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
+  obtain ⟨⟨-, hsh, hbl, -⟩, -⟩ := hA.p
+  have hd : done (first >>> (g 25).toNat) = false := by
+    rw [Nat.pow_right_injective (le_refl 2) (hbl.1.symm.trans (hsh.2.2.1.trans (fits_rows h hfit)))]
+    exact done_of_fits h hfit hnd
+  exact .step _ _ (cX_xchg hp h hS hA) fun _ ⟨_, hA', h25⟩ => cXs_step hp h hS hA' (by rw [h25]; exact hd)
 
 end
 

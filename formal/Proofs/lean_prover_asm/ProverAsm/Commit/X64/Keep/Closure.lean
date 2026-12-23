@@ -112,16 +112,21 @@ theorem closure_run {kc ka : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closure0Cl
   have hpre' : ∀ m1, Sink.Tail m m1 →
       AbsorbPreW rt S cx.sh.lanes σ x.1 np up ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs m1 :=
     fun m1 ht ↦ (hpost m1 ht).1
+  -- the block fits and is not done: the job's `Fits` and `Done` are `MerkleFits` and `MerkleDone`
+  have hfit : ∀ m1, Sink.Tail m m1 → ∃ kb, MerkleFits (reg m1 .rdi) kb first xs.length m1.dmem :=
+    fun m1 ht ↦ ⟨k, by rw [ht.2.2.1, hw, ht.1]; exact hpre.2.2.2.2.2.2.2.2.1⟩
   rw [hentry]
-  refine (closure_to_xchg hpc hkc hpa hrm hrnw hdm hdnw hpre' hS honce hSr).bind fun s hs ↦ ?_
+  refine (closure_to_xchg hpc hkc hpa hrm hrnw hdm hdnw hpre' hS honce hSr hfit).bind fun s hs ↦ ?_
   rcases hs with hs | ⟨m1, ht, g, hA⟩
   · exact .done _ (.inl hs)
   have h1 := hpre' m1 ht
   have hp1 : reg m1 .rdi = p := ht.2.2.1.trans hw
   subst hp1
-  refine (Absorb.cX_step hpa h1 hS hA).bind fun s hs ↦ ?_
-  rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs)
+  have hfit1 : MerkleFits (reg m1 .rdi) k first xs.length m1.dmem := by
+    rw [ht.1]; exact hpre.2.2.2.2.2.2.2.2.1
+  have hnd1 : ¬ MerkleDone (reg m1 .rdi) m1.dmem first := by
+    rw [ht.1]; exact hpre.2.2.2.2.2.2.2.1
+  refine (Absorb.cX_step hpa h1 hS hA hfit1 hnd1).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (Absorb.cS_into hpa h1 hC hS hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs ↦ ?_
   rcases hs with hs | hs
   · exact .done _ (.inl hs)

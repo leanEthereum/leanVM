@@ -114,7 +114,8 @@ theorem absorb_loopR {tr : MachineState → (MachineState → Prop) → Prop}
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0) :
     Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 := by
   have h33 : (g 33).toNat = 0 := hA.p.2.1.1
   refine Cfg.spec2R anode (fun _ _ _ => False) (afact rt S lanes σ0 st np up ups fp done first xs m0) (aμ st xs)
@@ -184,38 +185,40 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
   absorb_loopR lift_step1 hp h hC hS hleaf.toR hSl hhm.toAbsorbR hSh hmc.toR hSm hSc hA
 
-/-- **To the claim's swap**: from `absorb`'s entry through the block's checks and claim (`OnceLock`'s
-initialization the first time) to `cX`, the block's flag's `xchgb`, or a stop; under any step relation that takes the
-steps within `absorb`'s accesses. -/
+/-- **To the claim's swap**: from `absorb`'s entry, for a block that fits (`MerkleFits`), through the block's
+checks and claim (`OnceLock`'s initialization the first time) to `cX`, the block's flag's `xchgb`, or a stop in
+`OnceLock::initialize` (a failed allocation); under any step relation that takes the steps within `absorb`'s
+accesses. -/
 theorem to_xchgR {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S) :
+    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S)
+    (hfit : ∃ kb, MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
     Eventually tr (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
       ⟨m0, Host.addrOf k⟩ := by
-  refine (aentry_stepR hlift hp h hS).bindR fun s hs => ?_
-  rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs)
-  refine (c4_stepR hlift hp h hS hA).bindR fun s hs => ?_
-  rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs)
-  refine (c8_stepR hlift hp h hS honce hSr hA).bindR fun s hs => ?_
+  obtain ⟨kb, hfit⟩ := hfit
+  refine (aentry_stepR hlift hp h hS).bindR fun s ⟨g, hA⟩ => ?_
+  refine (c4_stepR hlift hp h hS hA hfit).bindR fun s ⟨g, hA⟩ => ?_
+  refine (c8_stepR hlift hp h hS honce hSr hA hfit).bindR fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inl hs)
-  · exact (cO_stepR hlift hp h hS hA).bindR fun s ⟨g, hA⟩ => c13_stepR hlift hp h hS hA
-  · exact c13_stepR hlift hp h hS hA
+  · exact (cO_stepR hlift hp h hS hA).bindR fun s ⟨g, hA⟩ => (c13_stepR hlift hp h hS hA hfit).monoR
+      fun _ h => .inr h
+  · exact (c13_stepR hlift hp h hS hA hfit).monoR fun _ h => .inr h
 
 /-- **To the claim's swap** (`to_xchgR`). -/
 theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) :
+    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S)
+    (hfit : ∃ kb, MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
-  to_xchgR lift_step1 hp h hS honce.toR hSr
+  to_xchgR lift_step1 hp h hS honce.toR hSr hfit
 
 /-- **From the claimed block to `complete`**: from `cS`, the uncut tree's leaves or the cut tree's chunks, to
 the call of `complete`, every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/
@@ -229,11 +232,11 @@ theorem cS_intoR {tr : MachineState → (MachineState → Prop) → Prop}
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 := by
   refine (cS_stepR hlift hp h hS hSl hleaf hA).bindR fun s hs => ?_
-  rcases hs with hs | ⟨g, hA | hA⟩
-  · exact .done _ (.inl hs)
+  rcases hs with ⟨g, hA | hA⟩
   · exact cU_intoR hlift hp h hC hS hSc hA
   · exact (c28_stepR hlift hp h hS hA).bindR fun s ⟨g, hA⟩ =>
       absorb_loopR hlift hp h hC hS hleaf hSl hhm hSh hmc hSm hSc hA
@@ -248,7 +251,8 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
   cS_intoR lift_step1 hp h hC hS hleaf.toR hSl hhm.toAbsorbR hSh hmc.toR hSm hSc hA
 
@@ -271,13 +275,12 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
   have hS : fsz ≤ S := by omega
   have hlab : Kraken.label! absorbLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
+  obtain ⟨kb, hfit, hnd⟩ := AbsorbPre.fits h0
   refine (to_xchg hp h hS
-    (OnceInit.once_init_spec hpi hcall (Once.closure_spec hpc hcal)) hSo).bind fun s hs => ?_
+    (OnceInit.once_init_spec hpi hcall (Once.closure_spec hpc hcal)) hSo ⟨kb, hfit⟩).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inr hs)
-  refine (cX_step hp h hS hA).bind fun s hs => ?_
-  rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inr hs)
+  refine (cX_step hp h hS hA hfit hnd).bind fun s ⟨g, hA⟩ => ?_
   refine (cS_into hp h (hashedOk_of_flags h hF hl0 hl hA.p) hS hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs => ?_
   rcases hs with hs | hs
   · exact .done _ (.inr hs)

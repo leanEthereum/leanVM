@@ -11,7 +11,8 @@ no memory (`symFree`: its registers, words, aliases and bounds) holds at `d'` fo
 its memory `d'`, when `d'` keeps every byte that was data memory, agrees with the old memory on the template's
 words and holds the return address at the entry's stack pointer, given the new frame's outer and born
 conditions and facts. The ghosts stay. `At2.reanchorAt`: the same with an entry memory `dA` other than `d'`,
-agreeing with it outside the new frame's outer memory and heap part.
+agreeing with it outside the new frame's outer memory and heap part. `At2.drift`: the same entry and outer
+memory, the memory changed only in the cut's dirty ranges.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -191,6 +192,38 @@ theorem At2.reanchorAt (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {dA d
       rw [hvr] at h
       cases h
 
+
+/-- **A cut after a change in its dirty ranges**: a template that reads no memory (`hC`) holds, for the same
+entry and outer memory, at memory `d'` that keeps the old memory's data memory, agrees with it outside the
+cut's dirty ranges and on the template's words, and meets the cut's facts. -/
+theorem At2.drift (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : DataMem}
+    (hk : Kept st.data.dmem d')
+    (hd : ∀ a, ¬ InLim (C.envAt k g st.data) C.dirty a → d'.get? a = st.data.dmem.get? a)
+    (hag : ∀ w ∈ C.words, ∀ i < w.n,
+      d'.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        st.data.dmem.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
+    (hP : P g { st.data with dmem := d' }) :
+    At2 k m0 fsz Out H C P g ⟨{ st.data with dmem := d' }, st.pc⟩ := by
+  have h := At2.reanchorAt hA hC (dA := m0.dmem) (Out' := Out)
+    (H' := fun g' a => H g' a ∨ InLim (C.envAt k g' st.data) C.dirty a ∨ Unm m0 a) hk (hA.kept.trans hk)
+    (fun a ha => by
+      rw [hd a fun h => ha (.inl (.inr (.inl h)))]
+      refine hA.frame a fun h => ?_
+      rcases h with h | h | h | h
+      · exact ha (.inl (.inr (.inl h)))
+      · exact ha (.inl (.inl h))
+      · exact ha (.inr h)
+      · exact ha (.inl (.inr (.inr h))))
+    hag hA.fixed.ret.symm hA.outer hA.born hP
+  exact { h with
+    frame := h.frame.mono fun a h => by
+      rcases h with h | (h | h | h) | h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inl h
+      · exact .inr (.inr (.inr h))
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr h)) }
 
 /-- **A cut at other memory**: `At2.reanchorAt` with the machine's memory `d'` as the entry's. -/
 theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : DataMem}
