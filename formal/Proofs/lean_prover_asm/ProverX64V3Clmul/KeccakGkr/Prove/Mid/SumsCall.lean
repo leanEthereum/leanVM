@@ -61,6 +61,13 @@ def Pre2 (S : Nat) (c : Call) (y : SumsLayout) (σ : RtState) (lines : Nat → B
     (m : MachineData) : Prop :=
   SumsMemPre S c.rt σ c.X.T c.X.tbs c.X.off lines y m
 
+/-- **`drain`'s precondition** with `S` bytes of stack: `Pre2`, and the buffer apart from
+`WORKER_ID`'s word and the pool's counter. -/
+def Pre2D (S : Nat) (c : Call) (y : SumsLayout) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) : Prop :=
+  Pre2 S c y σ lines m ∧ ∀ q, InRange y.buf (48 * y.n) q →
+    ¬ InRange c.X.cell 8 q ∧ ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
+
 end
 
 public section
@@ -101,11 +108,11 @@ theorem drain_conv2 (he : Entry c) {Sd : Nat}
     (lines : Nat → BitVec 64 × Nat) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.X.T (K2.job c (n2 c)) c.X.cell 0 c.X.w0 m ∧
-        Pre2 (Sd + drainFrame) c (y2 c g tns d0) σ lines m)
+        Pre2D (Sd + drainFrame) c (y2 c g tns d0) σ lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame)
         (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) (Bf2 c g) c.rt σ c.X.T c.X.tbs
-        c.X.off lines (Val2 c g) m m') := fun m ⟨hdp, hpre⟩ ↦
-  (hdr σ lines (y2 c g tns d0) c.X.w0 m ⟨by rw [sumsJob_y2 he]; exact hdp, hpre⟩).mono
+        c.X.off lines (Val2 c g) m m') := fun m ⟨hdp, hpre, hap⟩ ↦
+  (hdr σ lines (y2 c g tns d0) c.X.w0 m ⟨by rw [sumsJob_y2 he]; exact hdp, hpre, hap⟩).mono
     fun _ h ↦ h.imp_left fun ⟨h1, h2, hsv, hdf, σ', lines', hst, hpa, hso⟩ ↦
       ⟨h1, h2, hsv, hdf, σ', lines', hst, hso, hpa⟩
 
