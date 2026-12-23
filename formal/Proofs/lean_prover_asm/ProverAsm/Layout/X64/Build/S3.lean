@@ -143,16 +143,22 @@ def PadAt (σs : RtState) (m0 : MachineData) (cap ptr len : BitVec 64) (σ : RtS
   FreshK σs σ m0 (ptr, 8 * cap.toNat) d ∧ cap.toNat < 2 ^ 63 ∧ len.toNat = blockLanesWords 12 ∧
     len.toNat ≤ cap.toNat ∧ ∀ i < blockLanesWords 12, WordAt d.dmem (ptr + BitVec.ofNat 64 (8 * i)) 8 (padCol i).toNat
 
+/-- **The padding block** (`PadAt`), not `g_powers`' buffer (ghosts 22 and 26): `free` of the one keeps the
+other live. -/
+def PadG (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (cap ptr len : BitVec 64) (σ : RtState)
+    (d : MachineData) : Prop :=
+  PadAt σs m0 cap ptr len σ d ∧ (ptr, 8 * cap.toNat) ≠ (g 22, 8 * (g 26).toNat)
+
 /-- **The facts after `block_lanes_into`** (`c3B`): `P3`'s, the padding block at ghosts 208 (capacity), 209
 (buffer) and 210 (length). -/
 def P3B (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (PadAt σs m0 (g 208) (g 209) (g 210)) σs T pool wp k tb it m0 g
+  P3X R (PadG σs m0 g (g 208) (g 209) (g 210)) σs T pool wp k tb it m0 g
 
 /-- The padding block at D3's start: none (ghost 206 `-1`), or at ghosts 206 (capacity), 207 (buffer, also R13's
 ghost 211) and 208 (length). -/
 def PadD3 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  g 206 = BitVec.allOnes 64 ∨ PadAt σs m0 (g 206) (g 207) (g 208) σ d ∧ g 211 = g 207
+  g 206 = BitVec.allOnes 64 ∨ PadG σs m0 g (g 206) (g 207) (g 208) σ d ∧ g 211 = g 207
 
 /-- **The facts at D3's start** (`cD3`): `P3`'s and the padding block (`PadD3`). -/
 def PD3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat)

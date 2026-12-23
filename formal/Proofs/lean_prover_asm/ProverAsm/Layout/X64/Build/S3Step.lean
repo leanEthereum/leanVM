@@ -31,12 +31,12 @@ section
 variable [Host] {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-/-- **`PR` across a call** that keeps the ghosts below `88`, data memory and the live blocks, the runtime from
-`σ` (with `PR`'s buffer `hbuf`) to `σ'`. -/
+/-- **`PR` across a call** that keeps the ghosts below `88` and data memory, the runtime at `σ'` after it with
+`PR`'s buffer `hbuf`. -/
 theorem PR.stepσ' (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
-    (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem) {σ σ' : RtState}
-    (hbuf : (g 26 = 0 ∧ g 22 = 8) ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) (hr : R' σ' d')
-    (hkl : KeepsLive σ σ') : PR R' σs T pool wp k tb it m0 g' d' := by
+    (hdf : d'.df = d.df) {σ' : RtState}
+    (hbuf : (g 26 = 0 ∧ g 22 = 8) ∨ FreshK σs σ' m0 (g 22, 8 * (g 26).toNat) d') (hr : R' σ' d') :
+    PR R' σs T pool wp k tb it m0 g' d' := by
   obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, -, -, -⟩, h23⟩, h83, h86, hT, h87⟩ := hP
   refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
     by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
@@ -44,7 +44,7 @@ theorem PR.stepσ' (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g'
     by rw [he 83 (by omega)]; exact h83, by rw [he 86 (by omega)]; exact h86,
     by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
   rw [he 22 (by omega), he 26 (by omega)]
-  exact hbuf.imp id fun hf => hf.keep (hkl _ hf.1) hk
+  exact hbuf
 
 end
 
@@ -510,14 +510,28 @@ theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     have hR' : R σ' st2.data := hRO.call hSb hr1 hk0 hrsp1 hpost hng hkl fun q hq => by
       rw [hrdi', e2200] at hq
       exact slot (by decide) _ hq
-    refine ⟨PR.stepσ' hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ((hm.kept_ro hA.wf).trans hk12)
-      hbuf ⟨hR', ?_, ?_⟩ hkl, h165''⟩
+    refine ⟨PR.stepσ' hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
+      (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) ((hm.kept_ro hA.wf).trans hk12)) ⟨hR', ?_, ?_⟩, h165''⟩
     · obtain ⟨hO, hI, hW⟩ := hb31
       unfold Blocks3
       rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
       exact ⟨hO.keep (hkl _ hO.1) hk12, hI.keep (hkl _ hI.1) hk12, hW.keep (hkl _ hW.1) hk12⟩
-    · refine ⟨?_, by rw [hcapN]; exact hlt, by rw [hw210, BitVec.toNat_ofNat]; rfl, by
-        rw [hw210, hcapN, BitVec.toNat_ofNat]; exact hle, fun i hi => by rw [hw209]; exact hwords i hi⟩
+    · have hne : (ptr, 8 * cap') ≠ (g 22, 8 * (g 26).toNat) := fun heq => by
+        obtain ⟨h1, h2⟩ := Prod.mk.inj heq
+        rcases hbuf with ⟨h26, -⟩ | hfb
+        · have : (g 26).toNat = 0 := by rw [h26]; rfl
+          omega
+        · rcases (hfresh.1.2.2 0 hpos).1 with ho | hu | hf
+          · rw [h1] at ho
+            exact hla.1 _ hfb.1 0 (by omega) ho
+          · rw [h1] at hu
+            have := hk _ (hfb.2.2.1 0 (by omega))
+            rw [Option.isNone_iff_eq_none.mp hu] at this
+            cases this
+          · exact hf
+      refine ⟨⟨?_, by rw [hcapN]; exact hlt, by rw [hw210, BitVec.toNat_ofNat]; rfl, by
+        rw [hw210, hcapN, BitVec.toNat_ofNat]; exact hle, fun i hi => by rw [hw209]; exact hwords i hi⟩,
+        by rw [hw209, hcapN, he 22 (by omega), he 26 (by omega)]; exact hne⟩
       rw [hw209, hcapN]
       exact hRO.handed hr1 hk0 hfresh.1 hfresh.2.1 hpos fun _ h => h.elim
 
@@ -638,7 +652,7 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
   have hrs : c3B.rs[0]? = some (17, 2896) := rfl
   have hA' : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3B
-      (P3X R (PadAt σs m0 (g 208) (g 209) (g 210)) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
+      (P3X R (PadG σs m0 g (g 208) (g 209) (g 210)) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
     { hA with p := hA.p }
   refine walk3 hp hA (fun h => absurd rfl h) wk3B_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
@@ -665,7 +679,7 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (bounds3 h hA (B := cD3) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (p3_walk h hRO hA' rfl hm (writes_of_edgeOk2' hok) he fun σ hx => .inr ?_)⟩)))
     have hcap : g 208 ≠ BitVec.allOnes 64 := fun he' => by
-      have := hx.2.1
+      have := hx.1.2.1
       rw [he'] at this
       simp at this
     have e206 : gOf (σ3D lf.S) (c3B.envAt k g st.data) 206 = g 208 := by
@@ -690,7 +704,8 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       rw [h13]
       rfl
     rw [e206, e207, e208, e211]
-    exact ⟨hx.frame h hS8 (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hwB) hfr, rfl⟩
+    exact ⟨⟨hx.1.frame h hS8 (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hwB) hfr,
+      by rw [he 22 (by omega), he 26 (by omega)]; exact hx.2⟩, rfl⟩
   · exact absurd rfl hi
 
 end
