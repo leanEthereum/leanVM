@@ -287,11 +287,11 @@ theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get?
 
 variable {d0 : DataMem}
 
-/-- **`FillInv` holds of a memory of the dispatch** (`FillRel`) that agrees with an invariant memory on what the
-claims read outside `TABLES`' 56 bytes and whose windows are mapped. -/
-theorem fillInv_transfer (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0 d')
+/-- **`FillInv` holds of a memory of a dispatch** (`FillRel`, from any start `d0'`) that agrees with an invariant
+memory on what the claims read outside `TABLES`' 56 bytes and whose windows are mapped. -/
+theorem fillInv_transfer {d0' : DataMem} (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0' d')
     (hag : ∀ p, ¬ T56 p → FillReads kind y a p → d'.get? p = d.get? p)
-    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a d0 d' := by
+    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a d0' d' := by
   obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, -, hnw, hmap, hT, hcols, hlast⟩ := h
   have hreg : ∀ p, InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (hT p hp) (by
