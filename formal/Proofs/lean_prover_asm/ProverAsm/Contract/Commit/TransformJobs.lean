@@ -303,16 +303,6 @@ def handRows (numNtts firstRow lr i : Nat) (f : Buf) : List K :=
 
 /-! ### The sink's calls in a row -/
 
-/-- `x` is `e` up to the sink's `Same`, but for the bytes `G`: the memory a run of the sink's calls
-leaves, against their effects, `G` the bytes their frames left unstated. -/
-def SinkRel (j : SinkJob) (G : BitVec 64 → Prop) (x e : DataMem) : Prop :=
-  ∃ d, j.Same d e ∧ SameOutside d x G
-
-/-- The bytes of the blocks of the job's heap `H` in `m'` that are not in `m`'s: the blocks a call of
-the sink from `m` to `m'` allocated and keeps. -/
-def NewHeap (H : DataMem → List (BitVec 64 × Nat)) (m m' : DataMem) (p : BitVec 64) : Prop :=
-  ∃ b ∈ H m', b ∉ H m ∧ InRange b.1 b.2 p
-
 /-- **The sink's calls compose** (one claim calling the sink on several blocks in a row), for its bytes `J`,
 its heap `H` and the caller's bytes `Out` that its effect keeps:
 - `refl`: `Same` is reflexive (`UpToBlocks.refl`);

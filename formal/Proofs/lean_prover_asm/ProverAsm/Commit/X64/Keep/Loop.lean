@@ -285,7 +285,8 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
-`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`); `J`'s bridge gives the sink's clauses
+`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes` with its bytes `A` off the
+window's words); `J`'s bridge gives the sink's clauses
 (`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
@@ -296,7 +297,11 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
     (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st)
+    {A : BitVec 64 → Prop} (hcomp : j.Composes Jb H A)
+    (hAw : ∀ b ≤ 1, ∀ p, InRange (keepArgs m0 msg b (g 48).toNat (g 42)).w
+      (8 * ((keepArgs m0 msg b (g 48).toNat (g 42)).windowRows * (keepArgs m0 msg b (g 48).toNat (g 42)).numNtts))
+      p → ¬ A p) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
       (PT rt σ0 T pool wp cell sc m0 msg J) g' s ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ AtStop s) st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p
@@ -324,7 +329,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
     (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
-      hsteps) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
+      hsteps hcomp (hAw b hb1)) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
