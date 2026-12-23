@@ -36,10 +36,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- A cut from `f` on: the frame, the `Leaves`, the GOT slots, the local area and the return slot
-(`f`'s), the constants (`constRs`, regions 10 to 23), then the regions `rs` (from 24). -/
+(`f`'s), the constants (`constRs`, regions 10 to 23), then the regions `rs` (from 24); dirty the
+frame and the ranges `dirty` (a region's writable bytes, such as a dispatch's). -/
 def cut2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 where
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0)
+    (dirty : List (Nat × Nat × Nat) := []) : Cut2 where
   i := i
+  ret := ret
   rs := baseRs ++ constRs ++ rs
   regs := (.rsp, .ptr 8 0) :: (.rbp, .ptr 0 40) :: regs
   words := pushW ++ gotW ++ constW 10 ++ words
@@ -48,7 +51,24 @@ def cut2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   bounds := alignB ++ constAl 10
   ro := roRs ++ constRo 10 ++ ro
   born := [8, 9] ++ born
-  dirty := [(0, 0, 48)]
+  dirty := (0, 0, 48) :: dirty
+
+/-- `IN_TASK`'s address: ghost 41 (ghost 40 plus its `@DTPOFF` at `bl`). -/
+abbrev taskG : Nat := 41
+
+/-- **A cut from `bl` on**: `cut2` with `IN_TASK`'s byte the shared region 24 (ghost 41, one byte,
+writable: a dispatch sets it and clears it), its address the word at `72(%rsp)` (`.ptr 24 0`, so a
+load of it is the region's pointer), the byte `task` (`0` outside a dispatch). A cut's own regions
+follow, from 25 (`own`). -/
+def cut3 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0)
+    (dirty : List (Nat × Nat × Nat) := []) (task : Sym := .lit 0) : Cut2 :=
+  cut2 i regs (⟨8, 72, 8, .ptr 24 0⟩ :: ⟨24, 0, 1, task⟩ :: words) ((taskG, 1) :: rs) al ro born ret
+    ((24, 0, 1) :: dirty)
+
+/-- A cut's own region `k`, after the shared ones (the frame, the `Leaves`, the GOT slots, the
+local area, the return slot, the constants, from `bl` on `IN_TASK`'s byte). -/
+abbrev own (k : Nat) : Nat := 25 + k
 
 namespace E
 
@@ -122,7 +142,7 @@ def Clone.vC (c : Clone) : Cut2 :=
       (if c.inRegs then [(.r10, .var c.blk)] else []) ++ c.keep) c.after
     (rs := [(32, 128), (33, 128)])
     (al := [(.bin .add .W64 c.src (.var 30), 24, 64), (.bin .add .W64 (.var c.blk) (.var 30), 25, 64)])
-    (ro := [24]) (born := [25])
+    (ro := [24]) (born := [24, 25])
 
 /-- The 16-byte loop's head: RSI, RCX the source and destination (34, 35), RAX the runs left (36),
 R14 the source's end (37). -/
@@ -135,7 +155,7 @@ def Clone.tC (c : Clone) : Cut2 :=
 def Clone.bC (c : Clone) : Cut2 :=
   cut2 (c.v + 21) ([(c.lenR, c.len), (.rbx, shl4 c.len), (.rsi, .ptr 24 0), (.rcx, .ptr 25 0),
       (.rax, .var 36), (.r14, .var 37)] ++ (if c.inRegs then [(.r9, .var c.blk)] else []) ++ c.keep)
-    c.after (rs := [(34, 16), (35, 16)]) (ro := [24]) (born := [25])
+    c.after (rs := [(34, 16), (35, 16)]) (ro := [24]) (born := [24, 25])
 
 /-- The first tree's `ones`. -/
 def c0 : Clone := ⟨49, 81, n0, .var 424, .r15, 28, [(.r12, .var 5), (.r13, .ptr 1 0)],
@@ -150,13 +170,14 @@ def c2 : Clone := ⟨204, 240, n2, .var 426, .r15, 39, [(.r12, n1), (.r13, .ptr 
   locW (.var 38) ++ wC0 ++ wV0 ++ wV1, wC2, false⟩
 
 /-- After the first clone (`.LBB384_13`): RAX its length, R15 its block. -/
-def j0 : Cut2 := cut2 111 [(.r12, .var 5), (.r13, .ptr 1 0), (.rax, n0), (.r15, .var 28)] (locW (.lit 8) ++ wC0)
+def j0 : Cut2 :=
+  cut2 111 [(.r12, .var 5), (.r13, .ptr 1 0), (.rax, n0), (.r15, .var 28)] (locW (.lit 8) ++ wC0) (ret := 126)
 
 /-- After the second (`.LBB384_23`). -/
-def j1 : Cut2 := cut2 187 [(.r12, n1), (.r13, .ptr 1 0), (.r15, .var 28)] (locW (.var 38) ++ wC0 ++ wV0)
+def j1 : Cut2 := cut2 187 [(.r12, n1), (.r13, .ptr 1 0), (.r15, .var 28)] (locW (.var 38) ++ wC0 ++ wV0) (ret := 204)
 
 /-- After the third (`.LBB384_33`); `__tls_get_addr` returns to 279. -/
-def j2 : Cut2 := cut2 267 [(.r13, .ptr 1 0)] wC2
+def j2 : Cut2 := cut2 267 [(.r13, .ptr 1 0)] wC2 (ret := 279)
 
 /-- `24 (D + 1)`, the layers' `Vec`'s bytes, as the code computes it. -/
 def d24 : Sym := .bin .add .W64 (.bin .add .W64 (.bin .mul .W64 (.var 26) (.lit 8)) (.lit 8))
@@ -173,13 +194,13 @@ def tl : Cut2 :=
 /-- `IN_TASK`'s `@DTPOFF`. -/
 def dtp : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
-/-- The layers' loop's words: the tree (`0` at `E`'s exit), `D`'s masks and multiples, `IN_TASK`'s address. -/
+/-- The layers' loop's words: the tree (`0` at `E`'s exit), `D`'s masks and multiples (`IN_TASK`'s
+address at 72 is `cut3`'s). -/
 def wL : List Write :=
   [⟨8, 128, 8, .lit 0⟩, ⟨8, 576, 8, .bin .add .W64 (.var 26) (.bin .mul .W64 (.var 26) (.lit 2))⟩,
     ⟨8, 288, 8, .un .neg .W64 (.bin .and .W64 (.var 26) (.lit 18446744073709551612))⟩,
     ⟨8, 280, 8, .bin .and .W32 (.un .trunc .W32 (.var 26)) (.lit 124)⟩,
-    ⟨8, 600, 8, .bin .and .W32 (.un .trunc .W32 (.var 26)) (.lit 112)⟩,
-    ⟨8, 72, 8, .bin .add .W64 (.var 40) (.label dtp)⟩]
+    ⟨8, 600, 8, .bin .and .W32 (.un .trunc .W32 (.var 26)) (.lit 112)⟩]
 
 /-- The words the layers' loop keeps: those of `E` but the clones' `Vec`s at 672 and 696 (its
 scratch, the layers it built). -/
@@ -187,10 +208,11 @@ def wB : List Write :=
   locW (.var 38) ++ wC0 ++ [⟨8, 2912, 8, .var 5⟩, ⟨8, 1200, 8, n1⟩, ⟨8, 1720, 8, .var 28⟩,
     ⟨8, 2304, 8, n2⟩, ⟨8, 632, 8, .var 39⟩] ++ wT ++ wL
 
-/-- `E`'s walks' stops: its cuts, `bl` and its panics. -/
+/-- `E`'s walks' stops: its cuts, `bl`, and the calls of stop entries (`panic_fmt` at 9044,
+`handle_error` at 9106): a walk runs through a panic (`.LBB384_1103`, `.LBB384_1110` to `_1112`) to
+the call, whose return address is not its cut's, so the call is a stop of its own (`stop_call`). -/
 def stops : List Nat :=
-  [49, 81, 99, 102, 111, 126, 158, 176, 179, 187, 204, 240, 258, 261, 267, 279, 310,
-    9040, 9095, 9098, 9101]
+  [49, 81, 99, 102, 111, 126, 158, 176, 179, 187, 204, 240, 258, 261, 267, 279, 310, 9044, 9106]
 
 end E
 
@@ -198,7 +220,7 @@ open E in
 /-- **The layers' loop's head** (`.LBB384_35`, directive 310) for the first tree, `E`'s exit: the
 tree `0` (at `128(%rsp)`), RAX `96 · 0`. `BL` unrolls the three trees, each with its own head. -/
 def bl : Cut2 :=
-  cut2 310 [(.rax, .lit 0), (.r15, .lit 576460752303423488)] wB
+  cut3 310 [(.rax, .lit 0), (.r15, .lit 576460752303423488)] wB (ret := 339)
 
 end
 
