@@ -158,7 +158,7 @@ theorem Rt.bytes {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {
     (hb : b ∈ todo) {o : Nat} (ho : o < b.2) :
     d.get? (b.1 + BitVec.ofNat 64 o) = dh.get? (b.1 + BitVec.ofNat 64 o) :=
   let ⟨_, _, ht⟩ := h
-  (ht.2 b hb).2.2 o ho
+  (ht.2 b hb).2.2.1 o ho
 
 /-- A block still to give back does not wrap around. -/
 theorem Rt.noWrap {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {b : HeapBlock}

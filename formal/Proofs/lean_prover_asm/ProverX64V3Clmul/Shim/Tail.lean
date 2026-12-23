@@ -311,7 +311,7 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
     · rw [hrdi1]
       refine hr.programAt
         (prog_at hA0 hA hr (progW_mk st) fun i hi ↦ hkeep _ (by omega) (by omega))
-        fun b hb i hi ↦ (ht1.2 b (by simpa using hb)).2.2 i hi
+        fun b hb i hi ↦ (ht1.2 b (by simpa using hb)).2.2.1 i hi
     · rw [hrdi1]
       intro q hq
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq

@@ -13,8 +13,7 @@ public meta import ProverX64V3Clmul.Shim.Heap
 `QCall`: the facts before the call (`callProve`): the run's blocks to give back as `start` left
 them, the program's copy (ghosts `100` on), the witness's `Vec`, the public input's words (`60` on)
 and the rate (`23`), the rate and the buffer checked. The helpers for `cpu::prove`'s precondition there (`prog_at'`,
-`frame_field`, `witness_frame`, `callerObjs_frame`) and for `PF` past it (`word_eq`,
-`resultAt_congr`, `resM13`).
+`frame_field`, `witness_frame`, `callerObjs_frame`) and for `PF` past it (`word_eq`, `resM13`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -123,32 +122,6 @@ theorem callerObjs_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
   obtain ⟨o, n, rfl, h1, h2, h3⟩ := hL q hq
   exact callerObj_frame he hn hk hrsp h1 h2 h3 _ (List.mem_singleton_self _)
 
-/-- `ResultAt` reads the result's first 13 words. -/
-theorem resultAt_congr {T : Types} {pcOf : T.ExecError → Nat}
-    {faultOf : T.ExecError → ProverAsm.Model.Execute.Fault} {f f' : Nat → Nat} {d : DataMem}
-    {res : Except (ProveError T) (List UInt8)} {bl : List HeapBlock} (hf : ∀ k < 13, f' k = f k)
-    (h : ResultAt pcOf faultOf f d res bl) : ResultAt pcOf faultOf f' d res bl := by
-  match res, h with
-  | .ok bs, h =>
-    simp only [ResultAt] at h ⊢
-    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega), hf 3 (by omega)]
-  | .error (.invalidRate _), h =>
-    simp only [ResultAt] at h ⊢
-    rwa [hf 0 (by omega)]
-  | .error (.execution e), h =>
-    simp only [ResultAt] at h ⊢
-    rwa [hf 0 (by omega), hf 1 (by omega), hf 3 (by omega), hf 4 (by omega), hf 5 (by omega),
-      hf 12 (by omega)]
-  | .error (.unconstrainedReads _), h =>
-    simp only [ResultAt] at h ⊢
-    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega)]
-  | .error (.witnessOutOfRange _), h =>
-    simp only [ResultAt] at h ⊢
-    rwa [hf 0 (by omega)]
-  | .error .grindFailed, h =>
-    simp only [ResultAt] at h ⊢
-    rwa [hf 0 (by omega)]
-
 /-- The result's words as `cpu::prove`'s call's memory results. -/
 def resM13 : List (Nat × Nat × Nat) := (List.range 13).map fun k ↦ (0, 48 + 8 * k, 70 + k)
 
@@ -195,9 +168,9 @@ theorem todo_owned {σ σ' : RtState} {old bl : List HeapBlock} {dh : DataMem} {
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · rcases List.mem_append.mp hb with hb | hb
-    · obtain ⟨-, hl, hnew⟩ := hO.2 b hb
-      exact ⟨hl, fun i hi ↦ fresh_of_new hn hk (hnew i hi), fun _ _ ↦ rfl⟩
-    · exact ⟨hold b hb, (ht.2 b hb).2.1, fun _ _ ↦ rfl⟩
+    · obtain ⟨hpos, hl, hnew⟩ := hO.2 b hb
+      exact ⟨hl, fun i hi ↦ fresh_of_new hn hk (hnew i hi), fun _ _ ↦ rfl, hpos⟩
+    · exact ⟨hold b hb, (ht.2 b hb).2.1, fun _ _ ↦ rfl, (ht.2 b hb).2.2.2⟩
 
 /-- A byte of the frame's range `n` bytes from `o` is held. -/
 theorem frame_held (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize + 8) {a : BitVec 64}
@@ -278,14 +251,14 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb ↦ hfresh b (List.mem_append_left _ hb)⟩, ?_,
       fun j hj ↦ ?_, ?_, ?_, ?_⟩
     · rw [hrsi]
-      refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2 i hi
+      refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2.1 i hi
       rw [addr_add, hkeep _ (by omega) (by rw [hr.pbytes] at hi; omega), ← addr_add]
       exact prog_at' hA0 hA hr hp.gw (fun w hw ↦ by simp [callProve, mk, hw]) i hi
     · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
-      exact witness_frame hr fun b hb i hi ↦ (ht1.2 b (List.mem_append_left _ hb)).2.2 i hi
+      exact witness_frame hr fun b hb i hi ↦ (ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi
     · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
       exact witness_frame hr fun b hb i hi ↦
-        (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2 i hi)
+        (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi)
     · rw [hrcx, hp.gw.wlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hr.wlen]
     · rw [hr8, ← hp.pub j hj, ← frame_field hA0 hA (off := 376) (g0 := 60) (n := 6)
         (fun w hw ↦ by simp [callProve, mk, hw]) hj]
@@ -339,7 +312,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
           · exact .inr (.inl (hscr a h))
           · exact .inr (.inr (.inl h))
           · exact .inr (.inr (.inr h)))
-        (fun b hb ↦ hkl b (ht1.2 b hb).1)
+        (fun b hb ↦ hkl b (ht1.2 b hb).1 (ht1.2 b hb).2.2.2)
         fun b hb i hi h ↦ (hslot _ h).not_fresh ((ht1.2 b hb).2.1 i hi)
     have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
       rcases hown' a ha with h | h
@@ -359,7 +332,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
       hp.gw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hp.gw.len)
         ((hg' _ 67 (by omega)).trans hp.gw.fpc) hp.gw.lt,
-      fun b hb i hi ↦ (hto.2 b hb).2.2 i hi, hp.rate, hp.buf, (hg' _ 22 (by omega)).trans hp.outp,
+      fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hp.rate, hp.buf, (hg' _ 22 (by omega)).trans hp.outp,
       resultAt_congr (fun k hk ↦ ?_) hres⟩
     · have := he.rsp
       have hbt := Ctx.base_toNat he
