@@ -16,6 +16,7 @@ public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 public import LeanVM.Guest.CoreMode.Fam.PcsStaticRuns
+public import LeanVM.Guest.CoreMode.Fam.PcsWindowsRuns
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.B1.Pcs.Shape
 public import LeanVM.Guest.B1.Eq.MeaningP
@@ -143,6 +144,14 @@ def positionsPosts : List CalleePost :=
     (specId levelPositionsS [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [],
       positionsRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p), [], [])
 
+/-- `level_positions`' arm of a pair guarantees, behind the windows pointer of each query it decodes, the cells of
+the pair's windows and one more (`windowsPtrRuns`): what the level's tree reads. -/
+def windowsPosts : List CalleePost :=
+  (List.range pcsPairs).map fun p ↦
+    (specId levelPositionsS [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [], [], [],
+      windowsPtrRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p)
+        ((pcsTab Data.arr_PCS_PAIR_DEPTH p - pcsTab Data.arr_PCS_PAIR_CAP p) / qw + 1))
+
 /-- A tree guarantees the folds' run past the positions, below `n_g`'s exponent. -/
 def treePost (t : FnId) : CalleePost := (t, [], [⟨⟨[(0, 1)], qFold⟩, 1, .num 0, .val 3⟩], [], [])
 
@@ -151,19 +160,19 @@ def plusPosts : List CalleePost :=
   (List.range (guest_const% PCS_N_SIZES)).map fun a ↦
     (plusOneRunNames.getD (pcsMinVars + a) 0, [], [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num (pcsMinVars + a)⟩], [], [])
 
-/-- What level `0`'s return obligation cites of its callees. -/
+/-- What level `0`'s obligations cite of its callees: at return, and before its tree (`windowsPosts`). -/
 def firstPosts : List CalleePost :=
-  foldPosts ++ pointPosts ++ positionsPosts ++ [treePost fn_idx% «pcs_tree__L1_L6»]
+  foldPosts ++ pointPosts ++ positionsPosts ++ windowsPosts ++ [treePost fn_idx% «pcs_tree__L1_L6»]
 
-/-- What a level between's return obligation cites of its callees. -/
+/-- What a level between's obligations cite of its callees: at return, and before its tree (`windowsPosts`). -/
 def levelPosts : List CalleePost :=
-  foldPosts ++ pointPosts ++ positionsPosts ++ [treePost fn_idx% «pcs_tree__L0_L5»]
+  foldPosts ++ pointPosts ++ positionsPosts ++ windowsPosts ++ [treePost fn_idx% «pcs_tree__L0_L5»]
 
-/-- What the final level's return obligation cites of its callees. -/
-def finalPosts : List CalleePost := foldPosts ++ closingPosts
+/-- What the final level's obligations cite of its callees: at return, and before its tree (`windowsPosts`). -/
+def finalPosts : List CalleePost := foldPosts ++ closingPosts ++ windowsPosts
 
 /-- **The callees' static guarantees their obligations cite** (`FnReg.semPostOf`): the levels' and the final
-level's at return, `pcs_open`'s before it enters the glued weights' loop. -/
+level's at return and before their tree, `pcs_open`'s before it enters the glued weights' loop. -/
 def semPosts : List (FnId × List CalleePost) :=
   [(fn_idx% «pcs_level__L1_L6», firstPosts), (fn_idx% «pcs_level__L0_L5», levelPosts),
     (fn_idx% «pcs_final», finalPosts), (fn_idx% «pcs_open», plusPosts)]
