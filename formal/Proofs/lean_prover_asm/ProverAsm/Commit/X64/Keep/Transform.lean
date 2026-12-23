@@ -103,9 +103,15 @@ def JFrame (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
   ∀ os i σ lines (d d' : MachineData), J os i σ lines d → Kept d.dmem d'.dmem →
     SameOutside d.dmem d'.dmem (fun a => Prot σ0 T sc m0 a ∧ ¬ InRange (frameAt m0 1344) 328 a) → J os i σ lines d'
 
-/-- **The sink's clauses of `TransformPre`** at `transform`'s call `d` (`Sr` bytes of stack), for the arguments
-`a`, the table's buffers at `ev` and `tb`, the scratches holding `lines`. -/
-def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
+end
+
+section
+variable [Host]
+
+/-- **The sink's clauses of `TransformPre`** at `transform`'s call `d` (`Sr` bytes of stack, the sink's `Ss`), for
+the arguments `a`, the table's buffers at `ev` and `tb`, the scratches holding `lines`. -/
+def SinkClauses (rt : Runtime) (Sr Ss : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (m0 : MachineData)
     (a : TransformArgs) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (ev tb : BitVec 64) (d : MachineData) : Prop :=
   let k := a.blockLog T
@@ -115,8 +121,8 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
     (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d.dmem) ∧
     (∀ p, InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell d.dmem p →
       ¬ Jb p) ∧
-    SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows k blk) j.Inv Jb H
-      (a.claimReady j k)
+    SinkAdmissible Host.exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
+      (j.Ready a.firstRow a.windowRows k blk) j.Inv Jb H (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
         sc.regions T) (a.windowRows / 2 ^ k) ∧
@@ -124,13 +130,18 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
 base with the runtime after the dispatches so far. -/
-def SinkReady (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def SinkReady (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
-    SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d
+    SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d
+
+end
+
+section
+variable [Kraken.Labels]
 
 /-- **A byte the sink may take** besides the builder's slot and the runtime's: of the memory the runtime could
 change at the start (the scratches then holding `lines`), or of a block live at `σ` that was not then, in neither
@@ -775,7 +786,7 @@ end
 /-! ## `transform`'s entry -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **At `transform`'s call** from `cL` (`wL`'s leaf), the window `w = g48` of `2^b` (`b = g38`): the runtime after
@@ -784,7 +795,7 @@ the dispatches so far, the table, the window's buffer and `J` as at the cut, and
 theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st)
     (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
@@ -794,7 +805,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
         st1.data ∧
-      TransformPre rt Sr σ T pool wp cell { sc with lines := lines }
+      TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines }
         (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H st1.data := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, σ, lines, ev, tb, hrt, hnl, hfb, hlb, hal, hJ⟩ := hA.p
   have hS8 : 8 ≤ S := by omega
@@ -863,7 +874,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩
   have hCR := call_regions (msg := msg) h hSr hrt1 hrsp hfb1 hlb hpos hft1
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
-  have hSK : SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
+  have hSK : SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
       j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1
   obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP⟩ := hSK
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
