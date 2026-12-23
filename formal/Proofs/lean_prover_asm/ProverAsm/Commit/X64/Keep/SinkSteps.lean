@@ -71,7 +71,7 @@ def SinkCallPre (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec
     (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
     OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
     GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
-    ∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p
+    (∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p) ∧ HeapOffStack S H m
 
 /-- `SinkSpec`'s postcondition with the memory `e` the call is to leave up to `Same` (definitionally
 `SinkSpec`'s, with `e := j.eff first xs m.dmem`). -/
@@ -81,7 +81,7 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (J : BitV
     RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ 0 noLines m.dmem p) ∧
-    (∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live) ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
+    HeapOld H σ m m' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
       (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
     Saved m m' ∧ m'.df = false

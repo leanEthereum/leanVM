@@ -312,7 +312,7 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hbJ : ∀ q, InRange e.best 8 q → GrindJ e data q := fun q hq ↦ ⟨_, List.mem_cons_self .., hq⟩
   refine hd T (grindJob data) 0 w0 _ Eq _ _ (grindW e.best) (fun _ ↦ GrindJ e data)
     (InRange e.best 8) _ _ (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True)
-    (upToBlocks_eq _) ((grind_jobSpec hcl hS T tbs off cell data e tmpl pos bits w).in _)
+    (upToBlocks_eq _) ((grind_jobSpec hcl hS T tbs off cell data e tmpl pos bits w).in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl)
     ⟨fun c d ↦ sameOutside_grindEff _ _ c d, fun c d d' hdd q hq ↦ ?_,
       fun c i hi ↦ ⟨fun h ↦ hcell i hi (hbJ _ h), hcell i hi⟩⟩

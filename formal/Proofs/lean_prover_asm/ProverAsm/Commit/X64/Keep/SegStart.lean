@@ -316,7 +316,7 @@ after the closure's tail jump from a call of the sink (`SinkCallAt`) whose envir
 memory that meets the sink's invariant (the tables `absorbTabs`, the `call_mut` slot's bytes `sb` holding the
 closure, `hvt`) and represents `x` holds `AbsorbPreW` of `x`'s builder, the flags `flagsOf` and the blocks
 done `flagsDone`, given: the builder's own bytes the job's (`hJ`), its buffers and the flags blocks of the
-job's heap (`hHb`, `hHf`), the flags off the call's stack (`hfS`), the tables aligned (`halign`), the leaf
+job's heap (`hHb`, `hHf`, which with `SinkCallAt`'s `HeapOffStack` puts the flags off the call's stack), the tables aligned (`halign`), the leaf
 hasher one `new` builds, the counters below `2^64`, and the rows nonempty, below `2^63` bytes, from a leaf at
 most the leaf count. -/
 theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
@@ -332,10 +332,12 @@ theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     (hJ : ∀ q, InRange p mbBytes q ∨ MerkleOwn p np up uptr N cut (absorbTabs sb) q → J q)
     (hHb : ∀ r ∈ (merkleRegions p np up uptr N cut []).tail, r ∈ H m.dmem)
     (hHf : OnceDone p m.dmem → (flagsPtr p m.dmem, flagsLen p m.dmem) ∈ H m.dmem)
-    (hfS : OnceDone p m.dmem → ∀ i < flagsLen p m.dmem, ¬ scratchRet m S (flagsPtr p m.dmem + BitVec.ofNat 64 i))
     (hfirst : first ≤ N) (hxs : 0 < xs.length) (hxs63 : 8 * xs.length < 2 ^ 63) :
     AbsorbPreW rt S cx.sh.lanes σ x.1 np up ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs m1 := by
-  obtain ⟨hrt, -, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH⟩ := hc
+  obtain ⟨hrt, -, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩ := hc
+  have hfS : OnceDone p m.dmem → ∀ i < flagsLen p m.dmem,
+      ¬ scratchRet m S (flagsPtr p m.dmem + BitVec.ofNat 64 i) :=
+    fun ho i hi ↦ hHS _ (hHf ho) _ (Runtime.inRange_add hi)
   obtain ⟨hd, hdf1, -, hregs⟩ := ht
   have hrsp : rspOf m1 = rspOf m := by unfold rspOf; exact hregs .rsp (by decide)
   have hrdx : reg m1 .rdx = reg m .rdx := hregs .rdx (by decide)

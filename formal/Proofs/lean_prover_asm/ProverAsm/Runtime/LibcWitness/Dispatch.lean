@@ -129,7 +129,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
         h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
           ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6.2⟩
     · exact fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
-        h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ =>
+        h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, _⟩ =>
           ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
   obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP

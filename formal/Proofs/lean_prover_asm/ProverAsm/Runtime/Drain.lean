@@ -35,13 +35,17 @@ theorem InvFrame.runClaims {Inv : DataMem → Prop} {W : Claim → BitVec 64 →
     InvFrame.runClaims h hw hk cs (eff c d)
       (h d _ hd (hk c d) fun p hp ↦ hw c d p fun h' ↦ hp ⟨c, h'⟩)
 
-/-- `JobSpec` gives `JobSpecIn` for every `Fresh`: its precondition is the weaker. -/
+/-- `JobSpec` gives `JobSpecIn` for every `Fresh` when the job's heap is empty: its precondition is the
+weaker, and an empty heap gains nothing (`HeapOld`). -/
 theorem JobSpec.in [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
     {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} (h : JobSpec rt S T tbs off job cell Inv J Ready eff Same H)
-    (Fresh : BitVec 64 → Prop) : JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
-  fun c hc σ lines m hm ↦ h c hc σ lines m hm.1
+    (hH : ∀ d, H d = []) (Fresh : BitVec 64 → Prop) :
+    JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
+  fun c hc σ lines m hm ↦ (h c hc σ lines m hm.1).mono fun _ h' ↦ h'.imp_left
+    fun ⟨hpc, hrsp, σ', lines', h1, h2, h3⟩ ↦
+      ⟨hpc, hrsp, σ', lines', h1, h2, h3, fun _ hb ↦ absurd (hH _ ▸ hb) List.not_mem_nil⟩
 
 /-- **What the runtime could hand out after a claim it could hand out before**: a claim's runtime
 step (`RtStep`) that keeps mapped memory mapped hands out only what the runtime owned, unmapped
