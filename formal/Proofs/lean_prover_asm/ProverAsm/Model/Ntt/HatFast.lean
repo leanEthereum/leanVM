@@ -1,5 +1,4 @@
 import Spec.Prover.Whir
-import ProverAsm.Heavy
 import ProverAsm.Fast
 import Mathlib.Tactic.IntervalCases
 
@@ -11,8 +10,8 @@ import Mathlib.Tactic.IntervalCases
 spent most of their cost there. `hatTable64` is the same table as a literal, proved equal once
 (`hatTable64_eq`), and `hatAtFast`, `nttTwiddlesFast` and `queryTableAFast` read it; each equals the
 specification's function (`hatAtFast_eq`, `nttTwiddlesFast_eq`, `queryTableAFast_eq`), so a check may
-evaluate the fast form. Nothing in the specification or in a proof depends on this module. The equality is evaluated on the
-specification's copy compiled with the fields' fast forms (`ProverAsm.Fast`).
+evaluate the fast form. Nothing in the specification or in a proof depends on this module. The kernel checks the
+equality row by row (`decide +kernel`, about three seconds a row).
 -/
 
 namespace ProverAsm.Model.Ntt
@@ -42,14 +41,14 @@ the kernel's check of each is small. -/
 theorem vanStep : ∀ c, c < 63 →
     (rowOf vanBits c).map (fun v ↦ v * v + (rowOf vanBits c).getD c 0 * v) = rowOf vanBits (c + 1) := by
   intro c hc
-  interval_cases c <;> heavy_decide
+  interval_cases c <;> decide +kernel
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
 theorem vanRow_eq : ∀ c, c < 64 → vanRow c = rowOf vanBits c := by
   intro c
   induction c with
-  | zero => intro _; heavy_decide
+  | zero => intro _; decide +kernel
   | succ c ih =>
     intro hc
     rw [vanRow, ih (by omega)]
@@ -63,7 +62,7 @@ theorem hatStep : ∀ c, c < 64 →
       let inv := (r.getD c 0)⁻¹
       r.map (· * inv)) = rowOf hatBits c := by
   intro c hc
-  interval_cases c <;> heavy_decide
+  interval_cases c <;> decide +kernel
 
 /-- **The literal is the specification's table.** -/
 theorem hatTable64_eq : hatTable64 = hatTable := by
