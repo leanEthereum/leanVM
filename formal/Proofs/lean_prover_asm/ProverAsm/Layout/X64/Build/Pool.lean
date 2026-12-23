@@ -115,7 +115,7 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
     (hkl : ∀ i < T, lineBlock (sc.lines i) ∈ σ.live → lineBlock (sc.lines i) ∈ σ'.live) {X : BitVec 64 → Prop}
     (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ X q)
     (hX : ∀ q, X q → ¬ PoolMem pool wp T d q ∧ ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
-    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone) :
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ X q) :
     PoolReady σ' T pool wp cell sc d' := by
   obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, hT1⟩, hpp, ⟨w0, hcell, hw0⟩, hts, hoff⟩ := h
   obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, hmw, hnww, hiso, hnp⟩ := hpp.pool
@@ -197,11 +197,12 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
   · have hq := hpm q hq
     by_cases hbo : b ∈ σ.live
     · exact hoff q hq b hbo hin
-    rcases hnew b hb hbo q hin with ho | hn
+    rcases hnew b hb hbo q hin with ho | hn | hx
     · exact hpp.own q hq ho
     · have := hiso q hq
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
+    · exact (hX q hx).1 hq
 
 end
 
@@ -341,7 +342,8 @@ theorem poolReady_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (hnew : ∀ b ∈ σ.live, b ∉ σs.live → ∀ q, InRange b.1 b.2 q → σs.own q ∨ Unm m0 q) :
     PoolReady σ T pool wp cell sc d.dmem :=
   PoolReady.transfer h.2.2.2.2.1 hk (fun q hq => hK q (.inl hq)) (fun _ _ hb => hkl _ hb)
-    (X := fun _ => False) (fun q hq => (hσ q hq).imp_right .inl) (fun _ h => h.elim) hnew
+    (X := fun _ => False) (fun q hq => (hσ q hq).imp_right .inl) (fun _ h => h.elim)
+    fun b hb hn q hq => (hnew b hb hn q hq).imp_right .inl
 
 /-- **The live blocks along the fragment**: the start's still live, each new one of bytes the start's runtime owned
 or that were not data memory then. -/
