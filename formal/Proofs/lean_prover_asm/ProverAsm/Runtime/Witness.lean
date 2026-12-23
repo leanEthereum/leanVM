@@ -345,11 +345,12 @@ theorem drainState :
       unfold poolMem scratchMem
       have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
         omega
-      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      rcases this with h | h | h | h | h | h <;> mapped_byte,
+    by unfold NoWrap scratchCellBytes; decide⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega⟩ <;>
+      bv_omega, by simp [lineBlock, scratchEmpty, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
 /-- `σ0` with one live block, the job's environment word at `0x4200`, which the job keeps as its
@@ -467,11 +468,12 @@ theorem tlsScratch :
       unfold tlsMem
       have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
         omega
-      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      rcases this with h | h | h | h | h | h <;> mapped_byte,
+    by unfold NoWrap scratchCellBytes; decide⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega⟩ <;>
+      bv_omega, by simp [lineBlock, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
