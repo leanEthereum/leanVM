@@ -353,7 +353,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
   have hbad : ∀ cc ∈ unlockBad, cc.1.eval env = !cc.2 := by
     intro cc hcc
     simp only [unlockBad, List.mem_cons, List.not_mem_nil, or_false] at hcc
-    rcases hcc with rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hcc with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · show (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64
         (BinOp.apply .shl .W64 (env.load 3 0 8) (BitVec.ofNat 64 1))
         (BinOp.apply .shl .W64 (env.load 3 0 8) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0)) = false
@@ -374,6 +374,13 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     · show (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 2 552 8) (env.load 2 552 8))
         (BitVec.ofNat 64 0)) = false
       rw [eval_load (v := 0) hpay]; decide
+    · show CmpOp.apply .eq .W64 (BinOp.apply .and .W64
+        (BinOp.apply .shl .W64 (env.load 3 0 8) (BitVec.ofNat 64 1))
+        (BinOp.apply .shl .W64 (env.load 3 0 8) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = true
+      rw [eval_load (v := 0) (by
+        show WordAt st.data.dmem (addrOf globalPanicCountLabel + BitVec.ofNat 64 0) 8 0
+        rw [BitVec.add_zero]; exact hnp)]
+      decide
   refine walk_cases hp hU hwf (leavesOk_retOk okU) hpc hm0 fun lf hlf st' h' ↦ ?_
   obtain ⟨hm', hcs, hpc'⟩ := h'
   have hg := leaf_good okU hbad hlf hcs
