@@ -488,7 +488,7 @@ end
 `memset` and `memcpy`, for every runtime `rt` (a step of `step0In` only names it for `calloc`):
 `LeafHashSpec S`, each step of the run reading only `leafHashRd` and writing only `leafHashWr` of the
 entry state, a call of `memset` or `memcpy` one step within them (`step0In`, `LeafCallIn`). -/
-def LeafHashSpecIn [Host] (S : Nat) : Prop :=
+@[expose] def LeafHashSpecIn [Host] (S : Nat) : Prop :=
   ∀ rt m, LeafHashPre S m →
     Eventually (step0In Host.exe rt (leafHashRd S m) (leafHashWr S m)) (RetOf (LeafHashPost S) m)
       ⟨m, Kraken.label! leafHashSym⟩
