@@ -18,7 +18,8 @@ names each (`pc`, `fp`, `F`, `fill` into the frame's 1416; `o_m0` to `o_m3` into
 Offsets are the frame region's (RSP is 8 into it): the code's `N(%rsp)` is the frame's `N + 8`.
 
 Every cut of B is G's before the result's buffer (`buf := false`) with B's label regions (`labsB`, regions 10 to
-49) and their words; the blocks the code fills are regions from 50 on.
+49); the blocks the code fills are regions from 50 on. A cut does not carry the label regions' words: a walk that
+reads them starts from the cut with those it reads (`withRo`, a part of `labWB`, and `alignB`'s alignment).
 
 Ghosts: those of G's cuts below 31; 31 to 42 the three `cols`' columns (`clB`'s first twelve); 54 and 55 the
 columns' capacity and pointer; from 60 the label regions.
@@ -36,13 +37,13 @@ set_option Elab.async false
 /-- `keccak_columns`' length, which phase B keeps in RBX. -/
 abbrev lenB : Nat := keccakColumnsRs.length
 
-/-- A cut of phase B at `i`: G's before the result's buffer, with B's label regions and their words. -/
+/-- A cut of phase B at `i`: G's before the result's buffer, with B's label regions. -/
 def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (blks : List (Nat × Nat) := [])
     (ret : Nat := 0) : Cut2 :=
-  cutG i regs (labWB ++ words) blks ret (buf := false) (labs := labsB)
+  cutG i regs words blks ret (buf := false) (labs := labsB)
 
 /-- Phase B's cut directives: each call's return. -/
-def cutsB : List Nat := [258, 280, 302, 320, 419]
+def cutsB : List Nat := [258, 280, 302, 320, 419, 421, 423, 427, 429, 440, 446]
 
 /-- The columns' header at the frame's 1176: capacity (ghost 54), pointer (ghost 55), length `lenB`. -/
 def hdrW : List Write := [⟨0, 1176, 8, .var 54⟩, ⟨0, 1184, 8, .var 55⟩, ⟨0, 1192, 8, .lit lenB⟩]
@@ -72,6 +73,21 @@ in R15; `col(pc, 1)` returns to 419. -/
 def bC3 : Cut2 := cutB 320 (bR1 ++ [(.r15, .label keccakHeadLabel)]) (bW1 ++ colsW 200 4 35 ++ colsW 1416 4 39)
   (ret := 419)
 
+/-- The registers from the third `cols` on: `bR1`, `KECCAK_HEAD` (R15). -/
+def bR3 : List (Reg64 × Sym) := bR1 ++ [(.r15, .label keccakHeadLabel)]
+
+/-- The words from `Flushes::default()` on: `fill` at the frame's 1384, `o_m0` to `o_m3` at 200, `o_tail`, `o_b8`,
+`o_cap`, `o_out` at 336, 328, 360, 392, `o_x0` and `o_x1` (13, 14) at 1400 and 1408, `79` at 1392, `81` at 1280,
+and the `place` columns (`.LCPI1172_3`, `.LCPI1172_4`: 84 to 91) at 920. -/
+def bWS : List Write :=
+  [⟨0, 1384, 8, .var 34⟩] ++ colsW 200 4 35 ++
+    [⟨0, 336, 8, .var 39⟩, ⟨0, 328, 8, .var 40⟩, ⟨0, 360, 8, .var 41⟩, ⟨0, 392, 8, .var 42⟩,
+      ⟨0, 1400, 8, .lit 13⟩, ⟨0, 1408, 8, .lit 14⟩, ⟨0, 1392, 8, .lit 79⟩, ⟨0, 1280, 8, .lit 81⟩] ++
+    (List.range 8).map fun j => ⟨0, 920 + 8 * j, 8, .lit (84 + j)⟩
+
+/-- After `col(pc, 1)`: its form at the frame's 1416, the `Flushes` at 1176; `malloc(8)` returns to 421. -/
+def bC : Cut2 := cutB 419 bR3 bWS (ret := 421)
+
 /-- `bEnd`: phase B done, KECCAK's `Flushes` at the frame's 88, the columns' capacity at 384 and pointer at 376,
 their length in RBX; `free` (the cells' `Vec`) returns to 1294 at phase C's `malloc`. -/
 def bEnd : Cut2 := cutB 1277 [(.rbx, .lit lenB)] [] (ret := 1294)
@@ -79,8 +95,9 @@ def bEnd : Cut2 := cutB 1277 [(.rbx, .lit lenB)] [] (ret := 1294)
 /-- The 32-byte tables `.LCPI1172_3` to `.LCPI1172_21` (regions 29 to 47) 32-aligned, as `vmovaps` reads them. -/
 def alignB : List (Sym × Nat) := (List.range 19).map fun j => alignFactAt (29 + j) 0 32
 
-/-- A cut of B with `alignB`'s facts besides, for a walk that reads the 32-byte tables. -/
-def withAlign (c : Cut2) : Cut2 := { c with bounds := c.bounds ++ alignB }
+/-- A cut of B for a walk that reads read-only data: the label regions' words `ws` (a part of `labWB`) and
+`alignB`'s facts besides. -/
+def withRo (c : Cut2) (ws : List Write) : Cut2 := { c with words := c.words ++ ws, bounds := c.bounds ++ alignB }
 
 end
 
