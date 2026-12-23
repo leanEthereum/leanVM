@@ -939,8 +939,9 @@ def poolStaticBytes : Nat := 12
 
 /-- **The bytes a dispatch reads**: the pool's memory (`PoolMem`), `TOPOLOGY`'s 20 bytes (`topoBytes`), the
 12 of `POOL` (`poolStaticBytes`: its word and its `Once` state), the dispatcher's `WORKER_ID` at `cell`
-(8 bytes) and `GLOBAL_PANIC_COUNT` (8 bytes). The statics' padding (`DispatchStatics` takes `TOPOLOGY`'s
-and `POOL`'s whole 24 and 16 bytes) is not among them. -/
+(8 bytes) and `GLOBAL_PANIC_COUNT` (8 bytes). The statics' padding, `TOPOLOGY + 20` to `+ 23` and `POOL + 12`
+to `+ 15`, is not among them: the pinned assembly sizes the statics `.size … TOPOLOGY, 24` and
+`.size … POOL, 16`, and the pool never reads those bytes (`DispatchStatics` takes the whole 24 and 16). -/
 def DispatchReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (d : DataMem)
     (q : BitVec 64) : Prop :=
   PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) topoBytes q ∨

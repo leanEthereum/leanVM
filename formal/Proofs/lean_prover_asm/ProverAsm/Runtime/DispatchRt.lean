@@ -235,6 +235,22 @@ theorem PoolReads.of_dispatchReads {p wp : BitVec 64} {T : Nat} {cell : BitVec 6
     {off : Nat} {d : DataMem} {q : BitVec 64} (h : DispatchReads p wp T cell d q) : PoolReads p wp T cell tbs off d q :=
   .inl h
 
+/-- `TranscriptTier`'s `GLOBAL_PANIC_COUNT` is the pool's (`globalPanicCountLabel`). -/
+theorem panicCountAddr_eq : ProverAsm.Statement.TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel :=
+  rfl
+
+/-- **A byte a dispatch reads is `GLOBAL_PANIC_COUNT`'s or a shared one** (`DispatchShared`, which takes the
+statics' padding too). The converse fails on the padding, `TOPOLOGY + 20` to `+ 23` and `POOL + 12` to `+ 15`. -/
+theorem DispatchReads.panic_or_shared {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {d : DataMem}
+    {q : BitVec 64} (h : DispatchReads p wp T cell d q) :
+    InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q ∨ DispatchShared p wp T cell d q := by
+  rcases h with h | h | h | h | h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl (by unfold InRange topoBytes at *; omega)))
+  · exact .inr (.inr (.inr (.inl (by unfold InRange poolStaticBytes at *; omega))))
+  · exact .inr (.inr (.inr (.inr h)))
+  · exact .inl h
+
 /-- A byte the pool reads (`PoolReads`) is one a dispatch reads (`DispatchReads`) or a byte of a `SCRATCH` cell. -/
 theorem PoolReads.cases {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
     {d : DataMem} {q : BitVec 64} (h : PoolReads p wp T cell tbs off d q) :

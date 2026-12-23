@@ -131,6 +131,7 @@ BRIDGE_INGEST = {
     "Bridge.RustcIngest.Core",
     "Bridge.RustcIngest.Command",
     "Bridge.RustcIngest.X64",
+    "Bridge.RustcIngest.X64Cut",
     "Bridge.RustcIngest.Arm",
     "Bridge.rustc_prover.ingest.Parts",
 }
