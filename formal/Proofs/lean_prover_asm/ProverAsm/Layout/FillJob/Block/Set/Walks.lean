@@ -3,6 +3,8 @@ module
 public import ProverAsm.Layout.FillJob.Block.Set.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
+public import ProverAsm.Layout.FillJob.Set
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Block.Set.Cuts
 
@@ -10,8 +12,9 @@ public meta import ProverAsm.Layout.FillJob.Block.Set.Cuts
 # `SET`'s block closure: the walks between its cuts (`Block.Set.Cuts`)
 
 `wHd` from the start: the guard (`32 t ≥ nRows` or an empty block, to the end, 434), else the row count and the
-first row's head (112). `wLoop` from a row's head: the row, its `Op` (a panic for an index out of bounds or a tag
-not `SET`'s), the immediate, then site 1. From each site's cuts, `wG s`, `wC s`, `wI s`, `wR s`, `wLo s`: the
+first row's head (112). `wLoop` from a row's head: the chunk and the row's offset (`rowC`, a panic for an index out
+of bounds); `wRow` the row's `pc` and its `Op`'s address (`opC`, a panic past the program); `wOp` the tag (a panic
+if not `SET`'s), the immediate, then site 1. From each site's cuts, `wG s`, `wC s`, `wI s`, `wR s`, `wLo s`: the
 site's value, then the next site (its `gpow[x]` load, its `Once` read and `OnceLock::initialize`'s call), or after
 site 5 the row's eight words stored and the next row's head or the end. `wC s` also reaches `clmul`'s call and the
 `TABLES` length checks' panics.
@@ -19,7 +22,8 @@ site 5 the row's eight words stored and the next row's head or the end. `wC s` a
 
 namespace ProverAsm.Layout.FillJob.Block.Set
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Contract.Layout
+open ProverAsm.Bus.X64.LayoutTables (untouched)
 
 set_option Elab.async false
 
@@ -27,6 +31,8 @@ set_option Elab.async false
 
 sym_walk wHd := run code (jumpTable code) [112, 434] hd.i hd.S
 sym_walk wLoop := run code (jumpTable code) cuts loopC.i loopC.S
+sym_walk wRow := run code (jumpTable code) cuts rowC.i rowC.S
+sym_walk wOp := run code (jumpTable code) cuts opC.i opC.S
 
 sym_walk wG1 := run code (jumpTable code) cuts (gC 1).i (gC 1).S
 sym_walk wC1 := run code (jumpTable code) cuts (cC 1).i (cC 1).S
@@ -60,6 +66,7 @@ sym_walk wLo5 := run code (jumpTable code) (loCuts 5) (loC 5).i (loC 5).S
 
 /-! ## The edges: every leaf at a cut passes `edgeOk2` or `callOk2` (the calls: `OnceLock::initialize`, writing
 `TABLES`' 56 bytes, and `clmul`, its product's words in RAX and RDX the ghosts 44, 45) -/
+
 
 /-- `wHd`'s leaf 2 to `loopC`. -/
 def σHd_2 : List (Nat × Sym) := [(26, (.lit 0)), (27, (.var 27)), (36, (NativeRustcX64.Sym.ite
@@ -116,25 +123,39 @@ def σHd_2 : List (Nat × Sym) := [(26, (.lit 0)), (27, (.var 27)), (36, (Native
       (NativeRustcX64.BinOp.add)
       (Width.W64)
       (NativeRustcX64.Sym.var 47)
-      (NativeRustcX64.Sym.var 49))))), (23, (.bin .add .W64 (.load 7 8 8) (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 16383)) (.lit 4)))), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+      (NativeRustcX64.Sym.var 49))))), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wHd_edges :
     (edgeOk2 σHd_2 hd loopC 6 wHd.S2 dirtyAll) = true := by
   decide +kernel
 
-/-- `wLoop`'s leaf 4 to `iC1`. -/
-def σLoop_4 : List (Nat × Sym) := [(37, (.bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4)) (.load 7 8 8))), (26, (.var 26)), (28, (.load 8 4 4)), (38, (.load 6 0 4)), (27, (.var 27)), (36, (.var 36)), (29, (.load 8 8 8)), (30, (.load 8 16 8)), (31, (.load 8 24 8))]
-
-/-- `wLoop`'s leaf 5 to `cC1`. -/
-def σLoop_5 : List (Nat × Sym) := [(37, (.bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4)) (.load 7 8 8))), (26, (.var 26)), (28, (.load 8 4 4)), (38, (.load 6 0 4)), (27, (.var 27)), (36, (.var 36)), (29, (.load 8 8 8)), (30, (.load 8 16 8)), (31, (.load 8 24 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
-
-/-- `wLoop`'s leaf 6 to `gC1`. -/
-def σLoop_6 : List (Nat × Sym) := [(37, (.bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4)) (.load 7 8 8))), (26, (.var 26)), (28, (.load 8 4 4)), (38, (.load 6 0 4)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.load 8 8 8)), (30, (.load 8 16 8)), (31, (.load 8 24 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 0 4) (.lit 8))))]
+/-- `wLoop`'s leaf 2 to `rowC`. -/
+def σLoop_2 : List (Nat × Sym) := [(37, (.load 6 8 8)), (51, (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4))), (26, (.var 26)), (27, (.var 27)), (36, (.var 36)), (23, (.bin .add .W64 (.load 6 8 8) (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4))))]
 
 theorem wLoop_edges :
-    (callOk2 σLoop_4 [] [] loopC (iC 1) 7 wLoop.S4 dirtyAll [(5, 0, 56)] [] &&
-      edgeOk2 σLoop_5 loopC (cC 1) 7 wLoop.S5 dirtyAll &&
-      edgeOk2 σLoop_6 loopC (gC 1) 7 wLoop.S6 dirtyAll) = true := by
+    (edgeOk2 σLoop_2 loopC rowC 7 wLoop.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wRow`'s leaf 1 to `opC`. -/
+def σRow_1 : List (Nat × Sym) := [(37, (.bin .add .W64 (.var 51) (.var 37))), (26, (.var 26)), (38, (.load 7 0 4)), (52, (.load 3 56 8)), (53, (.bin .shl .W64 (.bin .add .W64 (.load 7 0 4) (.bin .mul .W64 (.load 7 0 4) (.lit 2))) (.lit 4))), (54, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 7 0 4) (.bin .mul .W64 (.load 7 0 4) (.lit 2))) (.lit 4)))), (27, (.var 27)), (36, (.var 36)), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 7 0 4) (.bin .mul .W64 (.load 7 0 4) (.lit 2))) (.lit 4))))]
+
+theorem wRow_edges :
+    (edgeOk2 σRow_1 rowC opC 7 wRow.S1 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wOp`'s leaf 1 to `iC1`. -/
+def σOp_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.load 7 4 4)), (38, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.load 7 8 8)), (30, (.load 7 16 8)), (31, (.load 7 24 8))]
+
+/-- `wOp`'s leaf 2 to `cC1`. -/
+def σOp_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.load 7 4 4)), (38, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.load 7 8 8)), (30, (.load 7 16 8)), (31, (.load 7 24 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+/-- `wOp`'s leaf 3 to `gC1`. -/
+def σOp_3 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.load 7 4 4)), (38, (.var 38)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.load 7 8 8)), (30, (.load 7 16 8)), (31, (.load 7 24 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.var 38) (.lit 8))))]
+
+theorem wOp_edges :
+    (callOk2 σOp_1 [] [] opC (iC 1) 7 wOp.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σOp_2 opC (cC 1) 7 wOp.S2 dirtyAll &&
+      edgeOk2 σOp_3 opC (gC 1) 7 wOp.S3 dirtyAll) = true := by
   decide +kernel
 
 /-- `wG1`'s leaf 0 to `iC2`. -/
@@ -390,10 +411,10 @@ theorem wLo4_edges :
   decide +kernel
 
 /-- `wG5`'s leaf 1 to `loopC`. -/
-def σG5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+def σG5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wG5_edges :
-    (edgeOk2 σG5_1 (gC 5) loopC 7 wG5.S0 dirtyAll) = true := by
+    (edgeOk2 σG5_1 (gC 5) loopC 6 wG5.S0 dirtyAll) = true := by
   decide +kernel
 
 /-- `wC5`'s leaf 1 to `loC5`. -/
@@ -415,19 +436,197 @@ theorem wI5_edges :
   decide +kernel
 
 /-- `wR5`'s leaf 1 to `loopC`. -/
-def σR5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+def σR5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wR5_edges :
-    (edgeOk2 σR5_1 (rC 5) loopC 7 wR5.S0 dirtyAll) = true := by
+    (edgeOk2 σR5_1 (rC 5) loopC 6 wR5.S0 dirtyAll) = true := by
   decide +kernel
 
 /-- `wLo5`'s leaf 1 to `loopC`. -/
-def σLo5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+def σLo5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wLo5_edges :
-    (edgeOk2 σLo5_1 (loC 5) loopC 7 wLo5.S0 dirtyAll) = true := by
+    (edgeOk2 σLo5_1 (loC 5) loopC 6 wLo5.S0 dirtyAll) = true := by
   decide +kernel
 
+
+/-! ## The leaves' writes: in the frame region, none to the live slots, none to the buffer but at a row's end -/
+
+/-- The live slots' bytes in region 0 (`FillJobSet.keep`, the frame region from RSP − 8). -/
+def keepR : List (Nat × Nat) := FillJobSet.keep.map fun q => (q.1 + 8, q.2)
+
+/-- A leaf's writes lie in the frame region and miss the live slots, and the buffer (`288`, `2048` bytes) when
+`buf`. -/
+def frameOk (buf : Bool) (S : SState) : Bool :=
+  writesWithin S [(0, 0, 2336)] && keepR.all (fun q => untouched S 0 q.1 q.2) && (!buf || untouched S 0 288 2048)
+
+theorem wHd_frame :
+    (frameOk true wHd.S0 &&
+      frameOk true wHd.S1 &&
+      frameOk true wHd.S2) = true := by
+  decide +kernel
+
+theorem wLoop_frame :
+    (frameOk true wLoop.S0 &&
+      frameOk true wLoop.S1 &&
+      frameOk true wLoop.S2) = true := by
+  decide +kernel
+
+theorem wRow_frame :
+    (frameOk true wRow.S0 &&
+      frameOk true wRow.S1) = true := by
+  decide +kernel
+
+theorem wOp_frame :
+    (frameOk true wOp.S0 &&
+      frameOk true wOp.S1 &&
+      frameOk true wOp.S2 &&
+      frameOk true wOp.S3) = true := by
+  decide +kernel
+
+theorem wG1_frame :
+    (frameOk true wG1.S0 &&
+      frameOk true wG1.S1 &&
+      frameOk true wG1.S2) = true := by
+  decide +kernel
+
+theorem wC1_frame :
+    (frameOk true wC1.S0 &&
+      frameOk true wC1.S1 &&
+      frameOk true wC1.S2 &&
+      frameOk true wC1.S3 &&
+      frameOk true wC1.S4) = true := by
+  decide +kernel
+
+theorem wI1_frame :
+    (frameOk true wI1.S0) = true := by
+  decide +kernel
+
+theorem wR1_frame :
+    (frameOk true wR1.S0 &&
+      frameOk true wR1.S1 &&
+      frameOk true wR1.S2) = true := by
+  decide +kernel
+
+theorem wLo1_frame :
+    (frameOk true wLo1.S0 &&
+      frameOk true wLo1.S1 &&
+      frameOk true wLo1.S2) = true := by
+  decide +kernel
+
+theorem wG2_frame :
+    (frameOk true wG2.S0 &&
+      frameOk true wG2.S1 &&
+      frameOk true wG2.S2) = true := by
+  decide +kernel
+
+theorem wC2_frame :
+    (frameOk true wC2.S0 &&
+      frameOk true wC2.S1 &&
+      frameOk true wC2.S2 &&
+      frameOk true wC2.S3 &&
+      frameOk true wC2.S4) = true := by
+  decide +kernel
+
+theorem wI2_frame :
+    (frameOk true wI2.S0) = true := by
+  decide +kernel
+
+theorem wR2_frame :
+    (frameOk true wR2.S0 &&
+      frameOk true wR2.S1 &&
+      frameOk true wR2.S2) = true := by
+  decide +kernel
+
+theorem wLo2_frame :
+    (frameOk true wLo2.S0 &&
+      frameOk true wLo2.S1 &&
+      frameOk true wLo2.S2) = true := by
+  decide +kernel
+
+theorem wG3_frame :
+    (frameOk true wG3.S0 &&
+      frameOk true wG3.S1 &&
+      frameOk true wG3.S2) = true := by
+  decide +kernel
+
+theorem wC3_frame :
+    (frameOk true wC3.S0 &&
+      frameOk true wC3.S1 &&
+      frameOk true wC3.S2 &&
+      frameOk true wC3.S3 &&
+      frameOk true wC3.S4) = true := by
+  decide +kernel
+
+theorem wI3_frame :
+    (frameOk true wI3.S0) = true := by
+  decide +kernel
+
+theorem wR3_frame :
+    (frameOk true wR3.S0 &&
+      frameOk true wR3.S1 &&
+      frameOk true wR3.S2) = true := by
+  decide +kernel
+
+theorem wLo3_frame :
+    (frameOk true wLo3.S0 &&
+      frameOk true wLo3.S1 &&
+      frameOk true wLo3.S2) = true := by
+  decide +kernel
+
+theorem wG4_frame :
+    (frameOk true wG4.S0 &&
+      frameOk true wG4.S1 &&
+      frameOk true wG4.S2) = true := by
+  decide +kernel
+
+theorem wC4_frame :
+    (frameOk true wC4.S0 &&
+      frameOk true wC4.S1 &&
+      frameOk true wC4.S2 &&
+      frameOk true wC4.S3 &&
+      frameOk true wC4.S4) = true := by
+  decide +kernel
+
+theorem wI4_frame :
+    (frameOk true wI4.S0) = true := by
+  decide +kernel
+
+theorem wR4_frame :
+    (frameOk true wR4.S0 &&
+      frameOk true wR4.S1 &&
+      frameOk true wR4.S2) = true := by
+  decide +kernel
+
+theorem wLo4_frame :
+    (frameOk true wLo4.S0 &&
+      frameOk true wLo4.S1 &&
+      frameOk true wLo4.S2) = true := by
+  decide +kernel
+
+theorem wG5_frame :
+    (frameOk false wG5.S0) = true := by
+  decide +kernel
+
+theorem wC5_frame :
+    (frameOk true wC5.S0 &&
+      frameOk true wC5.S1 &&
+      frameOk true wC5.S2 &&
+      frameOk true wC5.S3 &&
+      frameOk true wC5.S4) = true := by
+  decide +kernel
+
+theorem wI5_frame :
+    (frameOk true wI5.S0) = true := by
+  decide +kernel
+
+theorem wR5_frame :
+    (frameOk false wR5.S0) = true := by
+  decide +kernel
+
+theorem wLo5_frame :
+    (frameOk false wLo5.S0) = true := by
+  decide +kernel
 
 end
 
