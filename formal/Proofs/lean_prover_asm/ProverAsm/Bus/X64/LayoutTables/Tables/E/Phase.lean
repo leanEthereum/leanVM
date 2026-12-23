@@ -1,12 +1,12 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Tables.E.Addr
+public import ProverAsm.Bus.X64.LayoutTables.Tables.E.MemCols
 
 /-!
 # `tables`' phase E, its steps in order
 
-`phaseE1`: from `eD` (phase D done) to `eD5`, `memory_cols`' address a record: `named(SET_COLUMNS)`, the two `cols`,
-`state_step(pc, fp)`, the operands and `bytecode`, `prod(fp, o, 0)`.
+`phaseE1`: from `eD` (phase D done) to `eMC`, SET's `Flushes` done (`flushesSetRs`, `flMCE_eq`): `named(SET_COLUMNS)`,
+the two `cols`, `state_step(pc, fp)`, the operands and `bytecode`, `memory_cols(prod(fp, o, 0), cnt, &k)`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -21,17 +21,17 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr Sn Sc Sl Sd Sb : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr Sn Sc Sl Sd Sb Sm : Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- **Phase E to `memory_cols`' address**, from `eD` to `eD5`: SET's columns, its `Flushes`' first two rows, the
-address `prod(fp, o, 0)` a record at the frame's 408. -/
+/-- **Phase E to SET's `Flushes`**, from `eD` to `eMC`: SET's columns, its `Flushes` done. -/
 theorem phaseE1 (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hc5 : ColsSpec 5 Sc)
     (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hcol : ColSpec rt Sl)
     (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hbc : BytecodeSpec rt Sb)
-    (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eD5
-      (FS rt σ0 m0 rBCE [(408, prod 1 2 0)] [] (fun _ => True) 8) g' st') st := by
+    (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm) (hSm : memoryColsStack Sm 0 + 2064 ≤ S)
+    (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g' st')
+      st := by
   refine Eventually.bind (eD_step hp hnamed hSn hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
@@ -108,7 +108,8 @@ theorem phaseE1 (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStac
   refine Eventually.bind (eM14_step hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
-  exact Eventually.mono (eB14_step hp hpre hS hA) fun _ h => .inr h
+  refine Eventually.bind (eB14_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
+  exact eD5_step hp hmc hSm hpre hA
 
 end
 
