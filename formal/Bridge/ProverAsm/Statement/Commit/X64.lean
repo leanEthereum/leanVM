@@ -763,7 +763,8 @@ is framed by the dispatch's `NewLive`, so it is the sink's effect's).
 `defer_deep`, the second stack word in the Rust, is constant-folded to `true` (both callers, `encode_lane_major`
 and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
-the sink write (`PanicFree`); the tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
+the sink write and from the tables, which `run_layers`' closures read during the dispatch (`PanicFree`); the
+tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
 The pool's memory and the statics a dispatch reads are apart from what the call and the sink write
 (`SharedApart`, the sink's bytes `J`). The regions, the tables among them, are apart, off the stack and none of
 the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads only `J` and its
@@ -795,7 +796,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     Mapped m.dmem (reg m .rdi) 48 ∧
     Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
     ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
-    PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ sc.regions T) m ∧
+    PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell m.dmem p → ¬ J p) ∧
@@ -856,7 +857,8 @@ ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
 sorted positions, below `2^N` and at least one, at R9 and the first stack word; `twiddle`'s tables, apart from
 the regions; the vtables of the jobs it publishes (`rowsVtables`). No thread has panicked, and the counter is
-apart from what the call writes (`PanicFree`); the tables and the counter are none of the runtime's or the
+apart from what the call writes and from the tables, which `run_layers`' closures read during the dispatch
+(`PanicFree`); the tables and the counter are none of the runtime's or the
 pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads are apart from what the call writes
 (`SharedApart`). -/
 def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
@@ -874,7 +876,8 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     RodataSafe σ pool wp T m.dmem (tableRegions runLayersTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
     ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
-    PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ sc.regions T) m ∧
+    PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables ++
+      sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rowsRegions m msg.length positions.length ev tb N ++
       tableRegions runLayersTables) m
 

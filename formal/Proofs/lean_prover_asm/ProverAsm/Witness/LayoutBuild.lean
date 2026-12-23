@@ -206,6 +206,11 @@ def roB : List (BitVec 64 × Nat) :=
   tableRegions allTables ++ vtableRegions buildVtables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
 
+/-- `roB` but the counter: the regions `BuildPre`'s `PanicFree` keeps apart from it. -/
+def rdB : List (BitVec 64 × Nat) :=
+  tableRegions allTables ++ vtableRegions buildVtables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+    (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]
+
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
   decide +kernel
 
@@ -249,6 +254,10 @@ theorem ro_bound : ∀ r ∈ roB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x1000 ∧ r.2 = 8) ∨
       (r.1.toNat = 0x7000 ∧ r.2 = 56)) := by
   decide +kernel
+
+theorem rd_bound : ∀ r ∈ rdB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+    ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x7000 ∧ r.2 = 56)) := by
+  heavy_decide
 
 /-! ## The memory -/
 
@@ -759,12 +768,16 @@ theorem liveInB : proveBuildLoc.liveIn sB := by
   rw [wordOf_ws (b := off rsp 112) h_fr1 14 1 (by decide) (by decide) (by decide) (by decide),
     wordOf_ws (b := off pg 16) h_pg 2 1 (by decide) (by decide) (by decide) (by decide)]
 
-theorem panicB : PanicFree 8 (scr.regions 1) sB := by
+theorem panicB : PanicFree 8 (rdB ++ scr.regions 1) sB := by
   rw [PanicFree, addr_panic]
-  refine ⟨by unfold OffStack NoWrap Apart; decide, fun p ⟨r, hr, hin⟩ ↦ ?_⟩
+  refine ⟨by unfold OffStack NoWrap Apart; decide, fun p ⟨r, hr, hin⟩ ⟨r', hr', hin'⟩ ↦ ?_⟩
   obtain rfl := List.mem_singleton.1 hr
   have := inRange_bound (by decide : (0x1000 : BitVec 64).toNat = 0x1000) hin (by decide)
-  exact notScB (by omega)
+  rcases List.mem_append.1 hr' with hr' | hr'
+  · obtain ⟨hw, hb⟩ := rd_bound r' hr'
+    have := inRange_bound rfl hin' hw
+    omega
+  · exact notScB (by omega) ⟨r', hr', hin'⟩
 
 theorem rowsBlocks_nil {d : DataMem} {a : BitVec 64} {size : Nat} (h0 : wordOf d a 8 = 0)
     (h2 : wordOf d (off a 16) 8 = 0) : rowsBlocks d a size = [] := by
