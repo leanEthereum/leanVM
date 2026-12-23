@@ -7,7 +7,8 @@ public import ProverX64V3Clmul.Field.Powers.Mul
 
 - `Labs`: the label regions' bases, ghosts 18 to 20.
 - `Mal`: what `malloc` did: the call's states `m1` and `m2` and the runtime's step (`Allocated`),
-  the buffer (ghost 21), memory since `m2` changed only on the stack, at `out` and in the buffer.
+  the buffer (ghost 21), memory since `m2` changed only on the stack, at `out` and in the buffer,
+  the direction flag clear.
 - `Elems x d buf c`: the first `c` elements at `buf` are `x^j`.
 - `Iter`: the loop's index `c` (ghost 28), its byte offset (29), the element's base (30), `x`
   (22 to 24), the accumulator `x^c` (25 to 27).
@@ -46,7 +47,8 @@ def Mal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineDat
       Kept m0.dmem m1.dmem ∧
       Allocated rt S σ σ' m1 m2 buf (24 * nOf m0) (MallocAligned (24 * nOf m0)) ∧
       Kept m2.dmem d.dmem ∧ SameOutside m2.dmem d.dmem
-        (fun a ↦ Frame m0 a ∨ InRange (reg m0 .rdi) 24 a ∨ InRange buf (24 * nOf m0) a)
+        (fun a ↦ Frame m0 a ∨ InRange (reg m0 .rdi) 24 a ∨ InRange buf (24 * nOf m0) a) ∧
+      d.df = false
 
 /-- The first `c` elements at `buf` are `x^j`. -/
 def Elems (x : F192) (d : DataMem) (buf : BitVec 64) (c : Nat) : Prop :=
