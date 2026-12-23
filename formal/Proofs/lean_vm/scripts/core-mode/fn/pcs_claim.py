@@ -94,17 +94,26 @@ def sub(k, c):
     return ('under', None, ('sub', c, ((((el, 1),), 1), 2, ('num', 0), ('val', pairs))))
 
 
+def _parity(k):
+    """The guard of the parity's `ite`, nonzero where the size is even: the last top-level `ite`'s."""
+    return [s[1] for s in fnrules.I.CORE[k][1] if s[0] == 'ite'][-1]
+
+
 def fam(k, r):
-    """`CoreMode.Own.pcs_claim.fams`."""
+    """`CoreMode.Own.pcs_claim.fams`: the value's read among the loop's elements, where the parity's guard is not `0`;
+    the range checks' bounds on the size (`nsel`, `ng`, the loop's bound)."""
     if k != 'pcs_claim':
         return False
     g, r = (r[1], r[2]) if r[0] == 'under' else ((), r)
-    el = _els(k)[0]
-    if r[0] == 'subR':
-        return r[2][1] == 1 and r[1][0][0] == ((el, 1),) and r[2][0][0] == ((el, 1),)
+    nsel = fnrules.I.CORE[k][0][0]
     if r[0] == 'sub':
-        return r[1] == _value(k)
-    return True
+        s = sub(k, r[1])
+        return s is not None and s[2] == r and ('nonzero', _parity(k)) in g
+    if r[0] != 'lt' or r[2][0] != 'num':
+        return False
+    a, n = r[1], r[2][1]
+    return (a == ('val', nsel) and n == PCS_N_SIZES) or (a == ('val', _size(k)) and n == arg_bound(k, _size(k))) or \
+        (a == ('mono', (((nsel, 1),), PCS_MIN_VARIABLES)) and PCS_N_SIZES + PCS_MIN_VARIABLES <= n)
 
 
 # the points' loop reads `el[b·g]`, which the pairs' loop's two interleaved runs wrote: no static run of the caller
