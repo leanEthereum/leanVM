@@ -131,12 +131,15 @@ def SinkClauses (rt : Runtime) (Sr Ss : Nat) (σ : RtState) (T : Nat) (pool wp c
     ∀ p, RtMem σ T sc.lines d.dmem p → j.Fresh p
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
-base with the runtime after the dispatches so far. -/
+base with the runtime after the dispatches so far, the window's buffer and the table's handed out along the
+fragment, the window's buffer off the scratches' lines. -/
 def SinkReady (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
+    (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d) →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d
 
@@ -170,14 +173,18 @@ def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg 
       NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
       InRange buf (8 * winWords m0 b) p ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
 
-/-- **`J` one window on**: after `transform`'s call on the window `w`, its blocks `bs` handed to the sink and
-the dispatch's return, the job's heap `H` in place there (`JobHeap` at the workers' new lines, `TransformPost`:
-the blocks the sink's calls allocated and keep are live and no scratch line). The Merkle builder's flags' block,
-one of `H`'s, is apart from the window's buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`),
-so distinct entries of `σ'.live`, which `LiveDisjoint` keeps apart. -/
-def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
+/-- **`J` one window on**: after `transform`'s call on the window `w` from the frame's base (`d`, the runtime
+after the dispatches since the start, the window's buffer handed out along the fragment and off the scratches'
+lines), its blocks `bs` handed to the sink and the dispatch's return (mapped memory kept), the job's heap `H` in
+place there (`JobHeap` at the workers' new lines, `TransformPost`: the blocks the sink's calls allocated and keep
+are live and no scratch line). The Merkle builder's flags' block, one of `H`'s, is apart from the window's
+buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`), so distinct entries of `σ'.live`, which
+`LiveDisjoint` keeps apart. -/
+def SinkStep (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (m0 : MachineData) (msg : List K) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ b w buf ev tb σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
+    rspOf d = Fragment.fragBase m0 → DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     Blocks (keepArgs m0 msg b w buf).firstRow (keepArgs m0 msg b w buf).windowRows
       ((keepArgs m0 msg b w buf).blockLog T) bs →
@@ -186,8 +193,8 @@ def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc 
     DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } [] lines' d d' →
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
-      InRange buf (8 * winWords m0 b) p) →
-    JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
+      InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p) →
+    Kept d.dmem d'.dmem → JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
 end
@@ -886,7 +893,8 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   have hCR := call_regions (msg := msg) h hSr hrt1 hk1 hrsp hfb1 hlb hpos hft1
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   have hSK : SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
-      j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1
+      j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hfb1 hlb
+        (fun r hr hn => (hft1 r hr hn).1) hJ1
   obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sWH, sFr⟩ := hSK
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
   have e48 : g 48 = BitVec.ofNat 64 (g 48).toNat := ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl

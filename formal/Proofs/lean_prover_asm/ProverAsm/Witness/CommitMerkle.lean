@@ -101,11 +101,10 @@ abbrev rsT : List (BitVec 64 × Nat) :=
     (nttTb, 6144)] ++ tableRegions transformTables ++ scr.regions 1
 
 /-- The job's bytes: the header words the claims write and the nodes and counters. -/
-def JM (q : BitVec 64) : Prop := HdrW pM q ∨ InBuilder wBase wUptr 2 0 q
+abbrev JM : BitVec 64 → Prop := merkleBytes pM wBase wUptr 2 0
 
 /-- The job's heap: the flags' block once allocated. -/
-def HM (d : DataMem) : List (BitVec 64 × Nat) :=
-  if wordOf d (pM + BitVec.ofNat 64 mbOnce) 4 = 0 then [(flagsPtr pM d, flagsLen pM d)] else []
+abbrev HM : DataMem → List (BitVec 64 × Nat) := merkleHeap pM
 
 /-! ## Regions -/
 
@@ -463,7 +462,7 @@ theorem transform_pre_merkle (L : DataMem → List (BitVec 64 × Nat)) (O : List
     TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hk := blockLog_aTr
   have hHM : HM dm = [] := by
-    unfold HM
+    unfold HM merkleHeap
     split
     · exact absurd ‹_› not_once
     · rfl
@@ -475,7 +474,7 @@ theorem transform_pre_merkle (L : DataMem → List (BitVec 64 × Nat)) (O : List
       (jM_in hj) (inRegions_head hs))
     (fun i hi hj ↦ apart (regionsApart_of ownLay [(0x31000, 16)] (by decide +kernel)) (jM_in hj)
       (inRegions_head (inRange_add hi)))
-    (fun i hi ↦ ?_) (fun p hp hj ↦ ?_) ?_ (fun d d' h ↦ ?_)
+    (fun i hi ↦ ?_) (fun p hp hj ↦ ?_) ?_ (merkleHeap_reads fun _ h ↦ .inl h)
     ⟨fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil,
       fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil⟩
     (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil) fun _ h ↦ h
@@ -491,7 +490,8 @@ theorem transform_pre_merkle (L : DataMem → List (BitVec 64 × Nat)) (O : List
     · exact apart (regionsApart_of ownLay [(TranscriptTier.panicCountAddr, 8)] (by decide +kernel)) hr (inRegions_head hp)
     · exact apart (regionsApart_of ownLay poolLay (by decide +kernel)) hr (poolMem_in hp)
     · rw [DispatchStatics, addr_topology, addr_pool] at hp
-      refine apart (regionsApart_of ownLay [(0x2000, 24), (0x3000, 16), (0x6000, 8)] (by decide +kernel)) hr ?_
+      refine apart (regionsApart_of ownLay [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8)]
+        (by decide +kernel)) hr ?_
       rcases hp with hp | hp | hp
       · exact inRegions_head hp
       · exact inRegions_cons_of (inRegions_head hp)
