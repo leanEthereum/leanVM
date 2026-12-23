@@ -139,7 +139,7 @@ structure FitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Prop where
   ghosts : Nat.beq h.ghosts (hpBs G).length = true
 
 theorem FitB.of_ok {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitB G h na nr = true) : FitB G h na nr := by
-  simp only [fitB, Bool.and_eq_true] at hf
+  simp only [fitB, fitPost, Bool.and_eq_true] at hf
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, ⟨h7, h8⟩⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := hf
   refine ⟨h1, h2, h3, h4, h5, h6, h7, h8, ?_, h10, h11, h12, h13, h14⟩
   simpa only [Bool.or_assoc] using presIn_all _ _ (fun _ h ↦ h) h9

@@ -1278,6 +1278,72 @@ theorem allAnyPos_all {α β : Type} {p : α → β → Bool} {gs : List α} {hs
       · exact h1
     · exact ih cur.tail (fun r hr ↦ hc r (List.mem_of_mem_tail hr)) h2 x hx
 
+/-- **The rest of `cur` after its first element that satisfies `p · q`**, `none` when it has none.
+On the recursor, for the kernel. -/
+def restAfter {α β : Type} (p : α → β → Bool) (q : β) (cur : List α) : Option (List α) :=
+  List.rec (motive := fun _ ↦ Option (List α)) none
+    (fun r t ih ↦ Bool.rec (motive := fun _ ↦ Option (List α)) ih (some t) (p r q)) cur
+
+theorem restAfter_isSome {α β : Type} (p : α → β → Bool) (q : β) (l : List α) :
+    (restAfter p q l).isSome = l.any (p · q) := by
+  induction l with
+  | nil => rfl
+  | cons r t ih =>
+    rw [List.any_cons, ← ih]
+    show (Bool.rec (motive := fun _ ↦ Option (List α)) (restAfter p q t) (some t) (p r q)).isSome = _
+    cases p r q <;> rfl
+
+theorem restAfter_sub {α β : Type} {p : α → β → Bool} {q : β} {l t : List α} (h : restAfter p q l = some t) :
+    ∀ x ∈ t, x ∈ l := by
+  induction l with
+  | nil => cases h
+  | cons r l ih =>
+    replace h : Bool.rec (motive := fun _ ↦ Option (List α)) (restAfter p q l) (some l) (p r q) = some t := h
+    cases hb : p r q
+    · rw [hb] at h
+      exact fun x hx ↦ List.mem_cons_of_mem r (ih h x hx)
+    · rw [hb] at h
+      cases h
+      exact fun x hx ↦ List.mem_cons_of_mem r hx
+
+/-- **Each of `hs` satisfies `p` with some element of `gs`, or `alt`**, `gs` read first from a
+cursor `cur` down it, which moves past the element found (`restAfter`); the search of `gs`, then
+`alt`, for an element of `hs` the cursor does not find. Linear in the lists' lengths when `hs`
+follows `gs`'s order (a callee's heap cells, translated in order from its mode signature's
+products). On the recursors, for the kernel. -/
+def allAnyAlt {α β : Type} (p : α → β → Bool) (alt : β → Bool) (gs cur : List α) (hs : List β) : Bool :=
+  List.rec (motive := fun _ ↦ List α → Bool) (fun _ ↦ true)
+    (fun q _ ih cur ↦ Option.rec (motive := fun _ ↦ Bool)
+      (Bool.rec (motive := fun _ ↦ Bool) false (ih cur)
+        (Option.rec (motive := fun _ ↦ Bool) (alt q) (fun _ ↦ true) (restAfter p q gs)))
+      ih (restAfter p q cur)) hs cur
+
+theorem allAnyAlt_cons {α β : Type} (p : α → β → Bool) (alt : β → Bool) (gs cur : List α) (q : β) (qs : List β) :
+    allAnyAlt p alt gs cur (q :: qs) = match restAfter p q cur with
+      | some cur' => allAnyAlt p alt gs cur' qs
+      | none => ((restAfter p q gs).isSome || alt q) && allAnyAlt p alt gs cur qs := by
+  show Option.rec (motive := fun _ ↦ Bool) _ _ (restAfter p q cur) = _
+  cases restAfter p q cur with
+  | some _ => rfl
+  | none => cases restAfter p q gs <;> cases alt q <;> rfl
+
+/-- **`allAnyAlt` is the search at every element**, its cursor a part of `gs`. -/
+theorem allAnyAlt_eq {α β : Type} (p : α → β → Bool) (alt : β → Bool) (gs : List α) (hs : List β) :
+    ∀ cur : List α, (∀ r ∈ cur, r ∈ gs) → allAnyAlt p alt gs cur hs = hs.all fun q ↦ gs.any (p · q) || alt q := by
+  induction hs with
+  | nil => exact fun _ _ ↦ rfl
+  | cons q qs ih =>
+    intro cur hc
+    rw [allAnyAlt_cons, List.all_cons]
+    cases h : restAfter p q cur with
+    | none => rw [ih cur hc, restAfter_isSome]
+    | some cur' =>
+      have hq : gs.any (p · q) = true := by
+        have hcur : cur.any (p · q) = true := by rw [← restAfter_isSome, h]; rfl
+        obtain ⟨r, hr, hp⟩ := List.any_eq_true.mp hcur
+        exact List.any_eq_true.mpr ⟨r, hc r hr, hp⟩
+      rw [← ih cur' fun r hr ↦ hc r (restAfter_sub h r hr), hq]; rfl
+
 /-- **A callee's preconditions `ms` over the `na` arguments**: each product's cell (`monoC`) one of `cs` (a heap
 signature's preconditions), else `alt` of it; `cs` read first at the cursor `cur`, the cell after the last one
 found there, as a heap signature lists the cells in its mode signature's order (`fitB`, `fitBL`). -/
@@ -1289,12 +1355,27 @@ def presIn (G : Mode.Sig) (na : ℕ) (cs : List CCell) (alt : Mode.Mono → Bool
     | some c, [] => ((monoS G na true m && cellIn c cs) || alt m) && presIn G na cs alt [] ms
     | none, _ => alt m && presIn G na cs alt cur ms
 
+/-- **A callee's heap cells among its mode signature's guarantees** over the slots below `n`: each
+cell of `h.post` a product of `G.post`, or a point of a run of `G.postR`. -/
+def fitPost (G : Mode.Sig) (h : HSig) (n : ℕ) : Bool :=
+  h.post.all fun c ↦ G.post.any (fun m ↦ monoS G n false m && monoIs m c) ||
+    G.postR.any fun r ↦ monoS G n false r.q && ptIn c r
+
+/-- `fitPost` with `G.post` read at a cursor (`allAnyAlt`), for the kernel (`fitPostK_eq`). -/
+def fitPostK (G : Mode.Sig) (h : HSig) (n : ℕ) : Bool :=
+  allAnyAlt (fun m c ↦ monoS G n false m && monoIs m c)
+    (fun c ↦ G.postR.any fun r ↦ monoS G n false r.q && ptIn c r) G.post G.post h.post
+
+theorem fitPostK_eq : @fitPostK = @fitPost := by
+  funext G h n
+  exact allAnyAlt_eq _ _ _ _ _ fun _ hr ↦ hr
+
 /-- **A callee's mode signature `G` holds of its heap signature `h`** at a call of `na` arguments
 and `nr` returned words: its self frame pointer cell (a loop's) small, its header cells entry cells;
 each of its preconditions over the arguments' entry cells one of `h`'s (a run `h`'s run or its
 points `h`'s cells; a run of constant bounds over its caller's cells too, `h`'s over its ghost slots, `rngLIs`);
-each guarantee of `h` one of `G`'s (cells or points over the arguments and returned words, runs `G`'s or its
-loop's, or one of them extended by its next point, `rngXExt`; a run at a cell's word one of `G`'s over one pointer base,
+each guarantee of `h` one of `G`'s (cells or points over the arguments and returned words, `fitPost`; runs `G`'s or
+its loop's, or one of them extended by its next point, `rngXExt`; a run at a cell's word one of `G`'s over one pointer base,
 `rngQIn`; a pointer fact one such of constant bounds gives, `hpRunIn`); each returned word's monomial of `h` one `G` promises
 (`retMIn`); `h` with a ghost slot per caller's cell. -/
 def fitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Bool :=
@@ -1318,8 +1399,7 @@ def fitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Bool :=
         h.preR.any (rngLIs (glOfs na (hpBs G)) (gpOfs na (hpBs G)) r ·)) ||
       (boundsX r && (rngM r).bs.all (baseC1 G na (hpBs G) ·.1) &&
         h.preR.any (rngLIs (glOfs na (hpBs G)) (gpOfs na (hpBs G)) r ·))) &&
-    h.post.all (fun c ↦ G.post.any (fun m ↦ monoS G (na + nr) false m && monoIs m c) ||
-      G.postR.any fun r ↦ monoS G (na + nr) false r.q && ptIn c r) &&
+    fitPost G h (na + nr) &&
     allAnyPos (fun r q ↦ (monoS G (na + nr) false r.q && rngIs r q) ||
       (monoS G (na + nr) false (rngM r) && rngXIs r q) ||
       (monoS G (na + nr) false (rngM r) && rngXExt G (na + nr) G.post r q)) (G.postR ++ G.postL) h.postR &&
