@@ -126,7 +126,7 @@ include he hk hS hp
 /-- **The fill's run**, under `memcpy`'s and `__tls_get_addr`'s contracts and the dispatch's: a stop or the return
 with `TableFillPost`. -/
 theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c Sr) :
+    (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c (AfterTls c Sr 63)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
@@ -149,7 +149,7 @@ end
 contracts with `Sr` bytes of stack and its dispatch's (`FillDisp`). -/
 theorem deref_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hSr : Sr + O.fsz ≤ S) {cell tb : BitVec 64}
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .deref → FillDisp k O cT cD c Sr)
+    (hd : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .deref → FillDisp k O cT cD c (AfterTls c Sr 63))
     (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches) (a : FillArgs) :
     SpecOrStop (Kraken.label! ProverAsm.Statement.Build.X64.derefVtable.fill)
       (TableFillPre rt S σ T pool wp cell tb sc .deref a) (TableFillPost rt S σ T pool wp cell tb sc .deref a) := by

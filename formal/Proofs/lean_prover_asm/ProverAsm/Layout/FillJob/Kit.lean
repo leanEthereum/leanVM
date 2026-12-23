@@ -168,6 +168,19 @@ theorem gPowBlocks_congr {d d' : DataMem}
   rw [gPowBlocks_eq, gPowBlocks_eq]
   simp only [h48, hblk]
 
+/-- Built, `TABLES` has its buffers. -/
+theorem gPowBlocks_ne_nil {d : DataMem} (h : TablesBuilt d) : gPowBlocks d ≠ [] := by
+  unfold gPowBlocks
+  simp [h]
+
+/-- **Whether `TABLES` is built reads only `TABLES`' 56 bytes.** -/
+theorem tablesBuilt_congr {d d' : DataMem}
+    (h : ∀ p, InRange (addrOf gPowTablesLabel) 56 p → d.get? p = d'.get? p) : TablesBuilt d ↔ TablesBuilt d' := by
+  unfold TablesBuilt
+  rw [wordOf_congr fun i hi ↦ h _ (by
+    rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_off _ (by omega))]
+
 /-- **The job's heap reads only the job's bytes**: `TABLES`' 56 bytes are among what the claims read. -/
 theorem fill_heapReads (kind : TableKind) (y : FillEnv) (a : FillArgs) :
     HeapReads (FillJ kind y a) gPowBlocks :=
@@ -231,9 +244,9 @@ bytes and subtracts `8` modulo `16` more: `4096 + 88`, `2328`, `4096 + 72`, `392
 `32`). -/
 def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
     (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (y : FillEnv) (a : FillArgs) (d0 : DataMem) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (y : FillEnv) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (t : Nat) (m : MachineData) : Prop :=
-  FrameAt y a t m ∧ FillInv kind y a d0 m.dmem ∧
+  FrameAt y a t m ∧ FillInv kind y a Fresh d0 m.dmem ∧
     BufAt m.dmem (rspOf m + BitVec.ofNat 64 bufOff) (padBuf kind) ∧ t * runRows < a.height ∧
     StackOk m S ∧ m.df = false ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
     HeapPre S σ T tbs off lines gPowBlocks m ∧
@@ -273,7 +286,8 @@ def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat ×
       (gPowBlocks m.dmem = [] → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2,
         RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i)) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨ InRange (rspOf m) frameSize p ∨
-        InRange (addrOf gPowTablesLabel) 56 p ∨ RtMem σ T lines m.dmem p)
+        InRange (addrOf gPowTablesLabel) 56 p ∨ RtMem σ T lines m.dmem p) ∧
+      (gPowBlocks m.dmem ≠ [] → ∀ p, InRange (addrOf gPowTablesLabel) 56 p → m'.dmem.get? p = m.dmem.get? p)
 
 /-- **The block closure's contract**, a table's: the piece of its trampoline (placed at `k`) from directive `hd`
 (the buffer just filled with the padding block) to directive `tl` (the streaming of the buffer into the windows),
@@ -282,9 +296,9 @@ live across `tl` and the frame's layout `FrameAt`, on every job, task and runtim
 def FillBlockSpec [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
     (keep : List (Nat × Nat)) (regs : List Reg64) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) :
     Prop :=
-  ∀ T tbs off y a d0 σ lines t,
+  ∀ T tbs off y a Fresh d0 σ lines t,
     ProverAsm.Statement.Commit.X64.FragmentOrStop (Host.addrOf (k + hd)) (Host.addrOf (k + tl))
-      (FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t)
+      (FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t)
       (FillBlockPost rt S frameSize bufOff keep regs kind T tbs off a σ lines t)
 
 end

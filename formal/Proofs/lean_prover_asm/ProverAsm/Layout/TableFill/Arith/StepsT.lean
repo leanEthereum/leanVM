@@ -127,7 +127,7 @@ include he hk hS hp
 with `TableFillPost`. -/
 theorem runT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hrd : Off c (reg c.m0 .rdi))
-    (hd : FillDisp k (O true) (cT true) (cD true) c Sr) :
+    (hd : FillDisp k (O true) (cT true) (cD true) c (AfterTls c Sr 63)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by

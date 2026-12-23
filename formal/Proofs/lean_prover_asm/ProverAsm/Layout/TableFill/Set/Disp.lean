@@ -19,7 +19,7 @@ inline path tests (390); `IN_TASK`'s address in RBP from the head to the clear (
 RSP + 8 (the kit's `24`), the poison flag at RSP (`16`); the job's environment at RSP + 40 (`56`).
 
 The walks and their checks: the head's (`setH`), the wake loop's through `syscall`'s GOT slot (`setW`), the inline
-path's and the clear's (`setI`).
+path's and the clear's (`setI`), the pool path's (`setD`, the kit's `DispCode`).
 -/
 
 namespace ProverAsm.Layout.TableFill.Set
@@ -60,8 +60,8 @@ def setK : DispSite where
 def setRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r14, .reg .r14), (.rbp, setK.itS)]
 
 /-- The wake loop's registers: the counter RBX, the workers' bytes R15, the workers R13, the `Pool` R14 and
-`IN_TASK`'s address RBP kept. -/
-def setR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp]⟩
+`IN_TASK`'s address RBP and `CLOSED` R12 kept. -/
+def setR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp, .r12]⟩
 
 /-- The walks' cuts: the site's, the stops and the slow paths. -/
 abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ (jt.map Prod.snd).filter (439 ≤ ·)
@@ -72,6 +72,17 @@ sym_walk dWPark := run code jt (dCuts [419, 318, 426]) 426 setR.parkSG
 sym_walk dWBack := run code jt (dCuts [419, 318, 426]) 438 (init [])
 sym_walk dInl := run code jt (dCuts [398, 400]) 390 (inlS 2368)
 sym_walk dClr := run code jt (dCuts [398, 400]) 398 (clrS setK [.rbp])
+
+/-- The pool path's cuts: the wake loop's setup, `drain`'s call, the wake loop, the join's `CLOSED` loop, its
+`exited` wait, the release, the clear. -/
+abbrev pCuts : List Nat := dCuts [409, 318, 419, 324, 335, 340, 400]
+
+sym_walk dLock := run code jt pCuts 280 (lockS 2368)
+sym_walk dSetup := run code jt pCuts 409 (wake0S .r14)
+sym_walk dCall := run code jt pCuts 318 (callS 2368)
+sym_walk dJoin := run code jt pCuts 322 (joinS .r14)
+sym_walk dClose := run code jt pCuts 324 (joinS .r14)
+sym_walk dUn := run code jt pCuts 340 (unS 2368 0 24 .r14 [.rbp] true)
 
 variable [Kraken.Labels]
 
@@ -157,6 +168,55 @@ def setI : InlCode code setK setRs where
   okItR := by decide
   okRs := by decide
   okSv := by decide
+
+/-- **`SET`'s dispatch on the pool's path**: the lock from `POOL`'s test (`280`) to the wake loop's setup (`409`), the
+`Pool` in R14, the workers' bytes in R15, `IN_TASK`'s address in RBP kept, `CLOSED` in R12 from the lock on;
+`drain`'s call (`318`, back at `322`); the join's `CLOSED` loop (`324`) and the release (`340`), the lock's address in
+the frame word at `24`. -/
+def setD : DispCode code setK where
+  rs := setRs
+  H := setH
+  jt := jt
+  cuts := pCuts
+  pR := .r14
+  lim := .r15
+  kr := [.rbp]
+  cR := .r12
+  cSet := true
+  wake0 := 409
+  lvL := lvOf (run code jt pCuts 280 (lockS 2368))
+  wL := dLock.trans (by rw [dLock]; rfl)
+  okL := by rw [dLock]; decide +kernel
+  R := setR
+  Wk := .got setW
+  lvS := lvOf (run code jt pCuts 409 (wake0S .r14))
+  wS := dSetup.trans (by rw [dSetup]; rfl)
+  okS := by rw [dSetup]; decide +kernel
+  okKr := by decide
+  lvC := lvOf (run code jt pCuts 318 (callS 2368))
+  wC := dCall.trans (by rw [dCall]; rfl)
+  okC := by rw [dCall]; decide +kernel
+  cl := 324
+  un := 340
+  lockO := 24
+  lvJ := lvOf (run code jt pCuts 322 (joinS .r14))
+  wJ := dJoin.trans (by rw [dJoin]; rfl)
+  okJ := by rw [dJoin]; decide +kernel
+  lvCl := lvOf (run code jt pCuts 324 (joinS .r14))
+  wCl := dClose.trans (by rw [dClose]; rfl)
+  okCl := by rw [dClose]; decide +kernel
+  lvU := lvOf (run code jt pCuts 340 (unS 2368 0 24 .r14 [.rbp] true))
+  wU := dUn.trans (by rw [dUn]; rfl)
+  okU := by rw [dUn]; decide +kernel
+  okCR := by decide
+  okData := by decide
+  okN := by decide
+  okSl := by decide
+  okHs := by decide
+  okIt := by decide
+  okLo := by decide
+  okCs := by decide
+  okCR2 := by decide
 
 end
 

@@ -232,7 +232,7 @@ theorem tls_call (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls :
     (cp := []) (Rc := fun q => c.σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
     (H' := fun _ _ => False) (P' := P') hA hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt c.σ)
-    ⟨hpre, by rw [hrdi1]; exact fun i hi => hk1 _ (he.tlsMapped i hi), by rw [hrdi1]; exact (he.regions.1 _ hmem).1.1,
+    ⟨hpre, by rw [hrdi1]; exact fun i hi => hk1 _ (he.tlsMapped i hi), by rw [hrdi1]; exact (he.reg hmem (Nat.succ_pos _)).1.1,
       hmem1.1⟩ rfl hok fun st2 hq => ?_
   obtain ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩ := hq
   rw [hrdi1, h8] at hrax

@@ -52,6 +52,7 @@ structure Ctx where
   kind : TableKind
   y : FillEnv
   a : FillArgs
+  Fresh : BitVec 64 → Prop
   d0 : DataMem
 
 namespace Ctx
@@ -111,7 +112,7 @@ structure Ok (O : Offs) (x : Ctx) : Prop where
   big : O.fsz + x.Sb + x.Sm + 16 ≤ x.S
   fsz56 : 56 ≤ O.fsz
   stackJ : ∀ p, scratchRet x.m0 x.S p → ¬ x.J p
-  inv : FillInv x.kind x.y x.a x.d0 x.m0.dmem
+  inv : FillInv x.kind x.y x.a x.Fresh x.d0 x.m0.dmem
   heap : HeapPre x.S x.σ0 x.T x.tbs x.off x.lines gPowBlocks x.m0
   rtAt : RtAt x.rt x.σ0 x.m0.dmem
   tls : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem

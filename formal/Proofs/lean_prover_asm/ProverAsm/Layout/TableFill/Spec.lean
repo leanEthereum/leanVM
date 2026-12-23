@@ -47,24 +47,23 @@ theorem tableFill_of {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
   · exact hK σ T pool wp sc a
 
 /-- **`Table::fill`'s contract**, the fills placed at `kS`, `kD`, `kJ` and `kA`, under `memcpy`'s and
-`__tls_get_addr`'s contracts with `Sr` bytes of stack, each fill's dispatch (`FillDisp`), `Arith`'s receiver off the
-stack (`hrd`) and `KECCAK`'s clause. -/
+`__tls_get_addr`'s contracts with `Sr` bytes of stack, each fill's dispatch (`FillDisp`) and `KECCAK`'s clause. -/
 theorem tableFill_spec {kS kD kJ kA : Nat} (hpS : Placed ProverX64V3Clmul.Witness.TableFill.code kS)
     (hpD : Placed ProverX64V3Clmul.Witness.TableFill2.code kD)
     (hpJ : Placed ProverX64V3Clmul.Witness.TableFill3.code kJ)
     (hpA : Placed ProverX64V3Clmul.Witness.TableFill5.code kA) {rt : Runtime} {S Sr : Nat} (hSr : Sr + 8176 ≤ S)
     {cell tb : BitVec 64} {off : Nat} (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hdS : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set → FillDisp kS Set.O Set.cT Set.cD c Sr)
+    (hdS : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set →
+      FillDisp kS Set.O Set.cT Set.cD c (AfterTls c Sr 63))
     (hdD : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .deref →
-      FillDisp kD Deref.O Deref.cT Deref.cD c Sr)
+      FillDisp kD Deref.O Deref.cT Deref.cD c (AfterTls c Sr 63))
     (hdJ : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .jump →
-      FillDisp kJ Jump.O Jump.cT Jump.cD c Sr)
+      FillDisp kJ Jump.O Jump.cT Jump.cD c (AfterTls c Sr 63))
     (hdA : ∀ x, ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .arith x →
-      FillDisp kA (Arith.O x) (Arith.cT x) (Arith.cD x) c Sr)
-    (hrd : ∀ c : Call, Entry c → ∀ x, c.kind = .arith x → Off c (reg c.m0 .rdi))
+      FillDisp kA (Arith.O x) (Arith.cT x) (Arith.cD x) c (AfterTls c Sr 63))
     (hK : FillClause rt S cell tb keccakVtable .keccak) : TableFillSpec rt S cell tb off :=
-  tableFill_of (fun x => Arith.arith_spec hpA hSr hmc htls hplt hrd hdA x)
+  tableFill_of (fun x => Arith.arith_spec hpA hSr hmc htls hplt hdA x)
     (Set.set_spec hpS (show Sr + 2352 ≤ S by omega) htls hplt hdS)
     (Deref.deref_spec hpD (show Sr + 8176 ≤ S from hSr) hmc htls hplt hdD)
     (Jump.jump_spec hpJ (show Sr + 7664 ≤ S by omega) hmc htls hplt hdJ) hK
