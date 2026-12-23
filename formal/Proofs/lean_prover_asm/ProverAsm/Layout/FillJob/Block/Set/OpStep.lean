@@ -28,18 +28,22 @@ theorem getD_pc {α : Type} [Inhabited α] {a : Array α} {i : Nat} (h : i < a.s
 section
 variable [Host] {k : Nat} {B : Blk}
 
+/-- **At site `s`'s start**: `gpow[x]`'s load, `TABLES` built, or past `OnceLock::initialize`'s call, row `j` the
+one at `g` (ghost 26). -/
+def SiteIn (B : Blk) (k s : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+  ∃ g', (At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (gC s)
+      (AtSite B s 0) g' st ∨
+    At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
+      (AtSite B s 1) g' st ∨
+    At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (iC s)
+      (AtSite B s 2) g' st) ∧ g' 26 = g 26
+
 /-- **The `Op`'s tag check**: a stop, `gpow[pc]`'s load, `TABLES` built, or past `OnceLock::initialize`'s call. -/
 theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} (hgi : GPowInitSpec B.rt Sc)
     (hSc : Sc + 8 ≤ B.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) opC
       (AtOp B) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done B k st' ∨ ∃ g',
-      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (gC 1)
-        (AtSite B 1 0) g' st' ∨
-      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC 1)
-        (AtSite B 1 1) g' st' ∨
-      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (iC 1)
-        (AtSite B 1 2) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => Done B k st' ∨ SiteIn B k 1 g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hra, e37, e38, -, hpcl, hop, -⟩ := hA.p
   have hc : SetCut opC = true := by decide
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOp ⟨trivial, rfl, trivial, trivial, trivial⟩ ?_
@@ -113,7 +117,7 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
       (fun _ => rfl) (fun _ => e37) (fun _ => hj32)
       (fun st2 hcom2 hb2 hbuf2 hrd2 => ⟨⟨g18, g19, g20, g21, g22⟩, hcom2, j, ⟨h26, hjc, h27, h36, hbuf2⟩,
         site _ _ hok hrd2 rfl rfl rfl rfl rfl rfl rfl, o, kk, hprog hok, hle, hb2⟩)).mono
-      fun st2 h => h.elim (fun h => .inr ⟨_, .inr (.inr h)⟩) fun h => .inl (.inr h)
+      fun st2 h => h.elim (fun h => .inr ⟨_, .inr (.inr h), rfl⟩) fun h => .inl (.inr h)
   · -- `TABLES` built
     obtain ⟨o, kk, hok⟩ := hset (b := true) c3
     have hle : B.a.gpow.size ≤ (B.row j).pc := of_decide_eq_true (hlen.symm.trans c2)
@@ -126,7 +130,7 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
       hj32 fun hb' => ⟨⟨g18, g19, g20, g21, g22⟩, com_leaf hpre hS8 hc hA hcom hm f2, j,
         ⟨h26, hjc, h27, h36, buf_leaf hpre hc hA hbuf hm f2⟩,
         site _ st'.data hok (fun _ h => reads_move hpre hS8 hc hA hm f2 h) rfl rfl rfl rfl rfl rfl rfl,
-        o, kk, hprog hok, hle, hb'⟩))⟩)
+        o, kk, hprog hok, hle, hb'⟩)), rfl⟩)
   · -- `gpow[pc]`'s load
     obtain ⟨o, kk, hok⟩ := hset (b := true) c3
     have hlt : (B.row j).pc < B.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false (hlen.symm.trans c2))
@@ -144,7 +148,7 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
         o, kk, hprog hok, hlt, fun _ => h43,
         by show KsAt _ (E.load 3 40 8) _; rw [hl40]
            exact ksAt_agree hks fun i hi => leaf_reads hpre hS8 hc hA hm f3
-             (hksR i (by have h := hi; simp only [Array.length_toList] at h; exact h))⟩)⟩)
+             (hksR i (by have h := hi; simp only [Array.length_toList] at h; exact h))⟩), rfl⟩)
 
 end
 

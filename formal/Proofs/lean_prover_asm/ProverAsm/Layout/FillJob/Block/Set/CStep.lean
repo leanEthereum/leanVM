@@ -111,10 +111,10 @@ theorem c_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} 
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
       (AtSite B s 1) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
-      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (loC s)
+      (At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (loC s)
         (AtSite B s 4) g' st' ∨
       At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (rC s)
-        (AtSite B s 3) g' st') st := by
+        (AtSite B s 3) g' st') ∧ g' 26 = g 26) st := by
   simp only [Bool.and_eq_true] at he hf hk
   obtain ⟨e1, e4⟩ := he
   obtain ⟨⟨⟨⟨-, f1⟩, -⟩, -⟩, f4⟩ := hf
@@ -173,7 +173,7 @@ theorem c_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} 
         (hkp 22 (by decide)) (fun q hq => hq) a h fun _ h => h)
       (site_keep hA.p (fun x hx => hkp x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))) (com_leaf hpre hS8 hc hA hcom hm f1)
         (fun h => buf_leaf hpre hc hA h hm f1) (fun q h => reads_move hpre hS8 hc hA hm f1 h)
-        fun j' o' hS2 => ?_))⟩)
+        fun j' o' hS2 => ?_)), hkp 26 (by decide)⟩)
     · simp only [loC, rowAl, List.mem_cons, List.not_mem_nil, or_false, List.cons_append, List.nil_append] at hq
       rcases hq with rfl | rfl
       · show g' 37 = g' 23 + BitVec.ofInt 64 0
@@ -210,7 +210,7 @@ theorem c_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} 
     refine (clmul_set hcl hSc hpre hS8 hc rfl hA hcom hb (tables_born hpre hS8 hA hgh.2.2.2.2 hb hcom) hm hpc f4
       hrsp rfl e4 (Nat.le_of_eq rfl) (fun d => hal d 17 (by decide))
       (fun d => hal d 22 (by decide)) (fun st2 q hq => ?_) (fun st2 q hq => ?_)
-      fun st2 hq hcom2 hb2 hbuf2 hrd2 => ?_).mono fun _ h => .inr ⟨_, .inr h⟩
+      fun st2 hq hcom2 hb2 hbuf2 hrd2 => ?_).mono fun _ h => .inr ⟨_, .inr h, hal _ 26 (by decide)⟩
     · simp only [rC, rowAl, List.mem_singleton] at hq
       subst hq
       show Cfg.gC σ4 [(.rax, 44), (.rdx, 45)] [] E st2.data 37 =
@@ -237,10 +237,10 @@ theorem cC_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
       (AtSite B s 1) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
-      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (loC s)
+      (At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (loC s)
         (AtSite B s 4) g' st' ∨
       At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (rC s)
-        (AtSite B s 3) g' st') st := by
+        (AtSite B s 3) g' st') ∧ g' 26 = g 26) st := by
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5) with rfl | rfl | rfl | rfl | rfl
   · exact c_step hp hpre hS8 hcl hSc wC1 wC1_edges wC1_frame wC1_stops wC_rsp.1
       ⟨wC_args.1, wC_args.2.1⟩ (by decide +kernel) hA

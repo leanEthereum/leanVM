@@ -29,15 +29,6 @@ open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec gPowInitializeLabel)
 section
 variable [Host] {k : Nat} {B : Blk}
 
-/-- **At site `s`'s start**: `gpow[x]`'s load, `TABLES` built, or past `OnceLock::initialize`'s call. -/
-def SiteIn (B : Blk) (k s : Nat) (st : MachineState) : Prop :=
-  ∃ g', At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (gC s)
-      (AtSite B s 0) g' st ∨
-    At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
-      (AtSite B s 1) g' st ∨
-    At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (iC s)
-      (AtSite B s 2) g' st
-
 variable {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
   {s ph j o : Nat}
 
@@ -90,7 +81,7 @@ theorem gA_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
       svIs σ2 (nxIs s (.load 7 0 8) ++ gIs s (.var 43))) = true)
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (gC s)
       (AtSite B s 0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) g st') st := by
   simp only [Bool.and_eq_true] at he hf hk his
   obtain ⟨⟨e0, e1⟩, e2⟩ := he
   obtain ⟨⟨f0, f1⟩, f2⟩ := hf
@@ -112,15 +103,15 @@ theorem gA_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
   · have hv0 : v ≠ 0 := by have := hon.symm.trans c0; simpa using this
     exact (next_i hpre hS8 hgi hSc hc rfl h6 hA h1 (by omega) hS hv hm hpc f0 hrsp e0 k0 i0 hw0 hv0
       (of_decide_eq_true (hcnd.symm.trans c1))).mono fun _ h =>
-        h.elim (fun h => .inr ⟨_, .inr (.inr h)⟩) .inl
+        h.elim (fun h => .inr ⟨_, .inr (.inr h), gOf_svKeep k0 (keepN_mem h1 (by omega) (by decide) (by decide) (by omega))⟩) .inl
   · have hv0 : v = 0 := by have := hon.symm.trans c0; simpa using this
     have hT := tIs_of (A := gC s) (k := k) (g := g) (st := st) (List.all_eq_true.mpr fun q hq =>
       List.all_eq_true.mp i1 q (List.mem_append_right _ hq))
     exact .done _ (.inr ⟨_, .inr (.inl (next_c hpre hS8 hc h6 hA h1 (by omega) hS hv hm hpc e1 le_rfl f1 k1
       (List.all_eq_true.mpr fun q hq => List.all_eq_true.mp i1 q (by simpa using List.mem_append_left _ hq))
-      hT.1 hT.2 (hb0 hv0) (of_decide_eq_true (hcnd.symm.trans c1))))⟩)
+      hT.1 hT.2 (hb0 hv0) (of_decide_eq_true (hcnd.symm.trans c1)))), gOf_svKeep k1 (keepN_mem h1 (by omega) (by decide) (by decide) (by omega))⟩)
   · exact .done _ (.inr ⟨_, .inl (next_g hpre hS8 hc h6 hA h1 (by omega) hS hv (fun _ => h43) hm hpc e2 f2 k2 i2
-      (Nat.lt_of_not_le (of_decide_eq_false (hcnd.symm.trans c1))))⟩)
+      (Nat.lt_of_not_le (of_decide_eq_false (hcnd.symm.trans c1)))), gOf_svKeep k2 (keepN_mem h1 (by omega) (by decide) (by decide) (by omega))⟩)
 
 /-- **From a cut with site `s ≤ 4`'s value, the length tested `>`**: site `s + 1`'s start. -/
 theorem nB_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} (hgi : GPowInitSpec B.rt Sc)
@@ -146,7 +137,7 @@ theorem nB_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
     (his : (svIs σ0 (nxIs s vS ++ gIs s L) && svIs σ1 (nxIs s vS ++ []) && svIs σ2 (nxIs s vS ++ [])) = true)
     (hT : gOf σ2 (A.envAt k g st.data) 40 = (A.envAt k g st.data).load 5 8 8 ∧
       gOf σ2 (A.envAt k g st.data) 41 = (A.envAt k g st.data).load 5 32 8) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) g st') st := by
   simp only [Bool.and_eq_true] at he hf hk his
   obtain ⟨⟨e0, e1⟩, e2⟩ := he
   obtain ⟨⟨f0, f1⟩, f2⟩ := hf
@@ -165,23 +156,23 @@ theorem nB_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
     ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => ?_, fun st1 ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => ?_,
       fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inr ⟨_, .inl (next_g hpre hS8 hc h6 hA h1 h4 hS hv (fun _ => hL) hm hpc e0 f0 k0 i0
-      (of_decide_eq_true (hcnd.symm.trans c0)))⟩)
+      (of_decide_eq_true (hcnd.symm.trans c0))), gOf_svKeep k0 (keepN_mem h1 h4 (by decide) (by decide) (by omega))⟩)
   · have hv0 : v ≠ 0 := by have := hon.symm.trans c0; simpa using this
     have hle := Nat.le_of_not_lt (of_decide_eq_false (hcnd.symm.trans c1))
     rcases hcall with hB | ⟨hborn, hrsp⟩
     · exact absurd ((hw0.2.symm.trans (hB j o hS).2)) hv0
     · exact (next_i hpre hS8 hgi hSc hc hborn h6 hA h1 h4 hS hv hm hpc f1 hrsp e1 k1 i1 hw0 hv0 hle).mono
-        fun _ h => h.elim (fun h => .inr ⟨_, .inr (.inr h)⟩) .inl
+        fun _ h => h.elim (fun h => .inr ⟨_, .inr (.inr h), gOf_svKeep k1 (keepN_mem h1 h4 (by decide) (by decide) (by omega))⟩) .inl
   · have hv0 : v = 0 := by have := hon.symm.trans c0; simpa using this
     exact .done _ (.inr ⟨_, .inr (.inl (next_c hpre hS8 hc h6 hA h1 h4 hS hv hm hpc e2 hp2 f2 k2 i2 hT.1 hT.2 (hb0 hv0)
-      (Nat.le_of_not_lt (of_decide_eq_false (hcnd.symm.trans c1)))))⟩)
+      (Nat.le_of_not_lt (of_decide_eq_false (hcnd.symm.trans c1))))), gOf_svKeep k2 (keepN_mem h1 h4 (by decide) (by decide) (by omega))⟩)
 
 /-- **From `gpow[x]`'s load at sites 1 to 4**: site `s + 1`'s start. -/
 theorem gC_next (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat} (hgi : GPowInitSpec B.rt Sc)
     (hSc : Sc + 8 ≤ B.S) (h1 : 1 ≤ s) (h4 : s ≤ 4)
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (gC s)
       (AtSite B s 0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) g st') st := by
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4) with rfl | rfl | rfl | rfl
   · exact gA_step hp hpre hS8 hgi hSc le_rfl (by decide) wG1 wG1_edges wG1_frame wG_rsp.1 (by decide +kernel)
       (by decide +kernel) hA
@@ -198,7 +189,7 @@ theorem rC_next (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat}
     (hSc : Sc + 8 ≤ B.S) (h1 : 1 ≤ s) (h4 : s ≤ 4)
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (rC s)
       (AtSite B s 3) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) g st') st := by
   have hvL := fun j o (h : SiteAt B s 3 j o g st.data) => rC_vl hpre hS8 hA h
   have hB : ∀ j o, SiteAt B s 3 j o g st.data → Built st.data.dmem := fun _ _ h => by obtain ⟨_, _, _, _, _, _, ⟨-, hb, -⟩, -⟩ := h; exact hb
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4) with rfl | rfl | rfl | rfl
@@ -220,7 +211,7 @@ theorem loC_next (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {Sc : Nat
     (hSc : Sc + 8 ≤ B.S) (h1 : 1 ≤ s) (h4 : s ≤ 4)
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (loC s)
       (AtSite B s 4) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ SiteIn B k (s + 1) g st') st := by
   have hvL := fun j o (h : SiteAt B s 4 j o g st.data) => loC_vl hpre hS8 hA h
   have hB : ∀ j o, SiteAt B s 4 j o g st.data → Built st.data.dmem := fun _ _ h => by obtain ⟨_, _, _, _, _, _, ⟨-, hb, -⟩, -⟩ := h; exact hb
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4) with rfl | rfl | rfl | rfl

@@ -124,12 +124,13 @@ theorem i_step (hpre : B.Pre) (hS8 : 8 ≤ B.S) {s : Nat} {cs : List (SBool × B
       (AtSite B s 2) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
-        (AtSite B s 1) g' st') st := by
+        (AtSite B s 1) g' st' ∧ g' 26 = g 26) st := by
   have hc : SetCut (iC s) = true := rfl
   have hP := hA.p
   obtain ⟨⟨_, _, _, _, g22⟩, hcom, j, ⟨_, _, _, _, hbuf⟩, ⟨_, _, _, g37, _⟩, _, _, _, _, hb⟩ := hP
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σ ((iC s).envAt k g st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σ ((iC s).envAt k g st.data), ?_,
+    gOf_svKeep hkeep (by decide)⟩, trivial⟩
   have hk : ∀ x ∈ 17 :: keepS, gOf σ ((iC s).envAt k g st.data) x = g x := fun x hx => gOf_svKeep hkeep hx
   have hcom' := com_leaf hpre hS8 hc hA hcom hm hf
   refine enter_c hpre hS8 hc hA hcom hm hpc hok le_rfl hf g22 hb (hk 17 (by decide)) (hk 22 (by decide))
@@ -146,7 +147,7 @@ theorem iC_step (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hp : Placed code k) {s : Nat} 
       (AtSite B s 2) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
-        (AtSite B s 1) g' st') st := by
+        (AtSite B s 1) g' st' ∧ g' 26 = g 26) st := by
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5) with rfl | rfl | rfl | rfl | rfl
   · exact i_step hpre hS8 wI1 wI1_edges wI1_frame (by decide +kernel) (by decide +kernel) hp hA
   · exact i_step hpre hS8 wI2 wI2_edges wI2_frame (by decide +kernel) (by decide +kernel) hp hA
