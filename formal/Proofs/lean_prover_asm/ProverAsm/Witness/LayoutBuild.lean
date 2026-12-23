@@ -952,6 +952,29 @@ theorem gptApart_rsB :
     RegionsApart [(0x7000, 56)] ((rspOf sB, proveBuildLoc.frameBytes) :: rsB) :=
   regionsApart_of _ _ (by decide +kernel)
 
+/-- `pls`' placements: columns `0` and `2`, over `3` variables. -/
+theorem pls_some {c : Nat} {p : LeanVM.Protocol.Verifier.Placement} (h : pls.getD c none = some p) :
+    (c = 0 ∨ c = 2) ∧ p.variableCount = 3 := by
+  rcases c with _ | _ | _ | _ | c
+  · simp only [pls, List.getD_eq_getElem?_getD] at h; cases h; exact ⟨.inl rfl, rfl⟩
+  · simp [pls] at h
+  · simp only [pls, List.getD_eq_getElem?_getD] at h; cases h; exact ⟨.inr rfl, rfl⟩
+  · simp [pls] at h
+  · simp only [pls, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp : 4 ≤ c + 4),
+      List.getElem?_replicate] at h
+    split at h <;> simp at h
+
+/-- The layout's shifts fit in 64 bits. -/
+theorem shiftsFitB : ShiftsFit argsB.layout :=
+  ⟨by decide, by decide, by decide, fun _ _ h => by rw [(pls_some h).2]; decide⟩
+
+/-- No table column is placed. -/
+theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
+  have hb : 6 ≤ globalColumnBases.getD t 0 := by
+    rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      decide
+  rcases (pls_some h).1 with h0 | h0 <;> omega
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -977,8 +1000,8 @@ theorem build_pre :
       split <;> rfl,
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
-    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), by decide,
-    by decide⟩
+    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), shiftsFitB,
+    tableVarsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
