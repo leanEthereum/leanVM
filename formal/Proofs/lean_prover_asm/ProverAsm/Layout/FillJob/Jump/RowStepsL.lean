@@ -486,7 +486,7 @@ theorem step_cZ0 (hp : Placed code k) (hJ : Start J) : StepOk k J 9 := by
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ0.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ0.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ0_3
     have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
@@ -677,7 +677,7 @@ theorem step_cZ1 (hp : Placed code k) (hJ : Start J) : StepOk k J 14 := by
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ1.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ1.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ1_3
     have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
@@ -868,7 +868,7 @@ theorem step_cZ2 (hp : Placed code k) (hJ : Start J) : StepOk k J 19 := by
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ2.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ2.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ2_3
     have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
@@ -1059,7 +1059,7 @@ theorem step_cZ3 (hp : Placed code k) (hJ : Start J) : StepOk k J 24 := by
         (fun h => absurd rfl h.1),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ3.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ3.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ3_3
     have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
@@ -1250,7 +1250,7 @@ theorem step_cZ5 (hp : Placed code k) (hJ : Start J) : StepOk k J 34 := by
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ5.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ5.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ5_3
     have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
@@ -1441,7 +1441,7 @@ theorem step_cZ6 (hp : Placed code k) (hJ : Start J) : StepOk k J 39 := by
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ6.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ6.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ6_3
     have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
@@ -1632,7 +1632,7 @@ theorem step_cZ7 (hp : Placed code k) (hJ : Start J) : StepOk k J 44 := by
         (fun h => absurd h.2 (by decide)),
       mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
-    exact ((once_cond hJ loop_cZ7.toRowCut hC hc.1).2 rfl hF.2.2).elim
+    exact ((once_cond hJ loop_cZ7.toRowCut hC hc.1).2 rfl hF.2.1.2).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ7_3
     have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))

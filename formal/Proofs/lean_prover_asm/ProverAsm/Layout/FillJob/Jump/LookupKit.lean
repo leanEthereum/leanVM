@@ -497,7 +497,7 @@ theorem to_Z (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
   have hC := hRI.1.1
   have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
-  obtain ⟨buf, hl, hmap, hnw, hby, haf, hat, hout, -⟩ :=
+  obtain ⟨buf, hl, hmap, hnw, hby, haf, hat, hout, hns⟩ :=
     tables_at hJ hcA.toRowCut (k := k) hC hb (kk := 0) (by decide)
   have e35 : gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data) 35 = buf + BitVec.ofNat 64 (8 * J.idx j i) :=
     (gOf_svIs hX h35).trans (eval_key hl hix)
@@ -516,9 +516,11 @@ theorem to_Z (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
     rw [e35, ek 17 (by decide), ek 22 (by decide), h17, h22]
     exact ⟨hcB.ro13, hmp, hnw', ha0, ha5, fun h => absurd hcB.born13 h, fun _ i hi => .inl (hout' i hi)⟩
   · refine ⟨j, rowIn_leaf hJ hcA.toRowCut hA hm hwb hkp (rowG_ren hR hkR) hRI, hD, hCl, hPd, fun u hu => ?_,
-      built_leaf hJ hcA.toRowCut hA hm hwf hb⟩
-    rw [e35, hbytes u hu, gw_pow hle]
-    simp only [Nat.mul_zero, Nat.pow_zero, Nat.one_mul]
+      built_leaf hJ hcA.toRowCut hA hm hwf hb, fun u hu => ?_⟩
+    · rw [e35, hbytes u hu, gw_pow hle]
+      simp only [Nat.mul_zero, Nat.pow_zero, Nat.one_mul]
+    · rw [e35, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hns _ (by omega)
 
 /-- **A leaf at a lookup's two tables' load cut** (`TABLES` built, the index `ix` past `gpow`). -/
 theorem to_T (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : TCut (lkCut i .T))

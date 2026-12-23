@@ -19,8 +19,8 @@ buffer, the product of their nonzero conditions is the running product (ghost 22
 region 12's (`RowIn`), and each cut has the row's lookups done so far (`Done`: `g_at` of the `i`-th index in its slot,
 `slotG`), the cells read (`Cells`), the indices still needed (`Pend`), and what the cut's load reads (`Ld`: the 8
 bytes at region 13's base, ghost 35, or 14's, ghost 36): `gpow`'s word (`G`), `TABLES.0`'s (`Z`), both tables'
-words whose product is the lookup, off the start's stack, which `clmul`'s call uses (`T`), their carry-less product
-in RAX, RDX (`M`); after `OnceLock::initialize`
+words whose product is the lookup (`T`; the tables' words off the start's stack, which a call there uses), their
+carry-less product in RAX, RDX (`M`); after `OnceLock::initialize`
 (`I`), `TABLES` built and the index past `gpow`. At `TABLES.0`'s load `TABLES` is built too, which refutes the next
 lookup's call of `OnceLock::initialize` there.
 -/
@@ -164,7 +164,8 @@ def pendOf : Nat → LK → List (Nat × Nat)
 /-- What lookup `i`'s cut of kind `k` reads. -/
 def LkFact (j i : Nat) : LK → (Nat → BitVec 64) → MachineData → Prop
   | .G, g, m => Ld 35 (J.gw j i) g m ∧ (i ≠ 4 ∧ i < 8 → g 100 = BitVec.ofNat 64 (J.a.gpow.size))
-  | .Z, g, m => Ld 35 (J.gw j i) g m ∧ WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0
+  | .Z, g, m => Ld 35 (J.gw j i) g m ∧ WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
+      ∀ u < 8, ¬ scratch J.m0 J.S (g 35 + BitVec.ofNat 64 u)
   | .T, g, m => ∃ w1 w2, Ld 35 w1 g m ∧ Ld 36 w2 g m ∧ NativeRustcVm.Field.kmul w1 w2 = J.gw j i ∧
       ∀ u < 8, ¬ scratch J.m0 J.S (g 35 + BitVec.ofNat 64 u) ∧ ¬ scratch J.m0 J.S (g 36 + BitVec.ofNat 64 u)
   | .M, g, _ => ∃ w1 w2, g 100 = (NativeRustcVm.Field.clmul w1 w2).1 ∧ g 102 = (NativeRustcVm.Field.clmul w1 w2).2 ∧

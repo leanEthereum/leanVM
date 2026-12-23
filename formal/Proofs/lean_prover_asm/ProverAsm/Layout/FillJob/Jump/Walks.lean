@@ -1058,6 +1058,72 @@ theorem lk_cT8_0 : svIs (mkσ [100, 102] cT8 cM8 wT8.S0) (ren [(17, 17), (18, 18
     wT8.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin wT8.S0 [(0, 0, bufOff + 8)] = true := by
   decide +kernel
 
+/-! ## The row's end: its stores, then the loop's head or `F64::inv`'s call
+
+`end_cX_n`: lookup 8's cut's leaf `n`, the row's 14 values stored at row `j` (ghost 27), the ghosts kept, the next row
+and the running product (at `cR`), RDI the product (at `F64::inv`'s call). -/
+
+theorem end_cG8_0 : Block.storesOk wG8.S0.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [100] cG8 cV wG8.S0) (17 :: keepG ++ [220]) = true ∧
+    wG8.S0.reg .rdi = some (.var 229) ∧ wG8.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wG8.S0 [(0, 0, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cG8_1 : Block.storesOk wG8.S1.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [] cG8 cR wG8.S1) (17 :: keepG ++ [220, 225]) = true ∧
+    svIs (mkσ [] cG8 cR wG8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
+    writesWithin wG8.S1 [(0, 8, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cG8_2 : Block.storesOk wG8.S2.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [100] cG8 cV wG8.S2) (17 :: keepG ++ [220]) = true ∧
+    wG8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wG8.S2.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wG8.S2 [(0, 0, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cG8_3 : Block.storesOk wG8.S3.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [] cG8 cR wG8.S3) (17 :: keepG ++ [220, 225]) = true ∧
+    svIs (mkσ [] cG8 cR wG8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, mulR 9 (.var 229) (.var 228))] = true ∧
+    writesWithin wG8.S3 [(0, 8, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cZ8_0 : Block.storesOk wZ8.S0.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [100] cZ8 cV wZ8.S0) (17 :: keepG ++ [220]) = true ∧
+    wZ8.S0.reg .rdi = some (.var 229) ∧ wZ8.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wZ8.S0 [(0, 0, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cZ8_1 : Block.storesOk wZ8.S1.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [] cZ8 cR wZ8.S1) (17 :: keepG ++ [220, 225]) = true ∧
+    svIs (mkσ [] cZ8 cR wZ8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
+    writesWithin wZ8.S1 [(0, 8, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cZ8_2 : Block.storesOk wZ8.S2.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [100] cZ8 cV wZ8.S2) (17 :: keepG ++ [220]) = true ∧
+    wZ8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wZ8.S2.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wZ8.S2 [(0, 0, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cZ8_3 : Block.storesOk wZ8.S3.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
+    svKeep (mkσ [] cZ8 cR wZ8.S3) (17 :: keepG ++ [220, 225]) = true ∧
+    svIs (mkσ [] cZ8 cR wZ8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, mulR 9 (.var 229) (.var 228))] = true ∧
+    writesWithin wZ8.S3 [(0, 8, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cM8_0 : Block.storesOk wM8.S0.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
+    svKeep (mkσ [100] cM8 cV wM8.S0) (17 :: keepG ++ [220]) = true ∧
+    wM8.S0.reg .rdi = some (.var 229) ∧ wM8.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wM8.S0 [(0, 0, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cM8_1 : Block.storesOk wM8.S1.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
+    svKeep (mkσ [] cM8 cR wM8.S1) (17 :: keepG ++ [220, 225]) = true ∧
+    svIs (mkσ [] cM8 cR wM8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
+    writesWithin wM8.S1 [(0, 8, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cM8_2 : Block.storesOk wM8.S2.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
+    svKeep (mkσ [100] cM8 cV wM8.S2) (17 :: keepG ++ [220]) = true ∧
+    wM8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wM8.S2.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wM8.S2 [(0, 0, frameSize + 8)] = true := by
+  decide +kernel
+theorem end_cM8_3 : Block.storesOk wM8.S3.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
+    svKeep (mkσ [] cM8 cR wM8.S3) (17 :: keepG ++ [220, 225]) = true ∧
+    svIs (mkσ [] cM8 cR wM8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, mulR 9 (.var 229) (.var 228))] = true ∧
+    writesWithin wM8.S3 [(0, 8, frameSize + 8)] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Layout.FillJob.Jump

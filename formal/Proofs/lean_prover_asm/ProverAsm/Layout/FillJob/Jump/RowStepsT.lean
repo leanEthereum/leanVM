@@ -19,6 +19,7 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open ProverAsm.Layout.FillJob.Block
 open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff)
 open ProverAsm.Bus.X64.LayoutTables (ClmulSpec clmulLabel)
+open ProverAsm.Model.Witness.Tables (Buf)
 
 @[expose] public section
 
@@ -44,6 +45,43 @@ theorem lkKeep_ne : ∀ x ∈ lkKeep, x ≠ 100 ∧ x ≠ 102 := by decide
 
 section
 variable [Host] {k : Nat} {J : Job}
+
+/-- **The buffer after a call** entered at the frame's base with `Sc + 8 ≤ S` bytes of stack: the callee writes
+only its stack, below the frame. -/
+theorem buf_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : MachineData}
+    (hrsp1 : rspOf d1 = Fragment.fragBase J.m0) (hso : SameOutside d1.dmem d2.dmem (scratch d1 Sc)) {buf : Buf 14}
+    (hb : J.BufIs d1 buf) : J.BufIs d2 buf := by
+  obtain ⟨d0, hpre⟩ := hJ.pre
+  have hS := hpre.2.2.2.2.1
+  have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hfnw := hJ.frame_noWrap
+  intro cc hcc kk hkk u hu
+  have hk32 : kk < 32 := hkk
+  have hfb := Fragment.fragBase_toNat (m := J.m0) (by have := hS.1; have := hJ.s8; omega)
+  rw [hso _ fun h => (scratch_below hrsp1 hSc hS.1 hnw h).2 ?_]
+  · exact hb cc hcc kk hkk u hu
+  unfold InFrameB
+  unfold NoWrap at hfnw hnw
+  rw [inRange_iff hfnw, hfb, BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.toNat_add, BitVec.toNat_ofNat]
+  simp only [bufOff, frameSize] at hnw ⊢
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  have := hS.1
+  have := hJ.s8
+  omega
+
+/-- **`Common` after a call** entered at the frame's base with `Sc + 8 ≤ S` bytes of stack, writing only its stack
+and keeping the direction flag, the ghosts `keepG` kept. -/
+theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : MachineData}
+    (hrsp1 : rspOf d1 = Fragment.fragBase J.m0) {g : Nat → BitVec 64} (hC : Common J g d1) (hk : Kept d1.dmem d2.dmem)
+    (hso : SameOutside d1.dmem d2.dmem (scratch d1 Sc)) (hdf : d2.df = d1.df) {g' : Nat → BitVec 64}
+    (hg : ∀ x ∈ keepG, g' x = g x) : Common J g' d2 := by
+  obtain ⟨d0, hpre⟩ := hJ.pre
+  have hS := hpre.2.2.2.2.1
+  have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨⟨σ1, hrt⟩, hdf1, hkg⟩ := hC
+  refine ⟨⟨σ1, hrt.frame hk hso fun p hp => ?_⟩, hdf.trans hdf1, fun x hx => (hg x hx).trans (hkg x hx)⟩
+  obtain ⟨hoff, hsome, hT, hbl⟩ := stack_byte hpre hJ.s8 (scratch_below hrsp1 hSc hS.1 hnw hp).1
+  exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl⟩
 
 /-- **`clmul`'s call from a lookup's two tables' load cut** `lkCut i .T` to the cut after it, `lkCut i .M`: RAX and
 RDX the carry-less product of the two words, given the ghosts the call keeps (`R`, with `lkKeep`) and the lookups
@@ -83,8 +121,7 @@ theorem to_M {Sc : Nat} (hcl : ClmulSpec Sc) (hSc : Sc + 8 ≤ J.S) (hJ : Start 
   have hr0 := Fragment.region0 hA hcA.r0 st.data
   have hfnw := hJ.frame_noWrap
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
-  obtain ⟨⟨σ1, hrt1⟩, hdf1, -⟩ : Common J g st1.data :=
-    common_leaf_pre hpre hJ.s8 hA hcA.r0 hC hm hwf fun _ _ => rfl
+  have hC1 : Common J g st1.data := common_leaf_pre hpre hJ.s8 hA hcA.r0 hC hm hwf fun _ _ => rfl
   have hstk := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hrsp1 : rspOf st1.data = Fragment.fragBase J.m0 := by
@@ -158,25 +195,9 @@ theorem to_M {Sc : Nat} (hcl : ClmulSpec Sc) (hSc : Sc + 8 ≤ J.S) (hJ : Start 
     intro st2 hq
     obtain ⟨hsv, hrax, hrdx, hso, hdf2⟩ := hq
     have hC2 : Common J (gC σ [(.rax, 100), (.rdx, 102)] [] E st2.data) st2.data :=
-      ⟨⟨σ1, hrt1.frame hsv.2 hso fun p hp => by
-        obtain ⟨hoff, hsome, hT, hbl⟩ := stack_byte hpre hJ.s8 (hbelow p hp).1
-        exact ⟨hrt1.offRt hoff hsome, hT, hrt1.not_blocks hoff hsome hbl⟩⟩, hdf2.trans hdf1,
-        fun x hx => (ek _ x (by simp [lkKeep, hx])).trans (hC.2.2 x hx)⟩
-    have hbuf : ∀ buf, J.BufIs st.data buf → J.BufIs st2.data buf := fun buf hb cc hcc kk hkk u hu => by
-      have hb1 := buf_leaf0 hJ hcA.toRowCut hA hm hwb hb cc hcc kk hkk u hu
-      have hk32 : kk < 32 := hkk
-      have hS := hstk
-      have hfb := Fragment.fragBase_toNat (m := J.m0) (by have := hS.1; have := hJ.s8; omega)
-      rw [hso _ fun h => (hbelow _ h).2 ?_]
-      · exact hb1
-      unfold InFrameB
-      unfold NoWrap at hfnw hnw
-      rw [inRange_iff hfnw, hfb, BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.toNat_add, BitVec.toNat_ofNat]
-      simp only [bufOff, frameSize] at hnw ⊢
-      rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
-      have := hS.1
-      have := hJ.s8
-      omega
+      common_call hJ hSc hrsp1 hC1 hsv.2 hso hdf2 fun x hx => ek _ x (by simp [lkKeep, hx])
+    have hbuf : ∀ buf, J.BufIs st.data buf → J.BufIs st2.data buf := fun buf hb =>
+      buf_call hJ hSc hrsp1 hso (buf_leaf0 hJ hcA.toRowCut hA hm hwb hb)
     have er : ∀ x ∈ rowG, gC σ [(.rax, 100), (.rdx, 102)] [] E st2.data x = g x := fun x hx => ek _ x (by
       simp only [lkKeep, List.cons_append, List.mem_cons, List.mem_append]
       exact .inr (.inl (.inr hx)))
