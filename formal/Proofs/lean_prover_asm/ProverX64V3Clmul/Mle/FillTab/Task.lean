@@ -121,7 +121,7 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       ⟨by show reg st.data .rsp = fb m0 + BitVec.ofInt 64 8; exact h.rsp, trivial⟩
       ⟨rfl, trivial⟩ trivial
       ⟨by
-        show BinOp.apply .add .W64 (reg st.data .rax) (addrOf inTaskDtpoff) = X.it + BitVec.ofInt 64 0
+        show BinOp.apply .add .W64 (reg st.data .rax) (addrOf inTaskDtpoffLabel) = X.it + BitVec.ofInt 64 0
         rw [Trace.add_apply, h.rax, Trace.add_ofInt_zero]
         rfl, trivial⟩
   have hL16 : env.load 1 16 4 = BitVec.ofNat 64 0 := Trace.eval_load (TopologyAt.once hpub.topo)
@@ -180,7 +180,7 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       rbx := by
         show st'.data.regs.get64 .rbx = _
         rw [hm.regs _ _ hbx]
-        show BinOp.apply .add .W64 (reg st.data .rax) (addrOf inTaskDtpoff) = X.it
+        show BinOp.apply .add .W64 (reg st.data .rax) (addrOf inTaskDtpoffLabel) = X.it
         rw [Trace.add_apply, h.rax]
         rfl
       r15 := (hreg .r15 (by simp)).trans h.r15

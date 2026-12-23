@@ -58,15 +58,15 @@ variable [Kraken.Labels]
 /-- **`MleEvalParPre` at `mle_eval_par`'s entry gives `MleEvalPre` at its jump to `mle_eval`**: in a state `m'` whose
 argument registers, RSP and direction flag are the entry `m`'s, whose memory keeps `m`'s mapped bytes and is `m`'s
 outside the `S` bytes of stack below RSP. -/
-theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {table : List K} {point : List E} {m m' : MachineData}
-    (h : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff sc table point m)
+    (h : MleEvalParPre rt S σ T pool wp cell sc table point m)
     (hrsp : rspOf m' = rspOf m) (hrdi : reg m' .rdi = reg m .rdi) (hrsi : reg m' .rsi = reg m .rsi)
     (hrdx : reg m' .rdx = reg m .rdx) (hrcx : reg m' .rcx = reg m .rcx) (hr8 : reg m' .r8 = reg m .r8)
     (hdf : m'.df = m.df) (hk : Kept m.dmem m'.dmem) (hd : SameOutside m.dmem m'.dmem (scratch m S)) :
-    MleEvalPre rt S σ T pool wp cell tlsIndex dtpoff sc table point m' := by
+    MleEvalPre rt S σ T pool wp cell sc table point m' := by
   obtain ⟨hdf0, hal, hrt, hpr, hks, hlen, hpt, hpl, hle, hmap, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw,
-    hin, w0, hw0, hlt⟩ := h
+    hin⟩ := h
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have ag : ∀ p, ¬ scratchRet m S p → m'.dmem.get? p = m.dmem.get? p :=
     fun p hp ↦ hd p fun hs ↦ hp (scratchRet_of_scratch hs)
@@ -83,8 +83,8 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     unfold mleRegions
     rw [hrdi, hrsi, hrcx]
   -- A byte of one of the regions is off the stack.
-  have offR : ∀ r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      tlsIndexRegions [tlsIndex] ++
+  have offR : ∀ r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))),
       ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q :=
     fun r hr q hq ↦ Fragment.not_scratchRet_of_offStack hstk (hrg.1 r hr).1 hq
@@ -95,13 +95,13 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [vtableRegions_dispatch_append]
     exact (List.sublist_append_right _ _).append_left _
   have hsub := hroSub.append_left
-    (mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex])
+    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel])
   have hmono : ∀ {rs rs' : List (BitVec 64 × Nat)}, rs.Sublist rs' → ∀ p, InRegions rs p → InRegions rs' p :=
     fun hs _ ⟨r, hr, h⟩ ↦ ⟨r, hs.subset hr, h⟩
   refine ⟨by rw [hdf]; exact hdf0, by rw [hrsp]; exact hal, ?_, ?_, ?_, by rw [hrdx]; exact hlen, ?_,
     by rw [hr8]; exact hpl, hle, by rw [hrdi]; exact fun i hi ↦ hk _ (hmap i hi), ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun r hr ↦ by rw [hOS]; exact hss r hr, fun i hi ↦ hk _ (htm i hi), ?_, ?_,
-    ⟨w0, hw0.of_agree fun i hi ↦ ag _ (hsa.2.2.2 _ (.inr (.inr (.inr (.inl (inRange_of_lt hi)))))).1, hlt⟩⟩
+    fun r hr ↦ by rw [hOS]; exact hss r hr, fun i hi ↦ hk _ (htm i hi), ?_, ?_⟩
   · -- `RtPre`
     refine ⟨?_, rt.inv_frame σ _ _ hinv fun p ho ↦ ag p fun hs ↦ hno p hs ho,
       ⟨hla.1, hla.2.1, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hla.2.2 b hb).1 i hi), (hla.2.2 b hb).2⟩⟩,
@@ -173,13 +173,13 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2 q (hq.imp_left (poolMem_congr harr q).mp)
     exact ⟨by rw [hSR]; exact h1, h2, h3, fun hin ↦ h4 (hmono (hsub.append_left _) q hin)⟩
   · -- The `tls_index`'s offset word.
-    refine htw.of_agree fun i hi ↦ ag _ (offR (tlsIndex, 16) ?_ _ ?_)
+    refine htw.of_agree fun i hi ↦ ag _ (offR (addrOf inTaskTlsIndexLabel, 16) ?_ _ ?_)
     · exact List.mem_append_left _ (List.mem_append_right _
-        (List.mem_map.mpr ⟨tlsIndex, List.mem_singleton_self _, rfl⟩))
+        (List.mem_map.mpr ⟨addrOf inTaskTlsIndexLabel, List.mem_singleton_self _, rfl⟩))
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt (by omega)
   · -- `IN_TASK`
-    refine hin.of_agree fun i hi ↦ ag _ (offR (sc.tbs 0 + dtpoff, 1) ?_ _ (inRange_of_lt hi))
+    refine hin.of_agree fun i hi ↦ ag _ (offR (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ?_ _ (inRange_of_lt hi))
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
       (List.mem_singleton_self _)))
 
