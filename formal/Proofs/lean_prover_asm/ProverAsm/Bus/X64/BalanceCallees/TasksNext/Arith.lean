@@ -3,7 +3,6 @@ module
 public import Elf.X64.Sym.Lemmas
 public import ProverAsm.Model.Bus.Leaves.Arith
 import all Init.Data.Nat.Power2.Basic
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Lemmas
 
 /-!
@@ -100,7 +99,7 @@ theorem add_ones_apply {a : Nat} (ha : a < 2 ^ 64) (h1 : 1 ≤ a) :
 theorem ones_shr_table : ∀ c : Fin 64, 1 ≤ c.val →
     BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 18446744073709551615) (BitVec.ofNat 64 c.val))
       (BitVec.ofNat 64 1) = BitVec.ofNat 64 (2 ^ (64 - c.val)) := by
-  heavy_decide
+  decide +kernel
 
 theorem ones_shr {c : Nat} (hc : c < 64) (h1 : 1 ≤ c) :
     BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 18446744073709551615) (BitVec.ofNat 64 c))
@@ -143,17 +142,17 @@ theorem npot_bv {q : Nat} (h2 : 2 ≤ q) (h62 : q ≤ 2 ^ 62) :
 /-- `κ & 63` of a `κ` below 64, at 32 bits. -/
 theorem and63_table : ∀ κ : Fin 64,
     BinOp.apply .and .W32 (BitVec.ofNat 64 κ.val) (BitVec.ofNat 64 63) = BitVec.ofNat 64 κ.val := by
-  heavy_decide
+  decide +kernel
 
 /-- `1 << κ`. -/
 theorem shl_one_table : ∀ κ : Fin 64,
     BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 κ.val) = BitVec.ofNat 64 (2 ^ κ.val) := by
-  heavy_decide
+  decide +kernel
 
 /-- `tzcnt(2^ρ)`. -/
 theorem ctz_table : ∀ ρ : Fin 64,
     UnOp.apply .ctz .W64 (BitVec.ofNat 64 (2 ^ ρ.val)) = BitVec.ofNat 64 ρ.val := by
-  heavy_decide
+  decide +kernel
 
 theorem and63 {κ : Nat} (h : κ < 64) :
     BinOp.apply .and .W32 (BitVec.ofNat 64 κ) (BitVec.ofNat 64 63) = BitVec.ofNat 64 κ :=
