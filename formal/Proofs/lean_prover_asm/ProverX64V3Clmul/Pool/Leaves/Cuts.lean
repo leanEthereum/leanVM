@@ -162,7 +162,7 @@ def nchS : Sym :=
 /-- The edge from the task loop's head to its first chunk. -/
 def σC : List (Nat × Sym) :=
   [(24, .load 6 0 8), (25, .load 4 8 8), (82, addS (.load 4 8 8) 8), (26, .load 4 16 8),
-    (83, addS (.load 4 16 8) 8), (27, .load 4 24 8), (28, nchS), (29, .load 6 8 8)]
+    (83, addS (.load 4 16 8) 8), (27, .load 4 24 8), (28, nchS), (29, .load 6 8 8), (86, teS (.var 22))]
 
 /-- A task's rows `stop - start`, `0` if negative, and `len = min rows 2048`. -/
 def rowsE : Sym := .ite (.cmp .ult .W64 (.load 6 16 8) (.load 6 8 8)) (.lit 0) rowsD
@@ -175,13 +175,14 @@ def σG : List (Nat × Sym) := [(30, addS (geS (.var 24)) 8), (33, lenE), (34, r
 def σN : List (Nat × Sym) :=
   [(28, .bin .sub .W64 (.var 28) (.lit 1)), (29, .bin .add .W64 (.lit 2048) (.var 29))]
 
-/-- The words of a chunk: the task, its entry, its group, `z0`, the captured addresses. -/
+/-- The words of a chunk: the task, its entry (ghost 86, its region's base), its group, `z0`, the
+captured addresses. -/
 def chunkW : List Write :=
   claimW ++ [⟨0, 120, 8, .var 22⟩, ⟨0, 16, 8, .var 29⟩, ⟨0, 136, 8, .var 24⟩,
-    ⟨0, 128, 8, .var 25⟩, ⟨0, 160, 8, .var 26⟩, ⟨0, 72, 8, .var 27⟩]
+    ⟨0, 128, 8, .var 25⟩, ⟨0, 160, 8, .var 26⟩, ⟨0, 72, 8, .var 27⟩, ⟨0, 144, 8, .var 86⟩]
 
 def chunkAl : List (Sym × Nat × Int) :=
-  taskAl ++ [(.load 0 144 8, 6, 0), (.var 25, 7, -8), (.var 26, 8, -8), (.var 27, 9, 0)]
+  taskAl ++ [(.var 86, 6, 0), (.var 25, 7, -8), (.var 26, 8, -8), (.var 27, 9, 0)]
 
 /-- **A chunk's head** (directive `70`): RSI the chunks left (ghost 28), RDI the group, RCX the
 groups' `Vec`. -/
@@ -385,10 +386,11 @@ whose register `r` is `.var j`. -/
 def σOf (S : SState) (rs : List (Reg64 × Nat)) : List (Nat × Sym) :=
   rs.map fun q => (q.2, (S.reg q.1).getD (.lit 0))
 
-/-- The cuts the walks stop at. -/
+/-- The cuts the walks stop at: the cuts above and the heads of the panics' blocks
+(`Leaves.Stops.stopSites`). -/
 def cuts : List Nat :=
   [21, 24, 26, 33, 70, 85, 112, 125, 127, 137, 161, 169, 188, 195, 215, 222, 229, 250, 269, 280, 290,
-    313, 335, 345, 356, 380, 402]
+    313, 335, 345, 356, 380, 402, 422, 425, 430, 439, 447, 451, 455, 464, 467]
 
 end
 

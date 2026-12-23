@@ -38,9 +38,7 @@ sym_walk wBlock := run code (jumpTable code) cuts block.i block.S
 sym_walk wFilled := run code (jumpTable code) cuts filled.i filled.S
 sym_walk wProd1 := run code (jumpTable code) cuts prod1.i prod1.S
 sym_walk wProd2 := run code (jumpTable code) cuts prod2.i prod2.S
-sym_walk wPad4 := run code (jumpTable code) cuts pad4.i pad4.S
 sym_walk wOnes4 := run code (jumpTable code) cuts ones4.i ones4.S
-sym_walk wPad16 := run code (jumpTable code) cuts pad16.i pad16.S
 sym_walk wOnes16 := run code (jumpTable code) cuts ones16.i ones16.S
 sym_walk wSide := run code (jumpTable code) cuts side.i side.S
 sym_walk wM1 := run code (jumpTable code) cuts m1.i m1.S
@@ -67,7 +65,7 @@ theorem e_head_tend : edgeOk2 [] head tend 6 wHead.S1 limF = true := by heavy_de
 theorem e_head_chunk : edgeOk2 σC head chunk 7 wHead.S2 limF = true := by heavy_decide
 theorem e_tend_exit : exitOk fsz tend.toCut wTend.S0 (.var 16) limF = true := by heavy_decide
 theorem e_tend_head : edgeOk2 σH tend head 6 wTend.S1 limF = true := by heavy_decide
-theorem e_chunk_grp : edgeOk2 σG chunk grp 10 wChunk.S1 limF = true := by heavy_decide
+theorem e_chunk_grp : edgeOk2 σG chunk grp 10 wChunk.S0 limF = true := by heavy_decide
 theorem e_grp_tend : edgeOk2 [] grp tend 6 wGrp.S0 limF = true := by heavy_decide
 theorem e_grp_chunk : edgeOk2 σN grp chunk 10 wGrp.S0 limF = true := by heavy_decide
 theorem e_grp_block : edgeOk2 σB grp block 11 wGrp.S1 limF = true := by heavy_decide
@@ -107,6 +105,68 @@ theorem e_x3_m6 : callOk2 [] [] [] x3 m6 12 wX3.S0 limF [] [] = true := by heavy
 theorem e_m6_tend : edgeOk2 [] m6 tend 6 wM6.S0 limF = true := by heavy_decide
 theorem e_m6_chunk : edgeOk2 σN m6 chunk 10 wM6.S0 limF = true := by heavy_decide
 theorem e_m6_block : edgeOk2 σB' m6 block 11 wM6.S1 limF = true := by heavy_decide
+
+/-! ## The leaves' writes, stack and arguments -/
+
+/-- The frame's words below the stages: what a walk's leaf writes. -/
+abbrev limW : List (Nat × Nat × Nat) := [(0, 0, 192)]
+
+/-- **Every leaf at a cut or a call but the entry's writes only the frame's words below the stages.** -/
+theorem low_wK21_S0 : writesWithin wK21.S0 limW = true := by heavy_decide
+theorem low_wK24_S0 : writesWithin wK24.S0 limW = true := by heavy_decide
+theorem low_wHead_S1 : writesWithin wHead.S1 limW = true := by heavy_decide
+theorem low_wHead_S2 : writesWithin wHead.S2 limW = true := by heavy_decide
+theorem low_wTend_S1 : writesWithin wTend.S1 limW = true := by heavy_decide
+theorem low_wChunk_S0 : writesWithin wChunk.S0 limW = true := by heavy_decide
+theorem low_wGrp_S0 : writesWithin wGrp.S0 limW = true := by heavy_decide
+theorem low_wGrp_S1 : writesWithin wGrp.S1 limW = true := by heavy_decide
+theorem low_wBlock_S0 : writesWithin wBlock.S0 limW = true := by heavy_decide
+theorem low_wFilled_S2 : writesWithin wFilled.S2 limW = true := by heavy_decide
+theorem low_wProd1_S1 : writesWithin wProd1.S1 limW = true := by heavy_decide
+theorem low_wProd2_S0 : writesWithin wProd2.S0 limW = true := by heavy_decide
+theorem low_wProd2_S1 : writesWithin wProd2.S1 limW = true := by heavy_decide
+theorem low_wOnes4_S0 : writesWithin wOnes4.S0 limW = true := by heavy_decide
+theorem low_wOnes4_S1 : writesWithin wOnes4.S1 limW = true := by heavy_decide
+theorem low_wOnes16_S1 : writesWithin wOnes16.S1 limW = true := by heavy_decide
+theorem low_wSide_S1 : writesWithin wSide.S1 limW = true := by heavy_decide
+theorem low_wM1_S0 : writesWithin wM1.S0 limW = true := by heavy_decide
+theorem low_wM1_S1 : writesWithin wM1.S1 limW = true := by heavy_decide
+theorem low_wX1_S0 : writesWithin wX1.S0 limW = true := by heavy_decide
+theorem low_wM2_S1 : writesWithin wM2.S1 limW = true := by heavy_decide
+theorem low_wM3_S0 : writesWithin wM3.S0 limW = true := by heavy_decide
+theorem low_wM3_S1 : writesWithin wM3.S1 limW = true := by heavy_decide
+theorem low_wX2_S0 : writesWithin wX2.S0 limW = true := by heavy_decide
+theorem low_wM4_S1 : writesWithin wM4.S1 limW = true := by heavy_decide
+theorem low_wM5_S0 : writesWithin wM5.S0 limW = true := by heavy_decide
+theorem low_wM5_S1 : writesWithin wM5.S1 limW = true := by heavy_decide
+theorem low_wX3_S0 : writesWithin wX3.S0 limW = true := by heavy_decide
+theorem low_wM6_S0 : writesWithin wM6.S0 limW = true := by heavy_decide
+theorem low_wM6_S1 : writesWithin wM6.S1 limW = true := by heavy_decide
+
+/-- **The leaves at a panic's block**: RSP the frame's word `8`. -/
+theorem stops_rsp :
+    (wHead.S0.reg .rsp == some (.ptr 0 8) && wChunk.S0.reg .rsp == some (.ptr 0 8) &&
+      wFilled.S0.reg .rsp == some (.ptr 0 8) && wFilled.S1.reg .rsp == some (.ptr 0 8) &&
+      wProd1.S0.reg .rsp == some (.ptr 0 8) && wOnes16.S0.reg .rsp == some (.ptr 0 8) &&
+      wSide.S0.reg .rsp == some (.ptr 0 8) && wM2.S0.reg .rsp == some (.ptr 0 8) &&
+      wM4.S0.reg .rsp == some (.ptr 0 8)) = true := by heavy_decide
+
+/-- **`fill`'s arguments**: the block, `z0`, the stage, `len`, the columns. -/
+theorem fill_args :
+    (wBlock.S0.reg .rsp == some (.ptr 0 0) && wBlock.S0.reg .rdi == some (.var 31) &&
+      wBlock.S0.reg .rsi == some (.var 29) && wBlock.S0.reg .rdx == some (.ptr 0 15552) &&
+      wBlock.S0.reg .rcx == some (.var 33) && wBlock.S0.reg .r8 == some (.load 8 0 8) &&
+      wBlock.S0.reg .r9 == some (.load 8 8 8)) = true := by heavy_decide
+
+/-- **The products' arguments**: the leaves' `live` first slots into the stage of four, then the
+fours' `live / 4` into the stage of sixteen. -/
+theorem prod_args :
+    (wFilled.S2.reg .rsp == some (.ptr 0 0) && wFilled.S2.reg .rdi == some (.var 40) &&
+      wFilled.S2.reg .rsi == some (liveOf rowsS) && wFilled.S2.reg .rdx == some (.ptr 0 3264) &&
+      wFilled.S2.reg .rcx == some (.bin .shr .W64 (liveOf rowsS) (.lit 2)) &&
+      wProd1.S1.reg .rsp == some (.ptr 0 0) && wProd1.S1.reg .rdi == some (.var 42) &&
+      wProd1.S1.reg .rsi == some (.var 43) && wProd1.S1.reg .rdx == some (.ptr 0 192) &&
+      wProd1.S1.reg .rcx == some (.bin .shr .W64 (.var 44) (.lit 4))) = true := by heavy_decide
 
 end
 
