@@ -32,7 +32,8 @@ CONTRACTS = {
                            + [_each(6, k, 3) for k in range(2, 5)]),
     # `pcs_claim_loop1(b, ng, point, el, oodp, tabs, c0, c1, c2, root_end)`: from `b` to `ng`, the element
     # `el[b·g]`, the counter byte `tabs[b]` and the byte table read; `point[b]` and `oodp[b]` written.
-    'pcs_claim_loop1': sig(range(12), 12, [], preR=[_each(5, 1), _each(7), _bytes(7)], term=_TERM,
+    # (the elements' run is its semantic precondition's, `SEM_XPRE`)
+    'pcs_claim_loop1': sig(range(12), 12, [], preR=[_each(7), _bytes(7)], term=_TERM,
                            postL=[_each(4), _each(6)]),
 }
 
@@ -100,6 +101,10 @@ def fam(k, r):
         return r[1] == _value(k)
     return True
 
+
+# the points' loop reads `el[b·g]`, which the pairs' loop's two interleaved runs wrote: no static run of the caller
+# holds them all, so they are its semantic precondition's (`CoreMode/Fn/pcs_claim/`)
+SEM_XPRE = {'pcs_claim_loop1': ((), [((((3, 1),), 1), 1, (((0, 1),), 0), (((1, 1),), 0))])}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

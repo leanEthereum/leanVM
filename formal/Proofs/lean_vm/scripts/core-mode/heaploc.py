@@ -53,6 +53,8 @@ HEAPC = {
     'shared_selector_tables': "a bound between monomials from its dispatch on a product, which no arm's root gives",
     'verify_keccak': "a table of runs at words, for the runs a callee's `postQ` promotes at a load",
     'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
+    'pcs_claim': "a split whose arms use residuals under the arm's condition, which `okSplit`'s arms (`okBody`, an empty "
+                 'root) do not hold',
 }
 
 

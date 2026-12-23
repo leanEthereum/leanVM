@@ -58,6 +58,19 @@ def loop1Sem : SemC :=
 /-- **The points' loop's run exempt at entry**: the elements `el[b·g]`, `b` from the counter to the bound. -/
 def loop1Xpre : CRun := ⟨⟨[(3, 1)], 1⟩, 1, .val 0, .val 1⟩
 
+/-- **Its semantic contracts** (`FnReg.semOf`). -/
+def sems : List (FnId × SemC) :=
+  [(fn_idx% «pcs_pair», pairSem), (fn_idx% «pcs_odd_value», oddSem), (fn_idx% «pcs_claim_loop0», loop0Sem),
+    (fn_idx% «pcs_claim_loop1», loop1Sem)]
+
+/-- **Their obligations, and `pcs_claim`'s, are proved by hand** (`CoreMode.semB`): the points' loop with its elements'
+run exempt at entry, the others with no run exempt. -/
+def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
+  [(fn_idx% «pcs_pair», (fun _ ↦ false), fun _ ↦ false), (fn_idx% «pcs_odd_value», (fun _ ↦ false), fun _ ↦ false),
+    (fn_idx% «pcs_claim_loop0», (fun _ ↦ false), fun _ ↦ false),
+    (fn_idx% «pcs_claim_loop1», (· == loop1Xpre), fun _ ↦ false),
+    (fn_idx% «pcs_claim», (fun _ ↦ false), fun _ ↦ false)]
+
 end
 
 end LeanVM.Guest.CoreMode.Own.pcs_claim
