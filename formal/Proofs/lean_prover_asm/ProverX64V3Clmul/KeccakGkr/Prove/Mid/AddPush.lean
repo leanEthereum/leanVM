@@ -549,7 +549,7 @@ theorem push_leaf (he : Entry c)
   simp only [at', add_add_ofNat] at m1 m2
   -- `open`'s moved arguments
   have hlive : ∀ b ∈ blk1239 c g, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 := fun b hb ↦
-    ⟨(hla.2.2 b (hrun.blocks b hb).1).2.2.1, (hla.2.2 b (hrun.blocks b hb).1).2.2.2⟩
+    ⟨(hla.2.2 b (hrun.blocks b hb).1).2.2.1, (hla.2.2 b (hrun.blocks b hb).1).2.2.2.1⟩
   have hsB := hlive (g 82, 48 * (g 81).toNat) (by simp [blk1239, capBl_ne h81])
   have hbB := hlive (g 88, 24 * (g 87).toNat) (by simp [blk1239, capBl_ne h87])
   have hsz : (atM c).sums.size = 2 * nM c := hsLen.1
