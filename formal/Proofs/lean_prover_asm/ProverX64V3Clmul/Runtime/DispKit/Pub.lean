@@ -101,7 +101,8 @@ structure DispCtx where
 
 /-- **A value the dispatch leaves in a register or a frame slot**, in terms of the head's machine
 data `d0`: `IN_TASK`'s address, the dispatch lock's address (`p + 536`), `0`, a register kept from
-the head, the head's frame word at a region offset, an address in the frame. -/
+the head, the head's frame word at a region offset, an address in the frame, a register kept from
+the head plus the head's frame word at a region offset. -/
 inductive DVal where
   | it
   | lock
@@ -109,6 +110,7 @@ inductive DVal where
   | kept (r : Reg64)
   | word (o : Nat)
   | lea (o : Nat)
+  | addW (r : Reg64) (o : Nat)
   deriving DecidableEq, Repr
 
 /-- **A dispatch site's numbers**: directive indices of the code (`k`-relative), the frame's size,
@@ -185,6 +187,7 @@ def eval (v : DVal) (c : DispCtx) (d0 : MachineData) : BitVec 64 :=
   | .kept r => reg d0 r
   | .word o => BitVec.ofNat 64 (wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8)
   | .lea o => c.base + BitVec.ofNat 64 o
+  | .addW r o => reg d0 r + BitVec.ofNat 64 (wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8)
 
 end DVal
 
@@ -377,6 +380,7 @@ def sym (K : DispSite) : DVal → Option Sym
   | .kept r => some (.reg r)
   | .word o => some (.load 0 o 8)
   | .lea o => some (.ptr 0 o)
+  | .addW _ _ => none
 
 end DVal
 
