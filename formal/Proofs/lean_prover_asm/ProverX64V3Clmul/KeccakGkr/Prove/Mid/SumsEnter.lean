@@ -87,7 +87,7 @@ theorem done_P1153 (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   have hrun := (h.away [] fun _ hb ↦ absurd hb List.not_mem_nil).run
   have hcw : SliceAt 24 8 (F192At (fun _ ↦ True)) st.data.dmem (gS c g 61).toNat (cwM c).toList := by
     rw [e 61 rfl]
-    exact sliceE_keepCap hp883.cw (by simpa using hp883.cwLen.2.1) (h702 _ (by simp [blk702]))
+    exact sliceE_keepCap hp883.cw (by simpa using hp883.cwLen.2.1) (h702 (g 61, 24 * (g 60).toNat) (by simp [blk702]))
   have hbwLen : gS c g 55 = BitVec.ofNat 64 c.output.blockWeights.size ∧
       0 < c.output.blockWeights.size := by
     rw [e 55 rfl]
@@ -136,7 +136,7 @@ theorem done_enter (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   · rw [show c1018.rs = rs0 from rfl, rs0_eq] at hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact gS_eq (by decide)
-  · simp only [c1153, base, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hp
+  · simp only [c1153, base, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
     · show reg st.data .rsp = (c1153.envAt k (gS c g) st.data).base 0 + BitVec.ofInt 64 16
       rw [hb0']

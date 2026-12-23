@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSpec
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsSite
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSites
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 /-!
