@@ -57,10 +57,29 @@ def HintsJtAt [Kraken.Labels] (d : DataMem) : Prop :=
     BytesAt d (t + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
     t + v.signExtend 64 = (Kraken.label! hintsJtTargets[j]).toBitVec
 
-/-- `decode_hint`'s jump table on the kind, `.LJTI18_0`. -/
+/-- `decode_hint`'s jump table on the kind, `.LJTI18_0` (a literal list: the kernel reduces it). -/
 def decodeHintJt : List Label :=
-  [2, 49, 35, 41, 10, 54, 70, 43, 81, 29, 77, 6, 19, 66, 4, 37].map
-    fun b ↦ s!".LLeanvmProverPinDecodeHint_{b}"
+  [".LLeanvmProverPinDecodeHint_2", ".LLeanvmProverPinDecodeHint_49",
+    ".LLeanvmProverPinDecodeHint_35", ".LLeanvmProverPinDecodeHint_41",
+    ".LLeanvmProverPinDecodeHint_10", ".LLeanvmProverPinDecodeHint_54",
+    ".LLeanvmProverPinDecodeHint_70", ".LLeanvmProverPinDecodeHint_43",
+    ".LLeanvmProverPinDecodeHint_81", ".LLeanvmProverPinDecodeHint_29",
+    ".LLeanvmProverPinDecodeHint_77", ".LLeanvmProverPinDecodeHint_6",
+    ".LLeanvmProverPinDecodeHint_19", ".LLeanvmProverPinDecodeHint_66",
+    ".LLeanvmProverPinDecodeHint_4", ".LLeanvmProverPinDecodeHint_37"]
+
+/-- `decode_hint`'s jump table on the tag of a hint whose unused words are not zero, `.LJTI18_1`:
+`AllocArm`, `WitnessStack`, `WitnessHeap` to the free of the `Vec` they hold (`.LBB18_64`),
+`Print` to its label's (`.LBB18_110`), the rest to the return (`.LBB18_116`). -/
+def decodeHintErrJt : List Label :=
+  [".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_64", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_64", ".LLeanvmProverPinDecodeHint_64",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_110"]
 
 /-- `drop_glue::<RHint>`'s jump table on the tag, `.LJTI12_0`: `AllocArm`, `WitnessStack`,
 `WitnessHeap` to the `Vec` at `16`, `Print` to the `String` at `8`, the rest to the return. -/
@@ -105,6 +124,7 @@ def EmptyTableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- The read-only regions of `StartStatics` besides `Program::new`'s. -/
 def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
+    ((Kraken.label! ".LJTI18_1").toBitVec, 64),
     ((Kraken.label! ".LJTI12_0").toBitVec, 64),
     ((Kraken.label! ProverX64V3Clmul.Shim.DecodeOp.tableLabel).toBitVec, 24),
     ((Kraken.label! utf8WidthLabel).toBitVec, 256), ((Kraken.label! emptyTableLabel).toBitVec, 32),
@@ -128,7 +148,8 @@ placement of its code, `Program::new`'s); the width table, the pools and the emp
 def StaticsContent [Host] (σ : RtState) (d : DataMem) : Prop :=
   Build.X64.GPowTablesAt σ d ∧ Build.X64.GPowInitVtableAt d ∧
     (∀ ts ∈ [Bus.clmulRodata, Keccak.keccakFTables], ∀ t ∈ ts, TableDataAt d t) ∧
-    HintsJtAt d ∧ RelJtAt d ".LJTI18_0" decodeHintJt ∧ RelJtAt d ".LJTI12_0" rhintDropJt ∧
+    HintsJtAt d ∧ RelJtAt d ".LJTI18_0" decodeHintJt ∧ RelJtAt d ".LJTI18_1" decodeHintErrJt ∧
+    RelJtAt d ".LJTI12_0" rhintDropJt ∧
     (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code k →
       ProverX64V3Clmul.Shim.DecodeOp.TableAt d k) ∧
     (∀ t ∈ ProgramNew.jumpTables, RelJtAt d t.1 t.2) ∧
