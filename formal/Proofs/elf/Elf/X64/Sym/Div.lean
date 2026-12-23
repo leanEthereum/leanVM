@@ -164,6 +164,7 @@ theorem step_divRM {w : Width} (hw : w = .W32 ∨ w = .W64) {o : RegOrMem w} {k 
     Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
+  refine Kraken.Effects.AllAcc.all (Rd := env.Rd) (Wr := env.Wr) ?_
   have key : ∀ (q rm : BitVec 64) (st : StatusFlags),
       q = udivW w (m.regs.get64 .rax) (v.eval env) →
       rm = umodW w (m.regs.get64 .rax) (v.eval env) →
