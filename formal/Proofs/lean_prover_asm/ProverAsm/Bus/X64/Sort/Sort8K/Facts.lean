@@ -20,7 +20,7 @@ namespace ProverAsm.Bus.X64.Sort.Sort8K
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
-open ProverAsm.Bus.X64 (wfro_of)
+open ProverAsm.Commit.X64 (wfro_of)
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 
 set_option Elab.async false
