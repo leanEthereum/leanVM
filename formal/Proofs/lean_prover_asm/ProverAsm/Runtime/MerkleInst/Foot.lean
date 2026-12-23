@@ -87,8 +87,7 @@ result's flags' block**, when the claim does not skip: they keep the byte. The f
 theorem claimMem_foot (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {d : DataMem} {t : Nat}
     (hs : ¬ Skip cx p Arena d t) :
-    (∀ q, ¬ HdrW p q → ¬ (∃ i < cx.G0, q = a + BitVec.ofNat 64 i) →
-      ¬ FlagsBlk p (claimMem cx p (fun _ ↦ a) d t) q →
+    (∀ q, ¬ HdrW p q → ¬ FlagsBlk p (claimMem cx p (fun _ ↦ a) d t) q →
         (claimMem cx p (fun _ ↦ a) d t).get? q = d.get? q) ∧
       FlagsBlk p (claimMem cx p (fun _ ↦ a) d t) = FlagsBlk p (preClaim cx p (fun _ ↦ a) d) ∧
       (OnceDone p d → FlagsBlk p (claimMem cx p (fun _ ↦ a) d t) = FlagsBlk p d) := by
@@ -111,7 +110,7 @@ theorem claimMem_foot (hL : Layout p base uptr N cut Arena Free)
     rw [claimMem_eq]; exact setFlag_hdr hL (har' t ht) hi
   have hblk : FlagsBlk p (claimMem cx p (fun _ ↦ a) d t) = FlagsBlk p (preClaim cx p (fun _ ↦ a) d) :=
     flagsBlk_congr hhdr
-  refine ⟨fun q hH hA hB ↦ ?_, hblk, fun ho ↦ ?_⟩
+  refine ⟨fun q hH hB ↦ ?_, hblk, fun ho ↦ ?_⟩
   · have hne : ¬ (q - (flagsPtr p (preClaim cx p (fun _ ↦ a) d) + BitVec.ofNat 64 t)).toNat < 1 := fun h ↦ by
       apply hB
       rw [hblk, eq_of_sub_lt_one h]
@@ -120,11 +119,14 @@ theorem claimMem_foot (hL : Layout p base uptr N cut Arena Free)
     unfold preClaim
     split
     · rfl
-    · have h4 : ¬ (q - (p + BitVec.ofNat 64 mbOnce)).toNat < 4 := fun h ↦ hH (.inr (inRange_once_F h))
+    · rename_i ho
+      have h4 : ¬ (q - (p + BitVec.ofNat 64 mbOnce)).toNat < 4 := fun h ↦ hH (.inr (inRange_once_F h))
       have h8 : ¬ (q - (p + BitVec.ofNat 64 mbFlagsLen)).toNat < 8 := fun h ↦
         hH (.inr (inRange_mono h (by decide)))
       have hP : ¬ (q - (p + BitVec.ofNat 64 mbFlagsPtr)).toNat < 8 := fun h ↦ hH (.inl h)
-      have hG : ¬ (q - a).toNat < cx.G0 := fun h ↦ hA ⟨_, h, eq_add_of_inRange h⟩
+      have hG : ¬ (q - a).toNat < cx.G0 := fun h ↦ hB (by
+        rw [hblk]; unfold preClaim; rw [ite_eq_right ho]
+        exact ⟨initFlags_once d, by rw [initFlags_ptr, initFlags_len]; exact h⟩)
       rw [initFlags_get, ite_eq_right h4, ite_eq_right h8, ite_eq_right hP, ite_eq_right hG]
   · rw [hblk]; unfold preClaim; rw [ite_eq_left ho]
 
@@ -132,20 +134,20 @@ theorem claimMem_foot (hL : Layout p base uptr N cut Arena Free)
 result's flags' block, keeps the byte; a flags' block allocated before it stays.** -/
 theorem cstep_foot (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (c : Claim) (t : Nat) (s : DataMem × MLoc) :
-    (∀ q, ¬ HdrW p q → ¬ (∃ i < cx.G0, q = a + BitVec.ofNat 64 i) → ¬ InBuilder base uptr N cut q →
+    (∀ q, ¬ HdrW p q → ¬ InBuilder base uptr N cut q →
       ¬ FlagsBlk p (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 q →
         (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1.get? q = s.1.get? q) ∧
       ∀ q, FlagsBlk p s.1 q → FlagsBlk p (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 q := by
   unfold cstep
   split
   · rw [flagsBlk_congr (memStep_hdr hL _ _)]
-    exact ⟨fun q _ _ hb _ ↦ memStep_get _ _ hb, fun _ h ↦ h⟩
+    exact ⟨fun q _ hb _ ↦ memStep_get _ _ hb, fun _ h ↦ h⟩
   · split
-    · exact ⟨fun _ _ _ _ _ ↦ rfl, fun _ h ↦ h⟩
+    · exact ⟨fun _ _ _ _ ↦ rfl, fun _ h ↦ h⟩
     · rename_i hs
       obtain ⟨hf, -, hkeep⟩ := claimMem_foot (t := t) (d := s.1) hL hfa hs
       rw [flagsBlk_congr (memStep_hdr hL _ _)]
-      refine ⟨fun q hH hA hb hB ↦ (memStep_get _ _ hb).trans (hf q hH hA hB), fun q h ↦ ?_⟩
+      refine ⟨fun q hH hb hB ↦ (memStep_get _ _ hb).trans (hf q hH hB), fun q h ↦ ?_⟩
       rw [hkeep h.1]; exact h
 
 /-- **A claim's steps, off the header words, the flags' bytes at `a`, the nodes and counters and their
@@ -153,28 +155,37 @@ result's flags' block, keep the byte; a flags' block allocated before them stays
 theorem steps_foot (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (c : Claim) :
     ∀ (ts : List Nat) (s : DataMem × MLoc),
-      (∀ q, ¬ HdrW p q → ¬ (∃ i < cx.G0, q = a + BitVec.ofNat 64 i) → ¬ InBuilder base uptr N cut q →
+      (∀ q, ¬ HdrW p q → ¬ InBuilder base uptr N cut q →
         ¬ FlagsBlk p (runSteps (ts.map (cstep cx p base uptr N cut Arena (fun _ ↦ a) c)) s).1 q →
           (runSteps (ts.map (cstep cx p base uptr N cut Arena (fun _ ↦ a) c)) s).1.get? q = s.1.get? q) ∧
         ∀ q, FlagsBlk p s.1 q →
           FlagsBlk p (runSteps (ts.map (cstep cx p base uptr N cut Arena (fun _ ↦ a) c)) s).1 q
-  | [], s => ⟨fun _ _ _ _ _ ↦ rfl, fun _ h ↦ h⟩
+  | [], s => ⟨fun _ _ _ _ ↦ rfl, fun _ h ↦ h⟩
   | t :: ts, s => by
     obtain ⟨h1, h2⟩ := cstep_foot (cx := cx) hL hfa c t s
     obtain ⟨g1, g2⟩ := steps_foot hL hfa c ts (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s)
-    exact ⟨fun q hH hA hb hB ↦ (g1 q hH hA hb hB).trans (h1 q hH hA hb fun h ↦ hB (g2 q h)),
+    exact ⟨fun q hH hb hB ↦ (g1 q hH hb hB).trans (h1 q hH hb fun h ↦ hB (g2 q h)),
       fun q h ↦ g2 q (h2 q h)⟩
 
+/-- **A claim's effect writes only the header words, the nodes and counters and its result's flags'
+block**, on any memory, the flags placed at `a` in `Arena` (`ConfinedB`'s footprint, its allocated block
+`FlagsBlk`): the `G0` bytes at `a` it writes are its result's flags' block. -/
+theorem eff_footB (hL : Layout p base uptr N cut Arena Free)
+    (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (first : Nat) (c : Claim) (d : DataMem) :
+    SameOutside d (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1
+      (fun q ↦ HdrW p q ∨ InBuilder base uptr N cut q ∨
+        FlagsBlk p (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1 q) :=
+  fun q hq ↦ (steps_foot (cx := cx) hL hfa c (claimLabels first c) (d, l0 c)).1 q (fun h ↦ hq (.inl h))
+    (fun h ↦ hq (.inr (.inl h))) fun h ↦ hq (.inr (.inr h))
+
 /-- **A claim's effect writes only the header words, the flags' bytes at `a`, the nodes and counters and its
-result's flags' block**, on any memory, the flags placed at `a` in `Arena` (`ConfinedB`'s footprint, its
-allocated block `FlagsBlk`). -/
+result's flags' block** (`eff_footB`, with the bytes at `a` named). -/
 theorem eff_foot (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (first : Nat) (c : Claim) (d : DataMem) :
     SameOutside d (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1
       (fun q ↦ HdrW p q ∨ (∃ i < cx.G0, q = a + BitVec.ofNat 64 i) ∨ InBuilder base uptr N cut q ∨
         FlagsBlk p (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1 q) :=
-  fun q hq ↦ ((steps_foot (cx := cx) hL hfa c (claimLabels first c) (d, l0 c)).1 q (fun h ↦ hq (.inl h))
-    (fun h ↦ hq (.inr (.inl h))) (fun h ↦ hq (.inr (.inr (.inl h)))) fun h ↦ hq (.inr (.inr (.inr h))))
+  fun q hq ↦ eff_footB hL hfa first c d q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inr h))
 
 /-- **A claim's effect keeps a flags' block allocated before it.** -/
 theorem eff_flagsBlk (hL : Layout p base uptr N cut Arena Free)
@@ -231,6 +242,7 @@ end MerkleInst
 end
 
 #guard_axioms MerkleInst.eff_foot
+#guard_axioms MerkleInst.eff_footB
 #guard_axioms MerkleInst.eff_flagsBlk
 #guard_axioms MerkleInst.eff_flagsBlk_cases
 

@@ -15,7 +15,11 @@ the windows. `J` pins them because the Merkle sink's job is fixed across the win
 invariant the builder's nodes and counters, its `Arena` the start's changeable memory but the builder's and the
 table's blocks, and its model places the flags' block in the window's buffer.
 
-The flags' placement. `TransformPre` keeps the job's bytes (`Jb`) off the window's words, which are the whole
+The flags' placement. Two blocks hold flags. The real one is its own allocation: `Progress::claim`'s
+`get_or_init` closure (`Once::call_once_force`'s closure for `Progress::claim`) `calloc`s it, apart from the window's
+buffer, and the job's heap `H` lists it (`TransformPost`'s `JobHeap`). The model's, which the sink's effect
+places by ruling (c), is at the window's buffer `pin.buf`, and the job's `Same` renames the real block to it.
+`TransformPre` keeps the job's bytes (`Jb`) off the window's words, which are the whole
 buffer (`8 · winWords` bytes, `a.w` the buffer). So the model's flags lie inside that range, and `Jb` holds the
 builder's flags' pointer word, not the flag bytes: the flags' block is a block the claims allocate (`B` of
 `SinkAdmissible`'s `UpToBlocks` and `ConfinedB`), which the job's heap `H` lists, not a byte of `Jb`. `J` pins
@@ -28,7 +32,7 @@ only the buffer's address (`pin.buf`), not its bytes.
 - `BlocksOk`: the builder's regions but its slot (its buffers and, once allocated, its flags) pairwise apart,
   each live, new since the start or a start line, made of what the runtime could change at the start, off the
   scratches' lines, apart byte by byte from each block of `os`.
-- the builder at `1344(%rsp)` (`BuilderAt`), its flags (`FlagsAt`), and the model's part `Model i st done d`,
+- the builder at `1344(%rsp)` (`BuilderAt`), its flags (`FlagsAt`), and the model's part `Model i st fp done d`,
   a parameter that reads only the builder's slot and regions (`ModelFrame`).
 
 The bridge's frame obligations hold for it: `jFrame` (`JFrame`: `J` reads no protected byte but the
@@ -69,35 +73,13 @@ theorem nodes_agree (hB : BuilderAt d p lanes st np up ups fp)
   rw [addr_add]
   exact ProverAsm.Commit.X64.Absorb.inRange_add (by omega) (by omega)
 
-/-- **The builder in a memory that agrees on its regions** and keeps the mapped memory. -/
-theorem builderAt_congr (hB : BuilderAt d p lanes st np up ups fp) (hk : Kept d d')
+/-- **The builder in a memory that agrees on its regions.** -/
+theorem builderAt_congr (hB : BuilderAt d p lanes st np up ups fp)
     (ha : ∀ a, InRegions (builderRegions p np up ups fp st) a → d'.get? a = d.get? a) :
     BuilderAt d' p lanes st np up ups fp := by
-  have hreg : ∀ r ∈ builderRegions p np up ups none st, r ∈ builderRegions p np up ups fp st := by
-    intro r hr
-    simp only [builderRegions, Option.toList_none, List.append_nil] at hr
-    simp only [builderRegions]
-    exact List.mem_append_left _ hr
   have hnp : (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) ∈ builderRegions p np up ups fp st := by
     simp [builderRegions]
-  have hn := nodes_agree hB fun a h => ha a ⟨_, hnp, h⟩
-  cases fp with
-  | none =>
-    exact builderAt_agree hB hk (fun a ⟨r, hr, h⟩ => ha a ⟨r, hreg r hr, h⟩) hn
-  | some f =>
-    obtain ⟨f, n⟩ := f
-    have hp : ∀ i < 328, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
-      ha _ ⟨(p, builderBytes), by simp [builderRegions], ProverAsm.Commit.X64.Absorb.inRange_add hi (by omega)⟩
-    have hol : OnceLockAt d (off p 288) (some (f, n)) := by
-      obtain ⟨w, u0, u8, hm⟩ := hB.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-      exact ⟨by rw [ProverAsm.Commit.X64.Finish.off_off]; exact w, u0,
-        by rw [ProverAsm.Commit.X64.Finish.off_off]; exact u8, hm⟩
-    have hol' : OnceLockAt d' (off p 288) (some (f, n)) :=
-      ProverAsm.Commit.X64.Absorb.onceLockAt_of_agree hol (fun i hi => by
-        simp only [off]; rw [addr_add]; exact hp _ (by omega)) hk
-    exact ProverAsm.Commit.X64.Absorb.builderAt_transport hB rfl rfl rfl rfl rfl
-      (fun i hi _ => hp i hi)
-      (fun a ⟨r, hr, h⟩ _ => ha a ⟨r, hreg r (List.mem_of_mem_tail (List.mem_of_mem_tail hr)), h⟩) hk hn hol'
+  exact builderAt_agree hB ha (nodes_agree hB fun a h => ha a ⟨_, hnp, h⟩)
 
 /-- **The flags in a memory that agrees on the flags' block.** -/
 theorem flagsAt_congr {done : Nat → Bool} (hF : FlagsAt d st fp done)
@@ -150,22 +132,26 @@ theorem not_mem_of_apart {r : BitVec 64 × Nat} {os : List (BitVec 64 × Nat)} (
   unfold Apart at this
   omega
 
+/-- **The model's part of `J`**: after `i` windows, of the model's builder `st`, its flags `fp` and the blocks
+`done`, in memory `d`. -/
+abbrev JModel : Type := Nat → Builder → Option (BitVec 64 × Nat) → (Nat → Bool) → DataMem → Prop
+
 /-- **The model's part reads only the builder**: it holds of a memory that agrees on the builder's slot and
 regions and keeps the mapped memory. -/
-def ModelFrame (Model : Nat → Builder → (Nat → Bool) → DataMem → Prop) : Prop :=
-  ∀ i st done (p np up : BitVec 64) ups fp (d d' : DataMem), Model i st done d → Kept d d' →
-    (∀ a, InRegions (builderRegions p np up ups fp st) a → d'.get? a = d.get? a) → Model i st done d'
+def ModelFrame (Model : JModel) : Prop :=
+  ∀ i st done (p np up : BitVec 64) ups fp (d d' : DataMem), Model i st fp done d → Kept d d' →
+    (∀ a, InRegions (builderRegions p np up ups fp st) a → d'.get? a = d.get? a) → Model i st fp done d'
 
 /-- **`commit_keeping`'s `J` at the blocks `pin`**: after `i` windows, the other blocks `pin`'s, not
 wrapping around, the runtime's part (`JRt`); the builder at `1344(%rsp)` over `pin`'s buffers in a state
 `st` with its flags `done`, its regions but its slot the builder's blocks (`BlocksOk`), and the model's part. -/
 def JInst (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (Model : Nat → Builder → (Nat → Bool) → DataMem → Prop) (pin : JPins) : JRel :=
+    (Model : JModel) (pin : JPins) : JRel :=
   fun os i σ lines d => os = pin.os m0 ∧ (∀ o ∈ os, 0 < o.2 → NoWrap o.1 o.2) ∧ JRt σ0 T sc m0 σ lines d ∧
     ∃ st fp done, BuilderAt d.dmem (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp ∧
       FlagsAt d.dmem st fp done ∧
       BlocksOk σ0 T sc m0 os σ lines (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail ∧
-      Model i st done d.dmem
+      Model i st fp done d.dmem
 
 omit [Kraken.Labels] in
 /-- What the runtime could change at the start is no protected byte. -/
@@ -194,7 +180,7 @@ theorem pos_of_inRange {b : BitVec 64} {n : Nat} {a : BitVec 64} (h : InRange b 
   Nat.lt_of_le_of_lt (Nat.zero_le _) h
 
 variable {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
-  {Model : Nat → Builder → (Nat → Bool) → DataMem → Prop} {pin : JPins}
+  {Model : JModel} {pin : JPins}
 
 omit [Kraken.Labels] in
 /-- **The builder's part of `J` in a memory that agrees on its slot and regions**, its flags' block not wrapping
@@ -202,10 +188,10 @@ around. -/
 theorem builder_congr {i : Nat} {d d' : DataMem} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} (hM : ModelFrame Model)
     (hB : BuilderAt d (frameAt m0 1344) lanes st np up ups fp) (hF : FlagsAt d st fp done)
-    (hMd : Model i st done d) (hk : Kept d d') (hnw : ∀ f, fp = some f → NoWrap f.1 f.2)
+    (hMd : Model i st fp done d) (hk : Kept d d') (hnw : ∀ f, fp = some f → NoWrap f.1 f.2)
     (ha : ∀ a, InRegions (builderRegions (frameAt m0 1344) np up ups fp st) a → d'.get? a = d.get? a) :
-    BuilderAt d' (frameAt m0 1344) lanes st np up ups fp ∧ FlagsAt d' st fp done ∧ Model i st done d' :=
-  ⟨builderAt_congr hB hk ha, flagsAt_congr hF (fun f hf a hin => ha a ⟨f, by subst hf; simp [builderRegions], hin⟩) hnw,
+    BuilderAt d' (frameAt m0 1344) lanes st np up ups fp ∧ FlagsAt d' st fp done ∧ Model i st fp done d' :=
+  ⟨builderAt_congr hB ha, flagsAt_congr hF (fun f hf a hin => ha a ⟨f, by subst hf; simp [builderRegions], hin⟩) hnw,
     hM _ _ _ _ _ _ _ _ _ _ hMd hk ha⟩
 
 omit [Kraken.Labels] in
@@ -310,8 +296,8 @@ theorem line_of_blocks {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions
 builder (`builder0`, its flags not allocated, no block done), its buffers handed out along the fragment and
 apart from the other blocks, the model's part at the new builder. -/
 theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
-    {Mf : JPins → Nat → Builder → (Nat → Bool) → DataMem → Prop}
-    (hM0 : ∀ pin d, Mf pin 0 (builder0 lanes m0) (fun _ => false) d) :
+    {Mf : JPins → JModel}
+    (hM0 : ∀ pin d, Mf pin 0 (builder0 lanes m0) none (fun _ => false) d) :
     JStart rt σ0 T pool wp cell lanes sc m0 fun pin => JInst σ0 T sc lanes m0 (Mf pin) pin := by
   intro pin σ d hD hk ⟨hB, hfr, hpw⟩ hoff hos hnwo
   refine ⟨rfl, hnwo, ⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
@@ -329,7 +315,7 @@ omit [Kraken.Labels] in
 /-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them,
 `pin`'s window of `2^b` windows' words, giving a tree `finish` returns with the committed word's nodes (`hfin`). -/
 theorem jFinish {msg : List K}
-    (hfin : ∀ b st done d, b ≤ 1 → winWords m0 b = winWords m0 pin.b → Model (2 ^ b) st done d →
+    (hfin : ∀ b st fp done d, b ≤ 1 → winWords m0 b = winWords m0 pin.b → Model (2 ^ b) st fp done d →
       ∃ t, st.finish = some t ∧
       t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
       ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
@@ -338,7 +324,7 @@ theorem jFinish {msg : List K}
     JFinish σ0 T sc lanes m0 msg (JInst σ0 T sc lanes m0 Model pin) := by
   rintro bb ev tb b σ lines d hb hbb ⟨hos, -, -, st, fp, done, hB, hF, hO, hMd⟩
   have hw : bb.2 = 8 * winWords m0 pin.b := congrArg Prod.snd (List.cons.inj hos).1
-  obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st done d.dmem hb (by omega) hMd
+  obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st fp done d.dmem hb (by omega) hMd
   exact ⟨st, pin.np, pin.up, pin.ups, fp, done, t, hB, hF, hft, hn, hc, hnode, hO.1, fun r hr h0 =>
     let ⟨h1, h2, h3, h4, h5⟩ := hO.2 r hr h0; ⟨h1, h2, h3, h4, not_mem_of_apart h0 h5⟩⟩
 

@@ -140,7 +140,8 @@ def NewB (σ0 σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m0 : M
   (RtMem σ0 T lines m0.dmem a ∧ ¬ InRegions os a) ∨ ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ∉ os ∧ InRange c.1 c.2 a
 
 /-- **What the sink's calls change** of the memory at `transform`'s call: the builder's slot, the runtime's
-memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', and the window's buffer.
+memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', the window's buffer, and
+the workers' scratch cells (the claims' `Free`: the pool's trampoline borrows them around each claim).
 The sink's `Same` renames the blocks its calls allocate: `sinkRun`'s model places them where it likes, and the
 fragment's model places them in the window's buffer, which `transform` writes anyway; the real blocks stay
 inside a block the job allocates and keeps live (in its heap `H`, `TransformPost`). -/
@@ -154,11 +155,13 @@ def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg 
       ((keepArgs m0 msg b w buf).blockLog T) (keepArgs m0 msg b w buf).lane bs d.dmem) →
     SameOutside d.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d.dmem.get? p).isNone ∨
       NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
-      InRange buf (8 * winWords m0 b) p)
+      InRange buf (8 * winWords m0 b) p ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
 
 /-- **`J` one window on**: after `transform`'s call on the window `w`, its blocks `bs` handed to the sink and
-the dispatch's return, the job's heap `H` live there (`TransformPost`: the blocks the sink's calls allocated and
-keep). -/
+the dispatch's return, the job's heap `H` in place there (`JobHeap` at the workers' new lines, `TransformPost`:
+the blocks the sink's calls allocated and keep are live and no scratch line). The Merkle builder's flags' block,
+one of `H`'s, is apart from the window's buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`),
+so distinct entries of `σ'.live`, which `LiveDisjoint` keeps apart. -/
 def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
     (msg : List K) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ b w buf ev tb σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
@@ -171,7 +174,7 @@ def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc 
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
       InRange buf (8 * winWords m0 b) p) →
-    (∀ c ∈ H d'.dmem, c ∈ σ'.live) →
+    JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
 end

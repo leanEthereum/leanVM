@@ -218,7 +218,7 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderKe σ0 lanes m0 np up ups σ' d' := by
   obtain ⟨hB, hf, hpw⟩ := hb
-  refine ⟨builderAt_agree hB hk (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
+  refine ⟨builderAt_agree hB (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
     (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
     fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk, hpw⟩
   rcases List.mem_cons.mp hr with rfl | hr
