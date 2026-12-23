@@ -734,7 +734,7 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
   have hL : ∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), x ∈ σ.live := fun x hx =>
     hperm.mem_iff.mpr (List.mem_append_left _ hx)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
-    ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf⟩ rfl
+    ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, by rw [hrdi1]; omega, hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := A.rs.length) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ False)
     (H' := Hp σ0 m0) (P' := fun g' d => GMal rt σ0 m0 n r (padF g') j sz g' d ∧ Q g') hok ?_)

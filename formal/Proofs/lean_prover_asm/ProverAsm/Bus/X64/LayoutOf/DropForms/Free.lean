@@ -203,7 +203,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S) (hpre : DropFor
         rintro (h | h | h)
         · exact (hrt.1.2.2.1 _ hfree').2.2 j hj h
         · exact hC.pre.2.2.2.2.2 _ hfree' j hj (callee_out hC hSr hrsp h).2.2
-        · exact hrt.1.2.2.2 x hxσ _ hfree' j hj h
+        · exact hrt.1.2.2.2.1 x hxσ _ hfree' j hj h
     · obtain ⟨y, hy, o, hon, rfl⟩ := hreg r b n hr2 hr
       have hyL : y ∈ L := hLx.mem_iff.mpr (List.mem_cons_of_mem _ hy)
       have hyT : y ∈ treeBlocks ns := hp.mem_iff.mp (List.mem_append_left _ hyL)

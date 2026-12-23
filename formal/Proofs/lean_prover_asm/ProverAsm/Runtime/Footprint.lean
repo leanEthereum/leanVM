@@ -42,6 +42,12 @@ theorem commute_of_footprints {ι : Type} (f : ι → DataMem → DataMem)
       exact (hw j d q (fun hj' ↦ hji q hj' hq)).symm
     · rw [hw j _ p hj, hw i _ p hi, hw i _ p hi, hw j _ p hj]
 
+/-- **`Confined` is `ConfinedB` with no block allocated.** -/
+theorem confined_iff (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop) (cell : BitVec 64) :
+    Confined eff W R cell ↔ ConfinedB eff W R (fun _ _ ↦ False) cell :=
+  ⟨fun ⟨h1, h2, h3⟩ ↦ ⟨fun c d p hp ↦ h1 c d p fun h ↦ hp (.inl h), h2, h3⟩,
+    fun ⟨h1, h2, h3⟩ ↦ ⟨fun c d p hp ↦ h1 c d p fun h ↦ hp (h.resolve_right id), h2, h3⟩⟩
+
 /-- **A race-free dispatch's claims commute**: with footprints that confine the claims' effects
 and no byte that one concurrent claim writes and the other reads or writes. -/
 theorem commute_of_raceFree {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop}
@@ -51,6 +57,14 @@ theorem commute_of_raceFree {eff : Claim → DataMem → DataMem} {W R : Claim �
   have hcc' : Concurrent c' c := ⟨fun h ↦ hcc.1 h.symm, hcc.2.symm⟩
   exact commute_of_footprints eff W R hc.1 hc.2.1 (fun p h h' ↦ hr c c' hcc p h h')
     (fun p h h' ↦ hr c' c hcc' p h h') d
+
+/-- The bytes that `drain`'s postcondition leaves unstated: the scratch stack, the counter, and the
+memory the runtime may change (`RtMem`, with the runtime at `σ` and the workers' scratches holding
+`lines`). -/
+@[expose] def DrainFrame (S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) (q : BitVec 64) : Prop :=
+  scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
+    RtMem σ T lines m.dmem q
 
 end
 

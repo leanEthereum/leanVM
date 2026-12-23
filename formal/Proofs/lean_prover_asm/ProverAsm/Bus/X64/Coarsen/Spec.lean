@@ -1,13 +1,14 @@
 module
 
 public import ProverAsm.Bus.X64.Coarsen.Push
+public import ProverAsm.Heavy
 
 /-!
 # `gkr::coarsen`'s contract
 
 `coarsen_spec`: the ingested code placed on the host meets `CoarsenSpec` (`Contract/Bus/Balance.lean`),
-given `malloc`'s contract and `do_reserve_and_handle`'s (`LayoutOf.ReserveSpec`, a hypothesis until
-its proof lands) with `Sr` bytes of stack, and `Sr + 96` bytes for `coarsen`. The cuts as a table
+given `malloc`'s contract and `lean_vm_core`'s `do_reserve_and_handle`'s (`RawVec.ReserveSpecFor` for
+`Range<usize>`, 16 bytes aligned to 8; `reserve_core_spec` proves it) with `Sr` bytes of stack, and `Sr + 96` bytes for `coarsen`. The cuts as a table
 (`node`, `fact`), each step strictly decreasing `μ`: ten per run left (`jOf`) and the cut's phase.
 -/
 
@@ -16,6 +17,7 @@ namespace ProverAsm.Bus.X64.Coarsen
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
+open ProverAsm.Statement.RawVec
 
 set_option Elab.async false
 
@@ -34,7 +36,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ones : Li
   {m0 : MachineData}
 
 /-- The cuts' facts. -/
-def fact (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) :
+def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PH1 rt σ0 m0 ones | 1 => PL1 rt σ0 m0 ones | 2 => PPm rt σ0 m0 ones
   | 3 => PBlk rt σ0 m0 ones | 4 => PH2 rt σ0 m0 ones | 5 => PL2 rt σ0 m0 ones
@@ -46,7 +48,7 @@ def μ (ones : List (Nat × Nat)) (m0 : MachineData) (j : Nat) (g : Nat → BitV
 
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : LayoutOf.ReserveSpec rt Sr) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
+    (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 ones j) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨ ∃ j' g',
@@ -91,7 +93,7 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr)
 /-- **`gkr::coarsen` meets its contract**, with `malloc`'s and `do_reserve_and_handle`'s contracts
 for `Sr` bytes of stack and `Sr + 96` bytes for `coarsen`. -/
 theorem coarsen_spec (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : LayoutOf.ReserveSpec rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenSpec rt S := by
+    (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenSpec rt S := by
   intro σ0 ones m0 hpre
   have hS : 96 ≤ S := by omega
   have hl : Kraken.label! coarsenLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -104,8 +106,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.Coarsen.coarsen_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms coarsen_spec
+#guard_axioms coarsen_spec
 
 end ProverAsm.Bus.X64.Coarsen

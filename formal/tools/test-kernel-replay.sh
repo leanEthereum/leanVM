@@ -181,6 +181,16 @@ mkdir -p "$work/needs/.lake/packages/Kraken/.lake/build/lib/lean"
 expect 1 needs
 grep -F "no module that the project imports lies in" "$work/needs.out"
 
+# `inherits` requires `needs`, so its manifest names `Kraken` as inherited: its replay replays its own modules,
+# none of Kraken's, which it does not import.
+project inherits Inherits
+printf '\n[[require]]\nname = "needs"\npath = "../needs"\n' >> "$work/inherits/lakefile.toml"
+printf 'module\npublic theorem i : (4 : Nat) = 4 := rfl\n' > "$work/inherits/Inherits.lean"
+(cd "$work/inherits" && lake build -q)
+grep -Eq '"name": *"Kraken"' "$work/inherits/lake-manifest.json"
+expect 0 inherits
+grep -Fx "replayed 1 modules" "$work/inherits.out"
+
 # `Up`'s source directory is its parent, as `formal/Spec`'s is: its modules are `Up.*`, with
 # their sources in `Up/`.
 mkdir -p "$work/Up"

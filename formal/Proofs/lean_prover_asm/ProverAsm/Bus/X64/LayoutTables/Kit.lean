@@ -5,7 +5,7 @@ public import Elf.X64.Sym.Cfg.Rt
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Tables
-public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.LibcWitness.Common
 public import Bridge.ProverAsm.Statement.Bus.Layout
 
 /-!
@@ -45,8 +45,8 @@ theorem tablesAt_below [Kraken.Labels] {m m' : MachineData} {S S' n : Nat} {ts :
       m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) :
     Statement.TablesAt m' S' ts := by
   intro t ht
-  obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h t ht
-  refine ⟨fun i hi => (hb t ht i hi).trans (hby i hi), ⟨fun i hi => ?_, hnw, ?_⟩, hal⟩
+  obtain ⟨⟨hby, hal⟩, hmap, hnw, hap⟩ := h t ht
+  refine ⟨⟨fun i hi => (hb t ht i hi).trans (hby i hi), hal⟩, fun i hi => ?_, hnw, ?_⟩
   · rw [hb t ht i hi]
     exact hmap i hi
   · have h1 : (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := rsp_sub (by omega)
@@ -396,8 +396,8 @@ theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtOk rt σ0 m0 σ d' :=
   ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.1.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.1.2.2 hs hg⟩, h.2⟩
+    ProverAsm.Runtime.LibcWitness.LiveApart.kept h.1.2.1 hk,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2⟩
 
 omit [Kraken.Labels] in
 /-- `NewBlk` across writes that keep data memory. -/

@@ -101,12 +101,13 @@ def FutexWakeSpec [Host] (S : Nat) : Prop :=
 /-- `__tls_get_addr`'s contract on a thread whose block of thread-local storage is at `tb`: RDI
 points to a `tls_index` (a module id and an offset, 8 bytes each) that does not wrap around; RAX is
 `tb` plus the offset. The call may allocate the block on the thread's first access, in the
-runtime's memory. -/
+runtime's memory: it becomes the runtime's (`σ'.own`), never a block handed to the program, so the
+live blocks are unchanged. -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
       m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false)
 
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
@@ -116,10 +117,12 @@ def Log10Spec [Host] (S : Nat) : Prop :=
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
-stack. EAX (`0`, or an error that `register` ignores) is not stated. -/
+stack. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
+blocks are unchanged, as for `__tls_get_addr`. EAX (`0`, or an error that `register` ignores) is
+not stated. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false)
 
 end
 

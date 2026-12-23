@@ -77,7 +77,7 @@ theorem got_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) {i : 
     unfold InRange
     rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
     exact hi'
-  exact hgs.2 b hpb.1 "malloc" hm i hi hin
+  exact hgs.2.1 b hpb.1 "malloc" hm i hi hin
 
 /-- `E::ONE`'s facts. -/
 theorem one_facts (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :

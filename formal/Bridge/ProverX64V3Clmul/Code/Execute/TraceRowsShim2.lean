@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Execute" "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBN_4RowsNtBN_4KrowE6appendNCNvMs0_BN_NtBN_6RowSet6appends3_0Es0_0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableBR_" "TraceRowsShim2"
+ingest_x64_prover "Execute" "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBN_4RowsNtBN_4KrowE6appendNCNvMs0_BN_NtBN_6RowSet6appends3_0Es0_0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableBR_" "TraceRowsShim2" "TraceRowsShim2"

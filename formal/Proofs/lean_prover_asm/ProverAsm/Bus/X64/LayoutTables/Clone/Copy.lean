@@ -38,7 +38,7 @@ call's new live blocks (newest first) the tree's and the spare blocks `xs`. -/
 def Built [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (d : MachineData) (h : Nat) (t : Node) (xs : List (BitVec 64 × Nat)) : Prop :=
   RtOk rt σ0 m0 σ d ∧ NodeAt d.dmem h none t ∧ ∃ bs, bs.Perm (xs ++ t.blocks) ∧
-    σ.live = bs ++ σ0.live ∧ ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2
+    σ.live.Perm (bs ++ σ0.live) ∧ ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2
 
 /-- Where a run of `clone_subtree` ends: the return with `ClonePost`, or a stop entry. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (h : Nat) (n : Node) (m0 : MachineData)
@@ -94,29 +94,35 @@ theorem built_call (hB : Built rt σ0 m0 σ d h t xs) {σ' : RtState} (hrt : RtO
     (hk : Kept d.dmem d'.dmem) (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ p, R p → ¬InRegions (xs ++ t.blocks) p) {ns : List (BitVec 64 × Nat)}
-    (hl : σ'.live = ns ++ σ.live) (hn : ∀ b ∈ ns, NewBlk σ0 m0 σ' d' b.1 b.2) :
+    (hl : σ'.live.Perm (ns ++ σ.live)) (hn : ∀ b ∈ ns, NewBlk σ0 m0 σ' d' b.1 b.2) :
     Built rt σ0 m0 σ' d' h t (ns ++ xs) := by
   obtain ⟨-, hnode, bs, hperm, hl0, hnew⟩ := hB
   refine ⟨hrt, nodeAt_congr h hnode (hs.mono fun p hp hin => hR p hp (inRegions_right hin)), ns ++ bs,
-    by rw [List.append_assoc]; exact hperm.append_left _, by rw [hl, hl0, List.append_assoc],
+    by rw [List.append_assoc]; exact hperm.append_left _, by rw [List.append_assoc]; exact hl.trans (hl0.append_left ns),
     fun b hb => ?_⟩
   rcases List.mem_append.mp hb with hb | hb
   · exact hn b hb
-  · exact Col.newBlk_step (hnew b hb) hk hown
+  · exact (hnew b hb).step hk hown
 
 /-- A block of the copy or a spare one is live and new. -/
 theorem built_live (hB : Built rt σ0 m0 σ d h t xs) {b : BitVec 64 × Nat} (hb : b ∈ xs ++ t.blocks) :
     b ∈ σ.live ∧ NewBlk σ0 m0 σ d b.1 b.2 := by
   obtain ⟨-, -, bs, hperm, hl, hnew⟩ := hB
   have hb' := hperm.symm.subset hb
-  exact ⟨by rw [hl]; exact List.mem_append_left _ hb', hnew b hb'⟩
+  exact ⟨hl.symm.subset (List.mem_append_left _ hb'), hnew b hb'⟩
+
+/-- The copy with its spare blocks in another order. -/
+theorem Built.perm (hB : Built rt σ0 m0 σ d h t xs) {xs' : List (BitVec 64 × Nat)} (hx : xs.Perm xs') :
+    Built rt σ0 m0 σ d h t xs' := by
+  obtain ⟨hrt, hn, bs, hperm, hl, hnew⟩ := hB
+  exact ⟨hrt, hn, bs, hperm.trans (hx.append_right _), hl, hnew⟩
 
 /-- The copy's blocks and the spare ones are apart and do not wrap. -/
 theorem built_ok (hB : Built rt σ0 m0 σ d h t xs) : BlocksOk (xs ++ t.blocks) := by
   obtain ⟨hrt, -, bs, hperm, hl, hnew⟩ := hB
   have hd := hrt.1.2.1.2.1
   unfold LiveDisjoint at hd
-  rw [hl] at hd
+  rw [(hl.pairwise_iff fun {x y} (h : Apart x.1 x.2 y.1 y.2) => by unfold Apart at h ⊢; omega)] at hd
   refine ⟨(hperm.pairwise_iff fun {x y} (h : Apart x.1 x.2 y.1 y.2) => by
     unfold Apart at h ⊢; omega).1 (List.pairwise_append.mp hd).1, fun b hb => (hnew b (hperm.symm.subset hb)).2.1⟩
 
@@ -127,7 +133,7 @@ theorem built_push {a : BitVec 64} {ks : List (Buf × List Nat × E)} {es cs : L
     (hcs : (h = 0 → cs = []) ∧ (0 < h → cs.length = 1)) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem fun q => R q ∨ InW a (appendW ks.length cs) q)
-    (hR : ∀ q, R q → ¬InRegions (xs ++ (Node.mk a ks es).blocks) q)
+    (hR : ∀ q, R q → ¬InRegions (Node.mk a ks es).blocks q)
     (hlen : WordAt d'.dmem (off a 538) 2 (ks.length + 1))
     (hkey : UsizesAt d'.dmem (off a (8 + 24 * ks.length)) key.1 key.2.1)
     (hv : EsAt d'.dmem (off a (272 + 24 * ks.length)) [key.2.2])
@@ -145,7 +151,7 @@ theorem built_push {a : BitVec 64} {ks : List (Buf × List Nat × E)} {es cs : L
       simp [he] at this
   refine ⟨hrt, nodeAt_push hn ⟨hok.1.sublist (List.sublist_append_right _ _),
       fun b hb => hok.2 b (List.mem_append_right _ hb)⟩ hi hcs hlen hkey hv hc
-      (hs.mono fun q hq => hq.imp (fun hq hin => hR q hq (inRegions_right hin)) id), bs, ?_, hl,
+      (hs.mono fun q hq => hq.imp (fun hq hin => hR q hq hin) id), bs, ?_, hl,
       fun b hb => (hnew b hb).kept hk⟩
   rw [List.nil_append]
   exact hperm.trans ((hxs.append_right _).trans (List.perm_append_comm.trans
@@ -258,7 +264,7 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     exact mine_not_own hrt (res_mine hpre hS hi) ho
   · have hd := hrt.1.2.1.2.1
     unfold LiveDisjoint at hd
-    rw [hl] at hd
+    rw [(hl.pairwise_iff fun {x y} (h : Apart x.1 x.2 y.1 y.2) => by unfold Apart at h ⊢; omega)] at hd
     exact (List.pairwise_append.mp hd).1
 
 end

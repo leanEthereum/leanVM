@@ -141,6 +141,8 @@ jobs:
           bash formal/tools/test-axiom-footprint.sh
           formal/tools/test-kernel-replay.sh
           bash formal/tools/test-fast-check.sh
+      - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
+        run: formal/Bridge/rustc_prover/pin.sh
       - name: Build the ELF package and the signature assembly proofs
         run: |
           (cd formal/Bridge && lake build)

@@ -1,8 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.Coarsen.Cuts
-public import ProverAsm.Bus.X64.Coarsen.Kit
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.X64.GotSlots
+public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Contract.Bus.Balance
 
 /-!
@@ -21,6 +22,8 @@ range reaches it (`mine_kept`).
 -/
 
 namespace ProverAsm.Bus.X64.Coarsen
+
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
@@ -78,6 +81,9 @@ def DirtyOk (c : Cut2) : Bool :=
 
 /-! ## The entry state -/
 
+/-- The C function `coarsen` calls through its GOT slot. -/
+def coarsenGot : List Label := ["malloc"]
+
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
   {m0 : MachineData}
@@ -87,9 +93,12 @@ theorem pre_parts (hpre : CoarsenPre rt S σ0 ones m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧
       (reg m0 .rdx).toNat = ones.length ∧ RangesAt m0.dmem (reg m0 .rsi) ones ∧
       Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] ∧
-      GotAt m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] coarsenGot ∧
+      GotAt m0 S [(reg m0 .rdi, 24)] coarsenGot ∧
       ∀ l ∈ coarsenGot, ∀ i < 8, ¬ σ0.own (off (gotAddr l) i) := by
-  unfold CoarsenPre CoarsenGot at hpre; exact hpre
+  obtain ⟨hdf, hrt, hmap, hlen, hr, hreg⟩ := hpre
+  obtain ⟨⟨hnw, -⟩, -, hga⟩ := hreg.1 (reg m0 .rdi, 24) (by simp)
+  exact ⟨hdf, hrt, hmap, hlen, hr, hreg, hrt.gotAt (by decide)
+    (by simp only [List.mem_singleton, forall_eq]; exact ⟨hnw, by decide, hga⟩)⟩
 
 /-- The entry state's runtime precondition. -/
 theorem pre_rt (hpre : CoarsenPre rt S σ0 ones m0) : RtPre rt S σ0 m0 :=
@@ -104,8 +113,8 @@ theorem stack_facts (hpre : CoarsenPre rt S σ0 ones m0) :
 theorem stack_ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2 a h⟩
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
@@ -118,7 +127,7 @@ theorem frame_stack (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {a : Bi
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- The outer memory is the runtime's at the entry or on the stack. -/
@@ -127,7 +136,7 @@ theorem out_cases (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Out 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- A byte the function only reads is not outer memory. -/
@@ -152,8 +161,8 @@ theorem mine_of_region (hpre : CoarsenPre rt S σ0 ones m0) {b : BitVec 64} {n :
   unfold scratchRet at hs
   unfold Apart at hap
   unfold NoWrap at hnw
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)] at hs
-  rw [rsp_sub hS0] at hap
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0, toNat_add_ofNat _ _ (by omega)] at hs
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 /-! ## Dirty ranges -/
@@ -184,7 +193,7 @@ theorem dirty_cases (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     rw [Cut.regions_get, hrs] at hb'
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
-    rw [base17 hA, rsp_sub (by omega)] at h1 h2
+    rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
     exact .inl (frame_stack hpre hS (by omega) (by omega))
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     rcases hA.born q.1 hborn b sz hb' i hi with h | h
@@ -229,22 +238,24 @@ theorem ranges_mapped {d : DataMem} {a : BitVec 64} {rs : List (Nat × Nat)} (h 
 theorem ones_mine (hpre : CoarsenPre rt S σ0 ones m0) {i : Nat} (hi : i < 16 * ones.length) :
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, hr, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
+  obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
   exact mine_of_region hpre (ranges_mapped hr) hoff hown hi
 
 /-- **The result is the function's** until the exit: its 24 bytes. -/
 theorem res_mine (hpre : CoarsenPre rt S σ0 ones m0) {i : Nat} (hi : i < 24) :
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, hmap, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown⟩ := hall (reg m0 .rdi, 24) (by simp)
+  obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rdi, 24) (by simp)
   exact mine_of_region hpre hmap hoff hown hi
 
-/-- **A GOT slot is the function's to read.** -/
-theorem got_mine (hpre : CoarsenPre rt S σ0 ones m0) {l : Label} (hl : l ∈ coarsenGot) {i : Nat}
-    (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, hgot, hgown⟩ := pre_parts hpre
-  obtain ⟨-, hnw, hap, -⟩ := hgot.1 l hl
-  exact mine_of_region hpre (GotAt.mapped hgot hl) ⟨hnw, hap⟩ (hgown l hl) hi
+/-- **A GOT slot of the runtime's is the function's to read**, and not the result's. -/
+theorem got_mine (hpre : CoarsenPre rt S σ0 ones m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
+    (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) ∧
+      ¬InRange (reg m0 .rdi) 24 (gotAddr l + BitVec.ofNat 64 i) := by
+  obtain ⟨-, hrt, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨hw, -, hno⟩ := hrt.2.2.2.2.1.1 l hl
+  exact ⟨⟨hw.1 i hi, hno i hi, hrt.2.2.2.2.2 l hl i hi⟩,
+    (hall (reg m0 .rdi, 24) (by simp)).2.2 l hl i hi⟩
 
 end
 
@@ -288,28 +299,28 @@ abbrev outOf (ones : List (Nat × Nat)) (j : Nat) : List (Nat × Nat) :=
 /-- **The `Vec` so far**, its capacity at ghost `cp`, its pointer at `pp`, its length at 26: the
 runtime at some `σ` whose live blocks are the entry's and the `Vec`'s, a block it handed out during
 the call, holding the runs coarsened from the first `j`. -/
-def VecInv (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) (j cp pp : Nat)
+def VecInv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) (j cp pp : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = (g pp, 16 * (g cp).toNat) :: σ0.live ∧
     NewBlk σ0 m0 σ d (g pp) (16 * (g cp).toNat) ∧ RangesAt d.dmem (g pp) (outOf ones j) ∧
     (outOf ones j).length = (g 26).toNat ∧ (g 26).toNat ≤ (g cp).toNat ∧
-    16 * (g cp).toNat < 2 ^ 63 ∧ g pp ≠ 0 ∧ (g pp).toNat % 8 = 0
+    16 * (g cp).toNat < 2 ^ 63 ∧ g pp ≠ 0 ∧ (g pp).toNat % 8 = 0 ∧ 0 < (g cp).toNat
 
 /-- At `h1`: no run so far coarsens to anything; RDX the bytes left. -/
-def PH1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PH1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧
     (g 21).toNat = 16 * (ones.length - j) ∧ outOf ones j = []
 
 /-- At `l1`: as `h1`, a run left. -/
-def PL1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j < ones.length, Pos ones m0 g j ∧
     (g 21).toNat = 16 * (ones.length - j) ∧ outOf ones j = []
 
 /-- After `malloc`: the first run (ghosts 23, 24), and RAX (ghost 22) null with the live blocks as
 they were, or a new live block of 64 bytes. -/
-def PPm (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
     ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 22 = 0 ∧ σ1.live = σ0.live) ∨
@@ -317,31 +328,31 @@ def PPm (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × N
         (g 22).toNat % 16 = 0))
 
 /-- At `blk`: the new block of 64 bytes at ghost 22. -/
-def PBlk (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PBlk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
     ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ g 22 ≠ 0 ∧ σ1.live = (g 22, 64) :: σ0.live ∧
       NewBlk σ0 m0 σ1 d (g 22) 64 ∧ (g 22).toNat % 16 = 0
 
 /-- At `h2`: the `Vec` of the runs read so far. -/
-def PH2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PH2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
 
 /-- At `l2`: as `h2`, a run left. -/
-def PL2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PL2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ j < ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
 
 /-- At `rv`: run `j` read, nonempty coarsened (ghosts 28, 29), the `Vec` regrown (capacity 30,
 pointer 31) with room for it. -/
-def PRv (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PRv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 30 31 g d ∧
     (g 26).toNat < (g 30).toNat ∧ outOf ones (j + 1) = outOf ones j ++ [((g 28).toNat, (g 29).toNat)]
 
 /-- At `t`: as `rv` with the `Vec` at ghosts 27 and 25, the slot (ghost 32) after its runs. -/
-def PT (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PT [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 27 25 g d ∧
     (g 26).toNat < (g 27).toNat ∧ outOf ones (j + 1) = outOf ones j ++ [((g 28).toNat, (g 29).toNat)] ∧

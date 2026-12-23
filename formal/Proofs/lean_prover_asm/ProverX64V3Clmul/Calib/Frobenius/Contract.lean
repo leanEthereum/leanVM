@@ -31,11 +31,11 @@ def FrobeniusPre (flat : Vector UInt64 256) (m : MachineData) : Prop :=
   StackOk m frobeniusStack ∧ TableAt m.dmem (reg m .rsi) flat ∧ NoWrap (reg m .rsi) 2048 ∧
     Apart (stackBelow m frobeniusStack) (frobeniusStack + 8) (reg m .rsi) 2048
 
-/-- `frobenius`'s postcondition: the model's value in RAX. -/
+/-- `frobenius`'s postcondition: the model's value in RAX, the direction flag kept. -/
 def FrobeniusPost (flat : Vector UInt64 256) (m m' : MachineData) : Prop :=
   reg m' .rax = (frobenius (UInt64.ofBitVec (reg m .rdi)) flat).toBitVec ∧
     SameOutside m.dmem m'.dmem (InRange (stackBelow m frobeniusStack) frobeniusStack) ∧
-    Saved m m'
+    Saved m m' ∧ m'.df = m.df
 
 end
 

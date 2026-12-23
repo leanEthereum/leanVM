@@ -59,6 +59,8 @@ build() {
     # From the stage, by the link's path: cargo would resolve a working directory's links and find the checkout's
     # `Cargo.toml` instead.
     cd "$ws"
+    # The one step that reads the network: the registry holds the locked crates, and the build below is offline.
+    cargo fetch --quiet --locked --target "$target" --manifest-path "$ws/shim/Cargo.toml"
     CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; echo "${flags[*]}") CARGO_TARGET_DIR=$tmp/target \
       RUSTC_WRAPPER=$ws/scripts/tier-rustc CARGO_INCREMENTAL=0 CARGO_PROFILE_RELEASE_LTO=fat \
       cargo rustc --quiet --release --locked --offline --target "$target" --manifest-path "$ws/shim/Cargo.toml" --lib \

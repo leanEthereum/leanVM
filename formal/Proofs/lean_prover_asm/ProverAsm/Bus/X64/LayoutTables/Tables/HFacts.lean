@@ -163,7 +163,7 @@ theorem safe_live (hrt : RtOk rt σ0 m0 σ d) {x : BitVec 64 × Nat} (hx : x ∈
     (ha : InRange x.1 x.2 a) : Safe σ a := by
   have hnw := (hrt.1.2.1.2.2 x hx).2.1
   unfold NoWrap at hnw
-  refine ⟨fun ho => ?_, fun l hl t ht he => (hrt.1.2.2.2 x hx) l hl t ht (he ▸ ha)⟩
+  refine ⟨fun ho => ?_, fun l hl t ht he => (hrt.1.2.2.2.1 x hx) l hl t ht (he ▸ ha)⟩
   rw [inRange_iff hnw] at ha
   obtain ⟨i, hi, rfl⟩ := addr_of_range ha.1 ha.2
   exact hrt.1.2.1.1 x hx i hi ho

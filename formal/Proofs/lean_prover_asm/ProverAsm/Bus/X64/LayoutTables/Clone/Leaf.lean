@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
 open ProverX64V3Clmul.Verifier.FieldEGlobal
-open ProverAsm.Bus.X64.LayoutTables.Col (zero_test apart_of_new blk_ok)
+open ProverAsm.Bus.X64.LayoutTables.Term (blk_ok)
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_word)
 
 set_option Elab.async false
@@ -64,7 +64,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 20 ≠ 0 := fun h => by
-      have := (zero_test 20 hc.1).mpr h
+      have := (zero_test (.var 20) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h16⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -180,7 +180,7 @@ theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   rw [NodeAt.eq_def] at hsrc
   obtain ⟨hk11, hlen, -⟩ := hsrc
   have hload : (lb.envAt k g st.data).load 4 538 2 = BitVec.ofNat 64 keys.length :=
-    load_word (by decide) (by rw [Env.base_eq (src_region hA hpre rfl)]; exact hlen) (by omega)
+    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) (by rw [Env.base_eq (src_region hA hpre rfl)]; exact hlen) (by omega)
   have hb1 : (lb.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [region_get hstd (by decide), ← h5]; rfl
   have hb5 : (lb.envAt k g st.data).regions[5]? = some (g 20, 544) := rfl
@@ -209,7 +209,7 @@ theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     change UsizeAt _ _ 0 at hp0
     refine ⟨hrt', nodeAt_start ⟨fun _ => rfl, fun h => absurd h (by decide)⟩ hp0 hl0
       (fun c hc => by cases hc), [(g 20, 544)], by rw [blocks_mk]; simp [Node.size],
-      by rw [hl]; rfl, fun b hb => ?_⟩
+      by rw [hl]; exact List.Perm.refl _, fun b hb => ?_⟩
     simp only [List.mem_singleton] at hb
     subst hb
     exact hnb.kept hk

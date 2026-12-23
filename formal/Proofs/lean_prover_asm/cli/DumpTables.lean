@@ -2,6 +2,7 @@ import Bridge.ProverAsm.Statement.Keccak.Contracts
 import Bridge.ProverAsm.Statement.Commit.X64
 import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
+import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
 # `dump-tables`
@@ -33,6 +34,7 @@ def main : IO UInt32 := do
   dump "transformTables" Commit.X64.transformTables
   dump "commitTables" Commit.X64.commitTables
   dump "oodTables" Commit.X64.oodTables
+  dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "recTables" Whir.X64.recTables
   dump "openTables" Whir.X64.openTables
   dump "calleeTables" Whir.X64.calleeTables
@@ -43,6 +45,9 @@ def main : IO UInt32 := do
   dump "tableRodata" Bus.tableRodata
   dump "balanceRodata" Bus.balanceRodata
   dump "productsIntoRodata" Bus.productsIntoRodata
+  dump "buildTables" Build.X64.buildTables
+  dump "blockLanesTables" Build.X64.blockLanesTables
+  dump "runRodata" Build.X64.runRodata
   dump "clmulRodata" Bus.clmulRodata
   dump "layoutConsts" Bus.layoutConsts
   dump "squareRodata" Bus.squareRodata
@@ -50,4 +55,8 @@ def main : IO UInt32 := do
   dump "tablesRodata" Bus.tablesRodata
   dump "flushesRodata" Bus.flushesRodata
   dump "flushesArithRodata" Bus.flushesArithRodata
+  dump "unwrittenCellTables" Build.X64.unwrittenCellTables
+  dump "tableFillTables" Build.X64.tableFillTables
+  dump "keccakPaddingTables" Build.X64.keccakPaddingTables
+  dump "keccakWindowsTables" Build.X64.keccakWindowsTables
   return 0

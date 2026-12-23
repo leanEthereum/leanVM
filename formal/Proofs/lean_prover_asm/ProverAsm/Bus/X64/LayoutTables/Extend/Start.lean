@@ -8,12 +8,10 @@ public meta import ProverAsm.Bus.X64.LayoutTables.Extend.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormSpecExtend
 
 /-!
-# `spec_extend`: from the entry to the loop
+# `spec_extend`: the entry's tests and values
 
-From the entry (`entry_step`): an empty slice goes to `done`; `n` forms with room for them go to `head` with the
-old buffer; otherwise `do_reserve_and_handle`, back at `res` (`ResP`) with a buffer with room. From `res`
-(`res_step`): to `head`, or `done` for an empty slice. Before the loop the length so far is `l` and the slots start
-at `ptr + 24 l` (`start_head`).
+The branch tests (`gt_test`, `eqv_test`), the count `n` (`nS_eval`), the slots' start `ptr + 24 l` (`slotS_eval`),
+an empty slice's equal ends (`nil_of_eq`) and the `Vec`'s words at a cut (`vec_loads`); the steps are `Enter`'s.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Extend

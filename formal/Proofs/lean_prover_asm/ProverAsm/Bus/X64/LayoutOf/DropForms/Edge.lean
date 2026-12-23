@@ -49,7 +49,7 @@ theorem tree_facts (hpre : DropFormsPre rt S σ0 fs ns m0) {t : BitVec 64 × Nat
       Apart t.1 t.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
   obtain ⟨hrt, -, -, -, -, hbl, -⟩ := pre_parts hpre
   obtain ⟨hlive, hmap, hnw⟩ := hbl t ht
-  have h0 := (hrt.2.2.1.2.2 t hlive).2.2
+  have h0 := (hrt.2.2.1.2.2 t hlive).2.2.1
   exact ⟨hlive, hmap, hnw, fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h)),
     (pre_apart hpre).2.2.2.1 t ht⟩
 

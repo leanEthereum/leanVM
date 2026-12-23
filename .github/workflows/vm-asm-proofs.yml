@@ -182,6 +182,9 @@ jobs:
       # `formal/Bridge` reads Bridge's own workspace, whose Kraken checkout must hold every Kraken module that Bridge's
       # modules import, so Bridge first builds there every library it has: its default targets (`@bridge`) and the
       # leanVM verifier's, which they leave out.
+      - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
+        if: inputs.replay
+        run: formal/Bridge/rustc_prover/pin.sh
       - name: Replay every module through the kernel
         if: inputs.replay
         timeout-minutes: 120

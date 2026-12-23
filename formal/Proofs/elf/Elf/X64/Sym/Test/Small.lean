@@ -10,7 +10,7 @@ public import Elf.X64.Frame
 The soundness theorem's axioms; `push`/`pop`, 8-bit and 32-bit register writes, `bswap`,
 `cmp`/`setb`/`cmovb`, shifts and `shrd` by `%cl`, a rotation, a store read back by `movzbl`, and
 `ret` to the address popped; the carry of a shift by a literal, a load at a `cmov`-chosen
-address.
+address; a 32-bit shift of a carry bit as an index of 16-byte elements.
 -/
 
 namespace NativeRustcX64.Sym.Test.Small
@@ -101,6 +101,51 @@ example : (exec blk2 start2).map (fun r => (r.1.reg .rdx, r.1.reg .rbx)) =
       some (.ite (.cmp .eq .W64 (.reg .rsi) (.lit 0)) (.load 1 8 8) (.load 0 8 8))) := by
   rw [blk2_exec]
   rfl
+
+/-- `off(%rbx,%rax)`, the index unscaled. -/
+abbrev idxd (off : Int64) {w : Width} : RegOrMem w :=
+  .mem ⟨some (.reg .rbx), some ⟨.rax, .W8⟩, .int64 off⟩
+
+/-- The inlined `sort4`'s pick of a 16-byte element: a carry bit zero-extended (`movzbl`) and
+shifted at 32 bits (`shll $4`) indexes the elements as `(%rbx,%rax)`; a load, a store and the load
+back. -/
+def blk3 : List Directive := [
+  .label "N",
+  ins (.xor (R .rcx .W32) (.regOrMem (R .rcx .W32))),
+  ins (.cmp (R .rdi .W64) (.imm (.int64 5))),
+  ins (.setcc .c (R .rcx .W8)),
+  ins (.movzx (R .rax .W32) (R .rcx .W8)),
+  ins (.shl (R .rax .W32) (.imm8 (.int64 4))),
+  ins (.mov (R .rdx .W64) (.regOrMem (idxd 8))),
+  ins (.mov (idxd 0) (.regOrMem (R .rsi .W64))),
+  ins (.mov (R .r8 .W64) (.regOrMem (idxd 0))),
+  ins (.ret : Operation .W64)]
+
+/-- RSP 32 bytes into region 0; RBX region 1's start, two 16-byte elements. -/
+def start3 : SState := init [64, 32] [(.rsp, .ptr 0 32), (.rbx, .ptr 1 0)]
+
+/-- The carry bit as `movzbl` leaves it: at most 1 by its form (`symMax`). -/
+def bit : Sym := .un (.zext .W8) .W32
+  (.bin .merge .W8 (.lit 0) (.ite (.cmp .ult .W64 (.reg .rdi) (.lit 5)) (.lit 1) (.lit 0)))
+
+sym_block blk3_exec := exec blk3 start3
+
+/-- The index is `bit << 4` at 32 bits, which cannot wrap: the load is at offset `8 + 16 bit`, the
+store writes the two slots, each the stored value where `bit` is its slot, and the load back is
+the stored value. -/
+example : (exec blk3 start3).map (fun r => (r.1.reg .rdx, r.1.mem, r.1.reg .r8)) =
+    some (some (.loadx 1 8 (.bin .shl .W32 bit (.lit 4)) 8),
+      [⟨1, 0, 8, .ite (.cmp .eq .W64 bit (.lit 0)) (.reg .rsi) (.load 1 0 8)⟩,
+        ⟨1, 16, 8, .ite (.cmp .eq .W64 bit (.lit 1)) (.reg .rsi) (.load 1 16 8)⟩],
+      some (.reg .rsi)) := by
+  rw [blk3_exec]
+  rfl
+
+/-- A loaded byte so shifted has no bound by its form: the executor stops at the load. -/
+example : (exec [.label "O", ins (.movzx (R .rax .W32) (stk 0 (w := .W8))),
+    ins (.shl (R .rax .W32) (.imm8 (.int64 4))), ins (.mov (R .rdx .W64) (.regOrMem (idxd 0))),
+    ins (.ret : Operation .W64)] start3).isNone := by
+  decide +kernel
 
 /-- info: 'NativeRustcX64.Sym.step1_rep_movsq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

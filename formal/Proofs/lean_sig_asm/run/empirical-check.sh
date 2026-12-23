@@ -222,9 +222,9 @@ if has_caller python; then
   # The PyO3 module calls `sphincs_verify_bool` only, as `bindings-ci.yml` checks it.
   python3 "$here/capture_live_snapshot.py" --checker-arg=--wrappers --checker-arg=bool \
     --elf "$pyso" --out "$tmp/snap_py.json" --expected 1 \
-    -- "$pybin" -m pytest "$bindings/python/tests/test_known_answer.py" -k test_reproduces_the_known_answer
+    -- "$pybin" -m pytest "$bindings/python/tests/test_known_answer.py" -k test_reproduces_the_sphincs_known_answer
   bash "$here/assert-proved-entry.sh" --wrappers bool "$pyso" \
-    -- "$pybin" -m pytest "$bindings/python/tests/test_known_answer.py" -k test_reproduces_the_known_answer
+    -- "$pybin" -m pytest "$bindings/python/tests/test_known_answer.py" -k test_reproduces_the_sphincs_known_answer
   python3 "$here/elf_witness.py" --arch x86_64 --checker-arg=--wrappers --checker-arg=bool \
     --elf "$pyso" --snapshot "$tmp/snap_py.json" \
     --out "$tmp/w_py.lean"

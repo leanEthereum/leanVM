@@ -1,0 +1,46 @@
+{
+  "contracts": [
+    {
+      "name": "keccak_gkr witness::run dispatch trampoline",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness3runs_0E0BG_",
+      "tables": [],
+      "note": "lane B runtime site `runTrampoline` (BlocksSite.lean); reads .LCPI213_1 to .LCPI213_5; no table list is stated yet"
+    },
+    {
+      "name": "keccak_gkr Witness::from_committed dispatch trampoline",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvMs1_NtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witnessNtBI_7Witness14from_committeds_0E0BK_",
+      "tables": [],
+      "note": "lane B runtime site `fromCommittedTrampoline` (BlocksSite.lean); reads .LCPI206_1 to .LCPI206_5; no table list is stated yet"
+    },
+    {
+      "name": "segments finish fixups dispatch trampoline",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute3RunNtNtB18_8segments7SegmentINtNtCsgFX3jaOk65H_5alloc3vec3VecAyj19_EEKj1_NCINvB4_10chunks_mutB13_NCINvB4_12for_each_mutB13_NCNvB25_6finish0E0E0E0E0B1a_",
+      "tables": [],
+      "note": "lane B runtime site `finishFixupsTrampoline` (FinishSite.lean); reads no constant; no table list is stated yet"
+    },
+    {
+      "name": "segments finish counts dispatch trampoline",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutmKj1_NCINvB4_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0B1B_",
+      "tables": [],
+      "note": "lane B runtime site `finishCountsTrampoline` (FinishSite.lean); reads no constant; no table list is stated yet"
+    },
+    {
+      "name": "g_powers dispatch trampoline",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EKj1_NCINvB4_10chunks_mutB13_NCNCNvB22_8g_powers00E0E0E0B24_",
+      "tables": [],
+      "note": "lane B runtime site `gPowersTrampoline` (GPowersSite.lean); reads .LCPI766_0 (rodata.cst16, 16 bytes, 16-aligned; `gPowersConst`, `gPowersConstWord`); no table list is stated yet"
+    },
+    {
+      "name": "fill_eq_tables dispatch trampoline",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNvNtB24_11multilinear13fill_eq_tables_0E0E0E0B24_",
+      "tables": [],
+      "note": "lane B runtime site `fillTrampoline` (Sites/FillEqTableSite.lean); reads .LCPI759_0 (rodata.cst32, 32 bytes, 32-aligned; `fillConst`); no table list is stated yet"
+    },
+    {
+      "name": "mle_eval_par drain_into_slots trampoline (closure `mleEval` reads .LCPI756_0, rodata.cst16, 16 bytes, 16-aligned; `mleConst`)",
+      "entry": "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCINvB4_10map_reduceBJ_NCNvNtBP_11multilinear12mle_eval_pars_0NCB29_0NCB29_s0_0E0Es_0BP_",
+      "tables": [],
+      "note": "lane B runtime site `mleTrampoline` (Sites/MleEvalParSite.lean); its closure `mleEval` reads the constant; no table list is stated yet"
+    }
+  ]
+}

@@ -22,27 +22,30 @@ def select(*paths):
 
 class LeanTests(unittest.TestCase):
     def test_a_project_selects_the_projects_that_require_it(self):
+        # `Proofs/prover_end` requires `lean_prover_asm` and `lean_vm`, and runs in the `lean_vm` job: a change that
+        # selects `prover_asm` selects `lean_vm` too.
         cases = {
             "formal/Spec/LeanIsa.lean": LEAN,
             "formal/Security/Theorems.lean": LEAN - {"sig_asm"},
             "formal/Proofs/common/Common.lean": {"common", "lean_vm", "vm_asm", "prover_asm"},
             "formal/Proofs/fast/Fast/Keccak.lean": LEAN - {"statement"},
             "formal/Proofs/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm", "vm_asm"},
-            "formal/Proofs/elf/Elf.lean": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Bridge/SphincsAsm/Statement/X64.lean": {"sig_asm", "vm_asm", "prover_asm"} | SCANS,
-            "formal/Bridge/rustc/build.sh": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean": {"sig_asm", "vm_asm", "prover_asm"},
+            "formal/Proofs/elf/Elf.lean": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Bridge/SphincsAsm/Statement/X64.lean": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"} | SCANS,
+            "formal/Bridge/rustc/build.sh": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean":
+                {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
             "formal/Proofs/lean_vm_asm/NativeVm/Equiv/Verify.lean": {"vm_asm"},
             "formal/Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh": {"lean_vm", "vm_asm"},
             # `Bridge` is one package: the jobs of every machine-code project build it, with the pinned compiler and
             # the `memcpy` and `memset` that the signature and transcript assemblies are built with.
-            "formal/Bridge/rustc/rust-toolchain.toml": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Bridge/rustc/mem.rs": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Bridge/rustc/build-transcript.sh": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Bridge/rustc/asm/transcript-x86_64.s": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Proofs/lean_sig_asm/XmssAsm/X64.lean": {"sig_asm", "vm_asm", "prover_asm"},
-            "formal/Proofs/lean_prover_asm/ProverAsm/Transcript/X64.lean": {"prover_asm"},
-            "formal/Proofs/lean_prover_asm/scripts/transcript_kat.txt": {"prover_asm"},
+            "formal/Bridge/rustc/rust-toolchain.toml": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Bridge/rustc/mem.rs": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Bridge/rustc/build-transcript.sh": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Bridge/rustc/asm/transcript-x86_64.s": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Proofs/lean_sig_asm/XmssAsm/X64.lean": {"sig_asm", "vm_asm", "prover_asm", "lean_vm"},
+            "formal/Proofs/lean_prover_asm/ProverAsm/Transcript/X64.lean": {"prover_asm", "lean_vm"},
+            "formal/Proofs/lean_prover_asm/scripts/transcript_kat.txt": {"prover_asm", "lean_vm"},
         }
         for path, groups in cases.items():
             self.assertEqual(select(path), groups, path)
@@ -57,8 +60,8 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(select("formal/Proofs/common/lake-manifest.json"), {"common", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/Proofs/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | SCANS)
         self.assertEqual(select("formal/Proofs/lean_vm/lakefile.lean"), {"lean_vm"} | SCANS)
-        self.assertEqual(select("formal/Proofs/lean_prover_asm/lakefile.toml"), SCANS)
-        self.assertEqual(select("formal/Bridge/ProverAsm/Statement/Transcript/X64.lean"), SCANS)
+        self.assertEqual(select("formal/Proofs/lean_prover_asm/lakefile.toml"), SCANS | {"lean_vm"})
+        self.assertEqual(select("formal/Bridge/ProverAsm/Statement/Transcript/X64.lean"), SCANS | {"lean_vm"})
         self.assertEqual(select(".github/CODEOWNERS"), SCANS)
 
     def test_the_rust_reads_these_lean_files(self):
@@ -163,9 +166,14 @@ roots = ["ProverAsm.Top"]
 
 class RustTests(unittest.TestCase):
     def test_the_rust_selects_its_readers(self):
-        for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "guests/lean_ethereum.py"):
+        for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "crates/prover/dispatch/x.rs",
+                     "crates/tiers/x86v4/pcs/Cargo.toml", "guests/lean_ethereum.py", ".cargo/config.toml"):
             self.assertEqual(select(path), READERS, path)
-        self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm"})
+        self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm", "prover_asm"})
+        for path in ("crates/prover/pcs/src/lib.rs", "crates/prover/parallel/Cargo.toml", "crates/isa/src/lib.rs",
+                     "crates/verifier/src/lib.rs", "crates/tiers/x86v3clmul/primitives/Cargo.toml", "Cargo.toml",
+                     "Cargo.lock"):
+            self.assertEqual(select(path), READERS | {"prover_asm"}, path)
         self.assertEqual(select("crates/lean_xmss/src/lib.rs"), READERS | {"sig_asm"})
         self.assertEqual(select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm"})
         self.assertEqual(
@@ -174,7 +182,8 @@ class RustTests(unittest.TestCase):
         self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer.hex"), READERS | {"sig_asm"})
         self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer_rejects.hex"), READERS | {"sig_asm"})
         self.assertEqual(select("bench/src/main.rs"), RUST)
-        self.assertEqual(select("scripts/tier-rustc"), RUST)
+        self.assertEqual(select("scripts/tier-rustc"), RUST | {"prover_asm"})
+        self.assertEqual(select("scripts/other.sh"), RUST)
 
 
 class WorkflowTests(unittest.TestCase):

@@ -20,7 +20,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
 open ProverX64V3Clmul.Verifier.FieldEGlobal
-open ProverAsm.Bus.X64.LayoutTables.Col (zero_test apart_of_new newBlk_step)
 
 set_option Elab.async false
 
@@ -75,8 +74,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- a leaf: `malloc(544)`
     have hh0 : h = 0 := by
-      have := (zero_test 3 hc.1).mp rfl
-      rw [envAt_vars', h3] at this
+      have : g0 m0 3 = 0 := (zero_test (.var 3) hc.1).mp rfl
+      rw [h3] at this
       rw [← hrdx, this]; rfl
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 192 := by
@@ -89,7 +88,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
         fun r hr b sz hb => absurd (regions_lt (B := entry.toCut) (g' := g0 m0) hb) (by
           simp [entry, Cut2.entryGot, Cut2.entry, Cut.entry, syms, gotLabs]; omega)
     have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+    have hpos : 0 < (reg st1.data .rdi).toNat := by
+      rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
       (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 192)])
       (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -133,7 +134,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
   · -- an internal node: `ie`, the source a region of 640 bytes
     have hh : 0 < h := by
       have hne : g0 m0 3 ≠ 0 := fun he => by
-        have := (zero_test 3 hc.1).mpr (by rw [envAt_vars']; exact he)
+        have := (zero_test (.var 3) hc.1).mpr he
         cases this
       rw [h3] at hne
       rw [← hrdx]

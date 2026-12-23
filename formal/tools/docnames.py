@@ -15,7 +15,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = ["Spec", "Security", "Bridge", "Proofs/fast", "Proofs/common", "Proofs/lean_vm", "Proofs/elf",
             "Proofs/lean_sig_asm",
-            "Proofs/lean_vm_asm", "Proofs/lean_prover_asm"]
+            "Proofs/lean_vm_asm", "Proofs/lean_prover_asm", "Proofs/prover_end"]
 CITED = re.compile(r"`([A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_'])`")
 LEANISH = re.compile(r"(_|[a-z][A-Z]|\.[A-Za-z])")
 NOT_LEAN = re.compile(r"\.(lean|md|py|rs|toml|sh|tex|json|txt|bin|yml)$|^(crates|scripts|tests)\b")

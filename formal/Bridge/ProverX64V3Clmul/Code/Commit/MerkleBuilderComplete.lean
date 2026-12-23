@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Commit" "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2_13MerkleBuilder8complete" "MerkleBuilderComplete"
+ingest_x64_prover "Commit" "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2_13MerkleBuilder8complete" "MerkleBuilderComplete" "MerkleBuilderComplete"

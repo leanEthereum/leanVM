@@ -202,13 +202,55 @@ theorem src_len (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
   rw [load_word (by rw [hb]; exact Counted.usize_mapped h16), hb, ← hy]
   exact word_of_usizeAt h16
 
+/-- **A loop cut's aliases**: the source form at `start + 24 i`, the slot at `ptr + 24 l + 24 i`. -/
+theorem loop_aliases {g' : Nat → BitVec 64} {d : MachineData} (h30 : g' 30 = g' 4 + g' 31)
+    (h35 : g' 35 = g' 32 + g' 31) :
+    ∀ q ∈ (loopCut pc ret w).aliases, q.1.eval ((loopCut pc ret w).envAt k g' d) =
+      ((loopCut pc ret w).envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  simp only [loopCut, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · rw [Env.base_eq (b := g' 30) (n := 24) rfl]
+    simp only [srcAt_eq, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.ofInt_ofNat,
+      BitVec.add_zero]
+    exact h30.symm
+  · rw [Env.base_eq (b := g' 35) (n := 24) rfl]
+    simp only [dstAt_eq, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.ofInt_ofNat,
+      BitVec.add_zero]
+    exact h35.symm
+
+/-- A range of a loop cut's leaf covered by `B`'s dirty ranges, or on the slot (region 3), within it. -/
+def SlotOr (σ : List (Nat × Sym)) (A B : Cut2) (q : Nat × Nat × Nat) : Bool :=
+  (q.1 == 3 && decide (q.2.2 ≤ 24)) || covered σ [] A B q
+
+/-- **A loop cut's ranges at the next cut**: covered by its dirty ranges, or the slot's bytes, the heap's (in the
+buffer). -/
+theorem cov_slot {B : Cut2} {σ : List (Nat × Sym)} {g' : Nat → BitVec 64} {d d' : MachineData}
+    {L : List (Nat × Nat × Nat)} (hc : L.all (SlotOr σ (loopCut pc ret w) B) = true)
+    (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
+    (hv : GOk σ [] ((loopCut pc ret w).envAt k g d) g') :
+    ∀ a, InLim ((loopCut pc ret w).envAt k g d) L a ∨ Hp (σX σ0 b) m0 g a →
+      InLim (B.envAt k g' d') B.dirty a ∨ Hp (σX σ0 b) m0 g' a := by
+  rintro a (⟨q, hq, bb, sz, hb, h1, h2⟩ | hH)
+  · have hq' := List.all_eq_true.mp hc q hq
+    simp only [SlotOr, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+    rcases hq' with ⟨h3q, hle⟩ | hcv
+    · rw [h3q] at hb
+      have hb' : some (g 35, 24) = some (bb, sz) := hb
+      cases hb'
+      obtain ⟨j, hj, rfl⟩ := addr_of_range (b := g 35) (a := a) (n := 24) (by omega) (by omega)
+      exact .inr (h3 j hj)
+    · exact .inl (covered_spec hv hcv ⟨q, List.mem_singleton_self _, bb, sz, hb, h1, h2⟩)
+  · exact .inr hH
+
 /-- **On to form `i + 1`**: after form `i`'s clone is in its slot, a leaf from a loop cut to `head` under
 `σstep`. -/
 theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + head.i))
     (hok : edgeOk2 σstep (loopCut pc ret w) head 2 Sy lim = true)
-    (hcov : ((loopCut pc ret w).dirty ++ lim).all (covered σstep [] (loopCut pc ret w) head) = true)
+    (hcov : ((loopCut pc ret w).dirty ++ lim).all (SlotOr σstep (loopCut pc ret w) head) = true)
+    (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
     {i : Nat} (hi1 : i + 1 < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i))
     (h33 : g 33 = BitVec.ofNat 64 (l + i)) (h34 : g 34 = BitVec.ofNat 64 (fs.length - i)) {b' : Buf}
     {ts' : List (Option Node)} (h32 : g 32 = off b'.ptr (24 * l)) (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
@@ -218,7 +260,7 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
   have hn := len_lt h
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .bin .add .W64 (.lit 24) (.var 31)) (e32 := .var 32)
     rfl rfl rfl rfl
-    (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
+    (cov_slot hcov h3 fun _ _ => rfl)
     ⟨hdf, hi1, ?_, ?_, ?_, b', ts', h32, hH, hsl⟩
   · show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 31) = _
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
@@ -232,7 +274,8 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
 theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + done.i))
     (hok : edgeOk2 σlast (loopCut pc ret w) done 2 Sy lim = true)
-    (hcov : ((loopCut pc ret w).dirty ++ lim).all (covered σlast [] (loopCut pc ret w) done) = true)
+    (hcov : ((loopCut pc ret w).dirty ++ lim).all (SlotOr σlast (loopCut pc ret w) done) = true)
+    (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
     {i : Nat} (hlast : i + 1 = fs.length) (h33 : g 33 = BitVec.ofNat 64 (l + i)) {b' : Buf}
     {ts' : List (Option Node)} (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
     (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hdf : st'.data.df = false) :
@@ -240,7 +283,7 @@ theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b)
       (gOf σlast ((loopCut pc ret w).envAt k g st.data)) st' := by
   rw [hlast, List.take_length] at hsl
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
+    (cov_slot hcov h3 fun _ _ => rfl)
     ⟨hdf, ?_, b', ts', hH, hsl⟩
   show BinOp.apply .add .W64 (g 33) (BitVec.ofNat 64 1) = _
   rw [h33, add_one, Nat.add_assoc, hlast]

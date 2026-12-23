@@ -8,8 +8,9 @@
 # theorem added without the kernel fails here even if `#print axioms` lists no axiom for it.
 # The modules of a project `DIR` are those that `DIR` builds and has a source file for, and the
 # modules of their import closure in the `Kraken` package (`KernelReplay.lean`, mode `list`). A
-# project whose `lake-manifest.json` names `Kraken` fails unless `DIR/.lake/packages/Kraken` holds
-# built modules that its modules import. `--jobs N` (default: the number of processors) runs
+# project that requires `Kraken` itself (its `lake-manifest.json` names it, not inherited) fails unless
+# `DIR/.lake/packages/Kraken` holds built modules that its modules import; one that inherits it from a
+# project it requires (`Proofs/prover_end`, through `lean_prover_asm`) replays only its own modules. `--jobs N` (default: the number of processors) runs
 # N replays at a time. Each module runs in its own process with a timeout.
 #
 # Exits 0 only if the kernel accepts every module, and then prints `replayed N modules`.
@@ -85,7 +86,9 @@ for dir in "$@"; do
   fi
   KERNEL_REPLAY_PATH=$(lake env printenv LEAN_PATH)
   packages=()
-  if [ -f lake-manifest.json ] && grep -Eq '"name": *"Kraken"' lake-manifest.json; then
+  if [ -f lake-manifest.json ] && python3 -I -c 'import json, sys
+sys.exit(not any(p["name"] == "Kraken" and not p.get("inherited")
+                 for p in json.load(open("lake-manifest.json"))["packages"]))'; then
     packages+=("$dir/.lake/packages/Kraken/.lake/build/lib/lean")
   fi
   "$KERNEL_REPLAY_BIN" list "$KERNEL_REPLAY_PATH" "$dir" ${packages[@]+"${packages[@]}"} \

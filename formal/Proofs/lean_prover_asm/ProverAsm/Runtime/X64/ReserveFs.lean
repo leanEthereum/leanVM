@@ -57,7 +57,8 @@ open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_o
   wfro_of NoH bytesOf_congr)
 open ProverAsm.Runtime.X64.Reserve (OutR EntR frameR pre_parts stack_okR frame_factsR cut_regionsR
   regions_entR okq inLim_entR not_entR RtAtR bytesAt_prefix apart_of wordAt_at load_wordAt
-  inLim_frame rtpre_calleeR inLim_outR entry_atR g0R sumS dblS m1S max_ite ult_eq cOvf)
+  inLim_frame rtpre_calleeR inLim_outR entry_atR g0R sumS dblS m1S max_ite ult_eq cOvf
+  not_got_stackR frame_not_got raw_not_got)
 
 /-! ## The new capacity -/
 
@@ -185,25 +186,17 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
     hso1 a fun hin => (stack_okR hpre (by have := (hfr a hin).1; omega)
       (by have := (hfr a hin).2; omega)).2.1 ha
   have hPc := rtpre_calleeR hpre hS hrsp hk1 hinv
+    (ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.2.1.2.2.2.2.1 hso1
+      (frame_not_got hpre hS48 hreg))
   -- the size of the new block
   have hnb : 0 < FinishGrow.nbOf size st1.data := by
     unfold FinishGrow.nbOf
     rw [hrcx1]
     exact Nat.mul_pos hsize (by omega)
-  -- the GOT slots
-  have hgot := hpre.2.2.2.2.2.2.2.2.1
-  have hgno := hpre.2.2.2.2.2.2.2.2.2
-  have hslot : ∀ l ∈ reserveGot, (gotAddr l).toNat + 8 ≤ (rspOf m0).toNat - S ∨
-      (rspOf m0).toNat + 8 ≤ (gotAddr l).toNat := by
-    intro l hl
-    obtain ⟨-, -, hap, -⟩ := hgot.1 l hl
-    unfold Apart at hap
-    rw [hlo] at hap
-    omega
   have hFg : FinishGrowFs.FgPreFs rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -224,23 +217,9 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
       rw [hlo] at hap
       rw [hrsf, hout]
       omega
-    · rw [hold1]
-      refine GotAt.transport hgot (fun l hl i hi => hso1 _ fun hin => ?_) (fun l hl => ?_)
-        (fun l hl x hx => ?_)
-      · have := hfr _ hin
-        have hnw := (hgot.1 l hl).2.1
-        unfold NoWrap at hnw
-        rw [toNat_add_ofNat _ _ (by omega)] at this
-        have := hslot l hl
-        omega
-      · unfold Apart; rw [hrsf]; have := hslot l hl; omega
-      · simp only [List.mem_cons] at hx
-        rcases hx with rfl | hx
-        · unfold Apart; rw [hout]; have := hslot l hl; omega
-        · exact (hgot.1 l hl).2.2.2 x (List.mem_cons_of_mem _ hx)
-    · intro l hl i hi
-      exact hgno _ ⟨(gotAddr l, 8), by simp [gotRegions, List.mem_map]; exact ⟨l, hl, rfl⟩, by
-        unfold InRange; rw [add_ofNat_sub]; omega⟩
+    · intro l hl i hi hin
+      rw [inRange_nat (by unfold NoWrap; omega), hout] at hin
+      exact not_got_stackR hpre (by omega) (by omega) l hl i hi rfl
   have hb0 : (entry.envAt k (g0R m0) m0).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by
     rw [hreg]; rfl
   have hbase0 : (entry.envAt k (g0R m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 48 :=
@@ -319,7 +298,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, fun a ha => ?_⟩, hb, hq,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
@@ -391,8 +370,10 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 1 false rt S �
     fun a hin => inLim_entR hpre hS48 hreg (by decide) hin
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtAtR rt σ0 size h m0 σ1 st'.data :=
-    ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2 a ha) (hW a hin),
-      hrt.2.1, hrt.2.2⟩
+    ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
+      ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
+      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_got hpre hb1),
+      hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
   rw [BitVec.add_zero] at hw0
@@ -411,7 +392,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 1 false rt S �
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsR hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
+    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
     by show size * (g 20).toNat < 2 ^ 63; omega, Nat.mod_one _, ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg (by decide) ha with ha | ha
@@ -426,7 +407,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 1 false rt S �
         omega
       · exact .inr (.inr (.inl (.inr ha)))
     · exact .inr (.inr (.inr ha))
-  · rcases hrt'.2.2 a ha with h | h | h
+  · rcases hrt'.2.2.2 a ha with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inr h))
@@ -450,7 +431,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 1 false rt S �
     subst hr
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := p) (n := 16)
       ((inRange_nat hnwa).mp hin).1 ((inRange_nat hnwa).mp hin).2
-    exact not_entR (hrt'.2.2 _ ho) (hraw i hi)
+    exact not_entR (hrt'.2.2.2 _ ho) (hraw i hi)
   · rw [hblk]
     refine ⟨?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,

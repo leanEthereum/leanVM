@@ -183,7 +183,7 @@ theorem strsAt_ref [Kraken.Labels] {σ : RtState} {S : Nat} {l : Label} {names r
   refine ⟨by simpa using h1, h2, ?_⟩
   simp only [List.getElem_map]
   rw [← e1]
-  exact (hT names[i] (hsub _ (List.getElem_mem hi0))).1
+  exact (hT names[i] (hsub _ (List.getElem_mem hi0))).1.1
 
 /-- `JUMP_COLUMNS`' names, as `named` and the two `cols` read them. -/
 theorem jumpColumnNames_utf8 :

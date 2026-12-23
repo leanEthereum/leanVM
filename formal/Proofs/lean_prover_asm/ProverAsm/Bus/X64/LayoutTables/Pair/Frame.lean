@@ -620,7 +620,7 @@ theorem Heap.push {cP cL : Buf} {xP xL ys : List UInt8} {d d' : MachineData}
     · obtain ⟨j, -, hj, he⟩ := hslot _ h
       have hb := hP.blk (i := j) (by omega)
       rw [← he] at hb
-      exact hrt.1.2.2.2 _ hb.2.2.1 l hl t ht hb.2.2.2.1
+      exact hrt.1.2.2.2.1 _ hb.2.2.1 l hl t ht hb.2.2.2.1
   · rcases hR _ hr with ⟨⟨h1, h2⟩, -⟩ | h
     · exact (hP.byte hi).1.elim h1 h2
     · obtain ⟨j, hj1, hj, he⟩ := hslot _ h

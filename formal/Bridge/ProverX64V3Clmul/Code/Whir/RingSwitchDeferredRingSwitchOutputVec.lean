@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Whir" "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11ring_switch24DeferredRingSwitchOutputEEB1c_" "RingSwitchDeferredRingSwitchOutputVec"
+ingest_x64_prover "Whir" "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11ring_switch24DeferredRingSwitchOutputEEB1c_" "RingSwitchDeferredRingSwitchOutputVec" "RingSwitchDeferredRingSwitchOutputVec"

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Calib
 /-- The state at entry: region 0 the 16 bytes below RSP and the return address, region 1 the 24
 bytes at `out` (RDI), region 2 `calloc`'s GOT slot. -/
 def entryS : SState :=
-  (init [24, 24, 8] [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)] [] [] [(.gotSlot "calloc", 2, 0)]).withKnownBytes
+  (init [24, 24, 8] [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)] [] [] [(.label "calloc@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "calloc")
 
 /-- The state at `calloc`'s return: region 0 as at entry, RSP 8 bytes into it, `out` in RBX. -/
@@ -185,7 +185,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       (regions := [(rspOf m - 16#64, 24), (reg m .rdi, 24), (gotAddr "calloc", 8)])
       (vars := fun _ ↦ 0) (ret := ret1) (sregions := [24, 24, 8])
       (known := [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "calloc", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+      (aliases := [(.label "calloc@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨(sub_add_16 _).symm, (BitVec.add_zero _).symm, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hb.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "calloc")
@@ -227,7 +227,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
   have ersi : reg st.data .rsi = 1#64 := by
     show st.data.regs.get64 .rsi = _
     rw [hm1.regs _ _ hrsi1]; rfl
-  refine call_then hpc (hcal σ) ⟨hpre, hdf1.trans hdf⟩ fun st' hpc' hrsp' ⟨hcp, _⟩ ↦ ?_
+  refine call_then hpc (hcal σ) ⟨hpre, by rw [erdi, ersi]; decide, hdf1.trans hdf⟩ fun st' hpc' hrsp' ⟨hcp, _⟩ ↦ ?_
   obtain ⟨σ', ⟨⟨hsv, -, -, hso, -⟩, -⟩, -⟩ := id hcp
   have ersp' : rspOf st'.data = rspOf m - 16#64 + 8#64 := by rw [hrsp', ersp]
   -- The frame above `calloc`'s return address is as the entry block left it.

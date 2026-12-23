@@ -90,21 +90,23 @@ theorem store_All_dmem (hm : Match env S m) (hwf : env.WFRo) {w : Width} {A : Bi
     {a u : Sym} {S' : SState} (hA : a.eval env = A) (hs : S.storeAt a w.bytes u = some S')
     {x : w.type} (hx : low w (u.eval env) = x) {ret : MachineData → Effects}
     {post : MachineState → Prop}
-    (hret : ∀ d, Match env S' { m with dmem := d } → (ret { m with dmem := d }).All post) :
-    (m.store A x ret).All post := by
+    (hret : ∀ d, Match env S' { m with dmem := d } → (ret { m with dmem := d }).AllEnv env post) :
+    (m.store A x ret).AllEnv env post := by
   obtain ⟨hl, hm'⟩ := hm.storeAt hwf hs (bytes_pos w) (bytes_le w) x.toInt
     (hx ▸ store_bytes w (u.eval env))
-  rw [hA] at hl hm'
+  have hwr := hm.storeAt_wr hwf hs
+  rw [hA] at hl hm' hwr
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hl
   unfold MachineData.store
-  rw [Kraken.Effects.All_require_write_access, hy]
+  refine Kraken.Effects.AllAcc.write hwr ?_
+  rw [hy]
   exact hret _ hm'
 
 /-- One iteration: Kraken's word copy and count step is the symbolic iteration's. -/
 theorem movsStep_All (hwf : env.WFRo) (hm : Match env S m) {S₁ : SState}
     (h : S.movsqStep = some S₁) {next : MachineData → Effects} {post : MachineState → Prop}
-    (hnext : ∀ m₁, Match env S₁ m₁ → MovsKept m m₁ → (next m₁).All post) :
-    (movsStep 8 m fun s => next (s.stepString .rcx (-1))).All post := by
+    (hnext : ∀ m₁, Match env S₁ m₁ → MovsKept m m₁ → (next m₁).AllEnv env post) :
+    (movsStep 8 m fun s => next (s.stepString .rcx (-1))).AllEnv env post := by
   simp only [SState.movsqStep, Option.bind_eq_bind, Option.bind_eq_some_iff,
     Option.some.injEq] at h
   obtain ⟨src, hsrc, dst, hdst, cnt, hcnt, v, hv, S', hst, rfl⟩ := h
@@ -143,8 +145,8 @@ theorem repeatString_movsq (hwf : env.WFRo) :
     ∀ (n : Nat) {S S' : SState} {m : MachineData} {next : MachineData → Effects}
       {post : MachineState → Prop},
       Match env S m → S.movsqIter n = some S' →
-      (∀ m', Match env S' m' → MovsKept m m' → (next m').All post) →
-      (MachineData.repeatString (movsStep 8) n m next).All post
+      (∀ m', Match env S' m' → MovsKept m m' → (next m').AllEnv env post) →
+      (MachineData.repeatString (movsStep 8) n m next).AllEnv env post
   | 0, _, _, m, _, _, hm, h, hnext => by
     cases h
     exact hnext m hm (MovsKept.refl m)
@@ -161,8 +163,8 @@ state the symbolic step describes, keeping what `MovsKept` lists. -/
 theorem ok_rep_movsq (hwf : env.WFRo) (hm : Match env S m) (hdf : m.df = false) {S' : SState}
     (h : S.repMovsq = some S') (p : Std.Rco Int64) {next : MachineData → Effects}
     {jmp : Int64 → MachineData → Effects} {post : MachineState → Prop}
-    (hnext : ∀ m', Match env S' m' → MovsKept m m' → (next m').All post) :
-    ((Operation.movs true : Operation .W64).interp p m next jmp).All post := by
+    (hnext : ∀ m', Match env S' m' → MovsKept m m' → (next m').AllEnv env post) :
+    ((Operation.movs true : Operation .W64).interp p m next jmp).AllEnv env post := by
   unfold SState.repMovsq at h
   split at h
   · rename_i n hn
@@ -179,7 +181,7 @@ theorem ok_rep_movsq (hwf : env.WFRo) (hm : Match env S m) (hdf : m.df = false) 
       show (if (((m.regs.get (Reg.low Reg64.rcx Width.W64)).toNat == 0 &&
           Width.W64 == Width.W32) = true) then _ else
         MachineData.repeatString (movsStep 8) (m.regs.get (Reg.low Reg64.rcx Width.W64)).toNat m
-          next).All post
+          next).AllEnv env post
       rw [hf, hc]
       exact repeatString_movsq hwf n hm h hnext
     · cases h
@@ -201,7 +203,7 @@ theorem step1_rep_movsq {env : Env} {k : Nat} {S S' : SState} {m : MachineData}
     Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1) ∧
       MovsKept m st.data) ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
-  exact ok_rep_movsq hwf hm hdf hS _ fun m' hm' hk' => ⟨hm', rfl, hk'⟩
+  exact Kraken.Effects.AllAcc.all (ok_rep_movsq hwf hm hdf hS _ fun m' hm' hk' => ⟨hm', rfl, hk'⟩)
 
 end
 

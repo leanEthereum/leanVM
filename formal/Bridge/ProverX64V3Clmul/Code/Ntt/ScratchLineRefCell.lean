@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Ntt" "_RINvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local6native5eager7destroyINtNtCskADBYZwJmSU_4core4cell7RefCellINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch4LineEEEB2j_" "ScratchLineRefCell"
+ingest_x64_prover "Ntt" "_RINvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local6native5eager7destroyINtNtCskADBYZwJmSU_4core4cell7RefCellINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch4LineEEEB2j_" "ScratchLineRefCell" "ScratchLineRefCell"
