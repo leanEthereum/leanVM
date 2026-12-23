@@ -183,6 +183,47 @@ theorem eff_flagsBlk (hL : Layout p base uptr N cut Arena Free)
     FlagsBlk p (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1 q :=
   (steps_foot (cx := cx) hL hfa c (claimLabels first c) (d, l0 c)).2 q h
 
+/-- **A claim's step allocates its flags only at `a`**: the result's flags' block is the one before or
+the `G0` bytes at `a`. -/
+theorem cstep_flagsBlk (hL : Layout p base uptr N cut Arena Free)
+    (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (c : Claim) (t : Nat) (s : DataMem × MLoc)
+    {q : BitVec 64} (h : FlagsBlk p (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 q) :
+    FlagsBlk p s.1 q ∨ ∃ i < cx.G0, q = a + BitVec.ofNat 64 i := by
+  unfold cstep at h
+  split at h
+  · rw [flagsBlk_congr (memStep_hdr hL _ _)] at h; exact .inl h
+  · split at h
+    · exact .inl h
+    · rename_i hs
+      obtain ⟨-, hpre, -⟩ := claimMem_foot (t := t) (d := s.1) hL hfa hs
+      rw [flagsBlk_congr (memStep_hdr hL _ _), hpre] at h
+      unfold preClaim at h
+      split at h
+      · exact .inl h
+      · obtain ⟨-, hr⟩ := h
+        rw [initFlags_ptr, initFlags_len] at hr
+        exact .inr ⟨_, hr, eq_add_of_inRange hr⟩
+
+/-- A claim's steps allocate their flags only at `a`. -/
+theorem steps_flagsBlk (hL : Layout p base uptr N cut Arena Free)
+    (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (c : Claim) :
+    ∀ (ts : List Nat) (s : DataMem × MLoc) {q : BitVec 64},
+      FlagsBlk p (runSteps (ts.map (cstep cx p base uptr N cut Arena (fun _ ↦ a) c)) s).1 q →
+        FlagsBlk p s.1 q ∨ ∃ i < cx.G0, q = a + BitVec.ofNat 64 i
+  | [], _, _, h => .inl h
+  | t :: ts, s, q, h => by
+    rcases steps_flagsBlk hL hfa c ts _ h with h1 | h1
+    · exact cstep_flagsBlk hL hfa c t s h1
+    · exact .inr h1
+
+/-- **A claim's effect's flags' block is the one before it or the `G0` bytes at `a`.** -/
+theorem eff_flagsBlk_cases (hL : Layout p base uptr N cut Arena Free)
+    (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (first : Nat) (c : Claim) (d : DataMem)
+    {q : BitVec 64}
+    (h : FlagsBlk p (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1 q) :
+    FlagsBlk p d q ∨ ∃ i < cx.G0, q = a + BitVec.ofNat 64 i :=
+  steps_flagsBlk (cx := cx) hL hfa c (claimLabels first c) (d, l0 c) h
+
 end Foot
 
 end MerkleInst
@@ -191,5 +232,6 @@ end
 
 #guard_axioms MerkleInst.eff_foot
 #guard_axioms MerkleInst.eff_flagsBlk
+#guard_axioms MerkleInst.eff_flagsBlk_cases
 
 end ProverAsm.Runtime
