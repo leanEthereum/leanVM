@@ -59,7 +59,7 @@ variable [Kraken.Labels]
 theorem msg_pos {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {loc : CommitLoc} {msg : List K} {m : MachineData} (h : CommitPre rt S σ T pool wp cell sc loc msg m) :
     1 ≤ msg.length := by
-  obtain ⟨nLanes, hlen, h1, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨nLanes, hlen, h1, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   rw [hlen]
   exact Nat.mul_le_mul h1 (Nat.one_le_two_pow)
 

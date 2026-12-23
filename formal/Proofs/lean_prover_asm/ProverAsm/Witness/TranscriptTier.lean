@@ -554,6 +554,18 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
 
 /-! ## `grind` -/
 
+/-- `grind`'s closure's vtable, the 48 bytes at `0x1500`, is data memory. -/
+theorem vtMapped {e : UInt64} : Mapped (dmT e) 0x1500#64 48 := by
+  have h0 : HoldsAt (dmT e) 0x1500#64 (List.replicate 40 0) := holdsIdx 7 rfl
+  have h1 : HoldsAt (dmT e) 0x1528#64 (wordBytes 0x1800) := holdsIdx 8 rfl
+  have l := NativeRustc.length_wordBytes 0x1800
+  intro i hi
+  by_cases hlt : i < 40
+  · rw [h0 i (by simp; omega)]; rfl
+  · have e : (0x1500#64 : BitVec 64) + BitVec.ofNat 64 i = 0x1528#64 + BitVec.ofNat 64 (i - 40) := by
+      bv_omega
+    rw [e, h1 _ (by omega)]; rfl
+
 theorem tlsMapped {e : UInt64} : Mapped (dmT e) (BitVec.ofNat 64 tlsA) 16 := by
   have h0 : HoldsAt (dmT e) (BitVec.ofNat 64 tlsA) (wordBytes 0) := holdsIdx 23 rfl
   have h1 : HoldsAt (dmT e) (BitVec.ofNat 64 (tlsA + 8)) (wordBytes 0) := holdsIdx 24 rfl
@@ -870,9 +882,12 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       rw [show vtableRegions (dispatchVtables grindVtables) = [(0x1500#64, 48)] by
         simp [vtableRegions, dispatchVtables, grindVtables, vtable_eq]; rfl] at hv
       exact not_inRegions_of _ hin _ (by decide +kernel) hv,
-    fun r hr i hi ↦ by
-      rw [List.mem_singleton.mp hr] at hi ⊢
-      exact ⟨fun h ↦ h, vtable_off_pool he i hi⟩,
+    fun r hr ↦ by
+      rw [List.mem_singleton.mp hr]
+      refine ⟨?_, fun i hi ↦ ⟨fun h ↦ h, vtable_off_pool he i hi⟩⟩
+      show Mapped _ (addrOf grindVtableLabel) (vtableCall + 8)
+      rw [vtable_eq]
+      exact vtMapped,
     fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
   rw [hforb] at hf
   have hf := inRegions_scW (by omega) hf
