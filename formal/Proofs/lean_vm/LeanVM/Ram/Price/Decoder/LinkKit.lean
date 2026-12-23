@@ -151,9 +151,6 @@ theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ si
   obtain ⟨k, -, rfl⟩ := List.mem_map.1 h
   exact siteAt_lt14 ha k
 
-@[simp] theorem length_siteList (a : Array ℕ) (n : ℕ) : (siteList a n).length = n := by
-  simp [siteList]
-
 /-! ## Cells' numbers -/
 
 /-- A digest of two cells (`B1.Main.digestOfCells`). -/

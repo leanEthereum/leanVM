@@ -90,11 +90,6 @@ theorem pcsRunR_le (a : K) : ∀ (n s : ℕ), s + n ≤ 2 ^ 40 →
     link_norm
     link_omega
 
-omit h in
-theorem length_pcsRunR (a : K) : ∀ (n s : ℕ), (pcsRunR d L a n s).length = n
-  | 0, _ => rfl
-  | n + 1, _ => congrArg (· + 1) (length_pcsRunR a n _)
-
 /-- **The DA digest of slot `k < 2^34`**: two words. -/
 theorem daDigestR_le (p : E) {k : ℕ} (hk : k < 2 ^ 34) :
     Auto.LeanVM.Guest.DecodeR.daDigestR.c0.price d L p k ≤ 2 * cW + 53000 := by

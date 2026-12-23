@@ -25,8 +25,7 @@ entry (their linked stream). What their callers owe:
 * `open_hint_pre`: on a returning path of `pcs_open`, the events before a call of a linked function
   hold the hint of the run `stream[0, PCS_STREAM_CAP)` (`hintFirstB`, decided on the body by the
   kernel);
-* `open_hint_writes`: that hint writes the cell `stream · g^j`, `j < PCS_STREAM_CAP`;
-* `level_callees`: a level function and the final level call no linked function.
+* `open_hint_writes`: that hint writes the cell `stream · g^j`, `j < PCS_STREAM_CAP`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -67,12 +66,6 @@ theorem open_hint_writes (σ : Val) (S : String) {j : ℕ} (hj : j < pcsStreamCa
     CoreMode.Writes σ (.hint (.witness S (.heap openStream 0 pcsStreamCap)))
       ((σ openStream * ofK (addressOfIndex j)).limb 0) :=
   ⟨openStream, 0, pcsStreamCap, rfl, j, hj, by rw [CoreMode.limb0_mul_ofK, Nat.zero_add]; rfl⟩
-
-/-- **A level calls no linked function**, nor does the final level. -/
-theorem level_callees : (∀ f ∈ Stmt.blockCallees (fn% «pcs_level__L1_L6»).body, f ∉ linkedFns) ∧
-    (∀ f ∈ Stmt.blockCallees (fn% «pcs_level__L0_L5»).body, f ∉ linkedFns) ∧
-    ∀ f ∈ Stmt.blockCallees (fn% «pcs_final»).body, f ∉ linkedFns := by
-  decide +kernel
 
 end
 

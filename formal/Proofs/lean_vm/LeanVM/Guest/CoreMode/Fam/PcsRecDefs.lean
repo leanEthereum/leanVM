@@ -96,11 +96,6 @@ theorem chainPtr_succ {w : ℕ} {rd : Reader} {links xi : E} {y : K}
       rw [hx, ← pow_mul, pathRecPtr, Nat.mul_comm]
     exact .inr (by rw [e]; exact hy)
 
-/-- **A record before the path of counter `g^n`** is among the chain's. -/
-theorem ChainPtr.of_lt {w : ℕ} {rd : Reader} {links : E} {n k : ℕ} {y : K} (hn : n < 2 ^ 64 - 1)
-    (hk : k < n) (h : RecPtr w rd (pathRecPtr links k) y) : ChainPtr w rd links (gen ^ n) y :=
-  ⟨n, k, hn, rfl, hk, h⟩
-
 /-- **`shake_window`'s and `shake_part`'s contract**, of `levels` levels, over `node` and the
 returned run pointer: at return each level's hinted sibling, three cells from `PCS_BLK·r + PCS_SIB`
 behind the run. -/

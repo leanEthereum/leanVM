@@ -30,36 +30,6 @@ open LeanVM.CostMachine (Op limbs)
 
 /-! ## Primitives on three limbs -/
 
-/-- A product of a word and a number, below `2^192`: `21`. -/
-theorem op_mul_le_192 {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 192) (hm : a * b < 2 ^ 192) :
-    op .multiply a b ≤ 21 := by
-  have h1 := limbs_eq_one ha
-  have h2 := limbs_le_three' hb
-  have h3 := limbs_le_three' hm
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h1, Nat.one_mul]
-  omega
-
-/-- A sum of a word and a number, below `2^192`: `21`. -/
-theorem op_add_le_192 {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 192) (hs : a + b < 2 ^ 192) :
-    op .add a b ≤ 21 := by
-  have h1 := limbs_eq_one ha
-  have h2 := limbs_le_three' hb
-  have h3 := limbs_le_three' hs
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h1]
-  omega
-
-/-- A remainder of numbers below `2^192`: `39`. -/
-theorem op_mod_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) : op .modulo a b ≤ 39 := by
-  have h1 := limbs_le_three' ha
-  have h2 := limbs_le_three' hb
-  have h3 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.div_le_self a b) ha)
-  have h4 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.mul_div_le a b) ha)
-  have h5 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.sub_le a (b * (a / b))) ha)
-  have h6 := Nat.mul_le_mul h1 h2
-  have h7 := Nat.mul_le_mul h2 h3
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
-  omega
-
 theorem limbs_le_four {x : ℕ} (h : x < 2 ^ 256) : limbs x ≤ 4 :=
   (LeanVM.Ram.Lang.limbs_le_iff (L := 4) (by omega)).2 h
 
@@ -180,13 +150,6 @@ theorem getD_toArray_lt {l : List ℕ} {b : ℕ} (hb : 0 < b) (h : ∀ x ∈ l, 
   split
   · exact h _ (List.getElem_mem (l := l) (by simpa using ‹_›))
   · exact hb
-
-theorem logGTList_lt (d : Dict) {b : ℕ} (hb : 0 < b) (l : List E) (i : ℕ) :
-    (logGTList d b l).toArray.getD i 0 < b := by
-  refine getD_toArray_lt hb (fun x hx ↦ ?_) i
-  rw [logGTList_eq] at hx
-  obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
-  exact logGTR_lt d y hb
 
 /-! ## The frame's words -/
 

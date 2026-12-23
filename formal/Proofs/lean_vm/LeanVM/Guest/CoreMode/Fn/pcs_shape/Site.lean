@@ -26,8 +26,7 @@ loop counter's power. Each is read off the caller's top-level atoms, which every
   `x = base · ctr^e · g^k`);
 * `loadIs atoms d p off`: `d` is loaded through `p` at `off` (`loadIs_sound`);
 * `scanDisp p body`: a top-level dispatch satisfying `p` before any statement that may return, whose
-  entered callee is the one at its selector's exponent (`scanDisp_sound`);
-* `kid_args`: at a call entered, the callee's parameter words are the argument words.
+  entered callee is the one at its selector's exponent (`scanDisp_sound`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -224,21 +223,6 @@ theorem scanDisp_sound {p : V → List FnId → List V → List V → Bool} :
     · obtain ⟨es1, es2, -, h2, rfl⟩ := Res.walk_cons_noRet hn hw
       obtain ⟨x, fs, args, rets, hp, j, hj, hx, he⟩ := scanDisp_sound h h2
       exact ⟨x, fs, args, rets, hp, j, hj, hx, List.mem_append_right _ he⟩
-
-/-- **A callee's parameter words at a call site whose arguments the body's sites fix**: every call
-of `g` in the body passes `as`. -/
-theorem kid_args {fnI : Fn} {σI : Val} {es : List Ev} {vs : List V}
-    (hw : walk σI fnI.body = .ret es vs) {c : Call} (hc : c ∈ calls es) {g : FnId} {as : List V}
-    (hsite : Res.sitesB (fun f args _ ↦ f != g || args == as) fnI.body = true) {J : Inst}
-    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids) (hname : J.t.name = c.f)
-    (hval : c.taken = true → J.t.Valid coreProgram rd (c.args.map σI) (c.rets.map σI))
-    (hph : c.taken = false → ∃ g σ', J.t = .phantom g σ') :
-    ∃ fn, coreProgram.find? g = some fn ∧ fn.params.map σ = as.map σI := by
-  obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
-  have hcf : c.f = g := by rw [← hname, hJt]; rfl
-  have hs := Res.calls_sites hsite hw c hc
-  simp only [hcf, bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
-  exact ⟨fn, hfn, by rw [hpar, hs]⟩
 
 /-- A parameter's word, from the parameters' words. -/
 theorem param_word {ps : List V} {l : List E} (h : ps.map σ = l) {k : ℕ} {v : V}

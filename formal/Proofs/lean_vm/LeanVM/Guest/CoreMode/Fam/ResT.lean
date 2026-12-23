@@ -81,13 +81,8 @@ def TermOk (K : Mode.Cert) : Prop :=
   K.F.sig.term = [] ∨ ∃ j, 1 ≤ j ∧ j < nFns ∧ (fnOf j).entryPc = K.F.entry ∧ (coreOf j).loop = true ∧
     K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((endOfFn (coreOf j)).getD none))]
 
-/-- `TermOk` at function `j`, decided. -/
-noncomputable def termOkB (K : Mode.Cert) (j : ℕ) : Bool :=
-  K.F.sig.term.isEmpty || (decide (1 ≤ j) && decide (j < nFns) && (fnOf j).entryPc == K.F.entry &&
-    (coreOf j).loop && decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((endOfFn (coreOf j)).getD none))]))
-
-/-- `termOkB` for the kernel, function `j`'s entry given as `e` and its loop facts read from `Data.loopsJ`
-(`Res.loopsJ_of`): it evaluates neither `fnOf j` nor the body. -/
+/-- `TermOk` at function `j`, decided for the kernel: the function's entry given as `e` and its loop facts
+read from `Data.loopsJ` (`Res.loopsJ_of`), it evaluates neither `fnOf j` nor the body. -/
 noncomputable def termOkJ (K : Mode.Cert) (j e : ℕ) : Bool :=
   K.F.sig.term.isEmpty || (Nat.ble 1 j && Nat.blt j nFns && Nat.beq e K.F.entry && (Data.loopsJ (j - 1)).1 &&
     decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((Data.loopsJ (j - 1)).2.getD none))]))

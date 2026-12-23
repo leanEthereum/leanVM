@@ -13,9 +13,8 @@ import LeanVM.Guest.GuestConst
 /-!
 # The relations on the rows
 
-Each is a `Bool` over the rows of a kind (`rowsOf`), decided by the kernel, with the statement it
-gives at a row. The certificates do not cite them: a residual is decided on the rows by `rowFam`.
-They are the same facts, for the hand proofs of the reading functions' semantic contracts.
+Each is a `Bool` over the rows of a kind (`rowsOf`), decided by the kernel; `rowsAll_at` reads one
+at a row. The certificates do not cite them: a residual is decided on the rows by `rowFam`.
 
 * `relQueries`: a level's queries are at most the positions its squeezes give, `192 / depth` a word
   (`level_positions` writes that many records, `pcs_queries` opens the queries).
@@ -88,46 +87,6 @@ theorem relSize_ok : relSize = true := by decide +kernel
 theorem rowsAll_at {kind : ℕ} {p : ℕ → ℕ → Bool} (h : rowsAll kind p = true) {n l : ℕ}
     (hr : (n, l) ∈ rowsOf kind) : p n l = true :=
   List.all_eq_true.mp h (n, l) hr
-
-/-- **Relation 3 at a row**: the queries are at most `192 / depth` positions a squeezed word, of at
-least two words, and there is a query. -/
-theorem queries_le {n l : ℕ} (hr : (n, l) ∈ rowsOf 1) :
-    field n l 0 ≤ 192 / field n l 19 * field n l 4 ∧ 2 ≤ field n l 4 ∧ 0 < field n l 0 := by
-  have h := rowsAll_at relQueries_ok hr
-  simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
-
-/-- **Relations 4 and 5 at a row**: the cap's depth plus the windows' levels is the tree's depth,
-the pair's cap depth is the cap's. -/
-theorem windows_eq {n l : ℕ} (hr : (n, l) ∈ rowsOf 1) :
-    field n l 20 + guest_const% QW * field n l 8 = field n l 19 ∧ 1 ≤ field n l 8 ∧
-      tab Data.arr_PCS_PAIR_CAP (field n l 6) = field n l 20 ∧ guest_const% PCS_CAP_MIN ≤
-          field n l 20 := by
-  have h := rowsAll_at relWindows_ok hr
-  simp only [Bool.and_eq_true, Nat.ble_eq] at h
-  exact ⟨Nat.eq_of_beq_eq_true h.1.1.1, h.1.1.2, Nat.eq_of_beq_eq_true h.1.2, h.2⟩
-
-/-- **Relation 6 at a row**: the queries are `RES_BATCH` times their quotient plus their remainder.
--/
-theorem batches_eq {n l : ℕ} (hr : (n, l) ∈ rowsOf 1) :
-    guest_const% RES_BATCH * field n l 1 + field n l 2 = field n l 0 :=
-  Nat.eq_of_beq_eq_true (rowsAll_at relBatches_ok hr)
-
-/-- **Relations 7 and 10 at a row before the final one**: the variables left. -/
-theorem mu_eq {n l : ℕ} (hr : (n, l) ∈ rowsOf 2) :
-    field n l 10 = field n l 9 + guest_const% PCS_MU_MIN ∧
-      field n l 10 + (guest_const% PCS_FOLD_0 + guest_const% PCS_FOLD * l) = n := by
-  have h := rowsAll_at relMu_ok hr
-  rw [Bool.and_eq_true] at h
-  exact ⟨Nat.eq_of_beq_eq_true h.1, Nat.eq_of_beq_eq_true h.2⟩
-
-/-- **Relations 8 to 10 at a size**: its levels, and the challenge point's length. -/
-theorem size_eq {n l : ℕ} (hr : (n, l) ∈ rowsOf 0) :
-    2 ≤ field n l 22 ∧ field n l 22 ≤ guest_const% PCS_MAX_LEVELS ∧ 1 ≤ field n l 23 ∧
-      guest_const% PCS_FOLD_0 + guest_const% PCS_FOLD * field n l 14 + field n l 23 = n := by
-  have h := rowsAll_at relSize_ok hr
-  simp only [Bool.and_eq_true, Nat.ble_eq] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2, Nat.eq_of_beq_eq_true h.2⟩
 
 end
 

@@ -19,9 +19,7 @@ bytes: its row and a sibling a level) and `1300` times the square of each phase'
 scans that find each position's leaf and first opening.
 
 * **`proofOfReadK_price_le`**: an opening's proof, its skeleton built from `n`;
-* **`proofOfReadK_price_le_of_run`**: on what a typed run of the opening of `2^n` words read, at
-  most `openWalkBound n`, which `openWalkBound_table` gives at every size and `openWalkBound_le`
-  bounds.
+* `openWalkBound_le`: `openWalkBound n` is at most `348000000`, for `16 ≤ n ≤ 32`.
 -/
 
 namespace LeanVM.Ram.Price.Dec.Pcs
@@ -48,17 +46,6 @@ def openCount (os : List (List Opening)) : ℕ := (os.map List.length).sum
 /-- The squares of the phases' numbers of openings, over the phases. -/
 def openSquares (os : List (List Opening)) : ℕ :=
   (os.map fun phase ↦ phase.length * phase.length).sum
-
-/-- The squares are at most the square of the openings read. -/
-theorem openSquares_le : ∀ os : List (List Opening), openSquares os ≤ openCount os * openCount os
-  | [] => by simp [openSquares, openCount]
-  | phase :: os => by
-    have ih := openSquares_le os
-    simp only [openSquares, openCount, List.map_cons, List.sum_cons] at ih ⊢
-    generalize (os.map List.length).sum = S at ih ⊢
-    have h : (phase.length + S) * (phase.length + S) =
-        phase.length * phase.length + 2 * (phase.length * S) + S * S := by ring
-    omega
 
 /-- What the walk reads of the openings: phases of at most `512`, leaves of at most `96` words,
 positions below `2^64`. -/
@@ -225,52 +212,6 @@ def openSquareCount (n : ℕ) : ℕ :=
 walked, `430400` a query, `1300` times the square of each level's number of queries. -/
 def openWalkBound (n : ℕ) : ℕ :=
   9300000 + openQueryCount n * 430400 + openSquareCount n * 1300
-
-/-- **The proof of an opening of `2^n` words from what its typed run read**, the phases given
-being those the run opened: at most `openWalkBound n`, whatever root the program is given. -/
-theorem proofOfReadK_price_le_of_run (H : Bytes → Digest320) (F : KeccakState → KeccakState)
-    {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge}
-    {root root' : Digest320} {xs : List E} {os : List (List Opening)} {a : E × OpenEnd}
-    {st' : TypedState}
-    (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
-      ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st'))
-    (hlen : os.length ≤ levelCount n) :
-    proofOfReadKC.price n root' xs os ≤ openWalkBound n := by
-  obtain ⟨-, used, h2, h3, h4⟩ := whirOpen_reads H F h16 h32 hrun
-  have hnil : st'.openings = [] := by
-    have hl := congrArg List.length h2
-    rw [List.length_append, h3] at hl
-    exact List.eq_nil_of_length_eq_zero (by omega)
-  rw [hnil, List.append_nil] at h2
-  subst h2
-  have hw : ∀ i, levelWidth i ≤ 96
-    | 0 => by decide
-    | i + 1 => by rw [levelWidth_succ]
-  have hfit : OpeningsFit os := fun phase hp ↦ by
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
-    obtain ⟨hq, ho⟩ := h4 i hi
-    obtain ⟨-, hq292, -, -, hd27⟩ := level_bounds h16 h32 (i := i) (by omega)
-    refine ⟨by omega, fun o ho' ↦ ?_⟩
-    obtain ⟨hwo, -, hlt⟩ := ho o ho'
-    exact ⟨by rw [hwo]; exact hw i,
-      lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by omega))⟩
-  have hcount : openCount os = openQueryCount n :=
-    congrArg List.sum (List.ext_getElem (by simp [h3]) fun i hi _ ↦ by
-      have hi' : i < os.length := by simpa using hi
-      rw [List.getElem_map, List.getElem_map, List.getElem_range, (h4 i hi').1])
-  have hsq : openSquares os = openSquareCount n :=
-    congrArg List.sum (List.ext_getElem (by simp [h3]) fun i hi _ ↦ by
-      have hi' : i < os.length := by simpa using hi
-      rw [List.getElem_map, List.getElem_map, List.getElem_range, (h4 i hi').1])
-  have h := proofOfReadK_price_le h16 h32 root' xs os hfit
-  rwa [hcount, hsq] at h
-
-/-- **The bound at every size**, `n = 16, …, 32`. -/
-theorem openWalkBound_table : (List.range' 16 17).map openWalkBound =
-    [290673600, 308528900, 311287900, 312499700, 313035400, 313035400, 324113800, 325104600,
-      325104600, 326282500, 326282500, 334450900, 336609200, 336609200, 338273400, 339459100,
-      347934200] := by
-  decide +kernel
 
 theorem openWalkBoundCheck_all :
     (List.range' 16 17).all (fun n ↦ decide (openWalkBound n ≤ 348000000)) = true := by

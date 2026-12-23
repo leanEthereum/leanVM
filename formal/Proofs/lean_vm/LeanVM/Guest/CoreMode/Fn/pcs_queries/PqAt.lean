@@ -30,8 +30,6 @@ import LeanVM.Guest.Value.Bits
   two queries hold one mark.
 * `pq_tied`: at a loop iteration's honest instance, a tie other than the first's has a path before:
   `xi = g^j` with `0 < j` (`pqIter_tie`).
-* `pq_arm`: at an honest instance of `pcs_path` at a tie below the cap whose parting bit is not `0`,
-  the arm of the part's selector has the parting bit's levels (`ppMerge_ties`, `ppPart_arm`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
@@ -151,35 +149,6 @@ theorem pq_tied {r : Ref} (hr : r.Ok) {I : Inst}
   rw [hxc, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK] at hσ
   obtain rfl := gen_pow_inj (by omega) hc hσ
   exact ⟨j, hpos h0, by omega, hx⟩
-
-/-- **A merged path's part**: at a tie `d` levels below the cap's leaves whose parting bit is not
-`0`, the arm of the part's selector has the parting bit's levels. -/
-theorem pq_arm {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (hQ : PqQ r I) {w d : ℕ} (hw1 : 1 ≤ w)
-    (hw4 : w ≤ 4) (hd : d < 6 * w) (hb : ppB d ≠ 0) {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (hIt : I.t = .node (pcsPathName (3 + d) w) σ bufs kids) :
-    ∀ a < 62, σ (.n (ppPartV (ppB d) (ppMergeX d w))) = ofK (addressOfIndex a) →
-        partLevels a = ppB d := by
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  have hc : 3 + d < 3 + 6 * w := by omega
-  have hd' : d < qw * w := by rw [qw_eq]; exact hd
-  obtain ⟨cd, j, ws, folds, q, row, wins, fold, -, hcd8, hpre⟩ :=
-    (hQ _ σ bufs kids hIt w hw1 hw4).2.2 (3 + d) hc rfl
-  -- the instance's body: `pcs_merge`'s block, its statements holding
-  obtain ⟨fp, hfp, -, hbp⟩ := pcsPath_shape hw1 hw4 hc
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨-, hbd⟩ := Res.holds_of_valid Res.fs_pos hv hfp
-  rw [hbp, pcsPathT, holdsList_append, holdsList_flatC (pcsPathA_flat _ _)] at hbd
-  have hA := hbd.1
-  rw [pcsPathA, ite_eq_right (by omega), ite_eq_right (by omega), Nat.add_sub_cancel_left] at hA
-  -- the selector is `g^a'`, its arm of the parting bit's levels
-  obtain ⟨o, hT⟩ := ppMerge_ties (L := r.img) hκ rfl hw4 hd' hcd8 hA hpre
-  obtain ⟨-, -, -, -, hP⟩ := ppMerge_parts hA
-  obtain ⟨a', ha', hsel, hlev, -⟩ := ppPart_arm hd' hb hP hT.wins hT.upper hT.bit
-  intro a ha hσ
-  rw [hsel, ← gen_pow_eq_ofK] at hσ
-  obtain rfl := gen_pow_inj (by omega) (by omega) hσ
-  exact hlev
 
 end
 

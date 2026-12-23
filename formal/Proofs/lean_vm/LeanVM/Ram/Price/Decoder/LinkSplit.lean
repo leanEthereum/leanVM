@@ -26,40 +26,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Cells' bytes -/
 
-/-- A cell's sixteen claim bytes, its two low limbs': each reader's closure. -/
-theorem cellLam_le {pf : E → ℕ}
-    (h : ∀ c : E, pf c = field + wordBytesOntoC.price (c.limb 0).lane [] + call 2 + field +
-      wordBytesOntoC.price (c.limb 1).lane [] + call 2 +
-      List.append.c0.price (c.limb 0).toBytes (c.limb 1).toBytes + call 2 + body) (c : E) :
-    pf c ≤ 6000 := by
-  have hk : (c.limb 0).toBytes.length = 8 := by simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-  have := append_le (c.limb 1).toBytes (c.limb 0).toBytes
-  rw [h, wordBytesOnto_price, wordBytesOnto_price]
-  simp only [hk, loop] at this
-  link_norm
-  omega
-
-/-- At most eight cells' bytes, as an array, each cell's closure within `4000`. -/
-theorem cellsBytes_le {pf : E → ℕ} (hpf : ∀ c, pf c ≤ 6000) {cells : List E}
-    (hl : cells.length ≤ 8) :
-    closure 0 + List.map.c0.price (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
-        (fun x ↦ pf x + capture 0) cells + call 2 +
-      List.flatten.c0.price (cells.map fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) +
-        call 1 +
-      arrOfList (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).length ≤
-        260000 := by
-  have hm := map_le (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
-    (fun x ↦ pf x + capture 0) (c := 20100) cells fun x _ ↦ by
-      have := hpf x
-      link_norm
-      omega
-  have hf := flatten_le (cells.map fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
-  rw [← List.flatMap_def, length_flat_cells] at hf
-  rw [length_flat_cells]
-  simp only [List.length_map] at hm hf ⊢
-  link_norm
-  omega
-
 /-- A claim's five cells' bytes. -/
 theorem nodeCellBytes_le (c : Node.Claim) : Auto.LeanVM.Node.cellBytes.c0.price c ≤ 200000 := by
   have hm := map_le (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))

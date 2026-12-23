@@ -34,8 +34,7 @@ in the next record.
 
 * `levelReads n l`, `streamCursorAt n l`: the words level `l` of an opening of `2^n` words reads,
   and the cursor's offset at its start, in the verifier's numbers (`curOff_eq`: the tables'
-  `curOff`). `cursor_room`: a level's reads end within `PCS_STREAM_CAP`, from the tables' one check
-  (`curCheck_ok`).
+  `curOff`).
 * `ChainAt rd chain M n`: record `i` of the chain holds the cursor `M · g^(streamCursorAt n i)`, for
   every level `i`.
 * `open_chain`: at an honest instance of `pcs_open` the chain's records hold its stream's cursors.
@@ -157,22 +156,6 @@ theorem streamCursorAt_mono (n : ℕ) {a b : ℕ} (h : a ≤ b) :
     rcases Nat.eq_or_lt_of_le h with rfl | hlt
     · exact le_rfl
     · exact (ih (by omega)).trans (Nat.le_add_right _ _)
-
-/-- **A level's reads end within the stream**, at every size the guest opens. -/
-theorem cursor_room {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
-    (hl : l < levelCount n) :
-    streamCursorAt n l + levelReads n l ≤ pcsStreamCap := by
-  have hc := curCheck_ok
-  unfold curCheck at hc
-  have h16' : 16 ≤ n := h16
-  have h32' : n ≤ 32 := h32
-  have hn :=
-      List.all_eq_true.mp hc n (List.mem_range'_1.mpr ⟨h16, by show n < 16 + (33 - 16); omega⟩)
-  have hle : curOff n (levelCount n) ≤ pcsStreamCap := by
-    rw [← levelsOf_eq h16 h32]
-    exact Nat.le_of_ble_eq_true hn
-  rw [curOff_eq h16 h32 _ le_rfl] at hle
-  exact (streamCursorAt_mono n (show l + 1 ≤ levelCount n from hl)).trans hle
 
 /-! ## The bodies -/
 

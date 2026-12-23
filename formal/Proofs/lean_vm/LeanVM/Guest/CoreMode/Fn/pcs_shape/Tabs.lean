@@ -308,11 +308,6 @@ theorem tabsAll : TabsAll := by
   · subst h
     exact qf σ bufs kids hJt
 
-/-- **`PqPre` at every honest instance**, on `pcs_shape`'s meaning alone. -/
-theorem pqPre_all' (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J :=
-  pqPre_all hS tabsAll hr
-
 end
 
 end LeanVM.Guest.EndExec
