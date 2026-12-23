@@ -32,4 +32,3 @@ S 6 0 0 0
 J 10 0 1
 H 6 alloc 7 13
 H 16 celladdr 8 9
-L 0 0

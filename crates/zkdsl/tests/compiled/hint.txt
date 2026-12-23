@@ -21,4 +21,3 @@ H 0 wstack r 2 2
 H 5 alloc 8 4
 H 5 wheap h 8 0 3
 H 9 wheap r 8 3 1
-L 0 0

@@ -29,4 +29,3 @@ M 5 10 4
 J 10 0 1
 H 4 alloc 5 12
 H 15 celladdr 8 9
-L 0 0

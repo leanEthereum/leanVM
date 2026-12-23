@@ -19,12 +19,3 @@ H 0 alloc 2 1564
 H 0 wstack last 3 1
 H 0 wstack merkle_slots 4 2
 H 6 wstack merkle_slots 11 2
-P 1 formal/Proofs/lean_vm/LeanVM/Guest/Program/StackedWhirOpening.lean
-P 2 formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Snippets.lean
-L 0 224 1
-L 3 225 1
-L 4 226 1
-L 6 224 1
-L 9 225 1
-L 10 226 1
-L 12 215 2

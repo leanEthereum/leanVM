@@ -43,4 +43,3 @@ H 8 alloc 9 1
 H 9 alloc 10 5
 H 15 alloc 9 1
 H 17 alloc 11 6
-L 0 0

@@ -64,4 +64,3 @@ J 9 0 1
 H 2 alloc 2 4
 H 12 alloc 9 15
 H 19 allocarm 15 12 2 15 15
-L 0 0

@@ -31,4 +31,3 @@ H 4 alloc 5 11
 H 12 digits 5 stack 4 2 1 2 0 -
 H 14 allocdyn 10 4
 H 14 alloc 7 5
-L 0 0

@@ -37,4 +37,3 @@ H 4 alloc 5 14
 H 13 celladdr 6 7
 H 18 alloc 10 5
 H 25 alloc 13 2
-L 0 0

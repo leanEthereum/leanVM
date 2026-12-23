@@ -85,4 +85,3 @@ H 28 alloc 38 11
 H 38 celladdr 5 6
 H 54 alloc 9 11
 H 67 frame 20
-L 0 0

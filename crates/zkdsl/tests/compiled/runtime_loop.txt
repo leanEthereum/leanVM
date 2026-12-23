@@ -77,4 +77,3 @@ H 16 wstack m 13 1
 H 21 frames 18 12 13 1 5
 H 41 frame 16
 H 58 frame 12
-L 0 0

@@ -16,16 +16,17 @@ import LeanVMTests.Programs.Fixes
 
 Run from `formal/Proofs/lean_vm`.
 
-* `lake exe guest-backend export programs DIR [--check]` writes the compiler's test programs
+* `lake exe guest-backend export programs [DIR] [--check]` writes the compiler's test programs
   (`LeanVMTests.Programs.Basic`), the verifiers' fixture program at each of its step counts
   (`Programs.Chain`), the programs of the VM's and the prover's tests (`Programs.Vm`) and those of
   main's front-end fixes (`Programs.Fixes`), each in
-  the line format of `crates/isa/src/text.rs`, source lines included (`Compiler.Lines`), as
-  `DIR/<name>.txt`, with its public input and witness streams as `DIR/<name>.inputs`: what the Rust
-  tests and the benchmark load (`crates/zkdsl/tests/compiled/`). `export snippets DIR [--check]`
-  writes the aggregation tests' snippets (`LeanVMTests.Programs.Snippets`: a `main` over the
-  guest's functions). Each program's compilation is checked against the back end's invariants
-  (`Compiler.invariants`).
+  the line format of `crates/isa/src/text.rs`, as `DIR/<name>.txt`, with its public input and
+  witness streams as `DIR/<name>.inputs`: what the Rust tests and the benchmark load (`DIR` is
+  `crates/zkdsl/tests/compiled/` when not given). `export snippets [DIR] [--check]` writes the
+  aggregation tests' snippets (`LeanVMTests.Programs.Snippets`: a `main` over the guest's
+  functions) to `crates/aggregation/snippets/`. Only the source lines a program marks by hand
+  (`B.line`) are written: with the guest's, an edit that moves its lines would change the snippets.
+  Each program's compilation is checked against the back end's invariants (`Compiler.invariants`).
 * `lake exe guest-backend core NAME` prints the core IR of a function of the guest, and `show NAME` its compiled code.
 
 The guest itself is written by `lake exe guest-artifact` (`cli/GuestArtifact.lean`) and compared with the statement's
@@ -56,7 +57,9 @@ def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram
           unless ok do
             IO.eprintln s!"{t.name}: FAILED: {what}"
             failed := true
-        files := files.push (dir / s!"{t.name}.txt", render c (fnNames (fns.map (·.1))) ++ renderLines lines)
+        let marked := lines.any fun l => l.file.isEmpty && l.line != 0
+        files := files.push (dir / s!"{t.name}.txt",
+          render c (fnNames (fns.map (·.1))) ++ if marked then renderLines lines else "")
         if inputs then files := files.push (dir / s!"{t.name}.inputs", LeanVMTests.Programs.inputsText t)
         unless check do
           IO.println s!"{t.name}: {c.code.size} instructions, size {c.size}, main frame {c.mainFrame}"
@@ -97,10 +100,12 @@ open GuestBackend in
 def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   match args.filter (· != "--check") with
+  | ["export", "programs"] => exportAll "programs" testPrograms "../../../crates/zkdsl/tests/compiled" check
+  | ["export", "snippets"] => exportAll "snippets" snippets "../../../crates/aggregation/snippets" check
   | ["export", "programs", dir] => exportAll "programs" testPrograms dir check
   | ["export", "snippets", dir] => exportAll "snippets" snippets dir check
   | ["core", name] => core name
   | ["show", name] => «show» name
   | _ =>
-      IO.eprintln "usage: guest-backend export programs|snippets DIR [--check] | core NAME | show NAME"
+      IO.eprintln "usage: guest-backend export programs|snippets [DIR] [--check] | core NAME | show NAME"
       return 2
