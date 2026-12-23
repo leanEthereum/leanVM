@@ -39,7 +39,7 @@ abbrev hOf (pt : List E) : Nat := 2 ^ (pt.length - lvOf pt)
 
 /-- **At the slots** (directive 83): RSP `F`, the table in RBX, its length in R12, `high` in R14,
 its length in R15; the run's state; the frame's words (the point, `low_vars`, the result, `low`'s
-`Vec`); `low` and `high`, blocks of the run, holding their tables; no block newly live but theirs
+`Vec`); `low` and `high`, blocks of the run, apart, holding their tables; no block newly live but theirs
 and the scratches' lines. -/
 structure AtSlots [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (m0 : MachineData) (σc : RtState)
@@ -64,6 +64,7 @@ structure AtSlots [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : 
   high : Blk σ X lines m0 σc linesc hi (24 * hOf pt)
   highVal : ∀ x < hOf pt,
     EAt st.data.dmem (hi + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight (pt.drop (lvOf pt)) x)
+  lowHigh : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange hi (24 * hOf pt) x
   fresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt)]
 
 end
@@ -456,6 +457,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       exact weightsAt_congr' fun i hi ↦ hlowB7 _ (FillTab.inRange_add_of_lt hi)
     high := hhi7
     highVal := fun x hx ↦ by have := hval7 x (by rw [hlen]; exact hx); rwa [hrdx6'] at this
+    lowHigh := hlohi
     fresh := by
       have h1 := h.fresh
       rw [hn] at h1

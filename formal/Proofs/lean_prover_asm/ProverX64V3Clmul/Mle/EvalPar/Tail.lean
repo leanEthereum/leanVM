@@ -30,8 +30,15 @@ open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 
 @[expose] public section
 
+/-- The frame's words the tail reads: the slots' count `T` and bytes `128 T`, `high`'s capacity and pointer, the
+result, `low`'s capacity and pointer. -/
+def doneWords (m0 : MachineData) (pt : List E) (p hi : BitVec 64) (T : Nat) : List (BitVec 64 × Nat) :=
+  [(fb m0 + BitVec.ofNat 64 64, T), (fb m0 + BitVec.ofNat 64 96, 128 * T), (fb m0 + BitVec.ofNat 64 104, hOf pt),
+    (fb m0 + BitVec.ofNat 64 112, hi.toNat), (fb m0 + BitVec.ofNat 64 152, (reg m0 .rdi).toNat),
+    (fb m0 + BitVec.ofNat 64 160, w8Of pt), (fb m0 + BitVec.ofNat 64 168, p.toNat)]
+
 /-- **At the dispatch's end** (directive 340): RSP `F`, R14 `IN_TASK`, RBX `T`, R13 the slots; the
-machine's memory is `dz` but at `IN_TASK`; `dz` holds the run's state, the frame's words, the three
+machine's memory is `dz` but at `IN_TASK`; `dz` holds the run's state, the frame's words the tail reads, the three
 blocks, and the slots' combine stores `mle_eval_par`'s value. -/
 structure AtDone [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (m0 : MachineData) (σc : RtState)
@@ -47,7 +54,7 @@ structure AtDone [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   itMapped : (st.data.dmem.get? X.it).isSome
   T57 : X.T < 2 ^ 57
   mid : Mid rt S σ X lines m0 σc linesc { st.data with dmem := dz }
-  words : ∀ w ∈ goWords m0 pt p hi sl X.T table.length, WordAt dz w.1 8 w.2
+  words : ∀ w ∈ doneWords m0 pt p hi X.T, WordAt dz w.1 8 w.2
   low : Blk σ X lines m0 σc linesc p (192 * w8Of pt)
   high : Blk σ X lines m0 σc linesc hi (24 * hOf pt)
   slots : Blk σ X lines m0 σc linesc sl (128 * X.T)
@@ -63,6 +70,18 @@ def TailPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (table : List K) (pt : List E) (m0 m' : MachineData) : Prop :=
   (∃ σ' lines', Mid rt S σ X lines m0 σ' lines' m' ∧ NewLiveIn σ σ' X.T lines lines' []) ∧
     Saved m0 m' ∧ m'.df = false ∧ BytesAt m'.dmem (reg m0 .rdi) (mleValue table pt).toBytes
+
+end
+
+public section
+
+/-- The tail's words are `goWords`'s, from offset `64` to `176`. -/
+theorem doneWords_go {m0 : MachineData} {pt : List E} {p hi sl : BitVec 64} {T tl : Nat}
+    {w : BitVec 64 × Nat} (hw : w ∈ doneWords m0 pt p hi T) :
+    w ∈ goWords m0 pt p hi sl T tl ∧ ∃ o, 64 ≤ o ∧ o + 8 ≤ 176 ∧ w.1 = fb m0 + BitVec.ofNat 64 o := by
+  simp only [doneWords, List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact ⟨by simp [goWords, tlsWords], _, by decide, by decide, rfl⟩
 
 end
 

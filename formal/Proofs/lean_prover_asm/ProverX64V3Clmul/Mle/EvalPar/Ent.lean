@@ -59,6 +59,8 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Di
   outOne : ∀ i < 16, ¬ InRange (reg m0 .rdi) 24 (addrOf oneConst + BitVec.ofNat 64 i)
   outS32 : ∀ i < 32, ¬ InRange (reg m0 .rdi) 24 (addrOf spill32 + BitVec.ofNat 64 i)
   outS16 : ∀ i < 16, ¬ InRange (reg m0 .rdi) 24 (addrOf spill16 + BitVec.ofNat 64 i)
+  /-- Not a whole table below `PAR_THRESHOLD` (that one goes to `mle_eval`). -/
+  big : ¬ (table.length = 2 ^ point.length ∧ table.length < ProverAsm.Mle.parThreshold)
 
 end
 
@@ -73,18 +75,18 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.out_apart
     (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {r : BitVec 64 × Nat} (hr : r ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-      (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))
     {i : Nat} (hi : i < r.2) : ¬ InRange (reg m .rdi) 24 (r.1 + BitVec.ofNat 64 i) := by
   have hrg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hpw : List.Pairwise (fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2)
       ((reg m .rdi, 24) :: ([(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))) :=
     hrg.2
   have hap : Apart (reg m .rdi) 24 r.1 r.2 := (List.pairwise_cons.mp hpw).1 r hr
   have hR : ∀ x, x ∈ (reg m .rdi, 24) :: ([(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) →
       OffStack m S x.1 x.2 := fun x hx ↦ (hrg.1 x hx).1
   have h0 := (hR _ List.mem_cons_self).1
@@ -95,7 +97,8 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.out_apart
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) {w0 : Nat} (hw0 : WordAt m.dmem cell 8 w0) (hlt : w0 < T)
     (hne : (reg m .rdx).toNat ≠ 0) (hle : (reg m .rdx).toNat ≤ 2 ^ (reg m .r8).toNat)
-    (hn3 : 3 ≤ (reg m .r8).toNat) (hdvd : (reg m .rdx).toNat % 2 ^ min (reg m .r8).toNat 10 = 0) :
+    (hn3 : 3 ≤ (reg m .r8).toNat) (hdvd : (reg m .rdx).toNat % 2 ^ min (reg m .r8).toNat 10 = 0)
+    (hbig : ¬ ((reg m .rdx).toNat < 4096 ∧ (reg m .rdx).toNat = 2 ^ (reg m .r8).toNat)) :
     Ent rt S Sc σ (mleDisp T pool wp cell w0 sc) sc.lines m table point := by
   have hp := hpre.parts
   obtain ⟨-, hal16, -, -, htb, hlen, hpt, hpl, hle63, -, htab, -, -, hrg, -, -, -, -, -, -, -⟩ := id hpre
@@ -115,7 +118,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : Ml
     PackedEq.consts_of_parts (w0 := w0) hp htab (by simp) (by simp [tlsIndexRegions])
   have hcm : ∀ {l : Label} {bs : List UInt8}, (l, bs) ∈ oodTables →
       ((Kraken.label! l).toBitVec, bs.length) ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) :=
     fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩))
   refine ⟨hpre.base hS hw0 hlt, hSc, hal16, hlen, hpl, hle63, by omega, by omega, by rw [← hn', ← hlen']; exact hle, by rw [← hn', ← hlen']; exact hdvd,
@@ -140,7 +143,8 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : Ml
     fun i hi ↦ hpre.out_apart (hcm (l := spill32) (bs := layersShuffleBytes) (by simp [oodTables, spill32]))
       (Nat.lt_of_lt_of_le hi (by simp only; decide)),
     fun i hi ↦ hpre.out_apart (hcm (l := spill16) (bs := reduceShuffleBytes) (by simp [oodTables, spill16]))
-      (Nat.lt_of_lt_of_le hi (by simp only; decide))⟩
+      (Nat.lt_of_lt_of_le hi (by simp only; decide)),
+    fun ⟨h1, h2⟩ ↦ hbig ⟨by rw [hlen']; exact h2, by rw [hlen', hn']; exact h1⟩⟩
 
 end
 

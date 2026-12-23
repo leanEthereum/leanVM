@@ -40,6 +40,12 @@ def Zero512 (z : BitVec 512) : Prop := ∀ j, 64 * j < 512 → lane64 z j = 0
 def Z3 (z : BitVec 512) (v : BitVec 192) : Prop :=
   ∀ j, 64 * j < 512 → lane64 z j = (lanes2 v).getD j 0
 
+theorem Z3.lane0 {z : BitVec 512} {v : BitVec 192} (h : Z3 z v) : lane64 z 0 = v.extractLsb' 0 64 :=
+  h 0 (by decide)
+
+theorem Z3.lane1 {z : BitVec 512} {v : BitVec 192} (h : Z3 z v) : lane64 z 1 = v.extractLsb' 64 64 :=
+  h 1 (by decide)
+
 theorem accOf_zero (d : DataMem) (sl : BitVec 64) : accOf d sl 0 = 0 := by
   simp [accOf, fold]
 
@@ -199,6 +205,17 @@ theorem zero_of_vecOk [Kraken.Labels] {env : Env} {z : BitVec 512} (h : VecOk en
 theorem vecOk_z3 [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {v : BitVec 192} (h : Z3 (m.zmms.get512 .mm3) v) :
     VecOk (Env.ofMachine m regions vars ret) (atoms2 .mm3) (m.zmms.get512 .mm3) := fun j hj ↦ by
+  rcases j with _ | _ | j
+  · rfl
+  · rfl
+  · rw [h _ hj]
+    rfl
+
+/-- XMM3 holding `v`, as a walk's state of its two lanes sees it, in any environment of the machine's
+vector registers. -/
+theorem vecOk_atoms_z3 [Kraken.Labels] {env : Env} {z : BitVec 512} {v : BitVec 192}
+    (henv : env.zmms .mm3 = z) (h : Z3 z v) : VecOk env (atoms2 .mm3) z := fun j hj ↦ by
+  subst henv
   rcases j with _ | _ | j
   · rfl
   · rfl

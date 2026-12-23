@@ -54,14 +54,16 @@ structure EntJ [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat 
   cAl : (addrOf mleConst).toNat % 16 = 0
   cA : Area S σ X lines m0 (addrOf mleConst) 16
   outC : ∀ i < 16, ¬ InRange (reg m0 .rdi) 24 (addrOf mleConst + BitVec.ofNat 64 i)
-  vtA : Area S σ X lines m0 (addrOf mleEvalVtableLabel) (vtableCall + 8)
+  vtA : Area S σ X lines m0 (addrOf mleEvalVtableLabel + BitVec.ofNat 64 vtableCall) 8
   vt : VtableSlotAt m0.dmem (addrOf mleEvalVtableLabel) vtableCall (Kraken.label! mleTrampoline)
-  outVt : ∀ i < vtableCall + 8,
-    ¬ InRange (reg m0 .rdi) 24 (addrOf mleEvalVtableLabel + BitVec.ofNat 64 i)
+  outVt : ∀ i < 8,
+    ¬ InRange (reg m0 .rdi) 24 (addrOf mleEvalVtableLabel + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   wtA : Area S σ X lines m0 (addrOf mleTlsIndex) 16
   wtOff : WordAt m0.dmem (addrOf mleTlsIndex + 8#64) 8 0
   outWt : ∀ i < 16, ¬ InRange (reg m0 .rdi) 24 (addrOf mleTlsIndex + BitVec.ofNat 64 i)
   cellE : X.tb + addrOf mleWorkerDtpoff = X.cell
+  /-- `WORKER_ID`'s word does not wrap around (not yet in `PoolReady`). -/
+  cellNW : X.cell.toNat + 8 ≤ 2 ^ 64
   cellOff : ∀ j < 8, GotApart (X.cell + BitVec.ofNat 64 j) 1 ∧ ∀ i < X.T,
     ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (X.cell + BitVec.ofNat 64 j) ∧
     ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 (X.cell + BitVec.ofNat 64 j)

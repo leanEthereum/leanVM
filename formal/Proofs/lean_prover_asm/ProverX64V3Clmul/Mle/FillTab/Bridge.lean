@@ -234,7 +234,7 @@ theorem ro_not_pool (h : DispParts rt S σ T pool wp cell sc rs ro m) {r : BitVe
 /-- A byte of a worker's scratch lines is none of the runtime's or a GOT slot's: the lines are a live block. -/
 theorem line_own (h : DispParts rt S σ T pool wp cell sc rs ro m) {i : Nat} (hi : i < T) {q : BitVec 64}
     (hq : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) : ¬ σ.own q ∧ GotApart q 1 := by
-  have hb := (h.ready.2.2.2 i hi).2.1 (lines_pos hq)
+  have hb := (h.ready.2.2.2.1 i hi).2.1 (lines_pos hq)
   refine ⟨?_, GotApart.mono (h.rt.2.2.2.2.1.2.1 _ hb) fun p hp ↦ by rw [eq_of_inRange_one hp]; exact hq⟩
   rw [← eq_add_off (a := (lineBlock (sc.lines i)).1) (q := q)]
   exact h.rt.2.2.1.1 _ hb _ hq
@@ -291,7 +291,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat} (hw0
       ∀ r ∈ rs, ¬ InRange r.1 r.2 q := fun i hi q hq r hr hr' ↦ h.sc_not_rs (line_mem sc hi) hr hq hr'
   have hLCell : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
       ∀ j < T, ¬ InRange (scratchCell (sc.tbs j) sc.off) scratchCellBytes q := fun i hi q hq j hj hc ↦ by
-    obtain ⟨-, -, hdj, hno⟩ := h.ready.2.2.2 i hi
+    obtain ⟨-, -, hdj, hno⟩ := h.ready.2.2.2.1 i hi
     by_cases e : i = j
     · subst e
       exact (hno q hc).2 hq
@@ -299,7 +299,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat} (hw0
   -- A byte a dispatch reads.
   have hRd : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ σ.own q ∧ GotApart q 1 :=
     fun q hq ↦ ⟨(h.reads hq).2.1, (h.reads hq).2.2.1⟩
-  refine ⟨?pub, ?pool, h.ready.2.2.2, ⟨h.tlsWord, h.tlsMapped, (h.regions.1 _ h.tlsMem.1).1.1⟩, h.vt,
+  refine ⟨?pub, ?pool, h.ready.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.1 _ h.tlsMem.1).1.1⟩, h.vt,
     h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell⟩
   case pub =>
     rw [hX]
@@ -325,7 +325,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat} (hw0
     · exact ⟨(hRd q (.inr (.inr (.inr (.inl hc))))).1, fun _ ↦ (hRd q (.inr (.inr (.inr (.inl hc))))).2⟩
     · exact ⟨(hTlsR q hq).1, fun _ ↦ (hTlsR q hq).2⟩
     · obtain ⟨i, hi, hc⟩ := hq
-      exact ⟨((h.ready.2.2.2 i hi).2.2.2 q hc).1, fun hn ↦ absurd hc (hn i hi)⟩
+      exact ⟨((h.ready.2.2.2.1 i hi).2.2.2 q hc).1, fun hn ↦ absurd hc (hn i hi)⟩
     · exact ⟨(hVtR q hq).1, fun _ ↦ (hVtR q hq).2⟩
     · exact ⟨(hCR q hq).1, fun _ ↦ (hCR q hq).2⟩
   case mapped =>
@@ -336,14 +336,14 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat} (hw0
     rcases hq with (⟨-, hp⟩ | hq | ⟨i, hi, hl⟩) | ((hs | hs | hs) | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq
     · exact hpm q hp
     · exact mapped_at h.inTask.1 hq
-    · exact mapped_at (h.ready.2.2.2 i hi).1.2.2.2.2.2.2.2.1 hl
+    · exact mapped_at (h.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.1 hl
     · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1) hs
     · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped h.poolAt) hs
     · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic h.poolAt).1 hs
     · exact mapped_at h.inTask.1 hq
     · exact mapped_at hw0.1 hc
     · exact mapped_at h.tlsMapped hq
-    · exact mapped_at (h.ready.2.2.2 i hi).1.2.2.2.2.2.2.2.2.1 hc
+    · exact mapped_at (h.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 hc
     · exact mapped_at h.vt.1.1 hq
     · exact mapped_at h.const.1.1 hq
   case apart =>
@@ -497,7 +497,7 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat
     · obtain ⟨i, hi, hl⟩ := hG q hg
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
+      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, h.ready.2.2.2.2⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
@@ -603,11 +603,11 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.parts {rt : Ru
     (h : MleEvalParPre rt S σ T pool wp cell sc table point m) :
     DispParts rt S σ T pool wp cell sc
       (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) m := by
-  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw, hin⟩ := h
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) m := by
+  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw, hin, -⟩ := h
   exact { rt := hrt, ready := hpr, regions := hrg, scratchPre := hsp, shared := hsa, rodata := hro,
           offStack := hss, panicNw := hpf.1.1, inTask := hin, itMem := by simp,
           tlsMem := ⟨by simp [tlsIndexRegions], by simp [tlsIndexRegions]⟩, tlsWord := htw, tlsMapped := htm,

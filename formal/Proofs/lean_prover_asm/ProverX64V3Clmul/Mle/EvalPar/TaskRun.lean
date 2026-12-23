@@ -34,7 +34,7 @@ def goWords (m0 : MachineData) (pt : List E) (p hi sl : BitVec 64) (T tl : Nat) 
     (fb m0 + BitVec.ofNat 64 184, (fb m0 + BitVec.ofNat 64 128).toNat),
     (fb m0 + BitVec.ofNat 64 192, (fb m0 + BitVec.ofNat 64 200).toNat)]
 
-/-- **At the dispatch** (directive `i`, 333 or 220): RSP `F`, R14 `IN_TASK`, R12 the rows, RBX `T`, RBP
+/-- **At the dispatch** (directive `i`, 333 or 220): RSP `F`, R14 `IN_TASK`, R12 the rows, R13 the slots, RBX `T`, RBP
 `CLOSED`; the machine's memory is `dz` but at `IN_TASK`, which holds `1`; `dz` holds the run's state,
 the frame's words, the three blocks and their contents. -/
 structure AtGo [Host] (i k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
@@ -46,6 +46,7 @@ structure AtGo [Host] (i k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   df : st.data.df = false
   r14 : reg st.data .r14 = X.it
   r12 : reg st.data .r12 = BitVec.ofNat 64 (tl / 2 ^ lvOf pt)
+  r13 : reg st.data .r13 = sl
   rbx : reg st.data .rbx = BitVec.ofNat 64 X.T
   rbp : reg st.data .rbp = BitVec.ofNat 64 (2 ^ 63)
   agree : ∀ q, q ≠ X.it → st.data.dmem.get? q = dz.get? q
@@ -63,6 +64,7 @@ structure AtGo [Host] (i k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   tags : ∀ w < X.T, WordAt dz (sl + BitVec.ofNat 64 (128 * w)) 8 0
   slLow : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange sl (128 * X.T) x
   slHigh : ∀ x, InRange hi (24 * hOf pt) x → ¬ InRange sl (128 * X.T) x
+  lowHigh : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange hi (24 * hOf pt) x
   fresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt), (sl, 128 * X.T)]
 
 end
@@ -91,7 +93,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
     {p hi sl : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 204))
     (hrsp : rspOf st.data = fb m0 + 8#64) (hdf : st.data.df = false)
     (hrax : reg st.data .rax = X.tb + BitVec.ofNat 64 X.dtp) (hr12 : reg st.data .r12 = reg m0 .rdx)
-    (hrbx : reg st.data .rbx = BitVec.ofNat 64 X.T) (hrbp : reg st.data .rbp = BitVec.ofNat 64 (2 ^ 63))
+    (hr13 : reg st.data .r13 = sl) (hrbx : reg st.data .rbx = BitVec.ofNat 64 X.T) (hrbp : reg st.data .rbp = BitVec.ofNat 64 (2 ^ 63))
     (hT57 : X.T < 2 ^ 57) (hmid : Mid rt S σ X lines m0 σc linesc st.data)
     (hW : ∀ w ∈ goWords m0 pt p hi sl X.T table.length, WordAt st.data.dmem w.1 8 w.2)
     (hlow : Blk σ X lines m0 σc linesc p (192 * w8Of pt))
@@ -104,6 +106,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
     (htags : ∀ w < X.T, WordAt st.data.dmem (sl + BitVec.ofNat 64 (128 * w)) 8 0)
     (hslLow : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange sl (128 * X.T) x)
     (hslHigh : ∀ x, InRange hi (24 * hOf pt) x → ¬ InRange sl (128 * X.T) x)
+    (hlowHigh : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange hi (24 * hOf pt) x)
     (hfresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt), (sl, 128 * X.T)])
     {R : MachineState → Prop}
     (inline : ∀ st' σc dz, AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
@@ -223,6 +226,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
         show st'.data.regs.get64 .r12 = _
         rw [hm.regs _ _ hr12']
         exact hrows
+      r13 := (hreg .r13 (by simp)).trans hr13
       rbx := (hreg .rbx (by simp)).trans hrbx
       rbp := (hreg .rbp (by simp)).trans hrbp
       agree := hagree
@@ -239,6 +243,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
       tags := htags
       slLow := hslLow
       slHigh := hslHigh
+      lowHigh := hlowHigh
       fresh := hfresh }
   have hrowsN : table.length / 2 ^ lvOf pt < 2 ^ 64 :=
     Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by rw [← htl]; exact (reg m0 .rdx).isLt)
@@ -436,11 +441,13 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have hr12 : reg st2.data .r12 = reg m0 .rdx :=
     (hpost.1.1 .r12 rfl).trans ((hreg1 .r12 (by simp)).trans h.r12)
   have hrbx2 : reg st2.data .rbx = BitVec.ofNat 64 X.T := (hpost.1.1 .rbx rfl).trans hrbx1
+  have hr13 : reg st2.data .r13 = sl :=
+    (hpost.1.1 .r13 rfl).trans ((hreg1 .r13 (by simp)).trans h.r13)
   have hrbp2 : reg st2.data .rbp = BitVec.ofNat 64 (2 ^ 63) :=
     (hpost.1.1 .rbp rfl).trans ((hreg1 .rbp (by simp)).trans h.rbp)
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := by rw [hrsp2, hrsp1]
-  exact task_split hp he hb0 (hpc2.trans hret1) hrsp2' hdf2 hrax2 hr12 hrbx2 hrbp2 h.T57 hmid2 hW2
-    (hblkσ h.low) hlowV (hblkσ h.high) hhighV (hblkσ h.slots) h.slAl htags h.slLow h.slHigh
+  exact task_split hp he hb0 (hpc2.trans hret1) hrsp2' hdf2 hrax2 hr12 hr13 hrbx2 hrbp2 h.T57 hmid2 hW2
+    (hblkσ h.low) hlowV (hblkσ h.high) hhighV (hblkσ h.slots) h.slAl htags h.slLow h.slHigh h.lowHigh
     ((h.fresh.trans (.of_live_eq hlive)).weaken fun _ hb _ ↦ by rwa [List.append_nil] at hb)
     inline pool
 

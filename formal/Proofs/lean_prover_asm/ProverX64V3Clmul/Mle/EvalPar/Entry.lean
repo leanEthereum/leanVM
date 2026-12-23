@@ -75,6 +75,8 @@ structure AtPacked [Host] (k : Nat) (m0 : MachineData) (st : MachineState) : Pro
   len_le : (reg m0 .rdx).toNat ≤ 2 ^ (reg m0 .r8).toNat
   n3 : 3 ≤ (reg m0 .r8).toNat
   dvd : (reg m0 .rdx).toNat % 2 ^ min (reg m0 .r8).toNat 10 = 0
+  /-- Not a whole table below `PAR_THRESHOLD`. -/
+  big : ¬ ((reg m0 .rdx).toNat < 4096 ∧ (reg m0 .rdx).toNat = 2 ^ (reg m0 .r8).toNat)
 
 end
 
@@ -153,6 +155,25 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
   exact walk_then hp hw hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
     ⟨fun st' h ↦ .done _ (hR _ (h.2.2.call_stop fun st hpc ↦ ⟨l, hl, hpc⟩)), trivial⟩
 
+omit [Host] in
+/-- `setcc` of two conditions into two registers' low bytes, `and` of the bytes, tested for zero: both
+did not hold. -/
+theorem setcc_and_eq (x y : BitVec 64) (a b : Bool) :
+    CmpOp.apply .eq .W8 (BinOp.apply .and .W8
+      (BinOp.apply .merge .W8 x (if a then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 y (if b then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)))
+      (BitVec.ofNat 64 0) = !(a && b) := by
+  have hm : ∀ (x : BitVec 64) (v : BitVec 8), (x.replaceLow v).setWidth 8 = v := fun x v ↦ by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [BitVec.replaceLow, BitVec.drop, BitVec.getLsbD_setWidth, show i < 64 by omega, decide_true,
+      Bool.true_and]
+    have e : ∀ n (y : BitVec n) (z : BitVec 8), y.append z = y ++ z := fun _ _ _ ↦ rfl
+    rw [e, BitVec.getLsbD_append]
+    simp [hi]
+  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, hm]
+  cases a <;> cases b <;> decide
+
 /-- **The empty table's return**: memory changed only on the stack and in the result's 24 bytes,
 which hold zero, the callee-saved registers and the mapped memory kept: `MleEvalParPost`, with no
 dispatch (the runtime's state, the pool and `IN_TASK` the entry's). -/
@@ -161,13 +182,13 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     (hso : SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ InRange (reg m .rdi) 24 q))
     (hzero : ∀ i < 24, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some 0) :
     MleEvalParPost rt S σ T pool wp cell sc table point m m' := by
-  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin⟩ := hpre
+  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin, -⟩ := hpre
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have hscr : ∀ q, scratch m S q → scratchRet m S q := fun _ h ↦ scratchRet_of_scratch h
   -- The result's region: first of the regions.
   have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrdiIn : ∀ q, InRange (reg m .rdi) 24 q → InRegions (mleRegions m table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) q :=
     fun q hq ↦ ⟨(reg m .rdi, 24), by simp [mleRegions], hq⟩
   have hown : ∀ q, InRange (reg m .rdi) 24 q → ¬ σ.own q := fun q hq ho ↦ by
@@ -372,7 +393,7 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
       · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
         rw [Nat.min_eq_right (by omega)]
     simp only [CondsOk, AllOf, and_true] at hc
-    obtain ⟨c1, c2, c3, -, c5⟩ := hc
+    obtain ⟨c1, c2, c3, c4, c5⟩ := hc
     change (!CmpOp.apply .eq .W64 (BinOp.apply .bzhi .W64 (reg m .rdx) (lvS.eval env))
       (BitVec.ofNat 64 0)) = false at c1
     change (CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 2) ||
@@ -398,6 +419,25 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     have hshl := shl_one_toNat hlt
     simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.and_eq_false_iff, Bool.not_eq_false',
       decide_eq_true_eq, beq_iff_eq] at c5
+    change CmpOp.apply .eq .W8 (BinOp.apply .and .W8
+      (BinOp.apply .merge .W8 (reg m .rdx)
+        (if CmpOp.apply .ult .W64 (reg m .rdx) (BitVec.ofNat 64 4096) then BitVec.ofNat 64 1
+          else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8))
+        (if CmpOp.apply .eq .W64 (reg m .rdx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8))
+          then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = true at c4
+    rw [setcc_and_eq] at c4
+    have hbig : ¬ ((reg m .rdx).toNat < 4096 ∧ (reg m .rdx).toNat = 2 ^ (reg m .r8).toNat) := by
+      rintro ⟨h1, h2⟩
+      have e1 : CmpOp.apply .ult .W64 (reg m .rdx) (BitVec.ofNat 64 4096) = true := by
+        simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
+        exact decide_eq_true (by omega)
+      have e2 : CmpOp.apply .eq .W64 (reg m .rdx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8)) =
+          true := by
+        simp only [CmpOp.apply, low_W64, beq_iff_eq]
+        exact BitVec.eq_of_toNat_eq (by rw [hshl, h2])
+      rw [e1, e2] at c4
+      exact absurd c4 (by decide)
     have hle2 : (reg m .rdx).toNat ≤ 2 ^ (reg m .r8).toNat := by
       rcases c5 with h | h
       · rw [hshl] at h; omega
@@ -440,7 +480,8 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
       len_ne := hne
       len_le := hle2
       n3 := by omega
-      dvd := hdvd }
+      dvd := hdvd
+      big := hbig }
   · -- A whole table below `PAR_THRESHOLD`: the tail jump to `mle_eval`.
     obtain ⟨hm, -, hpc⟩ := h
     obtain ⟨hsp, hdi, hkeep, hwr⟩ := entry_out

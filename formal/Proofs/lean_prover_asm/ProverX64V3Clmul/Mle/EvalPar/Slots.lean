@@ -77,6 +77,7 @@ structure AtTls [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
   tags : ∀ w < X.T, WordAt st.data.dmem (sl + BitVec.ofNat 64 (128 * w)) 8 0
   slLow : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange sl (128 * X.T) x
   slHigh : ∀ x, InRange hi (24 * hOf pt) x → ¬ InRange sl (128 * X.T) x
+  lowHigh : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange hi (24 * hOf pt) x
   fresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt), (sl, 128 * X.T)]
 
 end
