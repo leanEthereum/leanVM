@@ -107,12 +107,12 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : 
     have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
         vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-          tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
+          tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
       simp [OodLoc.regions, a]
     have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
         vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-          tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
+          tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
       simp [OodLoc.regions]
     have hap : Apart a 288 buf cap := by
       have := List.pairwise_cons.mp hpw

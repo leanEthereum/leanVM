@@ -327,12 +327,12 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
     · simp only [h8, ↓reduceIte, Option.some.injEq]
       rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [NativeRustc.length_wordBytes]; exact h8),
         ← List.getD_eq_getElem?_getD, NativeRustcProverX64.Transcript.Observe.getD_wordBytes _ h8]
-      show byteOf (g 38) j = _
+      show Sym.byteOf (g 38) j = _
       rw [h38]
     · simp only [h8, ↓reduceIte, Option.some.injEq]
       rw [getD_append_right' _ _ (by rw [NativeRustc.length_wordBytes]; omega), NativeRustc.length_wordBytes,
         List.getD_eq_getElem?_getD, List.getElem?_replicate_of_lt (by unfold scalarSize at hj; omega)]
-      simp [byteOf, Sym.eval]
+      simp [Sym.byteOf, Sym.eval]
   have hlenW : WordAt st'.data.dmem (c.ps + BitVec.ofNat 64 proofOff + 16#64) 8
       (c.proof ++ (LeanVM.Prover.nonceOf x.toNat).toBytes).length := by
     have hw := wordAt_of_bytes (d := st'.data.dmem) (a := c.ps + BitVec.ofNat 64 256)
@@ -529,7 +529,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   have hlive : ∀ b ∈ c.old, b ∈ σ'.live := fun b hb =>
     hrt.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
   have hrtO : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 st'.data :=
-    hrt'.mono (by simp) fun b hb hns _ => hrt'.2.1 b hb hns (by simp)
+    hrt'.freed_mono (by simp)
   have hso : SameOutside c.m0.dmem st'.data.dmem (fun q => DispatchMem c.n c.σ c.p c.wp c.T c.sc c.m0 q ∨
       InRange c.ps psSize q ∨ InRegions c.old q ∨ InRange c.it 1 q) := hsame.mono fun q h => by
     rcases h with h | h | h | h

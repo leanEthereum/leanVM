@@ -112,13 +112,6 @@ theorem memOf_got {p : BitVec 64} (h1 : 0xA000 ≤ p.toNat) (h2 : p.toNat < 0xA0
   have hg : (p - gotW).toNat = p.toNat - 0xA000 := by simp only [gotW]; bv_omega
   rw [memOf_get, ite_eq_right hs, hg, ite_eq_left (by omega)]
 
-/-- The statics' bytes are mapped. -/
-theorem memOf_rsv_some {a : BitVec 64} {i : Nat} (h1 : 0x8000 ≤ a.toNat) (h2 : a.toNat + i < 0x9808) :
-    ((memOf rb hb).get? (a + BitVec.ofNat 64 i)).isSome := by
-  have e : (a + BitVec.ofNat 64 i).toNat = a.toNat + i := toNat_rsv (by omega)
-  rw [memOf_rsv rb hb (by rw [e]; omega) (by rw [e]; exact h2)]
-  rfl
-
 /-- The heap's bytes are mapped. -/
 theorem memOf_heap_some {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000) :
     ((memOf rb hb).get? p).isSome := by
@@ -219,43 +212,32 @@ theorem rtPre_of (rb hb : Nat → UInt8) {σ : RtState} {h : Nat} (hheap : HeapI
 def heapByte (i : Nat) : UInt8 := UInt8.ofNat (heapStart / 256 ^ i)
 
 /-- The statics' bytes from `topoW`: `TOPOLOGY`'s and `POOL`'s `Once` words `1` (not
-initialized), the rest zero (the pool's area unused). -/
+initialized), the rest zero. -/
 def rsvByte (i : Nat) : UInt8 := if i = 16 ∨ i = 0x808 then 1 else 0
 
-/-- The runtime owns the pool's area, its flag, and the heap; nothing is live. -/
-def σ0 : RtState := ⟨fun p ↦ Rsv p ∨ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000), []⟩
+/-- The runtime owns the heap; nothing is live. -/
+def σ0 : RtState := ⟨fun p ↦ 0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000, []⟩
 
 /-- The memory of `σ0`'s state, RSP at `0x40000000`. -/
 abbrev m0 : MachineData := machOf rsvByte heapByte
-
-/-- The pool's area and its flag, owned by a runtime that owns the reserved bytes, all mapped. -/
-theorem extInvOf (rb hb : Nat → UInt8) {σ : RtState} (hown : ∀ p, Rsv p → σ.own p) :
-    ExtInv σ (memOf rb hb) := by
-  have hfa : ∀ i < 8, Rsv (flagW + BitVec.ofNat 64 i) := rsv_flag
-  have haa : ∀ i < areaBytes, Rsv (areaW + BitVec.ofNat 64 i) := rsv_area
-  refine ⟨fun i hi => ⟨hown _ (hfa i hi), memOf_rsv_some _ _ (by decide) (by simp; omega)⟩,
-    fun _ i hi => ⟨hown _ (haa i hi), memOf_rsv_some _ _ (by decide) (by simp [areaBytes] at hi ⊢; omega)⟩⟩
 
 /-- **The runtime's precondition holds** of `σ0` and `m0`, with a stack of 16 bytes. -/
 theorem rtPre_inhabited : RtPre wrt 16 σ0 m0 := by
   have hb : bumpW.toNat = 0x10000000 := rfl
   have hheap : HeapInv σ0 (memOf rsvByte heapByte) heapStart := by
-    refine ⟨?_, Nat.le_refl _, by decide, by decide, fun i hi => .inr ?_, fun p h1 h2 => ?_,
-      (fun _ h => nomatch h), extInvOf _ _ fun _ h => .inl h⟩
+    refine ⟨?_, Nat.le_refl _, by decide, by decide, fun i hi => ?_, fun p h1 h2 => ?_,
+      (fun _ h => nomatch h)⟩
     · have := memOf_heapWord rsvByte heapByte (o := 0) (n := 8) (v := heapStart) (by decide)
         (by decide) fun i _ => by rw [Nat.zero_add]; rfl
       simpa using this
-    · rw [toNat_rsv (by rw [hb]; omega), hb]
+    · show 0x10000000 ≤ (bumpW + BitVec.ofNat 64 i).toNat ∧ (bumpW + BitVec.ofNat 64 i).toNat < 0x20000000
+      rw [toNat_rsv (by rw [hb]; omega), hb]
       omega
     · have h1' : 0x10000010 ≤ p.toNat := h1
       have h2' : p.toNat < 0x20000000 := h2
-      exact ⟨.inr ⟨by omega, h2'⟩, memOf_heap_some _ _ (by omega) h2'⟩
-  refine rtPre_of _ _ hheap ⟨(fun _ h => nomatch h), .nil, (fun _ h => nomatch h)⟩
-    (fun p ho => ?_) (fun _ h => nomatch h)
-  rcases ho with ho | ho
-  · unfold Rsv at ho
-    omega
-  · exact .inr ho
+      exact ⟨⟨by omega, h2'⟩, memOf_heap_some _ _ (by omega) h2'⟩
+  exact rtPre_of _ _ hheap ⟨(fun _ h => nomatch h), .nil, (fun _ h => nomatch h)⟩
+    (fun _ ho => .inr ho) (fun _ h => nomatch h)
 
 #guard_axioms contracts_hold
 #guard_axioms rtPre_inhabited

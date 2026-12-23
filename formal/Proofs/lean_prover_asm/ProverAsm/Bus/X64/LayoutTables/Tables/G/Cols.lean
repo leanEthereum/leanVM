@@ -55,7 +55,7 @@ theorem alignedG_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} 
     subst hq
     have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
     have hal : (Kraken.label! constLabel).toBitVec.toNat % Statement.tableAlign constLabel = 0 :=
-      (hT (constLabel, wordsLE [0, 0, 8, 0]) (by decide)).2.2
+      (hT (constLabel, wordsLE [0, 0, 8, 0]) (by decide)).1.2
     have hb : (c.envAt k g d).base 8 = g 46 := by
       apply Env.base_eq (n := 32)
       show (c.regions g)[8]? = _
@@ -213,7 +213,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       rw [Nat.mod_eq_of_lt hlt] at this
       exact this
     · simp only [pn, List.getElem_map]
-      exact BytesAt.rod hrod (hT _ hz2).1 fun j hj => rod_of_buf hpre (hT _ hz2).2.1 (hTo _ hz2) hj
+      exact BytesAt.rod hrod (hT _ hz2).1.1 fun j hj => rod_of_buf hpre (hT _ hz2).2 (hTo _ hz2) hj
   -- `cols`' precondition
   have hPc : ColsPre Sr jumpColumnsRs ns jumpPtrs pn st1.data := by
     refine ⟨rtPre_callee_stackOk (pre_rt hpre) hSr hrsp hk0, hstr, by rw [hrdx]; exact jumpStrs hpre hrod,
@@ -241,7 +241,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           have hil : i < nl.length := by simp at hi; omega
           have hin : i < ns.length := by simp at hi; omega
           obtain ⟨-, hz1, -, hz2⟩ := hzip i hil hin
-          have hbuf := (hT _ hz2).2.1
+          have hbuf := (hT _ hz2).2
           rw [hz1] at hbuf
           exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
       · rcases hq with rfl | ⟨⟨p, x⟩, hpx, rfl⟩
@@ -258,7 +258,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           have hi14 : i < 14 := by simp [jumpPtrs, hJN, hJR] at hi; omega
           have hm' : jumpColumnNames[i]'(by rw [hJN]; exact hi14) ∈ tablesRodata :=
             jumpColumnNames_rs.2.1 _ (List.getElem_mem _)
-          have hbuf := (hT _ hm').2.1
+          have hbuf := (hT _ hm').2
           have hl : (jumpColumnNames[i]'(by rw [hJN]; exact hi14)).2.length =
               (jumpColumnsRs[i]'(by rw [hJR]; exact hi14)).utf8ByteSize := by
             have := congrArg (fun L => L[i]?) jumpColumnNames_utf8.2

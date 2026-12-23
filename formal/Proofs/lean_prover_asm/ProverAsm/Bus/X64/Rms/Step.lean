@@ -62,7 +62,7 @@ theorem lab_next {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 
 /-- The nibbles' address is 32-aligned. -/
 theorem nib_align (hI : Inp S R fullPairs identity eq values index m0) : (lab nibL).toNat % 32 = 0 :=
-  (nib_table hI).1.2.2
+  (nib_table hI).1.1.2
 
 /-- An alignment bound from a base. -/
 theorem align_eval {env : Env} {r n : Nat} (hn : n ≤ 64) (hb : (env.base r).toNat % 2 ^ n = 0) :

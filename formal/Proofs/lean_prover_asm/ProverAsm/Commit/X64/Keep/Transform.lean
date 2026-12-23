@@ -586,7 +586,8 @@ theorem rsK_split (sc : Scratches) (m0 : MachineData) (msg : List K) [Kraken.Lab
     rsK sc m0 msg = ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables) ++
       (ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ inK sc) := by
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+          claimOnceSlot] ++ inK sc) := by
   simp only [rsK, rsK0, inK, List.append_assoc, List.cons_append]
 
 omit [Kraken.Labels] in
@@ -628,19 +629,21 @@ theorem inline_apart (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   have hsub :
       (ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables transformVtables) ++ inK sc).Sublist
       (ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ inK sc) :=
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+          claimOnceSlot] ++ inK sc) :=
     (vt_transform_sub.trans (List.sublist_append_left _ _)).append (List.Sublist.refl _)
   have hR' : ∀ t ∈ inlineDispatchRegions sc transformVtables, t ∈
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ inK sc :=
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+          claimOnceSlot] ++ inK sc :=
     fun t ht => hsub.subset ((inline_perm sc).mem_iff.mpr ht)
   refine ⟨(hR.sublist hsub).perm (inline_perm sc) fun h => apart_symm h, fun r hr t ht => hLR r ?_ t (hR' t ht)⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact List.mem_append_left _ List.mem_cons_self
   · refine List.mem_append_right _ ?_
     unfold ProverAsm.Statement.tableRegions commitTables
-    rw [List.map_append]
-    exact List.mem_append_right _ hr
+    rw [List.map_append, List.map_append]
+    exact List.mem_append_left _ (List.mem_append_right _ hr)
 
 /-- **A region the inlined dispatches read** at the call: one of `CommitPre`'s, mapped at the start. -/
 theorem regP_inline (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
