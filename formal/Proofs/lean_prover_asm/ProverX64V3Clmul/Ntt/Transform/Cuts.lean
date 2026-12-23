@@ -179,10 +179,10 @@ def c180 : Cut2 :=
   base 180 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2), (.r14, .lit 3)] planW
 
 /-- **`.L…_36`** (directive `196`): RAX the window's rows (ghost `28`, its length by `num_ntts`, the
-division at 190 or 195). -/
+division at 190 or 195), R8 the window's length (182, which the transpose's slice of the window checks, 1554). -/
 def c196 : Cut2 :=
-  { base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2),
-    (.r14, .lit 3)] planW with ret := 291 }
+  { base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r8, .load 1 8 8),
+    (.r12, .var 2), (.r14, .lit 3)] planW with ret := 291 }
 
 /-- The transpose's closure in the frame (`transpose_lane_major`'s job, 196 to 279), region `0`'s offsets: the
 job's environment at `176` (`168(%rsp)`) the closure at `88`, whose two words are the captures' word (`296`)

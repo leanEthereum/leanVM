@@ -47,7 +47,7 @@ theorem Call.next {A B : Cut2} {i j : Nat} {P P' : (Nat → BitVec 64) → Machi
     (hBd : B.dirty = [(0, 0, 624)])
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B p S lim = true) (hlim : LimOk lim)
+    (hok : edgeOk2 σ A B p S lim = true) (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
     (hfr : Fresh2 c.m0 st'.data c.Out B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -75,15 +75,22 @@ theorem Call.next {A B : Cut2} {i j : Nat} {P P' : (Nat → BitVec 64) → Machi
         cases hb
         refine .inl ⟨(0, 0, 624), by rw [hBd]; exact List.mem_singleton_self _, g 17, fsz + 8, ?_, h1, h2⟩
         rw [regions_at hBp.r0, h17]
-      · rw [regions_at hAp.r3, h8] at hb
+      · have hj := h3 (.inr hq)
+        rw [regions_at hAp.r3, h8] at hb
         cases hb
         refine .inr ?_
-        show InRange (reg c.m0 .r8) 32 a
+        show InRange (reg c.m0 .r8) (if j ≤ 291 then 8 else 32) a
+        rw [ite_eq_right (by omega)]
         have hnw := hA.wf.noWrap 3 _ _ (by rw [regions_at hAp.r3, h8])
         rw [inRange_iff hnw]
         simp only at h1 h2
         omega
-  · exact .inr h
+  · refine .inr ?_
+    unfold Call.heap at h ⊢
+    split at h
+    · split <;> unfold InRange at * <;> omega
+    · rw [ite_eq_right (by have := h3 (.inl (by omega)); omega)]
+      exact h
 
 end
 

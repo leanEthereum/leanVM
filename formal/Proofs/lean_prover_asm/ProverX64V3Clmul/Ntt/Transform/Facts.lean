@@ -14,8 +14,8 @@ A call of `transform` (`Call`): the runtime, the pool, the arguments, the sink's
 data `m0`, with `TransformPre` (`Pre`). The cuts' regions are the frame, the stack argument, the window's
 header, the table's header, the source, the result and `TOPOLOGY`'s 20 bytes (`Call.regs`); every
 other byte is the outer memory (`Call.Out`), which the cuts do not constrain: the facts state what
-memory holds there. The heap part of every cut is the source's 32 bytes (`Call.heap`), which the
-walks write.
+memory holds there. The heap part of a cut is the source's bytes the walks write (`Call.heap`): its tag up to the
+transpose, its 32 bytes after.
 
 `entry_at`: the entry's data is at the entry cut.
 -/
@@ -61,8 +61,19 @@ def regs : List (BitVec 64 × Nat) :=
 /-- **The outer memory**: every byte but the cuts' regions. -/
 def Out (p : BitVec 64) : Prop := ¬ InRegions c.regs p
 
-/-- **The heap part of every cut**: the source's 32 bytes. -/
-def heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ p => InRange (reg c.m0 .r8) 32 p
+/-- **The heap part of cut `i`**: the source's tag up to the transpose's dispatch's head (`c291`), whose words `8` to
+`32` no walk writes before; the source's 32 bytes after. -/
+def heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop :=
+  fun i _ p => InRange (reg c.m0 .r8) (if i ≤ 291 then 8 else 32) p
+
+variable {c}
+
+omit [Kraken.Labels] in
+/-- The heap part of a cut is in the source's 32 bytes. -/
+theorem heap_src {i : Nat} {g : Nat → BitVec 64} {p : BitVec 64} (h : c.heap i g p) :
+    InRange (reg c.m0 .r8) 32 p := by
+  unfold heap InRange at *
+  split at h <;> omega
 
 end Call
 

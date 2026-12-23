@@ -82,8 +82,10 @@ base): the runtime's precondition for its runtime `σ`, and `PM` at the next cut
 that keeps the live blocks. -/
 structure PMTls [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
   tls : ∀ i j g g' d, (i, j) ∈ tlsEdges → (∀ n < 20, g' n = g n) → PM i g d → rspOf d = g 17 →
-    ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧ ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' →
-      σ'.live = σ.live → PM j g' d'
+    ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧
+      (∀ p, σ.own p → c.σ.own p ∨ Unm c.m0 p ∨ InRegions (c.sc.blocks c.T) p) ∧
+      WordAt d.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+      ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' → σ'.live = σ.live → PM j g' d'
 
 /-- **The base part common to the cuts from `c66` on**: the direction flag clear, `log_d` (ghost `21`)
 `N`, `num_ntts` (ghost `29`). -/
@@ -99,7 +101,7 @@ only with a gathered pass to run (`start < deep_start`'s bound, ghosts `2`, `25`
 once the gathered passes ran (`c816`, ghost `33`), `0` or `1` at `c820`; the new tag `0` at `c842` (ghost `34`);
 past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred; on the way to the
 transpose (`c180` to `c291`), the plan does not read the lanes; at the transpose's dispatch's head (`c291`), its
-closure's words (ghosts `62` to `69`, `78`, `79`). -/
+closure's words (ghosts `62` to `69`, `78`, `79`); at `c196`, the window's rows (ghost `28`). -/
 structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   b0 : B0 c g d
   g22 : 106 ≤ j → (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start
@@ -123,6 +125,7 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
     (g 67).toNat = ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start)) * c.a.numNtts ∧
     (g 68).toNat = c.a.numNtts * 2 ^ (c.a.N - c.a.start) ∧ g 69 = c.a.msgPtr ∧
     (g 78).toNat = c.a.msg.length ∧ (g 79).toNat = c.a.numNtts
+  g28 : j = 196 → (g 28).toNat = c.a.windowRows
 
 /-- **The base part of the fact at cut `j`**: none at `c926`, which no run reaches. -/
 def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -132,10 +135,10 @@ def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : Mach
 theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : BaseAt c j g d) (he : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 → g' n = g n) :
     BaseAt c j g' d := by
-  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10, hrl, htp⟩ := h
+  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10, hrl, htp, h28⟩ := h
   have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 → g' n = g n := he
-  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_⟩ <;>
-    simp only [e 2 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
+  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_, ?_⟩ <;>
+    simp only [e 2 (by decide), e 21 (by decide), e 28 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
       e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 32 (by decide),
       e 33 (by decide), e 34 (by decide), e 40 (by decide), e 62 (by decide), e 63 (by decide),
       e 64 (by decide), e 65 (by decide), e 66 (by decide), e 67 (by decide), e 68 (by decide),
@@ -226,7 +229,7 @@ theorem Call.stepG {PM : PMem} (hPM : PMOk c PM) {A B : Cut2} (hAl : BaseLike A)
     (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B 7 S lim = true) (hlim : LimOk lim)
+    (hok : edgeOk2 σ A B 7 S lim = true) (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
     (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
     (hB : baseF c j (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k c.m0 fsz c.Out (c.heap j) B (fact c PM j) (gOf σ (A.envAt k g st.data)) st' := by
@@ -236,7 +239,7 @@ theorem Call.stepG {PM : PMem} (hPM : PMOk c PM) {A B : Cut2} (hAl : BaseLike A)
   have hw : writesWithin S lim = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2
-  refine Call.next hA hp hBl.plain hBl.dirty hm hpc hok hlim (fresh2_none (by rw [hBl.rs]; decide)) (fun q hq => ?_)
+  refine Call.next hA hp hBl.plain hBl.dirty hm hpc hok hlim h3 (fresh2_none (by rw [hBl.rs]; decide)) (fun q hq => ?_)
     (fun q hq => by rw [hBl.bounds] at hq; cases hq) ⟨hB, ?_⟩
   · rw [hBl.aliases] at hq
     simp only [stkA, List.mem_singleton] at hq
@@ -267,11 +270,12 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
     (hpc : st'.pc = Host.addrOf (k + j))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ (baseT t i rA wA) (baseT t' j rB wB) 7 S lim = true) (hlim : LimOk lim)
+    (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
     (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
     (hB : baseF c j (gOf σ ((baseT t i rA wA).envAt k g st.data)) st'.data) :
     At2 k c.m0 fsz c.Out (c.heap j) (baseT t' j rB wB) (fact c PM j)
       (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' :=
-  Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim hσ hE hEk hB
+  Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim h3 hσ hE hEk hB
 
 /-- **A ghost from `41` to `61`, from `70` to `77` or from `87` on set** at a cut, the fact kept: the base
 part names none of them, and the phase-memory part keeps the ghosts below `20` and, at one cut, `80` to `86`. -/
