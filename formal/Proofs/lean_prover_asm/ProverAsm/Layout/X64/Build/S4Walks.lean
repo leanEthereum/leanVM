@@ -37,14 +37,44 @@ set_option Elab.async false
 /-- Table `k`'s method `f`'s label. -/
 def methodOf (k : Nat) (f : TableVtable → Label) : Label := ((tableVtables[k]?).map f).getD ""
 
-/-- An edge from `A` to `B` with the ghosts `σ`, its writes in S3's (`lim3`). -/
-def edgeS4 (σ : List (Nat × Sym)) (A B : Cut2) (S : SState) : Bool :=
-  edgeOk2 σ A B rs3.length S lim3
+/-- S4's writes: S3's (`lim3`) but the windows, which S4 only reads: the frame's and `IN_TASK`'s. -/
+def lim4 : List (Nat × Nat × Nat) := dirtyB ++ [(4, 0, 1)]
 
-/-- A call from `A` returning to `B`: results `res` (registers) and `resM` (words), the callee's writes `clim`. -/
+/-- An edge from `A` to `B` with the ghosts `σ`, its writes in `lim4`. -/
+def edgeS4 (σ : List (Nat × Sym)) (A B : Cut2) (S : SState) : Bool :=
+  edgeOk2 σ A B rs3.length S lim4
+
+/-- A call from `A` returning to `B`: results `res` (registers) and `resM` (words), the callee's writes `clim`, its
+writes in `lim4`. -/
 def callS4 (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) (A B : Cut2) (S : SState)
     (clim : List (Nat × Nat × Nat)) : Bool :=
-  callOk2 [] res resM A B rs3.length S lim3 clim []
+  callOk2 [] res resM A B rs3.length S lim4 clim []
+
+/-- Writes within ranges are within more ranges. -/
+theorem writesWithin_mono {S : SState} {l l' : List (Nat × Nat × Nat)} (h : writesWithin S l = true)
+    (hs : ∀ q ∈ l, q ∈ l') : writesWithin S l' = true := by
+  unfold writesWithin at h ⊢
+  rw [List.all_eq_true] at h ⊢
+  intro w hw
+  obtain ⟨p, hp, h'⟩ := List.any_eq_true.mp (h w hw)
+  exact List.any_eq_true.mpr ⟨p, hs p hp, h'⟩
+
+theorem lim4_sub3 : ∀ q ∈ lim4, q ∈ lim3 := by decide
+
+/-- An edge of S4 is one of S3's. -/
+theorem edgeS4_lim3 {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} (h : edgeS4 σ A B S = true) :
+    edgeOk2 σ A B rs3.length S lim3 = true := by
+  unfold edgeS4 edgeOk2 at *
+  simp only [Bool.and_eq_true] at h ⊢
+  exact ⟨⟨⟨h.1.1.1, writesWithin_mono h.1.1.2 lim4_sub3⟩, h.1.2⟩, h.2⟩
+
+/-- A call of S4 is one of S3's. -/
+theorem callS4_lim3 {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {A B : Cut2} {S : SState}
+    {clim : List (Nat × Nat × Nat)} (h : callS4 res resM A B S clim = true) :
+    callOk2 [] res resM A B rs3.length S lim3 clim [] = true := by
+  unfold callS4 callOk2 at *
+  simp only [Bool.and_eq_true] at h ⊢
+  exact ⟨⟨⟨⟨⟨h.1.1.1.1.1, writesWithin_mono h.1.1.1.1.2 lim4_sub3⟩, h.1.1.1.2⟩, h.1.1.2⟩, h.1.2⟩, h.2⟩
 
 /-- The ghosts of the edge to `c5`: the first four windows' buffers. -/
 def σ5 (S : SState) : List (Nat × Sym) :=
