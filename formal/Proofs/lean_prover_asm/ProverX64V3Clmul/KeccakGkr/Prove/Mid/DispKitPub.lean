@@ -18,10 +18,10 @@ runs the sequence `ProverX64V3Clmul.Runtime.Publish` lists, with its own registe
    the counters, `lock inc`, the workers' count;
 4. the wake loop (`WakeLoop.wake_loopG`), then `drain(pool)`.
 
-A site gives its numbers (`DispSite`) and, later, its walks with their checks (`DispCode`); this
-module turns them into the publication's end: at `drain`'s entry with `DrainPre` (`AtDrain`), at
-the trampoline's entry on `[0, n)` (`AtTramp`), or, with no task, at the join's last block with
-`IN_TASK` still set (`AtEmpty`). Every slow path of the sequence is infeasible under `DispAt`.
+A site gives its numbers (`DispSite`) and its walks with their checks (`DispCode`, `InlCode` in
+`DispKitSpec`); the kit turns them into the publication's ends: at `drain`'s entry with `DrainPre`
+(`AtDrain`), at the trampoline's entry on `[0, n)` (`AtTramp`), or at the inline path's head
+(`AtInl`). Every slow path of the sequence is infeasible under `DispAt`.
 
 The machine is away from the cuts (`Away`) throughout; the dispatch writes `IN_TASK` and the pool's
 memory (the outer memory, `Out`), the frame's slots and the callees' stacks.
@@ -94,6 +94,9 @@ structure DispSite where
   /-- The registers the site's head cut states, in terms of the head's data (`AtHead.regs`), so
   that `outRegs` may name a value both paths leave (a frame word one path reloads). -/
   headRegs : List (Reg64 × DVal)
+  /-- The frame word (region `0`'s offset) that holds `IN_TASK`'s address from the head's walk to
+  the clear: one of the head's slots, or a word the head's cut holds (`AtHead.itW`). -/
+  itO : Nat
 
 namespace DVal
 
@@ -137,14 +140,6 @@ def job (K : DispSite) (c : Call) (n : Nat) : Job :=
 
 end DispSite
 
-/-! ## The site's code -/
-
-/-- **A site's walks**, with the checks the kit's proofs read: `cuts` the walks stop at (the
-slow paths' blocks among them). The walk fields are added with the kit's proofs. -/
-structure DispCode (code : List Directive) (K : DispSite) where
-  jt : List (Nat × Nat)
-  cuts : List Nat
-
 /-! ## The publication's ends
 
 The machine leaves the cuts at the head, its data `d0` with `Away` there. Until the join clears
@@ -168,6 +163,8 @@ structure AtHead (K : DispSite) (k : Nat) (c : Call) (A : Cut2)
   nLt : n < 2 ^ 64
   away : Away k c A P g st0 W lines bl σc st.data
   regs : ∀ r ∈ K.headRegs, reg st.data r.1 = r.2.eval c st.data
+  itW : (K.itO, 8, DVal.it) ∈ K.hslots ∨
+    WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
@@ -198,12 +195,14 @@ structure AtDrain (K : DispSite) (k : Nat) (c : Call) (n Sd : Nat) (d0 : Machine
   pc : st.pc = Kraken.label! drainLabel
   rsp : rspOf st.data = c.base + 8#64
   ret : WordAt st.data.dmem (c.base + 8#64) 8 (Host.addrOf (k + K.back)).toBitVec.toNat
+  retA : retOf st.data = Host.addrOf (k + K.back)
   T2 : 2 ≤ c.X.T
   pre : DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 st.data
   rdi : reg st.data .rdi = c.X.p
   join : JoinAt c.X.p st.data.dmem
   pool : ∀ i < poolBytes, ¬ ProverX64V3Clmul.Runtime.PubOff i →
     st.data.dmem.get? (c.X.p + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.p + BitVec.ofNat 64 i)
+  arr : ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → st.data.dmem.get? q = d0.dmem.get? q
   keep : PubKeep K c K.slots d0 st.data.dmem
   regs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c d0
 
@@ -215,6 +214,7 @@ structure AtTramp (K : DispSite) (k : Nat) (c : Call) (n : Nat) (d0 : MachineDat
   pc : st.pc = Kraken.label! K.tramp
   rsp : rspOf st.data = c.base + 8#64
   ret : WordAt st.data.dmem (c.base + 8#64) 8 (Host.addrOf (k + K.tback)).toBitVec.toNat
+  retA : retOf st.data = Host.addrOf (k + K.tback)
   rdi : reg st.data .rdi = K.e c
   rsi : reg st.data .rsi = 0#64
   rdx : reg st.data .rdx = BitVec.ofNat 64 n
@@ -238,30 +238,6 @@ structure AtInl (K : DispSite) (k : Nat) (c : Call) (rs : List (Reg64 × Sym)) (
   pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
     st.data.dmem.get? q = d0.dmem.get? q
   regs : ∀ r ∈ rs, reg st.data r.1 = r.2.eval (DispSite.headEnv c d0)
-
-/-- **No task**: at `K.clear`, RSP region `0`'s `16`, the direction flag clear, `PubKeep` with the
-pool's memory the head's, `K.outRegs`. -/
-structure AtEmpty (K : DispSite) (k : Nat) (c : Call) (d0 : MachineData) (st : MachineState) :
-    Prop where
-  pc : st.pc = Host.addrOf (k + K.clear)
-  rsp : rspOf st.data = c.base + 16#64
-  df : st.data.df = false
-  keep : PubKeep K c K.hslots d0 st.data.dmem
-  pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
-    st.data.dmem.get? q = d0.dmem.get? q
-  regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0
-
-/-- **The publication** (the kit's theorem `pub_spec` proves it): from the head, the machine reaches `drain`'s entry (two threads, two
-tasks) or the inline path's head (fewer). `Sd`: the claims'
-stack below `drain`'s frame, within the call's. -/
-def PubSpec {code : List Directive} {K : DispSite} (_D : DispCode code K) (k : Nat) (c : Call)
-    (rs : List (Reg64 × Sym)) (n Sd Sw : Nat) : Prop :=
-  Placed code k → Entry c → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
-  ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
-    (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
-    (σc : RtState) (st : MachineState), AtHead K k c A P g st0 W lines bl σc n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
-      AtInl K k c rs st.data st') st
 
 end
 

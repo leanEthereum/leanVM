@@ -11,7 +11,7 @@ The dispatch from the head (`c746`, `IN_TASK`'s test) to the clear's end (`c883`
 (`DispKitPub`, `DispKitJoin`):
 
 - `K1`: the site's numbers (directive indices of `WitnessProve.code`; code offset `o` of RSP is
-  region `0`'s `o + 16`): `IN_TASK`'s address at code `32`, the lock's at `48`, the poison flag at
+  region `0`'s `o + 16`): `IN_TASK`'s address at code `32` (`itO`, a head slot), the lock's at `48`, the poison flag at
   `56`; `drain`'s call at `801`, the trampoline's at `880`, the clear at `881`;
 - `yOf c g d`: the job's layout from the head (`FoldsLayout`): the environment's words in the
   frame, the groups (`g 101`, their slots' pointers read from `d`), the weight slices;
@@ -50,6 +50,7 @@ def K1 : DispSite where
   headRegs := [(.rbp, .word 16)]
   callRegs := [(.r14, .kept .r14)]
   outRegs := [(.r13, .it), (.r14, .kept .r14), (.r15, .lea 104), (.rbp, .word 16)]
+  itO := 48
 
 /-- Group `i`'s slots' pointer, read from the groups' buffer `g 101` in `d`. -/
 def spOf (g : Nat → BitVec 64) (d : DataMem) (i : Nat) : BitVec 64 :=

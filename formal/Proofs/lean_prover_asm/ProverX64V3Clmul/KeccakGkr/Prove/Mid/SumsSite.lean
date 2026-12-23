@@ -52,9 +52,7 @@ def K2 : DispSite where
   headRegs := [(.rbp, .word 16)]
   callRegs := [(.r13, .it), (.rbp, .word 16)]
   outRegs := [(.rbp, .word 16)]
-
-/-- The site's code: the dispatch's cuts (the kit adds the walks). -/
-def D2 : DispCode WitnessProve.code K2 := ⟨[], [1018, 1143, 1072, 1151, 1152, 1153]⟩
+  itO := 48
 
 /-- The task count, `⌈n / 512⌉ = n / 512`. -/
 abbrev n2 (c : Call) : Nat := nM c / 512
@@ -74,7 +72,7 @@ theorem head_of_c1018 (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
   have hP := hA.p
   have hb0 := region0 hA (A := c1018) rfl
   have hlt := nM_lt he
-  refine ⟨hA.pc, ?_, ?_, ?_, by show nM c / 512 < 2 ^ 64; omega, Away.of_at2 hA hrun hP.p.1.p.k.df, fun r hr ↦ ?_⟩
+  refine ⟨hA.pc, ?_, ?_, ?_, by show nM c / 512 < 2 ^ 64; omega, Away.of_at2 hA hrun hP.p.1.p.k.df, fun r hr ↦ ?_, .inr ?_⟩
   · rw [show rspOf st.data = _ from hA.m.regs .rsp (.ptr 0 16) rfl]
     show (c1018.envAt k g st.data).base 0 + BitVec.ofInt 64 16 = _
     rw [Env.base_eq hb0]
@@ -99,6 +97,17 @@ theorem head_of_c1018 (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
       have := hA.m.known _ hmem i hi
       rwa [Env.base_eq hb0] at this
     exact (ProverX64V3Clmul.Pool.GPowers.ofNat_wordOf hw).symm
+  · -- `IN_TASK`'s address, the frame word at code `32`
+    show WordAt st.data.dmem (c.base + BitVec.ofNat 64 48) 8 c.X.it.toNat
+    have hmem : (⟨0, 48, 8, .var 112⟩ : Write) ∈ c1018.words := by
+      simp [c1018, base, wordsHead, wordsDiv, words919, words883, tlsWords]
+    rw [← hP.p.1.p.tls.1]
+    refine ProverX64V3Clmul.Trace.wordAt_of_bytesAt fun i hi ↦ ?_
+    simp only [List.length_map, List.length_range] at hi
+    simp only [List.getElem_map, List.getElem_range]
+    rw [add_add_ofNat]
+    have := hA.m.known _ hmem i hi
+    rwa [Env.base_eq hb0] at this
 
 end
 

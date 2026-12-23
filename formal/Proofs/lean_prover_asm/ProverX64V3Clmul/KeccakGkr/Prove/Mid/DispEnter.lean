@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitJoin
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitLock
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Away
 public import ProverX64V3Clmul.KeccakGkr.Prove.EqCall
 public import NativeRustcX64.Hasher.Bytes
@@ -25,9 +26,9 @@ For the calls' preconditions, from the head's data `d0` to a call's entry (`PubK
 
 - `frame_off`, `block_off'`, `rd_off`: a frame byte, a byte of a block of the run and a read byte
   are off the runtime's state (`OffRt`);
-- `notDispW_frame`, `offSlot_of`: a frame byte from offset `16` off the site's slots (`OffSlots`)
-  is none of the dispatch's writes; `frame_same`, `block_same`, `rd_same`: such bytes keep their
-  values; `frame_word`, `frame_ptr`, `frame_var`: the head's cut's frame words hold;
+- `block_same`, `rd_same`: a byte of a block of the run and a read byte keep their values (a frame
+  byte off the site's slots: the kit's `frame_same`); `frame_word`, `frame_ptr`, `frame_var`: the
+  head's cut's frame words hold;
 - `wordAt_of_usizeAt`, `eq_of_inRange1`: bytes and words.
 -/
 
@@ -122,14 +123,6 @@ variable [Host] {k : Nat} {c : Call} {K : DispSite} {A : Cut2}
   {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
     MachineData → MachineData → Prop}
   {d0 : MachineData} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st : MachineState}
-
-omit [Host] in
-/-- `IN_TASK` is a shared byte of the dispatch. -/
-theorem shared_it [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp}
-    {lines : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : q = X.it) :
-    X.Shared lines d q := by
-  subst h
-  exact Or.inl (Or.inr (Or.inl (by unfold InRange; simp)))
 
 /-- **A byte off `W`, the frame, the outer memory and the bytes unmapped at the entry** did not
 change since `st0`. -/
@@ -268,46 +261,6 @@ variable [Host] {k : Nat} {c : Call} {K : DispSite} {g : Nat → BitVec 64} {st 
   {lines : Nat → BitVec 64 × Nat} {σc : RtState} {sl : List (Nat × Nat × DVal)} {m : DataMem}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 
-/-- The frame byte at region `0`'s `o` is in none of the site's slots. -/
-@[expose] def OffSlots (K : DispSite) (c : Call) (o : Nat) : Prop :=
-  ∀ s ∈ K.slots, ¬InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 (c.base + BitVec.ofNat 64 o)
-
-/-- A frame byte from offset `16`, off the site's slots, is none of the dispatch's writes. -/
-theorem notDispW_frame (he : Entry c) {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
-    {d0 : MachineData} (hr : RunAt c lines bl sp σc d0) {o : Nat} (h16 : 16 ≤ o) (ho : o < 2016)
-    (hs : OffSlots K c o) : ¬DispW K c d0 (c.base + BitVec.ofNat 64 o) := by
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  have hqn : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
-  have hst := he.frame_stack ho
-  rintro (hx | hx | ⟨s, hs', hin⟩ | hx | hx)
-  · exact hr.stackX _ (.inl hst) (shared_it hx)
-  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hqn] at hx
-    omega
-  · exact hs s hs' hin
-  · exact hr.stackX _ (.inl hst) (.inl (.inl hx))
-  · have := (he.out_stack hx).2
-    omega
-
-/-- The frame bytes `[o, o + n)` from offset `16` avoid the slot of `s` bytes at `a` when they end
-before it or start after it. -/
-theorem offSlot_of {o a s : Nat} (he : Entry c) (ho : o < 2016) (ha : a + s ≤ 2016)
-    (h : o < a ∨ a + s ≤ o) :
-    ¬InRange (c.base + BitVec.ofNat 64 a) s (c.base + BitVec.ofNat 64 o) := fun hin ↦ by
-  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  have hqn : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
-  by_cases hs0 : s = 0
-  · subst hs0; exact Nat.not_lt_zero _ hin
-  have han : (c.base + BitVec.ofNat 64 a).toNat = c.base.toNat + a := toNat_add_ofNat _ _ (by omega)
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [han]; omega), han, hqn] at hin
-  omega
-
-/-- **A frame byte** from offset `16`, off the slots, keeps its value. -/
-theorem frame_same (he : Entry c) {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
-    {d0 : MachineData} (hr : RunAt c lines bl sp σc d0) (hk : PubKeep K c sl d0 m) {o : Nat}
-    (h16 : 16 ≤ o) (ho : o < 2016) (hs : OffSlots K c o) :
-    m.get? (c.base + BitVec.ofNat 64 o) = d0.dmem.get? (c.base + BitVec.ofNat 64 o) :=
-  hk.frame _ (notDispW_frame he hr h16 ho hs) (inRange_of_lt _ ho)
-
 /-- **A byte of a block of the run** keeps its value. -/
 theorem block_same (he : Entry c) {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
     {d0 : MachineData} (hr : RunAt c lines bl sp σc d0) (hk : PubKeep K c sl d0 m) {b : Region}
@@ -335,8 +288,8 @@ theorem rd_same (he : Entry c) {bl : List Region} {sp : LeanVM.Protocol.Compile.
 
 /-- **A frame word of the head's cut `A`** from offset `16`, off the slots, holds at `m`. -/
 theorem frame_word (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
-    (hA0 : A.rs[0]? = some (17, 2016)) {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
-    (hr : RunAt c lines bl sp σc st.data) (hk : PubKeep K c sl st.data m) {o : Nat} {v : Sym}
+    (hA0 : A.rs[0]? = some (17, 2016)) {bl : List Region}
+    (hr : RunAt c lines bl (sp1 c) σc st.data) (hk : PubKeep K c sl st.data m) {o : Nat} {v : Sym}
     (hw : ⟨0, o, 8, v⟩ ∈ A.words) (h16 : 16 ≤ o) (ho : o + 8 ≤ 2016)
     (hs : ∀ i < 8, OffSlots K c (o + i)) :
     WordAt m (c.base + BitVec.ofNat 64 o) 8 (v.eval (A.envAt k g st.data)).toNat := by
@@ -350,8 +303,8 @@ theorem frame_word (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
 
 /-- A frame word of `A`, a region-`0` pointer: `c.base + o'`. -/
 theorem frame_ptr (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
-    (hA0 : A.rs[0]? = some (17, 2016)) {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
-    (hr : RunAt c lines bl sp σc st.data) (hk : PubKeep K c sl st.data m) {o o' : Nat}
+    (hA0 : A.rs[0]? = some (17, 2016)) {bl : List Region}
+    (hr : RunAt c lines bl (sp1 c) σc st.data) (hk : PubKeep K c sl st.data m) {o o' : Nat}
     (hw : ⟨0, o, 8, .ptr 0 (o' : Int)⟩ ∈ A.words) (h16 : 16 ≤ o) (ho : o + 8 ≤ 2016)
     (hs : ∀ i < 8, OffSlots K c (o + i)) :
     WordAt m (c.base + BitVec.ofNat 64 o) 8 (c.base + BitVec.ofNat 64 o').toNat := by
@@ -363,8 +316,8 @@ theorem frame_ptr (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
 
 /-- A frame word of `A`, a ghost. -/
 theorem frame_var (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
-    (hA0 : A.rs[0]? = some (17, 2016)) {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
-    (hr : RunAt c lines bl sp σc st.data) (hk : PubKeep K c sl st.data m) {o j : Nat}
+    (hA0 : A.rs[0]? = some (17, 2016)) {bl : List Region}
+    (hr : RunAt c lines bl (sp1 c) σc st.data) (hk : PubKeep K c sl st.data m) {o j : Nat}
     (hw : ⟨0, o, 8, .var j⟩ ∈ A.words) (h16 : 16 ≤ o) (ho : o + 8 ≤ 2016)
     (hs : ∀ i < 8, OffSlots K c (o + i)) : WordAt m (c.base + BitVec.ofNat 64 o) 8 (g j).toNat :=
   frame_word he hA hA0 hr hk hw h16 ho hs
