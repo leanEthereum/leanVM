@@ -29,7 +29,7 @@ each leaf `lv[i]` of the walk from `A` is (`es[i]`, `LeafB`), and checks it (`le
 - `.wordIs k o n v`: at a dispatch's slow path (`slowPaths`: a `Once` not done, a lock taken), a condition that the
   `n`-byte word at `o` of region `k` decides (`wbool`) the other way when it is `v`.
 
-Each walk module states `walkB` of its walks, by `heavy_decide` on the walk's leaves.
+Each walk module states `walkB` of its walks, by `decide +kernel` on the walk's leaves.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
