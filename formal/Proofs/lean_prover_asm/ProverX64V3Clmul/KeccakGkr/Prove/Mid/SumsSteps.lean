@@ -14,7 +14,7 @@ public import ProverAsm.Heavy
 - `c903_step`: a null buffer stops; `n < 2` is infeasible; else `memset`'s GOT slot joins the cut
   (`c910X0`, then `c910`).
 
-`nS_eval`, `n48S_eval`, `ult_cond`: the code's `n`, `48 n` and an unsigned comparison.
+`sumsN_eval`, `n48S_eval`, `ult_cond`: the code's `n`, `48 n` and an unsigned comparison.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -51,7 +51,7 @@ theorem mul48_eval (n : Nat) :
 variable [Kraken.Labels] {c : Call}
 
 /-- The code's `n`, `1 << n_log`. -/
-theorem nS_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 64 c.w.shape.nLog) :
+theorem sumsN_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 64 c.w.shape.nLog) :
     nS.eval env = BitVec.ofNat 64 (nM c) := by
   show BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (env.vars 31) = _
   rw [h31, one_shl (by have := he.nLog59; omega)]
@@ -63,7 +63,7 @@ theorem n48S_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 6
   show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (nS.eval env) (BitVec.ofNat 64 4))
     (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (nS.eval env) (BitVec.ofNat 64 4))
       (BitVec.ofNat 64 2)) = _
-  rw [nS_eval he h31, mul48_eval]
+  rw [sumsN_eval he h31, mul48_eval]
 
 omit [Kraken.Labels] in
 /-- The code's `x < b`, unsigned. -/
@@ -101,7 +101,7 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
   let env := c883.envAt k g st.data
   have hb0 := region0 hA (A := c883) rfl
   have hlt := nM_lt he
-  have hn : nS.eval env = BitVec.ofNat 64 (nM c) := nS_eval he hP.k.g31
+  have hn : nS.eval env = BitVec.ofNat 64 (nM c) := sumsN_eval he hP.k.g31
   have h48 : n48S.eval env = BitVec.ofNat 64 (48 * nM c) := n48S_eval he hP.k.g31
   have hbound : ∀ {b : Bool},
       ((SBool.cmp .ult .W64 nS (.lit nMax)).or (SBool.cmp .eq .W64 nS (.lit nMax))).eval env = b →
@@ -175,7 +175,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hb0 := region0 hA (A := c903) rfl
   have hlt := nM_lt he
   have hge := nM_ge he
-  have hn : nS.eval env = BitVec.ofNat 64 (nM c) := nS_eval he hP.p.k.g31
+  have hn : nS.eval env = BitVec.ofNat 64 (nM c) := sumsN_eval he hP.p.k.g31
   refine At2.walk hp hA w903 ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, -, hpc⟩
     exact (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h

@@ -16,10 +16,8 @@ of `map_collect`'s `BitFold` dispatch (the segment `702 → 883`) with every che
 so `disp_spec`, `pub_spec` and `disp_spec_pool` apply to it. The site's own proofs (the head's cut,
 the calls' contracts) are the site's segment's.
 
-The kit's own premises are satisfiable: `kitD1` and `kitI1` are `DispCode` and `InlCode` of the
-pinned code; `DispKitSitesSat.proveVt_sat` is a memory with the job's vtable (`ProveVt`), in its own
-module so that the witnesses' global `Kraken.Labels` instance stays out of the sites; the run's
-blocks may be none (`∀ b ∈ [], 0 < b.2`).
+`kitD1` and `kitI1` are `DispCode` and `InlCode` of the pinned code; `DispKitSitesSat` shows the
+kit's other premise on memory (`ProveVt`) satisfiable.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove

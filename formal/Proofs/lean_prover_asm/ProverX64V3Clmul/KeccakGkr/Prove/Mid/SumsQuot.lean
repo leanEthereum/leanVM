@@ -145,7 +145,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hlt := nM_lt he
   have hge := nM_ge he
   have hnm := nMax_eq
-  have hn : nS.eval env = BitVec.ofNat 64 (nM c) := nS_eval he hp883.k.g31
+  have hn : nS.eval env = BitVec.ofNat 64 (nM c) := sumsN_eval he hp883.k.g31
   have hb8 : env.regions[8]? = some (g 126, 48) := by
     show (c970.regions g)[8]? = _
     rw [Cut.regions_get]; rfl
@@ -272,7 +272,7 @@ theorem c1000_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
   have hP := hA.p
   have hlt := nM_lt he
   have hax : st.data.regs.get64 .rax = BitVec.ofNat 64 (nM c) :=
-    (hA.m.regs .rax _ rfl).trans (nS_eval he hP.p.1.p.k.g31)
+    (hA.m.regs .rax _ rfl).trans (sumsN_eval he hP.p.1.p.k.g31)
   have hcx : st.data.regs.get64 .rcx = 512#64 := (hA.m.regs .rcx _ rfl).trans hP.chunk
   have hdx : st.data.regs.get64 .rdx = 0#64 := hA.m.regs .rdx _ rfl
   obtain ⟨d, pc⟩ := st
@@ -299,7 +299,7 @@ theorem c1006_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
   have hax : (low .W32 (st.data.regs.get64 .rax)).toNat = nM c := by
     rw [hA.m.regs .rax _ rfl]
     show (low .W32 (UnOp.apply .trunc .W32 (nS.eval _))).toNat = _
-    rw [nS_eval he hP.p.1.p.k.g31, trunc32_val (by rw [BitVec.toNat_ofNat]; omega)]
+    rw [sumsN_eval he hP.p.1.p.k.g31, trunc32_val (by rw [BitVec.toNat_ofNat]; omega)]
     exact low32_val h32
   have hcx : (low .W32 (st.data.regs.get64 .rcx)).toNat = 512 := by
     rw [(hA.m.regs .rcx _ rfl).trans hP.chunk]

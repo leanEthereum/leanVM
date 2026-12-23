@@ -54,7 +54,6 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   have hp883 := hP.p.1.p
   have hlt := nM_lt he
   have hge := nM_ge he
-  set y := y2 c g tns st.data.dmem with hy
   -- The frame's words.
   have fw : ∀ {o : Nat} {v : Sym}, (⟨0, o, 8, v⟩ : Write) ∈ c1018.words → 104 ≤ o → o + 8 ≤ 312 →
       WordAt m (c.base + BitVec.ofNat 64 o) 8 (v.eval (c1018.envAt k g st.data)).toNat :=
@@ -67,7 +66,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
       c.base + BitVec.ofNat 64 o := fun o ↦ by
     show (c1018.envAt k g st.data).base 0 + BitVec.ofInt 64 o = _
     rw [Env.base_eq hb0, ofInt_lit]
-  have hnS : nS.eval (c1018.envAt k g st.data) = BitVec.ofNat 64 (nM c) := nS_eval he hp883.k.g31
+  have hnS : nS.eval (c1018.envAt k g st.data) = BitVec.ofNat 64 (nM c) := sumsN_eval he hp883.k.g31
   have hn64 : (BitVec.ofNat 64 (nM c)).toNat = nM c := toNat_ofNat_lt (by omega)
   have hgl : (groupsM c).length < 2 ^ 64 := lt_of_le_of_lt hp883.groupsLen.2 (g 100).isLt
   have h102 : (g 102).toNat = (groupsM c).length := by
@@ -171,18 +170,24 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     have := fw (o := 120) (v := .var 102) (by simp [c1018, base, wordsHead, wordsDiv, words919,
       words883, groupWords]) (by decide) (by decide)
     rwa [show (Sym.var 102).eval (c1018.envAt k g st.data) = g 102 from rfl, h102] at this
-  case sps => simp [y2]
+  case sps => exact (List.length_map _).trans (List.length_range)
   case groups =>
-    refine ⟨hgrM.1, fun i hi ↦ ?_⟩
-    obtain ⟨sp, o, hsp, ho, u0, u1, u2, u3⟩ := hgrM.2 i hi
-    obtain ⟨-, -, -, d1, -⟩ := hp883.groups.2 i hi
+    have hgA : AgreeOn st.data.dmem m (g 101) (24 * (groupsM c).length) :=
+      agreeOn_capBl hg hp883.groupsLen.2
+    refine ⟨hgrM.1, fun i (hi : i < (groupsM c).length) ↦ ?_⟩
+    obtain ⟨sp, o, -, -, u0, u1, u2, u3⟩ := hgrM.2 i hi
+    have u1' : UsizeAt st.data.dmem (g 101 + BitVec.ofNat 64 (24 * i + 8)) sp.toNat :=
+      usizeAt_keep u1 fun j hj ↦ ((hgA.sub (o := 24 * i + 8) (m := 8) (by omega)) j hj).symm
     have hspi : (y2 c g tns st.data.dmem).sps.getD i 0 = sp := by
-      simp only [y2, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
-        Option.map_some, Option.getD_some, spOf]
-      exact ProverX64V3Clmul.Pool.GPowers.ofNat_wordOf (wordAt_of_usizeAt d1)
+      show ((List.range (groupsM c).length).map (spOf g st.data.dmem)).getD i 0 = sp
+      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
+      exact ProverX64V3Clmul.Pool.GPowers.ofNat_wordOf (wordAt_of_usizeAt u1')
     have hgi : (groupsM c).getD i (0, []) = (groupsM c)[i] := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-    show UsizeAt m (g 101 + _) ((groupsM c).getD i (0, [])).1 ∧ _
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
+    show UsizeAt m (g 101 + _) ((groupsM c).getD i (0, [])).1 ∧
+      UsizeAt m (g 101 + _) ((y2 c g tns st.data.dmem).sps.getD i 0).toNat ∧
+      UsizeAt m (g 101 + _) ((groupsM c).getD i (0, [])).2.length ∧
+      UsizesAt m ((y2 c g tns st.data.dmem).sps.getD i 0) ((groupsM c).getD i (0, [])).2
     rw [hspi, hgi]
     exact ⟨u0, u1, u2, u3⟩
   case fv1 =>
@@ -198,12 +203,12 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     rwa [show (Sym.var 102).eval (c1018.envAt k g st.data) = g 102 from rfl, h102] at this
   case tns => exact hfl
   case folds =>
-    refine ⟨hfbuf, fun i hi ↦ ?_⟩
+    refine ⟨hfbuf, fun i (hi : i < (groupsM c).length) ↦ ?_⟩
     have hi' : i < tns.length := by rw [hfl]; exact hi
     have hgi : (groupsM c).getD i (0, []) = (groupsM c)[i] := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
     have hti : tns.getD i (0, 0) = tns[i] := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']; rfl
     show FoldAt m (g 108 + _) (rowM c ((groupsM c).getD i (0, []))) (tns.getD i (0, 0)).1
       (tns.getD i (0, 0)).2
     rw [hgi, hti]
@@ -214,18 +219,20 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     show SliceAt 8 8 (KAt fun _ ↦ True) m (g 2).toNat c.committed.toList
     rw [h2]
     refine sliceK_copy hc fun i hi j hj ↦ ?_
-    have hb := (hc.2.2.2 i hi).2
-    have hj' : j < (ProverAsm.Statement.leBytes 8 _).length := by
+    obtain ⟨-, hby, hR⟩ := hc.2.2.2 i hi
+    have hj' : j < (ProverAsm.Statement.leBytes 8 (c.committed.toList[i].lane.toNat)).length := by
       simp [ProverAsm.Statement.leBytes]; exact hj
-    have hRd : c.Rd (BitVec.ofNat 64 (_ + 8 * i) + BitVec.ofNat 64 j) := hb.2 j hj'
-    have hmap : (c.m0.dmem.get? (BitVec.ofNat 64 (_ + 8 * i) + BitVec.ofNat 64 j)).isSome := by
-      rw [hb.1 j hj']; rfl
-    rw [rd_same he hr hk hRd hmap, hr.rd_get he hRd hmap]
+    have hRd := hR j hj'
+    have hmap : (c.m0.dmem.get? (ProverAsm.Statement.at'
+        (BitVec.ofNat 64 ((reg c.m0 .rcx).toNat + 8 * i)) j)).isSome := by
+      rw [hby j hj']; rfl
+    exact (rd_same he hr hk hRd hmap).trans (hr.rd_get he hRd hmap)
   case buf =>
     have hnw := hr.blockNw (List.mem_cons_self (a := sumsBl c g))
     refine ⟨fun i hi ↦ ?_, hnw⟩
     simp only [List.length_replicate] at hi
-    rw [block_same he hr hk List.mem_cons_self (inRange_of_lt _ hi), hP.p.2 i hi]
+    have hb := block_same he hr hk List.mem_cons_self (inRange_of_lt (sumsBl c g).1 hi)
+    refine (hb.trans (hP.p.2 i hi)).trans ?_
     simp
 
 end

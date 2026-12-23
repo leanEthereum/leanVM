@@ -13,13 +13,16 @@ The dispatch from the head (`c1018`, `IN_TASK`'s test) to `IN_TASK` cleared (`11
 
 - the head `1018` (`cmpb $0, (%r13)`), `IN_TASK`'s address in R13, the task count in RBX;
 - the inline path `1143` (`.LBB220_202`); `drain` returns to `1072`, the trampoline to `1151`;
-  `IN_TASK` cleared at `1152`, the dispatch's end `1153`;
+  `IN_TASK` cleared from `1151` (`.LBB220_204`, also the inline path's `n = 0` branch), the
+  dispatch's end `1153`;
 - `data` the frame's word at code `168` (region `0`'s `184`), the vtable `sumsVt`, the trampoline
   `sumsTramp`;
 - the one slot the publication writes and the join reads: the lock's address at code `296` (`1037`,
   read at `1131`); none before the inline path;
 - RBP table 1's slots' buffer: the head's, which the pool path reloads from code `0` (`1134`), the
-  frame's word at region `0`'s `16` (`headRegs`, `outRegs`); R13 `IN_TASK`'s address at the calls.
+  frame's word at region `0`'s `16` (`headRegs`, `outRegs`); IN_TASK's address in R13 at the head
+  and the inline path, the frame's word at region `0`'s `48` (`itO`) on the pool path; no register
+  kept across `drain` (the wake loop clobbers R13 and RBP).
 
 `AtHead` at `c1018`: `head_of_c1018`. `n2`, the task count: `n / 512`.
 -/
@@ -40,7 +43,7 @@ def K2 : DispSite where
   inl := 1143
   back := 1072
   tback := 1151
-  clear := 1152
+  clear := 1151
   done := 1153
   itS := .reg .r13
   nS := .reg .rbx
@@ -50,7 +53,7 @@ def K2 : DispSite where
   slots := [(312, 8, .lock)]
   hslots := []
   headRegs := [(.rbp, .word 16)]
-  callRegs := [(.r13, .it), (.rbp, .word 16)]
+  callRegs := []
   outRegs := [(.rbp, .word 16)]
   itO := 48
 

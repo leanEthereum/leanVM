@@ -155,3 +155,68 @@ def c1018 : Cut2 := base 1018 [(.r13, .var 112), (.rbx, .var 125), (.rbp, .var 1
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
+
+namespace NativeRustcX64
+
+@[expose] public section
+
+/-- The value reads only the ghosts off `bad` and the regions' bases (and labels). -/
+def Sym.ghostOff (bad : Nat → Bool) : Sym → Bool
+  | .lit _ => true
+  | .var i => !bad i
+  | .ptr _ _ => true
+  | .label _ => true
+  | .bin _ _ a b => a.ghostOff bad && b.ghostOff bad
+  | .un _ _ a => a.ghostOff bad
+  | _ => false
+
+end
+
+public section
+
+/-- A ghost-only value off `bad` has the same value in two environments that agree on the ghosts
+off `bad` and on the regions. -/
+theorem Sym.eval_ghostOff [Kraken.Labels] {bad : Nat → Bool} {env env' : Env}
+    (hv : ∀ i, bad i = false → env.vars i = env'.vars i) (hr : env.regions = env'.regions) :
+    ∀ s : Sym, s.ghostOff bad = true → s.eval env = s.eval env'
+  | .lit _, _ => rfl
+  | .var i, h => by
+    simp only [Sym.ghostOff, Bool.not_eq_true'] at h
+    simp only [Sym.eval, hv i h]
+  | .ptr r o, _ => by simp only [Sym.eval, Env.base, hr]
+  | .label _, _ => rfl
+  | .bin op w a b, h => by
+    simp only [Sym.ghostOff, Bool.and_eq_true] at h
+    simp only [Sym.eval, eval_ghostOff hv hr a h.1, eval_ghostOff hv hr b h.2]
+  | .un op w a, h => by
+    simp only [Sym.ghostOff] at h
+    simp only [Sym.eval, eval_ghostOff hv hr a h]
+  | .reg _, h => Bool.noConfusion h
+  | .load .., h => Bool.noConfusion h
+  | .loadx .., h => Bool.noConfusion h
+  | .retAddr, h => Bool.noConfusion h
+  | .vreg .., h => Bool.noConfusion h
+  | .tern .., h => Bool.noConfusion h
+  | .ite .., h => Bool.noConfusion h
+
+end
+
+end NativeRustcX64
+
+namespace ProverX64V3Clmul.KeccakGkr.Prove
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+
+@[expose] public section
+
+/-- `sums`' capacity's and length's ghosts. -/
+def badS (j : Nat) : Bool := j == 81 || j == 83
+
+/-- `c1153`'s words that are no ghost-only word of `c1018` off `81` and `83`: `sums`' capacity,
+`n`, `n >> 32`. -/
+def nWords : List Write :=
+  [⟨0, 72, 8, .var 81⟩, ⟨0, 320, 8, .var 83⟩, ⟨0, 544, 8, .bin .shr .W64 (.var 83) (.lit 32)⟩]
+
+end
+
+end ProverX64V3Clmul.KeccakGkr.Prove

@@ -3,18 +3,23 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSites
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Witness.TranscriptTier
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
 
 /-!
-# The dispatch kit's vtable premise is satisfiable
+# The dispatch kit's premises are satisfiable
 
-`proveVt_sat`: with every label at `0`, a memory of `48` zero bytes holds site 1's vtable
-(`ProveVt`). Apart from `DispKitSites`: `ProverAsm.Witness.Commit` declares a global
-`Kraken.Labels` instance, which a site importing it would elaborate against instead of the host's.
+`kitD1` and `kitI1` (`DispKitSites`) are the kit's hypotheses on the code; `proveVt_sat` is a memory
+with the job's vtable (`ProveVt`); the run's blocks may be none (`∀ b ∈ [], 0 < b.2`). Apart from
+`DispKitSites`: `ProverAsm.Witness.Commit` declares a global `Kraken.Labels` instance, which sites
+importing `DispKitSites` must not see.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 ProverAsm.Runtime
+
+public section
 
 /-! ## The vtable's premise -/
 
@@ -37,5 +42,7 @@ theorem proveVt_sat : @ProveVt zLabels (fun _ ↦ True) vtMem kitK1.vt kitK1.tra
     ProverAsm.Witness.Commit.noWrap_of (by decide), fun _ _ ↦ trivial⟩
 
 #guard_axioms proveVt_sat
+
+end
 
 end ProverX64V3Clmul.KeccakGkr.Prove

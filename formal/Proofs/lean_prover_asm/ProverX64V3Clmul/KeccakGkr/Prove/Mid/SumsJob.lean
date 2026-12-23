@@ -49,34 +49,41 @@ theorem sumsR_cases (he : Entry c) (hp883 : P883 c g d0) (hf : FoldsT c g tns d0
   · exact .inl (fr (a := 336) (by decide) (by decide) h)
   · exact .inl (fr (a := 104) (by decide) (by decide) h)
   · -- the groups' buffer
+    change InRange (g 101) (24 * (groupsM c).length) p at h
     obtain ⟨b, hb, hin⟩ := capBl_byte (size := 24) hp883.groupsLen.2 (le_refl _) h
-    exact .inr (.inl ⟨b, in702 (by simp [blk702, hb]), hin⟩)
+    exact .inr (.inl ⟨b, in702 (by simp only [blk702, List.mem_append, List.mem_cons]; simp [hb]),
+      hin⟩)
   · -- a group's slots
-    obtain ⟨sp, o, hsp, ho, -, d1, -, -⟩ := hp883.groups.2 i hi
+    have hi' : i < (groupsM c).length := hi
+    obtain ⟨sp, o, hsp, ho, -, d1, -, -⟩ := hp883.groups.2 i hi'
+    have ho' : o + (groupsM c)[i].2.length ≤ (slotsM c (groupsM c)[i].1).length := ho
     have hspi : (y2 c g tns d0.dmem).sps.getD i 0 = sp := by
-      simp only [y2, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
-        Option.map_some, Option.getD_some, spOf]
+      show ((List.range (groupsM c).length).map (spOf g d0.dmem)).getD i 0 = sp
+      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi']
       exact ProverX64V3Clmul.Pool.GPowers.ofNat_wordOf (wordAt_of_usizeAt d1)
     have hgi : (groupsM c).getD i (0, []) = (groupsM c)[i] := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']; rfl
     change InRange ((y2 c g tns d0.dmem).sps.getD i 0) (8 * ((groupsM c).getD i (0, [])).2.length) p
       at h
     rw [hspi, hgi, hsp] at h
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange h
-    rw [add_add_ofNat] at *
+    rw [add_add_ofNat]
     have hin : InRange (slotsBuf g (groupsM c)[i].1) (8 * (slotsM c (groupsM c)[i].1).length)
         (slotsBuf g (groupsM c)[i].1 + BitVec.ofNat 64 (8 * o + j)) := inRange_of_lt _ (by omega)
-    unfold slotsBuf at hin ⊢
-    split at hin
-    · rename_i hk0
-      rw [hk0] at hin
+    by_cases hk0 : (groupsM c)[i].1 = 0
+    · have hsb : slotsBuf g (groupsM c)[i].1 = g 103 := by simp [slotsBuf, hk0]
+      rw [hsb, hk0] at hin
+      rw [hsb]
       obtain ⟨b, hb, hin'⟩ := capBl_byte (size := 8) hp883.slots0.2 (le_refl _) hin
-      exact .inr (.inl ⟨b, in702 (by simp [blk702, hb]), hin'⟩)
-    · rename_i hk0
+      exact .inr (.inl ⟨b, in702 (by simp only [blk702, List.mem_append, List.mem_cons]; simp [hb]),
+        hin'⟩)
+    · have hsb : slotsBuf g (groupsM c)[i].1 = g 105 := by simp [slotsBuf, hk0]
       rcases (show (groupsM c)[i].1 = 1 ∨ 2 ≤ (groupsM c)[i].1 by omega) with hk1 | hk2
-      · rw [hk1] at hin
+      · rw [hsb, hk1] at hin
+        rw [hsb]
         obtain ⟨b, hb, hin'⟩ := capBl_byte (size := 8) hp883.slots1.2 (le_refl _) hin
-        exact .inr (.inl ⟨b, in702 (by simp [blk702, hb]), hin'⟩)
+        exact .inr (.inl ⟨b, in702 (by simp only [blk702, List.mem_append, List.mem_cons]; simp [hb]),
+          hin'⟩)
       · rw [slotsM_ge2 hk2] at hin
         unfold InRange at hin
         simp at hin
@@ -85,6 +92,7 @@ theorem sumsR_cases (he : Entry c) (hp883 : P883 c g d0) (hf : FoldsT c g tns d0
     have hl : (groupsM c).length ≤ (g 107).toNat := by
       have hgl : (groupsM c).length < 2 ^ 64 := lt_of_le_of_lt hp883.groupsLen.2 (g 100).isLt
       rw [hf.2.1, toNat_ofNat_lt hgl]
+    change InRange (g 108) (56 * (groupsM c).length) p at h
     obtain ⟨b, hb, hin⟩ := capBl_byte (size := 56) hl (le_refl _) h
     exact .inr (.inl ⟨b, List.mem_append_left _ (List.mem_append_right _ hb), hin⟩)
   · exact .inr (.inl ⟨b, List.mem_append_right _ hb, h⟩)
@@ -151,7 +159,8 @@ theorem pre2_at (he : Entry c) {st : MachineState}
   · rcases sumsR_cases he hp883 hf h2 hR with ⟨o, -, ho, rfl⟩ | ⟨b, hb', hin⟩ | ⟨hRd, hm⟩
     · exact he.block_not_stack hr hbuf hb (he.frame_stack (by omega))
     · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart ((List.pairwise_cons.mp hdj).1 b hb')
-        (hr.blockNw hbuf) (hr.blockNw (List.mem_cons_of_mem _ hb')) hb hin
+        (hr.blockNw hbuf) (hr.blockNw (List.mem_cons_of_mem _ hb')) hin
+        (hb : InRange (sumsBl c g).1 (sumsBl c g).2 p)
     · rcases (hr.blocks _ hbuf).2 p hb with h | h | h
       · exact (he.rd p hRd).1 h
       · exact not_unm_of_isSome hm h
