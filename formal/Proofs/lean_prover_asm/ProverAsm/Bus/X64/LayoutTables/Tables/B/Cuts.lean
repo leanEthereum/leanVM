@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Labels
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.Labels
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Cuts
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.W1
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.F.Cuts
 
 /-!
@@ -87,6 +88,31 @@ def bWS : List Write :=
 
 /-- After `col(pc, 1)`: its form at the frame's 1416, the `Flushes` at 1176; `malloc(8)` returns to 421. -/
 def bC : Cut2 := cutB 419 bR3 bWS (ret := 421)
+
+/-! ## `col(fp, 0)`, inline, and `state_derived`
+
+`col(fp, 0)` built inline: its key's buffer (`malloc(8)`, ghost 48, region 50), its leaf (`malloc(544)`, ghost 49,
+region 51), a record at the frame's 408; then `state_derived(pc, fp, col(pc, 1), col(fp, 0))`. -/
+
+/-- After `malloc(8)` for `col(fp, 0)`'s key, its result RAX (ghost 48); `handle_alloc_error` returns to 3808. -/
+def bM1 : Cut2 := cutB 421 (bR1 ++ [(.rax, .var 48)]) bWS (ret := 3808)
+
+/-- The key's buffer (region 50); `malloc(544)` returns to 427. -/
+def bB1 : Cut2 := cutB 423 (bR1 ++ [(.rax, .ptr 50 0)]) bWS [(48, 8)] (ret := 427)
+
+/-- After `malloc(544)`, the key `[fp]` in its buffer (R15); `handle_alloc_error` returns to 3813. -/
+def bM2 : Cut2 := cutB 427 (bR1 ++ [(.r15, .ptr 50 0), (.rax, .var 49)]) (bWS ++ keyW 50 [.var 32]) [(48, 8)]
+  (ret := 3813)
+
+/-- The leaf (region 51). -/
+def bB2 : Cut2 := cutB 429 (bR1 ++ [(.r15, .ptr 50 0), (.rax, .ptr 51 0)]) (bWS ++ keyW 50 [.var 32])
+  [(48, 8), (49, 544)]
+
+/-- `col(fp, 0)` a record at the frame's 408; `state_derived` returns to 446. -/
+def bSD : Cut2 := cutB 440 bR1 bWS (ret := 446)
+
+/-- After `state_derived`: the `Flushes` at the frame's 1176 its first row; `malloc(8)` returns to 447. -/
+def bS : Cut2 := cutB 446 bR1 bWS (ret := 447)
 
 /-- `bEnd`: phase B done, KECCAK's `Flushes` at the frame's 88, the columns' capacity at 384 and pointer at 376,
 their length in RBX; `free` (the cells' `Vec`) returns to 1294 at phase C's `malloc`. -/

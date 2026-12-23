@@ -10,9 +10,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Kit
 
 `bC3`'s leaf runs the inlined `cols(KECCAK_HEAD, ["o_x0", "o_x1"])`, whose two loops read `KECCAK_HEAD`'s names in
 the label regions (the walk unrolls them), and the `place` columns (`.LCPI1172_3`, `.LCPI1172_4`): its walk starts
-with the words of the label regions up to 30 (`walkB`). It overwrites the columns' header at the frame's 1176 with `Flushes::default()`: the columns
-are then split, their capacity and pointer the copies at 384 and 376 (`known_same`, `ColumnsAt.split`), their length
-in RBX. Then `col(pc, 1)` (`bC3_step`).
+with the words of the label regions up to 30 (`walkB`). It overwrites the columns' header at the frame's 1176 with
+`Flushes::default()`: the columns are then split, their capacity and pointer the copies at 384 and 376 (`known_same`,
+`ColumnsAt.split`), their length in RBX. Then `col(pc, 1)` (`bC3_step`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables

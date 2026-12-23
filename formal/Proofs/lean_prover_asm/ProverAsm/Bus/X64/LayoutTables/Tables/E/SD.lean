@@ -156,7 +156,7 @@ theorem eSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
   have hrdx : (reg st1.data .rdx).toNat = 1 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
     exact gE_col (i := 1) hA.p.1.1.2.1 (by decide)
-  exact g_stateDerived (r0 := rEN) (fs0 := []) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl
+  exact g_stateDerived (r0 := rEN) (fs0 := []) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl (by decide) rfl
     rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) eSD_call
     (by decide) hr1 hr2 hr5 hr6 hrsi hrdx (by decide) (by decide)
 
