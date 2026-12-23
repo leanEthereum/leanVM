@@ -172,12 +172,12 @@ def σG1_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 
 def σG1_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.load 7 0 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
 
 /-- `wG1`'s leaf 2 to `gC2`. -/
-def σG1_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.load 7 0 8))]
+def σG1_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.load 7 0 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 4 4) (.lit 8))))]
 
 theorem wG1_edges :
     (callOk2 σG1_0 [] [] (gC 1) (iC 2) 7 wG1.S0 dirtyAll [(5, 0, 56)] [] &&
       edgeOk2 σG1_1 (gC 1) (cC 2) 7 wG1.S1 dirtyAll &&
-      edgeOk2 σG1_2 (gC 1) (gC 2) 8 wG1.S2 dirtyAll) = true := by
+      edgeOk2 σG1_2 (gC 1) (gC 2) 7 wG1.S2 dirtyAll) = true := by
   decide +kernel
 
 /-- `wC1`'s leaf 1 to `loC1`. -/
@@ -235,12 +235,12 @@ def σG2_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 
 def σG2_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.load 7 0 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
 
 /-- `wG2`'s leaf 2 to `gC3`. -/
-def σG2_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.load 7 0 8))]
+def σG2_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.load 7 0 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.var 28) (.lit 8))))]
 
 theorem wG2_edges :
     (callOk2 σG2_0 [] [] (gC 2) (iC 3) 7 wG2.S0 dirtyAll [(5, 0, 56)] [] &&
       edgeOk2 σG2_1 (gC 2) (cC 3) 7 wG2.S1 dirtyAll &&
-      edgeOk2 σG2_2 (gC 2) (gC 3) 8 wG2.S2 dirtyAll) = true := by
+      edgeOk2 σG2_2 (gC 2) (gC 3) 7 wG2.S2 dirtyAll) = true := by
   decide +kernel
 
 /-- `wC2`'s leaf 1 to `loC2`. -/
@@ -298,12 +298,12 @@ def σG3_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load
 def σG3_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load 7 0 8)), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
 
 /-- `wG3`'s leaf 2 to `gC4`. -/
-def σG3_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load 7 0 8)), (38, (.load 6 8 4)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+def σG3_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load 7 0 8)), (38, (.load 6 8 4)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 8 4) (.lit 8))))]
 
 theorem wG3_edges :
     (callOk2 σG3_0 [] [] (gC 3) (iC 4) 7 wG3.S0 dirtyAll [(5, 0, 56)] [] &&
       edgeOk2 σG3_1 (gC 3) (cC 4) 7 wG3.S1 dirtyAll &&
-      edgeOk2 σG3_2 (gC 3) (gC 4) 8 wG3.S2 dirtyAll) = true := by
+      edgeOk2 σG3_2 (gC 3) (gC 4) 7 wG3.S2 dirtyAll) = true := by
   decide +kernel
 
 /-- `wC3`'s leaf 1 to `loC3`. -/
@@ -355,7 +355,7 @@ theorem wLo3_edges :
   decide +kernel
 
 /-- `wG4`'s leaf 0 to `gC5`. -/
-def σG4_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (42, (.load 3 40 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+def σG4_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (42, (.load 3 40 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 12 4) (.lit 8))))]
 
 /-- `wG4`'s leaf 1 to `iC5`. -/
 def σG4_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
@@ -364,7 +364,7 @@ def σG4_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 
 def σG4_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
 
 theorem wG4_edges :
-    (edgeOk2 σG4_0 (gC 4) (gC 5) 8 wG4.S0 dirtyAll &&
+    (edgeOk2 σG4_0 (gC 4) (gC 5) 7 wG4.S0 dirtyAll &&
       callOk2 σG4_1 [] [] (gC 4) (iC 5) 7 wG4.S1 dirtyAll [(5, 0, 56)] [] &&
       edgeOk2 σG4_2 (gC 4) (cC 5) 7 wG4.S2 dirtyAll) = true := by
   decide +kernel
@@ -465,6 +465,9 @@ def keepR : List (Nat × Nat) := FillJobSet.keep.map fun q => (q.1 + 8, q.2)
 `buf`. -/
 def frameOk (buf : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 2336)] && keepR.all (fun q => untouched S 0 q.1 q.2) && (!buf || untouched S 0 288 2048)
+
+/-- RSP at `OnceLock::initialize`'s calls: the callees' return slot. -/
+theorem wOp_rsp : wOp.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
 /-- The end's RSP, past the guard. -/
 theorem wHd_rsp : wHd.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Block.Set.Start
 public import ProverAsm.Layout.FillJob.Lookups
+public import ProverAsm.Layout.FillJob.Block.Tables
 
 /-!
 # `SET`'s block closure: the facts at its cuts
@@ -91,9 +92,6 @@ def valG : Nat → Nat
 section
 variable [Kraken.Labels] (B : Blk)
 
-/-- `TABLES` built: its `Once` word `0`. -/
-def Built (d : DataMem) : Prop := WordAt d (addrOf gPowTablesLabel + 48#64) 4 0
-
 /-- **Every cut's facts but the start's**: the direction flag clear, the runtime, the live slots the start's. -/
 def Com (d : MachineData) : Prop :=
   d.df = false ∧ BlockRt B.rt B.T B.tbs B.off B.σ0 B.lines B.m0.dmem d.dmem ∧
@@ -105,10 +103,14 @@ def RowF (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (g 26).toNat = j ∧ j < B.cnt ∧ g 27 = BitVec.ofNat 64 B.start ∧ (g 36).toNat = B.cnt ∧
     BufAt d.dmem (rspOf B.m0 + BitVec.ofNat 64 FillJobSet.bufOff) (B.bufAt j)
 
+/-- **The row** at `a`, row `j` of the block: its 16 bytes are bytes the claims read, not wrapping. -/
+def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
+  SrowAt d.dmem a (B.row j) ∧ NoWrap a 16 ∧ ∀ i < 16, B.a.reads (a + BitVec.ofNat 64 i)
+
 /-- **Before site `s` of row `j`**: the row (ghost 23, R12's 37), its `Op` `SET o k` (28, and the immediate's limbs
 29, 30, 31), the values of the sites before `s`, site `s`'s index (38, but at site 3). -/
 def SiteF (j s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ o k, B.ctx.prog.getD (B.row j).pc default = .set o k ∧ g 37 = g 23 ∧ SrowAt d.dmem (g 23) (B.row j) ∧
+  ∃ o k, B.ctx.prog.getD (B.row j).pc default = .set o k ∧ g 37 = g 23 ∧ RowAt B j (g 23) d ∧
     g 28 = BitVec.ofNat 64 o ∧ g 29 = kWord (k.limb 0) ∧ g 30 = kWord (k.limb 1) ∧ g 31 = kWord (k.limb 2) ∧
     (∀ s' < s, 1 ≤ s' → g (valG s') = kWord (B.ctx.gAt (idxOfRow (B.row j) o s'))) ∧
     (s ≠ 3 → g 38 = BitVec.ofNat 64 (idxOfRow (B.row j) o s))
@@ -136,10 +138,6 @@ def PhaseF (j s o ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 `TABLES`. -/
 def Gh (g : Nat → BitVec 64) : Prop :=
   g 18 = B.y.clo ∧ g 19 = B.y.cs ∧ g 20 = B.y.ctx ∧ g 21 = off B.y.ta 64 ∧ g 22 = addrOf gPowTablesLabel
-
-/-- **The row** at `a`, row `j` of the block: its 16 bytes are bytes the claims read, not wrapping. -/
-def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
-  SrowAt d.dmem a (B.row j) ∧ NoWrap a 16 ∧ ∀ i < 16, B.a.reads (a + BitVec.ofNat 64 i)
 
 /-- **The facts at the row's load** (`rowC`): the row (region 7, ghost 23). -/
 def AtRow (g : Nat → BitVec 64) (d : MachineData) : Prop :=

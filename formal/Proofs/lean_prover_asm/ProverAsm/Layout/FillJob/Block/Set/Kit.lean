@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.FillJob.Block.Set.Facts
 public import ProverAsm.Layout.FillJob.Block.Set.Walks
 public import ProverAsm.Layout.FillJob.Block.InitCall
+public import ProverAsm.Layout.FillJob.Block.Tables
 
 /-!
 # `SET`'s block closure: what every cut past the start gives
@@ -142,21 +143,6 @@ theorem reads_same (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
-
-/-- **A frame byte** (from the callees' return slot) is off the runtime, data memory at the start, none of `TABLES`'
-56 and in none of its buffers at the start. -/
-theorem frame_byte (hpre : B.Pre) (hS8 : 8 ≤ B.S) {p : BitVec 64}
-    (hp : Block.InFrameB B.m0 FillJobSet.frameSize p) :
-    OffRt B.σ0 B.T B.tbs B.off B.lines p ∧ (B.m0.dmem.get? p).isSome ∧ ¬ T56 p ∧
-      ¬ InRegions (gPowBlocks B.m0.dmem) p := by
-  obtain ⟨-, -, hfr⟩ := offs_of_pre hpre hS8
-  obtain ⟨hoff, hsome⟩ := hfr p hp
-  refine ⟨hoff, hsome, fun hT => not_fillJ_of_frame hpre hS8 hp (fillJ_of_reads (.inr (.inr hT))), ?_⟩
-  rintro ⟨b, hb, hin⟩
-  obtain ⟨-, -, -, -, hstk, -, -, -, ⟨-, hheap⟩, -, -, -, hnw, -, hblk⟩ := hpre
-  rcases inFrameB_cases hS8 hstk hnw hp with h | h
-  · exact hheap b hb p hin (scratchRet_of_scratch h)
-  · exact hblk b hb p hin h
 
 /-- **The facts every cut carries, at the start.** -/
 theorem com_start (hpre : B.Pre) : Com B B.m0 :=
