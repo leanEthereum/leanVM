@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # `Arith`'s (`XOR`, `MUL`) fill trampoline meets the pool's contract
 
-`arith_jobSpec`: the trampoline (`ProverX64V3Clmul.Witness.Closure0Closure24.code`) meets `JobSpec` on every job of
+`arith_jobSpec`: the trampoline (`ProverX64V3Clmul.Witness.Closure0Closure24.code`) meets `FillSpecIn` on every job of
 its fill, under its block closure's contract (`ArithBlockSpec`) and `memcpy`'s. The offsets' facts are
 checked here; the walks are `ArithWalks`'; the piece's frame is `FillJobArith`'s.
 -/
@@ -53,9 +53,9 @@ theorem arith_jobSpec (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure24.co
     (isXor : Bool) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell
+    FillSpecIn rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell
       (FillInv (.arith isXor) y a Fresh d0) (FillJ (.arith isXor) y a) Ready
-      (fillEff (.arith isXor) a) (FillSame (.arith isXor) y a Fresh d0) gPowBlocks :=
+      (fillEff (.arith isXor) a) (FillSame (.arith isXor) y a Fresh d0) gPowBlocks Fresh :=
   tramp_jobSpec hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
     (fun h ↦ absurd h (by decide)) (frameAt isXor) (hspec k hp isXor) T tbs y vt a Fresh d0 Ready
 

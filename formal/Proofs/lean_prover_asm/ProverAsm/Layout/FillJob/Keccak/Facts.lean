@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Keccak.Cuts
 public import ProverAsm.Layout.FillJob.Keccak
-public import ProverAsm.Layout.FillJob.Inv
+public import ProverAsm.Layout.FillJob.SpecIn
 public import ProverAsm.Layout.FillJob.Keccak.Windows
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Witness.X64.Tramp.Run.Kit

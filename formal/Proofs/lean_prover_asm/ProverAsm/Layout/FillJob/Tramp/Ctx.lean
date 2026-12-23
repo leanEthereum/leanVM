@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.FillJob.Tramp.Cuts
 public import ProverAsm.Layout.FillJob.Tramp.Window
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Layout.FillJob.SpecIn
 
 /-!
 # The fills' trampolines: a claim and what each cut carries
@@ -134,11 +135,16 @@ def RtCur (x : Ctx) (d : DataMem) : Prop :=
     ∀ b ∈ σ.live, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p
 
 /-- **The memory at a cut**: the runtime now, `TABLES` in place with its buffers apart from the job's bytes and the
-windows and off the claim's stack, a built `TABLES` as at the entry, the direction flag clear. -/
+windows and off the claim's stack, a built `TABLES` as at the entry (its 56 bytes and its buffers' too), the buffers
+of one built since from the memory the runtime could change at the entry, the direction flag clear. -/
 structure MemOk (x : Ctx) (d : MachineData) : Prop where
   rt : RtCur x d.dmem
   gp : GPowTablesMem (LiveJ x) d.dmem
   built : gPowBlocks x.m0.dmem ≠ [] → gPowBlocks d.dmem = gPowBlocks x.m0.dmem
+  keep : gPowBlocks x.m0.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks x.m0.dmem) p →
+    d.dmem.get? p = x.m0.dmem.get? p
+  newRt : gPowBlocks x.m0.dmem = [] → ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2,
+    RtMem x.σ0 x.T x.lines x.m0.dmem (b.1 + BitVec.ofNat 64 i)
   off : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i)
   df : d.df = false
 

@@ -171,15 +171,15 @@ end
 section
 variable [Host] {k : Nat}
 
-/-- **`KECCAK`'s fill's trampoline meets the pool's contract**, under the block closure's and
-`memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`. -/
+/-- **`KECCAK`'s fill's trampoline meets the pool's contract on claims that hand out only `Fresh`**
+(`FillSpecIn`), under the block closure's and `memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`. -/
 theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cell : BitVec 64}
     (hspec : KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : Sb + 51600 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
-      (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks := by
-  rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
+    FillSpecIn rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
+      (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks Fresh := by
+  rintro cl hcl σ lines m ⟨⟨hpre, hheap, hrt, hts, hoff⟩, hF⟩
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, -, hinv, -, hdf⟩ := hpre
   let x : Ctx := ⟨m, rt, S, Sb, T, tbs, off, σ, lines, cl, y, a, Fresh, d0⟩
   have hx : Ok x :=
@@ -189,9 +189,14 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
   rw [hentry]
   refine (keccak_claim (x := x) hp hx hspec hmc).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
   obtain ⟨hpc, hsp, hsv, hdf', ⟨σ', hc⟩, hdone, hso⟩ := h
-  refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap⟩
+  -- `TABLES`' buffers at the return: the entry's, or new and so of the runtime's memory there
+  have hold := gPow_heapOld hrt.2.1 hts hc.heap hc.built hc.newRt
+  -- the blocks the claim keeps: `TABLES`' buffers, from the bytes of those it handed out
+  have hleak := ProverAsm.Layout.TableFill.newLiveIn_of_bytes hc.rtAt.2.1 (fun b hb ↦ (hc.heap b hb).1) hc.newLive
+  refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap, hold, hleak⟩
   refine fill_claimPost hinv hx.layout hc.tables (fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
-    hc.built (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn)) (fun p hK hR ↦ hso p ?_) hsv hdf'
+    hc.built hc.keep (gPow_fresh_of_claim hc.rtStep hc.heap hold hF) (fun p ⟨kk, hk⟩ ↦ ?_)
+    (fun p hw hn ↦ hso p (hx.winKept hw hn)) (fun p hK hR ↦ hso p ?_) hsv hdf'
   · rw [hdone kk p hk, fillEff_eq, get?_wordsEff_of hx.layout.noWrap hx.layout.apart cl m.dmem hk]
   · rintro (h | (h | h | ⟨i, hi, h⟩ | h | h) | h)
     · exact hR (.inl h)

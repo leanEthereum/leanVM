@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # `JUMP`'s fill trampoline meets the pool's contract
 
-`jump_jobSpec`: the trampoline (`ProverX64V3Clmul.Witness.Closure2Closure2.code`) meets `JobSpec` on every job of
+`jump_jobSpec`: the trampoline (`ProverX64V3Clmul.Witness.Closure2Closure2.code`) meets `FillSpecIn` on every job of
 its fill, under its block closure's contract (`JumpBlockSpec`) and `memcpy`'s. The offsets' facts are
 checked here; the walks are `JumpWalks`'; the piece's frame is `FillJobJump`'s.
 -/
@@ -54,8 +54,8 @@ theorem jump_jobSpec (hp : Placed ProverX64V3Clmul.Witness.Closure2Closure2.code
     (hspec : FillJobJump.JumpBlockSpec rt Sb) (hmc : MemcpySpec Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob .jump y.data vt a.height) cell (FillInv .jump y a Fresh d0) (FillJ .jump y a)
-      Ready (fillEff .jump a) (FillSame .jump y a Fresh d0) gPowBlocks :=
+    FillSpecIn rt S T tbs off (fillJob .jump y.data vt a.height) cell (FillInv .jump y a Fresh d0) (FillJ .jump y a)
+      Ready (fillEff .jump a) (FillSame .jump y a Fresh d0) gPowBlocks Fresh :=
   tramp_jobSpec hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
     (fun _ ↦ List.mem_cons_self ..) frameAt (hspec k hp) T tbs y vt a Fresh d0 Ready
 

@@ -7,13 +7,15 @@ import ProverAsm.Heavy
 # The fills' trampolines meet the pool's contract
 
 `tramp_jobSpec`: a trampoline of the cut proof (`ARITH`'s, `SET`'s, `DEREF`'s, `JUMP`'s) placed at `k`, whose walks
-pass their checks (`WalksOk`) and whose offsets meet their facts (`OffsOk`, `BufOk`, `CutRegs`), meets `JobSpec` on
-every job of its table's fill (`fillJob kind`), under its block closure's contract (`FillBlockSpec`, the piece's
-frame `fs` and buffer `bo` as the cuts have them, its live slots covering the cuts' frame words) and `memcpy`'s.
+pass their checks (`WalksOk`) and whose offsets meet their facts (`OffsOk`, `BufOk`, `CutRegs`), meets the pool's
+contract on claims that hand out only `Fresh` (`FillSpecIn`, `JobSpecIn` until the join) on every job of its table's
+fill (`fillJob kind`), under its block closure's contract (`FillBlockSpec`, the piece's frame `fs` and buffer `bo` as
+the cuts have them, its live slots covering the cuts' frame words) and `memcpy`'s.
 
 The claim (`claim_step`) returns with the memory facts (`MemOk`: the runtime stepped from the entry, `TABLES` in
-place), the claim's rows in the windows (`WinOk`) and memory changed only on the claim's stack, in the outer memory
-(`Ctx.Out`) and where there was no data memory; `fill_claimPost` turns that into `ClaimPost`.
+place, a built one kept, a new one's buffers from the runtime's memory at the entry), the claim's rows in the windows
+(`WinOk`) and memory changed only on the claim's stack, in the outer memory (`Ctx.Out`) and where there was no data
+memory; `fill_claimPost` turns that into `ClaimPost`, the new buffers `Fresh` by `gPow_fresh_of_claim`.
 -/
 
 namespace ProverAsm.Contract.Layout.FillTramp
@@ -41,8 +43,8 @@ theorem StdFrame.rows {O : Offs} {x : Ctx} {t : Nat} {m : MachineData} (h : StdF
 section
 variable [Host] {O : Offs} {k : Nat}
 
-/-- **A fill's trampoline meets the pool's contract**, under its block closure's contract (`FillBlockSpec`) and
-`memcpy`'s, with `Sb` and `Sm` bytes of stack below the frame. -/
+/-- **A fill's trampoline meets the pool's contract on claims that hand out only `Fresh`**, under its block
+closure's contract (`FillBlockSpec`) and `memcpy`'s, with `Sb` and `Sm` bytes of stack below the frame. -/
 theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk O code (jumpTable code))
     (ho : OffsOk O) (hb : BufOk O) (hcr : CutRegs O) {kind : TableKind}
     (hentry : code[0]? = some (.label (fillTrampoline kind))) (hn : O.nCols = kind.nCommittedColumns)
@@ -53,9 +55,9 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     (hFA : ∀ x : Ctx, x.kind = kind → ∀ t m, StdFrame O x t m → FA x.y x.a t m)
     (hbs : FillBlockSpec rt Sb kind k O.hd O.tl fs bo keep regs FA) (T : Nat) (tbs : Nat → BitVec 64)
     (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
-      (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks := by
-  rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
+    FillSpecIn rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
+      (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks Fresh := by
+  rintro cl hcl σ lines m ⟨⟨hpre, hheap, hrt, hts, hoff⟩, hF⟩
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, -, hinv, -, hdf⟩ := hpre
   let x : Ctx := ⟨m, rt, S, Sb, Sm, T, tbs, off, σ, lines, cl, kind, y, a, Fresh, d0⟩
   have hx : Ok O x :=
@@ -68,12 +70,19 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     fun st' h ↦ h.imp (fun h ↦ ?_) id
   obtain ⟨hpc, hsp, hsv, hso, hM, hW⟩ := h
   obtain ⟨σ', hrt', hts', hjh, hown, hlive, hnew, hfresh⟩ := hM.rt
-  refine ⟨hpc, hsp, σ', lines, ?_, ⟨hrt', hts', fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), hlive, hown, hfresh⟩, hjh⟩
+  have hstep : RtStep rt T tbs off σ lines σ' lines m st'.data :=
+    ⟨hrt', hts', fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), hlive, hown, hfresh⟩
+  -- `TABLES`' buffers at the return: the entry's, or new and so of the runtime's memory there
+  have hold := gPow_heapOld hrt.2.1 hts hjh hM.built hM.newRt
+  -- the blocks the claim keeps: `TABLES`' buffers, from the bytes of those it handed out
+  have hleak := ProverAsm.Layout.TableFill.newLiveIn_of_bytes hrt'.2.1 (fun b hb ↦ (hjh b hb).1) hnew
+  refine ⟨hpc, hsp, σ', lines, ?_, hstep, hjh, hold, hleak⟩
   -- the windows of the height: the claim's rows the effect's, the others the entry's
   have heff : ∀ p, InRegions (fillColRegions kind a) p → st'.data.dmem.get? p = (fillEff kind a cl m.dmem).get? p :=
     fun p hq ↦ winMem_eff hx.layout hW (wr_stop x) hq
   refine fill_claimPost hinv hx.layout (gPowTablesMem_mono hM.gp fun _ _ ↦ trivial)
-    (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built (fun p hq ↦ heff p (fillW_windows hq))
+    (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built hM.keep (gPow_fresh_of_claim hstep hjh hold hF)
+    (fun p hq ↦ heff p (fillW_windows hq))
     (fun p hq hn ↦ (heff p hq).trans (fillEff_get?_not hx.layout cl m.dmem hn)) (fun p hK hR ↦ hso p ?_) hsv hM.df
   -- a byte the claim may change is in `RtFrame` or among the end's bytes
   rintro (h | (h | h | h | h) | h)

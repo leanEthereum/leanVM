@@ -212,7 +212,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     rfl
   rw [est]
   refine hrun.mono fun st' h ↦ h.elim (fun ⟨hpc', hpost⟩ ↦ .inl ?_) .inr
-  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, -⟩ := hpost
+  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, h56'⟩ := hpost
   obtain ⟨⟨⟨fB, ft, ⟨σ0', -⟩, hdone, -⟩, hrows, -⟩, -⟩ := hA.p
   obtain ⟨f20, f21, f22, f23, f24, f25⟩ := fB
   have hft := hx.frTop
@@ -238,6 +238,18 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     · rw [hrspd] at h
       obtain ⟨i, hi, rfl, -⟩ := hx.frameAt h
       exact (hx.frameByte hi).2.1
+  -- a built `TABLES`' buffers: off the piece's stack and frame, off `TABLES`' 56 bytes, none of the runtime's
+  have hbk : gPowBlocks d.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks d.dmem) p →
+      st'.data.dmem.get? p = d.dmem.get? p := by
+    rintro hne p (h | ⟨b, hb, hin⟩)
+    · exact h56' hne p h
+    obtain ⟨j, hj, rfl⟩ := eq_add_off hin
+    refine hso _ ?_
+    rintro (h | h | h | h)
+    · exact (hc.apart b hb j hj).2.2 (stk _ (.inl h))
+    · exact (hc.apart b hb j hj).2.2 (stk _ (.inr h))
+    · exact (hc.apart b hb j hj).1 (.inr (.inr (.inr h)))
+    · exact JobHeap.not_rtMem hc.rtAt.2.1 hc.heap hb hj h
   have notW_out : ∀ p, ¬ x.Out p → ¬ scratchRet x.m0 x.S p → ¬ Unm x.m0 p → ¬ W p := by
     rintro p ho hs hu ⟨h | h | h | h | h | ⟨i, hi, h⟩, -⟩
     · exact hs (stk p (.inl h))
@@ -389,7 +401,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     subst hq
     exact alignAt_ok (o := 8) hx (show g 20 = _ from f20) (by decide) (by decide)
   · -- the facts at the piece's end
-    refine ⟨⟨⟨f20, f21, f22, f23, f24, f25⟩, ft, ⟨σ', hc.block hx hk0 hst hheap htab hnew hbuilt hfresh⟩,
+    refine ⟨⟨⟨f20, f21, f22, f23, f24, f25⟩, ft, ⟨σ', hc.block hx hk0 hst hheap htab hnew hbuilt hfresh hbk⟩,
       fun c p hp ↦ ?_, hdf'⟩, hrows, ?_⟩
     · have hcol := inWords_col hp (Nat.min_le_right _ _)
       have hJ := hx.col_J hcol

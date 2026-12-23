@@ -88,8 +88,8 @@ end
 section
 variable [Host] {O : Offs} {x : Ctx} {k : Nat}
 
-/-- **The memory facts after the piece**: the runtime stepped from the cut's (`RtStep`), `TABLES` built or kept,
-its new buffers from the runtime's memory. -/
+/-- **The memory facts after the piece**: the runtime stepped from the cut's (`RtStep`), `TABLES` built or kept
+(its 56 bytes and its buffers' with it), its new buffers from the runtime's memory. -/
 theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 : Kept x.m0.dmem m.dmem)
     {σ σ' : RtState} (hown : ∀ p, σ.own p → RtMem x.σ0 x.T x.lines x.m0.dmem p)
     (hlive : ∀ b ∈ x.σ0.live, (∀ i < x.T, b ≠ lineBlock (x.lines i)) → b ∈ σ.live)
@@ -100,7 +100,9 @@ theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 :
     (hnew' : ∀ p, NewLive σ σ' x.T x.lines x.lines p → InRegions (gPowBlocks m'.dmem) p)
     (hbuilt : gPowBlocks m.dmem ≠ [] → gPowBlocks m'.dmem = gPowBlocks m.dmem)
     (hfresh : gPowBlocks m.dmem = [] → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2,
-      RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i)) (hdf : m'.df = false) : MemOk x m' := by
+      RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i))
+    (hkept : gPowBlocks m.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks m.dmem) p → m'.dmem.get? p = m.dmem.get? p)
+    (hdf : m'.df = false) : MemOk x m' := by
   obtain ⟨hrt', htls', -, hlv, hown', hfr'⟩ := hstep
   have back : ∀ p, RtMem σ x.T x.lines m.dmem p → RtMem x.σ0 x.T x.lines x.m0.dmem p :=
     fun p h ↦ rtMem_back hown hk0 h
@@ -113,7 +115,8 @@ theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 :
   refine ⟨⟨σ', hrt', htls', hjh, fun p ho ↦ ?_, fun b hb hnl ↦ hlv b (hlive b hb hnl) hnl, fun p hp ↦ ?_,
       fun b hb hb0 p hp ↦ (Classical.em (b ∈ σ.live)).elim (fun hbs ↦ hfr b hbs hb0 p hp)
         fun hbs ↦ back p (hfr' b hb hbs p hp)⟩,
-    gPowTablesMem_of_blocks hgp fun b hb ↦ ?_, fun hne ↦ ?_, fun b hb i hi hs ↦ ?_, hdf⟩
+    gPowTablesMem_of_blocks hgp fun b hb ↦ ?_, fun hne ↦ ?_, fun hne p hp ↦ ?_, fun h0 b hb i hi ↦ ?_,
+    fun b hb i hi hs ↦ ?_, hdf⟩
   · exact back p (hown' p ho)
   · obtain ⟨b, hb, hn, hnl, hin⟩ := hp
     by_cases hbs : b ∈ σ.live
@@ -127,6 +130,12 @@ theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 :
     · exact fun i hi ↦ ⟨fun hj ↦ hx.jRt hj (h i hi), fun hw ↦ hx.jRt (hx.winJ hw) (h i hi)⟩
   · have hne' : gPowBlocks m.dmem ≠ [] := by rw [hM.built hne]; exact hne
     rw [hbuilt hne', hM.built hne]
+  · -- a built `TABLES` and its buffers, kept by the piece as by the cuts before it
+    have hne' : gPowBlocks m.dmem ≠ [] := by rw [hM.built hne]; exact hne
+    exact (hkept hne' p (by rw [hM.built hne]; exact hp)).trans (hM.keep hne p hp)
+  · rcases blk b hb with h | h
+    · exact hM.newRt h0 b h i hi
+    · exact h i hi
   · rcases blk b hb with h | h
     · exact hM.off b h i hi hs
     · exact hx.stackRt hs (h i hi)
@@ -249,7 +258,19 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
   rw [hst]
   refine (hspec x.T x.tbs x.off x.y x.a x.Fresh st.data.dmem σ x.lines t st.data hpre).mono fun st' h ↦
     h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
-  obtain ⟨hrsp', hdf', hk, hbuf', hkeepP, hregsP, σ', hstep, hjh', hgp', hnew', hbuilt', hfresh', hso, -⟩ := hpost
+  obtain ⟨hrsp', hdf', hk, hbuf', hkeepP, hregsP, σ', hstep, hjh', hgp', hnew', hbuilt', hfresh', hso, h56'⟩ := hpost
+  -- a built `TABLES`' buffers: off the piece's stack and frame, off `TABLES`' 56 bytes, none of the runtime's
+  have hkept : gPowBlocks st.data.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks st.data.dmem) p →
+      st'.data.dmem.get? p = st.data.dmem.get? p := by
+    rintro hne p (h | ⟨b, hb, hin⟩)
+    · exact h56' hne p h
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+    refine hso _ ?_
+    rintro (h | h | h | h)
+    · exact hM.off b hb j hj (below _ (by simp only [scratch, scratchRet, InRange] at h ⊢; omega)).1
+    · exact hM.off b hb j hj (above _ h).1
+    · exact (gPowBlocks_live hM.gp b hb j hj).1 (t56J h)
+    · exact JobHeap.not_rtMem hrt.2.1 hjh hb hj h
   -- what the piece may change, but the live frame words
   let KeepByte : BitVec 64 → Prop := fun p ↦
     ∃ o ∈ keep, ∃ i < o.2, p = rspOf st.data + BitVec.ofNat 64 (o.1 + i)
@@ -337,7 +358,7 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
   · simp [c730, base] at hq
   · -- the facts at the piece's end
     have hdfm : st'.data.df = false := hdf'
-    have hM' := MemOk.ofPiece hx hM hk0 hown hlive hnew hfr hstep hjh' hgp' hnew' hbuilt' hfresh' hdfm
+    have hM' := MemOk.ofPiece hx hM hk0 hown hlive hnew hfr hstep hjh' hgp' hnew' hbuilt' hfresh' hkept hdfm
     have hW' : WinOk x (tk g) 0 0 st'.data.dmem := hW.frame hframe (fun p hp hwin ↦ by
       rcases hp.1 with h | h | h | h
       · exact hx.stk_notWin (below _ (by simp only [scratch, scratchRet, InRange] at h ⊢; omega)).1 hwin
