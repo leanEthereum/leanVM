@@ -44,7 +44,7 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     (lf.stop = .at 2022 ∧ A.i = 2009 ∧ edgeS4 [] A cF1 lf.S = true) ∨
     (lf.stop = .at 2027 ∧ A.i = 2022 ∧ edgeS4 [] A cF2 lf.S = true) ∨
     (lf.stop = .at 2060 ∧ A.i = 2027 ∧ edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S = true) ∨
-    (lf.stop = .at 2060 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
+    (lf.stop = .at 2060 ∧ k < 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
     (lf.stop = .at 2158 ∧ k = 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 (σ5 lf.S) A c5 lf.S = true) ∨
     ∃ l r, lf.stop = .call l r ∧ r = A.ret ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
       ((l = "free" ∧ r = 2022 ∧ lf.S.reg .rdi = some (.var 211) ∧ (padCond, false) ∈ lf.conds ∧
@@ -75,8 +75,8 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
       split at h
       next h5 => exact .inr (.inr (.inr (.inl ⟨rfl, by simpa using h5, h⟩)))
       next h5 =>
-        simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-        exact .inr (.inr (.inr (.inr (.inl ⟨rfl, h.1, h.2⟩))))
+        simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+        exact .inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩))))
     split at h
     next h6 =>
       obtain rfl : j = 2158 := by simpa using h6
@@ -429,7 +429,7 @@ theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have hrs : c4.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := c4) hp hA wk4_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -673,7 +673,7 @@ theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hrs : cF1.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cF1) hp hAF wkF1_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hAF hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -710,7 +710,7 @@ theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hrs : cF2.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cF2) hp hA wkF2_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h

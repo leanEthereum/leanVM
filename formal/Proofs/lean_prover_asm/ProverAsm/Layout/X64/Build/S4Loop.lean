@@ -259,7 +259,7 @@ theorem cH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have hrs : (cH t).rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cH t) hp hA hwk fun lf hl st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, -, hi, -⟩ | ⟨l, r, hs, hr, -⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -494,7 +494,7 @@ theorem cN_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have hi : (cN t).i = 2068 := rfl
   refine walkS4 (A := cN t) hp hA hwk fun lf hl st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, -, hi', -⟩ |
     ⟨-, -, hi', -⟩ | ⟨l, r, hs, hr, -, hc⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -624,7 +624,7 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     Eventually (step1 Host.exe) (fun st2 => (∃ g,
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) (cRf t) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨
-      (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
+      (t < 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨
       (t = 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) c5 (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨ AtStop st2) st := by
@@ -634,7 +634,7 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hi : (cFl t).i = 2113 := rfl
   refine walkS4 (A := cFl t) hp hA hwk fun lf hl st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨hs, -, hok⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨hs, ht5, -, hok⟩ |
     ⟨hs, ht5, -, hok⟩ | ⟨l, r, hs, hr, -, -⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr (.inr (.inr h))
@@ -644,7 +644,7 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · rw [hs] at hpc
     have he : ∀ j < 200, gOf [] ((cFl t).envAt k g st.data) j = g j :=
       fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
-    exact .done _ (.inr (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
+    exact .done _ (.inr (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
       (fun _ h => absurd h List.not_mem_nil) hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩))
@@ -668,7 +668,7 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cRf t)
       (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g,
+    Eventually (step1 Host.exe) (fun st2 => (t < 5 ∧ ∃ g,
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨
       (t = 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
@@ -679,7 +679,7 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hi : (cRf t).i = 2125 := rfl
   refine walkS4 (A := cRf t) hp hA hwk fun lf hl st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨hs, -, hok⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨hs, ht5, -, hok⟩ |
     ⟨hs, ht5, -, hok⟩ | ⟨l, r, hs, hr, -, hc⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr (.inr h)
@@ -689,7 +689,7 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · rw [hs] at hpc
     have he : ∀ j < 200, gOf [] ((cRf t).envAt k g st.data) j = g j :=
       fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
-    exact .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
+    exact .done _ (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
       (fun _ h => absurd h List.not_mem_nil) hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
