@@ -61,12 +61,12 @@ theorem sim_claim {D L : Type} {Rep : D × (Claim → L) → Conf → Prop} {hel
   rw [claimPairs_snd, ← runSteps_eq_foldl, claimPairs_map, runSteps_lift] at h
   exact h
 
-/-- The blocks of `l` run in turn, `130` steps each from their first: `absorbAll` over them, and
+/-- The blocks of `l` run in turn, `131` steps each from their first: `absorbAll` over them, and
 their tasks done. -/
 theorem runTrace_blocks (b : Nat) (rows : Nat → List (List UInt8)) :
     ∀ (l : List Nat) (pcs : Nat → AbsorbPc) (st : Builder), l.Nodup →
       (∀ k ∈ l, pcs k = .start (k * 2 ^ b) (rows k)) →
-      runTrace cx.π (l.flatMap fun k ↦ List.replicate 130 k) pcs st =
+      runTrace cx.π (l.flatMap fun k ↦ List.replicate 131 k) pcs st =
         (absorbAll cx.π b rows l st, fun t ↦ if t ∈ l then .done else pcs t)
   | [], pcs, st, _, _ => by
     refine Prod.ext rfl (funext fun t ↦ ?_)
@@ -167,25 +167,25 @@ theorem mStepsL_eff_blocks {cstep : Claim → Nat → D × (Nat → M) → D × 
       (claimTasks c).foldl
         (fun d i ↦ (runSteps (Ctx.mStepsL cstep first ⟨i, i + 1, c.worker⟩) (d, l0)).1) d := by
   have hm : ∀ c', Ctx.mStepsL cstep first c' =
-      (claimTasks c').flatMap fun i ↦ List.replicate 130 (step (first + i)) := fun c' ↦ by
+      (claimTasks c').flatMap fun i ↦ List.replicate 131 (step (first + i)) := fun c' ↦ by
     simp only [Ctx.mStepsL, claimLabels, List.map_flatMap, List.map_replicate, hc]
   have h1 : ∀ i, Ctx.mStepsL cstep first ⟨i, i + 1, c.worker⟩ =
-      List.replicate 130 (step (first + i)) := fun i ↦ by
+      List.replicate 131 (step (first + i)) := fun i ↦ by
     rw [hm]; simp [claimTasks]
   -- Blocks of distinct tasks, from a state that agrees with `l0` on them.
   have key : ∀ (is : List Nat) (d : D) (l : Nat → M), is.Nodup → (∀ i ∈ is, l (first + i) = l0 (first + i)) →
-      (runSteps (is.flatMap fun i ↦ List.replicate 130 (step (first + i))) (d, l)).1 =
-        is.foldl (fun d i ↦ (runSteps (List.replicate 130 (step (first + i))) (d, l0)).1) d := by
+      (runSteps (is.flatMap fun i ↦ List.replicate 131 (step (first + i))) (d, l)).1 =
+        is.foldl (fun d i ↦ (runSteps (List.replicate 131 (step (first + i))) (d, l0)).1) d := by
     intro is
     induction is with
     | nil => intro _ _ _ _; rfl
     | cons i is ih =>
       intro d l hnd hl
       obtain ⟨hi, hnd⟩ := List.nodup_cons.mp hnd
-      obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc (first + i) 130 d l l0 (hl i List.mem_cons_self)
-      have hX : runSteps (List.replicate 130 (step (first + i))) (d, l) =
-          ((runSteps (List.replicate 130 (step (first + i))) (d, l0)).1,
-            setLoc l (first + i) ((runSteps (List.replicate 130 (step (first + i))) (d, l0)).2
+      obtain ⟨g1, g2⟩ := runSteps_replicate_loc hloc (first + i) 131 d l l0 (hl i List.mem_cons_self)
+      have hX : runSteps (List.replicate 131 (step (first + i))) (d, l) =
+          ((runSteps (List.replicate 131 (step (first + i))) (d, l0)).1,
+            setLoc l (first + i) ((runSteps (List.replicate 131 (step (first + i))) (d, l0)).2
               (first + i))) := Prod.ext g1 g2
       rw [List.flatMap_cons, runSteps_append, List.foldl_cons, hX]
       refine ih _ _ hnd fun i' hi' ↦ ?_

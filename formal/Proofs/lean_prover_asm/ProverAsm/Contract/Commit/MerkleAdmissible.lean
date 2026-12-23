@@ -54,10 +54,10 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
 
 /-! ## The block effect is the claims' -/
 
-/-- A one-task claim's steps: its task's `130` steps. -/
+/-- A one-task claim's steps: its task's `131` steps. -/
 theorem mStepsL_one (first i w : Nat) :
     Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first ⟨i, i + 1, w⟩ =
-      List.replicate 130 (cstep cx p base uptr N cut Arena (fun _ ↦ a) ⟨0, 0, 0⟩ (first + i)) := by
+      List.replicate 131 (cstep cx p base uptr N cut Arena (fun _ ↦ a) ⟨0, 0, 0⟩ (first + i)) := by
   simp [Ctx.mStepsL, claimLabels, claimTasks]
   rfl
 

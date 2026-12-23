@@ -6,18 +6,19 @@ public import ProverAsm.Contract.Commit.MerklePre
 # A block's claim, step by step
 
 The model side of cutting a sink call at its atomic accesses (`Keep/SinkSteps.lean`'s `ClosureSegs`): the
-Merkle sink's effect on a block (`merkleEff`) is its one-block claim's `130` steps `cstep` of the block's
+Merkle sink's effect on a block (`merkleEff`) is its one-block claim's `131` steps `cstep` of the block's
 task, from the claim's first state, and those steps are, by the place the claim holds the task at:
 
-- `cstep_fresh`: holding nothing and not skipping, the claim (`claimMem`: the flags allocated if needed and the
-  block's flag set, the `xchg`) and the block's first step (`memStep` of `.start`: the cut's nodes);
+- `cstep_claim`: holding nothing and not skipping, the claim (`claimMem`: the flags allocated if needed and
+  the block's flag set, the `xchg`), after which the claim holds the task `claimed`;
+- `cstep_start`: holding it `claimed`, the block's first writes (`memStep` of `.claimed`: the cut's nodes);
 - `cstep_skip`: holding nothing and skipping, nothing;
 - `cstep_held`: holding the task at `pc`, `pc`'s step on memory (`memStep`): a climb (`.node`) writes its band
   (`cstep_node`), an arrival (`.arrive`) adds its count to its unit's counter, `complete`'s `fetch_add`
   (`cstep_arrive`), and decides whether the claim climbs on;
 - `cstep_done`: holding it done, nothing.
 
-The steps compose (`merkleEff_segments`): any cut of the `130` steps into segments, run one after the other, is
+The steps compose (`merkleEff_segments`): any cut of the `131` steps into segments, run one after the other, is
 the effect. Once the claim holds its task done the rest are nothing (`runSteps_done`), so a cut may end there
 (`merkleEff_of_done`).
 -/
@@ -46,13 +47,21 @@ theorem cstep_skip (h : s.2 t = none) (hs : Skip cx p Arena s.1 t) :
     cstep cx p base uptr N cut Arena fa c t s = s := by
   unfold cstep; rw [h]; exact ite_eq_left hs
 
-/-- **Holding nothing and not skipping, a step claims the block (`xchg`) and takes its first step.** -/
-theorem cstep_fresh (h : s.2 t = none) (hs : ¬ Skip cx p Arena s.1 t) :
+/-- **Holding nothing and not skipping, a step claims the block (`xchg`)**, and the claim holds it
+`claimed`. -/
+theorem cstep_claim (h : s.2 t = none) (hs : ¬ Skip cx p Arena s.1 t) :
     cstep cx p base uptr N cut Arena fa c t s =
-      ((memStep cx base uptr N cut (.start (t * 2 ^ cx.sh.b) (cx.rows t)) (claimMem cx p fa s.1 t)).1,
-        setLoc s.2 t (some (memStep cx base uptr N cut (.start (t * 2 ^ cx.sh.b) (cx.rows t))
-          (claimMem cx p fa s.1 t)).2)) := by
-  unfold cstep; rw [h]; exact ite_eq_right hs
+      (claimMem cx p fa s.1 t, setLoc s.2 t (some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)))) := by
+  unfold cstep; rw [h, ite_eq_right hs]; rfl
+
+/-- **Holding the task `claimed`, a step writes the block's nodes of the cut** and holds it before
+`complete` at the cut. -/
+theorem cstep_start {f : Nat} {rows : List (List UInt8)} (h : s.2 t = some (.claimed f rows)) :
+    cstep cx p base uptr N cut Arena fa c t s =
+      (putNodes cx base N cut s.1 (levelNodes cut (f / 2 ^ cut) ((f + rows.length) / 2 ^ cut)),
+        setLoc s.2 t (some (if cut = 0 then .node 64 0 f rows.length
+          else .node 64 cut (f >>> cut) (rows.length >>> cut)))) := by
+  rw [cstep_held h]; rfl
 
 /-- **Holding the task done, a step is nothing.** -/
 theorem cstep_done (h : s.2 t = some .done) : cstep cx p base uptr N cut Arena fa c t s = s := by
@@ -105,14 +114,14 @@ theorem runSteps_done (h : s.2 t = some .done) :
   | 0 => rfl
   | n + 1 => by rw [List.replicate_succ, runSteps, cstep_done h]; exact runSteps_done h n
 
-/-- **The block's effect is its claim's `130` steps of its task.** -/
+/-- **The block's effect is its claim's `131` steps of its task.** -/
 theorem merkleEff_steps (a : BitVec 64) (f : Nat) (xs : List K) (d : DataMem) :
     merkleEff cx p base uptr N cut Arena a f xs d =
-      (runSteps (List.replicate 130 (cstep cx p base uptr N cut Arena (fun _ ↦ a) (blockClaim (f / 2 ^ cx.sh.b))
+      (runSteps (List.replicate 131 (cstep cx p base uptr N cut Arena (fun _ ↦ a) (blockClaim (f / 2 ^ cx.sh.b))
         (f / 2 ^ cx.sh.b))) (d, l0 (blockClaim (f / 2 ^ cx.sh.b)))).1 := by
   unfold merkleEff
   rw [show Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) 0 (blockClaim (f / 2 ^ cx.sh.b)) =
-      List.replicate 130 (cstep cx p base uptr N cut Arena (fun _ ↦ a) (blockClaim (f / 2 ^ cx.sh.b))
+      List.replicate 131 (cstep cx p base uptr N cut Arena (fun _ ↦ a) (blockClaim (f / 2 ^ cx.sh.b))
         (f / 2 ^ cx.sh.b)) by
     simp [Ctx.mStepsL, claimLabels, claimTasks, blockClaim]]
 
@@ -125,31 +134,32 @@ theorem runSteps_segs {α : Type} :
     exact runSteps_segs segs _
 
 /-- **Any cut of the block's steps into segments composes to its effect**: segments whose steps, in turn, are
-the claim's `130` steps of the block's task (`hflat`), run one after the other from the claim's first state. -/
+the claim's `131` steps of the block's task (`hflat`), run one after the other from the claim's first state. -/
 theorem merkleEff_segments (a : BitVec 64) (f : Nat) (xs : List K) (d : DataMem)
     (segs : List (List (DataMem × MLoc → DataMem × MLoc)))
-    (hflat : segs.flatten = List.replicate 130 (cstep cx p base uptr N cut Arena (fun _ ↦ a)
+    (hflat : segs.flatten = List.replicate 131 (cstep cx p base uptr N cut Arena (fun _ ↦ a)
       (blockClaim (f / 2 ^ cx.sh.b)) (f / 2 ^ cx.sh.b))) :
     merkleEff cx p base uptr N cut Arena a f xs d =
       ((segs.map runSteps).foldl (fun s g ↦ g s) (d, l0 (blockClaim (f / 2 ^ cx.sh.b)))).1 := by
   rw [merkleEff_steps, ← hflat, runSteps_segs]
 
-/-- **A block's effect is its first `n` steps once they hold its task done**: the `130 - n` steps after are
+/-- **A block's effect is its first `n` steps once they hold its task done**: the `131 - n` steps after are
 nothing. -/
-theorem merkleEff_of_done (a : BitVec 64) (f : Nat) (xs : List K) (d : DataMem) {n : Nat} (hn : n ≤ 130)
+theorem merkleEff_of_done (a : BitVec 64) (f : Nat) (xs : List K) (d : DataMem) {n : Nat} (hn : n ≤ 131)
     (h : (runSteps (List.replicate n (cstep cx p base uptr N cut Arena (fun _ ↦ a) (blockClaim (f / 2 ^ cx.sh.b))
       (f / 2 ^ cx.sh.b))) (d, l0 (blockClaim (f / 2 ^ cx.sh.b)))).2 (f / 2 ^ cx.sh.b) = some .done) :
     merkleEff cx p base uptr N cut Arena a f xs d =
       (runSteps (List.replicate n (cstep cx p base uptr N cut Arena (fun _ ↦ a) (blockClaim (f / 2 ^ cx.sh.b))
         (f / 2 ^ cx.sh.b))) (d, l0 (blockClaim (f / 2 ^ cx.sh.b)))).1 := by
-  rw [merkleEff_steps, show 130 = n + (130 - n) by omega, List.replicate_add, runSteps_append,
+  rw [merkleEff_steps, show 131 = n + (131 - n) by omega, List.replicate_add, runSteps_append,
     runSteps_done h]
 
 end
 
 end
 
-#guard_axioms cstep_fresh
+#guard_axioms cstep_claim
+#guard_axioms cstep_start
 #guard_axioms cstep_arrive
 #guard_axioms merkleEff_segments
 #guard_axioms merkleEff_of_done
