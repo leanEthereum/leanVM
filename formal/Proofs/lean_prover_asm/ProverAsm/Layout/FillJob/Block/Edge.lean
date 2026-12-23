@@ -24,7 +24,7 @@ What a cut's step shares: `frame_word`, a kept frame word's bytes; `dirty_cases`
 namespace ProverAsm.Layout.FillJob.Block
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 
 @[expose] public section
@@ -153,7 +153,7 @@ theorem dirty_cases (hA : At2 k m0 8 Out H c P g st) (h0 : c.rs[0]? = some (17, 
     unfold InFrameB
     unfold NoWrap at hfnw
     rw [inRange_iff hfnw]
-    try simp only at h1 h2 ⊢
+    simp only at h1 h2 ⊢
     omega
   · rw [hrt, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
@@ -161,7 +161,7 @@ theorem dirty_cases (hA : At2 k m0 8 Out H c P g st) (h0 : c.rs[0]? = some (17, 
     unfold T56
     unfold NoWrap at htnw
     rw [inRange_iff htnw]
-    try simp only at h1 h2
+    simp only at h1 h2
     omega
 
 omit [Host] in
