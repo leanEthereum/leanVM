@@ -81,7 +81,7 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     next h6 =>
       obtain rfl : j = 2158 := by simpa using h6
       simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩)))))
+      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1.1, h.1.1.2, h.1.2⟩)))))
     cases h
   | call l r =>
     dsimp only at h ⊢
@@ -110,6 +110,19 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
       exact .inr (.inr (.inr (.inr (.inr h1.2))))
     cases h
   | _ => cases h
+
+omit [Kraken.Labels] in
+/-- **An edge to `c5`** `leafS4Ok` accepts holds the first four windows (`win5Ok`). -/
+theorem leafS4_win5 {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = true) (hs : lf.stop = .at 2158) :
+    win5Ok lf = true := by
+  rcases lf with ⟨cs, S', stop⟩
+  dsimp only at hs
+  subst hs
+  unfold leafS4Ok at h
+  simp only [show stopSites.contains 2158 = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
+    show (2158 == 2022) = false from rfl, show (2158 == 2027) = false from rfl,
+    show (2158 == 2060) = false from rfl, Bool.and_eq_true] at h
+  exact h.2
 
 omit [Kraken.Labels] in
 /-- A call leaf `leafS4Ok` accepts returns to its cut's `ret`. -/
