@@ -86,6 +86,7 @@ def mkCut (i : Nat) (L : List (SLoc × Nat)) (P : List Reg64) (ctr : Nat) : Cut 
       | .slot o => some ⟨0, o, 8, .var (20 + p.2)⟩
       | .reg _ => none
   aliases := rcAlias
+  ro := [2]
 
 /-- The loop's head in turn `k`. -/
 def head (k : Nat) : Cut := mkCut 74 headLoc headPar (8 + 16 * k)
@@ -193,10 +194,10 @@ def Xf (g : Nat → BitVec 64) (a : BitVec 64) : Prop := InRange (g 17) 280 a �
 
 /-- **The invariant after `j` rounds**: ghost 18 the round constants' label, the lanes the first
 `j` rounds of the entry's state, the parities theirs. -/
-def Fact [Kraken.Labels] (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) :
+def Fact [Kraken.Labels] (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   j < 24 ∧ g 18 = (Kraken.label! rcLabel).toBitVec ∧ lanesG g = afterRounds (inputOf m0) j ∧
-    parG g = parities u64Ops (lanesG g)
+    parG g = parities u64Ops (lanesG g) ∧ d.df = m0.df
 
 end
 
@@ -384,7 +385,7 @@ theorem round_edge {A B : Cut} {j : Nat} {g : Nat → BitVec 64} {st st' : Machi
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hc : EdgeChk σ A B S (8 * j)) (hj : j + 1 < 24) :
     At k m0 280 B Xf (Fact m0 (j + 1)) (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨hok, h18, hnf⟩ := hc
-  obtain ⟨-, hg18, hlanes, hpar⟩ := hA.p
+  obtain ⟨-, hg18, hlanes, hpar, hdf⟩ := hA.p
   have hfx : σ.all (fun q => decide (18 ≤ q.1)) = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.1.1
@@ -403,7 +404,7 @@ theorem round_edge {A B : Cut} {j : Nat} {g : Nat → BitVec 64} {st st' : Machi
   exact hA.next hm hpc hok (fresh_none (by rw [hBr]; decide))
     (alias_ok hBr hBa (hg18'.trans hg18)) (fun q hq => by rw [hBb] at hq; cases hq)
     (fun a ha => xf_of_lim (.inl hAr) hA.wf (hg 17 (by decide)) (hg 5 (by decide)) ha)
-    ⟨by omega, hg18'.trans hg18, by rw [hl', hlanes, afterRounds_succ _ (by omega)], hp'⟩
+    ⟨by omega, hg18'.trans hg18, by rw [hl', hlanes, afterRounds_succ _ (by omega)], hp', hm.df.trans hdf⟩
 
 omit [Host] in
 /-- The entry's regions: the frame and the state. -/
@@ -469,7 +470,7 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
       [(g' 17, 288), (g' 5, 200), (g' 18, 192)] := fun g' => rfl
   refine hA.next hm hpc hok (fun r hr2 b n hb => ?_) (alias_ok rfl rfl hg18) (fun q hq => by cases hq)
     (fun a ha => xf_of_lim (.inr rfl) hA.wf (hg 17 (by decide)) (hg 5 (by decide)) ha)
-    ⟨by decide, hg18, hl, ?_⟩
+    ⟨by decide, hg18, hl, ?_, hm.df⟩
   · rw [hr] at hb
     match r, hr2, hb with
     | 2, _, hb =>
@@ -508,10 +509,10 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
     (hm : Match ((mid 11).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((mid 11).envAt k g st.data)))
     (hc : ExitChk S) :
-    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Post m0 st'.data := by
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Post m0 st'.data ∧ st'.data.df = m0.df := by
   obtain ⟨hx, hlanes⟩ := hc
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hx
-  obtain ⟨-, hg18, hl, hpar⟩ := hA.p
+  obtain ⟨-, hg18, hl, hpar, hdf⟩ := hA.p
   set E := (mid 11).envAt k g st.data
   have hreg : E.regions = [(g 17, 288), (g 5, 200), (g 18, 192)] := cut_regions rfl _ _ _
   have hb2 : E.base 2 = rcAt := (cut_base2 rfl _ _ _).trans hg18
@@ -526,7 +527,7 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
     unfold NoWrap
     omega
   have hnw1 : NoWrap (g 5) 200 := hA.wf.noWrap 1 _ _ (show E.regions[1]? = _ by rw [hreg]; rfl)
-  refine ⟨h1, h2, ?_, ?_, h3⟩
+  refine ⟨h1, h2, ⟨?_, ?_, h3⟩, hm.df.trans hdf⟩
   · refine NativeRustcX64.KeccakF.bytesAt_stateBytes fun j hj t ht => ?_
     simp only [List.length_map, List.length_range] at ht
     have hmem := hm.mem 1 (g 5) 200 (by rw [hreg]; rfl) (8 * j + t) (by omega)

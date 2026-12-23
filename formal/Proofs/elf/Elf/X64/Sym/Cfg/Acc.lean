@@ -17,6 +17,41 @@ namespace NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
+/-- Byte `i` of the `n` bytes from `b`, `i < n`, is in their range. -/
+theorem inRange_base_add {b : BitVec 64} {n i : Nat} (hi : i < n) : InRange b n (b + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+
+/-- A run under `R₁`, each step of which is one of `R₂`, then a run under `R₂`. -/
+theorem _root_.Eventually.thenR {σ : Type} {R₁ R₂ : σ → (σ → Prop) → Prop} {P Q : σ → Prop} {s : σ}
+    (hlift : ∀ s P, R₁ s P → R₂ s P) (h : Eventually R₁ P s) (k : ∀ s', P s' → Eventually R₂ Q s') :
+    Eventually R₂ Q s :=
+  eventually_trans _ _ _ _ (h.of_imp hlift) k
+
+/-- **`Spec` under any step relation `tr`**: from `entry`, from each state `P` holds of, the run under
+`tr` returns, RSP 8 above, in a state `Q` relates to the entry's. `Spec entry P Q` is
+`SpecR (step1 Host.exe) entry P Q`. -/
+def SpecR (tr : MachineState → (MachineState → Prop) → Prop) (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually tr (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data)
+    ⟨m, entry⟩
+
+/-- `call_then` under any step relation: a block's `call l` exit, `l`'s contract `SpecR`, then `cont`
+from the return. -/
+theorem call_thenR [Kraken.Labels] {tr : MachineState → (MachineState → Prop) → Prop} {env : Env} {l : Label}
+    {next : Int64} {st : MachineState} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    {R : MachineState → Prop} (hpc : PcOk env (.call l) next st)
+    (hspec : SpecR tr (Kraken.Labels.label! l) P Q) (hP : P st.data)
+    (cont : ∀ st', st'.pc = next → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
+      Eventually tr R st') :
+    Eventually tr R st := by
+  obtain ⟨m, pc⟩ := st
+  obtain ⟨hpc1, hpc2⟩ := hpc
+  simp only at hpc1
+  subst hpc1
+  exact eventually_trans _ _ _ _ (hspec m hP) fun st' h => cont st' (h.1.trans hpc2) h.2.1 h.2.2
+
 variable [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat} {m0 : MachineData} {fsz : Nat}
 
 /-- `At.walk` within `Rd` and `Wr` (`walk_thenAcc`). -/
