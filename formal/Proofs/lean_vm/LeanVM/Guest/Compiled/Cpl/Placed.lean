@@ -100,7 +100,8 @@ theorem guest_heads : headsAll loopsG guestTraced guestPlaced = true := by
 
 set_option maxRecDepth 100000 in
 /-- **The frame sizes** are the completeness instance's. -/
-theorem guest_frames : guestPlaced.map (·.fn.frameSize) = (List.range core_count%).map fsWant := by
+theorem guest_frames : guestPlaced.map (·.fn.frameSize) =
+    Deployed.Data.mainCells :: (Deployed.Data.frameSizes.drop 2).map (max 2) := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
@@ -111,9 +112,14 @@ theorem guest_loopNames : guestTraced.all (fun tf => isLoopName tf.name == tf.co
 /-- The frame size of entry `i`. -/
 theorem frame_placed {i : ℕ} (hi : i < guestTraced.length) : (placedG i).fn.frameSize = fsWant i := by
   have h := congrArg (·[i]?) guest_frames
-  have hi' : i < core_count% := lt_of_lt_of_eq hi GuestPiece.guestTraced_length
-  simpa only [List.getElem?_map, guestPlaced_get hi, List.getElem?_range hi', Option.map_some, Option.some.injEq]
-    using h
+  simp only [List.getElem?_map, guestPlaced_get hi, Option.map_some] at h
+  cases i with
+  | zero => simpa [fsWant] using h
+  | succ i =>
+    rw [List.getElem?_cons_succ, List.getElem?_map, List.getElem?_drop, Nat.add_comm 2 i] at h
+    obtain ⟨a, ha, h⟩ := Option.map_eq_some_iff.mp h.symm
+    rw [fsWant, ite_eq_right (Nat.succ_ne_zero i), List.getD_eq_getElem?_getD, ha]
+    exact h.symm
 
 set_option linter.concreteInstances false
 
