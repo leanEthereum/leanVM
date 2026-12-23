@@ -199,9 +199,10 @@ def RAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ j, RowBase J j g m ∧ g 28 = J.accW j
 
 /-- **The `Op`'s load** at row `j`: the running product in RDI, the row's `pc` below the program's length, the `Op`
-at region 12's base. -/
+at region 12's base, the `pc` in R13. -/
 def OAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
-  ∃ j, RowBase J j g m ∧ g 28 = J.accW j ∧ (J.r j).pc < J.a.prog.size ∧ g 34 = J.opAddr j
+  ∃ j, RowBase J j g m ∧ g 28 = J.accW j ∧ (J.r j).pc < J.a.prog.size ∧ g 34 = J.opAddr j ∧
+    g 113 = BitVec.ofNat 64 (J.r j).pc
 
 /-- **After `F64::inv` of the product**: every row in the buffer, RAX the product's inverse. -/
 def VAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
