@@ -258,15 +258,16 @@ theorem rtAt_leafW {rt : Runtime} {cell : BitVec 64} (h : BalancePre rt S σ0 T 
     fun l hl i hi hp => (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA h0 hp).1
 
 /-- **A call into the runtime from a cut whose gift is partly outside the cut's regions**, the runtime counted from
-the widened entry: `rt_call_eff_mix`, the gift's part `Gx` outside the cut's regions where the blocks come from. -/
-theorem rt_call_eff_mixW {rt : Runtime} {Sr : Nat} {cell : BitVec 64} (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+the widened entry: `rt_call_eff_mix`, the gift's part `Gx` outside the cut's regions outer memory or not data memory
+at the entry. -/
+theorem rt_call_eff_out {rt : Runtime} {Sr : Nat} {cell : BitVec 64} (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     (hSr : Sr + fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st)
     (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
     (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
     {σ σ' : RtState} (hrt : RtAt rt (widen a σ0) m0 σ st1.data) {G Gx : BitVec 64 → Prop} {d2 : MachineData}
     (hpost : RtPost rt Sr σ σ' G st1.data d2) {clim : List (Nat × Nat × Nat)}
     (hG : ∀ p, G p → InLim (c.envAt k g st.data) clim p ∨ Gx p)
-    (hGx : ∀ p, Gx p → (widen a σ0).own p ∨ Unm m0 p)
+    (hGx : ∀ p, Gx p → Out σ0 S pool wp T sc a m0 p ∨ Unm m0 p)
     (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬Gx (b + BitVec.ofNat 64 i))
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
@@ -279,7 +280,7 @@ theorem rt_call_eff_mixW {rt : Runtime} {Sr : Nat} {cell : BitVec 64} (h : Balan
   have hsrc : ∀ q, (widen a σ0).own q ∨ Unm m0 q → Out σ0 S pool wp T sc a m0 q ∨ Unm m0 q := fun q hq =>
     hq.imp_left fun ho => ho.elim .inl (pb_out h hS)
   refine CallEff.of_rtpost_mix hpost hk0 (fun q hq => hsrc q (hrt.2.2 q hq))
-    (fun q hq => .inl (callee_out h hSr hd hq)) hG (fun q hq => hsrc q (hGx q hq))
+    (fun q hq => .inl (callee_out h hSr hd hq)) hG hGx
     (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi hc => ?_
   obtain ⟨hno, hst⟩ := hreg r b n hr i hi
   rcases hc with hc | hc | hc
@@ -294,6 +295,25 @@ theorem rt_call_eff_mixW {rt : Runtime} {Sr : Nat} {cell : BitVec 64} (h : Balan
       omega
     · exact hst hs
   · exact hGr r b n hr i hi hc
+
+/-- `rt_call_eff_out`, the gift's part `Gx` outside the cut's regions where the blocks come from. -/
+theorem rt_call_eff_mixW {rt : Runtime} {Sr : Nat} {cell : BitVec 64} (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hSr : Sr + fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st)
+    (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
+    (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
+    {σ σ' : RtState} (hrt : RtAt rt (widen a σ0) m0 σ st1.data) {G Gx : BitVec 64 → Prop} {d2 : MachineData}
+    (hpost : RtPost rt Sr σ σ' G st1.data d2) {clim : List (Nat × Nat × Nat)}
+    (hG : ∀ p, G p → InLim (c.envAt k g st.data) clim p ∨ Gx p)
+    (hGx : ∀ p, Gx p → (widen a σ0).own p ∨ Unm m0 p)
+    (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬Gx (b + BitVec.ofNat 64 i))
+    (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) ∧ (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)))
+    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (c.envAt k g st.data) (Out σ0 S pool wp T sc a m0) m0 B g' p clim
+      (fun q => σ.own q ∨ scratch st1.data Sr q ∨ Gx q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 :=
+  rt_call_eff_out h hSr hA h0 hd hk1 hrt hpost hG
+    (fun q hq => (hGx q hq).imp_left fun ho => ho.elim .inl (pb_out h (by omega))) hGr hreg
 
 end
 

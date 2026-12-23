@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Balance.LeafChk
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
 public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Contract.Bus.BalanceCallees
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
@@ -98,6 +99,23 @@ sym_walk w_cJo0 := run code jumpTargets cutsB (cJo 0).i (cJo 0).S
 sym_walk w_cJo1 := run code jumpTargets cutsB (cJo 1).i (cJo 1).S
 
 sym_walk w_cJo2 := run code jumpTargets cutsB (cJo 2).i (cJo 2).S
+
+/-- The call of `send` at 5283: the `ProverState` (ghost 30) at RDI, job `j`'s value copied to `272` at RSI; it
+returns to 5284 writing the copy (frame `280` to `304`) and the return address. -/
+def cbS (s : Nat) : CallB :=
+  { B := cJs s, p := 7, res := [], σ := some [],
+    ws := some [⟨0, 0, 8, .retAddr⟩, ⟨0, 296, 8, .var 146⟩, ⟨0, 288, 8, .var 145⟩, ⟨0, 280, 8, .var 144⟩],
+    args := [(.rdi, .var 30), (.rsi, .ptr 0 280)] }
+
+/-- `cJo s`'s walk's one leaf, the call of `send`. -/
+def cJoChk (s : Nat) (S : SState) : Bool :=
+  leafOk (cJo s) (.callTo (cbS s)) ⟨[], S, .call ProverAsm.Contract.Bus.BalanceCallees.sendLabel 5284⟩
+
+theorem w_cJo0_ok : cJoChk 0 w_cJo0.S0 = true := by decide +kernel
+
+theorem w_cJo1_ok : cJoChk 1 w_cJo1.S0 = true := by decide +kernel
+
+theorem w_cJo2_ok : cJoChk 2 w_cJo2.S0 = true := by decide +kernel
 
 sym_walk w_cJs0 := run code jumpTargets cutsB (cJs 0).i (cJs 0).S
 
