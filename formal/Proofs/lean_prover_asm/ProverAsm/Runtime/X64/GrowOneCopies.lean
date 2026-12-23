@@ -147,6 +147,15 @@ theorem fg_spec_pin [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecInn
   rw [← pin_copy.2]
   exact fg_spec_relabel _ (pin_copy.1 ▸ hp) hmal hre hS
 
+/-- **`leanvm_prover_pin`'s `finish_grow` meets its contract for every alignment its code
+serves**, given the allocator's. -/
+theorem fg_specAl_pin [Host] {k : Nat}
+    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code k) {rt : Runtime}
+    {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FinishGrow.FgSpecAl pinFgSym rt S size := by
+  rw [← pin_copy.2]
+  exact FinishGrow.fg_specAl_relabel _ (pin_copy.1 ▸ hp) hmal hre hS
+
 /-! ## The copies -/
 
 sym_walk eventWE := run SegmentsEventGrowOne.code
