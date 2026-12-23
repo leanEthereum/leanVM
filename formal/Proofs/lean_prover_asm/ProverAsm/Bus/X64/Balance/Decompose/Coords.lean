@@ -10,10 +10,11 @@ import ProverAsm.Bus.X64.Balance.Forms.Step
 # `prove_balance`'s blocks loop: a framework block's coordinates
 
 A block with no owner and with coordinates is walked coordinate by coordinate (the loop at 4950, `cK s`), each
-`Col` or `Scaled` one a job unless claimed or already a job (`coordJob`). `PK s b i`, at its coordinate `i`: the
-blocks loop's facts with the jobs of the block's first `i` coordinates added (`kJobs`), the block's owner `None`,
-`i` a coordinate, `κ ≤ μ`, its words (ghosts 91 to 93: the coordinates' buffer, count, `κ`), the coordinates in
-every memory that keeps the inputs, ghost 94 coordinate `i`'s address, 95 the coordinates' end.
+`Col` or `Scaled` one a job unless claimed or already a job (`coordJob`). `KFacts s b i j`, at its coordinate `i`:
+the blocks loop's facts with the jobs of the block's first `j` coordinates added (`kJobs`), the block's owner `None`,
+`i` a coordinate, `κ ≤ μ`, its words (ghosts 91 to 93: the coordinates' buffer, count, `κ`), the coordinates' buffer
+not wrapping and in every memory that keeps the inputs, ghost 94 coordinate `i`'s address, 95 the coordinates' end.
+`PK s b i` has the first `i` coordinates' jobs.
 
 `cK_edge`: the leaf of `cBk s`'s walk at such a block reaches `cK s` under `σBK`, writing nothing; `PBk s b` becomes
 `PK s b 0`. Region 8, the first coordinate's tag, is inputs.
@@ -47,27 +48,38 @@ def kJobs (a : BalanceArgs) (r : List E × E × List E) (s : Nat) (cs : List Col
   ((blkOf a s b).coords.take i).foldl (coordJob cs (r.2.2.take (blkOf a s b).kappa) (blkOf a s b).kappa)
     (blocksRun a r s cs b).2
 
+/-- A coordinate's tag, its variant's index. -/
+def coordTag : Coord → Nat
+  | .const _ => 0
+  | .col _ => 1
+  | .scaled _ _ => 2
+  | .prod _ _ _ => 3
+  | .index => 4
+  | .publicCol _ => 5
+  | .sum _ => 6
+
 /-- A coordinate's tag is a `usize`. -/
-theorem CoordAt.tag {d : DataMem} {x : BitVec 64} {c : Coord} (h : CoordAt d x c) : ∃ v, UsizeAt d x v := by
+theorem _root_.ProverAsm.Contract.Bus.Balance.CoordAt.usize {d : DataMem} {x : BitVec 64} {c : Coord} (h : CoordAt d x c) : UsizeAt d x (coordTag c) := by
   cases c with
-  | index => exact ⟨_, h⟩
-  | _ => exact ⟨_, h.1⟩
+  | index => exact h
+  | _ => exact h.1
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
 /-- **At coordinate `i` of a framework block `b` of side `s`.** -/
-def KFacts (s b i : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
+def KFacts (s b i j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BlkFacts m0 a s b (fun r cs => ((blocksRun a r s cs b).1, kJobs a r s cs b i)) r cs L g d ∧
+  BlkFacts m0 a s b (fun r cs => ((blocksRun a r s cs b).1, kJobs a r s cs b j)) r cs L g d ∧
     (sideOwners a s).getD b none = none ∧ i < (blkOf a s b).coords.length ∧ (blkOf a s b).kappa ≤ r.2.2.length ∧
     (g 92).toNat = (blkOf a s b).coords.length ∧ (g 93).toNat = (blkOf a s b).kappa ∧ (g 91).toNat % 8 = 0 ∧
+    NoWrap (g 91) (32 * (blkOf a s b).coords.length) ∧
     (∀ d', InputsKept a m0 d' → CoordsAt d' (g 91) (blkOf a s b).coords) ∧ g 94 = off (g 91) (32 * i) ∧
     g 95 = BinOp.apply .add .W64 (g 91) (BinOp.apply .shl .W64 (g 92) (BitVec.ofNat 64 5))
 
 /-- **At a framework block's coordinate** (`cK s`). -/
 def PK (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s (KFacts m0 a s b i)
+  PSide rt S σ0 m0 a s (KFacts m0 a s b i i)
 
 end
 
@@ -125,7 +137,7 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   have h85' : g 85 = off (sideBlocks m0 s).1 (40 * b) := by rw [h85, (hsd s hs).1]
   have hnone := owner_none hA h81 hbo (hown _ hin b hbo) htag
   set blk := (sideBlks a s)[b] with hblk
-  obtain ⟨⟨p, ⟨cap, -, h8, h16, -, -, -, hp8⟩, -⟩, h24, -⟩ := (side_blocks h hs hin).2 b hb
+  obtain ⟨⟨p, ⟨cap, -, h8, h16, -, -, -, hp8⟩, hpw, -⟩, h24, -⟩ := (side_blocks h hs hin).2 b hb
   have e91 : g 91 = p := (blk_word hA h85' (j := 91) (o := 8) (by simp [blkW]) h8).trans
     (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
   have e92 := blk_word hA h85' (j := 92) (o := 16) (by simp [blkW]) h16
@@ -164,11 +176,12 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         obtain ⟨-, -, h56, -⟩ := hDS
         unfold KFacts
         rw [blkOf_eq hb]
-        refine ⟨blkFacts_keep hs hlt hnw hLk hq, hnone, hpos, by rw [← t93, ← h56]; exact hle, ?_, ?_, ?_,
+        refine ⟨blkFacts_keep hs hlt hnw hLk hq, hnone, hpos, by rw [← t93, ← h56]; exact hle, ?_, ?_, ?_, ?_,
           fun d hd => ?_, ?_, ?_⟩
         · rw [gne 92 (by decide) (by decide) (by decide)]; exact t92
         · rw [gne 93 (by decide) (by decide) (by decide)]; exact t93
         · rw [gne 91 (by decide) (by decide) (by decide), e91]; exact hp8
+        · rw [gne 91 (by decide) (by decide) (by decide), e91]; exact hpw
         · rw [gne 91 (by decide) (by decide) (by decide)]; exact hcs d hd
         · rw [g94, gne 91 (by decide) (by decide) (by decide)]; simp [off]
         · rw [g95, gne 91 (by decide) (by decide) (by decide), gne 92 (by decide) (by decide) (by decide)]
@@ -214,8 +227,7 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         have hc := hcs d hd
         obtain ⟨c, cs', hc'⟩ := List.exists_cons_of_length_pos hpos
         rw [hc'] at hc
-        obtain ⟨v, hv⟩ := CoordAt.tag hc.1
-        exact ⟨v, by simpa using hv⟩
+        exact ⟨_, by simpa using hc.1.usize⟩
   refine hA.next (σ := σBK) (p := 8) (lim := []) hm hpc he (fun r hr => hF r (by omega)) (fun q hq => ?_)
     (fun q hq => ?_) (fun x hx => ?_) hP'
   · rw [show (cK s).aliases = [nibA] from rfl, List.mem_singleton] at hq
