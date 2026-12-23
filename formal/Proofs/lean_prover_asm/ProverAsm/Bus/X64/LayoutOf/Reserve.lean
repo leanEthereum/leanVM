@@ -10,8 +10,8 @@ public import Bridge.Elf.X64.Spec.Got
 as `do_reserve_and_handle(&mut vec.buf, len, additional, align, elem_size)` (RDI, RSI, RDX, RCX,
 R8) when fewer than `additional` elements are free: the capacity becomes at least
 `len + additional`, the first `len` elements move with the block, and the block is the old one
-regrown by `realloc` or a new one from `malloc` (`finish_grow`, which it calls, through the GOT slots
-`reserveGot`). If `len + additional` or the new size overflows, or the allocation fails, the run
+regrown by `realloc` or a new one from `malloc` (`finish_grow`, which it calls, through the runtime's GOT
+slots, `RtPre`'s `GotSlots`). If `len + additional` or the new size overflows, or the allocation fails, the run
 reaches `raw_vec::handle_error`, a stop entry (`SpecOrStop`).
 
 `ReserveSpec` is the contract `layout_of`'s code calls it under; its proof, from the code of
@@ -30,27 +30,17 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.State
 def reserveLabel : Label :=
   "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
-/-- The C functions `finish_grow` calls through their GOT slots. -/
-def reserveGot : List Label := ["malloc", "realloc", "posix_memalign", "memcpy", "free"]
-
-/-- The GOT slots of `syms` hold their functions' addresses, apart from the stack and the areas, none
-of them the runtime's. -/
-def GotOwn [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat))
-    (syms : List Label) (m : MachineData) : Prop :=
-  GotAt m S areas syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
-
 /-- `do_reserve_and_handle`'s precondition, with the runtime at `σ` and `S` bytes of stack: RDI a
 `RawVecInner` of capacity `cap` and pointer `p` (16 bytes, neither the runtime's nor on the stack);
 RSI the length `len ≤ cap`, RDX `additional`, RCX the alignment `8`, R8 the element size, a
-positive multiple of `8`; the block `p` of `cap` elements live when `cap` is positive; the GOT
-slots; the direction flag clear. -/
+positive multiple of `8`; the block `p` of `cap` elements live when `cap` is positive; the direction
+flag clear. The GOT slots `finish_grow` calls through are the runtime's (`RtPre`'s `GotSlots`). -/
 def ReservePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap : Nat) (p : BitVec 64)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let size := (reg m .r8).toNat
   RtPre rt S σ m ∧ UsizeAt m.dmem a cap ∧ UsizeAt m.dmem (off a 8) p.toNat ∧
     Regions σ m S [(a, 16)] ∧ (reg m .rsi).toNat ≤ cap ∧ (reg m .rcx).toNat = 8 ∧
-    0 < size ∧ size % 8 = 0 ∧ (0 < cap → (p, cap * size) ∈ σ.live) ∧
-    GotOwn σ S [(a, 16)] reserveGot m ∧ m.df = false
+    0 < size ∧ size % 8 = 0 ∧ (0 < cap → (p, cap * size) ∈ σ.live) ∧ m.df = false
 
 /-- `do_reserve_and_handle`'s postcondition: the runtime goes to some `σ'`, memory changes only in
 the `RawVecInner` and its old block (`RtPost`), and the runtime takes none of the `RawVecInner`'s bytes;

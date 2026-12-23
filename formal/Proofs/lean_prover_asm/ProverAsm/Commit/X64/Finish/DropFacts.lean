@@ -135,7 +135,7 @@ theorem dpre_regions (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
 theorem dpre_got (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
     GotAt m0 S ((dRs m0 up ups cnt fp n).filter fun r => 0 < r.2) ["free"] ∧
       ∀ i < 8, ¬ σ0.own (off (gotAddr "free") i) :=
-  let h := gotAt_of_regions (syms := ["free"]) (dpre_rt hpre) (dpre_regions hpre) (by simp [runtimeSyms])
+  let h := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (syms := ["free"]) (dpre_rt hpre) (dpre_regions hpre) (by simp [runtimeSyms])
   ⟨h.1, h.2 _ List.mem_cons_self⟩
 
 theorem dpre_blocks (hpre : DropPre rt S σ0 up ups cnt fp n m0) :

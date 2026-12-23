@@ -230,25 +230,11 @@ theorem l2_step (hp : Placed code k) (hres : LayoutOf.ReserveSpec rt Sr) (hSr : 
         rw [inRange_iff (by omega), h3] at hs
         omega
       · exact ⟨hx.1, hx.2.1, fun hs => hx.2.2 (callee_stack hpre hSr hrsp (hscr hs)).1⟩
-    have hmine1 : ∀ {x : BitVec 64}, Mine σ0 S m0 x → st1.data.dmem.get? x = m0.dmem.get? x := by
-      intro x hx
-      rw [hso1 x fun ⟨q, hq, b, sz, hb, h1, h2⟩ => by
-        simp only [List.mem_singleton] at hq
-        subst hq
-        rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
-        obtain ⟨rfl, rfl⟩ := hb
-        dsimp only at h1 h2
-        rw [hg17] at h1 h2
-        exact hx.2.2 (frame_stack hpre hS (by omega) (by omega))]
-      exact mine_kept hpre hS hA (by decide +kernel) hx
-    obtain ⟨-, -, -, -, -, -, hgot, -⟩ := pre_parts hpre
     have hPre : LayoutOf.ReservePre rt Sr σ (g 27).toNat (g 25) st1.data := by
       refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt, by rw [hrdi]; exact w27,
         by rw [hrdi, off, addr_add]; exact w25, ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩,
         by rw [hrsi, heq], by rw [hrcx]; rfl, by rw [hr8]; decide, by rw [hr8]; decide,
-        fun _ => ?_,
-        ⟨⟨fun l hl' => ?_, hgot.2⟩, fun l hl' i hi => mine_not_own hrt (got_mine hpre hl' hi)⟩,
-        (df_leaf hm).trans hdf⟩
+        fun _ => ?_, (df_leaf hm).trans hdf⟩
       · simp only [List.mem_singleton] at hr
         subst hr
         refine ⟨⟨by unfold NoWrap; rw [hrdi, hrdin]; omega, by
@@ -263,17 +249,6 @@ theorem l2_step (hp : Placed code k) (hres : LayoutOf.ReserveSpec rt Sr) (hSr : 
       · show (g 25, (g 27).toNat * (reg st1.data .r8).toNat) ∈ σ.live
         rw [hr8, hl, show (BitVec.ofNat 64 16).toNat = 16 from rfl, Nat.mul_comm]
         exact List.mem_cons_self
-      · obtain ⟨hby, hnw, hap, -⟩ := hgot.1 l hl'
-        unfold Apart at hap
-        rw [rsp_sub hS0] at hap
-        refine ⟨fun i hi => ?_, hnw, ?_, fun a ha => ?_⟩
-        · have hi8 : i < 8 := by simpa only [Int.toBytes_length] using hi
-          rw [hmine1 (got_mine hpre hl' hi8)]
-          exact hby i hi
-        · unfold Apart; rw [hrsp, rsp_sub (by rw [h96]; omega), h96]; omega
-        · simp only [List.mem_singleton] at ha
-          subst ha
-          unfold Apart; dsimp only; rw [hrdi, hrdin]; omega
     refine Eventually.mono (At2.callS hA hm hpc (hres σ (g 27).toNat (g 25)) hPre rfl
       (σ := σR) (res := []) (resM := [(0, 16, 30), (0, 24, 31)]) (p := 2) (lim := [(0, 0, 96)])
       (clim := [(0, 16, 32)]) (cp := [])
