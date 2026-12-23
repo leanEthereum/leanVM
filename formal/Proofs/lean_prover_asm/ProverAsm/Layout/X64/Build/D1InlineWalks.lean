@@ -6,6 +6,7 @@ public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
+public import ProverX64V3Clmul.Pool.GPowers.SeedModel
 public meta import ProverAsm.Layout.X64.Build.D1InlineCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 
@@ -17,6 +18,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 - `w436`: one turn of the seed's loop, to the lookup (`c444`), the next turn or the fill;
 - `w444 c`: from the lookup with its index the literal `c < 16` (`ok444`, one compiled check for all `16`);
 - `w466`, `w479`, `w501`: the fill's start, its remainder loop, its unrolled loop.
+
+Each walk's leaves' facts the steps read (`Build.D1Inline`) are checked here, with the walk: the ghosts an edge gives
+(`σOf`), the words a fill writes, the product's and the square's values.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -69,7 +73,7 @@ theorem w436_ok : ((run code jt cutsI c436.i c436.S).getD []).all (leafOkI c436)
 
 /-- **The lookup's `16` walks**, one compiled check. -/
 theorem ok444_all : ∀ c : Fin 16, ok444 c = true := by
-  heavy_decide
+  decide +kernel
 
 theorem w466_ok : ((run code jt cutsI c466.i c466.S).getD []).all (leafOkI c466) = true := by
   rw [w466]; decide +kernel
@@ -79,6 +83,38 @@ theorem w479_ok : ((run code jt cutsI c479.i c479.S).getD []).all (leafOkI c479)
 
 theorem w501_ok : ((run code jt cutsI c501.i c501.S).getD []).all (leafOkI c501) = true := by
   rw [w501]; decide +kernel
+
+/-! ## The fill's words -/
+
+open ProverX64V3Clmul.Pool.GPowers (stepS maskS)
+
+/-- The unrolled loop's words from the seed `v₀` (ghost 96): each `mul_by_g` of the one before, its mask taken from
+the word before that doubled (`(x + x)`'s top bit is `mul_by_g x`'s). -/
+def fv1 : Sym := stepS (.var 96)
+def fv2 : Sym := .bin .xor .W64 (maskS (.bin .add .W64 (.var 96) (.var 96))) (.bin .add .W64 fv1 fv1)
+def fv3 : Sym := .bin .xor .W64 (maskS (.bin .add .W64 fv1 fv1)) (.bin .add .W64 fv2 fv2)
+def fv4 : Sym := .bin .xor .W64 (.bin .add .W64 fv3 fv3) (maskS (.bin .add .W64 fv2 fv2))
+
+/-- The remainder loop's counter less one word. -/
+def cnt104 : Sym := .bin .add .W64 (.lit 18446744073709551608) (.var 104)
+
+/-- The unrolled loop's end, the chunk's pointer plus `8 len`. -/
+def end106 : Sym := .bin .add .W64 (.var 100) (.bin .mul .W64 (.var 101) (.lit 8))
+
+theorem w479_facts :
+    σOf c479 w479.S0 = [(96, stepS (.var 96)), (103, .ptr rD 8), (104, cnt104)] ∧
+    σOf c377 w479.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339 w479.S1 = [] ∧
+    σOf c501 w479.S2 = [(96, stepS (.var 96)), (103, .ptr rD 8), (106, end106)] ∧
+    w479.S0.mem = [⟨rD, 0, 8, .var 96⟩] ∧ w479.S1.mem = [⟨rD, 0, 8, .var 96⟩] ∧
+    w479.S2.mem = [⟨rD, 0, 8, .var 96⟩] := by
+  decide +kernel
+
+theorem w501_facts :
+    σOf c501 w501.S0 = [(96, fv4), (103, .ptr rD 32)] ∧
+    σOf c377 w501.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339 w501.S1 = [] ∧
+    w501.S0.mem = [⟨rD, 24, 8, fv3⟩, ⟨rD, 16, 8, fv2⟩, ⟨rD, 8, 8, fv1⟩, ⟨rD, 0, 8, .var 96⟩] ∧
+    w501.S1.mem = [⟨rD, 24, 8, fv3⟩, ⟨rD, 16, 8, fv2⟩, ⟨rD, 8, 8, fv1⟩, ⟨rD, 0, 8, .var 96⟩] := by
+  decide +kernel
 
 end
 
