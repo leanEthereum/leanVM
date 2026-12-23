@@ -99,11 +99,10 @@ theorem rowsAt_reads (h : FillInv .set y a d0 d) :
 /-- The `SET` rows' `Rows` do not wrap. -/
 theorem rows_noWrap (h : FillInv .set y a d0 d) : NoWrap (off y.ta 64) 32 := (rowsAt_reads h).1
 
-/-- **The `SET` rows' `Rows` are bytes the claims read**: its 32 bytes, at `ta + 64`. -/
+/-- **The `SET` rows' `Rows` are bytes `reads`**: its 32 bytes, at `ta + 64`. -/
 theorem rows_reads (h : FillInv .set y a d0 d) {i : Nat} (hi : i < 32) :
-    FillReads .set y a (off y.ta 64 + BitVec.ofNat 64 i) := by
+    a.reads (off y.ta 64 + BitVec.ofNat 64 i) := by
   obtain ⟨-, hlen, cp, nc, ⟨cap, hc, hp, hl, -⟩, -⟩ := rowsAt_reads h
-  refine fillReads_of_reads ?_
   have hR : ∀ o, o + 8 ≤ 32 → ∀ {n}, UsizeAt (restrictTo d a.reads) (off (off y.ta 64) o) n →
       ∀ j < 8, a.reads (off y.ta 64 + BitVec.ofNat 64 (o + j)) := fun o _ _ hu j hj => by
     have := (UsizeAt.of_restrictTo hu).2 j hj
@@ -150,9 +149,30 @@ theorem hd_at (h : FillBlockPre rt S FillJobSet.frameSize FillJobSet.bufOff .set
   have hb0 : (hd.envAt k (startG y m0) m0).base 0 = Fragment.fragBase m0 := rfl
   rw [← hrbx] at h168
   refine start_of_pre h hS8 (fun j hj => by simp [startG, hj]) rfl
-    (fun r h0 h1 => by simp only [hd, baseRs, List.length] at h1 ⊢; simp; omega) (fun r b n h0 hrb => ?_)
+    (fun r r' b b' n n' h0 h0' hro hne hrb hrb' => ?_) (fun r b n h0 hrb => ?_)
     (fun p hp => ?_) (fun w hw i hi => ?_) (fun p hp => ?_) (fun p hp => by simp [hd] at hp)
     (fun p hp => by simp [hd] at hp) (fun p hp => by simp [hd] at hp) rfl hP
+  · -- `TABLES`, the one region past the frame that is not read-only, apart from the others
+    have h5 : r = 5 := by
+      have hlt : r < 6 := by
+        have := (List.getElem?_eq_some_iff.mp hrb).1
+        simpa [Cut.regions, hd, baseRs] using this
+      simp only [hd, List.mem_cons, List.not_mem_nil, or_false] at hro
+      omega
+    subst h5
+    cases hrb
+    have hE : ∀ q ∈ fillEnvRegions .set y, ∀ i < q.2, InRegions (fillEnvRegions .set y ++ fillRodata)
+        (q.1 + BitVec.ofNat 64 i) ∨ a.reads (q.1 + BitVec.ofNat 64 i) :=
+      fun q hq i hi => .inl ⟨q, List.mem_append_left _ hq, inRange_off _ hi⟩
+    match r', hrb', hne with
+    | 1, hrb', _ => cases hrb'; exact t56_apart hinv (by decide) (hnwE' _ mclo) (hE _ mclo)
+    | 2, hrb', _ => cases hrb'; exact t56_apart hinv (by decide) (hnwE' _ mcs) (hE _ mcs)
+    | 3, hrb', _ => cases hrb'; exact t56_apart hinv (by decide) (hnwE' _ mctx) (hE _ mctx)
+    | 4, hrb', _ =>
+      cases hrb'
+      exact t56_apart hinv (by decide) (rows_noWrap hinv) fun i hi => .inr (rows_reads hinv hi)
+    | 5, _, hne => exact absurd rfl hne
+    | _ + 6, hrb', _ => cases hrb'
   · -- the regions but the frame
     match r, hrb with
     | 1, hrb =>
@@ -166,7 +186,7 @@ theorem hd_at (h : FillBlockPre rt S FillJobSet.frameSize FillJobSet.bufOff .set
       exact ⟨by decide, hnwE' _ mctx, hmemE _ mctx⟩
     | 4, hrb =>
       cases hrb
-      exact ⟨by decide, rows_noWrap hinv, fun i hi => rows_reads hinv hi⟩
+      exact ⟨by decide, rows_noWrap hinv, fun i hi => fillReads_of_reads (rows_reads hinv hi)⟩
     | 5, hrb =>
       cases hrb
       exact ⟨by decide, hT, fun i hi => fillReads_of_T56 (inRange_off _ hi)⟩

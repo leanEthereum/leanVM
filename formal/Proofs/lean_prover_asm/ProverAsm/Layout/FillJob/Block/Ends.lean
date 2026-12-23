@@ -52,6 +52,17 @@ theorem frame_apart_reads (h : FillBlockPre rt S frameSize bufOff kind FrameAt T
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hp
       exact not_fillJ_of_frame h hS8 hf (fillJ_of_reads (hr i hi))
 
+/-- **`TABLES`' 56 bytes and a nonempty range of the environment's, the read-only data's or the bytes `reads`
+are apart.** -/
+theorem t56_apart {d : DataMem} (hinv : FillInv kind y a d0 d) {b : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hnw : NoWrap b n)
+    (hr : ∀ i < n, InRegions (fillEnvRegions kind y ++ fillRodata) (b + BitVec.ofNat 64 i) ∨
+      a.reads (b + BitVec.ofNat 64 i)) :
+    Apart (addrOf gPowTablesLabel) 56 b n :=
+  Fragment.apart_of_disjoint (by decide) hn hinv.2.2.2.2.2.2.2.2.1.1.2.1 hnw fun p hp hp' => by
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hp'
+    exact hinv.2.2.2.2.2.2.2.2.2.2.2.1 _ (hr i hi) hp
+
 /-- **The fills' read-only tables at the start** (`TablesAt`): `FillInv`'s data (`TableDataAt`), mapped, not
 wrapping and, bytes the claims read, apart from the stack. -/
 theorem tablesAt_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
@@ -88,13 +99,15 @@ variable [Host] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {m0 : MachineData}
 
 /-- **The piece's start is at its first cut** `c`, ghosts `g` (below 18 the fixed ones): region 0 the frame region,
-every other region read-only, nonempty, not wrapping and of bytes the claims read; the cut's registers, words,
-labels, aliases, vector registers and bounds; no born region; the facts. -/
+every other region nonempty, not wrapping and of bytes the claims read, one that is not read-only apart from the
+others but the frame; the cut's registers, words, labels, aliases, vector registers and bounds; no born region;
+the facts. -/
 theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     (hg : ∀ j < 18, g j = fixedG m0 8 j) (h0 : c.rs[0]? = some (17, frameSize + 8))
-    (hro : ∀ r, 0 < r → r < c.rs.length → r ∈ c.ro)
+    (hdis : ∀ r r' b b' n n', 0 < r → 0 < r' → r ∉ c.ro → r ≠ r' → (c.regions g)[r]? = some (b, n) →
+      (c.regions g)[r']? = some (b', n') → b.toNat + n ≤ b'.toNat ∨ b'.toNat + n' ≤ b.toNat)
     (hrd : ∀ r b n, 0 < r → (c.regions g)[r]? = some (b, n) →
       0 < n ∧ NoWrap b n ∧ ∀ i < n, FillReads kind y a (b + BitVec.ofNat 64 i))
     (hr : ∀ p ∈ c.regs, m0.regs.get64 p.1 = p.2.eval (c.envAt k g m0))
@@ -133,14 +146,15 @@ theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs 
     · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
       · exact frame_isSome hS8 hstk hnw hmap (inRange_off _ hi)
       · exact FillInv.isSome hinv (hrd' i hi)
-    · have hlt : r < c.rs.length := by
-        have := (List.getElem?_eq_some_iff.mp (show (c.regions g)[r]? = some (b, n) from hrb)).1
-        simpa [Cut.regions] using this
-      rcases hcase r b n hrb with ⟨rfl, rfl, rfl⟩ | ⟨hpos, -⟩
+    · rcases hcase r b n hrb with ⟨rfl, rfl, rfl⟩ | ⟨hpos, hn, hw, hrd⟩
       · rcases hcase r' b' n' hrb' with ⟨rfl, -⟩ | ⟨-, hn', hw', hrd'⟩
         · exact absurd rfl hne
         · exact frame_apart_reads h hS8 hn' hw' hrd'
-      · exact absurd (hro r hpos hlt) hnro
+      · rcases hcase r' b' n' hrb' with ⟨rfl, rfl, rfl⟩ | ⟨hpos', -⟩
+        · have := frame_apart_reads h hS8 hn hw hrd
+          unfold Apart at this
+          omega
+        · exact hdis r r' b b' n n' hpos hpos' hnro hne hrb hrb'
   refine start_at hg hwf hr hk hl ha hv hb (fun r b n hrb i hi => ?_) hborn hP
   rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
   · exact outB_frame (inRange_off _ hi)
