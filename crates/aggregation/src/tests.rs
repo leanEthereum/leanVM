@@ -3703,7 +3703,7 @@ fn pcs_open_accepts(guest: &Program, hints: &Hints) -> bool {
 
 /// The guest accepts an honest opening of every size, from the openings cache (`PCS_OPENINGS_CACHE`).
 #[test]
-#[ignore = "proving an opening of 2^32 words takes 100 GiB: run it on a machine that holds the cache"]
+#[ignore = "proving the largest openings takes much memory: run it on a machine that holds the cache"]
 fn pcs_open_accepts_every_size() {
     let guest = pcs_open_guest();
     for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {

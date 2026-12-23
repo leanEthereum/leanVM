@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "proves up to 2^32 words, which takes tens of GB of memory and much time"]
+    #[ignore = "proves up to 2^32 words, which takes much memory and time"]
     fn an_opening_of_every_size_verifies() {
         for n in MIN_VARIABLES..=MAX_VARIABLES {
             let (claim, proof) = pcs_opening(n);
