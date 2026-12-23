@@ -53,8 +53,8 @@ mod guest;
 mod hints;
 mod lean_pcs;
 mod node;
-#[cfg(any(test, feature = "signers-cache"))]
-pub mod pcs_openings_cache;
+#[cfg(test)]
+mod pcs_openings_cache;
 mod placeholders;
 mod proof;
 #[cfg(any(test, feature = "signers-cache"))]
