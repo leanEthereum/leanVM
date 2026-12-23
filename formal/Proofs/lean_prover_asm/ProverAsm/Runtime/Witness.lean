@@ -599,7 +599,8 @@ theorem gPowersHyps :
 /-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten: the word at
 `0x1000`, mapped and not the runtime's, holds `1` where the words `gw j = 0` were due. -/
 theorem gPowersPost_rejects :
-    ¬ GPowersPost (fun _ ↦ 0) 0x1000#64 1 16 σ0 1 (fun _ ↦ scratchEmpty) m0 m0 := by
+    ¬ GPowersPost (fun _ ↦ 0) 0x1000#64 1 16 σ0 1 (fun _ ↦ scratchEmpty) trivialRuntime
+      (fun _ ↦ 0x1800#64) 0 m0 m0 := by
   intro ⟨h, _⟩
   have hf : ¬ DrainFrame 16 σ0 1 (fun _ ↦ scratchEmpty) m0 0x1000#64 := by
     simp only [DrainFrame, RtMem, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0,
