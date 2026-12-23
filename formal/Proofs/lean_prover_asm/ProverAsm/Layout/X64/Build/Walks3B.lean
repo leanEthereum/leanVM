@@ -9,7 +9,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # The build fragment's third segment (S3): the walk from `c3B`
 
-`wk3B` from `c3B`: `block_lanes_into`'s result read, to `cD3`; each leaf checked by `leaf3Ok c3B`. The check is decided on the compiled walk.
+`wk3B` from `c3B`: `block_lanes_into`'s result read, to `cD3`; each leaf checked by `leaf3Ok c3B`. The check is decided
+on the compiled walk.
 -/
 
 namespace ProverAsm.Layout.X64.Build
