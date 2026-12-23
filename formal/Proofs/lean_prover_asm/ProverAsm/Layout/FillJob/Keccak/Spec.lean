@@ -17,7 +17,7 @@ gather's and the groups' cuts (`preCuts`, one cut per row and group, so each is 
 a row), the end `cE`.
 
 `keccakBlock_spec_of`: the piece meets its contract (`Contract.Layout.FillJobKeccak.KeccakBlockSpec`) given cut facts
-`fact` that the start meets (`Common`, as `startG` gives) and that are `EAt` at the end, and, for every placement and
+`fact` that the start meets (with the ghosts `startG`) and that are `EAt` at the end, and, for every placement and
 job whose start satisfies `FillBlockPre`, each cut's step (`StepOk`): from `node n` with its facts the machine reaches
 the piece's end with `FillBlockPost`, a stop entry, or another cut of smaller measure. The end `cE` gives
 `FillBlockPost` at once (`e_done`).
@@ -238,11 +238,11 @@ theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
     · exact hreg .r13 113 rfl (by decide) rfl
     · exact hreg .r14 114 rfl (by decide) rfl
 
-/-- **`KECCAK`'s block closure meets its contract**, given cut facts `fact` that hold at the start as the common
-facts do, that are `EAt` at the end, and each cut's step below the end. -/
+/-- **`KECCAK`'s block closure meets its contract**, given cut facts `fact` that hold at the start (ghosts `startG`),
+that are `EAt` at the end, and each cut's step below the end. -/
 theorem keccakBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (fact : Job → Nat → (Nat → BitVec 64) → MachineData → Prop)
-    (h0 : ∀ J : Job, Pre J → ∀ g m, Common J g m → fact J 0 g m)
+    (h0 : ∀ J : Job, Pre J → fact J 0 (startG J.y J.m0) J.m0)
     (hE : ∀ J : Job, ∀ n, nE ≤ n → ∀ g m, fact J n g m → EAt J g m)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < nE, StepOk fact k J n) :
     ProverAsm.Contract.Layout.FillJobKeccak.KeccakBlockSpec rt S := by
@@ -250,9 +250,7 @@ theorem keccakBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
   let J : Job := ⟨rt, S, T, tbs, off, y, a, σ, lines, t, m0⟩
   have hJ : FillBlockPre J.rt J.S frameSize bufOff .keccak FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t
       J.m0 := hpre
-  have hP : Common J (startG y m0) m0 :=
-    ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
-  have hA := c0_at hpre hS8 (k := k) (H := H0) (P := fact J 0) (h0 J ⟨d0, hpre⟩ _ _ hP)
+  have hA := c0_at hpre hS8 (k := k) (H := H0) (P := fact J 0) (h0 J ⟨d0, hpre⟩)
   refine Cfg.spec2 node (fun _ => H0) (fact J) μ (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < nE
   · exact hsteps k hp J rfl rfl ⟨d0, hpre⟩ n hn g st hA

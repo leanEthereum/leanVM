@@ -105,7 +105,8 @@ def frameCut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 
 /-- The piece's start (`FillPieces.keccakHd`): the guard `32 t < nRows`. -/
 def c0 : Cut2 :=
   { frameCut 82 [(.rsp, .ptr 0 8), (.rbx, .var 103), (.rbp, .var 105), (.r12, .var 112), (.r13, .var 113),
-      (.r14, .var 114), (.r15, .var 115), (.rcx, .var 101), (.rdx, .var 101)] (keepWs ++ startWs ++ ctxWs) with dirty := [] }
+      (.r14, .var 114), (.r15, .var 115), (.rcx, .var 101), (.rdx, .var 101)] (keepWs ++ startWs ++ ctxWs) with
+    dirty := [], ret := 99 }
 
 /-- After the `memset` of the block's input lanes (`3592(%rsp)`, `32 · 200` bytes). -/
 def cM0 : Cut2 :=
@@ -115,6 +116,12 @@ def cM0 : Cut2 :=
 /-- The gather loop's head (`.LClosure0Closure2_8`) at row `j`, R9 its 200 bytes of lanes. -/
 def cG (j : Nat) : Cut2 :=
   frameCut 189 (regsOv [(.r13, .lit j), (.r9, .ptr 0 (3600 + 200 * j))]) (keepWs ++ gatherWs ++ ctxWs)
+
+/-- The gather's lane offsets (ghost, `c`): the frame word holding `c · height + 32 t`, lane `c`'s first index. -/
+def laneIxG : List (Nat × Nat) :=
+  [(1092, 1), (1088, 2), (1084, 3), (1104, 4), (1108, 5), (1156, 6), (1140, 7), (1152, 8), (1148, 9), (1144, 10),
+    (1139, 11), (1138, 12), (1137, 13), (1136, 14), (1135, 15), (1134, 16), (1133, 17), (1132, 18), (1131, 19),
+    (1130, 20), (1129, 21), (1128, 22), (1127, 23), (1126, 24)]
 
 /-- The address of lane `l < 25` of row `32 t + j` the gather loads: `ib + 8 (32 t + j) + 8 l h`, `ib` and `8 h` the
 frame words at `992` and `336` (ghosts 1124 and 1042), as the code sums them (`8 h` in R15, ghost 115). -/
@@ -134,26 +141,29 @@ def cL (j : Nat) : Cut2 :=
   { frameCut 288 (regsOv [(.r13, .lit j), (.r9, .ptr 0 (3600 + 200 * j))]) (keepWs ++ gatherWs ++ ctxWs) with
     rs := baseRs ++ (List.range 25).map fun l => (60 + l, 8)
     aliases := (List.range 25).map fun l => (laneKey j l, 21 + l, 0)
-    ro := roBase ++ (List.range 25).map (21 + ·) }
+    ro := roBase ++ (List.range 25).map (21 + ·)
+    ret := 405 }
 
 /-- After the `memcpy` of the inputs to the outputs (`9992(%rsp)`). -/
 def cC1 : Cut2 := frameCut 405 (regsOv []) (keepWs ++ postWs ++ ctxWs)
 
 /-- The group loop's head (`.LClosure0Closure2_36`) at group `g`: four states from `9992 + 800 g`. -/
-def cGr (g : Nat) : Cut2 := frameCut 412 (regsOv [(.r12, .ptr 0 (10000 + 800 * g))]) (keepWs ++ postWs ++ ctxWs)
+def cGr (g : Nat) : Cut2 :=
+  { frameCut 412 (regsOv [(.r12, .ptr 0 (10000 + 800 * g))]) (keepWs ++ postWs ++ ctxWs) with ret := 418 }
 
 /-- After the `memset` of the 4-way lanes (`1760(%rsp)`, 800 bytes), group `g`. -/
-def cM1 (g : Nat) : Cut2 := { cGr g with i := 418 }
+def cM1 (g : Nat) : Cut2 := { cGr g with i := 418, ret := 0 }
 
 /-- The 4-way Keccak-f loop's head (`Keccak.PermLayout`'s `permOff`), group `g`: no walk, `Keccak.loop_ok.permute_spec` runs
 it. -/
-def cP (g : Nat) : Cut2 := { cGr g with i := 502 }
+def cP (g : Nat) : Cut2 := { cGr g with i := 502, ret := 0 }
 
 /-- After the 4-way Keccak-f loop, group `g`: the lanes in the frame and five vector registers, stored back, then
 scattered to the four states. -/
 def cA (g : Nat) : Cut2 :=
   { cGr g with
     i := 941
+    ret := 0
     vregs := [(RegMm.mm12, 12), (.mm6, 6), (.mm5, 5), (.mm7, 7), (.mm8, 8)].map fun (r, i) =>
       (r, (List.range 4).map fun j => .var (300 + 4 * i + j)) }
 
@@ -162,7 +172,7 @@ def cR : Cut2 := frameCut 1003 (regsOv []) (keepWs ++ postWs ++ ctxWs)
 
 /-- The `keccak_f` loop's head (`.LClosure0Closure2_45`): RDI the next state's 200 bytes (ghost 105), RBX `200` times
 the states left. -/
-def cK : Cut2 := frameCut 1022 (regsOv []) (keepWs ++ postWs ++ ctxWs)
+def cK : Cut2 := { frameCut 1022 (regsOv []) (keepWs ++ postWs ++ ctxWs) with ret := 1026 }
 
 /-- After `keccak_f`'s return: R14 the next state's address. -/
 def cKr : Cut2 := frameCut 1026 (regsOv []) (keepWs ++ postWs ++ ctxWs)
@@ -172,8 +182,10 @@ def cE : Cut2 :=
   frameCut 2481 [(.rsp, .ptr 0 8), (.rbx, .var 103), (.rbp, .var 105), (.r12, .var 112), (.r13, .var 113),
     (.r14, .var 114)] (keepWs ++ ctxWs)
 
-/-- The cuts' directives, the rows' (`Keccak.RowCuts`) and `FillPieces.keccakTl` among them. -/
-def cuts : List Nat := [82, 99, 189, 288, 405, 412, 418, 502, 941, 1003, 1022, 1026, 1034, 1175, 1196, 1200, 1221, 1234, 1241, 1248, 1256, 1264, 1272, 1280, 1288, 1296, 1304, 1312, 1332, 1336, 1356, 1381, 1385, 1405, 1430, 1434, 1455, 1481, 1485, 1506, 1532, 1536, 1557, 1583, 1587, 1608, 1634, 1638, 1659, 1685, 1689, 1710, 1736, 1740, 1761, 1787, 1791, 1812, 1838, 1842, 1862, 1864, 1882, 1961, 2011, 2026, 2052, 2067, 2241, 2266, 2290, 2294, 2314, 2323, 2405, 2426, 2430, 2434, 2438, 2442, 2446, 2450, 2454, 2458, 2462, 2466, 2470, 2474, 2481]
+/-- The cuts' directives, the rows' (`Keccak.RowCuts`) and `FillPieces.keccakTl` among them, and the calls of the
+panics (`panic_fmt` at 2598, `Option::expect_failed` at 2605, `panic_bounds_check` at 2619, 2704 and 2711), where the
+walks stop so that a cut's every call leaf returns where its `ret` says. -/
+def cuts : List Nat := [82, 99, 189, 288, 405, 412, 418, 502, 941, 1003, 1022, 1026, 1034, 1175, 1196, 1200, 1221, 1234, 1241, 1248, 1256, 1264, 1272, 1280, 1288, 1296, 1304, 1312, 1332, 1336, 1356, 1381, 1385, 1405, 1430, 1434, 1455, 1481, 1485, 1506, 1532, 1536, 1557, 1583, 1587, 1608, 1634, 1638, 1659, 1685, 1689, 1710, 1736, 1740, 1761, 1787, 1791, 1812, 1838, 1842, 1862, 1864, 1882, 1961, 2011, 2026, 2052, 2067, 2241, 2266, 2290, 2294, 2314, 2323, 2405, 2426, 2430, 2434, 2438, 2442, 2446, 2450, 2454, 2458, 2462, 2466, 2470, 2474, 2481, 2598, 2605, 2619, 2704, 2711]
 
 end
 

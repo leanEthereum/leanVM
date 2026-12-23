@@ -21,7 +21,7 @@ state), under the ghosts `kσ` gives.
 namespace ProverAsm.Layout.FillJob.Keccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Layout.FillJob.Block (pOf)
+open ProverAsm.Layout.FillJob.Block (pOf svKeep svIs)
 
 set_option Elab.async false
 
@@ -129,70 +129,6 @@ theorem edge_c0_cE_0 : edgeOk2 (kσ c0 cE w0.S0) c0 cE (pOf edgeCap c0 cE) w0.S0
 theorem edge_cM0_cE_0 : edgeOk2 (kσ cM0 cE wM0.S0) cM0 cE (pOf edgeCap cM0 cE) wM0.S0 dirtyAll = true := by
   decide +kernel
 theorem edge_cM0_cG0_1 : edgeOk2 (kσ cM0 (cG 0) wM0.S1) cM0 (cG 0) (pOf edgeCap cM0 (cG 0)) wM0.S1 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG0_cL0_25 : edgeOk2 (kσ (cG 0) (cL 0) wG0.S25) (cG 0) (cL 0) (pOf edgeCap (cG 0) (cL 0)) wG0.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG1_cL1_25 : edgeOk2 (kσ (cG 1) (cL 1) wG1.S25) (cG 1) (cL 1) (pOf edgeCap (cG 1) (cL 1)) wG1.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG2_cL2_25 : edgeOk2 (kσ (cG 2) (cL 2) wG2.S25) (cG 2) (cL 2) (pOf edgeCap (cG 2) (cL 2)) wG2.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG3_cL3_25 : edgeOk2 (kσ (cG 3) (cL 3) wG3.S25) (cG 3) (cL 3) (pOf edgeCap (cG 3) (cL 3)) wG3.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG4_cL4_25 : edgeOk2 (kσ (cG 4) (cL 4) wG4.S25) (cG 4) (cL 4) (pOf edgeCap (cG 4) (cL 4)) wG4.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG5_cL5_25 : edgeOk2 (kσ (cG 5) (cL 5) wG5.S25) (cG 5) (cL 5) (pOf edgeCap (cG 5) (cL 5)) wG5.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG6_cL6_25 : edgeOk2 (kσ (cG 6) (cL 6) wG6.S25) (cG 6) (cL 6) (pOf edgeCap (cG 6) (cL 6)) wG6.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG7_cL7_25 : edgeOk2 (kσ (cG 7) (cL 7) wG7.S25) (cG 7) (cL 7) (pOf edgeCap (cG 7) (cL 7)) wG7.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG8_cL8_25 : edgeOk2 (kσ (cG 8) (cL 8) wG8.S25) (cG 8) (cL 8) (pOf edgeCap (cG 8) (cL 8)) wG8.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG9_cL9_25 : edgeOk2 (kσ (cG 9) (cL 9) wG9.S25) (cG 9) (cL 9) (pOf edgeCap (cG 9) (cL 9)) wG9.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG10_cL10_25 : edgeOk2 (kσ (cG 10) (cL 10) wG10.S25) (cG 10) (cL 10) (pOf edgeCap (cG 10) (cL 10)) wG10.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG11_cL11_25 : edgeOk2 (kσ (cG 11) (cL 11) wG11.S25) (cG 11) (cL 11) (pOf edgeCap (cG 11) (cL 11)) wG11.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG12_cL12_25 : edgeOk2 (kσ (cG 12) (cL 12) wG12.S25) (cG 12) (cL 12) (pOf edgeCap (cG 12) (cL 12)) wG12.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG13_cL13_25 : edgeOk2 (kσ (cG 13) (cL 13) wG13.S25) (cG 13) (cL 13) (pOf edgeCap (cG 13) (cL 13)) wG13.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG14_cL14_25 : edgeOk2 (kσ (cG 14) (cL 14) wG14.S25) (cG 14) (cL 14) (pOf edgeCap (cG 14) (cL 14)) wG14.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG15_cL15_25 : edgeOk2 (kσ (cG 15) (cL 15) wG15.S25) (cG 15) (cL 15) (pOf edgeCap (cG 15) (cL 15)) wG15.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG16_cL16_25 : edgeOk2 (kσ (cG 16) (cL 16) wG16.S25) (cG 16) (cL 16) (pOf edgeCap (cG 16) (cL 16)) wG16.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG17_cL17_25 : edgeOk2 (kσ (cG 17) (cL 17) wG17.S25) (cG 17) (cL 17) (pOf edgeCap (cG 17) (cL 17)) wG17.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG18_cL18_25 : edgeOk2 (kσ (cG 18) (cL 18) wG18.S25) (cG 18) (cL 18) (pOf edgeCap (cG 18) (cL 18)) wG18.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG19_cL19_25 : edgeOk2 (kσ (cG 19) (cL 19) wG19.S25) (cG 19) (cL 19) (pOf edgeCap (cG 19) (cL 19)) wG19.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG20_cL20_25 : edgeOk2 (kσ (cG 20) (cL 20) wG20.S25) (cG 20) (cL 20) (pOf edgeCap (cG 20) (cL 20)) wG20.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG21_cL21_25 : edgeOk2 (kσ (cG 21) (cL 21) wG21.S25) (cG 21) (cL 21) (pOf edgeCap (cG 21) (cL 21)) wG21.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG22_cL22_25 : edgeOk2 (kσ (cG 22) (cL 22) wG22.S25) (cG 22) (cL 22) (pOf edgeCap (cG 22) (cL 22)) wG22.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG23_cL23_25 : edgeOk2 (kσ (cG 23) (cL 23) wG23.S25) (cG 23) (cL 23) (pOf edgeCap (cG 23) (cL 23)) wG23.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG24_cL24_25 : edgeOk2 (kσ (cG 24) (cL 24) wG24.S25) (cG 24) (cL 24) (pOf edgeCap (cG 24) (cL 24)) wG24.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG25_cL25_25 : edgeOk2 (kσ (cG 25) (cL 25) wG25.S25) (cG 25) (cL 25) (pOf edgeCap (cG 25) (cL 25)) wG25.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG26_cL26_25 : edgeOk2 (kσ (cG 26) (cL 26) wG26.S25) (cG 26) (cL 26) (pOf edgeCap (cG 26) (cL 26)) wG26.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG27_cL27_25 : edgeOk2 (kσ (cG 27) (cL 27) wG27.S25) (cG 27) (cL 27) (pOf edgeCap (cG 27) (cL 27)) wG27.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG28_cL28_25 : edgeOk2 (kσ (cG 28) (cL 28) wG28.S25) (cG 28) (cL 28) (pOf edgeCap (cG 28) (cL 28)) wG28.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG29_cL29_25 : edgeOk2 (kσ (cG 29) (cL 29) wG29.S25) (cG 29) (cL 29) (pOf edgeCap (cG 29) (cL 29)) wG29.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG30_cL30_25 : edgeOk2 (kσ (cG 30) (cL 30) wG30.S25) (cG 30) (cL 30) (pOf edgeCap (cG 30) (cL 30)) wG30.S25 dirtyAll = true := by
-  decide +kernel
-theorem edge_cG31_cL31_25 : edgeOk2 (kσ (cG 31) (cL 31) wG31.S25) (cG 31) (cL 31) (pOf edgeCap (cG 31) (cL 31)) wG31.S25 dirtyAll = true := by
   decide +kernel
 theorem edge_cL0_cG1_0 : edgeOk2 (kσ (cL 0) (cG 1) wL0.S0) (cL 0) (cG 1) (pOf edgeCap (cL 0) (cG 1)) wL0.S0 dirtyAll = true := by
   decide +kernel
@@ -456,6 +392,260 @@ theorem call_cGr7_cM1 : callOk2 (cσ cRes (cGr 7) (cM1 7) wGr7.S0) cRes [] (cGr 
   decide +kernel
 theorem call_cK_cKr : callOk2 (cσ cRes cK cKr wK.S0) cRes [] cK cKr (pOf edgeCap cK cKr) wK.S0 dirtyAll
     [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+
+/-! ## The leaves' facts the steps use, checked here with the walks' states -/
+
+/-- The ghosts every edge keeps: the frame's base and the start's (`Keccak.keepG`). -/
+def keepL : List Nat :=
+  [17, 18, 19, 20, 21, 22, 23, 30, 31, 40, 41, 42, 43, 44, 45, 46, 47, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209,
+    210, 211, 1003, 1039, 1041, 1080, 1081, 1082, 1083, 1119, 1120, 1121, 1122]
+
+/-- The block's rows, as the start computes them: `min (nRows - 32 t) R14`. -/
+def nS : Sym :=
+  .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.var 101) (.var 115)) (.var 114))) (.var 114)
+    (.bin .sub .W64 (.var 101) (.var 115))
+
+theorem leaf_c0_0 :
+    svKeep (kσ c0 cE w0.S0) (keepL ++ [103, 105, 112, 113, 114]) = true ∧ w0.S0.mem = [] := by
+  decide +kernel
+
+theorem leaf_c0_1 :
+    svKeep (cσ [] c0 cM0 w0.S1) keepL = true ∧
+    svIs (cσ [] c0 cM0 w0.S1) [(1006, nS), (1007, .var 112), (1040, .var 103), (1043, .var 114), (1117, .var 101)] = true ∧
+    w0.S1.reg .rdi = some (.ptr 0 3600) ∧ w0.S1.reg .rsi = some (.lit 0) ∧ w0.S1.reg .rdx = some (.lit 6400) ∧
+    w0.S1.reg .rsp = some (.ptr 0 0) ∧ writesWithin w0.S1 [(0, 0, 16400)] = true := by
+  decide +kernel
+
+
+/-- The gather's words the edge `cM0`→`cG 0` computes: the lanes' length, `8 h`, the lane offsets (`laneIxG`), lane
+0's count past `32 t`, the addresses of lanes 0 and 1 of row `32 t`, `16 h`, the rows' end. -/
+def cM0sv : List (Nat × Sym) := [
+  (104, .var 41),
+  (115, .bin .mul .W64 (.var 47) (.lit 8)),
+  (1092, .bin .add .W64 (.var 47) (.var 1003)),
+  (1088, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 2))),
+  (1084, .bin .add .W64 (.var 1003) (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2)))),
+  (1104, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 4))),
+  (1108, .bin .add .W64 (.var 1003) (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4)))),
+  (1156, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 2))),
+  (1140, .bin .sub .W64 (.bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 8))) (.var 47)),
+  (1152, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 8))),
+  (1148, .bin .add .W64 (.var 1003) (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8)))),
+  (1144, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2))),
+  (1139, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2))),
+  (1138, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 4))),
+  (1137, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 4))),
+  (1136, .bin .add .W64 (.var 1003) (.bin .sub .W64 (.bin .shl .W64 (.var 47) (.lit 4)) (.bin .add .W64 (.var 47) (.var 47)))),
+  (1135, .bin .add .W64 (.var 1003) (.bin .add .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2)))),
+  (1134, .bin .add .W64 (.var 1003) (.bin .shl .W64 (.var 47) (.lit 4))),
+  (1133, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .shl .W64 (.var 47) (.lit 4))),
+  (1132, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8))) (.lit 2))),
+  (1131, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8))) (.lit 2))),
+  (1130, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4))),
+  (1129, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4))),
+  (1128, .bin .add .W64 (.var 1003) (.bin .add .W64 (.bin .add .W64 (.var 47) (.var 47)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4)))),
+  (1127, .bin .sub .W64 (.bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 8))) (.var 47)),
+  (1126, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 8))),
+  (1096, .ite (.cmp .ult .W64 (.var 41) (.var 1003)) (.lit 0) (.bin .sub .W64 (.var 41) (.var 1003))),
+  (1123, .bin .add .W64 (.var 40) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.lit 8))),
+  (1124, .bin .add .W64 (.var 1041) (.var 40)),
+  (1042, .bin .shl .W64 (.var 47) (.lit 4)),
+  (1125, .bin .add .W64 (.lit 3592) (.bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.var 1006) (.lit 200))))]
+
+theorem leaf_cM0_1 :
+    svKeep (kσ cM0 (cG 0) wM0.S1) (keepL ++ [1006, 1007, 1040, 1043, 1117]) = true ∧
+    svIs (kσ cM0 (cG 0) wM0.S1) cM0sv = true ∧ writesWithin wM0.S1 [(0, 0, 3600)] = true := by
+  decide +kernel
+
+
+/-! ## The gather's head: its bounds checks and its edge to the loads
+
+Each leaf of `cG j`'s walk is a failed bounds check (a call of `panic_bounds_check`, 2704) under one of
+`panicConds j`, which the gather's words refute (`Keccak.StepsGather`), or the edge to `cL j` with the 25 lanes'
+addresses `laneKey j l` (regions 21 to 45, new: `pOf` is 21). -/
+
+/-- A failed bounds check of row `j`: lane 0's count past `32 t` (ghost 1096) is `j`, or lane `c`'s index `x + j`
+(`x` the ghost of its offset, `laneIxG`) at least the lanes' length (ghost 104). -/
+def panicConds (j : Nat) : List SBool :=
+  .cmp .eq .W64 (.var 1096) (.lit j) :: laneIxG.flatMap fun q =>
+    [.not (.cmp .ult .W64 (.bin .add .W64 (.var q.1) (.lit j)) (.var 104)),
+      .not (.cmp .ult .W64 (.bin .add .W64 (.lit j) (.var q.1)) (.var 104)),
+      .not (.cmp .ult .W64 (.var q.1) (.var 104))]
+
+/-- The ghosts the gather keeps: `keepL`, `PostW`'s, its words (`GatherW`). -/
+def gatherKeep : List Nat :=
+  keepL ++ [1006, 1007, 1040, 1043, 1117, 104, 1096, 1123, 1124, 1042, 115, 1125] ++ laneIxG.map (·.1)
+
+/-- **`cG j`'s leaves**: each a failed bounds check, or the edge to `cL j`. -/
+def GOk (j : Nat) (lv : List Leaf) : Bool :=
+  lv.all fun lf =>
+    (lf.stop == .at 2704 && lf.conds.any fun p => p.2 && decide (p.1 ∈ panicConds j)) ||
+    (lf.stop == .at 288 &&
+      edgeOk2 (kσ (cG j) (cL j) lf.S) (cG j) (cL j) (pOf edgeCap (cG j) (cL j)) lf.S dirtyAll &&
+      svKeep (kσ (cG j) (cL j) lf.S) gatherKeep &&
+      svIs (kσ (cG j) (cL j) lf.S) ((List.range 25).map fun l => (60 + l, laneKey j l)) &&
+      writesWithin lf.S [(0, 0, 3600)] && decide (pOf edgeCap (cG j) (cL j) = 21))
+
+theorem chk_cG0 : ∀ lv, run code jt cuts (cG 0).i (cG 0).S = some lv → GOk 0 lv = true := by
+  intro lv h
+  rw [wG0] at h
+  cases h
+  decide +kernel
+theorem chk_cG1 : ∀ lv, run code jt cuts (cG 1).i (cG 1).S = some lv → GOk 1 lv = true := by
+  intro lv h
+  rw [wG1] at h
+  cases h
+  decide +kernel
+theorem chk_cG2 : ∀ lv, run code jt cuts (cG 2).i (cG 2).S = some lv → GOk 2 lv = true := by
+  intro lv h
+  rw [wG2] at h
+  cases h
+  decide +kernel
+theorem chk_cG3 : ∀ lv, run code jt cuts (cG 3).i (cG 3).S = some lv → GOk 3 lv = true := by
+  intro lv h
+  rw [wG3] at h
+  cases h
+  decide +kernel
+theorem chk_cG4 : ∀ lv, run code jt cuts (cG 4).i (cG 4).S = some lv → GOk 4 lv = true := by
+  intro lv h
+  rw [wG4] at h
+  cases h
+  decide +kernel
+theorem chk_cG5 : ∀ lv, run code jt cuts (cG 5).i (cG 5).S = some lv → GOk 5 lv = true := by
+  intro lv h
+  rw [wG5] at h
+  cases h
+  decide +kernel
+theorem chk_cG6 : ∀ lv, run code jt cuts (cG 6).i (cG 6).S = some lv → GOk 6 lv = true := by
+  intro lv h
+  rw [wG6] at h
+  cases h
+  decide +kernel
+theorem chk_cG7 : ∀ lv, run code jt cuts (cG 7).i (cG 7).S = some lv → GOk 7 lv = true := by
+  intro lv h
+  rw [wG7] at h
+  cases h
+  decide +kernel
+theorem chk_cG8 : ∀ lv, run code jt cuts (cG 8).i (cG 8).S = some lv → GOk 8 lv = true := by
+  intro lv h
+  rw [wG8] at h
+  cases h
+  decide +kernel
+theorem chk_cG9 : ∀ lv, run code jt cuts (cG 9).i (cG 9).S = some lv → GOk 9 lv = true := by
+  intro lv h
+  rw [wG9] at h
+  cases h
+  decide +kernel
+theorem chk_cG10 : ∀ lv, run code jt cuts (cG 10).i (cG 10).S = some lv → GOk 10 lv = true := by
+  intro lv h
+  rw [wG10] at h
+  cases h
+  decide +kernel
+theorem chk_cG11 : ∀ lv, run code jt cuts (cG 11).i (cG 11).S = some lv → GOk 11 lv = true := by
+  intro lv h
+  rw [wG11] at h
+  cases h
+  decide +kernel
+theorem chk_cG12 : ∀ lv, run code jt cuts (cG 12).i (cG 12).S = some lv → GOk 12 lv = true := by
+  intro lv h
+  rw [wG12] at h
+  cases h
+  decide +kernel
+theorem chk_cG13 : ∀ lv, run code jt cuts (cG 13).i (cG 13).S = some lv → GOk 13 lv = true := by
+  intro lv h
+  rw [wG13] at h
+  cases h
+  decide +kernel
+theorem chk_cG14 : ∀ lv, run code jt cuts (cG 14).i (cG 14).S = some lv → GOk 14 lv = true := by
+  intro lv h
+  rw [wG14] at h
+  cases h
+  decide +kernel
+theorem chk_cG15 : ∀ lv, run code jt cuts (cG 15).i (cG 15).S = some lv → GOk 15 lv = true := by
+  intro lv h
+  rw [wG15] at h
+  cases h
+  decide +kernel
+theorem chk_cG16 : ∀ lv, run code jt cuts (cG 16).i (cG 16).S = some lv → GOk 16 lv = true := by
+  intro lv h
+  rw [wG16] at h
+  cases h
+  decide +kernel
+theorem chk_cG17 : ∀ lv, run code jt cuts (cG 17).i (cG 17).S = some lv → GOk 17 lv = true := by
+  intro lv h
+  rw [wG17] at h
+  cases h
+  decide +kernel
+theorem chk_cG18 : ∀ lv, run code jt cuts (cG 18).i (cG 18).S = some lv → GOk 18 lv = true := by
+  intro lv h
+  rw [wG18] at h
+  cases h
+  decide +kernel
+theorem chk_cG19 : ∀ lv, run code jt cuts (cG 19).i (cG 19).S = some lv → GOk 19 lv = true := by
+  intro lv h
+  rw [wG19] at h
+  cases h
+  decide +kernel
+theorem chk_cG20 : ∀ lv, run code jt cuts (cG 20).i (cG 20).S = some lv → GOk 20 lv = true := by
+  intro lv h
+  rw [wG20] at h
+  cases h
+  decide +kernel
+theorem chk_cG21 : ∀ lv, run code jt cuts (cG 21).i (cG 21).S = some lv → GOk 21 lv = true := by
+  intro lv h
+  rw [wG21] at h
+  cases h
+  decide +kernel
+theorem chk_cG22 : ∀ lv, run code jt cuts (cG 22).i (cG 22).S = some lv → GOk 22 lv = true := by
+  intro lv h
+  rw [wG22] at h
+  cases h
+  decide +kernel
+theorem chk_cG23 : ∀ lv, run code jt cuts (cG 23).i (cG 23).S = some lv → GOk 23 lv = true := by
+  intro lv h
+  rw [wG23] at h
+  cases h
+  decide +kernel
+theorem chk_cG24 : ∀ lv, run code jt cuts (cG 24).i (cG 24).S = some lv → GOk 24 lv = true := by
+  intro lv h
+  rw [wG24] at h
+  cases h
+  decide +kernel
+theorem chk_cG25 : ∀ lv, run code jt cuts (cG 25).i (cG 25).S = some lv → GOk 25 lv = true := by
+  intro lv h
+  rw [wG25] at h
+  cases h
+  decide +kernel
+theorem chk_cG26 : ∀ lv, run code jt cuts (cG 26).i (cG 26).S = some lv → GOk 26 lv = true := by
+  intro lv h
+  rw [wG26] at h
+  cases h
+  decide +kernel
+theorem chk_cG27 : ∀ lv, run code jt cuts (cG 27).i (cG 27).S = some lv → GOk 27 lv = true := by
+  intro lv h
+  rw [wG27] at h
+  cases h
+  decide +kernel
+theorem chk_cG28 : ∀ lv, run code jt cuts (cG 28).i (cG 28).S = some lv → GOk 28 lv = true := by
+  intro lv h
+  rw [wG28] at h
+  cases h
+  decide +kernel
+theorem chk_cG29 : ∀ lv, run code jt cuts (cG 29).i (cG 29).S = some lv → GOk 29 lv = true := by
+  intro lv h
+  rw [wG29] at h
+  cases h
+  decide +kernel
+theorem chk_cG30 : ∀ lv, run code jt cuts (cG 30).i (cG 30).S = some lv → GOk 30 lv = true := by
+  intro lv h
+  rw [wG30] at h
+  cases h
+  decide +kernel
+theorem chk_cG31 : ∀ lv, run code jt cuts (cG 31).i (cG 31).S = some lv → GOk 31 lv = true := by
+  intro lv h
+  rw [wG31] at h
+  cases h
   decide +kernel
 
 end

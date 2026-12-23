@@ -100,6 +100,7 @@ def withCl (S : SState) : SState := { S with known := S.known ++ clWs }
 /-- The rows' head (`.LClosure0Closure2_48`): row `j` (ghost 50), RDI its column 0's word in the buffer. -/
 def cW : Cut2 where
   i := 1034
+  ret := 2426
   rs := baseRs ++ rowRs
   regs := [(.rsi, (.var 50)), (.rdi, rdiS), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel))]
   words := fws [16, 24, 48, 56, 312, 320, 328, 344, 640, 648, 656, 664, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936] ++ ctxWs
@@ -112,6 +113,7 @@ def cW : Cut2 where
 /-- `g_at` of the row's `pc`: the load of `gpow[i]`. -/
 def rG0 : Cut2 where
   i := 1175
+  ret := 2430
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, r15S)]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -124,6 +126,7 @@ def rG0 : Cut2 where
 /-- `g_at` of the row's `pc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT0 : Cut2 where
   i := 1196
+  ret := 1200
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, r15S)]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -137,6 +140,7 @@ def rT0 : Cut2 where
 /-- `g_at` of the row's `pc`: after `clmul`. -/
 def rM0 : Cut2 where
   i := 1200
+  ret := 2430
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, r15S)]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -149,6 +153,7 @@ def rM0 : Cut2 where
 /-- `g_at` of the row's `pc`: the load of `TABLES.0[i]`. -/
 def rZ0 : Cut2 where
   i := 1221
+  ret := 2430
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, r15S)]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -174,6 +179,7 @@ def rI0 : Cut2 where
 /-- `g_at` of `fp`: the load of `gpow[i]`. -/
 def rG1 : Cut2 where
   i := 1234
+  ret := 2434
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -186,6 +192,7 @@ def rG1 : Cut2 where
 /-- `g_at` of `fp`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT1 : Cut2 where
   i := 1332
+  ret := 1336
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -199,6 +206,7 @@ def rT1 : Cut2 where
 /-- `g_at` of `fp`: after `clmul`. -/
 def rM1 : Cut2 where
   i := 1336
+  ret := 2434
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -211,6 +219,7 @@ def rM1 : Cut2 where
 /-- `g_at` of `fp`: the load of `TABLES.0[i]`. -/
 def rZ1 : Cut2 where
   i := 1356
+  ret := 2434
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -236,6 +245,7 @@ def rI1 : Cut2 where
 /-- `g_at` of offset 0: the load of `gpow[i]`. -/
 def rG2 : Cut2 where
   i := 1241
+  ret := 2438
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -248,6 +258,7 @@ def rG2 : Cut2 where
 /-- `g_at` of offset 0: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT2 : Cut2 where
   i := 1381
+  ret := 1385
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -261,6 +272,7 @@ def rT2 : Cut2 where
 /-- `g_at` of offset 0: after `clmul`. -/
 def rM2 : Cut2 where
   i := 1385
+  ret := 2438
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -273,6 +285,7 @@ def rM2 : Cut2 where
 /-- `g_at` of offset 0: the load of `TABLES.0[i]`. -/
 def rZ2 : Cut2 where
   i := 1405
+  ret := 2438
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -298,6 +311,7 @@ def rI2 : Cut2 where
 /-- `g_at` of offset 1: the load of `gpow[i]`. -/
 def rG3 : Cut2 where
   i := 1248
+  ret := 2442
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -310,6 +324,7 @@ def rG3 : Cut2 where
 /-- `g_at` of offset 1: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT3 : Cut2 where
   i := 1430
+  ret := 1434
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -323,6 +338,7 @@ def rT3 : Cut2 where
 /-- `g_at` of offset 1: after `clmul`. -/
 def rM3 : Cut2 where
   i := 1434
+  ret := 2442
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -335,6 +351,7 @@ def rM3 : Cut2 where
 /-- `g_at` of offset 1: the load of `TABLES.0[i]`. -/
 def rZ3 : Cut2 where
   i := 1455
+  ret := 2442
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -360,6 +377,7 @@ def rI3 : Cut2 where
 /-- `g_at` of offset 2: the load of `gpow[i]`. -/
 def rG4 : Cut2 where
   i := 1256
+  ret := 2446
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -372,6 +390,7 @@ def rG4 : Cut2 where
 /-- `g_at` of offset 2: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT4 : Cut2 where
   i := 1481
+  ret := 1485
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -385,6 +404,7 @@ def rT4 : Cut2 where
 /-- `g_at` of offset 2: after `clmul`. -/
 def rM4 : Cut2 where
   i := 1485
+  ret := 2446
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -397,6 +417,7 @@ def rM4 : Cut2 where
 /-- `g_at` of offset 2: the load of `TABLES.0[i]`. -/
 def rZ4 : Cut2 where
   i := 1506
+  ret := 2446
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -422,6 +443,7 @@ def rI4 : Cut2 where
 /-- `g_at` of offset 3: the load of `gpow[i]`. -/
 def rG5 : Cut2 where
   i := 1264
+  ret := 2450
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -434,6 +456,7 @@ def rG5 : Cut2 where
 /-- `g_at` of offset 3: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT5 : Cut2 where
   i := 1532
+  ret := 1536
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -447,6 +470,7 @@ def rT5 : Cut2 where
 /-- `g_at` of offset 3: after `clmul`. -/
 def rM5 : Cut2 where
   i := 1536
+  ret := 2450
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -459,6 +483,7 @@ def rM5 : Cut2 where
 /-- `g_at` of offset 3: the load of `TABLES.0[i]`. -/
 def rZ5 : Cut2 where
   i := 1557
+  ret := 2450
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -484,6 +509,7 @@ def rI5 : Cut2 where
 /-- `g_at` of offset 4: the load of `gpow[i]`. -/
 def rG6 : Cut2 where
   i := 1272
+  ret := 2454
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -496,6 +522,7 @@ def rG6 : Cut2 where
 /-- `g_at` of offset 4: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT6 : Cut2 where
   i := 1583
+  ret := 1587
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -509,6 +536,7 @@ def rT6 : Cut2 where
 /-- `g_at` of offset 4: after `clmul`. -/
 def rM6 : Cut2 where
   i := 1587
+  ret := 2454
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -521,6 +549,7 @@ def rM6 : Cut2 where
 /-- `g_at` of offset 4: the load of `TABLES.0[i]`. -/
 def rZ6 : Cut2 where
   i := 1608
+  ret := 2454
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -546,6 +575,7 @@ def rI6 : Cut2 where
 /-- `g_at` of offset 5: the load of `gpow[i]`. -/
 def rG7 : Cut2 where
   i := 1280
+  ret := 2458
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -558,6 +588,7 @@ def rG7 : Cut2 where
 /-- `g_at` of offset 5: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT7 : Cut2 where
   i := 1634
+  ret := 1638
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -571,6 +602,7 @@ def rT7 : Cut2 where
 /-- `g_at` of offset 5: after `clmul`. -/
 def rM7 : Cut2 where
   i := 1638
+  ret := 2458
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -583,6 +615,7 @@ def rM7 : Cut2 where
 /-- `g_at` of offset 5: the load of `TABLES.0[i]`. -/
 def rZ7 : Cut2 where
   i := 1659
+  ret := 2458
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -608,6 +641,7 @@ def rI7 : Cut2 where
 /-- `g_at` of offset 6: the load of `gpow[i]`. -/
 def rG8 : Cut2 where
   i := 1288
+  ret := 2462
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -620,6 +654,7 @@ def rG8 : Cut2 where
 /-- `g_at` of offset 6: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT8 : Cut2 where
   i := 1685
+  ret := 1689
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -633,6 +668,7 @@ def rT8 : Cut2 where
 /-- `g_at` of offset 6: after `clmul`. -/
 def rM8 : Cut2 where
   i := 1689
+  ret := 2462
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -645,6 +681,7 @@ def rM8 : Cut2 where
 /-- `g_at` of offset 6: the load of `TABLES.0[i]`. -/
 def rZ8 : Cut2 where
   i := 1710
+  ret := 2462
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -670,6 +707,7 @@ def rI8 : Cut2 where
 /-- `g_at` of offset 7: the load of `gpow[i]`. -/
 def rG9 : Cut2 where
   i := 1296
+  ret := 2466
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -682,6 +720,7 @@ def rG9 : Cut2 where
 /-- `g_at` of offset 7: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT9 : Cut2 where
   i := 1736
+  ret := 1740
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -695,6 +734,7 @@ def rT9 : Cut2 where
 /-- `g_at` of offset 7: after `clmul`. -/
 def rM9 : Cut2 where
   i := 1740
+  ret := 2466
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -707,6 +747,7 @@ def rM9 : Cut2 where
 /-- `g_at` of offset 7: the load of `TABLES.0[i]`. -/
 def rZ9 : Cut2 where
   i := 1761
+  ret := 2466
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -732,6 +773,7 @@ def rI9 : Cut2 where
 /-- `g_at` of offset 8: the load of `gpow[i]`. -/
 def rG10 : Cut2 where
   i := 1304
+  ret := 2470
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -744,6 +786,7 @@ def rG10 : Cut2 where
 /-- `g_at` of offset 8: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT10 : Cut2 where
   i := 1787
+  ret := 1791
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -757,6 +800,7 @@ def rT10 : Cut2 where
 /-- `g_at` of offset 8: after `clmul`. -/
 def rM10 : Cut2 where
   i := 1791
+  ret := 2470
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -769,6 +813,7 @@ def rM10 : Cut2 where
 /-- `g_at` of offset 8: the load of `TABLES.0[i]`. -/
 def rZ10 : Cut2 where
   i := 1812
+  ret := 2470
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -806,6 +851,7 @@ def rG11 : Cut2 where
 /-- `g_at` of offset 9: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT11 : Cut2 where
   i := 1838
+  ret := 1842
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
@@ -856,6 +902,7 @@ def rI11 : Cut2 where
 /-- `g_at` of `bytecode_read`: the load of `gpow[i]`. -/
 def rG12 : Cut2 where
   i := 2266
+  ret := 2323
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -868,6 +915,7 @@ def rG12 : Cut2 where
 /-- `g_at` of `bytecode_read`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
 def rT12 : Cut2 where
   i := 2290
+  ret := 2294
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -881,6 +929,7 @@ def rT12 : Cut2 where
 /-- `g_at` of `bytecode_read`: after `clmul`. -/
 def rM12 : Cut2 where
   i := 2294
+  ret := 2323
   rs := baseRs ++ rowRs
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -893,6 +942,7 @@ def rM12 : Cut2 where
 /-- `g_at` of `bytecode_read`: the load of `TABLES.0[i]`. -/
 def rZ12 : Cut2 where
   i := 2314
+  ret := 2323
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -942,6 +992,7 @@ def rWi : Cut2 where
 /-- The output windows' loop, the row's permuted state's base in RAX. -/
 def rWo : Cut2 where
   i := 1961
+  ret := 2011
   rs := baseRs ++ rowRs
   regs := [(.rax, outBase), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r11, (.var 111)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -954,6 +1005,7 @@ def rWo : Cut2 where
 /-- After the `memcpy` of the input words. -/
 def rC2 : Cut2 where
   i := 2011
+  ret := 2241
   rs := baseRs ++ rowRs
   regs := [(.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -966,6 +1018,7 @@ def rC2 : Cut2 where
 /-- `r[0]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq0 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 0))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -991,6 +1044,7 @@ def rTq0 : Cut2 where
 /-- `r[0]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq0 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 0)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1017,6 +1071,7 @@ def rIq0 : Cut2 where
 /-- `r[1]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq1 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 1))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1042,6 +1097,7 @@ def rTq1 : Cut2 where
 /-- `r[1]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq1 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 1)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1068,6 +1124,7 @@ def rIq1 : Cut2 where
 /-- `r[2]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq2 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 2))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1093,6 +1150,7 @@ def rTq2 : Cut2 where
 /-- `r[2]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq2 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 2)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1119,6 +1177,7 @@ def rIq2 : Cut2 where
 /-- `r[3]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq3 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 3))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1144,6 +1203,7 @@ def rTq3 : Cut2 where
 /-- `r[3]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq3 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 3)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1170,6 +1230,7 @@ def rIq3 : Cut2 where
 /-- `r[4]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq4 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 4))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1195,6 +1256,7 @@ def rTq4 : Cut2 where
 /-- `r[4]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq4 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 4)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1221,6 +1283,7 @@ def rIq4 : Cut2 where
 /-- `r[5]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq5 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 5))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1246,6 +1309,7 @@ def rTq5 : Cut2 where
 /-- `r[5]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq5 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 5)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1272,6 +1336,7 @@ def rIq5 : Cut2 where
 /-- `r[6]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq6 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 6))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1297,6 +1362,7 @@ def rTq6 : Cut2 where
 /-- `r[6]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq6 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 6)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1323,6 +1389,7 @@ def rIq6 : Cut2 where
 /-- `r[7]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq7 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 7))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1348,6 +1415,7 @@ def rTq7 : Cut2 where
 /-- `r[7]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq7 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 7)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1374,6 +1442,7 @@ def rIq7 : Cut2 where
 /-- `r[8]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq8 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 8))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1399,6 +1468,7 @@ def rTq8 : Cut2 where
 /-- `r[8]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq8 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 8)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1425,6 +1495,7 @@ def rIq8 : Cut2 where
 /-- `r[9]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq9 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 9))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1450,6 +1521,7 @@ def rTq9 : Cut2 where
 /-- `r[9]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq9 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 9)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1476,6 +1548,7 @@ def rIq9 : Cut2 where
 /-- `r[10]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq10 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 10))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1501,6 +1574,7 @@ def rTq10 : Cut2 where
 /-- `r[10]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq10 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 10)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1527,6 +1601,7 @@ def rIq10 : Cut2 where
 /-- `r[11]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq11 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 11))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1552,6 +1627,7 @@ def rTq11 : Cut2 where
 /-- `r[11]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq11 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 11)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1578,6 +1654,7 @@ def rIq11 : Cut2 where
 /-- `r[12]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq12 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 12))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1603,6 +1680,7 @@ def rTq12 : Cut2 where
 /-- `r[12]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq12 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 12)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1629,6 +1707,7 @@ def rIq12 : Cut2 where
 /-- `r[13]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq13 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 13))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1654,6 +1733,7 @@ def rTq13 : Cut2 where
 /-- `r[13]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq13 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 13)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1680,6 +1760,7 @@ def rIq13 : Cut2 where
 /-- `r[14]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq14 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 14))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1705,6 +1786,7 @@ def rTq14 : Cut2 where
 /-- `r[14]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq14 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 14)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1731,6 +1813,7 @@ def rIq14 : Cut2 where
 /-- `r[15]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq15 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 15))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1756,6 +1839,7 @@ def rTq15 : Cut2 where
 /-- `r[15]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq15 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 15)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1782,6 +1866,7 @@ def rIq15 : Cut2 where
 /-- `r[16]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq16 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 16))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1807,6 +1892,7 @@ def rTq16 : Cut2 where
 /-- `r[16]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq16 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 16)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1833,6 +1919,7 @@ def rIq16 : Cut2 where
 /-- `r[17]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq17 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 17))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1858,6 +1945,7 @@ def rTq17 : Cut2 where
 /-- `r[17]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq17 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 17)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1884,6 +1972,7 @@ def rIq17 : Cut2 where
 /-- `r[18]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq18 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 18))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1909,6 +1998,7 @@ def rTq18 : Cut2 where
 /-- `r[18]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq18 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 18)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1935,6 +2025,7 @@ def rIq18 : Cut2 where
 /-- `r[19]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq19 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 19))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -1960,6 +2051,7 @@ def rTq19 : Cut2 where
 /-- `r[19]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq19 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 19)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -1986,6 +2078,7 @@ def rIq19 : Cut2 where
 /-- `r[20]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq20 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 20))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2011,6 +2104,7 @@ def rTq20 : Cut2 where
 /-- `r[20]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq20 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 20)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2037,6 +2131,7 @@ def rIq20 : Cut2 where
 /-- `r[21]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq21 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 21))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2062,6 +2157,7 @@ def rTq21 : Cut2 where
 /-- `r[21]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq21 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 21)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2088,6 +2184,7 @@ def rIq21 : Cut2 where
 /-- `r[22]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq22 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 22))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2113,6 +2210,7 @@ def rTq22 : Cut2 where
 /-- `r[22]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq22 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 22)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2139,6 +2237,7 @@ def rIq22 : Cut2 where
 /-- `r[23]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq23 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 23))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2164,6 +2263,7 @@ def rTq23 : Cut2 where
 /-- `r[23]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq23 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 23)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2190,6 +2290,7 @@ def rIq23 : Cut2 where
 /-- `r[24]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq24 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 24))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2215,6 +2316,7 @@ def rTq24 : Cut2 where
 /-- `r[24]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq24 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 24)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2241,6 +2343,7 @@ def rIq24 : Cut2 where
 /-- `r[25]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq25 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 25))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2266,6 +2369,7 @@ def rTq25 : Cut2 where
 /-- `r[25]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq25 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 25)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2292,6 +2396,7 @@ def rIq25 : Cut2 where
 /-- `r[26]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq26 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 26))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2317,6 +2422,7 @@ def rTq26 : Cut2 where
 /-- `r[26]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq26 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 26)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2343,6 +2449,7 @@ def rIq26 : Cut2 where
 /-- `r[27]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq27 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 27))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2368,6 +2475,7 @@ def rTq27 : Cut2 where
 /-- `r[27]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq27 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 27)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2394,6 +2502,7 @@ def rIq27 : Cut2 where
 /-- `r[28]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq28 : Cut2 where
   i := 2026
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 28))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2419,6 +2528,7 @@ def rTq28 : Cut2 where
 /-- `r[28]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq28 : Cut2 where
   i := 2067
+  ret := 2241
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 28)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
@@ -2445,6 +2555,7 @@ def rIq28 : Cut2 where
 /-- `r[29]`'s `g_at`: the load of `gpow[i]` or `TABLES.0[i]`. -/
 def rGq29 : Cut2 where
   i := 2026
+  ret := 2474
   rs := baseRs ++ rowRs ++ [(28, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.lit 29))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
@@ -2470,6 +2581,7 @@ def rTq29 : Cut2 where
 /-- `r[29]`'s `g_at`: the inlined carry-less product after the operands' reversal (XMM0's lanes ghosts 300 and 301, `TABLES.1`'s word reversed and `TABLES.0`'s; RCX and R15 those words). -/
 def rRq29 : Cut2 where
   i := 2067
+  ret := 2474
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 29)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]

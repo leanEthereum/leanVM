@@ -87,12 +87,6 @@ def Base (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   Common J g m ∧ J.st < J.nR ∧ PostW J g ∧
     BufB m.dmem (rspOf J.m0 + BitVec.ofNat 64 bufOff) (ProverAsm.Contract.Layout.padBuf .keccak)
 
-/-- The gather's lane offsets (ghost, `c`): the frame word holding `c · height + 32 t`, lane `c`'s first index. -/
-def laneIxG : List (Nat × Nat) :=
-  [(1092, 1), (1088, 2), (1084, 3), (1104, 4), (1108, 5), (1156, 6), (1140, 7), (1152, 8), (1148, 9), (1144, 10),
-    (1139, 11), (1138, 12), (1137, 13), (1136, 14), (1135, 15), (1134, 16), (1133, 17), (1132, 18), (1131, 19),
-    (1130, 20), (1129, 21), (1128, 22), (1127, 23), (1126, 24)]
-
 /-- **The gather's words**, at its cuts: the lanes' length (ghost 104), the lane offsets (`laneIxG`), lane 0's
 count past `32 t` (`768(%rsp)`, saturating), the addresses of lanes 0 and 1 of row `32 t` (`984`, `992(%rsp)`),
 `16 height` and `8 height` (`336(%rsp)`, R15), the rows' end `3592 + 200 n` (`1000(%rsp)`). -/
@@ -104,16 +98,14 @@ def GatherW (g : Nat → BitVec 64) (ib : BitVec 64) : Prop :=
     g 1042 = BitVec.ofNat 64 (16 * J.a.height) ∧ g 115 = BitVec.ofNat 64 (8 * J.a.height) ∧
     g 1125 = rspOf J.m0 + BitVec.ofNat 64 (3592 + 200 * J.n)
 
-/-- **At the gather's head**, row `j`: below the block's rows, rows before it gathered. -/
+/-- **At the gather's head**, row `j`: the gather's words (the lanes' buffer `ctx`'s word, ghost 40), below the
+block's rows, rows before it gathered. -/
 def GAt (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
-  Base J g m ∧ (∃ ib, GatherW J g ib ∧ (J.a.ctx .keccak).keccakInputs = J.a.inputs ∧
-    ∀ i < J.a.inputs.size, BytesAt m.dmem (ib + BitVec.ofNat 64 (8 * i)) (J.a.inputs.getD i 0).toBytes) ∧
-    j < J.n ∧ J.Lanes j m
+  Base J g m ∧ GatherW J g (g 40) ∧ j < J.n ∧ J.Lanes j m
 
 /-- **At the gather's loads**, row `j`: as at its head, the 25 lanes it loads (regions 21 to 45) row `j`'s. -/
 def LAt (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
-  GAt J j g m ∧ ∀ l < 25, ∀ u < 8, m.dmem.get? (g (60 + l) + BitVec.ofNat 64 u) =
-    some (Sym.byteOf (BitVec.ofNat 64 (J.lane j l).lane.toNat) u)
+  GAt J j g m ∧ ∀ l < 25, BytesAt m.dmem (g (60 + l)) (LeanVM.Protocol.KeccakHash.wordBytes (J.lane j l).lane)
 
 /-- **Past the copy**: every row gathered, the permuted states the first `p`, at least `4 ⌊n/4⌋`, … -/
 def OAt (p : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
@@ -159,9 +151,10 @@ end
 section
 variable [Kraken.Labels]
 
-/-- The facts of `preCuts`' `n`-th cut, `keccak_f`'s two (`100`, `101`). -/
+/-- The facts of `preCuts`' `n`-th cut, `keccak_f`'s two (`100`, `101`): at the start (`c0`) the start's ghosts and
+state. -/
 def preFact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  if n = 0 then Common J
+  if n = 0 then fun g m => g = startG J.y J.m0 ∧ m = J.m0
   else if n = 1 then fun g m => Base J g m ∧ J.Lanes 0 m
   else if n < 66 then (if n % 2 = 0 then GAt J ((n - 2) / 2) else LAt J ((n - 3) / 2))
   else if n = 66 then OAt J 0
