@@ -82,7 +82,13 @@ theorem chk_2539 : writesWithin w2539.S0 [] = true ∧ edgeOk2 σ2497a c2539 c24
 theorem chk_2566 : writesWithin w2566.S0 [] = true ∧ edgeOk2 σ2497b c2566 c2497 8 w2566.S0 [] = true := by
   decide +kernel
 
+/-- The tail's offset: the middle's bytes or the head's. -/
+def tailOffE : Sym := .bin .or .W64 (.var 50) (.var 46)
+
 theorem chk_2497 : writesWithin w2497.S0 limR = true ∧ w2497.S0.reg .rsp = some (.ptr 4 0) ∧
+    w2497.S0.reg .rdi = some (.bin .add .W64 tailOffE (.var 48)) ∧
+    w2497.S0.reg .rsi = some (.bin .add .W64 tailOffE (.var 49)) ∧
+    w2497.S0.reg .rdx = some (.bin .and .W32 (.var 47) (.lit 63)) ∧
     callOk2 [] [] [] c2497 c2507 8 w2497.S0 limR limR [] = true := by decide +kernel
 
 theorem chk_2507 : writesWithin w2507.S0 [] = true ∧ edgeOk2 [] c2507 c52 7 w2507.S0 [] = true ∧

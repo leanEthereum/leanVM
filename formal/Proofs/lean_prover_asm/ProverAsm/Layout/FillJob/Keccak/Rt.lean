@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.Facts
+public import ProverAsm.Layout.FillJob.Keccak.Post
 public import ProverAsm.Layout.FillJob.Admissible
 public import ProverX64V3Clmul.Runtime.Common
 
@@ -49,21 +50,6 @@ structure RtCur (x : Ctx) (σ : RtState) (d : DataMem) : Prop where
     ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i)
 
 variable {x : Ctx}
-
-section
-variable {kind : TableKind} {y : FillEnv} {a : FillArgs} {d : DataMem}
-
-/-- **`TABLES` with its buffers' property**: a `TABLES` in place whose buffers (`gPowBlocks`) each
-have `L`. -/
-theorem gPowTablesMem_of_blocks {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem (fun _ ↦ True) d)
-    (hL : ∀ b ∈ gPowBlocks d, L b) : GPowTablesMem L d := by
-  obtain ⟨h1, h2, h3, h4 | ⟨h0, hk⟩⟩ := h
-  · exact ⟨h1, h2, h3, .inl h4⟩
-  · refine ⟨h1, h2, h3, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
-    obtain ⟨buf, cap, a1, a2, a3, a4, -, a6⟩ := hk k hk2
-    exact ⟨buf, cap, a1, a2, a3, a4, hL _ (vec_mem_gPowBlocks h0 hk2 a1 a2), a6⟩
-
-end
 
 omit [Kraken.Labels] in
 theorem gPowTablesMem_mono [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : DataMem}
