@@ -309,7 +309,6 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
 
 end
 
-end
 
 /-! ## The return -/
 
@@ -397,6 +396,8 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
     obtain ⟨n1, n2⟩ := h.win_apart hin
     rw [hs _ (by rintro (h1 | h1) <;> contradiction)]
     exact hw r hr l hl i hi
+
+end
 
 end
 

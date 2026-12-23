@@ -115,7 +115,8 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
 
 /-- **A call of the contract**: the runtime `rt` with `S` bytes of stack, the dispatcher's `WORKER_ID` at
 `cell`, its block of thread-local storage at `tb` and `SCRATCH` at `@DTPOFF` `off`, a sink that meets its
-contract with `Ss` bytes of stack and whose calls keep its invariant (`TransformSpec`'s hypotheses). -/
+contract with `Ss` bytes of stack, whose calls keep its invariant and compose apart from the bytes `A`, which
+miss the window's words, the stack fitting the sink's (`TransformSpec`'s hypotheses). -/
 structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) (c : Call) :
     Prop where
   hrt : c.rt = rt
@@ -125,21 +126,24 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
   hoff : c.sc.off = off
   sink : SinkSpec rt Ss c.a.sink c.j c.J c.H
   steps : c.j.Steps
+  composes : ∃ A : BitVec 64 → Prop, c.j.Composes c.J c.H A ∧
+    ∀ p, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) p → ¬ A p
+  fits : TransformFits S Ss
 
 /-- **`transform` meets its contract**, for a frame within the stack, given for each call of the contract
 the phase-memory part `PM c` of its facts with what the walks and the returns need of it (`PMOk`,
 `PMExit`), the segments the walks do not cross (`Segments`) and the steps past `c106` (`Call.Steps`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
-    {off : Nat} (hS : fsz ≤ S) (PM : Call → PMem)
+    {off : Nat} (PM : Call → PMem)
     (hPM : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMOk c (PM c))
     (hX : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMExit c (PM c))
     (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c (PM c)) AtStop)
     (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k (PM c)) :
     TransformSpec rt S Ss cell tb off := by
-  intro σ T pool wp sc a j J H htb hoff hsink hsteps m hpre
+  intro σ T pool wp sc a j J H A htb hoff hsink hsteps hcomp hwA hfits m hpre
   let c : Call := ⟨rt, S, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
-  have hp : Pre c := ⟨hpre, hS⟩
-  have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps⟩
+  have hp : Pre c := ⟨hpre, show fsz ≤ S by unfold TransformFits at hfits; simp only [fsz]; omega⟩
+  have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨A, hcomp, hwA⟩, hfits⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
   exact Call.run hk hp (hPM c hp hc) (hX c hp hc) (hseg c hp hc) (hs c hp hc)
