@@ -68,26 +68,30 @@ def PT (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
 
 end
 
-/-! ## `w0`'s conditions -/
+/-! ## A `Vec<u64>`'s allocation's conditions
 
-/-- `8 n` is above `2^63 - 8`. -/
-def ovf8 : SBool :=
-  (SBool.cmp .ult .W64 (.bin .mul .W64 nS (.lit 8)) (.lit 9223372036854775800)).not.and
-    (SBool.cmp .eq .W64 (.bin .mul .W64 nS (.lit 8)) (.lit 9223372036854775800)).not
+`w0` allocates `g_powers`' buffer of `n` words (`nS`), `split_stack`'s `w339` the stack `q` (`qLenS`): the same
+checks on a count `x` of words. -/
 
-/-- `n` is above `2^61 - 1`. -/
-def ovfN : SBool :=
-  (SBool.cmp .ult .W64 nS (.lit 2305843009213693951)).not.and
-    (SBool.cmp .eq .W64 nS (.lit 2305843009213693951)).not
+/-- `8 x` is above `2^63 - 8`. -/
+def ovf8 (x : Sym) : SBool :=
+  (SBool.cmp .ult .W64 (.bin .mul .W64 x (.lit 8)) (.lit 9223372036854775800)).not.and
+    (SBool.cmp .eq .W64 (.bin .mul .W64 x (.lit 8)) (.lit 9223372036854775800)).not
 
-/-- `capacity_overflow`'s branch: `seta`'s two bytes, or-ed (`orb %al, %cl`), zero. -/
-def ovfC : SBool :=
-  .cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 (.lit 9223372036854775800) (.ite ovf8 (.lit 1) (.lit 0)))
-    (.bin .merge .W8 (.load 1 272 8) (.ite ovfN (.lit 1) (.lit 0)))) (.lit 0)
+/-- `x` is above `2^61 - 1`. -/
+def ovfN (x : Sym) : SBool :=
+  (SBool.cmp .ult .W64 x (.lit 2305843009213693951)).not.and
+    (SBool.cmp .eq .W64 x (.lit 2305843009213693951)).not
 
-/-- The buffer's size `8 n` is zero (`testq %rbx, %rbx`). -/
-def zC : SBool :=
-  .cmp .eq .W64 (.bin .and .W64 (.bin .mul .W64 nS (.lit 8)) (.bin .mul .W64 nS (.lit 8))) (.lit 0)
+/-- `capacity_overflow`'s branch: `seta`'s two bytes, or-ed (`orb %al, %cl`), zero, the bytes merged into `u`
+and `v`. -/
+def ovfC (x u v : Sym) : SBool :=
+  .cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 u (.ite (ovf8 x) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 v (.ite (ovfN x) (.lit 1) (.lit 0)))) (.lit 0)
+
+/-- The buffer's size `8 x` is zero (`testq`). -/
+def zC (x : Sym) : SBool :=
+  .cmp .eq .W64 (.bin .and .W64 (.bin .mul .W64 x (.lit 8)) (.bin .mul .W64 x (.lit 8))) (.lit 0)
 
 /-- The low byte of a byte merged in (as `Commit.X64.Absorb.low8_merge`, whose module this one does not import). -/
 private theorem low8_merge (v y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 v y) = low .W8 y := by
@@ -106,14 +110,14 @@ section
 variable [Kraken.Labels] {env : Env}
 
 /-- **`n` is below `2^61`** past `capacity_overflow`'s branch. -/
-theorem n_lt (h : ovfC.eval env = true) : (nS.eval env).toNat < 2 ^ 61 := by
+theorem n_lt {x u v : Sym} (h : (ovfC x u v).eval env = true) : (x.eval env).toNat < 2 ^ 61 := by
   by_contra hx
   have hC : (BitVec.ofNat 64 2305843009213693951).toNat = 2 ^ 61 - 1 := rfl
-  have hN : ovfN.eval env = true := by
-    have hu : (nS.eval env).ult (BitVec.ofNat 64 2305843009213693951) = false := by
+  have hN : (ovfN x).eval env = true := by
+    have hu : (x.eval env).ult (BitVec.ofNat 64 2305843009213693951) = false := by
       simp only [BitVec.ult, decide_eq_false_iff_not, hC]
       omega
-    have he : (nS.eval env == BitVec.ofNat 64 2305843009213693951) = false := by
+    have he : (x.eval env == BitVec.ofNat 64 2305843009213693951) = false := by
       simp only [beq_eq_false_iff_ne]
       intro hh
       rw [hh, hC] at hx
@@ -124,7 +128,7 @@ theorem n_lt (h : ovfC.eval env = true) : (nS.eval env).toNat < 2 ^ 61 := by
     fun _ _ => low_ext _ _
   revert h
   simp only [ovfC, SBool.eval, Sym.eval, CmpOp.apply, hor, low8_merge, hN]
-  cases SBool.eval env ovf8 <;> decide
+  cases SBool.eval env (ovf8 x) <;> decide
 
 omit [Kraken.Labels] in
 /-- The buffer's size `8 n`, `n` below `2^61`. -/
@@ -135,7 +139,7 @@ theorem size_eq {x : BitVec 64} (hx : x.toNat < 2 ^ 61) :
   omega
 
 /-- **`n = 0`** on the dangling buffer's branch. -/
-theorem n_zero (h : zC.eval env = true) (hb : (nS.eval env).toNat < 2 ^ 61) : nS.eval env = 0 := by
+theorem n_zero {x : Sym} (h : (zC x).eval env = true) (hb : (x.eval env).toNat < 2 ^ 61) : x.eval env = 0 := by
   have hs := size_eq hb
   simp only [zC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
     beq_iff_eq] at h hs
@@ -146,11 +150,12 @@ theorem n_zero (h : zC.eval env = true) (hb : (nS.eval env).toNat < 2 ^ 61) : nS
   omega
 
 /-- **`n > 0`** on `malloc`'s branch. -/
-theorem n_pos (h : zC.eval env = false) (hb : (nS.eval env).toNat < 2 ^ 61) : 0 < (nS.eval env).toNat := by
+theorem n_pos {x : Sym} (h : (zC x).eval env = false) (hb : (x.eval env).toNat < 2 ^ 61) :
+    0 < (x.eval env).toNat := by
   have hs := size_eq hb
   simp only [zC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
     beq_eq_false_iff_ne] at h hs
-  rcases Nat.eq_zero_or_pos (nS.eval env).toNat with h0 | h0
+  rcases Nat.eq_zero_or_pos (x.eval env).toNat with h0 | h0
   · exact absurd (BitVec.eq_of_toNat_eq (by rw [hs, h0]; rfl)) h
   · exact h0
 
@@ -189,8 +194,8 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     fun s hl => (stop_leaf hp hA hrs hl.1 r3 (by decide) hl.2.2).mono fun _ h => .inr (.inr h), trivial⟩
   · -- `n = 0`: the dangling buffer, to `cZ`
     obtain ⟨hm, ⟨hz, hov, -⟩, hpc⟩ := hl
-    have hb := n_lt hov
-    have hn0 := n_zero hz hb
+    have hb := n_lt (x := nS) (u := .lit 9223372036854775800) (v := .load 1 272 8) hov
+    have hn0 := n_zero (x := nS) hz hb
     obtain ⟨hok, hcov⟩ := w0_z_ok
     have hw : writesWithin w0.S1 dirtyB = true := by
       simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -211,8 +216,8 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       simp only [sv, List.lookup_cons, show (j == 22) = false by simp; omega]
   · -- `malloc`'s call, to `cM`
     obtain ⟨hm, ⟨hz, hov, -⟩, hpc, hret⟩ := hl
-    have hb := n_lt hov
-    have hnp := n_pos hz hb
+    have hb := n_lt (x := nS) (u := .lit 9223372036854775800) (v := .load 1 272 8) hov
+    have hnp := n_pos (x := nS) hz hb
     obtain ⟨rdi, rsp⟩ := w0_malloc_regs
     obtain ⟨hok, hcov⟩ := w0_malloc_ok
     have hw := writes_of_callOk2 hok
