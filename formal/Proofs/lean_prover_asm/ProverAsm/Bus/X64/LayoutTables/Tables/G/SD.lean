@@ -113,7 +113,7 @@ theorem stateDerivedPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S
     · exact newBlk_apart_entry (hbl r (hbuf r (List.mem_append_right _ hr))).2
         (hpos r (hbuf r (List.mem_append_right _ hr))) (l := 24) (by decide)
         (fun i hi => esAt_mapped hes i (by simpa using hi)) hown
-  · obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hTs t (List.mem_append_left _ ht)
+  · obtain ⟨-, hmap, hnw, hap⟩ := hTs t (List.mem_append_left _ ht)
     have htp : 0 < t.2.length := by
       simp only [stateDerivedRodata, List.mem_singleton] at ht
       rw [ht]
