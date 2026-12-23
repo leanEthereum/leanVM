@@ -99,7 +99,14 @@ theorem gpow0_apart (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (ht : InRegions (gPowBlocks m0.dmem) q) (hq : InRange (rspOf m0) 2888 q ∨ InRegions (rsPre tb a m0) q) :
     False :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q ht
-    (hq.elim (fun hq => ⟨_, List.mem_cons_self, hq⟩) fun ⟨r, hr, hin⟩ => ⟨r, List.mem_cons_of_mem _ hr, hin⟩)
+    (hq.elim (fun hq => ⟨_, List.mem_cons_self, hq⟩) fun ⟨r, hr, hin⟩ =>
+      ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ hr), hin⟩)
+
+/-- **`BuildPre`'s `TABLES`' buffers at the start apart from `TABLES`' 56 bytes.** -/
+theorem gpow0_tables (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+    (ht : InRegions (gPowBlocks m0.dmem) q) : ¬ InRange (addrOf gPowTablesLabel) 56 q := fun h56 =>
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q ht
+    ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self), h56⟩
 
 variable {σ : RtState} {d : MachineData} {Sl : Nat} {lines : Nat → BitVec 64 × Nat}
 
@@ -425,7 +432,34 @@ theorem args_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   obtain ⟨r, hr, hq, hmap, hnt, hit, hpm⟩ := args_rs h h221 hq
   exact rs_kept h hS8 hA hm hok hr hq hmap hnt hit hpm
 
-omit [Host] in
+/-- **A byte of the read-only data (`rodD`) as `rsPre` reads it**: in one of `rsPre`'s regions, data memory
+at the start, in none of the blocks the fragment gives back, not `IN_TASK`'s, not the pool's. -/
+theorem rod_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {r : BitVec 64 × Nat}
+    (hrd : r ∈ rodD) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
+    r ∈ rsPre tb a m0 ∧ (m0.dmem.get? q).isSome ∧ (∀ x ∈ tkB a, ¬ InRange x.1 x.2 q) ∧
+      ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧ ¬ PoolMem pool wp T m0.dmem q := by
+  have hfx := fixed_rod h ⟨r, hrd, hq⟩
+  refine ⟨rodD_rs hrd, hfx.1, fun x hx hin => hfx.2.2.2 ⟨x, tkB_sub hx, hin⟩,
+    fun hi => fragIt_rod h hS8 (.inr hi) ⟨r, hrd, hq⟩, fun hp => ?_⟩
+  obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+  exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r (rodD_ro hrd)).2 j hj).2 hp
+
+/-- Table `t`'s receiver's bytes (`selfTables t`) are among `buildRod`'s. -/
+theorem selfTables_rod {t : Nat} {r : BitVec 64 × Nat}
+    (hr : r ∈ ProverAsm.Statement.tableRegions (selfTables t)) : r ∈ buildRod := by
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
+  refine rod_of_table ?_
+  unfold selfTables at hx
+  split at hx
+  · simp only [List.mem_singleton] at hx
+    subst hx
+    simp [buildTables]
+  · split at hx
+    · simp only [List.mem_singleton] at hx
+      subst hx
+      simp [buildTables]
+    · cases hx
+
 /-- **The `KECCAK` fill's input lanes cover its height** (`FillInv`'s last conjunct) for `fa4`: table `5`'s height
 `2^{taus[KECCAK]}` is `build`'s steps (`stepsOf`), and `keccakInputsOf` holds `25` lanes per step. -/
 theorem fa4_keccak (a : BuildArgs) (M : Model4) {t : Nat} (ht : t < 6) (m0 : MachineData) (g : Nat → BitVec 64)
@@ -436,6 +470,39 @@ theorem fa4_keccak (a : BuildArgs) (M : Model4) {t : Nat} (ht : t < 6) (m0 : Mac
       first | rfl | cases hk
   subst ht5
   exact keccakInputsOf_size a.blocks (stepsOf a)
+
+/-- **A worker's cell kept** from table `t`'s fill cut to the call: the walk writes only the frame and `IN_TASK`. -/
+theorem cell_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {t : Nat}
+    {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
+      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+    {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true) {i : Nat} (hi : i < T) {q : BitVec 64}
+    (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : st1.data.dmem.get? q = st.data.dmem.get? q := by
+  obtain ⟨⟨hPR, -⟩, -⟩ := hA.p
+  obtain ⟨⟨⟨hB, -⟩, -⟩, -⟩ := id hPR
+  refine hm.sameOutside_within hA.wf (writes_callS4 hok) q fun hx => ?_
+  rcases lim4_cases hA.wf hx with hx | hx
+  · rw [Fragment.base17 hA] at hx
+    exact fragIt_cell h (.inl hx) hi hq
+  · rw [hB.2.2.2.1] at hx
+    exact fragIt_cell h (.inr hx) hi hq
+
+/-- The fills' read-only data (`fillRodata`) are among `rodD`'s regions. -/
+theorem fillRodata_rodD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
+    (hr : r ∈ fillRodata) : r ∈ rodD := by
+  simp only [fillRodata, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with hr | rfl | rfl
+  · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
+    refine List.mem_append_right _ (rodT h ?_).1
+    simp only [List.mem_append] at hx ⊢
+    rcases hx with (hx | hx) | hx
+    · exact .inl (.inl (.inr hx))
+    · exact .inl (.inl (.inl (.inl (.inl (.inl (by simp only [buildTables, List.mem_append]; exact .inr hx))))))
+    · exact .inr hx
+  · exact List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
+  · exact List.mem_append_left _ (List.mem_append_left _ (vtFill_sub (List.mem_map.mpr
+      ⟨_, List.mem_append_right _ List.mem_cons_self, rfl⟩)))
 
 /-! ## `TableFillPre` at the call -/
 
@@ -484,6 +551,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins)
     (hbufB : ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
       g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
+    (hgbo : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ gPowBlocks m0.dmem ∨ OffScratchAt st.data.dmem T sc.tbs sc.off b)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     (hP : RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data ∧ Blocks3 σs T sc m0 g σ st.data ∧
       PadRow σs T sc (tkB a) m0 M t g σ st.data ∧ B4 σs T sc m0 M t g σ st.data)
@@ -692,7 +760,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
         GotApart p 1 ∧ ¬ InRange (addrOf gPowTablesLabel) 56 p ∧ ¬ InRegions (gPowBlocks st1.data.dmem) p := fun hq => by
       obtain ⟨r, hr, hq, hmap, hnt, hit, hpm⟩ := args_rs h c8 hq
       exact hrdR r hr p hq hmap hnt hit hpm
-    rcases hp with hp | hp | hp | hp | hp | hp | hp | hp | hp | hp
+    rcases hp with hp | hp | hp | hp | hp | hp | hp | hp | hp | hp | hp
     · obtain ⟨j, hj, rfl⟩ := inRange_eq hp
       rw [add_ofNat_add]
       exact hrdFr _ (by omega) (by omega)
@@ -732,6 +800,9 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       refine hrdF _ hF1 (by rw [hgpb]; exact hpr.1.2.1) p hp fun hw => ?_
       obtain ⟨x, hx, hxb, hin⟩ := hwinB p hw
       exact live_apart hla hF1.1.1 hx.1.1 (fun e => hpr.1.2.2.2 (e ▸ hxb)) hp hin
+    · obtain ⟨r, hr, hq⟩ := hp
+      obtain ⟨hrs, hmap, hnt, hit, hpm⟩ := rod_rs (pool := pool) (wp := wp) (T := T) h hS8 (List.mem_append_right _ (selfTables_rod hr)) hq
+      exact hrdR r hrs p hq hmap hnt hit hpm
   have hmapD : ∀ q, ¬ DispatchMem Sl σ pool wp T { sc with lines } st1.data q → (st1.data.dmem.get? q).isSome :=
     fun q hn => by
       cases hq : st1.data.dmem.get? q with
@@ -778,14 +849,117 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   obtain ⟨hSA, hSP⟩ := hsa _ hcr
   have hfixT : ∀ {q}, Fixed σs T sc m0 a.taken q → Fixed σs T sc m0 (tkB a) q := fun hf =>
     ⟨hf.1, hf.2.1, hf.2.2.1, fun ⟨x, hx, hin⟩ => hf.2.2.2 ⟨x, tkB_sub hx, hin⟩⟩
+  -- `TABLES`' buffers off the scratches at the call: the start's are fixed bytes, the others off them (`hgbo`)
+  have hscr : ∀ q, InRegions (gPowBlocks st1.data.dmem) q → ∀ i < T,
+      ¬ InScratch (scratchCell (sc.tbs i) sc.off) (lines i) q := by
+    rintro q ⟨b, hb, hq⟩ i hi hin
+    rw [hgpb] at hb
+    rcases hgbo b hb with hb0 | ⟨hl, hc⟩
+    · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+      have hlv := gPowBlocks_live (h.gpow).2 b hb0
+      have hreg0 : ¬ InRegions (sc.regions T) (b.1 + BitVec.ofNat 64 j) := fun hreg =>
+        h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ hreg ⟨b, List.mem_append_right _ hb0, inR _ hj⟩
+      have hfx : Fixed σs T sc m0 (tkB a) (b.1 + BitVec.ofNat 64 j) :=
+        ⟨(h.rtPre.2.2.1.2.2 b hlv).1 j hj, h.rtPre.2.2.1.1 b hlv j hj, fun hr => hreg0 (inRegions_blocks hr),
+          fun ⟨x, hx, hxin⟩ => gpow0_apart h ⟨b, hb0, inR _ hj⟩
+            (.inr ⟨x, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (tkB_sub hx))), hxin⟩)⟩
+      rcases hin with hin | hin
+      · exact hreg0 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hin⟩
+      · exact (fixed_call hr1 hready hfx).2.1 i hi hin
+    · have hsa := (hready.2.2.2.1 i hi).1
+      rcases hin with hin | hin
+      · exact hc i hi q hq hin
+      · have hck : ∀ o j, o + j < scratchCellBytes →
+            st.data.dmem.get? (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o + BitVec.ofNat 64 j) =
+              st1.data.dmem.get? (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o + BitVec.ofNat 64 j) :=
+          fun o j hoj => (cell_kept h hA hm hok hi (inR2 _ hoj)).symm
+        exact hl i hi _ _ (wordAt_agree hsa.2.1 fun j hj => hck 8 j (by unfold scratchCellBytes; omega))
+          (wordAt_agree hsa.2.2.1 fun j hj => hck 16 j (by unfold scratchCellBytes; omega)) q hq hin
+  -- what the job's claims read besides the arguments: off the runtime's state and the scratches, off the stack,
+  -- apart from `ws`
+  have hT56 : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → ¬ InRegions ((fa4 a M t m0 g st1.data.dmem).regions ++
+      [(off (Fragment.fragBase m0 + BitVec.ofNat 64 1352) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)]) q := by
+    intro p hp hq
+    rcases hwsC _ hq with hw | hw | hw
+    · obtain ⟨x, hx, -, hin⟩ := hwinB _ hw
+      exact (fixed_tables h hp).not_src htkB (src_fresh hx hin)
+    · obtain ⟨j, hj1, hj2, rfl⟩ := hfl _ hw
+      exact tables_apart h hp (.inl (hfr j (by omega) (by omega)).2)
+    · exact tables_apart h hp (.inr ⟨_, hITrs, hw⟩)
+  have hgbW : ∀ q, InRegions (gPowBlocks st1.data.dmem) q → ¬ InRegions ((fa4 a M t m0 g st1.data.dmem).regions ++
+      [(off (Fragment.fragBase m0 + BitVec.ofNat 64 1352) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)]) q := by
+    intro p hp hq
+    obtain ⟨hnf, hnit, -, -, -, hnb⟩ := gpow_off h hS8 htkB hr1 (.inr hp)
+    rcases hwsC _ hq with hw | hw | hw
+    · obtain ⟨x, hx, hxb, hin⟩ := hwinB _ hw
+      exact hnb x hx (by rw [hgpb]; exact c11 x hxb hx.2.1) hin
+    · obtain ⟨j, hj1, hj2, rfl⟩ := hfl _ hw
+      exact hnf (hfr j (by omega) (by omega)).1
+    · exact hnit hw
+  have hrodOff : ∀ p, InRegions (ProverAsm.Statement.tableRegions (tableFillTables ++ unwrittenCellTables ++
+        ProverAsm.Statement.Keccak.keccakFTables) ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+          (addrOf gPowInitVtableLabel, 40), (addrOf gPowTablesLabel, 56)] ++ gPowBlocks st1.data.dmem) p →
+      OffRt σ T sc.tbs sc.off lines p ∧ ¬ scratchRet st1.data Sl p ∧ ¬ InRegions ((fa4 a M t m0 g st1.data.dmem).regions ++
+        [(off (Fragment.fragBase m0 + BitVec.ofNat 64 1352) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)]) p := by
+    rintro p ⟨r, hr, hin⟩
+    have hsc : ¬ InRegions (({ sc with lines } : Scratches).regions T) p → ∀ i < T,
+        ¬ InScratch (scratchCell (sc.tbs i) sc.off) (lines i) p := fun hn i hi hc =>
+      hn (hc.elim (fun hc => ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩)
+        fun hc => ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hc⟩)
+    -- a region of the fills' read-only data: one of `rodD`'s
+    have hrod : r ∈ fillRodata → OffRt σ T sc.tbs sc.off lines p ∧ ¬ scratchRet st1.data Sl p ∧
+        ¬ InRegions ((fa4 a M t m0 g st1.data.dmem).regions ++
+          [(off (Fragment.fragBase m0 + BitVec.ofNat 64 1352) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)]) p := fun hr => by
+      obtain ⟨hrs, hmap, hnt, hit, hpm⟩ := rod_rs (pool := pool) (wp := wp) (T := T) h hS8 (fillRodata_rodD h hr) hin
+      obtain ⟨ho, hs, hw, -, hrg, hg, -, -⟩ := hrdR r hrs p hin hmap hnt hit hpm
+      exact ⟨⟨ho, hg, hsc hrg⟩, hs, hw⟩
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with (hr | rfl | rfl | rfl) | hr
+    · exact hrod (List.mem_append_left _ hr)
+    · exact hrod (List.mem_append_right _ List.mem_cons_self)
+    · exact hrod (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    · -- `TABLES`' 56 bytes
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hin
+      have hfc := fixed_call hr1 hready (hfixT (fixed_tables h (inR _ hj)))
+      refine ⟨⟨hgpt.1 j hj, ProverAsm.Commit.X64.Keep.GotApart.sub h.gotTables fun x hx => inRange_one hx ▸ inR _ hj,
+        fun i hi hc => hc.elim (fun hc => h.scratchTables
+          ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩ (inR _ hj))
+          (hfc.2.1 i hi)⟩,
+        fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 b25 (inR _ hj)
+          (Fragment.callee_scratchRet h.rtPre.1 hSl hrsp1 hs), hT56 _ (inR _ hj)⟩
+    · -- `TABLES`' buffers
+      have hp : InRegions (gPowBlocks st1.data.dmem) p := ⟨r, hr, hin⟩
+      have hlv := gPowBlocks_live hgpt.2 r hr
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hin
+      exact ⟨⟨hla.1 r hlv j hj, ProverAsm.Commit.X64.Keep.GotApart.sub (hgot.2.1 r hlv)
+          fun x hx => inRange_one hx ▸ inR _ hj, hscr _ hp⟩,
+        fun hs => (gpow_off h hS8 htkB hr1 (.inr hp)).2.2.1 (Fragment.callee_scratchRet h.rtPre.1 hSl hrsp1 hs),
+        hgbW _ hp⟩
+  have hgbRod : RegionsApart (gPowBlocks st1.data.dmem) (fillRodata ++ [(addrOf gPowTablesLabel, 56)]) := by
+    rintro q hq ⟨r, hr, hin⟩
+    rcases List.mem_append.mp hr with hr | hr
+    · have hrd := fillRodata_rodD h hr
+      exact gpow0_apart h ((fixed_call hr1 hready (hfixT (fixed_rod h ⟨r, hrd, hin⟩))).2.2.2 hq)
+        (.inr ⟨r, rodD_rs hrd, hin⟩)
+    · rw [List.mem_singleton.mp hr] at hin
+      exact gpow0_tables h ((fixed_call hr1 hready (hfixT (fixed_tables h hin))).2.2.2 hq) hin
+  have harith : ∀ x, kindOf t = .arith x → (fa4 a M t m0 g st1.data.dmem).reads (reg st1.data .rdi) := by
+    intro x hk
+    have h0 : ∀ l : BitVec 64, InRange l 1 l := fun l => by unfold InRange; simp
+    rw [show reg st1.data .rdi = _ from hm.regs _ _ hrdi]
+    rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, List.mem_singleton_self _, h0 _⟩)))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, List.mem_singleton_self _, h0 _⟩)))))))))
+    all_goals cases hk
   unfold TableFillPre
   dsimp only
   rw [hrsi', hrdx']
   refine ⟨hm.df.trans hB.1, ?_, hpre1, hready, fun i hi => hk0 _ (b6 i hi), wordAt_agree b7 fun i hi =>
       hrk _ ⟨(addrOf inTaskTlsIndexLabel, 16), List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), inR2 (k := 8) (j := i) _ (by omega)⟩ (b7.1 i hi), ?_, ?_, ?_, by simp [fa4, winsOf],
     (hdet _ fun _ _ => rfl).1, (hdet _ fun _ _ => rfl).2, ?_, ?_, fun i hi => .inl (inR _ hi),
-    fun i hi => .inr (.inl (inR _ hi)), ?_, ?_, hdet, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_⟩
+    fun i hi => .inr (.inl (inR _ hi)), harith, ?_, ?_, hdet, ?_, fa4_keccak a M ht m0 g st1.data.dmem, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrodOff, h.rodataPlaced, hgbRod, ?_, ?_⟩
   · rw [hrsp1, hfbN]
     have := h.2.1
     have := h.frame.1
@@ -829,7 +1003,49 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · intro pp hpp i hi
     have e : pp = g 224 := BitVec.eq_of_toNat_eq ((wordOf_usizeAt hpp).symm.trans (wordOf_usizeAt hcw.2.1))
     subst e
-    exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (inR _ hi)))))))))
+    exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (inR _ hi))))))))))
+  · -- the bytes the fill reads are data memory
+    intro p hp
+    have hFm : ∀ {x : BitVec 64 × Nat}, FreshB σs T sc (tkB a) σ m0 x st1.data → InRange x.1 x.2 p →
+        (st1.data.dmem.get? p).isSome := fun hx hq => by
+      obtain ⟨j, hj, he⟩ := inRange_eq hq
+      rw [he]
+      exact hx.1.2.2.1 j hj
+    have hAm : ArgReads a m0 (g 221) p → (st1.data.dmem.get? p).isSome := fun hq => by
+      obtain ⟨-, -, -, hmap, -⟩ := args_rs (pool := pool) (wp := wp) (T := T) h c8 hq
+      rw [args_kept h hS8 hA hm hok c8 hq]
+      exact hmap
+    rcases hp with hp | hp | hp | hp | hp | hp | hp | hp | hp | hp | hp
+    · obtain ⟨j, hj, rfl⟩ := inRange_eq hp
+      rw [add_ofNat_add]
+      exact hmapD _ fun hd => (hdm _ hd).1 (hfr (1352 + j) (by omega) (by omega)).1
+    · have hW := hb31.2.2.1.mono (tk' := tkB a) fun _ h => absurd h List.not_mem_nil
+      have hcb : 16 * columnBases.getD t 0 + 16 * (kindOf t).nCommittedColumns ≤ 16 * nCols := by
+        rw [nc_width ht, ProverAsm.Model.Witness.Columns.tableWidths_eq, show nCols = 210 from rfl]
+        rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+          simp [columnBases]
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hp
+      refine hFm hW ?_
+      rw [off, add_ofNat_add]
+      exact inR _ (by omega)
+    · exact hAm (.inl hp)
+    · exact hAm (.inr (.inl hp))
+    · exact hAm (.inr (.inr (.inl hp)))
+    · exact hAm (.inr (.inr (.inr (.inl hp))))
+    · rw [← c0] at hp
+      rcases hbufB σ hr with h0 | hF
+      · rw [h0] at hp
+        simp [InRange] at hp
+      · exact hFm (hkb1 _ _ hF hF.1.1) hp
+    · exact hAm (.inr (.inr (.inr (.inr hp))))
+    · obtain ⟨x, hx, hx0, hxin⟩ := c6
+      exact hFm ((hB41.1 x (by rw [(blocks_fillsTo _ _ _ _ t).1]; exact hx) hx0).mono (tk' := tkB a)
+        fun _ h => absurd h List.not_mem_nil) (hxin p hp)
+    · exact hFm (hkb1 _ _ hpr.1.1 hpr.1.1.1.1) hp
+    · obtain ⟨r, hr, hq⟩ := hp
+      obtain ⟨-, hmap, -⟩ := rod_rs (pool := pool) (wp := wp) (T := T) h hS8 (List.mem_append_right _ (selfTables_rod hr)) hq
+      rw [hrk p ⟨r, List.mem_append_right _ (selfTables_rod hr), hq⟩ hmap]
+      exact hmap
   · exact hreads
   · -- the windows' facts
     have hwr : ∀ r ∈ (fa4 a M t m0 g st1.data.dmem).regions, ∃ i < tableWidths.getD t 0,
@@ -1081,13 +1297,14 @@ theorem fillCall4_of (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins)
     (hbufB : ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
       g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
+    (hgbo : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ gPowBlocks m0.dmem ∨ OffScratchAt st.data.dmem T sc.tbs sc.off b)
     (hM : ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span) a.prog
       (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i)
     (st1 : MachineState) (lf : Leaf) :
     FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M Sl t g st st1 lf :=
   fun hm hrdi hrsi hrcx hrdx hctx hit hrsp hok => ⟨fa4 a M t m0 g st1.data.dmem, a.layout.taus.toList, rfl, rfl, hM,
     fun _ _ hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm => fillPre4 h hS8 hSl hRO₂ ht hA hm hrsp hrdi hrsi hrcx hrdx
-      hctx hit hok hc4 hwap hbufB hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm⟩
+      hctx hit hok hc4 hwap hbufB hgbo hP hr1 hb31 hB41 hkb1 hgpb hready hsa hdm⟩
 
 end
 

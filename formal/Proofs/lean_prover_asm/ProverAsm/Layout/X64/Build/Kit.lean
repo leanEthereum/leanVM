@@ -142,7 +142,13 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  ⟨h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+
+/-- The fills' read-only data placed as `Table::fill` asks (`FillRodataPlaced`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.rodataPlaced
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : FillRodataPlaced :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre

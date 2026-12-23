@@ -383,6 +383,35 @@ def buildVtables : List (Label × Nat) :=
     [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56) ++
     [(gPowInitVtableLabel, 40)]
 
+/-- **The block `b` is on no worker's scratch line** in `d`, read through each worker's cell (its line's capacity at
+`+8`, its buffer at `+16`), so with no name for the lines: what `T` workers with thread blocks `tbs` hold, `SCRATCH`
+at `@DTPOFF` `off`. -/
+def OffLinesAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (b : BitVec 64 × Nat) : Prop :=
+  ∀ i < T, ∀ (n : Nat) (p : BitVec 64), ProverAsm.Runtime.WordAt d (scratchCell (tbs i) off + 8#64) 8 n →
+    ProverAsm.Runtime.WordAt d (scratchCell (tbs i) off + 16#64) 8 p.toNat →
+    ∀ q, InRange b.1 b.2 q → ¬ InRange p (lineBytes * n) q
+
+/-- **The block `b` is off the workers' scratches** in `d`: on no scratch line (`OffLinesAt`) and apart from every
+worker's cell. -/
+def OffScratchAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (b : BitVec 64 × Nat) : Prop :=
+  OffLinesAt d T tbs off b ∧ ∀ i < T, ∀ q, InRange b.1 b.2 q → ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q
+
+/-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
+constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
+def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      (addrOf gPowInitVtableLabel, 40)]
+
+/-- **The fills' read-only data as the image places it**: the fill tables, `KECCAK`'s round constants' tables, the
+round constants and `TABLES`' initializer's vtable do not wrap around and are apart from `TABLES`' 56 bytes. A fact of
+the placed image alone (the prover's placement proves it for the concrete image). -/
+def FillRodataPlaced [Kraken.Labels] : Prop :=
+  ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+        (addrOf gPowInitVtableLabel, 40)],
+    NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ InRange (addrOf gPowTablesLabel) 56 (r.1 + BitVec.ofNat 64 i)
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -417,7 +446,8 @@ hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keep
 writes no input lane, as `tableFill` says; and the stack's shape is no absurd one: `split_stack`'s length
 `n_lanes << (mu - LOG_BATCH)` is computed in 64 bits, and Rust's `<<` drops the bits shifted out without a panic, so
 the shift count is below `64` and the length below `2^64` (`mu < 70`, `n_lanes · 2^(mu - 6) < 2^64`), where the
-model's `committedLen` is the machine's. -/
+model's `committedLen` is the machine's; and the fills' read-only data placed as `Table::fill` asks
+(`FillRodataPlaced`, a fact of the placed image). -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -454,9 +484,11 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
-    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
+    RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
     GotApart (addrOf gPowTablesLabel) 56 ∧
-    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64
+    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64 ∧
+    FillRodataPlaced
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

@@ -210,12 +210,19 @@ theorem windowsAt4 {d : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : Array 
 
 /-! ## The context -/
 
+/-- Table `t`'s receiver's bytes the fill reads: `Arith`'s `is_xor` byte for `XOR` (`t = 0`) and `MUL` (`t = 1`);
+none for the zero-sized others. -/
+def selfTables (t : Nat) : List (Label × List UInt8) :=
+  if t = 0 then [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.255", [1])]
+  else if t = 1 then [(".Lanon.d74135bdccc798679365a46b1d65ca28.126", [0])] else []
+
 /-- **Table `t`'s fill's arguments** at its call, `d` the memory there: the build's trace, memory, `gpow`
 (`gPowers` of the span), instructions and `KECCAK` input lanes, the height `2^{taus[t]}`, table `t`'s windows
 (`winsOf`), and the bytes they are read from: the `FillCtx`'s 96 at `1344(%rsp)`, the windows' slices, the
 execution's 296 and the trace's blocks, the memory's pages and their `Vec`'s buffer, `gpow`'s buffer (ghost 22),
-the instructions (221), the `KECCAK` input lanes (204) and the padding row (224). -/
-def fa4 (a : BuildArgs) (M : Model4) (t : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : DataMem) :
+the instructions (221), the `KECCAK` input lanes (204), the padding row (224) and the receiver's bytes
+(`selfTables`). -/
+def fa4 [Kraken.Labels] (a : BuildArgs) (M : Model4) (t : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : DataMem) :
     FillArgs where
   trace := a.trace
   bytecodeCount := a.bytecodeCount
@@ -234,7 +241,7 @@ def fa4 (a : BuildArgs) (M : Model4) (t : Nat) (m0 : MachineData) (g : Nat → B
     InRange a.pagesBuf (8 * a.mem.pages.size) q ∨ (∃ p < a.mem.pages.size, InRange (a.pages p) (32 * 2 ^ 16) q) ∨
     InRange (g 22) (8 * a.run.span) q ∨ InRange (g 221) (48 * a.prog.size) q ∨
     InRange (g 204) (8 * (keccakInputsOf a.blocks (stepsOf a)).size) q ∨
-    InRange (g 224) (8 * (kindOf t).padding.size) q
+    InRange (g 224) (8 * (kindOf t).padding.size) q ∨ InRegions (ProverAsm.Statement.tableRegions (selfTables t)) q
 
 /-- The windows' slices are read from their bytes. -/
 theorem windowsAt_agree {d d' : DataMem} {o : BitVec 64} {ws : List (BitVec 64 × Nat)} (h : WindowsAt d o ws)
@@ -251,7 +258,7 @@ def ArgReads (a : BuildArgs) (m0 : MachineData) (pb q : BitVec 64) : Prop :=
 /-- **The context is read from `fa4`'s bytes**: a memory `d'` that agrees with `d` on them holds the `FillCtx` and
 the windows' slices; `d` holds the context's words, the padding row, `gpow`, the `KECCAK` input lanes and the
 windows' slices, and agrees with the start `m0` on the arguments' bytes (`ArgReads`), where they are. -/
-theorem fa4_det {a : BuildArgs} {M : Model4} {t : Nat} {m0 : MachineData} {g : Nat → BitVec 64}
+theorem fa4_det [Kraken.Labels] {a : BuildArgs} {M : Model4} {t : Nat} {m0 : MachineData} {g : Nat → BitVec 64}
     {d : DataMem} (hw : CtxWords d (Fragment.fragBase m0 + BitVec.ofNat 64 1352) (kindOf t) (fa4 a M t m0 g d)
       (g 224) (off (proveBuildLoc.exec m0) 56) (proveBuildLoc.exec m0) (g 22) (g 221) (g 204))
     (hpp : KsAt d (g 224) (kindOf t).padding.toList ∧ g 224 ≠ 0 ∧ (g 224).toNat % 8 = 0)
@@ -274,7 +281,7 @@ theorem fa4_det {a : BuildArgs} {M : Model4} {t : Nat} {m0 : MachineData} {g : N
     · exact .inr (.inr (.inr (.inr (.inr (.inl hq)))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hq)))))))
   refine ⟨fillCtxAt_of (hw.agree fun q hq => hag q (.inl hq)) ⟨ksAt_agree hpp.1 fun i hi => hag _ (.inr (.inr (.inr
-    (.inr (.inr (.inr (.inr (.inr (.inr (inR _ (by simpa using hi))))))))))), hpp.2⟩
+    (.inr (.inr (.inr (.inr (.inr (.inr (.inl (inR _ (by simpa using hi)))))))))))), hpp.2⟩
     (traceAt_agree htr fun q hq => ag0 q (hq.elim (fun hq => .inl ?_) fun hq => .inr (.inl hq)))
     (cellsAt_agree hce fun q hq => ag0 q ?_)
     (ksAt_agree hgp fun i hi => hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inl (inR _ (by
