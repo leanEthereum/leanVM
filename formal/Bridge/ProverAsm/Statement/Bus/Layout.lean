@@ -407,7 +407,11 @@ whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8`
 leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s),
 `KECCAK_HEAD`'s names (`keccakHeadNames`), `JUMP_COLUMNS`' others (`jumpColumnNames`), `DEREF_COLUMNS`' others
 (`derefColumnNames`), `SET_COLUMNS`' others (`setColumnNames`) and `verifier::keccak::OUTPUT_WINDOWS`, which the
-`KECCAK` padding's loop reads (`outputWindowsBytes`), and `VALUE_AT`, which the slot loop reads (`valueAtLabel`). -/
+`KECCAK` padding's loop reads (`outputWindowsBytes`), `VALUE_AT`, which the slot loop reads (`valueAtLabel`), and
+what `keccak_columns`' four `format!` loops read (directives 127 to 246): the template `"{}_{}"` (`.Lanon….39`,
+`prover-x86v3clmul.s` line 460491), the prefix `"in"` (`.Lanon….284`, line 461654), and the templates `"out_{}"`,
+`"inw_{}"` and `"cnt_{}"` (`.Lanon….69` to `.71`, lines 460570 to 460582), each a literal piece of 4 bytes and one
+argument. -/
 def tablesRodata : List (Label × List UInt8) :=
   [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
     (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
@@ -462,7 +466,12 @@ def tablesRodata : List (Label × List UInt8) :=
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [0x6b, 0x5f, 0x32]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [0x63, 0x6e, 0x74]),
       (outputWindowsLabel, outputWindowsBytes),
-      (valueAtLabel, wordsLE [42, 62])]
+      (valueAtLabel, wordsLE [42, 62]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.39", [0xc0, 0x01, 0x5f, 0xc0, 0x00]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.284", [0x69, 0x6e]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.69", [0x04, 0x6f, 0x75, 0x74, 0x5f, 0xc0, 0x00]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.70", [0x04, 0x69, 0x6e, 0x77, 0x5f, 0xc0, 0x00]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.71", [0x04, 0x63, 0x6e, 0x74, 0x5f, 0xc0, 0x00])]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
