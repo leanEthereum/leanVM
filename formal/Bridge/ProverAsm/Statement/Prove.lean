@@ -53,13 +53,14 @@ open LeanVM.Prover.Exec LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Lean
 
 /-- A hint of a shape the compiler emits, on which the two executors agree: bit and digit counts of
 at most `64` where the deployed executor shifts by them unchecked, at most `192` bits where it
-checks them against a word, and one to three limbs. -/
+checks them against a word (for `windowsExp`, its windows' end), each window of `windowsExp` at most `64`
+bits wide (the deployed executor shifts by a window's bits unchecked), and one to three limbs. -/
 def Hint.Shaped : Hint → Prop
   | .log2Ceil _ _ nbits _ => nbits ≤ 64
   | .bitDecompose _ _ nbits => nbits ≤ 192
   | .bitDecomposeExp _ _ nbits => nbits ≤ 64
   | .digitDecomposeExp _ _ nbits _ digitBits _ _ => nbits ≤ 64 ∧ digitBits ≤ 64
-  | .windowsExp _ _ _ start width count => start + width * count ≤ 192
+  | .windowsExp _ _ _ start width count => width ≤ 64 ∧ start + width * count ≤ 192
   | .fieldLimbs _ _ len => 1 ≤ len ∧ len ≤ 3
   | _ => True
 
