@@ -18,7 +18,7 @@ import LeanVM.Protocol.Compile.Prog
 
 `LeanPcs.verifyWith` runs `verifyWhir` on a proof's bytes from the claim's seed. A guest runs the
 opening up to its terminal (`whirOpen`) on the scalars and the openings the proof holds, and checks
-the terminal apart. Over any permutation `F` in `Id`, with the levels `first :: rest` of the shape:
+the terminal apart. Over any permutation `F` in `Id`, with the levels `first :: rest` of the size:
 
 * `openState`, `openRoots`: the typed state an opening's run starts from, the sponge seeded by the
   claim and the commitment's root as commitment `0`;
@@ -28,7 +28,6 @@ the terminal apart. Over any permutation `F` in `Id`, with the levels `first :: 
   verifier read of it (`openRead`), which ends with nothing left and passes the terminal's check;
 * **`verifyWith_of_runTyped`**: a typed run of `whirOpen` that passes the terminal's check, its
   phases of openings agreeing, gives a proof the verifier accepts (`openBytes`).
-
 
 The verifier on bytes is `LeanVM.Protocol.Pcs.Claim`'s `verifyBytesWith_eq_true_iff`.
 -/
