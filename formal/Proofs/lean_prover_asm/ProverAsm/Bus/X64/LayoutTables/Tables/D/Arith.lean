@@ -133,7 +133,7 @@ theorem blocks_fl {r : GRecs} (hfl : r.fl = none) (f : FlushesRs) (s : GShape) (
 `flushesArithRs opcode multiply` at the frame's `r.fo`, the call's new blocks its own; the other records kept. -/
 theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool}
-    (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
     {r : GRecs} (hfl : r.fl = none) (h8 : 8 ≤ r.fo) (hfo : r.fo + 48 ≤ 2064) {op : Nat} {mul : Bool}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}

@@ -77,7 +77,7 @@ theorem arM_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     cutG_born (fun h => absurd h (by decide)) fun x hx => by simp [blksAt] at hx
   have hedge := fun {pad : List (BitVec 64 × Nat)} (hF : GFacts rt σ0 m0 0 rAr0 pad g st.data)
       {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data) =>
-    g_edge (A := arM) (B := arM1) (p := 10) (by decide) rfl (by decide) hA hF hbl hm hpc arM_edge arM_cov hbd hP
+    g_edge (A := arM) (B := arM1) (p := 10) (by decide) rfl hA hF hbl hm hpc arM_edge arM_cov hbd hP
   rcases hA.p with ⟨h0, hF⟩ | ⟨h0, h8, hF⟩
   · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inl ⟨h0, hleaf hF⟩)
   · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inr ⟨h0, h8, hleaf hF⟩)
