@@ -34,7 +34,17 @@ sym_walk w227 := run code jt cuts c227.i c227.S
 
 theorem e275 : callOk2 [(26, .bin .add .W64 (.var 26) (.lit 1))] [] [] c275 c279 3 w275.S0 [(0, 0, 224)] [] [] =
     true := by heavy_decide
+theorem c275c : (c275.dirty ++ [(0, 0, 224)] ++ []).all
+    (covered [(26, .bin .add .W64 (.var 26) (.lit 1))] (exOf [] []) c275 c279) = true := by heavy_decide
+theorem r275 : w275.S0.reg .rsp = some (.ptr 0 0) ∧ w275.S0.reg .rdi = some (.ptr 0 56) ∧
+    w275.S0.reg .rsi = some (.var 26) := by heavy_decide
+theorem k275 : (swW ++ capsL).all (fun w => w.r != 0 || (w.n == 8 &&
+    (List.range 8).all fun u => findWrite 0 (w.off + u) (w275.S0.mem ++ w275.S0.known) == some (w.v, u))) = true := by
+  heavy_decide
 theorem e279a : edgeOkF 20 [] c279 c275 3 w279.S0 [] = true := by heavy_decide
+theorem x279 : exitOk 224 c279.toCut w279.S1 (.var 16) [(0, 0, 224)] = true := by heavy_decide
+theorem v279a : (c279.dirty ++ []).all (covered [] [] c279 c275) = true := by heavy_decide
+theorem v279b : (c279.dirty ++ [(0, 0, 224)]).all (covered (σNext 1) [] c279 c44) = true := by heavy_decide
 theorem e279b : edgeOkF 20 (σNext 1) c279 c44 3 w279.S2 [(0, 0, 224)] = true := by heavy_decide
 
 theorem e229a : callOk2 [(27, .bin .add .W64 (.var 27) (.lit 8)), (29, .lit 1)] [] [] c229 c227 3 w229.S0
