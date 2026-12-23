@@ -173,10 +173,11 @@ def σR18s : List (Nat × Sym) :=
     (100, (.lit 0)),
     (101, (.lit 0))]
 
-/-- `r18` to `rw` (wR18.S2). -/
+/-- `r18` to `rw` (wR18.S2), and the row's base (ghost 49). -/
 def σR18w : List (Nat × Sym) :=
   [(34, (.bin .merge .W8 (.var 34) (.lit 1))),
-    (114, (.load 10 8 8))]
+    (114, (.load 10 8 8)),
+    (49, rowAtL)]
 
 /-- `st` to `st2` (wSt.S1). -/
 def σSt : List (Nat × Sym) :=
