@@ -265,11 +265,12 @@ def plC : SBool :=
   .cmp .ult .W64 (.bin .add .W64 (.var 20) (.lit 32))
     (.bin .add .W64 (.lit (2 ^ 64 - 16)) (.bin .add .W64 (.var 20) (.bin .shl .W64 (.var 21) (.lit 4))))
 
-/-- The pivot's swap to `v[0]` (region 1), from region `r` at `o`. -/
+/-- The pivot's swap to `v[0]` (region 1), from region `r` at `o`; `v[1]` not written unless the pivot was there. -/
 def plW (r o : Nat) (ws : List Write) : Bool :=
   (List.range 16).all fun t =>
     findWrite 1 t ws == some (.load r (o + 8 * (t / 8)) 8, t % 8) &&
-      (r == 1 && o == 0 || findWrite r (o + t) ws == some (.load 1 (8 * (t / 8)) 8, t % 8))
+      (r == 1 && o == 0 || findWrite r (o + t) ws == some (.load 1 (8 * (t / 8)) 8, t % 8)) &&
+      (r == 1 && o == 16 || findWrite 1 (16 + t) ws == none)
 
 /-- The partition's start (`eq`: the equal partition's) with the pivot at `o` in region `r`. -/
 def pcOf (eq : Bool) (r : Nat) (o : Int) : Cut2 := pc s (if eq then s.iPe else s.iPl) r o
