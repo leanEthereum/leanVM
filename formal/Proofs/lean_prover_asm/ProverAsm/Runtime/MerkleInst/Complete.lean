@@ -231,13 +231,10 @@ theorem completeOk_of_run : ∀ (fuel : Nat) {x : Conf} {B0 : Nat → Bool} {C :
       rw [hx1] at h
       exact ⟨hin, h⟩
 
-/-- **In a run, a task about to climb stands at a `GroupOk` group**: `CompleteOk`, and its stage's group of
-`2^K s` nodes of level `L s` from `g * 2^K s`, fuel `64 - s` (`stage_fuel`). -/
-theorem groupOk_of_run (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x.2 t = .node fuel L F n) :
-    GroupOk cx.π (2 ^ cx.sh.h) cx.sh.c fuel x.1 L F n := by
-  have hok := completeOk_of_run fuel hR hx
-  obtain ⟨s, g, hh, rfl, rfl, rfl, rfl⟩ := held_of_node hR hx
-  obtain ⟨hs, hg, -⟩ := hR.inv.rng s g (by rw [hh]; exact GS.noConfusion)
+/-- A group of stage `s` whose `complete` with fuel `64 - s` is safe is `GroupOk` (`stage_fuel`). -/
+theorem groupOk_stage {J : Nat → Bool} (hI : cx.Inv x B φ J) {s g : Nat} (hs : cx.sh.IsStage s)
+    (hg : g < cx.sh.G s) (hok : CompleteOk cx.π (64 - s) x.1 (cx.sh.L s) (g * 2 ^ cx.sh.K s) (2 ^ cx.sh.K s)) :
+    GroupOk cx.π (2 ^ cx.sh.h) cx.sh.c (64 - s) x.1 (cx.sh.L s) (g * 2 ^ cx.sh.K s) (2 ^ cx.sh.K s) := by
   have hle := Shape.le_h hs
   have hfuel := stage_fuel hs
   have hs63 := Shape.IsStage.le hs
@@ -254,9 +251,77 @@ theorem groupOk_of_run (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x.2 
     calc g * 2 ^ cx.sh.K s + 2 ^ cx.sh.K s = (g + 1) * 2 ^ cx.sh.K s := by rw [Nat.succ_mul]
       _ ≤ 2 ^ (cx.sh.h - cx.sh.L s - cx.sh.K s) * 2 ^ cx.sh.K s := Nat.mul_le_mul_right _ hg'
       _ = 2 ^ (cx.sh.h - cx.sh.L s) := by rw [← Nat.pow_add]; congr 1; omega
-  · have h := complete_fuel_stage (π := cx.π) (64 - s) hs hg hR.inv.numLeaves hR.inv.lanes (Nat.le_refl _)
+  · have h := complete_fuel_stage (π := cx.π) (64 - s) hs hg hI.numLeaves hI.lanes (Nat.le_refl _)
       fuel' hle'
     exact ⟨h.1, h.2 hok⟩
+
+/-- **In a run, a task about to climb stands at a `GroupOk` group**: `CompleteOk`, and its stage's group of
+`2^K s` nodes of level `L s` from `g * 2^K s`, fuel `64 - s`. -/
+theorem groupOk_of_run (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x.2 t = .node fuel L F n) :
+    GroupOk cx.π (2 ^ cx.sh.h) cx.sh.c fuel x.1 L F n := by
+  have hok := completeOk_of_run fuel hR hx
+  obtain ⟨s, g, hh, rfl, rfl, rfl, rfl⟩ := held_of_node hR hx
+  obtain ⟨hs, hg, -⟩ := hR.inv.rng s g (by rw [hh]; exact GS.noConfusion)
+  exact groupOk_stage hR.inv hs hg hok
+
+/-- **A climb over a band already written is nothing**: a climb that writes no node the builder lacks, of a builder
+whose nodes are the specification's. -/
+theorem climb_idem {st : Builder} (hg : Good cx.π cx.word st) {level first n height : Nat}
+    (hW : ∀ j i, (st.climb cx.π level first n height).Written j i ↔ st.Written j i) :
+    st.climb cx.π level first n height = st := by
+  have hg' := good_climb hg level first n height
+  rw [climb_with]
+  refine Ctx.builder_ext rfl rfl rfl rfl (funext fun j ↦ funext fun i ↦ ?_) rfl
+  show (st.climb cx.π level first n height).nodes j i = st.nodes j i
+  cases h : st.nodes j i with
+  | none =>
+    cases h' : (st.climb cx.π level first n height).nodes j i with
+    | none => rfl
+    | some v =>
+      have := (hW j i).mp (by simp [Written, h'])
+      simp [Written, h] at this
+  | some v =>
+    obtain ⟨v', hv'⟩ := Option.isSome_iff_exists.mp ((hW j i).mpr (by simp [Written, h]))
+    rw [hv', hg' j i v' hv', hg j i v h]
+
+/-- **In a run, a task about to arrive stands after a climb of a `GroupOk` group** of the configuration's
+builder: its stage's group, whose climb (`complete`'s height) is nothing now, its band written. -/
+theorem arrive_group_of_run (hR : cx.Run x B0 C B φ) {t fuel L' F' n' : Nat} (hx : x.2 t = .arrive fuel L' F' n') :
+    ∃ L F n, n ≠ x.1.width L ∧ L' = L + climbHeight x.1.lanes n ∧ F' = F >>> climbHeight x.1.lanes n ∧
+      n' = n >>> climbHeight x.1.lanes n ∧ GroupOk cx.π (2 ^ cx.sh.h) cx.sh.c (fuel + 1) x.1 L F n ∧
+      x.1.climb cx.π L F n (climbHeight x.1.lanes n) = x.1 := by
+  obtain ⟨s, g, hc, rfl, rfl, rfl, rfl⟩ := climbed_of_arrive hR hx
+  have hI := hR.inv
+  obtain ⟨hs, hg, -⟩ := hI.rng s g (by rw [hc]; exact GS.noConfusion)
+  have ht := hI.top s g t hc
+  have hs63 := Shape.IsStage.le hs
+  have hHle := (Shape.H_le (sh := cx.sh) s).1
+  have hH : climbHeight x.1.lanes (2 ^ cx.sh.K s) = cx.sh.H s := by rw [hI.lanes]; rfl
+  have hw : 2 ^ cx.sh.K s ≠ x.1.width (cx.sh.L s) := fun h ↦
+    ht ((Ctx.top_iff hs).mp (h.trans (Ctx.width_eq hI.numLeaves _)))
+  have hF1 : (g * 2 ^ cx.sh.K s) >>> cx.sh.H s = g * 2 ^ (cx.sh.K s - cx.sh.H s) := by
+    rw [Nat.shiftRight_eq_div_pow, pow_mul_div_pow hHle]
+  have hn1 : (2 ^ cx.sh.K s) >>> cx.sh.H s = 2 ^ (cx.sh.K s - cx.sh.H s) := by
+    rw [Nat.shiftRight_eq_div_pow, Nat.pow_div hHle (by decide)]
+  have hbase := hI.base s g (by rw [hc]; exact GS.noConfusion)
+  -- the band is the climbed group's, written (`Inv.nodes`)
+  have hidem : x.1.climb cx.π (cx.sh.L s) (g * 2 ^ cx.sh.K s) (2 ^ cx.sh.K s) (cx.sh.H s) = x.1 := by
+    refine climb_idem hI.good fun j i ↦ ?_
+    rw [climb_exact _ _ _ _ _ (Nat.dvd_mul_left_of_dvd (Nat.pow_dvd_pow 2 hHle) _) (Nat.pow_dvd_pow 2 hHle)
+      hbase]
+    refine ⟨fun h ↦ h.elim id fun hb ↦ (hI.nodes j i).mpr (.inr ⟨s, g, by rw [hc]; trivial, ?_⟩), .inl⟩
+    rw [Ctx.inBand, Shape.bandH_not_top ht]
+    exact hb
+  have hfuel : 64 - (s + 1) + 1 = 64 - s := by omega
+  refine ⟨cx.sh.L s, g * 2 ^ cx.sh.K s, 2 ^ cx.sh.K s, hw, by rw [hH], by rw [hH, hF1],
+    by rw [hH, hn1], ?_, by rw [hH, hidem]⟩
+  rw [hfuel]
+  refine groupOk_stage hI hs hg ?_
+  rw [← hfuel, completeOk_succ_ne hw]
+  refine ⟨hbase, ?_⟩
+  have ha := arriveOk_of_run (fun hR' _ _ _ _ hx' ↦ completeOk_of_run _ hR' hx') hR hx
+  simp only [hH, hidem, hF1, hn1]
+  exact ha
 
 /-- **In a run, a task about to arrive adds into a unit of the builder**, whose count stays below `2^64`; on the
 unit's last arrival, the unit is a `GroupOk` group of the builder with that count. -/
@@ -368,6 +433,29 @@ theorem node_bytes_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x
   rw [nodesAt_of_rep hRun.inv.good hR.1 j i hin k hk]
   exact ite_eq_left hw
 
+/-- **A task about to arrive, under the representation, stands after a climb of a `GroupOk` group** of the builder
+memory represents, with one more fuel: the climb `complete` takes from it (height `climbHeight`) is nothing now,
+so `complete`'s state before the climb is the builder itself. -/
+theorem arrive_group_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) {t fuel L' F' n' : Nat}
+    (hx : x.2 t = .arrive fuel L' F' n') :
+    ∃ L F n, n ≠ x.1.width L ∧ L' = L + climbHeight x.1.lanes n ∧ F' = F >>> climbHeight x.1.lanes n ∧
+      n' = n >>> climbHeight x.1.lanes n ∧ GroupOk cx.π N cut (fuel + 1) x.1 L F n ∧
+      x.1.climb cx.π L F n (climbHeight x.1.lanes n) = x.1 := by
+  obtain ⟨B0, C, B, φ, hRun⟩ := hR.2.2.2.2.2
+  obtain ⟨rfl, rfl⟩ := shape_of_rep hR
+  exact arrive_group_of_run hRun hx
+
+/-- **A task's fuel is at most `64`**: a climb's place holds `64 - s` at stage `s`, an arrival's `64 - (s + 1)`
+(`held_of_node`, `climbed_of_arrive`). -/
+theorem fuel_le_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) {t fuel L F n : Nat}
+    (hx : x.2 t = .node fuel L F n ∨ x.2 t = .arrive fuel L F n) : fuel ≤ 64 := by
+  obtain ⟨B0, C, B, φ, hRun⟩ := hR.2.2.2.2.2
+  rcases hx with hx | hx
+  · obtain ⟨s, g, -, rfl, -⟩ := held_of_node hRun hx
+    exact Nat.sub_le _ _
+  · obtain ⟨s, g, -, rfl, -⟩ := climbed_of_arrive hRun hx
+    exact Nat.sub_le _ _
+
 end Rep
 
 end MerkleInst
@@ -378,5 +466,7 @@ end
 #guard_axioms MerkleInst.groupOk_of_rep
 #guard_axioms MerkleInst.arrive_of_rep
 #guard_axioms MerkleInst.node_bytes_of_rep
+#guard_axioms MerkleInst.fuel_le_of_rep
+#guard_axioms MerkleInst.arrive_group_of_rep
 
 end ProverAsm.Runtime
