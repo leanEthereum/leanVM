@@ -320,6 +320,11 @@ def rhintFree (d : DataMem) (e : BitVec 64) : List (BitVec 64) :=
   | 15 => vecFree d (e + 8#64)
   | _ => []
 
+/-- **Every hint's tag below 16**: `drop_glue::<RHint>` indexes `.LJTI12_0` (16 entries) by the
+raw `u32` tag, so a `Vec<RHint>`'s drop is stated for valid tags only. -/
+def RHintTagsOk (d : DataMem) (a : BitVec 64) : Prop :=
+  ∀ j < fieldOf d a 2, u32At d (ptrOf d a 1 + BitVec.ofNat 64 (40 * j)) 0 < 16
+
 /-- A `Vec<RHint>` at `a`: each hint's, then the buffer. -/
 def rhintVecFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
   arrayFree 40 (ptrOf d a 1) (fieldOf d a 2) (rhintFree d) ++ vecFree d a
@@ -356,12 +361,14 @@ variable [Host]
 
 /-- `drop_glue::<Option<Vec<RHint>>>`; it calls `drop_glue::<RHint>`, which reads `.LJTI12_0`. -/
 def OptRHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel 24
-  (fun d a ↦ (fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a) ∧ RelJtAt d ".LJTI12_0" rhintDropJt)
+  (fun d a ↦ (fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a ∧ RHintTagsOk d a) ∧
+    RelJtAt d ".LJTI12_0" rhintDropJt)
   optRHintVecFree optRHintVecReads
 
 /-- `drop_glue::<Vec<RHint>>`. -/
 def RHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 24
-  (fun d a ↦ VecOk d a ∧ RelJtAt d ".LJTI12_0" rhintDropJt) rhintVecFree rhintVecReads
+  (fun d a ↦ VecOk d a ∧ RHintTagsOk d a ∧ RelJtAt d ".LJTI12_0" rhintDropJt) rhintVecFree
+  rhintVecReads
 
 /-- `drop_glue::<Vec<Vec<F192>>>`, the pin's copy. -/
 def F192VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec.entryLabel 24
