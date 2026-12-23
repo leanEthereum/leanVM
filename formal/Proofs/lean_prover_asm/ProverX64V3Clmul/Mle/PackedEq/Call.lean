@@ -43,7 +43,7 @@ structure CallAt (m0 m : MachineData) (S0 S Fr : Nat) : Prop where
 
 end
 
-section
+public section
 variable {m0 m : MachineData} {S0 S Fr : Nat}
 
 theorem scratchRet_toNat_iff (hst : StackOk m0 S0) {q : BitVec 64} :
