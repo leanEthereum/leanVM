@@ -1,0 +1,106 @@
+module
+
+public import ProverAsm.Layout.FillJob.Block.Set.Enter
+public import ProverAsm.Layout.FillJob.Block.Ghosts
+
+/-!
+# `SET`'s block closure: the sites' steps
+
+- `site_move`: a site's facts across an edge that keeps the ghosts `keepS` (the bases, the row, its `Op`, the values
+  so far, the index), the bytes the claims read and the buffer, for phases with no ghost of their own (`cC`, `iC`);
+- `i_step`: after `OnceLock::initialize`'s return (`iC s`), `TABLES` built (`cC s`).
+-/
+
+namespace ProverAsm.Layout.FillJob.Block.Set
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
+open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel)
+
+@[expose] public section
+
+/-- The ghosts a site's facts read: the bases, the row, its `Op`, the values so far, `j`, `32 t`, the count, the
+index. -/
+def keepS : List Nat := [18, 19, 20, 21, 22, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]
+
+section
+variable [Kraken.Labels] {B : Blk}
+
+/-- **A site's facts across an edge**, `TABLES` built, the ghosts `keepS` kept. -/
+theorem site_move {s ph ph' : Nat} (hph : ph = 1 ∨ ph = 2) (hph' : ph' = 1 ∨ ph' = 2) {g g' : Nat → BitVec 64}
+    {d d' : MachineData} (h : AtSite B s ph g d) (hg : ∀ x ∈ keepS, g' x = g x) (hcom : Com B d')
+    (hbuf : ∀ {bf : ProverAsm.Model.Witness.Tables.Buf 8},
+      BufAt d.dmem (rspOf B.m0 + BitVec.ofNat 64 FillJobSet.bufOff) bf →
+      BufAt d'.dmem (rspOf B.m0 + BitVec.ofNat 64 FillJobSet.bufOff) bf)
+    (hrd : ∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) (hb : Built d'.dmem) : AtSite B s ph' g' d' := by
+  obtain ⟨⟨g18, g19, g20, g21, g22⟩, -, j, ⟨g26, hjc, g27, g36, hbf⟩,
+    ⟨o, k, hop, g37, ⟨hsr, hnw, hrr⟩, g28, g29, g30, g31, hvals, g38⟩, o', k', hop', hph0⟩ := h
+  have e : ∀ x ∈ keepS, g' x = g x := hg
+  have hle : B.ctx.gpow.size ≤ B.x j s o' := by rcases hph with rfl | rfl <;> exact hph0.1
+  refine ⟨⟨(e 18 (by decide)).trans g18, (e 19 (by decide)).trans g19, (e 20 (by decide)).trans g20,
+      (e 21 (by decide)).trans g21, (e 22 (by decide)).trans g22⟩, hcom, j,
+    ⟨by rw [e 26 (by decide)]; exact g26, hjc, (e 27 (by decide)).trans g27, by rw [e 36 (by decide)]; exact g36,
+      hbuf hbf⟩,
+    ⟨o, k, hop, by rw [e 37 (by decide), e 23 (by decide)]; exact g37,
+      by rw [e 23 (by decide)]; exact ⟨srowAt_agree hsr fun i hi => hrd _ (hrr i hi), hnw, hrr⟩,
+      (e 28 (by decide)).trans g28, (e 29 (by decide)).trans g29, (e 30 (by decide)).trans g30,
+      (e 31 (by decide)).trans g31, fun s' hs' h1 => ?_, fun h3 => (e 38 (by decide)).trans (g38 h3)⟩,
+    o', k', hop', ?_⟩
+  · have hv : valG s' ∈ keepS := by
+      unfold valG
+      split <;> decide
+    rw [e _ hv]
+    exact hvals s' hs' h1
+  · rcases hph' with rfl | rfl <;> exact ⟨hle, hb⟩
+
+end
+
+section
+variable [Host] {k : Nat} {B : Blk}
+
+/-- **After `OnceLock::initialize`'s return**: `TABLES` built. -/
+theorem i_step (hpre : B.Pre) (hS8 : 8 ≤ B.S) {s : Nat} {cs : List (SBool × Bool)} {Sy : SState}
+    {σ : List (Nat × Sym)}
+    (hw : run code (jumpTable code) cuts (iC s).i (iC s).S = some [⟨cs, Sy, .at (cC s).i⟩])
+    (hok : edgeOk2 σ (iC s) (cC s) 7 Sy dirtyAll = true) (hf : frameOk true Sy = true)
+    (hkeep : svKeep σ (17 :: keepS) = true) (his : svIs σ [(40, .load 5 8 8), (41, .load 5 32 8)] = true)
+    (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (iC s)
+      (AtSite B s 2) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
+        (AtSite B s 1) g' st') st := by
+  have hc : SetCut (iC s) = true := rfl
+  have hP := hA.p
+  obtain ⟨⟨_, _, _, _, g22⟩, hcom, j, ⟨_, _, _, _, hbuf⟩, ⟨_, _, _, g37, _⟩, _, _, _, _, hb⟩ := hP
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σ ((iC s).envAt k g st.data), ?_⟩, trivial⟩
+  have hk : ∀ x ∈ 17 :: keepS, gOf σ ((iC s).envAt k g st.data) x = g x := fun x hx => gOf_svKeep hkeep hx
+  have hcom' := com_leaf hpre hS8 hc hA hcom hm hf
+  refine enter_c hpre hS8 hc hA hcom hm hpc hok hf g22 hb (hk 17 (by decide)) (hk 22 (by decide))
+    (gOf_svIs his (List.mem_cons_self ..)) (gOf_svIs his (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+    (by rw [hk 37 (by decide), hk 23 (by decide)]; exact g37)
+    (by rw [hk 26 (by decide)]; exact (hA.m.bounds (.var 26) 32 (List.mem_cons_self ..)))
+    fun hb' => site_move (.inr rfl) (.inl rfl) hA.p (fun x hx => hk x (List.mem_cons_of_mem _ hx)) hcom'
+      (fun h => buf_leaf hpre hc hA h hm hf) (fun q hq => reads_move hpre hS8 hc hA hm hf hq) hb'
+
+/-- **After `OnceLock::initialize`'s return, at each site.** -/
+theorem iC_step (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hp : Placed code k) {s : Nat} (hs : 1 ≤ s ∧ s ≤ 5)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (iC s)
+      (AtSite B s 2) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) (cC s)
+        (AtSite B s 1) g' st') st := by
+  rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5) with rfl | rfl | rfl | rfl | rfl
+  · exact i_step hpre hS8 wI1 wI1_edges wI1_frame (by decide +kernel) (by decide +kernel) hp hA
+  · exact i_step hpre hS8 wI2 wI2_edges wI2_frame (by decide +kernel) (by decide +kernel) hp hA
+  · exact i_step hpre hS8 wI3 wI3_edges wI3_frame (by decide +kernel) (by decide +kernel) hp hA
+  · exact i_step hpre hS8 wI4 wI4_edges wI4_frame (by decide +kernel) (by decide +kernel) hp hA
+  · exact i_step hpre hS8 wI5 wI5_edges wI5_frame (by decide +kernel) (by decide +kernel) hp hA
+
+end
+
+end
+
+end ProverAsm.Layout.FillJob.Block.Set
