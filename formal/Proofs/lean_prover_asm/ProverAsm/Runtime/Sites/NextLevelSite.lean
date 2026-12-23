@@ -252,9 +252,12 @@ def NextPost (y : ChunksView) (cur : List E) (F : MachineData → BitVec 64 → 
   (∀ p, ¬ F m p → m'.dmem.get? p = if y.Dst p then some (nextByte cur (p - y.dst).toNat) else m.dmem.get? p) ∧
     Saved m m' ∧ m'.df = false
 
-/-- `NextLevelJobSpec`'s hypotheses on the view. -/
-structure NextOk (y : ChunksView) (a h cp : BitVec 64) (cur : List E) : Prop where
+/-- `NextLevelJobSpec`'s hypotheses on the view and its inputs. -/
+structure NextOk [Kraken.Labels] (y : ChunksView) (a h cp : BitVec 64) (cur : List E) (inputs : BitVec 64 → Prop) :
+    Prop where
   chain : y.chain = [(y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)]
+  nw : NoWrap h 16
+  rodata : ∀ p, inputs p → ¬ RodataBytes p
   width : y.width = 512
   align : y.dst.toNat % 8 = 0
   len : y.len = cur.length / 4
@@ -264,19 +267,21 @@ structure NextOk (y : ChunksView) (a h cp : BitVec 64) (cur : List E) : Prop whe
 race-free jobs, the job's contract and the claims' footprints, `drain`, entered with the job
 published, the counter at `0`, the job's invariant, the runtime's state and the workers' scratches in
 place, the job's bytes and its stack off them, and its stack apart from the job's bytes, leaves the
-destination holding the level's products (`NextPost`, outside `DrainFrame`). -/
+destination holding the level's products (`NextPost`, outside `DrainFrame`), the runtime gone to
+some `σ'` and `lines'` (`RtStep`). -/
 theorem next_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) (hjob : NextLevelJobSpec rt S off cell) {y : ChunksView}
-    {vt a h cp : BitVec 64} {cur : List E} {inputs : BitVec 64 → Prop} (hok : NextOk y a h cp cur)
+    {vt a h cp : BitVec 64} {cur : List E} {inputs : BitVec 64 → Prop} (hok : NextOk y a h cp cur inputs)
     (hcell : ∀ i < 8, ¬ y.Dst (cell + BitVec.ofNat 64 i)) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {T w0 : Nat} :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (nextJob y vt) cell 0 w0 m ∧ NextInv y cp cur inputs m.dmem ∧
         ProverAsm.Runtime.RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, NextJ y inputs p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ NextJ y inputs p)
-      (NextPost y cur (DrainFrame S σ T lines)) := by
+      (fun m m' ↦ NextPost y cur (DrainFrame S σ T lines) m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
   have hcur : 4 * y.len ≤ cur.length := by rw [hok.len]; omega
-  have hj := hjob y vt a h cp cur inputs hok.chain hok.width hok.align hcur hok.small T tbs
+  have hj := hjob y vt a h cp cur inputs hok.chain hok.nw hok.rodata hok.width hok.align hcur hok.small T tbs
   intro m hP
   have hlt := hP.2.1.1.2.2.1
   obtain ⟨hu, hh, hc, hinv, hrf, his, hrs, hff, hrace, hat, hcomm⟩ :=
@@ -286,8 +291,9 @@ theorem next_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
+  obtain ⟨_, _, _, σ', lines', -, -, -, -, hstep, -⟩ := hpost.1
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder hu hcomm
-  refine ⟨fun p hp ↦ ?_, hsv⟩
+  refine ⟨⟨fun p hp ↦ ?_, hsv⟩, σ', lines', hstep⟩
   rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
       h.imp_right (·.imp_right (·.resolve_left id))), ChunksView.eff, ht.runClaims_loop, Nat.sub_zero]
   refine (get?_nextTasks y cur hcur hlt 0 _ m.dmem p).trans ?_
@@ -304,19 +310,20 @@ def InlineFrame (S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 ×
 
 /-- **`next_level`'s inline dispatch** (directive 723): the trampoline's own call on one claim of
 every task, by worker `0`, leaves the destination holding the level's products (`NextPost`,
-outside `InlineFrame`). -/
+outside `InlineFrame`), the runtime gone to some `σ'` and `lines'` (`RtStep`). -/
 theorem next_inline [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hjob : NextLevelJobSpec rt S off cell) {y : ChunksView} {vt a h cp : BitVec 64} {cur : List E}
-    {inputs : BitVec 64 → Prop} (hok : NextOk y a h cp cur) (hpos : 0 < y.len) {σ : RtState}
+    {inputs : BitVec 64 → Prop} (hok : NextOk y a h cp cur inputs) (hpos : 0 < y.len) {σ : RtState}
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {T : Nat} (hT : 0 < T) :
     SpecOrStop (Kraken.label! (trampoline 5))
       (fun m ↦ ClaimPre S (nextJob y vt) cell (NextInv y cp cur inputs) (NextJ y inputs) (fun _ _ ↦ True)
           ⟨0, y.tasks, 0⟩ m ∧ ProverAsm.Runtime.RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         ∀ p, NextJ y inputs p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-      (NextPost y cur (InlineFrame S σ T lines)) := by
+      (fun m m' ↦ NextPost y cur (InlineFrame S σ T lines) m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
   have hcur : 4 * y.len ≤ cur.length := by rw [hok.len]; omega
   have hw : 0 < y.width := by rw [hok.width]; omega
-  have hj := hjob y vt a h cp cur inputs hok.chain hok.width hok.align hcur hok.small T tbs
+  have hj := hjob y vt a h cp cur inputs hok.chain hok.nw hok.rodata hok.width hok.align hcur hok.small T tbs
   have htasks : 0 < y.tasks := by
     simp only [ChunksView.tasks]
     exact Nat.div_pos (by omega) hw
@@ -324,8 +331,8 @@ theorem next_inline [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine (hj ⟨0, y.tasks, 0⟩ ⟨htasks, le_rfl, hT⟩ σ lines m
     ⟨hP.1, heapPre_nil, hP.2.1, hP.2.2.1, hP.2.2.2⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, rfl, hso⟩, hsv⟩, -, -⟩
-  refine ⟨hpc, hsp, fun p hp ↦ ?_, hsv⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, rfl, hso⟩, hsv⟩, hstep, -⟩
+  refine ⟨hpc, hsp, ⟨fun p hp ↦ ?_, hsv⟩, σ', lines', hstep⟩
   rw [hso p fun h ↦ hp (h.imp_right And.left)]
   refine (get?_nextEff y cur hcur hP.1.2.2.2.2.2.2.2.1.1.2.2.1 ⟨0, y.tasks, 0⟩ m.dmem p).trans ?_
   have hiff := inChunks_tasks (y := y) hw p
