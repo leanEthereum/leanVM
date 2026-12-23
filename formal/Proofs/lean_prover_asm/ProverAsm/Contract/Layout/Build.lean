@@ -240,6 +240,13 @@ def keccakInputsOf (blocks : Array KeccakState) (steps : Nat) : Array K :=
   Array.ofFn (n := qkeccakSlots * steps) fun i ↦
     (ProverAsm.Model.Witness.Columns.stateSlotsAt blocks (i.val % steps)).toArray.getD (i.val / steps) 0
 
+/-- **The `KECCAK` fill's input lanes cover its height**: `keccakInputsOf blocks steps` holds `25` lanes (at least)
+per instance, as the fill's `FillInv` asks (`25 · height ≤ inputs.size`, `height = steps`). -/
+theorem keccakInputsOf_size (blocks : Array KeccakState) (steps : Nat) :
+    25 * steps ≤ (keccakInputsOf blocks steps).size := by
+  simp only [keccakInputsOf, Array.size_ofFn, qkeccakSlots, keccakSegments, keccakDepth]
+  omega
+
 /-- **The tables' columns**, `build`'s `fill` input: column `i` of table `t` as `tables::fill_table` writes it,
 the model's `TableKind.fill` of the table on `FillCtx::new(trace, mem, gpow, prog, keccak_inputs, 2^taus[t],
 padding)` into the windows `build` hands the table: the table's height for every column, but none (`&mut []`, which
@@ -424,6 +431,35 @@ def BytecodeWindowFits (a : BuildArgs) : Prop :=
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
   (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
 
+/-- **The block `b` is on no worker's scratch line** in `d`, read through each worker's cell (its line's capacity at
+`+8`, its buffer at `+16`), so with no name for the lines: what `T` workers with thread blocks `tbs` hold, `SCRATCH`
+at `@DTPOFF` `off`. -/
+def OffLinesAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (b : BitVec 64 × Nat) : Prop :=
+  ∀ i < T, ∀ (n : Nat) (p : BitVec 64), ProverAsm.Runtime.WordAt d (scratchCell (tbs i) off + 8#64) 8 n →
+    ProverAsm.Runtime.WordAt d (scratchCell (tbs i) off + 16#64) 8 p.toNat →
+    ∀ q, InRange b.1 b.2 q → ¬ InRange p (lineBytes * n) q
+
+/-- **The block `b` is off the workers' scratches** in `d`: on no scratch line (`OffLinesAt`) and apart from every
+worker's cell. -/
+def OffScratchAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (b : BitVec 64 × Nat) : Prop :=
+  OffLinesAt d T tbs off b ∧ ∀ i < T, ∀ q, InRange b.1 b.2 q → ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q
+
+/-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
+constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
+def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      (addrOf gPowInitVtableLabel, 40)]
+
+/-- **The fills' read-only data as the image places it**: the fill tables, `KECCAK`'s round constants' tables, the
+round constants and `TABLES`' initializer's vtable do not wrap around and are apart from `TABLES`' 56 bytes. A fact of
+the placed image alone (the prover's placement proves it for the concrete image). -/
+def FillRodataPlaced [Kraken.Labels] : Prop :=
+  ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+        (addrOf gPowInitVtableLabel, 40)],
+    NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ InRange (addrOf gPowTablesLabel) 56 (r.1 + BitVec.ofNat 64 i)
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -462,9 +498,10 @@ window a table's fill gets is empty or of the table's height; `split_stack` carv
 sorted by index (`CarveOk`), so that its assertions hold; the counters' window is within `bytecode_count`
 (`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic; each cell's count is below `build`'s
 `span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; each bytecode counter is
-below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; and the
-layout's placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has
-written its frame, is data memory that does not wrap around and holds inputs off the frame. -/
+below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; the fills'
+read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); and the layout's
+placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
+frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -502,9 +539,10 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
-    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
+    RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
     GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
-    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧
+    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧
     Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ ∀ p, InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and

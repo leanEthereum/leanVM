@@ -76,16 +76,13 @@ def vtFill : List (BitVec 64 × Nat) :=
 only as a block the fragment may have given back (a scratch's line at the start, or one of `tk`: the allocator
 may hand it out again), mapped and not wrapping in `d`, each byte the runtime's at the start, not data memory then, or in a block the
 fragment may have given back by then (a scratch's line at the start, which a dispatch may free, or one of `tk`);
-nonempty, and apart from the line each of the `T` workers' `SCRATCH` cells records in `d` (its capacity at `8`, its
+nonempty, and on no worker's scratch line in `d` (`OffLinesAt`, through each worker's `SCRATCH` cell: its capacity at `8`, its
 buffer at `16`): a dispatch may make a new line of what the runtime owned. -/
 def FreshB (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (σ : RtState)
     (m0 : MachineData) (b : BitVec 64 × Nat) (d : MachineData) : Prop :=
   (b ∈ σ.live ∧ (b ∈ σs.live → b ∈ sc.blocks T ++ tk) ∧ Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
     ∀ i < b.2, σs.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) ∨
-      InRegions (sc.blocks T ++ tk) (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2 ∧ ∀ i < T, ∀ (n : Nat) (p : BitVec 64),
-    WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 n →
-    WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 p.toNat →
-    ∀ q, InRange b.1 b.2 q → ¬ InRange p (lineBytes * n) q
+      InRegions (sc.blocks T ++ tk) (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2 ∧ OffLinesAt d.dmem T sc.tbs sc.off b
 
 /-- The blocks of `FreshB` at `σ` in `d` live at `σ'` are those of `FreshB` at `σ'` in `d'`, whatever the blocks
 given back. -/
@@ -212,11 +209,11 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q))) →
-    GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ d.dmem d'.dmem →
+    GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ T lines d.dmem d'.dmem →
     R σ' d' ∧ (∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d') ∧
       (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨
         InRegions tk q) ∧
-      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → b ∉ gPowBlocks d'.dmem
+      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → (∀ i < T, b ≠ lineBlock (lines i)) → b ∉ gPowBlocks d'.dmem
 
 /-- **A call into the runtime** that gives it nothing and writes frame bytes keeps `R` (`RunOk.callG`). -/
 theorem RunOk.call {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}

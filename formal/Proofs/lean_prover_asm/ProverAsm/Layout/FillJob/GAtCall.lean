@@ -53,6 +53,7 @@ structure BlockRtAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Na
   blocks : ∀ b ∈ gPowBlocks d, b ∈ gPowBlocks d0 ∨ ∀ p, InRange b.1 b.2 p → RtMem σ0 T lines0 d0 p
   keep : gPowBlocks d0 ≠ [] → gPowBlocks d = gPowBlocks d0
   same0 : ∀ p, InRegions (gPowBlocks d0) p → d.get? p = d0.get? p
+  kept56 : gPowBlocks d0 ≠ [] → ∀ p, T56 p → d.get? p = d0.get? p
 
 /-- The runtime at a point of the block, at some state. -/
 def BlockRt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (σ0 : RtState)
@@ -135,12 +136,13 @@ theorem BlockRtAt.start (hrt : RtAt rt σ0 d0) (htls : TlsScratch σ0 T tbs off 
   blocks _ hb := .inl hb
   keep _ := rfl
   same0 _ _ := rfl
+  kept56 _ _ _ := rfl
 
 /-- **At the start, from the block's precondition.** -/
 theorem BlockRtAt.of_pre {S frameSize bufOff : Nat} {kind : ProverAsm.Model.Witness.Tables.TableKind}
-    {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs} {dd : DataMem}
+    {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {dd : DataMem}
     {t : Nat} {m : MachineData}
-    (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a dd σ0 lines0 t m) :
+    (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh dd σ0 lines0 t m) :
     BlockRtAt rt T tbs off σ0 lines0 m.dmem σ0 m.dmem := by
   obtain ⟨-, hinv, -, -, -, -, hrt, htls, hheap, hoff, -⟩ := h
   exact BlockRtAt.start hrt htls hheap.1 hinv.2.2.2.2.2.2.2.2.1.1
@@ -167,7 +169,8 @@ theorem BlockRtAt.frame (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d) {d' : Da
       fun l hl i hi hw ↦ (hW _ hw).1.2.1 l hl i hi (inRange_one.mpr rfl)⟩,
     fun i hi ↦ ⟨(h.tls i hi).1.of_sameOutside hk hs fun j hj _ ↦ hcell i hi j hj,
       (h.tls i hi).2.1, (h.tls i hi).2.2.1, (h.tls i hi).2.2.2⟩,
-    h.live, h.own, h.newb, ?_, ⟨h.tables.1, gPowTablesMem_agree h.tables.2 hT⟩, ?_, ?_, ?_, ?_⟩
+    h.live, h.own, h.newb, ?_, ⟨h.tables.1, gPowTablesMem_agree h.tables.2 hT⟩, ?_, ?_, ?_, ?_,
+    fun hne p hp ↦ (hT p (.inl hp)).trans (h.kept56 hne p hp)⟩
   · intro b hb'
     rw [hb] at hb'
     exact h.heap b hb'
@@ -245,7 +248,7 @@ theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
     fun i hi p hp hT ↦ hTs i hi p hT (.inl hp)
   refine ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ hkl _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
     fun p hp ↦ ⟨fun ho ↦ ?_, ((h.tls i hi).2.2.2 p hp).2⟩⟩, fun b hb hnl ↦ hkl _ (h.live b hb hnl), fun p hp ↦ ?_, fun b hb hn0 p hp ↦ ?_, ?_, htab,
-    ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_⟩
   · -- the scratch cell is kept
     refine (h.tls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
     have hin := inRange_off (scratchCell (tbs i) off) hj
@@ -320,6 +323,10 @@ theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
   · rintro p ⟨b, hb0, -⟩
     exfalso
     have hne : gPowBlocks d0 ≠ [] := List.ne_nil_of_mem hb0
+    rw [h.keep hne] at hb1
+    exact hne hb1
+  · intro hne
+    exfalso
     rw [h.keep hne] at hb1
     exact hne hb1
 

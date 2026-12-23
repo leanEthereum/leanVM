@@ -1122,9 +1122,9 @@ theorem runD_out (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · exact .inr (.inl (none_of_kept' hk0 hn))
 
 /-- **`RunD` across a call that dispatches** from the frame's base, its writes the frame, blocks handed out and,
-`TABLES` not built before it, `TABLES` and its buffers after it, `TABLES` in place after it, its buffers new if it
-built them: the blocks handed out stay so, each block it hands out is of the sources, and a block live before it that
-is none of `TABLES`' buffers is none after it. -/
+`TABLES` not built before it, `TABLES` and its buffers after it, `TABLES` in place after it, its buffers new or old
+scratch lines if it built them: the blocks handed out stay so, each block it hands out is of the sources, and a block
+live before it that is none of `TABLES`' buffers and no scratch line is none after it. -/
 theorem runD_dispatch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (htk : ∀ x ∈ tk, x ∈ a.taken)
     (hr : RunD rt σs T pool wp cell sc m0 tk σ d) (hk0 : Kept m0.dmem d.dmem) (hrsp : rspOf d = Fragment.fragBase m0)
@@ -1133,12 +1133,12 @@ theorem runD_dispatch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     (hpost : DispatchPost rt Sr σ σ' pool wp cell T { sc with lines := l } W d.dmem d d')
     (hW : ∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q)))
-    (hgt : GPowTablesAt σ' d'.dmem) (hfr : GPowBuiltFresh σ d.dmem d'.dmem) :
+    (hgt : GPowTablesAt σ' d'.dmem) (hfr : GPowBuiltFresh σ T l d.dmem d'.dmem) :
     RunD rt σs T pool wp cell sc m0 tk σ' d' ∧
       (∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d') ∧
       (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q →
         OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q ∨ InRegions tk q) ∧
-      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → b ∉ gPowBlocks d'.dmem := by
+      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → (∀ i < T, b ≠ lineBlock (l i)) → b ∉ gPowBlocks d'.dmem := by
   obtain ⟨⟨lines, hD⟩, hrod, hgp0, hsrc⟩ := hr
   obtain ⟨lines', h2, hsv, -, hso⟩ := hpost
   have he := lines_eq hready.2.2.2.1 hD.2.2.1.2.2.2.1
@@ -1171,17 +1171,22 @@ theorem runD_dispatch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
         · exact (fixed_tables h hp).not_src htk (src_fresh hf hb')
         · exact hnb hb
   refine ⟨⟨⟨lines', hT⟩, fun q hq hm => ?_, hgt, fun b hb => ?_⟩, fun tk' b hf => ?_,
-    fun b hb hn q hq => outB_of_src h hS (hnew b hb hn q hq), fun b hb hng hb' => ?_⟩
+    fun b hb hn q hq => outB_of_src h hS (hnew b hb hn q hq), fun b hb hng hnl hb' => ?_⟩
   pick_goal 4
   · by_cases hbt : TablesBuilt d.dmem
     · rw [hkeep hbt] at hb'
       exact hng hb'
-    · exact hfr hbt b hb' hb
+    · rcases hfr hbt b hb' with hn | ⟨i, hi, rfl⟩
+      · exact hn hb
+      · exact hnl i hi rfl
   pick_goal 2
   · by_cases hbt : TablesBuilt d.dmem
     · rw [hkeep hbt] at hb
       exact hsrc b hb
-    · exact .inr (hnew b (gPowBlocks_live hgt.2 b hb) (hfr hbt b hb))
+    · rcases hfr hbt b hb with hn | ⟨i, hi, rfl⟩
+      · exact .inr (hnew b (gPowBlocks_live hgt.2 b hb) hn)
+      · have e : l i = lines i := he i hi
+        exact .inr fun q hq => src_line hD hi (by rw [← e]; exact hq)
   · rw [hso q fun hw => ?_, hrod q hq hm]
     rcases hw with ⟨hdm, -⟩ | hw
     · exact dispatchMem_rod h hS htk hD hk0 hrsp hSr (by
@@ -1200,7 +1205,10 @@ theorem runD_dispatch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
       · obtain ⟨r, hr, hin⟩ := hq
         exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨_, List.mem_singleton_self _, hw⟩
           ⟨r, List.mem_cons_of_mem _ (rodD_rs hr), hin⟩
-      · exact (fixed_rod h hq).not_src htk (hnew b (gPowBlocks_live hgt.2 b hb) (hfr hnb b hb) q hin)
+      · rcases hfr hnb b hb with hn | ⟨i, hi, rfl⟩
+        · exact (fixed_rod h hq).not_src htk (hnew _ (gPowBlocks_live hgt.2 _ hb) hn q hin)
+        · have e : l i = lines i := he i hi
+          exact (fixed_rod h hq).not_src htk (src_line hD hi (by rw [← e]; exact hin))
   · have hpos := hf.2.1
     have hne : ∀ i < T, b ≠ lineBlock (lines i) := fun i hi e => by
       subst e
@@ -1339,7 +1347,7 @@ theorem freesTo_runD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
       List.mem_append_left _ (List.mem_append_right _ hbt)
     rcases hr.2.2.2 b hb with hb0 | hs
     · exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨b, hb0, hq⟩
-        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ hbr), hq⟩
+        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hbr)), hq⟩
     · rcases hs _ hq with ho | hu | ⟨x, hx, hin⟩
       · exact h.rtPre.2.2.1.1 b hbs 0 hpos ho
       · have := (h.rtPre.2.2.1.2.2 b hbs).1 0 hpos

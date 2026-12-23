@@ -29,7 +29,7 @@ open ProverAsm.Model.Witness.Tables (TableKind)
 section
 variable [Kraken.Labels] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
+  {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
   {m0 : MachineData}
 
 omit [Kraken.Labels] in
@@ -43,7 +43,7 @@ theorem frame_noWrap (hstk : StackOk m0 S) (hS8 : 8 ≤ S) (hnw : NoWrap (rspOf 
   omega
 
 /-- **The frame region and a nonempty range of bytes the claims read are apart.** -/
-theorem frame_apart_reads (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+theorem frame_apart_reads (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0)
     (hS8 : 8 ≤ S) {b : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap b n)
     (hr : ∀ i < n, FillReads kind y a (b + BitVec.ofNat 64 i)) :
     Apart (Fragment.fragBase m0) (frameSize + 8) b n :=
@@ -54,7 +54,7 @@ theorem frame_apart_reads (h : FillBlockPre rt S frameSize bufOff kind FrameAt T
 
 /-- **`TABLES`' 56 bytes and a nonempty range of the environment's, the read-only data's or the bytes `reads`
 are apart.** -/
-theorem t56_apart {d : DataMem} (hinv : FillInv kind y a d0 d) {b : BitVec 64} {n : Nat} (hn : 0 < n)
+theorem t56_apart {d : DataMem} (hinv : FillInv kind y a Fresh d0 d) {b : BitVec 64} {n : Nat} (hn : 0 < n)
     (hnw : NoWrap b n)
     (hr : ∀ i < n, InRegions (fillEnvRegions kind y ++ fillRodata) (b + BitVec.ofNat 64 i) ∨
       a.reads (b + BitVec.ofNat 64 i)) :
@@ -65,14 +65,14 @@ theorem t56_apart {d : DataMem} (hinv : FillInv kind y a d0 d) {b : BitVec 64} {
 
 /-- **The fills' read-only tables at the start** (`TablesAt`): `FillInv`'s data (`TableDataAt`), mapped, not
 wrapping and, bytes the claims read, apart from the stack. -/
-theorem tablesAt_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+theorem tablesAt_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0)
     {ts : List (Label × List UInt8)}
     (hts : ∀ t ∈ ts, t ∈ ProverAsm.Statement.Build.X64.tableFillTables ++
       ProverAsm.Statement.Build.X64.unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables)
     (hne : ∀ t ∈ ts, t.2 ≠ []) : ProverAsm.Statement.TablesAt m0 S ts := by
   intro t ht
   have hm := hts t ht
-  have hinv : FillInv kind y a d0 m0.dmem := h.2.1
+  have hinv : FillInv kind y a Fresh d0 m0.dmem := h.2.1
   have hstk : StackOk m0 S := h.2.2.2.2.1
   have hreg : (addrOf t.1, t.2.length) ∈ fillEnvRegions kind y ++ fillRodata :=
     List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, hm, rfl⟩))
@@ -95,14 +95,14 @@ end
 section
 variable [Host] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
+  {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
   {m0 : MachineData}
 
 /-- **The piece's start is at its first cut** `c`, ghosts `g` (below 18 the fixed ones): region 0 the frame region,
 every other region nonempty, not wrapping and of bytes the claims read, one that is not read-only apart from the
 others but the frame; the cut's registers, words, labels, aliases, vector registers and bounds; no born region;
 the facts. -/
-theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     (hg : ∀ j < 18, g j = fixedG m0 8 j) (h0 : c.rs[0]? = some (17, frameSize + 8))
@@ -124,7 +124,7 @@ theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs 
   have hstk : StackOk m0 S := h.2.2.2.2.1
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.1
   have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hinv : FillInv kind y a d0 m0.dmem := h.2.1
+  have hinv : FillInv kind y a Fresh d0 m0.dmem := h.2.1
   have hr0 : (c.regions g)[0]? = some (Fragment.fragBase m0, frameSize + 8) := by
     rw [Cut.regions_get, h0]
     simp only [Option.map_some, hg 17 (by decide)]
@@ -189,13 +189,13 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
+  {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
   {m0 m : MachineData}
 
 /-- **`FillBlockPost` at the end** `m`: memory changed only at `W`, in the frame region, at `Hp`, in `TABLES`' 56
 bytes, in the outer memory and in bytes unmapped at the start; the runtime at `σ'` (`BlockRtAt`); RSP and the
 direction flag; the buffer, the live slots and the registers. -/
-theorem post_of (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0) (hS8 : 8 ≤ S)
+theorem post_of (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0) (hS8 : 8 ≤ S)
     {keep : List (Nat × Nat)} {regs : List Reg64} {W Hp : BitVec 64 → Prop}
     (hs : SameOutside m0.dmem m.dmem (fun q => W q ∨ Hp q ∨ OutB S frameSize σ T lines m0 q ∨ Unm m0 q))
     (hW : ∀ q, W q → InFrameB m0 frameSize q) (hH : ∀ q, Hp q → T56 q) (hk : Kept m0.dmem m.dmem)
@@ -209,7 +209,7 @@ theorem post_of (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y
   have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine ⟨hrsp, hdf, hk, hbuf, hkeep, hregs, σ', hrt.rtStep rfl rfl, hrt.heap,
     gPowTablesMem_mono hrt.tables.2 fun _ _ => trivial, hrt.newLive, hrt.keep, fun h0 b hb i hi => ?_,
-    fun q hq => ?_⟩
+    fun q hq => ?_, hrt.kept56⟩
   · rcases hrt.blocks b hb with hb0 | hnew
     · rw [h0] at hb0
       cases hb0

@@ -374,7 +374,7 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
         ¬ InRange (winAddr d.dmem (g 173) t i) (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).len)
           (x.1 + BitVec.ofNat 64 j)) →
       d'.dmem.get? (x.1 + BitVec.ofNat 64 j) = d.dmem.get? (x.1 + BitVec.ofNat 64 j))
-    (hgp : ∀ x ∈ σ.live, x ∉ gPowBlocks d.dmem → x ∉ gPowBlocks d'.dmem) :
+    (hgp : ∀ x, FreshB σs T sc tk σ m0 x d → x ∉ gPowBlocks d.dmem → x ∉ gPowBlocks d'.dmem) :
     Bufs4 σs T sc tk m0 ba (ProverAsm.Model.Witness.Columns.fillTable wins fill t b) wins g σ' d' := by
   have hB0 := h
   obtain ⟨hf, hwl, hpw, hwa, hba, hng⟩ := h
@@ -413,7 +413,7 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
         exact hnc i hi ⟨hb.symm, by omega, by omega, hj⟩
       · exact bufs_apart hpw1 hb hpos' hpos hq' (inR _ (by omega))
   · rw [blocks_fillTable]
-    exact fun x hx hp => hgp x (hf x hx hp).1.1 (hng x hx hp)
+    exact fun x hx hp => hgp x (hf x hx hp) (hng x hx hp)
 
 end
 

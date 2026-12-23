@@ -1001,6 +1001,20 @@ theorem placementsB : let pb := vecBlock sB.dmem (off (proveBuildLoc.layout sB) 
   rw [show proveBuildLoc.frameBytes = 2888 from rfl]
   exact notIn (by decide : (rspOf sB).toNat = 0x100000) (by decide) (by omega)
 
+/-- **The fills' read-only data placed as `Table::fill` asks** in the witness: each region at or above `0x80000`
+(`Cell::UNWRITTEN` at `0`), below `2^64`, and `TABLES` at `0x7000`. -/
+theorem fillRodataPlacedB : FillRodataPlaced := by
+  have hb : ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+        (addrOf gPowInitVtableLabel, 40)], ∀ r' ∈ [((0x7000 : BitVec 64), 56)],
+      r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
+        (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat) := by
+    decide +kernel
+  intro r hr
+  refine ⟨(hb r hr _ List.mem_cons_self).1, fun i hi hin ↦ ?_⟩
+  rw [addr_gpt] at hin
+  exact regionsApart_of _ _ hb _ ⟨r, hr, inRange_add hi⟩ ⟨_, List.mem_cons_self, hin⟩
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -1033,7 +1047,7 @@ theorem build_pre :
       obtain rfl : i = 0 := by change i < 1 at hi; omega
       decide, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide, placementsB⟩
+      decide, fillRodataPlacedB, placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
