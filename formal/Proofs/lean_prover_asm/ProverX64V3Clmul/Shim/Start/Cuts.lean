@@ -78,11 +78,12 @@ abbrev slot (X : Nat) : Nat := X + 8
 /-- The C functions `start` calls through their GOT slots. -/
 def gotSyms : List Label := ["free"]
 
-/-- The label regions: `free`'s GOT slot, the empty table. -/
-def labs : List (Label × Nat) := gotLabs gotSyms ++ [(emptyTableLabel, 32)]
+/-- The label regions: `free`'s GOT slot, the empty table (literal labels: a label built by `++`
+need not reduce in the kernel). -/
+def labs : List (Label × Nat) := [("free@GOTPCREL", 8), (emptyTableLabel, 32)]
 
 /-- The label regions' indices. -/
-def labsIdx : List (Label × Nat) := labs.mapIdx fun j q ↦ (q.1, 4 + j)
+def labsIdx : List (Label × Nat) := [("free@GOTPCREL", 4), (emptyTableLabel, 5)]
 
 /-- The empty table's words: the static group's address, then zeros (mask, growth, items). -/
 def tableW : List Write :=
@@ -189,6 +190,16 @@ def errMap : Cut2 := mk 570 [(.r15, .var 29)] (namesW ++ opsW ++ mapW) (ret := 5
 /-- **A failure with the witness** (`.LBB19_97`, directive `645`): as `errMap`, and the witness;
 its drop returns to directive `648`. -/
 def errWit : Cut2 := mk 645 [(.r15, .var 29)] (namesW ++ opsW ++ mapW ++ witW) (ret := 648)
+
+/-- **A failure with the instructions' buffer** (`.LBB19_61`, directive `574`): R15 the status;
+the names' and the instructions' `Vec`s' capacities and buffers; `free` returns to directive `580`. -/
+def errOps : Cut2 :=
+  mk 574 [(.r15, .var 29)]
+    [slotW 96 (.var 30), slotW 104 (.var 31), slotW 144 (.var 33), slotW 152 (.var 34)] (ret := 580)
+
+/-- **A failure with the names' buffer** (`.LBB19_50`, directive `193`): R15 the status; the
+names' `Vec`'s capacity and buffer; `free` returns to directive `199`. -/
+def errNames : Cut2 := mk 193 [(.r15, .var 29)] [slotW 96 (.var 30), slotW 104 (.var 31)] (ret := 199)
 
 end
 

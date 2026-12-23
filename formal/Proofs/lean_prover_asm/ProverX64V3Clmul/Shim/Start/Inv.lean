@@ -263,6 +263,19 @@ def PErrWit (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     wbl.map (·.1) = witnessVecFree d.dmem c.witA ∧
     ∀ r ∈ witnessVecReads d.dmem c.witA, ∃ b ∈ wbl, Within r.1 r.2 b.1 b.2
 
+/-- **At `errOps`** (a failure with the instructions' buffer): for some oracle prefix `o` and status
+`s` (R15, ghost `29`), `start` leads to `fail s`; the names' and the instructions' buffers
+`start`'s. -/
+def PErrOps (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧
+    SBase c (nameOpBlocks g) d
+
+/-- **At `errNames`** (a failure with the names' buffer): for some oracle prefix `o` and status `s`
+(R15, ghost `29`), `start` leads to `fail s`; the names' buffer `start`'s. -/
+def PErrNames (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧
+    SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d
+
 end
 
 /-- **The run's end** `StartSpecStop` asks of a call of `start` with `S + fsz` bytes of stack: the
