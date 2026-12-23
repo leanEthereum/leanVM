@@ -410,14 +410,21 @@ theorem load_tag [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
   rw [take_tag hB hg] at h8
   exact load_word h8
 
-/-- The count of a state, as the environment loads it: the number of waiting scalars. -/
-theorem load_count [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
-    (h : FsAt env.mem0 (env.base r) s) : env.load r 232 8 = BitVec.ofNat 64 s.pending.length := by
+/-- The count of a state `o` bytes into region `r`, as the environment loads it: the number of
+waiting scalars. -/
+theorem load_count_at [Kraken.Labels] {env : Env} {r o : Nat} {s : Sponge}
+    (h : FsAt env.mem0 (env.base r + BitVec.ofNat 64 o) s) :
+    env.load r (o + 232) 8 = BitVec.ofNat 64 s.pending.length := by
   obtain ⟨B, hB, hat⟩ := h
   have := BytesAt.drop hat 232
-  rw [drop_count hB] at this
+  rw [drop_count hB, addr_add] at this
   rw [load_word this]
   rfl
+
+/-- The count of a state, as the environment loads it: the number of waiting scalars. -/
+theorem load_count [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
+    (h : FsAt env.mem0 (env.base r) s) : env.load r 232 8 = BitVec.ofNat 64 s.pending.length :=
+  load_count_at (o := 0) (by rw [BitVec.add_zero]; exact h)
 
 /-- At most four scalars wait. -/
 theorem FsAt.count_le {d : DataMem} {a : BitVec 64} {s : Sponge} (_h : FsAt d a s) :
@@ -462,6 +469,35 @@ theorem byteOf_load_bytes [Kraken.Labels] {env : Env} {r o t : Nat} {bs : List U
   rw [byteOf_load ht (by omega), h (o + t) hlen, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem hlen]
 
+/-- **The state after the scalar's store**, the state `o` bytes into region `r`: the walk stored
+the limbs `x0`, `x1`, `x2` and the tag at lane `4 c` and incremented the count (`stored`); the state
+is the sponge's that `observe`d the scalar. -/
+theorem fsAt_stored_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    (hwf : env.WFRo) {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
+    (hsz : o + stateSize ≤ sz) {s : Sponge} {x : E} {c : Nat} (hfs : FsAt env.mem0 (b + BitVec.ofNat 64 o) s)
+    (hc : s.pending.length = c) (hc4 : c < 4) {x0 x1 x2 : Sym}
+    (hfw : ∀ j < 240, findWrite r (o + j) S.mem =
+      stored (.bin .add .W64 (.load r (o + 232) 8) (.lit 1)) x0 x1 x2 c j)
+    (h0 : ∀ t < 8, byteOf (x0.eval env) t = x.toBytes.getD t 0)
+    (h1 : ∀ t < 8, byteOf (x1.eval env) t = x.toBytes.getD (8 + t) 0)
+    (h2 : ∀ t < 8, byteOf (x2.eval env) t = x.toBytes.getD (16 + t) 0) :
+    FsAt m.dmem (b + BitVec.ofNat 64 o) (observed s x) := by
+  have hSS : stateSize = 240 := rfl
+  obtain ⟨B, hB, hat⟩ := hfs
+  have hbase : env.base r = b := Env.base_eq hb
+  have hBl := length_stateBytes hB
+  refine ⟨bytesOf m.dmem (b + BitVec.ofNat 64 o) 240,
+    stateBytes_stored (count := .bin .add .W64 (.load r (o + 232) 8) (.lit 1))
+    hB hc hc4 (fun j hj => ?_) ?_ h0 h1 h2, bytesAt_bytesOf fun i hi => ?_⟩
+  · rw [addr_add, hm.mem r b sz hb (o + j) (by omega), getD_memByte, hfw j hj, ← addr_add, hat j (by omega),
+      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
+  · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rw [load_count_at (s := s) (by rw [hbase]; exact ⟨B, hB, hat⟩), hc]
+    show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1)
+    rw [BitVec.ofNat_add]
+  · rw [addr_add]
+    exact hm.kept_ro hwf _ (hwf.mapped r b sz hb (o + i) (by omega))
+
 /-- **The state after the scalar's store**: the walk stored the limbs `x0`, `x1`, `x2` and the tag
 at lane `4 c` of the state at region 1 and incremented its count (`stored`); the state is the
 sponge's that `observe`d the scalar. -/
@@ -475,19 +511,9 @@ theorem fsAt_stored [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
     (h1 : ∀ t < 8, byteOf (x1.eval env) t = x.toBytes.getD (8 + t) 0)
     (h2 : ∀ t < 8, byteOf (x2.eval env) t = x.toBytes.getD (16 + t) 0) :
     FsAt m.dmem b (observed s x) := by
-  have hSS : stateSize = 240 := rfl
-  obtain ⟨B, hB, hat⟩ := hfs
-  have hbase : env.base 1 = b := Env.base_eq hb
-  have hBl := length_stateBytes hB
-  refine ⟨bytesOf m.dmem b 240, stateBytes_stored (count := .bin .add .W64 (.load 1 232 8) (.lit 1))
-    hB hc hc4 (fun j hj => ?_) ?_ h0 h1 h2,
-    bytesAt_bytesOf fun i hi => hm.kept_ro hwf _ (hwf.mapped 1 b sz hb i (by omega))⟩
-  · rw [hm.mem 1 b sz hb j (by omega), getD_memByte, hfw j hj, hat j (by omega),
-      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
-  · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [load_count (s := s) (by rw [hbase]; exact ⟨B, hB, hat⟩), hc]
-    show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1)
-    rw [BitVec.ofNat_add]
+  have h := fsAt_stored_at (o := 0) hm hwf hb (by omega) (by rw [BitVec.add_zero]; exact hfs) hc hc4
+    (fun j hj => by rw [Nat.zero_add]; exact hfw j hj) h0 h1 h2
+  rwa [BitVec.add_zero] at h
 
 /-! ## A call on a `ProverState` -/
 

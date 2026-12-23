@@ -814,16 +814,15 @@ theorem rtMem_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
   · exact line_not_stack hpre (line_blocks h)
 
 /-- **The runtime's memory along a dispatch** (`RtAtM`: what a call may change at the entry or a
-byte of the `Leaves`' blocks) is off the stack. -/
+byte of a block the call may free) is off the stack. -/
 theorem rtMemT_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
-    (hx : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x) : ¬scratchRet m0 S x :=
-  hx.elim (rtMem_not_stack hpre) fun ⟨b, hb, hxb⟩ => regions_not_stack hpre
-    ⟨b, by simp only [ProductsArgs.regions, List.mem_append]; exact .inr hb, hxb⟩
+    (hx : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) : ¬scratchRet m0 S x :=
+  hx.elim (rtMem_not_stack hpre) fun h => regions_not_stack hpre (freed_regions h)
 
 /-- **A callee's runtime precondition** (`callee_rtPre`), the runtime along a dispatch (`RtAtM`). -/
 theorem callee_rtPreM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
-    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d) :
+    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) :
     RtPre rt Sr σ d :=
   ⟨callee_stackOk hpre hSr hl hd hk, hrt.1, hrt.2.1.1,
     fun x hx ho => rtMemT_not_stack hpre (hrt.2.2 x ho) (callee_stack hpre hSr hl hd hx).1,
@@ -960,7 +959,8 @@ theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex
 
 /-- **No constant's byte is memory a call may change at the entry** (`RtMem`): not the runtime's nor
 unmapped (`RodataSafe`), nor an entry line's (`ScratchPre`); so none is in a block the runtime hands
-out during the call (`NewBlkM`), the inputs of `next_level`'s job among them. -/
+out during the call (`NewBlkM`), the inputs of `next_level`'s job among them, but a freed block's
+(an argument's, apart from the constants by `RodataPre`). -/
 theorem not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : RtMem σ0 T sc.lines m0.dmem x) : ¬RodataBytes x := by
   rintro ⟨r, hr, hxr⟩
@@ -978,12 +978,14 @@ theorem not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **`next_level`'s inputs are none of the constants' bytes** when they lie in blocks the runtime handed out
 during the call: the dispatch site's obligation of `NextLevelJobSpec`. -/
 theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
-    {d : MachineData} {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, NewBlkM σ0 m0 T sc.lines σ d b.1 b.2)
+    {d : MachineData} {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, NewBlkM σ0 m0 T sc.lines (freedB a) σ d b.1 b.2)
     {inputs : BitVec 64 → Prop} (hin : ∀ p, inputs p → InRegions bs p) : ∀ p, inputs p → ¬RodataBytes p := by
   intro p hp
   obtain ⟨b, hb', hpb⟩ := hin p hp
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hpb
-  exact not_rodata hpre ((hb b hb').2.2 i hi).1
+  rcases ((hb b hb').2.2 i hi).1 with h | h
+  · exact not_rodata hpre h
+  · exact fun hr => hpre.2.2.2.2.2.2.2.2.2.1.2 _ hr (freed_regions h)
 
 /-- **The transcript across writes to the stack.** -/
 theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
@@ -1028,7 +1030,7 @@ def LayerAt (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec
     (σ : RtState) (d : MachineData) (x : BitVec 64) (l : List LeanVM.Parameters.E) : Prop :=
   ∃ cap q, UsizeAt d.dmem x cap ∧ UsizeAt d.dmem (off x 8) q.toNat ∧ UsizeAt d.dmem (off x 16) l.length ∧
     l.length ≤ cap ∧ EsAt d.dmem q l ∧
-    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlkM σ0 m0 T lines σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
+    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlkM σ0 m0 T lines (freedB a) σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
 
 /-- **A tree's layers' `Vec<Vec<F192>>`** with cap, pointer and length `cap`, `p`, `len` (the words
 at `672 + 24 t`, ghosts `120 + 3 t` on in `R`): `ls`, layer `j` at `p + 24 j`, the buffer a live
@@ -1036,7 +1038,7 @@ block the runtime handed out during the call. -/
 def LayersAt (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
     (σ : RtState) (d : MachineData) (cap p len : BitVec 64) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
   len.toNat = ls.length ∧ ls.length ≤ cap.toNat ∧ (p, 24 * cap.toNat) ∈ σ.live ∧
-    NewBlkM σ0 m0 T lines σ d p (24 * cap.toNat) ∧
+    NewBlkM σ0 m0 T lines (freedB a) σ d p (24 * cap.toNat) ∧
     ∀ j (h : j < ls.length), LayerAt σ0 m0 T lines a σ d (off p (24 * j)) ls[j].toList
 
 /-- **A tree's stored layers** `ls`: `D + 1` of them, each even level and the root a stored prefix of

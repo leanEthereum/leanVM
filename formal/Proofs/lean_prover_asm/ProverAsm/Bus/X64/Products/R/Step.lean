@@ -298,7 +298,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   obtain ⟨σ, -, -, -, -, -, hly⟩ := hpr.rt
   /- own region `t`: tree `t`'s root layer's `Vec`, in the layers' block -/
   have hown : ∀ t : Fin 3, gOf σHd env (129 + t.val) = off (g (121 + 3 * t.val)) (24 * a.D) ∧
-      NewBlkM σ0 m0 T sc.lines σ st.data (gOf σHd env (129 + t.val)) 24 := by
+      NewBlkM σ0 m0 T sc.lines (freedB a) σ st.data (gOf σHd env (129 + t.val)) 24 := by
     intro t
     have e : gOf σHd env (129 + t.val) = (hdr t.val).eval env := by fin_cases t <;> rfl
     have ev : (hdr t.val).eval env = off (g (121 + 3 * t.val)) (24 * a.D) := by
@@ -339,7 +339,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     obtain ⟨-, hnew⟩ := hown t
     exact fresh_heap hpre hS hhdS hfx' hb' (cut3_task _) (by rw [hg taskG (by decide)]; exact hpr.task)
       (by decide) (by fin_cases t <;> decide) (by fin_cases t <;> decide) (by omega)
-      (fun i hi => hk _ (hnew.1 i hi)) hnew.2.1 fun i hi => .inl (hnew.2.2 i hi).1
+      (fun i hi => hk _ (hnew.1 i hi)) hnew.2.1 fun i hi => (hnew.2.2 i hi).1
   · -- the aliases: `hdr t` the region's base
     intro q hq
     have hal : ∀ t : Fin 3, (hdr t.val).eval (hd.envAt k (gOf σHd env) st'.data) =
@@ -404,7 +404,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     show off (g (121 + 3 * t.val)) (24 * (g 26).toNat) = _
     rw [hpr.D]
   /- the `Vec` in the layers' block; the root at its pointer, in the root layer's block -/
-  have hroot : ∀ t : Fin 3, NewBlkM σ0 m0 T sc.lines σ st.data (g (129 + t.val)) 24 ∧
+  have hroot : ∀ t : Fin 3, NewBlkM σ0 m0 T sc.lines (freedB a) σ st.data (g (129 + t.val)) 24 ∧
       ∃ q : BitVec 64, UsizeAt st.data.dmem (off (g (129 + t.val)) 8) q.toNat ∧ Mapped st.data.dmem q 24 ∧
         NoWrap q 24 ∧ EsAt st.data.dmem q [root a t] ∧ ∀ i < 24, RtMem σ0 T sc.lines m0.dmem (q + BitVec.ofNat 64 i) ∨
           InRegions (freedB a) (q + BitVec.ofNat 64 i) := by
@@ -425,7 +425,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       rwa [h1] at this
     · rcases hblk with h0 | ⟨-, hn | ht⟩
       · omega
-      · exact .inl (hn.2.2 i (by omega)).1
+      · exact (hn.2.2 i (by omega)).1
       · exact .inr ⟨_, List.mem_append_left _ ht, inRange_add_self (by omega)⟩
   have hb' : Base m0 g' st'.data := Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   have hfx' : Fixed m0 48 g' := hfx.of_low fun j hj => hg j (.inl (by omega))
@@ -449,7 +449,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       EsAt.keep hes hso fun i hi hr => ?_, hy⟩
     · rw [e, load_usize (regions_some (hreg t)) h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [off, addr_add] at hr
-      exact rtMem_not_stack hpre (hnew.2.2 _ (by omega)).1 (hR _ hr)
+      exact rtMemT_not_stack hpre (hnew.2.2 _ (by omega)).1 (hR _ hr)
     · rcases hy i (by simpa using hi) with h | h
       · exact rtMem_not_stack hpre h (hR _ hr)
       · exact regions_not_stack hpre (freed_regions h) (hR _ hr)
@@ -480,7 +480,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       obtain rfl : b = g 131 := hb27.symm.trans (hg 131 (.inl (by omega)))
       have hnew := (hroot 2).1
       exact hfresh (by decide) (by decide) (by omega) (fun i hi => hk _ (hnew.1 i hi)) hnew.2.1
-        fun i hi => .inl (hnew.2.2 i hi).1
+        fun i hi => (hnew.2.2 i hi).1
     · have e : hd2.rs[28 + t.val]? = some (132 + t.val, 24) := by fin_cases t <;> rfl
       rw [regions_some e] at hrb
       obtain ⟨hbq, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)

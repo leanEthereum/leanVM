@@ -161,12 +161,14 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
-/-- `NewBlk` along a function that dispatches (`RtAtM`): each byte memory a call may change at the
-entry (`RtMem`), an entry scratch line a dispatch hands back included, and not the runtime's now. -/
-def NewBlkM (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (σ : RtState)
-    (d : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
+/-- `NewBlk` along a function that dispatches and may free the blocks `taken` (`RtAtM`): each byte
+memory a call may change at the entry (`RtMem`), an entry scratch line a dispatch hands back included,
+or a byte of `taken`, which a `free` hands back; and not the runtime's now. -/
+def NewBlkM (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (taken : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
   Mapped d.dmem b n ∧ NoWrap b n ∧
-    ∀ i < n, RtMem σ0 T lines m0.dmem (b + BitVec.ofNat 64 i) ∧ ¬σ.own (b + BitVec.ofNat 64 i)
+    ∀ i < n, (RtMem σ0 T lines m0.dmem (b + BitVec.ofNat 64 i) ∨ InRegions taken (b + BitVec.ofNat 64 i)) ∧
+      ¬σ.own (b + BitVec.ofNat 64 i)
 
 /-- An 8-byte slot none of whose bytes is in a nonempty range is apart from it. -/
 theorem slot_apart {g b : BitVec 64} {n : Nat} (hb : NoWrap b n) (hn : 0 < n)
@@ -234,20 +236,21 @@ theorem RtAt.toM [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (T : Nat) (lines : Na
     (taken : List (BitVec 64 × Nat)) : RtAtM rt σ0 m0 T lines taken σ d :=
   ⟨h.1, h.2.1, fun a ha => .inl ((h.2.2 a ha).imp_right .inl)⟩
 
-/-- `NewBlk` gives `NewBlkM` for any lines. -/
+/-- `NewBlk` gives `NewBlkM` for any lines and blocks taken. -/
 theorem NewBlk.toM {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (T : Nat)
-    (lines : Nat → BitVec 64 × Nat) : NewBlkM σ0 m0 T lines σ d b n :=
-  ⟨h.1, h.2.1, fun i hi => ⟨(h.2.2 i hi).1.imp_right .inl, (h.2.2 i hi).2⟩⟩
+    (lines : Nat → BitVec 64 × Nat) (taken : List (BitVec 64 × Nat)) : NewBlkM σ0 m0 T lines taken σ d b n :=
+  ⟨h.1, h.2.1, fun i hi => ⟨.inl ((h.2.2 i hi).1.imp_right .inl), (h.2.2 i hi).2⟩⟩
 
 /-- `NewBlkM` across writes that keep data memory. -/
-theorem NewBlkM.kept {T : Nat} {lines : Nat → BitVec 64 × Nat} {b : BitVec 64} {n : Nat}
-    (h : NewBlkM σ0 m0 T lines σ d b n) (hk : Kept d.dmem d'.dmem) : NewBlkM σ0 m0 T lines σ d' b n :=
+theorem NewBlkM.kept {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)} {b : BitVec 64}
+    {n : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n) (hk : Kept d.dmem d'.dmem) :
+    NewBlkM σ0 m0 T lines taken σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
 /-- `NewBlkM` of a sub-block. -/
-theorem NewBlkM.sub {T : Nat} {lines : Nat → BitVec 64 × Nat} {b : BitVec 64} {n o n' : Nat}
-    (h : NewBlkM σ0 m0 T lines σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
-    NewBlkM σ0 m0 T lines σ d (b + BitVec.ofNat 64 o) n' :=
+theorem NewBlkM.sub {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)} {b : BitVec 64}
+    {n o n' : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
+    NewBlkM σ0 m0 T lines taken σ d (b + BitVec.ofNat 64 o) n' :=
   ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
 
 /-- `RtAtM` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
