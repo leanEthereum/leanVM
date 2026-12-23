@@ -8,7 +8,7 @@ public import ProverAsm.Commit.X64.Complete.WX
 # `MerkleBuilder::complete`: the unit's arrival
 
 `cX_xadd`: the `lock xadd`, one machine step to `cXa`, adds `n >> H` to the unit's counter (`xadd_mem`: memory
-holds the model's state with the counter updated, `PXa`). `cXa_step`: then, not the unit's last arrival, the
+holds the model's state with the counter updated, `PA`). `cXa_step`: then, not the unit's last arrival, the
 return (`Done`, the contract's return);
 else the unit's own climb, with one fuel less (`c8`, `rnd` down), or, the unit the whole level, the whole
 level's climb (`c2`). The model's step is `complete_succ_ne` and `completeOk_succ_ne`; the unit's group is
@@ -190,21 +190,42 @@ theorem PreC.frame_leafX (hp : PreC c) {P : (Nat → BitVec 64) → MachineData 
     simp only at h1 h2
     omega
 
-/-- **The `lock xadd`, one machine step**: it adds `n >> H` to the unit's counter, memory holding the model's
-state with the arrival (`arriveSt`), R9 the counter's old value (ghost 44), the other ghosts kept. -/
+omit [Host] in
+/-- A call's precondition does not read its pin. -/
+theorem PreC.repin [Kraken.Labels] (hp : PreC c) (q : Builder → Prop) : PreC { c with pin := q } :=
+  ⟨hp.stackOk, hp.df, hp.b, hp.pmap, hp.nodesBound, hp.offRs, hp.pw, hp.tables, hp.apartTables, hp.got,
+    hp.stack⟩
+
+/-- **A round lowers the rounds left**: at the `lock xadd`, two per level from `level + h` to the root are fewer
+than the group's rounds (`rnd`). -/
+theorem PreC.rnd_xadd (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h : c.PX g d) :
+    2 * (Nat.log2 c.N - (g 24).toNat) < c.rnd g := by
+  obtain ⟨⟨⟨-, -, fuel, stc, hG, h23, h24, -⟩, -⟩, -⟩ := h
+  obtain ⟨-, -, -, -, hHle⟩ := hp.group_bounds hG
+  show _ < 2 * (Nat.log2 c.N - (g 21).toNat) + if (g 20).toNat < 8 then 1 else 0
+  rcases Nat.eq_zero_or_pos (g 23).toNat with h0 | h0
+  · rw [ite_eq_left (lt8_of_climbHeight (h23 ▸ h0))]; omega
+  · split <;> omega
+
+/-- **The `lock xadd`, one machine step**: it adds `n >> H` to the unit's counter (`xadd_mem`: memory holds the
+model's state with the arrival), R9 the counter's old value (ghost 44), the other ghosts kept; the model's step
+(`complete_succ_ne`, `completeOk_succ_ne`) gives `PA`, the call pinned to the builders the arrival leaves
+(`Call.arrivePin`). -/
 theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cX c.PX g st) :
-    step1 Host.exe st (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx cXa c.PXa g' s ∧ ∀ j, j ≠ 44 → g' j = g j) := by
+    step1 Host.exe st (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx cXa ({ c with pin := c.arrivePin g } : Call).PA g' s ∧
+      ∀ j, j ≠ 44 → g' j = g j) := by
   obtain ⟨⟨⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩, h31, h32, h33, h40, h41, h34, h35, h36⟩, h37, h38,
     hidx, h39⟩ := hA.p
   obtain ⟨h, hN, hh, -, hl4⟩ := hp.shape
   have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
   obtain ⟨hL, -, hn0, -, hHle⟩ := hp.group_bounds hG
   rw [hlog] at hL hHle
+  obtain ⟨hres, hok, hfuel, hcut, -, -, hin, hne, hpin⟩ := hG
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlen, -, -⟩ := hp.b
   have hL' : (g 24).toNat < c.ups.length := by rw [hlen, hlog]; omega
-  -- the count stays below `2^64`: the group's `CompleteOk`
   have hst1 := hM.1
+  -- the climbed state's leaf count, `stc`'s
   have hN1 : (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).numLeaves = c.N := by
     obtain ⟨nd, us, he⟩ := hst1; rw [he]
   have hshape : stc.numLeaves = c.N ∧ stc.lanes = 4 := by
@@ -214,54 +235,72 @@ theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
     have e2 := congrArg Builder.lanes he
     simp only at e1 e2
     exact ⟨e1, e2.trans hl4⟩
-  have hcnt : (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).units (g 24).toNat
-      (g 40).toNat + (g 38).toNat < 2 ^ 64 := by
-    obtain ⟨hres, hok, hfuel, -, -, -, -, hne, -⟩ := hG
-    obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by unfold Fuel at hfuel; omega⟩
-    have hw : (g 20).toNat ≠ stc.width (g 21).toNat := by
-      show _ ≠ stc.numLeaves >>> _
-      rw [hshape.1]; exact hne
-    have hwid : ∀ j, (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).width j =
-        c.N >>> j := fun j => by show _ >>> j = _; rw [hN1]
-    rw [complete_succ_ne hw] at hres
-    rw [completeOk_succ_ne hw] at hok
-    simp only [hshape.2] at hres hok
-    rw [← h23, ← h24, hwid, ← h31, ← h33, ← h40, ← h38, ← h41] at hres hok
-    obtain ⟨-, hok⟩ := hok
-    exact hok.1
+  -- the model's step
+  obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by unfold Fuel at hfuel; omega⟩
+  have hw : (g 20).toNat ≠ stc.width (g 21).toNat := by
+    show _ ≠ stc.numLeaves >>> _
+    rw [hshape.1]; exact hne
+  have hwid : ∀ j, (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).width j =
+      c.N >>> j := fun j => by show _ >>> j = _; rw [hN1]
+  rw [complete_succ_ne hw] at hres
+  rw [completeOk_succ_ne hw] at hok
+  simp only [hshape.2] at hres hok
+  rw [← h23, ← h24, hwid, ← h31, ← h33, ← h40, ← h38, ← h41] at hres hok
+  obtain ⟨-, hok⟩ := hok
+  have hpin' : ∀ st1 cnt, stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat = st1 →
+      st1.units (g 24).toNat (g 40).toNat + (g 38).toNat = cnt →
+      c.arrivePin g { st1 with
+        units := fun l w => if l = (g 24).toNat ∧ w = (g 40).toNat then cnt else st1.units l w } := by
+    intro st1 cnt h1 h2
+    subst h1 h2
+    exact ⟨stc, hpin, rfl⟩
+  generalize hst1e : stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat = st1 at hres hok hM hF hN1 hst1 hpin'
+  have hpin1 := hpin' st1 _ rfl rfl
   -- the counter in memory
   have hr3 : (cX.envAt k g st.data).regions[3]? = some (g 39, 8) := by
     show (cX.regions g)[3]? = _
     rw [Cut.regions_get]; rfl
   have hU := hM.2.2 _ hL' _ hidx
-  have hU64 : (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).units (g 24).toNat
-      (g 40).toNat < 2 ^ 64 := hU.1
-  have l3 : (cX.envAt k g st.data).load 3 0 8 = BitVec.ofNat 64
-      ((stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).units (g 24).toNat
-        (g 40).toNat) := by
+  have hU64 : st1.units (g 24).toNat (g 40).toNat < 2 ^ 64 := hU.1
+  have l3 : (cX.envAt k g st.data).load 3 0 8 = BitVec.ofNat 64 (st1.units (g 24).toNat (g 40).toNat) := by
     refine load_usize hr3 ?_
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h39]
     exact hU
-  have hxv : xaddV.eval (cX.envAt k g st.data) = BitVec.ofNat 64
-      ((stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).units (g 24).toNat
-        (g 40).toNat + (g 38).toNat) := by
+  obtain ⟨hok1, hok⟩ := hok
+  generalize hcd : st1.units (g 24).toNat (g 40).toNat + (g 38).toNat = cnt at hres hok hok1 hpin1
+  have hxv : xaddV.eval (cX.envAt k g st.data) = BitVec.ofNat 64 cnt := by
     show BinOp.apply .add .W64 ((cX.envAt k g st.data).load 3 0 8) (g 38) = _
     apply BitVec.eq_of_toNat_eq
     rw [l3, add_toNat (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU64]; omega), BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt hU64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcnt]
+      Nat.mod_eq_of_lt hU64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hok1, ← hcd]
+  have h44 : ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat = cnt := by
+    rw [l3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU64, hcd]
+  -- the group's numbers
+  have hF0 : (g 22).toNat < 2 ^ (h - (g 21).toNat) := by
+    rw [shiftRight_two_pow hN hL] at hin; omega
+  have hx : (g 33).toNat < 2 ^ (h - (g 24).toNat) := by
+    rw [h33, Nat.shiftRight_eq_div_pow, show h - (g 24).toNat = h - (g 21).toNat - (g 23).toNat by omega,
+      ← Nat.pow_div (by omega) (by decide)]
+    exact Nat.div_lt_div_of_lt_of_dvd (Nat.pow_dvd_pow 2 (by omega)) hF0
+  have hW : c.N >>> (g 24).toNat = 2 ^ (h - (g 24).toNat) := shiftRight_two_pow hN (by omega)
+  have h31' := h31
+  rw [hW] at h31'
+  obtain ⟨hpow, haln, hins⟩ := unit_facts hx
+  rw [← h31'] at hpow haln hins
+  rw [← h41] at haln hins
   -- the step
   obtain ⟨S', hS'⟩ := Option.isSome_iff_exists.mp sXa_some
-  have hok := sXa_ok
-  rw [hS'] at hok
-  simp only [Option.all_some, Bool.and_eq_true, List.all_eq_true, List.mem_range, decide_eq_true_eq] at hok
-  obtain ⟨⟨hedge, hww⟩, hfw⟩ := hok
-  refine step1_mono (hA.step1_at hk hS') fun s ⟨hm, hpc⟩ => ⟨_, hA.nextF (B := cXa) hm (by rw [hpc]; rfl) (k0 := 18)
-    (σ := σXa) (p := 4) (lim := limX) hedge (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => by cases hq)
-    (fun a ha => ?_) ?_, fun j hj => ?_⟩
+  have hstep := sXa_ok
+  rw [hS'] at hstep
+  simp only [Option.all_some, Bool.and_eq_true, List.all_eq_true, List.mem_range, decide_eq_true_eq] at hstep
+  obtain ⟨⟨hedge, hww⟩, hfw⟩ := hstep
+  refine step1_mono (hA.step1_at hk hS') fun s ⟨hm, hpc⟩ => ⟨_, hA.nextF (B := cXa) hm (by rw [hpc]; rfl)
+    (k0 := 18) (σ := σXa) (p := 4) (lim := limX) hedge (fresh2_none (by decide)) (fun q hq => ?_)
+    (fun q hq => by cases hq) (fun a ha => ?_) ?_, fun j hj => ?_⟩
   · -- the counter's alias, as at `cX`
     simp only [cXa, List.mem_singleton] at hq
     subst hq
-    exact hA.m.aliases _ 3 0 (by decide)
+    exact hA.m.aliases (.bin .add .W64 (.var 37) (.bin .mul .W64 (.var 40) (.lit 8))) 3 0 (by decide)
   · -- the step's writes: the frame, or the counter, the builder's
     rcases ha with ha | ha
     · rcases inLim_append.mp ha with ha | ha
@@ -279,136 +318,35 @@ theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
           simp only at h1 h2
           omega
     · exact .inr ha
-  · -- the facts: memory holds the model's state with the arrival
-    obtain ⟨hM2, hF2⟩ := hp.xadd_mem hN hM hF hL' hidx hcnt (fun t ht => by
+  · -- `PA`: memory holds the model's state with the arrival
+    obtain ⟨hM2, hF2⟩ := hp.xadd_mem hN hM hF hL' hidx hok1 (fun t ht => by
         have := word_at hm hr3 (by decide) hfw t ht
         rwa [hxv, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h39] at this)
       fun a ha hc => hp.frame_leafX hA hm hww a ha (by rwa [h39])
-    refine ⟨(df_leaf hm).trans hdf, h42, ⟨fuel, stc, hG, h23, h24, ?_, hcnt, hM2, hF2⟩, h31, h32, h33, h40, h41,
-      h34, h35, h36, h37, h38, hidx, h39⟩
-    show ((cX.envAt k g st.data).load 3 0 8).toNat = _
-    rw [l3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU64]
-  · -- the other ghosts kept
-    show (sv σXa j).eval (cX.envAt k g st.data) = g j
-    simp [σXa, sv, hj, Sym.eval]
-
-/-- **The unit's arrival, after its `lock xadd`**: not the unit's last arrival, the return; else the unit's own
-climb, with one fuel less (`c8`, `rnd` down), or, the unit the whole level, the whole level's climb (`c2`). -/
-theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PXa g st) :
-    Eventually (step1 Host.exe) (fun s => c.Done s ∨
-      (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 ({ c with pin := c.arrivePin g } : Call).P8 g' s ∧
-        c.rnd g' < c.rnd g ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31) ∨
-      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 ({ c with pin := c.arrivePin g } : Call).P2 g' s ∧ g' 21 = g 24 ∧
-        g' 20 = g 31) st := by
-  obtain ⟨hdf, h42, ⟨fuel, stc, hG, h23, h24, h44, hcnt64, hM, hF⟩, h31, h32, h33, h40, h41, h34, h35, h36,
-    h37, h38, hidx, h39⟩ := hA.p
-  obtain ⟨h, hN, hh, -, hl4⟩ := hp.shape
-  have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
-  obtain ⟨hL, -, hn0, -, hHle⟩ := hp.group_bounds hG
-  rw [hlog] at hL hHle
-  obtain ⟨hres, hok, hfuel, hcut, -, -, hin, hne, hpin⟩ := hG
-  have hst1 := hM.1
-  -- the climbed state's leaf count, `stc`'s
-  have hN1 : (arriveSt stc (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat (g 24).toNat (g 40).toNat
-      (g 38).toNat).numLeaves = c.N := by
-    obtain ⟨nd, us, he⟩ := hst1; rw [he]
-  have hshape : stc.numLeaves = c.N ∧ stc.lanes = 4 := by
-    obtain ⟨nd, us, he⟩ := hst1
-    simp only [arriveSt, climb_with] at he
-    have e1 := congrArg Builder.numLeaves he
-    have e2 := congrArg Builder.lanes he
-    simp only at e1 e2
-    exact ⟨e1, e2.trans hl4⟩
-  -- the model's step
-  obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by unfold Fuel at hfuel; omega⟩
-  have hw : (g 20).toNat ≠ stc.width (g 21).toNat := by
-    show _ ≠ stc.numLeaves >>> _
-    rw [hshape.1]; exact hne
-  have hwid : ∀ j, (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).width j =
-      c.N >>> j := fun j => by
-    show Builder.numLeaves _ >>> j = _
-    rw [show (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).numLeaves = c.N from hN1]
-  rw [complete_succ_ne hw] at hres
-  rw [completeOk_succ_ne hw] at hok
-  simp only [hshape.2] at hres hok
-  rw [← h23, ← h24, hwid, ← h31, ← h33, ← h40, ← h38, ← h41] at hres hok
-  obtain ⟨-, hok⟩ := hok
-  rw [← h44] at hres hok hcnt64
-  obtain ⟨-, hok⟩ := hok
-  generalize hcd : (g 44).toNat + (g 38).toNat = cnt at hres hok hcnt64
-  have hMe : arriveSt stc (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat (g 24).toNat (g 40).toNat
-      (g 38).toNat = { stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat with
-        units := fun l w => if l = (g 24).toNat ∧ w = (g 40).toNat then cnt else
-          (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat).units l w } := by
-    rw [← hcd, h44]; rfl
-  rw [hMe] at hM hF hN1
-  generalize hst1e : stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat = st1 at hres hok hM hF hN1 hMe
-  -- the leaf count and the arrival's sum
-  have l256 : (cXa.envAt k g st.data).load 1 256 8 = BitVec.ofNat 64 c.N :=
-    hp.load_b rfl (hA.fixed.regs .rdi) hN hM.1 hF (by decide) hp.b.2.2.2.2.2.2.1
-  have hcond : CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31) = decide (cnt = (g 31).toNat) := by
-    rw [eq_toNat, add_toNat (by omega), Nat.add_comm, hcd]
-  have h24lt : (g 24).toNat < 64 := by omega
-  have hwcond : CmpOp.apply .eq .W64 (g 31) (BinOp.apply .shr .W64 ((cXa.envAt k g st.data).load 1 256 8) (g 32)) =
-      decide ((g 31).toNat = c.N >>> (g 24).toNat) := by
-    have hNlt : c.N < 2 ^ 64 := by rw [hN]; exact Nat.pow_lt_pow_right (by decide) (by omega)
-    rw [eq_toNat, l256, shr_toNat _ (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hNlt, h32]
-  -- the group's numbers
-  have hF0 : (g 22).toNat < 2 ^ (h - (g 21).toNat) := by
-    rw [shiftRight_two_pow hN hL] at hin; omega
-  have hx : (g 33).toNat < 2 ^ (h - (g 24).toNat) := by
-    rw [h33, Nat.shiftRight_eq_div_pow, show h - (g 24).toNat = h - (g 21).toNat - (g 23).toNat by omega,
-      ← Nat.pow_div (by omega) (by decide)]
-    exact Nat.div_lt_div_of_lt_of_dvd (Nat.pow_dvd_pow 2 (by omega)) hF0
-  have hW : c.N >>> (g 24).toNat = 2 ^ (h - (g 24).toNat) := shiftRight_two_pow hN (by omega)
-  rw [hW] at h31 hwcond
-  obtain ⟨hpow, haln, hins⟩ := unit_facts hx
-  rw [← h31] at hpow haln hins
-  rw [← h41] at haln hins
-  have h41le : (g 41).toNat ≤ (g 33).toNat := by rw [h41]; exact Nat.mod_le _ _
-  have hsub : (BinOp.apply .sub .W64 (g 33) (g 41)).toNat = (g 33).toNat - (g 41).toNat := sub_toNat h41le
-  have hpinA : c.arrivePin g ({ st1 with units := fun l w =>
-      if l = (g 24).toNat ∧ w = (g 40).toNat then cnt else st1.units l w }) :=
-    ⟨stc, hpin, hMe.symm⟩
-  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) wXa ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · -- not the unit's last arrival: the return
-    have hc1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = true := hc.1
-    rw [hcond] at hc1
-    have hne' : cnt ≠ (g 31).toNat := by simpa using hc1
-    rw [ite_eq_right hne'] at hres
-    have hs := hp.frame_leaf hA rfl hm wXa_ww.1
-    obtain ⟨hpc', hrsp, hsv, -⟩ := At2.exit hA hm hpc eXa_exit
-    exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
-      ((df_leaf hm).trans hdf)))
-  · -- the unit's own climb
-    have hc1 : (!(CmpOp.apply .eq .W64 (g 31) (BinOp.apply .shr .W64 ((cXa.envAt k g st.data).load 1 256 8)
-        (g 32)))) = true := hc.1
-    have hc2 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = false := hc.2.1
-    rw [hwcond] at hc1
-    rw [hcond] at hc2
-    have hnw' : (g 31).toNat ≠ 2 ^ (h - (g 24).toNat) := by simpa using hc1
-    have hcu : cnt = (g 31).toNat := by simpa using hc2
-    rw [ite_eq_left hcu] at hres
-    have hu : (g 31).toNat = 1024 := by
-      rw [h31] at hnw' ⊢
-      simp only [unitNodes] at hnw' ⊢
-      omega
-    have hs := hp.frame_leaf hA rfl hm wXa_ww.2
-    refine .done _ (.inr (.inl ⟨_, hA.nextF (B := c8) hm hpc (k0 := 18) (σ := σX8) (p := 2) (lim := limF)
-      eX8_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ ?_, ?_, rfl, rfl,
-      rfl⟩))
-    · intro a ha
-      rcases ha with ha | ha
-      · exact .inl (covered_all (ex := []) (fun _ _ => rfl) eX8_cov ha)
-      · exact .inr ha
-    · refine ⟨(df_leaf hm).trans hdf, l256, f, _, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, ?_⟩
-      show Call.Group { c with pin := c.arrivePin g } f _ (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat
-        (g 31).toNat
-      rw [hsub]
-      refine ⟨hres, hok hcu, ?_, show c.cut ≤ (g 24).toNat by omega, hpow, haln, by rw [hW]; exact hins,
-        by rw [hW]; exact hnw', hpinA⟩
+    refine ⟨(df_leaf hm).trans hdf, h42, show c.cut ≤ (g 24).toNat by omega,
+      show (g 24).toNat ≤ Nat.log2 c.N by rw [hlog]; omega, h31, h32,
+      show (g 33).toNat < c.N >>> (g 24).toNat by rw [hW]; exact hx, h41,
+      show ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat < 2 ^ 64 by rw [h44]; exact hok1,
+      _, hM2, hF2, fun hne' => ?_, fun hcu hnw => ?_, fun hcu hwe => ?_⟩
+    · -- not the unit's last arrival: the call's result
+      change ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat ≠ (g 31).toNat at hne'
+      rw [h44] at hne'
+      rw [ite_eq_right hne'] at hres
+      exact hres
+    · -- the unit's climb
+      change ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat = (g 31).toNat at hcu
+      change (g 31).toNat ≠ c.N >>> (g 24).toNat at hnw
+      rw [h44] at hcu
+      rw [ite_eq_left hcu] at hres
+      have hu : (g 31).toNat = 1024 := by
+        rw [hW] at hnw
+        rw [h31'] at hnw ⊢
+        simp only [unitNodes] at hnw ⊢
+        omega
+      refine ⟨f, hres, hok hcu, ?_, show c.cut ≤ (g 24).toNat by omega, hpow, haln,
+        show (g 33).toNat - (g 41).toNat + (g 31).toNat ≤ c.N >>> (g 24).toNat by rw [hW]; exact hins, hnw,
+        hpin1⟩
+      show Fuel (Nat.log2 c.N) (g 24).toNat (g 31).toNat f
       unfold Fuel at hfuel ⊢
       rw [hlog, hu]
       rw [hlog] at hfuel
@@ -419,54 +357,117 @@ theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
         omega
       · simp only [show ¬(1024 < 8) by decide, ite_false]
         split at hfuel <;> omega
-    · show 2 * (Nat.log2 c.N - (g 24).toNat) + (if (g 31).toNat < 8 then 1 else 0) <
-        2 * (Nat.log2 c.N - (g 21).toNat) + (if (g 20).toNat < 8 then 1 else 0)
-      rw [hu, hlog, ite_eq_right (by decide)]
-      rcases Nat.eq_zero_or_pos (g 23).toNat with h0 | h0
-      · rw [ite_eq_left (lt8_of_climbHeight (h23 ▸ h0))]; omega
-      · split <;> omega
+    · -- the whole level
+      change ((cX.envAt k g st.data).load 3 0 8).toNat + (g 38).toNat = (g 31).toNat at hcu
+      change (g 31).toNat = c.N >>> (g 24).toNat at hwe
+      rw [h44] at hcu
+      rw [ite_eq_left hcu] at hres
+      have hok' := hok hcu
+      -- fuel for the whole level's climb: the group was not at the root, or under eight nodes
+      obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := by
+        refine ⟨f - 1, ?_⟩
+        unfold Fuel at hfuel
+        rw [hlog] at hfuel
+        by_cases hLh : (g 21).toNat = h
+        · have : (g 20).toNat ≤ 1 := by
+            rw [shiftRight_two_pow hN hL, hLh, Nat.sub_self, Nat.pow_zero] at hin; omega
+          rw [ite_eq_left (by omega)] at hfuel
+          omega
+        · split at hfuel <;> omega
+      have hwe' : (g 31).toNat = 2 ^ (h - (g 24).toNat) := hwe.trans hW
+      have hF0' : (g 33).toNat - (g 41).toNat = 0 := by rw [hwe'] at hins; omega
+      rw [hF0'] at hres hok'
+      have hw2 : (g 31).toNat = Builder.width { st1 with units := fun l w =>
+          if l = (g 24).toNat ∧ w = (g 40).toNat then cnt else st1.units l w } (g 24).toNat := by
+        show _ = st1.numLeaves >>> _
+        rw [hN1]; exact hwe
+      rw [complete, ite_eq_left hw2] at hres
+      refine ⟨hres, hwe, show c.cut ≤ (g 24).toNat by omega, show (g 24).toNat ≤ Nat.log2 c.N by rw [hlog]; omega,
+        fun i hi => ?_, hpin1⟩
+      change i < (g 31).toNat at hi
+      rw [CompleteOk] at hok'
+      exact hok'.1 i (Nat.zero_le _) (by omega)
+  · -- the other ghosts kept
+    show (sv σXa j).eval (cX.envAt k g st.data) = g j
+    simp only [sv, σXa, List.lookup, beq_false_of_ne hj, Option.getD_none]
+    rfl
+
+/-- **The unit's arrival, after its `lock xadd`**: not the unit's last arrival, the return; else the unit's own
+climb (`c8`, a group of `1024` nodes from `level + h`), or, the unit the whole level, the whole level's climb
+(`c2`). -/
+theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
+    Eventually (step1 Host.exe) (fun s => c.Done s ∨
+      (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
+        g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g' s ∧ g' 21 = g 24 ∧ g' 20 = g 31) st := by
+  obtain ⟨hdf, h42, hcut, hLle, h31, h32, h33, h41, hcnt64, stc, hM, hF, hnl, hl, hwl⟩ := hA.p
+  obtain ⟨h, hN, hh, -, -⟩ := hp.shape
+  have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
+  rw [hlog] at hLle
+  have l256 : (cXa.envAt k g st.data).load 1 256 8 = BitVec.ofNat 64 c.N :=
+    hp.load_b rfl (hA.fixed.regs .rdi) hN hM.1 hF (by decide) hp.b.2.2.2.2.2.2.1
+  have hcond : CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31) =
+      decide ((g 44).toNat + (g 38).toNat = (g 31).toNat) := by
+    rw [eq_toNat, add_toNat (by omega), Nat.add_comm]
+  have hwcond : CmpOp.apply .eq .W64 (g 31) (BinOp.apply .shr .W64 ((cXa.envAt k g st.data).load 1 256 8) (g 32)) =
+      decide ((g 31).toNat = c.N >>> (g 24).toNat) := by
+    have hNlt : c.N < 2 ^ 64 := by rw [hN]; exact Nat.pow_lt_pow_right (by decide) (by omega)
+    rw [eq_toNat, l256, shr_toNat _ (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hNlt, h32]
+  have hW : c.N >>> (g 24).toNat = 2 ^ (h - (g 24).toNat) := shiftRight_two_pow hN hLle
+  have hx : (g 33).toNat < 2 ^ (h - (g 24).toNat) := hW ▸ h33
+  have h31' := h31
+  rw [hW] at h31'
+  obtain ⟨hpow, haln, hins⟩ := unit_facts hx
+  rw [← h31'] at hpow haln hins
+  rw [← h41] at haln hins
+  have h41le : (g 41).toNat ≤ (g 33).toNat := by rw [h41]; exact Nat.mod_le _ _
+  have hsub : (BinOp.apply .sub .W64 (g 33) (g 41)).toNat = (g 33).toNat - (g 41).toNat := sub_toNat h41le
+  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) wXa ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- not the unit's last arrival: the return
+    have hc1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = true := hc.1
+    rw [hcond] at hc1
+    have hres := hnl (by simpa using hc1)
+    have hs := hp.frame_leaf hA rfl hm wXa_ww.1
+    obtain ⟨hpc', hrsp, hsv, -⟩ := At2.exit hA hm hpc eXa_exit
+    exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
+      ((df_leaf hm).trans hdf)))
+  · -- the unit's own climb
+    have hc1 : (!(CmpOp.apply .eq .W64 (g 31) (BinOp.apply .shr .W64 ((cXa.envAt k g st.data).load 1 256 8)
+        (g 32)))) = true := hc.1
+    have hc2 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = false := hc.2.1
+    rw [hwcond] at hc1
+    rw [hcond] at hc2
+    have hnw' : (g 31).toNat ≠ c.N >>> (g 24).toNat := by simpa using hc1
+    have hcu : (g 44).toNat + (g 38).toNat = (g 31).toNat := by simpa using hc2
+    obtain ⟨fuel, hG⟩ := hl hcu hnw'
+    have hu : (g 31).toNat = 1024 := by
+      rw [hW] at hnw'
+      rw [h31'] at hnw' ⊢
+      simp only [unitNodes] at hnw' ⊢
+      omega
+    have hs := hp.frame_leaf hA rfl hm wXa_ww.2
+    refine .done _ (.inr (.inl ⟨_, hA.nextF (B := c8) hm hpc (k0 := 18) (σ := σX8) (p := 2) (lim := limF)
+      eX8_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX8_cov) id) ?_, rfl, rfl, rfl, hu⟩))
+    refine ⟨(df_leaf hm).trans hdf, l256, fuel, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, ?_⟩
+    show c.Group fuel stc (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat
+    rw [hsub]
+    exact hG
   · -- the whole level's climb
     have hc1 : (!(CmpOp.apply .eq .W64 (g 31) (BinOp.apply .shr .W64 ((cXa.envAt k g st.data).load 1 256 8)
         (g 32)))) = false := hc.1
     have hc2 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = false := hc.2.1
     rw [hwcond] at hc1
     rw [hcond] at hc2
-    have hwe : (g 31).toNat = 2 ^ (h - (g 24).toNat) := by simpa using hc1
-    have hcu : cnt = (g 31).toNat := by simpa using hc2
-    rw [ite_eq_left hcu] at hres
-    have hok' := hok hcu
+    have hwe : (g 31).toNat = c.N >>> (g 24).toNat := by simpa using hc1
+    have hcu : (g 44).toNat + (g 38).toNat = (g 31).toNat := by simpa using hc2
     have hs := hp.frame_leaf hA rfl hm wXa_ww.2
-    -- fuel for the whole level's climb: the group was not at the root, or under eight nodes
-    obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := by
-      refine ⟨f - 1, ?_⟩
-      unfold Fuel at hfuel
-      rw [hlog] at hfuel
-      by_cases hLh : (g 21).toNat = h
-      · have : (g 20).toNat ≤ 1 := by
-          rw [shiftRight_two_pow hN hL, hLh, Nat.sub_self, Nat.pow_zero] at hin; omega
-        rw [ite_eq_left (by omega)] at hfuel
-        omega
-      · split at hfuel <;> omega
-    have hF0' : (g 33).toNat - (g 41).toNat = 0 := by rw [hwe] at hins; omega
-    rw [hF0'] at hres hok'
-    have hw2 : (g 31).toNat = Builder.width { st1 with units := fun l w =>
-        if l = (g 24).toNat ∧ w = (g 40).toNat then cnt else st1.units l w } (g 24).toNat := by
-      show _ = st1.numLeaves >>> _
-      rw [show st1.numLeaves = c.N from hN1, hW]; exact hwe
-    rw [complete, ite_eq_left hw2] at hres
     refine .done _ (.inr (.inr ⟨_, hA.nextF (B := c2) hm hpc (k0 := 18) (σ := σX2) (p := 2) (lim := limF)
-      eX2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ ?_, rfl, rfl⟩))
-    · intro a ha
-      rcases ha with ha | ha
-      · exact .inl (covered_all (ex := []) (fun _ _ => rfl) eX2_cov ha)
-      · exact .inr ha
-    · refine ⟨(df_leaf hm).trans hdf, l256, _, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, hres,
-        show (g 31).toNat = c.N >>> (g 24).toNat by rw [hW]; exact hwe,
-        show c.cut ≤ (g 24).toNat by omega, show (g 24).toNat ≤ Nat.log2 c.N by rw [hlog]; omega,
-        fun i hi => ?_, hpinA⟩
-      change i < (g 31).toNat at hi
-      rw [CompleteOk] at hok'
-      exact hok'.1 i (Nat.zero_le _) (by omega)
+      eX2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX2_cov) id)
+      ⟨(df_leaf hm).trans hdf, l256, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, hwl hcu hwe⟩, rfl, rfl⟩))
 
 end
 

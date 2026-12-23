@@ -20,17 +20,16 @@ public section
 section
 variable [Host]
 
+omit [Host] in
 /-- `Effects.All` is monotone in its postcondition. -/
-theorem all_mono {p q : MachineState → Prop} (h : ∀ s, p s → q s) : ∀ {e : _root_.Effects}, e.All p → e.All q
-  | .done a, hp => h a hp
-  | .unimplemented _, hp => hp
-  | .gp_unaligned .., hp => hp
-  | .nonmem_load .., hp => hp
-  | .nonmem_store .., hp => hp
-  | @_root_.Effects.undefined _ _ _, hp => fun v => all_mono h (hp v)
-  | .require_read_access _ _, hp => all_mono h (e := _ ()) hp
-  | .require_write_access _ _, hp => all_mono h (e := _ ()) hp
-  | .require_exec_access _ _, hp => all_mono h (e := _ ()) hp
+theorem all_mono {p q : MachineState → Prop} (h : ∀ s, p s → q s) {e : Effects} : e.All p → e.All q := by
+  induction e with
+  | done a => exact h a
+  | undefined _ ih => exact fun hp v => ih v (hp v)
+  | require_read_access _ _ ih => exact ih ()
+  | require_write_access _ _ ih => exact ih ()
+  | require_exec_access _ _ ih => exact ih ()
+  | _ => exact id
 
 /-- A step's postcondition weakens. -/
 theorem step1_mono {s : MachineState} {p q : MachineState → Prop} (hs : step1 Host.exe s p)
@@ -46,17 +45,19 @@ theorem instr_size_pos {k : Nat} {i : Instr} (hd : Host.prog[k]? = some (.instr 
 leads to. -/
 theorem step1_of_interp {k : Nat} {i : Instr} {p : Program}
     (hdp : (.instr i :: p).IsInfixAt Host.prog k) {post : MachineState → Prop} {s : MachineData}
-    (h : (((.instr i : _root_.Directive)).interp s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
+    (h : (Directive.interp (.instr i) s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post) :
     step1 Host.exe ⟨s, Host.addrOf k⟩ post := by
   have hd := hdp.cons.1
+  have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
   unfold step1 Executable.step
   dsimp only
   rw [show Host.exe = Host.prog.toExecutable from rfl,
     Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
       (Host.directivesAtAddress_addrOf hd (by omega))]
-  simp only [Directives.interp, hsize] at h ⊢
+  rw [hsucc, hsize] at h
+  simp only [Directives.interp, hsize]
   exact h
 
 /-- **An instruction the symbolic executor steps is one machine step** to a state its result describes. -/

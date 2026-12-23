@@ -24,14 +24,9 @@ open ProverX64V3Clmul.Commit.MerkleBuilderComplete
 
 @[expose] public section
 
-theorem Complete.Keep.trans {g g' g'' : Nat → BitVec 64} (h : Keep g g') (h' : Keep g' g'') : Keep g g'' :=
+/-- The ghosts `Keep` keeps, kept twice. -/
+theorem keep_trans {g g' g'' : Nat → BitVec 64} (h : Keep g g') (h' : Keep g' g'') : Keep g g'' :=
   ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, h'.2.2.1.trans h.2.2.1, h'.2.2.2.trans h.2.2.2⟩
-
-/-- A call's precondition does not read its pin. -/
-theorem PreC.repin [Kraken.Labels] {c : Call} (hp : PreC c) (q : Builder → Prop) :
-    PreC { c with pin := q } :=
-  ⟨hp.stackOk, hp.df, hp.b, hp.pmap, hp.nodesBound, hp.offRs, hp.pw, hp.tables, hp.apartTables, hp.got,
-    hp.stack⟩
 
 section
 variable [Host] {k : Nat} {c : Call}
@@ -48,7 +43,7 @@ theorem to_xadd (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {j 
     { hA with p := ⟨by rw [ite_eq_right hj]; exact hA.p, fun h => ⟨by omega, rfl, rfl, rfl, rfl⟩⟩ }
   obtain ⟨hf, hinv⟩ := hA.p
   by_cases h5 : i = 5
-  · subst h5; exact (by simpa using hf : False).elim
+  · subst h5; simp at hf
   rw [ite_eq_right h5] at hf
   refine (complete_step hk hp hHM i gi sti (fun h => absurd h h5) { hA with p := hf }).mono fun s h => ?_
   rcases h with (h | h) | ⟨j', g', h, hlt, hK4, h6⟩
@@ -61,29 +56,28 @@ theorem to_xadd (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {j 
     by_cases h5' : j' = 5
     · subst h5'
       obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 le_rfl; omega)
-      exact .inl (.inr (.inr ⟨g', h, hj4, hKg.trans (hK4 (hi4 le_rfl)).2⟩))
+      exact .inl (.inr (.inr ⟨g', h, hj4, keep_trans hKg (hK4 (hi4 le_rfl)).2⟩))
     · refine .inr ⟨j', g', { h with p := ⟨by rw [ite_eq_right h5']; exact h.p, fun hj' => ?_⟩ }, hlt⟩
       obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 hj'; omega)
-      exact ⟨hj4, hKg.trans (hK4 (hi4 hj')).2⟩
+      exact ⟨hj4, keep_trans hKg (hK4 (hi4 hj')).2⟩
 
 /-- **A round after the `lock xadd`**: from `cXa`, the arrival's end (`cXa_step`), then on the unit's last arrival
 the unit's climb, reach the return, a stop, or the next `lock xadd`: of the unit (ghosts `20`, `21`, `22` the
-unit, `level + h` and the unit's first node), the call pinned to the builders the arrival leaves. -/
+unit, `level + h` and the unit's first node). -/
 theorem xadd_round (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PXa g st) :
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
     Eventually (step1 Host.exe) (fun s => c.Done s ∨ AtStop s ∨ ∃ g',
-      At2 k c.m0 fsz c.Out c.Hx cX ({ c with pin := c.arrivePin g } : Call).PX g' s ∧
+      At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧
         g' 20 = g 31 ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41)) st := by
-  have hp' := hp.repin (c.arrivePin g)
   refine (cXa_step hk hp hA).bind fun s h => ?_
-  rcases h with h | ⟨g1, h, -, h21, h22, h20⟩ | ⟨g1, h, -⟩
+  rcases h with h | ⟨g1, h, h21, h22, h20, -⟩ | ⟨g1, h, -⟩
   · exact .done _ (.inl h)
-  · refine (to_xadd hk hp' hHM (j := 0) (by decide) h).mono fun s h => ?_
+  · refine (to_xadd hk hp hHM (j := 0) (by decide) h).mono fun s h => ?_
     rcases h with h | h | ⟨g', h, -, h20', h21', -, h22'⟩
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr ⟨g', h, h20'.trans h20, h21'.trans h21, h22'.trans h22⟩)
-  · refine (to_xadd hk hp' hHM (j := 6) (by decide) h).mono fun s h => ?_
+  · refine (to_xadd hk hp hHM (j := 6) (by decide) h).mono fun s h => ?_
     rcases h with h | h | ⟨g', -, h4, -⟩
     · exact .inl h
     · exact .inr (.inl h)
