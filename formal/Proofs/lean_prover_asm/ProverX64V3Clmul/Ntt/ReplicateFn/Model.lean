@@ -68,7 +68,7 @@ theorem start_add_len_le {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.
   omega
 
 /-- Task `t`'s first word in the window, `(t % replicas) · msg_len + start`. -/
-def copyOff (c : Capture) (t : Nat) : Nat := t % c.replicas * c.msgLen + c.start t
+@[expose] def copyOff (c : Capture) (t : Nat) : Nat := t % c.replicas * c.msgLen + c.start t
 
 theorem off_add_len_le {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.replicas) :
     copyOff c t + c.len t ≤ c.replicas * c.msgLen :=

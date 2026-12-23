@@ -13,9 +13,9 @@ from the window or the window's own first replica, the captures apart from the w
 (`replJ`): the captures, the window, the message.
 
 `replJob_keepsLive`: under `ReplSpec`, the trampoline meets the pool's contract for a job whose claims
-keep the live blocks (`KeepsLiveJob`), with the effect of `replicate`'s tasks (`regionsEff`, `task`):
-a claim calls only `memcpy`, so the runtime is untouched. `replInv_frame`: the invariant reads no byte a
-task writes.
+keep the live blocks (`KeepsLiveJob`, so `JobSpec`, `KeepsLiveJob.jobSpec`), with the effect of `replicate`'s
+tasks (`regionsEff`, `task`): a claim calls only `memcpy`, so the runtime is untouched. `replInv_frame`: the
+invariant reads no byte a task writes (`CaptureAt.of_agree`: the captures read only their bytes).
 -/
 
 namespace ProverX64V3Clmul.Ntt.ReplicateFn
@@ -202,6 +202,104 @@ theorem replJob_keepsLive {Smc : Nat} (hrepl : ReplSpec Smc) (rt : Runtime) (T :
         (hcopied t' p hs' hp'))))) fun h ↦
       .inr (by unfold scratchRet InRange; unfold stackBelow InRange at h; omega))
   exact ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff
+
+end
+
+/-! ## The invariant across the tasks -/
+
+public section
+
+/-- Bytes of two apart runs that do not wrap around are distinct. -/
+theorem not_both_apart {a b q : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
+    (hb : NoWrap b m) (hqa : InRange a n q) (hqb : InRange b m q) : False := by
+  rw [ProverX64V3Clmul.Runtime.inRange_iff ha] at hqa
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hb] at hqb
+  unfold Apart at h
+  omega
+
+/-- A word kept where memory agrees on its bytes. -/
+theorem kw_of_agree {d d' : DataMem} {a w : BitVec 64}
+    (hag : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) (h : KeccakF.WordAt d a w) :
+    KeccakF.WordAt d' a w := fun i hi ↦ by
+  have hi8 : i < 8 := by simpa using hi
+  rw [hag i hi8]
+  exact h i hi
+
+/-- **The captures read only their bytes** (`reads`). -/
+theorem CaptureAt.of_agree {d d' : DataMem} {a : BitVec 64} {c : Capture} (h : CaptureAt d a c)
+    (hag : ∀ r ∈ reads a c, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i)) :
+    CaptureAt d' a c := by
+  obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, rest⟩ := h
+  have hr : ∀ {r : BitVec 64 × Nat}, r ∈ reads a c → ∀ {w : BitVec 64}, 8 ≤ r.2 →
+      KeccakF.WordAt d r.1 w → KeccakF.WordAt d' r.1 w := fun {r} hm {w} h8 hw ↦
+    kw_of_agree (fun i hi ↦ hag _ hm i (by omega)) hw
+  have hcl : ∀ {o : Nat} {w : BitVec 64}, o + 8 ≤ 40 → KeccakF.WordAt d (c.cl + BitVec.ofNat 64 o) w →
+      KeccakF.WordAt d' (c.cl + BitVec.ofNat 64 o) w := fun ho hw ↦ kw_of_agree (fun i hi ↦ by
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact hag (c.cl, 40) (by simp [reads]) _ (by omega)) hw
+  have h7 : d'.get? c.pI = d.get? c.pI := by
+    have := hag (c.pI, 1) (by simp [reads]) 0 (by simp)
+    rwa [BitVec.add_zero] at this
+  exact ⟨hr (r := (a, 8)) (by simp [reads]) (by simp) c0, hr (r := (c.cl, 40)) (by simp [reads]) (by simp) c1,
+    hcl (o := 8) (by decide) c2, hcl (o := 16) (by decide) c3, hcl (o := 24) (by decide) c4,
+    hcl (o := 32) (by decide) c5, hr (r := (c.pR, 8)) (by simp [reads]) (by simp) c6, by rw [h7]; exact c7,
+    hr (r := (c.pL, 8)) (by simp [reads]) (by simp) c8, hr (r := (c.pD, 8)) (by simp [reads]) (by simp) c9,
+    hr (r := (c.pM, 8)) (by simp [reads]) (by simp) c10, rest⟩
+
+/-- The captures' bytes do not wrap around. -/
+theorem CaptureAt.reads_nw {d : DataMem} {a : BitVec 64} {c : Capture} (h : CaptureAt d a c) :
+    ∀ r ∈ reads a c, NoWrap r.1 r.2 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, n0, n1, n2, n3, n4, n5, n6⟩ := h
+  intro r hr
+  simp only [reads, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+
+/-- **The job's invariant reads no byte a task writes.** -/
+theorem replInv_frame (env : BitVec 64) (c : Capture) (B : Nat → UInt8) (cell : BitVec 64) :
+    InvFrame (ReplInv env c B cell) (regionsW (taskReg c) (ntask c)) := by
+  intro d d' hi hk hs
+  have hR := hi.pos
+  have hw : c.dst.toNat + c.winBytes ≤ 2 ^ 64 := hi.winNw
+  have hkeep : ∀ p, (∀ t < ntask c, ¬ taskReg c t p) → d'.get? p = d.get? p := fun p hp ↦
+    hs p fun ⟨cl, hw'⟩ ↦ by
+      obtain ⟨t, -, -, ht, hr⟩ := (regionsW_iff cl p).mp hw'
+      exact hp t ht hr
+  have hwin : ∀ p, ¬ InRange c.dst c.winBytes p → d'.get? p = d.get? p := fun p hp ↦
+    hkeep p fun t ht hr ↦ hp (taskReg_win ht hR hw hr)
+  refine ⟨CaptureAt.of_agree hi.cap fun r hr i hi' ↦ hwin _ fun hin ↦ not_both_apart (hi.readsWin r hr)
+      (CaptureAt.reads_nw hi.cap r hr) hw (inRange_add_lt hi') hin,
+    hR, fun i hi' ↦ hk _ (hi.win i hi'), hi.winNw, hi.msg, fun k hk' ↦ ?_, hi.readsWin, hi.cellWin⟩
+  rw [← hi.bytes k hk']
+  rcases hi.msg with ⟨hip, hmd⟩ | ⟨hip, hnw, hap⟩
+  · -- In place: the window's first replica, which no task writes.
+    refine hkeep _ fun t ht hr ↦ ?_
+    rw [taskReg_iff ht hR hw] at hr
+    obtain ⟨hs', h1, -⟩ := hr
+    have h0 : t % c.replicas ≠ 0 := fun h0 ↦ hs' ⟨hip, h0⟩
+    have : c.msgLen ≤ t % c.replicas * c.msgLen := Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero h0)
+    have hwb : c.winBytes = 8 * (c.replicas * c.msgLen) := rfl
+    have hRL : c.msgLen ≤ c.replicas * c.msgLen := Nat.le_mul_of_pos_left _ hR
+    rw [hmd, toNat_add_of (by omega)] at h1
+    unfold copyOff at h1
+    omega
+  · exact hwin _ fun hin ↦ not_both_apart hap hnw hw (inRange_add_lt hk') hin
+
+end
+
+/-! ## Its claims -/
+
+public section
+
+variable [Host]
+
+/-- A job whose claims keep the live blocks meets the trampoline's contract. -/
+theorem KeepsLiveJob.jobSpec {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
+    {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
+    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    (h : KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H) :
+    JobSpec rt S T tbs off job cell Inv J Ready eff Same H := fun c hc σ lines m hP ↦
+  (h c hc σ lines m hP).mono fun _ hpo ↦ hpo.imp_left fun ⟨hpc, hsp, σ', lines', a, b, c', _, _⟩ ↦
+    ⟨hpc, hsp, σ', lines', a, b, c'⟩
 
 end
 
