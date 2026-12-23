@@ -3,6 +3,7 @@ module
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure04
 public import Elf.X64.Sym.Cfg.At2
 public import ProverAsm.Model.KeccakGkr.Open.Model
+public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 
 /-!
 # `step_sums`' sums trampoline: its cuts (x86-64)
@@ -48,10 +49,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-- The frame below the return address: six pushes and `1672` bytes of locals. -/
 abbrev fsz : Nat := 1728
-
-/-- The permutation table (`.Lanon.1c3fde9392cb6b7d548c96c127253740.67`, 512 bytes): qword `q` is
-`stepOf q`. -/
-def permLabel : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.67"
 
 /-- `memset`'s GOT slot. -/
 def msGot : Label := gotLabel "memset"

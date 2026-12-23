@@ -6,6 +6,7 @@ public import Bridge.ProverAsm.Statement.Transcript.Spec
 public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Model.KeccakGkr.Open.Reduction
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Contract
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
 
 /-!
 # `Witness::prove`'s contract on x86-64
@@ -36,7 +37,8 @@ script on a sponge and the proof's bytes, as the code does.
   read objects' bytes in `Rd`, which is apart from the stack, the opening, the transcript and its
   blocks, and the runtime's memory; the round constants; the pool between two dispatches, the
   dispatch's shared memory (`FillTab.DispAt`, parameters `X`) apart from the stack, the objects and
-  the read bytes; the constants `fill_eq_doubling` and `slot_weights` read, read bytes; the stack for
+  the read bytes; the constants `fill_eq_doubling`, `slot_weights` and `step_sums` (its permutation
+  table and `fold_group`'s masks) read, read bytes; the stack for
   `eq_table`'s and `slot_weights`' dispatches (`Sc` for the dispatch's callees);
 - `ProvePost`: the opening at RDI and the transcript after `drive` of the model's script, memory
   changed only in the opening, the transcript and its proof's block, the dispatches' bytes, the
@@ -112,6 +114,13 @@ variable [Kraken.Labels]
 
 /-- `prove`'s reduction table's label. -/
 def redLabel : Label := ".LCPI220_0"
+
+/-- `step_sums`' permutation table (`STEP`, `512` bytes): qword `q` is `stepOf q`. -/
+def permLabel : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.67"
+
+/-- The permutation table's value, little-endian: `stepOf q` at qword `q`. -/
+def permValue : Nat :=
+  ((List.range 64).map fun q ↦ ProverAsm.Model.KeccakGkr.stepOf q * 2 ^ (64 * q)).sum
 
 /-- A constant of `n` bytes the function's callees read, holding `v`: read bytes (`Rd`), not
 wrapping around. -/
@@ -195,6 +204,10 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   `slot_weights`'. -/
   t220 : ConstAt Rd m.dmem redLabel 16 spillWord ∧
     (ProverAsm.Runtime.addrOf redLabel).toNat % 16 = 0
+  /-- `step_sums`' permutation table, which the sums trampoline reads. -/
+  perm : ConstAt Rd m.dmem permLabel 512 permValue
+  /-- `fold_group::<N>`'s nibble masks, the byte `15` each. -/
+  masks : ∀ N ∈ FoldGroup.chunkCounts, ConstAt Rd m.dmem (FoldGroup.maskLabel N) 1 15
 
 omit [Kraken.Labels] in
 /-- At the caller's depth `KECCAK_DEPTH = 12`, `slot_log` is `6`: `QKECCAK_SLOTS + QKECCAK_SPARE =

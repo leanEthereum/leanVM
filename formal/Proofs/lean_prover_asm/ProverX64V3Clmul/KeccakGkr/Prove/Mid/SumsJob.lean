@@ -40,7 +40,8 @@ theorem sumsR_cases (he : Entry c) (hp883 : P883 c g d0) (hf : FoldsT c g tns d0
     exact ⟨_, by omega, by omega, rfl⟩
   have in702 : ∀ {b}, b ∈ blk702 c g → b ∈ blkF c g tns := fun hb ↦
     List.mem_append_left _ (List.mem_append_left _ hb)
-  rcases h with h | h | h | h | h | h | h | h | ⟨i, hi, h⟩ | h | h | ⟨b, hb, h⟩ | h
+  rcases h with h | h | h | h | h | h | h | h | ⟨i, hi, h⟩ | h | h | ⟨b, hb, h⟩ | h | h |
+    ⟨N, hN, rfl⟩
   · exact .inl (fr (a := 184) (by decide) (by decide) h)
   · exact .inl (fr (a := 344) (by decide) (by decide) h)
   · exact .inl (fr (a := 568) (by decide) (by decide) h)
@@ -115,6 +116,13 @@ theorem sumsR_cases (he : Entry c) (hp883 : P883 c g d0) (hf : FoldsT c g tns d0
     simp only [ProverAsm.Statement.at'] at e
     rw [← e, this]
     rfl
+  · -- the permutation table: read bytes of the entry (`ProvePre.perm`)
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange h
+    exact .inr (.inr (constAt_rd he.perm j hj))
+  · -- a mask: a read byte of the entry (`ProvePre.masks`)
+    have := constAt_rd (he.masks N hN) 0 (by decide)
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact .inr (.inr this)
 
 variable {k : Nat}
 
