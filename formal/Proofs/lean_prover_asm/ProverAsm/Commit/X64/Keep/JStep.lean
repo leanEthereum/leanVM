@@ -158,6 +158,55 @@ theorem common_not_arena (hL : MerkleInst.Layout p base uptr N cut Arena Free)
       simpa [unitCount, Builder.width, hn, show unitNodes = unitSize from rfl] using this
     · simp [unitAddr, InRange]
 
+/-- **The Merkle model's part reads only the builder** (`ModelFrame`) at `p` over `base`, `units` and the
+counters' boxes `ups` (level `j`'s at `uptr j`): memory that agrees on the slot, the nodes and counters and the
+flags' block, keeping the mapped memory, represents the same configuration from itself (`rep_reanchor`) and
+meets the invariant (the bytes it reads: the slot and the units' slices). -/
+theorem merkleModelX_frame {tw nw : Nat} {X : Nat → Builder → (Nat → Bool) → Prop}
+    (hK : ∃ K, N = 2 ^ K) (hups : ups.length = Nat.log2 N + 1)
+    (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j]) :
+    ModelFrame p base units ups (merkleModelX cx p base units uptr N cut lh [] Arena Free tw nw X) := by
+  intro i st done fp d d' ⟨⟨x, hR, hI, hxs, hfp, hq, hst, hdn⟩, hX⟩ hk ha
+  subst hxs hfp
+  have hhdr : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi ↦
+    ha _ ⟨_, List.mem_cons_self, ProverAsm.Commit.X64.Absorb.inRange_add (n := builderBytes)
+      (by unfold mbBytes at hi; omega) (by unfold mbBytes at hi; omega)⟩
+  have htail : ∀ r ∈ (builderRegions p base units ups (flagsOf p d) x.1).tail, ∀ q, InRange r.1 r.2 q →
+      d'.get? q = d.get? q := fun r hr q hq ↦ ha q ⟨r, List.mem_cons_of_mem _ hr, hq⟩
+  have hcom : ∀ r ∈ commonRegions base units ups x.1, ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q :=
+    fun r hr ↦ htail r (by rw [regions_tail]; exact List.mem_append_left _ hr)
+  have hb : ∀ q, InBuilder base uptr N cut q → d'.get? q = d.get? q := fun q hq ↦
+    let ⟨r, hr, hrq⟩ := inBuilder_common hI hK hR.1.numLeaves_eq hR.1.cut_eq hups huptr hq
+    hcom r hr q hrq
+  have hf : OnceDone p d → ∀ i < flagsLen p d,
+      d'.get? (flagsPtr p d + BitVec.ofNat 64 i) = d.get? (flagsPtr p d + BitVec.ofNat 64 i) := fun ho i hi ↦ by
+    have hnw : (flagsPtr p d).toNat + flagsLen p d ≤ 2 ^ 64 := (hR.2.2.2.1 ho).1
+    refine htail (flagsPtr p d, flagsLen p d) ?_ _ (ProverAsm.Commit.X64.Absorb.inRange_add hi (by omega))
+    rw [regions_tail]
+    refine List.mem_append_right _ ?_
+    unfold flagsOf
+    rw [ite_eq_left ho]
+    exact List.mem_singleton_self _
+  have hR' := rep_reanchor hR hhdr hb hf
+  have hI' : MerkleInv p base units uptr N cut lh [] Arena Free d' := inv_of_read hI hk fun q hq ↦ by
+    rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j, hj, hq⟩ | ⟨t, ht, -⟩
+    · exact hhdr i hi
+    · refine hcom (units, 16 * ups.length) (List.mem_cons_of_mem _ List.mem_cons_self) q ?_
+      have hnw : NoWrap units (16 * (Nat.log2 N + 1)) :=
+        hI.2.2.2.2.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      rw [hups]
+      exact ProverAsm.Commit.X64.Absorb.inRange_mono hnw (by omega) hq
+    · exact absurd ht List.not_mem_nil
+  have hfo : flagsOf p d' = flagsOf p d := by
+    have hO : OnceDone p d' ↔ OnceDone p d := by unfold OnceDone; rw [hdr_word hhdr (by decide)]
+    have hP : flagsPtr p d' = flagsPtr p d := by unfold flagsPtr; rw [hdr_word hhdr (by decide)]
+    have hN : flagsLen p d' = flagsLen p d := hdr_word hhdr (by decide)
+    unfold flagsOf
+    by_cases ho : OnceDone p d
+    · rw [ite_eq_left ho, ite_eq_left (hO.mpr ho), hP, hN]
+    · rw [ite_eq_right ho, ite_eq_right fun h ↦ ho (hO.mp h)]
+  exact ⟨⟨x, hR', hI', rfl, hfo.symm, hq, hst, hdn⟩, hX⟩
+
 end
 
 /-! ## Arithmetic of the windows -/
@@ -377,20 +426,23 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     obtain ⟨hf, h480⟩ := slot_off h (o := 480) (n := 48) (o' := 1344) (n' := 328) (by decide) (by decide)
       (.inl (by decide)) hq
     have hno := frame_not_out h hSr hrt hk0 hrsp hfb hf (os := [])
-    rcases hw with ⟨hdm, -⟩ | h4 | hbf
+    rcases hw with ⟨hdm, -⟩ | h4 | hbf | h2
     · exact hno (.inl hdm)
     · exact h480 h4
     · exact hno (.inr (.inl hbf))
+    · exact (slot_off h (o := 240) (n := 32) (o' := 1344) (n' := 328) (by decide) (by decide)
+        (.inl (by decide)) hq).2 h2
   have hcom : ∀ r ∈ commonRegions pin.np pin.up pin.ups x.1, ∀ q, InRange r.1 r.2 q →
       d'.dmem.get? q = dd.get? q := fun r hr q hq ↦ hso q fun hw ↦ by
     have hrt' : r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) d.dmem)
         x.1).tail := by rw [regions_tail]; exact List.mem_append_left _ hr
     obtain ⟨hrl, -, hrm, hoff, hap⟩ := hO.2 r hrt' (pos_of_inRange hq)
-    rcases hw with ⟨hdm, -⟩ | h4 | hbf
+    rcases hw with ⟨hdm, -⟩ | h4 | hbf | h2
     · exact heap_not_dispatch h hSr hrt hrsp hla hrl hoff hq (hrm q hq) hdm
     · exact rtMem_not_prot (hrm q hq) (prot_frame h hS (h.2.2.1.inFrag_slot (show 480 + 48 ≤ 2888 by decide) h4))
     · exact not_both_of_apart (hap _ List.mem_cons_self (pos_of_inRange hbf)) (hla.2.2 r hrl).2.1
         hfb.2.2.2.1 hq hbf
+    · exact rtMem_not_prot (hrm q hq) (prot_frame h hS (h.2.2.1.inFrag_slot (show 240 + 32 ≤ 2888 by decide) h2))
   have hhdr : ∀ i < mbBytes, d'.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 i) =
       dd.get? (frameAt m0 1344 + BitVec.ofNat 64 i) := fun i hi ↦
     hslot _ (ProverAsm.Commit.X64.Absorb.inRange_add (by unfold mbBytes at hi; omega) (by unfold mbBytes at hi; omega))
@@ -425,7 +477,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         omega)
     have hrm := (hA _ (hfar i hi)).1
     refine hso _ fun hw ↦ ?_
-    rcases hw with ⟨hdm, hnl⟩ | h4 | hbf
+    rcases hw with ⟨hdm, hnl⟩ | h4 | hbf | h2
     · by_cases hnew : (flagsPtr (frameAt m0 1344) dd, flagsLen (frameAt m0 1344) dd) ∉ σ.live ∨ ∃ i < T, (flagsPtr (frameAt m0 1344) dd, flagsLen (frameAt m0 1344) dd) =
           lineBlock (lines i)
       · exact hnl ⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩
@@ -437,6 +489,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       have := congrArg Prod.snd e
       simp only at this
       omega
+    · exact rtMem_not_prot hrm (prot_frame h hS (h.2.2.1.inFrag_slot (show 240 + 32 ≤ 2888 by decide) h2))
   have hR3 := rep_reanchor hR2 hhdr hbld hflags
   -- the invariant after the dispatch: the bytes it reads are kept
   have hI3 : MerkleInv (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free d'.dmem :=

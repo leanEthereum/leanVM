@@ -177,7 +177,7 @@ def SinkStep (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell :
     DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } [] lines' d d' →
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
-      InRange buf (8 * winWords m0 b) p) →
+      InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p) →
     Kept d.dmem d'.dmem → JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
