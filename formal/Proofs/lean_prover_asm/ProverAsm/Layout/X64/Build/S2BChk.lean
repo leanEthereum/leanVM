@@ -132,6 +132,11 @@ def callTo (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) (c : Label) (r : 
     (n : Nat) : Bool :=
   callI lf c r && σIs (σAt tgt lf) l && pAt A tgt lf == n
 
+/-- `c829P`: to `cA 0`, the placements' base (ghost 171) `R15 - 5040`, the start's ghost 40. -/
+def f829 (lf : Leaf) : Bool :=
+  stopLf lf ||
+    edgeTo c829P tgt829 lf 839 [(171, .bin .sub .W64 (.bin .add .W64 (.var 40) (.lit 5040)) (.lit 5040))] (rD + 2)
+
 /-- `cA k`: placement `k` `None`, on to `cA (k + 1)`; `Some`, `malloc` of `96` bytes, its words 169, 170; past the
 last, to the join with no pairs (the dangling `8`, length and capacity `0`). -/
 def fA (k : Nat) (lf : Leaf) : Bool :=
