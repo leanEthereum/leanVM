@@ -37,8 +37,12 @@ theorem memset_post' {S : Nat} {m m' : MachineData} (h : UpToScratch S MemsetPos
 theorem sub48_eval {a : Nat} (h48 : 48 ≤ a) (ha : a < 2 ^ 64) :
     (BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 18446744073709551568)).toNat =
       a - 48 := by
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [show BitVec.ofNat 64 a = BitVec.ofNat 64 (a - 48) + BitVec.ofNat 64 48 by
+      rw [← BitVec.ofNat_add, Nat.sub_add_cancel h48],
+    BitVec.add_assoc,
+    show BitVec.ofNat 64 48 + BitVec.ofNat 64 18446744073709551568 = 0#64 from by decide,
+    BitVec.add_zero, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.sub_le a 48) ha)]
 
 theorem inRange_mono {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hle : n ≤ n') :
     InRange a n' p := by
@@ -133,7 +137,8 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ rdx1]
     show (BinOp.apply .add .W64 (n48S.eval env) (BitVec.ofNat 64 18446744073709551568)).toNat = _
     rw [n48S_eval he hA.p.p.k.g31, sub48_eval (by have := nM_pos' (c := c); omega)
-      (by have := nMax_eq; omega)]
+      (calc 48 * nM c < 48 * 2 ^ 59 := Nat.mul_lt_mul_of_pos_left hlt (by decide)
+        _ ≤ 2 ^ 64 := by decide)]
   have hbuf : sumsBl c g ∈ sumsBl c g :: blkF c g tns := List.mem_cons_self
   -- The destination: bytes of the buffer's block, none of the call's stack.
   have hdst : ∀ p, InRange (g 82) n' p → InRange (sumsBl c g).1 (sumsBl c g).2 p := fun p hp ↦
@@ -151,7 +156,7 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
       unfold NoWrap at this ⊢
       show (g 82).toNat + n' ≤ _
       have : (g 82).toNat + 48 * nM c ≤ 2 ^ 64 := this
-      omega
+      exact le_trans (Nat.add_le_add_left (Nat.sub_le _ _) _) this
     · refine apart_of_bytes (by have := nM_pos' (c := c); omega) (by decide) fun i hi hin ↦ ?_
       rw [hrsp, add_add_ofNat] at hin
       exact hdstS _ hin (he.frame_stack (by omega))
