@@ -23,7 +23,7 @@ blocks' array in the older blocks `L0`; their count `w` at `112(%rsp)` (1014), t
 def ShapesAt (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) : Prop :=
   ∃ L0 p ks cap, L = Lg ++ (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
     (shapesOf ks).length = w ∧ 0 < w ∧ w ≤ cap ∧ PairsAt d.dmem (g 1084) (shapesOf ks) ∧
-    g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w)
+    g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w) ∧ BlkG g p ks
 
 /-- **`__rust_alloc(24 w, 8)`** (1659): the size in RDI (ghost 33) and R15 (34), `8` in RSI (32) and RBX (31). -/
 def Q1659 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
@@ -38,10 +38,10 @@ def Q1660 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 
 /-- The shapes where the blocks' bytes are kept, the ghosts they read as they were. -/
 theorem ShapesAt.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Nat}
-    (h : ShapesAt L Lg g d w) (hg : ∀ j ∈ [1014, 1023, 1080, 1084], g' j = g j)
+    (h : ShapesAt L Lg g d w) (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
     (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesAt L Lg g' d' w := by
-  obtain ⟨L0, p, ks, cap, hL, hblks, h63, hw, h0, hc, hpr, h1080, h1014, h1023⟩ := h
-  have e : ∀ j ∈ [1014, 1023, 1080, 1084], g' j = g j := hg
+  obtain ⟨L0, p, ks, cap, hL, hblks, h63, hw, h0, hc, hpr, h1080, h1014, h1023, hbg⟩ := h
+  have e : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j := hg
   have g1084 := e 1084 (by simp)
   have hnw := hpr.1
   unfold NoWrap at hnw
@@ -49,7 +49,8 @@ theorem ShapesAt.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64
   refine ⟨L0, p, ks, cap, by rw [g1084]; exact hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, hin (List.mem_cons_of_mem _ hx), h1, h2⟩).1,
       hblks.2.1, hblks.2.2⟩, h63, hw, h0, hc, ?_, by rw [e 1080 (by simp)]; exact h1080,
-    by rw [e 1014 (by simp)]; exact h1014, by rw [e 1023 (by simp), g1084]; exact h1023⟩
+    by rw [e 1014 (by simp)]; exact h1014, by rw [e 1023 (by simp), g1084]; exact h1023,
+    hbg.keep (e 1082 (by simp)) (e 1083 (by simp))⟩
   rw [g1084]
   exact hpr.keep fun o ho => hk _ (by
     obtain ⟨x, hx, h1, h2⟩ := InL.byte ⟨(g 1084, 16 * cap), List.mem_cons_self, Nat.le_refl _, by
@@ -85,15 +86,15 @@ theorem e1654_1659 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hbd : c1659.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
-  obtain ⟨L0, p, ks, cap, hL, hblks, h63, h0', hc, hpr, h1080, h1014, h31, h1023⟩ := hq
+  obtain ⟨L0, p, ks, cap, hL, hblks, h63, h0', hc, hpr, h1080, h1014, h31, h1023, hbg⟩ := hq
   have hsh : ShapesAt L [] g st.data (shapesOf ks).length :=
-    ⟨L0, p, ks, cap, hL, hblks, h63, rfl, h0', hc, hpr, h1080, h1014, h1023⟩
+    ⟨L0, p, ks, cap, hL, hblks, h63, rfl, h0', hc, hpr, h1080, h1014, h1023, hbg⟩
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), _,
     hsh.keep (fun j hj => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rw [hσ]
-      rcases hj with rfl | rfl | rfl | rfl <;> rfl) hk,
+      rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl) hk,
     by rw [hσ]; exact h31, by rw [hσ]; exact h31, by rw [hσ]; rfl, by rw [hσ]; rfl⟩
 
 /-- **The shapes** (`c1654`): the groups' `__rust_alloc`. -/
@@ -149,7 +150,7 @@ theorem e1659_1660 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   intro st2 σ σ1 L hs1 hreg hq hs2 hkeep hal
   obtain ⟨w', hsh, -, -, -, -⟩ := hq
   have hw' : w' = w := by
-    obtain ⟨_, _, _, cap', _, _, h63', hwl', _, hc', _, _, h1014', _⟩ := hsh
+    obtain ⟨_, _, _, cap', _, _, h63', hwl', _, hc', _, _, h1014', _, _⟩ := hsh
     exact ofNat_inj (by omega) (by omega) (h1014'.symm.trans h1014)
   subst hw'
   have hk0 := blk_kept h hS hA hreg hs1.2.2.1 hl.1 (leafOk_call_within hok) (limOk_of (leafOk_call_low hok).1)
@@ -165,7 +166,7 @@ theorem e1659_1660 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       (c1659.envAt k g st.data) st2.data) (d' := st2.data)
     (fun j hj => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-      rcases hj with rfl | rfl | rfl | rfl <;> exact hg _ (by decide))
+      rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> exact hg _ (by decide))
     (fun q hq => (hkeep q hq).trans (hk0 q hq))
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), w',

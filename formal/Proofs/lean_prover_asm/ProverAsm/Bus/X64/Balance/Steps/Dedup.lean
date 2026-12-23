@@ -195,7 +195,7 @@ def DCtx (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData)
     (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat) (ys : List (Nat × Nat)) : Prop :=
   L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ ys.length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧
     2 ≤ ys.length ∧ dedupAdj ys = shapesOf ks ∧ g 1080 = BitVec.ofNat 64 cap ∧
-    ∀ i < ys.length, (ys.getD i (0, 0)).1 < 2 ^ 64 ∧ (ys.getD i (0, 0)).2 < 2 ^ 64
+    (∀ i < ys.length, (ys.getD i (0, 0)).1 < 2 ^ 64 ∧ (ys.getD i (0, 0)).2 < 2 ^ 64) ∧ BlkG g p ks
 
 /-- **Pair `j` against pair `j - 1`** (1720), none a duplicate before: region 7 (ghost 103) at pair `j - 1`, `j` at
 `112(%rsp)` (1014), `n` in RBX (31), `n - 1 - j` in R14 (32). -/
@@ -228,12 +228,13 @@ def Q1732 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 /-- The context with the ghosts it reads and the blocks' bytes kept. -/
 theorem DCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData}
     {L0 : List (BitVec 64 × Nat)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat} {ys : List (Nat × Nat)}
-    (h : DCtx L g d L0 p ks cap ys) (h1084 : g' 1084 = g 1084) (h1080 : g' 1080 = g 1080)
+    (h : DCtx L g d L0 p ks cap ys) (h1084 : g' 1084 = g 1084) (h1082 : g' 1082 = g 1082)
+    (h1083 : g' 1083 = g 1083) (h1080 : g' 1080 = g 1080)
     (hk : ∀ q, InBlk L0 q → d'.dmem.get? q = d.dmem.get? q) : DCtx L g' d' L0 p ks cap ys := by
-  obtain ⟨hL, hblks, hc, h63, h2, hd, hcap, hlt⟩ := h
+  obtain ⟨hL, hblks, hc, h63, h2, hd, hcap, hlt, hbg⟩ := h
   refine ⟨by rw [h1084]; exact hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk).1, hblks.2.1, hblks.2.2⟩,
-    hc, h63, h2, hd, by rw [h1080]; exact hcap, hlt⟩
+    hc, h63, h2, hd, by rw [h1080]; exact hcap, hlt, hbg.keep h1082 h1083⟩
 
 /-- A byte of the older blocks is one of `L`'s. -/
 theorem DCtx.l0 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
@@ -258,10 +259,10 @@ theorem q1654_of {σ : RtState} {L : List (BitVec 64 × Nat)} {g' : Nat → BitV
     (hp : PairsAt d.dmem (g' 1084) (zs ++ X)) (h1014 : g' 1014 = BitVec.ofNat 64 zs.length)
     (h31 : g' 31 = BitVec.ofNat 64 (24 * zs.length)) (h1023 : g' 1023 = off (g' 1084) (16 * zs.length)) :
     Q1654 σ L g' d := by
-  obtain ⟨hL, hblks, hcap, h63, -, hd, h1080, -⟩ := hc
+  obtain ⟨hL, hblks, hcap, h63, -, hd, h1080, -, hbg⟩ := hc
   rw [hd] at hz
   subst hz
-  exact ⟨L0, p, ks, cap, hL, hblks, h63, hpos, by omega, hp.prefix, h1080, h1014, h31, h1023⟩
+  exact ⟨L0, p, ks, cap, hL, hblks, h63, hpos, by omega, hp.prefix, h1080, h1014, h31, h1023, hbg⟩
 
 /-- `24 w` as the code forms it, a word. -/
 theorem r24_ofNat {w : Nat} (hb : w ≤ 384307168202282325) :
@@ -282,7 +283,8 @@ theorem e1708_1720 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write} (hok : leafOk c1708 (.edge c1720 7 (some σl) (some wl)) lf = true)
     (s103 : sv σl 103 = .bin .sub .W64 (.bin .add .W64 (.lit 32) (.var 1084)) (.lit 32)) (s1014 : sv σl 1014 = .lit 1)
     (s31 : sv σl 31 = .var 31) (s32 : sv σl 32 = .var 32) (s1080 : sv σl 1080 = .var 1080)
-    (s1084 : sv σl 1084 = .var 1084) (h0 : (limOf lf.S).all (·.1 == 0) = true)
+    (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083) (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1708.envAt k g st.data) k st') :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720)
       (gOf (sigmaOf c1708 c1720 lf.S) (c1708.envAt k g st.data)) st' := by
@@ -296,8 +298,8 @@ theorem e1708_1720 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have gv := gOf_sv hσ (c1708.envAt k g st.data)
-  obtain ⟨L0, p, ks, cap, ys, hL, hblks, hc, h63, h2, hpr, hd, h1080, h31, h32⟩ := hq
-  have hctx : DCtx L g st.data L0 p ks cap ys := ⟨hL, hblks, hc, h63, h2, hd, h1080, fun i hi => hpr.lt hi⟩
+  obtain ⟨L0, p, ks, cap, ys, hL, hblks, hc, h63, h2, hpr, hd, h1080, h31, h32, hbg⟩ := hq
+  have hctx : DCtx L g st.data L0 p ks cap ys := ⟨hL, hblks, hc, h63, h2, hd, h1080, fun i hi => hpr.lt hi, hbg⟩
   have g1084 : gOf (sigmaOf c1708 c1720 lf.S) (c1708.envAt k g st.data) 1084 = g 1084 := by rw [gv, s1084]; rfl
   have g103 : gOf (sigmaOf c1708 c1720 lf.S) (c1708.envAt k g st.data) 103 = g 1084 := by
     rw [gv, s103]
@@ -313,7 +315,8 @@ theorem e1708_1720 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, 1, [ys.getD 0 (0, 0)],
-    hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk), le_refl _, by omega, DInv.one (by omega), rfl,
+    hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk), le_refl _, by omega, DInv.one (by omega), rfl,
     by rw [g1084, hys]; exact hpr', by rw [g103, g1084]; exact (BitVec.add_zero _).symm, by rw [gv, s1014]; rfl,
     by rw [gv, s31]; exact h31, by rw [gv, s32, show ys.length - 1 - 1 = ys.length - 2 by omega]; exact h32⟩
   obtain rfl := only7 rfl h7 hb
@@ -348,7 +351,8 @@ theorem e1720_1714 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720) g st)
     {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write} (hok : leafOk c1720 (.edge c1714 7 (some σl) (some wl)) lf = true)
     (s31 : sv σl 31 = .ptr 7 32) (s32 : sv σl 32 = .var 31) (s33 : sv σl 33 = .bin .add .W64 (.var 1014) (.lit 1))
-    (s34 : sv σl 34 = .var 32) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084)
+    (s34 : sv σl 34 = .var 32) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083)
     (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1720.envAt k g st.data) k st')
     (hne : (c1720.envAt k g st.data).load 7 16 8 ≠ (c1720.envAt k g st.data).load 7 0 8 ∨
@@ -378,7 +382,8 @@ theorem e1720_1714 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have h63 := hctx.2.2.2.1
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, j + 1, zs ++ [ys.getD j (0, 0)],
-    hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk), by omega, by omega, hd.new h1 hj hne',
+    hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk), by omega, by omega, hd.new h1 hj hne',
     by rw [List.length_append, hzl]; rfl, ?_, ?_, by rw [gv, s32]; exact h31, ?_, by rw [gv, s34]; show g 32 = _; rw [h32]; congr 1; omega⟩
   · rw [g1084, ← buf_next hj]
     exact hctx.pairs hk hlen hpr
@@ -526,7 +531,8 @@ theorem e1720_1739 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hok : leafOk c1720 (.edge c1739 7 (some σl) (some wl)) lf = true)
     (s104 : sv σl 104 = .ptr 7 32) (s41 : sv σl 41 = .bin .shl .W64 (.var 1014) (.lit 4)) (s31 : sv σl 31 = .var 32)
     (s105 : sv σl 105 = .bin .sub .W64 (.bin .add .W64 (.var 1084) (.bin .shl .W64 (.var 1014) (.lit 4))) (.lit 16))
-    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084)
+    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083)
     (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1720.envAt k g st.data) k st')
     (he1 : (c1720.envAt k g st.data).load 7 16 8 = (c1720.envAt k g st.data).load 7 0 8)
@@ -549,7 +555,7 @@ theorem e1720_1739 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hlen : (zs ++ ys.drop j).length = ys.length := by rw [List.length_append, List.length_drop]; omega
   have hc := hctx.2.2.1
   have h63 := hctx.2.2.2.1
-  have hlt := hctx.2.2.2.2.2.2.2
+  have hlt := hctx.2.2.2.2.2.2.2.1
   have hjn : j + 1 < ys.length := by
     rw [h1014, h31, add_eq, ← BitVec.ofNat_add, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)] at hmore
     exact hmore
@@ -582,7 +588,8 @@ theorem e1720_1739 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rw [h32]
     congr 1
     omega
-  obtain ⟨t1, t2, t3, t4⟩ := to1739 (k := k) (σ := σ) (hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk))
+  obtain ⟨t1, t2, t3, t4⟩ := to1739 (k := k) (σ := σ) (hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk))
     (by rw [g1084]; exact hnwB) h1 (Nat.lt_succ_self j) hjn (hd.dup h1 hj heq) hzl
     (by rw [g1084]; exact hctx.pairs hk hlen hpr) (by rw [g1084]; exact g104) (by rw [g1084]; exact g105) g41 g31
     (by rw [gv, s1014]; exact h1014)
@@ -596,7 +603,8 @@ theorem e1720_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hok : leafOk c1720 (.edge c1654 7 (some σl) (some wl)) lf = true)
     (s31 : sv σl 31 = r24 (.var 1014))
     (s1023 : sv σl 1023 = .bin .add .W64 (.var 1084) (.bin .shl .W64 (.var 1014) (.lit 4)))
-    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084)
+    (s1014 : sv σl 1014 = .var 1014) (s1080 : sv σl 1080 = .var 1080) (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
+    (s1083 : sv σl 1083 = .var 1083)
     (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1720.envAt k g st.data) k st')
     (he1 : (c1720.envAt k g st.data).load 7 16 8 = (c1720.envAt k g st.data).load 7 0 8)
@@ -620,7 +628,7 @@ theorem e1720_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hlen : (zs ++ ys.drop j).length = ys.length := by rw [List.length_append, List.length_drop]; omega
   have hc := hctx.2.2.1
   have h63 := hctx.2.2.2.1
-  have hlt := hctx.2.2.2.2.2.2.2
+  have hlt := hctx.2.2.2.2.2.2.2.1
   have hjn : j + 1 = ys.length := by
     rw [h1014, h31, add_eq, ← BitVec.ofNat_add, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)] at hend
     omega
@@ -634,7 +642,8 @@ theorem e1720_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   rw [h1014, toNat_ofNat_lt (by omega)] at hb
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq),
-    q1654_of (hctx.keep g1084 (by rw [gv, s1080]; rfl) (hctx.l0 hk)) hd'.last (by omega) (by omega)
+    q1654_of (hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
+      (by rw [gv, s1080]; rfl) (hctx.l0 hk)) hd'.last (by omega) (by omega)
       (by rw [g1084]; exact hctx.pairs hk hlen hpr) (by rw [gv, s1014, hzl]; exact h1014) ?_ ?_⟩
   · rw [gv, s31, hzl]
     show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g 1014) (BitVec.ofNat 64 8))
@@ -670,18 +679,18 @@ theorem step_c1720 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     omega
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1720
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' hl => .done _ (.inr ⟨_, .inl (e1720_1714 h hS hA h1 rfl rfl rfl rfl rfl rfl
+    ⟨fun st' hl => .done _ (.inr ⟨_, .inl (e1720_1714 h hS hA h1 rfl rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h1]; rfl) hl (.inl (c_ne_t hl.2.1.1)))⟩),
-     fun st' hl => .done _ (.inr ⟨_, .inl (e1720_1714 h hS hA h2 rfl rfl rfl rfl rfl rfl
+     fun st' hl => .done _ (.inr ⟨_, .inl (e1720_1714 h hS hA h2 rfl rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h2]; rfl) hl (.inr (c_ne_t hl.2.1.1)))⟩),
-     fun st' hl => .done _ (.inr ⟨_, .inr (.inr (e1720_1654 h hS hA h3 rfl rfl rfl rfl rfl
+     fun st' hl => .done _ (.inr ⟨_, .inr (.inr (e1720_1654 h hS hA h3 rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h3]; rfl) hl (c_ne_f hl.2.1.2.2.2.2.1) (c_ne_f hl.2.1.2.2.2.1)
         (c_nlt_t hl.2.1.2.2.1) (c_le_t hl.2.1.2.1)))⟩),
      fun st' hl => (hj (by rw [show g 1014 = _ from c_eq_t hl.2.1.1]; rfl)).elim,
      fun st' hl => (c_r24_f hl.2.1.2.2.1 hj (c_le_t hl.2.1.2.2.2.1)).elim,
      fun st' hl => (c_r24_f hl.2.1.2.2.1 hj (c_le_t hl.2.1.2.2.2.1)).elim,
      fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h7'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
-     fun st' hl => .done _ (.inr ⟨_, .inr (.inl (e1720_1739 h hS hA h8 rfl rfl rfl rfl rfl rfl rfl
+     fun st' hl => .done _ (.inr ⟨_, .inr (.inl (e1720_1739 h hS hA h8 rfl rfl rfl rfl rfl rfl rfl rfl rfl
         (by unfold limOf; rw [leafOk_edge_ws h8]; rfl) hl (c_ne_f hl.2.1.2.2.1) (c_ne_f hl.2.1.2.1)
         (c_nlt_f hl.2.1.1)))⟩), trivial⟩
 

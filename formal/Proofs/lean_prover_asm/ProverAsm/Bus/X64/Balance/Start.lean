@@ -21,8 +21,8 @@ namespace ProverAsm.Bus.X64.Balance
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
-open ProverAsm.Bus.X64 (wfro_of NewBlk)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat wfro_of)
+open ProverAsm.Bus.X64 (NewBlk)
 
 @[expose] public section
 

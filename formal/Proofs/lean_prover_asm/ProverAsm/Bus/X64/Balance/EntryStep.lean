@@ -21,6 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Commit.X64.Absorb
 open ProverX64V3Clmul.Bus ProverX64V3Clmul.Bus.LeafProveBalance
+open ProverAsm.Commit.X64 (unm_of_kept)
 
 set_option Elab.async false
 
@@ -121,7 +122,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       rw [e31]
       decide
     refine Eventually.mono (At2.call (B := c46) (H' := Hp σ0 m0) (P' := P46 rt σ0 m0) hA1 hm hpc (hmal σ0)
-      ⟨hPc, hm.df.trans hdf⟩ rfl (σ := σ) (res := [(.rax, 33)]) (resM := []) (p := 7) (lim := limE) (clim := []) (cp := [])
+      ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := σ) (res := [(.rax, 33)]) (resM := []) (p := 7) (lim := limE) (clim := []) (cp := [])
       (Rc := fun q => σ0.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
       hok ?_) fun st2 h2 => .inr ⟨_, h2⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩

@@ -22,7 +22,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Bus.LeafLayout ProverAsm.Bus.X64
 open ProverAsm.Model.Bus.Balance
 open ProverAsm.Statement.Bus (balanceRodata)
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 open ProverX64V3Clmul.Bus ProverX64V3Clmul.Bus.LeafProveBalance
 
 set_option Elab.async false

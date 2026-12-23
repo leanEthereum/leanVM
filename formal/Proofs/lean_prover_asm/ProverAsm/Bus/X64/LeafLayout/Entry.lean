@@ -92,7 +92,7 @@ theorem entry_facts (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S) :
 theorem entry_wf (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨h1, h2⟩ := entry_facts hpre hS
   rw [← entry_regions (k := k) (d := m0)] at h1 h2
-  exact ProverAsm.Bus.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
+  exact ProverAsm.Commit.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S) :

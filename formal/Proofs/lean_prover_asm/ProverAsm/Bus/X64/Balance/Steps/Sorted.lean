@@ -151,7 +151,7 @@ def QSort (lo hi : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVe
   ∃ L0 p ks cap, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ lo ≤ (chunk ks).length ∧
     (chunk ks).length < hi ∧ (chunk ks).length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧ PairsAt d.dmem (g 1084) (chunk ks) ∧
     g 1080 = BitVec.ofNat 64 cap ∧ g 31 = BitVec.ofNat 64 (chunk ks).length ∧ g 32 = g 31 ∧ g 33 = g 1084 ∧
-    g 34 = BitVec.ofNat 64 ((chunk ks).length - 2)
+    g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) ∧ BlkG g p ks
 
 /-- `insertion_sort_shift_left`'s call (1707): 2 to 20 pairs. -/
 def Q1707 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSort 2 21
@@ -165,7 +165,8 @@ def Q1654 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
   ∃ L0 p ks cap, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
     0 < (shapesOf ks).length ∧ (shapesOf ks).length ≤ cap ∧ PairsAt d.dmem (g 1084) (shapesOf ks) ∧
     g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 (shapesOf ks).length ∧
-    g 31 = BitVec.ofNat 64 (24 * (shapesOf ks).length) ∧ g 1023 = off (g 1084) (16 * (shapesOf ks).length)
+    g 31 = BitVec.ofNat 64 (24 * (shapesOf ks).length) ∧ g 1023 = off (g 1084) (16 * (shapesOf ks).length) ∧
+    BlkG g p ks
 
 /-- `off p` is one to one below `2 ^ 64`. -/
 theorem off_inj {p : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : off p a = off p b) : a = b := by
@@ -217,7 +218,7 @@ theorem e1605_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hrsA : c1605.rs = rsF ++ [] := (List.append_nil _).symm
   have hlabA : c1605.labels = labsF := rfl
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, h35⟩ := hq
+  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, h35, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; rfl)
   have hV' := hV.keep hk
   obtain rfl := hV.last (h33.symm.trans (heq.trans h34))
@@ -228,7 +229,7 @@ theorem e1605_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine ⟨fun r b n h7 hb => (no_new hlen h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hlen h7 hb).elim,
     (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, by rw [g1035]; exact hL,
     hblks, by omega, by omega, hc, h63, by rw [g1035]; exact hpr, by rw [hσ]; exact h1034, by rw [hσ]; exact h32,
-    by rw [hσ]; rfl, by rw [g1035]; rw [hσ]; rfl, ?_⟩
+    by rw [hσ]; rfl, by rw [g1035]; rw [hσ]; rfl, ?_, hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
   rw [show gOf (sigmaOf c1605 B lf.S) (c1605.envAt k g st.data) 34 = g 35 by rw [hσ]; rfl]
   exact sub2 h35 (by omega)
 
@@ -255,7 +256,7 @@ theorem e1605_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hborn : (List.range' 7 (c1654.rs.length - 7)).all c1654.born.contains = true := by decide
   have hbd : c1654.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, -⟩ := hq
+  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, -, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; rfl)
   have hV' := hV.keep hk
   obtain rfl := hV.last (h33.symm.trans (heq.trans h34))
@@ -270,7 +271,7 @@ theorem e1605_1654 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, by rw [g1035]; exact hL, hblks, h63,
     by rw [hsh, h1]; decide, by rw [hsh]; exact hc, by rw [g1035, hsh]; exact hpr, by rw [hσ]; exact h1034,
-    by rw [hsh, h1]; rw [hσ]; exact h32, ?_, ?_⟩
+    by rw [hsh, h1]; rw [hσ]; exact h32, ?_, ?_, hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
   · rw [hsh, h1, show gOf (sigmaOf c1605 c1654 lf.S) (c1605.envAt k g st.data) 31 =
       BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g 32) (BitVec.ofNat 64 8))
         (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (g 32) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) by

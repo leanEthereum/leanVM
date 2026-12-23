@@ -11,8 +11,8 @@ The code sorts the shapes' buffer in place: `insertion_sort_shift_left` (1707, `
 (1776, `IpnsortUUSpec`). After the call (1708, or 1777 and its jump to 1708) the buffer holds `ys`, the pairs
 sorted lexicographically, whose `dedupAdj` is `shapesOf ks` (`QSorted`).
 
-The sorts' contracts need the slice to end strictly below `2 ^ 64`: `BlocksBelow`, that every block the function
-allocated does, a hypothesis here.
+The sorts' contracts need the slice to end strictly below `2 ^ 64`, as every block the function allocated does, a
+live block (`block_end`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Steps
@@ -20,14 +20,16 @@ namespace ProverAsm.Bus.X64.Balance.Steps
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
-open ProverAsm.Contract.Sort (ElemsAt PairAt LexLe SortPre SortPost)
+open ProverAsm.Contract.Sort (ElemsAt PairAt SortPre SortPost)
+open ProverAsm.Model.Sort (LexLe)
 
 @[expose] public section
 
-/-- **The blocks the function allocated end strictly below `2 ^ 64`.** The user's decision 5 (every live block
-ends strictly below `2 ^ 64`) discharges it; until that lands in the runtime's statement it is a hypothesis. -/
-def BlocksBelow [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) : Prop :=
-  ∀ σ L d, StateB rt σ0 m0 a σ L d → ∀ x ∈ L, x.1.toNat + x.2 < 2 ^ 64
+/-- **A block the function allocated ends strictly below `2 ^ 64`**, being live (`LiveMapped`). -/
+theorem block_end [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {σ : RtState}
+    {L : List (BitVec 64 × Nat)} {d : MachineData} (hs : StateB rt σ0 m0 a σ L d) {x : BitVec 64 × Nat}
+    (hx : x ∈ L) : x.1.toNat + x.2 < 2 ^ 64 :=
+  (hs.1.2.1.1.2.2 x (hs.2.2.1.2 x hx).2.2).2.2.2.2.2
 
 /-- **The pairs sorted** (1708, 1777): the buffer (ghost 1084) of capacity `cap` (1080) holds `ys`, whose
 `dedupAdj` is `shapesOf ks`, `len` of them (at least 2) in RBX (31), `len - 2` in R14 (32). -/
@@ -35,7 +37,7 @@ def QSorted : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Ma
   ∃ L0 p ks cap ys, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ ys.length ≤ cap ∧
     16 * cap < 2 ^ 63 ∧ 2 ≤ ys.length ∧ PairsAt d.dmem (g 1084) ys ∧
     Model.Bus.Leaves.dedupAdj ys = shapesOf ks ∧ g 1080 = BitVec.ofNat 64 cap ∧ g 31 = BitVec.ofNat 64 ys.length ∧
-    g 32 = BitVec.ofNat 64 (ys.length - 2)
+    g 32 = BitVec.ofNat 64 (ys.length - 2) ∧ BlkG g p ks
 
 /-! ## Pairs -/
 
@@ -132,7 +134,7 @@ def sortCall (B : Cut2) : CallB :=
 /-- **A sort's call** (1707 or 1776) from `QSort lo hi`, the sort's contract for `n0 ≤ lo` pairs: after it the pairs
 sorted at `B`, or a stop. -/
 theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
-    (hEnd5 : BlocksBelow rt σ0 m0 a) {lo hi n0 : Nat} (hn0 : n0 ≤ lo) (h2 : 2 ≤ lo) {l : Label}
+    {lo hi n0 : Nat} (hn0 : n0 ≤ lo) (h2 : 2 ≤ lo) {l : Label}
     (hsort : ∀ σ xs, SpecOrStop (Kraken.label! l) (SortPre rt Sr σ PairAt 16 n0 xs)
       (SortPost rt Sr σ PairAt 16 (List.Pairwise LexLe) xs))
     {A B : Cut2} (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) (hrs : B.rs = rsF ++ [])
@@ -164,8 +166,8 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       ∃ L0 p ks cap, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 st1.data.dmem p ks ks.length ∧ lo ≤ (chunk ks).length ∧
         (chunk ks).length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧ PairsAt st1.data.dmem (g 1084) (chunk ks) ∧
         g 1080 = BitVec.ofNat 64 cap ∧ (g 32).toNat = (chunk ks).length ∧ g 31 = BitVec.ofNat 64 (chunk ks).length ∧
-        g 33 = g 1084 ∧ g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) := fun σ L hs1 hreg hq => by
-    obtain ⟨L0, p, ks, cap, hL, hblks, hlo, -, hc, h63, hpr, h1080, h31, h32, h33, h34⟩ := hq
+        g 33 = g 1084 ∧ g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) ∧ BlkG g p ks := fun σ L hs1 hreg hq => by
+    obtain ⟨L0, p, ks, cap, hL, hblks, hlo, -, hc, h63, hpr, h1080, h31, h32, h33, h34, hbg⟩ := hq
     have hk := hkeep σ L hs1 hreg
     have hnwB : NoWrap (g 1084) (16 * cap) := (hs1.2.2.1.2 _ (hL ▸ List.mem_cons_self)).2.1.2.1
     unfold NoWrap at hnwB
@@ -173,7 +175,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       hk q (hL ▸ InBlk.cons hq _)
     refine ⟨L0, p, ks, cap, hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
         fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk0).1, hblks.2.1, hblks.2.2⟩, hlo, hc, h63,
-      hpr.keep fun o ho => hk _ ?_, h1080, by rw [h32, h31, toNat_ofNat_lt (by omega)], h31, h33, h34⟩
+      hpr.keep fun o ho => hk _ ?_, h1080, by rw [h32, h31, toNat_ofNat_lt (by omega)], h31, h33, h34, hbg⟩
     refine InL.byte ⟨_, hL ▸ List.mem_cons_self, Nat.le_refl _, ?_⟩ hpr.1 ho
     dsimp only
     omega
@@ -188,13 +190,18 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
     intro σ L hs1 hreg hq hpre hdf
     obtain ⟨L0, p, ks, cap, hL, -, hlo, hc, h63, hpr, -, hn, -, h33, -⟩ := hpairs σ L hs1 hreg hq
     have hmem : (g 1084, 16 * cap) ∈ L := hL ▸ List.mem_cons_self
-    have hend := hEnd5 σ L st1.data hs1 _ hmem
+    have hend := block_end hs1 hmem
     dsimp only at hend
-    refine ⟨chunk ks, hpre, ?_, ?_, by omega, ?_, ?_, hdf⟩
+    refine ⟨chunk ks, hpre, ?_, ?_, by omega, ?_, by omega, ?_, hdf, ?_⟩
     · rw [hrdi, h33]; exact hpr.elems
     · rw [hrsi]; exact hn
     · rw [hrdi, h33]; omega
     · rw [hrdi, h33]; exact slice_regions h hSr hrsp1 hs1.2.2.1 hpre hmem (by omega)
+    · obtain ⟨hS0, -⟩ := stack_facts h
+      have hfz : fsz = 2464 := rfl
+      have h16 : (rspOf m0).toNat % 16 = 8 := h.2.1
+      rw [hrsp1, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+      omega
   · -- the sort's return
     rintro σ L d2 hs1 hreg hq ⟨xs, hpre', hpost⟩
     obtain ⟨L0, p, ks, cap, hL, -, hlo, hc, h63, hpr, -, hn, -, h33, -⟩ := hpairs σ L hs1 hreg hq
@@ -227,7 +234,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       cases hr
   · -- at `B`
     rintro st2 σ σ' L hs1 hreg hq ⟨xs, hpre', σ'', ys, hrt, -, -, hel, hperm, hsorted, -⟩ hs2
-    obtain ⟨L0, p, ks, cap, hL, hblks, hlo, hc, h63, hpr, h1080, hn, h31, h33, h34⟩ := hpairs σ L hs1 hreg hq
+    obtain ⟨L0, p, ks, cap, hL, hblks, hlo, hc, h63, hpr, h1080, hn, h31, h33, h34, hbg⟩ := hpairs σ L hs1 hreg hq
     have hxl : xs.length = (g 32).toNat := by rw [← hpre'.2.2.1, hrsi]
     have hxs : xs = chunk ks := elems_eq (by have := hpre'.2.1; rwa [hrdi, h33] at this) hpr (by omega)
     subst hxs
@@ -264,7 +271,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       by rw [gv]; exact hL,
       ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk0).1,
         hblks.2.1, hblks.2.2⟩, by omega, h63, by omega, ?_, dedup_sorted hperm hsorted, by rw [gv]; exact h1080, ?_,
-      ?_⟩
+      ?_, hbg.keep (by rw [gv]; rfl) (by rw [gv]; rfl)⟩
     · rw [gv]
       exact ElemsAt.pairs hel' (show NoWrap (g 1084) (16 * ys.length) by unfold NoWrap; omega)
     · rw [gv, hyl]
@@ -277,13 +284,13 @@ end
 /-- The pairs sorted where the blocks' bytes are kept. -/
 theorem QSorted.keep {σ : RtState} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d d' : MachineData}
     (hq : QSorted σ L g d) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : QSorted σ L g d' := by
-  obtain ⟨L0, p, ks, cap, ys, hL, hblks, hc, h63, h2, hpr, hd, h1080, h31, h32⟩ := hq
+  obtain ⟨L0, p, ks, cap, ys, hL, hblks, hc, h63, h2, hpr, hd, h1080, h31, h32, hbg⟩ := hq
   have hnw := hpr.1
   unfold NoWrap at hnw
   refine ⟨L0, p, ks, cap, ys, hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ fun q hq => hk q (hL ▸ InBlk.cons hq _)).1, hblks.2.1, hblks.2.2⟩,
     hc, h63, h2, hpr.keep fun o ho => hk _ (InL.byte ⟨_, hL ▸ List.mem_cons_self, Nat.le_refl _, ?_⟩ hpr.1 ho), hd,
-    h1080, h31, h32⟩
+    h1080, h31, h32, hbg⟩
   dsimp only
   omega
 
@@ -316,7 +323,7 @@ theorem e1777_1708 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
 
 /-- **`insertion_sort_shift_left`'s call** (`c1707`): the pairs sorted, or a stop. -/
 theorem step_c1707 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hEnd5 : BlocksBelow rt σ0 m0 a)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
     (hins : ProverAsm.Contract.Sort.InsertionUUSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1707 (BaseB rt S σ0 m0 a c1707 Q1707) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1708
@@ -328,14 +335,14 @@ theorem step_c1707 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
   obtain ⟨-, h1⟩ := hw
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1707 ⟨?_, trivial⟩ ⟨fun st' hl => ?_, trivial⟩
   · rfl
-  refine (e_sort (lo := 2) (hi := 21) (l := ProverAsm.Contract.Sort.insertionUULabel) (A := c1707) (B := c1708) h hSr hEnd5 (Nat.le_refl _) (Nat.le_refl _) hins
+  refine (e_sort (lo := 2) (hi := 21) (l := ProverAsm.Contract.Sort.insertionUULabel) (A := c1707) (B := c1708) h hSr (Nat.le_refl _) (Nat.le_refl _) hins
       (List.append_nil _).symm rfl (List.append_nil _).symm (by decide) (by decide) (List.append_nil _).symm rfl hA
       h1 hl ?_).mono fun _ h => h.imp (fun h => ⟨_, h⟩) id
   rfl
 
 /-- **`ipnsort`'s call** (`c1776`): the pairs sorted at 1777, or a stop. -/
 theorem step_c1776 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hEnd5 : BlocksBelow rt σ0 m0 a)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
     (hipn : ProverAsm.Contract.Sort.IpnsortUUSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1776 (BaseB rt S σ0 m0 a c1776 Q1776) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1777
@@ -347,7 +354,7 @@ theorem step_c1776 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
   obtain ⟨-, h1⟩ := hw
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1776 ⟨?_, trivial⟩ ⟨fun st' hl => ?_, trivial⟩
   · rfl
-  refine (e_sort (lo := 21) (hi := 2 ^ 64) (l := ProverAsm.Contract.Sort.ipnsortUULabel) (A := c1776) (B := c1777) h hSr hEnd5 (Nat.le_refl _) (by decide) hipn
+  refine (e_sort (lo := 21) (hi := 2 ^ 64) (l := ProverAsm.Contract.Sort.ipnsortUULabel) (A := c1776) (B := c1777) h hSr (Nat.le_refl _) (by decide) hipn
       (List.append_nil _).symm rfl (List.append_nil _).symm (by decide) (by decide) (List.append_nil _).symm rfl hA
       h1 hl ?_).mono fun _ h => h.imp (fun h => ⟨_, h⟩) id
   rfl

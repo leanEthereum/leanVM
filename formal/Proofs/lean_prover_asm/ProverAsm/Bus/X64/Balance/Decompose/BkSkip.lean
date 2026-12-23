@@ -21,6 +21,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Bus.X64.LayoutTables (and15_toNat)
+open ProverAsm.Commit.X64 (word_of_bytes)
 
 @[expose] public section
 

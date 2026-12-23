@@ -66,8 +66,9 @@ theorem step_cS (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz �
   have hrdi : (reg st1.data .rdi).toNat = 432 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (callChk_arg wS_ok (v := .lit 432) List.mem_cons_self)]
     rfl
-  refine (alloc_step h hSr hA rfl hdf hreg hs hm hpc (hmal σ) (fun h1 h2 => ⟨h1, h2⟩) (n := 432) (by decide)
-    (al := MallocAligned 432) (fun d2 hq => by rw [hrdi] at hq; exact hq) rfl wS_ok
+  refine (alloc_step h hSr hA rfl hdf hreg hs hm hpc (hmal σ)
+    (fun h1 h2 => ⟨h1, by rw [hrdi]; decide, h2⟩) (n := 432) (by decide) (al := MallocAligned 432)
+    (fun d2 hq => by rw [hrdi] at hq; exact hq) rfl wS_ok
     (fun _ hq => by cases hq) (by decide) (fun _ => fresh2_none (by decide))
     (fun _ q hq => by rw [show (cM 0).aliases = [] from rfl] at hq; cases hq) rfl ?_).mono
     fun _ h => ⟨_, h⟩

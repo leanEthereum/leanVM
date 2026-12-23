@@ -191,8 +191,9 @@ theorem malloc_cM (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalanceP
   have hcMa : (cM (s + 1)).aliases = spA := by
     show (if s + 1 = 0 then [] else spA) = spA
     split <;> first | omega | rfl
-  refine (alloc_step h hSr hA rfl hdf hreg hs hm hpc (hmal σ) (fun h1 h2 => ⟨h1, h2⟩) (n := 432) (by decide)
-    (al := MallocAligned 432) (fun d2 hq => by rw [hrdi] at hq; exact hq) hi hok
+  refine (alloc_step h hSr hA rfl hdf hreg hs hm hpc (hmal σ)
+    (fun h1 h2 => ⟨h1, by rw [hrdi]; decide, h2⟩) (n := 432) (by decide) (al := MallocAligned 432)
+    (fun d2 hq => by rw [hrdi] at hq; exact hq) hi hok
     (fun q hq => by rw [List.mem_singleton.mp hq]; exact Nat.le_add_right _ _) (by decide)
     (fun _ => fresh2_none (by rw [hcM]; decide))
     (fun _ q hq => spA_ok (by rw [hcM]; rfl) q (by rwa [hcMa] at hq)) rfl ?_).mono fun _ h => ⟨_, h⟩

@@ -41,7 +41,7 @@ theorem RtPost.trans_heap [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 �
     RtPost rt S σ0 σ2 G m0 m2 := by
   have hk := h1.1.2
   have hunm : ∀ a, (m1.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h =>
-    ProverAsm.Bus.X64.unm_of_kept hk h
+    ProverAsm.Commit.X64.unm_of_kept hk h
   have hscr : ∀ a, scratch m1 S' a → scratch m0 S a := fun a h => by
     unfold scratch at h ⊢
     rw [hrsp] at h
@@ -269,7 +269,7 @@ theorem rt_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
       exact .inr ((hnb21.2.2 j hj).1.imp id id)
     · rcases hpost2.2.2.2.2.1 a h with h | h | h
       · exact hra'.2.2 a h
-      · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+      · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
       · obtain ⟨j, hj, rfl⟩ := inRange_elim h
         exact (hnb21.2.2 j hj).1
     · obtain ⟨⟨cap, v0, v8, v16, hc, h63, hz, ha8⟩, hu⟩ := hvec

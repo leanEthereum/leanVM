@@ -255,7 +255,7 @@ theorem so_step (hp : Placed code k) (hso : StackOffsetsSpec rt Sr) (hSr : Sr + 
   · show UsizesAt _ (word _ _) _; rw [g29, layout_eq]; exact hoffs
   · rcases hng a h with h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
   · -- the live blocks
     rw [e29, e21]
     rcases hcase1 with ⟨hn, -, rfl⟩ | ⟨hn, hl, hnb, h21, -⟩
@@ -270,7 +270,7 @@ theorem so_step (hp : Placed code k) (hso : StackOffsetsSpec rt Sr) (hSr : Sr + 
         · rw [hl2, hl]
         · rcases (hH.2.2 i hi).1 with h | h | h
           · exact hrt1.2.2 _ h
-          · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+          · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
           · exact h.elim
         · rcases hng _ ho with h | h
           · exact (hnb.2.2 i hi).2 h
