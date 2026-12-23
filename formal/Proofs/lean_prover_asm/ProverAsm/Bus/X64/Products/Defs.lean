@@ -32,7 +32,7 @@ trampolines call; none allocates or calls the runtime but `memcpy` and `memset`:
 
 Each reads its environment only through the bytes `inputs` (`Reads`), apart from what it writes and
 from its stack (`TaskPre`), and changes memory only there (`TaskPost`). The vertical closures read
-`F192x8`s, whose bytes mean their lanes through `Callees.LaneReps`, and call `Message::flush`
+`F192x8`s, whose bytes are lane B's `F192x4`s (`Callees.X8At`), and call `Message::flush`
 (`Callees.FlushSpec`).
 
 **The six jobs** that the dispatches publish (`gkrVtables`), each a `JobSpec` instance: the four
@@ -162,20 +162,20 @@ def SplitEqIn (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (eq : Spl
 def PtrAt (d : DataMem) (a b : BitVec 64) : Prop := UsizeAt d a b.toNat
 
 /-- The bytes of a group (`[F192x8; 8]`, 1536 bytes) as the vertical kernels store it: a function, so
-that a job's effect is one, whose bytes mean the group through `R`. -/
-structure GroupEnc (R : LaneReps) where
+that a job's effect is one, whose bytes are the group's `F192x8`s (`GroupAt`). -/
+structure GroupEnc where
   enc : Vertical.Group → List UInt8
   length : ∀ g, (enc g).length = 1536
-  rep : ∀ d a g, BytesAt d a (enc g) → GroupAt R d a (some g)
+  rep : ∀ d a g, BytesAt d a (enc g) → GroupAt d a (some g)
 
 /-- The `SplitEq` at `a` is `eq`, with its `lo8` (the word `48`): `lo` eight entries at a time, as
-`F192x8`s whose bytes mean their lanes through `R`; the header's 80 bytes and `lo8`'s buffer not
+`F192x8`s (`X8At`); the header's 80 bytes and `lo8`'s buffer not
 wrapping, the buffer 32-aligned (`F192x8`'s alignment, which the readers' `vmovdqa` needs); the
 header and the buffers within `inp` (`SplitEqIn`). -/
-def SplitEq8At (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
+def SplitEq8At (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
   SplitEqIn inp d a eq ∧ NoWrap a 80 ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
     NoWrap p (192 * (eq.lo.size / 8)) ∧ p.toNat % 32 = 0 ∧ Within inp p (192 * (eq.lo.size / 8)) ∧
-    ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
+    ∀ i < eq.lo.size / 8, X8At d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
 
 /-! ## `round_message_scalar`'s window -/
 
@@ -266,12 +266,12 @@ def FamsSpec [Host] (S : Nat) : Prop :=
 /-- The task's environment at `env`: the word of the groups' count, the `SplitEq`'s address, the
 identity's runs and the rows as slices (an address and a length each); the env block and the count's
 word not wrapping; each object the code reads within `inp`. -/
-def VMessageEnvAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
+def VMessageEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
     (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) : Prop :=
   ∃ g e op vp : BitVec 64, PtrAt d env g ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) op ∧
     NoWrap env 48 ∧ NoWrap g 8 ∧
     UsizeAt d (off env 24) ones.length ∧ PtrAt d (off env 32) vp ∧ UsizeAt d (off env 40) values.size ∧
-    UsizeAt d g ((values.size + 63) / 64) ∧ SplitEq8At R inp d e eq ∧ RangesAt d op ones ∧
+    UsizeAt d g ((values.size + 63) / 64) ∧ SplitEq8At inp d e eq ∧ RangesAt d op ones ∧
     EsAt d vp values.toList ∧ Within inp env 48 ∧ Within inp g 8 ∧ Within inp op (16 * ones.length) ∧
     Within inp vp (24 * values.size)
 
@@ -283,16 +283,16 @@ def EqFits (eq : SplitEq) (groups : Nat) : Prop :=
 
 /-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups; the
 identity's runs sorted (the code finds a group's run by binary search, `partition_point`). -/
-def VMessagePre [Kraken.Labels] (R : LaneReps) (S : Nat) (values : Array E) (ones : List (Nat × Nat))
+def VMessagePre [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat))
     (eq : SplitEq) (task : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  TaskPre S inputs (fun d ↦ VMessageEnvAt R inputs d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
+  TaskPre S inputs (fun d ↦ VMessageEnvAt inputs d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = task ∧ task * Vertical.TASK < (values.size + 63) / 64 ∧
     24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones
 
 /-- **`vertical::message`'s task's contract**: its message at RDI. -/
-def VMessageSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
+def VMessageSpec [Host] (S : Nat) : Prop :=
   ∀ values ones eq task inputs, SpecOrStop (Kraken.label! vMessageLabel)
-    (VMessagePre R S values ones eq task inputs)
+    (VMessagePre S values ones eq task inputs)
     (fun m m' ↦ TaskPost S [(reg m .rdi, 96)]
       (fun d ↦ MsgAt d (reg m .rdi) (Vertical.messageTask values ones eq task)) m m')
 
@@ -301,14 +301,14 @@ def VMessageSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
 /-- The `vertical::Input` at `a` (40 bytes, mapped, the tag's padding included) is `x`: its `Data`'s
 tag (`0` rows, `1` groups, four bytes) at `0` and its slice at `8`, the identity's runs as a slice at
 `24`; the slices within `inp`. -/
-def InputAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (x : Vertical.Input) :
+def InputAt (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (x : Vertical.Input) :
     Prop :=
   Mapped d a 40 ∧ (match x.data with
     | .rows v => WordAt d a 4 0 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) v.size ∧
       EsAt d p v.toList ∧ Within inp p (24 * v.size)
     | .groups gs => WordAt d a 4 1 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) gs.size ∧
       NoWrap p (1536 * gs.size) ∧ Within inp p (1536 * gs.size) ∧
-      ∀ i (h : i < gs.size), GroupAt R d (off p (1536 * i)) gs[i]) ∧
+      ∀ i (h : i < gs.size), GroupAt d (off p (1536 * i)) gs[i]) ∧
     ∃ p, PtrAt d (off a 24) p ∧ UsizeAt d (off a 32) x.ones.length ∧ RangesAt d p x.ones ∧
       Within inp p (16 * x.ones.length)
 
@@ -324,7 +324,7 @@ def VInputOk (x : Vertical.Input) : Prop :=
 (three `Vec`s), the three inputs, the challenge as an `F192x8`, the three outputs' addresses; each object the code
 reads not wrapping (the env block, the headers, the arrays of words) and within `inp`; the challenge
 32-aligned (`vmovaps`). -/
-def VFoldEnvAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
+def VFoldEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
     (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq) (dst : Fin 3 → BitVec 64) : Prop :=
   let tasks := vfoldTasks (vNOut inputs)
   ∃ tv e n o i x q tp : BitVec 64, PtrAt d env tv ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) n ∧
@@ -335,10 +335,10 @@ def VFoldEnvAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (env : Bi
     Within inp o 72 ∧ Within inp i 120 ∧ Within inp x 192 ∧ Within inp q 24 ∧
     (∀ k (h : k < tasks.length), UsizeAt d (off tp (16 * k)) tasks[k].1 ∧
       UsizeAt d (off tp (16 * k + 8)) tasks[k].2) ∧
-    SplitEq8At R inp d e eq ∧ X8At R d x (fun _ ↦ r) ∧
+    SplitEq8At inp d e eq ∧ X8At d x (fun _ ↦ r) ∧
     ∀ t : Fin 3, UsizeAt d (off n (8 * t.val)) (Vertical.nOutOf inputs t) ∧
       RangesVecAt inp d (off o (24 * t.val)) (coarsen (inputs t).ones 1) ∧
-      InputAt R inp d (off i (40 * t.val)) (inputs t) ∧ PtrAt d (off q (8 * t.val)) (dst t)
+      InputAt inp d (off i (40 * t.val)) (inputs t) ∧ PtrAt d (off q (8 * t.val)) (dst t)
 
 /-- The groups task `i` folds: its tree `t`'s output groups from `first`, those the identity's runs
 do not cover. -/
@@ -355,18 +355,18 @@ def vfoldOut (dst : Fin 3 → BitVec 64) (j : Fin 3 × Nat) : BitVec 64 × Nat :
 
 /-- The task's entry state: the task in RDX, below the tasks; the outputs 32-aligned (the groups'
 `vmovntdq` stores); `eq` fits each tree's output groups (`EqFits`); each input as the code reads it (`VInputOk`). -/
-def VFoldPre [Kraken.Labels] (R : LaneReps) (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
+def VFoldPre [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
     (eq : SplitEq) (dst : Fin 3 → BitVec 64) (i : Nat) (inp : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
-  TaskPre S inp (fun d ↦ VFoldEnvAt R inp d (reg m .rsi) inputs r eq dst)
+  TaskPre S inp (fun d ↦ VFoldEnvAt inp d (reg m .rsi) inputs r eq dst)
       ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst)) m ∧
     (reg m .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧ ∀ t, (dst t).toNat % 32 = 0 ∧
       EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t)
 
 /-- **`vertical::fold`'s task's contract**: each group it folds written (`Vertical.foldGroup`, its
 bytes `enc`), its three messages at RDI (`vfoldValue`), tree by tree. -/
-def VFoldSpec [Host] (R : LaneReps) (enc : GroupEnc R) (S : Nat) : Prop :=
-  ∀ inputs r eq dst i inp, SpecOrStop (Kraken.label! vFoldLabel) (VFoldPre R S inputs r eq dst i inp)
+def VFoldSpec [Host] (enc : GroupEnc) (S : Nat) : Prop :=
+  ∀ inputs r eq dst i inp, SpecOrStop (Kraken.label! vFoldLabel) (VFoldPre S inputs r eq dst i inp)
     (fun m m' ↦ TaskPost S ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst))
       (fun d ↦ EsAt d (reg m .rdi) ((List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t)) ∧
         ∀ j ∈ vfoldGroups inputs i,
@@ -528,11 +528,11 @@ def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
 
 /-- **`vertical::message`'s job** (trampoline `3`): tasks of `TASK` groups, slots of 128 bytes
 holding an `Option<[F192; 4]>`. -/
-def VMessageJobSpec [Host] (R : LaneReps) (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
+def VMessageJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt values ones eq inputs, y.stride = 128 → y.k = 4 → 24 * values.size < 2 ^ 63 →
     EqFits eq ((values.size + 63) / 64) → Sorted ones →
     SlotJobSpec rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
-      (fun d ↦ VMessageEnvAt R inputs d y.env values ones eq) inputs
+      (fun d ↦ VMessageEnvAt inputs d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ d ↦ d) (fun _ ↦ False)
 
 /-- The output groups of every tree. -/
@@ -541,13 +541,13 @@ def vfoldW (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (p : 
 
 /-- **`vertical::fold`'s job** (trampoline `0`): its tasks (`vfoldTasks`), each writing the groups
 it folds (`enc`) and adding its three messages to its slot (384 bytes, an `Option<[[F192; 4]; 3]>`). -/
-def VFoldJobSpec [Host] (R : LaneReps) (enc : GroupEnc R) (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) :
+def VFoldJobSpec [Host] (enc : GroupEnc) (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) :
     Prop :=
   ∀ (y : SlotView) vt inputs r eq dst inp, y.stride = 384 → y.k = 12 →
     (∀ t : Fin 3, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t)) → (∀ t, (dst t).toNat % 32 = 0) →
     (∀ t, EqFits eq (Vertical.nOutOf inputs t)) → (∀ t, VInputOk (inputs t)) →
     SlotJobSpec rt S dtp cell 0 y vt (vfoldTasks (vNOut inputs)).length
-      (fun d ↦ VFoldEnvAt R inp d y.env inputs r eq dst) inp
+      (fun d ↦ VFoldEnvAt inp d y.env inputs r eq dst) inp
       (fun i ↦ (List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t))
       (fun i d ↦ (vfoldGroups inputs i).foldl (fun d j ↦
         putBytes d (vfoldOut dst j).1 (enc.enc (Vertical.foldGroup inputs (Vertical.splat r) j.1 j.2))) d)
@@ -706,24 +706,24 @@ structure Frames where
   drop : Nat
 
 /-- **The contracts of `prove_products_with`'s callees** that are code of the pinned tier, with the
-lanes' meaning `R` and the groups' bytes `enc`, on the runtime `rt`, the dispatch's shared memory
+groups' bytes `enc`, on the runtime `rt`, the dispatch's shared memory
 `X` for `eq_table`, `WORKER_ID` at `cell`, `SCRATCH` at `@DTPOFF` `dtp`. -/
-structure Callees [Host] (R : LaneReps) (enc : GroupEnc R) (rt : Runtime) (F : Frames) (X : Disp)
+structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : Disp)
     (cell : BitVec 64) (dtp : Nat) : Prop where
   rms : RmsSpec F.task
   fams : FamsSpec F.task
-  vMessage : VMessageSpec R F.task
-  vFold : VFoldSpec R enc F.task
+  vMessage : VMessageSpec F.task
+  vFold : VFoldSpec enc F.task
   foldWindow : FoldWindowSpec F.task
-  flush : FlushSpec R F.flush
-  leaveGroups : LeaveGroupsSpec R rt F.leaveGroups
+  flush : FlushSpec F.flush
+  leaveGroups : LeaveGroupsSpec rt F.leaveGroups
   eqTable : EqTableSpec rt F.eqTable X
   coarsen : CoarsenSpec rt F.coarsen
   productsInto : ProductsIntoSpec F.productsInto
   rmsJob : RmsJobSpec rt F.job dtp cell
   famsJob : FamsJobSpec rt F.job dtp cell
-  vMessageJob : VMessageJobSpec R rt F.job dtp cell
-  vFoldJob : VFoldJobSpec R enc rt F.job dtp cell
+  vMessageJob : VMessageJobSpec rt F.job dtp cell
+  vFoldJob : VFoldJobSpec enc rt F.job dtp cell
   foldScalarJob : FoldScalarJobSpec rt F.job dtp cell
   nextLevelJob : NextLevelJobSpec rt F.job dtp cell
   growOne : RawVec.GrowOneSpecFor growOneLabel 24 8 rt F.growOne

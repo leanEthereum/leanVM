@@ -103,7 +103,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
     · exact roK_rs hr
   obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
-  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := inRange_add r.1 hi (by unfold NoWrap at hnw; omega)
+  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add (a := r.1) hi
   have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++

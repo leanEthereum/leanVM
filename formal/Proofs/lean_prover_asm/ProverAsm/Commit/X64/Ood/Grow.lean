@@ -134,7 +134,7 @@ theorem poolReads_not_own (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc spo
       unfold Unm at h0
       rw [Option.isNone_iff_eq_none.mp h0] at this
       cases this
-  · exact (hD.2.2.1.2.2.2 i hi).2.2.2 q hc ho
+  · exact (hD.2.2.1.2.2.2.1 i hi).2.2.2 q hc ho
 end
 
 section
@@ -402,7 +402,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     refine DispatchRt.of_rtPost hpost hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
       (fun q hq ⟨r, hr, hin⟩ => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
       (fun b hb hnb q hq => ?_) (fun q hq => ?_)
-    · have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := hq.imp_left (hD.2.2.2.1 q)
+    · have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := hq.imp_left (Or.imp_left (hD.2.2.2.1 q))
       have ho := hpr0 q hq0
       rcases hw' with hw' | hw' | hw' | ⟨r, hr, hin⟩
       · exact poolReads_not_own h hrt hD hq0 hw'
@@ -438,7 +438,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       · exact absurd hr List.not_mem_nil
     · rw [hob r hr] at hin
       rcases hq with hq | ⟨i, hi, hq⟩
-      · exact (hpr0 q (.inl (hD.2.2.2.1 q hq))).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
+      · exact (hpr0 q (.inl (.inl (hD.2.2.2.1 q hq)))).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
       · exact hsp q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
           ⟨_, List.mem_append_left _ hbufM, hin⟩
     · have hbn : b ∈ h'.block 1 := ((hswap b).mp hb).resolve_left fun h => hnb h.1

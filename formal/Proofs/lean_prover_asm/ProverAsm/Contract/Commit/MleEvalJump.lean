@@ -112,13 +112,9 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [hrsp]
     exact ⟨hstk.1, hstk.2.1, fun i hi ↦ hk _ (hstk.2.2 i hi)⟩
   · -- `PoolReady`: the bytes it reads are off the stack.
-    refine PoolReady.of_agree hpr hk (fun q hq _ ↦ ag q ?_) (fun _ hb ↦ hb) fun q hq ↦ .inl hq
-    rcases hq with hq | hq | hq | hq | hq | ⟨i, hi, hq⟩
-    · exact (hsa.2.2.2 q (.inl hq)).1
-    · exact (hsa.2.2.2 q (.inr (.inl hq))).1
-    · exact (hsa.2.2.2 q (.inr (.inr (.inl hq)))).1
-    · exact (hsa.2.2.2 q (.inr (.inr (.inr (.inl hq))))).1
-    · exact (hsa.2.2.2 q (.inr (.inr (.inr (.inr hq))))).1
+    refine PoolReady.of_agree hpr hk (fun q hq _ ↦ ag q ?_) (fun _ hb ↦ hb) (fun _ hb ↦ hb) fun q hq ↦ .inl hq
+    rcases hq with hq | ⟨i, hi, hq⟩
+    · exact (hsa.2.2.2 q hq).1
     · exact Fragment.not_scratchRet_of_offStack hstk
         (hss _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩)) hq
   · -- The table.
@@ -137,8 +133,8 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   · -- The tables: their own `BufAt` keeps them off the stack.
     intro t ht
     obtain ⟨⟨hb, hal'⟩, hm, hnw, hap⟩ := htab t ht
-    refine ⟨fun i hi ↦ (ag _ (Fragment.not_scratchRet_of_offStack hstk ⟨hnw, hap⟩ (inRange_of_lt hi))).trans (hb i hi),
-      ⟨fun i hi ↦ hk _ (hm i hi), hnw, ?_⟩, hal'⟩
+    refine ⟨⟨fun i hi ↦ (ag _ (Fragment.not_scratchRet_of_offStack hstk ⟨hnw, hap⟩ (inRange_of_lt hi))).trans (hb i hi),
+      hal'⟩, fun i hi ↦ hk _ (hm i hi), hnw, ?_⟩
     unfold stackOf
     rw [hrsp]
     exact hap

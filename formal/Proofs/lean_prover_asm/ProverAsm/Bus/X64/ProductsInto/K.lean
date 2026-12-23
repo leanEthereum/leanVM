@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.ProductsInto.Facts
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -33,22 +32,22 @@ sym_walk wK1 := run code (jumpTable code) cuts k1.i k1.S
 /-- The walk from `mc` copies local `1984 ..< 2752` (groups 0 to 3) to the operands at 448. -/
 theorem wMc_cp : (List.range 768).all (fun q => decide
     (findWrite 3 (448 + q) wMc.S0.mem = some (.load 3 (1984 + 8 * (q / 8)) 8, q % 8))) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The walk from `mc` keeps groups 4 to 7. -/
 theorem wMc_keep (j : Nat) (hj : j < 4) :
     (List.range 192).all (fun q => decide (findWrite 3 (2752 + 192 * j + q) wMc.S0.mem = none)) = true := by
-  interval_cases j <;> heavy_decide
+  interval_cases j <;> decide +kernel
 
 /-- The walk from `k1` copies local `2752 ..< 3520` (groups 4 to 7) to the operands at 448. -/
 theorem wK1_cp : (List.range 768).all (fun q => decide
     (findWrite 3 (448 + q) wK1.S0.mem = some (.load 3 (2752 + 8 * (q / 8)) 8, q % 8))) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The walk from `k1` keeps the first products, at 64. -/
 theorem wK1_keep :
     (List.range 192).all (fun q => decide (findWrite 3 (64 + q) wK1.S0.mem = none)) = true := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S Sk : Nat} {cur : List E} {m0 : MachineData}

@@ -536,8 +536,8 @@ theorem head_call (hFN : FirstNonceSpec) {g : Nat → BitVec 64} {st : MachineSt
     · rw [← stackOf, hso]
       exact fun i hi => hk _ (c.stack.2.2 i (by omega))
     · obtain ⟨hb, hmap, hnwt, hap, hal⟩ := c.table ht
-      exact ⟨c.keepBytes hap hnwt hM1 hb, ⟨fun i hi => hk _ (hmap i hi), hnwt,
-        hso ▸ apart_fn c hap⟩, hal⟩
+      exact ⟨⟨c.keepBytes hap hnwt hM1 hb, hal⟩, fun i hi => hk _ (hmap i hi), hnwt,
+        hso ▸ apart_fn c hap⟩
     · rw [hrdi]
       have hl : (lanesBytes c.tmpl).length = 200 := by simp [lanesBytes, wordBytes]
       refine ⟨fun i hi => ?_, rt.2.1, hso ▸ apart_fn c rt.1⟩
