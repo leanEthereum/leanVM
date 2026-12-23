@@ -17,7 +17,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
-open ProverAsm.Commit.X64 (InRange.exists)
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre PoolReady)
 
@@ -68,6 +68,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   gotPs : GotApart c.ps psSize
   rc : RcAt c.m0.dmem
   tables : TablesAt c.m0 c.n firstNonceTables
+  tablesGot : ∀ t ∈ firstNonceTables, GotApart (Kraken.label! t.1).toBitVec t.2.length
   ground : c.sponge.ground = none
   noPanics : NoPanics c.m0.dmem
   ready : PoolReady c.σ c.T c.p c.wp c.cell c.sc c.m0.dmem
@@ -103,9 +104,9 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T 
     {openings : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
     (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ := by
-  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, hgr, hnp,
+  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, htg, hgr, hnp,
     hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩ := hpre
-  exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, hgr, hnp, hready,
+  exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
     hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩
 
 variable {c : Call} (he : Entry c)
@@ -177,15 +178,67 @@ theorem not_block {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.
       Disjoint.sublist (List.Sublist.cons _ (List.sublist_append_right _ _)) hd
     exact not_inRange_of_apart (Disjoint.head_apart hps b hb) he.ps_nw hnwb hj
 
+/-- **A byte of the proof's old block**: off the stack and the state, not `IN_TASK`, none of the
+runtime's, mapped at the entry. -/
+theorem old_off {q : BitVec 64} (hq : InRegions c.old q) :
+    ¬InRange c.stk.1 c.stk.2 q ∧ ¬InRange c.ps psSize q ∧ ¬InRange c.it 1 q ∧ ¬c.σ.own q ∧
+      (c.m0.dmem.get? q).isSome := by
+  obtain ⟨b, hb, hin⟩ := hq
+  have hb' : b ∈ c.h.blocks := by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)
+  obtain ⟨hlive, hmap, -⟩ := he.ps.2.1.2.1 b hb
+  refine ⟨fun h => he.not_block (.inl h) hb' hin, fun h => he.not_block (.inr h) hb' hin,
+    fun h => ?_, ?_, ?_⟩
+  · obtain ⟨i, hi, e⟩ := InRange.exists h
+    obtain rfl : i = 0 := by omega
+    rw [BitVec.add_zero] at e
+    refine (he.shared _ (.inr (.inr (.inr (.inr ?_))))).1 ⟨b, List.mem_append_left _
+      (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb'))),
+        show InRange b.1 b.2 c.it by rw [← e]; exact hin⟩
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
+    rw [BitVec.sub_self]; decide
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact he.liveApart.1 b hlive j hj
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact hmap j hj
+
 end Entry
+
+/-- The proof's old block is among the regions the stack is apart from. -/
+theorem old_rest [Kraken.Labels] {c : Call} {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
+  List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
+    (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))
 
 /-! ## The outer memory -/
 
 /-- **What a run may write besides `grind`'s frame**: the stack below the frame, the runtime's
-memory, the pool's (with two threads or more: with one the code never dispatches), the workers' scratches and what they regrow into, and the proof's old block. -/
+memory, the pool's but the workers' array (with two threads or more: with one the code never
+dispatches), the workers' scratches and what they regrow into, and the proof's old block. -/
 def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
-  InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨ (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q) ∨
+  InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨
+    (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q ∧ ¬InRange c.wp (workerBytes * c.T) q) ∨
     ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
+
+/-- **The proof's old block as at the entry**: `Out` lets the proof's growth write it; nothing
+before the growth does. -/
+def OldAt [Kraken.Labels] (c : Call) (d : MachineData) : Prop :=
+  ∀ q, InRegions c.old q → d.dmem.get? q = c.m0.dmem.get? q
+
+/-- **The `ProverState` past its `FiatShamirState` as at the entry**: the proof's and the openings'
+`Vec` headers, which nothing before the proof's growth writes. -/
+def TailAt (c : Call) (d : MachineData) : Prop :=
+  ∀ i, 240 ≤ i → i < psSize →
+    d.dmem.get? (c.ps + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.ps + BitVec.ofNat 64 i)
+
+/-- **No byte of the stack, the tables, the state or its blocks is in a worker's scratch.** -/
+theorem Entry.not_scratch [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+    (hreg : InRegions (c.stk :: c.rest) q) {i : Nat} (hi : i < c.T)
+    (hs : InScratch (scratchCell (c.sc.tbs i) c.sc.off) (c.sc.lines i) q) : False := by
+  refine he.scratch q ?_ hreg
+  simp only [InScratch] at hs
+  rcases hs with hs | hs
+  · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hs⟩
+  · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+      List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
 
 /-- **A byte of the stack above its first `n - 672` bytes, or of the state, is no outer memory.** -/
 theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
@@ -204,19 +257,57 @@ theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hlow h
   · exact hown h
-  · exact (he.shared q (.inl (.inl h.2))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+  · exact (he.shared q (.inl (.inl h.2.1))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
       hreg.choose_spec.2⟩ |>.elim
-  · refine he.scratch q ?_ hreg
-    simp only [InScratch] at hs
-    rcases hs with hs | hs
-    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hs⟩
-    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-        List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
+  · exact he.not_scratch hreg hi hs
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h
     rw [h] at hmap
     exact absurd hmap (by decide)
   · exact he.not_block hq (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)) h
+
+/-- **A byte of `first_nonce`'s tables**: mapped at the entry, none of the stack, not `IN_TASK`,
+no outer memory. -/
+theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+    (hq : InRegions (tableRegions firstNonceTables) q) :
+    (c.m0.dmem.get? q).isSome ∧ ¬InRange c.stk.1 c.stk.2 q ∧ ¬InRange c.it 1 q ∧ ¬Out c q := by
+  obtain ⟨r, hr, hin⟩ := hq
+  have hr' : r ∈ c.rest := List.mem_append_left _ hr
+  have hnwr : NoWrap r.1 r.2 := Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
+  have hreg : InRegions (c.stk :: c.rest) q := ⟨r, List.mem_cons_of_mem _ hr', hin⟩
+  have hmap : (c.m0.dmem.get? q).isSome := by
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact (he.tables t ht).2.1.1 j hj
+  have hstk : ¬InRange c.stk.1 c.stk.2 q := by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnwr he.stk_nw hj
+  have hown : ¬c.σ.own q := he.notOwned q ⟨r, List.mem_cons_of_mem _ hr, hin⟩
+  have hin' : InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q :=
+    ⟨r, List.mem_append_left _ (List.mem_cons_of_mem _ hr'), hin⟩
+  refine ⟨hmap, hstk, fun hit => ?_, ?_⟩
+  · obtain ⟨j, hj, e⟩ := InRange.exists hit
+    obtain rfl : j = 0 := by omega
+    rw [BitVec.add_zero] at e
+    refine (he.shared _ (.inr (.inr (.inr (.inr ?_))))).1 (e ▸ hin')
+    show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
+    rw [BitVec.sub_self]; decide
+  rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
+  · exact hstk (InRange.mono h (by show c.n - 672 ≤ c.n + 8; omega))
+  · exact hown h
+  · exact (he.shared q (.inl (.inl h.2.1))).1 hin'
+  · exact he.not_scratch hreg hi hs
+  · exact hown h
+  · rw [Option.isNone_iff_eq_none] at h
+    rw [h] at hmap
+    exact absurd hmap (by decide)
+  · have hb' : b ∈ c.h.blocks := by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)
+    have hap : Apart r.1 r.2 b.1 b.2 :=
+      (List.pairwise_append.mp (List.pairwise_cons.mp he.disj.2).2).2.2 r hr b
+        (List.mem_cons_of_mem _ hb')
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact not_inRange_of_apart hap hnwr (Disjoint.noWrap he.disj b (List.mem_cons_of_mem _
+      (List.mem_append_right _ (List.mem_cons_of_mem _ hb')))) hj h
 
 end
 

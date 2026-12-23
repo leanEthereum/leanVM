@@ -79,9 +79,10 @@ closure's vtable holds its `call` slot (`drain`'s `JobAt`), and its 48 bytes are
 memory. The stack below `F` (`dispatchStack S` bytes) is data memory. The frame, that stack and
 `first_nonce`'s tables are off the runtime's state (`OffRt`) and none of the pool's memory, the
 statics, `IN_TASK` or `WORKER_ID`. The tables are apart from the frame and that stack
-(`dispatchArea`), which the dispatch writes; the memory the dispatch shares (the pool's, the statics, `GLOBAL_PANIC_COUNT`, the
-vtable, `IN_TASK`) is apart from the scratches, the tables and `dispatchArea`, and not the
-runtime's. -/
+(`dispatchArea`), which the dispatch writes; the bytes the dispatch reads (`DispatchReads`: the pool's
+memory, `TOPOLOGY`'s 20 bytes, `POOL`'s 12, `WORKER_ID` and `GLOBAL_PANIC_COUNT`; the vtable's `call`
+slot; `IN_TASK`) are apart from the scratches, the tables and `dispatchArea`, and not the runtime's.
+The statics' padding and the vtable's other words, which no dispatch reads, are not among them. -/
 structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st : MachineState) : Prop where
@@ -111,8 +112,8 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   vtPool : ∀ i < 48, ¬ PoolMem p wp T st.data.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
   tablesOff : ∀ q, InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q →
     ¬ InRegions (tableRegions firstNonceTables) q
-  shared : ∀ q, DispatchShared p wp T cell st.data.dmem q ∨ InRange panicCountAddr 8 q ∨
-      InRange (addrOf grindVtableLabel) 48 q ∨ InRange it 1 q →
+  shared : ∀ q, DispatchReads p wp T cell st.data.dmem q ∨
+      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q →
     ¬ InRegions (sc.regions T ++ tableRegions firstNonceTables) q ∧ ¬ σ.own q ∧
       ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
   off : ∀ q, (InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∨
@@ -125,8 +126,10 @@ the direction flag clear, `IN_TASK` still set; the join reads no other register 
 restored from the frame at the return). `best` holds `find_first`'s word for some tiling of the
 window's `512` tasks among the `T` workers and some order that keeps each worker's claims in order:
 the scan of the claims by `findClaim` from `usize::MAX`. The runtime and the pool as after a call
-that dispatches (`DispatchRt`, nothing freed); memory changed only where code that dispatches may
-write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFrameW`. -/
+that dispatches (`DispatchRt`, nothing freed); the mapped memory kept, changed only where code that dispatches may
+write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFrameW`. The workers'
+array (the handles `parkerOf` reads and the `Once` words, so that `PoolPre` holds at the next
+dispatch) and the dispatcher's `WORKER_ID` word are as at the dispatch. -/
 def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st st' : MachineState) : Prop :=
@@ -138,8 +141,10 @@ def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (�
       WordAt st'.data.dmem (F + 80#64) 8
         (runClaims (findClaim (windowPred tmpl pos bits w)) ρ usizeMax)) ∧
     (∃ σ' lines', DispatchRt rt σ σ' p wp cell T sc [] lines' st.data st'.data) ∧
-    SameOutside st.data.dmem st'.data.dmem
+    Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem
       (fun q ↦ DispatchMem (dispatchStack S) σ p wp T sc st.data q ∨ dispatchFrameW F q)
+    ∧ (∀ q, InRange wp (workerBytes * T) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
+      ∀ j < 8, st'.data.dmem.get? (cell + BitVec.ofNat 64 j) = st.data.dmem.get? (cell + BitVec.ofNat 64 j)
 
 /-- **`grind`'s window dispatch meets its interface**: from directive 153 with `DispatchPre`, the
 machine reaches directive 259 with `DispatchPost`, or a stop entry. -/

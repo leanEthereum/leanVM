@@ -505,6 +505,21 @@ theorem tablesAt {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rspO
   · exact tableAt_of hd hr hn 6 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel)
 
+/-- The `n` bytes from `a`, below the runtime's GOT slots, hold none of them. -/
+theorem gotApart_below {a : BitVec 64} {n : Nat} (ha : a.toNat + n ≤ 0x1800) : GotApart a n := by
+  intro l hl i hi hr
+  have := runtimeSyms_idxOf_lt l hl
+  have hgl := toNat_gotAddrT hl
+  simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hgl] at hr
+  omega
+
+/-- `first_nonce`'s tables lie below the runtime's GOT slots. -/
+theorem tablesGot : ∀ t ∈ firstNonceTables, GotApart (Kraken.label! t.1).toBitVec t.2.length := by
+  intro t ht
+  refine gotApart_below ?_
+  simp only [firstNonceTables, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+
 theorem tablesHeld : TablesHeld dm firstNonceTables := fun t ht ↦
   have h := tablesAt (m := mC) rfl mC_rsp (n := 0) (by decide) t ht
   ⟨h.1.1, h.2.2.1, h.1.2⟩
@@ -845,7 +860,7 @@ theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
       scW.tbs scW.off (dmT e) (BitVec.ofNat 64 tbA + 0) := by
   have hit : InRegions [(BitVec.ofNat 64 tbA + 0, 1)] (BitVec.ofNat 64 tbA + 0) :=
     ⟨_, List.mem_singleton_self _, by simp [InRange]⟩
-  rintro (h | h | h | h | h | ⟨i, hi, h⟩)
+  rintro ((h | h | h | h | h) | ⟨i, hi, h⟩)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange]) poolRegs (by decide +kernel)
       (poolMem_of he h)
   · rw [topo_eq] at h
@@ -868,7 +883,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
-    fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
+    fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
     ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he⟩, fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
