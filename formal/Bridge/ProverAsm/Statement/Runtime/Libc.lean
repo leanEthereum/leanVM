@@ -117,10 +117,12 @@ def Log10Spec [Host] (S : Nat) : Prop :=
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
-stack. EAX (`0`, or an error that `register` ignores) is not stated. -/
+stack. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
+blocks are unchanged, as for `__tls_get_addr`. EAX (`0`, or an error that `register` ignores) is
+not stated. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false)
 
 end
 

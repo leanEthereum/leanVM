@@ -279,7 +279,7 @@ theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   ⟨fun hs => he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
       ⟨_, List.mem_cons_self .., hs⟩,
-    (he.ready.2.2.2 i hi).2.2.2 q h⟩
+    (he.ready.2.2.2.1 i hi).2.2.2 q h⟩
 
 end
 

@@ -502,6 +502,33 @@ theorem poolPre_one [Kraken.Labels] {d : DataMem} {σ : RtState} {it : BitVec 64
     simp only [BitVec.toNat_add, BitVec.toNat_ofNat, hgl]
     omega
 
+/-- The pool of one worker at `0x4000` and `0x5000`, its worker not started, is in no live block of `σ` when
+every live block lies below `0x4000` or from `0x5018` on. -/
+theorem poolOffLive_one [Kraken.Labels] {d : DataMem} {σ : RtState}
+    (honce : ¬ WordAt d (onceAddr 0x5000 0) 4 0)
+    (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 0x4000 ∨ 0x5018 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 2 ^ 64) :
+    PoolOffLive 0x4000 0x5000 1 σ d := by
+  intro q hq b hb hin
+  have hm : 0x4000 ≤ q.toNat ∧ q.toNat < 0x5018 := by
+    rcases hq with hq | hq | ⟨i, hi, hz, -⟩
+    · simp only [InRange, poolBytes] at hq
+      bv_omega
+    · simp only [InRange, workerBytes] at hq
+      bv_omega
+    · obtain rfl : i = 0 := by omega
+      exact absurd hz honce
+  have hb' := hl b hb
+  have hq' := q.isLt
+  unfold InRange at hin
+  rw [BitVec.toNat_sub] at hin
+  have hb1 := b.1.isLt
+  rcases hb' with h | h
+  · rw [show 2 ^ 64 - b.1.toNat + q.toNat = 2 ^ 64 + (q.toNat - b.1.toNat) by omega,
+      Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)] at hin
+    omega
+  · rw [Nat.mod_eq_of_lt (by omega)] at hin
+    omega
+
 /-- The 12 words from `g` of a region at `g` whose bytes give `v` in each word. -/
 theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (BitVec.ofNat 64 g) bs)
     (hl : 104 ≤ bs.length) (hv : ∀ j < 13, ((List.range 8).map fun i ↦ (bs.getD (8 * j + i) 0).toNat * 256 ^ i).sum = v) :
@@ -625,7 +652,7 @@ theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
 theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one ?_ ?_ (fun _ h ↦ h) addr_topology addr_pool
     (by rw [addr_panic]; decide) gotAddr_dm (by decide) (by decide), ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide),
-    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch⟩
+    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, ProverAsm.Witness.Commit.poolOffLive_one ?_ (by decide)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -653,6 +680,8 @@ theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
         exact absurd this (by decide)
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
       exact ⟨mapped_at (hold 7 (by decide)) 8 8 (by decide), (word 7 (by decide) 8 8 (by decide)).trans (by decide)⟩
+  · rintro ⟨-, hz⟩
+    exact absurd ((word 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
   · rintro ⟨-, hz⟩
     exact absurd ((word 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 

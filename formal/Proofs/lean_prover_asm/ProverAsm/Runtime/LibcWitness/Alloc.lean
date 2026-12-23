@@ -223,7 +223,7 @@ theorem cxaThreadAtexit_spec (hp : Placed libc k) (hdf : DfKept) : CxaThreadAtex
   rw [lbl hp (i := 56) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [cxa]) e_cxa rfl rfl rfl (by decide)
     (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
-    ⟨h1, h2, σ, rtPost_same hpre h5 h3 _, fun _ h => h⟩
+    ⟨h1, h2, σ, rtPost_same hpre h5 h3 _, rfl⟩
 
 omit [Host] in
 /-- `MUL`'s carry: the product overflows. -/
