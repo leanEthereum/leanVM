@@ -315,6 +315,149 @@ theorem edge_cKr_cK_0 : edgeOk2 (kσ cKr cK wKr.S0) cKr cK (pOf edgeCap cKr cK) 
 theorem edge_cKr_cW_1 : edgeOk2 (kσ cKr cW wKr.S1) cKr cW (pOf edgeCap cKr cW) wKr.S1 dirtyAll = true := by
   decide +kernel
 
+
+/-! ## The calls: each call leaf's edge to the cut after it (`callOk2`)
+
+`memset` of the block's lanes (`c0`, its second leaf, to `cM0`, no results: `cM0` names only callee-saved
+registers), `memcpy` of the lanes to the states (`cL j` to `cC1`), `memset` of the 4-way lanes (`cGr q` to `cM1 q`),
+`keccak_f` (`cK` to `cKr`); the last three with the caller-saved registers results (`cRes`), each callee's writes
+in the frame within `clim`. -/
+
+/-- The caller-saved registers, each its ghost. -/
+def cRes : List (Reg64 × Nat) :=
+  [Reg64.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11].map fun r => (r, 100 + r.idx)
+
+/-- A call edge's ghosts. -/
+def cσ (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
+  ProverAsm.Layout.FillJob.Block.mkσ edgeCap (res.map (·.2)) A B S
+
+theorem call_c0_cM0 : callOk2 (cσ [] c0 cM0 w0.S1) [] [] c0 cM0 (pOf edgeCap c0 cM0) w0.S1 dirtyAll
+    [(0, 3600, 10000)] [] = true := by
+  decide +kernel
+theorem call_cL0_cC1 : callOk2 (cσ cRes (cL 0) cC1 wL0.S1) cRes [] (cL 0) cC1 (pOf edgeCap (cL 0) cC1) wL0.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL1_cC1 : callOk2 (cσ cRes (cL 1) cC1 wL1.S1) cRes [] (cL 1) cC1 (pOf edgeCap (cL 1) cC1) wL1.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL2_cC1 : callOk2 (cσ cRes (cL 2) cC1 wL2.S1) cRes [] (cL 2) cC1 (pOf edgeCap (cL 2) cC1) wL2.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL3_cC1 : callOk2 (cσ cRes (cL 3) cC1 wL3.S1) cRes [] (cL 3) cC1 (pOf edgeCap (cL 3) cC1) wL3.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL4_cC1 : callOk2 (cσ cRes (cL 4) cC1 wL4.S1) cRes [] (cL 4) cC1 (pOf edgeCap (cL 4) cC1) wL4.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL5_cC1 : callOk2 (cσ cRes (cL 5) cC1 wL5.S1) cRes [] (cL 5) cC1 (pOf edgeCap (cL 5) cC1) wL5.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL6_cC1 : callOk2 (cσ cRes (cL 6) cC1 wL6.S1) cRes [] (cL 6) cC1 (pOf edgeCap (cL 6) cC1) wL6.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL7_cC1 : callOk2 (cσ cRes (cL 7) cC1 wL7.S1) cRes [] (cL 7) cC1 (pOf edgeCap (cL 7) cC1) wL7.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL8_cC1 : callOk2 (cσ cRes (cL 8) cC1 wL8.S1) cRes [] (cL 8) cC1 (pOf edgeCap (cL 8) cC1) wL8.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL9_cC1 : callOk2 (cσ cRes (cL 9) cC1 wL9.S1) cRes [] (cL 9) cC1 (pOf edgeCap (cL 9) cC1) wL9.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL10_cC1 : callOk2 (cσ cRes (cL 10) cC1 wL10.S1) cRes [] (cL 10) cC1 (pOf edgeCap (cL 10) cC1) wL10.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL11_cC1 : callOk2 (cσ cRes (cL 11) cC1 wL11.S1) cRes [] (cL 11) cC1 (pOf edgeCap (cL 11) cC1) wL11.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL12_cC1 : callOk2 (cσ cRes (cL 12) cC1 wL12.S1) cRes [] (cL 12) cC1 (pOf edgeCap (cL 12) cC1) wL12.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL13_cC1 : callOk2 (cσ cRes (cL 13) cC1 wL13.S1) cRes [] (cL 13) cC1 (pOf edgeCap (cL 13) cC1) wL13.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL14_cC1 : callOk2 (cσ cRes (cL 14) cC1 wL14.S1) cRes [] (cL 14) cC1 (pOf edgeCap (cL 14) cC1) wL14.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL15_cC1 : callOk2 (cσ cRes (cL 15) cC1 wL15.S1) cRes [] (cL 15) cC1 (pOf edgeCap (cL 15) cC1) wL15.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL16_cC1 : callOk2 (cσ cRes (cL 16) cC1 wL16.S1) cRes [] (cL 16) cC1 (pOf edgeCap (cL 16) cC1) wL16.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL17_cC1 : callOk2 (cσ cRes (cL 17) cC1 wL17.S1) cRes [] (cL 17) cC1 (pOf edgeCap (cL 17) cC1) wL17.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL18_cC1 : callOk2 (cσ cRes (cL 18) cC1 wL18.S1) cRes [] (cL 18) cC1 (pOf edgeCap (cL 18) cC1) wL18.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL19_cC1 : callOk2 (cσ cRes (cL 19) cC1 wL19.S1) cRes [] (cL 19) cC1 (pOf edgeCap (cL 19) cC1) wL19.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL20_cC1 : callOk2 (cσ cRes (cL 20) cC1 wL20.S1) cRes [] (cL 20) cC1 (pOf edgeCap (cL 20) cC1) wL20.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL21_cC1 : callOk2 (cσ cRes (cL 21) cC1 wL21.S1) cRes [] (cL 21) cC1 (pOf edgeCap (cL 21) cC1) wL21.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL22_cC1 : callOk2 (cσ cRes (cL 22) cC1 wL22.S1) cRes [] (cL 22) cC1 (pOf edgeCap (cL 22) cC1) wL22.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL23_cC1 : callOk2 (cσ cRes (cL 23) cC1 wL23.S1) cRes [] (cL 23) cC1 (pOf edgeCap (cL 23) cC1) wL23.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL24_cC1 : callOk2 (cσ cRes (cL 24) cC1 wL24.S1) cRes [] (cL 24) cC1 (pOf edgeCap (cL 24) cC1) wL24.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL25_cC1 : callOk2 (cσ cRes (cL 25) cC1 wL25.S1) cRes [] (cL 25) cC1 (pOf edgeCap (cL 25) cC1) wL25.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL26_cC1 : callOk2 (cσ cRes (cL 26) cC1 wL26.S1) cRes [] (cL 26) cC1 (pOf edgeCap (cL 26) cC1) wL26.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL27_cC1 : callOk2 (cσ cRes (cL 27) cC1 wL27.S1) cRes [] (cL 27) cC1 (pOf edgeCap (cL 27) cC1) wL27.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL28_cC1 : callOk2 (cσ cRes (cL 28) cC1 wL28.S1) cRes [] (cL 28) cC1 (pOf edgeCap (cL 28) cC1) wL28.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL29_cC1 : callOk2 (cσ cRes (cL 29) cC1 wL29.S1) cRes [] (cL 29) cC1 (pOf edgeCap (cL 29) cC1) wL29.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL30_cC1 : callOk2 (cσ cRes (cL 30) cC1 wL30.S1) cRes [] (cL 30) cC1 (pOf edgeCap (cL 30) cC1) wL30.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cL31_cC1 : callOk2 (cσ cRes (cL 31) cC1 wL31.S1) cRes [] (cL 31) cC1 (pOf edgeCap (cL 31) cC1) wL31.S1
+    dirtyAll [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+theorem call_cGr0_cM1 : callOk2 (cσ cRes (cGr 0) (cM1 0) wGr0.S0) cRes [] (cGr 0) (cM1 0)
+    (pOf edgeCap (cGr 0) (cM1 0)) wGr0.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr1_cM1 : callOk2 (cσ cRes (cGr 1) (cM1 1) wGr1.S0) cRes [] (cGr 1) (cM1 1)
+    (pOf edgeCap (cGr 1) (cM1 1)) wGr1.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr2_cM1 : callOk2 (cσ cRes (cGr 2) (cM1 2) wGr2.S0) cRes [] (cGr 2) (cM1 2)
+    (pOf edgeCap (cGr 2) (cM1 2)) wGr2.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr3_cM1 : callOk2 (cσ cRes (cGr 3) (cM1 3) wGr3.S0) cRes [] (cGr 3) (cM1 3)
+    (pOf edgeCap (cGr 3) (cM1 3)) wGr3.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr4_cM1 : callOk2 (cσ cRes (cGr 4) (cM1 4) wGr4.S0) cRes [] (cGr 4) (cM1 4)
+    (pOf edgeCap (cGr 4) (cM1 4)) wGr4.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr5_cM1 : callOk2 (cσ cRes (cGr 5) (cM1 5) wGr5.S0) cRes [] (cGr 5) (cM1 5)
+    (pOf edgeCap (cGr 5) (cM1 5)) wGr5.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr6_cM1 : callOk2 (cσ cRes (cGr 6) (cM1 6) wGr6.S0) cRes [] (cGr 6) (cM1 6)
+    (pOf edgeCap (cGr 6) (cM1 6)) wGr6.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cGr7_cM1 : callOk2 (cσ cRes (cGr 7) (cM1 7) wGr7.S0) cRes [] (cGr 7) (cM1 7)
+    (pOf edgeCap (cGr 7) (cM1 7)) wGr7.S0 dirtyAll [(0, 1768, 2568)] [] = true := by
+  decide +kernel
+theorem call_cK_cKr : callOk2 (cσ cRes cK cKr wK.S0) cRes [] cK cKr (pOf edgeCap cK cKr) wK.S0 dirtyAll
+    [(0, 10000, 16400)] [] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Layout.FillJob.Keccak
