@@ -182,6 +182,26 @@ sym_walk w_cKc1 := run code jumpTargets cutsB (cKc 1).i (cKc 1).S
 
 sym_walk w_cKc2 := run code jumpTargets cutsB (cKc 2).i (cKc 2).S
 
+/-- The jobs' length one more, at the new job. -/
+def σNn : List (Nat × Sym) := [(83, addS (.var 83) (.lit 1))]
+
+/-- The writes of the new job's leaf: the frame below the pushes, the job's slot (region 8). -/
+def limN : List (Nat × Nat × Nat) := limO ++ [(8, 0, 16)]
+
+/-- The new job's two words: the column, `κ`. -/
+def jobW : List Write := [⟨8, 0, 8, .var 96⟩, ⟨8, 8, 8, .var 93⟩]
+
+/-- `cN s`'s walk: the loop's step, the job written to its slot and the jobs' length one more. -/
+def cNChk (s : Nat) (S : SState) : Bool :=
+  edgeOk2 σNn (cN s) (cKs s) 8 S limN && ((cN s).dirty ++ limO).all (covered σNn [] (cN s) (cKs s)) &&
+    Forms.wordsChk S false jobW
+
+theorem w_cN0_ok : cNChk 0 w_cN0.S0 = true := by decide +kernel
+
+theorem w_cN1_ok : cNChk 1 w_cN1.S0 = true := by decide +kernel
+
+theorem w_cN2_ok : cNChk 2 w_cN2.S0 = true := by decide +kernel
+
 theorem w_cQ00_ok : cQ0Chk 0 w_cQ00.S0 w_cQ00.S1 = true := by heavy_decide
 
 theorem w_cQ0h0_ok : cQ0hChk 0 w_cQ0h0.S0 w_cQ0h0.S1 = true := by heavy_decide

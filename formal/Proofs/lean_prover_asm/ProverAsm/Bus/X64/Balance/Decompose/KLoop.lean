@@ -188,6 +188,47 @@ theorem bCut_nib {s i : Nat} {blk : Sym} {extra : List (Nat × Nat)} {regs : Lis
 omit [Host] in
 theorem c0_rs : c0.rs = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := rfl
 
+/-- **A leaf into a cut of the blocks loop** (`B`, as `bCut` makes it) writing `lim`, its new regions (from 8)
+given (`Fresh2`) and the bytes it may have changed in `B`'s dirty ranges or the heap part (`hcov`). -/
+theorem bq_core (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) {extra : List (Nat × Nat)} {σ : List (Nat × Sym)}
+    (hBrs : B.rs = c0.rs ++ (140, 16) :: extra) {al : List (Sym × Nat × Int)} (hBal : B.aliases = nibA :: al)
+    (hBbd : B.bounds = alignD ++ [alignFact 7 16]) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {lim : List (Nat × Nat × Nat)} (he : edgeOk2 σ A B 8 Sy lim = true)
+    (h17 : gOf σ (A.envAt k g st.data) 17 = g 17) (h140 : gOf σ (A.envAt k g st.data) 140 = nibAt)
+    (hal : ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hF : Fresh2 m0 st'.data (Out σ0 S pool wp T sc a m0) B (gOf σ (A.envAt k g st.data)) 8)
+    (hcov : ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x ∨ Hp σ0 m0 g x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨
+        Hp σ0 m0 (gOf σ (A.envAt k g st.data)) x)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have hreg : ∀ g' r, (B.regions g')[r]? =
+      ((c0.rs ++ (140, 16) :: extra)[r]?).map fun (p : Nat × Nat) => (g' p.1, p.2) :=
+    fun g' r => (Cut.regions_get B.toCut g' r).trans (by rw [hBrs])
+  have h7 : ∀ g', (B.regions g')[7]? = some (g' 140, 16) := fun g' => by rw [hreg, c0_rs]; rfl
+  have h0 : B.rs[0]? = some (17, fsz + 72) := by rw [hBrs, c0_rs]; rfl
+  refine hA.next (σ := σ) (p := 8) (lim := lim) hm hpc he hF (fun q hq => ?_) (fun q hq => ?_) hcov hP
+  · rw [hBal, List.mem_cons] at hq
+    rcases hq with rfl | hq
+    swap
+    · exact hal q hq
+    show (Kraken.Labels.label! ".LCPI332_6").toBitVec =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0
+    rw [Env.base_eq (h7 _), BitVec.ofInt_ofNat, BitVec.add_zero, h140]
+  · rw [hBbd] at hq
+    rcases List.mem_append.mp hq with hq | hq
+    · exact alignD_ok h hS (region0 (c := B) h0 (h17.trans (base17 hA))) q hq
+    · rw [List.mem_singleton] at hq
+      subst hq
+      show (BinOp.apply .and .W64 ((B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0)
+        (BitVec.ofNat 64 15)).toNat < 1
+      rw [Env.base_eq (h7 _), and15_toNat, BitVec.ofInt_ofNat, BitVec.add_zero, h140, (nib_facts h hS).2.2.2.1]
+      decide
+
 /-- **A leaf that writes nothing into a cut of the blocks loop** (`B`, as `bCut` makes it), its new regions (from 8)
 given (`Fresh2`). -/
 theorem kq_core (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A B : Cut2}
@@ -205,34 +246,9 @@ theorem kq_core (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
   simp only [quietChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
-  have hdm : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
-  have hreg : ∀ g' r, (B.regions g')[r]? =
-      ((c0.rs ++ (140, 16) :: extra)[r]?).map fun (p : Nat × Nat) => (g' p.1, p.2) :=
-    fun g' r => (Cut.regions_get B.toCut g' r).trans (by rw [hBrs])
-  have h7 : ∀ g', (B.regions g')[7]? = some (g' 140, 16) := fun g' => by rw [hreg, c0_rs]; rfl
-  have h0 : B.rs[0]? = some (17, fsz + 72) := by rw [hBrs, c0_rs]; rfl
-  refine hA.next (σ := σ) (p := 8) (lim := []) hm hpc he hF (fun q hq => ?_)
-    (fun q hq => ?_) (fun x hx => ?_) (hP hdm)
-  · rw [hBal, List.mem_cons] at hq
-    rcases hq with rfl | hq
-    swap
-    · exact hal q hq
-    show (Kraken.Labels.label! ".LCPI332_6").toBitVec =
-      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0
-    rw [Env.base_eq (h7 _), BitVec.ofInt_ofNat, BitVec.add_zero, h140]
-  · rw [hBbd] at hq
-    rcases List.mem_append.mp hq with hq | hq
-    · exact alignD_ok h hS (region0 (c := B) h0 (h17.trans (base17 hA))) q hq
-    · rw [List.mem_singleton] at hq
-      subst hq
-      show (BinOp.apply .and .W64 ((B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0)
-        (BitVec.ofNat 64 15)).toNat < 1
-      rw [Env.base_eq (h7 _), and15_toNat, BitVec.ofInt_ofNat, BitVec.add_zero, h140, (nib_facts h hS).2.2.2.1]
-      decide
-  · rcases hx with hx | hx
-    · exact .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)
-    · exact .inr hx
-
+  exact bq_core h hS hA hm hBrs hBal hBbd hpc he h17 h140 hal hF
+    (fun x hx => hx.imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcv hx)
+    (hP (hm.dmem_eq_ro hA.wf hmem))
 
 /-- **A leaf that writes nothing into a cut of the blocks loop** (`B`, as `bCut` makes it) whose new regions (from 8,
 `extra`) are read-only, each with its facts. -/
@@ -417,7 +433,6 @@ theorem kTag_eval [Kraken.Labels] {env : Env} {x : BitVec 64} {c : Coord} (hb : 
     rfl
   simp only [kTag, SBool.eval, Sym.eval, hl]
   cases c <;> simp only [coordTag, colOf, Option.isNone_some, Option.isNone_none] <;> decide
-
 
 /-- Region `r`'s base at a cut, its ghost. -/
 theorem cut_base {c : Cut2} {g : Nat → BitVec 64} {d : MachineData} {r j n : Nat} (hr : c.rs[r]? = some (j, n)) :

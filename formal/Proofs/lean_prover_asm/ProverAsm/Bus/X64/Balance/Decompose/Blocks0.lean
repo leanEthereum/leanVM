@@ -87,6 +87,47 @@ theorem limO_stack (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   rw [inRange_iff (by rw [hloS]; omega), hloS]
   omega
 
+/-- **The side's facts across a leaf that writes the entry's stack and the blocks `W g`**: each byte of its writes'
+ranges `lim` on the stack or in `W g`, the ghosts below 81 and the written blocks kept. The blocks `W g` were the
+runtime's at the entry or not data memory, so none of the inputs, the GOT slots or the runtime's now. -/
+theorem psideW_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : s ≤ 3)
+    {W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+      Prop}
+    {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g g' : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
+    (hP : PSide rt S σ0 m0 a s W Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hlim : ∀ p, InLim (A.envAt k g st.data) lim p → scratchRet m0 S p ∨ InBlk (W g) p)
+    (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks σ0 m0 σ st.data (W g ++ L) →
+      (∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data →
+        Q' r cs L g' st'.data) :
+    PSide rt S σ0 m0 a s W' Q' g' st'.data := by
+  have hso := hm.sameOutside_within hA.wf hw
+  have hk := hm.kept_ro hA.wf
+  have hchg : ∀ p, st'.data.dmem.get? p ≠ st.data.dmem.get? p → scratchRet m0 S p ∨ InBlk (W g) p := fun p hne =>
+    hlim p (Classical.byContradiction fun hn => hne (hso p hn))
+  have hpre := pre_rt h
+  obtain ⟨-, -, -, σ1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, hB1, -⟩ := id hP
+  have hWsrc : ∀ p, InBlk (W g) p → σ0.own p ∨ Unm m0 p := fun p hp => (blk_byte hB1 hp.left).1
+  refine PSide.keepW h hs hP (by rw [hm.df]; exact hP.1) (fun p hp => ?_) (fun σ L hrt hB => ?_) hk hchg hg hW hQ
+  · obtain ⟨hno, hsc, hmp⟩ := input_facts h hp
+    have hkp : st'.data.dmem.get? p = st.data.dmem.get? p := Classical.byContradiction fun hne =>
+      (hchg p hne).elim hsc fun hb => not_src hmp hno (hWsrc p hb)
+    exact hkp.trans (hP.2.1 p hp)
+  · refine hrt.frame hso hk (fun p hp => ?_) fun l hl i hi hp => ?_
+    · rcases hlim p hp with hs | hb
+      · exact entry_not_own hrt (stack_entry h hs).1 (stack_entry h hs).2
+      · exact (blk_byte hB hb.left).2.1
+    · obtain ⟨hw8, -, hno⟩ := hpre.2.2.2.2.1.1 l hl
+      rcases hlim _ hp with hs | hb
+      · exact hpre.2.2.2.2.2 l hl i hi hs
+      · have hm8 : (m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome := by
+          rw [WordAt.get? hw8 hi]; rfl
+        exact not_src hm8 (hno i hi) (hWsrc _ hb)
+
 /-- **The side's facts across a leaf from a cut whose region 0 is the frame**, writing `limO`, the ghosts below 81
 and the written blocks kept. -/
 theorem psideO_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s ≤ 3)
@@ -102,17 +143,10 @@ theorem psideO_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks σ0 m0 σ st.data (W g ++ L) →
       (∀ q, InBlk (W g ++ L) q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data →
         Q' r cs L g' st'.data) :
-    PSide rt S σ0 m0 a s W' Q' g' st'.data := by
-  have hso := hm.sameOutside_within hA.wf hw
-  have hk := hm.kept_ro hA.wf
-  have hchg : ∀ p, st'.data.dmem.get? p ≠ st.data.dmem.get? p → scratchRet m0 S p := fun p hne =>
-    limO_stack h hS h0 (Classical.byContradiction fun hn => hne (hso p hn))
-  have hpre := pre_rt h
-  refine PSide.keep h hs hP (by rw [hm.df]; exact hP.1) (fun p hp => ?_) (fun σ hrt => ?_) hk hchg hg hW hQ
-  · refine (Classical.byContradiction fun hne => (input_facts h hp).2.1 (hchg p hne)).trans (hP.2.1 p hp)
-  · refine hrt.frame hso hk (fun p hp => ?_) fun l hl i hi hp => hpre.2.2.2.2.2 l hl i hi (limO_stack h hS h0 hp)
-    have hs' := limO_stack h hS h0 hp
-    exact entry_not_own hrt (stack_entry h hs').1 (stack_entry h hs').2
+    PSide rt S σ0 m0 a s W' Q' g' st'.data :=
+  psideW_leaf h hs hA hP hm hw (fun _ hp => .inl (limO_stack h hS h0 hp)) hg hW fun σ r cs L hDS hB _ hq =>
+    hQ σ r cs L hDS hB (blk_kept h hB fun p hne => limO_stack h hS h0
+      (Classical.byContradiction fun hn => hne (hm.sameOutside_within hA.wf hw p hn))) hq
 
 /-- Region 0 of a cut whose first region is the frame. -/
 theorem region0 {c : Cut2} (h0 : c.rs[0]? = some (17, fsz + 72)) {g : Nat → BitVec 64}

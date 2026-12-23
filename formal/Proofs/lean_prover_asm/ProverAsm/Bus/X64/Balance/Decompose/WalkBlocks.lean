@@ -33,9 +33,6 @@ sym_walk w_cD1 := run code jumpTargets cutsB (cD 1).i (cD 1).S
 
 sym_walk w_cD2 := run code jumpTargets cutsB (cD 2).i (cD 2).S
 
-/-- The writes of a leaf from `cO s`: the frame below the pushes. -/
-def limO : List (Nat × Nat × Nat) := [(0, 0, 2416)]
-
 /-- The head's walk to `cO s`: an edge that writes nothing, `cO s`'s new region from 7 on. -/
 def cDChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 [] (cD s) (cO s) 7 S [] && ((cD s).dirty ++ []).all (covered [] [] (cD s) (cO s)) && S.mem.isEmpty

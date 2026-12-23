@@ -178,7 +178,8 @@ theorem PSide.keepW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     {W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
       Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s W Q g d)
-    (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt σ0 m0 σ d → RtAt rt σ0 m0 σ d')
+    (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem)
+    (hrt : ∀ σ L, RtAt rt σ0 m0 σ d → Blocks σ0 m0 σ d (W g ++ L) → RtAt rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem)
     (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p ∨ InBlk (W g) p)
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
@@ -206,8 +207,8 @@ theorem PSide.keepW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
       · exact hsrc _ (hnew i (by omega)).1 (hWf x hx i hi)
   have hsame : SameOutside d.dmem d'.dmem fun p => scratchRet m0 S p ∨ InBlk (W g) p := fun p hp =>
     Classical.byContradiction fun hne => hp (hchg p hne)
-  refine ⟨hdf, hin, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ, hrt σ hrt0, hk0.trans hk, w, beta, zeta,
-    sp, bytes, hM, hS'.ghosts fun j _ hj => hg j (by omega), fun j hj => ?_, fs, cs, sp', bytes', hrun,
+  refine ⟨hdf, hin, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ, hrt σ L hrt0 hB, hk0.trans hk, w, beta,
+    zeta, sp, bytes, hM, hS'.ghosts fun j _ hj => hg j (by omega), fun j hj => ?_, fs, cs, sp', bytes', hrun,
     ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, fun x hx i hi => ?_, L,
     by rw [hW]; exact hB.step (fun _ h => h) hk fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2, ?_, fun l hl => ?_,
     fun l h1 h2 => ?_, hQ σ (w, beta, zeta) cs L hS hB hLk hq⟩
@@ -243,8 +244,8 @@ theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d → Blocks σ0 m0 σ d (W g ++ L) →
       (∀ q, InBlk (W g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
     PSide rt S σ0 m0 a s W' Q' g' d' :=
-  PSide.keepW h hs hP hdf hin hrt hk (fun p hne => .inl (hchg p hne)) hg hW fun σ r cs L hDS hB _ hq =>
-    hQ σ r cs L hDS hB (blk_kept h hB hchg) hq
+  PSide.keepW h hs hP hdf hin (fun σ _ hr _ => hrt σ hr) hk (fun p hne => .inl (hchg p hne)) hg hW
+    fun σ r cs L hDS hB _ hq => hQ σ r cs L hDS hB (blk_kept h hB hchg) hq
 
 end
 

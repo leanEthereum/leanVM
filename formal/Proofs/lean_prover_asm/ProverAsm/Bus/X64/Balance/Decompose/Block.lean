@@ -308,6 +308,9 @@ def cJw (s : Nat) : Cut2 :=
 /-- **The side's end** (5314), the jobs freed. -/
 def cS (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
 
+/-- The writes of a leaf from `cO s`: the frame below the pushes. -/
+def limO : List (Nat × Nat × Nat) := [(0, 0, 2416)]
+
 /-- A leaf from `A` to `B` under `σ`, `B`'s new regions from `p` on, that writes nothing. -/
 def quietChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) : Bool :=
   edgeOk2 σ A B p S [] && (A.dirty ++ []).all (covered σ [] A B) && S.mem.isEmpty
