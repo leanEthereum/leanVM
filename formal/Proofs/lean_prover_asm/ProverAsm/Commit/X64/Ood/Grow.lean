@@ -472,7 +472,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       (ha.resolve_right fun h => h)),
     σ', lines, p, zcap, zp, h', ⟨hDall, ⟨?_, ?_, ?_, fun b hb => ?_, rfl, fun i hi => absurd hi (Nat.not_lt_zero _),
       ?_⟩, by omega, ⟨?_, fun _ => hnbL.1⟩, fun q hq => ⟨fun hz' => Fragment.not_apart hnbL.2.2
-        hfr.1.2.1 hq hz' hzA, ?_⟩, ?_, ?_⟩, hlimbs, hdf'⟩
+        hfr.1.2.1 hq hz' hzA, ?_⟩, fun q hq hr => ?_, ?_, ?_⟩, hlimbs, hdf'⟩
   · -- the sponge's state
     have hSS : ProverAsm.Statement.Transcript.stateSize = 240 := rfl
     exact ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hso fun i hi => hpsK i (by omega) (.inl (by omega))
@@ -524,6 +524,26 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       · exact .inr (.inr (.inl ⟨_, List.mem_singleton_self _, h1⟩))
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hq
     exact hbyte i hi
+  · -- no byte of the new block is one the pool read at the start
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hq
+    have hbufOff : ¬ InRange buf cap (h'.ptr + BitVec.ofNat 64 i) := fun hin =>
+      (hpr0 _ hr).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
+    rcases hmoved with heq | hh
+    · have hm' : (h'.ptr, 1 * h'.cap.toNat) ∈ (heap0 buf cap p).proof.block 1 := by
+        rw [← heq, hpvb]; exact List.mem_singleton_self _
+      have he := hob _ hm'
+      simp only [Prod.mk.injEq, Nat.one_mul] at he
+      obtain ⟨hp', hc⟩ := he
+      rw [hp'] at hbufOff
+      exact hbufOff (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega))
+    · rcases ((hh _ (by rw [hpvb]; exact List.mem_singleton_self _)).2.2 i (by simp only; omega)).1 with
+        ho | hn | ⟨r, hr', hin⟩
+      · exact poolReads_not_own h hrt hD hr ho
+      · have := PoolReady.reads_mapped hready hr
+        rw [Option.isNone_iff_eq_none.mp (ProverAsm.Transcript.X64Tier.none_of_kept hk hn)] at this
+        cases this
+      · rw [hob r hr'] at hin
+        exact hbufOff hin
   · -- the challenges, kept
     obtain ⟨dz, hv, hzc, hzp, hag⟩ := hz
     refine ⟨dz, hv, hzc, hzp, fun q hq => (hso q fun hw' => ?_).trans (hag q hq)⟩
@@ -556,11 +576,11 @@ theorem Room.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p zcap zp :
     {d d' : MachineData} (h : Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d)
     (hk : Kept d.dmem d'.dmem) (hs : ∀ q, d'.dmem.get? q = d.dmem.get? q) :
     Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
-  obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
+  obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
   have hso : SameOutside d.dmem d'.dmem (fun _ => False) := fun q _ => hs q
   refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep hps hk hso (fun _ h => h.elim) fun b hb => ?_, hroom,
-    ⟨hmv.imp id fun hh b hb => Handed.keep (hh b hb) hk, hlv⟩, hbo,
+    ⟨hmv.imp id fun hh b hb => Handed.keep (hh b hb) hk, hlv⟩, hbo, hpr,
     ⟨dz, hv, hzc, hzp, fun q hq => (hs q).trans (hag q hq)⟩, ⟨Handed.keep hfr.1 hk, hfr.2⟩⟩
   rcases List.mem_append.mp hb with hb | hb
   · rcases List.mem_append.mp hb with hb | hb
