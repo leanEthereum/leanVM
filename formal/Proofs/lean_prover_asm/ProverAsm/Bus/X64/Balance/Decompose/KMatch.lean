@@ -173,7 +173,7 @@ theorem claim_loads [Kraken.Labels] {env : Env} {d : DataMem} {L : List (BitVec 
     {cs : List ColumnClaim} {q : Nat} (hC : ClaimsIn d L g cs) (hq : q < cs.length)
     (hb : env.base 8 = off (g 35) (56 * q)) (hd : env.mem0 = d) :
     (env.load 8 24 8).toNat = cs[q].column ∧ (env.load 8 16 8).toNat = cs[q].point.length := by
-  obtain ⟨⟨p, ⟨⟨cap, -, -, h16, -⟩, -⟩, -⟩, h24, -⟩ := hC.2.2.2 q hq
+  obtain ⟨⟨p, ⟨⟨cap, -, -, h16, -⟩, -⟩, -⟩, h24, -⟩ := hC.2.2.2.1 q hq
   rw [← hd] at h16 h24
   exact ⟨by rw [load8 hb h24, toNat_ofNat_lt h24.1], by rw [load8 hb h16, toNat_ofNat_lt h16.1]⟩
 
@@ -294,10 +294,10 @@ theorem cQ0h_end (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-      have hnw := hB.nw
+      have hnw := hB.drop_mid.nw
       obtain ⟨hc, -, hq, h124, hn⟩ := hq
       have hlen : q + 1 = cs.length := by
-        rw [q0h_end hC.1 h124 hq (claims_le hnw hC.append)] at hend
+        rw [q0h_end hC.1 h124 hq (claims_le hB.right_mid.nw hC)] at hend
         exact of_decide_eq_true hend
       have h83 := hc.1.1.2.2.2.2.2.2.2.2.1.1
       refine ⟨⟨hc.1.ghosts hs hnw (fun j hj => gne j (by omega)), hc.2.1, 
@@ -355,10 +355,10 @@ theorem cQ0_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     simpa using this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw := hB.nw
+        have hnw := hB.drop_mid.nw
         obtain ⟨hc, hk0, hq, h124, hn⟩ := hq
         refine ⟨⟨hc.1.ghosts hs hnw (fun j hj => gne j (by omega)), hc.2.1, 
-            (congrArg BitVec.toNat (gne 96 (by decide))).trans hc.2.2⟩, hk0, hlt hnw hC.append hq h124, ?_, ?_, hn⟩
+            (congrArg BitVec.toNat (gne 96 (by decide))).trans hc.2.2⟩, hk0, hlt hB.right_mid.nw hC hq h124, ?_, ?_, hn⟩
         · show BinOp.apply .add .W64 (BitVec.ofNat 64 56) (g 124) = _
           simp only [BinOp.apply, low_W64, ext_W64, h124, ← BitVec.ofNat_add]
           congr 1
@@ -462,7 +462,7 @@ theorem cJh_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gne j (by omega)) fun _ r cs L _ hB _ hq => by
-      have hnw := hB.nw
+      have hnw := hB.drop_mid.nw
       obtain ⟨hc, hn, hj, h122, h123, hnot⟩ := hq
       have hJ : JobsAt _ g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
       obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) hJ hj

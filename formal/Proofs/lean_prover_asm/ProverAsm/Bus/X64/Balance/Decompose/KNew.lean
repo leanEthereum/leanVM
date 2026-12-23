@@ -44,8 +44,8 @@ theorem PSide.jobs_new {s : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s jobsW Q g d) (h0 : g 84 ≠ 0) :
     16 * (g 84).toNat < 2 ^ 63 ∧ ∃ σ1, NewBlk σ0 m0 σ1 d (g 82) (16 * (g 84).toNat) := by
   obtain ⟨-, -, -, σ, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L, hB, -⟩ := hP
-  have hx : (g 82, 16 * (g 84).toNat) ∈ jobsW g ++ L :=
-    List.mem_append_left _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton])
+  have hx : (g 82, 16 * (g 84).toNat) ∈ jobsW g ++ claimsW g ++ L :=
+    List.mem_append_left _ (List.mem_append_left _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton]))
   exact ⟨(hrt.2.1.1.2.2 _ (hB.2 _ hx).2.2).2.2.2.1, σ, (hB.2 _ hx).2.1⟩
 
 omit [Kraken.Labels] in
@@ -209,7 +209,7 @@ theorem cKs_new (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
       refine hso _ fun hp => ?_
       rcases inLim_append.mp hp with hp | hp
       · have hs' := limO_stack h hS h0r hp
-        have hq : InBlk (jobsW g ++ L0) (off (g 82) o + BitVec.ofNat 64 t) := by
+        have hq : InBlk (jobsW g ++ (claimsW g ++ L0)) (off (g 82) o + BitVec.ofNat 64 t) := by
           rw [hjw]
           exact ⟨_, List.mem_append_left _ (List.mem_singleton_self _), show (g 82).toNat ≤ _ by omega, show _ < (g 82).toNat + _ by omega⟩
         exact not_src (stack_entry h hs').1 (stack_entry h hs').2 (blk_byte hB0 hq).1

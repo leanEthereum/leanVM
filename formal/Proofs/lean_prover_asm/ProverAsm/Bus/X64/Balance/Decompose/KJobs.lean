@@ -12,9 +12,11 @@ At the blocks loop's head (`cH s`) after block `b`, the walk (`cH_walk`) reaches
 allocated (`cS_done`) or with the jobs' buffer freed (`cS_free`); a panic, the next index past `owners[s]`; the next
 block (`cBk_next`); or, at the blocks' end with jobs, the jobs loop's first job (`cJb_first`).
 
-`PJ0 s b`, at the jobs loop's first job (`cJb s`): the blocks loop's facts at its last block `b` (`PH s b`, the
-blocks' count `b + 1`) and jobs left (ghost 83 nonzero). Ghost 143 is the job's address, the jobs' buffer; region 7
-the job's 16 bytes, read-only and born.
+`PJb s j`, at job `j` of the jobs loop (`cJb s`): the transcript after the sides loop's first `s` passes and the
+first `j` jobs (`jobsRun`), the claims the side started with and those jobs' (`jobClaims`); side `s`'s forms and
+its jobs (`sideJobs`) in memory, job `j` at ghost 143; the jobs' block written (`jobsW`) and the claims' block
+(`claimsW`). Region 7 is the job's 16 bytes, read-only and born. `cJb_first` reaches `PJb s 0` from the blocks
+loop's head at its last block.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -23,16 +25,66 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
+open ProverAsm.Contract.Bus LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Bus.LeafProveBalance
 
 @[expose] public section
 
+/-- **Side `s`'s jobs** after its blocks, on the claims `cs0` it starts from. -/
+def sideJobs (a : BalanceArgs) (r : List E × E × List E) (s : Nat) (cs0 : List ColumnClaim) : List (Nat × Nat) :=
+  (blocksRun a r s cs0 (sideBlks a s).length).2
+
+/-- **The claims the jobs `js` add**: each job's column at `ζ`'s first `κ`, its multilinear there. -/
+def jobClaims (cols : Array (Array K)) (zeta : List E) (js : List (Nat × Nat)) : List ColumnClaim :=
+  js.map fun x => ⟨x.1, zeta.take x.2, mleK (cols.getD x.1 #[]) (zeta.take x.2)⟩
+
+/-- **The sides loop's first `s` passes and side `s`'s first `j` jobs.** -/
+def jobsRun (a : BalanceArgs) (r : List E × E × List E) (s j : Nat) :
+    Script (List (Array BusForm) × List ColumnClaim) :=
+  (sidesRun a r s).bind fun st =>
+    (evalJobs a.colsA r.2.2 ((sideJobs a r s st.2).take j) st.2).bind fun c => .ret (st.1, c)
+
+/-- No job done: the sides loop's passes. -/
+theorem jobsRun_zero {a : BalanceArgs} {r : List E × E × List E} {s : Nat} {sp sp' : Sponge}
+    {fs : List (Array BusForm)} {cs : List ColumnClaim} {bs : List UInt8}
+    (hr : transcriptRun (sidesRun a r s) sp = some ((fs, cs), sp', bs)) :
+    transcriptRun (jobsRun a r s 0) sp = some ((fs, cs), sp', bs) := by
+  rw [jobsRun, transcriptRun_bind, hr, Option.bind_some, List.take_zero]
+  show Option.map _ (some ((fs, cs), sp', [])) = _
+  rw [Option.map_some, List.append_nil]
+
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
-/-- **At the jobs loop's first job** (`cJb s`): the blocks loop done at its last block `b`, jobs left. -/
-def PJ0 (s b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PH rt S σ0 m0 a s b g d ∧ b + 1 = (sideBlks a s).length ∧ g 83 ≠ 0
+/-- **The jobs loop's facts at job `j` of side `s`**: the claims those the side started with (`cs0`) and its first
+`j` jobs'; side `s`'s forms in a block of `L`, its jobs at ghosts 82 to 84, job `j` one of them at ghost 143. -/
+def JbFacts (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cs0, cs = cs0 ++ jobClaims a.colsA r.2.2 ((sideJobs a r s cs0).take j) ∧ j < (sideJobs a r s cs0).length ∧
+    FormsIn d.dmem L (g (78 + s)) (blocksRun a r s cs0 (sideBlks a s).length).1 ∧
+    JobsAt d.dmem g (sideJobs a r s cs0) ∧ g 143 = off (g 82) (16 * j) ∧ r.2.2.length = (sideLay a s).mu
+
+/-- **At job `j` of side `s`** (`cJb s`). -/
+def PJb (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW (JbFacts a s j)
+
+end
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs}
+
+/-- **A side's facts under another script and other facts of its own**, the new script's run the old's. -/
+theorem PSideG.script {s : Nat} {R R' : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
+    {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+      Prop} {g : Nat → BitVec 64} {d : MachineData}
+    (hR : ∀ r sp x, transcriptRun (R r) sp = some x → transcriptRun (R' r) sp = some x)
+    (hQ : ∀ r cs L, Q r cs L g d → Q' r cs L g d) (h : PSideG rt S σ0 m0 a s R C W Q g d) :
+    PSideG rt S σ0 m0 a s R' C W Q' g d := by
+  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
+    h11, h12, h13, hq⟩ := h
+  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', hR _ _ _ h8, h9, hW, L,
+    h10, h11, h12, h13, hQ _ _ _ hq⟩
 
 end
 
@@ -59,7 +111,7 @@ theorem hEnd_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (
   exact blocks_done h hs hA.p hend'
 
 /-- **The jobs loop's first job**: from `cH s` at the blocks' end with jobs (ghost 83 nonzero) to `cJb s`, ghost 143
-the jobs' buffer, region 7 the first job; `PH s b` to `PJ0 s b`. -/
+the jobs' buffer, region 7 the first job; `PH s b` to `PJb s 0`. -/
 theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st) {Sy : SState}
@@ -67,7 +119,7 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (hok : cHJChk s Sy = true)
     (h83 : (SBool.cmp .eq .W64 (.var 83) (.lit 0)).eval ((cH s).envAt k g st.data) = false)
     (hend : (hEnd s).eval ((cH s).envAt k g st.data) = true) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJ0 rt S σ0 m0 a s b)
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a s 0)
       (gOf σJ0 ((cH s).envAt k g st.data)) st' := by
   simp only [cHJChk, Bool.and_eq_true] at hok
   obtain ⟨he, hcv⟩ := hok
@@ -82,10 +134,21 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   have hP := hA.p
   have hlen := hEnd_done h hs hA hend
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  have hP' : PH rt S σ0 m0 a s b g' st'.data :=
-    psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hP hm hw (fun j hj => gne j (by omega))
-      (jobsW_ghosts (gne 82 (by decide)) (gne 84 (by decide))) fun _ _ _ _ _ hB hLk hq =>
-        blkFacts_keep hs (fun j hj => gne j (by omega)) hB.nw hLk hq
+  have hP' : PJb rt S σ0 m0 a s 0 g' st'.data := by
+    refine PSideG.script (fun r sp x hr => by obtain ⟨⟨fs, cs⟩, sp', bs⟩ := x; exact jobsRun_zero hr) ?_
+      (psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hP hm hw (fun j hj => gne j (by omega))
+        (jobsW_ghosts (gne 82 (by decide)) (gne 84 (by decide))) fun _ _ _ _ _ hB hLk hq =>
+          blkFacts_keep hs (fun j hj => gne j (by omega)) hB.nw hLk hq)
+    intro r cs L hq
+    obtain ⟨-, -, -, hmu, -, -, -, hF, hJ, -⟩ := hq
+    dsimp only at hF hJ
+    unfold JbFacts sideJobs
+    rw [← hlen]
+    refine ⟨cs, by rw [List.take_zero]; simp [jobClaims], ?_, hF, hJ,
+      by rw [g143, gne 82 (by decide)]; simp [off], hmu⟩
+    have := hJ.1
+    have : (g' 83).toNat ≠ 0 := fun he => h83' ((gne 83 (by decide)).symm.trans (BitVec.eq_of_toNat_eq he))
+    omega
   -- region 7, the first job: 16 bytes of the jobs' block
   obtain ⟨-, σ1, r0, cs0, L0, hB0, -, -, hq0⟩ := PSide.parts hP
   have hJ : JobsAt st.data.dmem g (blocksRun a r0 s cs0 (b + 1)).2 := hq0.2.2.2.2.2.2.2.2.1
@@ -123,7 +186,7 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
           fun hn => absurd (show 7 ∈ (cJb s).born from List.mem_singleton_self 7) hn,
           fun _ => hR.2.2.2.2.2 rfl⟩
   refine hA.next (σ := σJ0) (p := 7) (lim := limO) hm hpc he hF (fun q hq => by rw [cJb_aliases] at hq; cases hq)
-    (fun q hq => ?_) (fun x hx => ?_) ⟨hP', hlen, fun he => h83' ((gne 83 (by decide)).symm.trans he)⟩
+    (fun q hq => ?_) (fun x hx => ?_) hP'
   · rw [cJb_bounds] at hq
     exact alignD_ok h hS (region0 (c := cJb s) rfl ((gne 17 (by decide)).trans (base17 hA))) q hq
   · rcases hx with hx | hx
@@ -132,14 +195,14 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
 
 /-- **`cH s`'s walk**: a panic's stop (the next index past `owners[s]`), the side's end (`cS s`, `PDec (s + 1)`: no
 jobs, the jobs' buffer freed if any), the next block (`cBk s`, `PBk s (b + 1)`) or the jobs loop's first job
-(`cJb s`, `PJ0 s b`). -/
+(`cJb s`, `PJb s 0`). -/
 theorem cH_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
     (hfree : FreeSpec rt Sr) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st) ∨
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s (b + 1)) g st) ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJ0 rt S σ0 m0 a s b) g st) st := by
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a s 0) g st) st := by
   have hS : fsz ≤ S := by omega
   have go : ∀ {S0 S1 S2 S3 S4 : SState}, run code jumpTargets cutsB (cH s).i (cH s).S = some
       [⟨[(.cmp .eq .W64 (.var 84) (.lit 0), true), (.cmp .eq .W64 (.var 83) (.lit 0), true), (hEnd s, true)], S0,
@@ -153,7 +216,7 @@ theorem cH_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
       Eventually (step1 Host.exe) (fun st => AtStop st ∨
         (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st) ∨
         (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s (b + 1)) g st) ∨
-        ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJ0 rt S σ0 m0 a s b) g st) st :=
+        ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a s 0) g st) st :=
     fun hw cS0 cF cJ cN => by
       simp only [cHFChk, Bool.and_eq_true] at cF
       simp only [cHNChk, Bool.and_eq_true] at cN

@@ -40,11 +40,22 @@ def ClaimIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (c : Col
   (∃ p, VecEAt d a p c.point ∧ InBlks L p (24 * c.point.length)) ∧ UsizeAt d (off a 24) c.column ∧
     BytesAt d (off a 32) c.value.toBytes
 
+/-- **The claims' block**, at a nonzero capacity (ghost 34): the buffer (35), 56 bytes a claim. -/
+def claimsW (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
+  if g 34 = 0 then [] else [(g 35, 56 * (g 34).toNat)]
+
 /-- **The claims** `cs` in the `Vec` at ghosts 34 (capacity), 35 (buffer), 36 (length), the buffer and the points'
-within blocks of `L`. -/
+within blocks of `L`; the buffer dangling (`8`) at capacity `0`. -/
 def ClaimsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
   (g 36).toNat = cs.length ∧ cs.length ≤ (g 34).toNat ∧ InBlks L (g 35) (56 * cs.length) ∧
-    ∀ i (h : i < cs.length), ClaimIn d L (off (g 35) (56 * i)) cs[i]
+    (∀ i (h : i < cs.length), ClaimIn d L (off (g 35) (56 * i)) cs[i]) ∧ (g 34 = 0 → g 35 = BitVec.ofNat 64 8)
+
+/-- **The claims on ghosts that agree at 34 to 36.** -/
+theorem ClaimsIn.ghosts {d : DataMem} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {cs : List ColumnClaim}
+    (h34 : g' 34 = g 34) (h35 : g' 35 = g 35) (h36 : g' 36 = g 36) (h : ClaimsIn d L g cs) : ClaimsIn d L g' cs := by
+  unfold ClaimsIn at *
+  rw [h34, h35, h36]
+  exact h
 
 /-- **The `BusForm` at `a`** is `f`, its coefficients' and its products' buffers within blocks of `L`. -/
 def FormIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (f : BusForm) : Prop :=
@@ -63,8 +74,8 @@ theorem InBlks.mono {L L' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (
 /-- **The claims within more blocks.** -/
 theorem ClaimsIn.mono {d : DataMem} {L L' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim}
     (h : ClaimsIn d L g cs) (hL : ∀ x ∈ L, x ∈ L') : ClaimsIn d L' g cs :=
-  ⟨h.1, h.2.1, h.2.2.1.mono hL, fun i hi => have hc := h.2.2.2 i hi
-    ⟨hc.1.imp fun _ hp => ⟨hp.1, hp.2.mono hL⟩, hc.2⟩⟩
+  ⟨h.1, h.2.1, h.2.2.1.mono hL, fun i hi => have hc := h.2.2.2.1 i hi
+    ⟨hc.1.imp fun _ hp => ⟨hp.1, hp.2.mono hL⟩, hc.2⟩, h.2.2.2.2⟩
 
 theorem ClaimsIn.append {d : DataMem} {L M : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim}
     (h : ClaimsIn d L g cs) : ClaimsIn d (M ++ L) g cs :=
@@ -100,27 +111,58 @@ theorem not_inBlk_nil {q : BitVec 64} : ¬InBlk [] q := fun ⟨_, hx, _⟩ => no
 theorem wFree_nil {a : BalanceArgs} {w zeta : List E} {g : Nat → BitVec 64} : WFree a w zeta g [] :=
   ⟨fun _ _ _ _ => not_inBlk_nil, fun _ _ => not_inBlk_nil⟩
 
+/-- `WFree` of fewer bytes. -/
+theorem WFree.mono {a : BalanceArgs} {w zeta : List E} {g : Nat → BitVec 64} {W W' : List (BitVec 64 × Nat)}
+    (h : WFree a w zeta g W) (hW : ∀ p, InBlk W' p → InBlk W p) : WFree a w zeta g W' :=
+  ⟨fun x hx i hi hb => h.1 x hx i hi (hW _ hb), fun j hj hb => h.2 j hj (hW _ hb)⟩
+
+theorem not_inBlk_append {X Y : List (BitVec 64 × Nat)} {p : BitVec 64} (hX : ¬InBlk X p) (hY : ¬InBlk Y p) :
+    ¬InBlk (X ++ Y) p := fun ⟨x, hx, h1, h2⟩ =>
+  (List.mem_append.mp hx).elim (fun hx => hX ⟨x, hx, h1, h2⟩) fun hx => hY ⟨x, hx, h1, h2⟩
+
+theorem claimsW_ghosts {g g' : Nat → BitVec 64} (h34 : g' 34 = g 34) (h35 : g' 35 = g 35) :
+    claimsW g' = claimsW g := by
+  rw [claimsW, claimsW, h34, h35]
+
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
-/-- **`PSide`'s facts with the runtime at `σ`.** -/
-def PSideIn (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+/-- **`PSideG`'s facts with the runtime at `σ`**: the transcript the script `R` leaves on the model's `(w, β, ζ)`,
+its claims within the claims' blocks `C g` and the blocks `L`; the blocks `W g` written, `C g` and `L` apart; the
+transcript's bytes and the data's none of `W g`'s or `C g`'s. -/
+def PSideGIn (s : Nat) (R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim))
+    (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RtAt rt σ0 m0 σ d ∧ Kept m0.dmem d.dmem ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
-        transcriptRun (sidesRun a (w, beta, zeta) s) sp = some ((fs, cs), sp', bytes') ∧
-        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d (InBlk (W g)) ∧ WFree a w zeta g (W g) ∧
-        ∃ L, Blocks σ0 m0 σ d (W g ++ L) ∧ ClaimsIn d.dmem L g cs ∧
+        transcriptRun (R (w, beta, zeta)) sp = some ((fs, cs), sp', bytes') ∧
+        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d (InBlk (W g ++ C g)) ∧ WFree a w zeta g (W g ++ C g) ∧
+        ∃ L, Blocks σ0 m0 σ d (W g ++ C g ++ L) ∧ ClaimsIn d.dmem (C g ++ L) g cs ∧
           (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
 
-/-- **What every cut of side `s`'s pass has**, with the blocks `W g` it may write and its own facts `Q`. -/
+/-- **`PSide`'s facts with the runtime at `σ`**: the sides loop's first `s` passes run, the claims' block. -/
+def PSideIn (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+    (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
+    (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PSideGIn rt S σ0 m0 a s (fun r => sidesRun a r s) claimsW W Q σ g d
+
+/-- **What every cut of side `s`'s pass has**, the transcript the script `R` leaves, the claims within the blocks
+`C g` and the ones the cut keeps, the blocks `W g` it may write and its own facts `Q`. -/
+def PSideG (s : Nat) (R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim))
+    (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+    (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, PSideGIn rt S σ0 m0 a s R C W Q σ g d
+
+/-- **What every cut of the blocks loop of side `s`'s pass has**: `PSideG` after the sides loop's first `s` passes,
+the claims' blocks the claims' block. -/
 def PSide (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, PSideIn rt S σ0 m0 a s W Q σ g d
+  PSideG rt S σ0 m0 a s (fun r => sidesRun a r s) claimsW W Q g d
 
 /-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms, if a side, still `BusForm::new`'s. -/
 def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -169,14 +211,17 @@ before give `DecNeed`. -/
 theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
     (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d) :
     PDec rt S σ0 m0 a 0 g d := by
-  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, -, -, h36⟩ := h
+  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, h34, h35, h36⟩ := h
   rw [hLc, List.nil_append] at hsn hbl
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
   rw [← List.append_nil bytes] at hT
+  have hcw : claimsW g = [] := by simp only [claimsW, h34, ↓reduceIte]
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
-    hT.weaken fun _ hq => not_inBlk_nil hq, wFree_nil, Lo, hbl,
-    ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
+    hT.weaken fun _ hq => not_inBlk_nil (by rwa [noW, hcw] at hq), by rw [noW, hcw]; exact wFree_nil, Lo,
+    by rw [noW, hcw]; exact hbl,
+    ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _), fun _ => h35⟩,
+    fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/

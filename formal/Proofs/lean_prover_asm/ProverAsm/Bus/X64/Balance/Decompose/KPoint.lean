@@ -158,7 +158,7 @@ def PPt (s b i q t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
     CFacts m0 a s b i r cs L g d ∧ ∃ hq : q < cs.length, g 125 = off (g 35) (56 * q) ∧
       NoClaim cs (kCol a s b i) (kPt a r s b) q ∧ cs[q].column = kCol a s b i ∧
       cs[q].point.length = (blkOf a s b).kappa ∧ VecEAt d.dmem (g 125) (g 126) cs[q].point ∧
-      InBlks L (g 126) (24 * cs[q].point.length) ∧ t < (blkOf a s b).kappa ∧
+      InBlks (claimsW g ++ L) (g 126) (24 * cs[q].point.length) ∧ t < (blkOf a s b).kappa ∧
       g 127 = BitVec.ofNat 64 (16 + 24 * t) ∧ g 128 = off (g 126) (24 * t) ∧ g 129 = off (g 55) (24 * t) ∧
       g 130 = BitVec.ofNat 64 ((blkOf a s b).kappa - t) ∧ ∀ u < t, cs[q].point[u]? = r.2.2[u]?
 
@@ -262,7 +262,7 @@ theorem cPt_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
       VecEAt d (g 125) (env.load 8 8 8) cs[q].point ∧ InBlks L (env.load 8 8 8) (24 * cs[q].point.length) ∧
         (env.load 8 16 8).toNat = cs[q].point.length ∧ (env.load 8 24 8).toNat = cs[q].column :=
     fun hC hq h125 hd => by
-      obtain ⟨⟨p, hv, hin⟩, -, -⟩ := hC.2.2.2 q hq
+      obtain ⟨⟨p, hv, hin⟩, -, -⟩ := hC.2.2.2.1 q hq
       obtain ⟨l24, l16⟩ := claim_loads (env := env) hC hq (hb8.trans h125) hd
       obtain ⟨cap, -, h8, -⟩ := hv.1
       rw [← h125] at h8
@@ -302,7 +302,7 @@ theorem cPt_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
       rwa [Nat.mul_zero, off_zero, ← g129] at this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw := hB.nw
+        have hnw := hB.drop_mid.nw
         obtain ⟨hc, hk, hq, h125, hn⟩ := hq
         obtain ⟨hv, hin, l16, l24⟩ := hp hC hq h125 hdm.symm
         have h93 := hc.1.2.2.2.2.2.1
@@ -310,7 +310,8 @@ theorem cPt_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
           (by show g' 125 = off (g' 35) _; rw [g125, gne 35 (by decide)]; exact h125), hn,
           (by rw [← l24, h24, hc.2.2]), (by rw [← l16, h16, h93]),
           (by show VecEAt _ (g' 125) (g' 126) _; rw [g125, g126]; exact hv),
-          (by show InBlks _ (g' 126) _; rw [g126]; exact hin), hk, g127,
+          (by show InBlks _ (g' 126) _; rw [g126, claimsW_ghosts (gne 34 (by decide)) (gne 35 (by decide))]
+              exact hin), hk, g127,
           (by show g' 128 = off (g' 126) _; rw [g128, g126, Nat.mul_zero, off_zero]),
           (by show g' 129 = off (g' 55) _; rw [g129, gne 55 (by decide), Nat.mul_zero, off_zero]), ?_,
           fun u hu => absurd hu (Nat.not_lt_zero _)⟩
@@ -420,7 +421,7 @@ theorem cPt_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       (CFacts m0 a s b i r cs L g d ∧ ∃ hq : q < cs.length, g 125 = off (g 35) (56 * q) ∧
         NoClaim cs (kCol a s b i) (kPt a r s b) q ∧ cs[q].column = kCol a s b i ∧
         cs[q].point.length = (blkOf a s b).kappa ∧ VecEAt d.dmem (g 125) (g 126) cs[q].point ∧
-        InBlks L (g 126) (24 * cs[q].point.length) ∧ t < (blkOf a s b).kappa ∧
+        InBlks (claimsW g ++ L) (g 126) (24 * cs[q].point.length) ∧ t < (blkOf a s b).kappa ∧
         g 127 = BitVec.ofNat 64 (16 + 24 * t) ∧ g 128 = off (g 126) (24 * t) ∧ g 129 = off (g 55) (24 * t) ∧
         g 130 = BitVec.ofNat 64 ((blkOf a s b).kappa - t) ∧ ∀ u < t, cs[q].point[u]? = r.2.2[u]?) →
       t + 1 < (blkOf a s b).kappa ∧ g' 128 = off (g 126) (24 * (t + 1)) ∧ g' 129 = off (g 55) (24 * (t + 1)) := by
@@ -462,7 +463,7 @@ theorem cPt_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       exact zeta_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hD0 (by omega)
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, by simpa only [hd] using hq.2⟩)
       hA.p hdm hm.df (fun j hj => gne j (by omega)) fun _ r cs L hD hB _ hq => by
-        have hnw := hB.nw
+        have hnw := hB.drop_mid.nw
         obtain ⟨ht1, e128, e129⟩ := hnext hq
         obtain ⟨hc, hq, h125, hn, hcol, hlen, hv, hin, ht, h127, h128, h129, h130, hpre⟩ := hq
         have ht' : t < cs[q].point.length := by omega
@@ -471,7 +472,8 @@ theorem cPt_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
         refine ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), hq,
           (by show g' 125 = off (g' 35) _; rw [gne 125 (by decide), gne 35 (by decide)]; exact h125), hn, hcol, hlen,
           (by show VecEAt _ (g' 125) (g' 126) _; rw [gne 125 (by decide), gne 126 (by decide)]; exact hv),
-          (by show InBlks _ (g' 126) _; rw [gne 126 (by decide)]; exact hin), ht1, ?_,
+          (by show InBlks _ (g' 126) _
+              rw [gne 126 (by decide), claimsW_ghosts (gne 34 (by decide)) (gne 35 (by decide))]; exact hin), ht1, ?_,
           (by show g' 128 = off (g' 126) _; rw [e128, gne 126 (by decide)]),
           (by show g' 129 = off (g' 55) _; rw [e129, gne 55 (by decide)]), ?_, fun u hu => ?_⟩
         · show g' 127 = _
@@ -589,10 +591,10 @@ theorem cQh_end (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-      have hnw := hB.nw
+      have hnw := hB.drop_mid.nw
       obtain ⟨hc, -, hq, h125, hn⟩ := hq
       have hlen : q + 1 = cs.length := by
-        rw [qh_end hC.1 h125 hq (inBlks_lt hnw hC.append.2.2.1 (by omega))] at hend
+        rw [qh_end hC.1 h125 hq (inBlks_lt hB.right_mid.nw hC.2.2.1 (by omega))] at hend
         exact of_decide_eq_true hend
       have h83 := hc.1.1.2.2.2.2.2.2.2.2.1.1
       refine ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), by rw [← hlen]; exact hn, Nat.zero_le _, ?_, ?_,
@@ -641,9 +643,9 @@ theorem cQ_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     simpa using this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw := hB.nw
+        have hnw := hB.drop_mid.nw
         obtain ⟨hc, hk, hq, h125, hn⟩ := hq
-        exact ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), hk, hlt hnw hC.append hq h125,
+        exact ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), hk, hlt hB.right_mid.nw hC hq h125,
           (by show g' 125 = off (g' 35) _; rw [g125 h125, gne 35 (by decide)]), hn⟩
 
 /-- **`cQh s`'s walk**: the jobs' scan (`PJh s b i 0`, the claims' end) or the next claim (`PQ s b i (q + 1)`). -/

@@ -149,26 +149,28 @@ theorem PSide.quiet (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
     (hQd : ∀ r cs L g (d d' : MachineData), d'.dmem = d.dmem → Q r cs L g d → Q r cs L g d')
     (hP : PSide rt S σ0 m0 a s jobsW Q g d) (hdm : d'.dmem = d.dmem) (hdf : d'.df = d.df)
     (hg : ∀ j < 85, g' j = g j)
-    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d' → Blocks σ0 m0 σ d' (jobsW g ++ L) →
-      ClaimsIn d'.dmem L g cs → Q r cs L g d' → Q' r cs L g' d') :
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d' → Blocks σ0 m0 σ d' (jobsW g ++ claimsW g ++ L) →
+      ClaimsIn d'.dmem (claimsW g ++ L) g cs → Q r cs L g d' → Q' r cs L g' d') :
     PSide rt S σ0 m0 a s jobsW Q' g' d' := by
-  have hP1 : PSide rt S σ0 m0 a s jobsW (fun r cs L g d => ClaimsIn d.dmem L g cs ∧ Q r cs L g d) g d' := by
+  have hP1 : PSide rt S σ0 m0 a s jobsW (fun r cs L g d => ClaimsIn d.dmem (claimsW g ++ L) g cs ∧ Q r cs L g d) g
+      d' := by
     obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
       h11, h12, h13, hq⟩ := PSide.same hQd hP hdm hdf
     exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
       h11, h12, h13, h11, hq⟩
-  exact PSide.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
+  exact PSideG.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
     (fun j hj => hg j (by omega)) (jobsW_ghosts (hg 82 (by decide)) (hg 84 (by decide)))
+    (claimsW_ghosts (hg 34 (by decide)) (hg 35 (by decide)))
     fun σ r cs L hDS hB _ hq => hQ σ r cs L hDS hB hq.1 hq.2
 
 /-- A side's facts: the inputs kept; the blocks, the claims (within them), the data and its own facts. -/
 theorem PSide.parts {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s W Q g d) :
-    InputsKept a m0 d.dmem ∧ ∃ σ r cs L, Blocks σ0 m0 σ d (W g ++ L) ∧ ClaimsIn d.dmem (W g ++ L) g cs ∧
-      DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d ∧ Q r cs L g d := by
+    InputsKept a m0 d.dmem ∧ ∃ σ r cs L, Blocks σ0 m0 σ d (W g ++ (claimsW g ++ L)) ∧
+      ClaimsIn d.dmem (W g ++ (claimsW g ++ L)) g cs ∧ DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d ∧ Q r cs L g d := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, -, -, -, hS, -, -, cs, -, -, -, -, -, L, hB, hC, -, -, hq⟩ := hP
-  exact ⟨hin, σ, (w, beta, zeta), cs, L, hB, hC.append, hS, hq⟩
+  exact ⟨hin, σ, (w, beta, zeta), cs, L, by rw [← List.append_assoc]; exact hB, hC.append, hS, hq⟩
 
 omit [Host] in
 theorem c0_rs : c0.rs = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := rfl
@@ -652,7 +654,7 @@ theorem cK_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     rw [← g94] at hc'
     exact ⟨_, by simpa using hc'.usize⟩
   · exact PSide.quiet (Q := KFacts m0 a s b i (i + 1)) h hs (fun _ _ _ _ _ _ hd hq => KFacts.dmem hd hq) hA.p hdm
-      hm.df (fun j hj => gne j (by omega)) fun _ _ _ _ _ hB _ hq => hQ hq hB.nw
+      hm.df (fun j hj => gne j (by omega)) fun _ _ _ _ _ hB _ hq => hQ hq hB.drop_mid.nw
 
 /-- **`cK s`'s walk**: the loop's step (`PKs s b i`, a coordinate that names no column) or `cKv s` (`PKv s b i`). -/
 theorem cK_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b i : Nat}

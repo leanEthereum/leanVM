@@ -51,7 +51,7 @@ theorem pdec_succ_empty {s : Nat} (hs : s < 3) (he : sideBlks a s = []) {g : Nat
   obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, hT, hWf, L,
     hB, hC, hF, hO, hQ⟩ := hP
   have hlen := sidesRun_length hrun
-  have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+  have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x (List.mem_append_right _ hx)).2.1.2.1
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs ++ [forms0], cs, sp', bytes',
     sidesRun_succ_empty he hrun, hT, hWf, L, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2,
     fun h3 => hO (s + 1) (by omega) h3⟩
@@ -111,7 +111,7 @@ theorem psideW_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
     hlim p (Classical.byContradiction fun hn => hne (hso p hn))
   have hpre := pre_rt h
   obtain ⟨-, -, -, σ1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, hB1, -⟩ := id hP
-  have hWsrc : ∀ p, InBlk (W g) p → σ0.own p ∨ Unm m0 p := fun p hp => (blk_byte hB1 hp.left).1
+  have hWsrc : ∀ p, InBlk (W g) p → σ0.own p ∨ Unm m0 p := fun p hp => (blk_byte hB1 hp.left.left).1
   refine PSide.keepW h hs hP (by rw [hm.df]; exact hP.1) (fun p hp => ?_) (fun σ L hrt hB => ?_) hk hchg hg hW hQ
   · obtain ⟨hno, hsc, hmp⟩ := input_facts h hp
     have hkp : st'.data.dmem.get? p = st.data.dmem.get? p := Classical.byContradiction fun hne =>

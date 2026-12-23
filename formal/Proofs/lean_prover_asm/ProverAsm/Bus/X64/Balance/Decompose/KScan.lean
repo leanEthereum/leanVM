@@ -187,7 +187,7 @@ theorem cJh_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨KFacts.dmem hd hq.1, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gOf_kv hσ rfl (by omega)) fun _ r cs L _ hB hC hq => by
-      have hnw := hB.nw
+      have hnw := hB.drop_mid.nw
       have hcs : cs = [] := List.eq_nil_of_length_eq_zero (by rw [← hC.1]; exact h36)
       have h83 := hq.1.1.2.2.2.2.2.2.2.2.1.1
       refine ⟨kv_cfacts hs hnw (fun j hj => gOf_kv hσ rfl hj) rfl hin hq, by rw [hcs]; intro c hc; simp at hc,
@@ -229,7 +229,7 @@ theorem cQ0_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     rwa [off_zero] at this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨KFacts.dmem hd hq.1, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gOf_kv hσ rfl (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw := hB.nw
+        have hnw := hB.drop_mid.nw
         refine ⟨kv_cfacts hs hnw (fun j hj => gOf_kv hσ rfl hj) rfl hin hq, ?_, ?_, rfl, ?_, by simp [NoClaim]⟩
         · rw [← hq.1.2.2.2.2.2.1, h93']; rfl
         · rw [← hC.1]; omega
@@ -263,7 +263,7 @@ theorem cQ_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     rwa [off_zero] at this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨KFacts.dmem hd hq.1, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gOf_kv hσ rfl (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw := hB.nw
+        have hnw := hB.drop_mid.nw
         refine ⟨kv_cfacts hs hnw (fun j hj => gOf_kv hσ rfl hj) rfl hin hq, ?_, ?_, ?_, by simp [NoClaim]⟩
         · rw [← hq.1.2.2.2.2.2.1]
           exact Nat.pos_of_ne_zero fun h0 => h93' (BitVec.eq_of_toNat_eq h0)
