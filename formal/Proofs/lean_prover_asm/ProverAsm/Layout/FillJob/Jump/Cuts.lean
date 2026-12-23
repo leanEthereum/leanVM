@@ -17,9 +17,9 @@ program (`Vec<Op>`); 4 the memory's handle; 5 `TABLES` (a label region); 6 the m
 (`gpow` at `40`, its length at `48`); 8 the zero cell `Memory::cell` falls back to (a label region); 9 the spill
 table of `F64`'s product (`.LCPI426_0`, a label region). In the row loop also 10 the row's chunk header, 11 the
 row, 12 its `Op`; a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address, new at
-each load cut (`pOf` at most 13); a word of `TABLES`' buffers (the `cZ`s' 13, the `cT`s' 13 and 14) is born, outer
-memory or the runtime's at the start. Every region is read-only but the frame and `TABLES`, which
-`OnceLock::initialize` writes.
+each load cut (`pOf` at most 13, at most 10 into `cR`, whose 10 to 12 are the next row's); a word of `TABLES`'
+buffers (the `cZ`s' 13, the `cT`s' 13 and 14) is born, outer memory or the runtime's at the start. Every region is
+read-only but the frame and `TABLES`, which `OnceLock::initialize` writes.
 
 Ghosts: 27 the row `j` (RBX), 28 the running product; register `r` at a cut of the row loop is ghost
 `100 + r.idx`; the frame word at `o(%rsp)` ghost `200 + o / 8` (`32 t` at `104`, ghost 213; the row's address at
@@ -787,10 +787,10 @@ def cW : Cut2 where
 /-- `A`'s index of the region whose base ghost is `B`'s region `r`'s. -/
 def regIdxOf (A B : Cut2) (r : Nat) : Option Nat := (B.rs[r]?).bind fun q => findVar q.1 A.rs
 
-/-- The regions `B` takes from `A`: its first, as long as `A` has them, and never a load's (13 and 14, new at each
-load cut, though their base ghosts are the same). -/
+/-- The regions `B` takes from `A`: its first, as long as `A` has them; never a load's (13 and 14, new at each
+load cut, though their base ghosts are the same), nor at the loop's head the row's (10 to 12, the next row's). -/
 def pOf (A B : Cut2) : Nat :=
-  min 13 ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
+  min (if B.i = cR.i then 10 else 13) ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
 
 /-- `e` with the ghosts `σ` gives in place of theirs. -/
 def subst (σ : List (Nat × Sym)) : Sym → Sym
