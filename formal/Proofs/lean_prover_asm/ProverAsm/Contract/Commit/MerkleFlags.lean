@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Model.Merkle.Complete.Finish
+public import ProverAsm.Heavy
 
 /-!
 # The block flags give `finish` a tree
@@ -127,12 +128,8 @@ theorem flagsAt_absorbAll_perm {π : KeccakState → KeccakState} {d d' : DataMe
 
 end
 
-/-- info: 'ProverAsm.Contract.Commit.Merkle.flagsAt_finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms flagsAt_finish
+#guard_axioms flagsAt_finish
 
-/-- info: 'ProverAsm.Contract.Commit.Merkle.flagsAt_absorbAll_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms flagsAt_absorbAll_perm
+#guard_axioms flagsAt_absorbAll_perm
 
 end ProverAsm.Contract.Commit.Merkle

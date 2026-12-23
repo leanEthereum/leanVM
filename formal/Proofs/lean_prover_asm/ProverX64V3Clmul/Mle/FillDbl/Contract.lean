@@ -14,7 +14,8 @@ reads three constants of `.rodata`: `ONE`'s low 16 bytes (`.Lanon….51`), `G_SP
 stack below the return address.
 
 `FillDblPre`: `out`'s length is `2^n` (the callers' `assert`), every region does not wrap around, and
-the regions it writes (`out`, the frame) are apart from those it reads.
+the regions it writes (`out`, the frame) are apart from those it reads (`out` from `r` only when `r`
+is not empty).
 `FillDblPost`: `out[x] = eq(r, x)` (`ProverAsm.Mle.eqWeight r x`, `fillEqDoubling_eq`'s value for the
 seed `1`), memory the same but `out` and the frame, the callee-saved registers and the mapped bytes
 kept.
@@ -49,7 +50,7 @@ structure FillDblPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
   nwS16 : NoWrap (addrOf spill16) 16
   stack : StackOk m 152
   apOF : Apart (reg m .rdx) (24 * 2 ^ r.length) (stackBelow m 152) 160
-  apOR : Apart (reg m .rdx) (24 * 2 ^ r.length) (reg m .rdi) (24 * r.length)
+  apOR : 0 < r.length → Apart (reg m .rdx) (24 * 2 ^ r.length) (reg m .rdi) (24 * r.length)
   apFR : Apart (stackBelow m 152) 160 (reg m .rdi) (24 * r.length)
   apOOne : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf oneConst) 16
   apOS32 : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill32) 32

@@ -40,7 +40,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
   have hstd0 : Std0 64 blk2 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
@@ -148,7 +148,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1.1, hrt'.1.2.1,
     exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
-    ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩,
+    ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt',
     (df_leaf hm).trans hdf⟩)
   · rcases hrt'.2 a h with h | h
     · exact .inl h

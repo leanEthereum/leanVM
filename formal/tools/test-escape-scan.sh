@@ -182,6 +182,13 @@ LEAN
 at formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean 1 <<'LEAN'
 def f := addDecl
 LEAN
+# A pinned word: its reviewed number of uses in the file's code passes, one more is a hit, and a mention in a comment
+# is not a use.
+leaves=formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean
+at "$leaves" 0 < "$here/../../$leaves"
+{ cat "$here/../../$leaves"; printf '%s\n' '-- addDecl' '/-- addDecl -/' 'def g := 1'; } | at "$leaves" 0
+{ cat "$here/../../$leaves"; echo 'def f := addDecl'; } | at "$leaves" 1
+grep -qF 'beyond its 4 reviewed occurrences' "$work/$leaves.out"
 # A lone carriage return: Lean ends the line comment only at the newline, so `sorry` is code, while a reader with
 # universal newlines ends it at the return and reads `/-` as an opener that hides `sorry`.
 printf 'theorem t : 1 = 2 := by\n-- \r/-\n  sorry\n-- -/\n' | case_ lone_cr 1

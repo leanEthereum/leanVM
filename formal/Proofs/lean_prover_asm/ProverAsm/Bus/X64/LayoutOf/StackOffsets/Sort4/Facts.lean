@@ -44,37 +44,37 @@ theorem g0_17 : g0 m0 17 = rspOf m0 - BitVec.ofNat 64 56 := by
 
 omit [Host] in
 /-- The stack's bounds at the entry. -/
-theorem stack_facts (hpre : Sort4Pre rt S σ sizes xs m0) :
+theorem stack_facts [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hpre.1.1.1, hpre.1.1.2.1⟩
 
 omit [Host] in
 /-- A byte of the frame, the 64 bytes from 56 below the entry's RSP: on the stack, data memory, not
 the runtime's. -/
-theorem frame_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
+theorem frame_ok [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 56 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hsr : scratchRet m0 S a := by
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
-  refine ⟨hsr, ?_, hpre.1.2.2.2 a hsr⟩
+  refine ⟨hsr, ?_, hpre.1.2.2.2.1 a hsr⟩
   unfold scratchRet at hsr
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at hsr
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hsr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
-    (by rw [Coarsen.rsp_sub hS0]; omega) (by rw [Coarsen.rsp_sub hS0]; omega)
+    (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
 omit [Host] in
 /-- A range off the stack is apart from the frame. -/
-theorem apart_frame (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {b : BitVec 64} {n : Nat}
+theorem apart_frame [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {b : BitVec 64} {n : Nat}
     (h : OffStack m0 S b n) : Apart (rspOf m0 - BitVec.ofNat 64 56) 64 b n := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
   unfold Apart at h2 ⊢
-  rw [Coarsen.rsp_sub hS0] at h2
-  rw [Coarsen.rsp_sub (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h2
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
 /-- The entry's regions. -/
@@ -96,20 +96,20 @@ theorem entry_wf (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
     simp only [List.pairwise_cons] at hpw; exact hpw.1 (reg m0 .rdi, 32) (by simp)
   have hv32 : Mapped m0.dmem (reg m0 .rdi) 32 := by
     have := usizes_mapped hv; rwa [hlen] at this
-  refine Coarsen.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+  refine ProverAsm.Commit.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
-    · unfold NoWrap; rw [Coarsen.rsp_sub (by omega)]; omega
+    · unfold NoWrap; rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
     · exact hoffV.1
     · exact hoffD.1
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
     · intro i hi
       have hfr := frame_ok hpre hS (a := rspOf m0 - BitVec.ofNat 64 56 + BitVec.ofNat 64 i)
-        (by rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega),
-          Coarsen.rsp_sub (by omega)]; omega)
-        (by rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega),
-          Coarsen.rsp_sub (by omega)]; omega)
+        (by rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
+          ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega)
+        (by rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
+          ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega)
       exact hfr.2.1
     · exact hv32
     · exact hdst
@@ -118,7 +118,7 @@ theorem entry_wf (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
     exact ⟨⟨apart_frame hpre hS hoffV, apart_frame hpre hS hoffD⟩, by unfold Apart at hDV ⊢; omega⟩
 
 /-- The facts at the entry: the direction flag clear, the runtime's invariant. -/
-def PE (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Kraken.Labels] (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ rt.Inv σ d.dmem
 
 /-- **At the entry.** -/
@@ -154,7 +154,7 @@ theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     have := (hA.wf.noWrap 0 _ _ hb')
     rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
     omega
-  rw [e17, Coarsen.rsp_sub hlo] at h1 h2
+  rw [e17, ProverAsm.Commit.X64.toNat_sub_ofNat hlo] at h1 h2
   omega
 
 /-- **Memory at a cut** that dirties the frame only: as at the entry but in `Fr`. -/
@@ -182,7 +182,7 @@ theorem leaf_fr {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g
 
 omit [Host] in
 /-- **The four words at RDI**, where memory is as at the entry but in `Fr`. -/
-theorem src_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
+theorem src_of [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
     (h : SameOutside m0.dmem d (Fr m0)) : UsizesAt d (reg m0 .rdi) xs := by
   obtain ⟨-, hlen, hv, -, -, -, -, ⟨hoff, -⟩, -⟩ := id hpre
   have hoffV : OffStack m0 S (reg m0 .rdi) 32 := (hoff (reg m0 .rdi, 32) (by simp)).1
@@ -194,14 +194,14 @@ theorem src_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMe
   · have hnw : (reg m0 .rdi).toNat + 32 ≤ 2 ^ 64 := hoffV.1
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
     unfold Apart at hap
-    rw [Coarsen.rsp_sub (by omega)] at hap
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at hap
     omega
   · have := usizes_mapped hv i (by rw [hlen]; exact hi)
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
 omit [Host] in
 /-- **`sizes`**, where memory is as at the entry but in `Fr`. -/
-theorem sizes_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
+theorem sizes_of [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
     (h : SameOutside m0.dmem d (Fr m0)) : UsizesAt d (reg m0 .rdx) sizes := by
   obtain ⟨-, -, -, -, hsz, -, -, ⟨hoff, -⟩, -⟩ := id hpre
   have hoffS : OffStack m0 S (reg m0 .rdx) (8 * sizes.length) :=
@@ -214,7 +214,7 @@ theorem sizes_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : Data
   · have hnw : (reg m0 .rdx).toNat + 8 * sizes.length ≤ 2 ^ 64 := hoffS.1
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
     unfold Apart at hap
-    rw [Coarsen.rsp_sub (by omega)] at hap
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at hap
     omega
   · have := usizes_mapped hsz i hi
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
@@ -254,7 +254,7 @@ def Elem (m0 : MachineData) (sizes : List Nat) (a : BitVec 64) : Prop :=
 omit [Host] in
 /-- **An element's 8 bytes**: data memory at the entry, not wrapping, apart from the frame and from
 the destination. -/
-theorem elem_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
+theorem elem_ok [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
     (h : Elem m0 sizes a) :
     Mapped m0.dmem a 8 ∧ NoWrap a 8 ∧ Apart a 8 (rspOf m0 - BitVec.ofNat 64 56) 64 ∧
       Apart a 8 (reg m0 .rsi) 32 := by
@@ -270,7 +270,7 @@ theorem elem_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVe
   have hFV := apart_frame hpre hS hoffV
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : (rspOf m0 - BitVec.ofNat 64 56).toNat = (rspOf m0).toNat - 56 :=
-    Coarsen.rsp_sub (by omega)
+    ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   rcases h with ⟨x, hx, rfl⟩ | ⟨i, hi, rfl⟩
   · have hnw : (reg m0 .rdx).toNat + 8 * sizes.length ≤ 2 ^ 64 := hoffS.1
     have ht : (reg m0 .rdx + BitVec.ofNat 64 (8 * x)).toNat = (reg m0 .rdx).toNat + 8 * x :=
@@ -290,7 +290,7 @@ theorem elem_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVe
 omit [Host] in
 /-- **New element regions**: from `p` on, read-only elements of 8 bytes; the regions that are not
 read-only the frame and the destination; none born. -/
-theorem fresh_elems (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {B : Cut2}
+theorem fresh_elems [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hborn : B.born = [])
     (hel : ∀ r, p ≤ r → ∀ bb n, (B.regions g')[r]? = some (bb, n) →

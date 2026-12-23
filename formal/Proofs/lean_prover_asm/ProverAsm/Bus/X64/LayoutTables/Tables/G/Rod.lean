@@ -23,10 +23,13 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A cut's dirty ranges: on the frame below the return address, or within a born region. -/
-def DirtyG (c : Cut2) : Bool :=
-  c.dirty.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 2064)) ||
+/-- Ranges of a cut `c`: on the frame below the return address, or within a born region. -/
+def LimG (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 2064)) ||
     (c.born.contains q.1 && decide (q.2.2 ≤ sizeAt c.toCut q.1))
+
+/-- A cut's dirty ranges: on the frame below the return address, or within a born region. -/
+def DirtyG (c : Cut2) : Bool := LimG c c.dirty
 
 /-- A byte the function never writes: data memory at the entry, not the runtime's, off the stack. -/
 def Rod (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
@@ -43,21 +46,15 @@ theorem frame_scr (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 6
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
   omega
 
-/-- **A byte the function never writes is the entry's** at a cut whose dirty ranges are on the frame or on born
-regions. -/
-theorem rod_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+/-- **A byte the function never writes is in no range of `LimG`.** -/
+theorem rod_not_lim (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hd : DirtyG c = true) {a : BitVec 64}
-    (ha : Rod σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
+    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {lim : List (Nat × Nat × Nat)} (hd : LimG c lim = true)
+    {d : MachineData} {a : BitVec 64} (ha : Rod σ0 S m0 a) : ¬InLim (c.envAt k g d) lim a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hm, hown, hst⟩ := ha
-  have hunm : ¬Unm m0 a := fun h => by
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at hm
-    cases hm
   have hout : ¬Out σ0 S m0 a := fun h => h.elim hown fun h => hst (by unfold scratchRet; unfold InRange at h ⊢; omega)
-  refine hA.frame a fun h => ?_
-  rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
   · have hq' := List.all_eq_true.mp hd q hq
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.contains_eq_mem] at hq'
     rcases hq' with ⟨h0, hhi⟩ | ⟨hborn, hhi⟩
@@ -73,6 +70,23 @@ theorem rod_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
       · exact hout h
       · rw [h] at hm
         cases hm
+
+/-- **A byte the function never writes is the entry's** at a cut whose dirty ranges are on the frame or on born
+regions. -/
+theorem rod_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hd : DirtyG c = true) {a : BitVec 64}
+    (ha : Rod σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hm, hown, hst⟩ := ha
+  have hunm : ¬Unm m0 a := fun h => by
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+  have hout : ¬Out σ0 S m0 a := fun h => h.elim hown fun h => hst (by unfold scratchRet; unfold InRange at h ⊢; omega)
+  refine hA.frame a fun h => ?_
+  rcases h with h | h | h | h
+  · exact rod_not_lim hpre hS hA hc hd ⟨hm, hown, hst⟩ h
   · exact h.elim hown hunm
   · exact hout h
   · exact hunm h
@@ -94,13 +108,13 @@ theorem frame_write (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
   obtain ⟨hm, -, hg⟩ := frame_byte hpre hS (a := a) (by omega) (by omega)
   exact ⟨hm, frame_scr hpre hS (by omega) (by omega), hg⟩
 
-/-- **A leaf from such a cut keeps the bytes never written.** -/
+/-- **A leaf from such a cut keeps the bytes never written**, its writes on the frame or on born regions. -/
 theorem rod_leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hd : DirtyG c = true) {Sy : SState} {d' : MachineData}
-    (hm : Match (c.envAt k g st.data) Sy d') (hw : writesWithin Sy [(0, 0, 2064)] = true) :
-    ∀ a, Rod σ0 S m0 a → d'.dmem.get? a = m0.dmem.get? a := fun a ha =>
-  (hm.sameOutside_within hA.wf hw a fun h => ha.2.2 (frame_write hpre hS hA hc h).2.1).trans
+    (hm : Match (c.envAt k g st.data) Sy d') {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hl : LimG c lim = true) : ∀ a, Rod σ0 S m0 a → d'.dmem.get? a = m0.dmem.get? a := fun a ha =>
+  (hm.sameOutside_within hA.wf hw a fun h => rod_not_lim hpre hS hA hc hl ha h).trans
     (rod_same hpre hS hA hc hd ha)
 
 /-- The bytes of a table of `TablesAt`'s, none of them the runtime's, are never written. -/

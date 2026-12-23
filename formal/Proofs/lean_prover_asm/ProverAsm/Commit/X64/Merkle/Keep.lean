@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Merkle.EdgeM
+public import ProverAsm.Runtime.Ranges
 
 /-!
 # What `MerkleBuilder::new`'s later edges keep
@@ -18,15 +19,6 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverAsm.Model.Merkle
 
 public section
-
-theorem bytesAt_congr {d d' : DataMem} {a a' : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
-    (hs : ∀ i < bs.length, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    BytesAt d' a' bs := fun i hi => (hs i hi).trans (h i hi)
-
-theorem usizeAt_congr {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : UsizeAt d a n)
-    (hs : ∀ i < 8, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    UsizeAt d' a' n :=
-  ⟨h.1, bytesAt_congr h.2 fun i hi => hs i (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi)⟩
 
 /-- **The leaf hasher** is in its 224 bytes: at `p'` in `d'` if they are `d`'s at `p`. -/
 theorem lh_move {d d' : DataMem} {p p' : BitVec 64} {h : LeafHasher} (hl : LeafHasherAt d p h)

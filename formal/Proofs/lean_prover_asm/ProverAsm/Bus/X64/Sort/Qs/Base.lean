@@ -87,9 +87,9 @@ def PLp (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ 33 ≤ (g 21).toNat ∧ Lim L g ∧
     ∃ σc pre cur, RtNow sz rt S σ xs m0 σc d ∧ Loop At sz Le xs m0 g d pre cur
 
-/-- After `median3_rec`: the pivot's address (ghost 28) an element of `cur`. -/
+/-- After `median3_rec`: the limit not `0`, the pivot's address (ghost 28) an element of `cur`. -/
 def PM3 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PLp At sz Le rt S L σ xs m0 g d ∧ ∃ i, i < (g 21).toNat ∧ g 28 = off (g 20) (sz * i)
+  PLp At sz Le rt S L σ xs m0 g d ∧ 0 < (g 22).toNat ∧ ∃ i, i < (g 21).toNat ∧ g 28 = off (g 20) (sz * i)
 
 /-- The pivot chosen, element `i` of `cur` at the offset ghost 24, the limit decremented; `Q` of `pre`, `cur`, `i`. -/
 def Piv (Q : List α → List α → Nat → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

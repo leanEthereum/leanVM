@@ -18,6 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
+open ProverAsm.Commit.X64 (wfro_of)
 
 set_option Elab.async false
 
