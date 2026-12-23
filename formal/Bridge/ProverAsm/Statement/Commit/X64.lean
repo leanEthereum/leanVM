@@ -752,9 +752,10 @@ not before is made of memory the runtime owned or that was unmapped (`RtMem` wit
 after the call was in the heap before it or was not live before it: one the trampoline's `HeapPre` placed off
 the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the claim needs); this is
 `HeapOld` with no scratch lines, as the sink regrows no worker's scratch line; a sink that does needs HeapOld
-at its own lines. The call writes only the job's bytes `J`, the blocks of the job's heap before or after it
-(the Merkle builder's flags' block, allocated by an earlier call, gets each later flag) and its frame
-(`RtFrame`): the claim that calls the sink several times in a row keeps every other byte. -/
+at its own lines. The call drops no block from the heap (`HeapMono`). The call writes only the job's bytes
+`J`, the blocks of the job's heap before or after it (the Merkle builder's flags' block, allocated by an
+earlier call, gets each later flag) and its frame (`RtFrame`): the claim that calls the sink several times
+in a row keeps every other byte. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -771,7 +772,8 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
       (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
       (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ 0 noLines m.dmem p) ∧
-      HeapOld H σ 0 noLines noLines m m' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
+      HeapOld H σ 0 noLines noLines m m' ∧ HeapMono H m m' ∧
+      (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
         (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
         Saved m m' ∧ m'.df = false)

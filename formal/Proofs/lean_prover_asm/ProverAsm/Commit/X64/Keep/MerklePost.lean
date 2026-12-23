@@ -601,7 +601,7 @@ theorem merkle_post_of_ret
     · exact hin
   refine ⟨by rw [hpc, Sink.retOf_tail ht], by rw [hrsp, hrsp1], ⟨σ', ⟨d, ?_, fun q hq ↦ (hdo q hq).symm⟩,
     ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl, fun b hb ↦ ?_, fun q hq ↦ ?_, fun b hb hnb q hq ↦ ?_,
-    fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf⟩
+    fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf⟩
   · -- the memory the sink leaves and the model's represent one configuration
     exact merkleSame_of_rep (fun i hi ↦ ⟨(hL.hdr i hi).2.1, (hL.hdr i hi).2.2⟩) ⟨_, _, _, hRd, hRe⟩
   · rw [hHs, List.mem_singleton] at hb; rw [hb]; exact hflL
@@ -624,6 +624,12 @@ theorem merkle_post_of_ret
     · have hmem : fl ∈ (flagsOf (reg m1 .rdi) m.dmem).toList := by rw [hfo, hsome f hfo]; exact List.mem_singleton_self _
       obtain ⟨ho, hfe, -⟩ := flags_of_rep hL hR hmem
       exact .inl (mem_merkleHeap_iff.mpr ⟨ho, hfe⟩)
+  · -- the heap drops no block: the flags at the call are the call's
+    obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hb
+    have hfo : flagsOf (reg m1 .rdi) m.dmem =
+        some (flagsPtr (reg m1 .rdi) m.dmem, flagsLen (reg m1 .rdi) m.dmem) := by
+      simp only [flagsOf, ho, ↓reduceIte]
+    rw [hHs, hsome _ hfo]; exact List.mem_singleton_self _
   · rcases hlv b hb with h' | ⟨-, rfl⟩
     · exact absurd h' hnb
     · rw [hHs]; exact List.mem_singleton_self _

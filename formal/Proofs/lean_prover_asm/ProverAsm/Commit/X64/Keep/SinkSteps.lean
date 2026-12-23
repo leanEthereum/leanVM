@@ -81,7 +81,8 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (J : BitV
     RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ (∀ b ∈ H m'.dmem, b ∈ σ'.live) ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ 0 noLines m.dmem p) ∧
-    HeapOld H σ 0 noLines noLines m m' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
+    HeapOld H σ 0 noLines noLines m m' ∧ HeapMono H m m' ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
       (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
     Saved m m' ∧ m'.df = false

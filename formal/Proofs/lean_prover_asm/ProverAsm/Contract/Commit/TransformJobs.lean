@@ -286,7 +286,7 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
-    JobSpecIn rt S T tbs off job cell
+    JobSpecInLive rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
         DeepCapsAt d cl ntt p lt firstRow (sink.map (·.1)) defer ∧ NttAt d ntt ev tb p.logD ∧
         (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ ∀ s ∈ sink, s.2.Inv d)
@@ -294,6 +294,7 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       (deepReady p lt firstRow w (sink.map (·.2)))
       (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
       (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
+      (LiveInHeap T H)
 
 /-! ## `hand_over` -/
 
@@ -382,7 +383,7 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
     SinkSpec rt Ss s j J H → j.Steps → j.Composes J H → (∀ p, j.Fresh p → ¬ InRange w (8 * (held * numNtts)) p) →
     HeapReads J H →
     let job : Job := ⟨env, addrOf handOverVtableLabel, held / 2 ^ lr, vtEntry handOverVtableLabel⟩
-    JobSpecIn rt S T tbs off job cell
+    JobSpecInLive rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧
         WordsAt d hs [(0, s.data.toNat), (8, s.vtable.toNat), (16, pf.toNat), (24, pl.toNat)] ∧
         UsizeAt d pf firstRow ∧ BytesAt d pl [UInt8.ofNat lr] ∧ Mapped d w (8 * (held * numNtts)) ∧
@@ -393,7 +394,7 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
         ¬ j.Done d (firstRow + i * 2 ^ lr) ∧ j.Fits lr (firstRow + i * 2 ^ lr) (2 ^ lr * numNtts) d ∧
           j.Pre (firstRow + i * 2 ^ lr) (handRows numNtts firstRow lr i (winBuf d w numNtts firstRow)) d)
       (loopEff fun i d ↦ j.eff (firstRow + i * 2 ^ lr) (handRows numNtts firstRow lr i (winBuf d w numNtts firstRow)) d)
-      j.Same H j.Fresh
+      j.Same H j.Fresh (LiveInHeap T H)
 
 /-! ## `source::replicate` -/
 
