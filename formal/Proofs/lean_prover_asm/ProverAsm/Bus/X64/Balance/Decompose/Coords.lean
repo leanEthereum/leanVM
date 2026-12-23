@@ -166,7 +166,7 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     rw [(blk_word hA h85' (j := 91) (o := 8) (by simp [blkW]) hq8).trans
       (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])]
     exact hc
-  have hP1 : PBk rt S σ0 m0 a s b g st'.data := PSide.same (fun _ _ _ _ _ _ hd hq => by
+  have hP1 : PBk rt S σ0 m0 a s b g st'.data := PSideG.same (fun _ _ _ _ _ _ hd hq => by
     obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
     unfold BlkFacts
     rw [hd]
@@ -259,10 +259,10 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
 
 omit [Host] in
 /-- A `cmp x, y; jae` not taken: `x < y`. -/
-theorem cond_lt [Kraken.Labels] {env : Env} {x y : Nat}
-    (h : (SBool.not (SBool.cmp .ult .W64 (.var x) (.var y))).eval env = false) :
-    (env.vars x).toNat < (env.vars y).toNat := by
-  change (!((low .W64 (env.vars x)).ult (low .W64 (env.vars y)))) = false at h
+theorem cond_lt [Kraken.Labels] {env : Env} {x y : Sym}
+    (h : (SBool.not (SBool.cmp .ult .W64 x y)).eval env = false) :
+    (x.eval env).toNat < (y.eval env).toNat := by
+  change (!((low .W64 (x.eval env)).ult (low .W64 (y.eval env)))) = false at h
   rw [low_W64, low_W64, Bool.not_eq_false'] at h
   exact BitVec.lt_def.mp (BitVec.ult_iff_lt.mp h)
 

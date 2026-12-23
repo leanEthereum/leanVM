@@ -56,13 +56,29 @@ theorem jobsRun_zero {a : BalanceArgs} {r : List E × E × List E} {s : Nat} {sp
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
-/-- **The jobs loop's facts at job `j` of side `s`**: the claims those the side started with (`cs0`) and its first
-`j` jobs'; side `s`'s forms in a block of `L`, its jobs at ghosts 82 to 84, job `j` one of them at ghost 143. -/
-def JbFacts (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cs0, cs = cs0 ++ jobClaims a.colsA r.2.2 ((sideJobs a r s cs0).take j) ∧ j < (sideJobs a r s cs0).length ∧
+/-- **The jobs loop's facts at job `j` of side `s`, the side started from the claims `cs0`**: the claims those and
+the first `j` jobs'; side `s`'s forms in a block of `L`, its jobs at ghosts 82 to 84, job `j` one of them at ghost
+143. -/
+def JbF (s j : Nat) (cs0 : List ColumnClaim) (r : List E × E × List E) (cs : List ColumnClaim)
+    (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  cs = cs0 ++ jobClaims a.colsA r.2.2 ((sideJobs a r s cs0).take j) ∧ j < (sideJobs a r s cs0).length ∧
     FormsIn d.dmem L (g (78 + s)) (blocksRun a r s cs0 (sideBlks a s).length).1 ∧
     JobsAt d.dmem g (sideJobs a r s cs0) ∧ g 143 = off (g 82) (16 * j) ∧ r.2.2.length = (sideLay a s).mu
+
+/-- **The jobs loop's facts at job `j` of side `s`.** -/
+def JbFacts (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cs0, JbF a s j cs0 r cs L g d
+
+omit [Kraken.Labels] in
+/-- `JbF` on ghosts that agree at 82 to 84, 143 and `78 + s`, in a memory with the same bytes. -/
+theorem JbF.keep {a : BalanceArgs} {s j : Nat} {cs0 : List ColumnClaim} {r : List E × E × List E}
+    {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (hg : ∀ i, i ∈ [82, 83, 84, 143, 78 + s] → g' i = g i) (hd : d'.dmem = d.dmem) (h : JbF a s j cs0 r cs L g d) :
+    JbF a s j cs0 r cs L g' d' := by
+  unfold JbF JobsAt at *
+  rw [hd, hg 82 (by simp), hg 83 (by simp), hg 84 (by simp), hg 143 (by simp), hg (78 + s) (by simp)]
+  exact h
 
 /-- **At job `j` of side `s`** (`cJb s`). -/
 def PJb (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -142,7 +158,7 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     intro r cs L hq
     obtain ⟨-, -, -, hmu, -, -, -, hF, hJ, -⟩ := hq
     dsimp only at hF hJ
-    unfold JbFacts sideJobs
+    unfold JbFacts JbF sideJobs
     rw [← hlen]
     refine ⟨cs, by rw [List.take_zero]; simp [jobClaims], ?_, hF, hJ,
       by rw [g143, gne 82 (by decide)]; simp [off], hmu⟩

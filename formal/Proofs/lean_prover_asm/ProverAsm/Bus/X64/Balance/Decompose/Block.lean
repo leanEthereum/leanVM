@@ -265,9 +265,10 @@ def jobsW : List Write :=
     slotW 48 (.var 56)]
 
 /-- A cut of the jobs loop at directive `i`, side `s`: `cD s`'s regions and words, the jobs', and `extra` regions
-(from 7 on), registers (with RSP and RBX `ζ`'s buffer), words, read-only regions, aliases, born regions. -/
+(from 7 on), registers (with RSP and RBX `ζ`'s buffer), words, read-only regions, aliases, born regions, and the
+return of its walk's call. -/
 def jCut (s i : Nat) (extra : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
-    (ro : List Nat := []) (al : List (Sym × Nat × Int) := []) (born : List Nat := []) : Cut2 :=
+    (ro : List Nat := []) (al : List (Sym × Nat × Int) := []) (born : List Nat := []) (ret : Nat := 0) : Cut2 :=
   { cD s with
     i := i
     rs := (cD s).rs ++ extra
@@ -275,7 +276,8 @@ def jCut (s i : Nat) (extra : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (w
     words := (cD s).words ++ jobsW ++ words
     ro := (cD s).ro ++ ro
     aliases := al
-    born := born }
+    born := born
+    ret := ret }
 
 /-- **A job** (5257): region 7 the job (16 bytes, read-only, born) at R13. -/
 def cJb (s : Nat) : Cut2 := jCut s 5257 [(143, 16)] [(.r13, .ptr 7 0)] [] [7] [] [7]
@@ -284,10 +286,10 @@ def cJb (s : Nat) : Cut2 := jCut s 5257 [(143, 16)] [(.r13, .ptr 7 0)] [] [7] []
 def jR : List (Reg64 × Sym) := [(.r13, .var 143), (.rbp, .var 141), (.r12, .var 142)]
 
 /-- **A job's column** (5264), checked against `cols`' length: region 7 the job (born), 8 the column's slice (16
-bytes), both read-only. -/
+bytes), both read-only; its walk's call (`mle_eval_par`) returns to 5274. -/
 def cJc (s : Nat) : Cut2 :=
   jCut s 5264 [(143, 16), (148, 16)] [(.r13, .ptr 7 0), (.rbp, .var 141), (.r12, .var 142)] [] [7, 8]
-    [(addS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] [7]
+    [(addS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] [7] (ret := 5274)
 
 /-- `mle_eval_par`'s value at `1248` (ghosts 144 to 146). -/
 def valW : List Write := [slotW 1248 (.var 144), slotW 1256 (.var 145), slotW 1264 (.var 146)]

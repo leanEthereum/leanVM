@@ -173,7 +173,7 @@ theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   rw [← hgH]
   refine hA.next (σ := σH) (p := 8) (lim := []) hm hpc he (fresh2_none (by rw [cH_rs]; decide))
     (fun q hq => ?_) (fun q hq => ?_) (fun x hx => ?_)
-    (by rw [hgH]; exact PSide.same (fun _ _ _ _ _ _ hd hq => by
+    (by rw [hgH]; exact PSideG.same (fun _ _ _ _ _ _ hd hq => by
       obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
       unfold BlkFacts
       rw [hd]

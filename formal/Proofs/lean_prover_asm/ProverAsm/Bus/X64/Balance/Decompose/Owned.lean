@@ -111,7 +111,7 @@ theorem cOw_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hoffb : b < (sideLay a s).offsets.length := by
     show b < ((lays a).getD s ⟨0, []⟩).offsets.length
     omega
-  have hP1 : PBk rt S σ0 m0 a s b g st'.data := PSide.same (fun _ _ _ _ _ _ hd hq => by
+  have hP1 : PBk rt S σ0 m0 a s b g st'.data := PSideG.same (fun _ _ _ _ _ _ hd hq => by
     obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
     unfold BlkFacts
     rw [hd]

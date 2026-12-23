@@ -155,7 +155,7 @@ theorem PSide.quiet (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
   have hP1 : PSide rt S σ0 m0 a s jobsW (fun r cs L g d => ClaimsIn d.dmem (claimsW g ++ L) g cs ∧ Q r cs L g d) g
       d' := by
     obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
-      h11, h12, h13, hq⟩ := PSide.same hQd hP hdm hdf
+      h11, h12, h13, hq⟩ := PSideG.same hQd hP hdm hdf
     exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
       h11, h12, h13, h11, hq⟩
   exact PSideG.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)

@@ -225,11 +225,12 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
 
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/
-theorem PSide.same {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
+    {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     (hQ : ∀ r cs L g (d d' : MachineData), d'.dmem = d.dmem → Q r cs L g d → Q r cs L g d')
-    {g : Nat → BitVec 64} {d d' : MachineData} (h : PSide rt S σ0 m0 a s W Q g d)
-    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSide rt S σ0 m0 a s W Q g d' := by
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : PSideG rt S σ0 m0 a s R C W Q g d)
+    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a s R C W Q g d' := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
     h11, h12, h13, hq⟩ := h
   obtain ⟨r, z, st, df, dm⟩ := d'

@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Decompose.Block
+public import ProverAsm.Bus.X64.Balance.LeafChk
+public import ProverAsm.Bus.X64.Balance.Forms.Edges
+public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
@@ -9,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 /-!
 # `decompose_prove`'s jobs loop: the walks
 
-The walks from the jobs loop's cuts and the side's end (`Decompose.Block`), one per side.
+The walks from the jobs loop's cuts and the side's end (`Decompose.Block`), one per side, and their leaves' checks.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -32,6 +35,41 @@ sym_walk w_cJc0 := run code jumpTargets cutsB (cJc 0).i (cJc 0).S
 sym_walk w_cJc1 := run code jumpTargets cutsB (cJc 1).i (cJc 1).S
 
 sym_walk w_cJc2 := run code jumpTargets cutsB (cJc 2).i (cJc 2).S
+
+/-- Job `j`'s `κ` (ghost 141), column (142) and the column's slice's address (148), from region 7, the job. -/
+def σJc : List (Nat × Sym) :=
+  [(141, .load 7 8 8), (142, .load 7 0 8), (148, addS (.var 24) (.bin .shl .W64 (.load 7 0 8) (.lit 4)))]
+
+/-- `cJb s`'s walk: the panics at `κ` past `μ` (`S0`) and at the column past `cols`' length (`S1`), and the column's
+slice (`S1`, an edge that writes nothing, region 8 new). -/
+def cJbChk (s : Nat) (S0 S1 : SState) : Bool :=
+  Forms.stopChk S0 && Forms.stopChk S1 && quietChk σJc (cJb s) (cJc s) 8 S1
+
+theorem w_cJb0_ok : cJbChk 0 w_cJb0.S0 w_cJb0.S1 = true := by decide +kernel
+
+theorem w_cJb1_ok : cJbChk 1 w_cJb1.S0 w_cJb1.S1 = true := by decide +kernel
+
+theorem w_cJb2_ok : cJbChk 2 w_cJb2.S0 w_cJb2.S1 = true := by decide +kernel
+
+/-- `primitives::multilinear::mle_eval_par`'s symbol. -/
+def mleEvalParSym : String := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par"
+
+/-- The call of `mle_eval_par` at 5273: the result at `1248` (ghosts 144 to 146) its memory results, the job's address
+(ghost 143) region 7's base, the table the column's slice (region 8), the point `ζ`'s buffer (ghost 55) and `κ`
+(141). -/
+def cbM (s : Nat) : CallB :=
+  { B := cJm s, p := 7, res := [], resM := [(0, 1256, 144), (0, 1264, 145), (0, 1272, 146)],
+    clim := [(0, 1256, 1280)], σ := some [(143, .ptr 7 0)], ws := some [⟨0, 0, 8, .retAddr⟩],
+    args := [(.rdi, .ptr 0 1256), (.rsi, .load 8 0 8), (.rdx, .load 8 8 8), (.rcx, .var 55), (.r8, .var 141)] }
+
+/-- `cJc s`'s walk's one leaf, the call of `mle_eval_par`. -/
+def cJcChk (s : Nat) (S : SState) : Bool := leafOk (cJc s) (.callTo (cbM s)) ⟨[], S, .call mleEvalParSym 5274⟩
+
+theorem w_cJc0_ok : cJcChk 0 w_cJc0.S0 = true := by decide +kernel
+
+theorem w_cJc1_ok : cJcChk 1 w_cJc1.S0 = true := by decide +kernel
+
+theorem w_cJc2_ok : cJcChk 2 w_cJc2.S0 = true := by decide +kernel
 
 sym_walk w_cJm0 := run code jumpTargets cutsB (cJm 0).i (cJm 0).S
 

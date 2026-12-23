@@ -178,11 +178,11 @@ theorem claim_loads [Kraken.Labels] {env : Env} {d : DataMem} {L : List (BitVec 
   exact ⟨by rw [load8 hb h24, toNat_ofNat_lt h24.1], by rw [load8 hb h16, toNat_ofNat_lt h16.1]⟩
 
 omit [Host] in
-/-- Job `j`'s column and `κ`, region 8 at its address. -/
+/-- Job `j`'s column and `κ`, region `r` at its address. -/
 theorem job_loads [Kraken.Labels] {env : Env} {d : DataMem} {g : Nat → BitVec 64}
-    {js : List (Nat × Nat)} {j : Nat} (hJ : JobsAt d g js) (hj : j < js.length)
-    (hb : env.base 8 = off (g 82) (16 * j)) (hd : env.mem0 = d) :
-    (env.load 8 0 8).toNat = js[j].1 ∧ (env.load 8 8 8).toNat = js[j].2 := by
+    {js : List (Nat × Nat)} {j r : Nat} (hJ : JobsAt d g js) (hj : j < js.length)
+    (hb : env.base r = off (g 82) (16 * j)) (hd : env.mem0 = d) :
+    (env.load r 0 8).toNat = js[j].1 ∧ (env.load r 8 8).toNat = js[j].2 := by
   obtain ⟨h0, h8⟩ := hJ.2.2.1.2 j hj
   rw [← hd] at h0 h8
   have h0' : UsizeAt env.mem0 (off (off (g 82) (16 * j)) 0) js[j].1 := by rwa [off_zero]
@@ -465,7 +465,7 @@ theorem cJh_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       have hnw := hB.drop_mid.nw
       obtain ⟨hc, hn, hj, h122, h123, hnot⟩ := hq
       have hJ : JobsAt _ g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
-      obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) hJ hj
+      obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) (r := 8) hJ hj
         (cut_base (n := 16) rfl |>.trans h123) hdm.symm
       refine ⟨⟨hc.1.ghosts hs hnw (fun j hj => gne j (by omega)), hc.2.1, 
           (congrArg BitVec.toNat (gne 96 (by decide))).trans hc.2.2⟩, hn, hj, ?_, ?_, notMem_take_succ hj hnot fun he => ?_⟩
@@ -496,7 +496,7 @@ theorem cJ_match (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (fun _ _ => rfl) fun _ r cs L _ _ _ hq => by
       obtain ⟨hc, -, hj, -, h123, -⟩ := hq
       have hJ : JobsAt _ g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
-      obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) hJ hj
+      obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) (r := 8) hJ hj
         (cut_base (n := 16) rfl |>.trans h123) hdm.symm
       refine kq_done hc (.inr ?_)
       have e : (kJobs a r s cs b i)[j] = (kCol a s b i, (blkOf a s b).kappa) := by
