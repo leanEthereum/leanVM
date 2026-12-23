@@ -411,7 +411,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi (.lit 48) (by heavy_decide)]
     rfl
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (B := post) (H' := NoH) (P' := PostP rt σ0 S m0)
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sm a ∨ False ∨ (st1.data.dmem.get? a).isNone)

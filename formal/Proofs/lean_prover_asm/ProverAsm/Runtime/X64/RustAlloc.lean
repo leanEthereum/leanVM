@@ -19,7 +19,8 @@ returns `out`, or `0` when `posix_memalign` fails.
 library's contracts, `MallocSpec` with the same stack and `PosixMemalignSpec` with 16 bytes less
 (the pushed slot and the return address). `malloc`'s block is aligned to each power of two up to
 `16` and at most the size (`MallocAligned`), so to `align`; `posix_memalign`'s to `max(align, 8)`,
-a multiple of `align`.
+a multiple of `align`. Both callees take the size unchanged, so `RustAllocSpec`'s `0 < size` is
+their positive size.
 
 The proof follows `FinishGrow.lean`: the cuts `entry` (the frame of 16 bytes, the GOT slots of
 `malloc` and `posix_memalign`) and `post`, after the call of `posix_memalign`.
@@ -539,7 +540,8 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
 /-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
 return after it. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
-    (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hdf : m0.df = false) {j : Nat}
+    (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
+    (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hS16 : 16 ≤ S := by omega
@@ -589,9 +591,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
     have hPre : (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
         RtPre rt Sp σ0 m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
           (∀ i < 8, ¬ σ0.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m Sp (out + BitVec.ofNat 64 i)) ∧
-          GotApart out 8 ∧ m.df = false) st1.data := by
+          GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false) st1.data := by
       refine ⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, hm.df.trans hdf⟩
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hpos, hm.df.trans hdf⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)
@@ -707,10 +709,12 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
       ProverX64V3Clmul.Runtime.RtPre.of_same hpre hrsp (by rw [hd]; exact fun _ h => h)
         (W := fun _ => False) (by rw [hd]; exact fun _ _ => rfl) (fun _ h => h.elim)
         (fun _ _ _ _ h => h)
+    have hpos' : 0 < (reg st.data .rdi).toNat := by rw [hrdi]; exact hpos
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine Eventually.mono (hmal σ0 d ⟨hPc, hm.df.trans hdf⟩) fun st' ⟨h1, h2, ⟨σ', hal⟩, hdf'⟩ =>
+    refine Eventually.mono (hmal σ0 d ⟨hPc, hpos', hm.df.trans hdf⟩)
+      fun st' ⟨h1, h2, ⟨σ', hal⟩, hdf'⟩ =>
       ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp fun i _ => by rw [hd]), by
         rw [h2, hrsp], ⟨σ', ?_⟩, hdf'⟩
     rw [hrdi] at hal
@@ -724,9 +728,9 @@ end
 theorem rust_alloc_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
     (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hS : Sp + 16 ≤ S) :
     RustAllocSpec rt S := by
-  rintro σ0 m0 ⟨hpre, -, ⟨j, hj⟩, hdf⟩
+  rintro σ0 m0 ⟨hpre, hpos, ⟨j, hj⟩, hdf⟩
   rw [show Kraken.label! rustAllocLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  exact Eventually.mono (entry_step hp hmal hpm hS hpre hdf hj) fun _ h => h
+  exact Eventually.mono (entry_step hp hmal hpm hS hpre hpos hdf hj) fun _ h => h
 
 end
 
