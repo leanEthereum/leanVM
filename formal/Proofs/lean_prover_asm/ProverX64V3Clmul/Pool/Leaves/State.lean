@@ -18,8 +18,8 @@ What the machine's memory holds of a state:
   (`lvWrite`), `d0` the memory before the task (`before`);
 - `SlotsAt` (`Contract.Bus.Callees`) of the three stages in the frame.
 
-`lvAt_copy`: a copy of a written part into one buffer of the levels moves `LvAt` to the levels with
-that buffer written (`writeAt`).
+`lvAt_copy`: a written part's bytes copied into one buffer of the levels, the output's other bytes
+those of the levels, give `LvAt` of the levels with that buffer written (`writeAt`).
 -/
 
 namespace ProverX64V3Clmul.Pool.Leaves
@@ -194,8 +194,8 @@ theorem lvWrite_get? (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.le
   get?_lvWrite _ _ _ _ fun l hl s hs ↦ by
     rw [hsz l hl s hs]; have := hf l hl s hs; unfold NoWrap at this; omega
 
-/-- **A copy into one buffer of the levels**: the `n` written slots of `src` copied, their bytes,
-into buffer `(l, s)` at slot `pos`, memory changed only there, moves `LvAt` from `lv` to `lv'`,
+/-- **A copy into one buffer of the levels**: the `n` written slots of `src`, their bytes, in
+buffer `(l, s)` from slot `pos`, the output's other bytes those of `lv` over `d0`: `LvAt` of `lv'`,
 `lv` with that buffer written. -/
 theorem lvAt_copy (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.levelLen l s))
     (hap : ∀ l < 3, ∀ s < 3, ∀ l' < 3, ∀ s' < 3, (l, s) ≠ (l', s') →
@@ -204,8 +204,9 @@ theorem lvAt_copy (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.level
     (hsz : ∀ l < 3, ∀ s < 3, (lv.get l s).size = y.levelLen l s)
     (hother : ∀ l' < 3, ∀ s' < 3, (l', s') ≠ (l, s) → lv'.get l' s' = lv.get l' s')
     (hset : lv'.get l s = writeAt (lv.get l s) pos src) (hpos : pos + src.size ≤ y.levelLen l s)
-    (hw : Written src src.size) {d0 d d' : DataMem} (hd : LvAt y d0 lv d)
-    (hso : SameOutside d d' (InRange (y.bases l s + BitVec.ofNat 64 (24 * pos)) (24 * src.size)))
+    (hw : Written src src.size) {d0 d' : DataMem}
+    (hout : ∀ p, y.Out p → ¬ InRange (y.bases l s + BitVec.ofNat 64 (24 * pos)) (24 * src.size) p →
+      d'.get? p = (lvWrite y.bases lv d0).get? p)
     (hbytes : ∀ q < src.size, ∀ v, src[q]? = some (some v) → ∀ r < 24,
       d'.get? (y.bases l s + BitVec.ofNat 64 (24 * pos) + BitVec.ofNat 64 (24 * q + r)) = some (eByte v r)) :
     LvAt y d0 lv' d' := by
@@ -269,7 +270,7 @@ theorem lvAt_copy (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.level
     · rw [lvSlots_eq]
       exact List.mem_map.mpr ⟨(l, s), pairs9_mem hl hs, hslot⟩
   · -- elsewhere: as before
-    rw [hso p hin, hd p hp, lvWrite_get? hf hsz]
+    rw [hout p hp hin, lvWrite_get? hf hsz]
     congr 1
     rw [lvSlots_eq, lvSlots_eq]
     refine List.map_congr_left fun q hq ↦ ?_

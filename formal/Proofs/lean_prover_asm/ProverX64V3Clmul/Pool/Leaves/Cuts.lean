@@ -296,6 +296,24 @@ def prod2 : Cut2 :=
 def padRegs : List (Reg64 × Sym) :=
   prodRegs ++ [(.rbp, .bin .shr .W64 (.var 44) (.lit 4)), (.r15, .bin .shr .W64 (.var 44) (.lit 2))]
 
+/-- The products' `live` as the code recomputes it for the paddings: `min (min A rows) 2048`, `A`
+the rows past `z0` to a multiple of `16`, `rows` the task's (ghost 34). -/
+def live2S : Sym :=
+  let A : Sym := .bin .and .W64 (.bin .add .W64 (.lit 15) (.ite (.not (.cmp .ult .W64 (.var 46) (.var 29)))
+    (.bin .sub .W64 (.var 46) (.var 29)) (.lit 0))) (.lit 18446744073709551600)
+  let X : Sym := .ite (.not (.cmp .ult .W64 A (.var 34))) (.var 34) A
+  .ite (.not (.cmp .ult .W64 X (.lit 2048))) (.lit 2048) X
+
+/-- The fours' padding's first slot, `24 (live / 4)`. -/
+def pad4S : Sym :=
+  let q : Sym := .bin .shl .W64 (.bin .shr .W32 live2S (.lit 2)) (.lit 3)
+  .bin .add .W64 q (.bin .mul .W64 q (.lit 2))
+
+/-- The sixteens' padding's first slot, `24 (live / 16)`. -/
+def pad16S : Sym :=
+  let q : Sym := .bin .and .W32 (.bin .shr .W32 live2S (.lit 1)) (.lit 18446744073709551608)
+  .bin .add .W64 q (.bin .mul .W64 q (.lit 2))
+
 /-- **The fours' padding loop** (directive `188`): RAX the slot's offset (ghost 48), RDX its end. -/
 def pad4 : Cut2 := bcut 188 (padRegs ++ [(.rax, .var 48), (.rdx, m24 len4S)]) blkW
 
@@ -380,6 +398,58 @@ def x3 : Cut2 := ccut 112 (c3Regs ++ [(.rax, .var 75)]) 125
 
 /-- **After the sixteens' tail** (directive `125`): R14 the next block. -/
 def m6 : Cut2 := bcut 125 [(.r14, addS (.var 31) 88), (.r12, .ptr 0 192)] blkW
+
+
+/-! ## The copies' numbers, as the code computes them -/
+
+/-- `-64`, the mask of a 64-byte boundary, and `-8`. -/
+abbrev mask64 : Nat := 18446744073709551552
+abbrev mask8 : Nat := 18446744073709551608
+
+/-- `min n a` as the code computes it. -/
+def minS (n a : Sym) : Sym := .ite (.cmp .ult .W64 n a) n a
+
+/-- The bytes from `D` up to its next 64-byte boundary, `((D + 56) & -64) - D` (the copies' heads). -/
+def al1 (D : Sym) : Sym := .bin .sub .W64 (.bin .and .W64 (.bin .add .W64 D (.lit 56)) (.lit mask64)) D
+def al2 (D : Sym) : Sym := .bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.lit 56) D) (.lit mask64)) D
+
+/-- The same from `D = S`, `S` the sum of `B` and `Q`: `((56 + S) & -64) - B - Q` (the loops'). -/
+def alL (S B Q : Sym) : Sym :=
+  .bin .sub .W64 (.bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.lit 56) S) (.lit mask64)) B) Q
+
+/-- `24 t` as `(t + 2 t) · 8`. -/
+def m24' (t : Sym) : Sym := .bin .mul .W64 (.bin .add .W64 t (.bin .mul .W64 t (.lit 2))) (.lit 8)
+
+/-- Level `l`'s buffer of the block's side, from the level pointers' table. -/
+def baseS (s : Sym) (o : Nat) : Sym := .loadx 9 o (.bin .mul .W64 s (.lit 8)) 8
+
+/-- The copies' destinations: the side's level buffers at `24 pos`, `24 (pos / 4)`, `24 (pos / 16)`. -/
+def dst1S : Sym := .bin .add .W64 (baseS (.var 50) 0) (m24' (.bin .add .W64 (.var 29) (.var 51)))
+def dst2S : Sym := .bin .add .W64 (baseS sideS 24) (m24' (.bin .shr .W64 (.var 55) (.lit 2)))
+def dst3S : Sym := .bin .add .W64 (baseS sideS 48) (m24' (.bin .shr .W64 (.var 55) (.lit 4)))
+
+/-- The copies' sizes: `24 len`, `24 (len / 4)`, `24 (len / 16)`. -/
+def n1S : Sym := m24 (.var 33)
+def n2S : Sym := m24 len4S
+def n3S : Sym := m24w len16S
+
+/-- The heads' lengths. -/
+def h1S : Sym := minS n1S (al1 dst1S)
+def h2S : Sym := minS n2S (al2 dst2S)
+def h3S : Sym := minS n3S (al2 dst3S)
+
+/-- The loops' `24 (pos / 4^l)` from the position (ghost 55). -/
+def q2S : Sym :=
+  let q : Sym := .bin .and .W64 (.bin .add .W64 (.var 55) (.var 55)) (.lit mask8)
+  .bin .add .W64 q (.bin .mul .W64 q (.lit 2))
+def q3S : Sym :=
+  let q : Sym := .bin .and .W64 (.bin .shr .W64 (.var 55) (.lit 1)) (.lit mask8)
+  .bin .add .W64 q (.bin .mul .W64 q (.lit 2))
+
+/-- The heads' lengths as the loops recompute them. -/
+def hl1S : Sym := minS n1S (alL (.bin .add .W64 (m24 (.var 55)) (.var 57)) (.var 57) (m24 (.var 55)))
+def hl2S : Sym := minS n2S (alL (.bin .add .W64 (.var 65) q2S) (.var 65) q2S)
+def hl3S : Sym := minS n3S (alL (.bin .add .W64 (.var 74) q3S) (.var 74) q3S)
 
 /-- A walk leaf's registers as ghosts: register `r`'s value as ghost `j`, for the edge to a cut
 whose register `r` is `.var j`. -/

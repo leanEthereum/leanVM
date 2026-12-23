@@ -168,6 +168,53 @@ theorem prod_args :
       wProd1.S1.reg .rsi == some (.var 43) && wProd1.S1.reg .rdx == some (.ptr 0 192) &&
       wProd1.S1.reg .rcx == some (.bin .shr .W64 (.var 44) (.lit 4))) = true := by heavy_decide
 
+
+/-- **The copies' registers.** -/
+theorem copy1_regs :
+    (wSide.S1.reg .rsp == some (.ptr 0 0) && wSide.S1.reg .rdi == some dst1S && wSide.S1.reg .rsi == some (.var 40) &&
+      wSide.S1.reg .rdx == some h1S && wSide.S1.reg .rbx == some dst1S &&
+      wSide.S1.reg .r12 == some (.bin .sub .W64 n1S h1S) && wSide.S1.reg .r14 == some (.bin .add .W64 (.var 29) (.var 51)) &&
+      wSide.S1.reg .r15 == some h1S && wSide.S1.reg .rbp == some (baseS (.var 50) 0) &&
+      wM1.S0.reg .rax == some (.bin .and .W64 (.var 54) (.lit mask64)) &&
+      wM1.S1.reg .rax == some (.bin .and .W64 (.var 54) (.lit mask64)) &&
+      wM1.S1.reg .rbp == some (.bin .add .W64 hl1S (.bin .add .W64 (m24 (.var 55)) (.var 57))) &&
+      wM1.S1.reg .rcx == some (.bin .add .W64 (.lit 32) (.bin .add .W64 hl1S (.var 40))) &&
+      wX1.S0.reg .rsp == some (.ptr 0 0) &&
+      wX1.S0.reg .rdi == some (.bin .add .W64 (.bin .or .W64 (.var 58) (.var 56)) (.var 53)) &&
+      wX1.S0.reg .rsi == some (.bin .add .W64 (.bin .or .W64 (.var 58) (.var 56)) (.var 40)) &&
+      wX1.S0.reg .rdx == some (.bin .and .W32 (.var 54) (.lit 56))) = true := by heavy_decide
+
+theorem copy2_regs :
+    (wM2.S1.reg .rsp == some (.ptr 0 0) && wM2.S1.reg .rdi == some dst2S && wM2.S1.reg .rsi == some (.ptr 0 3264) &&
+      wM2.S1.reg .rdx == some h2S && wM2.S1.reg .rbx == some dst2S && wM2.S1.reg .r12 == some h2S &&
+      wM2.S1.reg .r13 == some (.bin .sub .W64 n2S h2S) && wM2.S1.reg .r15 == some (baseS sideS 24) &&
+      wM3.S0.reg .rax == some (.bin .and .W64 (.var 64) (.lit mask64)) &&
+      wM3.S1.reg .rax == some (.bin .and .W64 (.var 64) (.lit mask64)) &&
+      wM3.S1.reg .rcx == some (.bin .add .W64 (.var 65) (.bin .add .W64 q2S hl2S)) &&
+      wM3.S1.reg .rsi == some (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 65) (.bin .add .W64 q2S hl2S))) &&
+      wM3.S1.reg .rdx == some (.bin .add .W64 hl2S (.ptr 0 3296)) &&
+      wX2.S0.reg .rsp == some (.ptr 0 0) &&
+      wX2.S0.reg .rdi == some (.bin .add .W64 (.bin .or .W64 (.var 66) (.var 63)) (.var 62)) &&
+      wX2.S0.reg .rsi == some (.bin .add .W64 (.lit 3256) (.bin .add .W64 (.ptr 0 8) (.bin .or .W64 (.var 66) (.var 63)))) &&
+      wX2.S0.reg .rdx == some (.bin .and .W32 (.var 64) (.lit 56))) = true := by heavy_decide
+
+theorem copy3_regs :
+    (wM4.S1.reg .rsp == some (.ptr 0 0) && wM4.S1.reg .rdi == some dst3S && wM4.S1.reg .rsi == some (.ptr 0 192) &&
+      wM4.S1.reg .rdx == some h3S && wM4.S1.reg .rbx == some dst3S && wM4.S1.reg .rbp == some h3S &&
+      wM4.S1.reg .r13 == some (.bin .sub .W64 n3S h3S) && wM4.S1.reg .r15 == some (baseS sideS 48) &&
+      wM5.S0.reg .rax == some (.bin .and .W64 (.var 73) (.lit mask64)) &&
+      wM5.S1.reg .rax == some (.bin .and .W64 (.var 73) (.lit mask64)) &&
+      wM5.S1.reg .rcx == some (.bin .add .W64 (.var 74) (.bin .add .W64 q3S hl3S)) &&
+      wM5.S1.reg .rsi == some (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 74) (.bin .add .W64 q3S hl3S))) &&
+      wM5.S1.reg .rdx == some (.bin .add .W64 hl3S (.ptr 0 224)) &&
+      wX3.S0.reg .rsp == some (.ptr 0 0) &&
+      wX3.S0.reg .rdi == some (.bin .add .W64 (.bin .or .W64 (.var 75) (.var 72)) (.var 71)) &&
+      wX3.S0.reg .rsi == some (.bin .add .W64 (.lit 184) (.bin .add .W64 (.ptr 0 8) (.bin .or .W64 (.var 75) (.var 72)))) &&
+      wX3.S0.reg .rdx == some (.bin .and .W32 (.var 73) (.lit 56))) = true := by heavy_decide
+
+/-- **The paddings' first slots.** -/
+theorem pad_starts : wProd2.S1.reg .rax = some pad4S ∧ wOnes4.S1.reg .rax = some pad16S := by heavy_decide
+
 end
 
 end ProverX64V3Clmul.Pool.Leaves

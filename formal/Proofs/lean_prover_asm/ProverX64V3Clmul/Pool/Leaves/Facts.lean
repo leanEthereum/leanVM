@@ -77,6 +77,8 @@ structure Ok (x : Ctx) : Prop where
   claim : x.start < x.stop
   stopLe : x.stop ≤ x.y.tasks.length
   stack : StackOk x.m0 x.S
+  /-- RSP at the entry, as the System V ABI leaves it after a call. -/
+  align : (rspOf x.m0).toNat % 16 = 8
   /-- The claim's stack holds the frame and the callee's stack below it. -/
   big : x.S' + fsz ≤ x.S
   apart : ∀ p, scratchRet x.m0 x.S p → ¬ LeavesJ x.y p
