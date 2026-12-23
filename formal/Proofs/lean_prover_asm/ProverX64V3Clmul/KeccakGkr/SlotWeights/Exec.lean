@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Field.Powers.Exec
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
 public import Elf.X64.Sym.Div
 public import Spec.Keccak
+import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Field.Powers.Exec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
 
