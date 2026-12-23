@@ -18,9 +18,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt6
 
 The ingested code `ProverX64V3Clmul.Std.UsizeUsizeLt6.code` over the shared cuts (`QsK.Cuts`, shape `uu`), its jump
 table the literal `uuJt`.
-Each cut's walk (`sym_walk`) and, by the kernel on the walks' states, each edge's check: the registers, words and
-regions the target cut has under the ghosts `σOf` sets (`edgeOk2`, `callOk2`), the frame's writes in its dirty range
-(`covered`), the tail call's frame (`tailOk`). The leaves the facts rule out (the bounds checks' `ud2`) have no check.
+Each cut's walk (`sym_walk`), and the code `C : Code`: its order, the ancestor test's condition and the count after
+a turn with their meaning (`hanC`, `hcnt`), and each walk's leaves checked by the kernel (`Code`'s `lpOk` to `feOk`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsK.UU
@@ -173,26 +172,6 @@ theorem hcnt [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat
     · right; simp only [hl, ↓reduceIte, not_false_eq_true, and_true]
       rw [show UnOp.apply (.zext .W8) .W32 0#64 = 0#64 from by decide, BitVec.add_zero]
 
-/-! ## The edges -/
-
-theorem okFs0Rq1 : callOk2 (σOf (rq uu) wFs0.S1 []) [] [] (fs0 uu) (rq uu) 1 wFs0.S1 (limOf (fs0 uu)) [] [] = true := by
-  decide +kernel
-theorem okFsARq1 :
-    callOk2 (σOf (rq uu) wFsA.S1 []) [] [] (fsA uu) (rq uu) 1 wFsA.S1 (limOf (fsA uu)) [(1, 0, 16)] [] = true := by
-  decide +kernel
-theorem okRqLp0 : edgeOk2 (σOf (lp uu) wRq.S0) (rq uu) (lp uu) 1 wRq.S0 (limOf (rq uu)) = true := by
-  decide +kernel
-theorem okRqSs0 : edgeOk2 (σOf (ss uu) wRq.S0) (rq uu) (ss uu) 1 wRq.S0 (limOf (rq uu)) = true := by
-  decide +kernel
-theorem okFe0Ss0 : edgeOk2 (σOf (ss uu) wFe0.S0) (fe0 uu) (ss uu) 1 wFe0.S0 (limOf (fe0 uu)) = true := by
-  decide +kernel
-theorem okFe0Lp0 : edgeOk2 (σOf (lp uu) wFe0.S0) (fe0 uu) (lp uu) 1 wFe0.S0 (limOf (fe0 uu)) = true := by
-  decide +kernel
-theorem okFeASs0 : edgeOk2 (σOf (ss uu) wFeA.S0) (feA uu) (ss uu) 1 wFeA.S0 (limOf (feA uu)) = true := by
-  decide +kernel
-theorem okFeALp0 : edgeOk2 (σOf (lp uu) wFeA.S0) (feA uu) (lp uu) 1 wFeA.S0 (limOf (feA uu)) = true := by
-  decide +kernel
-
 /-- **The code**, by its walks. -/
 def C : Code uu where
   code := code
@@ -236,6 +215,15 @@ def C : Code uu where
     exacts [⟨_, wTEA, by decide +kernel⟩, ⟨_, wTES, by decide +kernel⟩, ⟨_, wTCA, by decide +kernel⟩,
       ⟨_, wTCS, by decide +kernel⟩, ⟨_, wUEA, by decide +kernel⟩, ⟨_, wUES, by decide +kernel⟩,
       ⟨_, wUCA, by decide +kernel⟩, ⟨_, wUCS, by decide +kernel⟩]
+  wFs := by
+    intro zero
+    cases zero
+    exacts [⟨_, wFsA, by decide +kernel⟩, ⟨_, wFs0, by decide +kernel⟩]
+  wRq := ⟨_, wRq, by decide +kernel⟩
+  wFe := by
+    intro zero
+    cases zero
+    exacts [⟨_, wFeA, by decide +kernel⟩, ⟨_, wFe0, by decide +kernel⟩]
 
 end
 

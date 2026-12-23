@@ -297,6 +297,71 @@ def plOk (pw2 eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Bool :=
 def PivW (pw2 : Bool) (g : Nat → BitVec 64) (p : Nat × Nat) : Prop :=
   g 33 = BitVec.ofNat 64 p.1 ∧ (pw2 = true → g 34 = BitVec.ofNat 64 p.2)
 
+/-! ## The partition's end and the call -/
+
+/-- `x < 33`. -/
+def lt33 (x : Sym) : SBool := .cmp .ult .W64 x (.lit 33)
+
+/-- The count below `n`. -/
+def ultK : SBool := .cmp .ult .W64 (.var 30) (.var 21)
+
+/-- The pivot back to the count: `v[0]` (region 1) and the element at the count (region 2) exchanged, or, the count
+`0`, `v[0]` kept. -/
+def swapW (zero : Bool) (ws : List Write) : Bool :=
+  (List.range 16).all fun t =>
+    if zero then findWrite 1 t ws == some (.load 1 (8 * (t / 8)) 8, t % 8)
+    else findWrite 1 t ws == some (.load 2 (8 * (t / 8)) 8, t % 8) && findWrite 2 t ws == some (.load 1 (8 * (t / 8)) 8, t % 8)
+
+/-- The right part's start, `v + 16 (k + 1)`, as `fe` computes it. -/
+def vR : Sym := .bin .add .W64 (.bin .shl .W64 (.bin .add .W64 (.var 30) (.lit 1)) (.lit 4)) (.var 20)
+
+/-- The right part's length, `n - (k + 1)`. -/
+def nR : Sym := .bin .sub .W64 (.var 21) (.bin .add .W64 (.var 30) (.lit 1))
+
+/-- A leaf of `fs`: the count below `n` (else the bounds check's panic), the pivot back to the count, the call of
+`quicksort` on the left part `v[0..k)` with the ancestor pivot and the limit, back at `rq` with the pivot's address,
+the right part and its length. -/
+def fsOk (lQ : Label) (zero : Bool) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .stuck _ => condB ultK false lf
+  | .call l i => l == lQ && i == s.iRq && condB ultK true lf &&
+      callOk2 (σOf (rq s) lf.S []) [] [] (fnC s false zero) (rq s) 1 lf.S (limOf (fnC s false zero))
+        (if zero then [] else [(1, 0, 16)]) [] &&
+      swapW zero lf.S.mem && lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.var 20) &&
+      lf.S.reg .rsi == some (.var 30) && lf.S.reg .rdx == some (.var 23) &&
+      ((lf.S.reg .rcx).map keep22 == some true) &&
+      sv (σOf (rq s) lf.S []) 41 == cntA && sv (σOf (rq s) lf.S []) 42 == .bin .add .W64 (.lit 16) cntA &&
+      sv (σOf (rq s) lf.S []) 43 == .bin .add .W64 (.un .not .W64 (.var 30)) (.var 21) &&
+      keep22 (sv (σOf (rq s) lf.S []) 22)
+  | _ => false
+
+/-- A leaf after the call: to the loop's head on the right part from `33` elements, the ancestor pivot the pivot,
+else to the small sort. -/
+def rqOk (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at i =>
+    (i == s.iLp && condB (ge33 (.var 43)) true lf &&
+      edgeOk2 (σOf (lp s) lf.S) (rq s) (lp s) 1 lf.S (limOf (rq s)) &&
+      σLp (σOf (lp s) lf.S) (.var 42) (.var 43) (sv (σOf (lp s) lf.S) 22) (.var 41) &&
+      keep22 (sv (σOf (lp s) lf.S) 22)) ||
+    (i == s.iSs && condB (ge33 (.var 43)) false lf &&
+      edgeOk2 (σOf (ss s) lf.S) (rq s) (ss s) 1 lf.S (limOf (rq s)) &&
+      sv (σOf (ss s) lf.S) 20 == .var 42 && sv (σOf (ss s) lf.S) 21 == .var 43)
+  | _ => false
+
+/-- A leaf of `fe`: the pivot back to the count; to the loop's head on the right part from `33` elements, no ancestor
+pivot, else to the small sort. -/
+def feOk (zero : Bool) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at i => swapW zero lf.S.mem &&
+    ((i == s.iLp && condB (lt33 nR) false lf &&
+      edgeOk2 (σOf (lp s) lf.S) (fnC s true zero) (lp s) 1 lf.S (limOf (fnC s true zero)) &&
+      σLp (σOf (lp s) lf.S) vR nR (sv (σOf (lp s) lf.S) 22) (.lit 0) && keep22 (sv (σOf (lp s) lf.S) 22)) ||
+    (i == s.iSs && condB (lt33 nR) true lf &&
+      edgeOk2 (σOf (ss s) lf.S) (fnC s true zero) (ss s) 1 lf.S (limOf (fnC s true zero)) &&
+      sv (σOf (ss s) lf.S) 20 == vR && sv (σOf (ss s) lf.S) 21 == nR))
+  | _ => false
+
 /-- **A monomorph of the 16-byte quicksort** of shape `s`: its code, jump table and labels; its order on pairs of
 `usize`s, as the ancestor test computes it; and its walks with their checks. -/
 structure Code (s : Shape) where
@@ -349,6 +414,12 @@ structure Code (s : Shape) where
     lv.all (t2Ok s cntOk eq same) = true
   wTT : ∀ eq copy same, ∃ lv, run code jt (cuts s) (tt s eq copy same).i (tt s eq copy same).S = some lv ∧
     lv.all (ttOk s cntOk eq copy same) = true
+  /-- The partition's end, the call and the loop's back edges. -/
+  wFs : ∀ zero, ∃ lv, run code jt (cuts s) (fnC s false zero).i (fnC s false zero).S = some lv ∧
+    lv.all (fsOk s lQ zero) = true
+  wRq : ∃ lv, run code jt (cuts s) (rq s).i (rq s).S = some lv ∧ lv.all (rqOk s) = true
+  wFe : ∀ zero, ∃ lv, run code jt (cuts s) (fnC s true zero).i (fnC s true zero).S = some lv ∧
+    lv.all (feOk s zero) = true
 
 end
 

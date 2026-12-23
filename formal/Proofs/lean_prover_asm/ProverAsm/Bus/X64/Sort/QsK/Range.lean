@@ -18,9 +18,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
 
 The ingested code `ProverX64V3Clmul.Bus.Closure10Closure2Closure05.code` over the shared cuts (`QsK.Cuts`, shape
 `rng`), its jump table the literal `rngJt`.
-Each cut's walk (`sym_walk`) and, by the kernel on the walks' states, each edge's check: the registers, words and
-regions the target cut has under the ghosts `σOf` sets (`edgeOk2`, `callOk2`), the frame's writes in its dirty range
-(`covered`), the tail call's frame (`tailOk`). The leaves the facts rule out (the bounds checks' `ud2`) have no check.
+Each cut's walk (`sym_walk`), and the code `C : Code`: its order, the ancestor test's condition and the count after
+a turn with their meaning (`hanC`, `hcnt`), and each walk's leaves checked by the kernel (`Code`'s `lpOk` to `feOk`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsK.Range
@@ -175,27 +174,6 @@ theorem hcnt [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat
     · right; rw [ite_eq_left hl]; exact ⟨by rw [BitVec.sub_neg]; exact BitVec.add_sub_cancel _ _, by omega⟩
     · left; rw [ite_eq_right hl, BitVec.sub_zero, BitVec.sub_neg]; exact ⟨rfl, by omega⟩
 
-/-! ## The edges -/
-
-theorem okFs0Rq1 :
-    callOk2 (σOf (rq rng) wFs0.S1 []) [] [] (fs0 rng) (rq rng) 1 wFs0.S1 (limOf (fs0 rng)) [] [] = true := by
-  decide +kernel
-theorem okFsARq1 :
-    callOk2 (σOf (rq rng) wFsA.S1 []) [] [] (fsA rng) (rq rng) 1 wFsA.S1 (limOf (fsA rng)) [(1, 0, 16)] [] = true := by
-  decide +kernel
-theorem okRqLp0 : edgeOk2 (σOf (lp rng) wRq.S0) (rq rng) (lp rng) 1 wRq.S0 (limOf (rq rng)) = true := by
-  decide +kernel
-theorem okRqSs0 : edgeOk2 (σOf (ss rng) wRq.S0) (rq rng) (ss rng) 1 wRq.S0 (limOf (rq rng)) = true := by
-  decide +kernel
-theorem okFe0Ss0 : edgeOk2 (σOf (ss rng) wFe0.S0) (fe0 rng) (ss rng) 1 wFe0.S0 (limOf (fe0 rng)) = true := by
-  decide +kernel
-theorem okFe0Lp0 : edgeOk2 (σOf (lp rng) wFe0.S0) (fe0 rng) (lp rng) 1 wFe0.S0 (limOf (fe0 rng)) = true := by
-  decide +kernel
-theorem okFeASs0 : edgeOk2 (σOf (ss rng) wFeA.S0) (feA rng) (ss rng) 1 wFeA.S0 (limOf (feA rng)) = true := by
-  decide +kernel
-theorem okFeALp0 : edgeOk2 (σOf (lp rng) wFeA.S0) (feA rng) (lp rng) 1 wFeA.S0 (limOf (feA rng)) = true := by
-  decide +kernel
-
 /-- **The code**, by its walks. -/
 def C : Code rng where
   code := code
@@ -239,6 +217,15 @@ def C : Code rng where
     exacts [⟨_, wTEA, by decide +kernel⟩, ⟨_, wTES, by decide +kernel⟩, ⟨_, wTCA, by decide +kernel⟩,
       ⟨_, wTCS, by decide +kernel⟩, ⟨_, wUEA, by decide +kernel⟩, ⟨_, wUES, by decide +kernel⟩,
       ⟨_, wUCA, by decide +kernel⟩, ⟨_, wUCS, by decide +kernel⟩]
+  wFs := by
+    intro zero
+    cases zero
+    exacts [⟨_, wFsA, by decide +kernel⟩, ⟨_, wFs0, by decide +kernel⟩]
+  wRq := ⟨_, wRq, by decide +kernel⟩
+  wFe := by
+    intro zero
+    cases zero
+    exacts [⟨_, wFeA, by decide +kernel⟩, ⟨_, wFe0, by decide +kernel⟩]
 
 end
 
