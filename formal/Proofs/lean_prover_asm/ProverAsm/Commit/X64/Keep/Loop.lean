@@ -348,12 +348,14 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     · exact got_same hrt1.1.2.2 hD2.1.2.2 hg
     · have hnw := fun hx => hw ⟨hg, hx⟩
       refine (hso a fun hx => ?_).trans (hfoot a fun hx => ?_)
-      · rcases hx with ⟨hx, -⟩ | hx | hx
+      · rcases hx with ⟨hx, -⟩ | hx | hx | hx
         · exact hnw (.inl hx)
         · rw [hrdi] at hx
           exact hl (inLim_slot h h0 (o := 480) (n := 48) (by decide) (show (0, 488, 536) ∈ climL by decide)
             (by decide) (by decide) hx)
         · exact hnw (.inr (.inl hx))
+        · exact hl (inLim_slot h h0 (o := 240) (n := 32) (by decide) (show (0, 248, 280) ∈ climL by decide)
+            (by decide) (by decide) hx)
       · rcases hx with hx | hx | hx | hx | hx | ⟨i, hi, hx⟩
         · exact hl (inLim_slot h h0 (o := 1344) (n := 328) (by decide) (show (0, 1352, 1680) ∈ climL by decide)
             (by decide) (by decide) hx)
