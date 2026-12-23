@@ -186,7 +186,7 @@ theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     exact this
   exact ⟨(hP.p.write he hk hs0 (fun p ↦ limMu_stack he hb0) (agree_muWalk he hb0 hs0)
       (hdf.trans hP.p.k.df)).congr e,
-    hbl ▸ (hrun.write he hk hs0 (fun p ↦ limMu_stack he hb0)).perm
+    hbl ▸ (hrun.write he hk hs0 (fun p ↦ limMu_stack he hb0)).perm1
       (List.perm_append_singleton _ _).symm,
     h107, by rw [e108]; exact hnw⟩
 

@@ -3,17 +3,18 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueAllocWalks
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueSteps
 public import ProverX64V3Clmul.Runtime.Publish
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.GotRegion
 import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Away
 
 /-!
 # `AtInstance::value`'s dispatch: `TOPOLOGY`'s region and `posix_memalign`'s slot (x86-64)
 
 `At2.next` adds regions but inherits only labels, so a label region joins a cut in two moves: the
-edge adds the region (`c1272T0`), then `At2.relabel` adds its label and its known words.
+edge adds the region (`c1272T0`), then `At2.relabel` (`Mid.GotRegion`) adds its label and its
+known words.
 
 - `topo_shared`, `topo_notOut`: `TOPOLOGY`'s bytes are the dispatch's shared bytes, no outer memory;
 - `fresh_topo`: the two regions are new regions of `c1272T0` (`Fresh2`);
-- `At2.relabel`: a cut's labels and words, other ones that hold;
 - `c1272T_step`: from `c1272` to `c1272T`, the machine unchanged.
 
 `ValueAllocWalks` has the next walk (`w1272`) and the checks of its `posix_memalign` leaf against
@@ -26,28 +27,6 @@ open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
-
-/-! ## Other labels at a cut -/
-
-public section
-
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
-  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-
-/-- **Other labels and words at a cut**, when they hold. -/
-theorem At2.relabel (hA : At2 k m0 fsz Out H A P g st) {labs : List (Label × Nat)}
-    {ws : List Write}
-    (hl : ∀ l r, labs.lookup l = some r →
-      (A.envAt k g st.data).base r = (Kraken.Labels.label! l).toBitVec)
-    (hk : ∀ w ∈ ws, ∀ i < w.n,
-      st.data.dmem.get? ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
-        some (Sym.byteOf (w.v.eval (A.envAt k g st.data)) i)) :
-    At2 k m0 fsz Out H { A with labels := labs, words := ws } P g st :=
-  ⟨hA.pc, hA.fixed, hA.wf, { hA.m with labels := hl, known := fun w hw i hi ↦ hk w hw i hi },
-    hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
-
-end
 
 /-! ## `TOPOLOGY`'s bytes -/
 
@@ -86,33 +65,6 @@ theorem entry_notShared (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat}
   | 0, hr => cases hr; exact he.stackX _ (he.frame_stack hi)
   | 1, hr => cases hr; exact he.objX _ (.inl (inRange_of_lt _ hi))
   | 3, hr => cases hr; exact he.objX _ (.inr (.inr (.inl (inRange_of_lt _ hi))))
-  | 2, _ => exact absurd (by simp) hro'
-  | 4, _ => exact absurd (by simp) hro'
-  | 5, _ => exact absurd (by simp) hro'
-  | 6, _ => exact absurd (by simp) hro'
-  | 7, _ => exact absurd (by simp) hro'
-  | r + 8, hr => simp at hr
-
-/-- **The entry's writable regions are apart from `posix_memalign`'s GOT slot.** -/
-theorem entry_apart_pm (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat}
-    (hro : r ∉ entryC.ro) (hr : (entryC.regions (gE c))[r]? = some (b, n)) :
-    Apart (gotAddr "posix_memalign") 8 b n := by
-  have hpm : "posix_memalign" ∈ runtimeSyms := by simp [runtimeSyms]
-  rw [entry_regions] at hr
-  have hro' : r ∉ ([2, 4, 5, 6, 7] : List Nat) := hro
-  match r, hr with
-  | 0, hr =>
-    cases hr
-    exact Apart.symm' (apart_of_bytes (by decide) (by decide) fun i hi h ↦
-      he.rt.2.2.2.2.2 _ hpm i hi (he.stack_of_frame h))
-  | 1, hr =>
-    cases hr
-    exact Apart.symm' (apart_of_bytes (by decide) (by decide) fun i hi h ↦
-      he.gotApart.1 _ hpm i hi h)
-  | 3, hr =>
-    cases hr
-    exact Apart.symm' (apart_of_bytes (by decide) (by decide) fun i hi h ↦
-      he.gotApart.2 _ hpm i hi h)
   | 2, _ => exact absurd (by simp) hro'
   | 4, _ => exact absurd (by simp) hro'
   | 5, _ => exact absurd (by simp) hro'
@@ -213,7 +165,7 @@ theorem fresh_topo (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     refine ⟨fun i hi ↦ hk _ (hpmc.2.1 i hi), hpmc.1, fun r2 b2 n2 hne hb2 hro ↦ ?_,
       fun _ i hi ↦ hpmc.2.2 i hi, by rw [hnb]; simp⟩
     obtain ⟨-, hro2, he2⟩ := hother r2 b2 n2 hne hb2 hro
-    exact entry_apart_pm he hro2 he2
+    exact entry_apart_got he hpm hro2 he2
   | j + 2, hb => simp at hb
 
 /-- **`TOPOLOGY`'s region and `posix_memalign`'s slot join the cut** (`c1272` to `c1272T`, the
@@ -239,7 +191,6 @@ theorem c1272T_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     show some (g' 17, 2016) = _
     rw [hlow 17 (by decide), hA.fixed.base_eq]
   have hpm : "posix_memalign" ∈ runtimeSyms := by simp [runtimeSyms]
-  have hgot := (hr.frame.2.2.2.2.2.1 _ hpm).1
   have hb8 : (c1272T0.envAt k g' st.data).base 8 = addrOf topologyLabel := by
     rw [Env.base_eq (n := ProverX64V3Clmul.Runtime.topoBytes)]
     show (c1272T0.regions g')[8]? = _
@@ -277,7 +228,7 @@ theorem c1272T_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
       subst hw
       show st.data.dmem.get? ((c1272T0.envAt k g' st.data).base 9 + BitVec.ofNat 64 (0 + i)) = _
       rw [hb9, Nat.zero_add]
-      exact ProverX64V3Clmul.BitFold.bytes_of_wordAt hgot i hi
+      exact got_bytes hpm hr hi
 
 end
 
