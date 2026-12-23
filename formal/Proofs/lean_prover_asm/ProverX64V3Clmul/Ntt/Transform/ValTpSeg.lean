@@ -90,8 +90,8 @@ theorem BaseAt.tp_hop (h : BaseAt c 291 g d0) (hdf : d.df = false) : BaseAt c 42
     fun h' ↦ absurd h' (by decide), fun _ ↦ h.g25 (by decide), fun _ ↦ h.g26 (by decide),
     fun _ ↦ h.g27 (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
-    fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun _ h' ↦ absurd h' (by decide),
-    fun h' ↦ absurd h' (by decide)⟩
+    fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    fun _ h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide)⟩
 
 end
 
@@ -179,10 +179,12 @@ theorem Pre.T_pos (h : Pre c) : 0 < c.T := by
 /-- **The transpose's segment's end**: from the kit's end (`KitDone`) and the fact at `c291`, the fact at
 `c427`. -/
 theorem Call.tp_hout {k : Nat} {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (g : Nat → BitVec 64) (d : MachineData) (h291 : ∃ d0, fact c c.pm 291 g d0)
-    (hK : KitDone tpK k c.Out c.tpBf c.tpVal PreD g (g 8) c.rt c.tpX c.TpHd d) : fact c c.pm 427 g d := by
-  obtain ⟨d0', ⟨-, hb⟩, -, h17, h8, -⟩ := h291
-  obtain ⟨kc, σc, lines, n, Sd, Sw, d0, σ', lines', hK, ⟨h, hrl, hS, hd, hJH, ⟨f, hw⟩, hm⟩, hA⟩ := hK
+    (g : Nat → BitVec 64) (st : MachineState) (d : MachineData)
+    (h291 : At2 k c.m0 fsz c.Out (c.heap 291) c291 (fact c c.pm 291) g st)
+    (hK : KitDone tpK k c.Out c.tpBf c.tpVal PreD g (g 8) c.rt c.tpX
+      (fun kc σ l d1 ↦ c.TpHd kc σ l d1 ∧ d1 = st.data) d) : fact c c.pm 427 g d := by
+  obtain ⟨⟨-, hb⟩, -, h17, h8, -⟩ := h291.p
+  obtain ⟨kc, σc, lines, n, Sd, Sw, d0, σ', lines', hK, ⟨⟨h, hrl, hS, hd, hJH, ⟨f, hw⟩, hm⟩, rfl⟩, hA⟩ := hK
   have hkc : c.KitCtx kc := kitCtx_of rfl hK.rtEq hK.xEq
   have hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64 := by rw [hK.base, kbase, h17]
   have hStk := Call.tp_kitStk h hK.inv hkc hd hbase hS
