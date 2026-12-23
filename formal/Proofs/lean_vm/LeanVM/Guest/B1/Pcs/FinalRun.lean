@@ -56,7 +56,7 @@ theorem finalStep_eq (logN laneFolds index : ℕ) (level : Level) (s : WhirState
           { s with claim := r.2, alphas := s.alphas ++ r.1 } r.1 := by
   obtain ⟨lv, bits⟩ := level
   rw [finalStep, whirLevelsOpen]
-  simp only [levelLast, specLanes, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
+  simp only [levelLast, specLanes, VerifierProgram.bind_eq]
   rfl
 
 /-- **The stock final level's rest runs in leanPCS's tree** (`Whir.levelLast`): the final
