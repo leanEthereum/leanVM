@@ -17,7 +17,7 @@ open ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Contract.Layout.FillJobJump (code)
 open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
-open ProverAsm.Layout.FillJob.Block (leCond_eval)
+open ProverAsm.Layout.FillJob.Block (leCond_eval gOf_svIs)
 
 @[expose] public section
 
