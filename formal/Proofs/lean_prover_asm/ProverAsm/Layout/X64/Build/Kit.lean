@@ -141,7 +141,12 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
 /-- The layout's shifts fit in 64 bits (`ShiftsFit`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : ShiftsFit a.layout :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each table's placed columns are over its height (`TableVars`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.tableVars
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : TableVars a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
