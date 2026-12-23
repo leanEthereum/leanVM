@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.At
 public import ProverAsm.Keccak.X64.Layout
 public import NativeRustcX64.KeccakF.Bytes
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import ProverAsm.Keccak.X64.ScalarIn
 
 /-!
 # The cuts of the scalar `keccak_f` of the `x86v3clmul` tier
@@ -271,9 +272,6 @@ end
 theorem rcBytes_length : Statement.Keccak.rcBytes.length = 192 := by
   rw [show Statement.Keccak.rcBytes = Native.Keccak.wordsBytes keccakRC from rfl,
     Native.Keccak.Proof.length_wordsBytes, keccakRC_length]
-
-/-- The round constants' address. -/
-abbrev rcAt [Kraken.Labels] : BitVec 64 := (Kraken.label! rcLabel).toBitVec
 
 /-- A byte of `[a, a + n)` is outside bytes apart from them. -/
 theorem not_inRange_of_apart {a b p : BitVec 64} {n n' : Nat} (hb : NoWrap b n') (hap : Apart a n b n')

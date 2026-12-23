@@ -41,28 +41,6 @@ theorem node_odd (q : Nat) : node (2 * q + 1) = mid q := by
 theorem entry_label : ProverX64V3Clmul.Keccak.Keccak256KeccakF.code[0]? = some (.label Statement.Keccak.keccakFSym) := rfl
 
 section
-variable [Kraken.Labels]
-
-/-- **What `keccak_f` reads**: its frame with the return address, the state at RDI and the round
-constants. -/
-def keccakFRd (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (stackOf m0 Statement.Keccak.keccakFStack) (Statement.Keccak.keccakFStack + 8) q ∨
-    InRange (reg m0 .rdi) 200 q ∨ InRange rcAt 192 q
-
-end
-
-/-- **What `keccak_f` writes**: its frame with the return address and the state at RDI. -/
-def keccakFWr (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (stackOf m0 Statement.Keccak.keccakFStack) (Statement.Keccak.keccakFStack + 8) q ∨
-    InRange (reg m0 .rdi) 200 q
-
-/-- **`keccak_f`'s contract, its accesses confined**: `KeccakFSpec`, each step of the run reading
-only `keccakFRd` and writing only `keccakFWr` of the entry state (`step1In`). -/
-def KeccakFSpecIn [Host] : Prop :=
-  ∀ m, Statement.Keccak.KeccakFPre m → Eventually (Runtime.step1In Host.exe (keccakFRd m) (keccakFWr m))
-    (Runtime.RetOf Statement.Keccak.KeccakFPost m) ⟨m, Kraken.label! Statement.Keccak.keccakFSym⟩
-
-section
 variable [Kraken.Labels] {m0 : MachineData} {g : Nat → BitVec 64}
 
 /-- The entry's regions, the frame and the state, are within `keccakFRd` and `keccakFWr`. -/
