@@ -37,7 +37,7 @@ records `r0` (the `Flushes` `f` at the frame's `r0.fo`), the values `vs` at the 
 freed, the values kept (`g_rows`). -/
 theorem g_memory (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
-    {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG)
+    {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true)
     (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) (hborn : ∀ j ∈ A.born, j = 6)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}

@@ -152,7 +152,6 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
     (hw : run code jt cs iA (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).S =
       some [⟨cnd, Sy, .at B.i⟩])
     (hA0 : Std0 (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) = true) (hB0 : Std0 B = true)
-    (hbn : BornG (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) = true)
     {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = (rsG ++ (bl0 ++ [(48, 8 * n), (49, 544)])).take p)
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     {lim : List (Nat × Nat × Nat)} (hl : limG (bl0 ++ [(48, 8 * n), (49, 544)]) lim = true)
@@ -195,7 +194,7 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
       List.map_append ..]
     exact List.perm_append_comm.trans ((List.Perm.swap _ _ []).append_right _))
     (by rw [off]; exact hform) fun _ => height_has hA hm hb0 ho (List.all_eq_true.mp hinl _ (by simp [formW]))
-  exact g_drop (B := B) (p := p) hpre hS hA0 hB0 (take_rsG _) hp10 hBr rfl hBal hBb hbn hA hA.p.1
+  exact g_drop (B := B) (p := p) hpre hS hA0 hB0 (take_rsG _) hp10 hBr rfl hBal hBb hA hA.p.1
     (cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv
     ⟨hF2, trivial⟩
 

@@ -163,7 +163,7 @@ of `fsk`'s, the sum `f` and the element `f2`, whose sum is at `od` at `B`. -/
 theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10)
-    (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     (hd : DirtyG A = true) (hl : LimG A [(0, 0, 2064)] = true)
     {r0 : GRecs} {fs fsk : List (Nat × FormRs)} {f f2 : FormRs} {od os ox : Nat} (hfs : f.Sorted) (ρ : Nat → Nat)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 7 { r0 with fs := fs } []) g st)

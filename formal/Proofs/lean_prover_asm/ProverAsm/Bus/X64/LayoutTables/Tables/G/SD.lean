@@ -155,7 +155,7 @@ theorem blocks_sd {r0 : GRecs} (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)
 records, moved into it; the other records (`r0`, the forms `fs0`) kept. -/
 theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
-    (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
+    (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
     (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)} {fo op of pc fp : Nat} (hfo : r0.fo = fo)
     {fP fF : FormRs}

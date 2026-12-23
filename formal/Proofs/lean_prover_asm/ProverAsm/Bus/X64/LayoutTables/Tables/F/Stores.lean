@@ -89,7 +89,7 @@ theorem s1B2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     {st : MachineState} (hA : AtT k S σ0 m0 s1B2 (FS rt σ0 m0 rFNs pS1 [(48, 8), (49, 544)] fun _ => True) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 s1D1 (FS rt σ0 m0 rFNs s1F1 [] fun _ => True) g' st') st :=
-  f_rec (n := 1) (bl0 := []) (r0 := rFNs) (fs := pS1) (ns := [9]) hp hpre hS wS1B2 (by decide) (by decide) (by decide)
+  f_rec (n := 1) (bl0 := []) (r0 := rFNs) (fs := pS1) (ns := [9]) hp hpre hS wS1B2 (by decide) (by decide)
     (le_refl _) rfl rfl rfl (by decide) s1B2_edge s1B2_within (by decide) (all_of_eq s1B2_writes rfl) (by decide)
     (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) s1B2_inline s1B2_len (col_term 9) hA
     fun h _ => by
@@ -148,7 +148,7 @@ theorem s1B4_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 s1D2 (FS rt σ0 m0 rFNs s1F2 [] fun _ => True) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rFNs) (fs := s1F1) (ns := [5, 9]) hp hpre hS wS1B4 (by decide) (by decide)
-    (by decide) (le_refl _) rfl rfl rfl (by decide) s1B4_edge s1B4_within (by decide) (all_of_eq s1B4_writes rfl)
+    (le_refl _) rfl rfl rfl (by decide) s1B4_edge s1B4_within (by decide) (all_of_eq s1B4_writes rfl)
     (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) s1B4_inline s1B4_len
     (by rw [prod_term (a := 5) (b := 9) (by decide)]; rfl) hA fun _ h => by
       show [(g 50).toNat, (g 51).toNat] = [5, 9]
@@ -332,7 +332,7 @@ theorem s2B2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     {st : MachineState} (hA : AtT k S σ0 m0 s2B2 (FS rt σ0 m0 rFNa pS2 [(48, 8), (49, 544)] fun _ => True) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 s2D1 (FS rt σ0 m0 rFNa s2F1 [] fun _ => True) g' st') st :=
-  f_rec (n := 1) (bl0 := []) (r0 := rFNa) (fs := pS2) (ns := [10]) hp hpre hS wS2B2 (by decide) (by decide) (by decide)
+  f_rec (n := 1) (bl0 := []) (r0 := rFNa) (fs := pS2) (ns := [10]) hp hpre hS wS2B2 (by decide) (by decide)
     (le_refl _) rfl rfl rfl (by decide) s2B2_edge s2B2_within (by decide) (all_of_eq s2B2_writes rfl) (by decide)
     (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) s2B2_inline s2B2_len (col_term 10) hA
     fun h _ => by
@@ -391,7 +391,7 @@ theorem s2B4_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 s2D2 (FS rt σ0 m0 rFNa s2F2 [] fun _ => True) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rFNa) (fs := s2F1) (ns := [5, 10]) hp hpre hS wS2B4 (by decide) (by decide)
-    (by decide) (le_refl _) rfl rfl rfl (by decide) s2B4_edge s2B4_within (by decide) (all_of_eq s2B4_writes rfl)
+    (le_refl _) rfl rfl rfl (by decide) s2B4_edge s2B4_within (by decide) (all_of_eq s2B4_writes rfl)
     (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) s2B4_inline s2B4_len
     (by rw [prod_term (a := 5) (b := 10) (by decide)]; rfl) hA fun _ h => by
       show [(g 50).toNat, (g 51).toNat] = [5, 10]

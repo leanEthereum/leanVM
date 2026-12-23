@@ -74,7 +74,7 @@ theorem eB14_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eD5
       (FS rt σ0 m0 rBCE [(408, prod 1 2 0)] [] (fun _ => True) 8) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rBCE) (fs := []) (ns := [1, 2]) hp hpre hS wEB14 (by decide) (by decide)
-    (by decide) (le_refl _) rfl rfl rfl (by decide) eB14_edge eB14_within (by decide) (all_of_eq eB14_writes rfl)
+    (le_refl _) rfl rfl rfl (by decide) eB14_edge eB14_within (by decide) (all_of_eq eB14_writes rfl)
     (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) eB14_inline eB14_len
     (by rw [prod_term (a := 1) (b := 2) (by decide)]; rfl) hA fun _ h => by
       show [(g 50).toNat, (g 51).toNat] = [1, 2]

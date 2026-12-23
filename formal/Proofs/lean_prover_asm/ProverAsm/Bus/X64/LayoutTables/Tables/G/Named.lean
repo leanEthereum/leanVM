@@ -77,7 +77,7 @@ theorem GAt.addNamed {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h 
 (`StrTab`); the call writes the columns there, a record at `B`. -/
 theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
-    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : A.labels = labsG) (hAb : A.born = [6])
+    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : LabsOk A = true) (hAb : A.born = [6])
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
     (ht : StrTab σ0 S m0 l tn rs) (hrs : 0 < rs.length) (h24 : 24 * rs.length < 2 ^ 63) {o : Nat} (ho : 8 ≤ o)
     (ho' : o + 24 ≤ 2064) {n : Nat} (hr : r.named = false) (hfl : r.fl = none) (hfs : r.fs = [])
@@ -109,7 +109,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (Pc := fun σ => NamedPre rt (namedStack Sr) σ rs (ptrsOf tn))
     (Qc := fun σ => NamedPost rt (namedStack Sr) σ rs) (fun σ => hnamed _ σ _ _ le_rfl) hSr hpre
     hA0 hB0 (by rw [hAr]; rfl) (p := 10) le_rfl (by rw [hBr, hAr]; rfl) hAl hBal hBb
-    (by simp [BornG, hAr, hAb, rsGb]; omega) hA hm hpc
+    (by simp [BornG, LabReg, hAr, hAb, rsGb]; omega) hA hm hpc
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun hrec2)
     (fun s _ j hj b sz hb i hi => ?_) (o := o) ho' hok hcv hr1 hr2 hrec hrec2
     (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)

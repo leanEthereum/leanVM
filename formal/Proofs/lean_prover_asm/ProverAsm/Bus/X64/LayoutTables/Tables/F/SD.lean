@@ -135,7 +135,7 @@ theorem fB10_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 fSD (FS rt σ0 m0 rFL (fsC1 ++ [(200, col 1 0)]) [] fun _ => True) g' st') st :=
   f_rec (n := 1) (bl0 := []) (r0 := rFL) (fs := fsC1) (ns := [1]) hp hpre hS wTB10 (by decide) (by decide)
-    (by decide) (le_refl _) rfl rfl rfl (by decide) fB10_edge fB10_within (by decide) (all_of_eq fB10_writes rfl)
+    (le_refl _) rfl rfl rfl (by decide) fB10_edge fB10_within (by decide) (all_of_eq fB10_writes rfl)
     (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) fB10_inline fB10_len (col_term 1)
     hA fun _ _ => rfl
 

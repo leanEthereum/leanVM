@@ -71,10 +71,37 @@ def labWG : List Write :=
 /-- RSP 8 into the frame 16-aligned, `.LCPI1172_22` 32-aligned. -/
 def alignedG : List (Sym × Nat) := alignedH ++ [alignFactAt 8 0 32]
 
-/-- A range of a cut's list (`dirty`, a leaf's or a call's) that `B` keeps (`covered`), or one in a region from `p`
-on, which `B` drops. -/
+/-- A range of a cut's list (`dirty`, a leaf's or a call's) that `B` keeps (`covered`), or one in a born region from
+`p` on, which `B` drops. -/
 def coveredP (σs : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (p : Nat) (q : Nat × Nat × Nat) : Bool :=
-  (decide (p ≤ q.1) && decide (q.2.2 ≤ (A.rs.getD q.1 (0, 0)).2)) || covered σs ex A B q
+  (decide (p ≤ q.1) && A.born.contains q.1 && decide (q.2.2 ≤ (A.rs.getD q.1 (0, 0)).2)) || covered σs ex A B q
+
+/-- **A cut's label regions**: G's three first (`labsG`), then from region 10 on `cutG`'s `labs`, each read-only
+data at its label: a table of `tablesRodata` or a prefix of `KECCAK_HEAD`'s table of `&str`s. -/
+def LabsOk (c : Cut2) : Bool :=
+  c.labels.take 7 == labsG && (c.labels.drop 7).all fun q =>
+    c.labels.lookup q.1 == some q.2 && decide (10 ≤ q.2) &&
+      ((tablesRodata.any fun t => t.1 == q.1 && decide ((c.rs.getD q.2 (0, 0)).2 ≤ t.2.length)) ||
+        (q.1 == keccakHeadLabel && decide ((c.rs.getD q.2 (0, 0)).2 ≤ 16 * keccakHeadNames.length)))
+
+/-- A label region of a cut: G's three (7 to 9) or one of `labs`. -/
+def LabReg (c : Cut2) (r : Nat) : Bool :=
+  (decide (7 ≤ r) && decide (r < 10)) || (c.labels.drop 7).any fun q => q.2 == r
+
+theorem lookup_of_labsG {L : List (Label × Nat)} (h : L.take 7 = labsG) {l : Label} {r : Nat}
+    (hl : labsG.lookup l = some r) : L.lookup l = some r := by
+  rw [← List.take_append_drop 7 L, h, List.lookup_append, hl]
+  rfl
+
+theorem LabsOk.take {c : Cut2} (h : LabsOk c = true) : c.labels.take 7 = labsG := by
+  simp only [LabsOk, Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1
+
+/-- A label of G's three, looked up in a cut's labels. -/
+theorem LabsOk.lookup {c : Cut2} (h : LabsOk c = true) {l : Label} {r : Nat} (hl : labsG.lookup l = some r) :
+    c.S.labels.lookup l = some r := by
+  simp only [Cut2.S, init]
+  exact lookup_of_labsG (LabsOk.take h) hl
 
 /-- Phase H's words with the result's buffer's address on the frame (`buf`), or without it (before phase D's
 `malloc(624)`). -/
@@ -83,27 +110,33 @@ def wordsGb : Bool → List Write
   | false => wordsH.filter (·.off != 392)
 
 /-- A cut of phases B to G at `i`, with the registers `regs` besides RSP, the words `words` besides phase H's and
-the label regions', the blocks `blks` (base ghost, bytes; regions from 10 on, born); its walk's call returns to
+the label regions', the blocks `blks` (base ghost, bytes; born, the last regions); its walk's call returns to
 `ret`. Before phase D's `malloc(624)` (`buf = false`) the result's buffer, region 6, has no bytes and its address
 is not on the frame. Phases A to C read more read-only data: the label regions `labs` (label, base ghost, bytes),
-read-only, after the blocks; and their loops' cuts bound an index (`bnds`, besides `alignedG`). -/
+read-only, regions from 10 on, before the blocks (a block `malloc` hands out is the last region); and their loops'
+cuts bound an index (`bnds`, besides `alignedG`). With `labs` and `bnds` empty every field is the one without
+them. -/
 def cutG (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (blks : List (Nat × Nat) := []) (ret : Nat := 0)
     (buf : Bool := true) (labs : List (Label × Nat × Nat) := []) (bnds : List (Sym × Nat) := []) : Cut2 where
   i := i
   ret := ret
   rs := match labs with
     | [] => rsGb buf ++ blks
-    | _ => rsGb buf ++ blks ++ labs.map fun q => (q.2.1, q.2.2)
+    | _ => rsGb buf ++ labs.map (fun q => (q.2.1, q.2.2)) ++ blks
   regs := (.rsp, .ptr 0 8) :: regs
   words := wordsGb buf ++ labWG ++ words
   labels := match labs with
     | [] => labsG
-    | _ => labsG ++ labs.zipIdx.map fun (q, j) => (q.1, 10 + blks.length + j)
+    | _ => labsG ++ labs.zipIdx.map fun (q, j) => (q.1, 10 + j)
   ro := match labs with
     | [] => [2, 3, 4, 5, 7, 8, 9]
-    | _ => [2, 3, 4, 5, 7, 8, 9] ++ labs.zipIdx.map fun (_, j) => 10 + blks.length + j
-  dirty := [(0, 0, 2064), (6, 0, rbSize buf)] ++ blks.zipIdx.map fun (q, j) => (10 + j, 0, q.2)
-  born := 6 :: blks.zipIdx.map fun (_, j) => 10 + j
+    | _ => [2, 3, 4, 5, 7, 8, 9] ++ labs.zipIdx.map fun (_, j) => 10 + j
+  dirty := match labs with
+    | [] => [(0, 0, 2064), (6, 0, rbSize buf)] ++ blks.zipIdx.map fun (q, j) => (10 + j, 0, q.2)
+    | _ => [(0, 0, 2064), (6, 0, rbSize buf)] ++ blks.zipIdx.map fun (q, j) => (10 + labs.length + j, 0, q.2)
+  born := match labs with
+    | [] => 6 :: blks.zipIdx.map fun (_, j) => 10 + j
+    | _ => 6 :: blks.zipIdx.map fun (_, j) => 10 + labs.length + j
   bounds := match bnds with
     | [] => alignedG
     | _ => alignedG ++ bnds

@@ -60,7 +60,7 @@ theorem eB12_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (by rw [constNode_blocks]; exact List.Perm.refl _) (fun _ h => nomatch h) hc5 h104 eB12_copies eB12_known
     (by decide) (oV := 920) (by omega) (List.all_eq_true.mpr fun w hw' => hw w (List.mem_append_right _ hw'))
     (by decide) (by decide)
-  exact g_drop (B := eV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA1 hA1.p
+  exact g_drop (B := eV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA1 hA1.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc eB12_edge eB12_cov hF2
 
 /-- **`bytecode(pc, cnt_bc, OP_SET, operands)`**, from `eV` to `eBC`: SET's `Flushes` its second row, the operands

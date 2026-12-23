@@ -130,7 +130,7 @@ frame's 408 and points RDI at the frame's `o`; the call writes `cols rs ns` ther
 names (`StrTab`, at the label `l`), the ghosts from `31 + n0` at `B`. -/
 theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
-    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : A.labels = labsG) (hAb : A.born = [6])
+    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : LabsOk A = true) (hAb : A.born = [6])
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n0 r []) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
@@ -164,11 +164,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hbase : E0.base 0 = fr0 m0 := Env.base_eq hb0
   have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
   have h46 : g 46 = (Kraken.label! constLabel).toBitVec := by
-    have := hA.m.labels constLabel 8 (by
-      show A.S.labels.lookup constLabel = some 8
-      simp only [Cut2.S, init]
-      rw [hAl]
-      rfl)
+    have := hA.m.labels constLabel 8 (LabsOk.lookup hAl rfl)
     rwa [Env.base_eq (show E0.regions[8]? = some (g 46, 32) by
       show (A.regions g)[8]? = _
       rw [Cut.regions_get, hAr]

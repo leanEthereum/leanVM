@@ -89,7 +89,7 @@ theorem cutG_lim {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl
 /-- **An edge from a cut `A` of G to a cut `B` that keeps `A`'s first `p` regions**, the ranges written in those from
 10 on the blocks the code was filling (`pad`, born): `B`'s facts `P` at the next state, given `B`'s bounds there. The
 edge may name a dropped region's base by its ghost (`σ`), the ghosts kept (`hg`). -/
-theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hbn : BornG A = true)
+theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)}
     (hF : GFacts rt σ0 m0 n r pad g st.data)
@@ -117,8 +117,8 @@ theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
     exact h
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
   · have hcq := List.all_eq_true.mp hcv q hq
-    simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcq
-    rcases hcq with ⟨hpq, hsz⟩ | hcq
+    simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at hcq
+    rcases hcq with ⟨⟨hpq, hborn⟩, hsz⟩ | hcq
     · have hb' : (A.regions g)[q.1]? = some (b, sz) := hb
       have hlt := regions_lt (B := A.toCut) hb'
       have hsz' : sz = (A.rs.getD q.1 (0, 0)).2 := by
@@ -126,13 +126,6 @@ theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
         obtain ⟨x, hx, hxe⟩ := Option.map_eq_some_iff.mp hb'
         cases hxe
         simp [List.getD_eq_getElem?_getD, hx]
-      have hborn : q.1 ∈ A.born := by
-        have := List.all_eq_true.mp hbn q.1 (List.mem_range.mpr hlt)
-        simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
-        rcases this with (h | h) | ⟨-, h⟩
-        · exact h
-        · omega
-        · omega
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
       exact .inr (hnew q.1 hborn b sz hb' i hi)
     · exact .inl (covered_spec (fun _ _ => rfl) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
@@ -144,7 +137,7 @@ G's. -/
 theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
     (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p)
     (hBr : B.rs = A.rs.take p)
-    (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)}
     (hF : GFacts rt σ0 m0 n r pad g st.data)
@@ -158,11 +151,11 @@ theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA
   have hcv10 : (A.dirty ++ lim).all (coveredP σ [] A B 10) = true := List.all_eq_true.mpr fun q hq => by
     have h := List.all_eq_true.mp hcv q hq
     simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h ⊢
-    exact h.imp_left fun h => ⟨by omega, h.2⟩
+    exact h.imp_left fun h => ⟨⟨by omega, h.1.2⟩, h.2⟩
   have hAr' : B.rs.take 10 = rsGb buf := by rw [hBr, List.take_take, Nat.min_eq_left hp10]; exact hAr
   have hbd := alignedG_ok (k := k) (d := st'.data) hpre hS hB0 hAr' (base0 hA hA0).1 (g46_label hA hAl hAr)
   rw [← hBb] at hbd
-  exact g_edge (by rw [hBr]; exact List.length_take_le _ _) hBal hbn hA hF hbl hm hpc hok hcv10 hbd hP hg
+  exact g_edge (by rw [hBr]; exact List.length_take_le _ _) hBal hA hF hbl hm hpc hok hcv10 hbd hP hg
 
 end
 

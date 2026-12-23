@@ -128,7 +128,7 @@ theorem eB2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eSD
       (FS rt σ0 m0 rEL [(920, col 0 1), (408, col 1 0)] [] (fun _ => True) 8) g' st') st :=
   f_rec (n := 1) (bl0 := []) (r0 := rEL) (fs := [(920, col 0 1)]) (ns := [1]) hp hpre hS wEB2 (by decide)
-    (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) eB2_edge eB2_within (by decide)
+    (by decide) (le_refl _) rfl rfl rfl (by decide) eB2_edge eB2_within (by decide)
     (all_of_eq eB2_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     eB2_inline eB2_len (col_term 1) hA fun hP _ => by
       show [(g (31 + 1)).toNat] = [1]

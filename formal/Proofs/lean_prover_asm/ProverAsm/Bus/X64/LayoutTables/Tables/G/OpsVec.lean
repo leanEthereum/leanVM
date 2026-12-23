@@ -195,7 +195,7 @@ def vD : FormsShape := ⟨⟨0, 0⟩, []⟩
 the `Flushes` and frees the operands, the other records kept. -/
 theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
-    (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
+    (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs} {f : FlushesRs}
     (hfl0 : r0.fl = some f) (hvs0 : r0.vs = []) {oV pc cnt op : Nat} {ops : List FormRs}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}

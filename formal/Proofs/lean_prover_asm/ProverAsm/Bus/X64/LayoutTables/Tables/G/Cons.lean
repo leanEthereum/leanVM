@@ -198,7 +198,7 @@ theorem gB26_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
       rw [hfb]
       exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
       fun _ => height_has hA hm hb0 (by omega) (List.all_eq_true.mp gB26_inline _ (by simp [formW]))
-  exact g_drop (B := gD11) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD11) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB26_edge gB26_cov hF2
 
 /-! ## `prod(cond, w, 0)`, inline -/
@@ -329,7 +329,7 @@ theorem gB28_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rD12 [(g 52, 48)] g st1.data := GFacts.addForm hF (by
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
-  exact g_drop (B := gD12) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := gD12) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB28_edge gB28_cov hF2
 
 /-! ## `col(b, 0) + prod(cond, w, 0)` -/
@@ -482,7 +482,7 @@ theorem gB30_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
     fun _ => height_has hA hm hb0 (by omega) (List.all_eq_true.mp gB30_inline _ (by simp [formW]))
-  exact g_drop (B := gD13) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := gD13) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB30_edge gB30_cov hF2
 
 /-! ## `col(cond, 0)`, inline -/
@@ -594,7 +594,7 @@ theorem gB32_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rD14 [(g 52, 48)] g st1.data := GFacts.addForm hF (by
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
-  exact g_drop (B := gD14) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD14) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB32_edge gB32_cov hF2
 
 /-! ## `prod(cond, b, 0) + col(cond, 0)` -/
@@ -693,7 +693,7 @@ theorem gA6_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     · refine List.perm_iff_count.mpr fun a => ?_
       simp [GShape.blocks, FormsShape.blocks, Buf.block, hv0, hst, List.count_append, List.count_cons]
       omega
-  exact g_drop (B := gV2) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gV2) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gA6_edge gA6_cov hF2
 
 end

@@ -51,7 +51,7 @@ frame's `oa` (height `0`), the columns `cs` at the frame's `oc`: `f` with the ro
 freed (`g_rows`). -/
 theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
-    {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG)
+    {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true)
     (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) (hborn : ∀ j ∈ A.born, j = 6)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
@@ -282,7 +282,7 @@ theorem gB19_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rD8 [] g st1.data := GFacts.addForm hF (by
     rw [hfb, List.append_nil]
     exact List.Perm.swap _ _ []) (by rw [off]; exact hform)
-  exact g_drop (B := gD8) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := gD8) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB19_edge gB19_cov hF2
 
 /-- **`memory_cols(prod(fp, o_c, 0), …)`**, from `gD8` to `gMC1`. -/
@@ -436,7 +436,7 @@ theorem gB21_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rD9 [] g st1.data := GFacts.addForm hF (by
     rw [hfb, List.append_nil]
     exact List.Perm.swap _ _ []) (by rw [off]; exact hform)
-  exact g_drop (B := gD9) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := gD9) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB21_edge gB21_cov hF2
 
 /-- **`memory_cols(prod(fp, o_d, 0), …)`**, from `gD9` to `gMC2`. -/
@@ -590,7 +590,7 @@ theorem gB23_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rD10 [] g st1.data := GFacts.addForm hF (by
     rw [hfb, List.append_nil]
     exact List.Perm.swap _ _ []) (by rw [off]; exact hform)
-  exact g_drop (B := gD10) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := gD10) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB23_edge gB23_cov hF2
 
 /-- **`memory_cols(prod(fp, o_f, 0), …)`**, from `gD10` to `gMC3`. -/

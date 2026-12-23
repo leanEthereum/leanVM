@@ -143,7 +143,7 @@ theorem gB8_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
   have hF2 : GFacts rt σ0 m0 14 rD3 [] g st1.data := GFacts.addForm hF (by
     rw [hfb, List.append_nil]
     exact List.Perm.swap _ _ []) (by rw [off]; exact hform)
-  exact g_drop (B := gD3) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD3) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB8_edge gB8_cov hF2
 
 /-! ## `prod(b, v_fp, 0) + prod(b, fp, 0) + col(fp, 0)` -/
