@@ -37,7 +37,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure2Closure2.code
 
 /-- The frame's size from RSP, and the buffer's offset. -/
-def frameSize : Nat := 3976
+def frameSize : Nat := 3928
 def bufOff : Nat := 344
 
 /-- The frame's slots live across the block closure (offset, bytes). -/
