@@ -158,8 +158,10 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt (by omega)
   · -- `RodataSafe`: the pool's memory is the same.
-    intro r hr i hi
-    obtain ⟨ho, hp⟩ := hro r (((hroSub.append_right _).append_right _).subset hr) i hi
+    intro r hr
+    obtain ⟨hm0, hro'⟩ := hro r (((hroSub.append_right _).append_right _).subset hr)
+    refine ⟨fun i hi ↦ hk _ (hm0 i hi), fun i hi ↦ ?_⟩
+    obtain ⟨ho, hp⟩ := hro' i hi
     exact ⟨ho, fun hpm ↦ hp ((poolMem_congr harr _).mp hpm)⟩
   · -- `Regions`
     rw [hmr]
