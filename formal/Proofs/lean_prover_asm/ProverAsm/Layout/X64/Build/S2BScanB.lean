@@ -13,7 +13,7 @@ last, the scan joins at `c907b` with no pairs (`X907`: the pairs, `split_stack`'
 in column order, `placedCols`).
 
 - `pairsUpTo`, `tri`: the placed columns among the first `k`, a pair's three words;
-- `PairsAt`, `X907`: the pairs at the join;
+- `PairsB`, `PairsAt`, `X907`: the pairs at the join;
 - `rod_notOut`, `fresh2_lcpi1`: `.LCPI325_1`, a region of the join;
 - `XM1`, `cA_step`.
 -/
@@ -62,16 +62,20 @@ theorem pairsUpTo_length (pl : List (Option Placement)) : pairsUpTo pl pl.length
 section
 variable [Kraken.Labels]
 
+/-- **The pairs `ps` in a block** at ghost 166 of capacity ghost 167, `24` bytes a pair: handed out along the
+fragment, apart from the allocations' blocks, below `2^63` bytes. -/
+def PairsB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (ps : List (Nat × Placement))
+    (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
+  Blks σs T sc m0 (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ d ∧
+    ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 d.dmem (g 166) (ps.map tri) ∧
+    24 * (g 167).toNat < 2 ^ 63
+
 /-- **The pairs at ghost 166**: their length (ghost 168) and capacity (ghost 167), the dangling `8` with no
-capacity, else a block of `24` bytes each handed out along the fragment, apart from the allocations' blocks, holding
-`ps`. -/
+capacity, else in a block (`PairsB`). -/
 def PairsAt (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (ps : List (Nat × Placement))
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   (g 168).toNat = ps.length ∧ ps.length ≤ (g 167).toNat ∧
-    ((g 167 = 0 ∧ g 166 = 8#64) ∨
-      (Blks σs T sc m0 (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ d ∧
-        ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 d.dmem (g 166) (ps.map tri) ∧
-        24 * (g 167).toNat < 2 ^ 63 ∧ LiveApart σ d.dmem))
+    ((g 167 = 0 ∧ g 166 = 8#64) ∨ PairsB σs T sc m0 a ps g σ d)
 
 /-- **At the join `c907b`**: the allocations' blocks (`X829`), the placements at ghost 171, the pairs all the
 placed columns in column order. -/
