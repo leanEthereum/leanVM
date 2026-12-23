@@ -284,6 +284,30 @@ theorem same_cut [Host] {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → Machin
       rw [Option.isNone_iff_eq_none.mp hw] at hm
       cases hm
 
+/-- **A byte of a worker's scratch** is data memory at the start and none of the runtime's then. -/
+theorem scratch_mo (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) :
+    ∀ q, InRegions (sc.regions T) q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := by
+  have hready := h.2.2.2.2.1
+  have hRt := h.2.2.2.1
+  rintro q ⟨r, hr, hin⟩
+  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+  rw [List.mem_range] at hi
+  have hts := hready.2.2.2 i hi
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · have hm := hts.1.2.2.2.2.2.2.2.2 _ hin
+    rw [eq_add_off] at hm
+    exact ⟨hm, hts.2.2.2 q hin⟩
+  · have hpos : 0 < (sc.lines i).2 := by
+      have : 0 < (lineBlock (sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hin
+      simp only [lineBlock] at this
+      exact Nat.pos_of_mul_pos_left this
+    have hl := hts.2.1 hpos
+    have hm := (hRt.2.2.1.2.2 _ hl).1 _ hin
+    have ho := hRt.2.2.1.1 _ hl _ hin
+    rw [eq_add_off] at hm ho
+    exact ⟨hm, ho⟩
+
 /-- **`mle_eval_par`'s precondition at its call** `d1`, entered at the frame's base with `Sr + 8 ≤ S` bytes of stack:
 the result at `1344(%rsp)` (RDI), the stack (RSI, RDX), the point's bytes in the block at `zp` (RCX, R8); the runtime
 at `σ` along the fragment, as after code that dispatches from the start, the point's block live; memory kept, and
@@ -329,25 +353,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
   have hmoF : ∀ q, InRange (frameAt m0 1344) 24 q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := fun q hq =>
     ⟨hF.isSome hstk hS8 (hA1 q hq), (hF.byte (hA1 q hq)).1⟩
   have hAF : (frameAt m0 1344, 24) ∈ proveOodLoc.frame m0 := by simp [proveOodLoc]
-  have hmoSc : ∀ q, InRegions (sc.regions T) q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := by
-    rintro q ⟨r, hr, hin⟩
-    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-    rw [List.mem_range] at hi
-    have hts := hready.2.2.2 i hi
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
-    · have hm := hts.1.2.2.2.2.2.2.2.2 _ hin
-      rw [eq_add_off] at hm
-      exact ⟨hm, hts.2.2.2 q hin⟩
-    · have hpos : 0 < (sc.lines i).2 := by
-        have : 0 < (lineBlock (sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hin
-        simp only [lineBlock] at this
-        exact Nat.pos_of_mul_pos_left this
-      have hl := hts.2.1 hpos
-      have hm := (hRt.2.2.1.2.2 _ hl).1 _ hin
-      have ho := hRt.2.2.1.1 _ hl _ hin
-      rw [eq_add_off] at hm ho
-      exact ⟨hm, ho⟩
+  have hmoSc := scratch_mo h
   have hmr : mleRegions d1 stack.length z.length = [(frameAt m0 1344, 24), (proveOodLoc.stack m0, 8 * stack.length),
       (BitVec.ofNat 64 zp, 24 * z.length)] := by
     simp only [mleRegions, hrdi, hrsi, hrcx]
