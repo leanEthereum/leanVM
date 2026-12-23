@@ -42,16 +42,6 @@ theorem fr_cC5 : ∀ r < cC5.rs.length, r ∉ cC5.ro → r = 0 ∨ r = 5 := by d
 section
 variable [Host] {k : Nat} {J : Job}
 
-omit [Host] in
-theorem wf_of_wb {S : SState} (h : writesWithin S [(0, 8, bufOff + 8)] = true) :
-    writesWithin S [(0, 8, frameSize + 8)] = true := by
-  simp only [writesWithin, List.all_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
-    beq_iff_eq, decide_eq_true_eq] at h ⊢
-  exact fun w hw => ⟨⟨(h w hw).1.1, (h w hw).1.2⟩, by
-    have := (h w hw).2
-    simp only [bufOff, frameSize] at this ⊢
-    omega⟩
-
 /-- **`cC0`'s step**: to `cC1`, the cell's load. -/
 theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
   intro g st hA
@@ -67,8 +57,8 @@ theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
   have hkg := hRI.1.1.2.2
   have h22 : g 22 = addrOf gPowTablesLabel := hkg 22 (by decide)
   have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
-  have hOp := hRI.1.2.2.2.2.2.2.2
-  rw [hRI.2.2] at hOp
+  have hOp := hRI.2.2.2.2
+  rw [hRI.2.2.1] at hOp
   obtain ⟨hmap48, -, -, -, hod, hof⟩ := hOp
   obtain ⟨hp0, hanw, hrd, hby⟩ := cell_facts hJ hpgs
   have hcell := eval_cellS (x := .var 101) (load13 (c := cC0) (k := k) rfl hLd) hp0 h101
@@ -98,7 +88,7 @@ theorem step_cC0 (hp : Placed code k) (hJ : Start J) : StepOk k J 2 := by
   refine ⟨j, rowIn_leaf hJ rowCut_cC0 hA hm wb_cC0 keep_cC0 (svKeep_of kp_cC0 (by decide)) hRI,
     fun i hi => absurd hi (by simp), ⟨fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide)⟩, ?_, fun h => absurd h (by decide),
-    fun _ => ld_leaf hJ rowCut_cC0 hA hm (wf_of_wb wb_cC0) h22 e35 hrd hby, fun h => absurd h (by decide)⟩
+    fun _ => ld_leaf hJ rowCut_cC0 hA hm (writesWithin_widen wb_cC0 le_rfl (by decide)) h22 e35 hrd hby, fun h => absurd h (by decide)⟩
   intro q hq
   simp only [cPend, pend5, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl
@@ -153,7 +143,7 @@ theorem step_cC2 (hp : Placed code k) (hJ : Start J) : StepOk k J 4 := by
   refine ⟨j, rowIn_leaf hJ rowCut_cC2 hA hm wb_cC2 keep_cC2 (svKeep_of kp_cC2 (by decide)) hRI, fun i hi => ?_,
     ⟨fun _ => by rw [ek 228 (by decide)]; exact hCl.1 (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide)⟩, ?_, fun h => absurd h (by decide),
-    fun _ => ld_leaf hJ rowCut_cC2 hA hm (wf_of_wb wb_cC2) h22 e35 hrd hby,
+    fun _ => ld_leaf hJ rowCut_cC2 hA hm (writesWithin_widen wb_cC2 le_rfl (by decide)) h22 e35 hrd hby,
     fun _ => by rw [ek 101 (by decide)]; exact h101 rfl⟩
   · have hi5 : i < 5 := hi
     rw [ek (slotG i) (by
@@ -209,7 +199,7 @@ theorem step_cC4 (hp : Placed code k) (hJ : Start J) : StepOk k J 6 := by
     ⟨fun _ => by rw [ek 228 (by decide)]; exact hCl.1 (by decide),
       fun _ => by rw [ek 227 (by decide)]; exact hCl.2.1 (by decide), fun h => absurd h (by decide)⟩,
     fun q hq => absurd hq (by simp [cPend]), fun h => absurd h (by decide),
-    fun _ => ld_leaf hJ rowCut_cC4 hA hm (wf_of_wb wb_cC4) h22 e35 hrd hby, fun h => absurd h (by decide)⟩
+    fun _ => ld_leaf hJ rowCut_cC4 hA hm (writesWithin_widen wb_cC4 le_rfl (by decide)) h22 e35 hrd hby, fun h => absurd h (by decide)⟩
   have hi5 : i < 5 := hi
   rw [ek (slotG i) (by
     rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 by omega) with rfl | rfl | rfl | rfl | rfl <;> decide)]

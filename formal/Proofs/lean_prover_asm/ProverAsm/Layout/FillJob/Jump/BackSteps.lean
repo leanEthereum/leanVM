@@ -363,7 +363,7 @@ theorem cB_step (hp : Placed code k)
         At2 k J.m0 8 J.Out H0 (node n') (fact J n') g' st' ∧ μ J n' g' st'.data < μ J 54 g st.data) st1 := by
     intro Sy st1 σ hm hw hpc hok hk h106 hb
     have hg : ∀ x ∈ 17 :: keepG, gOf σ E x = g x := fun x hx => gOf_keep hk hx
-    refine .done _ (.inr ⟨56, _, back_at hA hm hpc hok rfl rfl rfl rfl rfl (keep17 hk) (keep22 hk) (by nofun)
+    refine .done _ (.inr ⟨57, _, back_at hA hm hpc hok rfl rfl rfl rfl rfl (keep17 hk) (keep22 hk) (by nofun)
       ⟨common_leaf_pre hJ hS8 hA rfl hc hm hw fun x hx => hg x (List.mem_cons_of_mem _ hx), ?_⟩, ?_⟩)
     · rw [blockOut_lt hlt]
       exact hb

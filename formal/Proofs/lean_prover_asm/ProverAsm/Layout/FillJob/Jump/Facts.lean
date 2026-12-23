@@ -15,8 +15,8 @@ and the ghosts that hold the start's (`keepG`: the regions' bases, the frame wor
 
 A cut of the row loop is at row `j` (ghost 27) of the block, below `blen`; rows before `j` are written in the
 buffer, the product of their nonzero conditions is the running product (ghost 229, RDI's copy at `232(%rsp)`; ghost
-28 at the loop's head); the row's `Jrow` is at region 11's base and its `Op`, a `Jump`, at region 12's (`RowBase`).
-Past the head, each cut has the row's lookups done so far (`Done`: `g_at` of the `i`-th index in its slot,
+28 at the loop's head); the row's `Jrow` is at region 11's base (`RowBase`). Past the head its `Op`, a `Jump`, is at
+region 12's (`RowIn`), and each cut has the row's lookups done so far (`Done`: `g_at` of the `i`-th index in its slot,
 `slotG`), the cells read (`Cells`), the indices still needed (`Pend`), and what the cut's load reads (`Ld`: the 8
 bytes at region 13's base, ghost 35, or 14's, ghost 36): `gpow`'s word (`G`), `TABLES.0`'s (`Z`), both tables'
 words whose product is the lookup (`T`), their carry-less product in RAX, RDX (`M`); after `OnceLock::initialize`
@@ -94,6 +94,10 @@ def cw (j k : Nat) : BitVec 64 := kWord (((jctx J.a).mem (J.cidx j k)).limb 0)
 /-- The product of the nonzero conditions of the rows before `j`, as a word. -/
 def accW (j : Nat) : BitVec 64 := kWord (prefProd (cond J.a J.t) j)
 
+/-- Row `j`'s `Op`'s address: the program's buffer (the closure's copy at `cs`) plus `48 pc`. -/
+def opAddr (j : Nat) : BitVec 64 :=
+  BitVec.ofNat 64 (wordOf J.m0.dmem J.y.cs 8) + BitVec.ofNat 64 (48 * (J.r j).pc)
+
 /-- The buffer at the frame's `bufOff`, byte by byte. -/
 def BufIs (m : MachineData) (buf : Buf 14) : Prop :=
   BufB m.dmem (rspOf J.m0 + BitVec.ofNat 64 bufOff) buf
@@ -117,16 +121,17 @@ def Ld (x : Nat) (w : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Pro
   ∀ u < 8, m.dmem.get? (g x + BitVec.ofNat 64 u) = some (Sym.byteOf w u)
 
 /-- **A row-loop cut at row `j`**: the common facts, the block's rows' count in its two slots, rows before `j` in
-the buffer, row `j`'s `Jrow` at region 11's base and its `Op` at region 12's. -/
+the buffer, row `j`'s `Jrow` at region 11's base. -/
 def RowBase (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   Common J g m ∧ (g 27).toNat = j ∧ j < J.len ∧ g 220 = BitVec.ofNat 64 J.len ∧ g 225 = BitVec.ofNat 64 J.len ∧
-    J.BufIs m (fwd J.a J.t j) ∧ JrowAt J.m0.dmem (g 33) (J.r j) ∧
-    OpAt J.m0.dmem (g 34) ((jctx J.a).prog.getD (J.r j).pc default)
+    J.BufIs m (fwd J.a J.t j) ∧ JrowAt J.m0.dmem (g 33) (J.r j)
 
-/-- Past the loop's head: the running product in its slot, the row's `Op` a `Jump`. -/
+/-- Past the loop's head: the running product in its slot, the row's `Op` a `Jump` at region 12's base, its
+address `opAddr`. -/
 def RowIn (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   RowBase J j g m ∧ g 229 = J.accW j ∧
-    (jctx J.a).prog.getD (J.r j).pc default = .jump (J.idx j 2) (J.idx j 3) (J.idx j 4)
+    (jctx J.a).prog.getD (J.r j).pc default = .jump (J.idx j 2) (J.idx j 3) (J.idx j 4) ∧ g 34 = J.opAddr j ∧
+    OpAt J.m0.dmem (g 34) ((jctx J.a).prog.getD (J.r j).pc default)
 
 /-- The first `s` lookups are in their slots. -/
 def Done (j s : Nat) (g : Nat → BitVec 64) : Prop := ∀ i < s, g (slotG i) = J.gw j i
@@ -191,6 +196,11 @@ def CAt (k : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
 def RAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ j, RowBase J j g m ∧ g 28 = J.accW j
 
+/-- **The `Op`'s load** at row `j`: the running product in RDI, the row's `pc` below the program's length, the `Op`
+at region 12's base. -/
+def OAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+  ∃ j, RowBase J j g m ∧ g 28 = J.accW j ∧ (J.r j).pc < J.a.prog.size ∧ g 34 = J.opAddr j
+
 /-- **After `F64::inv` of the product**: every row in the buffer, RAX the product's inverse. -/
 def VAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   Common J g m ∧ 0 < J.len ∧ g 220 = BitVec.ofNat 64 J.len ∧ J.BufIs m (fwd J.a J.t J.len) ∧
@@ -226,12 +236,13 @@ def lkCut : Nat → LK → Cut2
 def lkOf : Nat → LK
   | 0 => .G | 1 => .Z | 2 => .T | 3 => .M | _ => .I
 
-/-- The cuts: `c0`, the loop's head, the cells' six, the lookups' (`8 + 5 i + k`), `cV`, `cB`, `cW`, `cE`. -/
+/-- The cuts: `c0`, the loop's head, the cells' six, the lookups' (`8 + 5 i + k`), `cV`, `cB`, `cW`, the `Op`'s
+load `cO`, `cE`. -/
 def node (n : Nat) : Cut2 :=
   if n = 0 then c0 else if n = 1 then cR else if n < 8 then
     (match n - 2 with | 0 => cC0 | 1 => cC1 | 2 => cC2 | 3 => cC3 | 4 => cC4 | _ => cC5)
   else if n < 53 then lkCut ((n - 8) / 5) (lkOf ((n - 8) % 5))
-  else if n = 53 then cV else if n = 54 then cB else if n = 55 then cW else cE
+  else if n = 53 then cV else if n = 54 then cB else if n = 55 then cW else if n = 56 then cO else cE
 
 section
 variable [Kraken.Labels]
@@ -240,22 +251,23 @@ variable [Kraken.Labels]
 def fact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   if n = 0 then Common J else if n = 1 then RAt J else if n < 8 then CAt J (n - 2)
   else if n < 53 then LkAt J ((n - 8) / 5) (lkOf ((n - 8) % 5))
-  else if n = 53 then VAt J else if n = 54 then BAt J else if n = 55 then fun _ _ => False else EAt J
+  else if n = 53 then VAt J else if n = 54 then BAt J else if n = 55 then fun _ _ => False else if n = 56 then OAt J
+  else EAt J
 
 end
 
-/-- A row-loop cut's place in its row: the head `0`, the first cell's `1`, `2`, lookup `i`'s from
-`3 + 3 i` (`3 + 3 i` after `OnceLock::initialize`, one more at both tables' loads, two more at the others), the
-other cells' `18` to `21`, the last lookups' from `22 + 3 (i - 5)`. -/
+/-- A row-loop cut's place in its row: the head `0`, the `Op`'s load `1`, the first cell's `2`, `3`, lookup `i`'s
+from `4 + 3 i` (`4 + 3 i` after `OnceLock::initialize`, one more at both tables' loads, two more at the others),
+the other cells' `19` to `22`, the last lookups' from `23 + 3 (i - 5)`. -/
 def rank (n : Nat) : Nat :=
-  if n = 1 then 0 else if n < 4 then n - 1 else if n < 8 then n + 14 else
+  if n = 1 then 0 else if n = 56 then 1 else if n < 4 then n else if n < 8 then n + 15 else
     let i := (n - 8) / 5
-    (if i < 5 then 3 + 3 * i else 22 + 3 * (i - 5)) + (match lkOf ((n - 8) % 5) with | .I => 0 | .T => 1 | _ => 2)
+    (if i < 5 then 4 + 3 * i else 23 + 3 * (i - 5)) + (match lkOf ((n - 8) % 5) with | .I => 0 | .T => 1 | _ => 2)
 
 /-- The measure: in the loop, `64` per row left less the cut's place in its row; then the backward pass, one per
 row left. -/
 def μ (J : Job) (n : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
-  if n = 0 then 64 * 33 + 100 else if n < 53 then 64 * (J.len - (g 27).toNat) + 40 - rank n
+  if n = 0 then 64 * 33 + 100 else if n < 53 ∨ n = 56 then 64 * (J.len - (g 27).toNat) + 40 - rank n
   else if n = 53 then 40 else if n = 54 then (g 106).toNat + 2 else if n = 55 then 1 else 0
 
 end

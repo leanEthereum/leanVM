@@ -16,9 +16,10 @@ captures `clo` (`152(%rsp)`: the rows, the program, the memory's handle, the con
 program (`Vec<Op>`); 4 the memory's handle; 5 `TABLES` (a label region); 6 the memory (`Memory`); 7 the context
 (`gpow` at `40`, its length at `48`); 8 the zero cell `Memory::cell` falls back to (a label region); 9 the spill
 table of `F64`'s product (`.LCPI426_0`, a label region). In the row loop also 10 the row's chunk header, 11 the
-row, 12 its `Op`; a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address, new at
-each load cut (`pOf` at most 13, at most 10 into `cR`, whose 10 to 12 are the next row's); a word of `TABLES`'
-buffers (the `cZ`s' 13, the `cT`s' 13 and 14) is born, outer memory or the runtime's at the start. Every region is
+row, 12 its `Op` (past the head, whose walk checks the row's `pc` against the program's length: new at `cC0` and
+`cC1`, `keyOp`); a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address, new at
+each load cut (`pOf` at most 13, at most 10 into `cR`, whose 10 and 11 are the next row's, their keys' loads of them
+taken at their addresses, `absLd`); a word of `TABLES`' buffers (the `cZ`s' 13, the `cT`s' 13 and 14) is born, outer memory or the runtime's at the start. Every region is
 read-only but the frame and `TABLES`, which `OnceLock::initialize` writes.
 
 Ghosts: 27 the row `j` (RBX), 28 the running product; register `r` at a cut of the row loop is ghost
@@ -43,7 +44,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 def jt : List (Nat × Nat) := [(10,887),(38,49),(48,887),(70,804),(75,800),(97,105),(104,762),(112,929),(119,925),(126,922),(134,897),(145,150),(148,152),(166,196),(171,234),(177,272),(183,310),(190,350),(194,439),(199,735),(203,388),(207,919),(210,915),(233,172),(237,738),(241,399),(245,919),(248,915),(271,178),(275,741),(279,410),(283,919),(286,915),(309,184),(313,744),(317,421),(321,919),(325,915),(349,191),(353,747),(358,433),(362,919),(366,915),(387,441),(391,941),(397,172),(398,234),(402,939),(408,178),(409,272),(413,935),(419,184),(420,310),(424,948),(431,191),(432,350),(436,941),(449,453),(452,455),(468,473),(471,475),(488,513),(494,560),(501,607),(508,654),(511,694),(516,750),(520,548),(524,919),(527,915),(547,554),(551,941),(559,495),(563,753),(567,595),(571,919),(574,915),(594,601),(598,941),(606,502),(610,756),(614,642),(618,919),(621,915),(641,648),(645,941),(653,509),(657,759),(661,689),(665,919),(668,915),(688,696),(692,941),(723,99),(734,99),(737,200),(740,238),(743,276),(746,314),(749,354),(752,517),(755,564),(758,611),(761,658),(766,773),(772,804),(776,768),(798,773),(799,804),(816,834),(833,40),(838,829),(861,818),(885,875),(886,818),(914,946),(918,943),(921,943),(924,931),(928,931),(934,946),(938,943),(951,943)]
 
 /-- The cuts' directives, `FillPieces.jumpTl` among them. -/
-def cuts : List Nat := [69, 105, 147, 162, 168, 174, 180, 186, 193, 213, 216, 251, 254, 289, 292, 328, 331, 369, 372, 393, 404, 415, 426, 438, 451, 462, 470, 482, 490, 497, 504, 530, 533, 553, 577, 580, 600, 624, 627, 647, 671, 674, 695, 737, 740, 743, 746, 749, 752, 755, 758, 761, 764, 773, 803, 804, 897, 931, 943]
+def cuts : List Nat := [69, 105, 133, 147, 162, 168, 174, 180, 186, 193, 213, 216, 251, 254, 289, 292, 328, 331, 369, 372, 393, 404, 415, 426, 438, 451, 462, 470, 482, 490, 497, 504, 530, 533, 553, 577, 580, 600, 624, 627, 647, 671, 674, 695, 737, 740, 743, 746, 749, 752, 755, 758, 761, 764, 773, 803, 804, 897, 931, 943]
 
 /-- The label regions: `TABLES`, the zero cell, the spill table. -/
 def labs : List (Label × Nat) :=
@@ -718,14 +719,28 @@ def cC5 : Cut2 where
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
-/-- **The row loop's head** (`.LBB426_7`): RBX the row `j` (ghost 27, below `32`), RDI the running product (28); the row's chunk header, the row and its `Op` (regions 10 to 12) at their addresses, which depend only on `j`, `32 t` and loaded words. -/
+/-- **The row loop's head** (`.LBB426_7`): RBX the row `j` (ghost 27, below `32`), RDI the running product (28); the row's chunk header and the row (regions 10 and 11) at their addresses, which depend only on `j`, `32 t` and
+loaded words. -/
 def cR : Cut2 where
   i := 105
-  rs := [(17, 3936), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
+  rs := [(17, 3936), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rdi, .var 28), (.r9, .ptr 2 0), (.r8, .ptr 3 0), (.rbp, .ptr 7 0)]
   words := [⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32)]
-  aliases := [(keyChunk, 10, 0), (keyRow, 11, 0), (keyOp, 12, 0)]
+  aliases := [(keyChunk, 10, 0), (keyRow, 11, 0)]
+  dirty := dirtyAll
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11]
+  labels := labs
+
+/-- **The row's `Op`'s load** (past the head's checks of the row's chunk, its entry and its `pc`): region 12 the
+`Op` at `keyOp` (RAX; RCX the program's buffer, RDX `48 pc`), RSI the row. -/
+def cO : Cut2 where
+  i := 133
+  rs := [(17, 3936), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rdi, .var 28), (.r9, .ptr 2 0), (.r8, .ptr 3 0), (.rbp, .ptr 7 0), (.rax, .var 100), (.rcx, .var 101), (.rdx, .var 102), (.rsi, .var 106)]
+  words := [⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  bounds := [(.var 27, 32)]
+  aliases := [(keyOp, 12, 0), (.var 100, 12, 0), (mkAdd64 (.var 101) (.var 102), 12, 0), (.var 106, 11, 0)]
   dirty := dirtyAll
   ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
@@ -788,19 +803,32 @@ def cW : Cut2 where
 def regIdxOf (A B : Cut2) (r : Nat) : Option Nat := (B.rs[r]?).bind fun q => findVar q.1 A.rs
 
 /-- The regions `B` takes from `A`: its first, as long as `A` has them; never a load's (13 and 14, new at each
-load cut, though their base ghosts are the same), nor at the loop's head the row's (10 to 12, the next row's). -/
+load cut, though their base ghosts are the same), nor at the loop's head the row's (10 and 11, the next row's). -/
 def pOf (A B : Cut2) : Nat :=
   min (if B.i = cR.i then 10 else 13) ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
 
 /-- `e` with the ghosts `σ` gives in place of theirs. -/
 def subst (σ : List (Nat × Sym)) : Sym → Sym
   | .var j => (σ.lookup j).getD (.var j)
+  | .loadx r o i n => .loadx r o (subst σ i) n
   | .bin op w a b => .bin op w (subst σ a) (subst σ b)
   | .un op w a => .un op w (subst σ a)
   | e => e
 
+/-- `B`'s alias key `e` with each load of a region from `p` on, new at the edge, as a load at its address from the
+frame's base (region 0, ghost 17): `A` has no such region, or another (at `cR`, the previous row's). -/
+def absLd (B : Cut2) (p : Nat) : Sym → Sym
+  | .load r o n => if p ≤ r then
+      match B.rs[r]? with
+      | some (v, _) => .loadx 0 o (.bin .sub .W64 (.var v) (.var 17)) n
+      | none => .load r o n
+    else .load r o n
+  | .bin op w a b => .bin op w (absLd B p a) (absLd B p b)
+  | .un op w a => .un op w (absLd B p a)
+  | e => e
+
 /-- **The ghosts of an edge from `A` to `B`** at the leaf state `S` (`ex` a call's results): a register's ghost the
-leaf's value, a word's ghost the value the leaf wrote there, a new region's base its alias's key. -/
+leaf's value, a word's ghost the value the leaf wrote there, a new region's base its alias's key (`absLd`). -/
 def mkσ (ex : List Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
   let σ1 := B.regs.foldl (fun σ q => match q.2 with
     | .var j => if 18 ≤ j ∧ j ∉ ex ∧ (σ.lookup j).isNone then
@@ -817,7 +845,7 @@ def mkσ (ex : List Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
     | _ => σ) σ1
   (List.range B.rs.length).foldl (fun σ r => if pOf A B ≤ r then
       match B.rs[r]?, B.aliases.find? (·.2.1 == r) with
-      | some (v, _), some (key, _, _) => σ ++ [(v, subst σ key)]
+      | some (v, _), some (key, _, _) => σ ++ [(v, subst σ (absLd B (pOf A B) key))]
       | _, _ => σ
     else σ) σ2
 
@@ -829,6 +857,10 @@ def keepG : List Nat :=
 
 /-- The ghosts `σ` gives are the expressions `l` says. -/
 def svIs (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun q => sv σ q.1 == q.2
+
+/-- An edge into `cR` gives its new regions' bases (ghosts 32 and 33) by their keys, as `mkσ` does. -/
+def keysOk (σ : List (Nat × Sym)) : Bool :=
+  [(32, keyChunk), (33, keyRow)].all fun q => sv σ q.1 == subst σ (absLd cR 10 q.2)
 
 /-- The ghosts `l` that `σ` keeps. -/
 def svKeep (σ : List (Nat × Sym)) (l : List Nat) : Bool := l.all fun x => sv σ x == .var x

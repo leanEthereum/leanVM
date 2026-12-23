@@ -295,13 +295,13 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
   hA.stop_leaf (Fragment.region0 hA h0 st.data) (by decide) hm hrsp
     (fun _ hpc h8 hmap => stop_site hp hd hpc h8 hmap) hpc
 
-/-- **The head's leaf at `panic_fmt`'s block** (`897`, an `Op` that is no `JUMP`): a stop. -/
+/-- **The `Op`'s load's leaf at `panic_fmt`'s block** (`897`, an `Op` that is no `JUMP`): a stop. -/
 theorem stop897 (hp : Placed code k) {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 fsz Out H cR P g st)
-    (hm : Match (cR.envAt k g st.data) wR.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + 897)) :
+    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 fsz Out H cO P g st)
+    (hm : Match (cO.envAt k g st.data) wO.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + 897)) :
     Eventually (step1 Host.exe) AtStop st' :=
-  (panic_walk hp hA.wf wR3_free wP897 hpc hm).mono fun _ h => ⟨_, by simp [stopEntries], h⟩
+  (panic_walk hp hA.wf wO0_free wP897 hpc hm).mono fun _ h => ⟨_, by simp [stopEntries], h⟩
 
 end
 

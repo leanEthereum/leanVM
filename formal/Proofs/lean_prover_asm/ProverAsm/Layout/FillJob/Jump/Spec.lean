@@ -105,9 +105,9 @@ theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
     subst hr
     exact (hA.m.regs .rbx (.var 103) rfl).trans h103
 
-/-- **`JUMP`'s block closure meets its contract**, given each cut's step below the end (`node 56`). -/
+/-- **`JUMP`'s block closure meets its contract**, given each cut's step below the end (`node 57`). -/
 theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
-    (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < 56, StepOk k J n) :
+    (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < 57, StepOk k J n) :
     ProverAsm.Contract.Layout.FillJobJump.JumpBlockSpec rt S := by
   intro k hp T tbs off y a d0 σ lines t m0 hpre
   let J := job rt S T tbs off y a σ lines t m0
@@ -117,7 +117,7 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) hP
   refine Cfg.spec2 node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
-  by_cases hn : n < 56
+  by_cases hn : n < 57
   · exact hsteps k hp J rfl rfl ⟨d0, hpre⟩ n hn g st hA
   · have h0 : ¬ n = 0 := by omega
     have h1 : ¬ n = 1 := by omega
@@ -126,8 +126,9 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     have h53' : ¬ n = 53 := by omega
     have h54 : ¬ n = 54 := by omega
     have h55 : ¬ n = 55 := by omega
-    have hE : node n = cE := by simp only [node, h0, h1, h8, h53, h53', h54, h55, ↓reduceIte]
-    have hF : fact J n = EAt J := by simp only [fact, h0, h1, h8, h53, h53', h54, h55, ↓reduceIte]
+    have h56 : ¬ n = 56 := by omega
+    have hE : node n = cE := by simp only [node, h0, h1, h8, h53, h53', h54, h55, h56, ↓reduceIte]
+    have hF : fact J n = EAt J := by simp only [fact, h0, h1, h8, h53, h53', h54, h55, h56, ↓reduceIte]
     rw [hE, hF] at hA
     exact Eventually.done _ (.inl (e_done hJ hS8 hA))
 

@@ -91,6 +91,7 @@ sym_walk wC3 := run code jt cuts cC3.i cC3.S
 sym_walk wC4 := run code jt cuts cC4.i cC4.S
 sym_walk wC5 := run code jt cuts cC5.i cC5.S
 sym_walk wR := run code jt cuts cR.i cR.S
+sym_walk wO := run code jt cuts cO.i cO.S
 sym_walk w0 := run code jt cuts c0.i c0.S
 sym_walk wV := run code jt cuts cV.i cV.S
 sym_walk wB := run code jt cuts cB.i cB.S
@@ -273,22 +274,30 @@ theorem edge_cI7_cT7_4 : edgeOk2 (mkσ [] cI7 cT7 wI7.S4) cI7 cT7 13 wI7.S4 dirt
 theorem edge_cZ8_cV_0 :
     callOk2 (mkσ [100] cZ8 cV wZ8.S0) [(.rax, 100)] [] cZ8 cV 10 wZ8.S0 dirtyAll [] [] = true := by
   heavy_decide
-theorem edge_cZ8_cR_1 : edgeOk2 (mkσ [] cZ8 cR wZ8.S1) cZ8 cR 10 wZ8.S1 dirtyAll = true := by heavy_decide
+theorem edge_cZ8_cR_1 : edgeOk2 (mkσ [] cZ8 cR wZ8.S1) cZ8 cR 10 wZ8.S1 dirtyAll = true := by
+  decide +kernel
+theorem key_cZ8_cR_1 : keysOk (mkσ [] cZ8 cR wZ8.S1) = true := by decide +kernel
 theorem edge_cZ8_cV_2 :
     callOk2 (mkσ [100] cZ8 cV wZ8.S2) [(.rax, 100)] [] cZ8 cV 10 wZ8.S2 dirtyAll [] [] = true := by
   heavy_decide
-theorem edge_cZ8_cR_3 : edgeOk2 (mkσ [] cZ8 cR wZ8.S3) cZ8 cR 10 wZ8.S3 dirtyAll = true := by heavy_decide
+theorem edge_cZ8_cR_3 : edgeOk2 (mkσ [] cZ8 cR wZ8.S3) cZ8 cR 10 wZ8.S3 dirtyAll = true := by
+  decide +kernel
+theorem key_cZ8_cR_3 : keysOk (mkσ [] cZ8 cR wZ8.S3) = true := by decide +kernel
 theorem edge_cT8_cM8_0 :
     callOk2 (mkσ [100, 102] cT8 cM8 wT8.S0) [(.rax, 100), (.rdx, 102)] [] cT8 cM8 13 wT8.S0 dirtyAll [] [] = true := by
   heavy_decide
 theorem edge_cM8_cV_0 :
     callOk2 (mkσ [100] cM8 cV wM8.S0) [(.rax, 100)] [] cM8 cV 10 wM8.S0 dirtyAll [] [] = true := by
   heavy_decide
-theorem edge_cM8_cR_1 : edgeOk2 (mkσ [] cM8 cR wM8.S1) cM8 cR 10 wM8.S1 dirtyAll = true := by heavy_decide
+theorem edge_cM8_cR_1 : edgeOk2 (mkσ [] cM8 cR wM8.S1) cM8 cR 10 wM8.S1 dirtyAll = true := by
+  decide +kernel
+theorem key_cM8_cR_1 : keysOk (mkσ [] cM8 cR wM8.S1) = true := by decide +kernel
 theorem edge_cM8_cV_2 :
     callOk2 (mkσ [100] cM8 cV wM8.S2) [(.rax, 100)] [] cM8 cV 10 wM8.S2 dirtyAll [] [] = true := by
   heavy_decide
-theorem edge_cM8_cR_3 : edgeOk2 (mkσ [] cM8 cR wM8.S3) cM8 cR 10 wM8.S3 dirtyAll = true := by heavy_decide
+theorem edge_cM8_cR_3 : edgeOk2 (mkσ [] cM8 cR wM8.S3) cM8 cR 10 wM8.S3 dirtyAll = true := by
+  decide +kernel
+theorem key_cM8_cR_3 : keysOk (mkσ [] cM8 cR wM8.S3) = true := by decide +kernel
 theorem edge_cI8_cZ8_1 : edgeOk2 (mkσ [] cI8 cZ8 wI8.S1) cI8 cZ8 13 wI8.S1 dirtyAll = true := by heavy_decide
 theorem edge_cI8_cT8_4 : edgeOk2 (mkσ [] cI8 cT8 wI8.S4) cI8 cT8 13 wI8.S4 dirtyAll = true := by heavy_decide
 theorem edge_cC0_cC1_0 : edgeOk2 (mkσ [] cC0 cC1 wC0.S0) cC0 cC1 13 wC0.S0 dirtyAll = true := by heavy_decide
@@ -308,13 +317,16 @@ theorem edge_cC5_cI5_0 :
 theorem edge_cC5_cZ5_2 : edgeOk2 (mkσ [] cC5 cZ5 wC5.S2) cC5 cZ5 13 wC5.S2 dirtyAll = true := by heavy_decide
 theorem edge_cC5_cT5_5 : edgeOk2 (mkσ [] cC5 cT5 wC5.S5) cC5 cT5 13 wC5.S5 dirtyAll = true := by heavy_decide
 theorem edge_cC5_cG5_6 : edgeOk2 (mkσ [] cC5 cG5 wC5.S6) cC5 cG5 13 wC5.S6 dirtyAll = true := by heavy_decide
-theorem edge_cR_cC1_4 : edgeOk2 (mkσ [] cR cC1 wR.S4) cR cC1 13 wR.S4 dirtyAll = true := by heavy_decide
-theorem edge_cR_cC0_5 : edgeOk2 (mkσ [] cR cC0 wR.S5) cR cC0 13 wR.S5 dirtyAll = true := by heavy_decide
+theorem edge_cR_cO_3 : edgeOk2 (mkσ [] cR cO wR.S3) cR cO 12 wR.S3 dirtyAll = true := by decide +kernel
+theorem edge_cO_cC1_1 : edgeOk2 (mkσ [] cO cC1 wO.S1) cO cC1 13 wO.S1 dirtyAll = true := by decide +kernel
+theorem edge_cO_cC0_2 : edgeOk2 (mkσ [] cO cC0 wO.S2) cO cC0 13 wO.S2 dirtyAll = true := by decide +kernel
 theorem edge_c0_cE_0 : edgeOk2 (mkσ [] c0 cE w0.S0) c0 cE 10 w0.S0 dirtyAll = true := by heavy_decide
 theorem edge_c0_cW_1 :
     callOk2 (mkσ [] c0 cW w0.S1) [] [] c0 cW 10 w0.S1 dirtyAll [] [] = true := by
   heavy_decide
-theorem edge_c0_cR_2 : edgeOk2 (mkσ [] c0 cR w0.S2) c0 cR 10 w0.S2 dirtyAll = true := by heavy_decide
+theorem edge_c0_cR_2 : edgeOk2 (mkσ [] c0 cR w0.S2) c0 cR 10 w0.S2 dirtyAll = true := by
+  decide +kernel
+theorem key_c0_cR_2 : keysOk (mkσ [] c0 cR w0.S2) = true := by decide +kernel
 theorem edge_cV_cB_0 : edgeOk2 (mkσ [] cV cB wV.S0) cV cB 10 wV.S0 dirtyAll = true := by heavy_decide
 theorem edge_cB_cE_0 : edgeOk2 (mkσ [] cB cE wB.S0) cB cE 10 wB.S0 dirtyAll = true := by heavy_decide
 theorem edge_cB_cB_0 : edgeOk2 (mkσ [] cB cB wB.S0) cB cB 10 wB.S0 dirtyAll = true := by heavy_decide
@@ -349,10 +361,10 @@ theorem wb_cC4 : writesWithin wC4.S0 [(0, 8, bufOff + 8)] = true := by heavy_dec
 
 sym_walk wS931 := run code jt [] 931 stopS
 sym_walk wS943 := run code jt [] 943 stopS
-sym_walk wP897 := run code jt cuts 897 wR.S3
+sym_walk wP897 := run code jt cuts 897 wO.S0
 
-/-- The head's leaf at `panic_fmt`'s block does not read the return address. -/
-theorem wR3_free : stFree none wR.S3 = true := by heavy_decide
+/-- The `Op`'s load's leaf at `panic_fmt`'s block does not read the return address. -/
+theorem wO0_free : stFree none wO.S0 = true := by heavy_decide
 
 /-! ## The backward pass's leaves: their ghosts and writes (`Jump.BackSteps`) -/
 
@@ -381,6 +393,19 @@ theorem σB1 : (svKeep (mkσ [] cB cB wB.S1) (17 :: keepG) && svKeep (mkσ [] cB
 theorem σV : svIs (mkσ [] cV cB wV.S0)
     (((17 :: keepG).erase 103).map (fun x => (x, .var x)) ++ [(103, .var 217), (106, .var 220), (100, .var 100)]) =
       true := by heavy_decide
+
+/-! ## The head's leaf at the `Op`'s load (`Jump.RowStepsR`) -/
+
+/-- RAX and RCX plus RDX the `Op`'s address, RSI the row's, RCX the program's buffer, RDX `48 pc`. -/
+theorem sv_cR_cO : svIs (mkσ [] cR cO wR.S3) [(34, keyOp), (100, keyOp), (106, keyRow), (101, .load 3 0 8),
+    (102, mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4))] = true := by decide +kernel
+theorem kp_cR_cO : svKeep (mkσ [] cR cO wR.S3) ([27, 28, 32, 33, 220, 225] ++ 17 :: keepG) = true := by
+  decide +kernel
+
+/-! ## The start's leaves (`Jump.StartSteps`) -/
+
+theorem c0_E : (writesWithin w0.S0 [(0, 0, frameSize + 8)] && untouched w0.S0 0 352 3584 &&
+    svKeep (mkσ [] c0 cE w0.S0) (17 :: keepG)) = true := by decide +kernel
 
 end
 
