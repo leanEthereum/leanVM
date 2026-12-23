@@ -94,6 +94,36 @@ theorem fill_tableFill {a : FillArgs} {kind : ProverAsm.Model.Witness.Tables.Tab
     · simp only [Array.isEmpty_replicate]
       exact decide_eq_false (by have := Nat.two_pow_pos (taus.getD t 0); omega)
 
+/-- **The columns `Table::fill` leaves** (`TableFillPost`'s, in its windows of the height) are `build`'s
+(`tableFill`) at the height `2^{taus[t]}`, each at least its window's length. -/
+theorem cols_of_post {d : DataMem} {a : FillArgs} {kind : ProverAsm.Model.Witness.Tables.TableKind} {taus : List Nat}
+    {t : Nat} (hk : ProverAsm.Model.Witness.Tables.tables[t]? = some kind) (hh : a.height = 2 ^ taus.getD t 0)
+    (hws : a.windows.length = kind.nCommittedColumns) (hw0 : ∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height)
+    (hkin : ∀ i < a.windows.length, kind = .keccak → keccakIn ≤ i → i < keccakOut → a.windows[i]!.2 = 0)
+    (hcols : ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height →
+      KsAt d a.windows[i].1 ((kind.fill (a.ctx kind) a.out).getD i #[]).toList)
+    {i : Nat} (hi : i < a.windows.length) (hn : a.windows[i].2 ≠ 0) :
+    KsAt d a.windows[i].1 (tableFill a.trace a.mem a.gpow a.prog a.inputs taus t i).toList ∧
+      a.windows[i].2 ≤ (tableFill a.trace a.mem a.gpow a.prog a.inputs taus t i).size := by
+  have hkin' : kind = .keccak → ¬ (keccakIn ≤ i ∧ i < keccakOut) := fun hkk hc => hn (by
+    have := hkin i hi hkk hc.1 hc.2
+    rwa [getElem!_pos a.windows i hi] at this)
+  have heq := fill_tableFill hk hh hws hi hn hkin'
+  have hwh : a.windows[i].2 = a.height := (hw0 _ (List.getElem_mem hi)).resolve_left hn
+  refine ⟨heq ▸ hcols i hi hwh, ?_⟩
+  rw [← heq, ProverAsm.Model.Witness.Tables.fill_getD_size kind (a.ctx kind) (by simp [FillArgs.out, hws])
+    (fun c hc => ?_) (hws ▸ hi) ?_]
+  · exact hwh.le
+  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by simp [FillArgs.out]; exact hi)]
+    simp only [Option.getD_some, FillArgs.out, Array.getElem_map, List.getElem_toArray, hn, ↓reduceIte,
+      Array.isEmpty_replicate]
+    exact decide_eq_false (by have : 0 < a.height := by rw [hh]; exact Nat.two_pow_pos _
+                              omega)
+  · simp only [FillArgs.out, Array.getElem_map, List.getElem_toArray]
+    split
+    · exact .inl rfl
+    · exact .inr (by simp [FillArgs.ctx])
+
 section
 variable [Kraken.Labels]
 
