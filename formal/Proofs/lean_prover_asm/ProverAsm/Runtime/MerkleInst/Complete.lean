@@ -424,6 +424,11 @@ theorem arrive_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) {t
   exact ⟨hin, (wordAt_of_digits hbound (hM.units_eq _ _ hin)).2,
     Nat.lt_of_le_of_lt hle (by decide), hok⟩
 
+/-- **Every node the builder holds is the specification's** (`Good`, which a climb keeps: `good_climb`). -/
+theorem spec_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) : Good cx.π cx.word x.1 := by
+  obtain ⟨B0, C, B, φ, hRun⟩ := hR.2.2.2.2.2
+  exact hRun.inv.good
+
 /-- **The builder's written nodes are the specification's digests in memory.** -/
 theorem node_bytes_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) {j i : Nat}
     (hin : InTree N cut j i) (hw : (x.1.nodes j i).isSome) :
@@ -468,5 +473,6 @@ end
 #guard_axioms MerkleInst.node_bytes_of_rep
 #guard_axioms MerkleInst.fuel_le_of_rep
 #guard_axioms MerkleInst.arrive_group_of_rep
+#guard_axioms MerkleInst.spec_of_rep
 
 end ProverAsm.Runtime
