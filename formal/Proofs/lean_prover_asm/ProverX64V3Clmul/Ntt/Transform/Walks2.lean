@@ -81,6 +81,46 @@ theorem w196_regs : w196.S0.reg .rsp = some (.ptr 0 8) ∧ w196.S1.reg .rsp = so
     w234.S1.reg .r10 = w234.S2.reg .r10 := by
   decide +kernel
 
+/-- `log_d - start`, the shift count of the walks from `c196`. -/
+def mS : Sym := .bin .and .W32 (.bin .sub .W64 (.var 21) (.var 2)) (.lit 63)
+
+/-- The message's rows, `1 << (log_d - start)`. -/
+def rowsS : Sym := .bin .shl .W64 (.lit 1) mS
+
+/-- `4096 / num_ntts` (the low 16 bits of ghost `56`, 233's quotient) rounded down to a power of two. -/
+def ppS : Sym := .bin .shr .W64 (.lit 9223372036854775808) (.un .clz .W64 (.un (.zext .W16) .W32 (.var 56)))
+
+/-- A tile's rows: the message's rows, at most `ppS`. -/
+def tileS : Sym := .ite (.cmp .ult .W64 rowsS ppS) rowsS ppS
+
+/-- The ghosts of `__tls_get_addr`'s call into `c291`, R14 the task count `r14`. -/
+def σ291v (r14 : Sym) : List (Nat × Sym) :=
+  [(31, r14), (62, .bin .sub .W64 (.load 1 16 8) (.load 3 24 8)), (63, tileS),
+    (64, .ite (.not (.cmp .ult .W64 (.bin .shl .W64 (.load 1 16 8) mS) (.lit 8388608))) (.lit 1) (.lit 0)),
+    (65, rowsS), (66, .load 1 0 8), (67, .bin .mul .W64 tileS (.load 1 16 8)), (68, .bin .shl .W64 (.load 1 16 8) mS),
+    (69, .load 3 8 8), (78, .load 3 16 8), (79, .load 1 16 8)]
+
+/-- The task count from a division's quotient `q` and remainder `r`: `q + 1 - (r < 1)`. -/
+def r14S (q r : Sym) : Sym :=
+  .bin .sub .W64 (.bin .sub .W64 q (.lit 18446744073709551615)) (.ite (.cmp .ult .W64 r (.lit 1)) (.lit 1) (.lit 0))
+
+/-- The walks' registers at the divisions from `c196`: 233's AX `4096` over the lanes' rows, 278's and 272's
+dividend `num_ntts << (log_d - start)` and divisor a tile's words; the ghosts of the calls into `c291`. -/
+theorem w196_div : w196.S6.reg .rax = some (.bin .merge .W16 (.bin .shl .W64 (.load 3 24 8) mS) (.lit 4096)) ∧
+    w234.S1.reg .rax = some (.un .trunc .W32 (.bin .shl .W64 (.load 1 16 8) mS)) ∧
+    w234.S2.reg .rax = some (.bin .shl .W64 (.load 1 16 8) mS) ∧
+    w234.S1.reg .r10 = some (.bin .mul .W64 tileS (.load 1 16 8)) ∧
+    σ291 w279.S0 = σ291v (r14S (.un .trunc .W32 (.var 58)) (.var 59)) ∧
+    σ291 w273.S0 = σ291v (r14S (.var 60) (.var 61)) := by
+  decide +kernel
+
+/-- The calls into `c291` keep the frame dirty, the frame their only write. -/
+theorem w279_cov : (c196.dirty ++ limF ++ []).all (covered (σ291 w279.S0) (exOf [(.rax, 30)] []) c196 c291) = true := by
+  decide +kernel
+
+theorem w273_cov : (c196.dirty ++ limF ++ []).all (covered (σ291 w273.S0) (exOf [(.rax, 30)] []) c196 c291) = true := by
+  decide +kernel
+
 /-- The divisions from `c196`: 233 (`divw %di`), 278 (`divl %r10d`), 272 (`divq %r10`). -/
 theorem code_div196 : code[233]? = some (divwDir .rdi) ∧ code[278]? = some (divDir .W32 .r10) ∧
     code[272]? = some (divDir .W64 .r10) := by
@@ -108,6 +148,18 @@ theorem w430_0 : edgeOk2 [(33, .var 32)] c430 c820 7 w430.S0 limF = true := by
   decide +kernel
 
 theorem w430_1 : callOk2 [] [(.rax, 30)] [] c430 c439 7 w430.S1 limF [] [] = true := by
+  decide +kernel
+
+theorem w430_cov : (c430.dirty ++ limF ++ []).all (covered [] (exOf [(.rax, 30)] []) c430 c439) = true := by
+  decide +kernel
+
+/-- `w430`'s leaves' conditions: to `c820` when `max(par_log, log_d - deep)` (ghost `25`) is at most `start`, else
+`__tls_get_addr`'s call. -/
+def cond430 : SBool := .or (.cmp .ult .W64 (.var 25) (.var 2)) (.cmp .eq .W64 (.var 25) (.var 2))
+
+theorem w430_leaves : run code jt cuts c430.i c430.S =
+    some [⟨[(cond430, true)], w430.S0, .at 820⟩, ⟨[(cond430, false)], w430.S1, .call "__tls_get_addr@PLT" 439⟩] := by
+  rw [w430]
   decide +kernel
 
 sym_walk w816 := run code jt cuts c816.i c816.S

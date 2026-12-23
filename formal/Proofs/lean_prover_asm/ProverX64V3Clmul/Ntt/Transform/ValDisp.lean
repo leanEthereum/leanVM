@@ -238,7 +238,7 @@ theorem Call.DoneAt.step (h : Pre c)
     c.DoneAt bs σ' lines' d1 ∧ c.HeapAt σ' lines' d1 := by
   obtain ⟨e, hD, hSame, hSO, hK⟩ := hd
   obtain ⟨-, -, hRt, hPR, -, hsJ, hwJ, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hPRc := hD.2.2.1
   have hD' := hD.trans hD2 hK ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)

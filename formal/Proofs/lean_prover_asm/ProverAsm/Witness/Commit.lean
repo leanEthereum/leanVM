@@ -1355,7 +1355,8 @@ theorem transform_pre :
     fun _ _ _ ↦ rfl,
     ⟨fun b hb ↦ by simp [jobHeap] at hb; subst hb; exact ⟨by simp [σ], fun _ ↦ jobBytes_offRt⟩,
       fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩,
-    fun _ _ _ ↦ rfl, stackOffLive_of (by decide), fun p hp ↦ sinkJob_composes.mapped _ p mapped_jobBytes hp⟩
+    fun _ _ _ ↦ rfl, stackOffLive_of (by decide), fun p hp ↦ sinkJob_composes.mapped _ p mapped_jobBytes hp,
+    by decide⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
