@@ -518,7 +518,7 @@ theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x
       (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)],
     r.1.toNat + r.2 ≤ 2 ^ 64 ∧ ∀ i < r.2,
       entsB.any (fun e ↦ decide (e.1.toNat ≤ r.1.toNat + i ∧ r.1.toNat + i < e.1.toNat + e.2.2.length)) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- A region whose every byte is in a region of the memory is data memory. -/
 theorem mapped_in {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
@@ -661,7 +661,7 @@ theorem nColumns_210 : ProverAsm.Model.Layout.Verifier.nColumnsRs = 210 := by de
 theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
     (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 8 := by
-  heavy_decide
+  decide +kernel
 
 /-- The layout: no block, the placements `pls`, every height and row count `0`. -/
 def layout0 : ProverAsm.Model.Layout.LayoutRs :=
