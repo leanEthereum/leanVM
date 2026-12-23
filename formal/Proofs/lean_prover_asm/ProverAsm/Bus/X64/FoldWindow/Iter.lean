@@ -34,6 +34,21 @@ structure ItOk (id : List (Nat × Nat)) (E p fl cur cend pos pk ν : Nat) : Prop
   done : pk = 2 → E ≤ pos
   runs : pk ≠ 2 → pos < E → Ahead id pos ν
 
+
+/-! ## The window's rows -/
+
+/-- Row `row`'s four scalars, folded or the identity. -/
+def rowOut (values : Array E) (r : E) (id : List (Nat × Nat)) (row : Nat) : List E :=
+  (LayerState.foldRow values r row (decide (Covered id row))).toList
+
+theorem rowOut_length (values : Array E) (r : E) (id : List (Nat × Nat)) (row : Nat) :
+    (rowOut values r id row).length = 4 := by
+  unfold rowOut LayerState.foldRow; split <;> simp
+
+/-- The rows `b .. b + k`, their scalars. -/
+def rowsL (values : Array E) (r : E) (id : List (Nat × Nat)) (b k : Nat) : List E :=
+  (List.range' b k).flatMap (rowOut values r id)
+
 end
 
 public section
@@ -119,20 +134,6 @@ theorem ahead_gap {id : List (Nat × Nat)} (hs : Sorted id) {pos pos' ν : Nat} 
     (hν : ν < id.length) (hp : pos ≤ pos') (hp' : pos' ≤ id[ν].1) : Ahead id pos' ν :=
   ⟨h.1, fun j hj hj' => by have := h.2.1 j hj hj'; omega, fun h' => by have := sorted_lt hs h'; have := h.2.2 h'; omega⟩
 
-/-! ## The window's rows -/
-
-/-- Row `row`'s four scalars, folded or the identity. -/
-def rowOut (values : Array E) (r : E) (id : List (Nat × Nat)) (row : Nat) : List E :=
-  (LayerState.foldRow values r row (decide (Covered id row))).toList
-
-theorem rowOut_length (values : Array E) (r : E) (id : List (Nat × Nat)) (row : Nat) :
-    (rowOut values r id row).length = 4 := by
-  unfold rowOut LayerState.foldRow; split <;> simp
-
-/-- The rows `b .. b + k`, their scalars. -/
-def rowsL (values : Array E) (r : E) (id : List (Nat × Nat)) (b k : Nat) : List E :=
-  (List.range' b k).flatMap (rowOut values r id)
-
 theorem rowsL_succ (values : Array E) (r : E) (id : List (Nat × Nat)) (b k : Nat) :
     rowsL values r id b (k + 1) = rowsL values r id b k ++ rowOut values r id (b + k) := by
   unfold rowsL
@@ -144,6 +145,12 @@ theorem rowsL_length (values : Array E) (r : E) (id : List (Nat × Nat)) (b k : 
   | zero => simp [rowsL]
   | succ k ih =>
     rw [rowsL_succ, List.length_append, ih, rowOut_length]; omega
+
+/-- `j` rows from `b`, then `j'` more. -/
+theorem rowsL_add (values : Array E) (r : E) (id : List (Nat × Nat)) (b j j' : Nat) :
+    rowsL values r id b (j + j') = rowsL values r id b j ++ rowsL values r id (b + j) j' := by
+  unfold rowsL
+  rw [← List.flatMap_append, List.range'_append_1]
 
 theorem foldedRows_eq {values : Array E} {r : E} {id : List (Nat × Nat)} (hs : Sorted id) (b n : Nat) :
     (LayerState.foldedRows values r id b n).toList = rowsL values r id b n := by

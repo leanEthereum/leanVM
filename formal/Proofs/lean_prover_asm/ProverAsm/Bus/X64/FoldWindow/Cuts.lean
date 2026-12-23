@@ -327,13 +327,29 @@ def stRegs : List (Reg64 × Sym) :=
     (.r9, .var 39), (.r11, .var 40), (.r12, .var 41), (.r8, .var 42)]
 
 /-- The row's four scalars (directive 281), folded or the identity: YMM0, YMM2, YMM1 (ghosts 90, 94,
-98); RAX the half's scalars (48); `memcpy` returns to 304. -/
+98); RAX the half's scalars (48); the panic of a half too short returns to 394. -/
 def st : Cut2 where
   i := 281
   rs := rs1
   regs := stRegs ++ [(.r10, .var 45), (.rdi, .var 46), (.rax, .var 48)]
   vregs := [ProductsInto.Kernel.vg .mm0 90, ProductsInto.Kernel.vg .mm2 94, ProductsInto.Kernel.vg .mm1 98]
   words := pushW ++ loopW ++ slotW ++ labW ++ envW
+  labels := labsAt
+  aliases := al1 ++ [(.var 41, 10, 0), (.var 42, 11, 0)]
+  ro := ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+  ret := 394
+
+/-- The row's scalars at the frame's 296: ghost `90 + i` at `296 + 8 i`. -/
+def rowW : List Write := (List.range 12).map fun i => ⟨0, 296 + 8 * i, 8, .var (90 + i)⟩
+
+/-- The row stored (directive 287): its scalars at the frame's 296 (`rowW`); `memcpy` returns to 304. -/
+def st2 : Cut2 where
+  i := 287
+  rs := rs1
+  regs := stRegs ++ [(.r10, .var 45), (.rdi, .var 46), (.rax, .var 48)]
+  words := pushW ++ loopW ++ slotW ++ rowW ++ labW ++ envW
   labels := labsAt
   aliases := al1 ++ [(.var 41, 10, 0), (.var 42, 11, 0)]
   ro := ro1
@@ -447,8 +463,8 @@ def jt : List (Nat × Nat) := [(15, 38), (18, 33), (32, 21), (40, 371), (54, 74)
   (163, 381), (286, 388), (314, 94), (315, 328), (322, 109), (351, 55), (369, 360), (370, 55), (387, 394)]
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [11, 21, 33, 38, 74, 94, 109, 125, 151, 166, 204, 249, 268, 281, 304, 328, 348, 360, 55,
-  65]
+def cuts : List Nat := [11, 21, 33, 38, 74, 94, 109, 125, 151, 166, 204, 249, 268, 281, 287, 304, 328, 348, 360,
+  55, 65]
 
 end
 

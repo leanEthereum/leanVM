@@ -69,13 +69,13 @@ sym_walk wP2 := run code jt cuts p2.i p2.S
 
 public section
 
-theorem eRw : edgeOk2 (σE wRw.S0 q1 []) rw q1 13 wRw.S0 limF = true := by heavy_decide
+theorem eRw : edgeOk2 (σE wRw.S0 q1 []) rw q1 13 wRw.S0 limS = true := by heavy_decide
 theorem fRw : factsOk RX (σE wRw.S0 q1 []) [] Fq1 (fun _ _ _ => []) = true := by heavy_decide
-theorem eQ1 : edgeOk2 (σE wQ1.S0 q2 []) q1 q2 13 wQ1.S0 limF = true := by heavy_decide
+theorem eQ1 : edgeOk2 (σE wQ1.S0 q2 []) q1 q2 13 wQ1.S0 limS = true := by heavy_decide
 theorem fQ1 : factsOk RX (σE wQ1.S0 q2 []) Fq1 Fq2 (fun _ _ _ => []) = true := by heavy_decide
-theorem eQ2 : edgeOk2 (σE wQ2.S0 p2 []) q2 p2 13 wQ2.S0 limF = true := by heavy_decide
+theorem eQ2 : edgeOk2 (σE wQ2.S0 p2 []) q2 p2 13 wQ2.S0 limS = true := by heavy_decide
 theorem fQ2 : factsOk RX (σE wQ2.S0 p2 []) Fq2 Fp2 (fun _ _ _ => []) = true := by heavy_decide
-theorem eP2 : edgeOk2 (σE wP2.S0 st []) p2 st 12 wP2.S0 limF = true := by heavy_decide
+theorem eP2 : edgeOk2 (σE wP2.S0 st []) p2 st 12 wP2.S0 limS = true := by heavy_decide
 theorem fP2 : factsOk RX (σE wP2.S0 st []) Fp2 Fst (fun _ _ _ => []) = true := by heavy_decide
 
 end
