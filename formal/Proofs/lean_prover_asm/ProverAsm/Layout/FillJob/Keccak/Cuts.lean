@@ -129,7 +129,7 @@ def cGr (g : Nat) : Cut2 := frameCut 412 (regsOv [(.r12, .ptr 0 (10000 + 800 * g
 /-- After the `memset` of the 4-way lanes (`1760(%rsp)`, 800 bytes), group `g`. -/
 def cM1 (g : Nat) : Cut2 := { cGr g with i := 418 }
 
-/-- The 4-way Keccak-f loop's head (`Keccak.PermLayout`'s `permOff`), group `g`: no walk, `Keccak.permute_spec` runs
+/-- The 4-way Keccak-f loop's head (`Keccak.PermLayout`'s `permOff`), group `g`: no walk, `Keccak.loop_ok.permute_spec` runs
 it. -/
 def cP (g : Nat) : Cut2 := { cGr g with i := 502 }
 

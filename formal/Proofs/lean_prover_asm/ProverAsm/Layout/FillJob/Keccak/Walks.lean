@@ -8,7 +8,7 @@ public meta import ProverAsm.Layout.FillJob.Keccak.Cuts
 /-!
 # `KECCAK`'s block closure: the walks between its cuts (`Layout.FillJob.Keccak.Cuts`)
 
-One walk from each cut but `cP`, the 4-way Keccak-f loop's head, which `Keccak.permute_spec` runs, and `cW`, the
+One walk from each cut but `cP`, the 4-way Keccak-f loop's head, which `Keccak.loop_ok.permute_spec` runs, and `cW`, the
 rows' head (the rows' cuts are not here yet). Each ends at cuts, at the calls of `memset`, `memcpy` (through the
 GOT) and `keccak_f`, or at the calls of `panic_bounds_check` (a lane's index out of the input lanes).
 -/

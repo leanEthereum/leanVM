@@ -19,7 +19,7 @@ regions in its own order, over ghosts. Two bridges:
   run's frame (the bytes it keeps mapped, the ranges it may write) and the same regions as the cut it
   started from.
 
-`full_edge` and `loop_edge` are the two Keccak loops from a cut at their head: `Full.permute_spec`
+`full_edge` and `loop_edge` are the two Keccak loops from a cut at their head: `Full.loop_ok.permute_spec`
 and `permute_spec` over the cut's renamed environment, their frame in the cut's regions
 (`inLim_renEnv`). What reaches the next cut from their end is `At2.reach`.
 -/
@@ -312,7 +312,7 @@ theorem full_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + Full.fullOff) := hi ▸ hA.pc
   subst hpc
-  exact (Full.permute_spec hp hwf' hrc hm' hpar).mono
+  exact (Full.loop_ok.permute_spec hp hwf' hrc hm' hpar).mono
     fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hdf, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hdf, hkr⟩
 
 open ProverAsm.Model.Keccak in
