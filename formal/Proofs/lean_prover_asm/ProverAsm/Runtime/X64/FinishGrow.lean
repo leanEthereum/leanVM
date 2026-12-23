@@ -265,26 +265,30 @@ def FgPre [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Mach
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- `finish_grow`'s postcondition: DF clear; the runtime at some `σ'`, memory changed only in `out`,
-the old block and the runtime's memory (`RtPost`), the runtime owning only what it owned, what was
-not data memory and the old block; `out` holds the error `1` with the live blocks unchanged (a
-failed grow frees and allocates nothing), or `0` and a new
-block of `size · new_cap < 2^63` bytes, aligned to `8`, handed out, holding the old block's
-first bytes, which replaces the old block among the live blocks. -/
-def FgPost [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
-    Prop :=
+/-- `finish_grow`'s postcondition, for the alignment `al`: DF clear; the runtime at some `σ'`,
+memory changed only in `out`, the old block and the runtime's memory (`RtPost`), the runtime owning
+only what it owned, what was not data memory and the old block; either `out` holds the error `1`
+with the live blocks unchanged (a failed grow frees and allocates nothing), and when
+`n + al ≤ 2^63` (the layout is valid) the error is `AllocError`: the error's first word, the
+layout's alignment, is not `0` (`0` is `CapacityOverflow`, which `handle_error` tests); or `out`
+holds `0` and a new block of `n = size · new_cap` bytes with `n + al ≤ 2^63`, aligned as
+`malloc`'s (`MallocAligned n`), handed out, holding the old block's first bytes, which replaces
+the old block among the live blocks. -/
+def FgPostAl [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
+    (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
-      (word m'.dmem out = 0#64 ∧ n + 8 ≤ 2 ^ 63 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ (n + al ≤ 2 ^ 63 → q ≠ 0)) ∨
+      (word m'.dmem out = 0#64 ∧ n + al ≤ 2 ^ 63 ∧ q ≠ 0 ∧ MallocAligned n q ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
         σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
 
-/-- **`finish_grow`'s contract**, at the copy `sym`, for every runtime state. -/
+/-- **`finish_grow`'s contract**, at the copy `sym`, for every runtime state: `FgPostAl` for the
+alignment `8`. -/
 def FgSpec [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPost rt S size σ)
+  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPostAl 8 rt S size σ)
 
 /-- `finish_grow`'s precondition for every alignment its code serves: as `FgPre`, with an
 alignment (R8) positive, at most `8` and at most the new block's size (so `malloc` or `realloc`,
@@ -300,25 +304,10 @@ def FgPreAl [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Ma
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- `finish_grow`'s postcondition for every alignment its code serves: as `FgPost`, the new block
-of `n` bytes with `n + align ≤ 2^63` (R8 at the entry) and aligned as `malloc`'s
-(`MallocAligned n`, so to `align ≤ n` when `align` is a power of two). When `n + align ≤ 2^63`
-(the layout is valid), an error is `AllocError`: the error's first word, the layout's alignment,
-is not `0` (`0` is `CapacityOverflow`, which `handle_error` tests). -/
-def FgPostAl [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
-    Prop :=
-  let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
-  m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
-    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ (n + (reg m .r8).toNat ≤ 2 ^ 63 → q ≠ 0)) ∨
-      (word m'.dmem out = 0#64 ∧ n + (reg m .r8).toNat ≤ 2 ^ 63 ∧ q ≠ 0 ∧ MallocAligned n q ∧
-        Handed S σ σ' (InRegions (old size m)) m m' q n ∧
-        BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
-        σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
-
-/-- **`finish_grow`'s contract for every alignment its code serves**, at the copy `sym`. -/
+/-- **`finish_grow`'s contract for every alignment its code serves**, at the copy `sym`:
+`FgPostAl` for the alignment in R8 at the entry. -/
 def FgSpecAl [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (FgPreAl rt S size σ) (FgPostAl rt S size σ)
+  ∀ σ, Spec (Kraken.label! sym) (FgPreAl rt S size σ) fun m ↦ FgPostAl (reg m .r8).toNat rt S size σ m
 
 end
 
@@ -328,15 +317,16 @@ theorem FgPre.al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m
   obtain ⟨hdf, hrt, ⟨ha0, ha8, -⟩, h9, h8, hrest⟩ := h
   exact ⟨hdf, hrt, ⟨ha0, ha8⟩, h9, by omega, hrest⟩
 
-/-- `FgPostAl` is `FgPost` under `FgPre`: a size that is a multiple of `8` and at most
-`2^63 - align` is at most `2^63 - 8`, and a block of at least `8` bytes `malloc` aligns to `8`. -/
-theorem FgPost.of_al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState}
-    {m m' : MachineData} (hpre : FgPre rt S size σ m) (h : FgPostAl rt S size σ m m') :
-    FgPost rt S size σ m m' := by
-  obtain ⟨-, -, ⟨ha0, -, ha⟩, -, h8, -⟩ := hpre
+/-- `FgPostAl` for the alignment in R8 is `FgPostAl` for `8` under `FgPre`: an alignment of at most
+`8` leaves a layout of `2^63 - 8` bytes valid, and a size that is a multiple of `8` and at most
+`2^63 - align` is at most `2^63 - 8`. -/
+theorem FgPostAl.eight [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState}
+    {m m' : MachineData} (hpre : FgPre rt S size σ m)
+    (h : FgPostAl (reg m .r8).toNat rt S size σ m m') : FgPostAl 8 rt S size σ m m' := by
+  obtain ⟨-, -, ⟨ha0, ha8, ha⟩, -⟩ := hpre
   obtain ⟨hdf, σ', hpost, hown, hcase⟩ := h
-  refine ⟨hdf, σ', hpost, hown, hcase.imp (fun h => ⟨h.1, h.2.1⟩)
-    fun ⟨h0, hb, hq, hal, hrest⟩ => ⟨h0, ?_, hq, hal 3 (by decide) h8, hrest⟩⟩
+  refine ⟨hdf, σ', hpost, hown, hcase.imp (fun ⟨h1, hl, he⟩ => ⟨h1, hl, fun hb => he (by omega)⟩)
+    fun ⟨h0, hb, hrest⟩ => ⟨h0, ?_, hrest⟩⟩
   rcases ha with ha | ⟨c, hc⟩
   · omega
   · omega
@@ -344,7 +334,7 @@ theorem FgPost.of_al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState
 /-- **`FgSpec` from `FgSpecAl`.** -/
 theorem fgSpec_of_al [Host] {sym : Label} {rt : Runtime} {S size : Nat}
     (h : FgSpecAl sym rt S size) : FgSpec sym rt S size := fun σ m hpre =>
-  (h σ m hpre.al).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, FgPost.of_al hpre h3⟩
+  (h σ m hpre.al).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, FgPostAl.eight hpre h3⟩
 
 /-! ## Arithmetic -/
 
@@ -842,7 +832,8 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 size 
 /-- The function's return, its contract's. -/
 def Done (rt : Runtime) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
     Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FgPostAl rt S size σ0 m0 st.data
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    FgPostAl (reg m0 .r8).toNat rt S size σ0 m0 st.data
 
 /-- **A `ret` leaf**: the return, DF clear, the runtime at `σ1`, the frame as `RtPost` says; the
 leaf wrote only the function's bytes. -/

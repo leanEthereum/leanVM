@@ -79,7 +79,7 @@ def FgPreFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Ma
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- `finish_grow`'s postcondition: as `FinishGrow.FgPost`, the block below `2^63` bytes and of no
+/-- `finish_grow`'s postcondition: as `FinishGrow.FgPostAl`, the block below `2^63` bytes and of no
 alignment. -/
 def FgPostFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
     Prop :=

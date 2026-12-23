@@ -82,9 +82,9 @@ def FgPreK [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Mac
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- **The contract of `keccak_gkr`'s `finish_grow`**: `FgPost`, the alignment `8`. -/
+/-- **The contract of `keccak_gkr`'s `finish_grow`**: `FgPostAl`, the alignment `8`. -/
 def FgSpecK [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (FgPreK rt S size σ) (FgPost rt S size σ)
+  ∀ σ, Spec (Kraken.label! sym) (FgPreK rt S size σ) (FgPostAl 8 rt S size σ)
 
 /-- `RawVec<segments::Fixup>` (`lean_vm_core`)'s `grow_one`. -/
 def fixupGrowOneSym : Label :=

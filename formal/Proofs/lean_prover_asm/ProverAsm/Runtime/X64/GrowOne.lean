@@ -383,7 +383,7 @@ theorem rtpre_calleeG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : Sf + 48 �
 
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
 theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
-    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPost rt Sf size σ))
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl 8 rt Sf size σ))
     (hbr : ∀ σ m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hpre : GrowOnePreFor size rt S σ0 h m0) :
@@ -564,7 +564,8 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq,
+      hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
@@ -729,7 +730,7 @@ bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), the contrac
 theorem grow_one_gen {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
-    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPost rt Sf size σ))
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl 8 rt Sf size σ))
     (hbr : ∀ σ h m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) :
