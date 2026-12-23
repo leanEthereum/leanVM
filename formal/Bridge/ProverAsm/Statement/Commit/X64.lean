@@ -758,7 +758,9 @@ after the call was in the heap before it or was not live before it: one the tram
 the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the claim needs). The call
 writes only the job's bytes `J`, the blocks of the job's heap before or after it (the Merkle builder's flags'
 block, allocated by an earlier call, gets each later flag) and its frame (`RtFrame`): the claim that calls
-the sink several times in a row keeps every other byte. -/
+the sink several times in a row keeps every other byte. The hole is left alone (`HoleKept`: the sink's code
+writes only mapped bytes, and its runtime calls map none of the hole), as the trampoline's post (`ClaimPost`)
+asks of the claim that calls it. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -778,7 +780,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live) ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
         (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
-        Saved m m' ∧ m'.df = false)
+        Saved m m' ∧ m'.df = false ∧ HoleKept m m')
 
 /-! ### Admissible over blocks -/
 

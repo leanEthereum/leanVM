@@ -48,7 +48,8 @@ structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 
 
 /-- **`SinkSpec` with the facts of the sink's return** `SinkPost` (each new live block the runtime's
 or unmapped memory and in the heap, the heap's blocks old or new) and its writes (memory changed only
-on the sink's bytes, the heap's blocks before and after it and its frame) besides its own. -/
+on the sink's bytes, the heap's blocks before and after it and its frame) and the hole left alone
+(`HoleKept`) besides its own. -/
 def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -63,7 +64,7 @@ def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : B
     (fun m m' ↦ (∃ σ', SinkRel j (RtFrame S σ σ' 0 noLines noLines m) m'.dmem (j.eff first xs m.dmem) ∧
         SinkPost rt H σ σ' m.dmem m'.dmem ∧
         SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ HeapAt H m.dmem p ∨ HeapAt H m'.dmem p ∨
-          RtFrame S σ σ' 0 noLines noLines m p)) ∧ Saved m m' ∧ m'.df = false)
+          RtFrame S σ σ' 0 noLines noLines m p)) ∧ Saved m m' ∧ m'.df = false ∧ HoleKept m m')
 
 /-- `SinkSpec` states `SinkPost`'s facts: each new live block's bytes are `RtMem` with no scratch lines,
 the runtime's or unmapped memory. -/
@@ -71,9 +72,9 @@ theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j :
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
     SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
   (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
-      hold, hnh, hfr⟩, hsv, hdf⟩ ↦
+      hold, hnh, hfr⟩, hsv, hdf, hh⟩ ↦
     ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl
-      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh, hold⟩, hfr⟩, hsv, hdf⟩
+      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh, hold⟩, hfr⟩, hsv, hdf, hh⟩
 
 /-- **What a claim keeps from call to call**, the runtime from `σ0` at its start `m0` (`S` bytes of
 stack, the workers' scratches holding `lines`), now at `σ` with memory `m`, the calls' effects `E`,

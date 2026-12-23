@@ -477,7 +477,7 @@ theorem call_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
     fun i hi ↦ acc.safe_not_own (h.rs_safe (hrow i hi)), hgot,
     fun i hi hj ↦ h.rsJ _ (hrow i hi) hj, fun p hp' ↦ h.fresh p (acc.rtMem_back hp')⟩
   refine (hpreS.bind fun st2 hst2 ↦ ?_)
-  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2⟩⟩ | hstop
+  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2, -⟩⟩ | hstop
   · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hpc2 hrsp2
       hpc.2
   · exact .done _ (.inl hstop)
