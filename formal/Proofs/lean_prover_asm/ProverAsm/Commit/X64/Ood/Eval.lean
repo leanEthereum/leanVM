@@ -327,7 +327,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes)) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
   obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
-    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, w0, hw0, hw0T⟩ := id h
+    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hnwZ : NoWrap (BitVec.ofNat 64 zp) (24 * zcap) := (hrt.2.1.2.2 _ hzL).2.1
   have hnwC : NoWrap (BitVec.ofNat 64 zp) (24 * z.length) := by unfold NoWrap at hnwZ ⊢; omega
@@ -452,7 +452,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact List.mem_cons_of_mem _ (hX.subset hr)
   refine ⟨hdf, ?_, Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1, hD.2.2.1, ?_, hrdx,
     by rw [hrcx]; exact hbytes, hr8, hz63, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun r hr => (hscOff r hr).callee hstk hSr hrsp, fun i hi => hk _ (htls i hi), ?_, ?_, ⟨w0, ?_, hw0T⟩⟩
+    fun r hr => (hscOff r hr).callee hstk hSr hrsp, fun i hi => hk _ (htls i hi), ?_, ?_⟩
   · show (rspOf d1).toNat % 16 = 8
     rw [hrsp, Fragment.fragBase_toNat hF.1]
     have := hF.1
@@ -573,13 +573,6 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   · -- `IN_TASK`
     exact ProverAsm.Transcript.X64Tier.WordAt.keep hit hso fun i hi => not_not.mpr (hkeepKR _
       (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))) i hi)
-  · -- `WORKER_ID`
-    refine ProverAsm.Transcript.X64Tier.WordAt.keep hw0 hso fun i hi => not_not.mpr ?_
-    have hq : DispatchReads pool wp T cell m0.dmem (cell + BitVec.ofNat 64 i) :=
-      .inr (.inr (.inr (.inl (ProverAsm.Transcript.X64Tier.inRange_add _ hi))))
-    obtain ⟨hm, h1, h2, h3⟩ := reads_off h hq fun hp =>
-      hF.2.2.2.2.1.1 _ hp (.inr (.inr (.inl (ProverAsm.Transcript.X64Tier.inRange_add _ hi))))
-    exact hsame _ hm h1 h2 h3
 
 end
 
