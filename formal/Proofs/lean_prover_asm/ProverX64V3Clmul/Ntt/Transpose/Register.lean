@@ -67,7 +67,7 @@ theorem ScratchAt.setAlive {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64
 variable [Kraken.Labels] {x : Ctx}
 
 theorem Ok.cxa (hx : Ok x) : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0 :=
-  hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The callees' stack is the call's stack below the frame. -/
 theorem Ok.fb_sub (hx : Ok x) : x.fb - BitVec.ofNat 64 (x.S + 56) = x.lo := by

@@ -186,7 +186,10 @@ RDX, the job's; the output and the message mapped; the regions not wrapping, the
 the others, and every region apart from the stack, the scratches, the runtime's memory and its GOT
 slots; every worker's scratch apart from the stack (the closure's frame and its callees' stacks
 must not write another worker's), worker `0`'s apart from the GOT slots; `__cxa_thread_atexit_impl`
-not null. -/
+not null; the output word-aligned, as a `&mut [u64]` is. The stream copy out (directives `299`–`341`)
+needs the alignment: it copies the tile's bytes to the output's next 64-byte boundary, the 64-byte
+blocks, then the rest masked by `56`, so with the output off by `4` modulo `8` the tile's last 4 bytes
+would not be written. -/
 def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
@@ -200,7 +203,7 @@ def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb
         ∀ i < T, ¬ InScratch (scratchCell (tbs i) off) (lines i) p) ∧
     (∀ i < T, ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p → ¬ scratchRet m n p) ∧
     (∀ p, InScratch (scratchCell (tbs 0) off) (lines 0) p → GotApart p 1) ∧
-    (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
+    (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0 ∧ c.out.toNat % 8 = 0
 
 /-- **The closure's return**: each tile of `[lo, hi)` in the output; memory the same but there, on the
 stack below RSP, in worker `0`'s scratch, the runtime's memory and what was unmapped; the runtime and

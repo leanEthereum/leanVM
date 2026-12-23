@@ -167,7 +167,7 @@ theorem tlm_pre : TlmPre rt 0 σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0
     by simp [TCapture.Geometry, cW], fun _ ↦ by decide, mapped_of (hold 20 (by decide)) 32 (by decide),
     mapped_of (hold 21 (by decide)) 16 (by decide), by simp [tlmRegions, TCapture.reads, cW, mW, NoWrap]; decide,
     by simp [tlmRegions, TCapture.reads, cW, mW, Apart]; decide, ?_, fun i hi p hp ↦ ?_, fun p hp ↦ ?_,
-    by decide⟩
+    by decide, by decide⟩
   · rw [show tlsIndex + 8#64 = ents[22].1 + BitVec.ofNat 64 8 by decide]
     exact ⟨mapped_at (hold 22 (by decide)) 8 8 (by decide),
       (wordOf_at (hold 22 (by decide)) 8 8 (by decide)).trans (by decide)⟩
