@@ -189,17 +189,6 @@ theorem wins_first {G : Gh} {c : Call} {env : Env} {σ : List (Nat × Sym)}
 
 end
 
-/-- **A step that writes the frame only**: data memory kept, memory changed only in the frame's `fsz` bytes. -/
-def FrameStep (O : Offs) (c : Call) (d d' : MachineData) : Prop :=
-  d'.df = d.df ∧ Kept d.dmem d'.dmem ∧
-    SameOutside d.dmem d'.dmem fun q => (fb O c).toNat ≤ q.toNat ∧ q.toNat < (fb O c).toNat + O.fsz
-
-/-- **Memory since the entry**, up to the dispatch: the direction flag clear, data memory kept, memory changed only on
-the call's stack and in the bytes the fill writes. -/
-def MemAt [Kraken.Labels] (c : Call) (d : MachineData) : Prop :=
-  d.df = false ∧ Kept c.m0.dmem d.dmem ∧
-    ∀ p, ¬ scratchRet c.m0 c.S p → ¬ InRegions c.ws p → d.dmem.get? p = c.m0.dmem.get? p
-
 /-! ## Memory up to the dispatch -/
 
 section
@@ -282,11 +271,6 @@ theorem not_off_of_frame {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.
     (h : InLim (A.envAt k g d) [(0, 0, O.fsz)] q) : ¬ Off c q := fun hq => by
   obtain ⟨h1, h2⟩ := frame_of_inLim hfx hA0 h
   exact hq.not_frame he hS ((inRange_iff (frame_nw he hS)).mpr ⟨h1, by omega⟩)
-
-/-- **Memory since the entry** across a step that writes the frame only. -/
-theorem MemAt.step {d d' : MachineData} (h : MemAt c d) (hs : FrameStep O c d d') : MemAt c d' := by
-  refine ⟨hs.1.trans h.1, h.2.1.trans hs.2.1, fun p h1 h2 => (hs.2.2 p fun hf => h1 ?_).trans (h.2.2 p h1 h2)⟩
-  exact frame_ret he hS ((inRange_iff (frame_nw he hS)).mpr ⟨hf.1, by omega⟩)
 
 omit he hS in
 /-- `filled`'s region (`10`) at a cut with the head's aliases: the context plus `96`. -/

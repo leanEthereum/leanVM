@@ -102,9 +102,11 @@ def cW (c : Nat) (ne : Bool) : Cut2 where
   labels := labsR
   ro := roH
 
-/-- **The windows' checks done** (150, `.LBB447_34`): the tags and the addresses' registers. -/
+/-- **The windows' checks done** (150, `.LBB447_34`): the tags and the addresses' registers; its walk's call
+(`__tls_get_addr`'s) returns to `cT` (266). -/
 def cJ : Cut2 where
   i := 150
+  ret := 266
   rs := rsH O
   regs := [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)] ++ doneRegs 8
   words := wordsW

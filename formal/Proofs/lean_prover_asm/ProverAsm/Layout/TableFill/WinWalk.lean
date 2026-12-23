@@ -116,6 +116,33 @@ def HeadWalk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) 
 
 end WinSite
 
+/-- Directive `d`'s walk from `stopS` ends, every leaf a call of a stop entry returning to `d + 1`. -/
+def stopOk (code : List Directive) (jt : List (Nat × Nat)) (d : Nat) : Bool :=
+  match run code jt [] d stopS with
+  | some lv => lv.all fun lf => match lf.stop with
+    | .call l r => stopEntries.contains l && r == d + 1
+    | _ => false
+  | none => false
+
+/-- **A stop call's site**: from a state at a site whose walk `stopOk` accepts, its 8 bytes below RSP data memory,
+the run is at a stop. -/
+theorem stop_site [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {d : Nat}
+    (hok : stopOk code jt d = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k + d))
+    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
+    Eventually (step1 Host.exe) AtStop st := by
+  unfold stopOk at hok
+  split at hok
+  · rename_i lv hw
+    refine stop_call (d' := d + 1) hp hw (fun lf hlf => ?_) hpc h8 hmap
+    have hl := List.all_eq_true.mp hok lf hlf
+    cases hs : lf.stop with
+    | call l r =>
+      rw [hs] at hl
+      simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hl
+      exact ⟨l, hl.1, by rw [hl.2]⟩
+    | _ => rw [hs] at hl; cases hl
+  · cases hok
+
 /-- The first entry of a key. -/
 theorem lookup_app_cons {β : Type} : ∀ (l : List (Nat × β)) (x : Nat × β) (r : List (Nat × β)), (∀ q ∈ l, q.1 ≠ x.1) →
     (l ++ x :: r).lookup x.1 = some x.2

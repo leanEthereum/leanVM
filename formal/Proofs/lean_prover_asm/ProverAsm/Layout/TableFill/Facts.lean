@@ -117,6 +117,17 @@ abbrev fb (O : Offs) (c : Call) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 O.fs
 /-- A byte off the call's stack (and its return address) and none of the runtime's. -/
 def Off (c : Call) (p : BitVec 64) : Prop := ¬ c.σ.own p ∧ ¬ scratchRet c.m0 c.S p
 
+/-- **A step that writes the frame only**: data memory kept, memory changed only in the frame's `fsz` bytes. -/
+def FrameStep (O : Offs) (c : Call) (d d' : MachineData) : Prop :=
+  d'.df = d.df ∧ Kept d.dmem d'.dmem ∧
+    SameOutside d.dmem d'.dmem fun q => (fb O c).toNat ≤ q.toNat ∧ q.toNat < (fb O c).toNat + O.fsz
+
+/-- **Memory since the entry**, up to the dispatch: the direction flag clear, data memory kept, memory changed only on
+the call's stack and in the bytes the fill writes. -/
+def MemAt (c : Call) (d : MachineData) : Prop :=
+  d.df = false ∧ Kept c.m0.dmem d.dmem ∧
+    ∀ p, ¬ scratchRet c.m0 c.S p → ¬ InRegions c.ws p → d.dmem.get? p = c.m0.dmem.get? p
+
 section
 variable {O : Offs} {c : Call} (he : Entry c) (hS : O.fsz ≤ c.S)
 include he hS
@@ -218,6 +229,15 @@ theorem rtPre_callee {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) {d : MachineData} (hd
   obtain ⟨j, hj, e⟩ := InRange.exists this
   rw [e]
   exact hk _ (hstk.2.2 j hj)
+
+/-- **Memory since the entry** across a step that writes the frame only. -/
+theorem MemAt.step {d d' : MachineData} (h : MemAt c d) (hs : FrameStep O c d d') : MemAt c d' := by
+  refine ⟨hs.1.trans h.1, h.2.1.trans hs.2.1, fun p h1 h2 => (hs.2.2 p fun hf => h1 ?_).trans (h.2.2 p h1 h2)⟩
+  exact frame_ret he hS ((inRange_iff (frame_nw he hS)).mpr ⟨hf.1, by omega⟩)
+
+omit hS in
+/-- Memory at the entry. -/
+theorem MemAt.entry : MemAt c c.m0 := ⟨he.df, fun _ h => h, fun _ _ _ => rfl⟩
 
 omit hS in
 theorem stack_nw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
@@ -582,7 +602,8 @@ theorem head_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.
     (hok : edgeOk2 (σ1 O ++ ex) (c0 O os) (c1 O i fw) 8 S [(0, 0, O.fsz)] = true)
     (hcov : [(0, 0, O.fsz)].all (covered (σ1 O ++ ex) [] (c0 O os) (c1 O i fw)) = true)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
-    (hP : P' (gOf (σ1 O ++ ex) ((c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0)) st'.data) :
+    (hP : FrameStep O c c.m0 st'.data → P' (gOf (σ1 O ++ ex) ((c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0))
+      st'.data) :
     At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (c1 O i fw) P'
       (gOf (σ1 O ++ ex) ((c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0)) st' := by
   let env := (c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0
@@ -656,7 +677,15 @@ theorem head_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.
   have hcv : ∀ a, InLim env ((c0 O os).dirty ++ [(0, 0, O.fsz)]) a ∨ False → InLim envB (c1 O i fw).dirty a ∨ False :=
     covered_cov (ex := []) (fun _ _ => rfl) hcov (fun _ h => h)
   exact At2.next (B := c1 O i fw) (σ := σ1 O ++ ex) (p := 8) (lim := [(0, 0, O.fsz)])
-    (H' := fun _ _ => False) hA hm hpc hok hfr hal (fun q hq => by cases hq) (fun a h => hcv a h) hP
+    (H' := fun _ _ => False) hA hm hpc hok hfr hal (fun q hq => by cases hq) (fun a h => hcv a h)
+    (hP ⟨hm.df, hm.kept_ro hA.wf, fun q hq => hso q fun hin => hq (by
+      obtain ⟨p, hp, b, sz, hb, h1, h2⟩ := hin
+      rw [List.mem_singleton] at hp
+      subst hp
+      rw [hL, hR] at hb
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨by simpa using h1, h2⟩)⟩)
 
 end
 

@@ -38,6 +38,12 @@ structure HeadShape (O : Offs) (A : Cut2) : Prop where
   lab : A.labels = labsR
   dirty : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8)
 
+/-- **After `__tls_get_addr`'s return** (`Sr` bytes of stack for it): memory at the call `MemAt`, the runtime's
+return from there, the live blocks the entry's, the direction flag clear, ghost `res` the thread's block. -/
+def AfterTls [Kraken.Labels] (c : Call) (Sr res : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ d1 σ', MemAt c d1 ∧ RtPost c.rt Sr c.σ σ' (fun _ => False) d1 d ∧ σ'.live = c.σ.live ∧ d.df = false ∧
+    g res = c.tb
+
 section
 variable [Host] {k : Nat} {O : Offs} {c : Call} (he : Entry c) (hS : O.fsz ≤ c.S)
 include he hS
