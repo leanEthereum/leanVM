@@ -52,11 +52,19 @@ def JFinish (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : Machi
         (r ∉ σ0.live ∨ r ∈ sc.blocks T) ∧ (∀ p, InRange r.1 r.2 p → RtMem σ0 T sc.lines m0.dmem p) ∧
         OffLines T lines r ∧ r ∉ os
 
-/-- **The workers' `SCRATCH` cells are apart from their lines** at the start (statement gap: `TlsScratch` states
-it only for two workers). -/
+/-- **The workers' `SCRATCH` cells are apart from their lines** at the start. -/
 def CellsApart (T : Nat) (sc : Scratches) : Prop :=
   ∀ i < T, ∀ j < T, ∀ p, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p →
     ¬ InRange (lineBlock (sc.lines j)).1 (lineBlock (sc.lines j)).2 p
+
+omit [Kraken.Labels] in
+/-- `TlsScratch` puts a worker's cell apart from its own lines and from the other workers' scratches. -/
+theorem cellsApart {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem}
+    (h : TlsScratch σ T sc.tbs sc.off sc.lines d) : CellsApart T sc := fun i hi j hj p hc hl => by
+  by_cases hij : i = j
+  · subst hij
+    exact ((h i hi).2.2.2 p hc).2 hl
+  · exact (h i hi).2.2.1 j hj hij p (.inl hc) (.inr hl)
 
 /-- **The tree `finish` left at `240`**, its nodes' buffer ghost 57 and their count ghost 58: a model tree of
 `2^N` leaves cut at `cutOf N` whose nodes are the committed word's, its nodes in a block handed out after the
@@ -298,7 +306,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- **The bytes the pool reads are none the runtime could change at the start**, after the dispatches since the
 start, the workers' cells apart from their lines. -/
 theorem rtMem_not_poolReads (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hca : CellsApart T sc) {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) {q : BitVec 64}
     (hq : PoolReads pool wp T cell sc.tbs sc.off d.dmem q) (hr : RtMem σ0 T sc.lines m0.dmem q) : False := by
   rcases hr with ho | hu | ⟨i, hi, hl⟩
@@ -311,14 +319,14 @@ theorem rtMem_not_poolReads (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
         · exact .inr h2
       exact (h.2.2.1.reads hq0).2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩), hl⟩
-    · exact hca j hj i hi q hc hl
+    · exact cellsApart h.2.2.2.2.1.2.2.2 j hj i hi q hc hl
 
 /-- **`finish`'s call** from a cut whose regions are `rsL` to `B`, `Sf + 8 ≤ S` bytes of stack for it, after the
 windows: `J (2^b)` holds the builder at `1344`, copied to `480` (`CopyAt`). `finish` frees the builder's blocks;
 after it the runtime is one call that dispatches from the start with no block freed, the table and the window's
 buffer `bb` keep their bytes, and the tree is at `240` (`TreeK`). -/
 theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sf lanes : Nat}
-    (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes) (hpos : LivePos σ0) (hca : CellsApart T sc)
+    (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes) (hpos : LivePos σ0)
     (hJX : JFinish σ0 T sc lanes m0 msg J) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st) (hrs : A.rs = rsL)
@@ -421,13 +429,13 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         · exact not_poolReads_of h hS8 hrt1.2.2.2.1 (.inr (.inl (hbel q hs))) hq
         · exact not_poolReads_of h hS8 hrt1.2.2.2.1
             (.inr (.inr (slotW_frame (o := 240) (n := 40) (by decide) ht))) hq
-        · exact rtMem_not_poolReads h hS8 hca hrt1 hq (rtmT q hr))
+        · exact rtMem_not_poolReads h hS8 hrt1 hq (rtmT q hr))
       (fun i hi q hc hr => by
         have htls := h.2.2.2.2.1.2.2.2 i hi
         rcases rtmT q (notFreed q hr) with ho | hu | ⟨j, hj, hl⟩
-        · exact htls.2.2.2 q hc ho
-        · exact none_of_some hu (mapped_at htls.1.2.2.2.2.2.2.2.2 hc)
-        · exact hca i hi j hj q hc hl)
+        · exact (htls.2.2.2 q hc).1 ho
+        · exact none_of_some hu (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc)
+        · exact cellsApart h.2.2.2.2.1.2.2.2 i hi j hj q hc hl)
       (fun c hc _ hcf => by
         by_cases hc' : c ∈ σ'.live
         · exact hc'
@@ -528,10 +536,10 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   obtain ⟨⟨cap, -, u8, u16, -⟩, -⟩ := id htree
   rw [off_frame] at u8 u16
   have g57 : gC [] [] resX (A.envAt k g st.data) st2.data 57 = np' := by
-    rw [e5 57 256 (.inl ⟨rfl, rfl⟩), ProverAsm.Bus.X64.Coarsen.word_of_usizeAt u8]
+    rw [e5 57 256 (.inl ⟨rfl, rfl⟩), ProverAsm.Bus.X64.word_of_usizeAt u8]
     simp
   have g58 : gC [] [] resX (A.envAt k g st.data) st2.data 58 = BitVec.ofNat 64 (cutTreeNodes t).length := by
-    rw [e5 58 264 (.inr ⟨rfl, rfl⟩), ProverAsm.Bus.X64.Coarsen.word_of_usizeAt u16]
+    rw [e5 58 264 (.inr ⟨rfl, rfl⟩), ProverAsm.Bus.X64.word_of_usizeAt u16]
   refine ⟨⟨fun a ha => hfoot a fun hx => hx.elim
       (fun h1 => ha (.inl (inLim_slot h h0 (o := 240) (n := 40) (by decide) (show (0, 248, 288) ∈ climX by decide)
         (by decide) (by decide) h1))) fun h1 => ha (.inr (.inl h1)),
@@ -572,7 +580,7 @@ theorem gX_low {E : Env} {d : MachineData} {j : Nat} (h57 : j ≠ 57) (h58 : j �
 /-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC`, or a stop. -/
 theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes) (hpos : LivePos σ0)
-    (hca : CellsApart T sc) (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
@@ -593,7 +601,7 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨hk, hrt1, hnl1, hJ1, hkeep⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
   have hfb1 := hfb.keep hfb.1 hk
-  refine finish_call h hSf hfin hpos hca hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
+  refine finish_call h hSf hfin hpos hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
     (hm.df.trans hdf) (b := (g 38).toNat) (by omega) hrt1 hnl1 hJ1 hcopy1
     fun st2 σ' hk12 hD hnl2 hT hbb => ?_
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC.envAt k g st.data) st2.data j = g j :=
@@ -615,7 +623,7 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
 /-- **From `cC2`: `finish`'s call**, the plan keeping nothing, to `cX2` with `PX2`, or a stop. -/
 theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes) (hpos : LivePos σ0)
-    (hca : CellsApart T sc) (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
@@ -632,7 +640,7 @@ theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   replace hpc : Stop.Ok (cC2.envAt k g st.data) k s1 (.call finishLabel 3634) := hpc
   obtain ⟨-, hrt1, hnl1, hJ1, -⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
-  refine finish_call h hSf hfin hpos hca hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
+  refine finish_call h hSf hfin hpos hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
     (hm.df.trans hdf) hb hrt1 hnl1 hJ1 hcopy1 fun st2 σ' _ hD hnl2 hT _ => ?_
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC2.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2

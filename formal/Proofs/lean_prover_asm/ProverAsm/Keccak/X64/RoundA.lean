@@ -1,15 +1,15 @@
 module
 
 public import ProverAsm.Heavy
-public import ProverAsm.Keccak.X64.Layout
-public meta import ProverAsm.Keccak.X64.Layout
+public import ProverAsm.Keccak.X64.Rebase
+public meta import ProverAsm.Keccak.X64.Rebase
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 
 /-!
 # The first round of an iteration of the 4-way Keccak-f loop, through the symbolic executor
 
-The first 191 instructions of `.LBB203_66` (`blkA`): θ from the column parities in `parReg`, ρ
+The loop's first 191 instructions (`blkA`): θ from the column parities in `parReg`, ρ
 and π, χ and ι, the round constant broadcast from offset `16 * k` of rustc's table. `startA k` is
 the loop's head in iteration `k < 11` (`Layout.base`), the lanes at `inLoc`.
 
@@ -29,13 +29,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 @[expose] public section
 
-/-- The loop's first round: the first 191 instructions of `.LBB203_66`. -/
-def blkA : List Directive := b51.take 191
-
-/-- The loop's head in iteration `k`. -/
-def startA (k : Nat) : SState :=
-  base k |> vin .mm3 |> vin .mm10 |> vin .mm2 |> vin .mm13 |> vin .mm4 |> vin .mm15 |> vin .mm7
-    |> vin .mm8 |> vin .mm9 |> vin .mm6 |> vin .mm12
+/-- The loop's first round: the loop's first 191 instructions. -/
+def blkA : List Directive := loopBlk.take 191
 
 end
 
@@ -89,15 +84,25 @@ public theorem runA : ∀ k < 11, exec blkA (startA k) = some (outA k, .fall) :=
   | 9, _ => exact a9.run
   | 10, _ => exact a10.run
 
+/-- **The second round's start describes the first round's end** over the machine's atoms
+(`rebase`), the output lanes and round constants there; the run writes only the loop's spill slots
+(`loopLim`) and keeps the registers of `keepRegs`. -/
+public theorem chainA : ∀ k < 11,
+    rebaseOk (outA k) (startB k) = true ∧ (∀ i (h : i < 25), locOk (outA k) outLoc[i] = true) ∧
+    (outA k).regions[1]? = some 192 ∧
+    (∀ i < 22, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
+    writesWithin (outA k) loopLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
+  by heavy_decide
+
 theorem nfA_beq : ∀ k < 11, ∀ j < 4, ∀ i (h : i < 25),
     NF.beq (toNF (outSym (outA k) j outLoc[i]))
-      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN j) 0).1[i] :=
+      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) 0).1[i] :=
   by heavy_decide
 
 /-- **Each output lane's normal form is the model's round.** -/
 public theorem nfA (k : Nat) (hk : k < 11) (j : Nat) (hj : j < 4) (i : Nat) (h : i < 25) :
     toNF (outSym (outA k) j outLoc[i]) =
-      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN j) 0).1[i] :=
+      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) 0).1[i] :=
   NF.eq_of_beq (nfA_beq k hk j hj i h)
 
 /-- **Each output lane is the 4-way model's round** of the input lanes and parities, with the
@@ -105,8 +110,8 @@ round constant at offset `16 * k`. -/
 public theorem lanesA [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 11) {rc : UInt64}
     (hrc : env.load 1 (16 * k) 8 = rc.toBitVec) (j : Fin 4) (i : Nat) (h : i < 25) :
     (outSym (outA k) j outLoc[i]).eval env =
-      ((round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env) rc).1[i][j]).toBitVec :=
-  lanes_of_nf env hrc j (c := parN) (fun x _ => by simp [Rel, parN, parV, proj, NF.eval]) h
+      ((round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg) rc).1[i][j]).toBitVec :=
+  lanes_of_nf env hrc j (c := parN parReg) (fun x _ => by simp [Rel, parN, parV, proj, NF.eval]) h
     (nfA k hk j j.isLt i h)
 
 /-- **The machine runs the first round** from any state `startA k` describes to the state the
@@ -114,10 +119,10 @@ executor computed, at the block's end. -/
 public theorem specA [Host] {p : Nat} (hp : Placed code p) {k : Nat} (hk : k < 11) {env : Env}
     (hwf : env.WFRo) {m : MachineData} (hm : Match env (startA k) m) :
     Eventually (step1 Host.exe) (fun st => Match env (outA k) st.data ∧
-      st.pc = Host.addrOf (p + b51Offset + blkA.length)) ⟨m, Host.addrOf (p + b51Offset)⟩ := by
-  have hb : blkA.IsInfixAt code b51Offset := by
-    have := b51_in_code
-    rw [← List.take_append_drop 191 b51] at this
+      st.pc = Host.addrOf (p + loopOff + blkA.length)) ⟨m, Host.addrOf (p + loopOff)⟩ := by
+  have hb : blkA.IsInfixAt code loopOff := by
+    have := loopBlk_in_code
+    rw [← List.take_append_drop 191 loopBlk] at this
     exact this.append.1
   exact NativeRustcX64.Eventually.mono
     (exec_sound_ro (hb.trans hp.1 (by decide)) (runA k hk) hwf (fun _ h => nomatch h) hm)

@@ -20,7 +20,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (BufAt stackOf TableAt tableRegions)
 open ProverAsm.Statement.Keccak (HashManyPre HashManyPost HashManySpec hashManyStack hashManyTables lanesOf)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
@@ -260,7 +260,7 @@ theorem cI0_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     simp only [decide_eq_true_eq]
     omega
   have hso := (hm.sameOutside_within hA.wf eI0_ww)
-  have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := rsp_sub (by omega)
+  have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   have hσ : ∀ j, j ≤ 37 → gOf σI0 (cL.envAt k g s0.data) j = g j := fun j hj => by
     unfold gOf sv
     rw [show σI0.lookup j = none by
@@ -365,7 +365,7 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   obtain ⟨-, -, -, hY⟩ := bufs_facts hrt hSh hk0 hrsp hbufs.swap (n := 32 * (m / 2)) (n' := 32 * m) (by omega)
     (by omega) (by omega) (by omega)
-  have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := rsp_sub (by omega)
+  have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cK) (σ := σK) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t)

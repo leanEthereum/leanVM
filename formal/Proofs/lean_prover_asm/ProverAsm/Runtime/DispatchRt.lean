@@ -258,10 +258,11 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
     fun i hi ↦ ?_⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr ⟨i, hi,
-      inRange_add (by decide) hj⟩) hm), fun hpos ↦ hlines i hi hpos (hl hpos), hdj, fun q hq ho ↦ ?_⟩
+      inRange_add (by decide) hj⟩) hm), fun hpos ↦ hlines i hi hpos (hl hpos), hdj,
+    fun q hq ↦ ⟨fun ho ↦ ?_, (hno q hq).2⟩⟩
   rcases hown i hi q hq ho with h | h
-  · exact hno q hq h
-  · have := hs.2.2.2.2.2.2.2.2 _ hq
+  · exact (hno q hq).1 h
+  · have := hs.2.2.2.2.2.2.2.2.1 _ hq
     rw [eq_add_off] at this
     rw [Option.isNone_iff_eq_none] at h
     rw [h] at this

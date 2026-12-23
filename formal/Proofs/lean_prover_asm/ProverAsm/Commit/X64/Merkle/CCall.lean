@@ -108,7 +108,7 @@ theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
       usizeAt_congr (hu i hi).ptr fun t ht => by
         rw [addr_add]
         exact hal.1.2.2.2.1 _ (blk_notW hpre hS hf1 hrsp1 hbox.blk (by omega))
-    rw [ProverAsm.Bus.X64.Coarsen.word_of_usizeAt hp2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [ProverAsm.Bus.X64.word_of_usizeAt hp2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact hap _ _ (hu i hi).blk.live (by have := units_pos_of hpow (i := i) (by omega); omega) (hu i hi).blk.noWrap
   obtain ⟨hfr, hali, hbd, hP⟩ := hP' st2 σ' hrtf2 hkeep hdf2 (lh_call hpre hS hf1 hk hrsp1 hal.1 hb hlh1)
     (Slots.call hpre hS hf1 hrsp1 hal.1 hkeep hbox.blk hj hsl) hcal2
