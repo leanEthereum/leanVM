@@ -25,7 +25,9 @@ variable [Host]
 
 /-- **`transform`'s segments**, for the facts at the dispatches' heads that give the kit's and the
 facts at their ends that follow from the kit's, the heap part kept across them. -/
-theorem segments_of {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
+theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
+    {HdT HdD HdH : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     (hQ : ∀ st, AtStop st → Q st)
@@ -33,15 +35,15 @@ theorem segments_of {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out : Bit
     {ValT ValD ValH : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreDT PreIT PreDD PreID PreDH : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hinT : ∀ g d, fact 291 g d → KitIn tpK k Out BfT ValT PreDT PreIT g (g 8) d)
-    (houtT : ∀ g d, KitDone tpK k Out BfT ValT PreDT g (g 8) d → fact 427 g d)
+    (hinT : ∀ g d, fact 291 g d → KitIn tpK k Out BfT ValT PreDT PreIT g (g 8) rt X HdT d)
+    (houtT : ∀ g d, KitDone tpK k Out BfT ValT PreDT g (g 8) rt X HdT d → fact 427 g d)
     (hheapT : ∀ g a, heap 291 g a → heap 427 g a)
-    (hinD : ∀ g d, fact 1022 g d → KitIn dpK k Out BfD ValD PreDD PreID g (g 8) d)
-    (houtD : ∀ g d, KitDone dpK k Out BfD ValD PreDD g (g 8) d → fact 1158 g d)
+    (hinD : ∀ g d, fact 1022 g d → KitIn dpK k Out BfD ValD PreDD PreID g (g 8) rt X HdD d)
+    (houtD : ∀ g d, KitDone dpK k Out BfD ValD PreDD g (g 8) rt X HdD d → fact 1158 g d)
     (hheapD : ∀ g a, heap 1022 g a → heap 1158 g a)
-    (hinH : ∀ g d, fact 1231 g d → KitInP hoK k Out BfH ValH PreDH g (g 8) d)
-    (houtH : ∀ g d, KitDone hoK k Out BfH ValH PreDH g (g 8) d → fact 1417 g d)
-    (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a) (hinl : HoInlSpec k Out BfH ValH PreDH)
+    (hinH : ∀ g d, fact 1231 g d → KitInP hoK k Out BfH ValH PreDH g (g 8) rt X HdH d)
+    (houtH : ∀ g d, KitDone hoK k Out BfH ValH PreDH g (g 8) rt X HdH d → fact 1417 g d)
+    (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a) (hinl : HoInlSpec k rt X Out BfH ValH PreDH)
     (hgath : SegSpec k m0 Out heap fact Q c602 c457)
     (h926 : ∀ g d, ¬ fact 926 g d) :
     Segments k m0 Out heap fact Q :=

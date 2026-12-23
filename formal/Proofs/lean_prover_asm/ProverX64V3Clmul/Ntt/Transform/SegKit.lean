@@ -45,7 +45,8 @@ section
 variable [Host]
 
 /-- **The kit's facts at a dispatch's head** in the head's data `d`, for the frame at the cut's
-ghosts `g`: the context `c` (its base `kbase g`), the runtime at `σc`, the lines `lines`, `n` tasks;
+ghosts `g`: the context `c` (its base `kbase g`, its runtime `rt` and its pool `X` but the
+dispatching thread's worker index), the runtime at `σc`, the lines `lines`, `n` tasks;
 the kit's context facts (`HeadInv`), `IN_TASK`'s address and the count as the head names them; the
 stacks of `drain`'s claims (`Sd`), the trampoline (`Si`) and the futex wake (`Sw`); the output's
 bytes `Bf` off the call's stack and the shared bytes; `drain`'s contract on the job; what the
@@ -55,8 +56,11 @@ structure KitAt (K : DispSite) (k : Nat) (Out : BitVec 64 → Prop) (Bf : BitVec
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
-    (g : Nat → BitVec 64) (src : BitVec 64) (c : DispCtx) (σc : RtState)
-    (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat) (d : MachineData) : Prop where
+    (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool) (c : DispCtx)
+    (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat) (d : MachineData) : Prop where
+  rtEq : c.rt = rt
+  xEq : c.X.T = X.T ∧ c.X.p = X.p ∧ c.X.wp = X.wp ∧ c.X.it = X.it ∧ c.X.cell = X.cell ∧
+    c.X.tbs = X.tbs ∧ c.X.off = X.off
   base : c.base = kbase g
   inv : HeadInv K c σc lines d
   df : d.df = false
@@ -77,7 +81,10 @@ structure KitAt (K : DispSite) (k : Nat) (Out : BitVec 64 → Prop) (Bf : BitVec
     ¬ KitW K c σc lines Bf d q
 
 /-- **The trampoline's facts at a dispatch's head**: its stack (`Si`), its contract on the tasks
-`[0, n)`, and `Val` of the head's data when there is no task. -/
+`[0, n)`, and `Val` of the head's data when there is no task. A contract whose precondition asks that
+the job's heap blocks lie off the trampoline's stack (`HeapOffStack`) is discharged with
+`DispKit.tramp_scratchRet` (`Runtime/DispKit/Spec.lean`): `X := scratchRet m0 S` at `AtTramp`'s RSP,
+the heap `H` unchanged. -/
 structure KitTramp (K : DispSite) (k : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
@@ -93,33 +100,37 @@ structure KitTramp (K : DispSite) (k : Nat) (Bf : BitVec 64 → Prop)
   empty : n = 0 → Val σc lines σc lines d d
 
 /-- **At a dispatch's head** (a site whose inline path calls the trampoline), in the head's data `d`
-at the cut's ghosts `g`, the source at `src`. -/
+at the cut's ghosts `g`, the source at `src`, the call's runtime `rt` and pool `X`; the caller's
+facts `Hd` of the runtime's state, the lines and the head's data. -/
 def KitIn (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
-    (g : Nat → BitVec 64) (src : BitVec 64) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Si Sw, KitAt K k Out Bf Val PreD g src c σc lines n Sd Sw d ∧
-    KitTramp K k Bf Val PreI c σc lines n Si d
+    (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
+    (Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
+  ∃ c σc lines n Sd Si Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧
+    KitTramp K k Bf Val PreI c σc lines n Si d ∧ Hd σc lines d
 
-/-- **At a dispatch's head** (a site whose inline path is its own, `DispSpecPoolK`). -/
+/-- **At a dispatch's head** (a site whose inline path is its own, `DispSpecPoolK`), as `KitIn`. -/
 def KitInP (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
-    (g : Nat → BitVec 64) (src : BitVec 64) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Sw, KitAt K k Out Bf Val PreD g src c σc lines n Sd Sw d
+    (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
+    (Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
+  ∃ c σc lines n Sd Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧ Hd σc lines d
 
 /-- **At a dispatch's end**, in the end's data `d`, at the cut's ghosts `g`: the kit's `AtDoneK`
-from a head's data `d0` where the kit's facts held, the runtime gone from `σc` to `σ'` and the lines
-from `lines` to `lines'`. -/
+from a head's data `d0` where the kit's facts and the caller's `Hd` held, the runtime gone from `σc`
+to `σ'` and the lines from `lines` to `lines'`. -/
 def KitDone (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
-    (g : Nat → BitVec 64) (src : BitVec 64) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Sw d0 σ' lines', KitAt K k Out Bf Val PreD g src c σc lines n Sd Sw d0 ∧
-    AtDoneK K k c σc lines Bf Val d0 σ' lines' ⟨d, Host.addrOf (k + K.done)⟩
+    (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
+    (Hd : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
+  ∃ c σc lines n Sd Sw d0 σ' lines', KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d0 ∧
+    Hd σc lines d0 ∧ AtDoneK K k c σc lines Bf Val d0 σ' lines' ⟨d, Host.addrOf (k + K.done)⟩
 
 end
 
@@ -235,11 +246,11 @@ variable [Host] {K : DispSite} {k : Nat} {Out Bf : BitVec 64 → Prop}
   {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
     MachineData → MachineData → Prop}
   {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-  {g : Nat → BitVec 64} {src : BitVec 64} {c : DispCtx} {σc : RtState}
+  {g : Nat → BitVec 64} {src : BitVec 64} {rt : Runtime} {X : DispPool} {c : DispCtx} {σc : RtState}
   {lines : Nat → BitVec 64 × Nat} {n Sd Sw : Nat} {d : MachineData}
 
 /-- **A frame byte off the site's slots** is none of the bytes a dispatch may change. -/
-theorem KitAt.not_frame (hK : KitAt K k Out Bf Val PreD g src c σc lines n Sd Sw d) {o : Nat}
+theorem KitAt.not_frame (hK : KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d) {o : Nat}
     (ho : frameOff K (o + 8) = true) : ¬ KitW K c σc lines Bf d (g 17 + BitVec.ofNat 64 o) := by
   have hI := hK.inv
   have hf := hI.fr
@@ -264,6 +275,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
     MachineData → MachineData → Prop}
   {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+  {rt : Runtime} {X : DispPool}
   {c : DispCtx} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {n Sd Sw : Nat}
   {t : Sym} {iA iB : Nat} {rA rB : List (Reg64 × Sym)} {wsA wsB : List Write}
 
@@ -271,7 +283,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
 cut `baseT t iB rB wsB` at its end (`wsB` among `wsA`), with the same ghosts: the registers `rB` as
 the end has them, the heap part kept, the facts `P'`. -/
 theorem kit_hop (hA : At2 k m0 fsz Out H (baseT t iA rA wsA) P g st)
-    (hK : KitAt K k Out Bf Val PreD g (g 8) c σc lines n Sd Sw st.data)
+    (hK : KitAt K k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw st.data)
     (hd : AtDoneK K k c σc lines Bf Val st.data σ' lines' st') (hdone : K.done = iB)
     (hsub : ∀ w ∈ wsB, w ∈ wsA) (hws : wordsOk K (baseT t iB rB wsB).words = true)
     (hrB : ∀ p ∈ rB, st'.data.regs.get64 p.1 = p.2.eval ((baseT t iB rB wsB).envAt k g st'.data))
