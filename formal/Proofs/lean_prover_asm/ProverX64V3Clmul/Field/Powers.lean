@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
+import ProverAsm.Heavy
 
 /-!
 # `field::powers` on x86-64
@@ -286,9 +287,9 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
     have hso1 : SameOutside m0.dmem st'.data.dmem (Frame m0) :=
       hso0.trans (hm.sameOutside_within hA.wf ok_wP_malloc.2.1) |>.mono fun a h ↦ h.elim id
         (lim0_frame (by rw [hreg]; rfl) hA.fixed.base)
-    have hPc : RtPre rt S σ st'.data ∧ st'.data.df = false :=
+    have hPc : RtPre rt S σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ st'.data.df = false :=
       ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := powersFrame) hpre.rt hrsp hk1 hso1,
-        by rw [hm.df]; exact hdf⟩
+        by rw [h24]; omega, by rw [hm.df]; exact hdf⟩
     -- `malloc`'s scratch stack is the outer memory below the frame.
     have hsc : ∀ a, scratch st'.data S a → Out S σ m0 a := fun a h ↦ by
       unfold scratch at h
@@ -641,5 +642,7 @@ theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState)
   exact Eventually.bind (edgeX hpre hp h) fun _ ⟨_, h⟩ ↦ (loop_spec hpre hp h).mono fun _ h ↦ .inl h
 
 end
+
+#guard_axioms powers_spec
 
 end ProverX64V3Clmul.Field.Powers
