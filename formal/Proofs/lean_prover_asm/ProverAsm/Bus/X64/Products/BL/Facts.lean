@@ -31,7 +31,8 @@ theorem PsAt.ofPre [Kraken.Labels] {S : Nat} {σ0 : RtState} {m0 : MachineData} 
 
 /-- **At a cut of `BL` for tree `t`**, its own facts `X` at the runtime's state: `Base`, the
 `Leaves`' ghosts, `D` below `64`, `IN_TASK`'s address (ghost `taskG`, its byte the cut's region 24),
-at the runtime's `σ` the live blocks kept but those the call may take (`R.PR`'s), the pool ready,
+at the runtime's `σ` (`RtAtM`) the live blocks kept but those the call may take (`R.PR`'s), the pool
+ready with the scratches' lines now (`PoolNow`),
 the three clones done, the `Leaves` of the trees after `t` as at the entry, the transcript as at the
 entry (`R.PsAt`), the layers of the trees before `t` (ghosts `111 + 3 t'` on: cap, pointer, length)
 those of the product tree of their leaves, and `X σ`. -/
@@ -43,8 +44,8 @@ structure PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   D : (g 26).toNat = a.D
   D64 : a.D < 64
   task : g taskG = sc.tbs 0 + dtpoff
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
-    PoolReady σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
+    PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧
     (∀ t' : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t')) (a.leaves t').ones) ∧
     (∀ t' : Fin 3, t < t'.val →
       LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t'.val)) (a.bufs t') (a.leaves t')) ∧
@@ -74,8 +75,8 @@ theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   obtain ⟨σ, hrt, hlive, hpool, hcl, hlv, hps, hly, hx⟩ := h.rt
   have ho := h.ones
   refine ⟨hb, ⟨fun t' => ?_, ?_⟩, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64,
-    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, σ, rtAt_stack hpre hrt hs hk hR, hlive,
-    Products.PoolReady.stack hpre hpool hk hs hR, fun t' => ?_,
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, σ, rtAtM_stack hpre hrt hs hk hR, hlive,
+    Products.PoolNow.stack hpre hpool hk hs hR, fun t' => ?_,
     fun t' ht' => LeavesAt.keep (hlv t' ht') hs fun x hx _ hr => hA x (leaves_foot hpre t' hx) hr,
     R.PsAt.stack hpre hps hs hk hR, fun t' ht' => ?_, hX σ hx⟩
   · have ht := t'.isLt
@@ -85,7 +86,8 @@ theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   · rw [hg 423 (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩))))]
     exact ho.2
   · rw [hg _ (.inr (.inr (.inl ⟨t', rfl⟩)))]
-    exact E.CloneOk.stack hpre (hcl t') (rtAt_stack hpre hrt hs hk hR) hk hs hR
+    exact (hcl t').keep hk hs (fun x hx _ _ hr => new_not_stack hpre hx (hR x hr)) (fun _ h => h)
+      (rtAtM_stack hpre hrt hs hk hR).2.1.1.1
   · have ht := t'.isLt
     rw [hg (111 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩)))),
       hg (112 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩)))),
