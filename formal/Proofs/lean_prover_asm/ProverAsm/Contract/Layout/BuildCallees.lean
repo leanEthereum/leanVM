@@ -624,8 +624,9 @@ every job of the fill's environment `y` and arguments `a`, in the dispatch from 
 up to `FillSame`, the job's heap `TABLES`' buffers (`gPowBlocks`), once built (`JobSpec`'s pre and post); and the
 claim keeps no block it was handed but `TABLES`' buffers and the scratch lines: each block live after the claim that
 was not live before it or was a scratch line then is a buffer of `TABLES` after it or a scratch line after it (the
-statement's `NewLiveIn σ σ' T lines lines' (gPowBlocks m'.dmem)`, inline until the join: JOIN: NewLiveIn
-(a-absorbsegs)). The only call of a fill's claim that keeps a block is `OnceLock::initialize`'s build of `TABLES`. -/
+statement's `NewLiveIn σ σ' T lines lines' (gPowBlocks m'.dmem)`); and the claim's heap only grows, a built
+`TABLES` keeping its buffers (`HeapMono gPowBlocks m m'`). Both inline until the join: JOIN: NewLiveIn, HeapMono
+(a-absorbsegs). The only call of a fill's claim that keeps a block is `OnceLock::initialize`'s build of `TABLES`. -/
 def FillJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ T tbs y vt a Fresh d0 Ready c,
     ClaimOf T (fillJob kind y.data vt a.height).tasks c → ∀ σ lines,
@@ -635,8 +636,9 @@ def FillJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
         ∀ p, FillJ kind y a p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
       (fun m m' ↦ ∃ σ' lines', ClaimPost S (fillEff kind a) (FillSame kind y a Fresh d0) σ σ' T lines lines' c m m' ∧
         RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' gPowBlocks m'.dmem ∧
-        ∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
-          b ∈ gPowBlocks m'.dmem ∨ ∃ i < T, b = lineBlock (lines' i))
+        (∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
+          b ∈ gPowBlocks m'.dmem ∨ ∃ i < T, b = lineBlock (lines' i)) ∧
+        ∀ b ∈ gPowBlocks m.dmem, b ∈ gPowBlocks m'.dmem)
 
 /-- `FillJobSpec` gives the pool's `JobSpec` of each fill's job. -/
 theorem FillJobSpec.jobSpec [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64} (h : FillJobSpec rt S off cell)
@@ -645,7 +647,7 @@ theorem FillJobSpec.jobSpec [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 6
     JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0) (FillJ kind y a) Ready
       (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks := fun c hc σ lines m hm ↦
   (h v kind hk T tbs y vt a Fresh d0 Ready c hc σ lines m hm).mono fun _ h' ↦
-    h'.imp_left fun ⟨hpc, hsp, σ', lines', h1, h2, h3, _⟩ ↦ ⟨hpc, hsp, σ', lines', h1, h2, h3⟩
+    h'.imp_left fun ⟨hpc, hsp, σ', lines', h1, h2, h3, _, _⟩ ↦ ⟨hpc, hsp, σ', lines', h1, h2, h3⟩
 
 /-! ## `split_stack`'s sort -/
 
