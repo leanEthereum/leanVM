@@ -88,12 +88,12 @@ def streamFirstSem : SemC := streamSem 4 0 1 (levelPost 0)
 `pcs_open`; at return its record's cells and its challenges (`levelPost pcsFold`). -/
 def streamLevelSem : SemC := streamSem 4 0 2 (levelPost pcsFold)
 
-/-- The contract of the final level, `pcs_final`: one hop below `pcs_open`; at return its challenges
-(`finalPost`). -/
-def streamFinalSem : SemC := streamSem 5 2 1 finalPost
+/-- The contract of the final level, `pcs_final`: one hop below `pcs_open`; no return set, its
+challenges a run of its heap signature (`finalRunPost`). -/
+def streamFinalSem : SemC := streamSem 5 2 1 fun _ _ _ ↦ False
 
-/-- **Their semantic contracts** (`FnReg.semOf`): the stream linked, and what each gives written at
-return. -/
+/-- **Their semantic contracts** (`FnReg.semOf`): the stream linked, and what the loop and the
+levels give written at return. -/
 def sems : List (FnId × SemC) :=
   [(fn_idx% «pcs_open_loop0», streamLoopSem), (fn_idx% «pcs_level__L1_L6», streamFirstSem),
     (fn_idx% «pcs_level__L0_L5», streamLevelSem), (fn_idx% «pcs_final», streamFinalSem)]
@@ -123,19 +123,9 @@ def foldArmIds : List FnId :=
     fn_idx% «pcs_fold_rounds__L12», fn_idx% «pcs_fold_rounds__L13», fn_idx% «pcs_fold_rounds__L14»,
     fn_idx% «pcs_fold_rounds__L15», fn_idx% «pcs_fold_rounds__L16»]
 
-/-- The closing rounds' arms, by rounds from one. -/
-def closingIds : List FnId :=
-  [fn_idx% «pcs_closing__L1», fn_idx% «pcs_closing__L2», fn_idx% «pcs_closing__L3»,
-    fn_idx% «pcs_closing__L4», fn_idx% «pcs_closing__L5»]
-
 /-- Each fold arm guarantees the challenges' run at `alphas`, below `rounds_g`'s exponent. -/
 def foldPosts : List CalleePost :=
   foldArmIds.map fun g ↦ (g, [], [⟨⟨[(3, 1)], 0⟩, 1, .num 0, .val 5⟩], [], [])
-
-/-- The closing's arm of `k + 1` rounds guarantees the `k + 1` cells at `tail`. -/
-def closingPosts : List CalleePost :=
-  (List.range 5).map fun k ↦
-      (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [], [], [])
 
 /-- `squeeze_point_from`'s arm of `mu` words guarantees them at `point`: as cells in its two
 smallest sizes, as one run from the third on. -/
@@ -179,16 +169,20 @@ def firstPosts : List CalleePost :=
 def levelPosts : List CalleePost :=
   foldPosts ++ pointPosts ++ positionsPosts ++ windowsPosts ++ [treePost fn_idx% «pcs_tree__L0_L5»]
 
-/-- What the final level's obligations cite of its callees: at return, and before its tree
-(`windowsPosts`). -/
-def finalPosts : List CalleePost := foldPosts ++ closingPosts ++ windowsPosts
+/-- The final level guarantees the run of its challenges at `pt`: the level's `PCS_FOLD`, then one
+more than `yrsel`'s exponent. -/
+def finalRunPost : CalleePost :=
+  (fn_idx% «pcs_final», [], [⟨⟨[(2, 1)], 0⟩, 1, .num 0, .mono ⟨[(4, 1)], pcsFold + 1⟩⟩], [], [])
 
-/-- **The callees' static guarantees their obligations cite** (`FnReg.semPostOf`): the levels' and
-the final level's at return and before their tree, `pcs_open`'s before it enters the glued weights'
-loop. -/
+/-- What `pcs_open`'s obligation cites of its callees, before it enters the glued weights' loop. -/
+def openPosts : List CalleePost := plusPosts ++ [finalRunPost]
+
+/-- **The callees' static guarantees their obligations cite** (`FnReg.semPostOf`): the levels' at
+return and before their tree, the final level's before its tree (`windowsPosts`), `pcs_open`'s
+before it enters the glued weights' loop. -/
 def semPosts : List (FnId × List CalleePost) :=
   [(fn_idx% «pcs_level__L1_L6», firstPosts), (fn_idx% «pcs_level__L0_L5», levelPosts),
-    (fn_idx% «pcs_final», finalPosts), (fn_idx% «pcs_open», plusPosts)]
+    (fn_idx% «pcs_final», windowsPosts), (fn_idx% «pcs_open», openPosts)]
 
 end
 

@@ -37,8 +37,9 @@ Before the call:
 * level `0`'s record's cells are in `pcs_level__L1_L6`'s return set, a later level's in
   `pcs_open_loop0`'s, the loop entered as `last` is not `g`;
 * `pt[i]`, `i < 1 + PCS_FOLD·(levels - 1)`, is a challenge of the level `(i - 1) / PCS_FOLD`, in
-  `pcs_open_loop0`'s return set; a later one is in `pcs_final`'s, its count `PCS_FOLD` and the final
-  polynomial's variables (`shape[SH_YR]`);
+  `pcs_open_loop0`'s return set; a later one is in the run `pcs_final` guarantees at return
+  (`hfinal`, a run of the callee's static contract), its count `PCS_FOLD` and the final polynomial's
+  variables (`shape[SH_YR]`);
 * `pt1[i]`, `i < n`, is in the run `plus_one_run__L{n}` guarantees at return, the arm of the
   dispatch on `nsel` (`hplus`, a run of the callee's static contract).
 
@@ -65,6 +66,10 @@ def loop1If : Stmt → Bool := isIf 111 fn_idx% «pcs_open_loop1» [112, 75, 9, 
 /-- **The run `plus_one_run__L{n}` guarantees at return**: the `n` words at its first slot, `out`.
 -/
 def plusOneRun (n : ℕ) : CRun := ⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num n⟩
+
+/-- **The run `pcs_final` guarantees at return**: the words at its slot `2`, `pt`, `PCS_FOLD + 1`
+more than the exponent of its slot `4`, `yrsel`. -/
+def finalRun : CRun := ⟨⟨[(2, 1)], 0⟩, 1, .num 0, .mono ⟨[(4, 1)], pcsFold + 1⟩⟩
 
 end
 
@@ -129,14 +134,33 @@ theorem plusOneRun_set {ws : List E} {n i : ℕ} (hn : n < capE) (hi : i < n) :
     rw [pow_one, mul_one, show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, Nat.one_mul,
       limb0_mul_ofK]
 
+/-- A cell of `pcs_final`'s run, at its slots' words, where `yrsel` is `g^yr`. -/
+theorem finalRun_set {ws : List E} {yr i : ℕ} (h4 : slotW ws 4 = gen ^ yr) (hyr : yr < 2 ^ 32)
+    (hi : i < yr + (pcsFold + 1)) :
+    finalRun.Set (slotW ws) ((slotW ws 2).limb 0 * addressOfIndex i) := by
+  have hv : (⟨[(4, 1)], pcsFold + 1⟩ : CCell).valW (slotW ws) =
+      ofK (addressOfIndex (yr + (pcsFold + 1))) := by
+    simp only [CCell.valW, prodW, pow_one, mul_one]
+    rw [h4, ← Value.gen_pow_eq_ofK (pcsFold + 1), ← pow_add, ← Value.gen_pow_eq_ofK]
+  refine ⟨0, yr + (pcsFold + 1), i, ?_, ?_, Nat.zero_le _, hi, ?_⟩
+  · show rep ((1 : E) * ofK (addressOfIndex 0)) = some 0
+    rw [one_mul]
+    exact rep_of (by decide)
+  · show rep ((⟨[(4, 1)], pcsFold + 1⟩ : CCell).valW (slotW ws)) = some (yr + (pcsFold + 1))
+    rw [hv]
+    exact rep_of (by have h5 : pcsFold = 5 := rfl; unfold capE; omega)
+  · show _ = (slotW ws 2 ^ 1 * 1 * ofK (addressOfIndex 0) * ofK (addressOfIndex (1 * i))).limb 0
+    rw [pow_one, mul_one, show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, Nat.one_mul,
+      limb0_mul_ofK]
+
 /-- **The loop's entry set on a path of `pcs_open`'s template**, where the shape record of a size
 `n` lies at `shape` and `nsel = g^(n - PCS_MIN_VARIABLES)`: each of its cells is in the return set
-of level `0`, of the levels' loop or of the final level, or in `plus_one_run`'s run. -/
+of level `0` or of the levels' loop, or in the final level's run or `plus_one_run`'s. -/
 theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body = openBody)
-    {S1 SL SF : SemC}
+    {S1 SL : SemC}
     (hlevel : Cf.sm fn_idx% «pcs_level__L1_L6» = some S1) (hpost1 : S1.post = levelPost 0)
     (hloop : Cf.sm fn_idx% «pcs_open_loop0» = some SL) (hpostL : SL.post = levelLoopPost)
-    (hfinal : Cf.sm fn_idx% «pcs_final» = some SF) (hpostF : SF.post = finalPost)
+    (hfinal : finalRun ∈ (Cf.sigOf fn_idx% «pcs_final»).postR)
     (hplus : ∀ a (h : a < plusOneArms.length), plusOneRun (pcsMinVars + a) ∈
         (Cf.sigOf plusOneArms[a]).postR)
     {n : ℕ} (hsize : SizeAt rd (σ (.n 5)) n) (hnsel : σ (.n 0) = gen ^ (n - pcsMinVars))
@@ -227,19 +251,22 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
       exact exp_inj hmu32 (by omega) (loadHolds_unique hld (hmuL hk1).2)
     rcases hpt with ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩
     · by_cases hlate : 1 + 5 * (levelCount n - 1) ≤ 6 + 5 * k + j
-      · -- the final level's challenges
-        refine .inr
-            (.inr ⟨_, _, _, SF,
-              hpre _ (call_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcF)), hfinal, ?_⟩)
-        rw [hpostF]
-        refine ⟨residualVars n - 1, by omega, e105, 6 + 5 * k + j - (1 + 5 * (levelCount n - 1)),
-          by rw [h5]; omega, ?_⟩
-        show (σ (.n 7) * gen ^ (pcsFold0 + pcsFold * k)).limb 0 * addressOfIndex j =
-          (σ (.n 104)).limb 0 * addressOfIndex (6 + 5 * k + j - (1 + 5 * (levelCount n - 1)))
-        rw [e104, limb_mul_gen_pow, limb_mul_gen_pow, h5, h6,
-          show 1 + 5 * (levelCount n - 1) + (6 + 5 * k + j - (1 + 5 * (levelCount n - 1))) =
-              6 + 5 * k + j by
-            omega]
+      · -- the final level's challenges, a run of its static contract
+        have hE : (σ (.n 7) * gen ^ (pcsFold0 + pcsFold * k)).limb 0 * addressOfIndex j =
+            (σ (.n 104)).limb 0 *
+              addressOfIndex (6 + 5 * k + j - (1 + 5 * (levelCount n - 1))) := by
+          rw [e104, limb_mul_gen_pow, limb_mul_gen_pow, h5, h6,
+            show 1 + 5 * (levelCount n - 1) + (6 + 5 * k + j - (1 + 5 * (levelCount n - 1))) =
+                6 + 5 * k + j by
+              omega]
+        refine .inl
+          (.of_callR (g := fn_idx% «pcs_final») (args := [91, 98, 104, 4, 105].map V.n)
+            (rets := [106, 107].map V.n)
+            (hpre _ (call_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcF))) hfinal ?_)
+        rw [hE]
+        exact finalRun_set
+          (ws := [σ (.n 91), σ (.n 98), σ (.n 104), σ (.n 4), σ (.n 105), σ (.n 106), σ (.n 107)])
+          e105 (by omega) (by rw [h5]; omega)
       · -- a level's between the first and the final one
         refine .inr (viaLoop ((5 + 5 * k + j) / 5) (by omega) (by omega)
           (.inr ⟨(5 + 5 * k + j) % 5, by rw [h5]; omega, ?_⟩))
@@ -268,15 +295,15 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
 
 /-- **`pcs_open`'s obligation at its call of `pcs_open_loop1`** (`SemF.call`'s last part, the
 callee's entry set `gluedLoopPre`): for core data of the deployed function whose context gives level
-`0`, the levels' loop and the final level their return sets, and `plus_one_run`'s arms their static
-run; at a valuation where the shape record of a size `n` lies at `shape` and
-`nsel = g^(n - PCS_MIN_VARIABLES)`, on a path whose events hold. -/
+`0` and the levels' loop their return sets, and whose heap signatures give the final level and
+`plus_one_run`'s arms their static runs; at a valuation where the shape record of a size `n` lies at
+`shape` and `nsel = g^(n - PCS_MIN_VARIABLES)`, on a path whose events hold. -/
 theorem open_call_loop1 {rd : Reader} {Cf : CFun} {σ : Val}
     (hfind : coreProgram.find? fn_idx% «pcs_open» = some Cf.fn)
-    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) {S1 SL SF : SemC}
+    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) {S1 SL : SemC}
     (hlevel : Cf.sm fn_idx% «pcs_level__L1_L6» = some S1) (hpost1 : S1.post = levelPost 0)
     (hloop : Cf.sm fn_idx% «pcs_open_loop0» = some SL) (hpostL : SL.post = levelLoopPost)
-    (hfinal : Cf.sm fn_idx% «pcs_final» = some SF) (hpostF : SF.post = finalPost)
+    (hfinal : finalRun ∈ (Cf.sigOf fn_idx% «pcs_final»).postR)
     (hplus : ∀ a (h : a < plusOneArms.length),
       plusOneRun (pcsMinVars + a) ∈ (Cf.sigOf plusOneArms[a]).postR)
     {n : ℕ} (hsize : SizeAt rd (σ (.n 5)) n) (hnsel : σ (.n 0) = gen ^ (n - pcsMinVars)) :
@@ -287,7 +314,7 @@ theorem open_call_loop1 {rd : Reader} {Cf : CFun} {σ : Val}
   intro pre args rets es vs hw y hy
   obtain ⟨fn, hfn, -, hbody⟩ := open_body
   obtain rfl : fn = Cf.fn := Option.some.inj (hfn.symm.trans hfind)
-  exact call_loop1_of hbody hlevel hpost1 hloop hpostL hfinal hpostF hplus hsize hnsel hw
+  exact call_loop1_of hbody hlevel hpost1 hloop hpostL hfinal hplus hsize hnsel hw
       (hholds _ _ hw) hy
 
 end

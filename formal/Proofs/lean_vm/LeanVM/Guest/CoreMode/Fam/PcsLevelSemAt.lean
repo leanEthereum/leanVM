@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fam.PcsLevelSemAt
 
-  The return sets of `pcs_level` and `pcs_final` written at return (`CoreMode.SemF.ret`), for their
-  core data.
+  The return set of `pcs_level` written at return (`CoreMode.SemF.ret`), for its core data.
 -/
 
 module
@@ -12,7 +11,6 @@ public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 public import LeanVM.Guest.CoreMode.Fam.PcsStaticRuns
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 public import LeanVM.Guest.B1.Pcs.LevelBody
-public import LeanVM.Guest.B1.Pcs.Final
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.CoreMode.Fam.PcsLevelSem
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
@@ -22,7 +20,7 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Protocol.Pcs.Ladder
 
 /-!
-# `pcs_level` and `pcs_final`: `SemF.ret`
+# `pcs_level`: `SemF.ret`
 
 Each theorem is the `ret` field of `CoreMode.SemF` at the function's return set, for any core data
 of the function on an honest frame (`HonB`). Every cell is written by a callee, whose heap signature
@@ -32,7 +30,6 @@ guarantees it: the hypotheses name those cells and runs in the callees' signatur
 * `countRun b off c`: the run of the cells `off + j` behind slot `b`, `j` below the exponent of slot
   `c`'s word: `pcs_fold_rounds`' challenges (`countRun 3 0 5`), `pcs_tree`'s folds
   (`countRun 0 qFold 3`);
-* `pcs_final_ret`: `finalPost`;
 * `pcs_level_ret_at`: `levelPost folds` for a row of `levelTable`, at a level's shape before the
   final one;
 * `pcs_level0_ret`, `pcs_level_ret`: `levelPost 0` of `pcs_level__L1_L6` and `levelPost pcsFold` of
@@ -107,41 +104,6 @@ theorem treeFolds_written (hq : countRun 0 qFold 3 ∈ (sigOf g).postR)
   obtain ⟨m, hm, h3, j, hj, rfl⟩ := hy
   exact writtenS_run he hq
       (countRun_set (ws := (args ++ rets).map σ) (b := 0) (off := qFold) h3 hm hj)
-
-/-- **The closing's challenges** (`pointPost 3 n`, at the call's words) are written after the call,
-where the callee's heap signature has the `n` cells behind `tail`. -/
-theorem closingPost_written {n : ℕ} (hc : ∀ j < n, (⟨[(3, 1)], j⟩ : CCell) ∈ (sigOf g).post)
-    (he : Ev.call g args rets ∈ es) {y : K} (hy : pointPost 3 n rd ((args ++ rets).map σ) y) :
-    WrittenS sigOf H rd σ ws0 es y := by
-  obtain ⟨j, hj, rfl⟩ := hy
-  have h := writtenS_cell (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := ws0) he (hc j hj)
-  rw [cellAddr] at h
-  exact h
-
-/-! ## The final level -/
-
-/-- **`pcs_final`'s return set is written at its return** (`SemF.ret` at `finalPost`): for core data
-of it on an honest frame, where the heap signature of each fold arm has the challenges' run and that
-of the closing's arm `k` the `k + 1` cells behind `tail`. -/
-theorem pcs_final_ret {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ' : Val}
-    (hfind : coreProgram.find? fn_idx% «pcs_final» = some Cf.fn) (hB : HonB img Cf fp σ')
-    (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
-    (hclos : ∀ k (hk : k < closingTable.length), ∀ j < k + 1,
-      (⟨[(3, 1)], j⟩ : CCell) ∈ (Cf.sigOf closingTable[k].2).post) :
-    ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
-      finalPost img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y ∨ SemW Cf img.read σ' es y ∨
-          (faNeed Cf = true ∧ FAW σ' Cf.H.fas es y) := by
-  intro es vs hw y hy
-  obtain ⟨fn, hf, hpar, hbody⟩ := pcs_final_body
-  obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)
-  have hh := hB.holds es vs hw
-  rw [hbody] at hw
-  rw [hpar] at hy
-  exact .inl
-      (final_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y) hw hh
-    (fun g hg _ _ hev _ hp ↦ foldRoundsPost_written (hfold g hg) hev hp)
-    (fun k hk _ _ hev _ hp ↦ closingPost_written (hclos k hk) hev hp) hy)
 
 /-! ## A level before the final one -/
 

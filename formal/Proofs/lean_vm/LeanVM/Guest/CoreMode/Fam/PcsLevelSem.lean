@@ -1,15 +1,13 @@
 /-
   LeanVM.Guest.CoreMode.Fam.PcsLevelSem
 
-  The return sets of `pcs_level` and `pcs_final` (`levelPost`, `finalPost`), from their callees' on
-  a returning path.
+  The return set of `pcs_level` (`levelPost`), from its callees' on a returning path.
 -/
 
 module
 
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 public import LeanVM.Guest.B1.Pcs.LevelBody
-public import LeanVM.Guest.B1.Pcs.Final
 public import LeanVM.Guest.Memory.Eval
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
@@ -21,22 +19,20 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.StmtsAppend
 
 /-!
-# `pcs_level` and `pcs_final`: the cells they leave written
+# `pcs_level`: the cells it leaves written
 
-A level's body (`B1.Pcs.levelBody`) and the final level's (`B1.Pcs.finalBody`) are flat blocks of
-atoms, calls and dispatches, then a return. Every cell of their return sets is written by a callee,
-so each theorem takes, for each callee, that a call event of it among the path's events gives the
-callee's set at the call's words in a set `G`, and concludes `G`. A caller instantiates `G` with
-what `SemF.ret` asks, each hypothesis by the callee's static run or by its semantic contract.
+A level's body (`B1.Pcs.levelBody`) is a flat block of atoms, calls and dispatches, then a return.
+Every cell of its return set is written by a callee, so the theorem takes, for each callee, that a
+call event of it among the path's events gives the callee's set at the call's words in a set `G`,
+and concludes `G`. A caller instantiates `G` with what `SemF.ret` asks, each hypothesis by the
+callee's static run or by its semantic contract.
 
 * `level_ret`: `levelPost folds` of `levelBody folds tree`, at a valuation whose path's events hold,
   on a level's shape (`LevelShapeAt`) before the final one. The positions are `level_positions`' at
   the pair's arm, as many as the squeezes give (`sqCount`); the folds are the tree's; the
   out-of-domain point is `squeeze_point_from`'s at the `musel` arm; the challenges are the fold
   rounds'.
-* `final_ret`: `finalPost` of `finalBody`: the fold rounds' challenges, then the closing's at the
-  `yrsel` arm.
-* `levelRows_ok`, `finalFlat_flatC`: the kernel's checks that the bodies are such blocks.
+* `levelRows_ok`: the kernel's check that the bodies are such blocks.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
@@ -104,9 +100,6 @@ theorem of_endsRet {ss : List Stmt} (h : endsRet ss = true) : ss = ss.dropLast +
     exact (List.dropLast_append_getLast? _ (Option.mem_def.mpr heq)).symm
   · cases h
 
-/-- **`pcs_final`'s block is flat with calls.** -/
-theorem finalFlat_flatC : finalFlat.all flatCb = true := by decide +kernel
-
 /-- **Both levels' bodies are flat blocks with calls, then `ret []`.** -/
 theorem levelRows_ok : levelTable.all levelRowOk = true := by decide +kernel
 
@@ -167,58 +160,6 @@ theorem levelPost_zero {rd : Reader} {ws : List E} {y : K} (folds : ℕ) (h : le
   rcases h with h | ⟨j, hj, -⟩
   · exact .inl h
   · exact absurd hj (Nat.not_lt_zero j)
-
-/-! ## The final level -/
-
-/-- **`pcs_final`'s return set**, on a returning path of its body whose events hold: the fold
-rounds' challenges at `pt`, then the closing's, `yr + 1` at the arm `yrsel = g^yr`, where a call
-event of a fold arm gives `foldRoundsPost` in `G` and one of the closing's arm `k` gives
-`pointPost 3 (k + 1)`. -/
-theorem final_ret {rd : Reader} {G : K → Prop} {es : List Ev} {vs : List V}
-    (hw : walk σ finalBody = .ret es vs) (hholds : ∀ e ∈ es, e.Holds rd σ)
-    (hfold : ∀ f ∈ foldArms, ∀ args rets, Ev.call f args rets ∈ es → ∀ y,
-      foldRoundsPost rd ((args ++ rets).map σ) y → G y)
-    (hclos : ∀ k (hk : k < closingTable.length), ∀ args rets,
-        Ev.call closingTable[k].2 args rets ∈ es → ∀ y,
-      pointPost 3 (k + 1) rd ((args ++ rets).map σ) y → G y)
-    {y : K} (hy : finalPost rd ((osParams 5).map σ ++ vs.map σ) y) : G y := by
-  rw [finalBody] at hw
-  obtain ⟨hA, rfl⟩ := ret_split (flatC_of_all finalFlat_flatC) hw
-  have hat : ∀ a : Atom, Stmt.atom a ∈ finalFlat → a.Holds rd σ :=
-      fun a ha ↦ hholds _ (atom_mem_walk hA ha)
-  have c36 : σ (.n 36) = word (2 ^ pcsFold) 0 :=
-    hat (.const (.n 36) (word (2 ^ pcsFold) 0)) (by simp [finalFlat, finalMessage])
-  have c109 : σ (.n 109) = word (2 ^ pcsFold) 0 :=
-    hat (.const (.n 109) (word (2 ^ pcsFold) 0)) (by simp [finalFlat, finalClosing])
-  have m110 : σ (.n 110) = σ (.n 2) * σ (.n 109) :=
-    hat (.mul (.n 110) (.n 2) (.n 109)) (by simp [finalFlat, finalClosing])
-  have hf64 : pcsFold < 64 := by decide
-  rw [word_two_pow hf64] at c36 c109
-  rw [finalPost, getD_params σ 5 _ 4 (by decide), getD_params σ 5 _ 2 (by decide)] at hy
-  obtain ⟨yr, hyr, h4, j, hj, rfl⟩ := hy
-  rcases Nat.lt_or_ge j pcsFold with hjf | hjf
-  · -- a level's challenge: the fold rounds'
-    obtain ⟨a, ha, -, hev⟩ := dispatch_idx_walk hA
-      (show Stmt.dispatch (.n 8) foldArms [.n 5, .n 6, .n 7, .n 2, .n 3, .n 36]
-          [.n 37, .n 38, .n 39] ∈ finalFlat by
-        simp [finalFlat, finalMessage])
-    exact hfold _ (List.getElem_mem ha) _ _ hev _ (foldRoundsPost_intro (by omega) c36 hjf)
-  · -- a closing challenge: the closing's, at the arm of `yrsel`
-    obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA
-      (show Stmt.dispatch (.n 4) (closingTable.map (·.2)) [.n 95, .n 43, .n 39, .n 110]
-          [.n 111, .n 112] ∈
-          finalFlat by simp [finalFlat, finalClosing])
-    have ha' : a < closingTable.length := by simpa using ha
-    have hfa : (closingTable.map (·.2))[a] = closingTable[a].2 := List.getElem_map ..
-    have hev' := call_congr hfa hev
-    have h5 : closingTable.length = 5 := rfl
-    have hya : yr = a := exp_inj hyr (by omega) (h4.symm.trans (hx.trans (gen_pow_eq_ofK a).symm))
-    rw [hya] at hj
-    have hyE : (σ (.n 2)).limb 0 * addressOfIndex j = (σ (.n 110)).limb 0 *
-        addressOfIndex (j - pcsFold) := by
-      rw [m110, c109, limb_mul_gen_pow, Nat.add_sub_cancel' hjf]
-    rw [hyE]
-    exact hclos a ha' _ _ hev' _ (pointPost_intro (by omega))
 
 /-! ## A level before the final one -/
 

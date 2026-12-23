@@ -27,10 +27,9 @@ functions that write the cells, of those that pass them on and of `pcs_glued` st
 * `gluedEntry`: `pcs_glued`'s entry set; `gluedLoopPre`: `pcs_open_loop1`'s, the levels from its
   counter on; `gluedSem`, `gluedLoopSem`: the two contracts with these entry sets;
 * `levelPost folds`: a level's return set, its record's cells and the `folds` challenges it writes;
-  `levelLoopPost`: `pcs_open_loop0`'s, the levels from its counter on; `finalPost`: `pcs_final`'s,
-  its challenges;
-* the writers' return sets: `positionsPost per` (`level_positions`), `pointPost n`
-  (`squeeze_point_from`, `pcs_closing`, `plus_one_run`), `foldRoundsPost` (`pcs_fold_rounds`).
+  `levelLoopPost`: `pcs_open_loop0`'s, the levels from its counter on;
+* the writers' return sets: `positionsPost per` (`level_positions`), `pointPost slot n`
+  (`squeeze_point_from`), `foldRoundsPost` (`pcs_fold_rounds`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -86,18 +85,13 @@ def levelLoopPost (rd : Reader) (ws : List E) (y : K) : Prop :=
     levelPost pcsFold rd [ws.getD 2 0 * gen ^ (pcsLv * k), ws.getD 3 0 * gen ^ (pcsLs * k),
       ws.getD 4 0 * gen ^ (1 + pcsFold * k)] y
 
-/-- **`pcs_final`'s return set**, at its parameters' words `lv, ls, pt, tabs, yrsel`: the level's
-challenges and the closing sumcheck's at `pt`, `PCS_FOLD` then one more than `yrsel`'s exponent. -/
-def finalPost (_ : Reader) (ws : List E) (y : K) : Prop :=
-  ∃ yr < 2 ^ 32, ws.getD 4 0 = gen ^ yr ∧ ptrRun (ws.getD 2 0) (pcsFold + (yr + 1)) y
-
 /-- **`level_positions`' return set**, at its parameters' words
 `word0, fs0, queries, tabs, squeezes_g`, `per` positions a squeeze: the positions' cells. -/
 def positionsPost (per : ℕ) (_ : Reader) (ws : List E) (y : K) : Prop :=
   ∃ s < 2 ^ 32, ws.getD 4 0 = gen ^ s ∧ ptrRun (ws.getD 2 0) (per * s) y
 
 /-- **The return set of a function that writes `n` words** at its parameter `slot`:
-`squeeze_point_from` (slot `2`), `pcs_closing` (slot `3`), `plus_one_run` (slot `0`). -/
+`squeeze_point_from` (slot `2`). -/
 def pointPost (slot n : ℕ) (_ : Reader) (ws : List E) (y : K) : Prop := ptrRun (ws.getD slot 0) n y
 
 /-- **`pcs_fold_rounds`' return set**, at its parameters' words
