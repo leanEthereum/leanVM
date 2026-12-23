@@ -28,7 +28,7 @@ use std::sync::{Mutex, PoisonError};
 
 /// The weight of a raw leanPCS opening in a node's size budget: a sixteenth of it, so that a statement of the most
 /// claims fits one node.
-pub const RAW_PCS_WEIGHT: usize = 12_500;
+pub(super) const RAW_PCS_WEIGHT: usize = 12_500;
 const _: () = assert!(RAW_PCS_WEIGHT * lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT <= NODE_BUDGET);
 
 /// The most a node weighs.
@@ -51,7 +51,7 @@ pub(super) const MAX_RAW_PCS_OPENINGS: usize = NODE_BUDGET / RAW_PCS_WEIGHT;
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
+///   leanSPHINCS claim, `12500` a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
 ///   list.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, or several lists of

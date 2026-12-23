@@ -64,7 +64,7 @@ mod tests;
 pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 pub use error::AggregateError;
 pub use guest::unified_guest;
-pub use node::{RAW_PCS_WEIGHT, aggregate};
+pub use node::aggregate;
 pub use proof::AggregateProof;
 
 /// The most children of a node. [`aggregate`]'s size budget admits fewer.

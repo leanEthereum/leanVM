@@ -8,6 +8,7 @@ use super::hints::{
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
 };
 use super::lean_pcs::lean_pcs_claim_hints;
+use super::node::RAW_PCS_WEIGHT;
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{

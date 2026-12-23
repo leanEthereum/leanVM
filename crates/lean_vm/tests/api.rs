@@ -219,8 +219,6 @@ fn public_api_lean_pcs() {
         value: claim.value,
     };
     assert_eq!(&rebuilt, claim);
-    // A node weighs at most `200000`, which a statement of the most claims must fit.
-    const { assert!(lean_pcs::MAX_CLAIMS_PER_STATEMENT * RAW_PCS_WEIGHT <= 200_000) };
     // An opening the native verifier refuses is refused before proving.
     let mut forged = openings[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
