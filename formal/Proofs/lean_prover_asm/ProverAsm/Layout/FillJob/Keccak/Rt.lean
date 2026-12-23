@@ -51,15 +51,6 @@ structure RtCur (x : Ctx) (σ : RtState) (d : DataMem) : Prop where
 
 variable {x : Ctx}
 
-omit [Kraken.Labels] in
-theorem gPowTablesMem_mono [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : DataMem}
-    (h : GPowTablesMem L d) (hL : ∀ b, L b → L' b) : GPowTablesMem L' d := by
-  obtain ⟨h1, h2, h3, h4 | ⟨h0, hk⟩⟩ := h
-  · exact ⟨h1, h2, h3, .inl h4⟩
-  · refine ⟨h1, h2, h3, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
-    obtain ⟨buf, cap, a1, a2, a3, a4, a5, a6⟩ := hk k hk2
-    exact ⟨buf, cap, a1, a2, a3, a4, hL _ a5, a6⟩
-
 /-- A window of the height's byte is the job's. -/
 theorem Ok.col_J (hx : Ok x) {p : BitVec 64} (h : InRegions (fillColRegions .keccak x.a) p) : x.J p := by
   obtain ⟨r, hr, hin⟩ := h

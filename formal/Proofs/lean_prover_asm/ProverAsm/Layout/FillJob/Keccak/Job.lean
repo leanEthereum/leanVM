@@ -206,6 +206,7 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
 end
 
 #guard_axioms keccak_jobSpec
+#guard_axioms keccak_claim
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Inv
+public import ProverAsm.Heavy
 
 /-!
 # A fill's claim's postcondition
@@ -49,6 +50,15 @@ theorem gPowTablesMem_of_blocks {d : DataMem} {L : BitVec 64 × Nat → Prop} (h
   · refine ⟨h1, h2, h3, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
     obtain ⟨buf, cap, a1, a2, a3, a4, -, a6⟩ := hk k hk2
     exact ⟨buf, cap, a1, a2, a3, a4, hL _ (vec_mem_gPowBlocks h0 hk2 a1 a2), a6⟩
+
+/-- `TABLES` in place, its buffers' property weakened. -/
+theorem gPowTablesMem_mono {d : DataMem} {L L' : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d)
+    (hL : ∀ b, L b → L' b) : GPowTablesMem L' d := by
+  obtain ⟨h1, h2, h3, h4 | ⟨h0, hk⟩⟩ := h
+  · exact ⟨h1, h2, h3, .inl h4⟩
+  · refine ⟨h1, h2, h3, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
+    obtain ⟨buf, cap, a1, a2, a3, a4, a5, a6⟩ := hk k hk2
+    exact ⟨buf, cap, a1, a2, a3, a4, hL _ a5, a6⟩
 
 /-- The bytes the end's memory gives the witness: `TABLES`' 56, its buffers at the end, the
 windows. -/
@@ -107,7 +117,40 @@ theorem fill_claimPost {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → 
     · rfl
     · exact hout p ‹_› hp
 
+/-- **`fill_claimPost`'s hypotheses are satisfiable**: the machine whose memory is the claim's
+effect (`fillEff`) and whose registers are the start's meets them, so the postcondition is no
+vacuous one. -/
+theorem fill_claimPost_witness {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
+    {cl : Claim} {m0 : MachineData} (hinv : FillInv kind y a d0 m0.dmem) (hl : FillLayout kind a) :
+    ClaimPost S (fillEff kind a) (FillSame kind y a d0) σ0 σ' T lines lines cl m0
+      { m0 with dmem := fillEff kind a cl m0.dmem, df := false } := by
+  have hrel0 : FillRel kind y a d0 m0.dmem := hinv.2.2.2.2.2.2.2.2.1
+  have effNot : ∀ p, ¬ fillW kind a cl p → (fillEff kind a cl m0.dmem).get? p = m0.dmem.get? p :=
+    fun p h ↦ fillEff_get?_not hl cl m0.dmem h
+  have hwin : ∀ p, fillW kind a cl p → InRegions (fillColRegions kind a) p := fun p h ↦ fillW_windows h
+  have hT : ∀ p, T56 p ∨ InRegions (gPowBlocks m0.dmem) p →
+      (fillEff kind a cl m0.dmem).get? p = m0.dmem.get? p := fun p hp ↦ effNot p fun hw ↦
+    hp.elim (fun h ↦ hinv.2.2.2.2.2.2.2.2.2.2.2.2.2 p (hwin p hw) (.inr (.inr h)))
+      fun h ↦ (hrel0.not_blocks h).2 (hwin p hw)
+  have hb : gPowBlocks (fillEff kind a cl m0.dmem) = gPowBlocks m0.dmem :=
+    gPowBlocks_agree fun p hp ↦ hT p (.inl hp)
+  refine fill_claimPost (m' := { m0 with dmem := fillEff kind a cl m0.dmem, df := false }) hinv hl
+    (gPowTablesMem_mono (gPowTablesMem_agree hrel0.1 hT) fun _ _ ↦ trivial) (fun b hb' i hi ↦ ?_) (fun _ ↦ hb)
+    (fun _ _ ↦ rfl) (fun p _ hn ↦ effNot p hn) (fun p hK _ ↦ effNot p fun hw ↦ hK (.inr (.inr (hwin p hw))))
+    ⟨fun _ _ ↦ rfl, fun p hp ↦ ?_⟩ rfl
+  · rw [hb] at hb'
+    exact gPowBlocks_live hrel0.1 b hb' i hi
+  · by_cases hw : fillW kind a cl p
+    · obtain ⟨kk, hk⟩ := hw
+      show ((fillEff kind a cl m0.dmem).get? p).isSome
+      rw [fillEff_eq, get?_wordsEff_of hl.noWrap hl.apart cl m0.dmem hk]; rfl
+    · show ((fillEff kind a cl m0.dmem).get? p).isSome
+      rw [effNot p hw]; exact hp
+
 end
+
+#guard_axioms fill_claimPost
+#guard_axioms fill_claimPost_witness
 
 end
 
