@@ -97,8 +97,8 @@ def readWords : List Write := chainWords ++ labWords
 /-- The words from the prologue on: the saves, `stop`, `pr`. -/
 def baseWords : List Write := savedWords ++ [⟨0, 96, 8, .var 3⟩, ⟨0, 88, 8, .ptr 2 0⟩] ++ readWords
 
-/-- The locals' dirty range: below the saves. -/
-def dirtyF : List (Nat × Nat × Nat) := [(0, 0, 1680)]
+/-- The frame's dirty range: the locals and the saves. -/
+def dirtyF : List (Nat × Nat × Nat) := [(0, 0, 1728)]
 
 /-- A cut over the base regions. -/
 def mk (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat := 0) : Cut2 :=
@@ -192,7 +192,7 @@ def c155 : Cut2 := mk 155 (callRegs ++ [(.rax, .ptr 0 144)]) blockWords 164
 
 /-- The registers after a call: the callee-saved ones. -/
 def retRegs : List (Reg64 × Sym) :=
-  regsB ++ [(.r12, .ptr 8 0), (.r13, .var 47), (.r14, .var 56), (.r15, .var 57)]
+  regsB ++ [(.rbx, .var 49), (.r12, .ptr 8 0), (.r13, .var 47), (.r14, .var 56), (.r15, .var 57)]
 
 /-- **A call's return** (directives `133`, `142`, `153`; `.LBB226_22`, `164`). -/
 def cRet (i : Nat) : Cut2 := mk i retRegs blockWords
@@ -205,12 +205,82 @@ def c164 : Cut2 := cRet 164
 /-- **The block's XORs** (directive `170`): RAX region `11` (the block's entries of the group's
 table, from its first, `3048` bytes), R14 the next block, R15 its first entry's address. -/
 def c170 : Cut2 :=
-  { mk 170 (regsB ++ [(.rax, .ptr 11 0), (.r12, .ptr 8 0), (.r13, .var 47), (.r14, .var 56),
-      (.r15, .var 57)]) blockWords with
+  { mk 170 (regsB ++ [(.rax, .ptr 11 0), (.rbx, .var 49), (.r12, .ptr 8 0), (.r13, .var 47),
+      (.r14, .var 56), (.r15, .var 57)]) blockWords with
     rs := rsB ++ [(58, 3048)] }
 
 /-- **The epilogue** (`.LBB226_27`, directive `192`). -/
 def c192 : Cut2 := mk 192 [(.rsp, .ptr 0 8)] (savedWords ++ readWords)
+
+/-! ## The edges' ghosts -/
+
+/-- From the entry to the first task: the task `start` (RSI). -/
+def σE : List (Nat × Sym) := [(50, .var 4)]
+
+/-- To the next task. -/
+def σNextT : List (Nat × Sym) := [(50, .bin .add .W64 (.var 50) (.lit 1))]
+
+/-- `w · t`, as the code computes it (`imulq %rsi, %rax`). -/
+def wtS : Sym := .bin .mul .W64 (.var 31) (.var 50)
+
+/-- The chunk's first entry, `buf + 48 · w · t` (`leaq (%rax,%rax,2)`, `shlq $4`). -/
+def chunkS : Sym :=
+  .bin .add .W64 (.var 30) (.bin .shl .W64 (.bin .add .W64 wtS (.bin .mul .W64 wtS (.lit 2))) (.lit 4))
+
+/-- The chunk's blocks, `min (n - w t) w / 64` (`cmovaeq`, `shrq $6`). -/
+def blocksS : Sym :=
+  .bin .shr .W64 (.ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.var 32) wtS) (.var 31))) (.var 31)
+    (.bin .sub .W64 (.var 32) wtS)) (.lit 6)
+
+/-- Past the chunks (`t ≥ ⌈n / w⌉`): no block, the dangling `8`. -/
+def σEmpty : List (Nat × Sym) := [(51, .lit 0), (52, .lit 8)]
+
+/-- A chunk: its blocks and first entry. -/
+def σChunk : List (Nat × Sym) := [(51, blocksS), (52, chunkS)]
+
+/-- The groups' count, `min (groups.len, folds.len)` (`cmovbq`). -/
+def groupsS : Sym := .ite (.cmp .ult .W64 (.var 38) (.var 36)) (.var 38) (.var 36)
+
+/-- The chunk's end, its first entry plus `3072` a block. -/
+def endS : Sym :=
+  .bin .add .W64 (.var 52) (.bin .shl .W64 (.bin .add .W64 (.var 51) (.bin .mul .W64 (.var 51) (.lit 2)))
+    (.lit 10))
+
+/-- From `memset`'s return to the first group: group `0` (its entry the groups' buffer), the
+groups' count, the chunk's end, `512 t`. -/
+def σGroups : List (Nat × Sym) :=
+  [(40, .var 35), (45, .lit 0), (53, groupsS), (54, endS), (55, .bin .shl .W64 (.var 50) (.lit 9))]
+
+/-- From a group's start to its first block: its table, slots and count from its entry (region
+`11`), the next group, its `BitFold`, block `0` at the chunk's first entry. -/
+def σGroup : List (Nat × Sym) :=
+  [(44, .load 11 0 8), (46, .load 11 8 8), (47, .load 11 16 8), (48, .bin .add .W64 (.var 45) (.lit 1)),
+    (49, .bin .add .W64 (.var 37) (.bin .mul .W64 (.var 45) (.lit 56))), (56, .lit 0), (57, .var 52)]
+
+/-- From a block's start to `fold_group`'s call: the block's first step `512 t + 64 b`. -/
+def σCall : List (Nat × Sym) :=
+  [(59, .bin .add .W64 (.var 55) (.bin .shl .W64 (.var 56) (.lit 6)))]
+
+/-- From the calls' join to the XORs: the next block, its first entry, region `11` the block's
+entries of the group's table (`r15 + 24 · table`). -/
+def σXor : List (Nat × Sym) :=
+  [(56, .bin .add .W64 (.var 56) (.lit 1)), (57, .bin .add .W64 (.lit 3072) (.var 57)),
+    (58, .bin .add .W64 (.var 57) (.bin .mul .W64 (.bin .add .W64 (.var 44) (.bin .mul .W64 (.var 44)
+      (.lit 2))) (.lit 8)))]
+
+/-- From the XORs to the next group (its entry). -/
+def σNextG : List (Nat × Sym) :=
+  [(40, .bin .add .W64 (.var 35) (.bin .mul .W64 (.bin .add .W64 (.var 48) (.bin .mul .W64 (.var 48)
+    (.lit 2))) (.lit 8))), (45, .var 48)]
+
+/-- The writes from the entry: the pushes and the locals. -/
+def limE : List (Nat × Nat × Nat) := [(0, 0, 1728)]
+
+/-- The writes from a cut over the base regions: the locals. -/
+def limF : List (Nat × Nat × Nat) := [(0, 0, 1680)]
+
+/-- The writes from the XORs: the locals and region `11`. -/
+def limX : List (Nat × Nat × Nat) := [(0, 0, 1680), (11, 0, 3048)]
 
 /-- The cuts the walks stop at; `201` (`.LBB226_28`, a table above `1`) is never reached. -/
 def cuts : List Nat :=
