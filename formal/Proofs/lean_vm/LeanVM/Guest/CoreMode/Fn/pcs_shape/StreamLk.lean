@@ -83,10 +83,10 @@ theorem lk_callees :
 
 /-- **The registry's linked streams**: the four functions', of the rows' length; none of `pcs_open`.
 -/
-theorem lk_loops : FnReg.lkLoops.lookup fn_idx% «pcs_open_loop0» = some streamCap ∧
-    FnReg.lkLoops.lookup fn_idx% «pcs_level__L1_L6» = some streamCap ∧
-    FnReg.lkLoops.lookup fn_idx% «pcs_level__L0_L5» = some streamCap ∧
-    FnReg.lkLoops.lookup fn_idx% «pcs_final» = some streamCap ∧
+theorem lk_loops : FnReg.lkLoops.lookup fn_idx% «pcs_open_loop0» = some pcsStreamCap ∧
+    FnReg.lkLoops.lookup fn_idx% «pcs_level__L1_L6» = some pcsStreamCap ∧
+    FnReg.lkLoops.lookup fn_idx% «pcs_level__L0_L5» = some pcsStreamCap ∧
+    FnReg.lkLoops.lookup fn_idx% «pcs_final» = some pcsStreamCap ∧
     FnReg.lkLoops.lookup fn_idx% «pcs_open» = none := by
   decide +kernel
 
@@ -108,8 +108,8 @@ theorem callee_mem {σ : Val} {body : List Stmt} {pre es : List Ev} {vs : List V
 /-- **A function with a link that calls none**: `LkFnOk` from its row, its link and its family's
 residuals at each honest instance. -/
 theorem level_lk {f : FnId} {S : SemC} {h : ℕ} {fam : Fn → ℕ → CRes → Bool} {fn : Fn}
-    (hfn : coreProgram.find? f = some fn) (hloop : FnReg.lkLoops.lookup f = some streamCap)
-    (hsem : FnReg.semOf f = some S) (hlk : S.lk = some (h + 1, streamCell, streamCap))
+    (hfn : coreProgram.find? f = some fn) (hloop : FnReg.lkLoops.lookup f = some pcsStreamCap)
+    (hsem : FnReg.semOf f = some S) (hlk : S.lk = some (h + 1, streamCell, pcsStreamCap))
     (hcal : ∀ g ∈ Stmt.blockCallees fn.body, lkSemBits.testBit g = false)
     (hfam : ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node f σ bufs kids → r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 →
@@ -121,7 +121,7 @@ theorem level_lk {f : FnId} {S : SemC} {h : ℕ} {fam : Fn → ℕ → CRes → 
   obtain rfl : fn = Cf.fn := Option.some.inj (hfn.symm.trans hfind)
   refine ⟨M, fun L hL ↦ ?_, fun hn ↦ ?_, fun σ' hag ↦ ⟨fun v _ hv x hx ↦ hres σ' v hag hv x hx,
     fun _ _ _ t g _ _ pre args rets es vs S p hw hS hp ↦ ?_⟩⟩
-  · obtain rfl : streamCap = L := Option.some.inj (hloop.symm.trans hL)
+  · obtain rfl : pcsStreamCap = L := Option.some.inj (hloop.symm.trans hL)
     exact ⟨_, h + 1, streamCell, hsem, hlk, Nat.succ_ne_zero h, hM⟩
   · cases hloop.symm.trans hn
   · rw [lkSem_none (by rw [← hsm]; exact hS) (hcal g (callee_mem hw))] at hp
@@ -139,7 +139,7 @@ theorem loop_lk (hS : ShapeSound) : LkFnOk (fn_idx% «pcs_open_loop0», fun _ _ 
   refine ⟨M, fun L hL ↦ ?_, fun hn ↦ ?_, fun σ' hag ↦
       ⟨fun v _ _ x hx ↦ (Bool.false_ne_true hx).elim,
     fun _ _ hself t g _ hne pre args rets es vs S p hw hS hp ↦ ?_⟩⟩
-  · obtain rfl : streamCap = L := Option.some.inj (lk_loops.1.symm.trans hL)
+  · obtain rfl : pcsStreamCap = L := Option.some.inj (lk_loops.1.symm.trans hL)
     exact ⟨_, 1, streamCell, sem_entry (e := (_, streamLoopSem)) (by simp [sems]), rfl,
         Nat.one_ne_zero, hM⟩
   · cases lk_loops.1.symm.trans hn
@@ -152,10 +152,10 @@ theorem loop_lk (hS : ShapeSound) : LkFnOk (fn_idx% «pcs_open_loop0», fun _ _ 
     · -- the level between: two hops, the loop's word
       obtain rfl : streamLevelSem = S :=
         Option.some.inj ((sem_entry (e := (_, streamLevelSem)) (by simp [sems])).symm.trans hS')
-      obtain rfl : (2, streamCell, streamCap) = p := Option.some.inj hp
+      obtain rfl : (2, streamCell, pcsStreamCap) = p := Option.some.inj hp
       refine ⟨1, rfl, fun M' hM' j hj ↦ Or.inl (Or.inl ?_)⟩
       obtain rfl : M' = M := LkAt.unique hM' hM
-      exact hself streamCap lk_loops.1 j hj
+      exact hself pcsStreamCap lk_loops.1 j hj
 
 /-- **`pcs_open`**: no link of its own; a callee with one is one hop below it, at its stream, which
 it hinted whole before the call. -/
@@ -179,7 +179,7 @@ theorem open_lk : LkFnOk (fn_idx% «pcs_open», fun _ _ _ ↦ false) := by
       have hlinked : g ∈ linkedFns := by
         rcases hg with rfl | rfl | rfl <;> simp [linkedFns]
       obtain ⟨Sn, hSn⟩ := open_hint_pre hw hlinked
-      have hp1 : p = (1, streamCell, streamCap) := by
+      have hp1 : p = (1, streamCell, pcsStreamCap) := by
         rcases hg with rfl | rfl | rfl
         · obtain rfl : streamLoopSem = S :=
             Option.some.inj ((sem_entry (e := (_, streamLoopSem)) (by simp [sems])).symm.trans hS')

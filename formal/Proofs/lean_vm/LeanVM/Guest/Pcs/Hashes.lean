@@ -37,7 +37,7 @@ last block alone, which holds what is left of the data (`h40Rest`), the counter 
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile (Bytes)
+open LeanVM.Protocol.Compile (Bytes mapM_id)
 open LeanVM.Guest.Value.Keccak
 
 /-- A tag then zeros to `32` bytes. -/
@@ -202,10 +202,6 @@ theorem tag32_claim :
       [0x2d5343506e61656c, 0x6d69616c63, 0, 0].flatMap wordBytes := by decide +kernel
 
 /-! ## The statement of a list of claims -/
-
-private theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
-  | [] => rfl
-  | a :: l => by rw [List.mapM_cons, mapM_id f l]; rfl
 
 /-- **The statement of a list of claims over Keccak-f[1600]** is the tagged hash of the claims'
 tagged hashes. -/

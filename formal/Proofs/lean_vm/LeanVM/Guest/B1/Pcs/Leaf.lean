@@ -72,11 +72,13 @@ theorem leafDigest_cells {row : List K} {cs pad : List E} {z : ℕ}
     shakePadBytes_flatMap_wordBytes _ (by rwa [List.length_map]), shakePadLanes, List.length_map,
     hz, List.flatMap_append, ← hb, ← hrow, ← hpad, ← cellsBytes_append]
 
-private theorem pad2_bytes : cellsBytes [padLo, closeHi] =
+/-- The padding of a two-lane tail, as bytes. -/
+theorem pad2_bytes : cellsBytes [padLo, closeHi] =
     ((0x1F : UInt64) :: (List.replicate 2 0 ++ [0x8000000000000000])).flatMap wordBytes := by
   decide
 
-private theorem pad3_bytes : cellsBytes [padLo, 0, closeHi] =
+/-- The padding of a three-cell tail, as bytes. -/
+theorem pad3_bytes : cellsBytes [padLo, 0, closeHi] =
     ((0x1F : UInt64) :: (List.replicate 4 0 ++ [0x8000000000000000])).flatMap wordBytes := by
   decide
 

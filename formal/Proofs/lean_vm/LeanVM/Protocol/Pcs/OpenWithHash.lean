@@ -229,18 +229,6 @@ section Partial
 
 variable (H : Bytes → Option Digest320)
 
-/-- A list hashed element by element, each answered. -/
-private theorem mapM_eq_some {α β : Type} (f : α → Option β) : ∀ (l : List α) {l' : List β},
-    l.mapM f = some l' → List.Forall₂ (fun a b ↦ f a = some b) l l'
-  | [], l', h => by
-    simp only [List.mapM_nil, pure, Option.some.injEq] at h
-    subst h
-    exact .nil
-  | a :: l, l', h => by
-    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
-    obtain ⟨b, hb, bs, hbs, rfl⟩ := h
-    exact .cons hb (mapM_eq_some f l hbs)
-
 /-- The nodes a level's pairs hash to: one per pair, at its position. -/
 private theorem parents_eq_some {pairs : List (ℕ × Digest320 × Digest320)}
     {up : List (ℕ × Digest320)}
@@ -468,10 +456,6 @@ theorem openWithHash_id (H : Bytes → Id Digest320) {root : Digest320} {height 
 section InId
 
 variable (H : Bytes → Id Digest320)
-
-private theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
-  | [] => rfl
-  | a :: l => by rw [List.mapM_cons, mapM_id f l]; rfl
 
 /-- **The check of one opening in `Id`**: its leaf's width, its path's length, and its path's climb
 from its leaf's digest to the root. -/

@@ -44,9 +44,6 @@ theorem commitFit_of_commitFitB {op : Op} (h : commitFitB op = true) : CommitFit
   | commit ht w r => exact of_decide_eq_true (p := ht ≤ 27 ∧ r ≤ 96) h
   | _ => trivial
 
-private theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
-  simp [E.toBytes, K.toBytes, wordBytes]
-
 /-- **The walk's bytes, whatever it is given**: along a skeleton whose commitments have at most
 `27` levels and `96` words a row, from roots of such commitments, at most `24` bytes a scalar of
 the skeleton and `1848 = 8 * 96 + 40 * 27` an opening. -/

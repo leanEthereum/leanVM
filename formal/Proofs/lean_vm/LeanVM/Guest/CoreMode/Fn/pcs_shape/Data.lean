@@ -62,19 +62,16 @@ def glCallers : List (FnId × List FnId) :=
 /-- The cell of `pcs_open`'s frame that holds its stream (`B2C.cert`). -/
 kernel_lit compiled streamCell : ℕ := B2C.cert fn_idx% «pcs_open» (.n (val% «pcs_open» "stream"))
 
-/-- The length of the stream `pcs_open` hints. -/
-def streamCap : ℕ := guest_const% PCS_STREAM_CAP
-
 /-- **The functions with a linked stream** (`CoreMode.lkK`): the levels' loop, the levels and the
 final level read `pcs_open`'s stream, the run `[0, PCS_STREAM_CAP)` at the word their link names. -/
 def lkLoops : List (FnId × ℕ) :=
-  [(fn_idx% «pcs_open_loop0», streamCap), (fn_idx% «pcs_level__L1_L6», streamCap),
-    (fn_idx% «pcs_level__L0_L5», streamCap), (fn_idx% «pcs_final», streamCap)]
+  [(fn_idx% «pcs_open_loop0», B1.Pcs.pcsStreamCap), (fn_idx% «pcs_level__L1_L6», B1.Pcs.pcsStreamCap),
+    (fn_idx% «pcs_level__L0_L5», B1.Pcs.pcsStreamCap), (fn_idx% «pcs_final», B1.Pcs.pcsStreamCap)]
 
 /-- A contract with no entry set, the return set `post`, and the stream `h` header hops above its
 frame (`SemC.lk`). -/
 def streamSem (np nr h : ℕ) (post : Reader → List E → K → Prop) : SemC :=
-  ⟨np, nr, fun _ _ _ ↦ False, post, some (h, streamCell, streamCap)⟩
+  ⟨np, nr, fun _ _ _ ↦ False, post, some (h, streamCell, B1.Pcs.pcsStreamCap)⟩
 
 /-- The contract of the levels' loop, `pcs_open_loop0`: one hop below `pcs_open`; at return the
 cells of the levels from its counter on (`levelLoopPost`). -/

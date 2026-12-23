@@ -134,10 +134,6 @@ theorem digestOdd_digest320Of (S : KeccakState) (c : Fin 13) (hc : c.val < 3) :
   obtain ⟨c, h⟩ := c
   interval_cases c <;> rfl
 
-/-- A cell a `KECCAK` writes has a zero top limb. -/
-theorem cellsOfState_top (S : KeccakState) (odd : Bool) (c : Fin 13) :
-    (cellsOfState S odd c).limb 2 = 0 := rfl
-
 /-- The node above `l` and `r`. -/
 def nodeOf (l r : Digest320) : Digest320 := treeHash (digestBytes l ++ digestBytes r)
 
@@ -165,7 +161,7 @@ theorem keccak_pairOdd (h : KeccakHolds f ins outs) (hv : f.val = false) (hodd :
   · rw [hc ⟨j, by omega⟩, nodeOf_eq]
     exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj
   · rw [hc ⟨j, hj⟩]
-    exact cellsOfState_top _ _ _
+    exact cellsOfState_limb2 _ _ _
 
 /-- **A node's `KECCAK`, the right child beside its sibling**: reading `pairEven` in the even
 layout and writing its state in the odd layout, it leaves the node's digest in its first three
@@ -185,7 +181,7 @@ theorem keccak_pairEven (h : KeccakHolds f ins outs) (hv : f.val = false) (hodd 
   · rw [hc ⟨j, by omega⟩, nodeOf_eq]
     exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj
   · rw [hc ⟨j, hj⟩]
-    exact cellsOfState_top _ _ _
+    exact cellsOfState_limb2 _ _ _
 
 end Keccak
 

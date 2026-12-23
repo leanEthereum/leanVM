@@ -89,20 +89,6 @@ private theorem oodPt_root (S : KeccakState) (x0 x1 : E) (m : ℕ) :
   rw [oodPt, h]
   rfl
 
-/-- An accepted run of a sequence: its first part's, then the rest's. -/
-private theorem runPcs_bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {st : LeanPcs.TypedState} {r : β × LeanPcs.TypedState} (h : runPcs (p.bind f) st = some r) :
-    ∃ a st1, runPcs p st = some (a, st1) ∧ runPcs (f a) st1 = some r := by
-  have h' := h
-  simp only [runPcs] at h'
-  rw [LeanPcs.runTyped_bind] at h'
-  rcases hp : LeanPcs.runTyped (m := Id) (shake256_320With (M := Id) keccakF1600) keccakF1600 p
-      st with _ | ⟨a, st1⟩
-  · rw [hp] at h'
-    exact absurd (show (none : Option (β × LeanPcs.TypedState)) = some r from h') (by simp)
-  · rw [hp] at h'
-    exact ⟨a, st1, hp, h'⟩
-
 /-! ## A level's words -/
 
 /-- **The scalars a level before the final one reads**: its fold rounds' words, the next root's two
@@ -499,7 +485,7 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     have hi1 : i + 1 < levelCount n := by omega
     rw [levelsOf_drop (show i < levelCount n by omega), levelsOf_drop hi1,
       whirLevelsOpen_cons] at h
-    obtain ⟨a, st1, h1, h2⟩ := runPcs_bind h
+    obtain ⟨a, st1, h1, h2⟩ := runPcs_bind_some h
     obtain ⟨H, xs1, os1, hS, hg, hr, hok, hx1, hxs, hos, ha, hcar, hst1⟩ :=
       level_inv h16 h32 hi1 hs hR hroot hlen hag g h1
     rw [hst1, ← levelsOf_drop hi1] at h2
@@ -645,7 +631,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
         read'.openings, openRoots n commitment' (levelAt n 0)⟩ =
       some ((epsilon, opened), ⟨sponge, [], [], roots⟩) := hrun
   rw [hprog] at hrun'
-  obtain ⟨eps, st1, hs1, hrest⟩ := runPcs_bind hrun'
+  obtain ⟨eps, st1, hs1, hrest⟩ := runPcs_bind_some hrun'
   -- the first challenge
   obtain ⟨sp1, hc1, hr1⟩ := RunsTo.of_b1 spongeOnly_sampleChallenge
     (runsTo_sampleE (openSeedFs n commitment' claim'))
@@ -655,7 +641,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
   rw [List.nil_append, List.nil_append] at hr1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hs1.symm.trans hr1))
   -- the levels
-  obtain ⟨opened', st2, hlev, hret⟩ := runPcs_bind hrest
+  obtain ⟨opened', st2, hlev, hret⟩ := runPcs_bind_some hrest
   have hret' : (((openSeedFs n commitment' claim').squeeze.1, opened'), st2) =
       ((epsilon, opened), (⟨sponge, [], [], roots⟩ : LeanPcs.TypedState)) := Option.some.inj hret
   obtain ⟨hp, rfl⟩ := Prod.mk.inj hret'

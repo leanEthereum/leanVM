@@ -100,10 +100,6 @@ theorem firstFrom_or {P Q : Opening → Bool} : ∀ {ops : List Opening} {n : �
 
 private theorem sib_ne (i : ℕ) : sibling i ≠ i := by unfold sibling; split <;> omega
 
-private theorem sib_sib (i : ℕ) : sibling (sibling i) = i := by
-  unfold sibling
-  split <;> split <;> omega
-
 /-- Two nodes of one parent at the head of a level: neither's sibling is written. -/
 theorem level_pair (lookup : ℕ → Digest320) {i : ℕ} {tl : List ℕ} (hi : i % 2 = 0)
     (hasc : (i :: (i + 1) :: tl).Pairwise (· < ·)) :

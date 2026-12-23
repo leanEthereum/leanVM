@@ -188,12 +188,6 @@ theorem getD_map_lt {α : Type} (f : α → E) (l : List α) (a : α) {k : ℕ} 
   rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hk), List.getElem_map,
     List.getD_eq_getElem _ _ hk]
 
-theorem zeroOf_bit (a : E) : zeroOf a = 0 ∨ zeroOf a = 1 := by
-  unfold zeroOf
-  split
-  · exact Or.inr rfl
-  · exact Or.inl rfl
-
 /-- **A callee complete placed, by a tree that is its leaf in the caller's shape.** -/
 theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
     {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop}
@@ -356,7 +350,7 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
         rcases hq' with rfl | rfl
         exacts [gen_pow_eq_ofK _, gen_pow_eq_ofK _]
   · -- the slow sum
-    exact (residualSlow_placed hm hQ8 hQ20 (by norm_num) (zeroOf_bit _) hrq hrp
+    exact (residualSlow_placed hm hQ8 hQ20 (by norm_num) (zeroOf_01 _) hrq hrp
       (fun rd _ hL ↦ ⟨hpos rd hL, hxs rd hL⟩) hWs).leafR
       [(4, Q / resBatch), (5, Q % resBatch)] fun q hq' ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'

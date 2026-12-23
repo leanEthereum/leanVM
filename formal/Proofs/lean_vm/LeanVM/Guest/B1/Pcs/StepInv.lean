@@ -50,7 +50,7 @@ open LeanPcs
 /-! ## leanPCS's run, a step backwards -/
 
 /-- An accepted run of a sequence: its first part's, then the rest's. -/
-private theorem runPcs_bind_some {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
+theorem runPcs_bind_some {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {st : LeanPcs.TypedState} {r : β × LeanPcs.TypedState} (h : runPcs (p.bind f) st = some r) :
     ∃ a st1, runPcs p st = some (a, st1) ∧ runPcs (f a) st1 = some r := by
   have h' := h

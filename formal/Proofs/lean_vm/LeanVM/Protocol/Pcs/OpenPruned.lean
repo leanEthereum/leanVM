@@ -71,7 +71,8 @@ theorem rootOfScalars_rootScalars (root : Digest320) :
 def rootBytes (root : Digest320) : Bytes :=
   (rootScalars root).1.toBytes ++ (rootScalars root).2.toBytes
 
-private theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
+/-- A scalar is `24` bytes. -/
+theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
   simp [E.toBytes, K.toBytes, wordBytes]
 
 theorem length_rootBytes (root : Digest320) : (rootBytes root).length = 48 := by
@@ -155,16 +156,6 @@ private theorem beside_lookup (lookup : ℕ → Digest320) (i : ℕ) :
   split
   · next h => rw [sibling_even h, show 2 * (i / 2) = i by omega]
   · next h => rw [sibling_odd h, show 2 * (i / 2) = i - 1 by omega, show i - 1 + 1 = i by omega]
-
-private theorem parentsOf_cons_of_lt {i : ℕ} {tl : List ℕ} (h : ∀ k ∈ tl, i / 2 < k / 2) :
-    parentsOf (i :: tl) = i / 2 :: parentsOf tl := by
-  unfold parentsOf
-  rw [List.map_cons, List.eraseDups_cons, List.filter_eq_self.mpr]
-  intro a ha
-  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
-  have := h k hk
-  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
-  omega
 
 /-- **A labelled level's siblings are read back**: its nodes, in ascending positions, are paired
 into its parents' children. -/
@@ -265,11 +256,6 @@ theorem pairUp_pruned (lookup : ℕ → Digest320) : ∀ (is : List ℕ) (rest :
         pairUp_pruned lookup (j :: tl) rest (List.pairwise_cons.mp hasc).2, Option.bind_some, hp,
         List.map_cons, beside_lookup]
 termination_by is => is.length
-
-private theorem map_fst_map {β : Type} (f : ℕ → β) : ∀ l : List ℕ,
-    (l.map fun i ↦ (i, f i)).map (·.1) = l
-  | [] => rfl
-  | a :: l => by rw [List.map_cons, List.map_cons, map_fst_map f l]
 
 /-! ## The levels -/
 

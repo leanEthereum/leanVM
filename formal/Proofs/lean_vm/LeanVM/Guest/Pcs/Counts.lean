@@ -384,9 +384,6 @@ theorem le_phaseBytes {width row height : ℕ} {phase : List Opening}
   rw [phaseBytes_eq fun o ho ↦ ⟨(h o ho).1.1, (h o ho).2⟩]
   exact Nat.mul_le_mul_left _ (by omega)
 
-private theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
-  simp [E.toBytes, K.toBytes, wordBytes]
-
 section Length
 
 variable (H : Bytes → Digest320) (F : KeccakState → KeccakState)

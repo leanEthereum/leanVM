@@ -130,8 +130,8 @@ theorem spInC_limb2 {msg : ℕ → E} (htop : ∀ m, (msg m).limb 2 = 0) (B k : 
   · rw [spInC_succ]
     split
     · rw [limb_add, htop, add_zero]
-      exact cellsOfState_top _ _ _
-    · exact cellsOfState_top _ _ _
+      exact cellsOfState_limb2 _ _ _
+    · exact cellsOfState_limb2 _ _ _
 
 /-- A `KECCAK` that writes its state's thirteen cells holds on cells with zero top limbs, zero
 value slots, and outputs that are the cells of the permutation. -/
@@ -1038,14 +1038,6 @@ theorem leafA_exact (_hrow : row.length = rowLen (levelBase i) (levelFolds i)) :
   rcases i with _ | i
   · exact leaf0A_exact
   · exact leaf1A_exact
-
-private theorem pad2_bytes : cellsBytes [padLo, closeHi] =
-    ((0x1F : UInt64) :: (List.replicate 2 0 ++ [0x8000000000000000])).flatMap wordBytes := by
-  decide
-
-private theorem pad3_bytes : cellsBytes [padLo, 0, closeHi] =
-    ((0x1F : UInt64) :: (List.replicate 4 0 ++ [0x8000000000000000])).flatMap wordBytes := by
-  decide
 
 /-- **The honest frame's last state starts with the row's leaf digest**, in the odd layout. -/
 theorem leafRunW_node (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {j : ℕ}
