@@ -1311,7 +1311,7 @@ theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size 
 /-! ## The verifier's copy -/
 
 /-- `finish_grow`'s symbol in the verifier. -/
-def verifierFgSym : Label :=
+@[expose] def verifierFgSym : Label :=
   "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCs2L9M1WNSt1a_8verifier"
 
 /-- **The verifier's `finish_grow` is `lean_vm_core`'s**, its labels renamed. -/
