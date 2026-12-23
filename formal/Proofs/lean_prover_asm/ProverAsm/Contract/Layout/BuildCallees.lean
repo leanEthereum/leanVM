@@ -367,20 +367,23 @@ theorem not_inTask_of_ws {a : FillArgs} {ctx it p : BitVec 64}
   fun hp ↦ h ⟨(it, 1), List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hp⟩
 
 /-- `Table::fill`'s return: the runtime and the pool after a dispatch (`DispatchPost`), memory changed only where
-code that dispatches may write, in the windows, in `filled` and in `TABLES`; `IN_TASK` clear; `TABLES` built or not;
+code that dispatches may write, in the windows, in `filled` and, when it was not built at the entry, in `TABLES`;
+`IN_TASK` clear; `TABLES` built or not;
 `filled` the column count (`fill_table`'s `assert_eq!`); every window empty or of the height (`FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` for a nonempty window, `crates/prover/lean_vm_core/src/tables.rs:165`, before it
 returns); each window of the height holding its column of the model's
 `TableKind.fill`. The writes include `TABLES`' buffers after the call (`gPowBlocks`) when `TABLES` was not built at
 the entry (`TablesBuilt`): a claim that builds `TABLES` writes them in blocks the call allocates and keeps
-(`GPowBuiltFresh`: none was live at the entry); a call that finds it built writes none of its buffers. -/
+(`GPowBuiltFresh`: none was live at the entry); a call that finds it built writes neither `TABLES` nor its buffers
+(`OnceLock::get_or_init` on a complete `Once` returns the value without a write). -/
 def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (kind : TableKind) (a : FillArgs) (m m' : MachineData) : Prop :=
   let ctx := reg m .rsi
   let cols := kind.fill (a.ctx kind) a.out
   ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
-      (fun p ↦ InRegions a.regions p ∨ InRange (off ctx 96) 8 p ∨ InRange (addrOf gPowTablesLabel) 56 p ∨
-        (¬ TablesBuilt m.dmem ∧ InRegions (gPowBlocks m'.dmem) p)) m.dmem m m' ∧
+      (fun p ↦ InRegions a.regions p ∨ InRange (off ctx 96) 8 p ∨
+        (¬ TablesBuilt m.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 p ∨ InRegions (gPowBlocks m'.dmem) p)))
+      m.dmem m m' ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     GPowBuiltFresh σ m.dmem m'.dmem ∧
     UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧

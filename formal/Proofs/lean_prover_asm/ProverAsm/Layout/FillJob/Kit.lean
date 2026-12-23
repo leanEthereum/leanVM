@@ -141,6 +141,13 @@ theorem inRange_off (a : BitVec 64) {i n : Nat} (hi : i < n) : InRange a n (a + 
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
+/-- `gPowBlocks` by its `Once` word. -/
+theorem _root_.ProverAsm.Statement.Build.X64.gPowBlocks_eq (d : DataMem) : gPowBlocks d =
+    if wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 then
+      (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off (addrOf gPowTablesLabel) (24 * k + 8)) 8),
+        8 * wordOf d (off (addrOf gPowTablesLabel) (24 * k)) 8)
+    else [] := rfl
+
 /-- **`TABLES`' buffers read only `TABLES`' 56 bytes.** -/
 theorem gPowBlocks_congr {d d' : DataMem}
     (h : ∀ p, InRange (addrOf gPowTablesLabel) 56 p → d.get? p = d'.get? p) : gPowBlocks d = gPowBlocks d' := by
