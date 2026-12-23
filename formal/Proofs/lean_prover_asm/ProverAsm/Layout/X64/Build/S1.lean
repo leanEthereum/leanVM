@@ -197,8 +197,9 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       exact hok.1.1.2
     have hrt := RunB.walk h hS8 hA hrs (runB_start h) hm (by decide) hw
     refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 19) (lim := dirtyB)
-      (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok (fresh2_none (by decide))
-      (fun q hq => by simp [cZ] at hq) (aligned_at (B := cZ) (g' := gOf ((22, .lit 8) :: σ0) _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩))
+      (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok
+      (fresh2_none (by decide)) (fun q hq => by simp [cZ] at hq)
+      (aligned_at (B := cZ) (g' := gOf ((22, .lit 8) :: σ0) _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩))
     · rcases ha with ha | ha
       · exact covered_all (fun _ _ => rfl) hcov (by
           rcases inLim_append.mp ha with ha | ha
@@ -233,8 +234,8 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     refine ⟨call_effB h hSr hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨rfl, rfl, rfl⟩ hr hi) hm hrsp
         (fun _ h => .inl h) (fun _ h => h.elim) hpost,
       fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cM] at hq,
-      aligned_at (B := cM) (g' := gC σ0 [(.rax, 22)] [] _ st2.data) h hA rfl rfl rfl _, fun a ha => .inl ?_, ⟨hdf2, rfl, rfl, rfl, fun j h1 h2 => ?_, hb⟩, σ',
-      ?_, ?_⟩
+      aligned_at (B := cM) (g' := gC σ0 [(.rax, 22)] [] _ st2.data) h hA rfl rfl rfl _, fun a ha => .inl ?_,
+      ⟨hdf2, rfl, rfl, rfl, fun j h1 h2 => ?_, hb⟩, σ', ?_, ?_⟩
     · rcases ha with ha | ha
       · exact covered_all (gC_gok σ0 [(.rax, 22)] [] _ st2.data) hcov (by
           rcases inLim_append.mp ha with ha | ha
@@ -336,8 +337,9 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   refine (At2.call (B := cT) (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
     (H' := fun _ _ => False) (P' := PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0)
-    hA hm ⟨hpc, hret⟩ (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ) ⟨hpre, by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw,
-      hm.df.trans hB.1⟩ rfl hok fun st2 hq => ?_).mono fun _ h => ⟨_, h⟩
+    hA hm ⟨hpc, hret⟩ (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
+      ⟨hpre, by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw, hm.df.trans hB.1⟩ rfl hok
+      fun st2 hq => ?_).mono fun _ h => ⟨_, h⟩
   obtain ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩ := hq
   rw [hrdi, h8] at hrax
   have hgC : ∀ j, j ≠ 23 → gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data j = g j := fun j hj =>

@@ -296,7 +296,8 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveB
     obtain ⟨⟨hnw, -⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     exact stat _ 8 (fun i hi => .inr (.inr (.inr (inR _ hi)))) hnw hpool.2.2.2.2.2.2.2.2.2.2.2.2.1
   · -- `GLOBAL_COLUMN_BASES`: one of the tables
-    have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈ buildTables :=
+    have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
+        buildTables :=
       List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     have hts : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
         buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++

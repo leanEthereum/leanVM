@@ -206,11 +206,13 @@ theorem s1_regionOf (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} 
       exact lab_mem (q := (poolLabel, 81, 12)) (by decide)
     | 11, hr' =>
       cases hr'
-      rw [← hb, hA.m.labels globalPanicCountLabel 11 (by show A.labels.lookup globalPanicCountLabel = some 11; rw [hl]; rfl)]
+      rw [← hb, hA.m.labels globalPanicCountLabel 11
+        (by show A.labels.lookup globalPanicCountLabel = some 11; rw [hl]; rfl)]
       exact lab_mem (q := (globalPanicCountLabel, 82, 8)) (by decide)
     | 12, hr' =>
       cases hr'
-      rw [← hb, hA.m.labels globalColumnBasesLabel 12 (by show A.labels.lookup globalColumnBasesLabel = some 12; rw [hl]; rfl)]
+      rw [← hb, hA.m.labels globalColumnBasesLabel 12
+        (by show A.labels.lookup globalColumnBasesLabel = some 12; rw [hl]; rfl)]
       exact lab_mem (q := (globalColumnBasesLabel, 76, 48)) (by decide)
     | 13, hr' =>
       cases hr'
