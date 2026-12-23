@@ -175,14 +175,6 @@ def accM (c : Call) : ProverAsm.FieldE.F192Unreduced :=
   (List.range (valueSteps c)).foldl (fun u t ↦ u.xor (ProverAsm.FieldE.mulUnreduced
     (ofE ((eqM c).getD t 0)) (ofE ((atM c).sums.getD (2 * t) 0)))) ⟨0, 0, 0⟩
 
-/-- **A dispatch's vtable** at the label `l`: its `call` slot (offset `40`) the trampoline `tramp`,
-its `48` bytes read bytes (`Rd`, so no write of the run reaches them) that do not wrap around. The
-dispatches' segments take it as a hypothesis on the entry's memory; the composition turns each into
-a field of `ProvePre`. -/
-def ProveVt (Rd : BitVec 64 → Prop) (d : DataMem) (l tramp : Label) : Prop :=
-  VtableSlotAt d (addrOf l) 40 (Kraken.label! tramp) ∧ NoWrap (addrOf l) 48 ∧
-    ∀ i < 48, Rd (addrOf l + BitVec.ofNat 64 i)
-
 /-! ## Layouts -/
 
 /-- The `usize`s `xs` from `a`, 8 bytes each. -/

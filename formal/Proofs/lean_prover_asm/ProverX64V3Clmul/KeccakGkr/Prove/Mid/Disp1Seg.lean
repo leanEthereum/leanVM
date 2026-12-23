@@ -9,9 +9,10 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Compose
 
 `folds_883`: `Folds883Stmt` for the callees' contracts `Folds883H` (`malloc`, `__tls_get_addr`
 through its PLT entry, the futex wake, `drain`'s and the trampoline's contracts on the folds job
-`FoldsDrainSpec`, `FoldsInlineSpec`, the closure's vtable), the site's walks the kit's `kitD1`,
-`kitI1`: from the groups (`c702`) to the buffer (`c731`, `c702_step`, `c724_step`), `__tls_get_addr`
-(`c731_step`, `c745_step`) and the dispatch (`disp_883`) to the `BitFold`s built (`c883`).
+`FoldsDrainSpec`, `FoldsInlineSpec`; the closure's vtable is the entry's `ProvePre.vt`), the
+site's walks the kit's `kitD1`, `kitI1`: from the groups (`c702`) to the buffer (`c731`,
+`c702_step`, `c724_step`), `__tls_get_addr` (`c731_step`, `c745_step`) and the dispatch
+(`disp_883`) to the `BitFold`s built (`c883`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -24,11 +25,10 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 variable [Host]
 
 /-- **The callees' contracts `702 → 883` takes**: `malloc`; `__tls_get_addr` and its PLT entry;
-the closure's vtable; for some stack sizes within the call's, the futex wake's, `drain`'s on the
-published folds job and the trampoline's. -/
+for some stack sizes within the call's, the futex wake's, `drain`'s on the published folds job and
+the trampoline's. -/
 def Folds883H (c : Call) : Prop :=
   MallocSpec c.rt c.S ∧ TlsGetAddrSpec c.rt c.S c.X.tb ∧ PltJmp "__tls_get_addr" ∧
-    ProveVt c.Rd c.m0.dmem foldsVt foldsTramp ∧
     ∃ Sd Si Sw : Nat, Sd + drainFrame + 8 ≤ c.S ∧ Si + 8 ≤ c.S ∧ Sw + 8 ≤ c.S ∧
       FutexWakeSpec Sw ∧ FoldsDrainSpec c.rt Sd c.X.T c.X.tbs c.X.off c.X.cell ∧
       FoldsInlineSpec c.rt Si c.X.T c.X.tbs c.X.off c.X.cell
@@ -45,9 +45,9 @@ theorem from_731 (hp : Placed WitnessProve.code k) (he : Entry c) (hH : Folds883
     (hA : At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g' st') st := by
-  obtain ⟨-, htls, hplt, hvt, Sd, Si, Sw, hSd, hSi, hSw, hwake, hdr, hin⟩ := hH
+  obtain ⟨-, htls, hplt, Sd, Si, Sw, hSd, hSi, hSw, hwake, hdr, hin⟩ := hH
   exact (c731_step hp he htls hplt hA).bind fun _ ⟨_, h⟩ ↦ (c745_step he hp h).bind
-    fun _ ⟨_, h⟩ ↦ disp_883 hp he hSd hSi hSw hwake hdr hin hvt h
+    fun _ ⟨_, h⟩ ↦ disp_883 hp he hSd hSi hSw hwake hdr hin he.vt h
 
 /-- **The `BitFold`s' dispatch** (`702 → 883`). -/
 theorem folds_883 {H : Call → Prop} (hH : ∀ c, H c → Folds883H c) : Folds883Stmt H :=
