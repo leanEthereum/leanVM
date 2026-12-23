@@ -11,9 +11,8 @@ their state before the deep layers. The model's `transform` (`transform_eq`) sta
 from `start` on the source's replicas: all of them (`C`), or those before `deep_start` (`G`), as it defers.
 `Call.winAt_final`: a window holding `G` when the plan fuses rows and `C` otherwise, on a lane-major
 message, holds `Call.final` (`transformLanes_C`, `transformLanes_G`). `Call.winAt_final_of_transform`: a
-window holding the model's buffer, for a model that defers exactly when the plan fuses rows, does.
-`Call.transform_defer`: with layers before `deep_start`, the model defers exactly when the plan fuses rows
-(`defer` and the sink set).
+window holding the model's buffer does: on a lane-major message the model defers exactly when the plan fuses
+rows (`transform_defer_lanes`, `defer` and the sink set), `deep_start = start` included.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -40,6 +39,48 @@ abbrev modelG (f : Buf) : Buf :=
 
 end Call
 
+/-! ## The model defers exactly when the plan fuses rows -/
+
+/-- The source the gathered passes leave: the replicas after a pass, else the one they were given. -/
+theorem gatheredPasses_fst (pool : Pool) (t : AdditiveNtt) (p : Plan) (firstRow held : Nat) :
+    ∀ (l : List (Nat × Nat)) (src : Source) (s : Buf × Buf),
+      (gatheredPasses pool t p firstRow held l src s).1 = if l = [] then src else .replicas
+  | [], _, _ => rfl
+  | _ :: rest, _, _ => by
+    show (gatheredPasses pool t p firstRow held rest .replicas _).1 = _
+    rw [gatheredPasses_fst pool t p firstRow held rest]
+    split <;> simp
+
+/-- A plan that reads the lanes has a gathered pass. -/
+theorem gathered_ne_nil_of_readsLanes {p : Plan} (h : p.readsLanes = true) : p.gathered ≠ [] := by
+  simp only [Plan.readsLanes, Bool.and_eq_true, decide_eq_true_eq] at h
+  unfold Plan.gathered
+  obtain ⟨k, hk⟩ : ∃ k, p.deepStart - p.start = k + 1 := ⟨p.deepStart - p.start - 1, by omega⟩
+  rw [hk, Plan.gatheredFrom]
+  simp [h.1.1]
+
+/-- **On a lane-major message the model defers exactly when the sink is set, `defer` holds and the plan fuses
+rows**: the stages before the deep pass leave the source's replicas. -/
+theorem transform_defer_lanes (pool : Pool) (logD numNtts firstRow held start : Nat) (msg : Array LeanVM.Parameters.K) (n : Nat)
+    (sink defer : Bool) (st : DeepState) :
+    (transform pool logD numNtts firstRow held start (.lanes msg n) sink defer st).2.1 =
+      (defer && (sink && (Plan.new pool.threads logD numNtts start).fusesRows)) := by
+  set p := Plan.new pool.threads logD numNtts start with hp
+  have hrep : ∀ s, (replicateSource p (gatheredPasses pool (AdditiveNtt.standard logD) p firstRow held p.gathered
+      (prepSource p (.lanes msg n) firstRow st.1).1 s).1 firstRow held
+      (gatheredPasses pool (AdditiveNtt.standard logD) p firstRow held p.gathered
+        (prepSource p (.lanes msg n) firstRow st.1).1 s).2.1).1.isReplicas = true := by
+    intro s
+    rw [gatheredPasses_fst]
+    unfold prepSource
+    by_cases hr : p.readsLanes = true
+    · simp only [gathered_ne_nil_of_readsLanes hr, ↓reduceIte, hr]
+      rfl
+    · simp only [hr, Bool.false_eq_true, ↓reduceIte]
+      split <;> rfl
+  show (defer && (sink && p.fusesRows) && _) = _
+  rw [hrep, Bool.and_true]
+
 section
 variable [Kraken.Labels] {c : Call}
 
@@ -63,8 +104,7 @@ theorem Call.winAt_final (h : Pre c) {f : Buf} {d : DataMem}
 
 /-- **The window holds `Call.final`** if it holds the model's buffer after `transform` (`transform_eq`) on a
 pool of `transform`'s threads, the lane-major message, the sink set and `defer` (`true`, as `transform`
-constant-folds it), for a plan with layers before `deep_start`: the model defers exactly when the plan fuses
-rows. -/
+constant-folds it): the model defers exactly when the plan fuses rows (`transform_defer_lanes`). -/
 theorem Call.winAt_final_of_transform (h : Pre c) (pool : Pool) (hT : pool.threads = c.T) (st : DeepState)
     {d : DataMem} (hn : 0 < c.a.numNtts) (hf : 2 ^ (c.a.N - c.a.start) ∣ c.a.firstRow)
     (hh : 2 ^ (c.a.N - c.a.start) ∣ c.a.windowRows)
@@ -73,19 +113,20 @@ theorem Call.winAt_final_of_transform (h : Pre c) (pool : Pool) (hT : pool.threa
         (Plan.new pool.threads c.a.N c.a.numNtts c.a.start).readsLanes = true)
     (hlt : 2 ^ (Plan.new pool.threads c.a.N c.a.numNtts c.a.start).logTask pool.threads ∣ c.a.firstRow ∧
       2 ^ (Plan.new pool.threads c.a.N c.a.numNtts c.a.start).logTask pool.threads ∣ c.a.windowRows)
-    (hds : c.a.start < c.plan.deepStart)
     (hw : c.WinAt (transform pool c.a.N c.a.numNtts c.a.firstRow c.a.windowRows c.a.start
       (.lanes c.a.msg.toArray c.a.nLanes) true true st).2.2.1 d) :
     c.WinAt c.final d := by
   have hs : c.a.start ≤ c.a.N := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -⟩ := h.pre
     exact hsN
-  obtain ⟨-, hdf, hm, -⟩ := transform_eq pool c.a.N c.a.numNtts c.a.firstRow c.a.windowRows c.a.start
+  have hdf := transform_defer_lanes pool c.a.N c.a.numNtts c.a.firstRow c.a.windowRows c.a.start c.a.msg.toArray
+    c.a.nLanes true true st
+  obtain ⟨-, -, hm, -⟩ := transform_eq pool c.a.N c.a.numNtts c.a.firstRow c.a.windowRows c.a.start
     (.lanes c.a.msg.toArray c.a.nLanes) true true st hn hs hf hh hwin hlt
   rw [hT] at hdf hm
   refine Call.winAt_final h (f := st.1) fun r hr l hl ↦ ?_
   have := hw r hr l hl
-  rwa [hm _ _ ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hr _⟩ hl, hdf hds, Bool.true_and,
+  rwa [hm _ _ ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hr _⟩ hl, hdf, Bool.true_and,
     Bool.true_and] at this
 
 end
