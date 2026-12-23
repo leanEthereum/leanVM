@@ -348,7 +348,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         (frame_facts h hS8 hfr).2.1
   have hpre := mle_pre h hS8 hSr (z := (zOf sponge m0).1) (by rw [hzl]; exact hL1) (by rw [hzl]; exact hL63)
     hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1, -⟩ := id hpre
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1⟩ := id hpre
   have hscm := scratch_mo h
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
@@ -393,7 +393,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact hown h1
     · exact hmd h1
     · have hp0 := hD1.2.2.2.1 q h1
-      exact hmo q hq (PoolReady.reads_mapped hready (.inl (.inl hp0)))
+      exact hmo q hq (PoolReady.reads_mapped hready (.inl hp0))
         (hF.2.2.2.2.1.2.2.2 q (.inl hp0)).2.1
     · exact hmo q hq (hscm q (inScratch_regions hi h1)).1 (hscm q (inScratch_regions hi h1)).2
     · exact hown h1
