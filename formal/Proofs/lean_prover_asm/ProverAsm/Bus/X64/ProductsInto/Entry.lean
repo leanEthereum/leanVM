@@ -17,7 +17,8 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -104,7 +105,7 @@ theorem entry_at (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_singleton] at hw
     subst hw
     have hb := entry_label_base (fsz := 48) (rest := []) (labs := elabs) (lw := gotWords 0 ["memcpy"])
-      (ret := 0) (ro := [1, 2]) (m0 := m0) (k := k) (j := 0) (by decide)
+      (ret := 0) (ro := [1, 2]) (bd := []) (m0 := m0) (k := k) (j := 0) (by decide)
     simp only [List.length_nil, Nat.add_zero] at hb
     show m0.dmem.get? (_ + BitVec.ofNat 64 (0 + i)) = _
     rw [hb, Nat.zero_add]
@@ -159,7 +160,7 @@ theorem entry_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hreg : ∀ g' : Nat → BitVec 64, (f.regions g') =
       [(g' 17, 56), (g' 18, 8), (g' 19, 32), (g' 20, 3584), (g' 21, 8)] := fun _ => rfl
-  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := rsp_sub (by omega)
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 3) (lim := [(0, 0, 48)])
     (by decide +kernel) ?_ ?_ ?_ ?_ ⟨?_, (hm.df).trans (pre_parts hpre).1, g20 ▸ hlok, by rw [g20, g21]⟩⟩
   · -- the local area and the return slot are new
