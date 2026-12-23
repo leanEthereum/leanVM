@@ -119,6 +119,10 @@ theorem wWF_ok : edgeOk2 [] cWF cS rD wWF.S0 dirtyD = true ∧ edgeOk2 σWW cWF 
 theorem wS_drain_regs : wS.S0.reg .rdi = some (.var 83) ∧ wS.S0.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
+/-- `drain`'s call leaf writes only the frame's first 8 bytes (the return address). -/
+theorem wS_mem : wS.S0.mem.all (fun w => w.r == 0 && decide (w.off + w.n ≤ 8)) = true := by
+  decide +kernel
+
 /-- **`drain`'s call to `cJ`**: `drain` writes the `Pool` below `entry` (and the buffer, outer memory). -/
 theorem wS_drain_ok : callOk2 [] [] [] cS cJ rD wS.S0 dirtyD [(rPool, 0, 256)] [] = true ∧
     (dirtyD ++ dirtyD ++ [(rPool, 0, 256)]).all (covered [] [] cS cJ) = true := by

@@ -174,11 +174,11 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
   · obtain ⟨hsa, hlive, hdisj, hnown⟩ := hts i hi
     refine ⟨hsa.of_sameOutside hk (R := fun q => d'.get? q ≠ d.get? q) (fun q hq => not_not.mp hq)
         fun j hj hm hR => hR (hs _ (.inr ⟨i, hi, inR _ hj⟩) hm),
-      fun h => hkl _ (hlive h), hdisj, fun q hq ho => ?_⟩
+      fun h => hkl _ (hlive h), hdisj, fun q hq => ⟨fun ho => ?_, (hnown q hq).2⟩⟩
     rcases hown q ho with ho | hn
-    · exact hnown q hq ho
+    · exact (hnown q hq).1 ho
     · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      have := hsa.2.2.2.2.2.2.2.2 j hj
+      have := hsa.2.2.2.2.2.2.2.2.1 j hj
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
 
@@ -211,7 +211,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
   · have hreg : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-    exact ⟨((h.2.2.2.2.1).2.2.2 i hi).2.2.2 q hq, fun hs => hF.stackScratch hstk hs hreg,
+    exact ⟨((h.2.2.2.2.1).2.2.2 i hi).2.2.2 q hq |>.1, fun hs => hF.stackScratch hstk hs hreg,
       fun hfr => (hF.byte hfr).2 hreg, fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hreg
         ⟨_, List.mem_append_left _ hIt, hin⟩⟩
   · -- the `tls_index`, one of `BuildPre`'s regions
