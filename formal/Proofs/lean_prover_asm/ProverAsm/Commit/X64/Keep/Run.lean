@@ -79,7 +79,8 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, JFrame σ0 T sc m0 (J pin)) (hJE : ∀ pin, JFree rt Sf σ0 T sc m0 (J pin))
     (hJX : ∀ pin, JFinish σ0 T sc lanes m0 msg (J pin))
-    (hsk : ∀ pin, ∃ j Jb H, SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
+    (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
+      SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧
       SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
       SinkStep rt Sr T pool wp cell sc m0 msg j H (J pin)) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
@@ -108,8 +109,8 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
         (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
           AtStop s) st := fun g st hA => by
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
-    refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, _, hL⟩ => ?_) (stop s)
-    obtain ⟨j, Jb, H, hsink, hsteps, hJR, hJT, hJS⟩ := hsk pin
+    refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
+    obtain ⟨j, Jb, H, hsink, hsteps, hJR, hJT, hJS⟩ := hsk pin hps
     refine (windows_run hp h hSr hSm htr htb hoff hmc hsink hsteps (hJF pin) hJR hJT hJS _ rfl hL).bind
       fun s hs => ?_
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
@@ -172,7 +173,8 @@ off `F`, and `2^b` rows of `rowBytes` bytes a block (`merkleJob_spec`, `sinkFoot
 `transform`'s calls (`SinkReady`) and step (`SinkStep`) of `JInst` with the model's part `keepModel`. -/
 def KeepOpen (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ∀ pin, ∃ (cx : Ctx) (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut wt : Nat) (lh : LeafHasher)
+  ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
+    ∃ (cx : Ctx) (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut wt : Nat) (lh : LeafHasher)
       (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop) (blk : Nat → List K)
       (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
     Sink.ClosureMatchesSteps rt Ss (keepSink m0) (keepJob m0 pin cx base units uptr N cut wt lh tabs Arena Free blk)
@@ -216,9 +218,9 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     (jStart fun _ => keepModel_zero) (fun _ => jFrame keepModel_frame)
     (fun _ => jFree keepModel_frame fun _ ha =>
       prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
-    (fun _ => jFinish (keepModel_finish h hl0 hl)) fun pin => ?_
+    (fun _ => jFinish (keepModel_finish h hl0 hl)) fun pin hps => ?_
   obtain ⟨cx, base, units, uptr, N, cut, wt, lh, tabs, Arena, Free, blk, Jb, H, hm, hL, hFree, hnw, hfa, hA, hIB,
-    hN, hFR, hlen, hrb, hR, hJS⟩ := hopen σ0 T pool wp sc msg m0 h pin
+    hN, hFR, hlen, hrb, hR, hJS⟩ := hopen σ0 T pool wp sc msg m0 h pin hps
   obtain ⟨hsink, hsteps⟩ := merkleJob_spec hm hL ⟨hnw, hfa⟩ hN hFR hlen hrb
   exact ⟨_, Jb, H, hsink, hsteps, hR, sinkFoot hL hFree hfa hA hIB, hJS⟩
 
