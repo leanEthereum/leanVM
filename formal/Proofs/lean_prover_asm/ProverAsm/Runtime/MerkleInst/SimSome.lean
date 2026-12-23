@@ -75,8 +75,8 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (hc : ls c t = some pc)
     (hfree : ∀ c', c' ≠ c → ls c' t = none) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (liftStep c (cstep cx p base uptr N cut fa c t) (d, ls)) (cx.advStep t x) := by
-  have e : liftStep c (cstep cx p base uptr N cut fa c t) (d, ls) =
+      (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
+  have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
       ((memStep cx base uptr N cut pc d).1,
         fun c' ↦ if c' = c then setAt (ls c) t (some (memStep cx base uptr N cut pc d).2) else ls c') := by
     simp [liftStep, cstep, hc]
@@ -194,7 +194,7 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
         (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s))) d).1 =
         putUnit uptr d (cx.sh.L s + cx.sh.H s) (g / cx.sh.R s)
           (x.1.units (cx.sh.L s + cx.sh.H s) (g / cx.sh.R s) + 2 ^ (cx.sh.K s - cx.sh.H s)) := by
-      simp only [memStep]; rw [hw, hu]
+      simp only [memStep]; rw [hw, hu, ite_eq_left hin]
     have hx2 : (cx.advStep t x).2 = upd x.2 t (memStep cx base uptr N cut (.arrive (64 - (s + 1))
         (cx.sh.L s + cx.sh.H s) (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s))) d).2 := by
       show upd x.2 t (absorbStep cx.π (x.2 t) x.1).2 = _; rw [hpc, hstep]

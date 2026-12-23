@@ -30,14 +30,14 @@ variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat
 theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat} {d : DataMem}
     {ls : Claim → MLoc} {x : Conf} (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
     (hc : ls c t = none) (hfree : ∀ c', c' ≠ c → ls c' t = none)
-    (h1 : cx.G0 ≤ t ∨ (OnceDone p d ∧ flagByte p d t ≠ 0)) :
+    (h1 : Skip cx p Arena d t) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (liftStep c (cstep cx p base uptr N cut fa c t) (d, ls)) (cx.advStep t x) := by
-  have e : liftStep c (cstep cx p base uptr N cut fa c t) (d, ls) = (d, ls) := by
-    have h2 : cstep cx p base uptr N cut fa c t (d, ls c) = (d, ls c) := by
+      (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
+  have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) = (d, ls) := by
+    have h2 : cstep cx p base uptr N cut Arena fa c t (d, ls c) = (d, ls c) := by
       simp only [cstep, hc]; rw [ite_eq_left h1]
-    show ((cstep cx p base uptr N cut fa c t (d, ls c)).1,
-        fun c' ↦ if c' = c then (cstep cx p base uptr N cut fa c t (d, ls c)).2 else ls c') = (d, ls)
+    show ((cstep cx p base uptr N cut Arena fa c t (d, ls c)).1,
+        fun c' ↦ if c' = c then (cstep cx p base uptr N cut Arena fa c t (d, ls c)).2 else ls c') = (d, ls)
     rw [h2]
     exact Prod.ext rfl (funext fun c' ↦ by by_cases h : c' = c <;> simp [h])
   have hR0 := hR
@@ -46,13 +46,14 @@ theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
     by_cases hlt : t < cx.G0
     · rcases h1 with h1 | ⟨ho, hb⟩
       · omega
-      · have hall : ∀ c', ls c' t = none := fun c' ↦ by
+      · have hlen : flagsLen p d = cx.G0 := (len_word hL.hdr hR0 ((onceDone_iff hL.hdr hR0).mp ho)).2
+        have hb : flagByte p d t ≠ 0 := hb.resolve_right fun h ↦ h ⟨⟨(hF ho).1, (hF ho).2.1⟩, hlen⟩
+        have hall : ∀ c', ls c' t = none := fun c' ↦ by
           by_cases h : c' = c
           · subst h; exact hc
           · exact hfree c' h
         rcases hLoc.2 t hall with hs | hd
         · exfalso; apply hb
-          have hlen : flagsLen p d = cx.G0 := (len_word hL.hdr hR0 ((onceDone_iff hL.hdr hR0).mp ho)).2
           unfold flagByte
           rw [(hF ho).2.2 t (by rw [hlen]; exact hlt)]
           simp [OutFlags, hs]
@@ -66,14 +67,14 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
     {c : Claim} {t : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (ht : t ∈ Ctx.claimBlocks first c)
     (hc : ls c t = none) (hfree : ∀ c', c' ≠ c → ls c' t = none)
-    (h1 : ¬ (cx.G0 ≤ t ∨ (OnceDone p d ∧ flagByte p d t ≠ 0))) :
+    (h1 : ¬ Skip cx p Arena d t) :
     Rep cx p base uptr N cut d0 Arena Free first
-      (liftStep c (cstep cx p base uptr N cut fa c t) (d, ls)) (cx.advStep t x) := by
+      (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
   have hR0 := hR
   obtain ⟨hM, hO, hP, hF, hLoc, B0, C, B, φ, hRun⟩ := hR
   have hI := hRun.inv
   have hlt : t < cx.G0 := Nat.lt_of_not_le fun h ↦ h1 (.inl h)
-  have hnf : ¬ (OnceDone p d ∧ flagByte p d t ≠ 0) := fun h ↦ h1 (.inr h)
+  have hnf : ¬ (OnceDone p d ∧ flagByte p d t ≠ 0) := fun h ↦ h1 (.inr ⟨h.1, .inl h.2⟩)
   have hiff := onceDone_iff hL.hdr hR0
   have hlen0 : OnceDone p d → flagsLen p d = cx.G0 := fun ho ↦ (len_word hL.hdr hR0 (hiff.mp ho)).2
   -- The task stands at its first step.
@@ -95,7 +96,7 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
     memStep_start_pc t _ (cx.rows_len t) (hcut ▸ cx.sh.c_le_b) _
   have hns' : ¬ AtStart (.node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut))) := by
     rintro ⟨_, _, h⟩; cases h
-  have e : liftStep c (cstep cx p base uptr N cut fa c t) (d, ls) =
+  have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
       (putNodes cx base N cut (claimMem cx p fa d t)
           (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut)),
         fun c' ↦ if c' = c then setAt (ls c) t (some (.node 64 cut (t * 2 ^ (cx.sh.b - cut))
