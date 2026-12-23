@@ -8,7 +8,8 @@ public import ProverAsm.Layout.FillJob.GAtCall
 
 - `start_of_pre`: from `FillBlockPre`, the piece's start is at its first cut `c`, given that region 0 is the frame
   (from the callees' return slot) and every other region is read-only, nonempty, not wrapping and made of bytes the
-  claims read (`FillReads`, `Block.Reads`). The regions' well-formedness and their apartness from the outer memory
+  claims read (`FillReads`, `Block.Reads`); `start_of_preG`, or one of the runtime's GOT slots (`not_outB_of_got`,
+  `frame_apart_got`: `FillBlockPre`'s `OffRt` and `GotSlots`). The regions' well-formedness and their apartness from the outer memory
   (`OutB`) come from `FillBlockPre`.
 - `leaf_same`: memory at a leaf from a cut is the start's but at the cut's dirty ranges and the leaf's, the heap
   part, the outer memory and the bytes unmapped at the start.
@@ -90,6 +91,53 @@ theorem tablesAt_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T t
 
 end
 
+/-! ## The runtime's GOT slots -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
+  {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
+  {m0 : MachineData}
+
+omit [Kraken.Labels] in
+/-- A byte off the runtime (`OffRt`) is no byte of its GOT slots. -/
+theorem ne_got_of_offRt [Kraken.Labels] {p : BitVec 64} (h : OffRt σ T tbs off lines p) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : p ≠ gotAddr l + BitVec.ofNat 64 i := by
+  rintro rfl
+  exact h.2.1 l hl i hi (by simp [InRange])
+
+/-- **A byte of a runtime GOT slot is no outer memory**: off the stack and off the job's heap (`OffRt`), mapped, not
+the runtime's, and apart from its live blocks (`GotSlots`), the workers' scratch lines among them. -/
+theorem not_outB_of_got (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+    {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+    ¬ OutB S frameSize σ T lines m0 (gotAddr l + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, -, -, -, ⟨-, -, hgot⟩, htls, ⟨hheap, -⟩, hoff, -⟩ := h
+  rintro ⟨hs | (ho | hn | ⟨j, hj, hlj⟩) | ⟨b, hb, hin⟩, -⟩
+  · exact ne_got_of_offRt (hoff _ (.inr (.inl (scratchRet_of_scratch hs)))) hl hi rfl
+  · exact (hgot.1 l hl).2.2 i hi ho
+  · have := (hgot.1 l hl).1.1 i hi
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    cases this
+  · rcases Nat.eq_zero_or_pos (lines j).2 with h0 | h0
+    · simp [lineBlock, h0, InRange] at hlj
+    · exact hgot.2.1 _ ((htls j hj).2.1 h0) l hl i hi hlj
+  · exact hgot.2.1 b (hheap b hb).1 l hl i hi hin
+
+/-- **The frame region and a runtime GOT slot are apart**: the frame's bytes are off the runtime (`OffRt`). -/
+theorem frame_apart_got (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+    (hS8 : 8 ≤ S) {l : Label} (hl : l ∈ runtimeSyms) : Apart (Fragment.fragBase m0) (frameSize + 8) (gotAddr l) 8 := by
+  have hstk : StackOk m0 S := h.2.2.2.2.1
+  have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hgw : NoWrap (gotAddr l) 8 := (h.2.2.2.2.2.2.1.2.2.1 l hl).2.1
+  refine Fragment.apart_of_disjoint (by omega) (by decide) (frame_noWrap hstk hS8 hnw) hgw fun p hf hp => ?_
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hgw hp
+  have hoff := h.2.2.2.2.2.2.2.2.2.1 (gotAddr l + BitVec.ofNat 64 i)
+  rcases inFrameB_cases hS8 hstk hnw hf with hs | hs
+  · exact ne_got_of_offRt (hoff (.inr (.inl (scratchRet_of_scratch hs)))) hl hi rfl
+  · exact ne_got_of_offRt (hoff (.inr (.inr hs))) hl hi rfl
+
+end
+
 /-! ## The start -/
 
 section
@@ -99,9 +147,83 @@ variable [Host] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {m0 : MachineData}
 
 /-- **The piece's start is at its first cut** `c`, ghosts `g` (below 18 the fixed ones): region 0 the frame region,
-every other region nonempty, not wrapping and of bytes the claims read, one that is not read-only apart from the
-others but the frame; the cut's registers, words, labels, aliases, vector registers and bounds; no born region;
-the facts. -/
+every other region nonempty, not wrapping and of bytes the claims read, or one of the runtime's GOT slots (`gotAddr`,
+8 bytes); one that is not read-only apart from the others but the frame; the cut's registers, words, labels, aliases,
+vector registers and bounds; no born region; the facts. -/
+theorem start_of_preG (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+    (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    (hg : ∀ j < 18, g j = fixedG m0 8 j) (h0 : c.rs[0]? = some (17, frameSize + 8))
+    (hdis : ∀ r r' b b' n n', 0 < r → 0 < r' → r ∉ c.ro → r ≠ r' → (c.regions g)[r]? = some (b, n) →
+      (c.regions g)[r']? = some (b', n') → b.toNat + n ≤ b'.toNat ∨ b'.toNat + n' ≤ b.toNat)
+    (hrd : ∀ r b n, 0 < r → (c.regions g)[r]? = some (b, n) →
+      (0 < n ∧ NoWrap b n ∧ ∀ i < n, FillReads kind y a (b + BitVec.ofNat 64 i)) ∨
+        ∃ l ∈ runtimeSyms, b = gotAddr l ∧ n = 8)
+    (hr : ∀ p ∈ c.regs, m0.regs.get64 p.1 = p.2.eval (c.envAt k g m0))
+    (hk : ∀ w ∈ c.words, ∀ i < w.n,
+      m0.dmem.get? ((c.envAt k g m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        some (Sym.byteOf (w.v.eval (c.envAt k g m0)) i))
+    (hl : ∀ p ∈ c.labels, (c.envAt k g m0).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (ha : ∀ p ∈ c.aliases,
+      p.1.eval (c.envAt k g m0) = (c.envAt k g m0).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hv : ∀ p ∈ c.vregs, VecOk (c.envAt k g m0) p.2 (m0.zmms.get512 p.1))
+    (hb : ∀ p ∈ c.bounds, (p.1.eval (c.envAt k g m0)).toNat < p.2)
+    (hborn : c.born = []) (hP : P g m0) :
+    At2 k m0 8 (OutB S frameSize σ T lines m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ := by
+  have hstk : StackOk m0 S := h.2.2.2.2.1
+  have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.1
+  have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hinv : FillInv kind y a d0 m0.dmem := h.2.1
+  have hgot : GotSlots σ m0.dmem := h.2.2.2.2.2.2.1.2.2
+  have hr0 : (c.regions g)[0]? = some (Fragment.fragBase m0, frameSize + 8) := by
+    rw [Cut.regions_get, h0]
+    simp only [Option.map_some, hg 17 (by decide)]
+    rfl
+  -- a region is the frame (`0`), bytes the claims read or a GOT slot
+  have hcase : ∀ r b n, (c.regions g)[r]? = some (b, n) →
+      (r = 0 ∧ b = Fragment.fragBase m0 ∧ n = frameSize + 8) ∨
+        (0 < r ∧ 0 < n ∧ NoWrap b n ∧ ∀ i < n, FillReads kind y a (b + BitVec.ofNat 64 i)) ∨
+        (0 < r ∧ ∃ l ∈ runtimeSyms, b = gotAddr l ∧ n = 8) := by
+    intro r b n hrb
+    rcases Nat.eq_zero_or_pos r with rfl | hpos
+    · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hrb
+      exact .inl ⟨rfl, hrb.1.symm, hrb.2.symm⟩
+    · exact .inr ((hrd r b n hpos hrb).imp (fun h => ⟨hpos, h⟩) fun h => ⟨hpos, h⟩)
+  have hwf : (c.envAt k g m0).WFRo := by
+    refine ⟨fun r b n hrb => ?_, fun r b n hrb i hi => ?_, fun r r' b b' n n' hnro hne hrb hrb' => ?_⟩
+    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, hw, -⟩ | ⟨-, l, hl, rfl, rfl⟩
+      · exact frame_noWrap hstk hS8 hnw
+      · exact hw
+      · exact (hgot.1 l hl).2.1
+    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩ | ⟨-, l, hl, rfl, rfl⟩
+      · exact frame_isSome hS8 hstk hnw hmap (inRange_off _ hi)
+      · exact FillInv.isSome hinv (hrd' i hi)
+      · exact (hgot.1 l hl).1.1 i hi
+    · -- a region past the frame is apart from it
+      have hfr : ∀ r b n, 0 < r → (c.regions g)[r]? = some (b, n) →
+          Apart (Fragment.fragBase m0) (frameSize + 8) b n := fun r b n hpos hrb => by
+        rcases hrd r b n hpos hrb with ⟨hn, hw, hrd'⟩ | ⟨l, hl, rfl, rfl⟩
+        · exact frame_apart_reads h hS8 hn hw hrd'
+        · exact frame_apart_got h hS8 hl
+      rcases Nat.eq_zero_or_pos r with rfl | hpos
+      · obtain ⟨-, rfl, rfl⟩ | ⟨h0, -⟩ | ⟨h0, -⟩ := hcase 0 b n hrb
+        · exact hfr r' b' n' (Nat.pos_of_ne_zero (Ne.symm hne)) hrb'
+        all_goals exact absurd h0 (Nat.lt_irrefl 0)
+      · rcases Nat.eq_zero_or_pos r' with rfl | hpos'
+        · obtain ⟨-, rfl, rfl⟩ | ⟨h0, -⟩ | ⟨h0, -⟩ := hcase 0 b' n' hrb'
+          · have := hfr r b n hpos hrb
+            unfold Apart at this
+            omega
+          all_goals exact absurd h0 (Nat.lt_irrefl 0)
+        · exact hdis r r' b b' n n' hpos hpos' hnro hne hrb hrb'
+  refine start_at hg hwf hr hk hl ha hv hb (fun r b n hrb i hi => ?_) hborn hP
+  rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩ | ⟨-, l, hl, rfl, rfl⟩
+  · exact outB_frame (inRange_off _ hi)
+  · exact not_outB_of_fillReads h (hrd' i hi)
+  · exact not_outB_of_got h hl hi
+
+/-- **The piece's start is at its first cut** `c`, every region past the frame of bytes the claims read
+(`start_of_preG`). -/
 theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -120,45 +242,8 @@ theorem start_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs 
     (hv : ∀ p ∈ c.vregs, VecOk (c.envAt k g m0) p.2 (m0.zmms.get512 p.1))
     (hb : ∀ p ∈ c.bounds, (p.1.eval (c.envAt k g m0)).toNat < p.2)
     (hborn : c.born = []) (hP : P g m0) :
-    At2 k m0 8 (OutB S frameSize σ T lines m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ := by
-  have hstk : StackOk m0 S := h.2.2.2.2.1
-  have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.1
-  have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hinv : FillInv kind y a d0 m0.dmem := h.2.1
-  have hr0 : (c.regions g)[0]? = some (Fragment.fragBase m0, frameSize + 8) := by
-    rw [Cut.regions_get, h0]
-    simp only [Option.map_some, hg 17 (by decide)]
-    rfl
-  -- a region is the frame (`0`) or bytes the claims read
-  have hcase : ∀ r b n, (c.regions g)[r]? = some (b, n) →
-      (r = 0 ∧ b = Fragment.fragBase m0 ∧ n = frameSize + 8) ∨
-        (0 < r ∧ 0 < n ∧ NoWrap b n ∧ ∀ i < n, FillReads kind y a (b + BitVec.ofNat 64 i)) := by
-    intro r b n hrb
-    rcases Nat.eq_zero_or_pos r with rfl | hpos
-    · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hrb
-      exact .inl ⟨rfl, hrb.1.symm, hrb.2.symm⟩
-    · exact .inr ⟨hpos, hrd r b n hpos hrb⟩
-  have hwf : (c.envAt k g m0).WFRo := by
-    refine ⟨fun r b n hrb => ?_, fun r b n hrb i hi => ?_, fun r r' b b' n n' hnro hne hrb hrb' => ?_⟩
-    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, hw, -⟩
-      · exact frame_noWrap hstk hS8 hnw
-      · exact hw
-    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
-      · exact frame_isSome hS8 hstk hnw hmap (inRange_off _ hi)
-      · exact FillInv.isSome hinv (hrd' i hi)
-    · rcases hcase r b n hrb with ⟨rfl, rfl, rfl⟩ | ⟨hpos, hn, hw, hrd⟩
-      · rcases hcase r' b' n' hrb' with ⟨rfl, -⟩ | ⟨-, hn', hw', hrd'⟩
-        · exact absurd rfl hne
-        · exact frame_apart_reads h hS8 hn' hw' hrd'
-      · rcases hcase r' b' n' hrb' with ⟨rfl, rfl, rfl⟩ | ⟨hpos', -⟩
-        · have := frame_apart_reads h hS8 hn hw hrd
-          unfold Apart at this
-          omega
-        · exact hdis r r' b b' n n' hpos hpos' hnro hne hrb hrb'
-  refine start_at hg hwf hr hk hl ha hv hb (fun r b n hrb i hi => ?_) hborn hP
-  rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
-  · exact outB_frame (inRange_off _ hi)
-  · exact not_outB_of_fillReads h (hrd' i hi)
+    At2 k m0 8 (OutB S frameSize σ T lines m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ :=
+  start_of_preG h hS8 hg h0 hdis (fun r b n hr hrb => .inl (hrd r b n hr hrb)) hr hk hl ha hv hb hborn hP
 
 end
 
