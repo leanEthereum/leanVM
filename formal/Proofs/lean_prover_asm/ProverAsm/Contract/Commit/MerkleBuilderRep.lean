@@ -109,10 +109,59 @@ theorem builderAt_of_rep (hL : Layout p np uptr N cut Arena Free)
     rw [← huptr j hj]
     exact hrep.units_eq j u hin k hk
 
-end
+/-- A word of the header reads the same in memories that agree on the header. -/
+theorem hdr_word {d' : DataMem} (hs : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
+    {o n : Nat} (hon : o + n ≤ mbBytes) : wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n :=
+  wordOf_congr fun i hi ↦ by rw [add_ofNat_add]; exact hs _ (by omega)
+
+/-- **A representation, anchored at any memory that agrees on the builder**: memory `d'` that agrees with
+`d` on the header, the nodes and counters and, once allocated, the flags' block represents what `d`
+represents, from the start memory `d'` itself. Only the header's `Once` word and flags' count are the places';
+every other byte outside the builder is the start memory's. -/
+theorem rep_reanchor (hR : Rep cx p np uptr N cut d0 Arena Free first (d, ls) x) {d' : DataMem}
+    (hs : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
+    (hb : ∀ q, InBuilder np uptr N cut q → d'.get? q = d.get? q)
+    (hf : OnceDone p d → ∀ i < flagsLen p d,
+      d'.get? (flagsPtr p d + BitVec.ofNat 64 i) = d.get? (flagsPtr p d + BitVec.ofNat 64 i)) :
+    Rep cx p np uptr N cut d' Arena Free first (d', ls) x := by
+  obtain ⟨hm, hout, hptr, hfl, hloc, hrun⟩ := hR
+  have hhdr : ∀ {o n : Nat} {q : BitVec 64}, o + n ≤ mbBytes → (q - (p + BitVec.ofNat 64 o)).toNat < n →
+      d'.get? q = d.get? q := fun hon hq ↦ by
+    rw [eq_hdr hq]; exact hs _ (by omega)
+  have hP : flagsPtr p d' = flagsPtr p d := by
+    unfold flagsPtr; rw [hdr_word hs (by decide)]
+  have hN : flagsLen p d' = flagsLen p d := hdr_word hs (by decide)
+  have hO : OnceDone p d' ↔ OnceDone p d := by
+    unfold OnceDone; rw [hdr_word hs (by decide)]
+  refine ⟨⟨hm.numLeaves_eq, hm.cut_eq, fun j i hin k hk ↦ ?_, fun j u hin k hk ↦ ?_⟩,
+    fun q h1 h2 h3 h4 ↦ ?_, fun i hi ↦ ?_, fun ho ↦ ?_, hloc, hrun⟩
+  · have e := hm.nodes_eq j i hin k hk
+    split
+    · rename_i v hv
+      rw [hv] at e
+      rw [hb _ (.inl ⟨j, i, hin, inRange_add hk⟩)]; exact e
+    · rfl
+  · rw [hb _ (.inr ⟨j, u, hin, inRange_add hk⟩)]; exact hm.units_eq j u hin k hk
+  · have e := hout q h1 h2 h3 h4
+    simp only [Out] at e ⊢
+    split
+    · rename_i hq; rw [ite_eq_left hq] at e; rw [hhdr (o := mbOnce) (by decide) hq]; exact e
+    · rename_i hq
+      split
+      · rename_i hq'; rw [ite_eq_right hq, ite_eq_left hq'] at e
+        rw [hhdr (o := mbFlagsLen) (by decide) hq'.1]; exact e
+      · rfl
+  · show (d'.get? _).isSome = true
+    rw [hs _ (by unfold mbFlagsPtr mbBytes; omega)]; exact hptr i hi
+  · obtain ⟨hnw, har, hby⟩ := hfl (hO.mp ho)
+    rw [hP, hN]
+    exact ⟨hnw, har, fun i hi ↦ by rw [hf (hO.mp ho) i hi]; exact hby i hi⟩
 
 end
 
+end
+
+#guard_axioms rep_reanchor
 #guard_axioms once_of_rep
 #guard_axioms builderAt_of_rep
 
