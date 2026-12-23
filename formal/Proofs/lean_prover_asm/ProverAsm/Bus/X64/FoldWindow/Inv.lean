@@ -1,0 +1,189 @@
+module
+
+public import ProverAsm.Bus.X64.FoldWindow.Row
+public import ProverAsm.Bus.X64.FoldWindow.Iter
+public import ProverAsm.Bus.X64.LayoutTables.Kit
+public import ProverAsm.Bus.X64.LayoutTables.Heap
+public import ProverAsm.Commit.X64.Merkle.Eval
+
+/-!
+# `fold_scalar`'s window: the loops' invariants
+
+From `h7` on every cut knows the runs' buffer and count (`SrchB`), the rows' `Vec` and the challenge at
+ghosts 25 and 26 (`B1`), the rows done at the output (`Done`: the first `k` rows from the base), and
+the rows' iterator at the next row (`It`, over `Iter.ItOk` and the peek's registers `PeekOk`). In a
+slot (`Sl`: its address at ghost 43, its scalars at 44, those left after it at 33) the cuts of a
+row's half (`QH`) know the rows staged at the frame's 96 (`Staged`) and the slot's scalars left (45);
+the slot's copy (`QC`) the slot's rows staged whole.
+-/
+
+namespace ProverAsm.Bus.X64.FoldWindow
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
+
+@[expose] public section
+
+/-- A flag: a register's low byte. -/
+def flag (x : BitVec 64) : Nat := x.toNat % 256
+
+/-- The peek's registers: R15 its state (`0` none, `1` peeked into R9, `2` the rows done), R11 the
+next run's address; run `ν` the next one. -/
+def PeekOk (id : List (Nat × Nat)) (m0 : MachineData) (ν pk : Nat) (r9 r11 : BitVec 64) : Prop :=
+  pk ≤ 2 ∧ ν ≤ id.length ∧ (pk = 0 → r11 = pA m0 + BitVec.ofNat 64 (16 * ν)) ∧
+    (pk = 1 → (ν < id.length ∧ r9 = pA m0 + BitVec.ofNat 64 (16 * ν) ∧
+        r11 = pA m0 + BitVec.ofNat 64 (16 * (ν + 1))) ∨
+      (ν = id.length ∧ r9 = 0#64 ∧ r11 = pA m0 + BitVec.ofNat 64 (16 * ν)))
+
+/-- **The rows' iterator at the next row `p`** of the rows `.. E`, its front's flag `fl`: the
+front's rows (R13, R14), the position (RBP), the peek (R15, R9, R11), and once a run is out the
+rows' `Vec` and the challenge in R12 and R8 (ghosts 41, 42). -/
+def It (id : List (Nat × Nat)) (m0 : MachineData) (E p fl : Nat) (g : Nat → BitVec 64) : Prop :=
+  ∃ ν, ItOk id E p fl (g 35).toNat (g 36).toNat (g 37).toNat (g 38).toNat ν ∧
+    PeekOk id m0 ν (g 38).toNat (g 39) (g 40) ∧ (fl ≠ 2 → g 41 = vA m0 ∧ g 42 = xA m0)
+
+/-- From `h7` on: the runs' buffer and count, the rows' `Vec` and the challenge (ghosts 25, 26). -/
+def B1 (id : List (Nat × Nat)) (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
+  SrchB id m0 g ∧ g 25 = vA m0 ∧ g 26 = xA m0
+
+/-- **The rows done**: the first `k` rows from the base at the output. -/
+def Done (values : Array E) (r : E) (id : List (Nat × Nat)) (base : Nat) (m0 : MachineData) (k : Nat)
+    (d : MachineData) : Prop :=
+  EsAt d.dmem (reg m0 .rdx) (rowsL values r id base k)
+
+/-- **The slot** of the rows `k0 ..`: its address (ghost 43), its scalars (44), the scalars left after
+it (33), the next slot's address (32). -/
+structure Sl (n : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (k0 : Nat) : Prop where
+  lt : k0 < n
+  a : g 43 = reg m0 .rdx + BitVec.ofNat 64 (96 * k0)
+  sz : (g 44).toNat = min 8 (4 * (n - k0))
+  left : (g 33).toNat = 4 * (n - k0) - (g 44).toNat
+  next : g 32 = g 43 + BitVec.ofNat 64 (24 * (g 44).toNat)
+
+/-- **The rows staged**: `j` rows from `b` at the frame's 96. -/
+def Staged (values : Array E) (r : E) (id : List (Nat × Nat)) (g : Nat → BitVec 64) (b j : Nat)
+    (d : MachineData) : Prop :=
+  EsAt d.dmem (g 17 + BitVec.ofNat 64 96) (rowsL values r id b j)
+
+/-- **A slot's half**: `j` of the slot's rows from `k0` staged, the slot's scalars left (ghost 45),
+the stage's next half (46), the iterator at the next row. -/
+structure QH (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat) (m0 : MachineData)
+    (k0 j fl : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  b1 : B1 id m0 g
+  sl : Sl n m0 g k0
+  left : (g 45).toNat + 4 * j = (g 44).toNat
+  stg : g 46 = g 17 + BitVec.ofNat 64 (96 + 96 * j)
+  done : Done values r id base m0 k0 d
+  staged : Staged values r id g (base + k0) j d
+  it : It id m0 (base + n) (base + k0 + j) fl g
+
+/-- **A slot's head**: `k` rows done, the scalars left at ghost 33, the next slot's address at 32. -/
+def Q7 (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat) (m0 : MachineData)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  B1 id m0 g ∧ ∃ k, k < n ∧ (g 33).toNat = 4 * (n - k) ∧ g 32 = reg m0 .rdx + BitVec.ofNat 64 (96 * k) ∧
+    Done values r id base m0 k d ∧ It id m0 (base + n) (base + k) (flag (g 34)) g
+
+/-- The kinds of the regions `rs1`: `rs0`'s, the rows' `Vec` and the challenge. -/
+def ks1 : List Kd := ks0 ++ [.obj, .obj]
+
+/-- **A slot's copy**: its rows staged whole. -/
+structure QC (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat) (m0 : MachineData)
+    (k0 fl : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  b1 : B1 id m0 g
+  sl : Sl n m0 g k0
+  done : Done values r id base m0 k0 d
+  staged : Staged values r id g (base + k0) ((g 44).toNat / 4) d
+  it : It id m0 (base + n) (base + k0 + (g 44).toNat / 4) fl g
+
+end
+
+/-! ## Flags -/
+
+public section
+
+theorem flag_merge (x y : BitVec 64) : flag (BinOp.apply .merge .W8 x y) = y.toNat % 256 := by
+  show (x.replaceLow (low .W8 y)).toNat % 256 = _
+  rw [ProverAsm.Commit.X64.Merkle.toNat_replaceLow8, toNat_low]
+  simp only [Width.bits]
+  omega
+
+theorem flag_lit {c : Nat} (hc : c < 256) : flag (BitVec.ofNat 64 c) = c := by
+  unfold flag; rw [BitVec.toNat_ofNat]; omega
+
+/-- A byte compared to `c`. -/
+theorem eq8_lit (x : BitVec 64) {c : Nat} (hc : c < 256) :
+    CmpOp.apply .eq .W8 x (BitVec.ofNat 64 c) = decide (flag x = c) := by
+  simp only [CmpOp.apply]
+  by_cases h : flag x = c
+  · simp only [h, decide_true, beq_iff_eq]
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_low, toNat_low]
+    unfold flag at h
+    simp only [Width.bits, BitVec.toNat_ofNat]
+    omega
+  · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]
+    intro he
+    have := congrArg BitVec.toNat he
+    rw [toNat_low, toNat_low] at this
+    unfold flag at h
+    simp only [Width.bits, BitVec.toNat_ofNat] at this
+    omega
+
+/-- A byte's low bit clear. -/
+theorem and8_one (x : BitVec 64) :
+    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (flag x % 2 = 0) := by
+  simp only [CmpOp.apply, BinOp.apply]
+  have e : (low .W8 (ext .W8 (low .W8 x &&& low .W8 (BitVec.ofNat 64 1)))).toNat = flag x % 2 := by
+    rw [toNat_low]
+    simp only [ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and, toNat_low, BitVec.toNat_ofNat, flag]
+    rw [show (1 : Nat) % 2 ^ 64 % 2 ^ 8 = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  by_cases h : flag x % 2 = 0
+  · simp only [h, decide_true, beq_iff_eq]
+    apply BitVec.eq_of_toNat_eq
+    rw [e, h, toNat_low]; rfl
+  · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]
+    intro he
+    have := congrArg BitVec.toNat he
+    rw [e, toNat_low] at this
+    exact h (by simpa using this)
+
+end
+
+/-! ## Scalars in memory -/
+
+public section
+
+theorem esBytes_append (xs ys : List E) :
+    (xs ++ ys).flatMap E.toBytes = xs.flatMap E.toBytes ++ ys.flatMap E.toBytes := List.flatMap_append
+
+/-- **Scalars, then more after them.** -/
+theorem esAt_append {d : DataMem} {a : BitVec 64} {xs ys : List E} (h : EsAt d a xs)
+    (hy : EsAt d (a + BitVec.ofNat 64 (24 * xs.length)) ys) (hnw : NoWrap a (24 * (xs.length + ys.length))) :
+    EsAt d a (xs ++ ys) := by
+  refine ⟨by simpa [Nat.mul_add] using hnw, fun j hj => ?_⟩
+  simp only [esBytes_append, List.length_append, LayoutTables.esBytes_length] at hj ⊢
+  by_cases hj1 : j < 24 * xs.length
+  · rw [List.getElem_append_left (by rw [LayoutTables.esBytes_length]; omega)]
+    exact h.2 j (by rw [LayoutTables.esBytes_length]; omega)
+  · rw [List.getElem_append_right (by rw [LayoutTables.esBytes_length]; omega)]
+    have := hy.2 (j - 24 * xs.length) (by rw [LayoutTables.esBytes_length]; omega)
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * xs.length + (j - 24 * xs.length) = j by omega] at this
+    rw [this]
+    simp only [LayoutTables.esBytes_length]
+
+/-- Scalars whose bytes a change of memory missed. -/
+theorem esAt_keep {d d' : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs)
+    (hk : ∀ i < 24 * xs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    EsAt d' a xs :=
+  ⟨h.1, fun i hi => by
+    rw [hk i (by rw [LayoutTables.esBytes_length] at hi; exact hi)]
+    exact h.2 i hi⟩
+
+theorem esAt_nil (d : DataMem) (a : BitVec 64) : EsAt d a [] :=
+  ⟨by unfold NoWrap; have := a.isLt; simp; omega, fun i hi => by simp at hi⟩
+
+end
+
+end ProverAsm.Bus.X64.FoldWindow
