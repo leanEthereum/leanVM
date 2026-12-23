@@ -210,7 +210,8 @@ theorem pre_of_quiet {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
         subst ht
         rw [hR.inv.climbed s g t' hφ] at e; cases e
     · exact hnd e
-  exact ⟨B, φ, hR.restart hQ⟩
+  exact ⟨B, φ, hR.restart hQ fun t hl hB ↦ (hq t).elim (fresh_of_run hR hl) fun e ↦
+    absurd (e.symm.trans (hR.fresh t hl hB)).symm (Ctx.freshPc_ne_done _ _)⟩
 
 /-- **A quiet representation is a dispatch's start** (`Ctx.MPreL`), for any `first`. -/
 theorem mpre_of_quiet {first first' : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
