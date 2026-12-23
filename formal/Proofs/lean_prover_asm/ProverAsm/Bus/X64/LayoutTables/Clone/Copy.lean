@@ -102,7 +102,7 @@ theorem built_call (hB : Built rt σ0 m0 σ d h t xs) {σ' : RtState} (hrt : RtO
     fun b hb => ?_⟩
   rcases List.mem_append.mp hb with hb | hb
   · exact hn b hb
-  · exact Col.newBlk_step (hnew b hb) hk hown
+  · exact (hnew b hb).step hk hown
 
 /-- A block of the copy or a spare one is live and new. -/
 theorem built_live (hB : Built rt σ0 m0 σ d h t xs) {b : BitVec 64 × Nat} (hb : b ∈ xs ++ t.blocks) :
@@ -247,7 +247,7 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2⟩, fun p hp ho => ?_,
     fun p hp => (hrt.2 p hp).elim .inl .inr, r0, r8, r16, hnode, hent, hperm,
     ⟨fun b hb => ⟨(hnew b hb).1, (hnew b hb).2.1, fun i hi => ⟨((hnew b hb).2.2 i hi).1.imp id .inl,
-      ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf⟩
+      ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, .of_eq hl⟩, hdf⟩
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := p) (n := 24)
       (by unfold InRange at hp; rw [BitVec.toNat_sub] at hp
           have := ((pre_parts hpre).2.2.2.2.2.2.2.2.2.1 _ List.mem_cons_self).1.1

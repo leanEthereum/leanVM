@@ -315,7 +315,7 @@ theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     obtain rfl : r = 5 := by omega
     rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact Col.blk_ok hrt (by norm_num) hlive5 hnb5
+    exact Term.blk_ok hrt (by norm_num) hlive5 hnb5
   -- the source's key `i` and value at the cut
   obtain ⟨a, keys, es⟩ := n
   have hsrc := src_at hpre hS hA hc
@@ -334,10 +334,10 @@ theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
   -- the value
   have hv : EsAt st'.data.dmem (off (g 20) (272 + 24 * ks.length)) [key.2.2] := by
-    refine Col.esAt_of_limbs ?_ fun j => ?_
+    refine esAt_of_limbs ?_ fun j => ?_
     · unfold NoWrap at hnw5 ⊢
       rw [off, toNat_add_ofNat _ _ (by omega)]; omega
-    · have hlimb := Col.esAt_limb hval j
+    · have hlimb := esAt_limb hval j
       rw [← off, off_off] at hlimb
       have hw' := hwr (272 + 24 * ks.length + 8 * j.val, .load 4 (272 + 24 * ks.length + 8 * j.val) 8) (by
         obtain ⟨j, hj⟩ := j
