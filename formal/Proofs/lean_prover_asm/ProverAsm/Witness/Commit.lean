@@ -968,14 +968,15 @@ theorem claimEff_wr_get (c : Claim) (d : DataMem) (q : BitVec 64) :
 
 /-- **The writing sink's calls are admissible**: each claim writes `1` at `0x61000`, a byte of the job's word
 there; concurrent claims race on it only as an aligned word written with the same byte, so they commute. -/
-theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
+theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
+    {blk : Nat → List K} (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
     (hR : ∀ c d d', Ready c d → Kept d d' → Ready c d') (hI : ∀ d d', Inv d → Kept d d' → Inv d')
     (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
     (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) (n : Nat)
     (hW : J 0x61000 ∧ ¬ InRegions rs 0x61000 ∧ ¬ Free 0x61000)
     (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
-    SinkAdmissible σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n := by
+    SinkAdmissible exe rt Ss sink j first k blk σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ p ↦ p = 0x61000, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
@@ -1238,7 +1239,7 @@ theorem sinkCall_clauses :
 
 /-- **`transform`'s preconditions hold, with a sink** whose job bytes are a live block that its heap keeps. -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr := by
+    TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩, fun _ ↦ jobBytes_off_stack,
@@ -1267,7 +1268,10 @@ theorem transform_pre :
       ⟨by unfold jobBytes InRange; decide, ?_, ?_⟩ (by decide),
     fun _ _ _ ↦ rfl,
     ⟨fun b hb ↦ by simp [jobHeap] at hb; subst hb; exact ⟨by simp [σ], fun _ ↦ jobBytes_offRt⟩,
-      fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩⟩
+      fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩,
+    fun i hi b hb ↦ by
+      simp only [jobHeap, List.mem_singleton] at hb; subst hb
+      unfold InRange off; simp only [aTr] at hi ⊢; bv_omega⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
@@ -1418,7 +1422,9 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ht, vtablesAt_commit, claimOnceVtableAt_dm, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
-    rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panicRc)⟩
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
+      (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc)⟩
   · exact regions_of _ _ _ (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)

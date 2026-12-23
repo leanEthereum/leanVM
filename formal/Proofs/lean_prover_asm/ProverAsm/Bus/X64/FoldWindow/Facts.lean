@@ -22,7 +22,8 @@ namespace ProverAsm.Bus.X64.FoldWindow
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
-open ProverAsm.Bus.X64 (word_of_usizeAt bytes_of_usizeAt word_of_bytes)
+open ProverAsm.Bus.X64 (word_of_usizeAt bytes_of_usizeAt)
+open ProverAsm.Commit.X64 (word_of_bytes)
 
 @[expose] public section
 
@@ -305,7 +306,7 @@ theorem tab_facts (hI : Inp S identity values r base n m0) {t : Label × List UI
     NoWrap (lab t.1) t.2.length ∧ Mapped m0.dmem (lab t.1) t.2.length ∧
       Apart (lab t.1) t.2.length (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       ∀ a, InRange (lab t.1) t.2.length a → ¬InRange (reg m0 .rdx) (outN n) a := by
-  obtain ⟨⟨-, ⟨hm, hnw, hap⟩, -⟩, hra⟩ := table_at hI ht
+  obtain ⟨⟨-, hm, hnw, hap⟩, hra⟩ := table_at hI ht
   exact ⟨hnw, hm, hap, fun a h1 h2 => hra a ⟨_, List.mem_singleton_self _, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩⟩
 
 /-- A label region: not wrapping, data memory, apart from the stack, no byte of it the output's. -/

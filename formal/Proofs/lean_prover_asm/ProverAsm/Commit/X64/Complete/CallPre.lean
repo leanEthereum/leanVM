@@ -58,7 +58,7 @@ theorem table_keep {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nod
     {i : Nat} (hi : i < t.2.length) :
     d.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) =
       c.m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := hp.tables t ht
+  obtain ⟨-, -, hnw, hap⟩ := hp.tables t ht
   refine hp.fr_keep hst hN hF (hp.not_scratch hnw hap hi) fun r hr hin => ?_
   exact not_inRange_of_apart' (hp.apartTables r hr t ht) (hp.offRs r hr).1 hnw hin (inRange_add _ hi)
 
@@ -134,16 +134,15 @@ theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes u
   obtain ⟨onw, oap, oat, og, omap⟩ := hp.np_sub (x := c.nodeAddr (j + 1) (f / 2)) (n := 32 * (m / 2))
     (by omega) (by omega)
   have hz : zeroStateTable ∈ absorbTables := List.mem_cons_self
-  obtain ⟨-, ⟨zmap, znw, zap⟩, -⟩ := hp.tables _ hz
+  obtain ⟨-, zmap, znw, zap⟩ := hp.tables _ hz
   have hNB := hp.nodesBound
   have hnb : 32 * c.len < 2 ^ 63 := hNB
   refine ⟨hdf, callee_stackOk hp.stackOk hp.stack hrsp hk, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_⟩
   · -- the tables, as at the entry
     have ht' : t ∈ absorbTables := List.mem_cons_of_mem _ ht
-    obtain ⟨tb, ⟨tmap, tnw, tap⟩, tal⟩ := hp.tables t ht'
-    refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (tmap i hi), tnw, callee_apart hp.stackOk hp.stack hrsp tap⟩,
-      tal⟩
+    obtain ⟨⟨tb, tal⟩, tmap, tnw, tap⟩ := hp.tables t ht'
+    refine ⟨⟨fun i hi => ?_, tal⟩, fun i hi => hk _ (tmap i hi), tnw, callee_apart hp.stackOk hp.stack hrsp tap⟩
     rw [hp.table_keep hst hN hF ht' hi]
     exact tb i hi
   · show (reg d .r9).toNat % 32 = 0

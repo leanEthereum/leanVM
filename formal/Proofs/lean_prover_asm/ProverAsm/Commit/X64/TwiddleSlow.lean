@@ -234,7 +234,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
   have T : ∀ l bs, (l, bs) ∈ twiddleTables → ∀ n, bs.length = n →
       Mapped m.dmem (lab l) n ∧ NoWrap (lab l) n ∧ Apart (fbase m) 32 (lab l) n := by
     intro l bs ht n hn
-    obtain ⟨-, ⟨hM, hW, hA⟩, -⟩ := htab _ ht
+    obtain ⟨-, hM, hW, hA⟩ := htab _ ht
     subst hn
     refine ⟨hM, hW, ?_⟩
     have hA : Apart (lab l) bs.length (fbase m) 32 := hA
@@ -300,7 +300,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     congr 2
     apply BitVec.eq_of_toNat_eq
     simp [Sym.eval]
-  have hB : ∀ l bs, (l, bs) ∈ twiddleTables → BytesAt m.dmem (lab l) bs := fun l bs ht => (htab _ ht).1
+  have hB : ∀ l bs, (l, bs) ∈ twiddleTables → BytesAt m.dmem (lab l) bs := fun l bs ht => (htab _ ht).1.1
   have hB0 := hB _ _ (show (".LCPI638_0", [0, 1, 2, 3].flatMap wordBytes) ∈ twiddleTables by simp [twiddleTables])
   have hB1 : BytesAt m.dmem (lab ".LCPI638_1") ([4].flatMap wordBytes) := by
     simpa using hB _ _ (show (".LCPI638_1", wordBytes 4) ∈ twiddleTables by simp [twiddleTables])
@@ -314,7 +314,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     simpa using hB _ _ (show (".LCPI638_5", wordBytes 16) ∈ twiddleTables by simp [twiddleTables])
   have hal : (lab ".LCPI638_0").toNat % 32 = 0 := by
     have := (htab _ (show (".LCPI638_0", [0, 1, 2, 3].flatMap wordBytes) ∈ twiddleTables by
-      simp [twiddleTables])).2.2
+      simp [twiddleTables])).1.2
     exact (by simpa [Statement.tableAlign] using this : (Kraken.label! ".LCPI638_0").toBitVec.toNat % 32 = 0)
   have halign : ((alignFact 2 32).1.eval env).toNat < (alignFact 2 32).2 := by
     simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -470,7 +470,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
         rw [(q13_pushes i hi).1]
         rfl
       tab := fun t ht => by
-        obtain ⟨hB, ⟨hM, hW, hA⟩, -⟩ := htab t ht
+        obtain ⟨⟨hB, -⟩, hM, hW, hA⟩ := htab t ht
         have hA : Apart (Kraken.label! t.1).toBitVec t.2.length (fbase m) (24 + 8) := hA
         exact ⟨bytesAt_keep hout hf24 hW (ap24 hA) hB, mapped_keep hout hf24 hW (ap24 hA) hM, hW⟩ }
   -- The 16-wide loop's head.

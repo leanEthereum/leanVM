@@ -770,6 +770,114 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
 def claimEff (be : Nat → DataMem → DataMem) (c : Claim) (d : DataMem) : DataMem :=
   (List.range' c.start (c.stop - c.start)).foldl (fun d i ↦ be i d) d
 
+/-- The machine's part of `SinkSpec`'s precondition at a call of the sink `sink` on the rows `xs` from row
+`first`, with `S` bytes of stack, the runtime at `σ`, the job's bytes `J` and heap `H`: the arguments, the
+stack and the runtime, without the job's model clauses (`Inv`, `Pre`, `Done`, `Fits`), which a call in a
+concurrent dispatch meets in the model's state (`SinkCodeSteps.start`). -/
+def SinkCallAt [Kraken.Labels] (rt : Runtime) (S : Nat) (sink : Sink) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (σ : RtState) (first : Nat) (xs : List K) (m : MachineData) :
+    Prop :=
+  RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
+    (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
+    (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
+    OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
+    GotApart (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)) ∧
+    ∀ i < 8 * xs.length, ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off (reg m .rdx) i)
+
+/-- The byte `q` is the job's: one of its bytes `J` or a byte of a block of its heap `H` read from `d`. -/
+def JobByte (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) (q : BitVec 64) :
+    Prop :=
+  J q ∨ ∃ b ∈ H d, InRange b.1 b.2 q
+
+/-- **The sink's code realizes its claims' steps, call by call**: the sink-level form of the pool's
+`CodeSteps`, from which the proof of the dispatching function (`transform`) builds `StepsRealized` for its
+own trampoline, a claim's run being its blocks' sink calls between its own code on its rows. A claim `c`
+of the dispatch's `n` tasks among `T` workers runs the steps `steps c`, which are its blocks' steps
+`bsteps c i` one after the other; block `i`'s call hands the sink the rows `blk f` from row
+`f = first + i * 2^k`. The job relates the machine's memory to the model's state by `Rep`, which reads only
+the job's bytes (`JobByte`); `Bl c i` is the claim's local state at the start of block `i`; the sink's
+call for block `i` from `m0` with the runtime at `σ` is cut into segments (`segs c i`), with boundaries
+`At c i σ m0` and access sets `Rd`, `Wr`.
+
+- `init`, `reads`, `final`: `Rep` holds of every memory in `Pre` with the first local states, survives
+  any change outside the job's bytes that keeps mapped memory mapped (the dispatching function's own
+  writes, the pool's), and gives the model's memory up to `Same` on the job's bytes;
+- `split`, `bl0`, `flat`: the claim's steps are its blocks', its first block starts at `l0 c`, and the
+  segments of a block's call run one after the other are the block's steps;
+- `start`: a call of the sink for block `i` of claim `c` (`SinkCallAt`), from memory that `Rep`
+  relates to a state where the claim is at the start of block `i` and the model meets the sink's
+  invariant and the block's `Pre`, not done and fitting, is at its boundary `0`;
+- `rep`, `seg`, `stable`: as `CodeSteps`', the segment's accesses before its last atomic confined to
+  `Rd` and `Wr` (`SegStepIn`: the prover's own code instruction by instruction, `step1In`, the
+  functions with machine proofs it calls among it; `memcpy`, `memset`, `calloc` and `Once::call` one
+  step each, within their contracts' regions), and the call's stack and rows unchanged by the others;
+- `wrIn`: the call writes only the job's bytes, its stack, and the runtime's or unmapped memory;
+- `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
+  model state, a byte of the job's one may write the other may neither read nor write, but for the
+  `Once` words `O`, and the access sets survive the others' steps;
+- `atomicOnly`: no access set holds a byte of a word of `L` (in the boundary's memory): the call
+  accesses those words only by the atomic instruction that ends a segment;
+- `done`: at the last boundary the call returns as `SinkSpec`'s postcondition says, the claim's local
+  state at the start of block `i + 1`. -/
+structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+    (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
+    (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
+    (bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (Pre : DataMem → Prop) (Same : DataMem → DataMem → Prop)
+    (Rep : DataMem → DataMem × (Claim → Loc) → Prop) (Bl : Claim → Nat → Loc → Prop)
+    (Rd Wr : Claim → Nat → RtState → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop)
+    (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
+    (At : Claim → Nat → RtState → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop) :
+    Prop where
+  init : ∀ d, Pre d → Rep d (d, l0)
+  reads : ∀ M M' s, Rep M s → Kept M M' → (∀ q, JobByte J H M q → M'.get? q = M.get? q) → Rep M' s
+  final : ∀ M s, Rep M s → ∃ d, Same d s.1 ∧ ∀ q, JobByte J H M q → M.get? q = d.get? q
+  split : ∀ c, steps c = (List.range' c.start (c.stop - c.start)).flatMap (bsteps c)
+  bl0 : ∀ c, Bl c c.start (l0 c)
+  flat : ∀ c i, (segs c i).flatten = bsteps c i
+  start : ∀ c i σ m0 s, ClaimOf T n c → c.start ≤ i → i < c.stop →
+    SinkCallAt rt S sink J H σ (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) m0 →
+    Rep m0.dmem s → Bl c i (s.2 c) → j.Inv s.1 → j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 →
+    ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
+    At c i σ m0 0 ⟨m0, sink.entry⟩ s
+  rep : ∀ c i σ m0 b st s, At c i σ m0 b st s → Rep st.data.dmem s
+  seg : ∀ c i σ m0 b st s, b < (segs c i).length → At c i σ m0 b st s →
+    let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
+    Eventually (SegStepIn exe rt (Rd c i σ m0 b s) (Wr c i σ m0 b s))
+      (fun st₁ ↦ AtStop st₁ ∨
+        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
+        At c i σ m0 (b + 1) st₁ s') st
+  wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
+    JobByte J H s.1 q ∨ scratch m0 S q ∨ σ.own q ∨ (m0.dmem.get? q).isNone
+  excl : ∀ c c' i i' σ σ' m0 m0' b b' st st' s q, Concurrent c c' →
+    At c i σ m0 b st s → At c' i' σ' m0' b' st' s → Wr c i σ m0 b s q → JobByte J H s.1 q →
+    ¬ InWords O q → ¬ Rd c' i' σ' m0' b' s q ∧ ¬ Wr c' i' σ' m0' b' s q
+  atomicOnly : ∀ c i σ m0 b st s q, At c i σ m0 b st s → Rd c i σ m0 b s q ∨ Wr c i σ m0 b s q →
+    ¬ InWords (L st.data.dmem) q
+  keep : ∀ c i σ m0 b st s s' q, At c i σ m0 b st s → OtherStep T n steps c s s' →
+    (Rd c i σ m0 b s q → Rd c i σ m0 b s' q) ∧ (Wr c i σ m0 b s q → Wr c i σ m0 b s' q)
+  stable : ∀ c i σ m0 b st s s' M', At c i σ m0 b st s → OtherStep T n steps c s s' → Rep M' s' →
+    Kept st.data.dmem M' →
+    (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q →
+      M'.get? q = st.data.dmem.get? q) →
+    At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
+  done : ∀ c i σ m0 st s, At c i σ m0 (segs c i).length st s →
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧
+    Bl c (i + 1) (s.2 c) ∧ ∃ σ', RtAt rt σ' st.data.dmem ∧ KeepsLive σ σ' ∧
+      (∀ b ∈ H st.data.dmem, b ∈ σ'.live) ∧ ∀ p, σ'.own p → σ.own p ∨ (m0.dmem.get? p).isNone
+
+/-- **The sink's code, in the laid out program `exe`, realizes its claims' steps** (`SinkCodeSteps`, for some
+representation, block starts, access sets, segments and boundaries). -/
+def SinkStepsRealized [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+    (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
+    (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
+    (l0 : Claim → Loc) (Pre : DataMem → Prop) (Same : DataMem → DataMem → Prop) : Prop :=
+  ∃ bsteps Rep Bl Rd Wr segs At, SinkCodeSteps exe rt S sink j J H T n first k blk L O steps bsteps l0 Pre
+    Same Rep Bl Rd Wr segs At
+
 /-- **The sink's calls are admissible for the pool's contract** (`DrainSpec`'s inputs), with claims of blocks
 `be i`: up to `Same` a renaming of the blocks they allocate (`UpToBlocks`, those blocks `B` in the job's heap
 `H`), confined to footprints (`ConfinedB`) within the job's bytes `J` that write none of the regions `rs` and to
@@ -782,9 +890,15 @@ precondition asks), and
 either race-free with commuting concurrent claims, each claim's readiness
 `Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
 (`ProverAsm.Runtime.Linearizable`), each claim's readiness and `Inv` kept by the steps of the dispatch's `n`
-tasks' claims in the states a run invariant covers (`ReadySteps`). The race-free route allocates no block
-(`B` empty): `drain`'s race-free contract takes `Confined`. -/
-def SinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+tasks' claims in the states a run invariant covers (`ReadySteps`), its claims synchronizing through atomic
+accesses to the aligned words `L` (and `Once` words `O`), and the sink's code realizing those steps call by
+call (`SinkStepsRealized`: in the laid out program `exe`, the sink `sink` of job `j`, with `Ss` bytes of
+stack, on block `i` handed the rows `blk (first + i * 2^k)`), from which the dispatching function's proof
+builds `drain`'s `StepsRealized`. The race-free route allocates no block (`B` empty): `drain`'s race-free
+contract takes `Confined`. -/
+def SinkAdmissible [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sink : Sink) (j : SinkJob)
+    (first k : Nat)
+    (blk : Nat → List K) (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) (n : Nat) :
@@ -797,8 +911,11 @@ def SinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (ce
     (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
     ((∃ A, (∀ d p, ¬ B d p) ∧ RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧
         ReadyFrame Ready W) ∨
-      ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),
-        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n)
+      ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+        (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)),
+        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n ∧
+          (∀ d, AlignedWords (L d)) ∧ AlignedWords O ∧
+          SinkStepsRealized exe rt Ss sink j J H T n first k blk L O steps l0 Pre Same)
 
 /-! ## `AdditiveNttF64::transform` -/
 
@@ -887,7 +1004,8 @@ reads those bytes. The regions, the tables among them, are apart, off the
 stack and none of the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
 only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
 pool's `JobSpec` takes them. -/
-def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat)
+    (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
@@ -918,12 +1036,13 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
-    SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows k blk) j.Inv J H
-      (a.claimReady j k)
+    SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
+      (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
       (a.windowRows / 2 ^ k) ∧
-    HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m
+    HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧
+    ∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -980,7 +1099,7 @@ def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off 
   ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H A, sc.tbs 0 = tb → sc.off = off →
     SinkSpec rt Ss a.sink j J H →
     j.Steps → j.Composes J H A → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ A p) →
-    SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J H)
+    SpecOrStop (Kraken.label! transformLabel) (TransformPre Host.exe rt S Ss σ T pool wp cell sc a j J H)
       (TransformPost rt S σ T pool wp cell sc a j H)
 
 /-! ## `AdditiveNttF64::rows` -/

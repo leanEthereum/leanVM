@@ -69,7 +69,7 @@ theorem pre_parts (hpre : FoldRowsPre rt S σ0 rows w r m0) :
       GotAt m0 S ([(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)].filter
         fun r => 0 < r.2) ["malloc"] ∧
       ∀ i < 8, ¬ σ0.own (off (gotAddr "malloc") i) := by
-  obtain ⟨h1, h2, h3, ⟨⟨hb, hbuf, -⟩, h16, hap, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11⟩ := hpre
+  obtain ⟨h1, h2, h3, ⟨⟨⟨hb, -⟩, hbuf⟩, h16, hap, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11⟩ := hpre
   obtain ⟨hgot, hgown⟩ := ProverAsm.Bus.X64.gotAt_of_regions h1 h11 (syms := ["malloc"]) (by decide)
   refine ⟨h1, h2, h3, ⟨hb, hbuf, h16, ?_, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11, hgot,
     hgown "malloc" (List.mem_singleton_self _)⟩

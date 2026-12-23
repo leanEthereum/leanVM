@@ -321,7 +321,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     rw [inRange_iff (by rw [hsub]; omega), hsub]
     omega
   have harr : ∀ q, InRange wp (workerBytes * T) q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
-    hs1 q fun hr => (hrdOff q (.inl (.inr (.inl hq)))).2.1 (hretS q hr)
+    hs1 q fun hr => (hrdOff q (.inl (.inl (.inr (.inl hq))))).2.1 (hretS q hr)
   have hD1 : DispatchRt rt σ0 σ0 pool wp cell T sc [] sc.lines m0 st1.data :=
     DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready hk1
       (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl fun _ h => .inl h

@@ -236,7 +236,7 @@ theorem dispatch_not_own (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
         · exact .inr h2
       obtain ⟨r, hr, hin⟩ := blocks_regions h1
       exact (h.2.2.1.reads hq0).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
-  · exact ((hrt.2.2.1.2.2.2 i hi).2.2.2 q hc).1 ho
+  · exact ((hrt.2.2.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
 
 end
 
@@ -635,7 +635,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       (fun i hi q hc ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
-        have htls := h.2.2.2.2.1.2.2.2 i hi
+        have htls := h.2.2.2.2.1.2.2.2.1 i hi
         exact not_new_of (htls.2.2.2 q hc).1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc) (hfb1.byte hin))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))
       (fun b hb hn => absurd (hl2 b hb) hn)

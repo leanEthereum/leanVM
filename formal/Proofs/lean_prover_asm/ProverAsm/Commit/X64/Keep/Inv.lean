@@ -72,7 +72,7 @@ theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ :
     (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d a) {q : BitVec 64}
     (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
   (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
-    have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hx
+    have hm := h.2.1.pool.2.2.2.2.2.2.2.2.2.1 _ hx
     rw [eq_add_off] at hm
     exact hP x hw hm (.inl (.inl (.inr (.inl hx))))) q).mp hq
 
@@ -87,7 +87,7 @@ theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : Bi
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2.1,
     h.2.2.2.2.1, PoolReady.of_agree h.2.2.2.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq)
-      (fun _ hb => hb) fun _ ho => .inl ho,
+      (fun _ hb => hb) (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), h.2.2.2.2.2.2.2⟩
 
 omit [Kraken.Labels] in
@@ -116,7 +116,8 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
   have hs := hpost.2.2.2.1
   refine ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2.1 b hb hn),
-    PoolReady.of_agree h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq) hkl hng,
+    PoolReady.of_agree_lines h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq)
+      (fun _ _ _ hb => hkl _ hb) (fun q _ ho => hng q ho) fun b hb hb0 q _ hin => hnew b hb hb0 q hin,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), fun b hb hb0 p hp => ?_⟩
   by_cases hbs : b ∈ σ.live
   · exact h.2.2.2.2.2.2.2 b hbs hb0 p hp
@@ -391,15 +392,8 @@ theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
 /-- **The bytes the pool ready for a dispatch reads are data memory.** -/
 theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d : DataMem}
     (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off d q) :
-    (d.get? q).isSome := by
-  obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
-  rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
-  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo) hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) hq
-  · exact mapped_at hw0.1 hq
-  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool).1 hq
-  · exact mapped_at (htls i hi).1.2.2.2.2.2.2.2.2.1 hq
+    (d.get? q).isSome :=
+  PoolReady.reads_mapped h hq
 
 /-- A byte of a frame slot the fragment writes is a frame byte. -/
 theorem slotW_frag {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -453,7 +447,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · rcases ho with ho | hu
     · rcases hq0 with hc | ⟨i, hi, hc⟩
       · exact (hF.reads hc).2.1 ho
-      · exact ((hPR.2.2.2 i hi).2.2.2 a hc).1 ho
+      · exact ((hPR.2.2.2.1 i hi).2.2.2 a hc).1 ho
     · have := poolReads_mapped hPR hq0
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this
@@ -461,7 +455,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · have hr := stk (.inl hs)
     rcases hq0 with hc | ⟨i, hi, hc⟩
     · exact (hF.reads hc).1 hr
-    · exact hF.stackScratch hr (hcell i hi hc)
+    · exact hF.stackScratch hstk hr (hcell i hi hc)
   · have hf := hfr hw
     rcases hq0 with hc | ⟨i, hi, hc⟩
     · exact (hF.reads hc).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
