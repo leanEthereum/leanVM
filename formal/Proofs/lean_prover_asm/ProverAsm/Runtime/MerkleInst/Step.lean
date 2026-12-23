@@ -64,7 +64,8 @@ def climbArgs (cx : Ctx) (N level first n : Nat) : Nat × Nat :=
 
 /-- **One atomic step of an absorb, on memory** (`absorbStep`'s shape): the memory after it and where
 the absorb is then. The first step writes the block's nodes of the cut (the levels below are the
-task's scratch), a climb its band, an arrival its unit's counter, read from memory. -/
+task's scratch), a climb its band, an arrival its unit's counter, read from memory (a counter memory
+holds: `InUnits`, so that on any memory the step writes only the builder's nodes and counters). -/
 noncomputable def memStep (cx : Ctx) (base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) :
     AbsorbPc → DataMem → DataMem × AbsorbPc
   | .start first rows, d =>
@@ -79,8 +80,10 @@ noncomputable def memStep (cx : Ctx) (base : BitVec 64) (uptr : Nat → BitVec 6
       else .arrive fuel (level + (climbArgs cx N level first n).2)
         (first >>> (climbArgs cx N level first n).2) (n >>> (climbArgs cx N level first n).2))
   | .arrive fuel level first n, d =>
-    (putUnit uptr d level (first / min unitNodes (N >>> level))
-        (wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n),
+    (if InUnits N level (first / min unitNodes (N >>> level)) then
+        putUnit uptr d level (first / min unitNodes (N >>> level))
+          (wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n)
+      else d,
       if wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 + n =
           min unitNodes (N >>> level) then
         .node fuel level (first - first % min unitNodes (N >>> level)) (min unitNodes (N >>> level))

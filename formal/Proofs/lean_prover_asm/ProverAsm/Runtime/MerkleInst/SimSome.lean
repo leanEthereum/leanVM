@@ -194,7 +194,7 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
         (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s))) d).1 =
         putUnit uptr d (cx.sh.L s + cx.sh.H s) (g / cx.sh.R s)
           (x.1.units (cx.sh.L s + cx.sh.H s) (g / cx.sh.R s) + 2 ^ (cx.sh.K s - cx.sh.H s)) := by
-      simp only [memStep]; rw [hw, hu]
+      simp only [memStep]; rw [hw, hu, ite_eq_left hin]
     have hx2 : (cx.advStep t x).2 = upd x.2 t (memStep cx base uptr N cut (.arrive (64 - (s + 1))
         (cx.sh.L s + cx.sh.H s) (g * 2 ^ (cx.sh.K s - cx.sh.H s)) (2 ^ (cx.sh.K s - cx.sh.H s))) d).2 := by
       show upd x.2 t (absorbStep cx.π (x.2 t) x.1).2 = _; rw [hpc, hstep]

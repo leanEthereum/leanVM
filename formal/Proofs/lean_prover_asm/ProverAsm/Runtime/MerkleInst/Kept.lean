@@ -109,7 +109,9 @@ theorem kept_memStep (pc : AbsorbPc) (d : DataMem) : Kept d (memStep cx base upt
   | .start _ _ => exact kept_putNodes _ d
   | .node 0 _ _ _ => exact kept_refl d
   | .node (_ + 1) _ _ _ => exact kept_putNodes _ d
-  | .arrive _ _ _ _ => exact kept_writeBytes _ _ _ _
+  | .arrive _ _ _ _ =>
+    simp only [memStep]
+    split <;> first | exact kept_writeBytes _ _ _ _ | exact kept_refl d
   | .done => exact kept_refl d
 
 theorem memStep_not_start (pc : AbsorbPc) (d : DataMem) :
