@@ -8,8 +8,6 @@ public import ProverX64V3Clmul.KeccakGkr.Frame
 `PolyEval::new` keeps, from its entry `m0` to each later state, a `Frame` whose gifts are empty:
 its own writes on the stack, the runtime calls' effects, and its writes into heap blocks it holds.
 
-- `Frame.ext`: writes that the runtime does not own and that miss its GOT slots, at the end of a
-  `Frame`.
 - `Frame.not_own`: a byte of the entry's stack (`scratchRet`) is not the runtime's later.
 - `RtPre.at_frame`: the runtime's precondition at a later state with a lower RSP.
 - `Frame.drop_w`: writes to bytes that were the runtime's or unmapped at the entry need not be
@@ -24,21 +22,6 @@ public section
 
 variable [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W W' G : BitVec 64 → Prop}
   {m0 d d' : MachineData}
-
-/-- **Writes at the end of a run**: bytes the runtime does not own, none of its GOT slots. -/
-theorem Frame.ext (hf : Frame rt σ σc W G m0 d) (hk : Kept d.dmem d'.dmem)
-    (hw : SameOutside d.dmem d'.dmem W') (hown : ∀ p, W' p → ¬ σc.own p)
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W' (gotAddr l + BitVec.ofNat 64 i)) :
-    Frame rt σ σc (fun p ↦ W p ∨ W' p) G m0 d' := by
-  obtain ⟨hk0, hinv, hla, hs, ho, hgs⟩ := hf
-  refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σc _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
-    LiveApart.of_kept hla hk, fun p hp ↦ ?_, ho, GotSlots.of_sameOutside hgs hw hgot⟩
-  refine (hw p fun h ↦ hp (.inr (.inl (.inr h)))).trans (hs p fun h ↦ hp ?_)
-  rcases h with h | h | h | h
-  · exact .inl h
-  · exact .inr (.inl (.inl h))
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr h))
 
 /-- **The entry's stack is not the runtime's** at a later state, where the gifts miss it. -/
 theorem Frame.not_own {T : Nat} (h0 : RtPre rt T σ m0) (hf : Frame rt σ σc W G m0 d)

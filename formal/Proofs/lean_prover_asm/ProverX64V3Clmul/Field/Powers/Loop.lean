@@ -68,9 +68,10 @@ theorem regions_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → 
       (g 18, 8), (g 19, 4), (g 20, 16), (g 30, 24)] := by
   simp [Cut.env, Env.ofMachine, Cut.regions, hrs, baseRs]
 
-theorem edgeOk2_writes {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
-    {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p S lim = true) : writesWithin S lim = true := by
-  simp only [edgeOk2, Bool.and_eq_true] at h
+theorem edgeOkF_writes {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
+    {lim : List (Nat × Nat × Nat)} (h : edgeOkF k0 σ A B p S lim = true) :
+    writesWithin S lim = true := by
+  simp only [edgeOkF, Bool.and_eq_true] at h
   exact h.1.1.2
 
 theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
@@ -121,15 +122,16 @@ end
 public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {x : F192} {m0 : MachineData}
 
-/-- Memory since `malloc` after a step that keeps mapped memory and writes only on the stack, at
-`out` or in the block. -/
+/-- Memory since `malloc` after a step that keeps mapped memory and the direction flag and writes
+only on the stack, at `out` or in the block. -/
 theorem Mal.step {buf : BitVec 64} {d d' : MachineData} (h : Mal rt S σ m0 buf d)
-    (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → Frame m0 a ∨ InRange (reg m0 .rdi) 24 a ∨ InRange buf (24 * nOf m0) a) :
     Mal rt S σ m0 buf d' := by
-  obtain ⟨h1, h2, m1, m2, σ', h3, h4, h5, h6, h7, hk2, hs2⟩ := h
+  obtain ⟨h1, h2, m1, m2, σ', h3, h4, h5, h6, h7, hk2, hs2, hdf2⟩ := h
   exact ⟨h1, h2, m1, m2, σ', h3, h4, h5, h6, h7, hk2.trans hk,
-    (hs2.trans hs).mono fun a h ↦ h.elim id (hW a)⟩
+    (hs2.trans hs).mono fun a h ↦ h.elim id (hW a), hdf.trans hdf2⟩
 
 omit [Kraken.Labels] in
 /-- The elements where memory is the same. -/
@@ -298,7 +300,7 @@ stay. -/
 theorem loop_mem (hpre : PowersPre rt S σ x m0) {g : Nat → BitVec 64} {d d' : MachineData}
     {e : Nat} (hmal : Mal rt S σ m0 (g 21) d) (hne : g 21 ≠ 0) (hit : Iter x m0 g d e) (he : e ≤ 1)
     (h17 : g 17 + BitVec.ofNat 64 powersFrame = rspOf m0) (hk : Kept d.dmem d'.dmem)
-    {W : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem W)
+    (hdf : d'.df = d.df) {W : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → ((g 17).toNat ≤ a.toNat ∧ a.toNat < (g 17).toNat + 160) ∨
       InRange (reg m0 .rdi) 24 a) :
     Mal rt S σ m0 (g 21) d' ∧ Elems x d'.dmem (g 21) ((g 28).toNat + e) := by
@@ -321,7 +323,7 @@ theorem loop_mem (hpre : PowersPre rt S σ x m0) {g : Nat → BitVec 64} {d d' :
   rw [h64] at hbnw hont hr8
   have hfb : rspOf m0 - BitVec.ofNat 64 powersFrame = g 17 := by
     rw [← h17, BitVec.add_sub_cancel]
-  refine ⟨hmal.step hk hso fun a h ↦ ?_, fun j hj ↦ ?_⟩
+  refine ⟨hmal.step hk hdf hso fun a h ↦ ?_, fun j hj ↦ ?_⟩
   · rcases hW a h with ⟨h1, h2⟩ | h
     · left
       unfold Frame InRange
@@ -418,7 +420,7 @@ theorem mal_same (hpre : PowersPre rt S σ x m0) {buf : BitVec 64} {d : MachineD
   have honw := hpre.out.2.1
   unfold NoWrap at hbnw honw
   unfold nOf at hbnw hb
-  obtain ⟨-, -, m1, m2, σ', -, hr1, hso1, hk1, ⟨hpost, -⟩, -, hso2⟩ := hmal
+  obtain ⟨-, -, m1, m2, σ', -, hr1, hso1, hk1, ⟨hpost, -⟩, -, hso2, -⟩ := hmal
   have hso12 := hpost.2.2.2.1
   have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
   obtain ⟨⟨hS, hr8, -⟩, -⟩ := hpre.rt
@@ -483,7 +485,7 @@ theorem edgeH (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
   obtain ⟨hlab, hmal, hne, hit⟩ := hA.p
   refine At2.walk hp hA wH ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
-  · have hw : writesWithin wH.S0 limE = true := edgeOk2_writes ok_wH.1
+  · have hw : writesWithin wH.S0 limE = true := edgeOkF_writes ok_wH.1
     have hso := hm.sameOutside_within hA.wf hw
     have hk := hm.kept_ro hA.wf
     have hkeep : ∀ j, j < 31 ∨ 36 < j → gOf σA (hC.envAt k g st.data) j = g j :=
@@ -518,7 +520,7 @@ theorem edgeH (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
         ((g 17).toNat ≤ a.toNat ∧ a.toNat < (g 17).toNat + 160) ∨
           ((g 30).toNat ≤ a.toNat ∧ a.toNat < (g 30).toNat + 24) := fun a h ↦ inLim_loop rfl h
     refine .done _ ⟨gOf σA (hC.envAt k g st.data), ?_, hkeep 28 (by omega)⟩
-    refine hA.next (H' := Hh 1) (P' := PA rt S σ x m0) (B := aC) hm hpc ok_wH.1
+    refine hA.nextF (H' := Hh 1) (P' := PA rt S σ x m0) (B := aC) hm hpc ok_wH.1
       (fresh2_none (Nat.le_of_eq rfl)) ?_ ?_ ?_ ?_
     · exact alias_loop rfl (by rw [hkeep 30 (by omega), hkeep 21 (by omega), hkeep 29 (by omega)]; exact hit.base)
     · exact bounds_loop hpre rfl (by rw [hkeep 17 (by omega)]; exact hA.fixed.base)
@@ -583,7 +585,7 @@ theorem edgeH (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
       · rw [hkeep 19 (by omega)]; exact hlab.one
       · rw [hkeep 20 (by omega)]; exact hlab.spill
       · rw [hkeep 21 (by omega)]
-        refine hmal.step hk hso fun a h ↦ ?_
+        refine hmal.step hk hm.df hso fun a h ↦ ?_
         rcases hW a h with ⟨h1, h2⟩ | ⟨h1, h2⟩
         · left
           unfold Frame InRange
@@ -645,16 +647,16 @@ theorem edgeA (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
   dsimp only at hl
   obtain ⟨h31, h32, h33, h34, h35, h36⟩ := hl
   refine At2.walk hp hA wA ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  have hw : writesWithin wA.S0 lim0 = true := edgeOk2_writes ok_wA.1
+  have hw : writesWithin wA.S0 lim0 = true := edgeOkF_writes ok_wA.1
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
   have hkeep : ∀ j, j < 37 ∨ 38 < j → gOf σB (aC.envAt k g st.data) j = g j :=
     fun j hj ↦ gOf_keep (σB_keep hj)
   have hvars : (aC.envAt k g st.data).vars = g := rfl
-  obtain ⟨hmal', hel⟩ := loop_mem hpre hmal hne hit le_rfl hA.fixed.base hk hso fun a h ↦
+  obtain ⟨hmal', hel⟩ := loop_mem hpre hmal hne hit le_rfl hA.fixed.base hk hm.df hso fun a h ↦
     .inl (inLim0_loop (c := aC.toCut) rfl h)
   refine .done _ ⟨gOf σB (aC.envAt k g st.data), ?_, hkeep 28 (by omega)⟩
-  refine hA.next (H' := Hh 1) (P' := PB rt S σ x m0) (B := bC) hm hpc ok_wA.1
+  refine hA.nextF (H' := Hh 1) (P' := PB rt S σ x m0) (B := bC) hm hpc ok_wA.1
     (fresh2_none (Nat.le_of_eq rfl)) ?_ ?_ ?_ ?_
   · exact alias_loop rfl (by rw [hkeep 30 (by omega), hkeep 21 (by omega), hkeep 29 (by omega)]; exact hit.base)
   · exact bounds_loop hpre rfl (by rw [hkeep 17 (by omega)]; exact hA.fixed.base)
@@ -742,7 +744,7 @@ theorem edgeB (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
       exact this.2
     have hso := hm.sameOutside_within hA.wf hw
     have hk := hm.kept_ro hA.wf
-    obtain ⟨hmal', hel⟩ := loop_mem hpre hmal hne hit le_rfl hA.fixed.base hk hso fun a h ↦ by
+    obtain ⟨hmal', hel⟩ := loop_mem hpre hmal hne hit le_rfl hA.fixed.base hk hm.df hso fun a h ↦ by
       rw [← hdi]; exact inLimO_loop (c := bC.toCut) rfl h
     have hreg : (bC.envAt k g st.data).regions = _ := regions_loop (c := bC.toCut) rfl
     have hb1 : (bC.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
@@ -764,9 +766,10 @@ theorem edgeB (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
     rw [e0] at hw0
     rw [e8] at hw8
     rw [e16] at hw16
-    obtain ⟨hn0, hnb, m1, m2, σ', r1, r2, r3, -, r5, -, r7⟩ := hmal'
-    refine .done _ (.inl ⟨h1, h2, h3', g 21, hw0, hw8, hw16, fun j hj ↦ hel j (by unfold nOf at hn1; omega),
-      .inr ⟨hn0, hne, m1, m2, σ', r1, r2, r3, r5, r7⟩⟩)
+    obtain ⟨hn0, hnb, m1, m2, σ', r1, r2, r3, r4, r5, r6, r7, hdf⟩ := hmal'
+    refine .done _ (.inl ⟨h1, h2, h3', hdf, g 21, hw0, hw8, hw16,
+      fun j hj ↦ hel j (by unfold nOf at hn1; omega),
+      .inr ⟨hn0, hne, m1, m2, σ', r1, r2, r3, r4, r5, r6, r7⟩⟩)
   · -- Back to the head with `c + 1 < n`.
     have hvars : (bC.envAt k g st.data).vars = g := rfl
     have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
@@ -783,7 +786,7 @@ theorem edgeB (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
     have hlt : (g 28).toNat + 1 < (reg m0 .rdx).toNat := by
       have : (reg m0 .rdx).toNat ≠ (g 28 + 1#64).toNat := fun h ↦ hc1 (BitVec.eq_of_toNat_eq h)
       omega
-    have hw : writesWithin wB.S1 lim0 = true := edgeOk2_writes ok_wB.1
+    have hw : writesWithin wB.S1 lim0 = true := edgeOkF_writes ok_wB.1
     have hso := hm.sameOutside_within hA.wf hw
     have hk := hm.kept_ro hA.wf
     have hkeep : ∀ j, j < 25 ∨ 30 < j → gOf σH (bC.envAt k g st.data) j = g j :=
@@ -807,13 +810,13 @@ theorem edgeB (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
       rw [show mul (pG g) (xG g) = ⟨(mul (pG g) (xG g)).c0, (mul (pG g) (xG g)).c1,
         (mul (pG g) (xG g)).c2⟩ from rfl]
       simp only [mul, F192Unreduced.reduce_eq, ProverAsm.Field.reduce]
-    obtain ⟨hmal', hel⟩ := loop_mem hpre hmal hne hit le_rfl hA.fixed.base hk hso fun a h ↦
+    obtain ⟨hmal', hel⟩ := loop_mem hpre hmal hne hit le_rfl hA.fixed.base hk hm.df hso fun a h ↦
       .inl (inLim0_loop (c := bC.toCut) rfl h)
     have hlab' : Labs (gOf σH (bC.envAt k g st.data)) :=
       ⟨by rw [hkeep 18 (by omega)]; exact hlab.got, by rw [hkeep 19 (by omega)]; exact hlab.one,
         by rw [hkeep 20 (by omega)]; exact hlab.spill⟩
     refine .done _ (.inr ⟨gOf σH (bC.envAt k g st.data), ?_, by rw [hg28, hi1]; unfold nOf; omega⟩)
-    refine hA.next (H' := Hh 0) (P' := PH rt S σ x m0) (B := hC) hm hpc ok_wB.1
+    refine hA.nextF (H' := Hh 0) (P' := PH rt S σ x m0) (B := hC) hm hpc ok_wB.1
       (elem_fresh hpre hmal' hne hlab' (by rw [hkeep 17 (by omega)]; exact hA.fixed.base)
         (by rw [hkeep _ (by decide)]; exact hA.fixed.regs .rdi)
         (by rw [hkeep _ (by decide)]; exact hA.fixed.regs .rsi) (j := (g 28).toNat + 1)
