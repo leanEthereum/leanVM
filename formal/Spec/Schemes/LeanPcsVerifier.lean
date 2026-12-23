@@ -8,7 +8,8 @@ public import Spec.Verifier.Whir
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. The public data hold the claimed value and the value `f` takes at a point that the
 commitment fixes. The opening is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of these two
-claims, batched by a challenge `ε`, for `securityBits` bits of security, with three differences:
+claims, batched by a challenge `ε`, at parameters chosen for a target of `securityBits` bits of
+security, with three differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`rootScalars`);
@@ -19,6 +20,10 @@ claims, batched by a challenge `ε`, for `securityBits` bits of security, with t
 It is not zero knowledge: an opening reveals linear functions of the words. The zero-knowledge
 layout (`Zk`, at the end) commits data inside a table four times larger whose other words are
 uniform, and a claim on the data is a claim on the table.
+
+Nothing is proved of leanPCS (`formal/LIMITATIONS.md`, the leanPCS item): `securityBits` is the
+target its parameters were chosen for, and what the zero-knowledge layout hides is argued in
+`doc/lean_pcs/zk_for_free.tex` alone.
 
 ## The protocol, in order
 
@@ -52,9 +57,11 @@ def minVariables : Nat := 16
 /-- The largest number of variables `n`. -/
 def maxVariables : Nat := 32
 
-/-- The security target in bits. The round-by-round error of each verifier message is at most
-`2^-securityBits`, that of a ground message after its grind, and a collision of the hash
-(`shake256_320With`) costs `2^securityBits` hashes. -/
+/-- The security target in bits. The query counts and the fold grinds (`queryTable`,
+`foldGrindingTable`) were chosen for a round-by-round error of at most `2^-securityBits` for each
+verifier message, that of a ground message after its grind, and the digest length of the hash
+(`shake256_320With`) for a collision to cost `2^securityBits` hashes. Both are targets: no theorem
+bounds either (`formal/LIMITATIONS.md`, the leanPCS item). -/
 def securityBits : Nat := 160
 
 /-- The public shape of a commitment: `2^n` words, and `2^(ν_0)` domain points for each cell of a
@@ -108,10 +115,11 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
 /-! ## The query counts and the levels -/
 
 /-- The query counts: list `ν_0 - 1` for the rate exponent `ν_0`, entry `n - minVariables` for
-`2^n` words, one count `ω_i` for each level. They are tabulated, not derived. They come from a
-parameter search with the round-by-round analysis of leanVM's `thm:rbr`, for an error of at most
-`2^-securityBits` for each verifier message, with a query grind of `Whir.queryGrindingBits` bits
-and the fold grinds of `foldGrindingTable`. -/
+`2^n` words, one count `ω_i` for each level. They are tabulated, not derived: the output of a
+parameter search whose target, by the round-by-round analysis of leanVM's `thm:rbr`, is an error
+of at most `2^-securityBits` for each verifier message, with a query grind of
+`Whir.queryGrindingBits` bits and the fold grinds of `foldGrindingTable`. No proof checks the
+search or its output (`formal/LIMITATIONS.md`, the leanPCS item). -/
 def queryTable : List (List (List Nat)) := [
   [[286, 94], [286, 95, 36], [287, 95, 39], [287, 96, 40], [287, 96, 41], [287, 96, 41],
    [287, 96, 41, 24], [287, 96, 41, 26], [287, 96, 41, 26], [288, 96, 41, 26], [288, 96, 41, 26],
@@ -174,8 +182,10 @@ def ladder (n logInvRate : Nat) : Option (List Level) :=
 /-! ## The hash
 
 leanPCS hashes with SHAKE256 (FIPS 202) read to 320 bits: the leaves and the nodes of its Merkle
-trees and the seed of the transcript. A collision among the 320-bit digests costs `2^securityBits`
-hashes, which the sponge's capacity of 512 bits does not lower. -/
+trees and the seed of the transcript. The digest length is chosen for the target `securityBits`:
+`2 * securityBits` bits, for a generic collision search to cost `2^securityBits` hashes, which the
+sponge's capacity of 512 bits does not lower. No statement bounds a collision
+(`formal/LIMITATIONS.md`, the leanPCS item). -/
 
 /-- A SHAKE256-320 digest: its `40` bytes as five little-endian 64-bit words, the first five lanes
 of the last state. -/
@@ -456,9 +466,9 @@ def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) (ood
 def version : Nat := 1
 
 /-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0` and the value `f` takes at the point that `n` and the root fix (`oodPointWith`). Except with a
-probability that the knowledge-soundness bound counts, the value selects at most one polynomial
-near the committed oracle. -/
+`0` and the value `f` takes at the point that `n` and the root fix (`oodPointWith`). The value is
+there to select at most one polynomial near the committed oracle: the design's aim, which no
+theorem states (`formal/LIMITATIONS.md`, the leanPCS item). -/
 structure Commitment where
   root : Digest320
   oodValue : E
@@ -623,10 +633,12 @@ whose other words are uniform in `K`. The data lies in the lanes of even index, 
 their cells whose top bit is one. A claim on the data at a point `p` is the claim on the table at
 `Zk.point p`, and its opening is an ordinary opening.
 
-Such an opening hides the data beyond the claim's value if `p` hides it (`Zk.hides`) and neither
-the commitment's out-of-domain point nor a fold challenge of level `0` has a coordinate in `K`.
-A prover commits again when the out-of-domain point has one, and gives no opening when a fold
-challenge has one or `p` does not hide the data. -/
+The layout is designed for such an opening to hide the data beyond the claim's value if `p`
+satisfies `Zk.hides` and neither the commitment's out-of-domain point nor a fold challenge of level
+`0` has a coordinate in `K`. A prover commits again when the out-of-domain point has one, and gives
+no opening when a fold challenge has one or `p` does not satisfy `Zk.hides`.
+`doc/lean_pcs/zk_for_free.tex` argues that property. No Lean statement or proof is about it
+(`formal/LIMITATIONS.md`, the leanPCS item). -/
 
 /-- Whether `x` lies in `K`. -/
 def inK (x : E) : Bool := decide (x.c1 = 0 ∧ x.c2 = 0)
@@ -663,8 +675,8 @@ def point {n : Nat} (p : Vector E n) : Vector E (n + 2) :=
     else if i.val = n - 4 then 0
     else p.toArray.getD (i.val - 2) 0
 
-/-- **A point hides the data**: two of its cell coordinates, all but its last five, are outside
-`K`. -/
+/-- **The layout's condition on a point**: two of its cell coordinates, all but its last five, are
+outside `K`. The prover of `doc/lean_pcs/zk_for_free.tex` opens at no other point. -/
 def hides {n : Nat} (p : Vector E n) : Bool :=
   decide (2 ≤ ((p.toList.take (n - 5)).filter fun x ↦ !inK x).length)
 
