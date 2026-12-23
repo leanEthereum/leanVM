@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.End.Entry
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverX64V3Clmul.Shim.Start.Statics
 
 /-!
 # `leanvm_prover_prove`'s callees and entry, as hypotheses
@@ -20,7 +21,7 @@ contracts the walk (`Shim/Main.lean`) takes of them:
   (`ProgramRepr.programAt`), the witness slice and the public input returns `CpuProvePost` in the
   slot, every live block still live (`KeepsLive`), or stops on an allocation failure.
 * `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
-  hint map's jump table (`HintsJtAt`).
+  hint map's jump table (`HintsJtAt`, `Shim/Start/Statics.lean`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
   the table, as the linker writes them for the code placed at `k`.
 * `EntryHyp`: the entry state: the input spelling `x`, the output, the stack (the 912-byte frame
@@ -57,13 +58,14 @@ def jumpTableLabel : Label := ".LJTI32_0"
 /-- `start(res, input, output)`'s precondition (RDI, RSI, RDX): the runtime's, the input spelling
 `x` in `R`, the output naming the buffer `buf` of `cap` bytes, the 296-byte slot, the input, the
 output's struct and the slot apart from each other, from the runtime's memory and from the call's
-stack. -/
-def StartPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
+stack; the read-only data `start`'s callees read (`StartStatics`). -/
+def StartPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   RtPre rt S σ m ∧ m.df = false ∧ InputAt R m.dmem (reg m .rsi) x ∧ OutputAt m.dmem outp buf cap 1 ∧
     CallerObjs σ m S [(res, 296), (outp, 32)] ∧ Apart res 296 outp 32 ∧
-    (∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p)
+    (∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p) ∧
+    StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)]
 
 /-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot and the
 output's `length` and `fault_pc` (both `0`), `StartPost`. -/
@@ -76,6 +78,13 @@ def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ :
 /-- **`start`'s contract.** -/
 def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S σ x R buf cap)
+    (StartPostM PR rt S σ x)
+
+/-- **`start`'s contract, its run stopping at any stop entry** (`SpecOrStop`): the form `start`'s
+proof gives, `Program::new`'s callee `g_pow` building its tables through `OnceLock::initialize`,
+whose contract stops (decision 14 makes `StartSpec` this form). -/
+def StartSpecStop [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPre rt S σ x R buf cap)
     (StartPostM PR rt S σ x)
 
 /-- **The witness slice in the blocks `wbl`**: in any memory that agrees with `d` on the bytes of
@@ -119,25 +128,6 @@ def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
   ∀ σ program bl ρ, SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
     (CpuProvePostM C rt S σ x program ρ)
-
-/-- `core::ptr::drop_glue::<HashMap<u32, Vec<RHint>>>`'s jump table on an `RHint`'s tag. -/
-def hintsJtLabel : Label := ".LJTI11_0"
-
-/-- The jump table's targets, by tag: `AllocArm` (4), `WitnessStack` and `WitnessHeap` (6, 7) to
-the `Vec` at byte `16`'s free, `Print` (15) to the `String` at byte `8`'s, the rest to the next
-`RHint`. -/
-def hintsJtTargets : List Label :=
-  let next := ".LIsaRHintHashMap_11"; let at16 := ".LIsaRHintHashMap_9"
-  [next, next, next, next, at16, next, at16, at16, next, next, next, next, next, next, next,
-    ".LIsaRHintHashMap_8"]
-
-/-- **The hint map's jump table**: data memory at `.LJTI11_0`, 64 bytes not wrapping around, its
-`j`th `i32` the offset of target `j`'s address from the table. -/
-def HintsJtAt [Kraken.Labels] (d : DataMem) : Prop :=
-  let t := (Kraken.label! hintsJtLabel).toBitVec
-  Mapped d t 64 ∧ NoWrap t 64 ∧ ∀ j (h : j < 16), ∃ v : BitVec 32,
-    BytesAt d (t + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
-    t + v.signExtend 64 = (Kraken.label! hintsJtTargets[j]).toBitVec
 
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's
 precondition; the 216 bytes and the hint map's jump table (`HintsJtAt`) apart from its memory, its
@@ -239,6 +229,9 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   hintsJtApart : ∀ o ∈ c.objs, Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
+  /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
+  (the frame and the callees' `S` bytes below it). -/
+  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 

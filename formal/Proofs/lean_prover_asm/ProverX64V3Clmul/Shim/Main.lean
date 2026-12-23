@@ -357,7 +357,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     rw [inRange_iff (by omega)] at h ⊢
     omega
   have hpre : StartPre c.rt c.S c.σ₀ x R c.buf c.cap s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, fun p hp ↦ ?_⟩
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, fun p hp ↦ ?_, ?_⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
@@ -376,6 +376,13 @@ theorem entry_final (G : Hyps PR C c x R) :
     · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp
       rw [hrdi, hrdx]
       exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩
+    · -- The read-only data: apart from the whole stack at the entry, kept by the frame's writes.
+      rw [hrdi, hrdx]
+      refine he.statics.frame hframe (fun p hp ↦ hscr p hp) fun o' ho' p hp ↦ ?_
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
+      rcases ho' with rfl | rfl
+      · exact .inl (hres p hp)
+      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
   -- The call.
   have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,

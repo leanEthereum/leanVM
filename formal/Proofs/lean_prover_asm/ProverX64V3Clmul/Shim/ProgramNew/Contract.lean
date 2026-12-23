@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Shim.Contracts
+public import ProverX64V3Clmul.Shim.Spec
+public import ProverAsm.Model.End.Entry
 public import ProverAsm.Model.End.Repr
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
