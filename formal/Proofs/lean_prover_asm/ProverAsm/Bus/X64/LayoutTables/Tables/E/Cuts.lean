@@ -210,7 +210,7 @@ def eB14 : Cut2 := cutG 1890 [(.r14, .ptr 10 0), (.rax, .ptr 11 0)] (eW ++ keyBd
 def eD5 : Cut2 := cutG 1901 [] (eW ++ htW [408]) (ret := 1908)
 
 /-- After `memory_cols`: SET's `Flushes` done. -/
-def eMC : Cut2 := cutG 1908 [] []
+def eMC : Cut2 := cutG 1908 [] [] (ret := 1924)
 
 end
 
