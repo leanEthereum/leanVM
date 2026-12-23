@@ -273,7 +273,7 @@ theorem tot0_lookup (j : Nat) (h2 : j < 132) (h1 : 120 ≤ j) : tot0.lookup j = 
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ => rfl
 
 /-- Where the search goes from `c18`. -/
-def Srch (identity : List (Nat × Nat)) (R fullPairs index : Nat) (eq : SplitEq) (values : Array E)
+@[expose] def Srch (identity : List (Nat × Nat)) (R fullPairs index : Nat) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (st : MachineState) : Prop :=
   ∃ g, AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st ∨
     AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st ∨
@@ -441,7 +441,7 @@ theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
 /-! ## The search's steps -/
 
 /-- Where a step goes. -/
-def Step39 (identity : List (Nat × Nat)) (R fullPairs index : Nat) (m0 : MachineData) (g0 : Nat → BitVec 64)
+@[expose] def Step39 (identity : List (Nat × Nat)) (R fullPairs index : Nat) (m0 : MachineData) (g0 : Nat → BitVec 64)
     (st : MachineState) : Prop :=
   ∃ g, (AtR k S m0 l39 (Q39 identity R fullPairs index m0) g st ∧ (g 54).toNat < (g0 54).toNat) ∨
     AtR k S m0 e47 (Q47 identity R fullPairs index m0) g st
@@ -570,7 +570,7 @@ theorem l39_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     · rw [n27, n28]
 
 /-- Where the search's end goes. -/
-def Done47 (identity : List (Nat × Nat)) (R fullPairs index : Nat) (eq : SplitEq) (values : Array E)
+@[expose] def Done47 (identity : List (Nat × Nat)) (R fullPairs index : Nat) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (st : MachineState) : Prop :=
   ∃ g, AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st ∨
     AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st

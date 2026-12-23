@@ -269,7 +269,7 @@ theorem rows_loads (hI : Inp S R fullPairs identity eq values index m0) (hS : 72
   simp
 
 /-- Where the runs' head at run `j` and the position `pos` goes. -/
-def Head (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
+@[expose] def Head (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (pos j : Nat) (st : MachineState) : Prop :=
   ∃ g, (AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st ∧ (g 60).toNat = pos) ∨
     (AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0 j) g st ∧ (g 102).toNat = pos)
@@ -405,7 +405,7 @@ theorem to923 (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤
   rw [he]; exact qf_keep hT rfl hkp
 
 /-- Where the peeked run `j` at the position `pos` goes. -/
-def Peeked (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
+@[expose] def Peeked (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (pos j : Nat) (st : MachineState) : Prop :=
   ∃ g, AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st ∨
     (AtR k S m0 r103 (QR R fullPairs index identity eq values m0 (j + 1)) g st ∧ pos ≤ (g 102).toNat) ∨

@@ -93,7 +93,7 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
   {values : Array E} {m0 : MachineData}
 
 /-- Where the block's end goes. -/
-def BEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
+@[expose] def BEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 : Nat) (g0 : Nat → BitVec 64) (st : MachineState) : Prop :=
   AtStop st ∨ ∃ g j' T Sr, AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 (g0 33).toNat j' T Sr Fx802) g st ∧
     g 42 = g0 42

@@ -75,7 +75,7 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
   {values : Array E} {m0 : MachineData}
 
 /-- Where a pair's end goes. -/
-def PairEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
+@[expose] def PairEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 p : Nat) (g0 : Nat → BitVec 64) (st : MachineState) : Prop :=
   ∃ g, (AtR k S m0 h0 (QH R fullPairs index identity eq values m0 p0 (p + 1)) g st ∧ g 42 = g0 42) ∨
     (AtR k S m0 e715 (QE R fullPairs index identity eq values m0 p0) g st ∧ g 42 = g0 42 ∧ (g 33).toNat = p + 1)

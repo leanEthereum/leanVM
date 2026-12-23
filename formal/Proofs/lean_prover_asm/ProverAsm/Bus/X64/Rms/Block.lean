@@ -398,7 +398,7 @@ theorem pair_alias (hI : Inp S R fullPairs identity eq values index m0) {c : Cut
     exact loAt_val hK.run.lb.loP hK.run.lb.mask (ofNat_of_toNat hK.run.lb.bits) hI.bits hK.cur
 
 /-- Where the pair loop's head goes. -/
-def Head0 (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
+@[expose] def Head0 (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 p : Nat) (g0 : Nat → BitVec 64) (st : MachineState) : Prop :=
   AtStop st ∨ ∃ g, AtR k S m0 b0 (QB R fullPairs index identity eq values m0 p0 p Fb0) g st ∧ g 42 = g0 42
 
