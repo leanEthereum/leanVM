@@ -35,18 +35,18 @@ public section
 variable [Kraken.Labels] {c : Call}
 
 omit [Kraken.Labels] in
-theorem topo_statics [Kraken.Labels] {i : Nat} (hi : i < ProverX64V3Clmul.Runtime.topoBytes) :
+theorem topo_statics [Kraken.Labels] {i : Nat} (hi : i < ProverAsm.Runtime.topoBytes) :
     ProverX64V3Clmul.Runtime.Statics (addrOf topologyLabel + BitVec.ofNat 64 i) :=
   .inl (inRange_of_lt _ hi)
 
 /-- `TOPOLOGY`'s bytes are the dispatch's shared bytes, at any lines and memory. -/
 theorem topo_shared (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) {i : Nat}
-    (hi : i < ProverX64V3Clmul.Runtime.topoBytes) :
+    (hi : i < ProverAsm.Runtime.topoBytes) :
     X.Shared lines d (addrOf topologyLabel + BitVec.ofNat 64 i) :=
   .inr (.inl (.inl (topo_statics hi)))
 
 /-- `TOPOLOGY`'s bytes are no outer memory. -/
-theorem topo_notOut (he : Entry c) {i : Nat} (hi : i < ProverX64V3Clmul.Runtime.topoBytes) :
+theorem topo_notOut (he : Entry c) {i : Nat} (hi : i < ProverAsm.Runtime.topoBytes) :
     ¬Out c (addrOf topologyLabel + BitVec.ofNat 64 i) := by
   have hs := topo_shared c.X c.lines c.m0.dmem hi
   rintro (h | h | h)
@@ -82,7 +82,7 @@ variable [Host] {k : Nat} {c : Call}
 
 omit [Host] in
 theorem c1272T0_regions (g : Nat → BitVec 64) :
-    c1272T0.regions g = c1272.regions g ++ [(g 125, ProverX64V3Clmul.Runtime.topoBytes), (g 126, 8)] := by
+    c1272T0.regions g = c1272.regions g ++ [(g 125, ProverAsm.Runtime.topoBytes), (g 126, 8)] := by
   simp [Cut.regions, c1272T0, c1272, topoCut0, topoRs, base, List.map_append]
 
 omit [Host] in
@@ -192,7 +192,7 @@ theorem c1272T_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     rw [hlow 17 (by decide), hA.fixed.base_eq]
   have hpm : "posix_memalign" ∈ runtimeSyms := by simp [runtimeSyms]
   have hb8 : (c1272T0.envAt k g' st.data).base 8 = addrOf topologyLabel := by
-    rw [Env.base_eq (n := ProverX64V3Clmul.Runtime.topoBytes)]
+    rw [Env.base_eq (n := ProverAsm.Runtime.topoBytes)]
     show (c1272T0.regions g')[8]? = _
     rw [c1272T0_regions]; rfl
   have hb9 : (c1272T0.envAt k g' st.data).base 9 = gotAddr "posix_memalign" := by
