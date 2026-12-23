@@ -30,9 +30,10 @@ out (`rustc_prover/shim/asm/prover-x86v3clmul.s`), read off `Program::new`'s res
 
 The hash table keeps `mask + 1` buckets of 32 bytes below its control bytes (bucket `i` from
 `ctrl - 32 (i + 1)`: the `u32` key, then the `Vec<RHint>` at `8`), a control byte below `0x80`
-for a full bucket; its iteration visits the full buckets by index, and the entries they hold, in
-that order, are a permutation of the model's (`Decoded.hints`, the insertion order). The model has
-no hash: `cpu::prove` only iterates the map. An `RHint` is 40 bytes (`RHintAt`), its variant's tag
+for a full bucket; its iteration visits the full buckets by index, and the entries they hold are,
+in that order, the program's `hints` (`HintsAt`): the model's insertion order up to a permutation,
+which `StartPost` states (`HintPerm`). The model has no hash: `cpu::prove` only iterates the map.
+An `RHint` is 40 bytes (`RHintAt`), its variant's tag
 the `u32` at `0` in declaration order, its fields as `decode_hint` stores them; `AllocArm`'s
 `Vec<u32>`, `WitnessStack`'s and `WitnessHeap`'s name at `16`, `Print`'s label at `8` (its bytes
 not stated: the model has no label). The values of `bytecode.blocks` are not stated: `cpu::prove`
@@ -200,17 +201,16 @@ def fullIdx (d : DataMem) (ctrl mask : Nat) : List Nat :=
   (List.range (mask + 1)).filter fun i ↦ byteAt d (BitVec.ofNat 64 ctrl) i < 0x80
 
 /-- **The `HashMap<u32, Vec<RHint>>`** of control bytes `ctrl`, bucket mask `mask` and `items`
-entries holds the model's `hints`: none in the empty singleton (`mask` `0`); else the control bytes
-data memory, `items` buckets full, and the entries of the full buckets by index (each its `u32` key
-and its `Vec<RHint>`) a permutation of `hints`. -/
+entries holds `hints` in its iteration order: none in the empty singleton (`mask` `0`); else the
+control bytes data memory, `items` buckets full, and the entries of the full buckets by index (each
+its `u32` key and its `Vec<RHint>`) exactly `hints`. -/
 def HintsAt (d : DataMem) (ctrl mask items : Nat) (hints : List (Nat × List RHint)) : Prop :=
   (mask = 0 → hints = [] ∧ items = 0) ∧
   (mask ≠ 0 → Mapped d (BitVec.ofNat 64 ctrl) (mask + 1) ∧ (fullIdx d ctrl mask).length = items ∧
-    ∃ es : List (Nat × List RHint), es.Perm hints ∧ es.length = items ∧
-      ∀ t (h : t < es.length),
-        Mapped d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 32 ∧
-        u32At d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 0 = es[t].1 ∧
-        VecIn d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 8 40 8 (RHintAt d) es[t].2)
+    hints.length = items ∧ ∀ t (h : t < hints.length),
+      Mapped d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 32 ∧
+      u32At d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 0 = hints[t].1 ∧
+      VecIn d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 8 40 8 (RHintAt d) hints[t].2)
 
 /-! ## `bytecode.blocks` -/
 
