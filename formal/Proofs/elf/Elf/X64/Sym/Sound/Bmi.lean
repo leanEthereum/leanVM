@@ -3,6 +3,8 @@ module
 public import Elf.X64.Sym.Sound.Data
 public import Elf.X64.Sym.Sound.VecOps
 
+open Kraken.X64 (Operation)
+
 /-!
 # BMI instructions are sound
 

@@ -3,6 +3,8 @@ module
 public import Elf.X64.Sym.Sound.Data
 public import Elf.X64.Sym.Flags
 
+open Kraken.X64 (Operation)
+
 /-!
 # Atomic read-modify-writes are sound
 
