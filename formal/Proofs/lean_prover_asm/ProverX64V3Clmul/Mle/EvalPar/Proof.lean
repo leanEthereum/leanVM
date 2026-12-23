@@ -14,9 +14,8 @@ public import ProverX64V3Clmul.Mle.MleEval.Kit
 (`pool_path`), each ending in the combine and the tail; at the return the run's state gives
 `MleEvalParPost` (`Mid.post`, through `DispParts.post`).
 
-Two inputs are named hypotheses until the statement provides them: every live block of the entry
-has a byte (`LivePos`, as `mle_eval`'s contract takes it), and the dispatcher's `WORKER_ID` word
-does not wrap around (`PoolReady` does not state it yet).
+One input is a named hypothesis until the statement provides it: every live block of the entry has
+a byte (`LivePos`, as `mle_eval`'s contract takes it).
 -/
 
 namespace ProverX64V3Clmul.Mle.EvalPar
@@ -67,7 +66,7 @@ variable [Host] {k : Nat}
 `fill_eq_table` for every dispatch; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc`
 bytes of stack; the trampoline's `__tls_get_addr` with `St`; the pool's `drain` with `Sd`; the futex
 wake with `Sw`), the trampoline and the row evaluation placed, from a runtime state whose live blocks
-have a byte (`LivePos`), the dispatcher's `WORKER_ID` word not wrapping around. -/
+have a byte (`LivePos`). -/
 theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
@@ -80,7 +79,7 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb) (hpltT : PltJmp "__tls_get_addr")
     (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecRaceFree rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
-    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) :
+    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
     ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off → LivePos σ →
       SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
         (MleEvalParPost rt S σ T pool wp cell sc table point) := by
@@ -103,7 +102,7 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
   refine high_spec hp hmal (hFill T pool wp w0 sc) he hH (fun _ h ↦ .inr h)
     fun st2 σ2 l2 hi hS2 ↦ ?_
   refine slots_spec hp hpm he hS2 (fun _ h ↦ .inr h) fun st3 σ3 l3 sl hT3 ↦ ?_
-  have hj := hpre.entJ (w0 := w0) hcellNW
+  have hj := hpre.entJ (w0 := w0)
   refine task_spec hp htls hplt he hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
   · exact (inline_path hp hpT hpE htlsT hpltT (by omega) h24 hfree hb0 he hj h4).mono hgoal
   · exact (pool_path (X := mleDisp T pool wp cell w0 sc) (Sd := Sd) (Sw := Sw) hp hpT hpE htlsT hpltT h24

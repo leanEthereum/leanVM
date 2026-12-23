@@ -9,8 +9,7 @@ public import ProverX64V3Clmul.Mle.PackedEq.Call
 `MleEvalParPre.entJ`: from the precondition, `EntJ`: the trampoline's constant `.LCPI756_0` (a table
 of `oodTables`), the job's vtable's `call` slot, `WORKER_ID`'s `tls_index` (a region of the
 precondition's), each an `Area` apart from the result; the dispatcher's `WORKER_ID` at its block
-plus `WORKER_ID`'s `@DTPOFF` (`PoolReady`), off the runtime's state. `WORKER_ID`'s word not wrapping
-around is an input until `PoolReady` states it.
+plus `WORKER_ID`'s `@DTPOFF`, its word not wrapping around (`PoolReady`), off the runtime's state.
 
 `DispParts.area_at`: an `Area` of `n` bytes at offset `o` of a region of `rs`.
 -/
@@ -75,8 +74,7 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
 /-- **What the job reads of the entry**, from the precondition, for the dispatch `mleDisp` of the
 worker `w0`, with `WORKER_ID`'s word not wrapping around. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
-    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) {w0 : Nat}
-    (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) :
+    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) {w0 : Nat} :
     EntJ S σ (mleDisp T pool wp cell w0 sc) sc.lines m := by
   have hp := hpre.parts
   obtain ⟨-, -, -, hpr, -, -, -, -, -, -, htab, hvt, -, hrg, -, -, -, -, -, -, -, hwm, -, hwo⟩ := id hpre
@@ -121,7 +119,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
   -- The vtable's `call` slot.
   have hvs : VtableSlotAt m.dmem (addrOf mleEvalVtableLabel) vtableCall (Kraken.label! mleTrampoline) :=
     hvt (mleEvalVtableLabel, mleTrampoline) (by simp [mleEvalVtables, mleTrampoline])
-  have hwt := (hpr.2.2.2.2).symm
+  have hwt := hpr.2.2.2.2.1.symm
   refine {
     c16 := hw756.1
     cAl := hw756.2.1
@@ -150,7 +148,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
     wtOff := hwo
     outWt := fun i hi ↦ hout (r := (addrOf workerIdTlsIndexLabel, 16)) (by simp) hi
     cellE := hwt
-    cellNW := hcellNW
+    cellNW := hpr.2.2.2.2.2
     cellOff := fun j hj ↦ by
       have hq : DispatchReads pool wp T cell m.dmem (cell + BitVec.ofNat 64 j) :=
         .inr (.inr (.inr (.inl (FillTab.inRange_add_of_lt hj))))

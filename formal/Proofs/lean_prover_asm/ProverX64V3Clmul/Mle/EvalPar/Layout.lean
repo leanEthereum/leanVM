@@ -62,7 +62,7 @@ structure EntJ [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat 
   wtOff : WordAt m0.dmem (addrOf mleTlsIndex + 8#64) 8 0
   outWt : ∀ i < 16, ¬ InRange (reg m0 .rdi) 24 (addrOf mleTlsIndex + BitVec.ofNat 64 i)
   cellE : X.tb + addrOf mleWorkerDtpoff = X.cell
-  /-- `WORKER_ID`'s word does not wrap around (not yet in `PoolReady`). -/
+  /-- `WORKER_ID`'s word does not wrap around (`PoolReady`). -/
   cellNW : X.cell.toNat + 8 ≤ 2 ^ 64
   cellOff : ∀ j < 8, GotApart (X.cell + BitVec.ofNat 64 j) 1 ∧ ∀ i < X.T,
     ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (X.cell + BitVec.ofNat 64 j) ∧
