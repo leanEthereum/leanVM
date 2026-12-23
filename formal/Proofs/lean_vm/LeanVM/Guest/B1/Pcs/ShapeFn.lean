@@ -28,8 +28,8 @@ cell, the cells read from the `PCS_*` tables:
   specializations against it;
 * **`pcs_shape_holds`**: the relation is `rets = [0]` and each cell holding its power of `g`;
 * **`pcs_shape_sound`**: the relation gives the shape record of the size (`ShapeAt`), the tables'
-  rows being the verifier's levels (`sizeTables`, `levelTables`); `shapeAt_cells` is the converse
-  on the cells.
+  rows being the verifier's levels (`sizeTables`, `levelTables`); `shapeAt_iff` equates the record with the
+  cells.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

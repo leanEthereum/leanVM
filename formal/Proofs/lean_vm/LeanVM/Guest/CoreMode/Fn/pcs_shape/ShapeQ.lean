@@ -27,7 +27,7 @@ import Mathlib.Tactic.Ring
 
 `shapeQ_all`: `ShapeQ` at every honest instance, by `Res.insts_down` (`insts_all`). A step from a
 caller to a callee (`shapeQ_step`) reads the callee's parameters off the caller's call site, a check
-of the caller's body the kernel decides (`open_sites`, `loop0_sites`, `loop1_sites`, `level_sites`,
+of the caller's body the kernel decides (`open_sites`, `loop0_sites`, `loop1_sites`, `level0_sites`, `level1_sites`,
 `final_sites`):
 
 * `pcs_open` holds the record its dispatch's `pcs_shape` wrote (`open_size`: the callee's relation,

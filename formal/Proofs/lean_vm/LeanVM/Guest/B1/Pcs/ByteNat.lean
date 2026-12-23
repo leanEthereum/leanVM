@@ -28,9 +28,9 @@ list of them, lowest first, of number `leNat`.
   `exists_digits8`.
 * `toBytes_ofBits_digits`, `bytePiece_digits`: a word's bytes are its digits, and the word of at
   most eight bytes is their number's.
-* `reverseK`, `reverseK_ofBits`, **`elementOfBytes_reverse`**: a word of `K` with its bytes
+* `reverseK`, `reverseK_eq`, **`elementOfBytes_reverse`**: a word of `K` with its bytes
   reversed, and the element three such words spell.
-* `lanePieces`, `lanePieces_digits`: the pieces of a lane `pcs_lane` returns, as numbers.
+* `lanePieces`: the pieces of a lane `pcs_lane` returns, as numbers.
 * `elementDigits`, `elementBytes_eq_digits`, `elementPieces_eq`, **`elementPieces_ofDigits`**: an
   element's `24` big-endian bytes and its four pieces, from its limbs' digits.
 -/

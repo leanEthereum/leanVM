@@ -28,7 +28,7 @@ is elaborated.
   relations.
 * **`pcs_keccak_out`**, **`pcs_shake_out`**: at `pairs_g = g^p` and `sel = g^s`, the cells read at
   `msg`, `17 p` in the pairs and up to the tail's last, and the returned words, cells of
-  `tailState` from the state after the pairs (`HashOut`).
+  `tailState` from the state after the pairs.
 * `pcs_keccak_of_out`, `pcs_shake_of_out`: the converse, on a record chain that holds the pairs'
   states.
 -/

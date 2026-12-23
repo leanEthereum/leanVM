@@ -22,7 +22,7 @@ the window before in that call's run, and leaves a run that the path returns. Th
 * `atAllO_range`, `outsOk_atR`, `takenOuts_at`, `regionsOk_at`, `callsMatch_at`, `outRegion_atR`,
   `memL_lins_at`, `kidsDemO_map`, `kidsOBound_map`: what the framework asks of the calls
   `(List.range m).map kid`, call by call;
-* `kidsValid_range`: a valid node's callees, call by call;
+* `kidsValid_range'`: a valid node's callees, call by call;
 * `pathStB`, `quietB`, `dispOf`: the statements of `pcs_path`'s shapes, those that set up no frame
   and pop nothing, and a dispatch's parts; `filterMap_around`, `filterMap_blocks`: what a body
   filters to around its walk;

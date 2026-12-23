@@ -29,7 +29,7 @@ record `j` holds the state after `j` pairs, record `0` the zero state.
 * `alRef`: the loop's body, the pair at `x` then the self-call (`alRef_semC`).
 * `abRef`: `pcs_absorb(msg, pairs_g)`, the range check, the zero record, the loop, the returned
   record and cells; `AbsorbM` is its meaning (`abRef_sem`).
-* `AbsorbM.state`, `absorbM_of_state`: `AbsorbM` at `pairs_g = g^p` is `p` pairs of blocks of the
+* `AbsorbM.out`, `absorbM_of_pairs`: `AbsorbM` at `pairs_g = g^p` is `p` pairs of blocks of the
   `17 p` cells at `msg`, absorbed from the zero state into the returned record.
 -/
 
