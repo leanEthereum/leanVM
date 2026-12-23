@@ -7,7 +7,7 @@ public import ProverAsm.Layout.TableFill.Tls
 
 `DoneP`: the facts at the dispatch's end (the block after `IN_TASK`'s clear, `cBack`) that `TableFillPost` states,
 all but the return's (`Saved`, the return address). `FillDisp`: a fill's dispatch, from `__tls_get_addr`'s return
-(`AfterTls`) to a stop or the dispatch's end with `DoneP`. Lane B's dispatch kit (`Layout.TableFill.Dispatch`) gives
+(the cut's facts, `AfterTls` among them) to a stop or the dispatch's end with `DoneP`. Lane B's dispatch kit (`Layout.TableFill.Dispatch`) gives
 it for a site whose code fits the kit; until then each fill's spec takes it as a hypothesis.
 
 `fill_exit`: the return from the dispatch's end, a walk that writes nothing, meets `TableFillPost`.
@@ -47,10 +47,10 @@ end
 section
 variable [Host]
 
-/-- **A fill's dispatch**, its code at `k`, its frame `O`: from `__tls_get_addr`'s return (`cT`, `Sr` bytes of stack
-for it) to a stop or the dispatch's end (`cD`) with `DoneP`. -/
-def FillDisp (k : Nat) (O : Offs) (cT cD : Cut2) (c : Call) (Sr : Nat) : Prop :=
-  ∀ g st, At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (AfterTls c Sr 63) g st →
+/-- **A fill's dispatch**, its code at `k`, its frame `O`: from `__tls_get_addr`'s return (`cT`, with the facts `P`)
+to a stop or the dispatch's end (`cD`) with `DoneP`. -/
+def FillDisp (k : Nat) (O : Offs) (cT cD : Cut2) (c : Call) (P : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
+  ∀ g st, At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT P g st →
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => True) cD (DoneP c) g' st') st
 
