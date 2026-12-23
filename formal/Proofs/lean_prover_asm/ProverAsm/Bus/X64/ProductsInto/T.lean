@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.ProductsInto.K2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.K2
