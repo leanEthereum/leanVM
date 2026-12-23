@@ -108,26 +108,26 @@ theorem dLr_eval {r : Reg64} (h : c.eval E = p) :
       0#64 - BitVec.ofNat 64 (16 * p.toNat) := by
   simp only [Sym.eval, h, sub64, BitVec.sub_self]; cases p <;> decide
 
-/-- The tactic for a word's address: the same byte offset. -/
-local macro "word" : tactic => `(tactic| (simp only [w1, wx, Sym.eval]; try exact load_congr (by omega)))
-
 theorem c1_eval {g i0 : Nat} (hg : g = 16 * i0) : (c1 g).eval E = c1E ltR E i0 := by
-  subst hg; exact lt_el (by word) (by word)
+  subst hg; refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
 theorem c2_eval {g i0 : Nat} (hg : g = 16 * i0) : (c2 g).eval E = c2E ltR E i0 := by
-  subst hg; exact lt_el (by word) (by word)
+  subst hg; refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
 theorem c3_eval {g i0 : Nat} (hg : g = 16 * i0) : (c3 g).eval E = c3E ltR E i0 := by
-  subst hg; exact lt_el (by word) (by word)
+  subst hg; refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
 theorem c4_eval {g i0 : Nat} (hg : g = 16 * i0) : (c4 g).eval E = c4E ltR E i0 := by
-  subst hg; exact lt_el (by word) (by word)
+  subst hg; refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
-theorem c5_eval : c5.eval E = c5E ltR E := lt_el (by word) (by word)
+theorem c5_eval : c5.eval E = c5E ltR E := by
+  refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
-theorem m0f_eval : m0f.eval E = Sort8K.m0f ltR E := lt_el (by word) (by word)
+theorem m0f_eval : m0f.eval E = Sort8K.m0f ltR E := by
+  refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
-theorem m0b_eval : m0b.eval E = Sort8K.m0b ltR E := lt_el (by word) (by word)
+theorem m0b_eval : m0b.eval E = Sort8K.m0b ltR E := by
+  refine lt_el ?_ ?_ <;> sort8_word [w1, wx]
 
 theorem mf_eval : mf.eval E = mF ltR E := lt_el rfl rfl
 
@@ -140,84 +140,51 @@ theorem sigA {g i0 : Nat} (hg : g = 16 * i0) : SigA ltR (σA g) E i0 :=
 
 theorem sigB {g i0 : Nat} (hg : g = 16 * i0) (hA : (offV (pA g)).eval E = oA E i0)
     (hB : (offV (pB g)).eval E = oB E i0) (hC : (offV (pC g)).eval E = oC E i0)
-    (hD : (offV (pD g)).eval E = oD E i0) : SigB ltR (σB g) E i0 := by
-  have h3 := c3_eval (E := E) hg
-  have h4 := c4_eval (E := E) hg
-  refine ⟨sub_ite h3 hC hA, ?_, sub_ite h3 hA (sub_ite h4 hC hB), sub_ite h4 hD (sub_ite h3 hB hC)⟩
-  have h4' : (SBool.not (c4 g)).eval E = !c4E ltR E i0 := by simp only [SBool.eval, h4]
-  rw [show gOf (σB g) E 23 = (offV (pMax g)).eval E from rfl, offV, pMax, sub_ite h4' hD hB]
-  cases c4E ltR E i0 <;> rfl
+    (hD : (offV (pD g)).eval E = oD E i0) : SigB ltR (σB g) E i0 :=
+  sigB_of (c3_eval hg) (c4_eval hg) (by simp only [SBool.eval, c4_eval hg]) hA hB hC hD
 
-/-- The tactic for an offset in `v`. -/
-local macro "offs" : tactic =>
-  `(tactic| (simp (config := { decide := true }) only [offV, pA, pB, pC, pD, pg, at1, at1g, oA, oB, oC, oD,
-    reduceIte] <;> simp only [Sym.eval, add64, sub64, BitVec.ofInt_ofNat] <;> grind))
+theorem sigB0 : SigB ltR (σB 0) E 0 := by
+  refine sigB rfl ?_ ?_ ?_ ?_ <;> sort8_offs [offV, pA, pB, pC, pD, pg, at1, at1g]
 
-theorem sigB0 : SigB ltR (σB 0) E 0 := sigB rfl (by offs) (by offs) (by offs) (by offs)
-
-theorem sigB4 : SigB ltR (σB 64) E 4 := sigB rfl (by offs) (by offs) (by offs) (by offs)
+theorem sigB4 : SigB ltR (σB 64) E 4 := by
+  refine sigB rfl ?_ ?_ ?_ ?_ <;> sort8_offs [offV, pA, pB, pC, pD, pg, at1, at1g]
 
 theorem sigM1 : SigM1 ltR σM1 E := by
-  have hf := m0f_eval (E := E)
-  have hb := m0b_eval (E := E)
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    simp (disch := decide) only [σM1, gOf_head, gOf_tail, Sym.eval, add64, sh4_bt hf, sh4_btn hf, dL_eval hb,
-      dR_eval hb, BitVec.ofInt_ofNat] <;>
-    cases Sort8K.m0f ltR E <;> cases Sort8K.m0b ltR E <;> simp only [Bool.toNat, Bool.not, cond] <;> grind
+  sort8_ghosts [σM1, sh4_bt m0f_eval, sh4_btn m0f_eval, dL_eval m0b_eval, dR_eval m0b_eval]
+    on Sort8K.m0f ltR E, Sort8K.m0b ltR E
 
 theorem sigM {rr lr : Sym} : SigM ltR (σMs rr lr) E := by
-  have hf := mf_eval (E := E)
-  have hb := mb_eval (E := E)
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    simp (disch := decide) only [σMs, gOf_head, gOf_tail, Sym.eval, add64, sh4_bt hf, sh4_btn hf, dL_eval hb,
-      dR_eval hb, nL, nR, nLR, nRR, BitVec.ofInt_ofNat] <;>
-    cases mF ltR E <;> cases mB ltR E <;> simp only [Bool.toNat, Bool.not, cond] <;> grind
+  sort8_ghosts [σMs, sh4_bt mf_eval, sh4_btn mf_eval, dL_eval mb_eval, dR_eval mb_eval, nL, nR, nLR, nRR]
+    on mF ltR E, mB ltR E
 
 /-! ## The writes' values -/
 
-/-- The tactic for a word's value, on each value of the comparison `h`. -/
-local macro "val " h:term : tactic =>
-  `(tactic| (intro _ E; simp only [wx, Sym.eval, SBool.eval, $h:term]; first
-    | (cases Sort8K.c5E ltR E <;> simp only [Bool.false_eq_true, Bool.not_true, Bool.not_false, ↓reduceIte] <;>
-        exact load_congr (by omega))
-    | (cases Sort8K.m0f ltR E <;> simp only [Bool.false_eq_true, Bool.not_true, Bool.not_false, ↓reduceIte] <;>
-        exact load_congr (by omega))
-    | (cases Sort8K.m0b ltR E <;> simp only [Bool.false_eq_true, Bool.not_true, Bool.not_false, ↓reduceIte] <;>
-        exact load_congr (by omega))
-    | (cases mF ltR E <;> simp only [Bool.false_eq_true, Bool.not_true, Bool.not_false, ↓reduceIte] <;>
-        exact load_congr (by omega))
-    | (cases mB ltR E <;> simp only [Bool.false_eq_true, Bool.not_true, Bool.not_false, ↓reduceIte] <;>
-        exact load_congr (by omega))
-    | exact load_congr (by omega)))
-
-/-- A word's write, from `wrOk`. -/
-local macro "wr " h:term : tactic => `(tactic| exact wrOk_at $h (by simp +arith [runW, m1W, upW]))
-
 omit [Kraken.Labels] in
 /-- **`sort4_stable`'s writes to the scratch.** -/
-theorem run_of {S : SState} {o : Nat} (h : wrOk 3 S (runW o) = true) : CopyRun ltR S o :=
-  ⟨copyW_of (v0 := wx 0 22) (v1 := wx 8 22) (by wr h) (by wr h) (by val c5_eval) (by val c5_eval),
-    copyW_of (v0 := .ite c5 (wx 0 25) (wx 0 24)) (v1 := .ite c5 (wx 8 25) (wx 8 24)) (by wr h) (by wr h)
-      (by val c5_eval) (by val c5_eval),
-    copyW_of (v0 := .ite c5 (wx 0 24) (wx 0 25)) (v1 := .ite c5 (wx 8 24) (wx 8 25)) (by wr h) (by wr h)
-      (by val c5_eval) (by val c5_eval),
-    copyW_of (v0 := wx 0 23) (v1 := wx 8 23) (by wr h) (by wr h) (by val c5_eval) (by val c5_eval)⟩
+theorem run_of {S : SState} {o : Nat} (h : wrOk 3 S (runW o) = true) : CopyRun ltR S o := by
+  refine ⟨copyW_of (v0 := wx 0 22) (v1 := wx 8 22) ?_ ?_ ?_ ?_,
+    copyW_of (v0 := .ite c5 (wx 0 25) (wx 0 24)) (v1 := .ite c5 (wx 8 25) (wx 8 24)) ?_ ?_ ?_ ?_,
+    copyW_of (v0 := .ite c5 (wx 0 24) (wx 0 25)) (v1 := .ite c5 (wx 8 24) (wx 8 25)) ?_ ?_ ?_ ?_,
+    copyW_of (v0 := wx 0 23) (v1 := wx 8 23) ?_ ?_ ?_ ?_⟩
+  all_goals first | sort8_wr h [runW] | sort8_val [wx, c5_eval]
 
 omit [Kraken.Labels] in
 /-- **The merge's first steps' writes.** -/
-theorem m1_of {S : SState} (h : wrOk 2 S m1W = true) : CopyM1 ltR S :=
-  ⟨copyW_of (v0 := .ite (.not m0f) (.load 3 0 8) (wx 0 22)) (v1 := .ite (.not m0f) (.load 3 8 8) (wx 8 22))
-      (by wr h) (by wr h) (by val m0f_eval) (by val m0f_eval),
+theorem m1_of {S : SState} (h : wrOk 2 S m1W = true) : CopyM1 ltR S := by
+  refine ⟨copyW_of (v0 := .ite (.not m0f) (.load 3 0 8) (wx 0 22))
+      (v1 := .ite (.not m0f) (.load 3 8 8) (wx 8 22)) ?_ ?_ ?_ ?_,
     copyW_of (v0 := .ite m0b (.load 3 48 8) (wx 0 23)) (v1 := .ite m0b (.load 3 56 8) (wx 8 23))
-      (by wr h) (by wr h) (by val m0b_eval) (by val m0b_eval)⟩
+      ?_ ?_ ?_ ?_⟩
+  all_goals first | sort8_wr h [m1W] | sort8_val [wx, m0f_eval, m0b_eval]
 
 omit [Kraken.Labels] in
 /-- **A merge step's writes.** -/
-theorem step_of {S : SState} {o o' : Nat} (h : wrOk 1 S (upW o o') = true) : UpW ltR S o ∧ DownW ltR S o' :=
-  ⟨copyW_of (v0 := .ite mf (.load 4 0 8) (.load 3 0 8)) (v1 := .ite mf (.load 4 8 8) (.load 3 8 8))
-      (by wr h) (by wr h) (by val mf_eval) (by val mf_eval),
+theorem step_of {S : SState} {o o' : Nat} (h : wrOk 1 S (upW o o') = true) : UpW ltR S o ∧ DownW ltR S o' := by
+  refine ⟨copyW_of (v0 := .ite mf (.load 4 0 8) (.load 3 0 8)) (v1 := .ite mf (.load 4 8 8) (.load 3 8 8))
+      ?_ ?_ ?_ ?_,
     copyW_of (v0 := .ite mb (.load 5 0 8) (.load 6 0 8)) (v1 := .ite mb (.load 5 8 8) (.load 6 8 8))
-      (by wr h) (by wr h) (by val mb_eval) (by val mb_eval)⟩
+      ?_ ?_ ?_ ?_⟩
+  all_goals first | sort8_wr h [upW] | sort8_val [mf_eval, mb_eval]
 
 /-! ## The merge's aliases -/
 
@@ -226,16 +193,10 @@ theorem al_of {j : Nat} {x : Sym} {r : Nat} {o : Int} (h : AlHyp (cm shape j) E)
     (hx : (cm shape j).S.aliases.lookup x = some (r, o)) : x.eval E = E.base r + BitVec.ofInt 64 o :=
   h x r o hx
 
-/-- The tactic for the aliases of a merge cut: each side's value. -/
-local macro "aliases" : tactic => `(tactic| (simp only [AlIn, List.forall_mem_cons, List.not_mem_nil,
-  IsEmpty.forall_iff, implies_true, and_true] <;> refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩) <;>
-  simp (disch := decide) only [Sym.eval, add64, env_vars, b2_base3, cm_base2, cm_base3, cm_base4, cm_base5,
-    cm_base6, σM1, σMs, gOf_head, gOf_tail, gOf_nil, BitVec.ofInt_ofNat] <;> grind)
-
 theorem alM1 (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64) :
     AlIn (cm shape 1) ((cm shape 1).toCut.env (gOf σM1 ((b2 shape).toCut.env g d ret)) d' ret') := by
   rw [AlIn, show (cm shape 1).aliases = aliasesM 1 from rfl, aliasesM]
-  aliases
+  sort8_aliases [σM1]
 
 /-- The aliases after a step, `rr` and `lr` the old `right_rev` and `left_rev`. -/
 theorem alM {j : Nat} (hj : j ≠ 0) {rr lr : Sym} (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64)
@@ -244,10 +205,7 @@ theorem alM {j : Nat} (hj : j ≠ 0) {rr lr : Sym} (g : Nat → BitVec 64) (d d'
     AlIn (cm shape (j + 1))
       ((cm shape (j + 1)).toCut.env (gOf (σMs rr lr) ((cm shape j).toCut.env g d ret)) d' ret') := by
   rw [AlIn, show (cm shape (j + 1)).aliases = aliasesM (j + 1) from rfl, aliasesM]
-  · simp only [List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp (disch := decide) only [Sym.eval, add64, env_vars, cm_base3, cm_base4, cm_base5, cm_base6, σMs,
-        gOf_head, gOf_tail, BitVec.ofInt_ofNat, hrr, hlr] <;> grind
+  · sort8_aliases [σMs, hrr, hlr]
   · omega
 
 theorem alM12 (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64)
@@ -277,8 +235,7 @@ theorem condL_met (ha : AlHyp (cm shape 3) E) (hc : condL.eval E = true) : ¬Met
     Bool.not_eq_true', beq_eq_false_iff_ne] at hc h5
   simp only [nL, nLR] at h1
   revert hc h1 h5
-  cases mF ltR E <;> cases mB ltR E <;> simp only [Bool.toNat, Bool.not, cond] <;>
-    grind
+  sort8_bits mF ltR E, mB ltR E
 
 theorem condR_met (ha : AlHyp (cm shape 3) E) (hc : condR.eval E = true) : ¬MetE ltR E := by
   rintro ⟨-, h2⟩
@@ -287,7 +244,7 @@ theorem condR_met (ha : AlHyp (cm shape 3) E) (hc : condR.eval E = true) : ¬Met
     BitVec.ofInt_ofNat, Bool.not_eq_true', beq_eq_false_iff_ne] at hc h6
   simp only [nR, nRR] at h2
   revert hc h2 h6
-  cases mF ltR E <;> cases mB ltR E <;> simp only [Bool.toNat, Bool.not, cond] <;> grind
+  sort8_bits mF ltR E, mB ltR E
 
 end
 
