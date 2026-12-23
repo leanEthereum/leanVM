@@ -543,11 +543,14 @@ theorem p4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   exact hb'
 
 
-/-- **`TABLES` holds no byte of S1's regions** (`buildRegions`), given it is apart from the runtime's GOT slots:
-`BuildPre` puts it apart from the frame, `buildReads`, `IN_TASK`, the vtables and tables (`RegionsApart`), off the
+/-- **`TABLES` holds no byte of the runtime's GOT slots.** -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : GotApart (addrOf gPowTablesLabel) 56 :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- **`TABLES` holds no byte of S1's regions** (`buildRegions`): `BuildPre` puts it apart from the GOT slots, the frame, `buildReads`, `IN_TASK`, the vtables and tables (`RegionsApart`), off the
 stack below the frame, and among the regions the fragment writes, so apart from the statics a dispatch reads. -/
-theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hgt : GotApart (addrOf gPowTablesLabel) 56) {q : BitVec 64} (hq : InRange (addrOf gPowTablesLabel) 56 q) :
+theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {q : BitVec 64} (hq : InRange (addrOf gPowTablesLabel) 56 q) :
     ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q := by
   have hstk := h.rtPre.1
   have hap : ∀ {r : BitVec 64 × Nat}, r ∈ (rspOf m0, 2888) :: (buildReads proveBuildLoc m0 ++
@@ -560,7 +563,7 @@ theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       (List.mem_append_left _ (List.mem_append_left _ hr)))) hin)
     (fun l hl hin => by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
-      exact hgt l hl j hj hq)
+      exact h.gotTables l hl j hj hq)
     (fun hs => hreg (fun h' => h'.2.2.2 ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _
       (List.mem_append_right _ (List.mem_singleton_self _))), hq⟩)
       (by rcases hs with hs | hs | hs
@@ -588,8 +591,7 @@ theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **`TABLES` holds no byte of S3's regions** at a cut of them, S2's blocks (`Blocks3`) handed out along the
 fragment. -/
-theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hgt : GotApart (addrOf gPowTablesLabel) 56) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
+theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
     (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -609,7 +611,7 @@ theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     exact (fixed_tables h hq).not_src (fun _ h => absurd h List.not_mem_nil) (src_fresh hy (inR _ hi))
   rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ r = 22 ∨ r = 23 ∨ r = 24 ∨ 25 ≤ r by omega) with
     hr19 | rfl | rfl | rfl | rfl | rfl | rfl | hr25
-  · exact tables_s1 h hS8 hgt hq (s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16),
+  · exact tables_s1 h hS8 hq (s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16),
       (173, 16 * nCols)]) (by rw [hAr]; exact rs3_eq) hAl hg hr19 hrb hi)
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'

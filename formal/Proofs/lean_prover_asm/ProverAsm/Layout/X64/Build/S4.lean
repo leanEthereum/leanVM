@@ -114,7 +114,7 @@ theorem s4_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
     (hnc : NCommittedSpec) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hFT : FreesTo rt S σs T sc m0 (a.blocksBuf, 200 * a.blocksCap) R R₂) (hRR : ∀ σ d, R σ d → R₂ σ d)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
-    (hgt : GotApart (addrOf gPowTablesLabel) 56) (hfill : FillStep4 k S σs T pool wp sc tb a m0 R₂ M)
+    (hfill : FillStep4 k S σs T pool wp sc tb a m0 R₂ M)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
       (PD4 R σs T sc pool wp k tb m0 M) g st) :
@@ -123,7 +123,7 @@ theorem s4_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
   rcases h1 with ⟨g1, hA1⟩ | hs
   swap
   · exact .done _ (.inr hs)
-  refine (cF1_step hp h hS8 hSf hfree hRO hFT hRR hgt hA1).bind fun st2 h2 => ?_
+  refine (cF1_step hp h hS8 hSf hfree hRO hFT hRR hA1).bind fun st2 h2 => ?_
   rcases h2 with ⟨g2, hA2⟩ | hs
   swap
   · exact .done _ (.inr hs)
