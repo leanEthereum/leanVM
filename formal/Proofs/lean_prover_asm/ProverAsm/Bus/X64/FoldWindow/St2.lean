@@ -97,8 +97,8 @@ theorem st2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     (hcpy : MemcpySpec Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g' st')
-      st := by
+      At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g' st' ∧
+      g' 33 = g 33 ∧ (g' 45).toNat + 4 = (g 45).toNat) st := by
   obtain ⟨hB, k0, j, hq, f2, hlt, h48, hv⟩ := hA.p
   have hf := hA.fixed
   have h4 := hq.four
@@ -135,7 +135,9 @@ theorem st2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     (fun a ha => .inl ?_)
     ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
     (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) fun d2 hcp hch => ?_).mono
-    fun st2 h => ⟨_, h⟩
+    fun st2 h => ⟨_, h, hkp 33 (by simp), by
+      show (BinOp.apply .sub .W64 (g 45) (g 48)).toNat + 4 = _
+      rw [sub64, e48, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp only [BitVec.toNat_ofNat]; omega⟩
   · rw [inRange_iff (by omega), e46] at ha
     exact ⟨_, List.mem_singleton_self _, g 17, 448, cut_region0 rfl, by simp only; omega, by simp only; omega⟩
   · -- the row's bytes at the stage's next half
@@ -194,6 +196,60 @@ theorem st2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     · rw [hkp 102 (by simp), show base + k0 + (j + 1) = base + k0 + j + 1 by omega]
       exact hq.it.adv f2 hlt (by show BinOp.apply .add .W64 (g 35) (BitVec.ofNat 64 1) = _; rw [add64])
         fun i hi => hkp i (by simp at hi ⊢; omega)
+
+/-- **After a row's `memcpy`**: the next half's head while the slot has scalars left, else the slot's
+copy. -/
+theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      (At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∧
+        K3 g g') ∨
+      At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g' st')
+      st := by
+  obtain ⟨hB, k0, j, hb1, hsl, hleft, hstg, hdone, hstaged, hit⟩ := hA.p
+  have hf := hA.fixed
+  have hj : j ≤ 2 := by have := hsl.sz; omega
+  have hv : ∀ i, (c304.envAt k g st.data).vars i = g i := fun _ => rfl
+  have b0 := beq_lit (g 45) (show 0 < 2 ^ 64 by decide)
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC304 ⟨trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- scalars left: the next half
+    have c1 := hc.1
+    simp only [SBool.eval, Sym.eval, hv, and64, eq64, b0, Bool.not_eq_true', decide_eq_false_iff_not] at c1
+    let env := c304.envAt k g st.data
+    have hkp : ∀ i ∈ sG ++ itG ++ [102], gOf σC304h env i = g i := gOf_keepAll rfl (by decide)
+    obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σC304h) (env := env) rfl (edgeOk2_low eC304h) (by decide)
+    have f34 : gOf σC304h env 34 = g 102 := rfl
+    refine .done _ ⟨_, .inl ⟨lstep hI hS hA rfl rfl rfl rfl hm hpc (A := c304) (B := h8) (σ := σC304h) (p := 12)
+      (Q' := Q8 n identity values r base m0) eC304h (by decide) (fresh2_none (by decide)) (fun _ => al0_ok rfl h27)
+      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_⟩, k3_keep (by decide)⟩⟩
+    have e : ∀ i ∈ sG, gOf σC304h env i = g i := fun i hi => hkp i (by simp [hi])
+    simp only [sG, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
+    obtain ⟨e17, e25, e26, e32, e33, e43, e44, e45, e46, e112, e113⟩ := e
+    obtain ⟨lt, a, sz, left, next⟩ := hsl
+    rw [f34]
+    have hb1s : ∀ i ∈ b1G, i ∈ sG ++ itG ++ [102] := by decide
+    refine ⟨hb1.congr fun i hi => hkp i (hb1s i hi), ⟨lt, by rw [e43]; exact a, by rw [e44]; exact sz,
+      by rw [e33, e44]; exact left, by rw [e32, e43, e44]; exact next⟩, by rw [e45, e44]; exact hleft,
+      by rw [e45]; omega, by rw [e46, e17]; exact hstg,
+      done_keep hI (by omega) (fun a ha => hk a fun h => ha (by unfold FrameW at h; omega)) lt.le hdone,
+      by unfold Staged; rw [e17]; exact staged_keep hI (by omega) hf hk hj hstaged,
+      hit.congr fun i hi => hkp i (by simp [hi])⟩
+  · -- the slot staged whole: its copy
+    have c1 := hc.1
+    simp only [SBool.eval, Sym.eval, hv, and64, eq64, b0, Bool.not_eq_false', decide_eq_true_eq] at c1
+    let env := c304.envAt k g st.data
+    obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σC304c) (env := env) rfl (edgeOk2_low eC304c) (by decide)
+    have hg : gOf σC304c env = g := funext fun i => gOf_keep rfl
+    have hjj : j = (g 44).toNat / 4 := by omega
+    subst hjj
+    refine .done _ ⟨_, .inr (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := c304) (B := c328) (σ := σC304c) (p := 12)
+      (Q' := Q328 n identity values r base m0) eC304c (by decide) (fresh2_none (by decide)) (fun _ => al0_ok rfl h27)
+      (fun q hq => by cases hq) fun hk => ?_)⟩
+    rw [hg]
+    exact ⟨k0, hb1, hsl, done_keep hI (by omega) (fun a ha => hk a fun h => ha (by unfold FrameW at h; omega))
+      hsl.lt.le hdone, staged_keep hI (by omega) hf hk hj hstaged, hit⟩
 
 end
 

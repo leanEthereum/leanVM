@@ -55,9 +55,9 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' ∨
-      At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st')
-      st := by
+      (At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' ∨
+      At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st') ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hq⟩ := hA.p
   have hf := hA.fixed
   have hv : ∀ i, (h8.envAt k g st.data).vars i = g i := fun _ => rfl
@@ -70,14 +70,15 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   -- to the next run, the front dropped
   have toN : ∀ st' : MachineState, Match (h8.envAt k g st.data) wH8.S0 st'.data → st'.pc = Host.addrOf (k + n22.i) →
       (flag (g 34) = 2 ∨ (g 36).toNat ≤ (g 35).toNat) → (g 38).toNat ≠ 2 →
-      ∃ g', At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' :=
+      ∃ g', At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' ∧
+        K3 g g' :=
     fun st' hm hpc hfr h38 => by
     let env := h8.envAt k g st.data
     obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σH8n) (env := env) rfl h18n hk1
     have hkeep38 : gOf σH8n env 38 = g 38 := gOf_keep rfl
     refine ⟨_, lstep hI hS hA rfl rfl rfl rfl hm hpc (A := h8) (B := n22) (σ := σH8n) (p := 12)
       (Q' := QN n identity values r base m0) eH8n hk1 (fresh2_none (by decide)) (fun _ => al0_ok rfl h27)
-      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_, ?_, rfl, half4 hq, by rw [hkeep38]; exact h38⟩⟩
+      (fun q hq => by cases hq) fun hk => ⟨k0, j, ?_, ?_, rfl, half4 hq, by rw [hkeep38]; exact h38⟩, k3_keep (by decide)⟩
     · have hkeep : ∀ i ∈ sG ++ [36, 37, 38, 39, 40, 41, 42], gOf σH8n env i = g i := gOf_keepAll rfl (by decide)
       obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf hk
       exact hq.keep (fun i hi => hkeep i (by simp [hi])) hd hs
@@ -92,7 +93,7 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     have c2 := hc.2.1
     simp only [SBool.eval, Sym.eval, hv, e8, decide_eq_true_eq] at c2
     simp only [SBool.eval, Sym.eval, hv, eq64, b2, Bool.not_eq_true', decide_eq_false_iff_not] at c1
-    exact .done _ ((toN st' hm hpc (.inl c2) c1).imp fun _ => .inl)
+    exact .done _ ((toN st' hm hpc (.inl c2) c1).imp fun _ h => ⟨.inl h.1, h.2⟩)
   · -- no front, the iterator done
     have c1 := hc.1
     have c2 := hc.2.1
@@ -112,7 +113,7 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     refine .done _ ⟨_, .inr (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := h8) (B := r18) (σ := σH8r) (p := 12)
       (Q' := QR n identity values r base m0) eH8r hk2 (fresh2_none (by decide)) (fun _ q hq' => ?_)
       (alignC_ok hI rfl hlb) fun hk => ⟨k0, j, ?_, by rw [f34]; exact c2,
-        by rw [hkeep 35 (by simp [itG]), hkeep 36 (by simp [itG])]; exact c1, half4 hq⟩)⟩
+        by rw [hkeep 35 (by simp [itG]), hkeep 36 (by simp [itG])]; exact c1, half4 hq⟩), k3_keep (by decide)⟩
     · simp only [r18, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq'
       rcases hq' with rfl | rfl | rfl
       · exact al0_ok (c := r18) rfl h27 _ (List.mem_singleton_self _)
@@ -138,7 +139,7 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     have c2 := hc.2.1
     simp only [SBool.eval, Sym.eval, hv, eq64, b2, decide_eq_false_iff_not] at c1
     simp only [SBool.eval, Sym.eval, hv, ult64, decide_eq_false_iff_not, Nat.not_lt] at c2
-    exact .done _ ((toN st' hm hpc (.inr c2) c1).imp fun _ => .inl)
+    exact .done _ ((toN st' hm hpc (.inr c2) c1).imp fun _ h => ⟨.inl h.1, h.2⟩)
 
 end
 

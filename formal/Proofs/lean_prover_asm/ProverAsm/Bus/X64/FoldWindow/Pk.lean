@@ -105,7 +105,8 @@ theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH pk (fun g d => Bs S n m0 g d ∧ QP n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st') st := by
+      At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st' ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hq, f34, h3537, h48, h38, h47⟩ := hA.p
   have hf := hA.fixed
   let env := pk.envAt k g st.data
@@ -167,7 +168,7 @@ theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       (Q' := QR n identity values r base m0) ePkr (by decide) (fresh2_none (by decide))
       (fun _ => r18_al h27 (e41.trans ((hkp 25 (by simp [sG])).trans ((pkG_of (by decide)).symm.trans hq.b1.2.1)).symm)
         (e42.trans ((hkp 26 (by simp [sG])).trans ((pkG_of (by decide)).symm.trans hq.b1.2.2)).symm))
-      (alignC_ok hI rfl hlb) fun hk => ?_⟩
+      (alignC_ok hI rfl hlb) fun hk => ?_, k3_keep (by decide)⟩
     obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf' hk
     refine qr_mk (g' := gOf σPkr env) (ν := ν + 1) hq hd hs (fun i hi => (hkp i (List.mem_append.mpr
       ((List.mem_append.mp hi).imp id fun h => by simp only [List.mem_cons, List.not_mem_nil, or_false] at h ⊢; omega))).trans (pkG_of (by
@@ -220,7 +221,7 @@ theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       (Q' := QR n identity values r base m0) ePkr' (by decide) (fresh2_none (by decide))
       (fun _ => r18_al h27 (e41.trans ((hkp 25 (by simp [sG])).trans ((pkG_of (by decide)).symm.trans hq.b1.2.1)).symm)
         (e42.trans ((hkp 26 (by simp [sG])).trans ((pkG_of (by decide)).symm.trans hq.b1.2.2)).symm))
-      (alignC_ok hI rfl hlb) fun hk => ?_⟩
+      (alignC_ok hI rfl hlb) fun hk => ?_, k3_keep (by decide)⟩
     obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf' hk
     have h38' : (gOf σPkr' env 38).toNat = 1 := by rw [hkp 38 (by simp)]; exact h38
     refine qr_mk (g' := gOf σPkr' env) (ν := ν) hq hd hs (fun i hi => (hkp i (List.mem_append.mpr

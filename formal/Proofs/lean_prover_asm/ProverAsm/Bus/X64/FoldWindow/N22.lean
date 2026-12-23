@@ -201,9 +201,9 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st' ∨
-      At2 k m0 440 (Out S n m0) NoH pk (fun g d => Bs S n m0 g d ∧ QP n identity values r base m0 g d) g' st')
-      st := by
+      (At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st' ∨
+      At2 k m0 440 (Out S n m0) NoH pk (fun g d => Bs S n m0 g d ∧ QP n identity values r base m0 g d) g' st') ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hq, f34, h3537, h48, h38⟩ := hA.p
   have hf := hA.fixed
   have hv : ∀ i, (n22.envAt k g st.data).vars i = g i := fun _ => rfl
@@ -256,7 +256,7 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     obtain ⟨l0, l8⟩ := rows_loads hI (c := n22) rfl hB
     refine .done _ ⟨_, .inl (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := n22) (B := r18) (σ := σN22r) (p := 12)
       (Q' := QR n identity values r base m0) eN22r (by decide) (fresh2_none (by decide)) (fun _ q hq' => ?_)
-      (alignC_ok hI rfl hlb) fun hk => ?_)⟩
+      (alignC_ok hI rfl hlb) fun hk => ?_), k3_keep (by decide)⟩
     · simp only [r18, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq'
       rcases hq' with rfl | rfl | rfl
       · exact al0_ok (c := r18) rfl h27 _ (List.mem_singleton_self _)
@@ -300,7 +300,7 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     refine .done _ ⟨_, .inr (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := n22) (B := pk) (σ := σN22p) (p := 12)
       (Q' := QP n identity values r base m0) eN22p (by decide)
       (fresh_by hI (by omega) hk0 ksP pk_kinds fun q b len h => ?_) (fun _ => al0_ok rfl h27)
-      (fun q hq' => by cases hq') fun hk => ?_)⟩
+      (fun q hq' => by cases hq') fun hk => ?_), k3_keep (by decide)⟩
     · have hq13 : q < 13 := by
         rw [Cut.regions_get] at h
         by_contra hc'; rw [List.getElem?_eq_none (by simp [pk, rs1, rs0]; omega)] at h; cases h
@@ -349,7 +349,7 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     obtain ⟨l0, l8⟩ := rows_loads hI (c := n22) rfl hB
     refine .done _ ⟨_, .inl (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := n22) (B := r18) (σ := σN22r') (p := 12)
       (Q' := QR n identity values r base m0) eN22r' (by decide) (fresh2_none (by decide)) (fun _ q hq' => ?_)
-      (alignC_ok hI rfl hlb) fun hk => ?_)⟩
+      (alignC_ok hI rfl hlb) fun hk => ?_), k3_keep (by decide)⟩
     · simp only [r18, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq'
       rcases hq' with rfl | rfl | rfl
       · exact al0_ok (c := r18) rfl h27 _ (List.mem_singleton_self _)
@@ -395,7 +395,7 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     refine .done _ ⟨_, .inr (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := n22) (B := pk) (σ := σN22p') (p := 12)
       (Q' := QP n identity values r base m0) eN22p' (by decide)
       (fresh_by hI (by omega) hk0 ksP pk_kinds fun q b len h => ?_) (fun _ => al0_ok rfl h27)
-      (fun q hq' => by cases hq') fun hk => ?_)⟩
+      (fun q hq' => by cases hq') fun hk => ?_), k3_keep (by decide)⟩
     · have hq13 : q < 13 := by
         rw [Cut.regions_get] at h
         by_contra hc'; rw [List.getElem?_eq_none (by simp [pk, rs1, rs0]; omega)] at h; cases h

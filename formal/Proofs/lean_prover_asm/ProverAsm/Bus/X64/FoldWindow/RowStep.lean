@@ -206,9 +206,9 @@ theorem r18_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st' ∨
-      At2 k m0 440 (Out S n m0) NoH rw (fun g d => Bs S n m0 g d ∧ QW [] n identity values r base m0 g d) g' st')
-      st := by
+      (At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st' ∨
+      At2 k m0 440 (Out S n m0) NoH rw (fun g d => Bs S n m0 g d ∧ QW [] n identity values r base m0 g d) g' st') ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hq, f2, hlt, h48⟩ := hA.p
   have hf := hA.fixed
   let env := r18.envAt k g st.data
@@ -240,7 +240,7 @@ theorem r18_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
       show flag (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1)) = 1; rw [flag_merge]; rfl
     refine .done _ ⟨_, .inl (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := r18) (B := FoldWindow.st) (σ := σR18s) (p := 12)
       (Q' := QS n identity values r base m0) eR18s (by decide) (fresh2_none (by decide))
-      (fun _ => ?_) (fun q hq' => by cases hq') fun hk => ?_)⟩
+      (fun _ => ?_) (fun q hq' => by cases hq') fun hk => ?_), k3_keep (by decide)⟩
     · intro q hq'
       simp only [FoldWindow.st, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq'
       rcases hq' with rfl | rfl | rfl
@@ -301,7 +301,7 @@ theorem r18_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
     refine .done _ ⟨_, .inr (lstep hI hS hA rfl rfl rfl rfl hm hpc (A := r18) (B := rw) (σ := σR18w) (p := 12)
       (Q' := QW [] n identity values r base m0) eR18w (by decide)
       (fresh_by hI (by omega) hk0 ksW rw_kinds fun q b len h => ?_) (fun _ => ?_) (alignC_ok hI rfl hlb)
-      fun hk => ?_)⟩
+      fun hk => ?_), k3_keep (by decide)⟩
     · have hq13 : q < 13 := by
         rw [Cut.regions_get] at h
         by_contra hc'; rw [List.getElem?_eq_none (by simp [rw, rs1, rs0]; omega)] at h; cases h
@@ -426,38 +426,41 @@ theorem rw_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH rw (fun g d => Bs S n m0 g d ∧ QW [] n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH q1 (fun g d => Bs S n m0 g d ∧ QW Fq1 n identity values r base m0 g d) g' st') st := by
+      At2 k m0 440 (Out S n m0) NoH q1 (fun g d => Bs S n m0 g d ∧ QW Fq1 n identity values r base m0 g d) g' st' ∧
+      K3 g g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRw ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := rw) (B := q1) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eRw
-    (keepG_eq ▸ kRw) fRw⟩, trivial⟩
+    (keepG_eq ▸ kRw) fRw, k3_keep (k3_sub kRw (by decide) (by decide))⟩, trivial⟩
 
 /-- **The first products**: to `q2`, its facts checked. -/
 theorem q1_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH q1 (fun g d => Bs S n m0 g d ∧ QW Fq1 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH q2 (fun g d => Bs S n m0 g d ∧ QW Fq2 n identity values r base m0 g d) g' st') st := by
+      At2 k m0 440 (Out S n m0) NoH q2 (fun g d => Bs S n m0 g d ∧ QW Fq2 n identity values r base m0 g d) g' st' ∧
+      K3 g g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wQ1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := q1) (B := q2) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eQ1
-    (keepG_eq ▸ kQ1) fQ1⟩, trivial⟩
+    (keepG_eq ▸ kQ1) fQ1, k3_keep (k3_sub kQ1 (by decide) (by decide))⟩, trivial⟩
 
 /-- **The second products**: to `p2`, its facts checked. -/
 theorem q2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH q2 (fun g d => Bs S n m0 g d ∧ QW Fq2 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH p2 (fun g d => Bs S n m0 g d ∧ QW Fp2 n identity values r base m0 g d) g' st') st := by
+      At2 k m0 440 (Out S n m0) NoH p2 (fun g d => Bs S n m0 g d ∧ QW Fp2 n identity values r base m0 g d) g' st' ∧
+      K3 g g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wQ2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := q2) (B := p2) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eQ2
-    (keepG_eq ▸ kQ2) fQ2⟩, trivial⟩
+    (keepG_eq ▸ kQ2) fQ2, k3_keep (k3_sub kQ2 (by decide) (by decide))⟩, trivial⟩
 
 /-- **The row's four scalars**, folded: to its store. -/
 theorem p2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH p2 (fun g d => Bs S n m0 g d ∧ QW Fp2 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st')
-      st := by
+      At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st' ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hq, hlt, h48, h114, h49, hF⟩ := hA.p
   have hf0 := hA.fixed
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wP2 ⟨trivial, trivial⟩ ?_
@@ -489,7 +492,8 @@ theorem p2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     have := (ok.front (by decide)).2.2.2.2.2 _ (by have := (ok.front (by decide)).2.1; omega) hlt
     simpa using this
   refine .done _ ⟨_, lstep hI hS hA rfl rfl rfl rfl hm hpc (A := p2) (B := FoldWindow.st) eP2 hk1
-    (fresh2_none (by decide)) (fun _ q hq' => ?_) (fun q hq' => by cases hq') fun hk => ?_⟩
+    (fresh2_none (by decide)) (fun _ q hq' => ?_) (fun q hq' => by cases hq') fun hk => ?_,
+    k3_keep (k3_sub kP2 (by decide) (by decide))⟩
   · simp only [FoldWindow.st, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hq'
     rcases hq' with rfl | rfl | rfl
@@ -525,7 +529,8 @@ theorem st_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st') st := by
+      At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st' ∧
+      K3 g g') st := by
   obtain ⟨hB, k0, j, hq, f2, hlt, h48, hv⟩ := hA.p
   have hf0 := hA.fixed
   have h4 := hq.four
@@ -543,7 +548,8 @@ theorem st_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     obtain ⟨-, -, -, hvx⟩ := hq.it
     obtain ⟨h41, h42⟩ := hvx f2
     refine .done _ ⟨_, lstep hI hS hA rfl rfl rfl rfl hm hpc (A := FoldWindow.st) (B := st2) eSt hk1
-      (fresh2_none (by decide)) (fun _ q hq' => ?_) (fun q hq' => by cases hq') fun hk => ?_⟩
+      (fresh2_none (by decide)) (fun _ q hq' => ?_) (fun q hq' => by cases hq') fun hk => ?_,
+      k3_keep (by decide)⟩
     · simp only [st2, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq'
       rcases hq' with rfl | rfl | rfl
       · exact al0_ok (c := st2) rfl h27 _ (List.mem_singleton_self _)

@@ -107,6 +107,21 @@ theorem gOf_keepAll [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Na
     {l : List Nat} (h : l.all (fun j => σ.lookup j == none) = true) : ∀ j ∈ l, gOf σ env j = g j := fun j hj => by
   rw [gOf_keep (by simpa using List.all_eq_true.mp h j hj), hv]
 
+/-- **The slot's scalars left kept** (ghosts 33 and 45): what the measure of the loops reads. -/
+@[expose] def K3 (g g' : Nat → BitVec 64) : Prop := g' 33 = g 33 ∧ g' 45 = g 45
+
+theorem k3_keep [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+    (h : [33, 45].all (fun j => σ.lookup j == none) = true) : K3 env.vars (gOf σ env) :=
+  ⟨gOf_keepAll rfl h 33 (by simp), gOf_keepAll rfl h 45 (by simp)⟩
+
+theorem k3_sub {l : List Nat} {σ : List (Nat × Sym)} (h : l.all (fun j => σ.lookup j == none) = true)
+    (h33 : 33 ∈ l) (h45 : 45 ∈ l) : [33, 45].all (fun j => σ.lookup j == none) = true := by
+  simp only [List.all_eq_true] at h ⊢
+  intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl
+  · exact h _ h33
+  · exact h _ h45
+
 /-- The iterator's ghosts. -/
 @[expose] def itG : List Nat := [35, 36, 37, 38, 39, 40, 41, 42]
 

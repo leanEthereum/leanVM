@@ -70,7 +70,8 @@ theorem h7_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH h7 (fun g d => Bs S n m0 g d ∧ Q7 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st') st := by
+      At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∧
+      (g' 33).toNat + 4 ≤ (g 33).toNat) st := by
   obtain ⟨hB, hb1, kk, hk, h33, h32, hdone, hit⟩ := hA.p
   have hf := hA.fixed
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wH7 ⟨trivial, trivial⟩ ?_
@@ -99,7 +100,7 @@ theorem h7_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     rw [base_rs (rs := rs1) rfl (by decide)]; rfl
   refine .done _ ⟨_, fstep hI hS hA rfl rfl rfl rfl hm hpc (A := h7) (B := h8) (σ := σH8) (p := 12)
     (Q' := Q8 n identity values r base m0) eH7 hkp (fun a h => .inl h) (fresh2_none (by decide))
-    (fun _ => al0_ok rfl h27) (fun q hq => by cases hq) ⟨kk, 0, ?_⟩⟩
+    (fun _ => al0_ok rfl h27) (fun q hq => by cases hq) ⟨kk, 0, ?_⟩, by rw [e33, e44, e45, h33]; omega⟩
   have hkeep : ∀ j ∈ itG ++ b1G ++ [34], gOf σH8 env j = g j := gOf_keepAll rfl (by decide)
   have f34 : gOf σH8 env 34 = g 34 := hkeep 34 (by decide)
   rw [f34]
