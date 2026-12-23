@@ -438,7 +438,7 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     (fun _ h ↦ h) addr_topology addr_pool
     (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
     (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
-    (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch⟩
+    (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, ProverAsm.Witness.Commit.poolOffLive_one ?_ (by decide)⟩
   · rw [addr_topology]
     exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -473,6 +473,9 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
       exact ⟨mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide),
         (wordOf_hold 16 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
+  · rintro ⟨-, hz⟩
+    exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
+      (by decide)
   · rintro ⟨-, hz⟩
     exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
       (by decide)

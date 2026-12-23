@@ -88,7 +88,9 @@ theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     rw [show reg st1.data .rdi = _ from hrdi1, show reg st1.data .rsi = _ from hrsi1, hv]
     exact Nat.mul_one _
   have hspec : Spec (Kraken.Labels.label! "calloc") _ _ := hcal σr
-  have hPc := (⟨rtPre_call hpre hS hrsp1 hk hf1, hdf1⟩ : RtPre rt Srt σr st1.data ∧ st1.data.df = false)
+  have hPc := (⟨rtPre_call hpre hS hrsp1 hk hf1, by rw [hnn]; exact hn, hdf1⟩ :
+    RtPre rt Srt σr st1.data ∧ 0 < (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat ∧
+      st1.data.df = false)
   refine At2.call (B := B) (σ := σ) (res := [(.rax, 43)]) (resM := []) (p := p) (lim := lim) (clim := [])
     (cp := []) (H' := Hp Srt σ0 m0) (P' := P')
     (Rc := fun a => σr.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)

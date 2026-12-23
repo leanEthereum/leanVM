@@ -241,7 +241,7 @@ theorem alloc2_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨σ', hal⟩, hdf3⟩ => ?_
+    by rw [hdi8]; omega, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨σ', hal⟩, hdf3⟩ => ?_
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by

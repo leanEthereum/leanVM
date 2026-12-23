@@ -479,7 +479,7 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
     ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-      Nat.one_pos⟩, tlsScratchB⟩
+      Nat.one_pos⟩, tlsScratchB, ProverAsm.Witness.Commit.poolOffLive_one ?_ (by decide)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -507,6 +507,8 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
         exact absurd this (by decide)
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rintro ⟨-, hz⟩
+    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
   · rintro ⟨-, hz⟩
     exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 

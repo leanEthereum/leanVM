@@ -618,10 +618,17 @@ def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs 
         ¬ PoolMem p wp T m'.dmem q ∧
         ∀ j, 0 < j → j < T → j ≠ i → ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
+/-- The pool's memory at `p`, its `T` workers at `wp`, is in no live heap block of `σ`. The pool and
+its workers' array are allocated once and never freed or reallocated, so the program never hands them
+back to the allocator, and the runtime's ghost state does not count them among the live blocks. -/
+def PoolOffLive [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (σ : RtState) (d : DataMem) : Prop :=
+  ∀ q, PoolMem p wp T d q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
+
 /-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
 `num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
-runtime's or unmapped, which the runtime no longer owns and which is apart from the scratch stack
-and the return address, and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`);
+runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
+and the return address and which is in no live heap block (`PoolOffLive`), and writes the 16 bytes
+of `POOL`, a static it does not take (`NoGift`);
 then the pool is at some `p`, between two dispatches, and each worker's thread has its block of
 thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`:
 the C library copies `.tdata` into a thread's block when it creates the thread).
@@ -641,7 +648,7 @@ def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       (∀ q, PoolMem p wp T m'.dmem q →
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      WorkersFresh S σ σ' p wp T tbs off m m')
+      PoolOffLive p wp T σ' m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m')
 
 /-! ## The pool at a dispatch -/
 

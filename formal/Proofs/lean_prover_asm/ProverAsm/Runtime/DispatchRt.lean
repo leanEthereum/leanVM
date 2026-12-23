@@ -16,8 +16,9 @@ or `DispatchRt.trans_live` when the live blocks are known to stay live.
 A call that only reads the pool, keeps its live blocks and gives the runtime no byte (`__tls_get_addr`,
 a window scanned on the calling thread) is one with no new lines (`DispatchRt.of_agree`).
 
-The live blocks must be nonempty (`LivePos`): a block of no bytes that was live before the first call
-could be the empty new scratch line the first call leaves, which the second call may then drop.
+The live blocks are nonempty (`RtAt`'s `LiveMapped`): a block of no bytes that was live before the
+first call could be the empty new scratch line the first call leaves, which the second call may then
+drop.
 -/
 
 namespace ProverAsm.Runtime
@@ -26,10 +27,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Runtime (inRange_add poolMem_congr TopologyAt.of_agree TopologyAt.mapped)
 
 @[expose] public section
-
-/-- **Every live heap block has a byte.** `RtPre` will give it once `LiveMapped` states `0 < b.2`
-(the allocators' preconditions then ask for a positive size). -/
-def LivePos (σ : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2
 
 theorem not_both_of_apart {a b q : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
     (hb : NoWrap b m) (hqa : InRange a n q) (hqb : InRange b m q) : False := by
@@ -144,30 +141,25 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans_live {rt : Runtim
 
 /-- **Two calls that dispatch are one**: from `σ` (with the scratches' lines `sc.lines`) through
 `σ1` (`lines1`) to `σ2` (`lines2`), the blocks either call freed freed, given the first call keeps
-the mapped memory, the runtime and the pool at `σ` in `m`, the blocks the first frees live, and each
-block live throughout but not freed by the second call nonempty or kept live by it (`LivePos`, or a
-second call that keeps every block it does not free, as `DispatchRt.of_swap`'s). -/
+the mapped memory, the runtime and the pool at `σ` in `m`, and the blocks the first frees live. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
     {σ σ1 σ2 : RtState} {p wp cell : BitVec 64} {T : Nat} {sc : Scratches}
     {f1 f2 : List (BitVec 64 × Nat)} {lines1 lines2 : Nat → BitVec 64 × Nat}
     {m m1 m2 : MachineData} (h1 : DispatchRt rt σ σ1 p wp cell T sc f1 lines1 m m1)
     (h2 : DispatchRt rt σ1 σ2 p wp cell T { sc with lines := lines1 } f2 lines2 m1 m2)
     (hk : Kept m.dmem m1.dmem) (hrt : RtAt rt σ m.dmem)
-    (hready : PoolReady σ T p wp cell sc m.dmem) (hf1 : ∀ b ∈ f1, b ∈ σ.live)
-    (hpos : ∀ b ∈ σ.live, b ∈ σ1.live → b ∉ f2 → 0 < b.2 ∨ b ∈ σ2.live) :
+    (hready : PoolReady σ T p wp cell sc m.dmem) (hf1 : ∀ b ∈ f1, b ∈ σ.live) :
     DispatchRt rt σ σ2 p wp cell T sc (f1 ++ f2) lines2 m m2 := by
   refine h1.trans_live h2 hk fun b hb hns hnf ↦ ?_
   -- A live block that no call freed stays live: it is no new line of the first call.
   obtain ⟨-, hlive1, -, -, hl1, -⟩ := h1
   obtain ⟨-, hlive2, -⟩ := h2
   have hla := hrt.2.1
-  have htls := hready.2.2.2
+  have htls := hready.2.2.2.1
+  have hp : 0 < b.2 := (hla.2.2 b hb).2.2.2.2.1
   have hnf1 : b ∉ f1 := fun h ↦ hnf (List.mem_append_left _ h)
   have hb1 := hlive1 b hb hns hnf1
   have hnf2 : b ∉ f2 := fun h ↦ hnf (List.mem_append_right _ h)
-  rcases hpos b hb hb1 hnf2 with hp | h2
-  swap
-  · exact h2
   refine hlive2 b hb1 (fun hl ↦ ?_) hnf2
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hl
   have hi' := List.mem_range.mp hi
@@ -259,7 +251,7 @@ theorem PoolReads.congr {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : N
 theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
     (h : PoolReady σ T p wp cell sc d) {q : BitVec 64} (hq : PoolReads p wp T cell sc.tbs sc.off d q) :
     (d.get? q).isSome := by
-  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, htls⟩ := h
+  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, htls, -⟩ := h
   have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n → InRange a n q → (d.get? q).isSome := fun hm hin => by
     have := hm _ hin
     rwa [eq_add_off] at this
@@ -271,17 +263,40 @@ theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} 
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1 h
   · exact hm (htls i hi).1.2.2.2.2.2.2.2.2 h
 
+/-- **The pool's memory stays off the live blocks** (`PoolOffLive`) from `σ` to `σ'`: a block live at `σ'`
+was live at `σ`, or each of its bytes in the pool's memory was the runtime's or unmapped at `σ`; the pool's
+memory is neither (`PoolPre.own`, `PoolAt`'s mapping), so a block the runtime hands out (`malloc`'s, from its
+memory or the unmapped) holds none of it. -/
+theorem PoolOffLive.of_new {p wp : BitVec 64} {T : Nat} {σ σ' : RtState} {d d' : DataMem}
+    (h : PoolOffLive p wp T σ d) (hown : ∀ q, PoolMem p wp T d q → ¬ σ.own q)
+    (hmap : ∀ q, PoolMem p wp T d q → (d.get? q).isSome)
+    (hpm : ∀ q, PoolMem p wp T d' q → PoolMem p wp T d q)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, PoolMem p wp T d q → InRange b.1 b.2 q →
+      σ.own q ∨ (d.get? q).isNone) :
+    PoolOffLive p wp T σ' d' := fun q hq b hb hin ↦ by
+  have hq := hpm q hq
+  by_cases hb0 : b ∈ σ.live
+  · exact h q hq b hb0 hin
+  rcases hnew b hb hb0 q hq hin with ho | hu
+  · exact hown q hq ho
+  · have := hmap q hq
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
-(`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' lines live and owns no
-byte of the pool's memory or of a `SCRATCH` cell it did not own or that was unmapped. -/
+(`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' lines live, owns no
+byte of the pool's memory or of a `SCRATCH` cell it did not own or that was unmapped, and whose new live
+blocks hold no byte of the pool's memory it did not own or that was mapped (`PoolOffLive.of_new`). -/
 theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
     (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off d q → (d.get? q).isSome → d'.get? q = d.get? q)
     (hlines : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∈ σ.live → lineBlock (sc.lines i) ∈ σ'.live)
     (hown : ∀ q, (PoolMem p wp T d q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) →
-      σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+      σ'.own q → σ.own q ∨ (d.get? q).isNone)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, PoolMem p wp T d q → InRange b.1 b.2 q →
+      σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' := by
-  obtain ⟨htopo, hpp, ⟨w0, hw0, hlt⟩, htls⟩ := h
+  obtain ⟨htopo, hpp, ⟨w0, hw0, hlt⟩, htls, hoff⟩ := h
   have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ by
     by_contra h
     exact hq h
@@ -305,7 +320,8 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
       · exact .inl (.inr (.inr (.inr (.inr h)))))) harr hpown,
     ⟨w0, hw0.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hi))))))
       (hw0.1 i hi), hlt⟩,
-    fun i hi ↦ ?_⟩
+    fun i hi ↦ ?_, hoff.of_new hpp.own (fun q hq ↦ hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
+      (fun q hq ↦ (poolMem_congr harr q).mp hq) hnew⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr ⟨i, hi,
       inRange_add (by decide) hj⟩) hm), fun hpos ↦ hlines i hi hpos (hl hpos), hdj,
@@ -319,14 +335,16 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
     exact absurd this (by decide)
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
-(`PoolReads`), and the mapped memory, to a runtime that keeps the live blocks and owns only what it
+(`PoolReads`), and the mapped memory, to a runtime with the same live blocks that owns only what it
 owned or was unmapped. -/
 theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
     (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off d q → (d.get? q).isSome → d'.get? q = d.get? q)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hlive' : ∀ b ∈ σ'.live, b ∈ σ.live)
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' :=
-  PoolReady.of_agree_lines h hk hag (fun _ _ _ hb ↦ hlive _ hb) fun q _ ho ↦ hown q ho
+  PoolReady.of_agree_lines h hk hag (fun _ _ _ hb ↦ hlive _ hb) (fun q _ ho ↦ hown q ho)
+    fun b hb hnb ↦ absurd (hlive' b hb) hnb
 
 /-- **A call into the runtime is a call that dispatches with no new lines**, the scratches' lines apart: as
 `of_rtPost`, but the live blocks it must keep are those that are no scratch line, and the lines with a byte stay
@@ -362,7 +380,9 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_rtPost_lines {rt : R
     exact hag q (.inl (.inl (.inr (.inl hq)))) hm
   refine ⟨⟨hinv, hla, hgot⟩, hlive,
     PoolReady.of_agree_lines h hk hag hlines
-      fun q hq ho ↦ (hown q ho).elim .inl fun h ↦ h.elim .inr fun hf ↦ absurd hf (hcell q hq),
+      (fun q hq ho ↦ (hown q ho).elim .inl fun h ↦ h.elim .inr fun hf ↦ absurd hf (hcell q hq))
+      fun b hb hnb q hq hin ↦ (hnew b hb hnb q hin).elim .inl fun h ↦
+        h.elim .inr fun hf ↦ absurd hf (hcell q (.inl hq)),
     fun q hq ↦ (poolMem_congr harr q).mp hq,
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩
   · rcases hnew b hb hnb q hq with h | h | h
@@ -411,7 +431,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime}
     rw [eq_add_off] at hm
     exact hag q (.inl (.inl (.inr (.inl hq)))) hm
   refine ⟨hrt', fun b hb _ _ ↦ hlive ▸ hb,
-    PoolReady.of_agree h hk hag (fun b hb ↦ hlive ▸ hb) hown,
+    PoolReady.of_agree h hk hag (fun b hb ↦ hlive ▸ hb) (fun b hb ↦ hlive ▸ hb) hown,
     fun q hq ↦ (poolMem_congr harr q).mp hq,
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb ↦ absurd (hlive ▸ hb) hnb,
     fun q hq ↦ ?_⟩
@@ -438,7 +458,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ
     rw [eq_add_off] at hm
     exact hag q (.inl (.inl (.inr (.inl hq)))) hm
   exact ⟨ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk hw (fun q h ↦ (hW q h).1) hgot, hlive,
-    PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
+    PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
     fun q hq ↦ hpm q ((poolMem_congr harr q).mp hq), hl, hn, ho⟩
 
 /-! ## The frame off the live blocks -/
@@ -471,18 +491,17 @@ theorem _root_.ProverAsm.Runtime.StackOffLive.of_new {σ σ' : RtState} {a : Bit
 
 /-- **A frame stays off the live blocks across code that dispatches**: the blocks it hands out are of the memory
 the runtime could change or of the blocks `freed` (`DispatchRt`), of which the frame holds no byte, and have a
-byte (`LivePos`). -/
+byte (`RtAt`'s `LiveMapped`). -/
 theorem _root_.ProverAsm.Runtime.StackOffLive.of_dispatchRt {rt : Runtime} {σ σ' : RtState}
     {p wp cell : BitVec 64} {T : Nat} {sc : Scratches} {freed : List (BitVec 64 × Nat)}
     {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {a : BitVec 64} {n : Nat}
     (h : StackOffLive σ a n) (hD : DispatchRt rt σ σ' p wp cell T sc freed lines' m m') (hn : 0 < n)
     (hnw : NoWrap a n)
     (hfr : ∀ i < n, ¬ RtMem σ T sc.lines m.dmem (a + BitVec.ofNat 64 i) ∧
-      ¬ InRegions freed (a + BitVec.ofNat 64 i))
-    (hpos : LivePos σ') : StackOffLive σ' a n :=
+      ¬ InRegions freed (a + BitVec.ofNat 64 i)) : StackOffLive σ' a n :=
   h.of_new (R := fun q => RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) hn hnw
     (fun i hi hq => hq.elim (hfr i hi).1 (hfr i hi).2) fun b hb hnb =>
-    ⟨hpos b hb, (hD.1.2.1.2.2 b hb).2.1, fun i hi => hD.2.2.2.2.2.1 b hb hnb _
+    ⟨(hD.1.2.1.2.2 b hb).2.2.2.2.1, (hD.1.2.1.2.2 b hb).2.1, fun i hi => hD.2.2.2.2.2.1 b hb hnb _
       (inRange_add (by have := (hD.1.2.1.2.2 b hb).2.2.2; omega) hi)⟩
 
 /-- **The enclosing frame stays off the live blocks across code that dispatches** from the fragment's start, the
@@ -492,7 +511,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatc
     {rs freed : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hF : FragmentFrame σ pool wp cell T sc S size rs m) (hstk : StackOk m S) (hS : 8 ≤ S)
     (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines' m m')
-    (hfreed : ∀ q, Fragment.InFrag m size q → ¬ InRegions freed q) (hpos : LivePos σ') :
+    (hfreed : ∀ q, Fragment.InFrag m size q → ¬ InRegions freed q) :
     StackOffLive σ' (Fragment.fragBase m) (size + 8) :=
   hF.stackOffLive.of_dispatchRt hD (Nat.succ_pos _) hF.noWrap (fun i hi => by
     have hq : Fragment.InFrag m size (Fragment.fragBase m + BitVec.ofNat 64 i) := by
@@ -506,7 +525,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatc
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
     · exact (hF.byte hq).2 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
-        List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩) hpos
+        List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩)
 
 
 /-- **More blocks the call may free**: `DispatchRt` with `freed` holds with any list holding `freed`'s blocks. -/
@@ -551,7 +570,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_swap {rt : Runtime} 
     exact hag q (.inl (.inl (.inr (.inl hq)))) hm
   refine ⟨hrt', fun b hb _ hbo ↦ (hswap b).mpr (.inl ⟨hb, hbo⟩),
     PoolReady.of_agree_lines h hk hag (fun i hi hpos hb ↦ (hswap _).mpr (.inl ⟨hb, hlines i hi hpos⟩))
-      (fun q hq ho ↦ ?_),
+      (fun q hq ho ↦ ?_) (fun b hb hnb q hq hin ↦ ?_),
     fun q hq ↦ (poolMem_congr harr q).mp hq,
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩
   · rcases hown q ho with h | h | h
@@ -560,6 +579,9 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_swap {rt : Runtime} 
     · rcases hq with hq | ⟨i, hi, hq⟩
       · exact absurd h (hpool q hq)
       · exact absurd h (hcells i hi q hq)
+  · rcases (hswap b).mp hb with ⟨hb', -⟩ | hbn
+    · exact absurd hb' hnb
+    exact (hnew b hbn hnb q hin).elim .inl fun h ↦ h.elim .inr fun ho ↦ absurd ho (hpool q hq)
   · rcases (hswap b).mp hb with ⟨hb', -⟩ | hbn
     · exact absurd hb' hnb
     rcases hnew b hbn hnb q hq with h | h | h
