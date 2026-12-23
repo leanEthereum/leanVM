@@ -58,6 +58,11 @@ theorem w267_ok : writesWithin w267s.S0 limMu = true ∧ writesWithin w267s.S1 l
     writesWithin w267s.S2 limMu = true := by
   heavy_decide
 
+/-- Into a table's first slot: RDX `40` into table `1`'s weights (`S0`) or table `0`'s (`S2`). -/
+theorem w267_regs : w267s.S0.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 40)) ∧
+    w267s.S2.reg .rdx = some (.bin .add .W64 (.var 61) (.lit 40)) := by
+  heavy_decide
+
 theorem w289_ok : w289s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w289s.S1 limMu = true := by
   heavy_decide
 

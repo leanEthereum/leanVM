@@ -96,6 +96,59 @@ theorem w584_ok : writesWithin w584s.S0 (limMu ++ [(9, 0, 8)]) = true ∧
 theorem w564_ok : writesWithin w564s.S0 limMu = true ∧ w564s.S1.reg .rsp = some (.ptr 0 16) := by
   heavy_decide
 
+/-- Phase `a`'s leaves' registers: the next slot (R14 `64 + 1`, RDX into it), table `0`'s count
+and buffer (R13, R14) to its groups, the inner loop's next offset (RSI `66 + 48`). -/
+theorem w466_regs :
+    w466s.S1.reg .r14 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w466s.S1.reg .rdx = some (.ptr 9 1576) ∧
+    w466s.S2.reg .r13 = some (.var 67) ∧ w466s.S2.reg .r14 = some (.var 103) ∧
+    w466s.S4.reg .rsi = some (.bin .add .W64 (.var 66) (.lit 48)) := by
+  heavy_decide
+
+/-- The first push's leaves: table `0`'s count and buffer (R13, R14), the next slot (R12, RCX). -/
+theorem w491_regs :
+    w491s.S1.reg .r13 = some (.var 67) ∧ w491s.S1.reg .r14 = some (.var 103) ∧
+    w491s.S2.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w491s.S2.reg .rcx = some (slotRcxB 54 64) := by
+  heavy_decide
+
+/-- The first push writes the slot (ghost `64`) into the block (region `9`). -/
+theorem w491_push :
+    (∀ t < 8, findWrite 9 (0 + t) w491s.S0.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w491s.S1.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w491s.S2.mem = some (.var 64, t)) := by
+  heavy_decide
+
+/-- Phase `b`'s leaves' registers: the next slot (R12 `64 + 1`, RCX into it), table `0`'s count and
+buffer (R13, R14) to its groups, table `1`'s count and buffer (R15, R13) to its groups, the inner
+loop's next offset (RDX `66 + 48`). -/
+theorem w523_regs :
+    w523s.S4.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w523s.S4.reg .rcx = some (.ptr 9 1576) ∧
+    w523s.S5.reg .r13 = some (.var 67) ∧ w523s.S5.reg .r14 = some (.var 103) ∧
+    w523s.S7.reg .r15 = some (.var 70) ∧ w523s.S7.reg .r13 = some (.var 105) ∧
+    w523s.S8.reg .rdx = some (.bin .add .W64 (.var 66) (.lit 48)) := by
+  heavy_decide
+
+/-- The push's leaves' registers: the next slot (R12, RCX), the count after the push (R15
+`70 + 1`), table `0`'s count and buffer (R13, R14), table `1`'s buffer (R13). -/
+theorem w584_regs :
+    w584s.S0.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w584s.S0.reg .rcx = some (slotRcxB 54 64) ∧
+    w584s.S0.reg .r15 = some (.bin .add .W64 (.var 70) (.lit 1)) ∧
+    w584s.S1.reg .r13 = some (.var 67) ∧ w584s.S1.reg .r14 = some (.var 103) ∧
+    w584s.S1.reg .r15 = some (.bin .add .W64 (.var 70) (.lit 1)) ∧
+    w584s.S3.reg .r15 = some (.bin .add .W64 (.var 70) (.lit 1)) ∧
+    w584s.S3.reg .r13 = some (.var 105) := by
+  heavy_decide
+
+/-- The push's leaves write the slot (ghost `64`) into the entry (region `9`). -/
+theorem w584_push :
+    (∀ t < 8, findWrite 9 (0 + t) w584s.S0.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w584s.S1.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w584s.S3.mem = some (.var 64, t)) := by
+  heavy_decide
+
 end
 
 public section

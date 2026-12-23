@@ -204,31 +204,40 @@ theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c319) he (t := 0) (by decide) hA rfl
         rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e317_319 e317_319_cov hc.1)), trivial⟩
 
-/-- The facts after the first slot's push (`c319`'s leaves): `ScanK` with the block, the slot at
-its start. -/
-theorem push_first (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st) {S : SState}
-    (hm : Match (c319.envAt k g st.data) S st'.data)
+/-- The facts after the first slot's push (`c319`'s, `c491`'s leaves): `ScanK` with the block, the
+tables before kept, the slot at the block's start. -/
+theorem push_first (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAb c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (69, 32)]) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data)
     (hW : writesWithin S (limMu ++ [(9, 0, 32)]) = true)
     (hw : ∀ t < 8, findWrite 9 (0 + t) S.mem = some (.var 64, t)) :
-    ScanK c [(g 69, 32)] g st'.data ∧ UsizesAt st'.data.dmem (g 69) [sOf g] := by
+    ScanK c (preBl g t ++ [(g 69, 32)]) g st'.data ∧ Prior c t g st'.data ∧
+      UsizesAt st'.data.dmem (g 69) [sOf g] := by
   have hP := hA.p
-  let env := c319.envAt k g st.data
-  have hb0 := region0 hA (A := c319) rfl
+  have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
   have hs := hm.sameOutside_within hA.wf hW
   have hk1 := hm.kept_ro hA.wf
-  have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
-  have hsk0 : ScanK c ([] ++ [(g 69, 32)]) g st.data := hP.sk
-  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hsk0.run
+  have h9 : env.regions[9]? = some (g 69, 32) := regions9 hArs
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hP.sk.run
   have hnw : (g 69).toNat + 32 ≤ 2 ^ 64 :=
-    hr.blockNw (ex_scanBl (g 69, 32) (by simp))
+    hr.blockNw (ex_scanBl (g 69, 32) (List.mem_append_right _ (List.mem_singleton_self _)))
+  have hin9 : ∀ p, InLim env [(9, 0, 32)] p → InRange (g 69) 32 p := fun p h ↦
+    inLim_region h9 le_rfl hnw h
   have hW' : ∀ p, InLim env (limMu ++ [(9, 0, 32)]) p →
-      InLim env limMu p ∨ ∃ x ∈ [(g 69, 32)], InRange x.1 x.2 p := fun p hp ↦ by
+      InLim env limMu p ∨ ∃ x ∈ preBl g t ++ [(g 69, 32)], InRange x.1 x.2 p := fun p hp ↦ by
     rcases inLim_append.mp hp with h | h
     · exact .inl h
-    · exact .inr ⟨_, List.mem_singleton_self _, inLim_region h9 le_rfl hnw h⟩
-  refine ⟨hsk0.walkEx he hk1 hb0 hs hW' (hm.df.trans hP.sk.k.df),
-    usizesAt_one ?_ (by omega)⟩
+    · exact .inr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hin9 p h⟩
+  have hpre : AgreeBl (preBl g t) st.data.dmem st'.data.dmem :=
+    hP.sk.agree_pre he hs fun p hp ↦ by
+      rcases inLim_append.mp hp with h | h
+      · exact .inl (limMu_stack he hb0 h)
+      · exact .inr (hin9 p h)
+  refine ⟨hP.sk.walkEx he hk1 hb0 hs hW' (hm.df.trans hP.sk.k.df),
+    hP.prior.keep fun _ hj ↦ hpre.of_sub (prior_mem ht hj), usizesAt_one ?_ (by omega)⟩
   have := leaf_usize hm h9 (off := 0) (by decide) hw
   simp only [show (BitVec.ofNat 64 0 : BitVec 64) = 0 from rfl, add_zero] at this
   exact this
@@ -256,11 +265,10 @@ theorem slotsM_one {t s : Nat} (hnone : ProverAsm.Model.KeccakGkr.slotsUpto (wM 
   rw [slotsM_eq, ← hl, slotsUpto_first hnone hw]
 
 /-- The first push's block's bytes: outer memory or unmapped at the entry. -/
-theorem c319_out {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st) :
+theorem c319_out {A : Cut2} {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PAb c t) g st) :
     ∀ i < 32, Out c (g 69 + BitVec.ofNat 64 i) ∨ Unm c.m0 (g 69 + BitVec.ofNat 64 i) := by
-  have hsk0 : ScanK c ([] ++ [(g 69, 32)]) g st.data := hA.p.sk
-  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hsk0.run
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.sk.run
   exact fun i hi ↦ hr.block_out (ex_scanBl _ (List.mem_append_right _ (List.mem_singleton_self _)))
     (inRange_of_lt _ hi)
 
@@ -275,7 +283,7 @@ theorem c319_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   let env := c319.envAt k g st.data
   have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
   have hb9 : env.base 9 = g 69 := Env.base_eq h9
-  obtain ⟨hsk1, hu⟩ := push_first he hA hm w0 f0
+  obtain ⟨hsk1, -, hu⟩ := push_first he (t := 0) (by decide) hA rfl hm w0 f0
   have h0 := slotsM_one hP.none hP.w hl
   set g' := gOf σ616a env
   have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
@@ -308,7 +316,7 @@ theorem c319_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   let env := c319.envAt k g st.data
   have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
   have hb9 : env.base 9 = g 69 := Env.base_eq h9
-  obtain ⟨hsk1, hu⟩ := push_first he hA hm w1 f1
+  obtain ⟨hsk1, -, hu⟩ := push_first he (t := 0) (by decide) hA rfl hm w1 f1
   have h0 := slotsM_one hP.none hP.w hl
   set g' := gOf (σ457b w319s.S1 (.lit 1) (.ptr 9 0) (.lit 4)) env
   have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
@@ -349,7 +357,7 @@ theorem c319_347 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
   have hb9 : env.base 9 = g 69 := Env.base_eq h9
   have hv64 : env.vars 64 = BitVec.ofNat 64 (sOf g) := (toNat_ofNat_eq (g 64)).symm
-  obtain ⟨hsk1, hu⟩ := push_first he hA hm w2 f2
+  obtain ⟨hsk1, -, hu⟩ := push_first he (t := 0) (by decide) hA rfl hm w2 f2
   set g' := gOf (σslot0 w319s.S2 ++ ([(67, .lit 1), (103, .ptr 9 0), (104, .lit 4)] :
     List (Nat × Sym))) env
   have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
@@ -635,8 +643,9 @@ theorem push0_tests {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
   ⟨fun h ↦ by rw [← h]; exact ultLast_eval (t := 0) hA.p.sk (by decide) hA.p.lt rfl,
     fun h ↦ by rw [← h]; exact empty_eval (t := 1) hA.p.sk (by decide) rfl⟩
 
-theorem last_of_not {g : Nat → BitVec 64} {d : MachineData} (hP : PPush c 0 g d) {b : Bool}
-    (h : b = decide (sOf g + 1 < nSlots c 0)) (hb : b = false) : sOf g + 1 = nSlots c 0 := by
+theorem last_of_not {t : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PPush c t g d)
+    {b : Bool} (h : b = decide (sOf g + 1 < nSlots c t)) (hb : b = false) :
+    sOf g + 1 = nSlots c t := by
   subst hb
   have := hP.lt
   simp only [Bool.false_eq, decide_eq_false_iff_not] at h
