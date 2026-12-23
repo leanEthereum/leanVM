@@ -265,6 +265,25 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       · exact hb
       · simp only [List.foldl_cons, List.foldl_nil] at hb
         exact List.mem_of_mem_erase hb
+  -- The old lines are no longer live: the call erased them, and `σ`'s blocks are pairwise apart.
+  have hold : ∀ b ∈ σ'.live, b ∉ h'.block 64 → b ≠ lineBlock l := fun b hb hn he ↦ by
+    subst he
+    have hpos : 0 < (lineBlock l).2 := (hpost.2.2.1.2.2 _ hb).2.2.2.2.1
+    have hl0 : 0 < l.2 := by unfold lineBlock lineBytes at hpos; dsimp only at hpos; omega
+    have hnd : σ.live.Nodup := List.Pairwise.imp_of_mem (fun ha _ hap he ↦ by
+      subst he
+      have := (hrt.2.1.2.2 _ ha).2.2.2.2.1
+      rcases hap with h | h <;> omega) hrt.2.1.2.1
+    have e : (hdrOf l).block 64 = [lineBlock l] := by
+      have ec : (BitVec.ofNat 64 l.2).toNat = l.2 := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl64]
+      rw [block_of_pos (h := hdrOf l) (by show 0 < (BitVec.ofNat 64 l.2).toNat; rw [ec]; exact hl0)]
+      show [lineBlock (l.1, (BitVec.ofNat 64 l.2).toNat)] = _
+      rw [ec]
+    rw [hlive, List.mem_append, e] at hb
+    rcases hb with hb | hb
+    · exact hn hb
+    · simp only [List.foldl_cons, List.foldl_nil] at hb
+      exact ((List.Nodup.mem_erase_iff hnd).mp hb).1 rfl
   refine ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, ?_, fun i hi hi0 ↦ ?_, ?_⟩
   · refine ScratchF.regrow hF hk hpost.2.2.2.1 (fun i hi hi' hRp ↦ ?_) hraw.1
       (by rw [show x.cell + 16#64 = x.cell + 8#64 + 8#64 by rw [BitVec.add_assoc]; rfl]; exact hraw.2)
@@ -290,7 +309,7 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       cases hm
   refine ⟨fun i hi ↦ ⟨?_, fun j hj hij p hp hq ↦ ?_, fun p hp ↦ ⟨fun ho ↦ ?_, fun hq ↦ ?_⟩⟩,
     fun i hi p hp ↦ ?_, fun b hb hne ↦ ?_, fun p hp ↦ toRtMem p (hown' p hp), fun b hb hn p hp ↦ ?_,
-    fun p hp ↦ ?_⟩
+    fun p hp ↦ ?_, fun b hb hn ↦ ?_⟩
   · by_cases hi0 : i = 0
     · subst hi0; rw [lines0_zero]; exact fun _ ↦ hlv'
     · rw [lines0_ne hi0]
@@ -359,9 +378,22 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       exact toRtMem p (hnew p hp)
     · exact hR.2.2.2.2.1 b (hback b hb hbn) hn p hp
   · rcases hown' p hp with h | h | h
-    · exact hR.2.2.2.2.2 p h
+    · exact hR.2.2.2.2.2.1 p h
     · exact .inr (hnone p h)
     · exact hR.linesOut h0 h
+  · -- A block newly live, or an old line still live: the new block, or another worker's line.
+    refine .inr ?_
+    by_cases hbn : b ∈ h'.block 64
+    · rw [hblk, List.mem_singleton] at hbn
+      exact ⟨0, h0, by rw [lines0_zero]; exact hbn⟩
+    · obtain hl | ⟨i, hi, he⟩ := hR.2.2.2.2.2.2 b (hback b hb hbn) hn
+      · exact absurd hl List.not_mem_nil
+      · have hi0 : i ≠ 0 := by
+          rintro rfl
+          rw [lines0_zero] at he
+          exact hold b hb hbn he
+        rw [lines0_ne hi0] at he
+        exact ⟨i, hi, by rw [lines0_ne hi0]; exact he⟩
 
 end
 

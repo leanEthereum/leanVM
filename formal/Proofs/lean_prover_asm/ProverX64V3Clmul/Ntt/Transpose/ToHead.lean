@@ -47,10 +47,10 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
-entry. -/
+entry, and no block newly live but the lines (`NewLiveIn`). -/
 def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
-    ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p
+    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []
 
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -200,7 +200,8 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
   obtain ⟨σ, hrt, hl, ho⟩ := hrk
-  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr⟩
+  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr,
+    by rw [Function.update_eq_self]; exact newLiveIn_of_live fun b hb ↦ by rw [← hl]; exact hb⟩
   rw [Function.update_eq_self]
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,
