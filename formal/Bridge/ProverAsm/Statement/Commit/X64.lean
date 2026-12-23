@@ -830,7 +830,10 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
   or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`),
   every block the heap gained off the call's stack and rows;
-- `wrIn`: the call writes only the job's bytes, its stack, and the runtime's or unmapped memory;
+- `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and the runtime's or
+  unmapped memory. The confined walks' write sets grant the call's frame region, return slot included, though
+  no walk stores there; absorb's edges write within `limF`. A walk whose write set is each edge's
+  `writesWithin` limit, not its regions' writability, would narrow this to `scratch`;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
   model state, a byte of the job's one may write the other may neither read nor write, but for the
   `Once` words `O`, and the access sets survive the others' steps;
@@ -872,7 +875,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
         (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
   wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
-    JobByte J H s.1 q ∨ scratch m0 S q ∨ σ.own q ∨ (m0.dmem.get? q).isNone
+    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ σ.own q ∨ (m0.dmem.get? q).isNone
   excl : ∀ c c' i i' σ σ' m0 m0' b b' st st' s q, Concurrent c c' →
     At c i σ m0 b st s → At c' i' σ' m0' b' st' s → Wr c i σ m0 b s q → JobByte J H s.1 q →
     ¬ InWords O q → ¬ Rd c' i' σ' m0' b' s q ∧ ¬ Wr c' i' σ' m0' b' s q
