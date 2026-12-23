@@ -164,12 +164,21 @@ def Scratches.regions (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
 def Scratches.blocks (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
   (List.range T).map fun i ↦ lineBlock (sc.lines i)
 
-/-- The pool is set up, with `num_threads()` `T`, at `pool` and its workers at `wp`, no thread panicking (`PoolAt`);
-the dispatcher's `WORKER_ID` at `cell` holds some worker; and the `T` workers' scratches hold their lines
-(`TlsScratch`). -/
-def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop :=
-  TopologyAt T d ∧ PoolAt pool wp T d ∧ (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0) ∧
-    TlsScratch σ T sc.tbs sc.off sc.lines d
+/-- The pool is set up, with `num_threads()` `T`, at `pool` and its workers at `wp`, no thread panicking, its
+memory apart from the statics, the dispatcher's `IN_TASK` (at its `@DTPOFF`, `inTaskDtpoffLabel`, in its block
+`sc.tbs 0`) and `WORKER_ID` (at `cell`), none of the runtime's and of its GOT slots, the started workers' parker
+words apart from it (`PoolPre`); the dispatcher's `WORKER_ID` holds its worker index, one of the `T` workers
+(`drain`'s `w0 < T`); and the `T` workers' scratches hold their lines (`TlsScratch`).
+
+`WORKER_ID` is `parallel`'s `thread_local!` `Cell<usize>` with the const initializer `0`
+(`crates/prover/parallel/src/lib.rs`), so every thread starts with `0` from the static TLS image, and only a
+pool worker's entry, `worker_main`, sets it, to the worker's index `1 ≤ id < num_threads()`. A dispatcher is
+never a pool worker: `worker_main` sets `IN_TASK` for good and `for_each_chunk` asserts `IN_TASK` clear, so the
+dispatcher (the main thread or another thread outside the pool) holds `0`, below `T ≥ 1` (`TopologyAt`). -/
+def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (d : DataMem) : Prop :=
+  TopologyAt T d ∧ PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d ∧
+    (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d
 
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
@@ -423,6 +432,27 @@ def commitSinkVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.18
 def commitVtables : List (Label × Label) :=
   [(commitSinkVtableLabel,
     "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_")]
+
+/-- The `dyn FnMut` vtable of the closure `OnceLock::initialize` hands to `Once::call` when
+`MerkleBuilder::absorb` first claims a block (`Progress::claim`'s `get_or_init`): drop, size `8`, align `8`, the
+`FnOnce` shim, and at `32` (`vtableCallMut`) `call_mut`, which `Once::call` calls (`OnceCallSpec`). -/
+def claimOnceVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.54"
+
+/-- The closure the `call_mut` slot of `claimOnceVtableLabel` holds: `call_once_force`'s closure, which
+allocates the flags. -/
+def claimOnceClosureLabel : Label :=
+  "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockINtNtCsgFX3jaOk65H_5alloc5boxed3BoxSINtNtNtCskADBYZwJmSU_4core4sync6atomic6AtomicbEEE10initializeNCINvB1a_11get_or_initNCNvMs0_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB3J_8Progress5claim0E0zE0E0B3L_"
+
+/-- The offset of a `dyn FnMut` vtable's `call_mut` slot. -/
+def vtableCallMut : Nat := 32
+
+/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes. -/
+def claimOnceSlot [Kraken.Labels] : BitVec 64 × Nat :=
+  (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut, 8)
+
+/-- `claimOnceVtableLabel`'s `call_mut` slot holds the closure (`VtableSlotAt`). -/
+def ClaimOnceVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
+  VtableSlotAt d (addrOf claimOnceVtableLabel) vtableCallMut (Kraken.label! claimOnceClosureLabel)
 
 /-- `twiddle(&self, layer, block)`'s entry state: the table of `standard(dim)`, `dim ≤ 63`, at RDI, off the
 stack; `layer < dim` in RSI; `block < 2^layer` in RDX; its read-only data at its labels (`twiddleTables`). -/
@@ -901,14 +931,16 @@ worker's scratch; the pool's memory and the statics a dispatch reads are off the
 may write and the return address, none of the runtime's, and apart from the frame and the regions `rs` the
 fragment writes, and `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do
 not wrap (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
-`Regions` ask of the frame's slots they are given). -/
+`Regions` ask of the frame's slots they are given); every worker's scratch is off the `S` bytes of stack below
+RSP and the return address (`OffStack`: a callee writes them, and the pool's next dispatch reads the scratches,
+`PoolReady`). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
     SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
-    GotApart f (size + 8)
+    GotApart f (size + 8) ∧ ∀ r ∈ sc.regions T, OffStack m S r.1 r.2
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
 the message's address and word count, `log_n`, `log_inv_rate`, and the result's fields, the commitment's root
@@ -952,8 +984,10 @@ the tables, the round constants and the frame's slots); the runtime at `σ`, the
 `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`, `1 ≤ ρ`,
 `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
 and the result's fields; the live-ins; `twiddle`'s tables; the vtables of the sink it hands to `transform` and of
-the jobs `transform` publishes (`commitVtables`, `transformVtables`); the round constants, which `keccak_f` reads when the
-fragment hashes the tree (`RcAt`); no thread has panicked (`PanicFree`); the tables, the round constants and
+the jobs `transform` publishes (`commitVtables`, `transformVtables`); the `call_mut` slot of the vtable of the closure
+that initializes the Merkle builder's flags, which `absorb` hands to `Once::call` (`ClaimOnceVtableAt`); the round
+constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
+(`PanicFree`); the tables, the round constants and
 the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields, the tables and the round
 constants are apart, off the stack, none of the runtime's. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -964,7 +998,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
-    VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ TranscriptTier.RcAt m.dmem ∧
+    VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
@@ -1206,8 +1240,8 @@ structure Frames where
 
 /-- **The x86-64 contracts of the NTT and the commitment**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
-`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`), the inlined steps at `commitAt` and `oodAt` with
-their arguments where `commitLoc` and `oodLoc` say. -/
+`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`), the
+inlined steps at `commitAt` and `oodAt` with their arguments where `commitLoc` and `oodLoc` say. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : ∀ [Host], Int64 × Int64)
     (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
   /-- `twiddle` is the specification's twiddle. -/

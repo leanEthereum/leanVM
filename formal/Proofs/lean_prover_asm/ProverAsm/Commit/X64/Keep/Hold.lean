@@ -26,17 +26,6 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 section
 variable [Kraken.Labels]
 
-/-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
-def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
-
-/-- The codeword's log at the start, `log_n - 6 + log_inv_rate`. -/
-def codeLogOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0
-
-/-- The builder `new` returns: `2^N` leaves, rows of `rowWordsOf n_lanes` words, `n_lanes` data words, 64 leaf
-words. -/
-def builder0 (lanes : Nat) (m0 : MachineData) : Builder :=
-  Builder.new (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 lanes
-
 /-- The ghosts from `new` on: the live-ins as at the start, the codeword's log (29), `n_lanes` (32),
 `row_words` (33). -/
 def GhostN (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=

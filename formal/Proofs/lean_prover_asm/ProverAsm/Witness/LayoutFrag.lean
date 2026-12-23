@@ -108,7 +108,8 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   have hm : Mapped dmL rspL 2888 := mapped_of (holdL 1 (by decide)) 2888 (by decide)
   have h3 : HoldsAt dmL execL (z 24 ++ w 1 ++ z 264) := holdL 3 (by decide)
   refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩, ?_,
-    gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide))⟩,
+    gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide)),
+    fun _ hr ↦ by simp [Scratches.regions] at hr⟩,
     ⟨⟨Nat.zero_le _, by decide, by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,

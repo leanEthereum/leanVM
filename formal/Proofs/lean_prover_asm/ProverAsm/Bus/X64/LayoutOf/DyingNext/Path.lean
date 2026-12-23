@@ -19,28 +19,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables
 
-/-! ## Links along a list -/
-
-/-- **A node's links in a chain**: its parent the next node, at the edge the path takes from it; the
-last node's parent `par`; an edge at most the key count; each node above the first internal. -/
-theorem chain_get {d : DataMem} : ∀ {par : Option (BitVec 64 × Nat)} {L : List Step},
-    Chain d par L → ∀ j (hj : j < L.length),
-    HeadAt d (if h : j + 1 < L.length then some (L[j + 1].addr, L[j + 1].idx) else par)
-      L[j].addr L[j].len ∧ L[j].idx ≤ L[j].len ∧ ∀ h : j + 1 < L.length, L[j + 1].size = 640
-  | _, [], _, j, hj => absurd hj (Nat.not_lt_zero _)
-  | _, [s], hc, 0, _ => by simpa [Chain] using hc
-  | _, [_], _, j + 1, hj => by simp at hj
-  | _, s :: s' :: t, hc, 0, _ => by
-    obtain ⟨h1, h2, h3, -⟩ := hc
-    simpa using ⟨h1, h2, h3⟩
-  | par, s :: s' :: t, hc, j + 1, hj => by
-    have := chain_get hc.2.2.2 j (by simpa using hj)
-    simpa using this
-
-theorem stepAt_eq {n : Node} {k j : Nat} (hj : j < (path n k).length) :
-    stepAt n k j = (path n k)[j] := by
-  unfold stepAt; simp [List.getD_eq_getElem?_getD, hj]
-
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}
   {n : Node} {h k : Nat}

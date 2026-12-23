@@ -200,7 +200,8 @@ def Median3Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 the scratch's `k` (RCX) words at RDX, `k ≥ len` and `k ≥ 48`; the limit (ECX) at most `L`; the
 ancestor pivot at R9 (`AncAt`); the closure's address `e` in the stack argument; the slices, the
 closure, the captured `sizes`, the stack argument and the ancestor pivot apart, off the stack, none
-the runtime's; the direction flag clear. The GOT slot of `memcpy` is the runtime's (`RtPre`'s
+the runtime's; the direction flag clear; `v`'s end below `2^64`, as the partition's end pointer
+`v + 8 len` (directive 222) must not wrap. The GOT slot of `memcpy` is the runtime's (`RtPre`'s
 `GotSlots`). -/
 def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat)
     (sizes xs : List Nat) (e c sp : BitVec 64) (m : MachineData) : Prop :=
@@ -210,7 +211,8 @@ def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Na
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧ xs.length ≤ k ∧ 48 ≤ k ∧
     (reg m .r8).toNat % 2 ^ 32 ≤ L ∧ UsizeAt m.dmem (rspOf m + 8#64) e.toNat ∧
-    ClosAt m.dmem e c sp sizes ∧ AncAt m.dmem a sizes xs ∧ Regions σ m S rs ∧ m.df = false
+    ClosAt m.dmem e c sp sizes ∧ AncAt m.dmem a sizes xs ∧ Regions σ m S rs ∧ m.df = false ∧
+    v.toNat + 8 * xs.length < 2 ^ 64
 
 /-- `quicksort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
 def QuicksortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
@@ -227,7 +229,8 @@ def QuicksortSpec [Host] (rt : Runtime) (S L : Nat) : Prop :=
 /-! ## `drift::sort` -/
 
 /-- `drift::sort`'s entry: as `quicksort`'s, with `k ≥ len - len / 2`, no limit and no ancestor, the
-closure at `e` in R9; when `eager`, the eager flag (R8's low byte) set. -/
+closure at `e` in R9; when `eager`, the eager flag (R8's low byte) set; `v`'s end below `2^64`, for
+`quicksort`'s partition. -/
 def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
     (sizes xs : List Nat) (c sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let e := reg m .r9
@@ -236,7 +239,7 @@ def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager 
     (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧
     xs.length - xs.length / 2 ≤ k ∧ 48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧
     ClosAt m.dmem e c sp sizes ∧
-    Regions σ m S rs ∧ m.df = false
+    Regions σ m S rs ∧ m.df = false ∧ v.toNat + 8 * xs.length < 2 ^ 64
 
 /-- `drift::sort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
 def DriftSortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
