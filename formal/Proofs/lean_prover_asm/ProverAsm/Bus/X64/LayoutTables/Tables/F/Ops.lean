@@ -105,7 +105,7 @@ theorem u1Bk_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 u2D
       (FS rt σ0 m0 rFS (storeR ++ opsU 1) [(52, 120)] fun _ => True) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rFS) (fs := storeR) (ns := [2]) (rk := 11) (rl := 12) hp hpre hS wU1Bk
-    (by decide) (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u1Bk_edge u1Bk_within u1Bk_cov
+    (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u1Bk_edge u1Bk_within u1Bk_cov
     (all_of_eq u1Bk_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     u1Bk_inline u1Bk_len (col_term 2) hA fun _ _ => rfl
 
@@ -152,7 +152,7 @@ theorem u2Bk_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 u3D
       (FS rt σ0 m0 rFS (storeR ++ opsU 2) [(52, 120)] fun _ => True) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rFS) (fs := (storeR ++ opsU 1)) (ns := [3]) (rk := 11) (rl := 12) hp hpre
-    hS wU2Bk (by decide) (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u2Bk_edge u2Bk_within u2Bk_cov
+    hS wU2Bk (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u2Bk_edge u2Bk_within u2Bk_cov
     (all_of_eq u2Bk_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     u2Bk_inline u2Bk_len (col_term 3) hA fun _ _ => rfl
 
@@ -199,7 +199,7 @@ theorem u3Bk_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 u4D
       (FS rt σ0 m0 rFS (storeR ++ opsU 3) [(52, 120)] fun _ => True) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rFS) (fs := (storeR ++ opsU 2)) (ns := [4]) (rk := 11) (rl := 12) hp hpre
-    hS wU3Bk (by decide) (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u3Bk_edge u3Bk_within u3Bk_cov
+    hS wU3Bk (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u3Bk_edge u3Bk_within u3Bk_cov
     (all_of_eq u3Bk_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     u3Bk_inline u3Bk_len (col_term 4) hA fun _ _ => rfl
 
@@ -246,7 +246,7 @@ theorem u4Bk_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 u5D
       (FS rt σ0 m0 rFS (storeR ++ opsU 4) [(52, 120)] fun _ => True) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rFS) (fs := (storeR ++ opsU 3)) (ns := [5]) (rk := 11) (rl := 12) hp hpre
-    hS wU4Bk (by decide) (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u4Bk_edge u4Bk_within u4Bk_cov
+    hS wU4Bk (by decide) (by decide) (by decide) rfl rfl rfl (by decide) u4Bk_edge u4Bk_within u4Bk_cov
     (all_of_eq u4Bk_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     u4Bk_inline u4Bk_len (col_term 5) hA fun _ _ => rfl
 
@@ -324,7 +324,7 @@ theorem u5Bk_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (fun _ h => nomatch h) (by rw [off]; exact hform) (by rw [off]; exact h104) u5Bk_copies u5Bk_known (by decide)
     (oV := 280) (by omega) (List.all_eq_true.mpr fun w hw' => hw w (List.mem_append_right _ hw')) (by decide)
     (by decide)
-  exact g_drop (B := fV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := fV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc u5Bk_edge u5Bk_cov hF2
 
 /-- **`bytecode(pc, cnt_bc, OP_DEREF, operands)`**, from `fV` to `fBC`: the `Flushes` its second row, the operands

@@ -179,7 +179,7 @@ theorem gB11_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rO1 [(g 52, 120)] g st1.data := GFacts.addForm hF (by
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
-  exact g_drop (B := gD4) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD4) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB11_edge gB11_cov hF2
 
 /-! ## `col(o_d, 0)`, inline -/
@@ -290,7 +290,7 @@ theorem gB13_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rO2 [(g 52, 120)] g st1.data := GFacts.addForm hF (by
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
-  exact g_drop (B := gD5) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD5) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB13_edge gB13_cov hF2
 
 /-! ## `col(o_f, 0)`, inline -/
@@ -401,7 +401,7 @@ theorem gB15_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rO3 [(g 52, 120)] g st1.data := GFacts.addForm hF (by
     rw [hfb]
     exact (List.reverse_perm _).symm) (by rw [off]; exact hform)
-  exact g_drop (B := gD6) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD6) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB15_edge gB15_cov hF2
 
 /-! ## The first `constant(E::ZERO)`, inline -/
@@ -461,7 +461,7 @@ theorem gB16_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hF2 : GFacts rt σ0 m0 14 rO4 [(g 52, 120)] g st1.data := GFacts.addForm hF (by
     rw [constNode_blocks]
     exact List.Perm.swap _ _ []) (by rw [off]; exact hform)
-  exact g_drop (B := gD7) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gD7) (p := 11) hpre hS hA0 (by decide) rfl (by decide) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB16_edge gB16_cov hF2
 
 /-! ## The second constant's leaf -/

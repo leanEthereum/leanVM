@@ -305,7 +305,7 @@ theorem gB38_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
       simp [GShape.blocks, FormsShape.blocks, Buf.block, hv, hf0, constNode_blocks, List.count_append,
         List.count_cons]
       omega
-  refine g_drop (B := gV5) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
+  refine g_drop (B := gV5) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB38_edge gB38_cov hF2 (funext fun j => ?_)
   by_cases hj : j = 27
   · subst hj

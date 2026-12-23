@@ -84,7 +84,7 @@ the leaf as ghosts (`σs`): their sum a record at the frame's `od`, of height `0
 `os`, or `os`'s root is null and `f2` has terms; and the sum has at most eleven terms). -/
 theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
-    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {rk : GRecs} {od os ox : Nat} {f f2 : FormRs}
     (hfs : f.Sorted) {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}

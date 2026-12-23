@@ -86,7 +86,7 @@ theorem eB5_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eD1
       (FS rt σ0 m0 rES (fsE 1) [(52, 120)] (fun _ => True) 8) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rES) (fs := fsE 0) (ns := [2]) hp hpre hS wEB5 (by decide)
-    (by decide) (by decide) (by decide) (by decide) rfl rfl (by decide) eB5_edge eB5_within (by decide)
+    (by decide) (by decide) (by decide) rfl rfl (by decide) eB5_edge eB5_within (by decide)
     (all_of_eq eB5_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     eB5_inline eB5_len (col_term 2) hA fun hP _ => by
       show [(g (31 + 2)).toNat] = [2]
@@ -135,7 +135,7 @@ theorem eB7_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eD2
       (FS rt σ0 m0 rES (fsE 2) [(52, 120)] (fun _ => True) 8) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rES) (fs := (fsE 1)) (ns := [3]) hp hpre hS wEB7 (by decide)
-    (by decide) (by decide) (by decide) (by decide) rfl rfl (by decide) eB7_edge eB7_within (by decide)
+    (by decide) (by decide) (by decide) rfl rfl (by decide) eB7_edge eB7_within (by decide)
     (all_of_eq eB7_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     eB7_inline eB7_len (col_term 3) hA fun hP _ => by
       show [(g (31 + 5)).toNat] = [3]
@@ -184,7 +184,7 @@ theorem eB9_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eD3
       (FS rt σ0 m0 rES (fsE 3) [(52, 120)] (fun _ => True) 8) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rES) (fs := (fsE 2)) (ns := [4]) hp hpre hS wEB9 (by decide)
-    (by decide) (by decide) (by decide) (by decide) rfl rfl (by decide) eB9_edge eB9_within (by decide)
+    (by decide) (by decide) (by decide) rfl rfl (by decide) eB9_edge eB9_within (by decide)
     (all_of_eq eB9_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     eB9_inline eB9_len (col_term 4) hA fun hP _ => by
       show [(g (31 + 6)).toNat] = [4]
@@ -233,7 +233,7 @@ theorem eB11_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eD4
       (FS rt σ0 m0 rES (fsE 4) [(52, 120)] (fun _ => True) 8) g' st') st :=
   f_rec (n := 1) (bl0 := [(52, 120)]) (r0 := rES) (fs := (fsE 3)) (ns := [5]) hp hpre hS wEB11 (by decide)
-    (by decide) (by decide) (by decide) (by decide) rfl rfl (by decide) eB11_edge eB11_within (by decide)
+    (by decide) (by decide) (by decide) rfl rfl (by decide) eB11_edge eB11_within (by decide)
     (all_of_eq eB11_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     eB11_inline eB11_len (col_term 5) hA fun hP _ => by
       show [(g (31 + 7)).toNat] = [5]

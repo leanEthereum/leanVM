@@ -93,7 +93,7 @@ theorem gB33_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
       rw [constNode_blocks]
       exact List.Perm.refl _) (by rw [off]; exact hform)
       fun _ => height_has hA hm hb0 (by omega) (List.all_eq_true.mp gB33_inline _ (by simp [formWr]))
-  refine g_drop (B := gD15) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
+  refine g_drop (B := gD15) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB33_edge gB33_cov hF2 (funext fun j => ?_)
   by_cases hj : j = 49
   · subst hj

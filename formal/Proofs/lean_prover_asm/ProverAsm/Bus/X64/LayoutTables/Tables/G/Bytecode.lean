@@ -64,7 +64,7 @@ theorem gB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (rb := 10) h10 (padK := []) (by rw [constNode_blocks]; exact List.Perm.refl _) (fun _ h => nomatch h) hc5 h104
     gB17_copies gB17_known (by decide) (oV := 1144) (by omega)
     (List.all_eq_true.mpr fun w hw' => hw w (List.mem_append_right _ hw')) (by decide) (by decide)
-  exact g_drop (B := gV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p
+  exact g_drop (B := gV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB17_edge gB17_cov hF2
 
 /-- **`bytecode(pc, cnt_bc, OP_JUMP, operands)`**, from `gV` to `gBC`: JUMP's `Flushes` its second row, the operands

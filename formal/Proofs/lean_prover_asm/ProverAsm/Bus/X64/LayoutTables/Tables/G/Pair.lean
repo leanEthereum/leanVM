@@ -228,7 +228,7 @@ theorem gPr_dPair (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → 
       omega
   refine ⟨⟨408, sepJ, v2⟩, ⟨432, zerosJ, v3⟩, ⟨200, sepJ, v0⟩, ⟨224, [cs1, cs2], v1⟩,
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, ?_⟩
-  refine g_edge (p := 7) (B := dPair) (by decide) rfl (by decide) hA hA.p (cutG_born (by simp) (by simp [blksAt]))
+  refine g_edge (p := 7) (B := dPair) (by decide) rfl hA hA.p (cutG_born (by simp) (by simp [blksAt]))
     hA.m (by rw [hA.pc]; rfl) gPr_edge gPr_cov
     (fun q hq => aligned_ok hpre hS (c := dPair) (by decide) (base0 hA hA0).1 q hq)
     ⟨⟨⟨hdf, hP.1, σ, hs, hrt, hperm.trans (hpm.append_right _).symm, fun x hx => hnb x (hpm.mem_iff.mp hx), ?_⟩,

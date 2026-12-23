@@ -92,7 +92,7 @@ theorem fB15_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fD15
       (FS rt σ0 m0 rUM1 (storeR ++ [(200, prod 3 7 0)]) [] fun _ => True) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rUM1) (fs := storeR) (ns := [3, 7]) (rk := 10) (rl := 11) hp hpre hS wVB15
-    (by decide) (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) fB15_edge fB15_within fB15_cov
+    (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) fB15_edge fB15_within fB15_cov
     (all_of_eq fB15_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     fB15_inline fB15_len (prod_term (by decide)) hA fun _ _ => rfl
 
@@ -168,7 +168,7 @@ theorem fB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fD17
       (FS rt σ0 m0 rUMM (storeR ++ [(200, prod 1 4 0)]) [] fun _ => True) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rUMM) (fs := storeR) (ns := [1, 4]) (rk := 10) (rl := 11) hp hpre hS wVB17
-    (by decide) (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) fB17_edge fB17_within fB17_cov
+    (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) fB17_edge fB17_within fB17_cov
     (all_of_eq fB17_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     fB17_inline fB17_len (prod_term (by decide)) hA fun _ _ => rfl
 

@@ -142,7 +142,7 @@ theorem fB4_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
   have hF2 : GFacts rt σ0 m0 7 rFD2 [] g st1.data := GFacts.addForm hF (by
     rw [hfb, List.append_nil]
     exact List.Perm.swap _ _ []) (by rw [off]; exact hform)
-  exact g_drop (B := fD2) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA hA.p.1
+  exact g_drop (B := fD2) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc fB4_edge fB4_cov hF2
 
 end

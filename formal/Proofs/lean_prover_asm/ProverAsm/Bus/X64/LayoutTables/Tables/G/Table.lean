@@ -166,7 +166,7 @@ theorem cutG_byte (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {i : Nat} {re
       Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     exact .inr (inRange_add hj)
-  · exact .inl (labG_mine hpre hA rfl rfl h7 hlt hb' j hj)
+  · exact .inl (labG_mine hpre hA rfl rfl (by simp [LabReg, show 7 ≤ r by omega, hlt]) hb' j hj)
 
 /-! ## The steps -/
 
@@ -285,7 +285,7 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   have hs := hm.sameOutside_within hA.wf hwi
   have hF' := hF.same (fun a _ => hs a fun ⟨q, hq, _⟩ => by cases hq) (hm.kept_ro hA.wf) hm.df
   exact g_drop (A := cutG iA regsA wA [] retA) (B := cutG iB regsB wB [] retB) (p := 10) hpre hS rfl rfl rfl le_rfl
-    rfl rfl rfl rfl rfl hA hF
+    rfl rfl rfl rfl hA hF
     (cutG_born (fun _ => by simp [GRecs.rb, hbuf]) fun x hx => by simp [blksAt] at hx) hm hpc hok hcv
     ⟨hF', hQ⟩
 
@@ -650,7 +650,7 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     omega
   have hF2 : GFacts rt σ0 m0 0 r' [] g st1.data := hF1.reset r'.cl
   refine .done _ ⟨g, g_drop (B := cutG iB regsB wB [] retB) (p := 10) hpre hS hA0 rfl rfl (le_refl _) rfl rfl rfl
-    rfl rfl hA (hA.p.1.1.1) (fun j hj b sz hb i hi => ?_) hm hpc hok hcv hF2⟩
+    rfl hA (hA.p.1.1.1) (fun j hj b sz hb i hi => ?_) hm hpc hok hcv hF2⟩
   rw [show (cutG iA regsA wA [(55, 24)] retA).born = [6, 10] from rfl, List.mem_cons, List.mem_singleton] at hj
   rcases hj with rfl | rfl
   · rw [show ((cutG iA regsA wA [(55, 24)] retA).regions g)[6]? = some (g 22, 624) from rfl, Option.some.injEq,

@@ -50,52 +50,78 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.reP [Host] {m0 : MachineData} {fsz : N
 
 /-! ## The regions of a cut of G -/
 
-/-- **A label region of G is the caller's**: `E::ONE` (a constant of `TablesPre`), `.LCPI1172_22` and
-`.Lanon….106` (tables of `tablesRodata`). -/
+/-- **A label region of a cut is the caller's**: `E::ONE` (a constant of `TablesPre`), `.LCPI1172_22`,
+`.Lanon….106` and `labs`' (tables of `tablesRodata`, or `KECCAK_HEAD`'s table). -/
 theorem labG_mine (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : c.labels = labsG)
-    {buf : Bool} (hr : c.rs.take 10 = rsGb buf) {r : Nat} (h7 : 7 ≤ r) (h10 : r < 10) {b : BitVec 64} {n : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : LabsOk c = true)
+    {buf : Bool} (hr : c.rs.take 10 = rsGb buf) {r : Nat} (hlr : LabReg c r = true) {b : BitVec 64} {n : Nat}
     (hb : (c.regions g)[r]? = some (b, n)) : ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hreg : (c.regions g)[r]? = ((rsGb buf)[r]?).map fun p => (g p.1, p.2) := by
-    rw [Cut.regions_get, ← List.take_append_drop 10 c.rs, hr, List.getElem?_append_left (by simp [rsGb]; omega)]
-  have hlab : ∀ l, labsG.lookup l = some r → b = (Kraken.label! l).toBitVec := fun l hlk => by
-    have := hA.m.labels l r (by show c.S.labels.lookup l = _; simp only [Cut2.S, init]; rw [hl]; exact hlk)
+  have hl7 := LabsOk.take hl
+  simp only [LabsOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hl
+  obtain ⟨-, hlx⟩ := hl
+  have hlabL : ∀ l, c.labels.lookup l = some r → b = (Kraken.label! l).toBitVec := fun l hlk => by
+    have := hA.m.labels l r (by show c.S.labels.lookup l = _; simp only [Cut2.S, init]; exact hlk)
     rwa [Env.base_eq (show (c.envAt k g st.data).regions[r]? = some (b, n) from hb)] at this
-  have htab : ∀ t ∈ tablesRodata, b = (Kraken.label! t.1).toBitVec → n = t.2.length →
+  have hlab : ∀ l, labsG.lookup l = some r → b = (Kraken.label! l).toBitVec := fun l hlk =>
+    hlabL l (lookup_of_labsG hl7 hlk)
+  have htab : ∀ t ∈ tablesRodata, b = (Kraken.label! t.1).toBitVec → n ≤ t.2.length →
       ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := fun t ht hb' hn i hi => by
-    subst hb' hn
+    subst hb'
     obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT t ht
-    exact mine_of_region hpre hmap ⟨hnw, hap⟩ (hTo t ht) hi
-  obtain rfl | rfl | rfl : r = 7 ∨ r = 8 ∨ r = 9 := by omega
-  · obtain ⟨rfl, rfl⟩ : b = g 45 ∧ n = 24 := by
-      rw [hreg] at hb
-      exact Prod.mk.inj (Option.some.inj (hb : some (g 45, 24) = some (b, n))).symm
-    have hb' := hlab oneLabel rfl
-    obtain ⟨hes, hoff, -, hown⟩ := hpre.2.2.2.2.2.2.1 (oneLabel, eNew 1 0 0) (by simp)
-    intro i hi
-    rw [hb']
-    exact mine_of_region hpre (esAt_mapped hes) hoff hown hi
-  · obtain ⟨rfl, rfl⟩ : b = g 46 ∧ n = 32 := by
-      rw [hreg] at hb
-      exact Prod.mk.inj (Option.some.inj (hb : some (g 46, 32) = some (b, n))).symm
-    exact htab (constLabel, wordsLE [0, 0, 8, 0]) (by decide) (hlab constLabel rfl) rfl
-  · obtain ⟨rfl, rfl⟩ : b = g 47 ∧ n = 24 := by
-      rw [hreg] at hb
-      exact Prod.mk.inj (Option.some.inj (hb : some (g 47, 24) = some (b, n))).symm
-    exact htab (eightLabel, wordsLE [8, 0, 0]) (by decide) (hlab eightLabel rfl) rfl
+    exact mine_of_region hpre hmap ⟨hnw, hap⟩ (hTo t ht) (by omega)
+  have hsz : (c.rs.getD r (0, 0)).2 = n := by
+    rw [Cut.regions_get] at hb
+    obtain ⟨q, hq, hqe⟩ := Option.map_eq_some_iff.mp hb
+    cases hqe
+    simp [List.getD_eq_getElem?_getD, hq]
+  simp only [LabReg, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, beq_iff_eq] at hlr
+  rcases hlr with ⟨h7, h10⟩ | ⟨q, hq, rfl⟩
+  · have hreg : (c.regions g)[r]? = ((rsGb buf)[r]?).map fun p => (g p.1, p.2) := by
+      rw [Cut.regions_get, ← List.take_append_drop 10 c.rs, hr, List.getElem?_append_left (by simp [rsGb]; omega)]
+    obtain rfl | rfl | rfl : r = 7 ∨ r = 8 ∨ r = 9 := by omega
+    · obtain ⟨rfl, rfl⟩ : b = g 45 ∧ n = 24 := by
+        rw [hreg] at hb
+        exact Prod.mk.inj (Option.some.inj (hb : some (g 45, 24) = some (b, n))).symm
+      have hb' := hlab oneLabel rfl
+      obtain ⟨hes, hoff, -, hown⟩ := hpre.2.2.2.2.2.2.1 (oneLabel, eNew 1 0 0) (by simp)
+      intro i hi
+      rw [hb']
+      exact mine_of_region hpre (esAt_mapped hes) hoff hown hi
+    · obtain ⟨rfl, rfl⟩ : b = g 46 ∧ n = 32 := by
+        rw [hreg] at hb
+        exact Prod.mk.inj (Option.some.inj (hb : some (g 46, 32) = some (b, n))).symm
+      exact htab (constLabel, wordsLE [0, 0, 8, 0]) (by decide) (hlab constLabel rfl) (by decide)
+    · obtain ⟨rfl, rfl⟩ : b = g 47 ∧ n = 24 := by
+        rw [hreg] at hb
+        exact Prod.mk.inj (Option.some.inj (hb : some (g 47, 24) = some (b, n))).symm
+      exact htab (eightLabel, wordsLE [8, 0, 0]) (by decide) (hlab eightLabel rfl) (by decide)
+  · -- one of `labs`: its label's table
+    obtain ⟨⟨hlk, -⟩, hk⟩ := hlx q hq
+    have hb' := hlabL q.1 hlk
+    rw [hsz] at hk
+    simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk
+    rcases hk with ⟨t, ht, htl, hn⟩ | ⟨hkl, hn⟩
+    · rw [← htl] at hb'
+      exact htab t ht hb' hn
+    · obtain ⟨⟨hmap, hnw, hap⟩, -, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+      have hlen : (strRefs keccakHeadNames).length = keccakHeadNames.length := by simp [strRefs]
+      rw [hlen, ← hkl] at hmap hnw hap hown
+      intro i hi
+      rw [hb']
+      exact mine_of_region hpre hmap ⟨hnw, hap⟩ hown (by omega)
 
-/-- The regions of a cut of G that are not born: phase H's first six and the three label regions. -/
+/-- The regions of a cut of G that are not born: phase H's first six and the label regions. -/
 def BornG (c : Cut2) : Bool :=
-  (List.range c.rs.length).all fun r => c.born.contains r || decide (r < 6) || (decide (7 ≤ r) && decide (r < 10))
+  (List.range c.rs.length).all fun r => c.born.contains r || decide (r < 6) || LabReg c r
 
 /-- **A runtime call's footprint misses a cut's regions**, the callee entered at the frame's base: the born
 regions lie in the live blocks `L`, which the function allocated; the others are the caller's. -/
 theorem rc_miss (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hl : c.labels = labsG) {buf : Bool}
+    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hl : LabsOk c = true) {buf : Bool}
     (hr : c.rs.take 10 = rsGb buf) (hbn : BornG c = true) {σ : RtState} {d1 : MachineData} (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk : Kept st.data.dmem d1.dmem) {L : List (BitVec 64 × Nat)}
     (hL : ∀ x ∈ L, x ∈ σ.live) (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2)
@@ -126,11 +152,11 @@ theorem rc_miss (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2
     · exact hnone h
   · have hlt := regions_lt (B := c.toCut) hb'
     have := List.all_eq_true.mp hbn r (List.mem_range.mpr hlt)
-    simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
-    rcases this with (h | h) | ⟨h7, h10⟩
+    simp only [Bool.or_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
+    rcases this with (h | h) | h
     · exact absurd h hrb
     · exact hmine (reg_mine hpre hS hA hc h hb i hi)
-    · exact hmine (labG_mine hpre hA hl hr h7 h10 hb' i hi)
+    · exact hmine (labG_mine hpre hA hl hr h hb' i hi)
 
 /-! ## A leaf -/
 
@@ -255,13 +281,9 @@ theorem frame_res (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho
 
 /-- The label region `.LCPI1172_22`'s base at a cut of G. -/
 theorem g46_label {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : c.labels = labsG) {buf : Bool}
+    {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : LabsOk c = true) {buf : Bool}
     (hr : c.rs.take 10 = rsGb buf) : g 46 = (Kraken.label! constLabel).toBitVec := by
-  have := hA.m.labels constLabel 8 (by
-    show c.S.labels.lookup constLabel = some 8
-    simp only [Cut2.S, init]
-    rw [hl]
-    rfl)
+  have := hA.m.labels constLabel 8 (LabsOk.lookup hl rfl)
   rwa [Env.base_eq (show (c.envAt k g st.data).regions[8]? = some (g 46, 32) by
     show (c.regions g)[8]? = _
     rw [Cut.regions_get, ← List.take_append_drop 10 c.rs, hr]
@@ -328,7 +350,7 @@ the call's effect on `A`'s regions and `B`'s facts but its own. -/
 theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
     (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p)
     (hBr : B.rs = A.rs.take p)
-    (hAl : A.labels = labsG)
+    (hAl : LabsOk A = true)
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem)
@@ -369,8 +391,8 @@ theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cu
   · -- a range `B` keeps, or one of a dropped region: a byte of a block the function allocated
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
     have hcq := List.all_eq_true.mp hcv q hq
-    simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcq
-    rcases hcq with ⟨hpq, hsz⟩ | hcq
+    simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at hcq
+    rcases hcq with ⟨⟨hpq, hborn⟩, hsz⟩ | hcq
     · have hb' : (A.regions g)[q.1]? = some (b, sz) := hb
       have hlt := regions_lt (B := A.toCut) hb'
       have hsz' : sz = (A.rs.getD q.1 (0, 0)).2 := by
@@ -378,13 +400,6 @@ theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cu
         obtain ⟨x, hx, hxe⟩ := Option.map_eq_some_iff.mp hb'
         cases hxe
         simp [List.getD_eq_getElem?_getD, hx]
-      have hborn : q.1 ∈ A.born := by
-        have := List.all_eq_true.mp hbn q.1 (List.mem_range.mpr hlt)
-        simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
-        rcases this with (h | h) | ⟨-, h⟩
-        · exact h
-        · omega
-        · omega
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
       exact .inr (.inl (newBlk_byte (S := S) hnb (hbl q.1 hborn b sz hb' i hi)).1)
     · exact .inl (covered_spec (gC_gok _ _ _ _ _) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
@@ -418,7 +433,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
     (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
-    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r rk r' : GRecs}
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -582,11 +597,11 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     · exact hgoneK hX (hbK r0 hrb b sz hb' i hi)
     · have hlt := regions_lt (B := A.toCut) hb'
       have := List.all_eq_true.mp hbn r0 (List.mem_range.mpr hlt)
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
-      rcases this with (h | h) | ⟨h7, h10⟩
+      simp only [Bool.or_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
+      rcases this with (h | h) | h
       · exact hrb h
       · exact (hgoneB hX).2 (reg_mine hpre hS hA hA0 h hb i hi)
-      · exact (hgoneB hX).2 (labG_mine hpre hA hAl hAr h7 h10 hb' i hi)
+      · exact (hgoneB hX).2 (labG_mine hpre hA hAl hAr h hb' i hi)
   obtain ⟨hce, hfr2, hal, hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hk1 hrsp1 hrt
     hpost hliveK hnbK (fun j hj b sz hb i hi => by
       obtain ⟨x, hx, hxa⟩ := hbK j hj b sz hb i hi
@@ -629,7 +644,7 @@ runtime does not take: `g_callG` taking no record. -/
 theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
-    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r r' : GRecs}
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -685,7 +700,7 @@ value at the call, which a register may hold. -/
 theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs)
-    (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
@@ -763,7 +778,7 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
 theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs)
-    (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
@@ -799,7 +814,7 @@ theorem GFacts.same {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : N
 nonzero, a step that writes nothing to `B`, `A`'s regions and the block: `GFacts` with the block among the blocks
 the code is filling. -/
 theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
-    (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hAl : A.labels = labsG) (hbn : BornG A = true)
+    (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hAl : LabsOk A = true) (hbn : BornG A = true)
     {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {j sz : Nat}
     (hBr : B.rs = A.rs ++ [(j, sz)]) (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hpos : ∀ q ∈ A.rs, 0 < q.2 ∨ q = (22, 0)) (hsz : 0 < sz)
@@ -862,12 +877,12 @@ theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
         ((inRange_iff hnew.2.1).mpr (range_of_addr hnew.2.1 hi)) (he ▸ hxa)
     · have hlt := regions_lt (B := A.toCut) hb2
       have := List.all_eq_true.mp hbn r2 (List.mem_range.mpr hlt)
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
+      simp only [Bool.or_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
       have hmine : Mine σ0 S m0 (b2 + BitVec.ofNat 64 i2) := by
-        rcases this with (h | h) | ⟨h7, h10⟩
+        rcases this with (h | h) | h
         · exact absurd h hrb
         · exact reg_mine (d := st.data) hpre hS hA hA0 h hb2 i2 hi2
-        · exact labG_mine hpre hA hAl hAr h7 h10 hb2 i2 hi2
+        · exact labG_mine hpre hA hAl hAr h hb2 i2 hi2
       exact NewBlk.not_mine hnew hi (he ▸ hmine)
   have hbd := alignedG_ok (k := k) (d := st'.data) (g := gOf [] (A.envAt k g st.data)) hpre hS hB0
     (by rw [hBr, List.take_append_of_le_length hlen10]; exact hAr) (base0 hA hA0).1 (g46_label hA hAl hAr)

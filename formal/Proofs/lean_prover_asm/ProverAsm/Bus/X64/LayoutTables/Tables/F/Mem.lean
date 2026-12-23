@@ -74,7 +74,7 @@ theorem fB13_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fD12
       (FS rt σ0 m0 rUB (storeR ++ [(200, prod 1 2 0)]) [] fun _ => True) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rUB) (fs := storeR) (ns := [1, 2]) (rk := 10) (rl := 11) hp hpre hS wUB13
-    (by decide) (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) fB13_edge fB13_within fB13_cov
+    (by decide) (by decide) (le_refl _) rfl rfl rfl (by decide) fB13_edge fB13_within fB13_cov
     (all_of_eq fB13_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     fB13_inline fB13_len (prod_term (by decide)) hA fun _ _ => rfl
 
