@@ -17,6 +17,14 @@ inline path calls the trampoline, `InlCode` (the inline path and the clear). The
 - `disp_spec_poolK` (`DispSpecPoolK`): as `disp_specK` for a site whose inline path is its own,
   to a stop entry, the dispatch's end or the inline path's head.
 
+The dispatch's own code stops nowhere: each of its stop calls (`unwrap_failed` on a poisoned
+dispatch or panic lock, `slice_index_fail` with no worker, `resume_unwind` of a worker's payload)
+sits on a slow path whose condition the walks' checks name (`lockBad`, `unlockBad`) and the pool's
+state refutes (`lock_step`, `unlock_step`). The kit's theorems state this: `DispSpecKIn Stp` and
+`DispSpecPoolKIn Stp` take `drain`'s and the trampoline's contracts with their stops in `Stp`
+(`CallOrStop`) and stop only in `Stp`. `DispSpecK` and `DispSpecPoolK` are their instances at
+`AtStop` (`SpecOrStop`).
+
 The context's facts at the head (`HeadInv`) are the site's: `KeccakGkr.Prove.DispKitProve` derives
 them for `Witness::prove`'s three sites from `ProvePre` and the run so far.
 -/
@@ -151,6 +159,18 @@ end
 @[expose] public section
 variable [Host]
 
+/-- **A call that returns or stops in `Stp`**: `SpecOrStop` with its stops `AtStop` replaced by
+`Stp` (`specOrStop_iff`). -/
+def CallOrStop (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st)
+    ⟨m, entry⟩
+
+theorem specOrStop_iff {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} : SpecOrStop entry P Q ↔ CallOrStop AtStop entry P Q :=
+  Iff.rfl
+
 /-- **The publication**: from the head, to `drain`'s entry (two tasks and two threads at least)
 or the inline path's head. `Sd`: the claims' stack below `drain`'s frame; `Sw`: the futex wake's. -/
 def PubSpecK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat) (c : DispCtx)
@@ -164,11 +184,13 @@ def PubSpecK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : N
 /-- **A dispatch**: from the head, under `drain`'s contract on the published job (`Sd` bytes of
 stack for the claims, the site's precondition `PreD` from `AtDrain`) and the trampoline's (`Si`
 bytes, `PreI` from `AtTramp`), each in `DispPost`'s shape with the output's bytes `Bf` (none of the
-call's stack or the dispatch's shared bytes at the head) and the site's facts `Val`, the machine
-reaches a stop entry or the dispatch's end. With no task the call does not run: `Val` must then
-hold of the head's memory. A caller whose trampoline's contract asks that the job's heap blocks lie
-off the trampoline's stack (`HeapOffStack`) discharges it with `tramp_scratchRet`. -/
-def DispSpecK {code : List Directive} {K : DispSite} (D : DispCode code K)
+call's stack or the dispatch's shared bytes at the head) and the site's facts `Val`, each stopping
+only in `Stp`, the machine reaches a stop in `Stp` or the dispatch's end. With no task the call
+does not run: `Val` must then hold of the head's memory. A caller whose trampoline's contract asks
+that the job's heap blocks lie off the trampoline's stack (`HeapOffStack`) discharges it with
+`tramp_scratchRet`. -/
+def DispSpecKIn (Stp : MachineState → Prop) {code : List Directive} {K : DispSite}
+    (D : DispCode code K)
     (_I : InlCode code K D.rs) (k : Nat) (c : DispCtx) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
@@ -176,12 +198,12 @@ def DispSpecK {code : List Directive} {K : DispSite} (D : DispCode code K)
   Placed code k → Sd + drainFrame + 8 ≤ c.S → Si + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
   ∀ (lines : Nat → BitVec 64 × Nat) (σc : RtState) (st : MachineState),
     (∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines st.data.dmem q) →
-    SpecOrStop (Kraken.label! drainLabel)
+    CallOrStop Stp (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
     (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
-    SpecOrStop (Kraken.label! K.tramp)
+    CallOrStop Stp (Kraken.label! K.tramp)
       (fun m ↦ reg m .rdi = K.e c ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 n ∧
         0 < n ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
         WordAt m.dmem c.X.cell 8 c.X.w0 ∧ c.X.w0 < c.X.T ∧ PreI σc lines m)
@@ -189,13 +211,22 @@ def DispSpecK {code : List Directive} {K : DispSite} (D : DispCode code K)
     (∀ st', AtTramp K k c n st.data st' → PreI σc lines st'.data) →
     (n = 0 → Val σc lines σc lines st.data st.data) →
     AtHeadK K k c σc lines n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') st
 
-/-- **A dispatch's pool path** (for a site whose inline path is its own): as `DispSpecK` without
-the trampoline, the machine reaches a stop entry, the dispatch's end after the join, or the inline
-path's head (`AtInl`), which the site goes on from. -/
-def DispSpecPoolK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat)
+/-- **A dispatch**, its calls' stops any stop entry: `DispSpecKIn AtStop`. -/
+def DispSpecK {code : List Directive} {K : DispSite} (D : DispCode code K)
+    (I : InlCode code K D.rs) (k : Nat) (c : DispCtx) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
+    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop)
+    (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
+  DispSpecKIn AtStop D I k c n Sd Si Sw Bf Val PreD PreI
+
+/-- **A dispatch's pool path** (for a site whose inline path is its own): as `DispSpecKIn` without
+the trampoline, the machine reaches a stop in `Stp`, the dispatch's end after the join, or the
+inline path's head (`AtInl`), which the site goes on from. -/
+def DispSpecPoolKIn (Stp : MachineState → Prop) {code : List Directive} {K : DispSite}
+    (D : DispCode code K) (k : Nat)
     (c : DispCtx) (n Sd Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
@@ -203,15 +234,23 @@ def DispSpecPoolK {code : List Directive} {K : DispSite} (D : DispCode code K) (
   Placed code k → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
   ∀ (lines : Nat → BitVec 64 × Nat) (σc : RtState) (st : MachineState),
     (∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines st.data.dmem q) →
-    SpecOrStop (Kraken.label! drainLabel)
+    CallOrStop Stp (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
     (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
     AtHeadK K k c σc lines n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') ∨
       AtInl K k c D.rs st.data st') st
+
+/-- **A dispatch's pool path**, `drain`'s stops any stop entry: `DispSpecPoolKIn AtStop`. -/
+def DispSpecPoolK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Nat)
+    (c : DispCtx) (n Sd Sw : Nat) (Bf : BitVec 64 → Prop)
+    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop)
+    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
+  DispSpecPoolKIn AtStop D k c n Sd Sw Bf Val PreD
 
 end
 
@@ -360,23 +399,23 @@ theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itH K = true)
     rw [add_add_ofNat]
     exact hfr _ hf i hi
 
-/-- **The pool's path after the publication**: from `drain`'s entry, under `drain`'s contract, to a
-stop entry or the dispatch's end. -/
-theorem pool_done (D : DispCode code K) (hp : Placed code k)
+/-- **The pool's path after the publication**: from `drain`'s entry, under `drain`'s contract with
+its stops in `Stp`, to a stop in `Stp` or the dispatch's end. -/
+theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh)
     {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {Sd : Nat}
     (hSd : Sd + drainFrame + 8 ≤ c.S)
-    (hdrain : SpecOrStop (Kraken.label! drainLabel)
+    (hdrain : CallOrStop Stp (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m'))
     (hpre : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data) {md : MachineState}
     (hd : AtDrain K k c n Sd sh.data md) (hpR : reg md.data D.pR = c.X.p)
     (hcR : D.cSet = true → reg md.data D.cR = BitVec.ofNat 64 9223372036854775808) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') md := by
   have hI := hh.inv
   have hT := hd.T2
@@ -436,16 +475,17 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k)
     rw [hjoin q hni hnp, hdrainK (.inl ⟨.inl ⟨hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
     exact hd.arr q hq
 
-/-- **The inline path**: from its head, under the trampoline's contract, to a stop entry or the
-dispatch's end. -/
-theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed code k)
+/-- **The inline path**: from its head, under the trampoline's contract with its stops in `Stp`,
+to a stop in `Stp` or the dispatch's end. -/
+theorem inl_done {Stp : MachineState → Prop} (D : DispCode code K) (I : InlCode code K D.rs)
+    (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh)
     {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {Si : Nat}
     (hSi : Si + 8 ≤ c.S)
-    (htr : SpecOrStop (Kraken.label! K.tramp)
+    (htr : CallOrStop Stp (Kraken.label! K.tramp)
       (fun m ↦ reg m .rdi = K.e c ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 n ∧
         0 < n ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
         WordAt m.dmem c.X.cell 8 c.X.w0 ∧ c.X.w0 < c.X.T ∧ PreI σc lines m)
@@ -453,7 +493,7 @@ theorem inl_done (D : DispCode code K) (I : InlCode code K D.rs) (hp : Placed co
     (hpre : ∀ st', AtTramp K k c n sh.data st' → PreI σc lines st'.data)
     (hempty : n = 0 → Val σc lines σc lines sh.data sh.data) {st : MachineState}
     (h : AtInl K k c D.rs sh.data st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') st := by
   have hI := hh.inv
   have hsl := D.okSl
@@ -595,13 +635,13 @@ theorem pub_specK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw : Nat) 
   · exact .done _ (.inr hi)
   · exact (pool_drain D hp hh hSd hSw hwake hpl).mono fun _ h ↦ .inl h.1
 
-/-- **A dispatch.** -/
-theorem disp_specK (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c : DispCtx)
-    (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
+/-- **A dispatch**, stopping only where its calls do. -/
+theorem disp_specKIn (Stp : MachineState → Prop) (D : DispCode code K) (I : InlCode code K D.rs)
+    (k : Nat) (c : DispCtx) (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) :
-    DispSpecK D I k c n Sd Si Sw Bf Val PreD PreI := by
+    DispSpecKIn Stp D I k c n Sd Si Sw Bf Val PreD PreI := by
   intro hp hSd hSi hSw hwake lines σc st hBf hdrain hpreD htr hpreI hempty hh
   refine Eventually.bind (head_step D.H hp hh) fun s1 h1 ↦ ?_
   rcases h1 with hi | hpl
@@ -609,13 +649,22 @@ theorem disp_specK (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c 
   · exact Eventually.bind (pool_drain D hp hh hSd hSw hwake hpl) fun s2 h2 ↦
       pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2
 
-/-- **A dispatch's pool path.** -/
-theorem disp_spec_poolK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw : Nat)
-    (Bf : BitVec 64 → Prop)
+/-- **A dispatch.** -/
+theorem disp_specK (D : DispCode code K) (I : InlCode code K D.rs) (k : Nat) (c : DispCtx)
+    (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
+    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop)
+    (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) :
+    DispSpecK D I k c n Sd Si Sw Bf Val PreD PreI :=
+  disp_specKIn AtStop D I k c n Sd Si Sw Bf Val PreD PreI
+
+/-- **A dispatch's pool path**, stopping only where `drain` does. -/
+theorem disp_spec_poolKIn (Stp : MachineState → Prop) (D : DispCode code K) (k : Nat) (c : DispCtx)
+    (n Sd Sw : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) :
-    DispSpecPoolK D k c n Sd Sw Bf Val PreD := by
+    DispSpecPoolKIn Stp D k c n Sd Sw Bf Val PreD := by
   intro hp hSd hSw hwake lines σc st hBf hdrain hpreD hh
   refine Eventually.bind (head_step D.H hp hh) fun s1 h1 ↦ ?_
   rcases h1 with hi | hpl
@@ -624,10 +673,21 @@ theorem disp_spec_poolK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw :
       (pool_done D hp hh hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2).mono fun _ h ↦
         h.elim .inl fun h' ↦ .inr (.inl h')
 
+/-- **A dispatch's pool path.** -/
+theorem disp_spec_poolK (D : DispCode code K) (k : Nat) (c : DispCtx) (n Sd Sw : Nat)
+    (Bf : BitVec 64 → Prop)
+    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop)
+    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) :
+    DispSpecPoolK D k c n Sd Sw Bf Val PreD :=
+  disp_spec_poolKIn AtStop D k c n Sd Sw Bf Val PreD
+
 end
 
 #guard_axioms pub_specK
+#guard_axioms disp_specKIn
 #guard_axioms disp_specK
+#guard_axioms disp_spec_poolKIn
 #guard_axioms disp_spec_poolK
 #guard_axioms tramp_scratchRet
 
