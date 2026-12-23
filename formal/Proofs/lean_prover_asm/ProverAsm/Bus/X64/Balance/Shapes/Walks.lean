@@ -132,8 +132,9 @@ theorem w1608_ok : (run code jumpTargets cutsB c1608.i c1608.S).all (walkB c1608
 
 theorem w1620_ok : (run code jumpTargets cutsB c1620.i c1620.S).all (walkB c1620
     [.callTo
-      { B := c1621, p := 7, res := [], σ := some [(32, .var 36), (33, .var 38), (34, .var 39), (35, .var 40), (36,
-        .var 41)], ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 35), (.rsi, .var 34), (.rdx, .var 33),
+      { B := c1621, p := 7, res := [], resM := [(0, 280, 1034), (0, 288, 1035)], clim := [(0, 280, 296)],
+        σ := some [(32, .var 36), (33, .var 38), (34, .var 39), (35, .var 40), (36, .var 41)],
+        ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 35), (.rsi, .var 34), (.rdx, .var 33),
         (.rcx, .var 32), (.r8, .var 37)] }]) = true := by
   rw [w1620]; heavy_decide
 
