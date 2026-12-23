@@ -153,7 +153,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · exact freshK_of_fresh hRt.2.2.1 hk1 hσ hfev hn
     · exact freshK_of_fresh hRt.2.2.1 hk1 hσ hftb hn
   · -- the table's buffers were not live before `standard`, the builder's were
-    have hl := (hb1.2 r hr hn).1
+    have hl := (hb1.2.1 r hr hn).1
     simp only [tableBlocks, List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl
     · exact hfev.2.2 hl

@@ -92,7 +92,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
         gOf σBL (cB.envAt k g st.data) 30 + BitVec.ofNat 64 (16 * 0) := by
       show g 30 = g 30 + BitVec.ofNat 64 (16 * 0)
       simp
-    have hbx' : Box σ0 m0 nl σr (gOf σBL (cB.envAt k g st.data)) := ⟨hbx.ne, hbx.blk⟩
+    have hbx' : Box σ0 m0 nl σr (gOf σBL (cB.envAt k g st.data)) := ⟨hbx.ne, hbx.blk, hbx.nodes⟩
     refine .done _ (.inr ⟨5, _, hA.next (B := cL) (σ := σBL) (p := 6) (lim := [(0, 0, 608)])
       (H' := Hp Srt σ0 m0) hm hpc (by decide +kernel)
       (slot_fresh hpre hS hfix' hgot rfl rfl hrtf' hbx' (j := 0) (by omega) h42) ?_ ?_ ?_ ?_, ?_⟩)
@@ -118,7 +118,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     · refine ⟨σr, ⟨⟨hrtf', hm.df.trans hbase.cm.df, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk⟩,
         hbase.args, lh_walk hm h0 (by decide +kernel) hbase.lh⟩, hbx', ?_, ?_, h42,
-        ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩, hmf⟩
+        ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _), fun i hi => absurd hi (Nat.not_lt_zero _)⟩, hmf⟩
       · show (topS.eval _).toNat = kOf nl
         rw [htop, hkk]
       · show ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat < kOf nl
@@ -152,9 +152,9 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       rw [toNat_bytesU, hY, hn1]
       rfl
     have hu0 : 0 < unitsOf nl 0 := units_pos (by rw [hn1]; decide)
-    refine (calloc_call hpre hS hcal (B := cC1) hA h0 hreg hbx hm hpc (by decide +kernel) (by decide +kernel)
+    refine (calloc_call hpre hS hcal (B := cC1) hA h0 hreg hbx hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
-      (j := 0) (by omega) ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩ (σ := σBC) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
+      (j := 0) (by omega) ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _), fun i hi => absurd hi (Nat.not_lt_zero _)⟩ (σ := σBC) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
       (P' := fact rt σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 _ hcal2 => ?_).mono
         fun st2 h => .inr ⟨7, _, h, ?_⟩
     · have hfix' : Fixed m0 608 (gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data) :=
@@ -163,7 +163,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
           simp only [gC, List.find?, h43, fixed_sv (σ := σBC) (by decide) hj]
           rfl
       have hbox' : Box σ0 m0 nl σ' (gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data) :=
-        ⟨hbx.ne, hbx.blk.keep hkeep⟩
+        ⟨hbx.ne, hbx.blk.keep hkeep, hbx.nodes⟩
       have h42 : gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data 42 =
           gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data 30 + BitVec.ofNat 64 (16 * 0) := by
         show g 30 = g 30 + BitVec.ofNat 64 (16 * 0)
@@ -187,12 +187,14 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
         exact align40 hpre (by omega) (region0_of rfl) hb
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩, hbox', ?_, ?_,
-          ⟨fun _ => 0, fun i hi => ?_⟩, ⟨?_, ?_⟩, ?_, hmf⟩
+          ⟨fun _ => 0, fun i hi => ?_, fun i hi => ?_⟩, ⟨?_, ?_⟩, ?_, hmf⟩
         · show ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat = kOf nl
           rw [hj0]
           rfl
         · show _ = _ + BitVec.ofNat 64 (16 * ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat)
           exact h42
+        · rw [hj0] at hi
+          omega
         · rw [hj0] at hi
           omega
         · show ((unitsS (shrN topS)).eval (cB.envAt k g st.data)).toNat = unitsOf nl (kOf nl)
@@ -202,7 +204,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
           rw [hu, hj0]
         · unfold Cal
           rw [show unitsOf nl (kOf nl) = unitsOf nl 0 by rw [hj0]]
-          exact hcal2
+          exact hcal2.imp_right fun ⟨a, b, c, d, _⟩ => ⟨a, b, c, d, fun i hi => absurd hi (by omega)⟩
     · have := W_big
       simp only [μ, phase]
       simp

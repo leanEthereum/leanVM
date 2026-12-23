@@ -80,7 +80,7 @@ theorem stepL (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       rfl
     have hu0 := units_pos hpos
     have hsl1 := Slots.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl
-    refine (calloc_call hpre hS hcal (B := cC2) hA h0 hreg hbox hm hpc (by decide +kernel) (by decide +kernel)
+    refine (calloc_call hpre hS hcal (B := cC2) hA h0 hreg hbox hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
       (by omega) hsl1 (σ := σLC) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
       (P' := fact rt σ0 m0 nl rw dw lw 6) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hcal2 => ?_).mono
@@ -103,7 +103,7 @@ theorem stepL (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
         exact hal
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩,
-          ⟨hbox.ne, hbox.blk.keep hkeep⟩, h41, h40, h42, hsl2, ⟨?_, hu⟩, hcal2, hmf⟩
+          ⟨hbox.ne, hbox.blk.keep hkeep, hbox.nodes⟩, h41, h40, h42, hsl2, ⟨?_, hu⟩, hcal2, hmf⟩
         show ((unitsS (shrN (.var 40))).eval (cL.envAt k g st.data)).toNat = unitsOf nl (g 40).toNat
         rw [toNat_unitsS, hY]
         rfl
