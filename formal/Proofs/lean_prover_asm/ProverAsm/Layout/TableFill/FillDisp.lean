@@ -111,8 +111,10 @@ theorem fillDisp_of {code : List Directive} {K : DispSite} (D : DispCode code K)
     refine ⟨⟨fun i hi hne ↦ absurd ((hH.wins _ (List.getElem_mem hi)).resolve_left hne) (by rw [hh0]; exact hne),
       ((gPowTablesMem_agree he.gTables.2 ro0).of_blocks fun b hb ↦ by
         rw [hd.2.2.2.1]; rw [hgb] at hb; exact gPowBlocks_live he.gTables.2 b hb), fun hnb b hb ↦ ?_,
-      fun _ ↦ rfl⟩, fun b _ hb ↦ ?_⟩
+      fun _ ↦ rfl, fun b hb i hi p hp hl ↦ ?_⟩, fun b _ hb ↦ ?_⟩
     · rw [gPowBlocks_of_unbuilt hnb] at hb; cases hb
+    · rw [hgb] at hb
+      exact (he.rodOff p ⟨b, List.mem_append_right _ hb, hp⟩).1.2.2 i hi (.inr hl)
     · rcases hb with hb | h
       · exact absurd ‹_› hb
       · exact .inr h
