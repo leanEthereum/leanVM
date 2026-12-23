@@ -176,16 +176,6 @@ theorem LayersAt.keep {σ : RtState} {d d' : MachineData} {cap p len : BitVec 64
   rw [off, addr_add]
   exact hN _ (hnew.2.2 _ (by omega)).1
 
-/-- **A clone of the `ones` across writes** that miss the bytes the runtime owned at the entry or
-that were not data memory then. -/
-theorem CloneOk.keep {σ : RtState} {d d' : MachineData} {b : BitVec 64} {ones : List (Nat × Nat)}
-    (h : E.CloneOk σ0 m0 σ d b ones) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y) : E.CloneOk σ0 m0 σ d' b ones := by
-  refine h.imp_right fun ⟨hne, hlive, hnew, hnw, hr⟩ => ⟨hne, hlive, hnew.kept hk, hnw, fun i hi => ?_⟩
-  obtain ⟨u0, u8⟩ := hr i hi
-  exact ⟨UsizeAt.keep u0 hs fun j hj => by rw [off, addr_add]; exact hN _ (hnew.2.2 _ (by omega)).1,
-    UsizeAt.keep u8 hs fun j hj => by rw [off, addr_add]; exact hN _ (hnew.2.2 _ (by omega)).1⟩
-
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/
 theorem vec_byte {hv : TranscriptTier.VecHdr} {size len i : Nat} (hle : len ≤ hv.cap.toNat) (hi : i < size * len) :
@@ -250,11 +240,12 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y := fun y hy hr => new_not_stack hpre hy (hR y hr)
   have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
+  have hrt' := rtAt_stack hpre hrt hs hk hR
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest,
-    σ, rtAt_stack hpre hrt hs hk hR, hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
+    σ, hrt', hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
     fun t => ?_⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
-    exact CloneOk.keep (hcl t) hs hk hN
+    exact E.CloneOk.stack hpre (hcl t) hrt' hk hs hR
   · have ht := t.isLt
     rw [hg _ (.inr (.inr (.inr ⟨by omega, by omega⟩))), hg (121 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩))),
       hg (122 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩)))]
