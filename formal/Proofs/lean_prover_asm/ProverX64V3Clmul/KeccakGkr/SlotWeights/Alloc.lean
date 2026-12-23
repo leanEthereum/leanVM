@@ -172,8 +172,15 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   have hk01 : Kept m0.dmem st1.data.dmem := hf.1
   have hvars : (A.envAt k g st.data).vars = g := rfl
   have hstk := hpre.rt.1
-  have hPc : RtPre rt S σc st1.data ∧ st1.data.df = false :=
-    ⟨RtPre.at_frame (j := frameBytes) hpre.rt hf hpre.dNotStack hrsp1, hdf1⟩
+  have hPc : RtPre rt S σc st1.data ∧ 0 < (NativeRustcX64.reg st1.data Reg64.rdi).toNat ∧ st1.data.df = false := by
+    refine ⟨RtPre.at_frame (j := frameBytes) hpre.rt hf hpre.dNotStack hrsp1, ?_, hdf1⟩
+    have hge := Nat.one_le_two_pow (n := sh.slotLog)
+    have hle : 2 ^ sh.slotLog ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) hL
+    show 0 < (st1.data.regs.get64 .rdi).toNat
+    rw [hrdi]
+    show 0 < (BitVec.ofNat 64 (24 * (64 * 2 ^ sh.slotLog))).toNat
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
   refine Eventually.mono (At2.call hA hm hpc (hmal σc) hPc rfl hok
     (Rc := fun a ↦ σc.own a ∨ scratch st1.data S a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩

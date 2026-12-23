@@ -243,7 +243,7 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
       · exact List.mem_append_left _ ht
       · exact List.mem_append_right _ ht
     refine ⟨fun t ht => hT t (hsub t ht), fun b hb t ht => ?_, fun t ht => hTo t (hsub t ht)⟩
-    obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT0 t (hsub t ht)
+    obtain ⟨-, hmap, hnw, hap⟩ := hT0 t (hsub t ht)
     rcases List.mem_append.mp hb with hb | hb
     · obtain ⟨o, h8, ho, rfl⟩ := harea b hb
       exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))

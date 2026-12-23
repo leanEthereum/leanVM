@@ -260,7 +260,7 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
       (∀ t ∈ L, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i)) → (∀ t ∈ L, 0 < t.2.length) →
       ∀ t ∈ L, ∀ b ∈ frameAreas m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24,
         Apart b.1 b.2 (Kraken.label! t.1).toBitVec t.2.length := fun hT hO hp t ht b hb => by
-    obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT t ht
+    obtain ⟨-, hmap, hnw, hap⟩ := hT t ht
     rcases List.mem_append.mp hb with hb | hb
     · rcases List.mem_append.mp hb with hb | hb
       · obtain ⟨o, h8, ho, he⟩ := harea b hb

@@ -117,7 +117,7 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
       (liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls)) (cx.advStep t x) := by
   have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
       ((memStep cx base uptr N cut pc d).1,
-        fun c' ↦ if c' = c then setLoc (ls c) t (some (memStep cx base uptr N cut pc d).2) else ls c') := by
+        fun c' ↦ if c' = c then setAt (ls c) t (some (memStep cx base uptr N cut pc d).2) else ls c') := by
     simp [liftStep, cstep, hc]
   rw [e]
   have hR0 := hR
@@ -132,11 +132,11 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
   by_cases hd : pc = .done
   · subst hd
     have hx : cx.advStep t x = x := Ctx.advStep_done hpc
-    have hls : (fun c' ↦ if c' = c then setLoc (ls c) t (some (memStep cx base uptr N cut .done d).2)
+    have hls : (fun c' ↦ if c' = c then setAt (ls c) t (some (memStep cx base uptr N cut .done d).2)
         else ls c') = ls := by
       funext c'
       by_cases h : c' = c
-      · subst h; simp only [↓reduceIte, memStep]; rw [← hc, setLoc_self]
+      · subst h; simp only [↓reduceIte, memStep]; rw [← hc, setAt_self]
       · simp [h]
     rw [hx, hls]; exact hR0
   by_cases hcl : ∃ f rows, pc = .claimed f rows

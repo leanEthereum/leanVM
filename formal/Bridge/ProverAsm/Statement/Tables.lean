@@ -121,9 +121,16 @@ makes for a `…@TLSLD` operand (`leaq …IN_TASK…@TLSLD(%rip), %rdi`, the pin
 id (`R_X86_64_DTPMOD64`) and the offset `0`, written by the loader before the program runs, which
 `__tls_get_addr` reads (`TlsGetAddrSpec`). They are not function slots of the runtime's GOT (`GotSlots`). A
 contract whose code calls `__tls_get_addr` after a call that allocates or dispatches takes these regions as
-read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`. -/
+read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`,
+`WORKER_ID`'s at `workerIdTlsIndexLabel` (`leaq …WORKER_ID…@TLSLD(%rip), %rdi`, line 313712 in `mle_eval_par`'s
+trampoline). -/
 def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ (t, 16)
+
+/-- **A local-dynamic `tls_index` at `t`** in `d` (`tlsIndexRegions`): its 16 bytes data memory, not wrapping
+around, and its offset word (the second) `0`, so `__tls_get_addr` returns the thread's block itself. -/
+abbrev TlsIndexAt (d : DataMem) (t : BitVec 64) : Prop :=
+  Mapped d t 16 ∧ NoWrap t 16 ∧ WordAt d (t + 8#64) 8 0
 
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=

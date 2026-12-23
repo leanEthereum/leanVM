@@ -410,12 +410,6 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
         have h := hrt.2.2.1.2.1
         change PoolPre _ _ _ (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) _ _ _ at h
         rwa [htb] at h
-      w0 := by
-        obtain ⟨w0, hw0, hlt⟩ := he.ready.2.2.1
-        refine ⟨w0, hw0.of_agree fun i hi => keepS (.inl (.inr (.inr (.inr (inRange_add _ hi)))))
-          (fun hit => ?_) ((he.poolPre h2).cellApart i hi) (hw0.1 i hi), hlt⟩
-        have e := eq_of_inRange1 hit
-        exact hitR (.inl (.inr (.inr (.inr (.inl (e ▸ inRange_add _ hi))))))
       inTask := by
         refine ProverAsm.Runtime.wordAt_of_digits (by decide) fun i hi => ?_
         obtain rfl : i = 0 := by omega

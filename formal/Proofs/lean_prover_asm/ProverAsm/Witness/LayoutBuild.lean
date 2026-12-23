@@ -21,7 +21,8 @@ One memory `dmB` and two entry states on which all the hypotheses on the entry s
 
 The labels (`labelsB`) put the runtime's GOT slots at the 13 words from `0` (each holding `0`, every function's
 label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `IN_TASK`'s `tls_index` at
-`0x38000` and its `@DTPOFF` `0x2000`, `g_pow`'s `TABLES` (not built)
+`0x38000` and its `@DTPOFF` `0x2000`, `WORKER_ID`'s `@DTPOFF` `-0x31000` (the scratches' block `0x37000` plus it is
+`WORKER_ID`'s word at `0x6000`), `g_pow`'s `TABLES` (not built)
 at `0x7000`, the read-only tables from `0x80000` (`0x100` apart) and the fills' and paddings' from `0xA0000`
 (`0x1800` apart, `tabAddr`), the round constants at `0x82800`, `g_powers`' constant at `0x82A00`, the jobs' vtables
 from `0x90000`, the tables' from `0x91000` and the fills' jobs' from `0x92000`, `0x40` apart, the `TABLES`
@@ -40,7 +41,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement (TablesAt TableAt TableDataAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
-  wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
+  wordOf_base rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticsLay statics_in
   sharedApart_regions regionsApart_of scratchPre)
 open ProverAsm.Witness.TranscriptTier (wordAt8 wordAt1)
@@ -76,7 +77,7 @@ theorem holdsAt_ws {d : DataMem} {a : BitVec 64} {l : List Nat} (h : HoldsAt d a
   have hlen : 8 * k + i < (l.flatMap w).length := by rw [length_ws]; omega
   have := getElem?_ws l k i hk (by omega)
   rw [List.getElem?_eq_getElem hlen, List.getElem?_eq_getElem hi, Option.some.injEq] at this
-  rw [add_ofNat_add, h _ hlen, this]
+  rw [ProverAsm.Runtime.add_ofNat_add, h _ hlen, this]
 
 theorem usz_ws {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k n : Nat)
     (hk : k < l.length) (hb : b = a + BitVec.ofNat 64 (8 * k)) (hn : l[k] = n) (hn' : n < 2 ^ 64) :
@@ -98,7 +99,7 @@ theorem wordOf_ws {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d 
 
 theorem addr_step {a b : BitVec 64} {k : Nat} (hb : b = a + BitVec.ofNat 64 (8 * k)) (j : Nat) :
     b + BitVec.ofNat 64 (8 * j) = a + BitVec.ofNat 64 (8 * (k + j)) := by
-  rw [hb, add_ofNat_add, Nat.mul_add]
+  rw [hb, ProverAsm.Runtime.add_ofNat_add, Nat.mul_add]
 
 /-- An empty `Vec` (capacity `0`, the dangling `8`) at words `k` to `k + 2` of a region. -/
 theorem vecEmpty {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k : Nat)
@@ -119,7 +120,7 @@ theorem holds_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)
     (hb : b = a + BitVec.ofNat 64 j) : HoldsAt d b (z k) := fun i hi ↦ by
   have hi' : i < k := by simpa using hi
   subst hb
-  rw [add_ofNat_add, h (j + i) (by simp; omega)]
+  rw [ProverAsm.Runtime.add_ofNat_add, h (j + i) (by simp; omega)]
   simp
 
 theorem wordAt_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)) (j k : Nat)
@@ -136,7 +137,7 @@ theorem mapped_append {d : DataMem} {a : BitVec 64} {n k : Nat} (h1 : Mapped d a
   by_cases h : i < n
   · exact h1 i h
   · have := h2 (i - n) (by omega)
-    rwa [add_ofNat_add, Nat.add_sub_cancel' (by omega)] at this
+    rwa [ProverAsm.Runtime.add_ofNat_add, Nat.add_sub_cancel' (by omega)] at this
 
 /-! ## Ranges -/
 
@@ -193,6 +194,7 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l = poolLabel then 0x3000
     else if l = inTaskTlsIndexLabel then 0x38000
     else if l = inTaskDtpoffLabel then 0x2000
+    else if l = workerIdDtpoffLabel then -0x31000
     else if l = ProverAsm.Statement.Keccak.rcLabel then 0x82800
     else if l = gPowersConst then 0x82A00
     else if l = gPowTablesLabel then 0x7000
@@ -392,19 +394,26 @@ theorem tabHold (i : Nat) (hi : i < allTables.length) :
 
 /-! ## The runtime, the pool, the scratch -/
 
-/-- The runtime owns nothing and has handed out no block. -/
-def σB : RtState := ⟨fun _ ↦ False, [(bc, 4)]⟩
+/-- The runtime owns nothing; the bytecode counts' buffer, the `Pool` at `0x4000` and its workers' array at
+`0x5000` are live. -/
+def σB : RtState := ⟨fun _ ↦ False, [(bc, 4), (0x4000, 640), (0x5000, 24)]⟩
 
 theorem gotSlotsB : GotSlots σB dmB :=
   gotSlots_at (g := 0) (v := 0) gotAddr_B gotLabel_B
     (gotWords_of (holdB 0 (by decide) : HoldsAt dmB (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
-    (by decide) (fun _ h ↦ h) fun b hb ↦ by obtain rfl := List.mem_singleton.1 hb; decide
+    (by decide) (fun _ h ↦ h) fun b hb ↦ by
+      simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl <;> decide
 
-/-- The one live block, the bytecode counts' buffer, is mapped and apart from the runtime's memory. -/
+/-- The live blocks, the bytecode counts' buffer, the `Pool` and the workers' array, are mapped, pairwise apart
+and apart from the runtime's memory. -/
 theorem liveApartB : LiveApart σB dmB :=
-  ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
-    obtain rfl := List.mem_singleton.1 hb
-    exact ⟨mapped_of h_bc 4 (by decide), noWrap_of (by decide), by decide, by decide⟩⟩
+  ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ by
+    simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl | rfl
+    · exact ⟨mapped_of h_bc 4 (by decide), noWrap_of (by decide), by decide, by decide⟩
+    · exact ⟨mapped_of (holdB 7 (by decide)) 640 (by decide), noWrap_of (by decide), by decide, by decide⟩
+    · exact ⟨mapped_of (holdB 8 (by decide)) 24 (by decide), noWrap_of (by decide), by decide, by decide⟩⟩
 
 theorem gotOffStackB (m : MachineData) (S : Nat) (h : 104 ≤ (rspOf m - BitVec.ofNat 64 S).toNat)
     (hw : (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64) : GotOffStack m S :=
@@ -474,12 +483,18 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
     fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
-/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
+/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, the scratches'
+block `0x37000` plus its `@DTPOFF` `-0x31000`. -/
 theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
+  have honce : ¬ WordAt dmB (onceAddr 0x5000 0) 4 0 := by
+    rintro ⟨-, hz⟩
+    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ honce (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
     ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-      Nat.one_pos⟩, tlsScratchB, ProverAsm.Witness.Commit.poolOffLive_one ?_ (by decide)⟩
+      Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -507,10 +522,6 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
         exact absurd this (by decide)
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
-  · rintro ⟨-, hz⟩
-    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  · rintro ⟨-, hz⟩
-    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- The vtables are data memory: each job's and fill's 40 bytes and its `call` slot, the tables' 56, `TABLES`'
 initializer's 32 and its `call_mut` slot. -/
@@ -832,11 +843,10 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
       (by rw [addr_pool]; exact noWrap_of (by decide))
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
-  · simp only [σB, List.mem_singleton] at hb
-    subst hb
+  · simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
     unfold Apart
     rw [rsp8]
-    decide
+    rcases hb with rfl | rfl | rfl <;> decide
 
 theorem stackB : StackOk sB 8 := by
   refine ⟨by decide, by decide, ?_⟩
@@ -922,7 +932,9 @@ theorem build_pre :
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
   all_goals try rw [vt_B]
-  · exact fun b hb ↦ hb
+  · exact fun b hb ↦ by
+      rw [List.nil_append, List.mem_singleton] at hb
+      exact hb ▸ List.mem_cons_self
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
   · exact regionsApart_of _ _ (by decide)
   · exact regionsApart_of _ _ (by decide)
@@ -949,6 +961,8 @@ theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by
     exact mapped_of h_stBL 8 (by decide)
   · simp only [allTables, List.mem_append] at ht ⊢
     tauto
+
+#guard_axioms poolReadyB
 
 end ProverAsm.Witness.LayoutBuild
 

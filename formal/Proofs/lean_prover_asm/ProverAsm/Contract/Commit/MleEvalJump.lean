@@ -66,7 +66,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     (hdf : m'.df = m.df) (hk : Kept m.dmem m'.dmem) (hd : SameOutside m.dmem m'.dmem (scratch m S)) :
     MleEvalPre rt S σ T pool wp cell sc table point m' := by
   obtain ⟨hdf0, hal, hrt, hpr, hks, hlen, hpt, hpl, hle, hmap, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw,
-    hin⟩ := h
+    hin, -⟩ := h
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have ag : ∀ p, ¬ scratchRet m S p → m'.dmem.get? p = m.dmem.get? p :=
     fun p hp ↦ hd p fun hs ↦ hp (scratchRet_of_scratch hs)
@@ -84,7 +84,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [hrdi, hrsi, hrcx]
   -- A byte of one of the regions is off the stack.
   have offR : ∀ r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))),
       ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q :=
     fun r hr q hq ↦ Fragment.not_scratchRet_of_offStack hstk (hrg.1 r hr).1 hq
@@ -94,9 +94,13 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) := by
     rw [vtableRegions_dispatch_append]
     exact (List.sublist_append_right _ _).append_left _
-  have hsub := hroSub.append_left
-    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      tlsIndexRegions [addrOf inTaskTlsIndexLabel])
+  -- `mle_eval` reads `IN_TASK`'s `tls_index`, not `WORKER_ID`'s.
+  have htls : (tlsIndexRegions [addrOf inTaskTlsIndexLabel]).Sublist
+      (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) := by
+    unfold tlsIndexRegions
+    exact List.Sublist.cons_cons _ (List.nil_sublist _)
+  have hsub := (htls.append_left
+    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])).append hroSub
   have hmono : ∀ {rs rs' : List (BitVec 64 × Nat)}, rs.Sublist rs' → ∀ p, InRegions rs p → InRegions rs' p :=
     fun hs _ ⟨r, hr, h⟩ ↦ ⟨r, hs.subset hr, h⟩
   refine ⟨by rw [hdf]; exact hdf0, by rw [hrsp]; exact hal, ?_, ?_, ?_, by rw [hrdx]; exact hlen, ?_,
@@ -148,7 +152,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
       exact inRange_of_lt (by omega)
   · -- `RodataSafe`: the pool's memory is the same.
     intro r hr
-    obtain ⟨hm0, hro'⟩ := hro r (((hroSub.append_right _).append_right _).subset hr)
+    obtain ⟨hm0, hro'⟩ := hro r ((hroSub.append htls).append_right _ |>.subset hr)
     refine ⟨fun i hi ↦ hk _ (hm0 i hi), fun i hi ↦ ?_⟩
     obtain ⟨ho, hp⟩ := hro' i hi
     exact ⟨ho, fun hpm ↦ hp ((poolMem_congr harr _).mp hpm)⟩
@@ -173,7 +177,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   · -- The `tls_index`'s offset word.
     refine htw.of_agree fun i hi ↦ ag _ (offR (addrOf inTaskTlsIndexLabel, 16) ?_ _ ?_)
     · exact List.mem_append_left _ (List.mem_append_right _
-        (List.mem_map.mpr ⟨addrOf inTaskTlsIndexLabel, List.mem_singleton_self _, rfl⟩))
+        (List.mem_map.mpr ⟨addrOf inTaskTlsIndexLabel, List.mem_cons_self, rfl⟩))
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt (by omega)
   · -- `IN_TASK`

@@ -185,7 +185,7 @@ theorem Tabs.keep {σc' : RtState} {W' : BitVec 64 → Prop} (hf0 : Fr rt S σ m
     (hc : c ≤ nOf m0) (hW : ∀ p, W' p → ¬ InRange buf (6144 * c) p) (T : Tabs s m0 buf c d.dmem) :
     Tabs s m0 buf c d'.dmem := by
   have hlive : (buf, 6144 * nOf m0) ∈ σc.live := by rw [hb.1]; exact List.mem_cons_self
-  have hlt : 6144 * nOf m0 < 2 ^ 63 := (hf0.2.2.1.2.2 _ hlive).2.2.2
+  have hlt : 6144 * nOf m0 < 2 ^ 63 := (hf0.2.2.1.2.2 _ hlive).2.2.2.1
   intro k hk b hb'
   obtain ⟨e, he, hv⟩ := T k hk b hb'
   refine ⟨e, keep_f192 hf he fun i hi ↦ ⟨?_, fun h ↦ hW _ h (tab_byte (by omega) hk hb' hi)⟩, hv⟩
