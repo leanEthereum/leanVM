@@ -19,8 +19,11 @@ but five segments, each from a cut to a cut (`SegSpec`):
 They are hypotheses of the proof (`Segments`), each a proof obligation: the kit's `disp_specK` (the
 transpose, the deep pass, sites `tpK`, `dpK` of `Ntt.Transform.Sites`) or `disp_spec_poolK` (the
 hand-over, `hoK`) with the jobs' contracts (`Contract.Commit.TransformJobs`) and the walks of the sites'
-code (`Ntt.Transform.SegAll`), the gathered pass's dispatch over `GatheredRunSpec`, and a contract of
-`with_message` (none is stated yet).
+code (`Ntt.Transform.SegAll`), and the gathered pass's dispatch over `GatheredRunSpec`.
+
+`with_message`'s segment is unreachable (`seg_withMessage`): directive 919 enters `c926` only with the
+source `Rows` (tag `2`, R14). A lane-major source (tag `3`) has the tags `3`, `1` (426) and `0` (467,
+841) only, so the cut proof's fact at `c926` is `False`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -48,6 +51,13 @@ structure Segments (k : Nat) (m0 : MachineData) (Out : BitVec 64 → Prop)
   withMessage : SegSpec k m0 Out heap fact Q c926 c1158
   deep : SegSpec k m0 Out heap fact Q c1022 c1158
   handOver : SegSpec k m0 Out heap fact Q c1231 c1417
+
+/-- **`with_message`'s segment**, for a fact at `c926` that never holds: no state is at `c926`. -/
+theorem seg_withMessage {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
+    {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
+    (h926 : ∀ g d, ¬ fact c926.i g d) : SegSpec k m0 Out heap fact Q c926 c1158 :=
+  fun _ _ hA ↦ (h926 _ _ hA.p).elim
 
 end
 
