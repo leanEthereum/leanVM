@@ -95,10 +95,12 @@ def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (bP bL : Bu
 
 /-- A function returning a `Form` at `a`: the runtime goes to some `σ'`, memory changes only in the result, the
 runtime's memory, the stack and what was unmapped; the result holds `f`, its tree `n`'s blocks the call's new live
-blocks; the result not the runtime's; the direction flag clear. -/
+blocks; its height word at most `1` (the result is insert-built with at most 25 entries, and an insert-built
+`BTreeMap` (B = 6, nodes split into halves of at least 5 keys) with at most 71 entries has height ≤ 1); the result
+not the runtime's; the direction flag clear. -/
 def FormPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (f : FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange a 24) m m' ∧ FormAt m'.dmem a f n ∧ NewBlocks S σ σ' m m' (formBlocks n) ∧
-    NotOwned σ' [(a, 24)] ∧ m'.df = false
+    HeightsAt m'.dmem a 1 1 ∧ NotOwned σ' [(a, 24)] ∧ m'.df = false
 
 end
 
@@ -456,8 +458,9 @@ def KeccakPlacedPre (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (
 /-- `placed`'s postcondition: the runtime goes to some `σ'`, memory changes only in the result, `base`, the
 runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the result holds
 `keccakPlacedRs place base k`, its tree's blocks handed out of the runtime's memory, unmapped memory or `base`'s
-tree, pairwise apart, replacing `base`'s tree's among the live blocks; the result not the runtime's; the direction
-flag clear. -/
+tree, pairwise apart, replacing `base`'s tree's among the live blocks; its height word at most `1` (the result is
+insert-built with at most 25 entries, and an insert-built `BTreeMap` (B = 6, nodes split into halves of at least 5
+keys) with at most 71 entries has height ≤ 1); the result not the runtime's; the direction flag clear. -/
 def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tb
@@ -465,7 +468,7 @@ def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) 
     FormAt m'.dmem (reg m .rdi) (keccakPlacedRs place fb (reg m .rcx).toNat) n ∧
     SwapLive σ σ' gone (formBlocks n) ∧ (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
 
