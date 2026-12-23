@@ -116,7 +116,7 @@ theorem entry_wf (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨h1, h2⟩ := entry_facts hpre hS
   rw [← entry_regions (k := k) (d := m0)] at h1 h2
-  exact ProverAsm.Bus.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
+  exact ProverAsm.Commit.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) :
