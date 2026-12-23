@@ -181,7 +181,9 @@ memory apart from the statics, the dispatcher's `IN_TASK` (at its `@DTPOFF`, `in
 words apart from it (`PoolPre`); the dispatcher's `WORKER_ID` holds its worker index, one of the `T` workers
 (`drain`'s `w0 < T`); the `T` workers' scratches hold their lines (`TlsScratch`); and `cell` is `sc.tbs 0` plus
 `WORKER_ID`'s `@DTPOFF` (`workerIdDtpoffLabel`), where the code reads `WORKER_ID`: `__tls_get_addr`'s result
-(`TlsGetAddrSpec`: the block plus the `tls_index`'s offset, `0` for a local-dynamic `…@TLSLD`) plus `@DTPOFF`.
+(`TlsGetAddrSpec`: the block plus the `tls_index`'s offset, `0` for a local-dynamic `…@TLSLD`) plus `@DTPOFF`;
+its 8 bytes do not wrap around. `cell` is `WORKER_ID`'s 8-byte `.tbss` word (pinned asm, lines 456849 to
+456854), not the `SCRATCH` cell (`scratchCell`).
 
 `WORKER_ID` is `parallel`'s `thread_local!` `Cell<usize>` with the const initializer `0`
 (`crates/prover/parallel/src/lib.rs`), so every thread starts with `0` from the static TLS image, and only a
@@ -192,7 +194,7 @@ def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
     (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d ∧
     (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d ∧
-    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel
+    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8
 
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
