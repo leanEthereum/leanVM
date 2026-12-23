@@ -14,8 +14,8 @@ live the pool is ready again (`poolReady_at`).
 
 - `PoolReady.transfer`: `PoolReady` across memory that agrees on `PoolReads`, the live blocks kept and the
   runtime owning nothing new of the old data memory;
-- `ready_off`: a byte of `KeptBytes` (`PoolReads` and the `tls_index`) that was data memory at the start is none of
-  the runtime's, not on the callees' stack and not the frame's;
+- `ready_off`: a byte of `KeptBytes` (`PoolReads`, the `tls_index`, the tables and constants) that was data
+  memory at the start is none of the runtime's, not on the callees' stack and not the frame's;
 - `readyKept_step`: a step whose writes are the runtime's, unmapped, the callees' stack or the frame keeps them;
 - `RunB`: the runtime along the fragment (`RtK`), the start's live blocks live, `KeptBytes` kept; `RunB.walk` across
   a walk that writes the frame, `RunB.call` across a call into the runtime that gives it nothing.
@@ -26,6 +26,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.TranscriptTier (panicCountAddr)
+open ProverAsm.Statement.Build.X64
 open ProverAsm.Commit.X64.Keep (RtK)
 
 @[expose] public section
@@ -49,10 +50,31 @@ theorem readsB_of {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scrat
   · exact .inr h
 
 /-- The bytes the fragment reads of what its start set up: `PoolReads` (`ReadsB`), the `tls_index` at
-`tlsIndex` that `__tls_get_addr` reads, and the constant `.LCPI325_0` that `g_powers`' dispatch (D1) reads. -/
+`tlsIndex` that `__tls_get_addr` reads, and the tables and constants (`buildRod`) that the fragment and its
+callees read (`.LCPI325_0` in `g_powers`' dispatch, `block_lanes_into`'s tables, the fills'). -/
 def KeptBytes (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
     (d : DataMem) (q : BitVec 64) : Prop :=
-  ReadsB pool wp T cell sc d q ∨ InRange tlsIndex 16 q ∨ InRange (addrOf ".LCPI325_0") 16 q
+  ReadsB pool wp T cell sc d q ∨ InRange tlsIndex 16 q ∨ InRegions buildRod q
+
+/-- `.LCPI325_0`'s bytes are among `buildRod`'s. -/
+theorem lcpi_rod {q : BitVec 64} (h : InRange (addrOf ".LCPI325_0") 16 q) : InRegions buildRod q := by
+  have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
+      ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
+  exact ⟨_, List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
+    ((Kraken.label! t.1).toBitVec, t.2.length)) hts), h⟩
+
+/-- `buildRod`'s regions are among `BuildPre`'s read-only ones (`RodataSafe`'s). -/
+theorem rod_ro {tlsIndex : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ buildRod) :
+    r ∈ ProverAsm.Statement.tableRegions (buildTables ++ blockLanesTables ++ runRodata ++
+      ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables) ++
+      (ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex]) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8),
+      (addrOf gPowTablesLabel, 56)] := by
+  simp only [buildRod, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
+  tauto
 
 /-- **The bytes of `KeptBytes` kept since the start `m0`**: each that was data memory then holds its byte in
 `d`. -/
@@ -208,8 +230,10 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     · refine Fragment.not_apart hnw hnwS hq ?_ hap
       rw [inRange_iff hnwS, hsub]
       omega
-  · -- `.LCPI325_0`, one of `BuildPre`'s tables
-    obtain ⟨-, -, hap, hby⟩ := lcpi0_ok (σ := σs) h hS
+  · -- a table or constant, one of `BuildPre`'s read-only regions
+    obtain ⟨r, hr, hq⟩ := hq
+    obtain ⟨-, -, hap, hby⟩ := lab_rod h hS (List.mem_append_right _ hr)
+      (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r (rod_ro hr)).1
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     exact ⟨(hby j hj).1, (hby j hj).2, fun hfr => hap _ ⟨_, List.mem_cons_self, hfr⟩
       ⟨_, List.mem_singleton_self _, hq⟩, fun hin => hap _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
