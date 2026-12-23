@@ -22,7 +22,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.
   ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue)
 open ProverX64V3Clmul.KeccakGkr (Frame)
-open ProverX64V3Clmul.Mle.FillTab (DispParts mleDisp inTaskTlsIndex inTaskDtpoff)
+open ProverX64V3Clmul.Mle.FillTab (DispParts mleDisp)
 
 public section
 
@@ -39,21 +39,21 @@ theorem areaOf {rs : List (BitVec 64 × Nat)} (hrg : Regions σ m0 S rs) {r : Bi
 result, gives the runtime nothing and leaves the live blocks, with the value at the result, meets
 `MleEvalParPost`. -/
 theorem post_plain
-    (h : MleEvalPre rt S σ T pool wp cell (addrOf inTaskTlsIndex) (addrOf inTaskDtpoff) sc table point m0)
+    (h : MleEvalPre rt S σ T pool wp cell sc table point m0)
     (hf : Frame rt σ σ' (fun q ↦ scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q) (fun _ ↦ False) m0 m')
     (hlive : σ'.live = σ.live) (hsv : Saved m0 m') (hdf : m'.df = false)
     (hval : BytesAt m'.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
-    MleEvalParPost rt S σ T pool wp cell (addrOf inTaskDtpoff) sc table point m0 m' := by
+    MleEvalParPost rt S σ T pool wp cell sc table point m0 m' := by
   have hP := h.parts
-  obtain ⟨w0, hw0, hlt⟩ := h.worker
+  obtain ⟨w0, hw0, hlt⟩ := hP.worker
   have hD0 := hP.dispAt hw0 hlt
   have hrdi : (reg m0 .rdi, 24) ∈ mleRegions m0 table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndex] ++
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) := by
     simp [mleRegions]
-  have n1 : (reg m0 .rdi, 24) ≠ (sc.tbs 0 + addrOf inTaskDtpoff, 1) := fun e ↦ by
+  have n1 : (reg m0 .rdi, 24) ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) := fun e ↦ by
     cases congrArg Prod.snd e
-  have n2 : (reg m0 .rdi, 24) ≠ (addrOf inTaskTlsIndex, 16) := fun e ↦ by cases congrArg Prod.snd e
+  have n2 : (reg m0 .rdi, 24) ≠ (addrOf inTaskTlsIndexLabel, 16) := fun e ↦ by cases congrArg Prod.snd e
   have n3 : (reg m0 .rdi, 24) ≠ (addrOf FillTab.vtLabel, vtableCall + 8) := fun e ↦ by
     have := congrArg Prod.snd e
     simp [vtableCall] at this
@@ -76,10 +76,10 @@ theorem post_plain
       (fun q hq ↦ FillTab.Frame.not_own hf (hD0.mapped q hq) (hD0.own q hq).1 id)
       fun i hi hpos ↦ by rw [hlive]; exact (hD0.tls i hi).2.1 hpos
   -- `IN_TASK`'s byte: a region apart from the result, off the stack.
-  have hitM : (sc.tbs 0 + addrOf inTaskDtpoff, 1) ∈ mleRegions m0 table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndex] ++
+  have hitM : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ mleRegions m0 table.length point.length ++
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) := hP.itMem
-  have hin : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoff) 1 0 :=
+  have hin : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 :=
     hP.inTask.of_agree fun i hi ↦ ProverX64V3Clmul.KeccakGkr.Frame.get_eq hf
       (hP.region_own hitM (FillTab.inRange_add_of_lt hi)).1 (fun hc ↦ by
         rcases hc with hc | hc

@@ -22,7 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm
   ProverX64V3Clmul.Field.MultilinearMleEval
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue)
 open ProverX64V3Clmul.Mle.FoldLadder (pushedAt)
-open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
@@ -32,7 +31,7 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    MleEvalParPost rt S σ T pool wp cell (addrOf inTaskDtpoff) sc table point m0 st.data) ∨ AtStop st
+    MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨ AtStop st
 
 /-- The table zero-padded to `2^|point|` words. -/
 def padA (table : List K) (n : Nat) : Array K := Array.ofFn (n := 2 ^ n) fun i ↦ table.getD i.val 0
@@ -67,11 +66,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
 
 /-- **No coordinate**: from `L43`, the value `table[0]` at the result and `ret`. -/
 theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
-    (hpre : MleEvalPre rt S σ T pool wp cell (addrOf inTaskTlsIndex) (addrOf inTaskDtpoff) sc table point m0)
+    (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 56 st) (hn0 : (reg m0 .r8).toNat = 0) :
     Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
   have hpre' := hpre
-  obtain ⟨hdf0, -, hrt, -, htab, hlen, -, hpl, -, hmo, -, -, -, hrg, -, -, -, -, -, -, -, -⟩ := hpre'
+  obtain ⟨hdf0, -, hrt, -, htab, hlen, -, hpl, -, hmo, -, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre'
   have hst : StackOk m0 S := hrt.1
   have hst160 : StackOk m0 160 := ⟨by have := hst.1; omega, hst.2.1, fun i hi ↦ by
     have := hst.2.2 (S - 160 + i) (by omega)
@@ -91,8 +90,8 @@ theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     have := H.len
     rw [hn0, hlen] at this
     simpa using this
-  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndex] ++
+  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
     (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbl : (reg m0 .rsi, 8) ∈ rs := by simp [hrs, mleRegions, hl1]
