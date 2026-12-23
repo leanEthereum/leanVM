@@ -55,12 +55,11 @@ theorem to_xaddR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   · subst h5; simp at hf
   rw [ite_eq_right h5] at hf
   refine (complete_stepR hlift hk hp hHM i h5 gi sti { hA with p := hf }).monoR fun s h => ?_
-  rcases h with (⟨hi5, h⟩ | h) | ⟨j', g', h, hlt, hK4, h6⟩
+  rcases h with ⟨hi5, h⟩ | ⟨j', g', h, hlt, hK4, h6⟩
   · refine .inl (.inl ⟨?_, h⟩)
     rcases Nat.lt_or_ge j 5 with hj' | hj'
     · exact absurd (hj4 (by omega)) (by omega)
     · omega
-  · exact .inl (.inr (.inl h))
   · have hi4 : j' ≤ 5 → i ≤ 4 := fun hj' => by
       rcases Nat.lt_or_ge i 6 with h' | h'
       · omega

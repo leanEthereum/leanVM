@@ -125,11 +125,9 @@ theorem closure_run {kc ka : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closure0Cl
   refine (Absorb.cS_into hpa h1 hC hS hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs ↦ ?_
   rcases hs with hs | hs
   · exact .done _ (.inl hs)
-  refine (hs.run hcomp).bind fun s hs ↦ ?_
-  rcases hs with ⟨g, hA⟩ | hs
-  · exact (absorb_exit_m hpa h1 hS hA).mono fun s hret ↦
-      .inr (merkle_post_of_ret hpre ht rfl hL hfa (hpost m1 ht).2 hJm hR hβ hdvd hπ hrows h1 huptr hg hret)
-  · exact .done _ (.inl hs)
+  refine (hs.run hcomp).bind fun s ⟨g, hA⟩ ↦ ?_
+  exact (absorb_exit_m hpa h1 hS hA).mono fun s hret ↦
+    .inr (merkle_post_of_ret hpre ht rfl hL hfa (hpost m1 ht).2 hJm hR hβ hdvd hπ hrows h1 huptr hg hret)
 
 end
 

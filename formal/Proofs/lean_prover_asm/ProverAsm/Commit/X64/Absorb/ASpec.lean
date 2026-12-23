@@ -281,10 +281,8 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
   refine (cS_into hp h (hashedOk_of_flags h hF hl0 hl hA.p) hS hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs => ?_
   rcases hs with hs | hs
   · exact .done _ (.inr hs)
-  refine (hs.run hcomp).bind fun s hs => ?_
-  rcases hs with ⟨g, hA⟩ | hs
-  · exact (absorb_exit hp h hF hS hl0 hl hA).mono fun _ h => .inl h
-  · exact .done _ (.inr hs)
+  refine (hs.run hcomp).bind fun s ⟨g, hA⟩ => ?_
+  exact (absorb_exit hp h hF hS hl0 hl hA).mono fun _ h => .inl h
 
 end
 

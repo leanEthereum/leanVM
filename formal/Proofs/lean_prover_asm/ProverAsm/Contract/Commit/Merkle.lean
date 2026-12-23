@@ -314,9 +314,10 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
       BuilderWrites (reg m .rdi) np up ups (Builder.complete keccakF1600 64 st level first n) p) ∧ Saved m m'
 
-/-- **`complete`'s contract.** -/
+/-- **`complete`'s contract**: it returns, never stopping (it allocates nothing, and its panics are
+unreachable from its precondition). -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
-  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
+  ∀ st np up ups fp level first n, Spec (Kraken.label! completeLabel)
     (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/

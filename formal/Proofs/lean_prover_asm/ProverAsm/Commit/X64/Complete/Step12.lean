@@ -10,7 +10,8 @@ public import ProverAsm.Commit.X64.Absorb.Div
 `c12_step`: after the climb, the width at `level + H`, the unit `u = min(1024, width)`, and the division of
 `x = first >> H` by it (`divl` when `x < 2^32`, else `div`). Before the walk the cut's ghosts 40 and 41 are
 set to `x / u` and `x % u` (`At2.update`), the walk goes on from the state `step_div` leaves, to `c15` with
-the level's entry of the counters' outer box (region 2, born) or to a panic.
+the level's entry of the counters' outer box (region 2, born). Its panics are unreachable: the width is not zero
+(the level is in the tree) and `level + H` indexes the counters (`level + H ≤ log2 N`).
 -/
 
 namespace ProverAsm.Commit.X64.Complete
@@ -30,11 +31,11 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {c : Call}
 
-/-- **After the climb**: the unit's division, to `c15` or a panic, under any step relation that takes the
-steps within `complete`'s accesses. -/
+/-- **After the climb**: the unit's division, to `c15` (its panics unreachable), under any step relation that
+takes the steps within `complete`'s accesses. -/
 theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s =>
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st := by
   obtain ⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩ := hA.p
   obtain ⟨h, hN, hh, -, -⟩ := hp.shape
@@ -84,7 +85,7 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
   have hnext : ∀ {Sy : SState} {s : MachineState}, Match (c12.envAt k g1 st.data) Sy s.data →
       s.pc = Host.addrOf (k + c15.i) → edgeOkF 18 σ12 c12 c15 2 Sy limF = true →
       writesWithin Sy limF = true → (g 24).toNat < c.ups.length →
-      Eventually tr (fun s => AtStop s ∨
+      Eventually tr (fun s =>
         ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') s := by
     intro Sy s hm hpc hok hw hlt
     have hs := hp.frame_leaf hA1 rfl hm hw
@@ -180,11 +181,11 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       · rcases r2 with _ | r2
         · exact absurd rfl hne
         · simp [c15, rs2] at hr2
-    refine .done _ (.inr ⟨_, hA1.nextF (B := c15) hm hpc (k0 := 18) (σ := σ12) (p := 2) (lim := limF) hok hfr
+    refine .done _ ⟨_, hA1.nextF (B := c15) hm hpc (k0 := 18) (σ := σ12) (p := 2) (lim := limF) hok hfr
       hal (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eD32_cov h)) .inr) ?_,
       ⟨e 20 (by decide) (by decide), e 21 (by decide) (by decide), e 42 (by decide) (by decide),
-        e 22 (by decide) (by decide)⟩⟩)
+        e 22 (by decide) (by decide)⟩⟩
     have e20 : gOf σ12 (c12.envAt k g1 st.data) 20 = g 20 := e 20 (by decide) (by decide)
     have e21 : gOf σ12 (c12.envAt k g1 st.data) 21 = g 21 := e 21 (by decide) (by decide)
     have e22 : gOf σ12 (c12.envAt k g1 st.data) 22 = g 22 := e 22 (by decide) (by decide)
@@ -198,10 +199,23 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       by rw [e21, e22, e20, e23]; exact hp.mem_tr hN hM hs, by rw [e21, e22, e20, e23]; exact PreC.fr_tr hF hs⟩,
       by rw [g31, e24], by rw [g32, e24], by rw [g33, e22, e23], by rw [g40, g33, g31],
       by rw [g41, g33, g31], g34, by rw [g35, e24], by rw [g36, e24]⟩
+  -- the panics: the width is not zero, and `level + H` indexes the counters
+  have hw0 : (wSym.eval (c12.envAt k g1 st.data)).toNat ≠ 0 := by
+    rw [wSym_eval h42' hNlt h24', hv, e 24 (by decide) (by decide), shiftRight_two_pow hN h24lt]
+    exact (Nat.two_pow_pos _).ne'
+  have hL24 : (g 24).toNat < c.ups.length := by rw [hlen, hlog]; omega
+  have hb280 : ¬ (!(CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8))) = true := fun hb ↦ by
+    rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show c.ups.length < 2 ^ 64 by rw [hlen, hlog]; omega)] at hb
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hb
+    omega
+  have hb280' : ¬ CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8) = false := fun hb ↦
+    hb280 (by rw [hb]; rfl)
   have hin := hp.cut_in2 hA1 rfl (by decide)
   refine At2.walkR hlift hk hA1 hin (cuts := cuts) (jt := jumpTable code) w12 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hk hA1.wf w12_noRet.1 w12P hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
-      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    ⟨fun s ⟨_, hc, _⟩ => absurd (show CmpOp.apply .eq .W64 (BinOp.apply .and .W64
+        (wSym.eval (c12.envAt k g1 st.data)) (wSym.eval (c12.envAt k g1 st.data))) (BitVec.ofNat 64 0) = true
+        from hc.1) (by simpa [eq_toNat, BinOp.apply, low_W64, ext_W64] using hw0),
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `divl`: `x < 2^32`
     obtain ⟨d, pc⟩ := s
@@ -225,9 +239,7 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       (by show g1 40 = _; rw [hrax, hrsi, hq]; exact e40) (by show g1 41 = _; rw [hrax, hrsi, hr]; exact e41))
       fun s' ⟨hps, hms⟩ => ?_
     refine walk_thenR hlift hk wD32 hA1.wf ⟨trivial, trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ =>
-        (panic_walkR hlift hk hA1.wf w12_noRet.2.1 wD32P hpc' hm' (hin.rd _ _) (hin.wr _ _)).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+      ⟨fun s'' ⟨_, hc'', _⟩ => absurd hc''.1 hb280,
         fun s'' ⟨hm', hc', hpc'⟩ => hnext hm' hpc' eD32_ok eD32_ww ?_, trivial⟩
     have hb : (!(CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8))) = false := hc'.1
     rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat] at hb
@@ -249,9 +261,7 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       fun s' ⟨hps, hms⟩ => ?_
     refine walk_thenR hlift hk wD64 hA1.wf ⟨trivial, trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
       ⟨fun s'' ⟨hm', hc', hpc'⟩ => hnext hm' hpc' eD64_ok eD64_ww ?_,
-        fun s'' ⟨hm', _, hpc'⟩ =>
-          (panic_walkR hlift hk hA1.wf w12_noRet.2.2 wD64P hpc' hm' (hin.rd _ _) (hin.wr _ _)).monoR
-          fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+        fun s'' ⟨_, hc'', _⟩ => absurd hc''.1 hb280',
         trivial⟩
     have hb : CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8) = true := hc'.1
     rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat] at hb
@@ -261,7 +271,7 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
 /-- **After the climb** (`c12_stepR`). -/
 theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st :=
   c12_stepR lift_step1 hk hp hA
 
