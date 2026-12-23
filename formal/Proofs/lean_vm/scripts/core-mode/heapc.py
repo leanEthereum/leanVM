@@ -140,6 +140,7 @@ class HCert:
         self.ders = []           # words at cells: value `DB + k` is the word at the cell `ders[k]`
         self.dups = []           # `ite`s (by guard) whose continuation is checked in each branch (`dupB`)
         self.rooted = False      # a split's arms each start on the path holding their condition (`armRoot`)
+        self.res_at = None       # an arm's residuals among its split's: `(o, n)`, `n` of them from the `o`-th (`HArm.resAt`)
 
 
 def nth(l, n):

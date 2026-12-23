@@ -177,7 +177,8 @@ theorem HeapCSpec.of_arms {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn}
   have haget := List.getElem?_eq_getElem hr
   have hin := readsArms_get H.arms 0 r hrd haget
   rw [Nat.zero_add] at hin
-  have h := (ha r _ haget).sound hp hself hw' hh hE hR hD hG
+  have h := (ha r _ haget).sound hp hself hw' hh hE (fun q hq ↦ hR q (H.arm_res_sub _ hq))
+    hD hG
   refine ⟨readsOkP_arm h.1 fun d p off hm hs ↦ ?_, h.2⟩
   have hst := Bridge.walk_atomS (σ := σ) (selL H.sel r f.body) (by rw [hw']; exact hm)
   have hall := List.all_eq_true.mp hin _ hst

@@ -2466,7 +2466,7 @@ def lcert(H, sig_only=False, data=False):
         # a split at a selector (`HCert.arms`): each arm's parts its own declaration
         names = []
         for r, A in enumerate(H.arms):
-            body = lreads(ax, A, f'a{r}_') + larm(ax, A, f'a{r}_')
+            body = lreads(ax, A, f'a{r}_') + '  resAt := (%d, %d)\n' % A.res_at + larm(ax, A, f'a{r}_')
             ax.defs.append(f'def arm{r} : CoreMode.HArm where\n{body}')
             names.append(f'arm{r}')
         out += f'  sel := {H.sel}\n  arms := [{", ".join(names)}]\n' + ('  rooted := true\n' if H.rooted else '')

@@ -1132,7 +1132,8 @@ theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {
   have hok1 := selArmsOk_get H.arms 0 r ha haget
   have hin := readsArms_get H.arms 0 r hrd haget
   rw [Nat.zero_add] at hok1 hin
-  have h := heapOkC1_soundP (f := selF H.sel r f) (H := H.arm a) hp hok1 hself hroot hw' hh hE hR hD hG
+  have h := heapOkC1_soundP (f := selF H.sel r f) (H := H.arm a) hp hok1 hself hroot hw' hh hE
+    (fun q hq ↦ hR q (H.arm_res_sub a hq)) hD hG
   refine ⟨readsOkP_arm h.1 fun d p off hm hs ↦ ?_, h.2⟩
   have hst := Bridge.walk_atomS (σ := σ) (selL H.sel r f.body) (by rw [hw']; exact hm)
   have hall := List.all_eq_true.mp hin _ hst

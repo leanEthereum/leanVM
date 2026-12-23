@@ -977,20 +977,25 @@ def arm_root(k):
 
 
 def arm_cert(H, r):
-    """`HCert.arm`: arm `r`'s certificate of a split, its per-arm parts, the shared ones `H`'s."""
+    """`HCert.arm`: arm `r`'s certificate of a split, its per-arm parts, its residuals (`HArm.resAt`), the shared parts
+    `H`'s."""
     A = H.arms[r]
     out = _em().C.HCert(H.sig)
     out.reads, out.calls, out.rets, out.divs, out.hvs, out.eqs, out.dups = \
         A.reads, A.calls, A.rets, A.divs, A.hvs, A.eqs, A.dups
-    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res, H.gargs, H.fas, H.ders, H.fac, H.far
+    o, n = A.res_at
+    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res[o:o + n], H.gargs, H.fas, H.ders, H.fac, H.far
     return out
 
 
 def split_merge(k, certs, x):
-    """The arms' certificates as one split (`HCert.arms`): their residuals pooled, the reads of every arm (the first
-    arm's witness), the ghost words, frame run cells and words at cells shared."""
+    """The arms' certificates as one split (`HCert.arms`): their residuals one list, each arm's a part of it
+    (`HArm.resAt`), the reads of every arm (the first arm's witness), the ghost words, frame run cells and words at
+    cells shared. Arms that start on their conditions (`arm_root`) hold their own residuals, one arm after another;
+    the other arms share one pool, which is each arm's part."""
     EM = _em()
     H = EM.C.HCert(certs[0].sig)
+    rooted = arm_root(k)
     pool = {}
 
     def idx(q):
@@ -1000,15 +1005,23 @@ def split_merge(k, certs, x):
         return pool[q]
     arms = []
     for Hr in certs:
-        f = lambda i, Hr=Hr: idx(Hr.res[i])
+        if rooted:
+            # the arm's residuals as it numbers them, from `o` in the certificate's
+            o = len(H.res)
+            H.res.extend(Hr.res)
+            f = lambda i: i
+        else:
+            o = 0
+            f = lambda i, Hr=Hr: idx(Hr.res[i])
         A = EM.C.HCert(Hr.sig)
+        A.res_at = (o, len(Hr.res))
         A.reads = {key: EM.wit_res(w, f) for key, w in Hr.reads.items()}
         A.calls = [[EM.wit_res(w, f) for w in ws] for ws in Hr.calls]
         A.rets = [[EM.wit_res(w, f) for w in ws] for ws in Hr.rets]
         A.divs, A.hvs, A.eqs, A.dups = Hr.divs, Hr.hvs, Hr.eqs, Hr.dups
         arms.append(A)
         for key, w in A.reads.items():
-            H.reads.setdefault(key, w)
+            H.reads.setdefault(key, EM.wit_res(w, lambda i, o=o: o + i))
         for g in Hr.gargs:
             same = [g2 for g2 in H.gargs if g2[0] == g[0] and list(g2[1]) == list(g[1])]
             if not same:
@@ -1018,7 +1031,10 @@ def split_merge(k, certs, x):
         if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders or Hr.fac != certs[0].fac or Hr.far != certs[0].far:
             raise No('split: frame run cells or words at cells differ')
     H.fas, H.ders, H.fac, H.far = certs[0].fas, certs[0].ders, certs[0].fac, certs[0].far
-    H.sel, H.arms, H.rooted = x, arms, arm_root(k)
+    if not rooted:
+        for A in arms:
+            A.res_at = (0, len(H.res))
+    H.sel, H.arms, H.rooted = x, arms, rooted
     # `CoreMode.selRuns`: where each arm's check starts on the path holding its condition
     if H.rooted and not EM.C.selRuns(x, CORE[k][1]):
         raise No('split: the selector not read on every returning path')
