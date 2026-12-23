@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Kit
+public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Path
 
 /-!
 # `dying_next`: the return

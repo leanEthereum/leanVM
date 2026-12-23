@@ -21,7 +21,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.SD
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier ProverAsm.Bus.X64.LayoutTables.Term
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 open ProverX64V3Clmul.Verifier.FlushesStateDerived
 
 set_option Elab.async false
@@ -61,7 +61,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : B
 
 /-- What `pair` may give: the `Flushes` and the old buffers, data memory at the entry, none of the
 runtime's, off the stack. -/
-theorem gift_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem gift_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {a : BitVec 64} (ha : InRange (reg m0 .rdi) 48 a ∨ InRegions (old bP bL) a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a := by
   rcases ha with ha | ha
@@ -73,7 +73,7 @@ theorem gift_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC 
 
 /-- **A moved form's tree**: none of its blocks is the runtime's, the stack, the `Flushes`, an old buffer
 or unmapped, so a memory that differs from the entry's only there agrees on it. -/
-theorem tree_same (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem tree_same (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {d : DataMem}
     (hs : SameOutside m0.dmem d (fun a => σ0.own a ∨ scratch m0 S a ∨ InRange (reg m0 .rdi) 48 a ∨
       InRegions (old bP bL) a ∨ (m0.dmem.get? a).isNone))
@@ -123,7 +123,7 @@ theorem bytesOf_kept (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) {
 
 /-- **A block `pair` handed out**, lifted to the entry: each byte the runtime's at the entry, unmapped then
 or what the caller gave, none of the stack. -/
-theorem handed_lift (hC : Ctx rt 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 d d' : MachineData}
+theorem handed_lift (hC : Ctx 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 d d' : MachineData}
     (hrt1 : RtOk rt σ0 m0 σ1 d1) (hk0 : Kept m0.dmem d1.dmem) (hdd : ∀ a, d'.dmem.get? a = d.dmem.get? a)
     {G : BitVec 64 → Prop} (hG : ∀ a, G a → ¬scratchRet m0 S a) {b : BitVec 64} {n : Nat}
     (hH : Handed Sr σ1 σ2 G d1 d b n) : Handed S σ0 σ2 G m0 d' b n := by
@@ -144,7 +144,7 @@ theorem handed_lift (hC : Ctx rt 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {
 
 /-- **A block the function allocated, after `pair`**: still none of the runtime's. -/
 theorem newBlk_pair (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 : MachineData}
+    (hC : Ctx 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 : MachineData}
     (hown : ∀ a, σ2.own a → σ1.own a ∨ (d1.dmem.get? a).isNone ∨
       (InRange (reg m0 .rdi) 48 a ∨ InRegions (old bP bL) a))
     {b : BitVec 64} {n : Nat} (hb : NewBlk σ0 m0 σ1 d1 b n) : NewBlk σ0 m0 σ2 d1 b n :=
@@ -220,7 +220,7 @@ theorem leaf_of_cut (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0
 
 /-- **From `retp` to the return**: `StateDerivedPost`. -/
 theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0) (hSr : Sr + 128 ≤ S)
+    (hC : Ctx 128 S (old bP bL) σ0 m0) (hSr : Sr + 128 ≤ S)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) retp (Paired rt Sr σ0 m0 bP bL lP lL) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 bP bL lP lL fP fF tP tF m0) st := by
   have hc : Std retp = true := by decide +kernel
@@ -463,26 +463,27 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     exact fun i hi => (hdd _).trans (bytesAt_left hbP i hi)
   · rw [← bytesOf_kept h hkx1 (fun x hx => List.mem_append_right _ hx) h.2.2.2.1.2.2.2.1]
     exact fun i hi => (hdd _).trans (bytesAt_left hbL i hi)
-  · show BlocksLive _ _ _ ∧ LiveSwap _ _ _ (_ ++ stateDerivedFresh sP sL cP) ∧ _
+  · show BlocksLive _ _ _ ∧ SwapLive _ _ _ (_ ++ stateDerivedFresh sP sL cP) ∧ _
     rw [hfresh]
     refine ⟨fun b hb => ⟨(hlive2 b hb).1, fun i hi => by rw [hdd]; exact (hlive2 b hb).2.1 i hi,
-      (hlive2 b hb).2.2⟩, fun b => ?_,
+      (hlive2 b hb).2.2⟩, ?_,
       hhP.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       hhL.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       fun b hb => ?_, ((fresh_perm g).pairwise_iff fun h => Or.symm h).mpr ?_, by rwa [hrdi1] at hno2,
       (df_leaf hm).trans hdf2⟩
-    · rw [hswap b, hl1]
-      constructor
-      · rintro (⟨hm', hno⟩ | hn)
-        · rcases List.mem_append.mp hm' with hm' | hm'
-          · exact .inr (List.mem_append_right _ ((hmemF b).mpr hm'))
-          · exact .inl ⟨hm', hno⟩
-        · exact .inr (List.mem_append_left _ hn)
-      · rintro (⟨hm', hno⟩ | hn)
-        · exact .inl ⟨List.mem_append_right _ hm', hno⟩
-        · rcases List.mem_append.mp hn with hn | hf
-          · exact .inr hn
-          · exact .inl ⟨List.mem_append_left _ ((hmemF b).mp hf), hnold _ ((hmemF b).mp hf)⟩
+    · -- `pair`'s swap, after the blocks the call built (none of them an old buffer)
+      refine SwapLive.of_count (fun b => ?_) fun b => ?_
+      · obtain ⟨hc, -⟩ := hswap.count b
+        simp only [hl1, List.count_append, (fresh_perm g).count_eq] at hc ⊢
+        omega
+      · obtain ⟨-, hle⟩ := hswap.count b
+        simp only [hl1, List.count_append] at hle ⊢
+        by_cases hb : b ∈ old bP bL
+        · have : (blkLive (bsI 8) g).count b = 0 := List.count_eq_zero.mpr fun hm' => hnold b hm' hb
+          omega
+        · have h0 : (old bP bL).count b = 0 := List.count_eq_zero.mpr hb
+          simp only [old, List.count_append] at h0
+          omega
     · obtain ⟨bk, hbk, rfl⟩ := List.mem_map.mp ((hmemF b).mp hb)
       exact handed_of hC (newBlk_pair h hC hown2 (hnb bk hbk).2.2) (hpost.1.2.trans hkd)
     · have hd := hrt1.1.2.1.2.1

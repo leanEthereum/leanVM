@@ -57,24 +57,53 @@ theorem linearizable_mono {D L : Type} {Pre : D → Prop} {Same Same' : D → D 
     obtain ⟨π, hp, h'⟩ := h.2 c n cs ht ι hι d hd
     exact ⟨π, hp, hs _ _ h'⟩⟩
 
-/-! ## The core: steps labelled by tasks -/
+/-! ## The claims' blocks -/
 
-section Core
+/-- The blocks of claim `c`, task `i` absorbing block `first + i`. -/
+def claimBlocks (first : Nat) (c : Claim) : List Nat := (claimTasks c).map (first + ·)
 
-variable {M α : Type}
+theorem claimBlocks_nodup (first : Nat) (c : Claim) : (claimBlocks first c).Nodup :=
+  nodup_map_add first (List.nodup_range' 1 (by decide))
 
-/-- Each machine step, labelled `a`, simulates the model's step of task `τ a`, under `Rep`. -/
-def Simulates (cx : Ctx) (Rep : M → Conf → Prop) (τ : α → Nat) (mStep : α → M → M) : Prop :=
-  ∀ a d x, Rep d x → Rep (mStep a d) (cx.advStep (τ a) x)
+/-- A claim's labels: `130` steps of each of its blocks, in turn. -/
+theorem claimLabels_eq (first : Nat) (c : Claim) :
+    claimLabels first c = (claimBlocks first c).flatMap fun k ↦ List.replicate 130 k := by
+  rw [claimLabels, claimBlocks, List.flatMap_map]
 
-theorem sim_run {Rep : M → Conf → Prop} {τ : α → Nat} {mStep : α → M → M}
-    (hs : Simulates cx Rep τ mStep) :
-    ∀ (ℓ : List α) (d : M) (x : Conf), Rep d x →
-      Rep (ℓ.foldl (fun d a ↦ mStep a d) d) (cx.runLabels (ℓ.map τ) x)
-  | [], _, _, h => h
-  | a :: ℓ, d, x, h => sim_run hs ℓ _ _ (hs a d x h)
+theorem mem_claimBlocks_of_labels {first t : Nat} {c : Claim} (h : t ∈ claimLabels first c) :
+    t ∈ claimBlocks first c := by
+  rw [claimLabels_eq] at h
+  obtain ⟨k, hk, ht⟩ := List.mem_flatMap.mp h
+  rw [List.eq_of_mem_replicate ht]; exact hk
 
-end Core
+/-- Claims whose blocks are pairwise apart. -/
+def BlocksApart (first : Nat) (cs : List Claim) : Prop :=
+  ∀ c₁ ∈ cs, ∀ c₂ ∈ cs, c₁ ≠ c₂ → ∀ t ∈ claimBlocks first c₁, t ∉ claimBlocks first c₂
+
+/-- The claims of a tiling have their blocks apart. -/
+theorem blocksApart_of_tiles {T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs) (first : Nat) :
+    BlocksApart first cs := by
+  have hblk : ∀ (k : Claim) t, t ∈ claimBlocks first k → first + k.start ≤ t ∧ t < first + k.stop :=
+    fun k t ht ↦ by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp ht
+      simp only [claimTasks, List.mem_range'_1] at hi
+      omega
+  intro c₁ h₁ c₂ h₂ hne t ht₁ ht₂
+  have ha : RangesApart c₁ c₂ := by
+    obtain ⟨i₁, hi₁, rfl⟩ := List.getElem_of_mem h₁
+    obtain ⟨i₂, hi₂, rfl⟩ := List.getElem_of_mem h₂
+    have hi : i₁ ≠ i₂ := fun e ↦ hne (by subst e; rfl)
+    rcases Nat.lt_or_gt_of_ne hi with h | h
+    · exact List.pairwise_iff_getElem.mp ht.pairwise i₁ i₂ hi₁ hi₂ h
+    · exact Or.symm (List.pairwise_iff_getElem.mp ht.pairwise i₂ i₁ hi₂ hi₁ h)
+  have := hblk c₁ t ht₁
+  have := hblk c₂ t ht₂
+  unfold RangesApart at ha
+  omega
+
+theorem BlocksApart.perm {first : Nat} {cs π : List Claim} (h : BlocksApart first cs)
+    (hp : π.Perm cs) : BlocksApart first π :=
+  fun c₁ h₁ c₂ h₂ ↦ h c₁ (hp.mem_iff.mp h₁) c₂ (hp.mem_iff.mp h₂)
 
 /-- The workers' label lists of a tiling, interleaved, are a permutation of the claims' labels. -/
 theorem labels_interleaving_perm {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs)
@@ -104,10 +133,39 @@ def mStepsL (cstep : Claim → Nat → D × L → D × L) (first : Nat) (c : Cla
     List (D × L → D × L) :=
   (claimLabels first c).map (cstep c)
 
-/-- Each machine step simulates the model's, under `Rep` of the memory and the claims' states. -/
-def SimulatesL (cx : Ctx) (Rep : D × (Claim → L) → Conf → Prop)
-    (cstep : Claim → Nat → D × L → D × L) : Prop :=
-  Simulates cx Rep (fun a : Claim × Nat ↦ a.2) fun a ↦ liftStep a.1 (cstep a.1 a.2)
+/-- **Each machine step simulates the model's**, under `Rep` of the memory and the claims' states:
+a step of claim `c` on one of its own blocks `t`, when no other claim holds `t` mid-absorb (`held`,
+a claim's state holding the place of a task it runs). Only the claim that runs a task knows where
+the task is (in its registers), so a claim steps only its own blocks, and a tiling gives each block
+to one claim (`sim_runL`). -/
+def SimulatesL (cx : Ctx) (Rep : D × (Claim → L) → Conf → Prop) (held : L → Nat → Prop)
+    (cstep : Claim → Nat → D × L → D × L) (first : Nat) : Prop :=
+  ∀ c t, t ∈ claimBlocks first c → ∀ d ls x, Rep (d, ls) x → (∀ c', c' ≠ c → ¬ held (ls c') t) →
+    Rep (liftStep c (cstep c t) (d, ls)) (cx.advStep t x)
+
+/-- **The steps of claims whose blocks are apart simulate the model's**: each step on a block of its
+own claim, the claims outside `cs` holding none of their blocks. -/
+theorem sim_runL {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+    {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
+    (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c)
+    {cs : List Claim} (hap : BlocksApart first cs) :
+    ∀ (ℓ : List (Claim × Nat)) (m : D × (Claim → L)) (x : Conf),
+      (∀ a ∈ ℓ, a.1 ∈ cs ∧ a.2 ∈ claimBlocks first a.1) → Rep m x →
+      (∀ c', c' ∉ cs → ∀ c ∈ cs, ∀ t ∈ claimBlocks first c, ¬ held (m.2 c') t) →
+      Rep (ℓ.foldl (fun m a ↦ liftStep a.1 (cstep a.1 a.2) m) m)
+        (cx.runLabels (ℓ.map Prod.snd) x)
+  | [], _, _, _, h, _ => h
+  | a :: ℓ, m, x, hℓ, h, hout => by
+    obtain ⟨hc, ht⟩ := hℓ a List.mem_cons_self
+    have hfree : ∀ c', c' ≠ a.1 → ¬ held (m.2 c') a.2 := fun c' hne hh ↦ by
+      by_cases hc' : c' ∈ cs
+      · exact hap c' hc' a.1 hc hne a.2 (hown m.1 m.2 x h c' a.2 hh) ht
+      · exact hout c' hc' a.1 hc a.2 ht hh
+    refine sim_runL hs hown hap ℓ _ _ (fun b hb ↦ hℓ b (List.mem_cons_of_mem _ hb))
+      (hs a.1 a.2 ht m.1 m.2 x h hfree) fun c' hc' c hcs t htc hh ↦ ?_
+    have hne : c' ≠ a.1 := fun e ↦ hc' (e ▸ hc)
+    simp only [liftStep, hne, ↓reduceIte] at hh
+    exact hout c' hc' c hcs t htc hh
 
 /-- A dispatch's start, on the machine: the memory, with the claims' initial states, represents
 one. -/
@@ -155,12 +213,27 @@ theorem runClaims_mStepsL {cstep : Claim → Nat → D × L → D × L}
     List.map_flatMap]
   simp only [claimPairs_map]
 
-/-- **The machine's claims are linearizable**, when each machine step simulates the model's: every
-interleaving of the workers' steps, from a memory that represents a dispatch's start, ends in a
-memory that represents the same configuration as the claims run whole in index order. -/
-theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
-    {cstep : Claim → Nat → D × L → D × L} (hs : SimulatesL cx Rep cstep) (l0 : Claim → L)
-    (first T : Nat) :
+/-- A claim's labelled steps are on its own blocks. -/
+theorem mem_claimPairs {first : Nat} {c : Claim} {a : Claim × Nat} (h : a ∈ claimPairs first c) :
+    a.1 = c ∧ a.2 ∈ claimBlocks first c := by
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
+  exact ⟨rfl, mem_claimBlocks_of_labels ht⟩
+
+/-- The claims' labelled steps, in turn, are on blocks of their own claims. -/
+theorem mem_flatMap_claimPairs {first : Nat} {cs : List Claim} {a : Claim × Nat}
+    (h : a ∈ cs.flatMap (claimPairs first)) : a.1 ∈ cs ∧ a.2 ∈ claimBlocks first a.1 := by
+  obtain ⟨c, hc, ha⟩ := List.mem_flatMap.mp h
+  obtain ⟨rfl, ht⟩ := mem_claimPairs ha
+  exact ⟨hc, ht⟩
+
+/-- **The machine's claims are linearizable**, when each machine step simulates the model's and the
+claims hold only their own blocks, none at their first state: every interleaving of the workers'
+steps, from a memory that represents a dispatch's start, ends in a memory that represents the same
+configuration as the claims run whole in index order. -/
+theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+    {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
+    (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c)
+    (l0 : Claim → L) (h0 : ∀ c t, ¬ held (l0 c) t) (T : Nat) :
     Linearizable (MPreL cx Rep l0) (SameConfL Rep) (mStepsL cstep first) l0
       (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) T := by
   refine ⟨fun _ _ ↦ rfl, fun c n cs ht ι hι d ⟨x, hx, hpre⟩ ↦ ⟨cs, List.Perm.refl cs, ?_⟩⟩
@@ -179,8 +252,19 @@ theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
   rw [hw2] at hι2
   have hp := labels_interleaving_perm ht hι2
   rw [runSteps_eq_foldl, runClaims_mStepsL first ht.nodup]
-  have h1 := sim_run hs ι' (d, l0) x hx
-  have h2 := sim_run hs (cs.flatMap (claimPairs first)) (d, l0) x hx
+  have hap := blocksApart_of_tiles ht first
+  -- Each step of the interleaving is on a block of its own claim of the tiling.
+  have hmem : ∀ a ∈ ι', a.1 ∈ cs ∧ a.2 ∈ claimBlocks first a.1 := fun a ha ↦ by
+    obtain ⟨l, hl, hal⟩ := List.mem_flatten.mp (hι'.perm.mem_iff.mp ha)
+    obtain ⟨w, -, rfl⟩ := List.mem_map.mp hl
+    obtain ⟨c', hc', hac⟩ := List.mem_flatMap.mp hal
+    obtain ⟨rfl, ht'⟩ := mem_claimPairs hac
+    exact ⟨(List.mem_filter.mp hc').1, ht'⟩
+  have hout : ∀ c', c' ∉ cs → ∀ c ∈ cs, ∀ t ∈ claimBlocks first c, ¬ held ((d, l0).2 c') t :=
+    fun c' _ _ _ t _ ↦ h0 c' t
+  have h1 := sim_runL hs hown hap ι' (d, l0) x hmem hx hout
+  have h2 := sim_runL hs hown hap (cs.flatMap (claimPairs first)) (d, l0) x
+    (fun _ ha ↦ mem_flatMap_claimPairs ha) hx hout
   rw [List.map_flatMap] at h2
   simp only [claimPairs_snd] at h2
   rw [runLabels_perm_conf hpre hp fun t ↦ by rw [hp.count_eq]; exact tiling_count ht t] at h1
@@ -188,9 +272,11 @@ theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
 
 /-- **A reading that sees only the builder does not see the claims' order**: from a memory that
 represents a dispatch's start, the claims of a tiling run whole in any order. -/
-theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop}
-    {cstep : Claim → Nat → D × L → D × L} (hs : SimulatesL cx Rep cstep) {l0 : Claim → L}
-    {abs : D → A} (habs : ReadsConfL Rep abs) {first T c n : Nat} {cs π : List Claim}
+theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+    {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
+    (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c)
+    {l0 : Claim → L} (h0 : ∀ c t, ¬ held (l0 c) t)
+    {abs : D → A} (habs : ReadsConfL Rep abs) {T c n : Nat} {cs π : List Claim}
     (ht : Tiles T c n cs) (hp : π.Perm cs) {d : D} (hd : MPreL cx Rep l0 d) :
     abs (runClaims (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) π d) =
       abs (runClaims (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) cs d) := by
@@ -198,8 +284,13 @@ theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop}
   rw [runClaims_mStepsL first (hp.nodup_iff.mpr ht.nodup), runClaims_mStepsL first ht.nodup]
   have hp' : (π.flatMap (claimLabels first)).Perm (cs.flatMap (claimLabels first)) :=
     hp.flatMap_right _
-  have h1 := sim_run hs (π.flatMap (claimPairs first)) (d, l0) x hx
-  have h2 := sim_run hs (cs.flatMap (claimPairs first)) (d, l0) x hx
+  have hap := blocksApart_of_tiles ht first
+  have hout : ∀ (ds : List Claim) c', c' ∉ ds → ∀ c ∈ ds, ∀ t ∈ claimBlocks first c,
+      ¬ held ((d, l0).2 c') t := fun _ c' _ _ _ t _ ↦ h0 c' t
+  have h1 := sim_runL hs hown (hap.perm hp) (π.flatMap (claimPairs first)) (d, l0) x
+    (fun _ ha ↦ mem_flatMap_claimPairs ha) hx (hout π)
+  have h2 := sim_runL hs hown hap (cs.flatMap (claimPairs first)) (d, l0) x
+    (fun _ ha ↦ mem_flatMap_claimPairs ha) hx (hout cs)
   rw [List.map_flatMap] at h1 h2
   simp only [claimPairs_snd] at h1 h2
   rw [runLabels_perm_conf hpre hp' fun t ↦ by rw [hp'.count_eq]; exact tiling_count ht t] at h1
@@ -213,8 +304,9 @@ theorem model_linearizable (first T : Nat) :
       (mStepsL (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first) (fun _ ↦ ())
       (fun c d ↦ (runSteps (mStepsL (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first c)
         (d, ())).1) T := by
-  have hs : SimulatesL cx (fun m x ↦ m.1 = x) fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2) :=
-    fun _ _ _ h ↦ by subst h; rfl
+  have hs : SimulatesL cx (fun m x ↦ m.1 = x) (fun _ _ ↦ False)
+      (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first :=
+    fun _ _ _ _ _ _ h _ ↦ by subst h; rfl
   -- `MPreL` of this representation is `Pre`.
   have hP : MPreL cx (fun m x ↦ m.1 = x) (fun _ : Claim ↦ ()) = fun x ↦ cx.Pre x := by
     funext x; apply propext
@@ -223,7 +315,7 @@ theorem model_linearizable (first T : Nat) :
       have e : x = y := h
       subst e; exact hy
     · intro h; exact ⟨x, rfl, h⟩
-  have h := sim_linearizableL hs (fun _ ↦ ()) first T
+  have h := sim_linearizableL hs (fun _ _ _ _ _ _ h ↦ h.elim) (fun _ ↦ ()) (fun _ _ h ↦ h) T
   rw [hP] at h
   exact linearizable_mono h fun _ _ ⟨_, _, _, ha, hb⟩ ↦ ha.trans hb.symm
 

@@ -65,11 +65,12 @@ def labelTab : List (Label × Int64) :=
 def vtE : List (Label × Label) :=
   gkrVtables ++ tableVtables ++ balanceVtables ++ mleEvalVtables ++ fillEqVtables
 
-/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, every other at `0x90000`; the
-GOT slot of the `j`-th of `runtimeSyms` at `0x91000 + 8 j`, holding `0x90000`. -/
+/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, `IN_TASK`'s `@DTPOFF` `0`, every
+other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at `0x91000 + 8 j`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l)
     else if l ∈ vtE.map (·.1) then Int64.ofNat (0x92000 + 0x40 * (vtE.map (·.1)).idxOf l)
+    else if l = inTaskDtpoffLabel then 0
     else (labelTab.lookup l).getD 0x90000
 
 /-- The GOT's 13 words, each `0x90000`. -/
@@ -438,7 +439,7 @@ theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h :
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
-        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 by decide) b hb⟩⟩,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 by decide) b hb⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
@@ -479,8 +480,10 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (holdE 7 (by decide)) 8 (by decide),
-    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchE⟩
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ ?_ (fun _ h ↦ h) addrE_topology
+    addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
+    (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
+    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, ProverAsm.Witness.Commit.poolOffLive_one ?_ (by decide)⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]
@@ -508,6 +511,10 @@ theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
         exact absurd this (by decide)
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
       exact wordAtE 8 (by decide) rfl rfl (by decide)
+  · rintro ⟨-, hz⟩
+    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  · rintro ⟨-, hz⟩
+    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- The scratch is apart from the regions `rs`. -/
 theorem scratchPreE (rs : List (BitVec 64 × Nat))

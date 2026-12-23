@@ -16,7 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
 
 namespace ProverAsm.Bus.X64.LayoutOf.Bytecode
 
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub wfro_of unm_of_kept)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutOfClosure2
@@ -408,7 +408,9 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
         fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hfr _ h),
       fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hscr _ h)⟩
   have hdf1 : st1.data.df = false := hm.df.trans hpre.2.2.2.2.2.2.2.2.2
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hdf1⟩ rfl (σ := []) (res := [(.rax, 19)])
+  have hpos : 0 < (reg st1.data .rdi).toNat := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 96) rfl]; show 0 < 96; decide
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, hdf1⟩ rfl (σ := []) (res := [(.rax, 19)])
     (resM := []) (p := 3) (lim := [(0, 0, 64)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

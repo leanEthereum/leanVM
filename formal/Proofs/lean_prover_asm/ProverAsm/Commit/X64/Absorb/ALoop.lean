@@ -214,7 +214,7 @@ theorem builderAt_leaves (h : AbsorbPre rt S lanes σ0 st np up ups fp done firs
     have hL : 32 * sl + t < 32 * ((2 * st.numLeaves) >>> st.cut - 1) := by omega
     unfold NoWrap at hnwN
     rw [ha]
-    exact hY _ ⟨_, hNmem0, inRange_add hL (by omega)⟩ (hmapN _ hL)
+    exact hY _ ⟨_, hNmem0, Runtime.inRange_add hL⟩ (hmapN _ hL)
 
 /-- The frame's bytes from offset `o`, as numbers. -/
 theorem frameAt_toNat (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz + 8) :

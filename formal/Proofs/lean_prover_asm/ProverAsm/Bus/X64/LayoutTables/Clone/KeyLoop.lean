@@ -279,7 +279,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi2]
     exact hmul
   have hPc := callee_rtPre hC0 hSr hrsp hk1 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
     (σ := σk i) (res := [(.rax, K.b)]) (resM := []) (p := 6) (lim := lim2) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) ok2 ?_)
     fun st2 h => ⟨_, h⟩

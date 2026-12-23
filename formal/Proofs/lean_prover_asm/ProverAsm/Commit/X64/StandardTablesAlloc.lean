@@ -133,7 +133,7 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (reg st.data .rdx) (BitVec.ofNat 64 11)) (BitVec.ofNat 64 2))).toNat = _
     rw [hdx, tS_eval dim (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨σ', hal⟩, hdf3⟩ => ?_
+    by rw [hdi8]; omega, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨σ', hal⟩, hdf3⟩ => ?_
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
