@@ -282,6 +282,7 @@ pointers, `F192::ONE` and `products_into`'s constants. -/
 def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
+    NoWrap y.data 8 ∧ NoWrap y.c 32 ∧ NoWrap y.tv 24 ∧ NoWrap y.gv 24 ∧ NoWrap y.cv 24 ∧ NoWrap y.pv 72 ∧
     UsizeAt d (off y.tv 8) y.tp.toNat ∧ UsizeAt d (off y.tv 16) y.tasks.length ∧ NoWrap y.tp (24 * y.tasks.length) ∧
     (∀ i (h : i < y.tasks.length), UsizeAt d (off y.tp (24 * i)) y.tasks[i].1 ∧
       UsizeAt d (off y.tp (24 * i + 8)) y.tasks[i].2.1 ∧ UsizeAt d (off y.tp (24 * i + 16)) y.tasks[i].2.2) ∧
