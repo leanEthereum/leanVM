@@ -11,8 +11,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 # `BL`'s walks of tree 1: the stash of the `Leaves`' words and the fill of the `D` empty headers
 
 Per cut `c` of `c339`, `c357`, `c375`, `c389`, `c453`, `c460`, `c468`, `c487`, `c494`, the walk `w<c>_1` and the check of its leaves
-(`walkOk`): every leaf at a cut of `tgts 1` passes `edgeOk2`, every other `.at` leaf is at a refuted
-stop, decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
+(`walkB`): every leaf at a cut of `tgts 1` passes `edgeOk2`, every call leaf `callOk2` and
+returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
+decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
 product's values repeat their subterms.
 -/
 
@@ -35,31 +36,31 @@ sym_walk_shared w468_1 := run code jumpTargets stops (c468 1).i (c468 1).S
 sym_walk_shared w487_1 := run code jumpTargets stops (c487 1).i (c487 1).S
 sym_walk_shared w494_1 := run code jumpTargets stops (c494 1).i (c494 1).S
 
-theorem e339_1 : walkOk (c339 1) (tgts 1) (run code jumpTargets stops (c339 1).i (c339 1).S) = true := by
+theorem e339_1 : walkB (c339 1) (tgts 1) (run code jumpTargets stops (c339 1).i (c339 1).S) = true := by
   heavy_decide
 
-theorem e357_1 : walkOk (c357 1) (tgts 1) (run code jumpTargets stops (c357 1).i (c357 1).S) = true := by
+theorem e357_1 : walkB (c357 1) (tgts 1) (run code jumpTargets stops (c357 1).i (c357 1).S) = true := by
   heavy_decide
 
-theorem e375_1 : walkOk (c375 1) (tgts 1) (run code jumpTargets stops (c375 1).i (c375 1).S) = true := by
+theorem e375_1 : walkB (c375 1) (tgts 1) (run code jumpTargets stops (c375 1).i (c375 1).S) = true := by
   heavy_decide
 
-theorem e389_1 : walkOk (c389 1) (tgts 1) (run code jumpTargets stops (c389 1).i (c389 1).S) = true := by
+theorem e389_1 : walkB (c389 1) (tgts 1) (run code jumpTargets stops (c389 1).i (c389 1).S) = true := by
   heavy_decide
 
-theorem e453_1 : walkOk (c453 1) (tgts 1) (run code jumpTargets stops (c453 1).i (c453 1).S) = true := by
+theorem e453_1 : walkB (c453 1) (tgts 1) (run code jumpTargets stops (c453 1).i (c453 1).S) = true := by
   heavy_decide
 
-theorem e460_1 : walkOk (c460 1) (tgts 1) (run code jumpTargets stops (c460 1).i (c460 1).S) = true := by
+theorem e460_1 : walkB (c460 1) (tgts 1) (run code jumpTargets stops (c460 1).i (c460 1).S) = true := by
   heavy_decide
 
-theorem e468_1 : walkOk (c468 1) (tgts 1) (run code jumpTargets stops (c468 1).i (c468 1).S) = true := by
+theorem e468_1 : walkB (c468 1) (tgts 1) (run code jumpTargets stops (c468 1).i (c468 1).S) = true := by
   heavy_decide
 
-theorem e487_1 : walkOk (c487 1) (tgts 1) (run code jumpTargets stops (c487 1).i (c487 1).S) = true := by
+theorem e487_1 : walkB (c487 1) (tgts 1) (run code jumpTargets stops (c487 1).i (c487 1).S) = true := by
   heavy_decide
 
-theorem e494_1 : walkOk (c494 1) (tgts 1) (run code jumpTargets stops (c494 1).i (c494 1).S) = true := by
+theorem e494_1 : walkB (c494 1) (tgts 1) (run code jumpTargets stops (c494 1).i (c494 1).S) = true := by
   heavy_decide
 
 /-- The walk from `c389` reaches directive 403 when `D`'s bits `112` are not `48`: `stop403` refutes it. -/

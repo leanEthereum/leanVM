@@ -40,11 +40,14 @@ set_option Elab.async false
 scratches' lines). -/
 def freedB (a : ProductsArgs) : List (BitVec 64 × Nat) := a.taken ++ a.ps.proofBlock
 
-/-- The outer memory: the runtime's at the entry, the stack below the frame, and the blocks the call
-may free (`freedB`): once freed they are the runtime's, so a later call's footprint is outer memory.
-A cut's region in one of those blocks is born. -/
-def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : ProductsArgs) (x : BitVec 64) : Prop :=
-  σ0.own x ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) x ∨ InRegions (freedB a) x
+/-- The outer memory: the runtime's at the entry, the stack below the frame, the blocks the call
+may free (`freedB`) and the scratches' lines at the entry: once freed they are the runtime's, and a
+dispatch hands a line back to it, so a later call's footprint is outer memory. A cut's region in one
+of those blocks is born. -/
+def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (T : Nat) (sc : Scratches) (a : ProductsArgs)
+    (x : BitVec 64) : Prop :=
+  σ0.own x ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) x ∨ InRegions (freedB a) x ∨
+    InRegions (sc.blocks T) x
 
 /-- The frame's heap part: what `ProductsPost` lets the body change besides the stack, the frame's
 writes `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the
@@ -252,34 +255,72 @@ theorem got_facts (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     ⟨by simp only [List.mem_singleton, forall_eq]; exact ⟨hos, hown, hga⟩, by simp⟩ gots_sublist
   simpa using this
 
+omit [Host] in
+/-- The scratches' lines are among their regions. -/
+theorem blocks_regions {x : BitVec 64} (h : InRegions (sc.blocks T) x) : InRegions (sc.regions T) x := by
+  obtain ⟨r, hr, hx⟩ := h
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+  exact ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, hx⟩
+
+/-- **A byte of an entry line** is off the stack. -/
+theorem line_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (h : InRegions (sc.blocks T) x) : ¬scratchRet m0 S x := by
+  have hst := pre_stack hpre
+  have := hst.1
+  have := hst.2.1
+  obtain ⟨r, hr, hx⟩ := blocks_regions h
+  have ho := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r hr
+  have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
+  exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk hx
+
+/-- **A byte of an entry line** is in a live block at the entry. -/
+theorem line_live (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (h : InRegions (sc.blocks T) x) : ∃ b ∈ σ0.live, InRange b.1 b.2 x := by
+  obtain ⟨r, hr, hx⟩ := h
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+  refine ⟨_, (hpre.2.2.2.1.2.2.2 i (List.mem_range.mp hi)).2.1 ?_, hx⟩
+  unfold InRange lineBlock at hx
+  dsimp only at hx
+  exact Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hx; omega
+
+/-- **A byte of an entry line** is in no argument's region (`ScratchPre`). -/
+theorem line_not_regions (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (h : InRegions (sc.blocks T) x) {r : BitVec 64 × Nat} (hr : r ∈ a.regions m0) (hx : InRange r.1 r.2 x) : False :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 x (blocks_regions h)
+    ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))), hx⟩
+
 /-- **A frame byte**: data memory at the entry, not outer memory. -/
 theorem frame_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) {x : BitVec 64}
     (h1 : (rspOf m0).toNat - 48 ≤ x.toNat) (h2 : x.toNat < (rspOf m0).toNat + 8) :
-    (m0.dmem.get? x).isSome ∧ ¬Out σ0 S m0 a x := by
+    (m0.dmem.get? x).isSome ∧ ¬Out σ0 S m0 T sc a x := by
   have hs := pre_stack hpre
   have := hs.1
   have hx : scratchRet m0 S x := (scratchRet_iff hs).mpr ⟨by omega, h2⟩
   have hm : (m0.dmem.get? x).isSome := by
     simpa using stack_mapped hs (b := x) (n := 1) (by omega) (by omega) 0 (by omega)
   refine ⟨hm, fun h => ?_⟩
-  rcases h with h | h | h
+  rcases h with h | h | h | h
   · exact (pre_rt hpre).2.2.2.1 x hx h
   · rw [below_iff hs hS] at h
     omega
   · exact regions_not_stack hpre (freed_regions h) hx
+  · exact line_not_stack hpre h hx
 
 /-- **A GOT byte** is not outer memory. -/
 theorem got_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) {l : Label}
-    (hl : l ∈ gots) {i : Nat} (hi : i < 8) : ¬Out σ0 S m0 a (gotAddr l + BitVec.ofNat 64 i) := by
+    (hl : l ∈ gots) {i : Nat} (hi : i < 8) : ¬Out σ0 S m0 T sc a (gotAddr l + BitVec.ofNat 64 i) := by
   have hs := pre_stack hpre
   obtain ⟨hg, hown⟩ := got_facts hpre
   obtain ⟨-, hnw, hap, -⟩ := hg.1 l hl
   intro h
-  rcases h with h | h | h
+  rcases h with h | h | h | h
   · exact hown l hl i hi h
   rotate_left
   · obtain ⟨r, hr, hx⟩ := freed_regions h
     exact (region_ok hpre hr).2 l (gots_sublist.subset hl) i hi hx
+  · obtain ⟨b, hb, hx⟩ := line_live hpre h
+    exact (pre_rt hpre).2.2.2.2.1.2.1 b hb l (gots_sublist.subset hl) i hi hx
   unfold Apart at hap
   unfold NoWrap at hnw
   rw [rsp_sub_toNat hs le_rfl] at hap
@@ -289,16 +330,18 @@ theorem got_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 
 /-- **A `Leaves` byte** is not outer memory. -/
 theorem leaves_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) {i : Nat}
-    (hi : i < 288) : ¬Out σ0 S m0 a (reg m0 .rsi + BitVec.ofNat 64 i) := by
+    (hi : i < 288) : ¬Out σ0 S m0 T sc a (reg m0 .rsi + BitVec.ofNat 64 i) := by
   have hs := pre_stack hpre
   obtain ⟨⟨hnw, hap⟩, hown, -⟩ := leaves_region hpre
   intro h
-  rcases h with h | h | h
+  rcases h with h | h | h | h
   · exact hown i hi h
   rotate_left
   · obtain ⟨r, hr, hx⟩ := h
     exact not_both (by unfold leavesBytes; exact hnw) (region_ok hpre (freed_mem hr)).1
       (leaves_freed hpre hr) (by unfold leavesBytes; exact inRange_add_self hi) hx
+  · exact line_not_regions hpre h (r := (reg m0 .rsi, 3 * leavesBytes)) (by simp [ProductsArgs.regions])
+      (inRange_add_self (by unfold leavesBytes; omega))
   unfold Apart at hap
   unfold NoWrap at hnw
   rw [rsp_sub_toNat hs le_rfl] at hap
@@ -420,16 +463,34 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     dsimp only at *
     omega
 
+/-- **A constant's byte is no scratch's**: the tables by `ScratchPre`, the statics a dispatch reads
+by `SharedApart`, the panic counter by `PanicFree`. -/
+theorem const_not_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Label × Nat}
+    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬InRegions (sc.regions T) (addrOf c.1 + BitVec.ofNat 64 i) := by
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2
+  rintro ⟨r, hr, hx⟩
+  simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
+  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨r, hr, hx⟩
+      ⟨_, List.mem_append_right _ (List.mem_map_of_mem (List.mem_of_mem_take ht)), inRange_add_self hi⟩
+  · exact (hsa _ (.inr (.inl (inRange_add_self hi)))).2.2.2
+      ⟨r, List.mem_append_left _ hr, hx⟩
+  · exact (hsa _ (.inr (.inr (.inl (inRange_add_self hi))))).2.2.2
+      ⟨r, List.mem_append_left _ hr, hx⟩
+  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.1.2 _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
+      ⟨r, List.mem_append_right _ hr, hx⟩
+
 /-- **A constant's byte** is not outer memory. -/
 theorem const_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) {c : Label × Nat}
-    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬Out σ0 S m0 a (addrOf c.1 + BitVec.ofNat 64 i) := by
+    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬Out σ0 S m0 T sc a (addrOf c.1 + BitVec.ofNat 64 i) := by
   have hs := pre_stack hpre
   obtain ⟨hnw, -, hst, -, hown, -⟩ := consts_ok hpre c hc
   intro h
-  rcases h with h | h | h
+  rcases h with h | h | h | h
   · exact hown i hi h
   rotate_left
   · exact (consts_ok hpre c hc).regs i hi (freed_regions h)
+  · exact const_not_scratch hpre hc hi (blocks_regions h)
   unfold Apart at hst
   unfold NoWrap at hnw
   rw [rsp_sub_toNat hs le_rfl] at hst
@@ -517,7 +578,7 @@ theorem stack_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     (h2 : b.toNat + n ≤ (rspOf m0).toNat - 48) :
     Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 48) 56 ∧
       Apart b n (reg m0 .rsi) 288 ∧
-      (∀ l ∈ gots, Apart b n (gotAddr l) 8) ∧ ∀ i < n, Out σ0 S m0 a (b + BitVec.ofNat 64 i) := by
+      (∀ l ∈ gots, Apart b n (gotAddr l) 8) ∧ ∀ i < n, Out σ0 S m0 T sc a (b + BitVec.ofNat 64 i) := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
@@ -577,7 +638,7 @@ theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 /-- A callee's scratch stack is outer memory. -/
 theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l - 8#64)
-    {x : BitVec 64} (hx : scratch d Sr x) : Out σ0 S m0 a x := by
+    {x : BitVec 64} (hx : scratch d Sr x) : Out σ0 S m0 T sc a x := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
@@ -728,6 +789,22 @@ theorem new_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     rw [Option.isNone_iff_eq_none.mp hx] at hm
     cases hm
 
+omit [Host] in
+/-- An entry line's byte, as `RtMem` states it, is in the scratches' lines. -/
+theorem line_blocks {x : BitVec 64} (h : ∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 x) :
+    InRegions (sc.blocks T) x :=
+  let ⟨i, hi, hx⟩ := h
+  ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hx⟩
+
+/-- **Memory a call may change at the entry** (`RtMem`: the runtime's, not data memory, or an entry
+line's) is off the stack. -/
+theorem rtMem_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : RtMem σ0 T sc.lines m0.dmem x) : ¬scratchRet m0 S x := by
+  rcases hx with h | h | h
+  · exact new_not_stack hpre (.inl h)
+  · exact new_not_stack hpre (.inr h)
+  · exact line_not_stack hpre (line_blocks h)
+
 /-- **An argument's byte** is none of the runtime's at the entry. -/
 theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
@@ -857,24 +934,27 @@ theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex
   rw [inRange_iff hnw] at hxr
   omega
 
-/-- **No constant's byte was the runtime's or unmapped at the entry** (`RodataSafe`): so none is in a block
-the runtime hands out during the call (`NewBlk`), the inputs of `next_level`'s job among them. -/
+/-- **No constant's byte is memory a call may change at the entry** (`RtMem`): not the runtime's nor
+unmapped (`RodataSafe`), nor an entry line's (`ScratchPre`); so none is in a block the runtime hands
+out during the call (`NewBlkM`), the inputs of `next_level`'s job among them. -/
 theorem not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
-    (hx : σ0.own x ∨ Unm m0 x) : ¬RodataBytes x := by
+    (hx : RtMem σ0 T sc.lines m0.dmem x) : ¬RodataBytes x := by
   rintro ⟨r, hr, hxr⟩
   obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
-  rcases hx with h | h
-  · exact (hno i hi).1 h
-  · have := hm i hi
-    unfold Unm at h
+  rcases hx with h | h | h
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+    exact (hno i hi).1 h
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+    have := hm i hi
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
+  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 x (blocks_regions (line_blocks h))
+      ⟨r, List.mem_append_right _ hr, hxr⟩
 
 /-- **`next_level`'s inputs are none of the constants' bytes** when they lie in blocks the runtime handed out
 during the call: the dispatch site's obligation of `NextLevelJobSpec`. -/
 theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
-    {d : MachineData} {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2)
+    {d : MachineData} {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, NewBlkM σ0 m0 T sc.lines σ d b.1 b.2)
     {inputs : BitVec 64 → Prop} (hin : ∀ p, inputs p → InRegions bs p) : ∀ p, inputs p → ¬RodataBytes p := by
   intro p hp
   obtain ⟨b, hb', hpb⟩ := hin p hp
