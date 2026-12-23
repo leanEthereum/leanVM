@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Block.Set.NextSteps
 public import ProverAsm.Layout.FillJob.Block.Set.Hd
+public import ProverAsm.Layout.FillJob.Block.RowEnd
 
 /-!
 # `SET`'s block closure: site 5 and the row's stores
@@ -24,15 +25,6 @@ open ProverAsm.Model.Witness.Tables (runRows setRow colsBlock setRowOf)
 open ProverAsm.Bus.X64.Coarsen (add64 eq64)
 
 @[expose] public section
-
-/-- The block's end, as the walks test it: `cnt = j + 1`. -/
-def endS : SBool := .cmp .eq .W64 (.var 36) (.bin .add .W64 (.var 26) (.lit 1))
-
-/-- `colsBlock`'s rows `0 … j`: rows `0 … j - 1`, then row `j`. -/
-theorem colsBlock_succ {N : Nat} (row : Nat → Array LeanVM.Parameters.K) (start j : Nat)
-    (buf : ProverAsm.Model.Witness.Tables.Buf N) :
-    colsBlock row start (j + 1) buf = setRow (colsBlock row start j buf) j (row (start + j)) := by
-  simp only [colsBlock, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 namespace Blk
 

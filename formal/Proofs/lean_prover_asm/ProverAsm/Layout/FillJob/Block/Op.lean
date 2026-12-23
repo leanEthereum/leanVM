@@ -104,6 +104,20 @@ theorem OpAt.load_set_limb {o : Nat} {k : E} (h : OpAt env.mem0 (env.base r) (.s
     rw [show 8 + 8 * i.val + u = 8 + (8 * i.val + u) by omega]
     exact OpAt.set_byte h i hu
 
+/-- **The `Op` whose tag byte, loaded, is below `2`** (`cmpb $2`, `jae`) is an `XOR` or a `MUL`. -/
+theorem arith_of_tag {op : Op} (h : ProverAsm.Runtime.WordAt env.mem0 (env.base r + BitVec.ofNat 64 0) 1 (opTag op))
+    (ht : CmpOp.apply .ult .W8 (env.load r 0 1) (BitVec.ofNat 64 2) = true) :
+    ∃ a b c, op = .xor a b c ∨ op = .mul a b c := by
+  rw [ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) h] at ht
+  have hlt : opTag op % 2 ^ 64 % 2 ^ 8 < 2 := by
+    simp only [CmpOp.apply, low, Width.bits] at ht
+    have := BitVec.ult_iff_lt.mp ht
+    rw [BitVec.lt_def, BitVec.toNat_setWidth, BitVec.toNat_setWidth, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
+    exact this
+  cases op <;> simp [opTag] at hlt
+  · exact ⟨_, _, _, .inl rfl⟩
+  · exact ⟨_, _, _, .inr rfl⟩
+
 /-- **An unsigned `≤` test on 64 bits** (`cmp`, `jbe`), of two values below `2^64`. -/
 theorem leCond_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
     (hb : b.eval env = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
@@ -135,6 +149,18 @@ theorem gtCond_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x
     omega
 
 end
+
+/-- **An `Op`'s tag byte** as a word. -/
+theorem OpAt.tagWord {d : DataMem} {a : BitVec 64} {op : Op} (h : OpAt d a op) :
+    ProverAsm.Runtime.WordAt d a 1 (opTag op) :=
+  ⟨fun i hi => h.1 i (by omega), OpAt.tag h⟩
+
+/-- **A ternary `Op`'s offsets** (`XOR`, `MUL`) at `4`, `8`, `12`. -/
+theorem OpAt.tern {d : DataMem} {a : BitVec 64} {x y z : Nat} {op : Op} (h : OpAt d a op)
+    (hop : op = .xor x y z ∨ op = .mul x y z) :
+    U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z := by
+  obtain ⟨-, -, h⟩ := h
+  rcases hop with rfl | rfl <;> exact h.2
 
 /-- **A word of 4 bytes** is below `2^32`. -/
 theorem wordAt4_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 v) : v < 2 ^ 32 := by
