@@ -375,6 +375,14 @@ theorem derefColumnNames_rs :
   decide
 
 omit [Host] in
+/-- `SET_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
+(`setColumnsRs`), each name `tablesRodata`'s under a label of its own. -/
+theorem setColumnNames_rs :
+    setColumnNames.map (fun t => t.2.map UInt8.toNat) = setColumnsRs.map (fun s => s.toList.map Char.toNat) ∧
+      (∀ t ∈ setColumnNames, t ∈ tablesRodata) ∧ (setColumnNames.map (·.1)).Nodup := by
+  decide
+
+omit [Host] in
 /-- `ARITH_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
 (`arithColumnsRs`), each name under a label of its own. -/
 theorem arithColumnNames_rs :
@@ -601,8 +609,8 @@ which `col`, `prod`, `<E as Mul>::mul` and `E::square` read, as `ProdPre` has th
 (`tablesRodata`), at their labels apart from the stack, aligned as `tableAlign` has them, none of them the
 runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns` and `flushes_jump` read
 (`RefTableAt`); the constants of the `Flushes` methods it calls (`stateDerivedRodata`, `flushesRodata`), as their
-contracts have them, none of them the runtime's; `DEREF_COLUMNS`, the table of names `flushes_deref` reads. The
-runtime's GOT slots are `RtPre`'s. -/
+contracts have them, none of them the runtime's; `DEREF_COLUMNS` and `SET_COLUMNS`, the tables of names
+`flushes_deref` and `flushes_set` read. The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -615,7 +623,8 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
     RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
     Statement.TablesAt m S (stateDerivedRodata ++ flushesRodata) ∧
     (∀ t ∈ stateDerivedRodata ++ flushesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
-    RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m
+    RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m ∧
+    RefTableAt σ S setColumnsLabel (strRefs setColumnNames) m
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

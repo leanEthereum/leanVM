@@ -325,11 +325,29 @@ def derefColumnNames : List (Label × List UInt8) :=
 /-- `DEREF_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
 def derefColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.266"
 
+/-- `SET_COLUMNS` (`verifier::layout`), the table of 8 `&str`s at `setColumnsLabel` (`.data.rel.ro`, 128 bytes, each
+name's address then its length; `prover-x86v3clmul.s` lines 461163 to 461180), which `tables` passes to `named`
+(line 430126) and to `flushes_set`'s two `cols` (lines 430148 and 430170): the names' labels and bytes, in the
+table's order. Four of its names are also other tables' (`pc`, `fp`, `o`, `cnt_bc`); `tablesRodata` holds each
+label once. -/
+def setColumnNames : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", [0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", [0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.219", [0x6f]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221", [0x6b, 0x5f, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", [0x6b, 0x5f, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [0x6b, 0x5f, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [0x63, 0x6e, 0x74]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63])]
+
+/-- `SET_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
+def setColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.224"
+
 /-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores
 whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8` (`.Lanon….106`, a key `[8]`'s
 leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s),
-`KECCAK_HEAD`'s names (`keccakHeadNames`), `JUMP_COLUMNS`' others (`jumpColumnNames`) and `DEREF_COLUMNS`' others
-(`derefColumnNames`). -/
+`KECCAK_HEAD`'s names (`keccakHeadNames`), `JUMP_COLUMNS`' others (`jumpColumnNames`), `DEREF_COLUMNS`' others
+(`derefColumnNames`) and `SET_COLUMNS`' others (`setColumnNames`). -/
 def tablesRodata : List (Label × List UInt8) :=
   [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
     (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
@@ -378,7 +396,11 @@ def tablesRodata : List (Label × List UInt8) :=
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.262", [0x76, 0x33, 0x5f, 0x32]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.263", [0x63, 0x6e, 0x74, 0x5f, 0x70, 0x74, 0x72]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.264", [0x63, 0x6e, 0x74, 0x5f, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74]),
-      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", [0x63, 0x6e, 0x74, 0x5f, 0x6c, 0x6f, 0x63, 0x61, 0x6c])]
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", [0x63, 0x6e, 0x74, 0x5f, 0x6c, 0x6f, 0x63, 0x61, 0x6c]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221", [0x6b, 0x5f, 0x30]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", [0x6b, 0x5f, 0x31]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [0x6b, 0x5f, 0x32]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [0x63, 0x6e, 0x74])]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
