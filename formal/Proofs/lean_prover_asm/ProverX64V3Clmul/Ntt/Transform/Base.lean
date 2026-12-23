@@ -63,13 +63,17 @@ def Call.EdgeOk [Kraken.Labels] (c : Call) (i j : Nat) : Prop :=
 /-- **What the walks need of the phase-memory part `PM`**: a walk's writes keep it along an edge
 of `pmEdges` the plan takes (`Call.EdgeOk`) or at one cut, while ghosts from `20` on change. The entry
 walk leaves it at `c66`, where memory is as at the entry outside the frame and every byte mapped at the
-entry still mapped (`Kept`). At a call of `__tls_get_addr` (`tlsEdges`, RSP the frame's base) it gives the
-runtime's precondition for its runtime `σ`, and survives any `RtPost` from `σ` that keeps the live blocks. -/
+entry still mapped (`Kept`). -/
 structure PMOk [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
   frame : ∀ i j g g' d d', (i = j ∨ ((i, j) ∈ pmEdges ∧ c.EdgeOk i j)) → (∀ n < 20, g' n = g n) →
     SameOutside d.dmem d'.dmem (WalkW g) → Kept d.dmem d'.dmem → PM i g d → PM j g' d'
   entry : Pre c → ∀ g d, g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz → g 8 = reg c.m0 .r8 → c.Fr0 d →
     Kept c.m0.dmem d.dmem → PM 66 g d
+
+/-- **What the calls of `__tls_get_addr` need of the phase-memory part `PM`** (`tlsEdges`, RSP the frame's
+base): the runtime's precondition for its runtime `σ`, and `PM` at the next cut after any `RtPost` from `σ`
+that keeps the live blocks. -/
+structure PMTls [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
   tls : ∀ i j g g' d, (i, j) ∈ tlsEdges → (∀ n < 20, g' n = g n) → PM i g d → rspOf d = g 17 →
     ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧ ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' →
       σ'.live = σ.live → PM j g' d'
@@ -86,7 +90,9 @@ from the cut that names each on: `deep` (ghost `22`, `deepFit`), `par_log` (`23`
 (`24`), `max(par_log, log_d ∸ deep)` (`25`), `deep_start` (`26`), `max_g` (`27`); the source's tag `3` or `1` at `c430` and `c439` (ghost `32`), `3`
 only with a gathered pass to run (`start < deep_start`'s bound, ghosts `2`, `25`), which `c439` has; the tag `0`
 once the gathered passes ran (`c816`, ghost `33`), `0` or `1` at `c820`; the new tag `0` at `c842` (ghost `34`);
-past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred. -/
+past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred; on the way to the
+transpose (`c180` to `c291`), the plan does not read the lanes; at the transpose's dispatch's head (`c291`), its
+closure's words (ghosts `62` to `69`, `78`, `79`). -/
 structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   b0 : B0 c g d
   g22 : 106 ≤ j → (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start
@@ -103,20 +109,29 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
   t842 : j = 842 → g 34 = 0#64
   g40 : 842 < j → (g 40).toNat % 256 =
     if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0
+  rl : 180 ≤ j → j ≤ 291 → c.plan.readsLanes = false
+  tp291 : j = 291 → (g 62).toNat = c.a.numNtts - c.a.nLanes ∧
+    (g 63).toNat = ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start)) ∧
+    (g 64 = 0#64 ∨ g 64 = 1#64) ∧ (g 65).toNat = 2 ^ (c.a.N - c.a.start) ∧ g 66 = c.a.w ∧
+    (g 67).toNat = ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start)) * c.a.numNtts ∧
+    (g 68).toNat = c.a.numNtts * 2 ^ (c.a.N - c.a.start) ∧ g 69 = c.a.msgPtr ∧
+    (g 78).toNat = c.a.msg.length ∧ (g 79).toNat = c.a.numNtts
 
 /-- **The base part of the fact at cut `j`**: none at `c926`, which no run reaches. -/
 def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   j ≠ 926 ∧ BaseAt c j g d
 
-/-- `BaseAt` reads the ghosts up to `40` only. -/
+/-- `BaseAt` reads the ghosts up to `40` and from `62` to `79` only. -/
 theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
-    (h : BaseAt c j g d) (he : ∀ n < 41, g' n = g n) : BaseAt c j g' d := by
-  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10⟩ := h
-  have e : ∀ n, n < 41 → g' n = g n := he
-  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (h : BaseAt c j g d) (he : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 80) → g' n = g n) : BaseAt c j g' d := by
+  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10, hrl, htp⟩ := h
+  have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 80) → g' n = g n := he
+  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_⟩ <;>
     simp only [e 2 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
       e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 32 (by decide),
-      e 33 (by decide), e 34 (by decide), e 40 (by decide)] <;> assumption
+      e 33 (by decide), e 34 (by decide), e 40 (by decide), e 62 (by decide), e 63 (by decide),
+      e 64 (by decide), e 65 (by decide), e 66 (by decide), e 67 (by decide), e 68 (by decide),
+      e 69 (by decide), e 78 (by decide), e 79 (by decide)] <;> assumption
 
 /-- **The fact at cut `j`**: its base part and its phase-memory part. -/
 def fact [Kraken.Labels] (c : Call) (PM : PMem) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -249,11 +264,11 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
       (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' :=
   Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim hσ hE hEk hB
 
-/-- **A ghost from `41` on set** at a cut, the fact kept: the base part names none of them, and the
-phase-memory part keeps the ghosts below `20`. -/
+/-- **A ghost from `41` to `61` or from `80` on set** at a cut, the fact kept: the base part names none of
+them, and the phase-memory part keeps the ghosts below `20`. -/
 theorem Call.upd {PM : PMem} (hPM : PMOk c PM) {A : Cut2} {i j : Nat} {x : BitVec 64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
-    (hj : 41 ≤ j) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
+    (hj : 41 ≤ j ∧ (j < 62 ∨ 80 ≤ j)) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
     At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) (setG g j x) st := by
   refine At2.update hA (by omega) hrs hS (fun _ => Iff.rfl)
     ⟨⟨hA.p.1.1, hA.p.1.2.of_low fun n hn => setG_ne (by omega)⟩, ?_⟩
