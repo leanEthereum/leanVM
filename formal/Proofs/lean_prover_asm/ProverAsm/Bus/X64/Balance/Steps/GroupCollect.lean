@@ -144,9 +144,16 @@ def Q2249 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 /-- **`driftsort_main<&LeafBlock>`** (2254): 21 or more pointers. -/
 def Q2254 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSortG 21 (2 ^ 64)
 
-/-- `xs` is `ps` stably sorted by their blocks' `offset`s (at `32`) in `d`, whatever key `d` gives them. -/
+/-- `key` gives the `offset`s (at `32`) of the blocks at `ps` in `d`. -/
+def OffKey (d : DataMem) (ps : List Nat) (key : Nat → Nat) : Prop :=
+  ∀ q ∈ ps, UsizeAt d (off (BitVec.ofNat 64 q) 32) (key q)
+
+/-- `xs` is `ps` stably sorted by their blocks' `offset`s in `d`. -/
 def OffSorted (d : DataMem) (xs ps : List Nat) : Prop :=
-  ∀ key : Nat → Nat, (∀ q ∈ ps, UsizeAt d (off (BitVec.ofNat 64 q) 32) (key q)) → xs = stableSort key ps
+  ∃ key, OffKey d ps key ∧ xs = stableSort key ps
+
+/-- The word at a block's `offset`. -/
+def offKey (d : DataMem) (q : Nat) : Nat := (word d (off (BitVec.ofNat 64 q) 32)).toNat
 
 /-- **Shape `i`'s blocks sorted by offset** (1884): the group's `Vec` holding them, so sorted. -/
 def Q1884 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
@@ -242,9 +249,53 @@ theorem gctx_region {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : M
 theorem ptrs_length (p : BitVec 64) (js : List Nat) : (ptrs p js).length = js.length := List.length_map _
 
 /-- One pointer is sorted. -/
-theorem offSorted_one {d : DataMem} {xs : List Nat} (h : xs.length = 1) : OffSorted d xs xs := fun key _ => by
-  match xs, h with
-  | [x], _ => simp [stableSort]
+theorem offSorted_one {d : DataMem} {xs : List Nat} {key : Nat → Nat} (h : xs.length = 1) (hk : OffKey d xs key) :
+    OffSorted d xs xs :=
+  ⟨key, hk, by match xs, h with | [x], _ => simp [stableSort]⟩
+
+/-- The blocks' array, in a block older than the group's buffer. -/
+theorem GrpV.arr1 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) :
+    ∃ L1, L = (b, 8 * cap) :: L1 ∧ InL L1 p (88 * ks.length) := by
+  obtain ⟨L1, hL, ⟨⟨L0, cap0, hL1, hblks, -⟩, -⟩, -⟩ := h
+  obtain ⟨x, hx, h1, h2⟩ := hblks.2.1
+  exact ⟨L1, hL, x, by rw [hL1]; simp [hx], h1, h2⟩
+
+/-- The blocks' array, in a block of the group's `Vec`'s blocks. -/
+theorem GrpV.arr {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) : InL L p (88 * ks.length) := by
+  obtain ⟨L1, hL, x, hx, h1, h2⟩ := h.arr1
+  exact ⟨x, by rw [hL]; exact List.mem_cons_of_mem _ hx, h1, h2⟩
+
+/-- The pointers increase. -/
+theorem ptrs_lt {p : BitVec 64} {N n : Nat} (hnw : NoWrap p (88 * N)) (hn : n ≤ N) (ks : List (Nat × Nat))
+    (i : Nat) : (ptrs p (refs ks i n)).Pairwise (· < ·) := by
+  unfold ptrs refs
+  rw [List.pairwise_map]
+  unfold NoWrap at hnw
+  refine List.Pairwise.imp_of_mem (fun {x y} hx hy hxy => ?_) (List.pairwise_lt_range.filter _)
+  have hx' := List.mem_range.mp (List.mem_filter.mp hx).1
+  have hy' := List.mem_range.mp (List.mem_filter.mp hy).1
+  rw [off_toNat (by omega), off_toNat (by omega)]
+  omega
+
+/-- **The blocks' `offset`s**, each a `usize` of a block of `L`. -/
+theorem offKey_of {σ0 σ : RtState} {m0 d : MachineData} {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L)
+    {p : BitVec 64} {N : Nat} (hin : InL L p (88 * N)) (hnw : NoWrap p (88 * N)) {n : Nat} (hn : n ≤ N)
+    (ks : List (Nat × Nat)) (i : Nat) : OffKey d.dmem (ptrs p (refs ks i n)) (offKey d.dmem) := by
+  intro q hq
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
+  have hj' := List.mem_range.mp (List.mem_filter.mp hj).1
+  obtain ⟨x, hx, h1, h2⟩ := hin
+  have hnw' := hnw
+  unfold NoWrap at hnw'
+  unfold offKey
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine usizeAt_of_bytes fun t ht => Sym.get?_of_word (fun u hu => ?_) ht
+  rw [off_add_ofNat, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  refine (blk_byte hB ⟨x, hx, ?_, ?_⟩).2.2 <;> rw [← off, off_toNat (by omega)] <;> omega
 
 /-- The blocks' array does not wrap. -/
 theorem GrpV.nw {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
@@ -836,7 +887,7 @@ theorem e1849_1884 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, _,
     ⟨by rw [g1020]; exact hV', by rw [hg', hσ]; exact h1034, by rw [ptrs_length, hg', hσ]; exact h1076⟩,
-    offSorted_one (by rw [ptrs_length]; omega)⟩
+    offSorted_one (by rw [ptrs_length]; omega) (offKey_of hs'.2.2.1 hV'.arr hV'.nw (Nat.le_refl _) ks i)⟩
 
 /-- **The last block pushed** (1871 to a sort, 2249 or 2254): `lo ≤ len < hi`. -/
 theorem e1871_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
@@ -903,7 +954,7 @@ theorem e1871_1884 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, _,
     ⟨by rw [g1020]; exact hV, by rw [hg', hσ]; exact h1034, by rw [ptrs_length, hln, hg', hσ]; exact inc_len h41⟩,
-    offSorted_one (by rw [ptrs_length]; omega)⟩
+    offSorted_one (by rw [ptrs_length]; omega) (offKey_of hs'.2.2.1 hV.arr hV.nw (Nat.le_refl _) ks i)⟩
 
 /-- **The shape's first block** (`c1835`): after `malloc(32)`, at 1836. -/
 theorem step_c1835 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)

@@ -420,19 +420,23 @@ theorem w2243_ok : (run code jumpTargets cutsB c2243.i c2243.S).all (walkB c2243
   rw [w2243]; heavy_decide
 
 theorem w2249_ok : (run code jumpTargets cutsB c2249.i c2249.S).all (walkB c2249
-    [.callTo { B := c2250, p := 7, res := [] }]) = true := by
+    [.callTo
+      { B := c2250, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
+        args := [(.rdi, .var 32), (.rsi, .var 31)] }]) = true := by
   rw [w2249]; heavy_decide
 
 theorem w2250_ok : (run code jumpTargets cutsB c2250.i c2250.S).all (walkB c2250
-    [.edge c1884 7]) = true := by
+    [.edge c1884 7 (some []) (some [])]) = true := by
   rw [w2250]; heavy_decide
 
 theorem w2254_ok : (run code jumpTargets cutsB c2254.i c2254.S).all (walkB c2254
-    [.callTo { B := c2255, p := 7, res := [] }]) = true := by
+    [.callTo
+      { B := c2255, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
+        args := [(.rdi, .var 32), (.rsi, .var 31)] }]) = true := by
   rw [w2254]; heavy_decide
 
 theorem w2255_ok : (run code jumpTargets cutsB c2255.i c2255.S).all (walkB c2255
-    [.edge c1884 7]) = true := by
+    [.edge c1884 7 (some []) (some [])]) = true := by
   rw [w2255]; heavy_decide
 
 theorem w2280_ok : (run code jumpTargets cutsB c2280.i c2280.S).all (walkB c2280

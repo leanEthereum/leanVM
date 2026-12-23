@@ -96,17 +96,16 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
 
-/-- **A slice of a block of `L`** as a callee's region: off its stack, none of the runtime's, apart from the GOT
+/-- **A range within a block of `L`** as a callee's region: off its stack, none of the runtime's, apart from the GOT
 slots. -/
-theorem slice_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d : MachineData}
+theorem sub_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {σ : RtState} {L : List (BitVec 64 × Nat)}
-    (hB : Blocks σ0 m0 σ d L) (hpre : RtPre rt Sr σ d) {b : BitVec 64} {cap n : Nat} (hmem : (b, cap) ∈ L)
-    (hn : n ≤ cap) : Regions σ d Sr [(b, n)] := by
+    (hB : Blocks σ0 m0 σ d L) (hpre : RtPre rt Sr σ d) {x : BitVec 64 × Nat} (hmem : x ∈ L) {b : BitVec 64}
+    {n : Nat} (h1 : x.1.toNat ≤ b.toNat) (h2 : b.toNat + n ≤ x.1.toNat + x.2) : Regions σ d Sr [(b, n)] := by
   obtain ⟨-, ⟨-, hnw, -⟩, hlive⟩ := hB.2 _ hmem
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hnw' := hnw
   unfold NoWrap at hnw'
-  dsimp only at hnw'
   refine ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩
   rw [List.mem_singleton] at hr
   subst hr
@@ -120,11 +119,20 @@ theorem slice_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
     unfold Apart at hap ⊢
     dsimp only at hap ⊢
     omega
-  · refine (blk_byte hB ⟨_, hmem, ?_, ?_⟩).2.1 <;> dsimp only <;> rw [off_toNat (by omega)] <;> omega
+  · refine (blk_byte hB ⟨_, hmem, ?_, ?_⟩).2.1 <;> dsimp only at hi ⊢ <;> rw [off_toNat (by omega)] <;> omega
   · refine hpre.2.2.2.2.1.2.1 _ hlive l hl i hi ?_
-    unfold InRange at hin ⊢
     dsimp only at hin ⊢
+    rw [inRange_iff (by omega)] at hin
+    rw [inRange_iff (by omega)]
     omega
+
+/-- **A slice of a block of `L`** as a callee's region: off its stack, none of the runtime's, apart from the GOT
+slots. -/
+theorem slice_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {σ : RtState} {L : List (BitVec 64 × Nat)}
+    (hB : Blocks σ0 m0 σ d L) (hpre : RtPre rt Sr σ d) {b : BitVec 64} {cap n : Nat} (hmem : (b, cap) ∈ L)
+    (hn : n ≤ cap) : Regions σ d Sr [(b, n)] :=
+  sub_regions h hSr hd hB hpre hmem (Nat.le_refl _) (by dsimp only; omega)
 
 /-- The call to a sort, returning at `B`. -/
 def sortCall (B : Cut2) : CallB :=
