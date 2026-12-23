@@ -57,16 +57,17 @@ theorem FlagsAt.weak {d : DataMem} {st : Builder} {fp : Option (BitVec 64 × Nat
   | none, h => exact h.1
   | some _, ⟨b, h1, h2, h3, h4, _⟩ => exact ⟨b, h1, h2, h3, h4⟩
 
-/-- **`AbsorbPre` but the counters' `Stage`** (`FlagsAtW` for `FlagsAt`): what `absorb`'s run to its call of
-`complete` needs, which holds also while other claims are mid-block. -/
+/-- **`AbsorbPre` but the counters' `Stage`** (`FlagsAtW` for `FlagsAt`), and of its buffers' liveness only the
+bound it gives the nodes' buffer (`NodesBound`): what `absorb`'s run to its call of `complete` needs, which holds
+also while other claims are mid-block, from memory that represents the model (no claim of the job's heap keeps the
+builder's buffers live). -/
 def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
   let rs := (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
-    FlagsAtW m.dmem st fp done ∧ LeafOk st.leaves ∧
-    (∀ r ∈ (builderRegions (reg m .rdi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧
+    FlagsAtW m.dmem st fp done ∧ LeafOk st.leaves ∧ NodesBound st ∧
     (reg m .rsi).toNat = first ∧ first ≤ st.numLeaves ∧ (reg m .rcx).toNat = xs.length ∧
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
@@ -76,8 +77,15 @@ def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st
 theorem AbsorbPre.weak [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder}
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
     {first : Nat} {xs : List K} {m : MachineData} (h : AbsorbPre rt S lanes σ st np up ups fp done first xs m) :
-    AbsorbPreW rt S lanes σ st np up ups fp done first xs m :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, FlagsAt.weak h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+    AbsorbPreW rt S lanes σ st np up ups fp done first xs m := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hlive, h9⟩ := h
+  refine ⟨h1, h2, h3, h4, h5, FlagsAt.weak h6, h7, ?_, h9⟩
+  -- the nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`)
+  unfold NodesBound
+  rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
+  · rw [h0]; decide
+  · exact (h1.2.2.1.2.2 _ (hlive (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) (by simp [builderRegions])
+      hpos)).2.2.2.1
 
 /-- The builder's buffers (its regions but itself), which `absorb`'s callees write. -/
 abbrev Xa (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
@@ -104,9 +112,6 @@ theorem apre_flags (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
     FlagsAtW m0.dmem st fp done := h.2.2.2.2.2.1
 theorem apre_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : LeafOk st.leaves :=
   h.2.2.2.2.2.2.1
-theorem apre_live (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
-    ∀ r ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, 0 < r.2 → r ∈ σ0.live :=
-  h.2.2.2.2.2.2.2.1
 theorem apre_first (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     (reg m0 .rsi).toNat = first := h.2.2.2.2.2.2.2.2.1
 theorem apre_firstN (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
@@ -133,13 +138,8 @@ theorem apre_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
     List.sublist_append_left _ _
   exact ⟨fun r hr => h1 r (hs.subset hr), h2.sublist hs⟩
 
-/-- The nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`). -/
-theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st := by
-  unfold NodesBound
-  rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
-  · rw [h0]; decide
-  · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
-      (by simp [builderRegions]) hpos)).2.2.2.1
+theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st :=
+  h.2.2.2.2.2.2.2.1
 
 /-- The GOT slots of `absorbGot` (`gotAt_of_regions`). -/
 theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :

@@ -10,7 +10,8 @@ registers and its own frame unchanged, its memory another (`d'`). `At2.reanchor`
 no memory (`symFree`: its registers, words, aliases and bounds) holds at `d'` for the entry state `m0` with
 its memory `d'`, when `d'` keeps every byte that was data memory, agrees with the old memory on the template's
 words and holds the return address at the entry's stack pointer, given the new frame's outer and born
-conditions and facts. The ghosts stay.
+conditions and facts. The ghosts stay. `At2.reanchorAt`: the same with an entry memory `dA` other than `d'`,
+agreeing with it outside the new frame's outer memory and heap part.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -124,26 +125,31 @@ variable [Host] {k fsz : Nat} {m0 : MachineData} {Out Out' : BitVec 64 → Prop}
   {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {C : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **A cut at other memory**: a template that reads no memory (`hC`) holds at `d'` with the entry's memory
-`d'` when `d'` keeps the old memory's data memory, agrees with it on the template's words and holds the
-return address at the entry's stack pointer, given the new frame's outer and born conditions and facts. -/
-theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : DataMem}
-    (hk : Kept st.data.dmem d')
+/-- **A cut at other memory, from another anchor**: a template that reads no memory (`hC`) holds at `d'` for
+the entry state `m0` with the entry's memory `dA`, when `d'` keeps the old memory's data memory and `dA`'s,
+agrees with `dA` outside the new frame's outer memory and heap part (a byte the cut's own run changed, as
+the block's flag a claim set, stays outer), agrees with the old memory on the template's words, and `dA`
+holds the return address at the entry's stack pointer, given the new frame's outer and born conditions and
+facts. -/
+theorem At2.reanchorAt (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {dA d' : DataMem}
+    (hk : Kept st.data.dmem d') (hkA : Kept dA d')
+    (hfr : SameOutside dA d' fun a => H' g a ∨ Out' a)
     (hag : ∀ w ∈ C.words, ∀ i < w.n,
       d'.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
         st.data.dmem.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
-    (hret : word d' (rspOf m0) = g 16)
+    (hret : word dA (rspOf m0) = g 16)
     (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (C.regions g)[r]? = some (b, n) →
       r ∉ C.born → ∀ i < n, ¬Out' (b + BitVec.ofNat 64 i))
     (hborn : ∀ r ∈ C.born, ∀ b n, (C.regions g)[r]? = some (b, n) → ∀ i < n,
-      Out' (b + BitVec.ofNat 64 i) ∨ d'.get? (b + BitVec.ofNat 64 i) = none)
+      Out' (b + BitVec.ofNat 64 i) ∨ dA.get? (b + BitVec.ofNat 64 i) = none)
     (hP : P' g { st.data with dmem := d' }) :
-    At2 k { m0 with dmem := d' } fsz Out' H' C P' g ⟨{ st.data with dmem := d' }, st.pc⟩ := by
+    At2 k { m0 with dmem := dA } fsz Out' H' C P' g ⟨{ st.data with dmem := d' }, st.pc⟩ := by
   obtain ⟨hregs, hwords, hal, hbd, hvr⟩ := hC
   have henv : C.envAt k g { st.data with dmem := d' } = { C.envAt k g st.data with mem0 := d' } := rfl
   have hm := hA.m
   have hwf := hA.wf
-  refine ⟨hA.pc, ⟨hA.fixed.regs, hret.symm, hA.fixed.base⟩, ?_, ?_, fun _ h => h, fun _ _ => rfl, hout, hborn, hP⟩
+  refine ⟨hA.pc, ⟨hA.fixed.regs, hret.symm, hA.fixed.base⟩, ?_, ?_, hkA,
+    fun a ha => hfr a fun h => ha (.inr (h.elim (.inl) (.inr ∘ .inl))), hout, hborn, hP⟩
   · rw [henv]
     exact ⟨hwf.noWrap, fun r b n h i hi => hk _ (hwf.mapped r b n h i hi), hwf.disjointOf⟩
   · rw [henv]
@@ -185,6 +191,21 @@ theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : D
       rw [hvr] at h
       cases h
 
+
+/-- **A cut at other memory**: `At2.reanchorAt` with the machine's memory `d'` as the entry's. -/
+theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : DataMem}
+    (hk : Kept st.data.dmem d')
+    (hag : ∀ w ∈ C.words, ∀ i < w.n,
+      d'.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        st.data.dmem.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
+    (hret : word d' (rspOf m0) = g 16)
+    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (C.regions g)[r]? = some (b, n) →
+      r ∉ C.born → ∀ i < n, ¬Out' (b + BitVec.ofNat 64 i))
+    (hborn : ∀ r ∈ C.born, ∀ b n, (C.regions g)[r]? = some (b, n) → ∀ i < n,
+      Out' (b + BitVec.ofNat 64 i) ∨ d'.get? (b + BitVec.ofNat 64 i) = none)
+    (hP : P' g { st.data with dmem := d' }) :
+    At2 k { m0 with dmem := d' } fsz Out' H' C P' g ⟨{ st.data with dmem := d' }, st.pc⟩ :=
+  At2.reanchorAt hA hC hk (fun _ h => h) (fun _ _ => rfl) hag hret hout hborn hP
 end
 
 end
