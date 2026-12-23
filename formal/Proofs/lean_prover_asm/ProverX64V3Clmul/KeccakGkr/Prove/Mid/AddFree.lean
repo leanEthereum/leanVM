@@ -57,10 +57,11 @@ theorem PAcc.keep (he : Entry c) (h : PAcc c sp g d) (hk : Kept d.dmem d'.dmem)
   exact ⟨h.k.keep (hag.of_sub fun b hb ↦ by simp [blk1239, hb]) (by rw [hmuL]; exact hmu) hdf,
     h.ai.keep hag, h.acc, h.run.keep he hk hs hW⟩
 
-/-- **`PAcc` with other ghosts**, the same below `122` but the table's (`93`). -/
-theorem PAcc.congr (h : PAcc c sp g d) (e : ∀ i < 122, i ≠ 93 → g' i = g i) : PAcc c sp g' d := by
-  have e' : ∀ i, i < 93 ∨ (93 < i ∧ i < 122) → g' i = g i := fun i hi ↦
-    e i (by omega) (by omega)
+/-- **`PAcc` with other ghosts**, the same at those it reads (`30` to `59`, `80` to `89`, `116` to
+`121`). -/
+theorem PAcc.congrL (h : PAcc c sp g d)
+    (e' : ∀ i, (30 ≤ i ∧ i < 60) ∨ (80 ≤ i ∧ i < 90) ∨ (116 ≤ i ∧ i < 122) → g' i = g i) :
+    PAcc c sp g' d := by
   obtain ⟨hk, hai, hacc, hrun⟩ := h
   have e30 := e' 30 (by omega); have e31 := e' 31 (by omega); have e56 := e' 56 (by omega)
   have e35 := e' 35 (by omega); have e36 := e' 36 (by omega); have e37 := e' 37 (by omega)
@@ -82,6 +83,10 @@ theorem PAcc.congr (h : PAcc c sp g d) (e : ∀ i < 122, i ≠ 93 → g' i = g i
   rw [← hacc]
   simp only [accOf, e' 116 (by omega), e' 117 (by omega), e' 118 (by omega), e' 119 (by omega),
     e' 120 (by omega), e' 121 (by omega)]
+
+/-- **`PAcc` with other ghosts**, the same below `122` but the table's (`93`). -/
+theorem PAcc.congr (h : PAcc c sp g d) (e : ∀ i < 122, i ≠ 93 → g' i = g i) : PAcc c sp g' d :=
+  h.congrL fun i hi ↦ e i (by omega) (by omega)
 
 end
 

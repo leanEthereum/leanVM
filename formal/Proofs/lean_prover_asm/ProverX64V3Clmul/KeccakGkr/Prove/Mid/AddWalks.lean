@@ -1,6 +1,10 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddCuts
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddRed
+public import NativeRustcProverX64.Transcript.Proof.ObserveExec
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddRed
+public meta import NativeRustcProverX64.Transcript.Proof.ObserveExec
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddCuts
@@ -171,6 +175,24 @@ theorem e1651a : ∀ k < 4, edgeOkF 18 (σCv (w1610S k 1) ++ σSlot) (c1610k k) 
 theorem e1651a_cov : ∀ k < 4, ((c1610k k).dirty ++ limA).all
     (covered (σCv (w1610S k 1) ++ σSlot) [] (c1610k k) c1651) = true := by
   heavy_decide
+/-- The walks' writes from `.LBB220_291`: the frame below the first claim's `mu`, the sponge's
+state. -/
+@[expose] def limSlot : List (Nat × Nat × Nat) := [(0, 8, 1576), (3, 0, 240)]
+
+/-- **The slot's store**: the reduced scalar (`cA 0`, `cA 1`, `c2A`) and its tag at lane `4 k` of
+the sponge's state, the count incremented (`stored`); `c_0`, `c_1` at code `416`, `c_2` in RBX;
+the writes within `limSlot`. -/
+theorem w1610_store : ∀ k < 4, ∀ i < 2, (∀ j < 240, findWrite 3 j (w1610S k i).mem =
+      NativeRustcProverX64.Transcript.Observe.stored cntA (cA 0) (cA 1) c2A k j) ∧
+    wOfA (w1610S k i) 0 432 = cA 0 ∧ wOfA (w1610S k i) 0 440 = cA 1 ∧
+    regOf (w1610S k i) .rbx = c2A ∧ writesWithin (w1610S k i) limSlot = true := by
+  heavy_decide
+
+/-- The room's test, on the proof's capacity and length (the leaves' condition). -/
+@[expose] def roomC : SBool :=
+  (SBool.cmp .ult .W64 (.bin .sub .W64 (.load 3 240 8) (.load 3 256 8)) (.lit 23)).or
+    (SBool.cmp .eq .W64 (.bin .sub .W64 (.load 3 240 8) (.load 3 256 8)) (.lit 23))
+
 theorem w1610_ok : ∀ k < 4, (w1610S k 0).reg .rsp = some (.ptr 0 8) ∧
     (w1610S k 0).reg .rdi = some (.ptr 3 240) ∧ (w1610S k 0).reg .rdx = some (.lit 24) ∧
     writesWithin (w1610S k 0) limA = true ∧ writesWithin (w1610S k 1) limA = true := by

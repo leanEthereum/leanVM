@@ -115,9 +115,6 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
-/-- The walks' writes from `.LBB220_291`: the frame below the first claim's `mu`, the state. -/
-@[expose] def limSlot : List (Nat × Nat × Nat) := [(0, 8, 1576), (3, 0, 240)]
-
 /-- **After the store**: from `c1610k n` (the count `n`), a leaf whose writes stay in `limSlot`
 and store the reduced scalar (`stored`): the accumulators' facts on the observed sponge. -/
 theorem slot_state (he : Entry c) {n : Nat} {g : Nat → BitVec 64} {st st1 : MachineState}
