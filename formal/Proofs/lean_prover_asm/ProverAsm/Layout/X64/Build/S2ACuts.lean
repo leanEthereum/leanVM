@@ -56,6 +56,10 @@ def σOfX (ex : List Nat) (B : Cut2) (S : SState) : List (Nat × Sym) :=
 /-- The regions an edge from `A` to `B` inherits: the fewer of theirs. -/
 def pOf (A B : Cut2) : Nat := min A.rs.length B.rs.length
 
+/-- **A walk's writes from `A` in `split_stack`**: its dirty ranges but the `Pool`'s, which `split_stack` never
+writes, so that the runtime along the fragment keeps across the walk (`RunOk.walk`). -/
+def limS2 (A : Cut2) : List (Nat × Nat × Nat) := A.dirty.filter fun q => q.1 != rPool
+
 /-- **A leaf of a walk from `A` is an edge** to the cut `tgt` gives at its directive (ghosts `σOfX`, the regions
 past `A`'s new), a call of `malloc` returning to `A.ret` (RAX the result ghost `res`, the cut there), or a call of a
 stop entry, RSP 8 into the frame; `A`'s dirty ranges and the walk's writes `lim` in the target's. -/

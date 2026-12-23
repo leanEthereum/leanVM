@@ -281,9 +281,10 @@ then `mu`, `n_lanes`, the `taus` and the `rows`, all `0`. -/
 def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 210, pl.toNat, 210] ++ List.replicate 14 0
 
 /-- The execution's 37 words: no page (the dangling `8`), the memory's length `1`; no unconstrained read (the
-dangling `4`); six empty tables of rows; one bytecode count at `bc`; `counts`, `cycles`, `mem_used` `0`. -/
+dangling `4`); six empty tables of rows; one bytecode count at `bc`, `0`; `counts` `1`, past it; `cycles`,
+`mem_used` `0`. -/
 def execWs : List Nat :=
-  [0, 8, 0, 1, 0, 4, 0] ++ (List.replicate 6 [0, 8, 0, 0]).flatten ++ [1, bc.toNat, 1, 0, 0, 0]
+  [0, 8, 0, 1, 0, 4, 0] ++ (List.replicate 6 [0, 8, 0, 0]).flatten ++ [1, bc.toNat, 1, 1, 0, 0]
 
 /-- The placements' words: `Some` (tag `1`), `variable_count` `3`, `index` `0` and `8`; then `None` (tag `0`). -/
 def plWs : List Nat := [1, 3, 0, 0, 0, 0, 1, 3, 8, 0, 0, 0] ++ List.replicate (3 * 206) 0
@@ -683,7 +684,7 @@ def argsB : BuildArgs where
   urCap := 0
   trace := trace0
   bytecodeCount := #[0]
-  counts := 0
+  counts := 1
   cycles := 0
   memUsed := 0
   prog := #[.xor 0 0 0]
@@ -977,8 +978,22 @@ theorem build_pre :
       split <;> rfl,
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
-    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), by decide,
-    by decide⟩
+    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)),
+    ⟨by decide, by decide, by decide, fun c p h ↦ by
+      change pls.getD c none = some p at h
+      rw [List.getD_eq_getElem?_getD] at h
+      rcases hc : pls[c]? with _ | x <;> rw [hc] at h
+      · cases h
+      · have hm := List.mem_of_getElem? hc
+        rw [show x = some p from h] at hm
+        simp [pls] at hm
+        rcases hm with rfl | rfl <;> decide⟩, fun i hi ↦ by
+      obtain rfl : i = 0 := by change i < 1 at hi; omega
+      decide, fun i hi ↦ by
+      obtain rfl : i = 0 := by change i < 1 at hi; omega
+      decide, fun p h ↦ by
+      change pls.getD 4 none = some p at h
+      cases h.symm.trans (rfl : pls.getD 4 none = none)⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]

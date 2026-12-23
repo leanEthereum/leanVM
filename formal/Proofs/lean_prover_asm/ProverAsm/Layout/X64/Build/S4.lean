@@ -84,12 +84,13 @@ theorem fillStep4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   cPd_step hp h hS8 hSl hfs htb hRO₂ ht (wkT_ok ht).2.2.1 hA (hkin t ht) (hbufB t ht g st hA)
     (fillCall4_of h hS8 hSl hRO₂ ht hA (hc4 t ht g st hA) hwap (hbufB t ht g st hA) (hM t ht))
 
-/-- D4's start (`c5`) with the buffers after the six tables' fills, or a stop. -/
+/-- D4's start (`c5`) with the buffers after the six tables' fills and the memory's four windows (`Win5`), or a
+stop. -/
 def Done4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (st : MachineState) :
     Prop :=
   (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) c5
-    (PF2 R₂ σs T sc pool wp k tb m0 M 6) g st) ∨ AtStop st
+    (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ Win5 a M g) g st) ∨ AtStop st
 
 /-- **The tables' loop from table `t`'s head** (`cH t`) to D4's start. -/
 theorem loop4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -111,7 +112,8 @@ theorem loop4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
     have next : ∀ st2, (t < 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
         (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨
         (t = 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-          (fun _ _ => False) c5 (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g st2) ∨ AtStop st2 →
+          (fun _ _ => False) c5 (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M (t + 1) g d ∧ Win5 a M g) g st2) ∨
+        AtStop st2 →
         Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M) st2 := by
       rintro st2 (⟨ht5, g2, hA2⟩ | ⟨rfl, hA2⟩ | hs)
       · exact ih (t + 1) (by omega) (by omega) g2 st2 hA2

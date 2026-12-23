@@ -81,7 +81,7 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     next h6 =>
       obtain rfl : j = 2158 := by simpa using h6
       simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩)))))
+      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1.1, h.1.1.2, h.1.2⟩)))))
     cases h
   | call l r =>
     dsimp only at h ⊢
@@ -110,6 +110,19 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
       exact .inr (.inr (.inr (.inr (.inr h1.2))))
     cases h
   | _ => cases h
+
+omit [Kraken.Labels] in
+/-- **An edge to `c5`** `leafS4Ok` accepts holds the first four windows (`win5Ok`). -/
+theorem leafS4_win5 {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = true) (hs : lf.stop = .at 2158) :
+    win5Ok lf = true := by
+  rcases lf with ⟨cs, S', stop⟩
+  dsimp only at hs
+  subst hs
+  unfold leafS4Ok at h
+  simp only [show stopSites.contains 2158 = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
+    show (2158 == 2022) = false from rfl, show (2158 == 2027) = false from rfl,
+    show (2158 == 2060) = false from rfl, Bool.and_eq_true] at h
+  exact h.2
 
 omit [Kraken.Labels] in
 /-- A call leaf `leafS4Ok` accepts returns to its cut's `ret`. -/
@@ -423,7 +436,8 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       rcases hx with e | ⟨hx, -⟩
       · exact hsz.2.2 (congrArg Prod.snd e)
       · rw [(blocks_fillsTo _ _ _ _ 0).1] at hx
-        exact hpo' hx) hpost hlive hkb
+        exact hpo' hx) hpost hlive hkb (gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
+        fun q hq => .inr (.inl ⟨_, hf1, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (Ne.symm hne)) hk2), h165''⟩
@@ -665,6 +679,8 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hbl (fun x hx => fne (hB41.fresh hW hx).1.2.1) hpost hlive hkb
+      (gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
+        fun q hq => .inr (.inr ⟨_, tkB_sub hbt, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hb.2.1 (e ▸ hbs)) hk2), h165''⟩
