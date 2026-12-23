@@ -427,20 +427,112 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
 
 end
 
+/-! ## A weak return of `complete` -/
+
+/-- **`absorb`'s regions at its cuts from the claim on** (`rs3`), from its entry `m0`: its frame and return slot,
+the builder's `328` bytes and `memcpy`'s GOT slot. -/
+def absorbProt [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) : Prop :=
+  InRange (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 8) a ∨ InRange (reg m0 .rdi) 328 a ∨
+    InRange (gotAddr "memcpy") 8 a
+
+/-- **A weak return**, from `m` to `m'`: the callee-saved registers and mapped memory kept, the direction flag
+clear and the bytes `Prot` unchanged; nothing of the model. -/
+def RetW (Prot : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ m'.df = false ∧ ∀ a, Prot a → m'.dmem.get? a = m.dmem.get? a
+
+/-- **`absorb` back at `cC` from a weak return of `complete`** (called at `m`): `absorb`'s cut `cC`, from its
+entry `m0`, with any change outside its regions as outer memory and only the direction flag known. -/
+def BackW [Host] (k : Nat) (m0 : MachineData) (σ0 : RtState) (S : Nat) (X : BitVec 64 → Prop) (m : MachineData)
+    (s : MachineState) : Prop :=
+  RetW (absorbProt m0) m s.data →
+    ∃ g', AtF k m0 fsz σ0 S (fun a => X a ∨ ¬ absorbProt m0 a) cC (fun _ d => d.df = false) g' s
+
+/-- **A cut with more outer memory**: `Out'` holds `Out` and no byte of a region the cut does not bear. -/
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.weakenOut [Host] {k fsz : Nat} {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {C : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz Out H C P g st) {Out' : BitVec 64 → Prop} (hO : ∀ a, Out a → Out' a)
+    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (C.regions g)[r]? = some (b, n) → r ∉ C.born →
+      ∀ i < n, ¬ Out' (b + BitVec.ofNat 64 i)) :
+    At2 k m0 fsz Out' H C P g st :=
+  { hA with
+    frame := hA.frame.mono fun _ h ↦ h.elim .inl fun h ↦ h.elim (.inr ∘ .inl) fun h ↦
+      h.elim (fun h ↦ .inr (.inr (.inl (hO _ h)))) (.inr ∘ .inr ∘ .inr)
+    outer := hout
+    born := fun r hr b n hb i hi ↦ (hA.born r hr b n hb i hi).imp_left (hO _) }
+
+/-- **The call of `complete` gives `absorb`'s weak return** (`BackW`): at a call from a cut `A` of `absorb` whose
+regions are `absorb`'s (`rs3`), to `cC` (`hok`, the cut's writes covered by `cC`'s, `hcov`), every weak return
+of the call lands at `cC` with the outer memory all but `absorb`'s regions (`At2.call_result`). -/
+theorem backW_of_call [Host] {k : Nat} {m0 : MachineData} {σ0 : RtState} {S : Nat} {X : BitVec 64 → Prop}
+    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    {Sy : SState} (hA : AtF k m0 fsz σ0 S X A P g s0) (hm : Match (A.envAt k g s0.data) Sy s1.data)
+    (hreg : (A.envAt k g s0.data).regions =
+      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)])
+    (hok : callOk2 [] [] [] A cC 3 Sy limF [] [] = true)
+    (hcov : ∀ (d : MachineData) a, InLim (A.envAt k g s0.data) (A.dirty ++ limF ++ []) a →
+      InLim (cC.envAt k (gC [] [] [] (A.envAt k g s0.data) d) d) cC.dirty a)
+    (hret : retOf s1.data = Host.addrOf (k + cC.i)) :
+    ∀ s2 : MachineState, s2.pc = retOf s1.data → rspOf s2.data = rspOf s1.data + 8#64 →
+      BackW k m0 σ0 S X s1.data s2 := by
+  intro s2 hpc2 hsp2 hw
+  have hprot : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g s0.data).regions[r]? = some (b, n) →
+      ∀ i < n, absorbProt m0 (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦ by
+    rw [hreg] at hb
+    match r, hb with
+    | 0, hb =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inl (Runtime.inRange_add hi)
+    | 1, hb =>
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inr (.inl (Runtime.inRange_add hi))
+    | 2, hb =>
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inr (.inr (Runtime.inRange_add hi))
+  have hA' : At2 k m0 fsz (OutF σ0 S fsz m0 (fun a => X a ∨ ¬ absorbProt m0 a)) (fun _ _ => False) A P g s0 :=
+    hA.weakenOut (fun a h ↦ by
+        unfold OutF at h ⊢
+        rcases h with h | h | h
+        exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h))])
+      fun r b n hb hr i hi h ↦ by
+        have ho := hA.outer r b n hb hr i hi
+        unfold OutF at h ho
+        rcases h with h | h | h | h
+        · exact ho (.inl h)
+        · exact ho (.inr (.inl h))
+        · exact ho (.inr (.inr h))
+        · exact h (hprot r b n hb i hi)
+  refine ⟨_, At2.call_result hA' hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF)
+    (clim := []) (cp := []) (H' := fun _ _ => False) (P' := fun _ d => d.df = false)
+    (Rc := fun a => ¬ absorbProt m0 a) hok (hpc2.trans hret) hsp2 hw ?_⟩
+  rintro st2 ⟨⟨hsv, hkept⟩, hdf2, hsame⟩
+  refine ⟨⟨by intro a ha; exact hsame a (Classical.byContradiction fun h ↦ ha (.inr (.inl h))),
+      fun a ha ↦ .inl (by unfold OutF; exact .inr (.inr (.inr ha))), fun r b n hb i hi h ↦ h (hprot r b n hb i hi),
+      hkept, hsv⟩,
+    (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
+    fun a h => h.elim (fun h => .inl (hcov _ a h)) (fun h => False.elim h), hdf2⟩
+
 /-- **At `complete`'s entry, called from `absorb`**: the arguments meet `CompletePre` for some builder and
-group, and every return from there in `CompletePost` goes on in `K`. -/
-def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (s : MachineState) : Prop :=
-  s.pc = Kraken.label! completeLabel ∧ ∃ st np up ups fp level first n,
+group, every return from there in `CompletePost` goes on in `K`, and every return goes on in `Kw` of the entry
+(`absorb`'s `BackW`, for a weak return). -/
+def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (Kw : MachineData → MachineState → Prop)
+    (s : MachineState) : Prop :=
+  s.pc = Kraken.label! completeLabel ∧ (∃ st np up ups fp level first n,
     CompletePre Sc lanes st np up ups fp level first n s.data ∧
     ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
-      CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2
+      CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2) ∧
+    ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 → Kw s.data s2
 
 /-- **`complete`'s contract runs the call**: from its entry to its continuation `K`. -/
-theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
-    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K s) :
+theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop}
+    {Kw : MachineData → MachineState → Prop} {s : MachineState}
+    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K Kw s) :
     Eventually (step1 Host.exe) K s := by
   obtain ⟨m, pc⟩ := s
-  obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h
+  obtain ⟨hpc, ⟨st, np, up, ups, fp, level, first, n, hP, hK⟩, -⟩ := h
   simp only at hpc
   subst hpc
   exact (hspec st np up ups fp level first n m hP).mono fun s' h => hK s' h.1 h.2.1 h.2.2

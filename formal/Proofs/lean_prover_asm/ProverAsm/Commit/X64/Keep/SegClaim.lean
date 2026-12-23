@@ -74,6 +74,8 @@ theorem start_seg {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuil
       ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
         (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
           (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
+        (∀ s2 : MachineState, s2.pc = retOf c.m0 → rspOf s2.data = rspOf c.m0 + 8#64 →
+          Absorb.BackW ka m0 σ0 S (Xa m0 st np up ups fp) c.m0 s2) ∧
         ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
           (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s0 := by
   refine (Absorb.cXs_step hpa h hS hA hnd).bind fun s ⟨g1, hA1⟩ ↦ ?_

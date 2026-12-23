@@ -91,7 +91,8 @@ theorem cS_intoIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
   cS_intoR (lift_segIn hRd hWr) hp h hC hS (leafR_segIn hRd hWr hleaf) hSl (hhm.toAbsorbR hRd hWr) hSh
     (memcpyR_segIn hRd hWr) hSm hSc hA

@@ -108,7 +108,8 @@ theorem closure_to_xchg {kc ka : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closur
 at `kq`, the machine reaches a stop, `absorb`'s epilogue `cC` (after `complete` returned), or `complete`'s
 `lock xadd` in a call `c` of `complete` from its entry, `Sc` bytes of stack and `hash_many_from_state_uninit`'s
 `S0`, its builder pinned to the one at the entry, its group's ghosts `20`, `21`, `22` the call's `n`, `level` and
-`first`, from whose every return in its contract the machine is at `cC`. -/
+`first`, from whose every return in its contract the machine is at `cC`, and from whose every weak return
+(`Absorb.BackW`) at `cC` with only the direction flag known. -/
 theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {m0 : MachineData}
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
@@ -125,11 +126,13 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
       ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
         (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
           (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
+        (∀ s2 : MachineState, s2.pc = retOf c.m0 → rspOf s2.data = rspOf c.m0 + 8#64 →
+          Absorb.BackW ka m0 σ0 S (Xa m0 st np up ups fp) c.m0 s2) ∧
         ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
           (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s0 := by
   refine (Absorb.cS_into hpa h hC hS hleaf hSl hhm hSh hmc hSm hSc hA).bind
     fun ⟨m, pc⟩ hs ↦ ?_
-  rcases hs with hs | ⟨hpc, st1, np1, up1, ups1, fp1, level, f, n, hP, hK⟩
+  rcases hs with hs | ⟨hpc, ⟨st1, np1, up1, ups1, fp1, level, f, n, hP, hK⟩, hKw⟩
   · exact .done _ (.inl hs)
   simp only at hpc
   let c : Complete.Call := ⟨Sc, S0, m, st1, np1, up1, ups1, fp1, level, f, n, (· = st1)⟩
@@ -148,6 +151,8 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
         ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
           (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
             (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
+          (∀ s2 : MachineState, s2.pc = retOf c.m0 → rspOf s2.data = rspOf c.m0 + 8#64 →
+            Absorb.BackW ka m0 σ0 S (Xa m0 st np up ups fp) c.m0 s2) ∧
           ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
             (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s :=
     fun j hj g s hA hg ↦ (to_xadd hpq hp.toPreC hHM hj hA).mono fun s h ↦ by
@@ -156,8 +161,8 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
       · exact .inl h
       · obtain ⟨g', hX, hj4, h20, h21, -, h22⟩ := h
         obtain ⟨e20, e21, e22⟩ := hg hj4
-        exact .inr (.inr ⟨c, rfl, rfl, rfl, hp.toPreC, hdone, g', hX, by rw [h20]; exact e20, by rw [h21]; exact e21,
-          by rw [h22]; exact e22⟩)
+        exact .inr (.inr ⟨c, rfl, rfl, rfl, hp.toPreC, hdone, hKw, g', hX, by rw [h20]; exact e20,
+          by rw [h21]; exact e21, by rw [h22]; exact e22⟩)
   rcases hs with ⟨g, hA, hg⟩ | ⟨g, hA⟩
   · exact hx 0 (by decide) g s hA fun _ ↦ hg
   · exact hx 6 (by decide) g s hA (by omega)

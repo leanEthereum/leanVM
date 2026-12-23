@@ -15,8 +15,7 @@ cuts whose facts are only the direction flag:
   leaf, without the model);
 - `cC_exitR`: from `absorb`'s `cC` with any outer memory `X`, the epilogue returns, memory changed only on
   `absorb`'s stack (`Absorb.absorb_exit_wR`'s walk, without the model);
-- `ret_tail`: `absorb`'s return is the sink closure's, after its tail jump (`Sink.Tail`);
-- `At2.weakenOut`: a cut holds with more outer memory, its regions still outside it.
+- `ret_tail`: `absorb`'s return is the sink closure's, after its tail jump (`Sink.Tail`).
 
 `cXa_exitIn` and `cC_exitIn` are the walks confined to sets that hold `complete`'s and `absorb`'s own accesses.
 -/
@@ -32,25 +31,6 @@ open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open LeanVM.Parameters
 
 @[expose] public section
-
-section
-variable [Host] {k fsz : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
-  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {C : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-  {g : Nat → BitVec 64} {st : MachineState}
-
-/-- **A cut with more outer memory**: `Out'` holds `Out` and no byte of a region the cut does not bear. -/
-theorem _root_.NativeRustcX64.Sym.Cfg.At2.weakenOut (hA : At2 k m0 fsz Out H C P g st)
-    {Out' : BitVec 64 → Prop} (hO : ∀ a, Out a → Out' a)
-    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (C.regions g)[r]? = some (b, n) → r ∉ C.born →
-      ∀ i < n, ¬ Out' (b + BitVec.ofNat 64 i)) :
-    At2 k m0 fsz Out' H C P g st :=
-  { hA with
-    frame := hA.frame.mono fun _ h ↦ h.elim .inl fun h ↦ h.elim (.inr ∘ .inl) fun h ↦
-      h.elim (fun h ↦ .inr (.inr (.inl (hO _ h)))) (.inr ∘ .inr ∘ .inr)
-    outer := hout
-    born := fun r hr b n hb i hi ↦ (hA.born r hr b n hb i hi).imp_left (hO _) }
-
-end
 
 /-! ## `complete`'s return, the unit not filled -/
 
