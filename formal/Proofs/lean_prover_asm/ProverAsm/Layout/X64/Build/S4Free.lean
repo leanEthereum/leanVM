@@ -47,7 +47,7 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     (lf.stop = .at 2027 ∧ A.i = 2022 ∧ edgeS4 [] A cF2 lf.S = true) ∨
     (lf.stop = .at 2060 ∧ A.i = 2027 ∧ edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S = true) ∨
     (lf.stop = .at 2060 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
-    (lf.stop = .at 2158 ∧ k = 5 ∧ edgeS4 (σ5 lf.S) A c5 lf.S = true) ∨
+    (lf.stop = .at 2158 ∧ k = 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 (σ5 lf.S) A c5 lf.S = true) ∨
     ∃ l r, lf.stop = .call l r ∧ r = A.ret ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
       ((l = "free" ∧ r = 2022 ∧ lf.S.reg .rdi = some (.var 211) ∧ (padCond, false) ∈ lf.conds ∧
           callS4 [] [] A cF1 lf.S [] = true) ∨
@@ -82,8 +82,8 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     split at h
     next h6 =>
       obtain rfl : j = 2158 := by simpa using h6
-      simp only [Bool.and_eq_true, beq_iff_eq] at h
-      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, h.1, h.2⟩)))))
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩)))))
     cases h
   | call l r =>
     dsimp only at h ⊢
@@ -554,8 +554,6 @@ theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 
 end
 
-end
-
 /-! ## The `Blocks`' buffer's `free` -/
 
 section
@@ -827,6 +825,8 @@ theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · have hr' : r = 0 := hr
     exfalso
     rcases hcall with ⟨-, h2, -⟩ | ⟨-, h2, -⟩ | h2 | h2 | h2 | h2 <;> omega
+
+end
 
 end
 
