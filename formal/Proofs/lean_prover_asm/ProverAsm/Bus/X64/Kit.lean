@@ -12,7 +12,7 @@ public import ProverAsm.Commit.X64.Mem
 # Lemmas a cut proof of a prover function shares
 
 Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, and the
-runtime's state along a function that allocates (`RtAt`, `NewBlk`), shared by the cut proofs of
+runtime's state along a function that allocates (`RtAt`, `NewBlk`) or dispatches (`RtAtM`), shared by the cut proofs of
 `gkr::coarsen` (`Coarsen/`) and `layout_of`'s `bytecode_block` closure (`LayoutOf/Bytecode`).
 -/
 
@@ -144,6 +144,13 @@ def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ :
     (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
+/-- `RtAt` along a function that dispatches on the pool, the workers' scratches holding `lines` at
+the entry: the runtime's memory also may be an entry line, which a dispatch hands back to it
+(`RtStep`). Its memory is what a call may change at the entry (`RtMem`). -/
+def RtAtM [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+    (lines : Nat → BitVec 64 × Nat) (σ : RtState) (d : MachineData) : Prop :=
+  rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧ ∀ a, σ.own a → RtMem σ0 T lines m0.dmem a
+
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
 runtime's at the entry or not data memory then, and not the runtime's now. -/
 def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
@@ -212,6 +219,21 @@ theorem RtAt.of_eq [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (he : ∀ a, d'.dme
     RtAt rt σ0 m0 σ d' :=
   h.frame (R := fun _ => False) (fun a _ => he a) (fun a ha => by rw [he]; exact ha)
     (fun _ h => h.elim) fun _ _ _ _ h => h
+
+/-- `RtAt` gives `RtAtM` for any lines. -/
+theorem RtAt.toM [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (T : Nat) (lines : Nat → BitVec 64 × Nat) :
+    RtAtM rt σ0 m0 T lines σ d :=
+  ⟨h.1, h.2.1, fun a ha => (h.2.2 a ha).imp_right .inl⟩
+
+/-- `RtAtM` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
+theorem RtAtM.frame [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat}
+    (h : RtAtM rt σ0 m0 T lines σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
+    RtAtM rt σ0 m0 T lines σ d' :=
+  ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
+    ⟨LibcWitness.LiveApart.kept h.2.1.1 hk,
+      LibcWitness.GotSlots.frame h.2.1.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2.2⟩
 
 end
 
