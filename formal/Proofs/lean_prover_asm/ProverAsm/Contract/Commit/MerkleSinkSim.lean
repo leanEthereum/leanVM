@@ -63,7 +63,7 @@ theorem merkleDone_iff {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Are
     unfold MerkleDone
     rw [hidx, hlen', hbytes _ hβ]
     cases done (first / 2 ^ cx.sh.b) <;> simp [ho, hβ]
-  · rw [(hoff ho).2]
+  · rw [(hoff ho).2 _ hβ]
     exact ⟨fun h ↦ absurd h.1 ho, fun h ↦ nomatch h⟩
 
 /-- **A block the flags do not mark is not done.** -/
