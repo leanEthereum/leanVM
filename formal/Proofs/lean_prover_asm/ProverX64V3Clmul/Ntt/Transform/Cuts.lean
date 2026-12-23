@@ -14,8 +14,12 @@ a callee's return address, the 568 bytes `subq` reserves, the six pushes and the
 RSP is its offset `8`, so the code's `o(%rsp)` is the region's offset `o + 8`. The regions of the entry, each with its base ghost: `1` the
 window at RDX (ghost `3`, `windowBytes`), `2` the table at RSI (ghost `4`, 48 bytes: its evaluations'
 `Vec` and its tables' `Vec`, `log_domain_size` the length at `40`), `3` the source at R8 (ghost `8`,
-32 bytes: the tag `3`, `Lanes`, the message's address and length, the lane count), `4` `TOPOLOGY`'s 20
-bytes (its two counts and its `Once` word, `0`: `TopologyAt`).
+32 bytes: the tag `3`, `Lanes`, the message's address and length, the lane count; `transform` writes it,
+the source being its own by-value copy), `4` the result at RDI (ghost `5`, 48 bytes), `5` `TOPOLOGY`'s 20
+bytes (its two counts and its `Once` word, `0`: `TopologyAt`). From the first cut on, region `6` is the
+stack argument, the sink's vtable (ghost `19`, 8 bytes above the return address, read-only): the frame's
+offset `632` is its alias, as `Bus.X64.LayoutOf.StackOffsets.Quicksort`'s stack argument, since directive
+843 reads it as `624(%rsp)`.
 
 The calls of stop entries (`stopSites`, every panic `transform` calls; `SpecOrStop` admits them) are cuts
 of their own.
@@ -75,22 +79,23 @@ def stopSites : List Nat :=
   [416, 1147, 1354, 1501, 1511, 1518, 1528, 1538, 1544, 1549, 1554, 1559, 1569, 1579, 1584, 1589, 1596, 1601, 1608, 1644, 1651, 1674, 1722, 1729, 1752, 1798, 1805, 1828, 1896, 1901, 1906, 1911, 1914, 1917]
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [66, 106, 140, 157, 180, 430] ++ stopSites
+def cuts : List Nat := [66, 106, 140, 157, 180, 196, 430] ++ stopSites
 
 /-- The frame's bytes below the return address: the six pushes, `subq $568` and a callee's return address. -/
 def fsz : Nat := 624
 
-/-- The entry's regions but the frame: the window, the table, the source. -/
-def rest0 : List (Nat × Nat) := [(Reg64.rdx.idx, 40), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32)]
+/-- The entry's regions but the frame: the window, the table, the source, the result. -/
+def rest0 : List (Nat × Nat) :=
+  [(Reg64.rdx.idx, 40), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
 
 /-- The entry's label regions: `TOPOLOGY`'s 20 bytes. -/
 def labs0 : List (Label × Nat) := [(ProverAsm.Runtime.topologyLabel, 20)]
 
-/-- The source's tag, `3` (`Lanes`, region `3`), and `TOPOLOGY`'s `Once` word, `0` (region `4`). -/
-def entryW : List Write := [⟨3, 0, 8, .lit 3⟩, ⟨4, 16, 4, .lit 0⟩]
+/-- The source's tag, `3` (`Lanes`, region `3`), and `TOPOLOGY`'s `Once` word, `0` (region `5`). -/
+def entryW : List Write := [⟨3, 0, 8, .lit 3⟩, ⟨5, 16, 4, .lit 0⟩]
 
 /-- **The entry.** -/
-def entry : Cut2 := Cut2.entry fsz rest0 labs0 entryW 0 [1, 2, 3, 4]
+def entry : Cut2 := Cut2.entry fsz rest0 labs0 entryW 0 [1, 2, 5]
 
 /-- The registers the prologue saved and the return address, in the frame. -/
 def savedW : List Write :=
@@ -100,24 +105,32 @@ def savedW : List Write :=
 /-- The table's address (`152(%rsp)`) and the sink's environment (`304(%rsp)`). -/
 def argW : List Write := [⟨0, 160, 8, .ptr 2 0⟩, ⟨0, 312, 8, .var 9⟩]
 
-/-- `num_ntts`, the window's word at `16`. -/
-def numS : Sym := .load 1 16 8
+/-- `num_ntts`, the window's word at `16` (ghost `29`, from `c66` on, the entry edge's load). -/
+def numS : Sym := .var 29
 
-/-- The fields of a template from the entry's regions: the frame dirty below the saved registers. -/
+/-- The stack argument's region (`6`, ghost `19`) and its alias, the frame's offset `632`. -/
+def stkR : Nat × Nat := (19, 8)
+
+/-- The stack argument's alias. -/
+def stkA : List (Sym × Nat × Int) := [(.ptr 0 632, 6, 0)]
+
+/-- The fields of a template from the entry's regions and the stack argument: the frame dirty below the
+return address (the pushes' words are `savedW`). -/
 def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 where
   i := i
-  rs := entry.rs
+  rs := entry.rs ++ [stkR]
   regs := (.rsp, .ptr 0 8) :: regs
   words := entryW ++ savedW ++ argW ++ words
-  dirty := [(0, 0, 576)]
+  dirty := [(0, 0, 624)]
   labels := entry.labels
-  ro := [1, 2, 3, 4]
+  ro := [1, 2, 5, 6]
+  aliases := stkA
 
 /-- **`.L…_11`** (directive `66`): the message's rows a lane block (ghost `20`, the quotient of its
 length by `n_lanes`, also at `208(%rsp)`), `log_d` in R13 (ghost `21`), the arguments in their registers. -/
 def c66 : Cut2 :=
-  base 66 [(.rdi, .var 5), (.rsi, numS), (.r8, .ptr 3 0), (.r9, .ptr 1 0), (.r12, .var 2), (.r13, .var 21),
-    (.r14, .lit 3)] [⟨0, 216, 8, .var 20⟩]
+  base 66 [(.rdi, .ptr 4 0), (.rsi, numS), (.r8, .ptr 3 0), (.r9, .ptr 1 0), (.r12, .var 2), (.r13, .var 21),
+    (.r14, .lit 3), (.r15, .var 15)] [⟨0, 216, 8, .var 20⟩]
 
 /-- `log_d` at `528(%rsp)`. -/
 def logW : List Write := [⟨0, 536, 8, .var 21⟩]
@@ -125,13 +138,13 @@ def logW : List Write := [⟨0, 536, 8, .var 21⟩]
 /-- **`.L…_22`** (directive `106`): RBX `log_d - start`, R15 the plan's first bound on a group's layers
 (ghost `22`). -/
 def c106 : Cut2 :=
-  base 106 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rdi, .var 5), (.rsi, numS), (.r8, .ptr 3 0),
+  base 106 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rdi, .ptr 4 0), (.rsi, numS), (.r8, .ptr 3 0),
     (.r9, .ptr 1 0), (.r12, .var 2), (.r13, .var 21), (.r14, .lit 3), (.r15, .var 22)] logW
 
 /-- The arguments the plan stores: the window (`16(%rsp)`), `num_ntts` (`64`), the source (`72`), `start`
 (`128`), the result (`520`). -/
 def storedW : List Write :=
-  [⟨0, 24, 8, .ptr 1 0⟩, ⟨0, 72, 8, numS⟩, ⟨0, 80, 8, .ptr 3 0⟩, ⟨0, 136, 8, .var 2⟩, ⟨0, 528, 8, .var 5⟩]
+  [⟨0, 24, 8, .ptr 1 0⟩, ⟨0, 72, 8, numS⟩, ⟨0, 80, 8, .ptr 3 0⟩, ⟨0, 136, 8, .var 2⟩, ⟨0, 528, 8, .ptr 4 0⟩]
 
 /-- **`.L…_27`** (directive `140`): RCX the thread count's bound on the deep pass (ghost `23`). -/
 def c140 : Cut2 :=
@@ -152,14 +165,16 @@ def c180 : Cut2 :=
   base 180 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2), (.r14, .lit 3)]
     (logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW)
 
+/-- **`.L…_36`** (directive `196`): RAX the window's rows (ghost `28`, its length by `num_ntts`, the
+division at 190 or 195). -/
+def c196 : Cut2 :=
+  base 196 [(.rax, .var 28), (.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2),
+    (.r14, .lit 3)] (logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW)
+
 /-- **`.L…_75`** (directive `430`): the gathered passes. -/
 def c430 : Cut2 :=
   base 430 [(.rbx, .bin .sub .W64 (.var 21) (.var 2)), (.rbp, .var 25), (.r12, .var 2), (.r14, .lit 3)]
     (logW ++ storedW ++ [⟨0, 32, 8, .var 21⟩, ⟨0, 64, 8, .var 26⟩] ++ gW)
-
-/-- The state after a `div`: RAX ghost `a`, RDX ghost `a + 1`. -/
-def divS (S : SState) (a : Nat) : SState :=
-  ((S.setReg .rax (some (.var a))).setReg .rdx (some (.var (a + 1)))).setFlags unknownFlags
 
 end
 
