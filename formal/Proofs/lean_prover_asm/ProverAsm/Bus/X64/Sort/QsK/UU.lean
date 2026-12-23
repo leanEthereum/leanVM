@@ -29,7 +29,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Std.UsizeUsizeLt6
 open ProverAsm.Commit.X64.Finish (tailOk)
 open ProverAsm.Contract.Sort
-open ProverAsm.Model.Sort (LexLe)
+open ProverAsm.Model.Sort (LexLe lexLe_trans lexLe_total)
 
 set_option Elab.async false
 
@@ -378,6 +378,8 @@ def C : Code uu where
   lM := median3UULabel
   lQ := quicksortUULabel
   Le := LexLe
+  le_trans := fun _ _ _ => lexLe_trans
+  le_total := lexLe_total
   anC := anC
   hanC := hanC
   wE := ⟨_, _, wEntry, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩

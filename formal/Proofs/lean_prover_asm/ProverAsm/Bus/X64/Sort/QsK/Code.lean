@@ -142,8 +142,10 @@ structure Code (s : Shape) where
   lH : Label
   lM : Label
   lQ : Label
-  /-- The order. -/
+  /-- The order, a total preorder. -/
   Le : Nat × Nat → Nat × Nat → Prop
+  le_trans : ∀ a b c, Le a b → Le b c → Le a c
+  le_total : ∀ a b, Le a b ∨ Le b a
   /-- The ancestor test's condition: the pivot (region 1) at most the ancestor pivot (region 2). -/
   anC : SBool
   hanC : ∀ [Kraken.Labels] (E : Env), anC.eval E = true ↔

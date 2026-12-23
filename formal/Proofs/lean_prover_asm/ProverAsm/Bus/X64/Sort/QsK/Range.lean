@@ -377,6 +377,8 @@ def C : Code rng where
   lM := median3RangeLabel
   lQ := quicksortRangeLabel
   Le := fun x y => x.1 ≤ y.1
+  le_trans := fun _ _ _ => Nat.le_trans
+  le_total := fun a b => Nat.le_total a.1 b.1
   anC := anC
   hanC := hanC
   wE := ⟨_, _, wEntry, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩

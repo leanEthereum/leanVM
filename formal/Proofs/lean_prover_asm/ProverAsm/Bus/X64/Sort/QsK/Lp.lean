@@ -165,6 +165,46 @@ theorem gC28 [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineDat
     gC σ' [(.rax, 28)] [] E d 28 = d.regs.get64 .rax := by
   simp [gC, List.find?]
 
+/-- **The pivot chosen**, at a leaf of a cut `A` writing only the frame into `B`, whose ghosts keep `v`, `n`, the
+ancestor pivot, decrement the limit and give the pivot's offset `16 j`. -/
+theorem piv_of (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : AtK s k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, s.F + 8))
+    (hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F)) {st' : MachineState} {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) {B : Cut2} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 (σOf B Sy) A B 1 Sy lim = true) (hfr : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ s.F)
+    (hσ : σPiv (σOf B Sy) (fun _ => true) = true) (hdf : st.data.df = false) {σc : RtState} {pre cur : List T}
+    (hrt : RtNow 16 rt S σ xs m0 σc st.data) (hloop : Loop PairAt 16 Le xs m0 g st.data pre cur)
+    (h33 : 33 ≤ (g 21).toNat) (hL1 : (g 22).toNat < 2 ^ 32) (hL2 : (g 22).toNat ≤ L) (hz : 0 < (g 22).toNat)
+    {j : Nat} (hj : j < cur.length) (ej : (sv (σOf B Sy) 24).eval (A.envAt k g st.data) = BitVec.ofNat 64 (16 * j))
+    {Q : List T → List T → Nat → Prop} (hQ : Q pre cur j) :
+    Piv PairAt 16 Le rt S L σ xs m0 Q (gOf (σOf B Sy) (A.envAt k g st.data)) st'.data := by
+  obtain ⟨hv, hperm, hdone, e20, e21, hanc⟩ := hloop
+  obtain ⟨t20, t21, t22, t23, -⟩ := σPiv_parts hσ
+  have hlen' : (pre ++ cur).length = xs.length := hperm.length_eq
+  have hw' := ww_of_edgeOk2 hok
+  obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' fun q hq => .inl (hfr q hq)
+  have hv' := leaf_keep pairAt_local hpre hS hA hA0 hm hw' hfr hlen' hv
+  have hlz' : (g 22).toNat % 2 ^ 32 ≠ 0 := by rw [Nat.mod_eq_of_lt hL1]; omega
+  refine ⟨(Coarsen.df_leaf hm).trans hdf, ?_, ⟨by omega, ?_⟩, σc, pre, cur, j, hrtf hrt,
+    ⟨hv', hperm, hdone, ?_, ?_, ?_⟩, hj, ej, hQ⟩
+  · show 33 ≤ ((sv _ 21).eval _).toNat
+    rw [t21]; exact h33
+  · show ((sv _ 22).eval _).toNat < 2 ^ 32 ∧ ((sv _ 22).eval _).toNat ≤ L - 1
+    rw [ev_dec22 t22 hlz']
+    change (g 22).toNat % 2 ^ 32 - 1 < _ ∧ (g 22).toNat % 2 ^ 32 - 1 ≤ L - 1
+    omega
+  · show (sv _ 20).eval _ = _
+    rw [t20]; exact e20
+  · show (sv _ 21).eval _ = _
+    rw [t21]; exact e21
+  · show AncOk PairAt 16 Le m0 ((sv _ 23).eval _) pre cur
+    rw [t23]; exact hanc
+
+omit [Host] in
+theorem σPiv_weak {σ' : List (Nat × Sym)} {piv : Sym → Bool} (h : σPiv σ' piv = true) : σPiv σ' (fun _ => true) = true := by
+  simp only [σPiv, Bool.and_eq_true] at h ⊢
+  exact ⟨h.1, trivial⟩
+
 /-- **The loop's head**: the limit spent, `heapsort`'s tail call; from `64` elements, `median3_rec`; else the pivot
 the median of the candidates, to the ancestor test or a partition's start. -/
 theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
@@ -315,26 +355,10 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         Piv PairAt 16 C.Le rt S L σ xs m0 Q (gOf (σOf B lf.S) E) st'.data := by
       intro B Q he hQ
       obtain ⟨hok, hσ, -⟩ := edgeP_parts he
-      obtain ⟨t20, t21, t22, t23, t24⟩ := σPiv_parts hσ
-      obtain ⟨j, hj, ej⟩ := ev_pivOff (E := E) (N := cur.length) v21 hN t24
-      have hw' := ww_of_edgeOk2 hok
-      obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' hl0
-      have hv' := leaf_keep pairAt_local hpre hS hA hA0 hm hw' hfr hlen' hv
+      obtain ⟨j, hj, ej⟩ := ev_pivOff (E := E) (N := cur.length) v21 hN (σPiv_parts hσ).2.2.2.2
       have hjl : j < cur.length := by omega
-      refine ⟨(Coarsen.df_leaf hm).trans hdf, ?_, ⟨hlimpos, ?_⟩, σc, pre, cur, j, hrtf hrt,
-        ⟨hv', hperm, hdone, ?_, ?_, ?_⟩, hjl, ej, hQ j hjl ej⟩
-      · show 33 ≤ ((sv _ 21).eval E).toNat
-        rw [t21]; exact h33
-      · show ((sv _ 22).eval E).toNat < 2 ^ 32 ∧ ((sv _ 22).eval E).toNat ≤ L - 1
-        rw [ev_dec22 t22 hlz']
-        change (g 22).toNat % 2 ^ 32 - 1 < _ ∧ (g 22).toNat % 2 ^ 32 - 1 ≤ L - 1
-        omega
-      · show (sv _ 20).eval E = _
-        rw [t20]; exact e20
-      · show (sv _ 21).eval E = _
-        rw [t21]; exact e21
-      · show AncOk PairAt 16 C.Le m0 ((sv _ 23).eval E) pre cur
-        rw [t23]; exact hanc
+      exact piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt ⟨hv, hperm, hdone, e20, e21, hanc⟩ h33 hL1 hL2
+        (by rw [Nat.mod_eq_of_lt hL1] at hlz'; omega) hjl ej (hQ j hjl ej)
     rcases hbr with ⟨⟨⟨hi, haz⟩, hea⟩, heb⟩ | ⟨⟨⟨hi, hp0⟩, hpA⟩, h24⟩
     · subst hi
       have h23 : g 23 ≠ 0 := by
