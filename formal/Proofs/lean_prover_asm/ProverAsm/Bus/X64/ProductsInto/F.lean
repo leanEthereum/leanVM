@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -249,7 +249,7 @@ theorem f_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g
         obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
         have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
         have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
-        have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+        have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
         match r2, hb2 with
         | 0, hb2 =>
           rw [show (o.envAt k (gOf σO env) st'.data).regions = o.regions (gOf σO env) from rfl] at h0'

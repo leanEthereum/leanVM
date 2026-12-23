@@ -25,6 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
 open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
+open ProverAsm.Commit.X64 (InRange.exists)
 
 set_option Elab.async false
 

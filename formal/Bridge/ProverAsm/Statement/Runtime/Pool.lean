@@ -534,12 +534,18 @@ def topologyInitLabel : Label :=
 def poolInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_"
 
-/-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` apart from the runtime's GOT slots, it reads the
-C library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
-`TOPOLOGY`, a static it does not take (`NoGift`); then `num_threads()` is some `T ≥ 1`. -/
+/-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the
+scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
+library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
+`TOPOLOGY`, a static it does not take (`NoGift`); then `num_threads()` is some `T ≥ 1`. These
+facts about `TOPOLOGY` are hypotheses: it is the program's `.bss`, not the runtime's memory, so the
+runtime's invariant cannot state them. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! topologyInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ GotApart (addrOf topologyLabel) 24)
+    (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
+      NoWrap (addrOf topologyLabel) 24 ∧
+      (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p) ∧
+      GotApart (addrOf topologyLabel) 24)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
 
@@ -561,16 +567,24 @@ def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs 
         ¬ PoolMem p wp T m'.dmem q ∧
         ∀ j, 0 < j → j < T → j ≠ i → ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
-/-- **The pool's setup**: called while `POOL` is not initialized, with `num_threads()` `T`, it
-creates the pool and its `T - 1` worker threads, in memory taken from the runtime's or unmapped,
-which the runtime no longer owns and which is apart from the scratch stack and the return address,
-and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`); then the pool is at some
-`p`, between two dispatches, and each worker's thread has its block of thread-local storage with its
-`SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`: the C library copies `.tdata`
-into a thread's block when it creates the thread). -/
+/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
+`num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
+runtime's or unmapped, which the runtime no longer owns and which is apart from the scratch stack
+and the return address, and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`);
+then the pool is at some `p`, between two dispatches, and each worker's thread has its block of
+thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`:
+the C library copies `.tdata` into a thread's block when it creates the thread).
+
+Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
+goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
+memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
+`POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
+address, apart from the GOT slots. -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, Spec (Kraken.label! poolInitLabel)
+  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+      Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
       GotApart (addrOf poolLabel) 16)
     (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧

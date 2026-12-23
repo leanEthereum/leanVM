@@ -17,6 +17,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre PoolReady)
 
@@ -71,7 +72,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   tables : TablesAt c.m0 c.n firstNonceTables
   ground : c.sponge.ground = none
   noPanics : NoPanics c.m0.dmem
-  ready : PoolReady c.σ c.T c.p c.wp c.cell c.sc c.m0.dmem
+  ready : PoolReady c.σ c.T c.p c.wp c.cell c.dtpoff c.sc c.m0.dmem
   poolPre : 2 ≤ c.T → PoolPre c.p c.wp c.T c.it c.cell c.σ c.m0.dmem
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes

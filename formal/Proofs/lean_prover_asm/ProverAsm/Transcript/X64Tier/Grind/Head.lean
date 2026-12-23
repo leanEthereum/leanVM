@@ -26,6 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustc NativeRustcX64.Hasher NativeProver.Transcript NativeRustcProverX64.Transcript
 open NativeRustcProverX64.Transcript.Observe LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -297,7 +298,7 @@ def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Pr
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
     (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧
-    ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d
+    ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] c.sc.lines c.m0 d
 
 /-- The lane `4 p` the walk stores at the frame's offset 80. -/
 abbrev σLane : List (Nat × Sym) :=
@@ -617,7 +618,7 @@ calls that dispatch** and may hand back the blocks `f` (none of its): none of th
 of the bytes `PoolReady` reads. -/
 theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q)
     {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
     (hmap : (c.m0.dmem.get? q).isSome) (hf : ¬InRegions f q) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
   have off : ∀ {q : BitVec 64}, InRegions (c.stk :: c.rest) q →
@@ -648,7 +649,7 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
 block: none of the runtime's, none of the bytes `PoolReady` reads. -/
 theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
     (hmap : (c.m0.dmem.get? q).isSome) (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q :=
   rest_rt he ⟨_, List.mem_cons_self .., hq⟩ (he.scrRet q hq) hrt hmap
@@ -658,7 +659,7 @@ theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState} 
 block: none of the runtime's, none of the bytes `PoolReady` reads. -/
 theorem ps_rt {i : Nat} (hi : i < psSize) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own (c.ps + BitVec.ofNat 64 i) ∧
       ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem (c.ps + BitVec.ofNat 64 i) :=
@@ -678,7 +679,7 @@ def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : Machine
     (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
     (∀ b < 512 * n,
       batchHits (tmplOf c.sponge) (posOf c.sponge) (grindMask Whir.queryGrindingBits) b = false) ∧
-    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d
 
 /-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
 def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

@@ -73,34 +73,43 @@ abbrev genAddr [Kraken.Labels] : BitVec 64 := (Kraken.Labels.label! genLabel).to
 section
 variable [Host] {rt : Runtime} {S F : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState} {m0 : MachineData}
 
-/-- **A frame's context**: the runtime's precondition at the entry with `S` bytes of stack, a frame of `F`
-bytes inside it, and the regions `xs` data memory, none of the runtime's, off the stack. -/
-structure Ctx (rt : Runtime) (F S : Nat) (xs : List (BitVec 64 × Nat)) (σ0 : RtState) (m0 : MachineData) :
-    Prop where
-  pre : RtPre rt S σ0 m0
+/-- **A frame's context**: at the entry, `S` bytes of stack (`StackOk`), none of them the memory `σ0` owns,
+holding no GOT slot's byte; a frame of `F` bytes inside it; the regions `xs` data memory, none of `σ0`'s, off the
+stack. `σ0` is the runtime's state at the entry (`Ctx.of_pre`), or that with memory a callee may take back
+added. -/
+structure Ctx (F S : Nat) (xs : List (BitVec 64 × Nat)) (σ0 : RtState) (m0 : MachineData) : Prop where
+  stk : StackOk m0 S
+  own : ∀ p, scratchRet m0 S p → ¬σ0.own p
+  got : GotOffStack m0 S
   hS : F ≤ S
   xs : ∀ a, InRegions xs a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a
+
+/-- The context from the runtime's precondition at the entry. -/
+theorem Ctx.of_pre {rt : Runtime} (h : RtPre rt S σ0 m0) (hS : F ≤ S)
+    (hxs : ∀ a, InRegions xs a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a) :
+    Ctx F S xs σ0 m0 :=
+  ⟨h.1, h.2.2.2.1, h.2.2.2.2.2, hS, hxs⟩
 
 /-! ## The stack and the frame -/
 
 /-- The stack's bounds at the entry. -/
-theorem Ctx.stack (hC : Ctx rt F S xs σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
-  ⟨hC.pre.1.1, hC.pre.1.2.1⟩
+theorem Ctx.stack (hC : Ctx F S xs σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
+  ⟨hC.stk.1, hC.stk.2.1⟩
 
 /-- The stack's bytes are data memory at the entry and not the runtime's. -/
-theorem stack_ok (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64} (h : scratchRet m0 S a) :
+theorem stack_ok (hC : Ctx F S xs σ0 m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hlo := rsp_sub (x := rspOf m0) hS0
-  refine ⟨?_, hC.pre.2.2.2.1 a h⟩
+  refine ⟨?_, hC.own a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
-  exact hC.pre.1.2.2 i hi
+  exact hC.stk.2.2 i hi
 
 /-- The frame's `F + 8` bytes, from `F` below the entry's RSP. -/
-theorem frame_stack (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64}
+theorem frame_stack (hC : Ctx F S xs σ0 m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - F ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -110,7 +119,7 @@ theorem frame_stack (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64}
   omega
 
 /-- A frame byte: data memory at the entry, not the runtime's, not outer memory. -/
-theorem frame_ok (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64}
+theorem frame_ok (hC : Ctx F S xs σ0 m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - F ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬Out F xs σ0 S m0 a := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -122,7 +131,7 @@ theorem frame_ok (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64}
   omega
 
 /-- The outer memory is the runtime's at the entry, on the stack, or in `xs`. -/
-theorem out_cases (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64} (h : Out F xs σ0 S m0 a) :
+theorem out_cases (hC : Ctx F S xs σ0 m0) {a : BitVec 64} (h : Out F xs σ0 S m0 a) :
     σ0.own a ∨ scratchRet m0 S a ∨ InRegions xs a := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   refine h.imp id (Or.imp_left fun h => ?_)
@@ -131,7 +140,7 @@ theorem out_cases (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64} (h : Out F xs σ0 
   omega
 
 /-- The outer memory is the runtime's at the entry, the scratch stack, or in `xs`. -/
-theorem out_scratch (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64} (h : Out F xs σ0 S m0 a) :
+theorem out_scratch (hC : Ctx F S xs σ0 m0) {a : BitVec 64} (h : Out F xs σ0 S m0 a) :
     σ0.own a ∨ scratch m0 S a ∨ InRegions xs a := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   refine h.imp id (Or.imp_left fun h => ?_)
@@ -140,7 +149,7 @@ theorem out_scratch (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64} (h : Out F xs σ
   omega
 
 /-- A byte the function only reads is not outer memory. -/
-theorem Mine.not_out (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64} (h : Mine xs σ0 S m0 a) :
+theorem Mine.not_out (hC : Ctx F S xs σ0 m0) {a : BitVec 64} (h : Mine xs σ0 S m0 a) :
     ¬Out F xs σ0 S m0 a := fun ho => (out_cases hC ho).elim h.2.1 fun h' => h'.elim h.2.2.1 h.2.2.2
 
 omit [Host] in
@@ -152,7 +161,7 @@ theorem Mine.not_unm {a : BitVec 64} (h : Mine xs σ0 S m0 a) : ¬Unm m0 a := fu
   cases this
 
 /-- A range of bytes at the entry that is data memory, none the runtime's, off the stack and off `xs`. -/
-theorem mine_of_region (hC : Ctx rt F S xs σ0 m0) {b : BitVec 64} {n : Nat}
+theorem mine_of_region (hC : Ctx F S xs σ0 m0) {b : BitVec 64} {n : Nat}
     (hmap : Mapped m0.dmem b n) (hoff : OffStack m0 S b n) (hown : ∀ i < n, ¬σ0.own (off b i))
     (hx : ∀ i < n, ¬InRegions xs (b + BitVec.ofNat 64 i))
     {i : Nat} (hi : i < n) : Mine xs σ0 S m0 (b + BitVec.ofNat 64 i) := by
@@ -204,7 +213,7 @@ theorem base17 (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) :
 
 /-- **A byte of a range on the frame or a born region** (a dirty byte, a leaf's write) is on the
 stack, the runtime's at the entry, in `xs`, or was not data memory then. -/
-theorem dirty_cases (hC : Ctx rt F S xs σ0 m0)
+theorem dirty_cases (hC : Ctx F S xs σ0 m0)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true)
     {lim : List (Nat × Nat × Nat)} (hl : LimOk c lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
@@ -236,7 +245,7 @@ theorem dirty_cases (hC : Ctx rt F S xs σ0 m0)
     · exact .inr (.inr (.inl (by unfold Unm; rw [h]; rfl)))
 
 /-- **A byte the function only reads is as at the entry.** -/
-theorem mine_kept (hC : Ctx rt F S xs σ0 m0)
+theorem mine_kept (hC : Ctx F S xs σ0 m0)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {a : BitVec 64}
     (ha : Mine xs σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   have hl : LimOk c c.dirty = true := by
@@ -255,7 +264,7 @@ theorem mine_kept (hC : Ctx rt F S xs σ0 m0)
 
 /-- **A byte the function only reads, after a leaf** whose writes are on the frame or born regions,
 is as at the entry. -/
-theorem mine_leaf (hC : Ctx rt F S xs σ0 m0)
+theorem mine_leaf (hC : Ctx F S xs σ0 m0)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) {a : BitVec 64} (ha : Mine xs σ0 S m0 a) :
@@ -322,7 +331,7 @@ theorem mine_not_own {σ : RtState} {d : MachineData} (hrt : RtOk rt σ0 m0 σ d
   (hrt.2 a ho).elim h.2.1 h.not_unm
 
 /-- The runtime owns no frame byte. -/
-theorem frame_not_own (hC : Ctx rt F S xs σ0 m0) {σ : RtState}
+theorem frame_not_own (hC : Ctx F S xs σ0 m0) {σ : RtState}
     {d : MachineData} (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - F ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : ¬σ.own a :=
   fun ho => by
@@ -332,7 +341,7 @@ theorem frame_not_own (hC : Ctx rt F S xs σ0 m0) {σ : RtState}
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- A frame byte's address. -/
-theorem frame_toNat (hC : Ctx rt F S xs σ0 m0) {j : Nat} (hj : j < F + 8) :
+theorem frame_toNat (hC : Ctx F S xs σ0 m0) {j : Nat} (hj : j < F + 8) :
     (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - F + j := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have := hC.hS
@@ -340,7 +349,7 @@ theorem frame_toNat (hC : Ctx rt F S xs σ0 m0) {j : Nat} (hj : j < F + 8) :
   rw [toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
 
 /-- A frame byte is between `F` below the entry's RSP and the return address's end. -/
-theorem frame_in (hC : Ctx rt F S xs σ0 m0) {j : Nat} (hj : j < F + 8) :
+theorem frame_in (hC : Ctx F S xs σ0 m0) {j : Nat} (hj : j < F + 8) :
     (rspOf m0).toNat - F ≤ (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 j).toNat ∧
       (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 j).toNat < (rspOf m0).toNat + 8 := by
   have hfr := frame_toNat hC hj
@@ -349,7 +358,7 @@ theorem frame_in (hC : Ctx rt F S xs σ0 m0) {j : Nat} (hj : j < F + 8) :
   omega
 
 /-- **The regions every cut has are not the runtime's.** -/
-theorem reg0_not_own (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
+theorem reg0_not_own (hC : Ctx F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
     {σ : RtState} {d' : MachineData} (hrt : RtOk rt σ0 m0 σ d') {i : Nat} (hi : i < N)
     {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n)) {j : Nat} (hj : j < n) :
     ¬σ.own (b + BitVec.ofNat 64 j) := by
@@ -364,15 +373,15 @@ theorem blk_not_got {b : BitVec 64} {n : Nat} (hga : GotApart b n) (hn : n ≤ 2
   hga l hl t ht (by rw [← he]; unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj)
 
 /-- **The frame holds no GOT slot's byte.** -/
-theorem frame_not_got (hC : Ctx rt F S xs σ0 m0) {j : Nat} (hj : j < F + 8) {l : Label}
+theorem frame_not_got (hC : Ctx F S xs σ0 m0) {j : Nat} (hj : j < F + 8) {l : Label}
     (hl : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) :
     rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 j ≠ gotAddr l + BitVec.ofNat 64 t := by
   intro he
-  exact hC.pre.2.2.2.2.2 l hl t ht (he ▸ frame_stack hC (frame_in hC hj).1 (frame_in hC hj).2)
+  exact hC.got l hl t ht (he ▸ frame_stack hC (frame_in hC hj).1 (frame_in hC hj).2)
 
 /-- **A leaf's ranges, on the frame, regions of `W` or blocks, hold neither the runtime's memory nor a
 GOT slot's byte.** -/
-theorem lim_ok (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
+theorem lim_ok (hC : Ctx F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
     {lim : List (Nat × Nat × Nat)} (hl : WriteOk N W c lim = true)
     {σ : RtState} {d' : MachineData} (hrt : RtOk rt σ0 m0 σ d')
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) →
@@ -400,7 +409,7 @@ theorem lim_ok (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
     exact ⟨hown i hi, fun l hl t ht => blk_not_got hga hn.le hi hl ht⟩
 
 /-- **The runtime across a leaf** whose writes are on the frame, regions of `W` or blocks. -/
-theorem rtOk_leaf (hC : Ctx rt F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st)
+theorem rtOk_leaf (hC : Ctx F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true)
@@ -440,8 +449,8 @@ theorem _root_.ProverAsm.Bus.X64.LayoutTables.ProdPre.term {σ : RtState} {m : M
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1⟩
 
 /-- `col`'s and `prod`'s frame context: no callee-only regions. -/
-theorem TermPre.ctx (hT : TermPre rt S σ0 m0) (hS : F ≤ S) : Ctx rt F S [] σ0 m0 :=
-  ⟨hT.1, hS, fun _ h => absurd h not_inRegions_nil⟩
+theorem TermPre.ctx (hT : TermPre rt S σ0 m0) (hS : F ≤ S) : Ctx F S [] σ0 m0 :=
+  Ctx.of_pre hT.1 hS fun _ h => absurd h not_inRegions_nil
 
 /-- A constant's facts. -/
 def ConstOk (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) (x : E) : Prop :=
@@ -461,7 +470,7 @@ theorem pre_parts (hpre : TermPre rt S σ0 m0) :
     ⟨h2c.1, h2c.2.1, h2c.2.2.1 (reg m0 .rdi, 24) (by simp), h2c.2.2.2⟩⟩
 
 /-- **The result is the function's** until the exit: its 24 bytes. -/
-theorem res_mine (hT : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0) {i : Nat} (hi : i < 24) :
+theorem res_mine (hT : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0) {i : Nat} (hi : i < 24) :
     Mine [] σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, hmap, ⟨hall, -⟩, -⟩ := pre_parts hT
   obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rdi, 24) (by simp)
@@ -475,7 +484,7 @@ theorem got_mine (hT : TermPre rt S σ0 m0) {i : Nat} (hi : i < 8) :
   exact ⟨by rw [GotSlots.byte hgs hm hi]; rfl, (hgs.1 _ hm).2.2 i hi, hgo _ hm i hi, not_inRegions_nil⟩
 
 /-- **A constant is the function's to read.** -/
-theorem const_mine (hC : Ctx rt F S [] σ0 m0) {a : BitVec 64} {x : E} (hc : ConstOk σ0 S m0 a x)
+theorem const_mine (hC : Ctx F S [] σ0 m0) {a : BitVec 64} {x : E} (hc : ConstOk σ0 S m0 a x)
     {i : Nat} (hi : i < 24) : Mine [] σ0 S m0 (a + BitVec.ofNat 64 i) :=
   mine_of_region hC (esAt_mapped hc.1) hc.2.1 hc.2.2.2 (fun _ _ => not_inRegions_nil) hi
 
@@ -524,7 +533,7 @@ theorem base0 (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : S
   exact ⟨base17 hA, hA.fixed.regs .rdi, h2, h3, h4⟩
 
 /-- **A `Std0` cut is standard**, with `N = 5` and the result (region 1) apart from the GOT slots. -/
-theorem std0_cut (hT : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0)
+theorem std0_cut (hT : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0)
     (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true) :
     StdCut F 5 [1] [] σ0 S m0 c g := by
   obtain ⟨h17, h5, h18, h19, h20⟩ := base0 hA hc

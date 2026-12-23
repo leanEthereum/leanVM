@@ -52,7 +52,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64
       (fun st => ∃ g, At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 64 ≤ S := by omega
   have hA := entry_at (k := k) (ret := 11) hT hC
   obtain ⟨hrt0, hdf, -⟩ := pre_parts hT

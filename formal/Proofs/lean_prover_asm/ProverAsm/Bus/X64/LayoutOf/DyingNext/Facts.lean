@@ -1,8 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
-public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Tree
-public import ProverAsm.Bus.X64.LayoutTables.Kit
+public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Live
 
 /-!
 # `dying_next`: the memory its cuts share
@@ -48,10 +47,6 @@ def RtI [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : L
     (σ : RtState) (d : MachineData) : Prop :=
   RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InBlocks F a) ∧
     σ.live = F.foldl List.erase σ0.live
-
-/-- The blocks of `bs` not freed are as at the entry. -/
-def Keep (m0 : MachineData) (bs F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
-  ∀ b ∈ bs, b ∉ F → ∀ i < b.2, d.dmem.get? (b.1 + BitVec.ofNat 64 i) = m0.dmem.get? (b.1 + BitVec.ofNat 64 i)
 
 /-- **The memory at a cut**, the blocks `F` freed: the direction flag clear, the runtime, the
 blocks not freed. -/
@@ -113,12 +108,6 @@ def StdW (m0 : MachineData) (a : BitVec 64) : Prop :=
 omit [Host] in
 theorem StdW.wide {a : BitVec 64} (h : StdW m0 a) : Wide m0 a := by
   unfold StdW at h; unfold Wide; omega
-
-omit [Host] in
-/-- An address in a range that does not wrap. -/
-theorem inRange_nat {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange b n a) :
-    b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n :=
-  (inRange_iff hnw).mp h
 
 /-- **A byte a leaf may write**: data memory at the entry, not the runtime's, in no tree block and
 no GOT slot, not outer memory. -/
@@ -230,14 +219,6 @@ theorem std_lim (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
   · rw [r2] at hb'; cases hb'
     exact .inr (.inr (.inr ⟨by omega, by omega⟩))
 
-
-omit [Host] in
-/-- A block's byte is in the block. -/
-theorem inRange_off {b : BitVec 64} {n i : Nat} (hi : i < n) (hn : n < 2 ^ 64) :
-    InRange b n (b + BitVec.ofNat 64 i) := by
-  unfold InRange
-  rw [LayoutTables.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
-  exact hi
 
 /-- A tree block's size is below `2^64`. -/
 theorem blk_lt (hpre : DyingNextPre rt S σ0 fr m0) {b : BitVec 64 × Nat} (hb : b ∈ fr.blocks) :

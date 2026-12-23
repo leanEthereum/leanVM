@@ -23,6 +23,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverAsm.Statement.Commit.X64 (DispatchRt DispatchMem)
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 
 set_option Elab.async false
 
@@ -108,7 +109,7 @@ theorem oblock_off {q : Region} (hq : q ∈ c.oblocks) {i : Nat} (hi : i < q.2) 
 /-- An opening's block is no scratch line and not the proof's old block: live after calls that
 dispatch. -/
 theorem oblock_live {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 d) {q : Region}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc c.old lines' c.m0 d) {q : Region}
     (hq : q ∈ c.oblocks) : q ∈ σ'.live := by
   have hpos := PsCall.oblock_pos hq
   have hoff := oblock_off he hq hpos
@@ -125,7 +126,7 @@ theorem shared_rt {q : BitVec 64}
     (hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q)
     (hmap : (c.m0.dmem.get? q).isSome) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old) : ¬σ'.own q := fun ho => by
   obtain ⟨hreg, hown⟩ := he.shared q hg
   rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
@@ -271,7 +272,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   have hfrStk : ∀ {a : BitVec 64}, InRange (rspOf c.m0 - BitVec.ofNat 64 672) 672 a →
       InRange c.stk.1 c.stk.2 a := fun h => (frame_in he (InRange.mono h (by decide))).1
   -- The runtime and the pool: the walk's writes are the state's and the proof's block's.
-  have hrt' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 st'.data :=
+  have hrt' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc c.old lines' c.m0 st'.data :=
     mid.rt.keep hk hs (fun q h => by
       rcases hlim h with ⟨j, -, hj, rfl⟩ | h
       · exact ps_rt he (by unfold psSize; omega) mid.rt fun b hb => hb
@@ -395,7 +396,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
     · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' fun b hb => hb
+      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' fun b hb => hb
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]
@@ -522,12 +523,12 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     obtain ⟨t1, -, t3, t4, t5, -⟩ := oblock_off he hb hi
     exact keep0 _ t5 t1 t3 t4
   -- The runtime and the pool: the walk wrote `IN_TASK` only.
-  have hrt' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st'.data :=
+  have hrt' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 st'.data :=
     hrt.keep hk hs (fun q h => by rw [hit1 h]; exact it_rt he hrt)
       fun l hl i hi h => he.itGot l hl i hi (by rw [hit1 h]; exact hitSelf)
   have hlive : ∀ b ∈ c.old, b ∈ σ'.live := fun b hb =>
     hrt.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
-  have hrtO : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 st'.data :=
+  have hrtO : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc c.old lines' c.m0 st'.data :=
     hrt'.mono (by simp) fun b hb hns _ => hrt'.2.1 b hb hns (by simp)
   have hso : SameOutside c.m0.dmem st'.data.dmem (fun q => DispatchMem c.n c.σ c.p c.wp c.T c.sc c.m0 q ∨
       InRange c.ps psSize q ∨ InRegions c.old q ∨ InRange c.it 1 q) := hsame.mono fun q h => by
@@ -556,7 +557,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
     · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
+      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]

@@ -26,6 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
+open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists)
 
 set_option Elab.async false
 
@@ -125,7 +126,7 @@ structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecH
   df : d.df = false
   it : WordAt d.dmem c.it 1 0
   found : grindFound c.sponge = some (LeanVM.Prover.nonceOf x.toNat)
-  rt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 d
+  rt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc c.old lines' c.m0 d
   fs : FsAt d.dmem c.ps (sF c x)
   vec : BytesVecAt σ' d.dmem (c.ps + BitVec.ofNat 64 proofOff) pv c.proof
   room : c.proof.length + scalarSize ≤ pv.cap.toNat
@@ -396,7 +397,7 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
   have hQ := Qh.keep he ⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ hk1 hm.df hs1
     (fun q h => .inr (InRange.mono (hlim h) (by decide))) (W := InLim env [(1, 0, 32)]) rfl
   obtain ⟨hdf', -, -, hit', -⟩ := hQ
-  have hrt'' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st'.data :=
+  have hrt'' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 st'.data :=
     hrt.keep hk1 hs1 (fun q h => by
       obtain ⟨j, hj, rfl⟩ := InRange.exists (hlim h)
       exact ps_rt he (by unfold psSize; omega) hrt)

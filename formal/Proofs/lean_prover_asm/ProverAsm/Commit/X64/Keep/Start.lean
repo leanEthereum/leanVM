@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Cuts
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.Ranges
 public import ProverAsm.Runtime.Fragment
 public import Bridge.ProverAsm.Statement.Commit.X64
 
@@ -62,12 +63,6 @@ theorem add_split (a : BitVec 64) {o j : Nat} (h : o ≤ j) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 (j - o) = a + BitVec.ofNat 64 j := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_sub_cancel' h]
 
-/-- An address `i < n` bytes from `b` is in the `n` bytes from `b`. -/
-theorem inRange_add (b : BitVec 64) {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
-    InRange b n (b + BitVec.ofNat 64 i) := by
-  unfold InRange
-  rw [BitVec.add_comm b, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  exact hi
 
 /-- A byte as `byteOf` and as the digit `WordAt.byte` gives. -/
 theorem byteOf_digit (v : BitVec 64) (i : Nat) : byteOf v i = UInt8.ofNat (v.toNat / 256 ^ i) := by
@@ -104,9 +99,9 @@ theorem c0_env_regions (m d : MachineData) (k : Nat) :
 below RSP), at directive 3267 of code placed at `k`, as a function entered from `m` with `fsz = 8`, the
 ghosts `startG m`, an outer memory `Out` apart from the cut's regions, any heap part `H` and facts `P` that
 hold at the start. -/
-theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
     {sc : Scratches} {msg : List K} {m : MachineData} {k : Nat}
-    (h : CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m) (hS : 8 ≤ S)
+    (h : CommitPre rt S σ T pool wp cell dtpoff sc proveCommitLoc msg m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (keepRegions m) p) (hP : P (startG m) m) :
@@ -115,7 +110,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
   -- the regions' bytes are data memory
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
-  obtain ⟨h8, hnw, hmap, -, hsa, hapG⟩ := hF
+  obtain ⟨h8, hnw, hmap, -, hsa, hapG, -⟩ := hF
   have htnw : NoWrap (addrOf topologyLabel) 20 := hsa.2.1
   have htm : Mapped m.dmem (addrOf topologyLabel) 20 := TopologyAt.mapped hPool.1
   obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
@@ -220,7 +215,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · rw [c0_regions] at hr
     have hn : n ≤ 2896 := by
       rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩ <;> omega
-    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by omega)⟩
+    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
 
 end
 

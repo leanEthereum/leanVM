@@ -23,6 +23,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
 open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 
 set_option Elab.async false
 
@@ -70,7 +71,7 @@ dispatch. -/
 def Qh [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RcAt d.dmem ∧ OldAt c d ∧ WordAt d.dmem c.it 1 0 ∧
     grindFound c.sponge = some (LeanVM.Prover.nonceOf x.toNat) ∧ g 38 = x.toBitVec ∧ TailAt c d ∧
-    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d
 
 /-- **At the hit** (`hit`): `Qh`, the state as at the entry. -/
 def Ph [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

@@ -159,14 +159,14 @@ theorem off_guard {F q : BitVec 64} (hnw : NoWrap F 672) (hq : InRange F 672 q)
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtState} {T : Nat}
-  {p wp : BitVec 64} {sc : ProverAsm.Statement.Commit.X64.Scratches} {it : BitVec 64}
+  {p wp : BitVec 64} {sc : ProverAsm.Statement.Commit.X64.Scratches} {it dtpoff : BitVec 64}
   {tmpl : LeanVM.Semantics.KeccakState} {pos bits w : Nat}
 
 /-- **The dispatch lock and the job's words**: from `DispatchPre` at directive 153, the lock taken,
 the job published, to the wake loop's setup (directive 280, `Wake.WSetup`, R15 and RBP as at the
 dispatch) with `GLockOut`. -/
 theorem lock_spec (hp : Placed code k) {st : MachineState}
-    (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
+    (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) :
     Eventually (step1 Host.exe) (fun st' ↦ Wake.WSetup k (rspOf st.data) p wp (reg st.data) T st' ∧
       GLockOut (rspOf st.data) p wp T st.data.dmem st'.data) st := by
   set F := rspOf st.data with hFdef

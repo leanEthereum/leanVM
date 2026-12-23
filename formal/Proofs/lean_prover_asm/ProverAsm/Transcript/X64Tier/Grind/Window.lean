@@ -21,6 +21,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverAsm.Statement.Keccak (firstNonceTables firstNonceStack)
 
@@ -39,7 +40,7 @@ include he
 /-- **The thread's `IN_TASK` byte, after calls that dispatch** and may hand back some of the proof's
 old block: none of the runtime's, none of the bytes `PoolReady` reads. -/
 theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own c.it ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by

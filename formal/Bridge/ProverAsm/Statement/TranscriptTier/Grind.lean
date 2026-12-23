@@ -206,7 +206,7 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
   let ps := reg m .rdi; let n := grindStack S
   PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
     TablesAt m n firstNonceTables ∧
-    sponge.ground = none ∧ NoPanics m.dmem ∧ PoolReady σ T p wp cell sc m.dmem ∧
+    sponge.ground = none ∧ NoPanics m.dmem ∧ PoolReady σ T p wp cell dtpoff sc m.dmem ∧
     (2 ≤ T → PoolPre p wp T (tb + dtpoff) cell σ m.dmem) ∧
     NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
     NoWrap (addrOf globalPanicCountLabel) 8 ∧
@@ -244,7 +244,7 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell dtpoff : BitVec 
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
-  ∃ σ' pv lines', DispatchRt rt σ σ' p wp cell T sc (h.proof.block 1) lines' m m' ∧ Saved m m' ∧
+  ∃ σ' pv lines', DispatchRt rt σ σ' p wp cell dtpoff T sc (h.proof.block 1) lines' m m' ∧ Saved m m' ∧
     SameOutside m.dmem m'.dmem (fun q ↦ DispatchMem n σ p wp T sc m q ∨ InRange ps psSize q ∨
       InRegions (h.proof.block 1) q ∨ InRange (tb + dtpoff) 1 q) ∧
     (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧ MovedD n σ σ' T sc.lines m m' (h.proof.block 1) (pv.block 1) ∧
