@@ -31,8 +31,8 @@
 //! most [`MAX_FOLD_GRINDING_BITS`]: a level takes the largest slack that its queries allow, which has the least grind,
 //! and the fewest queries at which that grind is within the cap.
 
-use lean_pcs_verifier::{LADDER, LOG_INV_RATE};
-use verifier::QUERY_GRINDING_BITS;
+use lean_pcs_verifier::{INITIAL_REDUCTION, LOG_INV_RATE, SUBSEQUENT_FOLD};
+use verifier::{INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR};
 
 const SECURITY_BITS: f64 = lean_pcs_verifier::SECURITY_BITS as f64;
 
@@ -173,19 +173,20 @@ pub(crate) struct WhirLevelConfig {
     mu: usize,
 }
 
-/// The level ladder, `(log_inv_rate, kappa, fold)` per level, as `WhirConfig::with_ladder` on leanPCS's [`LADDER`]:
-/// level 0 folds `LADDER.initial_fold` variables, every later level `LADDER.subsequent_fold` until at most
-/// `LADDER.residual_max_log` remain, and a fold raises the rate exponent by its size minus the domain's reduction.
+/// The level ladder, `(log_inv_rate, kappa, fold)` per level, as `WhirConfig::new` on leanPCS's [`INITIAL_REDUCTION`]
+/// and [`SUBSEQUENT_FOLD`]: level 0 folds [`INITIAL_FOLDING_FACTOR`] variables, every later level `SUBSEQUENT_FOLD`
+/// until at most [`RESIDUAL_MAX_LOG`] remain, and a fold raises the rate exponent by its size minus the domain's
+/// reduction.
 fn derive_ladder(log_n: usize, log_inv_rate: usize) -> Vec<(usize, usize, usize)> {
-    let mut kappa = log_n - LADDER.initial_fold;
-    let mut ladder = vec![(log_inv_rate, kappa, LADDER.initial_fold)];
-    let mut reduction = LADDER.initial_reduction;
-    while kappa > LADDER.residual_max_log {
+    let mut kappa = log_n - INITIAL_FOLDING_FACTOR;
+    let mut ladder = vec![(log_inv_rate, kappa, INITIAL_FOLDING_FACTOR)];
+    let mut reduction = INITIAL_REDUCTION;
+    while kappa > RESIDUAL_MAX_LOG {
         let (rate, _, fold) = ladder[ladder.len() - 1];
-        let next_fold = LADDER.subsequent_fold.min(kappa);
+        let next_fold = SUBSEQUENT_FOLD.min(kappa);
         kappa -= next_fold;
         ladder.push((rate + fold - reduction, kappa, next_fold));
-        reduction = LADDER.subsequent_reduction;
+        reduction = RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR;
     }
     ladder
 }
