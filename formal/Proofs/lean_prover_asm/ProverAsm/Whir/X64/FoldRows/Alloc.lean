@@ -18,7 +18,8 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
+open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false

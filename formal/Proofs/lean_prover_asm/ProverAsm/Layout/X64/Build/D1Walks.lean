@@ -124,8 +124,13 @@ theorem wS_drain_ok : callOk2 [] [] [] cS cJ rD wS.S0 dirtyD [(rPool, 0, 256)] [
     (dirtyD ++ dirtyD ++ [(rPool, 0, 256)]).all (covered [] [] cS cJ) = true := by
   decide +kernel
 
-/-- **The inline path**: fewer than `4097` words, or fewer than two threads, to the tasks' loop at task `0`. -/
-theorem wD_i_ok : leafOkI cD ⟨[], wD.S0, .at 377⟩ = true := by
+/-- The inline path's edge's ghosts: task `0`. -/
+def σDI : List (Nat × Sym) := [(93, .lit 0)]
+
+/-- **The inline path**: fewer than `4097` words, or fewer than two threads, to the tasks' loop at task `0`;
+it writes only the frame. -/
+theorem wD_i_ok : edgeOk2 σDI cD c377 rD wD.S0 dirtyB = true ∧
+    (dirtyD ++ dirtyB).all (covered σDI [] cD c377) = true := by
   decide +kernel
 
 /-- **The join, to `split_stack`'s start.** -/

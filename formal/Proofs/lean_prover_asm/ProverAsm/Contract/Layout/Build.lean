@@ -397,7 +397,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + dtpoff, 1)] ++ buildReads loc m ++
       vt) m ∧
-    RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
+    RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ ProverAsm.Runtime.WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + dtpoff) 1 0 ∧
     a.At loc m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) ∧
@@ -447,7 +447,7 @@ for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
 def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell dtpoff T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + dtpoff) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧

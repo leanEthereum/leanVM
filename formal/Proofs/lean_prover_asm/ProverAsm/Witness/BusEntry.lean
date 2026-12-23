@@ -476,8 +476,10 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
       · exact mapped_of (holdE 14 (by decide)) 8 (by decide)⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (holdE 7 (by decide)) 8 (by decide),
+theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 0 scr dmE := by
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ ?_ (fun _ h ↦ h) addrE_topology
+    addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
+    (by decide +kernel) (by decide) (by decide), ⟨0, mapped_of (holdE 7 (by decide)) 8 (by decide),
     (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchE⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
@@ -506,6 +508,8 @@ theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
         exact absurd this (by decide)
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
       exact wordAtE 8 (by decide) rfl rfl (by decide)
+  · rintro ⟨-, hz⟩
+    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- The scratch is apart from the regions `rs`. -/
 theorem scratchPreE (rs : List (BitVec 64 × Nat))
@@ -626,7 +630,7 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
       ⟨noWrap_of (by decide), holdE 54 (by decide)⟩ (hr 2 (by decide))
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
-theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
+theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 0 scr aP sP := by
   have ht : TablesAt sP 0 productsRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
@@ -686,7 +690,7 @@ theorem tallAt : TableInputAt dmE (off inA (tableInputBytes * 0)) (tbufs 0) tall
 
 /-- **`table_sumcheck::prove`'s precondition holds**, on the six tables at a point of four coordinates and one
 thread. -/
-theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
+theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 0 scr aT sT := by
   have ht : TablesAt sT 0 tableRodata :=
     tablesAt_append (tablesAtE _ rfl tableConsts (by unfold Apart; decide)) (frobeniusAtE _ rfl (by unfold Apart; decide))
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
@@ -914,7 +918,7 @@ theorem stackOkB : StackOk sB 0 := by
 
 /-- **`prove_balance`'s precondition holds**, on the layout `Lb` (a memory of one row, a bytecode of one tuple,
 no tables), five empty columns, and one thread. -/
-theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
+theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 0 scr aB sB := by
   have hps : BitVec.ofNat 64 (stackArg sB 8) = psA := by rw [stackArg8]; rfl
   have hrdi : reg sB .rdi = resB := rfl
   unfold BalancePre

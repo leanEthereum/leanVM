@@ -156,11 +156,11 @@ framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); 
 constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
 `fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. -/
-def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
     Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
     a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
@@ -190,9 +190,9 @@ def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
 
 /-- **`prove_balance`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
-def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (dtpoff : BitVec 64) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveBalanceLabel)
-    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp sc a)
+    (BalancePre rt S σ T pool wp cell dtpoff sc a) (BalancePost rt S σ T pool wp sc a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
 leaves, leaves the sponge and appends the bytes that `busFast`'s does. -/
@@ -240,12 +240,14 @@ structure Frames where
   coarsen : Nat
   /-- The offset of the dispatcher's `SCRATCH` in its block of thread-local storage (`@DTPOFF`). -/
   scratchOff : Nat
+  /-- `IN_TASK@DTPOFF`, the byte's offset in the thread's block. -/
+  dtpoff : BitVec 64
 
 /-- **The x86-64 contracts of the bus balance and its model-shaped callees**, on any host placing the pinned
 functions (`placed`) and under the runtime's contracts. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   balance : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    BalanceSpec rt F.balance cell tb F.scratchOff
+    BalanceSpec rt F.balance cell tb F.scratchOff F.dtpoff
   coarsen : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → CoarsenSpec rt F.coarsen
 
 end ProverAsm.Contract.Bus.Balance

@@ -35,23 +35,19 @@ theorem std_none (hc : Std c = true) {r : Nat} (hr : 5 ≤ r) : (c.regions g)[r]
   rfl
 
 /-- A frame byte by its address. -/
-theorem frame_of_toNat (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {a : BitVec 64}
+theorem frame_of_toNat (hC : Ctx 144 S (formBlocks tc) σ0 m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 144 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ0.own a :=
   ⟨frame_stack hC h1 h2, (frame_ok hC h1 h2).1, (frame_ok hC h1 h2).2.1⟩
 
 /-- A byte of the `Vec` on the frame. -/
-theorem vec_byte (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {a : BitVec 64} (h : InRange (frAt m0 16) 24 a) :
-    scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
-  obtain ⟨hS0, hS1⟩ := hC.stack
-  have := hC.hS
-  have hfr := frAt_toNat hC (o := 16) (by omega)
-  rw [inRange_iff (by rw [hfr]; omega), hfr] at h
-  exact frame_of_toNat hC (by omega) (by omega)
+theorem vec_byte (hC : Ctx 144 S (formBlocks tc) σ0 m0) {a : BitVec 64} (h : InRange (frAt m0 16) 24 a) :
+    scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ0.own a :=
+  vec_byte' hC (by decide) h
 
 /-- **`spec_extend`'s effect on the cut's regions**, entered at the frame's base: it writes the `Vec` (the frame's
 bytes 16 to 40), the old buffer, the runtime's memory, its stack and what was unmapped. -/
-theorem pass_eff (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
+theorem pass_eff (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st)
     (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g)
     (hno5 : ∀ r, 5 ≤ r → (c.regions g)[r]? = none)
@@ -61,62 +57,12 @@ theorem pass_eff (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ 
     (hpost : RtPost rt S' σ σ' (fun a => InRange (frAt m0 16) 24 a ∨ InRegions (sh.buf.block 24) a) d1 d2)
     {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (c.envAt k g st.data) (Out 144 (formBlocks tc) σ0 S m0) m0 B g' p [(0, 16, 40)]
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a h => by
-    rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · rcases h with h | h
-      · obtain ⟨hS0, hS1⟩ := hC.stack
-        have hlo := rsp_sub (x := rspOf m0) (n := 144) (by have := hC.hS; omega)
-        have hfr := frAt_toNat hC (o := 16) (by omega)
-        rw [inRange_iff (by rw [hfr]; have := hC.hS; omega), hfr] at h
-        exact .inl ⟨(0, 16, 40), List.mem_singleton_self _, _, _, hstd.frame', by simp only [hlo]; omega,
-          by simp only [hlo]; omega⟩
-      · exact .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inr h))))
-  rc a h := by
-    rcases h with h | h | h | h
-    · exact (hrt1.2 a h).imp_left .inl
-    · exact .inl (callee_out hC hSr hrsp h).1
-    · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
-      exact ((hnb x hx).2.2 i hi).1.imp_left .inl
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := (hA.kept.trans hk1) a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-  apart r b n hr i hi h := by
-    have h5 : r < 5 := Classical.byContradiction fun h5 => by
-      have hr' : (c.regions g)[r]? = some (b, n) := hr
-      rw [hno5 r (by omega)] at hr'
-      cases hr'
-    rcases h with h | h | h | h
-    · exact reg0_not_own hC hstd hrt1 h5 hr hi h
-    · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr => by
-        have hr' : (c.regions g)[r]? = some (b, n) := hr
-        rw [hno5 r h5] at hr'
-        cases hr') hr hi h
-    · obtain ⟨x, hx, j, hj, he⟩ := InRegions.cases h
-      obtain ⟨hm, hno⟩ := (reg0_ok hC hstd h5 hr).2 i hi
-      rw [he] at hm hno
-      rcases ((hnb x hx).2.2 j hj).1 with h' | h'
-      · exact hno h'
-      · unfold Unm at h'
-        rw [Option.isNone_iff_eq_none.mp h'] at hm
-        cases hm
-    · have := hk1 _ (hA.wf.mapped r b n hr i hi)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  kept := hpost.1.2
-  saved := hpost.1.1
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 :=
+  ext_eff hC hSr (by decide) hA hstd hno5 hk1 hrsp hrt1 hnb hpost
 
 /-- **A byte a leaf writes on the frame** (region 0, within its 152 bytes): a frame byte, at the range's
 offsets. -/
-theorem lim_frame (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g)
+theorem lim_frame (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g)
     {d : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 152)) = true) {a : BitVec 64}
     (ha : InLim (c.envAt k g d) lim a) :
@@ -134,7 +80,7 @@ theorem lim_frame (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hstd : StdCut 144 
   exact ⟨q, hq, h1, h2, frame_of_toNat hC (by omega) (by omega)⟩
 
 /-- A byte a leaf writes on the frame: on the stack, data memory at the entry and none of the runtime's. -/
-theorem lim_frame_byte (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+theorem lim_frame_byte (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g) {d : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 152)) = true) {a : BitVec 64}
     (ha : InLim (c.envAt k g d) lim a) : scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
@@ -147,7 +93,7 @@ def FrameLim (lim : List (Nat × Nat × Nat)) : Bool :=
 
 /-- **`Inv` across a leaf** that writes the frame off the `Vec`. -/
 theorem inv_leaf {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs}
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     {fx : List (Nat × BitVec 64)} {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st)
     (hc : Std c = true) {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
@@ -190,7 +136,7 @@ theorem inv_leaf {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option
 capacity overflow or a failed allocation in it stops. The slice's facts after the leaf: its ends (`hrdx`), its
 forms (`hsl`), their heights (`hhs`, `hhs'`), where it and its trees lie (`hq`, `htsL`, `htsS`, `htspw`). -/
 theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs}
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S) {fx : List (Nat × BitVec 64)}
     {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st)
@@ -231,7 +177,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.ptr 0 16) hdi]
     exact hstd.ptr 16
   obtain ⟨hdf1, hkx1, -, σ1, sh1, hrt1, hB1⟩ := inv_leaf h hC hA hc hm hw hl (by decide)
-  have hpre := pass_pre (H := H) hC hSr h.2.2.1 hrsp hk0 hrt1 hdf1 hB1 hrdi hrdx hsl hhs hhs'
+  have hpre := pass_pre (H := H) hC (pre_rt h).2.2.1 hSr h.2.2.1 hrsp hk0 hrt1 hdf1 hB1 hrdi hrdx hsl hhs hhs'
     hq htsL htsS htspw
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
     (hspec (specExtendStack Sr H) H σ1 sh1.buf fs.length fs2 ts2 hs le_rfl) hpre hi (σ := []) (res := [])
@@ -244,10 +190,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     rcases ha with ha | ha
     · exact (vec_byte hC ha).2
     · exact stack_ok hC (callee_out hC hSr hrsp ha).2.2
-  have hL0 : ∀ x ∈ σ0.live, ∀ i < x.2, (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome ∧
-      ¬σ0.own (x.1 + BitVec.ofNat 64 i) :=
-    fun x hx i hi => ⟨(hC.pre.2.2.1.2.2 x hx).1 i hi, hC.pre.2.2.1.1 x hx i hi⟩
-  obtain ⟨σ', sh', hB2, hrt2, hrp, hdf2⟩ := built_step hB1 hrt1 hk0 hL0 hfix hrdi hQ
+  obtain ⟨σ', sh', hB2, hrt2, hrp, hdf2⟩ := built_step hB1 hrt1 hk0 hfix hrdi hQ
   refine ⟨pass_eff hC hSr hA hstd hno5 hk1 hrsp hrt1 (fun x hx => hB1.2.2.2.1 x (List.mem_append_left _ hx)) hrp,
     nofun, fresh2_none hp5, by rw [hal]; nofun, by rw [hbd]; nofun,
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcov h))

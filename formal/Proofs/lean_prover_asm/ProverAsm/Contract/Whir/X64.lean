@@ -81,7 +81,7 @@ def FragmentPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (po
     (tb dtpoff : BitVec 64) (sc : Scratches) (freed : List (BitVec 64 × Nat)) (regs : LiveRegs)
     (frame : List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   rspOf m' = rspOf m ∧ RegsAt regs m m' ∧ m'.df = false ∧
-    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc freed lines' m m') ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell dtpoff T sc freed lines' m m') ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + dtpoff) 1 p ∨ W p ∨ InRegions frame p)
@@ -96,7 +96,7 @@ frame (`SharedApart`, which the return's `DispatchRt` needs). -/
 def FragmentPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (frame rs : List (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
     CalleesPre S σ T pool wp tb cell tlsIndex dtpoff openTables (rs ++ frame ++ sc.regions T) m ∧
     Regions σ m S rs ∧ FramePre frame rs m ∧
     ScratchPre T sc (rs ++ frame ++ Statement.tableRegions (openTables ++ calleeTables)) ∧
@@ -165,7 +165,7 @@ regions and the blocks (`SharedApart`). -/
 def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : RecArgs) (m : MachineData) :
     Prop :=
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
     CalleesPre S σ T pool wp tb cell tlsIndex dtpoff recTables
       (a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions T) m ∧
@@ -187,7 +187,7 @@ any program `P` that accepts along it from the sponge and the trees `cs`. -/
 def RecPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
     (sc : Scratches) (chunkOf : Nat → Nat) (a : RecArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
-    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell dtpoff T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
     Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨

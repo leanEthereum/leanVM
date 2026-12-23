@@ -395,7 +395,7 @@ the stack, the scratches, the regions and the blocks (`SharedApart`, which the r
 needs). -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell dtpoff sc m.dmem ∧
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
     CalleesPre S σ T pool wp tb cell tlsIndex dtpoff openTables
       (a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions T) m ∧ VtablesAt m.dmem openVtables ∧
@@ -432,7 +432,7 @@ what they regrow into among it). -/
 def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
-    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell dtpoff T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
     Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨

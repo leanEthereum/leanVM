@@ -301,6 +301,25 @@ def gPowInitLabel : Label :=
 def GPowInitVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
   VtableSlotAt d (addrOf gPowInitVtableLabel) 32 (Kraken.label! gPowInitLabel)
 
+/-- **`g_pow`'s `TABLES` in memory**, its buffers `Live`: its 56 bytes mapped, not wrapping around and 8-byte aligned
+(`.data`, `.p2align 3`; the `Once` word at `48` is an aligned atomic word, `DrainSpecLinearizable`'s `L`), and either
+not built (the `Once` state `3`) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`), `i < 2^16`, in two
+`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` true (`Contract.Layout.FillInv`). -/
+def GPowTablesMem [Kraken.Labels] (Live : BitVec 64 × Nat → Prop) (d : DataMem) : Prop :=
+  let a := addrOf gPowTablesLabel
+  Mapped d a 56 ∧ NoWrap a 56 ∧ a.toNat % 8 = 0 ∧
+    (WordAt d (a + 48#64) 4 3 ∨ WordAt d (a + 48#64) 4 0 ∧
+      ∀ k < 2, ∃ (buf : BitVec 64) (cap : Nat), UsizeAt d (off a (24 * k)) cap ∧ UsizeAt d (off a (24 * k + 8)) buf.toNat ∧
+        UsizeAt d (off a (24 * k + 16)) (2 ^ 16) ∧ 2 ^ 16 ≤ cap ∧ Live (buf, 8 * cap) ∧
+        KsAt d buf ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)))
+
+/-- `TABLES`' buffers in memory `d`, once built (the `Once` word `0`): each `Vec`'s buffer and capacity's bytes. -/
+def gPowBlocks [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
+  let a := addrOf gPowTablesLabel
+  if wordOf d (a + 48#64) 4 = 0 then
+    (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off a (24 * k + 8)) 8), 8 * wordOf d (off a (24 * k)) 8)
+  else []
+
 /-- **`g_pow`'s `TABLES`** with the runtime at `σ`, its 56 bytes mapped and none of the runtime's: either not built
 (the `Once` state `3`, as the static starts) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`),
 `i < 2^16`, in two `Vec<K>`s whose buffers are live heap blocks. A fill builds it the first time `FillCtx::g_at` is
@@ -310,12 +329,7 @@ never mid-initialization: the initializing thread writes the tables, then stores
 (`Contract.Commit.Merkle`'s `OnceLock<Box<[AtomicBool]>>`); a thread that reads `0` with acquire ordering sees the
 tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. -/
 def GPowTablesAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
-  let a := addrOf gPowTablesLabel
-  Mapped d a 56 ∧ NoWrap a 56 ∧ (∀ i < 56, ¬ σ.own (a + BitVec.ofNat 64 i)) ∧
-    (WordAt d (a + 48#64) 4 3 ∨ WordAt d (a + 48#64) 4 0 ∧
-      ∀ k < 2, ∃ (buf : BitVec 64) (cap : Nat), UsizeAt d (off a (24 * k)) cap ∧ UsizeAt d (off a (24 * k + 8)) buf.toNat ∧
-        UsizeAt d (off a (24 * k + 16)) (2 ^ 16) ∧ 2 ^ 16 ≤ cap ∧ (buf, 8 * cap) ∈ σ.live ∧
-        KsAt d buf ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)))
+  (∀ i < 56, ¬ σ.own (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) ∧ GPowTablesMem (· ∈ σ.live) d
 
 end
 
