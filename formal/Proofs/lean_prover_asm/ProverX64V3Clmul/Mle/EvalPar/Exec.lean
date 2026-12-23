@@ -269,6 +269,86 @@ public theorem highFacts : wHigh.S1.reg .rdi = some (.bin .add .W64 (.load 0 40 
     keepsAll wHigh.S1 [.rbx, .rbp, .r12, .r13] = true ∧ wHigh.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
+/-! ## The slots' walks' facts -/
+
+@[expose] public section
+
+/-- `num_threads()`, `TOPOLOGY`'s two counts' sum. -/
+def tS : Sym := .bin .add .W64 (.load 1 0 8) (.load 1 8 8)
+
+/-- The slots' bytes, `T << 7`. -/
+def szS : Sym := .bin .shl .W64 tS (.lit 7)
+
+/-- `Layout::array::<Slot>(T)`'s overflow flag. -/
+def ovfS : Sym := .bin .or .W8
+  (.bin .merge .W8 (.lit 9223372036854775680) (.ite (.and (.not (.cmp .ult .W64 szS (.lit 9223372036854775680)))
+    (.not (.cmp .eq .W64 szS (.lit 9223372036854775680)))) (.lit 1) (.lit 0)))
+  (.bin .merge .W8 (.lit 144115188075855871) (.ite (.and (.not (.cmp .ult .W64 tS (.lit 144115188075855871)))
+    (.not (.cmp .eq .W64 tS (.lit 144115188075855871)))) (.lit 1) (.lit 0)))
+
+/-- `TOPOLOGY`'s `Once` word tested. -/
+def onceC : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 1 16 4) (.load 1 16 4)) (.lit 0))
+
+end
+
+/-- The slots' allocation: `posix_memalign(F + 120, 128, T << 7)`. -/
+public theorem slotsFacts : wSlots.S2.reg .rdi = some (.ptr 0 128) ∧ wSlots.S2.reg .rsi = some (.lit 128) ∧
+    wSlots.S2.reg .rdx = some szS ∧ wSlots.S2.reg .rsp = some (.ptr 0 0) ∧
+    wSlots.S2.reg .rbp = some (.lit 9223372036854775808) ∧ wSlots.S2.reg .rbx = some (.lit 144115188075855868) ∧
+    wSlots.S2.reg .r14 = some (.load 1 0 8) ∧ wSlots.S2.reg .r15 = some (.load 1 8 8) ∧
+    keepsAll wSlots.S2 [.r12] = true ∧
+    wSlots.S2.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 128, 8, .lit 0⟩, ⟨0, 16, 8, .un (.zext .W8) .W32 (.load 0 72 1)⟩,
+      ⟨0, 96, 8, szS⟩, ⟨0, 40, 8, tS⟩, ⟨0, 208, 8, .ptr 0 15⟩, ⟨0, 200, 8, .ptr 0 216⟩,
+      ⟨0, 248, 8, .ptr 0 72⟩, ⟨0, 240, 8, .reg .r12⟩, ⟨0, 232, 8, .reg .rbx⟩, ⟨0, 224, 8, .ptr 0 160⟩,
+      ⟨0, 216, 8, .ptr 0 104⟩, ⟨0, 120, 8, .reg .r15⟩, ⟨0, 112, 8, .reg .r14⟩, ⟨0, 104, 8, .reg .r15⟩] ∧
+    wSlots.S0.reg .rsp = some (.ptr 0 8) ∧ wSlots.S3.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- After `posix_memalign`: its failure, a null result, or the slots at `F + 24`, `T` at `F + 56`. -/
+public theorem slotsBFacts : wSlotsB.S0.reg .rsp = some (.ptr 0 8) ∧ wSlotsB.S1.reg .rsp = some (.ptr 0 8) ∧
+    wSlotsB.S2.reg .rcx = some (.bin .add .W64 (.reg .r14) (.reg .r15)) ∧
+    wSlotsB.S2.mem = [⟨0, 32, 8, .load 0 128 8⟩, ⟨0, 64, 8, .bin .add .W64 (.reg .r14) (.reg .r15)⟩] ∧
+    wSlotsB.S2.reg .rsp = some (.ptr 0 8) ∧
+    keepsAll wSlotsB.S2 [.rbx, .rbp, .r12, .r14, .r15] = true := by
+  decide +kernel
+
+/-- The zeroing's split: no slot, four at a time, or one at a time. -/
+public theorem zeroFacts :
+    wZero.S1.reg .rax = some (.bin .and .W32 (.un .trunc .W32 (.load 0 40 8)) (.lit 3)) ∧
+    wZero.S1.reg .rcx = some (.lit 0) ∧ wZero.S1.reg .rdx = some (.bin .add .W64 (.load 0 32 8) (.lit 384)) ∧
+    wZero.S1.reg .rbx = some (.bin .and .W64 (.reg .rbx) (.load 0 40 8)) ∧
+    wZero.S1.reg .r13 = some (.load 0 32 8) ∧ wZero.S1.reg .rsp = some (.ptr 0 8) ∧
+    wZero.S2.reg .rax = some (.bin .and .W32 (.un .trunc .W32 (.load 0 40 8)) (.lit 3)) ∧
+    wZero.S2.reg .rcx = some (.lit 0) ∧ wZero.S2.reg .r13 = some (.load 0 32 8) ∧
+    wZero.S2.reg .rsp = some (.ptr 0 8) ∧
+    wZero.S1.mem = [] ∧ wZero.S2.mem = [] ∧
+    keepsAll wZero.S1 [.rbp, .r12] = true ∧ keepsAll wZero.S2 [.rbp, .r12] = true := by
+  decide +kernel
+
+/-- Four slots' tags cleared. -/
+public theorem zero4Facts : ∀ S' ∈ [wZero4.S0, wZero4.S1],
+    S'.mem = [⟨1, 384, 8, .lit 0⟩, ⟨1, 256, 8, .lit 0⟩, ⟨1, 128, 8, .lit 0⟩, ⟨1, 0, 8, .lit 0⟩] ∧
+    S'.reg .rcx = some (.bin .add .W64 (.lit 4) (.reg .rcx)) ∧ S'.reg .rsp = some (.ptr 0 8) ∧
+    keepsAll S' [.rax, .rbx, .rbp, .r12, .r13] = true := by
+  decide +kernel
+
+public theorem zero4Rdx : wZero4.S0.reg .rdx = some (.ptr 1 896) := by
+  decide +kernel
+
+/-- The last `T % 4` slots' setup. -/
+public theorem zero1hFacts : wZero1h.S0.reg .rax = some (.bin .shl .W32 (.reg .rax) (.lit 7)) ∧
+    wZero1h.S0.reg .rcx = some (.bin .add .W64 (.reg .r13) (.bin .shl .W64 (.reg .rcx) (.lit 7))) ∧
+    wZero1h.S0.reg .rdx = some (.lit 0) ∧ wZero1h.S0.reg .rsp = some (.ptr 0 8) ∧ wZero1h.S0.mem = [] ∧
+    keepsAll wZero1h.S0 [.rbp, .r12, .r13] = true := by
+  decide +kernel
+
+/-- One slot's tag cleared. -/
+public theorem zero1Facts : ∀ S' ∈ [wZero1.S0],
+    S'.mem = [⟨1, 0, 8, .lit 0⟩] ∧
+    S'.reg .rdx = some (.bin .sub .W64 (.reg .rdx) (.lit 18446744073709551488)) ∧
+    S'.reg .rsp = some (.ptr 0 8) ∧ keepsAll S' [.rax, .rcx, .rbp, .r12, .r13] = true := by
+  decide +kernel
+
 sym_walk wStop58 := run code (jumpTable code) [] 58 stopS
 sym_walk wStop124 := run code (jumpTable code) [] 124 stopS
 sym_walk wStop476 := run code (jumpTable code) [] 476 stopS

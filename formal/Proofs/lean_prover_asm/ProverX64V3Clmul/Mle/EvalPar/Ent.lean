@@ -51,6 +51,8 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Di
   s16 : WordAt m0.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
   s16A : Area S σ X lines m0 (addrOf spill16) 16
+  /-- The statics a dispatch reads are apart from the runtime's GOT slots. -/
+  staticsGot : ∀ q, Statics q → GotApart q 1
   /-- The areas are apart from the result. -/
   outPt : ∀ i < 24 * point.length, ¬ InRange (reg m0 .rdi) 24 (reg m0 .rcx + BitVec.ofNat 64 i)
   outTb : ∀ i < 8 * table.length, ¬ InRange (reg m0 .rdi) 24 (reg m0 .rsi + BitVec.ofNat 64 i)
@@ -129,6 +131,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : Ml
       (r := (reg m .rsi, 8 * table.length)) (by simp [mleRegions]) (by show 0 < 8 * table.length; omega)
       le_rfl htbMap,
     htb, hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A,
+    fun q hq ↦ (hp.reads (FillTab.DispParts.statics_reads hq)).2.2.1,
     fun i hi ↦ hpre.out_apart (r := (reg m .rcx, 24 * point.length)) (by simp) hi,
     fun i hi ↦ hpre.out_apart (r := (reg m .rsi, 8 * table.length)) (by simp) hi,
     fun i hi ↦ hpre.out_apart (hcm (l := oneConst)
