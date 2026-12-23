@@ -155,8 +155,22 @@ structure DispSite where
   headRegs : List (Reg64 × DVal)
   /-- The frame word (region `0`'s offset) that holds `IN_TASK`'s address at the join: one of the
   head's slots, one of the slots the lock's walk writes (the inline path then holds the address in
-  registers only), or a word the head's cut holds (`AtHeadK.itW`). -/
+  registers only), or a word the head's cut holds (`AtHeadK.itW`). Unused when `itRegs` is not
+  empty. -/
   itO : Nat
+  /-- The registers that hold `IN_TASK`'s address from the head through the join when no frame word
+  does: `callRegs` with `.it`, kept across `drain` (`itOk`). Empty: the frame word at `itO` holds
+  it at the join. -/
+  itRegs : List Reg64 := []
+  /-- The task count at the walks' starts (the inline path's head, `POOL`'s test): a register the
+  head's walk names with `nS` (`rs`, when the head computes the count), or `nS`'s frame word. -/
+  nC : Sym := nS
+  /-- The inline path's test, true with no task (`.L…` to the clear): by default `nC` zero, else
+  one the site relates to the count (`AtHeadK.zt`), reading the registers `zR`. -/
+  cI : SBool := .cmp .eq .W64 (.bin .and .W64 nC nC) (.lit 0)
+  /-- The registers the inline path's test reads, with their values in the head's state (among
+  the head's walk's `rs`). -/
+  zR : List (Reg64 × Sym) := []
 
 namespace DVal
 
@@ -250,7 +264,8 @@ variable [Host]
 
 /-- **At the head** (`K.head`), `n` tasks: RSP region `0`'s `16`, `itS` `IN_TASK`'s address and
 `nS` the count `n`, the context's facts (`HeadInv`, the runtime at `σc`, the lines `lines`), the
-direction flag clear, `K.headRegs`, `IN_TASK`'s address in the frame word `itO` (or a slot). -/
+direction flag clear, `K.headRegs`, `IN_TASK`'s address in the frame word `itO` (or a slot, or
+the registers `itRegs` hold it), the inline path's test `cI` true exactly with no task. -/
 structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (n : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + K.head)
@@ -262,7 +277,12 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
   df : st.data.df = false
   regs : ∀ r ∈ K.headRegs, reg st.data r.1 = r.2.eval c st.data
   itW : (K.itO, 8, DVal.it) ∈ K.hslots ∨ (K.itO, 8, DVal.it) ∈ K.slots ∨
-    WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat
+    WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat ∨ K.itRegs ≠ []
+  /-- The inline path's test: `nC` zero, or true exactly with no task wherever the registers `zR`
+  hold their head's values. -/
+  zt : K.cI = .cmp .eq .W64 (.bin .and .W64 K.nC K.nC) (.lit 0) ∨
+    ∀ env : Env, (∀ r ∈ K.zR, env.regs r.1 = r.2.eval (K.headEnv c st.data)) →
+      K.cI.eval env = decide (n = 0)
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the

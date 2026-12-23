@@ -63,8 +63,8 @@ variable [Kraken.Labels]
 (`H`, its registers `rs`), the lock (`lockS` from `H.pool` to the wake loop's setup `wake0`, the
 `Pool` in `pR`, the workers' bytes in `lim`, `kr` kept), the setup and the wake loop (`Wk`), the
 call of `drain` (`callS` from the loop's end, returning to `K.back`), the join (`entry`'s read to
-`cl`, the `CLOSED` loop to `un`, the locks' release from `un` to `K.done`, the lock's address in
-the frame slot at `lockO`); the site's numbers' checks. -/
+`cl`, the `CLOSED` loop to `un`, the locks' release from `un` to `K.done`, with `lk` the lock's
+address in the frame slot at `lockO`); the site's numbers' checks. -/
 structure DispCode (code : List Directive) (K : DispSite) where
   rs : List (Reg64 × Sym)
   H : HeadCode code K rs
@@ -89,6 +89,9 @@ structure DispCode (code : List Directive) (K : DispSite) where
   cl : Nat
   un : Nat
   lockO : Nat
+  /-- The release reads the lock's address from the frame word at `lockO` (else it computes it
+  from `pR`). -/
+  lk : Bool := true
   lvJ : List Leaf
   wJ : run code jt cuts K.back (joinS pR) = some lvJ
   okJ : j0Ok pR kr cl lvJ = true
@@ -96,15 +99,15 @@ structure DispCode (code : List Directive) (K : DispSite) where
   wCl : run code jt cuts cl (joinS pR) = some lvCl
   okCl : leavesOk (closeGood pR kr un) closeBad lvCl = true
   lvU : List Leaf
-  wU : run code jt cuts un (unS K.fsz K.itO lockO pR) = some lvU
+  wU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU
   okU : leavesOk (unlockGood K kr) unlockBad lvU = true
   okCR : callRegsOk K rs kr = true
   okData : dataOk K = true
   okN : nOk K rs = true
   okSl : slotsOk K = true
   okHs : hslotsOk K = true
-  okIt : itOk K = true
-  okLo : decide ((lockO, 8, DVal.lock) ∈ K.slots) = true
+  okIt : itOk K kr = true
+  okLo : (!lk || decide ((lockO, 8, DVal.lock) ∈ K.slots)) = true
   okCs : (pR :: kr).all (fun r ↦ calleeSaved r) = true
 
 /-- **A site's inline path and clear**, with their checks: the inline path (`inlS` from
@@ -295,12 +298,12 @@ theorem itW_of (hh : AtHeadK K k c σc lines n sh) (hit : itH K = true)
       d.get? (c.base + BitVec.ofNat 64 (o + i)) = sh.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
     WordAt d (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat := by
   simp only [itH, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hit
-  rcases hit with hs | ⟨hf, hnh⟩
+  rcases hit with ⟨hR, hs | ⟨hf, hnh⟩⟩
   · have h' := hsl' _ hs rfl
     simp only [DVal.eval] at h'
     exact h'
-  · refine ((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hf)).of_agree
-      fun i hi ↦ ?_
+  · refine (((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hf)).resolve_right
+      (· hR)).of_agree fun i hi ↦ ?_
     rw [add_add_ofNat]
     exact hfr _ hf i hi
 
@@ -338,7 +341,8 @@ theorem pool_done (D : DispCode code K) (hp : Placed code k)
   obtain ⟨hsv, hdf, σ', lines', hst, hso, hval⟩ := hpost
   have hrdi : reg dm .rdi = c.X.p := hd.rdi
   rw [hrdi] at hso
-  refine Eventually.bind (join_step hp hh hT D.okSl D.okIt (of_decide_eq_true D.okLo) D.okCs D.wJ
+  refine Eventually.bind (join_step hp hh hT D.okSl D.okIt
+    (fun hl ↦ by simpa [hl] using D.okLo) D.okCs D.wJ
     D.okJ D.wCl D.okCl D.wU D.okU hSd hd hpR hBf hpc hrsp hsv hdf hso) fun st' h' ↦
       .done _ (.inr ⟨σ', lines', ?_⟩)
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := h'

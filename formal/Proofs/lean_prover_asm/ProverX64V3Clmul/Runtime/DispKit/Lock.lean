@@ -51,12 +51,17 @@ none of the site's slots. -/
 def frameFree (K : DispSite) (o w : Nat) : Bool :=
   decide (16 ≤ o ∧ o + w ≤ (K.fsz - 8)) && K.slots.all fun s ↦ decide (s.1 + s.2.1 ≤ o ∨ o + w ≤ s.1)
 
-/-- The task count, a register the head's walk keeps (`rs`) or a frame word off the slots. -/
+/-- `s` at the walks' starts holds the head's `t`: a register the head's walk names with `t`
+(`rs`), or the frame word `t` off the slots. -/
+def symOk (K : DispSite) (rs : List (Reg64 × Sym)) : Sym → Sym → Bool
+  | .reg r, t => rs.any fun p ↦ decide (p.1 = r) && decide (p.2 = t)
+  | .load r o w, t => decide (t = .load r o w) && decide (r = 0) && decide (w = 8) && frameFree K o 8
+  | _, _ => false
+
+/-- The task count at the walks' starts (`DispSite.nC`) holds the head's (`nS`); the registers the
+inline path's test reads (`zR`) are the head's walk's (`rs`). -/
 def nOk (K : DispSite) (rs : List (Reg64 × Sym)) : Bool :=
-  match K.nS with
-  | .reg r => rs.any fun p ↦ decide (p.1 = r) && decide (p.2 = .reg r)
-  | .load r o w => decide (r = 0) && decide (w = 8) && frameFree K o 8
-  | _ => false
+  symOk K rs K.nC K.nS && K.zR.all fun r ↦ rs.any fun p ↦ decide (p.1 = r.1) && decide (p.2 = r.2)
 
 /-- The slots the head did not write. -/
 def DispSite.lslots (K : DispSite) : List (Nat × Nat × DVal) := K.slots.filter (· ∉ K.hslots)
@@ -87,7 +92,7 @@ def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : Li
     writesIn [0, 3] S &&
     keepsOff 3 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 540)] S.mem &&
     wroteAt 3 512 8 (.ptr 0 K.data) S.mem && wroteAt 3 520 8 (.label K.vt) S.mem &&
-    wroteAt 3 528 8 K.nS S.mem && wroteAt 3 128 8 (.lit 0) S.mem &&
+    wroteAt 3 528 8 K.nC S.mem && wroteAt 3 128 8 (.lit 0) S.mem &&
     wroteAt 3 256 8 (.lit 0) S.mem && wroteAt 3 384 8 (.lit 0) S.mem &&
     wroteAt 3 536 4 (.lit 1) S.mem &&
     keepsOff 0 K.fsz ((0, 16) :: K.lslots.map fun s ↦ (s.1, s.1 + s.2.1)) S.mem &&
@@ -237,6 +242,35 @@ theorem PubKeep.shared (hI : HeadInv K c σc lines d0)
     · exact h1 hx
     · exact hp hx
     · exact h2 hx
+
+/-- **A value at the walks' starts** (`symOk`: the task count `nC`) is the head's `t`, along the
+publication: a register the head's walk names with `t` (`rs`), or a frame word off the slots. -/
+theorem headSym_eval (hI : HeadInv K c σc lines d0) (hsl : slotsOk K = true)
+    {rs : List (Reg64 × Sym)} {s t : Sym} (hn : symOk K rs s t = true)
+    {sl : List (Nat × Nat × DVal)} {d : MachineData} (hk : PubKeep K c sl d0 d.dmem)
+    (hregs : ∀ r ∈ rs, reg d r.1 = r.2.eval (K.headEnv c d0)) {env : Env}
+    (hr : ∀ x, env.regs x = reg d x) (hb0 : env.base 0 = c.base) (hm : env.mem0 = d.dmem) :
+    s.eval env = t.eval (K.headEnv c d0) := by
+  revert hn
+  cases s <;> intro hn <;> simp only [symOk, Bool.false_eq_true] at hn
+  case reg r =>
+    obtain ⟨q, hq, hqr⟩ := List.any_eq_true.mp hn
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hqr
+    have := hregs q hq
+    rw [hqr.1, hqr.2] at this
+    exact (hr r).trans this
+  case load r o w =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hn
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, hf⟩ := hn
+    have hf' := hf
+    simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
+    have hwo : wordOf d.dmem (c.base + BitVec.ofNat 64 o) 8 =
+        wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8 := wordOf_congr fun i hi ↦ by
+      rw [add_add_ofNat]
+      exact frame_same hI hk (by omega) (by omega) (offSlots_of_free hI.fr hsl hf hi)
+    show env.load 0 o 8 = (K.headEnv c d0).load 0 o 8
+    rw [ProverX64V3Clmul.Trace.load_eq_wordOf', ProverX64V3Clmul.Trace.load_eq_wordOf', hb0, hm]
+    exact congrArg (BitVec.ofNat 64) hwo
 
 /-- A static is a shared byte, off the pool's memory and `IN_TASK`. -/
 theorem statics_shared (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T) {q : BitVec 64}
@@ -427,29 +461,9 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     fun hb ho hw ↦ ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm'.bytesAt_write hb ho (wroteAt_get hw))
   have hkd' : Kept d0.dmem st'.data.dmem := fun q hq ↦ hm'.kept_ro hwf q (h.keep.kept q hq)
   -- The task count.
-  have hnS : K.nS.eval env = BitVec.ofNat 64 n := by
-    refine Eq.trans ?_ hh.cnt
-    have hregs := h.regs
-    revert hn
-    cases hK : K.nS <;> intro hn <;> simp only [nOk, hK, Bool.false_eq_true] at hn
-    case reg r =>
-      obtain ⟨q, hq, hqr⟩ := List.any_eq_true.mp hn
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hqr
-      have := hregs q hq
-      rw [hqr.1, hqr.2] at this
-      exact this
-    case load r o w =>
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hn
-      obtain ⟨⟨rfl, rfl⟩, hf⟩ := hn
-      have hf' := hf
-      simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
-      have hwo : wordOf st.data.dmem (c.base + BitVec.ofNat 64 o) 8 =
-          wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8 := wordOf_congr fun i hi ↦ by
-        rw [add_add_ofNat]
-        exact frame_same hI h.keep (by omega) (by omega) (offSlots_of_free hI.fr hsl hf hi)
-      show env.load 0 o 8 = (K.headEnv c d0).load 0 o 8
-      rw [ProverX64V3Clmul.Trace.load_eq_wordOf', ProverX64V3Clmul.Trace.load_eq_wordOf']
-      exact congrArg (BitVec.ofNat 64) hwo
+  have hnS : K.nC.eval env = BitVec.ofNat 64 n :=
+    (headSym_eval hI hsl ((Bool.and_eq_true _ _).mp hn).1 h.keep h.regs (fun _ ↦ rfl)
+      (Env.base_eq hb0) rfl).trans hh.cnt
   have hnLt := hh.nLt
   refine .done _ ⟨hpc', (hm'.regs .rsp _ hsp).trans (by
       show c.base + BitVec.ofInt 64 16 = c.base + 16#64
@@ -533,7 +547,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
       show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
       rw [BitVec.ofInt_natCast]] at this
   · exact hw8 (o := 520) (v := .label K.vt) hb3 (by decide) w520
-  · have := hw8 (o := 528) (v := K.nS) hb3 (by decide) w528
+  · have := hw8 (o := 528) (v := K.nC) hb3 (by decide) w528
     rwa [hnS, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnLt] at this
   · exact hw8 (o := 128) (v := .lit 0) hb3 (by decide) w128
   · exact hw8 (o := 256) (v := .lit 0) hb3 (by decide) w256
