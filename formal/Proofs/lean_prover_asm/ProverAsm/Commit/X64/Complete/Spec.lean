@@ -83,58 +83,70 @@ theorem PreC.p10_29 (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h :
   obtain ⟨-, hh, -, -, hH⟩ := hp.group_bounds hG
   omega
 
-/-- **A step of `complete`**: from each cut to the return, a stop, or a cut of smaller measure. -/
+/-- **A step of `complete`**: from each cut to the return, a stop, or a cut of smaller measure. A group's
+cuts (`0` to `4`) go to a group's cut (`1` to `5`) keeping its ghosts (`Keep`); the whole level's (`6` on)
+stay the whole level's. -/
 theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState) (htop : j = 5 → ∀ s, c.pin s)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
-      At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st := by
+      At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
+        (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j')) st := by
   match j, hA with
   | 0, hA =>
     refine Eventually.mono (c8_step hk hp hA) fun s h => ?_
     rcases h with ⟨g', h, hK⟩ | ⟨g', h, hK⟩
     · have := hp.p10_29 h.p
-      refine .inr ⟨1, g', h, ?_⟩
+      refine .inr ⟨1, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 4 < 300 * (c.rnd g + 1) + 200
       rw [rnd_keep hK]; omega
-    · refine .inr ⟨3, g', h, ?_⟩
+    · refine .inr ⟨3, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 < 300 * (c.rnd g + 1) + 200
       rw [rnd_keep hK]; omega
   | 1, hA =>
-    refine Eventually.mono (c10_step hk hp hHM hA) fun s ⟨g', h, hK, h29⟩ => .inr ⟨2, g', h, ?_⟩
+    refine Eventually.mono (c10_step hk hp hHM hA) fun s ⟨g', h, hK, h29⟩ =>
+      .inr ⟨2, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
     show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 3 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 4
     rw [rnd_keep hK, h29]; omega
   | 2, hA =>
     refine Eventually.mono (c10r_step hk hp hA) fun s h => ?_
     rcases h with ⟨g', h, hK, hlt⟩ | ⟨g', h, hK⟩
-    · refine .inr ⟨1, g', h, ?_⟩
+    · refine .inr ⟨1, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 4 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
       rw [rnd_keep hK]; omega
-    · refine .inr ⟨3, g', h, ?_⟩
+    · refine .inr ⟨3, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
       rw [rnd_keep hK]; omega
   | 3, hA =>
     refine Eventually.mono (c12_step hk hp hA) fun s h => ?_
     rcases h with h | ⟨g', h, hK⟩
     · exact .inl (.inr h)
-    · refine .inr ⟨4, g', h, ?_⟩
+    · refine .inr ⟨4, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 1 < 300 * (c.rnd g + 1) + 2
       rw [rnd_keep hK]; omega
   | 4, hA =>
     refine Eventually.mono (c15_step hk hp hA) fun s h => ?_
     rcases h with h | ⟨g', h, hK⟩
     · exact .inl (.inr h)
-    · refine .inr ⟨5, g', h, ?_⟩
+    · refine .inr ⟨5, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) < 300 * (c.rnd g + 1) + 1
       rw [rnd_keep hK]; omega
   | 5, hA =>
-    refine Eventually.mono (cX_step hk hp hA) fun s h => ?_
-    rcases h with h | ⟨g', h, hlt, -⟩ | ⟨g', h, -⟩
+    have hlt := hp.rnd_xadd hA.p
+    refine .step _ _ (cX_xadd hk hp hA) fun s ⟨gx, hX, hgx⟩ => ?_
+    refine Eventually.mono (cXa_step (c := { c with pin := c.arrivePin g }) hk (hp.repin _) hX) fun s h => ?_
+    rcases h with h | ⟨g', h, h21, -, h20, hu⟩ | ⟨g', h, -⟩
     · exact .inl (.inl h)
-    · refine .inr ⟨0, g', { h with p := Call.P8_top (htop rfl) h.p }, ?_⟩
+    · refine .inr ⟨0, g', { h with p := Call.P8_top (htop rfl) h.p }, ?_, fun h => absurd h (by decide),
+        fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 200 < 300 * (c.rnd g + 1)
+      have : c.rnd g' = 2 * (Nat.log2 c.N - (g 24).toNat) := by
+        unfold Call.rnd
+        rw [h21, h20, hgx 24 (by decide), ite_eq_right (by rw [hu]; decide)]
+        rfl
       omega
-    · refine .inr ⟨6, g', { h with p := Call.P2_top (htop rfl) h.p }, ?_⟩
+    · refine .inr ⟨6, g', { h with p := Call.P2_top (htop rfl) h.p }, ?_, fun h => absurd h (by decide),
+        fun h => absurd h (by decide)⟩
       show 200 < 300 * (c.rnd g + 1)
       omega
   | 6, hA =>
@@ -143,18 +155,19 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
     · exact .inl (.inr h)
     · exact .inl (.inl h)
     · have := Call.p5_29 h.p
-      refine .inr ⟨7, g', h, ?_⟩
+      refine .inr ⟨7, g', h, ?_, fun h => absurd h (by decide), fun _ => by decide⟩
       show 2 * (g' 29).toNat + 1 < 200
       omega
   | 7, hA =>
-    refine Eventually.mono (c5_step hk hp hHM hA) fun s ⟨g', h, _, h29⟩ => .inr ⟨8, g', h, ?_⟩
+    refine Eventually.mono (c5_step hk hp hHM hA) fun s ⟨g', h, _, h29⟩ =>
+      .inr ⟨8, g', h, ?_, fun h => absurd h (by decide), fun _ => by decide⟩
     show 2 * (g' 29).toNat < 2 * (g 29).toNat + 1
     rw [h29]; omega
   | j + 8, hA =>
     refine Eventually.mono (c5r_step hk hp hA) fun s h => ?_
     rcases h with h | ⟨g', h, -, hlt⟩
     · exact .inl (.inl h)
-    · refine .inr ⟨7, g', h, ?_⟩
+    · refine .inr ⟨7, g', h, ?_, fun h => absurd h (by omega), fun _ => by decide⟩
       show 2 * (g' 29).toNat + 1 < 2 * (g 29).toNat
       omega
 
@@ -168,7 +181,11 @@ theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
   have hp : Pre c := Pre.of hpre hS trivial
   have hl : Kraken.label! completeLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  have hstep := fun j g st => complete_step hk hp.toPreC hHM j g st fun _ _ => trivial
+  have hstep : ∀ j g st, At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st →
+      Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
+        At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st :=
+    fun j g st hA => (complete_step hk hp.toPreC hHM j g st (fun _ _ => trivial) hA).mono
+      fun _ h => h.imp id fun ⟨j', g', h, hlt, _⟩ => ⟨j', g', h, hlt⟩
   refine Eventually.mono (p := fun s => c.Done s ∨ AtStop s)
     (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => by
       rcases h with ⟨h1, h2, h3, -⟩ | h

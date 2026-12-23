@@ -100,6 +100,29 @@ def PX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   c.P15 g d ∧ g 37 = c.ups.getD (g 24).toNat 0 ∧ (g 38).toNat = (g 20).toNat >>> (g 23).toNat ∧
     (g 40).toNat < unitCount c.st (g 24).toNat ∧ g 39 = off (c.ups.getD (g 24).toNat 0) (8 * (g 40).toNat)
 
+/-- The builder after the climb of `n` nodes of `L` from `F`, `H` levels, and an arrival of `m` at unit `u` of
+`L'`. -/
+def arriveSt (s0 : Builder) (L F n H L' u m : Nat) : Builder :=
+  { s0.climb keccakF1600 L F n H with units := fun l w =>
+      if l = L' ∧ w = u then (s0.climb keccakF1600 L F n H).units L' u + m
+      else (s0.climb keccakF1600 L F n H).units l w }
+
+/-- **Right after the `lock xadd`**: `level + h` (ghost 24, its low six bits 32) from the cut up, the unit
+(31), `first >> h` (33) inside the level and its remainder by the unit (41); the counter's old value (44)
+plus `n >> h` (38) below `2^64`; memory holds a state `stc` that is the call's result unless this arrival
+fills the unit, else the unit's group from `stc` (`Group`), or the whole level (`Whole`). -/
+def PA (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧ c.cut ≤ (g 24).toNat ∧ (g 24).toNat ≤ Nat.log2 c.N ∧
+    (g 31).toNat = min unitNodes (c.N >>> (g 24).toNat) ∧ (g 32).toNat = (g 24).toNat ∧
+    (g 33).toNat < c.N >>> (g 24).toNat ∧ (g 41).toNat = (g 33).toNat % (g 31).toNat ∧
+    (g 44).toNat + (g 38).toNat < 2 ^ 64 ∧
+    ∃ stc, c.Mem stc d ∧ c.Fr stc d ∧
+      ((g 44).toNat + (g 38).toNat ≠ (g 31).toNat → stc = c.target) ∧
+      ((g 44).toNat + (g 38).toNat = (g 31).toNat → (g 31).toNat ≠ c.N >>> (g 24).toNat →
+        ∃ fuel, c.Group fuel stc (g 24).toNat ((g 33).toNat - (g 41).toNat) (g 31).toNat) ∧
+      ((g 44).toNat + (g 38).toNat = (g 31).toNat → (g 31).toNat = c.N >>> (g 24).toNat →
+        c.Whole stc (g 24).toNat (g 31).toNat)
+
 /-- **The whole level's climb, `t` levels up.** -/
 def WCore (g : Nat → BitVec 64) (d : MachineData) (t : Nat) : Prop :=
   d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧
