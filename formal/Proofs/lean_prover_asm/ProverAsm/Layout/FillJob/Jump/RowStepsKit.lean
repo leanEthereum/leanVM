@@ -435,21 +435,31 @@ theorem op4 {c : Cut2} (hc : RowCut c) (h12 : c.rs[12]? = some (34, 48)) (hro : 
   exact reg_same hc hA hr12 (by decide) (by decide) hro (by omega) (hmap _ (by omega))
 
 
+/-- **`RowBase` after a leaf** that keeps the row, its row's region, the rows' count and the start's ghosts, and
+writes the frame below the buffer. -/
+theorem rowBase_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hwb : writesWithin Sy [(0, 8, bufOff + 8)] = true)
+    {σ : List (Nat × Sym)} (hkp : keepOk σ = true) (hrg : svKeep σ [27, 33, 220, 225] = true) {j : Nat}
+    (h : RowBase J j g st.data) : RowBase J j (gOf σ (c.envAt k g st.data)) st'.data := by
+  have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
+  have e : ∀ x ∈ [27, 33, 220, 225], gOf σ (c.envAt k g st.data) x = g x := fun x hx => gOf_svKeep hrg hx
+  obtain ⟨hC, h27, hjl, h220, h225, hbuf, hrow, hrr⟩ := h
+  exact ⟨common_leaf hJ hc hA hm hwf hC fun x hx => gOf_keep hkp (List.mem_cons_of_mem _ hx),
+    by rw [e 27 (by decide)]; exact h27, hjl, by rw [e 220 (by decide)]; exact h220,
+    by rw [e 225 (by decide)]; exact h225, buf_leaf hJ hc hA hm hwb hbuf, by rw [e 33 (by decide)]; exact hrow,
+    by rw [e 33 (by decide)]; exact hrr⟩
+
 /-- **`RowIn` after a leaf** that keeps `rowG` and the start's ghosts and writes the frame below the buffer. -/
 theorem rowIn_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hwb : writesWithin Sy [(0, 8, bufOff + 8)] = true)
     {σ : List (Nat × Sym)} (hkp : keepOk σ = true) (hrg : svKeep σ rowG = true) {j : Nat}
     (h : RowIn J j g st.data) : RowIn J j (gOf σ (c.envAt k g st.data)) st'.data := by
-  have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
   have e : ∀ x ∈ rowG, gOf σ (c.envAt k g st.data) x = g x := fun x hx => gOf_svKeep hrg hx
-  obtain ⟨⟨hC, h27, hjl, h220, h225, hbuf, hrow, hrr⟩, h229, hprog, h34, hOp⟩ := h
-  refine ⟨⟨common_leaf hJ hc hA hm hwf hC fun x hx => gOf_keep hkp (List.mem_cons_of_mem _ hx),
-    by rw [e 27 (by decide)]; exact h27, hjl, by rw [e 220 (by decide)]; exact h220,
-    by rw [e 225 (by decide)]; exact h225, buf_leaf hJ hc hA hm hwb hbuf, by rw [e 33 (by decide)]; exact hrow,
-    by rw [e 33 (by decide)]; exact hrr⟩,
-    by rw [e 229 (by decide)]; exact h229, hprog, by rw [e 34 (by decide)]; exact h34,
-    by rw [e 34 (by decide)]; exact hOp⟩
+  obtain ⟨hB, h229, hprog, h34, hOp⟩ := h
+  exact ⟨rowBase_leaf hJ hc hA hm hwb hkp (svKeep_of hrg (by decide)) hB, by rw [e 229 (by decide)]; exact h229,
+    hprog, by rw [e 34 (by decide)]; exact h34, by rw [e 34 (by decide)]; exact hOp⟩
 
 omit [Host] in
 /-- **The measure falls** from a row-loop cut to a later one of the same row. -/

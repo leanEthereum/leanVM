@@ -396,9 +396,9 @@ theorem σV : svIs (mkσ [] cV cB wV.S0)
 
 /-! ## The head's leaf at the `Op`'s load (`Jump.RowStepsR`) -/
 
-/-- RAX and RCX plus RDX the `Op`'s address, RSI the row's, RCX the program's buffer, RDX `48 pc`. -/
+/-- RAX and RCX plus RDX the `Op`'s address, RSI the row's, RCX the program's buffer, RDX `48 pc`, R13 the `pc`. -/
 theorem sv_cR_cO : svIs (mkσ [] cR cO wR.S3) [(34, keyOp), (100, keyOp), (106, keyRow), (101, .load 3 0 8),
-    (102, mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4))] = true := by decide +kernel
+    (102, mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4)), (113, .load 11 0 4)] = true := by decide +kernel
 theorem kp_cR_cO : svKeep (mkσ [] cR cO wR.S3) ([27, 28, 32, 33, 220, 225] ++ 17 :: keepG) = true := by
   decide +kernel
 theorem wb_cR_cO : writesWithin wR.S3 [(0, 8, bufOff + 8)] = true := by decide +kernel

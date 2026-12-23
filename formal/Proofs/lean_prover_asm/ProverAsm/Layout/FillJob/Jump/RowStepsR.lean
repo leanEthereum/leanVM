@@ -292,6 +292,193 @@ theorem enter_cR (hJ : Start J) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
   · rw [e33]; exact hrow
   · rw [e33]; exact hr2
 
+
+/-! ## The head's step -/
+
+omit [Host] in
+theorem rowCut_cR : RowCut cR := ⟨rfl, rfl, rfl, by decide, by decide⟩
+omit [Host] in
+theorem rowCut_cO : RowCut cO := ⟨rfl, rfl, rfl, by decide, by decide⟩
+
+omit [Host] in
+/-- A word of 4 bytes is below `2^64`. -/
+theorem wordOf4_lt (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 64 := by
+  unfold wordOf
+  have h := fun i => UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 i)).getD 0)
+  have h0 := h 0
+  have h1 := h 1
+  have h2 := h 2
+  have h3 := h 3
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_append, List.map_cons, List.map_nil,
+    List.sum_append, List.sum_cons, List.sum_nil]
+  omega
+
+/-- **The program** (`Vec<Op>`, the closure's copy at `cs`): its buffer `pb` (the word at `cs`), its length at
+`cs + 8`, the 16 bytes bytes the claims read, `Op` `i` at `pb + 48 i`. -/
+theorem prog_at (hJ : Start J) : ∃ pb : BitVec 64, BitVec.ofNat 64 (wordOf J.m0.dmem J.y.cs 8) = pb ∧
+    UsizeAt J.m0.dmem J.y.cs pb.toNat ∧ UsizeAt J.m0.dmem (off J.y.cs 8) J.a.prog.size ∧
+    (∀ i < 16, Rd J (J.y.cs + BitVec.ofNat 64 i)) ∧
+    ∀ i (h : i < J.a.prog.size), OpAt (restrictTo J.m0.dmem J.a.reads) (off pb (48 * i)) J.a.prog[i] := by
+  obtain ⟨d0, hpre⟩ := hJ.pre
+  have hinv := hpre.2.1
+  obtain ⟨-, -, -, -, ⟨pb, hpb, hsz, hops⟩, -⟩ := FillInv.ctxAt_reads hinv
+  have hcp : ∀ i < 16, J.m0.dmem.get? (off J.y.cs i) = J.m0.dmem.get? (off J.y.ctx (56 + i)) :=
+    hinv.1.2.2.2.2.2.2.2.2.1.2.2.2.2.1
+  obtain ⟨hpb', -⟩ := UsizeAt.of_restrictTo hpb
+  obtain ⟨hsz', -⟩ := UsizeAt.of_restrictTo hsz
+  have hu : UsizeAt J.m0.dmem J.y.cs pb.toNat := ⟨hpb'.1, fun i hi => by
+    have hi8 : i < 8 := by rwa [length_wordBytes8] at hi
+    rw [show J.y.cs + BitVec.ofNat 64 i = off J.y.cs i from rfl, hcp i (by omega),
+      show off J.y.ctx (56 + i) = off J.y.ctx 56 + BitVec.ofNat 64 i from (off_off _ _ _).symm]
+    exact hpb'.2 i hi⟩
+  refine ⟨pb, by rw [wordOf_usizeAt hu, BitVec.ofNat_toNat, BitVec.setWidth_eq], hu, ⟨hsz'.1, fun i hi => ?_⟩,
+    fun i hi => .inl ⟨(J.y.cs, 16), List.mem_append_left _ (by simp [fillEnvRegions, fillClosureRegions]), ?_⟩,
+    hops⟩
+  · have hi8 : i < 8 := by rwa [length_wordBytes8] at hi
+    rw [off_off, show J.y.cs + BitVec.ofNat 64 (8 + i) = off J.y.cs (8 + i) from rfl, hcp (8 + i) (by omega),
+      show off J.y.ctx (56 + (8 + i)) = off J.y.ctx 64 + BitVec.ofNat 64 i by
+        rw [off_off, show 56 + (8 + i) = 64 + i by omega]]
+    exact hsz'.2 i hi
+  · exact inRange_off J.y.cs hi
+
+omit [Host] in
+/-- `3 x` shifted by `4`: `48 x`. -/
+theorem tri_shl4 (n : Nat) : BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 n)
+      (BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4) =
+    BitVec.ofNat 64 (48 * n) := by
+  simp only [BinOp.apply, ext_W64, low_W64, shiftCount, shiftMask]
+  rw [show (low .W8 (BitVec.ofNat 64 4)).toNat &&& 63 = 4 by decide, BitVec.shiftLeft_eq_mul_twoPow,
+    show BitVec.twoPow 64 4 = BitVec.ofNat 64 16 by decide, ← BitVec.ofNat_mul, ← BitVec.ofNat_add,
+    ← BitVec.ofNat_mul, show (n + n * 2) * 16 = 48 * n by ring]
+
+omit [Host] in
+/-- **The `Op`'s key**: the program's buffer plus `48 pc`. -/
+theorem eval_keyOp [Kraken.Labels] {env : Env} {pb : BitVec 64} {pc : Nat} (h3 : env.load 3 0 8 = pb)
+    (h11 : env.load 11 0 4 = BitVec.ofNat 64 pc) : keyOp.eval env = pb + BitVec.ofNat 64 (48 * pc) := by
+  simp only [keyOp, triS, eval_mkAdd64, eval_mkBin, Sym.eval, h3, h11, tri_shl4]
+  simp only [BinOp.apply, ext_W64, low_W64, BitVec.mul_one]
+
+omit [Host] in
+theorem eval_dx [Kraken.Labels] {env : Env} {pc : Nat} (h11 : env.load 11 0 4 = BitVec.ofNat 64 pc) :
+    (mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4)).eval env = BitVec.ofNat 64 (48 * pc) := by
+  simp only [triS, eval_mkBin, Sym.eval, h11, tri_shl4]
+
+/-- **The head's loads** in an environment whose bytes the claims read are the start's, its region 3 the program's
+copy and region 11 row `j`: the program's buffer and length, the row's `pc`. -/
+theorem env_loads (hJ : Start J) {env : Env} (hmem : ∀ p, Rd J p → env.mem0.get? p = J.m0.dmem.get? p)
+    (hb3 : env.base 3 = J.y.cs) {a : BitVec 64} (hb11 : env.base 11 = a) {j : Nat} (hrow : JrowAt J.m0.dmem a (J.r j))
+    (hrr : ∀ u < 24, J.a.reads (a + BitVec.ofNat 64 u)) :
+    env.load 3 0 8 = BitVec.ofNat 64 (wordOf J.m0.dmem J.y.cs 8) ∧
+      env.load 3 8 8 = BitVec.ofNat 64 J.a.prog.size ∧ env.load 11 0 4 = BitVec.ofNat 64 (J.r j).pc := by
+  obtain ⟨pb, hpb, hu, hsz, hrd, -⟩ := prog_at hJ
+  refine ⟨(load8_of_usizeAt (n := pb.toNat) ?_).trans (by rw [← hpb, BitVec.ofNat_toNat, BitVec.setWidth_eq]),
+    load8_of_usizeAt ?_, LibcWitness.load4_of_wordAt ?_⟩
+  · rw [hb3, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    exact usizeAt_agree hu fun i hi => hmem _ (hrd i (by omega))
+  · rw [hb3]
+    exact usizeAt_agree hsz fun i hi => by
+      rw [off_off]; exact hmem _ (hrd (8 + i) (by omega))
+  · rw [hb11, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    exact wordAt_agree hrow.1 fun i hi => hmem _ (.inr (hrr i (by omega)))
+
+omit [Host] in
+theorem al_cR : cR.S.aliases.lookup keyRow = some (11, 0) := by decide
+
+/-- **`cR`'s step**: past the row's chunk, entry and `pc` checks (else `panic_bounds_check`), to `cO`. -/
+theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
+  intro g st hA
+  change At2 k J.m0 8 J.Out H0 cR (RAt J) g st at hA
+  obtain ⟨j, hB, h28⟩ := hA.p
+  have h22 : g 22 = addrOf gPowTablesLabel := hB.1.2.2 22 (by decide)
+  have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
+  have h20 : g 20 = J.y.cs := hB.1.2.2 20 (by decide)
+  obtain ⟨pb, hpb, -, hsz, -, hops⟩ := prog_at hJ
+  have hpc64 : (J.r j).pc < 2 ^ 64 := hB.2.2.2.2.2.2.1.1.2 ▸ wordOf4_lt _ _
+  obtain ⟨h3, h3s, h11⟩ := env_loads hJ (env := cR.envAt k g st.data) (fun p h => reads_same hJ rowCut_cR hA h22 h)
+    (by rw [base_envAt (show cR.rs[3]? = some (20, 16) from rfl), h20])
+    (base_envAt (show cR.rs[11]? = some (33, 24) from rfl) k g st.data) hB.2.2.2.2.2.2.1 hB.2.2.2.2.2.2.2
+  rw [hpb] at h3
+  have hrsp := rsp_wR
+  simp only [Bool.and_eq_true, beq_iff_eq] at hrsp
+  refine hA.walk hp wR ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨fun st' hl => ?_, fun st' hl => ?_,
+    fun st' hl => ?_, fun st' hl => ?_, trivial⟩
+  · exact (stop_leaf hp hA rfl hl.1 hrsp.1.1 (.inl rfl) hl.2.2).mono fun _ h => .inl (.inr h)
+  · exact (stop_leaf hp hA rfl hl.1 hrsp.1.2 (.inl rfl) hl.2.2).mono fun _ h => .inl (.inr h)
+  · exact (stop_leaf hp hA rfl hl.1 hrsp.2 (.inl rfl) hl.2.2).mono fun _ h => .inl (.inr h)
+  obtain ⟨hm, ⟨hc1, -⟩, hpc⟩ := hl
+  -- the row's `pc` below the program's length
+  have hlt : (J.r j).pc < J.a.prog.size := by
+    simp only [SBool.eval, Sym.eval, h3s, h11, CmpOp.apply, low_W64, Bool.or_eq_false_iff, beq_eq_false_iff_ne,
+      ne_eq] at hc1
+    obtain ⟨h1, h2⟩ := hc1
+    rw [BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hsz.1, Nat.mod_eq_of_lt hpc64,
+      decide_eq_false_iff_not] at h1
+    rcases Nat.lt_or_ge (J.r j).pc J.a.prog.size with h | h
+    · exact h
+    · exact absurd (by rw [show J.a.prog.size = (J.r j).pc by omega]) h2
+  obtain ⟨hmap, hnw, -⟩ := hops _ hlt
+  set E := cR.envAt k g st.data
+  set σ := mkσ [] cR cO wR.S3
+  have hkp : keepOk σ = true := keepOk_of kp_cR_cO (by decide)
+  have ek := fun x (hx : x ∈ [27, 28, 32, 33, 220, 225] ++ 17 :: keepG) =>
+    gOf_svKeep kp_cR_cO hx (c := cR) (kk := k) (g := g) (d := st.data)
+  have hkey : keyOp.eval E = pb + BitVec.ofNat 64 (48 * (J.r j).pc) := eval_keyOp h3 h11
+  have e34 : gOf σ E 34 = pb + BitVec.ofNat 64 (48 * (J.r j).pc) :=
+    (gOf_svIs sv_cR_cO (x := 34) (e := keyOp) (by decide)).trans hkey
+  have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hwf := writesWithin_widen wb_cR_cO le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
+  have hrd : ∀ u < 48, Rd J (pb + BitVec.ofNat 64 (48 * (J.r j).pc) + BitVec.ofNat 64 u) := fun u hu =>
+    .inr (mem_of_restrictTo (hmap u hu))
+  have hB' := rowBase_leaf hJ rowCut_cR hA hm wb_cR_cO hkp (svKeep_of kp_cR_cO (by decide)) hB
+  -- the loads at `cO`
+  have e20 : gOf σ E 20 = J.y.cs := (ek 20 (by decide)).trans h20
+  obtain ⟨h3', -, h11'⟩ := env_loads hJ (env := cO.envAt k (gOf σ E) st'.data)
+    (fun p h => rd_leaf hJ rowCut_cR hA hm hwf h22 h)
+    (by rw [base_envAt (show cO.rs[3]? = some (20, 16) from rfl), e20])
+    (base_envAt (show cO.rs[11]? = some (33, 24) from rfl) k _ st'.data) hB'.2.2.2.2.2.2.1 hB'.2.2.2.2.2.2.2
+  rw [hpb] at h3'
+  have hb12 : (cO.envAt k (gOf σ E) st'.data).base 12 = gOf σ E 34 :=
+    base_envAt (show cO.rs[12]? = some (34, 48) from rfl) k _ st'.data
+  refine .done _ (.inr ⟨56, gOf σ E, ?_, mu_lt_row (n := 1) (by decide) (.inl (by decide)) (by decide)
+    (.inr rfl) (ek 27 (by decide)) (by decide) (by decide)⟩)
+  refine row_next rowCut_cR rowCut_cO hA hm hpc edge_cR_cO_3 hkp ?_ ?_ ?_
+    ⟨j, hB', by rw [ek 28 (by decide)]; exact h28, hlt, by rw [e34, ← hpb]; rfl⟩
+  · refine fresh_new rowCut_cO (by decide) fun r hr x n hx => ?_
+    have hr12 : r = 12 := by
+      have := (List.getElem?_eq_some_iff.mp hx).1
+      have : cO.rs.length = 13 := rfl
+      omega
+    subst hr12
+    obtain ⟨rfl, rfl⟩ : x = 34 ∧ n = 48 := by
+      have : cO.rs[12]? = some (34, 48) := rfl
+      rw [this, Option.some.injEq, Prod.mk.injEq] at hx
+      exact ⟨hx.1.symm, hx.2.symm⟩
+    obtain ⟨hmp, ha0, ha5, hout⟩ := new_reads hJ hk' (n := 48) (by decide) hnw hrd
+    rw [(gOf_keep hkp (by decide)).trans h17, (gOf_keep hkp (by decide)).trans h22, e34]
+    exact ⟨by decide, hmp, hnw, ha0, ha5, fun _ => hout, fun h => absurd h (by decide)⟩
+  · intro q hq
+    simp only [show cO.aliases = [(keyOp, 12, 0), (.var 100, 12, 0), (mkAdd64 (.var 101) (.var 102), 12, 0),
+      (.var 106, 11, 0)] from rfl, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl
+    · exact alias_new (show cO.rs[12]? = some (34, 48) from rfl) (by rw [eval_keyOp h3' h11', e34])
+    · exact alias_new (show cO.rs[12]? = some (34, 48) from rfl)
+        (by rw [eval_var_envAt, gOf_svIs sv_cR_cO (x := 100) (e := keyOp) (by decide), hkey, e34])
+    · refine alias_new (show cO.rs[12]? = some (34, 48) from rfl) ?_
+      rw [eval_mkAdd64, eval_var_envAt, eval_var_envAt, gOf_svIs sv_cR_cO (x := 101) (e := .load 3 0 8) (by decide),
+        gOf_svIs sv_cR_cO (x := 102) (e := mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4)) (by decide),
+        e34, eval_dx h11]
+      exact congrArg (· + _) h3
+    · refine alias_new (show cO.rs[11]? = some (33, 24) from rfl) ?_
+      rw [eval_var_envAt, gOf_svIs sv_cR_cO (x := 106) (e := keyRow) (by decide), hA.m.aliases _ _ _ al_cR,
+        ek 33 (by decide), base_envAt (show cR.rs[11]? = some (33, 24) from rfl)]
+      exact BitVec.add_zero _
+  · intro q hq
+    simp only [show cO.bounds = [(.var 27, 32)] from rfl, List.mem_singleton] at hq
+    subst hq
+    show (gOf σ E 27).toNat < 32
+    rw [ek 27 (by decide)]
+    exact hA.m.bounds (.var 27) 32 (List.mem_singleton_self _)
+
 end
 
 end
