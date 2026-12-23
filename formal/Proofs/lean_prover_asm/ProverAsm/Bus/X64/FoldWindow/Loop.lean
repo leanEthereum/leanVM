@@ -61,9 +61,10 @@ theorem limS_frame {env : Env} {a : BitVec 64} (h : InLim env limS a) : InLim en
   refine ⟨(0, 0, 440), List.mem_singleton_self _, b, sz, ?_, ?_, ?_⟩ <;> rcases hq with rfl | rfl <;>
     simp_all <;> omega
 
-/-- **The rows done** keep their bytes when memory changes only on the frame but its stage. -/
+/-- **The rows done** keep their bytes when memory changes only on the frame. -/
 theorem done_keep (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {d d' : MachineData}
-    (hk : ∀ a, ¬FrameW m0 a → d'.dmem.get? a = d.dmem.get? a) {j : Nat} (hj : j ≤ n)
+    (hk : ∀ a, ¬((rspOf m0).toNat - 440 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) →
+      d'.dmem.get? a = d.dmem.get? a) {j : Nat} (hj : j ≤ n)
     (h : Done values r identity base m0 j d) : Done values r identity base m0 j d' := by
   refine esAt_keep h fun i hi => hk _ fun hw => ?_
   rw [rowsL_length] at hi
@@ -72,7 +73,6 @@ theorem done_keep (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {d d
   have := out_apart hI
   have := stack_facts hI
   have hon : outN n = 24 * (4 * n) := rfl
-  unfold FrameW at hw
   rw [toNat_add_ofNat _ _ (by omega)] at hw
   omega
 
@@ -158,7 +158,7 @@ theorem exit_post (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c :
     rw [hk a hfw]
     exact hB.mem a fun h => h.elim hs fun h => ha (.inl ⟨_, List.mem_singleton_self _, h⟩)
   · rw [foldedRows_eq hI.sorted]
-    exact done_keep hI (by omega) hk le_rfl hdone
+    exact done_keep hI (by omega) (fun a ha => hk a fun h => ha (by unfold FrameW at h; omega)) le_rfl hdone
 
 end
 

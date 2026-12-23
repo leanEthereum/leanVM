@@ -73,6 +73,7 @@ structure QH (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base
   b1 : B1 id m0 g
   sl : Sl n m0 g k0
   left : (g 45).toNat + 4 * j = (g 44).toNat
+  more : 0 < (g 45).toNat
   stg : g 46 = g 17 + BitVec.ofNat 64 (96 + 96 * j)
   done : Done values r id base m0 k0 d
   staged : Staged values r id g (base + k0) j d
@@ -95,6 +96,82 @@ structure QC (n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base
   done : Done values r id base m0 k0 d
   staged : Staged values r id g (base + k0) ((g 44).toNat / 4) d
   it : It id m0 (base + n) (base + k0 + (g 44).toNat / 4) fl g
+
+end
+
+/-! ## Ghosts an edge keeps -/
+
+public section
+
+theorem gOf_keepAll [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
+    {l : List Nat} (h : l.all (fun j => σ.lookup j == none) = true) : ∀ j ∈ l, gOf σ env j = g j := fun j hj => by
+  rw [gOf_keep (by simpa using List.all_eq_true.mp h j hj), hv]
+
+/-- The iterator's ghosts. -/
+@[expose] def itG : List Nat := [35, 36, 37, 38, 39, 40, 41, 42]
+
+theorem It.congr {id : List (Nat × Nat)} {m0 : MachineData} {E p fl : Nat} {g g' : Nat → BitVec 64}
+    (h : It id m0 E p fl g) (he : ∀ j ∈ itG, g' j = g j) : It id m0 E p fl g' := by
+  obtain ⟨ν, h1, h2, h3⟩ := h
+  have e : ∀ j ∈ itG, g' j = g j := he
+  simp only [itG, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
+  obtain ⟨e35, e36, e37, e38, e39, e40, e41, e42⟩ := e
+  exact ⟨ν, by rwa [e35, e36, e37, e38], by rwa [e38, e39, e40], fun hf => by rw [e41, e42]; exact h3 hf⟩
+
+/-- `B1`'s ghosts. -/
+@[expose] def b1G : List Nat := [25, 26, 112, 113]
+
+theorem B1.congr {id : List (Nat × Nat)} {m0 : MachineData} {g g' : Nat → BitVec 64} (h : B1 id m0 g)
+    (he : ∀ j ∈ b1G, g' j = g j) : B1 id m0 g' := by
+  have e : ∀ j ∈ b1G, g' j = g j := he
+  simp only [b1G, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
+  obtain ⟨e25, e26, e112, e113⟩ := e
+  obtain ⟨⟨h112, h113⟩, h25, h26⟩ := h
+  exact ⟨⟨by rw [e112]; exact h112, by rw [e113]; exact h113⟩, by rw [e25]; exact h25, by rw [e26]; exact h26⟩
+
+end
+
+/-! ## The iterator -/
+
+public section
+
+variable {id : List (Nat × Nat)} {m0 : MachineData} {En p fl : Nat} {g g' : Nat → BitVec 64}
+
+/-- With no front, or a front used up, the position is the next row. -/
+theorem It.pos (h : It id m0 En p fl g) (hp : fl = 2 ∨ (g 36).toNat ≤ (g 35).toNat) : (g 37).toNat = p := by
+  obtain ⟨ν, ok, -, -⟩ := h
+  rcases hp with hp | hp
+  · exact ok.none hp
+  · by_cases hf : fl = 2
+    · exact ok.none hf
+    · obtain ⟨-, h1, h2, h3, -⟩ := ok.front hf; omega
+
+/-- **The front dropped**: no front, the position the next row. -/
+theorem It.none (h : It id m0 En p fl g) (hp : fl = 2 ∨ (g 36).toNat ≤ (g 35).toNat)
+    (he : ∀ j ∈ [37, 38, 39, 40, 41, 42], g' j = g j) : It id m0 En p 2 g' := by
+  have hpos := h.pos hp
+  obtain ⟨ν, ok, pk, -⟩ := h
+  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at he
+  obtain ⟨e37, e38, e39, e40, -, -⟩ := he
+  refine ⟨ν, ⟨ok.pE, fun _ => by rw [e37]; exact hpos, fun h => absurd rfl h, fun h => ?_, fun h1 h2 => ?_⟩,
+    by rwa [e38, e39, e40], fun h => absurd rfl h⟩
+  · rw [e37]; rw [e38] at h; exact ok.done h
+  · rw [e37]; rw [e38] at h1; rw [e37] at h2; exact ok.runs h1 h2
+
+/-- **A slot needs a row**: while its scalars left are not zero, a row of the window is left. -/
+theorem QH.row_left {n : Nat} {values : Array E} {r : E} {base k0 j : Nat} {d : MachineData}
+    (h : QH n id values r base m0 k0 j fl g d) : k0 + j < n := by
+  have := h.left; have := h.more; have := h.sl.sz; omega
+
+/-- The rows done: no front and the peek done is not a state a slot needing a row reaches. -/
+theorem QH.not_done {n : Nat} {values : Array E} {r : E} {base k0 j : Nat} {d : MachineData}
+    (h : QH n id values r base m0 k0 j fl g d) (hp : fl = 2 ∨ (g 36).toNat ≤ (g 35).toNat)
+    (h2 : (g 38).toNat = 2) : False := by
+  have hl := h.row_left
+  have hpos := h.it.pos hp
+  obtain ⟨ν, ok, -, -⟩ := h.it
+  have := ok.done h2
+  omega
 
 end
 
