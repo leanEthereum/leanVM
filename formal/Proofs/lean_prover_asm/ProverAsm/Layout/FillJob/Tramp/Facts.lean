@@ -44,14 +44,13 @@ theorem Ok.readsT56 (hx : Ok O x) {p : BitVec 64}
 
 theorem Ok.winNotReads (hx : Ok O x) {p : BitVec 64} (h : InRegions (fillColRegions x.kind x.a) p) :
     ¬ FillReads x.kind x.y x.a p :=
-  hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p h
+  hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h
 
 /-- A window of the height is one of the job's windows. -/
 theorem Ok.winJ (hx : Ok O x) {p : BitVec 64} (h : InRegions (fillColRegions x.kind x.a) p) : x.J p := by
   obtain ⟨i, hi, hne, o, ho, rfl⟩ := inRegions_fillColRegions h
   have hh : x.a.windows[i].2 = x.a.height := (hx.wins _ (List.getElem_mem hi)).resolve_left hne
-  refine .inl ⟨(x.a.windows[i].1, 8 * x.a.windows[i].2), List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨List.getElem_mem hi, by simpa using hne⟩,
-    rfl⟩, ?_⟩
+  refine .inl ⟨(x.a.windows[i].1, 8 * x.a.windows[i].2), List.mem_map.mpr ⟨_, List.getElem_mem hi, rfl⟩, ?_⟩
   have hnw := hx.layout.noWrap _ (fillAddrs_mem (kind := x.kind) hi hne)
   show (_ - _ : BitVec 64).toNat < _
   rw [sub_add_toNat hnw ho, hh]
@@ -61,8 +60,8 @@ theorem Ok.winJ (hx : Ok O x) {p : BitVec 64} (h : InRegions (fillColRegions x.k
 theorem Ok.regionsWin (hx : Ok O x) {p : BitVec 64} (h : InRegions x.a.regions p) :
     InRegions (fillColRegions x.kind x.a) p := by
   obtain ⟨r, hr, hin⟩ := h
-  simp only [FillArgs.regions, List.mem_map, List.mem_filter] at hr
-  obtain ⟨w, ⟨hw, -⟩, rfl⟩ := hr
+  simp only [FillArgs.regions, List.mem_map] at hr
+  obtain ⟨w, hw, rfl⟩ := hr
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
   rcases hx.wins _ hw with h0 | hh
   · simp only [InRange, h0, Nat.mul_zero] at hin; omega

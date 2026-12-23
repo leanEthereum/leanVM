@@ -238,7 +238,7 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
     have hK := (hRO₂.walk hr.1 hk12 hsame fun _ h => h.elim).2
     refine ⟨(hRO₂.walk hr.1 hk12 hsame fun _ h => h.elim).1, ?_, trivial,
       Bufs4.congr (fun j hj => he j (by omega)) (hr.2.2.2.keep hr.2.1.2.2.1 (fun x _ hf => hK [] x hf hf.1.1)
-        fun x _ _ i _ => hsame _ id)⟩
+        (fun x _ _ i _ => hsame _ id) (gPowBlocks_agree fun p _ => hsame p id))⟩
     obtain ⟨hO, hI, hW, hng3⟩ := hr.2.1
     unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
@@ -457,7 +457,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     have hB42 := hB41.callRt h hS8 hSp (fun _ h => absurd h List.not_mem_nil) hrsp1 hW hla hpost.2.2.2.1
       (fun x hx q hq hxq => (fresh_off h hS8 (fun _ h => absurd h List.not_mem_nil) (hB41.fresh hW hx) hxq).2
         (by rw [hrdi', e328] at hq; exact slot (by decide) _ hq))
-      fun x _ hf => hKB [] x hf (hkl _ hf.1.1)
+      (fun x _ hf => hKB [] x hf (hkl _ hf.1.1)) hgp2
     refine PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, ?_, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) ((hm.kept_ro hA.wf).trans hk12))
@@ -615,6 +615,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       · exact hsz.2.2 (congrArg Prod.snd e)
       · rw [(blocks_fillsTo _ _ _ _ (t + 1)).1] at hx
         exact hpm hx) hpost hlive hkb
+      (gPow_call h hS8 hRO₂ (fun _ => tkB_sub) hSf hr1 hrsp1 hpost fun q hq => .inr (.inl ⟨_, hf1, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hne.2.2.2 e.symm) hk2), h165''⟩

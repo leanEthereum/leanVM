@@ -50,10 +50,10 @@ end
 /-! ## The `Rows`' bytes -/
 
 section
-variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {d0 d : DataMem}
+variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 d : DataMem}
 
 /-- **The `SET` rows' `Rows`** at `ta + 64`, in memory restricted to the bytes `reads`. -/
-theorem rowsAt_reads (h : FillInv .set y a d0 d) :
+theorem rowsAt_reads (h : FillInv .set y a Fresh d0 d) :
     RowsAt 16 SrowAt (restrictTo d a.reads) (off y.ta 64) a.trace.set := by
   obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv.ctxAt_reads h
   obtain ⟨hta', -⟩ := UsizeAt.of_restrictTo hta
@@ -65,10 +65,10 @@ theorem rowsAt_reads (h : FillInv .set y a d0 d) :
   exact htr.2.2.1
 
 /-- The `SET` rows' `Rows` do not wrap. -/
-theorem rows_noWrap (h : FillInv .set y a d0 d) : NoWrap (off y.ta 64) 32 := (rowsAt_reads h).1
+theorem rows_noWrap (h : FillInv .set y a Fresh d0 d) : NoWrap (off y.ta 64) 32 := (rowsAt_reads h).1
 
 /-- **The `SET` rows' `Rows` are bytes `reads`**: its 32 bytes, at `ta + 64`. -/
-theorem rows_reads (h : FillInv .set y a d0 d) {i : Nat} (hi : i < 32) :
+theorem rows_reads (h : FillInv .set y a Fresh d0 d) {i : Nat} (hi : i < 32) :
     a.reads (off y.ta 64 + BitVec.ofNat 64 i) := by
   obtain ⟨-, hlen, cp, nc, ⟨cap, hc, hp, hl, -⟩, -⟩ := rowsAt_reads h
   have hR : ∀ o, o + 8 ≤ 32 → ∀ {n}, UsizeAt (restrictTo d a.reads) (off (off y.ta 64) o) n →
@@ -94,15 +94,15 @@ end
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {T : Nat} {tbs : Nat → BitVec 64} {off' : Nat} {y : FillEnv}
-  {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat} {m0 : MachineData}
+  {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat} {m0 : MachineData}
 
 /-- **The piece's start is at `hd`**, ghosts `startG y m0`, for any heap part and facts that hold at the start. -/
-theorem hd_at (h : FillBlockPre rt S FillJobSet.frameSize FillJobSet.bufOff .set FrameAt T tbs off' y a d0 σ lines t
+theorem hd_at (h : FillBlockPre rt S FillJobSet.frameSize FillJobSet.bufOff .set FrameAt T tbs off' y a Fresh d0 σ lines t
       m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S FillJobSet.frameSize σ T lines m0) H hd P (startG y m0) ⟨m0, Host.addrOf (k + hd.i)⟩ := by
-  have hinv : FillInv .set y a d0 m0.dmem := h.2.1
+  have hinv : FillInv .set y a Fresh d0 m0.dmem := h.2.1
   have hstk : StackOk m0 S := h.2.2.2.2.1
   obtain ⟨hrbx, hrdx, -, h8, h16, h24, h64, h168, h104⟩ := h.1
   obtain ⟨hc1, hc2, hc3⟩ := hinv.1.2.2.2.2.2.2.2.2.1

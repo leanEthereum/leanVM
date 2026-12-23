@@ -46,7 +46,7 @@ def job (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (y : Fi
 
 /-- A job's start: `FillBlockPre` with some `d0`. -/
 def Pre (J : Job) : Prop :=
-  ∃ d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0
+  ∃ Fresh d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0
 
 /-- A frame word `o(%rsp)` (`o + 8 ≤ frameSize`) whose cut word holds the start's keeps its bytes. -/
 theorem frame_word {k : Nat} {J : Job} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -113,8 +113,8 @@ theorem startG_word (y : FillEnv) (m0 : MachineData) {x : Nat} (hx : 200 ≤ x) 
   simp only [startG, show ¬ x < 18 by omega, hx, ↓reduceIte]
 
 /-- **At the end, `FillBlockPost`**. -/
-theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+theorem e_done {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 cE (EAt J) g st) :
     Q k J st := by
   obtain ⟨⟨⟨σ, hrt⟩, hdf, hkg⟩, hbuf⟩ := hA.p
@@ -197,16 +197,16 @@ theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
 theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < 56, StepOk k J n) :
     ProverAsm.Contract.Layout.FillJobJump.JumpBlockSpec rt S := by
-  intro k hp T tbs off y a d0 σ lines t m0 hpre
+  intro k hp T tbs off y a Fresh d0 σ lines t m0 hpre
   let J := job rt S T tbs off y a σ lines t m0
-  have hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t
+  have hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t
       J.m0 := hpre
   have hP : Common J (startG y m0) m0 :=
     ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) hP
   refine Cfg.spec2 node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < 56
-  · exact hsteps k hp J rfl rfl ⟨d0, hpre⟩ n hn g st hA
+  · exact hsteps k hp J rfl rfl ⟨Fresh, d0, hpre⟩ n hn g st hA
   · have h0 : ¬ n = 0 := by omega
     have h1 : ¬ n = 1 := by omega
     have h8 : ¬ n < 8 := by omega

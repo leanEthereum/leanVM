@@ -15,11 +15,11 @@ namespace ProverAsm.Layout.X64.GPowInit.FromIter
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverAsm.Bus.X64.Coarsen (Out Hp Mine Base base17 usize_leaf)
 open ProverAsm.Bus.X64.LayoutTables (ClmulSpec ClmulPost)
 open NativeRustcVm.Field (clmul)
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 
 set_option Elab.async false
 

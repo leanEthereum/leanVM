@@ -201,7 +201,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
     have aSt : Apart (g 35) (8 * (g 36).toNat) (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr) (Sr + 8) :=
       hapS (by omega) fun i hi => (ProverAsm.Bus.X64.Coarsen.callee_stack hB hSr hrsp (by
         unfold scratchRet InRange
-        rw [hrsp, ProverAsm.Bus.X64.add_ofNat_sub]
+        rw [hrsp, ProverAsm.Commit.X64.add_ofNat_sub]
         omega)).1
     have hPre : ReservePreFor 8 8 true rt Sr σ ⟨g 36, g 35⟩ st1.data := by
       refine ⟨(hm.df).trans hdf, ProverAsm.Bus.X64.Coarsen.callee_rtPre hB hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,

@@ -40,8 +40,8 @@ variable [Kraken.Labels] {rt : Runtime} {S frameSize : Nat} {T : Nat} {tbs : Nat
 frame region (`InFrameB`, from the callees' return slot) and `TABLES`' 56 bytes; the frame region is data
 memory. -/
 theorem offs_of_pre {bufOff : Nat} {kind : ProverAsm.Model.Witness.Tables.TableKind}
-    {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs} {dd : DataMem}
-    {t : Nat} (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a dd σ0 lines0 t m0)
+    {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {dd : DataMem}
+    {t : Nat} (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh dd σ0 lines0 t m0)
     (hS : 8 ≤ S) :
     (∀ p, scratchRet m0 S p → OffRt σ0 T tbs off lines0 p) ∧ (∀ p, T56 p → OffRt σ0 T tbs off lines0 p) ∧
       ∀ p, InFrameB m0 frameSize p → OffRt σ0 T tbs off lines0 p ∧ (m0.dmem.get? p).isSome := by

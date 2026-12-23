@@ -54,6 +54,29 @@ def σWake (A B : Cut2) : List (Nat × Sym) :=
 /-- The first new region of an edge into `B`: past a parked worker's thread's, else past S3's. -/
 def pGen (B : Cut2) : Nat := if B.i == 3455 || B.i == 2779 then rN + 1 else rN
 
+/-- The ghosts of `B`'s regions from `p` on that only an alias at offset `0` places (a slot at a computed index): the
+alias's address, rewritten by `σ` into the source's environment (`tsub`), for each base ghost `σ` does not give. -/
+def σAl (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) : List (Nat × Sym) :=
+  B.aliases.filterMap fun q =>
+    if p ≤ q.2.1 && q.2.2 == 0 then
+      match B.rs[q.2.1]? with
+      | some (j, _) => if (σ.lookup j).isNone then (tsub σ [] A.toCut B.toCut q.1).map ((j, ·)) else none
+      | none => none
+    else none
+
+/-- An edge's ghosts into `B` from the leaf `S`: the wake loop's, `σGen`'s, and the bases the aliases place
+(`σAl`). -/
+def σE (A B : Cut2) (S : SState) : List (Nat × Sym) :=
+  σWake A B ++ σGen B (pGen B) S ++ σAl (σWake A B ++ σGen B (pGen B) S) A B (pGen B)
+
+/-- **`B`'s aliases at offset `0` into its regions from `pGen B` hold** at the edge from `A` at the leaf `S`: each
+rewrites (`tsub` by `σE`) to the value `σE` gives its region's base ghost. -/
+def alOk (A B : Cut2) (S : SState) : Bool :=
+  B.aliases.all fun q => !(pGen B ≤ q.2.1 && q.2.2 == 0) ||
+    match B.rs[q.2.1]?, tsub (σE A B S) [] A.toCut B.toCut q.1 with
+    | some (j, _), some e => decide ((σE A B S).lookup j = some e)
+    | _, _ => false
+
 /-- The cuts whose walks write the `Pool`: D4's and D5's dispatches (the publication, the wake loops, `drain`'s
 call and the join). -/
 def poolCuts : List Nat := [2158, 2229, 2232, 3447, 3455, 3465, 2447, 2505, 2508, 2771, 2779, 2789]
@@ -71,7 +94,7 @@ def limGen (A : Cut2) : List (Nat × Nat × Nat) :=
 
 /-- The edge from `A` to `B` at the leaf `S`. -/
 def edgeGen (A B : Cut2) (S : SState) : Bool :=
-  let σ := σWake A B ++ σGen B (pGen B) S
+  let σ := σE A B S
   edgeOkF 200 σ A B (pGen B) S (limGen A) && (A.dirty ++ c3.dirty).all (covered σ [] A B)
 
 /-- **A leaf of a walk from `A`** over the cuts `cutOf`, the calls `callOf` and the `div`s `divs`. -/
@@ -86,6 +109,14 @@ def leafGen (cutOf : Nat → Option Cut2) (callOf : Cut2 → Label → Nat → S
   | .call l r => lf.S.reg .rsp == some (.ptr 0 0) && r == A.ret && callOf A l r lf.S
   | .stuck j => divs.contains j
   | _ => false
+
+/-- **An edge's aliases hold** (`alOk`), for a leaf at a cut of `cutOf`. -/
+def alEdge (cutOf : Nat → Option Cut2) (A : Cut2) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at j => match cutOf j with
+    | some B => alOk A B lf.S
+    | none => true
+  | _ => true
 
 /-- A call from `A` returning to `B`: results `resM` (words), the callee's writes `clim`. -/
 def callGen (resM : List (Nat × Nat × Nat)) (clim : List (Nat × Nat × Nat)) (A B : Cut2) (S : SState) : Bool :=

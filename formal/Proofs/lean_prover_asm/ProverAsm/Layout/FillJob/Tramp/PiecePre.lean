@@ -131,8 +131,8 @@ theorem Ok.invNow (hx : Ok O x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 O.fsz (x.Out O) H c P g st) (hH : ∀ a, ¬ H g a)
     (h0 : (c.regions g)[0]? = some (x.fr O, O.fsz + 8)) (hd : ∀ q ∈ c.dirty, q = (0, 0, O.fsz))
-    (hM : MemOk x st.data) : FillInv x.kind x.y x.a st.data.dmem st.data.dmem :=
-  fillInv_transfer hx.inv ⟨hM.gp, fun _ _ _ _ ↦ rfl⟩
+    (hM : MemOk x st.data) : FillInv x.kind x.y x.a x.Fresh st.data.dmem st.data.dmem :=
+  fillInv_transfer hx.inv (FillRel.self hM.gp)
     (fun p h56 hp ↦ hx.unchanged hA hH h0 hd (fun hs ↦ hx.stackJ p hs (.inr hp)) (hx.notOut_reads hp h56)
       (hx.readsMapped hp))
     fun _ hp ↦ hA.kept _ (hx.jMapped (hx.winJ hp))

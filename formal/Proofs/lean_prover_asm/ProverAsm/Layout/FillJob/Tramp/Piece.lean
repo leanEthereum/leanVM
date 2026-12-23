@@ -223,7 +223,7 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
   have above : ∀ a, InRange (rspOf st.data) fs a → scratchRet x.m0 x.S a ∧ (x.fr O).toNat + 8 ≤ a.toNat ∧
       a.toNat < (x.fr O).toNat + 8 + fs := fun a h ↦ by
     rw [hrsp] at h; exact hx.aboveRsp (by omega) h
-  have hpre : FillBlockPre x.rt x.Sb fs bo x.kind FA x.T x.tbs x.off x.y x.a st.data.dmem σ x.lines t st.data := by
+  have hpre : FillBlockPre x.rt x.Sb fs bo x.kind FA x.T x.tbs x.off x.y x.a x.Fresh st.data.dmem σ x.lines t st.data := by
     refine ⟨hFA _ _ (hx.stdFrame hcr hA h0 hrsp), hx.invNow hA (fun _ h ↦ h) h0 hd hM,
       by rw [hrsp, hpo.bo]; exact hBuf, by rw [Nat.mul_comm]; exact hx.task_lt hT.2.1,
       ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi ↦ hk0 _ (hx.stackMapped (below _ (by
@@ -247,9 +247,9 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  refine (hspec x.T x.tbs x.off x.y x.a st.data.dmem σ x.lines t st.data hpre).mono fun st' h ↦
+  refine (hspec x.T x.tbs x.off x.y x.a x.Fresh st.data.dmem σ x.lines t st.data hpre).mono fun st' h ↦
     h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
-  obtain ⟨hrsp', hdf', hk, hbuf', hkeepP, hregsP, σ', hstep, hjh', hgp', hnew', hbuilt', hfresh', hso⟩ := hpost
+  obtain ⟨hrsp', hdf', hk, hbuf', hkeepP, hregsP, σ', hstep, hjh', hgp', hnew', hbuilt', hfresh', hso, -⟩ := hpost
   -- what the piece may change, but the live frame words
   let KeepByte : BitVec 64 → Prop := fun p ↦
     ∃ o ∈ keep, ∃ i < o.2, p = rspOf st.data + BitVec.ofNat 64 (o.1 + i)
