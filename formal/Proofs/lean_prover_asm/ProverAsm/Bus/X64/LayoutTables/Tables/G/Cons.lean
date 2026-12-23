@@ -351,7 +351,7 @@ theorem gD12_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAdd
   exact g_formAdd (rk := { rMC3 with hz := hzC }) (padF := fun g => [(g 52, 48)]) hadd hSr hpre hA0 (by decide) rfl
     (by decide) rfl rfl rfl rfl (by decide) (col_sorted _ _) hA hm hpc hF
     (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) gD12_call (by decide) hr1 hr2 hr3
-    hr4 (by decide) (by decide) fun _ => ⟨by decide, le_trans (FormRs.add_length_le _ _) (by decide)⟩
+    hr4 (by decide) (by decide) fun _ => ⟨.inl (by decide), le_trans (FormRs.add_length_le _ _) (by decide)⟩
 
 /-! ## `prod(cond, b, 0)`, inline -/
 
@@ -616,7 +616,7 @@ theorem gD14_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAdd
   exact g_formAdd (rk := { rMC3 with fs := [(56, cs1)], hz := hzC }) (padF := fun g => [(g 52, 48)]) hadd hSr hpre
     hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) (prod_sorted _ _ _) hA hm hpc hF
     (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) gD14_call (by decide) hr1 hr2 hr3
-    hr4 (by decide) (by decide) fun _ => ⟨by decide, le_trans (FormRs.add_length_le _ _) (by decide)⟩
+    hr4 (by decide) (by decide) fun _ => ⟨.inl (by decide), le_trans (FormRs.add_length_le _ _) (by decide)⟩
 
 /-! ## The two forms' vector -/
 

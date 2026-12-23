@@ -76,8 +76,18 @@ def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : O
 /-- `add`'s postcondition: the runtime goes to some `σ'`, memory changes only in the three forms, the two trees'
 blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the result holds `f.add g`, its tree
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
-memory or the old trees, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`);
-the three forms not the runtime's; the direction flag clear. -/
+memory or the old trees, pairwise apart; a result of at most eleven terms a leaf (height `0`) when `self` is a leaf
+or when `self`'s root is null and `other` has terms; the three forms not the runtime's; the direction flag
+clear.
+
+The empty case, in the pinned assembly: `add` calls `add_scaled(self, other)` and copies `self` into the result
+(`movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after the call). `add_scaled` returns at once only when `other`'s
+root or length is `0` (its entry, `testq %rax, %rax` … `jne .LBB1163_122`); otherwise its first insertion finds
+`self`'s root null (`movq (%r14), %rcx; testq %rcx, %rcx; je .LBB1163_48`, or `je .LBB1163_49` for an empty
+monomial) and at `.LBB1163_49` allocates a leaf (`movl $544, %edi; callq *malloc@GOTPCREL(%rip)`) and writes
+`self`'s root and its height word `0` (`movq %rax, (%r14); movq $0, 8(%r14)`). Each later insertion goes into
+that leaf, which splits only at a twelfth key: at most eleven distinct monomials (`entryAdd` keeps each entry)
+keep it a leaf. -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
@@ -86,7 +96,8 @@ def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : 
     FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    (HeightsAt m.dmem (reg m .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
+    (HeightsAt m.dmem (reg m .rsi) 1 0 ∨ UsizeAt m.dmem (reg m .rsi) 0 ∧ g.terms ≠ [] → (f.add g).terms.length ≤ 11 →
+      HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
     NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end
