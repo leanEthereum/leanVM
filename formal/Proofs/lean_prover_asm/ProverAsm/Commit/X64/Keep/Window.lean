@@ -72,6 +72,22 @@ variable [Kraken.Labels]
 /-- The window's words for the by-halves flag `b`: `2^(N - b)` rows of `row_words`. -/
 def winWords (m0 : MachineData) (b : Nat) : Nat := 2 ^ (codeLogOf m0 - b) * rwOf m0
 
+/-- **The blocks the windows' loop holds fixed**, `malloc`'s and the callees' results before it: the by-halves
+flag `b`, the builder's buffers `np`, `up`, `ups`, the table's `ev`, `tb`, and the window's buffer `buf`. -/
+structure JPins where
+  b : Nat
+  np : BitVec 64
+  up : BitVec 64
+  ups : List (BitVec 64)
+  ev : BitVec 64
+  tb : BitVec 64
+  buf : BitVec 64
+
+/-- The blocks the fragment holds besides the builder's: the window's buffer and the table's two. -/
+abbrev JPins.os (pin : JPins) (m0 : MachineData) : List (BitVec 64 × Nat) :=
+  (pin.buf, 8 * winWords m0 pin.b) :: [(pin.ev, 8 * (nttEvals (codeLogOf m0)).length),
+    (pin.tb, tableBytes * codeLogOf m0)]
+
 /-- **The facts at `cM`**: `PQ`'s, the by-halves flag (38), the window's words (43), and the block `malloc`
 returned (42): null, or handed out along the fragment with the window's bytes, apart from the table's buffers and
 none of the builder's (`malloc` handed it out after both). -/
@@ -114,18 +130,22 @@ def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧
+      ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d
 
-/-- **`J` before the first window** (`cM_step`'s bridge hypothesis): the runtime from the start a call that
-dispatches, the start's data memory kept, the builder `new` left, its buffers handed out along the fragment,
-pairwise apart and none of the other blocks `os`. -/
+/-- **`J` before the first window** (`cM_step`'s bridge hypothesis), for the blocks `pin` the loop holds: the
+runtime from the start a call that dispatches, the start's data memory kept, the builder `new` left with the
+buffers `pin.np`, `pin.up`, `pin.ups` handed out along the fragment, pairwise apart, off the start's lines and
+apart from the other blocks `pin.os`, which do not wrap around. -/
 def JStart (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (lanes : Nat) (sc : Scratches)
-    (m0 : MachineData) (J : JRel) : Prop :=
-  ∀ os σ d np up ups, DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d → Kept m0.dmem d.dmem →
-    BuilderKe σ0 lanes m0 np up ups σ d → (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → OffLines T sc.lines r) →
-    (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ os) →
-    J os 0 σ sc.lines d
+    (m0 : MachineData) (J : JPins → JRel) : Prop :=
+  ∀ (pin : JPins) σ (d : MachineData), DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d →
+    Kept m0.dmem d.dmem → BuilderKe σ0 lanes m0 pin.np pin.up pin.ups σ d →
+    (∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 → OffLines T sc.lines r) →
+    (∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 → ∀ o ∈ pin.os m0, 0 < o.2 →
+      Apart r.1 r.2 o.1 o.2) →
+    (∀ o ∈ pin.os m0, 0 < o.2 → NoWrap o.1 o.2) →
+    J pin (pin.os m0) 0 σ sc.lines d
 
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
 def aboveB (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
@@ -408,10 +428,11 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
 window's words by `row_words` (32- or 64-bit, exact) to `cL` with `PL`, no window done, `J 0` from the builder
 `new` left. -/
 theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hS : 8 ≤ S) {J : JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
+    (hS : 8 ≤ S) {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt σ0 T pool wp cell sc lanes m0) g st) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
-      (PL rt σ0 T pool wp cell sc m0 J) g' s) ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s => (∃ pin g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
+      (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s) ∨ AtStop s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, hbuf⟩ := hA.p
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2
@@ -449,8 +470,8 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hnext : ∀ {Sy : SState} {s : MachineState}, g 42 ≠ 0#64 →
       Match (cM.envAt k g1 st.data) Sy s.data → s.pc = Host.addrOf (k + cL.i) →
       edgeOk2 σL cM cL 4 Sy limM = true → writesWithin Sy limM = true →
-      Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
-        (PL rt σ0 T pool wp cell sc m0 J) g' s) ∨ AtStop s) s := by
+      Eventually (step1 Host.exe) (fun s => (∃ pin g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
+        (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s) ∨ AtStop s) s := by
     intro Sy s h42 hm hpc hok hw
     have hσL : ∀ j, j < 46 → ∀ q ∈ σL, j < q.1 := fun j hj q hq => by
       simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -465,7 +486,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have hfr1 := hfr.keep hfr.1 hk
     have hready := h.2.2.2.2.1
     have hla0 := h.2.2.2.1.2.2.1
-    refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cL] at hq)
+    refine .done _ (.inl ⟨⟨b, np, up, ups, ev, tb, g 42⟩, _, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cL] at hq)
       (fun q hq => by simp [cL] at hq)
       (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov h)) fun h => h.elim) ?_⟩)
     unfold PL
@@ -477,7 +498,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       by rw [look 42 (by omega)]; exact NttKe.lines hready hla0 (hnk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
         fun a ha => writes_lim h h0 (by decide) (by decide) ha) (hbuf.resolve_left h42).2.2.1,
       by rw [look 42 (by omega)]; exact hfr1, by rw [look 42 (by omega)]; exact offLines_start hready hla0 hfr1,
-      by rw [look 42 (by omega)]; exact (hbuf.resolve_left h42).2.1, ?_⟩
+      by rw [look 42 (by omega)]; exact ⟨(hbuf.resolve_left h42).2.1, h42⟩, ?_⟩
     · show winRowsS.eval _ = _
       rw [winRows_eval env34 env22 env38 (by omega) (by omega), hLρ]
     · show UnOp.apply (.zext .W8) .W32 ((cM.envAt k g1 st.data).vars 38) = _
@@ -504,17 +525,27 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     · show (winsS.eval _).toNat ≤ _
       rw [wins_eval env22 env38 (by omega) (by omega), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))]
-    · show J (otherBlocks m0 (gOf σL (cM.envAt k g1 st.data) 42, 8 * winWords m0 b) ev tb)
+    · show J ⟨b, np, up, ups, ev, tb, g 42⟩ (otherBlocks m0 (gOf σL (cM.envAt k g1 st.data) 42, 8 * winWords m0 b) ev tb)
         (2 ^ b - (winsS.eval _).toNat) σ sc.lines s.data
       rw [wins_eval env22 env38 (by omega) (by omega), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega)), Nat.sub_self, look 42 (by omega)]
-      refine hJ _ σ _ np up ups (rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw))
+      refine hJ ⟨b, np, up, ups, ev, tb, g 42⟩ σ _
+        (rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw))
         (hA1.kept.trans hk) (hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
         fun a ha => writes_lim h h0 (by decide) (by decide) ha)
-        (fun r hr hn => offLines_start h.2.2.2.2.1 (rtK_start h).2.1 (hbk.2.1 r hr hn)) fun r hr hn ho => ?_
-      rcases List.mem_cons.mp ho with he | ho
-      · exact (hbuf.resolve_left h42).2.2.2 r hr hn he
-      · exact hap r hr hn ho
+        (fun r hr hn => offLines_start h.2.2.2.2.1 (rtK_start h).2.1 (hbk.2.1 r hr hn))
+        (fun r hr hn o ho hno => ?_) fun o ho hno => ?_
+      · have hrl : r ∈ σ.live := (hbk.2.1 r hr hn).1
+        rcases List.mem_cons.mp ho with he | ho
+        · subst he
+          exact ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hrt.2.1.2.1 hrl
+            (hbuf.resolve_left h42).1.1 ((hbuf.resolve_left h42).2.2.2 r hr hn)
+        · exact ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hrt.2.1.2.1 hrl
+            (hnk.2 o ho hno).1 fun he => hap r hr hn (he ▸ ho)
+      · rcases List.mem_cons.mp ho with he | ho
+        · subst he
+          exact (hbuf.resolve_left h42).1.2.2.2.1
+        · exact (hnk.2 o ho hno).2.2.2.1
   have hne : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 42) (.var 42)) (.lit 0)).eval
       (cM.envAt k g1 st.data) = false → g 42 ≠ 0#64 := fun hc he => by
     have h0 : (cM.envAt k g1 st.data).vars 42 = 0#64 := (elow 42 (by omega)).trans he
