@@ -138,8 +138,8 @@ theorem taken_shared (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (hx : x ∈ a.taken) {q : BitVec 64} (hd : DispatchReads pool wp T cell m0.dmem q) (h1 : InRange x.1 x.2 q) :
     False := by
   obtain ⟨-, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 q hd
-  exact hreg ⟨x, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_append_right _ hx))))), h1⟩
+  exact hreg ⟨x, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_right _ hx)))))), h1⟩
 
 /-- **A block of `a.taken` holds no byte of S1's regions.** -/
 theorem taken_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)

@@ -218,12 +218,12 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   rcases hq with (hq | ⟨i, hi, hq⟩) | hq | hq
   · obtain ⟨hret, hown, -, hreg⟩ := hF.sharedApart.2.2.2 q hq
     exact ⟨hown, hret, fun hfr => hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hfr⟩,
-      fun hin => hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
-        (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
+      fun hin => hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))))), hin⟩⟩
   · have hreg : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
     exact ⟨((h.2.2.2.2.1).2.2.2.1 i hi).2.2.2 q hq |>.1, fun hs => hF.stackScratch hstk hs hreg,
-      fun hfr => (hF.byte hfr).2 hreg, fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hreg
+      fun hfr => (hF.byte hfr).2 hreg, fun hin => h.scratchPre q hreg
         ⟨_, List.mem_append_left _ hIt, hin⟩⟩
   · -- the `tls_index`, one of `BuildPre`'s regions
     have hr : (addrOf inTaskTlsIndexLabel, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++

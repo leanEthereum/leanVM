@@ -124,7 +124,7 @@ theorem pool_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     exact hga l hl i hi (by unfold InRange; simp)
   have rd : ∀ {r}, r ∈ buildReads proveBuildLoc m0 → InRange r.1 r.2 q → False := fun hr hin =>
-    hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ hr))),
+    hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)))),
       hin⟩
   rintro ⟨r, hr, hin⟩
   simp only [buildRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hr
@@ -133,8 +133,8 @@ theorem pool_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · exact rd (by simp [buildReads]) hin
   · exact rd (by simp [buildReads]) hin
   · exact got "malloc" (by simp [runtimeSyms]) hin
-  · exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩
+  · exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))))), hin⟩
   · exact got l ((by decide : ∀ l ∈ gotS1, l ∈ runtimeSyms) l hl) hin
   · exact lab_notPool h hx hin hp
   · exact rd (by simp [buildReads]) hin
@@ -172,7 +172,7 @@ theorem lcpi_notOut (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
         · exact ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self⟩, hin⟩
         · exact ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
             List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
-      exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ hreg ⟨_, hrod, inR _ hi⟩
+      exact h.scratchPre _ hreg ⟨_, hrod, inR _ hi⟩
     · exact (hby i hi).1 ho
     · have := hmap i hi
       rw [Option.isNone_iff_eq_none.mp hn] at this

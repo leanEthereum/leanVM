@@ -105,8 +105,22 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.frame
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     FragmentFrame σ pool wp cell T sc S 2888 (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++
-      buildReads proveBuildLoc m ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel])) m :=
+      buildReads proveBuildLoc m ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
+      [(addrOf gPowTablesLabel, 56)]) m :=
   h.2.2.1
+
+/-- **`BuildPre`'s scratches are apart from its regions** (`ScratchPre`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchPre (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    ScratchPre T sc (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
+  fun q hq ⟨r, hr, hin⟩ => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨r, List.mem_append_left _ hr, hin⟩
+
+/-- **`TABLES` is apart from `BuildPre`'s scratches.** -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchTables
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64} (hq : InRegions (sc.regions T) q) :
+    ¬ InRange (addrOf gPowTablesLabel) 56 q :=
+  fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨_, List.mem_append_right _ List.mem_cons_self, hin⟩
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
@@ -235,8 +249,8 @@ theorem lab_static (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
   · exact List.mem_append_right _ List.mem_cons_self
-  · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ List.mem_cons_self))))
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ List.mem_cons_self)))))
 
 /-- **`.LCPI325_0`**, the first of `buildTables`: its bytes `nibbleReduceBytes` at its label, apart from the stack,
 16-byte aligned. -/

@@ -98,13 +98,6 @@ theorem RunW.tls (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
 
-/-- **`BuildPre`'s scratches are apart from its regions** (`ScratchPre`). -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchPre (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
-    ScratchPre T sc (buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
-      traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
-      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
 /-- **A byte the dispatch keeps is in no scratch's line** at the start. -/
 theorem kept_offLines (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : KeptBytes pool wp T cell sc m0.dmem q) {i : Nat} (hi : i < T) :

@@ -364,7 +364,10 @@ def buildVtables : List (Label × Nat) :=
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
-writes: the execution's 296 bytes, the steps' `Blocks`, the vtables (`buildVtables`) and the `tls_index`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
+writes: the execution's 296 bytes, the steps' `Blocks`, the vtables (`buildVtables`) and the `tls_index`; and from
+`g_pow`'s `TABLES`, which `g_powers`' dispatch may build: its own static, `.data._RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES`
+in the pinned assembly (line 447506, 56 bytes), apart from the `.bss` statics `TOPOLOGY` and `POOL`, from
+`GLOBAL_PANIC_COUNT` and from the thread-local `WORKER_ID`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
 thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear; the
 live-ins; the arguments, determined by the bytes `inputs` (the same in any memory that agrees on them), which are
@@ -375,7 +378,7 @@ trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leave
 (`tlsIndexRegions`), read after the fragment's allocations and dispatches, the tables and the constants it and its
 callees read (`rod`: the tables, the round constants, `g_powers`' constant), and `IN_TASK`, which it reads and
 writes, pairwise apart, off the stack,
-none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that at `stop`
+none of the runtime's (`Regions`), apart from the frame and, with `TABLES`, from the scratches (`ScratchPre`), so that at `stop`
 the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s `Regions`
 holds; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
 round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'s (`tableFillTables`,
@@ -400,7 +403,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
-      vt) m ∧
+      vt ++ [(addrOf gPowTablesLabel, 56)]) m ∧
     RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
@@ -411,7 +414,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p) ∧
     (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S rs ∧
     RegionsApart [(rspOf m, loc.frameBytes)] rs ∧
-    ScratchPre T sc rs ∧
+    ScratchPre T sc (rs ++ [(addrOf gPowTablesLabel, 56)]) ∧
     TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
     VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧

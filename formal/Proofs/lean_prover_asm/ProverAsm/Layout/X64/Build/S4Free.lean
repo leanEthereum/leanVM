@@ -532,7 +532,7 @@ theorem taken_noLine (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
   have h1 : InRegions (sc.regions T) (b.1 + BitVec.ofNat 64 0) :=
     ⟨lineBlock (sc.lines i), List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩,
       by rw [he]; exact inR _ hpos⟩
-  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h1
+  exact h.scratchPre _ h1
     ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb)), inR _ hpos⟩
 
 /-- The facts at `cF2`, after the `Blocks`' `free`. -/

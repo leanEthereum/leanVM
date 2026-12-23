@@ -827,16 +827,18 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
 while it writes: the execution, the `Blocks`, the program's header. -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-    buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) =
+    buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
+      [(addrOf gPowTablesLabel, 56)] =
     [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24), (pg, 24)] ++
-      vtB := by
+      vtB ++ [(0x7000, 56)] := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht, buildReads, exec_sB, blocks_sB, program_sB, vt_B]
+  rw [ht, buildReads, exec_sB, blocks_sB, program_sB, vt_B, addr_gpt]
   decide
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 136 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000])) sB := by
+      buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
+      [(addrOf gPowTablesLabel, 56)]) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
     by unfold OffStack NoWrap Apart; decide⟩
@@ -918,7 +920,9 @@ theorem regions_rsB : Regions σB sB 136 rsB :=
 theorem frameApart_rsB : RegionsApart [(rspOf sB, proveBuildLoc.frameBytes)] rsB :=
   regionsApart_of _ _ (by decide +kernel)
 
-theorem scratchPre_rsB : ScratchPre 1 scr rsB := scratchPre _ (by decide +kernel)
+theorem scratchPre_rsB : ScratchPre 1 scr (rsB ++ [(addrOf gPowTablesLabel, 56)]) := by
+  rw [addr_gpt]
+  exact scratchPre _ (by decide +kernel)
 
 theorem gptApart_rsB :
     RegionsApart [(0x7000, 56)] ((rspOf sB, proveBuildLoc.frameBytes) :: rsB) :=
