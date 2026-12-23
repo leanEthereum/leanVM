@@ -30,7 +30,7 @@ end
 public section
 
 /-- Sorted runs past `pos`: each ends after it. -/
-def Past (pos : Nat) (ones : List (Nat × Nat)) : Prop := Sorted ones ∧ ∀ r ∈ ones, pos ≤ r.2
+@[expose] def Past (pos : Nat) (ones : List (Nat × Nat)) : Prop := Sorted ones ∧ ∀ r ∈ ones, pos ≤ r.2
 
 theorem Past.tail {pos : Nat} {r : Nat × Nat} {rs : List (Nat × Nat)} (h : Past pos (r :: rs)) {pos' : Nat}
     (hp : pos' ≤ r.2) : Past pos' rs := by

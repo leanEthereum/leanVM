@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.FoldWindow.Inv
+public import ProverAsm.Bus.X64.Rms.Ctl
 
 /-!
 # `round_message_scalar`'s window: the runs' iterator's flags
@@ -8,25 +9,13 @@ public import ProverAsm.Bus.X64.FoldWindow.Inv
 The runs' loop keeps `Peekable`'s state in two bytes: the peek's flag (R9, the frame's 176) and
 whether the cursor was at the runs' end (the frame's 11). At a run's end the cursor moves past the run
 read unless it was peeked or the runs were done: `advS`, sixteen bytes exactly when both flags'
-low bits are clear (`adv_eval`).
+low bits are clear (`adv_val`; `Ctl.advS`).
 -/
 
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Bus.X64.FoldWindow (flag flag_merge)
-
-@[expose] public section
-
-/-- The peek's flag `x` or'ed with the done byte `c`, its low byte. -/
-def orS (x c : Sym) : Sym := .bin .merge .W8 x (.bin BinOp.or .W8 x (.un (UnOp.bytes 0 1) .W64 c))
-
-/-- The cursor `cur` moved past the run read unless `x`'s or `c`'s low bit is set. -/
-def advS (x c cur : Sym) : Sym :=
-  .bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.un (UnOp.zext .W8) .W32
-    (.bin .merge .W8 (orS x c) (.un .not .W8 (orS x c)))) (.lit 1)) (.lit 4)) cur
-
-end
 
 public section
 

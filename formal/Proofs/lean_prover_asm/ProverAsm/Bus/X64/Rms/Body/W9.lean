@@ -31,6 +31,12 @@ theorem edge9e : edgeOk2 (σAt w9.S0 e715 60) c474 e715 5 w9.S0 dirtyB = true :=
 
 theorem facts9e : factsOk R0 (σAt w9.S0 e715 60) Fc474 Fh0 (accSpec R0) = true := by heavy_decide
 
+theorem t474_180 : lkAll (σAt w9.S0 h0 60) [(60, .bin .add .W64 (.var 60) (.lit 1)),
+    (61, .bin .add .W64 (.lit 8) (.var 61)), (63, .bin .add .W64 (.lit 192) (.var 63))] &&
+    keeps (σAt w9.S0 h0 60) (lbG ++ totG ++ runG ++ itG ++ blkG) = true := by heavy_decide
+
+theorem t474_715 : keeps (σAt w9.S0 e715 60) (lbG ++ totG ++ runG ++ itG ++ blkG) = true := by heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Rms

@@ -36,6 +36,13 @@ theorem edgeE3r : edgeOk2 (σE we3.S1 r103 5 37) c875 r103 5 we3.S1 dirtyB = tru
 theorem factsE3r : factsOk RX (σE we3.S1 r103 5 37) Fc875 Ftot (fun _ _ _ => []) = true := by
   heavy_decide
 
+theorem t875_142 : lkAll (σE we3.S0 k142 5 37) [(60, .var 33), (42, .var 42), (62, .var 62)] &&
+    keeps (σE we3.S0 k142 5 37) (lbG ++ totG ++ itG ++ [39]) = true := by heavy_decide
+
+theorem t875_103 : lkAll (σE we3.S1 r103 5 37) [(103, .var 38), (100, advS (.var 43) (.var 48) (.var 37)),
+    (102, .var 42), (101, .un (.bytes 0 4) .W64 (.var 49))] && keeps (σE we3.S1 r103 5 37) lbG = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Rms

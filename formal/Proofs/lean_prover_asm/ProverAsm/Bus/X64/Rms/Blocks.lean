@@ -59,6 +59,23 @@ theorem e715_802 : edgeOk2 (σE w715.S1 x802 5 37) e715 x802 5 w715.S1 dirtyB = 
 
 theorem red715 : redOk (σE w715.S1 x802 5 37) Fh0 = true := by heavy_decide
 
+/-! ## The edges' values -/
+
+/-- The accumulators' ghosts. -/
+def accG : List Nat := [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 90, 91, 92, 93, 94, 95, 96, 97]
+
+theorem t142_180 : lkAll (σE w142.S1 h0 5 33) ([(60, .var 60), (61, .bin .mul .W64 (.var 60) (.lit 8)),
+    (62, .var 62), (63, .bin .add .W64 (.var 39) (.bin .shl .W64 (.bin .add .W64 (.var 60) (.bin .mul .W64 (.var 60) (.lit 2))) (.lit 6))),
+    (33, bendS), (44, nextS), (45, blkS)]) &&
+    keeps (σE w142.S1 h0 5 33) (lbG ++ totG ++ runG ++ itG ++ [39]) = true := by heavy_decide
+
+theorem t180_201 : lkAll (σE w180.S5 b0 5 37) [(20, .bin .sub .W64 (.var 63) (.lit 184)), (21, loAt)] &&
+    keeps (σE w180.S5 b0 5 37) (lbG ++ totG ++ runG ++ itG ++ blkG ++ [60, 61, 63] ++ accG) = true := by
+  heavy_decide
+
+theorem t715_802 : lkAll (σE w715.S1 x802 5 37) [(105, hiAt)] &&
+    keeps (σE w715.S1 x802 5 37) (lbG ++ totG ++ runG ++ itG ++ blkG) = true := by heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Rms

@@ -33,9 +33,10 @@ The loops' cuts (`mkL`, `mkR`) have the loops' regions (`loopRs`):
 - `q116` (116): the peeked run (region 5, ghost 104) in RAX and at 136, the cursor in RSI;
 - `k142` (142), the blocks' head: the pair in RDX, the run's end in RDI, the scalars' count in RSI,
   the run's sums in YMM4, YMM3, YMM5 (`runV`);
-- `e715` (715), the block's end: its accumulators;
+- `e715` (715), the block's end: its accumulators, the scalars' count in RSI;
 - `x802` (802): the block's sums reduced (ghosts 150 to 161) in the low lanes of YMM0 to YMM5, the
-  nibbles in YMM15, three times the block in RAX, `hi[block]` (region 5, ghost 105);
+  nibbles in YMM15, three times the block in RAX, `hi[block]` (region 5, ghost 105), the scalars'
+  count in RSI and the run flag in R9 (as at `c834` and `c875`);
 - `f923` (923): the totals, the message's address at 104 (the entry's regions only).
 
 The panics' cuts (`pnc`, with the call's return slot): `p937`, `p942`, `p948` from the pair loop's
@@ -141,7 +142,7 @@ def k142 : Cut2 :=
 
 /-- The block's end: its accumulators, those in general registers moved to YMM14, YMM11, YMM0. -/
 def e715 : Cut2 :=
-  mkL 715 [] [] (accV ++ [(.mm14, [.var 72, .var 70]), (.mm11, [.var 73, .var 71]),
+  mkL 715 [] [(.rsi, .var 62)] (accV ++ [(.mm14, [.var 72, .var 70]), (.mm11, [.var 73, .var 71]),
     (.mm0, [.var 76, .var 77, .var 78, .var 79])]) accW
 
 /-- `hi[block]`: at `hi`'s address plus 24 times the block, as the code computes it. -/
@@ -150,7 +151,8 @@ def hiAt : Sym :=
 
 /-- The block's sums reduced, `hi[block]` (region 5, ghost 105). -/
 def x802 : Cut2 :=
-  mkL 802 [(105, 24)] [(.rax, .bin .add .W64 (.var 45) (.bin .mul .W64 (.var 45) (.lit 2)))]
+  mkL 802 [(105, 24)] [(.rax, .bin .add .W64 (.var 45) (.bin .mul .W64 (.var 45) (.lit 2))), (.rsi, .var 62),
+    (.r9, .var 43)]
     ([RegMm.mm0, .mm1, .mm2, .mm3, .mm4, .mm5].zipIdx.map (fun (r, j) => (r, [.var (150 + 2 * j), .var (151 + 2 * j)])) ++
       [(.mm15, [.lit tab0, .lit tab1, .lit tab0, .lit tab1])]) [] [(hiAt, 5, 0)]
 
@@ -195,7 +197,8 @@ def substS (σ : List (Nat × Sym)) : Sym → Sym
 
 /-- The bases of `B`'s regions from `p` on, from the leaf `S`: the value of the register or word
 that points to the region, or of the alias, its ghosts `σ`'s (an alias at an offset of a new
-region: that region's register plus the offset). -/
+region: that region's register plus the offset; an alias at offset `o` of the region: its value less
+`o`). -/
 def σNew (S : SState) (B : Cut2) (p : Nat) (σ : List (Nat × Sym)) : List (Nat × Sym) :=
   (B.rs.drop p).zipIdx.filterMap fun (q, j) =>
     let r := p + j
@@ -212,12 +215,94 @@ def σNew (S : SState) (B : Cut2) (p : Nat) (σ : List (Nat × Sym)) : List (Nat
             | none => none
           else some (q.1, substS σ (.ptr r' o))
         | some (x, _) => some (q.1, substS σ x)
-        | none => none
+        | none => match B.aliases.find? (·.2.1 == r) with
+          | some (x, _, o) => some (q.1, .bin .sub .W64 (substS σ x) (.lit o.toNat))
+          | none => none
 
 /-- **An edge's `σ`**: the new regions' bases, then the ghosts from `fresh` on. -/
 def σE (S : SState) (B : Cut2) (p fresh : Nat) : List (Nat × Sym) :=
   let σ := σAt S B fresh
   σNew S B p σ ++ σ
+
+/-! ## The runs' iterator's values -/
+
+/-- The peek's flag `x` or'ed with the done byte `c`, its low byte. -/
+def orS (x c : Sym) : Sym := .bin .merge .W8 x (.bin .or .W8 x (.un (.bytes 0 1) .W64 c))
+
+/-- The cursor `cur` moved past the run read unless `x`'s or `c`'s low bit is set. -/
+def advS (x c cur : Sym) : Sym :=
+  .bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.un (.zext .W8) .W32
+    (.bin .merge .W8 (orS x c) (.un .not .W8 (orS x c)))) (.lit 1)) (.lit 4)) cur
+
+/-- The run `next()` gives at the runs' head: the peeked one if the peek's flag is set, else the
+cursor's unless it is at the runs' end (`0`). -/
+def peekS : Sym :=
+  .ite (.not (.cmp .eq .W8 (.bin .and .W8 (.var 101) (.lit 1)) (.lit 0))) (.var 103)
+    (.ite (.not (.cmp .eq .W64 (.var 100) (.var 30))) (.var 100) (.lit 0))
+
+/-- The cursor at the runs' end. -/
+def doneS : Sym := .ite (.cmp .eq .W64 (.var 100) (.var 30)) (.lit 1) (.lit 0)
+
+/-- The peek's flag set (R8's high bytes arbitrary). -/
+def flag1S : Sym := .un .trunc .W32 (.bin .merge .W8 (.reg .r8) (.lit 1))
+
+/-- `min x y`, as the code's `cmovb`. -/
+def minS (x y : Sym) : Sym := .ite (.cmp .ult .W64 x y) x y
+
+/-- The block's index `p >> loBits`, its end `min(((block + 1) << loBits), runEnd)`. -/
+def blkS : Sym := .bin .shr .W64 (.var 60) (.var 41)
+def nextS : Sym := .bin .shl .W64 (.bin .add .W64 blkS (.lit 1)) (.var 41)
+def bendS : Sym := minS nextS (.var 42)
+
+/-! ## Checks of an edge's `σ` -/
+
+/-- `σ` gives each `(j, T)` of `l`. -/
+def lkAll (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun q => σ.lookup q.1 == some q.2
+
+/-- `σ` keeps each ghost of `js`. -/
+def keeps (σ : List (Nat × Sym)) (js : List Nat) : Bool :=
+  js.all fun j => match σ.lookup j with
+    | none => true
+    | some T => T == .var j
+
+/-- The loops' words the setup stores. -/
+def lbG : List Nat := [19, 30, 31, 32, 35, 40, 41, 46, 47]
+
+/-- The totals' and the run's sums' ghosts. -/
+def totG : List Nat := (List.range 12).map (120 + ·)
+def runG : List Nat := (List.range 12).map (132 + ·)
+
+/-- The run's iterator's words and the run's end. -/
+def itG : List Nat := [37, 38, 42, 43, 48, 49]
+
+/-- The block's words, the rows' buffer plus 184 and the scalars' count. -/
+def blkG : List Nat := [33, 39, 44, 45, 62]
+
+end
+
+public section
+
+variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+
+theorem lkAll_eval {l : List (Nat × Sym)} (h : lkAll σ l = true) {j : Nat} {T : Sym} (hj : (j, T) ∈ l) :
+    gOf σ env j = T.eval env := by
+  have := List.all_eq_true.mp h _ hj
+  simp only [beq_iff_eq] at this
+  exact gOf_some this
+
+omit [Kraken.Labels] in
+theorem keeps_sub {js js' : List Nat} (h : keeps σ js = true) (hs : ∀ j ∈ js', j ∈ js) : keeps σ js' = true :=
+  List.all_eq_true.mpr fun j hj => List.all_eq_true.mp h j (hs j hj)
+
+theorem keeps_eval {js : List Nat} (h : keeps σ js = true) {j : Nat} (hj : j ∈ js) :
+    gOf σ env j = env.vars j := by
+  have := List.all_eq_true.mp h _ hj
+  split at this
+  · rename_i hn; exact gOf_none hn
+  · rename_i T hT
+    simp only [beq_iff_eq] at this
+    subst this
+    rw [gOf_some hT]; rfl
 
 end
 

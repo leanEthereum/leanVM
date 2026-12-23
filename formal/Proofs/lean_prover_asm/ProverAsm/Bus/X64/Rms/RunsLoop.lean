@@ -33,10 +33,12 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- A pair's quartic summand, weighted by `w`. -/
+def termR (values : Array E) (pair : Nat) (w : E) : Msg :=
+  quarticSummand (LayerState.lines values pair fun c ↦ values.getD (8 * pair + 4 + c) 0) w
+
 /-- A run's message: `eq`'s sum of its pairs' quartic summands. -/
-def fR (eq : SplitEq) (values : Array E) (run : Nat × Nat) : Msg :=
-  eq.sum run fun pair w ↦ quarticSummand
-    (LayerState.lines values pair fun c ↦ values.getD (8 * pair + 4 + c) 0) w
+def fR (eq : SplitEq) (values : Array E) (run : Nat × Nat) : Msg := eq.sum run (termR values)
 
 /-- The loops' words, as the setup stored them. -/
 structure LB (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (m0 : MachineData)
