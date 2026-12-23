@@ -1224,7 +1224,10 @@ theorem transform_pre :
       (fun _ ↦ jobBytes_offRt) _ _ _ ⟨by unfold jobBytes InRange; decide, ?_, ?_⟩ (by decide),
     fun _ _ _ ↦ rfl,
     ⟨fun b hb ↦ by simp [jobHeap] at hb; subst hb; exact ⟨by simp [σ], fun _ ↦ jobBytes_offRt⟩,
-      fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩⟩
+      fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩,
+    fun i hi b hb ↦ by
+      simp only [jobHeap, List.mem_singleton] at hb; subst hb
+      unfold InRange off; simp only [aTr] at hi ⊢; bv_omega⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
