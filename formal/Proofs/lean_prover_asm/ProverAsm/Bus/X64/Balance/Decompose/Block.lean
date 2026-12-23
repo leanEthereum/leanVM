@@ -82,8 +82,9 @@ def blkW : List Write := [⟨8, 8, 8, .var 91⟩, ⟨8, 16, 8, .var 92⟩, ⟨8,
 /-- The address of the owner entry `owners[s][b]`. -/
 def ownerAddr : Sym := addS (.var 88) (mulS (addS (.var 81) (mulS (.var 81) (.lit 2))) (.lit 8))
 
-/-- **The blocks loop's head** (4871) at side `s`. -/
-def cH (s : Nat) : Cut2 := bCut s 4871 (.var 85) [] [] []
+/-- **The blocks loop's head** (4871) at side `s`; its walk's call (`free` of the jobs' buffer) returns to the side's
+end (5314). -/
+def cH (s : Nat) : Cut2 := bCut s 4871 (.var 85) [] [] [] (ret := 5314)
 
 /-- **A block** (4882), its index checked against `owners[s]`' length: region 8 the block (40 bytes), 9 its owner
 entry's tag (8 bytes; a `None`'s other 16 bytes need not be memory), both read-only. -/

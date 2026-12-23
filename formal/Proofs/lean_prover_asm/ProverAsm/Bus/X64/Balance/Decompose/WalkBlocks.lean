@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Decompose.Block
+public import ProverAsm.Bus.X64.Balance.LeafChk
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
@@ -149,6 +150,34 @@ theorem w_cH0_S : cHSChk 0 w_cH0.S0 = true := by decide +kernel
 theorem w_cH1_S : cHSChk 1 w_cH1.S0 = true := by decide +kernel
 
 theorem w_cH2_S : cHSChk 2 w_cH2.S0 = true := by decide +kernel
+
+/-- The call of `free` on the jobs' buffer (ghost 82) at the blocks' end with no jobs, returning to the side's end. -/
+def cbF (s : Nat) : CallB := { B := cS s, p := 7, res := [], σ := some [], args := [(.rdi, .var 82)] }
+
+/-- `cH s`'s walk's leaf at the blocks' end with no jobs and a buffer (`S1`): `free` of the buffer, the leaf
+writing the frame below the pushes. -/
+def cHFChk (s : Nat) (S : SState) : Bool :=
+  leafOk (cH s) (.callTo (cbF s)) ⟨[], S, .call "free" 5314⟩ && writesWithin S limO
+
+theorem w_cH0_F : cHFChk 0 w_cH0.S1 = true := by decide +kernel
+
+theorem w_cH1_F : cHFChk 1 w_cH1.S1 = true := by decide +kernel
+
+theorem w_cH2_F : cHFChk 2 w_cH2.S1 = true := by decide +kernel
+
+/-- The first job's address (ghost 143), the jobs' buffer. -/
+def σJ0 : List (Nat × Sym) := [(143, .var 82)]
+
+/-- `cH s`'s walk's leaf at the blocks' end with jobs (`S2`): the jobs loop's first job, an edge whose new region 7
+is the job. -/
+def cHJChk (s : Nat) (S : SState) : Bool :=
+  edgeOk2 σJ0 (cH s) (cJb s) 7 S limO && ((cH s).dirty ++ limO).all (covered σJ0 [] (cH s) (cJb s))
+
+theorem w_cH0_J : cHJChk 0 w_cH0.S2 = true := by decide +kernel
+
+theorem w_cH1_J : cHJChk 1 w_cH1.S2 = true := by decide +kernel
+
+theorem w_cH2_J : cHJChk 2 w_cH2.S2 = true := by decide +kernel
 
 sym_walk w_cOw0 := run code jumpTargets cutsB (cOw 0).i (cOw 0).S
 

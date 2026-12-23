@@ -95,24 +95,27 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **A side's facts across a call that regrows the jobs' block**, entered at the frame's base with `Sr` bytes of
-stack, the runtime from `σ` to `σ'`, its gift `G` on the entry's stack or in the jobs' block `W g`: the new block at
-ghosts 82 and 84 (nonzero capacity) live, every other live block still live, its bytes the runtime's, not data memory
-or the old block's before the call; the ghosts below 81 kept. The blocks `L` keep their bytes. -/
-theorem PSide.grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {s : Nat} (hs : s ≤ 3)
+/-- **A side's facts across a call that replaces the jobs' block by the blocks `W' g'`** (the regrown block, or none
+when the call frees it), entered at the frame's base with `Sr` bytes of stack, the runtime from `σ` to `σ'`, its gift
+`G` on the entry's stack or in the jobs' block `jobsW g`: the new blocks live, not empty and pairwise apart, every
+other live block still live, their bytes the runtime's, not data memory or the old block's before the call; the
+ghosts below 81 kept. The blocks `L` keep their bytes. -/
+theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {s : Nat} (hs : s ≤ 3)
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d1 d2 : MachineData} {σ σ' : RtState}
+      Prop} {W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d1 d2 : MachineData}
+    {σ σ' : RtState}
     (hP : PSideIn rt S σ0 m0 a s jobsW Q σ g d1) (hin : InputsKept a m0 d1.dmem) (hag : ArgsG g m0)
     (hdf : d2.df = false) (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) {G : BitVec 64 → Prop}
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hG : ∀ p, G p → scratchRet m0 S p ∨ InBlk (jobsW g) p)
-    (hGo : ∀ p, G p → σ'.own p → InBlk (jobsW g) p) (h0 : g' 84 ≠ 0)
-    (hnl : (g' 82, 16 * (g' 84).toNat) ∈ σ'.live) (hkl : ∀ x ∈ σ.live, x ∉ jobsW g → x ∈ σ'.live)
-    (hnew : ∀ i < 16 * (g' 84).toNat, σ.own (g' 82 + BitVec.ofNat 64 i) ∨
-      (d1.dmem.get? (g' 82 + BitVec.ofNat 64 i)).isNone ∨ InBlk (jobsW g) (g' 82 + BitVec.ofNat 64 i))
+    (hGo : ∀ p, G p → σ'.own p → InBlk (jobsW g) p) (hpos : ∀ x ∈ W' g', 0 < x.2)
+    (hnl : ∀ x ∈ W' g', x ∈ σ'.live) (hpw : (W' g').Pairwise fun x y => Apart x.1 x.2 y.1 y.2)
+    (hkl : ∀ x ∈ σ.live, x ∉ jobsW g → x ∈ σ'.live)
+    (hnew : ∀ x ∈ W' g', ∀ i < x.2, σ.own (x.1 + BitVec.ofNat 64 i) ∨
+      (d1.dmem.get? (x.1 + BitVec.ofNat 64 i)).isNone ∨ InBlk (jobsW g) (x.1 + BitVec.ofNat 64 i))
     (hg : ∀ j < 81, g' j = g j)
     (hQ : ∀ r cs L, Blocks σ0 m0 σ d1 (jobsW g ++ L) → (∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q) →
       Q r cs L g d1 → Q' r cs L g' d2) :
-    PSide rt S σ0 m0 a s jobsW Q' g' d2 := by
+    PSide rt S σ0 m0 a s W' Q' g' d2 := by
   obtain ⟨hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, ⟨pv, hps, hgr, hpb, hpr⟩, hWf,
     L, hB, hC, hF, hO, hq⟩ := hP
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
@@ -154,18 +157,14 @@ theorem PSide.grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
         fun i hi => (hc i hi).1⟩
   -- the base of a range of positive size, not the old block's, is not the old block's base
   have hnotWb : ∀ x : BitVec 64 × Nat, ¬InBlk (jobsW g) x.1 → x ∉ jobsW g := fun x hx hxW => hx (jobsW_base hxW)
-  -- the new block holds no byte none of the runtime's, data memory and not the old block's
-  have hnb : NoWrap (g' 82) (16 * (g' 84).toNat) := (hpost.2.2.1.2.2 _ hnl).2.1
-  have hnotN : ∀ p, ¬σ.own p → (d1.dmem.get? p).isSome → ¬InBlk (jobsW g) p → ¬InBlk (jobsW g') p := by
+  -- the new blocks hold no byte none of the runtime's, data memory and not the old block's
+  have hnotN : ∀ p, ¬σ.own p → (d1.dmem.get? p).isSome → ¬InBlk (jobsW g) p → ¬InBlk (W' g') p := by
     intro p hno hmp hW ⟨y, hy, h1, h2⟩
-    simp only [jobsW, h0, ↓reduceIte, List.mem_singleton] at hy
-    subst hy
     obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-    rcases hnew i hi with hc | hc | hc
+    rcases hnew y hy i hi with hc | hc | hc
     · exact hno hc
     · rw [Option.isNone_iff_eq_none.mp hc] at hmp; cases hmp
     · exact hW hc
-  have hjw' : jobsW g' = [(g' 82, 16 * (g' 84).toNat)] := by simp only [jobsW, h0, ↓reduceIte]
   -- the blocks `L`: none of their bytes the old block's
   have hBL : Blocks σ0 m0 σ d1 L := hB.right
   have hLW : ∀ q, InBlk L q → ¬InBlk (jobsW g) q := fun q ⟨x, hx, hx1, hx2⟩ ⟨y, hy, hy1, hy2⟩ => by
@@ -243,26 +242,20 @@ theorem PSide.grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     rw [hg j hj81]
     have h' := hnotN (g j + BitVec.ofNat 64 0) (hnbk.2.2 0 hn).2 (hnbk.1 0 hn) (by rw [BitVec.add_zero]; exact hWf.2 j hj)
     rwa [BitVec.add_zero] at h'
-  · -- the blocks: the new one apart from `L`'s
-    rw [hjw']
-    refine List.Pairwise.cons (fun x hx => ?_) (List.pairwise_append.1 hB.1).2.1
+  · -- the blocks: the new ones apart from `L`'s
+    refine List.pairwise_append.2 ⟨hpw, (List.pairwise_append.1 hB.1).2.1, fun y hy x hx => ?_⟩
     obtain ⟨hxn, hnbx, -⟩ := hBL.2 x hx
-    have hpos' : 0 < 16 * (g' 84).toNat := by
-      have : (g' 84).toNat ≠ 0 := fun he => h0 (BitVec.eq_of_toNat_eq he)
-      omega
     refine Classical.byContradiction fun hap => ?_
-    obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos' hxn hap
+    obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (hpos y hy) hxn hap
     obtain ⟨j, hj, rfl⟩ := addr_of_range h3 h4
     have hq : InBlk L (x.1 + BitVec.ofNat 64 j) := inBlk_of hx hnbx.2.1 hj
     obtain ⟨-, hno, hmp⟩ := blk_byte hBL hq
-    exact hnotN _ hno hmp (hLW _ hq) (by rw [hjw']; exact ⟨_, List.mem_singleton_self _, by omega, by omega⟩)
-  · rw [hjw'] at hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · have hpos' : 0 < 16 * (g' 84).toNat := by
-        have : (g' 84).toNat ≠ 0 := fun he => h0 (BitVec.eq_of_toNat_eq he)
-        omega
-      refine ⟨hpos', ⟨(hpost.2.2.1.2.2 _ hnl).1, hnb, fun i hi => ⟨?_, hpost.2.2.1.1 _ hnl i hi⟩⟩, hnl⟩
-      rcases hnew i hi with hc | hc | hc
+    exact hnotN _ hno hmp (hLW _ hq) ⟨y, hy, by omega, by omega⟩
+  · rcases List.mem_append.mp hx with hx | hx
+    · have hl := hnl x hx
+      refine ⟨hpos x hx, ⟨(hpost.2.2.1.2.2 _ hl).1, (hpost.2.2.1.2.2 _ hl).2.1, fun i hi =>
+        ⟨?_, hpost.2.2.1.1 _ hl i hi⟩⟩, hl⟩
+      rcases hnew x hx i hi with hc | hc | hc
       · exact hrt.2.2 _ hc
       · exact .inr (unm_of_kept hk0 hc)
       · exact (hWsrc _ hc).1
@@ -288,30 +281,31 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **A byte of a region of `cJh s`**: data memory at the entry and none of the runtime's then; off the entry's
-stack but the frame's (region 0). -/
-theorem cJh_bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
+/-- **A byte of a region of a cut of the blocks loop with no regions of its own** (`cJh s`, `cH s`): data memory at the
+entry and none of the runtime's then; off the entry's stack but the frame's (region 0). -/
+theorem cut_bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2}
+    (hBrs : B.rs = c0.rs ++ [(140, 16)]) (hlab : B.labels = c0.labels)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cJh s) P g st) {d : MachineData}
-    {r : Nat} {b : BitVec 64} {n : Nat} (hb : ((cJh s).envAt k g d).regions[r]? = some (b, n)) :
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H B P g st) (h140 : g 140 = nibAt)
+    {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat} (hb : (B.envAt k g d).regions[r]? = some (b, n)) :
     ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) ∧
       (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) := by
-  have hb' : ((cJh s).regions g)[r]? = some (b, n) := hb
+  have hb' : (B.regions g)[r]? = some (b, n) := hb
   rcases Nat.lt_or_ge r 7 with h7 | h7
-  · rcases c0_reg h hA (ext := [(140, 16)]) rfl rfl h7 hb' with ⟨rfl, rfl, rfl⟩ | ⟨-, he⟩
+  · rcases c0_reg h hA hBrs hlab h7 hb' with ⟨rfl, rfl, rfl⟩ | ⟨-, he⟩
     · intro i hi
       obtain ⟨hm, hn, -⟩ := frame_entry h hS hi
       exact ⟨hm, hn, .inl rfl⟩
     · exact fun i hi => ⟨(he i hi).1, (he i hi).2.1, .inr (he i hi).2.2⟩
   have h7' : r = 7 := Classical.byContradiction fun hne => by
     rw [Cut.regions_get, List.getElem?_eq_none (by
-      rw [show (cJh s).rs = c0.rs ++ [(140, 16)] from rfl, c0_rs]; simp; omega)] at hb'
+      rw [hBrs, c0_rs]; simp; omega)] at hb'
     cases hb'
   subst h7'
-  rw [Cut.regions_get, show (cJh s).rs[7]? = some (140, 16) from rfl, Option.map_some, Option.some.injEq,
-    Prod.mk.injEq] at hb'
+  rw [Cut.regions_get, show B.rs[7]? = some (140, 16) by rw [hBrs, c0_rs]; rfl, Option.map_some,
+    Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
-  rw [bCut_nib hA]
+  rw [h140]
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
   have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
@@ -478,10 +472,10 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
       exact ⟨(0, 744, 760), List.mem_singleton_self _, fb, fsz + 72, hb0, hq.1, by dsimp only; omega⟩)
     (fun q hq => (blk_byte hB1 hq.left).1)
     (fun r b' n hr t ht hc => by
-      have := cJh_bytes h hS hA hr t ht
+      have := cut_bytes (B := cJh s) h hS rfl rfl hA (bCut_nib hA) hr t ht
       exact not_src this.1 this.2.1 (blk_byte hB1 hc.left).1)
     (fun r b' n hr t ht => by
-      have := cJh_bytes h hS hA hr t ht
+      have := cut_bytes (B := cJh s) h hS rfl rfl hA (bCut_nib hA) hr t ht
       exact ⟨entry_not_own hrt1 this.1 this.2.1, this.2.2⟩)
   -- the ghosts after the call
   set g' := (cbG s).ghosts (cJh s) lf.S ((cJh s).envAt k g st.data) st2.data with hg'
@@ -515,16 +509,24 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
     hab.1, hab.2, ?_⟩
   -- the side's facts
   have hlt : (g 84).toNat < h'.cap.toNat := by rw [hcap']; omega
-  refine PSide.grow h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost (fun q hq => (hGs q hq).imp_left fun hq => by
+  have hjw' : jobsW g' = [(h'.ptr, 16 * h'.cap.toNat)] := by
+    simp only [jobsW, g84, g82, hcap0, ↓reduceIte]
+  have hpos' : 0 < 16 * h'.cap.toNat := by
+    have : h'.cap.toNat ≠ 0 := fun he => hcap0 (BitVec.eq_of_toNat_eq he)
+    omega
+  refine PSide.swap h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost (fun q hq => (hGs q hq).imp_left fun hq => by
       obtain ⟨t, ht, rfl⟩ := hinR q hq
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact frame_scr h hS (by omega))
     (fun q hq ho => (hGs q hq).resolve_left fun hq' => hno q ⟨_, List.mem_singleton_self _, hq'⟩ ho)
-    (by rw [g84]; exact hcap0) (by rw [g82, g84]; exact (hbl' _ List.mem_cons_self).1)
+    (fun x hx => by rw [hjw', List.mem_singleton] at hx; subst hx; exact hpos')
+    (fun x hx => by rw [hjw', List.mem_singleton] at hx; subst hx; exact (hbl' _ List.mem_cons_self).1)
+    (by rw [hjw']; exact List.pairwise_singleton _ _)
     (fun x hx hxW => by rw [hlive]; exact List.mem_append_right _ (mem_foldl_erase hxW hx))
-    (fun t ht => ?_) (fun j hj => gne j (by omega) (by omega)) fun r cs L hB hLk hq => ?_
-  · rw [g82]
-    rw [g84] at ht
+    (fun x hx t ht => ?_) (fun j hj => gne j (by omega) (by omega)) fun r cs L hB hLk hq => ?_
+  · rw [hjw', List.mem_singleton] at hx
+    subst hx
+    dsimp only at ht ⊢
     rcases hmv with he | hH
     · have hJW : (h'.ptr, 16 * h'.cap.toNat) ∈ jobsW g := by rw [← he]; exact List.mem_singleton_self _
       unfold NoWrap at hnwN

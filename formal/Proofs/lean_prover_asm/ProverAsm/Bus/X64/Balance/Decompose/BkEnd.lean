@@ -66,12 +66,12 @@ theorem blocks_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
   · omega
   · omega
 
-/-- **A side's end with no jobs**: `PH s b` at the blocks' last (`b + 1` their count) and no jobs (ghost 83 zero)
-gives `PDec (s + 1)`. -/
-theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).length) {g : Nat → BitVec 64}
-    {d : MachineData} (h83 : g 83 = 0) (h84 : g 84 = 0) (hP : PH rt S σ0 m0 a s b g d) :
+/-- **A side's end with no jobs**: `PH s b`'s facts at the blocks' last (`b + 1` their count), no jobs (ghost 83
+zero) and no block written, give `PDec (s + 1)`. -/
+theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).length)
+    {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h83 : g 83 = 0)
+    (hW : W g = []) (hP : PSide rt S σ0 m0 a s W (BlkFacts m0 a s b fun r cs => blocksRun a r s cs (b + 1)) g d) :
     PDec rt S σ0 m0 a (s + 1) g d := by
-  have hW : jobsW g = [] := by simp only [jobsW, h84, ↓reduceIte]
   obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, hT, -, L,
     hB, hC, hF, hO, hQ⟩ := hP
   rw [hW] at hT hB
@@ -123,7 +123,7 @@ theorem cS_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   have hlen := blocks_done h hs hP hend'
   refine hA.next (σ := []) (p := 7) (lim := limO) hm hpc he (fresh2_none (by rw [cS_rs]; decide))
     (fun q hq => by rw [cS_aliases] at hq; cases hq) (fun q hq => ?_) (fun x hx => ?_)
-    (pdec_succ_done hs hlen (cond_true h83) (cond_true h84)
+    (pdec_succ_done hs hlen (cond_true h83) (by rw [jobsW, ite_eq_left_iff]; exact fun hn => absurd (cond_true h84) hn)
       (psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hP hm hw (fun _ _ => rfl) rfl
         fun _ _ _ L _ hB hag hq => by
           obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9, q10⟩ := hq
