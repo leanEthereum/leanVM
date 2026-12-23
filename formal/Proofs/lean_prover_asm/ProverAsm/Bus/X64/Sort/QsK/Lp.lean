@@ -205,6 +205,53 @@ theorem σPiv_weak {σ' : List (Nat × Sym)} {piv : Sym → Bool} (h : σPiv σ'
   simp only [σPiv, Bool.and_eq_true] at h ⊢
   exact ⟨h.1, trivial⟩
 
+/-- **A leaf into the ancestor test** after the pivot's choice: the ancestor pivot not none, the edges into `an` and
+`anB`, each giving the pivot's offset `16 j` of an element. -/
+theorem an_next (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtK s k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, s.F + 8))
+    (hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F)) (hfr : ∀ q ∈ limOf A, q.1 = 0 ∧ q.2.2 ≤ s.F) {lf : Leaf}
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) lf.S st'.data) (hdf : st.data.df = false)
+    {σc : RtState} {pre cur : List T} (hrt : RtNow 16 rt S σ xs m0 σc st.data)
+    (hloop : Loop PairAt 16 Le xs m0 g st.data pre cur) (h33 : 33 ≤ (g 21).toNat) (hL1 : (g 22).toNat < 2 ^ 32)
+    (hL2 : (g 22).toNat ≤ L) (hz : 0 < (g 22).toNat) {piv : Sym → Bool}
+    (hpc : st'.pc = Host.addrOf (k + s.iAn)) (hea : edgeP A (an s) piv lf = true)
+    (heb : edgeP A (anB s) piv lf = true) (h23 : g 23 ≠ 0)
+    (hj : ∀ B, edgeP A B piv lf = true →
+      ∃ j < cur.length, (sv (σOf B lf.S) 24).eval (A.envAt k g st.data) = BitVec.ofNat 64 (16 * j)) :
+    ∃ born g', AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g' st' := by
+  have hl0 : LimOk 16 s.F xs m0 A g (limOf A) := fun q hq => .inl (hfr q hq)
+  have go : ∀ born, edgeP A (anC s born) piv lf = true → (born = true ↔ pre ≠ []) →
+      ∃ born g', AtK s k S σ xs m0 (anC s born) (PAn PairAt 16 Le rt S L σ xs m0 born) g' st' := by
+    intro born he hb
+    obtain ⟨hok, hσ, h29⟩ := edgeP_parts he
+    obtain ⟨-, -, -, t23, -⟩ := σPiv_parts hσ
+    obtain ⟨j, hjl, ej⟩ := hj _ he
+    refine ⟨born, _, to_an hs hpre hS hA hA0 hAd hm hpc hok hl0 h29
+      (piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt hloop h33 hL1 hL2 hz hjl ej ⟨?_, hb⟩)⟩
+    show (sv _ 23).eval _ ≠ 0
+    rw [t23]; exact h23
+  by_cases hpre0 : pre = []
+  · exact go false hea (by simp [hpre0])
+  · exact go true heb (by simp [hpre0])
+
+/-- **A leaf into a partition's start** after the pivot's choice `cur[j]`: the edge into its start for `posOf j`. -/
+theorem pl_next (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtK s k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, s.F + 8))
+    (hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F)) (hfr : ∀ q ∈ limOf A, q.1 = 0 ∧ q.2.2 ≤ s.F) {lf : Leaf}
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) lf.S st'.data) (hdf : st.data.df = false)
+    {σc : RtState} {pre cur : List T} (hrt : RtNow 16 rt S σ xs m0 σc st.data)
+    (hloop : Loop PairAt 16 Le xs m0 g st.data pre cur) (h33 : 33 ≤ (g 21).toNat) (hL1 : (g 22).toNat < 2 ^ 32)
+    (hL2 : (g 22).toNat ≤ L) (hz : 0 < (g 22).toNat) {piv : Sym → Bool} {j : Nat} (hjl : j < cur.length)
+    (hpc : st'.pc = Host.addrOf (k + s.iPl)) (he : edgeP A (pc s s.iPl (posOf j).1 (posOf j).2) piv lf = true)
+    (ej : (sv (σOf (pc s s.iPl (posOf j).1 (posOf j).2) lf.S) 24).eval (A.envAt k g st.data) =
+      BitVec.ofNat 64 (16 * j)) :
+    ∃ i g', AtK s k S σ xs m0 (pc s s.iPl (posOf i).1 (posOf i).2)
+      (Piv PairAt 16 Le rt S L σ xs m0 (fun _ _ j => PosK (posOf i).1 (posOf i).2 j)) g' st' := by
+  obtain ⟨hok, hσ, h29⟩ := edgeP_parts he
+  exact ⟨j, _, to_pc hs hpre hS hA hA0 hAd hm (posOf_ok j).1 hpc hok (fun q hq => .inl (hfr q hq)) h29
+    (fun _ _ _ h => h) (piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt hloop h33 hL1 hL2 hz hjl ej
+      (posOf_ok j).2)⟩
+
 /-- **The loop's head**: the limit spent, `heapsort`'s tail call; from `64` elements, `median3_rec`; else the pivot
 the median of the candidates, to the ancestor test or a partition's start. -/
 theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
@@ -355,56 +402,93 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       have := condB_eval hc hlz
       rw [ev_limZ] at this
       exact of_decide_eq_false this
-    have hlimpos : 0 < L := by rw [Nat.mod_eq_of_lt hL1] at hlz'; omega
-    have mk : ∀ (B : Cut2) (Q : List T → List T → Nat → Prop), edgeP (lp s) B pivOff lf = true →
-        (∀ j, j < cur.length → (sv (σOf B lf.S) 24).eval E = BitVec.ofNat 64 (16 * j) → Q pre cur j) →
-        Piv PairAt 16 C.Le rt S L σ xs m0 Q (gOf (σOf B lf.S) E) st'.data := by
-      intro B Q he hQ
-      obtain ⟨hok, hσ, -⟩ := edgeP_parts he
-      obtain ⟨j, hj, ej⟩ := ev_pivOff (E := E) (N := cur.length) v21 hN (σPiv_parts hσ).2.2.2.2
-      have hjl : j < cur.length := by omega
-      exact piv_of hpre hS hA hA0 hAd hm hok hfr (σPiv_weak hσ) hdf hrt ⟨hv, hperm, hdone, e20, e21, hanc⟩ h33 hL1 hL2
-        (by rw [Nat.mod_eq_of_lt hL1] at hlz'; omega) hjl ej (hQ j hjl ej)
+    have hz : 0 < (g 22).toNat := by rw [Nat.mod_eq_of_lt hL1] at hlz'; omega
+    have hloop : Loop PairAt 16 C.Le xs m0 g st.data pre cur := ⟨hv, hperm, hdone, e20, e21, hanc⟩
+    have hj : ∀ B, edgeP (lp s) B pivOff lf = true →
+        ∃ j < cur.length, (sv (σOf B lf.S) 24).eval E = BitVec.ofNat 64 (16 * j) := fun B he => by
+      obtain ⟨j, hj, ej⟩ := ev_pivOff (E := E) (N := cur.length) v21 hN (σPiv_parts (edgeP_parts he).2.1).2.2.2.2
+      exact ⟨j, by omega, ej⟩
     rcases hbr with ⟨⟨⟨hi, haz⟩, hea⟩, heb⟩ | ⟨⟨⟨hi, hp0⟩, hpA⟩, h24⟩
     · subst hi
       have h23 : g 23 ≠ 0 := by
         have := condB_eval hc haz
         rw [ev_ancZ] at this
         exact of_decide_eq_false this
-      by_cases hpre0 : pre = []
-      · obtain ⟨hok, hσ, h29⟩ := edgeP_parts hea
-        obtain ⟨-, -, -, t23, -⟩ := σPiv_parts hσ
-        refine .done _ (.inr (.inr (.inl ⟨false, _, to_an hs hpre hS hA hA0 hAd hm hpc hok hl0 h29
-          (mk (an s) _ hea fun _ _ _ => ⟨?_, ?_⟩)⟩)))
-        · show (sv _ 23).eval E ≠ 0
-          rw [t23]; exact h23
-        · simp [hpre0]
-      · obtain ⟨hok, hσ, h29⟩ := edgeP_parts heb
-        obtain ⟨-, -, -, t23, -⟩ := σPiv_parts hσ
-        refine .done _ (.inr (.inr (.inl ⟨true, _, to_an hs hpre hS hA hA0 hAd hm hpc hok hl0 h29
-          (mk (anB s) _ heb fun _ _ _ => ⟨?_, ?_⟩)⟩)))
-        · show (sv _ 23).eval E ≠ 0
-          rw [t23]; exact h23
-        · simp [hpre0]
+      exact .done _ (.inr (.inr (.inl (an_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hpc hea heb
+        h23 hj))))
     · subst hi
-      obtain ⟨hok0, hσ0, h290⟩ := edgeP_parts hp0
-      obtain ⟨hokA, hσA, h29A⟩ := edgeP_parts hpA
-      obtain ⟨j, hj, ej⟩ := ev_pivOff (E := E) (N := cur.length) v21 hN (σPiv_parts hσ0).2.2.2.2
+      obtain ⟨j, hj, ej⟩ := ev_pivOff (E := E) (N := cur.length) v21 hN (σPiv_parts (edgeP_parts hp0).2.1).2.2.2.2
       have hjl : j < cur.length := by omega
-      have inj : ∀ j', j' < cur.length → BitVec.ofNat 64 (16 * j') = BitVec.ofNat 64 (16 * j) → j' = j :=
-        fun j' hj' he => by have := (ofNat_inj (by omega) (by omega)).mp he; omega
       rcases hj with rfl | hj
-      · refine .done _ (.inr (.inr (.inr ⟨0, _, to_pc hs hpre hS hA hA0 hAd hm (.inl rfl) hpc hok0 hl0 h290
-          (fun _ _ _ h => h) (mk (pl0 s) _ hp0 fun j' hj' e' => ?_)⟩)))
-        rw [inj j' hj' (e'.symm.trans ej)]
-        exact .inr ⟨rfl, rfl, by omega⟩
+      · exact .done _ (.inr (.inr (.inr (pl_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hjl hpc
+          hp0 ej))))
       · have hpos : posOf j = (2, 0) := by simp only [posOf]; split <;> [omega; split <;> [omega; rfl]]
-        refine .done _ (.inr (.inr (.inr ⟨j, ?_⟩)))
+        have hpA' : edgeP (lp s) (pc s s.iPl (posOf j).1 (posOf j).2) pivOff lf = true := by rw [hpos]; exact hpA
+        refine .done _ (.inr (.inr (.inr (pl_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hjl hpc
+          hpA' ?_))))
         rw [hpos]
-        refine ⟨_, to_pc hs hpre hS hA hA0 hAd hm (.inr rfl) hpc hokA hl0 h29A (fun _ _ _ h => h)
-          (mk (plA s) _ hpA fun j' hj' e' => ?_)⟩
-        rw [inj j' hj' (e'.symm.trans (h24 ▸ ej))]
-        exact .inl ⟨rfl, rfl, by omega⟩
+        show (sv (σOf (plA s) lf.S) 24).eval E = _
+        rw [← h24]; exact ej
+  | _ => rw [hst] at h; exact absurd h (by simp)
+
+/-- **After `median3_rec`**: its result `cur[i]` the pivot, to the ancestor test or a partition's start, the limit
+decremented. -/
+theorem m3_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
+    (hp : Placed C.code k) (hA : AtK s k S σ xs m0 (m3 s) (PM3 PairAt 16 C.Le rt S L σ xs m0) g st) :
+    Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k) st := by
+  obtain ⟨⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hloop⟩, hz, i, hi, e28⟩ := hA.p
+  obtain ⟨lv, hw, hall⟩ := C.wM3
+  have hlb := len_bound hpre
+  have hlen : pre.length + cur.length = xs.length := by simpa using hloop.2.1.length_eq
+  have hil : i < cur.length := by
+    rw [hloop.2.2.2.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hi; exact hi
+  have hA0 : (m3 s).rs[0]? = some (17, s.F + 8) := rfl
+  have hAd : ∀ q ∈ (m3 s).dirty, q = (0, 0, s.F) := fun q h => List.mem_singleton.mp h
+  have hfr : ∀ q ∈ limOf (m3 s), q.1 = 0 ∧ q.2.2 ≤ s.F := fun q hq => by
+    rw [show limOf (m3 s) = [(0, 0, s.F)] by simp [limOf, m3, rs0], List.mem_singleton] at hq
+    subst hq; exact ⟨rfl, le_rfl⟩
+  set E := (m3 s).envAt k g st.data with hE
+  have ej : ∀ x : Sym, m3Off x = true → x.eval E = BitVec.ofNat 64 (16 * i) := fun x hx => by
+    simp only [m3Off, beq_iff_eq] at hx
+    subst hx
+    show BinOp.apply .sub .W64 (g 28) (g 20) = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [e28, off, BitVec.add_comm, BitVec.add_sub_cancel]
+  have hj : ∀ (lf : Leaf) B, edgeP (m3 s) B m3Off lf = true →
+      ∃ j < cur.length, (sv (σOf B lf.S) 24).eval E = BitVec.ofNat 64 (16 * j) := fun _ B he =>
+    ⟨i, hil, ej _ (σPiv_parts (edgeP_parts he).2.1).2.2.2.2⟩
+  refine At2.walk hp hA (cuts := cuts s) (jt := C.jt) hw (allOf_of_forall fun lf hlf => ?_)
+    (allOf_of_forall fun lf hlf => ?_)
+  · have h := List.all_eq_true.mp hall lf hlf
+    unfold m3Ok at h
+    cases hst : lf.stop with
+    | «at» _ => trivial
+    | _ => rw [hst] at h; exact absurd h (by simp)
+  intro st' ⟨hm, hc, hpc⟩
+  have h := List.all_eq_true.mp hall lf hlf
+  unfold m3Ok at h
+  cases hst : lf.stop with
+  | «at» i0 =>
+    rw [hst] at hpc h
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with ⟨⟨⟨hi0, haz⟩, hea⟩, heb⟩ | ⟨⟨⟨hi0, hp0⟩, hp1⟩, hpA⟩
+    · subst hi0
+      have h23 : g 23 ≠ 0 := by
+        have := condB_eval hc haz
+        rw [ev_ancZ] at this
+        exact of_decide_eq_false this
+      exact .done _ (.inr (.inr (.inl (an_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hpc hea heb
+        h23 (hj lf)))))
+    · subst hi0
+      have hpe : edgeP (m3 s) (pc s s.iPl (posOf i).1 (posOf i).2) m3Off lf = true := by
+        unfold posOf
+        split
+        · exact hp0
+        · split
+          · exact hp1
+          · exact hpA
+      exact .done _ (.inr (.inr (.inr (pl_next hs hpre hS hA hA0 hAd hfr hm hdf hrt hloop h33 hL1 hL2 hz hil hpc
+        hpe (ej _ (σPiv_parts (edgeP_parts hpe).2.1).2.2.2.2)))))
   | _ => rw [hst] at h; exact absurd h (by simp)
 
 end
