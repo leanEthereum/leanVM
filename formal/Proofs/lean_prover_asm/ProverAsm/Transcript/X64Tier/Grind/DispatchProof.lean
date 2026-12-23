@@ -65,11 +65,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtSt
   {p wp : BitVec 64} {sc : Scratches} {it dtpoff : BitVec 64} {tmpl : KeccakState} {pos bits w : Nat}
   {st : MachineState}
 
-/-- **The bytes of the shared memory are off the dispatch's area**, none of the scratches' lines and
+/-- **The bytes the dispatch reads are off the dispatch's area**, none of the scratches' lines and
 not the runtime's. -/
 theorem shared_off (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {q : BitVec 64}
-    (hq : DispatchShared p wp T cell st.data.dmem q ∨ InRange panicCountAddr 8 q ∨
-      InRange (addrOf grindVtableLabel) 48 q ∨ InRange it 1 q) :
+    (hq : DispatchReads p wp T cell st.data.dmem q ∨
+      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q) :
     ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∧ ¬ σ.own q ∧
       ∀ i < T, ¬ InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q := by
   obtain ⟨hr, ho, ha⟩ := h.shared q hq
@@ -283,18 +283,18 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
   -- 5. The join.
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (inRange_add (by decide) hi))
-  have gpcSh : ∀ i < 8, InRange panicCountAddr 8 (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
-    fun i hi ↦ inRange_add (by decide) hi
+  have gpcSh : ∀ i < 8, DispatchReads p wp T cell d0 (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
+    fun i hi ↦ .inr (.inr (.inr (.inr (inRange_add (by decide) hi))))
   have gpcKeep3 : ∀ i < 8, d3.dmem.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) =
       d0.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
-    have hA := (shared_off h (.inr (.inl (gpcSh i hi)))).1
+    have hA := (shared_off h (.inl (gpcSh i hi))).1
     rw [keep13 _ (fun h' ↦ hA (loA _ h')) (fun hk ↦ PP.not_statics hk.poolMem (hGS i hi))]
     exact keep01 _ (fun h' ↦ hA (a12 _ h')) (fun hp' ↦ PP.not_statics (.inl hp') (hGS i hi))
   have gpcM : ∀ i < 8, (d0.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i)).isSome :=
     (PoolAt.noPanic hpool).1
   have gpcKeep4 : ∀ i < 8, d4.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) =
       d3.dmem.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inr (.inl (gpcSh i hi)))
+    obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (gpcSh i hi))
     exact keep34 _ (fun h' ↦ hA (loA _ h')) (fun hc ↦ PP.not_statics (.inl (ctrP _ hc)) (hGS i hi))
       (fun h' ↦ hA (aB _ h')) hO (gpcM i hi) hL
   -- A byte of the `Pool` from `entry` on, outside the counter, is as at `drain`'s entry.
@@ -345,7 +345,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ by
       have := (inRange_toNat 680 hF8 (by omega)).mp hin
       have gNotA : ¬ Ar (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
-        (shared_off h (.inr (.inl (gpcSh i hi)))).1
+        (shared_off h (.inl (gpcSh i hi))).1
       exact gNotA (inArea h1 h2 (by omega) (by omega))
   have hPG : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
     ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
@@ -387,20 +387,19 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     · exact mapped_of (TopologyAt.mapped h.ready.1) hq
     · exact mapped_of (PoolAt.staticMapped hpool) hq
     · exact mapped_of (PoolAt.noPanic hpool).1 hq
-  have statSh : ∀ q, Statics q → DispatchShared p wp T cell d0 q ∨ InRange panicCountAddr 8 q ∨
-      InRange (addrOf grindVtableLabel) 48 q ∨ InRange it 1 q := fun q hq ↦ by
+  have statSh : ∀ q, Statics q → DispatchReads p wp T cell d0 q := fun q hq ↦ by
     rcases hq with hq | hq | hq
-    · exact .inl (.inr (.inl (by unfold InRange at hq ⊢; unfold topoBytes at hq; omega)))
-    · exact .inl (.inr (.inr (.inl (by unfold InRange at hq ⊢; unfold poolStaticBytes at hq; omega))))
     · exact .inr (.inl hq)
+    · exact .inr (.inr (.inl hq))
+    · exact .inr (.inr (.inr (.inr hq)))
   have hst5 : ∀ q, Statics q → d5.get? q = d0.get? q := fun q hq ↦ by
-    obtain ⟨hA, hO, hL⟩ := shared_off h (statSh q hq)
+    obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (statSh q hq))
     exact keepFar q hA (fun hp' ↦ PP.not_statics (.inl hp') hq) (fun hk ↦ PP.not_statics hk.poolMem hq) hO
       (statM q hq) hL
   -- `WORKER_ID`.
   have hcell5 : ∀ j < 8, d5.get? (cell + BitVec.ofNat 64 j) = d0.get? (cell + BitVec.ofNat 64 j) :=
     fun j hj ↦ by
-      obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (.inr (.inr (.inr (inRange_add (by decide) hj)))))
+      obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hj))))))
       exact keepFar _ hA (fun hp' ↦ PP.cellApart j hj (.inl hp')) (fun hk ↦ PP.cellApart j hj hk.poolMem)
         hO (hw0.1 j hj) hL
   -- The runtime's state after `drain`.
@@ -427,7 +426,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
   · -- `IN_TASK`.
     refine h.inTask.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inr (.inr (.inr (inRange_add (by decide) hi))))
+    obtain ⟨hA, hO, hL⟩ := shared_off h (.inr (.inr (inRange_add (by decide) hi)))
     rw [BitVec.add_zero] at hA hO hL ⊢
     exact keepFar it hA (fun hp' ↦ PP.itApart (.inl hp')) (fun hk ↦ PP.itApart hk.poolMem) hO
       (h.inTask.1 0 (by decide) |> fun h' ↦ by rwa [BitVec.add_zero] at h') hL

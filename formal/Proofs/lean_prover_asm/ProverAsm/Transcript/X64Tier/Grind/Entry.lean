@@ -258,16 +258,16 @@ theorem area_stk {q : BitVec 64}
 /-- **`grind`'s entry gives the window dispatch's memory facts** (`DispatchPre`'s `vt`, `vtPool`,
 `tablesOff` and `shared`) at the frame `F`, the entry's RSP less 664: the vtable's `call` slot and its
 bytes none of the pool's; the tables apart from the dispatch's stack and frame (`TablesAt`'s stack
-apartness); the shared memory apart from the scratches, the tables and that area, and not the
-runtime's (`GrindShared`'s clause). -/
+apartness); the bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` apart from the
+scratches, the tables and that area, and not the runtime's (`GrindShared`'s clause). -/
 theorem dispatchPre_of_grindPre :
     VtableSlotAt c.m0.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     (∀ i < 48, ¬ PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
         (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q →
       ¬ InRegions (tableRegions firstNonceTables) q) ∧
-    (∀ q, DispatchShared c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange panicCountAddr 8 q ∨
-        InRange (addrOf grindVtableLabel) 48 q ∨ InRange c.it 1 q →
+    (∀ q, DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
+        InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q →
       ¬ InRegions (c.sc.regions c.T ++ tableRegions firstNonceTables) q ∧ ¬ c.σ.own q ∧
         ¬ InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
           (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q) := by
@@ -281,10 +281,13 @@ theorem dispatchPre_of_grindPre :
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
   · have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := by
-      rcases hq with h | h | h | h
-      · exact .inl h
+      rcases hq with (h | h | h | h | h) | h | h
+      · exact .inl (.inl h)
+      · exact .inl (.inr (.inl (InRange.mono h (by decide))))
+      · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
+      · exact .inl (.inr (.inr (.inr h)))
       · exact .inr (.inl h)
-      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inl (InRange.of_off h (by decide) he.vt.2)))
       · exact .inr (.inr (.inr (.inr h)))
     obtain ⟨hreg, hown⟩ := he.shared q hg
     refine ⟨fun ⟨r, hr, hin⟩ => hreg ⟨r, ?_, hin⟩, hown, fun ha => hreg ⟨c.stk, ?_, area_stk he ha⟩⟩

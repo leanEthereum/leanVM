@@ -244,7 +244,7 @@ theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos b
     ∀ i < 8, ¬ GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data))
       (cell + BitVec.ofNat 64 i) := fun i hi hJ ↦ by
   have hfb : frameBytes = 672 := rfl
-  have hsh := h.shared (cell + BitVec.ofNat 64 i) (.inl (.inr (.inr (.inr (inRange_add (by decide) hi)))))
+  have hsh := h.shared (cell + BitVec.ofNat 64 i) (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hi))))))
   rcases jFrame h.hi hJ with ⟨h1, h2⟩ | ht
   · exact hsh.2.2 (inArea h.lo h.hi (by omega) h2)
   · obtain ⟨r, hr, hq⟩ := ht
@@ -319,7 +319,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos b
       rw [e]
       exact hk _ (h.stack.2.2 i (by omega))
     · exact TopologyAt.of_agree h.ready.1 fun i hi ↦ keep0 _
-        (h.shared _ (.inl (.inr (.inl (inRange_add (by decide) (by unfold topoBytes at hi; omega)))))).2.2
+        (h.shared _ (.inl (.inr (.inl (inRange_add (by decide) hi))))).2.2
         fun hP ↦ hPS _ hP (.inl (inRange_add (by decide) hi))
     · rw [hrdi]
       refine ⟨fun h0 ↦ ?_, hj0, hj1, hj2, ?_, h.vt.2⟩
@@ -332,11 +332,12 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos b
             addrOf grindVtableLabel + BitVec.ofNat 64 (vtableCall + i) := by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]
         have hi' : vtableCall + i < 48 := by unfold vtableCall; omega
+        refine keep0 _ (h.shared _ (.inr (.inl (inRange_add (by decide) hi)))).2.2 ?_
         rw [e]
-        exact keep0 _ (h.shared _ (.inr (.inr (.inl (inRange_add (by decide) hi'))))).2.2
-          (h.vtPool _ hi')
+        exact h.vtPool _ hi'
     · exact hw0.of_agree fun i hi ↦ keep0 _
-        (h.shared _ (.inl (.inr (.inr (.inr (inRange_add (by decide) hi)))))).2.2 (h.pool.cellApart i hi)
+        (h.shared _ (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hi))))))).2.2
+        (h.pool.cellApart i hi)
   · -- The job's invariant.
     refine grindInv_of_agree h.inv hk fun r hr i hi ↦ keepJ _ ⟨r, ?_, ?_⟩
     · unfold grindJobRegions

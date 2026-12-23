@@ -79,9 +79,10 @@ closure's vtable holds its `call` slot (`drain`'s `JobAt`), and its 48 bytes are
 memory. The stack below `F` (`dispatchStack S` bytes) is data memory. The frame, that stack and
 `first_nonce`'s tables are off the runtime's state (`OffRt`) and none of the pool's memory, the
 statics, `IN_TASK` or `WORKER_ID`. The tables are apart from the frame and that stack
-(`dispatchArea`), which the dispatch writes; the memory the dispatch shares (the pool's, the statics, `GLOBAL_PANIC_COUNT`, the
-vtable, `IN_TASK`) is apart from the scratches, the tables and `dispatchArea`, and not the
-runtime's. -/
+(`dispatchArea`), which the dispatch writes; the bytes the dispatch reads (`DispatchReads`: the pool's
+memory, `TOPOLOGY`'s 20 bytes, `POOL`'s 12, `WORKER_ID` and `GLOBAL_PANIC_COUNT`; the vtable's `call`
+slot; `IN_TASK`) are apart from the scratches, the tables and `dispatchArea`, and not the runtime's.
+The statics' padding and the vtable's other words, which no dispatch reads, are not among them. -/
 structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it dtpoff : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st : MachineState) : Prop where
@@ -111,8 +112,8 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   vtPool : ∀ i < 48, ¬ PoolMem p wp T st.data.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
   tablesOff : ∀ q, InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q →
     ¬ InRegions (tableRegions firstNonceTables) q
-  shared : ∀ q, DispatchShared p wp T cell st.data.dmem q ∨ InRange panicCountAddr 8 q ∨
-      InRange (addrOf grindVtableLabel) 48 q ∨ InRange it 1 q →
+  shared : ∀ q, DispatchReads p wp T cell st.data.dmem q ∨
+      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q →
     ¬ InRegions (sc.regions T ++ tableRegions firstNonceTables) q ∧ ¬ σ.own q ∧
       ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
   off : ∀ q, (InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∨
