@@ -506,24 +506,16 @@ fn absorb_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], 
     st
 }
 
-/// Batched SHAKE256 of `data` split into `len`-byte inputs, each read to its first `out_len` bytes into `out`.
-/// `out_len` is a multiple of 8 up to 40: the first row of the state, which the last permutation alone computes. For
-/// public inputs of any length, where [`shake256_many`](crate::shake256_many) takes one block and wipes its states.
+/// Batched SHAKE256 of `data` split into `len`-byte inputs, each read to its first `out_len` bytes into `out`, bytes
+/// not yet written, every one of which it writes. `out_len` is a multiple of 8 up to 40: the first row of the state,
+/// which the last permutation alone computes. Every sponge starts from `state`, which has absorbed whole blocks (see
+/// [`zero_prefix_state`](crate::zero_prefix_state)): byte-identical to hashing each full image. For public inputs of
+/// any length, where [`shake256_many`](crate::shake256_many) takes one block and wipes its states.
 ///
 /// # Panics
 ///
 /// If `out_len` is not such a length, or `data` and `out` do not hold the same number of inputs.
 // `#[inline]` keeps it out of the crate's symbols, as the secret-input functions are (`crate::hash_secret`).
-#[inline]
-pub fn shake256_hash_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
-    // SAFETY: the hash writes every byte of `out`, so the bytes stay initialized.
-    let out = unsafe { &mut *(out as *mut [u8] as *mut [MaybeUninit<u8>]) };
-    shake256_hash_many_from_state_uninit(data, len, &[0; STATE_LANES], out, out_len);
-}
-
-/// [`shake256_hash_many`] continued from one sponge state shared by every input, which has absorbed whole blocks (see
-/// [`zero_prefix_state`](crate::zero_prefix_state)), into bytes not yet written, every one of which it writes.
-/// Byte-identical to hashing each full image.
 #[inline]
 pub fn shake256_hash_many_from_state_uninit(
     data: &[u8],
@@ -921,7 +913,7 @@ mod tests {
             shake_many_with::<u64>(&data, len, &template, &mut want, 40);
             // SAFETY: the hash writes every byte of its output.
             let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
-            assert_eq!(got, want, "{name} shake256_hash_many {len}");
+            assert_eq!(got, want, "{name} shake256_hash_many_from_state_uninit {len}");
         }
     }
 
