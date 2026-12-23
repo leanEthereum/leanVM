@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Rows
 
 /-!
 # `tables`' phases G and F: an operands' vector built by a leaf
@@ -22,18 +22,20 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **G's last forms split off its records**: the records before, the forms `ts` of `ops`, the blocks; the other
-records' shapes unchanged. -/
+/-- **G's last forms split off its records**: the records before at `s` with its first forms, the last forms
+(`s.forms.drop`) those of `ops`; the blocks. -/
 theorem GAt.split {rk : GRecs} {ops : List (Nat × FormRs)} {d : DataMem} {fr : BitVec 64} {s : GShape}
     (h : GAt { rk with fs := rk.fs ++ ops } d fr s) :
-    ∃ s0, ∃ ts : List (Option Node), GAt rk d fr s0 ∧ ts.length = ops.length ∧
-      (∀ i (h : i < ops.length) (h' : i < ts.length), FormAt d (off fr ops[i].1) ops[i].2 ts[i]) ∧
-      GShape.blocks { rk with fs := rk.fs ++ ops } s = GShape.blocks rk s0 ++ ts.flatMap formBlocks := by
+    GAt rk d fr { s with forms := s.forms.take rk.fs.length } ∧ (s.forms.drop rk.fs.length).length = ops.length ∧
+      (∀ i (h : i < ops.length) (h' : i < (s.forms.drop rk.fs.length).length),
+        FormAt d (off fr ops[i].1) ops[i].2 (s.forms.drop rk.fs.length)[i]) ∧
+      GShape.blocks { rk with fs := rk.fs ++ ops } s =
+        GShape.blocks rk { s with forms := s.forms.take rk.fs.length } ++
+          (s.forms.drop rk.fs.length).flatMap formBlocks := by
   obtain ⟨t, cols, names, fl, forms, vecs⟩ := s
   obtain ⟨ht, hc, hfl, hl, hfs⟩ := h
   simp only [List.length_append] at hl hfs
-  refine ⟨⟨t, cols, names, fl, forms.take rk.fs.length, vecs⟩, forms.drop rk.fs.length,
-    ⟨ht, hc, hfl, by simp; omega, fun i hi hi' => ?_⟩, by simp; omega, fun i hi hi' => ?_, ?_⟩
+  refine ⟨⟨ht, hc, hfl, by simp; omega, fun i hi hi' => ?_⟩, by simp; omega, fun i hi hi' => ?_, ?_⟩
   · have := hfs i (by omega) (by simp at hi'; omega)
     simp only [List.getElem_append_left hi, List.getElem_take] at this ⊢
     exact this
@@ -123,7 +125,9 @@ theorem GFacts.opsVec (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A : Cut2
     rw [off]
     exact usize_leaf hm hb (by omega) (wrote_spec hc.2)
   refine GFacts.leafWith hpre hS hA hA0 hm hw hlim hpK rfl fun s hat hag => ?_
-  obtain ⟨s0, ts, hat0, htl, hts, hbs⟩ := GAt.split (rk := { r0 with fs := fs0 }) hat
+  obtain ⟨hat0, htl, hts, hbs⟩ := GAt.split (rk := { r0 with fs := fs0 }) hat
+  generalize { s with forms := s.forms.take ({ r0 with fs := fs0 } : GRecs).fs.length } = s0 at hat0 hbs
+  generalize s.forms.drop ({ r0 with fs := fs0 } : GRecs).fs.length = ts at htl hts hbs
   have hag0 : Agree st.data.dmem d1.dmem (GShape.blocks { r0 with fs := fs0 } s0) :=
     hag.mono fun x hx => by rw [hbs]; exact List.mem_append_left _ hx
   have hat1 := (hat0.move hag0 fun q hq =>
@@ -198,10 +202,9 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call bytecodeLabel B.i))
     (hF : GFacts rt σ0 m0 n { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } [] g st1.data)
-    (hbl : ∀ s, GAt { r0 with fl := none } st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz,
-      (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
-        InRegions ([] ++ (g 22, 624) :: (s.fl.push.rows.flatMap FormsShape.blocks ++
-          s.fl.pull.rows.flatMap FormsShape.blocks ++ GShape.blocks { r0 with fl := none } s))
+    (hbl : ∀ s, GAt { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born,
+      ∀ b sz, (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
+        InRegions ([] ++ (g 22, 624) :: (rowsBlocks s.fl ++ GShape.blocks { r0 with fl := none } { s with vecs := [] }))
           (b + BitVec.ofNat 64 i))
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(r0.fo, 48), (oV, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
@@ -235,23 +238,27 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
       ∃ v0, s.vecs = [v0] ∧ s.vecs.getD 0 vD = v0 := fun s hat => by
     obtain ⟨v0, hv0⟩ := List.length_eq_one_iff.mp hat.1.2.1
     exact ⟨v0, hv0, by rw [hv0]; rfl⟩
-  -- the records the call keeps
-  have hkeep : ∀ s, GAt { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } st1.data.dmem (fr0 m0) s →
-      GAt { r0 with fl := none } st1.data.dmem (fr0 m0) { s with vecs := [] } := fun s hat => by
-    obtain ⟨⟨ht, -, -⟩, hcol, -, hl, hfs⟩ := hat
-    exact ⟨⟨ht, by simp [hvs0], fun i h => absurd h (by simp [hvs0])⟩, hcol, fun _ h => by simp at h, hl,
-      fun i h h' => ⟨(hfs i h h').1, fun hz => (hfs i h h').2 (List.mem_append_left _ hz)⟩⟩
-  refine Eventually.mono (g_callG (Sr := bytecodeStack Sr 0) (l := bytecodeLabel) (B := B) (σs := []) (res := [])
-    (padF := fun _ => []) (r := { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] }) (rk := { r0 with fl := none })
-    (r' := { r0 with fl := some (f.bytecode pc cnt op ops) }) (ws := [(r0.fo, 48), (oV, 24)])
+  refine g_rows (S' := bytecodeStack Sr 0) (l := bytecodeLabel)
     (Pc := fun σ s => BytecodePre rt (bytecodeStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf f.push.length
       f.pull.length ops (s.vecs.getD 0 vD))
     (Qc := fun σ s => BytecodePost rt (bytecodeStack Sr 0) σ s.fl.push.buf s.fl.pull.buf f.push.length
       f.pull.length ops (s.vecs.getD 0 vD))
-    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr (le_refl _) hBr hAl hBal hBb hbn hA
-    hm hpc hF (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg (fun _ => rfl)
-    (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
-    fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
+    (r := { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] })
+    (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
+    (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
+    (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
+    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn hfl0 rfl rfl rfl hA hm hpc hF
+    (fun s hat => ?_) hbl (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg
+    (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun σ s d2 hq => ?_)
+  · -- the records the call keeps
+    obtain ⟨v0, hv0, hge⟩ := hshape s hat
+    obtain ⟨⟨ht, -, -⟩, hcol, -, hl, hfs⟩ := hat
+    refine ⟨⟨⟨ht, by simp [hvs0], fun i h => absurd h (by simp [hvs0])⟩, hcol, fun _ h => by simp at h, hl,
+      fun i h h' => ⟨(hfs i h h').1, fun hz => (hfs i h h').2 (List.mem_append_left _ hz)⟩⟩,
+      List.perm_iff_count.mpr fun a => ?_⟩
+    rw [hge]
+    simp [GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hfl0, List.count_append]
+    omega
   · -- `bytecode`'s precondition
     obtain ⟨v0, hv0, hge⟩ := hshape s hat
     obtain ⟨⟨-, -, hvs⟩, -, hfl, -, -⟩ := hat
@@ -263,8 +270,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     obtain ⟨hfv, hH⟩ := hfv
     -- the blocks the call takes: the `Flushes`' buffers and the operands'
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ v0.blocks
-    let rest := (g 22, 624) :: (s.fl.push.rows.flatMap FormsShape.blocks ++ s.fl.pull.rows.flatMap FormsShape.blocks ++
-      GShape.blocks { r0 with fl := none } { s with vecs := [] })
+    let rest := (g 22, 624) :: (rowsBlocks s.fl ++ GShape.blocks { r0 with fl := none } { s with vecs := [] })
     have hL : ([] ++ (g 22, 624) :: s.blocks { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] }).Perm (bl ++ rest) :=
       List.perm_iff_count.mpr fun a => by
         simp [bl, rest, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hfl0, List.count_append,
@@ -285,56 +291,9 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     unfold BytecodePre
     rw [hrdi1, hr81]
     exact ⟨hE, hSelf, hfv, hH, hArgs, hCon⟩
-  · -- the call takes the `Flushes`' buffers and the operands, keeps its rows and the other records
-    obtain ⟨v0, hv0, hge⟩ := hshape s hat
-    have hk := hkeep s hat
-    obtain ⟨-, -, hfl, -, -⟩ := hat
-    obtain ⟨hfl, -⟩ := hfl f hfl0
-    let gone := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ v0.blocks
-    let Y := s.fl.push.rows.flatMap FormsShape.blocks ++ s.fl.pull.rows.flatMap FormsShape.blocks
-    have hgo : ∀ {a}, InRegions (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) a → InRegions gone a :=
-      fun h => h.imp fun y hy => ⟨List.mem_append_left _ hy.1, hy.2⟩
-    refine ⟨{ s with vecs := [] }, gone, Y, hk, List.perm_iff_count.mpr fun a => ?_, hbl _ hk,
-      fun σ d2 hq => ?_⟩
-    · simp [gone, Y, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hfl0, List.count_append]
-      omega
-    beta_reduce at hq
-    rw [hge] at hq
-    obtain ⟨σ', bP', bL', sP, sL, hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, hfP, hfL, hrest⟩ := hq
-    dsimp only at hrest
-    obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
-    refine ⟨σ', bP'.block 24 ++ bL'.block 24 ++ (sP.blocks ++ sL.blocks), _, hpost, fun a h => ?_,
-      fun a h hg => ?_, ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_,
-      hdf2, fun hagY hat2 => ?_⟩
-    · rcases h with h | h
-      · exact .inl ⟨(r0.fo, 48), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
-      · exact .inr h
-    · rcases h with h | h
-      · exact hno a ⟨(reg st1.data .rdi, 48), List.mem_cons_self, h⟩
-      · exact absurd h hg
-    · rcases List.mem_append.mp hb with hb | hb
-      · rcases List.mem_append.mp hb with hb | hb
-        · rcases hbP with rfl | hbP
-          · exact .inr (.inr (hgo ⟨b, List.mem_append_left _ hb, inRange_add hi⟩))
-          · exact ((hbP b hb).2.2 i hi).1.imp_right (Or.imp_right hgo)
-        · rcases hbL with rfl | hbL
-          · exact .inr (.inr (hgo ⟨b, List.mem_append_right _ hb, inRange_add hi⟩))
-          · exact ((hbL b hb).2.2 i hi).1.imp_right (Or.imp_right hgo)
-      · exact ((hfr b hb).2.2 i hi).1.imp_right (Or.imp_right fun h =>
-          h.imp fun y hy => ⟨List.mem_append_right _ hy.1, hy.2⟩)
-    · -- the `Flushes` with its new row
-      rw [hrsi, hrdx, hrcx] at hfP hfL
-      rw [hrdi1] at hvP hvL
-      have hfl2 := hfl.pair (d' := d2.dmem) (FormssAt.mapped hfl.1) (FormssAt.mapped hfl.2) hagY hvP hvL hbyP
-        hbyL hfP hfL
-      obtain ⟨⟨ht2, hvl2, hvs2⟩, hc2, -, hl2, hfs2⟩ := hat2
-      refine ⟨⟨s.t, s.cols, s.names, ⟨⟨bP', s.fl.push.rows ++ [sP]⟩, ⟨bL', s.fl.pull.rows ++ [sL]⟩⟩, s.forms, []⟩,
-        ⟨⟨ht2, hvl2, hvs2⟩, hc2, fun f' hf => ?_, hl2, hfs2⟩, ?_⟩
-      · obtain rfl := Option.some.inj hf
-        exact ⟨hfl2, hcP, hcL⟩
-      · refine List.perm_iff_count.mpr fun a => ?_
-        simp [Y, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, List.count_append]
-        omega
+  · -- `bytecode`'s postcondition, its row
+    simp only [BytecodePost, hrsi, hrdx, hrcx, hrdi1] at hq
+    exact hq
 
 end
 
