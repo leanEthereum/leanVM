@@ -8,6 +8,7 @@ public meta import ProverX64V3Clmul.Calib.Run
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Keccak.X64.HashManyIn
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
@@ -96,24 +97,6 @@ def ClosureSpecIn [Host] (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ c nptr lock n m, ClosurePre rt Sc σ c nptr lock n m →
     Eventually (step0In Host.exe rt (closureRd σ Sc c nptr lock m) (closureWr σ Sc c lock m))
       (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) ⟨m, Kraken.label! claimOnceClosureLabel⟩
-
-/-- `step0In` within `Rd` and `Wr` is `step0In` within any larger sets. -/
-theorem step0In_mono [Kraken.Labels] {exe : Executable} {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop}
-    (hRd : ∀ q, Rd q → Rd' q) (hWr : ∀ q, Wr q → Wr' q) {st : MachineState} {post : MachineState → Prop}
-    (h : step0In exe rt Rd Wr st post) : step0In exe rt Rd' Wr' st post := by
-  rcases h with h | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ |
-    ⟨S, σ, h1, h2, h3, h4, h5, h6⟩
-  · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr (step1Acc_iff.mpr h)))
-  · exact .inr (.inl ⟨S, h1, h2, h3, h4, fun q hq ↦ hRd q (h5 q hq), fun q hq ↦ hWr q (h6 q hq), h7⟩)
-  · exact .inr (.inr (.inl ⟨S, h1, h2, h3, h4, fun q hq ↦ hRd q (h5 q hq), fun q hq ↦ hWr q (h6 q hq), h7⟩))
-  · exact .inr (.inr (.inr ⟨S, σ, h1, h2, h3, h4, fun q hq ↦ ⟨hRd q (h5 q hq).1, hWr q (h5 q hq).2⟩, h6⟩))
-
-/-- A run under `step0In` within `Rd` and `Wr` is one within any larger sets. -/
-theorem _root_.Eventually.step0InMono [Kraken.Labels] {exe : Executable} {rt : Runtime}
-    {Rd Wr Rd' Wr' : BitVec 64 → Prop} {P : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step0In exe rt Rd Wr) P s) (hRd : ∀ q, Rd q → Rd' q) (hWr : ∀ q, Wr q → Wr' q) :
-    Eventually (step0In exe rt Rd' Wr') P s :=
-  Eventually.of_imp (fun _ _ h ↦ step0In_mono hRd hWr h) h
 
 /-- The state at entry: region 0 the frame (the pushes, `calloc`'s return slot, the return address), 1 the
 data word at RDI, 2 `c`, 3 `n`, 4 `lock`, 5 `calloc`'s GOT slot, the closure writing neither 1, 3 nor 5; the
