@@ -31,6 +31,76 @@ sym_walk w63 := run code jt [r103.i] n63.i n63.S
 
 public section
 
+/-! ## The edges' `σ`s -/
+
+/-- An unsigned comparison. -/
+abbrev ltS (x y : Sym) : SBool := .cmp .ult .W64 x y
+
+/-- The end of the run region 4 holds. -/
+abbrev endL : Sym := .load 4 8 8
+
+/-- The search's test: the run's end past the window's start (ghost 25). -/
+abbrev keepB : SBool := .and (.not (ltS endL (.var 25))) (.not (.cmp .eq .W64 endL (.var 25)))
+
+/-- A step's new base, size, half and probe. -/
+abbrev nbS : Sym := .ite keepB (.var 51) (.var 50)
+abbrev nsS : Sym := .bin .sub .W64 (.var 54) (.var 52)
+abbrev nhS : Sym := .bin .shr .W64 nsS (.lit 1)
+abbrev nmS : Sym := .bin .add .W64 nhS nbS
+
+/-- The runs' buffer and count, from the runs' header (region 4). -/
+abbrev ptrL : Sym := .load 4 8 8
+abbrev lenL : Sym := .load 4 16 8
+
+/-- The window's start and end. -/
+abbrev loS : Sym := .bin .mul .W64 (.var 3) (.load 4 0 8)
+abbrev hiS : Sym := .ite (ltS (.load 5 0 8) (.bin .add .W64 loS (.load 4 0 8))) (.load 5 0 8)
+  (.bin .add .W64 loS (.load 4 0 8))
+
+/-- The totals zero. -/
+@[expose] def tot0 : List (Nat × Sym) := (List.range 12).map fun j => (120 + j, .lit 0)
+
+/-- The summand's environment and the `SplitEq`'s words, the runs' cursor `cur` and end `fin`. -/
+@[expose] def σ63 (cur fin : Sym) : List (Nat × Sym) :=
+  [(56, .load 2 32 8), (57, .load 2 24 8), (58, .bin .add .W64 (.load 2 24 8) (.lit 72)), (55, cur),
+    (25, .var 25), (26, .var 26), (30, fin)]
+
+theorem σ_11_18 : σE w11.S0 c18 4 20 = [(24, .load 2 16 8), (25, loS), (26, hiS)] := by heavy_decide
+
+theorem σ_18_923 : σE w18.S0 f923 4 20 = tot0 := by heavy_decide
+
+theorem σ_18_63 : σE w18.S1 n63 4 20 =
+    σ63 (.bin .add .W64 ptrL (.bin .shl .W64 lenL (.lit 4))) (.bin .add .W64 ptrL (.bin .shl .W64 lenL (.lit 4))) := by
+  heavy_decide
+
+theorem σ_18_39 : σE w18.S2 l39 4 20 =
+    [(27, .bin .add .W64 ptrL (.bin .shl .W64 (.bin .shr .W64 lenL (.lit 1)) (.lit 4))), (28, ptrL),
+      (50, .bin .shr .W64 lenL (.lit 1)), (54, lenL), (25, .var 25), (51, .lit 0),
+      (52, .bin .shr .W64 lenL (.lit 1)), (53, .bin .shl .W64 (.bin .shr .W64 lenL (.lit 1)) (.lit 4)),
+      (26, .var 26), (29, lenL)] := by heavy_decide
+
+theorem σ_18_47 : σE w18.S3 e47 4 20 =
+    [(27, .bin .add .W64 ptrL (.lit 0)), (28, ptrL), (50, .lit 0), (53, .lit 0), (25, .var 25), (26, .var 26),
+      (29, lenL)] := by heavy_decide
+
+theorem σ_39_39 : σE w39.S0 l39 4 20 =
+    [(27, .bin .add .W64 (.var 28) (.bin .shl .W64 nmS (.lit 4))), (28, .var 28), (50, nmS), (54, nsS),
+      (25, .var 25), (51, nbS), (52, nhS), (53, .bin .shl .W64 nmS (.lit 4)), (26, .var 26), (29, .var 29)] := by
+  heavy_decide
+
+theorem σ_39_47 : σE w39.S1 e47 4 20 =
+    [(27, .bin .add .W64 (.var 28) (.bin .shl .W64 nbS (.lit 4))), (28, .var 28), (50, nbS),
+      (53, .bin .shl .W64 nbS (.lit 4)), (25, .var 25), (26, .var 26), (29, .var 29)] := by heavy_decide
+
+theorem σ_47_923 : σE w47.S0 f923 4 20 = tot0 := by heavy_decide
+
+theorem σ_47_63 : σE w47.S1 n63 4 20 =
+    σ63 (.bin .add .W64 (.var 28) (.bin .shl .W64 (.bin .sub .W64 (.bin .sub .W64 (.var 50) (.lit 18446744073709551615))
+      (.ite (ltS (.var 25) endL) (.lit 1) (.lit 0))) (.lit 4)))
+      (.bin .add .W64 (.var 28) (.bin .shl .W64 (.var 29) (.lit 4))) := by heavy_decide
+
+theorem σ_eE : σE wE.S0 s11 4 20 = [(22, .load 2 0 8), (23, .load 2 8 8)] := by heavy_decide
+
 theorem eE_11 : edgeOk2 (σE wE.S0 s11 4 20) entry s11 4 wE.S0 dirtyB = true := by heavy_decide
 
 theorem e11_18 : edgeOk2 (σE w11.S0 c18 4 20) s11 c18 4 w11.S0 dirtyB = true := by heavy_decide

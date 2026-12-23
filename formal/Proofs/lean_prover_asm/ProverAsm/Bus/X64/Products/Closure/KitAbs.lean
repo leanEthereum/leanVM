@@ -165,4 +165,45 @@ def deriveFacts {A : Type} [DecidableEq A] (R : Arith A) (prods : List A) (F : L
 
 end
 
+public section
+
+/-- The ghosts `σAt` gives are from `fresh` on. -/
+theorem σAt_keys {S : SState} {B : Cut2} {fresh : Nat} :
+    ∀ q ∈ σAt S B fresh, fresh ≤ q.1 := by
+  intro q hq
+  simp only [σAt, List.mem_append, List.mem_filterMap, List.mem_flatMap] at hq
+  rcases hq with (⟨p, -, h⟩ | ⟨p, -, x, -, h⟩) | ⟨w, -, h⟩
+  · split at h
+    · split at h
+      · obtain ⟨v, -, rfl⟩ := Option.map_eq_some_iff.mp h
+        assumption
+      · cases h
+    · cases h
+  · split at h
+    · split at h
+      · cases h; assumption
+      · cases h
+    · cases h
+  · split at h
+    · split at h
+      · split at h
+        · cases h; assumption
+        · cases h
+      · cases h
+    · cases h
+
+theorem lookup_none_of_keys {σ : List (Nat × Sym)} {fresh j : Nat} (hk : ∀ q ∈ σ, fresh ≤ q.1)
+    (hj : j < fresh) : σ.lookup j = none := by
+  induction σ with
+  | nil => rfl
+  | cons q σ ih =>
+    obtain ⟨a, s⟩ := q
+    have ha : (j == a) = false := by
+      have := hk (a, s) List.mem_cons_self
+      simp only [beq_eq_false_iff_ne]; omega
+    simp only [List.lookup, ha]
+    exact ih fun q hq => hk q (List.mem_cons_of_mem _ hq)
+
+end
+
 end ProverAsm.Bus.X64.Products.Closure

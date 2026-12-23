@@ -21,8 +21,9 @@ next walk reads, each new at its cut with its base a ghost:
   base before in RDI (51), the half in R8 (52), the size in RCX (54), the runs' count in R11 (29);
 - `e47` (47), the search's last test: the run at the base (4, ghost 27), at the runs' address plus
   RCX (ghost 53);
-- `n63` (63): the summand's environment's word (4, ghost 56) in RSI, the `SplitEq` (5, ghost 57)
-  in RCX, the runs' cursor (55) in RBX, the runs' end at 16; the totals zero.
+- `n63` (63): the summand's environment's word (4, ghost 56) in RSI, the `SplitEq`'s `lo` and `hi`
+  (5, ghost 57) in RCX and its low bits (6, ghost 58, at RCX plus 72: the header's `lo8` between
+  them is not read), the runs' cursor (55) in RBX, the runs' end at 16; the totals zero.
 
 The loops' cuts (`mkL`, `mkR`) have the loops' regions (`loopRs`):
 
@@ -98,11 +99,11 @@ def e47 : Cut2 :=
       (.r11, .var 29), (.rsi, .ptr 2 0)]
     (al := [(runAt (.var 53), 4, 0)])
 
-/-- The summand's environment and the `SplitEq`. -/
+/-- The summand's environment and the `SplitEq`'s words. -/
 def n63 : Cut2 :=
-  mkS 63 [(56, 8), (57, 80)]
+  mkS 63 [(56, 8), (57, 48), (58, 8)]
     [(.rbx, .var 55), (.rcx, .ptr 5 0), (.rdx, .var 25), (.rsi, .ptr 4 0), (.r10, .var 26)]
-    [(.mm0, []), (.mm1, []), (.mm2, [])] [⟨0, 16, 8, .var 30⟩]
+    [(.mm0, []), (.mm1, []), (.mm2, [])] [⟨0, 16, 8, .var 30⟩] [(.ptr 5 72, 6, 0)]
 
 /-- The runs' loop's words: the locals the setup writes, the message's and the rows' `Vec`'s
 addresses. -/
@@ -193,7 +194,8 @@ def substS (σ : List (Nat × Sym)) : Sym → Sym
   | s => s
 
 /-- The bases of `B`'s regions from `p` on, from the leaf `S`: the value of the register or word
-that points to the region, or of the alias, its ghosts `σ`'s. -/
+that points to the region, or of the alias, its ghosts `σ`'s (an alias at an offset of a new
+region: that region's register plus the offset). -/
 def σNew (S : SState) (B : Cut2) (p : Nat) (σ : List (Nat × Sym)) : List (Nat × Sym) :=
   (B.rs.drop p).zipIdx.filterMap fun (q, j) =>
     let r := p + j
@@ -204,6 +206,11 @@ def σNew (S : SState) (B : Cut2) (p : Nat) (σ : List (Nat × Sym)) : List (Nat
         | some (v, 0) => some (q.1, v)
         | _ => none
       | none => match B.aliases.find? (·.2 == (r, 0)) with
+        | some (.ptr r' o, _) =>
+          if p ≤ r' then match B.regs.find? (·.2 == .ptr r' 0) with
+            | some (rg, _) => (S.reg rg).map fun v => (q.1, .bin .add .W64 v (.lit o.toNat))
+            | none => none
+          else some (q.1, substS σ (.ptr r' o))
         | some (x, _) => some (q.1, substS σ x)
         | none => none
 
