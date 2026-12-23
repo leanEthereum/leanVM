@@ -180,7 +180,6 @@ theorem length_encode_claimProof_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
   rw [hos] at hp
   rw [encode_prod, List.length_append, length_encode_proof, length_encode_proof,
     LeanPcs.claimBytes_length]
-  dsimp only
   omega
 
 /-- **A claim of a raw leanPCS statement with its opening, encoded**, whatever the frames hold: at
