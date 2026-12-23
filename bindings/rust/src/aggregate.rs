@@ -536,7 +536,7 @@ fn statement(
                 .iter()
                 .map(|(key, message)| (key.0, *message)),
         ),
-        // These bindings neither make nor accept leanPCS claims or leanDA blob commitments.
+        // These bindings neither make nor accept leanPCS claims or LeanDA blob commitments.
         lean_pcs: vec![],
         da_commitment: None,
     }
