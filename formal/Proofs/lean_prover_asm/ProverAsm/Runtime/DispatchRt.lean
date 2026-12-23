@@ -244,11 +244,10 @@ statics' padding too). The converse fails on the padding, `TOPOLOGY + 20` to `+ 
 theorem DispatchReads.panic_or_shared {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {d : DataMem}
     {q : BitVec 64} (h : DispatchReads p wp T cell d q) :
     InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q ∨ DispatchShared p wp T cell d q := by
-  unfold InRange at *
   rcases h with h | h | h | h | h
   · exact .inr (.inl h)
-  · exact .inr (.inr (.inl (by unfold topoBytes at h; omega)))
-  · exact .inr (.inr (.inr (.inl (by unfold poolStaticBytes at h; omega))))
+  · exact .inr (.inr (.inl (by unfold InRange topoBytes at *; omega)))
+  · exact .inr (.inr (.inr (.inl (by unfold InRange poolStaticBytes at *; omega))))
   · exact .inr (.inr (.inr (.inr h)))
   · exact .inl h
 
@@ -278,7 +277,7 @@ theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} 
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool.pool) h
   · exact hm hw0.1 h
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1 h
-  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2 h
+  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2.1 h
 
 /-- **The pool's memory stays off the live blocks** (`PoolOffLive`) from `σ` to `σ'`: a block live at `σ'`
 was live at `σ`, or each of its bytes in the pool's memory was the runtime's or unmapped at `σ`; the pool's
