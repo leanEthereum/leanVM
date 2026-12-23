@@ -69,6 +69,28 @@ sym_walk w_cKv1 := run code jumpTargets cutsB (cKv 1).i (cKv 1).S
 
 sym_walk w_cKv2 := run code jumpTargets cutsB (cKv 2).i (cKv 2).S
 
+/-- Ghost 94 the coordinate's address (region 8's base), 96 its column. -/
+def σKv : List (Nat × Sym) := [(94, .ptr 8 0), (96, .load 8 8 8)]
+
+/-- The jobs' scan from its first job: RAX the jobs' bytes (ghost 122), RDX their buffer (123). -/
+def σKJ : List (Nat × Sym) := σKv ++ [(122, .bin .shl .W64 (.var 83) (.lit 4)), (123, .var 82)]
+
+/-- The claims' scan from its first claim at `κ = 0`: RAX its offset (ghost 124), region 8 at the claims' buffer. -/
+def σKQ0 : List (Nat × Sym) := σKv ++ [(124, .lit 0), (125, .var 35)]
+
+/-- The claims' scan from its first claim at `κ > 0`: region 8 at the claims' buffer. -/
+def σKQ : List (Nat × Sym) := σKv ++ [(125, .var 35)]
+
+/-- `cKv s`'s walk: the jobs' scan (no claims), the claims' scan at `κ > 0` or at `κ = 0`. -/
+def cKvChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
+  quietChk σKJ (cKv s) (cJh s) 8 S0 && quietChk σKQ (cKv s) (cQ s) 8 S1 && quietChk σKQ0 (cKv s) (cQ0 s) 8 S2
+
+theorem w_cKv0_ok : cKvChk 0 w_cKv0.S0 w_cKv0.S1 w_cKv0.S2 = true := by heavy_decide
+
+theorem w_cKv1_ok : cKvChk 1 w_cKv1.S0 w_cKv1.S1 w_cKv1.S2 = true := by heavy_decide
+
+theorem w_cKv2_ok : cKvChk 2 w_cKv2.S0 w_cKv2.S1 w_cKv2.S2 = true := by heavy_decide
+
 sym_walk w_cQ00 := run code jumpTargets cutsB (cQ0 0).i (cQ0 0).S
 
 sym_walk w_cQ01 := run code jumpTargets cutsB (cQ0 1).i (cQ0 1).S

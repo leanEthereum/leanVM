@@ -11,7 +11,7 @@ import Elf.X64.Sym.LinSound
 # `prove_balance`'s blocks loop: the coordinates loop's own leaves
 
 `kq_next`: a leaf that writes nothing, into a cut of the blocks loop whose new regions (from 8) are read-only, each
-with its facts (`ROk`).
+with its facts (`RgOk`).
 
 The coordinates loop's leaves that write nothing and read no claim or job:
 
@@ -121,11 +121,21 @@ theorem KFacts.dmem [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i 
   rw [hd]
   exact h
 
-/-- The region facts a cut's new read-only region needs (`fresh_ro`). -/
-def ROk [Kraken.Labels] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (a : BalanceArgs)
-    (m0 : MachineData) (d : DataMem) (x : BitVec 64) (n : Nat) : Prop :=
+/-- The facts a cut's new region needs (`fresh_ro`), born (`bn`) or not. -/
+def RgOk [Kraken.Labels] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (a : BalanceArgs)
+    (m0 : MachineData) (d : DataMem) (x : BitVec 64) (n : Nat) (bn : Bool) : Prop :=
   Mapped d x n ∧ NoWrap x n ∧ Apart x n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
-    Apart x n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (x + BitVec.ofNat 64 i)
+    Apart x n (reg m0 .rdi) 120 ∧ (bn = false → ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (x + BitVec.ofNat 64 i)) ∧
+    (bn = true → ∀ i < n, Out σ0 S pool wp T sc a m0 (x + BitVec.ofNat 64 i) ∨
+      m0.dmem.get? (x + BitVec.ofNat 64 i) = none)
+
+/-- An input region's facts. -/
+theorem RgOk.of_input [Kraken.Labels] {σ0 : RtState} {S : Nat} {pool wp : BitVec 64} {T : Nat} {sc : Scratches}
+    {a : BalanceArgs} {m0 : MachineData} {d : DataMem} {x : BitVec 64} {n : Nat}
+    (h : Mapped d x n ∧ NoWrap x n ∧ Apart x n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
+      Apart x n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (x + BitVec.ofNat 64 i)) :
+    RgOk σ0 S pool wp T sc a m0 d x n false :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, fun _ => h.2.2.2.2, fun h => by cases h⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -137,19 +147,25 @@ theorem PSide.quiet (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (
       Prop} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hQd : ∀ r cs L g (d d' : MachineData), d'.dmem = d.dmem → Q r cs L g d → Q r cs L g d')
     (hP : PSide rt S σ0 m0 a s Q g d) (hdm : d'.dmem = d.dmem) (hdf : d'.df = d.df) (hg : ∀ j < 81, g' j = g j)
-    (hQ : ∀ r cs L, (∀ x ∈ L, NoWrap x.1 x.2) → Q r cs L g d' → Q' r cs L g' d') :
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d' → Blocks σ0 m0 σ d' L → ClaimsIn d'.dmem L g cs →
+      Q r cs L g d' → Q' r cs L g' d') :
     PSide rt S σ0 m0 a s Q' g' d' := by
-  have hP1 := PSide.same hQd hP hdm hdf
+  have hP1 : PSide rt S σ0 m0 a s (fun r cs L g d => ClaimsIn d.dmem L g cs ∧ Q r cs L g d) g d' := by
+    obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, L, h10, h11,
+      h12, h13, hq⟩ := PSide.same hQd hP hdm hdf
+    exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, L, h10, h11,
+      h12, h13, h11, hq⟩
   exact PSide.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne) hg
-    fun _ r cs L _ hB _ hq => hQ r cs L (fun x hx => (hB.2 x hx).2.1.2.1) hq
+    fun σ r cs L hDS hB _ hq => hQ σ r cs L hDS hB hq.1 hq.2
 
-/-- A side's facts: the inputs kept, and its own facts. -/
-theorem PSide.facts {s : Nat}
+/-- A side's facts: the inputs kept; the blocks, the claims, the data and its own facts. -/
+theorem PSide.parts {s : Nat}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s Q g d) :
-    InputsKept a m0 d.dmem ∧ ∃ r cs L, Q r cs L g d := by
-  obtain ⟨-, hin, -, -, -, -, w, beta, zeta, -, -, -, -, -, -, cs, -, -, -, -, L, -, -, -, -, hq⟩ := hP
-  exact ⟨hin, _, _, _, hq⟩
+    InputsKept a m0 d.dmem ∧ ∃ σ r cs L, Blocks σ0 m0 σ d L ∧ ClaimsIn d.dmem L g cs ∧
+      DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d ∧ Q r cs L g d := by
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, -, -, -, hS, -, -, cs, -, -, -, -, L, hB, hC, -, -, hq⟩ := hP
+  exact ⟨hin, σ, (w, beta, zeta), cs, L, hB, hC, hS, hq⟩
 
 /-- `.LCPI332_6`'s ghost at a cut of the blocks loop. -/
 theorem bCut_nib {s i : Nat} {blk : Sym} {extra : List (Nat × Nat)} {regs : List (Reg64 × Sym)}
@@ -175,14 +191,18 @@ theorem kq_next' (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {extra : List (Nat × Nat)} {ro : List Nat}
-    {σ : List (Nat × Sym)} (hBrs : B.rs = c0.rs ++ (140, 16) :: extra) (hBro : B.ro = c0.ro ++ 7 :: ro)
-    (hBal : B.aliases = [nibA]) (hBbd : B.bounds = alignD ++ [alignFact 7 16]) (hBborn : B.born = [])
+    {σ : List (Nat × Sym)} {bn : List Nat} (hBrs : B.rs = c0.rs ++ (140, 16) :: extra) (hBro : B.ro = c0.ro ++ 7 :: ro)
+    {al : List (Sym × Nat × Int)} (hBal : B.aliases = nibA :: al) (hBbd : B.bounds = alignD ++ [alignFact 7 16]) (hBborn : B.born = bn)
+    (h7b : 7 ∉ bn)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : quietChk σ A B 8 Sy = true)
     (hro : ∀ r, 8 ≤ r → r < 8 + extra.length → r ∈ ro)
     (h17 : gOf σ (A.envAt k g st.data) 17 = g 17) (h5 : gOf σ (A.envAt k g st.data) 5 = g 5)
     (h140 : gOf σ (A.envAt k g st.data) 140 = nibAt)
+    (hal : ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hnew : ∀ j (hj : j < extra.length),
-      ROk σ0 S pool wp T sc a m0 st.data.dmem (gOf σ (A.envAt k g st.data) extra[j].1) extra[j].2)
+      RgOk σ0 S pool wp T sc a m0 st.data.dmem (gOf σ (A.envAt k g st.data) extra[j].1) extra[j].2
+        (decide (8 + j ∈ bn)))
     (hP : st'.data.dmem = st.data.dmem → P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
   simp only [quietChk, Bool.and_eq_true, List.isEmpty_iff] at hok
@@ -206,15 +226,17 @@ theorem kq_next' (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ (hro r h8 hr)))
     (by rw [hreg, c0_rs]; rfl) (by rw [hreg, c0_rs]; rfl) (h17.trans (base17 hA)) (h5.trans (hA.fixed.regs .rdi))
     fun r hr b' n hb' => by
-      suffices hx : ROk σ0 S pool wp T sc a m0 st'.data.dmem b' n from
-        ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, fun _ => hx.2.2.2.2, fun hb => by rw [hBborn] at hb; cases hb⟩
+      suffices hx : RgOk σ0 S pool wp T sc a m0 st'.data.dmem b' n (decide (r ∈ bn)) from
+        ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, fun hb => hx.2.2.2.2.1 (by rw [hBborn] at hb; simpa using hb),
+          fun hb => hx.2.2.2.2.2 (by rw [hBborn] at hb; simpa using hb)⟩
       rcases Nat.lt_or_ge r 8 with h8 | h8
       · obtain rfl : r = 7 := by omega
         rw [h7, Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         rw [h140]
         obtain ⟨-, hmap, hnw, -, hfr, hres, hout⟩ := nib_facts h hS
-        exact ⟨fun i hi => (hdm ▸ hA.kept) _ (hmap i hi), hnw, hfr, hres, hout⟩
+        rw [decide_eq_false h7b]
+        exact .of_input ⟨fun i hi => (hdm ▸ hA.kept) _ (hmap i hi), hnw, hfr, hres, hout⟩
       · rw [hreg, List.getElem?_append_right (by rw [c0_rs]; omega), c0_rs,
           show r - [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)].length = (r - 8) + 1 by
             simp only [List.length_cons, List.length_nil]; omega,
@@ -225,13 +247,15 @@ theorem kq_next' (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
           obtain ⟨rfl, rfl⟩ := hb'
           obtain ⟨hlt, hx⟩ := List.getElem?_eq_some_iff.mp hj
           have := hnew (r - 8) hlt
-          rw [hx] at this
+          rw [hx, show 8 + (r - 8) = r by omega] at this
           rw [hdm]
           exact this
   refine hA.next (σ := σ) (p := 8) (lim := []) hm hpc he (fun r hr => hF r (by omega)) (fun q hq => ?_)
     (fun q hq => ?_) (fun x hx => ?_) (hP hdm)
-  · rw [hBal, List.mem_singleton] at hq
-    subst hq
+  · rw [hBal, List.mem_cons] at hq
+    rcases hq with rfl | hq
+    swap
+    · exact hal q hq
     show (Kraken.Labels.label! ".LCPI332_6").toBitVec =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 + BitVec.ofInt 64 0
     rw [Env.base_eq (h7 _), BitVec.ofInt_ofNat, BitVec.add_zero, h140]
@@ -253,17 +277,22 @@ theorem kq_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {s i : Nat} {blk : Sym} {extra : List (Nat × Nat)}
-    {regs : List (Reg64 × Sym)} {words : List Write} {ro : List Nat} {σ : List (Nat × Sym)}
-    (hpc : st'.pc = Host.addrOf (k + i)) (hok : quietChk σ A (bCut s i blk extra regs words ro) 8 Sy = true)
+    {regs : List (Reg64 × Sym)} {words : List Write} {ro : List Nat} {al : List (Sym × Nat × Int)} {bn : List Nat}
+    {σ : List (Nat × Sym)} (hpc : st'.pc = Host.addrOf (k + i))
+    (hok : quietChk σ A (bCut s i blk extra regs words ro al bn) 8 Sy = true) (h7b : 7 ∉ bn)
     (hro : ∀ r, 8 ≤ r → r < 8 + extra.length → r ∈ ro)
     (h17 : gOf σ (A.envAt k g st.data) 17 = g 17) (h5 : gOf σ (A.envAt k g st.data) 5 = g 5)
     (h140 : gOf σ (A.envAt k g st.data) 140 = nibAt)
+    (hal : ∀ q ∈ al, q.1.eval ((bCut s i blk extra regs words ro al bn).envAt k (gOf σ (A.envAt k g st.data))
+      st'.data) = ((bCut s i blk extra regs words ro al bn).envAt k (gOf σ (A.envAt k g st.data)) st'.data).base
+        q.2.1 + BitVec.ofInt 64 q.2.2)
     (hnew : ∀ j (hj : j < extra.length),
-      ROk σ0 S pool wp T sc a m0 st.data.dmem (gOf σ (A.envAt k g st.data) extra[j].1) extra[j].2)
+      RgOk σ0 S pool wp T sc a m0 st.data.dmem (gOf σ (A.envAt k g st.data) extra[j].1) extra[j].2
+        (decide (8 + j ∈ bn)))
     (hP : st'.data.dmem = st.data.dmem → P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (bCut s i blk extra regs words ro) P'
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (bCut s i blk extra regs words ro al bn) P'
       (gOf σ (A.envAt k g st.data)) st' :=
-  kq_next' h hS hA hm rfl rfl rfl rfl rfl hpc hok hro h17 h5 h140 hnew hP
+  kq_next' h hS hA hm (al := al) rfl rfl rfl rfl rfl h7b hpc hok hro h17 h5 h140 hal hnew hP
 
 /-! ## The tag's test -/
 
@@ -301,8 +330,8 @@ theorem k_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     {d : DataMem} (hin : InputsKept a m0 d) (hi : i < len) (hnw : NoWrap x (32 * len)) (hy : y = off x (32 * i))
     (hn : 0 < n) (hn32 : 8 * n ≤ 32)
     (hw : ∀ t < n, ∀ d' : DataMem, InputsKept a m0 d' → ∃ v, UsizeAt d' (y + BitVec.ofNat 64 (8 * t)) v) :
-    ROk σ0 S pool wp T sc a m0 d y (8 * n) := by
-  refine input_region h hS (by omega) ?_ (fun t ht => inputs_words (m0 := m0) (n := n) hw ht) hin
+    RgOk σ0 S pool wp T sc a m0 d y (8 * n) false := by
+  refine .of_input <| input_region h hS (by omega) ?_ (fun t ht => inputs_words (m0 := m0) (n := n) hw ht) hin
   rw [hy]
   exact nowrap_sub hnw (by
     have : 32 * (i + 1) ≤ 32 * len := Nat.mul_le_mul_left _ hi
@@ -331,7 +360,7 @@ theorem cKs_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       show ((cK s).envAt k g st.data).base 8 + BitVec.ofInt 64 0 = g 94
       rw [cut_base (n := 8) rfl, BitVec.ofInt_ofNat, BitVec.add_zero]
     · exact sv_eval_of (fun q hq he => by simp only [σK, List.mem_singleton] at hq; subst hq; exact hj he.symm) _
-  obtain ⟨hin, _, _, _, hq⟩ := PSide.facts hA.p
+  obtain ⟨hin, _, _, _, _, _, _, _, hq⟩ := PSide.parts hA.p
   obtain ⟨hi, hc⟩ := k_coord hq hin
   have hnone : colOf (blkOf a s b).coords[i] = none := by
     rw [kTag_eval (cut_base (n := 8) rfl) hc] at htag
@@ -340,11 +369,11 @@ theorem cKs_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       fun r cs => ((blocksRun a r s cs b).1, kJobs a r s cs b i) :=
     funext₂ fun r cs => by rw [kJobs_succ hi, coordJob_none hnone]
   rw [← hg]
-  refine kq_next h hS hA hm hpc hok (fun r h1 h2 => by simp at h2; omega) (by rw [hg]) (by rw [hg])
-    (by rw [hg]; exact bCut_nib hA) (fun j hj => absurd hj (by simp)) fun hdm => ?_
+  refine kq_next h hS hA hm hpc hok (by decide) (fun r h1 h2 => by simp at h2; omega) (by rw [hg]) (by rw [hg])
+    (by rw [hg]; exact bCut_nib hA) (fun _ hq => by cases hq) (fun j hj => absurd hj (by simp)) fun hdm => ?_
   rw [hg]
   exact PSide.quiet (Q := KFacts m0 a s b i i) h hs (fun _ _ _ _ _ _ hd hq => KFacts.dmem hd hq) hA.p hdm hm.df
-    (fun _ _ => rfl) fun _ _ _ _ hq => by unfold KFacts at hq ⊢; rw [hacc]; exact hq
+    (fun _ _ => rfl) fun _ _ _ _ _ _ _ hq => by unfold KFacts at hq ⊢; rw [hacc]; exact hq
 
 /-- **A `Col` or `Scaled` coordinate**: from `cK s` to `cKv s`, writing nothing; `PK s b i` to `PKv s b i`. Region 8,
 the coordinate's tag and column, is inputs. -/
@@ -355,16 +384,16 @@ theorem cKv_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (hok : quietChk [] (cK s) (cKv s) 8 Sy = true) (htag : kTag.eval ((cK s).envAt k g st.data) = false) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cKv s) (PKv rt S σ0 m0 a s b i) g st' := by
   have hg : gOf [] ((cK s).envAt k g st.data) = g := gOf_nil
-  obtain ⟨hin, _, _, _, hq⟩ := PSide.facts hA.p
+  obtain ⟨hin, _, _, _, _, _, _, _, hq⟩ := PSide.parts hA.p
   obtain ⟨hi, hc⟩ := k_coord hq hin
   obtain ⟨v, hv⟩ : ∃ v, colOf (blkOf a s b).coords[i] = some v := by
     rw [kTag_eval (cut_base (n := 8) rfl) hc] at htag
     exact Option.isSome_iff_exists.mp (by simpa using htag)
   rw [← hg]
-  refine kq_next h hS hA hm hpc hok (fun r h1 h2 => by
+  refine kq_next h hS hA hm hpc hok (by decide) (fun r h1 h2 => by
       have : r = 8 := by simp at h2; omega
       subst this; simp) (by rw [hg]) (by rw [hg]) (by rw [hg]; exact bCut_nib hA)
-    (fun j hj => ?_) fun hdm => ?_
+    (fun _ hq => by cases hq) (fun j hj => ?_) fun hdm => ?_
   · obtain rfl : j = 0 := by simpa using hj
     rw [hg]
     refine k_region (n := 2) h hS hin hi hq.2.2.2.2.2.2.2.1 hq.2.2.2.2.2.2.2.2.2.1 (by decide) (by decide)
@@ -375,7 +404,7 @@ theorem cKv_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     · exact ⟨_, hc'.col hv⟩
   · rw [hg]
     exact PSide.quiet (Q := KFacts m0 a s b i i) h hs (fun _ _ _ _ _ _ hd hq => KFacts.dmem hd hq) hA.p hdm hm.df
-      (fun _ _ => rfl) fun _ _ _ _ hq =>
+      (fun _ _ => rfl) fun _ _ _ _ _ _ _ hq =>
         ⟨hq, v, by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]; exact hv⟩
 
 /-- The loop's step's test: the next coordinate's address (`32` past ghost 94) the coordinates' end (ghost 95). -/
@@ -404,7 +433,7 @@ theorem cKs_head (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (hok : quietChk [] (cKs s) (cH s) 8 Sy = true) (hend : kEnd.eval ((cKs s).envAt k g st.data) = true) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st' := by
   have hg : gOf [] ((cKs s).envAt k g st.data) = g := gOf_nil
-  obtain ⟨-, _, _, _, hq⟩ := PSide.facts hA.p
+  obtain ⟨-, _, _, _, _, _, _, _, hq⟩ := PSide.parts hA.p
   have hlen : i + 1 = (blkOf a s b).coords.length := by
     rw [k_end hq rfl] at hend
     exact of_decide_eq_true hend
@@ -414,11 +443,11 @@ theorem cKs_head (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       fun r cs => ((blocksRun a r s cs b).1, kJobs a r s cs b (i + 1)) :=
     funext₂ fun r cs => by rw [blocksRun_none hb hown, hlen]
   rw [← hg]
-  refine kq_next h hS hA hm hpc hok (fun r h1 h2 => by simp at h2; omega) (by rw [hg]) (by rw [hg])
-    (by rw [hg]; exact bCut_nib hA) (fun j hj => absurd hj (by simp)) fun hdm => ?_
+  refine kq_next h hS hA hm hpc hok (by decide) (fun r h1 h2 => by simp at h2; omega) (by rw [hg]) (by rw [hg])
+    (by rw [hg]; exact bCut_nib hA) (fun _ hq => by cases hq) (fun j hj => absurd hj (by simp)) fun hdm => ?_
   rw [hg]
   exact PSide.quiet (Q := KFacts m0 a s b i (i + 1)) h hs (fun _ _ _ _ _ _ hd hq => KFacts.dmem hd hq) hA.p hdm
-    hm.df (fun _ _ => rfl) fun _ _ _ _ hq => by rw [hacc]; exact hq.1
+    hm.df (fun _ _ => rfl) fun _ _ _ _ _ _ _ hq => by rw [hacc]; exact hq.1
 
 /-- **The next coordinate**: from `cKs s` to `cK s` under `σKs`, writing nothing; `PKs s b i` to `PK s b (i + 1)`.
 Region 8, the next coordinate's tag, is inputs. -/
@@ -432,7 +461,7 @@ theorem cK_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   set g' := gOf σKs ((cKs s).envAt k g st.data) with hg'
   have gne : ∀ j, j ≠ 94 → g' j = g j := fun j hj =>
     sv_eval_of (fun q hq he => by simp only [σKs, List.mem_singleton] at hq; subst hq; exact hj he.symm) _
-  obtain ⟨hin, _, _, _, hq⟩ := PSide.facts hA.p
+  obtain ⟨hin, _, _, _, _, _, _, _, hq⟩ := PSide.parts hA.p
   have hlt : i + 1 < (blkOf a s b).coords.length := by
     rw [k_end hq rfl] at hend
     exact Nat.lt_of_le_of_ne hq.2.2.1 (of_decide_eq_false hend)
@@ -452,10 +481,10 @@ theorem cK_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     · rw [gne 91 (by decide)]; exact q9
     · rw [gne 91 (by decide)]; exact g94
     · rw [gne 95 (by decide), gne 91 (by decide), gne 92 (by decide)]; exact q11
-  refine kq_next h hS hA hm hpc hok (fun r h1 h2 => by
+  refine kq_next h hS hA hm hpc hok (by decide) (fun r h1 h2 => by
       have : r = 8 := by simp at h2; omega
       subst this; simp) (gne 17 (by decide)) (gne 5 (by decide))
-    ((gne 140 (by decide)).trans (bCut_nib hA)) (fun j hj => ?_) fun hdm => ?_
+    ((gne 140 (by decide)).trans (bCut_nib hA)) (fun _ hq => by cases hq) (fun j hj => ?_) fun hdm => ?_
   · obtain rfl : j = 0 := by simpa using hj
     refine k_region (n := 1) h hS hin hlt hq.2.2.2.2.2.2.2.1 g94 (by decide) (by decide) fun t ht d' hd => ?_
     obtain rfl : t = 0 := by omega
@@ -463,7 +492,7 @@ theorem cK_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     rw [← g94] at hc'
     exact ⟨_, by simpa using hc'.usize⟩
   · exact PSide.quiet (Q := KFacts m0 a s b i (i + 1)) h hs (fun _ _ _ _ _ _ hd hq => KFacts.dmem hd hq) hA.p hdm
-      hm.df (fun j hj => gne j (by omega)) fun _ _ _ hnw hq => hQ hq hnw
+      hm.df (fun j hj => gne j (by omega)) fun _ _ _ _ _ hB _ hq => hQ hq fun x hx => (hB.2 x hx).2.1.2.1
 
 /-- **`cK s`'s walk**: the loop's step (`PKs s b i`, a coordinate that names no column) or `cKv s` (`PKv s b i`). -/
 theorem cK_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b i : Nat}

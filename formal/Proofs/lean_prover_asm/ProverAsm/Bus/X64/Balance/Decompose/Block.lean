@@ -197,24 +197,25 @@ def cKv (s : Nat) : Cut2 := bCut s 4955 (.var 85) [(94, 16)] kR0 [] [8]
 /-- The column the coordinate names, R14 (ghost 96). -/
 def kR : List (Reg64 × Sym) := [(.r12, .var 95), (.r13, .var 94), (.rbp, .var 93), (.r14, .var 96)]
 
-/-- **A claim at `κ = 0`** (4967): region 8 the claim (56 bytes, read-only) at R15 + RAX (ghost 124). -/
+/-- **A claim at `κ = 0`** (4967): region 8 the claim (56 bytes, read-only, born: a block the code allocated) at R15 +
+RAX (ghost 124). -/
 def cQ0 (s : Nat) : Cut2 :=
-  bCut s 4967 (.var 85) [(125, 56)] (kR ++ [(.rax, .var 124)]) [] [8] [(addS (.var 35) (.var 124), 8, 0)]
+  bCut s 4967 (.var 85) [(125, 56)] (kR ++ [(.rax, .var 124)]) [] [8] [(addS (.var 35) (.var 124), 8, 0)] [8]
 
-/-- **A claim at `κ > 0`** (4977): region 8 the claim (56 bytes, read-only), RAX its address. -/
+/-- **A claim at `κ > 0`** (4977): region 8 the claim (56 bytes, read-only, born), RAX its address. -/
 def cQ (s : Nat) : Cut2 :=
-  bCut s 4977 (.var 85) [(125, 56)] (kR ++ [(.rax, .ptr 8 0)]) [] [8]
+  bCut s 4977 (.var 85) [(125, 56)] (kR ++ [(.rax, .ptr 8 0)]) [] [8] [] [8]
 
-/-- **A point's coordinate** (4985): region 8 the claim's (24 bytes), 9 `ζ`'s (24 bytes), both read-only, at RCX +
-RDX − 16 and RBX + RDX − 16; RSI the coordinates left (ghost 130). -/
+/-- **A point's coordinate** (4985): region 8 the claim's (24 bytes), 9 `ζ`'s (24 bytes), both read-only and born, at
+RCX + RDX − 16 and RBX + RDX − 16; RSI the coordinates left (ghost 130). -/
 def cPt (s : Nat) : Cut2 :=
   bCut s 4985 (.var 85) [(128, 24), (129, 24)]
     (kR ++ [(.rax, .var 125), (.rcx, .var 126), (.rdx, .var 127), (.rsi, .var 130)]) [] [8, 9]
-    [(addS (.var 126) (.var 127), 8, 16), (addS (.var 55) (.var 127), 9, 16)]
+    [(addS (.var 126) (.var 127), 8, 16), (addS (.var 55) (.var 127), 9, 16)] [8, 9]
 
-/-- **A job** (5006): region 8 the job (16 bytes, read-only) at RDX, RAX the bytes left (ghost 122). -/
+/-- **A job** (5006): region 8 the job (16 bytes, read-only, born) at RDX, RAX the bytes left (ghost 122). -/
 def cJ (s : Nat) : Cut2 :=
-  bCut s 5006 (.var 85) [(123, 16)] (kR ++ [(.rdx, .ptr 8 0), (.rax, .var 122)]) [] [8]
+  bCut s 5006 (.var 85) [(123, 16)] (kR ++ [(.rdx, .ptr 8 0), (.rax, .var 122)]) [] [8] [] [8]
 
 /-- **A new job** (4936): region 8 its slot (16 bytes, born) at the jobs' end. -/
 def cN (s : Nat) : Cut2 :=
@@ -264,17 +265,17 @@ def jCut (s i : Nat) (extra : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (w
     aliases := al
     born := born }
 
-/-- **A job** (5257): region 7 the job (16 bytes, read-only) at R13. -/
-def cJb (s : Nat) : Cut2 := jCut s 5257 [(143, 16)] [(.r13, .ptr 7 0)] [] [7]
+/-- **A job** (5257): region 7 the job (16 bytes, read-only, born) at R13. -/
+def cJb (s : Nat) : Cut2 := jCut s 5257 [(143, 16)] [(.r13, .ptr 7 0)] [] [7] [] [7]
 
 /-- The job's registers: R13 its address, RBP `κ` (ghost 141), R12 the column (142). -/
 def jR : List (Reg64 × Sym) := [(.r13, .var 143), (.rbp, .var 141), (.r12, .var 142)]
 
-/-- **A job's column** (5264), checked against `cols`' length: region 7 the job, 8 the column's slice (16 bytes),
-both read-only. -/
+/-- **A job's column** (5264), checked against `cols`' length: region 7 the job (born), 8 the column's slice (16
+bytes), both read-only. -/
 def cJc (s : Nat) : Cut2 :=
   jCut s 5264 [(143, 16), (148, 16)] [(.r13, .ptr 7 0), (.rbp, .var 141), (.r12, .var 142)] [] [7, 8]
-    [(addS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)]
+    [(addS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] [7]
 
 /-- `mle_eval_par`'s value at `1248` (ghosts 144 to 146). -/
 def valW : List Write := [slotW 1248 (.var 144), slotW 1256 (.var 145), slotW 1264 (.var 146)]
