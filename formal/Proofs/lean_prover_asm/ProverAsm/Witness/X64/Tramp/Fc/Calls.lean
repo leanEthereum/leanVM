@@ -154,7 +154,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
   have fixA : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       FixedByte x (b + BitVec.ofNat 64 i) := fun r b n hr i hi ↦
     regions_fixed hx hA hArs hAl hb hr hi
-  refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, hdf⟩ rfl
+  refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, by rw [hrdi, hrsi]; decide, hdf⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
   obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hcell hq

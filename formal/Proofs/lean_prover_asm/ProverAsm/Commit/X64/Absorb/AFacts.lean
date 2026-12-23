@@ -90,7 +90,7 @@ theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
   rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
   · rw [h0]; decide
   · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
-      (by simp [builderRegions]) hpos)).2.2.2
+      (by simp [builderRegions]) hpos)).2.2.2.1
 
 /-- The GOT slots of `absorbGot` (`gotAt_of_regions`). -/
 theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :

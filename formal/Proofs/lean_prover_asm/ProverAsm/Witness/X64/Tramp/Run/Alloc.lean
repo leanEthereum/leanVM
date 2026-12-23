@@ -150,7 +150,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
   obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
   have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_hcall.2.2.1
   have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_hcall.2.2.2.1
-  refine (At2.call hA hm hpc (B := c88) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
+  refine (At2.call hA hm hpc (B := c88) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, by rw [hrdi, hrsi]; decide, hm.df.trans hdf⟩
     rfl (σ := σ88) (res := [(.rax, 32)]) (resM := []) (p := 9) (lim := [(4, 0, 1320)])
     (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨
@@ -272,7 +272,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
   obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
   have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_88.2.2.2.1
   have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_88.2.2.2.2.1
-  refine (At2.call hA hm hpc (B := c94) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
+  refine (At2.call hA hm hpc (B := c94) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, by rw [hrdi, hrsi]; decide, hm.df.trans hdf⟩
     rfl (σ := []) (res := [(.rax, 38)]) (resM := []) (p := 9) (lim := [(4, 0, 1320)])
     (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨

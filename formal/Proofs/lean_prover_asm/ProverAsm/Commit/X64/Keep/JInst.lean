@@ -294,15 +294,17 @@ theorem line_of_blocks {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions
 
 /-- **`J` before the first window** (`JStart`), at the blocks `pin` with the model's part `Mf pin`: `new`'s
 builder (`builder0`, its flags not allocated, no block done), its buffers handed out along the fragment and
-apart from the other blocks, the model's part at the new builder. -/
+apart from the other blocks, the model's part at the new builder in the pins' entry memory (`hM0`). -/
 theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
     {Mf : JPins → JModel}
-    (hM0 : ∀ pin d, Mf pin 0 (builder0 lanes m0) none (fun _ => false) d) :
+    (hM0 : ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d →
+      Mf pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem) :
     JStart rt σ0 T pool wp cell lanes sc m0 fun pin => JInst σ0 T sc lanes m0 (Mf pin) pin := by
-  intro pin σ d hD hk ⟨hB, hfr, hpw⟩ hoff hos hnwo
+  intro pin σ d hps
+  obtain ⟨hD, hk, ⟨hB, hfr, hpw⟩, hoff, hos, hnwo, -, -, -⟩ := id hps
   refine ⟨rfl, hnwo, ⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
     builder0 lanes m0, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
-    hM0 _ _⟩
+    hM0 _ _ _ hps⟩
   · rcases hD.2.2.2.2.2.2 a ho with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
@@ -312,17 +314,19 @@ theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
       hos r hr h0⟩
 
 omit [Kraken.Labels] in
-/-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them
-giving a tree `finish` returns with the committed word's nodes (`hfin`). -/
+/-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them,
+`pin`'s window of `2^b` windows' words, giving a tree `finish` returns with the committed word's nodes (`hfin`). -/
 theorem jFinish {msg : List K}
-    (hfin : ∀ b st fp done d, b ≤ 1 → Model (2 ^ b) st fp done d → ∃ t, st.finish = some t ∧
+    (hfin : ∀ b st fp done d, b ≤ 1 → winWords m0 b = winWords m0 pin.b → Model (2 ^ b) st fp done d →
+      ∃ t, st.finish = some t ∧
       t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
       ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
         t.node j i = treeNode (codeLogOf m0)
           (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) :
     JFinish σ0 T sc lanes m0 msg (JInst σ0 T sc lanes m0 Model pin) := by
-  rintro os b σ lines d hb ⟨-, -, -, st, fp, done, hB, hF, hO, hMd⟩
-  obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st fp done d.dmem hb hMd
+  rintro bb ev tb b σ lines d hb hbb ⟨hos, -, -, st, fp, done, hB, hF, hO, hMd⟩
+  have hw : bb.2 = 8 * winWords m0 pin.b := congrArg Prod.snd (List.cons.inj hos).1
+  obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st fp done d.dmem hb (by omega) hMd
   exact ⟨st, pin.np, pin.up, pin.ups, fp, done, t, hB, hF, hft, hn, hc, hnode, hO.1, fun r hr h0 =>
     let ⟨h1, h2, h3, h4, h5⟩ := hO.2 r hr h0; ⟨h1, h2, h3, h4, not_mem_of_apart h0 h5⟩⟩
 

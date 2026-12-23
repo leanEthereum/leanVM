@@ -37,7 +37,7 @@ walk_eq setWFail2 : run setTab.fail2 (jumpTable setTab.fail2) [] 0 frS = some fa
 
 /-- **The `SET` table's resize walks.** -/
 theorem setTab_rszOk : setTab.RszOk :=
-  ⟨setWRsz, setWR72, setWMal, setWMalPost, setWRsv, setWRsvPost, setWFail, rfl, rfl, rfl, by decide, by decide⟩
+  ⟨setWRsz, setWR72, setWMal, setWMalPost, setWRsv, setWRsvPost, setWFail, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 /-- **The `SET` table's copy walks.** -/
 theorem setTab_copyOk : setTab.CopyOk :=

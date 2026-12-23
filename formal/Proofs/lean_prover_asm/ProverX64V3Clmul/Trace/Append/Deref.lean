@@ -37,7 +37,7 @@ walk_eq derefWFail2 : run derefTab.fail2 (jumpTable derefTab.fail2) [] 0 frS = s
 
 /-- **The `DEREF` table's resize walks.** -/
 theorem derefTab_rszOk : derefTab.RszOk :=
-  ⟨derefWRsz, derefWR72, derefWMal, derefWMalPost, derefWRsv, derefWRsvPost, derefWFail, rfl, rfl, rfl, by decide, by decide⟩
+  ⟨derefWRsz, derefWR72, derefWMal, derefWMalPost, derefWRsv, derefWRsvPost, derefWFail, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 /-- **The `DEREF` table's copy walks.** -/
 theorem derefTab_copyOk : derefTab.CopyOk :=
