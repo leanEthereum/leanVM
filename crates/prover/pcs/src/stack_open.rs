@@ -139,7 +139,7 @@ impl RingSwitchOpen {
 ///
 /// # Errors
 ///
-/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+/// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
 pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     log_n: usize,
@@ -239,7 +239,6 @@ pub fn open_points<const N: usize, H: TreeHash<N>>(
     scalars: &[F192],
 ) -> Result<(), GrindFailed> {
     let log_n = config.log_n;
-    assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
     assert!(
         claims.len() <= MAX_STACKED_CLAIMS,
         "at most MAX_STACKED_CLAIMS stacked claims"
