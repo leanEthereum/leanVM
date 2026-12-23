@@ -72,8 +72,8 @@ variable [Kraken.Labels]
 /-- **`InvTablesPre` gives `InvPre`.** -/
 theorem invPre_of {S : Nat} {m : MachineData} (h : InvTablesPre S m) : InvPre m := by
   obtain ⟨hs, hle, h16, ht⟩ := h
-  obtain ⟨hsb, ⟨-, hsw, hsa⟩, hsal⟩ := ht _ (List.mem_cons_self ..)
-  obtain ⟨hfb, ⟨-, hfw, hfa⟩, -⟩ := ht _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
+  obtain ⟨⟨hsb, hsal⟩, -, hsw, hsa⟩ := ht _ (List.mem_cons_self ..)
+  obtain ⟨⟨hfb, -⟩, -, hfw, hfa⟩ := ht _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
   have hl := ProverAsm.Contract.Commit.Standard.length_frobeniusBytes
   simp only [hl] at hfw hfa
   exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hs hle, h16,
