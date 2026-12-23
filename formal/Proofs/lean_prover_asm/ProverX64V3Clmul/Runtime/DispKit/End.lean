@@ -27,13 +27,23 @@ open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
 
 @[expose] public section
 
+/-- The head's frame word at `o` at a walk's start: a slot of `sl` with that value, or a frame
+word off the slots. -/
+def wordOk (K : DispSite) (sl : List (Nat × Nat × DVal)) (o : Nat) : Bool :=
+  decide ((o, 8, DVal.word o) ∈ sl) || frameFree K o 8
+
 /-- **A value names a `DVal`**, at a walk's start: a register the start knows to hold it (`kn`), a
-frame slot of `sl`, a frame word off the slots (`.word`), an address in the frame (`.lea`). -/
+frame slot of `sl`, a frame word off the slots (`.word`), an address in the frame (`.lea`), a
+register kept from the head plus the head's frame word (`.addW`, either order). -/
 def denotes (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat × DVal)) :
     Sym → DVal → Bool
   | .reg x, v => kn x v
   | .load 0 o 8, v => decide ((o, 8, v) ∈ sl) || (decide (v = .word o) && frameFree K o 8)
   | .ptr 0 o, v => decide (0 ≤ o ∧ v = .lea o.toNat)
+  | .bin .add .W64 (.load 0 o 8) (.reg x), .addW r o' =>
+    decide (o = o') && kn x (.kept r) && wordOk K sl o
+  | .bin .add .W64 (.reg x) (.load 0 o 8), .addW r o' =>
+    decide (o = o') && kn x (.kept r) && wordOk K sl o
   | _, _ => false
 
 /-- `IN_TASK`'s frame word holds its address from the head on: with no `itRegs`, one of the head's
@@ -79,6 +89,23 @@ theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ 
 
 variable [Host] {c : DispCtx} {K : DispSite} {d0 : MachineData}
 
+/-- **The head's frame word** at a walk's start (`wordOk`), in an environment as `denotes_eval`'s. -/
+theorem wordOk_eval {env : Env} (hb0 : env.base 0 = c.base) {sl : List (Nat × Nat × DVal)}
+    (hsl' : ∀ s ∈ sl, s.2.1 = 8 → WordAt env.mem0 (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c d0).toNat)
+    (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
+      env.mem0.get? (c.base + BitVec.ofNat 64 (o + i)) = d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i)))
+    {o : Nat} (h : wordOk K sl o = true) :
+    env.load 0 o 8 = BitVec.ofNat 64 (wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8) := by
+  simp only [wordOk, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with h | hf
+  · have hw := hsl' _ h rfl
+    rw [ProverX64V3Clmul.Trace.eval_load (v := ((DVal.word o).eval c d0).toNat) (by rw [hb0]; exact hw),
+      ProverX64V3Clmul.Trace.ofNat_toNat']
+    rfl
+  · rw [ProverX64V3Clmul.Trace.load_eq_wordOf', hb0]
+    congr 1
+    exact wordOf_congr fun i hi ↦ by rw [add_add_ofNat]; exact hfr o hf i hi
+
 /-- **What `denotes` names**: in an environment whose region `0` is the frame, whose known
 registers hold their values, whose slots of `sl` hold theirs and whose frame words off the slots
 are the head's. -/
@@ -107,6 +134,25 @@ theorem denotes_eval {env : Env}
     obtain ⟨h0, rfl⟩ := h
     show env.base 0 + BitVec.ofInt 64 o = c.base + BitVec.ofNat 64 o.toNat
     rw [hb0, ← BitVec.ofInt_natCast, Int.toNat_of_nonneg h0]
+  | .bin .add .W64 (.load 0 o 8) (.reg x), h =>
+    cases v with
+    | addW r o' =>
+      simp only [denotes, Bool.and_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨rfl, hx⟩, hw⟩ := h
+      show BinOp.apply .add .W64 (env.load 0 o 8) (env.regs x) = _
+      rw [ProverX64V3Clmul.Trace.add_apply, wordOk_eval hb0 hsl' hfr hw, hkn x _ hx,
+        BitVec.add_comm]
+      rfl
+    | _ => simp only [denotes, Bool.false_eq_true] at h
+  | .bin .add .W64 (.reg x) (.load 0 o 8), h =>
+    cases v with
+    | addW r o' =>
+      simp only [denotes, Bool.and_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨rfl, hx⟩, hw⟩ := h
+      show BinOp.apply .add .W64 (env.regs x) (env.load 0 o 8) = _
+      rw [ProverX64V3Clmul.Trace.add_apply, wordOk_eval hb0 hsl' hfr hw, hkn x _ hx]
+      rfl
+    | _ => simp only [denotes, Bool.false_eq_true] at h
 
 end
 
