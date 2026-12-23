@@ -273,7 +273,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The runtime and S2's blocks across a walk of S3**: it writes the frame, `IN_TASK` and the windows. -/
 theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
+    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) (hA : At2 k m0 8 Out H A P g st)
+    (hAr : A.rs = rs3)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hr : R σ st.data) (hb : Blocks3 σs m0 g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim3 = true) :
     R σ st1.data ∧ Blocks3 σs m0 g σ st1.data ∧ Kept st.data.dmem st1.data.dmem := by
