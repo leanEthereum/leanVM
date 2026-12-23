@@ -87,13 +87,14 @@ def gIs (nx L : Sym) (last : Bool) : List (Nat × Sym) :=
 def tIs : List (Nat × Sym) := [(40, .load 5 8 8), (41, .load 5 32 8)]
 
 /-- **A table's sites' indices**: site `s`'s index at its cuts (`idx s`), from the row's facts before it; the row's
-address (ghost 90); every site's index below `2^32`. -/
-structure SiteIx [Kraken.Labels] (K : Sites) where
+address (ghost 90); every site's index below `2^32`, in a block of the shape. -/
+structure SiteIx [Kraken.Labels] (sh : Shape) (K : Sites) where
   idx : Nat → Sym
   idx_eval : ∀ {B : Blk} {j s : Nat} {g : Nat → BitVec 64} {d : MachineData} (E : Env), 1 ≤ s → K.TF B j s g d →
     E.vars = g → (idx s).eval E = BitVec.ofNat 64 (K.x B j s)
   row90 : ∀ {B : Blk} {j s : Nat} {g : Nat → BitVec 64} {d : MachineData}, K.TF B j s g d → g 90 = g 23
-  x_lt : ∀ {B : Blk} {j s : Nat} {g : Nat → BitVec 64} {d : MachineData}, K.TF B j s g d → ∀ s', K.x B j s' < 2 ^ 32
+  x_lt : ∀ {B : Blk} {j s : Nat} {g : Nat → BitVec 64} {d : MachineData}, B.Pre sh → K.TF B j s g d →
+    ∀ s', K.x B j s' < 2 ^ 32
 
 theorem ofNat_lt64 {x : Nat} (h : x < 2 ^ 32) : x < 2 ^ 64 := by omega
 
@@ -345,7 +346,7 @@ theorem siteAl_ok {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = baseRs sh.fs 
 
 /-- **A leaf at a site's `gpow[x]` load** `Bg`, site `s`, `x` below `gpow`'s length, the edge setting `gpow`'s
 buffer, the word's address and, but at the last site, length (`gIs`), the next index `nx` at the leaf's start. -/
-theorem next_g (X : SiteIx K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut A = true) {Bg : Cut2} {s : Nat}
+theorem next_g (X : SiteIx sh K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut A = true) {Bg : Cut2} {s : Nat}
     (hs : 1 ≤ s) (hBg : GCut sh Bg (X.idx s))
     (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
     {j : Nat} (hgh : Gh sh B g) (hcom : Com sh B st.data) (hrow : RowF sh B j g st.data) {st' : MachineState}
@@ -401,7 +402,7 @@ theorem next_g (X : SiteIx K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut
 
 /-- **A leaf at a site's `TABLES` built** `Bc`, site `s`, `TABLES` built at the leaf's start, the edge setting
 `TABLES`' buffers (`h40`, `h41`). -/
-theorem next_c (X : SiteIx K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut A = true) {Bc : Cut2} {s : Nat}
+theorem next_c (X : SiteIx sh K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut A = true) {Bc : Cut2} {s : Nat}
     (hBc : CCut sh Bc (X.idx s))
     (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
     {j : Nat} (hgh : Gh sh B g) (hcom : Com sh B st.data) (hrow : RowF sh B j g st.data) {st' : MachineState}
@@ -453,7 +454,7 @@ theorem next_c (X : SiteIx K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut
     · exact bdOf_lt _ _ q hq
 
 /-- **A leaf at `OnceLock::initialize`'s call** to a site's cut `Bi` after it, site `s`, `TABLES` unbuilt. -/
-theorem next_i (X : SiteIx K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat} (hgi : GPowInitSpec B.rt Sc)
+theorem next_i (X : SiteIx sh K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat} (hgi : GPowInitSpec B.rt Sc)
     (hSc : Sc + 8 ≤ B.S) (hc : sh.IsCut A = true) (hborn : A.born = []) {Bi : Cut2} {s : Nat} (hBi : ICut sh Bi)
     (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
     {j : Nat} (hgh : Gh sh B g) (hcom : Com sh B st.data) (hrow : RowF sh B j g st.data) {st1 : MachineState}
