@@ -497,9 +497,25 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 0x2000 scr dmB := by
   · rintro ⟨-, hz⟩
     exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
+/-- The read-only data is data memory: table `i` at `0x80000 + 0x100 i`, the round constants, `g_powers`' constant,
+`GLOBAL_PANIC_COUNT`. -/
+theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
+  intro r hr
+  rcases List.mem_append.mp hr with h | h
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+    rw [(tab_ok i hi).1]
+    exact mapped_of (tabHold i hi) _ (le_refl _)
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl
+  · rw [addr_rc]; exact mapped_of h_rc 192 (by rw [length_rcW])
+  · rw [addr_gpow]; exact mapped_of h_gp 16 (by decide)
+  · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
+
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by
-  intro r hr i hi
+  intro r hr
+  refine ⟨mappedRoB r hr, fun i hi ↦ ?_⟩
   obtain ⟨hw, hb⟩ := ro_bound r hr
   have hq : (r.1 + BitVec.ofNat 64 i).toNat = r.1.toNat + i := toNat_off rfl i (by omega)
   exact ⟨fun h ↦ h, notPoolB (by omega)⟩
