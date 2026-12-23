@@ -21,14 +21,20 @@ The regions, every cut: 0 the frame; 1 the closure (16 bytes: the word holding `
 `ctx`; 3 `ctx`'s 96 bytes; 4 the `SET` rows' `Rows` (32 bytes); 5 `TABLES`' 56 bytes (a label region); 6 the row (16
 bytes, but at the start and the end). Read-only but the frame and, past the start, `TABLES` (`OnceLock::initialize` builds it). The cuts' own regions from 7.
 
-Ghosts: 17 the frame's base; 18 … 23 the regions' bases (23 the row); 24, 25 the chunk's `Vec` and the `Op` (the
-loop head's regions 7, 8); 26 `j`; 27 `32 t`; 28 `o`; 29, 30, 31 the immediate's limbs; 32 … 35 sites 1 … 4's
-values; 36 the block's row count; 37 the row's address (R12); 38 a site's index (RBX); 39 a `gpow` word's address;
-40, 41 `TABLES`' buffers; 42, 43 `gpow`'s buffer and length (RCX, RAX); 44, 45 a product's words;
-46, 47, 48 the height, `-32 t` and `min 32 (height - 32 t)`; 49 the trace rows' count; 50 a `TABLES[0]` index.
+Ghosts: 17 the frame's base; 18 … 23 the regions' bases (23 the row); 24, 25 the chunk's `Vec` and the `Op`;
+26 `j`; 27 `32 t`; 28 `o`; 29, 30, 31 the immediate's limbs; 32 … 35 sites 1 … 4's values; 36 the block's row
+count; 37 the row's address (R12; the chunk's buffer at `rowC`); 38 a site's index (RBX); 39 a `gpow` word's
+address; 40, 41 `TABLES`' buffers; 42, 43 `gpow`'s buffer and length (RCX, RAX); 44, 45 a product's words;
+46, 47, 48 the height, `-32 t` and `min 32 (height - 32 t)`; 49 the trace rows' count; 50 a `TABLES[0]` index;
+51 the row's offset in its chunk; 52, 53, 54 the program's buffer, `48 pc` and the `Op`'s address.
+
+A region a cut adds is an address the edge into it computes from the regions it has: the chunk's `Vec` from the
+`Rows` (`loopC`), the row from the chunk's `Vec` (`rowC`), the `Op` from the row's `pc` (`opC`), so the row's
+head carries neither the row nor its `Op`.
 
 The cuts (code indices):
-- `hd` (65), the piece's start; `loopC` (112, `.LBB448_9`), a row's head; `tl` is the piece's end (434);
+- `hd` (65), the piece's start; `loopC` (112, `.LBB448_9`), a row's head; `rowC` (131) the row's load; `opC` (140)
+  the `Op`'s tag check; `tl` is the piece's end (434);
 - per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `iC s` after
   `OnceLock::initialize`'s return; `rC s` after `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
 -/
@@ -109,6 +115,7 @@ def hd : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rax, .var 49), (.rdx, .var 49), (.rbx, .var 27)]
   words := baseW ++ [⟨0, 176, 8, .var 27⟩, ⟨0, 72, 8, .var 27⟩, ⟨0, 16, 8, .var 46⟩, ⟨0, 24, 8, .var 47⟩,
     ⟨0, 32, 8, .var 48⟩]
+  dirty := dirtyAll
   labels := [(tLabel, 5)]
   ro := [1, 2, 3, 4]
 
@@ -123,27 +130,45 @@ def chunkA : Sym :=
   .bin .add .W64 (.load 4 8 8)
     (.bin .mul .W64 (.bin .add .W64 chunkIdx (.bin .mul .W64 chunkIdx (.lit 2))) (.lit 8))
 
-/-- The row: the chunk's buffer plus `16 (i mod 2^14)`. -/
-def rowA : Sym :=
-  .bin .add .W64 (.load 7 8 8)
-    (.bin .shl .W32 (.bin .and .W32 rowIdx (.lit 16383)) (.lit 4))
-
-/-- The row's `Op`: the program's buffer plus `48 pc`. -/
-def opA : Sym :=
-  .bin .add .W64 (.load 3 56 8)
-    (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))
-
-/-- **A row's head** (112): RDI the rows, R13 `j`; the row, its chunk's `Vec` and its `Op` as regions. -/
+/-- **A row's head** (112): RDI the rows, R13 `j`; the row's chunk's `Vec` as region 6. -/
 def loopC : Cut2 where
   i := 112
-  rs := rowRs ++ [(24, 24), (25, 48)]
+  rs := baseRs ++ [(24, 24)]
   regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 4 0), (.r13, .var 26)]
   words := loopW
-  aliases := [(chunkA, 7, 0), (rowA, 6, 0), (opA, 8, 0)]
+  aliases := [(chunkA, 6, 0)]
   bounds := jB
   dirty := dirtyAll
   labels := [(tLabel, 5)]
-  ro := [1, 2, 3, 4, 6, 7, 8]
+  ro := [1, 2, 3, 4, 6]
+
+/-- **The row's load** (131, `movl (%r12,%rax), %ebx`): R12 the chunk's buffer (ghost 37), RAX the row's offset in
+it `16 (i mod 2^14)` (51); the chunk's `Vec` (region 6) and the row (7). -/
+def rowC : Cut2 where
+  i := 131
+  rs := baseRs ++ [(24, 24), (23, 16)]
+  regs := [(.rsp, .ptr 0 8), (.r12, .var 37), (.rax, .var 51), (.rbp, .ptr 3 0), (.r13, .var 26)]
+  words := loopW
+  aliases := [(chunkA, 6, 0), (.bin .add .W64 (.var 37) (.var 51), 7, 0)]
+  bounds := jB
+  dirty := dirtyAll
+  labels := [(tLabel, 5)]
+  ro := [1, 2, 3, 4, 6, 7]
+
+/-- **The `Op`'s tag check** (140, `cmpb $2, (%rcx,%rdx)`): R12 the row (ghost 37), RBX its `pc` (38), RCX the
+program's buffer (52), RDX `48 pc` (53), RAX the `Op` (54); the row (region 6) and the `Op` (7). -/
+def opC : Cut2 where
+  i := 140
+  ret := 420
+  rs := rowRs ++ [(25, 48)]
+  regs := [(.rsp, .ptr 0 8), (.r12, .var 37), (.rbp, .ptr 3 0), (.r13, .var 26), (.rbx, .var 38),
+    (.rcx, .var 52), (.rdx, .var 53), (.rax, .var 54)]
+  words := loopW
+  aliases := [(.var 37, 6, 0), (.bin .add .W64 (.var 52) (.var 53), 7, 0), (.var 54, 7, 0)]
+  bounds := jB
+  dirty := dirtyAll
+  labels := [(tLabel, 5)]
+  ro := [1, 2, 3, 4, 6, 7]
 
 /-! ## The sites -/
 
@@ -164,6 +189,7 @@ def loR : Nat → Reg64 | 3 => .r14 | _ => .rbx
 the word as region 7. -/
 def gC (s : Nat) : Cut2 where
   i := gI s
+  ret := iI (s + 1)
   rs := rowRs ++ [(39, 8)]
   regs := rowR ++ doneR s ++ [idxOf s] ++
     (if s = 5 then [(.rax, .var 42)] else [(.rcx, .var 42), (.rax, .var 43)])
@@ -181,6 +207,7 @@ def bdOf (s : Nat) : List (Sym × Nat) :=
 /-- `TABLES` built, at directive `i` of site `s`: its buffers as regions 7 and 8, born. -/
 def tablesC (s i : Nat) : Cut2 where
   i := i
+  ret := rI s
   rs := rowRs ++ [(40, 524288), (41, 524288)]
   regs := rowR ++ doneR s ++ [idxOf s]
   words := rowW ++ doneW s
@@ -210,6 +237,7 @@ def iC (s : Nat) : Cut2 where
 /-- **After site `s`'s `clmul`**: RAX and RDX the product's words. -/
 def rC (s : Nat) : Cut2 where
   i := rI s
+  ret := iI (s + 1)
   rs := rowRs
   regs := rowR ++ doneR s ++ [(.rax, .var 44), (.rdx, .var 45)]
   words := rowW ++ doneW s
@@ -222,6 +250,7 @@ def rC (s : Nat) : Cut2 where
 /-- **Site `s`'s `TABLES[0][x]` load**, `x < 2^16` (ghost 50): `TABLES[0]` as region 7, born. -/
 def loC (s : Nat) : Cut2 where
   i := loI s
+  ret := iI (s + 1)
   rs := rowRs ++ [(40, 524288)]
   regs := rowR ++ (doneR s).filter (·.1 != loR s) ++ [(loR s, .var 50)]
   words := rowW ++ doneW s
@@ -232,9 +261,15 @@ def loC (s : Nat) : Cut2 where
   ro := [1, 2, 3, 4, 6, 7]
   born := [7]
 
-/-- The walks' cuts: the row's head, the sites' loads and `Once` reads, the piece's end. Site 5's `TABLES[0][x]`
+/-- The walks' cuts: the row's head, the row's and the `Op`'s loads, the sites' loads and `Once` reads, the
+piece's end, the calls of stop entries. Site 5's `TABLES[0][x]`
 load shares `gpow[x]`'s (93): its walk runs through it (`loCuts 5`). -/
-def cuts : List Nat := [112, 153, 160, 166, 172, 93, 182, 221, 259, 297, 381, 434, 336, 348, 359, 370, 416]
+def cuts : List Nat :=
+  [112, 131, 140, 153, 160, 166, 172, 93, 182, 221, 259, 297, 381, 434, 336, 348, 359, 370, 416, 544, 564, 572]
+
+/-- The calls of stop entries (`panic_fmt` for a tag not `SET`'s, `panic_bounds_check`): cuts of the walks, since
+their return addresses are not the cuts' `ret`. -/
+def stopSites : List Nat := [544, 564, 572]
 
 /-- The cuts of site `s`'s `TABLES[0][x]` walk. -/
 def loCuts (s : Nat) : List Nat := if s = 5 then cuts.erase 93 else cuts
