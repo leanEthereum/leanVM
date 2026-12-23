@@ -140,6 +140,14 @@ public section
 variable [Host]
 
 omit [Host] in
+/-- A fold over no steps. (Stated over a generic `s`: the kernel's check of `s - s` on the claim's
+product `start · chunk` recurses too deep.) -/
+theorem fold_range'_self {β : Type} (op : β → β → β) (f : Nat → β) (a : β) (s : Nat) :
+    fold op a ((List.range' s (s - s)).map f) = a := by
+  rw [Nat.sub_self]
+  rfl
+
+omit [Host] in
 theorem accOf_congr {g : Nat → BitVec 64} {q : Nat → BitVec 64} (h : ∀ j < 6, g (accIdx j) = q j) :
     accOf g = ofQ q := ofQ_congr h
 
@@ -163,8 +171,8 @@ theorem mul_lt {i : Nat} (hi : i ≤ x.c.stop) : i * x.M.chunk < 2 ^ 64 :=
   Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (hi.trans hx.claim.2.1)) hx.inv.steps
 
 omit [Host] hx in
-theorem accAt_start : x.accAt (x.c.start * x.M.chunk) = x.init := by
-  simp [Cx.accAt, fold]
+theorem accAt_start : x.accAt (x.c.start * x.M.chunk) = x.init :=
+  fold_range'_self uxor x.stepV x.init _
 
 end Cx
 
