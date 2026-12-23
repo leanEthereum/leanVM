@@ -234,6 +234,8 @@ theorem ret_step (h : x.Ok) (hp : Placed code k) {G G' : BitVec 64 → Prop} {σ
     {st2 : MachineState} (hpost : SinkPost x.rt x.H σ σ' mc.dmem st2.data.dmem)
     (hrel : SinkRel x.j (RtFrame x.Ss σ σ' 0 noLines noLines mc) st2.data.dmem
       (x.j.eff (x.first t) (x.rows (x.E t) t) mc.dmem))
+    (hfr : SameOutside mc.dmem st2.data.dmem fun p ↦ x.J p ∨ HeapAt x.H mc.dmem p ∨
+      HeapAt x.H st2.data.dmem p ∨ RtFrame x.Ss σ σ' 0 noLines noLines mc p)
     (hsaved : Saved mc st2.data) (hdf2 : st2.data.df = false) (hpc2 : st2.pc = retOf mc)
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + 30)) :
     Eventually (step1 Host.exe) (Out x k t) st2 := by
@@ -244,7 +246,7 @@ theorem ret_step (h : x.Ok) (hp : Placed code k) {G G' : BitVec 64 → Prop} {σ
     (fun p hp' ↦ ⟨h.sink_scratch ersp hp', hss _ (h.sink_scratch ersp hp')⟩) hJ
   rw [show x.j.eff (x.first t) (x.rows (x.E t) t) (x.E t) = x.E (t + 1) from (E_succ hd.lo).symm] at acc2
   have hsafe2 : ∀ p, Safe x.σ0 x.m0 x.J x.H p → ¬ scratch mc x.Ss p →
-      st2.data.dmem.get? p = mc.dmem.get? p := fun p hs hns ↦ safe_call h.seq acc hpost hrel hs hns
+      st2.data.dmem.get? p = mc.dmem.get? p := fun p hs hns ↦ safe_call acc hpost hfr hs hns
   have keep2 : ∀ p, x.Keep p → st2.data.dmem.get? p = x.m0.dmem.get? p := fun p hp' ↦
     (hsafe2 p (h.keep_safe hp') fun hsc ↦ h.keep_not_scratch hp' (h.sink_scratch ersp hsc)).trans (keepc p hp')
   have pushed2 : x.Pushed st2.data.dmem := pushed_of hd.pushed fun i h8 h32 ↦ by
@@ -424,7 +426,7 @@ theorem call_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
   have hxl := length_rows (x := x) (x.E t) t
   -- The sink's invariant and the block's readiness, from the calls' effects.
   obtain ⟨hinv, hdone, hfits, hpre⟩ := h.seq.transfer _ mc.dmem (x.E t)
-    (fun p hp' ↦ ⟨acc.offJ p hp', acc.offH p hp'⟩) acc.rel
+    (fun p hp' ↦ ⟨acc.offJ p hp', fun ⟨b, hb, hin⟩ ↦ acc.offH p hp' b hb hin⟩) acc.rel
   obtain ⟨hd0, hf0, hp0⟩ := hR.2 t (Nat.le_refl _) hd.hi
   have hJ : ∀ p, x.J p → ¬ x.σ0.own p ∧ (x.m0.dmem.get? p).isSome := fun p hp' ↦ h.j_ok hp'
   have hstk : ∀ p, scratchRet mc x.Ss p → scratchRet x.m0 x.S p := fun p hp' ↦ h.sink_stack ersp hp'
@@ -473,8 +475,8 @@ theorem call_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
     fun i hi ↦ acc.safe_not_own (h.rs_safe (hrow i hi)), hgot,
     fun i hi hj ↦ h.rsJ _ (hrow i hi) hj⟩
   refine (hpreS.bind fun st2 hst2 ↦ ?_)
-  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost⟩, hsaved, hdf2⟩⟩ | hstop
-  · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hrel hsaved hdf2 hpc2 hrsp2 hpc.2
+  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2⟩⟩ | hstop
+  · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hrel hfr hsaved hdf2 hpc2 hrsp2 hpc.2
   · exact .done _ (.inl hstop)
 
 end
