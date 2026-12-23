@@ -384,6 +384,11 @@ theorem colsLabel_5 : colsLabel 5 =
     "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej5_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuitjENCINvMBO_BL_10wrap_mut_1By_NCINvNtCs2L9M1WNSt1a_8verifier6layout4colsKBA_E0E0EB22_" := by
   simp [colsLabel]
 
+omit [Host] in
+theorem colsLabel_3 : colsLabel 3 =
+    "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej3_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuitjENCINvMBO_BL_10wrap_mut_1By_NCINvNtCs2L9M1WNSt1a_8verifier6layout4colsKBA_E0E0EB22_" := by
+  simp [colsLabel]
+
 /-- **The first `cols`**, from `gN` to `gC9`: `pc`, `fp`, `o_c`, `o_d`, `o_f`, `v_cond`, `v_pc`, `v_fp`, `b`. -/
 theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
