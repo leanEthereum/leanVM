@@ -382,6 +382,22 @@ theorem setColumnNames_rs :
       (∀ t ∈ setColumnNames, t ∈ tablesRodata) ∧ (setColumnNames.map (·.1)).Nodup := by
   decide
 
+/-- `OUTPUT_WINDOWS` as `output_word_windows` reads it: per output word its windows padded with zero ones to two, as
+words `(slot, from, len, to)`, then the words' window counts. -/
+def outputWindowsWords : List Nat :=
+  (List.range outputWordsCountRs).flatMap (fun w =>
+    let ws := outputWordWindowsRs w
+    (ws ++ List.replicate (2 - ws.length) (⟨0, 0, 0, 0⟩ : LeanVM.Protocol.Verifier.Window)).flatMap fun x =>
+      [x.slot, x.fromBit, x.len, x.toBit]) ++
+    (List.range outputWordsCountRs).map fun w => (outputWordWindowsRs w).length
+
+omit [Host] in
+/-- **`OUTPUT_WINDOWS`' words are the model's windows** (`outputWordWindowsRs`), each word with at most two, so that
+the `KECCAK` padding's loop does not panic (`cmpq $3`). -/
+theorem outputWindowsTable_rs :
+    outputWindowsTable = outputWindowsWords ∧ ∀ w < outputWordsCountRs, (outputWordWindowsRs w).length ≤ 2 :=
+  ⟨by decide +kernel, by decide +kernel⟩
+
 omit [Host] in
 /-- `ARITH_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
 (`arithColumnsRs`), each name under a label of its own. -/

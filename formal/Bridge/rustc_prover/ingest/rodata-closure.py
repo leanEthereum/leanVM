@@ -94,6 +94,7 @@ class Asm:
         align = 1  # the last `.p2align` of the section, with `off` the bytes emitted since it
         off = 0
         label = None
+        objects: set[str] = set()  # the `.type …,@object` symbols: a Rust `static` read as data, like `OUTPUT_WINDOWS`
         with open(path, encoding="utf-8", errors="replace") as f:
             for n, raw in enumerate(f, 1):
                 line = raw.rstrip("\n")
@@ -117,6 +118,8 @@ class Asm:
                         off = 0
                     elif op == ".type":
                         sym, _, kind = arg.partition(",")
+                        if kind.strip() == "@object":
+                            objects.add(sym.strip())
                         if kind.strip() == "@function":
                             func = sym.strip()
                             self.reads.setdefault(func, {})
@@ -136,7 +139,7 @@ class Asm:
                     continue
                 if line.endswith(":") and not line.startswith("#"):
                     name = line[:-1]
-                    if name.startswith((".LCPI", ".Lanon.", ".Lswitch.table.")):
+                    if name.startswith((".LCPI", ".Lanon.", ".Lswitch.table.")) or name in objects:
                         label = name
                         # LLVM aligns the first constant of a run; the next ones sit after the bytes before them
                         eff = min(align, off & -off) if off else align
