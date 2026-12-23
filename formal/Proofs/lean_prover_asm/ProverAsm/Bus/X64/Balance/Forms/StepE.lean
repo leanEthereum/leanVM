@@ -70,7 +70,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 `78 + s`), among the blocks `L`, in the leaf's memory. -/
 theorem side_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ s 5) (PZ rt S σ0 m0 a X s 5) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ s 5) (PZ rt S σ0 m0 a X s 5) g st)
     {σ : RtState} {Lt Lo : List (BitVec 64 × Nat)}
     (hs : StateOk rt S σ0 m0 a X σ (((g 200, 24 * wd 5) :: Lt ++ [(g (78 + s), 432)]) ++ Lo) g st.data)
     (hside : SidesOk st.data.dmem Lo g s) (hb16 : (g (78 + s)).toNat % 16 = 0) (hcur : CurOk st.data.dmem Lt g 5)
@@ -164,14 +164,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 finished, to `cM (s + 1)` with `PM (s + 1)`. -/
 theorem malloc_cM (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     {s : Nat} (hs2 : s < 2) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ s 5) (PZ rt S σ0 m0 a X s 5) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ s 5) (PZ rt S σ0 m0 a X s 5) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match ((cZ s 5).envAt k g st.data) Sy st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok ((cZ s 5).envAt k g st.data) k st1 (.call l i)) (hl : l = "malloc")
     (hi : (cM (s + 1)).i = i)
     (hok : callChk [(78 + s, .ptr 8 0)] [(.rax, 201)] (cZ s 5) (cM (s + 1)) 8 Sy (limZ 5) [(.rdi, .lit 432)] = true)
     (hz : zeroOrKeep Sy 9 (24 * wd 5) (24 * wd 5 - 24) = true)
     (hf : wordsChk Sy true (blockW 5) = true ∧ wordsChk Sy false (formW 5 (.ptr 9 0)) = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM (s + 1))
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM (s + 1))
       (PM rt S σ0 m0 a X (s + 1)) g st2) st1 := by
   subst hl
   have hS : fsz ≤ S := by omega
@@ -215,12 +215,12 @@ theorem edge_cD (halign : ∀ {c : Cut2} {g : Nat → BitVec 64} {d : MachineDat
       (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) →
       ∀ q ∈ alignD, (q.1.eval (c.envAt k g d)).toNat < q.2)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st)
     {Sy : SState} (hm : Match ((cZ 2 5).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cD 0).i))
     (hok : edgeChk [(34, .lit 0), (35, .lit 8), (36, .lit 0), (80, .ptr 8 0)] (cZ 2 5) (cD 0) 7 Sy (limZ 5) = true)
     (hz : zeroOrKeep Sy 9 (24 * wd 5) (24 * wd 5 - 24) = true)
     (hf : wordsChk Sy true (blockW 5) = true ∧ wordsChk Sy false (formW 5 (.ptr 9 0)) = true) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD 0) (PD rt S σ0 m0 a X)
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cD 0) (PD rt S σ0 m0 a X)
       (gOf [(34, .lit 0), (35, .lit 8), (36, .lit 0), (80, .ptr 8 0)] ((cZ 2 5).envAt k g st.data)) st' := by
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hb16, Lt, hLc, hcur, hal8, hnz, hby⟩ := hA.p
   subst hLc
@@ -259,8 +259,8 @@ theorem edge_cD (halign : ∀ {c : Cut2} {g : Nat → BitVec 64} {d : MachineDat
 /-- Side 0's end, then side 1's `malloc`. -/
 theorem step_cZ05 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 1)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 1)
       (PM rt S σ0 m0 a X 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ05 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => malloc_cM (s := 0) hmal hSr h (by decide) hA hm hpc rfl rfl wZ05_ok wZ05_z wZ05_f, trivial⟩
@@ -268,8 +268,8 @@ theorem step_cZ05 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz
 /-- Side 1's end, then side 2's `malloc`. -/
 theorem step_cZ15 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 2)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 2)
       (PM rt S σ0 m0 a X 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ15 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => malloc_cM (s := 1) hmal hSr h (by decide) hA hm hpc rfl rfl wZ15_ok wZ15_z wZ15_f, trivial⟩
@@ -279,8 +279,8 @@ theorem step_cZ25 (hp : Placed code k) (halign : ∀ {c : Cut2} {g : Nat → Bit
       (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) →
       ∀ q ∈ alignD, (q.1.eval (c.envAt k g d)).toNat < q.2)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD 0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cD 0)
       (PD rt S σ0 m0 a X) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ25 ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, edge_cD halign h hS hA hm hpc wZ25_ok wZ25_z wZ25_f⟩, trivial⟩

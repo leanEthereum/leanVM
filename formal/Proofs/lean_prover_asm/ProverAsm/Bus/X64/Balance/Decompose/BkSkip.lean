@@ -60,7 +60,7 @@ theorem cBk_base {s : Nat} {g : Nat → BitVec 64} {d : MachineData} {r : Nat} {
 /-- **The owner entry's tag's byte zero** at `cBk s`: `owners[s][b]` is `None`. -/
 theorem owner_none {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H (cBk s) P g st) (h81 : (g 81).toNat = b)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (h81 : (g 81).toNat = b)
     (hb : b < (sideOwners a s).length)
     (hown : OptPairAt st.data.dmem (off (g 88) (24 * b)) (sideOwners a s)[b])
     (htag : ((cBk s).envAt k g st.data).load 9 0 1 = 0) : (sideOwners a s).getD b none = none := by
@@ -90,7 +90,7 @@ theorem owner_none {s b : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : 
 /-- **The block's count's word zero** at `cBk s`: block `b` has no coordinates. -/
 theorem coords_nil (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H (cBk s) P g st) (hin : InputsKept a m0 st.data.dmem)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H (cBk s) P g st) (hin : InputsKept a m0 st.data.dmem)
     (hb : b < (sideBlks a s).length) (h85 : g 85 = off (sideBlocks m0 s).1 (40 * b)) (h92 : g 92 = 0) :
     ((sideBlks a s)[b]'hb).coords = [] := by
   obtain ⟨⟨p, ⟨cap, -, -, h16, -⟩, -⟩, -⟩ := (side_blocks h hs hin).2 b hb
@@ -107,10 +107,10 @@ theorem coords_nil (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} 
 /-- **A `None` block with no coordinates**: from `cBk s` back to the blocks loop's head, `PBk s b` to `PH s b`. -/
 theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st) {Sy : SState}
     (hm : Match ((cBk s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cH s).i))
     (hok : cBkHChk s Sy = true) (h92 : g 92 = 0) (htag : ((cBk s).envAt k g st.data).load 9 0 1 = 0) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st' := by
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st' := by
   simp only [cBkHChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p

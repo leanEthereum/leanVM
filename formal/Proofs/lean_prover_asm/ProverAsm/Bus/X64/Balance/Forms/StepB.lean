@@ -93,12 +93,12 @@ theorem cB0n_regions (g : Nat → BitVec 64) : cB0n.regions g =
 
 /-- **Side 0's block and the spans, new at `cB0n`.** -/
 theorem fresh_cB0n (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st)
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st)
     (hreg : RegOk σ0 S m0 (cM 0) entryRs g []) {d' : MachineData} {σv : List (Nat × Sym)} {g' : Nat → BitVec 64}
     (hv : GOk σv [] ((cM 0).envAt k g st.data) g') (hinh : inherits σv [] (cM 0).toCut cB0n.toCut 7 = true)
     (h17 : g' 17 = g 17) (h5 : g' 5 = g 5) (h29 : g' 29 = spansAt m0) (hin : InputsKept a m0 d'.dmem)
     {σ : RtState} (hnb : NewBlk σ0 m0 σ d' (g' 78) 432) :
-    Fresh2 m0 d' (Out σ0 S pool wp T sc m0) cB0n g' 7 := by
+    Fresh2 m0 d' (Out σ0 S pool wp T sc a m0) cB0n g' 7 := by
   have hnew : ∀ i < 432, σ0.own (g' 78 + BitVec.ofNat 64 i) ∨ Unm m0 (g' 78 + BitVec.ofNat 64 i) :=
     fun i hi => (hnb.2.2 i hi).1
   have hsp : ∀ i < 96, a.inputs (spansAt m0 + BitVec.ofNat 64 i) := fun i hi => spans_inputs h hi
@@ -188,10 +188,10 @@ theorem nz201 {env : Env} {c : SBool} {b : Bool} (hc : CondsOk env [(c, b)])
 /-- **Side 0's block**: the null test's fall-through from `cM 0` (RAX nonzero) is at `cB 0` with `PB 0`. -/
 theorem null_cB0 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st)
     (hm : Match ((cM 0).envAt k g st.data) wM0.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + 3474))
     (hnz : g 201 ≠ 0) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0)
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0)
       (gOf [(78, .var 201)] ((cM 0).envAt k g st.data)) st' := by
   have hreg : ∀ L, RegOk σ0 S m0 (cM 0) entryRs g L := fun _ =>
     regOk_of h hA (ext := []) rfl rfl (fun _ hx => by cases hx) (no_blk (by decide))
@@ -213,9 +213,9 @@ theorem null_cB0 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
 /-- **Side 0's null test**: from `cM 0`, a panic's stop or `cB 0` with `PB 0`. -/
 theorem step_cM0 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st) st :=
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wM0 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wM0_ok.1) (by decide) hpc).mono
       fun _ h => .inl h,
@@ -227,10 +227,10 @@ theorem step_cM0 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
 by `hok`) is at `cB s` with `PB s`. -/
 theorem null_cBs (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs1 : s = 1 ∨ s = 2)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM s) (PM rt S σ0 m0 a X s) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM s) (PM rt S σ0 m0 a X s) g st) {Sy : SState}
     (hm : Match ((cM s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cB s).i))
     (hnz : g 201 ≠ 0) (hok : edgeChk [(78 + s, .var 201)] (cM s) (cB s) 8 Sy [] = true) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB s) (PB rt S σ0 m0 a X s)
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB s) (PB rt S σ0 m0 a X s)
       (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) st' := by
   have hrs : (cM s).rs = c0.rs ++ [(29, 96)] := by rcases hs1 with rfl | rfl <;> rfl
   have h29 : g 29 = spansAt m0 := args_ofNat h hA.p.2.1 (k := 6) (by decide)
@@ -263,9 +263,9 @@ theorem nz_test {env : Env}
 /-- **Side 1's null test**: from `cM 1`, a panic's stop or `cB 1` with `PB 1`. -/
 theorem step_cM1 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 1) (PM rt S σ0 m0 a X 1) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 1) (PM rt S σ0 m0 a X 1) g st) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st) st :=
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wM1 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wM1_ok.1) (by decide) hpc).mono
       fun _ h => .inl h,
@@ -274,9 +274,9 @@ theorem step_cM1 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
 /-- **Side 2's null test**: from `cM 2`, a panic's stop or `cB 2` with `PB 2`. -/
 theorem step_cM2 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 2) (PM rt S σ0 m0 a X 2) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 2) (PM rt S σ0 m0 a X 2) g st) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st) st :=
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wM2 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wM2_ok.1) (by decide) hpc).mono
       fun _ h => .inl h,

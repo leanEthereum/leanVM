@@ -139,7 +139,7 @@ wrapping, apart from the frame and the result (the other regions, the GOT slots,
 memory. -/
 theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64}
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 fsz) (h5 : g 5 = reg m0 .rdi) (h28 : g 28 = ownersAt m0)
-    {d : MachineData} (hin : InputsKept a m0 d.dmem) : Fresh2 m0 d (Out σ0 S pool wp T sc m0) (cO s) g 7 := by
+    {d : MachineData} (hin : InputsKept a m0 d.dmem) : Fresh2 m0 d (Out σ0 S pool wp T sc a m0) (cO s) g 7 := by
   intro r hr b n hb
   have hb' := hb
   rw [Cut.regions_get, cO_rs, c0_rs] at hb'
@@ -200,10 +200,10 @@ theorem alignD_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
 /-- **From the sides loop's head to `cO s`**: the label, then the owners as region 7; the facts kept. -/
 theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64}
     {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
     (hm : Match ((cD s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cO s).i))
     (hok : cDChk s Sy = true) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st' := by
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st' := by
   simp only [cDChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p
@@ -236,9 +236,9 @@ theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
 theorem cO_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st') st := by
+      (fun st' => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st') st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD0 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩

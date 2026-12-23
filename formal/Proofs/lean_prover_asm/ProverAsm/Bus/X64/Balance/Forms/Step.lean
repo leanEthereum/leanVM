@@ -110,7 +110,7 @@ null (`hQ`); at `B` its facts `P'` from `StateOk` with the result's block, the o
 alignment and the direction flag clear (`hP`). -/
 theorem alloc_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
     {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) A P g st) (h0 : A.rs[0]? = some (17, fsz + 72))
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) (h0 : A.rs[0]? = some (17, fsz + 72))
     (hdf : st.data.df = false) {L : List (BitVec 64 × Nat)} {σ : RtState} (hreg : RegOk σ0 S m0 A entryRs g L)
     (hs : StateOk rt S σ0 m0 a X σ L g st.data)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
@@ -124,7 +124,7 @@ theorem alloc_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     (hi : B.i = i) {σv : List (Nat × Sym)} {j p : Nat} {lim : List (Nat × Nat × Nat)} {args : List (Reg64 × Sym)}
     (hok : callChk σv [(.rax, j)] A B p Sy lim args = true) (hσv : ∀ q ∈ σv, 78 ≤ q.1) (hj : 78 ≤ j)
     (hfr : ∀ st2 : MachineState,
-      Fresh2 m0 st2.data (Out σ0 S pool wp T sc m0) B (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) p)
+      Fresh2 m0 st2.data (Out σ0 S pool wp T sc a m0) B (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) p)
     (hal : ∀ st2 : MachineState, ∀ q ∈ B.aliases,
       q.1.eval (B.envAt k (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
@@ -137,7 +137,7 @@ theorem alloc_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →
       (reg st2.data .rax ≠ 0 → al (reg st2.data .rax)) → st2.data.df = false →
       P' (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) B P'
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B P'
       (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   have hS : fsz ≤ S := by omega
   simp only [callChk, Bool.and_eq_true, beq_iff_eq] at hok

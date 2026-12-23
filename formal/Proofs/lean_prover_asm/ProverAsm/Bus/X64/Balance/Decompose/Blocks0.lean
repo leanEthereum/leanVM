@@ -94,7 +94,7 @@ theorem psideO_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       Prop}
     {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g g' : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
     (h0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72))
     (hP : PSide rt S σ0 m0 a s Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy limO = true) (hg : ∀ j < 81, g' j = g j)
@@ -122,11 +122,11 @@ theorem region0 {c : Cut2} (h0 : c.rs[0]? = some (17, fsz + 72)) {g : Nat → Bi
 /-- **The side's end, a side with no blocks** (`cS s`, its count `g (58 + 7 s)` zero): the sides loop's pass done. -/
 theorem cS_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
     (hm : Match ((cO s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cS s).i))
     (hok : edgeOk2 [] (cO s) (cS s) 7 Sy limO = true)
     (hcv : ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cS s)) = true) (h58 : g (58 + 7 * s) = 0) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st' := by
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st' := by
   have hw : writesWithin Sy limO = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2

@@ -135,7 +135,7 @@ theorem lim_byte [Host] (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : f
 /-- **The runtime's state across a leaf** that writes `LimOk` ranges. -/
 theorem leaf_rt [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
-    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
     (hreg : RegOk σ0 S m0 A E g L) (hrt : RtAt rt σ0 m0 σ st.data) (hB : Blocks σ0 m0 σ st.data L)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk A E lim = true) : RtAt rt σ0 m0 σ st'.data := by
@@ -154,7 +154,7 @@ theorem leaf_rt [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop
 /-- **The inputs across a leaf** that writes `LimOk` ranges. -/
 theorem leaf_inputs [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
-    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
     (hreg : RegOk σ0 S m0 A E g L) (hB : Blocks σ0 m0 σ st.data L)
     (hin : InputsKept a m0 st.data.dmem)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}

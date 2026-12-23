@@ -19,6 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Runtime.Fragment (not_apart)
 
 @[expose] public section
 
@@ -39,7 +40,7 @@ theorem nib_region : (nibAt, 16) ∈ tableRegions balanceRodata :=
 theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) :
     BytesAt m0.dmem nibAt reduceNibbles ∧ Mapped m0.dmem nibAt 16 ∧ NoWrap nibAt 16 ∧ nibAt.toNat % 16 = 0 ∧
       Apart nibAt 16 (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧ Apart nibAt 16 (reg m0 .rdi) 120 ∧
-      ∀ i < 16, ¬Out σ0 S pool wp T sc m0 (nibAt + BitVec.ofNat 64 i) := by
+      ∀ i < 16, ¬Out σ0 S pool wp T sc a m0 (nibAt + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, hrt, -, -, h72, -, -, -, -, -, -, -, -, hrod, -, hreg, hscp, -, -, hsafe, -⟩ := h
   obtain ⟨hby, ⟨hmap, hnw, hstk⟩, hal⟩ := hrod.1 _ nib_mem
   change BytesAt m0.dmem nibAt reduceNibbles at hby
@@ -53,15 +54,22 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   have hargs : (off (rspOf m0) 8).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by omega)
   have hlen : reduceNibbles.length = 16 := rfl
   rw [hlen] at hmap hnw hstk
-  have hin : (nibAt, 16) ∈ (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++
-      tableRegions balanceRodata) := List.mem_append_right _ nib_region
   have hreg' : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
-      (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++ tableRegions balanceRodata)) := by
+      (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ (balanceBlocks m0 a ++ (tableRegions balanceRodata ++
+        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])))) := by
     simpa [balanceArgs, List.append_assoc] using hreg
+  have hin : (nibAt, 16) ∈ (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ (balanceBlocks m0 a ++
+      (tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]))) :=
+    List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ nib_region))
   have hA : Apart (off (rspOf m0) 8) 64 nibAt 16 :=
     (List.pairwise_cons.mp hreg'.2).1 _ (List.mem_cons_of_mem _ hin)
   have hR : Apart (reg m0 .rdi) 120 nibAt 16 :=
     (List.pairwise_cons.mp (List.pairwise_cons.mp hreg'.2).2).1 _ hin
+  have hP : ∀ x ∈ a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)), Apart x.1 x.2 nibAt 16 := fun x hx =>
+    (List.pairwise_append.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hreg'.2).2).2).2.2 x hx _
+      (List.mem_append_right _ (List.mem_append_left _ nib_region))
+  have hPnw : ∀ x ∈ a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)), NoWrap x.1 x.2 := fun x hx =>
+    (hreg'.1 x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hx)))).1.1
   unfold stackOf Apart at hstk
   unfold Apart at hA
   unfold NoWrap at hnw
@@ -73,36 +81,16 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     unfold scratchRet at hs
     rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by omega)] at hs
     omega
-  have hoff' : ∀ i < 16, ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n (nibAt + BitVec.ofNat 64 i) :=
-    fun i hi n hn hs => hoff i hi (Nat.lt_of_lt_of_le hs hn)
   have hown : ∀ i < 16, ¬σ0.own (nibAt + BitVec.ofNat 64 i) ∧ ¬PoolMem pool wp T m0.dmem (nibAt + BitVec.ofNat 64 i) :=
     fun i hi => hsafe _ (List.mem_append_left _ nib_region) i hi
   refine ⟨hby, hmap, hnw, by rw [show tableAlign ".LCPI332_6" = 16 by decide] at hal; exact hal,
-    ?_, Or.comm.mp hR, fun i hi ho => ?_⟩
+    ?_, Or.comm.mp hR, fun i hi => not_out_of (hown i hi).1 (fun hsc => ?_) (hown i hi).2 (fun ⟨x, hx, hr⟩ => ?_)
+      (hoff i hi) (hmap i hi)⟩
   · unfold Apart
     rw [hlf]
     omega
-  · have hr : InRegions (balanceArgs m0 ++ ((reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) ++
-        balanceBlocks m0 a ++ tableRegions balanceRodata) (nibAt + BitVec.ofNat 64 i) :=
-      ⟨_, List.mem_append_right _ nib_region, inRange_off hi⟩
-    rcases ho with ho | hs | ⟨hd, -⟩
-    · exact (hown i hi).1 ho
-    · exact hoff' i hi _ (by omega) hs
-    · rcases hd with hs | ho | hu | hpm | (⟨j, hj, hc⟩ | ho | hu)
-      · exact hoff' i hi _ (by omega) hs
-      · exact (hown i hi).1 ho
-      · have := hmap i hi
-        rw [Option.isNone_iff_eq_none.mp hu] at this
-        cases this
-      · exact (hown i hi).2 hpm
-      · refine hscp _ ?_ hr
-        rcases hc with hc | hl
-        · exact ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self⟩, hc⟩
-        · exact ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
-      · exact (hown i hi).1 ho
-      · have := hmap i hi
-        rw [Option.isNone_iff_eq_none.mp hu] at this
-        cases this
+  · exact hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_right _ nib_region), inRange_off hi⟩
+  · exact not_apart (hPnw x hx) hnw hr (inRange_off hi) (hP x hx)
 
 end
 

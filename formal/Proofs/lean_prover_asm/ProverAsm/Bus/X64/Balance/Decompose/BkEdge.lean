@@ -95,7 +95,7 @@ theorem input_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz 
     (hn : 0 < n) (hnw : NoWrap x n) (hin : ∀ i < n, a.inputs (x + BitVec.ofNat 64 i)) {d : DataMem}
     (hd : InputsKept a m0 d) :
     Mapped d x n ∧ NoWrap x n ∧ Apart x n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
-      Apart x n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc m0 (x + BitVec.ofNat 64 i) :=
+      Apart x n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (x + BitVec.ofNat 64 i) :=
   ⟨fun i hi => by rw [hd _ (hin i hi)]; exact (input_facts h (hin i hi)).2.2, hnw,
     inputs_apart_frame h hS hn hnw hin, inputs_apart_res h hn hnw hin, fun i hi => input_not_out h (hin i hi)⟩
 
@@ -104,8 +104,8 @@ theorem fresh_bk {s : Nat} {g : Nat → BitVec 64} {d : MachineData}
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 fsz) (h5 : g 5 = reg m0 .rdi)
     (hnew : ∀ r, 7 ≤ r → ∀ b n, ((cBk0 s).regions g)[r]? = some (b, n) →
       Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
-        Apart b n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc m0 (b + BitVec.ofNat 64 i)) :
-    Fresh2 m0 d (Out σ0 S pool wp T sc m0) (cBk0 s) g 7 := by
+        Apart b n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i)) :
+    Fresh2 m0 d (Out σ0 S pool wp T sc a m0) (cBk0 s) g 7 := by
   intro r hr b n hb
   obtain ⟨hm, hnw, hf, hres, ho⟩ := hnew r hr b n hb
   have hr10 : r < 10 := Classical.byContradiction fun hc => by
@@ -173,13 +173,13 @@ theorem bk_aliases {s : Nat} {g : Nat → BitVec 64} {d : MachineData} (h140 : g
 the layout's `μ`, `owners[s]` nonempty: `PBk s 0`. -/
 theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
     (hm : Match ((cO s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cBk0 s).i))
     (hok : edgeOk2 (σO s) (cO s) (cBk0 s) 7 Sy limO = true)
     (hcv : ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s)) = true)
     (h56 : g 56 = g (45 + 4 * s)) (h58 : g (58 + 7 * s) ≠ 0)
     (hown : ((cO s).envAt k g st.data).load 7 (24 * s + 16) 8 ≠ 0) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s 0)
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s 0)
       (gOf (σO s) ((cO s).envAt k g st.data)) st' := by
   have hP := hA.p
   have hw : writesWithin Sy limO = true := by
@@ -282,8 +282,8 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
 `cBk s`. -/
 theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hB : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s 0) g st) :
-    ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g' st := by
+    (hB : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s 0) g st) :
+    ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g' st := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hB.p
   obtain ⟨hlen, -, h85, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
@@ -318,10 +318,10 @@ theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : 
 with no blocks (`cS s`, `PDec (s + 1)`), or its first block (`cBk s`, `PBk s 0`). -/
 theorem cO_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st) ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g st) st := by
+      (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st) ∨
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g st) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO0 ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO0_ok).1) (by decide)

@@ -54,8 +54,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 the frame, the run is at `cM 0` with `PM 0`. -/
 theorem step_cS (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) cS (PS rt σ0 m0 a X) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM 0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cS (PS rt σ0 m0 a X) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM 0)
       (PM rt S σ0 m0 a X 0) g st) st := by
   obtain ⟨hdf, hin, h29, σ, hrt, hX⟩ := hA.p
   have hs : StateOk rt S σ0 m0 a X σ [] g st.data := ⟨hrt, hA.kept, Snap.init hX, Blocks.nil, hin⟩
