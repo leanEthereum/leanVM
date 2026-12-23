@@ -120,7 +120,8 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
         sc.regions T) (a.windowRows / 2 ^ k) ∧
-    HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d ∧ HeapIgnores H (InRegions (transformWrites d a sc))
+    HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d ∧ HeapIgnores H (InRegions (transformWrites d a sc)) ∧
+    ∀ p, Jb p → (d.dmem.get? p).isSome
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
 base with the runtime after the dispatches so far. -/
@@ -174,7 +175,8 @@ def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc 
     DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } [] lines' d d' →
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
-      InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p) →
+      InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p ∨
+      InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 p) →
     JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
@@ -953,7 +955,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
       OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
-        st1.data ∧
+        st1.data ∧ WordAt st1.data.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
       TransformPre rt Sr σ T pool wp cell { sc with lines := lines }
         (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H st1.data := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, σ, lines, ev, tb, hrt, hnl, hfb, hlb, hal, hJ⟩ := hA.p
@@ -996,7 +998,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     (hs1.mono fun a ha => ⟨prot_frame h hS8 (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) (by decide) ha).2⟩)
   refine ⟨σ, lines, ev, tb, hrt1, ⟨hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
-    (hft r hr hn).2⟩⟩, hfb1, hlb, hJ1, ?_⟩
+    (hft r hr hn).2⟩⟩, hfb1, hlb, hJ1, (inline_leaf h hSr hrt1 hrsp hfs hk1).2.2.2.2, ?_⟩
   -- the registers and the words `wL` wrote
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
   have hrsi : reg st1.data .rsi = frameAt m0 1712 := reg_frame hA hrs hm rsi rfl
@@ -1028,7 +1030,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   have hSK : SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
       j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1
-  obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sHI⟩ := hSK
+  obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sHI, sJM⟩ := hSK
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
   have e48 : g 48 = BitVec.ofNat 64 (g 48).toNat := ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl
   have hpow : 2 ^ (codeLogOf m0 - b) * 2 ^ b = 2 ^ codeLogOf m0 := by
@@ -1085,7 +1087,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c40 => exact fun p hp => sShared p (DispatchReads.panic_or_shared hp)
   case c41 => exact sAdm
   case c42 => exact sHR
-  case c43 => exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1⟩
+  case c43 => exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1, sJM⟩
   case w1 => exact U (jj := 328) rfl (by decide) w328
   case w2 =>
     show UsizeAt _ (off (frameAt m0 320) 8) _

@@ -1210,6 +1210,11 @@ theorem sinkJob_composes : sinkJob.Composes jobBytes jobHeap fun _ ↦ False := 
     fun d d' h hI i hi ↦ ?_, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ _ h ↦ h, fun _ _ _ _ h ↦ h,
     fun _ _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ _ _ _ ↦ trivial,
     fun d d' h _ _ hp ↦ ⟨hp.1, h 0x61000 (.inl j0) ▸ hp.2⟩, fun _ _ h _ _ hp ↦ h ▸ hp,
+    fun R d e d' e' (h : d = e) h1 h2 h3 _ ↦ Std.ExtHashMap.ext_getElem? fun p ↦ by
+      simp only [← Std.ExtHashMap.get?_eq_getElem?]
+      by_cases hR : R p
+      · exact h3 p hR
+      · rw [h1 p hR, h2 p hR, h],
     fun G F _ _ m e m' _ _ _ ⟨_, he, h1⟩ ⟨_, hw, h2⟩ ↦ ⟨wr e, rfl, fun p hp ↦ ?_⟩⟩
   · show (wr d).get? p = d.get? p
     rw [get?_wr]; split
@@ -1320,7 +1325,7 @@ theorem transform_pre :
     fun _ _ _ ↦ rfl,
     ⟨fun b hb ↦ by simp [jobHeap] at hb; subst hb; exact ⟨by simp [σ], fun _ ↦ jobBytes_offRt⟩,
       fun b hb p hp hs ↦ by simp [jobHeap] at hb; subst hb; exact jobBytes_off_stack hs hp⟩,
-    fun _ _ _ ↦ rfl, stackOffLive_of (by decide)⟩
+    fun _ _ _ ↦ rfl, stackOffLive_of (by decide), fun p hp ↦ sinkJob_composes.mapped _ p mapped_jobBytes hp⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]

@@ -207,22 +207,46 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
 
-/-- **A job whose claims keep the live blocks**: the trampoline's contract (`JobSpec`) with, on
-every claim, the live heap blocks after it those before it (`σ'.live = σ.live`): the claim frees no
-block, and every block it allocates it frees before it returns; and each block live after it that
-was a scratch line before it is a scratch line after it (`NewLiveIn` with no `extra`): the claim
-hands no scratch line to the job. -/
-def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+/-- **The trampoline's contract with a bound on the blocks a claim leaves live** (`Live`, of the
+runtime's states `σ`, `σ'`, the lines `lines`, `lines'` and the memory after the claim): `JobSpec`
+with `Live` on every claim. `KeepsLiveJob` and `HeapKeepsJob` are its two instances. -/
+def JobSpecLive [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (Live : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → DataMem → Prop) :
+    Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ HeapPre S σ T tbs off lines H m ∧
       RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-      σ'.live = σ.live ∧ NewLiveIn σ σ' T lines lines' [])
+      Live σ lines σ' lines' m'.dmem)
+
+/-- **A job whose claims hand out no block they keep but scratch lines**: the trampoline's contract
+(`JobSpecLive`) with, on every claim, each block live after it that was not live before it or was a
+scratch line before it a scratch line after it (`NewLiveIn` with no `extra`). A claim may regrow its
+worker's scratch line (the transpose's `do_reserve_and_handle`, the gathered pass's `with_scratch`:
+`GrownPost` frees the old line and hands out the new one), so the live blocks after it need not be
+those before it; every block but the old lines stays live (`RtStep`). -/
+abbrev KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  JobSpecLive rt S T tbs off job cell Inv J Ready eff Same H
+    fun σ lines σ' lines' _ ↦ NewLiveIn σ σ' T lines lines' []
+
+/-- **A job whose claims keep the blocks they hand out in the job's heap**: the trampoline's contract
+(`JobSpecLive`) with, on every claim, each block live after it and not before it in the job's heap
+after it (as the sink's calls, `SinkSpec`, keep the blocks they allocate in `H`) or a worker's scratch line
+after it (a claim may regrow its worker's line: the deep pass's deferred run). -/
+abbrev HeapKeepsJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  JobSpecLive rt S T tbs off job cell Inv J Ready eff Same H
+    fun σ _ σ' lines' d ↦ ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H d ∨ ∃ i < T, b = lineBlock (lines' i)
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/

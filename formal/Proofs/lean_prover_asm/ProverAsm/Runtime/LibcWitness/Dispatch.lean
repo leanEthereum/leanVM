@@ -127,7 +127,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     by_cases hK : Keep
     · exact fun cl hc σ lines m hm => (hKeep hK cl hc σ lines m hm).mono fun _ h =>
         h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
-          ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6.2⟩
+          ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6⟩
     · exact fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
         h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ =>
           ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
