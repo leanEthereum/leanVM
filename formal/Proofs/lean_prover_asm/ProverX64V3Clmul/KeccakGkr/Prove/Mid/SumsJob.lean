@@ -24,22 +24,6 @@ open ProverAsm.Statement.Commit (UsizeAt)
 
 public section
 
-/-- A byte in `n` bytes of a `capBl` block of `size`-byte entries, `len ≤ cap` of them, is in the
-block. -/
-theorem capBl_byte {a cap : BitVec 64} {size len : Nat} (hl : len ≤ cap.toNat) {p : BitVec 64}
-    {n : Nat} (hn : n ≤ size * len) (hp : InRange a n p) : ∃ b ∈ capBl a cap size, InRange b.1 b.2 p := by
-  unfold capBl
-  by_cases h0 : cap = 0
-  · subst h0
-    simp only [BitVec.toNat_zero, Nat.le_zero] at hl
-    subst hl
-    unfold InRange at hp
-    omega
-  · simp only [h0, ↓reduceIte, List.mem_singleton, exists_eq_left]
-    unfold InRange at hp ⊢
-    have : size * len ≤ size * cap.toNat := Nat.mul_le_mul_left _ hl
-    omega
-
 variable [Host] {c : Call} {g : Nat → BitVec 64} {tns : List (BitVec 64 × BitVec 64)}
   {d0 : MachineData}
 
