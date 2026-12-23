@@ -7,8 +7,9 @@ public import ProverAsm.Commit.X64.RunLayers.Driver.StepLone
 # `run_layers`' driver: the lone-layer sweep's live loop
 
 `c229_step` from a run's first row, `c236_step` within a run, `c227_step` after a run's call: the generic
-steps (`LiveStep`) on this sweep's walks, with the lone-layer closure's contract (`LoneSpec`, a hypothesis). A run's
-rows out of order reach the panic block `295` (`wP295`).
+steps (`LiveStep`) on this sweep's walks, with the lone-layer closure's contract (`LoneSpec`, a hypothesis). The panic
+block `295`, `split_at`'s check that a run fits in the rows left, is unreachable: a run is shorter than the rows left
+(`RunP`).
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Driver
@@ -38,23 +39,21 @@ theorem c229_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224
       rsp rdi rsi k229 hc.1).mono fun _ hs => hs.imp_right .inr
   · exact .done _ (.inr (.inl (lv_edge h (by omega) rfl rfl rfl rfl rfl rfl hA hm hpc e229b v229b hc.1)))
 
-/-- **From `c236`**, within a run: the run's call at its end or its last row, the next row, or the panic block
-`295`. -/
+/-- **From `c236`**, within a run: the run's call at its end or its last row, or the next row. -/
 theorem c236_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) (hlone : LoneSpec s2Label Sc)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH c236 (RunP 1 S a m0) g st) :
     Eventually (step1 Host.exe) (fun s ↦
       (∃ g', At2 k m0 224 (Out S a m0) NoH c227 (EndP 1 S a m0) g' s ∧ μEnd a g' < μRun a g) ∨
       (∃ g', At2 k m0 224 (Out S a m0) NoH c236 (RunP 1 S a m0) g' s ∧ μRun a g' < μRun a g) ∨ AtStop s) st := by
-  have hR0 : (c236.regions g)[0]? = some (fb m0, 232) := by
-    rw [lvR rfl hA.fixed.base_eq hA.p.1.2.1]; rfl
   obtain ⟨rspa, rdia, rsia⟩ := r236a
   obtain ⟨rspc, rdic, rsic⟩ := r236c
   have hclo := lone_clo h hSc hlone hA.p.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) w236 ⟨trivial, rfl, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+  refine ⟨fun _ ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (At2.stop hA hm hp wP295 (by simp [stopEntries]) hpc s236 hR0 (by decide) (by decide)).mono
-      fun _ hs => .inr (.inr hs)
+  · obtain ⟨-, -, -, -, -, -, -, h29l, -⟩ := hA.p
+    exact absurd (cond_above (x := .var 29) (y := .var 28) (ofNat_of_toNat rfl) (ofNat_of_toNat rfl)
+      (by exact (g 29).isLt) (by exact (g 28).isLt) hc.1) (Nat.lt_asymm h29l)
   · exact (run_end (A := c236) (B := c227) (lbl := s2Label) h hSc rfl rfl rfl rfl (caps := capsL) (by decide) hclo hA hm hpc e236a c236a rspa rdia rsia k236a
       hc.2.1).mono fun _ hs => hs.imp_right .inr
   · exact .done _ (.inr (.inl (run_next h (by omega) rfl rfl rfl rfl rfl hA hm hpc e236b v236b hc.1 hc.2.1)))

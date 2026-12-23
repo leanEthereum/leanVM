@@ -73,7 +73,6 @@ theorem k173 : (swW ++ capsQ).all (fun w => w.r != 0 || (w.n == 8 &&
 theorem v173b : (c173.dirty ++ []).all (covered [(29, .lit 1), (30, .load 3 0 8), (31, .load 3 0 8),
     (32, rowAt (.var 27) (.lit 1))] [] c173 c180) = true := by decide +kernel
 
-theorem s180 : w180.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem c180a : (c180.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 29))] (exOf [] [])
     c180 c171) = true := by decide +kernel
 theorem r180a : w180.S1.reg .rsp = some (.ptr 0 0) ∧ w180.S1.reg .rdi = some (.ptr 0 56) ∧

@@ -7,8 +7,9 @@ public import ProverAsm.Commit.X64.RunLayers.Driver.StepOct
 # `run_layers`' driver: the radix-8 sweep's live loop
 
 `c117_step` from a run's first row, `c124_step` within a run, `c115_step` after a run's call: the generic steps
-(`LiveStep`) on this sweep's walks, with the radix-8 closure's contract (`OctSpec`, a hypothesis). A run's rows out of
-order reach the panic block `295` (`wP295`).
+(`LiveStep`) on this sweep's walks, with the radix-8 closure's contract (`OctSpec`, a hypothesis). The panic block
+`295`, `split_at`'s check that a run fits in the rows left, is unreachable: a run is shorter than the rows left
+(`RunP`).
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Driver
@@ -38,23 +39,21 @@ theorem c117_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224
       rsp rdi rsi k117 hc.1).mono fun _ hs => hs.imp_right .inr
   · exact .done _ (.inr (.inl (lv_edge h (by omega) rfl rfl rfl rfl rfl rfl hA hm hpc e117b v117b hc.1)))
 
-/-- **From `c124`**, within a run: the run's call at its end or its last row, the next row, or the panic block
-`295`. -/
+/-- **From `c124`**, within a run: the run's call at its end or its last row, or the next row. -/
 theorem c124_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) (hoct : OctSpec s0Label Sc)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH c124 (RunP 3 S a m0) g st) :
     Eventually (step1 Host.exe) (fun s ↦
       (∃ g', At2 k m0 224 (Out S a m0) NoH c115 (EndP 3 S a m0) g' s ∧ μEnd a g' < μRun a g) ∨
       (∃ g', At2 k m0 224 (Out S a m0) NoH c124 (RunP 3 S a m0) g' s ∧ μRun a g' < μRun a g) ∨ AtStop s) st := by
-  have hR0 : (c124.regions g)[0]? = some (fb m0, 232) := by
-    rw [lvR rfl hA.fixed.base_eq hA.p.1.2.1]; rfl
   obtain ⟨rspa, rdia, rsia⟩ := r124a
   obtain ⟨rspc, rdic, rsic⟩ := r124c
   have hclo := oct_clo h hSc hoct hA.p.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) w124 ⟨trivial, rfl, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+  refine ⟨fun _ ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (At2.stop hA hm hp wP295 (by simp [stopEntries]) hpc s124 hR0 (by decide) (by decide)).mono
-      fun _ hs => .inr (.inr hs)
+  · obtain ⟨-, -, -, -, -, -, -, h29l, -⟩ := hA.p
+    exact absurd (cond_above (x := .var 29) (y := .var 28) (ofNat_of_toNat rfl) (ofNat_of_toNat rfl)
+      (by exact (g 29).isLt) (by exact (g 28).isLt) hc.1) (Nat.lt_asymm h29l)
   · exact (run_end (A := c124) (B := c115) (lbl := s0Label) h hSc rfl rfl rfl rfl (caps := capsO) (by decide) hclo hA hm hpc e124a c124a rspa rdia rsia k124a
       hc.2.1).mono fun _ hs => hs.imp_right .inr
   · exact .done _ (.inr (.inl (run_next h (by omega) rfl rfl rfl rfl rfl hA hm hpc e124b v124b hc.1 hc.2.1)))

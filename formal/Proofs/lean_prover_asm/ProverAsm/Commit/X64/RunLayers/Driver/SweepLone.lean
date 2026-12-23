@@ -73,7 +73,6 @@ theorem k229 : (swW ++ capsL).all (fun w => w.r != 0 || (w.n == 8 &&
 theorem v229b : (c229.dirty ++ []).all (covered [(29, .lit 1), (30, .load 3 0 8), (31, .load 3 0 8),
     (32, rowAt (.var 27) (.lit 1))] [] c229 c236) = true := by decide +kernel
 
-theorem s236 : w236.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem c236a : (c236.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 29))] (exOf [] [])
     c236 c227) = true := by decide +kernel
 theorem r236a : w236.S1.reg .rsp = some (.ptr 0 0) ∧ w236.S1.reg .rdi = some (.ptr 0 56) ∧

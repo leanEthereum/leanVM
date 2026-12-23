@@ -73,7 +73,6 @@ theorem k117 : (swW ++ capsO).all (fun w => w.r != 0 || (w.n == 8 &&
 theorem v117b : (c117.dirty ++ []).all (covered [(29, .lit 1), (30, .load 3 0 8), (31, .load 3 0 8),
     (32, rowAt (.var 27) (.lit 1))] [] c117 c124) = true := by decide +kernel
 
-theorem s124 : w124.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem c124a : (c124.dirty ++ [(0, 0, 224)] ++ []).all (covered [(27, rowAt (.var 27) (.var 29))] (exOf [] [])
     c124 c115) = true := by decide +kernel
 theorem r124a : w124.S1.reg .rsp = some (.ptr 0 0) ∧ w124.S1.reg .rdi = some (.ptr 0 56) ∧

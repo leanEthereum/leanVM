@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Driver.StepBlk
-public import ProverAsm.Commit.X64.RunLayers.Driver.Stop
 
 /-!
 # `run_layers`' driver: the live loops, whatever the radix
@@ -122,6 +121,19 @@ theorem cond_eqS [Kraken.Labels] {E : Env} {x y : Sym} {u v : Nat} (hx : x.eval 
   have hb' : CmpOp.apply .eq .W64 (x.eval E) (y.eval E) = b := hb
   rw [hx, hy, eq64, beq_ofNat hu hv] at hb'
   exact hb'
+
+/-- An unsigned `above` test (`JA` after `CMP x, y`) of two words below `2^64`, taken. -/
+theorem cond_above [Kraken.Labels] {E : Env} {x y : Sym} {u v : Nat} (hx : x.eval E = BitVec.ofNat 64 u)
+    (hy : y.eval E = BitVec.ofNat 64 v) (hu : u < 2 ^ 64) (hv : v < 2 ^ 64)
+    (hb : (SBool.and (.not (.cmp .ult .W64 x y)) (.not (.cmp .eq .W64 x y))).eval E = true) : v < u := by
+  have hb' : (!CmpOp.apply .ult .W64 (x.eval E) (y.eval E) && !CmpOp.apply .eq .W64 (x.eval E) (y.eval E)) =
+      true := hb
+  rw [hx, hy, ult64, eq64, beq_ofNat hu hv, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu,
+    Nat.mod_eq_of_lt hv] at hb'
+  rcases Nat.lt_trichotomy v u with h | rfl | h
+  · exact h
+  · simp at hb'
+  · simp [h] at hb'
 
 /-- A negated test. -/
 theorem cond_not [Kraken.Labels] {E : Env} {c : SBool} {b : Bool} (h : (SBool.not c).eval E = b) :
