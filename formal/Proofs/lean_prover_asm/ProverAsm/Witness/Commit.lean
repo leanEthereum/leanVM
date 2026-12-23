@@ -202,7 +202,7 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
 other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
 `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `SCRATCH`'s `tls_index` at `0x68000` (its `@DTPOFF` `0`, the
-scratches' `off`). -/
+scratches' `off`); every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100), (scratchTlsIndexLabel, 0x68000),
@@ -229,6 +229,7 @@ vtables `vtC` from `0x90000`, `64` bytes apart, the rest at `0`; the GOT slot of
 instance labels : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
     else if l ∈ vtC.map (·.1) then Int64.ofNat (0x90000 + 0x40 * (vtC.map (·.1)).idxOf l)
+    else if l ∈ runtimeSyms then 0x401000
     else (commitLabelTab.lookup l).getD 0
 
 /-- Each table's region in the memory (`ents`). -/
@@ -398,8 +399,8 @@ def ents : List Ent := [
   -- `twiddle`'s tables.
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
-  -- The runtime's 13 GOT slots, each holding `0`.
-  (0, 104, z 104),
+  -- The runtime's 13 GOT slots, each holding `0x401000`, every runtime function's address.
+  (0, 104, (List.replicate 13 (w 0x401000)).flatten),
   -- `standard`'s tables, `F64::inv`'s, `run_layers`' closures' and the zero word `transform` takes.
   (0x80060, 32, w 1 ++ w 2 ++ w 4 ++ w 8), (0x80080, 32, w 16 ++ w 32 ++ w 64 ++ w 128),
   (0x800A0, 32, w 256 ++ w 512 ++ w 1024 ++ w 2048), (0x800C0, 32, w 4096 ++ w 8192 ++ w 16384 ++ w 32768),
@@ -470,12 +471,14 @@ theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
 
 theorem layOk : LayOk lay := by decide +kernel
 
+theorem length_gotW : ((List.replicate 13 (w 0x401000)).flatten).length = 104 := by decide
+
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   rw [ents, List.forall_mem_append, List.forall_mem_append, List.forall_mem_append]
   refine ⟨⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩, by simp⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
-    length_frameO, length_frobW, length_rcW, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
+    length_frameO, length_frobW, length_rcW, length_gotW, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
     List.length_replicate,
     List.length_cons, List.length_nil]
   simp only [and_true]
@@ -620,8 +623,8 @@ theorem gotAddr_dm : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 *
 /-- The runtime's GOT slots, the 13 words from `0` (`gotSlotAt`), hold `0`, every runtime
 symbol's label. -/
 theorem gotSlots_dm : GotSlots σ dm :=
-  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-    (gotWords_of (hold 64 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+  gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide)
+    (gotWords_of (hold 64 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) (by decide) (by decide +kernel))
     (by decide) (fun _ h ↦ h) (by decide)
 
 /-- The labels put the `i`-th vtable of `vtC` at `0x90000 + 64 i`. -/
@@ -1142,6 +1145,9 @@ theorem scratchTls_m : TlsIndexAt dm (addrOf scratchTlsIndexLabel) := by
 /-- `SCRATCH`'s `@DTPOFF` is the scratches' `off`, `0`. -/
 theorem scratchDtpoff_scr : ScratchDtpoff scr.off := by unfold ScratchDtpoff; decide
 
+/-- `__cxa_thread_atexit_impl`'s address, its GOT slot's index's, is not null. -/
+theorem cxaLinked : CxaThreadAtexitLinked := by unfold CxaThreadAtexitLinked; decide
+
 /-- `SCRATCH`'s `tls_index`'s region is data memory. -/
 theorem mapped_scratchTls : ∀ r ∈ tlsIndexRegions [addrOf scratchTlsIndexLabel], Mapped dm r.1 r.2 := by
   intro r hr
@@ -1340,7 +1346,7 @@ theorem transform_pre :
       mapped_scratchTls),
     inlineDispatchPre sTr rfl _ mapped_vt_transform (by decide)
       (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
-    scratchTls_m, scratchDtpoff_scr,
+    scratchTls_m, scratchDtpoff_scr, cxaLinked,
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun p hp ↦ ?_,
     sinkAdmissible _ 1 _ 0x6000 _ _ _ _ _
       (fun _ _ _ h hk i h1 h2 ↦ ⟨(h i h1 h2).1, (h i h1 h2).2.1, (h i h1 h2).2.2.1, hk _ (h i h1 h2).2.2.2⟩)
@@ -1496,7 +1502,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
         simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc) mapped_scratchTls),
     inlineDispatchPre sC rfl _ mapped_vt_transform (by decide)
       (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
-    scratchTls_m, scratchDtpoff_scr, stackOffLive_of (by decide)⟩
+    scratchTls_m, scratchDtpoff_scr, cxaLinked, stackOffLive_of (by decide)⟩
   · exact regions_of _ _ _ (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)

@@ -917,7 +917,8 @@ The dispatches `transform` inlines (the transpose's, the gathered passes', the d
 need `InlineDispatchPre` of the vtables `transformVtables`, and their bytes (`inlineDispatchRegions`) are among
 the regions. The transpose's closure reaches the workers' `SCRATCH` through `__tls_get_addr` on `SCRATCH`'s
 `tls_index` (`TlsIndexAt`, among the regions and none of the runtime's or the pool's) and adds `SCRATCH@DTPOFF`,
-which is `sc.off` (`ScratchDtpoff`).
+which is `sc.off` (`ScratchDtpoff`); it registers `SCRATCH`'s destructor through `__cxa_thread_atexit_impl`,
+which is linked (`CxaThreadAtexitLinked`).
 The stack argument's word at entry RSP `+ 8` is among the regions too (the list's head): directive 843
 (`movq 624(%rsp), %r13`) reads the sink's vtable there after the source's writes (directives 428, 467 and
 857), the passes' writes to the window and the dispatches' and `replicate`'s writes to the runtime's, the
@@ -970,7 +971,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)] ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
     InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
-    ScratchDtpoff sc.off ∧
+    ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
@@ -1201,7 +1202,8 @@ constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no
 (`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
 runtime's or the pool's (`RodataSafe`); what the dispatches `transform` inlines need (`InlineDispatchPre` of
 `transformVtables`: `transform` is called inline, `TransformPre` asks it); `SCRATCH`'s `tls_index` (`TlsIndexAt`,
-none of the runtime's or the pool's) and `@DTPOFF` (`ScratchDtpoff`), which `transform`'s transpose reaches. The message, the fields, the tables, the
+none of the runtime's or the pool's) and `@DTPOFF` (`ScratchDtpoff`), which `transform`'s transpose reaches, and
+`__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`). The message, the fields, the tables, the
 vtables, the round constants, `IN_TASK`'s byte and the `tls_index` are apart, off the stack, none of the runtime's.
 The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
 `FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack.
@@ -1232,7 +1234,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
     InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
-    ScratchDtpoff sc.off ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
+    ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

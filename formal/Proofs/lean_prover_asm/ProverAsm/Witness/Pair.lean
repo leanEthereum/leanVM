@@ -10,7 +10,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Contract
 `Flushes` whose `push` holds one element in a buffer of capacity `1` (full, so `grow_one` runs on it) and whose
 `pull` holds none in a buffer of capacity `2`, both buffers live heap blocks; the moved `Vec`s 24 zero bytes each;
 64 bytes of stack. The runtime is one whose invariant always holds, owning nothing, the two buffers its live
-blocks; the labels are `ProverAsm.Witness.Commit`'s (every runtime GOT slot at `8 j`, holding `0`). The memory is
+blocks; the labels are `ProverAsm.Witness.Commit`'s (every runtime GOT slot at `8 j`, holding `0x401000`). The memory is
 the bytes of a list of apart regions (`storeAll`), whose layout is checked once (`layOk`).
 -/
 
@@ -32,7 +32,7 @@ abbrev rsp : BitVec 64 := 0x70000
 /-- The regions: the GOT slot, the stack and the return address, the `Flushes`' six words, the moved `Vec`s, the
 two buffers. -/
 def ents : List Ent := [
-  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72),
+  (0, 104, (List.replicate 13 (w 0x401000)).flatten), (rsp - BitVec.ofNat 64 64, 72, z 72),
   (fl, 8, w 1), (off fl 8, 8, w 0x20000), (off fl 16, 8, w 1),
   (off fl 24, 8, w 2), (off (off fl 24) 8, 8, w 0x21000), (off (off fl 24) 16, 8, w 0),
   (0x11000, 24, z 24), (0x12000, 24, z 24), (0x20000, 24, z 24), (0x21000, 48, z 48)]
@@ -69,8 +69,8 @@ theorem stackOk : StackOk m 64 :=
   ⟨by decide, by decide, mapped_of (hold 1 (by decide)) 72 (by decide)⟩
 
 theorem gotSlots : GotSlots σ dm :=
-  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-    (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+  gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide)
+    (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) (by decide) (by decide +kernel))
     (by decide) (fun _ h ↦ h) (by decide)
 
 /-- **`Flushes::pair`'s precondition holds**, with 64 bytes of stack. -/

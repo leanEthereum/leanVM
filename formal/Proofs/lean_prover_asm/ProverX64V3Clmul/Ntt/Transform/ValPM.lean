@@ -391,7 +391,7 @@ variable [Host] {c : Call}
 theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c.m0.dmem d.dmem) :
     c.Mid (winBuf d.dmem c.a.w c.a.numNtts c.a.firstRow) d := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, hIDP, -, -, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, hIDP, -, -, -, -⟩ := h.pre
   have hX : ∀ q, InRange (rspOf c.m0 - BitVec.ofNat 64 fsz) fsz q → scratch c.m0 c.S q ∨ c.Wr q :=
     fun q hq ↦ .inl (h.frame_scratch hq)
   have hD := h.doneAt_start.keep h hk hfr hX
