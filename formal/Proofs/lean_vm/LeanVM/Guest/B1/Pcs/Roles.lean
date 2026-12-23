@@ -54,6 +54,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Va
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Protocol.Compile (Bytes Proof VerifierProgram Sponge)
 open LeanVM.Guest.Value.Keccak (cellsBytes)
+open LeanVM.Guest.B1.Whir (WhirEnd)
 open LeanPcs
 
 /-- SHAKE256-320 over Keccak-f[1600], the hash of leanPCS's trees. -/

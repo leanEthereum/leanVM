@@ -70,9 +70,9 @@ theorem agrees_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : PcsState)
       exact openWithHash_phaseAgrees H hop
 
 /-- **Every phase of what the verifier reads of an opening agrees.** -/
-theorem openRead_agrees {shape : Shape} {commitment : Commitment} {claim : PcsClaim shape.n}
+theorem openRead_agrees {n : ℕ} {commitment : Commitment} {claim : PcsClaim n}
     {proof : Proof} {first : Level} {rest : List Level} {read : Read}
-    (h : openRead F shape commitment claim proof first rest = some read) :
+    (h : openRead F commitment claim proof first rest = some read) :
     ∀ ph ∈ read.openings, PhaseAgrees (shake256_320With (M := Id) F) ph := by
   rw [openRead] at h
   obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h

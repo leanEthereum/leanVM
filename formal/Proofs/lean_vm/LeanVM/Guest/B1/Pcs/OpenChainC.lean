@@ -55,7 +55,7 @@ open LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes Proof VerifierProgram Sponge dsObserve dsPowNonce challengeOf)
 open LeanVM.Guest.B1.Whir (levelBatched specLanes oodPt oodQ sqPositions sqSample sqCount
-  fs_of_pend squeezeN_pend squeezeN_length)
+  fs_of_pend squeezeN_pend squeezeN_length WhirEnd)
 open LeanPcs
 
 /-! ## The squeezes -/
@@ -580,8 +580,7 @@ def openSeedFs (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : Fs :=
 theorem claimBytes_inj {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {c c' : Commitment}
     {cl cl' : PcsClaim n} (h : claimBytes c' cl' = claimBytes c cl) :
     c' = c ∧ cl' = cl := by
-  have hv : (⟨n, 1⟩ : LeanPcs.Shape).Valid :=
-    show minVariables ≤ n ∧ n ≤ maxVariables ∧ 1 ≤ 1 ∧ 1 ≤ 4 from ⟨h16, h32, le_rfl, by norm_num⟩
+  have hv : LeanPcs.ValidSize n := ⟨h16, h32⟩
   have e1 := decodeClaim_claimBytes c' cl' hv
   have e2 := decodeClaim_claimBytes c cl hv
   rw [h, e2] at e1
