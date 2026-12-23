@@ -40,7 +40,7 @@ returning to `tback`, the return address pushed at region `0`'s `8`, `callRegs` 
 def inlOk (K : DispSite) (tr : List (Reg64 × DVal)) (lv : List Leaf) : Bool :=
   lv.all fun lf ↦
     (decide (lf.stop = .at K.clear) && decide ((cZ K, true) ∈ lf.conds) && decide (lf.S.mem = []) &&
-      keepsAll lf.S (.rsp :: tr.map Prod.fst)) ||
+      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepsAll lf.S (tr.map Prod.fst)) ||
     (decide (lf.stop = .call K.tramp K.tback) && decide ((cZ K, false) ∈ lf.conds) &&
       decide (lf.S.reg .rdi = some (.ptr 0 K.data)) && decide (lf.S.reg .rsi = some (.lit 0)) &&
       decide (lf.S.reg .rdx = some K.nS) && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
@@ -224,21 +224,22 @@ theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) h.pc hm0 fun lf hlf st' h' ↦ ?_
   · have := List.all_eq_true.mp hok lf hlf
     simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this
-    rcases this with ⟨⟨⟨hs, -⟩, -⟩, -⟩ | h''
+    rcases this with ⟨⟨⟨⟨hs, -⟩, -⟩, -⟩, -⟩ | h''
     · rw [hs]; trivial
     · rw [h''.1.1.1.1.1.1.1.1]; rfl
   obtain ⟨hm', hcs, hpc'⟩ := h'
   have hl := List.all_eq_true.mp hok lf hlf
   simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hl
-  rcases hl with ⟨⟨⟨hst, hc⟩, hmem⟩, hkeep⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨hst, hc⟩, hdi⟩, hsi⟩, hdx⟩, hsp⟩, hmem⟩, hwi⟩, hkeep⟩
+  rcases hl with ⟨⟨⟨⟨hst, hc⟩, hmem⟩, hsp⟩, hkeep⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨hst, hc⟩, hdi⟩, hsi⟩, hdx⟩, hsp⟩, hmem⟩, hwi⟩, hkeep⟩
   · have hz := mem_of_allOf hcs hc
     rw [hcZ] at hz
     rw [hst] at hpc'
-    have kp : ∀ r ∈ Reg64.rsp :: tr.map Prod.fst, reg st'.data r = reg st.data r :=
+    have kp : ∀ r ∈ tr.map Prod.fst, reg st'.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
-    exact .done _ (.inr ⟨of_decide_eq_true hz, hpc', (kp .rsp (by simp)).trans h.rsp,
+    exact .done _ (.inr ⟨of_decide_eq_true hz, hpc', (hm'.regs .rsp _ hsp).trans (by
+        show c.base + BitVec.ofInt 64 16 = c.base + 16#64; rfl),
       hm'.df.trans h.df, hm'.dmem_eq_ro hwf hmem,
-      fun r hr ↦ (kp r.1 (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨r, hr, rfl⟩))).trans (htv r hr)⟩)
+      fun r hr ↦ (kp r.1 (List.mem_map.mpr ⟨r, hr, rfl⟩)).trans (htv r hr)⟩)
   · have hz := mem_of_allOf hcs hc
     rw [hcZ] at hz
     rw [hst] at hpc'
