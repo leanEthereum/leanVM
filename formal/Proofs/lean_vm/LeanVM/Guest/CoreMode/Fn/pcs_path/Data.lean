@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_path.Data
 
-  `pcs_path`'s own routing data (`CoreMode/FnReg.lean`): its semantic contract, the cells of the record chain
-  (`CoreMode/Fam/PcsRecDefs.lean`), with `shake_window`'s and `shake_part`'s, whose runs its record names.
+  `pcs_path`'s own routing data (`CoreMode/FnReg.lean`): its semantic contract, the cells of the record chain and
+  behind the records' pointers (`CoreMode/Fam/PcsRecDefs.lean`), with `shake_window`'s and `shake_part`'s, whose runs
+  its record names.
 -/
 
 module
@@ -26,22 +27,38 @@ def sems : List (FnId × SemC) :=
   rows.map (fun p ↦ (p.1, pcsPathSem p.2.2)) ++ shakeWindowNames.map (·, shakeSem qw) ++
     shakePartNames.zipIdx.map fun p ↦ (p.1, shakeSem (partLevels p.2))
 
-/-- The runs a specialisation may have exempt at entry: none under a tie `c < 3`; under the tie `3 + d`, the cells
-it reads of its owner's record and run (`pcsXpre`). -/
-def pathXpre (c w : ℕ) : CRun → Bool :=
-  if c < 3 then fun _ ↦ false else pcsXpre (ppI w (c - 3)) (ppB (c - 3))
+/-- **A specialisation's ghost words** (`CoreMode.vgK`), values of its body: under a tie `c ≥ 3` the hinted owner and
+the owner's run of the window the paths part in, read from the owner's record; then the pointers it loads from the
+records, its own windows (`rec[REC_WINS]`), past the first tie the windows of the record before (`prev[REC_WINS]`),
+and the leaf of the record before (`prev[REC_LEAF]`, the tie `2`) or the owner's windows (`orec[REC_WINS]`, a tie
+`c ≥ 3`). -/
+def pathGhosts (c w : ℕ) : List ℕ :=
+  if c = 0 then [ppWins.idx] else if c = 1 then [ppWins.idx, ppF + 1]
+  else if c = 2 then [ppWins.idx, ppF, ppSameA w + 2]
+  else [ppOwner (c - 3), ppMergeY (c - 3) w, ppWins.idx, ppF, ppOwner (c - 3) + 21]
 
-/-- **Their obligations are proved by hand** (`CoreMode.semB`): each specialisation with its owner's cells exempt at
-entry, the shake functions with no run exempt. -/
+/-- **The runs a specialisation may have exempt at entry**, one cell each, over its ghost words (`pathGhosts`, from
+slot `8`): the cells `0 .. w` behind its own windows pointer; behind the windows pointer of the record before, the
+cap leaf's index (the tie `1`), the cells `0 .. w` (the tie `2`) or the parting window's and those above it (a tie
+`c ≥ 3`); the leaf's three cells behind the leaf pointer of the record before (the tie `2`); and under the tie
+`3 + d` the cells it reads of its owner's record and run (`pcsXpre`) and the parting window's and those above it
+behind the owner's windows pointer. -/
+def pathXpre (c w : ℕ) (q : CRun) : Bool :=
+  if c < 3 then
+    ptrXpre 8 0 w q || (Nat.beq c 1 && ptrXpre 9 w w q) || (Nat.beq c 2 && (ptrXpre 9 0 w q || ptrXpre 10 0 2 q))
+  else
+    pcsXpre (ppI w (c - 3)) (ppB (c - 3)) q || ptrXpre 10 0 w q || ptrXpre 11 (ppI w (c - 3)) w q ||
+      ptrXpre 12 (ppI w (c - 3)) w q
+
+/-- **Their obligations are proved by hand** (`CoreMode.semB`): each specialisation with the cells behind its
+records' pointers and, in a merge, its owner's cells exempt at entry, the shake functions with no run exempt. -/
 def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
   rows.map (fun p ↦ (p.1, pathXpre p.2.1 p.2.2, fun _ ↦ false)) ++
     (shakeWindowNames ++ shakePartNames).map (·, (fun _ ↦ false), fun _ ↦ false)
 
-/-- **The merged paths' ghost words** (`CoreMode.vgK`), values of their bodies: the hinted owner, and the owner's
-run of the window the paths part in, read from the owner's record. The cells read through them are the semantic
-precondition's (`CFun.xpre`). -/
-def vgLoops : List (FnId × List ℕ) :=
-  (rows.filter (3 ≤ ·.2.1)).map fun p ↦ (p.1, [ppOwner (p.2.1 - 3), ppMergeY (p.2.1 - 3) p.2.2])
+/-- **The paths' ghost words** (`CoreMode.vgK`), values of their bodies (`pathGhosts`). The cells read through them
+are the semantic precondition's (`CFun.xpre`). -/
+def vgLoops : List (FnId × List ℕ) := rows.map fun p ↦ (p.1, pathGhosts p.2.1 p.2.2)
 
 /-- **The merged paths' divisors, nonzero** (`CoreMode.coreNzs`): at a parting bit `b` neither the lowest nor the top
 one of its window, the window's bits above `b` as a power of `g`, `upper` squared `b + 1` times, which the window

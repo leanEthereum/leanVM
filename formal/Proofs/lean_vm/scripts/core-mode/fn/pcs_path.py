@@ -14,9 +14,9 @@ REC_LEAF, REC_REST = fnrules.guest_const('REC_LEAF'), fnrules.guest_const('REC_R
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
 PART_ARMS = fnrules.guest_const('PCS_PART_ARMS')
 
-# Whether the semantic part is on: the merges' exempt runs, the families' residuals and, in `fn/pcs_queries.py`, the
+# Whether the semantic part is on: the paths' exempt runs, the families' residuals and, in `fn/pcs_queries.py`, the
 # folds' exempt run. It needs the registry's `sems`, `semFns`, `vgLoops` and `fams` of `CoreMode/Fn/pcs_path/` and
-# `Fn/pcs_queries/`. Off, the merges, `pcs_queries` and their loops are off the route, and the ties `c <= 2` stay on it.
+# `Fn/pcs_queries/`. Off, `pcs_path`, `pcs_queries` and their loops are off the route.
 SEMANTIC = True
 
 # the frame cells of `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, and of its returned `0`
@@ -93,27 +93,46 @@ def _contract(c, w):
 
 CONTRACTS = {k: _contract(c, w) for k, (c, w) in fnrules.shapes('pcs_path').items()}
 
-# ---- a merge's reads through the hinted owner, which no static precondition gives (its semantic precondition does,
-# `CoreMode/Fn/pcs_path/`), and the windows its split tables read
+# ---- the reads no static precondition gives (the semantic precondition does, `CoreMode/Fn/pcs_path/`): the cells
+# behind a record's windows and leaf pointers, and a merge's reads through its hinted owner; and the windows its split
+# tables read
 
 _BODY = {}
 
 
-def _ghosts(name, c, w, loads):
-    """A merge's `(owner, orun)`, read off its body."""
+def _owner(name, c, w, loads):
+    """A merge's `(owner, orun, orec)`, read off its body."""
     _, above, _ = merge_of(c)
     # the record read at its rest, other than this path's and the path before's (values 1 and 2)
     orec, = {x[2] for x in loads if x[3] == REC_REST and x[2] not in (1, 2)}
     orun, = {x[1] for x in loads if x[2] == orec and x[3] == w - 1 - above}
     owner, = {s[1][1][2][1][0] for s in fnrules.I.stmts(fnrules.I.CORE[name][1])
               if s[0] == 'a' and s[1][0] == 'hint' and s[1][1][:2] == ('witness', 'pcs_owners')}
-    return owner, orun
+    return owner, orun, orec
+
+
+def _ptrs(c, loads, orec):
+    """The pointers a path loads from the records and reads cells behind, each with the offsets it reads there: its
+    record's windows, the windows of the record before (none under the first tie), then the leaf of the record before
+    (the tie at one position) or the owner's windows (a merge)."""
+    def at(r, k):
+        v, = {x[1] for x in loads if x[2] == r and x[3] == k}
+        return v
+    ps = [at(1, REC_WINS)]
+    if c >= 1:
+        ps.append(at(2, REC_WINS))
+    if c == 2:
+        ps.append(at(2, REC_LEAF))
+    if c > 2:
+        ps.append(at(orec, REC_WINS))
+    return [(p, tuple(sorted({x[3] for x in loads if x[2] == p}))) for p in ps]
 
 
 def body(k):
-    """`k`'s data, `(c, w, windows, ghosts)`, or None for a function that is no `pcs_path`: `windows` the values its
-    loads read through a record's windows pointer as a window, `ghosts` a merge's `(owner, orun)`, the hinted owner's place and its
-    run at the parting window."""
+    """`k`'s data, `(c, w, windows, ghosts, ptrs)`, or None for a function that is no `pcs_path`: `windows` the values
+    its loads read through a record's windows pointer as a window; `ghosts` its ghost words, values of its body: a
+    merge's hinted owner's place and its run at the parting window, then the pointers of `ptrs`, each with the offsets
+    read behind it (`_ptrs`). `ghosts` and `ptrs` are None for a body that is not as read here."""
     name = fnrules.I.callee(k)
     if name not in _BODY:
         _BODY[name] = None
@@ -128,21 +147,28 @@ def body(k):
             # offsets below `w`: cell `w` is the cap leaf's index, which no window table is read at
             windows = {x[1] for x in loads if x[2] in ptrs and x[3] < w}
             try:
-                ghosts = _ghosts(name, c, w, loads) if c > 2 else None
+                own = _owner(name, c, w, loads) if c > 2 else (None, None, None)
+                ps = _ptrs(c, loads, own[2])
+                ghosts = (own[:2] if c > 2 else ()) + tuple(p for p, _ in ps)
             except (IndexError, KeyError, TypeError, ValueError):
-                # a body that is not as read here: no semantic part, so its merge stays off the route
-                ghosts = None
-            _BODY[name] = c, w, windows, ghosts
+                # a body that is not as read here: no semantic part, so it stays off the route
+                ghosts = ps = None
+            _BODY[name] = c, w, windows, ghosts, ps
     return _BODY[name]
 
 
-def xruns(c, w, links, g):
-    """A merge's exempt cells, `(ghost, bases, offset)`: the owner's record's run pointer at the parting window, cell
-    `links·g^(PCS_REC (owner + 1) + i)`, and that run's sibling at the parting level. `links` the parameter's base,
-    `g(j)` ghost `j`'s."""
-    _, above, b = merge_of(c)
-    return [(0, ((links, 1), (g(0), PCS_REC)), PCS_REC + w - 1 - above)] + \
-        [(1, ((g(1), 1),), BLK * b + SIB + t) for t in range(3)]
+def xruns(d, links, g):
+    """A path's exempt cells, `(bases, offset)`, of its data `d` (`body`): a merge's owner's record's run pointer at
+    the parting window, cell `links·g^(PCS_REC (owner + 1) + i)`, and that run's sibling at the parting level; then
+    each cell read behind a record's pointer. `links` the parameter's base, `g(j)` ghost `j`'s."""
+    c, w, _, _, ps = d
+    out, n = [], 0
+    if c > 2:
+        _, above, b = merge_of(c)
+        out = [(((links, 1), (g(0), PCS_REC)), PCS_REC + w - 1 - above)] + \
+            [(((g(1), 1),), BLK * b + SIB + t) for t in range(3)]
+        n = 2
+    return out + [(((g(n + j), 1),), off) for j, (_, offs) in enumerate(ps) for off in offs]
 
 
 def _param(k, cell_):
@@ -155,20 +181,19 @@ def _links(k):
 
 
 def _xpre(k):
-    c, w, _, ghosts = body(k)
-    if ghosts is None:
+    d = body(k)
+    if d[3] is None:
         return (), []
-    return ghosts, [((bs, off), 1, ((), 0), ((), 1)) for _, bs, off in xruns(c, w, _links(k), lambda j: ('g', j))]
+    return d[3], [((bs, off), 1, ((), 0), ((), 1)) for bs, off in xruns(d, _links(k), lambda j: ('g', j))]
 
 
 def sub(k, cl):
-    """A read of the owner's record or run: the one cell of its ghost's run."""
+    """A read of an exempt cell: the one cell of its ghost's run."""
     d = body(k)
     if d is None or d[3] is None:
         return None
     links, GB = _links(k), fnrules.I.GB
-    for (_, bs, off), (_, gbs, _) in zip(xruns(d[0], d[1], links, lambda j: d[3][j]),
-                                        xruns(d[0], d[1], links, lambda j: GB + j)):
+    for (bs, off), (gbs, _) in zip(xruns(d, links, lambda j: d[3][j]), xruns(d, links, lambda j: GB + j)):
         if cl == (tuple(sorted(bs)), off):
             return ('under', None, ('sub', cl, ((tuple(sorted(gbs)), off), 1, ('num', 0), ('num', 1))))
     return None
@@ -184,6 +209,11 @@ def ghost(k, r):
     return s is not None and s[2] == r
 
 
+def _owner_of(d):
+    """A merge's hinted owner's value, or None."""
+    return d[3][0] if d[0] > 2 and d[3] is not None else None
+
+
 # a path window's patterns: `[g^n] = n`, `n < 2^QW`
 WIN = 2 ** QW
 
@@ -197,7 +227,7 @@ def fam(k, r):
         return False
     if r[0] == 'under':
         r = r[2]
-    if d[3] is not None and r == ('lt', ('val', d[3][0]), ('val', _param(k, XI))):
+    if _owner_of(d) is not None and r == ('lt', ('val', _owner_of(d)), ('val', _param(k, XI))):
         return True
     part = _part(k)
     if part is not None and r == ('lt', ('num', part[1] - 1), ('val', part[0])):
@@ -239,8 +269,9 @@ def fact(EM, base):
     def f(self, st, a, b):
         d = body(self.k)
         g = tuple(dict.fromkeys(self.X.path))
-        if d is not None and d[3] is not None and a == (((d[3][0], 1),), 0) and b == (((_param(self.k, XI), 1),), 0):
-            r = ('lt', ('val', d[3][0]), ('val', _param(self.k, XI)))
+        o = _owner_of(d) if d is not None else None
+        if o is not None and a == (((o, 1),), 0) and b == (((_param(self.k, XI), 1),), 0):
+            r = ('lt', ('val', o), ('val', _param(self.k, XI)))
             return [self.use(('pcsowner', g), ('under', g, r))]
         if d is None or b[0] or not WIN + a[1] <= b[1] < 2 ** 62 or len(a[0]) != 1 or a[0][0][1] != 1 \
                 or a[0][0][0] not in d[2]:
@@ -251,7 +282,7 @@ def fact(EM, base):
     return f
 
 
-SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k, (_c, _w) in fnrules.shapes('pcs_path').items() if _c > 2} if SEMANTIC else {}
+SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k in fnrules.shapes('pcs_path')} if SEMANTIC else {}
 if not SEMANTIC:
     del sub, ghost, fam, fact, arm_range
 

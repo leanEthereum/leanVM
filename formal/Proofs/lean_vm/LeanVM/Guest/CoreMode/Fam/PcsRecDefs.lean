@@ -38,7 +38,9 @@ written. Likewise a query's fold cell is written by the path that opens it, pick
   them at a run-time count;
 * `pcsTreeSem`: `pcs_tree` needs the windows' cells of the level's queries;
 * `pcsXpre i b`: a merged path's runs exempt at entry, over its ghost words, the hinted owner and the owner's run
-  of window `i`: the owner's record's cell `i`, and the run's three cells of the sibling at bit `b`.
+  of window `i`: the owner's record's cell `i`, and the run's three cells of the sibling at bit `b`;
+* `ptrXpre s lo hi`: a path's run exempt at entry behind a pointer it loads from a record, the ghost word of slot `s`:
+  one cell at an offset from `lo` to `hi`.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -144,6 +146,12 @@ def pcsXpre (i b : ℕ) (q : CRun) : Bool :=
     ((basesEqK q.base.bases [(3, 1), (8, pcsRec)] && Nat.beq q.base.off (pcsRec + i)) ||
       (basesEqK q.base.bases [(9, 1)] && Nat.ble (pcsBlk * b + pcsSib) q.base.off &&
         Nat.ble q.base.off (pcsBlk * b + pcsSib + 2)))
+
+/-- **A path's run exempt at entry behind a pointer**: one cell, at an offset from `lo` to `hi` past the ghost word
+of slot `s`, a pointer the path loads from a record. -/
+def ptrXpre (s lo hi : ℕ) (q : CRun) : Bool :=
+  Nat.beq q.stride 1 && q.lo.eqK (.num 0) && q.hi.eqK (.num 1) && basesEqK q.base.bases [(s, 1)] &&
+    Nat.ble lo q.base.off && Nat.ble q.base.off hi
 
 end
 
