@@ -358,7 +358,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       exact ofNat_beq (by omega) (by decide) this
     obtain ⟨tq, sq⟩ := tq_f (σ := σF0) (k := k) hpre (by omega) hB hf (by decide)
     refine .done _ ⟨_, .inl (fstep hpre hS hA id (A := f) (B := e1) (locA := 3784) (locB := 3784) rfl rfl
-      ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF0 (by decide) (by decide) (by decide) ksB e1_kinds rfl
+      ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksB e1_kinds rfl
       (fun j b len hj h => absurd (no_new (B := e1) rfl hj h) id) (fun hB' => task_alias rfl hB' tq.2.2)
       (fun q hq => by cases hq) ⟨tq, sq, ?_⟩)⟩
     rw [Q80, gOf_lookup (T := lenS) rfl, show lenS.eval (f.envAt k g st.data) = _ from eL, hL, h0,
@@ -378,7 +378,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
     have g38 : gOf σF1 (f.envAt k g st.data) 38 = 0#64 := rfl
     have g36 : (gOf σF1 (f.envAt k g st.data) 36).toNat = 0 := rfl
     refine .done _ ⟨_, .inr (.inl (fstep hpre hS hA id (A := f) (B := f1) (locA := 3784) (locB := 3784) rfl rfl
-      ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF1 (by decide) (by decide) (by decide) ksP f1_kinds rfl
+      ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP f1_kinds rfl
       (fun j b len hj h => ?_)
       (fun hB' => probe_alias rfl rfl hB' tq.2.2 sq.2 (by rw [g39, g38]))
       (fun q hq => by cases hq) ⟨tq, sq, ?_, by rw [g38, g36], by rw [g39, g38]⟩))⟩
@@ -419,7 +419,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       rw [gOf_lookup (T := halfS lenS) rfl, eh]
     have g34 : (gOf σF2 (f.envAt k g st.data) 34).toNat = 0 := rfl
     refine .done _ ⟨_, .inr (.inr (fstep hpre hS hA id (A := f) (B := p1) (locA := 3784) (locB := 3784) rfl rfl
-      ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF2 (by decide) (by decide) (by decide) ksP p1_kinds rfl
+      ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF2 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP p1_kinds rfl
       (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq.2.2 sq.2 (by rw [g39, g38]))
       (fun q hq => by cases hq) ⟨tq, sq, ?_, by omega, by omega, by omega, by rw [g38, g36], by rw [g39, g38]⟩))⟩
     · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := p1) rfl hj h
@@ -548,7 +548,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     have g39 : gOf σP0 env 39 = runsP m0 + BitVec.ofNat 64 (16 * (midS.eval env).toNat) := by
       rw [gOf_lookup (T := .bin .add .W64 (.var 62) (shl4S midS)) rfl, e39 _ hmid']
     refine .done _ ⟨_, .inl ⟨fstep hpre hS hA (fun h => h.1) (A := p1) (B := p1) (locA := 3784) (locB := 3784)
-      rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eP0 (by decide) (by decide) (by decide) ksP p1_kinds rfl
+      rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eP0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP p1_kinds rfl
       (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq'.2.2 sq'.2 (by rw [g39, g38]))
       (fun q hq => by cases hq) ⟨tq', sq', ?_, ?_, ?_, ?_, g38.trans (by rw [gOf_lookup (T := midS) rfl]),
         by rw [g39, g38]⟩, ?_⟩⟩
@@ -578,7 +578,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     have g39 : gOf σP1 env 39 = runsP m0 + BitVec.ofNat 64 (16 * (baseS.eval env).toNat) := by
       rw [gOf_lookup (T := .bin .add .W64 (.var 62) (shl4S baseS)) rfl, e39 _ hb']
     refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := p1) (B := f1) (locA := 3784) (locB := 3784)
-      rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eP1 (by decide) (by decide) (by decide) ksP f1_kinds rfl
+      rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eP1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP f1_kinds rfl
       (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq'.2.2 sq'.2 (by rw [g39, g38]))
       (fun q hq => by cases hq) ⟨tq', sq', ?_, g38.trans (by rw [gOf_lookup (T := baseS) rfl]),
         by rw [g39, g38]⟩)⟩
@@ -612,7 +612,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨tq', sq'⟩ := tq_keep (σ := σE) (env := env) rfl (by decide) tq sq
   refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := f1) (B := e1) (locA := 3784) (locB := 3784)
-    rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eE (by decide) (by decide) (by decide) ksB e1_kinds rfl
+    rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eE (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksB e1_kinds rfl
     (fun j b len hj h => absurd (no_new (B := e1) rfl hj h) id) (fun hB' => task_alias rfl hB' tq'.2.2)
     (fun q hq => by cases hq) ⟨tq', sq', ?_⟩⟩
   rw [Q80, gOf_lookup (T := finS) rfl, hfin]

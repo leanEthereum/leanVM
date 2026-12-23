@@ -313,7 +313,8 @@ theorem env_word (hpre : FamsPre S pairs rows identity values r identityPairs eq
 /-! ## The step -/
 
 /-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 31 kept, the leaf's writes in `Wr`,
-the new regions (from 17 on) of the kinds `ks`. -/
+the new regions (from 17 on) of the kinds `ks`. The writes' ranges `lim` are the base regions'
+(`limB`, checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
 theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {locA locB : Nat}
@@ -324,9 +325,12 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
     {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B 17 Sy lim = true)
+    (hok : edgeOk2 σ A B 17 Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
+        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
     (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
-    (hlim : limOk lim = true) (hcov : (A.dirty ++ lim).all (covered σ [] A B) = true)
+    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
     (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksB)
     (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
       InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len)
@@ -358,14 +362,21 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
       by rw [keep 31 (by omega) (by omega)]; exact hB.lb⟩
     rcases h with h | h
     · exact h
-    · exact lim_wr hpre hS hAr hB hf hlim h
+    · rw [hsp] at h
+      rcases inLim_append.mp h with h | h
+      · exact lim_wr hpre hS hAr hB hf hlim h
+      · exact (hX a h).1
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hksB : ∀ j < 17, ks.getD j .frm = ksB.getD j .frm := fun j hj => by
     rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
   refine hA.next (B := B) hm hpc (σ := σ) (p := 17) (lim := lim) hok
     (fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks hnew fun j b len hj h => by
       rw [hksB j hj]; exact base_inK hpre hS hB' hf' hBr hlocB j hj b len h) ?_ ?_
-    (fun a h => h.imp_left fun h => covered_all (ex := []) (fun _ _ => rfl) hcov h) ⟨hB', hQ⟩
+    (fun a h => h.imp_left fun h => by
+      rw [hsp, ← List.append_assoc] at h
+      rcases inLim_append.mp h with h | h
+      · exact covered_all (ex := []) (fun _ _ => rfl) hcov h
+      · exact (hX a h).2) ⟨hB', hQ⟩
   · -- the aliases: the return slot's, the environment's objects', `B`'s own
     rw [hBal]
     have hbase : ∀ j < 17, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base j =
