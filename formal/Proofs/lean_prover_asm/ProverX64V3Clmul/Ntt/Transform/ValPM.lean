@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.Transform.Base
 public import ProverX64V3Clmul.Ntt.Transform.Exit
 public import ProverX64V3Clmul.Ntt.Transform.ValWin
 public import ProverX64V3Clmul.Ntt.HandOver.Rows
+public import ProverAsm.Commit.X64.Twiddle
 
 /-!
 # `transform`'s phase memory: the instance
@@ -61,6 +62,9 @@ def s3 (pool : Pool) (f z : Buf) : Source × Buf :=
 def s4 (pool : Pool) (f z : Buf) : Buf :=
   (transform pool c.a.N c.a.numNtts c.a.firstRow c.a.windowRows c.a.start c.msrc true true (f, z, [])).2.2.1
 
+/-- **The message's words** in memory, as at the entry. -/
+def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg
+
 /-- **Between two dispatches, no sink called**: the dispatches' facts with no block handed to the sink, the job's
 heap, `IN_TASK` clear, the window holding `f`. -/
 def Mid (f : Buf) (d : MachineData) : Prop :=
@@ -73,9 +77,9 @@ def phase (i : Nat) : Nat :=
 
 /-- **The memory of phase `n`.** -/
 def PhN : Nat → MachineData → Prop
-  | 0, d => ∃ f, c.Mid f d
-  | 1, d => ∃ f, c.Mid (c.s1 f).2 d
-  | 2, d => ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s2 pool f z).2.1 d
+  | 0, d => (∃ f, c.Mid f d) ∧ c.MsgAt d.dmem
+  | 1, d => (∃ f, c.Mid (c.s1 f).2 d) ∧ c.MsgAt d.dmem
+  | 2, d => (∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s2 pool f z).2.1 d) ∧ c.MsgAt d.dmem
   | 3, d => ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s3 pool f z).2 d
   | 4, d => (c.plan.fusesRows = true → c.Ends d) ∧
       (c.plan.fusesRows = false → ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s4 pool f z) d)
@@ -139,19 +143,19 @@ theorem Call.PhN.edge {i j : Nat} (hE : (i, j) ∈ pmEdges) (hok : c.EdgeOk i j)
   · exact hP
   · -- the transpose skipped: the plan reads the lanes
     have h : c.plan.readsLanes = true := by simpa [Call.EdgeOk] using hok
-    obtain ⟨f, hm⟩ := hP
-    exact ⟨f, by rwa [Call.s1_reads h]⟩
+    obtain ⟨⟨f, hm⟩, hg⟩ := hP
+    exact ⟨⟨f, by rwa [Call.s1_reads h]⟩, hg⟩
   · exact hP
   · exact hP
   · -- the gathered passes skipped: none to run
     have h : ¬ c.a.start < c.plan.deepStart := by simpa [Call.EdgeOk] using hok
-    obtain ⟨f, hm⟩ := hP
-    refine ⟨⟨c.T, fun n ↦ [(0, n)], fun n ↦ by simp [IsChunking, List.range_eq_range']⟩, f, f, rfl, ?_⟩
+    obtain ⟨⟨f, hm⟩, hg⟩ := hP
+    refine ⟨⟨⟨c.T, fun n ↦ [(0, n)], fun n ↦ by simp [IsChunking, List.range_eq_range']⟩, f, f, rfl, ?_⟩, hg⟩
     rwa [Call.s2_nil h]
   · exact hP
   · -- `replicate` skipped: a gathered pass built the replicas
     have h : c.a.start < c.plan.deepStart := by simpa [Call.EdgeOk] using hok
-    obtain ⟨pool, f, z, hT, hm⟩ := hP
+    obtain ⟨⟨pool, f, z, hT, hm⟩, -⟩ := hP
     exact ⟨pool, f, z, hT, by rwa [Call.s3_rep h]⟩
   · exact hP
   · -- the deep pass skipped: none to run, so no rows fused
@@ -282,13 +286,46 @@ theorem Call.Ends.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fs
   exact ⟨bs, σ', lines', hD.keep h hk hs hX, hD.heap_keep h hH hk hs hX, hB, Call.WinAt.walk h h17 h8 hs hw,
     Call.it_walk h h17 h8 hs hit⟩
 
+/-- The message's words are off `transform`'s stack and the source. -/
+theorem Pre.msg_apart (h : Pre c) {q : BitVec 64} (hq : InRange c.a.msgPtr (8 * c.a.msg.length) q) :
+    ¬ scratch c.m0 c.S q ∧ ¬ InRange c.a.src 32 q := by
+  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, hR, -⟩ := h.pre
+  have hA := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1).1
+  have h2 : [(c.a.src, 32), (c.a.msgPtr, 8 * c.a.msg.length)].Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2 :=
+    hA.sublist (.cons _ (.cons _ (.cons _ (.cons_cons _ (.cons_cons _ (List.nil_sublist _))))))
+  have hsrc := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))))))).1
+  have hms := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self))))))))).1
+  have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
+    have := hRt.1.2.1
+    have := hRt.1.1
+    have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
+    unfold NoWrap
+    omega
+  have hap := (List.pairwise_cons.mp h2).1 _ List.mem_cons_self
+  exact ⟨fun hs ↦ not_both_of_apart hms.2 hms.1 hnw hq (scratch_ret hs),
+    fun hs ↦ not_both_of_apart hap hsrc.1 hms.1 hs hq⟩
+
+/-- The message survives a walk's writes. -/
+theorem Call.MsgAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
+    (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hm : c.MsgAt d.dmem) : c.MsgAt d'.dmem :=
+  ⟨hm.1, fun i hi ↦ by
+    have hin := ProverAsm.Commit.X64.inRange_add c.a.msgPtr
+      (by rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi)
+    rw [hs _ (Pre.not_walkW h17 h8 h (h.msg_apart hin).1 (h.msg_apart hin).2)]
+    exact hm.2 i hi⟩
+
 /-- **A phase's memory** survives a walk's writes. -/
 theorem Call.PhN.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) :
     ∀ n, c.PhN n d → c.PhN n d'
-  | 0, ⟨f, hm⟩ => ⟨f, hm.walk h h17 h8 hs hk⟩
-  | 1, ⟨f, hm⟩ => ⟨f, hm.walk h h17 h8 hs hk⟩
-  | 2, ⟨pool, f, z, hT, hm⟩ => ⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩
+  | 0, ⟨⟨f, hm⟩, hg⟩ => ⟨⟨f, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
+  | 1, ⟨⟨f, hm⟩, hg⟩ => ⟨⟨f, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
+  | 2, ⟨⟨pool, f, z, hT, hm⟩, hg⟩ => ⟨⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
   | 3, ⟨pool, f, z, hT, hm⟩ => ⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩
   | 4, ⟨h1, h2⟩ => ⟨fun hf ↦ (h1 hf).walk h h17 h8 hs hk, fun hf ↦
       let ⟨pool, f, z, hT, hm⟩ := h2 hf
@@ -326,6 +363,20 @@ theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c
       exact hk _ (hwin.2.2.2.2.2.2.2 _ hin)
     rw [HandOver.byte_of_wordOf hm hi8, ← List.getElem?_eq_getElem hi, e]
 
+/-- The message's words at the entry. -/
+theorem Pre.msgAt (h : Pre c) : c.MsgAt c.m0.dmem := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hk, -⟩ := h.pre
+  exact hk
+
+/-- **At `c66`** the message is as at the entry. -/
+theorem Pre.msgAt_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) :
+    c.MsgAt d.dmem :=
+  ⟨h.msgAt.1, fun i hi ↦ by
+    have hin := ProverAsm.Commit.X64.inRange_add c.a.msgPtr
+      (by rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi)
+    rw [hfr _ fun hq ↦ (h.msg_apart hin).1 (h.frame_scratch hq)]
+    exact h.msgAt.2 i hi⟩
+
 /-- **The phase-memory part meets what the walks need of it.** -/
 theorem pm_ok : PMOk c c.pm where
   frame := by
@@ -335,7 +386,7 @@ theorem pm_ok : PMOk c c.pm where
     rcases hE with rfl | ⟨hE, hok⟩
     · exact hP'
     · exact Call.PhN.edge hE hok hP'
-  entry := fun h g d h17 h8 hfr hk ↦ ⟨h, h17, h8, ⟨_, h.mid_entry hfr hk⟩⟩
+  entry := fun h g d h17 h8 hfr hk ↦ ⟨h, h17, h8, ⟨_, h.mid_entry hfr hk⟩, h.msgAt_entry hfr⟩
 
 /-- **The returns get `Call.Ends`** from the phase-memory part. -/
 theorem pm_exit : PMExit c c.pm where
