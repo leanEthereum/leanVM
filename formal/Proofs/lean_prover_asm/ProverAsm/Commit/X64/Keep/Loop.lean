@@ -327,7 +327,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
     (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
       hsteps) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, u0, u8, u16, u24, u32,
+  obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, -, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
@@ -346,12 +346,13 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
           exact hl (inLim_slot h h0 (o := 480) (n := 48) (by decide) (show (0, 488, 536) ∈ climL by decide)
             (by decide) (by decide) hx)
         · exact hnw (.inr (.inl hx))
-      · rcases hx with hx | hx | hx | hx
+      · rcases hx with hx | hx | hx | hx | hx
         · exact hl (inLim_slot h h0 (o := 1344) (n := 328) (by decide) (show (0, 1352, 1680) ∈ climL by decide)
             (by decide) (by decide) hx)
         · exact hnw (.inl (.inr (.inl hx)))
         · exact hnw (.inl (.inr (.inr (.inl hx))))
         · exact hnw (.inr (.inr hx))
+        · exact hnw (.inr (.inl hx))
   have hE0 : ∀ a, InLim (cL.envAt k g st.data) climL a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
   refine ⟨⟨fun a ha => keep12 a (fun h => ha (.inl h)) (fun h => ha (.inr (.inl h))),

@@ -719,14 +719,15 @@ theorem sinkJob_steps : sinkJob.Steps :=
 
 /-- The sink's calls are admissible: race-free, writing nothing. -/
 theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre : DataMem → Prop)
-    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (hR : ∀ c d d', Ready c d → Ready c d')
-    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
-    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J Ready Free rs := by
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
+    (hR : ∀ c d d', Ready c d → Ready c d') (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
+    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
+    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J H Ready Free rs := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ _ ↦ False, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p _ ↦ by rw [claimEff_id], fun _ _ _ _ p h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
+    fun _ _ h ↦ h.elim, fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun _ _ _ _ _ ↦ trivial, fun c d d' h _ _ ↦ hR c d d' h,
       fun c d d' hs p hp ↦ by rw [claimEff_id, claimEff_id]; exact (hs p hp).symm⟩,
     hJ, fun _ _ h ↦ h.elim,
@@ -829,9 +830,35 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
   simp [TransformArgs.regions, aTr, nttRegions, length_nttEvals_one]
   exact ⟨rfl, rfl⟩
 
-/-- **`transform`'s preconditions hold, with a sink.** -/
+/-- The sink's heap: the live buffer of 8 bytes at `0x61000`. -/
+def heapTr : DataMem → List (BitVec 64 × Nat) := fun _ ↦ [(0x61000, 8)]
+
+/-- The sink's heap is live, none of the runtime's, apart from the GOT slots, the scratch and the stack. -/
+theorem heapPre_tr : HeapPre 0 σ 1 scr.tbs scr.off scr.lines heapTr sTr := by
+  have hb : ∀ b ∈ heapTr sTr.dmem, b = (0x61000, 8) := fun b hb ↦ by simpa [heapTr] using hb
+  have hr : ∀ p : BitVec 64, InRange 0x61000 8 p → 0x61000 ≤ p.toNat ∧ p.toNat < 0x61008 := fun p hp ↦ by
+    have e : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
+    simp only [InRange, BitVec.toNat_sub, e] at hp; have := p.isLt; omega
+  have ec : (scratchCell (scr.tbs 0) scr.off).toNat = 0x37000 := rfl
+  have es : (rspOf sTr - BitVec.ofNat 64 0).toNat = 0x720008 := rfl
+  refine ⟨fun b h ↦ ?_, fun b h p hp ↦ ?_⟩
+  · obtain rfl := hb b h
+    refine ⟨by simp [σ], fun p hp ↦ ?_⟩
+    obtain ⟨h1, h2⟩ := hr p hp
+    refine ⟨fun h ↦ h, gotApart_at gotAddr_dm (by omega) (by decide) (.inl (by omega)), fun i hi ↦ ?_⟩
+    obtain rfl : i = 0 := by omega
+    have el : (lineBlock (scr.lines 0)).2 = 0 := rfl
+    rintro (hc | hc)
+    · simp only [InRange, BitVec.toNat_sub, ec, scratchCellBytes] at hc; omega
+    · simp only [InRange, el] at hc; omega
+  · obtain rfl := hb b h
+    obtain ⟨h1, h2⟩ := hr p hp
+    simp only [scratchRet, InRange, BitVec.toNat_sub, es]
+    omega
+
+/-- **`transform`'s preconditions hold, with a sink** and a heap of one block. -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) heapTr sTr := by
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
     vtablesAt_transform, nttEv,
@@ -850,8 +877,8 @@ theorem transform_pre :
       noWrap_of (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
-    fun _ _ _ ↦ rfl, ⟨fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
+    fun _ _ _ ↦ rfl, heapPre_tr⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]

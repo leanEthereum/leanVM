@@ -236,9 +236,19 @@ structure UpToBlocks (eff : Claim → DataMem → DataMem) (Same : DataMem → D
   congr : ∀ c d d', Same d d' → Same (eff c d) (eff c d')
   agree : ∀ d d', Same d d' → ∀ p, ¬ B d p → ¬ B d' p → ¬ P p → d.get? p = d'.get? p
 
+/-- The claims' footprints, the blocks they allocate apart: a claim `c` writes only `W c` and the
+blocks `B` of its result (the blocks a claim allocates, which `UpToBlocks`'s `Same` renames), and what
+it writes in `W c` depends only on `R c` and `W c`. Neither holds a byte of the thread-local word at
+`cell`: the claim reads its worker from the claim, not from memory. -/
+def ConfinedB (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop)
+    (B : DataMem → BitVec 64 → Prop) (cell : BitVec 64) : Prop :=
+  (∀ c d, SameOutside d (eff c d) (fun p ↦ W c p ∨ B (eff c d) p)) ∧
+    (∀ c d d', (∀ p, R c p ∨ W c p → d.get? p = d'.get? p) →
+      ∀ p, W c p → (eff c d).get? p = (eff c d').get? p) ∧
+    ∀ c i, i < 8 → ¬ W c (cell + BitVec.ofNat 64 i) ∧ ¬ R c (cell + BitVec.ofNat 64 i)
+
 /-- The claims' footprints: a claim `c` writes only `W c`, and what it writes there depends only on
-`R c` and `W c`. Neither holds a byte of the thread-local word at `cell`: the claim reads its worker
-from the claim, not from memory. -/
+`R c` and `W c` (`ConfinedB` with no block allocated, `confined_iff`). -/
 def Confined (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop)
     (cell : BitVec 64) : Prop :=
   (∀ c d, SameOutside d (eff c d) (W c)) ∧

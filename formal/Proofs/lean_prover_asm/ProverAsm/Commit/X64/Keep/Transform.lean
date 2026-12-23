@@ -113,7 +113,8 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
     (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d.dmem) ∧
     (∀ p, InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell d.dmem p →
       ¬ Jb p) ∧
-    SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv Jb (a.claimReady j k)
+    SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv Jb H
+      (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
         sc.regions T) ∧
@@ -137,7 +138,10 @@ def NewB (σ0 σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m0 : M
   (RtMem σ0 T lines m0.dmem a ∧ ¬ InRegions os a) ∨ ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ∉ os ∧ InRange c.1 c.2 a
 
 /-- **What the sink's calls change** of the memory at `transform`'s call: the builder's slot, the runtime's
-memory, what was unmapped, and what the sink may take (`NewB`), none of the other blocks'. -/
+memory, what was unmapped, what the sink may take (`NewB`), none of the other blocks', and the window's buffer.
+The sink's `Same` renames the blocks its calls allocate: `sinkRun`'s model places them where it likes, and the
+fragment's model places them in the window's buffer, which `transform` writes anyway; the real blocks stay
+inside a block the job allocates and keeps live (in its heap `H`, `TransformPost`). -/
 def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob)
     (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
@@ -147,7 +151,8 @@ def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg 
     j.Same dd (sinkRun j.eff (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0)
       ((keepArgs m0 msg b w buf).blockLog T) (keepArgs m0 msg b w buf).lane bs d.dmem) →
     SameOutside d.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d.dmem.get? p).isNone ∨
-      NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p)
+      NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
+      InRange buf (8 * winWords m0 b) p)
 
 /-- **`J` one window on**: after `transform`'s call on the window `w`, its blocks `bs` handed to the sink and
 the dispatch's return. -/
