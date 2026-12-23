@@ -89,8 +89,9 @@ theorem KFacts.jobs [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i 
 
 /-! ## Words and tests -/
 
-theorem load8 [Kraken.Labels] {env : Env} {x : BitVec 64} {o v : Nat} (hb : env.base 8 = x)
-    (hu : UsizeAt env.mem0 (off x o) v) : env.load 8 o 8 = BitVec.ofNat 64 v :=
+/-- A `usize` at offset `o` of region `r`. -/
+theorem load8 [Kraken.Labels] {env : Env} {x : BitVec 64} {r o v : Nat} (hb : env.base r = x)
+    (hu : UsizeAt env.mem0 (off x o) v) : env.load r o 8 = BitVec.ofNat 64 v :=
   load_of_bytes fun t ht => by rw [hb]; exact bytes_of_usizeAt hu t ht
 
 theorem ne_of_cond [Kraken.Labels] {env : Env} {x y : Sym} (h : (SBool.cmp .eq .W64 x y).not.eval env = true) :

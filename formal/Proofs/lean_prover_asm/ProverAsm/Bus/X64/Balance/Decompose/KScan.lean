@@ -110,6 +110,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
+/-- **A region on a block the runtime handed out**, born. -/
+theorem newBlk_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState}
+    {d : MachineData} {x : BitVec 64} {m : Nat} (hnb : NewBlk σ0 m0 σ d x m) (hm : 0 < m) :
+    RgOk σ0 S pool wp T sc a m0 d.dmem x m true :=
+  ⟨hnb.1, hnb.2.1, new_apart h hS hnb hm (r := 0) rfl, new_apart h hS hnb hm (r := 1) rfl,
+    ⟨fun hf => absurd hf (by decide), fun _ i hi => (hnb.2.2 i hi).1.imp Or.inl Option.isNone_iff_eq_none.mp⟩⟩
+
 /-- **A region on a block the code allocated**: `m` bytes `o` into a range within the blocks `L`, born. -/
 theorem heap_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState} {d : MachineData}
     {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) {p : BitVec 64} {n o m : Nat} (hp : InBlks L p n)
@@ -121,11 +128,8 @@ theorem heap_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hpo : (off p o).toNat = p.toNat + o := toNat_off (by omega)
   have hin : ∀ i < m, InBlk L (off p o + BitVec.ofNat 64 i) := fun i hi =>
     ⟨x, hx, by rw [toNat_add_ofNat _ _ (by omega), hpo]; omega, by rw [toNat_add_ofNat _ _ (by omega), hpo]; omega⟩
-  have hnb : NewBlk σ0 m0 σ d (off p o) m :=
-    ⟨fun i hi => (blk_byte hB (hin i hi)).2.2, by unfold NoWrap; omega,
-      fun i hi => ⟨(blk_byte hB (hin i hi)).1, (blk_byte hB (hin i hi)).2.1⟩⟩
-  exact ⟨hnb.1, hnb.2.1, new_apart h hS hnb hm (r := 0) rfl, new_apart h hS hnb hm (r := 1) rfl,
-    ⟨fun hf => absurd hf (by decide), fun _ i hi => (hnb.2.2 i hi).1.imp Or.inl Option.isNone_iff_eq_none.mp⟩⟩
+  exact newBlk_region h hS ⟨fun i hi => (blk_byte hB (hin i hi)).2.2, by unfold NoWrap; omega,
+    fun i hi => ⟨(blk_byte hB (hin i hi)).1, (blk_byte hB (hin i hi)).2.1⟩⟩ hm
 
 /-- **The coordinate's column** at `cKv s`: `load 8 8 8`, region 8 the coordinate. -/
 theorem kv_col {s b i : Nat} {g : Nat → BitVec 64} {st : MachineState} {r : List E × E × List E}

@@ -15,7 +15,8 @@ import ProverAsm.Heavy
 The walks from the cuts of a framework block's coordinates, the claims' and jobs' scans (`Decompose.Block`), one per side.
 
 The coordinates loop's leaves write nothing: `cK s` steps to the loop's step (`cKs s`, a tag not `1` or `2`) or to
-`cKv s` (its column read), `cKs s` to the blocks loop's head (the coordinates' end) or to the next coordinate.
+`cKv s` (its column read), `cKs s` to the blocks loop's head (the coordinates' end) or to the next coordinate. The
+claims' scans compare a claim's column, then its point with `ζ`'s coordinate by coordinate, limb by limb.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -204,6 +205,53 @@ theorem w_cQ0h2_ok : cQ0hChk 2 w_cQ0h2.S0 w_cQ0h2.S1 = true := by heavy_decide
 theorem w_cJ2_ok : cJChk 2 w_cJ2.S0 w_cJ2.S1 = true := by heavy_decide
 
 theorem w_cJh2_J : cJhJChk 2 w_cJh2.S2 = true := by heavy_decide
+
+/-- Claim `q`'s address (ghost 125) as region 8's base, which `cQ s` holds it as. -/
+def σQh : List (Nat × Sym) := [(125, .ptr 8 0)]
+
+/-- Claim `q`'s point from its first coordinate: the claim's address (ghost 125), the point's buffer (126, and 128
+region 8's base), RDX `16` (127), `ζ`'s buffer (129, region 9's base), the coordinates left `κ` (130). -/
+def σPt0 : List (Nat × Sym) :=
+  [(125, .ptr 8 0), (126, .load 8 8 8), (127, .lit 16), (128, .load 8 8 8), (129, .var 55), (130, .var 93)]
+
+/-- The point's next coordinate: RDX (ghost 127) and both regions 24 bytes on, one coordinate fewer left (130). -/
+def σPtn : List (Nat × Sym) :=
+  [(127, addS (.lit 24) (.var 127)), (128, .ptr 8 24), (129, .ptr 9 24), (130, .bin .sub .W64 (.var 130) (.lit 1))]
+
+/-- The next claim at `κ > 0`: its address (ghost 125), 56 bytes on. -/
+def σQn : List (Nat × Sym) := [(125, addS (.lit 56) (.var 125))]
+
+/-- `cQ s`'s walk: the scan's head (a claim not a match on its column or its point's length, `S0` and `S1`) or its
+point's first coordinate (`S2`). -/
+def cQChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
+  quietChk σQh (cQ s) (cQh s) 8 S0 && quietChk σQh (cQ s) (cQh s) 8 S1 && quietChk σPt0 (cQ s) (cPt s) 8 S2
+
+/-- `cQh s`'s walk: the jobs' scan (the claims' end) or the next claim. -/
+def cQhChk (s : Nat) (S0 S1 : SState) : Bool := quietChk σJh (cQh s) (cJh s) 8 S0 && quietChk σQn (cQh s) (cQ s) 8 S1
+
+/-- `cPt s`'s walk: the claims' scan's head (a coordinate not `ζ`'s, `S0` to `S2`), the point's next coordinate or
+the loop's step (the point `ζ[..κ]`, `S3`). -/
+def cPtChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
+  quietChk [] (cPt s) (cQh s) 8 S0 && quietChk [] (cPt s) (cQh s) 8 S1 && quietChk [] (cPt s) (cQh s) 8 S2 &&
+    quietChk σPtn (cPt s) (cPt s) 8 S3 && quietChk [] (cPt s) (cKs s) 8 S3
+
+theorem w_cQ0_ok : cQChk 0 w_cQ0.S0 w_cQ0.S1 w_cQ0.S2 = true := by heavy_decide
+
+theorem w_cQ1_ok : cQChk 1 w_cQ1.S0 w_cQ1.S1 w_cQ1.S2 = true := by heavy_decide
+
+theorem w_cQ2_ok : cQChk 2 w_cQ2.S0 w_cQ2.S1 w_cQ2.S2 = true := by heavy_decide
+
+theorem w_cQh0_ok : cQhChk 0 w_cQh0.S0 w_cQh0.S1 = true := by heavy_decide
+
+theorem w_cQh1_ok : cQhChk 1 w_cQh1.S0 w_cQh1.S1 = true := by heavy_decide
+
+theorem w_cQh2_ok : cQhChk 2 w_cQh2.S0 w_cQh2.S1 = true := by heavy_decide
+
+theorem w_cPt0_ok : cPtChk 0 w_cPt0.S0 w_cPt0.S1 w_cPt0.S2 w_cPt0.S3 = true := by heavy_decide
+
+theorem w_cPt1_ok : cPtChk 1 w_cPt1.S0 w_cPt1.S1 w_cPt1.S2 w_cPt1.S3 = true := by heavy_decide
+
+theorem w_cPt2_ok : cPtChk 2 w_cPt2.S0 w_cPt2.S1 w_cPt2.S2 w_cPt2.S3 = true := by heavy_decide
 
 end
 
