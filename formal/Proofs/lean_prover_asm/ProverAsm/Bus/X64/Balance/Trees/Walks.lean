@@ -524,8 +524,9 @@ theorem w3462_ok : (run code jumpTargets cutsB c3462.i c3462.S).all (walkB c3462
   rw [w3462]; heavy_decide
 
 theorem w3466_ok : (run code jumpTargets cutsB c3466.i c3466.S).all (walkB c3466
-    [.callTo ⟨Forms.cS, 7, [], [(0, 1400, 54), (0, 1408, 55), (0, 1416, 56)],
-      [(0, 1400, 1496), (0, 280, 568)], []⟩]) = true := by
+    [.callTo
+      { B := Forms.cS, p := 7, res := [], resM := [(0, 1400, 54), (0, 1408, 55), (0, 1416, 56)],
+        clim := [(0, 1400, 1496), (0, 280, 568)] }]) = true := by
   rw [w3466]; heavy_decide
 
 theorem w4474_ok : (run code jumpTargets cutsB c4474.i c4474.S).all (walkB c4474

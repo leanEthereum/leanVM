@@ -13,12 +13,17 @@ each leaf `lv[i]` of the walk from `A` is (`es[i]`, `LeafB`), and checks it (`le
 
 - `.edge B p`: at `B`, `edgeOk2` with the ghosts `sigmaOf` and the leaf's writes `limOf`, `B`'s regions from `p`
   on new, and every range `A` or the leaf may have dirtied covered by `B`'s dirty ranges or in a born region of `A`
-  (`coveredB`: a born region's bytes are outer memory or were not data memory at the entry, the heap part);
+  (`coveredB`: a born region's bytes are outer memory or were not data memory at the entry, the heap part); the
+  leaf writes only the frame below the pushes and the blocks' regions (`limB`); the ghosts below 31 kept
+  (`keepsLow`);
+- an edge or a call that states its ghosts `σ` or its writes `ws`: they are `sigmaOf`'s and the leaf's, so that a
+  proof reads them;
 - `.stop`: at a panic block, RSP 8 into the frame (`stop_leaf`);
 - `.call`: a call, direct or through a value, which the callee's contract continues;
 - `.callTo c`: a call returning to `c.B`: `callOk2` with the ghosts `sigmaOf` but the results' (`c.res`, `c.resM`),
   the leaf's writes `limOf` and the callee's ranges `c.clim`, `c.B`'s regions from `c.p` on new (from the callee, or
-  copies `c.cp`), and every range `A`, the leaf or the callee may have dirtied covered as for an edge;
+  copies `c.cp`), and every range `A`, the leaf or the callee may have dirtied covered as for an edge, the leaf's
+  writes `limB`, the ghosts below 31 kept (`keepsLow`, and no result's below 31), RSP at the frame's base;
 - `.noTasks`, `.panicked k`: at an infeasible stop, its conditions contradictory (`Infeasible`): the tasks' `Vec`
   of no bytes (`tasksEmpty`, its length at least four), a nonzero `GLOBAL_PANIC_COUNT` (region `k`, `unpanicked` false);
 - `.wordIs k o n v`: at a dispatch's slow path (`slowPaths`: a `Once` not done, a lock taken), a condition that the
@@ -42,11 +47,17 @@ structure CallB where
   resM : List (Nat × Nat × Nat) := []
   clim : List (Nat × Nat × Nat) := []
   cp : List (Nat × Nat × Nat) := []
+  /-- The ghosts after the return but the results' (`sigmaOf`), when stated. -/
+  σ : Option (List (Nat × Sym)) := none
+  /-- The leaf's writes (`SState.mem`), when stated. -/
+  ws : Option (List Write) := none
+  /-- Argument registers and their values at the call, checked. -/
+  args : List (Reg64 × Sym) := []
 
-/-- What a leaf is: an edge to `B` (its new regions from `p`), a panic, a call (unchecked, or returning as `c`), an
+/-- What a leaf is: an edge to `B` (its new regions from `p`, its ghosts `σ` and writes `ws` when stated), a panic, a call (unchecked, or returning as `c`), an
 infeasible stop. -/
 inductive LeafB
-  | edge (B : Cut2) (p : Nat)
+  | edge (B : Cut2) (p : Nat) (σ : Option (List (Nat × Sym)) := none) (ws : Option (List Write) := none)
   | stop
   | call
   | callTo (c : CallB)
@@ -105,21 +116,33 @@ def wbool (k o n : Nat) (v : BitVec 64) : SBool → Option Bool
 def coveredB (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (q : Nat × Nat × Nat) : Bool :=
   covered σ ex A B q || A.born.contains q.1 && decide (q.2.2 ≤ sizeAt A.toCut q.1)
 
+/-- The ranges `lim` a leaf of a walk from `A` writes are the frame below the pushes or regions from 7 on (the
+blocks the function allocated), each within its region: never the result or a GOT slot (regions 1 to 6). -/
+def limB (A : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => ((q.1 == 0 && decide (q.2.2 ≤ 2416)) || (q.1 != 0 && ![1, 2, 3, 4, 5, 6].contains q.1)) &&
+    decide (q.2.2 ≤ sizeAt A.toCut q.1)
+
+/-- The ghosts `σ` keeps those below 31: the frame's, the result's, the GOT slots', the stack arguments'. -/
+def keepsLow (σ : List (Nat × Sym)) : Bool := (List.range 31).all fun j => sv σ j == .var j
+
 /-- **An edge** from `A` to `B` at the leaf `S`, `B`'s regions from `p` new. -/
 def edgeB (A B : Cut2) (p : Nat) (S : SState) : Bool :=
   let σ := sigmaOf A B S
-  edgeOk2 σ A B p S (limOf S) && (A.dirty ++ limOf S).all (coveredB σ [] A B)
+  edgeOk2 σ A B p S (limOf S) && (A.dirty ++ limOf S).all (coveredB σ [] A B) && limB A (limOf S) &&
+    keepsLow σ
 
 /-- **A call's return** from `A` at the leaf `S` as `c`. -/
 def callB (A : Cut2) (c : CallB) (S : SState) : Bool :=
   let ex := exOf c.res c.resM
   let σ := sigmaOf A c.B S ex
   callOk2 σ c.res c.resM A c.B c.p S (limOf S) c.clim c.cp &&
-    (A.dirty ++ limOf S ++ c.clim).all (coveredB σ ex A c.B)
+    (A.dirty ++ limOf S ++ c.clim).all (coveredB σ ex A c.B) && limB A (limOf S) && keepsLow σ &&
+    (ex.all fun j => decide (31 ≤ j)) && S.reg .rsp == some (.ptr 0 0)
 
 /-- The leaf `lf` of a walk from `A` is `e`. -/
 def leafOk (A : Cut2) : LeafB → Leaf → Bool
-  | .edge B p, lf => lf.stop == .at B.i && edgeB A B p lf.S
+  | .edge B p σ ws, lf => lf.stop == .at B.i && edgeB A B p lf.S && σ.all (· == sigmaOf A B lf.S) &&
+      ws.all (· == lf.S.mem)
   | .stop, lf => (match lf.stop with | .at j => panics.contains j | _ => false) &&
       lf.S.reg .rsp == some (.ptr 0 8)
   | .call, lf => match lf.stop with
@@ -129,7 +152,8 @@ def leafOk (A : Cut2) : LeafB → Leaf → Bool
   | .callTo c, lf => (match lf.stop with
     | .call _ i => i == c.B.i
     | .callAt _ i => i == c.B.i
-    | _ => false) && callB A c lf.S
+    | _ => false) && callB A c lf.S && c.σ.all (· == sigmaOf A c.B lf.S (exOf c.res c.resM)) &&
+      c.ws.all (· == lf.S.mem) && c.args.all fun q => lf.S.reg q.1 == some q.2
   | .noTasks, lf => lf.stop == .at 2344 && match lf.S.reg .rsi with
     | some R => lf.conds.contains (tasksEmpty R, true) && lf.conds.contains (tasksFit R, true)
     | none => false

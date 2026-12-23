@@ -9,7 +9,8 @@ public import Elf.X64.Sym.Cfg.Call2
 
 A leaf `lf` of a walk from `A` that `leafOk A (.edge B p)` checks is at `B` (`At2.edgeStep`), given what the check
 cannot decide: `B`'s new regions (`Fresh2`), its aliases and bounds, its facts, and that a byte the heap part held
-or that was not data memory at the entry is still the heap part's or outer memory.
+or that was not data memory at the entry is still the heap part's or outer memory. Its writes are `limB` and its
+ghosts keep those below 31 (`leafOk_edge_low`, `leafOk_call_low` for a call).
 
 A call leaf that `leafOk A (.callTo c)` checks, into a callee whose contract returns or stops (`Stp`), is at `c.B`
 after the return or at `Stp` (`At2.callStep`), given the callee's effect (`CallEff`) and the rest of what the check
@@ -49,8 +50,8 @@ theorem born_byte (hA : At2 k m0 fsz Out H A P g st) {q : Nat × Nat × Nat} (hb
     rfl
 
 /-- **An edge's step**: a leaf that `leafOk A (.edge B p)` checks, from `A`, is at `B`. -/
-theorem At2.edgeStep (hA : At2 k m0 fsz Out H A P g st) {lf : Leaf} {p : Nat}
-    (hok : leafOk A (.edge B p) lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
+theorem At2.edgeStep (hA : At2 k m0 fsz Out H A P g st) {lf : Leaf} {p : Nat} {σo : Option (List (Nat × Sym))}
+    {wo : Option (List Write)} (hok : leafOk A (.edge B p σo wo) lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
     (hfr : Fresh2 m0 st'.data Out B (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -61,7 +62,7 @@ theorem At2.edgeStep (hA : At2 k m0 fsz Out H A P g st) {lf : Leaf} {p : Nat}
     At2 k m0 fsz Out H' B P' (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' := by
   unfold leafOk edgeB at hok
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨hstop, hok, hcov⟩ := hok
+  obtain ⟨⟨⟨hstop, ⟨⟨hok, hcov⟩, -⟩, -⟩, -⟩, -⟩ := hok
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hstop] at hpc
   have hv : GOk (sigmaOf A B lf.S) [] (A.envAt k g st.data) (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) :=
@@ -76,6 +77,66 @@ theorem At2.edgeStep (hA : At2 k m0 fsz Out H A P g st) {lf : Leaf} {p : Nat}
     · exact .inr ((born_byte hA hb hs ⟨q, List.mem_singleton_self _, hrest⟩).elim
         (fun h => .inr h) fun h => hH a (.inr h))
   · exact .inr (hH a (.inl ha))
+
+omit [Host] in
+/-- An edge leaf's writes are `limB` and its ghosts keep those below 31. -/
+theorem leafOk_edge_low {lf : Leaf} {p : Nat} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)}
+    (hok : leafOk A (.edge B p σo wo) lf = true) :
+    limB A (limOf lf.S) = true ∧ keepsLow (sigmaOf A B lf.S) = true := by
+  unfold leafOk edgeB at hok
+  simp only [Bool.and_eq_true] at hok
+  exact ⟨hok.1.1.2.1.2, hok.1.1.2.2⟩
+
+omit [Host] in
+/-- An edge leaf's ghosts, when stated, are `sigmaOf`'s. -/
+theorem leafOk_edge_sigma {lf : Leaf} {p : Nat} {σ : List (Nat × Sym)} {wo : Option (List Write)}
+    (hok : leafOk A (.edge B p (some σ) wo) lf = true) :
+    sigmaOf A B lf.S = σ := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, Option.all_some, beq_iff_eq] at hok
+  exact hok.1.2.symm
+
+omit [Host] in
+/-- An edge leaf's writes, when stated, are the leaf's. -/
+theorem leafOk_edge_ws {lf : Leaf} {p : Nat} {σo : Option (List (Nat × Sym))} {ws : List Write}
+    (hok : leafOk A (.edge B p σo (some ws)) lf = true) : lf.S.mem = ws := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, Option.all_some, beq_iff_eq] at hok
+  exact hok.2.symm
+
+omit [Host] in
+/-- A call leaf's ghosts, when stated, are `sigmaOf`'s. -/
+theorem leafOk_call_sigma {lf : Leaf} {c : CallB} {σ : List (Nat × Sym)} (hσ : c.σ = some σ)
+    (hok : leafOk A (.callTo c) lf = true) : sigmaOf A c.B lf.S (exOf c.res c.resM) = σ := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, hσ, Option.all_some, beq_iff_eq] at hok
+  exact hok.1.1.2.symm
+
+omit [Host] in
+/-- A call leaf's writes, when stated, are the leaf's. -/
+theorem leafOk_call_ws {lf : Leaf} {c : CallB} {ws : List Write} (hws : c.ws = some ws)
+    (hok : leafOk A (.callTo c) lf = true) : lf.S.mem = ws := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, hws, Option.all_some, beq_iff_eq] at hok
+  exact hok.1.2.symm
+
+omit [Host] in
+/-- A call leaf's argument registers are as its check states. -/
+theorem leafOk_call_arg {lf : Leaf} {c : CallB} (hok : leafOk A (.callTo c) lf = true) {r : Reg64} {v : Sym}
+    (hr : (r, v) ∈ c.args) : lf.S.reg r = some v := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hok
+  exact hok.2 _ hr
+
+omit [Host] in
+/-- A call leaf's writes are `limB`, its ghosts keep those below 31, its results' are from 31 on and RSP is at the
+frame's base. -/
+theorem leafOk_call_low {lf : Leaf} {c : CallB} (hok : leafOk A (.callTo c) lf = true) :
+    limB A (limOf lf.S) = true ∧ keepsLow (sigmaOf A c.B lf.S (exOf c.res c.resM)) = true ∧
+      (exOf c.res c.resM).all (fun j => decide (31 ≤ j)) = true ∧ lf.S.reg .rsp = some (.ptr 0 0) := by
+  unfold leafOk callB at hok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  exact ⟨hok.1.1.1.2.1.1.1.2, hok.1.1.1.2.1.1.2, hok.1.1.1.2.1.2, hok.1.1.1.2.2⟩
 
 /-- Where a call leaf enters its callee: a label's address, or the value it calls through. -/
 def callEntry (env : Env) : Stop → Option Int64
@@ -115,9 +176,9 @@ theorem At2.callStep {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P 
       At2 k m0 fsz Out H' c.B P' (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   unfold leafOk at hok
   simp only [Bool.and_eq_true] at hok
-  obtain ⟨hstop, hcall⟩ := hok
+  obtain ⟨⟨⟨⟨hstop, hcall⟩, -⟩, -⟩, -⟩ := hok
   simp only [callB, Bool.and_eq_true] at hcall
-  obtain ⟨hok2, hcov⟩ := hcall
+  obtain ⟨⟨⟨⟨⟨hok2, hcov⟩, -⟩, -⟩, -⟩, -⟩ := hcall
   obtain ⟨hm, -, hpc⟩ := hl
   have hpe : st1.pc = e ∧ retOf st1.data = Host.addrOf (k + c.B.i) := by
     generalize lf.stop = s at hstop hpc he
