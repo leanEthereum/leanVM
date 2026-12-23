@@ -539,18 +539,13 @@ theorem p4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   refine ⟨PR.step hPR (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ hr => ?_,
     (he 165 (by omega)).trans h165⟩
   obtain ⟨hr, hb, hx, hB⟩ := hr
-  obtain ⟨hr', hb', hkb, -⟩ := run3_walk h hRO hA hAr h56 hr hb hm (writesWithin_mono hw lim4_sub3)
+  obtain ⟨hr', hb', hkb, -⟩ := run3_walk h hS8 hRO hA hAr h56 hr hb hm (writesWithin_mono hw lim4_sub3)
   refine ⟨hr', ?_, hX σ hx, Bufs4.walk h hS8 hA hAr h56 (fun _ h => absurd h List.not_mem_nil)
-    (he 173 (by omega)) hm hw hkb hB hb.2.2⟩
+    (he 173 (by omega)) hm hw hkb hB hb.2.2.1⟩
   unfold Blocks3
   rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
   exact hb'
 
-
-/-- **`TABLES` holds no byte of the runtime's GOT slots.** -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : GotApart (addrOf gPowTablesLabel) 56 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **`TABLES` holds no byte of S1's regions** (`buildRegions`): `BuildPre` puts it apart from the GOT slots, the frame, `buildReads`, `IN_TASK`, the vtables and tables (`RegionsApart`), off the
 stack below the frame, and among the regions the fragment writes, so apart from the statics a dispatch reads. -/
@@ -632,7 +627,7 @@ theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     exact rod lcpi1_rod (hrb'.1.symm.trans h165) hrb'.2.symm
   · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-    exact fresh hb3.2.2 hrb'.1.symm hrb'.2.symm
+    exact fresh hb3.2.2.1 hrb'.1.symm hrb'.2.symm
   · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
     cases hrb'
 
