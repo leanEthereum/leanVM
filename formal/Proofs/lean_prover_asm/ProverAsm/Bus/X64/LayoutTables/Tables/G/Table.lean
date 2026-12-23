@@ -32,9 +32,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A leaf leaves the frame's `8 · w` bytes at `os` alone (`os = od`) or copies them to `od`. -/
-def movedW (S : SState) (os od w : Nat) : Bool := (os == od && untouched S 0 os (8 * w)) || copied S 0 od 0 os w
-
 /-- The column count `len` (ghost 53) and the padding's bytes (54). -/
 def TabG (len : Nat) (g : Nat → BitVec 64) : Prop := g 53 = BitVec.ofNat 64 len ∧ g 54 = BitVec.ofNat 64 (24 * len)
 
@@ -92,14 +89,19 @@ theorem lastAt_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 54 = Bit
 theorem GAt.moveCF {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s)
     (hn : r.named = true) {f : FlushesRs} (hf : r.fl = some f) (hfs : r.fs = []) (hvs : r.vs = [])
     (hb : Agree d d' (s.blocks r)) (ht : ∀ q ∈ r.ts, Same d d' (off fr q.1) (off fr q.1) 104) {co fo : Nat}
-    (hc : Same d d' (off fr r.co) (off fr co) 24) (hfl : Same d d' (off fr r.fo) (off fr fo) 48) :
+    (hc : Same d d' (off fr r.co) (off fr co) 24) (hfl : Same d d' (off fr r.fo) (off fr fo) 48)
+    (hcp : r.cpo = none := by rfl) :
     GAt { r with co := co, fo := fo } d' fr s := by
   obtain ⟨⟨ht0, hvl, -⟩, hcA, hfA, hl, -⟩ := h
+  have hcA' : ColumnsAt d (off fr r.co) r.cn s.cols s.names := by
+    have := hcA hn; unfold GRecs.ColsAt at this; rw [hcp] at this; exact this
   have hsub : ∀ {l : List (BitVec 64 × Nat)}, (∀ x ∈ l, x ∈ s.blocks r) → Agree d d' l := fun hl => hb.mono hl
   have hs : r.fl.isSome = true := by rw [hf]; rfl
   refine ⟨⟨ht0.move (hsub fun x hx => by simp [GShape.blocks, hx]) ht, hvl,
-    fun i hi _ => absurd hi (by simp [hvs])⟩, fun _ => (hcA hn).move hc (hsub fun x hx => by
-      simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto),
+    fun i hi _ => absurd hi (by simp [hvs])⟩, fun _ => by
+      unfold GRecs.ColsAt; rw [show ({ r with co := co, fo := fo } : GRecs).cpo = none from hcp]
+      exact hcA'.move hc (hsub fun x hx => by
+        simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto),
     fun f' hf' => ?_, hl, fun i hi _ => absurd hi (by simp [hfs])⟩
   obtain rfl : f = f' := (Option.some.inj (hf'.symm.trans hf)).symm
   exact ⟨(hfA f hf).1.move hfl (hsub fun x hx => by
@@ -188,7 +190,7 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
         10) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (tabBytes (r.co + 16)))
     (hn : r.named = true) {f : FlushesRs} (hf : r.fl = some f) (hfs : r.fs = []) (hvs : r.vs = [])
-    (hlen : 1 ≤ r.cn.length) (hlen' : 24 * r.cn.length < 2 ^ 64)
+    (hcpo : r.cpo = none) (hlen : 1 ≤ r.cn.length) (hlen' : 24 * r.cn.length < 2 ^ 64)
     (hun : (r.ts.all fun q => untouched Sy 0 q.1 104) = true) (hts : ∀ q ∈ r.ts, q.1 + 104 ≤ 2072)
     {co fo : Nat} (hmc : movedW Sy r.co co 3 = true) (hmf : movedW Sy r.fo fo 6 = true)
     (hco : r.co + 24 ≤ 2072 ∧ co + 24 ≤ 2072) (hfo : r.fo + 48 ≤ 2072 ∧ fo + 48 ≤ 2072)
@@ -206,7 +208,10 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
   -- the column count, the columns' length
   obtain ⟨⟨-, -, σ, s, -, -, -, hat⟩, -⟩ := hA.p
   have hu : UsizeAt st.data.dmem (fr0 m0 + BitVec.ofNat 64 (r.co + 16)) r.cn.length := by
-    have := (hat.2.1 hn).1.2.2.1
+    have hcA := hat.2.1 hn
+    unfold GRecs.ColsAt at hcA
+    rw [hcpo] at hcA
+    have := hcA.1.2.2.1
     rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this
   have hlenL : E0.load 0 (r.co + 16) 8 = BitVec.ofNat 64 r.cn.length := by
     have hmap : Mapped E0.mem0 (E0.base 0 + BitVec.ofNat 64 (r.co + 16)) 8 := fun i hi => by
@@ -239,7 +244,7 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
         rwa [Env.base_eq hb0] at this
     have hF1 : GFacts rt σ0 m0 c { r with co := co, fo := fo } [] g st1.data :=
       GFacts.leafWith hpre hS hA hA0 hm hwi (fun h => .inl h) (fun x hx => by cases hx) rfl fun s hat hag =>
-        ⟨s, hat.moveCF hn hf hfs hvs hag (fun q hq => untouched_same hm hb0 (hts q hq)
+        ⟨s, hat.moveCF (hcp := hcpo) hn hf hfs hvs hag (fun q hq => untouched_same hm hb0 (hts q hq)
           (List.all_eq_true.mp hun q hq)) (hsame hmc (by omega) (by omega))
           (hsame hmf (by omega) (by omega)), .refl _⟩
     have hrdi1 : (reg st1.data .rdi).toNat = 24 * r.cn.length := by
@@ -276,7 +281,8 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   have hF := (hM.resolve_left fun h => hnz h.1).2.2
   have hs := hm.sameOutside_within hA.wf hwi
   have hF' := hF.same (fun a _ => hs a fun ⟨q, hq, _⟩ => by cases hq) (hm.kept_ro hA.wf) hm.df
-  exact g_drop (A := cutG iA regsA wA [] retA) (B := cutG iB regsB wB [] retB) (p := 10) hpre hS rfl rfl rfl le_rfl rfl rfl rfl rfl rfl hA hF
+  exact g_drop (A := cutG iA regsA wA [] retA) (B := cutG iB regsB wB [] retB) (p := 10) hpre hS rfl rfl rfl le_rfl
+    rfl rfl rfl rfl rfl hA hF
     (cutG_born (by simp) fun x hx => by simp [blksAt] at hx) hm hpc hok hcv ⟨hF', hQ⟩
 
 /-- **`memset` of the padding's first `len - 1` elements**, from a cut `A` of G (no blocks) past the null test to
@@ -500,7 +506,7 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     (hcv : ((cutG iA regsA wA [(55, 24)] retA).dirty ++ [(0, 0, 2064), (10, 0, 24)]).all
       (coveredP [] [] (cutG iA regsA wA [(55, 24)] retA) (cutG iB regsB wB [] retB) 10) = true)
     {c len op i ot : Nat} {r r' : GRecs} {f : FlushesRs} (hn : r.named = true) (hf : r.fl = some f)
-    (hfs : r.fs = []) (hvs : r.vs = []) (hlen : 2 ≤ len) (hlen63 : len < 2 ^ 63)
+    (hfs : r.fs = []) (hvs : r.vs = []) (hcpo : r.cpo = none) (hlen : 2 ≤ len) (hlen63 : len < 2 ^ 63)
     (htab : tab i = ⟨op, r.cn, List.replicate len 0, f⟩) (hop : op < 2 ^ 64)
     (hto : ot + 104 ≤ 2064) (hco : r.co + 24 ≤ 2072) (hfo : r.fo + 48 ≤ 2072) (hts : ∀ q ∈ r.ts, q.1 + 104 ≤ 2072)
     (hun : (r.ts.all fun q => untouched Sy 0 q.1 104) = true)
@@ -589,7 +595,10 @@ theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
     have hsome : r.fl.isSome = true := by rw [hf]; rfl
     have hagx : ∀ {l : List (BitVec 64 × Nat)}, (∀ x ∈ l, x ∈ s.blocks r) → Agree st.data.dmem st1.data.dmem l :=
       fun hl => hag.mono hl
-    have hcols := (hcA hn).move (hcopy hcp hco (by omega)) (hagx fun x hx => by
+    have hcA' := hcA hn
+    unfold GRecs.ColsAt at hcA'
+    rw [hcpo] at hcA'
+    have hcols := hcA'.move (hcopy hcp hco (by omega)) (hagx fun x hx => by
       simp only [GShape.blocks, hn, hsome, ite_true, List.mem_append] at hx ⊢; tauto)
     have hfls := ((hfA f hf).1).move (hcopy hcf hfo (by omega)) (hagx fun x hx => by
       simp only [GShape.blocks, hn, hsome, ite_true, List.mem_append]; tauto)

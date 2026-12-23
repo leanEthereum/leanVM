@@ -21,9 +21,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A leaf leaves the frame's `w` words at `os` alone (`os = od`) or copies them to `od`. -/
-def movedW (S : SState) (os od w : Nat) : Bool := (os == od && untouched S 0 os (8 * w)) || copied S 0 od 0 os w
-
 /-- A leaf leaves the frame's 24 bytes at `os` alone (`os = od`) or copies them to `od`. -/
 def movedOk (S : SState) (os od : Nat) : Bool := (os == od && untouched S 0 os 24) || copied S 0 od 0 os 3
 

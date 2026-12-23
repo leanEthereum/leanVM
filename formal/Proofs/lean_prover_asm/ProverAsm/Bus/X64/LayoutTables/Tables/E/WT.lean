@@ -55,7 +55,8 @@ theorem eTM_within : writesWithin wETM.S1 [] = true := by decide +kernel
 theorem eTM_cov : (eTM.dirty ++ []).all (coveredP [] [] eTM eTB 10) = true := by decide +kernel
 
 theorem eTB_regs : wETB.S1.reg .rsp = some (.ptr 0 0) ∧ wETB.S1.reg .rdi = some (.var 48) ∧
-    wETB.S1.reg .rsi = some (.lit 0) ∧ wETB.S1.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 18446744073709551592)) := by
+    wETB.S1.reg .rsi = some (.lit 0) ∧
+    wETB.S1.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 18446744073709551592)) := by
   decide +kernel
 
 theorem eTB_call : callOk2 [] [] [] eTB eTS 10 wETB.S1 [(0, 0, 2064)] [] [] = true := by decide +kernel
