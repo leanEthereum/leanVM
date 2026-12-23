@@ -200,9 +200,14 @@ def gC (s : Nat) : Cut2 where
   labels := [(tLabel, 5)]
   ro := [1, 2, 3, 4, 6, 7]
 
-/-- Site `s`'s `TABLES` indices: `x mod 2^16` and `x / 2^16`, as the walk computes them. -/
-def bdOf (s : Nat) : List (Sym × Nat) :=
-  [(.un (.zext .W16) .W32 (idxOf s).2, 65536), (.bin .shr .W32 (.un .trunc .W32 (idxOf s).2) (.lit 16), 65536)]
+/-- Site `s`'s `TABLES[0]` index `x mod 2^16`, as the walk computes it. -/
+def loIx (s : Nat) : Sym := .un (.zext .W16) .W32 (idxOf s).2
+
+/-- Site `s`'s `TABLES[1]` index `x / 2^16`, as the walk computes it. -/
+def hiIx (s : Nat) : Sym := .bin .shr .W32 (.un .trunc .W32 (idxOf s).2) (.lit 16)
+
+/-- Site `s`'s `TABLES` indices. -/
+def bdOf (s : Nat) : List (Sym × Nat) := [(loIx s, 65536), (hiIx s, 65536)]
 
 /-- `TABLES` built, at directive `i` of site `s`: its buffers as regions 7 and 8, born. -/
 def tablesC (s i : Nat) : Cut2 where

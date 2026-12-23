@@ -10,10 +10,10 @@ public import ProverAsm.Commit.X64.LeafHash.Basic
 
 - `Built`: `TABLES` built, its `Once` word `0`;
 - `frame_byte`: a frame byte (from the callees' return slot) is off the runtime, data memory at the start, none of
-  `TABLES`' 56 and in none of its buffers at the start;
+  `TABLES`' 56 and in none of its buffers at the start; `stack_byte` likewise a byte of the stack below the frame;
 - `tables_buf`: once `TABLES` is built, at a point of the block (`BlockRtAt`), its table `k`'s `2^16` words: their
   buffer in `TABLES`' word `24 k + 8`, mapped, not wrapping, apart from the frame region and from `TABLES`' 56 bytes,
-  each byte outer memory (`OutB`; a cut's born region).
+  each byte outer memory (`OutB`; a cut's born region) and off the stack below the frame.
 -/
 
 namespace ProverAsm.Layout.FillJob.Block
@@ -57,6 +57,20 @@ theorem not_t56_blocks (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T
   · exact (FillRel.not_blocks hpre.2.1.2.2.2.2.2.2.2.2.1 ⟨b, hb0, hin⟩).1 (fillJ_of_reads (fillReads_of_T56 hT))
   · exact not_rtMem ((offs_of_pre hpre hS8).2.1 p hT) (FillInv.isSome hpre.2.1 (fillReads_of_T56 hT)) (hnew p hin)
 
+/-- **A byte of the stack below the frame** (`S` bytes below RSP at the start): off the runtime, data memory, not
+`TABLES`' 56 bytes, in no block of `TABLES`' buffers. -/
+theorem stack_byte (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a d0 σ0 lines0 t m0)
+    (hS8 : 8 ≤ S) {p : BitVec 64} (hp : scratch m0 S p) :
+    OffRt σ0 T tbs ofs lines0 p ∧ (m0.dmem.get? p).isSome ∧ ¬ T56 p ∧ ¬ InRegions (gPowBlocks m0.dmem) p := by
+  have hr := scratchRet_of_scratch hp
+  obtain ⟨hstkOff, -, -⟩ := offs_of_pre hpre hS8
+  obtain ⟨-, -, -, -, ⟨hS0, -, hmapS⟩, -, -, -, ⟨-, hheap⟩, -, hnf, -⟩ := hpre
+  refine ⟨hstkOff p hr, ?_, fun hT => hnf p (.inl hr) (fillJ_of_reads (.inr (.inr hT))),
+    fun ⟨b, hb, hin⟩ => hheap b hb p hin hr⟩
+  have hsub := Fragment.sub_toNat (x := rspOf m0) hS0
+  obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange (by unfold NoWrap; rw [hsub]; have := (rspOf m0).isLt; omega) hp
+  exact hmapS j (by omega)
+
 /-- **`TABLES`' table `k`, once built**: its buffer, `2^16` words, mapped, not wrapping, apart from the frame region
 and from `TABLES`' 56 bytes, its bytes outer memory. -/
 theorem tables_buf (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs ofs y a d0 σ0 lines0 t m0)
@@ -67,7 +81,8 @@ theorem tables_buf (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs
       (∀ i < 2 ^ 16, BytesAt d (off buf (8 * i)) (wordBytes (LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)).lane)) ∧
       Apart buf (8 * 2 ^ 16) (Fragment.fragBase m0) (frameSize + 8) ∧
       Apart buf (8 * 2 ^ 16) (addrOf gPowTablesLabel) 56 ∧
-      ∀ i < 8 * 2 ^ 16, OutB S frameSize σ0 T lines0 m0 (buf + BitVec.ofNat 64 i) := by
+      (∀ i < 8 * 2 ^ 16, OutB S frameSize σ0 T lines0 m0 (buf + BitVec.ofNat 64 i)) ∧
+      ∀ i < 8 * 2 ^ 16, ¬ scratch m0 S (buf + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, h3 | ⟨-, hb⟩⟩ := hrt.tables.2
   · exact absurd (h3.2.symm.trans h0.2) (by decide)
   obtain ⟨buf, cap, hc, hp, -, hcap, -, hks⟩ := hb k hk
@@ -86,7 +101,7 @@ theorem tables_buf (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs
   refine ⟨buf, hp, fun i hi => ?_, hnw, fun i hi => ?_,
     Fragment.apart_of_disjoint (by decide) (by omega) hnw hfnw fun q h1 h2 => hfr q h2 (hin q h1),
     Fragment.apart_of_disjoint (by decide) (by decide) hnw hpre.2.1.2.2.2.2.2.2.2.2.1.1.2.1 fun q h1 h2 =>
-      not_t56_blocks hpre hS8 hrt h2 (hin q h1), fun i hi => ?_⟩
+      not_t56_blocks hpre hS8 hrt h2 (hin q h1), fun i hi => ?_, fun i hi hs => ?_⟩
   · have := hbytes i (by rw [length_ksBytes, hlen]; omega)
     rw [this]; rfl
   · have := bytesAt_ks_word (i := i) hbytes (by rw [hlen]; exact hi)
@@ -97,6 +112,8 @@ theorem tables_buf (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs
     rcases hrt.blocks b hb' with hb0 | hnew
     · exact .inr (.inr ⟨b, hb0, hin'⟩)
     · exact .inr (.inl (hnew _ hin'))
+  · obtain ⟨hoff, hsome, -, hbl⟩ := stack_byte hpre hS8 hs
+    exact hrt.not_blocks hoff hsome hbl (hin _ (inRange_off _ hi))
 
 
 /-- **`Built` reads `TABLES`' 56 bytes.** -/

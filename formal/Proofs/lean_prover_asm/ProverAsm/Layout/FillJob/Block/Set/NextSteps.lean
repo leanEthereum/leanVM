@@ -49,14 +49,7 @@ theorem gC_vl (hpre : B.Pre) (hS8 : 8 ≤ B.S) (h4 : s ≤ 4)
       (Sym.var 43).eval ((gC s).envAt k g st.data) = BitVec.ofNat 64 B.ctx.gpow.size := by
   obtain ⟨kk, hgh, -, -, -, -, hph, g28, -, -, -, g38⟩ := hS
   obtain ⟨gb, -, -, hlen, -⟩ := gpow_cut (k := k) hpre hS8 rfl hA hgh.2.2.1
-  refine ⟨gC_val hA hph ?_, ?_⟩
-  · rw [idxOf_eval]
-    split
-    · rename_i h
-      show g 28 = _
-      rw [g28, h]
-      rfl
-    · exact g38 ‹_›
+  refine ⟨gC_val hA hph (idxOf_at g28 g38), ?_⟩
   · show g 43 = _
     apply BitVec.eq_of_toNat_eq
     rw [hph.2.1 (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen]

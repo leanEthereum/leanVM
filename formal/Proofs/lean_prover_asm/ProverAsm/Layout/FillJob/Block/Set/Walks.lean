@@ -478,6 +478,20 @@ theorem wG_rsp :
       wG4.S1.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
+/-- The arguments of the sites' `clmul` calls: `TABLES[0][x mod 2^16]` and `TABLES[1][x / 2^16]`. -/
+theorem wC_args :
+    wC1.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 1) (.lit 8)) 8) ∧
+      wC1.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 1) (.lit 8)) 8) ∧
+    wC2.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 2) (.lit 8)) 8) ∧
+      wC2.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 2) (.lit 8)) 8) ∧
+    wC3.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 3) (.lit 8)) 8) ∧
+      wC3.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 3) (.lit 8)) 8) ∧
+    wC4.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 4) (.lit 8)) 8) ∧
+      wC4.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 4) (.lit 8)) 8) ∧
+    wC5.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 5) (.lit 8)) 8) ∧
+      wC5.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 5) (.lit 8)) 8) := by
+  decide +kernel
+
 /-- RSP at the sites' `clmul` calls. -/
 theorem wC_rsp :
     wC1.S4.reg .rsp = some (.ptr 0 0) ∧ wC2.S4.reg .rsp = some (.ptr 0 0) ∧ wC3.S4.reg .rsp = some (.ptr 0 0) ∧

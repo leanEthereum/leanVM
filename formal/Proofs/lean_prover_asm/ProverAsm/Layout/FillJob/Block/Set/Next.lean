@@ -103,24 +103,6 @@ theorem idxL_eval {A : Cut2} (h6 : A.rs[6]? = some (23, 16)) {g : Nat → BitVec
   | 4 => exact w hsr.2.2.1
   | n + 5 => exact w hsr.2.2.2
 
-/-- **A site's facts with its row `j` and its `Op`'s offset `o`.** -/
-def SiteAt (B : Blk) (s ph j o : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ kk, Gh B g ∧ Com B d ∧ RowF B j g d ∧ SiteF B j s g d ∧ B.ctx.prog.getD (B.row j).pc default = .set o kk ∧
-    PhaseF B j s o ph g d ∧ g 28 = BitVec.ofNat 64 o ∧ o < 2 ^ 32 ∧ RowAt B j (g 23) d ∧ g 37 = g 23 ∧
-    (s ≠ 3 → g 38 = BitVec.ofNat 64 (B.x j s o))
-
-/-- **A site's facts, unpacked**: one `Op` offset `o` for the site and its phase. -/
-theorem AtSite.unpack {s ph : Nat} {g : Nat → BitVec 64} {d : MachineData} (h : AtSite B s ph g d) :
-    ∃ j o, SiteAt B s ph j o g d := by
-  obtain ⟨hgh, hcom, j, hrow, hsf, o, kk, hop, hph⟩ := h
-  have hsf' := hsf
-  obtain ⟨o', k', hop', g37, hra, g28, ho, -, -, -, -, g38⟩ := hsf
-  obtain ⟨rfl, rfl⟩ : o' = o ∧ k' = kk := by
-    have := hop'.symm.trans hop
-    simp only [ProverAsm.Model.Witness.Tables.Op.set.injEq] at this
-    exact this
-  exact ⟨j, o', k', hgh, hcom, hrow, hsf', hop, hph, g28, ho, hra, g37, g38⟩
-
 /-- `TABLES`' `Once` word is not `0`, as the walks test it. -/
 def onceS : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 5 48 4) (.load 5 48 4)) (.lit 0))
 
@@ -259,10 +241,10 @@ theorem nx_ghosts {l : List (Nat × Sym)} (h1 : 1 ≤ s) (h4 : s ≤ 4) (h6 : A.
     (kp 28 (by decide) (by omega)).trans g28, by rw [kp 26 (by decide) (by omega)]; exact hj32⟩
   rw [gOf_svIs (e := idxL (s + 1)) his (List.mem_append_left _ (by simp [nxIs, h])), idxL_eval h6 hra g28]
 
-/-- Site `s + 1`'s index register at a cut of its: the index. -/
-theorem idxOf_next {g' : Nat → BitVec 64} {c : Cut2} {d : MachineData} (h28 : g' 28 = BitVec.ofNat 64 o)
-    (h38 : s + 1 ≠ 3 → g' 38 = BitVec.ofNat 64 (B.x j (s + 1) o)) :
-    (idxOf (s + 1)).2.eval (c.envAt k g' d) = BitVec.ofNat 64 (B.x j (s + 1) o) := by
+/-- Site `s`'s index register at a cut of its: the index. -/
+theorem idxOf_at {g' : Nat → BitVec 64} {c : Cut2} {d : MachineData} (h28 : g' 28 = BitVec.ofNat 64 o)
+    (h38 : s ≠ 3 → g' 38 = BitVec.ofNat 64 (B.x j s o)) :
+    (idxOf s).2.eval (c.envAt k g' d) = BitVec.ofNat 64 (B.x j s o) := by
   rw [idxOf_eval]
   split
   · rename_i h3
@@ -302,7 +284,7 @@ theorem next_g (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut A = true) (h6 : A.r
     rw [h42]
     exact ksAt_agree hks fun i hi => leaf_reads hpre hS8 hc hA hm hf
       (hksR i (by have h := hi; simp only [Array.length_toList] at h; exact h))
-  exact enter_g hpre hS8 hc hA hm hpc hok hgh.2.2.2.2 k17 k22 h37 h26 (idxOf_next k28 h38) h42 h39 hlt hnwG hksR
+  exact enter_g hpre hS8 hc hA hm hpc hok hgh.2.2.2.2 k17 k22 h37 h26 (idxOf_at k28 h38) h42 h39 hlt hnwG hksR
     (site_next h1 h4 hgh hrow hsf hop hk hval h38 (com_leaf hpre hS8 hc hA hcom hm hf)
       (buf_leaf hpre hc hA hrow.2.2.2.2 hm hf) (fun q h => reads_move hpre hS8 hc hA hm hf h)
       ⟨hlt, h43, hks'⟩)
