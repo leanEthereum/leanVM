@@ -22,7 +22,8 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 sym_walk_shared kW_2w := run code jt cutsB cW.i cW.S
 
 /-- Leaf 2 of `cW`'s walk is an edge (`leafOkBF`). -/
-theorem kW_2 : ∀ lv, run code jt cutsB cW.i cW.S = some lv → (lv[2]?).all (leafOkBF cW tgtW) = true := by
+theorem kW_2 : ∀ lv, run code jt cutsB cW.i cW.S = some lv →
+    (lv[2]?).all (leafOkBF cW tgtW (limS2 cW)) = true := by
   intro lv h
   obtain rfl := Option.some.inj (kW_2w.symm.trans h)
   decide +kernel

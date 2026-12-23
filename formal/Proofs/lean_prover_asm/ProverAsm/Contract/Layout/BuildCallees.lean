@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.Sites.Common
+public import ProverAsm.Contract.Sort.Specs
 
 /-!
 # The build fragment's callees, and its contract
@@ -24,8 +25,8 @@ module states, and `BuildSpec`, the fragment's contract, which takes them as hyp
 - **the fills' jobs** (`FillJobSpec`), each table's `FillCtx::runs` trampoline's contract (`JobSpec`) on its
   environment (`FillEnvAt`, `FillInv`), its effect the model's columns in blocks of `RUN` rows (`fillEff`), up to a
   claim's building `TABLES` (`FillSame`), its heap `TABLES`' buffers (`gPowBlocks`);
-- `split_stack`'s sort (`IpnsortSpec`, `core::slice::sort::unstable::ipnsort` on the `(usize, Placement)` pairs, keyed by
-  `Placement::index`), which the fragment calls from `21` pairs on.
+- `split_stack`'s sort (`Contract.Sort.IpnsortSpec`, `core::slice::sort::unstable::ipnsort` on the `(usize, Placement)`
+  pairs, keyed by `Placement::index` alone), which the fragment calls from `21` pairs on.
 -/
 
 @[expose] public section
@@ -600,38 +601,6 @@ def FillJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
     JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a d0) (FillJ kind y a) Ready
       (fillEff kind a) (FillSame kind y a d0) gPowBlocks
 
-/-! ## `split_stack`'s sort -/
-
-/-- `core::slice::sort::unstable::ipnsort` on `split_stack`'s `(usize, Placement)` pairs, keyed by `p.index`. -/
-def ipnsortLabel : Label :=
-  "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable7ipnsortTjNtNtCs2L9M1WNSt1a_8verifier11multilinear9PlacementENCINvMB6_SBT_20sort_unstable_by_keyyNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul7witness11split_stacks_0E0EB2q_"
-
-/-- The pairs `xs` at `a`, 24 bytes each: the two words of `(usize, variables)` and the key `index` at `16`; not
-wrapping around. -/
-def PairsAt (d : DataMem) (a : BitVec 64) (xs : List (Nat × Nat × Nat)) : Prop :=
-  NoWrap a (24 * xs.length) ∧ ∀ i (h : i < xs.length), ProverAsm.Runtime.WordAt d (off a (24 * i)) 8 xs[i].1 ∧
-    ProverAsm.Runtime.WordAt d (off a (24 * i + 8)) 8 xs[i].2.1 ∧ ProverAsm.Runtime.WordAt d (off a (24 * i + 16)) 8 xs[i].2.2
-
-/-- `ipnsort`'s entry state (RDI the slice, RSI its length), with `S` bytes of stack: the runtime at `σ`; the pairs;
-the slice off the stack, none of the runtime's (`Regions`); the direction flag clear. -/
-def IpnsortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
-    (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ PairsAt m.dmem (reg m .rdi) xs ∧ (reg m .rsi).toNat = xs.length ∧
-    Regions σ m S [(reg m .rdi, 24 * xs.length)] ∧ m.df = false
-
-/-- `ipnsort`'s return: memory changed only in the slice, which holds a permutation of the pairs sorted by their keys;
-the runtime owns nothing of it; the live blocks kept; the direction flag clear. -/
-def IpnsortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
-    (m m' : MachineData) : Prop :=
-  let a := reg m .rdi
-  ∃ σ' ys, RtPost rt S σ σ' (InRange a (24 * xs.length)) m m' ∧ σ'.live = σ.live ∧
-    (∀ p, InRange a (24 * xs.length) p → ¬ σ'.own p) ∧ PairsAt m'.dmem a ys ∧ ys.Perm xs ∧
-    ys.Pairwise (fun x y ↦ x.2.2 ≤ y.2.2) ∧ m'.df = false
-
-/-- **`ipnsort`'s contract.** -/
-def IpnsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ xs, SpecOrStop (Kraken.label! ipnsortLabel) (IpnsortPre rt S σ xs) (IpnsortPost rt S σ xs)
-
 /-! ## The fragment -/
 
 /-- **The build's contract**, as a fragment of `cpu::prove_execution` from `start` to `stop`, the dispatcher's
@@ -648,7 +617,7 @@ def BuildSpec [Host] (rt : Runtime) (S Sj Sl Sb Sp Sf Ss : Nat) (cell tb : BitVe
     GPowersJobSpec rt Sj off cell → PadTailJobSpec rt Sj off cell → MemoryImageJobSpec rt Sj off cell →
     BytecodeCountersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec Sl →
     ProverAsm.Statement.Keccak.LinearSpec → BlockLanesIntoSpec rt Sb → NCommittedSpec → PaddingSpec rt Sp →
-    TableFillSpec rt Sf cell tb off → IpnsortSpec rt Ss →
+    TableFillSpec rt Sf cell tb off → ProverAsm.Contract.Sort.IpnsortSpec rt Ss →
     ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop start stop (BuildPre rt S σ T pool wp cell tb sc loc a)
         (BuildPost rt S σ T pool wp cell tb sc loc a)

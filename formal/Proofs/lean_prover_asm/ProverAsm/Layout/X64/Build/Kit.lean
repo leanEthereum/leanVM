@@ -138,11 +138,22 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : GotApart (addrOf gPowTablesLabel) 56 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-/-- The stack's shape: `split_stack`'s shift count below `64`, its length below `2^64`. -/
+/-- The layout's shifts fit in 64 bits (`ShiftsFit`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : ShiftsFit a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
-    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    Mapped m.dmem (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      NoWrap (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
+      a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre

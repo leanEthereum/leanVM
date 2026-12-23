@@ -22,7 +22,8 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 sym_walk_shared k941_0w := run code jt cutsB c941.i c941.S
 
 /-- Leaf 0 of `c941`'s walk is an edge (`leafOkBF`). -/
-theorem k941_0 : ∀ lv, run code jt cutsB c941.i c941.S = some lv → (lv[0]?).all (leafOkBF c941 tgt941) = true := by
+theorem k941_0 : ∀ lv, run code jt cutsB c941.i c941.S = some lv →
+    (lv[0]?).all (leafOkBF c941 tgt941 (limS2 c941)) = true := by
   intro lv h
   obtain rfl := Option.some.inj (k941_0w.symm.trans h)
   decide +kernel

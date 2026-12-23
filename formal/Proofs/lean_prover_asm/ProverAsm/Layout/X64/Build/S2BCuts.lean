@@ -60,20 +60,21 @@ def pB (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) : Nat :=
 def covL (A : Cut2) (p : Nat) (l : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) :=
   l.filter fun q => decide (q.1 < p) || !A.born.contains q.1
 
-/-- A call of `l` returning to `r`, the edge `tgt r`'s call. -/
-def callOkB (A : Cut2) (tgt : Nat → Option EdgeB) (l : Label) (r : Nat) (S : SState) : Bool :=
+/-- A call of `l` returning to `r`, the edge `tgt r`'s call, the walk's writes in `lim`. -/
+def callOkB (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (l : Label) (r : Nat) (S : SState) :
+    Bool :=
   r == A.ret && match tgt r with
     | some e => e.call == some l &&
         let σ := σB e S
         let ex := exOf e.res e.resM
         let p := pB σ ex A e.B
-        callOk2 σ e.res e.resM A e.B p S A.dirty e.clim [] &&
+        callOk2 σ e.res e.resM A e.B p S lim e.clim [] &&
           (covL A p (A.dirty ++ e.clim)).all (covered σ ex A e.B)
     | none => false
 
 /-- **A leaf of a walk from `A` is an edge** (`tgt` at its directive, or at a call's return, the call's label
-`e.call`), or a stop call, RSP 8 into the frame; the walk's writes in `A`'s dirty ranges. -/
-def leafOkB (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
+`e.call`), or a stop call, RSP 8 into the frame; the walk's writes in `lim`, `A`'s dirty ranges covered. -/
+def leafOkB (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i =>
     if stopSites.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
@@ -81,10 +82,10 @@ def leafOkB (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
     | some e =>
         let σ := σB e lf.S
         let p := pB σ [] A e.B
-        edgeOk2 σ A e.B p lf.S A.dirty && (covL A p A.dirty).all (covered σ [] A e.B)
+        edgeOk2 σ A e.B p lf.S lim && (covL A p A.dirty).all (covered σ [] A e.B)
     | none => false
-  | .call l r => callOkB A tgt l r lf.S
-  | .callAt (.label l) r => callOkB A tgt l r lf.S
+  | .call l r => callOkB A tgt lim l r lf.S
+  | .callAt (.label l) r => callOkB A tgt lim l r lf.S
   | _ => false
 
 /-! ## The words -/
@@ -388,7 +389,7 @@ def eI : EdgeB :=
   { B := cI, extra := fun S => [(195, .bin .sub .W64 (.bin .add .W64 (rg S .r9) (rg S .r8)) (.lit 24))] }
 
 def tgtSort : Nat → Option EdgeB
-  | 7873 => some { B := c7873, call := some ProverAsm.Contract.Layout.ipnsortLabel }
+  | 7873 => some { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel }
   | 1430 => some eO
   | _ => none
 
