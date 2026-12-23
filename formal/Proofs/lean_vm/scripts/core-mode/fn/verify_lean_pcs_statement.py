@@ -1,14 +1,18 @@
 """`verify_lean_pcs_statement`'s rules: its contracts (`sigc.py`), and the count of a raw leanPCS statement by its
 tree's shape (`scripts/count`)."""
 
-# `verify_lean_pcs_statement(slot, tabs)` and its loop over the claims (`xc, n_claims, hl, tabs`): the window tables'
-# runs read at `tabs`, the statement's three cells written at `slot`; the loop writes each claim's five hash cells at
-# `hl·xc^5`. Drafted by the inference (`sigdraft.py`) at its callees' contracts, as literals.
+import fnrules
+from sigseed import cell, ex, run, lt, sig
+
+# what the claims' openings read through `tabs`: the window tables' runs and the split tables (`fn/pcs_level.py`)
+_tabs = fnrules.rule('pcs_level').tabs
+
+# `verify_lean_pcs_statement(slot, tabs)` and its loop over the claims (`xc, n_claims, hl, tabs`): the tables read at
+# `tabs`, the statement's three cells written at `slot`; the loop writes each claim's five hash cells at `hl·xc^5`.
 CONTRACTS = {
-    'verify_lean_pcs_statement':
-        '[0, 1, 2, 3], none, [], [⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 4), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 64), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 2), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 8), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 16), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 32), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 128), 1, 0⟩], [], [4], [⟨0, 0, [((.fr 2), 1)]⟩, ⟨0, 1, [((.fr 2), 1)]⟩, ⟨0, 2, [((.fr 2), 1)]⟩], [], [], [], [], [], [], [], []',
-    'verify_lean_pcs_statement_loop0':
-        '[0, 1, 2, 3, 4, 5], (some 6), [], [⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 4), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 64), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 2), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 8), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 16), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 32), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 128), 1, 0⟩], [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 0, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 1, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 2, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 3, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 4, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩], [], [], [], [], [], []',
+    'verify_lean_pcs_statement': sig(range(4), None, [4], preR=_tabs(3), post=[cell(j, [(2, 1)]) for j in range(3)]),
+    'verify_lean_pcs_statement_loop0': sig(range(6), 6, [], preR=_tabs(5), term=[lt(ex(2), ex(3))],
+                                           postL=[run(cell(j, [(4, 1)]), ex(2), ex(3), 5, 0) for j in range(5)]),
 }
 
 
