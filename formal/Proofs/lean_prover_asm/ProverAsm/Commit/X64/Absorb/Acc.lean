@@ -3,7 +3,7 @@ module
 public import ProverAsm.Commit.X64.Absorb.AFacts
 public import ProverAsm.Commit.X64.LeafHash.Basic
 public import ProverAsm.Keccak.X64.HashManyIn
-public import Elf.X64.Sym.Cfg.AccStep
+public import Elf.X64.Sym.Cfg.AccRo
 
 /-!
 # `MerkleBuilder::absorb`'s accesses
@@ -22,7 +22,9 @@ and writing only `absorbWr` (`Lift`), each callee meeting its contract under `tr
 (`OnceR`, `LeafR`, `HashManyR`, `MemcpyR`): under `step1` (`lift_step1`, the `toR` of each contract) they are
 the old lemmas, under `SegStepIn` within larger sets (`lift_segIn`) the confined ones (`Absorb/In.lean`).
 
-- `cut_in`, `entry_in`: every cut's regions are within the sets (coverage), the builder read-only;
+- `cut_inRo`, `cut_in`: every cut's regions are within the sets (coverage), the builder read-only. The cuts
+  up to the claim's initialization (`entry`, `c4`, `c8`) hold the builder writable for `OnceLock::initialize`;
+  their walks are re-run with it read-only (`runRo`, `At2.walkRo`), so they write none of it;
 - `At2.callSR`: `At2.callS` under any step relation.
 -/
 
@@ -53,12 +55,6 @@ def absorbWr (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : B
   scratchRet m0 S q ∨ InRange (off (reg m0 .rdi) 288) 24 q ∨ bandAt st np first xs q ∨ σ0.own q ∨
     Unm m0 q
 
-/-- **What `absorb` writes up to the claim's initialization** (`entry`, `c4`, `c8`, whose cuts hold the
-builder writable for `OnceLock::initialize`): `absorbWr` and the builder. -/
-def absorbWr0 (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
-    (xs : List K) (q : BitVec 64) : Prop :=
-  absorbWr σ0 S m0 st np first xs q ∨ InRange (reg m0 .rdi) builderBytes q
-
 /-- The GOT slots `absorb` and its callees read. -/
 abbrev absorbGotRd : List Label := ["memcpy", "memset", "calloc"]
 
@@ -79,26 +75,8 @@ abbrev Lift (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : Bi
     (xs : List K) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
   ∀ s P, step1Acc (absorbRd σ0 S m0 st np first xs) (absorbWr σ0 S m0 st np first xs) Host.exe s P → tr s P
 
-/-- A step relation `tr` that takes every step reading only `absorbRd` and writing only `absorbWr0`. -/
-abbrev Lift0 (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
-    (xs : List K) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
-  ∀ s P, step1Acc (absorbRd σ0 S m0 st np first xs) (absorbWr0 σ0 S m0 st np first xs) Host.exe s P → tr s P
-
-/-- A step within `absorbWr` is one within `absorbWr0`. -/
-theorem Lift0.lift {tr : MachineState → (MachineState → Prop) → Prop} (h : Lift0 σ0 S m0 st np first xs tr) :
-    Lift σ0 S m0 st np first xs tr :=
-  fun s P hs ↦ h s P (Kraken.Effects.AllAcc.mono (fun _ hq ↦ hq) (fun _ hq ↦ .inl hq) hs)
-
 /-- `step1` takes every step within `absorb`'s accesses. -/
 theorem lift_step1 : Lift σ0 S m0 st np first xs (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
-
-theorem lift0_step1 : Lift0 σ0 S m0 st np first xs (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
-
-/-- `SegStepIn` within sets holding `absorb`'s accesses up to the claim's initialization takes every step
-within them. -/
-theorem lift0_segIn {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, absorbWr0 σ0 S m0 st np first xs q → Wr q) : Lift0 σ0 S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) :=
-  fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- `SegStepIn` within sets holding `absorb`'s accesses takes every step within them. -/
 theorem lift_segIn {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
@@ -215,14 +193,15 @@ theorem frame_scratchRet (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fir
   have := stack_facts (apre_rt h)
   exact frame_stack (apre_rt h) hS (by rw [hfr]; omega) (by rw [hfr]; omega)
 
-/-- **Coverage**: at a cut whose regions are the frame, the builder (read-only) and `memcpy`'s GOT slot
-(`rs3`), each region is within `absorb`'s accesses. -/
-theorem cut_in (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+/-- **Coverage**: at a cut whose regions are the frame, the builder and `memcpy`'s GOT slot (`rs3`), each
+region is within `absorb`'s accesses, the builder and the slot read-only. -/
+theorem cut_inRo (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {X : BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3) (hro : A.ro = [1, 2])
+    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3)
     (hl : A.S.labels.lookup (gotLabel "memcpy") = some 2) :
-    A.In (absorbRd σ0 S m0 st np first xs) (absorbWr σ0 S m0 st np first xs) g := by
+    Cut.In (absorbRd σ0 S m0 st np first xs) (absorbWr σ0 S m0 st np first xs) { A.toCut with ro := [1, 2] } g := by
   intro r b n hb i hi
+  change (A.regions g)[r]? = some (b, n) at hb
   have hreg : A.regions g =
       [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] :=
     rs3_regions hA hrs hl (d := s.data)
@@ -236,42 +215,23 @@ theorem cut_in (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) 
   | 1, hb =>
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨.inr (.inl (inRange_base_add hi)), fun h ↦ (h (by rw [hro]; decide)).elim⟩
+    exact ⟨.inr (.inl (inRange_base_add hi)), fun h ↦ (h (by simp)).elim⟩
   | 2, hb =>
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨.inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, inRange_base_add hi⟩)))),
-      fun h ↦ (h (by rw [hro]; decide)).elim⟩
+      fun h ↦ (h (by simp)).elim⟩
   | _ + 3, hb => simp at hb
 
-/-- **Coverage up to the claim's initialization**: at a cut whose regions are the frame, the builder
-(writable) and `memcpy`'s GOT slot, each region is within `absorbRd` and `absorbWr0`. -/
-theorem cut_in0 (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+/-- **Coverage** at a cut whose regions are `rs3`, the builder and the slot read-only (`cut_inRo`). -/
+theorem cut_in (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {X : BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3) (hro : A.ro = [2])
+    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3) (hro : A.ro = [1, 2])
     (hl : A.S.labels.lookup (gotLabel "memcpy") = some 2) :
-    A.In (absorbRd σ0 S m0 st np first xs) (absorbWr0 σ0 S m0 st np first xs) g := by
+    A.In (absorbRd σ0 S m0 st np first xs) (absorbWr σ0 S m0 st np first xs) g := by
   intro r b n hb i hi
-  have hreg : A.regions g =
-      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] :=
-    rs3_regions hA hrs hl (d := s.data)
-  rw [hreg] at hb
-  match r, hb with
-  | 0, hb =>
-    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    have hs := frame_scratchRet h hS hi
-    exact ⟨.inl (.inl hs), fun _ ↦ .inl (.inl hs)⟩
-  | 1, hb =>
-    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨.inr (.inl (inRange_base_add hi)), fun _ ↦ .inr (inRange_base_add hi)⟩
-  | 2, hb =>
-    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨.inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, inRange_base_add hi⟩)))),
-      fun h ↦ (h (by rw [hro]; decide)).elim⟩
-  | _ + 3, hb => simp at hb
+  rw [hro]
+  exact cut_inRo h hS hA hrs hl r b n hb i hi
 
 end
 

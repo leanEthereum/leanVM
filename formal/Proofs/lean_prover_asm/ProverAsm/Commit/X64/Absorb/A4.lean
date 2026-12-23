@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **From `c4` to `c8`**, or a panic; under any step relation that takes the steps within `absorb`'s accesses. -/
 theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift0 σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
     Eventually tr (fun s => AtStop s ∨
@@ -148,13 +148,13 @@ theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (lim := limF) hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_cov h)) .inr)
       (hP8 hm hw hmul hc)⟩)
-  have hin := cut_in0 h hS hA rfl rfl rfl
-  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) w4
+  have hin := cut_inRo h hS hA rfl rfl
+  refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (w4Ro.trans w4)
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w4_noRet.1 w4P279 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w4_noRet.1 (Cut.roSub (by decide) _ _ _) (w4P279Ro.trans w4P279) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
-    fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w4_noRet.2.1 w4P308 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf w4_noRet.2.2.1 w4P147 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w4_noRet.2.1 (Cut.roSub (by decide) _ _ _) (w4P308Ro.trans w4P308) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w4_noRet.2.2.1 (Cut.roSub (by decide) _ _ _) (w4P147Ro.trans w4P147) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no cut
     have hc0 := (hcut _ hc.1).mp rfl
@@ -190,9 +190,9 @@ theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code144) hm
       (by rw [hrdx]; rfl) (by rw [hr10]; exact low32_ne (by omega) (by omega))
       (by rw [hrax, hr10, hq32]; exact e40) (by rw [hrax, hr10, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenR hlift hp wD144 hA.wf ⟨trivial, trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
+    refine walk_thenRo hlift hp (wD144Ro.trans wD144) hA.wf (Cut.roSub (by decide) _ _ _) ⟨trivial, trivial, trivial⟩ (hin.rdRo _ _) (hin.wrRo _ _) (by rw [hps]) hms
       ⟨fun s'' ⟨hm', hc', hpc'⟩ => ?_,
-        fun s'' ⟨hm', _, hpc'⟩ => (panic_walkR hlift hp hA.wf w4_noRet.2.2.2.2 wD144P hpc' hm' (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+        fun s'' ⟨hm', _, hpc'⟩ => (panic_walkRo hlift hp hA.wf w4_noRet.2.2.2.2 (Cut.roSub (by decide) _ _ _) (wD144PRo.trans wD144P) hpc' hm' (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         trivial⟩
     have hrm := hc'.1
     simp only [SBool.eval, Sym.eval] at hrm
@@ -224,8 +224,8 @@ theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code58) hm
       (by rw [hrdx]; rfl) (by rw [hr10]; exact ofNat_ne (by omega) (by omega))
       (by rw [hrax, hr10, hq.1]; exact e40) (by rw [hrax, hr10, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenR hlift hp wD58 hA.wf ⟨trivial, trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => (panic_walkR hlift hp hA.wf w4_noRet.2.2.2.1 wD58P hpc' hm' (hin.rd _ _) (hin.wr _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    refine walk_thenRo hlift hp (wD58Ro.trans wD58) hA.wf (Cut.roSub (by decide) _ _ _) ⟨trivial, trivial, trivial⟩ (hin.rdRo _ _) (hin.wrRo _ _) (by rw [hps]) hms
+      ⟨fun s'' ⟨hm', _, hpc'⟩ => (panic_walkRo hlift hp hA.wf w4_noRet.2.2.2.1 (Cut.roSub (by decide) _ _ _) (wD58PRo.trans wD58P) hpc' hm' (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         fun s'' ⟨hm', hc', hpc'⟩ => ?_, trivial⟩
     have hrm := hc'.1
     simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hrm
@@ -241,7 +241,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s)
       s0 :=
-  c4_stepR lift0_step1 hp h hS hA0
+  c4_stepR lift_step1 hp h hS hA0
 
 end
 
