@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Kit
-public import Bridge.ProverX64V3Clmul.Code.Witness.Closure0Closure22
+public import ProverAsm.Layout.FillJob.Pieces
 
 /-!
 # `SET`'s fill's trampoline
@@ -22,7 +22,7 @@ the tail); `sfence` and the epilogue after the last task.
 
 namespace ProverAsm.Contract.Layout.FillJobSet
 
-open ProverAsm.Contract.Layout
+open ProverAsm.Contract.Layout ProverAsm.Contract.Layout.FillPieces
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
 open ProverAsm.Model.Witness.Tables (TableKind runRows)
@@ -31,11 +31,6 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 
 /-- The trampoline's code. -/
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure22.code
-
-/-- The block closure's piece: from the guard's `subq %rbx, %rax` after `168(%rsp)` is stored (`65`) to
-`.LBB448_58`, the streaming's head (`434`). -/
-def setHd : Nat := 65
-def setTl : Nat := 434
 
 /-- The frame's size from RSP, and the buffer's offset. -/
 def frameSize : Nat := 2328
