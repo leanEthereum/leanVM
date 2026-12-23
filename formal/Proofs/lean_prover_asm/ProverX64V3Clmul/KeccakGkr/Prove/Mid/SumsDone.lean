@@ -92,8 +92,8 @@ theorem MidK.congrS [Kraken.Labels] {g' : Nat → BitVec 64} {d : MachineData} (
     by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
-/-- **The run's blocks at the head are `P1153`'s**, up to order. -/
 omit [Kraken.Labels] in
+/-- **The run's blocks at the head are `P1153`'s**, up to order. -/
 theorem blk1153_perm {tns : List (BitVec 64 × BitVec 64)} (hn : nM c < 2 ^ 58) :
     (sumsBl c g :: blkF c g tns).Perm (foldsFrom c tns 0 ++ bl1178 c (gS c g)) := by
   have e : ∀ j, badS j = false → gS c g j = g j := fun j h ↦ gS_eq h
@@ -221,7 +221,8 @@ theorem done_word (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 
       (hreg.trans hregG.symm) w.v hgf]
   · have hn : w ∈ nWords := by
       rw [← c1153_words]
-      exact List.mem_filter.mpr ⟨hw, by simpa using hgen⟩
+      exact List.mem_filter.mpr ⟨hw, by
+        rw [Bool.not_eq_true']; exact Bool.eq_false_iff.mpr hgen⟩
     obtain ⟨h72, h320, h544⟩ := nWords_c1018
     have hnS : nS.eval (c1153.envAt k g st.data) = BitVec.ofNat 64 (nM c) :=
       nS_eval he hA.p.p.1.p.k.g31
