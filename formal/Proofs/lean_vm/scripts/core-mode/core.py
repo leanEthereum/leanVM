@@ -681,7 +681,7 @@ def cfun_c(k, j, frame):
     """A body with calls: its core data, its heap check at its callees' heap signatures `csigs` (`heap_spec`), the
     kernel's checks."""
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, hcFlag, hcCallees, {callc.gl_lean(k)}'),
-            thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
+            heap_arms(k) + thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
             checks(k, j, frame, '.c heap_okC rfl core_callsB rfl rfl', True,
                    [('core_callsB', 'CoreMode.callsB cfun', 'CoreMode.callsBK cfun', 'CoreMode.callsB_of_K %s')]))
 
@@ -705,13 +705,37 @@ def heap_proof(k):
     if heap_win(k):
         return 'heap_okW'
     sp = callc.split_of(k)
+    if sp and sp[1] > ARMS_INLINE:
+        return f'CoreMode.heapOkC_split {DK} heap_arms0'
     if sp:
         arms = 'rfl'
         for r in reversed(range(sp[1])):
-            prf = f'Fn.«{k}».Arm{r}.heap_okW' if heap_win_arm(k, r) else DKH1
-            arms = f'(CoreMode.selArmsOk_cons {prf}\n    {arms})'
+            arms = f'(CoreMode.selArmsOk_cons {arm_proof(k, r)}\n    {arms})'
         return f'CoreMode.heapOkC_split {DK}\n    {arms}'
     return DKH
+
+
+# the most arms of a split whose checks are one term: each arm's kernel evaluation is elaborated in its declaration,
+# and a longer chain runs out of the elaborator's heartbeats
+ARMS_INLINE = 8
+
+
+def arm_proof(k, r):
+    """Arm `r`'s check of a split certificate: its windows', or one kernel evaluation."""
+    return f'Fn.«{k}».Arm{r}.heap_okW' if heap_win_arm(k, r) else DKH1
+
+
+def heap_arms(k):
+    """The arms' checks of a split of more than `ARMS_INLINE` arms, a theorem an arm: `heap_arms<r>`, the arms from `r`
+    on (`selArmsOk` at the certificate's arms past the first `r`), from arm `r`'s check and `heap_arms<r + 1>`."""
+    sp = callc.split_of(k)
+    if not sp or sp[1] <= ARMS_INLINE:
+        return ''
+    n = sp[1]
+    return ''.join(
+        thm(k, f'heap_arms{r}', f'CoreMode.selArmsOk cfun.pows cfun.sigOf core hcert {r} (hcert.arms.drop {r}) = true',
+            f'CoreMode.selArmsOk_cons {arm_proof(k, r)} {"rfl" if r == n - 1 else f"heap_arms{r + 1}"}')
+        for r in reversed(range(n)))
 
 
 def heap_win_arm(k, r):
