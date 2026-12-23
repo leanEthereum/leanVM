@@ -494,6 +494,52 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
 /-- The memory. -/
 def dm : DataMem := storeAll {} ents
 
+/-- Writing bytes elsewhere keeps a byte. -/
+theorem get?_storeBytes_out {d : DataMem} {base p : BitVec 64} {bs : List UInt8}
+    (h : ∀ i < bs.length, base + BitVec.ofNat 64 i ≠ p) : (storeBytes d base bs).get? p = d.get? p := by
+  have key : ∀ (l : List (UInt8 × Nat)) (m : DataMem), (∀ x ∈ l, base + BitVec.ofNat 64 x.2 ≠ p) →
+      (l.foldl (fun m (b, i) => m.insert (base + BitVec.ofNat 64 i) b) m).get? p = m.get? p := by
+    intro l
+    induction l with
+    | nil => intro _ _; rfl
+    | cons y ys ih =>
+      intro m hy
+      simp only [List.foldl_cons]
+      rw [ih _ fun x hx ↦ hy x (List.mem_cons_of_mem _ hx)]
+      simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert]
+      have hbf : (base + BitVec.ofNat 64 y.2 == p) = false := beq_false_of_ne (hy y List.mem_cons_self)
+      simp [hbf]
+  exact key _ _ fun x hx ↦ h x.2 (by
+    obtain ⟨b, i⟩ := x
+    have := List.mem_zipIdx hx
+    simp at this ⊢
+    omega)
+
+/-- Writing regions elsewhere keeps a byte. -/
+theorem get?_storeAll_out (p : BitVec 64) : ∀ (l : List Ent) (d : DataMem),
+    (∀ e ∈ l, ∀ i < e.2.2.length, e.1 + BitVec.ofNat 64 i ≠ p) → (storeAll d l).get? p = d.get? p
+  | [], _, _ => rfl
+  | e :: l, d, h => by
+    show (storeAll (storeBytes d e.1 e.2.2) l).get? p = d.get? p
+    rw [get?_storeAll_out p l _ fun e' he' ↦ h e' (List.mem_cons_of_mem _ he'),
+      get?_storeBytes_out (h e List.mem_cons_self)]
+
+/-- **The hole is unmapped** in the witness's memory: every region ends below `2 ^ 62`. -/
+theorem holeUnmapped_dm : HoleUnmapped dm := fun q hq => by
+  have hl : ∀ r ∈ lay, r.1.toNat + r.2 ≤ 2 ^ 62 := by decide +kernel
+  unfold dm
+  rw [get?_storeAll_out q ents {} fun e he i hi he' ↦ ?_]
+  · simp
+  have hm : (e.1, e.2.1) ∈ lay := lay_eq ▸ List.mem_map.mpr ⟨e, he, rfl⟩
+  have hr := hl _ hm
+  rw [ents_len e he] at hi
+  simp only at hr
+  have e1 : (e.1 + BitVec.ofNat 64 i).toNat = e.1.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
+  have := hq.1
+  rw [← he', e1] at this
+  omega
+
 /-- Region `i` of the memory holds its bytes. -/
 theorem hold (i : Nat) (h : i < ents.length) : HoldsAt dm ents[i].1 ents[i].2.2 :=
   holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) _ (List.getElem_mem h)
@@ -1489,7 +1535,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
       (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
-        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc)⟩
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc), holeUnmapped_dm⟩
   · exact regions_of _ _ _ (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)
