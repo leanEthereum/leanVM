@@ -185,6 +185,8 @@ words apart from it (`PoolPre`); the dispatcher's `WORKER_ID` holds its worker i
 its 8 bytes do not wrap around. `cell` is `WORKER_ID`'s 8-byte `.tbss` word
 (`_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL`, `.zero 8`: pinned asm
 `rustc_prover/shim/asm/prover-x86v3clmul.s`, lines 456849 to 456854), not the `SCRATCH` cell (`scratchCell`).
+The `Pool`, the workers' array and each started worker's thread block are live heap blocks of `σ` (`PoolLive`), so
+the runtime's `LiveDisjoint` keeps them apart (`poolSep_of_ready`).
 
 `WORKER_ID` is `parallel`'s `thread_local!` `Cell<usize>` with the const initializer `0`
 (`crates/prover/parallel/src/lib.rs:50`, `const { Cell::new(0) }`; the `.tbss` word above), so every thread
@@ -197,7 +199,7 @@ def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
     (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d ∧
     (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d ∧
-    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8
+    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ PoolLive σ pool wp T d
 
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the

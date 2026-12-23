@@ -248,8 +248,9 @@ theorem addr_panic : addrOf globalPanicCountLabel = (0x6008 : BitVec 64) := by d
 /-- A runtime whose invariant always holds. -/
 def rt : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
 
-/-- The runtime owns nothing; the proof's buffer, 8 bytes at `0x61000`, is live. -/
-def σ : RtState := ⟨fun _ ↦ False, [(0x61000, 8)]⟩
+/-- The runtime owns nothing; the proof's buffer, 8 bytes at `0x61000`, the `Pool` at `0x4000` and its workers'
+array at `0x5000` are live. -/
+def σ : RtState := ⟨fun _ ↦ False, [(0x61000, 8), (0x4000, 640), (0x5000, 24)]⟩
 
 /-- A sponge with nothing waiting. -/
 def sponge : Sponge := ⟨Vector.replicate 25 0, [], none⟩
@@ -604,9 +605,12 @@ theorem vtablesAt_ood : VtablesAt dm (mleEvalVtables ++ fillEqVtables) :=
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m 0) (h : StackOk m 0) : RtPre rt 0 σ m :=
   ⟨h, trivial,
-    ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
-      obtain rfl : b = (0x61000, 8) := by simpa [σ] using hb
-      exact ⟨hd ▸ mapped_of (hold 99 (by decide)) 8 (by decide), noWrap_of (by decide), by decide⟩⟩,
+    ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ by
+      simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl
+      · exact ⟨hd ▸ mapped_of (hold 99 (by decide)) 8 (by decide), noWrap_of (by decide), by decide⟩
+      · exact ⟨hd ▸ mapped_of (hold 5 (by decide)) 640 (by decide), noWrap_of (by decide), by decide⟩
+      · exact ⟨hd ▸ mapped_of (hold 6 (by decide)) 24 (by decide), noWrap_of (by decide), by decide⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlots_dm, hg⟩
 
 theorem stackOk0 (m : MachineData) (i : Nat) (hi : i < ents.length) (hr : rspOf m = ents[i].1)
@@ -666,10 +670,15 @@ theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, worker `0`;
 `IN_TASK` at `sc + 0x100`, above the worker; `WORKER_ID` at `sc` plus its `@DTPOFF`. -/
 theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one ?_ ?_ (fun _ h ↦ h) addr_topology addr_pool
+  have honce : ¬ WordAt dm (onceAddr 0x5000 0) 4 0 := by
+    rintro ⟨-, hz⟩
+    exact absurd ((word 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one ?_ honce (fun _ h ↦ h) addr_topology addr_pool
     (by rw [addr_panic]; decide) gotAddr_dm (by decide) (by decide), ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide),
     (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
-    by unfold NoWrap; decide⟩
+    by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -697,8 +706,6 @@ theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
         exact absurd this (by decide)
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
       exact ⟨mapped_at (hold 7 (by decide)) 8 8 (by decide), (word 7 (by decide) 8 8 (by decide)).trans (by decide)⟩
-  · rintro ⟨-, hz⟩
-    exact absurd ((word 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- The table of `standard(1)`. -/
 theorem nttAt_dm : NttAt dm nttP nttEv nttTb 1 :=
@@ -1041,15 +1048,9 @@ def locC : CommitLoc :=
   ⟨fun _ ↦ 0x50000, fun _ ↦ 2, fun _ ↦ 7, fun _ ↦ 1, fun _ ↦ 0x51000, fun _ ↦ 0x52000, fun _ ↦ 0x53000,
     fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], [], fun _ ↦ [], fun _ ↦ True, 8⟩
 
-/-- The witnesses' one live block, the proof's at `0x61000`, is off a frame below `0x60000` or from `0x62000`. -/
-theorem stackOffLive_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 0x61000 ∨ 0x61008 ≤ a.toNat) :
-    StackOffLive σ a n := fun b hb ↦ by
-  simp only [σ, List.mem_singleton] at hb
-  subst hb
-  have h0 : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
-  unfold Apart
-  rw [h0]
-  omega
+/-- The witnesses' live blocks are off a frame apart from each of them. -/
+theorem stackOffLive_of {a : BitVec 64} {n : Nat}
+    (h : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ a.toNat ∨ a.toNat + n ≤ b.1.toNat) : StackOffLive σ a n := h
 
 /-- An enclosing frame of `size` bytes in the region at entry `i` of the memory, above the GOT slots: its
 bytes and the 8 below them none of the runtime's and in no scratch; the pool's memory and the statics apart from
@@ -1193,7 +1194,7 @@ theorem ood_pre :
     ⟨?_, ?_⟩, tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, ?_⟩, rfl,
     ⟨8, ?_, ?_, ?_, by decide, by decide, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-    ?_, ?_, ?_, ?_, List.mem_singleton.mpr rfl, by decide, ?_, rfl, by rw [hlog]; decide, by rw [hlog],
+    ?_, ?_, ?_, ?_, List.mem_cons_self, by decide, ?_, rfl, by rw [hlog]; decide, by rw [hlog],
     by rw [hlog]; decide, mapped_at holdF 2360 56 (by rw [length_frameO]; decide), ?_, ?_, ?_, ?_,
     ?_, rodataSafe _ (by decide)⟩
   · rw [hreg]

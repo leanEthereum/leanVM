@@ -504,6 +504,14 @@ def workerParked : Nat := 16
 /-- The offset of the 4-byte parker word in a thread's handle. -/
 def threadParker : Nat := 40
 
+/-- The byte size of a thread handle's block: `std::thread::Thread` is `Pin<Arc<Inner, System>>`, a pointer to
+the `Arc`'s block of 48 bytes from `malloc` (its strong and weak counts at `0` and `8`, then `Inner`, the parker
+word at `threadParker`). The pinned assembly's `Thread::new`
+(`_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new`, `rustc_prover/shim/asm/prover-x86v3clmul.s`,
+lines 405704 to 405726) calls `malloc(48)` and writes the counts `1` at `0` and `8` and the parker word `0` at
+`40`. -/
+def threadBytes : Nat := 48
+
 /-- The pool's memory: the `Pool` at `p`, its workers' array of `T` workers at `wp`, and the
 parker word of each started worker's thread, which the dispatcher's wake writes. -/
 def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -633,6 +641,30 @@ def onceAddr (wp : BitVec 64) (i : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (wor
 plus `threadParker`. -/
 def parkerOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) + BitVec.ofNat 64 threadParker
+
+/-- Worker `i`'s thread handle, in memory `d`: the word at worker `i` in the workers' array at `wp`, the address
+of its thread's block (`threadBytes`). `parkerOf d wp i` is this plus `threadParker`. -/
+def threadOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
+  BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8)
+
+/-- **The pool's heap blocks are live**: the `Pool` at `p` (`poolBytes`), the workers' array of `T` workers at
+`wp` and each started worker's thread block (`threadOf`, `threadBytes`: the `Once` word at `onceAddr` is `0`, its
+handle set) are heap blocks the runtime handed out and has not taken back, a thread's block not the array's. With
+`LiveDisjoint` they share no byte (`poolSep_of_ready`).
+
+`parallel`'s pool (`crates/prover/parallel/src/lib.rs`, `fn pool`): `Box::leak(Box::new(Pool { .. }))`
+(lib.rs:145), whose alignment of `128` takes `posix_memalign(&p, 128, 640)` (the pinned assembly's
+`OnceLock<&Pool>::initialize` closure, `rustc_prover/shim/asm/prover-x86v3clmul.s` lines 238752 to 238754); its
+`workers: (0..n).map(..).collect()` (lib.rs:151), a `Vec<Worker>` of exactly `n = num_threads()` workers,
+`malloc(24 * n)` (lines 238690 to 238695). Each worker sets its handle once, to `std::thread::current()`
+(lib.rs:181), a clone of the `Thread` its spawn made (`Thread::new`'s `malloc(48)`, `threadBytes`), so the block is
+the thread's and not the array. None is ever freed: the pool is leaked and the workers never exit
+(`worker_main` loops for good), so each `Arc`'s strong count stays positive. `POOL` (`poolLabel`), the static
+that holds `p`, is the program's `.bss`, not one of these blocks. -/
+def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+  (p, poolBytes) ∈ σ.live ∧ (wp, workerBytes * T) ∈ σ.live ∧
+    ∀ i < T, WordAt d (onceAddr wp i) 4 0 →
+      (threadOf d wp i, threadBytes) ∈ σ.live ∧ (threadOf d wp i, threadBytes) ≠ (wp, workerBytes * T)
 
 /-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
 apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and

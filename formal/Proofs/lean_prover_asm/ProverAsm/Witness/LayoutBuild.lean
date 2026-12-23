@@ -379,19 +379,26 @@ theorem tabHold (i : Nat) (hi : i < allTables.length) :
 
 /-! ## The runtime, the pool, the scratch -/
 
-/-- The runtime owns nothing and has handed out no block. -/
-def σB : RtState := ⟨fun _ ↦ False, [(bc, 4)]⟩
+/-- The runtime owns nothing; the bytecode counts' buffer, the `Pool` at `0x4000` and its workers' array at
+`0x5000` are live. -/
+def σB : RtState := ⟨fun _ ↦ False, [(bc, 4), (0x4000, 640), (0x5000, 24)]⟩
 
 theorem gotSlotsB : GotSlots σB dmB :=
   gotSlots_at (g := 0) (v := 0) gotAddr_B gotLabel_B
     (gotWords_of (holdB 0 (by decide) : HoldsAt dmB (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
-    (by decide) (fun _ h ↦ h) fun b hb ↦ by obtain rfl := List.mem_singleton.1 hb; decide
+    (by decide) (fun _ h ↦ h) fun b hb ↦ by
+      simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl <;> decide
 
-/-- The one live block, the bytecode counts' buffer, is mapped and apart from the runtime's memory. -/
+/-- The live blocks, the bytecode counts' buffer, the `Pool` and the workers' array, are mapped, pairwise apart
+and apart from the runtime's memory. -/
 theorem liveApartB : LiveApart σB dmB :=
-  ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
-    obtain rfl := List.mem_singleton.1 hb
-    exact ⟨mapped_of h_bc 4 (by decide), noWrap_of (by decide), by decide, by decide⟩⟩
+  ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ by
+    simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl | rfl
+    · exact ⟨mapped_of h_bc 4 (by decide), noWrap_of (by decide), by decide, by decide⟩
+    · exact ⟨mapped_of (holdB 7 (by decide)) 640 (by decide), noWrap_of (by decide), by decide, by decide⟩
+    · exact ⟨mapped_of (holdB 8 (by decide)) 24 (by decide), noWrap_of (by decide), by decide, by decide⟩⟩
 
 theorem gotOffStackB (m : MachineData) (S : Nat) (h : 104 ≤ (rspOf m - BitVec.ofNat 64 S).toNat)
     (hw : (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64) : GotOffStack m S :=
@@ -462,10 +469,15 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, the scratches'
 block `0x37000` plus its `@DTPOFF` `-0x31000`. -/
 theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
+  have honce : ¬ WordAt dmB (onceAddr 0x5000 0) 4 0 := by
+    rintro ⟨-, hz⟩
+    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ honce (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
     ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-      Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide⟩
+      Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -493,8 +505,6 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
         exact absurd this (by decide)
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
-  · rintro ⟨-, hz⟩
-    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by
@@ -754,11 +764,10 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
       (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
-  · simp only [σB, List.mem_singleton] at hb
-    subst hb
+  · simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
     unfold Apart
     rw [rsp8]
-    decide
+    rcases hb with rfl | rfl | rfl <;> decide
 
 theorem stackB : StackOk sB 8 := by
   refine ⟨by decide, by decide, ?_⟩
@@ -840,7 +849,9 @@ theorem build_pre :
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
   all_goals try rw [vt_B]
-  · exact fun b hb ↦ hb
+  · exact fun b hb ↦ by
+      rw [List.nil_append, List.mem_singleton] at hb
+      exact hb ▸ List.mem_cons_self
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
   · exact regionsApart_of _ _ (by decide)
   · exact regionsApart_of _ _ (by decide)

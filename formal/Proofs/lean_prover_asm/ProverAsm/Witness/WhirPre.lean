@@ -396,7 +396,9 @@ theorem termsAt_of (t : BitVec 64) (h : ∀ e ∈ termsEnts t, HoldsAt dm e.1 e.
 /-- The runtime state: it owns nothing; the stack's and the `ProverData`'s buffers are live. -/
 def owned0 : List (BitVec 64 × Nat) := [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)]
 
-def σ0 : RtState := ⟨fun _ ↦ False, owned0⟩
+/-- The live blocks: the stack's and the `ProverData`'s buffers, the `Pool` at `0x4000` and its workers' array at
+`0x5000`. -/
+def σ0 : RtState := ⟨fun _ ↦ False, owned0 ++ [(0x4000, 640), (0x5000, 24)]⟩
 
 /-- The one worker's scratch: its `SCRATCH` at `aSc`, `tbW` plus its `@DTPOFF`, no line. -/
 abbrev scW : Scratches := ⟨fun _ ↦ tbW, 0x30C00, fun _ ↦ line0⟩
@@ -435,12 +437,18 @@ theorem tlsScratch : TlsScratch σ0 1 scW.tbs scW.off scW.lines dm := by
 theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
   have hw : ∀ i (hi : i < groups[0].length) n (hn : n ≤ groups[0][i].2.2.length), Mapped dm groups[0][i].1 n :=
     fun i hi n hn ↦ mapped_of (hold 0 (by decide) i hi) n hn
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ ?_
+  have honce : ¬ WordAt dm (onceAddr 0x5000 0) 4 0 := by
+    rintro ⟨-, hz⟩
+    exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
+      (by decide)
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ honce
     (fun _ h ↦ h) addr_topology addr_pool
     (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
     (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
     (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
-    by unfold NoWrap; decide⟩
+    by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩
   · rw [addr_topology]
     exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -475,9 +483,6 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
       exact ⟨mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide),
         (wordOf_hold 16 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
-  · rintro ⟨-, hz⟩
-    exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
-      (by decide)
 
 theorem scratchPre (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ scW.regions 1, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
@@ -511,12 +516,14 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m S0) (hs :
     fun _ _ h ↦ h, hd ▸ gotSlots, hg⟩
   intro b hb
   rw [hd]
-  simp only [σ0, owned0, List.mem_cons, List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl | rfl | rfl
+  simp only [σ0, owned0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl
   exacts [⟨mapped_ent 12 (by decide) 0 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 1 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 2 (by decide), noWrap_of (by decide), by decide⟩,
-    ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide), by decide⟩]
+    ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 0 (by decide) 5 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 0 (by decide) 6 (by decide), noWrap_of (by decide), by decide⟩]
 
 theorem psAt : ProverStateAt dm aPs sponge [] [] ⟨(1, 0), (8, 0), []⟩ :=
   ⟨⟨spongeBytes, spongeBytes_state, hold 2 (by decide) 0 (by decide)⟩,
@@ -836,7 +843,7 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     (wordOf_hold 11 (by decide) 1 (by decide) (n := 8) (by decide)).trans (by decide),
     ⟨noWrap_of (by decide), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun _ h ↦ absurd h List.not_mem_nil,
     (ProverAsm.Witness.Commit.wordOf_at hs 8 8 (by decide)).trans (by decide), ringAt, by decide, by decide,
-    by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ h,
+    by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel)⟩
   · exact regions_of mO S0 _ (by decide) (by decide) (by decide)
@@ -898,7 +905,8 @@ theorem rec_pre : RecPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW ra mR := by
       (by decide +kernel), rfl, configAt, ladder_eq, by decide, rfl,
     stackVecAt, by decide, by decide, by decide, rfl, basisAt0, rfl, hold 9 (by decide) 3 (by decide), rfl, dataAt,
     (wordOf_hold 11 (by decide) 3 (by decide) (by decide)).trans (by decide), psAt,
-    mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun _ h ↦ h, by decide, ?_, ?_,
+    mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun _ h ↦ List.mem_append_left _ h, by decide,
+    ?_, ?_,
     sharedApart_w S0 mR rfl _ (by decide +kernel) (by decide +kernel)⟩
   · exact regions_of mR S0 _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
