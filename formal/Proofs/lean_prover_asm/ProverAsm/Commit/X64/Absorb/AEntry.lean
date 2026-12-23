@@ -141,12 +141,12 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   (hm.sameOutside_within hA.wf hw a fun hl => xa_off h ha (scratchRet_of_scratch
     (inLim_scratch (apre_rt h) hS hA hrs (l := limF) (by decide) hl))).trans (hx a ha)
 
-/-- **From the entry to `c4`**, or a panic; under any step relation that takes the steps within `absorb`'s
-accesses. -/
+/-- **From the entry to `c4`**, under any step relation that takes the steps within `absorb`'s accesses. The
+zero row's panic (`wEP`) is unreachable: the row's bytes are positive (`LeafOk`). -/
 theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := apre_rt h
@@ -219,7 +219,11 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha64]
   have hin := cut_inRo h hS hA rfl rfl
   refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (wEntryRo.trans wEntry) ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf wEntry_noRet (Cut.roSub (by decide) _ _ _) (wEPRo.trans wEP) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  refine ⟨fun s ⟨_, hcP, _⟩ => absurd hcP.1 fun h0 => by
+      -- the zero row's panic: the row's bytes are positive (`LeafOk`)
+      simp only [SBool.eval, Sym.eval] at h0
+      rw [l8, and_self_apply, eq_apply, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h0
+      omega,
     fun s ⟨hm, hc, hpc⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`: both below `2^32`
@@ -248,10 +252,10 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       show (UnOp.apply .trunc .W32 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40)).toNat = _
       rw [v40, trunc32_apply (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h32.1), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha64)]
-    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ33) (p := 3) (lim := limF)
+    exact .done _ ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ33) (p := 3) (lim := limF)
       e33_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e33_cov h)) .inr)
-      (hP4 hm' e33_ww (g22 σ33 rfl) (g21 σ33 rfl) h20)⟩)
+      (hP4 hm' e33_ww (g22 σ33 rfl) (g21 σ33 rfl) h20)⟩
   · -- the 64-bit `div`
     obtain ⟨d, pc⟩ := s
     change pc = Host.addrOf (k + 27) at hpc
@@ -271,15 +275,15 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
         8 * xs.length / st.leaves.rowBytes := by
       show (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40).toNat = _
       rw [v40, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha64)]
-    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ27) (p := 3) (lim := limF)
+    exact .done _ ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ27) (p := 3) (lim := limF)
       e27_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e27_cov h)) .inr)
-      (hP4 hm' e27_ww (g22 σ27 rfl) (g21 σ27 rfl) h20)⟩)
+      (hP4 hm' e27_ww (g22 σ27 rfl) (g21 σ27 rfl) h20)⟩
 
 /-- **From the entry to `c4`** (`aentry_stepR`). -/
 theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
   aentry_stepR lift_step1 hp h hS

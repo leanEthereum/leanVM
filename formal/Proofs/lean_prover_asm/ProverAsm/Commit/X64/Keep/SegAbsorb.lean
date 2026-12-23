@@ -92,7 +92,8 @@ theorem closure_to_xchg {kc ka : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closur
     (hrm : Mapped m.dmem (rspOf m) 8) (hrnw : NoWrap (rspOf m) 8) (hdm : Mapped m.dmem (reg m .rdi) 8)
     (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
-    (hS : Absorb.fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + Absorb.fsz ≤ S) :
+    (hS : Absorb.fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + Absorb.fsz ≤ S)
+    (hfit : ∀ m1, Sink.Tail m m1 → ∃ kb, MerkleFits (reg m1 .rdi) kb first xs.length m1.dmem) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cX
         (PX rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s)
@@ -101,7 +102,7 @@ theorem closure_to_xchg {kc ka : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closur
   refine (Sink.closure_tail hpc hkc hrm hrnw hdm hdnw).bind fun ⟨m1, pc⟩ ⟨hpc1, ht⟩ ↦ ?_
   simp only at hpc1
   rw [hpc1, hlab, Nat.add_zero]
-  exact (Absorb.to_xchg hpa (hpre m1 ht) hS honce hSr).mono fun s h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
+  exact (Absorb.to_xchg hpa (hpre m1 ht) hS honce hSr (hfit m1 ht)).mono fun s h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
 
 /-- **From the claimed block to `complete`'s `lock xadd`**: from `cS`, `absorb` placed at `ka` and `complete`
 at `kq`, the machine reaches a stop, `absorb`'s epilogue `cC` (after `complete` returned), or `complete`'s
