@@ -127,8 +127,8 @@ window's `512` tasks among the `T` workers and some order that keeps each worker
 the scan of the claims by `findClaim` from `usize::MAX`. The runtime and the pool as after a call
 that dispatches (`DispatchRt`, nothing freed); memory changed only where code that dispatches may
 write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFrameW`. The workers'
-handles (the first word of each of the `T` workers, which `parkerOf` reads) and the dispatcher's
-`WORKER_ID` word are as at the dispatch. -/
+array (the handles `parkerOf` reads and the `Once` words, so that `PoolPre` holds at the next
+dispatch) and the dispatcher's `WORKER_ID` word are as at the dispatch. -/
 def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st st' : MachineState) : Prop :=
@@ -142,9 +142,7 @@ def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (�
     (∃ σ' lines', DispatchRt rt σ σ' p wp cell T sc [] lines' st.data st'.data) ∧
     SameOutside st.data.dmem st'.data.dmem
       (fun q ↦ DispatchMem (dispatchStack S) σ p wp T sc st.data q ∨ dispatchFrameW F q)
-    ∧ (∀ i < T, ∀ j < 8,
-        st'.data.dmem.get? (wp + BitVec.ofNat 64 (workerBytes * i) + BitVec.ofNat 64 j) =
-          st.data.dmem.get? (wp + BitVec.ofNat 64 (workerBytes * i) + BitVec.ofNat 64 j)) ∧
+    ∧ (∀ q, InRange wp (workerBytes * T) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ j < 8, st'.data.dmem.get? (cell + BitVec.ofNat 64 j) = st.data.dmem.get? (cell + BitVec.ofNat 64 j)
 
 /-- **`grind`'s window dispatch meets its interface**: from directive 153 with `DispatchPre`, the

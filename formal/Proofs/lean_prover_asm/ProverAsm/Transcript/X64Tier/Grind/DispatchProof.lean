@@ -486,11 +486,8 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     exact keep05 q hLo (fun h' ↦ hq (.inr (.inl h'))) (fun h' ↦ hPM (.inl h'))
       (fun hk ↦ hPM hk.poolMem) (fun h' ↦ hq (.inr (.inr h'))) hO hM
       fun i hi hl ↦ hq (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩))))))
-  · -- The workers' handles.
-    intro i hi j hj
-    have := worker_inRange (wp := wp) (o := 0) (i := j) hi (by unfold workerBytes; omega)
-    rw [Nat.add_zero] at this
-    exact harr5 _ this
+  · -- The workers' array.
+    exact harr5
 
 end
 
