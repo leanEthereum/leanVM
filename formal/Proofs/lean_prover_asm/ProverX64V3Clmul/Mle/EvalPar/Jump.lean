@@ -43,7 +43,7 @@ variable [Kraken.Labels]
 `m`'s but on `m`'s stack and keeps `m`'s mapped bytes, with `m`'s RSP and callee-saved registers,
 is `DispatchPost` stated against `m`, when the stack is mapped, none of the runtime's, and apart
 from the scratches' lines and the workers' array. -/
-theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool wp cell dtpoff : BitVec 64}
+theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64}
     {T : Nat} {sc : Scratches} {W : BitVec 64 → Prop} {m m' m'' : MachineData}
     (hst : StackOk m S) (hno : ∀ p, scratch m S p → ¬ σ.own p)
     (hlines : ∀ i < T, ∀ p, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 p →
@@ -51,8 +51,8 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
     (harr : ∀ q, InRange wp (workerBytes * T) q → ¬ scratch m S q)
     (hrsp : rspOf m' = rspOf m) (hsv : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
     (hk : Kept m.dmem m'.dmem) (hd : SameOutside m.dmem m'.dmem (scratch m S))
-    (h : DispatchPost rt S σ σ' pool wp cell dtpoff T sc W m'.dmem m' m'') :
-    DispatchPost rt S σ σ' pool wp cell dtpoff T sc W m.dmem m m'' := by
+    (h : DispatchPost rt S σ σ' pool wp cell T sc W m'.dmem m' m'') :
+    DispatchPost rt S σ σ' pool wp cell T sc W m.dmem m m'' := by
   obtain ⟨lines', ⟨hrt, hlive, hready, hpm, hnl, hnew, hown⟩, ⟨hsv', hk'⟩, hdf, hso⟩ := h
   have hpmq : ∀ q, PoolMem pool wp T m'.dmem q ↔ PoolMem pool wp T m.dmem q :=
     poolMem_congr fun q hq ↦ hd q (harr q hq)
@@ -95,13 +95,13 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
 (memory `m`'s but on the stack, mapped bytes kept, RSP, RDI and the callee-saved registers `m`'s)
 is `MleEvalParPost` from the entry `m`. -/
 theorem MleEvalParPost.of_jump {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
-    {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {table : List K} {point : List E}
-    {m m' m'' : MachineData} (h : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff sc table point m)
+    {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E}
+    {m m' m'' : MachineData} (h : MleEvalParPre rt S σ T pool wp cell sc table point m)
     (hrsp : rspOf m' = rspOf m) (hrdi : reg m' .rdi = reg m .rdi)
     (hsv : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
     (hk : Kept m.dmem m'.dmem) (hd : SameOutside m.dmem m'.dmem (scratch m S))
-    (hpost : MleEvalParPost rt S σ T pool wp cell dtpoff sc table point m' m'') :
-    MleEvalParPost rt S σ T pool wp cell dtpoff sc table point m m'' := by
+    (hpost : MleEvalParPost rt S σ T pool wp cell sc table point m' m'') :
+    MleEvalParPost rt S σ T pool wp cell sc table point m m'' := by
   obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, hsa, hss, -⟩ := h
   have hoff : ∀ {a : BitVec 64} {n : Nat}, OffStack m S a n → ∀ p, InRange a n p → ¬ scratch m S p :=
     fun ho p hp hs ↦ Fragment.not_scratchRet_of_offStack hrt.1 ho hp (scratchRet_of_scratch hs)
