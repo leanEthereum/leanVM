@@ -75,7 +75,7 @@ def pad3 (A : Cut2) (S : SState) : Bool :=
   if A.i == 1829 then
     wordOf8 S 0 168 == .var 208 &&
       wordOf8 S 0 856 == .ite (.not (.cmp .eq .W64 (.var 208) (.lit 18446744073709551615))) (.var 209) (.lit 0) &&
-      wordOf8 S 0 864 == .var 210 && writesWithin S dirtyB
+      wordOf8 S 0 864 == .var 210 && regOf S .r13 == .var 209 && writesWithin S dirtyB
   else wordOf8 S 0 168 == .lit 18446744073709551615
 
 /-- `block_lanes_into`'s slot at a call leaf, `1344(%rsp)`, is `None` (zero). -/

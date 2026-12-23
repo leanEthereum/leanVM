@@ -40,18 +40,35 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- **What S3 asks of the runtime along the fragment `R`**, `IN_TASK` at `it`, with `S` bytes of stack: a callee
-entered at the frame's base finds its runtime precondition (`pre`); the runtime's memory is outer memory or was not
-data memory at the start (`own`); S1's regions, the pool's memory and the tables are none of it (`notOwn`); a walk
-that writes the frame, `IN_TASK` and blocks handed out along the fragment keeps `R` (`walk`), so does a call into
-the runtime that gives it nothing and writes frame bytes (`call`); a block a call hands out along the fragment is one
-of the fragment's (`handed`); the tables keep their bytes (`rod`). -/
-structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
-    (it : BitVec 64) (m0 : MachineData) (R : RtState → MachineData → Prop) : Prop where
+/-- The vtables `Table::fill`'s dispatch reads (`TableFillPre`'s). -/
+def vtFill : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions
+    (ProverAsm.Statement.dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
+
+/-- **A byte a call that dispatches may name** at `σ` in `d`: the frame's, a block's handed out along the fragment,
+`TABLES`' or a vtable's of `vtFill`. -/
+def CallReg (σs : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop :=
+  Fragment.InFrag m0 2888 q ∨ (∃ b, FreshK σs σ m0 b d ∧ InRange b.1 b.2 q) ∨
+    InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions vtFill q
+
+/-- **What the fragment asks of the runtime along it `R`**, `IN_TASK` at `it`, with `S` bytes of stack, the
+fragment free to free the start's blocks `tk`: a callee entered at the frame's base finds its runtime precondition
+(`pre`); the runtime's memory is outer memory, was not data memory at the start or is one of `tk` (`own`); S1's
+regions, the pool's memory and the tables are none of it (`notOwn`); a walk that writes the frame, `IN_TASK` and
+blocks handed out along the fragment keeps `R` (`walk`), so does a call into the runtime that gives it nothing and
+writes frame bytes (`call`), and `free` of a block handed out along the fragment (`free`); the start's blocks but
+the scratches' lines and `tk` stay live (`live`); a block a call hands out along the fragment is one of the
+fragment's (`handed`); the tables keep their bytes (`rod`); at a call
+from the frame's base the pool is ready with some lines in the scratches, apart from what the call names, and what
+code that dispatches may write is none of the frame, S1's regions, the tables and the blocks handed out (`ready`);
+a call that dispatches with those lines and writes what it names keeps `R` and the blocks handed out (`dispatch`). -/
+structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (it : BitVec 64) (m0 : MachineData) (tk : List (BitVec 64 × Nat)) (R : RtState → MachineData → Prop) :
+    Prop where
   pre : ∀ {σ : RtState} {d : MachineData} {Sr : Nat}, R σ d → Kept m0.dmem d.dmem →
     rspOf d = Fragment.fragBase m0 → Sr + 8 ≤ S → RtPre rt Sr σ d
   own : ∀ {σ : RtState} {d : MachineData} {q : BitVec 64}, R σ d → σ.own q →
-    OutB S σs pool wp T sc it m0 q ∨ Unm m0 q
+    OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨ InRegions tk q
   notOwn : ∀ {σ : RtState} {d : MachineData} {q : BitVec 64}, R σ d →
     (InRegions (buildRegions it m0) q ∨ PoolMem pool wp T m0.dmem q ∨ InRegions buildRod q) →
     (m0.dmem.get? q).isSome → ¬ σ.own q
@@ -67,6 +84,30 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp : Bi
     (∀ q, G q → Fragment.InFrag m0 2888 q) → FreshK σs σ' m0 b d'
   rod : ∀ {σ : RtState} {d : MachineData} {q : BitVec 64}, R σ d → InRegions buildRod q →
     (m0.dmem.get? q).isSome → d.dmem.get? q = m0.dmem.get? q
+  free : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}, Sr + 8 ≤ S → R σ d →
+    Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → FreshK σs σ m0 b d →
+    RtPost rt Sr σ σ' (InRange b.1 b.2) d d' → σ'.live = σ.live.erase b → R σ' d'
+  live : ∀ {σ : RtState} {d : MachineData} {b : BitVec 64 × Nat}, R σ d → b ∈ σs.live → b ∉ sc.blocks T →
+    b ∉ tk → b ∈ σ.live
+  ready : ∀ {σ : RtState} {d : MachineData} {Sr : Nat}, R σ d → Kept m0.dmem d.dmem →
+    rspOf d = Fragment.fragBase m0 → Sr + 8 ≤ S → ∃ lines, PoolReady σ T pool wp cell { sc with lines } d.dmem ∧
+      (∀ rs, (∀ q, InRegions rs q → CallReg σs m0 σ d q) →
+        SharedApart σ Sr pool wp T cell { sc with lines } rs d ∧ ScratchPre T { sc with lines } rs) ∧
+      ∀ q, DispatchMem Sr σ pool wp T { sc with lines } d q → ¬ Fragment.InFrag m0 2888 q ∧
+        ¬ InRegions (buildRegions it m0) q ∧ ¬ InRegions buildRod q ∧ ∀ b, FreshK σs σ m0 b d → ¬ InRange b.1 b.2 q
+  dispatch : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {lines : Nat → BitVec 64 × Nat}
+    {W : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 →
+    PoolReady σ T pool wp cell { sc with lines } d.dmem →
+    DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
+    (∀ q, W q → CallReg σs m0 σ d q ∨ InRegions (gPowBlocks d'.dmem) q) →
+    R σ' d' ∧ ∀ b, FreshK σs σ m0 b d → FreshK σs σ' m0 b d'
+
+/-- **`free` of the start's block `b` takes the runtime along the fragment from `R` to `R'`.** -/
+def FreesTo (rt : Runtime) (S : Nat) (m0 : MachineData) (b : BitVec 64 × Nat)
+    (R R' : RtState → MachineData → Prop) : Prop :=
+  ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem →
+    rspOf d = Fragment.fragBase m0 → b ∈ σ.live → RtPost rt Sr σ σ' (InRange b.1 b.2) d d' →
+    σ'.live = σ.live.erase b → R' σ' d'
 
 /-- S2's blocks at S3: the output words' buffer (ghost 98), the input words' (99) and the windows (173), handed out
 along the fragment. -/
@@ -108,11 +149,15 @@ def P3B (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool w
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) : MachineData → Prop :=
   P3X R (PadAt σs m0 (g 208) (g 209) (g 210)) σs T pool wp k tb it m0 g
 
-/-- **The facts at D3's start** (`cD3`): `P3`'s, no padding block (ghost 206 `-1`) or the padding block at ghosts
-206 (capacity), 207 (buffer) and 208 (length). -/
+/-- The padding block at D3's start: none (ghost 206 `-1`), or at ghosts 206 (capacity), 207 (buffer, also R13's
+ghost 211) and 208 (length). -/
+def PadD3 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
+  g 206 = BitVec.allOnes 64 ∨ PadAt σs m0 (g 206) (g 207) (g 208) σ d ∧ g 211 = g 207
+
+/-- **The facts at D3's start** (`cD3`): `P3`'s and the padding block (`PadD3`). -/
 def PD3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (fun σ d => g 206 = BitVec.allOnes 64 ∨ PadAt σs m0 (g 206) (g 207) (g 208) σ d) σs T pool wp k tb it m0 g
+  P3X R (PadD3 σs m0 g) σs T pool wp k tb it m0 g
 
 end
 
@@ -267,13 +312,14 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState}
 
 /-- **The runtime and S2's blocks across a walk of S3**: it writes the frame, `IN_TASK` and the windows. -/
 theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) (hA : At2 k m0 8 Out H A P g st)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     (hAr : A.rs = rs3)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hr : R σ st.data) (hb : Blocks3 σs m0 g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim3 = true) :

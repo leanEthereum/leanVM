@@ -144,13 +144,14 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A byte of S3's regions** is none of the runtime's at a state `R` holds of whose live blocks are apart, and
 off the callees' stack. -/
 theorem rs3_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) (hA : At2 k m0 8 Out H A P g st)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     (hAr : A.rs = rs3)
     (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -234,12 +235,14 @@ theorem writes_of_edgeOk2' {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S' :
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **S3's facts across a walk** to ghosts `g'` that keep those below `200`, `X` to `X'`. -/
 theorem p3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) {X X' : RtState → MachineData → Prop}
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
+    {X X' : RtState → MachineData → Prop}
     (hA : At2 k m0 8 Out H A (P3X R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) (hAr : A.rs = rs3)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim3 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (hX : ∀ σ, X σ st.data → X' σ st1.data) :
@@ -297,11 +300,11 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sb : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
 
 /-- **`block_lanes_into`'s tables** at a call from the fragment's base, `R` at the call. -/
 theorem blTables (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) (hSb : Sb + 8 ≤ S) {σ : RtState}
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hSb : Sb + 8 ≤ S) {σ : RtState}
     {d : MachineData}
     (hr : R σ d) (hk0 : Kept m0.dmem d.dmem) (hrsp : rspOf d = Fragment.fragBase m0) :
     ProverAsm.Statement.TablesAt d Sb (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
@@ -340,7 +343,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sb : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
 
 /-- The cuts S3's walks reach: the loop's, `block_lanes_into`'s return, D3's start, or a stop. -/
 def Next3 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb it : BitVec 64)
@@ -354,7 +357,7 @@ def Next3 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (s
 returns at `c3B`, the padding block the model's, or stops. -/
 theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
       (P3 R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
@@ -481,7 +484,8 @@ theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     rw [hw208, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap.1]
   have hwords' : blockLanesWords 12 = 25600 := rfl
   have hpos : 0 < 8 * cap' := by omega
-  refine ⟨CallEff.of_rtpost_in hpost hk0 (fun _ ha => hRO.own hr1 ha)
+  refine ⟨CallEff.of_rtpost_in hpost hk0
+      (fun _ ha => (hRO.own hr1 ha).imp_right fun h => h.resolve_right fun ⟨_, hm, _⟩ => List.not_mem_nil hm)
       (fun _ ha => .inl (outB_below h hS8 (Fragment.callee_scratch hstk hSb hrsp1 ha).1)) (fun q hq => ?_)
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
@@ -522,7 +526,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sb : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
 
 omit [Host] in
 /-- `wordOf8` of a padding-free leaf: `160(%rsp)`'s `-1`. -/
@@ -545,7 +549,7 @@ theorem walk3 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitV
 /-- **A walk of S3 from `c3` or `c3L`**: a stop, the loop's cut, `block_lanes_into`'s return or D3's start. -/
 theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) {A : Cut2} (hAr : A.rs = rs3)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {A : Cut2} (hAr : A.rs = rs3)
     (hAd : A.dirty = dirty3)
     (hAa : A.aliases = c3.aliases) (hAl : A.labels = labs1) (hAi : A.i ≠ 1829) (hAret : A.ret = 1829)
     (hwk : leavesOk (run code jt cuts3 A.i A.S) (leaf3Ok A) = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -589,7 +593,8 @@ theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
 /-- **From S3's start** (`c3`). -/
 theorem c3_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) {g : Nat → BitVec 64} {st : MachineState}
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3
       (P3 R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (Next3 k S σs T pool wp sc tb (tb + addrOf inTaskDtpoffLabel) m0 R) st :=
@@ -598,7 +603,8 @@ theorem c3_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 /-- **From the spare slots' loop** (`c3L`). -/
 theorem c3L_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
-    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) {g : Nat → BitVec 64} {st : MachineState}
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3L
       (P3 R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (Next3 k S σs T pool wp sc tb (tb + addrOf inTaskDtpoffLabel) m0 R) st :=
@@ -609,7 +615,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {R : RtState → MachineData → Prop}
+  {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
 
 /-- **The padding block across memory that changes only frame bytes.** -/
 theorem PadAt.frame (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -623,7 +629,7 @@ theorem PadAt.frame (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 
 /-- **From `block_lanes_into`'s return** (`c3B`): `wk3B` reaches D3's start with the padding block. -/
 theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) {g : Nat → BitVec 64}
+    (hS8 : 8 ≤ S) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3B
       (P3B R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
@@ -651,7 +657,7 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     have he : ∀ j < 200, gOf (σ3D lf.S) (c3B.envAt k g st.data) j = g j := fun j hj => gOf_low (σ3D_ge _) _ hj
     unfold pad3 at hpad
     simp only [show (c3B.i == 1829) = true from rfl, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at hpad
-    obtain ⟨⟨⟨h168, h856⟩, h864⟩, hwB⟩ := hpad
+    obtain ⟨⟨⟨⟨h168, h856⟩, h864⟩, h13⟩, hwB⟩ := hpad
     have hF := h.frame
     have hfr : ∀ q, InLim (c3B.envAt k g st.data) dirtyB q → Fragment.InFrag m0 2888 q := fun q hq =>
       Fragment.inFrag_of_inLim (Fragment.region0 hA hrs _) hF.noWrap (by decide) hq
@@ -679,8 +685,12 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       show (wordOf8 lf.S 0 864).eval _ = _
       rw [h864]
       rfl
-    rw [e206, e207, e208]
-    exact hx.frame h hS8 (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hwB) hfr
+    have e211 : gOf (σ3D lf.S) (c3B.envAt k g st.data) 211 = g 209 := by
+      show (regOf lf.S .r13).eval _ = _
+      rw [h13]
+      rfl
+    rw [e206, e207, e208, e211]
+    exact ⟨hx.frame h hS8 (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hwB) hfr, rfl⟩
   · exact absurd rfl hi
 
 end
