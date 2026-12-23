@@ -230,12 +230,14 @@ theorem inN_sub : ∀ e ∈ inN, e ∈ entsC := by decide +kernel
 on one task. -/
 theorem nextLevel_inv :
     nlY.chain = [(nlY.w0, aN.toNat), (aN, hN.toNat), (hN, cpN.toNat), (off hN 8, curN.length)] ∧
-    NoWrap hN 16 ∧ nlY.width = 512 ∧ nlY.dst.toNat % 8 = 0 ∧ 4 * nlY.len ≤ curN.length ∧ 24 * curN.length < 2 ^ 63 ∧
+    NoWrap hN 16 ∧ (∀ p, inputsOf inN p → ¬ RodataBytes p) ∧ nlY.width = 512 ∧ nlY.dst.toNat % 8 = 0 ∧ 4 * nlY.len ≤ curN.length ∧ 24 * curN.length < 2 ^ 63 ∧
     nlY.tasks = 1 ∧
     (nlY.Inv dmC ∧ RodataIn dmC ∧ Reads (inputsOf inN) (fun d ↦ EsAt d cpN curN) dmC ∧
       ∀ p, inputsOf inN p ∨ RodataBytes p → ¬ nlY.Dst p) := by
-  refine ⟨rfl, by unfold NoWrap; decide, rfl, by decide, by decide, by decide, by decide,
-    ⟨inv_of (by decide +kernel) (by unfold ChunksView.Dst InRange; decide +kernel)
+  refine ⟨rfl, by unfold NoWrap; decide,
+    fun p hp hr ↦ regionsApart_of (tableRegions productsRodata) (inN.map fun (e : Ent) ↦ (e.1, e.2.1))
+      (by decide +kernel) p hr (by exact hp), rfl, by decide, by decide,
+    by decide, by decide, ⟨inv_of (by decide +kernel) (by unfold ChunksView.Dst InRange; decide +kernel)
       (by decide +kernel) (by decide +kernel) (by decide) (by unfold NoWrap; decide)
       (by unfold NoWrap; decide), rodataIn,
       fun d hd ↦ ⟨by unfold NoWrap; decide, hold_of inN_sub hd (e := (cpN, 96, es curN)) (by decide)⟩,
