@@ -461,7 +461,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     -- A block `drain` handed out holds no pool byte: those were neither the runtime's, unmapped, nor
     -- in an old line, which was live and so off the pool's memory (`PoolOffLive`).
     have hpoff : PoolOffLive p wp T σ' d5 :=
-      h.ready.2.2.2.2.of_new PP.own (fun q hq ↦ hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
+      PoolOffLive.of_new h.ready.2.2.2.2 PP.own (fun q hq ↦ hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
         (fun q hq ↦ (poolMem_congr harr5 q).mp hq) fun b hb hnb q hq hin ↦ by
           rcases rtMem03 q (hnew b hb hnb q hin) with ho | hn | ⟨i, hi, hl⟩
           · exact .inl ho
