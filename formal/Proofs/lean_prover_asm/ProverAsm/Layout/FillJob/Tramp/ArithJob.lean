@@ -51,13 +51,13 @@ theorem arith_jobSpec (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure24.co
     {rt : Runtime} {S Sb Sm off : Nat} {cell : BitVec 64}
     (hspec : FillJobArith.ArithBlockSpec rt Sb) (hmc : MemcpySpec Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S)
     (isXor : Bool) (T : Nat)
-    (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (d0 : DataMem)
+    (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop) :
     JobSpec rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell
-      (FillInv (.arith isXor) y a d0) (FillJ (.arith isXor) y a) Ready
-      (fillEff (.arith isXor) a) (FillSame (.arith isXor) y a d0) gPowBlocks :=
+      (FillInv (.arith isXor) y a Fresh d0) (FillJ (.arith isXor) y a) Ready
+      (fillEff (.arith isXor) a) (FillSame (.arith isXor) y a Fresh d0) gPowBlocks :=
   tramp_jobSpec hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
-    (fun h ↦ absurd h (by decide)) (frameAt isXor) (hspec k hp isXor) T tbs y vt a d0 Ready
+    (fun h ↦ absurd h (by decide)) (frameAt isXor) (hspec k hp isXor) T tbs y vt a Fresh d0 Ready
 
 end
 

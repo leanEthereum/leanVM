@@ -335,8 +335,9 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 `tb + addrOf inTaskDtpoffLabel` clear; the
 table's receiver; one window per committed column (a nonempty window not of the height makes `FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` panic, `crates/prover/lean_vm_core/src/tables.rs:165`, so the call may stop); the
-context's 96 bytes, the windows' slices, the trace's word of the table's rows' count and the padding row's words
-(the fill reads them before it dispatches), the first two not wrapping around, among the bytes `reads`, which
+context's 96 bytes, the windows' slices, the trace's word of the table's rows' count, the padding row's words and,
+for `Arith`, the receiver's `is_xor` byte (the fill reads them before it dispatches; `Arith`'s reads its byte after its
+stack probe, so it must be off the stack), the first two not wrapping around, among the bytes `reads`, which
 determine the context and the slices and are none of the runtime's, the stack's, the windows', `filled`'s, `IN_TASK`'s, the pool's, a scratch's, the GOT's,
 `TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) data memory, pairwise apart, off the stack, none of the runtime's (`Regions`), apart from the
 scratches, and so are the jobs' vtables and `TABLES`' initializer's
@@ -363,6 +364,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     FillCtxAt m.dmem ctx kind a ∧ WindowsAt m.dmem (reg m .rdx) a.windows ∧
     NoWrap ctx 96 ∧ NoWrap (reg m .rdx) (16 * kind.nCommittedColumns) ∧
     (∀ i < 96, a.reads (off ctx i)) ∧ (∀ i < 16 * kind.nCommittedColumns, a.reads (off (reg m .rdx) i)) ∧
+    (∀ x, kind = .arith x → a.reads (reg m .rdi)) ∧
     (∀ ta : BitVec 64, UsizeAt m.dmem (off ctx 24) ta.toNat → ∀ i < 8, a.reads (off ta (traceRowsOff kind + 24 + i))) ∧
     (∀ pp : BitVec 64, UsizeAt m.dmem (off ctx 8) pp.toNat → ∀ i < 8 * kind.padding.size, a.reads (off pp i)) ∧
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
@@ -392,7 +394,7 @@ code that dispatches may write, in the windows, in `filled` and, when it was not
 returns); each window of the height holding its column of the model's
 `TableKind.fill`. The writes include `TABLES`' buffers after the call (`gPowBlocks`) when `TABLES` was not built at
 the entry (`TablesBuilt`): a claim that builds `TABLES` writes them in blocks the call allocates and keeps
-(`GPowBuiltFresh`: none was live at the entry); a call that finds it built writes neither `TABLES` nor its buffers
+(`GPowBuiltFresh`: each was not live at the entry, or was a worker's scratch line there); a call that finds it built writes neither `TABLES` nor its buffers
 (`OnceLock::get_or_init` on a complete `Once` returns the value without a write). -/
 def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (kind : TableKind) (a : FillArgs) (m m' : MachineData) : Prop :=
@@ -403,7 +405,7 @@ def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
         (¬ TablesBuilt m.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 p ∨ InRegions (gPowBlocks m'.dmem) p)))
       m.dmem m m' ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
-    GPowBuiltFresh σ m.dmem m'.dmem ∧
+    GPowBuiltFresh σ T sc.lines m.dmem m'.dmem ∧
     UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height → KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList
 
@@ -543,14 +545,20 @@ def fillColRegions (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) :
   (fillCols kind a).map fun x ↦ (x.1, 8 * a.height)
 
 /-- **A memory of a fill's dispatch from `d0`**: `TABLES` in place, built or not (`GPowTablesMem`), its buffers apart
-from the job's bytes (`FillJ`) and the windows of the height; and every byte but `TABLES`' 56, its buffers' and the
-windows' `d0`'s. `d0` is the memory at the dispatch's start: the claims write only the windows, and a claim that
-builds `TABLES` writes its 56 bytes and buffers it allocates, wherever the allocator puts them. -/
-def FillRel [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 d : DataMem) : Prop :=
+from the job's bytes (`FillJ`) and the windows of the height; every byte but `TABLES`' 56, its buffers' and the
+windows' `d0`'s; with `TABLES` built in `d0`, every byte but the windows' `d0`'s; and with `TABLES` not built in
+`d0`, its buffers' bytes `Fresh`. `d0` is the memory at the dispatch's start: the claims write only the windows, a
+claim that builds `TABLES` writes its 56 bytes and buffers it allocates, wherever the allocator puts them, and a claim
+that finds `TABLES` built only reads it (`OnceLock::get_or_init` on a complete `Once` returns the value without a
+write). `Fresh` is the memory the runtime could hand out at the dispatch's start (the pool's `JobSpecIn`'s `Fresh`,
+`RtMem` there), so the buffers a claim allocates come from it. -/
+def FillRel [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 d : DataMem) : Prop :=
   GPowTablesMem (fun b ↦ ∀ i < b.2, ¬ FillJ kind y a (b.1 + BitVec.ofNat 64 i) ∧
       ¬ InRegions (fillColRegions kind a) (b.1 + BitVec.ofNat 64 i)) d ∧
-    ∀ q, ¬ InRange (addrOf gPowTablesLabel) 56 q → ¬ InRegions (gPowBlocks d) q →
-      ¬ InRegions (fillColRegions kind a) q → d.get? q = d0.get? q
+    (∀ q, ¬ InRange (addrOf gPowTablesLabel) 56 q → ¬ InRegions (gPowBlocks d) q →
+      ¬ InRegions (fillColRegions kind a) q → d.get? q = d0.get? q) ∧
+    (TablesBuilt d0 → ∀ q, ¬ InRegions (fillColRegions kind a) q → d.get? q = d0.get? q) ∧
+    (¬ TablesBuilt d0 → ∀ b ∈ gPowBlocks d, ∀ i < b.2, Fresh (b.1 + BitVec.ofNat 64 i))
 
 /-- **A fill's job's `Same`**, for the dispatch from `d0`: equal, or both memories of the dispatch from `d0`
 (`FillRel`) with the same windows. `Same d d'` relates the claims' sequential run `d` (some order of the claims,
@@ -561,22 +569,22 @@ which depends on the order of the claims; and a claim that reads `TABLES` reads 
 the `Once` word `0`, after the build. So both runs agree with `d0` but at `TABLES`' 56 bytes, at each one's own
 buffers and at the windows, where both hold the model's columns. Anchoring both at `d0`, not to each other, makes
 `Same` an equivalence: the bytes under one run's buffers are `d0`'s in the other. -/
-def FillSame [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 d d' : DataMem) : Prop :=
-  d = d' ∨ FillRel kind y a d0 d ∧ FillRel kind y a d0 d' ∧
+def FillSame [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 d d' : DataMem) : Prop :=
+  d = d' ∨ FillRel kind y a Fresh d0 d ∧ FillRel kind y a Fresh d0 d' ∧
     ∀ q, InRegions (fillColRegions kind a) q → d.get? q = d'.get? q
 
-theorem fillSame_refl [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 : DataMem}
-    (d : DataMem) : FillSame kind y a d0 d d :=
+theorem fillSame_refl [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
+    (d : DataMem) : FillSame kind y a Fresh d0 d d :=
   .inl rfl
 
-theorem fillSame_symm [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d d' : DataMem}
-    (h : FillSame kind y a d0 d d') : FillSame kind y a d0 d' d := by
+theorem fillSame_symm [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 d d' : DataMem}
+    (h : FillSame kind y a Fresh d0 d d') : FillSame kind y a Fresh d0 d' d := by
   rcases h with rfl | ⟨h1, h2, hw⟩
   · exact .inl rfl
   · exact .inr ⟨h2, h1, fun q hq ↦ (hw q hq).symm⟩
 
-theorem fillSame_trans [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d d' d'' : DataMem}
-    (h : FillSame kind y a d0 d d') (h' : FillSame kind y a d0 d' d'') : FillSame kind y a d0 d d'' := by
+theorem fillSame_trans [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 d d' d'' : DataMem}
+    (h : FillSame kind y a Fresh d0 d d') (h' : FillSame kind y a Fresh d0 d' d'') : FillSame kind y a Fresh d0 d d'' := by
   rcases h with rfl | ⟨h1, h2, hw⟩
   · exact h'
   · rcases h' with rfl | ⟨-, h3, hw'⟩
@@ -589,12 +597,12 @@ and the round constants; `TABLES`' initializer's vtable; a memory of the dispatc
 place, built or not, its buffers apart from the job's bytes and the windows); what the claims read mapped, not
 wrapping around, and but for `TABLES`' 56 bytes apart from them; the windows of the height mapped, not wrapping
 around, pairwise apart and apart from what the claims read. -/
-def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 d : DataMem) : Prop :=
+def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 d : DataMem) : Prop :=
   FillEnvAt d kind y a ∧ FillCtxAt d y.ctx kind a ∧
     (∀ d', (∀ p, a.reads p → d'.get? p = d.get? p) → FillCtxAt d' y.ctx kind a) ∧
     a.windows.length = kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     (∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables, TableDataAt d t) ∧
-    ProverAsm.Statement.TranscriptTier.RcAt d ∧ GPowInitVtableAt d ∧ FillRel kind y a d0 d ∧
+    ProverAsm.Statement.TranscriptTier.RcAt d ∧ GPowInitVtableAt d ∧ FillRel kind y a Fresh d0 d ∧
     (∀ r ∈ fillEnvRegions kind y ++ fillRodata, NoWrap r.1 r.2) ∧
     (∀ p, FillReads kind y a p → (d.get? p).isSome) ∧
     (∀ p, InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p →
@@ -606,9 +614,9 @@ def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 
 every job of the fill's environment `y` and arguments `a`, in the dispatch from every `d0`, with the effect `fillEff`
 up to `FillSame`, the job's heap `TABLES`' buffers (`gPowBlocks`), once built. -/
 def FillJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
-  ∀ v kind, (v, kind) ∈ tableKinds → ∀ T tbs y vt a d0 Ready,
-    JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a d0) (FillJ kind y a) Ready
-      (fillEff kind a) (FillSame kind y a d0) gPowBlocks
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ T tbs y vt a Fresh d0 Ready,
+    JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0) (FillJ kind y a) Ready
+      (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks
 
 /-! ## `split_stack`'s sort -/
 

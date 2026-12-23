@@ -331,10 +331,13 @@ def gPowBlocks [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
     (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off a (24 * k + 8)) 8), 8 * wordOf d (off a (24 * k)) 8)
   else []
 
-/-- **`TABLES`' buffers built by a call are new**: when `TABLES` was not built at the call's entry `m`, none of its
-buffers at the return `m'` was live at the entry (`σ`): a claim that builds it allocates them. -/
-def GPowBuiltFresh [Kraken.Labels] (σ : RtState) (m m' : DataMem) : Prop :=
-  ¬ TablesBuilt m → ∀ b ∈ gPowBlocks m', b ∉ σ.live
+/-- **`TABLES`' buffers built by a call are new**: when `TABLES` was not built at the call's entry `m`, each of its
+buffers at the return `m'` was not live at the entry (`σ`) or was one of the `T` workers' scratch lines there
+(`lines`): a claim that builds it allocates them, and the allocator may hand out a line a worker's pass gave back
+(as `NewLive` has a block). -/
+def GPowBuiltFresh [Kraken.Labels] (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : DataMem) :
+    Prop :=
+  ¬ TablesBuilt m → ∀ b ∈ gPowBlocks m', b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)
 
 /-- **`g_pow`'s `TABLES`** with the runtime at `σ`, its 56 bytes mapped and none of the runtime's: either not built
 (the `Once` state `3`, as the static starts) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`),

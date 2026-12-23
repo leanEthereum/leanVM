@@ -92,6 +92,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   wslNw : NoWrap c.wsl (16 * c.n)
   ctxReads : ∀ i < 96, c.a.reads (off c.ctx i)
   wslReads : ∀ i < 16 * c.n, c.a.reads (off c.wsl i)
+  selfReads : ∀ x, c.kind = .arith x → c.a.reads (reg c.m0 .rdi)
   rowsReads : ∀ ta : BitVec 64, UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat → ∀ i < 8,
     c.a.reads (off ta (traceRowsOff c.kind + 24 + i))
   padReads : ∀ pp : BitVec 64, UsizeAt c.m0.dmem (off c.ctx 8) pp.toNat → ∀ i < 8 * c.kind.padding.size,
@@ -123,9 +124,9 @@ theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T 
     {sc : Scratches} {kind : TableKind} {a : FillArgs} {m0 : MachineData}
     (h : TableFillPre rt S σ T pool wp cell tb sc kind a m0) : Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m0⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37⟩ := h
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37⟩
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38⟩
 
 end
 

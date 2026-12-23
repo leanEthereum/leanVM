@@ -21,7 +21,7 @@ namespace ProverAsm.Layout.FillJob.Block
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel gPowInitVtableLabel GPowInitVtableAt)
+open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel TablesBuilt gPowInitVtableLabel GPowInitVtableAt)
 open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec gPowInitializeLabel)
 open ProverAsm.Model.Witness.Tables (TableKind)
 
@@ -61,7 +61,7 @@ end
 section
 variable [Host] {rt : Runtime} {S frameSize bufOff Sc : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ0 : RtState} {lines0 : Nat → BitVec 64 × Nat} {t : Nat}
+  {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ0 : RtState} {lines0 : Nat → BitVec 64 × Nat} {t : Nat}
   {m0 : MachineData} {k : Nat}
   {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
@@ -69,7 +69,7 @@ variable [Host] {rt : Runtime} {S frameSize bufOff Sc : Nat} {kind : TableKind}
 /-- **A leaf at `OnceLock::initialize`'s call** from cut `A` to the cut `B` after it (adding no region): the run is
 at `B` or at a stop. -/
 theorem init_leaf (hgi : GPowInitSpec rt Sc) (hSc : Sc + 8 ≤ S) (hS8 : 8 ≤ S)
-    (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ0 lines0 t m0)
+    (hpre : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ0 lines0 t m0)
     (hA : At2 k m0 8 (OutB S frameSize σ0 T lines0 m0) H A P g st)
     (h0 : A.rs[0]? = some (17, frameSize + 8)) (hborn : A.born = []) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
@@ -78,7 +78,7 @@ theorem init_leaf (hgi : GPowInitSpec rt Sc) (hSc : Sc + 8 ≤ S) (hS8 : 8 ≤ S
     {lim clim : List (Nat × Nat × Nat)} (hok : callOk2 σ [] [] A B p Sy lim clim [] = true)
     (hT : ∀ q, T56 q → InLim (A.envAt k g st.data) clim q)
     (hT' : ∀ q, InLim (A.envAt k g st.data) clim q → T56 q) (hp : B.rs.length ≤ p) {σr : RtState}
-    (hrt : BlockRtAt rt T tbs off σ0 lines0 m0.dmem σr st1.data.dmem) (hun : Unbuilt st1.data.dmem)
+    (hrt : BlockRtAt rt T tbs off σ0 lines0 m0.dmem σr st1.data.dmem) (hun : ¬ TablesBuilt st1.data.dmem)
     (hdf : st1.data.df = false)
     (hrd : ∀ q, FillReads kind y a q → ¬ T56 q → st1.data.dmem.get? q = m0.dmem.get? q)
     (hal : ∀ st2 : MachineState, ∀ q ∈ B.aliases,
@@ -96,7 +96,7 @@ theorem init_leaf (hgi : GPowInitSpec rt Sc) (hSc : Sc + 8 ≤ S) (hS8 : 8 ≤ S
     Eventually (step1 Host.exe) (fun st2 =>
       At2 k m0 8 (OutB S frameSize σ0 T lines0 m0) H' B P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2 ∨
         AtStop st2) st1 := by
-  have hinv : FillInv kind y a d0 m0.dmem := hpre.2.1
+  have hinv : FillInv kind y a Fresh d0 m0.dmem := hpre.2.1
   have hstk : StackOk m0 S := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hal16 : (rspOf m0).toNat % 16 = 0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1

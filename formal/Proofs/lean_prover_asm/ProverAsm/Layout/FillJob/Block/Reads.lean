@@ -82,14 +82,14 @@ end
 /-! ## The job's bytes -/
 
 section
-variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d : DataMem} {p : BitVec 64}
+variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 d : DataMem} {p : BitVec 64}
 
 /-- **The context holds of the memory restricted to the bytes `a.reads`.** -/
-theorem FillInv.ctxAt_reads (h : FillInv kind y a d0 d) : FillCtxAt (restrictTo d a.reads) y.ctx kind a :=
+theorem FillInv.ctxAt_reads (h : FillInv kind y a Fresh d0 d) : FillCtxAt (restrictTo d a.reads) y.ctx kind a :=
   h.2.2.1 _ fun _ hp => restrictTo_get? hp
 
 /-- What the claims read is mapped. -/
-theorem FillInv.isSome (h : FillInv kind y a d0 d) (hp : FillReads kind y a p) : (d.get? p).isSome := by
+theorem FillInv.isSome (h : FillInv kind y a Fresh d0 d) (hp : FillReads kind y a p) : (d.get? p).isSome := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hm, -⟩ := h
   exact hm p hp
 
@@ -147,23 +147,23 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-  {y : FillEnv} {a : FillArgs} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
+  {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Prop} {d0 : DataMem} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {t : Nat}
   {m0 : MachineData} {p : BitVec 64}
 
 /-- **A frame byte is none of the job's.** -/
 theorem not_fillJ_of_frame
-    (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0) (hS8 : 8 ≤ S)
+    (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0) (hS8 : 8 ≤ S)
     (hp : InFrameB m0 frameSize p) : ¬ FillJ kind y a p := by
   obtain ⟨-, -, -, -, hstk, -, -, -, -, -, hnf, -, hnw, -⟩ := h
   exact hnf p ((inFrameB_cases hS8 hstk hnw hp).imp_left scratchRet_of_scratch)
 
 /-- **A byte the claims read is no outer memory.** -/
 theorem not_outB_of_fillReads
-    (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+    (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0)
     (hp : FillReads kind y a p) : ¬ OutB S frameSize σ T lines m0 p := by
   obtain ⟨-, hinv, -, -, -, -, -, -, -, hoff, hnf, -⟩ := h
   have hJ : FillJ kind y a p := fillJ_of_reads hp
-  have hrel : FillRel kind y a d0 m0.dmem := hinv.2.2.2.2.2.2.2.2.1
+  have hrel : FillRel kind y a Fresh d0 m0.dmem := hinv.2.2.2.2.2.2.2.2.1
   exact outB_of_off (hoff p (.inl hJ)) (FillInv.isSome hinv hp) (fun hs => hnf p (.inl hs) hJ)
     (S := S) (frameSize := frameSize) (m0 := m0)
     fun hg => (hrel.not_blocks hg).1 hJ

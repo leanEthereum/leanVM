@@ -20,7 +20,7 @@ namespace ProverAsm.Layout.FillJob.Block.Set
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel)
+open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel TablesBuilt)
 open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec gPowInitializeLabel)
 open ProverAsm.Bus.X64.LayoutTables (ClmulPost ClmulSpec clmulLabel)
 
@@ -96,7 +96,7 @@ theorem init_set (hgi : GPowInitSpec B.rt Sc) (hSc : Sc + 8 ≤ B.S) (hpre : B.P
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hi : Bc.i = i) {σ : List (Nat × Sym)} {p : Nat}
     (hok : callOk2 σ [] [] A Bc p Sy dirtyAll [(5, 0, 56)] [] = true) (hp : Bc.rs.length ≤ p)
     (h17 : ∀ d, Cfg.gC σ [] [] (A.envAt k g st.data) d 17 = g 17) (h22 : ∀ d, Cfg.gC σ [] [] (A.envAt k g st.data) d 22 = g 22)
-    (hun : Block.Unbuilt st1.data.dmem) {buf : ProverAsm.Model.Witness.Tables.Buf 8}
+    (hun : ¬ TablesBuilt st1.data.dmem) {buf : ProverAsm.Model.Witness.Tables.Buf 8}
     (hbuf : BufAt st.data.dmem (rspOf B.m0 + BitVec.ofNat 64 FillJobSet.bufOff) buf)
     (hal : ∀ st2 : MachineState, ∀ q ∈ Bc.aliases,
       q.1.eval (Bc.envAt k (Cfg.gC σ [] [] (A.envAt k g st.data) st2.data) st2.data) =

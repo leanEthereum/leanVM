@@ -294,8 +294,8 @@ theorem atHd_start [Kraken.Labels] {B : Blk} (hpre : B.Pre shape) : AtHd B (star
 bytes, each with its return address within the block's `S`. -/
 theorem derefBlockSpec [Host] {rt : Runtime} {Sg Sc S : Nat} (hgi : GPowInitSpec rt Sg) (hcl : ClmulSpec Sc)
     (hSg : Sg + 8 ≤ S) (hSc : Sc + 8 ≤ S) : FillJobDeref.DerefBlockSpec rt S := by
-  intro k hp T tbs off y a d0 σ lines t m hpre
-  let B : Blk := ⟨rt, S, T, tbs, off, y, a, d0, σ, lines, t, m⟩
+  intro k hp T tbs off y a Fresh d0 σ lines t m hpre
+  let B : Blk := ⟨rt, S, T, tbs, off, y, a, Fresh, d0, σ, lines, t, m⟩
   have hpre' : B.Pre shape := hpre
   have hS8 : 8 ≤ S := by omega
   exact Cfg.spec2 node (fun _ => fun _ _ => False) (fact B) (μ B)

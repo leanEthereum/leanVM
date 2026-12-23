@@ -37,7 +37,7 @@ def DoneP (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc [] lines' c.m0 d ∧
     SameOutside c.m0.dmem d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
       ¬ NewLive c.σ σ' c.T c.sc.lines lines' p) ∨ FillW c d.dmem p) ∧
-    ProverAsm.Runtime.WordAt d.dmem c.it 1 0 ∧ GPowTablesAt σ' d.dmem ∧ GPowBuiltFresh c.σ c.m0.dmem d.dmem ∧
+    ProverAsm.Runtime.WordAt d.dmem c.it 1 0 ∧ GPowTablesAt σ' d.dmem ∧ GPowBuiltFresh c.σ c.T c.sc.lines c.m0.dmem d.dmem ∧
     UsizeAt d.dmem (off c.ctx 96) c.n ∧ (∀ w ∈ c.a.windows, w.2 = 0 ∨ w.2 = c.a.height) ∧
     ∀ i (h : i < c.a.windows.length), c.a.windows[i].2 = c.a.height →
       KsAt d.dmem c.a.windows[i].1 ((c.kind.fill (c.a.ctx c.kind) c.a.out).getD i #[]).toList
