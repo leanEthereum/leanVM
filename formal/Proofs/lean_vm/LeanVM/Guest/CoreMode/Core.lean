@@ -1083,6 +1083,14 @@ noncomputable def postRB (G : Mode.Sig) (Cf : CFun) (np : ℕ) (r : Mode.Rng) : 
 def mainPre (Cf : CFun) (G : Mode.Sig) (c : CCell) : Bool :=
   Cf.X.main && c.bases.isEmpty && G.entry.contains c.off
 
+/-- **`sigOk`'s promised cells**: each product the signature promises over parameters and returned
+words among the promised cells `Cf.posts`, or one `postIn`, `hpIn` or `postNIn` takes. -/
+noncomputable def sigOkPost (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) : Bool :=
+  G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
+      | some c => cellIn c Cf.posts
+      | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
+      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m)
+
 /-- **The signature callers know, translated**: no self frame pointer, termination fact, loop run,
 pointer fact or order; its heap preconditions each a cell or run of the
 signature's (`main`'s also its entry cells, `mainPre`; over parameters; a run also the jump table's `jt`, over the caller's cells linked to parameters or ghost
@@ -1104,10 +1112,7 @@ noncomputable def sigOk (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng)
         rngLIs Cf.gl (gpOf np Cf.H.sig.gw) r q)) || runCov G np q ||
       (G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) ||
       Cf.xpre.contains q) &&
-    G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
-      | some c => cellIn c Cf.posts
-      | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
-      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m) &&
+    sigOkPost G Cf np nr &&
     (G.postR.all fun r ↦ (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
       match monoC r.q, runPts ⟨[], 0⟩ r with
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
@@ -1343,6 +1348,27 @@ theorem allAnyAlt_eq {α β : Type} (p : α → β → Bool) (alt : β → Bool)
         obtain ⟨r, hr, hp⟩ := List.any_eq_true.mp hcur
         exact List.any_eq_true.mpr ⟨r, hc r hr, hp⟩
       rw [← ih cur' fun r hr ↦ hc r (restAfter_sub h r hr), hq]; rfl
+
+/-- `sigOkPost` with `Cf.posts` read at a cursor (`allAnyAlt`), for the kernel (`sigOkPostK_eq`). -/
+noncomputable def sigOkPostK (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) : Bool :=
+  allAnyAlt (fun c' m ↦ monoR G np nr m && (monoC m).any (c'.beq ·))
+    (fun m ↦ postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m || hpIn G np true Cf.H.sig.postP Cf.posts m ||
+      postNIn Cf.X Cf.fn.body G np Cf.H.sig m) Cf.posts Cf.posts G.post
+
+theorem sigOkPostK_eq : @sigOkPostK = @sigOkPost := by
+  funext G Cf np nr
+  refine (allAnyAlt_eq _ _ _ _ _ fun _ h ↦ h).trans (congrArg G.post.all (funext fun m ↦ ?_))
+  have assoc : ∀ {x x' p h n : Bool}, x = x' → (x || (p || h || n)) = (x' || p || h || n) := by
+    intro x x' p h n e
+    subst e
+    cases x <;> rfl
+  -- the search of `Cf.posts` is `cellIn` of the product's cell
+  refine assoc ?_
+  cases monoR G np nr m
+  · exact List.any_eq_false.mpr fun _ _ h ↦ Bool.false_ne_true h
+  · cases monoC m with
+    | none => exact List.any_eq_false.mpr fun _ _ h ↦ Bool.false_ne_true h
+    | some c => exact (cellIn_eq c _).symm
 
 /-- **A callee's preconditions `ms` over the `na` arguments**: each product's cell (`monoC`) one of `cs` (a heap
 signature's preconditions), else `alt` of it; `cs` read first at the cursor `cur`, the cell after the last one

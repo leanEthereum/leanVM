@@ -25,7 +25,8 @@ core route's modules (`core.py`) their functions' checks (`codeOkK`, `callsBK`, 
 matchers as their recursors, the result beta-reduced. Each check's copy is equal to it (`frameOkK.kc_eq`, …). One
 `kernel_copy` makes them all, so that the helpers they share are copied once; those the heap items' copies
 already hold are theirs (`HeapLocFast.lean`). The copies read a callee's heap cells at a cursor
-down its mode signature's products (`fitPostK` for `fitPost`).
+down its mode signature's products (`fitPostK` for `fitPost`), and a function's promised products
+at one down its promised cells (`sigOkPostK` for `sigOkPost`).
 -/
 
 namespace LeanVM.Guest.CoreMode.FK
@@ -37,7 +38,7 @@ kernel_copy frameOkK frameWinK pairGoK codeOkK callsBK callsBLK ownOk retVOk bod
     within LeanVM.Guest.CoreMode
   keep instDecidableEqCRun instDecidableEqCCell instDecidableEqCIdx CIdx.ctorIdx CRes.ctorIdx stmtsAll armsAll subAll allTopK
     facDomL
-  replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq fitPostK_eq
+  replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq fitPostK_eq sigOkPostK_eq
   lift_lambdas 8
 
 end

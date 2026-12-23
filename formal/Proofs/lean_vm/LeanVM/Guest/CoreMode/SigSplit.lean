@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.SigSplit
 
-  `sigOk` in four parts, each its own kernel evaluation, for a long body's signature check (`core.py`'s `SPLIT`).
+  `sigOk` in four parts (its promised cells `sigOkPost`), each its own kernel evaluation, for a long body's signature
+  check (`core.py`'s `SPLIT`).
 -/
 
 module
@@ -29,13 +30,6 @@ noncomputable def sigOkPre (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.R
       (G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) ||
       Cf.xpre.contains q)
 
-/-- `sigOk`'s promised cells. -/
-noncomputable def sigOkPost (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) : Bool :=
-  G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
-      | some c => cellIn c Cf.posts
-      | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
-      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m)
-
 /-- `sigOk`'s promised run `r`. -/
 noncomputable def postRP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (r : Mode.Rng) : Bool :=
   (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
@@ -57,7 +51,7 @@ noncomputable def sigOkGh (Cf : CFun) (np : ℕ) : Bool :=
 theorem sigOk_of {G : Mode.Sig} {Cf : CFun} {np nr : ℕ} {jt : Mode.Rng} (h1 : sigOkPre G Cf np nr jt = true)
     (h2 : sigOkPost G Cf np nr = true) (h3 : sigOkPostR G Cf np nr = true) (h4 : sigOkGh Cf np = true) :
     sigOk G Cf np nr jt = true := by
-  simp only [sigOkPre, sigOkPost, sigOkPostR, sigOkGh, Bool.and_eq_true] at h1 h2 h3 h4
+  simp only [sigOkPre, sigOkPostR, sigOkGh, Bool.and_eq_true] at h1 h3 h4
   simp only [sigOk, Bool.and_eq_true]
   exact ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
 
