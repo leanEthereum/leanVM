@@ -185,7 +185,7 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
     UsizeAt m.dmem (off (reg m .rcx) 24) cap ∧ (cap = 0 ∨ (pp, 40 * cap) ∈ σ.live) ∧
     Regions σ m S ([(reg m .rcx, 72), (reg m .rsi, 24), (pp, 40 * cap)] ++
       [(BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)]) ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rcx) 72 p ∧ ¬ InRange pp (40 * cap) p
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rcx) 72 p ∧ ¬ InRange pp (40 * cap) p
 
 /-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
 fresh one; every other live block kept. The runtime does not own the form's 72 bytes or its coefficients' buffer:
@@ -295,7 +295,7 @@ def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prover
   RtPre rt S σ m ∧ inp m.dmem ∧ (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
     (reg m .rsi).toNat = z0 ∧ (reg m .rcx).toNat = out.size ∧ SlotsAt m.dmem (reg m .rdx) out ∧
     (reg m .r9).toNat = cols.length ∧ Regions σ m S [(reg m .rdx, 24 * out.size)] ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p
 
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
