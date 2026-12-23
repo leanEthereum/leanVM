@@ -86,7 +86,7 @@ theorem call_keeps (he : Entry c) (hh : AtHead K k c A P g st0 W lines bl σc n 
     · exact hstS (.inl (.inr (.inr ⟨i, hi, hin⟩)))
 
 /-- The bytes `PubKeep` lets change. -/
-def PubSet (c : Call) (d0 : MachineData) (q : BitVec 64) : Prop :=
+@[expose] def PubSet (c : Call) (d0 : MachineData) (q : BitVec 64) : Prop :=
   q = c.X.it ∨ InRange c.base 2016 q ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨
     InRange c.lo (c.S - 8) q
 
