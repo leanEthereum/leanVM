@@ -99,9 +99,9 @@ theorem c0_env_regions (m d : MachineData) (k : Nat) :
 below RSP), at directive 3267 of code placed at `k`, as a function entered from `m` with `fsz = 8`, the
 ghosts `startG m`, an outer memory `Out` apart from the cut's regions, any heap part `H` and facts `P` that
 hold at the start. -/
-theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
+theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {msg : List K} {m : MachineData} {k : Nat}
-    (h : CommitPre rt S σ T pool wp cell dtpoff sc proveCommitLoc msg m) (hS : 8 ≤ S)
+    (h : CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (keepRegions m) p) (hP : P (startG m) m) :

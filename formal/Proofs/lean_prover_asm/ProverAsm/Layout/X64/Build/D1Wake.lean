@@ -60,13 +60,13 @@ theorem writes_of_edgeOk2 {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S' : 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState}
 
 /-- **The workers' array is kept since the start** along the dispatch: the dispatch writes only the `Pool` and
 the parker words, apart from it (`PoolPre`). -/
-theorem array_kept (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {σ : RtState}
+theorem array_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc tlsIndex m0 σ d) {q : BitVec 64}
     (hq : InRange wp (workerBytes * T) q) : d.dmem.get? q = m0.dmem.get? q := by
   obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1
@@ -81,7 +81,7 @@ theorem array_kept (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc p
 
 /-- **To `drain`'s call** (`cS`) from a cut with the dispatch's regions first: the dispatch's facts, the regions
 past them dropped (outer memory). -/
-theorem toS (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem toS (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) A P g st)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAa : A.aliases.lookup inTaskS = some (4, 0))
     (hP : PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 g st.data)
@@ -103,7 +103,7 @@ theorem toS (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBui
     (PR.step hP hg hm.df (hm.kept_ro hA.wf) hrun)⟩
 
 /-- **To the next worker's head** (`cWH`, `σWW`) from worker `t + 1`, `t + 2 < T`: worker `t + 2` new. -/
-theorem toWH (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem toWH (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) A P g st)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) {t : Nat}
@@ -171,12 +171,12 @@ theorem once_zero [Kraken.Labels] {env : Env}
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A started worker's parker word, new at `cWP`** (region `rD + 1`, born): data memory, not wrapping, apart
 from the others (`PoolPre.parker`), the pool's memory. -/
-theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hA : At2 k m0 8 Out H cWH P g st)
     (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff)
@@ -244,7 +244,7 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
 
 /-- **Worker `t + 1`'s head**: not parked or not started, to the next worker's head or, past the last, to `drain`'s
 call; parked and started, to its thread's parker word (`cWP`). -/
-theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWH
       (fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d) g st) :
@@ -354,12 +354,12 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sw : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`RunW` across a futex wake** from the frame's base (`Sw + 8 ≤ S` bytes): it writes only its scratch stack,
 none of the runtime's or the GOT's, none of what the fragment keeps. -/
-theorem RunW.futex (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem RunW.futex (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSw : Sw + 8 ≤ S) {σ : RtState} {d1 d2 : MachineData}
     (hr : RunW rt σs T pool wp cell sc tlsIndex m0 σ d1) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hso : SameOutside d1.dmem d2.dmem (scratch d1 Sw))
@@ -386,7 +386,7 @@ theorem parker_in {t : Nat} (ht : t + 1 < T) (ho : WordAt m0.dmem (onceAddr wp (
   omega
 
 /-- **A byte of `cWP`'s regions** is none of a futex wake's scratch stack below the frame. -/
-theorem cWP_notScratch (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cWP_notScratch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hA : At2 k m0 8 Out H cWP P g st)
     (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff)
@@ -428,7 +428,7 @@ theorem limP_split {env : Env} {q : BitVec 64} (hq : InLim env (dirtyD ++ limP) 
 /-- **A parked started worker's wake**: its parker word exchanged; where it was not `-1`, to the next worker's
 head or, past the last, to `drain`'s call; else a futex wake (`FutexWakeSpec` with `Sw + 8 ≤ S` bytes of stack),
 to `cWF`. -/
-theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWP
       (PWP rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :
@@ -519,7 +519,7 @@ theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb t
   · exact hq.elim
 
 /-- **After the futex wake**: to the next worker's head or, past the last, to `drain`'s call. -/
-theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cWF
       (fun g d => ∃ t, PWt rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 t g d) g st) :

@@ -24,7 +24,7 @@ open ProverAsm.Statement.Build.X64
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 omit [Kraken.Labels] in
 /-- The regions of `buildReads` and `IN_TASK`'s byte are not empty. -/
@@ -34,7 +34,7 @@ theorem read_pos {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m +
 
 /-- **A region of `buildReads` or `IN_TASK`'s byte is apart from the frame** with its return slot: apart from the
 frame's bytes (`BuildPre.apartFrame`) and off the stack, which holds the return slot. -/
-theorem read_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem read_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) :
     Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
   obtain ⟨hoff, -, -, hap⟩ := h.read hr
@@ -58,7 +58,7 @@ theorem read_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc pr
 
 /-- **`IN_TASK`'s byte is apart from the execution, the `Blocks` and the program's header** (`BuildPre.regions`,
 pairwise). -/
-theorem inTask_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m)
+theorem inTask_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) : Apart r.1 r.2 (tb + dtpoff) 1 := by
   have hpw := h.regions.2
   simp only [buildReads, List.cons_append, List.nil_append, List.pairwise_cons] at hpw
@@ -69,7 +69,7 @@ theorem inTask_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc 
   · exact hpw.2.2.1 _ List.mem_cons_self
 
 /-- **A region off the runtime's GOT slots is apart from each.** -/
-theorem got_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) {l : Label}
+theorem got_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {l : Label}
     (hl : l ∈ runtimeSyms) {b : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap b n) (hg : GotApart b n) :
     Apart b n (gotAddr l) 8 := by
   obtain ⟨-, hgnw, -⟩ := h.rtPre.2.2.2.2.1.1 _ hl
@@ -78,7 +78,7 @@ theorem got_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc pro
     exact hg _ hl i hi h1
 
 /-- **A `dyn Table` vtable's slot** (`TableVtablesAt`): its bytes, the function's address. -/
-theorem vslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (v : TableVtable)
+theorem vslot (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (v : TableVtable)
     (hv : v ∈ tableVtables) (o : Nat) (f : Label)
     (hf : (o, f) ∈ [(tableNCommitted, v.nCommitted), (tablePadding, v.padding), (tableFill, v.fill)]) {i : Nat}
     (hi : i < 8) : m.dmem.get? (addrOf v.vtable + BitVec.ofNat 64 (o + i)) =
@@ -94,7 +94,7 @@ theorem vslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBu
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, hw.byte hi, byteOf_digit]
 
 /-- **`GLOBAL_COLUMN_BASES`' words** (`TablesAt`): word `k` at `8 k`. -/
-theorem cslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
+theorem cslot (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
     {i : Nat} (hi : i < 8) : m.dmem.get? (addrOf globalColumnBasesLabel + BitVec.ofNat 64 (8 * k + i)) =
       some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i) := by
   have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
@@ -128,9 +128,9 @@ theorem c0_env_regions (it : BitVec 64) (m d : MachineData) (k : Nat) :
 /-- **The fragment's start is at `c0`**: from `BuildPre` (with at least 8 bytes of stack, the return slot below
 RSP), at directive 118 of code placed at `k`, as a function entered from `m` with `fsz = 8`, the ghosts `startG`,
 an outer memory `Out` apart from the cut's regions, any heap part `H` and facts `P` that hold at the start. -/
-theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb tlsIndex dtpoff : BitVec 64}
+theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + dtpoff) m) p)

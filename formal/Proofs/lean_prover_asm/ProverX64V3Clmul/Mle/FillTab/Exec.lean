@@ -26,20 +26,12 @@ entry's return address (offset `240`); RSP is `F` (offset `8`) between the entry
 namespace ProverX64V3Clmul.Mle.FillTab
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqTable
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel)
 
 @[expose] public section
 
 /-- The frame's region: `F - 8` to the entry's return address. -/
 def frameBytes : Nat := 248
-
-/-- The `tls_index` of `IN_TASK`'s local-dynamic access (`…@TLSLD`). -/
-def inTaskTlsIndex : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
-/-- `IN_TASK`'s offset in its module's block of thread-local storage (`…@DTPOFF`). -/
-def inTaskDtpoff : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
 /-- The dispatch closure's vtable. -/
 def vtLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.8"
@@ -65,7 +57,7 @@ def topoS : SState := initRo [1] [frameBytes, 20] [(.rsp, .ptr 0 8)] [(topologyL
 
 /-- After `__tls_get_addr`: region 1 `TOPOLOGY`, region 2 `IN_TASK` (RAX plus its `@DTPOFF`). -/
 def taskS : SState := initRo [1] [frameBytes, 20, 1] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)] []
-  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoff), 2, 0)]
+  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoffLabel), 2, 0)]
 
 /-- At `POOL` (`.LBB754_53`): region 1 `POOL`'s 12 bytes, region 2 `GLOBAL_PANIC_COUNT`, region 3
 the `Pool` (at `POOL`'s word). -/

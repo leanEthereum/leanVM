@@ -160,11 +160,11 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
-theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) c0 (P0 m0)
       (startG (tb + dtpoff) m0) st) :
@@ -254,7 +254,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
           (Nat.mul_pos (by decide) hnp)
 
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
-theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cM
@@ -295,11 +295,10 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     · exact hf.keep hf.1 (hm.kept_ro hA.wf)
 
 /-- **`__tls_get_addr`'s call to `cT`**: from `cZ`, `wZ` calls it through its procedure linkage table entry with
-`IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndex = tlsIndex`, whose module offset at `tlsIndex + 8` is `0`), so it
-returns the thread's block `tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`addrOf inTaskDtpoff = dtpoff`) above it. -/
-theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+`IN_TASK`'s `tls_index` (`tlsIndex`, whose module offset at `tlsIndex + 8` is `0`), so it returns the thread's block
+`tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`dtpoff`) above it. -/
+theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hti : addrOf inTaskTlsIndex = tlsIndex) (hdt : addrOf inTaskDtpoff = dtpoff)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cZ
       (PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st) :
@@ -318,7 +317,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   have hrb1 := RunB.walk h hS8 hA hrs hrb hm (by decide) hw
   have hrt := hrb1.1
   have hrdi : reg st1.data .rdi = tlsIndex := by
-    rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi, ← hti]
+    rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]
     rfl
   -- the `tls_index`: data memory, not wrapping, its module offset `0`
   have hr : (tlsIndex, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
@@ -356,10 +355,10 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   · -- `IN_TASK` at `tb + @DTPOFF`, region 4's base
     simp only [cT, List.mem_singleton] at hq
     subst hq
-    show gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data 23 + (Kraken.Labels.label! inTaskDtpoff).toBitVec =
+    show gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data 23 + (Kraken.Labels.label! inTaskDtpoffLabel).toBitVec =
       gC [] [(.rax, 23)] [] (cZ.envAt k g st.data) st2.data 56 + BitVec.ofInt 64 0
     rw [h23, hgC 56 (by decide), hB.2.2.2.1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    exact congrArg (tb + ·) hdt
+    rfl
   · rcases ha with ha | ha
     · exact covered_all (gC_gok [] [(.rax, 23)] [] _ st2.data) hcov (by rwa [List.append_nil] at ha)
     · exact ha.elim

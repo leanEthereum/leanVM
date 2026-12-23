@@ -72,16 +72,16 @@ theorem inR2 (a : BitVec 64) {k j n : Nat} (h : k + j < n) :
 /-! ## `PoolReady` across memory -/
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {d d' : DataMem}
 
 /-- **`PoolReady` across memory that agrees on its bytes**, data memory kept, the live blocks kept and the runtime
 owning nothing new of the old data memory. -/
-theorem PoolReady.transfer (h : PoolReady σ T pool wp cell dtpoff sc d) (hk : Kept d d')
+theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d')
     (hs : ∀ q, ReadsB pool wp T cell sc d q → (d.get? q).isSome → d'.get? q = d.get? q)
     (hkl : KeepsLive σ σ') (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
-    PoolReady σ' T pool wp cell dtpoff sc d' := by
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, hT1⟩, hpp, ⟨w0, hcell⟩, hts⟩ := h
+    PoolReady σ' T pool wp cell sc d' := by
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, hT1⟩, hpp, ⟨w0, hcell, hw0⟩, hts⟩ := h
   obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, hmw, hnww, hiso, hnp⟩ := hpp.pool
   have w : ∀ {a : BitVec 64} {n v : Nat}, WordAt d a n v →
       (∀ i < n, ReadsB pool wp T cell sc d (a + BitVec.ofNat 64 i)) → WordAt d' a n v :=
@@ -143,7 +143,7 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell dtpoff sc d) (hk : K
       cases this
   refine ⟨⟨perf, eff, w ht0 fun i hi => ?_, w ht8 (topo 8 8 (by decide)), w ht16 (topo 16 4 (by decide)), hT, hT1⟩,
     hpp.of_pool hpool' harr hown',
-    ⟨w0, w hcell fun i hi => .inl (.inr (.inr (.inr (.inl (inR _ hi)))))⟩, fun i hi => ?_⟩
+    ⟨w0, w hcell fun i hi => .inl (.inr (.inr (.inr (.inl (inR _ hi))))), hw0⟩, fun i hi => ?_⟩
   · exact .inl (.inr (.inl (inR _ (by unfold topoBytes; omega))))
   · obtain ⟨hsa, hlive, hdisj, hnown⟩ := hts i hi
     refine ⟨hsa.of_sameOutside hk (R := fun q => d'.get? q ≠ d.get? q) (fun q hq => not_not.mp hq)
@@ -162,11 +162,11 @@ end
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **A byte `PoolReady` reads that was data memory at the start** is none of the runtime's then, not on the
 callees' stack, not the frame's and not `IN_TASK`. -/
-theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {q : BitVec 64}
     (hq : KeptBytes pool wp T cell sc tlsIndex m0.dmem q) :
     ¬ σs.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + dtpoff) 1 q := by
@@ -217,7 +217,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
 
 /-- **A step keeps `PoolReady`'s bytes** when it writes only the runtime's memory (at a state owning only what the
 start's owned or what was not data memory then), unmapped bytes, the callees' stack, the frame or `IN_TASK`. -/
-theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {σ : RtState}
     (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q) {d1 d2 : MachineData}
     (hK : ReadyKept pool wp T cell sc tlsIndex m0 d1) (hk : Kept m0.dmem d1.dmem) {W : BitVec 64 → Prop}
@@ -243,10 +243,10 @@ theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff 
 
 /-- **The pool ready along the fragment**: at a state whose runtime keeps the start's live blocks, owns only what
 the start's owned or what was not data memory then, and keeps `PoolReady`'s bytes. -/
-theorem poolReady_at (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {σ : RtState}
+theorem poolReady_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hk : Kept m0.dmem d.dmem) (hK : ReadyKept pool wp T cell sc tlsIndex m0 d)
     (hkl : KeepsLive σs σ) (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q) :
-    PoolReady σ T pool wp cell dtpoff sc d.dmem :=
+    PoolReady σ T pool wp cell sc d.dmem :=
   PoolReady.transfer h.2.2.2.2.1 hk (fun q hq => hK q (.inl hq)) hkl hσ
 
 /-- **The runtime along the fragment and what it set up**: `RtK` at `σ`, the start's live blocks live, `KeptBytes`
@@ -256,7 +256,7 @@ def RunB (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc
   RtK rt σs T sc m0 σ d ∧ KeepsLive σs σ ∧ ReadyKept pool wp T cell sc tlsIndex m0 d
 
 /-- **The start's `RunB`.** -/
-theorem runB_start (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) :
+theorem runB_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
     RunB rt σs T pool wp cell sc tlsIndex m0 σs m0 :=
   ⟨rtK_start h, fun _ hb => hb, fun _ _ _ => rfl⟩
 
@@ -267,7 +267,7 @@ theorem scratchRet_of_scratch {d : MachineData} {Sr : Nat} {q : BitVec 64} (hs :
 
 /-- **`RunB` across a call into the runtime** from the frame's base (`Sr + 8 ≤ S` bytes) that gives it nothing
 and keeps the live blocks. -/
-theorem RunB.call (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem RunB.call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {Sr : Nat} (hSr : Sr + 8 ≤ S)
     {σ σ' : RtState} {d1 d2 : MachineData} (hr : RunB rt σs T pool wp cell sc tlsIndex m0 σ d1)
     (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = Fragment.fragBase m0)
@@ -283,12 +283,12 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **`RunB` across a walk that writes only frame bytes.** -/
-theorem RunB.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RunB.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
     (hr : RunB rt σs T pool wp cell sc tlsIndex m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
@@ -298,7 +298,7 @@ theorem RunB.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
       .inr (.inr (.inr (.inl (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) h.frame.noWrap hlim hq))))⟩
 
 /-- **`RunB` across a walk that writes only frame bytes and `IN_TASK`.** -/
-theorem RunB.walkT (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RunB.walkT (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {σ : RtState}
     (hr : RunB rt σs T pool wp cell sc tlsIndex m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)

@@ -20,7 +20,8 @@ One memory `dmB` and two entry states on which all the hypotheses on the entry s
 - `blockLanesInto_pre`: no stack (`BuildSpec`'s `Sb + 8 ≤ S` at `S = 8`), depth `12`, the slot `None`.
 
 The labels (`labelsB`) put the runtime's GOT slots at the 13 words from `0` (each holding `0`, every function's
-label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `g_pow`'s `TABLES` (not built)
+label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `IN_TASK`'s `tls_index` at
+`0x38000` and its `@DTPOFF` `0x2000`, `g_pow`'s `TABLES` (not built)
 at `0x7000`, the read-only tables from `0x80000` (`0x100` apart) and the fills' and paddings' from `0xA0000`
 (`0x1800` apart, `tabAddr`), the round constants at `0x82800`, `g_powers`' constant at `0x82A00`, the jobs' vtables
 from `0x90000`, the tables' from `0x91000` and the fills' jobs' from `0x92000`, `0x40` apart, the `TABLES`
@@ -191,6 +192,8 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l = ProverAsm.Statement.TranscriptTier.panicCountLabel then 0x1000
     else if l = topologyLabel then 0x2000
     else if l = poolLabel then 0x3000
+    else if l = inTaskTlsIndexLabel then 0x38000
+    else if l = inTaskDtpoffLabel then 0x2000
     else if l = ProverAsm.Statement.Keccak.rcLabel then 0x82800
     else if l = gPowersConst then 0x82A00
     else if l = gPowTablesLabel then 0x7000
@@ -215,6 +218,8 @@ theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.to
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide +kernel
 theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide +kernel
+theorem addr_tls : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
+theorem addr_dtp : addrOf inTaskDtpoffLabel = (0x2000 : BitVec 64) := by decide +kernel
 theorem addr_gpc : addrOf globalPanicCountLabel = (0x1000 : BitVec 64) := by decide +kernel
 theorem addr_panic : ProverAsm.Statement.TranscriptTier.panicCountAddr = (0x1000 : BitVec 64) := by decide +kernel
 theorem addr_rc : ProverAsm.Statement.TranscriptTier.rcAddr = (0x82800 : BitVec 64) := by decide +kernel
@@ -466,11 +471,11 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 0x2000 scr dmB := by
+theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
-    ⟨0, mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-    tlsScratchB⟩
+    ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
+      Nat.one_pos⟩, tlsScratchB⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -916,7 +921,7 @@ theorem gptApart_rsB :
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `8` bytes of stack, on one
 started thread. -/
 theorem build_pre :
-    BuildPre rt 8 σB 1 0x4000 0x5000 0x6000 0x37000 0x38000 0x2000 scr proveBuildLoc argsB sB := by
+    BuildPre rt 8 σB 1 0x4000 0x5000 0x6000 0x37000 scr proveBuildLoc argsB sB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
   refine ⟨rfl, by decide, frameB, rtPreB sB 8 rfl stackB (gotOffStackB sB 8 (by decide) (by decide)), poolReadyB,
     liveInB, mapped_of h_tls 16 (by decide), wordAt_z h_tls 8 8 (by decide) rfl, wordAt1 h_intask,

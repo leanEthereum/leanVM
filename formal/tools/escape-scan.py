@@ -213,13 +213,6 @@ ALLOWED = {
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
         "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",
-    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "addDecl"):
-        "the leaf-table generator adds safe definitions (hint `.abbrev`) and theorems whose value is `Eq.refl`, all "
-        "checked by the kernel",
-    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "#eval"):
-        "the leaf-table generator's commands expand to an `#eval` of its builder, from their own quotations",
-    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "runParserCategory"):
-        "parses the generator's own term, reprinted, as a term: never a command or an option",
 }
 
 # Allowed words pinned to their number of occurrences in the file's code, comments left out: one more is a
@@ -228,10 +221,6 @@ ALLOWED = {
 PINNED = {
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"): 5,
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "implemented_by"): 1,
-    # `Trace/Append`'s leaf-table generator: four `addDecl`s, two `#eval`s, one parse.
-    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "addDecl"): 4,
-    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "#eval"): 2,
-    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "runParserCategory"): 1,
 }
 if not PINNED.keys() <= ALLOWED.keys():
     raise SystemExit(f"escape-scan.py: pinned with no reason in ALLOWED: {sorted(PINNED.keys() - ALLOWED.keys())}")

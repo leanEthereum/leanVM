@@ -8,7 +8,7 @@ public import ProverAsm.Transcript.X64Tier.Common
 
 A call of `ProverState::grind` (`Call`): `GrindSpec`'s parameters (the runtime, its stack, its state,
 the sponge, the proof, the openings and their heap, the thread's block `tb`, `WORKER_ID`'s cell,
-the `tls_index` and `IN_TASK`'s offset, the pool's threads, the pool, its workers, the workers'
+the pool's threads, the pool, its workers, the workers'
 scratches) and the entry state. `Entry` is `GrindPre`'s facts by name (`Entry.of_pre`); the
 lemmas after it unfold the regions the precondition keeps apart (`Entry.geo`).
 -/
@@ -27,8 +27,6 @@ open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre PoolReady)
 structure Call extends PsCall where
   tb : BitVec 64
   cell : BitVec 64
-  tlsIndex : BitVec 64
-  dtpoff : BitVec 64
   T : Nat
   p : BitVec 64
   wp : BitVec 64
@@ -47,7 +45,7 @@ abbrev n : Nat := grindStack c.S
 abbrev stk : Region := stackRegion c.m0 c.n
 
 /-- The thread's `IN_TASK` byte. -/
-abbrev it : BitVec 64 := c.tb + c.dtpoff
+abbrev it [Kraken.Labels] : BitVec 64 := c.tb + addrOf inTaskDtpoffLabel
 
 /-- The regions the call's stack is apart from: `first_nonce`'s tables, the state, its blocks. -/
 abbrev rest [Kraken.Labels] : List Region := tableRegions firstNonceTables ++ (c.ps, psSize) :: c.h.blocks
@@ -72,23 +70,22 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   tables : TablesAt c.m0 c.n firstNonceTables
   ground : c.sponge.ground = none
   noPanics : NoPanics c.m0.dmem
-  ready : PoolReady c.σ c.T c.p c.wp c.cell c.dtpoff c.sc c.m0.dmem
+  ready : PoolReady c.σ c.T c.p c.wp c.cell c.sc c.m0.dmem
   poolPre : 2 ≤ c.T → PoolPre c.p c.wp c.T c.it c.cell c.σ c.m0.dmem
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   scratch : ScratchPre c.T c.sc (c.stk :: c.rest)
   vt : VtableSlotAt c.m0.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym)
-  tlsMapped : Mapped c.m0.dmem c.tlsIndex 16
-  tlsNw : NoWrap c.tlsIndex 16
-  tlsOff : WordAt c.m0.dmem (c.tlsIndex + 8#64) 8 0
+  tlsMapped : Mapped c.m0.dmem (addrOf inTaskTlsIndexLabel) 16
+  tlsNw : NoWrap (addrOf inTaskTlsIndexLabel) 16
+  tlsOff : WordAt c.m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0
   inTask : WordAt c.m0.dmem c.it 1 0
   itReads : ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem c.it
   itGot : GotApart c.it 1
   itVt : Commit.X64.RegionsApart [(c.it, 1)] (vtableRegions (dispatchVtables grindVtables))
-  w0 : ∃ w0, WordAt c.m0.dmem c.cell 8 w0 ∧ w0 < c.T
   vtRo : RodataSafe c.σ c.p c.wp c.T c.m0.dmem (vtableRegions (dispatchVtables grindVtables))
-  shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →
+  shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q →
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
 
 namespace Entry
@@ -101,15 +98,15 @@ theorem vtPool {c : Call} (he : Entry c) :
   fun i hi ↦ ((he.vtRo _ (List.mem_singleton_self _)).2 i hi).2
 
 /-- `GrindPre` gives the entry's facts. -/
-theorem of_pre {rt : Runtime} {S : Nat} {tb cell tlsIndex dtpoff : BitVec 64} {σ : RtState} {T : Nat}
+theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T : Nat}
     {p wp : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
     {openings : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
-    (hpre : GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sc sponge proof openings h m0) :
-    Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, tlsIndex, dtpoff, T, p, wp, sc⟩ := by
+    (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
+    Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ := by
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, hgr, hnp,
-    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp, hsh⟩ := hpre
+    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, hgr, hnp, hready,
-    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp, hsh⟩
+    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩
 
 variable {c : Call} (he : Entry c)
 include he

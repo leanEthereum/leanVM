@@ -33,7 +33,7 @@ def rsD : List (Nat × Nat) := rs1 ++ [(83, 640), (87, 16)]
 abbrev rD : Nat := rLcpi0 + 1
 
 /-- `IN_TASK`'s address: the thread's block of thread-local storage (ghost 23) plus its `@DTPOFF`. -/
-def inTaskS : Sym := .bin .add .W64 (.var 23) (.label inTaskDtpoff)
+def inTaskS : Sym := .bin .add .W64 (.var 23) (.label inTaskDtpoffLabel)
 
 /-- The read-only regions: S1's, the constant. -/
 def roD : List Nat := ro1 ++ [rLcpi0]

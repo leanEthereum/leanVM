@@ -59,7 +59,7 @@ theorem wM_z_ok : edgeOk2 [] cM cZ 19 wM.S1 [] = true ∧ cM.dirty.all (covered 
 
 /-- `__tls_get_addr`'s call leaf of `wZ`: its argument `IN_TASK`'s `tls_index` (RDI), RSP the callees' return
 slot. -/
-theorem wZ_tls_regs : wZ.S0.reg .rdi = some (.label inTaskTlsIndex) ∧ wZ.S0.reg .rsp = some (.ptr 0 0) := by
+theorem wZ_tls_regs : wZ.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧ wZ.S0.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
 /-- **`__tls_get_addr`'s call to `cT`**: RAX the thread's block of thread-local storage (ghost 23); the walk's

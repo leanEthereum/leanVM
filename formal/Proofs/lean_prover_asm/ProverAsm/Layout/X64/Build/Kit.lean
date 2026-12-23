@@ -99,31 +99,31 @@ def buildRod [Kraken.Labels] : List (BitVec 64 × Nat) :=
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 /-- The enclosing frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.frame
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     FragmentFrame σ pool wp cell T sc S 2888 (proveBuildLoc.frame m ++ a.taken ++ [(tb + dtpoff, 1)] ++
       buildReads proveBuildLoc m ++ (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex])) m :=
   h.2.2.1
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     RtPre rt S σ m :=
   h.2.2.2.1
 
 /-- The arguments. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.args
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     a.At proveBuildLoc m m.dmem :=
   h.2.2.2.2.2.2.2.2.2.1
 
 /-- The execution, the `Blocks`, the blocks and the vtables: off the stack, none of the runtime's, pairwise
 apart. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.regions
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     Regions σ m S
       (buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
@@ -132,7 +132,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.regions
 
 /-- The execution, the `Blocks`, the blocks and the vtables are apart from the frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.apartFrame
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     RegionsApart [(rspOf m, 2888)]
       (buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
@@ -142,7 +142,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.apartFrame
 /-- A region of `buildReads` or `IN_TASK`'s byte: off the stack, none of the runtime's, apart from the GOT slots
 and the frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m)
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) :
     OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 ∧
       RegionsApart [(rspOf m, 2888)] [r] := by
@@ -157,7 +157,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
 
 /-- The execution's, the `Blocks`', the program's header's and `IN_TASK`'s bytes are data memory. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.read_mapped
-    (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m)
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) : Mapped m.dmem r.1 r.2 := by
   obtain ⟨hex, ⟨_, hpv, -⟩, hbl, -⟩ := h.args
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -186,7 +186,7 @@ theorem regionsApart_of_bytes {rs : List (BitVec 64 × Nat)} {b : BitVec 64} {n 
 
 /-- **A region among `BuildPre`'s read-only ones** (the vtables, the `tls_index`, the tables and constants), its
 bytes data memory, is a `LabOk` one. -/
-theorem lab_rod (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem lab_rod (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex] ++ buildRod)
     (hmap : Mapped m.dmem r.1 r.2) : LabOk σ S (tb + dtpoff) m r.1 r.2 := by
   have hF := h.frame
@@ -226,7 +226,7 @@ theorem lab_rod (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc prove
 
 /-- **The statics a dispatch reads** (`TOPOLOGY`'s 20 bytes, `POOL`'s 12, `WORKER_ID`, `GLOBAL_PANIC_COUNT`): none of
 the runtime's, off the stack, apart from the frame and `IN_TASK` (`SharedApart`). -/
-theorem lab_static (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) {x : BitVec 64}
+theorem lab_static (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {x : BitVec 64}
     (hx : InRange (addrOf topologyLabel) topoBytes x ∨ InRange (addrOf poolLabel) poolStaticBytes x ∨
       InRange cell 8 x ∨ InRange (addrOf globalPanicCountLabel) 8 x) :
     ¬ σ.own x ∧ ¬ scratchRet m S x ∧ ¬ InRegions [(rspOf m - BitVec.ofNat 64 8, 2896), (tb + dtpoff, 1)] x := by
@@ -240,14 +240,14 @@ theorem lab_static (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc pr
 
 /-- **`.LCPI325_0`**, the first of `buildTables`: its bytes `nibbleReduceBytes` at its label, apart from the stack,
 16-byte aligned. -/
-theorem lcpi0_table (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+theorem lcpi0_table (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     ProverAsm.Statement.TableAt m S (".LCPI325_0", nibbleReduceBytes) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       List.mem_cons_self)))))))
 
 /-- **`.LCPI325_0`'s 16 bytes** are a `LabOk` region. -/
-theorem lcpi0_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S) :
+theorem lcpi0_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S) :
     LabOk σ S (tb + dtpoff) m (addrOf ".LCPI325_0") 16 := by
   have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
@@ -263,7 +263,7 @@ theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n 
   Nat.lt_of_lt_of_le h hn
 
 /-- **A region of `labR` at the start** is a `LabOk` one. -/
-theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {q : Label × Nat × Nat} (hq : q ∈ labR) :
     LabOk σ S (tb + dtpoff) m (addrOf q.1) q.2.2 := by
   have hpool := h.2.2.2.2.1.2.1.pool
@@ -320,6 +320,12 @@ end
 section
 variable [Kraken.Labels]
 
+/-- `IN_TASK`'s `tls_index` (`inTaskTlsIndexLabel`), `__tls_get_addr`'s argument. -/
+abbrev tlsIndex : BitVec 64 := addrOf inTaskTlsIndexLabel
+
+/-- `IN_TASK`'s offset in its module's block of thread-local storage (`inTaskDtpoffLabel`). -/
+abbrev dtpoff : BitVec 64 := addrOf inTaskDtpoffLabel
+
 /-- The ghosts at the start `m`, `IN_TASK` at `it`: the fixed ones; the bases of the execution (18), the `Blocks`
 (19) and `malloc`'s GOT slot (20); the program's length, the frame word `112` (21); `IN_TASK`'s base (56); the GOT
 slots of `gotS1` (57, 58, 59, 70); `labR`'s labels (71 to 76, 80 to 82). -/
@@ -361,12 +367,12 @@ def OutB (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratch
     (m0 : MachineData) (p : BitVec 64) : Prop :=
   DispatchMem S σ0 pool wp T sc m0 p ∧ ¬ InRegions (buildRegions it m0) p
 
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb tlsIndex dtpoff : BitVec 64}
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **S1's regions at the start** are none of the runtime's, data memory, and above the `S - 8` bytes of stack
 below the frame that the fragment's callees use. -/
-theorem b_off (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem b_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
   have hF := h.frame
@@ -411,18 +417,18 @@ theorem b_off (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveB
   · exact rd (by simp [buildReads]) hin
 
 /-- The runtime's memory at the start is outer memory. -/
-theorem outB_own (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem outB_own (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : σ0.own p) : OutB S σ0 pool wp T sc (tb + dtpoff) m0 p :=
   ⟨.inr (.inl hp), fun hk => (b_off h hS hk).1 hp⟩
 
 /-- The stack below the frame is outer memory. -/
-theorem outB_below (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem outB_below (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) :
     OutB S σ0 pool wp T sc (tb + dtpoff) m0 p :=
   ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (b_off h hS hk).2.2 hp⟩
 
 /-- What was not data memory at the start is outer memory. -/
-theorem outB_unm (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem outB_unm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : (m0.dmem.get? p).isNone) : OutB S σ0 pool wp T sc (tb + dtpoff) m0 p := by
   refine ⟨.inr (.inr (.inl hp)), fun hk => ?_⟩
   have := (b_off h hS hk).2.1

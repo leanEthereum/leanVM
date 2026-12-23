@@ -72,10 +72,10 @@ end
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- A byte of `labR`'s regions is none of the pool's memory. -/
-theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64} (hq : InRange (addrOf x.1) x.2.2 q)
     (hp : PoolMem pool wp T m0.dmem q) : False := by
   have hsa := h.frame.sharedApart.1 q hp
@@ -109,7 +109,7 @@ theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
   all_goals exact vt _ (by simp) hq
 
 /-- **The `Pool`'s bytes are none of S1's regions** at the start. -/
-theorem pool_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {q : BitVec 64}
+theorem pool_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hp : PoolMem pool wp T m0.dmem q) : ¬ InRegions (buildRegions (tb + dtpoff) m0) q := by
   obtain ⟨-, -, hga, hreg⟩ := h.frame.sharedApart.2.2.2 q (.inl hp)
   have got : ∀ l ∈ runtimeSyms, InRange (gotAddr l) 8 q → False := fun l hl hin => by
@@ -133,7 +133,7 @@ theorem pool_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pro
 
 /-- **`.LCPI325_0`'s bytes are not outer memory**: not the stack, the runtime's, unmapped, the pool's memory or
 a scratch's. -/
-theorem lcpi_notOut (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem lcpi_notOut (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {i : Nat} (hi : i < 16) :
     ¬ OutB S σs pool wp T sc (tb + dtpoff) m0 (addrOf ".LCPI325_0" + BitVec.ofNat 64 i) := by
   obtain ⟨-, hmap, -, hby⟩ := lcpi0_ok (σ := σs) h hS
@@ -202,7 +202,7 @@ theorem byte_of_zero {d : DataMem} {a : BitVec 64} {n : Nat} (hw : WordAt d a n 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- The ghosts at `cT` with the `Pool`'s pinned: the `Pool` (83), `TOPOLOGY`'s counts (84, 85), the workers (86). -/
 def pinG (g : Nat → BitVec 64) (pool perf eff wp : BitVec 64) : Nat → BitVec 64 :=
@@ -262,7 +262,7 @@ theorem rs1_pos {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat} (h :
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- A word of the start that the fragment keeps, byte `j + i` of it at `d` byte `i` of `x`. -/
 theorem kept_word {d : MachineData} (hK : ReadyKept pool wp T cell sc tlsIndex m0 d) {b : BitVec 64} {n v : Nat}
@@ -280,7 +280,7 @@ theorem kept_zero {d : MachineData} (hK : ReadyKept pool wp T cell sc tlsIndex m
   exact byte_of_zero hw h
 
 /-- `.LCPI325_0`'s bytes are none of the pool's memory. -/
-theorem lcpi_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {i : Nat}
+theorem lcpi_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {i : Nat}
     (hi : i < 16) : ¬ PoolMem pool wp T m0.dmem (addrOf ".LCPI325_0" + BitVec.ofNat 64 i) := by
   have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
@@ -292,7 +292,7 @@ theorem lcpi_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc
 
 /-- **`IN_TASK` set, to `cD`**: `wT` panics (`panic_fmt`, 1296) or reaches `cD`, the `Pool` and `.LCPI325_0` new;
 the statics' and the `Pool`'s words, kept since the start, are its words. -/
-theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cT
       (PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :
@@ -437,7 +437,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     · show _ = g'' 87 + BitVec.ofInt 64 0
       rw [h0, BitVec.add_zero]
       rfl
-    · have e : (Sym.bin .add .W64 (.var 23) (.label inTaskDtpoff)).eval (cT.envAt k g' st.data) =
+    · have e : (Sym.bin .add .W64 (.var 23) (.label inTaskDtpoffLabel)).eval (cT.envAt k g' st.data) =
           (cT.envAt k g' st.data).base 4 + BitVec.ofInt 64 0 := hA'.m.aliases _ 4 0 rfl
       show BinOp.apply .add .W64 (g'' 23) _ = g'' 56 + _
       rw [hg2 23 (by decide), hg2 56 (by decide)]
@@ -619,12 +619,12 @@ theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} {n : Nat} (hσ : ∀ q 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`boundsD`** at a cut whose region 0 is the frame and `rLcpi0` the constant. -/
-theorem boundsD_at (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem boundsD_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H A P g st) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896))
     (hl : B.rs[rLcpi0]? = some (87, 16)) (hb : B.bounds = boundsD) {g' : Nat → BitVec 64} (h17 : g' 17 = g 17)
     (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
@@ -687,7 +687,7 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
@@ -702,7 +702,7 @@ theorem PoolW.mem {d : DataMem} {q : BitVec 64} (h : PoolW pool wp T d q) : Pool
   h.elim .inl fun ⟨i, hi, ho, hq⟩ => .inr (.inr ⟨i, hi, ho, hq⟩)
 
 /-- **`RunW` across a walk that writes only frame bytes, `IN_TASK`, the `Pool` and parker words.** -/
-theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {σ : RtState}
     (hr : RunW rt σs T pool wp cell sc tlsIndex m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
@@ -742,7 +742,7 @@ theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     · exact hnp hpl
 
 /-- **D1's writes** (`dirtyD`) at a cut with the dispatch's regions: frame bytes, `IN_TASK` or the `Pool`. -/
-theorem dirtyD_in (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem dirtyD_in (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hrs : A.rs = rsD ++ rest)
     (h56 : g 56 = tb + dtpoff) (h83 : g 83 = pool) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) dirtyD q) :
     Fragment.InFrag m0 2888 q ∨ InRange (tb + dtpoff) 1 q ∨ PoolW pool wp T m0.dmem q := by
@@ -793,7 +793,7 @@ theorem rsD_pos {A : Cut} {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) 
 
 /-- **Worker `j`'s 24 bytes, new at a cut** past the dispatch's regions (region `rD`, born), `0 < j < T`: data memory,
 apart from the others (the workers' array is apart from the `Pool`, `PoolPre.workers`), the pool's memory. -/
-theorem fresh_worker (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh_worker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff)
     (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} (hBr : B.rs = rsD ++ [(88, 24)])
@@ -872,7 +872,7 @@ theorem limS_eval [Kraken.Labels] {env : Env} {T : Nat} (hT : (nThreads.eval env
 /-- **The publication**: `wD` runs `g_powers` inline (to `c377`, `PD`), stops (`slice_index_fail`, 1347), or
 publishes the job and reaches the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by
 `PoolPre.workers`) or `drain`'s call (`cS`), `PW`. -/
-theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cD
       (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :

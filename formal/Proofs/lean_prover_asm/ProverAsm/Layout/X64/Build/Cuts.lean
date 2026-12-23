@@ -284,14 +284,6 @@ def wJ : List Write :=
   [⟨0, 104, 8, .ptr 0 1352⟩, ⟨0, 328, 8, .ptr 0 2200⟩, ⟨0, 1352, 8, .var 22⟩, ⟨0, 1360, 8, .lit 4096⟩,
     ⟨0, 1368, 8, .var 26⟩, ⟨0, 1720, 8, .ptr 0 199⟩, ⟨0, 2200, 8, .ptr 0 1720⟩, ⟨0, 2208, 8, .ptr 0 1352⟩]
 
-/-- `IN_TASK`'s `tls_index` (`…@TLSLD`), `__tls_get_addr`'s argument. -/
-def inTaskTlsIndex : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
-/-- `IN_TASK`'s offset in its module's block of thread-local storage (`…@DTPOFF`). -/
-def inTaskDtpoff : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
-
 /-- **After `__tls_get_addr`** (209), where `g_powers`' dispatch (D1) begins: RAX the thread's block of
 thread-local storage (ghost 23), `IN_TASK` (region 4) at its `@DTPOFF`, R13 the buffer. -/
 def cT : Cut2 where
@@ -300,7 +292,7 @@ def cT : Cut2 where
   regs := saved1 ++ [(.rax, .var 23), (.r13, .var 22)]
   words := inW ++ w1 ++ wJ
   bounds := frameAligned
-  aliases := [(.bin .add .W64 (.var 23) (.label inTaskDtpoff), 4, 0)]
+  aliases := [(.bin .add .W64 (.var 23) (.label inTaskDtpoffLabel), 4, 0)]
   dirty := dirtyB
   labels := labs1
   ro := ro1
