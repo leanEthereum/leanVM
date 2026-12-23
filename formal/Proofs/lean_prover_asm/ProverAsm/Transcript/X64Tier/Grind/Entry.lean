@@ -280,7 +280,7 @@ theorem dispatchPre_of_grindPre :
       Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
-  · have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := by
+  · have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := by
       rcases hq with h | h | h | h
       · exact .inl h
       · exact .inr (.inl h)
