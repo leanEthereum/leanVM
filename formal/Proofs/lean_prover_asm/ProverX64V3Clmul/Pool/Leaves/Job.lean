@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockLoop
 public import ProverX64V3Clmul.Pool.Leaves.Site
+public import ProverAsm.Bus.X64.ProductsInto.Spec
 
 /-!
 # `build_leaves`' trampoline meets the pool's contract
@@ -11,7 +12,8 @@ on a stack of `S'` bytes, and the frame's `fsz` bytes on top of that within the 
 trampoline meets `JobSpec` for `build_leaves`' job: on every claim, from its precondition, it
 returns with memory its tasks' effect (`leavesEff`) outside the scratch stack and the memory the
 runtime may change, the runtime as it was (`RtStep` to the same scratches' lines), or it stops
-where the Rust panics. `buildLeaves_jobSpec` is `BuildLeavesJobSpec`.
+where the Rust panics. `buildLeaves_jobSpec` is `BuildLeavesJobSpec`, with `products_into` and its kernel
+placed (`products_into_spec`, `memcpy`'s contract on `Sm`, `Sm + 3704 ≤ S'`, `4096 ≤ S'`).
 -/
 
 namespace ProverX64V3Clmul.Pool.Leaves
@@ -71,11 +73,16 @@ theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' 
         fun h ↦ hp (.inr ⟨.inr (.inl h), hnoNew p⟩),
       before_off hlf ho]
 
-/-- **`BuildLeavesJobSpec`**, from the callees' contracts. -/
-theorem buildLeaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' : Nat}
-    (hS : S' + fsz ≤ S) (hfs : FillSpec rt S') (hps : ProductsIntoSpec S') (hms : MemcpySpec S')
+/-- **`BuildLeavesJobSpec`**, from the callees' contracts, `products_into` and its kernel placed at
+`kpi` and `kk` (`products_into_spec`, with `memcpy`'s contract on `Sm`). -/
+theorem buildLeaves_jobSpec {kpi kk Sm : Nat} (hp : Placed code k) (hdk : DfKept) {rt : Runtime}
+    {S S' : Nat} (hS : S' + fsz ≤ S) (hfs : FillSpec rt S')
+    (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
+    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec Sm)
+    (hSmi : Sm + 3704 ≤ S') (hSk : 4096 ≤ S') (hms : MemcpySpec S')
     (off : Nat) (cell : BitVec 64) : BuildLeavesJobSpec rt S off cell :=
-  fun _ _ _ _ _ hf ↦ leaves_jobSpec hp hdk hS hfs hps hms hf
+  fun _ _ _ _ _ hf ↦ leaves_jobSpec hp hdk hS hfs
+    (ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hcpy hSmi hSk) hms hf
 
 end
 

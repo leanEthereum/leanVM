@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Step
+public import ProverAsm.Bus.X64.FoldWindow.Spec
 
 /-!
 # `fold_scalar`'s trampoline meets its job's contract (x86-64)
@@ -9,9 +10,9 @@ public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Step
 - `claim_run`: a claim's run, the prologue, the task loop from the claim's first task and the
   epilogue: back at the return address with the claim's tasks done (`ChunksView.Done`) but on the
   trampoline's stack, the callee-saved registers and mapped memory kept, or a stop entry.
-- `foldScalarJob_spec`: with the window's contract (`FoldWindowSpec S'`) and `S' + 32 ≤ S`, the
-  trampoline placed at `k` meets `FoldScalarJobSpec`; the claim's end is `JobSpec`'s
-  postcondition by `ChunksView.Done.post`.
+- `foldScalarJob_spec`: with the window placed (`foldWindowSpec`: `FoldWindowSpec S'` from
+  `memcpy`'s contract on `Sm`, `Sm + 448 ≤ S'`) and `S' + 32 ≤ S`, the trampoline placed at `k`
+  meets `FoldScalarJobSpec`; the claim's end is `JobSpec`'s postcondition by `ChunksView.Done.post`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.FoldScalarTramp
@@ -134,10 +135,14 @@ theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec S')
   · rw [hd3]
     exact he.done.2
 
-/-- **`fold_scalar`'s trampoline meets its job's contract**: placed at `k`, with the window's
-contract on a stack of `S'` bytes, `32` below the trampoline's own `S`. -/
-theorem foldScalarJob_spec (hp : Placed code k) (hfw : FoldWindowSpec S') (hS : S' + 32 ≤ S)
+/-- **`fold_scalar`'s trampoline meets its job's contract**: placed at `k`, with the window placed
+at `kw` (`foldWindowSpec`, on a stack of `S'` bytes, `memcpy`'s contract on `Sm`, `Sm + 448 ≤ S'`),
+`32` below the trampoline's own `S`. -/
+theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
+    (hpw : Placed ProverX64V3Clmul.Bus.FoldScalarClosure2.code kw) (hcpy : MemcpySpec Sm)
+    (hSm : Sm + 448 ≤ S') (hS : S' + 32 ≤ S)
     (rt : Runtime) (dtp : Nat) (cell : BitVec 64) : FoldScalarJobSpec rt S dtp cell := by
+  have hfw : FoldWindowSpec S' := ProverAsm.Bus.X64.FoldWindow.foldWindowSpec hpw hcpy hSm
   intro y vt a b p c e R fullRows identity values r inputs hch hnwb hw hl hd8 hsrt hR hvr hvs
     T tbs cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
