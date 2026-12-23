@@ -37,7 +37,7 @@ def ScratchF (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) (f len :
 def lines0 (x : Ctx) (l : BitVec 64 × Nat) : Nat → BitVec 64 × Nat := Function.update x.lines 0 l
 
 /-- The facts of `RtNow` that do not read memory: `TlsScratch`'s but `ScratchAt`, `RtStep`'s from its
-third, the runtime's memory outer or unmapped at the entry. -/
+third, the runtime's memory outer or unmapped at the entry, no block newly live but the lines. -/
 def RtFacts [Kraken.Labels] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Prop :=
   (∀ i < x.T, (0 < (lines0 x l i).2 → lineBlock (lines0 x l i) ∈ σ.live) ∧
     (∀ j < x.T, i ≠ j → ∀ p, InScratch (scratchCell (x.tbs i) x.off) (lines0 x l i) p →
@@ -50,7 +50,7 @@ def RtFacts [Kraken.Labels] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Pr
     (∀ p, σ.own p → x.σ0.own p ∨ (x.m0.dmem.get? p).isNone ∨
       ∃ i < x.T, InRange (lineBlock (x.lines i)).1 (lineBlock (x.lines i)).2 p) ∧
     (∀ b ∈ σ.live, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p) ∧
-    ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p
+    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (lines0 x l) []
 
 /-- **The runtime while a tile borrows the scratch**: as `RtNow`, worker `0`'s scratch at lines `l`,
 length `len` and flag `f`. -/

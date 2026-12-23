@@ -115,7 +115,8 @@ theorem Ok.rtPreCall (hx : Ok x) {σ : RtState} {d : MachineData} (hrt : RtAt x.
 /-- **The runtime at a tile after a call** that keeps the live blocks and whose stack is the call's. -/
 theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d' : MachineData}
     {S : Nat} (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d)
-    (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) (hk0 : Kept x.m0.dmem d.dmem)
+    (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p)
+    (hnl : NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []) (hk0 : Kept x.m0.dmem d.dmem)
     (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
     (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
   obtain ⟨-, hts, h3, h4, h5, h6⟩ := hst
@@ -128,7 +129,8 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   refine ⟨σ', l, ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, h3, fun b hb hn ↦ by rw [hlive]; exact h4 b hb hn,
-    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn⟩, fun p hp ↦ ?_⟩
+    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn⟩, fun p hp ↦ ?_,
+    fun b hb ↦ hnl b (by rw [← hlive]; exact hb)⟩
   · obtain ⟨hsc, hlv, hdis, hcell⟩ := hts i hi
     refine ⟨hsc.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_, fun h ↦ by rw [hlive]; exact hlv h,
       hdis, fun p hp ↦ ⟨fun ho' ↦ ?_, (hcell p hp).2⟩⟩
@@ -234,7 +236,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     (Env.base_eq (env := env) (b := gD x g 18) (n := 8) rfl).symm.trans (hA'.m.labels _ 2 rfl)
   have e19 : gD x g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := gD x g 19) (n := 8) rfl).symm.trans (hA'.m.labels _ 3 rfl)
-  obtain ⟨σ, l, hst1, ho1⟩ := hrt.trans hx hk hW hWs
+  obtain ⟨σ, l, hst1, ho1, hnl1⟩ := hrt.trans hx hk hW hWs
   have hpre1 := hx.rtPreCall hst1.1 hst1.2.2.2.2.1 hk1 hrsp1
   have unm : ∀ p, (st1.data.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
     unfold Unm
@@ -292,7 +294,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
       (by rw [show c365.aliases = aliasesH from rfl] at hq; exact hq),
     fun q hq ↦ by simp [c365, base] at hq, fun a h ↦ ?_,
     ⟨⟨hHG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2,
-      RtNow.of_post hx hst1 ho1 hk1 hpost hlive fun p h ↦ outLow (hx.calleeStack hrsp1 h), hdf2⟩,
+      RtNow.of_post hx hst1 ho1 hnl1 hk1 hpost hlive fun p h ↦ outLow (hx.calleeStack hrsp1 h), hdf2⟩,
       head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩⟩
   rcases covered_cov (gC_gok σReg [] [] env st2.data) headReg_cov (H' := Hh x g')
       (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h with h | h
