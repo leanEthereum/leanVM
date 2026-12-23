@@ -99,7 +99,7 @@ theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
   have e : liftStep c (cstep cx p base uptr N cut Arena fa c t) (d, ls) =
       (putNodes cx base N cut (claimMem cx p fa d t)
           (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut)),
-        fun c' ↦ if c' = c then setAt (ls c) t (some (.node 64 cut (t * 2 ^ (cx.sh.b - cut))
+        fun c' ↦ if c' = c then setLoc (ls c) t (some (.node 64 cut (t * 2 ^ (cx.sh.b - cut))
           (2 ^ (cx.sh.b - cut)))) else ls c') := by
     rw [← hpc']
     simp only [liftStep, cstep, hc, h1, ↓reduceIte]

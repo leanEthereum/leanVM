@@ -173,7 +173,7 @@ theorem cstep_loc (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N 
     (cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l)).1 =
         (cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l')).1 ∧
       (cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l)).2 =
-        setAt l t ((cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l')).2 t) := by
+        setLoc l t ((cstep cx p base uptr N cut Arena fa ⟨0, 0, 0⟩ t (d, l')).2 t) := by
   unfold cstep
   simp only
   rw [← h]
@@ -182,7 +182,7 @@ theorem cstep_loc (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N 
   | none =>
     simp only
     split
-    · exact ⟨rfl, by show l = setAt l t (l' t); rw [← h, setAt_self]⟩
+    · exact ⟨rfl, by show l = setLoc l t (l' t); rw [← h, setLoc_self]⟩
     · simp
 
 /-- **The instance's claims' effect is its one-block claims' effects in turn.** -/
