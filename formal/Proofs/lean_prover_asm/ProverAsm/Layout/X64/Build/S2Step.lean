@@ -11,6 +11,8 @@ S2 starts at `c339`, where D1 joins. From there the runtime along the fragment i
 after D1's dispatch, `runD_ok`; D1 hands it over at `c339`, `c339_runD`). The facts along S2 (`PA`) are `PR`'s with more
 of the state `X` at the same runtime state.
 
+- `QLen.committed`: `q`'s length is the model's `committed_len` (`qLenV_committed`: ghosts 42 and 43 are the
+  `Layout`'s `mu` and `n_lanes`, `start_shape`, and `BuildPre`'s shape clause keeps the shift exact);
 - `runA_walk`: a walk that writes the frame and `IN_TASK` keeps `R` and the blocks handed out;
 - `rsD_off`: a byte of the dispatch's regions is none of the runtime's and off the callees' stack;
 - `c339_step`: `w339` panics (`log_n_rows ≤ 5`), stops (`handle_error`), takes the dangling `q` (no slot) to `c574`,
@@ -49,6 +51,80 @@ def qLenV (g : Nat → BitVec 64) : BitVec 64 :=
 
 /-- `q`'s length (ghost 94): `qLenV`, below `2^61`, `log_n_rows` above `5`. -/
 def QLen (g : Nat → BitVec 64) : Prop := g 94 = qLenV g ∧ (g 94).toNat < 2 ^ 61 ∧ 5 < (g 42).toNat
+
+/-- `w339`'s shift count from `log_n_rows` (`58 + log_n_rows` in its low byte, masked by `63`): `log_n_rows - 6`. -/
+theorem qShift_eq : ∀ mu < 70, 6 ≤ mu → shiftCount .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 mu)
+    (BinOp.apply .add .W8 (BitVec.ofNat 64 58) (BitVec.ofNat 64 mu))) = mu - 6 := by
+  decide +kernel
+
+/-- A 64-bit `shl`: the value shifted by the masked count. -/
+theorem shl_W64 (x y : BitVec 64) : BinOp.apply .shl .W64 x y = x <<< shiftCount .W64 y := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- The stack's shape: `split_stack`'s shift count below `64`, its length below `2^64`. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
+    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64 :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- **The `Layout`'s `mu` and `n_lanes`** (ghosts 42, 43), the start's words. -/
+theorem start_shape (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
+    g 42 = BitVec.ofNat 64 a.layout.shape.mu ∧ g 43 = BitVec.ofNat 64 a.layout.shape.nLanes := by
+  obtain ⟨-, -, -, -, hσ, -⟩ := hB
+  have hb : (c0.envAt k (startG it m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 8 := by
+    show ((c0.regions (startG it m0))[0]?.map (·.1)).getD 0 = _
+    rw [c0_regions]
+    rfl
+  have ha : ∀ o, (c0.envAt k (startG it m0) m0).base 0 + BitVec.ofNat 64 (2440 + o) =
+      off (proveBuildLoc.layout m0) o := fun o => by
+    rw [hb, Fragment.fragBase_add m0 (by omega), show 2440 + o - 8 = 2432 + o by omega, BitVec.ofNat_add,
+      ← BitVec.add_assoc]
+    rfl
+  have h96 := ha 96
+  have h104 := ha 104
+  simp only [Nat.reduceAdd] at h96 h104
+  obtain ⟨-, -, -, -, -, -, -, -, hmu, hn, -⟩ := h.args
+  refine ⟨?_, ?_⟩
+  · rw [hσ 42 (by omega) (by omega), show sv σ0 42 = .load 0 2536 8 from rfl]
+    refine (NativeRustcProverX64.Transcript.load_word (w := a.layout.shape.mu.toUInt64) ?_).trans rfl
+    rw [h96]
+    exact hmu.2
+  · rw [hσ 43 (by omega) (by omega), show sv σ0 43 = .load 0 2544 8 from rfl]
+    refine (NativeRustcProverX64.Transcript.load_word (w := a.layout.shape.nLanes.toUInt64) ?_).trans rfl
+    rw [h104]
+    exact hn.2
+
+/-- **`q`'s length is `committed_len`**: `w339`'s `qLenV` over the start's `mu` and `n_lanes`, `log_n_rows`
+above `5`. -/
+theorem qLenV_committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h5 : 5 < (g 42).toNat) :
+    ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (qLenV g).toNat := by
+  obtain ⟨h42, h43⟩ := start_shape h hB
+  obtain ⟨hmu, hlen⟩ := h.shape
+  have hm : (g 42).toNat = a.layout.shape.mu := by
+    rw [h42, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hmu (by decide))
+  have hn : a.layout.shape.nLanes < 2 ^ 64 :=
+    lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)) hlen
+  show (if 6 ≤ a.layout.shape.mu then some (a.layout.shape.nLanes <<< (a.layout.shape.mu - 6)) else none) = _
+  simp only [show 6 ≤ a.layout.shape.mu by omega, ↓reduceIte]
+  unfold qLenV
+  rw [shl_W64, h42, h43, qShift_eq _ hmu (by omega), BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hn, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlen]
+
+/-- **`q`'s length (ghost 94) is `committed_len`** wherever S2 carries `QLen`. -/
+theorem QLen.committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (hq : QLen g) :
+    ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (g 94).toNat := by
+  rw [hq.1]
+  exact qLenV_committed h hB hq.2.2
+
+end
 
 section
 variable [Kraken.Labels]
