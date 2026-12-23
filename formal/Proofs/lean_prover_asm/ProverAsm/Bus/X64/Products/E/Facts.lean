@@ -62,6 +62,20 @@ def CloneOk [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d
   (ones = [] ∧ b = 8#64) ∨
     (ones ≠ [] ∧ (b, 16 * ones.length) ∈ σ.live ∧ NewBlk σ0 m0 σ d b (16 * ones.length) ∧ RangesAt d.dmem b ones)
 
+/-- **A clone across writes** that miss the bytes the runtime owned or that were not data memory at
+the entry, and are not the runtime's now (`hR`); the runtime from `σ` to `σ'` keeping the live
+blocks, apart from its memory (`ho`). -/
+theorem CloneOk.keep [Kraken.Labels] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {b : BitVec 64}
+    {ones : List (Nat × Nat)} (h : CloneOk σ0 m0 σ d b ones) (hk : Kept d.dmem d'.dmem)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ x, (σ0.own x ∨ Unm m0 x) → ¬σ.own x → (d.dmem.get? x).isSome → ¬R x)
+    (hl : ∀ q ∈ σ.live, q ∈ σ'.live) (ho : ∀ q ∈ σ'.live, ∀ i < q.2, ¬σ'.own (q.1 + BitVec.ofNat 64 i)) :
+    CloneOk σ0 m0 σ' d' b ones := by
+  rcases h with h | ⟨hne, hlv, ⟨hmp, hnw, hb⟩, hr⟩
+  · exact .inl h
+  exact .inr ⟨hne, hl _ hlv, ⟨fun i hi => hk _ (hmp i hi), hnw, fun i hi => ⟨(hb i hi).1, ho _ (hl _ hlv) i hi⟩⟩,
+    RangesAt.keep hr hs fun i hi => hR _ (hb i hi).1 (hb i hi).2 (hmp i hi)⟩
+
 /-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts and the
 `Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks, the transcript at `σ` as at the entry. -/
 structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (n : Nat)
@@ -87,6 +101,30 @@ structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
     (∀ t' : Fin 3, t'.val < t.val → CloneOk σ0 m0 σ d (g (blkG t')) (a.leaves t').ones) ∧
     (g (blkG t) = 0 ∨ ((g (blkG t), 16 * (a.leaves t).ones.length) ∈ σ.live ∧
       NewBlk σ0 m0 σ d (g (blkG t)) (16 * (a.leaves t).ones.length)))
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+/-- **A clone across writes to the stack.** -/
+theorem CloneOk.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : MachineData} {b : BitVec 64} {ones : List (Nat × Nat)} (h : CloneOk σ0 m0 σ d b ones)
+    (hrt : RtAt rt σ0 m0 σ d') (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ x, R x → scratchRet m0 S x) : CloneOk σ0 m0 σ d' b ones :=
+  h.keep hk hs (fun x hx _ _ hr => new_not_stack hpre hx (hR x hr)) (fun _ h => h) hrt.2.1.1.1
+
+/-- **`PE` across writes to the stack**, under ghosts that keep `D` and the clones' blocks. -/
+theorem PE.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {n : Nat}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PE rt σ0 m0 a n g d) (hb : Base m0 g' d')
+    (hones : OnesG a g') (hD : g' 26 = g 26) (hblk : ∀ t : Fin 3, t.val < n → g' (blkG t) = g (blkG t))
+    (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ x, R x → scratchRet m0 S x) : PE rt σ0 m0 a n g' d' := by
+  obtain ⟨σ, hrt, hps, hl, hc⟩ := h.rt
+  have hrt' := rtAt_stack hpre hrt hs hk hR
+  exact ⟨hb, hones, h.leaves.stack hpre hs hR, hD ▸ h.D, σ, hrt', psPre_stack hpre hps hk hs hR, hl,
+    fun t ht => (hblk t ht) ▸ (hc t ht).stack hpre hrt' hk hs hR⟩
+
+end
 
 /-- **At `bl`**, `E`'s exit: `PE` with the three clones done, `D` below `64`, `IN_TASK`'s address (the
 word at `72(%rsp)`, ghost 40 plus its `@DTPOFF`) the dispatcher's, its byte clear, the pool ready and
