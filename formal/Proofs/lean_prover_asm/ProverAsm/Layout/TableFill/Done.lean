@@ -95,7 +95,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
   have hf : FrameOk K (kctx O c w0) := hI.fr
   have hstk : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
   obtain ⟨hk0, hs0⟩ := hA.same
-  obtain ⟨m, m', ⟨⟨hks, hgt', hfresh', hbuilt'⟩, hnl⟩, -, hE⟩ := hA.eff
+  obtain ⟨m, m', ⟨⟨hks, hgt', hfresh', hbuilt', hoffL⟩, hnl⟩, -, hE⟩ := hA.eff
   have hkm : Kept c.m0.dmem m.dmem := Kept.trans hd.1 hE.k1
   have hcol := fillColRegions_eq (kind := c.kind) hH.wins
   have colWs : ∀ p, InRegions (fillColRegions c.kind c.a) p → InRegions c.a.regions p := fun p ⟨r, hr, hin⟩ ↦ by

@@ -8,7 +8,8 @@ public import Elf.X64.Sym.Cfg.Rt
 
 A fill's windows' checks (`WinSite`): after window `j`'s test (`1 ≤ j < n`), the cut `cw j ne` (`ne` for a nonempty
 window); after the last, `cJ`. Each cut's walk ends at the next window's cuts, at the checks' end, or at a stop call
-(the `assert_eq!`'s, `stops`). `WinSite.leafOk` checks a leaf: a stop call with RSP 8 into the frame, or an edge to the
+(the `assert_eq!`'s, `stops`), or at a panic site that `TableFillPre` makes unreachable (`panics`, the leaf's conditions
+contradicting it: a nonempty window's length not the height, the column count not `n`). `WinSite.leafOk` checks a leaf: a stop call with RSP 8 into the frame, or an edge to the
 next cut with the ghosts `σW` (window `j`'s tag and address, the next window's length), its frame covered, the leaf's
 conditions saying what the next cut's test is. `WinSite.chain`: from `cw 1 ne` the run reaches a stop or `cJ` with every
 window tested, when each walk's leaves pass `leafOk` (`WinSite.Walks`).
@@ -23,7 +24,8 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 
 /-- **A fill's windows' checks**: its frame (`O`), its windows' count, their ghosts, the cut after window `j`'s test
 (`cw j ne`), the checks' end (`cJ`), the ghosts an empty window `j` leaves (`σE j`, its address's), the stop calls; the
-head (`head`), the ghosts its edges give besides the windows' (`xH`). -/
+head (`head`), the ghosts its edges give besides the windows' (`xH`); the panic sites the entry's facts refute
+(`panics`). -/
 structure WinSite where
   O : Offs
   n : Nat
@@ -34,6 +36,7 @@ structure WinSite where
   stops : List Nat
   head : Cut2
   xH : List (Nat × Sym)
+  panics : List Nat := []
 
 namespace WinSite
 
@@ -59,10 +62,13 @@ def target (j i : Nat) : Option (Cut2 × Option Bool) :=
 def condOk (cs : List (SBool × Bool)) (b : SBool) (v : Bool) : Bool :=
   cs.contains (b, v) || cs.contains (.not b, !v)
 
-/-- **A leaf of window `j`'s walk**: a stop call, RSP 8 into the frame; or an edge to the next cut. -/
+/-- **A leaf of window `j`'s walk**: at a panic site, window `j` nonempty and its length not the height (no run gets
+there: `TableFillPre`'s windows are empty or of the height); a stop call, RSP 8 into the frame; or an edge to the
+next cut. -/
 def leafOk (j : Nat) (ne : Bool) (lf : Leaf) : Bool :=
   match lf.stop with
-  | .at i => if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
+  | .at i => if W.panics.contains i then ne && condOk lf.conds (cmpH W.G j) false else
+    if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
     match W.target j i with
     | some (B, nx) =>
       let σ := W.σW j ne nx
@@ -78,11 +84,15 @@ def leafOk (j : Nat) (ne : Bool) (lf : Leaf) : Bool :=
 /-- Window `0`'s length is the height. -/
 def cmpH0 : SBool := .cmp .eq .W64 (.load 2 8 8) (.load 1 88 8)
 
-/-- **A leaf of the head's walk**: a stop call; or an edge to window `1`'s cut, window `0` empty or not (`ne`) as the
-leaf's conditions say. -/
+/-- **A leaf of the head's walk**: at a panic site, the column count (RCX at the entry, ghost `2`) not `n` or window
+`0` nonempty and its length not the height (no run gets there); a stop call; or an edge to window `1`'s cut, window
+`0` empty or not (`ne`) as the leaf's conditions say. -/
 def headLeafOk (lf : Leaf) : Bool :=
   match lf.stop with
-  | .at i => if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
+  | .at i => if W.panics.contains i then
+      condOk lf.conds (.cmp .eq .W64 (.var 2) (.lit W.n)) false ||
+        (condOk lf.conds (cmpZ 0) false && condOk lf.conds cmpH0 false) else
+    if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
     [false, true].any fun ne => [false, true].any fun ne' =>
       let B := W.cw 1 ne'
       let σ := W.σHd ne
@@ -183,6 +193,9 @@ theorem condOk_eval [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (hc 
     simp only [SBool.eval] at this
     cases v <;> simpa using this
 
+theorem and_self64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
+  simp [BinOp.apply, low, ext]
+
 /-- Facts that only the windows' ghosts and the frame's bytes change. -/
 def XStable (O : Offs) (c : Call) (G : Gh) (X : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
   ∀ g g' d d', (∀ i, (∀ j ≤ c.n, i ≠ G.t + j ∧ i ≠ G.a + j ∧ i ≠ G.l + j) → g' i = g i) → FrameStep O c d d' →
@@ -206,6 +219,65 @@ theorem fill_stop {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
     rw [Cut.regions_get, hA0]
     rfl
   exact hA.stop_leaf h0 (by omega) hm hrsp hs hpc
+
+omit hS in
+/-- **No run reaches a panic leaf of window `j`'s walk**: its conditions say window `j` is nonempty and its length not
+the height, which `TableFillPre`'s windows (empty or of the height) contradict. -/
+theorem win_panic (hn : W.n = c.n) {j : Nat} {ne : Bool} (hjn : j < W.n) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw j ne) (fun g d => WinsP W.G c j (some ne) g ∧ P g d)
+      g st) {cs : List (SBool × Bool)} (hcs : CondsOk ((W.cw j ne).envAt k g st.data) cs)
+    (h : (ne && WinSite.condOk cs (cmpH W.G j) false) = true) : False := by
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨rfl, hc⟩ := h
+  have hv := condOk_eval hcs hc
+  obtain ⟨hgh, -, hnx⟩ := hA.p.1
+  obtain ⟨hl, hne⟩ := hnx true rfl
+  have hjl : j < c.a.windows.length := by rw [he.winLen, ← hn]; exact hjn
+  have hw : c.win j = c.a.windows[j] := by simp [Call.win, hjl]
+  have hlen : (c.win j).2 = c.a.height := by
+    rw [hw]; exact (he.winsH _ (List.getElem_mem hjl)).resolve_left (by rw [← hw]; exact hne.mp rfl)
+  have hh64 := (he.ctxAt.2.2.2.2.2.2 : UsizeAt c.m0.dmem (off c.ctx 88) c.a.height).1
+  change CmpOp.apply .eq .W64 (g (W.G.l + j)) (g W.G.h) = false at hv
+  rw [hl, hgh, hlen, ProverX64V3Clmul.Trace.eq_apply hh64 hh64] at hv
+  simp at hv
+
+/-- **No run reaches a panic leaf of the head's walk**: its conditions say the column count is not `n`, or window `0`
+is nonempty and its length not the height, which `TableFillPre` contradicts. -/
+theorem head_panic (hn : W.n = c.n) (h1 : 0 < W.n) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) W.head P g st)
+    (hAr : W.head.rs = rsH W.O) (hAa : W.head.aliases = aliasH W.O)
+    (hAd : ∀ q ∈ W.head.dirty, q = (0, 0, W.O.fsz) ∨ q = (10, 0, 8)) {cs : List (SBool × Bool)}
+    (hcs : CondsOk (W.head.envAt k g st.data) cs)
+    (h : (WinSite.condOk cs (.cmp .eq .W64 (.var 2) (.lit W.n)) false ||
+      (WinSite.condOk cs (cmpZ 0) false && WinSite.condOk cs WinSite.cmpH0 false)) = true) : False := by
+  rw [Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with hc | ⟨hz, hc⟩
+  · have hv := condOk_eval hcs hc
+    have hg2 : g 2 = BitVec.ofNat 64 c.n := by
+      have h2 : g 2 = reg c.m0 .rcx := hA.fixed.regs .rcx
+      rw [h2, ← he.rcx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    have hn64 : c.n < 2 ^ 64 := he.rcx ▸ BitVec.isLt _
+    change CmpOp.apply .eq .W64 (g 2) (BitVec.ofNat 64 W.n) = false at hv
+    rw [hg2, hn, ProverX64V3Clmul.Trace.eq_apply hn64 hn64] at hv
+    simp at hv
+  · have hvz := condOk_eval hcs hz
+    have hvc := condOk_eval hcs hc
+    have hc0 : 0 < c.n := hn ▸ h1
+    have hht : (W.head.envAt k g st.data).load 1 88 8 = BitVec.ofNat 64 c.a.height :=
+      ctx_word he hS hA hAr hAa hAd (by decide) he.ctxAt.2.2.2.2.2.2
+    have hh64 := (he.ctxAt.2.2.2.2.2.2 : UsizeAt c.m0.dmem (off c.ctx 88) c.a.height).1
+    have hw01 := (win_at he (j := 0) hc0).2
+    have hw0 := wsl_word he hS hA hAr hAa hAd (o := 8) (by omega) hw01
+    change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((W.head.envAt k g st.data).load 2 8 8)
+      ((W.head.envAt k g st.data).load 2 8 8)) (BitVec.ofNat 64 0) = false at hvz
+    change CmpOp.apply .eq .W64 ((W.head.envAt k g st.data).load 2 8 8)
+      ((W.head.envAt k g st.data).load 1 88 8) = false at hvc
+    rw [hw0, and_self64, ProverX64V3Clmul.Trace.eq_apply hw01.1 (by decide)] at hvz
+    rw [hw0, hht, ProverX64V3Clmul.Trace.eq_apply hw01.1 hh64] at hvc
+    have hjl : 0 < c.a.windows.length := by rw [he.winLen]; exact hc0
+    have hw : c.win 0 = c.a.windows[0] := by simp [Call.win, hjl]
+    rcases he.winsH _ (List.getElem_mem hjl) with h0 | h0 <;> rw [← hw] at h0 <;> simp_all
 
 /-- **A step of the windows' checks**: from window `j`'s cut, the run reaches a stop, the next window's cut or, after
 the last, the checks' end, every window up to the next tested. -/
@@ -250,6 +322,8 @@ theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code
       cases stop with
       | «at» i =>
         dsimp only at h hpc
+        split at h
+        · exact (win_panic he hn hjn hA hcs h).elim
         split at h
         · rename_i hst
           exact (fill_stop hA (by rw [hAr]; rfl) hf0 hm (by simpa using h) (hs i (by simpa using hst)) hpc).mono
@@ -430,6 +504,8 @@ theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {
       cases stop with
       | «at» i =>
         dsimp only at h hpc
+        split at h
+        · exact (head_panic he hS hn (by omega) hA hAr hAa hAd' hcs h).elim
         split at h
         · rename_i hst
           exact (fill_stop hA (by rw [hAr]; rfl) (by omega) hm (by simpa using h) (hs i (by simpa using hst))

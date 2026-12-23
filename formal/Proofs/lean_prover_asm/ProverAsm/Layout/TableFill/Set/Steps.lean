@@ -8,9 +8,9 @@ public import ProverAsm.Layout.FillJob.Block.Buf
 # `SetTable::fill`: from the head to `__tls_get_addr`'s return
 
 `toJ`: from the head, the run reaches a stop or the windows' checks' end (`cJ`) with every window tested
-(`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, a stop (the padding row's `panic_bounds_check`) or
-`__tls_get_addr`'s return (`cT`, `tls_call`), the thread's block in ghost `63`. Memory since the entry is the call's
-stack and the bytes the fill writes (`MemAt`) all the way. The ghosts: the trace's rows' count and its rows' word's
+(`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, `__tls_get_addr`'s return (`cT`, `tls_call`), the
+thread's block in ghost `63`; the padding row's `panic_bounds_check` unreachable (the padding row `8` words long).
+Memory since the entry is the call's stack and the bytes the fill writes (`MemAt`) all the way. The ghosts: the trace's rows' count and its rows' word's
 address from the head on (`GX`), the padding row's words and the tasks' count at `cT` (`GT`); `TP`, the facts at `cT`.
 -/
 
@@ -229,8 +229,19 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr
   have hW8 : ∀ i < 8, WinDone W.G c g i := hW.2.1
   have hh : c.a.height < 2 ^ 64 := he.ctxAt.2.2.2.2.2.2.1
   refine hA.walk hp wJ ⟨trivial, show (Host.addrOf (k + 266)).toBitVec = _ from rfl, trivial⟩ ⟨fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩
-  · obtain ⟨hm, -, hpc⟩ := hl
-    exact (fill_stop (W := W) hA rfl (by decide) hm wJ_0 (stop_sites hp 571 (by decide)) hpc).mono fun _ h => .inl h
+  · -- the padding row's `panic_bounds_check` (571): its leaf's condition, the padding row shorter than `8`, is false
+    obtain ⟨-, hcs, -⟩ := hl
+    exfalso
+    have hv := condOk_eval hcs (v := true) (b := (SBool.cmp .ult .W64 (.load 1 16 8) (.lit 7)).or
+      (.cmp .eq .W64 (.load 1 16 8) (.lit 7))) (by decide)
+    obtain ⟨⟨pp, ⟨-, -, -, hlen, -⟩, -⟩, -⟩ := he.ctxAt
+    have hl16 := ctx_word he hS hA hsh.rs hsh.al hsh.dirty (by decide) hlen
+    rw [pad_size hk] at hl16
+    change (CmpOp.apply .ult .W64 ((cJ.envAt k g st.data).load 1 16 8) (BitVec.ofNat 64 7) ||
+      CmpOp.apply .eq .W64 ((cJ.envAt k g st.data).load 1 16 8) (BitVec.ofNat 64 7)) = true at hv
+    rw [hl16, ProverX64V3Clmul.Trace.ult_apply (by decide) (by decide),
+      ProverX64V3Clmul.Trace.eq_apply (by decide) (by decide)] at hv
+    simp at hv
   · obtain ⟨hm, -, hpc⟩ := hl
     refine (tls_call he hS (offsOk hk) hSr htls hplt hA hsh hTsh rfl hA.p.2.1 hm hpc wJ_1regs.1 wJ_1regs.2
       (fun q hq => (show ∀ q ∈ σJ, 26 ≤ q.1 by decide) q hq) (by decide)

@@ -34,14 +34,16 @@ variable [Kraken.Labels]
 /-- **What a fill's job leaves**, from the call `m` (the runtime at `σ`, the scratches holding `lines`) to its
 return `m'` (`σ'`): each window of the height its column; `TABLES` in place, its buffers live; `TABLES` not built at
 the call, its buffers of the memory the runtime could hand out there; `TABLES` built at the call, the same buffers at the
-return. -/
+return; its buffers on no scratch line at the return (`lines'`, the job's heap off the runtime's state there). -/
 def FillVal (kind : TableKind) (a : FillArgs) (T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
-    (σ' : RtState) (_ : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+    (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ i (h : i < a.windows.length), a.windows[i].2 ≠ 0 →
       KsAt m'.dmem a.windows[i].1 ((kind.fill (a.ctx kind) a.out).getD i #[]).toList) ∧
     GPowTablesMem (· ∈ σ'.live) m'.dmem ∧
     (¬ TablesBuilt m.dmem → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2, RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i)) ∧
-    (TablesBuilt m.dmem → gPowBlocks m'.dmem = gPowBlocks m.dmem)
+    (TablesBuilt m.dmem → gPowBlocks m'.dmem = gPowBlocks m.dmem) ∧
+    ∀ b ∈ gPowBlocks m'.dmem, ∀ i < T, ∀ p, InRange b.1 b.2 p →
+      ¬ InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p
 
 /-- **What a fill's job leaves, with the blocks it keeps**: `FillVal`, and each block live at the return that was not
 live at the call or was a scratch line then is a buffer of `TABLES` or a scratch line at the return (the statement's
@@ -211,7 +213,8 @@ theorem fill_core {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
         not_live_or_line_of_rtMem hrt.2.1 htls hfr, fun i hi he ↦ ?_, hin⟩)
       exact (hjh b hb2).2 q hin |>.2.2 i hi (.inr (he ▸ hin))
   refine ⟨fun q hq ↦ ?_, ?_, ?_, ?_, fun hb ↦ hbs.trans (gPowBlocks_agree fun p hp ↦
-    hrelD.2.2.1 hb p fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩)⟩
+    hrelD.2.2.1 hb p fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩),
+    fun b hb i hi p hp hl ↦ ((hjh b hb).2 p hp).2.2 i hi (.inr hl)⟩
   · have hw : ¬ InRegions (fillColRegions kind a) q := fun h ↦ hq (.inr (.inl (hBf q (.inl h))))
     rw [e1 q (fun h ↦ hq (.inl h)) (.inl fun h ↦ hq (.inr (.inr h)))]
     rcases hs with rfl | ⟨r1, -, -⟩
