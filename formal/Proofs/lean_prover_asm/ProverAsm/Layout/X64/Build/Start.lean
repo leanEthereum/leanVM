@@ -6,7 +6,7 @@ public import ProverAsm.Layout.X64.Build.Kit
 # The build fragment's start: `BuildPre` is at the cut `c0`
 
 At the fragment's start `m` (`proveBuildLoc`, directive 118), the machine is at `c0` (`start_at`), as a function
-entered from `m` with `fsz = 8`, the ghosts `startG (tb + dtpoff) m` (`Build.Kit`). The regions (`buildRegions`)
+entered from `m` with `fsz = 8`, the ghosts `startG (tb + addrOf inTaskDtpoffLabel) m` (`Build.Kit`). The regions (`buildRegions`)
 are what `BuildPre` states of them: the frame (`FragmentFrame`, its return slot from the stack), the execution's
 296 bytes and the steps' `Blocks` (`buildReads`: mapped by `ExecAt`'s and `BlocksAt`'s words, off the stack and
 apart from the frame), `malloc`'s GOT slot (`GotSlots`, `GotApart`), `IN_TASK`'s byte (`Regions`). The outer memory
@@ -27,14 +27,14 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 /-- The regions of `buildReads` and `IN_TASK`'s byte are not empty. -/
-theorem read_pos {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) : 0 < r.2 := by
+theorem read_pos {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) : 0 < r.2 := by
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl <;> simp
 
 /-- **A region of `buildReads` or `IN_TASK`'s byte is apart from the frame** with its return slot: apart from the
 frame's bytes (`BuildPre.apartFrame`) and off the stack, which holds the return slot. -/
 theorem read_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
-    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) :
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) :
     Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
   obtain ⟨hoff, -, -, hap⟩ := h.read hr
   have hn := read_pos hr
@@ -58,7 +58,7 @@ theorem read_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
 /-- **`IN_TASK`'s byte is apart from the execution, the `Blocks` and the program's header** (`BuildPre.regions`,
 pairwise). -/
 theorem inTask_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
-    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) : Apart r.1 r.2 (tb + dtpoff) 1 := by
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) : Apart r.1 r.2 (tb + addrOf inTaskDtpoffLabel) 1 := by
   have hpw := h.regions.2
   simp only [buildReads, List.cons_append, List.nil_append, List.pairwise_cons] at hpw
   simp only [buildReads, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -132,9 +132,9 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + dtpoff) m) p)
-    (hP : P (startG (tb + dtpoff) m) m) :
-    At2 k m 8 Out H c0 P (startG (tb + dtpoff) m) ⟨m, Host.addrOf (k + c0.i)⟩ := by
+    (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m) p)
+    (hP : P (startG (tb + addrOf inTaskDtpoffLabel) m) m) :
+    At2 k m 8 Out H c0 P (startG (tb + addrOf inTaskDtpoffLabel) m) ⟨m, Host.addrOf (k + c0.i)⟩ := by
   have hF := h.frame
   have hRt := h.rtPre
   have hstk := hRt.1
@@ -153,8 +153,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw h2
       exact hF.gotApart _ (hgot l hl) i hi h1⟩
   -- the regions: the frame, the execution and the `Blocks`, `IN_TASK`'s byte, the GOT slots
-  have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (buildRegions (tb + dtpoff) m)[r]? = some (b, n) →
-      (r = 0 ∧ b = rspOf m - BitVec.ofNat 64 8 ∧ n = 2896) ∨ (r = 4 ∧ b = tb + dtpoff ∧ n = 1) ∨
+  have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (buildRegions (tb + addrOf inTaskDtpoffLabel) m)[r]? = some (b, n) →
+      (r = 0 ∧ b = rspOf m - BitVec.ofNat 64 8 ∧ n = 2896) ∨ (r = 4 ∧ b = tb + addrOf inTaskDtpoffLabel ∧ n = 1) ∨
         ((r = 1 ∨ r = 2 ∨ r = 18) ∧ (b, n) ∈ buildReads proveBuildLoc m) ∨
         (r ∈ [3, 5, 6, 7, 8] ∧ ∃ l ∈ "malloc" :: gotS1, b = gotAddr l ∧ n = 8) ∨
         (r ∈ [9, 10, 11, 12, 13, 14, 15, 16, 17] ∧ ∃ q ∈ labR, b = addrOf q.1 ∧ n = q.2.2) := by
@@ -182,11 +182,11 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       cases hr
       exact .inr (.inr (.inl ⟨.inr (.inr rfl), List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩))
     | _ + 19, hr => cases hr
-  have hIn : (tb + dtpoff, 1) ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] :=
+  have hIn : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
   have hsym : ∀ {x y : BitVec 64} {n n' : Nat}, Apart x n y n' → Apart y n' x n := fun h => by
     unfold Apart at h ⊢; omega
-  have hwf : (c0.envAt k (startG (tb + dtpoff) m) m).WFRo := by
+  have hwf : (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).WFRo := by
     refine ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' hro hne hr hr' => ?_⟩
     · rw [c0_env_regions] at hr
       rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
@@ -226,22 +226,22 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       · exact absurd (by rcases h12 with rfl | rfl | rfl <;> decide) hro
       · exact absurd (by simp only [ro1, List.mem_cons, List.not_mem_nil, or_false] at h3 ⊢; omega) hro
       · exact absurd (by simp only [ro1, List.mem_cons, List.not_mem_nil, or_false] at h9 ⊢; omega) hro
-  have hb : ∀ r b n, (c0.envAt k (startG (tb + dtpoff) m) m).regions[r]? = some (b, n) →
-      (c0.envAt k (startG (tb + dtpoff) m) m).base r = b := fun r b n hr => by
-    show (((c0.envAt k (startG (tb + dtpoff) m) m).regions[r]?).map (·.1)).getD 0 = b
+  have hb : ∀ r b n, (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).regions[r]? = some (b, n) →
+      (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base r = b := fun r b n hr => by
+    show (((c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).regions[r]?).map (·.1)).getD 0 = b
     rw [hr]; rfl
-  have h0 : (c0.envAt k (startG (tb + dtpoff) m) m).regions[0]? = some (rspOf m - BitVec.ofNat 64 8, 2896) := rfl
-  have hb0 : (c0.envAt k (startG (tb + dtpoff) m) m).base 0 = rspOf m - BitVec.ofNat 64 8 := hb 0 _ 2896 h0
-  have hb1 : (c0.envAt k (startG (tb + dtpoff) m) m).base 1 = proveBuildLoc.exec m := hb 1 _ 296 rfl
-  have hb2 : (c0.envAt k (startG (tb + dtpoff) m) m).base 2 = reg m .rbx := hb 2 _ 24 rfl
+  have h0 : (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).regions[0]? = some (rspOf m - BitVec.ofNat 64 8, 2896) := rfl
+  have hb0 : (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 0 = rspOf m - BitVec.ofNat 64 8 := hb 0 _ 2896 h0
+  have hb1 : (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 1 = proveBuildLoc.exec m := hb 1 _ 296 rfl
+  have hb2 : (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 2 = reg m .rbx := hb 2 _ 24 rfl
   -- a frame word's bytes
-  have hin : ∀ o, o + 8 ≤ 2888 → ∀ i < 8, m.dmem.get? ((c0.envAt k (startG (tb + dtpoff) m) m).base 0 +
+  have hin : ∀ o, o + 8 ≤ 2888 → ∀ i < 8, m.dmem.get? ((c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 0 +
       BitVec.ofNat 64 (o + 8 + i)) = some (NativeRustcX64.Sym.byteOf (word m.dmem (frameAt m o)) i) :=
     fun o ho i hi => by
       rw [hb0, Fragment.fragBase_add m (by omega), show o + 8 + i - 8 = o + i by omega, BitVec.ofNat_add,
         ← BitVec.add_assoc]
       exact get?_of_word (hmap.shift (o := o) (n' := 8) ho) hi
-  have hfix : Fixed m 8 (startG (tb + dtpoff) m) :=
+  have hfix : Fixed m 8 (startG (tb + addrOf inTaskDtpoffLabel) m) :=
     ⟨fun r => by
       show (if r.idx < 18 then fixedG m 8 r.idx else _) = _
       simp only [show r.idx < 18 by cases r <;> decide, ↓reduceIte]
@@ -252,10 +252,10 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     Kept.refl _, SameOutside.refl _ _, fun r b n hr _ i hi hO => ?_, fun r hr => by simp [c0] at hr, hP⟩
   · simp only [c0, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · show rspOf m = (c0.envAt k (startG (tb + dtpoff) m) m).base 0 + BitVec.ofInt 64 8
+    · show rspOf m = (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 0 + BitVec.ofInt 64 8
       rw [hb0]
       exact (BitVec.sub_add_cancel _ _).symm
-    · show reg m .rbx = (c0.envAt k (startG (tb + dtpoff) m) m).base 2 + BitVec.ofInt 64 0
+    · show reg m .rbx = (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 2 + BitVec.ofInt 64 0
       rw [hb2]
       exact (BitVec.add_zero _).symm
     all_goals exact (hfix.regs _).symm
@@ -331,9 +331,9 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     · exact slot "syscall" (by decide) i hi
     · exact slot "memset" (by decide) i hi
     · exact slot "memcpy" (by decide) i hi
-    · show m.dmem.get? ((c0.envAt k (startG (tb + dtpoff) m) m).base 0 + BitVec.ofNat 64 (192 + 8 + i)) =
+    · show m.dmem.get? ((c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 0 + BitVec.ofNat 64 (192 + 8 + i)) =
         some (NativeRustcX64.Sym.byteOf
-          ((c0.envAt k (startG (tb + dtpoff) m) m).base 1 + BitVec.ofInt 64 0) i)
+          ((c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m) m).base 1 + BitVec.ofInt 64 0) i)
       have hex : proveBuildLoc.exec m = word m.dmem (frameAt m 192) := by
         show BitVec.ofNat 64 (frameWord m 192) = _
         rw [← word_frameAt hmap (o := 192) (by omega), BitVec.ofNat_toNat, BitVec.setWidth_eq]

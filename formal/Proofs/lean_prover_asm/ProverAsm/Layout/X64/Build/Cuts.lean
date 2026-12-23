@@ -42,7 +42,7 @@ at the start, so the frame's slots that the code moves with an aligned move are 
 S1's cuts: `c0` the start (118); `cM` after `malloc` (187); `cZ` the buffer's join (`.LBB325_26`, 193); `cT`
 after `__tls_get_addr` (209), where D1 begins. S1's regions: 1 the execution's 296 bytes (ghost 18, the frame word
 `192(%rsp)`); 2 the steps' `Blocks` (ghost 19, RBX); 3 `malloc`'s GOT slot (ghost 20); 4 `IN_TASK`'s byte (ghost
-56, `tb + dtpoff`, written by D1); 5 to 8 the GOT slots of `free`, `syscall`, `memset`, `memcpy` (ghosts 57, 58, 59,
+56, `tb + addrOf inTaskDtpoffLabel`, written by D1); 5 to 8 the GOT slots of `free`, `syscall`, `memset`, `memcpy` (ghosts 57, 58, 59,
 70); 9 to 17 the read-only data at their labels that later segments read (`labR`): `TOPOLOGY` (80), `POOL` (81),
 `GLOBAL_PANIC_COUNT` (82), `GLOBAL_COLUMN_BASES` (76), the five `dyn Table` vtables (71 to 75). Ghosts from 21: the
 program's length (21, the frame word `112(%rsp)`, `proveBuildLoc.liveIn`), the buffer (22, `malloc`'s block or the
