@@ -103,13 +103,14 @@ variable [Kraken.Labels]
 
 /-- **S4's buffers** at `σ` in `d`: the model's buffers `b` and windows `wins` at the addresses `ba`, each nonempty
 buffer a block handed out along the fragment (`FreshB`, the blocks given back `tk`), each window within its buffer,
-the windows' block (ghost 173) and the buffers pairwise apart, the windows (`WinsAt`) and the written slots
-(`BufsAt`). -/
+the output and input words' `Vec` buffers (ghosts 98, 99), the windows' block (ghost 173) and the buffers pairwise
+apart (`S2Bufs`'), the windows (`WinsAt`) and the written slots (`BufsAt`). -/
 def Bufs4 (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData) (ba : BufAddrs)
     (b : Bufs) (wins : Array Win) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   (∀ x ∈ ba.blocks b, 0 < x.2 → FreshB σs T sc tk σ m0 x d) ∧
     (∀ c (h : c < wins.size), wins[c].off + wins[c].len ≤ b.len wins[c].buf) ∧
-    ((g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧ WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b
+    ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧
+    WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b
 
 /-- The model's buffers along S4: their addresses `ba`, the buffers `b` and windows `wins` before the tables' fills,
 and the tables' columns `fill`. -/
@@ -322,6 +323,45 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       j u (by omega) (hi v j u h)
 
 omit [Kraken.Labels] in
+/-- **A nonempty window's bytes** lie in its buffer's block, a nonempty one handed out, at a slot of the window. -/
+theorem Bufs4.win_in {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec 64 × Nat)} {m0 : MachineData}
+    {ba : BufAddrs} {b : Bufs} {wins : Array Win} {t : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineData}
+    (h : Bufs4 σs T sc tk m0 ba b wins g σ d) {i : Nat} (hl : (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0)
+    {q : BitVec 64} (hq : InRange (winAddr d.dmem (g 173) t i) (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).len) q) :
+      0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf ∧
+      InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
+        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q ∧
+      (ProverAsm.Model.Witness.Columns.tableWin wins t i).off ≤ (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 ∧
+      (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 <
+        (ProverAsm.Model.Witness.Columns.tableWin wins t i).off + (ProverAsm.Model.Witness.Columns.tableWin wins t i).len := by
+  obtain ⟨hf, hwl, hpw, hwa, hba⟩ := h
+  obtain ⟨hc, he⟩ := tableWin_get hl
+  have hle := hwl _ hc
+  rw [← he] at hle
+  have hpos : 0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf := by omega
+  have hfb := hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)
+  have hnw : NoWrap (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
+      (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) := hfb.1.2.2.2.1
+  unfold NoWrap at hnw
+  rw [winAddr_eq hwa hl] at hq
+  have ha : (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf +
+      BitVec.ofNat 64 (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off)).toNat =
+      (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat +
+        8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off :=
+    toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by rw [ha]; omega), ha] at hq
+  have hq' : InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
+      (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q := by
+    rw [inRange_iff hnw]
+    omega
+  refine ⟨hpos, hq', ?_⟩
+  have hd : (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat =
+      q.toNat - (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat := by
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
+  rw [hd]
+  omega
+
+omit [Kraken.Labels] in
 /-- **S4's buffers across table `t`'s fill**, from `σ` in `d` to `σ'` in `d'`: the blocks handed out kept, each
 nonempty window of the table holding its column (`fill t i`, at least the window's length) from its address on, and
 the other bytes of the blocks handed out kept. -/
@@ -339,43 +379,9 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
           (x.1 + BitVec.ofNat 64 j)) →
       d'.dmem.get? (x.1 + BitVec.ofNat 64 j) = d.dmem.get? (x.1 + BitVec.ofNat 64 j)) :
     Bufs4 σs T sc tk m0 ba (ProverAsm.Model.Witness.Columns.fillTable wins fill t b) wins g σ' d' := by
+  have hB0 := h
   obtain ⟨hf, hwl, hpw, hwa, hba⟩ := h
-  obtain ⟨hpw0, hpw1⟩ := List.pairwise_cons.mp hpw
-  -- a nonempty window's bytes lie in its buffer's block, a nonempty one handed out
-  have hin : ∀ i, (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0 → ∀ q,
-      InRange (winAddr d.dmem (g 173) t i) (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).len) q →
-      0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf ∧
-      InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
-        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q ∧
-      (ProverAsm.Model.Witness.Columns.tableWin wins t i).off ≤ (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 ∧
-      (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 <
-        (ProverAsm.Model.Witness.Columns.tableWin wins t i).off + (ProverAsm.Model.Witness.Columns.tableWin wins t i).len := by
-    intro i hl q hq
-    obtain ⟨hc, he⟩ := tableWin_get hl
-    have hle := hwl _ hc
-    rw [← he] at hle
-    have hpos : 0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf := by omega
-    have hfb := hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)
-    have hnw : NoWrap (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
-        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) := hfb.1.2.2.2.1
-    unfold NoWrap at hnw
-    rw [winAddr_eq hwa hl] at hq
-    have ha : (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf +
-        BitVec.ofNat 64 (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off)).toNat =
-        (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat +
-          8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off :=
-      toNat_add_ofNat _ _ (by omega)
-    rw [inRange_iff (by rw [ha]; omega), ha] at hq
-    have hq' : InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
-        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q := by
-      rw [inRange_iff hnw]
-      omega
-    refine ⟨hpos, hq', ?_⟩
-    have hd : (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat =
-        q.toNat - (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat := by
-      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
-    rw [hd]
-    omega
+  obtain ⟨hpw0, hpw1⟩ := List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2
   refine ⟨?_, fun c hc => ?_, ?_, ?_, ?_⟩
   · rw [blocks_fillTable]
     exact fun x hx hp => hfr x (hf x hx hp)
@@ -384,7 +390,7 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
   · rw [blocks_fillTable]
     exact hpw
   · refine winsAt_agree hwa fun j hj => hsame _ hW j hj fun i _ hl hq => ?_
-    obtain ⟨hpos, hq', -⟩ := hin i hl _ hq
+    obtain ⟨hpos, hq', -⟩ := hB0.win_in (t := t) hl hq
     exact hpw0 _ (List.mem_of_getElem? (blocks_get ba hpos)) _ (inR _ hj) hq'
   · refine bufsAt_fillTable hba (fun i hi jj hjj _ => ?_) fun buf j v hget hnc hk => ?_
     · have hl : (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0 := by omega
@@ -398,7 +404,7 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       refine hsame _ (hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)) _ (by omega)
         fun i hi hl hq => ?_
-      obtain ⟨hpos', hq', hlo, hhi⟩ := hin i hl _ hq
+      obtain ⟨hpos', hq', hlo, hhi⟩ := hB0.win_in (t := t) hl hq
       by_cases hb : (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf = buf
       · rw [hb] at hlo hhi
         have hfb := hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)
@@ -440,14 +446,14 @@ theorem fresh_lim4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 theorem Bufs4.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {tk : List (BitVec 64 × Nat)} (htk : ∀ x ∈ tk, x ∈ a.taken) {ba : BufAddrs} {b : Bufs} {wins : Array Win}
-    {g' : Nat → BitVec 64} (h173 : g' 173 = g 173) {σ : RtState} {st1 : MachineState} {S' : SState}
+    {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) {σ : RtState} {st1 : MachineState} {S' : SState}
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     (hkb : KeepsB σs T sc m0 σ σ st.data st1.data)
     (hB : Bufs4 σs T sc tk m0 ba b wins g σ st.data) (hW : FreshB σs T sc tk σ m0 (g 173, 16 * nCols) st.data) :
     Bufs4 σs T sc tk m0 ba b wins g' σ st1.data := by
   have hso := hm.sameOutside_within hA.wf hw
   unfold Bufs4
-  rw [h173]
+  rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
   exact hB.keep hW (fun x _ hx => hkb tk x hx hx.1.1) fun x _ hx i hi =>
     hso _ fun hq => fresh_lim4 h hS8 hA hAr hg56 htk hx hq (inR _ hi)
 
@@ -482,12 +488,13 @@ theorem Bufs4.callRt (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
 
 
 omit [Host] in
-/-- S4's buffers read only the windows' ghost 173. -/
+/-- S4's buffers read only ghosts below `200` (98, 99 and 173). -/
 theorem Bufs4.congr {tk : List (BitVec 64 × Nat)} {ba : BufAddrs} {b : Bufs} {wins : Array Win} {σ : RtState}
-    {d : MachineData} {g' : Nat → BitVec 64} (h173 : g' 173 = g 173) (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) :
+    {d : MachineData} {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j)
+    (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) :
     Bufs4 σs T sc tk m0 ba b wins g' σ d := by
   unfold Bufs4
-  rw [h173]
+  rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
   exact hB
 
 omit [Host] in
@@ -541,7 +548,7 @@ theorem p4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   obtain ⟨hr, hb, hx, hB⟩ := hr
   obtain ⟨hr', hb', hkb, -⟩ := run3_walk h hS8 hRO hA hAr h56 hr hb hm (writesWithin_mono hw lim4_sub3)
   refine ⟨hr', ?_, hX σ hx, Bufs4.walk h hS8 hA hAr h56 (fun _ h => absurd h List.not_mem_nil)
-    (he 173 (by omega)) hm hw hkb hB hb.2.2.1⟩
+    (fun j hj => he j hj) hm hw hkb hB hb.2.2.1⟩
   unfold Blocks3
   rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
   exact hb'

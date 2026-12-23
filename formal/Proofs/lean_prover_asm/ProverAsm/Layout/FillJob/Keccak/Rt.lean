@@ -61,8 +61,8 @@ theorem Ok.col_J (hx : Ok x) {p : BitVec 64} (h : InRegions (fillColRegions .kec
   obtain ⟨⟨w, col⟩, ⟨hz, hne⟩, rfl⟩ := hr
   have hw := (List.of_mem_zip hz).1
   have hh : w.2 = x.a.height := (hx.inv.2.2.2.2.1 w hw).resolve_left (by simpa using hne)
-  simp only [FillArgs.regions, List.mem_map, Function.comp]
-  exact ⟨w, hw, by rw [hh]⟩
+  simp only [FillArgs.regions, List.mem_map, List.mem_filter, Function.comp]
+  exact ⟨w, ⟨hw, by simpa using hne⟩, by rw [hh]⟩
 
 omit [Kraken.Labels] in
 /-- A byte of a region is its base plus its offset. -/

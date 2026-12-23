@@ -299,8 +299,10 @@ def ctx (kind : TableKind) : FillCtx :=
 def out : Array (Array K) :=
   a.windows.toArray.map fun w ↦ if w.2 = 0 then #[] else Array.replicate a.height 0
 
-/-- The windows' bytes. -/
-def regions : List (BitVec 64 × Nat) := a.windows.map fun w ↦ (w.1, 8 * w.2)
+/-- The nonempty windows' bytes. An empty window (`&mut []`) is dropped: a region of `0` bytes constrains nothing
+(`InRegions`), and the fill never writes an empty window, while its address is any (a dangling pointer), which
+`Apart` and `OffStack` would constrain. -/
+def regions : List (BitVec 64 × Nat) := (a.windows.filter (·.2 ≠ 0)).map fun w ↦ (w.1, 8 * w.2)
 
 end FillArgs
 

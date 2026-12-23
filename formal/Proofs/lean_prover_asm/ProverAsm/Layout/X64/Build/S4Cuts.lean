@@ -85,12 +85,16 @@ def cPd (k : Nat) : Cut2 :=
     (wS4 ++ [wLeft k, ⟨0, 168, 8, .var 222⟩, ⟨0, 112, 8, .var 26⟩, ⟨0, 328, 8, .var 223⟩, ⟨0, 336, 8, .var 224⟩,
       ⟨0, 344, 8, .var 225⟩]) with ret := 2113 }
 
-/-- **After `fill`** (2113): R14 the column count; `120(%rsp)` `8 k`, the `FillCtx`'s padding row at `1344(%rsp)`,
-`filled` at `1440(%rsp)` (ghost 226). -/
-def cFl (k : Nat) : Cut2 :=
+/-- **`fill`'s return** (2113), the `Pool`'s words not yet stated (the dispatch writes the `Pool`, and leaves it
+between two dispatches, `PoolAt`): R14 the column count; `120(%rsp)` `8 k`, the `FillCtx`'s padding row at
+`1344(%rsp)`, `filled` at `1440(%rsp)` (ghost 226). -/
+def cFlP (k : Nat) : Cut2 :=
   { cutD3 2113 [(.rsp, .ptr 0 8), (.r14, .var 222)]
-    (wS4 ++ [wLeft k, ⟨0, 128, 8, .lit (8 * k)⟩, ⟨0, 168, 8, .var 222⟩, ⟨0, 1352, 8, .var 223⟩,
-      ⟨0, 1360, 8, .var 224⟩, ⟨0, 1448, 8, .var 226⟩]) with ret := 2125 }
+    (wS4.filter (fun w => w.r != rPool) ++ [wLeft k, ⟨0, 128, 8, .lit (8 * k)⟩, ⟨0, 168, 8, .var 222⟩,
+      ⟨0, 1352, 8, .var 223⟩, ⟨0, 1360, 8, .var 224⟩, ⟨0, 1448, 8, .var 226⟩]) with ret := 2125 }
+
+/-- **After `fill`** (2113): `cFlP k`'s words and the `Pool`'s (`wPool`). -/
+def cFl (k : Nat) : Cut2 := { cFlP k with words := (cFlP k).words ++ wPool }
 
 /-- **After the padding row's `free`** (2125): RBX `96 - 16 k`, R12 the output words' buffer (`72(%rsp)`,
 reloaded at 2118). -/
