@@ -5,9 +5,11 @@ public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Field.FieldPowers
 public meta import Bridge.ProverX64V3Clmul.Code.Field.FieldPowers
@@ -198,7 +200,7 @@ The leaf states are definitions of this module (`sym_walk`), so the checks on th
 
 public section
 
-theorem ok_wEntry : edgeOk2 [] entryC pC 6 wEntry.S0 lim0 = true ∧
+theorem ok_wEntry : edgeOkF 18 [] entryC pC 6 wEntry.S0 lim0 = true ∧
     (entryC.dirty ++ lim0).all (covered [] [] entryC pC) = true := by heavy_decide
 
 theorem ok_wP_malloc : callOk2 [] [(.rax, 21)] [] pC mC 6 wP.S2 lim0 [] [] = true ∧
@@ -212,21 +214,21 @@ theorem ok_wP_ret : exitOk 160 pC.toCut wP.S0 (.var 16) limO = true ∧
   heavy_decide
 
 
-theorem ok_wM : edgeOk2 [] mC xC 6 wM.S2 lim0 = true ∧
+theorem ok_wM : edgeOkF 18 [] mC xC 6 wM.S2 lim0 = true ∧
     (mC.dirty ++ lim0).all (covered [] [] mC xC) = true := by heavy_decide
 
-theorem ok_wX : edgeOk2 σX xC hC 6 wX.S0 lim0 = true ∧
+theorem ok_wX : edgeOkF 18 σX xC hC 6 wX.S0 lim0 = true ∧
     (xC.dirty ++ lim0).all (covered σX [] xC hC) = true := by heavy_decide
 
-theorem ok_wH : edgeOk2 σA hC aC 7 wH.S0 limE = true ∧
+theorem ok_wH : edgeOkF 18 σA hC aC 7 wH.S0 limE = true ∧
     (hC.dirty ++ lim0).all (covered σA [] hC aC) = true ∧
     wH.S0.mem = [⟨0, 32, 8, i1S⟩, ⟨6, 16, 8, .var 27⟩, ⟨6, 8, 8, .var 26⟩, ⟨6, 0, 8, .var 25⟩] := by
   heavy_decide
 
-theorem ok_wA : edgeOk2 σB aC bC 7 wA.S0 lim0 = true ∧
+theorem ok_wA : edgeOkF 18 σB aC bC 7 wA.S0 lim0 = true ∧
     (aC.dirty ++ lim0).all (covered σB [] aC bC) = true := by heavy_decide
 
-theorem ok_wB : edgeOk2 σH bC hC 6 wB.S1 lim0 = true ∧
+theorem ok_wB : edgeOkF 18 σH bC hC 6 wB.S1 lim0 = true ∧
     (bC.dirty ++ lim0).all (covered σH [] bC hC) = true ∧
     exitOk 160 bC.toCut wB.S0 (.var 16) limO = true ∧
     wB.S0.mem = [⟨1, 8, 8, bufS⟩, ⟨1, 0, 8, nS⟩, ⟨1, 16, 8, i1S⟩] := by heavy_decide
