@@ -83,6 +83,30 @@ theorem blk_safe (hpre : TablesPre rt S σ0 m0) {σ : RtState} {d : MachineData}
 theorem frame_off (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho : o < 2072) :
     (fr0 m0 + BitVec.ofNat 64 o).toNat = (rspOf m0).toNat - 2064 + o := frame_toNat hpre hS ho
 
+/-- **A range off the entry's stack is off a callee's**, entered at the frame's base. -/
+theorem offStack_callee {d1 : MachineData} (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S)
+    (hrsp : rspOf d1 = fr0 m0) {a : BitVec 64} {n : Nat} (h : OffStack m0 S a n) : OffStack d1 Sr a n := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hnw, hap⟩ := h
+  refine ⟨hnw, ?_⟩
+  unfold Apart at hap ⊢
+  unfold NoWrap at hnw
+  have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
+  rw [rsp_sub hS0] at hap
+  rw [hrsp, rsp_sub (by omega), hfr]
+  omega
+
+/-- **The frame's bytes from `8` are off a callee's stack**, entered at the frame's base. -/
+theorem offStack_frame (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
+    (hrsp : rspOf d1 = fr0 m0) {o l : Nat} (ho : 8 ≤ o) (ho' : o < 2072) (hol : o + l ≤ 2072) :
+    OffStack d1 Sr (fr0 m0 + BitVec.ofNat 64 o) l := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
+  have hfo := frame_off hpre (by omega) ho'
+  unfold OffStack NoWrap Apart
+  rw [hrsp, rsp_sub (by omega), hfr, hfo]
+  omega
+
 /-- A table off the stack is apart from the frame's bytes. -/
 theorem apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {b : BitVec 64} {n : Nat}
     (h : Apart b n (Statement.stackOf m0 S) (S + 8)) {o l : Nat} (ho : o < 2072) (hol : o + l ≤ 2072) :
@@ -205,9 +229,12 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     · rw [hrdi, hn]
       rcases List.mem_append.mp hq with hq | hq <;> simp only [strsRegions, List.mem_cons, List.mem_map] at hq
       · rcases hq with rfl | ⟨⟨p, x⟩, hpx, rfl⟩
-        · unfold Apart
-          rw [hrsi, frame_off hpre hS (by omega), frame_off hpre hS (by omega)]
-          omega
+        · refine ⟨?_, ?_⟩
+          · unfold Apart
+            rw [hrsi, frame_off hpre hS (by omega), frame_off hpre hS (by omega)]
+            omega
+          · rw [hrsi]
+            exact offStack_frame hpre hSr hrsp (by omega) (by omega) (by omega)
         · obtain ⟨i, hi, he⟩ := List.getElem_of_mem hpx
           simp only [List.getElem_zip, Prod.mk.injEq, pn, List.getElem_map] at he
           obtain ⟨rfl, rfl⟩ := he
@@ -216,13 +243,13 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           obtain ⟨-, hz1, -, hz2⟩ := hzip i hil hin
           have hbuf := (hT _ hz2).2.1
           rw [hz1] at hbuf
-          exact apart_frame hpre hS hbuf.2.2 (by omega) (by omega)
+          exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
       · rcases hq with rfl | ⟨⟨p, x⟩, hpx, rfl⟩
         · rw [hrdx]
-          have := hJ.1.2.2
+          have := hJ.1.2
           simp only [strRefs, List.length_map] at this
           rw [show jumpColumnsRs.length = jumpColumnNames.length from rfl]
-          exact apart_frame hpre hS this (by omega) (by omega)
+          exact ⟨apart_frame hpre hS this.2 (by omega) (by omega), offStack_callee hpre hSr hrsp this⟩
         · obtain ⟨i, hi, he⟩ := List.getElem_of_mem hpx
           simp only [List.getElem_zip, Prod.mk.injEq, jumpPtrs, List.getElem_map] at he
           obtain ⟨rfl, rfl⟩ := he
@@ -239,7 +266,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
             rw [List.getElem?_eq_getElem (by rw [hJN]; exact hi14), List.getElem?_eq_getElem (by rw [hJR]; exact hi14)] at this
             simpa using this
           rw [hl] at hbuf
-          exact apart_frame hpre hS hbuf.2.2 (by omega) (by omega)
+          exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
   -- the call
   refine Eventually.mono (At2.call hA hm hpc (hcols jumpColumnsRs ns jumpPtrs pn hn) hPc rfl
     (σ := []) (res := []) (resM := colsRes n (31 + n0)) (p := 10) (lim := [(0, 0, 2064)])

@@ -240,7 +240,7 @@ theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
       obtain ⟨_, -, hsw2⟩ := hsw
       have hlive : (b'.ptr, 24 * b'.cap) ∈ σ.live :=
         hsw2.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hbm))
-      exact blk_not_got (hrt.1.2.2.2 _ hlive) (by omega) (j := 24 * (l + fs'.length) + j) (by omega) hl ht he.symm
+      exact blk_not_got (hrt.1.2.2.2.1 _ hlive) (by omega) (j := 24 * (l + fs'.length) + j) (by omega) hl ht he.symm
 
 end
 
