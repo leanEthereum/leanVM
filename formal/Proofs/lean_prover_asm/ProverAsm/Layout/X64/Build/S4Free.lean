@@ -631,7 +631,9 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
   have hkeep : ∀ x ∈ σ.live, x ≠ b → x ∈ σ'.live := fun x hx hne' => by
     rw [hlive]
     exact (List.mem_erase_of_ne hne').mpr hx
-  have fne : ∀ {x : BitVec 64 × Nat}, x ∉ σs.live → x ≠ b := fun hx e => hx (e ▸ hbs)
+  have fne : ∀ {x : BitVec 64 × Nat}, (x ∈ σs.live → x ∈ sc.blocks T ++ []) → x ≠ b := by
+    rintro x hx rfl
+    exact taken_noLine h (tkB_sub hbt) hpos (List.append_nil (sc.blocks T) ▸ hx hbs)
   refine ⟨CallEff.of_rtpost hpost hk0
       (fun _ ha => (hRO.own hr1 ha).imp (fun h => .inl h) fun h => h.resolve_right fun ⟨_, hm, _⟩ =>
         List.not_mem_nil hm)
@@ -655,7 +657,7 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
     obtain ⟨hO, hI, hW⟩ := hb31
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, trivial⟩
-      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 (fne hb.2.1)) hk2), h165''⟩
+      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hb.2.1 (e ▸ hbs)) hk2), h165''⟩
     unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
     exact ⟨hkb _ _ hO (hkeep _ hO.1.1 (fne hO.1.2.1)), hkb _ _ hI (hkeep _ hI.1.1 (fne hI.1.2.1)),

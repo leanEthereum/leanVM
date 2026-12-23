@@ -46,14 +46,15 @@ def vtFill : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.vtableRegions
     (ProverAsm.Statement.dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
 
-/-- **A block handed out along the fragment that is no worker's scratch line**: live at `σ`, not at the start,
-mapped and not wrapping in `d`, each byte the runtime's at the start, not data memory then, or in a block the
+/-- **A block handed out along the fragment that is no worker's scratch line**: live at `σ`, live at the start
+only as a block the fragment may have given back (a scratch's line at the start, or one of `tk`: the allocator
+may hand it out again), mapped and not wrapping in `d`, each byte the runtime's at the start, not data memory then, or in a block the
 fragment may have given back by then (a scratch's line at the start, which a dispatch may free, or one of `tk`);
 nonempty, and apart from the line each of the `T` workers' `SCRATCH` cells records in `d` (its capacity at `8`, its
 buffer at `16`): a dispatch may make a new line of what the runtime owned. -/
 def FreshB (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (σ : RtState)
     (m0 : MachineData) (b : BitVec 64 × Nat) (d : MachineData) : Prop :=
-  (b ∈ σ.live ∧ b ∉ σs.live ∧ Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
+  (b ∈ σ.live ∧ (b ∈ σs.live → b ∈ sc.blocks T ++ tk) ∧ Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
     ∀ i < b.2, σs.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) ∨
       InRegions (sc.blocks T ++ tk) (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2 ∧ ∀ i < T, ∀ (n : Nat) (p : BitVec 64),
     WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 n →
@@ -71,7 +72,9 @@ omit [Kraken.Labels] in
 theorem FreshB.mono {σs : RtState} {T : Nat} {sc : Scratches} {tk tk' : List (BitVec 64 × Nat)} {σ : RtState}
     {m0 : MachineData} {b : BitVec 64 × Nat} {d : MachineData} (h : FreshB σs T sc tk σ m0 b d)
     (ht : ∀ x ∈ tk, x ∈ tk') : FreshB σs T sc tk' σ m0 b d :=
-  ⟨⟨h.1.1, h.1.2.1, h.1.2.2.1, h.1.2.2.2.1, fun i hi => (h.1.2.2.2.2 i hi).imp_right (Or.imp_right
+  ⟨⟨h.1.1, fun hs => (List.mem_append.mp (h.1.2.1 hs)).elim (List.mem_append_left _)
+      fun hx => List.mem_append_right _ (ht _ hx), h.1.2.2.1, h.1.2.2.2.1,
+    fun i hi => (h.1.2.2.2.2 i hi).imp_right (Or.imp_right
     fun ⟨r, hr, hq⟩ => ⟨r, (List.mem_append.mp hr).elim (List.mem_append_left _)
       fun hr => List.mem_append_right _ (ht r hr), hq⟩)⟩, h.2⟩
 
