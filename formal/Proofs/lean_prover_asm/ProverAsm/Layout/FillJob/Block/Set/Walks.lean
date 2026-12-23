@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Block.Set.Cuts
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Block.Set.Cuts
 
@@ -56,6 +57,377 @@ sym_walk wC5 := run code (jumpTable code) cuts (cC 5).i (cC 5).S
 sym_walk wI5 := run code (jumpTable code) cuts (iC 5).i (iC 5).S
 sym_walk wR5 := run code (jumpTable code) cuts (rC 5).i (rC 5).S
 sym_walk wLo5 := run code (jumpTable code) (loCuts 5) (loC 5).i (loC 5).S
+
+/-! ## The edges: every leaf at a cut passes `edgeOk2` or `callOk2` (the calls: `OnceLock::initialize`, writing
+`TABLES`' 56 bytes, and `clmul`, its product's words in RAX and RDX the ghosts 44, 45) -/
+
+/-- `wHd`'s leaf 2 to `loopC`. -/
+def σHd_2 : List (Nat × Sym) := [(26, (.lit 0)), (27, (.var 27)), (36, (NativeRustcX64.Sym.ite
+  (NativeRustcX64.SBool.not
+    (NativeRustcX64.SBool.cmp
+      (NativeRustcX64.CmpOp.ult)
+      (Width.W64)
+      (NativeRustcX64.Sym.ite
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.ult)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.var 47)
+            (NativeRustcX64.Sym.var 46))
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.var 47)
+            (NativeRustcX64.Sym.var 49)))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.var 47)
+          (NativeRustcX64.Sym.var 46))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.var 47)
+          (NativeRustcX64.Sym.var 49)))
+      (NativeRustcX64.Sym.lit 32)))
+  (NativeRustcX64.Sym.lit 32)
+  (NativeRustcX64.Sym.ite
+    (NativeRustcX64.SBool.cmp
+      (NativeRustcX64.CmpOp.ult)
+      (Width.W64)
+      (NativeRustcX64.Sym.bin
+        (NativeRustcX64.BinOp.add)
+        (Width.W64)
+        (NativeRustcX64.Sym.var 47)
+        (NativeRustcX64.Sym.var 46))
+      (NativeRustcX64.Sym.bin
+        (NativeRustcX64.BinOp.add)
+        (Width.W64)
+        (NativeRustcX64.Sym.var 47)
+        (NativeRustcX64.Sym.var 49)))
+    (NativeRustcX64.Sym.bin
+      (NativeRustcX64.BinOp.add)
+      (Width.W64)
+      (NativeRustcX64.Sym.var 47)
+      (NativeRustcX64.Sym.var 46))
+    (NativeRustcX64.Sym.bin
+      (NativeRustcX64.BinOp.add)
+      (Width.W64)
+      (NativeRustcX64.Sym.var 47)
+      (NativeRustcX64.Sym.var 49))))), (23, (.bin .add .W64 (.load 7 8 8) (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 16383)) (.lit 4)))), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.lit 0) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+
+theorem wHd_edges :
+    (edgeOk2 σHd_2 hd loopC 6 wHd.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wLoop`'s leaf 4 to `iC1`. -/
+def σLoop_4 : List (Nat × Sym) := [(37, (.bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4)) (.load 7 8 8))), (26, (.var 26)), (28, (.load 8 4 4)), (38, (.load 6 0 4)), (27, (.var 27)), (36, (.var 36)), (29, (.load 8 8 8)), (30, (.load 8 16 8)), (31, (.load 8 24 8))]
+
+/-- `wLoop`'s leaf 5 to `cC1`. -/
+def σLoop_5 : List (Nat × Sym) := [(37, (.bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4)) (.load 7 8 8))), (26, (.var 26)), (28, (.load 8 4 4)), (38, (.load 6 0 4)), (27, (.var 27)), (36, (.var 36)), (29, (.load 8 8 8)), (30, (.load 8 16 8)), (31, (.load 8 24 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+/-- `wLoop`'s leaf 6 to `gC1`. -/
+def σLoop_6 : List (Nat × Sym) := [(37, (.bin .add .W64 (.bin .shl .W32 (.bin .and .W32 (.bin .add .W64 (.var 26) (.var 27)) (.lit 16383)) (.lit 4)) (.load 7 8 8))), (26, (.var 26)), (28, (.load 8 4 4)), (38, (.load 6 0 4)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.load 8 8 8)), (30, (.load 8 16 8)), (31, (.load 8 24 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 0 4) (.lit 8))))]
+
+theorem wLoop_edges :
+    (callOk2 σLoop_4 [] [] loopC (iC 1) 7 wLoop.S4 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σLoop_5 loopC (cC 1) 7 wLoop.S5 dirtyAll &&
+      edgeOk2 σLoop_6 loopC (gC 1) 7 wLoop.S6 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wG1`'s leaf 0 to `iC2`. -/
+def σG1_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.load 7 0 8))]
+
+/-- `wG1`'s leaf 1 to `cC2`. -/
+def σG1_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.load 7 0 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+/-- `wG1`'s leaf 2 to `gC2`. -/
+def σG1_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.load 7 0 8))]
+
+theorem wG1_edges :
+    (callOk2 σG1_0 [] [] (gC 1) (iC 2) 7 wG1.S0 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σG1_1 (gC 1) (cC 2) 7 wG1.S1 dirtyAll &&
+      edgeOk2 σG1_2 (gC 1) (gC 2) 8 wG1.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wC1`'s leaf 1 to `loC1`. -/
+def σC1_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (50, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31))]
+
+/-- `wC1`'s leaf 4 to `rC1`. -/
+def σC1_4 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31))]
+
+theorem wC1_edges :
+    (edgeOk2 σC1_1 (cC 1) (loC 1) 8 wC1.S1 dirtyAll &&
+      callOk2 σC1_4 [(.rax, 44), (.rdx, 45)] [] (cC 1) (rC 1) 7 wC1.S4 dirtyAll [] []) = true := by
+  decide +kernel
+
+/-- `wI1`'s leaf 0 to `cC1`. -/
+def σI1_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wI1_edges :
+    (edgeOk2 σI1_0 (iC 1) (cC 1) 7 wI1.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wR1`'s leaf 0 to `gC2`. -/
+def σR1_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 4 4) (.lit 8))))]
+
+/-- `wR1`'s leaf 1 to `iC2`. -/
+def σR1_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))))]
+
+/-- `wR1`'s leaf 2 to `cC2`. -/
+def σR1_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wR1_edges :
+    (edgeOk2 σR1_0 (rC 1) (gC 2) 7 wR1.S0 dirtyAll &&
+      callOk2 σR1_1 [] [] (rC 1) (iC 2) 7 wR1.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σR1_2 (rC 1) (cC 2) 7 wR1.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wLo1`'s leaf 0 to `gC2`. -/
+def σLo1_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 4 4) (.lit 8))))]
+
+/-- `wLo1`'s leaf 1 to `iC2`. -/
+def σLo1_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8))]
+
+/-- `wLo1`'s leaf 2 to `cC2`. -/
+def σLo1_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.load 6 4 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (41, (.load 5 32 8))]
+
+theorem wLo1_edges :
+    (edgeOk2 σLo1_0 (loC 1) (gC 2) 7 wLo1.S0 dirtyAll &&
+      callOk2 σLo1_1 [] [] (loC 1) (iC 2) 7 wLo1.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σLo1_2 (loC 1) (cC 2) 8 wLo1.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wG2`'s leaf 0 to `iC3`. -/
+def σG2_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.load 7 0 8))]
+
+/-- `wG2`'s leaf 1 to `cC3`. -/
+def σG2_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.load 7 0 8)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+/-- `wG2`'s leaf 2 to `gC3`. -/
+def σG2_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.load 7 0 8))]
+
+theorem wG2_edges :
+    (callOk2 σG2_0 [] [] (gC 2) (iC 3) 7 wG2.S0 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σG2_1 (gC 2) (cC 3) 7 wG2.S1 dirtyAll &&
+      edgeOk2 σG2_2 (gC 2) (gC 3) 8 wG2.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wC2`'s leaf 1 to `loC2`. -/
+def σC2_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (50, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32))]
+
+/-- `wC2`'s leaf 4 to `rC2`. -/
+def σC2_4 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32))]
+
+theorem wC2_edges :
+    (edgeOk2 σC2_1 (cC 2) (loC 2) 8 wC2.S1 dirtyAll &&
+      callOk2 σC2_4 [(.rax, 44), (.rdx, 45)] [] (cC 2) (rC 2) 7 wC2.S4 dirtyAll [] []) = true := by
+  decide +kernel
+
+/-- `wI2`'s leaf 0 to `cC2`. -/
+def σI2_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (38, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wI2_edges :
+    (edgeOk2 σI2_0 (iC 2) (cC 2) 7 wI2.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wR2`'s leaf 0 to `gC3`. -/
+def σR2_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.var 28) (.lit 8))))]
+
+/-- `wR2`'s leaf 1 to `iC3`. -/
+def σR2_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))))]
+
+/-- `wR2`'s leaf 2 to `cC3`. -/
+def σR2_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wR2_edges :
+    (edgeOk2 σR2_0 (rC 2) (gC 3) 7 wR2.S0 dirtyAll &&
+      callOk2 σR2_1 [] [] (rC 2) (iC 3) 7 wR2.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σR2_2 (rC 2) (cC 3) 7 wR2.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wLo2`'s leaf 0 to `gC3`. -/
+def σLo2_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.var 28) (.lit 8))))]
+
+/-- `wLo2`'s leaf 1 to `iC3`. -/
+def σLo2_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8))]
+
+/-- `wLo2`'s leaf 2 to `cC3`. -/
+def σLo2_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (41, (.load 5 32 8))]
+
+theorem wLo2_edges :
+    (edgeOk2 σLo2_0 (loC 2) (gC 3) 7 wLo2.S0 dirtyAll &&
+      callOk2 σLo2_1 [] [] (loC 2) (iC 3) 7 wLo2.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σLo2_2 (loC 2) (cC 3) 8 wLo2.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wG3`'s leaf 0 to `iC4`. -/
+def σG3_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load 7 0 8)), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wG3`'s leaf 1 to `cC4`. -/
+def σG3_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load 7 0 8)), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+/-- `wG3`'s leaf 2 to `gC4`. -/
+def σG3_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.load 7 0 8)), (38, (.load 6 8 4)), (42, (.load 3 40 8)), (43, (.var 43)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+theorem wG3_edges :
+    (callOk2 σG3_0 [] [] (gC 3) (iC 4) 7 wG3.S0 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σG3_1 (gC 3) (cC 4) 7 wG3.S1 dirtyAll &&
+      edgeOk2 σG3_2 (gC 3) (gC 4) 8 wG3.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wC3`'s leaf 1 to `loC3`. -/
+def σC3_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (50, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wC3`'s leaf 4 to `rC3`. -/
+def σC3_4 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+theorem wC3_edges :
+    (edgeOk2 σC3_1 (cC 3) (loC 3) 8 wC3.S1 dirtyAll &&
+      callOk2 σC3_4 [(.rax, 44), (.rdx, 45)] [] (cC 3) (rC 3) 7 wC3.S4 dirtyAll [] []) = true := by
+  decide +kernel
+
+/-- `wI3`'s leaf 0 to `cC3`. -/
+def σI3_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (28, (.var 28)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wI3_edges :
+    (edgeOk2 σI3_0 (iC 3) (cC 3) 7 wI3.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wR3`'s leaf 0 to `gC4`. -/
+def σR3_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (38, (.load 6 8 4)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 8 4) (.lit 8))))]
+
+/-- `wR3`'s leaf 1 to `iC4`. -/
+def σR3_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wR3`'s leaf 2 to `cC4`. -/
+def σR3_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wR3_edges :
+    (edgeOk2 σR3_0 (rC 3) (gC 4) 7 wR3.S0 dirtyAll &&
+      callOk2 σR3_1 [] [] (rC 3) (iC 4) 7 wR3.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σR3_2 (rC 3) (cC 4) 7 wR3.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wLo3`'s leaf 0 to `gC4`. -/
+def σLo3_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (38, (.load 6 8 4)), (42, (.load 3 40 8)), (43, (.load 3 48 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 8 4) (.lit 8))))]
+
+/-- `wLo3`'s leaf 1 to `iC4`. -/
+def σLo3_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wLo3`'s leaf 2 to `cC4`. -/
+def σLo3_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (38, (.load 6 8 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (41, (.load 5 32 8))]
+
+theorem wLo3_edges :
+    (edgeOk2 σLo3_0 (loC 3) (gC 4) 7 wLo3.S0 dirtyAll &&
+      callOk2 σLo3_1 [] [] (loC 3) (iC 4) 7 wLo3.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σLo3_2 (loC 3) (cC 4) 8 wLo3.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wG4`'s leaf 0 to `gC5`. -/
+def σG4_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (42, (.load 3 40 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wG4`'s leaf 1 to `iC5`. -/
+def σG4_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wG4`'s leaf 2 to `cC5`. -/
+def σG4_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.load 7 0 8)), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wG4_edges :
+    (edgeOk2 σG4_0 (gC 4) (gC 5) 8 wG4.S0 dirtyAll &&
+      callOk2 σG4_1 [] [] (gC 4) (iC 5) 7 wG4.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σG4_2 (gC 4) (cC 5) 7 wG4.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wC4`'s leaf 1 to `loC4`. -/
+def σC4_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (50, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wC4`'s leaf 4 to `rC4`. -/
+def σC4_4 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+theorem wC4_edges :
+    (edgeOk2 σC4_1 (cC 4) (loC 4) 8 wC4.S1 dirtyAll &&
+      callOk2 σC4_4 [(.rax, 44), (.rdx, 45)] [] (cC 4) (rC 4) 7 wC4.S4 dirtyAll [] []) = true := by
+  decide +kernel
+
+/-- `wI4`'s leaf 0 to `cC4`. -/
+def σI4_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (38, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wI4_edges :
+    (edgeOk2 σI4_0 (iC 4) (cC 4) 7 wI4.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wR4`'s leaf 0 to `gC5`. -/
+def σR4_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (38, (.load 6 12 4)), (42, (.load 3 40 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 12 4) (.lit 8))))]
+
+/-- `wR4`'s leaf 1 to `iC5`. -/
+def σR4_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wR4`'s leaf 2 to `cC5`. -/
+def σR4_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45))) (.var 44)) (.bin .xor .W64 (.bin .shl .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 4)) (.bin .mul .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)) (.lit 8)))) (.bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 (.var 45) (.lit 60)) (.bin .shr .W64 (.var 45) (.lit 61))) (.var 45)))), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wR4_edges :
+    (edgeOk2 σR4_0 (rC 4) (gC 5) 7 wR4.S0 dirtyAll &&
+      callOk2 σR4_1 [] [] (rC 4) (iC 5) 7 wR4.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σR4_2 (rC 4) (cC 5) 7 wR4.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wLo4`'s leaf 0 to `gC5`. -/
+def σLo4_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (38, (.load 6 12 4)), (42, (.load 3 40 8)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (39, (.bin .add .W64 (.load 3 40 8) (.bin .mul .W64 (.load 6 12 4) (.lit 8))))]
+
+/-- `wLo4`'s leaf 1 to `iC5`. -/
+def σLo4_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wLo4`'s leaf 2 to `cC5`. -/
+def σLo4_2 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)), (38, (.load 6 12 4)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (41, (.load 5 32 8))]
+
+theorem wLo4_edges :
+    (edgeOk2 σLo4_0 (loC 4) (gC 5) 7 wLo4.S0 dirtyAll &&
+      callOk2 σLo4_1 [] [] (loC 4) (iC 5) 7 wLo4.S1 dirtyAll [(5, 0, 56)] [] &&
+      edgeOk2 σLo4_2 (loC 4) (cC 5) 8 wLo4.S2 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wG5`'s leaf 1 to `loopC`. -/
+def σG5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+
+theorem wG5_edges :
+    (edgeOk2 σG5_1 (gC 5) loopC 7 wG5.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wC5`'s leaf 1 to `loC5`. -/
+def σC5_1 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.var 35)), (50, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+/-- `wC5`'s leaf 4 to `rC5`. -/
+def σC5_4 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.var 35)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33))]
+
+theorem wC5_edges :
+    (edgeOk2 σC5_1 (cC 5) (loC 5) 8 wC5.S1 dirtyAll &&
+      callOk2 σC5_4 [(.rax, 44), (.rdx, 45)] [] (cC 5) (rC 5) 7 wC5.S4 dirtyAll [] []) = true := by
+  decide +kernel
+
+/-- `wI5`'s leaf 0 to `cC5`. -/
+def σI5_0 : List (Nat × Sym) := [(37, (.var 37)), (26, (.var 26)), (34, (.var 34)), (35, (.var 35)), (38, (.var 38)), (27, (.var 27)), (36, (.var 36)), (29, (.var 29)), (30, (.var 30)), (31, (.var 31)), (32, (.var 32)), (33, (.var 33)), (40, (.load 5 8 8)), (41, (.load 5 32 8))]
+
+theorem wI5_edges :
+    (edgeOk2 σI5_0 (iC 5) (cC 5) 7 wI5.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wR5`'s leaf 1 to `loopC`. -/
+def σR5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+
+theorem wR5_edges :
+    (edgeOk2 σR5_1 (rC 5) loopC 7 wR5.S0 dirtyAll) = true := by
+  decide +kernel
+
+/-- `wLo5`'s leaf 1 to `loopC`. -/
+def σLo5_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8)))), (25, (.bin .add .W64 (.load 3 56 8) (.bin .shl .W64 (.bin .add .W64 (.load 6 0 4) (.bin .mul .W64 (.load 6 0 4) (.lit 2))) (.lit 4))))]
+
+theorem wLo5_edges :
+    (edgeOk2 σLo5_1 (loC 5) loopC 7 wLo5.S0 dirtyAll) = true := by
+  decide +kernel
+
 
 end
 
