@@ -20,7 +20,8 @@ import all ProverAsm.Contract.Bus.Lanes
 (`Contract/Bus/Callees.lean`) for any stack. Its six blocks run on Kraken's semantics in turn
 (`eventually_of_directives`): the loads (`l_spec`), the zeroing (`z_spec`), the scalars (`s_spec`, the bounds check
 never failing), the reductions (`r_spec`), the products and the stores (`h_spec`), the return (`t_spec`). The memory
-the contract states as bytes is read and written through `Flush.Mem`.
+the contract states as bytes is read and written through `Flush.Mem`. No block touches the direction flag, so the
+final state's is the entry's by `rfl`.
 -/
 
 namespace ProverAsm.Bus.X64.Flush
@@ -265,7 +266,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
   refine block_then hk5 tProg_length (t_spec _ _ _ _ _ v hfin ?_)
   simp only [Kraken.Effects.All]
   obtain ⟨hM, hO, hK⟩ := post_fin (S := S) htot hblkU hVf
-  refine .done _ (.inl ⟨?_, rfl, hM, hO, fun r hr ↦ ?_, hK⟩)
+  refine .done _ (.inl ⟨?_, rfl, hM, hO, ⟨fun r hr ↦ ?_, hK⟩, rfl⟩)
   · show Int64.ofBitVec (BitVec.ofInt 64 v) = retOf m
     rw [retOf, hv]
     rfl
