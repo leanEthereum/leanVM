@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AU
 public import ProverAsm.Model.Merkle.Complete.Finish
+public import ProverAsm.Commit.X64.Keep.Reanchor
 
 /-!
 # `MerkleBuilder::absorb`: `complete`'s entry state
@@ -435,16 +436,28 @@ def absorbProt [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 8) a ∨ InRange (reg m0 .rdi) 328 a ∨
     InRange (gotAddr "memcpy") 8 a
 
+/-- The builder's `OnceLock`, bytes `288` to `312` from `p`: the flags' pointer, their count and the lock's
+state. Other claims set it, and the model's renaming moves the flags' pointer. -/
+def OnceB (p a : BitVec 64) : Prop := p.toNat + 288 ≤ a.toNat ∧ a.toNat < p.toNat + 312
+
+instance (p a : BitVec 64) : Decidable (OnceB p a) := by unfold OnceB; infer_instance
+
+/-- **`absorb`'s regions that a weak return of `complete` keeps**: `absorbProt` but the builder's `OnceLock`. -/
+def absorbProtW [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) : Prop :=
+  InRange (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 8) a ∨ (InRange (reg m0 .rdi) 328 a ∧ ¬ OnceB (reg m0 .rdi) a) ∨
+    InRange (gotAddr "memcpy") 8 a
+
 /-- **A weak return**, from `m` to `m'`: the callee-saved registers and mapped memory kept, the direction flag
 clear and the bytes `Prot` unchanged; nothing of the model. -/
 def RetW (Prot : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   Saved m m' ∧ m'.df = false ∧ ∀ a, Prot a → m'.dmem.get? a = m.dmem.get? a
 
 /-- **`absorb` back at `cC` from a weak return of `complete`** (called at `m`): `absorb`'s cut `cC`, from its
-entry `m0`, with any change outside its regions as outer memory and only the direction flag known. -/
+entry `m0`, with any change outside its regions as outer memory and only the direction flag known. The return
+keeps `absorb`'s regions but the builder's `OnceLock` (`absorbProtW`), which `cC` holds dirty. -/
 def BackW [Host] (k : Nat) (m0 : MachineData) (σ0 : RtState) (S : Nat) (X : BitVec 64 → Prop) (m : MachineData)
     (s : MachineState) : Prop :=
-  RetW (absorbProt m0) m s.data →
+  RetW (absorbProtW m0) m s.data →
     ∃ g', AtF k m0 fsz σ0 S (fun a => X a ∨ ¬ absorbProt m0 a) cC (fun _ d => d.df = false) g' s
 
 /-- **A cut with more outer memory**: `Out'` holds `Out` and no byte of a region the cut does not bear. -/
@@ -461,9 +474,29 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.weakenOut [Host] {k fsz : Nat} {m0 : M
     outer := hout
     born := fun r hr b n hb i hi ↦ (hA.born r hr b n hb i hi).imp_left (hO _) }
 
+/-- `d2` with the bytes `O` of `d1`. -/
+def patchMem (O : BitVec 64 → Prop) [DecidablePred O] (d1 d2 : DataMem) : DataMem :=
+  d2.filter (fun a _ => !decide (O a)) ∪ d1.filter (fun a _ => decide (O a))
+
+theorem patchMem_get (O : BitVec 64 → Prop) [DecidablePred O] (d1 d2 : DataMem) (a : BitVec 64) :
+    (patchMem O d1 d2).get? a = if O a then d1.get? a else d2.get? a := by
+  simp only [patchMem, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_union,
+    Std.ExtHashMap.getElem?_filter']
+  by_cases h : O a
+  · simp [h]; cases d1[a]? <;> rfl
+  · simp [h]; cases d2[a]? <;> rfl
+
+/-- `cC`'s words lie in its frame (region `0`) and `memcpy`'s GOT slot (region `2`). -/
+theorem cC_words : ∀ w ∈ cC.words, (w.r = 0 ∧ w.off + w.n ≤ fsz + 8) ∨ (w.r = 2 ∧ w.off + w.n ≤ 8) := by
+  decide +kernel
+
+theorem cC_memFree : ProverAsm.Commit.X64.Keep.MemFree cC := by decide +kernel
+
 /-- **The call of `complete` gives `absorb`'s weak return** (`BackW`): at a call from a cut `A` of `absorb` whose
 regions are `absorb`'s (`rs3`), to `cC` (`hok`, the cut's writes covered by `cC`'s, `hcov`), every weak return
-of the call lands at `cC` with the outer memory all but `absorb`'s regions (`At2.call_result`). -/
+of the call lands at `cC` with the outer memory all but `absorb`'s regions. The return with the `OnceLock` as at
+the call (`patchMem`) is the callee's (`At2.call_result`); the `OnceLock` is dirty at `cC`, whose template reads
+no memory (`At2.drift`). -/
 theorem backW_of_call [Host] {k : Nat} {m0 : MachineData} {σ0 : RtState} {S : Nat} {X : BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s0 s1 : MachineState}
     {Sy : SState} (hA : AtF k m0 fsz σ0 S X A P g s0) (hm : Match (A.envAt k g s0.data) Sy s1.data)
@@ -475,7 +508,26 @@ theorem backW_of_call [Host] {k : Nat} {m0 : MachineData} {σ0 : RtState} {S : N
     (hret : retOf s1.data = Host.addrOf (k + cC.i)) :
     ∀ s2 : MachineState, s2.pc = retOf s1.data → rspOf s2.data = rspOf s1.data + 8#64 →
       BackW k m0 σ0 S X s1.data s2 := by
-  intro s2 hpc2 hsp2 hw
+  intro s2 hpc2 hsp2 hw0
+  -- the return with the `OnceLock` as at the call
+  let p := reg m0 .rdi
+  let s2p : MachineState := ⟨{ s2.data with dmem := patchMem (OnceB p) s1.data.dmem s2.data.dmem }, s2.pc⟩
+  have hget : ∀ a, s2p.data.dmem.get? a = if OnceB p a then s1.data.dmem.get? a else s2.data.dmem.get? a :=
+    patchMem_get _ _ _
+  have hW : ∀ a, absorbProt m0 a → ¬ OnceB p a → absorbProtW m0 a := fun a ha ho => by
+    rcases ha with ha | ha | ha
+    exacts [.inl ha, .inr (.inl ⟨ha, ho⟩), .inr (.inr ha)]
+  have hw : RetW (absorbProt m0) s1.data s2p.data := by
+    refine ⟨⟨hw0.1.1, fun a ha => ?_⟩, hw0.2.1, fun a ha => ?_⟩
+    · rw [hget]
+      split
+      · exact ha
+      · exact hw0.1.2 a ha
+    · rw [hget]
+      split
+      · rfl
+      · rename_i ho
+        exact hw0.2.2 a (hW a ha ho)
   have hprot : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g s0.data).regions[r]? = some (b, n) →
       ∀ i < n, absorbProt m0 (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦ by
     rw [hreg] at hb
@@ -505,9 +557,36 @@ theorem backW_of_call [Host] {k : Nat} {m0 : MachineData} {σ0 : RtState} {S : N
         · exact ho (.inr (.inl h))
         · exact ho (.inr (.inr h))
         · exact h (hprot r b n hb i hi)
-  refine ⟨_, At2.call_result hA' hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF)
+  have hC := At2.call_result hA' hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF)
     (clim := []) (cp := []) (H' := fun _ _ => False) (P' := fun _ d => d.df = false)
-    (Rc := fun a => ¬ absorbProt m0 a) hok (hpc2.trans hret) hsp2 hw ?_⟩
+    (Rc := fun a => ¬ absorbProt m0 a) hok (st2 := s2p) (hpc2.trans hret) hsp2 hw ?_
+  · -- back to the return itself: it differs only on the `OnceLock`, dirty at `cC`
+    revert hC
+    generalize gC [] [] [] (A.envAt k g s0.data) s2p.data = g'
+    intro hC
+    have hreg2 := rs3_regions hC rfl rfl (d := s2p.data)
+    refine ⟨_, Keep.At2.drift hC cC_memFree (d' := s2.data.dmem) (fun a ha => ?_) (fun a ha => ?_) (fun w hw i hi => ?_)
+      hw0.2.1⟩
+    · rw [hget] at ha
+      split at ha
+      · exact hw0.1.2 a ha
+      · exact ha
+    · rw [hget]
+      split
+      · rename_i ho
+        refine absurd ⟨(1, 288, 312), by simp [cC, dirtyO], reg m0 .rdi, 328, ?_, ho⟩ ha
+        rw [hreg2]
+        rfl
+      · rfl
+    · rw [hget]
+      split
+      · refine hw0.2.2 _ ?_
+        rcases cC_words w hw with ⟨hr, hn⟩ | ⟨hr, hn⟩
+        · rw [hr, Env.base_eq (env := cC.envAt k g' s2p.data) (r := 0) (n := fsz + 8) (by rw [hreg2]; rfl)]
+          exact .inl (Runtime.inRange_add (by omega))
+        · rw [hr, Env.base_eq (env := cC.envAt k g' s2p.data) (r := 2) (n := 8) (by rw [hreg2]; rfl)]
+          exact .inr (.inr (Runtime.inRange_add (by omega)))
+      · rfl
   rintro st2 ⟨⟨hsv, hkept⟩, hdf2, hsame⟩
   refine ⟨⟨by intro a ha; exact hsame a (Classical.byContradiction fun h ↦ ha (.inr (.inl h))),
       fun a ha ↦ .inl (by unfold OutF; exact .inr (.inr (.inr ha))), fun r b n hb i hi h ↦ h (hprot r b n hb i hi),

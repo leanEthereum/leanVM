@@ -18,6 +18,8 @@ cuts whose facts are only the direction flag:
 - `ret_tail`: `absorb`'s return is the sink closure's, after its tail jump (`Sink.Tail`).
 
 `cXa_exitIn` and `cC_exitIn` are the walks confined to sets that hold `complete`'s and `absorb`'s own accesses.
+`DoneRun` is the boundary after such a `lock xadd`; `DoneRun.ret` its run to the call's return, `DoneRun.stable`
+its survival of other claims' writes.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -218,6 +220,12 @@ theorem ret_tail {m m1 : MachineData} (ht : Sink.Tail m m1) {s : MachineState}
 
 end
 
+/-- `cXa`'s template reads no memory. -/
+theorem cXa_memFree : MemFree Complete.cXa := by decide +kernel
+
+/-- `cXa`'s words lie in `complete`'s frame (region `0`). -/
+theorem cXa_words : ∀ w ∈ Complete.cXa.words, w.r = 0 ∧ w.off + w.n ≤ Complete.fsz + 8 := by decide +kernel
+
 /-! ## The call after an arrival short of its unit -/
 
 section
@@ -227,9 +235,10 @@ variable [Host] {rt : Runtime} {S : Nat} {Rd Wr : BitVec 64 → Prop} {m : Machi
 and `Wr`: after the closure's tail jump to `absorb` at `m1` (with `absorb`'s precondition there, which reads only
 `m1`), `absorb`'s call of `complete` from `C.m0` (`PreC`), whose weak returns land at `absorb`'s `cC`
 (`Absorb.BackW`), the machine at `complete`'s `cXa` with any outer memory and only the direction flag known, the
-counter's old value plus the arrival short of the unit; `absorb`'s regions as at `C.m0` and off `complete`'s
-stack, which is within the call's; `complete`'s accesses and `absorb`'s regions within `Rd`, `complete`'s writes
-and `absorb`'s stack within `Wr`. The run from here reads no byte of the model. -/
+counter's old value plus the arrival short of the unit; `absorb`'s regions but the builder's `OnceLock`
+(`Absorb.absorbProtW`) as at `C.m0` and off `complete`'s stack, which with its return slot is within the call's;
+`complete`'s accesses and `absorb`'s regions within `Rd`, `complete`'s writes and `absorb`'s stack within `Wr`.
+The run from here reads no byte of the model. -/
 def DoneRun (rt : Runtime) (S : Nat) (Rd Wr : BitVec 64 → Prop) (m : MachineData) (st : MachineState) : Prop :=
   ∃ (m1 : MachineData) (ka kq lanes : Nat) (σA : RtState) (st0 : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done0 : Nat → Bool) (first : Nat) (xs : List K)
@@ -242,8 +251,8 @@ def DoneRun (rt : Runtime) (S : Nat) (Rd Wr : BitVec 64 → Prop) (m : MachineDa
       Absorb.BackW ka m1 σA S (Absorb.Xa m1 st0 np up ups fp) C.m0 s2) ∧
     At2 kq C.m0 Complete.fsz Out Hc Complete.cXa (fun _ d => d.df = false) g st ∧
     (g 44).toNat + (g 38).toNat < 2 ^ 64 ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat ∧
-    (∀ a, Absorb.absorbProt m1 a → st.data.dmem.get? a = C.m0.dmem.get? a ∧ ¬ scratch C.m0 C.S a) ∧
-    (∀ q, scratch C.m0 C.S q → scratchRet m S q) ∧
+    (∀ a, Absorb.absorbProtW m1 a → st.data.dmem.get? a = C.m0.dmem.get? a ∧ ¬ scratch C.m0 C.S a) ∧
+    (∀ q, scratchRet C.m0 C.S q → scratchRet m S q) ∧
     (∀ q, Complete.completeRd C q ∨ Absorb.absorbProt m1 q → Rd q) ∧
     (∀ q, Complete.completeWr C q ∨ scratchRet m1 S q → Wr q)
 
@@ -261,7 +270,7 @@ theorem DoneRun.ret (h : DoneRun rt S Rd Wr m st) :
   refine (cXa_exitR (c := C) (tr := SegStepIn Host.exe rt Rd Wr) (fun s P h ↦ Or.inl (Complete.lift_step0In
       (rt := rt) (fun q hq ↦ hRd q (.inl hq)) (fun q hq ↦ hWr q (.inl hq)) s P h)) hpq hp hA hdf h64 hne).bindR
     fun s2 ⟨hpc2, hrsp2, hsv2, hdf2, hmem2⟩ ↦ ?_
-  have hw : Absorb.RetW (Absorb.absorbProt m1) C.m0 s2.data :=
+  have hw : Absorb.RetW (Absorb.absorbProtW m1) C.m0 s2.data :=
     ⟨hsv2, hdf2, fun a ha ↦ (hmem2 a (hprot a ha).2).trans (hprot a ha).1⟩
   obtain ⟨g', hA'⟩ := hKw s2 hpc2 hrsp2 hw
   refine (cC_exitP (tr := SegStepIn Host.exe rt Rd Wr) (fun s P h ↦ .inl (.inl (step1Acc_iff.mp
@@ -274,7 +283,63 @@ theorem DoneRun.ret (h : DoneRun rt S Rd Wr m st) :
     unfold scratchRet at hq ⊢
     rw [Sink.rspOf_tail ht]
     exact hq
-  rw [hmem3 q hq1, hmem2 q fun h ↦ hq (hsc q h)]
+  rw [hmem3 q hq1, hmem2 q fun h ↦ hq (hsc q (Finish.scratch_ret h))]
+
+/-- **`DoneRun` survives a change of memory** that keeps mapped memory mapped and the call's stack, the
+builder but its `OnceLock` and `memcpy`'s GOT slot (`SinkCodeSteps.stable`): `cXa` re-anchored on the same
+entry (`At2.reanchorAt`; its template reads no memory, its words are on the call's stack), with all but its
+regions as outer memory. -/
+theorem DoneRun.stable (h : DoneRun rt S Rd Wr m st) {M' : DataMem} (hk : Kept st.data.dmem M')
+    (hstk : ∀ q, scratchRet m S q → M'.get? q = st.data.dmem.get? q)
+    (hbld : ∀ q, InRange (word m.dmem (reg m .rdi)) 328 q → ¬ Absorb.OnceB (word m.dmem (reg m .rdi)) q →
+      M'.get? q = st.data.dmem.get? q)
+    (hgot : ∀ q, InRange (gotAddr "memcpy") 8 q → M'.get? q = st.data.dmem.get? q) :
+    DoneRun rt S Rd Wr m ⟨{ st.data with dmem := M' }, st.pc⟩ := by
+  obtain ⟨m1, ka, kq, lanes, σA, st0, np, up, ups, fp, done0, first, xs, C, Out, Hc, g, hpa, hpq, ht, hpre, hS,
+    hp, hKw, hA, h64, hne, hprot, hsc, hRd, hWr⟩ := h
+  have h17 : g 17 = rspOf C.m0 - BitVec.ofNat 64 Complete.fsz := hA.fixed.base_eq
+  have hreg : ∀ r, (Complete.cXa.regions g)[r]? = (Complete.rs2[r]?).map fun p : Nat × Nat => (g p.1, p.2) :=
+    Cut.regions_get _ _
+  -- the frame of `complete`, return slot included, is the call's stack
+  have hfr : ∀ q, InRange (g 17) (Complete.fsz + 8) q → M'.get? q = st.data.dmem.get? q := fun q hq => by
+    obtain ⟨i, hi, rfl⟩ : ∃ i < Complete.fsz + 8, q = g 17 + BitVec.ofNat 64 i := ⟨_, hq, eq_add_of_inRange hq⟩
+    refine hstk _ (hsc _ ?_)
+    rw [h17]
+    exact hp.frame_scratch hi
+  have hA' := At2.reanchorAt hA cXa_memFree (dA := C.m0.dmem) (H' := fun _ _ => True)
+    (P' := fun _ d => d.df = false)
+    (Out' := fun a => ¬ (InRange (g 17) (Complete.fsz + 8) a ∨ InRange (g 5) 328 a)) hk (hA.kept.trans hk)
+    (fun a ha => absurd (.inl trivial) ha) (fun w hw i hi => ?_) hA.fixed.ret.symm (fun r b n hb _ i hi => ?_)
+    (fun r hr => by simp [Complete.cXa] at hr) hA.p
+  · refine ⟨m1, ka, kq, lanes, σA, st0, np, up, ups, fp, done0, first, xs, C, _, _, g, hpa, hpq, ht, hpre, hS,
+      hp, hKw, hA', h64, hne, fun a ha => ⟨?_, (hprot a ha).2⟩, hsc, hRd, hWr⟩
+    refine Eq.trans ?_ (hprot a ha).1
+    rcases ha with ha | ⟨ha, ho⟩ | ha
+    · obtain ⟨i, hi, rfl⟩ : ∃ i < Absorb.fsz + 8, a = rspOf m1 - BitVec.ofNat 64 Absorb.fsz + BitVec.ofNat 64 i :=
+        ⟨_, ha, eq_add_of_inRange ha⟩
+      refine hstk _ ?_
+      have := Absorb.frame_scratchRet hpre hS hi
+      unfold scratchRet at this ⊢
+      rwa [← Sink.rspOf_tail ht]
+    · rw [ht.2.2.1] at ha ho
+      exact hbld a ha ho
+    · exact hgot a ha
+  · obtain ⟨hr, hn⟩ := cXa_words w hw
+    rw [hr, Env.base_eq (env := Complete.cXa.envAt kq g st.data) (r := 0) (b := g 17) (n := Complete.fsz + 8)
+      (by rw [show (Complete.cXa.envAt kq g st.data).regions = Complete.cXa.regions g from rfl, hreg]; rfl)]
+    exact hfr _ (Runtime.inRange_add (by omega))
+  · rw [hreg] at hb
+    match r, hb with
+    | 0, hb =>
+      simp only [Complete.rs2, List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact fun h => h (.inl (Runtime.inRange_add hi))
+    | 1, hb =>
+      simp only [Complete.rs2, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+        Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact fun h => h (.inr (Runtime.inRange_add hi))
+    | r + 2, hb => simp [Complete.rs2] at hb
 
 end
 
@@ -284,6 +349,7 @@ end
 #guard_axioms cC_exitR
 #guard_axioms cC_exitP
 #guard_axioms DoneRun.ret
+#guard_axioms DoneRun.stable
 #guard_axioms ret_tail
 
 end ProverAsm.Commit.X64.Keep
