@@ -15,9 +15,10 @@ public import ProverAsm.Bus.X64.Products.Step
   the bytes, the entry's openings, the proof's block the entry's or one handed out during the call
   (`Handed`, as `PsPost` has it at the return).
 - `PR`: what every cut from `rt` (`.LBB384_148`, directive 1207) on carries: `Base`, `D`, `IN_TASK`'s
-  address (ghost 41), at the runtime's `σ` the live blocks the call may not take kept, the pool ready,
+  address (ghost 41), at the runtime's `σ` the live blocks the call may not take kept, the pool ready (`PoolNow`),
   the three clones of the `ones`, the transcript (`PsAt`, `Rest`) and the three trees' layers
   (`LayersAt`, ghosts `120 + 3 t` on); `PRt`, `rt`'s, with the transcript as at the entry.
+- `RootsAt`, `LanesAt`: the roots in memory (at `R.hd2`), their lanes as ghosts (from `R.cp` on).
 - `PR.stack`: `PR` across writes to the stack (the frame, the local area, the return slot), its
   ghosts kept: every byte it reads is the runtime's at the entry, not data memory then, an
   argument's, the round constants' or in a block handed out during the call (`Products.new_not_stack`,
@@ -90,7 +91,8 @@ def PsAt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) 
 `productsA`, the `ProverState` holding the sponge `held` (`sp`, or within a send the sponge whose
 `observed` is `sp`'s): `Base`, `D` (ghost 26) below `64`, `IN_TASK`'s address (ghost 41) the dispatcher's; at
 the runtime's `σ` the live blocks kept but those the call may take (the `Leaves`', the proof's, the
-scratches' lines), the pool ready, the three clones of the `ones`, the `ProverState` (`PsAt`), and
+scratches' lines), the pool ready with the scratches' lines now (`PoolNow`), the three clones of
+the `ones`, the `ProverState` (`PsAt`), and
 tree `t`'s layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`: cap, pointer, length) those of
 the product tree of its leaves. -/
 structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
@@ -101,8 +103,8 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   D64 : a.D < 64
   task : g taskG = sc.tbs 0 + dtpoff
   rest : Rest a k sp bytes
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
-    PoolReady σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
+    PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
     ∀ t : Fin 3, LayersAt σ0 m0 a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val)) (g (122 + 3 * t.val))
@@ -112,6 +114,14 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
 abbrev PRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) : (Nat → BitVec 64) → MachineData → Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (productsA a.D a.P) a.ps.sponge [] a.ps.sponge
+
+/-- **The roots in memory** (at `R.hd2`): tree `t`'s at ghost `132 + t`. -/
+def RootsAt (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∀ t : Fin 3, EsAt d.dmem (g (132 + t.val)) [root a t]
+
+/-- **The roots' lanes** (from `R.cp` on): limb `j` of tree `t`'s root at ghost `135 + 3 t + j`. -/
+def LanesAt (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
+  ∀ t j : Fin 3, g (135 + 3 * t.val + j.val) = ((root a t).limb j).lane.toBitVec
 
 /-! ## Across writes to the stack -/
 
@@ -240,12 +250,12 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y := fun y hy hr => new_not_stack hpre hy (hR y hr)
   have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
-  have hrt' := rtAt_stack hpre hrt hs hk hR
+  have hrt' := rtAtM_stack hpre hrt hs hk hR
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest,
-    σ, hrt', hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
+    σ, hrt', hlive, Products.PoolNow.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
     fun t => ?_⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
-    exact E.CloneOk.stack hpre (hcl t) hrt' hk hs hR
+    exact (hcl t).keep hk hs (fun x hx _ _ hr => new_not_stack hpre hx (hR x hr)) (fun _ h => h) hrt'.2.1.1.1
   · have ht := t.isLt
     rw [hg _ (.inr (.inr (.inr ⟨by omega, by omega⟩))), hg (121 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩))),
       hg (122 + 3 * t.val) (.inr (.inr (.inr ⟨by omega, by omega⟩)))]

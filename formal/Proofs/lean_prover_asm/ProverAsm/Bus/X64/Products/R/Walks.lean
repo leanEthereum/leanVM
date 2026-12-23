@@ -39,6 +39,9 @@ namespace R
 /-- The ranges the leaves of `R` and `LH` write. -/
 def lims : List (Nat × Nat × Nat) := [(8, 0, 3072), (9, 0, 8), (own 0, 0, 288), (own 1, 0, 24)]
 
+/-- The ranges the roots' leaves write: the local area and its return slot. -/
+def stk : List (Nat × Nat × Nat) := [(8, 0, 3072), (9, 0, 8)]
+
 /-- `duplex(out, fs)`'s ranges: the challenge at `672(%rsp)`, the `FiatShamirState` (`ps`'s first
 240 bytes). -/
 def duplexLim : List (Nat × Nat × Nat) := [(8, 672, 696), (own 0, 0, 240)]
@@ -48,6 +51,9 @@ def reserveLim : List (Nat × Nat × Nat) := [(own 0, 240, 256)]
 
 /-- A word of `ps` (own region 0). -/
 def ldp (o : Nat) : Sym := .load (own 0) o 8
+
+/-- The roots' lanes: `135 + 3 t + j`, lane `j` of tree `t`'s root. -/
+def rootsσ : List (Nat × Sym) := (List.range 9).map fun k => (135 + k, .load (own (3 + k / 3)) (8 * (k % 3)) 8)
 
 /-- The edges into a push's head: the proof's length (ghost 145) and its end (ghost `g`). -/
 def pushσ (g : Nat) : List (Nat × Sym) := [(145, ldp 256), (g, .bin .add .W64 (ldp 248) (ldp 256))]
@@ -72,20 +78,17 @@ public section
 /-! ## The roots -/
 
 /-- `rt → hd`: the root layers' `Vec`s at `ptr_t + 24 D`. -/
-theorem okRtHd : edgeOk2 [(129, hdr 0), (130, hdr 1), (131, hdr 2)] rt hd 25 wkRt.S1 lims = true := by
+theorem okRtHd : edgeOk2 [(129, hdr 0), (130, hdr 1), (131, hdr 2)] rt hd 25 wkRt.S1 stk = true := by
   heavy_decide
 
 /-- `hd → hd2`: the roots at the `Vec`s' pointers. -/
 theorem okHdHd2 :
     edgeOk2 [(132, .load (own 0) 8 8), (133, .load (own 1) 8 8), (134, .load (own 2) 8 8)] hd hd2 27
-      wkHd.S1 lims = true := by
+      wkHd.S1 stk = true := by
   heavy_decide
 
-/-- The roots' lanes: `135 + 3 t + j`, lane `j` of tree `t`'s root. -/
-def rootsσ : List (Nat × Sym) := (List.range 9).map fun k => (135 + k, .load (own (3 + k / 3)) (8 * (k % 3)) 8)
-
 /-- `hd2 → cp`: the roots copied. -/
-theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 25 wkHd2.S4 lims = true := by heavy_decide
+theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 25 wkHd2.S4 stk = true := by heavy_decide
 
 /-! ## The first push: the root of tree 0 -/
 
