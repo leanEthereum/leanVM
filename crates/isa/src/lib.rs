@@ -3,9 +3,11 @@
 //! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
 //! [`Stats`].
+//! [`disassemble`] renders bytecode.
 //! [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, prover and benchmarks print.
 //! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
+mod disassemble;
 mod export_hints;
 mod keccak;
 mod pretty;
@@ -13,6 +15,7 @@ mod program;
 mod stats;
 mod text;
 
+pub use disassemble::disassemble;
 pub use keccak::{
     KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
 };

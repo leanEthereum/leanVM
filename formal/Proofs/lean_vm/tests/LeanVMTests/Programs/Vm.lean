@@ -3,7 +3,7 @@ import LeanVMTests.Programs.Support
 /-!
 # The programs of the VM's and the prover's tests
 
-Each proved, run or refused by `crates/zkdsl/tests/suite/vm.rs` and `vm_proofs.rs`, which say
+Each proved, run or refused by `crates/prover/lean_vm_core/tests/suite/vm.rs` and `vm_proofs.rs`, which say
 what each run computes and what it must report; the public input and streams are the tests' own.
 -/
 
@@ -15,7 +15,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl LeanVMTests.Programs
 def bare (name : String) (body : B Unit) (fns : List (String × List GFn) := []) : TestProgram :=
   { name, program := ("main", [mainOf body]) :: fns }
 
-/-- Lane `i` of the transcript's seed in `crates/zkdsl/tests/suite/vm.rs`: `0x9e3779b97f4a7c15·(i + 1)` mod `2^64`. -/
+/-- Lane `i` of the transcript's seed in `crates/prover/lean_vm_core/tests/suite/vm.rs`: `0x9e3779b97f4a7c15·(i + 1)` mod `2^64`. -/
 def seedLane (i : Nat) : Nat := 0x9e3779b97f4a7c15 * (i + 1) % 2 ^ 64
 
 /-- One step of the guest's Fiat-Shamir transcript, as `fiat_shamir_prover::FiatShamirState` takes it: a sponge

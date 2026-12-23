@@ -17,7 +17,7 @@ import Mathlib.Tactic.FinCases
 /-!
 # The sponge, as commands
 
-`keccak_cells cells out` and `keccak a b out` (`crates/zkdsl/zkDSL.md`) hash the
+`keccak_cells cells out` and `keccak a b out` (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`) hash the
 bytes of their message cells with Keccak-256 and write the digest's first one or two cells. The
 builder emits a chain of `KECCAK` instructions for them (`B.keccakCells`, as
 `LeanVM.Core.Value.KeccakSponge` transcribes it): the message's `16 m` bytes padded

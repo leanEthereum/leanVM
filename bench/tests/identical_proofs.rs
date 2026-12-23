@@ -146,12 +146,15 @@ fn program(
     })
 }
 
-/// The compiler's test programs, as the Lean back end compiled them (`crates/zkdsl/tests/compiled/<name>.txt`), with
+/// The compiler's test programs, as the Lean back end compiled them (`crates/prover/lean_vm_core/tests/compiled/<name>.txt`), with
 /// the inputs they declare (`<name>.inputs`: `public A B`, then `witness NAME W…` per stream entry, each word the decimal
 /// integer of its three limbs) and with a wrong public input, in every tier, at every rate.
 #[test]
 fn compiler_programs_prove_identically() {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/zkdsl/tests/compiled");
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../crates/prover/lean_vm_core/tests/compiled"
+    );
     let mut paths: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())

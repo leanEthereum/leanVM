@@ -3,7 +3,7 @@ import LeanVMTests.Programs.Support
 /-!
 # The compiler's test programs
 
-Small programs over the guest language's runtime constructs (branches, `match` and dispatch, loops in the exponent, Keccak, hints), each proved and verified by the Rust prover on the public input it publishes (`crates/zkdsl/tests/suite/inputs.rs`) and run by the interpreter on it (`LeanVMTests.Programs.Run`). `+` on words is `XOR`, and `g = 2`, so `3·g = 6`. Each writes its program as the notation reads (`crates/zkdsl/zkDSL.md`); where a value is bound before a branch or a call, it is because the program was compiled so, which its committed compilation pins.
+Small programs over the guest language's runtime constructs (branches, `match` and dispatch, loops in the exponent, Keccak, hints), each proved and verified by the Rust prover on the public input it publishes (`crates/prover/lean_vm_core/tests/suite/inputs.rs`) and run by the interpreter on it (`LeanVMTests.Programs.Run`). `+` on words is `XOR`, and `g = 2`, so `3·g = 6`. Each writes its program as the notation reads (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`); where a value is bound before a branch or a call, it is because the program was compiled so, which its committed compilation pins.
 -/
 
 namespace LeanVMTests.Programs.Basic

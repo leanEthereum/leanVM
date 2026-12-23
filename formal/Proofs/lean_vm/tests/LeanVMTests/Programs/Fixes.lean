@@ -4,7 +4,7 @@ import LeanVMTests.Programs.Support
 # Programs a compiler can get wrong
 
 Written with the builder: a fused `match`'s selector before its shared arguments, a `HeapBuf` after a
-branch or a call, and values sharing a cell across branches and arms. `crates/zkdsl/tests/suite/fixes.rs` runs each,
+branch or a call, and values sharing a cell across branches and arms. `crates/prover/lean_vm_core/tests/suite/fixes.rs` runs each,
 as the back end
 compiles it, on the Rust executor; `LeanVMTests.Programs.FixesRun` runs each on the interpreter;
 `LeanVMTests.Compiler.Hoist` checks where the back end puts the reservations and what it rejects.
@@ -370,7 +370,7 @@ def copyFailing : TestProgram :=
     B.assertEq (← B.add a b) v
     return [.v v.v]
 
-/-- The programs that compile, run by `crates/zkdsl/tests/suite/fixes.rs`. -/
+/-- The programs that compile, run by `crates/prover/lean_vm_core/tests/suite/fixes.rs`. -/
 def all : List TestProgram :=
   [selectorFirst "fused_match_selector_first" true false,
     selectorFirst "fused_match_arguments_first" true true,

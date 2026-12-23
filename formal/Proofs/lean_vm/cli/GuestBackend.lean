@@ -22,7 +22,7 @@ Run from `formal/Proofs/lean_vm`.
   main's front-end fixes (`Programs.Fixes`), each in
   the line format of `crates/isa/src/text.rs`, as `DIR/<name>.txt`, with its public input and
   witness streams as `DIR/<name>.inputs`: what the Rust tests and the benchmark load (`DIR` is
-  `crates/zkdsl/tests/compiled/` when not given). `export snippets [DIR] [--check]` writes the
+  `crates/prover/lean_vm_core/tests/compiled/` when not given). `export snippets [DIR] [--check]` writes the
   aggregation tests' snippets (`LeanVMTests.Programs.Snippets`: a `main` over the guest's
   functions) to `crates/aggregation/snippets/`. Only the source lines a program marks by hand
   (`B.line`) are written: with the guest's, an edit that moves its lines would change the snippets.
@@ -100,7 +100,7 @@ open GuestBackend in
 def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   match args.filter (· != "--check") with
-  | ["export", "programs"] => exportAll "programs" testPrograms "../../../crates/zkdsl/tests/compiled" check
+  | ["export", "programs"] => exportAll "programs" testPrograms "../../../crates/prover/lean_vm_core/tests/compiled" check
   | ["export", "snippets"] => exportAll "snippets" snippets "../../../crates/aggregation/snippets" check
   | ["export", "programs", dir] => exportAll "programs" testPrograms dir check
   | ["export", "snippets", dir] => exportAll "snippets" snippets dir check

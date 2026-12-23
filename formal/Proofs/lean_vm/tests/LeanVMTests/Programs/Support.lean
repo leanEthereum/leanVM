@@ -8,7 +8,7 @@ A test program is an embedded program (a program list, `Dsl.Program.assemble`), 
 its run publishes and the witness streams its hints read. `lake exe guest-backend export programs`
 compiles each one and writes `DIR/<name>.txt` (the program in the line format of
 `crates/isa/src/text.rs`) and `DIR/<name>.inputs` (its public input and streams, `inputsText`),
-which the Rust tests read. The programs are written in the guest's notation (`LeanVM.Dsl.Notation`, `crates/zkdsl/zkDSL.md`), outside the guest's namespace, so their `do` blocks record no source lines; a program marks one by hand (`B.line n`).
+which the Rust tests read. The programs are written in the guest's notation (`LeanVM.Dsl.Notation`, `formal/Proofs/lean_vm/LeanVM/Dsl/README.md`), outside the guest's namespace, so their `do` blocks record no source lines; a program marks one by hand (`B.line n`).
 -/
 
 namespace LeanVMTests.Programs

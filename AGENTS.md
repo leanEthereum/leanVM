@@ -19,8 +19,7 @@ Everything else, leaves first (the shared crates):
 | ----- | ---- |
 | `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
-| `isa` | the instruction set, `Program`, a proof's `Stats` |
-| `zkdsl` | the disassembler; `zkDSL.md` is the Lean guest language's guide; its tests run the Lean-compiled test programs on the prover |
+| `isa` | the instruction set, `Program`, the disassembler, a proof's `Stats` |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
@@ -28,7 +27,7 @@ Everything else, leaves first (the shared crates):
 | `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
 
-- `guests/lean_ethereum.digest`: the digest of the compiled guest; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`crates/zkdsl/zkDSL.md`).
+- `guests/lean_ethereum.digest`: the digest of the compiled guest; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`).
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
@@ -38,7 +37,7 @@ Everything else, leaves first (the shared crates):
 
 Rules:
 
-- Shared crates prove only through `dispatch::TieredProver`; `zkdsl`'s tests prove with `lean_vm_core::cpu::prove`.
+- Shared crates prove only through `dispatch::TieredProver`.
 - `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
@@ -52,7 +51,7 @@ Rules:
 - **`crates/verifier`'s verdict or the proof's bytes**: the port `formal/Bridge/rustc_vm/vm`, its pinned assembly (`formal/Bridge/rustc_vm/build.sh --pin`) and the machine-code proofs (`formal-vm-asm-repair`). Until the port is in sync, the machine-code theorems do not establish correctness against the changed verifier, and the Linux bindings can reject proofs it accepts.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The guest or the Lean back end** (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, `formal/Proofs/lean_vm/LeanVM/Compiler/`): if the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`. An edit that only moves its source lines, or a changed Rust placeholder, changes the compiled guest too: `formal/Proofs/lean_vm/scripts/guest-artifact --digest`.
-- **A test program** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`: `Basic.lean` with its public input and streams, `Vm.lean`, `Chain.lean`, `Fixes.lean`): its compilation and inputs (`crates/zkdsl/tests/compiled/<name>.txt`, `.inputs`), written by `lake exe guest-backend export programs`; the counts in `tests/LeanVMTests/Programs/Run.lean` and `crates/zkdsl/tests/suite/inputs.rs`.
+- **A test program** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`: `Basic.lean` with its public input and streams, `Vm.lean`, `Chain.lean`, `Fixes.lean`): its compilation and inputs (`crates/prover/lean_vm_core/tests/compiled/<name>.txt`, `.inputs`), written by `lake exe guest-backend export programs`; the counts in `tests/LeanVMTests/Programs/Run.lean` and `crates/prover/lean_vm_core/tests/suite/inputs.rs`.
 - **An aggregation test's snippet** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Snippets.lean`): its compilation `crates/aggregation/snippets/<name>.txt`, written by `lake exe guest-backend export snippets`, and its name in `crates/aggregation/src/tests.rs`'s `guest_snippet`.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.
@@ -71,7 +70,7 @@ cargo machete --with-metadata     # unused dependencies
 ```
 
 - Run anything touching the VM in `--release`.
-- One test binary per crate: a new `zkdsl` integration test is a module of `tests/suite/main.rs`.
+- One test binary per crate: a new `lean_vm_core` integration test, such as one on a compiled test program, is a module of its `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against the build's own (`target-cpu=generic` on aarch64).
 - Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
@@ -141,7 +140,7 @@ The guest:
 - Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
 - It verifies proofs of itself, so it is compiled to a fixed point on its own size, by a compiler written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`). The compiler is not trusted: the theorems are about the bytecode, and Lean's kernel checks that each compiled function computes what its core IR does (`GuestChecks`, `formal/AGENTS.md`, "lean_vm").
 - Its output, `guests/lean_ethereum.compiled`, is not committed, but its digest is (`guests/lean_ethereum.digest`). Building `aggregation` takes the file `LEANVM_GUEST_ARTIFACT` names. Else, with elan and python3, it compiles the guest when an input changed. Else it downloads the file of the committed digest from the release `guest-artifacts`, which `rust.yml` fills from `main`. `unified_guest` loads only the file of the committed digest, and only if it was compiled at this tree's placeholders.
-- To change the guest, install elan (without it an edit has no effect), edit `formal/Proofs/lean_vm/LeanVM/Guest/Program/` (guide: `crates/zkdsl/zkDSL.md`), then follow "Changing the spec" in `formal/AGENTS.md`. To only run the edited guest, `formal/Proofs/lean_vm/scripts/guest-artifact --digest` is enough. If a check refuses a function, follow "When a guest function's placed check fails" there.
+- To change the guest, install elan (without it an edit has no effect), edit `formal/Proofs/lean_vm/LeanVM/Guest/Program/` (guide: `formal/Proofs/lean_vm/LeanVM/Dsl/README.md`), then follow "Changing the spec" in `formal/AGENTS.md`. To only run the edited guest, `formal/Proofs/lean_vm/scripts/guest-artifact --digest` is enough. If a check refuses a function, follow "When a guest function's placed check fails" there.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.
@@ -163,7 +162,7 @@ The guest:
 
 - Prose follows [`CONTRIBUTING.md`](CONTRIBUTING.md), "Writing": the specification's symbols and labels (`M1` to `M3`, `D3`), comments (`D1` to `D4`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C7`), punctuation and wrapping (`P1` to `P3`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
 - Commit only tests useful against future regressions.
-- Never commit what a script can write: gitignore it and generate it before use, as `.gitignore` does for `formal/`. Except what cargo reads before any script runs, which CI checks: `generate.sh`'s output, and the compiled test programs and snippets (`crates/zkdsl/tests/compiled/`, `crates/aggregation/snippets/`). CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
+- Never commit what a script can write: gitignore it and generate it before use, as `.gitignore` does for `formal/`. Except what cargo reads before any script runs, which CI checks: `generate.sh`'s output, and the compiled test programs and snippets (`crates/prover/lean_vm_core/tests/compiled/`, `crates/aggregation/snippets/`). CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
 - `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
 
 ## Skills

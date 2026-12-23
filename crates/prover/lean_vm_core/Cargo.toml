@@ -18,5 +18,6 @@ verifier.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+keccak256.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
 rand.workspace = true

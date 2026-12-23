@@ -151,7 +151,7 @@ guest_fn main : Unit := do
   hint_witness fiatShamirIv "fiat_shamir_iv"
   let iv0 := fiatShamirIv[0]
   let iv1 := fiatShamirIv[1]
-  -- Every HeapBuf's size is computed before the first call (zkDSL.md, where a buffer is reserved).
+  -- Every HeapBuf's size is computed before the first call (`Dsl/README.md`, where a buffer is reserved).
   let lxTableSize ← val (lxSlotsG ^ CLAIM_CELLS)
   let leanSphincsTableSize ← val (leanSphincsSlotsG ^ CLAIM_CELLS)
   let daDigestsSize ← val ((nChildrenG * GEN) ^ 2)

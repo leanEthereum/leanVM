@@ -16,7 +16,7 @@ public import LeanVM.Core.Word
 /-!
 # Reference functions
 
-The guest language (`crates/zkdsl/zkDSL.md`) has two stages. Its compile-time stage (`Nat`
+The guest language (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`) has two stages. Its compile-time stage (`Nat`
 parameters, Lean's `for` and `if`, integer arithmetic) is evaluated by Lean; its runtime stage is what is left: reads
 and stores of memory words, write-once frame cells, the Keccak builtins and branches on a word.
 

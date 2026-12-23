@@ -151,7 +151,7 @@ part_programs() {
   # The test programs and the aggregation tests' snippets, as the Rust tests, the benchmark and the fixtures load them.
   step "programs: the test programs compiled (guest-backend export programs, export snippets)"
   lakebuild guest-backend
-  capped .lake/build/bin/guest-backend export programs ../../../crates/zkdsl/tests/compiled ${check[@]+"${check[@]}"}
+  capped .lake/build/bin/guest-backend export programs ../../../crates/prover/lean_vm_core/tests/compiled ${check[@]+"${check[@]}"}
   capped .lake/build/bin/guest-backend export snippets ../../../crates/aggregation/snippets ${check[@]+"${check[@]}"}
 }
 

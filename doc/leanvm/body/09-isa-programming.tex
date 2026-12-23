@@ -1,7 +1,7 @@
 % !TeX root = ../drafts/09-isa-programming.tex
 \section{ISA programming}\label{sec:isa-programming}
 
-How the guest's compiler (\path{formal/Proofs/lean_vm/LeanVM/Compiler}, on the core IR of the guest written in the DSL embedded in Lean, \path{formal/Proofs/lean_vm/LeanVM/Dsl}; the language's guide in \path{crates/zkdsl/zkDSL.md}) programs the six-instruction ISA. Two themes run through every pattern: \emph{write-once memory is an assertion mechanism} (a second write of a cell is an equality check, an unwritten cell is prover-chosen), and \emph{indices live in the exponent} (a logical index $i$ is the element $\gen^{i}$, so incrementing, offsetting, and address formation are single field multiplications).
+How the guest's compiler (\path{formal/Proofs/lean_vm/LeanVM/Compiler}, on the core IR of the guest written in the DSL embedded in Lean, \path{formal/Proofs/lean_vm/LeanVM/Dsl}; the language's guide in \path{formal/Proofs/lean_vm/LeanVM/Dsl/README.md}) programs the six-instruction ISA. Two themes run through every pattern: \emph{write-once memory is an assertion mechanism} (a second write of a cell is an equality check, an unwritten cell is prover-chosen), and \emph{indices live in the exponent} (a logical index $i$ is the element $\gen^{i}$, so incrementing, offsetting, and address formation are single field multiplications).
 
 \subsection{Hints}\label{sec:prog-hints}
 

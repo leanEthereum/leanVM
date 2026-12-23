@@ -96,7 +96,7 @@ pub(super) fn parse(text: &str) -> Result<Program, String> {
         for (name, entry, len) in ranges {
             dump += &format!("# fn {entry:>7}..{:<7} {name}\n", entry + len);
         }
-        dump += &zkdsl::disassemble(&program.prog);
+        dump += &isa::disassemble(&program.prog);
         std::fs::write(&path, dump).expect("write DBG_DISASM");
     }
     Ok(program)

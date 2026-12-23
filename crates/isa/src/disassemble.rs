@@ -1,34 +1,31 @@
-//! A bytecode disassembler ([`disassemble`]), for the programs the Lean back end compiles
-//! (`formal/Proofs/lean_vm/LeanVM/Compiler/`).
+//! A bytecode disassembler, for the `DBG_DISASM` dump of the guest.
 
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use field::{F64, F192, G, as_base};
-use isa::pretty_integer;
-use isa::{DerefMode, Op};
+use verifier::{E, K};
 
-mod field;
+use crate::{DerefMode, Op, pretty_integer};
 
 /// Render compiled bytecode as a human-readable disassembly. `fp[k]` is the cell
 /// `m[fp·gᵏ]` (frame offset `k`); `*(p·gᵝ)` is the dereferenced cell. `SET`
 /// constants that are small g-powers (code addresses, indices) show as `gʲ`.
 pub fn disassemble(prog: &[Op]) -> String {
     // Reverse index for small g-powers, to pretty-print code addresses/indices.
-    let mut gmap: HashMap<F64, usize> = HashMap::new();
-    let mut acc = F64::ONE;
+    let mut gmap: HashMap<K, usize> = HashMap::new();
+    let mut acc = K::ONE;
     for j in 0..(prog.len() + 512) {
         gmap.entry(acc).or_insert(j);
-        acc = acc * G;
+        acc = acc * K(2);
     }
     // A machine word is 192-bit; K-valued immediates (both high limbs zero) may be small
     // g-powers (code addresses, indices), shown as `gʲ`.
-    let kfmt = |k: F192| match as_base(k) {
-        Some(lo) => match gmap.get(&lo) {
+    let kfmt = |k: E| match (k.c1, k.c2) {
+        (0, 0) => match gmap.get(&K(k.c0)) {
             Some(j) => format!("g^{j}"),
-            None => format!("0x{:016x}", lo.0),
+            None => format!("0x{:016x}", k.c0),
         },
-        None => format!("0x{:016x}{:016x}{:016x}", k.c2, k.c1, k.c0),
+        _ => format!("0x{:016x}{:016x}{:016x}", k.c2, k.c1, k.c0),
     };
 
     let mut out = String::new();
@@ -70,4 +67,53 @@ pub fn disassemble(prog: &[Op]) -> String {
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::KeccakFlags;
+
+    /// A failed guest `assert` surfaces as a write-once conflict at a pc, which only the disassembly explains: it renders
+    /// each opcode, one line an instruction.
+    #[test]
+    fn disassemble_covers_every_opcode() {
+        let prog = [
+            Op::Set {
+                o: 1,
+                k: E::new(4, 0, 0),
+            },
+            Op::Set {
+                o: 2,
+                k: E::new(1, 2, 3),
+            },
+            Op::Xor { a: 1, b: 2, c: 3 },
+            Op::Mul { a: 1, b: 2, c: 3 },
+            Op::Deref {
+                o1: 1,
+                o2: 2,
+                o3: 3,
+                mode: DerefMode::Pc,
+            },
+            Op::Jump { oc: 1, od: 2, of: 3 },
+            Op::Keccak {
+                m: [1, 2, 3, 4],
+                tail: 5,
+                b8: 6,
+                cap: 7,
+                out: 8,
+                x: [9, 10],
+                flags: KeccakFlags {
+                    two: true,
+                    ..KeccakFlags::default()
+                },
+            },
+        ];
+        let text = disassemble(&prog);
+        assert_eq!(text.lines().count(), prog.len());
+        assert!(text.contains("= g^2"), "a small g-power is shown as one: {text}");
+        for mnemonic in ["SET", "XOR", "MUL", "DEREF", "JUMP", "KECCAK"] {
+            assert!(text.contains(mnemonic), "disassembly is missing {mnemonic}");
+        }
+    }
 }

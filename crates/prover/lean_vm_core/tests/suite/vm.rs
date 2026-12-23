@@ -1,7 +1,6 @@
 //! The VM and the prover on programs the Lean back end compiled (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Vm.lean`,
-//! `tests/compiled/<name>.txt`, written
-//! by `lake exe guest-backend export programs`): what a run computes, how much memory it announces, what it reports,
-//! and that its proof verifies.
+//! `tests/compiled/<name>.txt`, written by `lake exe guest-backend export programs`): what a run computes, how much
+//! memory it announces, what it reports, and that its proof verifies.
 
 use crate::common::compiled;
 use fiat_shamir_prover::FiatShamirState;

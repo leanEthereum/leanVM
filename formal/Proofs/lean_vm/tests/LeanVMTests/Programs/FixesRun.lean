@@ -5,7 +5,7 @@ import LeanVMTests.Programs.Fixes
 # Main's front-end fixes, run on the interpreter
 
 Each program of `LeanVMTests.Programs.Fixes` that compiles runs in the interpreter on its core IR,
-with the inputs `crates/zkdsl/tests/suite/fixes.rs` gives it on the Rust executor, and the two that
+with the inputs `crates/prover/lean_vm_core/tests/suite/fixes.rs` gives it on the Rust executor, and the two that
 must fail fail: the fused `match` whose arguments run before its selector, and the assertion the
 copy removal must keep.
 -/

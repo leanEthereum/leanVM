@@ -4,10 +4,10 @@
 
 // The chain program and the test programs' inputs reader, from the tests that define them.
 #[allow(dead_code)]
-#[path = "../../../../../../crates/prover/lean_vm_core/tests/verifiers/fixture.rs"]
+#[path = "../../../../../../crates/prover/lean_vm_core/tests/suite/fixture.rs"]
 mod fixture;
 #[allow(dead_code, unused_imports)]
-#[path = "../../../../../../crates/zkdsl/tests/suite/inputs.rs"]
+#[path = "../../../../../../crates/prover/lean_vm_core/tests/suite/inputs.rs"]
 mod inputs;
 use fixture::chain;
 use isa::Program;
@@ -18,10 +18,10 @@ use std::path::Path;
 /// A program, its witness streams and its public input.
 type Case = (Program, Vec<(String, Vec<Vec<F192>>)>, [F192; 2]);
 
-// A test program as the Lean back end compiled it, with its inputs (`crates/zkdsl/tests/compiled/<name>.txt` and
+// A test program as the Lean back end compiled it, with its inputs (`crates/prover/lean_vm_core/tests/compiled/<name>.txt` and
 // `<name>.inputs`, `lake exe guest-backend export programs`).
 fn suite_program(checkout: &Path, name: &str) -> Case {
-    let directory = checkout.join("crates/zkdsl/tests/compiled");
+    let directory = checkout.join("crates/prover/lean_vm_core/tests/compiled");
     let read = |ext: &str| {
         std::fs::read_to_string(directory.join(format!("{name}.{ext}"))).expect("read the compiled test program")
     };
@@ -39,7 +39,7 @@ fn chain_case(steps: usize) -> Case {
 // The corpus: every test program with its inputs, and the chain at three sizes, each at the four rates.
 fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
     let mut programs: Vec<(String, Box<dyn Fn() -> Case>)> = Vec::new();
-    let mut names: Vec<String> = std::fs::read_dir(checkout.join("crates/zkdsl/tests/compiled"))
+    let mut names: Vec<String> = std::fs::read_dir(checkout.join("crates/prover/lean_vm_core/tests/compiled"))
         .expect("compiled test programs")
         .map(|entry| entry.expect("directory entry").path())
         .filter(|path| path.extension().is_some_and(|x| x == "inputs"))

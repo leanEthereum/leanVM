@@ -139,7 +139,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl",
 ]
 
 [[package]]
@@ -341,12 +340,4 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "zkdsl"
-version = "0.1.0"
-dependencies = [
- "isa",
- "verifier",
 ]

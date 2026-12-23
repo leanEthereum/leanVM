@@ -21,9 +21,9 @@
 #   rust.txt              the Rust prover's wall time in seconds.
 #
 # The proof is the honest proof of the Rust `prove`. The guests (`fixed`) are the program of
-# crates/prover/lean_vm_core/tests/verifiers/fixture.rs at 4, 300 and 1000 loop steps,
+# crates/prover/lean_vm_core/tests/suite/fixture.rs at 4, 300 and 1000 loop steps,
 # the compiler's test program `fibonacci`, and eight more test programs, three at each of the four
-# rates, each as the Lean back end compiled it (`crates/zkdsl/tests/compiled/<name>.txt` and the inputs
+# rates, each as the Lean back end compiled it (`crates/prover/lean_vm_core/tests/compiled/<name>.txt` and the inputs
 # beside it, `<name>.inputs`, `lake exe guest-backend export programs`). Every proof is verified by the Rust
 # `cpu::verify` before it is written. In `fixtures` mode `scripts/rust-verifier-cli` must also
 # accept it from the written files before the script returns; the fixtures are consumed by

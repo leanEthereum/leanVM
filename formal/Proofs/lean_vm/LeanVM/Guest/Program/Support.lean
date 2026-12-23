@@ -12,7 +12,7 @@ public meta import LeanVM.Dsl.Lines
 /-!
 # Support for the guest's functions
 
-The guest is one Lean definition per function of the guest program (`LeanVM.Guest.Program`), written in the builder's notation (`LeanVM.Dsl.Notation`; the guide for authors and reviewers is `crates/zkdsl/zkDSL.md`):
+The guest is one Lean definition per function of the guest program (`LeanVM.Guest.Program`), written in the builder's notation (`LeanVM.Dsl.Notation`; the guide for authors and reviewers is `formal/Proofs/lean_vm/LeanVM/Dsl/README.md`):
 
 * A function is `guest_fn f (d : Nat) (x : Word) : Word × Word := do …`, a `GFn` named from its Lean name (`instName "f" [.L d]` for a member of a `Const` family, whose compile-time parameters are its `Nat` parameters), called as `f.call d x`; an inlined function is `inline_fn`, emitting into its caller's frame. A recursive or forward reference, or a function not written with `guest_fn`, is called by its core name or its `GFn` (`call`, `call1`, `callN`).
 * Compile time is Lean: a compile-time parameter or loop counter is a `Nat`, an unrolled loop a `for` over a `Nat` range, an `if` on them a Lean `if`. Runtime control is `vm_if`, `for … in mul_range … carrying …`, `vm_match`, `vm_dispatch`.
