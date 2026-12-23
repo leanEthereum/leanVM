@@ -100,7 +100,8 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
       rcases h with h | h | h
       · exact .inr (.inl (hdone s h))
       · exact .inl h
-      · exact .inr (.inr ⟨c, rfl, rfl, rfl, hp.toPreC, hdone, h⟩)
+      · obtain ⟨g', hX, -⟩ := h
+        exact .inr (.inr ⟨c, rfl, rfl, rfl, hp.toPreC, hdone, g', hX⟩)
   rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩
   · exact hx 0 (by decide) g s hA
   · exact hx 6 (by decide) g s hA
