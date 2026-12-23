@@ -1,5 +1,6 @@
 import LeanVM.Generated
 import LeanVM.Cli.Functions
+import LeanVM.Cli.Generate
 import LeanVM.Guest.Compiled.Input
 
 /-!
@@ -14,7 +15,7 @@ The traces are in `Guest/Compiled/Trace/T{k}.lean` (`traceOf{j}`, a long one in 
 
 `lake exe guest-traced --check` writes nothing and fails when a file is stale; then it compiles the
 same input, natively, with the back end (`lowerProgram`, `assemble`) and compares the result with
-the statement's program as `guest-backend check` does: its function table (`Cli.guestFunctions`, read off
+the statement's program: its function table (`Cli.guestFunctions`, read off
 `Spec/Data`'s blocks) value for value, and every slot of the program it assembles. `lake exe guest-traced identity` runs the comparison alone.
 -/
 
@@ -33,10 +34,6 @@ def outDir : System.FilePath := "LeanVM/Guest/Compiled"
 
 /-! ## Text -/
 
-def pList (items : List String) : String :=
-  if items.length < 32 then s!"[{", ".intercalate items}]"
-  else s!"({" :: ".intercalate items} :: [])"
-
 def pN (v : V) : String := s!".n {v.idx}"
 
 def pKind : Kind → String
@@ -44,7 +41,7 @@ def pKind : Kind → String
   | .ret => ".ret" | .padRun => ".padRun" | .joined => ".joined"
 
 def pEvent : Event → String
-  | .alloc vs k => s!".alloc {pList (vs.map pN)} {pKind k}"
+  | .alloc vs k => s!".alloc {pLong (vs.map pN)} {pKind k}"
   | .emit => ".emit"
   | .enter => ".enter"
   | .leave => ".leave"
@@ -67,24 +64,13 @@ module
 
 /-- The definitions of function `j`'s trace: its parts, and the trace (`none` if it is one part). -/
 def traceDefs (j : Nat) (name : String) (trace : Array Event) : List String × Option String := Id.run do
-  let items := trace.toList.map pEvent
-  let mut chunks : Array (List String) := #[]
-  let mut cur : Array String := #[]
-  let mut size := 0
-  for it in items do
-    if size + it.length + 4 > maxDef && !cur.isEmpty then
-      chunks := chunks.push cur.toList
-      cur := #[]
-      size := 0
-    cur := cur.push it
-    size := size + it.length + 4
-  if !cur.isEmpty || chunks.isEmpty then chunks := chunks.push cur.toList
+  let chunks := (packBy maxDef (·.length + 4) (trace.toList.map pEvent)).toArray
   if chunks.size == 1 then
-    return ([s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event := data%\n  ⟨{pList (chunks[0]!)}⟩\n\n"], none)
+    return ([s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event := data%\n  ⟨{pLong (chunks[0]!)}⟩\n\n"], none)
   let names := (List.range chunks.size).map fun i => s!"traceOf{j}_c{i}"
   let parts := (chunks.toList.zip names).zipIdx.map fun ((c, n), i) =>
-    s!"/-- `{name}`: part {i} of its trace. -/\nnoncomputable def {n} : List Event := data%\n  {pList c}\n\n"
-  return (parts, some s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event :=\n  (List.flatten {pList names}).toArray\n\n")
+    s!"/-- `{name}`: part {i} of its trace. -/\nnoncomputable def {n} : List Event := data%\n  {pLong c}\n\n"
+  return (parts, some s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event :=\n  (List.flatten {pLong names}).toArray\n\n")
 
 def traceFile (k : Nat) (body : String) : String :=
   header s!"Trace.T{k}" "The traces of some of the guest's functions, renamed as `coreProgram` names their values." ++
@@ -98,7 +84,7 @@ def pLoop (l : Bool × Option Nat) : String :=
   s!"({l.1}, {match l.2 with | some h => s!"some {h}" | none => "none"})"
 
 def pConsts (cs : List (Nat × E)) : String :=
-  pList (cs.map fun (k, c) => let (c0, c1, c2) := limbsOf c; s!"({k}, word {c0} {c1} {c2})")
+  pLong (cs.map fun (k, c) => let (c0, c1, c2) := limbsOf c; s!"({k}, word {c0} {c1} {c2})")
 
 /-- Every file, by its path under `Guest/Compiled`. The trace files import nothing of each other: a
 trace in parts is assembled in `Traced.lean`. -/
@@ -129,7 +115,7 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
     "/-- What the back end takes of each of the guest's functions besides its core function, in the\n" ++
     "compiler's order: its name as the front end gives it (`TracedFn.name`), its trace, its return cells, its loop\n" ++
     "entry (`TracedFn.loop`) and its constant parameters. -/\n" ++
-    "noncomputable def guestInfo : List (String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) := data%\n  " ++ pList entries ++
+    "noncomputable def guestInfo : List (String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) := data%\n  " ++ pLong entries ++
     s!"\n\ntheorem guestInfo_length : guestInfo.length = {P.length} := by decide +kernel\n" ++
     "\nend\nend LeanVM.Guest.Compiled.GuestData\n"
   out := out.push ("Traced.lean", list)
@@ -153,7 +139,7 @@ def firstDifference (ours : Assembled) : Option Nat :=
 
 /-- The back end on the renamed guest against the statement's function table and every slot of its program. -/
 def identity (P : List TracedFn) : IO Bool := do
-  let (fns, slots) ← orThrow (lowerProgram P)
+  let (fns, slots) ← IO.ofExcept (lowerProgram P)
   let ours := assemble fns slots
   let same := sameFunctions ours && ours.size == 2 ^ Data.logSize
   let slotsSame := (firstDifference ours).isNone
@@ -180,32 +166,8 @@ def main (args : List String) : IO UInt32 := do
   let P ← input
   if args == ["identity"] then
     return if ← identity P then 0 else 1
-  let fs := (files P).map fun (n, t) => (n, LeanVM.Generated.mark t)
-  let traceDir := outDir / "Trace"
-  let existing ← if ← traceDir.isDir then
-      pure <| (← traceDir.readDir).toList.filterMap fun e =>
-        if e.fileName.endsWith ".lean" then some s!"Trace/{e.fileName}" else none
-    else pure []
-  let names := fs.map (·.1)
-  let mut bad := false
-  for (n, text) in fs do
-    let path := outDir / n
-    let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-    if old != text then
-      if check then
-        IO.eprintln s!"{path} is stale: run `lake exe guest-traced`"
-        bad := true
-      else
-        if let some dir := path.parent then IO.FS.createDirAll dir
-        IO.FS.writeFile path text
-  for n in existing.filter (!names.contains ·) do
-    if check then
-      IO.eprintln s!"{outDir / n} is not generated"
-      bad := true
-    else
-      IO.FS.removeFile (outDir / n)
-  if check then
-    unless ← identity P do bad := true
-  else
-    IO.println s!"wrote {fs.length} files, {P.length} functions"
-  return if bad then 1 else 0
+  let fs := (files P).map fun (n, t) => (outDir / n, LeanVM.Generated.mark t)
+  let stale ← sync "lake exe guest-traced" check fs (← leanFiles (outDir / "Trace"))
+  if check then return if ← identity P then stale else 1
+  IO.println s!"{fs.length} files, {P.length} functions"
+  return stale

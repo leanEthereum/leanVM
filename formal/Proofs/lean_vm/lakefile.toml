@@ -188,9 +188,8 @@ name = "test-runs"
 root = "TestRuns"
 srcDir = "cli"
 
-# The guest's back end in Lean (`LeanVM/Compiler/`), compiled (cli/GuestBackend.lean): the Lean guest, elaborated,
-# through the back end to leanISA bytecode and prover hints, compared with `Spec/Data/` or written out for the Rust
-# (the test programs and the aggregation tests' snippets); not a default target.
+# The Lean back end on the test programs and the aggregation tests' snippets, written out for the Rust, and a function
+# of the guest printed (cli/GuestBackend.lean); not a default target.
 [[lean_exe]]
 name = "guest-backend"
 root = "GuestBackend"

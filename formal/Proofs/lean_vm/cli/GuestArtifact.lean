@@ -1,3 +1,4 @@
+import LeanVM.Cli.Generate
 import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
 import LeanVM.Guest.Data.Placeholders
@@ -42,10 +43,6 @@ namespace GuestArtifact
 def hex (d : Digest256) : String :=
   String.ofList ((KeccakHash.digestBytes d).flatMap fun b => [(b.toNat / 16).digitChar, (b.toNat % 16).digitChar])
 
-/-- A file's text, `""` when there is none. -/
-def readOr (file : String) : IO String := do
-  if ← System.FilePath.pathExists file then IO.FS.readFile file else pure ""
-
 def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UInt32 := do
   let fns ← match LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program with
     | .ok fns => pure fns
@@ -62,24 +59,12 @@ def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UIn
   if logSize > maxLogBytecode then
     throw (IO.userError s!"the guest's {c.size} slots exceed the ISA's")
   let text := s!"placeholders {Placeholders.digest}\n" ++ render c (fnNames (fns.map (·.1))) ++ renderLines lines
-  let outputs := (file, text) :: digestFile.toList.map (·, hex (KeccakHash.keccak256 text.toUTF8.toList) ++ "\n")
-  if checkOnly then
-    let mut ok := true
-    for (path, t) in outputs do
-      if (← readOr path) == t then IO.println s!"{path} is current"
-      else
-        IO.eprintln s!"{path} is stale: run `scripts/guest-artifact --digest`"
-        ok := false
-    return if ok then 0 else 1
-  -- Unchanged, nothing is written again: a build that watches it (`crates/aggregation/build.rs`) reruns only on a change.
-  for (path, t) in outputs do
-    if (← readOr path) != t then
-      -- whole at once: another build may read it
-      IO.FS.writeFile (path ++ ".tmp") t
-      IO.FS.rename (path ++ ".tmp") path
+  let outputs : List (System.FilePath × String) :=
+    (file, text) :: digestFile.toList.map (·, hex (KeccakHash.keccak256 text.toUTF8.toList) ++ "\n")
+  let stale ← sync "scripts/guest-artifact --digest" checkOnly outputs
   IO.println s!"{file}: {c.code.size} instructions in {c.fns.size} functions, size 2^{logSize}, \
     main frame {c.mainFrame}"
-  return 0
+  return stale
 
 end GuestArtifact
 

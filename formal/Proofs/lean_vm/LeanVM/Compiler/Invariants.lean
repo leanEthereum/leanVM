@@ -1,8 +1,7 @@
 /-
   LeanVM.Compiler.Invariants
 
-  What each pass of the back end is meant to maintain, as checks a compiled run evaluates and as
-  the statements a correctness proof starts from.
+  What each pass of the back end maintains, as checks a compiled run evaluates.
 -/
 
 module
@@ -12,11 +11,10 @@ public import LeanVM.Compiler.Compile
 /-!
 # Invariants of the back end
 
-Nothing here is proved. Each `Bool` check is evaluated on a compiled program by
-`lake exe guest-backend check` and by the tests (`LeanVMTests.Compiler.Programs`), and each `Prop`
-states for every program what the check finds of one.
+Nothing here is proved: the checks are evaluated on the test programs, whose compilations no kernel check covers, by
+`lake exe guest-backend export` and by the tests (`LeanVMTests.Compiler.Programs`).
 
-* **Emission** (`sizesAgree`, `EmitBlockSize`): a function's code has the length `blockSize`
+* **Emission** (`sizesAgree`): a function's code has the length `blockSize`
   gives its placed body, which is what makes every `KVal.local` the index of the instruction
   meant; and every local target, table slot and entry names an instruction that exists
   (`targetsExist`).

@@ -324,28 +324,11 @@ def main (args : List String) : IO UInt32 := do
   unless ← dir.parent.getD "." |>.isDir do
     IO.eprintln "run from lean_vm"
     return 2
-  let (fs, mods) ← orThrow (files (← input) one)
+  let (fs, mods) ← IO.ofExcept (files (← input) one)
   if args == ["--index"] then
     for (m, k) in mods.zipIdx do
       for f in m.ends do IO.println s!"{f.j} Data{k} {f.size} {f.name}"
     return 0
-  let mut bad := false
-  if ← dir.isDir then
-    for e in ← dir.readDir do
-      let p := dir / e.fileName
-      unless (fs.map (·.1)).contains p do
-        if check then
-          IO.eprintln s!"{p} is not generated"
-          bad := true
-        else IO.FS.removeFile p
-  for (path, text) in fs do
-    let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-    if old != text then
-      if check then
-        IO.eprintln s!"{path} is stale: run `lake exe guest-placed`"
-        bad := true
-      else
-        IO.FS.createDirAll dir
-        IO.FS.writeFile path text
-  unless check do IO.println s!"wrote {fs.length} files"
-  return if bad then 1 else 0
+  let stale ← sync "lake exe guest-placed" check fs (← leanFiles dir)
+  unless check do IO.println s!"{fs.length} files"
+  return stale

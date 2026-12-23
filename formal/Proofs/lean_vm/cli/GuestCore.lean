@@ -1,3 +1,4 @@
+import LeanVM.Cli.Generate
 import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
 import LeanVM.Generated
@@ -27,6 +28,7 @@ name of each value of the function `f`, `--show f` the function, renumbered, and
 -/
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Guest
+open LeanVM.Cli
 
 namespace GuestCore
 
@@ -64,17 +66,9 @@ def pItem (v : V) : String :=
 def pV (v : V) : String :=
   if v.path.isEmpty && v.tag == 0 then s!"(.n {v.idx})" else pItem v
 
-/-- Lean's list literal elaborates a list of 32 or more through `have`s: such a list is written
-with `::`, its term then plain constructors. -/
-def shortList : Nat := 32
+def pVs (vs : List V) : String := pLong (vs.map pItem)
 
-def pList (items : List String) : String :=
-  if items.length < shortList then s!"[{", ".intercalate items}]"
-  else s!"({" :: ".intercalate items} :: [])"
-
-def pVs (vs : List V) : String := pList (vs.map pItem)
-
-def pStrs (ss : List String) : String := pList (ss.map String.quote)
+def pStrs (ss : List String) : String := pLong (ss.map String.quote)
 
 /-- A word, its top limb left to `word`'s default when zero. -/
 def pE (x : E) : String :=
@@ -254,7 +248,7 @@ partial def pStmt (n : String) (i : Nat) : Stmt → M Lines
   | .callIf c f args => do
       return [s!".callIf {pV c} {← callee f} {pVs args}"]
   | .dispatch x fs args rets => do
-      return [s!".dispatch {pV x} {pList (← fs.mapM callee)} {pVs args} {pVs rets}"]
+      return [s!".dispatch {pV x} {pLong (← fs.mapM callee)} {pVs args} {pVs rets}"]
   | .ret vs => return [s!".ret {pVs vs}"]
 end
 
@@ -702,29 +696,8 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
   let guest : System.FilePath := "LeanVM/Guest"
-  let fs := (files names P).map fun (n, t) => (n, LeanVM.Generated.mark t)
-  let fnames := fs.map (·.1)
-  let stale := (← existing).filter (!fnames.contains ·)
-  let mut bad := false
-  for (n, text) in fs do
-    let path := guest / n
-    let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-    if old != text then
-      if check then
-        IO.eprintln s!"{path} is stale"
-        bad := true
-      else
-        if let some dir := path.parent then IO.FS.createDirAll dir
-        IO.FS.writeFile path text
-  for n in stale do
-    if check then
-      IO.eprintln s!"{guest / n} is not generated"
-      bad := true
-    else
-      IO.FS.removeFile (guest / n)
-  if bad then
-    IO.eprintln "regenerate with `lake exe guest-core`"
-    return 1
+  let fs := (files names P).map fun (n, t) => (guest / n, LeanVM.Generated.mark t)
+  let stale ← sync "lake exe guest-core" check fs ((← existing).map (guest / ·))
   unless check do
     IO.println s!"{P.length} functions in {fs.length - 4} files"
-  return 0
+  return stale

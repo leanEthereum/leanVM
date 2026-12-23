@@ -1,3 +1,4 @@
+import LeanVM.Cli.Generate
 import LeanVM.Generated
 import LeanVMTests.Guest.CoreDataCheck
 import LeanVM.Compiler.Sound.Obl.Check
@@ -45,6 +46,7 @@ a file not written here. Run under `lake env` (as `lake exe` does) after the cor
 open Lean LeanVM.Core
 open LeanVMTests.Guest.CoreData (R list fn nat str app bad unfold)
 open LeanVM.Compiler.Obl (lowBits log2Exact)
+open LeanVM.Cli
 
 namespace GuestOblGen
 
@@ -617,27 +619,11 @@ def run (check : Bool) : IO UInt32 := do
   let tab ← IO.ofExcept (replaceDecl tabPath.toString tabText "def guestXIdx :" (guestXIdxDecl T))
   files := files.push (tabPath,
     ← IO.ofExcept (replaceDecl tabPath.toString tab "def vsIdx :" (vsIdxDecl T)))
-  -- write or compare; `Eval/` holds the files written here only
-  let written := files.map (·.1)
-  let mut stale : Array String := #[]
-  for (p, t) in files do
-    let old ← if ← p.pathExists then IO.FS.readFile p else pure ""
-    if old != t then
-      stale := stale.push s!"{if check then "stale" else "wrote"} {p}"
-      unless check do
-        if let some d := p.parent then IO.FS.createDirAll d
-        IO.FS.writeFile p t
-  if ← evalDir.pathExists then
-    for e in ← evalDir.readDir do
-      if e.path.extension == some "lean" && !written.contains e.path then
-        stale := stale.push s!"{if check then "not written here" else "removed"} {e.path}"
-        unless check do IO.FS.removeFile e.path
   IO.println s!"guest-oblgen: {count} functions, {eRuns.length} runs in {eNames.length} modules, \
     {T.xIdx.length} ext functions ({nW + nI} of the walk, {nI} with calls in a branch, \
     {nQ} level_queries, {nO} open_stacked)"
-  for s in stale do IO.println s!"guest-oblgen: {s}"
-  if stale.isEmpty then IO.println "guest-oblgen: every file is current"
-  return if check && !stale.isEmpty then 1 else 0
+  -- `Eval/` holds the files written here only
+  sync "lake env lake exe guest-oblgen" check files.toList (← leanFiles evalDir)
 
 end GuestOblGen
 

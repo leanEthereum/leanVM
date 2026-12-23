@@ -119,7 +119,7 @@ def modedField : Field where
   tag := "Moded"
   pred := "ModedE"
   what := "What the executor asks of the placed functions"
-  imports := fieldImports ++ ["meta import LeanVM.Guest.DataLit", "public meta import LeanVM.Guest.Packed.NatLit",
+  imports := fieldImports ++ ["meta import LeanVM.Guest.DataLit", natLit,
     "import all Spec.Data.AdviceHints", "import all Spec.Data.AdviceHints00", imp "Offsets"]
   opens := fieldOpens
   budget := 8000

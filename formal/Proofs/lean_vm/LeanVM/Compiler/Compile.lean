@@ -21,7 +21,7 @@ allocation trace with it) to the assembled program:
       ─emitFn→ List Lowered, jump table slots ─hoistFn→ List Lowered ─assemble→ Assembled
 
 `lowerPlaced` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program.
-`cli/GuestBackend.lean` runs the whole, compiled, on the elaborated guest and compares the result with `Spec/Data/`,
+`lake exe guest-traced --check` runs the whole, compiled, on the guest and compares the result with `Spec/Data/`,
 instruction for instruction. `hoistFn` moves hints only. The witness streams' names are checked last (`checkStreams`),
 then every frame offset of the assembled code is checked below `2^28`, the executor's decoding bound (`checkCode`).
 -/

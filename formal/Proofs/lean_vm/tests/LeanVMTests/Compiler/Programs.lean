@@ -7,7 +7,7 @@ import LeanVMTests.Programs.Basic
 Every test program (`LeanVMTests.Programs.Basic`) elaborates and compiles, and the back end's
 invariants hold of its traced elaboration (`Compiler.invariants`); and the sizes of the compiled
 programs are pinned. The exports `lake exe guest-backend export programs` writes are what the
-Rust tests prove, and the whole guest is `lake exe guest-backend check`.
+Rust tests prove, and the guest itself is checked by `lake exe guest-traced --check`.
 -/
 
 open LeanVM.Guest LeanVM.Core LeanVM.Compiler LeanVM.Semantics LeanVMTests.Programs

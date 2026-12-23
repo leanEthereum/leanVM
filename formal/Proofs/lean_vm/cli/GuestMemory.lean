@@ -1,3 +1,4 @@
+import LeanVM.Cli.Generate
 import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
 import LeanVM.Generated
@@ -26,6 +27,7 @@ checks each, which build in parallel. `--check` writes nothing and fails when a 
 -/
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
+open LeanVM.Cli
 
 namespace GuestMemory
 
@@ -245,12 +247,6 @@ end GuestMemory
 
 open GuestMemory
 
-/-- Every Lean file of a directory. -/
-def listLean (d : System.FilePath) : IO (List System.FilePath) := do
-  if !(← d.pathExists) then return []
-  let es ← d.readDir
-  return (es.filter (·.path.extension == some "lean")).toList.map (·.path)
-
 def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   let program ← match LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program with
@@ -261,24 +257,6 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"{j} {fn.id} cost {cost fn.body} stmts {fn.body.length}"
     return 0
   let fs := (files program).map fun (p, t) => (p, LeanVM.Generated.mark t)
-  let dir := memDir / "GuestMem"
-  let mut bad := false
-  if check then
-    for (p, s) in fs do
-      -- Two steps: a `(← …)` is run before the `||`, so a missing file must not be read.
-      let same ← if ← p.pathExists then pure ((← IO.FS.readFile p) == s) else pure false
-      if !same then
-        IO.eprintln s!"stale: {p}"
-        bad := true
-    for p in ← listLean dir do
-      if !fs.any (·.1 == p) then
-        IO.eprintln s!"stale: {p}"
-        bad := true
-  else
-    for p in ← listLean dir do
-      if !fs.any (·.1 == p) then IO.FS.removeFile p
-    IO.FS.createDirAll dir
-    for (p, s) in fs do
-      IO.FS.writeFile p s
-    IO.println s!"wrote {fs.size} files"
-  return if bad then 1 else 0
+  let stale ← sync "lake exe guest-memory" check fs.toList (← leanFiles (memDir / "GuestMem"))
+  unless check do IO.println s!"{fs.size} files"
+  return stale

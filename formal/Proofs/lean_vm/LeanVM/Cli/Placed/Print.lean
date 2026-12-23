@@ -1,4 +1,5 @@
 import LeanVM.Cli.Functions
+import LeanVM.Cli.Generate
 import LeanVM.Generated
 import LeanVM.Guest.Compiled.Input
 import LeanVM.Compiler.PlaceTable
@@ -28,8 +29,6 @@ def maxRows : Nat := 40000
 def dir : System.FilePath := "LeanVM/Guest/Compiled/Placed"
 
 /-! ## Terms -/
-
-def pList (xs : List String) : String := "[" ++ ", ".intercalate xs ++ "]"
 
 /-- The hexadecimal digits of `n`, split in halves: `Nat.toDigits` divides the whole number once a digit. -/
 partial def hexDigits (n : Nat) : String :=
@@ -81,14 +80,6 @@ def pHint : LHint → String
 
 def pHints (hs : List LHint) : String := pList (hs.map pHint)
 
-def pKVal : KVal → String
-  | .frameSize => ".frameSize"
-  | .const a b c => s!"(.const {a} {b} {c})"
-  | .entry f => s!"(.entry {f})"
-  | .endSentinel => ".endSentinel"
-  | .local i => s!"(.local {i})"
-  | .at f i => s!"(.at {f} {i})"
-
 /-- The name of a flag word (`Flags.lean`): its bits, `odd` first, then `place` plus one. -/
 def flagsName (f : KeccakFlags) : String :=
   let bit (b : Bool) (n : Nat) : Nat := if b then n else 0
@@ -129,10 +120,6 @@ partial def pStmt : PStmt → String
 
 def pBlock (b : List PStmt) : String := pList (b.map pStmt)
 def pArms (as : List (List PStmt)) : String := pList (as.map pBlock)
-
-partial def pTrie {α : Type} (f : α → String) : Trie α → String
-  | .nil => ".nil"
-  | .node v l r => s!"(.node {match v with | none => "none" | some a => s!"(some {f a})"} {pTrie f l} {pTrie f r})"
 
 def pFills (fl : List (Nat × Nat)) : String := pList (fl.map fun (a, b) => s!"({a}, {b})")
 
@@ -208,21 +195,6 @@ inductive Part where
 def Part.pieces : Part → List Piece
   | .block p => [p]
   | .chain _ _ h ss => h :: ss.flatten
-
-/-- `xs` cut in runs of total size at most `most`, or of one element. -/
-def packBy {α : Type} (most : Nat) (size : α → Nat) (xs : List α) : List (List α) := Id.run do
-  let mut out : Array (List α) := #[]
-  let mut cur : Array α := #[]
-  let mut acc := 0
-  for x in xs do
-    if !cur.isEmpty && most < acc + size x then
-      out := out.push cur.toList
-      cur := #[]
-      acc := 0
-    cur := cur.push x
-    acc := acc + size x
-  if !cur.isEmpty then out := out.push cur.toList
-  return out.toList
 
 /-- The runs of `packBy`, each with its first position. -/
 def cuts {α : Type} (most : Nat) (size : α → Nat) (xs : List α) : List (Nat × List α) :=

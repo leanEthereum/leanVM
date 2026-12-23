@@ -51,10 +51,6 @@ def pAtom : Atom → String
   | .hint h => s!"(.hint {pCoreHint h})"
   | .touch t p => s!"(.touch {pV t} {pV p})"
 
-partial def pTrieOf {α : Type} (f : α → String) : Trie α → String
-  | .nil => ".nil"
-  | .node v l r => s!"(.node {match v with | none => "none" | some a => s!"(some {f a})"} {pTrieOf f l} {pTrieOf f r})"
-
 /-! ## The parts -/
 
 /-- A function of more instructions is checked in parts. -/
@@ -176,7 +172,7 @@ def modedParts (f : FnData) (hs : String) (HS : List (Nat × List LHint)) : Exce
     c := c'
   let ctx := s!"noncomputable def cr{j} : List Stmt := tf{j}.core.body\n\n" ++
     s!"noncomputable def HM{j} : ℕ := {nhex HM}\n\n" ++
-    s!"noncomputable def HT{j} : NMap (List LHint) := ⟨data% {pTrieOf pHints HT.t}⟩\n\n" ++
+    s!"noncomputable def HT{j} : NMap (List LHint) := ⟨data% {pTrie pHints HT.t}⟩\n\n" ++
     s!"noncomputable def LC{j} : ℕ := {nhex LC}\n\nnoncomputable def MC{j} : ℕ := {nhex MC}\n\n\
       noncomputable def FC{j} : ℕ := {nhex FC}\n\n" ++
     s!"noncomputable def E{j} : ModedWalk.Env := ⟨tab{j}, LC{j}, MC{j}, HM{j}, HT{j}, constPow cr{j}⟩\n\n" ++ states

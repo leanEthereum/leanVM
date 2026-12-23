@@ -1,3 +1,4 @@
+import LeanVM.Cli.Generate
 import LeanVM.Generated
 import LeanVM.Cli.Functions
 import LeanVM.Core.Code
@@ -15,6 +16,7 @@ Nothing here is trusted: the kernel checks every entry of the tree (`powTree_ok`
 -/
 
 open LeanVM.Parameters LeanVM.Core
+open LeanVM.Cli
 
 namespace GuestPows
 
@@ -211,27 +213,4 @@ def main (args : List String) : IO UInt32 := do
     [(dataDir / "Pows.lean", powsFile ps), (coreDataDir / "GTab.lean", gtabFile)] ++
       (checkedFiles ps).map fun (n, t) => (checkedDir / (n ++ ".lean"), t)
   let fs := raw.map fun (p, t) => (p, LeanVM.Generated.mark t)
-  -- the checks of an older run's subtrees, which nothing writes now
-  let paths := fs.map (·.1)
-  let onDisk ← if ← checkedDir.isDir then pure ((← checkedDir.readDir).toList.map (·.path)) else pure []
-  let stale := onDisk.filter fun p => !paths.contains p
-  let mut bad := false
-  for (path, text) in fs do
-    if check then
-      let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-      if old != text then
-        IO.eprintln s!"{path} is stale"
-        bad := true
-    else
-      if let some d := path.parent then IO.FS.createDirAll d
-      IO.FS.writeFile path text
-  for path in stale do
-    if check then
-      IO.eprintln s!"{path} is not generated"
-      bad := true
-    else
-      IO.FS.removeFile path
-  if bad then
-    IO.eprintln "regenerate with `lake exe guest-pows`"
-    return 1
-  return 0
+  sync "lake exe guest-pows" check fs (← leanFiles checkedDir)

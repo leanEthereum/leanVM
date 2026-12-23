@@ -1,4 +1,5 @@
 import LeanVM.Cli.Functions
+import LeanVM.Cli.Generate
 import LeanVM.Generated
 import LeanVM.Guest.Compiled.Input
 import LeanVM.Compiler.Piece
@@ -32,49 +33,30 @@ def maxConsts : Nat := 60000
 def maxDef : Nat := 24000
 
 def pieceDir : System.FilePath := "LeanVM/Guest/Compiled/Piece"
+
 /-! ## Text -/
 
-def pList (items : List String) : String :=
-  if items.length < 32 then s!"[{", ".intercalate items}]"
-  else s!"({" :: ".intercalate items} :: [])"
-
-def pStrs (ss : List String) : String := pList (ss.map String.quote)
+def pStrs (ss : List String) : String := pLong (ss.map String.quote)
 
 /-- Functions, by their ids (`FnId`). -/
-def pIds (fs : List FnId) : String := pList (fs.map toString)
+def pIds (fs : List FnId) : String := pLong (fs.map toString)
 
 def pFills (o : FnOut) : List String := o.fills.map fun (a, b) => s!"({a}, {b})"
 
 def pFnOutWith (o : FnOut) (fills : String) : String :=
   let sh := o.shared.map fun (cs, n) => s!"({pIds cs}, {n})"
-  s!"⟨{o.len}, {pList sh}, {fills}, {o.frame}, {o.size}⟩"
+  s!"⟨{o.len}, {pLong sh}, {fills}, {o.frame}, {o.size}⟩"
 
-def pFnOut (o : FnOut) : String := pFnOutWith o (pList (pFills o))
-
-partial def pTrie {α : Type} (pa : α → String) : Trie α → String
-  | .nil => "Trie.nil"
-  | .node v l r =>
-      let pv := match v with
-        | some a => s!"(some {pa a})"
-        | none => "none"
-      s!"(Trie.node {pv} {pTrie pa l} {pTrie pa r})"
+def pFnOut (o : FnOut) : String := pFnOutWith o (pLong (pFills o))
 
 def pKMap {κ α : Type} (pk : κ → String) (pa : α → String) (m : KMap κ α) : String :=
-  s!"⟨{pTrie (fun b => pList (b.map fun (k, a) => s!"({pk k}, {pa a})")) m.t}⟩"
+  s!"⟨{pTrie (fun b => pLong (b.map fun (k, a) => s!"({pk k}, {pa a})")) m.t}⟩"
 
 def pPair (x : Nat × Nat) : String := s!"({x.1}, {x.2})"
 
 def pLoopInfo (li : LoopInfo) : String :=
   let cs := li.consts.map fun (k, c) => let (c0, c1, c2) := limbsOf c; s!"({k}, word {c0} {c1} {c2})"
-  s!"⟨{li.registered}, {match li.hi with | some h => s!"some {h}" | none => "none"}, {pList cs}⟩"
-
-def pKVal : KVal → String
-  | .frameSize => "KVal.frameSize"
-  | .const a b c => s!"(KVal.const {a} {b} {c})"
-  | .entry f => s!"(KVal.entry {f})"
-  | .endSentinel => "KVal.endSentinel"
-  | .local i => s!"(KVal.local {i})"
-  | .at f i => s!"(KVal.at {f} {i})"
+  s!"⟨{li.registered}, {match li.hi with | some h => s!"some {h}" | none => "none"}, {pLong cs}⟩"
 
 def pLayout (l : Layout) : String :=
   s!"\{ entry := {pKMap toString toString l.entry},\n    frame := {pKMap toString toString l.frame},\n" ++
@@ -82,21 +64,11 @@ def pLayout (l : Layout) : String :=
 
 /-- Data split into definitions: `name_c{i}`, and `name` their concatenation. -/
 def chunkedDefs (doc name ty : String) (items : List String) : String := Id.run do
-  let mut chunks : Array (List String) := #[]
-  let mut cur : Array String := #[]
-  let mut size := 0
-  for it in items do
-    if size + it.length + 4 > maxDef && !cur.isEmpty then
-      chunks := chunks.push cur.toList
-      cur := #[]
-      size := 0
-    cur := cur.push it
-    size := size + it.length + 4
-  if !cur.isEmpty || chunks.isEmpty then chunks := chunks.push cur.toList
-  let names := (List.range chunks.size).map fun i => s!"{name}_c{i}"
-  let parts := (chunks.toList.zip names).map fun (c, n) =>
-    s!"/-- Part of `{name}`. -/\nnoncomputable def {n} : List {ty} := data%\n  {pList c}\n\n"
-  return String.join parts ++ s!"/-- {doc} -/\nnoncomputable def {name} : List {ty} :=\n  List.flatten {pList names}\n\n"
+  let chunks := packBy maxDef (·.length + 4) items
+  let names := (List.range chunks.length).map fun i => s!"{name}_c{i}"
+  let parts := (chunks.zip names).map fun (c, n) =>
+    s!"/-- Part of `{name}`. -/\nnoncomputable def {n} : List {ty} := data%\n  {pLong c}\n\n"
+  return String.join parts ++ s!"/-- {doc} -/\nnoncomputable def {name} : List {ty} :=\n  List.flatten {pLong names}\n\n"
 
 def header (mod what : String) : String :=
   s!"/-
@@ -157,11 +129,11 @@ def outsFile (outs : List FnOut) : String :=
   "set_option maxRecDepth 20000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   String.join (outs.zipIdx.filterMap fun (o, j) =>
-    if (pList (pFills o)).length ≤ maxDef then none
+    if (pLong (pFills o)).length ≤ maxDef then none
     else some (chunkedDefs s!"The jump table slots function {j} fills." s!"fillsG{j}" "(Nat × Nat)" (pFills o))) ++
   chunkedDefs "What placement and emission give of each of the guest's functions, in order (`FnOut`)."
     "outsG" "FnOut" (outs.zipIdx.map fun (o, j) =>
-      if (pList (pFills o)).length ≤ maxDef then pFnOut o else pFnOutWith o s!"fillsG{j}") ++
+      if (pLong (pFills o)).length ≤ maxDef then pFnOut o else pFnOutWith o s!"fillsG{j}") ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 def tablesFile (loops : Loops) (sigs : FMap (Nat × Nat)) : String :=
@@ -185,7 +157,7 @@ def layoutFile (l : Layout) (slots : Array KVal) : String :=
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"/-- The layout of the guest's functions, `__jump_tables` first. -/\nnoncomputable def layG : Layout := data%\n  {pLayout l}\n\n" ++
-  chunkedDefs "The guest's jump table slots, as a list." "slotsL" "KVal" (slots.toList.map pKVal) ++
+  chunkedDefs "The guest's jump table slots, as a list." "slotsL" "KVal" (slots.toList.map (pKVal · "KVal")) ++
   "/-- The guest's jump table slots. -/\nnoncomputable def slotsG : Array KVal := slotsL.toArray\n\n" ++
   "kernel_rfl layG_eq : layoutInfo (infoOfOuts guestTraced outsG) (baseOf outsG) = layG\n\n" ++
   "kernel_rfl slotsOfOuts_eq : slotsOfOuts guestTraced outsG = slotsG\n\n" ++
@@ -299,27 +271,9 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln "run from lean_vm"
     return 2
   let P ← input
-  let outs ← orThrow (outsOf P)
+  let outs ← IO.ofExcept (outsOf P)
   unless ← nativeCheck P outs do return 1
   let fs := files P outs
-  let mut bad := false
-  let existing ← if ← pieceDir.isDir then
-      pure <| (← pieceDir.readDir).toList.filterMap fun e =>
-        if e.fileName.endsWith ".lean" then some (pieceDir / e.fileName) else none
-    else pure []
-  for p in existing.filter fun p => !(fs.map (·.1)).contains p do
-    if check then
-      IO.eprintln s!"{p} is not generated"
-      bad := true
-    else IO.FS.removeFile p
-  for (path, text) in fs do
-    let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-    if old != text then
-      if check then
-        IO.eprintln s!"{path} is stale: run `lake exe guest-pieces`"
-        bad := true
-      else
-        if let some dir := path.parent then IO.FS.createDirAll dir
-        IO.FS.writeFile path text
-  unless check do IO.println s!"wrote {fs.length} files"
-  return if bad then 1 else 0
+  let stale ← sync "lake exe guest-pieces" check fs (← leanFiles pieceDir)
+  unless check do IO.println s!"{fs.length} files"
+  return stale
