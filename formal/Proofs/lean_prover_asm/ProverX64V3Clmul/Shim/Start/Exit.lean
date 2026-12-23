@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Shim.Start.Inv
+public import ProverX64V3Clmul.Shim.Start.Kit
 public import ProverX64V3Clmul.Shim.Exit
 public import ProverX64V3Clmul.Shim.Kept
 
@@ -57,26 +57,6 @@ theorem startPost_of (h : SHyp c) {o : List Bool} {σ' : RtState} {d' : DataMem}
     ProverAsm.Model.Shim.AreaOk.of_wordArea hE, ProverAsm.Model.Shim.AreaOk.of_wordArea hV, hr⟩
 
 /-! ## The frame's geometry -/
-
-theorem SHyp.rsp (h : SHyp c) : c.S + fsz ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 :=
-  ⟨h.pre.1.1.1, h.pre.1.1.2.1⟩
-
-theorem SC.base_toNat (h : SHyp c) : c.base.toNat = (rspOf c.m0).toNat - fsz := by
-  have := h.rsp
-  unfold SC.base
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
-  omega
-
-omit [Host] in
-/-- Region `0` of a cut past phase A is the frame at its base. -/
-theorem base0 {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8)) {g : Nat → BitVec 64}
-    (hfx : Fixed c.m0 fsz g) (d : MachineData) (ret : BitVec 64) :
-    (A.env g d ret).regions[0]? = some (c.base, fsz + 8) := by
-  show (A.regions g)[0]? = _
-  rw [Cut.regions_get, hA0]
-  simp only [Option.map_some]
-  rw [hfx.base_eq]
-  rfl
 
 omit [Host] in
 /-- Region `1` of a cut past phase A is `res`. -/

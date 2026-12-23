@@ -54,11 +54,14 @@ theorem SHyp.objs (h : SHyp c) : CallerObjs c.σ₀ c.m0 (c.S + fsz) [(c.res, 29
 
 theorem SHyp.areas (h : SHyp c) : ∀ p, c.R p → ¬ c.σ₀.own p ∧ ¬ scratchRet c.m0 (c.S + fsz) p ∧
     ¬ InRange c.res 296 p ∧ ¬ InRange c.outp 32 p :=
-  h.pre.2.2.2.2.2.2.1
+  h.pre.2.2.2.2.2.2.2.2.1
+
+theorem SHyp.got (h : SHyp c) : GotApart c.res 296 ∧ GotApart c.outp 32 :=
+  ⟨h.pre.2.2.2.2.2.2.1, h.pre.2.2.2.2.2.2.2.1⟩
 
 theorem SHyp.statics (h : SHyp c) : StartStatics c.σ₀ c.m0.dmem
     (ProverAsm.Statement.TranscriptTier.stackRegion c.m0 (c.S + fsz)) [(c.res, 296), (c.outp, 32)] :=
-  h.pre.2.2.2.2.2.2.2
+  h.pre.2.2.2.2.2.2.2.2.2
 
 omit [Host] in
 theorem StaticsContent.emptyTable [Host] {σ : RtState} {d : DataMem} (h : StaticsContent σ d) :
