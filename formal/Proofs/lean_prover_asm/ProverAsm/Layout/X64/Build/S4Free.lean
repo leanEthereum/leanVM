@@ -457,10 +457,11 @@ end
 section
 variable [Kraken.Labels]
 
-/-- The fragment's outer memory from the `Blocks`' `free` on: `OutB`'s and the buffer. -/
+/-- The fragment's outer memory from the `Blocks`' `free` on: `OutB`'s, the buffer and `TABLES`, which the tables'
+fills may build. -/
 def OutF (S : Nat) (σs : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (it : BitVec 64)
     (m0 : MachineData) (a : BuildArgs) (q : BitVec 64) : Prop :=
-  OutB S σs pool wp T sc it m0 q ∨ InRegions (tkB a) q
+  OutB S σs pool wp T sc it m0 q ∨ InRegions (tkB a) q ∨ InRange (addrOf gPowTablesLabel) 56 q
 
 end
 
@@ -523,7 +524,8 @@ abbrev PF2 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (
   P4X R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M t
 
 /-- **The outer memory widened by the `Blocks`' buffer** at a cut of S3's regions. -/
-theorem widenF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem widenF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hgt : GotApart (addrOf gPowTablesLabel) 56) {A : Cut2}
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
     {M : Model4} {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
@@ -535,9 +537,10 @@ theorem widenF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
   refine widen2 hA (fun _ h => .inl h) fun r b n hrb hnb i hi ho => ?_
-  rcases ho with ho | ⟨x, hx, hin⟩
+  rcases ho with ho | ⟨x, hx, hin⟩ | ho
   · exact hA.outer r b n hrb hnb i hi ho
   · exact taken_off3 h hS8 hA hAr hAl hg h83 h87 hA.p.2 hb3 (tkB_sub hx) hrb hi hin
+  · exact tables_rs3 h hS8 hgt hA hAr hAl hg h83 h87 hA.p.2 hb3 hrb hi ho
 
 end
 
@@ -623,7 +626,7 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       (fun _ ha => (hRO.own hr1 ha).imp (fun h => .inl h) fun h => h.resolve_right fun ⟨_, hm, _⟩ =>
         List.not_mem_nil hm)
       (fun _ ha => .inl (.inl (outB_below h hS8 (Fragment.callee_scratch hstk hSf hrsp1 ha).1)))
-      (fun _ hq => .inl (.inr ⟨b, hbt, hq⟩))
+      (fun _ hq => .inl (.inr (.inl ⟨b, hbt, hq⟩)))
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b' n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
     alias3 hA rfl rfl (B := cF2) rfl he h87'' h165'' st2.data,
@@ -658,13 +661,13 @@ theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hFT : FreesTo rt S σs T sc m0 (a.blocksBuf, 200 * a.blocksCap) R R₂) (hRR : ∀ σ d, R σ d → R₂ σ d)
-    {M : Model4} {g : Nat → BitVec 64} {st : MachineState}
+    (hgt : GotApart (addrOf gPowTablesLabel) 56) {M : Model4} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cF1
       (PF1 R σs T sc pool wp k tb m0 M) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g,
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) cF2 (PF2 R₂ σs T sc pool wp k tb m0 M 0) g st2) ∨ AtStop st2) st := by
-  have hAF := widenF (a := a) h hS8 (A := cF1) rfl rfl hA
+  have hAF := widenF (a := a) h hS8 hgt (A := cF1) rfl rfl hA
   have h87 : g 87 = addrOf ".LCPI325_0" := hA.p.1.2.2.2.2
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
   have hrs : cF1.rs[0]? = some (17, 2896) := rfl

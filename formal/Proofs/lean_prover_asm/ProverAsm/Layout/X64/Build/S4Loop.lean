@@ -415,7 +415,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     omega
   refine ⟨CallEff.of_rtpost_in hpost hk0
       (fun _ ha => (hRO₂.own hr1 ha).elim (fun h => .inl (.inl h)) fun h => h.elim (fun h => .inr h)
-        fun h => .inl (.inr h))
+        fun h => .inl (.inr (.inl h)))
       (fun _ ha => .inl (.inl (outB_below h hS8 (Fragment.callee_scratch hstk hSp hrsp1 ha).1))) (fun q hq => ?_)
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
@@ -567,7 +567,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     exact (List.mem_erase_of_ne hne').mpr hx
   refine ⟨CallEff.of_rtpost hpost hk0
       (fun _ ha => (hRO₂.own hr1 ha).elim (fun h => .inl (.inl h)) fun h => h.elim (fun h => .inr h)
-        fun h => .inl (.inr h))
+        fun h => .inl (.inr (.inl h)))
       (fun _ ha => .inl (.inl (outB_below h hS8 (Fragment.callee_scratch hstk hSf hrsp1 ha).1)))
       (fun q hq => by
         obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -576,7 +576,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
         · exact .inr hu
         · rcases List.mem_append.mp hx with hx | hx
           · exact .inl (.inl (line_outB h ⟨x, List.mem_append_left _ hx, hin⟩))
-          · exact .inl (.inr ⟨x, hx, hin⟩))
+          · exact .inl (.inr (.inl ⟨x, hx, hin⟩)))
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
     alias3 hA rfl rfl (B := cRf t) rfl he h87'' h165'' st2.data,

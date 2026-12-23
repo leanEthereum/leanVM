@@ -4,6 +4,7 @@ public import ProverAsm.Layout.X64.Build.RunD
 public import ProverAsm.Layout.X64.Build.S4Fills
 public import ProverAsm.Layout.FillJob.Inv
 public import ProverAsm.Layout.X64.Build.S2Post
+public import ProverAsm.Model.Witness.Tables.Equiv
 
 /-!
 # The tables' loop (S4): the buffers across it
@@ -20,6 +21,8 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Model.Witness.Columns (Buf Win Bufs)
+open ProverAsm.Statement (vtableRegions tlsIndexRegions)
+open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open LeanVM.Parameters (K)
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
@@ -50,6 +53,46 @@ theorem live_apart {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {x y : Bi
   rcases pairwise_ne hla.2.1 hx hy hne with hap | hap
   · exact Fragment.not_apart hnx hny h1 h2 hap
   · exact Fragment.not_apart hny hnx h2 h1 hap
+
+/-- **A column `Table::fill` writes** into a window of the height (`TableFillPost`'s `kind.fill (a.ctx kind) a.out`)
+is `build`'s column of the table (`tableFill`), on the same arguments at the height `2^{taus[t]}`: `tableFill`'s
+windows differ only where the call's are empty or, for `KECCAK`, on its input lanes, which the window `i` is not. -/
+theorem fill_tableFill {a : FillArgs} {kind : ProverAsm.Model.Witness.Tables.TableKind} {taus : List Nat} {t i : Nat}
+    (hk : ProverAsm.Model.Witness.Tables.tables[t]? = some kind) (hh : a.height = 2 ^ taus.getD t 0)
+    (hws : a.windows.length = kind.nCommittedColumns) (hi : i < a.windows.length) (hn : a.windows[i].2 ≠ 0)
+    (hkin : kind = .keccak → ¬ (keccakIn ≤ i ∧ i < keccakOut)) :
+    (kind.fill (a.ctx kind) a.out).getD i #[] = tableFill a.trace a.mem a.gpow a.prog a.inputs taus t i := by
+  have hpos : 0 < a.height := by rw [hh]; exact Nat.two_pow_pos _
+  unfold tableFill
+  rw [hk]
+  simp only
+  have hctx : a.ctx kind = ⟨a.trace, fun c ↦ (a.mem.cell c).word, a.gpow, a.prog, a.inputs, 2 ^ taus.getD t 0,
+      kind.padding⟩ := by
+    rw [← hh]
+    rfl
+  rw [← hctx]
+  have hic : i < kind.nCommittedColumns := hws ▸ hi
+  refine ProverAsm.Model.Witness.Tables.fill_getD_congr kind (a.ctx kind) (by simp [FillArgs.out, hws])
+    (by simp) (fun c hc => ?_) (fun c hc => ?_) hic ?_ ?_
+  · simp only [FillArgs.out, Array.getElem_map, List.getElem_toArray]
+    split
+    · exact .inl rfl
+    · exact .inr (by simp [FillArgs.ctx])
+  · simp only [Array.getElem_ofFn]
+    split
+    · exact .inl rfl
+    · exact .inr (by simp [FillArgs.ctx, hh])
+  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by simp [FillArgs.out]; exact hi)]
+    simp only [Option.getD_some, FillArgs.out, Array.getElem_map, List.getElem_toArray, hn, ↓reduceIte,
+      Array.isEmpty_replicate]
+    exact decide_eq_false (by omega)
+  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by simp; exact hic)]
+    simp only [Option.getD_some, Array.getElem_ofFn]
+    split
+    · rename_i hc
+      exact absurd ⟨hc.2.1, hc.2.2⟩ (hkin hc.1)
+    · simp only [Array.isEmpty_replicate]
+      exact decide_eq_false (by have := Nat.two_pow_pos (taus.getD t 0); omega)
 
 section
 variable [Kraken.Labels]
@@ -498,6 +541,94 @@ theorem p4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   unfold Blocks3
   rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
   exact hb'
+
+
+/-- **`TABLES` holds no byte of S1's regions** (`buildRegions`), given it is apart from the runtime's GOT slots:
+`BuildPre` puts it apart from the frame, `buildReads`, `IN_TASK`, the vtables and tables (`RegionsApart`), off the
+stack below the frame, and among the regions the fragment writes, so apart from the statics a dispatch reads. -/
+theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hgt : GotApart (addrOf gPowTablesLabel) 56) {q : BitVec 64} (hq : InRange (addrOf gPowTablesLabel) 56 q) :
+    ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q := by
+  have hstk := h.rtPre.1
+  have hap : ∀ {r : BitVec 64 × Nat}, r ∈ (rspOf m0, 2888) :: (buildReads proveBuildLoc m0 ++
+      [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) →
+      ¬ InRange r.1 r.2 q := fun hr hin =>
+    h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q ⟨_, List.mem_singleton_self _, hq⟩ ⟨_, hr, hin⟩
+  have hreg := (h.frame.sharedApart.2.2.2 q).mt
+  refine not_s1 (fun hfr => ?_) (fun r hr hin => hap (List.mem_cons_of_mem _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ hr)))) hin)
+    (fun l hl hin => by
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hin
+      exact hgt l hl j hj hq)
+    (fun hs => hreg (fun h' => h'.2.2.2 ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _
+      (List.mem_append_right _ (List.mem_singleton_self _))), hq⟩)
+      (by rcases hs with hs | hs | hs
+          · exact .inr (.inl hs)
+          · exact .inr (.inr (.inl hs))
+          · exact .inr (.inr (.inr (.inr hs)))))
+    fun ⟨r, hr, hin⟩ => hap (List.mem_cons_of_mem _ (List.mem_append_right _ (by
+      rcases List.mem_append.mp hr with hr | hr
+      · exact List.mem_append_left _ (List.mem_append_left _ hr)
+      · exact List.mem_append_right _ hr))) hin
+  rw [h.frame.inFrag_iff] at hfr
+  have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap
+    rw [Fragment.sub_toNat hstk.1]
+    have := hstk.1
+    have := hstk.2.1
+    omega
+  by_cases hlt : q.toNat < (rspOf m0).toNat
+  · refine Fragment.not_scratchRet_of_offStack hstk
+      h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hq ?_
+    unfold scratchRet
+    rw [inRange_iff hnwS, Fragment.sub_toNat hstk.1]
+    omega
+  · exact hap List.mem_cons_self (by rw [inRange_iff h.frame.2.1]; omega)
+
+/-- **`TABLES` holds no byte of S3's regions** at a cut of them, S2's blocks (`Blocks3`) handed out along the
+fragment. -/
+theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hgt : GotApart (addrOf gPowTablesLabel) 56) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
+    (hAl : A.labels = labs1)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    {σ : RtState} {d : MachineData} (hb3 : Blocks3 σs T sc m0 g σ d) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
+    ¬ InRange (addrOf gPowTablesLabel) 56 (b + BitVec.ofNat 64 i) := by
+  intro hq
+  have hrb' := hrb
+  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
+  have rod : ∀ {x : BitVec 64 × Nat}, x ∈ buildRod → b = x.1 → n = x.2 → False := by
+    rintro x hx rfl rfl
+    exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨_, List.mem_singleton_self _, hq⟩
+      ⟨x, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hx)), inR _ hi⟩
+  have fresh : ∀ {y : BitVec 64 × Nat}, FreshB σs T sc [] σ m0 y d → b = y.1 → n = y.2 → False := by
+    rintro y hy rfl rfl
+    exact (fixed_tables h hq).not_src (fun _ h => absurd h List.not_mem_nil) (src_fresh hy (inR _ hi))
+  rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ r = 22 ∨ r = 23 ∨ r = 24 ∨ 25 ≤ r by omega) with
+    hr19 | rfl | rfl | rfl | rfl | rfl | rfl | hr25
+  · exact tables_s1 h hS8 hgt hq (s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16),
+      (173, 16 * nCols)]) (by rw [hAr]; exact rs3_eq) hAl hg hr19 hrb hi)
+  · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    rw [h83] at hq
+    obtain ⟨-, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 _ (.inl (.inl (inR _ hi)))
+    exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _
+      (List.mem_append_right _ (List.mem_singleton_self _))), hq⟩
+  · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    exact rod lcpi0_rod (hrb'.1.symm.trans h87) hrb'.2.symm
+  · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    exact fresh hb3.1 hrb'.1.symm hrb'.2.symm
+  · rw [rs3_22, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    exact fresh hb3.2.1 hrb'.1.symm hrb'.2.symm
+  · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    exact rod lcpi1_rod (hrb'.1.symm.trans h165) hrb'.2.symm
+  · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    exact fresh hb3.2.2 hrb'.1.symm hrb'.2.symm
+  · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
+    cases hrb'
 
 end
 
