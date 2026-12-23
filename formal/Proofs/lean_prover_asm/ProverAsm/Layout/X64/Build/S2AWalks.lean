@@ -33,9 +33,11 @@ theorem w339_ok : walkOkS c339 tgt339 95 = true := by heavy_decide
 theorem w534_ok : walkOkS c534 tgt534 0 = true := by heavy_decide
 theorem w574_ok : walkOkS c574 tgt574 98 = true := by heavy_decide
 theorem w578_ok : walkOkS c578 tgt578 0 = true := by heavy_decide
+theorem w580_ok : walkOkS c580 tgt580 0 = true := by heavy_decide
 theorem wL_ok : ∀ k : Fin 36, walkOkS (cL k) (tgtL k) (101 + k) = true := by heavy_decide
 theorem wR_ok : ∀ k : Fin 36, walkOkS (cR k) (tgtR k) 99 = true := by heavy_decide
-theorem w622_ok : walkOkS c622 tgt622 137 = true := by heavy_decide
+theorem w622_ok : walkOkS c622 tgt622 0 = true := by heavy_decide
+theorem w625_ok : walkOkS c625 tgt625 137 = true := by heavy_decide
 theorem wU_ok : ∀ j : Fin 27, walkOkS (cU j) (tgtU j) (138 + j) = true := by heavy_decide
 
 end

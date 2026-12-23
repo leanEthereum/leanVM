@@ -124,8 +124,11 @@ def c534 : Cut2 :=
 /-- **`q` allocated** (`.LBB325_86`, 574): `malloc` of the output words' 864 bytes next. -/
 def c574 : Cut2 := cutS2 574 [(.r14, .ptr 1 0)] (wS2 false true) false false 578
 
-/-- **After the output words' `malloc`** (578): RAX region `rD`. -/
-def c578 : Cut2 := cutS2 578 [(.rax, .ptr rD 0), (.r14, .ptr 1 0)] (wS2 false true) true false 0
+/-- **After the output words' `malloc`** (578): RAX the block (ghost 98), null on a failed `malloc`. -/
+def c578 : Cut2 := cutS2 578 [(.rax, .var 98), (.r14, .ptr 1 0)] (wS2 false true) false false 0
+
+/-- **The output words' block not null** (580): RAX region `rD`. -/
+def c580 : Cut2 := cutS2 580 [(.rax, .ptr rD 0), (.r14, .ptr 1 0)] (wS2 false true) true false 0
 
 /-- The allocation loops' registers: R12 the output words, R13 `2^steps`, R15 the blocks' size. -/
 def regsL : List (Reg64 × Sym) := [(.r12, .ptr rD 0), (.r13, .var 96), (.r15, .var 97)]
@@ -148,8 +151,12 @@ def wS2I : List Write := wS2 true true ++ [⟨0, 2152, 8, .var 100⟩] ++ wOut 3
 /-- The words from the input blocks on: the output words at `72(%rsp)` and the input words at `896(%rsp)`. -/
 def wS2U : List Write := wS2I ++ [⟨0, 80, 8, .ptr rD 0⟩, ⟨0, 904, 8, .ptr (rD + 1) 0⟩]
 
-/-- **After the input words' `malloc`** (622): RAX region `rD + 1`. -/
-def c622 : Cut2 := cutS2 622 (regsL ++ [(.rax, .ptr (rD + 1) 0)]) wS2I true true 640
+/-- **After the input words' `malloc`** (622): RAX the block (ghost 99), null on a failed `malloc`. -/
+def c622 : Cut2 := cutS2 622 (regsL ++ [(.rax, .var 99)]) wS2I true false 0
+
+/-- **The input words' block not null** (625): RAX region `rD + 1`, the output words at `72(%rsp)`. -/
+def c625 : Cut2 :=
+  cutS2 625 (regsL ++ [(.rax, .ptr (rD + 1) 0)]) (wS2I ++ [⟨0, 80, 8, .ptr rD 0⟩]) true true 640
 
 /-- The unrolled input blocks' `malloc`s' return directives. -/
 def retsU : List Nat :=
@@ -165,7 +172,7 @@ def cU (j : Nat) : Cut2 :=
 def c829 : Cut2 := cutS2 829 [(.rbx, .ptr (rD + 1) 0), (.r13, .var 96)] (wS2U ++ wIn 27) true true 0
 
 /-- The allocations' cuts' directives. -/
-def cutsS2 : List Nat := [534, 574, 578, 607, 610, 622, 829] ++ retsU ++ stopSites
+def cutsS2 : List Nat := [534, 574, 578, 580, 607, 610, 622, 625, 829] ++ retsU ++ stopSites
 
 /-- The targets of the walks. -/
 def tgt339 : Nat → Option Cut2
@@ -182,10 +189,18 @@ def tgt574 : Nat → Option Cut2
   | _ => none
 
 def tgt578 : Nat → Option Cut2
+  | 580 => some c580
+  | _ => none
+
+def tgt580 : Nat → Option Cut2
   | 607 => some (cL 0)
   | _ => none
 
 def tgt622 : Nat → Option Cut2
+  | 625 => some c625
+  | _ => none
+
+def tgt625 : Nat → Option Cut2
   | 640 => some (cU 0)
   | _ => none
 

@@ -33,6 +33,7 @@ def walkOkB (A : Cut2) (tgt : Nat → Option EdgeB) : Bool :=
 theorem w829P_ok : walkOkB c829P tgt829 = true := by heavy_decide
 theorem wA_ok : ∀ k : Fin 211, walkOkB (cA k) (tgtA k) = true := by heavy_decide
 theorem wM1_ok : ∀ k : Fin 210, walkOkB (cM1 k) (tgtM1 k) = true := by heavy_decide
+theorem wM1b_ok : ∀ k : Fin 210, walkOkB (cM1b k) (tgtM1b k) = true := by heavy_decide
 theorem wB_ok : ∀ k : Fin 210, walkOkB (cB (k + 1)) (tgtB (k + 1)) = true := by heavy_decide
 theorem wRv_ok : ∀ k : Fin 210, walkOkB (cRv (k + 1)) (tgtRv (k + 1)) = true := by heavy_decide
 theorem wP_ok : ∀ k : Fin 210, walkOkB (cP (k + 1)) (tgtP (k + 1)) = true := by heavy_decide
@@ -44,6 +45,7 @@ theorem wI_ok : walkOkB cI tgtI = true := by heavy_decide
 theorem wI2_ok : walkOkB cI2 tgtI2 = true := by heavy_decide
 theorem w1418_ok : walkOkB c1418 tgt1418 = true := by heavy_decide
 theorem w916_ok : walkOkB c916 tgt916 = true := by heavy_decide
+theorem w919_ok : walkOkB c919 tgt919 = true := by heavy_decide
 theorem w941_ok : walkOkB c941 tgt941 = true := by heavy_decide
 theorem wL2_ok : walkOkB cL2 tgtL2 = true := by heavy_decide
 theorem wW_ok : walkOkB cW tgtW = true := by heavy_decide
