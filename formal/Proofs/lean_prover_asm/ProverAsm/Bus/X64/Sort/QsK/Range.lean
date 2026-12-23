@@ -216,6 +216,7 @@ def C : Code rng where
   cntOk := cntOk
   pw2 := false
   hcnt := hcnt
+  hk2 := by decide
   wPc := by
     intro eq r o h
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h

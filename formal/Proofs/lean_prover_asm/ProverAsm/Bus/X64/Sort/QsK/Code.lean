@@ -135,6 +135,18 @@ def anOk (A : Cut2) (anC : SBool) (lf : Leaf) : Bool :=
 
 /-! ## The partition's leaves -/
 
+/-- A sum of ghosts. -/
+def gs : Sym → Bool
+  | .var _ => true
+  | .bin op w a b => decide (op = .add) && decide (w = .W64) && gs a && gs b
+  | _ => false
+
+/-- A sum of ghosts' value over the ghosts `g`. -/
+def gev : Sym → (Nat → BitVec 64) → BitVec 64
+  | .var j, g => g j
+  | .bin _ _ a b, g => gev a g + gev b g
+  | _, _ => 0
+
 /-- Word `j` of a turn's element: the slice's next after the gap (region 1 from `16`), or the copy (ghost `45 + j`). -/
 def xW (copy : Bool) (j : Nat) : Sym := if copy then .var (45 + j) else .load 1 (16 + 8 * j) 8
 
@@ -312,6 +324,8 @@ structure Code (s : Shape) where
     PivW pw2 E.vars p → x0.eval E = BitVec.ofNat 64 x.1 → x1.eval E = BitVec.ofNat 64 x.2 → x.1 < 2 ^ 64 →
     x.2 < 2 ^ 64 → p.1 < 2 ^ 64 → p.2 < 2 ^ 64 → (k'.eval E = k.eval E + 1 ∧ (if eq then Le x p else ¬Le p x)) ∨
       (k'.eval E = k.eval E ∧ ¬(if eq then Le x p else ¬Le p x))
+  /-- The second turn's count is a sum of ghosts. -/
+  hk2 : ∀ eq, gs (k2Of s eq) = true
   /-- The partitions' starts. -/
   wPc : ∀ eq r o, (r, o) ∈ [((1 : Nat), (0 : Int)), (1, 16), (2, 0)] → ∃ lv,
     run code jt (cuts s) (pcOf s eq r o).i (pcOf s eq r o).S = some lv ∧ lv.all (plOk s pw2 eq r o) = true
