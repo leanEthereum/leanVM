@@ -1,0 +1,200 @@
+module
+
+public import ProverX64V3Clmul.Mle.MleEval.Ret
+public import ProverX64V3Clmul.Mle.MleEval.PathA
+public import ProverX64V3Clmul.Mle.MleEval.Rows
+public import ProverX64V3Clmul.Runtime.Live
+
+/-!
+# `mle_eval`'s run with three or more coordinates: the bookkeeping
+
+With three or more coordinates `mle_eval` calls `packed_eq`, which may dispatch (`fill_eq_table`),
+then `malloc`, `fold_ladder` and `free`. `CRun` is the run's state at `m` from the entry `m0`, as
+`FillTab.Mid` is `fill_eq_table`'s: a `Frame` from the entry that writes the stack, the result, the
+dispatch's bytes and bytes the runtime owned or that were unmapped (`WC`), and gives the runtime the
+old scratch lines and those bytes (`FillTab.Gf`); the live blocks of a byte kept but the old
+lines; the new lines made of the memory the runtime could change; the dispatch's state
+(`DispAt`) with the lines `Lc`; the workers' array kept.
+
+- `CRun.step`: a later call or walk, whose writes and gifts miss the dispatch's shared bytes.
+- `CRun.agree_area`: a region of the entry apart from the result is the entry's.
+- `CRun.post`: `mle_eval_par`'s return (`MleEvalParPost`) at the end, no block left newly live.
+- `mleValue_ge3`, `rowVal_eq`: the value, rows of `dot_base` against `packed_eq`'s weights folded
+  by `fold_ladder`.
+-/
+
+namespace ProverX64V3Clmul.Mle.MleEval
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue)
+open ProverX64V3Clmul.KeccakGkr (Frame)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
+
+@[expose] public section
+
+/-- What the run from the entry `m0` may write: the stack, the result, the dispatch's bytes, and
+bytes the runtime owned or that were unmapped at the entry (`Born`: `malloc`'s blocks). -/
+def WC [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (L0 : Nat → BitVec 64 × Nat) (m0 : MachineData)
+    (q : BitVec 64) : Prop :=
+  scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨ X.W L0 m0.dmem q ∨ Born σ m0 q
+
+/-- **The run's state at `m`** from the entry `m0`, the runtime at `σc`, the scratches' lines `Lc`. -/
+structure CRun [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (L0 : Nat → BitVec 64 × Nat) (m0 : MachineData) (σc : RtState) (Lc : Nat → BitVec 64 × Nat)
+    (m : MachineData) : Prop where
+  frame : Frame rt σ σc (WC S σ X L0 m0) (Gf σ X L0 m0) m0 m
+  live : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (L0 i)) → b ∈ σc.live
+  newLines : ∀ i < X.T, ∀ q, InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q →
+    RtMem σ X.T L0 m0.dmem q
+  disp : DispAt X σc Lc m.dmem
+  arr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m.dmem.get? q = m0.dmem.get? q
+
+end
+
+public section
+
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {X : Disp}
+  {L0 Lc : Nat → BitVec 64 × Nat} {m0 m m' : MachineData}
+
+/-- A byte the runtime owns, or unmapped, during the run was the runtime's, unmapped or an old line
+at the entry. -/
+theorem CRun.gf (C : CRun rt S σ X L0 m0 σc Lc m) {q : BitVec 64}
+    (h : σc.own q ∨ (m.dmem.get? q).isNone) : Gf σ X L0 m0 q := by
+  rcases h with h | h
+  · rcases C.frame.2.2.2.2.1 q h with h | h | h
+    · exact .inr (.inl h)
+    · exact .inr (.inr h)
+    · exact h
+  · exact .inr (.inr (KeccakGkr.isNone_of_kept C.frame.1 h))
+
+/-- The old lines and `Born` are among the run's writes. -/
+theorem wc_of_gf {q : BitVec 64} (h : Gf σ X L0 m0 q) : WC S σ X L0 m0 q := by
+  rcases h with h | h
+  · exact .inr (.inr (.inl (.inr (.inr h))))
+  · exact .inr (.inr (.inr h))
+
+/-- **A later step**: a run from `m` whose writes are the run's, the runtime's or unmapped bytes,
+and whose gifts are such bytes, missing the dispatch's shared bytes, which keeps the scratches'
+lines live. -/
+theorem CRun.step (C : CRun rt S σ X L0 m0 σc Lc m) {W G : BitVec 64 → Prop}
+    (F : Frame rt σc σc' W G m m')
+    (hW : ∀ q, W q → WC S σ X L0 m0 q ∨ σc.own q ∨ (m.dmem.get? q).isNone)
+    (hG : ∀ q, G q → Gf σ X L0 m0 q ∨ σc.own q ∨ (m.dmem.get? q).isNone)
+    (hsh : ∀ q, X.Shared Lc m.dmem q → ¬ W q ∧ ¬ G q)
+    (hlive : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (L0 i)) → b ∈ σc'.live)
+    (hlines : ∀ i < X.T, 0 < (Lc i).2 → lineBlock (Lc i) ∈ σc'.live) :
+    CRun rt S σ X L0 m0 σc' Lc m' := by
+  have hag : ∀ q, X.Shared Lc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
+    KeccakGkr.Frame.get_eq F (C.disp.own q hq).1 (hsh q hq).1 (hsh q hq).2 (C.disp.mapped q hq)
+  refine ⟨(C.frame.trans F).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlive, C.newLines,
+    DispAt.of_agree C.disp F.1 hag (fun q hq ↦ FillTab.Frame.not_own F (C.disp.mapped q hq)
+      (C.disp.own q hq).1 (hsh q hq).2) hlines, fun hT q hq ↦ ?_⟩
+  · rcases hq with hq | hq
+    · exact hq
+    · rcases hW q hq with h | h
+      · exact h
+      · exact wc_of_gf (C.gf h)
+  · rcases hq with hq | hq
+    · exact hq
+    · rcases hG q hq with h | h
+      · exact h
+      · exact C.gf h
+  · rw [hag q (Disp.shared_of_array hT hq)]
+    exact C.arr hT q hq
+
+/-- **A region of the entry, apart from the result, is the entry's** during the run. -/
+theorem CRun.agree_area (C : CRun rt S σ X L0 m0 σc Lc m) {a : BitVec 64} {n : Nat}
+    (hA : FillTab.Area S σ X L0 m0 a n) (hrdi : ∀ i < n, ¬ InRange (reg m0 .rdi) 24 (a + BitVec.ofNat 64 i))
+    {i : Nat} (hi : i < n) : m.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
+  obtain ⟨hm, -, hst, -, hos⟩ := hA
+  obtain ⟨ho, hs⟩ := hos i hi
+  have hmi := hm i hi
+  refine KeccakGkr.Frame.get_eq C.frame ho (fun hw ↦ ?_) (fun hg ↦ ?_) hmi
+  · rcases hw with hw | hw | hw | hw | hw
+    · exact hst i hi (FillTab.scratchRet_of_scratch hw)
+    · exact hrdi i hi hw
+    · exact hs (.inl hw)
+    · exact ho hw
+    · exact KeccakGkr.not_isNone_of_isSome hmi hw
+  · rcases hg with hg | hg | hg
+    · exact hs (.inl (.inr (.inr hg)))
+    · exact ho hg
+    · exact KeccakGkr.not_isNone_of_isSome hmi hg
+
+/-- **A new line's byte is memory the runtime could change** at the entry: a byte the runtime
+owned or that was unmapped, or one the dispatch writes that is no fixed shared byte. -/
+theorem rtMem_of_newLine {σ' : RtState} {d d' : DataMem} (hD : DispAt X σ' Lc d')
+    (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q) {i : Nat}
+    (hi : i < X.T) {q : BitVec 64} (hq : InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q)
+    (h : σ.own q ∨ (d.get? q).isNone ∨ X.W L0 d q) : RtMem σ X.T L0 d q := by
+  rcases h with h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact absurd (.inl ⟨h.1, (ProverX64V3Clmul.Runtime.poolMem_congr (harr h.1) q).mpr h.2⟩)
+      (hD.linesApart i hi q hq)
+  · exact absurd (.inr (.inl h)) (hD.linesApart i hi q hq)
+  · exact .inr (.inr h)
+
+/-- **The return**, at the end of the run with no block newly live (every live block of a byte,
+`LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
+theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Nat}
+    {rs ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
+    (hP : DispParts rt S σ T pool wp cell sc rs ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
+    (C : CRun rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
+    (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
+    (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
+    MleEvalParPost rt S σ T pool wp cell sc table point m0 m := by
+  have hf := FillTab.Frame.drop_born (C.frame.mono
+    (W' := fun q ↦ (scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨
+      (mleDisp T pool wp cell w0 sc).W sc.lines m0.dmem q) ∨ Born σ m0 q)
+    (fun q hq ↦ by
+      rcases hq with hq | hq | hq | hq
+      · exact .inl (.inl hq)
+      · exact .inl (.inr (.inl hq))
+      · exact .inl (.inr (.inr hq))
+      · exact .inr hq) fun _ h ↦ h)
+  have hin : WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := by
+    have := C.disp.pub.inTask
+    rwa [FillTab.mleDisp_it] at this
+  exact hP.post hrdi hf (fun q hq ↦ hq) (fun q hq ↦ hq) hsv hdf
+    (live_of_pos hpos C.live) C.disp C.arr C.newLines
+    (fun b hb hc ↦ (hnl b hb hc).resolve_left (by simp)) hin hval
+
+end
+
+/-! ## The value -/
+
+public section
+
+/-- **With three or more coordinates**, the value is `fold_ladder` of the rows' `dot_base`s
+against `packed_eq`'s weights of the first `L = min(|point|, 10)` coordinates. -/
+theorem mleValue_ge3 (table : List K) (point : List E) (h3 : 3 ≤ point.length) :
+    mleValue table point = ProverAsm.Mle.foldLadder
+      (fun h ↦ ProverAsm.Mle.dotBase (ProverAsm.Mle.packedEq 0 (point.take (min point.length 10)))
+        fun l ↦ (padA table point.length).getD (h * 2 ^ min point.length 10 + l) 0)
+      (2 ^ point.length / 2 ^ min point.length 10) (point.drop (min point.length 10)) := by
+  rw [mleValue_eq, ProverAsm.Mle.mleEval.eq_def, ite_eq_right (by omega)]
+  have hsz : (padA table point.length).size = 2 ^ point.length := by simp [padA]
+  show ProverAsm.Mle.foldLadder _ ((padA table point.length).size / _) _ = _
+  rw [hsz]
+  rfl
+
+/-- **A row's value is `dot_base` against `packed_eq`'s weights**: the weights at `wp` those of
+`r`, the row's `P = 8 W8` words those of `tab`. -/
+theorem rowVal_eq {d : DataMem} {wp tp : BitVec 64} {P W8 h : Nat} {r : List E} {tab : Nat → K}
+    (hW : weightsAt d wp W8 = ProverAsm.Mle.packedEq 0 r)
+    (hk : ∀ c < W8, ∀ q < 8, word64 d (tp + BitVec.ofNat 64 (8 * (h * P + 8 * c + q))) =
+      (tab (h * P + 8 * c + q)).lane.toBitVec) :
+    rowVal d wp tp P W8 h = ProverAsm.Mle.dotBase (ProverAsm.Mle.packedEq 0 r) fun l ↦ tab (h * P + l) := by
+  have hl : (weightsAt d wp W8).length = W8 := by simp [weightsAt]
+  unfold rowVal ProverAsm.Mle.dotBase
+  rw [← hW, hl]
+  congr 3
+  unfold ksRow
+  refine List.map_congr_left fun c hc ↦ funext fun q ↦ ?_
+  rw [hk c (List.mem_range.mp hc) q.val q.isLt, Nat.add_assoc]
+
+end
+
+end ProverX64V3Clmul.Mle.MleEval

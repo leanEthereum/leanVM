@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Mle.EqTab.Proof
 public import ProverX64V3Clmul.Field.Powers.Facts
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Mle.FillTab.Bridge
+public import ProverAsm.Runtime.DispatchRt
 
 /-!
 # `mle_eval`'s runtime bookkeeping
@@ -19,6 +20,8 @@ What the paths share about the runtime and the frame:
 - `apart_handed`: a block `malloc` hands out is apart from bytes mapped at its call and not the
   runtime's.
 - `frame_writes`: the frame's own writes, below the entry's RSP, keep the runtime's state.
+- `live_of_pos`: with every live block of a byte (`LivePos`), a callee's live blocks of a byte
+  that are no scratch line are the old blocks that are none of the scratches' blocks.
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval
@@ -122,6 +125,16 @@ theorem frame_writes {S d n : Nat} (h : RtPre rt S σ m0) (hk : Kept m0.dmem m.d
   refine (EqTab.frame_of_rtAt ⟨hinv, hla, hgs⟩ hk hs (fun q hq ↦ hsc q
       (Trace.scratchRet_of_scratch (hin q hq))) fun l hl i hi hq ↦
     hgo l hl i hi (Trace.scratchRet_of_scratch (hin _ hq))).mono (fun q hq ↦ hin q hq) fun _ h ↦ h
+
+omit [Kraken.Labels] in
+/-- **The live blocks kept**, with every live block of a byte (`LivePos`): a callee keeping the
+live blocks of a byte that are no scratch line keeps those that are none of the scratches'
+blocks (`DispatchRt`'s form). -/
+theorem live_of_pos {σ σ' : RtState} {T : Nat} {sc : ProverAsm.Statement.Commit.X64.Scratches}
+    (hp : LivePos σ)
+    (h : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∈ σ'.live) :
+    ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live := fun b hb hn ↦
+  h b hb (hp b hb) fun i hi he ↦ hn (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, he.symm⟩)
 
 end
 
