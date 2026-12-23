@@ -120,17 +120,20 @@ structure DispCode (code : List Directive) (K : DispSite) where
 /-- **A site's inline path and clear**, with their checks: the inline path (`inlS` from
 `K.inl`), the clear from the trampoline's return (`K.tback`) and from the clear (`K.clear`), the
 registers `tr` the inline path keeps (callee-saved, named by the head's walk `rs`), those `itR`
-that hold `IN_TASK`'s address there. -/
+that hold `IN_TASK`'s address there. The clear's walk from the trampoline's return has its own
+cuts (`cutsT`), for a site whose return jumps to the clear that the inline path's walk stops at. -/
 structure InlCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × Sym)) where
   jt : List (Nat × Nat)
   cuts : List Nat
+  /-- The cuts of the clear's walk from `K.tback`. -/
+  cutsT : List Nat := cuts
   tr : List (Reg64 × DVal)
   itR : List Reg64
   lvI : List Leaf
   wI : run code jt cuts K.inl (inlS K.fsz) = some lvI
   okI : inlOk K tr lvI = true
   lvT : List Leaf
-  wT : run code jt cuts K.tback (clrS K itR) = some lvT
+  wT : run code jt cutsT K.tback (clrS K itR) = some lvT
   okT : clrOk K tr lvT = true
   lvE : List Leaf
   wE : run code jt cuts K.clear (clrS K itR) = some lvE
