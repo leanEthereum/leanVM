@@ -232,7 +232,7 @@ theorem s1_regionOf (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} 
       rw [← hb, hA.m.labels keccakVtableLabel 17 (by show A.labels.lookup keccakVtableLabel = some 17; rw [hl]; rfl)]
       exact lab_mem (q := (keccakVtableLabel, 75, 56)) (by decide)
     | _ + 18, _ => omega
-  exact ⟨(b, n), key, ProverAsm.Commit.X64.Keep.inRange_add b hi (by omega)⟩
+  exact ⟨(b, n), key, ProverAsm.Commit.X64.inRange_add b hi⟩
 
 /-- **A byte of S1's cuts' regions** is one of the start's. -/
 theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.labels = labs1)

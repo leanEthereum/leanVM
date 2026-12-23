@@ -17,7 +17,7 @@ namespace ProverAsm.Layout.X64.Build
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Commit.X64.Keep (word_frameAt inRange_add byteOf_digit)
+open ProverAsm.Commit.X64.Keep (word_frameAt byteOf_digit)
 open ProverAsm.Statement.Build.X64
 
 @[expose] public section
@@ -339,16 +339,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · simp only [c0, labs1, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · rw [c0_regions] at hr
-    have hn : n ≤ 2896 := by
-      rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, hm⟩ | ⟨-, -, -, -, rfl⟩ | ⟨-, q, hq, -, rfl⟩
-      · omega
-      · omega
-      · simp only [buildReads, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
-        omega
-      · omega
-      · have := (by decide : ∀ q ∈ labR, q.2.2 ≤ 56) q hq
-        omega
-    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by omega)⟩
+    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, ProverAsm.Commit.X64.inRange_add b hi⟩
 
 end
 

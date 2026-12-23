@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Entry
-public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Live
+public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Descent
 
 /-!
 # `dying_next`: the facts its cuts carry
@@ -18,8 +18,8 @@ The iterator's front at the entry is `fr`. With an entry left it is the edge aft
 - None left (`BaseB`): the tag `0`, the length `0`. The lazy root's descent (`PZd`, `PZx`), the climb
   that frees the path (`PZ`, `PZl`, `PZa`, `PZc`), the result (`PZf`).
 
-A descent's node (`NodeD`) or edge word (`SlotD`) leads to the target leaf edge in `r` loads from
-it; its subtree's blocks are live and not freed (`Live`).
+The front's situation (`Sit`), the path's parts (`stepAt`, `Split`, `freedTo`, `Live`) and a
+descent's node (`NodeD`) or edge word (`SlotD`) are `Descent.lean`'s.
 -/
 
 @[expose] public section
@@ -29,45 +29,6 @@ namespace ProverAsm.Bus.X64.LayoutOf.DyingNext
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables
-
-/-! ## The model's parts -/
-
-/-- The front is the edge after `k` of the tree `n`'s entries, at height `h`, or its lazy root. -/
-def Sit (fr : Front) (n : Node) (h k : Nat) : Prop :=
-  fr = .edge n h k ∨ (fr = .root n h ∧ k = 0)
-
-/-- The path's `j`th node. -/
-def stepAt (n : Node) (k j : Nat) : Step := (path n k).getD j ⟨0, 0, 0, 0⟩
-
-/-- `path_split`'s parts: the nodes `pre` the front climbs out of, the entry's node `s`. -/
-def Split (d : DataMem) (n : Node) (h k : Nat) (pre : List Step) (s : Step) (post : List Step) :
-    Prop :=
-  path n k = pre ++ s :: post ∧ (∀ x ∈ pre, x.len ≤ x.idx) ∧ s.idx < s.len ∧
-    kvAt n h k = (s.addr, pre.length, s.idx) ∧ climbed n k = pre.map Step.blk ∧
-    (pre = [] → frontEdge n (k + 1) = (s.addr, s.idx + 1)) ∧
-    (pre ≠ [] → ∃ c : Node, UsizeAt d (off s.addr (544 + 8 * (s.idx + 1))) c.addr.toNat ∧
-      ShapeAt d (pre.length - 1) (some (s.addr, s.idx + 1)) c ∧
-      frontEdge n (k + 1) = frontEdge c 0 ∧ ∀ b ∈ nodeBlocks c, b ∈ restBlocks n (k + 1))
-
-/-- The first `j` of the path's blocks. -/
-def freedTo (n : Node) (k j : Nat) : List (BitVec 64 × Nat) := ((path n k).take j).map Step.blk
-
-/-- A block live at the entry and not freed. -/
-def Live (bs F : List (BitVec 64 × Nat)) (b : BitVec 64 × Nat) : Prop := b ∈ bs ∧ b ∉ F
-
-/-- **A descent's node** at `a`: its subtree's first leaf edge is `tgt`, at height `r`; its blocks
-live and not freed. -/
-def NodeD (D : DataMem) (bs F : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat) (r : Nat)
-    (a : BitVec 64) : Prop :=
-  ∃ c par, c.addr = a ∧ ShapeAt D r par c ∧ frontEdge c 0 = tgt ∧ ∀ b ∈ nodeBlocks c, Live bs F b
-
-/-- **A descent's edge word** at `a`, in a block live and not freed: it holds a node `NodeD` at
-height `r - 1`. -/
-def SlotD (D : DataMem) (bs F : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat) (r : Nat)
-    (a : BitVec 64) : Prop :=
-  0 < r ∧ (∃ b, Live bs F b ∧ ∃ o, o + 8 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o) ∧
-    ∃ c par, UsizeAt D a c.addr.toNat ∧ ShapeAt D (r - 1) par c ∧ frontEdge c 0 = tgt ∧
-      ∀ b ∈ nodeBlocks c, Live bs F b
 
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)

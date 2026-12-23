@@ -270,7 +270,7 @@ theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n 
 theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
     {q : Label × Nat × Nat} (hq : q ∈ labR) :
     LabOk σ S (tb + dtpoff) m (addrOf q.1) q.2.2 := by
-  have hpool := h.2.2.2.2.1.2.1
+  have hpool := h.2.2.2.2.1.2.1.pool
   have stat : ∀ (b : BitVec 64) (n : Nat), (∀ i < n, DispatchReads pool wp T cell m.dmem (b + BitVec.ofNat 64 i)) →
       NoWrap b n → Mapped m.dmem b n → LabOk σ S (tb + dtpoff) m b n := fun b n hd hnw hmap =>
     ⟨hnw, hmap, regionsApart_of_bytes fun i hi => (lab_static h (hd i hi)).2.2,

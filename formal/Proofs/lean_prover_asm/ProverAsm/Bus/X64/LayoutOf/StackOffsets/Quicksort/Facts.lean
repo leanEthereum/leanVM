@@ -77,7 +77,9 @@ theorem pre_parts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
       UsizeAt m0.dmem (rspOf m0 + 8#64) e.toNat ∧ ClosAt m0.dmem e c sp sizes ∧
       AncAt m0.dmem (reg m0 .r9) sizes xs ∧
       Regions σ m0 S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
-        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) ∧ m0.df = false := hpre
+        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) ∧ m0.df = false :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, _⟩ := hpre
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
 /-- `memcpy`'s GOT slot, the runtime's (`RtPre`'s `GotSlots`): apart from the stack, not the
 runtime's. -/
@@ -86,6 +88,11 @@ theorem pre_got (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
         (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))).filter fun r => 0 < r.2) syms ∧
       ∀ l ∈ syms, ∀ i < 8, ¬σ.own (off (gotAddr l) i) :=
   gotAt_of_regions hpre.1 (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.2.1 (by decide)
+
+/-- `v`'s end, below `2^64`. -/
+theorem v_end (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
+    (reg m0 .rdi).toNat + 8 * xs.length < 2 ^ 64 :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :

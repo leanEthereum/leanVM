@@ -459,9 +459,11 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (holdB 9 (by decide)) 8 (by decide),
-    (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchB⟩
+theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 0x2000 scr dmB := by
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
+    addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
+    ⟨0, mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
+    tlsScratchB⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -489,6 +491,8 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
         exact absurd this (by decide)
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rintro ⟨-, hz⟩
+    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- A dispatch vtable of the witness, `0x40 j` past `base`, is data memory: its words before the `call` slot (base
 entry `k`) and the slot (`vtEnts`' `j`th, `ents`). -/
@@ -623,9 +627,9 @@ theorem gPowInitB : GPowInitVtableAt dmB := by
 
 /-- `g_pow`'s `TABLES` at `0x7000`, not built. -/
 theorem gPowTablesB : GPowTablesAt σB dmB := by
-  unfold GPowTablesAt
+  unfold GPowTablesAt GPowTablesMem
   rw [addr_gpt]
-  exact ⟨mapped_of h_gpt 56 (by decide), noWrap_of (by decide), fun _ _ h ↦ h,
+  exact ⟨fun _ _ h ↦ h, mapped_of h_gpt 56 (by decide), noWrap_of (by decide), by decide,
     Or.inl ⟨mapped_at h_gpt 48 4 (by decide), (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)⟩⟩
 
 theorem tableVtablesAtB : TableVtablesAt dmB := by
@@ -799,7 +803,7 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
       buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000])) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
-    fun p hp ↦ notScB (by have := inRange_bound rsp8 hp (by decide); omega)⟩
+    by unfold OffStack NoWrap Apart; decide⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]

@@ -289,7 +289,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cD
         (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2) ∨ AtStop st2) st := by
   obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, -⟩, hpool, -, -⟩ := h.2.2.2.2.1
-  obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, -, -, -, hnp⟩ := hpool
+  obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, -, -, -, hnp⟩ := hpool.pool
   have hperf : (BitVec.ofNat 64 perf).toNat = perf := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht0.2 ▸ wordOf_lt _ _ 8)]
   have heff : (BitVec.ofNat 64 eff).toNat = eff := by
@@ -710,7 +710,7 @@ theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
   have hIt : (tb + dtpoff, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] :=
     List.mem_append_right _ List.mem_cons_self
   obtain ⟨-, hno, hga, -⟩ := h.read hIt
-  have hmp : Mapped m0.dmem pool poolBytes := h.2.2.2.2.1.2.1.2.2.1
+  have hmp : Mapped m0.dmem pool poolBytes := h.2.2.2.2.1.2.1.pool.2.2.1
   refine ⟨hr.1.frame (hm.kept_ro hA.wf) hs fun p hp => ?_, hr.2.1, fun q hq hnp hsm => ?_⟩
   · rcases hW p hp with hf | hi | hpl
     · exact ⟨hF.not_own h.rtPre.1 hS (X := fun _ => False) (fun _ h => h.elim)
@@ -767,10 +767,10 @@ theorem pos_of_rs {c : Cut} (hpos : ∀ p ∈ c.rs, 0 < p.2) {g : Nat → BitVec
   exact hpos p hp
 
 /-- **The publication**: `wD` runs `g_powers` inline (to `c377`, `PD`), stops (`slice_index_fail`, 1347), or
-publishes the job and reaches the wake loop's head (`cWH`, worker `1` new) or `drain`'s call (`cS`), `PW`. The
-workers' array is apart from the `Pool` (`PoolPre.workers`). -/
+publishes the job and reaches the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by
+`PoolPre.workers`) or `drain`'s call (`cS`), `PW`. -/
 theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) (hpw : Apart pool poolBytes wp (workerBytes * T)) {g : Nat → BitVec 64} {st : MachineState}
+    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cD
       (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -827,7 +827,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
         (PW rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st1 := fun st1 hm hT2 hpc => by
     obtain ⟨hok, hcov⟩ := wD_w_ok
     obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
-    obtain ⟨-, -, -, -, -, -, -, -, -, hmw, hnww, -, -⟩ := hpool
+    obtain ⟨-, -, -, -, -, -, -, -, -, hmw, hnww, -, -⟩ := hpool.pool
     have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     set g' := gOf σDW (cD.envAt k g st.data) with hg'
     have hg : ∀ j < 88, g' j = g j := fun j hj => gOf_low (by decide) _ hj
@@ -877,6 +877,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
         · have hb2' := hlow 18 b2 n2 (by omega) hb2
           rw [show (cD.regions g)[18]? = some (g 83, 640) from rfl, h83] at hb2'
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2')
+          have hpw := h.2.2.2.2.1.2.1.workers
           unfold Apart at hpw ⊢
           unfold poolBytes workerBytes at hpw
           omega
@@ -915,7 +916,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   refine .done _ (.inr (.inl (wake st1 hm ?_ hpc)))
   have hTl : T < 2 ^ 64 := by
     obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
-    exact hpool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8
+    exact hpool.pool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8
   revert hc
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
   intro hc
