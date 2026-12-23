@@ -175,7 +175,8 @@ omit [Host] in
 /-- **`TABLES`' initializer's precondition at a call from the block**, entered at the frame's base with
 `Sc + 8 ≤ S` bytes of stack: the runtime's (from `BlockRtAt` and the start's stack, off the runtime), the
 alignment (RSP 16-aligned at the start), `TABLES` in place and off the stack and the GOT slots (its bytes off the
-runtime at the start and off the start's stack), given the vtable and `clmul`'s tables at the call. -/
+runtime at the start and off the start's stack), given the vtable (its last word off the start's stack) and `clmul`'s
+tables at the call, apart from `TABLES` and off the runtime at the start. -/
 theorem initPre_of [Kraken.Labels] (hrt : BlockRtAt rt T tbs off σ0 lines0 m0.dmem σ d1.dmem)
     (hk0 : Kept m0.dmem d1.dmem) (hstk : StackOk m0 S)
     (hstkOff : ∀ p, scratchRet m0 S p → OffRt σ0 T tbs off lines0 p)
@@ -183,7 +184,13 @@ theorem initPre_of [Kraken.Labels] (hrt : BlockRtAt rt T tbs off σ0 lines0 m0.d
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hSc : Sc + 8 ≤ S) (hal : (rspOf m0).toNat % 16 = 0)
     (hdf : d1.df = false) (hvt : ProverAsm.Statement.Build.X64.GPowInitVtableAt d1.dmem)
     (hvnw : NoWrap (addrOf ProverAsm.Statement.Build.X64.gPowInitVtableLabel + 32#64) 8)
-    (htabs : ProverAsm.Statement.TablesAt d1 Sc ProverAsm.Statement.Bus.clmulRodata) :
+    (hvstk : ∀ p, InRange (addrOf ProverAsm.Statement.Build.X64.gPowInitVtableLabel + 32#64) 8 p →
+      ¬ scratchRet m0 S p)
+    (htabs : ProverAsm.Statement.TablesAt d1 Sc ProverAsm.Statement.Bus.clmulRodata)
+    (hcOff : ∀ t ∈ ProverAsm.Statement.Bus.clmulRodata, ∀ i < t.2.length,
+      OffRt σ0 T tbs off lines0 (ProverAsm.Statement.Commit.off (Kraken.label! t.1).toBitVec i) ∧
+        (m0.dmem.get? (ProverAsm.Statement.Commit.off (Kraken.label! t.1).toBitVec i)).isSome)
+    (htap : RegionsApart [(addrOf gPowTablesLabel, 56)] (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.clmulRodata)) :
     ProverAsm.Contract.Layout.GPowInit.GPowInitPre rt Sc σ d1 := by
   have hstk0 := hstk
   obtain ⟨hS0, hS1, hmapS⟩ := hstk
@@ -201,7 +208,8 @@ theorem initPre_of [Kraken.Labels] (hrt : BlockRtAt rt T tbs off σ0 lines0 m0.d
     (hrt.offRt (hstkOff p (hret p h)) (hmap0 p (hret p h))).1
   refine ⟨⟨⟨by omega, by omega, fun i hi ↦ ?_⟩, hrt.rtAt.1, hrt.rtAt.2.1, hown, hrt.rtAt.2.2,
     fun l hl i hi h ↦ (hstkOff _ (hret _ h)).2.1 l hl i hi (inRange_one.mpr rfl)⟩, hdf, by omega, hrt.tables,
-    ⟨hrt.tables.2.2.1, ?_⟩, fun l hl i hi h ↦ ?_, hvt, hvnw, htabs⟩
+    ⟨hrt.tables.2.2.1, ?_⟩, fun l hl i hi h ↦ ?_, hvt, ⟨hvnw, ?_⟩, htabs, htap,
+    fun t ht i hi ↦ (hrt.offRt (hcOff t ht i hi).1 (hcOff t ht i hi).2).1⟩
   · have hin : scratchRet d1 Sc (rspOf d1 - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i) := by
       unfold scratchRet
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsub1]; omega), hsub1,
@@ -211,6 +219,8 @@ theorem initPre_of [Kraken.Labels] (hrt : BlockRtAt rt T tbs off σ0 lines0 m0.d
   · refine Fragment.apart_of_disjoint (by decide) (by omega) hrt.tables.2.2.1
       (by unfold NoWrap; rw [hsub1]; omega) fun p hT hs ↦ hTstk p hT (hret p hs)
   · exact (hTOff _ h).2.1 l hl i hi (inRange_one.mpr rfl)
+  · refine Fragment.apart_of_disjoint (by decide) (by omega) hvnw
+      (by unfold NoWrap; rw [hsub1]; omega) fun p hv hs ↦ hvstk p hv (hret p hs)
 
 end
 

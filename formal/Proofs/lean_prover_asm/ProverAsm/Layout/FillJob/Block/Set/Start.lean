@@ -3,8 +3,7 @@ module
 public import ProverAsm.Layout.FillJob.Block.Set.Cuts
 public import ProverAsm.Layout.FillJob.Block.Ends
 public import ProverAsm.Layout.FillJob.Set
-public import ProverAsm.Commit.X64.Keep.Start
-public import ProverAsm.Runtime.LibcWitness.Bcmp
+public import ProverAsm.Layout.FillJob.Block.Words
 
 /-!
 # `SET`'s block closure: its start
@@ -46,43 +45,12 @@ def startG (y : FillEnv) (m0 : MachineData) (j : Nat) : BitVec 64 :=
   | 49 => reg m0 .rax
   | _ => 0
 
-omit [Kraken.Labels] in
-/-- A frame word at `o` holding `v`, as region 0's bytes from `o + 8` (the frame region from RSP − 8). -/
-theorem slot_byte {m0 : MachineData} {o v : Nat} (h : slotAt m0 o v) {i : Nat}
-    (hi : i < 8) :
-    m0.dmem.get? (Fragment.fragBase m0 + BitVec.ofNat 64 (o + 8 + i)) = some (Sym.byteOf (BitVec.ofNat 64 v) i) := by
-  have hv : v < 2 ^ 64 := h.2 ▸ ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
-  rw [Fragment.fragBase_add m0 (by omega), show o + 8 + i - 8 = o + i by omega, BitVec.ofNat_add,
-    ← BitVec.add_assoc, ProverAsm.Commit.X64.Keep.byteOf_digit, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
-  exact h.byte hi
-
-omit [Kraken.Labels] in
-/-- A word `WordAt d a 8 x.toNat`, as `Sym.byteOf`s. -/
-theorem word_byte {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) {i : Nat} (hi : i < 8) :
-    d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf x i) := by
-  rw [ProverAsm.Commit.X64.Keep.byteOf_digit]
-  exact h.byte hi
-
-omit [Kraken.Labels] in
-/-- A frame word at `o`, as region 0's bytes from `o + 8`, its value the word read. -/
-theorem slot_byte_w {m0 : MachineData} {o v : Nat} (h : slotAt m0 o v) {i : Nat}
-    (hi : i < 8) :
-    m0.dmem.get? (Fragment.fragBase m0 + BitVec.ofNat 64 (o + 8 + i)) =
-      some (Sym.byteOf (BitVec.ofNat 64 (wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 o) 8)) i) := by
-  have h2 : wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 o) 8 = v := h.2
-  rw [h2]
-  exact slot_byte h hi
-
 end
 
 /-! ## The `Rows`' bytes -/
 
 section
 variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {d0 d : DataMem}
-
-omit [Kraken.Labels] in
-theorem off_off (b : BitVec 64) (o i : Nat) : off b o + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (o + i) := by
-  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **The `SET` rows' `Rows`** at `ta + 64`, in memory restricted to the bytes `reads`. -/
 theorem rowsAt_reads (h : FillInv .set y a d0 d) :

@@ -43,8 +43,9 @@ def keep : List (Nat × Nat) :=
   [(24, 8), (312, 8), (328, 8), (640, 8), (648, 8), (656, 8), (664, 8), (944, 8), (952, 8), (960, 8), (968, 8),
     (976, 8), (2912, 32)]
 
-/-- The registers live across the piece's end. -/
-def regs : List Reg64 := [.rbx, .r12, .r13, .r14]
+/-- The registers live across the piece's end: RBP too, from which the epilogue restores RSP
+(`leaq -40(%rbp), %rsp`). -/
+def regs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14]
 
 /-- `clmul`'s mask of the bits `3` modulo `4`. -/
 def mask3 : Nat := 0x8888888888888888
@@ -57,7 +58,7 @@ def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
     (reg m .r12).toNat = a.height ∧ (reg m .r13).toNat = runRows ∧
     (reg m .r14).toNat = min runRows (a.height - runRows * t) ∧ reg m .rdx = reg m .rcx ∧
     (reg m .rcx).toNat = fillRows .keccak a.trace ∧ slotAt m 24 (runRows * t) ∧
-    slotAt m 312 ((2 ^ 64 - runRows * t) % 2 ^ 64) ∧ slotAt m 328 (8 * runRows * t) ∧
+    slotAt m 312 ((2 ^ 64 - runRows * t) % 2 ^ 64) ∧ slotAt m 328 (8 * runRows * t % 2 ^ 64) ∧
     slotAt m 664 (runRows * t) ∧ slotAt m 944 y.clo.toNat ∧ ∀ j < 4, slotAt m (2912 + 8 * j) mask3
 
 /-- **`KECCAK`'s block closure's contract** (lane A's to prove): `FillBlockSpec` of the piece. -/

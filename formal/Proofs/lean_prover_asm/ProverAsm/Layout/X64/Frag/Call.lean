@@ -153,7 +153,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   -- the row counts at `480(%rsp)`
   have hrows : Words6At st1.data.dmem (frameAt m0 480) (proveLayoutOfLoc.rows m0) := by
     intro i hi
-    have hb := ProverAsm.Bus.X64.Coarsen.word_at hm h0 (off := 488 + 8 * i) (by omega)
+    have hb := ProverAsm.Bus.X64.word_at hm h0 (off := 488 + 8 * i) (by omega)
       fun t ht => w0_rows i hi t ht
     have hv : (rowS i).eval env = BitVec.ofNat 64 (wordOf m0.dmem (rowCountAt m0 i) 8) := by
       show env.load 2 (56 + 32 * i) 8 = _
@@ -164,7 +164,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       congr 2
       omega
     rw [hv] at hb
-    have hu := ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes hb
+    have hu := ProverAsm.Bus.X64.usizeAt_of_bytes hb
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ProverAsm.Runtime.LibcWitness.wordOf_lt _ _)] at hu
     have ha : Fragment.fragBase m0 + BitVec.ofNat 64 (488 + 8 * i) = off (frameAt m0 480) (8 * i) := by
       rw [Fragment.fragBase_add m0 (by omega), show 488 + 8 * i - 8 = 480 + 8 * i by omega]
@@ -218,7 +218,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
     hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ', bs, hpost, hkl, hfresh, hin⟩ := hq
+  obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin⟩ := hq
   rw [hrdi] at hpost hin
   refine ⟨CallEff.of_rtpost_in hpost hk1 (fun a ha => .inl (outL_own h hS8 ha))
       (fun a ha => .inl (outL_below h hS8 (Fragment.callee_scratch hstk hSl hrsp ha).1))

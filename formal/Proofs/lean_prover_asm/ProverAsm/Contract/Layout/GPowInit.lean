@@ -50,35 +50,45 @@ def KWordAt (d : DataMem) (a : BitVec 64) (x : K) : Prop := KsAt d a [x]
 section
 variable [Kraken.Labels]
 
+/-- `clmul`'s constants are none of the runtime's: a call into the runtime keeps them. -/
+def ClmulRodataSafe (σ : RtState) : Prop :=
+  ∀ t ∈ Bus.clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
+
 /-- `spec_from_iter(out, it)`'s precondition, with the runtime at `σ` and `S` bytes of stack: the direction flag
 clear, RSP `8` modulo `16`; the iterator's 32 bytes at RSI: the `Option`'s tag `1`, the term `x`, the address `ps` of
 `s`, the count `n ≥ 1`; `s` at `ps`; the result's 24 bytes at RDI, the iterator's and `s`' bytes off the stack, none
-of the runtime's and apart from its GOT slots, the result apart from the iterator and from `s`; `clmul`'s constants
-at their labels (`TablesAt`). -/
+of the runtime's and apart from its GOT slots, the result apart from the iterator and from `s`, its bytes data
+memory; `clmul`'s constants at their labels (`TablesAt`), none of the runtime's. -/
 def FromIterPre (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (ps : BitVec 64) (n : Nat) (m : MachineData) :
     Prop :=
   let it := reg m .rsi
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ 0 < n ∧
     UsizeAt m.dmem it 1 ∧ KWordAt m.dmem (off it 8) x ∧ UsizeAt m.dmem (off it 16) ps.toNat ∧
     UsizeAt m.dmem (off it 24) n ∧ KWordAt m.dmem ps s ∧
-    Regions σ m S [(reg m .rdi, 24), (it, 32), (ps, 8)] ∧ TablesAt m S Bus.clmulRodata
+    Regions σ m S [(reg m .rdi, 24), (it, 32), (ps, 8)] ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    TablesAt m S Bus.clmulRodata ∧ ClmulRodataSafe σ
 
 /-- `spec_from_iter`'s return: at RDI a `Vec<K>` of capacity `cap ≥ n`, its buffer `p` a fresh block of `8 · cap`
 bytes holding `powersFrom x s n`, length `n`; memory changed only at RDI, the runtime's memory and the stack, the
-runtime given nothing; every live block kept; the direction flag clear. -/
+runtime given nothing; the live blocks the entry's and `p`'s; the direction flag clear. -/
 def FromIterPost (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (n : Nat) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ (σ' : RtState) (p : BitVec 64) (cap : Nat), m'.df = false ∧ RtPost rt S σ σ' (InRange out 24) m m' ∧
-    NoGift σ σ' m ∧ KeepsLive σ σ' ∧ n ≤ cap ∧ UsizeAt m'.dmem out cap ∧ UsizeAt m'.dmem (off out 8) p.toNat ∧
+    NoGift σ σ' m ∧ σ'.live = (p, 8 * cap) :: σ.live ∧ n ≤ cap ∧ UsizeAt m'.dmem out cap ∧
+    UsizeAt m'.dmem (off out 8) p.toNat ∧
     UsizeAt m'.dmem (off out 16) n ∧ Fresh S σ σ' m m' p (8 * cap) ∧ KsAt m'.dmem p (powersFrom x s n)
 
 /-- `OnceLock::initialize`'s precondition for `TABLES`, with the runtime at `σ` and `S` bytes of stack: the
 direction flag clear, RSP `8` modulo `16`; `TABLES` built or not (`GPowTablesAt`), off the stack and apart from the
-runtime's GOT slots; the initializer's vtable holding its closure; `clmul`'s constants at their labels. -/
+runtime's GOT slots; the initializer's vtable holding its closure, the slot off the stack (`initialize` writes its
+frame before `Once::call` reads it); `clmul`'s constants at their labels, none of the runtime's, apart from `TABLES`
+(`Once::call` writes its word before the closure reads them). -/
 def GPowInitPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ GPowTablesAt σ m.dmem ∧
     OffStack m S (addrOf gPowTablesLabel) 56 ∧ GotApart (addrOf gPowTablesLabel) 56 ∧
-    GPowInitVtableAt m.dmem ∧ NoWrap (addrOf gPowInitVtableLabel + 32#64) 8 ∧ TablesAt m S Bus.clmulRodata
+    GPowInitVtableAt m.dmem ∧ OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8 ∧
+    TablesAt m S Bus.clmulRodata ∧ RegionsApart [(addrOf gPowTablesLabel, 56)] (tableRegions Bus.clmulRodata) ∧
+    ClmulRodataSafe σ
 
 /-- The blocks a call leaves newly live, from `σ` to `σ'`, are `TABLES`' buffers in `m'` (`gPowBlocks`), each
 `Fresh`: handed out of the runtime's memory or unmapped memory at the call; and when `TABLES` was not built at the
