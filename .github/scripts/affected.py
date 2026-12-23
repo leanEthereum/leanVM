@@ -65,14 +65,16 @@ RULES = [
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/Proofs/lean_vm_asm/TCB\.md", {"vm_asm"}, None),
     (r"formal/.*\.md", NONE, None),
-    # What the compiled guest the Rust loads is compiled from (`crates/aggregation/build.rs`'s `INPUTS`): the Lean
+    # What the compiled guest the Rust loads is compiled from (`crates/aggregation/build.rs`'s `INPUTS` and `lean_sources`): the Lean
     # guest, its language, the Lean back end, `cli/GuestArtifact.lean` and what they import, and `guest-artifact`. The
     # statement's bytecode is exported from it, and `Spec/Verifier/Parameters.lean` is read by `crates/verifier`'s test
     # `whir_table` too.
     (r"formal/(?P<project>Proofs/lean_vm)/(cli/GuestArtifact\.lean|scripts/guest-artifact"
      r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
-     r"|LeanVM/Cli/(FastBytecode|Names)\.lean|LeanVM/Guest/Fast/GPow\.lean)",
+     r"|LeanVM/(Cli/Names|Generated|GetElemDecide)\.lean)",
      RUST_READERS, "project"),
+    (r"formal/(?P<project>Proofs/common)/Common/(FieldBridgeK|FieldLaws|FieldModulus|KBits)\.lean", RUST_READERS,
+     "project"),
     (r"formal/(?P<project>Proofs/lean_vm)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)",
      RUST_READERS | SCANS, "project"),
     # `Prover/Run.lean` is read by `fiat_shamir_prover`'s test `grind_tries_is_the_specifications`.

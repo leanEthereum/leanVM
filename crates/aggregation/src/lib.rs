@@ -28,7 +28,7 @@
 //! fixed point, riding the statement instead of the code. The compiled guest
 //! (`guests/lean_ethereum.compiled`) is not committed: `build.rs` writes it with
 //! `formal/Proofs/lean_vm/scripts/guest-artifact`, or downloads it without Lean, and [`unified_guest`] loads it
-//! once its inputs and Fiat-Shamir IV check out.
+//! once its bytes have the committed digest (`guests/lean_ethereum.digest`).
 //!
 //! One fixed polynomial, the stacked bytecode, is too
 //! big to evaluate in-circuit, so each node exports one deferred claim on it

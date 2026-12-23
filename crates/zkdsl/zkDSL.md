@@ -9,7 +9,7 @@ Where things are:
 - test programs: `formal/Proofs/lean_vm/tests/LeanVMTests/Programs/` (`Basic.lean` the compiler's test programs with their public input and witness streams, `Vm.lean` the VM's and the prover's, `Chain.lean` the verifiers' fixture, `Snippets.lean` the aggregation tests' `main`s over guest functions), compiled by `lake exe guest-backend export programs|snippets` into `crates/zkdsl/tests/compiled/` (`<name>.txt`, `<name>.inputs`) and `crates/aggregation/snippets/`;
 - this crate: the disassembler (`disassemble`, the `DBG_DISASM` workflow); its tests prove and run the compiled test programs on the prover.
 
-After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/lean_ethereum.compiled`, not committed), the digests of its core and of its bytes (`guests/lean_ethereum.digest`, committed: the prover refuses an artefact whose input digest does not match the first, and a build without Lean downloads the artefact of the second) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
+After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/lean_ethereum.compiled`, not committed), its digest (`guests/lean_ethereum.digest`, committed: the prover loads no other artefact, and a build without Lean downloads that one) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
 
 ## The field, and indices in the exponent
 
@@ -111,13 +111,13 @@ A number in a product with a runtime value is read as an integer (`Ex.nat`): a p
 
 ### What a rewrite keeps
 
-The notation emits what the builder calls emit, and a rewrite must keep the bytecode. Only the compiled guest's source-line table (its `P` and `L` lines), and so the `compiled` line of `guests/lean_ethereum.digest`, may change. So a rewrite keeps the order in which values are allocated and instructions emitted:
+The notation emits what the builder calls emit, and a rewrite must keep the bytecode. Only the compiled guest's source-line table (its `P` and `L` lines), and so its digest `guests/lean_ethereum.digest`, may change. So a rewrite keeps the order in which values are allocated and instructions emitted:
 
 - a value computed before a call or a branch stays computed before it (`let one ← val 1` before `mix.call digest[1] one`, where the call would otherwise lower `1` after allocating its return cells);
 - a pointer made once stays made once (`let q ← val (fib * i)`), and one made per access stays so;
 - a run holds every cell it names: cells past those change nothing, as a cell nothing names takes no place in the frame.
 
-To check a function while rewriting it, compare its elaboration with the old one's in a scratch Lean file: the core text and the trace of `(f d).elab` (`LeanVM.Core.Text.fnText`, the `trace` field) must be equal for every reachable `d`; then run `formal/Proofs/lean_vm/scripts/guest-artifact --digest`. The `core` line of `guests/lean_ethereum.digest` must not change, and `cargo test --release -p aggregation protocol_version_pins_the_guest` must pass: it pins the bytecode's Fiat-Shamir IV.
+To check a function while rewriting it, compare its elaboration with the old one's in a scratch Lean file: the renumbered core and the trace of `(f d).elab` (`Fn.renumber`, the `trace` field) must be equal for every reachable `d`; then run `formal/Proofs/lean_vm/scripts/guest-artifact --digest`. `cargo test --release -p aggregation protocol_version_pins_the_guest` must pass: it pins the bytecode's Fiat-Shamir IV.
 
 ### Style
 

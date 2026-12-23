@@ -57,7 +57,7 @@ fn render(kbc: usize) -> String {
          -/\n\nnamespace LeanVM.Guest.Placeholders\n\n@[expose] public section\n\n\
          /-- The log size of the bytecode the placeholders are computed for. -/\ndef bytecodeLog : Nat := {kbc}\n\n\
          /-- Keccak-256 of the placeholders, a line `NAME_PLACEHOLDER = value` each (`aggregation`'s \
-         `placeholder_lines`):\nwith the guest's core digest, the input digest the compiled guest carries. -/\n\
+         `placeholder_lines`),\nwhich the compiled guest carries. -/\n\
          def digest : String := \"{digest}\"\n"
     )
     .unwrap();

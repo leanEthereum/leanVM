@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       cold:
-        description: Build from nothing (no Lake build restored or saved), as the nightly runs do
+        description: Build from nothing (no cargo build restored), as the nightly runs do
         type: boolean
         default: false
 
@@ -34,21 +34,6 @@ jobs:
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      # The Lean build `guest-artifact` needs, Mathlib's fetched by the script (`lake exe cache get`); only `main` saves.
-      - name: Restore the Lean build
-        if: env.COLD != 'true'
-        id: lean-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/Proofs/lean_vm/.lake
-            !formal/Proofs/lean_vm/.lake/packages/mathlib/.lake
-            formal/Spec/.lake/build
-            formal/Security/.lake/build
-            formal/Proofs/common/.lake/build
-            formal/Proofs/fast/.lake/build
-          key: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_vm/lean-toolchain', 'formal/Proofs/lean_vm/lake-manifest.json', 'formal/Proofs/lean_vm/lakefile.*', 'formal/Spec/lakefile.*', 'formal/Security/lakefile.*', 'formal/Proofs/common/lakefile.*', 'formal/Proofs/fast/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_vm/LeanVM/**/*.lean', 'formal/Proofs/lean_vm/cli/GuestArtifact.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean', 'guests/lean_ethereum.digest', 'crates/aggregation/src/**') }}
-          restore-keys: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_vm/lean-toolchain', 'formal/Proofs/lean_vm/lake-manifest.json', 'formal/Proofs/lean_vm/lakefile.*', 'formal/Spec/lakefile.*', 'formal/Security/lakefile.*', 'formal/Proofs/common/lakefile.*', 'formal/Proofs/fast/lakefile.*') }}-
       - uses: dtolnay/rust-toolchain@stable
       # guest-export (`--placeholders`), in the Rust helpers' workspace.
       - uses: Swatinem/rust-cache@v2
@@ -56,30 +41,9 @@ jobs:
         with:
           workspaces: formal/Proofs/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The back end's build (its C compiled by clang beside the Lean modules) exceeds the runner's memory at its peak;
-      # the swap goes on the runner's scratch disk, as in lean.yml.
-      - name: Add swap
-        run: |
-          dir=/mnt; [ -d /mnt ] || dir=/
-          sudo fallocate -l 16G "$dir/swapfile.lean"
-          sudo chmod 600 "$dir/swapfile.lean"
-          sudo mkswap "$dir/swapfile.lean"
-          sudo swapon "$dir/swapfile.lean"
-          free -g
+      # From nothing but Mathlib's cache, which the script fetches (`lake exe cache get`).
       - name: Compile the guest (guest-artifact)
         run: formal/Proofs/lean_vm/scripts/guest-artifact --digest
-      - name: Save the Lean build
-        if: env.COLD != 'true' && github.ref == 'refs/heads/main' && steps.lean-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/Proofs/lean_vm/.lake
-            !formal/Proofs/lean_vm/.lake/packages/mathlib/.lake
-            formal/Spec/.lake/build
-            formal/Security/.lake/build
-            formal/Proofs/common/.lake/build
-            formal/Proofs/fast/.lake/build
-          key: ${{ steps.lean-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: guest-artifact
@@ -87,5 +51,5 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       # After the upload, so that a caller's jobs that run after a failure have the guest.
-      - name: The committed digests are this guest's (formal/Proofs/lean_vm/scripts/guest-artifact --digest writes them)
+      - name: The committed digest is this guest's (formal/Proofs/lean_vm/scripts/guest-artifact --digest writes it)
         run: git diff --exit-code guests

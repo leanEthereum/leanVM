@@ -24,7 +24,7 @@
 # before the differential tests) and the WHIR levels' certificates (`scripts/whir-params/gen.py`, after a
 # change to the WHIR parameters).
 # The `export` step compiles the guest with the Lean back end at its fixed point (`scripts/guest-artifact`:
-# `guests/lean_ethereum.compiled` and the committed digests `guests/lean_ethereum.digest`), which guest-export then
+# `guests/lean_ethereum.compiled` and its committed digest `guests/lean_ethereum.digest`), which guest-export then
 # exports as the statement's program. The `programs` step writes the Lean back end's compilation of the test programs
 # (`tests/LeanVMTests/Programs/`) and the aggregation tests' snippets, which the Rust tests, the benchmark and the
 # fixtures load. The `deployed` step writes the Lean back end's tables of the guest, which the counts read

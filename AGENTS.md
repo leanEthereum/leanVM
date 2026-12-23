@@ -28,7 +28,7 @@ Everything else, leaves first (the shared crates):
 | `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
 
-- `guests/lean_ethereum.digest`: the digests of the guest's core IR and of its compilation; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`crates/zkdsl/zkDSL.md`).
+- `guests/lean_ethereum.digest`: the digest of the compiled guest; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`crates/zkdsl/zkDSL.md`).
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
@@ -140,7 +140,7 @@ The guest:
 
 - Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
 - It verifies proofs of itself, so it is compiled to a fixed point on its own size, by a compiler written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`). The compiler is not trusted: the theorems are about the bytecode, and Lean's kernel checks that each compiled function computes what its core IR does (`GuestChecks`, `formal/AGENTS.md`, "lean_vm").
-- Its output, `guests/lean_ethereum.compiled`, is not committed, but its digest is (`guests/lean_ethereum.digest`). Building `aggregation` takes the file `LEANVM_GUEST_ARTIFACT` names. Else, with elan and python3, it compiles the guest when an input changed. Else it downloads the file of the committed digest from the release `guest-artifacts`, which `rust.yml` fills from `main`. `unified_guest` refuses a file compiled from another guest or other placeholders.
+- Its output, `guests/lean_ethereum.compiled`, is not committed, but its digest is (`guests/lean_ethereum.digest`). Building `aggregation` takes the file `LEANVM_GUEST_ARTIFACT` names. Else, with elan and python3, it compiles the guest when an input changed. Else it downloads the file of the committed digest from the release `guest-artifacts`, which `rust.yml` fills from `main`. `unified_guest` loads only the file of the committed digest, and only if it was compiled at this tree's placeholders.
 - To change the guest, install elan (without it an edit has no effect), edit `formal/Proofs/lean_vm/LeanVM/Guest/Program/` (guide: `crates/zkdsl/zkDSL.md`), then follow "Changing the spec" in `formal/AGENTS.md`. To only run the edited guest, `formal/Proofs/lean_vm/scripts/guest-artifact --digest` is enough. If a check refuses a function, follow "When a guest function's placed check fails" there.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.

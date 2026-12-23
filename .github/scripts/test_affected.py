@@ -73,6 +73,20 @@ class LeanTests(unittest.TestCase):
                 path = next(os.path.relpath(os.path.join(d, n), ROOT) for d, _, ns in os.walk(os.path.join(ROOT, path))
                             for n in ns)
             self.assertLessEqual(READERS, select(path), path)
+        # and the Lean modules it is compiled by (`lean_sources`)
+        todo, seen = ["formal/Proofs/lean_vm/cli/GuestArtifact.lean"], set()
+        while todo:
+            path = todo.pop()
+            if path in seen or not os.path.isfile(os.path.join(ROOT, path)):
+                continue
+            seen.add(path)
+            if "/Guest/Data/" not in path:  # written by `guest-artifact`, never committed
+                self.assertLessEqual(READERS, select(path), path)
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                for module in re.findall(r"^(?:public )?(?:meta )?import (?:all )?(\S+)", f.read(), re.M):
+                    todo += [f"formal/{package}{module.replace('.', '/')}.lean"
+                             for package in ("", "Proofs/fast/", "Proofs/common/", "Proofs/lean_vm/")]
+        self.assertGreater(len(seen), 50)
 
     def test_every_lean_file_that_the_rust_names_selects_rust(self):
         lean = re.compile(r'"((?:formal/)?[\w./-]+\.lean)"')

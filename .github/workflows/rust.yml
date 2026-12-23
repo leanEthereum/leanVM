@@ -71,7 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=guests/lean_ethereum-$(sed -n 's/^compiled //p' guests/lean_ethereum.digest).compiled
+          file=guests/lean_ethereum-$(cat guests/lean_ethereum.digest).compiled
           mv guests/lean_ethereum.compiled "$file"
           gh release view guest-artifacts > /dev/null ||
             gh release create guest-artifacts --prerelease --latest=false --title "Compiled guests" \

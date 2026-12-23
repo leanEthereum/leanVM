@@ -3,48 +3,36 @@
 //! script writes it with `formal/Proofs/lean_vm/scripts/guest-artifact` when a file it is compiled from changed since
 //! the last build, or takes the file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree. A source
 //! package without the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the artefact in
-//! `guests/`, and it is taken as is.
+//! `guests/`, and it is taken as is. `unified_guest` checks its digest when it loads it, wherever it is from.
 //!
 //! Without Lean, the artefact is the one whose digest is committed (`guests/lean_ethereum.digest`), downloaded from the
 //! release CI publishes it to (`rust.yml`'s `publish-guest`). So an edit to the guest has no effect without Lean.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// What the artefact is compiled from: the Lean guest and the embedded language it is written in, the placeholders
-/// (this crate's sources) and their export (`guest-export --placeholders`), and the Lean back end with its driver
-/// (`cli/GuestArtifact.lean` and the modules it imports). Directories holding a `.lake` are not listed, since a Lean
-/// build writes there.
+/// What the artefact is compiled from, less the Lean modules (`lean_sources`) and the placeholders, constants of this
+/// crate and of those below it: those would run the Lean build at each edit of the Rust, and `unified_guest` refuses an
+/// artefact compiled at others.
 const INPUTS: &[&str] = &[
-    "crates/aggregation/src",
     "formal/Proofs/lean_vm/scripts/guest-artifact",
+    "formal/Proofs/lean_vm/scripts/guest-export",
     "formal/Proofs/lean_vm/scripts/Cargo.toml",
     "formal/Proofs/lean_vm/scripts/Cargo.lock",
-    "formal/Proofs/lean_vm/scripts/guest-export/src",
-    "formal/Proofs/lean_vm/scripts/guest-export/build.rs",
-    "formal/Proofs/lean_vm/scripts/guest-export/Cargo.toml",
-    "formal/Proofs/lean_vm/cli/GuestArtifact.lean",
-    "formal/Proofs/lean_vm/LeanVM/Guest/Program",
-    "formal/Proofs/lean_vm/LeanVM/Guest/Program.lean",
-    "formal/Proofs/lean_vm/LeanVM/Dsl",
-    "formal/Proofs/lean_vm/LeanVM/Compiler",
-    "formal/Proofs/lean_vm/LeanVM/Core",
-    "formal/Proofs/lean_vm/LeanVM/Core.lean",
-    "formal/Proofs/lean_vm/LeanVM/Cli/FastBytecode.lean",
-    "formal/Proofs/lean_vm/LeanVM/Cli/Names.lean",
-    "formal/Proofs/lean_vm/LeanVM/Guest/Fast/GPow.lean",
-    "formal/Proofs/lean_vm/LeanVM/Parameters",
-    "formal/Proofs/lean_vm/LeanVM/Semantics/Lemmas.lean",
     "formal/Proofs/lean_vm/lakefile.toml",
     "formal/Proofs/lean_vm/lake-manifest.json",
     "formal/Proofs/lean_vm/lean-toolchain",
-    "formal/Spec/Field.lean",
-    "formal/Spec/Keccak.lean",
-    "formal/Spec/LeanIsa.lean",
-    "formal/Spec/Verifier",
-    "formal/Proofs/fast/Fast",
     "guests/lean_ethereum.compiled",
     "guests/lean_ethereum.digest",
+];
+
+/// The source directories of the Lean packages of this repository that the Lean back end is written in.
+const LEAN_PACKAGES: &[&str] = &[
+    "formal",
+    "formal/Proofs/fast",
+    "formal/Proofs/common",
+    "formal/Proofs/lean_vm",
 ];
 
 /// Where CI publishes each compiled guest, as `lean_ethereum-<digest>.compiled`.
@@ -83,6 +71,15 @@ fn main() {
             for input in INPUTS {
                 println!("cargo:rerun-if-changed={}", root.join(input).display());
             }
+            let mut sources = BTreeSet::new();
+            lean_sources(
+                &root,
+                root.join("formal/Proofs/lean_vm/cli/GuestArtifact.lean"),
+                &mut sources,
+            );
+            for source in sources {
+                println!("cargo:rerun-if-changed={}", source.display());
+            }
             match lean_bin() {
                 Some(bin) => write_artifact(&root, bin),
                 None => fetch_artifact(&root),
@@ -94,6 +91,25 @@ fn main() {
         .canonicalize()
         .unwrap_or_else(|e| panic!("the guest's artefact {}: {e}", artifact.display()));
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", artifact.display());
+}
+
+/// Adds to `found` the Lean module `file` and those of [`LEAN_PACKAGES`] it imports.
+fn lean_sources(root: &Path, file: PathBuf, found: &mut BTreeSet<PathBuf>) {
+    let Ok(text) = std::fs::read_to_string(&file) else {
+        return;
+    };
+    if !found.insert(file) {
+        return;
+    }
+    for line in text.lines().filter(|line| line.contains("import ")) {
+        let mut words = line.split_whitespace();
+        let Some(module) = words.find(|word| !["public", "meta", "import", "all"].contains(word)) else {
+            continue;
+        };
+        for package in LEAN_PACKAGES {
+            lean_sources(root, root.join(package).join(module.replace('.', "/") + ".lean"), found);
+        }
+    }
 }
 
 /// `lake`'s directory: on the `PATH`, else elan's default. None on Windows, which cannot run `guest-artifact`.
@@ -125,12 +141,8 @@ fn is_pinned(path: &Path, digest: &str) -> bool {
 fn fetch_artifact(root: &Path) {
     let guests = root.join("guests");
     let path = guests.join("lean_ethereum.compiled");
-    let digests = std::fs::read_to_string(guests.join("lean_ethereum.digest")).unwrap();
-    let digest = digests
-        .lines()
-        .find_map(|line| line.strip_prefix("compiled "))
-        .expect("guests/lean_ethereum.digest: no `compiled` line")
-        .trim();
+    let digest = std::fs::read_to_string(guests.join("lean_ethereum.digest")).unwrap();
+    let digest = digest.trim();
     if is_pinned(&path, digest) {
         return;
     }

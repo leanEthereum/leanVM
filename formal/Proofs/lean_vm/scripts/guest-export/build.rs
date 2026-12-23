@@ -94,7 +94,7 @@ fn main() {
     let _ = std::fs::remove_dir_all(&out);
     copy_dir(&crate_dir.join("src"), &out.join("src"));
     copy_dir(&leanvm.join("guests"), &out.join("guests"));
-    // The guest's committed core digest sits at the repository's root, two levels above the crate: the copy reads it
+    // The compiled guest's committed digest sits at the repository's root, two levels above the crate: the copy reads it
     // beside itself.
     let guest = out.join("src/guest.rs");
     let text = std::fs::read_to_string(&guest).unwrap();
