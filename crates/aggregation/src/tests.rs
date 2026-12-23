@@ -3377,7 +3377,7 @@ fn malformed_raw_signatures_are_errors() {
 
 /// A statement of `k` copies of one claim of `2^16` words, each with its opening: the statements of different `k` differ.
 fn statement_of_copies(k: usize) -> Vec<(PcsClaim, Vec<u8>)> {
-    vec![crate::pcs_openings_cache::pcs_opening(16); k]
+    vec![opening(16, 0); k]
 }
 
 /// A node over children and raw entries of every list.
@@ -3544,7 +3544,7 @@ fn verify_refuses_repeated_or_unsorted_statements() {
 /// one more does not; a statement given twice weighs once.
 #[test]
 fn size_budget_weighs_each_raw_opening() {
-    let (claim, _) = crate::pcs_openings_cache::pcs_opening(16);
+    let (claim, _) = opening(16, 0);
     // `n` openings in statements of 16 claims at most, all distinct. None is verified before the refusal, so their
     // proofs are left empty.
     let statements = |n: usize| -> Vec<Vec<(PcsClaim, Vec<u8>)>> {
@@ -3576,15 +3576,18 @@ fn size_budget_weighs_each_raw_opening() {
     assert_eq!(refused(twice), within);
 }
 
+/// A claim on `2^n` random words and its opening, the same for the same `n` and `seed`.
+fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
+    let mut rng = StdRng::seed_from_u64(seed << 8 | n as u64);
+    let mut word = || rand::Rng::random::<u64>(&mut rng);
+    let words = (0..1usize << n).map(|_| F64(word())).collect();
+    let point: Vec<verifier::E> = (0..n).map(|_| verifier::E::new(word(), word(), word())).collect();
+    lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
+}
+
 /// Claims of distinct polynomials of `2^16` words, each with its opening.
 fn openings(seeds: std::ops::Range<u64>) -> Vec<(PcsClaim, Vec<u8>)> {
-    seeds
-        .map(|seed| {
-            let words = (0..1u64 << 16).map(|i| F64(i ^ seed)).collect();
-            let point: Vec<verifier::E> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
-            lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
-        })
-        .collect()
+    seeds.map(|seed| opening(16, seed)).collect()
 }
 
 /// The statement of the claims of `openings`.
@@ -3818,13 +3821,13 @@ fn pcs_open_accepts(guest: &Program, hints: &Hints) -> bool {
     }
 }
 
-/// The guest accepts an honest opening of every size, from the openings cache (`PCS_OPENINGS_CACHE`).
+/// The guest accepts an honest opening of every size.
 #[test]
-#[ignore = "proving the largest openings takes much memory: run it on a machine that holds the cache"]
+#[ignore = "proving the largest openings takes much memory and time"]
 fn pcs_open_accepts_every_size() {
     let guest = pcs_open_guest();
     for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
-        let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+        let (claim, proof) = opening(n, 0);
         let hints = pcs_open_hints(&claim, &proof).expect("an honest opening");
         let run = execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
             .unwrap_or_else(|refused| panic!("the guest accepts an opening of 2^{n} words: {refused}"));
@@ -3844,7 +3847,7 @@ fn pcs_open_accepts_every_size() {
 fn pcs_open_refuses_another_claim() {
     let guest = pcs_open_guest();
     for n in [16, 19] {
-        let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+        let (claim, proof) = opening(n, 0);
         let honest = pcs_open_hints(&claim, &proof).unwrap();
         assert!(pcs_open_accepts(&guest, &honest));
         // The root's lanes, the out-of-domain value, the value and the seed's cells; a coordinate of each point.
@@ -3870,7 +3873,7 @@ fn pcs_open_refuses_another_claim() {
 fn pcs_open_refuses_forgeries(guest: &Program, n: usize) {
     use super::lean_pcs::{levels, stream_cap, stream_len};
     let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
-    let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+    let (claim, proof) = opening(n, 0);
     let honest = pcs_open_hints(&claim, &proof).unwrap();
     assert!(pcs_open_accepts(guest, &honest), "n = {n}");
     let entries = |name: &str| honest.0.iter().find(|(stream, _)| stream == name).unwrap().1.clone();
@@ -4016,7 +4019,7 @@ fn forged_pcs_opening_hints_are_rejected() {
 
 /// Forged openings are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk three windows and four.
 #[test]
-#[ignore = "on the openings cache; proving these openings takes much memory"]
+#[ignore = "proving these openings takes much memory"]
 fn forged_large_pcs_opening_hints_are_rejected() {
     let guest = pcs_open_guest();
     for n in [25, 31] {
@@ -4026,7 +4029,7 @@ fn forged_large_pcs_opening_hints_are_rejected() {
 
 /// Prints the cost of one opening of each size in the guest, the claim's bytes and hashes apart.
 #[test]
-#[ignore = "a measurement, on the openings cache"]
+#[ignore = "a measurement"]
 fn print_pcs_opening_costs() {
     let whole = guest_snippet(
         r#"    g_squares = exponent_tables()
@@ -4041,7 +4044,7 @@ fn print_pcs_opening_costs() {
     let base = execute(&tables, &[], [F192::ZERO, F192::ZERO]).unwrap();
     let opening = pcs_open_guest();
     for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
-        let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+        let (claim, proof) = opening(n, 0);
         let mut hints = Hints::default();
         hints.push("pcs_n", vec![count(n - lean_pcs_verifier::MIN_VARIABLES)]);
         hints.extend(super::hints::lean_pcs_claim_hints(&claim));
@@ -4069,12 +4072,12 @@ fn print_pcs_opening_costs() {
 
 /// A statement of the most claims, each the opening of `2^32` words, aggregates in one node.
 #[test]
-#[ignore = "on the openings cache; the largest node of leanPCS openings"]
+#[ignore = "the largest node of leanPCS openings"]
 fn a_statement_of_the_largest_openings_aggregates() {
     TieredProver::init();
     let n = std::env::var("PCS_N").map_or(lean_pcs_verifier::MAX_VARIABLES, |n| n.parse().unwrap());
     let k = std::env::var("PCS_K").map_or(lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT, |k| k.parse().unwrap());
-    let statement = vec![crate::pcs_openings_cache::pcs_opening(n); k];
+    let statement = vec![opening(n, 0); k];
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
     let (claims, proof, stats) = super::aggregate(
         &[],
@@ -4307,7 +4310,7 @@ fn pcs_forgery_refusal(claims: &[(PcsClaim, Vec<u8>)], what: &str, forgery: Forg
 
 /// Two claims, of `2^16` and `2^17` words.
 fn two_sizes() -> Vec<(PcsClaim, Vec<u8>)> {
-    [16, 17].map(crate::pcs_openings_cache::pcs_opening).to_vec()
+    [16, 17].map(|n| opening(n, 0)).to_vec()
 }
 
 /// The guest refuses a claim's size outside leanPCS's, and another size of leanPCS than the claim's, smaller or larger.
@@ -4378,7 +4381,7 @@ fn aggregate_pcs_statement(claims: &[(PcsClaim, Vec<u8>)]) {
 /// A statement of claims of different sizes aggregates and verifies.
 #[test]
 fn lean_pcs_claims_of_three_sizes_aggregate() {
-    aggregate_pcs_statement(&[16, 17, 19].map(crate::pcs_openings_cache::pcs_opening));
+    aggregate_pcs_statement(&[16, 17, 19].map(|n| opening(n, 0)));
 }
 
 /// A statement of the most claims, of mixed small sizes, aggregates and verifies.
@@ -4386,7 +4389,7 @@ fn lean_pcs_claims_of_three_sizes_aggregate() {
 #[ignore = "a node of 16 openings, slow to prove"]
 fn the_most_lean_pcs_claims_of_mixed_sizes_aggregate() {
     let claims: Vec<_> = (0..lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT)
-        .map(|i| crate::pcs_openings_cache::pcs_opening(16 + i % 4))
+        .map(|i| opening(16 + i % 4, 0))
         .collect();
     aggregate_pcs_statement(&claims);
 }
