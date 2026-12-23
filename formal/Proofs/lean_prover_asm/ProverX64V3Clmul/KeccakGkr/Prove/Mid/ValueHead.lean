@@ -75,12 +75,12 @@ public section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **What the head holds** of `c1394` at `st`, at the head's data `d`: `P1394`, RBX `TOPOLOGY`'s
-second count, the head words of the dispatch's end (`headWord`). -/
+second count, every head word (`headWord`). -/
 structure HeadV (k : Nat) (c : Call) (g : Nat → BitVec 64) (st : MachineState) (d : MachineData) :
     Prop where
   p : P1394 c g d
   rbx : reg d .rbx = g 128
-  words : ∀ w ∈ c1529.words, headWord w = true →
+  words : ∀ w : Write, headWord w = true →
     WordAt d.dmem (c.base + BitVec.ofNat 64 w.off) 8 (w.v.eval (c1394.envAt k g st.data)).toNat
 
 /-- **From the tags zeroed to the head** (`1406`): `AtHead` with `tasksM c` tasks, away from
@@ -124,10 +124,10 @@ theorem head_at (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → Bi
     have hin : InRange (g 131) (128 * c.X.T) (g 131 + BitVec.ofNat 64 (128 * t) + BitVec.ofNat 64 i) := by
       rw [add_add_ofNat]; exact inRange_of_lt _ (by have := hB.T57; omega)
     exact he.block_not_stack hr List.mem_cons_self hin (lim0_stack he hb0 hx)
-  have hwd : ∀ w ∈ c1529.words, headWord w = true →
+  have hwd : ∀ w : Write, headWord w = true →
       WordAt st1.data.dmem (c.base + BitVec.ofNat 64 w.off) 8
         (w.v.eval (c1394.envAt k g st.data)).toNat := by
-    intro w hw hh
+    intro w hh
     obtain ⟨r, o, n, v⟩ := w
     simp only [headWord, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at hh
     obtain ⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, h16⟩, ho⟩, -⟩, -⟩, -⟩, (⟨hmem, hu⟩ | hwr)⟩ := hh

@@ -81,6 +81,19 @@ theorem c1529_words : c1529.words.all (fun w ↦ headWord w || decide (w = slotW
     true := by
   heavy_decide
 
+/-- **The published job's frame words** (region `0`'s offsets): the environment at `208`
+(`[&view, &run]`), `view` at `1048` (`[buf, 1, T]`), `run`'s third word at `272`, `&fold` at
+`192`, `fold` at `592` (`[&chunk, eq.ptr, eq.len, &at_instance]`), the chunk at `184`, the
+`AtInstance`'s `sums` at `368`, `376`. -/
+@[expose] def envWords : List Write :=
+  [⟨0, 208, 8, .ptr 0 1048⟩, ⟨0, 216, 8, .ptr 0 256⟩, ⟨0, 1048, 8, .var 131⟩, ⟨0, 1056, 8, .lit 1⟩,
+    ⟨0, 1064, 8, .var 127⟩, ⟨0, 272, 8, .ptr 0 192⟩, ⟨0, 192, 8, .ptr 0 592⟩,
+    ⟨0, 592, 8, .ptr 0 184⟩, ⟨0, 600, 8, .var 52⟩, ⟨0, 608, 8, .var 53⟩, ⟨0, 616, 8, .ptr 0 360⟩,
+    ⟨0, 184, 8, .var 122⟩, ⟨0, 368, 8, .var 82⟩, ⟨0, 376, 8, .var 83⟩]
+
+/-- The job's frame words are head words. -/
+theorem envWords_head : envWords.all headWord = true := by heavy_decide
+
 /-- `w1394` keeps RBX `TOPOLOGY`'s second count. -/
 theorem w1394_rbx : w1394.S0.reg .rbx = some (.var 128) := by heavy_decide
 
