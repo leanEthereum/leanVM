@@ -51,14 +51,15 @@ theorem claim_seg {kc ka lanes : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closur
     h.imp_right fun ⟨m1, ht, g, hA⟩ ↦ ⟨m1, ht, g, hA, Absorb.cX_xchg hpa (hpre m1 ht) hS hA⟩
 
 /-- **The start segment**: from right after the `xchgb` (`Absorb.cXs`), the machine reaches a stop, `absorb`'s
-return in its contract (`complete` returned without a `lock xadd`), or `complete`'s first `lock xadd`
+return (`AbsorbRet`: `complete` returned without a `lock xadd`), or `complete`'s first `lock xadd`
 (`Complete.cX`, its access `xadd_atomic`) in a call `c` from its entry, `Sc` bytes of stack and
 `hash_many_from_state_uninit`'s `S0`, its builder pinned to the entry's, its group's ghosts `20`, `21`, `22` the
 call's `n`, `level` and `first` (the model's place `.node 64 level first n`), from whose every return in its contract
-the machine is at `absorb`'s epilogue. -/
+the machine is at `absorb`'s epilogue; the block's `complete` safe (`Absorb.HashedOk`), in place of the entry's
+flags. -/
 theorem start_seg {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {m0 : MachineData}
-    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hF : FlagsAt m0.dmem st fp done)
+    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) {Sl Sh Sm Sc S0 : Nat}
     (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hhm : HashManySpec Sh)
     (hSh : hashManyStack Sh + Absorb.fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + Absorb.fsz ≤ S)
@@ -66,7 +67,7 @@ theorem start_seg {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuil
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ AbsorbRet rt S 4 σ0 st np up ups fp done first xs m0 s ∨
+    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ AbsorbRet rt S σ0 st np up ups fp m0 s ∨
       ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
         (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
           (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
@@ -75,10 +76,10 @@ theorem start_seg {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuil
   refine (Absorb.cXs_step hpa h hS hA).bind fun s hs ↦ ?_
   rcases hs with hs | ⟨g1, hA1⟩
   · exact .done _ (.inl hs)
-  refine (cS_to_xadd hpa hpq h hF hS hleaf hSl hhm hSh hmc hSm hSc hHM hS0 hA1).bind fun s hs ↦ ?_
+  refine (cS_to_xadd hpa hpq h hC hS hleaf hSl hhm hSh hmc hSm hSc hHM hS0 hA1).bind fun s hs ↦ ?_
   rcases hs with hs | ⟨g2, hA2⟩ | hs
   · exact .done _ (.inl hs)
-  · exact (Absorb.absorb_exit hpa h hF hS (by decide) (by decide) hA2).mono fun _ h ↦ .inr (.inl h)
+  · exact (Absorb.absorb_exit_w hpa h hS hA2).mono fun _ h ↦ .inr (.inl ⟨_, h⟩)
   · exact .done _ (.inr (.inr hs))
 
 end

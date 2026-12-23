@@ -110,7 +110,7 @@ at `kq`, the machine reaches a stop, `absorb`'s epilogue `cC` (after `complete` 
 `first`, from whose every return in its contract the machine is at `cC`. -/
 theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {m0 : MachineData}
-    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hF : FlagsAt m0.dmem st fp done)
+    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) {Sl Sh Sm Sc S0 : Nat}
     (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hhm : HashManySpec Sh)
     (hSh : hashManyStack Sh + Absorb.fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + Absorb.fsz ≤ S)
@@ -126,7 +126,7 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
           (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
         ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
           (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s0 := by
-  refine (Absorb.cS_into hpa h hF hS (by decide) (by decide) hleaf hSl hhm hSh hmc hSm hSc hA).bind
+  refine (Absorb.cS_into hpa h hC hS hleaf hSl hhm hSh hmc hSm hSc hA).bind
     fun ⟨m, pc⟩ hs ↦ ?_
   rcases hs with hs | ⟨hpc, st1, np1, up1, ups1, fp1, level, f, n, hP, hK⟩
   · exact .done _ (.inl hs)
