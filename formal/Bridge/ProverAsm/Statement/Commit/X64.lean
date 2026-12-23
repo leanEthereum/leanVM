@@ -930,7 +930,9 @@ only `J` and its blocks (`HeapReads`), and is live and off the runtime's state a
 pool's `JobSpec` takes them; which blocks it lists does not depend on what `transform` writes (`HeapIgnores`,
 `transformWrites`). The stack's `S` bytes and the return address are off every live heap block
 (`StackOffLive`): the sink's calls in the dispatches run on stacks inside them, so the heap's blocks, which are
-live, are off those calls' stacks. -/
+live, are off those calls' stacks. A row is at most `4096` words, the transpose's tile
+(`transpose_lane_major`'s `assert!(row_words <= TILE_WORDS)`, which the transpose reaches when the plan does not
+read the lanes); `commit` passes at most `2^INITIAL_FOLDING_FACTOR = 64`. -/
 def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
@@ -974,7 +976,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
       (a.windowRows / 2 ^ k) ∧
     HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧
     HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
-    ∀ p, J p → (m.dmem.get? p).isSome
+    (∀ p, J p → (m.dmem.get? p).isSome) ∧ a.numNtts ≤ 4096
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
