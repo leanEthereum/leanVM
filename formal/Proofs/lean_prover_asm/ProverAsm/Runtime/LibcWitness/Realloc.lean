@@ -37,7 +37,7 @@ variable [Host] {k S : Nat}
 theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
     (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec wrt S := by
   intro σ n0
-  refine spec_df' hdf (fun _ h => h.2.2.2.2.2) fun m ⟨hpre, hlive, hmap, hnw, hpos, _⟩ => ?_
+  refine spec_df' hdf (fun _ h => h.2.2.2.2.2.2) fun m ⟨hpre, hlive, hmap, hnw, _, hpos, _⟩ => ?_
   have hstk0 := stackOk_zero hpre.1
   obtain ⟨h, hi⟩ := hpre.2.1
   obtain ⟨a1, -, hhdr, -⟩ := hi.live _ hlive
