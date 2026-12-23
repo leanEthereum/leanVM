@@ -175,6 +175,36 @@ theorem QH.not_done {n : Nat} {values : Array E} {r : E} {base k0 j : Nat} {d : 
 
 end
 
+/-! ## A half's facts through an edge -/
+
+public section
+
+/-- The ghosts of a slot's half. -/
+@[expose] def sG : List Nat := [17, 25, 26, 32, 33, 43, 44, 45, 46, 112, 113]
+
+/-- **A half's facts through an edge** that keeps the slot's ghosts, the rows done and staged, and the
+iterator. -/
+theorem QH.keep {n : Nat} {id : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat} {m0 : MachineData}
+    {k0 j fl fl' : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (h : QH n id values r base m0 k0 j fl g d)
+    (he : ∀ i ∈ sG, g' i = g i) (hd : Done values r id base m0 k0 d')
+    (hs : Staged values r id g (base + k0) j d') (hit : It id m0 (base + n) (base + k0 + j) fl' g') :
+    QH n id values r base m0 k0 j fl' g' d' := by
+  have e : ∀ i ∈ sG, g' i = g i := he
+  simp only [sG, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
+  obtain ⟨e17, e25, e26, e32, e33, e43, e44, e45, e46, e112, e113⟩ := e
+  obtain ⟨b1, ⟨lt, a, sz, left, next⟩, hl, hm, stg, -, -, -⟩ := h
+  refine ⟨b1.congr fun i hi => ?_, ⟨lt, by rw [e43]; exact a, by rw [e44]; exact sz, by rw [e33, e44]; exact left,
+    by rw [e32, e43, e44]; exact next⟩, by rw [e45, e44]; exact hl, by rw [e45]; exact hm,
+    by rw [e46, e17]; exact stg, hd, by unfold Staged; rw [e17]; exact hs, hit⟩
+  simp only [b1G, List.mem_cons, List.not_mem_nil, or_false] at hi
+  rcases hi with rfl | rfl | rfl | rfl
+  · exact e25
+  · exact e26
+  · exact e112
+  · exact e113
+
+end
+
 /-! ## Flags -/
 
 public section
