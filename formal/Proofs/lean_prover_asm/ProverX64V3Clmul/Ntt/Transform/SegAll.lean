@@ -8,8 +8,9 @@ public import ProverX64V3Clmul.Ntt.Transform.SegHo
 # `transform`'s segments
 
 `segments_of`: `Segments` from the three dispatches the kit runs (`tp_seg`, `dp_seg`, `ho_seg`), each
-with its site's output bytes, facts and preconditions, and the two segments proved elsewhere: the
-gathered pass's dispatch (`c602` to `c457`) and `with_message`'s call (`c926` to `c1158`).
+with its site's output bytes, facts and preconditions, `with_message`'s call (`c926` to `c1158`) from
+its fact being `False` (`seg_withMessage`), and the gathered pass's dispatch (`c602` to `c457`), proved
+elsewhere.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -42,9 +43,9 @@ theorem segments_of {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out : Bit
     (houtH : ∀ g d, KitDone hoK k Out BfH ValH PreDH g (g 8) d → fact 1417 g d)
     (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a) (hinl : HoInlSpec k Out BfH ValH PreDH)
     (hgath : SegSpec k m0 Out heap fact Q c602 c457)
-    (hwm : SegSpec k m0 Out heap fact Q c926 c1158) :
+    (h926 : ∀ g d, ¬ fact 926 g d) :
     Segments k m0 Out heap fact Q :=
-  ⟨tp_seg hp hinT houtT hheapT hQ, hgath, hwm, dp_seg hp hinD houtD hheapD hQ,
+  ⟨tp_seg hp hinT houtT hheapT hQ, hgath, seg_withMessage h926, dp_seg hp hinD houtD hheapD hQ,
     ho_seg hp hinH houtH hheapH hQ hinl⟩
 
 end
