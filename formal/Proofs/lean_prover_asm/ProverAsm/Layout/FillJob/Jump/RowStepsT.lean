@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.FillJob.Jump.LookupKit
+public import ProverAsm.Layout.FillJob.Jump.RowStepsL
 
 /-!
 # `JUMP`'s row loop: the steps at both tables' loads
