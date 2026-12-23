@@ -119,6 +119,28 @@ theorem inBuilder_blocks {np up : BitVec 64} {ups : List (BitVec 64)} {q : BitVe
     rw [Sym.inRange_iff (by rw [e]; omega), e] at hr
     exact ⟨_, mem_builderBlocks_ups hj, by show 0 < 8 * _; omega, (Sym.inRange_iff hb).mpr (by omega)⟩
 
+/-- **The builder's header is protected**: its bytes are a frame slot. -/
+theorem hdr_prot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {i : Nat}
+    (hi : i < 328) : Prot σ0 T sc m0 (frameAt m0 1344 + BitVec.ofNat 64 i) := by
+  have hin : InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 i) := by
+    show ((frameAt m0 1344 + BitVec.ofNat 64 i) - frameAt m0 1344).toNat < 328
+    rw [off_sub _ (by omega)]
+    exact hi
+  exact prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hin)
+
+omit [Host] in
+/-- A protected byte is no scratch cell's. -/
+theorem not_free_of_prot {q : BitVec 64} (hp : Prot σ0 T sc m0 q) : ¬ keepFree T sc q :=
+  fun ⟨k, hk, hc⟩ => hp.2.2 ⟨_, List.mem_flatMap.mpr ⟨k, List.mem_range.mpr hk, List.mem_cons_self⟩, hc⟩
+
+/-- **A scratch cell's byte was data memory at the start, none of the runtime's.** -/
+theorem cell_old (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
+    (hq : keepFree T sc q) : ¬ σ0.own q ∧ (m0.dmem.get? q).isSome := by
+  obtain ⟨i, hi, hc⟩ := hq
+  obtain ⟨hsa, -, -, hcell⟩ := h.2.2.2.2.1.2.2.2 i hi
+  obtain ⟨k, hk, rfl⟩ := Fragment.off_of_inRange hsa.2.2.2.2.2.2.2.2.2 hc
+  exact ⟨(hcell _ hc).1, hsa.2.2.2.2.2.2.2.2.1 k hk⟩
+
 /-- **The Merkle sink's layout at the loop's entry**: `new`'s builder at `1344(%rsp)`, its nodes at `pin.np` and
 counters in `pin.ups` (`2^N` leaves, `new`'s cut), the flags' bytes the window's buffer, the scratch cells. -/
 theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
@@ -185,14 +207,132 @@ theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [Sym.inRange_iff (by rw [e]; omega), MerkleInst.toNat_add_ofNat (by rw [e']; omega), e, e'] at hr
     omega
   · -- the header is a frame slot: protected, so none of the builder's blocks, the buffer or a scratch cell
-    have hi' : i < 328 := hi
-    have hin : InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 i) := by
-      show ((frameAt m0 1344 + BitVec.ofNat 64 i) - frameAt m0 1344).toNat < 328
-      rw [off_sub _ (by omega)]
-      exact hi'
-    have hp := prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hin)
-    refine ⟨fun hq => not_new_of hp.1 hp.2.1 (hnew _ hq), fun ha => not_new_of hp.1 hp.2.1 (hbuf.byte ha),
-      fun ⟨k, hk, hc⟩ => hp.2.2 ⟨_, List.mem_flatMap.mpr ⟨k, List.mem_range.mpr hk, List.mem_cons_self⟩, hc⟩⟩
+    have hp := hdr_prot h hS (show i < 328 from hi)
+    exact ⟨fun hq => not_new_of hp.1 hp.2.1 (hnew _ hq), fun ha => not_new_of hp.1 hp.2.1 (hbuf.byte ha),
+      not_free_of_prot hp⟩
+
+
+omit [Host] in
+/-- **`new`'s stores are the site's layout**: a builder `st` at `p` (`BuilderAt`) meets `MerkleAt` with its nodes'
+buffer, counters' boxes (level `j`'s at `ups[j]`), leaf count, cut and leaf hasher. -/
+theorem merkleAt_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)}
+    {fp : Option (BitVec 64 × Nat)} {st : Builder} (hB : BuilderAt d p lanes st np up ups fp) :
+    MerkleAt d p np up (fun j => ups.getD j 0) st.numLeaves st.cut st.leaves := by
+  obtain ⟨-, hpow, hcl, hlh, hvec, hb, hn, hc, hpn, hpc, -, -, -, hu, hul, hups, hlev, -⟩ := hB
+  refine ⟨hpow, hcl, hlh, hvec, hb, hn, hc, hpn, hpc, hu, hups ▸ hul, fun j hj => ?_⟩
+  have hj' : j < ups.length := by omega
+  obtain ⟨h1, h2, -⟩ := hlev j hj'
+  have hg : ups.getD j 0 = ups[j] := by simp [List.getD_eq_getElem?_getD, hj']
+  refine ⟨by rw [hg]; exact h1, ?_⟩
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h2
+
+/-- **The Merkle sink's invariant at the loop's entry**: `new`'s builder at `1344(%rsp)`, no tables, the flags'
+bytes the window's buffer, the scratch cells. -/
+theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {pin : JPins}
+    {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
+      (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena m0 pin) (keepFree T sc) d.dmem := by
+  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, hos, -, hbuf, -⟩ := hps
+  have hMA := merkleAt_of_builderAt hB
+  obtain ⟨-, hpow, hcl, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
+  have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
+  rw [hnl] at hnw hups hcl
+  have hlog : Nat.log2 (2 ^ codeLogOf m0) = codeLogOf m0 := Nat.log2_two_pow
+  have hnwu : ∀ j < pin.ups.length, 0 < unitCount (builder0 lanes m0) j →
+      NoWrap (pin.ups.getD j 0) (8 * unitCount (builder0 lanes m0) j) := fun j hj h0 =>
+    (hfr _ (mem_builderBlocks_ups hj) (by show 0 < 8 * _; omega)).2.2.2.1
+  have hnwb : NoWrap pin.buf (8 * winWords m0 pin.b) := hbuf.2.2.2.1
+  -- the header does not wrap around
+  have hnwp : NoWrap (frameAt m0 1344) 328 := by
+    have hf : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
+    unfold NoWrap
+    rw [show frameAt m0 1344 = rspOf m0 + BitVec.ofNat 64 1344 from rfl, MerkleInst.toNat_add_ofNat (by omega)]
+    omega
+  -- every block of the builder holds a byte
+  have hpos : ∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, 0 < r.2 := by
+    intro r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · have hc' : (builder0 lanes m0).cut ≤ codeLogOf m0 := hlog ▸ hcl
+      have h2 : 2 ≤ (2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut := by
+        rw [Nat.shiftRight_eq_div_pow, ← Nat.pow_succ', Nat.pow_div (by omega) (by decide)]
+        have := Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ codeLogOf m0 + 1 - (builder0 lanes m0).cut by omega)
+        simpa using this
+      show 0 < 32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1)
+      omega
+    rcases List.mem_cons.mp hr with rfl | hr
+    · show 0 < 16 * pin.ups.length
+      omega
+    rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+      have hj := List.mem_range.mp hj
+      have h1 : 1 ≤ 2 ^ codeLogOf m0 >>> j := by
+        rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
+        exact Nat.one_le_two_pow
+      show 0 < 8 * ((2 ^ codeLogOf m0 >>> j + unitNodes - 1) / unitNodes)
+      have : 1 ≤ (2 ^ codeLogOf m0 >>> j + unitNodes - 1) / unitNodes :=
+        (Nat.le_div_iff_mul_le (by decide)).mpr (by simp only [unitNodes]; omega)
+      omega
+    · simp at hr
+  -- a byte of the header is protected
+  have hhdr : ∀ q, InRange (frameAt m0 1344) 328 q → Prot σ0 T sc m0 q := fun q hq => by
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwp hq
+    exact hdr_prot h hS hi
+  -- the bytes of the builder's blocks: none of the buffer, a scratch cell or the flags' pointer, mapped
+  have hbox : ∀ r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups, ∀ q, InRange r.1 r.2 q →
+      ¬ keepArena m0 pin q ∧ ¬ keepFree T sc q ∧ ¬ PtrWord (frameAt m0 1344) q ∧ (d.dmem.get? q).isSome := by
+    intro r hr q hq
+    have h0 := hpos r hr
+    have hf := hfr r hr h0
+    refine ⟨fun ha => ?_, fun hc => not_new_of (cell_old h hc).1 (cell_old h hc).2 (hf.byte hq), fun hw => ?_, ?_⟩
+    · have hw0 : 0 < 8 * winWords m0 pin.b := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
+      exact not_inRange_both (hos r hr h0 _ List.mem_cons_self hw0) hf.2.2.2.1 hnwb hq ha
+    · have hp := hhdr q (by
+        rw [Sym.inRange_iff hnwp]
+        have e : (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr).toNat = (frameAt m0 1344).toNat + 288 := by
+          unfold NoWrap at hnwp; exact MerkleInst.toNat_add_ofNat (by unfold mbFlagsPtr; omega)
+        have hw' := hw
+        unfold PtrWord at hw'
+        rw [Sym.inRange_iff (by rw [e]; unfold NoWrap at hnwp; omega), e] at hw'
+        omega)
+      exact not_new_of hp.1 hp.2.1 (hf.byte hq)
+    · obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hq
+      exact hf.2.2.1 i hi
+  -- the up box: the units' slices
+  have hup : (pin.up, 16 * pin.ups.length) ∈ builderBlocks lanes m0 pin.np pin.up pin.ups :=
+    List.mem_cons_of_mem _ List.mem_cons_self
+  have hnwup : NoWrap pin.up (16 * pin.ups.length) := (hfr _ hup (hpos _ hup)).2.2.2.1
+  -- the site's regions are the header and the builder's blocks
+  have hreg : merkleRegions (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
+      (builder0 lanes m0).cut [] = (frameAt m0 1344, mbBytes) :: builderBlocks lanes m0 pin.np pin.up pin.ups := by
+    simp only [merkleRegions, builderBlocks, builderRegions, List.map_nil, List.append_nil, Option.toList,
+      List.tail_cons, hups]
+    rfl
+  refine ⟨fun q hq => ?_, hnl ▸ hMA, fun i hi => hk _ (hdr_prot h hS (by unfold mbFlagsPtr; omega)).2.1,
+    fun t ht => absurd ht List.not_mem_nil, ?_, ?_⟩
+  · rcases hq with ⟨hh, hnp⟩ | ⟨j, hj, hu⟩ | hnb | hib | ⟨t, ht, -⟩
+    · have hp := hhdr q hh
+      exact ⟨fun ha => not_new_of hp.1 hp.2.1 (hbuf.byte ha), not_free_of_prot hp, hnp, hk _ hp.2.1⟩
+    · refine hbox _ hup q ?_
+      unfold NoWrap at hnwup
+      have e : (pin.up + BitVec.ofNat 64 (16 * j)).toNat = pin.up.toNat + 16 * j :=
+        MerkleInst.toNat_add_ofNat (by omega)
+      rw [Sym.inRange_iff (by rw [e]; omega), e] at hu
+      exact (Sym.inRange_iff hnwup).mpr (by omega)
+    · exact hbox _ List.mem_cons_self q hnb
+    · obtain ⟨r, hr, -, hq'⟩ := inBuilder_blocks hnw (by rw [hups]) hnwu hib
+      exact hbox r hr q hq'
+    · exact absurd ht List.not_mem_nil
+  · rw [hreg]
+    intro r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact hnwp
+    · exact (hfr r hr (hpos r hr)).2.2.2.1
+  · rw [hreg, List.pairwise_cons]
+    refine ⟨fun r hr => Fragment.apart_of_disjoint (show 0 < mbBytes by decide) (hpos r hr) hnwp (hfr r hr (hpos r hr)).2.2.2.1
+      fun q h1 h2 => ?_, hpw⟩
+    have hp := hhdr q h1
+    exact not_new_of hp.1 hp.2.1 ((hfr r hr (hpos r hr)).byte h2)
 
 end
 
@@ -200,6 +340,8 @@ end
 #guard_axioms unit_toNat
 #guard_axioms inBuilder_blocks
 #guard_axioms layout_of_pin
+#guard_axioms merkleAt_of_builderAt
+#guard_axioms inv_of_pin
 
 end
 
