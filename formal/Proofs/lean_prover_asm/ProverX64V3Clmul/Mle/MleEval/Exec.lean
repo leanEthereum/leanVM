@@ -64,7 +64,7 @@ open ProverX64V3Clmul.Mle.FoldLadder (withAtoms)
 @[expose] public section
 
 /-- `mle_eval`'s reduction table. -/
-def evalConst : Label := ".LCPI751_0"
+def rowConst : Label := ".LCPI751_0"
 
 /-- The frame's environment, RSP at offset `o`. -/
 def frameS (o : Nat) : SState := init [168] [(.rsp, .ptr 0 o)] (bounds := [alignFactAt 0 56 16])
@@ -83,7 +83,7 @@ def bS : SState :=
 
 /-- After `malloc` in path B: region 1 the reduction's table. -/
 def b2S : SState :=
-  initRo [1] [168, 16] [(.rsp, .ptr 0 8)] [(evalConst, 1)] [alignFactAt 0 56 16, alignFact 1 16]
+  initRo [1] [168, 16] [(.rsp, .ptr 0 8)] [(rowConst, 1)] [alignFactAt 0 56 16, alignFact 1 16]
 
 /-- At `L37`: region 0 `table[i]` and `table[i + 1]` at `R12 + 8 RAX`; XMM0, XMM1, XMM6 (the
 coordinate and the table) their atoms. -/

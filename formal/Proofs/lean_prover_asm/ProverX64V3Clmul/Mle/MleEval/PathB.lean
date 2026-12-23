@@ -102,7 +102,7 @@ theorem pathB (hp : Placed code k)
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * (p0 :: rest).length) ∈ rs := by simp [hrs, mleRegions]
-  have hcR : (addrOf evalConst, 16) ∈ rs := by
+  have hcR : (addrOf rowConst, 16) ∈ rs := by
     simp only [hrs, List.mem_append]
     exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
   have hfR : (addrOf FoldLadder.foldConst, 16) ∈ rs := by
@@ -314,9 +314,9 @@ theorem pathB (hp : Placed code k)
     (hreg2 .r15 (by simp)).trans ((hkc' .r15 (by simp)).trans (H.r15.trans hrdx))
   have hrbx : reg m2 .rbx = reg m0 .r8 := (hreg2 .rbx (by simp)).trans ((hkc' .rbx (by simp)).trans H.rbx)
   -- The walk from 178: the null check, the loop's set-up.
-  have hcM : Mapped m2.dmem (addrOf evalConst) 16 := fun i hi ↦ hk02 _ (hcT.1.1 i hi)
+  have hcM : Mapped m2.dmem (addrOf rowConst) 16 := fun i hi ↦ hk02 _ (hcT.1.1 i hi)
   have hFm2 : Mapped m2.dmem (fb m0) 168 := fun i hi ↦ hk02 _ (hst160.2.2 i (by omega))
-  let env2 : Env := { Env.ofMachine m2 [(fb m0, 168), (addrOf evalConst, 16)] (fun _ ↦ 0) 0 with
+  let env2 : Env := { Env.ofMachine m2 [(fb m0, 168), (addrOf rowConst, 16)] (fun _ ↦ 0) 0 with
     roRegions := [1] }
   have hwf2 : env2.WFRo := by
     refine Env.wf_of_ro ⟨⟨hFm2, ProverX64V3Clmul.Calib.frame_noWrap hst160⟩, ⟨hcM, hcA.2.1⟩, trivial⟩
@@ -333,9 +333,9 @@ theorem pathB (hp : Placed code k)
     obtain ⟨rfl, rfl⟩ := h2
     exact areaF hcA
   have hm2 : Match env2 b2S m2 := by
-    have h0 := match_ofMachine_ro (m := m2) (regions := [(fb m0, 168), (addrOf evalConst, 16)])
+    have h0 := match_ofMachine_ro (m := m2) (regions := [(fb m0, 168), (addrOf rowConst, 16)])
       (vars := fun _ ↦ 0) (ret := 0) (ro := [1]) (sregions := [168, 16]) (known := [(.rsp, .ptr 0 8)])
-      (labels := [(evalConst, 1)]) (bounds := [alignFactAt 0 56 16, alignFact 1 16]) (aliases := [])
+      (labels := [(rowConst, 1)]) (bounds := [alignFactAt 0 56 16, alignFact 1 16]) (aliases := [])
       ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ ⟨rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial
     · exact h0
     · show rspOf m2 = fb m0 + BitVec.ofInt 64 8
@@ -346,7 +346,7 @@ theorem pathB (hp : Placed code k)
         show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
       omega
     · simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64]
-      show ((addrOf evalConst + BitVec.ofInt 64 0) &&& BitVec.ofNat 64 15).toNat < 1
+      show ((addrOf rowConst + BitVec.ofInt 64 0) &&& BitVec.ofNat 64 15).toNat < 1
       rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_and,
         show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
       have := hcT.2.1
@@ -388,15 +388,15 @@ theorem pathB (hp : Placed code k)
     refine (ksAt_word htab (by omega)).of_agree fun i hi ↦ ?_
     rw [FillDbl.addr_ofNat_add]
     exact agreeA htbA _ (by omega)
-  have hcW2 : WordAt m2.dmem (addrOf evalConst) 16 mleConstWord :=
+  have hcW2 : WordAt m2.dmem (addrOf rowConst) 16 mleConstWord :=
     hcT.1.of_agree fun i hi ↦ agreeA hcA i hi
   have hxc := ProverX64V3Clmul.Pool.GPowers.wordAt16 hcW2
   have hx1 : m1.zmms.get (AvxReg.xmm .mm1) = ProverAsm.FieldE.gSpill := by
     rw [FoldLadder.xmm_of_vreg hm3 hv12]
     show ProverAsm.FieldE.pair (env2.load 1 0 8) (env2.load 1 8 8) = _
     rw [EqEval.load_eq_wordOf', EqEval.load_eq_wordOf']
-    show ProverAsm.FieldE.pair (BitVec.ofNat 64 (wordOf m2.dmem (addrOf evalConst + BitVec.ofNat 64 0) 8))
-      (BitVec.ofNat 64 (wordOf m2.dmem (addrOf evalConst + BitVec.ofNat 64 8) 8)) = _
+    show ProverAsm.FieldE.pair (BitVec.ofNat 64 (wordOf m2.dmem (addrOf rowConst + BitVec.ofNat 64 0) 8))
+      (BitVec.ofNat 64 (wordOf m2.dmem (addrOf rowConst + BitVec.ofNat 64 8) 8)) = _
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, hxc.1,
       show BitVec.ofNat 64 8 = 8#64 from rfl, hxc.2, FoldLadder.pair_constWord]
   refine low_run (tab := fun j ↦ table.getD j 0) (p := p0) (F := fb m0) (ptv := (reg m0 .rcx).toNat)
