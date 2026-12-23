@@ -278,7 +278,7 @@ theorem ProverStateAt.mapped {σ : ProverAsm.Runtime.RtState} {d : DataMem} {a :
 
 /-- **A `ProverState` across a step** that keeps the live blocks and memory and changes no byte of the
 state or of its blocks. -/
-theorem ProverStateAt.keep {σ σ' : ProverAsm.Runtime.RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+theorem ProverStateAt.keep_regions {σ σ' : ProverAsm.Runtime.RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
     {a : BitVec 64} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
     (hP : ProverStateAt σ d a sp proof openings h) (hl : ProverAsm.Runtime.KeepsLive σ σ') (hk : Kept d d')
     (hs : SameOutside d d' R) (hR : ∀ p, InRegions ((a, psSize) :: h.blocks) p → ¬R p) :

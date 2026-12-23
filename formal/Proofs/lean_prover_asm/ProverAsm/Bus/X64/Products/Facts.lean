@@ -770,7 +770,7 @@ theorem psPre_keep {σ σ' : RtState} {d d' : DataMem} (h : PsPre σ (reg m0 .rd
     PsPre σ' (reg m0 .rdx) a.ps d' := by
   obtain ⟨hP, hg, hrc⟩ := h
   have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize := ProverAsm.Keccak.X64.Scalar.rcBytes_length
-  refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keep hP hl hk hs fun p ⟨r, hr, hp⟩ => ?_, hg,
+  refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keep_regions hP hl hk hs fun p ⟨r, hr, hp⟩ => ?_, hg,
     fun i hi => (hs _ (hR _ ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
       ProverAsm.Transcript.X64Tier.inRange_add _ (hlen ▸ hi)⟩ (by rw [hrc i hi]; rfl))).trans (hrc i hi)⟩
   obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp

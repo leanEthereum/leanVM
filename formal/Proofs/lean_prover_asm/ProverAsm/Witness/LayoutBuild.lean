@@ -565,21 +565,6 @@ theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
   · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
   · rw [addr_gpt]; exact mapped_of h_gpt 56 (by decide)
 
-/-- The read-only data is data memory: table `i` at `0x80000 + 0x100 i`, the round constants, `g_powers`' constant,
-`GLOBAL_PANIC_COUNT`. -/
-theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
-  intro r hr
-  rcases List.mem_append.mp hr with h | h
-  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-    rw [(tab_ok i hi).1]
-    exact mapped_of (tabHold i hi) _ (le_refl _)
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl
-  · rw [addr_rc]; exact mapped_of h_rc 192 (by rw [length_rcW])
-  · rw [addr_gpow]; exact mapped_of h_gp 16 (by decide)
-  · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
-
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by
   intro r hr

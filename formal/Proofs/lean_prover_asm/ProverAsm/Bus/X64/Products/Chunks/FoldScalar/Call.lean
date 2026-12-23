@@ -144,8 +144,8 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
     have hby4 : BytesAt m4.dmem (Kraken.label! tb.1).toBitVec tb.2 := fun i hi ↦ by
       rw [hJsame _ (.inr (.inl (hin i hi))) (hx.ap _ (.inr (hin i hi)))]
       exact hby i hi
-    refine ⟨hby4, ⟨fun i hi ↦ by rw [hby4 i hi]; rfl, hnw,
-      apart_of_bytes hnw hstk4 (hro tb htb) (by omega) fun i hi h ↦ ?_⟩, hal⟩
+    refine ⟨⟨hby4, hal⟩, fun i hi ↦ by rw [hby4 i hi]; rfl, hnw,
+      apart_of_bytes hnw hstk4 (hro tb htb) (by omega) fun i hi h ↦ ?_⟩
     exact hJoff _ (.inr (.inl (hin i hi))) h
   have hRA : RegionsApart (tableRegions productsRodata) [(ch, 24 * (4 * n))] := by
     intro q hq ⟨x, hx', hqx⟩

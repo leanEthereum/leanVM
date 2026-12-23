@@ -161,7 +161,7 @@ theorem rodataIn : RodataIn dmC := by
       ((Kraken.label! t.1).toBitVec.toNat + t.2.length ≤ e.1.toNat ∨
         e.1.toNat + e.2.1 ≤ (Kraken.label! t.1).toBitVec.toNat) := by decide +kernel
   intro t ht
-  obtain ⟨hb, ⟨-, hnw, -⟩, hal⟩ := hT t ht
+  obtain ⟨⟨hb, hal⟩, -, hnw, -⟩ := hT t ht
   refine ⟨?_, hnw, hal⟩
   unfold dmC
   exact holdsAt_storeAll_keep entsC dmE _ _ hb hnw (hap t ht)
