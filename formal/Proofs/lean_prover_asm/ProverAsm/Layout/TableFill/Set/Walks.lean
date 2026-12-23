@@ -57,6 +57,8 @@ def W : WinSite where
 theorem W_ok : W.Ok = true := by decide +kernel
 
 sym_walk wE := run code jt cuts entry.i entry.S
+theorem wE_cov : [(0, 0, O.fsz)].all (covered σE [] entry head) = true := by
+  decide +kernel
 theorem wE_0 : edgeOk2 σE entry head 8 wE.S0 fr = true := by
   decide +kernel
 sym_walk wH := run code jt cuts head.i head.S
