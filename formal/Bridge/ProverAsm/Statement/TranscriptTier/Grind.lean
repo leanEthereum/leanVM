@@ -197,7 +197,7 @@ the runtime's memory and its GOT slots, its workers' parker words apart from it 
 statics not wrapping around, the scratches apart from the stack, the tables, the state and its
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at
 `inTaskTlsIndexLabel`, not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at
-`tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`), and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart
+`tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`); that shared memory apart
 from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
 on the calling thread and never reads the pool: `PoolAt` only carries through to the return. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
@@ -218,7 +218,6 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     GotApart (tb + addrOf inTaskDtpoffLabel) 1 ∧
     Commit.X64.RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)]
       (vtableRegions (dispatchVtables grindVtables)) ∧
-    (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T) ∧
     RodataSafe σ p wp T m.dmem (vtableRegions (dispatchVtables grindVtables)) ∧
     ∀ q, GrindShared p wp T tb cell m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
