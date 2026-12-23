@@ -85,6 +85,12 @@ def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
 def LiveApart (σ : RtState) (d : DataMem) : Prop :=
   (∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧ LiveDisjoint σ ∧ LiveMapped σ d
 
+/-- **The stack's `n` bytes from `a` are off the live heap blocks**: every live block is apart from them. The
+allocator hands out blocks from the heap, never from a thread's stack, so a frame on the stack is apart from every
+block live while it is. -/
+def StackOffLive (σ : RtState) (a : BitVec 64) (n : Nat) : Prop :=
+  ∀ b ∈ σ.live, Apart b.1 b.2 a n
+
 /-- The runtime's functions that the prover calls through their GOT slots: directly
 (`callq *sym@GOTPCREL(%rip)` in the pinned assembly), or through the procedure linkage table entry
 that jumps through the slot (`callq __tls_get_addr@PLT`, `PltJmp`). The prover ships as a static

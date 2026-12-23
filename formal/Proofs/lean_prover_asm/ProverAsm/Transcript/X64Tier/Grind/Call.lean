@@ -95,7 +95,7 @@ variable [Kraken.Labels]
 /-- The closure's vtable's 48 bytes are none of the pool's memory. -/
 theorem vtPool {c : Call} (he : Entry c) :
     ∀ i < 48, ¬PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i) :=
-  fun i hi ↦ (he.vtRo _ (List.mem_singleton_self _) i hi).2
+  fun i hi ↦ ((he.vtRo _ (List.mem_singleton_self _)).2 i hi).2
 
 /-- `GrindPre` gives the entry's facts. -/
 theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T : Nat}
