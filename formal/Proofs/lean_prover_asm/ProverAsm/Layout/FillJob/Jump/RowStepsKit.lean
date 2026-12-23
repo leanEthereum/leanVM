@@ -5,6 +5,7 @@ public import ProverAsm.Layout.FillJob.Jump.Walks
 public import ProverAsm.Layout.FillJob.Block.Next
 public import ProverAsm.Layout.FillJob.Lookups
 public import ProverAsm.Runtime.LibcWitness.OnceCall
+public import ProverAsm.Commit.X64.LeafHash.Basic
 
 /-!
 # `JUMP`'s row loop: what its steps share
@@ -31,6 +32,15 @@ open ProverAsm.Model.Witness.Tables
 open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff FrameAt)
 
 @[expose] public section
+
+/-- A word of 4 bytes is below `2^32`. -/
+theorem wordOf4_lt (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := by
+  have h := ProverAsm.Commit.X64.LeafHash.sum_bytes_lt (fun i => (d.get? (a + BitVec.ofNat 64 i)).getD 0) 4
+  unfold wordOf
+  exact h
+
+theorem u32_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : U32At d a v) : v < 2 ^ 32 :=
+  h.2 ▸ wordOf4_lt d a
 
 /-- The start's facts a step uses: `FillBlockPre` with some `d0`, at least 8 bytes of stack. -/
 structure Start [Kraken.Labels] (J : Job) : Prop where
