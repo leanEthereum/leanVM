@@ -80,12 +80,14 @@ def FromIterPost (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (n : Nat) (m 
 
 /-- `OnceLock::initialize`'s precondition for `TABLES`, with the runtime at `σ` and `S` bytes of stack: the
 direction flag clear, RSP `8` modulo `16`; `TABLES` built or not (`GPowTablesAt`), off the stack and apart from the
-runtime's GOT slots; the initializer's vtable holding its closure; `clmul`'s constants at their labels, none of the
-runtime's. -/
+runtime's GOT slots; the initializer's vtable holding its closure, the slot off the stack (`initialize` writes its
+frame before `Once::call` reads it); `clmul`'s constants at their labels, none of the runtime's, apart from `TABLES`
+(`Once::call` writes its word before the closure reads them). -/
 def GPowInitPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ GPowTablesAt σ m.dmem ∧
     OffStack m S (addrOf gPowTablesLabel) 56 ∧ GotApart (addrOf gPowTablesLabel) 56 ∧
-    GPowInitVtableAt m.dmem ∧ NoWrap (addrOf gPowInitVtableLabel + 32#64) 8 ∧ TablesAt m S Bus.clmulRodata ∧
+    GPowInitVtableAt m.dmem ∧ OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8 ∧
+    TablesAt m S Bus.clmulRodata ∧ RegionsApart [(addrOf gPowTablesLabel, 56)] (tableRegions Bus.clmulRodata) ∧
     ClmulRodataSafe σ
 
 /-- The blocks a call leaves newly live, from `σ` to `σ'`, are `TABLES`' buffers in `m'` (`gPowBlocks`), each
