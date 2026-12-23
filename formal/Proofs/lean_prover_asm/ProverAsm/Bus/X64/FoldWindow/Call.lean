@@ -146,7 +146,8 @@ theorem mstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : 
     {dst src : BitVec 64} {len : Nat}
     (hdi : reg st1.data .rdi = dst) (hsi : reg st1.data .rsi = src) (hdx : (reg st1.data .rdx).toNat = len)
     (hdl : ((rspOf m0).toNat - 440 ≤ dst.toNat ∧ dst.toNat + len ≤ (rspOf m0).toNat) ∨
-      ((reg m0 .rdx).toNat ≤ dst.toNat ∧ dst.toNat + len ≤ (reg m0 .rdx).toNat + outN n))
+      ((reg m0 .rdx).toNat ≤ dst.toNat ∧ dst.toNat + len ≤ (reg m0 .rdx).toNat + outN n) ∨
+      (len = 0 ∧ dst.toNat = 0))
     (hdc : ∀ a, InRange dst len a → InLim (A.envAt k g st.data) clim a ∨ InRange (reg m0 .rdx) (outN n) a)
     (hsl : (rspOf m0).toNat - 440 ≤ src.toNat ∧ src.toNat + len ≤ (rspOf m0).toNat)
     (hap : Apart dst len src len)
@@ -175,14 +176,11 @@ theorem mstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : 
       FrameW m0 a ∨ ((rspOf m0).toNat - 448 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 440) :=
     fun a h => limC_in hI hS hArs hf hB.ret h
   -- the copy's ranges
-  have hdk : InK S n m0 identity values .frm dst len ∨ InK S n m0 identity values .out dst len := by
-    rcases hdl with h | h
-    · exact .inl ⟨h.1, by omega⟩
-    · exact .inr h
   have hdf : NoWrap dst len ∧ Mapped m0.dmem dst len := by
-    rcases hdk with h | h
-    · exact inK_facts hI hS' h
-    · exact inK_facts hI hS' h
+    rcases hdl with h | h | ⟨rfl, h⟩
+    · exact inK_facts hI hS' (k := .frm) ⟨h.1, by omega⟩
+    · exact inK_facts hI hS' (k := .out) h
+    · exact ⟨by unfold NoWrap; omega, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
   have hsf' := inK_facts hI hS' (k := .frm) (b := src) (len := len) ⟨hsl.1, by omega⟩
   have hdr : ∀ {a : BitVec 64}, InRange dst len a →
       ((rspOf m0).toNat - 440 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) ∨
@@ -190,9 +188,10 @@ theorem mstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : 
     have hnw := hdf.1
     unfold NoWrap at hnw
     rw [inRange_iff hnw] at h
-    rcases hdl with h' | h'
+    rcases hdl with h' | h' | h'
     · exact .inl (by omega)
     · exact .inr ((out_iff hI).mpr (by omega))
+    · omega
   have hsc1 := fun {a : BitVec 64} => scratch_call hI hSm ersp (a := a)
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
     refine ⟨?_, stackOk_call hI hSm hk0 ersp, (hm.df).trans hB.df⟩
@@ -205,9 +204,10 @@ theorem mstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : 
     unfold Apart
     rw [ersp]
     have := out_apart hI
-    rcases hdl with h | h
+    rcases hdl with h | h | h
     · omega
     · unfold outN at h this; omega
+    · omega
   refine Eventually.mono (At2.call hA hm hpc hcpy hPc hi (σ := σ) (res := []) (resM := []) (p := 12)
     (lim := limC) (clim := clim) (cp := []) (H' := NoH) (P' := fun g d => Bs S n m0 g d ∧ Q' g d)
     (Rc := fun a => scratch st1.data Sm a ∨ InRange (reg m0 .rdx) (outN n) a) hok fun st2 hq => ?_)
@@ -221,9 +221,10 @@ theorem mstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : 
       unfold NoWrap at hnw
       rw [toNat_add_ofNat _ _ (by omega)] at this
       have := out_apart hI
-      rcases hdl with h' | h'
+      rcases hdl with h' | h' | h'
       · omega
-      · unfold outN at h' this; omega)
+      · unfold outN at h' this; omega
+      · omega)
   rw [hdi, hsi, hdx] at hcp
   rw [hdi, hdx] at hso2
   have hg : gC σ [] [] env st2.data = gOf σ env := rfl

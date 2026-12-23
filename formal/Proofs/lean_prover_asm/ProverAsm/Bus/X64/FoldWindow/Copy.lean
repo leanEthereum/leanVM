@@ -202,18 +202,22 @@ theorem QC.mem (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {k0 fl 
 
 /-- The stage's bytes and the output's are apart from the bytes a call to the output changes. -/
 theorem notCh (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {g : Nat → BitVec 64} (hf : Fixed m0 440 g)
-    {dst : BitVec 64} {len : Nat} (hdl : (reg m0 .rdx).toNat ≤ dst.toNat ∧ dst.toNat + len ≤ (reg m0 .rdx).toNat + outN n)
-    {a : BitVec 64} (ha : ((reg m0 .rdx).toNat ≤ a.toNat ∧ a.toNat < dst.toNat) ∨
+    {dst : BitVec 64} {len : Nat}
+    (hdl : len = 0 ∨ (reg m0 .rdx).toNat ≤ dst.toNat ∧ dst.toNat + len ≤ (reg m0 .rdx).toNat + outN n)
+    {a : BitVec 64} (ha : ((reg m0 .rdx).toNat ≤ a.toNat ∧ a.toNat < (reg m0 .rdx).toNat + outN n ∧
+      ¬(dst.toNat ≤ a.toNat ∧ a.toNat < dst.toNat + len)) ∨
       ((g 17).toNat + 96 ≤ a.toNat ∧ a.toNat < (g 17).toNat + 288)) : ¬Ch S m0 dst len a := by
   have := stack_facts hI
   have e17 : (g 17).toNat = (rspOf m0).toNat - 440 := by rw [hf.base_eq, rsp_sub hI (by omega)]
   have ho := out_apart hI
   have hn := hI.outOff.1
   unfold NoWrap at hn
-  unfold outN at ho hdl hn
+  unfold outN at ho hn ha hdl
   rintro (h | h | h)
   · unfold FrameW at h; omega
-  · rw [inRange_iff (by omega)] at h; omega
+  · rcases hdl with rfl | hdl
+    · unfold InRange at h; omega
+    · rw [inRange_iff (by omega)] at h; omega
   · omega
 
 /-- **The head's `memcpy`**: the slot's first bytes to its next 64-byte boundary, to `c348`. -/
@@ -264,7 +268,7 @@ theorem c328_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
   have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 := by unfold hd; omega
   have hkp : ∀ i ∈ sG ++ itG ++ [102], gOf σcC328 env i = g i := gOf_keepAll rfl (by decide)
   refine (mstep (Q' := Q348 n identity values r base m0) hI hS hcpy hSm hA rfl rfl rfl rfl rfl rfl
-    hq.b1.2.1 hq.b1.2.2 hm hpc rfl (.inl rfl) cC328 (by decide) hrsp (len := hd g) hdi hsi hdx (.inr ⟨by omega, by unfold outN; omega⟩)
+    hq.b1.2.1 hq.b1.2.2 hm hpc rfl (.inl rfl) cC328 (by decide) hrsp (len := hd g) hdi hsi hdx (.inr (.inl ⟨by omega, by unfold outN; omega⟩))
     (fun a ha => .inr ?_)
     ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
     (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) fun d2 hcp hch => ?_).mono
@@ -273,7 +277,7 @@ theorem c328_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
     rw [out_iff hI]; unfold outN; omega
   · have hnc : ∀ a, ((reg m0 .rdx).toNat ≤ a.toNat ∧ a.toNat < (g 43).toNat) ∨
         ((g 17).toNat + 96 ≤ a.toNat ∧ a.toNat < (g 17).toNat + 288) → d2.dmem.get? a = st.data.dmem.get? a :=
-      fun a ha => hch a (notCh hI hS hf ⟨by omega, by unfold outN; omega⟩ ha)
+      fun a ha => hch a (notCh hI hS hf (.inr ⟨by omega, by unfold outN; omega⟩) (ha.imp (fun h => ⟨h.1, by unfold outN; omega, by omega⟩) id))
     have hst : ∀ i < 192, d2.dmem.get? (g 17 + BitVec.ofNat 64 96 + BitVec.ofNat 64 i) =
         st.data.dmem.get? (g 17 + BitVec.ofNat 64 96 + BitVec.ofNat 64 i) := fun i hi =>
       hnc _ (.inr (by rw [addr_add, toNat_add_ofNat _ _ (by omega)]; omega))
