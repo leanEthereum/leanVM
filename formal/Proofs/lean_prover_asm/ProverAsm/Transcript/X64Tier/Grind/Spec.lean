@@ -51,28 +51,21 @@ theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) 
 
 end
 
-/-- **`grind` meets its contract** on the placed code, given its callees' contracts, for a runtime
-whose live blocks have a byte each (`LivePos`), as `DispatchRt.trans` asks.
-
-`LivePos σ` is a pending user decision, not a fact of the code: decision 2 in
-`docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
-together with decision 5 (the strict end bound `a.toNat + n < 2^64`). Once the user rules, `GrindPre` gives it. -/
+/-- **`grind` meets its contract** on the placed code, given its callees' contracts. -/
 theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
     (off : Nat) (hC : GrindCallees rt S tb cell off) :
     ∀ σ T p wp (sc : Commit.X64.Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
-      -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
-      (hpos : LivePos σ) →
       SpecOrStop (Kraken.label! grindSym)
         (GrindPre rt S tb cell σ T p wp sc sponge proof openings h)
         (GrindPost rt S tb cell σ T p wp sc sponge proof openings h) := by
   obtain ⟨hS, hD, hFN, hcl, hT, hplt, hwake, hdr, hR⟩ := hC
   have hDS := dispatch_spec hp hdr.1 hcl hS hwake
-  intro σ T p wp sc sponge proof openings h htb _ hpos m0 hpre
+  intro σ T p wp sc sponge proof openings h htb _ m0 hpre
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have he := Entry.of_pre hpre
   exact entry_win he hp hD hT hplt
-    (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step he hDS htb hpos (fun _ h => .inr h) hA kN)
+    (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step he hDS htb (fun _ h => .inr h) hA kN)
       (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)
 
 #guard_axioms grind_spec

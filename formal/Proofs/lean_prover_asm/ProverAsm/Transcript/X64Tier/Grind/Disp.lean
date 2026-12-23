@@ -12,7 +12,7 @@ for the runtime state `σ'` and the scratches' lines `lines'` after the windows 
 is `F`, the entry's RSP less 664. Then `DispatchSpec` reaches directive 259. There `join_at` gives
 the join's cut (`joinW`) with window `n`'s first hit in `best`, which `find_first` determines
 (`findFirst_deterministic`). The runtime is composed with the earlier windows' by
-`DispatchRt.trans`, and the live blocks at the entry are nonempty (`LivePos`). `disp_step` is the
+`DispatchRt.trans`. `disp_step` is the
 window's dispatch, as `loop_spec` asks it.
 
 What the dispatch writes (`DispatchMem`, the lock's slots and `best`) is, off the workers' array,
@@ -615,8 +615,8 @@ theorem winWords_eval {g : Nat → BitVec 64} {d d' : MachineData} :
 
 /-- **At the join after the window's dispatch** (`joinW`, 259): from `disp` and `DispatchPost`, the
 window's facts with `best` the window's first hit (`Pj`), the runtime composed with the earlier
-windows' (`DispatchRt.trans`, the live blocks at the entry nonempty: `LivePos`). -/
-theorem join_at (hpos : LivePos c.σ) {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
+windows' (`DispatchRt.trans`). -/
+theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st.data)
@@ -708,7 +708,6 @@ theorem join_at (hpos : LivePos c.σ) {n : Nat} {g : Nat → BitVec 64} {st st' 
   · -- The runtime: the windows so far, then this one.
     refine ⟨σ'', lines'', ?_⟩
     have h := hrt.trans hrt2 hA.kept ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
-      fun b hb _ _ => .inl (hpos b hb)
     rwa [List.nil_append] at h
   · -- `best`: `find_first`'s word, the window's first hit.
     rw [findFirst_deterministic _ hti hre (by decide), hrspF] at hbest
@@ -718,14 +717,14 @@ theorem join_at (hpos : LivePos c.σ) {n : Nat} {g : Nat → BitVec 64} {st st' 
 /-- **The window's dispatch in the loop** (`loop_spec`'s `kD`): from `disp` with two threads or
 more, `DispatchSpec` from `disp_pre`, to the join (`join_at`) or a stop entry. -/
 theorem disp_step (hDS : DispatchSpec k c.rt c.S c.cell) (htb : c.sc.tbs 0 = c.tb)
-    (hpos : LivePos c.σ) {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st) {n : Nat}
+    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st) {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2
   exact (hDS _ _ _ _ _ _ _ _ _ _ _ (disp_pre he htb hA hrt)).bind fun st' h =>
-    h.elim (fun hpost => kN g st' (join_at he hpos hA hrt hpost)) fun hs => .done _ (hstop st' hs)
+    h.elim (fun hpost => kN g st' (join_at he hA hrt hpost)) fun hs => .done _ (hstop st' hs)
 
 end
 
