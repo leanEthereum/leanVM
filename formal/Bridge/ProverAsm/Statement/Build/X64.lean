@@ -313,12 +313,28 @@ def GPowTablesMem [Kraken.Labels] (Live : BitVec 64 × Nat → Prop) (d : DataMe
         UsizeAt d (off a (24 * k + 16)) (2 ^ 16) ∧ 2 ^ 16 ≤ cap ∧ Live (buf, 8 * cap) ∧
         KsAt d buf ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)))
 
-/-- `TABLES`' buffers in memory `d`, once built (the `Once` word `0`): each `Vec`'s buffer and capacity's bytes. -/
+/-- **`g_pow`'s `TABLES` built** in memory `d`: its `Once` word (at `48`) is `COMPLETE`, `0` in the pinned std's
+futex `Once` (`INCOMPLETE` is `3`, the static's initial value in `.data`, `POISONED` `2`, `RUNNING` `1`; a waiter
+sets the `QUEUED` bit `4`). Every other state, incomplete, running, queued or poisoned, is not built: a statement
+that allows writes to `TABLES`' buffers only while it is not built (`TableFillPost`) only widens its writes there.
+Not lane B's `TableBuilt` (`ProverX64V3Clmul.Hints`), which is `bounded_dlog`'s `TABLE`, another static. -/
+def TablesBuilt [Kraken.Labels] (d : DataMem) : Prop :=
+  wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0
+
+instance [Kraken.Labels] (d : DataMem) : Decidable (TablesBuilt d) :=
+  Nat.decEq _ _
+
+/-- `TABLES`' buffers in memory `d`, once built (`TablesBuilt`): each `Vec`'s buffer and capacity's bytes. -/
 def gPowBlocks [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
   let a := addrOf gPowTablesLabel
-  if wordOf d (a + 48#64) 4 = 0 then
+  if TablesBuilt d then
     (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off a (24 * k + 8)) 8), 8 * wordOf d (off a (24 * k)) 8)
   else []
+
+/-- **`TABLES`' buffers built by a call are new**: when `TABLES` was not built at the call's entry `m`, none of its
+buffers at the return `m'` was live at the entry (`σ`): a claim that builds it allocates them. -/
+def GPowBuiltFresh [Kraken.Labels] (σ : RtState) (m m' : DataMem) : Prop :=
+  ¬ TablesBuilt m → ∀ b ∈ gPowBlocks m', b ∉ σ.live
 
 /-- **`g_pow`'s `TABLES`** with the runtime at `σ`, its 56 bytes mapped and none of the runtime's: either not built
 (the `Once` state `3`, as the static starts) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`),
