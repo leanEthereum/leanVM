@@ -1,11 +1,11 @@
 # The recursive aggregation guest: zkDSL, not runnable Python (see
 # crates/zkdsl_compiler/zkDSL.md). One node of an aggregation tree verifies raw leanXMSS
-# and leanSPHINCS signatures and sub-proofs OF THIS SAME BYTECODE, and publishes the
-# statement digest binding its signature claims and at most one LeanDA root: that of a
+# and leanSPHINCS signatures, raw leanPCS statements and sub-proofs OF THIS SAME BYTECODE, and
+# publishes the statement digest binding its claim lists and at most one LeanDA root: that of a
 # blob matrix it checks directly, or one of its children's, passed on.
 # Reading order: `main` is the
-# node, `verify_sub` the in-circuit copy of `verifier::verify_execution`, and
-# `open_stacked` the WHIR opening it dispatches into.
+# node, `verify_sub` the in-circuit copy of `verifier::verify_execution`,
+# `open_stacked` the WHIR opening it dispatches into, and `pcs_open` a leanPCS opening.
 #
 # Every `*_PLACEHOLDER` below is filled by the host at compile time
 # (the `aggregation` crate's `placeholder_map`), so one source serves every inner
@@ -295,8 +295,8 @@ LIG_MAX_LEVELS = LIG_MAX_LEVELS_PLACEHOLDER
 LIG_RATE_STRIDE = LIG_N_LOG_SIZES * LIG_MAX_LEVELS
 LIG_LOG_MSG_COLS_CAP = LIG_LOG_MSG_COLS_CAP_PLACEHOLDER
 YR_LOG_CAP = YR_LOG_CAP_PLACEHOLDER
-# The opening's one grind, before every level's queries (a non-final level's lambda
-# rides that message). No other challenge grinds.
+# The query grind, before every level's queries of both openings (a non-final level's lambda
+# rides that message). A leanPCS opening also grinds before its fold challenges (PCS_GRIND).
 QUERY_GRIND_BITS = QUERY_GRIND_BITS_PLACEHOLDER
 BUS_MIN_MU = BUS_MIN_MU_PLACEHOLDER  # the least push depth of an execution of this bytecode
 BC_ROUND_WORDS = 2  # a batching round's (g1, g_inf)
@@ -319,7 +319,7 @@ WIN_TAB_LEN = 2 ** WIN_TAB_BITS
 # A byte hinted in the exponent, its value below BYTE_VALUES, reads its bits off the window table (`byte_value`), and
 # so does the blob count (`da_verify`).
 BYTE_VALUES = 256
-# Past the patterns, `walk_link`'s two tables by a bit b of a path window and the window's g-power g^n:
+# Past the patterns, `walk_link`'s and `pcs_parted`'s two tables by a bit b of a path window and the window's g-power g^n:
 # g^(n >> (b + 1)) and g^(2^QW), no window's shift, where bit b of n is 0; 0 and g^(n >> (b + 1)) where it is 1.
 SPLIT_TAB = WIN_TAB_LEN
 SPLIT_TAB_LEN = QW * 2 ** QW
@@ -332,7 +332,7 @@ LIG_CAP_DEPTH = LIG_CAP_DEPTH_PLACEHOLDER
 LIG_POS_OFF = LIG_POS_OFF_PLACEHOLDER  # a level's first query position, at its rate
 LIG_POS_TOTAL = LIG_POS_TOTAL_PLACEHOLDER  # every level's, a candidate's one entry
 # A query's cells, LIG_POS_CAP apart, above any LIG_POS_TOTAL: its position, its windows' pointer
-# (`decode_query_windows`), the mark of what opened it and its row's fold (`opening_queries`).
+# (`decode_query_windows`), the mark of what opened it and its row's fold (`opening_queries`, `pcs_queries`).
 LIG_POS_CAP = LIG_POS_CAP_PLACEHOLDER
 Q_WINS = LIG_POS_CAP
 Q_MARK = 2 * LIG_POS_CAP
@@ -518,8 +518,8 @@ MAX_RECURSIONS = MAX_RECURSIONS_PLACEHOLDER
 
 
 # ------------------------------------------------------------------ leanPCS openings
-# A leanPCS opening is the stacked opening's protocol on its own levels (lean_pcs_verifier::config at the rate of its
-# version), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size:
+# A leanPCS opening is the stacked opening's protocol on its own levels (lean_pcs_verifier::config, at rate 1/2), in
+# trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size:
 # `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the
 # code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at
 # size * PCS_MAX_LEVELS + level.
@@ -882,7 +882,7 @@ def exponent_tables():
     # Then a bit window's pattern by its g-power, for `query_window`.
     for n in unroll(0, WIN_TAB_LEN):
         g_squares[GEN ** (WIN_TAB_AT + n)] = const(n)
-    # Last, a path window's shift past a bit, by the bit's value, for `walk_link`.
+    # Last, a path window's shift past a bit, by the bit's value, for `walk_link` and `pcs_parted`.
     for b in unroll(0, QW):
         for n in unroll(0, 2 ** QW):
             at = WIN_TAB_AT + SPLIT_TAB + 2 ** QW * b + n
@@ -1622,7 +1622,7 @@ def level0_rows(eqw, query0, query1, folds: Const, z: Const):
 def open_query(queries, n_last, mark):
     # The next query to open: g^its index hinted, below n_last * g. Marks it with `mark`, which no
     # other opening of the level writes, so no query is opened twice; returns its cells and the tie
-    # of its path (`walk_link`).
+    # of its path (`walk_link`, `pcs_path`).
     slot = StackBuf(2)
     hint_witness(slot, "merkle_slots")
     assert log(slot[0]) < log(n_last * GEN)
@@ -4642,7 +4642,7 @@ def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
     reach = StackBuf(1)
     reach[0] = GEN ** d
     assert log(orec[GEN ** REC_REST]) < log(reach[0] * GEN)
-    again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
+    again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, i, above + 1, b)  # for its checks: the value is not read
     node = pcs_walk(leaf, wins, rec, i)
     if const(b != 0):
         if const(b + 1 == QW):

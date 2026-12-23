@@ -53,7 +53,7 @@ pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
     MIN_VARIABLES..=MAX_VARIABLES
 }
 
-/// The levels of the opening of `2^n` words at the rate of leanPCS's version.
+/// The levels of the opening of `2^n` words (`lean_pcs_verifier::config`).
 ///
 /// # Panics
 ///
