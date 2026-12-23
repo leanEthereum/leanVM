@@ -881,7 +881,6 @@ theorem final_sigma {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest
 
 /-! ## The node -/
 
-set_option maxHeartbeats 1600000 in
 /-- **`pcs_final` is complete at the frame pointer by its node at its honest valuation**: for
 `2^n` words on the accepted final level `H`, on the caller's words, within the words `v` of
 `finalShp`, it returns the closing claim and the polynomial at the closing challenges; its tree is

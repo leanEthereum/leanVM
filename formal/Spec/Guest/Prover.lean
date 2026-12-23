@@ -19,10 +19,10 @@ deferring verifier), each child's carried claim (`c.statement.deferredClaim`), t
 (`w.batchingHints`), a leaf's deferred value (`s.deferredClaim`, which the guest does not check), a
 blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot
 (`daPick`). The raw signatures and the raw leanPCS statements are taken in the witness's order,
-repeats included, where the deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
-prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
-scheme's own definitions over Keccak-f[1600], and an opening's are what leanPCS's verifier reads of
-it (`pcsRead`).
+repeats included, where the deployed prover sorts and deduplicates them. On normal-form inputs the
+streams are the deployed prover's, entry for entry (`guest-diff` checks it on real aggregations). A
+signature's hints are its scheme's own definitions over Keccak-f[1600], and an opening's are what
+leanPCS's verifier reads of it (`pcsRead`).
 -/
 
 @[expose] public section
