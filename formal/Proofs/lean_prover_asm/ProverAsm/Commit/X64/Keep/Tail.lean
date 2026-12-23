@@ -124,7 +124,7 @@ theorem prot_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 omit [Kraken.Labels] in
 /-- **A byte of the codeword's rows is the window's buffer's**: the word of row `r`, lane `l`, of the one window
 of the whole domain. -/
-theorem rows_inRange (hn8 : 8 * winWords m0 0 ≤ 2 ^ 64) (buf : BitVec 64) {r l i : Nat}
+theorem rows_inRange (buf : BitVec 64) {r l i : Nat}
     (hr : r < 2 ^ codeLogOf m0) (hl : l < rwOf m0) (hi : i < 8) :
     InRange buf (8 * winWords m0 0) (off buf (8 * (r * rwOf m0 + l)) + BitVec.ofNat 64 i) := by
   have hrl : r * rwOf m0 + l < 2 ^ codeLogOf m0 * rwOf m0 := by
@@ -133,13 +133,13 @@ theorem rows_inRange (hn8 : 8 * winWords m0 0 ≤ 2 ^ 64) (buf : BitVec 64) {r l
     omega
   rw [show off buf (8 * (r * rwOf m0 + l)) + BitVec.ofNat 64 i =
     buf + BitVec.ofNat 64 (8 * (r * rwOf m0 + l) + i) from addr_add _ _ _]
-  exact inRange_add _ (by unfold winWords; rw [Nat.sub_zero]; omega) hn8
+  exact inRange_add _ (by unfold winWords; rw [Nat.sub_zero]; omega)
 
 /-- **The codeword's rows** stay in memory that keeps the window's buffer. -/
 theorem RowsAt.keep {buf : BitVec 64} {deferred : Bool} {deep : Nat} {d d' : DataMem}
-    (hn8 : 8 * winWords m0 0 ≤ 2 ^ 64) (h : RowsAt m0 msg buf deferred deep d)
+    (h : RowsAt m0 msg buf deferred deep d)
     (hk : ∀ p, InRange buf (8 * winWords m0 0) p → d'.get? p = d.get? p) : RowsAt m0 msg buf deferred deep d' :=
-  fun r hr l hl i hi => (hk _ (rows_inRange hn8 buf hr hl hi)).trans (h r hr l hl i hi)
+  fun r hr l hl i hi => (hk _ (rows_inRange buf hr hl hi)).trans (h r hr l hl i hi)
 
 /-- A byte of the stack below the frame is protected. -/
 theorem prot_below (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {p : BitVec 64}
@@ -374,10 +374,10 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         fun h1 => .inr (.inl (hbel q h1)))⟩)
     fun l hl i hi hw => hw.elim
       (fun h1 => hF.gotApart l hl i hi (hF.inFrag_slot (show 480 + 328 ≤ 2888 by decide) h1))
-      fun h1 => (got_off h hl (inRange_add _ hi (by decide))).2.2 (hbel _ h1)
+      fun h1 => (got_off h hl (inRange_add _ hi)).2.2 (hbel _ h1)
   have hcopy : CopyAt m0 st2.data.dmem := fun i hi => by
-    have hd : InRange (frameAt m0 480) 328 (frameAt m0 480 + BitVec.ofNat 64 i) := inRange_add _ hi (by decide)
-    have hs : InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 i) := inRange_add _ hi (by decide)
+    have hd : InRange (frameAt m0 480) 328 (frameAt m0 480 + BitVec.ofNat 64 i) := inRange_add _ hi
+    have hs : InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 i) := inRange_add _ hi
     rw [hsc _ (fun h1 => hF.not_below hRt.1 (hF.inFrag_slot (show 480 + 328 ≤ 2888 by decide) hd) (hbel _ h1)),
       keep2 _ (slot_off h (o := 480) (n := 328) (by decide) (by decide) (by decide) hs),
       hbytes i (by simp [NativeRustcX64.bytesOf]; omega)]
@@ -436,11 +436,10 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   rw [h38] at hfb1 hlb hbuf hnl1
   refine memcpy_call h hSm hmc hJF hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rdx rsp hok hcov
     (hm.df.trans hdf) hrt1 hnl1 hJ1 fun st2 hdf2 hk12 hrt2 hnl2 hJ2 hcopy keepF => ?_
-  have hn8 : 8 * winWords m0 0 ≤ 2 ^ 64 := by have := hfb1.2.2.2.1; unfold NoWrap at this; omega
   have hrow2 : RowsAt m0 msg (g 42) deferred deep st2.data.dmem := fun r hr l hl i hi => by
     have hb := hrows r (show r < 2 ^ (codeLogOf m0 - 0) by rw [Nat.sub_zero]; exact hr) l hl
     rw [show (keepArgs m0 msg 0 (0 + 1) (g 42)).firstRow + r = r by simp [keepArgs]] at hb
-    have hin := rows_inRange hn8 (g 42) hr hl hi
+    have hin := rows_inRange (g 42) hr hl hi
     exact (keepF _ _ hfb1 hin).trans ((hbuf _ hin).trans (hb i hi))
   have look : ∀ j, j < 50 → gC (σC t) [] [] (cT.envAt k g st.data) st2.data j = g j := fun j hj => by
     rw [gC_gok (σC t) [] [] _ st2.data j (by simp [exOf])]
@@ -632,9 +631,11 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
           rw [BitVec.sub_self]
           exact hpos8
         exact hlb i (List.mem_range.mp hi) _ (e ▸ hself) hself)
-      (fun i hi q hc ⟨r, hr, hin⟩ => by
+      (fun q hq ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
+        obtain hq | ⟨i, hi, hc⟩ := hq
+        · exact not_poolReads_of (lines := lines) h hS8 hrt1.2.2.2.1 (.inl (hfb1.byte hin)) (.inl (.inl hq))
         have htls := h.2.2.2.2.1.2.2.2.1 i hi
         exact not_new_of (htls.2.2.2 q hc).1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc) (hfb1.byte hin))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))

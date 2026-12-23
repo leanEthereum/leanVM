@@ -145,7 +145,7 @@ theorem dispatchRt_walk {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {p
   refine ⟨⟨rt.inv_frame σ _ _ hrt.1.1 fun p hp => hs p fun hw => ?_, LibcWitness.LiveApart.kept hrt.1.2.1 hk,
     LibcWitness.GotSlots.frame hrt.1.2.2 fun l hl i hi => hs _ fun hw => hF.gotApart l hl i hi (hfr _ hw)⟩,
     hrt.2.1, PoolReady.of_agree hrt.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq) (fun _ hb => hb)
-      fun _ ho => .inl ho,
+      (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => hrt.2.2.2.1 q (poolMem_back hrt.2.2.1 hs hP hq), hrt.2.2.2.2⟩
   exact hF.not_own hstk hS (X := fun a => InRegions ([] ++ sc.blocks T) a)
     (fun a hx hf => (hF.byte hf).2 (blocks_regions hx)) (fun a ho => hrt.2.2.2.2.2.2 a ho) (hfr p hw) hp
