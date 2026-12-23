@@ -28,6 +28,9 @@ defaultTargets = [
   "ProverAsmLayoutFragX64",
   "ProverAsmLayoutBuildX64",
   "ProverAsmLayoutTablesX64",
+  "ProverAsmLayoutFillJob",
+  "ProverAsmLayoutTableFill",
+  "ProverAsmLayoutGPowInitX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -426,6 +429,27 @@ globs = ["ProverAsm.Layout.X64.Build.+"]
 name = "ProverAsmLayoutTablesX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Tables.+"]
+
+# The fills' jobs (`Contract.Layout.FillJobSpec`): the five `FillCtx::runs` trampolines on the machine, and their
+# admissibility for the pool's linearizable route (`ProverAsm/Layout/FillJob/`).
+[[lean_lib]]
+name = "ProverAsmLayoutFillJob"
+roots = []
+globs = ["ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.Jobs.WordsEff"]
+
+# The tables' fills (`Contract.Layout.TableFillSpec`): the five `Table::fill`s on the machine, their dispatch of the
+# fills' jobs (`ProverAsm/Layout/TableFill/`).
+[[lean_lib]]
+name = "ProverAsmLayoutTableFill"
+roots = []
+globs = ["ProverAsm.Layout.TableFill.+"]
+
+# `g_pow`'s `TABLES` initializer (`ProverAsm/Layout/X64/GPowInit*`): `OnceLock::initialize`, its closure and
+# `spec_from_iter` against `Contract.Layout.GPowInit`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutGPowInitX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.GPowInit.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.

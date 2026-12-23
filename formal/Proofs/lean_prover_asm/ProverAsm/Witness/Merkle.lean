@@ -138,7 +138,7 @@ theorem new_pre : NewPre trivialRuntime newS ⟨fun _ ↦ False, []⟩ 1 1 1 1 m
   · intro t ht
     simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht
     subst ht
-    refine ⟨rcAddrN ▸ hrc, ⟨rcAddrN ▸ mapped_of hrc (Nat.le_refl _), ?_, ?_⟩, by rw [rcAddrN]; decide⟩
+    refine ⟨⟨rcAddrN ▸ hrc, by rw [rcAddrN]; decide⟩, rcAddrN ▸ mapped_of hrc (Nat.le_refl _), ?_, ?_⟩
     · rw [rcAddrN, hrcl]; unfold NoWrap; decide
     · rw [rcAddrN, hrcl, stackOf, mN_rsp]; unfold Apart; decide
   · simp only [tableRegions, ProverAsm.Statement.Keccak.keccakFTables, List.map_cons, List.map_nil, rcAddrN,

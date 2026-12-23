@@ -49,17 +49,22 @@ OUTSIDE = [
 # code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
-# `from_utf8`, ...), not its panic paths (`rt:backtrace`). A closure takes no standard-library (`rt`) instance compiled
-# for a tier crate (a symbol ending in `x86v3clmul`): those are C15's.
+# `from_utf8`, ...), not its panic paths (`rt:backtrace`); and `g_pow`'s `TABLES` initializer, the closure that
+# `Once::call` calls through its vtable (a root of outside code, which its closure takes too). A closure takes no
+# standard-library (`rt`) instance compiled for a tier crate (a symbol ending in `x86v3clmul`): those are C15's; nor
+# a function of `RUNTIME_OWNED`.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
-    ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove"], ["rt:isa", "rt:verifier", "rt"]),
+    ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove",
+                "std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<[alloc::vec::Vec<verifier::"
+                "field::K>; 2]>>::initialize<<std::sync::once_lock::OnceLock<[alloc::vec::Vec<verifier::field::K>; 2]>>"
+                "::get_or_init<isa::program::g_pow::"], ["rt:isa", "rt:verifier", "rt"]),
 ]
 # C15: the standard library's generic code (`rt`: `alloc`, `core`, `hashbrown`, ...) instantiated in a component's crate
 # (`COMPONENT_CRATES`, the crate that ends its symbol: `instance_crate`) and reached from a component's function by
 # direct calls through such code: the prover's own code, compiled from the library's source, which the ingestion
-# takes as it takes the rest. But `RUNTIME_OWNED`: `do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and
-# `fiat_shamir_prover`, which `prover-fv/a-reserve`'s `RUNTIME` (`wrappers.py`) ingests on its own, each once.
+# takes as it takes the rest. But `RUNTIME_OWNED`: `do_reserve_and_handle` and `finish_grow` of `lean_vm_core`,
+# `fiat_shamir_prover` and `isa`, which `RUNTIME` (`wrappers.py`) ingests on its own, each once.
 INSTANCES = ("C15", 2)
 COMPONENT_CRATES = frozenset({"primitives_x86v3clmul", "keccak256_x86v3clmul", "fiat_shamir_prover_x86v3clmul",
                               "pcs_x86v3clmul", "keccak_gkr_x86v3clmul", "lean_vm_core_x86v3clmul", "parallel"})
@@ -70,6 +75,9 @@ RUNTIME_OWNED = frozenset({
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
     "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
     "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+    "ECsd8h9mZOP97a_3isa",
+    "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa",
 })
 B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -128,9 +136,13 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
         todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
+        for s in todo:
+            if comp[s] in outside:
+                comp[s] = c
         while todo:
             for g in calls[todo.pop()]:
-                if comp.get(g) in outside and not (comp[g] == "rt" and g.endswith("x86v3clmul")):
+                if (comp.get(g) in outside and g not in RUNTIME_OWNED
+                        and not (comp[g] == "rt" and g.endswith("x86v3clmul"))):
                     comp[g] = c
                     todo.append(g)
     todo = [s for s in syms if not comp[s].startswith("rt")]

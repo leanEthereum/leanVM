@@ -717,8 +717,8 @@ theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (L
   obtain ⟨hi, ha, hb, hal, hs⟩ := h t ht
   have hh := hold (tabIdx t.1) hi
   rw [ha, hb] at hh
-  rw [TableAt, BufAt, hm]
-  exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hs.1, hs.2⟩, hal⟩
+  rw [TableAt, TableDataAt, BufAt, hm]
+  exact ⟨⟨hh, hal⟩, mapped_of hh _ (le_refl _), hs.1, hs.2⟩
 
 theorem tablesAt_append [Kraken.Labels] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
     (h' : TablesAt m n ts') : TablesAt m n (ts ++ ts') :=
@@ -729,7 +729,7 @@ theorem mapped_tables [Kraken.Labels] {m : MachineData} {n : Nat} {ts : List (La
     (h : TablesAt m n ts) : ∀ r ∈ tableRegions ts, Mapped m.dmem r.1 r.2 := by
   intro r hr
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact (h t ht).2.1.1
+  exact (h t ht).2.1
 
 /-- The round constants' bytes are data memory where they hold. -/
 theorem mapped_rc [Kraken.Labels] {d : DataMem} (h : TranscriptTier.RcAt d) :
@@ -749,8 +749,8 @@ theorem frobeniusAt (m : MachineData) (hm : m.dmem = dm) (n : Nat) (hs : OffStac
   have hh : HoldsAt dm 0x81000 frobeniusBytes := frobW_eq ▸ hold 105 (by decide)
   have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x81000 := by decide
   have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
-  rw [TableAt, BufAt, hm, ha, hl]
-  exact ⟨hh, ⟨mapped_of hh _ hl.ge, hs.1, hs.2⟩, by decide⟩
+  rw [TableAt, TableDataAt, BufAt, hm, ha, hl]
+  exact ⟨⟨hh, by decide⟩, mapped_of hh _ hl.ge, hs.1, hs.2⟩
 
 /-- The round constants at `0x82800`. -/
 theorem rcAt_dm : TranscriptTier.RcAt dm := by

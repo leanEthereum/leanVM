@@ -97,6 +97,16 @@ def CallReg (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × 
   Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
     InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions vtFill q
 
+/-- The read-only bytes the fragment reads after its dispatches: the vtables, the `tls_index`, the tables and
+constants. -/
+def rodD : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions buildVtables ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod
+
+/-- **`rodD` kept since the start `m0`.** -/
+def RodKept (m0 d : MachineData) : Prop :=
+  ∀ q, InRegions rodD q → (m0.dmem.get? q).isSome → d.dmem.get? q = m0.dmem.get? q
+
 /-- **What the fragment asks of the runtime along it `R`**, `IN_TASK` at `it`, with `S` bytes of stack, the
 fragment free to free the start's blocks `tk`: a callee entered at the frame's base finds its runtime precondition
 (`pre`); the runtime's memory is outer memory, was not data memory at the start or is one of `tk` (`own`); S1's
@@ -106,9 +116,11 @@ writes frame bytes (`call`), and `free` of a block handed out along the fragment
 handed out (`KeepsB`); the start's blocks but the scratches' lines and `tk` stay live (`live`); a block a call
 hands out is one of the fragment's (`handed`); the tables keep their bytes (`rod`); at a call
 from the frame's base the pool is ready with some lines in the scratches, apart from what the call names, and what
-code that dispatches may write is none of the frame, S1's regions, the tables and the blocks handed out (`ready`);
-a call that dispatches with those lines and writes the frame, blocks handed out, `TABLES` and `TABLES`' buffers after
-it, live then, keeps `R` and the blocks handed out (`dispatch`). -/
+code that dispatches may write is none of the frame, S1's regions, the tables and the blocks handed out (`ready`),
+and is the fragment's outer memory, unmapped at the start or one of `tk` (`out`); the read-only bytes `rodD` are
+kept (`rodK`); a call that dispatches with those lines and writes the frame, blocks handed out, `TABLES` and, when
+`TABLES` was not built before it, `TABLES`' buffers after it, live then, keeps `R` and the blocks handed out
+(`dispatch`). -/
 structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (it : BitVec 64) (m0 : MachineData) (tk : List (BitVec 64 × Nat)) (R : RtState → MachineData → Prop) :
     Prop where
@@ -145,12 +157,17 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
       ∀ q, DispatchMem Sr σ pool wp T { sc with lines } d q → ¬ Fragment.InFrag m0 2888 q ∧
         ¬ InRegions (buildRegions it m0) q ∧ ¬ InRegions buildRod q ∧
         ∀ b, FreshB σs T sc tk σ m0 b d → ¬ InRange b.1 b.2 q
+  out : ∀ {σ : RtState} {d : MachineData} {Sr : Nat} {lines : Nat → BitVec 64 × Nat} {q : BitVec 64}, R σ d →
+    Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → Sr + 8 ≤ S →
+    PoolReady σ T pool wp cell { sc with lines } d.dmem → DispatchMem Sr σ pool wp T { sc with lines } d q →
+    OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨ InRegions tk q
+  rodK : ∀ {σ : RtState} {d : MachineData}, R σ d → RodKept m0 d
   dispatch : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {lines : Nat → BitVec 64 × Nat}
     {W : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 →
     PoolReady σ T pool wp cell { sc with lines } d.dmem →
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
-      InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q) →
+      InRange (addrOf gPowTablesLabel) 56 q ∨ (¬ TablesBuilt d.dmem ∧ InRegions (gPowBlocks d'.dmem) q)) →
     (∀ b ∈ gPowBlocks d'.dmem, b ∈ σ'.live) →
     R σ' d' ∧ ∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d'
 

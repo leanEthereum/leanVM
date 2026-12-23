@@ -459,7 +459,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       rw [hregs, List.getElem?_append_left (by rw [hlen]; decide)]
       exact Fragment.region0 hA hrs st.data
     · have h16 : (addrOf ".LCPI325_0").toNat % 16 = 0 := by
-        have := (lcpi0_table h).2.2
+        have := (lcpi0_table h).1.2
         rwa [show ProverAsm.Statement.tableAlign ".LCPI325_0" = 16 by decide] at this
       show (BinOp.apply .and .W64 (g'' 87 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
       rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, h87]
@@ -500,7 +500,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have pm : ∀ o n, o + n ≤ 640 → ∀ i < n,
       KeptBytes pool wp T cell sc m0.dmem (pool + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun o n h i hi => .inl (.inl (.inl (.inl (inR2 pool (by unfold poolBytes; omega)))))
-  have hL := (lcpi0_table h).1
+  have hL := (lcpi0_table h).1.1
   have hD := At2.withWords hB1 (ws := wStatics ++ wPool) fun w hw i hi => by
     simp only [wStatics, wPool, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
@@ -653,7 +653,7 @@ theorem boundsD_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     show (B.regions g')[0]? = _
     rw [Cut.regions_get, hrs, Option.map_some, h17, Fragment.base17 hA]
   · have h16 : (addrOf ".LCPI325_0").toNat % 16 = 0 := by
-      have := (lcpi0_table h).2.2
+      have := (lcpi0_table h).1.2
       rwa [show ProverAsm.Statement.tableAlign ".LCPI325_0" = 16 by decide] at this
     have hbase : (B.envAt k g' d).base rLcpi0 = addrOf ".LCPI325_0" := by
       unfold Env.base

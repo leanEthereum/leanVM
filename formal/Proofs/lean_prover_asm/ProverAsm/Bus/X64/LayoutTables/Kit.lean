@@ -45,8 +45,8 @@ theorem tablesAt_below [Kraken.Labels] {m m' : MachineData} {S S' n : Nat} {ts :
       m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) :
     Statement.TablesAt m' S' ts := by
   intro t ht
-  obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h t ht
-  refine ⟨fun i hi => (hb t ht i hi).trans (hby i hi), ⟨fun i hi => ?_, hnw, ?_⟩, hal⟩
+  obtain ⟨⟨hby, hal⟩, hmap, hnw, hap⟩ := h t ht
+  refine ⟨⟨fun i hi => (hb t ht i hi).trans (hby i hi), hal⟩, fun i hi => ?_, hnw, ?_⟩
   · rw [hb t ht i hi]
     exact hmap i hi
   · have h1 : (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := rsp_sub (by omega)

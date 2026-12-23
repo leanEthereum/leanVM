@@ -151,10 +151,17 @@ def regsK (k : Nat) : List (Reg64 × Sym) := [(.rcx, .ptr (rD + 2) (24 * k)), (.
 left. -/
 def cA (k : Nat) : Cut2 := cutB 839 rsP ((.rax, .lit (24 * (210 - k))) :: regsK k) wB (ro := [rD + 2]) (ret := 853)
 
-/-- **After the first block's `malloc`** (853) at placement `k`: RAX the block (region `rD + 3`, 96 bytes, ghost 166),
-RBX the next placement, R12 `k`, R14 `k + 1`. -/
+/-- **After the first block's `malloc`** (853) at placement `k`: RAX the block (ghost 166), null on a failed
+`malloc`, RBX the next placement, R12 `k`, R14 `k + 1`. -/
 def cM1 (k : Nat) : Cut2 :=
-  cutB 853 (rsP ++ [(166, 96)])
+  cutB 853 rsP
+    [(.rax, .var 166), (.rbx, .ptr (rD + 2) (24 * k + 24)), (.r12, .lit k), (.r14, .lit (k + 1)),
+      (.r15, .ptr (rD + 2) 5040)]
+    (ovr wB wFound) (ro := [rD + 2])
+
+/-- **The first block not null** (855) at placement `k`: RAX region `rD + 3` (96 bytes, ghost 166). -/
+def cM1b (k : Nat) : Cut2 :=
+  cutB 855 (rsP ++ [(166, 96)])
     [(.rax, .ptr (rD + 3) 0), (.rbx, .ptr (rD + 2) (24 * k + 24)), (.r12, .lit k), (.r14, .lit (k + 1)),
       (.r15, .ptr (rD + 2) 5040)]
     (ovr wB wFound) (born := [rD + 3]) (ro := [rD + 2]) (dirty := [(rD + 3, 0, 96)])
@@ -257,10 +264,17 @@ def c1418 : Cut2 :=
 /-- The windows (region `rD + 3`, ghost 173, `210` slices, born). -/
 def rsWin : List (Nat × Nat) := rsC ++ [(173, 3360)]
 
-/-- **After the windows' `__rust_alloc`** (916): RAX the windows, RBX their bytes, R14 their count. -/
+/-- **After the windows' `__rust_alloc`** (916): RAX the windows (ghost 173), null on a failed allocation, RBX their
+bytes, R14 their count. -/
 def c916 : Cut2 :=
-  cutB 916 rsWin ([(.rax, .ptr (rD + 3) 0), (.rbx, .lit 3360), (.r14, .lit 210), (.r12, .ptr rD 0)] ++ regsJ)
-    (wJn ++ wC1) (born := [rD + 3]) (ro := [rD + 2]) (dirty := [(rD + 3, 0, 3360)]) (al := alC) (ret := 1038)
+  cutB 916 rsC ([(.rax, .var 173), (.rbx, .lit 3360), (.r14, .lit 210), (.r12, .ptr rD 0)] ++ regsJ)
+    (wJn ++ wC1) (ro := [rD + 2]) (al := alC)
+
+/-- **The windows not null** (919): RAX the windows (region `rD + 3`), at `80(%rsp)`. -/
+def c919 : Cut2 :=
+  cutB 919 rsWin ([(.rax, .ptr (rD + 3) 0), (.rbx, .lit 3360), (.r14, .lit 210), (.r12, .ptr rD 0)] ++ regsJ)
+    (ovr (wJn ++ wC1) [⟨0, 88, 8, .ptr (rD + 3) 0⟩]) (born := [rD + 3]) (ro := [rD + 2])
+    (dirty := [(rD + 3, 0, 3360)]) (al := alC) (ret := 1038)
 
 /-- The windows' words before their loops: the windows at `80(%rsp)`. -/
 def wWin : List Write := ovr (wJn ++ wC1) [⟨0, 88, 8, .ptr (rD + 3) 0⟩]
@@ -308,7 +322,8 @@ def c1038 : Cut2 :=
 
 /-- The placements' cuts' directives. -/
 def cutsB : List Nat :=
-  [839, 853, 865, 883, 885, 907, 916, 940, 941, 1004, 1016, 1038, 1408, 1418, 1430, 1439, 1447, 7873] ++ stopSites
+  [839, 853, 855, 865, 883, 885, 907, 916, 919, 940, 941, 1004, 1016, 1038, 1408, 1418, 1430, 1439, 1447, 7873] ++
+    stopSites
 
 /-- A register of the leaf. -/
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
@@ -331,6 +346,10 @@ def tgtA (k : Nat) : Nat → Option EdgeB
   | _ => none
 
 def tgtM1 (k : Nat) : Nat → Option EdgeB
+  | 855 => some { B := cM1b k }
+  | _ => none
+
+def tgtM1b (k : Nat) : Nat → Option EdgeB
   | 865 => some { B := cB (k + 1) }
   | _ => none
 
@@ -401,6 +420,10 @@ def tgt1418 : Nat → Option EdgeB
   | _ => none
 
 def tgt916 : Nat → Option EdgeB
+  | 919 => some { B := c919 }
+  | _ => none
+
+def tgt919 : Nat → Option EdgeB
   | 940 => some { B := c940 }
   | _ => none
 
