@@ -286,14 +286,14 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
-    JobSpec rt S T tbs off job cell
+    JobSpecIn rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
         DeepCapsAt d cl ntt p lt firstRow (sink.map (·.1)) defer ∧ NttAt d ntt ev tb p.logD ∧
         (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ ∀ s ∈ sink, s.2.Inv d)
       (fun q ↦ InRegions rs q ∨ (sink.isSome ∧ J q))
       (deepReady p lt firstRow w (sink.map (·.2)))
       (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
-      (match sink with | some s => s.2.Same | none => Eq) H
+      (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
 
 /-! ## `hand_over` -/
 
@@ -302,62 +302,6 @@ def handRows (numNtts firstRow lr i : Nat) (f : Buf) : List K :=
   (List.range (2 ^ lr * numNtts)).map fun x ↦ f (firstRow + i * 2 ^ lr + x / numNtts) (x % numNtts)
 
 /-! ### The sink's calls in a row -/
-
-/-- `x` is `e` up to the sink's `Same`, but for the bytes `G`: the memory a run of the sink's calls
-leaves, against their effects, `G` the bytes their frames left unstated. -/
-def SinkRel (j : SinkJob) (G : BitVec 64 → Prop) (x e : DataMem) : Prop :=
-  ∃ d, j.Same d e ∧ SameOutside d x G
-
-/-- The bytes of the blocks of the job's heap `H` in `m'` that are not in `m`'s: the blocks a call of
-the sink from `m` to `m'` allocated and keeps. -/
-def NewHeap (H : DataMem → List (BitVec 64 × Nat)) (m m' : DataMem) (p : BitVec 64) : Prop :=
-  ∃ b ∈ H m', b ∉ H m ∧ InRange b.1 b.2 p
-
-/-- The byte `p` is in a block of the job's heap `H` in `d`. -/
-def HeapAt (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) : Prop :=
-  ∃ b ∈ H d, InRange b.1 b.2 p
-
-/-- `d` and `d'` agree on the sink's bytes `J` and on the blocks of the heap `H` in `d`. -/
-def AgreeJH (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d d' : DataMem) : Prop :=
-  ∀ p, J p ∨ HeapAt H d p → d.get? p = d'.get? p
-
-/-- **The sink's job composes**: the laws of its model that let one claim call the sink on several blocks in a
-row (`SinkSeq.of_composes`), for its bytes `J`, its heap `H` and the bytes `A` where its effect places the
-blocks it allocates. The footprints are `J` and the heap's blocks, as `ConfinedB`'s, `InvFrame`'s and
-`InvSame`'s:
-- `refl`, `symm`: `Same` is reflexive and symmetric (`UpToBlocks`);
-- `writes`: a call's effect writes only `J` and its result's heap blocks (`ConfinedB`'s first clause), and
-  `heap`: those blocks' bytes are the old heap's or in `A`;
-- `mapped`: `J` is mapped wherever `Inv` holds;
-- `inv`, `notDone`, `fits`, `pre`: `Inv`, a block not done, its fit and its `Pre` read only `J` and the heap's
-  blocks (`InvFrame`, without the change of mapping, which a call's frame does not keep); `invSame`,
-  `notDoneSame`, `fitsSame`, `preSame`: `Same` keeps them (`InvSame`, `ReadySame`);
-- `step`: `Same`'s renaming composes with a call's frame (`UpToBlocks`'s `congr` and `agree`, the call's frame
-  `F` and the bytes `G` off `J` and the heaps' blocks). From `m`, which is the effects `e` but for `G`, a call
-  that leaves `m'` as its effect on `m` but for `F` leaves `m'` as its effect on `e`, but for `F` and the bytes
-  of `G` outside the heap blocks it allocated (`NewHeap`, whose contents are the call's), from a call memory
-  with the call's `Pre`. It is a law of the model, not a consequence of the others: `Same` renames the blocks
-  a call allocates, and only the model knows which bytes the renaming leaves free (the Merkle builder's
-  `Pre` places its flags' block in the region its `Same` renames). -/
-structure _root_.ProverAsm.Statement.Commit.X64.SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop)
-    (H : DataMem → List (BitVec 64 × Nat)) (A : BitVec 64 → Prop) : Prop where
-  refl : ∀ d, j.Same d d
-  symm : ∀ d d', j.Same d d' → j.Same d' d
-  writes : ∀ f xs d, SameOutside d (j.eff f xs d) fun p ↦ J p ∨ HeapAt H (j.eff f xs d) p
-  heap : ∀ f xs d p, HeapAt H (j.eff f xs d) p → HeapAt H d p ∨ A p
-  mapped : ∀ d p, j.Inv d → J p → (d.get? p).isSome
-  inv : ∀ d d', AgreeJH J H d d' → j.Inv d → j.Inv d'
-  invSame : InvSame j.Same j.Inv
-  notDone : ∀ d d', AgreeJH J H d d' → ∀ f, ¬ j.Done d f → ¬ j.Done d' f
-  notDoneSame : ∀ d d', j.Same d d' → ∀ f, ¬ j.Done d f → ¬ j.Done d' f
-  fits : ∀ d d', AgreeJH J H d d' → ∀ k f n, j.Fits k f n d → j.Fits k f n d'
-  fitsSame : ∀ d d', j.Same d d' → ∀ k f n, j.Fits k f n d → j.Fits k f n d'
-  pre : ∀ d d', AgreeJH J H d d' → ∀ f xs, j.Pre f xs d → j.Pre f xs d'
-  preSame : ∀ d d', j.Same d d' → ∀ f xs, j.Pre f xs d → j.Pre f xs d'
-  step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
-    (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
-    SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
-    SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
 
 /-- **The sink's calls compose** (one claim calling the sink on several blocks in a row), for its bytes `J`,
 its heap `H` and the caller's bytes `Out`, off `J`, that its effect keeps:
@@ -384,8 +328,8 @@ structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (
 /-- **A job that composes composes in a row**, its heap reading only `J` and its blocks (`HeapReads`), for
 caller's bytes `Out` off `J` and off `A`. -/
 theorem SinkSeq.of_composes {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {A Out : BitVec 64 → Prop} (hc : j.Composes J H A) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
-    (hA : ∀ p, Out p → ¬ A p) : SinkSeq j J H Out where
+    {Out : BitVec 64 → Prop} (hc : j.Composes J H) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
+    (hA : ∀ p, Out p → ¬ j.Fresh p) : SinkSeq j J H Out where
   refl := hc.refl
   mapped := hc.mapped
   keep f xs d p ho hh := by
@@ -430,15 +374,15 @@ realized by the claims (decision 10's `StepsRealized`, or the trusted route of t
 def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (numNtts firstRow held lr : Nat) (env e clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)
-    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (A : BitVec 64 → Prop),
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
     let rs : List (BitVec 64 × Nat) := [(env, 8), (e, 16), (clp, 8), (view, 24), (hs, 32), (pf, 8), (pl, 1),
       (s.vtable + BitVec.ofNat 64 vtableCall, 8), winRegion w numNtts held]
     lr ≤ 63 → 2 ^ lr ∣ held → 2 ^ lr ∣ firstRow → firstRow + held < 2 ^ 64 → Ss + 32 ≤ S →
     (∀ r ∈ rs, NoWrap r.1 r.2) → (∀ p, InRegions rs p → ¬ J p) →
-    SinkSpec rt Ss s j J H → j.Steps → j.Composes J H A → (∀ p, A p → ¬ InRange w (8 * (held * numNtts)) p) →
+    SinkSpec rt Ss s j J H → j.Steps → j.Composes J H → (∀ p, j.Fresh p → ¬ InRange w (8 * (held * numNtts)) p) →
     HeapReads J H →
     let job : Job := ⟨env, addrOf handOverVtableLabel, held / 2 ^ lr, vtEntry handOverVtableLabel⟩
-    JobSpec rt S T tbs off job cell
+    JobSpecIn rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧
         WordsAt d hs [(0, s.data.toNat), (8, s.vtable.toNat), (16, pf.toNat), (24, pl.toNat)] ∧
         UsizeAt d pf firstRow ∧ BytesAt d pl [UInt8.ofNat lr] ∧ Mapped d w (8 * (held * numNtts)) ∧
@@ -449,7 +393,7 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
         ¬ j.Done d (firstRow + i * 2 ^ lr) ∧ j.Fits lr (firstRow + i * 2 ^ lr) (2 ^ lr * numNtts) d ∧
           j.Pre (firstRow + i * 2 ^ lr) (handRows numNtts firstRow lr i (winBuf d w numNtts firstRow)) d)
       (loopEff fun i d ↦ j.eff (firstRow + i * 2 ^ lr) (handRows numNtts firstRow lr i (winBuf d w numNtts firstRow)) d)
-      j.Same H
+      j.Same H j.Fresh
 
 /-! ## `source::replicate` -/
 

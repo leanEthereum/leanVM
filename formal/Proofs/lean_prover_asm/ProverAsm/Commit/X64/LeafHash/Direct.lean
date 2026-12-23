@@ -104,7 +104,7 @@ theorem tag_lt (c : Call) : c.tag < 2 ^ 32 := by
 end
 
 section
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- `LeafHasher::hash` returned from the entry as `LeafHashSpec` says. -/
 @[expose] def Done (c : Call) (st : MachineState) : Prop :=
@@ -119,10 +119,11 @@ def Pd (c : Call) : (Nat → BitVec 64) → MachineData → Prop := fun _ d =>
     (lanesOf (bytesOf c.m0.dmem (c.h + 16#64) 200)) c.count)
 
 /-- **The epilogue of the `Direct` arm** returns with the digests of the rows' images. -/
-theorem direct_exit (hp : Placed code k) (ht : c.tag ≠ 1) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterDirect (Pd c) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
-  refine At2.walk hp hA wDirect (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+theorem direct_exit (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.tag ≠ 1)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterDirect (Pd c) g st) :
+    Eventually tr (Done c) st := by
+  refine At2.walkR hr.lift hp hA (hpre.direct_in hA) wDirect (by simp [AllOf, Stop.RetOk])
+    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc (lim := []) (by decide +kernel)
   obtain ⟨hFr, hdf, hout⟩ := hA.p
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim (afterDirect.envAt k g st.data) []) :=
@@ -151,11 +152,11 @@ theorem Pre.bufAt_sub [Kraken.Labels] (_hp : Pre c) {a : BitVec 64} {len : Nat}
 
 /-- **The `Direct` arm's call**: `hash_many_from_state_uninit` on the rows in place, then the
 epilogue. -/
-theorem direct_call (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S) (ht : c.tag ≠ 1)
+theorem direct_call (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.tag ≠ 1)
     (hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data)
     (hpc : Stop.Ok (entry.envAt k (gE c) c.m0) k st1 (.call hashManySym 44)) :
-    Eventually (step1 Host.exe) (Done c) st1 := by
+    Eventually tr (Done c) st1 := by
   have hrows := hpre.direct ht
   obtain ⟨g17, g5, -, -⟩ := entry_ghosts c
   have g17' : gE c 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := g17
@@ -241,6 +242,18 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
     · show GotAt st1.data _ [(reg st1.data .r8, (reg st1.data .r9).toNat)] ["memcpy"]
       rw [hr8, hr9]
       exact hpre.gotAt_callee (fun p hp _ => hsame p hp) hrsp fun l hl => (hpre.slot hl).2.2.2
+  -- The callee's accesses: its stack, the digests, the rows, the state, the tables, its GOT slot.
+  have hh16 : (reg st1.data .rcx).toNat = c.h.toNat + 16 := by
+    rw [hrcx]; exact toNat_add_ofNat _ 16 (by have := hpre.bufH.2.1; unfold NoWrap at this; omega)
+  have hWr1 : ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S st1.data q → c.Wr q := fun q h =>
+    h.elim (hpre.callee_wr hrsp hpre.callee_le) fun h => by rw [hr8, hr9] at h; exact out_wr h
+  have hRd1 : ∀ q, ProverAsm.Keccak.X64.hashManyRd c.S st1.data q → c.Rd q := fun q h => by
+    rcases h with h | h | h | h | h
+    · exact .inl (hWr1 q h)
+    · rw [hrdi, hrsi] at h; exact .inr (.inr (.inl h))
+    · exact rd_of_hasher h (by omega) (by omega)
+    · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inr (.inr (.inr (.inr h))))
   have cs := hpre.callee_base hrsp
   have hm' : hashManyStack c.S ≤ max (hashManyStack c.S) c.S := Nat.le_max_left _ _
   -- The callee's footprint: the digests and its stack, outer memory.
@@ -248,11 +261,12 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
       InRange (stackOf st1.data (hashManyStack c.S)) (hashManyStack c.S) a) → c.Out a :=
     fun a h => h.elim .inr fun h => .inl (inRange_sub h (by rw [cs, hst]; omega)
       (by rw [cs, hst]; omega))
-  refine Eventually.bind (At2.call (B := afterDirect) (H' := NoH) (P' := Pd c) hA hm hpc hHM hpre1 rfl
+  refine Eventually.bindR (At2.callR (B := afterDirect) (H' := NoH) (P' := Pd c) hA hm hpc hr.hm
+    ⟨hpre1, hRd1, hWr1⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 1) (lim := [(0, 0, fsz)]) (clim := []) (cp := [])
     (Rc := fun a => InRange c.out (32 * c.count) a ∨
       InRange (stackOf st1.data (hashManyStack c.S)) (hashManyStack c.S) a)
-    (by decide +kernel) fun st2 hq => ?_) fun st2 hA2 => direct_exit hp ht hA2
+    (by decide +kernel) fun st2 hq => ?_) fun st2 hA2 => direct_exit hp hpre hr ht hA2
   obtain ⟨hbytes, ⟨hso, hsv⟩, hdf2⟩ := hq
   have hso' : SameOutside st1.data.dmem st2.data.dmem fun a => InRange c.out (32 * c.count) a ∨
       InRange (stackOf st1.data (hashManyStack c.S)) (hashManyStack c.S) a := by
@@ -283,10 +297,10 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
 
 /-- **From the entry**: the `Direct` arm returns as `LeafHashSpec` says; the `Staged` arm, from the
 first `div` on, as `hS` says. -/
-theorem entry_spec (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
+theorem entry_spec (hp : Placed code k) (hpre : Pre c) (hr : Run c tr)
     (hS : c.tag = 1 → ∀ st1 : MachineState, Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data →
-      st1.pc = Host.addrOf (k + 32) → Eventually (step1 Host.exe) (Done c) st1) :
-    Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
+      st1.pc = Host.addrOf (k + 32) → Eventually tr (Done c) st1) :
+    Eventually tr (Done c) ⟨c.m0, Host.addrOf k⟩ := by
   have hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ :=
     at_entry hpre (fun p _ => rfl)
   obtain ⟨-, g5, -, -⟩ := entry_ghosts c
@@ -307,11 +321,11 @@ theorem entry_spec (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
       simp only [low, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
         show Width.W32.bits = 32 from rfl] at this
       omega
-  refine At2.walk hp hA wEntry (by simp [AllOf, Stop.RetOk]; rfl)
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wEntry (by simp [AllOf, Stop.RetOk]; rfl)
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `Direct`.
-    refine direct_call hp hpre hHM (fun h => ?_) hA hm hpc
+    refine direct_call hp hpre hr (fun h => ?_) hA hm hpc
     have := (htag _ (by simpa [CondsOk, AllOf, SBool.eval] using hc.1)).mp h
     simp at this
   · -- A zero `image`: ruled out.

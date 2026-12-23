@@ -21,7 +21,9 @@ prover function carries its table written out, `F.jumpTargets`, which a walk tak
 (`run F.code F.jumpTargets ...`): it needs no proof, being only a hint.
 
 `walk_then`: from a machine state at directive `i` that `S` describes, the machine reaches one of
-the leaves. The proof continues from each leaf in turn: `cont` is a conjunction over the literal
+the leaves. `run_reachesE`: each step on the way reads only bytes of the environment's regions and
+writes only bytes of its writable regions (`step1Env`); `Elf.X64.Sym.WalkAcc` and
+`Elf.X64.Sym.WalkIn` restate it for any sets holding those bytes. The proof continues from each leaf in turn: `cont` is a conjunction over the literal
 leaves, one goal each.
 
 `sym_walk name := run ...` (`Elf.X64.Sym.WalkCmd`) adds `name : run ... = some leaves`, the leaves
@@ -202,32 +204,46 @@ def Leaf.Holds (env : Env) (k : Nat) (lf : Leaf) (st : MachineState) : Prop :=
 
 variable {env : Env} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
+/-- The walk's claim from directive `i`, for the leaves `lv`, under the step relation `R`. -/
+abbrev ReachesR (R : MachineState → (MachineState → Prop) → Prop) (env : Env) (k : Nat)
+    (lv : List Leaf) (i : Nat) (m : MachineData) : Prop :=
+  Eventually R (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩
+
 /-- The walk's claim from directive `i`, for the leaves `lv`. -/
 abbrev Reaches (env : Env) (k : Nat) (lv : List Leaf) (i : Nat) (m : MachineData) : Prop :=
-  Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩
+  ReachesR (step1 Host.exe) env k lv i m
+
+/-- What a sound continuation `rec` gives, under the step relation `R`. -/
+abbrev RecOkR (R : MachineState → (MachineState → Prop) → Prop) (env : Env)
+    (code : List Directive) (k : Nat)
+    (rec : List (SBool × Bool) → Nat → List Directive → SState → Option (List Leaf)) : Prop :=
+  ∀ cs j ds S lv, rec cs j ds S = some lv → code.drop j = ds →
+    (∀ lf ∈ lv, lf.stop.RetOk env k) → CondsOk env cs → ∀ m, Match env S m →
+      ReachesR R env k lv j m
 
 /-- What a sound continuation `rec` gives. -/
 abbrev RecOk (env : Env) (code : List Directive) (k : Nat)
     (rec : List (SBool × Bool) → Nat → List Directive → SState → Option (List Leaf)) : Prop :=
-  ∀ cs j ds S lv, rec cs j ds S = some lv → code.drop j = ds →
-    (∀ lf ∈ lv, lf.stop.RetOk env k) → CondsOk env cs → ∀ m, Match env S m → Reaches env k lv j m
+  RecOkR (step1 Host.exe) env code k rec
 
-theorem goOn_ok {rec} (hrec : RecOk env code k rec) {cs j ds S lv}
+theorem goOn_ok {R : MachineState → (MachineState → Prop) → Prop} {rec}
+    (hrec : RecOkR R env code k rec) {cs j ds S lv}
     (h : goOn cuts rec cs j ds S = some lv) (hds : code.drop j = ds)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) (hcs : CondsOk env cs) {m : MachineData}
-    (hm : Match env S m) : Reaches env k lv j m := by
+    (hm : Match env S m) : ReachesR R env k lv j m := by
   unfold goOn at h
   split at h
   · cases h
     exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
   · exact hrec cs j ds S lv h hds hret hcs m hm
 
-theorem goTo_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {cs i ds l S lv}
+theorem goTo_ok (hp : Placed code k) {R : MachineState → (MachineState → Prop) → Prop} {rec}
+    (hrec : RecOkR R env code k rec) {cs i ds l S lv}
     (hds : code.drop (i + 1) = ds)
     (h : goTo code jt cuts rec cs i ds l S = some lv) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     (hcs : CondsOk env cs) {st : MachineState} (hm : Match env S st.data)
     (hpc : st.pc = Kraken.Labels.label! l) :
-    Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+    Eventually R (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
   unfold goTo at h
   split at h
   · cases h
@@ -255,12 +271,13 @@ theorem goTo_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {cs i d
     · cases h
 
 /-- **A fork over a jump's candidate targets is sound**: the machine is at the address `t`'s value is. -/
-theorem jmpFork_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {t : Sym} {S : SState}
+theorem jmpFork_ok (hp : Placed code k) {R : MachineState → (MachineState → Prop) → Prop} {rec}
+    (hrec : RecOkR R env code k rec) {t : Sym} {S : SState}
     :
     ∀ (ls : List Label) {cs lv}, jmpFork code cuts rec t S cs ls = some lv →
       (∀ lf ∈ lv, lf.stop.RetOk env k) → CondsOk env cs → ∀ {st : MachineState},
       Match env S st.data → st.pc = Int64.ofBitVec (t.eval env) →
-      Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+      Eventually R (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
   intro ls
   induction ls with
   | nil =>
@@ -284,7 +301,7 @@ theorem jmpFork_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {t :
             simp only [ha, hb] at h
             cases h
             cases hc : (SBool.cmp .eq .W64 t (.label l)).eval env
-            · exact Eventually.mono (ih hb (fun lf h => hret lf (List.mem_append_right _ h))
+            · exact Eventually.monoR (ih hb (fun lf h => hret lf (List.mem_append_right _ h))
                 ⟨hc, hcs⟩ hm hpc) fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
             · have hl : Kraken.Labels.label! l = Host.addrOf (k + j) := hp.label hcode
               have hpc' : st.pc = Host.addrOf (k + j) := by
@@ -296,15 +313,15 @@ theorem jmpFork_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {t :
               obtain ⟨d, pc⟩ := st
               simp only at hpc'
               subst hpc'
-              exact Eventually.mono (goOn_ok hrec ha rfl
+              exact Eventually.monoR (goOn_ok hrec ha rfl
                 (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm)
                 fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
       · exact ih h hret hcs hm hpc
     · exact ih h hret hcs hm hpc
 
-/-- **The walk is sound.** -/
-theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
-    ∀ fuel, RecOk env code k (walk code jt cuts fuel) := by
+/-- **The walk is sound**, its accesses in `env`'s regions. -/
+theorem walk_okE (hp : Placed code k) (hwf : env.WFRo) :
+    ∀ fuel, RecOkR (step1Env env Host.exe) env code k (walk code jt cuts fuel) := by
   intro fuel
   induction fuel with
   | zero => intro cs j ds S lv h; simp [walk] at h
@@ -322,19 +339,19 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
       simp only [walk] at h
       split at h
       · rename_i S' hd
-        refine eventually_trans _ _ _ _ (stepD_ok_ro hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
+        refine eventually_trans _ _ _ _ (stepD_okE hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
         obtain ⟨m1, pc⟩ := st
         simp only [PcOk] at hpc
         subst hpc
         exact goOn_ok ih h hds' hret hcs hm1
       · rename_i S' l hd
-        exact eventually_trans _ _ _ _ (stepD_ok_ro hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
+        exact eventually_trans _ _ _ _ (stepD_okE hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
           goTo_ok hp ih hds' h hret hcs hm1 hpc
       · rename_i S' l hd
-        exact eventually_trans _ _ _ _ (stepD_ok_ro hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
+        exact eventually_trans _ _ _ _ (stepD_okE hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
           goTo_ok hp ih hds' h hret hcs hm1 (by simpa only [PcOk, SBool.eval, ↓reduceIte] using hpc)
       · rename_i S' l hd
-        refine eventually_trans _ _ _ _ (stepD_ok_ro hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
+        refine eventually_trans _ _ _ _ (stepD_okE hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
         obtain ⟨m1, pc⟩ := st
         simp only [PcOk, SBool.eval, Bool.false_eq_true, ↓reduceIte] at hpc
         subst hpc
@@ -348,27 +365,27 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
           | some b =>
             simp only [ha, hb] at h
             cases h
-            refine eventually_trans _ _ _ _ (stepD_ok_ro hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
+            refine eventually_trans _ _ _ _ (stepD_okE hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
             simp only [PcOk] at hpc
             cases hc : c.eval env
             · simp only [hc, Bool.false_eq_true, ↓reduceIte] at hpc
               obtain ⟨m1, pc⟩ := st
               simp only at hpc
               subst hpc
-              exact Eventually.mono (goOn_ok ih hb hds'
+              exact Eventually.monoR (goOn_ok ih hb hds'
                 (fun lf h => hret lf (List.mem_append_right _ h)) ⟨hc, hcs⟩ hm1)
                 fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
             · simp only [hc, ↓reduceIte] at hpc
-              exact Eventually.mono (goTo_ok hp ih hds' ha
+              exact Eventually.monoR (goTo_ok hp ih hds' ha
                 (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm1 hpc)
                 fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
       · rename_i S' l hd
         cases h
-        exact Eventually.mono (stepD_ok_ro hk hwf hm hd fun _ _ => hret _ (List.mem_singleton_self _))
+        exact Eventually.monoR (stepD_okE hk hwf hm hd fun _ _ => hret _ (List.mem_singleton_self _))
           fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
       · rename_i S' a hd
         cases h
-        exact Eventually.mono (stepD_ok_ro hk hwf hm hd nofun)
+        exact Eventually.monoR (stepD_okE hk hwf hm hd nofun)
           fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
       · rename_i hd
         cases hx : stepCmpxchg d S with
@@ -383,15 +400,15 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
             | some b =>
               simp only [ha, hb] at h
               cases h
-              refine eventually_trans _ _ _ _ (stepCmpxchg_ok hk hwf hm hx) fun st ⟨hmm, hpc⟩ => ?_
+              refine eventually_trans _ _ _ _ (stepCmpxchg_okE hk hwf hm hx) fun st ⟨hmm, hpc⟩ => ?_
               obtain ⟨m1, pc⟩ := st
               simp only at hpc
               subst hpc
               rcases hmm with ⟨hm1, hc⟩ | ⟨hm1, hc⟩
-              · exact Eventually.mono (goOn_ok ih ha hds'
+              · exact Eventually.monoR (goOn_ok ih ha hds'
                   (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm1)
                   fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
-              · exact Eventually.mono (goOn_ok ih hb hds'
+              · exact Eventually.monoR (goOn_ok ih hb hds'
                   (fun lf h => hret lf (List.mem_append_right _ h)) ⟨hc, hcs⟩ hm1)
                   fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
         | none =>
@@ -401,19 +418,35 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
           obtain ⟨S', t⟩ := r
           simp only [hc] at h
           cases h
-          exact Eventually.mono (stepCallVal_ok hk hwf hm hc
+          exact Eventually.monoR (stepCallVal_okE hk hwf hm hc
               (hret _ (List.mem_singleton_self _)))
             fun st ⟨hm1, hpc, hr⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc, hr⟩
         | none =>
           cases hj : stepJmpVal d S with
           | some t =>
             simp only [hc, hj] at h
-            exact eventually_trans _ _ _ _ (stepJmpVal_ok hk hwf hm hj) fun st ⟨hm1, hpc⟩ =>
+            exact eventually_trans _ _ _ _ (stepJmpVal_okE hk hwf hm hj) fun st ⟨hm1, hpc⟩ =>
               jmpFork_ok hp ih (jtCands S t) h hret hcs hm1 hpc
           | none =>
             simp only [hc, hj] at h
             cases h
             exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
+
+/-- **The walk is sound.** -/
+theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
+    ∀ fuel, RecOk env code k (walk code jt cuts fuel) :=
+  fun fuel cs j ds S lv h hds hret hcs m hm =>
+    (walk_okE hp hwf fuel cs j ds S lv h hds hret hcs m hm).step1
+
+/-- **A walk's leaves, reached, its accesses in `env`'s regions**: from a state `S` describes at
+directive `i`, the machine reaches one of them, reading only bytes of `env`'s regions and writing only
+bytes of its writable regions. -/
+theorem run_reachesE (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} {fuel : Nat}
+    (hw : run code jt cuts i S fuel = some lv) (hwf : env.WFRo)
+    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {m : MachineData} (hm : Match env S m) :
+    Eventually (step1Env env Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st)
+      ⟨m, Host.addrOf (k + i)⟩ :=
+  walk_okE hp hwf _ [] i _ S lv hw (dropN_eq i code).symm hret trivial m hm
 
 /-- **A walk's leaves, reached**: from a state `S` describes at directive `i`, the machine reaches
 one of them. -/
@@ -422,7 +455,7 @@ theorem run_reaches (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf}
     (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {m : MachineData} (hm : Match env S m) :
     Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st)
       ⟨m, Host.addrOf (k + i)⟩ :=
-  walk_ok hp hwf _ [] i _ S lv hw (dropN_eq i code).symm hret trivial m hm
+  (run_reachesE hp hw hwf hret hm).step1
 
 /-- **A walk run from a machine state**: from a state `S` describes at directive `i`, the machine
 reaches one of the leaves, and `cont` goes on from each. -/

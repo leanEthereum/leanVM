@@ -166,7 +166,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **Chunk `k`'s tops into the tree**: from `cK` after the climb's last level, `memcpy` of the tops from the
 scratch into their slots, to `cM` with the builder after chunk `k`. -/
-theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK

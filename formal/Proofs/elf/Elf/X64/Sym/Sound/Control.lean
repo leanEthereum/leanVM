@@ -84,20 +84,20 @@ theorem asLabel_eq {v : Sym} {l : Label} (h : asLabel v = some l) : v = .label l
 theorem Match.target {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo)
     {t : RelRegOrMem} {l : Label} (h : S.target t = some l) (p : Std.Rco Int64)
     {ret : BitVec 64 → MachineData → Effects} {post : MachineState → Prop}
-    (hret : (ret (Kraken.Labels.label! l).toBitVec m).All post) :
-    (t.interp m p ret).All post := by
+    (hret : (ret (Kraken.Labels.label! l).toBitVec m).AllEnv env post) :
+    (t.interp m p ret).AllEnv env post := by
   cases t with
   | rel c =>
     obtain he := relTarget_eq h
     cases he
-    show (ret (p.upper + (Kraken.Labels.label! l - p.upper)).toBitVec m).All post
+    show (ret (p.upper + (Kraken.Labels.label! l - p.upper)).toBitVec m).AllEnv env post
     rw [Int64.add_comm, Int64.sub_add_cancel]
     exact hret
   | reg r =>
     simp only [SState.target, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, hl⟩ := h
     obtain rfl := asLabel_eq hl
-    show (ret (m.regs.get r) m).All post
+    show (ret (m.regs.get r) m).AllEnv env post
     rw [hm.getR hv, low_W64]
     exact hret
   | mem a =>
@@ -111,12 +111,12 @@ value's. -/
 theorem Match.targetVal {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo)
     {t : RelRegOrMem} {v : Sym} (h : S.targetVal t = some v) (p : Std.Rco Int64)
     {ret : BitVec 64 → MachineData → Effects} {post : MachineState → Prop}
-    (hret : (ret (v.eval env) m).All post) : (t.interp m p ret).All post := by
+    (hret : (ret (v.eval env) m).AllEnv env post) : (t.interp m p ret).AllEnv env post := by
   cases t with
   | rel c => cases h
   | reg r =>
     simp only [SState.targetVal] at h
-    show (ret (m.regs.get r) m).All post
+    show (ret (m.regs.get r) m).AllEnv env post
     rw [hm.getR h, low_W64]
     exact hret
   | mem a =>
@@ -160,7 +160,7 @@ theorem ok_jcc (cc : CondCode) (l : Label) : OpOk env (.jcc cc l : Operation w) 
   obtain ⟨c, hc, rfl, rfl⟩ := h
   have := eval_condSym env hm.flags hc
   unfold Operation.interp
-  show Kraken.Effects.All _ (if cc.interp m.status then _ else _)
+  show Kraken.Effects.AllEnv env _ (if cc.interp m.status then _ else _)
   split
   · exact ⟨hm, by simp only [PcOk, *, ite_true]⟩
   · exact ⟨hm, by simp only [PcOk, *, ite_false, Bool.false_eq_true]⟩
@@ -209,7 +209,7 @@ theorem ok_callVal {t : RelRegOrMem} {S S' : SState} {v : Sym} {m : MachineData}
     (hwf : env.WFRo) (hm : Match env S m) (h : Step.callVal t S = some (S', v))
     (hr : env.ret = p.upper.toBitVec) :
     ((Operation.call t : Operation w).interp p m (fun m' => .done ⟨m', p.upper⟩)
-      (fun a m' => .done ⟨m', a⟩)).All
+      (fun a m' => .done ⟨m', a⟩)).AllEnv env
       (fun st => Match env S' st.data ∧ st.pc = Int64.ofBitVec (v.eval env) ∧
         retOf st.data = p.upper) := by
   simp only [Step.callVal, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq,
@@ -241,7 +241,7 @@ theorem ok_callVal {t : RelRegOrMem} {S S' : SState} {v : Sym} {m : MachineData}
 theorem ok_jmpVal {t : RelRegOrMem} {S : SState} {v : Sym} {m : MachineData} {p : Std.Rco Int64}
     (hwf : env.WFRo) (hm : Match env S m) (h : Step.jmpVal t S = some v) :
     ((Operation.jmp t : Operation w).interp p m (fun m' => .done ⟨m', p.upper⟩)
-      (fun a m' => .done ⟨m', a⟩)).All
+      (fun a m' => .done ⟨m', a⟩)).AllEnv env
       (fun st => Match env S st.data ∧ st.pc = Int64.ofBitVec (v.eval env)) := by
   unfold Operation.interp
   exact hm.targetVal hwf h p ⟨hm, rfl⟩

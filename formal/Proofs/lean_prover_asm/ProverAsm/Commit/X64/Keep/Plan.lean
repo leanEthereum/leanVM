@@ -152,7 +152,7 @@ theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       m0.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) := by
     intro i hi
     have hin : InRange (addrOf topologyLabel) 20 (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) :=
-      Runtime.inRange_add (by omega)
+      inRange_add _ (by omega)
     have hkr : InRegions (keepRegions m0) (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) :=
       ⟨(addrOf topologyLabel, 20), List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
     refine hA.frame _ fun hw' => ?_

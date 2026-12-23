@@ -117,7 +117,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
 theorem prot_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {p : BitVec 64}
     (hsr : scratchRet m0 S p) : Prot σ0 T sc m0 p := by
   have hRt := h.2.2.2.1
-  refine ⟨hRt.2.2.2.1 p hsr, ?_, h.2.2.1.stackScratch hsr⟩
+  refine ⟨hRt.2.2.2.1 p hsr, ?_, h.2.2.1.stackScratch hRt.1 hsr⟩
   have := hRt.1.2.2 _ hsr
   rwa [eq_add_off] at this
 
@@ -634,10 +634,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       (fun q hq ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
-        obtain hq | ⟨i, hi, hc⟩ := hq
-        · exact not_poolReads_of (lines := lines) h hS8 hrt1.2.2.2.1 (.inl (hfb1.byte hin)) (.inl (.inl hq))
-        have htls := h.2.2.2.2.1.2.2.2.1 i hi
-        exact not_new_of (htls.2.2.2 q hc).1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc) (hfb1.byte hin))
+        exact not_poolReads_of h hS8 hrt1.2.2.2.1 (.inl (hfb1.byte hin)) (hq.imp_left .inl))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))
       (fun b hb hn => absurd (hl2 b hb) hn)
       fun q ho => (hpost.2.2.2.2.1 q ho).imp id fun h1 => h1.imp id fun hg =>

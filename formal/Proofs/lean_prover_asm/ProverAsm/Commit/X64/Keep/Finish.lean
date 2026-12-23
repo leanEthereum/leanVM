@@ -435,14 +435,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         · exact not_poolReads_of h hS8 hrt1.2.2.2.1
             (.inr (.inr (slotW_frame (o := 240) (n := 40) (by decide) ht))) hq
         · exact rtMem_not_poolReads h hS8 hrt1 hq (rtmT q hr))
-      (fun q hq hr => by
-        obtain hq | ⟨i, hi, hc⟩ := hq
-        · exact rtMem_not_poolReads h hS8 hrt1 (.inl (.inl hq)) (rtmT q (notFreed q hr))
-        have htls := h.2.2.2.2.1.2.2.2.1 i hi
-        rcases rtmT q (notFreed q hr) with ho | hu | ⟨j, hj, hl⟩
-        · exact (htls.2.2.2 q hc).1 ho
-        · exact none_of_some hu (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc)
-        · exact cellsApart h.2.2.2.2.1.2.2.2.1 i hi j hj q hc hl)
+      (fun q hq hr => rtMem_not_poolReads h hS8 hrt1 (hq.imp_left .inl) (rtmT q (notFreed q hr)))
       (fun c hc _ hcf => by
         by_cases hc' : c ∈ σ'.live
         · exact hc'

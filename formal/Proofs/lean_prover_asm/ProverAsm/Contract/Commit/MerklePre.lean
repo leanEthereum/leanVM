@@ -3,7 +3,7 @@ module
 public import ProverAsm.Contract.Commit.MerkleSinkSim
 public import ProverAsm.Runtime.MerkleInst.Simulates
 public import ProverAsm.Runtime.MerkleInst.Congr
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 
 /-!
 # The Merkle sink's per-call precondition
@@ -23,7 +23,7 @@ is existential: the fragment writes between two windows.
 - `eff_rep`: the effect of the call on a block at its first step represents the model's absorb of it;
 - `merklePre_same`: the site's renaming keeps `Pre`;
 - `merkleJob_steps`: the job with the claims' effect (`merkleEff`) meets `SinkJob.Steps`;
-- `mpre_of_window`: every block of a window with its `Pre` is a dispatch's start (`Ctx.MPreL`).
+- `mpre_of_quiet`: a quiet representation is a dispatch's start (`Ctx.MPreL`); `MerkleAdmissible.quiet_of_window`: a window's readiness is one.
 -/
 
 namespace ProverAsm.Contract.Commit.Merkle
@@ -67,7 +67,7 @@ theorem G0_mul (cx : Ctx) : cx.G0 * 2 ^ cx.sh.b = 2 ^ cx.sh.h := by
 theorem wordOf_of_usizeAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
     wordOf d a 8 = v :=
   (wordAt_of_digits (n := 8) (h.1.trans_eq (by decide)) fun i hi ↦ by
-    rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]
+    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
 section
@@ -210,7 +210,8 @@ theorem pre_of_quiet {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
         subst ht
         rw [hR.inv.climbed s g t' hφ] at e; cases e
     · exact hnd e
-  exact ⟨B, φ, hR.restart hQ⟩
+  exact ⟨B, φ, hR.restart hQ fun t hl hB ↦ (hq t).elim (fresh_of_run hR hl) fun e ↦
+    absurd (e.symm.trans (hR.fresh t hl hB)).symm (Ctx.freshPc_ne_done _ _)⟩
 
 /-- **A quiet representation is a dispatch's start** (`Ctx.MPreL`), for any `first`. -/
 theorem mpre_of_quiet {first first' : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
