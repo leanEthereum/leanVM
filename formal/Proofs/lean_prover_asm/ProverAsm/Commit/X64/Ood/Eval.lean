@@ -176,7 +176,7 @@ theorem reads_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (m0.dmem.get? q).isSome ∧ ¬ DispatchMem S σ0 pool wp T sc m0 q ∧ ¬ SlotW m0 q ∧ ¬ InRange buf cap0 q := by
   obtain ⟨-, -, hF, hRt, hready, -⟩ := id h
   obtain ⟨hsr, ho, -, hin⟩ := hF.2.2.2.2.1.2.2.2 q hq
-  have hm := PoolReady.reads_mapped hready (.inl hq)
+  have hm := PoolReady.reads_mapped hready (PoolReads.of_dispatchReads hq)
   have hfr : ¬ InRange (Fragment.fragBase m0) 2896 q := fun h' =>
     hin ⟨_, List.mem_append_right _ List.mem_cons_self, h'⟩
   have hbA : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
@@ -243,7 +243,7 @@ theorem kr_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof bu
     {q : BitVec 64} (hq : InRegions (KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, -,
-    hro, -, -, -, hit, -⟩ := id h
+    hro, -, -, -, hit⟩ := id h
   obtain ⟨r, hr, hin⟩ := hq
   have hrA := kr_arg (buf := buf) (cap0 := cap0) hr
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hreg r hrA).1.1 hin
@@ -538,7 +538,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     refine ⟨hpf.1.callee hstk hSr hrsp, fun q hp hin => ?_⟩
     obtain ⟨r, hr, hin⟩ := hin
     rcases List.mem_append.mp hr with hr | hr
-    · rcases hclsq q ⟨r, List.mem_append_left _ hr, hin⟩ with hA | hZ | ⟨r', hr', hin'⟩
+    · rcases hclsq q ⟨r, hr, hin⟩ with hA | hZ | ⟨r', hr', hin'⟩
       · exact hpf.2 q hp ⟨_, List.mem_append_left _ (List.mem_append_right _ hAF), hA⟩
       · obtain ⟨p, hpm, hpi⟩ := hp
         rw [List.mem_singleton] at hpm
@@ -557,13 +557,13 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     have hq0 : DispatchReads pool wp T cell m0.dmem q := hq.imp_left (hD.2.2.2.1 q)
     obtain ⟨hsr, ho, hgot, hin⟩ := hF.2.2.2.2.1.2.2.2 q hq0
     refine ⟨fun hs => hsr (Fragment.callee_scratchRet hstk hSr hrsp hs),
-      poolReads_not_own h hrt.toL hD (.inl hq0), hgot, fun hL => ?_⟩
+      poolReads_not_own h hrt.toL hD (PoolReads.of_dispatchReads hq0), hgot, fun hL => ?_⟩
     obtain ⟨r, hr, hin'⟩ := hL
     rcases List.mem_append.mp hr with hr | hr
     · exact hin ⟨r, List.mem_append_left _ hr, hin'⟩
     · rcases hclsq q ⟨r, hr, hin'⟩ with hA | hZ | ⟨r', hr', hin''⟩
       · exact hin ⟨_, List.mem_append_right _ List.mem_cons_self, hA1 q hA⟩
-      · exact hheap q hZ (PoolReady.reads_mapped hready (.inl hq0)) ho
+      · exact hheap q hZ (PoolReady.reads_mapped hready (PoolReads.of_dispatchReads hq0)) ho
       · exact hin ⟨r', List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hkrA hr'))), hin''⟩
   · -- the `tls_index`'s offset word
     refine ProverAsm.Transcript.X64Tier.WordAt.keep htls8 hso fun i hi => not_not.mpr ?_
