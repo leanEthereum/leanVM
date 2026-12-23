@@ -224,6 +224,17 @@ theorem e1658_cov :
     (covered σ1658 [] c1651 c1658) = true := by
   decide +kernel
 
+/-- The scalar's limbs stored after the proof's bytes (region `8`). -/
+theorem w1651_slot : ∀ j < 24, findWrite 8 j w1651.S0.mem = some (.var (64 + j / 8), j % 8) := by
+  decide +kernel
+/-- The proof's new length, `24` past the old (ghost `123`), at the transcript's `256`. -/
+theorem w1651_len : ∀ j < 8, findWrite 3 (256 + j) w1651.S0.mem =
+    some (.bin .add .W64 (.lit 24) (.var 123), j) := by
+  decide +kernel
+/-- The walk's writes: the frame below the first claim's `mu`, the proof's length and new bytes. -/
+theorem w1651_ok : writesWithin w1651.S0 [(0, 8, 1576), (3, 256, 264), (8, 0, 24)] = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
