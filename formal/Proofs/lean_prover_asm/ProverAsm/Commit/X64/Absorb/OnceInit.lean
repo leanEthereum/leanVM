@@ -659,7 +659,7 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
     fun x hx ↦ hmine x (.inr hx), fun b hb ↦ by rw [hlive]; exact List.mem_cons_of_mem _ hb,
     hm4.df.trans hdf3, ⟨by rw [hd4]; exact hw0, ?_, ?_, fun i hi ↦ by rw [hd4]; exact hk23 _ (hhand.1 i hi)⟩,
     fun _ ↦ ⟨rfl, fun g hg ↦ by rw [hag23 _ (.inl (hnew g hg))]; exact hzero g hg, ?_⟩,
-    fun _ h ↦ by cases h⟩
+    (fun _ h ↦ by cases h), fun b hb ↦ ?_, fun i hi1 hi2 ↦ ?_⟩
   · -- The return address, kept.
     rw [hpc4]
     refine load_ret (F := 48) (rest := [(reg m0 .rdi, 24)]) (StackOk.mono h.1.1
@@ -690,6 +690,41 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
       · exact hla.1 _ hb 0 hn0 h'
       · exact not_isNone_of_isSome ((hla.2.2 _ hb).1 0 hn0) h'
       · exact h'
+  · -- The one new live block: the flags'.
+    rw [hlive] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact .inr ⟨rfl, rfl⟩
+    · exact .inl hb
+  · -- The padding: in no write of the run.
+    have hFp : Frame rt σ σ' (scratch m0 (initStack Sc))
+        (fun q ↦ InRange (off (reg m0 .rdi) 16) 4 q ∨ InRange (reg m0 .rdi) 16 q) m0 st3.data := by
+      refine (((hF02.trans hF21).trans hF12).trans hF23).mono ?_ ?_
+      · rintro q (((h' | h') | h' | h') | h')
+        · exact hB48 q h'
+        · exact honceS q h'
+        · exact hs1S q h'
+        · exact hcS q h'
+        · exact hs2S q h'
+      · rintro q (((h' | h') | h') | h')
+        · exact h'.elim
+        · exact .inl h'
+        · exact .inr h'
+        · exact .inl h'
+    obtain ⟨-, -, hreg, -⟩ := nums h
+    have hnw := (hreg _ List.mem_cons_self).1
+    simp only at hnw
+    have hq : InRange (reg m0 .rdi) 24 (off (reg m0 .rdi) i) := inRange_add hi2 (by omega)
+    have hqN : (off (reg m0 .rdi) i).toNat = (reg m0 .rdi).toNat + i := toNat_add_of_lt (by omega)
+    obtain ⟨ho, hmq, hsq⟩ := lock_off h hq
+    rw [hd4]
+    refine hFp.2.2.2.1 _ fun h' ↦ ?_
+    rcases h' with h' | h' | h' | h'
+    · exact ho h'
+    · exact hsq (hscrR _ h')
+    · rcases h' with h' | h'
+      · have := (word_lock h h').2.2; omega
+      · rw [inRange_num rfl (by omega)] at h'; omega
+    · exact not_isNone_of_isSome hmq h'
 
 /-- **From `Once::call`'s entry** with the word `3`: `Once::call`'s run to its return (`hcall`, as its
 contract states it), then `back_step`. -/
@@ -819,7 +854,8 @@ theorem once_init_run (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option
     have hd2 : st2.data.dmem = m0.dmem := hm2.dmem_eq hwf q1_mem
     have hsv : Saved m0 st2.data := hm0.saved hm2 hwf rfl q1_keeps
     refine ⟨?_, ?_, σ, (f, nf), ?_, fun x hx ↦ (lock_off h hx).1, fun _ h ↦ h, hm2.df.trans h.2.1,
-      by rw [hd2]; exact hlock, fun h ↦ absurd h (Option.some_ne_none _), fun _ h ↦ Option.some.inj h⟩
+      by rw [hd2]; exact hlock, fun h ↦ absurd h (Option.some_ne_none _), fun _ h ↦ Option.some.inj h,
+      fun b hb ↦ .inl hb, fun i _ _ ↦ by rw [hd2]⟩
     · rw [hpc2]
       exact load_ret (F := 48) (rest := [(reg m0 .rdi, 24)])
         (StackOk.mono h.1.1 (Nat.le_trans (by decide : 48 ≤ 192) (Nat.le_add_left 192 Sc))) fun _ _ ↦ rfl
