@@ -42,6 +42,26 @@ theorem JobSpec.holeKept_of_steps : ∀ {m : MachineData} {ms : List MachineData
   | _, [], _, h => HoleStep.holeKept h
   | _, _ :: _, _, ⟨h, hs⟩ => (HoleStep.holeKept h).trans (JobSpec.holeKept_of_steps hs)
 
+/-- A byte of `n` mapped bytes from `a` is data memory. -/
+theorem _root_.NativeRustcX64.Mapped.isSome_of_inRange {d : DataMem} {a : BitVec 64} {n : Nat}
+    (h : Mapped d a n) {p : BitVec 64} (hp : InRange a n p) : (d.get? p).isSome := by
+  have := h _ hp
+  rwa [show a + BitVec.ofNat 64 (p - a).toNat = p by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega]
+    at this
+
+/-- A byte of the `S'` bytes of stack below RSP, inside the `S` that `StackOk` maps, is data memory. -/
+theorem _root_.NativeRustcX64.StackOk.isSome_of_scratch {m : MachineData} {S S' : Nat}
+    (h : StackOk m S) (hle : S' ≤ S) {p : BitVec 64} (hp : scratch m S' p) : (m.dmem.get? p).isSome := by
+  obtain ⟨h1, -, h3⟩ := h
+  refine h3.isSome_of_inRange ?_
+  unfold scratch InRange at hp ⊢
+  have e : p - (rspOf m - BitVec.ofNat 64 S) =
+      (p - (rspOf m - BitVec.ofNat 64 S')) + BitVec.ofNat 64 (S - S') := by
+    bv_omega
+  rw [e, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (rspOf m).isLt; omega),
+    Nat.mod_eq_of_lt (by have := (rspOf m).isLt; omega)]
+  omega
+
 /-- **The hole stays unmapped across a runtime call** that leaves it alone (`HoleKept`). -/
 theorem HoleUnmapped.of_kept {m m' : MachineData}
     (h : HoleUnmapped m.dmem) (hk : HoleKept m m') : HoleUnmapped m'.dmem :=

@@ -40,7 +40,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement (TablesAt TableAt TableDataAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
-  wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
+  wordOf_base rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticsLay statics_in
   sharedApart_regions regionsApart_of scratchPre)
 open ProverAsm.Witness.TranscriptTier (wordAt8 wordAt1)

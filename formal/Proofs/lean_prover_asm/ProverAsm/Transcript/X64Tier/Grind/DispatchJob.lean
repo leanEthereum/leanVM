@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchIface
 public import ProverAsm.Runtime.Footprint
+public import ProverAsm.Runtime.Hole
 import ProverAsm.Heavy
 
 /-!
@@ -267,7 +268,9 @@ theorem grind_jobSpec (hcl : GrindClaimSpec) {rt : Runtime} {S : Nat} (hS : grin
     · rw [hdata]; exact hJ p (scratchRet_mono hst hS hp)
     · rw [hdata]; exact hinv
   refine (hcl e tmpl pos bits w _ c.start c.stop m hpre).mono fun st ⟨hpc, hrsp, hw, hso, hsv, hdf'⟩ ↦
-    .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun q hq ↦ ?_⟩, hsv, hdf'⟩, ?_, jobHeap_nil⟩
+    .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun q hq ↦ ?_⟩, hsv, hdf',
+      HoleKept.of_sameOutside hso fun q hq ↦ hq.elim hinv.2.1.isSome_of_inRange (hst.isSome_of_scratch hS)⟩,
+      ?_, jobHeap_nil⟩
   · -- Outside the scratch stack, memory is the effect's.
     have hns : ¬ scratch m grindClaimStack q := fun h ↦ hq (.inl (scratch_mono hst hS h))
     by_cases hb : InRange e.best 8 q
