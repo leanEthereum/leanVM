@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.At2
 public meta import Elf.X64.Sym.Cfg.At2
 public import ProverAsm.Layout.FillJob.Jump
+public import ProverAsm.Layout.FillJob.Block.Edge
 public meta import ProverAsm.Layout.FillJob.Jump
 
 /-!
@@ -18,7 +19,7 @@ program (`Vec<Op>`); 4 the memory's handle; 5 `TABLES` (a label region); 6 the m
 table of `F64`'s product (`.LCPI426_0`, a label region). In the row loop also 10 the row's chunk header, 11 the
 row, 12 its `Op` (past the head, whose walk checks the row's `pc` against the program's length: new at `cC0` and
 `cC1`, `keyOp`); a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address, new at
-each load cut (`pOf` at most 13, at most 10 into `cR`, whose 10 and 11 are the next row's, their keys' loads of them
+each load cut (`Block.pOf` at most `edgeCap`: 13, 10 into `cR`, whose 10 and 11 are the next row's, their keys' loads of them
 taken at their addresses, `absLd`); a word of `TABLES`' buffers (the `cZ`s' 13, the `cT`s' 13 and 14) is born, outer memory or the runtime's at the start. Every region is
 read-only but the frame and `TABLES`, which `OnceLock::initialize` writes.
 
@@ -37,6 +38,7 @@ loop: `F64::inv`'s return `cV`, the backward pass's head `cB`; `cW` after the em
 namespace ProverAsm.Layout.FillJob.Jump
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Layout.FillJob.Block (subst absLd)
 
 @[expose] public section
 
@@ -813,55 +815,9 @@ def cW : Cut2 where
 
 /-! ## The ghosts an edge gives -/
 
-/-- `A`'s index of the region whose base ghost is `B`'s region `r`'s. -/
-def regIdxOf (A B : Cut2) (r : Nat) : Option Nat := (B.rs[r]?).bind fun q => findVar q.1 A.rs
-
-/-- The regions `B` takes from `A`: its first, as long as `A` has them; never a load's (13 and 14, new at each
-load cut, though their base ghosts are the same), nor at the loop's head the row's (10 and 11, the next row's). -/
-def pOf (A B : Cut2) : Nat :=
-  min (if B.i = cR.i then 10 else 13) ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
-
-/-- `e` with the ghosts `σ` gives in place of theirs. -/
-def subst (σ : List (Nat × Sym)) : Sym → Sym
-  | .var j => (σ.lookup j).getD (.var j)
-  | .loadx r o i n => .loadx r o (subst σ i) n
-  | .bin op w a b => .bin op w (subst σ a) (subst σ b)
-  | .un op w a => .un op w (subst σ a)
-  | e => e
-
-/-- `B`'s alias key `e` with each load of a region from `p` on, new at the edge, as a load at its address from the
-frame's base (region 0, ghost 17): `A` has no such region, or another (at `cR`, the previous row's). -/
-def absLd (B : Cut2) (p : Nat) : Sym → Sym
-  | .load r o n => if p ≤ r then
-      match B.rs[r]? with
-      | some (v, _) => .loadx 0 o (.bin .sub .W64 (.var v) (.var 17)) n
-      | none => .load r o n
-    else .load r o n
-  | .bin op w a b => .bin op w (absLd B p a) (absLd B p b)
-  | .un op w a => .un op w (absLd B p a)
-  | e => e
-
-/-- **The ghosts of an edge from `A` to `B`** at the leaf state `S` (`ex` a call's results): a register's ghost the
-leaf's value, a word's ghost the value the leaf wrote there, a new region's base its alias's key (`absLd`). -/
-def mkσ (ex : List Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
-  let σ1 := B.regs.foldl (fun σ q => match q.2 with
-    | .var j => if 18 ≤ j ∧ j ∉ ex ∧ (σ.lookup j).isNone then
-        (match S.reg q.1 with | some v => σ ++ [(j, v)] | none => σ) else σ
-    | _ => σ) []
-  let σ2 := B.words.foldl (fun σ w => match w.v with
-    | .var j => if 18 ≤ j ∧ (σ.lookup j).isNone then
-        match regIdxOf A B w.r with
-        | some r' => match findWrite r' w.off (S.mem ++ S.known) with
-          | some (v, 0) => σ ++ [(j, v)]
-          | _ => σ
-        | none => σ
-      else σ
-    | _ => σ) σ1
-  (List.range B.rs.length).foldl (fun σ r => if pOf A B ≤ r then
-      match B.rs[r]?, B.aliases.find? (·.2.1 == r) with
-      | some (v, _), some (key, _, _) => σ ++ [(v, subst σ (absLd B (pOf A B) key))]
-      | _, _ => σ
-    else σ) σ2
+/-- The regions an edge into `B` takes from its source (`Block.pOf`) at most: 13 (a load cut's 13 and 14 are new at
+each edge), 10 into `cR` (its 10 and 11 the next row's). -/
+def edgeCap (B : Cut2) : Nat := if B.i = cR.i then 10 else 13
 
 /-! ## What a leaf's ghosts are -/
 
@@ -869,15 +825,9 @@ def mkσ (ex : List Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
 def keepG : List Nat :=
   [18, 19, 20, 21, 22, 23, 24, 25, 26, 103, 202, 203, 204, 210, 213, 214, 215, 216, 217, 221, 222, 223, 224, 226]
 
-/-- The ghosts `σ` gives are the expressions `l` says. -/
-def svIs (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun q => sv σ q.1 == q.2
-
 /-- An edge into `cR` gives its new regions' bases (ghosts 32 and 33) by their keys, as `mkσ` does. -/
 def keysOk (σ : List (Nat × Sym)) : Bool :=
   [(32, keyChunk), (33, keyRow)].all fun q => sv σ q.1 == subst σ (absLd cR 10 q.2)
-
-/-- The ghosts `l` that `σ` keeps. -/
-def svKeep (σ : List (Nat × Sym)) (l : List Nat) : Bool := l.all fun x => sv σ x == .var x
 
 /-- The ghosts a row-loop edge keeps for `RowIn`: the row, its regions' bases, the count, the product. -/
 def rowG : List Nat := [27, 33, 34, 220, 225, 229]
@@ -889,25 +839,7 @@ def cellS (x : Sym) : Sym :=
     (.label ProverAsm.Statement.Build.X64.unwrittenCellLabel)
     (.bin .add .W64 (.load 13 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 x) (.lit 5)))
 
-/-! ## What a lookup leaf's ghosts are -/
-
-/-- Ghost `q.1` after the edge is ghost `q.2` before. -/
-def ren (R : List (Nat × Nat)) : List (Nat × Sym) := R.map fun q => (q.1, .var q.2)
-
-/-- A key of only ghosts and literals. -/
-def varsOnly : Sym → Bool
-  | .var _ => true
-  | .lit _ => true
-  | .bin _ _ a b => varsOnly a && varsOnly b
-  | .un _ _ a => varsOnly a
-  | _ => false
-
-/-- `B`'s new regions' keys (from region 13 on) are the ghosts the edge gives their bases. -/
-def alNew (σ : List (Nat × Sym)) (B : Cut2) : Bool :=
-  B.aliases.all fun q => decide (q.2.1 < 13) || (q.2.2 == 0 && varsOnly q.1 &&
-    match B.rs[q.2.1]? with
-    | some (v, _) => sv σ v == subst σ q.1
-    | none => false)
+/-! ## The lookups' keys -/
 
 /-- `gpow[i]`'s address, `i` the value of `ix`. -/
 def gKey (ix : Sym) : Sym := .bin .add .W64 (.load 7 40 8) (.bin .mul .W64 ix (.lit 8))

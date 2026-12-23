@@ -226,20 +226,20 @@ the row's values (`v` lookup 8's), the ghosts kept and the next row and product 
 theorem to_R (hJ : Start J) {A : Cut2} (hcA : LoopCut A) (h2 : A.rs[2]? = some (19, 24))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + cR.i)) (hok : edgeOk2 (mkσ [] A cR S) A cR 10 S dirtyAll = true)
-    (hkey : keysOk (mkσ [] A cR S) = true) {v x : Sym}
+    (hpc : st'.pc = Host.addrOf (k + cR.i)) (hok : edgeOk2 (mkσ edgeCap [] A cR S) A cR 10 S dirtyAll = true)
+    (hkey : keysOk (mkσ edgeCap [] A cR S) = true) {v x : Sym}
     (hst : Block.storesOk S.mem 0 352 (.var 27) (rowVals v) = true)
-    (hkp : svKeep (mkσ [] A cR S) (17 :: keepG ++ [220, 225]) = true)
-    (hsv : svIs (mkσ [] A cR S) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, x)] = true)
+    (hkp : svKeep (mkσ edgeCap [] A cR S) (17 :: keepG ++ [220, 225]) = true)
+    (hsv : svIs (mkσ edgeCap [] A cR S) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, x)] = true)
     (hw : writesWithin S [(0, 8, frameSize + 8)] = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hD : Done J j 8 g) (hCl : Cells J j 3 g) (hv : v.eval (A.envAt k g st.data) = J.gw j 8)
     (hx : x.eval (A.envAt k g st.data) = J.accW (j + 1)) (hlt : j + 1 < J.len) :
-    At2 k J.m0 8 J.Out H0 cR (RAt J) (gOf (mkσ [] A cR S) (A.envAt k g st.data)) st' := by
+    At2 k J.m0 8 J.Out H0 cR (RAt J) (gOf (mkσ edgeCap [] A cR S) (A.envAt k g st.data)) st' := by
   have hbuf := row_end_buf hcA.toRowCut hA hm hst hRI hD hCl hv
   obtain ⟨⟨hC, h27, hjl, h220, h225, -, -, -⟩, -, -, -, -⟩ := hRI
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
-  have hkp' : keepOk (mkσ [] A cR S) = true := svKeep_sub (l := 17 :: keepG) (l' := [220, 225]) hkp
-  have ek : ∀ y ∈ [220, 225], gOf (mkσ [] A cR S) (A.envAt k g st.data) y = g y := fun y hy =>
+  have hkp' : keepOk (mkσ edgeCap [] A cR S) = true := svKeep_sub (l := 17 :: keepG) (l' := [220, 225]) hkp
+  have ek : ∀ y ∈ [220, 225], gOf (mkσ edgeCap [] A cR S) (A.envAt k g st.data) y = g y := fun y hy =>
     gOf_svKeep hkp (List.mem_cons_of_mem _ (List.mem_append_right _ hy))
   refine enter_cR hJ hA hcA.r0 h2 hcA.r5 (.inr hcA.dirty) hm hpc hok hkp' hkey
     (fun p hp => reads_same hJ hcA.toRowCut hA h22 hp) (fun p hp => rd_leaf hJ hcA.toRowCut hA hm hw h22 hp)
@@ -265,11 +265,11 @@ theorem end_R {n : Nat} (hn : n = 48 ∨ n = 49 ∨ n = 51) (hJ : Start J)
     {A : Cut2} (hcA : LoopCut A) (h2 : A.rs[2]? = some (19, 24))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + cR.i)) (hok : edgeOk2 (mkσ [] A cR S) A cR 10 S dirtyAll = true)
-    (hkey : keysOk (mkσ [] A cR S) = true) {v x : Sym}
+    (hpc : st'.pc = Host.addrOf (k + cR.i)) (hok : edgeOk2 (mkσ edgeCap [] A cR S) A cR 10 S dirtyAll = true)
+    (hkey : keysOk (mkσ edgeCap [] A cR S) = true) {v x : Sym}
     (hst : Block.storesOk S.mem 0 352 (.var 27) (rowVals v) = true)
-    (hkp : svKeep (mkσ [] A cR S) (17 :: keepG ++ [220, 225]) = true)
-    (hsv : svIs (mkσ [] A cR S) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, x)] = true)
+    (hkp : svKeep (mkσ edgeCap [] A cR S) (17 :: keepG ++ [220, 225]) = true)
+    (hsv : svIs (mkσ edgeCap [] A cR S) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, x)] = true)
     (hw : writesWithin S [(0, 8, frameSize + 8)] = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hD : Done J j 8 g) (hCl : Cells J j 3 g) (hv : v.eval (A.envAt k g st.data) = J.gw j 8)
     (hx : x.eval (A.envAt k g st.data) = J.accW (j + 1))
@@ -278,7 +278,7 @@ theorem end_R {n : Nat} (hn : n = 48 ∨ n = 49 ∨ n = 51) (hJ : Start J)
       At2 k J.m0 8 J.Out H0 (node n') (fact J n') g' st'' ∧ μ J n' g' st''.data < μ J n g st.data) st' := by
   have h27 := hRI.1.2.1
   have hjl := hRI.1.2.2.1
-  have e27 : (gOf (mkσ [] A cR S) (A.envAt k g st.data) 27).toNat = j + 1 := by
+  have e27 : (gOf (mkσ edgeCap [] A cR S) (A.envAt k g st.data) 27).toNat = j + 1 := by
     rw [gOf_svIs hsv (List.mem_cons_self ..),
       eval_add64 (x := j) (y := 1) (by rw [eval_var_envAt, ← h27, BitVec.ofNat_toNat, BitVec.setWidth_eq])
         rfl, BitVec.toNat_ofNat]
@@ -310,9 +310,9 @@ theorem to_V {Sc : Nat} (hinv : InvTablesSpec Sc) (hSc : Sc + 8 ≤ J.S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverX64V3Clmul.Field.F64Inv.entryLabel cV.i))
-    (hok : callOk2 (mkσ [100] A cV S) [(.rax, 100)] [] A cV 10 S dirtyAll [] [] = true) {v x : Sym}
+    (hok : callOk2 (mkσ edgeCap [100] A cV S) [(.rax, 100)] [] A cV 10 S dirtyAll [] [] = true) {v x : Sym}
     (hst : Block.storesOk S.mem 0 352 (.var 27) (rowVals v) = true)
-    (hkp : svKeep (mkσ [100] A cV S) (17 :: keepG ++ [220]) = true) (hrdi : S.reg .rdi = some x)
+    (hkp : svKeep (mkσ edgeCap [100] A cV S) (17 :: keepG ++ [220]) = true) (hrdi : S.reg .rdi = some x)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hw : writesWithin S [(0, 0, frameSize + 8)] = true)
     (hborn : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → r ∈ A.born →
       ∀ u < n, ¬ scratch J.m0 J.S (b + BitVec.ofNat 64 u))
@@ -320,9 +320,9 @@ theorem to_V {Sc : Nat} (hinv : InvTablesSpec Sc) (hSc : Sc + 8 ≤ J.S)
     (hv : v.eval (A.envAt k g st.data) = J.gw j 8) (hx : x.eval (A.envAt k g st.data) = J.accW (j + 1))
     (hend : J.len = j + 1) :
     Eventually (step1 Host.exe) (fun st2 => At2 k J.m0 8 J.Out H0 cV (VAt J)
-      (gC (mkσ [100] A cV S) [(.rax, 100)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      (gC (mkσ edgeCap [100] A cV S) [(.rax, 100)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨d0, hpre⟩ := hJ.pre
-  set σ := mkσ [100] A cV S with hσ
+  set σ := mkσ edgeCap [100] A cV S with hσ
   set E := A.envAt k g st.data with hE
   have hbuf1 := row_end_buf hcA.toRowCut hA hm hst hRI hD hCl hv
   have hC := hRI.1.1
@@ -399,9 +399,9 @@ theorem end_V {Sc : Nat} (hinv : InvTablesSpec Sc) (hSc : Sc + 8 ≤ J.S)
     {st st1 : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverX64V3Clmul.Field.F64Inv.entryLabel cV.i))
-    (hok : callOk2 (mkσ [100] A cV S) [(.rax, 100)] [] A cV 10 S dirtyAll [] [] = true) {v x : Sym}
+    (hok : callOk2 (mkσ edgeCap [100] A cV S) [(.rax, 100)] [] A cV 10 S dirtyAll [] [] = true) {v x : Sym}
     (hst : Block.storesOk S.mem 0 352 (.var 27) (rowVals v) = true)
-    (hkp : svKeep (mkσ [100] A cV S) (17 :: keepG ++ [220]) = true) (hrdi : S.reg .rdi = some x)
+    (hkp : svKeep (mkσ edgeCap [100] A cV S) (17 :: keepG ++ [220]) = true) (hrdi : S.reg .rdi = some x)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hw : writesWithin S [(0, 0, frameSize + 8)] = true)
     (hborn : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → r ∈ A.born →
       ∀ u < n, ¬ scratch J.m0 J.S (b + BitVec.ofNat 64 u))

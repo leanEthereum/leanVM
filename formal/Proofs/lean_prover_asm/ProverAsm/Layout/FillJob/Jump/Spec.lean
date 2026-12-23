@@ -52,7 +52,7 @@ theorem e_done {k : Nat} {J : Job} {d0 : DataMem}
     (fun _ h => h) hA.kept hrsp hdf hrt ?_ ?_ ?_⟩
   · refine hA.frame.mono fun a h => ?_
     rcases h with h | h | h | h
-    · exact (dirty_cases hA rfl rfl rfl h22 hfnw htnw h).elim .inl fun h => .inr (.inl h)
+    · exact (dirty_cases (t := 5) hA rfl rfl rfl h22 hfnw htnw h).elim .inl fun h => .inr (.inl h)
     · exact h.elim
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))

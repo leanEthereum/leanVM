@@ -405,7 +405,7 @@ theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
     · exact absurd (by rw [show J.a.prog.size = (J.r j).pc by omega]) h2
   obtain ⟨hmap, hnw, -⟩ := hops _ hlt
   set E := cR.envAt k g st.data
-  set σ := mkσ [] cR cO wR.S3
+  set σ := mkσ edgeCap [] cR cO wR.S3
   have hkp : keepOk σ = true := keepOk_of kp_cR_cO (by decide)
   have ek := fun x (hx : x ∈ [27, 28, 32, 33, 220, 225] ++ 17 :: keepG) =>
     gOf_svKeep kp_cR_cO hx (c := cR) (kk := k) (g := g) (d := st.data)

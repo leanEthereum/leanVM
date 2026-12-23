@@ -50,18 +50,18 @@ count. -/
 theorem to_C3 (hJ : Start J) {A : Cut2} (hcA : LoopCut A) (h6 : A.rs[6]? = some (23, 24))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + cC3.i)) (hok : edgeOk2 (mkσ [] A cC3 S) A cC3 13 S dirtyAll = true)
-    {R : List (Nat × Nat)} (hR : svIs (mkσ [] A cC3 S) (ren R) = true) {vS : Sym}
-    (hX : svIs (mkσ [] A cC3 S) [(35, .label unwrittenCellLabel), (205, vS), (112, odS), (101, .load 6 16 8)] = true)
-    (hal : alNew (mkσ [] A cC3 S) cC3 = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
+    (hpc : st'.pc = Host.addrOf (k + cC3.i)) (hok : edgeOk2 (mkσ edgeCap [] A cC3 S) A cC3 13 S dirtyAll = true)
+    {R : List (Nat × Nat)} (hR : svIs (mkσ edgeCap [] A cC3 S) (ren R) = true) {vS : Sym}
+    (hX : svIs (mkσ edgeCap [] A cC3 S) [(35, .label unwrittenCellLabel), (205, vS), (112, odS), (101, .load 6 16 8)] = true)
+    (hal : alNew (mkσ edgeCap [] A cC3 S) cC3 = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (h115 : g 115 = BitVec.ofNat 64 (J.idx j 1)) (h112 : g 112 = BitVec.ofNat 64 (J.idx j 3))
     (hc : pgS.eval (A.envAt k g st.data) = true) (hv : vS.eval (A.envAt k g st.data) = J.gw j 4)
-    (hD : Done J j 4 (gOf (mkσ [] A cC3 S) (A.envAt k g st.data)))
-    (hCl : Cells J j 1 (gOf (mkσ [] A cC3 S) (A.envAt k g st.data)))
-    (hPd : Pend J j (cPend 3) (gOf (mkσ [] A cC3 S) (A.envAt k g st.data))) :
-    At2 k J.m0 8 J.Out H0 cC3 (CAt J 3) (gOf (mkσ [] A cC3 S) (A.envAt k g st.data)) st' := by
-  set σ := mkσ [] A cC3 S
+    (hD : Done J j 4 (gOf (mkσ edgeCap [] A cC3 S) (A.envAt k g st.data)))
+    (hCl : Cells J j 1 (gOf (mkσ edgeCap [] A cC3 S) (A.envAt k g st.data)))
+    (hPd : Pend J j (cPend 3) (gOf (mkσ edgeCap [] A cC3 S) (A.envAt k g st.data))) :
+    At2 k J.m0 8 J.Out H0 cC3 (CAt J 3) (gOf (mkσ edgeCap [] A cC3 S) (A.envAt k g st.data)) st' := by
+  set σ := mkσ edgeCap [] A cC3 S
   set E := A.envAt k g st.data
   have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
   have ek : ∀ x ∈ lkKeep, gOf σ E x = g x := fun x hx =>
@@ -100,19 +100,19 @@ the pages' count. -/
 theorem to_C2 (hJ : Start J) {A : Cut2} (hcA : LoopCut A) (h6 : A.rs[6]? = some (23, 24))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + cC2.i)) (hok : edgeOk2 (mkσ [] A cC2 S) A cC2 13 S dirtyAll = true)
-    {R : List (Nat × Nat)} (hR : svIs (mkσ [] A cC2 S) (ren R) = true) {vS : Sym}
-    (hX : svIs (mkσ [] A cC2 S) [(35, .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16L odS) (.lit 8))),
+    (hpc : st'.pc = Host.addrOf (k + cC2.i)) (hok : edgeOk2 (mkσ edgeCap [] A cC2 S) A cC2 13 S dirtyAll = true)
+    {R : List (Nat × Nat)} (hR : svIs (mkσ edgeCap [] A cC2 S) (ren R) = true) {vS : Sym}
+    (hX : svIs (mkσ edgeCap [] A cC2 S) [(35, .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16L odS) (.lit 8))),
       (205, vS), (112, odS), (101, .load 6 16 8)] = true)
-    (hal : alNew (mkσ [] A cC2 S) cC2 = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
+    (hal : alNew (mkσ edgeCap [] A cC2 S) cC2 = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (h115 : g 115 = BitVec.ofNat 64 (J.idx j 1)) (h112 : g 112 = BitVec.ofNat 64 (J.idx j 3))
     (hc : pgS.eval (A.envAt k g st.data) = false) (hv : vS.eval (A.envAt k g st.data) = J.gw j 4)
-    (hD : Done J j 4 (gOf (mkσ [] A cC2 S) (A.envAt k g st.data)))
-    (hCl : Cells J j 1 (gOf (mkσ [] A cC2 S) (A.envAt k g st.data)))
-    (hPd : Pend J j (cPend 2) (gOf (mkσ [] A cC2 S) (A.envAt k g st.data))) :
-    At2 k J.m0 8 J.Out H0 cC2 (CAt J 2) (gOf (mkσ [] A cC2 S) (A.envAt k g st.data)) st' := by
-  set σ := mkσ [] A cC2 S
+    (hD : Done J j 4 (gOf (mkσ edgeCap [] A cC2 S) (A.envAt k g st.data)))
+    (hCl : Cells J j 1 (gOf (mkσ edgeCap [] A cC2 S) (A.envAt k g st.data)))
+    (hPd : Pend J j (cPend 2) (gOf (mkσ edgeCap [] A cC2 S) (A.envAt k g st.data))) :
+    At2 k J.m0 8 J.Out H0 cC2 (CAt J 2) (gOf (mkσ edgeCap [] A cC2 S) (A.envAt k g st.data)) st' := by
+  set σ := mkσ edgeCap [] A cC2 S
   set E := A.envAt k g st.data
   have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
   have ek : ∀ x ∈ lkKeep, gOf σ E x = g x := fun x hx =>

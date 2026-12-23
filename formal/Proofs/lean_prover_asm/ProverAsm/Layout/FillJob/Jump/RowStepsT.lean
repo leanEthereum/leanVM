@@ -92,23 +92,23 @@ theorem to_M {Sc : Nat} (hcl : ClmulSpec Sc) (hSc : Sc + 8 ≤ J.S) (hJ : Start 
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k J.m0 8 J.Out H0 (lkCut i .T) (LkAt J i .T) g st)
     {S : SState} (hm : Match ((lkCut i .T).envAt k g st.data) S st1.data)
     (hpc : Stop.Ok ((lkCut i .T).envAt k g st.data) k st1 (.call clmulLabel (lkCut i .M).i))
-    (hok : callOk2 (mkσ [100, 102] (lkCut i .T) (lkCut i .M) S) [(.rax, 100), (.rdx, 102)] []
+    (hok : callOk2 (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) [(.rax, 100), (.rdx, 102)] []
       (lkCut i .T) (lkCut i .M) 13 S dirtyAll [] [] = true)
-    {R : List (Nat × Nat)} (hR : svIs (mkσ [100, 102] (lkCut i .T) (lkCut i .M) S) (ren R) = true)
+    {R : List (Nat × Nat)} (hR : svIs (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) (ren R) = true)
     (hrdi : S.reg .rdi = some (.load 13 0 8)) (hrsi : S.reg .rsi = some (.load 14 0 8))
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hwb : writesWithin S [(0, 0, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hF : LkFact J j i .T g st.data)
-    (hD : Done J j i (gOf (mkσ [100, 102] (lkCut i .T) (lkCut i .M) S) ((lkCut i .T).envAt k g st.data)))
+    (hD : Done J j i (gOf (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) ((lkCut i .T).envAt k g st.data)))
     (hCl : Cells J j (if i < 5 then 1 else 3)
-      (gOf (mkσ [100, 102] (lkCut i .T) (lkCut i .M) S) ((lkCut i .T).envAt k g st.data)))
+      (gOf (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) ((lkCut i .T).envAt k g st.data)))
     (hPd : Pend J j (pendOf i .M)
-      (gOf (mkσ [100, 102] (lkCut i .T) (lkCut i .M) S) ((lkCut i .T).envAt k g st.data))) :
+      (gOf (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) ((lkCut i .T).envAt k g st.data))) :
     Eventually (step1 Host.exe) (fun st2 => At2 k J.m0 8 J.Out H0 (lkCut i .M) (LkAt J i .M)
-      (gC (mkσ [100, 102] (lkCut i .T) (lkCut i .M) S) [(.rax, 100), (.rdx, 102)] []
+      (gC (mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S) [(.rax, 100), (.rdx, 102)] []
         ((lkCut i .T).envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨d0, hpre⟩ := hJ.pre
-  set σ := mkσ [100, 102] (lkCut i .T) (lkCut i .M) S with hσ
+  set σ := mkσ edgeCap [100, 102] (lkCut i .T) (lkCut i .M) S with hσ
   set E := (lkCut i .T).envAt k g st.data with hE
   have hwf : writesWithin S [(0, 0, frameSize + 8)] = true :=
     writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
