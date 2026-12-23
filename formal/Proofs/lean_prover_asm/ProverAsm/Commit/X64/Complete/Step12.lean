@@ -31,7 +31,7 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After the climb**: the unit's division, to `c15` or a panic. -/
-theorem c12_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st := by
@@ -193,7 +193,7 @@ theorem c12_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
     rw [← hu, ← hxd] at *
     refine ⟨⟨(df_leaf hm).trans hdf, by rw [e42]; exact h42, fuel, stc, by rw [e21, e22, e20]; exact hG,
       by rw [e23, e20]; exact h23, by rw [e24, e21, e23]; exact h24, Nat.le_refl _,
-      by rw [e21, e22, e20, e23]; exact hp.mem_tr hN hM hs, by rw [e21, e22, e20, e23]; exact Pre.fr_tr hF hs⟩,
+      by rw [e21, e22, e20, e23]; exact hp.mem_tr hN hM hs, by rw [e21, e22, e20, e23]; exact PreC.fr_tr hF hs⟩,
       by rw [g31, e24], by rw [g32, e24], by rw [g33, e22, e23], by rw [g40, g33, g31],
       by rw [g41, g33, g31], g34, by rw [g35, e24], by rw [g36, e24]⟩
   refine At2.walk hk hA1 (cuts := cuts) (jt := jumpTable code) w12 ⟨trivial, trivial, trivial, trivial⟩

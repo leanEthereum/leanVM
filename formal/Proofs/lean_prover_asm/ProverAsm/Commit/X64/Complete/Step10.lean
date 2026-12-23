@@ -121,9 +121,9 @@ end
 section
 variable [Host] {k : Nat} {c : Call}
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 /-- The nodes' buffer is off the stack. -/
@@ -140,11 +140,11 @@ theorem ctr : ∀ a, c.Ctr a → ¬scratch c.m0 c.S a ∧ ¬InRange c.np (32 * c
     rw [Call.rs_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
   exact not_inRange_of_apart' (hp.pw'.2.1 _ hr) (hp.np_facts.1) (hp.offStack hr').1 hin hc
 
-end Pre
+end PreC
 
 /-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
 `level + t`, to `c10r`. -/
-theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
@@ -185,7 +185,7 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
   -- The call's state.
   have hs := hp.frame_leaf hA rfl hm e10_ww
   have hM1 := hp.mem_tr hN hM hs
-  have hF1 := Pre.fr_tr hF hs
+  have hF1 := PreC.fr_tr hF hs
   have hk1 : Kept c.m0.dmem s.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hdf1 : s.data.df = false := (df_leaf hm).trans hdf
   obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := w10_regs

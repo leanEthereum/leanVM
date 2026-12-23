@@ -77,9 +77,9 @@ end Call
 section
 variable [Host] {k : Nat} {c : Call}
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 /-- Two levels' counters' boxes are apart. -/
@@ -147,12 +147,12 @@ theorem done {stc : Builder} {s : MachineState} (hM : c.Mem stc s.data) (hF : c.
     (hsv : Saved c.m0 s.data) (hdf : s.data.df = false) : c.Done s := by
   obtain ⟨h, hN, -, -, -⟩ := hp.shape
   subst ht
-  exact ⟨hpc, hrsp, hp.builderAt_of hN hM hF hsv.2, hdf, Pre.frame_of hM.1 hF, hsv⟩
+  exact ⟨hpc, hrsp, hp.builderAt_of hN hM hF hsv.2, hdf, PreC.frame_of hM.1 hF, hsv⟩
 
-end Pre
+end PreC
 
 /-- **A leaf of the arrival's walk** changes memory only on the stack and in the unit's counter. -/
-theorem Pre.frame_leafX (hp : Pre c) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+theorem PreC.frame_leafX (hp : PreC c) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cX P g st) {Sy : SState} {d' : MachineData}
     (hm : Match (cX.envAt k g st.data) Sy d') (hw : writesWithin Sy limX = true) (a : BitVec 64)
     (ha : ¬scratch c.m0 c.S a) (hc : ¬InRange (g 39) 8 a) : d'.dmem.get? a = st.data.dmem.get? a := by
@@ -185,7 +185,7 @@ theorem Pre.frame_leafX (hp : Pre c) {P : (Nat → BitVec 64) → MachineData �
 
 /-- **The unit's arrival**: the counter's `lock xadd`; not the unit's last arrival, the return; else the
 unit's own climb (`c8`, a round fewer) or the whole level's (`c2`). -/
-theorem cX_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem cX_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cX c.PX g st) :
     Eventually (step1 Host.exe) (fun s => c.Done s ∨
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ c.rnd g' < c.rnd g) ∨

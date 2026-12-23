@@ -65,14 +65,14 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- The climb's levels left: at most `62`. -/
-theorem Pre.p10_29 (hp : Pre c) {g : Nat → BitVec 64} {d : MachineData} (h : c.P10 g d) :
+theorem PreC.p10_29 (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h : c.P10 g d) :
     (g 29).toNat ≤ 62 := by
   obtain ⟨t, ⟨-, -, fuel, stc, hG, h23, -⟩, -, -, h29, -⟩ := h
   obtain ⟨-, hh, -, -, hH⟩ := hp.group_bounds hG
   omega
 
 /-- **A step of `complete`**: from each cut to the return, a stop, or a cut of smaller measure. -/
-theorem complete_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) (j : Nat)
+theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
@@ -153,10 +153,10 @@ theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
     (hS : fsz + hashManyStack S0 ≤ S) : CompleteSpec S 4 := by
   intro st np up ups fp level first n m hpre
   let c : Call := ⟨S, S0, m, st, np, up, ups, fp, level, first, n⟩
-  have hp : Pre c := ⟨hpre, hS⟩
+  have hp : Pre c := Pre.of hpre hS
   have hl : Kraken.label! completeLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  have hstep := complete_step hk hp hHM
+  have hstep := complete_step hk hp.toPreC hHM
   refine Eventually.mono (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => h
   rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩
   · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep

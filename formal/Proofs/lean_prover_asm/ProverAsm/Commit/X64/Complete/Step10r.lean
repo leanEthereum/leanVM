@@ -25,7 +25,7 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After a level of the climb**: the next level, one fewer left, or the climb's end. -/
-theorem c10r_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) ∨
@@ -55,7 +55,7 @@ theorem c10r_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e10r_cov h)) .inr) ?_,
       ⟨rfl, rfl, rfl⟩, by show (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat < _; omega⟩)
     refine ⟨t + 1, ⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, h23, h24, htH, hp.mem_tr hN hM hs,
-      Pre.fr_tr hF hs⟩, hL, h27, ?_, ?_⟩
+      PreC.fr_tr hF hs⟩, hL, h27, ?_, ?_⟩
     · show t + 1 + (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat = (g 23).toNat
       omega
     · show 0 < (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat
@@ -80,7 +80,7 @@ theorem c10r_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st 
       exact hp.mem_tr hN hM hs
     · show c.Fr (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat) s.data
       rw [← ht]
-      exact Pre.fr_tr hF hs
+      exact PreC.fr_tr hF hs
 
 end
 

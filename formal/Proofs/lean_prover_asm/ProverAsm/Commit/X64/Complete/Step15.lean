@@ -39,9 +39,9 @@ theorem Call.ctr_X {c : Call} {a : BitVec 64} (h : c.Ctr a) : c.X a := by
 section
 variable [Kraken.Labels] {c : Call}
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 /-- **Unit `u`'s counter at level `L`**: its address, not wrapping, apart from the stack, the builder and
@@ -79,7 +79,7 @@ theorem ctr_in {L u : Nat} (hL : L < c.ups.length) (hu : u < unitCount c.st L) {
   rw [inRange_iff hbox]
   omega
 
-end Pre
+end PreC
 
 end
 
@@ -87,7 +87,7 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After the division**: the unit's index in bounds, to the `lock xadd`; else a panic. -/
-theorem c15_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem c15_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g st) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ Keep g g') st := by
@@ -187,7 +187,7 @@ theorem c15_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
     subst hq
     rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     rfl
-  · refine ⟨⟨⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, h23, h24, Nat.le_refl _, hM', Pre.fr_tr hF hs⟩,
+  · refine ⟨⟨⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, h23, h24, Nat.le_refl _, hM', PreC.fr_tr hF hs⟩,
       h31, h32, h33, h40, h41, h34, h35, h36⟩, l20, ?_, hidx, g39⟩
     show (BinOp.apply .shr .W64 (g 20) (g 23)).toNat = _
     exact shr_toNat _ h23lt

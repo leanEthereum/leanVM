@@ -28,9 +28,9 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {c : Call}
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 /-- A group's bounds: its level below the root, its height within the level's. -/
@@ -78,10 +78,10 @@ theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec
   load_byte (regions_b h1 hg5 d) (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi =>
     hp.ro_kept hN hst hF (c.ro_p (by simp only [builderBytes]; omega)))
 
-end Pre
+end PreC
 
 /-- **From the outer loop's head**, to the climb's loop or after it. -/
-theorem c8_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st := by
@@ -128,7 +128,7 @@ theorem c8_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : 
       exact hp.mem_tr hN hM hs
     · show c.Fr (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (hSym.eval _).toNat) s.data
       rw [hHv, hH0]
-      exact Pre.fr_tr hF hs
+      exact PreC.fr_tr hF hs
   · -- the climb's loop, no level climbed yet
     have hc1 : (!(CmpOp.apply .ult .W64 (g 21) (lhSym.eval (c8.envAt k g st.data)))) = false := hc.1
     rw [hcond] at hc1
@@ -139,7 +139,7 @@ theorem c8_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_10_cov h)) .inr) ?_,
       rfl, rfl, rfl⟩)
     refine ⟨0, ⟨(df_leaf hm).trans hdf, h42, fuel, stc, hG, hHv, ?_, Nat.zero_le _, hp.mem_tr hN hM hs,
-      Pre.fr_tr hF hs⟩, ⟨hnp, ?_, twoNSym_eval h42 hNlt, (Nat.add_zero _).symm, Nat.shiftRight_zero.symm⟩,
+      PreC.fr_tr hF hs⟩, ⟨hnp, ?_, twoNSym_eval h42 hNlt, (Nat.add_zero _).symm, Nat.shiftRight_zero.symm⟩,
       Nat.shiftRight_zero.symm, Nat.zero_add _, ?_⟩
     · show (lhSym.eval _).toNat = (g 21).toNat + (hSym.eval _).toNat
       rw [hLH, hHv]

@@ -140,9 +140,9 @@ theorem entry_regions {m0 d : MachineData} :
   show [(g0 m0 17, fsz + 8), (g0 m0 5, 328)] = _
   rw [g0_17, show (5 : Nat) = Reg64.rdi.idx from rfl, g0_reg]
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 theorem stack_facts : c.S ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -318,7 +318,7 @@ theorem frame_leaf {c' : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
   simp only at h1 h2
   omega
 
-end Pre
+end PreC
 
 end
 

@@ -48,7 +48,7 @@ theorem Call.whole_shape {stc : Builder} {L n h : Nat} (hN : c.N = 2 ^ h)
   exact ⟨hL, hn.trans (shiftRight_two_pow hN hL)⟩
 
 /-- **The whole level's climb**: no level, the return; else the loop. -/
-theorem c2_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st := by
@@ -91,7 +91,7 @@ theorem c2_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : 
     obtain ⟨hpc', hrsp, hsv, -⟩ := At2.exit hA hm hpc e2_exit
     obtain ⟨hres, -⟩ := hW
     rw [hlogn, h0] at hres
-    exact .done _ (.inr (.inl (hp.done (hp.mem_tr hN hM hs) (Pre.fr_tr hF hs) hres hpc' hrsp hsv
+    exact .done _ (.inr (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
       ((df_leaf hm).trans hdf))))
   · -- the loop
     have hc1 : (!(CmpOp.apply .ult .W64 (g 21) (BinOp.apply .add .W64 (logSym.eval (c2.envAt k g st.data))
@@ -110,7 +110,7 @@ theorem c2_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : 
       e2_5_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e2_5_cov h)) .inr) ?_,
       rfl, rfl, rfl⟩))
-    refine ⟨0, ⟨(df_leaf hm).trans hdf, h42, stc, hW, Nat.zero_le _, hp.mem_tr hN hM hs, Pre.fr_tr hF hs⟩,
+    refine ⟨0, ⟨(df_leaf hm).trans hdf, h42, stc, hW, Nat.zero_le _, hp.mem_tr hN hM hs, PreC.fr_tr hF hs⟩,
       ⟨hnp, aSym_eval h42 hNlt hc264 (by omega), twoNSym_eval h42 hNlt, (Nat.add_zero _).symm,
         Nat.shiftRight_zero.symm⟩, ?_, ?_⟩
     · show 0 + (logSym.eval _).toNat = Nat.log2 (g 20).toNat
@@ -119,7 +119,7 @@ theorem c2_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : 
       rw [hlog]; exact hpos
 
 /-- **A level of the whole level's climb**: `hash_many_from_state_uninit` climbs level `L + t`, to `c5r`. -/
-theorem c5_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
@@ -150,7 +150,7 @@ theorem c5_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g :
     ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hs := hp.frame_leaf hA rfl hm e5_ww
   have hM1 := hp.mem_tr hN hM hs
-  have hF1 := Pre.fr_tr hF hs
+  have hF1 := PreC.fr_tr hF hs
   have hk1 : Kept c.m0.dmem s.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hdf1 : s.data.df = false := (df_leaf hm).trans hdf
   obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := w5_regs
@@ -301,7 +301,7 @@ theorem c5_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g :
         by rw [e28, e20]⟩, by rw [e29, e20]; exact h29, by rw [e29]; exact h29p⟩
 
 /-- **After a level of the whole level's climb**: the next level, one fewer left, or the return. -/
-theorem c5r_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st : MachineState}
+theorem c5r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g st) :
     Eventually (step1 Host.exe) (fun s => c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) st := by
@@ -329,7 +329,7 @@ theorem c5r_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
       e5r_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e5r_cov h)) .inr) ?_,
       ⟨rfl, rfl, rfl⟩, by show (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat < _; omega⟩)
-    refine ⟨t + 1, ⟨(df_leaf hm).trans hdf, h42, stc, hW, htl, hp.mem_tr hN hM hs, Pre.fr_tr hF hs⟩, hL, ?_, ?_⟩
+    refine ⟨t + 1, ⟨(df_leaf hm).trans hdf, h42, stc, hW, htl, hp.mem_tr hN hM hs, PreC.fr_tr hF hs⟩, hL, ?_, ?_⟩
     · show t + 1 + (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat = Nat.log2 (g 20).toNat
       omega
     · show 0 < (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat
@@ -343,7 +343,7 @@ theorem c5r_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
     obtain ⟨hpc', hrsp, hsv, -⟩ := At2.exit hA hm hpc e5r_exit
     obtain ⟨hres, -⟩ := hW
     rw [show Nat.log2 (g 20).toNat = t + 1 by omega] at hres
-    exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (Pre.fr_tr hF hs) hres hpc' hrsp hsv
+    exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
       ((df_leaf hm).trans hdf)))
 
 end
