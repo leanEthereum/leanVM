@@ -20,7 +20,7 @@ public import ProverAsm.Bus.X64.Products.Step
   (`LayersAt`, ghosts `120 + 3 t` on); `PRt`, `rt`'s, with the transcript as at the entry.
 - `PR.stack`: `PR` across writes to the stack (the frame, the local area, the return slot), its
   ghosts kept: every byte it reads is the runtime's at the entry, not data memory then, an
-  argument's, the round constants' or in a block handed out during the call (`new_not_stack`,
+  argument's, the round constants' or in a block handed out during the call (`Products.new_not_stack`,
   `regions_not_stack`).
 -/
 
@@ -120,20 +120,6 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 open ProverAsm.Transcript.X64Tier (BytesAt.keep FsAt.keep VecHdrAt.keep BytesVecAt.keep BlocksLive.keep)
-
-/-- **A byte the runtime owned at the entry, or not data memory then**, is off the stack. -/
-theorem new_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
-    (h : σ0.own x ∨ Unm m0 x) : ¬scratchRet m0 S x := by
-  intro hsr
-  have hst := pre_stack hpre
-  rcases h with h | h
-  · exact (pre_rt hpre).2.2.2.1 x hsr h
-  · obtain ⟨h1, h2⟩ := (scratchRet_iff hst).mp hsr
-    have hm : (m0.dmem.get? x).isSome := by
-      simpa using stack_mapped hst (b := x) (n := 1) h1 (by omega) 0 (by omega)
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at hm
-    cases hm
 
 omit [Host] in
 theorem UsizeAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {x : BitVec 64} {n : Nat} (h : UsizeAt d x n)
