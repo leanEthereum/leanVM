@@ -115,16 +115,16 @@ theorem w_cBk1_K : quietChk σBK (cBk 1) (cK 1) 8 w_cBk1.S2 = true := by heavy_d
 
 theorem w_cBk2_K : quietChk σBK (cBk 2) (cK 2) 8 w_cBk2.S2 = true := by heavy_decide
 
-/-- An owned block's offset's address (ghost 97). -/
-def σW (s : Nat) : List (Nat × Sym) := [(97, offAddr s)]
+/-- The owner entry's table's address (ghost 132), 8 bytes past its tag. -/
+def σW : List (Nat × Sym) := [(132, addS (.var 90) (.lit 8))]
 
-/-- `cBk s`'s walk's leaf at an owned block (`S3`, as the panic): `cOw0 s`, an edge that writes nothing, regions 9
-(the owner entry, now 24 bytes) and 10 (the block's offset) new. -/
-theorem w_cBk0_W : quietChk (σW 0) (cBk 0) (cOw0 0) 9 w_cBk0.S3 = true := by heavy_decide
+/-- `cBk s`'s walk's leaf at an owned block (`S3`, as the panic): `cOw s`, an edge that writes nothing, region 9
+(the entry's table) new. -/
+theorem w_cBk0_W : quietChk σW (cBk 0) (cOw 0) 9 w_cBk0.S3 = true := by heavy_decide
 
-theorem w_cBk1_W : quietChk (σW 1) (cBk 1) (cOw0 1) 9 w_cBk1.S3 = true := by heavy_decide
+theorem w_cBk1_W : quietChk σW (cBk 1) (cOw 1) 9 w_cBk1.S3 = true := by heavy_decide
 
-theorem w_cBk2_W : quietChk (σW 2) (cBk 2) (cOw0 2) 9 w_cBk2.S3 = true := by heavy_decide
+theorem w_cBk2_W : quietChk σW (cBk 2) (cOw 2) 9 w_cBk2.S3 = true := by heavy_decide
 
 /-- The next block's ghosts: its address 40 bytes on (85), its index one more (81), its owner entry (90). -/
 def σN : List (Nat × Sym) :=
@@ -159,6 +159,26 @@ sym_walk w_cOw0 := run code jumpTargets cutsB (cOw 0).i (cOw 0).S
 sym_walk w_cOw1 := run code jumpTargets cutsB (cOw 1).i (cOw 1).S
 
 sym_walk w_cOw2 := run code jumpTargets cutsB (cOw 2).i (cOw 2).S
+
+/-- The owner entry's column's address (ghost 133), the block's offset's (97), the table (98). -/
+def σF (s : Nat) : List (Nat × Sym) := [(133, addS (.var 132) (.lit 8)), (97, offAddr s), (98, .load 9 0 8)]
+
+/-- `cOw s`'s walk: the panic at too many bits (`S0`), `cOf s` (`S1`, regions 9 and 10 new). -/
+def cOwChk (s : Nat) (S0 S1 : SState) : Bool :=
+  Forms.stopChk S0 && edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO &&
+    ((cOw s).dirty ++ limO).all (covered (σF s) [] (cOw s) (cOf s))
+
+theorem w_cOw0_ok : cOwChk 0 w_cOw0.S0 w_cOw0.S1 = true := by heavy_decide
+
+theorem w_cOw1_ok : cOwChk 1 w_cOw1.S0 w_cOw1.S1 = true := by heavy_decide
+
+theorem w_cOw2_ok : cOwChk 2 w_cOw2.S0 w_cOw2.S1 = true := by heavy_decide
+
+sym_walk w_cOf0 := run code jumpTargets cutsB (cOf 0).i (cOf 0).S
+
+sym_walk w_cOf1 := run code jumpTargets cutsB (cOf 1).i (cOf 1).S
+
+sym_walk w_cOf2 := run code jumpTargets cutsB (cOf 2).i (cOf 2).S
 
 sym_walk w_cA0 := run code jumpTargets cutsB (cA 0).i (cA 0).S
 

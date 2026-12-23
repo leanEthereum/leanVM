@@ -82,9 +82,6 @@ def blkW : List Write := [⟨8, 8, 8, .var 91⟩, ⟨8, 16, 8, .var 92⟩, ⟨8,
 /-- The address of the owner entry `owners[s][b]`. -/
 def ownerAddr : Sym := addS (.var 88) (mulS (addS (.var 81) (mulS (.var 81) (.lit 2))) (.lit 8))
 
-/-- The owner entry's table and first column, region 8. -/
-def ownerW : List Write := [⟨9, 8, 8, .var 98⟩, ⟨9, 16, 8, .var 99⟩]
-
 /-- **The blocks loop's head** (4871) at side `s`. -/
 def cH (s : Nat) : Cut2 := bCut s 4871 (.var 85) [] [] []
 
@@ -100,20 +97,28 @@ def cBk0 (s : Nat) : Cut2 := { cBk s with words := (cD s).words ++ blockConstW s
 /-- The address of the block's offset, `offsets[b]` of side `s`'s layout. -/
 def offAddr (s : Nat) : Sym := addS (.var (43 + 4 * s)) (mulS (.var 81) (.lit 8))
 
-/-- **An owned block** (4892), its index checked against the layout's offsets: region 9 the owner entry, all 24
-bytes (a `Some`), and region 10 the block's offset (8 bytes, born: the layout's offsets are a block the code
-allocated), both new at the edge from `cBk s` and read-only; RBP `κ`, RAX three times the index. -/
+/-- **An owned block** (4892), its index checked against the layout's offsets: region 9 the owner entry's table
+(its 8 bytes past the tag, ghost 132; read-only, new at the edge from `cBk s`); RBP `κ`, RAX three times the
+index. The entry's 24 bytes need not be one range that does not wrap (`OwnersAt` bounds the owners only), so each
+of its words is a region of its own, at its own cut. -/
 def cOw (s : Nat) : Cut2 :=
-  bCut s 4892 (.ptr 8 0) [(85, 40), (90, 24), (97, 8)]
-    [(.rbp, .var 93), (.rax, addS (.var 81) (mulS (.var 81) (.lit 2)))] (blkW ++ ownerW) [8, 9, 10]
-    [(ownerAddr, 9, 0), (offAddr s, 10, 0)] [10]
-
-/-- `cOw s` as the edge from `cBk s` reaches it: without the owner entry's words (region 9 is new there, its bytes
-the facts'). -/
-def cOw0 (s : Nat) : Cut2 := { cOw s with words := (cD s).words ++ blockConstW s ++ blockVarW (.ptr 8 0) ++ blkW }
+  bCut s 4892 (.ptr 8 0) [(85, 40), (132, 8)]
+    [(.rbp, .var 93), (.rax, addS (.var 81) (mulS (.var 81) (.lit 2)))] blkW [8, 9] [(ownerAddr, 9, -8)]
 
 /-- `μ - κ`, the selector's bit count. -/
 def selN : Sym := .bin .sub .W64 (.var 56) (.var 93)
+
+/-- The selector's bits' bytes, `24 (μ - κ)`. -/
+def sel24 : Sym := addS (mulS selN (.lit 8)) (mulS (mulS selN (.lit 8)) (.lit 2))
+
+/-- **The owner entry's first column** (4903), the bits' count checked: region 9 the entry's column (16 bytes past
+its tag, ghost 133), 10 the block's offset (8 bytes, born: the layout's offsets are a block the code allocated),
+both read-only and new at the edge from `cOw s`; RBP `κ`, R12 `μ - κ`, R13 the table (ghost 98), RAX the entry's
+address; the bits' bytes at `192`. -/
+def cOf (s : Nat) : Cut2 :=
+  bCut s 4903 (.ptr 8 0) [(85, 40), (133, 8), (97, 8)]
+    [(.rbp, .var 93), (.r12, selN), (.r13, .var 98), (.rax, ownerAddr)] (blkW ++ [slotW 192 sel24]) [8, 9, 10]
+    [(ownerAddr, 9, -16), (offAddr s, 10, 0)] [10]
 
 /-- The owned block's words from the selector on: the table's first column (`232`), the selector's bits' buffer
 (`584`) and count (`704`). -/
@@ -307,7 +312,8 @@ def quietChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) : Bool
   edgeOk2 σ A B p S [] && (A.dirty ++ []).all (covered σ [] A B) && S.mem.isEmpty
 
 /-- The cuts of the blocks loop's walks. -/
-def cutsB : List Nat := cuts ++ [4806, 4882, 4892, 5026, 5071, 4950, 4955, 4967, 4977, 5006, 5093, 5257, 5264]
+def cutsB : List Nat :=
+  cuts ++ [4806, 4882, 4892, 4903, 5026, 5071, 4950, 4955, 4967, 4977, 5006, 5093, 5257, 5264]
 
 end
 
