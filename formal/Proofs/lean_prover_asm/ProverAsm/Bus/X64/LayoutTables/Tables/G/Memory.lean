@@ -37,10 +37,12 @@ records `r0` (the `Flushes` `f` at the frame's `r0.fo`), the values `vs` at the 
 freed, the values kept (`g_rows`). -/
 theorem g_memory (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
-    (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG)
+    (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) (hborn : ∀ j ∈ A.born, j = 6)
-    (h6 : ∀ g, (A.regions g)[6]? = some (g 22, 624)) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
-    {r0 : GRecs} {f : FlushesRs} (hfl0 : r0.fl = some f) {vs : Vector FormRs 3} {ov : Nat}
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
+    (h6 : ∀ g, (A.regions g)[6]? = some (g 22, rbSize r0.buf)) {f : FlushesRs} (hfl0 : r0.fl = some f)
+    {vs : Vector FormRs 3} {ov : Nat}
     {fA : FormRs} {oa cnt : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call memoryLabel B.i))
@@ -99,7 +101,8 @@ theorem g_memory (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
     (pull := (rowOf (({} : FlushesRs).memory fA cnt vs)).2)
     (X := fun s => formBlocks ((s.forms.drop 3).headD none))
     (sk := fun s => { s with forms := s.forms.take 3 }) (ws := [(oa, 24)])
-    (fun σ s => hmem _ 0 σ _ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn hfl0 rfl rfl rfl hA hm
+    (fun σ s => hmem _ 0 σ _ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
+    hfl0 rfl rfl rfl rfl hA hm
     hpc hF (fun s hat => ?_) (fun s hat j hj b sz hb i hi => ?_)
     (fun w hw' => (hw w (by simp at hw' ⊢; tauto)).2.1) hok hcv hrsp hrec hrec2
     hg (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun σ s d2 hq => ?_)
@@ -114,22 +117,21 @@ theorem g_memory (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
     obtain rfl := hborn j hj
     rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨_, List.mem_cons_self, inRange_add hi⟩
+    exact GRecs.rb_born hi
   · -- `memory`'s precondition
     obtain ⟨hat0, hfA, hbs⟩ := hsplit s hat
     obtain ⟨hfl, hcap⟩ := hat.2.2.1 f hfl0
     let tA := (s.forms.drop 3).headD none
     let tv := s.forms.take 3
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ (formBlocks tA ++ tv.flatMap formBlocks)
-    let rest := (g 22, 624) :: (rowsBlocks s.fl ++
+    let rest := r0.rb g ++ (rowsBlocks s.fl ++
       GShape.blocks { r0 with fl := none, fs := [] } { s with forms := [] })
-    have hL : ([] ++ (g 22, 624) :: s.blocks { r0 with fs := memVals ov vs ++ [(oa, fA)] }).Perm (bl ++ rest) := by
+    have hL : ([] ++ (r0.rb g ++ s.blocks { r0 with fs := memVals ov vs ++ [(oa, fA)] })).Perm (bl ++ rest) := by
       rw [List.nil_append, hbs]
       refine List.perm_iff_count.mpr fun a => ?_
-      simp [bl, rest, tA, tv, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hfl0, List.count_append,
-        List.count_cons]
+      simp [bl, rest, tA, tv, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hfl0, List.count_append]
       omega
-    have hsub : ∀ x ∈ bl, x ∈ [] ++ (g 22, 624) :: s.blocks { r0 with fs := memVals ov vs ++ [(oa, fA)] } :=
+    have hsub : ∀ x ∈ bl, x ∈ [] ++ (r0.rb g ++ s.blocks { r0 with fs := memVals ov vs ++ [(oa, fA)] }) :=
       fun x hx => hL.mem_iff.mpr (List.mem_append_left _ hx)
     have hbp : bl.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 :=
       ((hL.pairwise_iff fun {a b} h => apart_symm h).mp (live_pairwise hrt hperm)).sublist

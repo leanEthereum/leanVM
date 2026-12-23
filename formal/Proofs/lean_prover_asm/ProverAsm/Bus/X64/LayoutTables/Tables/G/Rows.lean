@@ -36,10 +36,12 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
     (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : S' + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
-    (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG)
+    (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
     {r rk : GRecs} {f : FlushesRs} (hfl : r.fl = some f) (hrk : rk.fl = none) (hfo : rk.fo = r.fo)
-    (hcl : rk.cl = r.cl) {push pull : List FormRs} {X : GShape → List (BitVec 64 × Nat)} {sk : GShape → GShape}
+    (hcl : rk.cl = r.cl) (hbuf : rk.buf = r.buf)
+    {push pull : List FormRs} {X : GShape → List (BitVec 64 × Nat)} {sk : GShape → GShape}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     (hF : GFacts rt σ0 m0 n r [] g st1.data)
@@ -47,7 +49,7 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
       (s.blocks r).Perm (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ X s ++
         (rowsBlocks s.fl ++ (sk s).blocks rk)))
     (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions ([] ++ (g 22, 624) :: (rowsBlocks s.fl ++ (sk s).blocks rk)) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions ([] ++ (r.rb g ++ (rowsBlocks s.fl ++ (sk s).blocks rk))) (b + BitVec.ofNat 64 i))
     {ws : List (Nat × Nat)} (hws : ∀ w ∈ (r.fo, 48) :: ws, w.1 + w.2 ≤ 2064) {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 [] [] [] A B 10 Sy lim (((r.fo, 48) :: ws).map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
     (hcv : (A.dirty ++ lim ++ ((r.fo, 48) :: ws).map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
@@ -57,8 +59,8 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
     (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j)
-    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm (([] ++ (g 22, 624) :: s.blocks r) ++ σ0.live) →
-      (∀ x ∈ [] ++ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
+    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm (([] ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
+      (∀ x ∈ [] ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (fr0 m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
@@ -68,7 +70,7 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
   refine Eventually.mono (g_callG (Sr := S') (l := l) (B := B) (σs := []) (res := []) (padF := fun _ => []) (r := r)
     (rk := rk) (r' := { rk with fl := some (f.pair push pull) }) (ws := (r.fo, 48) :: ws) (Pc := Pc) (Qc := Qc)
     hspec hSr hpre hA0 hB0 hAr (le_refl _) hBr hAl hBal hBb hbn hA hm hpc hF hws hok hcv hrsp hrec hrec2 hg
-    (fun _ => rfl) hPc (fun s hat => ?_) (Q := fun _ => True) (fun _ => trivial) hcl)
+    (fun _ => rfl) hPc (fun s hat => ?_) (Q := fun _ => True) (fun _ => trivial) hcl hbuf)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   obtain ⟨hk, hperm⟩ := hsplit s hat
   have hfl0 : FlushesAt st1.data.dmem (fr0 m0 + BitVec.ofNat 64 r.fo) f s.fl := (hat.2.2.1 f hfl).1

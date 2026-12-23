@@ -154,7 +154,7 @@ theorem blocks_sd {r0 : GRecs} (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)
 `fo` (the records `r0`, none, plus it) gets its first row, the two forms `fP` at `op` and `fF` at `of`, G's last two
 records, moved into it; the other records (`r0`, the forms `fs0`) kept. -/
 theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
     (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)} {fo op of pc fp : Nat} (hfo : r0.fo = fo)
@@ -165,7 +165,7 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
     (hF : GFacts rt σ0 m0 n { r0 with fl := some {}, fs := fs0 ++ [(op, fP), (of, fF)] } [] g st1.data)
     (hbl : ∀ s, GAt { r0 with fs := fs0 } st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz,
       (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
-        InRegions ([] ++ (g 22, 624) :: ([] ++ s.blocks { r0 with fs := fs0 })) (b + BitVec.ofNat 64 i))
+        InRegions ([] ++ (r0.rb g ++ ([] ++ s.blocks { r0 with fs := fs0 }))) (b + BitVec.ofNat 64 i))
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(fo, 48), (op, 24), (of, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(fo, 48), (op, 24), (of, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -228,13 +228,13 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
     have hpm := blocks_sd hfl0 (fs0 := fs0) hP hL t0 t1
     rw [← hbs] at hpm
     have hmem : ∀ x ∈ s0.fl.push.buf.block 24 ++ s0.fl.pull.buf.block 24 ++ formBlocks t0 ++ formBlocks t1,
-        x ∈ [] ++ (g 22, 624) :: s.blocks { r0 with fl := some {}, fs := fs0 ++ [(op, fP), (of, fF)] } :=
-      fun x hx => List.mem_cons_of_mem _
+        x ∈ [] ++ (r0.rb g ++ s.blocks { r0 with fl := some {}, fs := fs0 ++ [(op, fP), (of, fF)] }) :=
+      fun x hx => List.mem_append_right [] <| List.mem_append_right _
         (hpm.mem_iff.mpr (List.mem_append_left _ (by simpa only [List.append_assoc] using hx)))
     have h0 : List.Pairwise (fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2)
-        ((g 22, 624) :: s.blocks { r0 with fl := some {}, fs := fs0 ++ [(op, fP), (of, fF)] }) :=
+        (r0.rb g ++ s.blocks { r0 with fl := some {}, fs := fs0 ++ [(op, fP), (of, fF)] }) :=
       live_pairwise hrt hperm
-    have h2 := (List.Perm.pairwise_iff (fun h => apart_symm h) hpm).mp (List.pairwise_cons.mp h0).2
+    have h2 := (List.Perm.pairwise_iff (fun h => apart_symm h) hpm).mp (List.pairwise_append.mp h0).2.1
     have hpw : (s0.fl.push.buf.block 24 ++ s0.fl.pull.buf.block 24 ++ formBlocks t0 ++ formBlocks t1).Pairwise
         fun b b' => Apart b.1 b.2 b'.1 b'.2 := by
       simpa only [List.append_assoc] using (List.pairwise_append.mp h2).1

@@ -126,7 +126,7 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
     (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz := by intro _ _ h; first | cases h | simp at h) :
     GFacts rt σ0 m0 n (r.reloc ρ) pad g d1 := by
   have hb0 := frame_region (d := st.data) hA hc
-  refine GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl fun s hat hag => ⟨s, hat.reloc ρ hag (fun q hq =>
+  refine GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl rfl fun s hat hag => ⟨s, hat.reloc ρ hag (fun q hq =>
     untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)) (fun q hq => ?_) hz, .refl _⟩
   obtain ⟨h1, h2⟩ := hfr q hq
   have hok := List.all_eq_true.mp hmvB q.1 (List.mem_map.mpr ⟨q, hq, rfl⟩)
@@ -189,7 +189,7 @@ theorem GFacts.leafFl (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
     (hmv : movedW Sy r.fo fo' 6 = true) (hfo : r.fo + 48 ≤ 2064 ∧ fo' + 48 ≤ 2064) :
     GFacts rt σ0 m0 n { r with fo := fo' } pad g d1 := by
   have hb0 := frame_region (d := st.data) hA hc
-  refine GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl fun s hat hag => ⟨s, hat.relocFl fo' hag (fun q hq =>
+  refine GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl rfl fun s hat hag => ⟨s, hat.relocFl fo' hag (fun q hq =>
     untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)) (fun _ => ?_), .refl _⟩
   simp only [movedW, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hmv
   rcases hmv with ⟨he, hu⟩ | hcp

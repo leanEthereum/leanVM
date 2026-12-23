@@ -70,10 +70,10 @@ theorem GFacts.addFl {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : 
   have hb : GShape.blocks { r with fl := some {} } { s with fl := flE } = GShape.blocks r s := by
     simp [GShape.blocks, hr, flE, FlushesShape.blocks, FormssShape.blocks, Buf.block]
   refine ⟨⟨hdf, hP, σ, { s with fl := flE }, hrt, ?_, ?_, ht, hc, fun f hf => ?_, hl, hfs⟩, hpad⟩
-  · show σ.live.Perm (pad ++ ((g 22, 624) :: GShape.blocks _ _) ++ σ0.live)
+  · show σ.live.Perm (pad ++ (r.rb g ++ GShape.blocks _ _) ++ σ0.live)
     rw [hb]
     exact hperm
-  · show ∀ x ∈ pad ++ ((g 22, 624) :: GShape.blocks _ _), _
+  · show ∀ x ∈ pad ++ (r.rb g ++ GShape.blocks _ _), _
     rw [hb]
     exact hnb
   · obtain rfl := Option.some.inj hf

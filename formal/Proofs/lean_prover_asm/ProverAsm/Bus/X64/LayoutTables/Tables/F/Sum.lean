@@ -161,7 +161,8 @@ theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
 and the element to the frame's `os` and `ox`) and leaves the other records `r0` alone: the moved forms a permutation
 of `fsk`'s, the sum `f` and the element `f2`, whose sum is at `od` at `B`. -/
 theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs.take 10)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
+    (hBr : B.rs = A.rs.take 10)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     (hd : DirtyG A = true) (hl : LimG A [(0, 0, 2064)] = true)
     {r0 : GRecs} {fs fsk : List (Nat × FormRs)} {f f2 : FormRs} {od os ox : Nat} (hfs : f.Sorted) (ρ : Nat → Nat)
@@ -170,7 +171,7 @@ theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (h
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call formAddLabel B.i))
     (hbl : ∀ s, GAt { r0 with fs := fsk } st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz,
       (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
-        InRegions ([] ++ (g 22, 624) :: s.blocks { r0 with fs := fsk }) (b + BitVec.ofNat 64 i))
+        InRegions ([] ++ (r0.rb g ++ s.blocks { r0 with fs := fsk })) (b + BitVec.ofNat 64 i))
     (hun : ((({ r0 with fs := [] } : GRecs).recs).all fun q => untouched Sy 0 q.1 q.2) = true)
     (hmvB : ((fs.map Prod.fst).all fun o => movedOk2 A Sy o (ρ o)) = true)
     (hfr : ∀ q ∈ fs, q.1 + 24 ≤ 2064 ∧ ρ q.1 + 24 ≤ 2064)

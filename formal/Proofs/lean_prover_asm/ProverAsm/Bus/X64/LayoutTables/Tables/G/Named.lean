@@ -76,11 +76,11 @@ theorem GAt.addNamed {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h 
 /-- **`named`**, from a cut `A` to `B`: the leaf points RDI at the frame's `o`, RSI and RDX at a table of names
 (`StrTab`); the call writes the columns there, a record at `B`. -/
 theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) (hAr : A.rs = rsG)
-    (hBr : B.rs = rsG) (hAl : A.labels = labsG) (hAb : A.born = [6]) (hBal : B.aliases = [])
-    (hBb : B.bounds = alignedG) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
+    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : A.labels = labsG) (hAb : A.born = [6])
+    (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
     (ht : StrTab σ0 S m0 l tn rs) (hrs : 0 < rs.length) (h24 : 24 * rs.length < 2 ^ 63) {o : Nat} (ho : 8 ≤ o)
-    (ho' : o + 24 ≤ 2064) {n : Nat} {r : GRecs} (hr : r.named = false) (hfl : r.fl = none) (hfs : r.fs = [])
+    (ho' : o + 24 ≤ 2064) {n : Nat} (hr : r.named = false) (hfl : r.fl = none) (hfs : r.fs = [])
     (hco : r.co = o) (hcn : r.cn = rs) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n r []) g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call namedLabel B.i))
@@ -109,7 +109,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (Pc := fun σ => NamedPre rt (namedStack Sr) σ rs (ptrsOf tn))
     (Qc := fun σ => NamedPost rt (namedStack Sr) σ rs) (fun σ => hnamed _ σ _ _ le_rfl) hSr hpre
     hA0 hB0 (by rw [hAr]; rfl) (p := 10) le_rfl (by rw [hBr, hAr]; rfl) hAl hBal hBb
-    (by simp [BornG, hAr, hAb, rsG, rsH]; omega) hA hm hpc
+    (by simp [BornG, hAr, hAb, rsGb]; omega) hA hm hpc
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun hrec2)
     (fun s _ j hj b sz hb i hi => ?_) (o := o) ho' hok hcv hr1 hr2 hrec hrec2
     (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
@@ -118,11 +118,15 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
   · -- the result's buffer, the cut's one born region
     have hj6 : j = 6 := by simpa [hAb] using hj
     subst hj6
-    rw [Cut.regions_get, hAr] at hb
-    simp only [rsG, rsH, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+    rw [Cut.regions_get, hAr, show (rsGb r.buf)[6]? = some (22, rbSize r.buf) from rfl, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨_, List.mem_cons_self, inRange_add hi⟩
+    cases hbf : r.buf
+    · rw [hbf] at hi
+      exact absurd hi (Nat.not_lt_zero _)
+    · rw [hbf] at hi
+      exact ⟨(g 22, 624), List.mem_append_right _ (List.mem_append_left _
+        (show (g 22, 624) ∈ r.rb g by simp only [GRecs.rb, hbf, ite_true, List.mem_singleton])), inRange_add hi⟩
   · -- `named`'s precondition
     refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact strs_of hpre ht hrod,
       by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; show (BitVec.ofNat 64 rs.length).toNat = _

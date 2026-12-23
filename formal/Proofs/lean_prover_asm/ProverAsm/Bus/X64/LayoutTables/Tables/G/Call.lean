@@ -27,6 +27,16 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- **The result's buffer's bytes are in the blocks**, once it is there (`rbSize`). -/
+theorem GRecs.rb_born {r : GRecs} {g : Nat → BitVec 64} {X : List (BitVec 64 × Nat)} {i : Nat}
+    (hi : i < rbSize r.buf) : InRegions (r.rb g ++ X) (g 22 + BitVec.ofNat 64 i) := by
+  cases hb : r.buf
+  · rw [hb] at hi
+    exact absurd hi (Nat.not_lt_zero _)
+  · have hm : (g 22, 624) ∈ r.rb g := by simp only [GRecs.rb, hb, ite_true, List.mem_singleton]
+    have hi' : i < 624 := by rw [hb] at hi; exact hi
+    exact ⟨(g 22, 624), List.mem_append_left _ hm, inRange_add hi'⟩
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
@@ -44,13 +54,13 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.reP [Host] {m0 : MachineData} {fsz : N
 `.Lanon….106` (tables of `tablesRodata`). -/
 theorem labG_mine (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : c.labels = labsG)
-    (hr : c.rs.take 10 = rsG) {r : Nat} (h7 : 7 ≤ r) (h10 : r < 10) {b : BitVec 64} {n : Nat}
+    {buf : Bool} (hr : c.rs.take 10 = rsGb buf) {r : Nat} (h7 : 7 ≤ r) (h10 : r < 10) {b : BitVec 64} {n : Nat}
     (hb : (c.regions g)[r]? = some (b, n)) : ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hreg : (c.regions g)[r]? = (rsG[r]?).map fun p => (g p.1, p.2) := by
-    rw [Cut.regions_get, ← List.take_append_drop 10 c.rs, hr, List.getElem?_append_left (by simp [rsG, rsH]; omega)]
+  have hreg : (c.regions g)[r]? = ((rsGb buf)[r]?).map fun p => (g p.1, p.2) := by
+    rw [Cut.regions_get, ← List.take_append_drop 10 c.rs, hr, List.getElem?_append_left (by simp [rsGb]; omega)]
   have hlab : ∀ l, labsG.lookup l = some r → b = (Kraken.label! l).toBitVec := fun l hlk => by
     have := hA.m.labels l r (by show c.S.labels.lookup l = _; simp only [Cut2.S, init]; rw [hl]; exact hlk)
     rwa [Env.base_eq (show (c.envAt k g st.data).regions[r]? = some (b, n) from hb)] at this
@@ -85,8 +95,8 @@ def BornG (c : Cut2) : Bool :=
 regions lie in the live blocks `L`, which the function allocated; the others are the caller's. -/
 theorem rc_miss (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hl : c.labels = labsG) (hr : c.rs.take 10 = rsG)
-    (hbn : BornG c = true) {σ : RtState} {d1 : MachineData} (hrt : RtOk rt σ0 m0 σ d1)
+    (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hl : c.labels = labsG) {buf : Bool}
+    (hr : c.rs.take 10 = rsGb buf) (hbn : BornG c = true) {σ : RtState} {d1 : MachineData} (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk : Kept st.data.dmem d1.dmem) {L : List (BitVec 64 × Nat)}
     (hL : ∀ x ∈ L, x ∈ σ.live) (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2)
     (hbl : ∀ j ∈ c.born, ∀ b n, (c.regions g)[j]? = some (b, n) → ∀ i < n, InRegions L (b + BitVec.ofNat 64 i))
@@ -133,7 +143,7 @@ theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cu
     (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
     (hlim : ∀ {a}, InLim (c.envAt k g st.data) lim a →
       InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
-    (hpad : PadOk pad') (hcG : r'.cl = r.cl)
+    (hpad : PadOk pad') (hcG : r'.cl = r.cl) (hbG : r'.buf = r.buf)
     (hT : ∀ s, GAt r st.data.dmem (fr0 m0) s → Agree st.data.dmem d1.dmem (s.blocks r) →
       ∃ s', GAt r' d1.dmem (fr0 m0) s' ∧ (pad ++ s.blocks r).Perm (pad' ++ s'.blocks r')) :
     GFacts rt σ0 m0 n r' pad' g d1 := by
@@ -141,29 +151,29 @@ theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cu
   have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hw
   have hpw := live_pairwise hrt hperm
-  have hnw : ∀ x ∈ pad ++ ((g 22, 624) :: s.blocks r), NoWrap x.1 x.2 := fun x hx => (hnb x hx).2.1
+  have hnw : ∀ x ∈ pad ++ (r.rb g ++ s.blocks r), NoWrap x.1 x.2 := fun x hx => (hnb x hx).2.1
   -- a byte the leaf writes: a frame byte, or a byte of `pad`
   have hW : ∀ {a}, InLim (c.envAt k g st.data) lim a →
       (Mine σ0 S m0 a ∧ ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t) ∨ InRegions pad a :=
     fun h => (hlim h).imp (fun h => ⟨(frame_write hpre hS hA hc h).1, (frame_write hpre hS hA hc h).2.2⟩) id
   -- which misses the records' blocks
-  have hmiss : ∀ {a}, InLim (c.envAt k g st.data) lim a → ¬InRegions ((g 22, 624) :: s.blocks r) a := by
+  have hmiss : ∀ {a}, InLim (c.envAt k g st.data) lim a → ¬InRegions (r.rb g ++ s.blocks r) a := by
     intro a h hin
     rcases hW h with ⟨hm', -⟩ | ⟨x, hx, hxa⟩
-    · exact (blk_safe (S := S) hpre (L := pad ++ ((g 22, 624) :: s.blocks r)) hnb
+    · exact (blk_safe (S := S) hpre (L := pad ++ (r.rb g ++ s.blocks r)) hnb
         (by obtain ⟨y, hy, hya⟩ := hin; exact ⟨y, List.mem_append_right _ hy, hya⟩)).1 hm'
     · obtain ⟨y, hy, hya⟩ := hin
       have hp := List.pairwise_append.mp hpw
       exact apart_ne (hp.2.2 x hx y hy) (hnw x (List.mem_append_left _ hx))
         (hnw y (List.mem_append_right _ hy)) hxa hya
   obtain ⟨s', hat', hp⟩ := hT s hat fun p hp => hs1 p fun h => hmiss h (by
-    obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_cons_of_mem _ hy, hya⟩)
-  have hall : (pad' ++ (g 22, 624) :: s'.blocks r').Perm (pad ++ (g 22, 624) :: s.blocks r) :=
+    obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_append_right _ hy, hya⟩)
+  have hall : (pad' ++ (r'.rb g ++ s'.blocks r')).Perm (pad ++ (r.rb g ++ s.blocks r)) :=
     List.perm_iff_count.mpr fun a => by
       have := hp.count_eq a
-      simp only [List.count_append, List.count_cons] at this ⊢
+      simp only [List.count_append, GRecs.rb_of hbG] at this ⊢
       omega
-  refine ⟨⟨hm.df.trans hdf, hcG ▸ hP, σ, s', RtOk.write hrt hs1 hk1 fun a ha => ?_,
+  refine ⟨⟨hm.df.trans hdf, by rw [hbG, hcG]; exact hP, σ, s', RtOk.write hrt hs1 hk1 fun a ha => ?_,
     hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩, hpad⟩
   rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
   · exact ⟨hm'.not_own hrt, hg⟩
@@ -179,7 +189,7 @@ theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
       InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072) :
     GFacts rt σ0 m0 n r pad g d1 :=
-  GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl fun s hat hag => ⟨s, hat.move hag fun q hq =>
+  GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl rfl fun s hat hag => ⟨s, hat.move hag fun q hq =>
     untouched_same hm (frame_region hA hc) (hrec2 q hq) (List.all_eq_true.mp hun q hq), .refl _⟩
 
 /-! ## Read-only tables -/
@@ -245,8 +255,8 @@ theorem frame_res (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho
 
 /-- The label region `.LCPI1172_22`'s base at a cut of G. -/
 theorem g46_label {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : c.labels = labsG) (hr : c.rs.take 10 = rsG) :
-    g 46 = (Kraken.label! constLabel).toBitVec := by
+    {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : c.labels = labsG) {buf : Bool}
+    (hr : c.rs.take 10 = rsGb buf) : g 46 = (Kraken.label! constLabel).toBitVec := by
   have := hA.m.labels constLabel 8 (by
     show c.S.labels.lookup constLabel = some 8
     simp only [Cut2.S, init]
@@ -299,10 +309,10 @@ theorem stage_post (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ
 
 omit [Host] in
 /-- A cut of G has the ten regions `rsG` first. -/
-theorem len10 {A : Cut2} (hAr : A.rs.take 10 = rsG) : 10 ≤ A.rs.length := by
+theorem len10 {A : Cut2} {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) : 10 ≤ A.rs.length := by
   have h := congrArg List.length hAr
   rw [List.length_take] at h
-  have : rsG.length = 10 := rfl
+  have : (rsGb buf).length = 10 := rfl
   omega
 
 /-- **A block of the live ones is new** where each byte was the runtime's at the entry or not data memory then. -/
@@ -316,7 +326,8 @@ theorem newBlk_live {σ : RtState} {d : MachineData} (hrt : RtOk rt σ0 m0 σ d)
 caller's bytes `G` within `clim`; `B` has `A`'s first `p` regions, the others (born, in the blocks `L`) dropped:
 the call's effect on `A`'s regions and `B`'s facts but its own. -/
 theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
-    (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p)
+    (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p)
+    (hBr : B.rs = A.rs.take p)
     (hAl : A.labels = labsG)
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -390,8 +401,8 @@ theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cu
 
 omit [Host] in
 /-- The ghosts `GP` reads, kept by a call. -/
-theorem GP.keep {cl : List Nat} {n : Nat} {g g' : Nat → BitVec 64} (h : GP cl n g)
-    (hg : ∀ j, (j = 22 ∨ (31 ≤ j ∧ j < 31 + n)) → g' j = g j) : GP cl n g' :=
+theorem GP.keep {b : Bool} {cl : List Nat} {n : Nat} {g g' : Nat → BitVec 64} (h : GP b cl n g)
+    (hg : ∀ j, (j = 22 ∨ (31 ≤ j ∧ j < 31 + n)) → g' j = g j) : GP b cl n g' :=
   ⟨by unfold ResultBuf; rw [hg 22 (.inl rfl)]; exact h.1, fun i hi => by
     rw [hg (31 + i) (.inr ⟨by omega, by omega⟩)]; exact h.2 i hi⟩
 
@@ -406,7 +417,7 @@ keeps. -/
 theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
     (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r rk r' : GRecs}
@@ -424,14 +435,14 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC σs res [] (A.envAt k g st.data) d2 j = g j)
     (hpad : ∀ d2, padF (gC σs res [] (A.envAt k g st.data) d2) = padF g)
-    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (g 22, 624) :: s.blocks r) ++ σ0.live) →
-      (∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
+    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
+      (∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
     (hQ : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∃ sk gone Y, GAt rk st1.data.dmem (fr0 m0) sk ∧
       (s.blocks r).Perm (gone ++ (Y ++ sk.blocks rk)) ∧
       (∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-        ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: (Y ++ sk.blocks rk)) (b + BitVec.ofNat 64 i)) ∧
+        ∀ i < sz, InRegions (padF g ++ (r.rb g ++ (Y ++ sk.blocks rk))) (b + BitVec.ofNat 64 i)) ∧
       ∀ σ d2, Qc σ s st1.data d2 → ∃ σ' bs G,
         RtPost rt Sr σ σ' G st1.data d2 ∧
         (∀ a, G a → (∃ w ∈ ws, InRange (fr0 m0 + BitVec.ofNat 64 w.1) w.2 a) ∨ InRegions gone a) ∧
@@ -443,7 +454,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
-    (hcG : r'.cl = r.cl := by rfl) :
+    (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
@@ -462,10 +473,10 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     exact BitVec.add_zero _
   have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
   -- the blocks: `gone`, and the others `K`
-  let K := padF g ++ (g 22, 624) :: (Y ++ sk.blocks rk)
-  have hLK : (padF g ++ (g 22, 624) :: s.blocks r).Perm (gone ++ K) := List.perm_iff_count.mpr fun a => by
+  let K := padF g ++ (r.rb g ++ (Y ++ sk.blocks rk))
+  have hLK : (padF g ++ (r.rb g ++ s.blocks r)).Perm (gone ++ K) := List.perm_iff_count.mpr fun a => by
     have := hsplit.count_eq a
-    simp only [K, List.count_append, List.count_cons] at this ⊢
+    simp only [K, List.count_append] at this ⊢
     omega
   have hpermK : σ.live.Perm ((gone ++ K) ++ σ0.live) := hperm.trans (hLK.append_right _)
   have hnbK : ∀ x ∈ gone ++ K, NewBlk σ0 m0 σ st1.data x.1 x.2 := fun x hx => hnb x (hLK.mem_iff.mpr hx)
@@ -518,7 +529,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     · exact hgoneK h hK
   have hagK : Agree st1.data.dmem st2.data.dmem (Y ++ sk.blocks rk) := fun a ha => hpost.2.2.2.1 a fun h => by
       obtain ⟨y, hy, hya⟩ := ha
-      have hyK : y ∈ K := List.mem_append_right _ (List.mem_cons_of_mem _ hy)
+      have hyK : y ∈ K := List.mem_append_right _ (List.mem_append_right _ hy)
       have hyl := hliveK y (List.mem_append_right _ hyK)
       rcases h with h | h | h | h
       · exact (safe_live hrt hyl hya).1 h
@@ -558,10 +569,10 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   obtain ⟨rest, hr1, hr2⟩ := hsw
   have hrest : rest.Perm (K ++ σ0.live) :=
     (List.perm_append_left_iff gone).mp (hr1.symm.trans (hpermK.trans (List.Perm.of_eq (List.append_assoc _ _ _))))
-  have hperm2 : σ'.live.Perm (padF g ++ (g 22, 624) :: s'.blocks r' ++ σ0.live) := by
+  have hperm2 : σ'.live.Perm (padF g ++ (r'.rb g ++ s'.blocks r') ++ σ0.live) := by
     refine (hr2.trans ((List.Perm.refl bs).append hrest)).trans (List.perm_iff_count.mpr fun a => ?_)
     have := hs'.count_eq a
-    simp only [K, List.count_append, List.count_cons] at this ⊢
+    simp only [K, List.count_append, GRecs.rb_of hbG] at this ⊢
     omega
   -- a region's byte is not `gone`'s: a born one by `hQ`, another as the caller's
   have hXr : ∀ (r0 : Nat) (b : BitVec 64) (sz : Nat), (A.envAt k g st.data).regions[r0]? = some (b, sz) →
@@ -585,22 +596,27 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   refine ⟨hce, (fun c hc => by cases hc), hfr2, hal, hbd, hcov, ?_, hQg st2.data⟩
   show GFacts rt σ0 m0 n r' (padF _) _ st2.data
   rw [hpad st2.data]
-  refine ⟨⟨hdf2, hcG ▸ hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩, hpk⟩
-  · simp only [hg22]
+  refine ⟨⟨hdf2, by rw [hbG, hcG]; exact hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_,
+    fun x hx => ?_, hat'⟩, hpk⟩
+  · show σ'.live.Perm (padF g ++ (r'.rb _ ++ s'.blocks r') ++ σ0.live)
+    rw [GRecs.rb_eq hg22]
     exact hperm2
-  · simp only [hg22] at hx
+  · have hx : x ∈ padF g ++ (r'.rb g ++ s'.blocks r') := by
+      simpa only [GRecs.rb_eq (r := r') hg22] using hx
     refine newBlk_live hrt2 (hperm2.mem_iff.mpr (List.mem_append_left _ hx)) fun i hi => ?_
     -- each block: one of `K`, or handed out of the runtime's memory, unmapped memory or `gone`
     have hx' : x ∈ K ∨ x ∈ bs := by
       rcases List.mem_append.mp hx with hx | hx
       · exact .inl (List.mem_append_left _ hx)
-      have := (hs'.cons (g 22, 624)).mem_iff.mp hx
-      simp only [List.mem_cons, List.mem_append] at this
-      rcases this with rfl | h | h | h
-      · exact .inl (List.mem_append_right _ List.mem_cons_self)
+      rw [GRecs.rb_of hbG] at hx
+      rcases List.mem_append.mp hx with hx | hx
+      · exact .inl (List.mem_append_right _ (List.mem_append_left _ hx))
+      have := hs'.mem_iff.mp hx
+      simp only [List.mem_append] at this
+      rcases this with h | h | h
       · exact .inr h
-      · exact .inl (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ h)))
-      · exact .inl (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ h)))
+      · exact .inl (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ h)))
+      · exact .inl (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h)))
     rcases hx' with hx' | hx'
     · exact ((hnbK x (List.mem_append_right _ hx')).2.2 i hi).1
     · rcases hH x hx' i hi with h | h | h
@@ -612,7 +628,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
 runtime does not take: `g_callG` taking no record. -/
 theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r r' : GRecs}
@@ -621,7 +637,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (padF g ++ (r.rb g ++ s.blocks r)) (b + BitVec.ofNat 64 i))
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {o : Nat} (ho' : o + 24 ≤ 2064)
     {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res [] A B p Sy lim [(0, o, o + 24)] [] = true)
     (hcv : (A.dirty ++ lim ++ [(0, o, o + 24)]).all (coveredP σs (exOf res []) A B p) = true)
@@ -630,8 +646,8 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC σs res [] (A.envAt k g st.data) d2 j = g j)
     (hpad : ∀ d2, padF (gC σs res [] (A.envAt k g st.data) d2) = padF g)
-    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (g 22, 624) :: s.blocks r) ++ σ0.live) →
-      (∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
+    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
+      (∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s →
       rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem → st1.data.df = false →
       reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
@@ -640,7 +656,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
       NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧
       (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
-    (hcG : r'.cl = r.cl := by rfl) :
+    (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
@@ -654,7 +670,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     hrsp
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
-      hbl s hat, fun σ d2 hq => ?_⟩) hQg hcG
+      hbl s hat, fun σ d2 hq => ?_⟩) hQg hcG hbG
   obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
   exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
@@ -667,14 +683,15 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
 one besides `padF g`, the blocks the code is filling (named by ghosts the call keeps, `hpad`). The size is RDI's
 value at the call, which a register may hold. -/
 theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
+    (hBr : B.rs = A.rs)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (padF g ++ (r.rb g ++ s.blocks r)) (b + BitVec.ofNat 64 i))
     {σs : List (Nat × Sym)} {j : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σs [(.rax, j)] [] A B A.rs.length Sy lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (coveredP σs (exOf [(.rax, j)] []) A B A.rs.length) = true)
@@ -699,7 +716,7 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq hb0]
     exact BitVec.add_zero _
-  have hL : ∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, x ∈ σ.live := fun x hx =>
+  have hL : ∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), x ∈ σ.live := fun x hx =>
     hperm.mem_iff.mpr (List.mem_append_left _ hx)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
     ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf⟩ rfl
@@ -713,7 +730,7 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
   obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost (fun a h => h.elim)
     (fun a h => h.elim) hnb
   have hat2 : GAt r st2.data.dmem (fr0 m0) s :=
-    hat.move (hag.mono fun x hx => List.mem_append_right _ (List.mem_cons_of_mem _ hx)) fun q hq =>
+    hat.move (hag.mono fun x hx => List.mem_append_right _ (List.mem_append_right _ hx)) fun q hq =>
       hsame q.1 q.2 (hrec2 q hq) fun i hi h => h
   obtain ⟨hce, hfr, hal', hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr (len10 hAr) (by rw [hBr, List.take_length])
     hAl hBal hBb hbn hA hk1 hrsp1 hrt hpost hL hnb (hbl s hat) (X := fun _ => False) (fun _ h => h.elim)
@@ -723,18 +740,18 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
   refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd, hcov, ?_, hQ st2.data⟩
   have hP' := hP.keep fun j' hj' => hg st2.data j' (by omega)
   unfold GMal GFacts Stage
-  simp only [hg22, hj st2.data, hpad st2.data]
+  simp only [GRecs.rb_eq (r := r) hg22, hj st2.data, hpad st2.data]
   rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
   · refine .inl ⟨h0, ⟨hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩, hpk⟩
   · refine .inr ⟨h0, hal8 3 (by decide) h8, ⟨hdf2, hP', σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩, fun x hx => ?_⟩
     · rw [hl2]
-      simp only [List.append_assoc, List.singleton_append] at hperm ⊢
+      simp only [List.append_assoc, List.cons_append] at hperm ⊢
       exact (hperm.cons _).trans List.perm_middle.symm
     · simp only [List.append_assoc, List.singleton_append, List.mem_append, List.mem_cons] at hx
       rcases hx with hx | rfl | hx
       · exact hnb2 x (List.mem_append_left _ hx)
       · exact newBlk_of_handed hk0 hrt.2 hH
-      · exact hnb2 x (List.mem_append_right _ (List.mem_cons.mpr hx))
+      · exact hnb2 x (List.mem_append_right _ (List.mem_append.mpr hx))
     · rcases List.mem_append.mp hx with hx | hx
       · exact hpk x hx
       · rw [List.mem_singleton] at hx
@@ -744,14 +761,15 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
 
 /-- **`malloc(sz)` from a cut `A` of G to `B`**, `sz` a literal: `g_mallocR`. -/
 theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
+    (hBr : B.rs = A.rs)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (padF g ++ (r.rb g ++ s.blocks r)) (b + BitVec.ofNat 64 i))
     {σs : List (Nat × Sym)} {j : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σs [(.rax, j)] [] A B A.rs.length Sy lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (coveredP σs (exOf [(.rax, j)] []) A B A.rs.length) = true)
@@ -781,15 +799,15 @@ theorem GFacts.same {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : N
 nonzero, a step that writes nothing to `B`, `A`'s regions and the block: `GFacts` with the block among the blocks
 the code is filling. -/
 theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
-    (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hAl : A.labels = labsG) (hbn : BornG A = true)
+    (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hAl : A.labels = labsG) (hbn : BornG A = true)
     {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {j sz : Nat}
     (hBr : B.rs = A.rs ++ [(j, sz)]) (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = [])
-    (hBb : B.bounds = alignedG) (hpos : ∀ q ∈ A.rs, 0 < q.2) (hsz : 0 < sz)
+    (hBb : B.bounds = alignedG) (hpos : ∀ q ∈ A.rs, 0 < q.2 ∨ q = (22, 0)) (hsz : 0 < sz)
     (hBd : ∀ q ∈ A.dirty, q ∈ B.dirty) {g : Nat → BitVec 64} {st : MachineState}
     {Q : (Nat → BitVec 64) → Prop}
     (hA : AtT k S σ0 m0 A (fun g d => GMal rt σ0 m0 n r pad j sz g d ∧ Q g) g st) (hnz : g j ≠ 0)
     (hbl : ∀ s, GAt r st.data.dmem (fr0 m0) s → ∀ j' ∈ A.born, ∀ b sz', (A.regions g)[j']? = some (b, sz') →
-      ∀ i < sz', InRegions (pad ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
+      ∀ i < sz', InRegions (pad ++ (r.rb g ++ s.blocks r)) (b + BitVec.ofNat 64 i))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 [] A B A.rs.length Sy [] = true)
     (hw : writesWithin Sy [] = true) :
@@ -803,11 +821,22 @@ theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hF
   beta_reduce at hperm hnb
   have hpw := live_pairwise hrt hperm
+  -- the result's buffer's base: its block's, apart from the new one, or `0` before it is there
+  have h22 : Apart (g j) sz (g 22) 0 := by
+    cases hbf : r.buf
+    · have h0 : g 22 = 0 := by simpa [GP, hbf] using hP.1
+      rw [h0]
+      exact .inr (by simp)
+    · have hp := List.pairwise_append.mp hpw
+      have := hp.2.2 (g j, sz) (by simp) (g 22, 624) (by simp [hbf])
+      unfold Apart at this ⊢
+      dsimp only at this
+      omega
   have hnew := hnb (g j, sz) (by simp)
   have hlen10 : 10 ≤ A.rs.length := by
     have := congrArg List.length hAr
     rw [List.length_take] at this
-    have h10 : rsG.length = 10 := rfl
+    have h10 : (rsGb buf).length = 10 := rfl
     omega
   have hreg : ∀ r', r' < A.rs.length → (B.regions g)[r']? = (A.regions g)[r']? := fun r' hr' => by
     rw [Cut.regions_get, Cut.regions_get, hBr, List.getElem?_append_left hr']
@@ -828,7 +857,8 @@ theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
           omega
         · exact hp.2.2 (g j, sz) (by simp) x hx
       exact apart_ne (x := (g j, sz)) hap hnew.2.1
-        (hnb x (by rcases List.mem_append.mp hx with hx | hx <;> simp [hx])).2.1
+        (hnb x ((List.mem_append.mp hx).elim (fun h => List.mem_append_left _ (List.mem_append_left _ h))
+          (List.mem_append_right _))).2.1
         ((inRange_iff hnew.2.1).mpr (range_of_addr hnew.2.1 hi)) (he ▸ hxa)
     · have hlt := regions_lt (B := A.toCut) hb2
       have := List.all_eq_true.mp hbn r2 (List.mem_range.mpr hlt)
@@ -851,12 +881,13 @@ theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
       simp at this
       omega
     rw [hreg r2 hr2] at hb2
-    have hn2 : 0 < n2 := by
-      rw [Cut.regions_get] at hb2
-      obtain ⟨q, hq, hqe⟩ := Option.map_eq_some_iff.mp hb2
-      cases hqe
-      exact hpos q (List.mem_of_getElem? hq)
-    exact apart_of_pt hsz hn2 (hout r2 b2 n2 hb2)
+    have hb2' := hb2
+    rw [Cut.regions_get] at hb2'
+    obtain ⟨q, hq, hqe⟩ := Option.map_eq_some_iff.mp hb2'
+    cases hqe
+    rcases hpos q (List.mem_of_getElem? hq) with hn2 | rfl
+    · exact apart_of_pt hsz hn2 (hout r2 _ _ hb2)
+    · exact h22
   · rcases (hnew.2.2 i hi).1 with h | h
     · exact .inl (.inl h)
     · exact .inr (Option.isNone_iff_eq_none.mp h)

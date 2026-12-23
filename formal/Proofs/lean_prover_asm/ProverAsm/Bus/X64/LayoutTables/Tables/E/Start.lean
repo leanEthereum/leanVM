@@ -32,7 +32,7 @@ def clE : List Nat := cols setColumnsRs ["pc", "fp", "o", "cnt", "cnt_bc", "k_0"
 theorem clE_eq : clE = [0, 1, 2, 6, 7, 3, 4, 5] := by decide
 
 /-- The `i`th column of `cols`, its ghost, as a number. -/
-theorem gE_col {g : Nat → BitVec 64} (hP : GP clE 8 g) {i : Nat} (hi : i < 8) :
+theorem gE_col {g : Nat → BitVec 64} (hP : GP true clE 8 g) {i : Nat} (hi : i < 8) :
     (g (31 + i)).toNat = [0, 1, 2, 6, 7, 3, 4, 5].getD i 0 := by
   rw [hP.2 i hi, clE_eq, BitVec.toNat_ofNat]
   interval_cases i <;> rfl
