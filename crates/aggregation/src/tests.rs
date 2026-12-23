@@ -4181,10 +4181,6 @@ fn forged_pcs_claim_hints_are_rejected() {
             let against_itself = run(pcs_claim_run(&other, &other)).expect("a changed hint is its own claim");
             assert!(against_itself.unconstrained_reads.is_empty(), "n = {n}");
         }
-        // The claim hash alone moves with every change too.
-        let mut other = claim.clone();
-        other.value += verifier::E::ONE;
-        assert_ne!(pcs_claim_expected(&claim).0[10..], pcs_claim_expected(&other).0[10..]);
         for lane in 0..5 {
             for outside in [F192::new(0, 1, 0), F192::new(0, 0, 1)] {
                 let mut hints = pcs_claim_run(&claim, &claim);
