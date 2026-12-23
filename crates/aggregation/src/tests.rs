@@ -4027,56 +4027,15 @@ fn forged_large_pcs_opening_hints_are_rejected() {
     }
 }
 
-/// Prints the cost of one opening of each size in the guest, the claim's bytes and hashes apart.
-#[test]
-#[ignore = "a measurement"]
-fn print_pcs_opening_costs() {
-    let whole = guest_snippet(
-        r#"    g_squares = exponent_tables()
-    tabs = g_squares * GEN ** WIN_TAB_AT
-    hl = HeapBuf(5)
-    pcs_claim_opening(hl, tabs)
-    return
-"#,
-        20,
-    );
-    let tables = guest_snippet("    g_squares = exponent_tables()\n    return\n", 20);
-    let base = execute(&tables, &[], [F192::ZERO, F192::ZERO]).unwrap();
-    let opening = pcs_open_guest();
-    for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
-        let (claim, proof) = opening(n, 0);
-        let mut hints = Hints::default();
-        hints.push("pcs_n", vec![count(n - lean_pcs_verifier::MIN_VARIABLES)]);
-        hints.extend(super::hints::lean_pcs_claim_hints(&claim));
-        hints.extend(super::lean_pcs::opening_hints(&claim, &proof).unwrap());
-        let run = execute(&whole, &hints.0, [F192::ZERO, F192::ZERO]).unwrap();
-        let alone = execute(
-            &opening,
-            &pcs_open_hints(&claim, &proof).unwrap().0,
-            [F192::ZERO, F192::ZERO],
-        )
-        .unwrap();
-        // Rows by table: XOR, MUL, SET, DEREF, JUMP, KECCAK.
-        let rows: Vec<usize> = (run.rows().iter().zip(base.rows()))
-            .map(|(rows, base)| rows - base)
-            .collect();
-        eprintln!(
-            "n = {n}: claim and opening {} cycles, rows {rows:?}, {} cells; the opening alone {} cycles, {} KECCAK rows",
-            run.cycles - base.cycles,
-            run.mem_used - base.mem_used,
-            alone.cycles - base.cycles,
-            alone.rows()[5],
-        );
-    }
-}
-
 /// A statement of the most claims, each the opening of `2^32` words, aggregates in one node.
 #[test]
 #[ignore = "the largest node of leanPCS openings"]
 fn a_statement_of_the_largest_openings_aggregates() {
     TieredProver::init();
-    let n = std::env::var("PCS_N").map_or(lean_pcs_verifier::MAX_VARIABLES, |n| n.parse().unwrap());
-    let k = std::env::var("PCS_K").map_or(lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT, |k| k.parse().unwrap());
+    let (n, k) = (
+        lean_pcs_verifier::MAX_VARIABLES,
+        lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT,
+    );
     let statement = vec![opening(n, 0); k];
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
     let (claims, proof, stats) = super::aggregate(
