@@ -111,7 +111,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackScratch
   have hsub := sub_toNat hstk.1
   unfold scratchRet at hp
   rw [inRange_iff hnw] at hq
-  rw [inRange_iff (by rw [hsub]; have := hstk.2.1; omega)] at hp
+  rw [inRange_iff (by rw [hsub]; have := hstk.1; have := hstk.2.1; omega)] at hp
   unfold Apart at hap
   rw [hsub] at hp hap
   omega
