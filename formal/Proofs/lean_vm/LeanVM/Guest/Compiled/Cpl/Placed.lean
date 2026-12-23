@@ -9,6 +9,7 @@ module
 public import LeanVM.Compiler.Complete.OfCheck
 public import LeanVM.Compiler.Sound.OfCheck
 public import LeanVM.Guest.Compiled.Piece.Consts
+public import LeanVM.Guest.Compiled.Cpl.Heads
 public import LeanVM.Guest.Compiled.Cpl.ModedAt
 public import LeanVM.Guest.Compiled.Facts
 public import LeanVM.Guest.Compiled.Placed.All
@@ -94,19 +95,9 @@ theorem loc_of_cellP {locs : VMap Loc} {v : V} {n : ℕ} (h : Complete.cellP loc
   · cases h
 
 set_option maxRecDepth 100000 in
-/-- **The heads of the guest's functions**: their names, frame sizes and closing returns, and no call of `main`. -/
-theorem guest_heads : headsAll loopsG guestTraced guestPlaced = true := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
 /-- **The frame sizes** are the completeness instance's. -/
 theorem guest_frames : guestPlaced.map (·.fn.frameSize) =
     Deployed.Data.mainCells :: (Deployed.Data.frameSizes.drop 2).map (max 2) := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-/-- **A function is a loop helper exactly when named one.** -/
-theorem guest_loopNames : guestTraced.all (fun tf => isLoopName tf.name == tf.core.loop) = true := by
   decide +kernel
 
 /-- The frame size of entry `i`. -/

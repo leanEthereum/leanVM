@@ -57,6 +57,17 @@ noncomputable def headsAll (loops : Loops) : List TracedFn → List Placed → B
   | tf :: tfs, pf :: pfs => headOk loops tf pf && headsAll loops tfs pfs
   | _, _ => false
 
+/-- `headsAll` of two lists cut at `n`. -/
+theorem headsAll_of_cut {loops : Loops} : ∀ {n : ℕ} {tfs : List TracedFn} {pfs : List Placed},
+    headsAll loops (tfs.take n) (pfs.take n) = true → headsAll loops (tfs.drop n) (pfs.drop n) = true →
+    headsAll loops tfs pfs = true
+  | 0, _, _, _, h => h
+  | _ + 1, [], [], _, _ => rfl
+  | _ + 1, [], _ :: _, h, _ | _ + 1, _ :: _, [], h, _ => by simp [headsAll] at h
+  | n + 1, _ :: _, _ :: _, h, h1 => by
+      simp only [List.take_succ_cons, List.drop_succ_cons, headsAll, Bool.and_eq_true] at h h1 ⊢
+      exact ⟨h.1, headsAll_of_cut h.2 h1⟩
+
 theorem headsAll_get {loops : Loops} : ∀ {tfs : List TracedFn} {pfs : List Placed}, headsAll loops tfs pfs = true →
     ∀ (i : ℕ) (tf : TracedFn) (pf : Placed), tfs[i]? = some tf → pfs[i]? = some pf → headOk loops tf pf = true
   | [], [], _, _, _, _, h, _ => by simp at h
