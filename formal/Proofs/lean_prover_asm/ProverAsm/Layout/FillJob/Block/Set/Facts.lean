@@ -137,6 +137,20 @@ def PhaseF (j s o ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def Gh (g : Nat → BitVec 64) : Prop :=
   g 18 = B.y.clo ∧ g 19 = B.y.cs ∧ g 20 = B.y.ctx ∧ g 21 = off B.y.ta 64 ∧ g 22 = addrOf gPowTablesLabel
 
+/-- **The row** at `a`, row `j` of the block: its 16 bytes are bytes the claims read, not wrapping. -/
+def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
+  SrowAt d.dmem a (B.row j) ∧ NoWrap a 16 ∧ ∀ i < 16, B.a.reads (a + BitVec.ofNat 64 i)
+
+/-- **The facts at the row's load** (`rowC`): the row (region 7, ghost 23). -/
+def AtRow (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Gh B g ∧ Com B d ∧ ∃ j, RowF B j g d ∧ RowAt B j (g 23) d
+
+/-- **The end or a stop**: at the piece's end (`tl`) with `FillBlockPost`, or at a stop entry. -/
+def Done [Host] (k : Nat) (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + FillPieces.setTl) ∧
+    FillBlockPost B.rt B.S FillJobSet.frameSize FillJobSet.bufOff FillJobSet.keep [] .set B.T B.tbs B.off B.a
+      B.σ0 B.lines B.t B.m0 st.data) ∨ AtStop st
+
 /-- **The facts at site `s`'s phase `ph`** (row `j`). -/
 def AtSite (s ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh B g ∧ Com B d ∧ ∃ j, RowF B j g d ∧ SiteF B j s g d ∧ ∃ o k, B.ctx.prog.getD (B.row j).pc default = .set o k ∧

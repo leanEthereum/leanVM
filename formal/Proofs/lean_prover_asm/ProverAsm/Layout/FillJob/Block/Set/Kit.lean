@@ -311,9 +311,84 @@ theorem vecAt_restrict {d : DataMem} {R : BitVec 64 → Prop} {a p : BitVec 64} 
   · have := hR 16 hl (i - 16) (by omega)
     rwa [show 16 + (i - 16) = i by omega] at this
 
+/-- **A row's 16 bytes** in memory restricted to `R`: the row in memory, its bytes bytes of `R`. -/
+theorem srowAt_restrict {d : DataMem} {R : BitVec 64 → Prop} {a : BitVec 64}
+    {r : ProverAsm.Model.Witness.Tables.Srow} (h : SrowAt (restrictTo d R) a r) :
+    SrowAt d a r ∧ ∀ i < 16, R (a + BitVec.ofNat 64 i) := by
+  obtain ⟨h0, h4, h8, h12⟩ := h
+  have hz : a = off a 0 := by rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  obtain ⟨w0, r0⟩ := WordAt.of_restrictTo h0
+  obtain ⟨w4, r4⟩ := WordAt.of_restrictTo h4
+  obtain ⟨w8, r8⟩ := WordAt.of_restrictTo h8
+  obtain ⟨w12, r12⟩ := WordAt.of_restrictTo h12
+  refine ⟨⟨w0, w4, w8, w12⟩, fun i hi => ?_⟩
+  have e : ∀ o j, off a o + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (o + j) := fun o j => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rcases (by omega : i < 4 ∨ 4 ≤ i ∧ i < 8 ∨ 8 ≤ i ∧ i < 12 ∨ 12 ≤ i) with h | ⟨h, h'⟩ | ⟨h, h'⟩ | h
+  · exact r0 i h
+  · have := r4 (i - 4) (by omega); rwa [e, show 4 + (i - 4) = i by omega] at this
+  · have := r8 (i - 8) (by omega); rwa [e, show 8 + (i - 8) = i by omega] at this
+  · have := r12 (i - 12) (by omega); rwa [e, show 12 + (i - 12) = i by omega] at this
+
 section
 variable [Host] {k : Nat} {B : Blk} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A stop call's cut**: from a state at one of `stopSites` whose 8 bytes below RSP are data memory, the run
+is at a stop. -/
+theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopSites) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) : Eventually (step1 Host.exe) AtStop st := by
+  simp only [stopSites, List.mem_cons, List.not_mem_nil, or_false] at hd
+  rcases hd with rfl | rfl | rfl
+  · exact stop_call hp wStop544 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop564 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop572 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+
+/-- **A leaf at a stop call's cut**, RSP 8 into the frame region: the run is at a stop. -/
+theorem stop_leaf (hp : Placed code k) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {S : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) S st'.data)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d)) :
+    Eventually (step1 Host.exe) AtStop st' :=
+  hA.stop_leaf (frame_region hc hA st.data) (by decide) hm hrsp (fun _ => stop_site hp hd) hpc
+
+/-- **A `usize` of the restricted memory, at a cut**: in the cut's memory. -/
+theorem usize_cut (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {a : BitVec 64} {v : Nat} (h : UsizeAt (restrictTo B.m0.dmem B.a.reads) a v) : UsizeAt st.data.dmem a v := by
+  obtain ⟨hu, hR⟩ := UsizeAt.of_restrictTo h
+  exact usizeAt_agree hu fun i hi => reads_same hpre hS8 hc hA (fillReads_of_reads (hR i hi))
+    (hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inr (hR i hi)))
+
+/-- **A `usize` of the restricted memory, at a leaf** from a cut, its writes in the frame region. -/
+theorem usize_leaf' (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
+    (hf : frameOk buf Sy = true) {a : BitVec 64} {v : Nat} (h : UsizeAt (restrictTo B.m0.dmem B.a.reads) a v) :
+    UsizeAt d.dmem a v := by
+  obtain ⟨hu, hR⟩ := UsizeAt.of_restrictTo h
+  exact usizeAt_agree hu fun i hi => leaf_reads hpre hS8 hc hA hm hf (hR i hi)
+
+/-- **A row of the restricted memory, at a leaf** from a cut, its writes in the frame region. -/
+theorem srow_leaf (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) c P g st)
+    {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
+    (hf : frameOk buf Sy = true) {a : BitVec 64} {r : ProverAsm.Model.Witness.Tables.Srow}
+    (h : SrowAt (restrictTo B.m0.dmem B.a.reads) a r) : SrowAt d.dmem a r := by
+  obtain ⟨⟨h0, h4, h8, h12⟩, hR⟩ := srowAt_restrict h
+  have hag : ∀ o, o ≤ 12 → ∀ i < 4, d.dmem.get? (off a o + BitVec.ofNat 64 i) =
+      B.m0.dmem.get? (off a o + BitVec.ofNat 64 i) := fun o ho i hi => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact leaf_reads hpre hS8 hc hA hm hf (hR _ (by omega))
+  have hz : a = off a 0 := by rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  refine ⟨wordAt_agree h0 fun i hi => ?_, wordAt_agree h4 (hag 4 (by omega)), wordAt_agree h8 (hag 8 (by omega)),
+    wordAt_agree h12 (hag 12 (by omega))⟩
+  have := hag 0 (by omega) i hi
+  rwa [← hz] at this
 
 /-- **The context at a cut past the start** with no heap part. -/
 theorem ctx_at (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)

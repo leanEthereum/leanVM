@@ -67,9 +67,7 @@ abbrev σHd : List (Nat × Sym) := σHd_2
 /-- **From the start**: the end with the padding block, or the first row's head. -/
 theorem hd_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) hd (AtHd B) g st) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + FillPieces.setTl) ∧
-      FillBlockPost B.rt B.S FillJobSet.frameSize FillJobSet.bufOff FillJobSet.keep [] .set B.T B.tbs B.off B.a
-        B.σ0 B.lines B.t B.m0 st'.data) ∨
+    Eventually (step1 Host.exe) (fun st' => Done B k st' ∨
       ∃ g', At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) loopC
         (AtLoop B) g' st') st := by
   obtain ⟨hgh, hd0, h27, h49, h46, h47, h48⟩ := hA.p
@@ -93,7 +91,7 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat �
       · omega
       · have := congrArg BitVec.toNat h
         omega
-    refine .done _ (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm f0 wHd_rsp ?_⟩)
+    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm f0 wHd_rsp ?_⟩))
     have hout : blockOut .set B.a B.t = padBuf .set := by
       unfold blockOut
       simp only [show ¬ B.t * runRows < fillRows .set B.a.trace by simp only [Blk.start] at hle; omega, ite_false]

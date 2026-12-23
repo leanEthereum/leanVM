@@ -159,6 +159,7 @@ def rowC : Cut2 where
 program's buffer (52), RDX `48 pc` (53), RAX the `Op` (54); the row (region 6) and the `Op` (7). -/
 def opC : Cut2 where
   i := 140
+  ret := 420
   rs := rowRs ++ [(25, 48)]
   regs := [(.rsp, .ptr 0 8), (.r12, .var 37), (.rbp, .ptr 3 0), (.r13, .var 26), (.rbx, .var 38),
     (.rcx, .var 52), (.rdx, .var 53), (.rax, .var 54)]
@@ -188,6 +189,7 @@ def loR : Nat → Reg64 | 3 => .r14 | _ => .rbx
 the word as region 7. -/
 def gC (s : Nat) : Cut2 where
   i := gI s
+  ret := iI (s + 1)
   rs := rowRs ++ [(39, 8)]
   regs := rowR ++ doneR s ++ [idxOf s] ++
     (if s = 5 then [(.rax, .var 42)] else [(.rcx, .var 42), (.rax, .var 43)])
@@ -205,6 +207,7 @@ def bdOf (s : Nat) : List (Sym × Nat) :=
 /-- `TABLES` built, at directive `i` of site `s`: its buffers as regions 7 and 8, born. -/
 def tablesC (s i : Nat) : Cut2 where
   i := i
+  ret := rI s
   rs := rowRs ++ [(40, 524288), (41, 524288)]
   regs := rowR ++ doneR s ++ [idxOf s]
   words := rowW ++ doneW s
@@ -234,6 +237,7 @@ def iC (s : Nat) : Cut2 where
 /-- **After site `s`'s `clmul`**: RAX and RDX the product's words. -/
 def rC (s : Nat) : Cut2 where
   i := rI s
+  ret := iI (s + 1)
   rs := rowRs
   regs := rowR ++ doneR s ++ [(.rax, .var 44), (.rdx, .var 45)]
   words := rowW ++ doneW s
@@ -246,6 +250,7 @@ def rC (s : Nat) : Cut2 where
 /-- **Site `s`'s `TABLES[0][x]` load**, `x < 2^16` (ghost 50): `TABLES[0]` as region 7, born. -/
 def loC (s : Nat) : Cut2 where
   i := loI s
+  ret := iI (s + 1)
   rs := rowRs ++ [(40, 524288)]
   regs := rowR ++ (doneR s).filter (·.1 != loR s) ++ [(loR s, .var 50)]
   words := rowW ++ doneW s
@@ -256,9 +261,15 @@ def loC (s : Nat) : Cut2 where
   ro := [1, 2, 3, 4, 6, 7]
   born := [7]
 
-/-- The walks' cuts: the row's head, the sites' loads and `Once` reads, the piece's end. Site 5's `TABLES[0][x]`
+/-- The walks' cuts: the row's head, the row's and the `Op`'s loads, the sites' loads and `Once` reads, the
+piece's end, the calls of stop entries. Site 5's `TABLES[0][x]`
 load shares `gpow[x]`'s (93): its walk runs through it (`loCuts 5`). -/
-def cuts : List Nat := [112, 131, 140, 153, 160, 166, 172, 93, 182, 221, 259, 297, 381, 434, 336, 348, 359, 370, 416]
+def cuts : List Nat :=
+  [112, 131, 140, 153, 160, 166, 172, 93, 182, 221, 259, 297, 381, 434, 336, 348, 359, 370, 416, 544, 564, 572]
+
+/-- The calls of stop entries (`panic_fmt` for a tag not `SET`'s, `panic_bounds_check`): cuts of the walks, since
+their return addresses are not the cuts' `ret`. -/
+def stopSites : List Nat := [544, 564, 572]
 
 /-- The cuts of site `s`'s `TABLES[0][x]` walk. -/
 def loCuts (s : Nat) : List Nat := if s = 5 then cuts.erase 93 else cuts

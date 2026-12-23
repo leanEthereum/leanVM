@@ -3,9 +3,11 @@ module
 public import ProverAsm.Layout.FillJob.Block.Set.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverAsm.Layout.FillJob.Set
 public meta import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Set.Cuts
 
 /-!
@@ -64,9 +66,14 @@ sym_walk wI5 := run code (jumpTable code) cuts (iC 5).i (iC 5).S
 sym_walk wR5 := run code (jumpTable code) cuts (rC 5).i (rC 5).S
 sym_walk wLo5 := run code (jumpTable code) (loCuts 5) (loC 5).i (loC 5).S
 
+/-! ## The calls of stop entries, each walked from `stopS` -/
+
+sym_walk wStop544 := run code (jumpTable code) [] 544 stopS
+sym_walk wStop564 := run code (jumpTable code) [] 564 stopS
+sym_walk wStop572 := run code (jumpTable code) [] 572 stopS
+
 /-! ## The edges: every leaf at a cut passes `edgeOk2` or `callOk2` (the calls: `OnceLock::initialize`, writing
 `TABLES`' 56 bytes, and `clmul`, its product's words in RAX and RDX the ghosts 44, 45) -/
-
 
 /-- `wHd`'s leaf 2 to `loopC`. -/
 def σHd_2 : List (Nat × Sym) := [(26, (.lit 0)), (27, (.var 27)), (36, (NativeRustcX64.Sym.ite
@@ -449,7 +456,6 @@ theorem wLo5_edges :
     (edgeOk2 σLo5_1 (loC 5) loopC 6 wLo5.S0 dirtyAll) = true := by
   decide +kernel
 
-
 /-! ## The leaves' writes: in the frame region, none to the live slots, none to the buffer but at a row's end -/
 
 /-- The live slots' bytes in region 0 (`FillJobSet.keep`, the frame region from RSP − 8). -/
@@ -475,9 +481,18 @@ theorem wLoop_frame :
       frameOk true wLoop.S2) = true := by
   decide +kernel
 
+theorem wLoop_stops :
+    wLoop.S0.reg .rsp = some (.ptr 0 8) ∧
+      wLoop.S1.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 theorem wRow_frame :
     (frameOk true wRow.S0 &&
       frameOk true wRow.S1) = true := by
+  decide +kernel
+
+theorem wRow_stops :
+    wRow.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 theorem wOp_frame :
@@ -485,6 +500,10 @@ theorem wOp_frame :
       frameOk true wOp.S1 &&
       frameOk true wOp.S2 &&
       frameOk true wOp.S3) = true := by
+  decide +kernel
+
+theorem wOp_stops :
+    wOp.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 theorem wG1_frame :
@@ -499,6 +518,12 @@ theorem wC1_frame :
       frameOk true wC1.S2 &&
       frameOk true wC1.S3 &&
       frameOk true wC1.S4) = true := by
+  decide +kernel
+
+theorem wC1_stops :
+    wC1.S0.reg .rsp = some (.ptr 0 8) ∧
+      wC1.S2.reg .rsp = some (.ptr 0 8) ∧
+      wC1.S3.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 theorem wI1_frame :
@@ -531,6 +556,12 @@ theorem wC2_frame :
       frameOk true wC2.S4) = true := by
   decide +kernel
 
+theorem wC2_stops :
+    wC2.S0.reg .rsp = some (.ptr 0 8) ∧
+      wC2.S2.reg .rsp = some (.ptr 0 8) ∧
+      wC2.S3.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 theorem wI2_frame :
     (frameOk true wI2.S0) = true := by
   decide +kernel
@@ -559,6 +590,12 @@ theorem wC3_frame :
       frameOk true wC3.S2 &&
       frameOk true wC3.S3 &&
       frameOk true wC3.S4) = true := by
+  decide +kernel
+
+theorem wC3_stops :
+    wC3.S0.reg .rsp = some (.ptr 0 8) ∧
+      wC3.S2.reg .rsp = some (.ptr 0 8) ∧
+      wC3.S3.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 theorem wI3_frame :
@@ -591,6 +628,12 @@ theorem wC4_frame :
       frameOk true wC4.S4) = true := by
   decide +kernel
 
+theorem wC4_stops :
+    wC4.S0.reg .rsp = some (.ptr 0 8) ∧
+      wC4.S2.reg .rsp = some (.ptr 0 8) ∧
+      wC4.S3.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 theorem wI4_frame :
     (frameOk true wI4.S0) = true := by
   decide +kernel
@@ -617,6 +660,12 @@ theorem wC5_frame :
       frameOk true wC5.S2 &&
       frameOk true wC5.S3 &&
       frameOk true wC5.S4) = true := by
+  decide +kernel
+
+theorem wC5_stops :
+    wC5.S0.reg .rsp = some (.ptr 0 8) ∧
+      wC5.S2.reg .rsp = some (.ptr 0 8) ∧
+      wC5.S3.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 theorem wI5_frame :
