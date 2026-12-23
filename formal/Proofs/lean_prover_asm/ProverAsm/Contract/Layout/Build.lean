@@ -391,6 +391,12 @@ cells are read at most `counts` times, which the trace model gives the caller. -
 def CountsBelowSpan (a : BuildArgs) : Prop :=
   ∀ i < a.mem.len, (a.mem.cell i).count < a.run.span
 
+/-- **Each bytecode counter is below the run's `counts`**: the counters' fill reads `gpow[tr.bytecode_count[i]]`
+(`g_powers(span)`, `span` at least `counts`), a bounds-checked index that panics past the end. `execute` sets `counts`
+past every counter (`crates/prover/lean_vm_core/src/cpu/execute.rs:918`), which the trace model gives the caller. -/
+def BytecodeCountsBelow (a : BuildArgs) : Prop :=
+  ∀ i (h : i < a.bytecodeCount.size), a.bytecodeCount[i] < a.counts
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -425,7 +431,8 @@ hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keep
 writes no input lane, as `tableFill` says; and the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
 length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
 `2^taus[KECCAK]`, `2^variables`); each cell's count is below `build`'s `span` (`CountsBelowSpan`), so that the
-memory image's `gpow[cell.count]` does not panic. -/
+memory image's `gpow[cell.count]` does not panic; and each bytecode counter is below `counts`
+(`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -463,7 +470,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧
-    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ CountsBelowSpan a
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

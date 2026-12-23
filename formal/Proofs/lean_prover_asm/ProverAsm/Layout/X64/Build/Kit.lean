@@ -146,7 +146,12 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
 /-- Each cell's count is below `build`'s `span` (`CountsBelowSpan`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.counts
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CountsBelowSpan a :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each bytecode counter is below the run's `counts` (`BytecodeCountsBelow`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeCounts
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeCountsBelow a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
