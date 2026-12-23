@@ -15,7 +15,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Model.Layout
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false
@@ -87,7 +87,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
     omega
   -- the two blocks apart
   have hap : Apart (g 32) (8 * sizes.length) (g 26) (8 * sizes.length) := by
-    have := hrt.2.1.2
+    have := hrt.2.1.1.2.1
     unfold LiveDisjoint at this
     rw [hlive] at this
     exact (List.pairwise_cons.mp this).1 _ List.mem_cons_self
@@ -113,11 +113,18 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       exact ⟨by simpa using h1, h2⟩
     have hkeep : ∀ a, ¬((g 28).toNat ≤ a.toNat ∧ a.toNat < (g 28).toNat + 8) →
         st'.data.dmem.get? a = st.data.dmem.get? a := fun a h => hso a fun ha => h (hslot a ha)
-    refine ⟨hrt.frame hso fun a ha ho => ?_, hm.kept_ro hA.wf, ?_, ?_⟩
+    refine ⟨hrt.frame hso (hm.kept_ro hA.wf) (fun a ha ho => ?_) (fun l hl i hi ha => ?_),
+      hm.kept_ro hA.wf, ?_, ?_⟩
     · obtain ⟨h1, h2⟩ := hslot a ha
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := g 32) (a := a) (n := 8 * sizes.length)
         (by omega) (by omega)
       exact (hnb32.2.2 i hi).2 ho
+    · obtain ⟨h1, h2⟩ := hslot _ ha
+      obtain ⟨t, ht, he⟩ := addr_of_range (b := g 32) (a := gotAddr l + BitVec.ofNat 64 i)
+        (n := 8 * sizes.length) (by omega) (by omega)
+      refine hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+      rw [he]
+      exact ProverAsm.Commit.X64.inRange_add _ ht
     · refine UsizesAt.of_eq hord fun i hi => hkeep _ fun h => ?_
       rw [order_length] at hi
       rw [toNat_add_ofNat _ _ (by omega)] at h

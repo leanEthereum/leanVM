@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Sort.SmallP.Walks
 public import ProverAsm.Bus.X64.Sort.SmallP.Model
 public import ProverAsm.Bus.X64.Sort.Kit
+public import ProverAsm.Bus.X64.Sort.Triple
 public import ProverAsm.Contract.Sort.Unstable
 
 /-!
@@ -25,7 +26,7 @@ namespace ProverAsm.Bus.X64.Sort.SmallP
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Sort ProverAsm.Model.Sort
+open ProverAsm.Contract.Sort ProverAsm.Model.Sort ProverAsm.Bus.X64.Sort.IpnKey
 
 set_option Elab.async false
 
@@ -69,7 +70,7 @@ def P0 (xs : List T) (p0 : Nat) : Prop := (p0 = 4 ∧ 8 ≤ xs.length) ∨ (p0 =
 /-! ## `sort4_stable`'s choices -/
 
 /-- `is_less` on `xs`' indices. -/
-def ltI (xs : List T) (i j : Nat) : Bool := ltB (xs.getD i default) (xs.getD j default)
+def ltI (xs : List T) (i j : Nat) : Bool := ltB tripleKey.key (xs.getD i default) (xs.getD j default)
 
 /-- `sort4_stable` of the indices `o` to `o + 3` before its fifth comparison: the minimum, `unknown_left`,
 `unknown_right`, the maximum (`sort4M`'s). -/
@@ -179,11 +180,12 @@ def Halves (d : MachineData) (W : List T) : Prop :=
 (their counts left); the slice `V`, its first and last `k` the merge's. -/
 def Ends (W : List T) (k a b p q : Nat) (V : List T) (d : MachineData) : Prop :=
   a ≤ hl xs ∧ p ≤ hl xs ∧ b ≤ xs.length - hl xs ∧ q ≤ xs.length - hl xs ∧
-    (mT W (hl xs)).drop k = ((lT (hl xs)).drop a).merge ((rT (hl xs) xs.length).drop b) (tle W) ∧
-    (mT W (hl xs)).take (xs.length - k) =
-      ((lT (hl xs)).take p).merge ((rT (hl xs) xs.length).take q) (tle W) ∧
-    V.length = xs.length ∧ V.take k = (out W (hl xs)).take k ∧
-    V.drop (xs.length - k) = (out W (hl xs)).drop (xs.length - k) ∧ EAt d (reg m0 .rdi) V
+    (mT tripleKey.key W (hl xs)).drop k =
+      ((lT (hl xs)).drop a).merge ((rT (hl xs) xs.length).drop b) (tle tripleKey.key W) ∧
+    (mT tripleKey.key W (hl xs)).take (xs.length - k) =
+      ((lT (hl xs)).take p).merge ((rT (hl xs) xs.length).take q) (tle tripleKey.key W) ∧
+    V.length = xs.length ∧ V.take k = (out tripleKey.key W (hl xs)).take k ∧
+    V.drop (xs.length - k) = (out tripleKey.key W (hl xs)).drop (xs.length - k) ∧ EAt d (reg m0 .rdi) V
 
 /-- The merge's loop after `k < h` steps: the fronts (ghosts 31, 30), the backs (33, 32), the output's front and back
 (34, 35), the steps left (36). -/

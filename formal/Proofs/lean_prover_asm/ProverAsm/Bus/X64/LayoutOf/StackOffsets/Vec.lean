@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false

@@ -70,7 +70,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : L
   {m0 : MachineData}
 
 /-- The cuts' facts. -/
-def fact (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat) :
+def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PPm rt σ0 m0 sizes | 1 => PV rt σ0 m0 sizes | 2 => PT4 rt σ0 m0 sizes
   | 3 => PT1 rt σ0 m0 sizes | 4 => PS true rt σ0 m0 sizes | 5 => PS false rt σ0 m0 sizes

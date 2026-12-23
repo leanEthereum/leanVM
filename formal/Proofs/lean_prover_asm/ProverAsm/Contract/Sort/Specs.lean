@@ -80,6 +80,11 @@ def PairAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat) : Prop :=
 def TripleAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat × Nat) : Prop :=
   UsizeAt d a x.1 ∧ UsizeAt d (off a 8) x.2.1 ∧ UsizeAt d (off a 16) x.2.2
 
+/-- A `(usize, F192)`, 32 bytes (its `heapsort` scales an index by `shlq $5` and swaps one 32-byte `vmovups`): the
+`usize` at `0`, the `F192`'s three limbs at `8` (`E.toBytes`). -/
+def UsizeEAt (d : DataMem) (a : BitVec 64) (x : Nat × LeanVM.Parameters.E) : Prop :=
+  UsizeAt d a x.1 ∧ BytesAt d (off a 8) x.2.toBytes
+
 /-! ## The contracts' shape -/
 
 /-- A sort's entry: the runtime at `σ`, `S` bytes of stack; the `n ≥ n0` (RSI) elements `xs` at RDI, `sz` bytes each,

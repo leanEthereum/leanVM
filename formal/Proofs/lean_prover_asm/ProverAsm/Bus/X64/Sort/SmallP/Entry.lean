@@ -13,7 +13,7 @@ namespace ProverAsm.Bus.X64.Sort.SmallP
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Sort ProverAsm.Model.Sort
+open ProverAsm.Contract.Sort ProverAsm.Model.Sort ProverAsm.Bus.X64.Sort.IpnKey
 open ProverX64V3Clmul.Witness.SplitStackClosure1Closure03
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 
@@ -130,8 +130,10 @@ theorem align3 [Kraken.Labels] {env : Env} {b : BitVec 64} {n : Nat} (hb : env.r
 
 /-- A comparison's index, `0` or `3`, is below `4`. -/
 theorem t3_lt [Kraken.Labels] (env : Env) (c : SBool) : ((t3 c).eval env).toNat < 4 := by
-  show (BinOp.apply .add .W64 ((bitS c).eval env) (BinOp.apply .mul .W64 ((bitS c).eval env) (BitVec.ofNat 64 2))).toNat < 4
-  show (BinOp.apply .add .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if c.eval env = true then BitVec.ofNat 64 1 else
+  show (BinOp.apply .add .W64 ((bitS c).eval env)
+    (BinOp.apply .mul .W64 ((bitS c).eval env) (BitVec.ofNat 64 2))).toNat < 4
+  show (BinOp.apply .add .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
+    (if c.eval env = true then BitVec.ofNat 64 1 else
     BitVec.ofNat 64 0)) (BinOp.apply .mul .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if c.eval env = true then
     BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BitVec.ofNat 64 2))).toNat < 4
   cases c.eval env <;> decide
@@ -184,7 +186,7 @@ theorem slice_area (hpre : Pre rt S σ xs m0) :
     ∀ x ∈ [(reg m0 .rdi, 24 * xs.length)], OffStack m0 S x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 := fun x hx => by
   rw [List.mem_singleton] at hx
   subst hx
-  exact ⟨(slice_facts hpre.1).1, elems_mapped hpre.1.2.1⟩
+  exact ⟨(slice_facts hpre.1).1, ElemsAt.mapped tripleAt_mapped hpre.1.2.1⟩
 
 /-- **At the entry.** -/
 theorem entry_at' (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) :
@@ -348,7 +350,8 @@ theorem to_s (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {P : (Nat 
     {st' : MachineState} {Sy : SState} (hm : Match (entry.envAt k (g0 m0 40) m0) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 σS entry B 1 Sy limF = true) {sz : Nat}
     (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)]) (hborn : B.born = [3, 4]) (hro : B.ro = [1, 2])
-    (hd : B.dirty = frD) (hsz : 24 ≤ sz) (hsz1 : sz ≤ 96) (hn : 24 * hl xs + sz ≤ 24 * xs.length) (hsz2 : sz ≤ 24 * hl xs)
+    (hd : B.dirty = frD) (hsz : 24 ≤ sz) (hsz1 : sz ≤ 96) (hn : 24 * hl xs + sz ≤ 24 * xs.length)
+    (hsz2 : sz ≤ 24 * hl xs)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gE k m0) st'.data) =
       (B.envAt k (gE k m0) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gE k m0) st'.data)).toNat < q.2)

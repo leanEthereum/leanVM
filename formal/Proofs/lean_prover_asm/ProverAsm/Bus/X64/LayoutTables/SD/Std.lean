@@ -30,7 +30,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : 
   {tP tF : Option Node} {m0 : MachineData}
 
 /-- **The regions read from RDI, RCX and R8 are the function's.** -/
-theorem rsA_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem rsA_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {r : BitVec 64 × Nat} (hr : r ∈ rsA m0) {j : Nat} (hj : j < r.2) :
     NoWrap r.1 r.2 ∧ Mine (old bP bL) σ0 S m0 (r.1 + BitVec.ofNat 64 j) := by
   have hd := pre_disj h
@@ -100,7 +100,7 @@ theorem not_old_of_apart (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m
   omega
 
 /-- **`E::ONE` is the function's to read.** -/
-theorem one_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem one_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {i : Nat} (hi : i < 24) : Mine (old bP bL) σ0 S m0 (oneAddr + BitVec.ofNat 64 i) := by
   obtain ⟨hes, hoff, hap, hown⟩ := one_facts h
   exact mine_of_region hC (esAt_mapped hes) hoff hown
@@ -118,7 +118,7 @@ theorem lcpi_facts (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
   rwa [hl] at this
 
 /-- **`.LCPI1181_0` is the function's to read.** -/
-theorem lcpi_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem lcpi_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {i : Nat} (hi : i < 32) : Mine (old bP bL) σ0 S m0 (lcpiAddr + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, ⟨hmap, hnw, hap⟩, -⟩, hapr, hown⟩ := lcpi_facts h
   have hl : (wordsLE [0, 0, 8, 0]).length = 32 := by decide
@@ -168,7 +168,7 @@ theorem base0 (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P 
 
 /-- **A moved form's word, loaded at a cut** whose dirty ranges are the frame's or born regions': as at the
 entry. -/
-theorem mv_load (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem mv_load (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk 128 c = true)
     {r : Nat} {a : BitVec 64} (hb : (c.envAt k g st.data).regions[r]? = some (a, 24)) (ha : (a, 24) ∈ rsA m0)
     {o : Nat} (ho : o + 8 ≤ 24) : (c.envAt k g st.data).load r o 8 = word m0.dmem (off a o) := by
@@ -183,7 +183,7 @@ theorem mv_load (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : 
   exact (hmine j hj).1
 
 /-- **A `Std` cut is standard**: `N = 7`, the `Flushes` apart from the GOT slots. -/
-theorem std_cut (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem std_cut (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
     StdCut 128 7 [1] (old bP bL) σ0 S m0 c g := by
   obtain ⟨h17, h5, h2, h8, h18, h19, h20⟩ := base0 hA hc

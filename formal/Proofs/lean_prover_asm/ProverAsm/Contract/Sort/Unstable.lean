@@ -19,13 +19,17 @@ same monomorph:
 One shape serves the three element types, as `Specs`' contracts do (`At`, `sz`, the order `Le`):
 
 - `UnstableSpec`: the slice at RDI, its length in RSI, from `n0` to `n1` elements, ending a sorted permutation
-  (`SortPre`, `SortPost`): `heapsort` (`0` to any), `small_sort_general` (`0` to `32`).
+  (`SortPre`, `SortPost`): `heapsort` (`1` to any), `small_sort_general` (`0` to `32`).
 - `QuicksortSpec`: as `UnstableSpec`, with the ancestor pivot at RDX (`AncAt`: none, or an element at most every
   element of the slice, apart from it) and the recursion limit in ECX at most `L`; the stack it needs grows with `L`.
 - `Median3Spec`: three runs of `n ≥ 1` elements (RCX) at RDI, RSI, RDX inside the slice `xs` at `v`; returns in RAX
   the address of one of `xs`' elements, memory as it was but for the stack.
 - `Sort8Spec`: the `8` elements `xs` at RDI; the `8` elements at RSI become a sorted permutation of `xs`, the `8` at
   RDX its scratch.
+
+Two more `heapsort`s take `UnstableSpec`: of `usize` by `<` (`UsizeAt`, 8 bytes; `pcs`' `sort_unstable()`) and of
+`(usize, F192)` by the `usize` (`UsizeEAt`, 32 bytes; `transpose_forward_ntt_sparse_ext`), each tail-called by its own
+`quicksort` from `33` elements.
 
 Each writes only its slice (or its output and scratch) and its stack: `RtPost` with the runtime's state the caller's.
 -/
@@ -77,6 +81,15 @@ def quicksortLabel : Label :=
 /-- `heapsort<(usize, Placement), _>`. -/
 def heapsortLabel : Label :=
   "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable8heapsort8heapsortTjNtNtCs2L9M1WNSt1a_8verifier11multilinear9PlacementENCINvMB8_SB15_20sort_unstable_by_keyyNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul7witness11split_stacks_0E0EB2D_"
+
+/-- `heapsort<usize, lt>` in `pcs_x86v3clmul`, below its `quicksort<usize, lt>` (`sort_unstable()` on `usize`s). -/
+def heapsortUsizeLabel : Label :=
+  "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable8heapsort8heapsortjNvYjNtNtBa_3cmp10PartialOrd2ltECs1Q7I9Pn6ABD_14pcs_x86v3clmul"
+
+/-- `heapsort<(usize, F192), _>` for `transpose_forward_ntt_sparse_ext`'s `nonzeros.sort_unstable_by_key(|&(p, _)| p)`,
+below its `quicksort`. -/
+def heapsortUsizeELabel : Label :=
+  "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable8heapsort8heapsortTjNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192ENCINvMB8_SB15_20sort_unstable_by_keyjNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce32transpose_forward_ntt_sparse_ext0E0EB2Q_"
 
 /-- `median3_rec<(usize, Placement), _>`. -/
 def median3Label : Label :=
