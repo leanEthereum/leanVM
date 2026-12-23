@@ -579,13 +579,13 @@ def IpnsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **The build's contract**, as a fragment of `cpu::prove_execution` from `start` to `stop`, the dispatcher's
 `WORKER_ID` at `cell`, its block of thread-local storage at `tb` (`IN_TASK` at `tb + addrOf inTaskDtpoffLabel`, the
 `tls_index` at `inTaskTlsIndexLabel`) and `SCRATCH` at its `@DTPOFF` `off`: under the contracts of the jobs' trampolines (`g_powers`', the pad
-tail's, the memory image's, the bytecode counters', `Sj` bytes of stack; the memory image's closure, called directly,
-taking `8` more), of `run`'s `lanes` closure and `linear` (`Sl`), of `block_lanes_into` (`Sb`), of the tables'
+tail's, the memory image's, the bytecode counters', `Sj` bytes of stack, below `drain`'s `drainFrame`; the memory
+image's closure, called directly, taking `8` more), of `run`'s `lanes` closure and `linear` (`Sl`), of `block_lanes_into` (`Sb`), of the tables'
 `n_committed_columns`, `padding` (`Sp`) and `fill` (`Sf`), and of `ipnsort` (`Ss`), each call taking `8` more; and of
 the runtime (`Contracts`, `Sj` bytes: the allocator, `__tls_get_addr`, the futex wake and the pool's `drain`). -/
 def BuildSpec [Host] (rt : Runtime) (S Sj Sl Sb Sp Sf Ss : Nat) (cell tb : BitVec 64) (off : Nat)
     (start stop : Int64) (loc : BuildLoc) : Prop :=
-  Sb + 8 ≤ S → Sj + 8 ≤ S → Sp + 8 ≤ S → Sf + 8 ≤ S → Ss + 8 ≤ S →
+  Sb + 8 ≤ S → Sj + drainFrame + 8 ≤ S → Sp + 8 ≤ S → Sf + 8 ≤ S → Ss + 8 ≤ S →
     Contracts rt Sj tb cell off →
     GPowersJobSpec rt Sj off cell → PadTailJobSpec rt Sj off cell → MemoryImageJobSpec rt Sj off cell →
     BytecodeCountersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec Sl →
