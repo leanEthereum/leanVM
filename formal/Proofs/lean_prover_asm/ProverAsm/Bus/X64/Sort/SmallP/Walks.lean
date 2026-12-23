@@ -64,6 +64,73 @@ theorem wQ1_copy : (List.range 24).all (fun i =>
     findWrite 3 (48 + i) wQ1.S0.mem == some (.ite c5q (.load 6 (8 * (i / 8)) 8) (.load 7 (8 * (i / 8)) 8), i % 8)) =
       true := by decide +kernel
 
+/-! ## The leaves' registers -/
+
+theorem rQ20 : toLa wQ2.S0 (.lit 4) (.lit 4) (.lit 96) = true := by decide +kernel
+theorem rQ21 : toMg wQ2.S1 spH (subL spH 24) = true := by decide +kernel
+theorem rQ22 : toRa wQ2.S2 (.lit 4) vH spH (.lit 96) = true := by decide +kernel
+theorem rS20 : toMg wS2.S0 spH (subL spH 24) = true := by decide +kernel
+theorem rS21 : toRa wS2.S1 (.lit 1) vH spH (.lit 24) = true := by decide +kernel
+theorem rS22 : toLa wS2.S2 (.lit 1) (.lit 1) (.lit 24) = true := by decide +kernel
+theorem rLa0 : toMg wLa.S0 spH (subL spH 24) = true := by decide +kernel
+theorem rLa1 : toRa wLa.S1 (.var 21) vH spH p24 = true := by decide +kernel
+theorem rLa2 : toLa wLa.S2 (.var 21) (addL (.var 22) 1) nx24 = true := by decide +kernel
+theorem rLa3 : toLh wLa.S3 (.bin .add .W64 (.var 5) (x24 (.var 22))) (.var 29) (.load 1 16 8) = true := by
+  decide +kernel
+theorem rLb0 : toLh wLb.S0 (.var 23) (subL (.var 25) 24) (.var 26) = true := by decide +kernel
+theorem rLb1 : toMg wLb.S1 spH (subL spH 24) = true := by decide +kernel
+theorem rLb2 : toRa wLb.S2 (.var 21) vH spH p24 = true := by decide +kernel
+theorem rLb3 : toLa wLb.S3 (.var 21) (addL (.var 22) 1) nx24 = true := by decide +kernel
+theorem rLz0 : toMg wLz.S0 spH (subL spH 24) = true := by decide +kernel
+theorem rLz1 : toRa wLz.S1 (.var 21) vH spH p24 = true := by decide +kernel
+theorem rLz2 : toLa wLz.S2 (.var 21) (addL (.var 22) 1) nx24 = true := by decide +kernel
+theorem rRa0 : toMg wRa.S0 (.var 28) (subL (.var 28) 24) = true := by decide +kernel
+theorem rRa1 : toRa wRa.S1 (addL (.var 22) 1) (.var 27) (.var 28) nx24 = true := by decide +kernel
+theorem rRa2 : toRh wRa.S2 (.bin .add .W64 (.var 27) (x24 (.var 22))) (.var 29) (.load 1 16 8) = true := by
+  decide +kernel
+theorem rRb0 : toRh wRb.S0 (.var 23) (subL (.var 25) 24) (.var 26) = true := by decide +kernel
+theorem rRb1 : toMg wRb.S1 (.var 28) (subL (.var 28) 24) = true := by decide +kernel
+theorem rRb2 : toRa wRb.S2 (addL (.var 22) 1) (.var 27) (.var 28) nx24 = true := by decide +kernel
+theorem rRz0 : toMg wRz.S0 (.var 28) (subL (.var 28) 24) = true := by decide +kernel
+theorem rRz1 : toRa wRz.S1 (addL (.var 22) 1) (.var 27) (.var 28) nx24 = true := by decide +kernel
+theorem rMg0 : (mgStep wMg.S0 && mgStep2 wMg.S0) = true := by decide +kernel
+
+/-! ## The elements the leaves store -/
+
+theorem cQ20 : (cpW wQ2.S0 4 0 (ldW 8) && cpW wQ2.S0 4 24 (iteW c5r 6 7) && cpW wQ2.S0 4 48 (iteW c5r 7 6) &&
+    cpW wQ2.S0 4 72 (ldW 9) && cpB wQ2.S0 3 72 16 (ldW 5)) = true := by decide +kernel
+theorem cQ21 : (cpW wQ2.S1 4 0 (ldW 8) && cpW wQ2.S1 4 24 (iteW c5r 6 7) && cpW wQ2.S1 4 48 (iteW c5r 7 6) &&
+    cpW wQ2.S1 4 72 (ldW 9) && cpB wQ2.S1 3 72 16 (ldW 5)) = true := by decide +kernel
+theorem cQ22 : (cpW wQ2.S2 4 0 (ldW 8) && cpW wQ2.S2 4 24 (iteW c5r 6 7) && cpW wQ2.S2 4 48 (iteW c5r 7 6) &&
+    cpW wQ2.S2 4 72 (ldW 9) && cpB wQ2.S2 3 72 16 (ldW 5)) = true := by decide +kernel
+theorem cS20 : (cpW wS2.S0 3 0 (ldW 1) && cpW wS2.S0 4 0 (ldW 2)) = true := by decide +kernel
+theorem cS21 : (cpW wS2.S1 3 0 (ldW 1) && cpW wS2.S1 4 0 (ldW 2)) = true := by decide +kernel
+theorem cS22 : (cpW wS2.S2 3 0 (ldW 1) && cpW wS2.S2 4 0 (ldW 2)) = true := by decide +kernel
+theorem cLa0 : cpW wLa.S0 2 24 (ldW 1) = true := by decide +kernel
+theorem cLa1 : cpW wLa.S1 2 24 (ldW 1) = true := by decide +kernel
+theorem cLa2 : cpW wLa.S2 2 24 (ldW 1) = true := by decide +kernel
+theorem cLa3 : cpW wLa.S3 2 24 (ldW 2) = true := by decide +kernel
+theorem cLb0 : cpW wLb.S0 2 24 (ldW 2) = true := by decide +kernel
+theorem cLb1 : cpW wLb.S1 2 24 (tmpW) = true := by decide +kernel
+theorem cLb2 : cpW wLb.S2 2 24 (tmpW) = true := by decide +kernel
+theorem cLb3 : cpW wLb.S3 2 24 (tmpW) = true := by decide +kernel
+theorem cLz0 : cpW wLz.S0 2 0 tmpW = true := by decide +kernel
+theorem cLz1 : cpW wLz.S1 2 0 tmpW = true := by decide +kernel
+theorem cLz2 : cpW wLz.S2 2 0 tmpW = true := by decide +kernel
+theorem cRa0 : cpW wRa.S0 2 24 (ldW 1) = true := by decide +kernel
+theorem cRa1 : cpW wRa.S1 2 24 (ldW 1) = true := by decide +kernel
+theorem cRa2 : cpW wRa.S2 2 24 (ldW 2) = true := by decide +kernel
+theorem cRb0 : cpW wRb.S0 2 24 (ldW 2) = true := by decide +kernel
+theorem cRb1 : cpW wRb.S1 2 24 (tmpW) = true := by decide +kernel
+theorem cRb2 : cpW wRb.S2 2 24 (tmpW) = true := by decide +kernel
+theorem cRz0 : cpW wRz.S0 2 0 tmpW = true := by decide +kernel
+theorem cRz1 : cpW wRz.S1 2 0 tmpW = true := by decide +kernel
+theorem cMg0 : (cpW wMg.S0 5 0 (iteW cF 2 1) && cpW wMg.S0 6 0 (iteW cB 3 4)) = true := by decide +kernel
+theorem cOd0 : cpW wOd.S0 3 0 (iteW cO 1 2) = true := by decide +kernel
+theorem cOd1 : cpW wOd.S1 3 0 (iteW cO 1 2) = true := by decide +kernel
+theorem cOd2 : cpW wOd.S2 3 0 (iteW cO 1 2) = true := by decide +kernel
+theorem cOd3 : cpW wOd.S3 3 0 (iteW cO 1 2) = true := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okEntryRet0 : exitOk 40 entry.toCut wEntry.S0 (.var 16) (limF) = true := by decide +kernel
@@ -112,19 +179,19 @@ theorem covLaLz : (la.dirty ++ limF).all (covered (σLz wLa.S3) [] la lz) = true
 theorem okLaLb : edgeOk2 (σLb wLa.S3) la lb 1 wLa.S3 (limR 2 24 48) = true := by decide +kernel
 theorem covLaLb : (la.dirty ++ limF).all (covered (σLb wLa.S3) [] la lb) = true := by
   decide +kernel
-theorem okLbLz : edgeOk2 (σLz wLb.S0) lb lz 1 wLb.S0 (limR 2 0 48) = true := by decide +kernel
+theorem okLbLz : edgeOk2 (σLz wLb.S0) lb lz 1 wLb.S0 (limR 2 24 48) = true := by decide +kernel
 theorem covLbLz : (lb.dirty ++ limF).all (covered (σLz wLb.S0) [] lb lz) = true := by
   decide +kernel
-theorem okLbLb : edgeOk2 (σLb wLb.S0) lb lb 1 wLb.S0 (limR 2 0 48) = true := by decide +kernel
+theorem okLbLb : edgeOk2 (σLb wLb.S0) lb lb 1 wLb.S0 (limR 2 24 48) = true := by decide +kernel
 theorem covLbLb : (lb.dirty ++ limF).all (covered (σLb wLb.S0) [] lb lb) = true := by
   decide +kernel
-theorem okLbMg : edgeOk2 (σMg wLb.S1) lb mg 1 wLb.S1 (limR 2 0 48) = true := by decide +kernel
+theorem okLbMg : edgeOk2 (σMg wLb.S1) lb mg 1 wLb.S1 (limR 2 24 48) = true := by decide +kernel
 theorem covLbMg : (lb.dirty ++ limF).all (covered (σMg wLb.S1) [] lb mg) = true := by
   decide +kernel
-theorem okLbRa : edgeOk2 (σRa wLb.S2) lb ra 1 wLb.S2 (limR 2 0 48) = true := by decide +kernel
+theorem okLbRa : edgeOk2 (σRa wLb.S2) lb ra 1 wLb.S2 (limR 2 24 48) = true := by decide +kernel
 theorem covLbRa : (lb.dirty ++ limF).all (covered (σRa wLb.S2) [] lb ra) = true := by
   decide +kernel
-theorem okLbLa : edgeOk2 (σLa wLb.S3) lb la 1 wLb.S3 (limR 2 0 48) = true := by decide +kernel
+theorem okLbLa : edgeOk2 (σLa wLb.S3) lb la 1 wLb.S3 (limR 2 24 48) = true := by decide +kernel
 theorem covLbLa : (lb.dirty ++ limF).all (covered (σLa wLb.S3) [] lb la) = true := by
   decide +kernel
 theorem okLzMg : edgeOk2 (σMg wLz.S0) lz mg 1 wLz.S0 (limR 2 0 24) = true := by decide +kernel
@@ -148,16 +215,16 @@ theorem covRaRz : (ra.dirty ++ limF).all (covered (σRz wRa.S2) [] ra rz) = true
 theorem okRaRb : edgeOk2 (σRb wRa.S2) ra rb 1 wRa.S2 (limR 2 24 48) = true := by decide +kernel
 theorem covRaRb : (ra.dirty ++ limF).all (covered (σRb wRa.S2) [] ra rb) = true := by
   decide +kernel
-theorem okRbRz : edgeOk2 (σRz wRb.S0) rb rz 1 wRb.S0 (limR 2 0 48) = true := by decide +kernel
+theorem okRbRz : edgeOk2 (σRz wRb.S0) rb rz 1 wRb.S0 (limR 2 24 48) = true := by decide +kernel
 theorem covRbRz : (rb.dirty ++ limF).all (covered (σRz wRb.S0) [] rb rz) = true := by
   decide +kernel
-theorem okRbRb : edgeOk2 (σRb wRb.S0) rb rb 1 wRb.S0 (limR 2 0 48) = true := by decide +kernel
+theorem okRbRb : edgeOk2 (σRb wRb.S0) rb rb 1 wRb.S0 (limR 2 24 48) = true := by decide +kernel
 theorem covRbRb : (rb.dirty ++ limF).all (covered (σRb wRb.S0) [] rb rb) = true := by
   decide +kernel
-theorem okRbMg : edgeOk2 (σMg wRb.S1) rb mg 1 wRb.S1 (limR 2 0 48) = true := by decide +kernel
+theorem okRbMg : edgeOk2 (σMg wRb.S1) rb mg 1 wRb.S1 (limR 2 24 48) = true := by decide +kernel
 theorem covRbMg : (rb.dirty ++ limF).all (covered (σMg wRb.S1) [] rb mg) = true := by
   decide +kernel
-theorem okRbRa : edgeOk2 (σRa wRb.S2) rb ra 1 wRb.S2 (limR 2 0 48) = true := by decide +kernel
+theorem okRbRa : edgeOk2 (σRa wRb.S2) rb ra 1 wRb.S2 (limR 2 24 48) = true := by decide +kernel
 theorem covRbRa : (rb.dirty ++ limF).all (covered (σRa wRb.S2) [] rb ra) = true := by
   decide +kernel
 theorem okRzMg : edgeOk2 (σMg wRz.S0) rz mg 1 wRz.S0 (limR 2 0 24) = true := by decide +kernel

@@ -532,6 +532,10 @@ theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have f28 : g' 28 = el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.2.2 := by
     show (rg wQ1.S0 .rsi).eval _ = _; rw [w4]; exact p4
   have f24 : g' 24 = el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2 := h24
+  have hr8 : E.regions[8]? = some (el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2, 24) := by
+    rw [hrA]; show some (g 24, 24) = _; rw [h24]
+  have f29 : g' 29 = kb tripleKey xs (s4 (ltI xs) 0).2.2.2 := by
+    show (Sym.load 8 16 8).eval E = _; exact key hr8 (by omega)
   have f4 : g' 4 = _ := e4
   have f5 : g' 5 = _ := e5
   have f17 : g' 17 = _ := e17
@@ -569,7 +573,7 @@ theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     rw [hq]
     exact align3 q3 (sp_align (pre_align hpre.1) (by omega))
   have hP : PQ2 rt σ xs m0 g' st'.data :=
-    ⟨⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv'⟩, hv', h8⟩, hsc, f24, f25, f26, f27, f28⟩
+    ⟨⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv'⟩, hv', h8⟩, hsc, f24, f29, f25, f26, f27, f28⟩
   have e0 : el (sp m0) 0 = sp m0 := BitVec.add_zero _
   have hcov := cov_sp (k := k) hpre hSt (A := q1) (B := q2) (g' := g') (d' := st'.data) hA0 q0 rfl rfl
     (r := 3) (lo := 0) (hi := 96) (o := 0) (by rw [e0]; exact hE3) (by omega)

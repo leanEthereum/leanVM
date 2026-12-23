@@ -135,13 +135,14 @@ def q1 : Cut2 where
 
 /-- `sort4_stable` of `v[h..h + 4)` before its fifth comparison: the first group's maximum (RCX, ghost 24), then the
 second's `unknown_right` (RDI), `unknown_left` (R12), minimum (R8), maximum (RSI) (regions 5 to 9, ghosts 24 to 28);
-RDX `24 h`. The first group's three below its maximum are in the scratch. -/
+RDX `24 h`. The first group's three below its maximum are in the scratch, and its maximum's key (ghost 29) at the
+scratch's byte `88`. -/
 def q2 : Cut2 where
   i := 97
   rs := rsG ++ [(24, 24), (25, 24), (26, 24), (27, 24), (28, 24)]
   regs := keep ++ [(.rax, hS), (.rdx, x24 hS), (.rcx, .var 24), (.rdi, .var 25), (.r12, .var 26), (.r8, .var 27),
     (.rsi, .var 28)]
-  words := pushW
+  words := pushW ++ [⟨3, 88, 8, .var 29⟩]
   dirty := frD
   born := [3, 4]
   ro := [1, 2, 5, 6, 7, 8, 9]

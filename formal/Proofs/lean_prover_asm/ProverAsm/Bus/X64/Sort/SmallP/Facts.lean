@@ -117,9 +117,11 @@ def PQ1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 21 = el (reg m0 .rdi) s.1 ∧ g 22 = el (reg m0 .rdi) s.2.1 ∧ g 23 = el (reg m0 .rdi) s.2.2.1 ∧
       g 24 = el (reg m0 .rdi) s.2.2.2
 
-/-- The first group's three below its maximum (ghost 24) in the scratch; the second group's choices (25 to 28). -/
+/-- The first group's three below its maximum (ghost 24) in the scratch, the maximum's key (29); the second group's
+choices (25 to 28). -/
 def PQ2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PS8 rt σ xs m0 g d ∧ EAt d (sp m0) ((grp xs 0).take 3) ∧ g 24 = el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2 ∧
+    g 29 = kb tripleKey xs (s4 (ltI xs) 0).2.2.2 ∧
     let s := s4 (ltI xs) (hl xs)
     g 25 = el (reg m0 .rdi) s.2.2.1 ∧ g 26 = el (reg m0 .rdi) s.2.1 ∧ g 27 = el (reg m0 .rdi) s.1 ∧
       g 28 = el (reg m0 .rdi) s.2.2.2
@@ -187,19 +189,19 @@ def Ends (W : List T) (k a b p q : Nat) (V : List T) (d : MachineData) : Prop :=
     V.length = xs.length ∧ V.take k = (out tripleKey.key W (hl xs)).take k ∧
     V.drop (xs.length - k) = (out tripleKey.key W (hl xs)).drop (xs.length - k) ∧ EAt d (reg m0 .rdi) V
 
-/-- The merge's loop after `k < h` steps: the fronts (ghosts 31, 30), the backs (33, 32), the output's front and back
-(34, 35), the steps left (36). -/
+/-- The merge's loop after `k < h` steps: the fronts (ghosts 31, 30), the backs (33, 32; each the element before its
+run's rest), the output's front and back (34, 35), the steps left (36). -/
 def PMg (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt σ d ∧ ∃ W k a b p q V, Halves xs m0 d W ∧ k < hl xs ∧ Ends xs m0 W k a b p q V d ∧
-    g 31 = el (sp m0) a ∧ g 30 = el (sp m0) (hl xs + b) ∧ g 33 = el (sp m0) (p - 1) ∧
-    g 32 = el (sp m0) (hl xs + q - 1) ∧ g 34 = el (reg m0 .rdi) k ∧ g 35 = el (reg m0 .rdi) (xs.length - 1 - k) ∧
+    g 31 = el (sp m0) a ∧ g 30 = el (sp m0) (hl xs + b) ∧ g 33 + BitVec.ofNat 64 24 = el (sp m0) p ∧
+    g 32 + BitVec.ofNat 64 24 = el (sp m0) (hl xs + q) ∧ g 34 = el (reg m0 .rdi) k ∧ g 35 = el (reg m0 .rdi) (xs.length - 1 - k) ∧
     g 36 = BitVec.ofNat 64 (hl xs - k)
 
 /-- After the loop, `h` steps from each end: the fronts (ghosts 38, 37), the backs (40, 39), the output's front (41). -/
 def POd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt σ d ∧ ∃ W a b p q V, Halves xs m0 d W ∧ Ends xs m0 W (hl xs) a b p q V d ∧
-    g 38 = el (sp m0) a ∧ g 37 = el (sp m0) (hl xs + b) ∧ g 40 = el (sp m0) (p - 1) ∧
-    g 39 = el (sp m0) (hl xs + q - 1) ∧ g 41 = el (reg m0 .rdi) (hl xs)
+    g 38 = el (sp m0) a ∧ g 37 = el (sp m0) (hl xs + b) ∧ g 40 + BitVec.ofNat 64 24 = el (sp m0) p ∧
+    g 39 + BitVec.ofNat 64 24 = el (sp m0) (hl xs + q) ∧ g 41 = el (reg m0 .rdi) (hl xs)
 
 end
 
