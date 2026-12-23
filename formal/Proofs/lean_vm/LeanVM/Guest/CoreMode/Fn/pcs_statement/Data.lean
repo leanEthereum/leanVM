@@ -35,10 +35,8 @@ def semReqs : List (FnId × List CRun) := [(fn_idx% «pcs_statement», (List.ran
 
 /-- **What its obligations take as written by a callee** (`FnReg.semPostOf`): the cells `pcs_pack`
 writes, the run of its static contract. -/
-def semPosts :
-    List (FnId ×
-        List (FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ))) :=
-  [(fn_idx% «pcs_statement», [(fn_idx% «pcs_pack», [], [packRun], [], [])])]
+def semPosts : List (FnId × List (FnId × List CCell × List CRun × List (CRun × List ℕ))) :=
+  [(fn_idx% «pcs_statement», [(fn_idx% «pcs_pack», [], [packRun], [])])]
 
 end
 

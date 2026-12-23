@@ -88,9 +88,8 @@ def FnReg.semOf (f : FnId) : Option SemC := FnReg.sems.lookup f
 def FnReg.semReqOf (f : FnId) : List CRun := (FnReg.semReqs.lookup f).getD []
 
 /-- What function `f`'s semantic obligations take as written by a callee, by callee (`FnReg.semPosts`), none by
-default: cells and runs it guarantees, then pointer facts and pointer runs it guarantees, each with its offsets. -/
-def FnReg.semPostOf (f : FnId) :
-    List (FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ)) :=
+default: cells and runs it guarantees, then pointer runs it guarantees, each with its offsets. -/
+def FnReg.semPostOf (f : FnId) : List (FnId × List CCell × List CRun × List (CRun × List ℕ)) :=
   (FnReg.semPosts.lookup f).getD []
 
 /-- **The body values a function's ghost words are** (`FnReg.vgLoops`), if it is listed: ghost `j` the value `vs[j]`. -/

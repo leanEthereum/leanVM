@@ -131,9 +131,9 @@ def OwnOk (c : FnId × (Fn → CoreMode.CRes → Bool)) : Prop :=
 data of it with the registry's contracts (`FnReg.semOf`) whose runs exempt from the static checks are among those the
 entry allows (at entry `c.2.1`, at return `c.2.2`), the frame run cells guaranteed at return (`faNeed`) where its
 contract may name them but in a loop, the runs its proofs take as written at entry (`FnReg.semReqOf`) its heap
-signature's, the cells, runs, pointer facts and pointer runs they take as written by a callee (`FnReg.semPostOf`)
-that callee's heap signature's guarantees: at a valuation agreeing below `GB` with the instance's, its ghost words, as many as the registry
-lists, the body values it lists (`CoreMode.vgK`), in a frame holding what the route reads of it. -/
+signature's, the cells, runs and pointer runs they take as written by a callee (`FnReg.semPostOf`) that callee's
+heap signature's guarantees: at a valuation agreeing below `GB` with the instance's, its ghost words, as many as the
+registry lists, the body values it lists (`CoreMode.vgK`), in a frame holding what the route reads of it. -/
 def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ Cf : CoreMode.CFun, coreProgram.find? c.1 = some Cf.fn →
@@ -142,7 +142,7 @@ def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) :
         (∀ q ∈ CoreMode.FnReg.semReqOf c.1, q ∈ Cf.H.sig.preR) →
         (∀ p ∈ CoreMode.FnReg.semPostOf c.1,
           (∀ x ∈ p.2.1, x ∈ (Cf.sigOf p.1).post) ∧ (∀ q ∈ p.2.2.1, q ∈ (Cf.sigOf p.1).postR) ∧
-            (∀ x ∈ p.2.2.2.1, x ∈ (Cf.sigOf p.1).postP) ∧ ∀ q ∈ p.2.2.2.2, q ∈ (Cf.sigOf p.1).postPR) →
+            ∀ q ∈ p.2.2.2, q ∈ (Cf.sigOf p.1).postPR) →
         ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) →
         (∀ vs, CoreMode.vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
           ∀ j v, vs[j]? = some v → σ' (.n (CoreMode.GB + j)) = σ (.n v)) →

@@ -178,12 +178,12 @@ all but a few functions have none.
   function nor a callee has a contract, and no run is exempt): a contract's slot counts are its
   function's; a callee's entry set is written before its call, and the own return set at the return,
   each by the events before (`WrittenS`, a part of `WrittenC`) or by a contract (`SemW`). Of a call
-  among those events a hand proof may cite the cells, runs, pointer facts and pointer runs its
-  function lists under the registry's kind `semPosts`, which `semB` checks are the callee's heap
-  signature's guarantees. A loop's tail call is a call of itself: its entry set is asked there (`SemF.tail`),
-  where it may also be cells of the frame's own runs (`FaS`: the next iteration reads this one's
-  frame run), which the frame walk's state at the tail call has written (`faTailOk`, a field of
-  `LoopOkC`); the return set of an iteration follows from the next one's (`Back`).
+  among those events a hand proof may cite the cells, runs and pointer runs its function lists under
+  the registry's kind `semPosts`, which `semB` checks are the callee's heap signature's guarantees.
+  A loop's tail call is a call of itself: its entry set is asked there (`SemF.tail`), where it may
+  also be cells of the frame's own runs (`FaS`: the next iteration reads this one's frame run),
+  which the frame walk's state at the tail call has written (`faTailOk`, a field of `LoopOkC`); the
+  return set of an iteration follows from the next one's (`Back`).
 * **Two exemptions** tie the static signatures to it, data of `CFun` read by `sigOk` and `sigOkLP`:
   `xpost`, runs the mode signature guarantees that the heap signature does not give (written at
   return by `SemF.xpost`), so that callers see an ordinary guarantee; and `xpre`, runs of the heap

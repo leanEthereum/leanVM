@@ -109,10 +109,9 @@ def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
 
 /-! ## The static guarantees the return sets rest on (`FnReg.semPostOf`) -/
 
-/-- What an obligation cites of one callee's heap signature: the callee, and the cells, runs,
-pointer facts and pointer runs it guarantees at return. -/
-abbrev CalleePost : Type :=
-    FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ)
+/-- What an obligation cites of one callee's heap signature: the callee, and the cells, runs and
+pointer runs it guarantees at return. -/
+abbrev CalleePost : Type := FnId × List CCell × List CRun × List (CRun × List ℕ)
 
 /-- The fold rounds' arms, by grind bits. -/
 def foldArmIds : List FnId :=
@@ -125,20 +124,20 @@ def foldArmIds : List FnId :=
 
 /-- Each fold arm guarantees the challenges' run at `alphas`, below `rounds_g`'s exponent. -/
 def foldPosts : List CalleePost :=
-  foldArmIds.map fun g ↦ (g, [], [⟨⟨[(3, 1)], 0⟩, 1, .num 0, .val 5⟩], [], [])
+  foldArmIds.map fun g ↦ (g, [], [⟨⟨[(3, 1)], 0⟩, 1, .num 0, .val 5⟩], [])
 
 /-- `squeeze_point_from`'s arm of `mu` words guarantees them at `point`: as cells in its two
 smallest sizes, as one run from the third on. -/
 def pointPosts : List CalleePost :=
   (List.range pcsMus).map fun m ↦ (spfName (m + pcsMuMin),
     (if m < 2 then (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell) else []),
-    (if m < 2 then [] else [slotRun 2 (m + pcsMuMin)]), [], [])
+    (if m < 2 then [] else [slotRun 2 (m + pcsMuMin)]), [])
 
 /-- `level_positions`' arm of a pair guarantees the positions' runs at `queries`. -/
 def positionsPosts : List CalleePost :=
   (List.range pcsPairs).map fun p ↦
     (specId levelPositionsS [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [],
-      positionsRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p), [], [])
+      positionsRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p), [])
 
 /-- `level_positions`' arm of a pair guarantees, behind the windows pointer of each query it
 decodes, the cells of the pair's windows and one more (`windowsPtrRuns`): what the level's tree
@@ -146,18 +145,18 @@ reads. -/
 def windowsPosts : List CalleePost :=
   (List.range pcsPairs).map fun p ↦
     (specId levelPositionsS
-        [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [], [], [],
+        [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [], [],
       windowsPtrRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p)
         ((pcsTab Data.arr_PCS_PAIR_DEPTH p - pcsTab Data.arr_PCS_PAIR_CAP p) / qw + 1))
 
 /-- A tree guarantees the folds' run past the positions, below `n_g`'s exponent. -/
-def treePost (t : FnId) : CalleePost := (t, [], [⟨⟨[(0, 1)], qFold⟩, 1, .num 0, .val 3⟩], [], [])
+def treePost (t : FnId) : CalleePost := (t, [], [⟨⟨[(0, 1)], qFold⟩, 1, .num 0, .val 3⟩], [])
 
 /-- `plus_one_run`'s arm of a size guarantees the run of as many cells at `out`. -/
 def plusPosts : List CalleePost :=
   (List.range (guest_const% PCS_N_SIZES)).map fun a ↦
     (plusOneRunNames.getD (pcsMinVars + a) 0, [],
-        [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num (pcsMinVars + a)⟩], [], [])
+        [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num (pcsMinVars + a)⟩], [])
 
 /-- What level `0`'s obligations cite of its callees: at return, and before its tree
 (`windowsPosts`). -/
@@ -172,7 +171,7 @@ def levelPosts : List CalleePost :=
 /-- The final level guarantees the run of its challenges at `pt`: the level's `PCS_FOLD`, then one
 more than `yrsel`'s exponent. -/
 def finalRunPost : CalleePost :=
-  (fn_idx% «pcs_final», [], [⟨⟨[(2, 1)], 0⟩, 1, .num 0, .mono ⟨[(4, 1)], pcsFold + 1⟩⟩], [], [])
+  (fn_idx% «pcs_final», [], [⟨⟨[(2, 1)], 0⟩, 1, .num 0, .mono ⟨[(4, 1)], pcsFold + 1⟩⟩], [])
 
 /-- What `pcs_open`'s obligation cites of its callees, before it enters the glued weights' loop. -/
 def openPosts : List CalleePost := plusPosts ++ [finalRunPost]

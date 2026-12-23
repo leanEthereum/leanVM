@@ -348,14 +348,6 @@ theorem WrittenS.of_callC {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ 
     WrittenS sigOf H rd σ ws0 es (c.addrW (slotW ((args ++ rets).map σ))) :=
   .inr ⟨_, he, .inl (.inl ⟨c, hc, rfl⟩)⟩
 
-/-- **A cell behind a pointer fact a call's callee guarantees is written after the events**: past the word the
-reader has at the fact's cell, at one of its offsets. -/
-theorem WrittenS.of_callP {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
-    {g : FnId} {args rets : List V} {p : CCell × List ℕ} {y : K} (he : Ev.call g args rets ∈ es)
-    (hp : p ∈ (sigOf g).postP) (hy : PtrSet rd (p.1.addrW (slotW ((args ++ rets).map σ))) p.2 y) :
-    WrittenS sigOf H rd σ ws0 es y :=
-  .inr ⟨_, he, .inr (.inl ⟨p, hp, hy⟩)⟩
-
 /-- **A cell behind a pointer run a call's callee guarantees is written after the events**: past the word the reader
 has at a cell `a` of the run, at one of its offsets. -/
 theorem WrittenS.of_callPR {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}

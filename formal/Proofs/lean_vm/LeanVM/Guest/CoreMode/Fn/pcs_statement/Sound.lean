@@ -51,7 +51,7 @@ theorem semReq_strands : ∀ d < 5, stmtStrand d ∈ FnReg.semReqOf fn_idx% «pc
   decide +kernel
 
 /-- Its entry of the registry's `semPosts`. -/
-theorem semPost_pack : (fn_idx% «pcs_pack», ([] : List CCell), [packRun], [], []) ∈
+theorem semPost_pack : (fn_idx% «pcs_pack», ([] : List CCell), [packRun], []) ∈
     FnReg.semPostOf fn_idx% «pcs_statement» := by
   decide +kernel
 

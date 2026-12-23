@@ -112,14 +112,14 @@ theorem post_entry {e : FnId × List CalleePost} (he : e ∈ semPosts) :
 /-- **Core data's signatures have the listed guarantees**: the form of `SemFnOk`'s hypothesis. -/
 def PostsOk (Cf : CFun) (L : List CalleePost) : Prop :=
   ∀ p ∈ L, (∀ x ∈ p.2.1, x ∈ (Cf.sigOf p.1).post) ∧ (∀ q ∈ p.2.2.1, q ∈ (Cf.sigOf p.1).postR) ∧
-    (∀ x ∈ p.2.2.2.1, x ∈ (Cf.sigOf p.1).postP) ∧ ∀ q ∈ p.2.2.2.2, q ∈ (Cf.sigOf p.1).postPR
+    ∀ q ∈ p.2.2.2, q ∈ (Cf.sigOf p.1).postPR
 
 private theorem foldArmIds_eq : foldArmIds = foldArms := rfl
 
 /-- The fold arms' run, as the levels' return obligations take it. -/
 private theorem fold_posts {Cf : CFun} (h : PostsOk Cf foldPosts) :
     ∀ g ∈ foldArms, Own.pcs_level.countRun 3 0 5 ∈ (Cf.sigOf g).postR := fun g hg ↦
-  (h (g, [], [Own.pcs_level.countRun 3 0 5], [], [])
+  (h (g, [], [Own.pcs_level.countRun 3 0 5], [])
     (List.mem_map.mpr ⟨g, by rw [foldArmIds_eq]; exact hg, rfl⟩)).2.1 _ List.mem_cons_self
 
 /-- The out-of-domain point's cells, in `squeeze_point_from`'s two smallest sizes. -/
@@ -128,7 +128,7 @@ private theorem point_cells {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < 2,
   intro m hm j hj
   have hmem :
       ((spfName (m + pcsMuMin), (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell),
-      [], [], []) : CalleePost) ∈ pointPosts :=
+      [], []) : CalleePost) ∈ pointPosts :=
     List.mem_map.mpr ⟨m, List.mem_range.mpr (lt_trans hm (by decide)), by simp [hm]⟩
   exact (h _ hmem).1 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
 
@@ -137,7 +137,7 @@ private theorem point_runs {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < pcs
     slotRun 2 (m + pcsMuMin) ∈ (Cf.sigOf (spfName (m + pcsMuMin))).postR := by
   intro m hm hm2
   have hmem :
-      ((spfName (m + pcsMuMin), [], [slotRun 2 (m + pcsMuMin)], [], []) :
+      ((spfName (m + pcsMuMin), [], [slotRun 2 (m + pcsMuMin)], []) :
         CalleePost) ∈ pointPosts :=
     List.mem_map.mpr ⟨m, List.mem_range.mpr hm, by simp [Nat.not_lt.mpr hm2]⟩
   exact (h _ hmem).2.1 _ List.mem_cons_self
@@ -147,16 +147,16 @@ private theorem positions_posts {Cf : CFun} (h : PostsOk Cf positionsPosts) :
     ∀ p < pcsPairs, ∀ q ∈ positionsRuns (192 / pairDepth p),
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR := fun p hp q hq ↦
   (h (specId levelPositionsS [pairDepth p, pairCap p], [],
-      positionsRuns (192 / pairDepth p), [], [])
+      positionsRuns (192 / pairDepth p), [])
     (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)).2.1 q hq
 
 /-- The windows' pointer runs, by pair. -/
 private theorem windows_posts {Cf : CFun} (h : PostsOk Cf windowsPosts) :
     ∀ p < pcsPairs, ∀ q ∈ windowsPtrRuns (192 / pairDepth p) ((pairDepth p - pairCap p) / qw + 1),
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postPR := fun p hp q hq ↦
-  (h (specId levelPositionsS [pairDepth p, pairCap p], [], [], [],
+  (h (specId levelPositionsS [pairDepth p, pairCap p], [], [],
       windowsPtrRuns (192 / pairDepth p) ((pairDepth p - pairCap p) / qw + 1))
-    (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)).2.2.2 q hq
+    (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)).2.2 q hq
 
 /-- A tree's folds. -/
 private theorem tree_post {Cf : CFun} {t : FnId} (h : PostsOk Cf [treePost t]) :
@@ -172,7 +172,7 @@ private theorem plus_posts {Cf : CFun} (h : PostsOk Cf plusPosts) :
   have he : plusOneArms[a] = plusOneRunNames.getD (pcsMinVars + a) 0 := by simp [plusOneArms]
   exact (congrArg (fun g ↦ Own.pcs_open.plusOneRun (pcsMinVars + a) ∈ (Cf.sigOf g).postR) he).mpr
     ((h (plusOneRunNames.getD (pcsMinVars + a) 0, [],
-        [Own.pcs_open.plusOneRun (pcsMinVars + a)], [], [])
+        [Own.pcs_open.plusOneRun (pcsMinVars + a)], [])
       (List.mem_map.mpr ⟨a, List.mem_range.mpr ha', rfl⟩)).2.1 _ List.mem_cons_self)
 
 /-- The final level's challenges' run. -/

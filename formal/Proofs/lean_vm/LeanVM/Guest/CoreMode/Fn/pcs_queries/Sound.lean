@@ -65,8 +65,8 @@ theorem sems_leaf : ∀ base ≤ 1, FnReg.semOf (pqLeafName base) = none := by
 
 /-- A loop's callee guarantees in the registry: its leaf's cells. -/
 theorem semPost_loop {p : FnId × FnId × ℕ × ℕ} (hp : p ∈ rows) :
-    (pqLeafName p.2.2.1, leafCells, [], [], []) ∈ FnReg.semPostOf p.2.1 := by
-  have h : FnReg.semPosts.lookup p.2.1 = some [(pqLeafName p.2.2.1, leafCells, [], [], [])] :=
+    (pqLeafName p.2.2.1, leafCells, [], []) ∈ FnReg.semPostOf p.2.1 := by
+  have h : FnReg.semPosts.lookup p.2.1 = some [(pqLeafName p.2.2.1, leafCells, [], [])] :=
     lookup_of_mem semPosts_nodup
         (FnReg.semPosts_of_pcs_queries _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
   rw [FnReg.semPostOf, h]

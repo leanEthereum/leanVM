@@ -53,9 +53,8 @@ def leafCells : List CCell := (List.range 3).map fun j ↦ ⟨[(2, 1)], j⟩
 
 /-- **What its loops' obligations take as written by a callee** (`FnReg.semPostOf`): the cells of
 the node the iteration's leaf returns, which its path reads behind the record's leaf pointer. -/
-def semPosts : List
-    (FnId × List (FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ))) :=
-  rows.map fun p ↦ (p.2.1, [(pqLeafName p.2.2.1, leafCells, [], [], [])])
+def semPosts : List (FnId × List (FnId × List CCell × List CRun × List (CRun × List ℕ))) :=
+  rows.map fun p ↦ (p.2.1, [(pqLeafName p.2.2.1, leafCells, [], [])])
 
 /-- **Their obligations are proved by hand** (`CoreMode.semB`): each specialisation with its fold
 run exempt at return (`pqXpost`), each loop with no run exempt, and each `pcs_tree` with none

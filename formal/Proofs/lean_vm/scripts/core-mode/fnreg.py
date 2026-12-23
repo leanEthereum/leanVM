@@ -54,11 +54,10 @@ KINDS = {
     'semReqs': ('Data', 'List (FnId × List CRun)', None,
                 'the runs a function\'s semantic obligations take as written at entry, each among its heap signature\'s '
                 '(`CoreMode.semB`, `FnReg.semReqOf`)'),
-    'semPosts': ('Data', 'List (FnId × List (FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ)))', None,
-                 'the cells, runs, pointer facts and pointer runs a function\'s semantic obligations take as written '
-                 'by a callee, each among that callee\'s heap signature\'s guarantees: function, then callee, cells, '
-                 'runs, pointer facts, pointer runs '
-                 '(`CoreMode.semB`, `FnReg.semPostOf`)'),
+    'semPosts': ('Data', 'List (FnId × List (FnId × List CCell × List CRun × List (CRun × List ℕ)))', None,
+                 'the cells, runs and pointer runs a function\'s semantic obligations take as written by a callee, '
+                 'each among that callee\'s heap signature\'s guarantees: function, then callee, cells, runs, pointer '
+                 'runs (`CoreMode.semB`, `FnReg.semPostOf`)'),
     'vgLoops': ('Data', 'List (FnId × List ℕ)', None,
                 'the functions whose ghost words are values of their own bodies: function, values (`CoreMode.vgK`)'),
     'fams': ('Fam', 'List (FnId × (Core.Fn → CRes → Bool))', 'EndExec.OwnOk',
