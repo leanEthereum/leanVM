@@ -107,6 +107,10 @@ def v56S : Sym :=
   .bin .add .W64 (.bin .mul .W64 (.var 37) (.lit 8)) (.ptr 15 0)
 
 /-- A ghost's value at an edge. -/
+def v56S' : Sym :=
+  .bin .add .W64 (.bin .mul .W64 (.var 37) (.lit 8)) (.ptr 14 0)
+
+/-- A ghost's value at an edge. -/
 def v57S : Sym :=
   .bin .sub .W64 (.var 57) (.bin .mul .W64 (.var 37) (.lit 8))
 
@@ -358,7 +362,7 @@ theorem w192_4 :
   decide +kernel
 theorem w192_5 :
     edgeOk2 ([(58, v58S), (56, .var 48), (57, .var 49), (59, v59S)])
-      c192 c240 15 w192.S4 [] = true := by
+      c192 c240 14 w192.S4 [] = true := by
   decide +kernel
 theorem w192_6 :
     edgeOk2 ([]) c192 c306 14 w192.S5 [] = true := by
@@ -381,6 +385,11 @@ theorem w192_10 :
     edgeOk2 ([(56, .var 52), (57, .var 53)]) c192 c210 15 w192.S7 [(14, 0, 8)] = true := by
   decide +kernel
 
+/-- A padding lane's first word: `0`. -/
+theorem w192_zero : (List.range 8).all (fun i ↦ findWrite 14 i w192.S6.mem == some (.lit 0, i) &&
+    findWrite 14 i w192.S7.mem == some (.lit 0, i)) = true := by
+  decide +kernel
+
 sym_walk w210 := run code (jumpTable code) cuts c210.i c210.S
 theorem w210_0 :
     edgeOk2 ([(56, v56S), (57, v57S)]) c210 c210 15 w210.S0 [(15, 0, 8)] = true := by
@@ -395,28 +404,40 @@ theorem w210_2 :
       c210 c192 14 w210.S1 [(15, 0, 8)] = true := by
   decide +kernel
 
+/-- A padding lane's word: `0`. -/
+theorem w210_zero : (List.range 8).all (fun i ↦ findWrite 15 i w210.S0.mem == some (.lit 0, i) &&
+    findWrite 15 i w210.S1.mem == some (.lit 0, i)) = true := by
+  decide +kernel
+
 sym_walk w240 := run code (jumpTable code) cuts c240.i c240.S
 theorem w240_0 :
-    edgeOk2 ([]) c240 c306 14 w240.S0 [(15, 0, 8)] = true := by
+    edgeOk2 ([]) c240 c306 14 w240.S0 [(14, 0, 8)] = true := by
   decide +kernel
 theorem w240_1 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
       (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c240 c192 14 w240.S0 [(15, 0, 8)] = true := by
+      c240 c192 14 w240.S0 [(14, 0, 8)] = true := by
   decide +kernel
 theorem w240_2 :
-    edgeOk2 ([(58, .ptr 16 8), (56, v56S), (57, v57S), (59, v59S2)])
-      c240 c240 15 w240.S1 [(15, 0, 8)] = true := by
+    edgeOk2 ([(58, .ptr 15 8), (56, v56S'), (57, v57S), (59, v59S2)])
+      c240 c240 14 w240.S1 [(14, 0, 8)] = true := by
   decide +kernel
 theorem w240_3 :
-    edgeOk2 ([]) c240 c306 14 w240.S2 [(15, 0, 8)] = true := by
+    edgeOk2 ([]) c240 c306 14 w240.S2 [(14, 0, 8)] = true := by
   decide +kernel
 theorem w240_4 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
       (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c240 c192 14 w240.S2 [(15, 0, 8)] = true := by
+      c240 c192 14 w240.S2 [(14, 0, 8)] = true := by
+  decide +kernel
+
+/-- A message lane's word: the message's. -/
+theorem w240_copy : (List.range 8).all (fun i ↦
+    findWrite 14 i w240.S0.mem == some (.load 15 0 8, i) &&
+    findWrite 14 i w240.S1.mem == some (.load 15 0 8, i) &&
+    findWrite 14 i w240.S2.mem == some (.load 15 0 8, i)) = true := by
   decide +kernel
 
 sym_walk w306 := run code (jumpTable code) cuts c306.i c306.S

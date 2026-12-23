@@ -230,12 +230,11 @@ def c210 : Cut2 :=
   base 210 ((.r12, .ptr 15 0) :: (.rcx, .var 57) :: laneRegs) wLane (rs := rsV ++ [(55, 8), (56, 8)])
     (aliases := [lwAlias]) (born := [14, 15])
 
-/-- **A message lane's words** (directive `240`, `.L…_36`): RBP the message's word (region `16`,
-read-only), R13 the buffer's (region `15`, born), RCX and R12 the counters. -/
+/-- **A message lane's words** (directive `240`, `.L…_36`): RBP the message's word (region `15`,
+read-only), R13 the buffer's (region `14`, born), RCX and R12 the counters. -/
 def c240 : Cut2 :=
-  base 240 ((.rbp, .ptr 16 0) :: (.r13, .ptr 15 0) :: (.rcx, .var 57) :: (.r12, .var 59) :: laneRegs)
-    wLane (rs := rsV ++ [(55, 8), (56, 8), (58, 8)]) (aliases := [lwAlias]) (born := [14, 15])
-    (ro := roV ++ [16])
+  base 240 ((.rbp, .ptr 15 0) :: (.r13, .ptr 14 0) :: (.rcx, .var 57) :: (.r12, .var 59) :: laneRegs)
+    wLane (rs := rsV ++ [(56, 8), (58, 8)]) (born := [14]) (ro := roV ++ [15])
 
 /-- **The lane loop without `tile_rows`** (directive `255`, `.L…_38`). -/
 def c255 : Cut2 := base 255 [(.r15, .var 43)] wLane
