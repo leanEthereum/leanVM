@@ -12,12 +12,13 @@ What the segments before S4 (S1 to D3) give at S4's start `c4` besides `PD4`:
   `WinsS3`), the windows redirected to the `KECCAK` words' buffers (`virtualWindows`) and to `q_keccak`'s spare slots
   (`spareWindows`), the committed states placed (`place`, `write_committed`), the tables' columns `a.fill`;
 - `GPowAt a g d`: `g_powers`' buffer (ghost 22, its length ghost 26) holds `gPowers a.run.span`;
-- `HdrAt a M g d`: the buffers' headers `S2Bufs` states; `X4` is both.
+- `HdrAt a M g d`: the buffers' headers `S2Bufs` states; `X4` is both;
+- `TabKeep m0 d`: `TABLES` as at the start when it was built then.
 -/
 
 namespace ProverAsm.Layout.X64.Build
 
-open NativeRustcX64 ProverAsm.Statement.Commit ProverAsm.Contract.Layout
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Contract.Layout
 open ProverAsm.Model.Witness.Columns (Win committedLen splitStack virtualWindows spareWindows place gPowers)
 open LeanVM.Protocol.Verifier (qkeccak qkeccakSlots keccakOutputWords keccakInputWords)
 
@@ -44,8 +45,22 @@ def HdrAt (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData)
     (∀ w < keccakOutputWords, VecAt d.dmem (off (g 98) (24 * w)) (M.ba.words w) (stepsOf a)) ∧
     (∀ v < keccakInputWords, VecAt d.dmem (off (g 99) (24 * v)) (M.ba.inputs v) (stepsOf a))
 
-/-- **What S4's start holds besides `PD4`**: `g_powers`' buffer (`GPowAt`) and the buffers' headers (`HdrAt`). -/
-def X4 (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData) : Prop := GPowAt a g d ∧ HdrAt a M g d
+section
+variable [Kraken.Labels]
+
+/-- **`TABLES` kept since the start** `m0`, when it was built then. -/
+def TabKeep (m0 d : MachineData) : Prop :=
+  ProverAsm.Statement.Build.X64.TablesBuilt m0.dmem → ∀ i < 56,
+    d.dmem.get? (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel + BitVec.ofNat 64 i) =
+      m0.dmem.get? (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel + BitVec.ofNat 64 i)
+
+end
+
+/-- **What S4's start holds besides `PD4`**: `g_powers`' buffer (`GPowAt`), the buffers' headers (`HdrAt`), the
+memory's log-size (ghost 69, `2144(%rsp)`) and the `KECCAK` reduction's steps' log (ghost 214, `296(%rsp)`). -/
+def X4 (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  GPowAt a g d ∧ HdrAt a M g d ∧ (g 69).toNat = a.mem.len.log2 ∧
+    (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows
 
 end
 
