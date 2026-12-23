@@ -42,6 +42,17 @@ theorem padding_pos {t : Nat} (ht : t < 6) : 0 < (kindOf t).padding.size := by
     simp [kindOf, ProverAsm.Model.Witness.Tables.tables, ProverAsm.Model.Witness.Tables.TableKind.padding,
       ProverAsm.Model.Witness.Tables.TableKind.nCommittedColumns, ProverAsm.Model.Witness.Tables.keccakN]
 
+/-- Table `t < 6`'s padding row's bytes are none of S2's blocks' sizes. -/
+theorem padding_sz {t : Nat} (ht : t < 6) :
+    8 * (kindOf t).padding.size ≠ 864 ∧ 8 * (kindOf t).padding.size ≠ 648 ∧
+      8 * (kindOf t).padding.size ≠ 16 * nCols := by
+  have : 16 * nCols = 3360 := rfl
+  rw [this]
+  rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [kindOf, ProverAsm.Model.Witness.Tables.tables, ProverAsm.Model.Witness.Tables.TableKind.padding,
+      ProverAsm.Model.Witness.Tables.TableKind.nCommittedColumns, ProverAsm.Model.Witness.Tables.keccakN]
+  decide
+
 /-- `padding`'s result's 24 bytes at `320(%rsp)` lie in S3's dirty ranges. -/
 theorem lim4_sub : ∀ q ∈ dirty3 ++ lim3 ++ [(0, 328, 352)], ∃ q' ∈ dirty3,
     q'.1 = q.1 ∧ q'.2.1 ≤ q.2.1 ∧ q.2.2 ≤ q'.2.2 := by
@@ -101,6 +112,33 @@ theorem leafS4_pad {t : Nat} {A : Cut2} {lf : Leaf} {l : Label} (h : leafS4Ok t 
   next h1 =>
     simp only [Bool.and_eq_true, beq_iff_eq] at h1 h
     exact ⟨h1.1, hrsp, h.1.1, h.2⟩
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  cases h
+
+/-- **A leaf at the padding row's `free`** (back at 2125): RDI the row's buffer (ghost 224). -/
+theorem leafS4_free {t : Nat} {A : Cut2} {lf : Leaf} {l : Label} (h : leafS4Ok t A lf = true)
+    (hs : lf.stop = .call l 2125) :
+    l = "free" ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (.var 224) ∧
+      callS4 [] [] A (cRf t) lf.S [] = true := by
+  rcases lf with ⟨cs, S', stop⟩
+  dsimp only at hs ⊢
+  subst hs
+  unfold leafS4Ok at h
+  simp only [Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨hrsp, -⟩, h⟩ := h
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at h1 h
+    exact ⟨h1.1, hrsp, h.1, h.2⟩
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
+  split at h
+  next h1 => exact absurd h1.2 (by decide)
   split at h
   next h1 => exact absurd h1.2 (by decide)
   cases h
@@ -220,14 +258,20 @@ theorem tablesOf (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     obtain ⟨hrod, hmap⟩ := rodT h (hL t ht)
     exact hRO₂.notOwn hr (.inr (.inr ⟨_, hrod, inR _ hi⟩)) (hmap i hi)
 
-/-- The padding row of table `t` at ghosts 223 (capacity), 224 (buffer) and 225 (length), at `σ` in `d`: a block
-handed out along the fragment (`FreshB`) holding the row, not S2's blocks nor `g_powers`' buffer. -/
+/-- Table `t`'s padding row's block at ghost 224, at `σ` in `d`: handed out along the fragment (`FreshB`), not S2's
+blocks nor `g_powers`' buffer. -/
+def PadLive (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64)
+    (σ : RtState) (d : MachineData) : Prop :=
+  FreshB σs T sc σ m0 (g 224, 8 * (kindOf t).padding.size) d ∧
+    (g 224, 8 * (kindOf t).padding.size) ∉
+      [(g 98, 864), (g 99, 648), (g 173, 16 * nCols), (g 22, 8 * (g 26).toNat)]
+
+/-- The padding row of table `t` at ghosts 223 (capacity), 224 (buffer) and 225 (length), at `σ` in `d`: its block
+(`PadLive`) holding the row. -/
 def PadRow (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
-  let n := (kindOf t).padding.size
-  FreshB σs T sc σ m0 (g 224, 8 * n) d ∧ g 223 = BitVec.ofNat 64 n ∧ g 225 = BitVec.ofNat 64 n ∧
-    KsAt d.dmem (g 224) (kindOf t).padding.toList ∧
-    (g 224, 8 * n) ∉ [(g 98, 864), (g 99, 648), (g 173, 16 * nCols), (g 22, 8 * (g 26).toNat)]
+  PadLive σs T sc m0 t g σ d ∧ g 223 = BitVec.ofNat 64 (kindOf t).padding.size ∧
+    g 225 = BitVec.ofNat 64 (kindOf t).padding.size ∧ KsAt d.dmem (g 224) (kindOf t).padding.toList
 
 /-- The facts at `cPd t`: `PN`'s, with the padding row (`PadRow`). -/
 def PPd (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
@@ -367,8 +411,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     · unfold Blocks3
       rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
       exact ⟨hKB _ hO (hkl _ hO.1.1), hKB _ hI (hkl _ hI.1.1), hKB _ hW (hkl _ hW.1.1)⟩
-    · unfold PadRow
-      refine ⟨by rw [hw224]; exact hrow, hw223, hw225, by rw [hw224]; exact hks, ?_⟩
+    · refine ⟨⟨by rw [hw224]; exact hrow, ?_⟩, hw223, hw225, by rw [hw224]; exact hks⟩
       rw [hw224, he 98 (by omega), he 99 (by omega), he 173 (by omega), he 22 (by omega), he 26 (by omega)]
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro (e | e | e | e)
@@ -409,6 +452,147 @@ theorem cN_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   obtain ⟨rfl, hrsp, hrdi, hok⟩ := leafS4_pad hl hs
   rw [hs] at hpc
   exact pad4 h hS8 hSp hpad hRO₂ ht hA hm hpc hrsp hrdi hok
+
+/-- The facts at `cFl t`, after `fill`: `P3`'s, with the padding row's block (`PadLive`). -/
+abbrev PFl (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+    (k : Nat) (tb : BitVec 64) (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  P3X R₂ (PadLive σs T sc m0 t g) σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g d
+
+/-- **The padding row's `free`** (`free(row.ptr)` at 2124, back at 2125): the runtime takes it back
+(`RunOk.free`), the other blocks stay live. -/
+theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sf : Nat}
+    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
+    (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
+      (PFl R₂ σs T sc pool wp k tb m0 t) g st)
+    {lf : Leaf} (hm : Match ((cFl t).envAt k g st.data) lf.S st1.data)
+    (hpc : Stop.Ok ((cFl t).envAt k g st.data) k st1 (.call "free" 2125)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
+    (hrdi : lf.S.reg .rdi = some (.var 224)) (hok : callS4 [] [] (cFl t) (cRf t) lf.S [] = true) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8
+      (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cRf t)
+      (PF2 R₂ σs T sc pool wp k tb m0) g st2) ∨ AtStop st2) st1 := by
+  obtain ⟨hPR, h165⟩ := hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, hf, hne⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hPR
+  have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel :=
+    ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
+  have hstk := h.rtPre.1
+  have hrs0 : (cFl t).rs[0]? = some (17, 2888 + 8) := rfl
+  have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
+  obtain ⟨hr1, hb31, hkb1, -⟩ := run3_walk h hRO₂ hA rfl hg.2.2 hr hb3 hm (writes_of_callOk2 hok)
+  have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp
+  have hpre := hRO₂.pre hr1 hk0 hrsp1 hSf
+  have hla : LiveApart σ st1.data.dmem := hpre.2.2.1
+  set n := 8 * (kindOf t).padding.size with hn
+  have hf1 : FreshB σs T sc σ m0 (g 224, n) st1.data := hkb1 _ hf hf.1.1
+  have hrdi1 : reg st1.data .rdi = g 224 := hm.regs _ _ hrdi
+  have hsz : n ≠ 864 ∧ n ≠ 648 ∧ n ≠ 16 * nCols := padding_sz ht
+  have hPc : FreePre rt Sf σ n st1.data ∧ st1.data.df = false :=
+    ⟨⟨hpre, .inr (hrdi1 ▸ ⟨hf1.1.1, hf1.1.2.2.1, hf1.1.2.2.2.1⟩)⟩, hm.df.trans hB.1⟩
+  refine (At2.callS (Stp := AtStop) (B := cRf t) (σ := []) (res := []) (resM := []) (p := rs3.length)
+    (lim := lim3) (clim := []) (cp := [])
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sf q ∨ InRange (g 224) n q ∨ (st1.data.dmem.get? q).isNone)
+    (H' := fun _ _ => False) (P' := PF2 R₂ σs T sc pool wp k tb m0) hA hm hpc
+    (Qc := fun m m' => FreePost rt Sf σ n m m' ∧ m'.df = false)
+    (fun m hm => (hfree σ n m hm).mono fun _ h => .inl h) hPc rfl hok fun st2 hq => ?_).mono
+    fun _ h => h.imp (fun h => ⟨_, h⟩) id
+  obtain ⟨⟨σ', hpost⟩, hdf2⟩ := hq
+  rcases hpost with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
+  · exact absurd (hrdi1 ▸ h0) (hla.2.2 _ hf1.1.1).2.2.1
+  rw [hrdi1] at hpost hlive
+  set g'' := gC [] [] [] ((cFl t).envAt k g st.data) st2.data with hg''
+  have he : ∀ j < 200, g'' j = g j := fun j hj =>
+    (gC_gok _ _ _ _ st2.data j (by simp [exOf])).trans (gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj)
+  have h87'' : g'' 87 = addrOf ".LCPI325_0" := (he 87 (by omega)).trans h87
+  have h165'' : g'' 165 = addrOf ".LCPI325_1" := (he 165 (by omega)).trans h165
+  have hk12 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
+  have hkeep : ∀ x ∈ σ.live, x ≠ (g 224, n) → x ∈ σ'.live := fun x hx hne' => by
+    rw [hlive]
+    exact (List.mem_erase_of_ne hne').mpr hx
+  refine ⟨CallEff.of_rtpost hpost hk0
+      (fun _ ha => (hRO₂.own hr1 ha).elim (fun h => .inl (.inl h)) fun h => h.elim (fun h => .inr h)
+        fun h => .inl (.inr h))
+      (fun _ ha => .inl (.inl (outB_below h hS8 (Fragment.callee_scratch hstk hSf hrsp1 ha).1)))
+      (fun q hq => by
+        obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+        exact (hf.1.2.2.2.2 j hj).imp_left fun h' => .inl (outB_own h hS8 h'))
+      (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
+    fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
+    alias3 hA rfl rfl (B := cRf t) rfl he h87'' h165'' st2.data,
+    bounds3 h hA (B := cRf t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_, ?_⟩
+  · obtain ⟨ho, hbel⟩ := rs3_off h hS8 hRO₂ hA rfl rfl hg h83 h87 h165 hr1 hla hb31 hrb hi
+    rcases hh with hh | hh | hh
+    · exact ho hh
+    · exact hbel (Fragment.callee_scratch hstk hSf hrsp1 hh).1
+    · exact fresh_off3 h hS8 hA rfl rfl hg h83 h87 h165 hla hb31 hf1.1 hsz hrb hi hh
+  · rcases hq with hq | hq
+    · refine .inl (inLim_sub (regions3 rfl rfl he) (fun q hq => lim3_sub q ?_) hq)
+      rw [List.append_nil] at hq
+      exact List.mem_append_left _ hq
+    · exact hq.elim
+  · obtain ⟨hR', hkb⟩ := hRO₂.free hSf hr1 hk0 hrsp1 hf1 hpost hlive
+    have hk2 : Kept st.data.dmem st2.data.dmem := hk.trans hk12
+    obtain ⟨hO, hI, hW⟩ := hb31
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hne
+    refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, trivial⟩
+      (hbuf.imp id fun hb => hb.keep (hkeep _ hb.1 fun e => hne.2.2.2 e.symm) hk2), h165''⟩
+    unfold Blocks3
+    rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
+    exact ⟨hkb _ hO (hkeep _ hO.1.1 fun e => hne.1 e.symm), hkb _ hI (hkeep _ hI.1.1 fun e => hne.2.1 e.symm),
+      hkb _ hW (hkeep _ hW.1.1 fun e => hne.2.2.1 e.symm)⟩
+
+/-- **From after `fill`** (`cFl t`): the padding row freed (`cRf t`), or the free skipped: the next table's head or
+`c5`. -/
+theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {Sf : Nat} (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
+    (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
+    (hwk : leavesOk (run code jt cuts4 (cFl t).i (cFl t).S) (leafS4Ok t (cFl t)) = true)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
+      (PFl R₂ σs T sc pool wp k tb m0 t) g st) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g,
+      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
+      (fun _ _ => False) (cRf t) (PF2 R₂ σs T sc pool wp k tb m0) g st2) ∨
+      (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
+      (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0) g st2) ∨
+      (t = 5 ∧ ∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
+      (fun _ _ => False) c5 (PF2 R₂ σs T sc pool wp k tb m0) g st2) ∨ AtStop st2) st := by
+  have h87 : g 87 = addrOf ".LCPI325_0" := hA.p.1.2.2.2.2
+  have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
+  have hrs : (cFl t).rs[0]? = some (17, 2896) := rfl
+  have hi : (cFl t).i = 2113 := rfl
+  have hA3 : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
+      (P3X R₂ (PadLive σs T sc m0 t g) σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
+    { hA with p := hA.p }
+  refine walkS4 (A := cFl t) hp hA hwk fun lf hl st1 hh => ?_
+  obtain ⟨hm, -, hpc⟩ := hh
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨-, hi', -⟩ | ⟨hs, -, hok⟩ |
+    ⟨hs, ht5, -, hok⟩ | ⟨l, r, hs, hr, -, -⟩
+  · rw [hs] at hpc
+    exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr (.inr (.inr h))
+  · exact absurd hi' (by rw [hi]; decide)
+  · exact absurd hi' (by rw [hi]; decide)
+  · exact absurd hi' (by rw [hi]; decide)
+  · rw [hs] at hpc
+    have he : ∀ j < 200, gOf [] ((cFl t).envAt k g st.data) j = g j :=
+      fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
+    exact .done _ (.inr (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH (t + 1)) rfl rfl rfl
+      (fun _ h => absurd h List.not_mem_nil) hm hpc hok h87 h165
+      (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
+      (p3_walk h hRO₂ hA3 rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩))
+  · rw [hs] at hpc
+    have hσ : ∀ q ∈ σ5 lf.S, 200 ≤ q.1 := by simp [σ5]
+    have he : ∀ j < 200, gOf (σ5 lf.S) ((cFl t).envAt k g st.data) j = g j := fun j hj => gOf_low hσ _ hj
+    exact .done _ (.inr (.inr (.inl ⟨ht5, _, edge3 hA rfl rfl rfl (B := c5) rfl rfl rfl hσ hm hpc hok h87 h165
+      (bounds3 h hA (B := c5) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
+      (p3_walk h hRO₂ hA3 rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)))
+  · have hr' : r = 2125 := hr
+    subst hr'
+    obtain ⟨rfl, hrsp, hrdi, hok⟩ := leafS4_free hl hs
+    rw [hs] at hpc
+    exact (freeRow h hS8 hSf hfree hRO₂ ht hA hm hpc hrsp hrdi hok).mono fun _ h => h.imp_right fun h => .inr (.inr h)
 
 /-- **From the padding row's `free`** (`cRf t`): to the next table's head, or after the last, the first four windows'
 lengths checked, to D4's start (`c5`). -/
