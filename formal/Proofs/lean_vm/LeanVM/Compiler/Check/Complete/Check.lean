@@ -55,7 +55,7 @@ def andThen (ps : List PStmt) : Option CSt → Option (CSt × List PStmt)
 def putD (e : Env) (ss : List Stmt) (st : CSt) (d : V) (c : Nat) (r : Def) (ps : List PStmt) :
     Option (CSt × List PStmt) :=
   match put e ss st d c with
-  | some st1 => some (st1.df e c r (bnot (bit st.W c)), ps)
+  | some st1 => some (st1.df e c r (bnot (bit st.W c) |. e.tb.lists c), ps)
   | none => none
 
 /-- `d` is known if `p`, of its place's code, says that its place holds its word. -/

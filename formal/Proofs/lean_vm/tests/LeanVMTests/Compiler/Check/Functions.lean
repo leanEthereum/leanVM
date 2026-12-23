@@ -218,6 +218,20 @@ example : again empty = false := by decide +kernel
 example : again wrong = false := by decide +kernel
 example : again (own [.deref 2 4 20 .cell]) = false := by decide +kernel
 
+/-- Loads of two addresses into the written cell `20`, each repeated without an instruction: no one entry has both. -/
+noncomputable def both (tb : Tabs) : Bool :=
+  verdictBy ([(11, .cell 20), (12, .cell 20), (13, .cell 20), (14, .cell 20)] ++ base)
+    [.call 11 [n 2] [n 10], load 11 2 3, load 12 2 4, load 13 2 3, load 14 2 4, eq 10 11, eq 10 12, mul 9 13 14, rt]
+    [one, self1, self2, .call [] ⟨11, 26, 27, 5, [2], [20], none, false⟩, ld 2 3 20, ld 2 4 20, mu 20 20 4, ret] 40 tb
+
+/-- The mark of the cell `20`: the walk lists its loads. -/
+def mark : Tabs := ⟨codes fun c => bif Nat.beq c 20 then 7 else 0, .leaf 0⟩
+
+example : both mark = true := by decide +kernel
+example : both (own [.deref 2 3 20 .cell]) = false := by decide +kernel
+example : both (own [.deref 2 4 20 .cell]) = false := by decide +kernel
+example : again mark = true := by decide +kernel
+
 /-! ## Shifted places
 
 The address `30` of a run is kept as the frame's own pointer, in the cell `7`, shifted by the run's first cell. -/

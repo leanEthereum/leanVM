@@ -19,7 +19,7 @@ public import LeanVM.Core.Memory.Fresh
 `CSt` is what the walk (`Check.lean`) knows between two statements: four sets, each a number (`Kernel.bit`), and a
 list of definitions. What a cell was computed from is read from the table of instructions the check is given (`Tabs`),
 once the walk has met that instruction, or from the list, which has the definitions of new cells that the table has not
-(`CSt.D`). The table is not trusted: a wrong entry can only make the check refuse.
+(`CSt.D`), and every definition of a cell the table marks (`Tabs.lists`). The table is not trusted: a wrong entry can only make the check refuse.
 -/
 
 namespace LeanVM.Compiler.CheckC
@@ -84,6 +84,9 @@ def Tabs.at (tb : Tabs) (n : Nat) : Nat :=
   match tb with
   | ⟨c, _⟩ => Nat.land (Nat.shiftRight (c.get (Nat.shiftRight n 8)) (Nat.mul 68 (Nat.land n 255))) 295147905179352825855
 
+/-- The cell `n` is marked: its definitions are all listed, those met once it is written included. -/
+def Tabs.lists (tb : Tabs) (n : Nat) : Bool := Nat.beq (tb.at n) 7
+
 /-- The limbs of the constant `p`, 64 bits each. -/
 def Tabs.wat (tb : Tabs) (p : Nat) : Nat :=
   match tb with
@@ -93,7 +96,7 @@ def Tabs.wat (tb : Tabs) (p : Nat) : Nat :=
 /-- The code of an instruction on two numbers, the first below `2^20`: its kind `t` in the low 3 bits. -/
 def enc (t x y : Nat) : Nat := Nat.lor (Nat.shiftLeft (Nat.lor x (Nat.shiftLeft y 20)) 3) t
 
-/-- The definition a code gives. -/
+/-- The definition a code gives. The code `7` gives none: the walk lists every definition of the cell it meets. -/
 def Tabs.dec (tb : Tabs) (x : Nat) : Option Def :=
   natSeqK (Nat.land x 7) fun t => natSeqK (Nat.shiftRight x 3) fun p =>
     ife (Nat.beq t 0) (some (.mul (Nat.land p 1048575) (Nat.shiftRight p 20)))

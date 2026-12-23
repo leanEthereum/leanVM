@@ -38,9 +38,14 @@ def Defs.add (d : Defs) (c v k : Nat) : Defs :=
 def Defs.put (d : Defs) (c v : Nat) : Defs :=
   if d.written.contains c then d else { d.add c v 1 with written := d.written.insert c }
 
-/-- The code the table has at the cell `c`: the most frequent, for the walk lists the others. -/
+/-- The weight of a load that only the table can have. -/
+def tabled : Nat := 2 ^ 32
+
+/-- The code the table has at the cell `c`: the most frequent, for the walk lists the others, or the mark that it lists
+all (`Tabs.lists`), where two loads should be in the table. -/
 def Defs.at (d : Defs) (c : Nat) : Nat :=
-  ((d.code.getD c []).foldl (fun a b => if a.2 < b.2 then b else a) (0, 0)).1
+  let l := d.code.getD c []
+  if 1 < l.countP (tabled ≤ ·.2) then 7 else (l.foldl (fun a b => if a.2 < b.2 then b else a) (0, 0)).1
 
 /-- The definitions an instruction gives (`Tabs.dec`). -/
 def Defs.op (d : Defs) (o : LOp) : Defs :=
@@ -102,13 +107,14 @@ partial def loadsB (P : PlaceTable) (acc : Array (Nat × Nat)) (b : List Stmt) :
 end
 
 /-- The table of the function's defining instructions, with a registered loop helper's own pointer. The walk lists
-no load into a written cell: if a later core statement repeats it without an instruction, the table has it. -/
+no load into a written cell it does not find marked: if a later core statement repeats it without an instruction, the
+table has it. -/
 def tabsOf (loops : Loops) (f : FnData) : Tabs := Id.run do
   let mut d := defsB {} f.pf.fn.body
   let mut left := d.loads
   for (c, v) in loadsB f.tab #[] f.tf.core.body do
     match left.getD (c, v) 0 with
-    | 0 => if d.loads.contains (c, v) && ((d.code.getD c []).lookup v).isNone then d := d.add c v (2 ^ 32)
+    | 0 => if d.loads.contains (c, v) && ((d.code.getD c []).lookup v).isNone then d := d.add c v tabled
     | n + 1 => left := left.insert (c, v) n
   if (loops[f.tf.core.id]?).any (·.registered) then d := d.add (2 + f.tf.core.params.length) 3 1
   let d1 := d
