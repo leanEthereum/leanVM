@@ -9,11 +9,12 @@ public import ProverAsm.Contract.Commit.Layout
 
 The values the fragment computes before its loop: the codeword's log and the lane blocks (`codeLogOf`,
 `nLanesOf`) in the ghosts (`GhostN`), the builder `new` returns (`builder0`, `BuilderK`) and the table
-`standard` returns (`NttK`), each a frame slot with its heap buffers handed out along the fragment.
+`standard` returns (`NttKe`), each a frame slot with its heap buffers handed out along the fragment; together
+(`BNK`) with the table's buffers none of the builder's, which they were handed out after.
 
 A slot and its buffers keep their bytes across a change of memory that writes only other frame bytes, the
 runtime's memory, the stack below the frame and what was not data memory (`same_on`); so the builder and the
-table survive each walk and each runtime call (`BuilderK.same`, `NttK.same`). A walk's writes, ranges of the
+table survive each walk and each runtime call (`BuilderKe.same`, `NttKe.same`, `BNK.same`). A walk's writes, ranges of the
 frame region apart from a slot (`LimApart`), are such writes (`writes_lim`).
 -/
 
@@ -46,17 +47,35 @@ def GhostN (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
   (∀ j, 18 ≤ j → j < 29 → g j = startG m0 j) ∧ g 29 = BitVec.ofNat 64 (codeLogOf m0) ∧
     g 32 = BitVec.ofNat 64 (nLanesOf m0) ∧ g 33 = BitVec.ofNat 64 (rowWordsOf (nLanesOf m0))
 
+/-- The builder's heap blocks: its nodes' buffer and its counters' boxes, `new`'s builder at `1344(%rsp)`. -/
+abbrev builderBlocks (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64)) :
+    List (BitVec 64 × Nat) :=
+  (builderRegions (frameAt m0 1344) np up ups none (builder0 lanes m0)).tail
+
+/-- The table's two buffers at `ev` and `tb`. -/
+abbrev tableBlocks (m0 : MachineData) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)]
+
+/-- **The builder** of `builder0` at `1344(%rsp)`, its buffers `np`, `up`, `ups` handed out along the fragment, at
+`σ` in `d`. -/
+abbrev BuilderKe (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64))
+    (σ : RtState) (d : MachineData) : Prop :=
+  BuilderAt d.dmem (frameAt m0 1344) lanes (builder0 lanes m0) np up ups none ∧
+    ∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → FreshK σ0 σ m0 r d
+
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers handed out along the fragment, at `σ` in `d`. -/
 def BuilderK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  ∃ np up ups, BuilderAt d.dmem (frameAt m0 1344) lanes (builder0 lanes m0) np up ups none ∧
-    ∀ r ∈ (builderRegions (frameAt m0 1344) np up ups none (builder0 lanes m0)).tail, 0 < r.2 →
-      FreshK σ0 σ m0 r d
+  ∃ np up ups, BuilderKe σ0 lanes m0 np up ups σ d
 
-/-- **The table** of `standard(N)` at `1712(%rsp)`, its two buffers handed out along the fragment. -/
-def NttK (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  ∃ ev tb, NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧
-    ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
-      FreshK σ0 σ m0 r d
+/-- **The table** of `standard(N)` at `1712(%rsp)`, its two buffers `ev`, `tb` handed out along the fragment. -/
+abbrev NttKe (σ0 : RtState) (m0 : MachineData) (ev tb : BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
+  NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧ ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d
+
+/-- **The builder and the table** at `σ` in `d`, their buffers other blocks: `standard` hands the table's out
+after `new` hands the builder's. -/
+def BNK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
+  ∃ np up ups ev tb, BuilderKe σ0 lanes m0 np up ups σ d ∧ NttKe σ0 m0 ev tb σ d ∧
+    ∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ tableBlocks m0 ev tb
 
 end
 
@@ -190,18 +209,28 @@ theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
 
 /-- **The builder survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
 blocks live. -/
-theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
-    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
+theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
+    {np up : BitVec 64} {ups : List (BitVec 64)}
+    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderKe σ0 lanes m0 np up ups σ d)
+    (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
     (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
-    BuilderK σ0 lanes m0 σ' d' := by
-  obtain ⟨np, up, ups, hB, hf⟩ := hb
-  refine ⟨np, up, ups, builderAt_agree hB hk (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
+    BuilderKe σ0 lanes m0 np up ups σ' d' := by
+  obtain ⟨hB, hf⟩ := hb
+  refine ⟨builderAt_agree hB hk (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
     (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
     fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
+
+theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
+    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
+    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
+    BuilderK σ0 lanes m0 σ' d' :=
+  let ⟨np, up, ups, hb⟩ := hb
+  ⟨np, up, ups, hb.same h hS hrt hk0 hk hl hs hW⟩
 
 omit [Kraken.Labels] in
 /-- Words in memory that agrees on their bytes. -/
@@ -263,12 +292,22 @@ theorem nttAt_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
 
 /-- **The table survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
 blocks live. -/
-theorem NttK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σ σ' : RtState} {d d' : MachineData} (hn : NttK σ0 m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
+theorem NttKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {ev tb : BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hn : NttKe σ0 m0 ev tb σ d)
+    (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
     (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttK σ0 m0 σ' d' := by
-  obtain ⟨ev, tb, hN, hf⟩ := hn
-  exact ⟨ev, tb, nttAt_same h hS hN hf hrt hk0 hs hW, fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk⟩
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttKe σ0 m0 ev tb σ' d' :=
+  ⟨nttAt_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' => (hn.2 r hr hn').keep (hl _ (hn.2 r hr hn').1) hk⟩
+
+/-- **The builder and the table survive a change of memory** that writes only `Writes` of their slots, the
+runtime keeping its blocks live. -/
+theorem BNK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
+    {σ σ' : RtState} {d d' : MachineData} (hbn : BNK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
+    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW1 : ∀ a, W a → Writes S m0 1344 328 σ d a)
+    (hW2 : ∀ a, W a → Writes S m0 1712 48 σ d a) : BNK σ0 lanes m0 σ' d' := by
+  obtain ⟨np, up, ups, ev, tb, hb, hn, hap⟩ := hbn
+  exact ⟨np, up, ups, ev, tb, hb.same h hS hrt hk0 hk hl hs hW1, hn.same h hS hrt hk0 hk hl hs hW2, hap⟩
 
 end
 

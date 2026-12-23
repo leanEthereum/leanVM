@@ -33,19 +33,13 @@ variable [Kraken.Labels]
 /-- A byte of one of the runtime's GOT slots. -/
 def GotB (a : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 a
 
-/-- A byte of a block live at `σ`, not at the start, neither the window's buffer `bb` nor one of the table's
-(`SinkFoot`'s new blocks). -/
-def NewB (σ0 σ : RtState) (m0 : MachineData) (bb : BitVec 64 × Nat) (d : MachineData) (a : BitVec 64) : Prop :=
-  ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ≠ bb ∧
-    (∀ ev tb, NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) →
-      c ≠ (ev, 8 * (nttEvals (codeLogOf m0)).length) ∧ c ≠ (tb, tableBytes * codeLogOf m0)) ∧
-    InRange c.1 c.2 a
-
 /-- **What `transform`'s call from `d` may write**, the runtime at `σ` with the scratches holding `lines`: what code
-that dispatches may write, the window's buffer `bb`, and the sink's new blocks, but no GOT slot's byte. -/
+that dispatches may write, the window's buffer `bb`, and what the sink may take besides the other blocks `os`
+(`NewB`), but no GOT slot's byte. -/
 def TrW (Sr : Nat) (σ0 σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (lines : Nat → BitVec 64 × Nat)
-    (m0 : MachineData) (bb : BitVec 64 × Nat) (d : MachineData) (a : BitVec 64) : Prop :=
-  ¬ GotB a ∧ (DispatchMem Sr σ pool wp T { sc with lines := lines } d a ∨ InRange bb.1 bb.2 a ∨ NewB σ0 σ m0 bb d a)
+    (m0 : MachineData) (bb : BitVec 64 × Nat) (os : List (BitVec 64 × Nat)) (d : MachineData) (a : BitVec 64) :
+    Prop :=
+  ¬ GotB a ∧ (DispatchMem Sr σ pool wp T { sc with lines := lines } d a ∨ InRange bb.1 bb.2 a ∨ NewB σ0 σ T sc.lines m0 os a)
 
 /-- **The GOT slots' bytes** at two states whose runtime's GOT slots hold its functions are the same. -/
 theorem got_same {σ σ' : RtState} {d d' : DataMem} (h1 : GotSlots σ d) (h2 : GotSlots σ' d') {a : BitVec 64}
@@ -111,7 +105,7 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {a : BitVec 64}
-    (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb d a) : OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
+    {os : List (BitVec 64 × Nat)} (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb os d a) : OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
   have hS : 8 ≤ S := by omega
   obtain ⟨hng, hx⟩ := ha
   have own : σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a := fun ho => by
@@ -123,7 +117,7 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
       σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a := fun h1 =>
     h1.elim rtMem_out fun ⟨_, hr, _⟩ => absurd hr List.not_mem_nil
   refine out_of h hS hng ?_
-  rcases hx with (hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu)) | hb | ⟨c, hc, hc0, -, -, hin⟩
+  rcases hx with (hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu)) | hb | (⟨ho, -⟩ | ⟨c, hc, hc0, -, hin⟩)
   · exact .inr (.inr (.inr (.inr (Fragment.callee_scratch h.2.2.2.1.1 hSr hd hs).1)))
   · exact (own ho).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
   · exact .inr (.inl (unm_of_kept hk hu))
@@ -133,6 +127,7 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
   · exact (own ho).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
   · exact .inr (.inl (unm_of_kept hk hu))
   · exact (hfb.byte hb).elim .inl fun h1 => .inr (.inl h1)
+  · exact (rtMem_out ho).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
   · exact (rtm (hrt.2.2.2.2.2.1 c hc hc0 a hin)).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
 
 /-- **A protected byte is not in `transform`'s footprint**, off the callee's stack and none of the pool's at the
@@ -140,14 +135,14 @@ start. -/
 theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
     {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64} (hP : Prot σ0 T sc m0 p)
-    (hns : ¬ scratch d Sr p) (hnp : ¬ PoolMem pool wp T m0.dmem p) :
-    ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨ NewB σ0 σ m0 bb d p) := by
+    (hns : ¬ scratch d Sr p) (hnp : ¬ PoolMem pool wp T m0.dmem p) {os : List (BitVec 64 × Nat)} :
+    ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨ NewB σ0 σ T sc.lines m0 os p) := by
   have hsome : (d.dmem.get? p).isSome := hk p hP.2.1
   have hnone : ¬ (d.dmem.get? p).isNone := fun hu => by
     rw [Option.isNone_iff_eq_none.mp hu] at hsome
     cases hsome
   have hsc : ¬ InRegions ({ sc with lines := lines }.regions T) p := hP.not_scratch hrt
-  rintro ((hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu)) | hb | ⟨c, hc, hc0, -, -, hin⟩)
+  rintro ((hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu)) | hb | (⟨ho, -⟩ | ⟨c, hc, hc0, -, hin⟩))
   · exact hns hs
   · exact hP.not_own hrt ho
   · exact hnone hu
@@ -157,6 +152,10 @@ theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Mach
   · exact hP.not_own hrt ho
   · exact hnone hu
   · exact hP.not_fresh hfb hb
+  · rcases rtMem_out ho with h2 | h2 | h2
+    · exact hP.1 h2
+    · exact not_new_of hP.1 hP.2.1 (.inr h2)
+    · exact hP.2.2 h2
   · rcases hrt.2.2.2.2.2.1 c hc hc0 p hin with h1 | ⟨_, hr, _⟩
     · rcases rtMem_out h1 with h2 | h2 | h2
       · exact hP.1 h2
@@ -169,7 +168,7 @@ theorem frame_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
-    (hp : Fragment.InFrag m0 2888 p) : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb d p := by
+    (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb os d p := by
   rintro ⟨-, hx⟩
   have hF := h.2.2.1
   refine prot_not_trW hrt hk hfb (prot_frame h (by omega) hp) (fun hs => ?_) (fun hpm => ?_) hx
@@ -183,15 +182,13 @@ scratches' lines and apart from the window's buffer. -/
 theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hd : rspOf d = Fragment.fragBase m0)
-    {bb : BitVec 64 × Nat} (hbb : NoWrap bb.1 bb.2) {ev tb : BitVec 64}
-    (hN : NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0)) {r : BitVec 64 × Nat}
-    (hr : r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)])
-    (hf : FreshK σ0 σ m0 r d) (hl : OffLines T lines r) (hap : Apart bb.1 bb.2 r.1 r.2) {p : BitVec 64}
-    (hp : InRange r.1 r.2 p) : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb d p := by
+    {bb : BitVec 64 × Nat} (hbb : NoWrap bb.1 bb.2) {os : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat}
+    (hro : r ∈ os) (hf : FreshK σ0 σ m0 r d) (hl : OffLines T lines r) (hap : Apart bb.1 bb.2 r.1 r.2)
+    {p : BitVec 64} (hp : InRange r.1 r.2 p) : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb os d p := by
   have hF := h.2.2.1
   have hla := hrt.1.2.1
   have old : ¬ (¬ σ0.own p ∧ (m0.dmem.get? p).isSome) := fun ⟨h1, h2⟩ => not_new_of h1 h2 (hf.byte hp)
-  rintro ⟨-, (hs | ho | hu | hpm | (⟨i, hi, hc | hl'⟩ | ho | hu)) | hb | ⟨c, hc, hc0, -, hne, hin⟩⟩
+  rintro ⟨-, (hs | ho | hu | hpm | (⟨i, hi, hc | hl'⟩ | ho | hu)) | hb | (⟨-, hno⟩ | ⟨c, hc, hc0, hco, hin⟩)⟩
   · exact old (callee_old h hSr hd (inRange_mono hs (Nat.le_add_right _ _)))
   · exact live_not_own hla hf.1 hp ho
   · have := live_mapped hla hf.1 hp
@@ -207,13 +204,8 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
   · exact not_both_of_apart hap hbb hf.2.2.2.1 hb hp
-  · have hcr : c ≠ r := by
-      obtain ⟨h1, h2⟩ := hne ev tb hN
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl
-      · exact h1
-      · exact h2
-    exact live_not_both hla hc hf.1 hcr hin hp
+  · exact hno ⟨r, hro, hp⟩
+  · exact live_not_both hla hc hf.1 (fun e => hco (e ▸ hro)) hin hp
 
 /-- A frame slot's byte is in a range `(0, o + 8, o + 8 + n)` of region 0 (the frame from `fragBase`). -/
 theorem inLim_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
@@ -306,15 +298,15 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
     (hpos : LivePos σ0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T m0 msg j J)
+    (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
     (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
       (PT rt σ0 T pool wp cell sc m0 msg J) g' s) ∨ AtStop s) st := by
-  obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, hal, -⟩ := hA.p
+  obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p
   have hF := h.2.2.1
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
     hfl.elim (fun e => ⟨0, by omega, e⟩) fun e => ⟨1, Nat.le_refl _, e.1⟩
@@ -325,22 +317,24 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, -⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, hrt1, ⟨ev, tb, hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hA hm
+  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hpre
   have hrsp := rsp_frag hA hrs hm rsp
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
-    (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b) st1.data) hA hm hpc
+    (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
+      (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
     (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
       hsteps) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
   obtain ⟨σ', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨lines', hD2, hsaved, hdf2, hso⟩, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
-  have hfoot := hJT b (g 48).toNat (g 42) σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
+  have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
   -- what neither the result's slot, the builder's, nor `transform`'s footprint holds keeps its bytes
   have keep12 : ∀ a, ¬ InLim (cL.envAt k g st.data) climL a →
-      ¬ TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b) st1.data a →
+      ¬ TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
+        (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data a →
       st2.data.dmem.get? a = st1.data.dmem.get? a := fun a hl hw => by
     by_cases hg : GotB a
     · exact got_same hrt1.1.2.2 hD2.1.2.2 hg
@@ -385,9 +379,9 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine ⟨hdf2, hG.of_low fun i hi => look i (by omega), (look 34 (by decide)).trans v34,
     by show _ ∨ _; rw [look 38 (by decide)]; exact hfl, (look 43 (by decide)).trans v43,
     (look 47 (by decide)).trans v47, (look 49 (by decide)).trans (v49.trans (look 38 (by decide)).symm),
-    (look 46 (by decide)).trans v46, by omega, σ', lines',
+    (look 46 (by decide)).trans v46, by omega, σ', lines', ev, tb,
     DispatchRt.trans hrt1 hD2 hk1 ⟨(rtK_start h).1, (rtK_start h).2.1, (rtK_start h).2.2.1⟩ h.2.2.2.2.1
-      (fun _ h => absurd h List.not_mem_nil) hpos, ⟨ev, tb, ?_, fun r hr hn => ⟨(hft r hr hn).1.keep
+      (fun _ h => absurd h List.not_mem_nil) hpos, ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep
         (live_step hD2 (hft r hr hn).1.1 hn (hft r hr hn).2.1) hk12, offLines_step hD2 hrt1.1.2.1 (hft r hr hn).1.1
         (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep (live_step hD2 hfb1.1 hpos8 hlb) hk12,
     offLines_step hD2 hrt1.1.2.1 hfb1.1 hlb, hal, ?_, ?_⟩
@@ -408,9 +402,9 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         have hr' : r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)] := by
           rw [hr]; simp
         have hf := hft r hr' (Nat.lt_of_le_of_lt (Nat.zero_le _) ha)
-        exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 hN1 hr' hf.1 hf.2.1 hf.2.2 ha
+        exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr') hf.1 hf.2.1 hf.2.2 ha
   · -- `J` one window on
-    have hJ2 := hJS b (g 48).toNat (g 42) σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hJ1 hbl hsame hD2
+    have hJ2 := hJS b (g 48).toNat (g 42) ev tb σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hJ1 hbl hsame hD2
       fun p hp => hso p (by rwa [hrdi])
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window

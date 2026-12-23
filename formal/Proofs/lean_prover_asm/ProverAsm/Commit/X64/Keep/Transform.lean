@@ -74,7 +74,7 @@ def ResultAt (a : TransformArgs) (res : BitVec 64) (d : DataMem) : Prop :=
 /-- **The facts at `cT`**, after the window `w = g48 + 1`: `PL`'s, `J` one window on, and `transform`'s result
 for that window at `480(%rsp)`. -/
 def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
+    (msg : List K) (J : JRel) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ GhostN m0 g ∧ g 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) ∧ FlagOk T m0 g ∧
     g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
@@ -82,10 +82,11 @@ def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     g 46 = BinOp.apply .merge .W8 (BitVec.ofNat 64 (2 ^ logRowsOf m0))
       (if winWords m0 (g 38).toNat < 8388608 then 0#64 else 1#64) ∧
     (g 48).toNat < 2 ^ (g 38).toNat ∧
-    ∃ σ lines, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
-      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) d ∧
+    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧ J (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
+      (g 42).toNat % 8 = 0 ∧
+      J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
       ResultAt (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
 
 /-! ## What the bridge gives about the builder's state `J` -/
@@ -98,9 +99,9 @@ def Prot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (p : BitV
 
 /-- `J` reads no protected byte but the builder's: the frame's slots and the stack below the frame may change. -/
 def JFrame (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  ∀ i σ lines (d d' : MachineData), J i σ lines d → Kept d.dmem d'.dmem →
-    SameOutside d.dmem d'.dmem (fun a => Prot σ0 T sc m0 a ∧ ¬ InRange (frameAt m0 1344) 328 a) → J i σ lines d'
+    (J : JRel) : Prop :=
+  ∀ os i σ lines (d d' : MachineData), J os i σ lines d → Kept d.dmem d'.dmem →
+    SameOutside d.dmem d'.dmem (fun a => Prot σ0 T sc m0 a ∧ ¬ InRange (frameAt m0 1344) 328 a) → J os i σ lines d'
 
 /-- **The sink's clauses of `TransformPre`** at `transform`'s call `d` (`Sr` bytes of stack), for the arguments
 `a`, the table's buffers at `ev` and `tb`, the scratches holding `lines`. -/
@@ -122,33 +123,38 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
 base with the runtime after the dispatches so far. -/
 def SinkReady (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
+    (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
-    DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d → J (2 ^ b - w) σ lines d →
+    DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d
 
+/-- **A byte the sink may take** besides the builder's slot and the runtime's: of the memory the runtime could
+change at the start (the scratches then holding `lines`), or of a block live at `σ` that was not then, in neither
+case a byte of the other blocks `os` (`otherBlocks`: the window's buffer, the table's). -/
+def NewB (σ0 σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData)
+    (os : List (BitVec 64 × Nat)) (a : BitVec 64) : Prop :=
+  (RtMem σ0 T lines m0.dmem a ∧ ¬ InRegions os a) ∨ ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ∉ os ∧ InRange c.1 c.2 a
+
 /-- **What the sink's calls change** of the memory at `transform`'s call: the builder's slot, the runtime's
-memory, what was unmapped, and blocks live at the call that were not at the start, neither the window's
-buffer nor the table's. -/
-def SinkFoot (σ0 : RtState) (T : Nat) (m0 : MachineData) (msg : List K) (j : SinkJob)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  ∀ b w buf σ lines (d : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b → J (2 ^ b - w) σ lines d →
+memory, what was unmapped, and what the sink may take (`NewB`), none of the other blocks'. -/
+def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob)
+    (J : JRel) : Prop :=
+  ∀ b w buf ev tb σ lines (d : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     Blocks (keepArgs m0 msg b w buf).firstRow (keepArgs m0 msg b w buf).windowRows
       ((keepArgs m0 msg b w buf).blockLog T) bs →
     j.Same dd (sinkRun j.eff (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0)
       ((keepArgs m0 msg b w buf).blockLog T) (keepArgs m0 msg b w buf).lane bs d.dmem) →
     SameOutside d.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d.dmem.get? p).isNone ∨
-      ∃ c ∈ σ.live, c ∉ σ0.live ∧ c ≠ (buf, 8 * winWords m0 b) ∧
-        (∀ ev tb, NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) →
-          c ≠ (ev, 8 * (nttEvals (codeLogOf m0)).length) ∧ c ≠ (tb, tableBytes * codeLogOf m0)) ∧
-        InRange c.1 c.2 p)
+      NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p)
 
 /-- **`J` one window on**: after `transform`'s call on the window `w`, its blocks `bs` handed to the sink and
 the dispatch's return. -/
 def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (j : SinkJob) (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  ∀ b w buf σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
-    J (2 ^ b - w) σ lines d →
+    (msg : List K) (j : SinkJob) (J : JRel) : Prop :=
+  ∀ b w buf ev tb σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
     Blocks (keepArgs m0 msg b w buf).firstRow (keepArgs m0 msg b w buf).windowRows
       ((keepArgs m0 msg b w buf).blockLog T) bs →
     j.Same dd (sinkRun j.eff (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0)
@@ -157,7 +163,7 @@ def SinkStep (rt : Runtime) (Sr : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc 
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
       InRange buf (8 * winWords m0 b) p) →
-    J (2 ^ b - w + 1) σ' lines' d'
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
 end
 
@@ -770,19 +776,20 @@ the dispatches so far, the table, the window's buffer and `J` as at the cut, and
 `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J` (`SinkReady`). -/
 theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} (hJF : JFrame σ0 T sc m0 J)
+    {J : JRel} (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st)
     (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
-    ∃ σ lines, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
-      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
+    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
+      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st1.data ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
       OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      J (2 ^ (g 38).toNat - (g 48).toNat) σ lines st1.data ∧
+      J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
+        st1.data ∧
       TransformPre rt Sr σ T pool wp cell { sc with lines := lines }
         (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H st1.data := by
-  obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, σ, lines, hrt, hnl, hfb, hlb, hal, hJ⟩ := hA.p
+  obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, σ, lines, ev, tb, hrt, hnl, hfb, hlb, hal, hJ⟩ := hA.p
   have hS8 : 8 ≤ S := by omega
   have hF := h.2.2.1
   obtain ⟨-, h57, hρ1, hrw8, hrw64, -, -⟩ := plan_vals h
@@ -809,7 +816,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   have hrsp := rsp_frag hA hrs hm rsp
   have hfs := fragSame_leaf h hA hrs (by decide) hm (by decide) hwr
   have hfb1 := hfb.keep hfb.1 hk
-  obtain ⟨ev, tb, hN0, hft⟩ := hnl
+  obtain ⟨hN0, hft⟩ := hnl
   -- the walk writes none of the table's bytes
   have hN1 : NttAt st1.data.dmem (frameAt m0 1712) ev tb (codeLogOf m0) :=
     nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
@@ -817,10 +824,11 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       rcases List.mem_cons.mp hr with rfl | hr
       · exact hn ha
       · exact (prot_frame h hS8 hfr).not_fresh (hft r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) ha)).1 ha
-  have hJ1 : J (2 ^ b - (g 48).toNat) σ lines st1.data := hJF _ _ _ _ _ hJ hk
+  have hJ1 : J (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) (2 ^ b - (g 48).toNat) σ lines st1.data :=
+    hJF _ _ _ _ _ _ hJ hk
     (hs1.mono fun a ha => ⟨prot_frame h hS8 (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) (by decide) ha).2⟩)
-  refine ⟨σ, lines, hrt1, ⟨ev, tb, hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
+  refine ⟨σ, lines, ev, tb, hrt1, ⟨hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
     (hft r hr hn).2⟩⟩, hfb1, hlb, hJ1, ?_⟩
   -- the registers and the words `wL` wrote
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl

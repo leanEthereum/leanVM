@@ -56,19 +56,20 @@ def CopyAt (m0 : MachineData) (d : DataMem) : Prop :=
 from the start a call that dispatches, the table kept, `J` after all `2^b` windows; `X` what else holds for the
 plan's defer flag and deep layers, at the runtime state `σ` with the scratches holding `lines`. -/
 def PE (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
+    (J : JRel)
     (X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ GhostN m0 g ∧ FlagOk T m0 g ∧ g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
     ∃ deferred deep maxG, PlanG m0 (g 38).toNat g deferred deep maxG ∧
-      ∃ σ lines, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
-        NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) d ∧ J (2 ^ (g 38).toNat) σ lines d ∧
+      ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+        NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
+        J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat) σ lines d ∧
         X deferred deep σ lines d
 
 /-- **At `free`'s call** (`cFr`), the plan keeping nothing: `PE`, the window's buffer handed out along the
 fragment and off the scratches' lines. -/
 def PFr (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
+    (J : JRel) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PE rt σ0 T pool wp cell sc m0 J (fun _ _ σ lines d => FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
     OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat)) g d
@@ -77,7 +78,7 @@ def PFr (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc 
 (`b = 0`), the codeword's tag (ghost 50) `1` when the plan defers its deep layers and `0` when not, its rows in the
 buffer, the buffer handed out along the fragment and off the scratches' lines, and the builder's copy at `480`. -/
 def PC (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
+    (msg : List K) (J : JRel) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PE rt σ0 T pool wp cell sc m0 J (fun deferred deep σ lines d => (g 38).toNat = 0 ∧
     g 50 = BitVec.ofNat 64 (if deferred = true then 1 else 0) ∧ RowsAt m0 msg (g 42) deferred deep d.dmem ∧
@@ -86,23 +87,24 @@ def PC (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
 
 /-- **After `free`** of the window's buffer (`cF`), the plan keeping nothing: `PE`. -/
 def PF (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
+    (J : JRel) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PE rt σ0 T pool wp cell sc m0 J (fun _ _ _ _ _ => True) g d
 
 /-- **After `memcpy`, the plan keeping nothing** (`cC2`): `PE` and the builder's copy at `480`. -/
 def PC2 (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
+    (J : JRel) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PE rt σ0 T pool wp cell sc m0 J (fun _ _ _ _ d => CopyAt m0 d.dmem) g d
 
-/-- **`J` across `free`** (`Sr` bytes of stack) of a block `bb` handed out along the fragment: the runtime takes
-from `σ` to `σ'`, its gift `G` in `bb`, every other live block kept. -/
-def JFree (rt : Runtime) (Sr : Nat) (σ0 : RtState) (m0 : MachineData)
-    (J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  ∀ i σ σ' lines (d d' : MachineData) (bb : BitVec 64 × Nat) (G : BitVec 64 → Prop), J i σ lines d →
-    FreshK σ0 σ m0 bb d → (∀ a, G a → InRange bb.1 bb.2 a) → RtPost rt Sr σ σ' G d d' →
-    (∀ c ∈ σ.live, c ≠ bb → c ∈ σ'.live) → J i σ' lines d'
+/-- **`J` across `free`** (`Sr` bytes of stack, all protected) of one of the other blocks `bb ∈ os`, handed out
+along the fragment: the runtime takes from `σ` to `σ'`, its gift `G` in `bb`, every other live block kept. -/
+def JFree (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (J : JRel) :
+    Prop :=
+  ∀ os i σ σ' lines (d d' : MachineData) (bb : BitVec 64 × Nat) (G : BitVec 64 → Prop), J os i σ lines d →
+    bb ∈ os → FreshK σ0 σ m0 bb d → (∀ a, G a → InRange bb.1 bb.2 a) →
+    (∀ p, scratch d Sr p → Prot σ0 T sc m0 p) → RtPost rt Sr σ σ' G d d' →
+    (∀ c ∈ σ.live, c ≠ bb → c ∈ σ'.live) → J os i σ' lines d'
 
 end
 
@@ -169,23 +171,29 @@ theorem flag_conds {env : Env} {x : Bool} (h : env.load 0 528 1 = BitVec.ofNat 6
   rw [h]
   cases x <;> decide
 
-/-- **Blocks a call that dispatches freed need not be named** when none was live at its start and each byte of
-them was the runtime's or not data memory then. -/
+/-- **Blocks a call that dispatches freed need not be named** when each was not live at its start or was one of
+the scratches' lines then, and each byte of them was memory the runtime could change then (`RtMem`: its own, not
+data memory, or a line's; the flags' block may be an old line handed out again). -/
 theorem dispatchRt_drop {σ σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
     {f : List (BitVec 64 × Nat)} (h : DispatchRt rt σ σ' pool wp cell T sc f lines' m m')
-    (hf : ∀ c ∈ f, c ∉ σ.live ∧ ∀ p, InRange c.1 c.2 p → σ.own p ∨ (m.dmem.get? p).isNone) :
+    (hf : ∀ c ∈ f, (c ∉ σ.live ∨ c ∈ sc.blocks T) ∧ ∀ p, InRange c.1 c.2 p → RtMem σ T sc.lines m.dmem p) :
     DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' := by
-  have hreg : ∀ p, InRegions f p → σ.own p ∨ (m.dmem.get? p).isNone := fun p ⟨c, hc, hp⟩ => (hf c hc).2 p hp
+  have hreg : ∀ p, InRegions f p → RtMem σ T sc.lines m.dmem p := fun p ⟨c, hc, hp⟩ => (hf c hc).2 p hp
   have hrt : ∀ p, RtMem σ T sc.lines m.dmem p ∨ InRegions f p → RtMem σ T sc.lines m.dmem p ∨ InRegions [] p :=
-    fun p hp => .inl (hp.elim id fun h => (hreg p h).elim .inl fun h => .inr (.inl h))
-  refine ⟨h.1, fun b hb hn _ => h.2.1 b hb hn fun hbf => (hf b hbf).1 hb, h.2.2.1, h.2.2.2.1,
+    fun p hp => .inl (hp.elim id (hreg p))
+  refine ⟨h.1, fun b hb hn _ => h.2.1 b hb hn fun hbf => (hf b hbf).1.elim (· hb) hn, h.2.2.1, h.2.2.2.1,
     fun i hi p hp => hrt p (h.2.2.2.2.1 i hi p hp), fun b hb hn p hp => hrt p (h.2.2.2.2.2.1 b hb hn p hp),
     fun p ho => ?_⟩
+  have rtm : RtMem σ T sc.lines m.dmem p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions ([] ++ sc.blocks T) p
+    | .inl h1 => .inl h1
+    | .inr (.inl h1) => .inr (.inl h1)
+    | .inr (.inr ⟨i, hi, hp⟩) =>
+      .inr (.inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩), hp⟩)
   rcases h.2.2.2.2.2.2 p ho with h1 | h1 | ⟨c, hc, hp⟩
   · exact .inl h1
   · exact .inr (.inl h1)
   · rcases List.mem_append.mp hc with hc | hc
-    · exact (hreg p ⟨c, hc, hp⟩).elim .inl fun h => .inr (.inl h)
+    · exact rtm (hreg p ⟨c, hc, hp⟩)
     · exact .inr (.inr ⟨c, List.mem_append_right _ hc, hp⟩)
 
 /-- **The runtime after the dispatches since the start owns no byte the pool reads.** -/
@@ -210,7 +218,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
-  {J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+  {J : JRel}
 
 /-- **The runtime, the table and `J` across a walk** from a cut whose region 0 is the frame, writing frame slots
 `lim` apart from the table's and the builder's; the blocks handed out along the fragment keep their bytes. -/
@@ -218,24 +226,25 @@ theorem walkK (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (
     (hJF : JFrame σ0 T sc m0 J) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
-    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {bb : BitVec 64 × Nat} {i : Nat}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st.data) (hnl : NttL σ0 m0 σ T lines bb st.data)
-    (hJ : J i σ lines st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {bb : BitVec 64 × Nat} {ev tb : BitVec 64}
+    {os : List (BitVec 64 × Nat)} {i : Nat}
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st.data) (hnl : NttL σ0 m0 σ T lines bb ev tb st.data)
+    (hJ : J os i σ lines st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     {lim : List (Nat × Nat × Nat)} (hwr : writesWithin Sy lim = true) (hsl : InSlots lim = true)
     (hl1 : LimApart 1712 48 lim = true) (hl2 : LimApart 1344 328 lim = true) :
     Kept st.data.dmem st1.data.dmem ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
-      NttL σ0 m0 σ T lines bb st1.data ∧ J i σ lines st1.data ∧
+      NttL σ0 m0 σ T lines bb ev tb st1.data ∧ J os i σ lines st1.data ∧
       ∀ r, FreshK σ0 σ m0 r st.data → ∀ p, InRange r.1 r.2 p → st1.data.dmem.get? p = st.data.dmem.get? p := by
-  obtain ⟨ev, tb, hN0, hft⟩ := hnl
+  obtain ⟨hN0, hft⟩ := hnl
   have hF := h.2.2.1
   have h0 := Fragment.region0 hA hrs st.data
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hwr
   have hWL : ∀ a, InLim (A.envAt k g st.data) lim a → SlotW m0 a := fun a ha =>
     slotW_of_inLim hF.1 hF.2.1 h0 hsl ha
-  refine ⟨hk, dispatchRt_walk h hS hrt hk hs1 hWL, ⟨ev, tb, ?_, fun r hr hn =>
+  refine ⟨hk, dispatchRt_walk h hS hrt hk hs1 hWL, ⟨?_, fun r hr hn =>
     ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩⟩,
-    hJF _ _ _ _ _ hJ hk (hs1.mono fun a ha => ⟨prot_frame h hS (slotW_frag h (hWL a ha)),
+    hJF _ _ _ _ _ _ hJ hk (hs1.mono fun a ha => ⟨prot_frame h hS (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) hl2 ha).2⟩),
     fun r hf p hp => hs1 p fun hw => (prot_frame h hS (slotW_frag h (hWL p hw))).not_fresh hf hp⟩
   exact nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
@@ -252,15 +261,16 @@ theorem walkT (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (
     {Sy : SState} (hm : Match (cT.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hwr : writesWithin Sy lim = true) (hsl : InSlots lim = true) (hl1 : LimApart 1712 48 lim = true)
     (hl2 : LimApart 1344 328 lim = true) :
-    ∃ σ lines, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
-      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
+    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
+      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st1.data ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
       OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      J (2 ^ (g 38).toNat - (g 48).toNat) σ lines st1.data ∧
+      J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
+        st1.data ∧
       ∀ p, InRange (g 42) (8 * winWords m0 (g 38).toNat) p → st1.data.dmem.get? p = st.data.dmem.get? p := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, σ, lines, hrt, hnl, hfb, hlb, -, hJ, -⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, -, -, -, σ, lines, ev, tb, hrt, hnl, hfb, hlb, -, hJ, -⟩ := hA.p
   obtain ⟨hk, hrt1, hnl1, hJ1, hkeep⟩ := walkK h hS hJF hA rfl hrt hnl hJ hm hwr hsl hl1 hl2
-  exact ⟨σ, lines, hrt1, hnl1, hfb.keep hfb.1 hk, hlb, hJ1, hkeep _ hfb⟩
+  exact ⟨σ, lines, ev, tb, hrt1, hnl1, hfb.keep hfb.1 hk, hlb, hJ1, hkeep _ hfb⟩
 
 /-- **`memcpy` of the builder to `480`** from a cut whose regions are `rsL` to `B`, after the dispatches since the
 start: `memcpy` writes the copy and its own stack, both protected, so the runtime, the table, the blocks handed out
@@ -276,12 +286,13 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (rdx : Sy.reg .rdx = some (.lit 328)) (rsp : Sy.reg .rsp = some (.ptr 0 0)) {σv : List (Nat × Sym)}
     {lim : List (Nat × Nat × Nat)} (hok : callOk2 σv [] [] A B 4 Sy lim climC [] = true)
     (hcov : (A.dirty ++ lim ++ climC).all (covered σv [] A B) = true) (hdf : s1.data.df = false)
-    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {bb : BitVec 64 × Nat} {j : Nat}
-    (hrt1 : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 s1.data) (hnl : NttL σ0 m0 σ T lines bb s1.data)
-    (hJ1 : J j σ lines s1.data)
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {bb : BitVec 64 × Nat} {ev tb : BitVec 64}
+    {os : List (BitVec 64 × Nat)} {j : Nat}
+    (hrt1 : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 s1.data) (hnl : NttL σ0 m0 σ T lines bb ev tb s1.data)
+    (hJ1 : J os j σ lines s1.data)
     (hP' : ∀ st2 : MachineState, st2.data.df = false → Kept s1.data.dmem st2.data.dmem →
-      DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st2.data → NttL σ0 m0 σ T lines bb st2.data →
-      J j σ lines st2.data → CopyAt m0 st2.data.dmem →
+      DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st2.data → NttL σ0 m0 σ T lines bb ev tb st2.data →
+      J os j σ lines st2.data → CopyAt m0 st2.data.dmem →
       (∀ r a, FreshK σ0 σ m0 r s1.data → InRange r.1 r.2 a → st2.data.dmem.get? a = s1.data.dmem.get? a) →
       P' (gC σv [] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' g' s)
@@ -349,7 +360,7 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hframe (o := 1344) (n := 328) (by decide) i hi)
     rw [hx]
     rfl
-  obtain ⟨ev, tb, hN1, hft⟩ := hnl
+  obtain ⟨hN1, hft⟩ := hnl
   refine ⟨⟨fun a ha => h12 a fun hw => hw.elim (fun h1 => ha (.inl (inLim_slot h h0 (o := 480) (n := 328)
         (by decide) (show (0, 488, 816) ∈ climC by decide) (by decide) (by decide) h1))) fun h1 => ha (.inr (.inl h1)),
       fun a ha => .inl (outK_below h hS8 (hbel a ha)),
@@ -359,13 +370,13 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     fun q hq => by rw [hBa] at hq; exact absurd hq List.not_mem_nil,
     fun q hq => by rw [hBb] at hq; exact absurd hq List.not_mem_nil,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)),
-    hP' st2 hdf2 hk12 hrt2 ⟨ev, tb, nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => by
+    hP' st2 hdf2 hk12 hrt2 ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => by
         rcases List.mem_cons.mp hr with rfl | hr
         · exact keep2 a (slot_off h (o := 480) (n := 328) (o' := 1712) (n' := 48) (by decide) (by decide)
             (by decide) ha)
         · exact keepF r a (hft r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) ha)).1 ha,
       fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk12, (hft r hr hn).2⟩⟩
-      (hJF _ _ _ _ _ hJ1 hk12 (h12.mono fun a ha => ⟨hprot a ha, fun hb => ha.elim
+      (hJF _ _ _ _ _ _ hJ1 hk12 (h12.mono fun a ha => ⟨hprot a ha, fun hb => ha.elim
         (fun h1 => (slot_off h (o := 1344) (n := 328) (by decide) (by decide) (by decide) h1).2 hb)
         fun h1 => hF.not_below hRt.1 (hF.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hb) (hbel a h1)⟩))
       hcopy keepF⟩
@@ -388,13 +399,13 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
       (PC rt σ0 T pool wp cell sc m0 msg J) g' s) s1 := by
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨hdf, hG, -, hfl, v43, -, -, -, -, -, -, -, -, -, -, -, -, hres⟩ := hA.p
+  obtain ⟨hdf, hG, -, hfl, v43, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hres⟩ := hA.p
   rw [h48, h38] at hres
   obtain ⟨deferred, deep, maxG, u0, u8, u16, u24, u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hres
   have h0 := Fragment.region0 hA (show cT.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨L52, L53, L54, L55, L56, L528⟩ := res_loads h0 u0 u8 u16 u24 u32 hby
   have htd := ht deferred L528
-  obtain ⟨σ, lines, hrt1, hnl1, hfb1, hlb, hJ1, hbuf⟩ :=
+  obtain ⟨σ, lines, ev, tb, hrt1, hnl1, hfb1, hlb, hJ1, hbuf⟩ :=
     walkT h hS8 hJF hA hm hwr (by decide) (by decide) (by decide)
   rw [h48, h38] at hJ1
   rw [h38] at hfb1 hlb hbuf hnl1
@@ -427,7 +438,7 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   rw [h38] at v43
   exact ⟨hdf2, hG.of_low fun j hj => look j (by omega), by show _ ∨ _; rw [look 38 (by omega)]; exact hfl, v43,
     deferred, deep, maxG, ⟨(eσ 52).trans L52, (eσ 53).trans L53, (eσ 54).trans L54, (eσ 55).trans L55,
-      (eσ 56).trans L56, hsd, hdN, hdef1, hdef2⟩, σ, lines, hrt2, hnl2, hJ2,
+      (eσ 56).trans L56, hsd, hdN, hdef1, hdef2⟩, σ, lines, ev, tb, hrt2, hnl2, hJ2,
     rfl, (eσ 50).trans (by rw [htd]; rfl), hrow2, hfb1.keep hfb1.1 hk12, hlb, hcopy⟩
 
 /-- **From `cT`**: back to the windows' loop while windows are left (`cL`, `PL`); after the last, the panic at
@@ -443,7 +454,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (PC rt σ0 T pool wp cell sc m0 msg J) g' s) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, h57, hρ1, hrw8, hrw64, -, -⟩ := plan_vals h
-  obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw48, -, -, -, -, -, -, -, -, hres⟩ := hA.p
+  obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw48, -, -, -, -, -, -, -, -, -, -, hres⟩ := hA.p
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
     hfl.elim (fun e => ⟨0, by omega, e⟩) fun e => ⟨1, Nat.le_refl _, e.1⟩
   have hb38 : (g 38).toNat = b := by rw [v38, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -471,16 +482,16 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
           (cT.envAt k g st.data) = true := hc.1
       rw [ev_ne0, Bool.not_eq_true', decide_eq_false_iff_not] at c
       exact c
-    obtain ⟨σ, lines, hrt1, hnl1, hfb1, hlb1, hJ1, -⟩ :=
+    obtain ⟨σ, lines, ev, tb, hrt1, hnl1, hfb1, hlb1, hJ1, -⟩ :=
       walkT h hS8 hJF hA hm wr0 (by decide) (by decide) (by decide)
     refine .done _ (.inl ⟨_, At2.next hA hm hpc ok0 (fresh2_none (by decide)) (fun q hq => by simp [cL] at hq)
       (fun q hq => by simp [cL] at hq)
       (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov0 h)) fun h => h.elim) ?_⟩)
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hal, -, -⟩ := hA.p
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hal, -, -⟩ := hA.p
     have e : gOf [] (cT.envAt k g st.data) = g := funext fun _ => rfl
     rw [e]
     exact ⟨hm.df.trans hdf, hG, v34, hfl, v43, v47, v49, v46, Nat.pos_of_ne_zero h48, Nat.le_of_lt hw48,
-      σ, lines, hrt1, hnl1, hfb1, hlb1, hal, hJ1⟩
+      σ, lines, ev, tb, hrt1, hnl1, hfb1, hlb1, hal, hJ1⟩
   · -- `memcpy`, the plan before its deep layers kept (the one window of the whole domain)
     replace hm : Match (cT.envAt k g st.data) wT.S2 s.data := hm
     replace hpc : Stop.Ok (cT.envAt k g st.data) k s (.call "memcpy" 3631) := hpc
@@ -512,7 +523,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       rw [← ev_eq0]; exact hc.2.2.2.2.1
     rw [Bool.not_eq_false'] at c4
     have h48 : (g 48).toNat = 0 := of_decide_eq_true c4
-    obtain ⟨σ, lines, hrt1, hnl1, hfb1, hlb1, hJ1, -⟩ :=
+    obtain ⟨σ, lines, ev, tb, hrt1, hnl1, hfb1, hlb1, hJ1, -⟩ :=
       walkT h hS8 hJF hA hm wr4 (by decide) (by decide) (by decide)
     rw [h48] at hJ1
     refine .done _ (.inr (.inl ⟨_, At2.next hA hm hpc ok4 (fresh2_none (by decide)) (fun q hq => by simp [cFr] at hq)
@@ -525,7 +536,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     rw [look 38 (by omega), look 42 (by omega), look 43 (by omega)]
     exact ⟨hm.df.trans hdf, hG.of_low fun j hj => look j (by omega),
       by show _ ∨ _; rw [look 38 (by omega)]; exact hfl, v43, deferred, deep, maxG,
-      ⟨L52, L53, L54, L55, L56, hsd, hdN, hdef1, hdef2⟩, σ, lines, hrt1, hnl1, hJ1, hfb1, hlb1⟩
+      ⟨L52, L53, L54, L55, L56, hsd, hdN, hdef1, hdef2⟩, σ, lines, ev, tb, hrt1, hnl1, hJ1, hfb1, hlb1⟩
   · -- `memcpy`, the whole codeword kept: the plan does not defer, so the window is the whole domain
     replace hm : Match (cT.envAt k g st.data) wT.S5 s.data := hm
     replace hpc : Stop.Ok (cT.envAt k g st.data) k s (.call "memcpy" 3631) := hpc
@@ -547,14 +558,14 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
 to `cF` with `PF`. The buffer was handed out along the fragment (`FreshK`), so the runtime after `free` is still one
 call that dispatches from the start with no block freed (`dispatchRt_drop`); `J` follows the runtime (`JFree`). -/
 theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sr : Nat}
-    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hJF : JFrame σ0 T sc m0 J) (hJE : JFree rt Sr σ0 m0 J)
+    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hJF : JFrame σ0 T sc m0 J) (hJE : JFree rt Sr σ0 T sc m0 J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cF
       (PF rt σ0 T pool wp cell sc m0 J) g' s) st := by
   have hS8 : 8 ≤ S := by omega
   have hF := h.2.2.1
-  obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, hrt, hnl, hJ, hfb, hlb⟩ := hA.p
+  obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, hfb, hlb⟩ := hA.p
   have hpos8 : 0 < 8 * winWords m0 (g 38).toNat :=
     Nat.mul_pos (by decide) (Nat.mul_pos (Nat.two_pow_pos _) (by have := (plan_vals h).2.2.2.1; omega))
   have hrs : cFr.rs[0]? = some (17, 2888 + 8) := rfl
@@ -573,7 +584,8 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     show (reg s1.data .rdi, _) ∈ σ.live ∧ Mapped s1.data.dmem (reg s1.data .rdi) _ ∧ NoWrap (reg s1.data .rdi) _
     rw [hrdi]
     exact ⟨hfb1.1, hfb1.2.2.1, hfb1.2.2.2.1⟩
-  refine (At2.call (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 (g 38).toNat) s1.data)
+  refine (At2.call (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 (g 38).toNat)
+      (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) s1.data)
     hA hm hpc (hfree σ (8 * winWords m0 (g 38).toNat)) hPc rfl hok fun st2 hq => ?_).mono fun _ h => ⟨_, h⟩
   obtain ⟨⟨σ', hcase⟩, hdf2⟩ := hq
   -- either branch: a return with a gift in the buffer, the other live blocks kept, none new
@@ -617,10 +629,11 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       hl1 b (hrt1.2.1 b hb hbs List.not_mem_nil) fun e => hbf (by rw [e]; simp)) fun c hc => by
         simp only [List.nil_append, List.mem_singleton] at hc
         subst hc
-        exact ⟨hfb.2.1, fun p hp => hfb.byte hp⟩
+        exact ⟨.inl hfb.2.1, fun p hp => (hfb.byte hp).elim .inl fun h1 => .inr (.inl h1)⟩
   -- what `free` writes: the runtime's memory, its stack, the buffer, the unmapped; no GOT slot's byte
   have hfoot : SameOutside s1.data.dmem st2.data.dmem
-      (TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 (g 38).toNat) s1.data) := fun a ha => by
+      (TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 (g 38).toNat)
+        (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) s1.data) := fun a ha => by
     by_cases hg : GotB a
     · exact got_same hrt1.1.2.2 hpost.2.2.2.2.2 hg
     · refine hpost.2.2.2.1 a fun hx => ha ⟨hg, ?_⟩
@@ -629,14 +642,14 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       · exact .inl (.inl hs)
       · exact .inr (.inl (hG1 a hg'))
       · exact .inl (.inr (.inr (.inl hu)))
-  obtain ⟨ev, tb, hN1, hft⟩ := hnl1
-  have hnl2 : NttL σ0 m0 σ' T lines (g 42, 8 * winWords m0 (g 38).toNat) st2.data := by
-    refine ⟨ev, tb, nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hfoot a ?_,
+  obtain ⟨hN1, hft⟩ := hnl1
+  have hnl2 : NttL σ0 m0 σ' T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st2.data := by
+    refine ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hfoot a ?_,
       fun r hr hn => ⟨(hft r hr hn).1.keep (hl1 r (hft r hr hn).1.1 fun e => ?_) hpost.1.2, (hft r hr hn).2⟩⟩
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact frame_not_trW h hSr hrt1 hk1 hrsp hfb1 (hF.inFrag_slot (show 1712 + 48 ≤ 2888 by decide) ha)
       · have hf := hft r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) ha)
-        exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 hN1 hr hf.1 hf.2.1 hf.2.2 ha
+        exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr) hf.1 hf.2.1 hf.2.2 ha
     · have hap := (hft r hr hn).2.2
       rw [e] at hap
       unfold Apart at hap
@@ -651,8 +664,9 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   have eg : gC [] [] [] (cFr.envAt k g st.data) st2.data = g :=
     funext fun j => gC_gok [] [] [] _ st2.data j (by simp [exOf])
   rw [eg]
-  exact ⟨hdf2, hG, hfl, v43, deferred, deep, maxG, hpl, σ', lines, hD, hnl2,
-    hJE _ σ σ' lines s1.data st2.data _ G hJ1 hfb1 hG1 hpost hl1, trivial⟩
+  exact ⟨hdf2, hG, hfl, v43, deferred, deep, maxG, hpl, σ', lines, ev, tb, hD, hnl2,
+    hJE _ _ σ σ' lines s1.data st2.data _ G hJ1 List.mem_cons_self hfb1 hG1
+      (fun p hs => prot_below h (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1) hpost hl1, trivial⟩
 
 /-- **From `cF`: `memcpy` of the builder to `480`**, the plan keeping nothing, to `cC2` with `PC2`
 (`memcpy_call`). -/
@@ -662,7 +676,7 @@ theorem cF_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2
       (PC2 rt σ0 T pool wp cell sc m0 J) g' s) st := by
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, hrt, hnl, hJ, -⟩ := hA.p
+  obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, -⟩ := hA.p
   obtain ⟨rdi, rsi, rdx, rsp⟩ := wF_regs
   obtain ⟨hok, hwr, hcov⟩ := wF_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wF ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -674,7 +688,7 @@ theorem cF_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have eg : gC [] [] [] (cF.envAt k g st.data) st2.data = g :=
     funext fun j => gC_gok [] [] [] _ st2.data j (by simp [exOf])
   rw [eg]
-  exact ⟨hdf2, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, hrt2, hnl2, hJ2, hcopy⟩
+  exact ⟨hdf2, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt2, hnl2, hJ2, hcopy⟩
 
 end
 

@@ -32,7 +32,7 @@ variable [Kraken.Labels]
 /-- The facts at `cS`: `PN`'s, and the table of `standard(N)` at `1712(%rsp)`. -/
 def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d
+  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ BNK σ0 lanes m0 σ d
 
 /-- `standard`'s tables each have some bytes. -/
 theorem standardTables_pos : ∀ r ∈ ProverAsm.Statement.tableRegions standardTables, 0 < r.2 := by
@@ -71,7 +71,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     (hpc : st1.pc = Kraken.Labels.label! standardLabel) (hret : retOf st1.data = Host.addrOf (k + 3317)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
-  obtain ⟨hdf, hG, σ, hrt, hb⟩ := hA.p
+  obtain ⟨hdf, hG, σ, hrt, np, up, ups, hb⟩ := hA.p
   have hF := h.2.2.1
   have hRt : RtPre rt S σ0 m0 := h.2.2.2.1
   have hstk : StackOk m0 S := hRt.1
@@ -121,9 +121,10 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb⟩ := hq
   rw [hrdi] at hpost hntt
   -- the builder's bytes: the walk writes the callees' return slot, `standard` the table's slot
-  have hb1 : BuilderK σ0 lanes m0 σ st1.data := hb.same h hS8 hrt hA.kept hkw (fun _ h => h)
+  have hb1 : BuilderKe σ0 lanes m0 np up ups σ st1.data := hb.same h hS8 hrt hA.kept hkw (fun _ h => h)
     (hm.sameOutside_within hA.wf hwr) fun a hw => writes_lim h h0 (by decide) (by decide) hw
-  have hb2 : BuilderK σ0 lanes m0 σ' st2.data := hb1.same h hS8 hrt1 hk1 hpost.1.2 hkl hpost.2.2.2.1 fun a hw => by
+  have hb2 : BuilderKe σ0 lanes m0 np up ups σ' st2.data :=
+      hb1.same h hS8 hrt1 hk1 hpost.1.2 hkl hpost.2.2.2.1 fun a hw => by
     rcases hw with ho | hs | hg | hu
     · exact .inr (.inl ho)
     · exact .inr (.inr (.inl (Fragment.callee_scratch hstk hSr hrsp hs).1))
@@ -135,7 +136,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       (ha.resolve_right fun h => h)),
     hdf2, hG, σ', hrt1.post hk1 hpost hng hkl
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1712) (n := 48) (by decide) ha)
-      (new_of_fresh hnl), hb2, ev, tb, hntt, fun r hr hn => ?_⟩
+      (new_of_fresh hnl), np, up, ups, ev, tb, hb2, ⟨hntt, fun r hr hn => ?_⟩, fun r hr hn ht => ?_⟩
   · -- the table's 48 bytes are the range `(0, 1720, 1768)` of the frame region
     have hnw : NoWrap (frameAt m0 1712) 48 :=
       (hF.offStack hstk hSr hrsp (o := 1712) (n := 48) (by decide) (by decide)).1
@@ -151,6 +152,12 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rcases hr with rfl | rfl
     · exact freshK_of_fresh hRt.2.2.1 hk1 hσ hfev hn
     · exact freshK_of_fresh hRt.2.2.1 hk1 hσ hftb hn
+  · -- the table's buffers were not live before `standard`, the builder's were
+    have hl := (hb1.2 r hr hn).1
+    simp only [tableBlocks, List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl
+    · exact hfev.2.2 hl
+    · exact hftb.2.2 hl
 
 /-- **`PS` across a walk** from a cut of the fragment (region 0 the frame) whose writes `lim` miss the builder's
 and the table's slots, with ghosts `g'` that hold `GhostN`. -/
@@ -162,13 +169,13 @@ theorem PS.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hb : LimApart 1344 328 lim = true)
     (ht : LimApart 1712 48 lim = true) (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     {g' : Nat → BitVec 64} (hg : GhostN m0 g') : PS rt σ0 T pool wp cell sc lanes m0 g' st1.data := by
-  obtain ⟨hdf, -, σ, hrt, hbk, hnk⟩ := hA.p
+  obtain ⟨hdf, -, σ, hrt, hbn⟩ := hA.p
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hw
   have h0 := Fragment.region0 hA hrs st.data
   exact ⟨hm.df.trans hdf, hg, σ, RtK.walk h hS hA hrs hrt hm hlim hsl hw,
-    hbk.same h hS hrt hA.kept hk (fun _ h => h) hs fun a ha => writes_lim h h0 (by decide) hb ha,
-    hnk.same h hS hrt hA.kept hk (fun _ h => h) hs fun a ha => writes_lim h h0 (by decide) ht ha⟩
+    hbn.same h hS hrt hA.kept hk (fun _ h => h) hs (fun a ha => writes_lim h h0 (by decide) hb ha)
+      fun a ha => writes_lim h h0 (by decide) ht ha⟩
 
 end
 
