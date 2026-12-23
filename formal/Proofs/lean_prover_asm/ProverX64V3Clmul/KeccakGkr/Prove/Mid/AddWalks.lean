@@ -91,64 +91,64 @@ public section
 
 /-! ### `1590` -/
 
-theorem e1598a : edgeOkF 18 σTab c1590 c1598 8 w1590.S0 lim0 = true := by heavy_decide
+theorem e1598a : edgeOkF 18 σTab c1590 c1598 8 w1590.S0 lim0 = true := by decide +kernel
 theorem e1598a_cov : (c1590.dirty ++ lim0).all (covered σTab [] c1590 c1598) = true := by
-  heavy_decide
-theorem e1597 : callOk2 [] [] [] c1590 c1597 8 w1590.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1597 : callOk2 [] [] [] c1590 c1597 8 w1590.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1597_cov : (c1590.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1590 c1597) =
     true := by
-  heavy_decide
+  decide +kernel
 theorem w1590_ok : w1590.S1.reg .rsp = some (.ptr 0 8) ∧ w1590.S1.reg .rdi = some (.var 114) ∧
     writesWithin w1590.S0 lim0 = true ∧ writesWithin w1590.S1 lim0 = true := by
-  heavy_decide
+  decide +kernel
 /-- Both leaves' writes stay below the first claim's `mu` (code `1560`). -/
 theorem w1590_mu : writesWithin w1590.S1 [(0, 8, 1576)] = true ∧
     writesWithin w1590.S0 [(0, 8, 1576)] = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ### `1597` -/
 
-theorem e1598b : edgeOkF 18 σTab c1597 c1598 8 w1597.S0 lim0 = true := by heavy_decide
+theorem e1598b : edgeOkF 18 σTab c1597 c1598 8 w1597.S0 lim0 = true := by decide +kernel
 theorem e1598b_cov : (c1597.dirty ++ lim0).all (covered σTab [] c1597 c1598) = true := by
-  heavy_decide
+  decide +kernel
 theorem w1597_ok : writesWithin w1597.S0 lim0 = true ∧
     writesWithin w1597.S0 [(0, 8, 1576)] = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ### `1598` -/
 
 theorem e1610a : edgeOkF 18 (σCount w1598.S1) c1598 c1610 9 w1598.S1 lim0 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1610a_cov : (c1598.dirty ++ lim0).all (covered (σCount w1598.S1) [] c1598 c1610) =
     true := by
-  heavy_decide
+  decide +kernel
 theorem e1608 : callOk2 [] [] [] c1598 c1608 9 w1598.S2 lim0 duplexLim [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e1608_cov : (c1598.dirty ++ lim0 ++ duplexLim).all
     (covered [] (exOf [] []) c1598 c1608) = true := by
-  heavy_decide
+  decide +kernel
 theorem w1598_ok : w1598.S2.reg .rsp = some (.ptr 0 8) ∧ w1598.S2.reg .rdi = some (.ptr 0 592) ∧
     w1598.S2.reg .rsi = some (.ptr 3 0) ∧ writesWithin w1598.S1 lim0 = true ∧
     writesWithin w1598.S2 lim0 = true := by
-  heavy_decide
+  decide +kernel
 /-- The panic's leaf at RSP `16` into the frame; the other two leaves' writes below `mu`. -/
 theorem w1598_mu : w1598.S0.reg .rsp = some (.ptr 0 16) ∧
     writesWithin w1598.S1 [(0, 8, 1576)] = true ∧ writesWithin w1598.S2 [(0, 8, 1576)] = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ### `1608` -/
 
 theorem e1610b : edgeOkF 18 (σCount w1608.S0) c1608 c1610 9 w1608.S0 lim0 = true := by
-  heavy_decide
+  decide +kernel
 theorem e1610b_cov : (c1608.dirty ++ lim0).all (covered (σCount w1608.S0) [] c1608 c1610) =
     true := by
-  heavy_decide
+  decide +kernel
 theorem w1608_ok : writesWithin w1608.S0 lim0 = true ∧
     writesWithin w1608.S0 [(0, 8, 1576)] = true := by
-  heavy_decide
+  decide +kernel
 /-- The sponge's count, RDI at `.LBB220_291`: its word at the transcript's `232`. -/
 theorem w1610_rdi : regOf w1598.S1 .rdi = .load 3 232 8 ∧ regOf w1608.S0 .rdi = .load 3 232 8 := by
-  heavy_decide
+  decide +kernel
 
 /-! ### `1610`, the count `k` -/
 
@@ -165,16 +165,16 @@ theorem w1610_rdi : regOf w1598.S1 .rdi = .load 3 232 8 ∧ regOf w1608.S0 .rdi 
 
 theorem e2431 : ∀ k < 4, callOk2 (σCv (w1610S k 0)) [] [] (c1610k k) c2431 8 (w1610S k 0) limA
     reserveLim [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e2431_cov : ∀ k < 4, ((c1610k k).dirty ++ limA ++ reserveLim).all
     (covered (σCv (w1610S k 0)) (exOf [] []) (c1610k k) c2431) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1651a : ∀ k < 4, edgeOkF 18 (σCv (w1610S k 1) ++ σSlot) (c1610k k) c1651 8 (w1610S k 1)
     limA = true := by
-  heavy_decide
+  decide +kernel
 theorem e1651a_cov : ∀ k < 4, ((c1610k k).dirty ++ limA).all
     (covered (σCv (w1610S k 1) ++ σSlot) [] (c1610k k) c1651) = true := by
-  heavy_decide
+  decide +kernel
 /-- The walks' writes from `.LBB220_291`: the frame below the first claim's `mu`, the sponge's
 state. -/
 @[expose] def limSlot : List (Nat × Nat × Nat) := [(0, 8, 1576), (3, 0, 240)]
@@ -186,7 +186,7 @@ theorem w1610_store : ∀ k < 4, ∀ i < 2, (∀ j < 240, findWrite 3 j (w1610S 
       NativeRustcProverX64.Transcript.Observe.stored cntA (cA 0) (cA 1) c2A k j) ∧
     wOfA (w1610S k i) 0 432 = cA 0 ∧ wOfA (w1610S k i) 0 440 = cA 1 ∧
     regOf (w1610S k i) .rbx = c2A ∧ writesWithin (w1610S k i) limSlot = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The room's test, on the proof's capacity and length (the leaves' condition). -/
 @[expose] def roomC : SBool :=
@@ -195,14 +195,19 @@ theorem w1610_store : ∀ k < 4, ∀ i < 2, (∀ j < 240, findWrite 3 j (w1610S 
 
 theorem w1610_ok : ∀ k < 4, (w1610S k 0).reg .rsp = some (.ptr 0 8) ∧
     (w1610S k 0).reg .rdi = some (.ptr 3 240) ∧ (w1610S k 0).reg .rdx = some (.lit 24) ∧
+    (w1610S k 0).reg .rsi = some (.load 3 256 8) ∧
     writesWithin (w1610S k 0) limA = true ∧ writesWithin (w1610S k 1) limA = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ### `2431` -/
 
-theorem e1651b : edgeOkF 18 σSlot c2431 c1651 8 w2431.S0 lim0 = true := by heavy_decide
+theorem e1651b : edgeOkF 18 σSlot c2431 c1651 8 w2431.S0 lim0 = true := by decide +kernel
 theorem e1651b_cov : (c2431.dirty ++ lim0).all (covered σSlot [] c2431 c1651) = true := by
-  heavy_decide
+  decide +kernel
+/-- The walk's writes: the frame, below the first claim's `mu`. -/
+theorem w2431_ok : writesWithin w2431.S0 lim0 = true ∧
+    writesWithin w2431.S0 [(0, 8, 1576)] = true := by
+  decide +kernel
 
 /-! ### `1651` -/
 
@@ -211,13 +216,13 @@ theorem e1651b_cov : (c2431.dirty ++ lim0).all (covered σSlot [] c2431 c1651) =
 
 theorem e1658 : edgeOkF 18 σ1658 c1651 c1658 8 w1651.S0 (lim0 ++ [(3, 256, 264), (8, 0, 24)]) =
     true := by
-  heavy_decide
+  decide +kernel
 /-- The frame's and the transcript's ranges are `c1658`'s; region `8` (the proof's new bytes) is
 none of `c1658`'s regions: they are outer memory (`OutT`). -/
 theorem e1658_cov :
     ((c1651.dirty.filter fun d : Nat × Nat × Nat ↦ d.1 != 8) ++ lim0 ++ [(3, 256, 264)]).all
     (covered σ1658 [] c1651 c1658) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

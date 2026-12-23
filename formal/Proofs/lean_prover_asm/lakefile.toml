@@ -11,6 +11,7 @@ defaultTargets = [
   "ProverAsmFast",
   "ProverAsmRuntime",
   "ProverAsmModelTranscript",
+  "ProverAsmTranscriptX64Tier",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
   "ProverAsmModelNtt",
@@ -189,6 +190,12 @@ globs = ["ProverAsm.Model.Transcript.+"]
 name = "ProverAsmModelKeccak"
 roots = []
 globs = ["ProverAsm.Model.Keccak.+"]
+
+# The x86v3clmul tier's transcript functions against their contracts (`Bridge/ProverAsm/Statement/TranscriptTier/`).
+[[lean_lib]]
+name = "ProverAsmTranscriptX64Tier"
+roots = []
+globs = ["ProverAsm.Transcript.X64Tier.+"]
 
 # The x86v3clmul tier's 4-way Keccak-f round, run by the symbolic executor (`ProverAsm/Keccak/X64`).
 [[lean_lib]]

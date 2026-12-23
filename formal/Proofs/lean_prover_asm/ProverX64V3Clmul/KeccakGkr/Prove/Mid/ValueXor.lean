@@ -409,7 +409,7 @@ theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
         rfl
       · rw [blk1239_congr' hlow, e114, e115, capBl,
           ite_eq_right_of_eq_false _ _ (eq_false hT0), toNat_ofNat_lt hT64]
-        exact hP1.run.perm (List.perm_append_singleton _ _).symm
+        exact MidRun.perm1 hP1.run (List.perm_append_singleton _ _).symm
     exact ⟨g', At2.nextFO (S := S) (k0 := 18) (σ := σEnd S) (p := 8) (lim := lim1551)
       (B := c1590) hA hm hpc hok (fresh2_none (by decide))
       (fun q hq ↦ by rw [show c1590.aliases = [] from rfl] at hq; cases hq) hbd hcov hP'⟩
