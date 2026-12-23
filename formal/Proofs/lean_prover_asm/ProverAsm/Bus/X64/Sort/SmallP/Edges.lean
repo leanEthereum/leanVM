@@ -70,6 +70,9 @@ def urS (r : Nat) (b : Sym) : Sym := .ite (c4 r) (pD r b) (.ite (c3 r) (pB r b) 
 
 def maxS (r : Nat) (b : Sym) : Sym := .ite (.not (c4 r)) (pD r b) (pB r b)
 
+/-- The fifth comparison, at `q1`: `is_less(unknown_right, unknown_left)` (regions 7, 6). -/
+def c5q : SBool := .cmp .ult .W64 (.load 7 16 8) (.load 6 16 8)
+
 /-- Into `q1`: the minimum, `unknown_left`, `unknown_right`, the maximum. -/
 def σQ1 (S : SState) : List (Nat × Sym) := [(21, rg S .rsi), (22, rg S .r15), (23, rg S .rdx), (24, rg S .rcx)]
 

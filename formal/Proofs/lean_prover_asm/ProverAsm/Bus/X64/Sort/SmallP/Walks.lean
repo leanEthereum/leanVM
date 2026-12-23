@@ -57,6 +57,13 @@ theorem wS8_picks : rg wS8.S0 .rsi = minS 1 (.var 5) ∧ rg wS8.S0 .r15 = ulS 1 
 theorem wQ1_picks : rg wQ1.S0 .rdi = urS 2 vH ∧ rg wQ1.S0 .r12 = ulS 2 vH ∧ rg wQ1.S0 .r8 = minS 2 vH ∧
     rg wQ1.S0 .rsi = maxS 2 vH := by decide +kernel
 
+/-- The first group's three below its maximum, to the scratch: the minimum, then the unknowns by `c5q`. -/
+theorem wQ1_copy : (List.range 24).all (fun i =>
+    findWrite 3 i wQ1.S0.mem == some (.load 5 (8 * (i / 8)) 8, i % 8) &&
+    findWrite 3 (24 + i) wQ1.S0.mem == some (.ite c5q (.load 7 (8 * (i / 8)) 8) (.load 6 (8 * (i / 8)) 8), i % 8) &&
+    findWrite 3 (48 + i) wQ1.S0.mem == some (.ite c5q (.load 6 (8 * (i / 8)) 8) (.load 7 (8 * (i / 8)) 8), i % 8)) =
+      true := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okEntryRet0 : exitOk 40 entry.toCut wEntry.S0 (.var 16) (limF) = true := by decide +kernel
