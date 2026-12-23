@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Coarsen.Push
+public import ProverAsm.Heavy
 
 /-!
 # `gkr::coarsen`'s contract
@@ -105,8 +106,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.Coarsen.coarsen_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms coarsen_spec
+#guard_axioms coarsen_spec
 
 end ProverAsm.Bus.X64.Coarsen

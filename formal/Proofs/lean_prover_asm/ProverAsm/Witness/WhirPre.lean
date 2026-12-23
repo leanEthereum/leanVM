@@ -33,8 +33,9 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverA
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir
 open ProverAsm.Witness.Commit (vtEnts vtLay vtEnts_len vtablesAt_ents vtablesAt_sub Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_cell mapped_inRange
-  usizeAt_of length_flatMap_toBytes length_nttTables noWrap_of regionsApart_of rt sponge
+  usizeAt_of noWrap_of regionsApart_of rt sponge
   spongeBytes spongeBytes_state length_spongeBytes w z)
+open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
 
 set_option maxRecDepth 100000
@@ -429,10 +430,13 @@ theorem tlsScratch : TlsScratch σ0 1 scW.tbs scW.off scW.lines dm := by
   exact ⟨scratchAt0, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
     fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
-theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
+theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 0 scW dm := by
   have hw : ∀ i (hi : i < groups[0].length) n (hn : n ≤ groups[0][i].2.2.length), Mapped dm groups[0][i].1 n :=
     fun i hi n hn ↦ mapped_of (hold 0 (by decide) i hi) n hn
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, hw 7 (by decide) 8 (by decide),
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ ?_
+    (fun _ h ↦ h) addr_topology addr_pool
+    (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
+    (by decide) (by decide), ⟨0, hw 7 (by decide) 8 (by decide),
     (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, tlsScratch⟩
   · rw [addr_topology]
     exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
@@ -468,6 +472,9 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
       exact ⟨mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide),
         (wordOf_hold 16 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
+  · rintro ⟨-, hz⟩
+    exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
+      (by decide)
 
 theorem scratchPre (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ scW.regions 1, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧

@@ -109,16 +109,28 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.gotApart
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : GotApart (fragBase m) (size + 8) :=
   h.2.2.2.2.2.1
 
+/-- The workers' scratches are off the callees' stack below the frame and the return address. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratchOffStack
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : ∀ r ∈ sc.regions T, OffStack m Sf r.1 r.2 :=
+  h.2.2.2.2.2.2.1
+
 /-- The callees' stack below the frame and the return address are in no worker's scratch. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackScratch
-    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {p : BitVec 64} (hp : scratchRet m Sf p) :
-    ¬ InRegions (sc.regions T) p :=
-  h.2.2.2.2.2.2.1 p hp
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) (hst : StackOk m Sf) {p : BitVec 64}
+    (hp : scratchRet m Sf p) : ¬ InRegions (sc.regions T) p := fun ⟨r, hr, hin⟩ ↦
+  not_scratchRet_of_offStack hst (h.scratchOffStack r hr) hin hp
 
 /-- The frame with the return slot is off every live heap block. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : StackOffLive σ (fragBase m) (size + 8) :=
   h.2.2.2.2.2.2.2
+
+/-- The pool's memory and a dispatch's statics are apart from the frame, the regions `rs`, the stack, the
+runtime's memory and its GOT slots. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.sharedApart
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) :
+    SharedApart σ Sf pool wp T cell sc ((fragBase m, size + 8) :: rs) m :=
+  h.2.2.2.2.1
 
 /-- A frame byte by its address: from 8 below RSP to `size` above it. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff

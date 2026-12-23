@@ -1,8 +1,9 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.Inv
+public import ProverAsm.Commit.X64.Keep.Hold
 public import ProverAsm.Commit.X64.Keep.Stops
 public import ProverAsm.Commit.X64.Keep.Walks
+public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
 /-!
@@ -11,8 +12,9 @@ public meta import ProverAsm.Commit.X64.Keep.Walks
 At `c0` the state is the start `m0` (`P0`). The walk `w0` reaches five panics and `new`'s call (`c0_step`); at the
 call, `new`'s arguments are `2^N` leaves, `row_words`, `n_lanes` data words and 64 leaf words (`Keep.NewArgs`), and
 `NewPre` holds (`new_pre`): the runtime unchanged since the start (the walk writes only frame slots), the builder's
-slot and the round constants off the callee's stack. After `new` the cut is `cN` with `PN`: the runtime along the
-fragment, the builder of `builder0` at `1344(%rsp)` with its buffers handed out along the fragment (`new_call`).
+slot and the round constants off the callee's stack. After `new` the cut is `cN` with `PN`: the ghosts `GhostN`,
+the runtime along the fragment, the builder of `builder0` at `1344(%rsp)` with its buffers handed out along the
+fragment (`BuilderK`, `new_call`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -29,38 +31,24 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
-def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
-
-/-- The codeword's log at the start, `log_n - 6 + log_inv_rate`. -/
-def codeLogOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0
-
-/-- The builder `new` returns: `2^N` leaves, rows of `rowWordsOf n_lanes` words, `n_lanes` data words, 64 leaf
-words. -/
-def builder0 (lanes : Nat) (m0 : MachineData) : Builder :=
-  Builder.new (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 lanes
-
 /-- The facts at `c0`: the state is the start. -/
 def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = m0
 
-/-- The facts at `cN`: the direction flag clear; the runtime along the fragment at some `σ`; the builder of
-`builder0` at `1344(%rsp)`, its buffers handed out along the fragment. -/
+/-- The facts at `cN`: the direction flag clear; the ghosts from `new` on; the runtime along the fragment at some
+`σ`; the builder of `builder0` at `1344(%rsp)`, its buffers handed out along the fragment. -/
 def PN (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ np up ups, RtK rt σ0 T sc m0 σ d ∧
-    BuilderAt d.dmem (frameAt m0 1344) lanes (builder0 lanes m0) np up ups none ∧
-    ∀ r ∈ (builderRegions (frameAt m0 1344) np up ups none (builder0 lanes m0)).tail, 0 < r.2 →
-      FreshK σ0 σ m0 r d
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d
 
 /-- **The start's arguments** as the ghosts hold them: `log_inv_rate` (22), `log_n` (25), the message's length
 (24) `n_lanes · 2^(log_n - 6)`, with `CommitPre`'s bounds. -/
-theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
     {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) :
     (startG m0 22).toNat = proveCommitLoc.rate m0 ∧ (startG m0 25).toNat = proveCommitLoc.logN m0 ∧
     (startG m0 24).toNat = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) ∧ 6 ≤ proveCommitLoc.logN m0 ∧
     codeLogOf m0 < 64 ∧ 1 ≤ nLanesOf m0 ∧ nLanesOf m0 ≤ 64 := by
-  obtain ⟨-, -, hF, -, -, -, -, -, -, -, hlen, hL, -, hN, ⟨nl, hmsg, h1, h64⟩, -⟩ := h
+  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, hlen, hL, -, hN, ⟨nl, hmsg, h1, h64⟩, -⟩ := h
   have hmap : Mapped m0.dmem (rspOf m0) 2888 := hF.2.2.1
   have hnl : nLanesOf m0 = nl := by
     unfold nLanesOf
@@ -73,7 +61,7 @@ theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
 theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
@@ -95,7 +83,7 @@ theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`new`'s call to `cN`**: from `w0`'s leaf at the call, `new`'s contract (with `Sr + 8 ≤ S` bytes of stack)
 returns at `cN` with `PN`, or the run stops. -/
-theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+theorem new_call (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hnew : NewSpec rt Sr lanes) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
@@ -141,15 +129,15 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         ProverAsm.Statement.tableRegions commitTables ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
+  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
       ProverAsm.Statement.Keccak.rcBytes := fun i hi => by
     rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
-      (inRange_add _ (n := 192) (by omega) (by omega))
+      (Runtime.inRange_add (n := 192) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
-    exact h.2.2.2.2.2.2.2.2.1 i hi
+    exact h.2.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
     refine ⟨Fragment.callee_rtPre h.2.2.2.1 hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 fun _ h => .inl h,
       hm.df.trans h.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide⟩
@@ -170,19 +158,11 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       show Regions σ0 st1.data Sr [(frameAt m0 1344, 328),
         (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.Keccak.rcBytes.length)]
       rw [hrcl]
-      have hslot : ∀ x, InRange (frameAt m0 1344) 328 x → Fragment.InFrag m0 2888 x := fun x hx =>
-        hF.inFrag_slot (o := 1344) (n := 328) (by decide) hx
-      refine ⟨fun r hr => ?_, List.pairwise_pair.mpr ?_⟩
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl
-        · exact ⟨hF.offStack hstk hSr hrsp (o := 1344) (n := 328) (by decide) (by decide),
-            fun i hi => (hF.byte (hslot _ (inRange_add _ hi (by decide)))).1, GotApart.sub hgot hslot⟩
-        · exact ⟨hrcReg.1.callee hstk hSr hrsp, hrcReg.2.1, hrcReg.2.2⟩
-      · have hmemF : (frameAt m0 1344, 328) ∈ proveCommitLoc.frame m0 :=
-          List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩
-        exact Fragment.apart_of_disjoint (show 0 < 328 by decide) (show 0 < 192 by decide)
-          (hF.offStack hstk hSr hrsp (o := 1344) (n := 328) (by decide) (by decide)).1 hrcReg.1.1
-          fun p h1 h2 => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p ⟨_, hmemF, h1⟩ ⟨_, hrcR, h2⟩
+      refine regions_slot h hSr (fun _ h => .inl h) hrsp (List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩)
+        (by decide) (by decide) (List.singleton_sublist.mpr (List.mem_append_right _ (List.mem_singleton_self _)))
+        (fun r hr => ?_) fun r hr => by rw [List.mem_singleton.mp hr]; exact Nat.succ_pos _
+      rw [List.mem_singleton.mp hr]
+      exact fun i hi => by rw [h.2.2.2.2.2.2.2.2.2.1 i (by rw [hrcl]; exact hi)]; rfl
     · exact (leavesS_eval (env := c0.envAt k (startG m0) m0) h22 h25 hL hN) ▸ congrArg BitVec.toNat (hregs _ _ rsi)
     · rw [show reg st1.data .rdx = _ from hregs _ _ rdx]
       exact rowS_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl64
@@ -204,8 +184,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cN] at hq,
     fun q hq => by simp [cN] at hq, fun a ha => .inl (covered_all (gC_gok σN [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, σ', np, up, ups, hrt1.post hk1 hpost hng hkl, hbuild, fun r hr hn =>
-      freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn⟩
+    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl, np, up, ups, hbuild,
+    fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn⟩
   · -- the builder's 328 bytes are the range `(0, 1352, 1680)` of the frame region
     rw [hrdi] at ha
     have hnw : NoWrap (frameAt m0 1344) 328 :=
@@ -219,11 +199,26 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [inRange_iff hnw, hfa] at ha
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hkp := keep_callee h hSr (σ := σ0) (fun _ h => .inl h) hrsp
-      ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by have := hA.wf.noWrap r b n hr; omega)⟩
+      ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hkp.1 hkp.2
+  · -- the live-ins: `σN` sets only the ghosts 29 to 33
+    interval_cases j <;> rfl
+  · show logS.eval (c0.envAt k (startG m0) m0) = _
+    exact logS_eval h22 h25 hL
+  · show lanesS.eval (c0.envAt k (startG m0) m0) = _
+    apply BitVec.eq_of_toNat_eq
+    rw [lanesS_eval h24 h25 hL (by unfold codeLogOf at hN; omega), BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hnl64 (by decide))]
+  · show rowS.eval (c0.envAt k (startG m0) m0) = _
+    apply BitVec.eq_of_toNat_eq
+    rw [rowS_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl64, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt
+        (show rowWordsOf (nLanesOf m0) ≤ 64 from Nat.min_le_right _ _) (by decide : 64 < 2 ^ 64))]
 
 end
 
 end
+
+#guard_axioms new_call
 
 end ProverAsm.Commit.X64.Keep
