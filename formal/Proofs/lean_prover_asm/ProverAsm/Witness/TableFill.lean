@@ -391,8 +391,9 @@ theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.t
 
 /-- **`SET`'s fill's first environment is a memory of the dispatch from `dmF`** (`FillRel`), with `TABLES` built:
 its buffers, at `0x1000000` and `0x2000000`, are apart from the job's bytes and the window. -/
-theorem fillRel_built : FillRel .set (envF 0) argsF dmF dmF := by
-  refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, fun _ _ _ _ ↦ rfl⟩
+theorem fillRel_built {Fresh : BitVec 64 → Prop} : FillRel .set (envF 0) argsF Fresh dmF dmF := by
+  refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl,
+    fun hnb b hb' ↦ by simp [gPowBlocks, hnb] at hb'⟩
   have hp : 0x1000000 ≤ (b.1 + BitVec.ofNat 64 i).toNat ∧ (b.1 + BitVec.ofNat 64 i).toNat < 0x3000000 := by
     have e1 : (0x1000000 : BitVec 64).toNat = 0x1000000 := rfl
     have e2 : (0x2000000 : BitVec 64).toNat = 0x2000000 := rfl

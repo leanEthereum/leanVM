@@ -205,12 +205,12 @@ theorem rtPre_callee {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) {d : MachineData} (hd
   have h1 := hstk.2.1
   have hfb := fb_toNat he hS (O := O)
   have notOwnWs : ∀ p, c.σ.own p → ¬ InRegions c.ws p := fun p ho ⟨r, hr, hin⟩ => by
-    obtain ⟨⟨hnw, -⟩, hro, -⟩ := he.regions.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    obtain ⟨⟨hnw, -⟩, hro, -⟩ := he.reg (List.mem_append_left _ (List.mem_append_left _ hr)) (pos_of_inRange hin)
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact hro i hi ho
   have gotWs : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRegions c.ws (gotAddr l + BitVec.ofNat 64 i) :=
     fun l hl i hi ⟨r, hr, hin⟩ =>
-      (he.regions.1 r (List.mem_append_left _ (List.mem_append_left _ hr))).2.2 l hl i hi hin
+      (he.reg (List.mem_append_left _ (List.mem_append_left _ hr)) (pos_of_inRange hin)).2.2 l hl i hi hin
   have same_own : ∀ p, c.σ.own p → d.dmem.get? p = c.m0.dmem.get? p := fun p ho =>
     hsame p (fun hs => hown p hs ho) (notOwnWs p ho)
   have same_got : ∀ l ∈ runtimeSyms, ∀ i < 8, d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
@@ -251,13 +251,12 @@ theorem tls_off {i : Nat} (hi : i < 16) :
     ¬ scratchRet c.m0 c.S (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) ∧
       ¬ InRegions c.ws (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) := by
   have hmem : (addrOf inTaskTlsIndexLabel, 16) ∈ c.ws ++ vtR ++ tlR := by simp [tlR, ProverAsm.Statement.tlsIndexRegions]
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := he.regions.1 _ hmem
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := he.reg hmem (Nat.succ_pos _)
   refine ⟨not_inRange_of_apart' hap hnw (stack_nw he) (inRange_add _ hi), fun ⟨r, hr, hin⟩ => ?_⟩
-  have hpw := he.regions.2
-  rw [List.pairwise_append] at hpw
   have hr' : r ∈ c.ws ++ vtR := List.mem_append_left _ hr
-  have hap2 := hpw.2.2 r hr' (addrOf inTaskTlsIndexLabel, 16) (by simp [tlR, ProverAsm.Statement.tlsIndexRegions])
-  obtain ⟨⟨hnw2, -⟩, -, -⟩ := he.regions.1 r (List.mem_append_left _ hr')
+  have hap2 := rel_filter_append he.regions.2 hr' (r' := (addrOf inTaskTlsIndexLabel, 16))
+    (by simp [tlR, ProverAsm.Statement.tlsIndexRegions]) (pos_of_inRange hin) (Nat.succ_pos _)
+  obtain ⟨⟨hnw2, -⟩, -, -⟩ := he.reg (List.mem_append_left _ hr') (pos_of_inRange hin)
   exact not_inRange_of_apart' hap2 hnw2 hnw hin (inRange_add _ hi)
 
 omit hS in
@@ -269,7 +268,7 @@ omit hS in
 /-- The bytes the fill writes, the vtables and the `tls_index` are off the stack. -/
 theorem off_ws {r : BitVec 64 × Nat} (hr : r ∈ c.ws ++ vtR ++ tlR) {i : Nat} (hi : i < r.2) :
     Off c (r.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨⟨hnw, hap⟩, hown, -⟩ := he.regions.1 r hr
+  obtain ⟨⟨hnw, hap⟩, hown, -⟩ := he.reg hr (Nat.lt_of_le_of_lt (Nat.zero_le _) hi)
   exact ⟨hown i hi, not_inRange_of_apart' hap hnw (stack_nw he) (inRange_add _ hi)⟩
 
 omit hS in
@@ -469,7 +468,7 @@ theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.paddi
         ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hw10)), hin⟩⟩
     have got : ∀ l ∈ runtimeSyms, ∀ j < 8, Off c (gotAddr l + BitVec.ofNat 64 j) ∧
         ¬ InRange (off c.ctx 96) 8 (gotAddr l + BitVec.ofNat 64 j) :=
-      fun l hl j hj => ⟨off_got he hl hj, (he.regions.1 _ hm10).2.2 l hl j hj⟩
+      fun l hl j hj => ⟨off_got he hl hj, (he.reg hm10 (Nat.succ_pos _)).2.2 l hl j hj⟩
     intro r hr j hj
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -483,7 +482,7 @@ theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.paddi
     · exact got _ (by decide) j hj
     · exact ⟨(r8 j hj).1, hF _ (r8 j hj).2⟩
     · exact ⟨(r9 j hj).1, hF _ (r9 j hj).2⟩
-  have hnw10 : NoWrap (g' 25) 8 := by rw [g25]; exact (he.regions.1 _ hm10).1.1
+  have hnw10 : NoWrap (g' 25) 8 := by rw [g25]; exact (he.reg hm10 (Nat.succ_pos _)).1.1
   have hfa : ∀ {b : BitVec 64} {n : Nat}, 0 < n → (∀ j < n, Off c (b + BitVec.ofNat 64 j)) →
       Apart b n (rspOf c.m0 - BitVec.ofNat 64 O.fsz) (O.fsz + 8) :=
     fun hn h => ProverAsm.Commit.X64.Apart.symm (frame_apart he hS hn h)

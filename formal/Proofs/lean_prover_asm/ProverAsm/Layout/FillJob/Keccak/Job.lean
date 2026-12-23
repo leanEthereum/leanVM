@@ -159,7 +159,7 @@ theorem Ok.winKept (hx : Ok x) {p : BitVec 64} (hw : InRegions (fillColRegions .
   · exact hx.noJ p (hx.outLow h) hJ
   · exact hoff.1 h
   · exact hoff.2.2 i hi (.inr h)
-  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p hw (.inr (.inr h))
+  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hw (.inr (.inr h))
   · exact hn h
   · have := hx.jMapped hJ
     unfold Unm at h
@@ -175,13 +175,13 @@ variable [Host] {k : Nat}
 `memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`. -/
 theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cell : BitVec 64}
     (hspec : KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : Sb + 51600 ≤ S) (T : Nat)
-    (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (d0 : DataMem)
+    (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a d0)
-      (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a d0) gPowBlocks := by
+    JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
+      (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks := by
   rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, -, hinv, -, hdf⟩ := hpre
-  let x : Ctx := ⟨m, rt, S, Sb, T, tbs, off, σ, lines, cl, y, a, d0⟩
+  let x : Ctx := ⟨m, rt, S, Sb, T, tbs, off, σ, lines, cl, y, a, Fresh, d0⟩
   have hx : Ok x :=
     { rdi := hrdi, rsi := hrsi, rdx := hrdx, claim := hcl.1, stopLe := hcl.2.1, stack := hst, align := hal,
       big := hS, noJ := hnoJ, inv := hinv, rtAt := hrt, tls := hts, heap := hheap, offRt := hoff, df := hdf }

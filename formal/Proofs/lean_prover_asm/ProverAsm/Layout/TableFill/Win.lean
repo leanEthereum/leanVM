@@ -298,7 +298,7 @@ theorem lim_ws {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
   · have hb10 : (A.envAt k g d).base 10 = b := Env.base_eq hb
     rw [base10 hA hAr hAa] at hb10
     subst hb10
-    have hnw := (he.regions.1 (off c.ctx 96, 8) (by simp [Call.ws])).1.1
+    have hnw := (he.reg (r := (off c.ctx 96, 8)) (by simp [Call.ws]) (Nat.succ_pos _)).1.1
     exact .inr ⟨(off c.ctx 96, 8), by simp [Call.ws], (inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩⟩
 
 /-- **The bytes the fill reads are as at the entry**, at a cut with the head's regions and aliases whose dirty ranges

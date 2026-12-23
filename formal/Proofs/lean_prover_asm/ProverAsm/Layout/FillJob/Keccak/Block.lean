@@ -72,7 +72,7 @@ theorem Ok.frameAt (hx : Ok x) {p : BitVec 64} (h : InRange x.fr frameSize p) :
 theorem block_pre (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out NoH c82 (P82 x) g st) :
     ∃ σ, RtCur x σ st.data.dmem ∧ rspOf st.data = x.fr ∧
-      FillBlockPre x.rt x.Sb frameSize bufOff .keccak FrameAt x.T x.tbs x.off x.y x.a st.data.dmem σ x.lines
+      FillBlockPre x.rt x.Sb frameSize bufOff .keccak FrameAt x.T x.tbs x.off x.y x.a x.Fresh st.data.dmem σ x.lines
         (g 26).toNat st.data := by
   obtain ⟨⟨⟨⟨f20, f21, f22, f23, f24, f25⟩, ht, ⟨σ, hc⟩, hdone, hdf⟩, ⟨r32, r33, r34⟩, hbuf⟩, h35⟩ := hA.p
   have h17 := g17_of hA
@@ -114,10 +114,9 @@ theorem block_pre (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   -- the job's bytes are as at the entry
   have hag : ∀ p, ¬ T56 p → FillReads .keccak x.y x.a p → st.data.dmem.get? p = x.m0.dmem.get? p :=
     fun p h56 hp ↦ let h := hx.readsOut hp h56; same0 hA hd h.1 h.2.1 h.2.2
-  have hrel : FillRel .keccak x.y x.a st.data.dmem st.data.dmem :=
-    ⟨gPowTablesMem_of_blocks hc.tables fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩,
-      fun _ _ _ _ ↦ rfl⟩
-  have hinv : FillInv .keccak x.y x.a st.data.dmem st.data.dmem :=
+  have hrel : FillRel .keccak x.y x.a x.Fresh st.data.dmem st.data.dmem :=
+    FillRel.self (gPowTablesMem_of_blocks hc.tables fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
+  have hinv : FillInv .keccak x.y x.a x.Fresh st.data.dmem st.data.dmem :=
     fillInv_transfer hx.inv hrel hag fun p hp ↦ hk0 _ (hx.jMapped (hx.col_J hp))
   -- the slots
   have sl : ∀ w ∈ c82.words, w.r = 4 → w.n = 8 → w.off < 51488 → 8 ≤ w.off →
@@ -204,7 +203,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
       (fun st' ↦ At2 k x.m0 48 x.Out NoH c2481 (P2481 x) g st' ∨ AtStop st') st := by
   obtain ⟨σ, hc, hrsp, hpre⟩ := block_pre hx hA
   have hk0 : Kept x.m0.dmem st.data.dmem := hA.kept
-  have hrun := hspec k hp x.T x.tbs x.off x.y x.a st.data.dmem σ x.lines (g 26).toNat st.data hpre
+  have hrun := hspec k hp x.T x.tbs x.off x.y x.a x.Fresh st.data.dmem σ x.lines (g 26).toNat st.data hpre
   have est : st = ⟨st.data, Host.addrOf (k + FillPieces.keccakHd)⟩ := by
     obtain ⟨d, pc⟩ := st
     have := hA.pc
@@ -213,7 +212,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     rfl
   rw [est]
   refine hrun.mono fun st' h ↦ h.elim (fun ⟨hpc', hpost⟩ ↦ .inl ?_) .inr
-  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso⟩ := hpost
+  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, -⟩ := hpost
   obtain ⟨⟨⟨fB, ft, ⟨σ0', -⟩, hdone, -⟩, hrows, -⟩, -⟩ := hA.p
   obtain ⟨f20, f21, f22, f23, f24, f25⟩ := fB
   have hft := hx.frTop

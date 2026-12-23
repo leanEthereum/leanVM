@@ -47,6 +47,7 @@ structure Ctx where
   cl : Claim
   y : FillEnv
   a : FillArgs
+  Fresh : BitVec 64 → Prop
   d0 : DataMem
 
 namespace Ctx
@@ -91,7 +92,7 @@ structure Ok (x : Ctx) : Prop where
   align : x.rsp0.toNat % 16 = 8
   big : x.Sb + 51600 ≤ x.S
   noJ : ∀ p, scratchRet x.m0 x.S p → ¬ x.J p
-  inv : FillInv .keccak x.y x.a x.d0 x.m0.dmem
+  inv : FillInv .keccak x.y x.a x.Fresh x.d0 x.m0.dmem
   rtAt : RtAt x.rt x.σ0 x.m0.dmem
   tls : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem
   heap : HeapPre x.S x.σ0 x.T x.tbs x.off x.lines gPowBlocks x.m0
@@ -254,8 +255,8 @@ theorem Ok.jMapped (hx : Ok x) {p : BitVec 64} (hp : x.J p) : (x.m0.dmem.get? p)
   have hinv := hx.inv
   rcases hp with ⟨r, hr, hin⟩ | hp
   · -- a window: of the height, one of the fill's columns
-    simp only [FillArgs.regions, List.mem_map, List.mem_filter] at hr
-    obtain ⟨w, ⟨hw, -⟩, rfl⟩ := hr
+    simp only [FillArgs.regions, List.mem_map] at hr
+    obtain ⟨w, hw, rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
     rcases hinv.2.2.2.2.1 _ hw with h0 | hh
     · simp only [h0, Nat.mul_zero] at hin
@@ -282,7 +283,7 @@ theorem Ok.readsOut (hx : Ok x) {p : BitVec 64} (hp : FillReads .keccak x.y x.a 
   · exact hoff.1 ho
   · exact hoff.2.2 i hi (.inr ho)
   · exact h56 ho
-  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p (fillW_windows ho) hp
+  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p (fillW_windows ho) hp
 
 end
 

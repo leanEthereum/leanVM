@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.X64.Build.S4Loop
+public import ProverAsm.Layout.X64.Build.S4Call
 public import ProverAsm.Layout.X64.Build.S4Table0
 public import ProverAsm.Layout.X64.Build.S4Table1
 public import ProverAsm.Layout.X64.Build.S4Table2
@@ -21,6 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
 open ProverX64V3Clmul.Prove.CpuProveExecution
+open LeanVM.Protocol.Verifier (keccakIn keccakOut)
 
 set_option Elab.async false
 
@@ -56,6 +57,32 @@ def FillStep4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64
     Eventually (step1 Host.exe) (fun st2 => (∃ g,
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
         (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st2) ∨ AtStop st2) st
+
+/-- **Table `t`'s fill** for each `t < 6` (`cPd_step`), the runtime along the fragment `RunD`, from: the `KECCAK`
+input lanes' windows empty in the model (`hkin`); `g_powers`' buffer, if any, a block handed out along the fragment
+(`hbufB`); what S4's cuts do not carry to each fill call (`Ctx4`, `hc4`); the windows pairwise apart (`hwap`); and
+`M`'s columns `tableFill`'s of the build's arguments (`hM`). -/
+theorem fillStep4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {Sl : Nat} (hSl : Sl + 8 ≤ S) (hfs : TableFillSpec rt Sl cell tb sc.off) (htb : sc.tbs 0 = tb)
+    (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
+      (RunD rt σs T pool wp cell sc m0 (tkB a)))
+    (hkin : ∀ t < 6, kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut →
+      (ProverAsm.Model.Witness.Columns.tableWin M.wins t i).len = 0)
+    (hbufB : ∀ t < 6, ∀ (g : Nat → BitVec 64) (st : MachineState),
+      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
+        (PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st →
+      ∀ σ, RunD rt σs T pool wp cell sc m0 (tkB a) σ st.data →
+        g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
+    (hc4 : ∀ t < 6, ∀ (g : Nat → BitVec 64) (st : MachineState),
+      At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
+        (PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st →
+      Ctx4 a M t m0 g st.data)
+    (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins)
+    (hM : ∀ t < 6, ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span)
+      a.prog (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i) :
+    FillStep4 k S σs T pool wp sc tb a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M := fun t ht g st hA =>
+  cPd_step hp h hS8 hSl hfs htb hRO₂ ht (wkT_ok ht).2.2.1 hA (hkin t ht) (hbufB t ht g st hA)
+    (fillCall4_of h hS8 hSl hRO₂ ht hA (hc4 t ht g st hA) hwap (hbufB t ht g st hA) (hM t ht))
 
 /-- D4's start (`c5`) with the buffers after the six tables' fills, or a stop. -/
 def Done4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)

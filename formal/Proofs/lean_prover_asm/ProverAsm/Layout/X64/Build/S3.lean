@@ -198,11 +198,11 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q))) →
-    GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ d.dmem d'.dmem →
+    GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ T lines d.dmem d'.dmem →
     R σ' d' ∧ (∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d') ∧
       (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨
         InRegions tk q) ∧
-      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → b ∉ gPowBlocks d'.dmem
+      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → (∀ i < T, b ≠ lineBlock (lines i)) → b ∉ gPowBlocks d'.dmem
 
 /-- **`free` of the start's block `b` takes the runtime along the fragment from `R` to `R'`**, keeping the blocks
 handed out. -/

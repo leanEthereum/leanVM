@@ -136,7 +136,13 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.gpow
 /-- **`TABLES` holds no byte of the runtime's GOT slots.** -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.gotTables
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : GotApart (addrOf gPowTablesLabel) 56 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The stack's shape: `split_stack`'s shift count below `64`, its length below `2^64`. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64 :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
