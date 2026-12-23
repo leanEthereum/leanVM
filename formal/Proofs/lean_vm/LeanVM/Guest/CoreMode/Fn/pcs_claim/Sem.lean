@@ -79,8 +79,8 @@ theorem callIf_ev {l : List Stmt} {c : V} {f : FnId} {args : List V} (h : hasB l
   exact hsub _ (by rw [← h1]; simp [hc])
 
 /-- A store is a write of its cell. -/
-theorem stored {sigOf : FnId → HSig} {H : HCert} {ws0 : List E} {es : List Ev} {d p : V} {off : ℕ}
-    (h : Ev.atom (.load d p off) ∈ es) : WrittenS sigOf H σ ws0 es (cellAt σ p off) :=
+theorem stored {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws0 : List E} {es : List Ev} {d p : V} {off : ℕ}
+    (h : Ev.atom (.load d p off) ∈ es) : WrittenS sigOf H rd σ ws0 es (cellAt σ p off) :=
   .inr ⟨_, h, rfl⟩
 
 /-! ## `pcs_pair` and `pcs_odd_value` -/
@@ -111,7 +111,7 @@ theorem straight_semF {Cf : CFun} {rd : Reader} {S : SemC} (hsm : Cf.sm Cf.fn.id
     (hcal : ∀ c ∈ callsL Cf.fn.body.dropLast, c.1 ≠ Cf.fn.id ∧ Cf.sm c.1 = none) (hxpre : Cf.xpre = [])
     (hxpost : Cf.xpost = [])
     (hret : ∀ es, walk σ Cf.fn.body.dropLast = .fall es → ∀ y, S.post rd (Cf.fn.params.map σ) y →
-      WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y) : SemF Cf rd σ := by
+      WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y) : SemF Cf rd σ := by
   -- a call event names a callee without a contract
   have hcall : ∀ {es vs g args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call g args rets ∈ es →
       g ≠ Cf.fn.id ∧ Cf.sm g = none := fun hw he ↦
@@ -416,6 +416,18 @@ theorem pin_val {rd : Reader} {arm : List Stmt} {v : ℕ} {w : E} (h : pinB arm 
       (List.range 17).all fun r ↦ armB r (arms.getD r [])
   | _ => false
 
+/-- The parity's branch for an odd size: `pcs_odd_value` hints the value into the record's cell `out[6]` and writes the
+claim's last three cells. -/
+@[expose] def claimOdd : List Stmt :=
+  [.atom (.const (.n 227) (word 64 0)), .atom (.mul (.n 228) (.n 4) (.n 227)),
+    .call (fn_idx% «pcs_odd_value») [.n 1, .n 228, .n 223, .n 224] []]
+
+/-- The parity's branch for an even size: the claim's last cell stored, then the value `el[n + 1]` copied to the
+record's cell `out[6]`. -/
+@[expose] def claimEven : List Stmt :=
+  [.atom (.load (.n 229) (.n 223) 0), .atom (.load (.n 229) (.n 224) 2), .atom (.mul (.n 230) (.n 5) (.n 65)),
+    .atom (.load (.n 231) (.n 230) 1), .atom (.load (.n 231) (.n 4) 6)]
+
 /-- The calls of `pcs_claim`. -/
 @[expose] def claimCalls : List CallT :=
   [(fn_idx% «pcs_lane», [.n 1, .n 14], [.n 19, .n 20, .n 21, .n 22, .n 23]),
@@ -424,11 +436,11 @@ theorem pin_val {rd : Reader} {arm : List Stmt} {v : ℕ} {w : E} (h : pinB arm 
     (fn_idx% «pcs_lane», [.n 1, .n 17], [.n 46, .n 47, .n 48, .n 49, .n 50]),
     (fn_idx% «pcs_lane», [.n 1, .n 18], [.n 55, .n 56, .n 57, .n 58, .n 59]),
     (fn_idx% «pcs_claim_loop0», [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9], []),
-    (fn_idx% «pcs_odd_value», [.n 1, .n 229, .n 223, .n 224], []),
-    (fn_idx% «pcs_keccak», [.n 6, .n 111, .n 113, .n 103, .n 104], [.n 231, .n 232, .n 233]),
-    (fn_idx% «pcs_shake», [.n 235, .n 115, .n 117, .n 105], [.n 236, .n 237, .n 238]),
+    (fn_idx% «pcs_odd_value», [.n 1, .n 228, .n 223, .n 224], []),
+    (fn_idx% «pcs_keccak», [.n 6, .n 111, .n 113, .n 103, .n 104], [.n 232, .n 233, .n 234]),
+    (fn_idx% «pcs_shake», [.n 236, .n 115, .n 117, .n 105], [.n 237, .n 238, .n 239]),
     (fn_idx% «pcs_claim_loop1»,
-      [.n 287, .n 65, .n 2, .n 5, .n 3, .n 1, .n 266, .n 275, .n 284, .n 61], [])]
+      [.n 286, .n 65, .n 2, .n 5, .n 3, .n 1, .n 265, .n 274, .n 283, .n 61], [])]
 
 /-- The statements `claim_semF` reads before the first hash. -/
 @[expose] def claim95 : List Stmt :=
@@ -439,14 +451,10 @@ theorem pin_val {rd : Reader} {arm : List Stmt} {v : ℕ} {w : E} (h : pinB arm 
       .atom (.mul (.n 222) (.n 6) (.n 221)),
       .callIf (.n 219) (fn_idx% «pcs_claim_loop0») [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9],
       .atom (.mul (.n 224) (.n 6) (.n 109)), .atom (.const (.n 225) (word 1 0)),
-      .atom (.add (.n 226) (.n 102) (.n 225)),
-      .ite (.n 226) [.atom (.mul (.n 227) (.n 5) (.n 65)), .atom (.const (.n 228) (word 2 0)),
-          .atom (.mul (.n 229) (.n 227) (.n 228)),
-          .call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] []]
-        [.atom (.load (.n 230) (.n 223) 0), .atom (.load (.n 230) (.n 224) 2)]]
+      .atom (.add (.n 226) (.n 102) (.n 225)), .ite (.n 226) claimOdd claimEven]
 
 /-- The statements between the two hashes. -/
-@[expose] def claim98 : List Stmt := [.atom (.const (.n 234) (word 4 0)), .atom (.mul (.n 235) (.n 6) (.n 234))]
+@[expose] def claim98 : List Stmt := [.atom (.const (.n 235) (word 4 0)), .atom (.mul (.n 236) (.n 6) (.n 235))]
 
 /-- What `claim_semF` reads of `pcs_claim`'s body before its `ret`. -/
 @[expose] def claimB (f : Fn) : Bool :=
@@ -477,6 +485,64 @@ theorem limb_gen_mul (x : E) (a b : ℕ) :
     (x * gen ^ a).limb 0 * addressOfIndex b = x.limb 0 * addressOfIndex (a + b) := by
   rw [gen_pow_eq_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
 
+/-- **The arm of the size**: a path through the `match` walks the arm `r` its selector's word names, and has the arm's
+constants. -/
+theorem claim_arm {rd : Reader} {l : List Stmt} (hm : matchB l = true) {eA : List Ev} {k : ℕ} (hk81 : 81 < k)
+    (hA : walk σ (l.take k) = .fall eA) (hh : ∀ e ∈ eA, e.Holds rd σ) :
+    ∃ r < 17, σ (.n 0) = gen ^ r ∧ σ (.n 102) = word ((16 + r) % 2) 0 ∧
+      σ (.n 107) = (B1.Pcs.claimShape (16 + r)).getD 0 0 ∧ σ (.n 109) = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
+      σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧ σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
+      σ (.n 115) = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧ σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+  unfold matchB at hm
+  split at hm
+  · rename_i x arms heq
+    simp only [Bool.and_eq_true, beq_iff_eq] at hm
+    obtain ⟨⟨rfl, hlen⟩, harms⟩ := hm
+    have hmem : Stmt.match_ (.n 0) arms ∈ l.take k :=
+      List.mem_of_getElem? (i := 81) (by rw [List.getElem?_take_of_lt hk81]; exact heq)
+    obtain ⟨es1, hw1, hsub⟩ := walk_mem hA hmem
+    rw [walk1] at hw1
+    obtain ⟨r, hr, hσ, hwa⟩ := walkArms_arm arms 0 hw1
+    rw [hlen] at hr
+    rw [Nat.zero_add, ← gen_pow_eq_ofK] at hσ
+    have ha := List.all_eq_true.mp harms r (List.mem_range.mpr hr)
+    simp only [armB, Bool.and_eq_true] at ha
+    obtain ⟨⟨⟨⟨⟨⟨a2, a7⟩, a9⟩, a11⟩, a13⟩, a15⟩, a17⟩ := ha
+    have hha : ∀ e ∈ es1, e.Holds rd σ := fun e he ↦ hh e (hsub e he)
+    exact ⟨r, hr, hσ, hha _ (atom_ev a2 hwa), pin_val a7 hwa hha, pin_val a9 hwa hha, pin_val a11 hwa hha,
+      pin_val a13 hwa hha, pin_val a15 hwa hha, pin_val a17 hwa hha⟩
+  · cases hm
+
+/-- **The size's words before the first hash**: at the size `n = 16 + r` the selector is `g^r`, the size's word `g^n`,
+the pairs' bound `g^(n / 2 + 1)`, and the parity's guard is `0` exactly where `n` is odd. -/
+theorem claim_size {rd : Reader} {f : Fn} (hb : claimB f = true) {eC : List Ev}
+    (hC : walk σ (f.body.dropLast.take 95) = .fall eC) (hhC : ∀ e ∈ eC, e.Holds rd σ) :
+    ∃ r < 17, σ (.n 0) = gen ^ r ∧ σ (.n 65) = gen ^ (16 + r) ∧ σ (.n 107) = gen ^ ((16 + r) / 2 + 1) ∧
+      (σ (.n 226) = 0 ↔ (16 + r) % 2 = 1) ∧
+      σ (.n 109) = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧ σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
+      σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧ σ (.n 115) = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
+      σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+  simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
+  obtain ⟨⟨⟨⟨-, hm⟩, -⟩, hat95⟩, -⟩ := hb
+  obtain ⟨r, hr, e0, e102, e107, e109, e111, e113, e115, e117⟩ := claim_arm hm (by omega) hC hhC
+  have at' : ∀ {a : Atom}, Stmt.atom a ∈ claim95 → a.Holds rd σ := fun h ↦
+    hhC _ (atom_ev (List.all_eq_true.mp hat95 _ h) hC)
+  have e64 : σ (.n 64) = word 65536 0 := at' (a := .const (.n 64) (word 65536 0)) (by simp [claim95])
+  have e65 : σ (.n 65) = σ (.n 0) * σ (.n 64) := at' (a := .mul (.n 65) (.n 0) (.n 64)) (by simp [claim95])
+  have e225 : σ (.n 225) = word 1 0 := at' (a := .const (.n 225) (word 1 0)) (by simp [claim95])
+  have e226 : σ (.n 226) = σ (.n 102) + σ (.n 225) := at' (a := .add (.n 226) (.n 102) (.n 225)) (by simp [claim95])
+  refine ⟨r, hr, e0, ?_, ?_, ?_, e109, e111, e113, e115, e117⟩
+  · rw [e65, e64, e0, show word 65536 0 = gen ^ 16 from word_two_pow (a := 16) (by omega), ← pow_add,
+      Nat.add_comm r 16]
+  · rw [e107]
+    exact word_two_pow (a := (16 + r) / 2 + 1) (by omega)
+  · rw [e226, e102, e225, e_add_eq_zero_iff]
+    rcases Nat.mod_two_eq_zero_or_one (16 + r) with hpar | hpar
+    · rw [hpar, word_zero, word_one]
+      exact ⟨fun h ↦ absurd h zero_ne_one, fun h ↦ absurd h (by omega)⟩
+    · rw [hpar]
+      exact ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
+
 /-- **`pcs_claim`'s obligations**: it owes the hashes their message and the points' loop its elements. -/
 theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx% «pcs_claim») = some Cf.fn)
     (hsm : Cf.sm Cf.fn.id = none) (hlane : Cf.sm (fn_idx% «pcs_lane») = none)
@@ -488,8 +554,9 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
   have hfr := claim_fresh
   simp only [hfind, Option.any_some, Bool.and_eq_true] at hfr
   obtain ⟨⟨⟨frk, frs⟩, frs'⟩, fr1⟩ := hfr
+  have hb0 := hb
   simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
-  obtain ⟨⟨⟨⟨he, hm⟩, hc⟩, hat95⟩, hat98⟩ := hb
+  obtain ⟨⟨⟨⟨he, -⟩, hc⟩, hat95⟩, hat98⟩ := hb
   have h95 : ∀ {s : Stmt}, s ∈ claim95 → hasB (Cf.fn.body.dropLast.take 95) s = true :=
     fun h ↦ List.all_eq_true.mp hat95 _ h
   have hid : Cf.fn.id = fn_idx% «pcs_claim» := Program.id_of_find? hfind
@@ -504,37 +571,11 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
   have hev := hholds _ _ hw
   have hmemc : (g, args, rets) ∈ claimCalls :=
     hc ▸ walk_calls _ hf (List.mem_append_right _ List.mem_cons_self)
-  -- the arm of the size
-  have hsize : ∀ {eA : List Ev} {k : ℕ}, 81 < k → walk σ (Cf.fn.body.dropLast.take k) = .fall eA →
-      (∀ e ∈ eA, e.Holds rd σ) → ∃ r < 17, σ (.n 0) = gen ^ r ∧ σ (.n 102) = word ((16 + r) % 2) 0 ∧
-        σ (.n 107) = (B1.Pcs.claimShape (16 + r)).getD 0 0 ∧ σ (.n 109) = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
-        σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧ σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
-        σ (.n 115) = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧ σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
-    intro eA k hk81 hA hh
-    unfold matchB at hm
-    split at hm
-    · rename_i x arms heq
-      simp only [Bool.and_eq_true, beq_iff_eq] at hm
-      obtain ⟨⟨rfl, hlen⟩, harms⟩ := hm
-      have hmem : Stmt.match_ (.n 0) arms ∈ Cf.fn.body.dropLast.take k :=
-        List.mem_of_getElem? (i := 81) (by rw [List.getElem?_take_of_lt hk81]; exact heq)
-      obtain ⟨es1, hw1, hsub⟩ := walk_mem hA hmem
-      rw [walk1] at hw1
-      obtain ⟨r, hr, hσ, hwa⟩ := walkArms_arm arms 0 hw1
-      rw [hlen] at hr
-      rw [Nat.zero_add, ← gen_pow_eq_ofK] at hσ
-      have ha := List.all_eq_true.mp harms r (List.mem_range.mpr hr)
-      simp only [armB, Bool.and_eq_true] at ha
-      obtain ⟨⟨⟨⟨⟨⟨a2, a7⟩, a9⟩, a11⟩, a13⟩, a15⟩, a17⟩ := ha
-      have hha : ∀ e ∈ es1, e.Holds rd σ := fun e he ↦ hh e (hsub e he)
-      exact ⟨r, hr, hσ, hha _ (atom_ev a2 hwa), pin_val a7 hwa hha, pin_val a9 hwa hha, pin_val a11 hwa hha,
-        pin_val a13 hwa hha, pin_val a15 hwa hha, pin_val a17 hwa hha⟩
-    · cases hm
   -- the three calls with an entry set
   have main : ∀ {k : ℕ}, 95 ≤ k → freshB Cf.fn.body.dropLast k g = true →
       ∃ r < 17, (∀ t < 2 * ((16 + r) / 2 + 1),
           SemW Cf rd σ pre ((σ (.n 5)).limb 0 * addressOfIndex t)) ∧
-        (∀ t ≤ (11 + 3 * (16 + r)) / 2 + 2, WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre
+        (∀ t ≤ (11 + 3 * (16 + r)) / 2 + 2, WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre
             ((σ (.n 6)).limb 0 * addressOfIndex t) ∨
           SemW Cf rd σ pre ((σ (.n 6)).limb 0 * addressOfIndex t)) ∧
         σ (.n 65) = gen ^ (16 + r) ∧ σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
@@ -553,11 +594,9 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
     rw [List.take_take, Nat.min_eq_left hk95] at hC
     have hsubC := h95' hC
     have hhC : ∀ e ∈ eC, e.Holds rd σ := fun e he ↦ hh e (hsubC e he)
-    obtain ⟨r, hr, e0, e102, e107, e109, e111, e113, e115, e117⟩ := hsize (by omega) hC hhC
+    obtain ⟨r, hr, -, h65, h107, h226, e109, e111, e113, e115, e117⟩ := claim_size hb0 hC hhC
     have inpre : ∀ e ∈ eC, e ∈ pre := fun e he ↦ hsub e (hsubC e he)
     have at' : ∀ {a : Atom}, Stmt.atom a ∈ claim95 → Ev.atom a ∈ eC := fun h ↦ atom_ev (h95 h) hC
-    have e64 : σ (.n 64) = word 65536 0 := hhC _ (at' (a := .const (.n 64) (word 65536 0)) (by simp [claim95]))
-    have e65 : σ (.n 65) = σ (.n 0) * σ (.n 64) := hhC _ (at' (a := .mul (.n 65) (.n 0) (.n 64)) (by simp [claim95]))
     have e218 : σ (.n 218) = word 1 0 := hhC _ (at' (a := .const (.n 218) (word 1 0)) (by simp [claim95]))
     have e219 : σ (.n 219) = σ (.n 218) + σ (.n 107) :=
       hhC _ (at' (a := .add (.n 219) (.n 218) (.n 107)) (by simp [claim95]))
@@ -567,17 +606,8 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
       hhC _ (at' (a := .mul (.n 222) (.n 6) (.n 221)) (by simp [claim95]))
     have e224 : σ (.n 224) = σ (.n 6) * σ (.n 109) :=
       hhC _ (at' (a := .mul (.n 224) (.n 6) (.n 109)) (by simp [claim95]))
-    have e225 : σ (.n 225) = word 1 0 := hhC _ (at' (a := .const (.n 225) (word 1 0)) (by simp [claim95]))
-    have e226 : σ (.n 226) = σ (.n 102) + σ (.n 225) :=
-      hhC _ (at' (a := .add (.n 226) (.n 102) (.n 225)) (by simp [claim95]))
-    set n := 16 + r with hn
+    set n := 16 + r
     have hg4 : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by omega)
-    have h65 : σ (.n 65) = gen ^ n := by
-      rw [e65, e64, e0, show word 65536 0 = gen ^ 16 from word_two_pow (a := 16) (by omega), ← pow_add, hn,
-        Nat.add_comm]
-    have h107 : σ (.n 107) = gen ^ (n / 2 + 1) := by
-      rw [e107]
-      exact word_two_pow (a := n / 2 + 1) (by omega)
     have h109 : σ (.n 109) = gen ^ ((11 + 3 * n) / 2) := by
       rw [e109]
       have h := B1.Pcs.claimShape_head (n := n) (by omega)
@@ -601,7 +631,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
     · refine loop0 _ ⟨t / 2, by omega, .inl ⟨t % 2, Nat.mod_lt _ (by decide), ?_⟩⟩
       rw [limb_gen_mul, Nat.div_add_mod]
     · have store : ∀ {d p : V} {off : ℕ}, Ev.atom (.load d p off) ∈ eC →
-          WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre (cellAt σ p off) := fun h ↦ stored (inpre _ h)
+          WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre (cellAt σ p off) := fun h ↦ stored (inpre _ h)
       by_cases t4 : t < 4
       · obtain rfl | rfl | rfl | rfl : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 := by omega
         · exact .inl (store (at' (a := .load (.n 7) (.n 6) 0) (by simp [claim95])))
@@ -614,47 +644,39 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
         congr 2
         omega
       -- the last cells, by the parity
-      have hmemI : Stmt.ite (.n 226)
-          [.atom (.mul (.n 227) (.n 5) (.n 65)), .atom (.const (.n 228) (word 2 0)),
-            .atom (.mul (.n 229) (.n 227) (.n 228)),
-            .call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] []]
-          [.atom (.load (.n 230) (.n 223) 0), .atom (.load (.n 230) (.n 224) 2)] ∈
-            Cf.fn.body.dropLast.take 95 := hasB_mem (h95 (by simp [claim95]))
+      have hmemI : Stmt.ite (.n 226) claimOdd claimEven ∈ Cf.fn.body.dropLast.take 95 :=
+        hasB_mem (h95 (by simp [claim95]))
       obtain ⟨es1, hw1, hsub1⟩ := walk_mem hC hmemI
       rw [walk1] at hw1
       rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
-      · have h226 : σ (.n 226) ≠ 0 := by
-          rw [e226, e102, hpar, e225, word_zero, word_one, zero_add]
-          exact one_ne_zero
-        rw [ite_eq_right h226] at hw1
+      · have h226' : σ (.n 226) ≠ 0 := fun h ↦ by
+          have := h226.mp h
+          omega
+        rw [ite_eq_right h226'] at hw1
         have ht2 : t = (11 + 3 * n) / 2 + 2 := by omega
-        have hl : Ev.atom (.load (.n 230) (.n 224) 2) ∈ es1 := by
-          cases hb : walk σ [.atom (.load (.n 230) (.n 223) 0), .atom (.load (.n 230) (.n 224) 2)] with
+        have hl : Ev.atom (.load (.n 229) (.n 224) 2) ∈ es1 := by
+          cases hb : walk σ claimEven with
           | fall eb =>
             rw [hb] at hw1
             simp only [Out.pre, Out.fall.injEq] at hw1
             rw [← hw1]
             exact List.mem_append_right _ (atom_ev (by decide) hb)
-          | ret _ _ => simp [walk, walk1, Out.seq, Out.pre] at hb
-          | stuck => simp [walk, walk1, Out.seq, Out.pre] at hb
-        have := stored (sigOf := Cf.sigOf) (H := Cf.H) (ws0 := Cf.fn.params.map σ) (σ := σ)
+          | ret _ _ => simp [claimEven, walk, walk1, Out.seq, Out.pre] at hb
+          | stuck => simp [claimEven, walk, walk1, Out.seq, Out.pre] at hb
+        have := stored (sigOf := Cf.sigOf) (H := Cf.H) (rd := rd) (ws0 := Cf.fn.params.map σ) (σ := σ)
           (inpre _ (hsub1 _ hl))
         rw [cellAt, e224, h109, limb_gen_mul] at this
         exact .inl (ht2 ▸ this)
-      · have h226 : σ (.n 226) = 0 := by
-          rw [e226, e102, hpar, e225, e_add_eq_zero_iff]
-        rw [ite_eq_left h226] at hw1
-        have hl : Ev.call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] [] ∈ es1 := by
-          cases hb : walk σ [.atom (.mul (.n 227) (.n 5) (.n 65)), .atom (.const (.n 228) (word 2 0)),
-              .atom (.mul (.n 229) (.n 227) (.n 228)),
-              .call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] []] with
+      · rw [ite_eq_left (h226.mpr hpar)] at hw1
+        have hl : Ev.call (fn_idx% «pcs_odd_value») [.n 1, .n 228, .n 223, .n 224] [] ∈ es1 := by
+          cases hb : walk σ claimOdd with
           | fall eb =>
             rw [hb] at hw1
             simp only [Out.pre, Out.fall.injEq] at hw1
             rw [← hw1]
             exact List.mem_append_right _ (call_ev (by decide) hb)
-          | ret _ _ => simp [walk, walk1, Out.seq, Out.pre] at hb
-          | stuck => simp [walk, walk1, Out.seq, Out.pre] at hb
+          | ret _ _ => simp [claimOdd, walk, walk1, Out.seq, Out.pre] at hb
+          | stuck => simp [claimOdd, walk, walk1, Out.seq, Out.pre] at hb
         refine .inr (.inr ⟨_, _, _, oddSem, inpre _ (hsub1 _ hl), hodd, .inr ⟨t - (11 + 3 * n) / 2, by omega, ?_⟩⟩)
         change (σ (.n 6)).limb 0 * addressOfIndex t =
           (σ (.n 224)).limb 0 * addressOfIndex (t - (11 + 3 * n) / 2)
@@ -706,11 +728,11 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
     obtain ⟨r, hr, -, msg, -, -, -, e115, e117⟩ := main (le_refl 95) frs
     obtain ⟨-, -, ⟨-, hp64, -⟩, hlast, -, -, -, -, hsel⟩ := B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
     obtain ⟨eA, hA, hsub⟩ := before_call frs' hf
-    have h234 : σ (.n 234) = word 4 0 :=
-      hev _ (List.mem_append_left _ (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.const (.n 234) (word 4 0)))
+    have h235 : σ (.n 235) = word 4 0 :=
+      hev _ (List.mem_append_left _ (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.const (.n 235) (word 4 0)))
         (by simp [claim98])) hA)))
-    have h235 : σ (.n 235) = σ (.n 6) * σ (.n 234) :=
-      hev _ (List.mem_append_left _ (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.mul (.n 235) (.n 6) (.n 234)))
+    have h236 : σ (.n 236) = σ (.n 6) * σ (.n 235) :=
+      hev _ (List.mem_append_left _ (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.mul (.n 236) (.n 6) (.n 235)))
         (by simp [claim98])) hA)))
     have ep : p = B1.Pcs.claimShakeWhole (16 + r) / 2 := by
       refine gen_pow_inj (lt_trans hp (by decide)) (lt_trans hp64 (by decide)) (hpv.symm.trans ?_)
@@ -721,9 +743,9 @@ theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx%
       rw [e117]
       exact word_two_pow hsel
     rw [ep, es', hlast] at hi
-    change WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre ((σ (.n 235)).limb 0 * addressOfIndex i) ∨
-      SemW Cf rd σ pre ((σ (.n 235)).limb 0 * addressOfIndex i)
-    rw [h235, h234, show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by omega), limb_gen_mul]
+    change WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre ((σ (.n 236)).limb 0 * addressOfIndex i) ∨
+      SemW Cf rd σ pre ((σ (.n 236)).limb 0 * addressOfIndex i)
+    rw [h236, h235, show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by omega), limb_gen_mul]
     refine msg (2 + i) ?_
     unfold B1.Pcs.claimLast at hi
     omega
