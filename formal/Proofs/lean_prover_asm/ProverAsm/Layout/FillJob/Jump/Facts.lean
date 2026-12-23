@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Jump.Start
+public import ProverAsm.Layout.FillJob.Block.Job
 public import ProverAsm.Layout.FillJob.Jump.Model
 public import ProverAsm.Layout.FillJob.GAtCall
 public import ProverAsm.Bus.X64.LayoutTables.Contract
@@ -37,20 +38,8 @@ open LeanVM.Parameters (K)
 
 @[expose] public section
 
-/-- A block's job: the runtime, the stack, the workers' scratches, the fill's environment and arguments, the
-runtime's state and the scratch lines at the start, the task and the start's state. -/
-structure Job where
-  rt : Runtime
-  S : Nat
-  T : Nat
-  tbs : Nat → BitVec 64
-  off : Nat
-  y : FillEnv
-  a : FillArgs
-  σ0 : RtState
-  lines : Nat → BitVec 64 × Nat
-  t : Nat
-  m0 : MachineData
+/-- A block's job (`Block.Job`), with `JUMP`'s accessors. -/
+abbrev Job := Block.Job
 
 namespace Job
 

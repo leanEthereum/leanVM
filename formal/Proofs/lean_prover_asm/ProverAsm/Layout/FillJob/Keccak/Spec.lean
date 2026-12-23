@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.Start
+public import ProverAsm.Layout.FillJob.Block.Job
 public import ProverAsm.Layout.FillJob.Block.Edge
 public import ProverAsm.Layout.FillJob.Block.Buf
 public import ProverAsm.Layout.FillJob.GAtCall
@@ -94,20 +95,8 @@ theorem node_nE {n : Nat} (h : nE ≤ n) : node n = cE := by
 
 /-! ## The job -/
 
-/-- A block's job: the runtime, the stack, the workers' scratches, the fill's environment and arguments, the
-runtime's state and the scratch lines at the start, the task and the start's state. -/
-structure Job where
-  rt : Runtime
-  S : Nat
-  T : Nat
-  tbs : Nat → BitVec 64
-  off : Nat
-  y : FillEnv
-  a : FillArgs
-  σ0 : RtState
-  lines : Nat → BitVec 64 × Nat
-  t : Nat
-  m0 : MachineData
+/-- A block's job (`Block.Job`), with `KECCAK`'s accessors. -/
+abbrev Job := Block.Job
 
 section
 variable [Kraken.Labels] (J : Job)
