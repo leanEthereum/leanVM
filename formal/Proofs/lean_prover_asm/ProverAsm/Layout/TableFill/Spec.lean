@@ -55,7 +55,7 @@ theorem tableFill_spec {kS kD kJ kA : Nat} (hpS : Placed ProverX64V3Clmul.Witnes
     {cell tb : BitVec 64} {off : Nat} (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hdS : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .set →
-      FillDisp kS Set.O Set.cT Set.cD c (AfterTls c Sr 63))
+      FillDisp kS Set.O Set.cT Set.cD c (Set.TP c Sr))
     (hdD : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .deref →
       FillDisp kD Deref.O Deref.cT Deref.cD c (AfterTls c Sr 63))
     (hdJ : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .jump →

@@ -64,6 +64,45 @@ theorem sv_J_other {j : Nat} (h64 : j ≠ 64) (h80 : j < 80 ∨ 88 ≤ j) : sv �
   · show 80 + i ≠ j
     omega
 
+/-- The ghosts `σJ` and the result leave: the head's, the windows', the trace's. -/
+theorem gJ_keep {env : Env} {d : MachineData} {j : Nat} (h63 : j ≠ 63) (h64 : j ≠ 64) (h80 : j < 80 ∨ 88 ≤ j) :
+    gC σJ [(.rax, 63)] [] env d j = env.vars j := by
+  rw [gC_J h63, sv_J_other h64 h80]
+  rfl
+
+/-- **The tasks' count** of a height `h`: `⌈h / 32⌉`. -/
+theorem tasks_eval {env : Env} {h : Nat} (hh : h < 2 ^ 64) (hv : env.vars 60 = BitVec.ofNat 64 h) :
+    tasksS.eval env = BitVec.ofNat 64 ((h + runRows - 1) / runRows) := by
+  have hs : (Sym.bin .shr .W64 (.var 60) (.lit 5)).eval env = BitVec.ofNat 64 (h / 2 ^ 5) := by
+    show BinOp.apply .shr .W64 (env.vars 60) (BitVec.ofNat 64 5) = _
+    rw [hv, ProverX64V3Clmul.Trace.shr_apply hh 5 (by decide)]
+  have hm : (Sym.bin .and .W32 (.un .trunc .W32 (.var 60)) (.lit 31)).eval env = BitVec.ofNat 64 (h % 32) := by
+    show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 60)) (BitVec.ofNat 64 31) = _
+    rw [hv]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BinOp.apply, UnOp.apply, ext, low, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat,
+      Width.bits]
+    rw [show (31 % 2 ^ 64 % 2 ^ 32 : Nat) = 2 ^ 5 - 1 by norm_num, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have hc : (SBool.cmp .ult .W64 (.bin .and .W32 (.un .trunc .W32 (.var 60)) (.lit 31)) (.lit 1)).eval env =
+      decide (h % 32 < 1) := by
+    show CmpOp.apply .ult .W64 _ (BitVec.ofNat 64 1) = _
+    rw [hm, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide)]
+  have e : tasksS.eval env = BinOp.apply .sub .W64 (BinOp.apply .sub .W64
+      ((Sym.bin .shr .W64 (.var 60) (.lit 5)).eval env) (BitVec.ofNat 64 18446744073709551615))
+      (if (SBool.cmp .ult .W64 (.bin .and .W32 (.un .trunc .W32 (.var 60)) (.lit 31)) (.lit 1)).eval env
+        then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) := rfl
+  rw [e, hs, hc]
+  apply BitVec.eq_of_toNat_eq
+  have hq : h / 2 ^ 5 < 2 ^ 59 := by omega
+  by_cases h0 : h % 32 < 1
+  · simp only [h0, decide_true, ↓reduceIte, BinOp.apply, ext, low, BitVec.toNat_setWidth,
+      BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits, runRows]
+    omega
+  · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, BinOp.apply, ext, low,
+      BitVec.toNat_setWidth, BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits, runRows]
+    omega
+
 end
 
 section
@@ -108,6 +147,32 @@ theorem gx_head {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → 
     show BinOp.apply .add .W64 (BitVec.ofNat 64 64) (env.load 1 24 8) = _
     rw [hl1, ProverX64V3Clmul.Trace.add_apply]
 
+/-- **The padding row's word `j`** at a cut with the head's regions, aliases and dirty ranges. -/
+theorem pad_load {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) {j : Nat} (hj : j < 8) :
+    (A.envAt k g st.data).load 9 (8 * j) 8 = kWord (c.kind.padding.getD j 0) := by
+  obtain ⟨⟨pp, ⟨-, -, hpp, -⟩, hks⟩, -⟩ := he.ctxAt
+  let env := A.envAt k g st.data
+  have hl8 : env.load 1 8 8 = pp := by
+    rw [ctx_word he hS hA hsh.rs hsh.al hsh.dirty (by decide) hpp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hal := hA.m.aliases (.load 1 8 8) 9 0 (by rw [show A.S.aliases = A.aliases from rfl, hsh.al]; rfl)
+  have hb9 : env.base 9 = pp := by
+    have e : (Sym.load 1 8 8).eval env = env.load 1 8 8 := rfl
+    rw [e, hl8, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
+    exact hal.symm
+  have hsz := pad_size (c := c) hk
+  have hjl : j < c.kind.padding.toList.length := by rw [Array.length_toList, hsz]; exact hj
+  have hget : c.kind.padding.getD j 0 = c.kind.padding.toList[j] := by
+    rw [Array.getElem_toList]; simp [Array.getD, show j < c.kind.padding.size by rw [hsz]; exact hj]
+  rw [hget]
+  refine ProverAsm.Layout.FillJob.Block.load8_of_bytes fun u hu => ?_
+  have hb := (ProverAsm.Layout.FillJob.Block.ksAt_iff hks.1).mp hks j hjl u hu
+  rw [hb9]
+  have ea : pp + BitVec.ofNat 64 (8 * j + u) = off pp (8 * j + u) := rfl
+  rw [ea] at hb ⊢
+  refine (reads_eq he hS hA hsh.rs hsh.al hsh.dirty (he.padReads pp hpp _ (by rw [hsz]; omega)) ?_).trans hb
+  rw [hb]; rfl
+
 /-- `GX` and memory since the entry, across the windows' edges. -/
 theorem gx_stable : XStable O c W.G (fun g d => MemAt c d ∧ GX c g) := by
   intro g g' d d' hg hfs ⟨hm, h61, ta, hta, h62⟩
@@ -139,33 +204,51 @@ theorem stop_sites : ∀ d ∈ stops, ∀ st : MachineState, st.pc = Host.addrOf
 theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) (hmem : MemAt c st.data) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
-      (fun g d => WinsP W.G c 8 none g ∧ MemAt c d) g' st') st := by
+      (fun g d => WinsP W.G c 8 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind (W.headStep he hS W_ok hn hG hp headWalk (stop_sites hp) (X := fun _ d => MemAt c d) hA
-    fun _ d _ hfs => MemAt.step he hS hmem hfs) fun st1 h => ?_
+  refine Eventually.bind (W.headStep he hS W_ok hn hG hp headWalk (stop_sites hp)
+    (X := fun g d => MemAt c d ∧ GX c g) hA
+    fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
   rcases h with h | ⟨ne, g1, h⟩
   · exact .done _ (.inl h)
-  · exact W.chain he hS W_ok hn hG hp walks (stop_sites hp) (fun _ _ _ _ _ hfs hm => MemAt.step he hS hm hfs) 7 1 ne g1
+  · exact W.chain he hS W_ok hn hG hp walks (stop_sites hp) (gx_stable he hk hS) 7 1 ne g1
       st1 rfl (by decide) (by decide) h
 
 /-- **From the windows' checks' end to `__tls_get_addr`'s return**: ghost `63` the thread's block. -/
 theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ (fun g d => WinsP W.G c 8 none g ∧ MemAt c d) g st) :
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ (fun g d => WinsP W.G c 8 none g ∧ MemAt c d ∧ GX c g)
+      g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
-      (AfterTls c Sr 63) g' st') st := by
+      (TP c Sr) g' st') st := by
   have hsh : HeadShape O cJ := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩
   have hTsh : HeadShape O cT := ⟨rfl, rfl, rfl, fun q hq => by
     simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩
+  obtain ⟨hW, -, h61, ta, hta, h62⟩ := hA.p
+  have hW8 : ∀ i < 8, WinDone W.G c g i := hW.2.1
+  have hh : c.a.height < 2 ^ 64 := he.ctxAt.2.2.2.2.2.2.1
   refine hA.walk hp wJ ⟨trivial, show (Host.addrOf (k + 266)).toBitVec = _ from rfl, trivial⟩ ⟨fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩
   · obtain ⟨hm, -, hpc⟩ := hl
     exact (fill_stop (W := W) hA rfl (by decide) hm wJ_0 (stop_sites hp 571 (by decide)) hpc).mono fun _ h => .inl h
   · obtain ⟨hm, -, hpc⟩ := hl
-    refine (tls_call he hS (offsOk hk) hSr htls hplt hA hsh hTsh rfl hA.p.2 hm hpc wJ_1regs.1 wJ_1regs.2
+    refine (tls_call he hS (offsOk hk) hSr htls hplt hA hsh hTsh rfl hA.p.2.1 hm hpc wJ_1regs.1 wJ_1regs.2
       (fun q hq => (show ∀ q ∈ σJ, 26 ≤ q.1 by decide) q hq) (by decide)
       (fun q hq => by simp only [frF, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq)
-      wJ_1 wJ_1cov fun _ σ' hpost hlive hdf hmem h63 => ⟨_, σ', hmem, hpost, hlive, hdf, h63⟩).mono fun _ h => .inr ⟨_, h⟩
+      wJ_1 wJ_1cov fun _ σ' hpost hlive hdf hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, h63⟩, ?_, ?_, ?_⟩).mono
+      fun _ h => .inr ⟨_, h⟩
+    · refine ⟨by rw [gJ_keep (by decide) (by decide) (by decide)]; exact hW.1, fun i hi => ?_, fun _ h => by cases h⟩
+      have ht : W.G.t + i = 30 + i := rfl
+      have ha : W.G.a + i = 50 + i := rfl
+      exact (hW8 i hi).congr (by rw [ht]; exact gJ_keep (by omega) (by omega) (by omega))
+        (by rw [ha]; exact gJ_keep (by omega) (by omega) (by omega))
+    · exact ⟨by rw [gJ_keep (by decide) (by decide) (by decide)]; exact h61, ta, hta,
+        by rw [gJ_keep (by decide) (by decide) (by decide)]; exact h62⟩
+    · refine ⟨fun j hj => ?_, ?_⟩
+      · rw [gC_J (by omega), sv_J_pad hj]
+        exact pad_load he hk hS hA hsh hj
+      · rw [gC_J (by decide), show sv σJ 64 = tasksS from rfl]
+        exact tasks_eval hh hW.1
 
 end
 
