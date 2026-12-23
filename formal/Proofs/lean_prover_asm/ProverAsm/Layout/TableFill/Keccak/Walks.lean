@@ -16,7 +16,7 @@ public import ProverAsm.Layout.TableFill.Set.Cuts
 The entry's walk through the stack probe to the head (`wE`), the head's to the windows' checks' first turn (`wH`),
 the checks' last turn to the array's copy (`wK`), the copy's return to the padding block's first turn (`wM1`), the
 block's last turn to its copy (`wP`), the copy's return to `__tls_get_addr` (`wM2`), the dispatch's end to the return
-(`wD`), the stop calls' sites (`stops_ok`).
+(`wD`).
 -/
 
 namespace ProverAsm.Layout.TableFill.Keccak
@@ -48,10 +48,18 @@ sym_walk wE := run code jt cuts entry.i entry.S
 theorem wE_0 : edgeOk2 (σ1 O ++ []) entry head 8 wE.S0 fr = true := by decide +kernel
 theorem wE_cov : fr.all (covered (σ1 O ++ []) [] entry head) = true := by decide +kernel
 
-/-- **A leaf of the head's walk**: the column count's or the rows' panic, RSP 8 into the frame; or the checks' first
-turn. -/
+/-- Whether the column count (RCX at the entry) is `137`. -/
+def rcxE : SBool := .cmp .eq .W64 (.var 2) (.lit 137)
+
+/-- Whether the table's rows exceed the height. -/
+def rowsS : SBool :=
+  .and (.not (.cmp .ult .W64 (.load 8 0 8) (.load 1 88 8))) (.not (.cmp .eq .W64 (.load 8 0 8) (.load 1 88 8)))
+
+/-- **A leaf of the head's walk**: the column count's `assert_failed` (290) under RCX not `137`, the rows' `panic_fmt`
+(295) under the rows exceeding the height; or the checks' first turn. -/
 def hLeafOk (lf : Leaf) : Bool :=
-  ((lf.stop == .at 290 || lf.stop == .at 295) && lf.S.reg .rsp == some (.ptr 0 8)) ||
+  (lf.stop == .at 290 && WinSite.condOk lf.conds rcxE false) ||
+    (lf.stop == .at 295 && WinSite.condOk lf.conds rowsS true) ||
     (lf.stop == .at 43 && edgeOk2 σH head (cK 0) 11 lf.S fr && (head.dirty ++ fr).all (covered σH [] head (cK 0)))
 
 sym_walk wH := run code jt cuts head.i head.S
@@ -63,10 +71,11 @@ theorem wH_ok : (match run code jt cuts head.i head.S with
 /-- The array's copy: `2192` bytes from `2272` to `80`. -/
 def climK : List (Nat × Nat × Nat) := [(0, 80, 2272)]
 
-/-- **A leaf of the checks' last turn**: a window's panic; or `memcpy`'s call (RDI the array's copy, RSI the array,
-RDX its bytes, RSP the frame's base), window `136`'s entry written as a turn's, its edge to `cM1`. -/
+/-- **A leaf of the checks' last turn**: the window's `assert_failed` under its tests; or `memcpy`'s call (RDI the
+array's copy, RSI the array, RDX its bytes, RSP the frame's base), window `136`'s entry written as a turn's, its edge
+to `cM1`. -/
 def kLastOk (lf : Leaf) : Bool :=
-  (lf.stop == .at 283 && lf.S.reg .rsp == some (.ptr 0 8)) ||
+  (lf.stop == .at 283 && WinSite.condOk lf.conds (cmpE 136) false && WinSite.condOk lf.conds (cmpZ 136) false) ||
     (lf.stop == .call "memcpy" 60 && callOk2 [] [] [] (cK 136) cM1 11 lf.S fr climK [] &&
       lf.S.reg .rdi == some (.ptr 0 80) && lf.S.reg .rsi == some (.ptr 0 2272) &&
       lf.S.reg .rdx == some (.lit 2192) && lf.S.reg .rsp == some (.ptr 0 0) &&
@@ -90,10 +99,11 @@ theorem wM1_cov : (cM1.dirty ++ frF).all (covered σM1 [] cM1 (cP 0)) = true := 
 /-- The padding block's copy: `35072` bytes from `2272` to `37344`. -/
 def climP : List (Nat × Nat × Nat) := [(0, 37344, 72416)]
 
-/-- **A leaf of the padding block's last turn**: the padding row's panic; or `memcpy`'s call (RDI the block's copy,
-RSI the block, RDX its bytes, RSP the frame's base), column `136` written as a turn's, its edge to `cM2`. -/
+/-- **A leaf of the padding block's last turn**: the padding row's `panic_bounds_check` under its test; or `memcpy`'s
+call (RDI the block's copy, RSI the block, RDX its bytes, RSP the frame's base), column `136` written as a turn's, its
+edge to `cM2`. -/
 def pLastOk (lf : Leaf) : Bool :=
-  (lf.stop == .at 399 && lf.S.reg .rsp == some (.ptr 0 8)) ||
+  (lf.stop == .at 399 && WinSite.condOk lf.conds (padE 136) true) ||
     (lf.stop == .call "memcpy" 89 && callOk2 [] [] [] (cP 136) cM2 11 lf.S fr climP [] &&
       lf.S.reg .rdi == some (.ptr 0 37344) && lf.S.reg .rsi == some (.ptr 0 2272) &&
       lf.S.reg .rdx == some (.lit 35072) && lf.S.reg .rsp == some (.ptr 0 0) &&
@@ -117,9 +127,6 @@ theorem wM2_regs : wM2.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsInd
 
 sym_walk wD := run code jt cuts cD.i cD.S
 theorem wD_exit : exitOk O.fsz cD.toCut wD.S0 (.var 16) [] = true := by decide +kernel
-
-/-- The stop calls' sites each call a stop entry. -/
-theorem stops_ok : stops.all (stopOk code jt) = true := by decide +kernel
 
 end
 

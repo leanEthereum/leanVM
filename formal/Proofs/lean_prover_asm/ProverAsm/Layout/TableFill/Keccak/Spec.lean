@@ -41,7 +41,7 @@ theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
       TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
-  refine (toK he hS hp h1).bind fun st2 h2 => ?_
+  refine (toK he hk hS hp h1).bind fun st2 h2 => ?_
   rcases h2 with h2 | ⟨_, h2⟩
   · exact .done _ (.inr h2)
   refine (kChain he hk hS hp kOk_all 136 0 rfl _ _ h2).bind fun st3 h3 => ?_
@@ -50,7 +50,7 @@ theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
   refine (toM1 he hk hS hp hSr hmc h3).bind fun st4 h4 => ?_
   rcases h4 with h4 | ⟨_, h4⟩
   · exact .done _ (.inr h4)
-  refine (toP0 he hS hp h4).bind fun st5 ⟨_, h5⟩ => ?_
+  refine (toP0 he hk hS hp h4).bind fun st5 ⟨_, h5⟩ => ?_
   refine (pChain he hk hS hp pOk_all 136 0 rfl _ _ h5).bind fun st6 h6 => ?_
   rcases h6 with h6 | ⟨_, h6⟩
   · exact .done _ (.inr h6)

@@ -41,8 +41,9 @@ def jt : List (Nat × Nat) :=
     (346, 187), (352, 192), (372, 209), (373, 214), (381, 234), (382, 222), (386, 202), (388, 202), (392, 214),
     (394, 214), (401, 403), (434, 430), (439, 412), (444, 440), (445, 412)]
 
-/-- The calls that panic: a window's `assert_failed` (283), the column count's (290), the rows' (295), the padding
-row's `panic_bounds_check` (399). -/
+/-- The calls that panic, cuts the walks stop at (`Keccak.Steps` refutes each from its leaf's tests): a window's
+`assert_failed` (283), the column count's (290), the rows' `panic_fmt` (295), the padding row's `panic_bounds_check`
+(399). -/
 def stops : List Nat := [283, 290, 295, 399]
 
 /-- The entry. -/
