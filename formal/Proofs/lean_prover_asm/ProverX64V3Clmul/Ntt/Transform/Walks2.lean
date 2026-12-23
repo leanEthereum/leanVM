@@ -229,6 +229,38 @@ theorem rbp_842 : regV w842.S0 .rbp = rbpS ∧ regV w1010a.S0 .rbp = rbpS ∧ re
     regV w1010b.S0 .rbp = rbpS ∧ regV w975b.S0 .rbp = rbpS := by
   decide +kernel
 
+/-! ## The returns' result words -/
+
+/-- **The result's words a return writes** (region `4`): `log_d` (ghost `21`), `num_ntts` (`29`), `start`
+(`2`), `deep_start` (`26`), `max_g` (`27`) at `0` to `32`, the defer flag's byte (`40`'s low byte) at `40`. -/
+def ResW (S : SState) : Prop :=
+  (∀ t < 8, findWrite 4 (0 + t) S.mem = some (.var 21, t)) ∧
+    (∀ t < 8, findWrite 4 (8 + t) S.mem = some (.var 29, t)) ∧
+    (∀ t < 8, findWrite 4 (16 + t) S.mem = some (.var 2, t)) ∧
+    (∀ t < 8, findWrite 4 (24 + t) S.mem = some (.var 26, t)) ∧
+    (∀ t < 8, findWrite 4 (32 + t) S.mem = some (.var 27, t)) ∧
+    findWrite 4 40 S.mem = some (.un .trunc .W8 (.var 40), 0)
+
+theorem w1160_resW : ResW w1160.S3 := by
+  unfold ResW
+  decide +kernel
+
+theorem w1417_resW : ResW w1417.S0 := by
+  unfold ResW
+  decide +kernel
+
+/-- The branch to `c1160`'s return: `deep_start` (ghost `26`) below `log_d` (`21`) and nonzero. -/
+def cond1160 : List (SBool × Bool) :=
+  [(.and (.not (.cmp .ult .W64 (.var 21) (.var 26))) (.not (.cmp .eq .W64 (.var 21) (.var 26))), true),
+    (.cmp .eq .W64 (.bin .and .W64 (.var 26) (.var 26)) (.lit 0), false)]
+
+/-- `c1160`'s return leaf. -/
+def ret1160 : Leaf := ⟨cond1160, w1160.S3, .ret (.var 16)⟩
+
+theorem w1160_retLeaf : ret1160 ∈ (run code jt cuts c1160.i c1160.S).getD [] := by
+  rw [w1160]
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Ntt.Transform
