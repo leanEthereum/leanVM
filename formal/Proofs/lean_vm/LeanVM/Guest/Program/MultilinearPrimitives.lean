@@ -85,7 +85,7 @@ guest_fn plusOneRun (n : Nat) (out src : Word) : Ex := do
 guest_fn rsEqRows (n : Nat) (row zs pts : Word) : Ex := do
   let nxt : Shifted := if n = 0 then Shifted.of row else ⟨row, BASE_FIELD_BITS⟩
   if n ≠ 0 then
-    let zv ← B.stackBuf 512  -- zv[64 i + k] = zs_i^(2^k)
+    let zv ← B.stackBuf (RS_CHUNK * BASE_FIELD_BITS)  -- zv[64 i + k] = zs_i^(2^k)
     let a ← B.stackBuf RS_CHUNK
     for i in [0:n] do
       zv[BASE_FIELD_BITS * i] := zs[GEN ^ i]
@@ -128,18 +128,18 @@ guest_fn rsEqRun (zVals point1 countG : Word) : Word := do
 
 /-- The final_msg multilinear over 2^log_len values at `msg`, folded at the point at `point`: coordinate j weights the pair (2t, 2t + 1) by (1 + point_j, point_j). Returns the folded value. -/
 guest_fn foldFinalMsg (logLen : Nat) (msg point : Word) : Word := do
-  let weights ← B.stackBuf 10
+  let weights ← B.stackBuf (2 * YR_LOG_CAP)
   for j in [0:logLen] do
     weights[2 * j] := 1 + point[GEN ^ j]
     weights[2 * j + 1] := point[GEN ^ j]
   -- Weighted fold of the final_msg multilinear over 2^log_len values (log_len is the candidate's yr_log_n; the frame buffers use the global max size).
-  let l0 ← B.stackBuf 32
+  let l0 ← B.stackBuf (2 ^ YR_LOG_CAP)
   for t in [0:2 ^ logLen / 2] do
     l0[t] := weights[0] * msg[GEN ^ (2 * t)] + weights[1] * msg[GEN ^ (2 * t + 1)]
   let mut cursor := l0
   let mut n := 2 ^ logLen / 2
   for j in [1:logLen] do
-    let nxt ← B.stackBuf 32
+    let nxt ← B.stackBuf (2 ^ YR_LOG_CAP)
     for t in [0:n / 2] do
       nxt[t] := weights[2 * j] * cursor[2 * t] + weights[2 * j + 1] * cursor[2 * t + 1]
     cursor := nxt

@@ -166,7 +166,8 @@ export_guest() {
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-artifact, then guest-export)"
   Proofs/lean_vm/scripts/guest-artifact
-  cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml
+  cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml \
+    --target-dir Proofs/lean_vm/scripts/target
   capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm
   rescan Spec
 }
@@ -596,7 +597,7 @@ guest_diff() {
   mkdir "$gd/out"
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+  (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml --target-dir scripts/target &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
   # the calls the Rust refused, which have no other case
@@ -611,7 +612,7 @@ guest_diff() {
       name=$(basename "$f" .txt)
       [ "$name" = leaf ] || process "api.$name" aggregate-diff "$gd/diff/api/$name.txt"
     done
-    process api.refused aggregate-diff "${refused[@]}"
+    process api.refused aggregate-diff ${refused[@]+"${refused[@]}"}
     for f in $(ls -S "$gd"/diff/*.txt); do process "diff.$(basename "$f")" guest-diff "$f"; done
     for f in $(ls -S "$gd"/diff/*.txt); do
       [ "$(basename "$f")" = leaf.txt ] || process "run.$(basename "$f")" guest-run --rust "$gd/exec" "$f"

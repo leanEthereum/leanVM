@@ -39,9 +39,8 @@ const LEAN_PACKAGES: &[&str] = &[
 const PUBLISHED: &str = "https://github.com/leanEthereum/leanVM/releases/download/guest-artifacts";
 
 /// The variables a build script inherits that would retarget the nested cargo build of `guest-export` (a wrapper such
-/// as clippy's, another target's flags or target directory).
+/// as clippy's, another target's flags).
 const NESTED_CARGO_UNSET: &[&str] = &[
-    "CARGO_TARGET_DIR",
     "CARGO_BUILD_TARGET",
     "CARGO_ENCODED_RUSTFLAGS",
     "RUSTFLAGS",
@@ -115,16 +114,17 @@ fn lean_sources(root: &Path, file: PathBuf, found: &mut BTreeSet<PathBuf>) {
     }
 }
 
-/// `lake`'s directory: on the `PATH`, else elan's default. None on Windows, which cannot run `guest-artifact`.
+/// `lake`'s directory: on the `PATH`, else elan's default. None without python3, and on Windows: neither can run
+/// `guest-artifact`.
 fn lean_bin() -> Option<PathBuf> {
-    if cfg!(windows) {
+    let runs = |program| {
+        let version = Command::new(program).arg("--version").output();
+        version.is_ok_and(|o| o.status.success())
+    };
+    if cfg!(windows) || !runs("python3") {
         return None;
     }
-    let on_path = Command::new("lake")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if on_path {
+    if runs("lake") {
         return Some(PathBuf::new());
     }
     let elan = std::env::var_os("ELAN_HOME")
@@ -148,7 +148,7 @@ fn warn_edited(root: &Path) {
         .args(["status", "--porcelain", "--", GUEST])
         .output();
     if git.is_ok_and(|o| !o.stdout.is_empty()) {
-        println!("cargo:warning=Lean is not installed: the edits to {GUEST} have no effect on this build");
+        println!("cargo:warning=Lean or python3 is not installed: the edits to {GUEST} have no effect on this build");
     }
 }
 
@@ -182,7 +182,7 @@ fn fetch_artifact(root: &Path) {
     let _ = std::fs::remove_file(&download);
     if let Some(failure) = failure {
         panic!(
-            "the compiled guest: Lean is not installed, guests/lean_ethereum.compiled is not the file of the digest in \
+            "the compiled guest: Lean or python3 is not installed, guests/lean_ethereum.compiled is not the file of the digest in \
              guests/lean_ethereum.digest, and downloading {url} failed ({failure}). Either install elan \
              (https://github.com/leanprover/elan) and python3, and the build compiles the guest (not on Windows), or \
              set LEANVM_GUEST_ARTIFACT to the absolute path of a guests/lean_ethereum.compiled written from this tree"

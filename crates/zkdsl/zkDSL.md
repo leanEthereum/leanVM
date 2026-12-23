@@ -25,7 +25,7 @@ Compile-time arithmetic is Lean's: a size, an offset, a loop count or a `Const` 
 
 ## Reading and writing a guest function
 
-This is the style guide for authors and reviewers. The forms below are the guest's notation (`formal/Proofs/lean_vm/LeanVM/Dsl/Notation.lean`, whose module doc says what each one elaborates to); every one is the builder call it abbreviates, in the same order, so a rewrite in the notation compiles to the same bytecode. The guest is `Guest/Program/*.lean`; `MerklePaths.lean` (`verifyMerkleCap`), `LeanXmss.lean` and `StatementsAndClaimLists.lean` (`listSplit`, `claimListLast`, `claimListDigest`) are written this way and are the models to follow; the test programs (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`) use every form.
+This is the style guide for authors and reviewers. The forms below are the guest's notation (`formal/Proofs/lean_vm/LeanVM/Dsl/Notation.lean`, whose module doc says what each one elaborates to); every one is the builder call it abbreviates, in the same order, so a rewrite in the notation compiles to the same bytecode. The guest is `Guest/Program/*.lean`; `MerklePaths.lean` (`verifyMerkleCap`), `LeanXmss.lean` and `StatementsAndClaimLists.lean` (`listSplit`, `claimListLast`, `claimListDigest`) are the models to follow; the test programs (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`) are smaller examples.
 
 ### Compile time and run time
 
@@ -36,7 +36,7 @@ Two kinds of values meet in a guest function, and the notation keeps them apart:
 
 Mixing them is a type error: a runtime word has no decidable equality, so `if x == y` on words does not typecheck, and `vm_if` on a `Nat`, `Prop`, `Bool` or field constant is refused with a message saying to use Lean's `if`.
 
-One trap stays, and a reviewer checks for it: in a runtime expression, `+` and `*` are the field's, and Lean coerces each `Nat` leaf of the expression to a word. `idx + (TW_CHAIN + st * STEP_MUL)` adds three words by `XOR`, not the integer `TW_CHAIN + st·STEP_MUL`. Compute integers in a `let` (`let tag := TW_CHAIN + st * STEP_MUL; steps[st] := idx + tag`) or ascribe them (`(TW_CHAIN + st * STEP_MUL : Nat)`). Likewise `2 ^ 64` in a runtime expression is `g^64` computed in the field; the word `y` is `(2 ^ 64 : Nat)`. `GEN ^ k` is the exception: its exponent is a `Nat` (`Ex.g k`).
+One trap stays, and a reviewer checks for it: in a runtime expression, `+` and `*` are the field's, and Lean coerces each `Nat` leaf of the expression to a word. With compile-time `base`, `j` and `stride`, `x + (base + j * stride)` adds words by `XOR`, not the integer `base + j·stride`. Compute integers in a `let` (`let tag := base + j * stride`, then `x + tag`) or ascribe them (`(base + j * stride : Nat)`). Likewise `2 ^ 64` in a runtime expression is `g^64` computed in the field; the word `y` is `(2 ^ 64 : Nat)`. `GEN ^ k` is the exception: its exponent is a `Nat` (`Ex.g k`).
 
 ### Functions
 
@@ -51,7 +51,7 @@ guest_fn verifyMerkleCap (depth : Nat) (cap flags : Word) : Word × Word := do
 - Every other parameter is a runtime argument: `Word`, `Shifted` or `HeapBuf n` take one cell, `StackBuf n` takes `n` (bound as the frame run, `List V`).
 - The return type says the returned cells: a `Word` is copied into its cell, an `Ex` is written into it (its instructions run as the return writes it), `Unit` returns nothing. `return (a, b)`; a guest function that returns early at run time writes `vm_return x` inside a `vm_if` (a Lean `return` in a branch's block leaves the block, not the function).
 - Calling it: `let (root0, root1) ← verifyMerkleCap.call capDepth cap flags`, its runtime arguments any expressions. The return cells are allocated first, then the arguments are lowered left to right, then the call is emitted. A recursive or forward reference, or a function not written with `guest_fn`, is called by name: `call1 "geom" [x]`, `callN f [a, b] n`, `call f [a]`, `call_into f [a] cells` (into existing cells).
-- An inlined helper, emitting into its caller's frame, is `inline_fn lxLevels (cur pp : Word) (powers his out : List V) (w k : Nat) : Unit := do …`: an ordinary Lean function returning a `B` action, its parameters Lean values (a `List V` run, a `Word`, a `Nat`). A reviewer reads it as code pasted into the caller.
+- An inlined helper, emitting into its caller's frame, is `inline_fn lxLevels (c0 tt : Word) (nodeTail dg cur sib q : List V) (w b : Nat) : Unit := do …`: an ordinary Lean function returning a `B` action, its parameters Lean values (a `List V` run, a `Word`, a `Nat`). A reviewer reads it as code pasted into the caller.
 
 Every function and helper has a doc comment saying what it checks, its inputs and its outputs; the advice it reads and the check that pins each piece of advice are commented where it is not obvious.
 
@@ -67,7 +67,7 @@ All memory is **write-once**: a second write of the same value is a no-op, of a 
 
 Advice is what the prover writes; nothing constrains it until the program checks it, and a reviewer finds, for every piece of advice, the check that pins it.
 
-- Advice reads: `let s ← hint_witness "lx_path"` (a stream's next entry into a fresh cell), `hint_witness his "lx_index"` (into a frame run or a heap run), `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`, and the `B.hint*` forms the notation does not abbreviate (`B.hintDigitsExp`, `B.hintWindowsExp`). Every name starts `hint`. A stream's name is a non-empty string with no whitespace, one word of the hints' text form (the back end rejects others).
+- Advice reads: `let z ← hint_witness "da_challenge"` (a stream's next entry into a fresh cell), `hint_witness his "lx_index"` (into a frame run or a heap run), `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`, and the `B.hint*` forms the notation does not abbreviate (`B.hintDigitsExp`, `B.hintWindowsExp`). Every name starts `hint`. A stream's name is a non-empty string with no whitespace, one word of the hints' text form (the back end rejects others).
 - Checks: `assert a == b`, `assert a != b`, `assert log x < n` (a range check at a constant bound), `assert log x < log b` (at a runtime bound `b`), `assert log x ≤ log b` (at the runtime bound `b` itself: `b` is lowered first, then `x`; write the bound `Shifted.of p` to read `p` as a pointer, which records its `use`), `assert_gpow x`, `assert_in_k a b`, and write-once writes. Range-check every hinted value used as a loop bound or a `match` selector first: nothing else bounds it.
 
 ### Runtime branches, `match` and dispatch
@@ -107,7 +107,7 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 
 A constant is a number (`1`, `tag`, `GEN ^ k`), set by one pooled `SET` where it is lowered; an `FW` accumulator starts as a number (`let mut digitProduct : FW := 1`). The builder folds: `x + 0` and `x * 1` vanish, a constant subexpression is computed by Lean, so code written once serves every compile-time argument.
 
-A number in a product with a runtime value is read as an integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`lvals[0] * lit SP_KEY_MUL_0`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val SP_COUNTER_ONE`).
+A number in a product with a runtime value is read as an integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`x * lit n`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val 1`).
 
 ### What a rewrite keeps
 

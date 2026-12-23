@@ -99,7 +99,7 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
 - `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate. `--json` prints its times as Bencher Metric Format.
 - Common: `--log-inv-rate` (1 to 4), `--repeat`, `--cooldown`, `--threads`, `--tracing`.
-- Compare schemes and changes by the reported VM cycle counts.
+- Compare schemes and changes by the reported VM cycle counts, and changes to the guest or its compiler by `formal/Proofs/lean_vm/scripts/guest-cost`, which adds up the words the prover commits.
 - CI (`bench.yml`) compares every PR that can change the Rust (`.github/scripts/affected.py`) with its base on an x86-64 and an arm64 testbed, for `keccak_gkr`'s `hash_batch` and `sign`. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.
 - `.github/scripts/ci_report.py --since <time>` reports how long pull requests wait for CI, the job that finishes last, the cache restores and evictions (`--logs`), each step of a job (`--job`), and the cache entries.
 
@@ -163,7 +163,7 @@ The guest:
 
 - Prose follows [`CONTRIBUTING.md`](CONTRIBUTING.md), "Writing": the specification's symbols and labels (`M1` to `M3`, `D3`), comments (`D1` to `D4`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C7`), punctuation and wrapping (`P1` to `P3`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
 - Commit only tests useful against future regressions.
-- Never commit what a script can write: gitignore it and generate it before use, as `.gitignore` does for `formal/`. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
+- Never commit what a script can write: gitignore it and generate it before use, as `.gitignore` does for `formal/`. Except what cargo reads before any script runs, which CI checks: `generate.sh`'s output, and the compiled test programs and snippets (`crates/zkdsl/tests/compiled/`, `crates/aggregation/snippets/`). CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
 - `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
 
 ## Skills

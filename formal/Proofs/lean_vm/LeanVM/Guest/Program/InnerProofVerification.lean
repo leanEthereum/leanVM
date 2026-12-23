@@ -397,7 +397,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
   let mut cursor := cursor
   let mut sp : Sponge := .ptr sp0
   let mut rate ← B.stackBuf 8
-  let kb ← B.stackBuf 8  -- kappa_base, in the frame
+  let kb ← B.stackBuf (N_TABLES + 2)  -- kappa_base, in the frame
   kb[0] := 1
   for t_k in [0:N_TABLES + 1] do
     kb[1 + t_k] := dimsG[GEN ^ t_k]
@@ -1313,7 +1313,7 @@ inline_fn ringPsi (out : List V) (r : Nat) (v : Word) (g : List V) : Unit := do
 
 /-- T = sum_i x^i Phi(s_i) = sum_p f_p (sum_i z_p^i Psi(s_i))^(2^(8p)), z_p = x^(2^(64 - 8p)) in K, so a slice takes Psi alone. The eight sums run Horner over the slices from the bottom, RS_CHUNK an iteration, in w_p = 1/z_p: they come out as sum_i w_p^(63 - i) Psi(s_i), and the final x^63 = (z_p^63)^(2^(8p)) restores them all. Takes the heap runs `slices` (the 64 slices s_i) and `mapChallenges` (f_0 .. f_7, then g_0 .. g_7); returns T. -/
 guest_fn ringSwitchTarget (slices mapChallenges : Word) : Ex := do
-  let rsChain ← B.heapBuf 72
+  let rsChain ← B.heapBuf ((BASE_FIELD_BITS / RS_CHUNK + 1) * RING_MAP_WIDTH)
   for p in [0:RING_MAP_WIDTH] do
     rsChain[GEN ^ p] := 0
   for xRound in mul_range 1 (GEN ^ RS_CHUNK) carrying mapChallenges, slices, rsChain do
@@ -1349,7 +1349,7 @@ guest_fn ringSwitchWeight (zVals point1 cTable qkeccakvG : Word) : Ex := do
 
 /-- Certify the native order (descending kappa, then ascending column index) group by group: a column group, a run of columns sharing one kappa source, is consecutive in it, so a hinted order of the groups, certified strictly descending in its rank key, places every column. Takes the heap runs `kappaBase` (each kappa source's certified log, in the exponent) and `gSquares` (the exponent tables); returns g^(sum 2^kappa) and the heap run of each column's g^offset. -/
 guest_fn certifyPlacement (kappaBase gSquares : Word) : Ex × Word := do
-  let kb ← B.stackBuf 8
+  let kb ← B.stackBuf (N_TABLES + 2)
   for i in [0:N_TABLES + 2] do
     kb[i] := kappaBase[GEN ^ i]
   let rankKeys : Shifted := ⟨gSquares, RANK_KEYS_AT⟩
@@ -1433,13 +1433,13 @@ set_option maxHeartbeats 4000000 in
 Takes the exponent tables `gSquares`, the points `zeta` (GKR), `chi` (table sumcheck) and `oodZ` (OOD sample), the public-input value `rm`, the certified sizes g^mu, g^n, g^log_mem, g^tau_keccak, `kappaBase`, the batching challenge `lamCl`, the columns' g^offsets, the Keccak openings' points `zVals` and the ring-switch table `cTable`, `open_stacked`'s results (the complete point, 1 + it, the inner sum, the tail weight and the sumcheck target) and g^m; returns nothing, the run failing unless the batched weights times the tail weight equal the sumcheck target. -/
 guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKeccakG kappaBase lamCl colOffsets
     zVals cTable point point1 innerTotal yrAtTail sumcheckTarget oodZ gmv : Word) : Unit := do
-  let zetaEqChain ← B.heapBuf 35
+  let zetaEqChain ← B.heapBuf (SIZE_BITS + 1)
   eqPrefixChain.call zetaEqChain 1 zeta point1 gBusMu
-  let chiEqChain ← B.heapBuf 35
+  let chiEqChain ← B.heapBuf (SIZE_BITS + 1)
   eqPrefixChain.call chiEqChain 1 chi point1 gZcN
   let slotPoint ← val (point * tauKeccakG)
   let slotPoint1 ← val (point1 * tauKeccakG)
-  let piChain ← B.heapBuf 35
+  let piChain ← B.heapBuf (SIZE_BITS + 1)
   piChain[GEN ^ 0] := 1
   piChain[GEN ^ 1] := rm + point1[GEN ^ 0]
   for xk in mul_range GEN gLogMem carrying piChain, point1 do
@@ -1447,7 +1447,7 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
     piChain[GEN * xk] := prefixEq
   let piEq ← val piChain[gLogMem]
   -- Every low dimension here is a certified log at a baked kappa source, as certify_placement derives the columns'.
-  let kb ← B.stackBuf 8
+  let kb ← B.stackBuf (N_TABLES + 2)
   for i in [0:N_TABLES + 2] do
     kb[i] := kappaBase[GEN ^ i]
   let selEq ← selectorTables.call point point1

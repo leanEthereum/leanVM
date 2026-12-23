@@ -141,7 +141,7 @@ part_export() {
   # reads as the statement's program: under the Lake lock, as its Lean build may meet `pre`'s.
   (lock9; scripts/guest-artifact --digest ${check[@]+"${check[@]}"} ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"
   # guest-export embeds the compiled guest (`include_str!`): built again, so that it reads the one just written.
-  cargo build --release --manifest-path scripts/guest-export/Cargo.toml
+  cargo build --release --manifest-path scripts/guest-export/Cargo.toml --target-dir scripts/target
   DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
   # The statement's code against `guest-export`'s disassembly, independently of the exporter.
   python3 -I scripts/guest-export/roundtrip.py . "$tmp/disasm.txt"

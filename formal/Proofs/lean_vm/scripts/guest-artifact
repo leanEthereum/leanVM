@@ -38,12 +38,14 @@ exec 7>>.lake/guest-artifact.lock
 python3 -I -c 'import fcntl; fcntl.flock(7, fcntl.LOCK_EX)'
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 
-# Into the Rust helpers' workspace (`scripts/Cargo.toml`), whose target directory is `scripts/target`.
-cargo build --release --manifest-path scripts/guest-export/Cargo.toml
-# The iteration starts at the artefact's size, or, on a fresh checkout (the artefact is not committed), at the
+# The target directory is named: a cargo that runs this (`crates/aggregation/build.rs`) holds the lock of the one the
+# user's configuration may set.
+cargo build --release --manifest-path scripts/guest-export/Cargo.toml --target-dir scripts/target
+# The iteration starts at the artefact's size, or, without one (it is not committed), at the
 # guest's log size when this was written: any start reaches the fixed point.
-if [ -f "$artifact" ]; then
-  size=$(sed -n 's/^size //p' "$artifact")
+size=
+[ ! -f "$artifact" ] || size=$(sed -n 's/^size //p' "$artifact")
+if [ -n "$size" ]; then
   kbc=$(python3 -I -c 'import sys; n = int(sys.argv[1]); assert n & (n - 1) == 0; print(n.bit_length() - 1)' "$size")
 else
   kbc=19
