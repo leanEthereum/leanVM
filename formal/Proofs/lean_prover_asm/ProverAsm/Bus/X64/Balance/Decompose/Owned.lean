@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Balance.Decompose.BkNext
 import ProverAsm.Bus.X64.Balance.Forms.Step
 import ProverAsm.Commit.X64.Absorb.Div
 import ProverAsm.Bus.X64.LayoutTables.Kit
+import ProverAsm.Bus.X64.Balance.Stops
 
 /-!
 # `prove_balance`'s blocks loop: an owned block
@@ -16,7 +17,7 @@ owner a `Some` (`owner_some`), its index within the offsets.
 `cOw s`'s walk reaches `cOf s` under `σF s` (`cOf_edge`): ghost 133 the entry's column's address, 97 the block's
 offset's, 98 the table (region 9's word at `cOw s`). The new regions: 9 the column's 8 bytes, inputs; 10 the offset,
 8 bytes of the layout's offsets, a block the code allocated (`Held`), so born. `POw s b` becomes `POf s b`: ghost 98
-the owner's table.
+the owner's table. `cOw_walk`: `cOw s`'s walk, a panic (too many bits) or `cOf s`.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -26,6 +27,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Bus.X64.LayoutTables (and15_toNat load_of_bytes)
+open ProverX64V3Clmul.Bus.LeafProveBalance
 
 @[expose] public section
 
@@ -357,6 +359,37 @@ theorem cOf_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   · rcases hx with hx | hx
     · exact .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)
     · exact .inr hx
+
+omit [Host] in
+/-- `cOw s`'s walk's check, by part. -/
+theorem cOwChk_parts {s : Nat} {S0 S1 : SState} (h : cOwChk s S0 S1 = true) :
+    Forms.stopChk S0 = true ∧ edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO = true ∧
+      ((cOw s).dirty ++ limO).all (covered (σF s) [] (cOw s) (cOf s)) = true := by
+  simp only [cOwChk, Bool.and_eq_true] at h
+  exact ⟨h.1.1, h.1.2, h.2⟩
+
+/-- **`cOw s`'s walk**: a panic's stop (the selector's bits' bytes past `isize`), or `cOf s` (`POf s b`). -/
+theorem cOw_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b : Nat}
+    (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a s b) g st) st := by
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw0 ⟨trivial, trivial, trivial⟩
+      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOwChk_parts w_cOw0_ok).1)
+        (by decide) hpc).mono fun _ h => .inl h,
+       fun _ ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw0_ok).2.1
+        (cOwChk_parts w_cOw0_ok).2.2⟩), trivial⟩
+  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw1 ⟨trivial, trivial, trivial⟩
+      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOwChk_parts w_cOw1_ok).1)
+        (by decide) hpc).mono fun _ h => .inl h,
+       fun _ ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw1_ok).2.1
+        (cOwChk_parts w_cOw1_ok).2.2⟩), trivial⟩
+  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw2 ⟨trivial, trivial, trivial⟩
+      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOwChk_parts w_cOw2_ok).1)
+        (by decide) hpc).mono fun _ h => .inl h,
+       fun _ ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw2_ok).2.1
+        (cOwChk_parts w_cOw2_ok).2.2⟩), trivial⟩
 
 end
 
