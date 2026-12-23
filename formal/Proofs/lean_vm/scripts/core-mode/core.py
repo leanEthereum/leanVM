@@ -1411,6 +1411,12 @@ def main(check=False):
                 hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by decide +kernel)' else
                       hb.replace('(by rw [', f'(by rw [{gl}, ', 1))
                 assert gl in hb, hb
+            # the registries read by their keys' bits (`CoreMode.glOkK`, `faOkBK`), not searched; a long loop's
+            # `faOkB` is rewritten above
+            fast = [f'← CoreMode.glOkK_eq Fn.«{k}».cfun'] + (
+                [] if k in LONG else [f'← CoreMode.faOkBK_eq (Cf := Fn.«{k}».cfun) rfl'])
+            assert hb.endswith(']; decide +kernel)'), hb
+            hb = hb[:-len(']; decide +kernel)')] + ''.join(', ' + x for x in fast) + ']; decide +kernel)'
             # each its own declaration, its own heartbeats
             hx = f'Fn.«{k}».alignCtxEq' if k in LONG and align_ctx(k)[1] == 'alignCtxP' else 'rfl'
             decls.append(f'theorem cfOk{i} : CoreMode.CfOk Fn.«{k}».cfun := CoreMode.cfOk_of_tie (by decide) Fn.«{k}».tie '

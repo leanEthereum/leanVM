@@ -548,6 +548,40 @@ theorem semBK_eq (en : List (FnId × ℕ)) (Cf : CFun) : semBK en Cf = semB en C
     simp only [semB, hn, semOf_isNone]
   · rfl
 
+theorem semOf_isSome (f : FnId) : (FnReg.semOf f).isSome = semsBits.testBit f := by
+  rw [← Bool.not_not (b := semsBits.testBit f), ← semOf_isNone]
+  cases FnReg.semOf f <;> rfl
+
+/-- `faTail` reading the semantic contracts' keys from their bits (`semsBits`), of core data whose contracts are the
+registry's: no search of its list. -/
+noncomputable def faTailBits (Cf : CFun) : Bool :=
+  (semsBits.testBit Cf.fn.id || Cf.fn.loop && !Cf.H.sig.postPR.isEmpty) && !noFA Cf.fn.body
+
+/-- `faOkB` with `faTailBits` for `faTail`, for the kernel (`faOkBK_eq`). -/
+noncomputable def faOkBK (j : ℕ) (Cf : CFun) : Bool :=
+  !(!(Cf.H.fac.isEmpty && Cf.H.far.isEmpty) || faTailBits Cf || faNeedK Cf) || stmtsAll (faCellB j) Cf.fn.body
+
+theorem faOkBK_eq {j : ℕ} {Cf : CFun} (hsm : Cf.sm = FnReg.semOf) : faOkBK j Cf = faOkB j Cf := by
+  rw [faOkBK, faTailBits, faOkB, faPtrK, faTail, hsm, semOf_isSome]
+
+/-- The functions of a ghost family (`lkK`, `vgK`, `cmK`, `stK`, `mlK`), as bits. -/
+kernel_lit glBits : ℕ := keyBits (FnReg.lkLoops.map (·.1) ++ FnReg.vgLoops.map (·.1) ++ FnReg.cmLoops.map (·.1) ++
+  stLoops.map (·.1) ++ FnReg.mlLoops.map (·.1))
+
+/-- `glOk` reading the ghost families' keys from their bits: a function of no ghost family without a search of their
+lists (`glOkK_eq`). -/
+noncomputable def glOkK (Cf : CFun) : Bool :=
+  Bool.rec (glTail Cf) (glOk Cf) (glBits.testBit Cf.fn.id)
+
+theorem glOkK_eq (Cf : CFun) : glOkK Cf = glOk Cf := by
+  unfold glOkK
+  cases h : glBits.testBit Cf.fn.id
+  · rw [← glBits_eq, testBit_keyBits] at h
+    simp only [List.contains_append, Bool.or_eq_false_iff, ← lookup_isSome_eq] at h
+    obtain ⟨⟨⟨⟨hl, hv⟩, hc⟩, hs⟩, hm⟩ := h
+    simp only [glOk, glOk1, glOk0, lkK, vgK, cmK, stK, mlK, hl, hv, hc, hs, hm, Bool.cond_false]
+  · rfl
+
 /-- The frame walk's function the core route checks for compiled function `j` (`frameTab`), `none` off the route. -/
 noncomputable def frameOf (j : ℕ) : Option FFun := frameTab.getD j none
 
