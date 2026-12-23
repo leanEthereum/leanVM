@@ -355,11 +355,9 @@ theorem pre_of {f : Nat} (hf : f < 2) : MerklePre cxW pM wBase wUptr 2 0 ArenaM 
 theorem fitsM {k f words : Nat} (hk : k = 0) (hf : f < 2) (hw : words = 1) : MerkleFits pM k f words dm := by
   subst hk hw
   refine ⟨?_, Nat.one_dvd _, ?_, fun ho ↦ absurd ho not_once, fun h ↦ absurd ?_ h⟩
-  · unfold mbRows; rw [wordM mbRowBytes 8 (by decide)]; decide
-  · unfold mbLeaves; rw [wordM mbProgLeaves 8 (by decide)]
-    have : ((List.range 8).map fun k ↦ (mHdr.getD (mbProgLeaves + k) 0).toNat * 256 ^ k).sum = 2 := by decide
-    omega
-  · unfold mbCutW; rw [wordM mbProgCut 8 (by decide)]; decide
+  · rw [inv_rows invM]; rfl
+  · rw [inv_leaves invM]; omega
+  · exact inv_cut invM
 
 /-! ## `TransformPre` -/
 
