@@ -12,7 +12,9 @@ public import ProverAsm.Layout.FillJob.Lookups
 at `32 (addr mod 2^16)` in it (`cellOff_eval`), or `Cell::UNWRITTEN` when the page is past the pages.
 
 `CellIn c a`: the cell's word at `a` at the start, its 24 bytes read (the memory's or `Cell::UNWRITTEN`'s),
-not wrapping; `cellIn_page`, `cellIn_unwritten` give it; `cellIn_limb` loads a limb at a cut.
+not wrapping; `cellIn_page`, `cellIn_unwritten`, `cellIn_pageOr` give it; `cellIn_limb` loads a limb at a cut.
+`MaAt`: the memory's address in `ctx`; `pageOr`: a page's address, `0` past the pages; `pageS_eval`,
+`pageLt_eval`, `cellAddr_eval`: the walks' page, page test and cell address.
 -/
 
 namespace ProverAsm.Layout.FillJob.Block
@@ -23,6 +25,7 @@ open ProverAsm.Statement.Build.X64 (unwrittenCellLabel unwrittenCellTables)
 open ProverAsm.Model.Witness.Tables (addU32)
 open ProverAsm.Model.Witness.Columns (Memory Cell)
 open LeanVM.Parameters (K E)
+open ProverAsm.Bus.X64.Coarsen (add64 ult64)
 
 @[expose] public section
 
@@ -141,6 +144,68 @@ theorem cellIn_unwritten (hpre : B.Pre sh) {c : Nat} (hc : B.a.mem.pages.size �
   exact this.trans (by simp only [hz, List.getElem_replicate])
 
 end
+
+/-! ## The memory and its pages -/
+
+/-- The memory's address `x`: `ctx`'s word at `32`, in the bytes the claims read. -/
+def MaAt (B : Blk) (x : BitVec 64) : Prop := UsizeAt (restrictTo B.m0.dmem B.a.reads) (off B.y.ctx 32) x.toNat
+
+/-- The page `p`'s address, or `0` past the pages (the code's `xorl` before the cell's `cmove`). -/
+def pageOr (B : Blk) (p : Nat) : BitVec 64 := if p < B.a.mem.pages.size then B.a.pages p else 0
+
+/-- A cell's address is a `u32`. -/
+theorem addU32_lt (x y : Nat) : ProverAsm.Model.Witness.Tables.addU32 x y < 2 ^ 32 := Nat.mod_lt _ (by decide)
+
+/-- **A cell's page** as the walks compute it from `fp` and the offset. -/
+theorem pageS_eval {x y : Nat} :
+    BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y)))
+      (BitVec.ofNat 64 16) = BitVec.ofNat 64 (ProverAsm.Model.Witness.Tables.addU32 x y / 2 ^ 16) := by
+  rw [cellIx_eval, page_eval (addU32_lt x y)]
+
+/-- **A page below the pages' count**, as the walks test it (`cmpq`, `jae`). -/
+theorem pageLt_eval {p n : Nat} (hp : p < 2 ^ 64) (hn : n < 2 ^ 64) :
+    CmpOp.apply .ult .W64 (BitVec.ofNat 64 p) (BitVec.ofNat 64 n) = decide (p < n) := by
+  rw [ult64, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp, Nat.mod_eq_of_lt hn]
+
+/-- **A cell's address in its page**, as the walks compute it (`testq`, `cmove` of `Cell::UNWRITTEN`), from the
+page's address. -/
+theorem cellAddr_eval [Kraken.Labels] (env : Env) {pg : Sym} {c : Nat}
+    (ix : Sym) (hix : ix.eval env = BitVec.ofNat 64 c) :
+    (Sym.ite (.cmp .eq .W64 (.bin .and .W64 pg pg) (.lit 0)) (.label unwrittenCellLabel)
+      (.bin .add .W64 pg (.bin .shl .W32 (.un (.zext .W16) .W32 ix) (.lit 5)))).eval env =
+      if pg.eval env = 0 then addrOf unwrittenCellLabel else pg.eval env + BitVec.ofNat 64 (32 * (c % 2 ^ 16)) := by
+  show (if (SBool.cmp .eq .W64 (.bin .and .W64 pg pg) (.lit 0)).eval env then _ else _) = _
+  rw [andSelf_eq0]
+  by_cases h : pg.eval env = 0
+  · simp only [h, decide_true, ite_true]
+    rfl
+  · simp only [h, decide_false, Bool.false_eq_true, ite_false]
+    show BinOp.apply .add .W64 (pg.eval env)
+      (BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 (ix.eval env)) (BitVec.ofNat 64 5)) = _
+    rw [hix, cellOff_eval, add64]
+
+/-- **The cell at its page's address or `Cell::UNWRITTEN`**, from the page's address or `0` (`pageOr`). -/
+theorem cellIn_pageOr [Kraken.Labels] {sh : Shape} {B : Blk} (hpre : B.Pre sh) {ma : BitVec 64}
+    (hcells : CellsAt (restrictTo B.m0.dmem B.a.reads) ma B.a.mem B.a.pages B.a.pagesBuf) (c : Nat) :
+    CellIn sh B c (if pageOr B (c / 2 ^ 16) = 0 then addrOf unwrittenCellLabel
+      else pageOr B (c / 2 ^ 16) + BitVec.ofNat 64 (32 * (c % 2 ^ 16))) := by
+  unfold pageOr
+  by_cases hp : c / 2 ^ 16 < B.a.mem.pages.size
+  · have hnz : B.a.pages (c / 2 ^ 16) ≠ 0 := fun h => by
+      obtain ⟨-, -, -, -, hpg⟩ := hcells
+      exact (hpg _ hp).2.2.1 (by rw [h]; rfl)
+    simp only [hp, ite_true, hnz, ite_false]
+    exact cellIn_page hcells hp
+  · simp only [hp, ite_false, ite_true]
+    exact cellIn_unwritten hpre (by omega)
+
+
+/-- A page's 8-byte word in the pages' buffer does not wrap. -/
+theorem pageWord_noWrap {buf : BitVec 64} {n p : Nat} (h : NoWrap buf (8 * n)) (hp : p < n) :
+    NoWrap (off buf (8 * p)) 8 := by
+  unfold NoWrap at h ⊢
+  rw [off, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  omega
 
 section
 variable [Host] {sh : Shape} {k : Nat} {B : Blk} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
