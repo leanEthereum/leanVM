@@ -15,8 +15,9 @@ From D4 on, a walk's leaf is checked by one function (`leafGen`) over the segmen
 - a stop call (RSP 8 into the frame);
 - an edge to the cut at its directive (`edgeOkF 200`, `EdgeFast`'s check), its ghosts `σGen` (each of the target's
   ghosts from 231 on a register or a frame word holds, each new region's base a register points to) and the wake
-  loop's (`σWake`), the regions from `pGen` on new, the writes within `limGen` (S3's dirty ranges and the source's
-  own new regions that are not read-only), the source's dirty ranges covered at the target;
+  loop's (`σWake`), the regions from `pGen` on new, the writes within `limGen` (the frame, `IN_TASK`, the `Pool` from
+  a dispatch's cuts, and the source's
+  own born regions that are not read-only), the source's dirty ranges covered at the target;
 - a call returning to the cut after it (`callOf`);
 - a `div` the executor stops at (`divs`), which the proof steps over with `Elf.X64.Sym.Cfg.Div`.
 -/
@@ -53,10 +54,20 @@ def σWake (A B : Cut2) : List (Nat × Sym) :=
 /-- The first new region of an edge into `B`: past a parked worker's thread's, else past S3's. -/
 def pGen (B : Cut2) : Nat := if B.i == 3455 || B.i == 2779 then rN + 1 else rN
 
-/-- A walk's writes from `A`: S3's dirty ranges and `A`'s own new regions that are not read-only. -/
+/-- The cuts whose walks write the `Pool`: D4's and D5's dispatches (the publication, the wake loops, `drain`'s
+call and the join). -/
+def poolCuts : List Nat := [2158, 2229, 2232, 3447, 3455, 3465, 2447, 2505, 2508, 2771, 2779, 2789]
+
+/-- `A`'s own new regions that are born and not read-only, whole. -/
+def limNew (A : Cut2) : List (Nat × Nat × Nat) :=
+  (List.range (A.rs.length - rN)).filterMap fun i =>
+    if !A.ro.contains (rN + i) && A.born.contains (rN + i) then some (rN + i, 0, sizeAt A.toCut (rN + i))
+    else none
+
+/-- A walk's writes from `A`: the frame and `IN_TASK` (`lim4`), the `Pool` from a dispatch's cuts (`poolCuts`), and
+`A`'s own new regions (`limNew`). -/
 def limGen (A : Cut2) : List (Nat × Nat × Nat) :=
-  dirty3 ++ (List.range (A.rs.length - rN)).filterMap fun i =>
-    if A.ro.contains (rN + i) then none else some (rN + i, 0, sizeAt A.toCut (rN + i))
+  lim4 ++ (if poolCuts.contains A.i then [(rPool, 0, 640)] else []) ++ limNew A
 
 /-- The edge from `A` to `B` at the leaf `S`. -/
 def edgeGen (A B : Cut2) (S : SState) : Bool :=
