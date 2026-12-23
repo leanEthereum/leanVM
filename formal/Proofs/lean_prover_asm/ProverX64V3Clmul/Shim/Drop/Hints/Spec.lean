@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Drop.Hints.Elem
+import all Init.Data.Nat.Power2.Basic
 
 /-!
 # The hint map's drop: its contract
@@ -26,22 +27,21 @@ public section
 (`2 ^ 64 - 16` is `16 (2 ^ 60 - 1)`, `33` times an odd number). -/
 theorem tbl_ne {m : Nat} (hp : (m + 1).isPowerOfTwo) : 33 * m + 49 ≠ 2 ^ 64 := by
   obtain ⟨a, ha⟩ := hp
-  have h64 : (2 : Nat) ^ 64 = 32 * 2 ^ 59 := by rw [show 64 = 5 + 59 from rfl, Nat.pow_add]; rfl
-  have h59 : 1024 ≤ (2 : Nat) ^ 59 := Nat.pow_le_pow_right (by decide) (show 10 ≤ 59 by decide)
+  have h64 : (2 : Nat) ^ 64 = 32 * 2 ^ 59 := by rw [show 64 = 5 + 59 from rfl, Nat.pow_add]
+  have h59 : 1024 ≤ (2 : Nat) ^ 59 := Nat.pow_le_pow_right (n := 2) (by decide) (show 10 ≤ 59 by decide)
   rw [h64]
   generalize (2 : Nat) ^ 59 = N at h59 ⊢
   intro he
   rcases Nat.lt_or_ge a 5 with h5 | h5
-  · have : 2 ^ a ≤ 2 ^ 4 := Nat.pow_le_pow_right (by decide) (by omega)
+  · have : 2 ^ a ≤ 2 ^ 4 := Nat.pow_le_pow_right (n := 2) (by decide) (by omega)
     have : (2 : Nat) ^ 4 = 16 := rfl
     omega
   · have e : 2 ^ a = 32 * 2 ^ (a - 5) := by
-      rw [show a = 5 + (a - 5) by omega, Nat.pow_add, Nat.add_sub_cancel_left]; rfl
+      rw [show a = 5 + (a - 5) by omega, Nat.pow_add, Nat.add_sub_cancel_left]
     rw [e] at ha
     generalize 2 ^ (a - 5) = X at ha
     omega
 
-/-- **`b20`'s test**: the mask's table is not of `2 ^ 64` bytes. -/
 /-- `x <<< 5` of a number. -/
 theorem shl5 (m : Nat) : (BitVec.ofNat 64 m) <<< (5 : Nat) = BitVec.ofNat 64 (32 * m) := by
   apply BitVec.eq_of_toNat_eq
@@ -49,6 +49,7 @@ theorem shl5 (m : Nat) : (BitVec.ofNat 64 m) <<< (5 : Nat) = BitVec.ofNat 64 (32
   show m % 2 ^ 64 * 32 % 2 ^ 64 = 32 * m % 2 ^ 64
   rw [Nat.mul_mod 32 m, Nat.mod_eq_of_lt (show 32 < 2 ^ 64 by decide), Nat.mul_comm]
 
+/-- **`b20`'s test**: the mask's table is not of `2 ^ 64` bytes. -/
 theorem b20_test {m : Nat} (hp : (m + 1).isPowerOfTwo) (hle : 33 * m + 49 ≤ 2 ^ 64) :
     CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 m)
       (BitVec.ofNat 64 5)) (BitVec.ofNat 64 m)) (BitVec.ofNat 64 18446744073709551567) = false := by
@@ -78,10 +79,10 @@ theorem b21_rdi (c : BitVec 64) (m : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551584) (BinOp.apply .sub .W64 c
       (BinOp.apply .shl .W64 (BitVec.ofNat 64 m) (BitVec.ofNat 64 5))) = (table c m).1 := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 5) = 5 := by decide
+  have e : BitVec.ofNat 64 18446744073709551584 = -BitVec.ofNat 64 32 := by decide
   simp only [BinOp.apply, low_W64, ext_W64, hs, table]
-  rw [shl5, show 32 * (m + 1) = 32 * m + 32 by omega, BitVec.ofNat_add]
-  generalize BitVec.ofNat 64 (32 * m) = x
-  bv_omega
+  rw [shl5, show 32 * (m + 1) = 32 * m + 32 by omega, BitVec.ofNat_add, e, ← BitVec.sub_sub,
+    BitVec.add_comm, ← BitVec.sub_eq_add_neg]
 
 theorem hF_cover {m0 : MachineData} {st : MachineState} {Sx : SState} : Cover hF m0 st Sx := by
   intro r hr
@@ -89,8 +90,14 @@ theorem hF_cover {m0 : MachineData} {st : MachineState} {Sx : SState} : Cover hF
   revert hr
   cases r <;> intro hr <;> first
     | exact absurd hr (by decide)
-    | exact ⟨48, by decide⟩ | exact ⟨56, by decide⟩ | exact ⟨64, by decide⟩
-    | exact ⟨72, by decide⟩ | exact ⟨80, by decide⟩ | exact ⟨88, by decide⟩
+    | exact ⟨48, List.mem_cons_self⟩
+    | exact ⟨56, List.mem_cons_of_mem _ List.mem_cons_self⟩
+    | exact ⟨64, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+    | exact ⟨72, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+    | exact ⟨80, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ List.mem_cons_self)))⟩
+    | exact ⟨88, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))⟩
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {h : BitVec 64}
   {m0 mp : MachineData} {st : MachineState} {t g B : Nat}
@@ -143,7 +150,8 @@ theorem Cx.bucket_end (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp
       exact C.pfx_pre (by omega)
     have hwf := wf1 (ret := (Host.addrOf (k + b18Offset + b18.length)).toBitVec) (a := got)
       (C.frmOk T1) (C.gotArea T1)
-    refine T1.call C.V C.P C.hdk C.hSf C.hfree (b18_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
+    refine T1.call C.V C.P C.hdk C.hSf C.hfree (b := (BitVec.ofNat 64 (vptr m0 h t), 40 * vcap m0 h t))
+      (b18_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
       (q18_exit ▸ q18.run) hwf rfl (m_f T1.rsp _ fun _ hi ↦ C.got_byte T1 hi) rfl rfl q18_mem
       q18_regs.1 q18_keeps q18_regs.2 (load_frameN K1.l16) hpc1 hp fun st3 T3 hpc3 hsv hloc ↦ ?_
     have K3 := C.bk_call K1 hsv hloc
@@ -210,7 +218,7 @@ theorem Cx.tail_end (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h
   simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b20_next] at hpc1
   have hd1 : st.data.dmem = st1.data.dmem := (hm1.dmem_eq hwf q20_mem).symm
   obtain ⟨hrsp21, hrdi21, hsv21⟩ := q21_regs
-  refine free_done_mem C.V C.P C.hdk C.hSf C.hfree (C.all_eq).symm T1 (mx := st.data) hd1 (rest := [(h, 32), got])
+  refine free_done_mem C.V C.P C.hdk C.hSf C.hfree (C.all_eq).symm T1 (stx := st) hd1 (rest := [(h, 32), got])
     (b21_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q21_exit ▸ q21.run) hwf hm1 q21_mem hrsp21
     hsv21 hF_cover hrdi21 ?_ hpc1
   show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551584) (BinOp.apply .sub .W64
@@ -226,9 +234,16 @@ end
 
 /-! ## The contract -/
 
+omit [Host] in
 /-- Group `0`'s area. -/
 theorem grp0 (c : BitVec 64) : c + BitVec.ofNat 64 (16 * 0) = c := by
   rw [Nat.mul_zero]; exact BitVec.add_zero _
+
+/-- **The hint map's drop's contract**, the form `Drop.Tail.callDrop` takes: for the map at RDI
+(`HX`), its blocks `all` given back to the runtime, its callees' stack `S`. -/
+@[expose] def HintsDropSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ (h : BitVec 64) (all : List Blk) (σ : RtState), Spec (Kraken.label! entryLabel)
+    (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m) (Post hF rt S σ all)
 
 /-- **The hint map's drop meets its contract**, using `free`'s (`FreeSpec`, its stack `Sf` within the
 drop's callees' `S`): the map at RDI, its blocks `all` given back. -/
@@ -241,7 +256,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
   rw [hp.label entry_at, entry_eq]
   have hst : Kept m0.dmem (⟨m0, 0⟩ : MachineState).data.dmem := fun _ h ↦ h
   have hwf : (E m0 m0 [(h, 32)] 0).WF :=
-    wf1 ⟨V.frm_mapped hst, V.frm_noWrap⟩ (V.area_obj hst (o := (h, 32)) (by simp [objs]) within_self (by decide))
+    wf1 ⟨V.frm_mapped hst, V.frm_noWrap⟩ (V.area_obj hst (o := (h, 32)) (by simp [objs]) within_self (by simp))
   have hm := m_e hrdi
   have hld : ∀ {f : Nat}, f < 4 → (E m0 m0 [(h, 32)] 0).load 1 (8 * f) 8 = BitVec.ofNat 64 (fieldOf m0.dmem h f) :=
     fun _ ↦ by rw [load_rest (r := 0) rfl]; rfl
@@ -328,7 +343,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
         r13 := by
           rw [hm3.regs _ _ hr13]
           show (E m0 st2.data [(h, 32), (ctl m0 h, 16)]).load 1 0 8 = _
-          rw [hctl, Nat.mul_zero, BitVec.ofNat_zero, BitVec.sub_zero]
+          rw [hctl, Nat.mul_zero, BitVec.sub_zero]
         rbp := by
           rw [hm3.regs _ _ hrbp]
           show BinOp.apply .add .W64 ((E m0 st2.data [(h, 32), (ctl m0 h, 16)]).load 1 0 8) (BitVec.ofNat 64 16) = _
@@ -346,6 +361,11 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
         rw [hm3.regs _ _ hrcx, Nat.sub_zero]
         exact hitm
       exact C.buckets (t := 0) T3 I hrcx3 hpc3 fun st4 T4 h84 h244 hpc4 ↦ C.tail_end T4 h84 h244 hpc4
+
+/-- **The hint map's drop meets `HintsDropSpec`**. -/
+theorem hintsDrop_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) :
+    HintsDropSpec rt S :=
+  hints_spec hp hdk hfree hSf
 
 end
 
