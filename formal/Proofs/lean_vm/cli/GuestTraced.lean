@@ -80,16 +80,16 @@ def traceDefs (j : Nat) (name : String) (trace : Array Event) : List String × O
     size := size + it.length + 4
   if !cur.isEmpty || chunks.isEmpty then chunks := chunks.push cur.toList
   if chunks.size == 1 then
-    return ([s!"/-- `{name}`: its trace. -/\ndata_lit traceOf{j} : Array Event :=\n  {pList (chunks[0]!)}.toArray\n\n"], none)
+    return ([s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event := data%\n  {pList (chunks[0]!)}.toArray\n\n"], none)
   let names := (List.range chunks.size).map fun i => s!"traceOf{j}_c{i}"
   let parts := (chunks.toList.zip names).zipIdx.map fun ((c, n), i) =>
-    s!"/-- `{name}`: part {i} of its trace. -/\ndata_lit {n} : List Event :=\n  {pList c}\n\n"
-  return (parts, some s!"/-- `{name}`: its trace. -/\ndata_lit traceOf{j} : Array Event :=\n  (List.flatten {pList names}).toArray\n\n")
+    s!"/-- `{name}`: part {i} of its trace. -/\nnoncomputable def {n} : List Event := data%\n  {pList c}\n\n"
+  return (parts, some s!"/-- `{name}`: its trace. -/\nnoncomputable def traceOf{j} : Array Event :=\n  (List.flatten {pList names}).toArray\n\n")
 
 def traceFile (k : Nat) (body : String) : String :=
   header s!"Trace.T{k}" "The traces of some of the guest's functions, renamed as `coreProgram` names their values." ++
   "public import LeanVM.Compiler.Trace\npublic import LeanVM.Core.Renumber\n" ++
-  "public meta import LeanVM.Compiler.DataLit\n\n" ++
+  "meta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 20000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestData\n\nopen LeanVM.Compiler LeanVM.Core\n\n@[expose] public section\n\n" ++
   body ++ "end\nend LeanVM.Guest.Compiled.GuestData\n"
@@ -122,14 +122,14 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
     s!"({tf.name.quote}, traceOf{j}, {tf.rets}, {pLoop tf.loop}, {pConsts tf.consts})"
   let list := header "Traced" "The guest as the back end's input: the traces of `coreProgram`'s functions." ++
     "public import LeanVM.Compiler.Trace\n" ++ String.join imports ++
-    "public meta import LeanVM.Compiler.DataLit\n" ++
+    "meta import LeanVM.Guest.DataLit\n" ++
     "\nset_option maxRecDepth 20000\nset_option linter.all false\n\n" ++
     "namespace LeanVM.Guest.Compiled.GuestData\n\nopen LeanVM.Core\n\nopen LeanVM.Compiler LeanVM.Parameters\n\n@[expose] public section\n\n" ++
     assembled ++
     "/-- What the back end takes of each of the guest's functions besides its core function, in the\n" ++
     "compiler's order: its name as the front end gives it (`TracedFn.name`), its trace, its return cells, its loop\n" ++
     "entry (`TracedFn.loop`) and its constant parameters. -/\n" ++
-    "data_lit guestInfo : List (String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) :=\n  " ++ pList entries ++
+    "noncomputable def guestInfo : List (String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) := data%\n  " ++ pList entries ++
     s!"\n\ntheorem guestInfo_length : guestInfo.length = {P.length} := by decide +kernel\n" ++
     "\nend\nend LeanVM.Guest.Compiled.GuestData\n"
   out := out.push ("Traced.lean", list)

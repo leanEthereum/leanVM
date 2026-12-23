@@ -95,8 +95,8 @@ def chunkedDefs (doc name ty : String) (items : List String) : String := Id.run 
   if !cur.isEmpty || chunks.isEmpty then chunks := chunks.push cur.toList
   let names := (List.range chunks.size).map fun i => s!"{name}_c{i}"
   let parts := (chunks.toList.zip names).map fun (c, n) =>
-    s!"/-- Part of `{name}`. -/\ndata_lit {n} : List {ty} :=\n  {pList c}\n\n"
-  return String.join parts ++ s!"/-- {doc} -/\ndata_lit {name} : List {ty} :=\n  List.flatten {pList names}\n\n"
+    s!"/-- Part of `{name}`. -/\nnoncomputable def {n} : List {ty} := data%\n  {pList c}\n\n"
+  return String.join parts ++ s!"/-- {doc} -/\nnoncomputable def {name} : List {ty} :=\n  List.flatten {pList names}\n\n"
 
 def header (mod what : String) : String :=
   s!"/-
@@ -153,7 +153,7 @@ def functionsImport : String :=
 def outsFile (outs : List FnOut) : String :=
   header "LeanVM.Guest.Compiled.Piece.Outs"
     "What placement and emission give of each of the guest's functions, in order." ++
-  "\nmodule\n\npublic import LeanVM.Compiler.Piece\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
+  "\nmodule\n\npublic import LeanVM.Compiler.Piece\nmeta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 20000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   String.join (outs.zipIdx.filterMap fun (o, j) =>
@@ -168,11 +168,11 @@ def tablesFile (loops : Loops) (sigs : FMap (Nat × Nat)) : String :=
   header "LeanVM.Guest.Compiled.Piece.Tables"
     "The guest's loop and signature tables, and the kernel's checks that they are the program's." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Program\npublic import LeanVM.Compiler.Piece\n" ++
-  "public meta import LeanVM.Guest.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
+  "public meta import LeanVM.Guest.KernelLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Core\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
-  s!"/-- The guest's loop helpers. -/\ndata_lit loopsG : Loops :=\n  {pKMap toString pLoopInfo loops}\n\n" ++
-  s!"/-- The guest's functions' argument and return cells. -/\ndata_lit sigsG : FMap (Nat × Nat) :=\n  {pKMap toString pPair sigs}\n\n" ++
+  s!"/-- The guest's loop helpers. -/\nnoncomputable def loopsG : Loops := data%\n  {pKMap toString pLoopInfo loops}\n\n" ++
+  s!"/-- The guest's functions' argument and return cells. -/\nnoncomputable def sigsG : FMap (Nat × Nat) := data%\n  {pKMap toString pPair sigs}\n\n" ++
   "kernel_rfl loopsG_eq : loopTable guestTraced = loopsG\n\n" ++
   "kernel_rfl sigsG_eq : sigTable guestTraced = sigsG\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
@@ -181,12 +181,12 @@ def layoutFile (l : Layout) (slots : Array KVal) : String :=
   header "LeanVM.Guest.Compiled.Piece.Layout"
     "The guest's layout and jump table slots, and the kernel's checks of them." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Outs\npublic import LeanVM.Guest.Compiled.Piece.Tables\n" ++
-  "public meta import LeanVM.Guest.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
+  "public meta import LeanVM.Guest.KernelLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
-  s!"/-- The layout of the guest's functions, `__jump_tables` first. -/\ndata_lit layG : Layout :=\n  {pLayout l}\n\n" ++
+  s!"/-- The layout of the guest's functions, `__jump_tables` first. -/\nnoncomputable def layG : Layout := data%\n  {pLayout l}\n\n" ++
   chunkedDefs "The guest's jump table slots, as a list." "slotsL" "KVal" (slots.toList.map pKVal) ++
-  "/-- The guest's jump table slots. -/\ndata_lit slotsG : Array KVal := slotsL.toArray\n\n" ++
+  "/-- The guest's jump table slots. -/\nnoncomputable def slotsG : Array KVal := slotsL.toArray\n\n" ++
   "kernel_rfl layG_eq : layoutInfo (infoOfOuts guestTraced outsG) (baseOf outsG) = layG\n\n" ++
   "kernel_rfl slotsOfOuts_eq : slotsOfOuts guestTraced outsG = slotsG\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
