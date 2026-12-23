@@ -16,7 +16,8 @@ captures `clo` (`152(%rsp)`: the rows, the program, the memory's handle, the con
 program (`Vec<Op>`); 4 the memory's handle; 5 `TABLES` (a label region); 6 the memory (`Memory`); 7 the context
 (`gpow` at `40`, its length at `48`); 8 the zero cell `Memory::cell` falls back to (a label region); 9 the spill
 table of `F64`'s product (`.LCPI426_0`, a label region). In the row loop also 10 the row's chunk header, 11 the
-row, 12 its `Op`; a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address.
+row, 12 its `Op`; a load cut adds the 8 bytes it loads as 13 (and 14), read-only, by an alias on its address. Every
+region is read-only but the frame and `TABLES`, which `OnceLock::initialize` writes.
 
 Ghosts: 27 the row `j` (RBX), 28 the running product; register `r` at a cut of the row loop is ghost
 `100 + r.idx`; the frame word at `o(%rsp)` ghost `200 + o / 8` (`32 t` at `104`, ghost 213; the row's address at
@@ -72,7 +73,7 @@ def cG0 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the row's `pc`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -84,7 +85,7 @@ def cZ0 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the row's `pc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -96,7 +97,7 @@ def cT0 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the row's `pc`: after `clmul` of the two (RAX, RDX the product). -/
@@ -108,7 +109,7 @@ def cM0 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the row's `pc`: after `OnceLock::initialize` of `TABLES`. -/
@@ -116,11 +117,11 @@ def cI0 : Cut2 where
   i := 737
   rs := [(17, 3984), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rbp, .ptr 7 0), (.r12, .var 112), (.r13, .var 113), (.r14, .var 114), (.r15, .var 115)]
-  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of `fp`: the load of `gpow[i]`, past the bound check. -/
@@ -132,7 +133,7 @@ def cG1 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 115) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of `fp`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -144,7 +145,7 @@ def cZ1 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 115) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of `fp`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -156,7 +157,7 @@ def cT1 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of `fp`: after `clmul` of the two (RAX, RDX the product). -/
@@ -168,7 +169,7 @@ def cM1 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of `fp`: after `OnceLock::initialize` of `TABLES`. -/
@@ -176,11 +177,11 @@ def cI1 : Cut2 where
   i := 740
   rs := [(17, 3984), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rbp, .ptr 7 0), (.r12, .var 112), (.r13, .var 113), (.r14, .var 114), (.r15, .var 115)]
-  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the offset `oc`: the load of `gpow[i]`, past the bound check. -/
@@ -192,7 +193,7 @@ def cG2 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 114) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the offset `oc`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -204,7 +205,7 @@ def cZ2 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 114) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the offset `oc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -216,7 +217,7 @@ def cT2 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the offset `oc`: after `clmul` of the two (RAX, RDX the product). -/
@@ -228,7 +229,7 @@ def cM2 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the offset `oc`: after `OnceLock::initialize` of `TABLES`. -/
@@ -236,11 +237,11 @@ def cI2 : Cut2 where
   i := 743
   rs := [(17, 3984), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rbp, .ptr 7 0), (.r12, .var 112), (.r13, .var 113), (.r14, .var 114), (.r15, .var 115)]
-  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the offset `od`: the load of `gpow[i]`, past the bound check. -/
@@ -252,7 +253,7 @@ def cG3 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 112) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the offset `od`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -264,7 +265,7 @@ def cZ3 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 112) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the offset `od`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -276,7 +277,7 @@ def cT3 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the offset `od`: after `clmul` of the two (RAX, RDX the product). -/
@@ -288,7 +289,7 @@ def cM3 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the offset `od`: after `OnceLock::initialize` of `TABLES`. -/
@@ -296,11 +297,11 @@ def cI3 : Cut2 where
   i := 746
   rs := [(17, 3984), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rbp, .ptr 7 0), (.r12, .var 112), (.r13, .var 113), (.r14, .var 114), (.r15, .var 115)]
-  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the offset `of`: the load of `gpow[i]`, past the bound check. -/
@@ -312,7 +313,7 @@ def cG4 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the offset `of`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -324,7 +325,7 @@ def cZ4 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the offset `of`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -336,7 +337,7 @@ def cT4 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the offset `of`: after `clmul` of the two (RAX, RDX the product). -/
@@ -348,7 +349,7 @@ def cM4 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the offset `of`: after `OnceLock::initialize` of `TABLES`. -/
@@ -356,11 +357,11 @@ def cI4 : Cut2 where
   i := 749
   rs := [(17, 3984), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rbp, .ptr 7 0), (.r12, .var 112), (.r13, .var 113), (.r14, .var 114), (.r15, .var 115)]
-  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
+  words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `rc`: the load of `gpow[i]`, past the bound check. -/
@@ -372,7 +373,7 @@ def cG5 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `rc`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -384,7 +385,7 @@ def cZ5 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `rc`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -396,7 +397,7 @@ def cT5 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the count `rc`: after `clmul` of the two (RAX, RDX the product). -/
@@ -408,7 +409,7 @@ def cM5 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `rc`: after `OnceLock::initialize` of `TABLES`. -/
@@ -420,7 +421,7 @@ def cI5 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `rd`: the load of `gpow[i]`, past the bound check. -/
@@ -432,7 +433,7 @@ def cG6 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `rd`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -444,7 +445,7 @@ def cZ6 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `rd`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -456,7 +457,7 @@ def cT6 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the count `rd`: after `clmul` of the two (RAX, RDX the product). -/
@@ -468,7 +469,7 @@ def cM6 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `rd`: after `OnceLock::initialize` of `TABLES`. -/
@@ -480,7 +481,7 @@ def cI6 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `rf`: the load of `gpow[i]`, past the bound check. -/
@@ -492,7 +493,7 @@ def cG7 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `rf`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -504,7 +505,7 @@ def cZ7 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `rf`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -516,7 +517,7 @@ def cT7 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the count `rf`: after `clmul` of the two (RAX, RDX the product). -/
@@ -528,7 +529,7 @@ def cM7 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `rf`: after `OnceLock::initialize` of `TABLES`. -/
@@ -540,7 +541,7 @@ def cI7 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `bytecode_read`: the load of `TABLES.0[i]` (`i < 2^16`). -/
@@ -552,7 +553,7 @@ def cZ8 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `g_at` of the count `bytecode_read`: the loads of `TABLES.0[i mod 2^16]` and `TABLES.1[i / 2^16]`. -/
@@ -564,7 +565,7 @@ def cT8 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 113) (.lit 8))), 13, 0), ((mkAdd64 (.var 101) (mkBin .mul .W64 (.var 100) (.lit 8))), 14, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   labels := labs
 
 /-- `g_at` of the count `bytecode_read`: after `clmul` of the two (RAX, RDX the product). -/
@@ -576,7 +577,7 @@ def cM8 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `g_at` of the count `bytecode_read`: after `OnceLock::initialize` of `TABLES`. -/
@@ -588,7 +589,7 @@ def cI8 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- `Memory::cell`, step 0: the load of the page pointer (oc's cell). -/
@@ -600,7 +601,7 @@ def cC0 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 100, 12, 0), (.var 200, 11, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 106) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `Memory::cell`, step 1: the load of the cell (oc's cell). -/
@@ -612,7 +613,7 @@ def cC1 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((.var 101), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `Memory::cell`, step 2: the load of the page pointer (od's cell). -/
@@ -624,7 +625,7 @@ def cC2 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 106) (mkBin .mul .W64 (.var 102) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `Memory::cell`, step 3: the load of the cell (od's cell). -/
@@ -636,7 +637,7 @@ def cC3 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((.var 106), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `Memory::cell`, step 4: the load of the page pointer (of's cell). -/
@@ -648,7 +649,7 @@ def cC4 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 102) (.lit 8))), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- `Memory::cell`, step 5: the load of the cell (of's cell). -/
@@ -660,7 +661,7 @@ def cC5 : Cut2 where
   bounds := [(.var 27, 32), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
   aliases := [(.var 200, 11, 0), ((.var 101), 13, 0)]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]
   labels := labs
 
 /-- **The row loop's head** (`.LBB426_7`): RBX the row `j` (ghost 27, below `32`), RDI the running product (28); the row's chunk header, the row and its `Op` (regions 10 to 12) at their addresses, which depend only on `j`, `32 t` and loaded words. -/
@@ -672,7 +673,7 @@ def cR : Cut2 where
   bounds := [(.var 27, 32)]
   aliases := [(keyChunk, 10, 0), (keyRow, 11, 0), (keyOp, 12, 0)]
   dirty := dirtyAll
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
   labels := labs
 
 /-- **The piece's start** (`FillPieces.jumpHd`, the guard's `subq`): RBX the windows' array, R14 `32 t`, RCX and RDX the trace rows' count. -/
@@ -681,7 +682,7 @@ def c0 : Cut2 where
   rs := [(17, 3984), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 103), (.r14, .var 114), (.rcx, .var 101), (.rdx, .var 101)]
   words := [⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9]
   labels := labs
 
 /-- After `F64::inv` of the product (RAX its inverse). -/
@@ -691,7 +692,7 @@ def cV : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbp, .ptr 7 0), (.rax, .var 100)]
   words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   dirty := dirtyAll
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9]
   labels := labs
 
 /-- **The backward pass's head** (`.LBB426_112`): RSI the row plus one (below `33`), RAX the running inverse, RBX the windows' array again. -/
@@ -702,7 +703,7 @@ def cB : Cut2 where
   words := [⟨0, 8, 8, .var 200⟩, ⟨0, 16, 8, .var 201⟩, ⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 48, 8, .var 205⟩, ⟨0, 56, 8, .var 206⟩, ⟨0, 64, 8, .var 207⟩, ⟨0, 72, 8, .var 208⟩, ⟨0, 80, 8, .var 209⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 224, 8, .var 227⟩, ⟨0, 232, 8, .var 228⟩, ⟨0, 240, 8, .var 229⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 106, 33), alignFactAt 0 248 16, alignFact 9 16]
   dirty := dirtyAll
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9]
   labels := labs
 
 /-- **The piece's end** (`FillPieces.jumpTl`, `.LBB426_115`): RBX the windows' array. -/
@@ -712,7 +713,7 @@ def cE : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 103)]
   words := [⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   dirty := dirtyAll
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9]
   labels := labs
 
 /-- After `F64::inv(1)`, the empty block's call. -/
@@ -722,8 +723,46 @@ def cW : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 103)]
   words := [⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   dirty := dirtyAll
-  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  ro := [1, 2, 3, 4, 6, 7, 8, 9]
   labels := labs
+
+
+/-! ## The ghosts an edge gives -/
+
+/-- `A`'s index of the region whose base ghost is `B`'s region `r`'s. -/
+def regIdxOf (A B : Cut2) (r : Nat) : Option Nat := (B.rs[r]?).bind fun q => findVar q.1 A.rs
+
+/-- The regions `B` takes from `A`: its first, as long as `A` has them. -/
+def pOf (A B : Cut2) : Nat := ((List.range B.rs.length).takeWhile fun r => (regIdxOf A B r).isSome).length
+
+/-- `e` with the ghosts `σ` gives in place of theirs. -/
+def subst (σ : List (Nat × Sym)) : Sym → Sym
+  | .var j => (σ.lookup j).getD (.var j)
+  | .bin op w a b => .bin op w (subst σ a) (subst σ b)
+  | .un op w a => .un op w (subst σ a)
+  | e => e
+
+/-- **The ghosts of an edge from `A` to `B`** at the leaf state `S` (`ex` a call's results): a register's ghost the
+leaf's value, a word's ghost the value the leaf wrote there, a new region's base its alias's key. -/
+def mkσ (ex : List Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
+  let σ1 := B.regs.foldl (fun σ q => match q.2 with
+    | .var j => if 18 ≤ j ∧ j ∉ ex ∧ (σ.lookup j).isNone then
+        (match S.reg q.1 with | some v => σ ++ [(j, v)] | none => σ) else σ
+    | _ => σ) []
+  let σ2 := B.words.foldl (fun σ w => match w.v with
+    | .var j => if 18 ≤ j ∧ (σ.lookup j).isNone then
+        match regIdxOf A B w.r with
+        | some r' => match findWrite r' w.off (S.mem ++ S.known) with
+          | some (v, 0) => σ ++ [(j, v)]
+          | _ => σ
+        | none => σ
+      else σ
+    | _ => σ) σ1
+  (List.range B.rs.length).foldl (fun σ r => if pOf A B ≤ r then
+      match B.rs[r]?, B.aliases.find? (·.2.1 == r) with
+      | some (v, _), some (key, _, _) => σ ++ [(v, subst σ key)]
+      | _, _ => σ
+    else σ) σ2
 
 end
 
