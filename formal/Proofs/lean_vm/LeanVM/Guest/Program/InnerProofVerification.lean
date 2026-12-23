@@ -387,13 +387,13 @@ guest_fn paddingWeight (tau : Nat) (rows zeta : Word) : Ex × Ex × Ex := do
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- Settle the bus against the six tables, in four steps: certify each side's leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE table sumcheck they all reduce to, and bind the public input. Pooled claims land in claim_pool, the reduced point in `chi` and the bytecode sumcheck's in `bc_point`; the batch's round count g^n, the bytecode value there (the deferred claim) and the PI point come back.
+/-- Settle the bus against the six tables, in four steps: certify each side's leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE table sumcheck they all reduce to, and bind the public input. Pooled claims land in claim_pool, the reduced point in `chi`; the batch's round count g^n, the bytecode value at (zeta, a), a the fingerprint's slot point (verify_sub's bc_point; fp_w is its eq table), the deferred claim, and the PI point come back.
 
 Takes the sponge `sp0` and the stream cursor, the public input `pi0`, `pi1`, the bus GKR's point `zeta` and g^depth (`gBusMu`), the tables' dimensions and heights, the exponent tables (`gSquares`), the fingerprint weights `fpW` and `beta`, the Index MLE's factors `idxcTab` and the GKR's leaf values; returns the sponge, the cursor, g^n, the bytecode value, the PI point and where the column evaluations are in the stream.
 
 Bus-leaf packing offsets, for the selector certification. Each side's blocks tile its leaf cube, block b at offset_b, and offsets accumulate as g^offset = Π_{earlier} g^(2^κ). The hinted order is certified to be the native one, as certify_placement does for the columns: descending κ, then ascending block index, the guest's per-side block order being the native verifier's (framework blocks, then each table's in table order). The decompose below pins each block's selector bits against this offset, forcing κ-alignment. Pull's blocks mirror push's and share zeta, so only push and count need offsets (pull's slots go unread).
 -/
-guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxcTab gkrLeaves bcPoint stream : Word) : Ex × Ex × Word × Word × Word × Ex := do
+guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxcTab gkrLeaves stream : Word) : Ex × Ex × Word × Word × Word × Ex := do
   let mut cursor := cursor
   let mut sp : Sponge := .ptr sp0
   let mut rate ← B.stackBuf 8
@@ -557,50 +557,19 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
               if s_k = PUSH_SIDE then
                 blockIndexMle[GEN ^ b_k] := mle
           if kind = COORD_KIND_PUBLIC then
-            -- The public slots carry no value of their own here: their weighted sum IS bc_share, added once per block below (push and pull share zeta, so both get the same one).
+            -- The public slots carry no value of their own here: their weighted sum IS bc_value, added once per block below (push and pull share zeta, so both get the same one).
             coordVals[ci] := 0
             blockHasPublic := true
         if blockHasPublic then
           publicEq ← fold (publicEq + eqHi)
     selectorSums[s_k] := selectorSum
     publicEqs[s_k] := publicEq
-  -- ---- the bytecode's share (verifier::bus) ---- S = sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, after the framework values, then a sumcheck over x, low bit first, of degree two: each round sends c0 and c2, and the first round's two join S in the rate.
-  let bcMsg ← B.stackBuf 3  -- S, then the first round's c0 and c2
-  for j in [0:3] do
-    if (N_FRESH + j) % 4 = 0 then  -- the rate is full: permute, a fresh rate
-      sp := .state (← fsPerm sp rate 4)
-      rate ← B.stackBuf 8
-    let (bcWord, next) ← fsNext rate ((N_FRESH + j) % 4) cursor
-    cursor := next
-    bcMsg[j] := bcWord
-  let bcShare := bcMsg[0]
-  let (bcSp, bcR) ← squeeze sp rate ((N_FRESH + 2) % 4 + 1)
-  bcPoint[GEN ^ 0] := bcR
-  let mut bcClaim ← val (bcMsg[1] + bcR * (bcShare + (1 + bcR) * bcMsg[2]))
-  let mut bfs0 ← (Sponge.state bcSp).ptrVal
-  for x in [1:N_TUPLE_BITS] do
-    let (f0, next, nextClaim, r) ← plainRound.call bfs0 cursor bcClaim
-    bfs0 := f0
-    cursor := Shifted.of next
-    bcClaim := nextClaim
-    bcPoint[GEN ^ x] := r  -- the round's challenge
-  -- It ends on fp_w's multilinear at bc_point times P(ζ_lo, bc_point), the value read next, which the deferred claim pins. fp_w folds a round at a time: round j's 2^(3 - j) values from offset N_TUPLE_SLOTS - 2^(4 - j).
-  sp := .ptr bfs0
-  rate ← B.stackBuf 8
-  let (bcValue, next) ← fsNext rate 0 cursor
+  -- ---- the bytecode's share (verifier::bus) ---- sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, fp_w[x] being eq(a, x), is P(ζ_lo, a): one value after the framework values, which the deferred claim pins.
+  if N_FRESH % 4 = 0 then  -- the rate is full: permute, a fresh rate
+    sp := .state (← fsPerm sp rate 4)
+    rate ← B.stackBuf 8
+  let (bcValue, next) ← fsNext rate (N_FRESH % 4) cursor
   cursor := next
-  let wFold ← B.stackBuf 15
-  let r0 ← val bcPoint[GEN ^ 0]
-  for i in [0:N_TUPLE_SLOTS / 2] do
-    let wLo ← val fpW[GEN ^ (2 * i)]
-    wFold[i] := wLo + r0 * (wLo + fpW[GEN ^ (2 * i + 1)])
-  for j in [1:N_TUPLE_BITS] do
-    let rj ← val bcPoint[GEN ^ j]
-    for i in [0:2 ^ (N_TUPLE_BITS - 1 - j)] do
-      let wLo := wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS + 1 - j) + 2 * i]
-      let wHi := wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS + 1 - j) + 2 * i + 1]
-      wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS - j) + i] := wLo + rj * (wLo + wHi)
-  assert bcClaim == wFold[N_TUPLE_SLOTS - 2] * bcValue
   -- ---- the sides' framework decomposition ---- Per side, what its tables' blocks owe: its GKR leaf value less the framework blocks' fingerprints and the padding mass. DERIVED, not read: a transmitted total would be a free value in its own check. The table sumcheck's target pins it below. Pull's padding is push's (same blocks, same padding tuples), and the count side weighs its counts alone, at beta = 0.
   let busTableTotal ← B.stackBuf N_GKR_SIDES
   let beta1 ← val (beta + 1)
@@ -622,7 +591,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
         else
           acc ← fold (acc + blockEqHi[b_k] * (beta + innerSum))
     if s_k ≠ COUNT_SIDE then
-      acc ← fold (acc + Ex.v publicEqs[s_k] * bcShare)
+      acc ← fold (acc + Ex.v publicEqs[s_k] * bcValue)
     -- The table sumcheck sums a table block's form phi over every row, padding rows included, whose leaves are 1 instead: the difference, (1 - phi(p_j)) times the table's pad_weight, is public and joins the padding mass.
     if s_k = PULL_SIDE then
       acc ← fold (acc + pushPadding)
@@ -660,8 +629,8 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
   assert zcIsATau == 0
   -- n <= mu. Every table pushes at kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap there is prover-chosen.
   assert log (gBusMu / gZcN) < COUNT_BITS
-  -- xi, the bytecode value waiting.
-  let (xiSp, zcXi) ← squeeze sp rate 1
+  -- xi, the last N_FRESH % 4 framework values and the bytecode value waiting in the rate.
+  let (xiSp, zcXi) ← squeeze sp rate (N_FRESH % 4 + 1)
   let zcXiPows ← B.stackBuf N_GKR_TREES
   zcXiPows[0] := 1
   for k in [1:N_GKR_TREES] do
@@ -1119,53 +1088,26 @@ guest_fn keccakPlainRounds (n : Nat) (sp0 : Word) (cursor : Shifted) (value poin
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched by the eq table e of KECCAK_WORD_BITS fresh challenges into a claim on the output words, weighed by e from 0, and one on the input words, weighed by e from KECCAK_INPUT_BASE: what the Keccak reduction takes. `words` are the table's column evaluations from its output words on, the output words then the input words. Writes the output words' weights into `weights`, then the input words' from KECCAK_OUT_WORDS on, and returns the sponge and what the input words and the output words sum to under them. -/
+/-- The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched by the powers of one fresh challenge r_word into a claim on the output words, word w weighing r_word^w, and one on the input words, word v weighing r_word^(KECCAK_OUT_WORDS + v): what the Keccak reduction takes. `words` are the table's column evaluations from its output words on, the output words then the input words. Writes each word's weight into `weights`, in the same order, and returns the sponge and what the input words and the output words sum to under them. -/
 guest_fn keccakClaims (sp0 words weights : Word) : Ex × Ex × Ex := do
-  let mut sp : Sponge := .ptr sp0
   let noRate ← B.stackBuf 8
-  let rW ← B.heapBuf KECCAK_WORD_BITS
-  for i in [0:KECCAK_WORD_BITS] do
-    let (spNext, r) ← squeeze sp noRate 0
-    sp := .state spNext
-    rW[GEN ^ i] := r
-  -- The weight of word index i is e_i = eq(r_w, i): the eq table of the low WORD_LOW_BITS challenges, times the top two's quarter weight, which multiplies a quarter's sum once.
-  let lows ← B.stackBuf (2 ^ (WORD_LOW_BITS + 1) - 2)
-  eqtreeFrame (Shifted.of rW) lows WORD_LOW_BITS (2 ^ WORD_LOW_BITS)
-  let rA ← val rW[GEN ^ WORD_LOW_BITS]
-  let rB ← val rW[GEN ^ (WORD_LOW_BITS + 1)]
-  let quarters ← B.stackBuf 4
-  quarters[0] := (1 + rA) * (1 + rB)
-  quarters[1] := rA * (1 + rB)
-  quarters[2] := (1 + rA) * rB
-  quarters[3] := rA * rB
+  let (sp, rWord) ← squeeze (Sponge.ptr sp0) noRate 0
   let mut outValue : FW := 0
   let mut inValue : FW := 0
-  for q in [0:4] do
-    let mut part : FW := 0
-    let mut used := false
-    for w in [0:KECCAK_OUT_WORDS] do
-      if w / WORD_QUARTER = q then
-        used := true
-        let low := lows[WORD_LOW_OFF + w % WORD_QUARTER]
-        weights[GEN ^ w] := quarters[q] * low
-        part ← fold (part + low * words[GEN ^ w])
-    if used then
-      outValue ← fold (outValue + quarters[q] * part)
-    part := 0
-    used := false
-    for v in [0:KECCAK_IN_WORDS] do
-      if (KECCAK_INPUT_BASE + v) / WORD_QUARTER = q then
-        used := true
-        let low := lows[WORD_LOW_OFF + (KECCAK_INPUT_BASE + v) % WORD_QUARTER]
-        weights[GEN ^ (KECCAK_OUT_WORDS + v)] := quarters[q] * low
-        part ← fold (part + low * words[GEN ^ (KECCAK_OUT_WORDS + v)])
-    if used then
-      inValue ← fold (inValue + quarters[q] * part)
-  return (Ex.act sp.ptrVal, (inValue : Ex), (outValue : Ex))
+  let mut power : FW := 1
+  for w in [0:KECCAK_OUT_WORDS + KECCAK_IN_WORDS] do
+    weights[GEN ^ w] := power
+    if w < KECCAK_OUT_WORDS then
+      outValue ← fold (outValue + power * words[GEN ^ w])
+    else
+      inValue ← fold (inValue + power * words[GEN ^ w])
+    if w + 1 ≠ KECCAK_OUT_WORDS + KECCAK_IN_WORDS then
+      power ← fold (power * rWord)
+  return (Ex.act (Sponge.ptrVal (.state sp)), (inValue : Ex), (outValue : Ex))
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down to the committed states, every segment at once, then one opening of them. The last segment's output is the permutation's: the table's claim on it at its point rho[..tau] (`keccak_claims`) weighs its words by `weights`' first KECCAK_OUT_WORDS, e, and sums to out_value, and the prover sends the committed outputs' part. Its claim on the input words, weighed by e from KECCAK_OUT_WORDS on and summing to in_value at rho, is opened with them. The opening leaves 64 slices of q_keccak, `slices`, at the point written to `z_vals`: the step, tau coordinates, then the slot. tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
+/-- KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down to the committed states, every segment at once, then one opening of them. The last segment's output is the permutation's: the table's claim on it at its point rho[..tau] (`keccak_claims`) weighs its words by `weights`' first KECCAK_OUT_WORDS and sums to out_value, and the prover sends the committed outputs' part. Its claim on the input words, weighed by the rest of `weights` and summing to in_value at rho, is opened with them. The opening leaves 64 slices of q_keccak, `slices`, at the point written to `z_vals`: the step, tau coordinates, then the slot. tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
 
 Returns the sponge and the cursor, and the ring-switching map's first challenge, which the permutation taking the last slices draws. -/
 guest_fn verifyKeccak (sp0 : Word) (cursor : Shifted) (tauG rho weights inValue outValue zVals slices stream : Word) : Ex × Ex × Word := do
@@ -1638,21 +1580,24 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
   let fsOut : Ex := Ex.act (Sponge.ptrVal (.state zSp))
   let fs0 ← vm_dispatch log sizeSel with
     s < LIG_N_LOG_SIZES => squeezePointFrom (LIG_MIN_LOG_SIZE + s) (fsOut, zFirst, oodZ)
-  -- The value's permutation draws the first fingerprint weight.
+  -- The value's permutation draws the first fingerprint challenge.
   rate ← B.stackBuf 8
   let (oodValue, cur) ← fsNext rate 0 cursor
   cursor := cur
-  let (wSp, w0) ← squeeze (Sponge.ptr fs0) rate 1
-  sp := .state wSp
-  -- ---- bus challenges ---- A tuple is fingerprinted linearly: slot x weighs its own challenge fp_w[x] (doc sec:gp). The bus GKR's root-most layer is never its last, the push depth being at least BUS_MIN_MU, its least over executions of this bytecode.
+  let (aSp, a0) ← squeeze (Sponge.ptr fs0) rate 1
+  sp := .state aSp
+  -- ---- bus challenges ---- A tuple is fingerprinted linearly: slot x weighs fp_w[x] = eq(bc_point, x), of N_TUPLE_BITS challenges (doc sec:gp), so the program's share of a bytecode leaf is the stacked bytecode at (ζ_lo, bc_point). The bus GKR's root-most layer is never its last, the push depth being at least BUS_MIN_MU, its least over executions of this bytecode.
   assert log (gBusMu * INV_GEN ^ BUS_MIN_MU) < SIZE_BITS
   let noRate ← B.stackBuf 8
-  let fpW ← B.heapBuf N_TUPLE_SLOTS
-  fpW[GEN ^ 0] := w0
-  for x in [1:N_TUPLE_SLOTS] do
-    let (spNext, wx) ← squeeze sp noRate 0
+  let bcPoint ← B.heapBuf N_TUPLE_BITS
+  bcPoint[GEN ^ 0] := a0
+  for x in [1:N_TUPLE_BITS] do
+    let (spNext, ax) ← squeeze sp noRate 0
     sp := .state spNext
-    fpW[GEN ^ x] := wx
+    bcPoint[GEN ^ x] := ax
+  let fpTree ← B.heapBuf (2 * N_TUPLE_SLOTS - 2)
+  eqtree (Shifted.of bcPoint) fpTree N_TUPLE_BITS
+  let fpW : Shifted := ⟨fpTree, N_TUPLE_SLOTS - 2⟩
   let (betaSp, beta) ← squeeze sp noRate 0
   -- ---- ONE GKR grand product: every tree batched ----
   let (fs0, next, gkrLeaves) ← verifyBusGkr.call (Ex.act (Sponge.ptrVal (.state betaSp))) cursor gBusMu zeta stream
@@ -1662,8 +1607,7 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
   let idxTab ← B.heapBuf SIZE_BITS  -- INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
   for t in [0:SIZE_BITS] do
     idxTab[GEN ^ t] := arrWord INDEX_MLE_FACTORS t
-  let bcPoint ← B.heapBuf N_TUPLE_BITS
-  let (fs0, next, gZcN, bcValue, rm, colEvalWords) ← verifyTables.call fs0 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxTab gkrLeaves bcPoint stream
+  let (fs0, next, gZcN, bcValue, rm, colEvalWords) ← verifyTables.call fs0 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxTab gkrLeaves stream
   cursor := Shifted.of next
   -- ---- KECCAK validity, by GKR over the rounds ----
   let tauKeccakG ← val dimsG[GEN ^ (TABLE_KECCAK + 1)]  -- the KECCAK table's certified tau

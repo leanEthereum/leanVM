@@ -39,10 +39,11 @@ about the instance and the layout. This module proves them at the leanISA instan
   hypothesis left, only the error hypotheses.
 
 **The slot weights are sixteen.** The boundary blocks' fingerprints are read sixteen weights at a
-time (`bnd_push`), so `TableFid` is proved at reads with sixteen; the wire always draws sixteen
-(`samples(2^BUS_BITS)`), and `busThenSpec` asks for the continuation only at such reads
-(`abSpec16`, from `abProg_bind_guard`: guarding the wire's weights by their count changes
-nothing). The share is the bytecode's (`BusWit.Shaped`, from the bus phase's `BusAt`).
+time (`bnd_push`), so `TableFid` is proved at reads with sixteen; the wire's weights are
+`eq_kernel` of its slot point of `busBits` challenges (`samples(BUS_BITS)`), and `busThenSpec`
+asks for the continuation only at such reads (`abSpecSized`, from `abProg_bind_guard`: guarding
+the slot point by its length changes nothing). The share is the bytecode's (`BusWit.Shaped`, from
+the bus phase's `BusAt`).
 
 **At every Keccak region.** The identities, the depth conditions and `busTableSpec_leanIsa` are
 stated at `leanIsaWith prog s fl` (`Front.InstanceWith`, the region implicit), which the bus and
@@ -572,22 +573,18 @@ theorem logBytecode_le_μBus :
   rw [← busDepth_leanIsa prog s, Complete.busLayout_depth_verifier]
   exact Complete.logSize_le_busDepth prog s
 
-/-- An oracle of the instance: the zero stack. -/
-def zeroOracle : ∀ i, TheOracle (leanIsaWith prog s fl) i :=
-  fun _ ↦ ⟨Vector.replicate _ 0⟩
-
 variable {εmax : ℝ≥0∞} (cands : Word → Set (∀ i, TheOracle (leanIsaWith prog s fl) i))
 
 /-- **The bus phase, then the table sumcheck, at leanISA**: `busTableSpec` at the leanISA
 instance and the verifier's layout, with every fidelity hypothesis discharged (`TableFid` by
 `tableFid_leanIsa`, `μ_bus ≠ 0` by `μBus_ne_zero`, the push layout's depth by `busDepth_leanIsa`,
 the bytecode's shape by `bytecode_length_leanIsa` and `logBytecode_le_μBus`). Only the error
-hypotheses remain: the fingerprint challenges' (`hlt`), the GKR's, the bytecode share's (`hs`),
-`ξ`'s with the follower's (`hxi`) and the table rounds'. -/
+hypotheses remain: the fingerprint challenges' (`hlt`), the GKR's, `ξ`'s with the follower's
+(`hxi`) and the table rounds'. -/
 noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError (leanIsaWith prog s fl) L₀ < 1)
     (he4 : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
-    (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) {T : ℝ≥0∞}
+    (hlam : lambdaError L₀ + 0 ≤ εmax) {T : ℝ≥0∞}
     (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : xiError L₀ + sumcheckLead
       (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) T ≤ εmax) :
@@ -600,8 +597,8 @@ noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hfin : ∀ W, (cands W).Fin
     (verifierLayout prog s) refCol
     (fun w hw h16 ↦ tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) w hw h16)
     le_rfl hfin hcard (μBus_ne_zero prog s) (busDepth_leanIsa prog s)
-    (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s) (zeroOracle prog s) hlt
-    he4 hT hlam hs he3 hTf hxi
+    (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s) hlt
+    he4 hT hlam he3 hTf hxi
 
 end LeanIsaSpec
 

@@ -80,7 +80,7 @@ noncomputable def rhoW : List E := S.kPt.take S.τ ++ ((⟨S.kcSt, []⟩ : Fs).s
 /-- **The own buffers' honest words**, in allocation order. -/
 noncomputable def ownW : List (List E) :=
   [S.H.poolW, vsStreamW (Coverage.childStream bytecode iv c), S.rowsN.map eOfNat, vsDimsW S.logMem S.hs,
-    vsKbW S.logMem S.hs, S.rG.2.1, S.oodZ, S.wb.1, S.H.chiW, Tables.vtIdxcW, S.H.slots,
+    vsKbW S.logMem S.hs, S.rG.2.1, S.oodZ, S.wb.1, vsTreeW S.wb.1, S.H.chiW, Tables.vtIdxcW,
     S.kc.2.1, S.kc.2.2, S.rhoW, S.kcWs, S.rchs, S.ctab]
 
 theorem ownW_length : S.ownW.length = 17 := rfl

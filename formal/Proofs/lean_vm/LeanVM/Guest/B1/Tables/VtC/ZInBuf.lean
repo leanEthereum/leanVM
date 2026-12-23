@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.ZInBuf
 
-  Where `verify_tables`' statements `vtZLo ..< vtZHi` and `vtZtLo ..< vtZtHi` load: the run `bfs0@3`
-  names, the rounds' records, the running products, `claim_pool`.
+  Where `verify_tables`' statements `vtZLo ..< vtZHi` and `vtZtLo ..< vtZtHi` load: the rounds'
+  records, the running products, `claim_pool`.
 -/
 
 module
@@ -20,9 +20,8 @@ import Mathlib.Tactic.NormNum
 /-!
 # The loads, inside buffers
 
-`vtZ_inBuf`: the loads of `vtZLo ..< vtZHi`, `n ≤ 34`, read the capacity cells of the run
-`bfs0@3` names (`13` words), the records (`3(n + 1)` of the `105` words of `zc_rounds`, the last
-one `3n` on) and the first running product (of the `35` of `zc_cprod`). `vtZt_inBuf`: those of
+`vtZ_inBuf`: the loads of `vtZLo ..< vtZHi`, `n ≤ 34`, read the records (`3(n + 1)` of the `105`
+words of `zc_rounds`, the last one `3n` on) and the first running product (of the `35` of `zc_cprod`). `vtZt_inBuf`: those of
 `vtZtLo ..< vtZtHi` read `claim_pool` at `nPooled ..< nPooled + 3`.
 -/
 
@@ -46,13 +45,11 @@ theorem vt_load_rest {a len : ℕ} {rest : List Stmt}
   rw [← stmtsEqb_sound hrest, ← vtPre_drop]
   exact List.mem_filter.mpr ⟨hm, rfl⟩
 
-/-- **The loads of `vtZLo ..< vtZHi`** read the run `bfs0@3` names, the records and the running
-products. -/
-theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n
+/-- **The loads of `vtZLo ..< vtZHi`** read the records and the running products. -/
+theorem vtZ_inBuf (hl : args.length = 16) {n : ℕ} (hn : σv (.n
     (val% «verify_tables» "g_zc_n")) = gen ^ n) (hn34 : n ≤ 34)
     {bufs : List (E × ℕ)} (bR : (σv (.n (val% «verify_tables» "zc_rounds")),
-    105) ∈ bufs) (bC : (σv (.n (val% «verify_tables» "zc_cprod")), 35) ∈ bufs)
-    (bS : (σv (.n (val% «verify_tables» "bfs0@3")), 13) ∈ bufs) :
+    105) ∈ bufs) (bC : (σv (.n (val% «verify_tables» "zc_cprod")), 35) ∈ bufs) :
     LoadsInBuf σv bufs ((vtPre.drop vtZLo).take (vtZHi - vtZLo)) := by
   have vL : σv (.n (val% «verify_tables» "zc_last")) = σv (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * n) := by
     rw [zM hl (pos% «verify_tables» "zc_last") (val% «verify_tables» "zc_last") (val% «verify_tables» "zc_rounds") (val% «verify_tables» "zc_last~1") (by omega) (by omega) (by decide +kernel),
@@ -64,13 +61,7 @@ theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n
   simp only [zRest, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
     or_false, List.not_mem_nil] at hr
   rcases hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
-    ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
-    ⟨-, rfl, rfl⟩
-  · exact vt_inBuf_direct bS (by norm_num)
-  · exact vt_inBuf_direct bS (by norm_num)
-  · exact vt_inBuf_direct bS (by norm_num)
-  · exact vt_inBuf_direct bS (by norm_num)
-  · exact vt_inBuf_direct bS (by norm_num)
+    ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
   · exact vt_inBuf_direct bR (by norm_num)
   · exact vt_inBuf_direct bR (by norm_num)
   · exact vt_inBuf_direct bR (by norm_num)

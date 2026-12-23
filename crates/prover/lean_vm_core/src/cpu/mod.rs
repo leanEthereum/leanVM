@@ -146,16 +146,13 @@ fn table_inputs<'a>(
 }
 
 /// The KECCAK table's claims on its output and input words at its point, as the Keccak reduction's claims on the
-/// permutation's output and on the committed block (`verifier`'s `keccak_claims`): an `eq` table over
-/// [`verifier::KECCAK_WORD_BITS`] challenges weighs the words.
+/// permutation's output and on the committed block (`verifier`'s `keccak_claims`): the powers of one challenge
+/// `r_word` weigh the words, output words first.
 fn keccak_output_claim(ps: &mut ProverState, table_claims: &[table_sumcheck::Claims]) -> keccak_gkr::OutputClaim {
     use verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
     let claims = &table_claims[verifier::layout::OP_KECCAK];
-    let weights = primitives::multilinear::eq_table(&ps.sample_vec(verifier::KECCAK_WORD_BITS));
-    let (out, input) = (
-        &weights[..OUTPUT_WORDS],
-        &weights[verifier::KECCAK_INPUT_BASE..][..INPUT_WORDS],
-    );
+    let weights = primitives::field::powers(ps.sample(), OUTPUT_WORDS + INPUT_WORDS);
+    let (out, input) = weights.split_at(OUTPUT_WORDS);
     let out_evals = &claims.evals[tables::keccakt::V_OUT..][..OUTPUT_WORDS];
     // A verifier helper's weights of the word weights `words`, in the prover's field.
     let scalars = |words: &[F192], weights: fn(&[verifier::E]) -> Vec<verifier::E>| -> Vec<F192> {

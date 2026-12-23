@@ -98,9 +98,9 @@ noncomputable def vtChunk : ℕ → List Stmt
   | _ => (core% «verify_tables» c17).dropLast
 
 /-- `verify_tables`' returned values. -/
-def vtRets : List V := [.n (val% «verify_tables» "s87#0"), .n (val% «verify_tables» "s87#0[1]"),
-  .n (val% «verify_tables» "s87#0[2]"), .n (val% «verify_tables» "s87#0[3]"), .n (val% «verify_tables» "s87#0[4]"),
-  .n (val% «verify_tables» "s87#0[5]")]
+def vtRets : List V := [.n (val% «verify_tables» "s73#0"), .n (val% «verify_tables» "s73#0[1]"),
+  .n (val% «verify_tables» "s73#0[2]"), .n (val% «verify_tables» "s73#0[3]"), .n (val% «verify_tables» "s73#0[4]"),
+  .n (val% «verify_tables» "s73#0[5]")]
 
 theorem vtChunk_noRet' : ∀ i < 18, Stmt.noRetList (vtChunk i) = true := by decide +kernel
 
@@ -122,13 +122,13 @@ theorem verify_tables_body :
     List.append_nil, vtChunk, List.append_assoc]
 
 noncomputable def vtCheck : Bool :=
-  fnIs coreProgram (fn_idx% «verify_tables») ((List.range 17).map V.n)
+  fnIs coreProgram (fn_idx% «verify_tables») ((List.range 16).map V.n)
     (core% «verify_tables» body)
 
 theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
 theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
-    fn.params = (List.range 17).map V.n ∧
+    fn.params = (List.range 16).map V.n ∧
     fn.body = ((List.range 18).map vtChunk).flatten ⧺ [.ret vtRets] := by
   obtain ⟨fn, hf, hp, hb⟩ := fnIs_sound vtCheck_eq
   exact ⟨fn, hf, hp, hb.trans verify_tables_body⟩
@@ -146,7 +146,7 @@ noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
 /-- The lengths of `vtTab`'s groups. -/
-def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 156]
+def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 31]
 
 /-- The lengths of `vtTab`'s lists. -/
 def vtTabLensB : List (List ℕ) := [
@@ -164,7 +164,7 @@ def vtTabLensB : List (List ℕ) := [
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 28]]
+    [31]]
 
 theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
 
@@ -186,7 +186,7 @@ def VtH (rd : Reader) (σ : Val) : Prop :=
 `vtRets`. -/
 theorem vt_unfold {rd : Reader} {args rets : List E}
     (h : coreProgram.Rel rd fn_idx% «verify_tables» args rets) :
-    ∃ σ : Val, (List.range 17).map (fun k ↦ σ (.n k)) = args ∧ VtH rd σ ∧
+    ∃ σ : Val, (List.range 16).map (fun k ↦ σ (.n k)) = args ∧ VtH rd σ ∧
       vtRets.map σ = rets := by
   obtain ⟨fn, hf, hpar, hb⟩ := vtFound
   obtain ⟨σ, hp, hbd, hr⟩ := (tb_rel_pre hf hb vtPre_noRet args rets).mp h
@@ -260,7 +260,7 @@ theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
 /-! ## The window and the pure atoms -/
 
 /-- The window's first statement. -/
-abbrev vtFLo : ℕ := pos% «verify_tables» "x@10"
+abbrev vtFLo : ℕ := pos% «verify_tables» "x@7"
 
 /-- The window's end: the final check (`assert air_acc == claim`). -/
 abbrev vtFHi : ℕ := pos% «verify_tables» "air_acc@6" + 1

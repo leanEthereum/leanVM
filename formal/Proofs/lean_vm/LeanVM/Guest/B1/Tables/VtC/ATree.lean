@@ -131,26 +131,25 @@ theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t :
     exact this
   have hq' := hq
   obtain ⟨rfl, hlow, -⟩ := hq'
-  exact (vtc_shA (rd := rd) (w := vtWo H B cert fs fp fps) (args := H.args B) rfl (fun i hi ↦ hlow i hi) ht hkbt
+  exact (vtc_shA (rd := rd) (w := vtWb H cert fs fp) (args := H.args B) rfl (fun i hi ↦ hlow i hi) ht hkbt
     (vt_param rfl (by norm_num)) hs.hμ33 (hs.hτμ t ht)).2.1
 
 /-- **The rounds loop's counter and round count**, on the honest valuation. -/
 theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
-    σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n ∧ σ (.n (val% «verify_tables» "s66#1")) = 1 + gen ^ H.n ∧ σ (.n (val% «verify_tables» "s66#2")) = 1 := by
+    σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n ∧ σ (.n (val% «verify_tables» "s52#1")) = 1 + gen ^ H.n ∧ σ (.n (val% «verify_tables» "s52#2")) = 1 := by
   rw [hq.1]
-  have hl : (H.args B).length = 17 := rfl
-  set w := vtWo H B cert fs fp fps
+  have hl : (H.args B).length = 16 := rfl
+  set w := vtWb H cert fs fp
   have g0 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "g_zc_n") (.atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")]))))
     (by decide +kernel)
-  have g1 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s66#0") (d := .n (val% «verify_tables» "s66#0")) (e := word 1 0) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "s66#1") (.atom (.add (.n (val% «verify_tables» "s66#1")) (.n (val% «verify_tables» "s66#0")) (.n (val% «verify_tables» "g_zc_n")))) (by decide +kernel)
-  have g3 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s66#2") (d := .n (val% «verify_tables» "s66#2")) (e := word 1 0) (by decide +kernel)
+  have g1 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#0") (d := .n (val% «verify_tables» "s52#0")) (e := word 1 0) (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#1") (.atom (.add (.n (val% «verify_tables» "s52#1")) (.n (val% «verify_tables» "s52#0")) (.n (val% «verify_tables» "g_zc_n")))) (by decide +kernel)
+  have g3 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#2") (d := .n (val% «verify_tables» "s52#2")) (e := word 1 0) (by decide +kernel)
   simp only [GoodS, fixNe, Good, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at g0 g2
   have e0 : vtσ rd w (H.args B) (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n := by
     rw [g0]
-    show vtWo H B cert fs fp fps (val% «verify_tables» "g_zc_n") = _
-    rw [vtWo_ge H B cert fs fp fps (by norm_num)]
-    exact (vtWo_misc H cert fs fp).2.1
+    show vtWb H cert fs fp (val% «verify_tables» "g_zc_n") = _
+    exact (vtWb_misc H cert fs fp).2.1
   exact ⟨e0, by rw [g2, g1, e0, word_one], by rw [g3, word_one]⟩
 
 end
@@ -167,7 +166,7 @@ theorem vt_weightT {H : VtHonest} (hs : VtShape H) (hn : H.n < 31) {B : VtBases}
   intro rd' args' rets' hv hb
   have hNH : Budget.NodeHonest coreProgram fn_idx% «verify_tables» (fun σ' ↦ H.vtQ B cert fs S₀ fp fps rd σ')
       (flatCalls vtPre)
-      (fun _ ↦ H.sizes) (List.replicate 128 fun _ ↦ True) (.node fn_idx% «verify_tables» σ H.sizes ks) := by
+      (fun _ ↦ H.sizes) (List.replicate 125 fun _ ↦ True) (.node fn_idx% «verify_tables» σ H.sizes ks) := by
     refine ⟨σ, ks, rfl, hq, calls_of_walk_flat vt_find vt_body vt_flat hq.2.2.2.2.2, ?_, kidsT_trueT _ _ _⟩
     rw [flatCalls_length, vt_ncalls, List.length_replicate]
   obtain ⟨σ', hq', hle⟩ := Budget.NodeHonest.weight_le (ω op)
@@ -273,7 +272,7 @@ theorem vt_treeOk {κ : ℕ} (_hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs :
     have e := vtQ_alloc hq (j := 3) (by norm_num)
     rw [vtAllocVars_head4.2.2.2] at e
     rw [e, show vtGOrdW H.lm H.τ = [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ].getD 3 []
-      from rfl, ← ownW_getD_headT H B (vtTr fs cert fp (fps.getD 126 0)) (by norm_num)]
+      from rfl, ← ownW_getD_headT H B (vtTr fs cert fp (fps.getD 123 0)) (by norm_num)]
     exact vtQ_own hq (by norm_num)
   refine ⟨⟨fun op ↦ vt_weightT hs hn hq Ww op, vtPops_of hv hg (vtQ_loopVals hq).1⟩,
     Tree.every_node.mpr ⟨vtT_root_exact hs hq hv, ?_⟩⟩

@@ -173,8 +173,8 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
     hrel
   show CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ L)
     [ptr (H.ownJ fs fp 129), ptr B.chi, ptr (H.ownJ fs fp 128), ptr (H.ownJ fs fp 16), gen ^ H.n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 127 0)
-  rw [(vtBsW_tail W H.n).2.2]
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 124 0)
+  rw [(vtBsW_tail W H.n).2]
   exact CompleteAtDem.ofFBT (VerifySub.CompleteAtFBT.toE (T := fun _ ↦ Tree.PlacedIn coreProgram fs cert (RegionL L))
     (Out := fun _ ↦ Returns []) (fun fp ↦ hD fp) hex)
 

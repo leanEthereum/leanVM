@@ -17,9 +17,9 @@ Our arithmetization is inspired by the M3 model (multi-multiset matching)~\cite{
 
 Both multisets (\emph{pulls} and \emph{pushes}) carry the same number of tuples, and padding each with factors of $1$, which change no product, makes that number a power of two, $2^{\mu}$.
 
-\emph{Fingerprint.} The verifier samples one weight per slot, $\alpha=(\alpha_\iota)_{\iota\in\cube{4}}\in\E^{16}$, and maps each tuple $\btup \in \K^{16}$ to a single $\E$-element:
+\emph{Fingerprint.} The verifier samples $\alpha\in\E^{4}$ and maps each tuple $\btup \in \K^{16}$ to a single $\E$-element, the tuple's multilinear extension at $\alpha$:
 \[
-\pi_\alpha(\btup)\;=\;\sum_{\iota\in\cube{4}}\alpha_\iota\,\btup_\iota ,
+\pi_\alpha(\btup)\;=\;\sum_{\iota\in\cube{4}}\eq(\alpha,\iota)\,\btup_\iota ,
 \]
 the sixteen slots indexed by their bits, low bit first, and smaller tuples padded with $0$.
 
@@ -32,7 +32,7 @@ the sixteen slots indexed by their bits, low bit first, and smaller tuples padde
 \end{equation}
 
 \begin{theorem}\label{th:product_check}
-  The protocol above has perfect completeness (equal pulled and pushed multisets always make \eqref{eq:gp} valid) and soundness error $2^{\mu}/|\E|$ (if the pulled and pushed multisets differ, the probability that \eqref{eq:gp} passes over uniform $\alpha \in \E^{16}$ and $\beta \in \E$). Every push block is the size of a committed column, so $\mu$ is at most the stack's $30$ variables and this error is below $2^{-128}$.
+  The protocol above has perfect completeness (equal pulled and pushed multisets always make \eqref{eq:gp} valid) and soundness error $2^{\mu+2}/|\E|$ (if the pulled and pushed multisets differ, the probability that \eqref{eq:gp} passes over uniform $\alpha \in \E^{4}$ and $\beta \in \E$). Every push block is the size of a committed column, so $\mu$ is at most the stack's $30$ variables and this error is below $2^{-128}$.
 \end{theorem}
 
 \begin{lemma}[A product identity is a multiset identity]\label{lem:gp}
@@ -40,20 +40,20 @@ For a multiset $P$ of tuples write
 \[
   \Pi_P(A,X)\;=\;\prod_{\btup\in P}\bigl(X-\pi_A(\btup)\bigr),
 \]
-a polynomial in the seventeen formal variables $A=(A_\iota)_{\iota\in\cube{4}}$ and $X$, with coefficients in $\K$. The two sides of \eqref{eq:gp} are $\Pi_P(\alpha,\beta)$ for $P$ the pushed multiset and the pulled one.
+a polynomial in the five formal variables $A=(A_0,\dots,A_3)$ and $X$, with coefficients in $\K$. The two sides of \eqref{eq:gp} are $\Pi_P(\alpha,\beta)$ for $P$ the pushed multiset and the pulled one.
 
 For finite multisets $P,Q$ of width-$m$ tuples over $\K$, $\Pi_P=\Pi_Q$ if and only if $P=Q$.
 \end{lemma}
 
 \begin{proof}[Proof of Lemma~\ref{lem:gp}]
-Distinct tuples have distinct fingerprints $\pi_A(\btup)$, the $A_\iota$ being distinct variables. So $\Pi_P$ is a product of the monic, degree-one, hence irreducible factors $X-\pi_A(\btup)$, distinct tuples giving distinct, hence non-associate, factors, and unique factorization in $\K[A][X]$ recovers $P$ from it.
+Distinct tuples have distinct fingerprints $\pi_A(\btup)$, the $\eq(A,\iota)$ being linearly independent. So $\Pi_P$ is a product of the factors $X-\pi_A(\btup)$, monic and of degree one in $X$, hence irreducible in $\K[A][X]$, distinct tuples giving distinct, hence non-associate, factors, and unique factorization in $\K[A][X]$ recovers $P$ from it.
 \end{proof}
 
 
 \begin{proof}[Proof of Theorem~\ref{th:product_check}]
 \emph{Completeness.} Equal pulled and pushed multisets make \eqref{eq:gp} hold for every $\alpha$ and $\beta$, so completeness is immediate.
 
-\emph{Soundness.} Different pulled and pushed multisets make $\Pi_P\neq\Pi_Q$, by Lemma~\ref{lem:gp}, and \eqref{eq:gp} tests them at the one point $(\alpha, \beta)$. Both sides have total degree at most $2^{\mu}$ in $(\alpha, \beta)$, since there are at most $2^{\mu}$ factors, of the form $\beta-\pi_\alpha(\btup)$, each of total degree $1$. Applying Corollary~\ref{cor:idtest} gives a soundness error of $2^{\mu}/|\E|$.
+\emph{Soundness.} Different pulled and pushed multisets make $\Pi_P\neq\Pi_Q$, by Lemma~\ref{lem:gp}, and \eqref{eq:gp} tests them at the one point $(\alpha, \beta)$. Both sides have total degree at most $2^{\mu+2}$ in $(\alpha, \beta)$, since there are at most $2^{\mu}$ factors, of the form $\beta-\pi_\alpha(\btup)$, each of total degree at most $4$. Applying Corollary~\ref{cor:idtest} gives a soundness error of $2^{\mu+2}/|\E|$.
 \end{proof}
 
 \subsection{Proving the grand product}\label{sec:gkr}
@@ -107,7 +107,7 @@ both sums over the blocks of side $s$.
 \paragraph{Who settles what.} Three kinds of terms:
 \begin{itemize}[itemsep=1pt,topsep=3pt]
 \item \emph{Unused leaves.} Public: the verifier evaluates them.
-\item \emph{Boundary blocks.} Every slot of their tuples is public (a constant, a public input, the program, or the index column of \S\ref{sec:idxcol}) or a single committed column, so $\widetilde L_b(\zeta_{<\kappa_b})$ is a linear combination of their evaluations at $\zeta_{<\kappa_b}$. The verifier computes the public ones, but for the program's weighted sum, which the prover sends and a short sumcheck reduces to one evaluation (\S\ref{sec:e2e-bc}); the prover sends each committed one, as a claim deferred to the PCS (\S\ref{sec:stacking}).
+\item \emph{Boundary blocks.} Every slot of their tuples is public (a constant, a public input, the program, or the index column of \S\ref{sec:idxcol}) or a single committed column, so $\widetilde L_b(\zeta_{<\kappa_b})$ is a linear combination of their evaluations at $\zeta_{<\kappa_b}$. The verifier computes the public ones, but for the program's, which is one evaluation of the program that the prover sends (\S\ref{sec:e2e-bc}); the prover sends each committed one, as a claim deferred to the PCS (\S\ref{sec:stacking}).
 \item \emph{Table blocks.} Nothing is sent for them: the table sumcheck proves them, except for a public term coming from their padding rows (below).
 \end{itemize}
 The verifier subtracts the first two kinds and that public term from the claimed value; the difference, $\mathsf{rem}_{s}$, is what the tables owe.

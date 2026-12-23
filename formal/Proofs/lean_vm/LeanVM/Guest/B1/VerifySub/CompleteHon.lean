@@ -73,7 +73,7 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
       OutsOk (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes S.ownW) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs) →
-      vsσAt fs cert args rd fp 0 outs (.n 2112) = S.target ∧
+      vsσAt fs cert args rd fp 0 outs (.n 1976) = S.target ∧
       ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ S.H.slots ++ [(outs.getD 7 ([], [])).1.getD 3 0])) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»

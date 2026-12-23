@@ -679,10 +679,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 255 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `12770 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `12745 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 12770 * 2 ^ 30 := rfl
+example : verifierPermCalls = 12745 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -901,10 +901,8 @@ Over `E`, on concrete tuples:
   (`sideProduct_poly_eq_iff`). A sum of fingerprints, the shape a balance summed in the field
   takes, gives `0` for `{t, t}` and for `∅` alike.
 * **Order.** The product of a list of tuples does not depend on its order.
-* **The collision bound** applies to `{t}` and `{t, t}` with `N = 2`: at most `2·|E|^16`
-  challenges collide.
-* **The bound is attained.** The zero tuple and `e₀`, whose fingerprint is `α₀`, collide exactly
-  where `α₀ = 0`, at `|E|^16` challenges: the bound `N·|E|^16` at `N = 1`.
+* **The collision bound** applies to `{t}` and `{t, t}` with `N = 2`: at most `4·2·|E|^4` of the
+  challenges `(a, β)`, the weights `eq(a, ·)`, collide.
 
 A plain file, so `#guard` evaluates the compiled definitions. Values of `E` written with numerals
 are named as definitions before a guard uses them.
@@ -950,8 +948,8 @@ def ind (k : Fin 16) : Fin 16 → E := fun i ↦ if i = k then 1 else 0
 #guard β - fingerprint α t + (1 - (β - fingerprint α t)) = e1
 
 -- The polynomials differ: the product polynomial determines the multiset.
-example : grandProductPoly ({t} : Multiset (Vector K 16)) ≠
-    grandProductPoly ({t, t} : Multiset (Vector K 16)) := fun h ↦ by
+example : grandProductPoly (n := 4) ({t} : Multiset (Vector K 16)) ≠
+    grandProductPoly (n := 4) ({t, t} : Multiset (Vector K 16)) := fun h ↦ by
   have := congrArg Multiset.card ((sideProduct_poly_eq_iff _ _).mp h)
   simp at this
 
@@ -960,62 +958,11 @@ example (a : Fin 16 → E) (b : E) (u v : Vector K 16) :
     sideProduct a b ↑[u, v] = sideProduct a b ↑[v, u] := by
   rw [Multiset.coe_eq_coe.mpr (List.Perm.swap v u [])]
 
--- The collision bound on `{t}` and `{t, t}`: at most `2·|E|^16` challenges collide.
-example : Nat.card {ab : (Fin 16 → E) × E //
-      sideProduct ab.1 ab.2 {t} = sideProduct ab.1 ab.2 {t, t}} ≤ 2 * Nat.card E ^ 16 :=
+-- The collision bound on `{t}` and `{t, t}`: at most `4·2·|E|^4` challenges collide.
+example : Nat.card {ab : (Fin 4 → E) × E //
+      sideProduct (eqWeights ab.1) ab.2 {t} = sideProduct (eqWeights ab.1) ab.2 {t, t}} ≤
+      4 * 2 * Nat.card E ^ 4 :=
   card_sideProduct_collision_le (by simp) (by simp) (by simp)
-
-/-! ### The bound is attained -/
-
-/-- The tuple with `1` at slot 0 and `0` elsewhere. -/
-def e₀ : Vector K 16 := Vector.ofFn fun i ↦ if i.val = 0 then 1 else 0
-
-/-- The zero tuple. -/
-def zero16 : Vector K 16 := Vector.replicate 16 0
-
-theorem fingerprint_e₀ (a : Fin 16 → E) : fingerprint a e₀ = a 0 := by
-  simp only [fingerprint, fingerprintWeights]
-  rw [Finset.sum_eq_single (0 : Fin 16)]
-  · have h0 : (e₀[(0 : Fin 16)] : K) = 1 := by simp [e₀]
-    rw [h0, show ofK (1 : K) = 1 from _root_.map_one (algebraMap K E), mul_one]
-    simp
-  · intro i _ hi
-    have : (e₀[i] : K) = 0 := by simp [e₀, hi]
-    simp [this]
-  · simp
-
-theorem fingerprint_zero16 (a : Fin 16 → E) : fingerprint a zero16 = 0 := by
-  simp [fingerprint, zero16]
-
-/-- The colliding challenges of `{0}` and `{e₀}` are those where `α₀ = 0`. -/
-theorem collide_iff (ab : (Fin 16 → E) × E) :
-    sideProduct ab.1 ab.2 {zero16} = sideProduct ab.1 ab.2 {e₀} ↔ ab.1 0 = 0 := by
-  simp only [sideProduct, Multiset.map_singleton, Multiset.prod_singleton, fingerprint_zero16,
-    fingerprint_e₀, sub_zero]
-  constructor
-  · intro h
-    exact sub_eq_self.mp h.symm
-  · intro h
-    rw [h, sub_zero]
-
-/-- The challenges with `α₀ = 0` are the other coordinates. -/
-def zeroFirst : {ab : (Fin 16 → E) × E // ab.1 0 = 0} ≃ (Fin 15 → E) × E where
-  toFun ab := (Fin.tail ab.1.1, ab.1.2)
-  invFun p := ⟨(Fin.cons 0 p.1, p.2), rfl⟩
-  left_inv ab := by
-    obtain ⟨⟨a, b⟩, h⟩ := ab
-    refine Subtype.ext (Prod.ext (funext fun i ↦ ?_) rfl)
-    refine Fin.cases ?_ (fun j ↦ ?_) i
-    · exact h.symm
-    · rfl
-  right_inv p := Prod.ext (by simp) rfl
-
--- Exactly `1·|E|^16` challenges collide: the bound at `N = 1`.
-example : Nat.card {ab : (Fin 16 → E) × E //
-    sideProduct ab.1 ab.2 {zero16} = sideProduct ab.1 ab.2 {e₀}} = 1 * Nat.card E ^ 16 := by
-  rw [Nat.card_congr ((Equiv.subtypeEquivRight collide_iff).trans zeroFirst), Nat.card_prod,
-    Nat.card_fun, Nat.card_fin, one_mul]
-  ring
 
 end LeanVMTests.Protocol.SideProduct
 

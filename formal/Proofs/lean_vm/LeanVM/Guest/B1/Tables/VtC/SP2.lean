@@ -196,7 +196,7 @@ theorem vt_tmplSlice {P : Stmt → Prop} {n : ℕ} {blk : List Stmt}
 
 set_option maxRecDepth 10000 in
 /-- **Statements `s16.u0.s0#0 ..< block_index_mle`.** -/
-theorem vtS_p2 (hl : args.length = 17) (hlow : LowDefB 14 rd) (point : List E)
+theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
     (hμ33 : point.length < 33) (τ n : ℕ → ℕ)
     (hτ : ∀ t < 6, τ t = max (log2Ceil (n t)) (tableLogFloors.getD t 0))
     (hτ31 : ∀ t < 6, τ t < 31) (hτμ : ∀ t < 6, τ t ≤ point.length)

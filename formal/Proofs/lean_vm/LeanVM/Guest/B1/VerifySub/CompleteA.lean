@@ -23,8 +23,8 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 `verify_sub` hands three sponge states to callees as runs in its frame: the out-of-domain
 permutation to `squeeze_point_from` (`frameAddr (.n 363)`, cells from the certificate's cell of `.n 346`),
-the bus challenges' state to `verify_bus_gkr` (`.n 658`, from `.n 642`) and the batching squeeze's permutation to
-`open_stacked` (`.n 2113`, from `.n 1499`). `vsRunsAt cert fp`: those runs' first cells at frame pointer `fp`;
+the bus challenges' state to `verify_bus_gkr` (`.n 521`, from `.n 505`) and the batching squeeze's permutation to
+`open_stacked` (`.n 1977`, from `.n 1363`). `vsRunsAt cert fp`: those runs' first cells at frame pointer `fp`;
 `ChildSegs.lfr`: the runs on an honest child. They fit the frame by `Lift.RunsFit` (`lfr_within`) and are
 disjoint when the certificate places them apart (`VsRunsApart`, `lfr_disj`), and their cells lie in the
 path's runs on any valuation (`lfr_runs`).
@@ -48,19 +48,19 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`verify_sub`'s frame runs' first cells** at frame pointer `fp`: the certificate's cells of `.n 346`,
-`.n 642`, `.n 1499`. -/
+`.n 505`, `.n 1363`. -/
 def vsRunsAt (cert : FnId → V → ℕ) (fp : ℕ) : ℕ × ℕ × ℕ :=
-  (fp + cert fn_idx% «verify_sub» (.n 346), fp + cert fn_idx% «verify_sub» (.n 642),
-    fp + cert fn_idx% «verify_sub» (.n 1499))
+  (fp + cert fn_idx% «verify_sub» (.n 346), fp + cert fn_idx% «verify_sub» (.n 505),
+    fp + cert fn_idx% «verify_sub» (.n 1363))
 
 /-- **The certificate places `verify_sub`'s three runs of thirteen cells apart.** -/
 def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
-  (cert fn_idx% «verify_sub» (.n 346) + 13 ≤ cert fn_idx% «verify_sub» (.n 642) ∨
-      cert fn_idx% «verify_sub» (.n 642) + 13 ≤ cert fn_idx% «verify_sub» (.n 346)) ∧
-    (cert fn_idx% «verify_sub» (.n 346) + 13 ≤ cert fn_idx% «verify_sub» (.n 1499) ∨
-      cert fn_idx% «verify_sub» (.n 1499) + 13 ≤ cert fn_idx% «verify_sub» (.n 346)) ∧
-    (cert fn_idx% «verify_sub» (.n 642) + 13 ≤ cert fn_idx% «verify_sub» (.n 1499) ∨
-      cert fn_idx% «verify_sub» (.n 1499) + 13 ≤ cert fn_idx% «verify_sub» (.n 642))
+  (cert fn_idx% «verify_sub» (.n 346) + 13 ≤ cert fn_idx% «verify_sub» (.n 505) ∨
+      cert fn_idx% «verify_sub» (.n 505) + 13 ≤ cert fn_idx% «verify_sub» (.n 346)) ∧
+    (cert fn_idx% «verify_sub» (.n 346) + 13 ≤ cert fn_idx% «verify_sub» (.n 1363) ∨
+      cert fn_idx% «verify_sub» (.n 1363) + 13 ≤ cert fn_idx% «verify_sub» (.n 346)) ∧
+    (cert fn_idx% «verify_sub» (.n 505) + 13 ≤ cert fn_idx% «verify_sub» (.n 1363) ∨
+      cert fn_idx% «verify_sub» (.n 1363) + 13 ≤ cert fn_idx% «verify_sub» (.n 505))
 
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body is an atom of its body. -/
 private theorem vs_runAtom {p r : V} {rs : List V} {n : ℕ}
@@ -79,18 +79,18 @@ private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
 private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 363) (.n 346 :: (List.range 12).map fun i ↦ .n (347 + i)))]
     ((vsCPre.drop 325).take 1) = true := by decide +kernel
 
-private theorem vs_run639 : stmtsEqb [.atom (.frameAddr (.n 658) (.n 642 :: (List.range 12).map fun i ↦ .n (643 + i)))]
-    ((vsCPre.drop 431).take 1) = true := by decide +kernel
+private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n 521) (.n 505 :: (List.range 12).map fun i ↦ .n (506 + i)))]
+    ((vsCPre.drop 456).take 1) = true := by decide +kernel
 
-private theorem vs_run1496 :
-    stmtsEqb [.atom (.frameAddr (.n 2113) (.n 1499 :: (List.range 12).map fun i ↦ .n (1500 + i)))]
-      ((vsCPre.drop 1798).take 1) = true := by decide +kernel
+private theorem vs_run1363 :
+    stmtsEqb [.atom (.frameAddr (.n 1977) (.n 1363 :: (List.range 12).map fun i ↦ .n (1364 + i)))]
+      ((vsCPre.drop 1824).take 1) = true := by decide +kernel
 
 /-- **Cells holding one value each place `verify_sub`'s three runs apart**: their values are disjoint. -/
 theorem vsRunsApart_of_inj (h : RunsInj cert) : VsRunsApart cert := by
   have a1 := vs_runAtom vs_run343
-  have a2 := vs_runAtom vs_run639
-  have a3 := vs_runAtom vs_run1496
+  have a2 := vs_runAtom vs_run505
+  have a3 := vs_runAtom vs_run1363
   have hl : ∀ k k', (V.n k :: (List.range 12).map fun i ↦ V.n (k' + i)).length = 13 := by simp
   exact ⟨h.apart find_vs a1 a2 (hl _ _) (hl _ _) (by decide) (by decide),
     h.apart find_vs a1 a3 (hl _ _) (hl _ _) (by decide) (by decide),
@@ -116,8 +116,8 @@ def lfr (cert : FnId → V → ℕ) (fp : ℕ) : Main.Layout :=
 theorem lfr_within (hfit : Lift.RunsFit fs cert) (fp : ℕ) :
     Within (S.lfr cert fp) fp (fs fn_idx% «verify_sub») := by
   have h1 := vs_runFit hfit vs_run343
-  have h2 := vs_runFit hfit vs_run639
-  have h3 := vs_runFit hfit vs_run1496
+  have h2 := vs_runFit hfit vs_run505
+  have h3 := vs_runFit hfit vs_run1363
   simp only [List.length_map, List.length_range] at h1 h2 h3
   intro q hq
   simp only [lfr, vsRunsAt, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -139,9 +139,9 @@ theorem lfr_runs (σ : Val) (fp : ℕ) : ∀ i, RegionL (S.lfr cert fp) i →
   rcases hq with rfl | rfl | rfl
   · refine ⟨_, vs_run_mem σ vs_run343, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
-  · refine ⟨_, vs_run_mem σ vs_run639, ?_, ?_⟩ <;>
+  · refine ⟨_, vs_run_mem σ vs_run505, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
-  · refine ⟨_, vs_run_mem σ vs_run1496, ?_, ?_⟩ <;>
+  · refine ⟨_, vs_run_mem σ vs_run1363, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
 
 end ChildSegs
@@ -161,8 +161,8 @@ theorem vs_allocVals (σ : Val) :
 /-- **The `frameAddr`s point at their runs** when the three pointers do. -/
 theorem vs_addrs_of {σ : Val} {fp : ℕ}
     (h : σ (.n 363) = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
-      σ (.n 658) = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
-      σ (.n 2113) = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) :
+      σ (.n 521) = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
+      σ (.n 1977) = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) :
     ∀ q ∈ vsCPre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «verify_sub» q.2)) := by
   rw [vs_caddrs]
   simp only [List.mem_cons, List.not_mem_nil, or_false]

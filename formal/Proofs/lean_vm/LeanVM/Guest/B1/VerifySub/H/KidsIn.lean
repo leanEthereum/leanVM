@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.VerifySub.C.Obl
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.VerifySub.H.Claims
 import LeanVM.Guest.B1.VerifySub.Lanes
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The callees' words
@@ -145,9 +146,9 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
   have hn : S.H.n = S.nT := rfl
   have hNW : Tables.vtNW = 204 := by decide +kernel
   have hsl : S.H.sentW.length = 204 := by
-    have e : S.xsT.length = S.H.xs5.length + S.H.bcW.length + S.H.xsR.length + S.H.sentW.length := by
-      rw [hw]; simp only [Tables.VtHonest.words, List.length_append]
-    rw [h.hx5, h.hbcW, h.hxR] at e
+    have e : S.xsT.length = S.H.xs5.length + 1 + S.H.xsR.length + S.H.sentW.length := by
+      rw [hw]; simp only [Tables.VtHonest.words, List.length_append, List.length_singleton]
+    rw [h.hx5, h.hxR] at e
     omega
   have hv : S.claims.map (·.value) = S.H.xs5 ++ S.H.sentW ++ S.H.pcW := by
     rw [show S.H.sentW = S.H.evsT.flatten from Tables.flatMap_snd_zip _ _ h.hevl.symm]
@@ -173,14 +174,14 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
     apply List.ext_getElem (by simp [hkl])
     intro i h1 h2
     rw [List.getElem_map, List.getElem_range, List.getD_eq_getElem _ _ h2]
-  refine ⟨S.H.xs5 ++ S.H.bcW ++ S.H.xsR ++ S.H.sentW.take 110, S.H.sentW.drop 173, ?_, ?_⟩
+  refine ⟨S.H.xs5 ++ [S.H.bv] ++ S.H.xsR ++ S.H.sentW.take 110, S.H.sentW.drop 173, ?_, ?_⟩
   · rw [hk, hkv, hw]
-    show S.H.xs5 ++ S.H.bcW ++ S.H.xsR ++ S.H.sentW = _
+    show S.H.xs5 ++ [S.H.bv] ++ S.H.xsR ++ S.H.sentW = _
     conv_lhs => rw [← List.take_append_drop 110 S.H.sentW, ← List.take_append_drop 63 (S.H.sentW.drop 110)]
     simp [List.drop_drop]
   · rw [show Tables.nColEvals = 204 by decide +kernel,
       show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = 110 by decide +kernel]
-    simp only [List.length_append, List.length_take, h.hx5, h.hbcW, h.hxR, hsl]
+    simp only [List.length_append, List.length_take, List.length_singleton, h.hx5, h.hxR, hsl]
     omega
 
 end ChildSegs
@@ -250,9 +251,9 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     · exact Or.inl (own 5 (by norm_num))
   · change q ∈ ((S.gkRun (outs.take 7)).1, cellsList (S.gkSt (outs.take 7))) ::
       [(S.cT (bases b vsSizes), S.H.curW), (vb (bases b vsSizes) 5, S.H.point), (vb (bases b vsSizes) 3, S.H.dimsW),
-        (vb (bases b vsSizes) 2, S.H.rows.map eOfNat), (sqE, Tables.expTableWordsW), (vb (bases b vsSizes) 7, S.H.weights),
-        (vb (bases b vsSizes) 0, S.H.poolW), (vb (bases b vsSizes) 8, S.H.chiW), (vb (bases b vsSizes) 9, Tables.vtIdxcW),
-        (S.leavesB (outs.take 7), S.H.values), (vb (bases b vsSizes) 10, S.H.slots)] at hq
+        (vb (bases b vsSizes) 2, S.H.rows.map eOfNat), (sqE, Tables.expTableWordsW), ((vb (bases b vsSizes) 8 + 14), S.H.weights),
+        (vb (bases b vsSizes) 0, S.H.poolW), (vb (bases b vsSizes) 9, S.H.chiW), (vb (bases b vsSizes) 10, Tables.vtIdxcW),
+        (S.leavesB (outs.take 7), S.H.values)] at hq
     have e6 : (kidAt (S.kids (bases b vsSizes) sqE a (S.honQ (bases b vsSizes) sqE a)) [] outs 6).taken = true := by rw [vs_kidAt_take]; rfl
     have hG : Tables.VbgOutP S.s4.state (ptr (ChildSegs.cG (bases b vsSizes)) * gen ^ S.xsG.length) S.rG.2.2
         (outs.getD 6 ([], [])).1 (outs.getD 6 ([], [])).2 := by
@@ -260,7 +261,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     obtain ⟨q6, b6, S6, hc, h1, hm, hbm⟩ := hG
     have hg : ChildSegs.gkRes (outs.take 7) = outs.getD 6 ([], []) := vs_take_getDV outs (by norm_num)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · have h := (S.gkRun_spec hc (by rw [hg, h1]; rfl) (by rw [hg]; exact hm)).2
       rw [hg] at h
       exact Or.inr ⟨6, by norm_num, e6, subOf_self h⟩
@@ -273,10 +274,18 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
       exact Or.inl this
     · exact Or.inl (own 2 (by norm_num))
     · exact Or.inl (subOf_expTableWordsW hexp)
-    · exact Or.inl (own 7 (by norm_num))
+    · -- the slot weights, `fp_tree`'s last level
+      have hW : S.H.weights = eqKernel S.wb.1 := rfl
+      have hd := vsTreeW_drop S.wb_length
+      have hl : (vsTreeW S.wb.1).length = 2 ^ (busBits + 1) - 2 := vsTreeW_length S.wb_length
+      have hk : (eqKernel S.wb.1).length = 2 ^ busBits := by rw [eqKernel_length, S.wb_length]
+      refine Or.inl (subOf_sub (own 8 (by norm_num)) 14 _ ?_ ?_)
+      · rw [hW, hk, show S.ownW.getD 8 [] = vsTreeW S.wb.1 from rfl, hl]; decide
+      · rw [hW, show S.ownW.getD 8 [] = vsTreeW S.wb.1 from rfl, show (14 : ℕ) = 2 ^ busBits - 2 from rfl, hd,
+          List.take_length]
     · exact Or.inl (own 0 (by norm_num))
-    · exact Or.inl (own 8 (by norm_num))
     · exact Or.inl (own 9 (by norm_num))
+    · exact Or.inl (own 10 (by norm_num))
     · have hex : ∃ b', (ChildSegs.gkRes (outs.take 7)).1.getD 2 0 = ptr b' ∧
           (b', S.rG.2.2) ∈ (ChildSegs.gkRes (outs.take 7)).2 := ⟨b6, by rw [hg, h1]; rfl, by rw [hg]; exact hbm⟩
       have h : (S.leavesB (outs.take 7), S.rG.2.2) ∈ (outs.getD 6 ([], [])).2 := by
@@ -285,12 +294,11 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
         · next h' => rw [← hg]; exact (Classical.choose_spec h').2
         · next h' => exact absurd hex h'
       exact Or.inr ⟨6, by norm_num, e6, subOf_self h⟩
-    · exact Or.inl (own 10 (by norm_num))
-  · change q ∈ [(vb (bases b vsSizes) 8, S.kPt.take S.τ), (vb (bases b vsSizes) 13, S.kPt.take S.τ)] at hq
+  · change q ∈ [(vb (bases b vsSizes) 9, S.kPt.take S.τ), (vb (bases b vsSizes) 13, S.kPt.take S.τ)] at hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
-    · have := subOf_take (own 8 (by norm_num)) S.τ
-      rw [show S.ownW.getD 8 [] = S.H.chiW from rfl, ← S.kPt_take hbl] at this
+    · have := subOf_take (own 9 (by norm_num)) S.τ
+      rw [show S.ownW.getD 9 [] = S.H.chiW from rfl, ← S.kPt_take hbl] at this
       exact Or.inl this
     · exact Or.inl (subOf_prefix (X := ((⟨S.kcSt, []⟩ : Fs).squeezeN 1).1) (own 13 (by norm_num)))
   · change q ∈ [(stAt ((outs.take 9).getD 7 ([], [])) 0, cellsList S.vtSt),
@@ -351,13 +359,13 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
         exact Or.inr ⟨3, by norm_num, e3, subOf_self hq⟩
       · rw [ChildSegs.osRes, vs_take_getDV outs (show 12 < 13 by norm_num)] at hq
         exact Or.inr ⟨12, by norm_num, e12, subOf_self hq⟩
-      · change q ∈ [(vb (bases b vsSizes) 5, S.rG.2.1), (vb (bases b vsSizes) 8, S.H.chiW),
+      · change q ∈ [(vb (bases b vsSizes) 5, S.rG.2.1), (vb (bases b vsSizes) 9, S.H.chiW),
           (vb (bases b vsSizes) 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)), (sqE, expTabAllWords),
           (vb (bases b vsSizes) 11, S.kc.2.1), (vb (bases b vsSizes) 16, S.ctab), (vb (bases b vsSizes) 6, S.oodZ)] at hq
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
         · exact Or.inl (own 5 (by norm_num))
-        · exact Or.inl (own 8 (by norm_num))
+        · exact Or.inl (own 9 (by norm_num))
         · have := own 4 (by norm_num)
           rw [show S.ownW.getD 4 [] = vsKbW S.logMem S.hs from rfl, S.kbW_eq hbl] at this
           exact Or.inl this

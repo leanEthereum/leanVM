@@ -46,9 +46,9 @@ const LOG_Q: f64 = 192.0;
 /// two.
 const RING_SWITCH_ERROR_NUMERATOR: f64 = 2.0;
 
-/// `log2` of a bound on the numerator of a verifier message outside the PCS: the bus fingerprint's `2^mu`, `mu` at
-/// most the stack's log.
-const OUTER_ERROR_LOG: f64 = MAX_STACKED_LOG as f64;
+/// `log2` of a bound on the numerator of a verifier message outside the PCS: the bus fingerprint's `2^(mu + 2)`, `mu`
+/// at most the stack's log.
+const OUTER_ERROR_LOG: f64 = MAX_STACKED_LOG as f64 + 2.0;
 
 /// The level-0 message of the ring-switching map and the stacked batching `lambda`.
 const LEVEL0_BATCH_NUMERATOR: f64 = (MAX_STACKED_CLAIMS - 1) as f64 + RING_SWITCH_ERROR_NUMERATOR;

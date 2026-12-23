@@ -348,24 +348,6 @@ theorem skOod_length (μ : ℕ) : (skOod μ).length ≤ μ + 2 := by
 theorem skRing_length : skRing.length ≤ 17 := by
   simp only [skRing, List.length_replicate]; have : ringMapWidth = 8 := rfl; omega
 
-/-- The bytecode's share's skeleton. -/
-theorem skBytecodeShare_le : skBytecodeShare.c0.price ≤ 120000 := by
-  have := replicate_le_closed false (n := busBits) (by decide)
-  have := skSum_le (c := 3) (by decide) (List.replicate busBits false)
-  have := skSum_length 3 (List.replicate busBits false)
-  rw [skBytecodeShare.c0.price_eq]
-  len_simp
-  simp only [List.length_replicate] at *
-  have : busBits = 4 := rfl
-  kit_omega [dec_atoms]
-
-theorem skBytecodeShare_length : skBytecodeShare.length ≤ 26 := by
-  have := skSum_length 3 (List.replicate busBits false)
-  simp only [skBytecodeShare]; len_simp
-  simp only [List.length_replicate] at *
-  have : busBits = 4 := rfl
-  omega
-
 /-- A level's fold rounds' skeleton: a plain sumcheck of degree two. -/
 theorem skFolds_le {k : ℕ} (hk : k ≤ 64) :
     List.replicate.c0.price k false + skSum.c0.price 3 (List.replicate k false) ≤ 28000 * k + 1300 := by
@@ -718,21 +700,17 @@ theorem pushDepthL_price_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) 
 
 theorem skBus_length {d : ℕ} (hd : d ≤ 36) : (skBus d).length ≤ 19100 := by
   have := skGkrLayers_length d 0 (by omega)
-  have := skBytecodeShare_length
   simp only [skBus]; len_simp
   have : busBits = 4 := rfl
   simp only [this]; omega
 
 /-- The bus phase's skeleton at a depth of at most `36`. -/
 theorem skBus_le {d : ℕ} (hd : d ≤ 36) : skBus.c0.price d ≤ 130000000 := by
-  have := op_shl_one_le_word (k := busBits) (by decide)
-  have := replicate_le_closed Op.sample (n := 2 ^ busBits) (by decide)
+  have := replicate_le_closed Op.sample (n := busBits) (by decide)
   have := skGkrLayers_le d 0 (by omega)
   have := skGkrLayers_length d 0 (by omega)
   have := replicate_le_closed Op.read (n := 2) (by decide)
   have := replicate_le_closed Op.read (n := 3) (by decide)
-  have := skBytecodeShare_le
-  have := skBytecodeShare_length
   rw [skBus.c0.price_eq]
   len_simp
   generalize (skGkrLayers d 0).length = L at *
@@ -788,7 +766,7 @@ theorem skKeccak_length {L : ℕ} (hL : L ≤ 64) : (skKeccak L).length ≤ 7000
     simp [List.length_flatMap, h3]; omega
   simp only [skKeccak, skReduction]; len_simp
   rw [hfl]
-  simp only [List.length_replicate, h1, h5, h6, show keccakWordBits = 7 from rfl] at *
+  simp only [List.length_replicate, h1, h5, h6] at *
   omega
 
 /-- The Keccak reduction's skeleton at an instance point of `L ≤ 64` coordinates. -/
@@ -995,8 +973,7 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
         130000000 ∧
       LeanVM.Extraction.AS.skTablePhaseL.c0.price lay.tableLogHeights ≤ 2000000 ∧
       kLen.c0.price lay.tableLogHeights ≤ 10000 ∧
-      List.replicate.c0.price keccakWordBits Op.sample +
-        skReduction.c0.price (kLen lay.tableLogHeights) ≤ 41000000 ∧
+      skReduction.c0.price (kLen lay.tableLogHeights) ≤ 41000000 ∧
       op .multiply 2 ringMapWidth + List.replicate.c0.price (2 * ringMapWidth) Op.sample ≤ 20000 ∧
       skWhir.c0.price lay.stackLog ρ ≤ 7000000 ∧
       (skCommitStack lay.stackLog ρ lay.stackLanes).length ≤ 1 ∧
@@ -1012,9 +989,7 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
   have := skOod_length lay.stackLog
   exact ⟨skCommitStack_le h.adm _, by omega, pushDepthL_price_le h.mem h.code h.heights h.len,
     skBus_le hd, skTablePhaseL_le h.heights h.len, kLen_price_le h.heights h.len,
-    by have := replicate_le_closed Op.sample (n := keccakWordBits) (by decide)
-       have := skReduction_le (L := kLen lay.tableLogHeights) (by omega)
-       simp only [show keccakWordBits = 7 from rfl] at *
+    by have := skReduction_le (L := kLen lay.tableLogHeights) (by omega)
        omega, skRing_le, skWhir_le h.adm, skCommitStack_length _ _ _, by omega,
     skBus_length hd, skTablePhaseL_length h.heights, skKeccak_length (by omega), skRing_length,
     skWhir_length h.adm⟩
@@ -1031,7 +1006,6 @@ theorem skBodyL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     LeanVM.Ram.Extractor.skBodyLC.price lay ρ ≤ 321000000 := by
   obtain ⟨p₁, p₂, p₃, p₄, p₅, p₆, p₇, p₈, p₉, l₁, l₂, l₃, l₄, l₅, l₆, l₇⟩ := body_parts h
   rw [LeanVM.Ram.Extractor.skBodyLC.price_eq]
-  have : keccakWordBits = 7 := rfl
   len_simp
   kit_omega [dec_atoms]
 
@@ -1040,7 +1014,6 @@ theorem skBodyHeadL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     skBodyHeadL.c0.price lay ρ ≤ 321000000 := by
   obtain ⟨p₁, p₂, p₃, p₄, p₅, p₆, p₇, p₈, -, l₁, l₂, l₃, l₄, l₅, l₆, -⟩ := body_parts h
   rw [skBodyHeadL.c0.price_eq]
-  have : keccakWordBits = 7 := rfl
   len_simp
   kit_omega [dec_atoms]
 
@@ -1130,7 +1103,7 @@ theorem commitShapes_skBodyL_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ)
     unfold skCommitStack; split <;> simp
   have hf {α : Type} (l : List α) (f : α → List SOp) (hf : ∀ x, commitShapes (f x) = []) :
       commitShapes (l.flatMap f) = [] := cs_flatMap l hf
-  simp only [skBodyL, skOod, skBus, skBytecodeShare, skTablePhaseL, skTablesL, skKeccak,
+  simp only [skBodyL, skOod, skBus, skTablePhaseL, skTablesL, skKeccak,
     skReduction, skRing, cs_append, List.length_append] at hw hc ⊢
   simp [cs_skGkrLayers, hf, commitShapes_replicate_read, cs_rep_sample]
   omega
@@ -1216,7 +1189,7 @@ theorem queryShapes_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
   have hf {α : Type} (l : List α) (f : α → List SOp) (hf : ∀ x, queryShapes (f x) = []) :
       queryShapes (l.flatMap f) = [] := qs_flatMap l hf
   have he : queryShapes (skBodyL lay ρ) = queryShapes (skLevels lay.stackLog 0 0 cfg) := by
-    simp only [skBodyL, skOod, skBus, skBytecodeShare, skTablePhaseL, skTablesL, skKeccak,
+    simp only [skBodyL, skOod, skBus, skTablePhaseL, skTablesL, skKeccak,
       skReduction, skRing, qs_append, hc, skWhir, hcfg]
     simp [qs_skGkrLayers, hf, qs_rep_read, qs_rep_sample]
   rw [he]
@@ -1266,7 +1239,7 @@ theorem commit_row_skBodyL {lay : LayoutLite} {ρ : ℕ} {h w r : ℕ}
     · cases hm
   · exact absurd hm (not_commit_mem (by simp [skOod]))
   · rcases hm with ((hm | hm) | hm) | hm
-    · exact absurd hm (not_commit_mem (by simp [skBus, skBytecodeShare, cs_skGkrLayers]))
+    · exact absurd hm (not_commit_mem (by simp [skBus, cs_skGkrLayers]))
     · exact absurd hm (not_commit_mem (by simp [skTablePhaseL, skTablesL, hf]))
     · cases hm
     · exact absurd hm (not_commit_mem (by simp [skKeccak, skReduction, hf]))

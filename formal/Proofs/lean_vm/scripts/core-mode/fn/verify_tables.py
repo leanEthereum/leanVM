@@ -32,7 +32,7 @@ EXP_VALS = lean_def('verify_tables', 'Data', 'expVals')
 ST_LOOPS = {e[0]: e[1:] for e in lean_def('verify_tables', 'Data', 'stLoops')}
 
 # its last table sumcheck record's cursor and its stream parameter (`CoreMode.vtStC`)
-VT_ST, VT_STREAM = val('verify_tables', 'cursor@5'), val('verify_tables', 'stream')
+VT_ST, VT_STREAM = val('verify_tables', 'cursor@2'), val('verify_tables', 'stream')
 
 
 def vt_st_sub(k, c):
@@ -407,8 +407,7 @@ CONTRACTS = {'verify_tables_loop0': S.sig(
 
 # `verify_tables`' contract (parameter `i` its frame cell `2 + i`): the cursor (3), `zeta` (6), `dims_g` (8),
 # `table_rows` (9), `g_squares` (10) with its exponent tables at `g^dims_g[j]`, `fp_w` (11), `gkr_leaves` (16) read; it
-# returns its rounds' cursor, `g^n` and the public claims' pool slots (13), `bc_point` (17) written. The sponge's cells
-# are `SPONGE`'s.
+# returns its rounds' cursor, `g^n` and the public claims' pool slots (13) written. The sponge's cells are `SPONGE`'s.
 _NB = guest_const('N_BUS_CLAIMS')
 _NP = guest_const('N_BUS_CLAIMS') + guest_const('N_COL_EVALS')
 _NE = guest_const('N_COL_EVALS')
@@ -438,23 +437,23 @@ def _ex(t, c=0):
 _VT_PRE = ([_hc(0, _fr(c)) for c in (3, 6, 8, 9)] + _sqd(0) + [_hc(0, _fr(c)) for c in (11, 16)] +
            [_hc(k, _fr(c)) for k in (1, 2) for c in (3, 6, 8, 9, 11, 16)] +
            [_hc(k, _fr(c)) for k in (3, 4, 5) for c in (3, 6, 8, 9, 11)] +
-           [_hc(6, _fr(c)) for c in (3, 6, 8, 11)] +
-           [_hc(k, _fr(c)) for k in range(7, 13) for c in (3, 6, 11)] +
-           [_hc(k, _fr(3)) for k in (13, 14, 15)] + [_hc(k, _fr(c)) for k in (13, 14, 15) for c in (6, 11)] +
+           [_hc(6, _fr(c)) for c in (6, 8, 11)] +
+           [_hc(k, _fr(c)) for k in range(7, 13) for c in (6, 11)] +
+           [_hc(k, _fr(c)) for k in (13, 14, 15) for c in (6, 11)] +
            [_hc(k, _fr(6)) for k in (16, 17, 18)] + [_hc(19, _fr(10))] + _sqd(178) + [_hc(197, _fr(10))])
-_VT_POST = ([_hc(0, _fr(c)) for c in (8, 9)] + _sqd(0)[:1] + _sqd(0)[1:] + [_hc(0, _fr(c)) for c in (16, 17)] +
-            [_hc(k, _fr(c)) for k in (1, 2) for c in (8, 9, 16, 17)] + [_hc(3, _fr(c)) for c in (8, 9, 17)] +
+_VT_POST = ([_hc(0, _fr(c)) for c in (8, 9)] + _sqd(0)[:1] + _sqd(0)[1:] + [_hc(0, _fr(16))] +
+            [_hc(k, _fr(c)) for k in (1, 2) for c in (8, 9, 16)] + [_hc(3, _fr(c)) for c in (8, 9)] +
             [_hc(k, _fr(c)) for k in (4, 5) for c in (8, 9)] + [_hc(6, _fr(8)), _hc(19, _fr(10))] + _sqd(178) +
             [_hc(197, _fr(10))] + [_hc(k, _fr(13)) for k in list(range(_NB)) + [_NP, _NP + 1, _NP + 2]])
-_VT_POSTR = ([_run(3, '(.num 15)')] + [_run(6, _ex(t)) for t in ['(.fr 7)'] + ['(.hp 8 %d)' % j for j in range(1 + NT)]] +
+_VT_POSTR = ([_run(3, '(.num 6)')] + [_run(6, _ex(t)) for t in ['(.fr 7)'] + ['(.hp 8 %d)' % j for j in range(1 + NT)]] +
              [_run(6, S.num(k)) for k in range(8, 20)] +
-             [_run(10, _ex('(.fr 7)')), _run(11, '(.num 16)'), _run(14, _ex('(.fr 21)')),
-              _run(18, _ex('(.fr 7)', 8159))] +
-             [_run(18, _ex('(.hp 8 %d)' % j, 8159 if j == 0 else 8162)) for j in range(1 + NT)] +
-             [_run(18, '(.num 8192)'), _run(24, S.num(_NE))])
+             [_run(10, _ex('(.fr 7)')), _run(11, '(.num 16)'), _run(14, _ex('(.fr 20)')),
+              _run(17, _ex('(.fr 7)', 8159))] +
+             [_run(17, _ex('(.hp 8 %d)' % j, 8159 if j == 0 else 8162)) for j in range(1 + NT)] +
+             [_run(17, '(.num 8192)'), _run(23, S.num(_NE))])
 CONTRACTS['verify_tables'] = S.sig(
-    range(19), None, range(19, 25), pre=_VT_PRE,
-    preR=[_run(6, _ex('(.fr 7)')), _run(10, _ex('(.fr 7)')), _run(18, '(.num 8192)'), _run(15, '(.num 34)')],
+    range(18), None, range(18, 24), pre=_VT_PRE,
+    preR=[_run(6, _ex('(.fr 7)')), _run(10, _ex('(.fr 7)')), _run(17, '(.num 8192)'), _run(15, '(.num 34)')],
     post=_VT_POST, postR=_VT_POSTR)
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

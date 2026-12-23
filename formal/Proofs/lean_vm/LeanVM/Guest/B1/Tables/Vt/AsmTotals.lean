@@ -18,10 +18,10 @@ public import LeanVM.Guest.B1.Tables.Vt.SpecBus
 # The totals
 
 `vt_asm_totals`: with the facts `verify_sub` hands `verify_tables` (the point, the heights and
-row counts, `kappa_base`, the exponent tables, the sixteen slot weights), `bus_table_total[PUSH]`,
+row counts, `kappa_base`, the exponent tables, the slot weights), `bus_table_total[PUSH]`,
 `bus_table_total[PULL]` and `bus_table_total[COUNT]` are the totals of `vtBus` (`vtAcc0`,
 `vtAcc1`, `vtAcc2`), at the GKR leaves the guest loads: the memory words `x@1`, `x@2`, `x@3`, the
-final counters `x@4`, `x@5` and the bytecode's share `x@6`.
+final counters `x@4`, `x@5` and the bytecode's value `x@6`, its share.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -53,8 +53,7 @@ theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtP rd σ) : σ (.n (val% «verif
   simp only [Atom.Holds] at a1 a2
   rw [a2, a1, word_one]
 
-/-- The framework blocks' copies the totals read: the coordinate values, the eq weights and the
-bytecode's share. -/
+/-- The framework blocks' copies the totals read: the coordinate values and the eq weights. -/
 theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
     σ (.n (val% «verify_tables» "coord_vals[4]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧
       σ (.n (val% «verify_tables» "coord_vals[6]")) = σ (.n (val% «verify_tables» "x@1")) ∧
@@ -71,8 +70,7 @@ theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
       σ (.n (val% «verify_tables» "coord_vals[370]")) = σ (.n (val% «verify_tables» "coord_val@3")) ∧
       σ (.n (val% «verify_tables» "coord_vals[371]")) = σ (.n (val% «verify_tables» "coord_val@4")) ∧
       σ (.n (val% «verify_tables» "coord_vals[372]")) = σ (.n (val% «verify_tables» "coord_val@5")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[375]")) = σ (.n (val% «verify_tables» "x@5")) ∧
-      σ (.n (val% «verify_tables» "bc_msg[0]")) = σ (.n (val% «verify_tables» "x@6")) := by
+      σ (.n (val% «verify_tables» "coord_vals[375]")) = σ (.n (val% «verify_tables» "x@5")) := by
   have a0 := h.atomAt (pos% «verify_tables» "coord_vals[4]") (.copy (.n (val% «verify_tables» "coord_vals[4]")) (.n (val% «verify_tables» "coord_val@1"))) (by decide +kernel)
   have a1 := h.atomAt (pos% «verify_tables» "coord_vals[6]") (.copy (.n (val% «verify_tables» "coord_vals[6]")) (.n (val% «verify_tables» "x@1"))) (by decide +kernel)
   have a2 := h.atomAt (pos% «verify_tables» "coord_vals[7]") (.copy (.n (val% «verify_tables» "coord_vals[7]")) (.n (val% «verify_tables» "x@2"))) (by decide +kernel)
@@ -89,9 +87,8 @@ theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
   have a13 := h.atomAt (pos% «verify_tables» "coord_vals[371]") (.copy (.n (val% «verify_tables» "coord_vals[371]")) (.n (val% «verify_tables» "coord_val@4"))) (by decide +kernel)
   have a14 := h.atomAt (pos% «verify_tables» "coord_vals[372]") (.copy (.n (val% «verify_tables» "coord_vals[372]")) (.n (val% «verify_tables» "coord_val@5"))) (by decide +kernel)
   have a15 := h.atomAt (pos% «verify_tables» "coord_vals[375]") (.copy (.n (val% «verify_tables» "coord_vals[375]")) (.n (val% «verify_tables» "x@5"))) (by decide +kernel)
-  have a16 := h.atomAt (pos% «verify_tables» "bc_msg[0]") (.copy (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "x@6"))) (by decide +kernel)
-  simp only [Atom.Holds] at a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16
-  exact ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩
+  simp only [Atom.Holds] at a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
+  exact ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩
 
 /-- **The three totals, from the atoms**: the framework's index values (`vt_fw`) and the selectors
 (`vt_sels`) given. -/
@@ -115,24 +112,24 @@ theorem vt_totals_of {rd : Reader} {σ : Val} (hP : VtP rd σ) {bc : List K} (hb
     (hSC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hsumC : σ (.n (val% «verify_tables» "selector_sum@164")) = (vtCountPadData.map fun x ↦ σ (.n x.2.2.1)).sum) :
-    σ (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0")))).2 ∧
-    σ (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))).2 ∧
-    σ (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
-      (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).2 := by
-  obtain ⟨c4, c6, c7, c8, c10, e2, p0, q0, q1, q2, p1, c366, c367, c368, c369, c372, c5s⟩ := vt_fw_copies hP
+    σ (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0")))).2 ∧
+    σ (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))).2 ∧
+    σ (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+      (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).2 := by
+  obtain ⟨c4, c6, c7, c8, c10, e2, p0, q0, q1, q2, p1, c366, c367, c368, c369, c372⟩ := vt_fw_copies hP
   set W : ℕ → E := fun i ↦ weights.getD i 0 with hWd
   have hw : ∀ i < 16, LoadHolds rd (σ (.n (val% «verify_tables» "fp_w"))) i (W i) := fun i hi ↦ by
     have := hW i (by omega)
     rwa [← List.getD_eq_getElem _ 0] at this
   have hpw' : ∀ t < 6, paddingWeight (point.take (vtHt rows t)) (vtRw rows t) =
       σ (.n (vtPadV t)) := fun t ht ↦ (hpw t ht).symm
-  have e0 := vt_total0 hbc weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) _ _ _ (fun c ↦ σ (.n c))
+  have e0 := vt_total0 hbc weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) _ _ _ (fun c ↦ σ (.n c))
     (fun t ↦ σ (.n (vtPadV t))) s0.symm s1.symm s2.symm (fun i hi ↦ hS i hi) hpw' hr
-  have e1 := vt_total1 hbc weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0"))) _ _ _
+  have e1 := vt_total1 hbc weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0"))) _ _ _
     (fun c ↦ σ (.n c)) (fun t ↦ σ (.n (vtPadV t))) s0.symm s1.symm s2.symm
     (fun i hi ↦ hS i hi) hpw' hr
-  have e2' := vt_total2 (bc := bc) (lm := lm) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
-    (σ (.n (val% «verify_tables» "s46.u2.s5#0"))) (fun c ↦ σ (.n c)) (fun t ↦ σ (.n (vtPadV t))) W (fun i hi ↦ hSC i hi) hpw' hr
+  have e2' := vt_total2 (bc := bc) (lm := lm) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+    (σ (.n (val% «verify_tables» "s32.u2.s5#0"))) (fun c ↦ σ (.n c)) (fun t ↦ σ (.n (vtPadV t))) W (fun i hi ↦ hSC i hi) hpw' hr
   have hpad := vt_push_pad hP hw
   rw [vt_beta1 hP] at hpad
   have w2 : word 2 0 = gen := by simpa using word_two_pow (a := 1) (by norm_num)
@@ -153,10 +150,10 @@ theorem vt_totals_of {rd : Reader} {σ : Val} (hP : VtP rd σ) {bc : List K} (hb
     sepBytecode, Verifier.gpow, pow_zero, ← i1, ← i2] at e0 e1
   refine ⟨?_, ?_, ?_⟩
   · rw [e0, vt_push_total hP, vt_push_fw hP hw, hpad, vt_push_sel hP, hsum]
-    simp only [c4, c6, c7, c8, c10, c5s, p0, b0, b1, b2, w2, w4, word_one, hWd]
+    simp only [c4, c6, c7, c8, c10, p0, b0, b1, b2, w2, w4, word_one, hWd]
     ring
   · rw [e1, vt_pull_total hP, vt_pull_fw hP hw, hpad, vt_pull_sel hP]
-    simp only [q0, q1, q2, p1, c366, c367, c368, c369, c372, c5s, i1', i2', m0, m1, m2, b0,
+    simp only [q0, q1, q2, p1, c366, c367, c368, c369, c372, i1', i2', m0, m1, m2, b0,
       b1, b2, w2, w4, word_one, hWd]
     ring
   · rw [e2', vt_count_total hP, vt_count_pad hP W, vt_count_sel hP, hsumC]
@@ -178,10 +175,10 @@ theorem vt_asm_totals {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
       gen ^ ([0, lm] ++ vtTauList (vtHt rows)).getD i 0)
     {weights : List E} (hwl : weights.length = 16) (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights)
     (hpw : ∀ t < 6, σ (.n (vtPadV t)) = paddingWeight (point.take (vtHt rows t)) (vtRw rows t)) :
-    σ (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0")))).2 ∧
-    σ (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))).2 ∧
-    σ (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
-      (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).2 := by
+    σ (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0")))).2 ∧
+    σ (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))).2 ∧
+    σ (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+      (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).2 := by
   obtain ⟨hl1, hl2, s0, s1, s2, b0, b1, b2, hS, hsum, hSC, hsumC⟩ :=
     vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
   have k1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by simpa using hkb 1 (by norm_num)

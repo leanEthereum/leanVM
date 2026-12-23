@@ -26,7 +26,7 @@ import LeanVM.Guest.Data.Consts
 
 On the own buffers' first words `bs` (allocation order, `vb bs i`), the exponent tables at `sqE`
 (`vsExpLin`, the window tables at `sqE + winTabAt`) and the frame runs `a` (`frameAddr`s `.n 363`,
-`.n 658`, `.n 2113`: the states `squeeze_point_from`, `verify_bus_gkr` and `open_stacked` start
+`.n 521`, `.n 1977`: the states `squeeze_point_from`, `verify_bus_gkr` and `open_stacked` start
 from), the callees in call order:
 
 0, 1. `g_power_of_word` on the rate's and the memory's log's words;
@@ -205,8 +205,8 @@ noncomputable def kids (sqE : ℕ) (a : ℕ × ℕ × ℕ) (Q : VsKidSlots) : Li
       [(a.2.1, cellsList S.s3.state), (cG bs, S.xsG), (vb bs 5, S.rG.2.1)],
       Tables.VbgOutP S.s4.state (ptr (cG bs) * gen ^ S.xsG.length) S.rG.2.2⟩,
     Q.vt,
-    fun _ ↦ ⟨fn_idx% «verify_sub_loop0», decide (S.τ ≠ 0), [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 8)],
-      [(vb bs 8, S.kPt.take S.τ), (vb bs 13, S.kPt.take S.τ)], Returns []⟩,
+    fun _ ↦ ⟨fn_idx% «verify_sub_loop0», decide (S.τ ≠ 0), [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 9)],
+      [(vb bs 9, S.kPt.take S.τ), (vb bs 13, S.kPt.take S.τ)], Returns []⟩,
     fun pv ↦ ⟨fn_idx% «keccak_claims», true,
       [ptr (stAt (vtRes pv) 0), ptr (S.cL bs), ptr (vb bs 14)],
       [(stAt (vtRes pv) 0, cellsList S.vtSt), (S.cL bs, S.kOuts ++ S.kIns), (vb bs 14, S.kcWs)],

@@ -76,7 +76,7 @@ def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (pi : Digest256) (poi
       σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) ++
     (termsPure fp pts.reverse (List.zip (vtRows (tableHeightsOf rows) forms3 point pts)
       (vtEvsT σ)) 0 []).2 ++
-    vtPubClaims (layoutOf bc lm rows) pi (σ (.n (val% «verify_tables» "challenge@3")))
+    vtPubClaims (layoutOf bc lm rows) pi (σ (.n (val% «verify_tables» "challenge@2")))
 
 theorem vt_rows_length {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (List Form)}
     (hf : forms3.length = 6) (e pts : List E) :
@@ -188,9 +188,9 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     (hhn : ∀ t < 6, vtHt rows t ≤ n) {pts : List E} (hpl : pts.length = n)
     (hchi : ∀ i < n, LoadHolds rd (σ (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0))
     (hq0 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) nPooled (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0),
-      ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@3"))]))
+      ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@2"))]))
     (hq1 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 1) (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
-      ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]))
+      ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@2"))]))
     (hq2 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 2) 0)
     (bus : BusResult) (hbp : bus.point = point) (fp : List E) (forms3 : List (List Form))
     (hf : forms3.length = 6) :
@@ -198,14 +198,14 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
       ReadsAt rd (σ (.n (val% «verify_tables» "claim_pool")))
         (((vtAllClaims bc lm rows pi point pts fp forms3 σ).take nBusClaims).map
           (·.value)) ∧
-      ReadsAt rd (σ (.n (val% «verify_tables» "cursor@5")))
+      ReadsAt rd (σ (.n (val% «verify_tables» "cursor@2")))
         ((((vtAllClaims bc lm rows pi point pts fp forms3 σ).drop
           nBusClaims).take nColEvals).map (·.value)) ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "claim_pool")) * gen ^ nPooled)
         (((vtAllClaims bc lm rows pi point pts fp forms3 σ).drop nPooled).map
           (·.value)) ∧
       TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows pi point pts fp
-        forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "challenge@3")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
+        forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "challenge@2")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
   have hNE : vtNEv = 204 := vtNEv_eq
   obtain ⟨hl1, hl2, -⟩ := vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
   have hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by simpa using hkb 1 (by norm_num)
@@ -222,12 +222,12 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
         ⟨bytecodeFinalCounters, point.take 19, σ (.n (val% «verify_tables» "x@5"))⟩] := by
     simp only [vtBusClaims, vt_layout_logMemory, vt_layout_logBytecode bc lm rows hbc]
     rfl
-  have hP : vtPubClaims (layoutOf bc lm rows) pi (σ (.n (val% «verify_tables» "challenge@3"))) =
-      [⟨memory0, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
-          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@3"))]⟩,
-        ⟨memory1, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
-          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]⟩,
-        ⟨memory2, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0, 0⟩] := by
+  have hP : vtPubClaims (layoutOf bc lm rows) pi (σ (.n (val% «verify_tables» "challenge@2"))) =
+      [⟨memory0, σ (.n (val% «verify_tables» "challenge@2")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
+          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@2"))]⟩,
+        ⟨memory1, σ (.n (val% «verify_tables» "challenge@2")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
+          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@2"))]⟩,
+        ⟨memory2, σ (.n (val% «verify_tables» "challenge@2")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0, 0⟩] := by
     rw [vtPubClaims]
     simp only [List.map_cons, List.map_nil, List.zipWith_cons_cons, List.zipWith_nil_left,
       vt_pubLimb2]
@@ -237,11 +237,11 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
       [⟨memory0, point.take lm, σ (.n (val% «verify_tables» "x@1"))⟩, ⟨memory1, point.take lm, σ (.n (val% «verify_tables» "x@2"))⟩,
         ⟨memory2, point.take lm, σ (.n (val% «verify_tables» "x@3"))⟩, ⟨memoryFinalCounters, point.take lm, σ (.n (val% «verify_tables» "x@4"))⟩,
         ⟨bytecodeFinalCounters, point.take 19, σ (.n (val% «verify_tables» "x@5"))⟩] ++ vtTabClaims rows pts.reverse σ ++
-      [⟨memory0, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
-          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@3"))]⟩,
-        ⟨memory1, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
-          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]⟩,
-        ⟨memory2, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0, 0⟩] := by
+      [⟨memory0, σ (.n (val% «verify_tables» "challenge@2")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
+          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@2"))]⟩,
+        ⟨memory1, σ (.n (val% «verify_tables» "challenge@2")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
+          multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@2"))]⟩,
+        ⟨memory2, σ (.n (val% «verify_tables» "challenge@2")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0, 0⟩] := by
     rw [vtAllClaims, hB, hP, hT]
   rw [hS]
   have hNB : nBusClaims = 5 := rfl

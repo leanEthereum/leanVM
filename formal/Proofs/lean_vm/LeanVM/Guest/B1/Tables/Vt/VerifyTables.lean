@@ -9,7 +9,6 @@ module
 
 import LeanVM.Guest.B1.Tables.Vt.AsmFinal
 import LeanVM.Guest.B1.Tables.Vt.AsmClaims
-import LeanVM.Guest.B1.Tables.Vt.BcShare
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Tables.Vt.SpecLayout
@@ -24,17 +23,17 @@ import LeanVM.Guest.B1.Tables.Vt.Fresh
 import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.B1.Tables.Vt.Pads
 import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # `verify_tables_holds`
 
 For a bytecode of `2^23` words and a memory image of at most `2^32`
 words, on a table's reader of it: the row counts are the ones `table_rows` holds, their heights
-the ones `dims_g` holds; `bc_point` holds the slot sumcheck's four challenges; from the state the
-pointer `fs0` names, the eight framework and bytecode-share words, the share's other seven, the
-table sumcheck's `3n` and the `N_COL_EVALS` evaluations at the cursor run `tablesSeg` to `vtBus`
-and the claims, for every check of the bytecode's value it returns (the batching challenge is a
-plain squeeze); the bus's and the public input's values are in `claim_pool`, the
+the ones `dims_g` holds; from the state the pointer `fs0` names, the five framework words and the
+bytecode's value, the table sumcheck's `3n` and the `N_COL_EVALS` evaluations at the cursor run
+`tablesSeg` to `vtBus` and the claims, for every check of the bytecode's value it returns (the
+batching challenge is a plain squeeze); the bus's and the public input's values are in `claim_pool`, the
 tables' read in place (`col_eval_words`); `TCtx` holds of them; and the function returns a pointer
 to the state after the public input's challenge, the cursor past the words, `g^n`, the bytecode's
 value, the challenge and `col_eval_words`.
@@ -59,15 +58,16 @@ include hμ
 words. -/
 theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     (hbc : bc.length = 2 ^ 23) : verify_tables_Spec bc rd := by
-  intro pi lm weights point values args rets hpre hrel
+  intro pi lm slots point values args rets hpre hrel
   obtain ⟨σ, hargs, h, hrets⟩ := vt_unfold hrel
   subst hargs hrets
-  rw [show (List.range 17).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hpre ⊢
-  rw [show vtRets.map σ = [σ (.n (val% «verify_tables» "s87#0")), σ (.n (val% «verify_tables» "s87#0[1]")), σ (.n (val% «verify_tables» "s87#0[2]")), σ (.n (val% «verify_tables» "s87#0[3]")), σ (.n (val% «verify_tables» "s87#0[4]")), σ (.n (val% «verify_tables» "s87#0[5]"))] from rfl]
-  obtain ⟨hpi, hz, hmu, hml, hlm1, hlm, ⟨ds, hdsl, hdims⟩, hE, hwl, hW, hidxc, hvl, hvals⟩ :=
+  rw [show (List.range 16).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hpre ⊢
+  rw [show vtRets.map σ = [σ (.n (val% «verify_tables» "s73#0")), σ (.n (val% «verify_tables» "s73#0[1]")), σ (.n (val% «verify_tables» "s73#0[2]")), σ (.n (val% «verify_tables» "s73#0[3]")), σ (.n (val% «verify_tables» "s73#0[4]")), σ (.n (val% «verify_tables» "s73#0[5]"))] from rfl]
+  obtain ⟨hpi, hz, hmu, hml, hlm1, hlm, ⟨ds, hdsl, hdims⟩, hE, hsl, hW, hidxc, hvl, hvals⟩ :=
     hpre
   intro S0 hS0
-  have hwl16 : weights.length = 16 := by rw [hwl]; rfl
+  set weights := eqKernel slots with hwd
+  have hwl16 : weights.length = 16 := by rw [hwd, eqKernel_length, hsl]; rfl
   -- the tables' heights and row counts
   have hpads := vt_pads hμ Lm hrd σ h
   obtain ⟨tf, htf⟩ := tb_exists_fun_of_forall (α := ℕ × ℕ) (n := 6)
@@ -122,22 +122,18 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
         Nat.add_comm 2 t, vt_tau_getD lm _ ht] at this
   -- the round count
   obtain ⟨n, hgn, hτn, hτex, hnm⟩ := vt_zc_n hμ Lm hrd h hτ hkbt hml hmu
-  -- the sponge's chain: the fresh words, the bytecode share, xi, the table sumcheck, the evaluations
+  -- the sponge's chain: the fresh words and xi, the table sumcheck, the evaluations
   set L := layoutOf bc lm rows with hL
-  have hlb : L.logBytecode = 19 := vt_layout_logBytecode bc lm rows hbc
-  obtain ⟨hfr, -, -, -, -, -⟩ := vt_fresh h hS0
-  obtain ⟨ys, S4, hysl, hys, hbcp, hcur4, hS4, hpv, hsh⟩ :=
-    vt_bc h hwl16 hW (point.take L.logBytecode) hS0
-  obtain ⟨hxi, hS5, hpend5⟩ := vt_xi h hS4 hpv
-  set s0 := vtXiFs S4 σ with hs0
+  obtain ⟨hfr, hxi, hS5, hpend5⟩ := vt_fresh h hS0
+  set s0 := vtFreshFs S0 σ with hs0
   obtain ⟨hT, xs, pts, claimN, SN, hrun, hSN, hxs, hxl, hpl, h2647, h2648, hchi, hcprod, hpeq⟩ :=
     vt_zc_run h (n := n) (by omega) hgn hS5
   obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, hq0, hq1, hq2⟩ := vt_pi h (vt_cap_capOf h.toF hSN)
   -- the GKR leaves
-  have hv3 : values = [σ (.n (val% «verify_tables» "s46.u0.s5#0")), σ (.n (val% «verify_tables» "s46.u1.s5#0")), σ (.n (val% «verify_tables» "s46.u2.s5#0"))] := by
-    have l0 := h.atomAt (pos% «verify_tables» "s46.u0.s5#0") (.load (.n (val% «verify_tables» "s46.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
-    have l1 := h.atomAt (pos% «verify_tables» "s46.u1.s5#0") (.load (.n (val% «verify_tables» "s46.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
-    have l2 := h.atomAt (pos% «verify_tables» "s46.u2.s5#0") (.load (.n (val% «verify_tables» "s46.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
+  have hv3 : values = [σ (.n (val% «verify_tables» "s32.u0.s5#0")), σ (.n (val% «verify_tables» "s32.u1.s5#0")), σ (.n (val% «verify_tables» "s32.u2.s5#0"))] := by
+    have l0 := h.atomAt (pos% «verify_tables» "s32.u0.s5#0") (.load (.n (val% «verify_tables» "s32.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
+    have l1 := h.atomAt (pos% «verify_tables» "s32.u1.s5#0") (.load (.n (val% «verify_tables» "s32.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
+    have l2 := h.atomAt (pos% «verify_tables» "s32.u2.s5#0") (.load (.n (val% «verify_tables» "s32.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
     simp only [Atom.Holds] at l0 l1 l2
     refine tbReadsAt_unique hvals (fun k hk ↦ ?_) (by simp [hvl, nTrees])
     simp only [List.length_cons, List.length_nil] at hk
@@ -153,12 +149,11 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     rw [hpwz, hHt t ht, hRw t ht, tbReadsAt_unique hzr (tbReadsAt_take hz (tf t).1) (by simp; omega)]
   -- the totals and the bus
   obtain ⟨T0, T1, T2⟩ := vt_asm_totals hμ Lm hrd h hbc hz hmu hml hE hidxc hlm hr hτ hkb hwl16 hW hpw
-  set slots := vtBcSlots σ with hslots
   set bus := vtBus L weights (σ (.n (val% «verify_tables» "beta"))) point values [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4")))
-    (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) slots (σ (.n (val% «verify_tables» "x@9"))) with hbus
-  have hforms : bus.forms = (vtAcc2 L weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0"))) (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1 := by
+    (σ (.n (val% «verify_tables» "x@5"))) slots (σ (.n (val% «verify_tables» "x@6"))) with hbus
+  have hforms : bus.forms = (vtAcc2 L weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0"))) (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).1 := by
     simp only [hbus, vtBus, hv3, List.getD_cons_zero, List.getD_cons_succ]
-  have hF7 : (vtAcc2 L weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0"))) (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1.length = 6 := (vt_forms3_shape bc lm hr weights _ point _ _ _ _ _ _ _).1
+  have hF7 : (vtAcc2 L weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0"))) (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).1.length = 6 := (vt_forms3_shape bc lm hr weights _ point _ _ _ _ _ _ _).1
   set evs : List (List E) := vtEvsT σ with hevs
   have hRl : (vtRows (tableHeightsOf rows) bus.forms point pts).length = 6 := by
     simp [vtRows, List.length_zip, vt_tableHeightsOf_length hr, hforms, hF7,
@@ -183,14 +178,14 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     simp only [vtRows]
     rw [List.map_fst_zip (by simp [vt_tableHeightsOf_length hr, hforms, hF7,
       LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, tables])]
-  have hpts : (termsPure (powers (σ (.n (val% «verify_tables» "challenge@2"))) nTrees) pts.reverse
+  have hpts : (termsPure (powers (σ (.n (val% «verify_tables» "challenge@1"))) nTrees) pts.reverse
       (List.zip (vtRows (tableHeightsOf rows) bus.forms point pts) evs) 0 []).1 =
       σ (.n (val% «verify_tables» "claim")) := by
     rw [hforms]
     exact vt_asm_final hμ Lm hrd h bc hbc hz hmu hml hE hidxc hlm hr hτ hkb hwl16 hW hgn hτn hnm hpl
       hcprod hpeq hchi
   -- the table phase
-  have hξ : s0.squeeze.1 = σ (.n (val% «verify_tables» "challenge@2")) := hxi.symm
+  have hξ : s0.squeeze.1 = σ (.n (val% «verify_tables» "challenge@1")) := hxi.symm
   have htot : bus.totals = [σ (.n (val% «verify_tables» "bus_table_total[0]")), σ (.n (val% «verify_tables» "bus_table_total[1]")),
       σ (.n (val% «verify_tables» "bus_table_total[2]"))] := by
     simp only [hbus, vtBus, hv3, List.getD_cons_zero, List.getD_cons_succ]
@@ -227,10 +222,9 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
       (powers s0.squeeze.1 nTrees) bus.forms σ := by
     rw [hpc, htc, ← hrm]
     rfl
-  refine ⟨vtFreshWords σ ++ (ys ++ [σ (.n (val% «verify_tables» "x@9"))]) ++ (xs ++ vtEvs σ),
-    (vtEvalFs SN σ).squeeze.2.state, rows, bus, bus.claims ++ tclaims ++ pclaims, hr, ?rowsRead,
-    ?dimsRead, ?h31, ?xsRead, ⟨slots, rfl, hbcp, rfl⟩, ?run, ?len, ?pool, ?cew, ?pipool, ?tctx,
-    ?tok, ?cur⟩
+  refine ⟨vtFreshWords σ ++ (xs ++ vtEvs σ), (vtEvalFs SN σ).squeeze.2.state, rows, bus,
+    bus.claims ++ tclaims ++ pclaims, hr, ?rowsRead, ?dimsRead, ?h31, ?xsRead, rfl, ?run, ?len,
+    ?pool, ?cew, ?pipool, ?tctx, ?tok, ?cur⟩
   case rowsRead =>
     intro t ht
     have ht7 : t < 6 := by simpa [hr] using ht
@@ -245,29 +239,22 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
     exact hτ31 t (List.mem_range.mp ht)
   case xsRead =>
-    have hl14 : (vtFreshWords σ ++ (ys ++ [σ (.n (val% «verify_tables» "x@9"))])).length = 15 := by
-      simp [hysl, vtFreshWords]
-    refine vt_readsAt_append (vt_readsAt_append hfr ?_) (vt_readsAt_append ?_ ?_)
-    · rw [show (vtFreshWords σ).length = 8 from rfl]; exact hys
-    · rw [hl14, show σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 15 =
-          σ (.n (val% «verify_tables» "cursor@4")) * gen by rw [hcur4]; ring]
-      exact hxs
+    refine vt_readsAt_append hfr (vt_readsAt_append ?_ ?_)
+    · rw [show (vtFreshWords σ).length = 6 from rfl]; exact hxs
     · intro k hk
       simp only [vtEvs, List.length_map, List.length_range] at hk
       simp only [vtEvs, List.getElem_map, List.getElem_range]
-      rw [hl14, show σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 15 * gen ^ xs.length =
-          σ (.n (val% «verify_tables» "cursor@5")) by rw [h2647, hcur4, hxl]; ring]
+      rw [show (vtFreshWords σ).length = 6 from rfl, hxl, ← h2647]
       exact (vt_eval h.toF hk).1
   case run =>
     intro ev hev
-    have hbv : BytecodeAt ev L.bytecode (point.take L.logBytecode ++ slots) (σ (.n (val% «verify_tables» "x@9"))) := by
+    have hbv : BytecodeAt ev L.bytecode (point.take L.logBytecode ++ slots) (σ (.n (val% «verify_tables» "x@6"))) := by
       rw [← hbvr]; exact hev
-    have hBR := vt_busRest_run ev L weights (σ (.n (val% «verify_tables» "beta"))) point values [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] rfl
-      (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "x@9"))) slots
-      ([σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7")), σ (.n (val% «verify_tables» "x@8"))] ++ ys ++ [σ (.n (val% «verify_tables» "x@9"))]) ⟨S0, []⟩ s0 hsh hbv
+    have hBR := vt_busRest_run ev L slots (σ (.n (val% «verify_tables» "beta"))) point values [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] rfl
+      (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) ⟨S0, []⟩ hbv
     unfold tablesSeg
     exact RunsTo.of_eq (hBR.bind (hTP.bind (hPI.bind (runsTo_ret _ _)))) rfl
-      (by simp [vtFreshWords]) (by simp only [hbus, htc, hpc, List.append_assoc]) rfl
+      (by simp [vtFreshWords]) (by simp only [hbus, htc, hpc, List.append_assoc, ← hwd]) rfl
   case len => rw [hcl]; exact hAC.1
   case pool => rw [hcl]; exact hAC.2.1
   case cew => rw [hcl, hcew]; exact hAC.2.2.1
@@ -275,9 +262,9 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
   case tctx => rw [hcl, hgz, hrmr]; exact hAC.2.2.2.2
   case tok => exact hSF
   case cur =>
-    rw [hcur', h2647, hcur4]
-    simp only [List.length_append, vtEvs, List.length_map, List.length_range, hxl, hysl,
-      show (vtFreshWords σ).length = 8 from rfl, List.length_cons, List.length_nil, pow_add]
+    rw [hcur', h2647]
+    simp only [List.length_append, vtEvs, List.length_map, List.length_range, hxl,
+      show (vtFreshWords σ).length = 6 from rfl, pow_add]
     ring
 
 end

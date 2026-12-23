@@ -66,7 +66,6 @@ pub enum VerifierError {
     /// The GKR layer whose children do not match its sumcheck.
     GkrLayer(usize),
     BusCountZero,
-    BytecodeShare,
     BytecodeValue,
     TableSumcheckTerminal,
     AnnouncedTableSizes,
@@ -96,7 +95,6 @@ impl std::fmt::Display for VerifierError {
             Self::ProofNotConsumed => "proof longer than the protocol reads",
             Self::GkrLayer(layer) => return write!(f, "GKR layer {layer}: children do not match the sumcheck"),
             Self::BusCountZero => "a bus count is zero",
-            Self::BytecodeShare => "bytecode sumcheck terminal mismatch",
             Self::BytecodeValue => "bytecode evaluation mismatch",
             Self::TableSumcheckTerminal => "table sumcheck terminal mismatch",
             Self::AnnouncedTableSizes => "invalid announced table sizes",
@@ -176,7 +174,8 @@ pub struct Summary {
     pub log_memory: usize,
     pub table_rows: Vec<u64>,
     pub log_inv_rate: usize,
-    /// Where the bus's bytecode sumcheck leaves the stacked bytecode, `(zeta_low, r)`. Its value there is the claim an aggregate defers.
+    /// The stacked bytecode's point, `(zeta_low, a)`, `a` the fingerprint's slot point. Its value there is the claim an
+    /// aggregate defers.
     pub bytecode_point: Vec<E>,
     /// The positions of the scalars the Keccak reduction reads, in [`Read::scalars`].
     pub keccak_scalars: Range<usize>,
@@ -247,18 +246,13 @@ pub fn verify_keccak_batch(
     transcript.finish().map(drop)
 }
 
-/// Variables of the word index the KECCAK table's claims are batched by: the output words at 0, the input words from
-/// [`KECCAK_INPUT_BASE`].
-pub const KECCAK_WORD_BITS: usize = 7;
-pub const KECCAK_INPUT_BASE: usize = 48;
-const _: () = assert!(OUTPUT_WORDS <= KECCAK_INPUT_BASE && KECCAK_INPUT_BASE + INPUT_WORDS <= 1 << KECCAK_WORD_BITS);
-
 /// The KECCAK table's claims at its point on the output words, `out`, and the input words, `input`, as one claim on the
-/// output's bits and one on the input words, batched by an `eq` table over [`KECCAK_WORD_BITS`] challenges: what the
-/// Keccak reduction takes. Each is its weights, per bit and per word, and its value.
+/// output's bits and one on the input words, batched by the powers of one challenge `r_word`, output word `w`
+/// weighing `r_word^w` and input word `v` weighing `r_word^(OUTPUT_WORDS + v)` (§sec:e2e-keccak): what the Keccak
+/// reduction takes. Each is its weights, per bit and per word, and its value.
 fn keccak_claims(transcript: &mut Transcript, out: &[E], input: &[E]) -> [(Vec<E>, E); 2] {
-    let weights = eq_kernel(&transcript.samples(KECCAK_WORD_BITS));
-    let (w_out, w_in) = (&weights[..OUTPUT_WORDS], &weights[KECCAK_INPUT_BASE..][..INPUT_WORDS]);
+    let weights = powers(transcript.sample(), OUTPUT_WORDS + INPUT_WORDS);
+    let (w_out, w_in) = weights.split_at(OUTPUT_WORDS);
     [
         (output_weights(w_out), dot(w_out, out)),
         (w_in.to_vec(), dot(w_in, input)),

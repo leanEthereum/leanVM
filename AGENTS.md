@@ -34,7 +34,7 @@ Everything else, leaves first (the shared crates):
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers and the leanVM verifier, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
 Rules:
 
@@ -49,6 +49,7 @@ Rules:
 - **A change to `formal/Spec`, `formal/Security` or `formal/Bridge`**: their line counts in `README.md`'s "formal verification" table, which `python3 formal/tools/loc.py` prints (`--check` compares them).
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: the prover, the three verifiers, `formal/`.
+- **`crates/verifier`'s verdict or the proof's bytes**: the port `formal/Bridge/rustc_vm/vm`, its pinned assembly (`formal/Bridge/rustc_vm/build.sh --pin`) and the machine-code proofs (`formal-vm-asm-repair`). Until the port is in sync, the machine-code theorems do not establish correctness against the changed verifier, and the Linux bindings can reject proofs it accepts.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The guest or the Lean back end** (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, `formal/Proofs/lean_vm/LeanVM/Compiler/`): if the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`. An edit that only moves its source lines, or a changed Rust placeholder, changes the compiled guest too: `formal/Proofs/lean_vm/scripts/guest-artifact --digest`.
 - **A test program** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`: `Basic.lean` with its public input and streams, `Vm.lean`, `Chain.lean`, `Fixes.lean`): its compilation and inputs (`crates/zkdsl/tests/compiled/<name>.txt`, `.inputs`), written by `lake exe guest-backend export programs`; the counts in `tests/LeanVMTests/Programs/Run.lean` and `crates/zkdsl/tests/suite/inputs.rs`.
@@ -118,6 +119,8 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 2. **Lean**, `formal/Spec/Verifier/` (its constants in `formal/Spec/Verifier/Parameters.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
 3. **Recursive**, the guest, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`.
 
+A fourth implementation, not a fourth reference: `formal/Bridge/rustc_vm/vm`, a `no_std`, allocation-free port of `crates/verifier` that takes the program prepared once. `formal/Proofs/lean_vm_asm` proves the assembly the pinned rustc emits from it against the Lean verifier, and the bindings run that assembly on Linux x86-64 and AArch64 (`bindings/proved_vm`); on other targets they run `crates/verifier`.
+
 Security and Fiat-Shamir:
 
 - Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the PCS an error is `N/|E|`, `N < 2^64` and `|E| = 2^192`, so only the WHIR queries grind (`QUERY_GRINDING_BITS`).
@@ -174,6 +177,7 @@ Procedures for agents, in `.agents/skills/`:
 | write, refactor or golf a Lean proof | `formal-proofs` |
 | repair the Lean proofs after a change | `formal-repair` |
 | repair the assembly-level signature proofs after a change | `formal-sig-asm-repair` |
+| repair the assembly-level leanVM verifier proofs after a change | `formal-vm-asm-repair` |
 
 ## Env knobs
 

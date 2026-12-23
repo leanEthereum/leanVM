@@ -42,7 +42,7 @@ structure VsSlotsHon {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   vt0 : (outs.getD 7 ([], [])).1.getD 0 0 = ptr (stAt (outs.getD 7 ([], [])) 0)
   vt1 : (outs.getD 7 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs)
   vt5 : (outs.getD 7 ([], [])).1.getD 5 0 = ptr (ChildSegs.cE S bs)
-  out : ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ own.getD 10 [] ++ [(outs.getD 7 ([], [])).1.getD 3 0])
+  out : ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ own.getD 7 [] ++ [(outs.getD 7 ([], [])).1.getD 3 0])
 
 /-- **`verify_sub`'s body's facts on an honest child.** -/
 theorem vsBodyOk_hon {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
@@ -58,7 +58,7 @@ theorem vsBodyOk_hon {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
       OutsOk (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs) →
-      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n 2112) = S.target) ∧
+      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n 1976) = S.target) ∧
       VsReadsIn (vsWo 0 (vsBases fs fp) (vsRunsAt cert fp) outs) args (S.hs.map Hints.count)
         (fun i ↦ RegionL Lin i ∨ RegionL (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) i ∨
           outRegion (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs i) ∧

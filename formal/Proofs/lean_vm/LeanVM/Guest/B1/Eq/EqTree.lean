@@ -27,6 +27,7 @@ import Mathlib.Tactic.IntervalCases
   (`r_t`, `1 + r_t`, then five values per word of the previous level).
 * `eqtree_sound`: with the point's words `rs` at `p` from `po`, level `t ≤ n` holds
   `eqKernel (rs.take t)` at `out[2^t - 2 ..]` (`eqKernel`), in particular the last level.
+* `eqtreeT_last`: the last level, `eqKernel rs` at `out[2^n - 2 ..]`, from the statements' run.
 -/
 
 namespace LeanVM.Guest.B1
@@ -263,6 +264,17 @@ theorem eqtreeT_complete {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (
         rw [e2, ← hhi, Nat.add_assoc]
         have hp2 : 2 ^ (t + 1) = 2 * 2 ^ t := by ring
         exact hout (t + 1) (by omega) (by omega) (2 ^ t + i) (by omega)
+
+/-- An `eqtree`'s last level: from the point's words `rs` at `p` (from `po`), the weights
+`eqKernel rs` at `o` from `2^n - 2`. -/
+theorem eqtreeT_last {C : CallRel} {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (hrs : rs.length = n)
+    (hpt : ∀ t < n, LoadHolds rd (σ p) (po + t) (rs.getD t 0)) {next : Prop}
+    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (eqtreeT p o po b n) next kret) :
+    (∀ i < 2 ^ n, LoadHolds rd (σ o) (2 ^ n - 2 + i) ((eqKernel rs).getD i 0)) ∧ next := by
+  obtain ⟨hA, hnx⟩ := (holdsList_atoms (eqtreeT_atoms p o po b n) next kret).1 h
+  refine ⟨fun i hi ↦ ?_, hnx⟩
+  have := eqtree_sound hn hA hrs hpt n hn le_rfl i hi
+  rwa [show rs.take n = rs by rw [← hrs]; exact List.take_length] at this
 
 end
 end LeanVM.Guest.B1

@@ -294,7 +294,7 @@ local notation "σv" => vtσ rd w args
 /-- **A side's ranks, honestly**: rank `r` reads group `g^(gi r)`, its key `key r` and size
 `g^(S r)`; the keys descend by `g^(d+1)`, `d < RANK_KEY_BOUND`; the bases hold the sizes' prefix sums. Every
 rank's statements hold and give `VtRankFacts`, the running offset the prefix sum. -/
-theorem side_ok (hl : args.length = 17) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : ℕ}
+theorem side_ok (hl : args.length = 16) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : ℕ}
     (hv : 30 ≤ v0) (hm : 1 ≤ m)
     (h0 : stmtsEqb (vtRank0T v0 R0 s) ((vtAt p0).take (vtRank0T v0 R0 s).length) = true)
     (hr : ∀ r < m, 1 ≤ r →

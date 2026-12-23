@@ -1,8 +1,8 @@
 # usage: python3 -I genbglue.py > ../../LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
 # verify_tables' bus sides outside the selectors (statements 809 ..< 2288 of the guest): one
 # lemma per slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
-# block_index_mle, bc_point and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls, the
-# bytecode share's value and its closing check) and the KECCAKs' cells' top limbs taken as hypotheses.
+# block_index_mle and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls) and the KECCAKs'
+# cells' top limbs taken as hypotheses.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
@@ -16,28 +16,20 @@ BIM = [int(m.group(1)) for _, s in flat for m in [re.match(r'\.atom \(\.hint \(\
 assert len(BIM) == 1, BIM
 BIM = BIM[0]
 # the reads by kind: fp_w's slots, the pooled claims, the push blocks' index MLEs, the cursor's words (the
-# framework values and the bytecode share's first three), bc_point, the GKR leaves
+# framework values and the bytecode value), the GKR leaves
 _NIDX = 1 + max(int(m.group(1)) for _, s in flat for m in [re.match(r'\.atom \(\.load \(\.n \d+\) \(\.n %d\) (\d+)\)$' % BIM, s)] if m)
 LIMS = {'hw': (P['fp_w'], const('N_TUPLE_SLOTS')), 'hpool': (P['claim_pool'], const('N_BUS_CLAIMS')), 'hidx': (BIM, _NIDX),
-        'hcur': (P['cursor'], const('N_FRESH') + 3), 'hpt': (P['bc_point'], const('N_TUPLE_BITS')),
+        'hcur': (P['cursor'], const('N_FRESH') + 1),
         'hleaves': (P['gkr_leaves'], const('N_GKR_SIDES'))}
 READ = {p: (nm, n) for nm, (p, n) in LIMS.items()}
 HYP = {nm: (f, LIMS[nm][0], LIMS[nm][1]) for nm, f in
-       (('hw', 'W'), ('hpool', 'P'), ('hidx', 'Q'), ('hcur', 'C'), ('hpt', 'T'), ('hleaves', 'G'))}
-
-
-def _defpos(name):
-    """The statement defining the value the proofs cite by `val%` (`Data/ValNames`)."""
-    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest', 'Data',
-                          'ValNames', 'verify_tables.lean')).read()
-    v = int(re.search(r'namespace V\n.*?abbrev «verify_tables/%s» : Nat := (\d+)' % re.escape(name), t, re.S).group(1))
-    return min(k for k, x in enumerate(top) if re.match(r'\.atom \(\.\w+ \(\.n %d\)' % v, x))
+       (('hw', 'W'), ('hpool', 'P'), ('hidx', 'Q'), ('hcur', 'C'), ('hleaves', 'G'))}
 
 
 def _slices():
     """The bus sides' glue: from `block_index_mle`'s allocation to the count side's total, less the selectors'
     windows (each framework block's `block_selector` window, `vtFwSelT`; each table block's, `vtSelT`), cut where
-    the bytecode share's first round ends (`bc_msg[2]`) and where the totals start (`beta_1`)."""
+    the totals start (`beta_1`)."""
     from gensel import main as sel_rows
     from gentotal import LO, HI
     a = [k for k, x in enumerate(top) if re.match(r'\.atom \(\.hint \(\.alloc \(\.n %d\) ' % BIM, x)][0]
@@ -50,7 +42,7 @@ def _slices():
     for (b, p, w, t, prev) in push + count:
         wins.append((p, p + 5 + (prev is not None)))
     wins.sort()
-    cuts = sorted({_defpos('bc_msg[2]'), LO})
+    cuts = [LO]
     out, cur = [], a
     for lo, hi in wins + [(HI + 1, HI + 1)]:
         assert cur <= lo, (cur, lo, hi)
@@ -122,7 +114,7 @@ for a, b in SLICES:
     else:
         body = f'  exact vt_blockR hl {a} {b - a} [] (by decide +kernel) (fun _ h ↦ absurd h (by simp))\n'
     H = ''
-    for nm in ['hw', 'hpool', 'hidx', 'hcur', 'hpt', 'hleaves']:
+    for nm in ['hw', 'hpool', 'hidx', 'hcur', 'hleaves']:
         if nm in used:
             f, p, n = HYP[nm]
             H += f'{{{f} : ℕ → E}}\n    ({nm} : ∀ i < {n}, LoadHolds rd (vtσ rd wo args (.n {p})) i ({f} i)) '

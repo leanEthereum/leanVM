@@ -29,16 +29,16 @@ candidate:
 
 1. the bus phase and the table sumcheck (`busTableSpec_leanIsa`), from the commitment's doom read
    on the candidates `toI '' S` to the table seam (`TablePost`); the lead is the fingerprint
-   challenges' `L · 2^μ_bus / |E|`;
+   challenges' `L · 2^(μ_bus + 2) / |E|`;
 2. at the table sumcheck's point (`tablePost_pubPre`), the public input (`pubPhaseSpec`), whose
-   challenge is one group with the Keccak phase's batching challenges and segment challenge
-   (`pubLead L = 9L/|E|`);
+   challenge is one group with the Keccak phase's batching challenge and segment challenge
+   (`pubLead L = 64L/|E|`);
 3. the Keccak reduction (`keccakPhaseSpec`), ending in `KeccakOut`: no candidate meets the claims
    left with true slices, which is `FrontPost`. Its slices are followed by ring switching's group,
    the follower's lead `T`.
 
 Every group's error is `N/|E|` with `N ≤ 2^64` (`div_card_le_εmsg`): the fingerprint challenges'
-`N = L · 2^μ_bus ≤ 2^12 · 2^41` (`μBus_le_of_admissible`) is the largest (`frontErrors`).
+`N = L · 2^(μ_bus + 2) ≤ 2^12 · 2^43` (`μBus_le_of_admissible`) is the largest (`frontErrors`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -141,13 +141,13 @@ theorem unitError_eq (L : ℕ) : unitError L = (L : ℝ≥0∞) / Fintype.card E
 theorem errE_eq (L d : ℕ) : (L : ℝ≥0∞) * KeccakGkr.errE d = ((L * d : ℕ) : ℝ≥0∞) / Fintype.card E := by
   rw [KeccakGkr.errE, ← div_eq_mul_inv, mul_div_card]
 
-/-- The Keccak phase's lead: the batching challenges and the segment challenge. -/
-noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 8
+/-- The Keccak phase's lead: the batching challenge and the segment challenge. -/
+noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 63
 
 /-- The public input's lead: its challenge, then the Keccak phase's lead, one group. -/
 noncomputable abbrev pubLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakLead L
 
-theorem pubLead_eq (L : ℕ) : pubLead L = ((L * 9 : ℕ) : ℝ≥0∞) / Fintype.card E := by
+theorem pubLead_eq (L : ℕ) : pubLead L = ((L * 64 : ℕ) : ℝ≥0∞) / Fintype.card E := by
   rw [pubLead, keccakLead, coe_overE_E, mul_div_card, errE_eq, div_card_add]
   congr 2
   ring
@@ -211,11 +211,11 @@ theorem le_εmsg {x : ℝ≥0∞} {N : ℕ} (hx : x = (N : ℝ≥0∞) / Fintype
   hx ▸ div_card_le_εmsg hN
 
 /-- **The front phases' errors on at most `L ≤ 2^12` candidates**, each within `2^-128`; the
-largest, the fingerprint challenges', is `L · 2^μ_bus / |E| ≤ 2^53/|E|`. -/
+largest, the fingerprint challenges', is `L · 2^(μ_bus + 2) / |E| ≤ 2^55/|E|`. -/
 theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
     abError (leanIsaInstance prog s) L < 1 ∧ abError (leanIsaInstance prog s) L + 0 ≤ εmsg ∧
     roundError L 4 ≤ εmsg ∧ interpLead L 2 (lambdaError L) ≤ εmsg ∧
-    lambdaError L + 0 ≤ εmsg ∧ roundError 1 2 + 0 ≤ εmsg ∧ roundError L 3 ≤ εmsg ∧
+    lambdaError L + 0 ≤ εmsg ∧ roundError L 3 ≤ εmsg ∧
     pubLead L ≤ εmsg ∧
     xiError L + sumcheckLead
       (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) (pubLead L) ≤
@@ -223,20 +223,19 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
     (L : ℝ≥0∞) * KeccakGkr.errE 92 ≤ εmsg ∧ (L : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmsg ∧
     (L : ℝ≥0∞) * KeccakGkr.errE 2 + (L : ℝ≥0∞) * KeccakGkr.errE 2 ≤ εmsg := by
   have hab : abError (leanIsaInstance prog s) L =
-      ((L * 2 ^ (leanIsaInstance prog s).μBus : ℕ) : ℝ≥0∞) / Fintype.card E := by
+      ((L * 2 ^ ((leanIsaInstance prog s).μBus + 2) : ℕ) : ℝ≥0∞) / Fintype.card E := by
     rw [abError, coe_overE_E, mul_div_card]
-  have hμ : L * 2 ^ (leanIsaInstance prog s).μBus ≤ 2 ^ 64 :=
-    (Nat.mul_le_mul hL (Nat.pow_le_pow_right (by norm_num) (μBus_le_of_admissible hs))).trans
-      (by norm_num)
+  have hμ : L * 2 ^ ((leanIsaInstance prog s).μBus + 2) ≤ 2 ^ 64 :=
+    (Nat.mul_le_mul hL (Nat.pow_le_pow_right (by norm_num)
+      (Nat.add_le_add_right (μBus_le_of_admissible hs) 2))).trans (by norm_num)
   have habε : abError (leanIsaInstance prog s) L ≤ εmsg := le_εmsg hab hμ
   refine ⟨habε.trans_lt εmsg_lt_one, by rwa [add_zero], le_εmsg (roundError_eq L 4) (by omega),
-    ?_, ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (pubLead_eq L) (by omega), ?_,
+    ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (pubLead_eq L) (by omega), ?_,
     le_εmsg (errE_eq L 92) (by omega), le_εmsg (errE_eq L 3) (by omega), ?_⟩
   · rw [interpLead_eq, Nat.cast_two, unitError_eq, lambdaError_eq, ← Nat.cast_two,
       mul_div_card, div_card_add]
     exact le_εmsg rfl (by omega)
   · rw [add_zero]; exact le_εmsg (lambdaError_eq L) (by omega)
-  · rw [add_zero]; exact le_εmsg (roundError_eq 1 2) (by norm_num)
   · have hn : (verifierLayout prog s).tableLogHeights.foldl max 0 ≠ 0 := by
       rw [rounds_leanIsa prog s (fl := some (keccakRegion prog s))]
       show (leanIsaInstance prog s).τmax ≠ 0
@@ -284,7 +283,7 @@ noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL 
       (FrontPost prog s S) εmsg (keccakLead L) T :=
   have he := frontErrors (prog := prog) (s := s) hs hL
   (Sound.Spec.retInv (keccakPhaseSpec prog s (CS prog s S) (fun _ _ _ ↦ rfl) (L₀ := L) (fun _ ↦ hSL) hT
-      he.2.2.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2.2.2.2 claims)
+      he.2.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2.2.2 claims)
     (fun r ↦ r.1.length ≤ claims.length) (retOK_keccakPhase _ claims)).mono (fun _ h ↦ h)
     (fun r h ⟨⟨⟨hpl, hsl⟩, hD⟩, hlen⟩ ↦ by
       refine ⟨hpl, hsl, by simp only [maxStackedClaims]; omega, fun q hq hG ↦ hD q hq ⟨hG.1, ?_⟩⟩
@@ -362,8 +361,7 @@ noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hSL : S.
   Spec.congr (by simp only [frontProg, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]) <|
     ((Sound.Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
         (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hSL) he.1 he.2.2.1
-        he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1
-        he.2.2.2.2.2.2.2.2.1)
+        he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1)
       (fun cl ↦ cl.length ≤ 209) (fun l a h ↦ retOK_busTable _ _ l a h)).mono
       (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))

@@ -19,15 +19,15 @@ import LeanVM.Protocol.EndToEnd.Complete.Flushes
 import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The bus phase
 
 The verifier program's bus phase (`verifyBusBalance`, `crates/verifier/src/bus.rs` at
 leanVM), against the honest prover of a stack `q`
-satisfying the leanISA instance's relation with honest padding (`M3Honest`). The prover passes
-the grind for the push tree's depth, then receives the fingerprint: sixteen slot weights `w` and
-`β`.
+satisfying the leanISA instance's relation with honest padding (`M3Honest`). The prover receives
+the fingerprint: the slot point `a`, whose slot weights are `w = eq_kernel(a)`, and `β`.
 
 **The leaves.** Each side of the bus is a grand product over the cube of `2^D` leaves, `D` the
 push side's depth (`busDepth`), every block placed where `bus_layout` places it (`stackLeaves`):
@@ -42,9 +42,10 @@ they are the fingerprints of the instance's push and pull tuples (`prod_framewor
 `prod_tables`), which a balanced bus permutes. `prod_countLeaves_ne_zero`: the count root is
 nonzero when every count cell is. The GKR is fork A's honest prover (`hGkr`,
 `follows_verifyGkrGrandProducts`); after it the prover sends the memory limbs' and the two
-finalize counts' extensions at the point (`memVals`, `mfVal`, `bfVal`), then proves the program's
-share of the bytecode leaf (`hShare`, `Complete.BusShare`), whose value the deployed verifier
-checks itself after the stacked opening (`Complete.Assemble`).
+finalize counts' extensions at the point (`memVals`, `mfVal`, `bfVal`), then the program's share
+of the bytecode leaf (`bcShare`), which is the stacked bytecode's value at `(z, a)`
+(`bcShare_eqKernel`, `Complete.BusShare`), checked by the deployed verifier itself after the
+stacked opening (`Complete.Assemble`).
 
 **The result** (`honestBus`, `busGood_honestBus`): its four framework claims are true, its bytecode
 value is the bytecode's at its point, its forms are the fold `accumulateSide` makes of the blocks,
@@ -722,26 +723,26 @@ end Honest
 
 /-! ## The honest prover -/
 
-/-- **The honest prover of the bus phase**: receive the sixteen slot weights `w` and `β`, run the
-honest GKR over the three sides' leaves, send the memory limbs' and the two finalize counts'
-extensions at the bus point, then prove the program's share of the bytecode leaf; return the
-verifier's bus result. -/
+/-- **The honest prover of the bus phase**: receive the slot point `a` and `β`, the slot weights
+`w = eq_kernel(a)`, run the honest GKR over the three sides' leaves, send the memory limbs' and
+the two finalize counts' extensions at the bus point, then the program's share of the bytecode
+leaf; return the verifier's bus result. -/
 noncomputable def hBus (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
     Script BusResult :=
-  (Script.sampleN (2 ^ busBits)).bind fun w ↦ Script.sampleE.bind fun beta ↦
+  (Script.sampleN busBits).bind fun a ↦ Script.sampleE.bind fun beta ↦
+  let w := eqKernel a
   (hGkr (busDepth prog s) (pushLeaves prog s q w beta) (pullLeaves prog s q w beta)
     (countLeaves prog s q)).bind fun g ↦
   (Script.sendList (memVals prog s q g.2.1)).bind fun _ ↦
   (Script.sendE (mfVal prog s q g.2.1)).bind fun _ ↦
   (Script.sendE (bfVal prog s q g.2.1)).bind fun _ ↦
-  (hShare prog w (g.2.1.take prog.logSize)).bind fun sh ↦
-  .ret (honestBus prog s q w beta g.2.1 sh.2.1)
+  (Script.sendE (bcShare prog w (g.2.1.take prog.logSize))).bind fun _ ↦
+  .ret (honestBus prog s q w beta g.2.1 (g.2.1.take prog.logSize ++ a))
 
 attribute [local irreducible] Follows in
 /-- **Perfect completeness of the bus phase.** For a stack satisfying the leanISA instance's
 relation, the honest prover follows the verifier program's bus phase at the verifier's layout:
-every `require` holds (the shared root, the nonzero count root, the bytecode share's last round),
-and the result is true (`BusGood`): true framework claims, totals that are the true totals of the
+every `require` holds (the shared root, the nonzero count root), and the result is true (`BusGood`): true framework claims, totals that are the true totals of the
 forms, and the bytecode's value at its point. -/
 theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
     {q : Column (leanIsaμ prog s)} (hq : M3Honest (inst prog s) input q) (cs : Commits) :
@@ -750,15 +751,17 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
   obtain ⟨⟨hbal, hcnt, -, -⟩, hP⟩ := hq
   rw [verifyBusBalance_eq, busLayout_depth_verifier, hBus]
   simp only [VerifierProgram.require, VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs₁ a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs (2 ^ busBits))
+  refine Follows.bind (fun cs₁ r b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs busBits)
   obtain ⟨rfl, rfl, hlen⟩ := h
-  have hlen' : a.length = 16 := hlen
+  have hr : r.length = 4 := hlen
+  have hlen' : (eqKernel r).length = 16 := by rw [eqKernel_length, hr]; rfl
   refine Follows.bind (fun cs₂ c c' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE cs₁)
   obtain ⟨rfl, rfl⟩ := h
   refine Follows.bind (fun cs₃ g g' h ↦ ?_) _ _ _
-    (follows_verifyGkrGrandProducts (busDepth prog s) _ _ _ (length_pushLeaves prog s q a c)
-      (length_pullLeaves prog s q a c) (length_countLeaves prog s q)
-      (prod_push_eq_pull prog s q hbal a hlen' c) cs₂)
+    (follows_verifyGkrGrandProducts (busDepth prog s) _ _ _
+      (length_pushLeaves prog s q (eqKernel r) c)
+      (length_pullLeaves prog s q (eqKernel r) c) (length_countLeaves prog s q)
+      (prod_push_eq_pull prog s q hbal (eqKernel r) hlen' c) cs₂)
   obtain ⟨rfl, rfl, hcr, hpl, htv⟩ := h
   have hne : g.1 ≠ 0 := hcr ▸ prod_countLeaves_ne_zero prog s q hcnt
   simp only [hne, ne_eq, not_false_eq_true, ↓reduceIte, VerifierProgram.ret_bind]
@@ -771,20 +774,17 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
   obtain ⟨rfl, rfl⟩ := h
   have hz : (g.2.1.take prog.logSize).length = prog.logSize :=
     length_take_of_le (hpl ▸ logSize_le_busDepth prog s)
-  change Follows _ _ ((bytecodeShare a (g.2.1.take prog.logSize)).bind _) cs₇
-  refine Follows.bind (fun cs₈ sh sh' h ↦ ?_) _ _ _
-    (follows_bytecodeShare prog a _ hlen' hz cs₇)
-  obtain ⟨rfl, rfl, hsh, hval⟩ := h
-  obtain ⟨share, bp, value⟩ := sh
-  simp only at hsh hval ⊢
-  subst hsh hval
-  have heq : honestBus prog s q a c g.2.1 bp = busOut (verifierLayout prog s) a c g.2.1 g.2.2
-      (memVals prog s q g.2.1) (mfVal prog s q g.2.1) (bfVal prog s q g.2.1)
-      (bcShare prog a (g.2.1.take prog.logSize)) bp
-      (multilinearEval ((bytecodeWords prog).map ofK) bp) := by
-    rw [honestBus, htv]
+  refine Follows.bind (fun cs₈ _ value h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₇)
+  obtain ⟨rfl, rfl⟩ := h
+  have heq : honestBus prog s q (eqKernel r) c g.2.1 (g.2.1.take prog.logSize ++ r) =
+      busOut (verifierLayout prog s) (eqKernel r) c g.2.1 g.2.2 (memVals prog s q g.2.1)
+        (mfVal prog s q g.2.1) (bfVal prog s q g.2.1)
+        (bcShare prog (eqKernel r) (g.2.1.take prog.logSize)) (g.2.1.take prog.logSize ++ r)
+        (bcShare prog (eqKernel r) (g.2.1.take prog.logSize)) := by
+    rw [honestBus, htv, ← bcShare_eqKernel prog _ r hz hr]
     rfl
-  exact Follows.ret_ret ⟨rfl, heq, heq ▸ busGood_honestBus prog s q hP a hlen' c g.2.1 bp hpl⟩
+  exact Follows.ret_ret ⟨rfl, heq, heq ▸ busGood_honestBus prog s q hP (eqKernel r) hlen' c
+    g.2.1 (g.2.1.take prog.logSize ++ r) hpl⟩
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

@@ -73,7 +73,7 @@ theorem rho_kidOk (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
       fun _ _ ↦ True := fun _ ↦
   ⟨fun ht ↦
     have ht' : decide (S.τ ≠ 0) = true := ht
-    rho_completeAt (Nat.pos_of_ne_zero (of_decide_eq_true ht')) hτ64 S.kPt hτ (vb bs 13) (vb bs 8) hT κ,
+    rho_completeAt (Nat.pos_of_ne_zero (of_decide_eq_true ht')) hτ64 S.kPt hτ (vb bs 13) (vb bs 9) hT κ,
     fun hf ↦ by
       have hf' : decide (S.τ ≠ 0) = false := hf
       have h0 : S.τ = 0 := of_not_not (of_decide_eq_false hf')
@@ -84,7 +84,7 @@ theorem rho_kidOk (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
 /-- **`keccak_claims`** from the run `verify_tables` returned. -/
 theorem kc_kidOk (hfit : Lift.RunsFit fs cert) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
     (Q : VsKidSlots) :
-    KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims» + 7) fun _ _ ↦ True :=
+    KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims») fun _ _ ↦ True :=
   fun pv ↦ ⟨fun _ ↦ keccak_claims_completeAt fs cert hfit κ S.vtSt (by simp [kOuts]) (by simp [kIns])
     (stAt (vtRes pv) 0) (S.cL bs) (vb bs 14), fun hf ↦ nomatch hf⟩
 

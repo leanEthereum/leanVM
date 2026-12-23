@@ -7,11 +7,10 @@ public import Spec.Prover.Columns
 # The bus phase, executable
 
 The prover of `verifyBusBalance` from the instance's columns `cols` (by global column number):
-the fingerprint, sixteen slot weights and `β`; the three sides' leaves filled
+the fingerprint, the slot weights `eq(a⃗, ·)` and `β`; the three sides' leaves filled
 straight into arrays, each side's blocks end to end in `stackOffsets`' order (`stackA`) and padded
 with ones; the batched GKR over the three trees (`gkrA`); the framework
-columns' extensions at the point (`mleK`); the bytecode's share and its sumcheck
-(`bytecodeShareA`).
+columns' extensions at the point (`mleK`); the bytecode's share (`bytecodeShareA`).
 -/
 
 @[expose] public section
@@ -116,21 +115,19 @@ def bytecodeSlotsA (bc : Array K) (logBc : Nat) (low : List E) : Array E :=
   Array.ofFn (n := 2 ^ busBits) fun x ↦
     mleK (bc.extract (x.1 * 2 ^ logBc) ((x.1 + 1) * 2 ^ logBc)) low
 
-/-- **The bytecode's share**: the share `Σ_x w_x·P(low, x)`, the sumcheck over the slot `x`, the
-low bit first (a product of the two tables), then `P(low, r⃗)` at its challenges. -/
+/-- **The bytecode's share** `Σ_x w_x·P(low, x)`, which is `P(low, a⃗)` for `w = eq(a⃗, ·)`. -/
 def bytecodeShareA (w : List E) (slots : Array E) : Script Unit :=
-  (Script.sendE (dot w slots.toList)).bind fun _ ↦
-  (sumcheckBy prodRound prodFold (List.replicate busBits none) (w.toArray, slots)).bind fun r ↦
-    Script.sendE (r.2.2.getD 0 0)
+  Script.sendE (dot w slots.toList)
 
 /-! ## The phase -/
 
-/-- **The bus phase**: the fingerprint (sixteen slot weights and `β`), the leaves, the GKR, the
-framework values at the point, the bytecode's share. -/
+/-- **The bus phase**: the fingerprint (the slot weights `eq(a⃗, ·)` and `β`), the leaves, the GKR,
+the framework values at the point, the bytecode's share. -/
 def busFast (layout : Layout) (cols : Array (Array K)) : Script Unit :=
   let fw := [0, layout.logMemory, layout.logBytecode]
   let D := (busLayout fw layout.push).depth
-  (Script.sampleN (2 ^ busBits)).bind fun w ↦ Script.sampleE.bind fun beta ↦
+  (Script.sampleN busBits).bind fun a ↦ Script.sampleE.bind fun beta ↦
+  let w := eqKernel a
   let pows := powsA gen (2 ^ max layout.logMemory layout.logBytecode)
   let L₀ := stackA (sideLogs fw layout.push) (pushTabA cols layout pows beta w) D
   let L₁ := stackA (sideLogs fw layout.pull) (pullTabA cols layout pows beta w) D

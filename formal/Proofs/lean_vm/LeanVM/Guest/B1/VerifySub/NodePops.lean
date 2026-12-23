@@ -103,9 +103,9 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
       tvt.Valid coreProgram rd
         (([val% «verify_sub» "fs0@2", val% «verify_sub» "cursor@1", val% «verify_sub» "pi_0", val% «verify_sub» "pi_1",
           val% «verify_sub» "zeta", val% «verify_sub» "g_bus_mu", val% «verify_sub» "dims_g", val% «verify_sub» "table_rows",
-          val% «verify_sub» "g_squares", val% «verify_sub» "fp_w", val% «verify_sub» "challenge@18",
+          val% «verify_sub» "g_squares", val% «verify_sub» "fs0@3~7", val% «verify_sub» "challenge@6",
           val% «verify_sub» "claim_pool", val% «verify_sub» "chi", val% «verify_sub» "idx_tab",
-          val% «verify_sub» "gkr_leaves", val% «verify_sub» "bc_point", val% «verify_sub» "stream"].map V.n).map σ)
+          val% «verify_sub» "gkr_leaves", val% «verify_sub» "stream"].map V.n).map σ)
         (((List.range 6).map fun k => V.n ((val% «verify_sub» "fs0@3") + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
       tos.Valid coreProgram rd

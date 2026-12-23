@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.FData
 
-  The statements of the window `x@10 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
+  The statements of the window `x@7 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
   each evaluation's read and limb check, the permutations, and each table's weight division and
   two weight reads; the kernel checks that they and the reads of `fp_w` cover the window, so the
   honest valuation satisfies the window `VtF` (`vtF_of_vsh`). The data `vtAirD` and `vtFTags` are `VtC/FDataD.lean`'s (`scripts/b1c-vt/genfdata.py`).
@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Hon
 public import LeanVM.Guest.CoreData
 
 /-!
-# The window `x@10 ..< air_acc@6+1`
+# The window `x@7 ..< air_acc@6+1`
 
 `VtF rd σ` (`Vt/Base.lean`): every block of statements read inside the window holds. The forms,
 the evaluations and the air terms are stated of it, so they hold of the honest valuation, which
@@ -42,7 +42,7 @@ theorem mem_take_drop_mono {α : Type} {l : List α} {a b n m : ℕ} (h1 : a ≤
   rw [e, e2] at hx
   exact List.take_subset_take_left _ (by omega) (List.mem_of_mem_drop hx)
 
-/-- **The honest window**: statements `x@10 ..< air_acc@6+1` each holding make `VtF`. -/
+/-- **The honest window**: statements `x@7 ..< air_acc@6+1` each holding make `VtF`. -/
 theorem vtF_of_vsh
     (hA : ∀ s ∈ (vtPre.drop vtFLo).take (vtFHi - vtFLo), VSH (coreProgram.Rel rd) rd σ s) :
     VtF rd σ := by
@@ -99,7 +99,7 @@ theorem vtAirT_check : ∀ t < 6,
 
 /-- Evaluation `k`'s statements evaluation alone does not settle. -/
 def vtEvRest (k : ℕ) : List Stmt :=
-  [.atom (.load (.n (vtEvB k)) (.n (val% «verify_tables» "cursor@5")) k),
+  [.atom (.load (.n (vtEvB k)) (.n (val% «verify_tables» "cursor@2")) k),
     .atom (.assertInK (.n (vtEvB k + 3)) (.n (vtEvB k + 3)))]
 
 /-- A read of `fp_w`. -/
@@ -135,12 +135,12 @@ theorem not_mem_vtSL {p : ℕ} (h : noStoreB p = true) (d : V) (off : ℕ) :
   simp at this
 
 theorem vtF_noStore : noStoreB (val% «verify_tables» "fp_w") = true ∧
-    noStoreB (val% «verify_tables» "cursor@5") = true ∧
+    noStoreB (val% «verify_tables» "cursor@2") = true ∧
     ∀ t < 6, noStoreB (vtAirX t + 1) = true ∧ noStoreB (vtAirX t + 3) = true := by
   decide +kernel
 
 theorem vtF_loadsBelow :
-    loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@5", vtNEv)] = true := by
+    loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@2", vtNEv)] = true := by
   decide +kernel
 
 end

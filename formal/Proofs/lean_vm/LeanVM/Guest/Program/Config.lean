@@ -234,15 +234,6 @@ def KECCAK_IWIN_END : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.KECC
 def KECCAK_IWIN_SCALE : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.KECCAK_IWIN_SCALE
 def KECCAK_IWIN_WORD : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.KECCAK_IWIN_WORD
 def KECCAK_IWIN_SLOT : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.KECCAK_IWIN_SLOT
-
-/-! The word challenge batching the table's claims (keccak_claims): its variables, and where the input words' weights start, the output words' at 0. -/
-
-def KECCAK_WORD_BITS : Nat := LeanVM.Guest.Placeholders.KECCAK_WORD_BITS
-def KECCAK_INPUT_BASE : Nat := LeanVM.Guest.Placeholders.KECCAK_INPUT_BASE
-/-- the word index's challenges in its eq table, the top two weighing quarters -/
-def WORD_LOW_BITS : Nat := KECCAK_WORD_BITS - 2
-def WORD_QUARTER : Nat := 2 ^ WORD_LOW_BITS
-def WORD_LOW_OFF : Nat := 2 ^ WORD_LOW_BITS - 2
 def KECCAK_LOCAL_BITS : Nat := KECCAK_Z_BITS + KECCAK_LANE_BITS
 /-- where a frame eqtree's last level starts -/
 def LANE_OFF : Nat := 2 ^ KECCAK_LANE_BITS - 2

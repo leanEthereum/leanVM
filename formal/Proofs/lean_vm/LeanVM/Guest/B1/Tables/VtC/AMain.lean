@@ -19,13 +19,13 @@ public import LeanVM.Guest.Exact.Every
 `vtBsW W n`: the callees' bounds in call order (`vtBs`, the rounds loop at `n` rounds).
 `VtObl`: what `completeAt_flatDem` needs of `verify_tables` on the honest data `H` at the bases `B`, from the
 state `S₀`: its callees' data `D` (`VtKidsIn`); the prefix's callees and `eq_prefix_chain_rev` complete
-within their bounds by exact trees; the tail rounds' and the loop's bounds; the own buffers' words `own`
-(chosen after the callees' frame pointers: the rounds loop's records name its runs), its returns `rets` and a
-valuation property `Q`; `completeAt_flatDem`'s `hσ` on the runs `vtLret`/`vtLfr` (the final state `H.S'`, the
-first tail round's `D.S1`, the loop's first `D.S0`); and the node's tree predicate from its valuation's
-property: within `vtWeightB Ww` at every opcode, exact at every node.
+within their bounds by exact trees; the loop's bound; the own buffers' words `own` (chosen after the
+callees' frame pointers: the rounds loop's records name its runs), its returns `rets` and a valuation
+property `Q`; `completeAt_flatDem`'s `hσ` on the runs `vtLret`/`vtLfr` (the final state `H.S'`, the loop's
+first `D.S0`); and the node's tree predicate from its valuation's property: within `vtWeightB Ww` at every
+opcode, exact at every node.
 `vt_obl`: the obligations hold on the honest choices (`AObl`), from `vt_hσ` (`ABody`), `vt_pureOk`,
-`vt_epcOk`, `vt_otrB`, `vt_loopB` (`APure`) and `vt_treeOk` (`ATree`).
+`vt_epcOk`, `vt_loopB` (`APure`) and `vt_treeOk` (`ATree`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -52,12 +52,9 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
     (vtBsW W H.n)
   hepc : ∀ fp, CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ D.LE fp)
     [ptr (D.peq fp), D.chi, ptr (D.bk fp), ptr (D.z1 fp), gen ^ D.n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 127 0)
-  hotrB : fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 123 0 ∧
-    fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 124 0 ∧
-    fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 125 0
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 124 0)
   hloopB : 0 < D.n → D.n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤
-    (vtBsW W H.n).getD 126 0
+    (vtBsW W H.n).getD 123 0
   own : ℕ → List ℕ → List (List E × Main.Layout) → List Main.Layout → List (List E)
   hown : ∀ fp fps outs dems, List.Forall₂ (fun c s => c.length ≤ s) (own fp fps outs dems) H.sizes
   rets : ℕ → List ℕ → List (List E × Main.Layout) → List Main.Layout → List E
@@ -67,15 +64,15 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
     (∀ p ∈ fps, fp + fs fn_idx% «verify_tables» + H.sizes.sum ≤ p) →
     OutsOk (atAllD [] (D.kids fs cert fp) fps dems) outs →
     (H.vtOut B (rets fp fps outs dems) (vtLret cert H.S' fp) ∧ ([] : Main.Layout) = []) ∧
-    ∀ rd, LowDef κ rd → MemL rd (vtLret cert H.S' fp ++ vtLfr cert D.S1 (zcRec D.S0 D.cl0 D.xs 0).1 fp) →
+    ∀ rd, LowDef κ rd → MemL rd (vtLret cert H.S' fp ++ vtLfr cert (zcRec D.S0 D.cl0 D.xs 0).1 fp) →
     MemL rd (bufL (fp + fs fn_idx% «verify_tables») H.sizes (own fp fps outs dems)) → MemL rd (H.linLAt B S₀) →
     MemL rd ([] : Main.Layout) → MemL rd (takenOuts (atAllD [] (D.kids fs cert fp) fps dems) outs) →
     MemL rd (Kid.lins (atAllD [] (D.kids fs cert fp) fps dems)) ∧
     RegionsOk (fun i => RegionL (H.linLAt B S₀) i ∨ RegionL ([] : Main.Layout) i ∨
-        RegionL (vtLret cert H.S' fp ++ vtLfr cert D.S1 (zcRec D.S0 D.cl0 D.xs 0).1 fp) i ∨
+        RegionL (vtLret cert H.S' fp ++ vtLfr cert (zcRec D.S0 D.cl0 D.xs 0).1 fp) i ∨
         RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (own fp fps outs dems)) i)
       (fun _ => False) (atAllD [] (D.kids fs cert fp) fps dems) outs ∧
-    ∃ σ : Val, ((List.range 17).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
+    ∃ σ : Val, ((List.range 16).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
       Stmt.HoldsList (fun _ _ _ => True) rd σ (vtPre ⧺ [.ret vtRets]) False
         (fun r => r = rets fp fps outs dems) ∧
       (vtPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = H.sizes ∧
@@ -86,7 +83,7 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
       CallsMatch σ (flatCalls vtPre σ) (atAllD [] (D.kids fs cert fp) fps dems) outs ∧
       (∀ q ∈ vtPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
         (RegionL (H.linLAt B S₀) i ∨ RegionL ([] : Main.Layout) i ∨
-          RegionL (vtLret cert H.S' fp ++ vtLfr cert D.S1 (zcRec D.S0 D.cl0 D.xs 0).1 fp) i ∨
+          RegionL (vtLret cert H.S' fp ++ vtLfr cert (zcRec D.S0 D.cl0 D.xs 0).1 fp) i ∨
           RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (own fp fps outs dems)) i ∨
           outRegion (atAllD [] (D.kids fs cert fp) fps dems) outs i)) ∧
       Q fp fps rd σ
@@ -107,7 +104,6 @@ theorem vt_obl {κ : ℕ} (hκ : 14 ≤ κ) (hfit : Lift.RunsFit fs cert) {H : V
      hnH := rfl
      hpure := vt_pureOk hκ h hs hμ hn B W S₀ hS₀
      hepc := vt_epcOk hκ h hs hμ hn B W S₀
-     hotrB := vt_otrB hfit W H.n
      hloopB := fun h0 ↦ vt_loopB W h0
      own := fun fp fps _ _ ↦ H.ownF B cert fs fp fps
      hown := fun fp fps _ _ ↦ H.ownF_fit B cert fs fp fps

@@ -79,7 +79,7 @@ theorem vt_kbList_getD {lm : ℕ} {τ : ℕ → ℕ} {i : ℕ} (hi : i < 7) :
 
 set_option maxRecDepth 100000 in
 /-- **`verify_tables`' statements `0 ..< s16.u0.s0#0`, honestly.** -/
-theorem vtS_sort (hl : args.length = 17) (hlow : LowDefB 14 rd) {lm : ℕ} {τ : ℕ → ℕ}
+theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ : ℕ → ℕ}
     (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33)
     (hdims : ReadsAt rd (σv (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: (vtTauList τ).map (gen ^ ·)))
     (hE : ExpTablesAt rd (σv (.n (val% «verify_tables» "g_squares"))))
@@ -127,7 +127,7 @@ theorem vtS_sort (hl : args.length = 17) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     · rw [vt_constAt hl 0 (e := word 1 0) (by decide +kernel), word_one]; simp
     · have := (hkbR i (by omega)).1
       rw [show val% «verify_tables» "kb[0]" + (i + 1) = val% «verify_tables» "kb[1]" + i by
-        show 17 + (i + 1) = 18 + i; omega, this]
+        show 16 + (i + 1) = 17 + i; omega, this]
       rfl
   have hpro : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "s12.u0.s1.u0.s2#0"), VSH (coreProgram.Rel rd) rd σv s := by
     refine vt_blockR hl 0 13 [.atom (.load (.n (val% «verify_tables» "kb[1]")) (.n (val% «verify_tables» "dims_g")) 0), .atom (.load (.n (val% «verify_tables» "kb[2]")) (.n (val% «verify_tables» "dims_g")) 1),

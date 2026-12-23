@@ -220,7 +220,7 @@ def gkrReadsBound : ℕ := gkrReads 36 0
 theorem gkrReads_le : ∀ D ≤ 36, gkrReads D 0 ≤ gkrReadsBound := by decide
 
 /-- The bus phase. -/
-def busReads : ℕ := 0 + 0 + (2 + gkrReadsBound) + 5 + (1 + busBits * roundReads 3 + 1)
+def busReads : ℕ := 0 + 0 + (2 + gkrReadsBound) + 5 + 1
 
 /-- The table phase. -/
 def tableReads : ℕ := 0 + (30 * roundReads 4 + tableWidthSum)
@@ -332,23 +332,11 @@ theorem reads_verifyGkrGrandProducts (depth : ℕ) :
         ?_) ?_ <;>
     (try simp only [List.length_nil]) <;> omega
 
-/-- The bytecode's share: a read, a sumcheck over the tuple slot, a read. -/
-theorem reads_bytecodeShare (weights bytecodeLow : List E) :
-    Reads (bytecodeShare weights bytecodeLow)
-      (1 + busBits * roundReads 3 + 1) fun _ ↦ True := by
-  refine Reads.seq Reads.readE (fun _ _ ↦
-    Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) ?_
-  · obtain ⟨slotPoint, claim⟩ := r
-    exact Reads.seq Reads.readE (fun _ _ ↦
-      Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦ trivial)
-        (Nat.zero_le _)) (by rw [List.length_replicate]; omega)
-  all_goals (try simp only [List.length_replicate]); omega
-
 theorem reads_verifyBusBalance (layout : Layout)
     (hm : layout.logMemory ≤ 30) (hb : layout.logBytecode ≤ 30) :
     Reads (verifyBusBalance layout)
       (0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
-        layout.push).depth 0) + 5 + (1 + busBits * roundReads 3 + 1))
+        layout.push).depth 0) + 5 + 1)
       fun r ↦ ClaimsShort r.claims := by
   refine Reads.seq (Reads.sampleN _) (fun _ _ ↦
     Reads.seq Reads.sampleE
@@ -358,10 +346,9 @@ theorem reads_verifyBusBalance (layout : Layout)
         Reads.seq (Reads.readN 3)
       (fun memory hmem ↦ Reads.seq Reads.readE (fun _ _ ↦
           Reads.seq Reads.readE (fun _ _ ↦
-            Reads.seq (reads_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_)
+            Reads.seq Reads.readE (fun _ _ ↦ ?_) ?_) ?_) ?_) ?_)
         (Nat.zero_le _)
-    · obtain ⟨share, bytecodePoint, value⟩ := r
-      intro c hc _
+    · intro c hc _
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with hc | rfl | rfl
       · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
@@ -567,11 +554,11 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
   all_goals generalize keccakDepth * keccakLayerReads 27 = B
   all_goals omega
 
-/-- `keccakClaims` samples the word weights and reads nothing. -/
+/-- `keccakClaims` samples the word weights' challenge and reads nothing. -/
 theorem reads_keccakClaims (out input : List E) :
     Reads (keccakClaims out input) 0 fun _ ↦ True := by
   unfold keccakClaims
-  exact Reads.seq (Reads.sampleN _) (fun _ _ ↦ Reads.pure0 _) (by simp)
+  exact Reads.seq Reads.sampleE (fun _ _ ↦ Reads.pure0 _) (by simp)
 
 theorem reads_keccakPhase (layout : Layout) (claims : List ColumnClaim)
     (hc : ClaimsShort claims) (hτ : layout.tableLogHeights.getD opKeccak 0 ≤ 30) :

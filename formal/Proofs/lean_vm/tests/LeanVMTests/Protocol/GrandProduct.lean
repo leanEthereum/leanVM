@@ -3,6 +3,7 @@ import LeanVM.Protocol.ToArkLib.GrandProduct
 import LeanVM.Protocol.ToArkLib.Oracles
 import LeanVM.Protocol.FieldOracle
 import LeanVM.Protocol.Spine.Slots
+import LeanVM.Protocol.Fingerprint
 import LeanVMTests.Protocol.Toy
 import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 
@@ -91,8 +92,8 @@ argument for three trees of `2 ^ μ_bus` leaves read from the stack, and the bou
 bus slot takes it at the slot's type, by definitional equality of the slots. -/
 def busShape : Typed.Def (TheOracle toy) toy.Stmt Unit
     (LayerStmt BusX E 3 toy.μBus × Vector E toy.busClaims) Unit (busSlot toy) :=
-  (((Typed.sampleChallenge (TheOracle toy) ((Fin 16 → E) × E) (fun _ ↦ true)
-      fun s ab ↦ (s, ab)).append
+  (((Typed.sampleChallenge (TheOracle toy) ((Fin 4 → E) × E) (fun _ ↦ true)
+      fun s ab ↦ (s, (eqWeights ab.1, ab.2))).append
     (Typed.sendChecked (TheOracle toy) (E × E) (fun _ ↦ (0, 0)) (fun _ _ ↦ true)
       fun s r ↦ ((s, ![r.1, r.1, r.2]) : BusX × (Fin 3 → E)))).append
     (gkr 3 toy.μBus fun _ _ _ ↦ Vector.replicate _ 1)).append

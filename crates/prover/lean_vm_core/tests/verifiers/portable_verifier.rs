@@ -38,9 +38,9 @@ fn verifies_at_every_rate() {
     }
 }
 
-/// A tampered scalar fails the check that reads it: a high limb on an announced size, the bus's bytecode share and the
-/// evaluation its sumcheck ends on at that sumcheck's terminal check, each check of the Keccak reduction tripped by the
-/// scalar it reads last, and in the WHIR opening the last level's OOD value, a coefficient of the folded polynomial and
+/// A tampered scalar fails the check that reads it: a high limb on an announced size, the program's share of the
+/// bytecode leaf at the table sumcheck's terminal check, each check of the Keccak reduction tripped by the scalar it
+/// reads last, and in the WHIR opening the last level's OOD value, a coefficient of the folded polynomial and
 /// a query nonce, each caught by the grind that follows it, and the last tail scalar by the terminal check.
 #[test]
 fn tampers_fail_their_check() {
@@ -80,19 +80,17 @@ fn tampers_fail_their_check() {
         level_end -= 4 + round * k;
     }
     let byte = |position: usize| 24 * position - 16 * roots.iter().filter(|&&r| r + 2 <= position).count();
-    // The bytecode sumcheck ends on the stacked bytecode at the summary's point, the scalar the stream holds; its
-    // degree-two rounds over the four slot bits follow the share.
+    // The program's share of a bytecode leaf is the stacked bytecode at the summary's point, the scalar the stream
+    // holds. A wrong one reaches the table sumcheck before the bytecode check that settles it, and fails there first.
     let bytecode_value = fixture
         .program
         .bytecode()
         .evaluate(&fixture.summary.bytecode_point)
         .unwrap();
     let bytecode_value = stream.iter().position(|&s| s == bytecode_value).unwrap();
-    let bytecode_share = bytecode_value - 4 * round - 1;
     let cases = [
         (0, VerifierError::AnnouncedHighLimb),
-        (bytecode_share, VerifierError::BytecodeShare),
-        (bytecode_value, VerifierError::BytecodeShare),
+        (bytecode_value, VerifierError::TableSumcheckTerminal),
         (end - final_level - 2, VerifierError::GrindingNonce),
         (end - tail - 2, VerifierError::GrindingNonce),
         (end - tail - 1, VerifierError::GrindingNonce),
