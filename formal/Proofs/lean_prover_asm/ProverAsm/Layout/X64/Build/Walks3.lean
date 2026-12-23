@@ -82,8 +82,8 @@ def pad3 (A : Cut2) (S : SState) : Bool :=
 def slot3 (S : SState) : Bool := (List.range 8).all fun i => findWrite 0 (1352 + i) S.mem == some (.lit 0, i)
 
 /-- A leaf of a walk of S3 from `A`: a stop call (RSP 8 into the frame), the loop's cut (its index bounded),
-`block_lanes_into`'s call returning to `c3B` (its slot `None`, not from `c3B`), or D3's start (its padding `Vec`, `pad3`); its
-writes in `lim3`. -/
+`block_lanes_into`'s call returning to `c3B` (its slot `None`, not from `c3B`), or D3's start (its padding `Vec`,
+`pad3`); its writes in `lim3`. -/
 def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at j =>

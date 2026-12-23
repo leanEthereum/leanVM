@@ -234,15 +234,15 @@ theorem leaf3_cases {A : Cut2} {lf : Leaf} (h : leaf3Ok A lf = true) :
     exact .inr (.inr (.inr ⟨rfl, hA, h1, h2, h3, h4, h5, h6⟩))
   | _ => cases h
 
-/-- A call leaf `leaf3Ok` accepts returns to 1829, the cut's `ret`. -/
-theorem leaf3_ret [Host] {k : Nat} {A : Cut2} (hA : A.ret = 1829) {g : Nat → BitVec 64} {d : MachineData}
-    {lf : Leaf} (h : leaf3Ok A lf = true) : lf.stop.RetOk (A.envAt k g d) k := by
-  rcases leaf3_cases h with ⟨j, hs, -⟩ | ⟨hs, -⟩ | ⟨hs, -⟩ | ⟨hs, -⟩ <;> rw [hs]
+/-- A call leaf `leaf3Ok` accepts returns to 1829, the cut's `ret` (a cut other than `c3B`'s). -/
+theorem leaf3_ret [Host] {k : Nat} {A : Cut2} (hA : A.i ≠ 1829 → A.ret = 1829) {g : Nat → BitVec 64}
+    {d : MachineData} {lf : Leaf} (h : leaf3Ok A lf = true) : lf.stop.RetOk (A.envAt k g d) k := by
+  rcases leaf3_cases h with ⟨j, hs, -⟩ | ⟨hs, -⟩ | ⟨hs, -⟩ | ⟨hs, hi, -⟩ <;> rw [hs]
   · trivial
   · trivial
   · trivial
   · show (Host.addrOf (k + A.ret)).toBitVec = _
-    rw [hA]
+    rw [hA hi]
 
 /-- **The windows' index into `c3L` below `N_COLUMNS`**, from `bound3L`. -/
 theorem bound3L_eval [Kraken.Labels] {env : Env} {lf : Leaf} (h : bound3L lf = true) (hc : CondsOk env lf.conds) :
@@ -266,15 +266,15 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
-  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {R : RtState → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState}
 
 /-- **The runtime and S2's blocks across a walk of S3**: it writes the frame, `IN_TASK` and the windows. -/
-theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
-    (hRO : RunOk rt S σs T pool wp sc (tb + dtpoff) m0 R) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
-    (hg56 : g 56 = tb + dtpoff) {σ : RtState} (hr : R σ st.data) (hb : Blocks3 σs m0 g σ st.data)
+theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hRO : RunOk rt S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 R) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
+    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hr : R σ st.data) (hb : Blocks3 σs m0 g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim3 = true) :
     R σ st1.data ∧ Blocks3 σs m0 g σ st1.data ∧ Kept st.data.dmem st1.data.dmem := by
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -286,7 +286,7 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
   · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hAr]; rfl) _) h.frame.noWrap
       (by decide) hq)
   · rcases inLim_append.mp hq with hq | hq
-    · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + dtpoff, 1) := by
+    · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
         show (A.regions g)[4]? = _
         rw [Cut.regions_get, hAr, show rs3[4]? = some (56, 1) from rfl, Option.map_some, hg56]
       exact .inr (.inl (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq))
