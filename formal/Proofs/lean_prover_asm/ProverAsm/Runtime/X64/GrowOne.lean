@@ -143,12 +143,14 @@ def FgCore [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (h : Vec
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
-pointer (ghost 22) the new block. -/
+/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, with the error's
+alignment word (ghost 22) not `0` when the layout is valid (`AllocError`), or `0` and the pointer
+(ghost 22) the new block. -/
 def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧
+    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
+      (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧
       size * (g 20).toNat + 8 ≤ 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧
@@ -557,10 +559,10 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
   · -- `PostG`
     refine ⟨hdf2, by rw [hg20]; exact hncap, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
-    · exact .inl hw
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf size st1.data = size * (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]
+    rcases hres with ⟨hw, -, he⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
+    · exact .inl ⟨hw, fun hb => he (by rw [hnb']; exact hb)⟩
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
@@ -632,7 +634,7 @@ theorem post_step (hp : Placed code k)
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
+  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left fun h => h21 h.1
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := [(1, 0, 16)]) rfl
   have hso := hm.sameOutside_within hA.wf (lim := [(1, 0, 16)]) rfl
   have hW : ∀ a, InLim ((post n).envAt k g st.data) [(1, 0, 16)] a → EntR σ0 S size h m0 a :=
