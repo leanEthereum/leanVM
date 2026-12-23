@@ -59,11 +59,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 `R.PRt`. -/
 theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) (c297 2)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c297 2)
       (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a 2 (X297 σ0 m0 a 2) g d) g st)
     (hm : Match ((c297 2).envAt k g st.data) w297_2.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + Products.rt.i)) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) Products.rt
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Products.rt
       (fun g d => Base m0 g d ∧ R.PRt rt S σ0 m0 T pool wp cell dtpoff sc a g d)
       (gOf σ297 ((c297 2).envAt k g st.data)) st' := by
   have hb := hA.p.1
@@ -85,7 +85,7 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hR : ∀ x, InLim env [(8, 128, 1496)] x → scratchRet m0 S x := fun x h =>
     E.stackLim_scratch hpre hS hAs hfx hb (fun q hq => by obtain rfl := List.mem_singleton.mp hq; rfl) h
   have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬InLim env [(8, 128, 1496)] y := fun y hy hr =>
-    R.new_not_stack hpre hy (hR y hr)
+    new_not_stack hpre hy (hR y hr)
   have hAr : ∀ y, InRegions (a.regions m0) y → ¬InLim env [(8, 128, 1496)] y := fun y hy hr =>
     regions_not_stack hpre hy (hR y hr)
   have hb' : Base m0 (gOf σ297 env) st'.data :=

@@ -148,7 +148,7 @@ theorem std_cov (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g d) [q] x →
       InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x) {x : BitVec 64}
     (h : InLim (A.envAt k g d) (A.dirty ++ lim) x ∨ Hp S σ0 T pool wp sc a m0 g x) :
-    InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g' x ∨ Out σ0 S m0 a x := by
+    InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g' x ∨ Out σ0 S m0 T sc a x := by
   have hs := pre_stack hpre
   have hS0 := hs.1
   have hS1 := hs.2.1
@@ -160,7 +160,7 @@ theorem std_cov (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     obtain ⟨tB, htB⟩ := hBs.dirty
     have hq0 : q ∈ (0, 0, 48) :: (tA ++ lim) := by rw [htA] at hq; simpa using hq
     have hlim' : ∀ q ∈ tA ++ lim, _ := fun q hq => hlim q (by rw [htA]; exact hq)
-    have hstack : StackLim q = true → InLim (B.envAt k g' d') B.dirty x ∨ Out σ0 S m0 a x := by
+    have hstack : StackLim q = true → InLim (B.envAt k g' d') B.dirty x ∨ Out σ0 S m0 T sc a x := by
       intro hq'
       obtain ⟨r, lo, hi⟩ := q
       simp only [StackLim, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq' hrb h1 h2
@@ -253,19 +253,19 @@ theorem Base.next {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g 
 theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
     (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
       InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x)
-    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf σ (A.envAt k g st.data)) p)
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   have hgg : ∀ j, BaseG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_base hkeys hj
   have hb := hA.p.1
@@ -279,7 +279,7 @@ extra aliases and bounds and own facts given after the call. -/
 theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
@@ -293,9 +293,9 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
         Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
         q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
@@ -303,7 +303,7 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       (∀ q ∈ B.bounds.drop 17,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       st2.data.df = false ∧ Q' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ Q' g d) (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   refine At2.call hA hm hpc hspec hPc rfl (cp := []) (Rc := Rc) hok fun st2 hq => ?_
@@ -322,7 +322,7 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 theorem pcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop} {Stp : MachineState → Prop}
@@ -337,9 +337,9 @@ theorem pcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
         q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
@@ -347,7 +347,7 @@ theorem pcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (∀ q ∈ B.bounds.drop 17,
         (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       st2.data.df = false ∧ Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   have hb := hA.p.1
   refine At2.callS hA hm hpc hspec hPc rfl (cp := []) (Rc := Rc) hok fun st2 hq => ?_
@@ -373,7 +373,7 @@ at the entry (`hG'`). The cut's regions apart from the footprint are the caller'
 theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
@@ -382,7 +382,7 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i))
     {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
+    CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
       RtAt rt σ0 m0 σ' st2.data := by
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
@@ -421,7 +421,7 @@ theorem Std.old (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
     (hborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 24 ≤ r) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     {r : Nat} (hr : r < 24) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := by
@@ -553,25 +553,9 @@ theorem PoolFoot.not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex 
 theorem rtAtM_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
     {d d' : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines σ d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ x, R x → scratchRet m0 S x) :
-    RtAtM rt σ0 m0 T sc.lines σ d' := by
-  have hst := pre_stack hpre
-  have := hst.1
-  have := hst.2.1
-  refine hrt.frame hs hk (fun x hx ho => ?_) fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (hR _ h)
-  have hsr := hR x hx
-  rcases hrt.2.2 x ho with h | h | ⟨i, hi, h⟩
-  · exact (pre_rt hpre).2.2.2.1 x hsr h
-  · obtain ⟨h1, h2⟩ := (scratchRet_iff hst).mp hsr
-    have hm : (m0.dmem.get? x).isSome := by
-      simpa using stack_mapped hst (b := x) (n := 1) h1 (by omega) 0 (by omega)
-    rw [Option.isNone_iff_eq_none.mp h] at hm
-    cases hm
-  · have hcells := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
-      unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
-    have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-      List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩)
-    exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
+    RtAtM rt σ0 m0 T sc.lines σ d' :=
+  hrt.frame hs hk (fun x hx ho => rtMem_not_stack hpre (hrt.2.2 x ho) (hR x hx))
+    fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (hR _ h)
 
 /-- **The pool ready across writes to the stack**, the scratches holding any lines (a dispatch
 changes them). -/

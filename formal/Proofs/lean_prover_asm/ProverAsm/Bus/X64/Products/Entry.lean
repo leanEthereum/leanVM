@@ -178,7 +178,7 @@ theorem entry_wf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) :
-    At2 k m0 48 (Out σ0 S m0 a) H entry (fun _ d => d.df = false) (g0 m0)
+    At2 k m0 48 (Out σ0 S m0 T sc a) H entry (fun _ d => d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hs := pre_stack hpre
   have := hs.1
@@ -258,7 +258,7 @@ theorem f_rs_length : f.toCut.rs.length = 24 := by
 theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
+      (fun st => ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (H := Hp S σ0 T pool wp sc a m0) hpre (by omega)
   have hs := pre_stack hpre
@@ -402,8 +402,8 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
         Mapped st'.data.dmem b n ∧ NoWrap b n ∧
           (∀ r2 b2 n2, r2 ≠ r → (f.regions (gOf σF env))[r2]? = some (b2, n2) →
             (r ∉ f.ro ∨ r2 ∉ f.ro) → Apart b n b2 n2) ∧
-          (r ∉ f.born → ∀ i < n, ¬Out σ0 S m0 a (b + BitVec.ofNat 64 i)) ∧
-          (r ∈ f.born → ∀ i < n, Out σ0 S m0 a (b + BitVec.ofNat 64 i) ∨
+          (r ∉ f.born → ∀ i < n, ¬Out σ0 S m0 T sc a (b + BitVec.ofNat 64 i)) ∧
+          (r ∈ f.born → ∀ i < n, Out σ0 S m0 T sc a (b + BitVec.ofNat 64 i) ∨
             m0.dmem.get? (b + BitVec.ofNat 64 i) = none) := by
       intro b n h1 h2 hloc h89
       obtain ⟨f1, f2, f3, f6, f4, f5⟩ := stack_fresh hpre (by omega) hk (b := b) (n := n) h1 h2

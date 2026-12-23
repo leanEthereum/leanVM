@@ -69,7 +69,7 @@ theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, W x → scratchRet m0 S x) (hX : ∀ σ, X σ g d → X σ g' d') :
     PB rt S σ0 m0 T pool wp cell dtpoff sc a t X g' d' := by
-  have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬W y := fun y hy hr => R.new_not_stack hpre hy (hR y hr)
+  have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬W y := fun y hy hr => new_not_stack hpre hy (hR y hr)
   have hA : ∀ y, InRegions (a.regions m0) y → ¬W y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hlv, hps, hly, hx⟩ := h.rt
   have ho := h.ones
@@ -85,7 +85,7 @@ theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   · rw [hg 423 (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩))))]
     exact ho.2
   · rw [hg _ (.inr (.inr (.inl ⟨t', rfl⟩)))]
-    exact R.CloneOk.keep (hcl t') hs hk hN
+    exact E.CloneOk.stack hpre (hcl t') (rtAt_stack hpre hrt hs hk hR) hk hs hR
   · have ht := t'.isLt
     rw [hg (111 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩)))),
       hg (112 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩)))),

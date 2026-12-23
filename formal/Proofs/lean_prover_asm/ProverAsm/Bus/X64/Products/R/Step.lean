@@ -145,10 +145,10 @@ theorem stack_region_old (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
 theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) Products.rt
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Products.rt
       (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d) g st)
     (hm : Match (Products.rt.envAt k g st.data) wkRt.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + hd.i)) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) hd
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) hd
       (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d)
       (gOf σHd (Products.rt.envAt k g st.data)) st' := by
   have hb := hA.p.1
