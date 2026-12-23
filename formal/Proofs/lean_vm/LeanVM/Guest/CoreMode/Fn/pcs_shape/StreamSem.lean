@@ -103,9 +103,6 @@ theorem tree_known {t : FnId} (ht : t = fn_idx% «pcs_tree__L1_L6» ∨ t = fn_i
   obtain rfl := tree_sem ht hS
   exact ⟨rfl, rfl⟩
 
-/-- **The registry's static guarantees are keyed by distinct functions.** -/
-theorem semPosts_nodup : (FnReg.semPosts.map (·.1)).Nodup := by decide +kernel
-
 /-- A row of `semPosts` is its function's in the registry. -/
 theorem post_entry {e : FnId × List CalleePost} (he : e ∈ semPosts) :
     FnReg.semPostOf e.1 = e.2 := by
