@@ -1,0 +1,53 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transform.Cuts
+
+/-!
+# `transform`'s segments that the walks do not cross
+
+`transform`'s cut proof (`Cfg.spec2` over `Ntt.Transform.Cuts`) walks every directive between its cuts
+but five segments, each from a cut to a cut (`SegSpec`):
+
+| segment | from | to | what runs |
+| --- | --- | --- | --- |
+| `transpose` | `c291` | `c427` | the transpose's dispatch (the kit's site `tpK`) |
+| `gathered` | `c439` | `c816` | the gathered passes, their dispatch inside the passes' loop (461 on) |
+| `withMessage` | `c926` | `c1158` | `DeepPass::with_message`'s call, returning to 927, which jumps to 1158 |
+| `deep` | `c1022` | `c1158` | the deep pass's dispatch (`dpK`) |
+| `handOver` | `c1231` | `c1417` | the hand-over's dispatch (`hoK`), its inline path calling the sink |
+
+They are hypotheses of the proof (`Segments`), each a proof obligation: the kit's `disp_specK` (the
+transpose, the deep pass, sites `tpK`, `dpK` of `Ntt.Transform.Sites`) or `disp_spec_poolK` (the
+hand-over, `hoK`) with the jobs' contracts (`Contract.Commit.TransformJobs`) and the walks of the sites'
+code, the passes' loop over `GatheredRunSpec`, and a contract of `with_message` (none is stated yet).
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transform
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+
+@[expose] public section
+
+variable [Host]
+
+/-- **A segment of `transform`** from cut `A` to cut `B`, the cuts' heaps and facts indexed by their
+directives (as `Cfg.spec2`'s): from `A`, the machine reaches `Q` (a stop entry or the return) or `B`. -/
+def SegSpec (k : Nat) (m0 : MachineData) (Out : BitVec 64 → Prop)
+    (heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop)
+    (fact : Nat → (Nat → BitVec 64) → MachineData → Prop) (Q : MachineState → Prop) (A B : Cut2) : Prop :=
+  ∀ g st, At2 k m0 fsz Out (heap A.i) A (fact A.i) g st →
+    Eventually (step1 Host.exe) (fun st' ↦ Q st' ∨ ∃ g', At2 k m0 fsz Out (heap B.i) B (fact B.i) g' st') st
+
+/-- **The segments the walks do not cross.** -/
+structure Segments (k : Nat) (m0 : MachineData) (Out : BitVec 64 → Prop)
+    (heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop)
+    (fact : Nat → (Nat → BitVec 64) → MachineData → Prop) (Q : MachineState → Prop) : Prop where
+  transpose : SegSpec k m0 Out heap fact Q c291 c427
+  gathered : SegSpec k m0 Out heap fact Q c439 c816
+  withMessage : SegSpec k m0 Out heap fact Q c926 c1158
+  deep : SegSpec k m0 Out heap fact Q c1022 c1158
+  handOver : SegSpec k m0 Out heap fact Q c1231 c1417
+
+end
+
+end ProverX64V3Clmul.Ntt.Transform
