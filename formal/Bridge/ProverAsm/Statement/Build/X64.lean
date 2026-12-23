@@ -304,7 +304,7 @@ def GPowInitVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- **`g_pow`'s `TABLES` in memory**, its buffers `Live`: its 56 bytes mapped, not wrapping around and 8-byte aligned
 (`.data`, `.p2align 3`; the `Once` word at `48` is an aligned atomic word, `DrainSpecLinearizable`'s `L`), and either
 not built (the `Once` state `3`) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`), `i < 2^16`, in two
-`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` true (`Contract.Layout.FillInv`). -/
+`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` the buffers apart from its bytes (`Contract.Layout.FillRel`). -/
 def GPowTablesMem [Kraken.Labels] (Live : BitVec 64 × Nat → Prop) (d : DataMem) : Prop :=
   let a := addrOf gPowTablesLabel
   Mapped d a 56 ∧ NoWrap a 56 ∧ a.toNat % 8 = 0 ∧

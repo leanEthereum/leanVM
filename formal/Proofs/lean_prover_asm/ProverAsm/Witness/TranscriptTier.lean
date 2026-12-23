@@ -483,9 +483,9 @@ theorem tableAt_of {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rs
   have hn' : n ≤ 4096 := hn
   have hst : (stackOf m n).toNat = 0x6FFFFFF8 - n := by
     unfold stackOf; rw [hr]; bv_omega
-  rw [TableAt, BufAt, ha, hd]
-  exact ⟨holdsIdx k hseg, ⟨mapped_of (holdsIdx k hseg) (Nat.le_refl _), hno,
-    Or.inl (by rw [hst]; simp only [stackBytes] at hap; omega)⟩, hal⟩
+  rw [TableAt, TableDataAt, BufAt, ha, hd]
+  exact ⟨⟨holdsIdx k hseg, hal⟩, mapped_of (holdsIdx k hseg) (Nat.le_refl _), hno,
+    Or.inl (by rw [hst]; simp only [stackBytes] at hap; omega)⟩
 
 /-- `first_nonce`'s tables, at their addresses in `labels`. -/
 theorem tablesAt {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
@@ -506,7 +506,7 @@ theorem tablesAt {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rspO
 
 theorem tablesHeld : TablesHeld dm firstNonceTables := fun t ht ↦
   have h := tablesAt (m := mC) rfl mC_rsp (n := 0) (by decide) t ht
-  ⟨h.1, h.2.1.2.1, h.2.2⟩
+  ⟨h.1.1, h.2.2.1, h.1.2⟩
 
 /-- A byte in a region apart from each of `forb`'s, all checked by evaluation, is in none of
 them. -/

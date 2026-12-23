@@ -188,9 +188,9 @@ theorem hashManyPre_at (h : AbsorbPre rt S lanes σ0 st np up ups fp done first 
   have hZt := tableAt_callee h hSh hk hrsp hmine hZ
   refine ⟨hdf, stackOk_callee hrt hSh hk hrsp, fun t ht => tableAt_callee h hSh hk hrsp hmine (hBT t ht),
     by rw [hr9]; omega, by rw [hr9]; omega, by rw [hrsi, hr9, hrdx]; omega, by rw [hrdi, hrsi]; exact hbx,
-    by rw [hrcx]; exact hZt.2.1, by rw [hr8, hr9]; exact hby, by rw [hr8, hr9, hrdi, hrsi]; exact hyx,
-    by rw [hr8, hr9, hrcx]; exact hyoff (apre_tables h _ hZ).2.1.2,
-    fun t ht => by rw [hr8, hr9]; exact hyoff (apre_tables h t (hBT t ht)).2.1.2, ?_⟩
+    by rw [hrcx]; exact hZt.2, by rw [hr8, hr9]; exact hby, by rw [hr8, hr9, hrdi, hrsi]; exact hyx,
+    by rw [hr8, hr9, hrcx]; exact hyoff (apre_tables h _ hZ).2.2,
+    fun t ht => by rw [hr8, hr9]; exact hyoff (apre_tables h t (hBT t ht)).2.2, ?_⟩
   rw [hr8, hr9]
   refine gotAt_callee h hSh hrsp hmine (by simp [absorbGot]) (List.pairwise_singleton _ _) fun l hl a ha => ?_
   obtain rfl := List.mem_singleton.mp ha
@@ -206,7 +206,7 @@ theorem zero_lanes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
   have hBR : ((Kraken.label! zeroStateTable.1).toBitVec, zeroStateTable.2.length) ∈ tableRegions absorbTables :=
     List.mem_map.mpr ⟨_, hZ, rfl⟩
-  obtain ⟨hb, ⟨hm, hnw, -⟩, -⟩ := apre_tables h _ hZ
+  obtain ⟨⟨hb, -⟩, hm, hnw, -⟩ := apre_tables h _ hZ
   have hr : ((Kraken.label! zeroStateTable.1).toBitVec, zeroStateTable.2.length) ∈
       aRs m0 st np up ups fp xs ++ tableRegions absorbTables := List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs,

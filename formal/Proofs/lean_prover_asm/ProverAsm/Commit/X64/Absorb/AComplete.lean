@@ -341,7 +341,7 @@ theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
   have hTb : ∀ t ∈ absorbTables, ∀ i < t.2.length,
       (m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
         ¬σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun t ht i hi =>
-    ⟨(apre_tables h t ht).2.1.1 i hi, ((apre_regions h).1 _ (List.mem_append_right _ (hBT t ht))).2.1 i hi⟩
+    ⟨(apre_tables h t ht).2.1 i hi, ((apre_regions h).1 _ (List.mem_append_right _ (hBT t ht))).2.1 i hi⟩
   obtain ⟨hgot, hgown⟩ := apre_got h
   have hmc : "memcpy" ∈ absorbGot := by simp [absorbGot]
   obtain ⟨hgb, hgnw, hgap, hgar⟩ := hgot.1 _ hmc
