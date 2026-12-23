@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Absorb.AFacts
 public import ProverAsm.Commit.X64.LeafHash.Basic
 public import ProverAsm.Keccak.X64.HashManyIn
 public import Elf.X64.Sym.Cfg.AccRo
+public import ProverAsm.Heavy
 
 /-!
 # `MerkleBuilder::absorb`'s accesses
@@ -283,5 +284,13 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.callSR {tr : MachineState → (Machine
 end
 
 end
+
+/-! The Elf lemmas the walks to the claim's initialization take their confinement from (`Elf.X64.Sym.Cfg.AccRo`;
+`#guard_axioms` is this package's, so the guards are here). -/
+
+#guard_axioms NativeRustcX64.Sym.run_reachesRo
+#guard_axioms NativeRustcX64.Sym.walk_thenRo
+#guard_axioms NativeRustcX64.Sym.Cfg.At2.walkRo
+#guard_axioms NativeRustcX64.Sym.panic_walkRo
 
 end ProverAsm.Commit.X64.Absorb
