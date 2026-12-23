@@ -380,7 +380,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       have hbl : b ∈ σ'.live := gPowBlocks_live hgt2.2 b hb
       have hbn : b ∉ σ.live := hgf hnb b hb
       exact live_apart hrt.1.2.1 (hfr [] x hx).1.1 hbl (fun e => hbn (e ▸ hx.1.1)) (inR _ hj) hin
-  have hB42 := Bufs4.fill hB41 hW (hfr []) hcol hsame
+  have hB42 := Bufs4.fill hB41 hW (hfr []) hcol hsame hng
   refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_, ?_, ?_⟩ ?_, h165''⟩
   · unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]

@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Model.Witness.Columns (Buf Win Bufs)
 open ProverAsm.Statement (vtableRegions tlsIndexRegions)
-open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
+open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks)
 open LeanVM.Parameters (K)
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
@@ -104,13 +104,14 @@ variable [Kraken.Labels]
 /-- **S4's buffers** at `σ` in `d`: the model's buffers `b` and windows `wins` at the addresses `ba`, each nonempty
 buffer a block handed out along the fragment (`FreshB`, the blocks given back `tk`), each window within its buffer,
 the output and input words' `Vec` buffers (ghosts 98, 99), the windows' block (ghost 173) and the buffers pairwise
-apart (`S2Bufs`'), the windows (`WinsAt`) and the written slots (`BufsAt`). -/
+apart (`S2Bufs`'), the windows (`WinsAt`), the written slots (`BufsAt`), and each nonempty buffer none of `TABLES`'
+(`gPowBlocks`), which a walk writing the buffers must leave alone. -/
 def Bufs4 (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData) (ba : BufAddrs)
     (b : Bufs) (wins : Array Win) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   (∀ x ∈ ba.blocks b, 0 < x.2 → FreshB σs T sc tk σ m0 x d) ∧
     (∀ c (h : c < wins.size), wins[c].off + wins[c].len ≤ b.len wins[c].buf) ∧
     ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧
-    WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b
+    WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b ∧ ∀ x ∈ ba.blocks b, 0 < x.2 → x ∉ gPowBlocks d.dmem
 
 /-- The model's buffers along S4: their addresses `ba`, the buffers `b` and windows `wins` before the tables' fills,
 and the tables' columns `fill`. -/
@@ -285,8 +286,6 @@ theorem winAddr_eq {d : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : Array 
 /-- S4's blocks: the windows' (ghost 173) and the nonempty buffers'. -/
 def In4 (ba : BufAddrs) (b : Bufs) (g : Nat → BitVec 64) (x : BitVec 64 × Nat) : Prop :=
   x = (g 173, 16 * nCols) ∨ (x ∈ ba.blocks b ∧ 0 < x.2)
-
-omit [Kraken.Labels] in
 /-- **S4's buffers stay** across a step from `σ` in `d` to `σ'` in `d'` that keeps S4's blocks handed out along the
 fragment (`In4`) and each of their bytes. -/
 theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec 64 × Nat)} {m0 : MachineData}
@@ -294,9 +293,10 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
     (h : Bufs4 σs T sc tk m0 ba b wins g σ d) (hW : FreshB σs T sc tk σ m0 (g 173, 16 * nCols) d)
     (hfr : ∀ x, In4 ba b g x → FreshB σs T sc tk σ m0 x d → FreshB σs T sc tk σ' m0 x d')
     (hsame : ∀ x, In4 ba b g x → FreshB σs T sc tk σ m0 x d → ∀ i < x.2,
-      d'.dmem.get? (x.1 + BitVec.ofNat 64 i) = d.dmem.get? (x.1 + BitVec.ofNat 64 i)) :
+      d'.dmem.get? (x.1 + BitVec.ofNat 64 i) = d.dmem.get? (x.1 + BitVec.ofNat 64 i))
+    (hgp : gPowBlocks d'.dmem = gPowBlocks d.dmem) :
     Bufs4 σs T sc tk m0 ba b wins g σ' d' := by
-  obtain ⟨hf, hwl, hpw, ⟨hsz, hwa⟩, hq, hw, hi⟩ := h
+  obtain ⟨hf, hwl, hpw, ⟨hsz, hwa⟩, ⟨hq, hw, hi⟩, hng⟩ := h
   have win : ∀ o i, o + i < 16 * nCols →
       d'.dmem.get? (off (g 173) o + BitVec.ofNat 64 i) = d.dmem.get? (off (g 173) o + BitVec.ofNat 64 i) :=
     fun o i ho => by
@@ -308,8 +308,8 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       simp only [List.length_singleton] at hi
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hsame (base, n) (.inr ⟨hx, by omega⟩) (hf _ hx (by omega)) _ (by omega)
-  refine ⟨fun x hx hp => hfr x (.inr ⟨hx, hp⟩) (hf x hx hp), hwl, hpw, ⟨hsz, fun c hc => ?_⟩, fun j v h => ?_,
-    fun w j v h => ?_, fun v j u h => ?_⟩
+  refine ⟨fun x hx hp => hfr x (.inr ⟨hx, hp⟩) (hf x hx hp), hwl, hpw, ⟨hsz, fun c hc => ?_⟩, ⟨fun j v h => ?_,
+    fun w j v h => ?_, fun v j u h => ?_⟩, by rw [hgp]; exact hng⟩
   · have hc' : c < nCols := hsz ▸ hc
     exact ⟨usizeAt_agree (hwa c hc).1 fun i hi => win _ _ (by omega),
       fun hn => usizeAt_agree ((hwa c hc).2 hn) fun i hi => win _ _ (by omega)⟩
@@ -321,8 +321,6 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
   · obtain ⟨hv, hj⟩ := lt_size_of_getD h
     exact slot _ _ (List.mem_append_right _ (List.mem_map.mpr ⟨v, List.mem_range.mpr hv, rfl⟩))
       j u (by omega) (hi v j u h)
-
-omit [Kraken.Labels] in
 /-- **A nonempty window's bytes** lie in its buffer's block, a nonempty one handed out, at a slot of the window. -/
 theorem Bufs4.win_in {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec 64 × Nat)} {m0 : MachineData}
     {ba : BufAddrs} {b : Bufs} {wins : Array Win} {t : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineData}
@@ -360,8 +358,6 @@ theorem Bufs4.win_in {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitV
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
   rw [hd]
   omega
-
-omit [Kraken.Labels] in
 /-- **S4's buffers across table `t`'s fill**, from `σ` in `d` to `σ'` in `d'`: the blocks handed out kept, each
 nonempty window of the table holding its column (`fill t i`, at least the window's length) from its address on, and
 the other bytes of the blocks handed out kept. -/
@@ -377,12 +373,13 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       (∀ i < tableWidths.getD t 0, (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0 →
         ¬ InRange (winAddr d.dmem (g 173) t i) (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).len)
           (x.1 + BitVec.ofNat 64 j)) →
-      d'.dmem.get? (x.1 + BitVec.ofNat 64 j) = d.dmem.get? (x.1 + BitVec.ofNat 64 j)) :
+      d'.dmem.get? (x.1 + BitVec.ofNat 64 j) = d.dmem.get? (x.1 + BitVec.ofNat 64 j))
+    (hgp : ∀ x ∈ σ.live, x ∉ gPowBlocks d.dmem → x ∉ gPowBlocks d'.dmem) :
     Bufs4 σs T sc tk m0 ba (ProverAsm.Model.Witness.Columns.fillTable wins fill t b) wins g σ' d' := by
   have hB0 := h
-  obtain ⟨hf, hwl, hpw, hwa, hba⟩ := h
+  obtain ⟨hf, hwl, hpw, hwa, hba, hng⟩ := h
   obtain ⟨hpw0, hpw1⟩ := List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2
-  refine ⟨?_, fun c hc => ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, fun c hc => ?_, ?_, ?_, ?_, ?_⟩
   · rw [blocks_fillTable]
     exact fun x hx hp => hfr x (hf x hx hp)
   · rw [(fillTable_sizes b wins fill t).1]
@@ -415,6 +412,8 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
         rw [hd] at hlo hhi
         exact hnc i hi ⟨hb.symm, by omega, by omega, hj⟩
       · exact bufs_apart hpw1 hb hpos' hpos hq' (inR _ (by omega))
+  · rw [blocks_fillTable]
+    exact fun x hx hp => hgp x (hf x hx hp).1.1 (hng x hx hp)
 
 end
 
@@ -423,6 +422,19 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A byte S4's walks may write** (`lim4`) is the frame's or `IN_TASK`'s. -/
+theorem lim4_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
+    {q : BitVec 64} (hq : InLim (A.envAt k g st.data) lim4 q) :
+    Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := by
+  have hq' : InLim (A.envAt k g st.data) (dirtyB ++ [(4, 0, 1)]) q := hq
+  rcases inLim_append.mp hq' with hq | hq
+  · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hAr]; rfl) _) h.frame.noWrap (by decide) hq)
+  · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
+      show (A.regions g)[4]? = _
+      rw [Cut.regions_get, hAr, show rs3[4]? = some (56, 1) from rfl, Option.map_some, hg56]
+    exact .inr (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq)
 
 /-- **A byte S4's walks may write** (`lim4`: the frame's, `IN_TASK`'s) is in no block handed out along the
 fragment. -/
@@ -433,14 +445,9 @@ theorem fresh_lim4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     ¬ InRange x.1 x.2 q := by
   intro hx
   have hs := src_fresh hf hx
-  have hq' : InLim (A.envAt k g st.data) (dirtyB ++ [(4, 0, 1)]) q := hq
-  rcases inLim_append.mp hq' with hq | hq
-  · exact (fixed_frag h hS8 (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hAr]; rfl) _) h.frame.noWrap
-      (by decide) hq)).not_src htk hs
-  · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
-      show (A.regions g)[4]? = _
-      rw [Cut.regions_get, hAr, show rs3[4]? = some (56, 1) from rfl, Option.map_some, hg56]
-    exact (fixed_it h hS8 (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq)).not_src htk hs
+  rcases lim4_byte h hA hAr hg56 hq with hq | hq
+  · exact (fixed_frag h hS8 hq).not_src htk hs
+  · exact (fixed_it h hS8 hq).not_src htk hs
 
 /-- **S4's buffers across a walk of S4** (its writes in `lim4`) that keeps the blocks handed out. -/
 theorem Bufs4.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -452,13 +459,12 @@ theorem Bufs4.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hB : Bufs4 σs T sc tk m0 ba b wins g σ st.data) (hW : FreshB σs T sc tk σ m0 (g 173, 16 * nCols) st.data) :
     Bufs4 σs T sc tk m0 ba b wins g' σ st1.data := by
   have hso := hm.sameOutside_within hA.wf hw
+  have hgp := gPow_walk h hS8 htk (σ := σ) hso fun q hq => (lim4_byte h hA hAr hg56 hq).imp_right .inl
   unfold Bufs4
   rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
-  exact hB.keep hW (fun x _ hx => hkb tk x hx hx.1.1) fun x _ hx i hi =>
-    hso _ fun hq => fresh_lim4 h hS8 hA hAr hg56 htk hx hq (inR _ hi)
+  exact hB.keep hW (fun x _ hx => hkb tk x hx hx.1.1) (fun x _ hx i hi =>
+    hso _ fun hq => fresh_lim4 h hS8 hA hAr hg56 htk hx hq (inR _ hi)) hgp
 
-
-omit [Host] in
 /-- **S4's buffers with more blocks given back.** -/
 theorem Bufs4.mono {tk tk' : List (BitVec 64 × Nat)} (ht : ∀ x ∈ tk, x ∈ tk') {ba : BufAddrs} {b : Bufs}
     {wins : Array Win} {σ : RtState} {d : MachineData} (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) :
@@ -475,19 +481,18 @@ theorem Bufs4.callRt (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (hla : LiveApart σ d.dmem) {G : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem (fun p => σ.own p ∨ scratch d Sc p ∨ G p ∨ (d.dmem.get? p).isNone))
     (hG : ∀ x, In4 ba b g x → ∀ q, G q → ¬ InRange x.1 x.2 q)
-    (hfr : ∀ x, In4 ba b g x → FreshB σs T sc tk σ m0 x d → FreshB σs T sc tk σ' m0 x d') :
+    (hfr : ∀ x, In4 ba b g x → FreshB σs T sc tk σ m0 x d → FreshB σs T sc tk σ' m0 x d')
+    (hgp : gPowBlocks d'.dmem = gPowBlocks d.dmem) :
     Bufs4 σs T sc tk m0 ba b wins g σ' d' :=
-  hB.keep hW hfr fun x hx hf i hi => hso _ fun hq => by
+  hB.keep hW hfr (fun x hx hf i hi => hso _ fun hq => by
     rcases hq with ho | hs | hg | hn
     · exact hla.1 x hf.1.1 i hi ho
     · exact (fresh_off h hS8 htk hf (inR _ hi)).1 (Fragment.callee_scratch h.rtPre.1 hSc hrsp hs).1
     · exact hG x hx _ hg (inR _ hi)
     · have := hf.1.2.2.1 i hi
       rw [Option.isNone_iff_eq_none.mp hn] at this
-      cases this
+      cases this) hgp
 
-
-omit [Host] in
 /-- S4's buffers read only ghosts below `200` (98, 99 and 173). -/
 theorem Bufs4.congr {tk : List (BitVec 64 × Nat)} {ba : BufAddrs} {b : Bufs} {wins : Array Win} {σ : RtState}
     {d : MachineData} {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j)
@@ -502,8 +507,6 @@ omit [Host] in
 theorem writes_callS4 {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {A B : Cut2} {S' : SState}
     {clim : List (Nat × Nat × Nat)} (h : callS4 res resM A B S' clim = true) : writesWithin S' lim4 = true :=
   writes_of_callOk2 h
-
-omit [Host] in
 /-- S4's block `x` is handed out along the fragment. -/
 theorem Bufs4.fresh {tk : List (BitVec 64 × Nat)} {ba : BufAddrs} {b : Bufs} {wins : Array Win} {σ : RtState}
     {d : MachineData} (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) (hW : FreshB σs T sc tk σ m0 (g 173, 16 * nCols) d)
@@ -519,11 +522,12 @@ theorem Bufs4.free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hrsp : rspOf d = Fragment.fragBase m0) (hB : Bufs4 σs T sc [] m0 ba b wins g σ d)
     (hW : FreshB σs T sc [] σ m0 (g 173, 16 * nCols) d) (hla : LiveApart σ d.dmem) {y : BitVec 64 × Nat}
     (hy : y ∈ σ.live) (hne : ∀ x, In4 ba b g x → x ≠ y) (hpost : RtPost rt Sf σ σ' (InRange y.1 y.2) d d')
-    (hlive : σ'.live = σ.live.erase y) (hkb : KeepsB σs T sc m0 σ σ' d d') :
+    (hlive : σ'.live = σ.live.erase y) (hkb : KeepsB σs T sc m0 σ σ' d d')
+    (hgp : gPowBlocks d'.dmem = gPowBlocks d.dmem) :
     Bufs4 σs T sc [] m0 ba b wins g σ' d' :=
   hB.callRt h hS8 hSf (fun _ h => absurd h List.not_mem_nil) hrsp hW hla hpost.2.2.2.1
     (fun x hx q hq hxq => live_apart hla (hB.fresh hW hx).1.1 hy (hne x hx) hxq hq)
-    fun x hx hf => hkb [] x hf (by rw [hlive]; exact (List.mem_erase_of_ne (hne x hx)).mpr hf.1.1)
+    (fun x hx hf => hkb [] x hf (by rw [hlive]; exact (List.mem_erase_of_ne (hne x hx)).mpr hf.1.1)) hgp
 
 /-- **S3's facts with `X` and S4's buffers holding `b`** (`Bufs4` at the model's addresses and windows). -/
 def P4B (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
