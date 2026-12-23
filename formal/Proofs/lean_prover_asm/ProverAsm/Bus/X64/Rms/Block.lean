@@ -43,6 +43,21 @@ def invG : List Nat := lbG ++ totG ++ runG ++ itG ++ [39, 62]
 /-- The loops' ghosts the block's invariants read. -/
 def allG : List Nat := lbG ++ totG ++ runG ++ itG ++ blkG
 
+/-- A run's invariant from the block at `p` (`RunInv`), its run `j'`, totals `T` and run's sums `S`
+named. -/
+structure RunCore (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
+    (m0 : MachineData) (p j' : Nat) (T S : Msg) (g : Nat → BitVec 64) : Prop where
+  lb : LB R fullPairs index identity eq m0 g
+  rows : g 39 = BitVec.ofNat 64 184 + qA m0
+  cnt : (g 62).toNat = values.size
+  pe : p < (g 42).toNat
+  eW : (g 42).toNat ≤ hi R fullPairs index
+  it : (g 42).toNat < hi R fullPairs index →
+      ItR identity m0 (advN (g 43) (g 48) (g 37)) (flag (g 49) % 2) (g 38) j' ∧ PastJ identity (g 42).toNat j'
+  msg : rmsWindow R fullPairs identity eq values index =
+      add4 (add4 T (add4 S (eq.sumFrom (g 42).toNat (termR values) ((g 42).toNat - p) p)))
+        (openSum (hi R fullPairs index) (fR eq values) (g 42).toNat (identity.drop j'))
+
 /-- The accumulators' sums: the block's terms `p0 … p`. -/
 def sumAt (eq : SplitEq) (values : Array E) (p0 p : Nat) (k : Nat) : E :=
   eq.blockSum (termR values) p0 p (Fin.ofNat 4 k)
@@ -107,15 +122,30 @@ theorem QF.congr {M : Msg} (h : ∀ j ∈ invG, g' j = g j) (hQ : QF M g d) : QF
 theorem RS.congr {M : Msg} (h : ∀ j ∈ invG, g' j = g j) (hQ : RS M g) : RS M g' :=
   fun q hq => by rw [h _ (runSumAt_invG q hq)]; exact hQ q hq
 
-theorem RunInv.congr {p : Nat} (h : ∀ j ∈ invG, g' j = g j)
-    (hR : RunInv R fullPairs index identity eq values m0 p g d) :
-    RunInv R fullPairs index identity eq values m0 p g' d' := by
+theorem RunInv.core {p : Nat} (hR : RunInv R fullPairs index identity eq values m0 p g d) :
+    ∃ j' T S, RunCore R fullPairs index identity eq values m0 p j' T S g ∧ QF T g d ∧ RS S g := by
   obtain ⟨hB, rows, cnt, pe, eW, j', T, S, hit, hmsg, hT, hS⟩ := hR
+  exact ⟨j', T, S, ⟨hB, rows, cnt, pe, eW, hit, hmsg⟩, hT, hS⟩
+
+theorem RunCore.inv {p j' : Nat} {T S : Msg} (hC : RunCore R fullPairs index identity eq values m0 p j' T S g)
+    (hT : QF T g d) (hS : RS S g) : RunInv R fullPairs index identity eq values m0 p g d :=
+  ⟨hC.lb, hC.rows, hC.cnt, hC.pe, hC.eW, j', T, S, hC.it, hC.msg, hT, hS⟩
+
+theorem RunCore.congr {p j' : Nat} {T S : Msg} (h : ∀ j ∈ invG, g' j = g j)
+    (hC : RunCore R fullPairs index identity eq values m0 p j' T S g) :
+    RunCore R fullPairs index identity eq values m0 p j' T S g' := by
+  obtain ⟨hB, rows, cnt, pe, eW, hit, hmsg⟩ := hC
   have e42 := h 42 (by decide)
   refine ⟨hB.congr h, by rw [h 39 (by decide)]; exact rows, by rw [h 62 (by decide)]; exact cnt,
-    by rw [e42]; exact pe, by rw [e42]; exact eW, j', T, S, ?_, by rw [e42]; exact hmsg, hT.congr h, hS.congr h⟩
+    by rw [e42]; exact pe, by rw [e42]; exact eW, ?_, by rw [e42]; exact hmsg⟩
   rw [e42, h 43 (by decide), h 48 (by decide), h 37 (by decide), h 49 (by decide), h 38 (by decide)]
   exact hit
+
+theorem RunInv.congr {p : Nat} (h : ∀ j ∈ invG, g' j = g j)
+    (hR : RunInv R fullPairs index identity eq values m0 p g d) :
+    RunInv R fullPairs index identity eq values m0 p g' d' :=
+  let ⟨_, _, _, hC, hT, hS⟩ := hR.core
+  (hC.congr h).inv (hT.congr h) (hS.congr h)
 
 theorem BlkW.congr {p0 : Nat} (h : ∀ j ∈ allG, g' j = g j) (hW : BlkW eq p0 g) : BlkW eq p0 g' := by
   obtain ⟨a, b, c⟩ := hW
@@ -226,6 +256,14 @@ theorem nextS_toNat [Kraken.Labels] {env : Env} {p n : Nat} (h60 : (env.vars 60)
     rw [add64, BitVec.toNat_add, hs]; simp; omega
   rw [h41, shl_toNat hn (by rw [ha, Nat.succ_mul]; omega), ha]
 
+/-- `24 x`, as the code computes it: `(x + 2 x) · 8`. -/
+theorem mul24 (x : BitVec 64) :
+    BinOp.apply .mul .W64 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x (BitVec.ofNat 64 2)))
+      (BitVec.ofNat 64 8) = BitVec.ofNat 64 (24 * x.toNat) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low, ext, BitVec.setWidth_eq, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
+  omega
+
 /-- The pair's low factor's address, as the code computes it. -/
 theorem loAt_val [Kraken.Labels] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
     (h47 : env.vars 47 = BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (env.vars 41))
@@ -236,13 +274,7 @@ theorem loAt_val [Kraken.Labels] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 :
     rw [h47, h41, idx_toNat _ hn, h60]
   show BinOp.apply .add .W64 (env.vars 46) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (idxS.eval env)
     (BinOp.apply .mul .W64 (idxS.eval env) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
-  rw [add64, h46]
-  congr 1
-  rw [ofNat_of_toNat hidx]
-  apply BitVec.eq_of_toNat_eq
-  have : p % 2 ^ n ≤ p := Nat.mod_le _ _
-  simp only [BinOp.apply, low, ext, BitVec.setWidth_eq, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
-  omega
+  rw [add64, h46, mul24, hidx]
 
 end
 

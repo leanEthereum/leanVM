@@ -22,7 +22,7 @@ public section
 
 theorem edgeE2 : edgeOk2 (σE we2.S0 c875 5 340) c834 c875 5 we2.S0 dirtyB = true := by heavy_decide
 
-theorem factsE2 : factsOk RX (σE we2.S0 c875 5 340) Fc834 Fc875 (fun _ _ _ => []) = true := by
+theorem factsE2 : factsOk RXN (σE we2.S0 c875 5 340) Fc834 Fc875 (fun _ _ _ => []) = true := by
   heavy_decide
 
 end

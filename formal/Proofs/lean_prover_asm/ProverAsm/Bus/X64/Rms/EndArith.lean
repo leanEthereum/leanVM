@@ -57,8 +57,16 @@ theorem endArith_ok (hR : Nat) (h : E) (S T U : Nat → E) : (endArith hR h S T 
     · cases hP
   | _ => cases hP
 
+/-- A block's end's arithmetic past `hi[block]`'s load: no load. -/
+def endArithN (h : E) (S T U : Nat → E) : Arith RB := { endArith 5 h S T U with load := fun _ _ => none }
+
+theorem endArithN_ok (h : E) (S T U : Nat → E) : (endArithN h S T U).Ok := endArith_ok 5 h S T U
+
 /-- The checks' arithmetic: every atom zero (they read only the products' operands and the loads). -/
 def RX : Arith RB := endArith 5 0 (fun _ => 0) (fun _ => 0) (fun _ => 0)
+
+/-- The checks' arithmetic past the load. -/
+def RXN : Arith RB := endArithN 0 (fun _ => 0) (fun _ => 0) (fun _ => 0)
 
 end
 
