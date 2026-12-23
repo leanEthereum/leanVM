@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.LibcWitness.Bcmp
+public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 
@@ -20,7 +21,8 @@ library's contracts, `MallocSpec` with the same stack and `PosixMemalignSpec` wi
 (the pushed slot and the return address). `malloc`'s block is aligned to each power of two up to
 `16` and at most the size (`MallocAligned`), so to `align`; `posix_memalign`'s to `max(align, 8)`,
 a multiple of `align`. Both callees take the size unchanged, so `RustAllocSpec`'s `0 < size` is
-their positive size.
+their positive size. No instruction sets the direction flag, so the clear flag at the call is the
+callees' and the one they leave is the return's.
 
 The proof follows `FinishGrow.lean`: the cuts `entry` (the frame of 16 bytes, the GOT slots of
 `malloc` and `posix_memalign`) and `post`, after the call of `posix_memalign`.
@@ -733,5 +735,7 @@ theorem rust_alloc_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S 
   exact Eventually.mono (entry_step hp hmal hpm hS hpre hpos hdf hj) fun _ h => h
 
 end
+
+#guard_axioms rust_alloc_spec
 
 end ProverAsm.Runtime.X64.RustAlloc
