@@ -89,6 +89,9 @@ impl PcsClaim {
     }
 
     /// Encodes the claim.
+    ///
+    /// The second byte is [`n`](Self::n) modulo 256. A claim of more than 255 coordinates is not a valid claim:
+    /// [`verify`] refuses it, and its encoding does not give its number of coordinates.
     pub fn encode(&self) -> Vec<u8> {
         let elements = std::iter::once(&self.commitment.ood)
             .chain(&self.point)

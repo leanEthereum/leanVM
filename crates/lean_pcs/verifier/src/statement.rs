@@ -36,6 +36,9 @@ pub fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
 
 /// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k)`, where
 /// `c_i = h40("leanPCS-claim", claim_i.encode())`. `None` for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
+///
+/// It does not check the claims: [`PcsClaim::encode`] gives the bytes of a claim that [`verify`](crate::verify)
+/// refuses too.
 pub fn statement<'a>(claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: ExactSizeIterator>) -> Option<Statement> {
     let claims = claims.into_iter();
     if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&claims.len()) {
