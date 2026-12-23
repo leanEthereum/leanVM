@@ -36,6 +36,7 @@ capacity, `-1` for `None`, at `24`, buffer at `32`, length at `40`, `first` at `
 namespace ProverX64V3Clmul.KeccakGkr.WitLayer
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessLayer
+open NativeRustcX64.Sym.Cfg (stopS)
 
 @[expose] public section
 
