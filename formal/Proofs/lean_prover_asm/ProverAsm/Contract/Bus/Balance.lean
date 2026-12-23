@@ -155,12 +155,15 @@ def maxSideBlocks : Nat := 64
 `maxLogBytecode`), each table block's log-height (`Whir.maxLogStack`), the table blocks on a side
 (`maxSideBlocks`). `leaf::layout` places a side's blocks in 64 bits: `kappas_bounded`. The push and pull sides pair
 block for block, so their layouts have the same `μ`, and the count side sums fewer messages than the push side, so its
-`μ` is at most the push side's (`check_bus_shape`). -/
+`μ` is at most the push side's (`check_bus_shape`). Each block's owner is a table, and a tuple's coordinates index its
+slots (`check_bus_shape`): a push or pull block has at most `2 ^ busBits` coordinates. -/
 def LayoutBounded (L : LeanVM.Protocol.Verifier.Layout) : Prop :=
   L.logMemory ≤ maxLogMem ∧ L.logBytecode ≤ maxLogBytecode ∧
     (∀ b ∈ L.push ++ L.pull ++ L.count, b.logRows ≤ Whir.maxLogStack) ∧
     L.push.length ≤ maxSideBlocks ∧ L.pull.length ≤ maxSideBlocks ∧ L.count.length ≤ maxSideBlocks ∧
-    (layout (sidesOf L).2.1).mu = (layout (sidesOf L).1).mu ∧ (layout (sidesOf L).2.2).mu ≤ (layout (sidesOf L).1).mu
+    (layout (sidesOf L).2.1).mu = (layout (sidesOf L).1).mu ∧ (layout (sidesOf L).2.2).mu ≤ (layout (sidesOf L).1).mu ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.owner < tableSpans.length) ∧
+    (∀ b ∈ L.push ++ L.pull, b.coordinates.length ≤ 2 ^ busBits)
 
 /-- The eight stack arguments' 64 bytes above the return address, which the code reads after its calls. -/
 def balanceArgs (m : MachineData) : List (BitVec 64 × Nat) := [(off (rspOf m) 8, 64)]

@@ -49,7 +49,7 @@ theorem kappa_le_lay {a : BalanceArgs} (hL : LayoutBounded a.L) {s b : Nat} (hs 
   rcases Nat.lt_or_ge s 2 with h2 | h2
   · exact kappa_le_mu h2 hb
   · obtain rfl : s = 2 := by omega
-    exact (kappa_le_layout (bs := count a) (List.getElem_mem hb)).trans hL.2.2.2.2.2.2.2
+    exact (kappa_le_layout (bs := count a) (List.getElem_mem hb)).trans hL.2.2.2.2.2.2.2.1
 
 /-- **The push side's `μ` is at most `64`**: its blocks' sizes sum below `2^64` (`kappas_bounded`). -/
 theorem push_mu_le {a : BalanceArgs} (hL : LayoutBounded a.L) : (layout (push a)).mu ≤ 64 := by

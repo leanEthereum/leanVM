@@ -944,7 +944,7 @@ theorem stackOkB : StackOk sB 0 := by
   exact mapped_of holdStack 8 (by decide +kernel)
 
 /-- The layout `Lb` is within the protocol's bounds; its push and pull sides' `μ` agree, its count side's (no blocks)
-is below them. `layout`'s `μ` is read through `stackOffsets_snd` (the log-size of the blocks' total), as `decide`
+is below them; it has no table blocks, so the owners' and the coordinates' bounds hold trivially. `layout`'s `μ` is read through `stackOffsets_snd` (the log-size of the blocks' total), as `decide`
 does not unfold `layout`'s sort. -/
 theorem lb_bounded : LayoutBounded Lb := by
   have hmu : ∀ bs : List Block, (layout bs).mu = LeanVM.log2Ceil ((bs.map (·.kappa)).map (2 ^ ·)).sum :=
