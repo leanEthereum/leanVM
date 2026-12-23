@@ -148,12 +148,12 @@ theorem tableAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first 
     {t : Label × List UInt8} (ht : t ∈ absorbTables) : TableAt d1 Sc t := by
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
   have hBR : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions absorbTables := List.mem_map.mpr ⟨t, ht, rfl⟩
-  obtain ⟨hb, ⟨hm, hnw, hap⟩, hal⟩ := apre_tables h t ht
+  obtain ⟨⟨hb, hal⟩, hm, hnw, hap⟩ := apre_tables h t ht
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables :=
     List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs, Apart x.1 x.2 (Kraken.label! t.1).toBitVec t.2.length :=
     fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ hBR
-  refine ⟨fun i hi => ?_, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩, hal⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩⟩
   rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
     (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]
   exact hb i hi
