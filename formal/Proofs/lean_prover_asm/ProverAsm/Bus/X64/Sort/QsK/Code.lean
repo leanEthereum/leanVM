@@ -99,7 +99,8 @@ def lpOk (lH lM : Label) (lf : Leaf) : Bool :=
       lf.S.reg .rcx == some (q8Of (.var 21))
   | .at i => condB limZ false lf &&
       ((i == s.iAn && condB ancZ false lf && edgeP (lp s) (an s) pivOff lf && edgeP (lp s) (anB s) pivOff lf) ||
-        (i == s.iPl && edgeP (lp s) (pl0 s) pivOff lf && edgeP (lp s) (plA s) pivOff lf))
+        (i == s.iPl && edgeP (lp s) (pl0 s) pivOff lf && edgeP (lp s) (plA s) pivOff lf &&
+          sv (σOf (pl0 s) lf.S) 24 == sv (σOf (plA s) lf.S) 24))
   | _ => false
 
 /-- The pivot's offset after `median3_rec`: its result less `v`. -/

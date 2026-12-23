@@ -137,6 +137,60 @@ theorem bd_at (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) 
   show (B.regions g')[0]? = _
   rw [Cut.regions_get, hB0, Option.map_some, h17]
 
+/-- `lp`'s regions beyond the frame: `v[0]`, `v[4 (n / 8)]`, `v[7 (n / 8)]`, parts of the slice. -/
+theorem lp_regOk (hpre : Pre Le rt S L σ xs m0) {pre cur : List T} (hlen : (pre ++ cur).length = xs.length)
+    (h33 : 33 ≤ cur.length) {g : Nat → BitVec 64} (e20 : g 20 = off (reg m0 .rdi) (16 * pre.length))
+    (e25 : g 25 = off (reg m0 .rdi) (16 * pre.length) + BitVec.ofNat 64 (16 * (4 * (cur.length / 8))))
+    (e26 : g 26 = off (reg m0 .rdi) (16 * pre.length) + BitVec.ofNat 64 (16 * (7 * (cur.length / 8)))) :
+    ∀ r, 1 ≤ r → ∀ b n, ((lp s).regions g)[r]? = some (b, n) → RegOk 16 s.F S σ xs m0 (lp s) r b n := by
+  have hl' : pre.length + cur.length = xs.length := by simpa using hlen
+  have sl : ∀ j, j < cur.length →
+      InSl 16 xs m0 (off (reg m0 .rdi) (16 * pre.length) + BitVec.ofNat 64 (16 * j)) 16 :=
+    fun j hj => ⟨16 * pre.length + 16 * j, by omega, by rw [off, addr_add]⟩
+  intro r hr b n hb
+  have hregs : (lp s).regions g = [(g 17, s.F + 8), (g 20, 16), (g 25, 16), (g 26, 16)] := rfl
+  rw [hregs] at hb
+  match r, hb with
+  | 1, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    exact regOk_of_sl hpre (by rw [e20]; have := sl 0 (by omega); simpa using this) (by decide) (by simp [lp])
+  | 2, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    exact regOk_of_sl hpre (by rw [e25]; exact sl _ (by omega)) (by decide) (by simp [lp])
+  | 3, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    exact regOk_of_sl hpre (by rw [e26]; exact sl _ (by omega)) (by decide) (by simp [lp])
+
+omit [Host] in
+/-- `lp`'s regions beyond the frame are read only. -/
+theorem lp_ro {g : Nat → BitVec 64} : ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 →
+    ((lp s).regions g)[r]? = some (b, n) → ((lp s).regions g)[r2]? = some (b2, n2) →
+    (r ∉ (lp s).ro ∨ r2 ∉ (lp s).ro) → Apart b n b2 n2 := by
+  intro r r2 b n b2 n2 hr hr2 hne hb hb2 hro
+  have hregs : (lp s).regions g = [(g 17, s.F + 8), (g 20, 16), (g 25, 16), (g 26, 16)] := rfl
+  rw [hregs] at hb hb2
+  have h1 : r < 4 := by
+    by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb; cases hb
+  have h2 : r2 < 4 := by
+    by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb2; cases hb2
+  exfalso
+  simp only [lp] at hro
+  rcases hro with h | h <;> apply h <;> simp <;> omega
+
+/-- `lp`'s candidates, from its aliases. -/
+theorem lp_cand {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtK s k S σ xs m0 (lp s) P g st) {n : Nat}
+    (h21 : g 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) :
+    g 25 = g 20 + BitVec.ofNat 64 (16 * (4 * (n / 8))) ∧ g 26 = g 20 + BitVec.ofNat 64 (16 * (7 * (n / 8))) := by
+  have hal : (lp s).S.aliases = [(.var 20, 1, 0), (vBOf (.var 20) (.var 21), 2, 0), (vCOf (.var 20) (.var 21), 3, 0)] :=
+    rfl
+  have h2 := hA.m.aliases (vBOf (.var 20) (.var 21)) 2 0 (by rw [hal]; decide)
+  have h3 := hA.m.aliases (vCOf (.var 20) (.var 21)) 3 0 (by rw [hal]; decide)
+  have b2 : ((lp s).envAt k g st.data).base 2 = g 25 := rfl
+  have b3 : ((lp s).envAt k g st.data).base 3 = g 26 := rfl
+  rw [b2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h2
+  rw [b3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h3
+  exact ⟨h2.symm.trans (ev_vB (v := .var 20) rfl h21 hn), h3.symm.trans (ev_vC (v := .var 20) rfl h21 hn)⟩
+
 /-- **A leaf into `lp`**, its ghosts `σLp v n l a`: `cur` at `v`, of `n ≥ 33` elements after `pre`. -/
 theorem to_lp (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) (hA : AtK s k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, s.F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F)) {Sy : SState}
@@ -161,44 +215,21 @@ theorem to_lp (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) 
   have e26 : g' 26 = off (reg m0 .rdi) (16 * pre.length) + BitVec.ofNat 64 (16 * (7 * (cur.length / 8))) := by
     show (sv _ 26).eval E = _; rw [s26]; exact ev_vC hv hn hN
   have h17 : g' 17 = g 17 := by show (sv _ 17).eval E = _; rw [sv_low2 hok (by decide)]; rfl
-  have sl : ∀ j, j < cur.length →
-      InSl 16 xs m0 (off (reg m0 .rdi) (16 * pre.length) + BitVec.ofNat 64 (16 * j)) 16 :=
-    fun j hj => ⟨16 * pre.length + 16 * j, by omega, by rw [off, addr_add]⟩
-  have hregs : (lp s).regions g' = [(g' 17, s.F + 8), (g' 20, 16), (g' 25, 16), (g' 26, 16)] := rfl
-  refine to_cut hpre hS hA hA0 hAd hm hpc hok hl rfl rfl h17 (fun r hr b nb hb => ?_)
-    (fun r r2 b nb b2 n2 hr hr2 hne hb hb2 hro => ?_) (fun q hq => ?_) (bd_at hs hpre hS hA rfl h17 rfl) hP
-  · rw [hregs] at hb
-    match r, hb with
-    | 1, hb =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      exact regOk_of_sl hpre (by rw [e20]; have := sl 0 (by omega); simpa using this) (by decide) (by simp [lp])
-    | 2, hb =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      exact regOk_of_sl hpre (by rw [e25]; exact sl _ (by omega)) (by decide) (by simp [lp])
-    | 3, hb =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      exact regOk_of_sl hpre (by rw [e26]; exact sl _ (by omega)) (by decide) (by simp [lp])
-  · rw [hregs] at hb hb2
-    have h1 : r < 4 := by
-      by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb; cases hb
-    have h2 : r2 < 4 := by
-      by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb2; cases hb2
-    exfalso
-    simp only [lp] at hro
-    rcases hro with h | h <;> apply h <;> simp <;> omega
-  · simp only [lp, List.mem_cons, List.not_mem_nil, or_false] at hq
-    have hb1 : ((lp s).envAt k g' st'.data).base 1 = g' 20 := rfl
-    have hb2 : ((lp s).envAt k g' st'.data).base 2 = g' 25 := rfl
-    have hb3 : ((lp s).envAt k g' st'.data).base 3 = g' 26 := rfl
-    rcases hq with rfl | rfl | rfl
-    · show g' 20 = _ + _
-      rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    · show (vBOf (.var 20) (.var 21)).eval ((lp s).envAt k g' st'.data) = _
-      rw [hb2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e25]
-      exact ev_vB (v := .var 20) e20 e21 hN
-    · show (vCOf (.var 20) (.var 21)).eval ((lp s).envAt k g' st'.data) = _
-      rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e26]
-      exact ev_vC (v := .var 20) e20 e21 hN
+  refine to_cut hpre hS hA hA0 hAd hm hpc hok hl rfl rfl h17 (lp_regOk hpre hlen h33 e20 e25 e26) lp_ro
+    (fun q hq => ?_) (bd_at hs hpre hS hA rfl h17 rfl) hP
+  simp only [lp, List.mem_cons, List.not_mem_nil, or_false] at hq
+  have hb1 : ((lp s).envAt k g' st'.data).base 1 = g' 20 := rfl
+  have hb2 : ((lp s).envAt k g' st'.data).base 2 = g' 25 := rfl
+  have hb3 : ((lp s).envAt k g' st'.data).base 3 = g' 26 := rfl
+  rcases hq with rfl | rfl | rfl
+  · show g' 20 = _ + _
+    rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · show (vBOf (.var 20) (.var 21)).eval ((lp s).envAt k g' st'.data) = _
+    rw [hb2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e25]
+    exact ev_vB (v := .var 20) e20 e21 hN
+  · show (vCOf (.var 20) (.var 21)).eval ((lp s).envAt k g' st'.data) = _
+    rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e26]
+    exact ev_vC (v := .var 20) e20 e21 hN
 
 /-- **A leaf into `ss`**. -/
 theorem to_ss (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S) (hA : AtK s k S σ xs m0 A P g st)
