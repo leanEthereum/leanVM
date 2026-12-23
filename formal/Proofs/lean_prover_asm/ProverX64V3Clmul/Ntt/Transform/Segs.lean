@@ -19,11 +19,11 @@ but five segments, each from a cut to a cut (`SegSpec`):
 They are hypotheses of the proof (`Segments`), each a proof obligation: the kit's `disp_specK` (the
 transpose, the deep pass, sites `tpK`, `dpK` of `Ntt.Transform.Sites`) or `disp_spec_poolK` (the
 hand-over, `hoK`) with the jobs' contracts (`Contract.Commit.TransformJobs`) and the walks of the sites'
-code (`Ntt.Transform.SegAll`), and the gathered pass's dispatch over `GatheredRunSpec`.
+code (`Ntt.Transform.SegAll`) and the gathered pass's dispatch over `GatheredRunSpec`.
 
 `with_message`'s segment is unreachable (`seg_withMessage`): directive 919 enters `c926` only with the
-source `Rows` (tag `2`, R14). A lane-major source (tag `3`) has the tags `3`, `1` (426) and `0` (467,
-841) only, so the cut proof's fact at `c926` is `False`.
+source `Rows` (tag `2`, R14), and the new tag at `c842` is `0` (`Replicas`), so the cut proof's fact at
+`c926` is `False`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

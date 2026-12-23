@@ -111,7 +111,7 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
   let k := a.blockLog T
   let blk := blockRows a.N a.start a.numNtts k a.lane
   j.Ready a.firstRow a.windowRows k blk d.dmem ∧ (∀ p, scratchRet d Sr p → ¬ Jb p) ∧
-    (∀ i < 8 * (a.windowRows * a.numNtts), ¬ Jb (off a.w i)) ∧
+    (∀ p, InRegions (transformWrites d a sc) p → ¬ Jb p) ∧
     (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d.dmem) ∧
     (∀ p, InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell d.dmem p →
       ¬ Jb p) ∧
@@ -120,7 +120,7 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
         sc.regions T) (a.windowRows / 2 ^ k) ∧
-    HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d
+    HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d ∧ HeapIgnores H (InRegions (transformWrites d a sc))
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's
 base with the runtime after the dispatches so far. -/
@@ -531,10 +531,15 @@ theorem apart_ev_tb {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {N : Nat
     rw [show tableBytes = 6144 from rfl] at h2
     omega
 
-/-- `CommitPre`'s last clause: what the dispatches `transform` inlines need. -/
+/-- `CommitPre`'s clause: what the dispatches `transform` inlines need. -/
 theorem commit_inline (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     InlineDispatchPre S σ0 T pool wp sc transformVtables m0 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `CommitPre`'s last clause: the stack off the live blocks. -/
+theorem commit_stackOffLive (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    StackOffLive σ0 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 omit [Kraken.Labels] in
 /-- `CommitPre`'s regions, split before the vtables: the message, the result's fields and the tables, then the
@@ -1023,7 +1028,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   have hSK : SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
       j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1
-  obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP⟩ := hSK
+  obtain ⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sHI⟩ := hSK
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
   have e48 : g 48 = BitVec.ofNat 64 (g 48).toNat := ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl
   have hpow : 2 ^ (codeLogOf m0 - b) * 2 ^ b = 2 ^ codeLogOf m0 := by
@@ -1080,7 +1085,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c40 => exact fun p hp => sShared p (DispatchReads.panic_or_shared hp)
   case c41 => exact sAdm
   case c42 => exact sHR
-  case c43 => exact sHP
+  case c43 => exact ⟨sHP, sHI, hF.stackOffLive_callee h.2.2.2.1 (commit_stackOffLive h) hSr hrsp hrt1⟩
   case w1 => exact U (jj := 328) rfl (by decide) w328
   case w2 =>
     show UsizeAt _ (off (frameAt m0 320) 8) _

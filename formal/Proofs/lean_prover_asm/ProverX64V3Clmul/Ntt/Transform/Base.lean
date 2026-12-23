@@ -1,0 +1,214 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transform.Entry
+public import ProverX64V3Clmul.Ntt.Transform.Walks2
+public import ProverX64V3Clmul.Ntt.Transform.ValCore
+
+/-!
+# `transform`'s facts: a base part and a phase-memory part
+
+The fact at each cut of `transform` (`fact`) is a base part (`baseF`) and a phase-memory part `PM`.
+
+- **The base part** (`baseF`, `BaseAt`) is about the ghosts and the direction flag: `log_d` (ghost `21`)
+  `N`, `num_ntts` (ghost `29`), `max_g`'s bound positive, the source's tags. The new tag at `c842` is `0`
+  (`Replicas`), so `c926`, which directive 919 enters only with the tag `2`, has no base part (`False`):
+  no run reaches it (`seg_withMessage`).
+- **The phase-memory part** is about memory: the runtime, the window and the dispatches' state. It is a
+  parameter here. `PMOk` states what the walks need of it: a walk's writes to the frame and the source
+  keep it (`PMOk.frame`), along the edges `pmEdges` and at one cut while the ghosts change. It also
+  holds after the entry walk (`PMOk.entry`).
+
+`Call.step` is a leaf at a cut of the walks, where both cuts are `baseT` cuts with the same regions:
+the machine is at the next cut with its fact, given the next cut's base part.
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transform
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.Ntt (fit l2Words l3Words parLog Plan)
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The phase-memory parts of the facts, by cut. -/
+abbrev PMem : Type := Nat → (Nat → BitVec 64) → MachineData → Prop
+
+/-- The walks' edges, from cut to cut, where memory changes only in the frame and the source. -/
+def pmEdges : List (Nat × Nat) :=
+  [(66, 106), (106, 140), (140, 157), (157, 180), (157, 430), (180, 196), (427, 430), (430, 820),
+    (816, 820), (820, 842), (841, 842), (842, 1160), (1158, 1160)]
+
+/-- The bytes a walk of `transform` writes, at the ghosts `g`: the frame's `624` bytes below the return
+address and the source's `32`. -/
+def WalkW (g : Nat → BitVec 64) (p : BitVec 64) : Prop := InRange (g 17) 624 p ∨ InRange (g 8) 32 p
+
+/-- **What the walks need of the phase-memory part `PM`**: a walk's writes keep it along an edge
+of `pmEdges` or at one cut, while ghosts from `20` on change. The entry walk leaves it at `c66`,
+where memory is as at the entry outside the frame. -/
+structure PMOk [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
+  frame : ∀ i j g g' d d', (i = j ∨ (i, j) ∈ pmEdges) → (∀ n < 20, g' n = g n) →
+    SameOutside d.dmem d'.dmem (WalkW g) → Kept d.dmem d'.dmem → PM i g d → PM j g' d'
+  entry : Pre c → ∀ g d, g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz → g 8 = reg c.m0 .r8 → c.Fr0 d → PM 66 g d
+
+/-- **The base part common to the cuts from `c66` on**: the direction flag clear, `log_d` (ghost `21`)
+`N`, `num_ntts` (ghost `29`). -/
+structure B0 [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  df : d.df = false
+  logd : (g 21).toNat = c.a.N
+  num : (g 29).toNat = c.a.numNtts
+
+/-- **The base part of the fact at cut `j`** (but `c926`): `B0`; the plan's numbers as the code computes them,
+from the cut that names each on: `deep` (ghost `22`, `deepFit`), `par_log` (`23`), `L2 / num_ntts` at `c157`
+(`24`), `deep_start` (`26`), `max_g` (`27`); the source's tag `3` or `1` at `c430` and `c439` (ghost `32`), `3`
+only with a gathered pass to run (`start < deep_start`'s bound, ghosts `2`, `25`), which `c439` has; the tag `0`
+once the gathered passes ran (`c816`, ghost `33`), `0` or `1` at `c820`; the new tag `0` at `c842` (ghost `34`);
+past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred. -/
+structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  b0 : B0 c g d
+  g22 : 106 ≤ j → (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start
+  g23 : 140 ≤ j → (g 23).toNat = parLog c.T c.a.N
+  g24 : j = 157 → g 24 = BitVec.ofNat 64 (l2Words / c.a.numNtts)
+  g26 : 157 ≤ j → (g 26).toNat = c.plan.deepStart
+  g27 : 180 ≤ j → (g 27).toNat = c.plan.maxG
+  t32 : (j = 430 ∨ j = 439) → g 32 = 3#64 ∨ g 32 = 1#64
+  t32s : (j = 430 ∨ j = 439) → g 32 = 3#64 → (g 2).toNat < (g 25).toNat
+  s439 : j = 439 → (g 2).toNat < (g 25).toNat
+  t816 : j = 816 → g 33 = 0#64
+  t820 : j = 820 → g 33 = 0#64 ∨ g 33 = 1#64
+  t842 : j = 842 → g 34 = 0#64
+  g40 : 842 < j → (g 40).toNat % 256 =
+    if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0
+
+/-- **The base part of the fact at cut `j`**: none at `c926`, which no run reaches. -/
+def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  j ≠ 926 ∧ BaseAt c j g d
+
+/-- `BaseAt` reads the ghosts up to `40` only. -/
+theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
+    (h : BaseAt c j g d) (he : ∀ n < 41, g' n = g n) : BaseAt c j g' d := by
+  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h26, h27, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  have e : ∀ n, n < 41 → g' n = g n := he
+  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [e 2 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
+      e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 32 (by decide),
+      e 33 (by decide), e 34 (by decide), e 40 (by decide)] <;> assumption
+
+/-- **The fact at cut `j`**: its base part and its phase-memory part. -/
+def fact [Kraken.Labels] (c : Call) (PM : PMem) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  baseF c j g d ∧ PM j g d
+
+theorem baseF_926 [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} : ¬ baseF c 926 g d :=
+  fun h => h.1 rfl
+
+/-! ## Ghosts below `20` -/
+
+theorem sv_low {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (20 ≤ q.1)) = true) {j : Nat}
+    (hj : j < 20) : sv σ j = .var j := by
+  unfold sv
+  cases hl : σ.lookup j with
+  | none => rfl
+  | some v =>
+    have := List.all_eq_true.mp h _ (mem_of_lookup hl)
+    simp only [decide_eq_true_eq] at this
+    omega
+
+theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (20 ≤ q.1)) = true)
+    (env : Env) {j : Nat} (hj : j < 20) : gOf σ env j = env.vars j := by
+  simp only [gOf, sv_low h hj]
+  rfl
+
+/-- A ghost `σ` does not name keeps its value. -/
+theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) (env : Env) :
+    gOf σ env j = env.vars j := by
+  simp only [gOf, sv, h]
+  rfl
+
+/-! ## A leaf at a cut -/
+
+section
+variable [Host] {k : Nat} {c : Call}
+
+/-- The bytes a walk writes (`lim`, `LimOk`) at a `Plain` cut are `WalkW`'s. -/
+theorem walkW_of_lim {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {i : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) {a : BitVec 64}
+    (h : ∃ p ∈ lim, ∃ b sz, (A.envAt k g st.data).regions[p.1]? = some (b, sz) ∧
+      b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) : WalkW g a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  rcases hlim q hq with rfl | rfl
+  · rw [regions_at hAp.r0] at hb
+    cases hb
+    have hnw := hA.wf.noWrap 0 _ _ (regions_at hAp.r0)
+    refine .inl ?_
+    rw [inRange_iff (by simp only [fsz] at hnw ⊢; omega)]
+    simp only at h1 h2
+    omega
+  · rw [regions_at hAp.r3] at hb
+    cases hb
+    have hnw := hA.wf.noWrap 3 _ _ (regions_at hAp.r3)
+    refine .inr ?_
+    show InRange (g Reg64.r8.idx) 32 a
+    rw [inRange_iff hnw]
+    simp only at h1 h2
+    omega
+
+/-- **A leaf at a cut** of the walks, from a `baseT` cut `A` to a `baseT` cut `B` with the same
+regions, along an edge of `pmEdges`, under `σ` naming ghosts from `20` on: `B` with its fact, given its
+base part. -/
+theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB : List (Reg64 × Sym)}
+    {wA wB : List Write} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
+    (hA : At2 k c.m0 fsz c.Out (c.heap i) (baseT t i rA wA) (fact c PM i) g st)
+    (hm : Match ((baseT t i rA wA).envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + j))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ (baseT t i rA wA) (baseT t' j rB wB) 7 S lim = true) (hlim : LimOk lim)
+    (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges)
+    (hB : baseF c j (gOf σ ((baseT t i rA wA).envAt k g st.data)) st'.data) :
+    At2 k c.m0 fsz c.Out (c.heap j) (baseT t' j rB wB) (fact c PM j)
+      (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' := by
+  let E := (baseT t i rA wA).envAt k g st.data
+  have hp : Plain (baseT t i rA wA) := ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩
+  have hp' : Plain (baseT t' j rB wB) := ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩
+  have hl : ∀ n < 20, gOf σ E n = g n := fun n hn => gOf_low hσ E hn
+  have hw : writesWithin S lim = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  refine Call.next hA hp hp' rfl hm hpc hok hlim (fresh2_none (le_refl _)) (fun q hq => ?_)
+    (fun q hq => by simp [baseT] at hq) ⟨hB, ?_⟩
+  · simp only [baseT, stkA, List.mem_singleton] at hq
+    subst hq
+    have hal := hA.m.aliases (.ptr 0 632) 6 0 rfl
+    have e0 : ∀ (B : Cut2) (g' : Nat → BitVec 64) (d : MachineData), B.rs = entry.rs ++ [stkR] →
+        (B.envAt k g' d).base 0 = g' 17 ∧ (B.envAt k g' d).base 6 = g' 19 := fun B g' d h => by
+      refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
+        · show (B.regions g')[_]? = _
+          rw [Cut.regions_get, h]
+          rfl
+    obtain ⟨a0, a6⟩ := e0 (baseT t i rA wA) g st.data rfl
+    obtain ⟨b0, b6⟩ := e0 (baseT t' j rB wB) (gOf σ E) st'.data rfl
+    show ((baseT t' j rB wB).envAt k (gOf σ E) st'.data).base 0 + BitVec.ofInt 64 632 = _
+    rw [b0, b6, hl 17 (by decide), hl 19 (by decide)]
+    have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
+    rwa [a0, a6] at this
+  · exact hPM.frame i j g _ st.data st'.data (.inr hE) hl
+      ((hm.sameOutside_within hA.wf hw).mono fun a h => walkW_of_lim hA hp hlim h)
+      (hm.kept_ro hA.wf) hA.p.2
+
+/-- **A ghost from `41` on set** at a cut, the fact kept: the base part names none of them, and the
+phase-memory part keeps the ghosts below `20`. -/
+theorem Call.upd {PM : PMem} (hPM : PMOk c PM) {A : Cut2} {i j : Nat} {x : BitVec 64}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
+    (hj : 41 ≤ j) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
+    At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) (setG g j x) st := by
+  refine At2.update hA (by omega) hrs hS (fun _ => Iff.rfl)
+    ⟨⟨hA.p.1.1, hA.p.1.2.of_low fun n hn => setG_ne (by omega)⟩, ?_⟩
+  · exact hPM.frame i i g _ st.data st.data (.inl rfl) (fun n hn => setG_ne (by omega))
+      (SameOutside.refl _ _) (fun _ h => h) hA.p.2
+
+end
+
+end
+
+end ProverX64V3Clmul.Ntt.Transform

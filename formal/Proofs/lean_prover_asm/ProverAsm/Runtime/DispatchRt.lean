@@ -571,6 +571,62 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratch_callee_dispa
   · exact hF.stackScratch hs0 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
       List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
 
+omit [Kraken.Labels] in
+/-- **The job's heap off a call's stack** (`HeapPre`'s clause, `HeapOffStack`): the call's `S` bytes of stack
+and its return address are off the live blocks (`StackOffLive`), and the heap's blocks are live and do not wrap
+(`LiveMapped`). -/
+theorem heapOffStack_of_live {σ : RtState} {S : Nat} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
+    {d : DataMem} (hs : StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8))
+    (hnw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hlm : LiveMapped σ d)
+    (hlv : ∀ b ∈ H m.dmem, b ∈ σ.live) :
+    ∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ scratchRet m S p := by
+  intro b hb p hp hsr
+  have ha := hs b (hlv b hb)
+  unfold scratchRet at hsr
+  rw [inRange_iff (hlm b (hlv b hb)).2.1] at hp
+  rw [inRange_iff hnw] at hsr
+  unfold Apart at ha
+  omega
+
+/-- **A callee's stack stays off the live blocks across code that dispatches** from the fragment's start, the
+callee entered at the frame's base with `Sr + 8 ≤ S` bytes: inside the start's stack, which is off the start's
+live blocks, and a block the dispatches hand out is of the runtime's memory at the start (`DispatchRt`, no block
+freed), while the start's stack was data memory, none of the runtime's (`RtPre`) and none of the start's lines
+(`FragmentFrame`). -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_callee {rt : Runtime}
+    {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S Sr size : Nat}
+    {rs : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m d : MachineData}
+    (hF : FragmentFrame σ pool wp cell T sc S size rs m) (hRt : RtPre rt S σ m)
+    (hs : StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hSr : Sr + 8 ≤ S)
+    (hd : rspOf d = Fragment.fragBase m) (hD : DispatchRt rt σ σ' pool wp cell T sc [] lines' m d) :
+    StackOffLive σ' (rspOf d - BitVec.ofNat 64 Sr) (Sr + 8) := by
+  have hstk := hRt.1
+  have hS0 := hstk.1
+  have h8 := hstk.2.1
+  have hsub := Fragment.sub_toNat hS0
+  have hb := Fragment.fragBase_toNat (m := m) (by omega)
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m).toNat - 8 - Sr := by
+    rw [hd, Fragment.sub_toNat (by rw [hb]; omega), hb]
+  have hs' := hs.of_dispatchRt hD (Nat.succ_pos _) (by unfold NoWrap; rw [hsub]; omega) fun i hi => by
+    have hq : scratchRet m S (rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 i) := by
+      unfold scratchRet InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+    refine ⟨fun hr => ?_, fun ⟨r, hr, _⟩ => absurd hr List.not_mem_nil⟩
+    rcases hr with ho | hu | ⟨j, hj, hl⟩
+    · exact hRt.2.2.2.1 _ hq ho
+    · have hm := hstk.2.2 i hi
+      rw [Option.isNone_iff_eq_none.mp hu] at hm
+      cases hm
+    · exact hF.stackScratch hq ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+        List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
+  intro b hb'
+  have := hs' b hb'
+  unfold Apart at this ⊢
+  rw [hsub']
+  rw [hsub] at this
+  omega
+
 /-- **More blocks the call may free**: `DispatchRt` with `freed` holds with any list holding `freed`'s blocks. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.freed_mono {rt : Runtime} {σ σ' : RtState}
     {p wp cell : BitVec 64} {T : Nat} {sc : Scratches} {freed freed' : List (BitVec 64 × Nat)}
