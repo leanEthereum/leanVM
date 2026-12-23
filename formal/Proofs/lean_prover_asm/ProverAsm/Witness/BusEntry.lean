@@ -562,7 +562,7 @@ theorem tablesAtE (m : MachineData) (hd : m.dmem = dmE) (ts : List (Label × Lis
   have hh := holdsAt_storeAll entsE {} entsE_len layOkE _ hm
   rw [← dmE_eq, ← hd] at hh
   have hno := layOkE.1 _ (List.mem_map.mpr ⟨_, hm, rfl⟩)
-  exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hno, hs⟩, hal⟩
+  exact ⟨⟨hh, hal⟩, mapped_of hh _ (le_refl _), hno, hs⟩
 
 /-- `FROBENIUS` at `0x85000`, its bytes the stored ones by definition, not decided. -/
 theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6144 (stackOf m 0) 8) :
@@ -575,8 +575,8 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
   have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
     rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
   have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x85000 := by decide
-  rw [TableAt, BufAt, hd, ha, hl]
-  exact ⟨hh, ⟨mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩, by decide⟩
+  rw [TableAt, TableDataAt, BufAt, hd, ha, hl]
+  exact ⟨⟨hh, by decide⟩, mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩
 
 /-! ## `prove_products_with` -/
 

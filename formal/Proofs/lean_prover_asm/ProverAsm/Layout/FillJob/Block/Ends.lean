@@ -52,6 +52,31 @@ theorem frame_apart_reads (h : FillBlockPre rt S frameSize bufOff kind FrameAt T
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hp
       exact not_fillJ_of_frame h hS8 hf (fillJ_of_reads (hr i hi))
 
+/-- **The fills' read-only tables at the start** (`TablesAt`): `FillInv`'s data (`TableDataAt`), mapped, not
+wrapping and, bytes the claims read, apart from the stack. -/
+theorem tablesAt_of_pre (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t m0)
+    {ts : List (Label × List UInt8)}
+    (hts : ∀ t ∈ ts, t ∈ ProverAsm.Statement.Build.X64.tableFillTables ++
+      ProverAsm.Statement.Build.X64.unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables)
+    (hne : ∀ t ∈ ts, t.2 ≠ []) : ProverAsm.Statement.TablesAt m0 S ts := by
+  intro t ht
+  have hm := hts t ht
+  have hinv : FillInv kind y a d0 m0.dmem := h.2.1
+  have hstk : StackOk m0 S := h.2.2.2.2.1
+  have hreg : (addrOf t.1, t.2.length) ∈ fillEnvRegions kind y ++ fillRodata :=
+    List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, hm, rfl⟩))
+  have hnw : NoWrap (addrOf t.1) t.2.length := hinv.2.2.2.2.2.2.2.2.2.1 _ hreg
+  have hR : ∀ i < t.2.length, FillReads kind y a (addrOf t.1 + BitVec.ofNat 64 i) :=
+    fun i hi => .inl ⟨_, hreg, inRange_off _ hi⟩
+  have hlen : 0 < t.2.length := List.length_pos_iff.mpr (hne t ht)
+  have hsub := Fragment.sub_toNat (x := rspOf m0) hstk.1
+  refine ⟨hinv.2.2.2.2.2.1 t hm, fun i hi => FillInv.isSome hinv (hR i hi), hnw,
+    Fragment.apart_of_disjoint hlen (by omega) hnw
+      (by unfold NoWrap ProverAsm.Statement.stackOf; rw [hsub]; have := hstk.1; have := hstk.2.1; omega)
+      fun p hp hs => ?_⟩
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hp
+  exact h.2.2.2.2.2.2.2.2.2.2.1 _ (.inl hs) (fillJ_of_reads (hR i hi))
+
 end
 
 /-! ## The start -/

@@ -119,8 +119,8 @@ theorem RowsAt.get {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 → �
       UsizeAt d (off a 16) nc ∧ i / 2 ^ 14 < nc ∧ UsizeAt d (off (off cp (24 * (i / 2 ^ 14))) 8) p.toNat ∧
       UsizeAt d (off (off cp (24 * (i / 2 ^ 14))) 16) len ∧ i % 2 ^ 14 < len ∧
       rowAt d (off p (size * (i % 2 ^ 14))) rows[i] := by
-  obtain ⟨-, cp, nc, ⟨-, -, hcp, hnc, -⟩, hr⟩ := h
-  obtain ⟨hlt, p, len, ⟨-, -, hp, hlen, -⟩, hil, hrow⟩ := hr i hi
+  obtain ⟨-, -, cp, nc, ⟨-, -, hcp, hnc, -⟩, hr⟩ := h
+  obtain ⟨hlt, -, p, len, ⟨-, -, hp, hlen, -⟩, hil, -, hrow⟩ := hr i hi
   exact ⟨cp, nc, p, len, hcp, hnc, hlt, hp, hlen, hil, hrow⟩
 
 /-! ## `Memory::cell` -/
@@ -135,8 +135,8 @@ theorem CellsAt.cell {d : DataMem} {ma : BitVec 64} {mem : Memory} {pages : Nat 
     (h : ProverAsm.Contract.Layout.CellsAt d ma mem pages buf) {c : Nat} (hc : c / 2 ^ 16 < mem.pages.size) :
     UsizeAt d (off buf (8 * (c / 2 ^ 16))) (pages (c / 2 ^ 16)).toNat ∧ (pages (c / 2 ^ 16)).toNat ≠ 0 ∧
       BytesAt d (off (pages (c / 2 ^ 16)) (32 * (c % 2 ^ 16))) (wordBytes (mem.cell c).word.c0.lane) := by
-  obtain ⟨-, -, hp⟩ := h
-  obtain ⟨-, hu, hnz, hcells⟩ := hp _ hc
+  obtain ⟨-, -, -, -, hp⟩ := h
+  obtain ⟨-, hu, hnz, -, hcells⟩ := hp _ hc
   refine ⟨hu, hnz, ?_⟩
   obtain ⟨hb, -⟩ := hcells (c % 2 ^ 16) (Nat.mod_lt _ (by decide))
   have hcell : mem.cell c = mem.pages[c / 2 ^ 16].getD (c % 2 ^ 16) Cell.unwritten := by

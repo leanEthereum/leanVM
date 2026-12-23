@@ -36,7 +36,7 @@ open ProverAsm.Witness.Commit (vtEnts vtLay vtEnts_len vtablesAt_ents vtablesAt_
   usizeAt_of noWrap_of regionsApart_of rt sponge
   spongeBytes spongeBytes_state length_spongeBytes w z)
 open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
-open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
+open ProverAsm.Statement (TableAt TableDataAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
 
 set_option maxRecDepth 100000
 
@@ -360,9 +360,9 @@ theorem tableAt_of {m : MachineData} (hd : m.dmem = dm) {n : Nat} {t : Label × 
     {a : BitVec 64} (h : HoldsAt dm a t.2) (ha : (Kraken.label! t.1).toBitVec = a)
     (hw : a.toNat + t.2.length ≤ 2 ^ 64) (hs : a.toNat + t.2.length ≤ (stackOf m n).toNat)
     (hal : a.toNat % tableAlign t.1 = 0) : TableAt m n t := by
-  unfold TableAt BufAt
+  unfold TableAt TableDataAt BufAt
   rw [hd, ha]
-  exact ⟨h, ⟨mapped_of h _ le_rfl, hw, Or.inl hs⟩, hal⟩
+  exact ⟨⟨h, hal⟩, mapped_of h _ le_rfl, hw, Or.inl hs⟩
 
 /-- The `Terms` of `terms0` at `t`, held. -/
 theorem termsAt_of (t : BitVec 64) (h : ∀ e ∈ termsEnts t, HoldsAt dm e.1 e.2.2) :

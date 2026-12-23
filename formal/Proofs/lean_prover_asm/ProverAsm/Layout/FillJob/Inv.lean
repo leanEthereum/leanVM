@@ -270,11 +270,12 @@ theorem length_rcBytes : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
 /-- **The read-only data's predicates read the read-only data** (`fillRodata`). -/
 theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get? p)
     (ht : ∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables,
-      BytesAt d (addrOf t.1) t.2)
+      ProverAsm.Statement.TableDataAt d t)
     (hrc : ProverAsm.Statement.TranscriptTier.RcAt d) (hv : GPowInitVtableAt d) :
     (∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables,
-      BytesAt d' (addrOf t.1) t.2) ∧ ProverAsm.Statement.TranscriptTier.RcAt d' ∧ GPowInitVtableAt d' := by
-  refine ⟨fun t htm ↦ bytesAt_agree (ht t htm) fun i hi ↦ hag _ ⟨(addrOf t.1, t.2.length), ?_, inRange_off _ hi⟩,
+      ProverAsm.Statement.TableDataAt d' t) ∧ ProverAsm.Statement.TranscriptTier.RcAt d' ∧ GPowInitVtableAt d' := by
+  refine ⟨fun t htm ↦ ⟨bytesAt_agree (ht t htm).1 fun i hi ↦ hag _ ⟨(addrOf t.1, t.2.length), ?_, inRange_off _ hi⟩,
+    (ht t htm).2⟩,
     bytesAt_agree hrc fun i hi ↦ hag _ ⟨(ProverAsm.Statement.TranscriptTier.rcAddr,
       ProverAsm.Statement.TranscriptTier.rcSize), by simp [fillRodata], inRange_off _ (by rw [length_rcBytes] at hi; exact hi)⟩,
     wordAt_agree hv.1 fun i hi ↦ hag _ ⟨(addrOf gPowInitVtableLabel, 40), by simp [fillRodata],
