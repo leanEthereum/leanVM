@@ -123,23 +123,32 @@ def pairIn (S : SState) (r off i : Nat) : Bool :=
 
 /-! ## The scan's families -/
 
+/-- The leaf is the edge to `tgt`'s cut at `i` from `A`, its ghosts `l` (`σIs`), the first `n` regions inherited. -/
+def edgeTo (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) (i : Nat) (l : List (Nat × Sym)) (n : Nat) : Bool :=
+  atI lf i && σIs (σAt tgt lf) l && pAt A tgt lf == n
+
+/-- The leaf calls `c` returning at `r` to `tgt`'s cut from `A`, its ghosts `l`, the first `n` regions inherited. -/
+def callTo (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) (c : Label) (r : Nat) (l : List (Nat × Sym))
+    (n : Nat) : Bool :=
+  callI lf c r && σIs (σAt tgt lf) l && pAt A tgt lf == n
+
 /-- `cA k`: placement `k` `None`, on to `cA (k + 1)`; `Some`, `malloc` of `96` bytes, its words 169, 170; past the
 last, to the join with no pairs (the dangling `8`, length and capacity `0`). -/
 def fA (k : Nat) (lf : Leaf) : Bool :=
   stopLf lf ||
-    (atI lf 839 && hasC lf.conds [(tagC k, true)] && σIs (σAt (tgtA k) lf) []) ||
-    (callI lf "malloc" 853 && hasC lf.conds [(tagC k, false)] && regIs lf .rdi (.lit 96) &&
-      σIs (σAt (tgtA k) lf) (plW k) && pAt (cA k) (tgtA k) lf == rD + 3) ||
-    (atI lf 907 && σIs (σAt (tgtA k) lf) [(165, .label ".LCPI325_1"), (166, .lit 8), (167, .lit 0), (168, .lit 0)])
+    (edgeTo (cA k) (tgtA k) lf 839 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
+    (callTo (cA k) (tgtA k) lf "malloc" 853 (plW k) (rD + 3) && hasC lf.conds [(tagC k, false)] &&
+      regIs lf .rdi (.lit 96)) ||
+    edgeTo (cA k) (tgtA k) lf 907 [(165, .label ".LCPI325_1"), (166, .lit 8), (167, .lit 0), (168, .lit 0)] (rD + 2)
 
 /-- `cM1 k`: the block not null, on to `cM1b k`. -/
 def fM1 (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf || (atI lf 855 && hasC lf.conds [(zeroC 166, false)] && σIs (σAt (tgtM1 k) lf) [])
+  stopLf lf || (edgeTo (cM1 k) (tgtM1 k) lf 855 [] (rD + 3) && hasC lf.conds [(zeroC 166, false)])
 
 /-- `cM1b k`: the first pair `(k, 169, 170)` written, capacity `4`, length `1`, on to `cB (k + 1)`. -/
 def fM1b (k : Nat) (lf : Leaf) : Bool :=
   stopLf lf ||
-    (atI lf 865 && σIs (σAt (tgtM1b k) lf) [(167, .lit 4), (166, .ptr (rD + 3) 0), (168, .lit 1)] &&
+    (edgeTo (cM1b k) (tgtM1b k) lf 865 [(167, .lit 4), (166, .ptr (rD + 3) 0), (168, .lit 1)] (rD + 3) &&
       pairIn lf.S (rD + 3) 0 k)
 
 /-- `cB k`: placement `k` `None`, on to `cB (k + 1)`; `Some` with room, to the push `cP (k + 1)`; `Some` and full,
@@ -147,23 +156,24 @@ def fM1b (k : Nat) (lf : Leaf) : Bool :=
 last, to the sort (two pairs or more) or the join. -/
 def fB (k : Nat) (lf : Leaf) : Bool :=
   stopLf lf ||
-    (atI lf 865 && hasC lf.conds [(tagC k, true)] && σIs (σAt (tgtB k) lf) []) ||
-    (atI lf 885 && hasC lf.conds [(lenC, true), (tagC k, false)] &&
-      σIs (σAt (tgtB k) lf) ((172, slotS) :: plW k)) ||
-    (callI lf ProverAsm.Statement.RawVec.coreReserveSym 883 && hasC lf.conds [(lenC, false), (tagC k, false)] &&
-      regIs lf .rdi (.ptr 0 1352) && regIs lf .rsi (.var 168) && regIs lf .rdx (.lit 1) &&
-      regIs lf .rcx (.lit 8) && regIs lf .r8 (.lit 24) && σIs (σAt (tgtB k) lf) (plW k)) ||
-    (atI lf 1408 && hasC lf.conds [(twoC, true)] && σIs (σAt (tgtB k) lf) []) ||
-    (atI lf 907 && hasC lf.conds [(twoC, false)] && σIs (σAt (tgtB k) lf) [(165, .label ".LCPI325_1")])
+    (edgeTo (cB k) (tgtB k) lf 865 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
+    (edgeTo (cB k) (tgtB k) lf 885 ((172, slotS) :: plW k) (rD + 3) &&
+      hasC lf.conds [(lenC, true), (tagC k, false)]) ||
+    (callTo (cB k) (tgtB k) lf ProverAsm.Statement.RawVec.coreReserveSym 883 (plW k) (rD + 3) &&
+      hasC lf.conds [(lenC, false), (tagC k, false)] && regIs lf .rdi (.ptr 0 1352) && regIs lf .rsi (.var 168) &&
+      regIs lf .rdx (.lit 1) && regIs lf .rcx (.lit 8) && regIs lf .r8 (.lit 24)) ||
+    (edgeTo (cB k) (tgtB k) lf 1408 [] (rD + 2) && hasC lf.conds [(twoC, true)]) ||
+    (edgeTo (cB k) (tgtB k) lf 907 [(165, .label ".LCPI325_1")] (rD + 2) && hasC lf.conds [(twoC, false)])
 
 /-- `cRv k`: on to the push, its slot. -/
 def fRv (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf || (atI lf 885 && σIs (σAt (tgtRv k) lf) [(172, slotS)])
+  stopLf lf || edgeTo (cRv k) (tgtRv k) lf 885 [(172, slotS)] (rD + 3)
 
 /-- `cP k`: the pair `(k - 1, 169, 170)` written at the slot, the length one more, on to `cB k`. -/
 def fP (k : Nat) (lf : Leaf) : Bool :=
   stopLf lf ||
-    (atI lf 865 && σIs (σAt (tgtP k) lf) [(168, .bin .add .W64 (.var 168) (.lit 1))] && pairIn lf.S (rD + 3) 0 (k - 1))
+    (edgeTo (cP k) (tgtP k) lf 865 [(168, .bin .add .W64 (.var 168) (.lit 1))] (rD + 3) &&
+      pairIn lf.S (rD + 3) 0 (k - 1))
 
 end
 
