@@ -304,7 +304,7 @@ def GPowInitVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- **`g_pow`'s `TABLES` in memory**, its buffers `Live`: its 56 bytes mapped, not wrapping around and 8-byte aligned
 (`.data`, `.p2align 3`; the `Once` word at `48` is an aligned atomic word, `DrainSpecLinearizable`'s `L`), and either
 not built (the `Once` state `3`) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`), `i < 2^16`, in two
-`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` true (`Contract.Layout.FillInv`). -/
+`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` the buffers apart from its bytes (`Contract.Layout.FillRel`). -/
 def GPowTablesMem [Kraken.Labels] (Live : BitVec 64 × Nat → Prop) (d : DataMem) : Prop :=
   let a := addrOf gPowTablesLabel
   Mapped d a 56 ∧ NoWrap a 56 ∧ a.toNat % 8 = 0 ∧
@@ -327,7 +327,9 @@ asked for an index past `gpow` (a `DEREF`'s `o2`), and reads it after. The predi
 never mid-initialization: the initializing thread writes the tables, then stores `COMPLETE` with release ordering
 (`Once::call`'s state swap), the linearization point, as for the Merkle flags' `OnceLock`
 (`Contract.Commit.Merkle`'s `OnceLock<Box<[AtomicBool]>>`); a thread that reads `0` with acquire ordering sees the
-tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. -/
+tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. So no call sees `RUNNING` or
+`QUEUED`, and the state is `3` or `0`: `Once::call` linearizes (`TCB-runtime.md`, "`Once::call` linearizes";
+`OnceCallSpec`). -/
 def GPowTablesAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   (∀ i < 56, ¬ σ.own (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) ∧ GPowTablesMem (· ∈ σ.live) d
 

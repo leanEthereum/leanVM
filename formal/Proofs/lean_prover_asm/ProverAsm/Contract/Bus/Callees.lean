@@ -130,6 +130,16 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
     UsizeAt d (off a 96) L.shape.mu ∧ UsizeAt d (off a 104) L.shape.nLanes ∧
     Words6At d (off a 112) L.taus ∧ Words6At d (off a 160) L.rows
 
+/-- The C functions `layout_of` and its callees call through their GOT slots. -/
+def layoutOfGot : List Label :=
+  ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset"]
+
+/-- The loader's GOT slots of `layoutOfGot` hold their functions' addresses, apart from the stack, the result and
+the row counts, none of them the runtime's. (To go once the runtime's contracts state the slots.) -/
+def LayoutOfGot [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Prop :=
+  GotAt m S [(reg m .rdi, 208), (reg m .rcx, 48)] layoutOfGot ∧
+    ∀ l ∈ layoutOfGot, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
+
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's
 natural numbers (`Bus.X64.LayoutOf.Bounds`):
