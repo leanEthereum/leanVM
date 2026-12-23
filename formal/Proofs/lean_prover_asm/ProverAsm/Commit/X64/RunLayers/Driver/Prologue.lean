@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.RunLayers.Driver.Entry
 public import ProverAsm.Commit.X64.RunLayers.Memcpy
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.ReplaceLow
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.RunLayers.Driver.Cuts
@@ -75,16 +76,6 @@ theorem argAl_ok [Kraken.Labels] {m0 : MachineData} {B : Cut} {g : Nat → BitVe
     rw [h0, h2, BitVec.add_assoc]
     exact shift_eq _ (by decide)
 
-/-- The low byte of a byte merged in. -/
-theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) : BitVec.setWidth 8 (v.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [hi, show i < 64 by omega]
-  exact h
 
 /-- Two flags `setcc` set, `or`ed: zero when both are clear. -/
 theorem flags_eval [Kraken.Labels] {E : Env} {x y : Sym} {c1 c2 : SBool} :
