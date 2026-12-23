@@ -10,7 +10,9 @@ From `fS` (2570), the operands' buffer from `malloc(120)` (ghost 52, region 10, 
 `col(5, 0)` built inline (each key's buffer region 11, its leaf region 12) and records at the frame's 56, 24, 280
 and 200 (`opsF`), each record's height word `0` kept on the frame (`htW`); then `col(6, 0)`'s key and leaf, which
 the leaf from `u5Bk` writes into the buffer at 96, copying the four forms in and writing the vector's header at the
-frame's 280 (`fV`); `bytecode` returns to `fBC`.
+frame's 280 (`fV`); `bytecode` returns to `fBC`. Then `memory_cols(prod(1, 2, 0), cnt_ptr, &[7])`: the address built
+inline (its key `[1, 2]` in region 10, its leaf region 11), a record at the frame's 200 (`fD12`, its height word `0`
+known), the column at the frame's 24.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -25,7 +27,7 @@ set_option Elab.async false
 /-- The cut directives of the operands and `bytecode`. -/
 def cutsU : List Nat :=
   [2573, 2575, 2578, 2580, 2584, 2586, 2597, 2599, 2601, 2605, 2607, 2618, 2620, 2622, 2626, 2628, 2639, 2641, 2643,
-    2647, 2649, 2660, 2662, 2664, 2668, 2670, 2700, 2706]
+    2647, 2649, 2660, 2662, 2664, 2668, 2670, 2700, 2706, 2709, 2711, 2716, 2718, 2729, 2736]
 
 /-- The frame offsets of the four operands built as records: `col(2, 0)` to `col(5, 0)`. -/
 def opsF : List Nat := [56, 24, 280, 200]
@@ -94,6 +96,28 @@ def fV : Cut2 := cutG 2700 [] fW1 (ret := 2706)
 
 /-- After `bytecode(pc, cnt_bc, OP_DEREF, operands)`: the `Flushes` its second row; `malloc(16)` returns to 2709. -/
 def fBC : Cut2 := cutG 2706 [] fW1 (ret := 2709)
+
+/-! ## The first `memory_cols` -/
+
+/-- After `malloc(16)` for `prod(1, 2, 0)`'s key; `handle_alloc_error` returns to 3784. -/
+def fM12 : Cut2 := cutG 2709 [(.rax, .var 48)] fW1 (ret := 3784)
+
+/-- The key's buffer (region 10); `malloc(544)` returns to 2716. -/
+def fB12 : Cut2 := cutG 2711 [(.rax, .ptr 10 0)] fW1 [(48, 16)] (ret := 2716)
+
+/-- After `malloc(544)`, the key `[1, 2]` in its buffer (R15); `handle_alloc_error` returns to 4060. -/
+def fM13 : Cut2 := cutG 2716 [(.r15, .ptr 10 0), (.rax, .var 49)] (fW1 ++ keyW 10 [.lit 1, .lit 2]) [(48, 16)]
+  (ret := 4060)
+
+/-- The leaf (region 11). -/
+def fB13 : Cut2 := cutG 2718 [(.r15, .ptr 10 0), (.rax, .ptr 11 0)] (fW1 ++ keyW 10 [.lit 1, .lit 2])
+  [(48, 16), (49, 544)]
+
+/-- `prod(1, 2, 0)` a record at the frame's 200, its height word `0`; `memory_cols` returns to 2736. -/
+def fD12 : Cut2 := cutG 2729 [] (fW1 ++ [⟨0, 208, 8, .lit 0⟩]) (ret := 2736)
+
+/-- After the first `memory_cols`; `malloc(16)` returns to 2739. -/
+def fMC1 : Cut2 := cutG 2736 [] fW1 (ret := 2739)
 
 end
 
