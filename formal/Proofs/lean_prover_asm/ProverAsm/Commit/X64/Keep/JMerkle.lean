@@ -121,7 +121,7 @@ theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat 
     refine .inr (.inr (.inr (.inl ?_)))
     rcases hnew with hn | -
     · exact .inr ⟨r, hrl, hn, not_mem_of_apart h0 hap, hq⟩
-    · exact .inl ⟨hrm q hq, fun ⟨o, ho, hqo⟩ ↦ ProverAsm.Contract.Commit.Merkle.not_inRange_both
+    · exact .inl ⟨hrm q hq, fun ⟨o, ho, hqo⟩ ↦ ProverAsm.Runtime.not_inRange_both
         (hap o ho (pos_of_inRange hqo)) (hla.2.2 r hrl).2.1 (hnwo o ho (pos_of_inRange hqo)) hq hqo⟩
   have harena : ∀ q, Arena q → P q := fun q ha ↦ by
     by_cases hb : InRange pin.buf (8 * winWords m0 b) q

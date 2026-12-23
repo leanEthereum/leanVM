@@ -59,6 +59,24 @@ theorem rowsOfRuns_toList (f : Nat → Bool → Array E) {ones : List (Nat × Na
     rw [List.mem_range'_1] at hmem
     rw [hf x.1 hmem.1 (by omega) (h2 x hx hx2)]
 
+/-- **The rows written run by run** are the range's rows in order, each in its form for whether a
+run of `ones` holds it. -/
+theorem rowsOfRuns_flags (f : Nat → Bool → Array E) {ones : List (Nat × Nat)} (hs : Sorted ones)
+    (lo hi : Nat) :
+    (LayerState.rowsOfRuns f (lo, hi) ones).toList =
+      (List.range' lo (hi - lo)).flatMap fun row ↦ (f row (decide (Covered ones row))).toList := by
+  rw [LayerState.rowsOfRuns, foldl_runs_toList, Array.toList_empty, List.nil_append, runs_flags hs,
+    List.flatMap_map]
+
+/-- **`fold_scalar`'s window's rows**: row `row` of `base .. base + n` folded, or the identity when
+a run of `identity` holds it. -/
+theorem foldedRows_flags (v : Array E) (r : E) {identity : List (Nat × Nat)} (hs : Sorted identity)
+    (base n : Nat) :
+    (LayerState.foldedRows v r identity base n).toList =
+      (List.range' base n).flatMap fun row ↦
+        (LayerState.foldRow v r row (decide (Covered identity row))).toList := by
+  rw [LayerState.foldedRows, rowsOfRuns_flags _ hs, Nat.add_sub_cancel_left]
+
 /-- **Windows of a range, concatenated, are the range.** -/
 theorem windows_range' (N R : Nat) (hR : 0 < R) :
     (List.range ((N + R - 1) / R)).flatMap

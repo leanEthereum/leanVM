@@ -75,7 +75,7 @@ theorem invPre_call (c : Env0 rt S σ0 dim m0) (hf : FrobEntry σ0 S m0) {d : Ma
   have ha := c.align
   have hS := c.hS
   have hi : invStack = 184 := rfl
-  obtain ⟨-, ⟨-, -, hAs⟩, -⟩ := c.pre.2.2.1 _ spill_mem
+  obtain ⟨-, -, -, hAs⟩ := c.pre.2.2.1 _ spill_mem
   obtain ⟨hB, -, hWs, -, hal, -⟩ := c.table ht spill_mem
   exact ⟨(rtPre_call ht c.entry (S' := invStack) (c := 6640) (by omega) (by omega) hrsp).1,
     by rw [hrsp, hlo]; omega, frob_along c hf ht, hf.2.1.2.1, apart_below c hrsp hSi hf.2.1.2.2, hB,

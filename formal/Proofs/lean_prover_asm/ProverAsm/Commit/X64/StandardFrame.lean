@@ -168,7 +168,7 @@ theorem Env0.table (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 
       (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
       ∀ i < t.2.length, (m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
         ¬ σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨hB, ⟨hM, hW, hA⟩, hal⟩ := c.pre.2.2.1 t h
+  obtain ⟨⟨hB, hal⟩, hM, hW, hA⟩ := c.pre.2.2.1 t h
   have hreg := c.pre.2.2.2.1
   have hmem : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ (reg m0 .rdi, nttBytes) :: tableRegions standardTables :=
     List.mem_cons_of_mem _ (List.mem_map.mpr ⟨t, h, rfl⟩)

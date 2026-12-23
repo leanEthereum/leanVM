@@ -30,17 +30,6 @@ open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 section
 variable [Kraken.Labels]
 
-/-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
-def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
-
-/-- The codeword's log at the start, `log_n - 6 + log_inv_rate`. -/
-def codeLogOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0
-
-/-- The builder `new` returns: `2^N` leaves, rows of `rowWordsOf n_lanes` words, `n_lanes` data words, 64 leaf
-words. -/
-def builder0 (lanes : Nat) (m0 : MachineData) : Builder :=
-  Builder.new (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 lanes
-
 /-- The ghosts from `new` on: the live-ins as at the start, the codeword's log (29), `n_lanes` (32),
 `row_words` (33). -/
 def GhostN (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
@@ -239,7 +228,7 @@ theorem ksAt_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a 
     (ha : ∀ x, InRange a (8 * xs.length) x → d'.get? x = d.get? x) : KsAt d' a xs :=
   ⟨h.1, fun i hi => by
     have hi' : i < 8 * xs.length := by rwa [length_flatMap_toBytes] at hi
-    rw [ha _ (inRange_add a hi' (by have := h.1; unfold NoWrap at this; omega))]
+    rw [ha _ (inRange_add a hi')]
     exact h.2 i hi⟩
 
 omit [Kraken.Labels] in
@@ -249,7 +238,7 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
     NttAt d' p ev tb dim := by
   have hnw' : p.toNat + 48 ≤ 2 ^ 64 := hnw
   have hb : ∀ i < 48, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
-    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi (by omega)⟩
+    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi⟩
   have hp : ∀ o, o + 8 ≤ 48 → ∀ {v : Nat}, UsizeAt d (off p o) v → UsizeAt d' (off p o) v :=
     fun o ho v hv => ProverAsm.Bus.X64.UsizeAt.of_eq hv fun i hi => by
       simp only [off]; rw [addr_add]; exact hb _ (by omega)

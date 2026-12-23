@@ -16,14 +16,14 @@ outer memory.
 Along the run each `Vec`'s buffer is `BufOk`: below `2^63` bytes, its pointer nonzero and 8-aligned,
 its block live and handed out of `σX`'s memory or unmapped memory, holding the bytes the run has put
 there; the runtime at some `σ` (`RtOk` against `σX`), its live blocks the entry's with the old blocks
-replaced by the current ones (`LiveSwap`).
+replaced by the current ones (`SwapLive`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Pair
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 
 set_option Elab.async false
 

@@ -36,17 +36,6 @@ theorem rows_lt : R.rows < 2 ^ 64 := by
   unfold rows len
   omega
 
-theorem eval_eq_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    CmpOp.apply .eq .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a = b) := by
-  simp only [CmpOp.apply, low_W64]
-  by_cases hab : a = b
-  · simp [hab]
-  · simp only [hab, decide_false, beq_eq_false_iff_ne, ne_eq]
-    intro he
-    have := congrArg BitVec.toNat he
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-    exact hab this
-
 theorem add_one_ofNat (i : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (i + 1) := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_add]
@@ -75,7 +64,7 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
   have hwf : (R.env i st.data).WF := wf_env h hi hd.mem.kept
   have hcs := condsB_eval (condTest_eval (fun j hj ↦ laneCond_eval h hd hj) hct)
   have hhead := pathAt_headD hpa'
-  refine path_then hwf _ _ (linked_pathAt hp _ hpa') hx hcs (match_headS h hd) ?_ fun st1 hm1 hpc1 ↦ ?_
+  refine path_then hwf.toWFRo _ _ (linked_pathAt hp _ hpa') hx hcs (match_headS h hd) ?_ fun st1 hm1 hpc1 ↦ ?_
   · rw [hpc]
     cases js with
     | nil => cases hhead
@@ -98,7 +87,7 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
       decide (R.rows = i + 1) := by
     simp only [SBool.eval, Sym.eval]
     rw [show (R.env i st.data).regs .rbp = _ from hd.rbp, show (R.env i st.data).regs .rax = _ from hd.rax,
-      add_one_ofNat, eval_eq_ofNat rows_lt (by have := rows_lt (R := R); omega)]
+      add_one_ofNat, eq_ofNat rows_lt (by have := rows_lt (R := R); omega)]
   simp only [PcOk, hC] at hpc2
   by_cases hlast : R.rows = i + 1
   · refine .inr ⟨?_, hF, hlast ▸ hmem, hdf⟩
@@ -162,7 +151,7 @@ theorem rowU_step (hp0 : R.p = 0) {i : Nat} (hi : i < R.rows) {st : MachineState
       (R.env i st.data) = !decide (R.rows = i + 1) := by
     simp only [SBool.eval, Sym.eval]
     rw [show (R.env i st.data).regs .r8 = _ from hd.r8, show (R.env i st.data).regs .rcx = _ from hd.rcx,
-      add_one_ofNat, eval_eq_ofNat rows_lt (by have := rows_lt (R := R); omega)]
+      add_one_ofNat, eq_ofNat rows_lt (by have := rows_lt (R := R); omega)]
   rw [hx2] at hpc2
   simp only [PcOk, hC] at hpc2
   by_cases hlast : R.rows = i + 1

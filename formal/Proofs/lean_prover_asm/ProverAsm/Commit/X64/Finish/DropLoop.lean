@@ -21,7 +21,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Commit.MerkleProgressProgress
 open ProverAsm.Bus.X64.Coarsen (eq64 add64 sub64 df_leaf)
-open ProverAsm.Bus.X64 (unm_of_kept)
 
 set_option Elab.async false
 

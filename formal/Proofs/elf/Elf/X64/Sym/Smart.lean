@@ -133,6 +133,81 @@ theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 3
     cases op <;> simp only [TernOp.apply] <;> split <;> exact ext_lt32 w (hw w h) _
   | _ => exact absurd h Bool.false_ne_true
 
+omit [Kraken.Labels] in
+/-- A merge into a value below its width is the merged bits. -/
+theorem toNat_replaceLow_of_lt (w : Width) {x : BitVec 64} (y : BitVec 64) (h : x.toNat < 2 ^ w.bits) :
+    (x.replaceLow (low w y)).toNat = (low w y).toNat := by
+  have h0 : x.toNat >>> w.bits = 0 := by
+    rw [Nat.shiftRight_eq_div_pow]
+    exact Nat.div_eq_of_lt h
+  have hy := (low w y).isLt
+  have hw : 2 ^ w.bits ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by cases w <;> decide)
+  simp only [BitVec.replaceLow, BitVec.drop, BitVec.toNat_setWidth, BitVec.append_eq,
+    BitVec.toNat_append, BitVec.extractLsb'_toNat, h0, Nat.zero_mod, Nat.zero_shiftLeft, Nat.zero_or]
+  omega
+
+/-- **A value is at most its form's largest value** (`symMax`). -/
+theorem symMax_le {a : Sym} {M : Nat} (h : a.symMax = some M) : (a.eval env).toNat ≤ M := by
+  fun_induction symMax a generalizing M with
+  | case1 n =>
+    cases h
+    simp only [Sym.eval, BitVec.toNat_ofNat]
+    exact Nat.mod_le _ _
+  | case2 c a b iha ihb =>
+    cases ha : a.symMax with
+    | none => simp [ha] at h
+    | some x =>
+      cases hb : b.symMax with
+      | none => simp [ha, hb] at h
+      | some y =>
+        simp only [ha, hb, Option.bind_some, Option.map_some, Option.some.injEq] at h
+        subst h
+        have := iha ha
+        have := ihb hb
+        simp only [Sym.eval]
+        split <;> omega
+  | case3 w' w a ih =>
+    have := ih h
+    simp only [Sym.eval, UnOp.apply, toNat_ext, BitVec.toNat_setWidth, toNat_low]
+    have := Nat.mod_le ((a.eval env).toNat % 2 ^ w'.bits) (2 ^ w.bits)
+    have := Nat.mod_le (a.eval env).toNat (2 ^ w'.bits)
+    omega
+  | case4 w a ih =>
+    have := ih h
+    simp only [Sym.eval, UnOp.apply, toNat_ext, toNat_low]
+    have := Nat.mod_le (a.eval env).toNat (2 ^ w.bits)
+    omega
+  | case5 w a b iha ihb =>
+    cases ha : a.symMax with
+    | none => simp [ha] at h
+    | some x =>
+      simp only [ha, Option.bind_some] at h
+      split at h
+      · rename_i hx
+        have := iha ha
+        have := ihb h
+        simp only [Sym.eval, BinOp.apply]
+        rw [toNat_replaceLow_of_lt w _ (by omega), toNat_low]
+        have := Nat.mod_le (b.eval env).toNat (2 ^ w.bits)
+        omega
+      · cases h
+  | case6 w a c ih =>
+    cases ha : a.symMax with
+    | none => simp [ha] at h
+    | some x =>
+      simp only [ha, Option.map_some, Option.some.injEq] at h
+      subst h
+      have hx := ih ha
+      have hm : max x c < 2 ^ ((max x c).log2 + 1) := Nat.lt_log2_self
+      simp only [Sym.eval, BinOp.apply, toNat_ext, BitVec.toNat_xor, toNat_low, BitVec.toNat_ofNat]
+      have h1 := Nat.mod_le (a.eval env).toNat (2 ^ w.bits)
+      have h2 := Nat.mod_le (c % 2 ^ 64) (2 ^ w.bits)
+      have h3 := Nat.mod_le c (2 ^ 64)
+      have := Nat.xor_lt_two_pow (n := (max x c).log2 + 1)
+        (x := (a.eval env).toNat % 2 ^ w.bits) (y := c % 2 ^ 64 % 2 ^ w.bits) (by omega) (by omega)
+      omega
+  | case7 => cases h
+
 theorem eval_truncTo (w : Width) (a : Sym) :
     (truncTo w a).eval env = ext w (low w (a.eval env)) := by
   cases a

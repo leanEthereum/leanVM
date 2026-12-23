@@ -179,9 +179,8 @@ theorem fresh_of_freshK (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     {b : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 b d) : Fresh S σ0 σ m0 d b.1 b.2 := by
   obtain ⟨hlive, hnl, hmap, hnw, hby⟩ := hf
   obtain ⟨⟨hS0, h8, hsm⟩, -, -, hro, -, -⟩ := h.2.2.2.1
-  have hn : b.2 ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
   refine ⟨⟨hmap, hnw, fun i hi => ⟨(hby i hi).elim .inl fun h1 => .inr (.inl h1),
-    live_not_own hrt.1.2.1 hlive (inRange_add b.1 hi hn), fun hs => ?_⟩⟩, hlive, hnl⟩
+    live_not_own hrt.1.2.1 hlive (inRange_add b.1 hi), fun hs => ?_⟩⟩, hlive, hnl⟩
   rcases hby i hi with h1 | h1
   · exact hro _ hs h1
   · have hsub := Fragment.sub_toNat hS0
@@ -318,11 +317,10 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   have back : ∀ {o n j v : Nat}, LimApart o n limY = true → o + n ≤ 2888 → j + 8 ≤ n →
       UsizeAt s.data.dmem (off (frameAt m0 o) j) v → UsizeAt st.data.dmem (off (frameAt m0 o) j) v :=
     fun {o n j v} hl hon hj hu => ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => by
-      have hn : n ≤ 2 ^ 64 := by have := hF.2.1; unfold NoWrap at this; omega
       refine (hs1 _ fun hw => (lim_frame h h0 hon hl hw).2 ?_).symm
       show InRange (frameAt m0 o) n (frameAt m0 o + BitVec.ofNat 64 j + BitVec.ofNat 64 i)
       rw [addr_add]
-      exact inRange_add _ (by omega) hn
+      exact inRange_add _ (by omega)
   -- a word the walk copied from the slot `src` of `n` bytes
   have C : ∀ {src dst n j v : Nat}, LimApart src n limY = true → src + n ≤ 2888 → j + 8 ≤ n →
       dst + j + 16 ≤ 2896 → (dst + 8 + j, Sym.load 0 (src + 8 + j) 8) ∈ outW →
@@ -337,7 +335,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     ⟨t, hct, htN, htc, htn, h58, hex⟩, hx⟩ := hpx
   obtain ⟨n, hle, hfd⟩ := hex
   have hlen : nLanesOf m0 = msg.length / 2 ^ (proveCommitLoc.logN m0 - 6) := by
-    unfold nLanesOf; rw [h.2.2.2.2.2.2.2.2.2.2.1]
+    unfold nLanesOf; rw [h.2.2.2.2.2.2.2.2.2.2.2.1]
   have hρ1 := (plan_vals h).2.2.1
   have hN1 : 1 ≤ codeLogOf m0 := by unfold codeLogOf; omega
   have hcN : ∀ {t : CutTree}, t.cut = cutOf (codeLogOf m0) → t.cut ≤ codeLogOf m0 := fun hc => by
@@ -571,9 +569,7 @@ theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY (PYC rt S σ0 T pool wp cell sc m0 msg) g st) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
-  obtain ⟨-, -, v43, _, _, _, -, _, _, _, _, -, -, -, ⟨h38, -, -, hfb, -, -⟩⟩ := hA.p.1
-  have hn8 : 8 * winWords m0 0 ≤ 2 ^ 64 := by
-    have := hfb.2.2.2.1; rw [h38] at this; unfold NoWrap at this; omega
+  obtain ⟨-, -, v43, -⟩ := hA.p.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
       (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
@@ -582,7 +578,7 @@ theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wY ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cY.envAt k g st.data) wY.S0 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + 3673) := hpc
-  exact .done _ ⟨hpc, post_leaf h hS (xKeepC g hn8) rfl rfl (by decide) (by decide) hA' hm rsp rbp r13 r14 hws hun
+  exact .done _ ⟨hpc, post_leaf h hS (xKeepC g) rfl rfl (by decide) (by decide) hA' hm rsp rbp r13 r14 hws hun
     hwr fun _ _ _ _ _ hpl hrt hx => codeword_kept h hm h0 hws (fun _ => rfl) v43 hrt hpl hx⟩
 
 /-- **From `cY2`: the results' copies**, the plan keeping nothing, to the stop with `CommitPost`. -/

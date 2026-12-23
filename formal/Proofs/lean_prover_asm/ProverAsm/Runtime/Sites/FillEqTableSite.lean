@@ -121,9 +121,9 @@ structure FillOk (y : FillLayout) : Prop where
   L_pos : 0 < y.L
   L_four : y.L % 4 = 0
   rows_pos : 0 < y.rows
-  base_lt : y.base.toNat + 24 * y.n < 2 ^ 64
-  hp_lt : y.hp.toNat + 24 * y.H < 2 ^ 64
-  lp_lt : y.lp.toNat + 24 * y.L < 2 ^ 64
+  base_lt : y.base.toNat + 24 * y.n ≤ 2 ^ 64
+  hp_lt : y.hp.toNat + 24 * y.H ≤ 2 ^ 64
+  lp_lt : y.lp.toNat + 24 * y.L ≤ 2 ^ 64
   apart : ∀ p, y.Out p → ¬ y.Reads p
 
 /-- The job's invariant: the environment's words, the layout's conditions, the three tables mapped,
@@ -213,7 +213,7 @@ theorem FInTasks.out {y : FillLayout} {s e : Nat} {p : BitVec 64} (h : FInTasks 
   omega
 
 /-- An operand's 24 bytes lie in its table. -/
-theorem inRange_entry {a : BitVec 64} {m k i : Nat} (ha : a.toNat + 24 * m < 2 ^ 64) (hk : k < m)
+theorem inRange_entry {a : BitVec 64} {m k i : Nat} (ha : a.toNat + 24 * m ≤ 2 ^ 64) (hk : k < m)
     (hi : i < 24) : InRange a (24 * m) (a + BitVec.ofNat 64 (24 * k) + BitVec.ofNat 64 i) := by
   simp only [InRange]
   have e : a + BitVec.ofNat 64 (24 * k) + BitVec.ofNat 64 i - a = BitVec.ofNat 64 (24 * k + i) := by
@@ -413,10 +413,12 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (FillPost mul y S σ T lines) := by
   have he := fill_commute mul hok hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl) (fill_confined mul hok hcell)
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
+    (fun _ _ _ ↦ rfl) (fill_confined mul hok hcell)
     (fill_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
+      fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩

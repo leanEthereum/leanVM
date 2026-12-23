@@ -126,8 +126,8 @@ theorem plan_vals (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       1 ≤ proveCommitLoc.rate m0 ∧ 8 ≤ rwOf m0 ∧ rwOf m0 ≤ 64 ∧ rwOf m0 % 8 = 0 ∧
       startG m0 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := by
   obtain ⟨h22, -, -, -, -, hnl1, hnl64⟩ := start_vals h
-  have h57 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 57 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hρ : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have h57 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 57 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hρ : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine ⟨rfl, h57, hρ, ?_, ?_, ?_, ?_⟩
   · unfold rwOf rowWordsOf; omega
   · unfold rwOf rowWordsOf; omega
@@ -152,7 +152,7 @@ theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       m0.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) := by
     intro i hi
     have hin : InRange (addrOf topologyLabel) 20 (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) :=
-      inRange_add _ (by omega) (by unfold NoWrap at hnw; omega)
+      inRange_add _ (by omega)
     have hkr : InRegions (keepRegions m0) (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) :=
       ⟨(addrOf topologyLabel, 20), List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
     refine hA.frame _ fun hw' => ?_
@@ -444,7 +444,7 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have hnz' : npoS.eval (cR.envAt k g1 st.data) ≠ 0#64 := fun h0 => hnz (by rw [h0])
     obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1
     have hTlt : T < 2 ^ 64 := by
-      have hnw := h.2.2.2.2.1.2.1.2.2.2.2.2.2.2.2.2.2.1
+      have hnw := h.2.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
       unfold NoWrap workerBytes at hnw
       omega
     have h0 := topo_load h hS hA1 rfl rfl (by decide) (o := 0) (by decide)

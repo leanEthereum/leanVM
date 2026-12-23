@@ -29,7 +29,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
         (LeanVM.Protocol.KeccakHash.digestBytes v)) :
     BuilderAt d' p lanes st np up ups fp := by
   have hp : ∀ i < 328, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
-    ha _ ⟨(p, builderBytes), List.mem_cons_self, Absorb.inRange_add hi (by omega)⟩
+    ha _ ⟨(p, builderBytes), List.mem_cons_self, Runtime.inRange_add hi⟩
   have hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) →
       d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi _ => hp i hi
   obtain ⟨hlanes, ⟨K, hK, hK62⟩, hcut, hleaf, ⟨cap, v0, v8, v16, hcap⟩, u248, u256, u264, u312, u320, hnw, hmap, -,
@@ -43,7 +43,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
     · rw [off_off] at v16 ⊢; exact usize_tr hb (by omega) v16
   · -- the nodes' buffer is a region
     have := hnw; unfold NoWrap at this
-    rw [ha _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, Absorb.inRange_add hi (by omega)⟩]
+    rw [ha _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, Runtime.inRange_add hi⟩]
     exact hmap i hi
   · have hL : ups.length ≤ 63 := by
       have := Nat.log2_le_self st.numLeaves
@@ -54,7 +54,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
       intro b o w v hr hle h64 h
       exact ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
         simp only [off]; rw [addr_add]
-        exact ha _ ⟨(b, w), hr, Absorb.inRange_add (by omega) (by omega)⟩
+        exact ha _ ⟨(b, w), hr, Runtime.inRange_add (by omega)⟩
     have hup : (up, 16 * ups.length) ∈ builderRegions p np up ups fp st := by
       simp [builderRegions]
     refine ⟨hR hup (by omega) (by omega) c0, hR hup (by omega) (by omega) c8, fun u hu' => ?_⟩
@@ -83,7 +83,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
         ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
           simp only [off]; rw [addr_add]; exact hp _ (by omega)
       refine ⟨hw w, hu (by decide) u0, hu (by decide) u8, fun i hi => ?_⟩
-      rw [ha _ ⟨(f, n), by simp [builderRegions], Absorb.inRange_add hi (by have := u8.1; omega)⟩]
+      rw [ha _ ⟨(f, n), by simp [builderRegions], Runtime.inRange_add hi⟩]
       exact hm i hi
 
 end

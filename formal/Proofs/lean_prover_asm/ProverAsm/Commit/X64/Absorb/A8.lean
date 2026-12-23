@@ -21,7 +21,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf usize_leaf)
-open ProverAsm.Bus.X64 (unm_of_kept)
+
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -201,7 +201,7 @@ theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 →
   exact ha.2.2.1 (by unfold scratch at hs; unfold scratchRet InRange at *; omega)
 
 /-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic. -/
-theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
@@ -295,8 +295,18 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     have hcntU : UsizeAt s1.data.dmem (reg s1.data .rsi) (gOf σO (c8.envAt k g s0.data) 24).toNat := by
       rw [hrsi]; exact usize_leaf hm hb0' (off := 24) (by decide) w8_count
     have hPre : OnceInitPre rt Sr σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none s1.data := by
+      obtain ⟨⟨hsoff, hsown, hsgot⟩, hsap⟩ := slot_regions h
+      have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
+        rw [hrsp, toNat_sub_ofNat (by rw [hrsp0]; omega), hrsp0]
+      have hfz : fsz = 16528 := rfl
+      have hS0f : fsz + Sr ≤ (rspOf m0).toNat := by omega
+      have hrsiN : (reg s1.data .rsi).toNat = (rspOf m0).toNat - fsz + 24 := by
+        rw [hrsi, toNat_add_ofNat _ _ (by rw [hrsp0]; omega), hrsp0]
       refine ⟨callee_rtPre hrt hX hSr hrsp hk0 hσ1, (df_leaf hm).trans hdf, ?_, ?_, ?_,
-        ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩, hcntU, ?_⟩
+        ⟨(apre_vtable h).1.of_agree fun i hi =>
+          mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (slot_mine h hi), (apre_vtable h).2⟩,
+        ⟨fun r hr => ?_, .cons (fun r hr => ?_) (.cons (fun r hr => ?_) (List.pairwise_singleton _ _))⟩,
+        hcntU, ?_⟩
       · rw [hrsp, hrsp0]; have := apre_align h; simp only [fsz] at hS ⊢; omega
       · rw [hrdi]; intro i hi; rw [addr_add]
         exact hk0 _ (apre_pmap h (288 + i) (show 288 + i < 328 by omega))
@@ -306,10 +316,26 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         exact WordAt.of_agree hlast fun i hi => by
           rw [addr_add]
           exact mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (p_mine h (show 304 + i < 328 by omega))
-      · simp only [List.mem_singleton] at hr
-        subst hr
-        have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
-          rw [hrsp, toNat_sub_ofNat (by rw [hrsp0]; omega), hrsp0]
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl
+        rotate_left
+        · -- the closure's capture: `absorb`'s frame slot, the blocks' count
+          refine ⟨⟨by unfold NoWrap; dsimp only; omega, by
+            unfold Apart; dsimp only; rw [hrsiN, hs1]; omega⟩, fun i hi => ?_,
+            fun l hl i hi hin => ?_⟩
+          · dsimp only at hi ⊢
+            exact (stack_ok hrt (frame_stack hrt hS (by rw [toNat_add_ofNat _ _ (by omega), hrsiN]; omega)
+              (by rw [toNat_add_ofNat _ _ (by omega), hrsiN]; omega))).2
+          · dsimp only at hin
+            rw [inRange_iff (by omega), hrsiN] at hin
+            exact hrt.2.2.2.2.2 l hl i hi (frame_stack hrt hS (by omega) (by omega))
+        · refine ⟨⟨hsoff.1, ?_⟩, hsown, hsgot⟩
+          have h2 := hsoff.2
+          unfold Apart at h2 ⊢
+          rw [toNat_sub_ofNat hS0] at h2
+          rw [hs1]
+          simp only [fsz, claimOnceSlot] at hS hSr h2 ⊢
+          omega
         refine ⟨⟨by unfold NoWrap; dsimp only; rw [hrdi, hq]; omega, by
           unfold Apart; dsimp only; rw [hrdi, hq, hs1]; simp only [fsz] at hS hSr ⊢; omega⟩, fun i hi => ?_, ?_⟩
         · dsimp only
@@ -322,6 +348,28 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
           exact gotApart_off ((apre_regions h).1 _ (List.mem_append_left _
             (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 (by dsimp only [builderBytes]; omega)
             (by dsimp only [builderBytes]; omega)
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        have hb := hsap _ (show (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups none xs by
+          simp [aRs, builderRegions])
+        rcases hr with rfl | rfl
+        · rw [hrdi]
+          unfold Apart
+          dsimp only
+          rw [hq, hrsiN]
+          omega
+        · rw [hrdi]
+          unfold Apart at hb ⊢
+          dsimp only [builderBytes, claimOnceSlot] at hb ⊢
+          rw [hq]
+          omega
+      · rw [List.mem_singleton] at hr
+        subst hr
+        have h2 := hsoff.2
+        unfold Apart at h2 ⊢
+        rw [toNat_sub_ofNat hS0] at h2
+        dsimp only [claimOnceSlot] at h2 ⊢
+        rw [hrsiN]
+        omega
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
     have hin : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
@@ -374,7 +422,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         · exact absurd ha (hno a h')
       · obtain ⟨hold, hno', hstk⟩ := hfe.1.2.2 i hi
         refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
-        rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2.1 i]
+        rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2 i]
         rfl
       · -- the nodes and the counters: not the runtime's, the callee's stack, the `OnceLock` or unmapped
         have h1 : s1.data.dmem.get? a = m0.dmem.get? a := xa_leaf h hS hA rfl hm w8_call_ww hxk a (xn_xa ha)

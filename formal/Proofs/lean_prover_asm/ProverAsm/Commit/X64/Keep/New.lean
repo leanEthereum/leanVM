@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.Hold
 public import ProverAsm.Commit.X64.Keep.Stops
 public import ProverAsm.Commit.X64.Keep.Walks
+public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
 /-!
@@ -47,7 +48,7 @@ theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp c
     (startG m0 22).toNat = proveCommitLoc.rate m0 ∧ (startG m0 25).toNat = proveCommitLoc.logN m0 ∧
     (startG m0 24).toNat = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) ∧ 6 ≤ proveCommitLoc.logN m0 ∧
     codeLogOf m0 < 64 ∧ 1 ≤ nLanesOf m0 ∧ nLanesOf m0 ≤ 64 := by
-  obtain ⟨-, -, hF, -, -, -, -, -, -, -, hlen, hL, -, hN, ⟨nl, hmsg, h1, h64⟩, -⟩ := h
+  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, hlen, hL, -, hN, ⟨nl, hmsg, h1, h64⟩, -⟩ := h
   have hmap : Mapped m0.dmem (rspOf m0) 2888 := hF.2.2.1
   have hnl : nLanesOf m0 = nl := by
     unfold nLanesOf
@@ -126,15 +127,15 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   -- the round constants, as at the start and off the callee's stack
   have hrcR := roK_rs (m0 := m0) (msg := msg) (r := (ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize)) (List.mem_append_right _ (List.mem_singleton_self _))
-  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
+  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
       ProverAsm.Statement.Keccak.rcBytes := fun i hi => by
     rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
-      (inRange_add _ (n := 192) (by omega) (by omega))
+      (Runtime.inRange_add (n := 192) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
-    exact h.2.2.2.2.2.2.2.2.1 i hi
+    exact h.2.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
     refine ⟨Fragment.callee_rtPre h.2.2.2.1 hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 fun _ h => .inl h,
       hm.df.trans h.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide⟩
@@ -148,8 +149,9 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht
       subst ht
       have hoff := hrcReg.1.callee hstk hSr hrsp
-      refine ⟨hrc1, ⟨fun i hi => (hrc1 i hi).symm ▸ rfl, by rw [hrcl]; exact hoff.1, by rw [hrcl]; exact hoff.2⟩,
-        ?_⟩
+      refine ⟨⟨hrc1, ?_⟩, ⟨fun i hi => (hrc1 i hi).symm ▸ rfl, by rw [hrcl]; exact hoff.1,
+        by rw [hrcl]; exact hoff.2⟩⟩
+      show _ % ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
       rw [show ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 1 by decide, Nat.mod_one]
     · rw [hrdi]
       show Regions σ0 st1.data Sr [(frameAt m0 1344, 328),
@@ -159,7 +161,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         (by decide) (by decide) (List.singleton_sublist.mpr (List.mem_append_right _ (List.mem_singleton_self _)))
         (fun r hr => ?_) fun r hr => by rw [List.mem_singleton.mp hr]; exact Nat.succ_pos _
       rw [List.mem_singleton.mp hr]
-      exact fun i hi => by rw [h.2.2.2.2.2.2.2.2.1 i (by rw [hrcl]; exact hi)]; rfl
+      exact fun i hi => by rw [h.2.2.2.2.2.2.2.2.2.1 i (by rw [hrcl]; exact hi)]; rfl
     · exact (leavesS_eval (env := c0.envAt k (startG m0) m0) h22 h25 hL hN) ▸ congrArg BitVec.toNat (hregs _ _ rsi)
     · rw [show reg st1.data .rdx = _ from hregs _ _ rdx]
       exact rowS_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl64
@@ -199,7 +201,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [inRange_iff hnw, hfa] at ha
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hkp := keep_callee h hSr (σ := σ0) (fun _ h => .inl h) hrsp
-      ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by have := hA.wf.noWrap r b n hr; omega)⟩
+      ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hkp.1 hkp.2
   · -- the live-ins: `σN` sets only the ghosts 29 to 33
     interval_cases j <;> rfl
@@ -218,5 +220,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 end
 
 end
+
+#guard_axioms new_call
 
 end ProverAsm.Commit.X64.Keep

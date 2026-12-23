@@ -83,6 +83,30 @@ theorem blk_safe (hpre : TablesPre rt S σ0 m0) {σ : RtState} {d : MachineData}
 theorem frame_off (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho : o < 2072) :
     (fr0 m0 + BitVec.ofNat 64 o).toNat = (rspOf m0).toNat - 2064 + o := frame_toNat hpre hS ho
 
+/-- **A range off the entry's stack is off a callee's**, entered at the frame's base. -/
+theorem offStack_callee {d1 : MachineData} (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S)
+    (hrsp : rspOf d1 = fr0 m0) {a : BitVec 64} {n : Nat} (h : OffStack m0 S a n) : OffStack d1 Sr a n := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hnw, hap⟩ := h
+  refine ⟨hnw, ?_⟩
+  unfold Apart at hap ⊢
+  unfold NoWrap at hnw
+  have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
+  rw [rsp_sub hS0] at hap
+  rw [hrsp, rsp_sub (by omega), hfr]
+  omega
+
+/-- **The frame's bytes from `8` are off a callee's stack**, entered at the frame's base. -/
+theorem offStack_frame (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
+    (hrsp : rspOf d1 = fr0 m0) {o l : Nat} (ho : 8 ≤ o) (ho' : o < 2072) (hol : o + l ≤ 2072) :
+    OffStack d1 Sr (fr0 m0 + BitVec.ofNat 64 o) l := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
+  have hfo := frame_off hpre (by omega) ho'
+  unfold OffStack NoWrap Apart
+  rw [hrsp, rsp_sub (by omega), hfr, hfo]
+  omega
+
 /-- A table off the stack is apart from the frame's bytes. -/
 theorem apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {b : BitVec 64} {n : Nat}
     (h : Apart b n (Statement.stackOf m0 S) (S + 8)) {o l : Nat} (ho : o < 2072) (hol : o + l ≤ 2072) :
@@ -123,7 +147,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       (fun st2 => ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 (n0 + n) r []) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨hdf, ⟨hrb, hcol⟩, σ, s, hrt, hperm, hnb, hat⟩ := hA.p
+  obtain ⟨⟨hdf, ⟨hrb, hcol⟩, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hA.p
   set E0 := A.envAt k g st.data with hE0
   have hb0 : E0.regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hbase : E0.base 0 = fr0 m0 := Env.base_eq hb0
@@ -156,7 +180,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hrdx : reg st1.data .rdx = (Kraken.label! jumpColumnsLabel).toBitVec := hm.regs .rdx _ hr4
   have hrcx : (reg st1.data .rcx).toNat = 14 := by rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr5]; rfl
   -- the bytes never written, the leaf's frame writes
-  have hrod := rod_leaf hpre hS hA hA0 hAd hm hw
+  have hrod := rod_leaf hpre hS hA hA0 hAd hm hw (by simp [LimG])
   have hF := fun {a} (h : InLim E0 [(0, 0, 2064)] a) => frame_write hpre hS hA hA0 h
   have hrt1 : RtOk rt σ0 m0 σ st1.data := RtOk.write hrt hs1 hk1 fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
@@ -205,9 +229,12 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     · rw [hrdi, hn]
       rcases List.mem_append.mp hq with hq | hq <;> simp only [strsRegions, List.mem_cons, List.mem_map] at hq
       · rcases hq with rfl | ⟨⟨p, x⟩, hpx, rfl⟩
-        · unfold Apart
-          rw [hrsi, frame_off hpre hS (by omega), frame_off hpre hS (by omega)]
-          omega
+        · refine ⟨?_, ?_⟩
+          · unfold Apart
+            rw [hrsi, frame_off hpre hS (by omega), frame_off hpre hS (by omega)]
+            omega
+          · rw [hrsi]
+            exact offStack_frame hpre hSr hrsp (by omega) (by omega) (by omega)
         · obtain ⟨i, hi, he⟩ := List.getElem_of_mem hpx
           simp only [List.getElem_zip, Prod.mk.injEq, pn, List.getElem_map] at he
           obtain ⟨rfl, rfl⟩ := he
@@ -216,13 +243,13 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           obtain ⟨-, hz1, -, hz2⟩ := hzip i hil hin
           have hbuf := (hT _ hz2).2.1
           rw [hz1] at hbuf
-          exact apart_frame hpre hS hbuf.2.2 (by omega) (by omega)
+          exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
       · rcases hq with rfl | ⟨⟨p, x⟩, hpx, rfl⟩
         · rw [hrdx]
-          have := hJ.1.2.2
+          have := hJ.1.2
           simp only [strRefs, List.length_map] at this
           rw [show jumpColumnsRs.length = jumpColumnNames.length from rfl]
-          exact apart_frame hpre hS this (by omega) (by omega)
+          exact ⟨apart_frame hpre hS this.2 (by omega) (by omega), offStack_callee hpre hSr hrsp this⟩
         · obtain ⟨i, hi, he⟩ := List.getElem_of_mem hpx
           simp only [List.getElem_zip, Prod.mk.injEq, jumpPtrs, List.getElem_map] at he
           obtain ⟨rfl, rfl⟩ := he
@@ -239,7 +266,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
             rw [List.getElem?_eq_getElem (by rw [hJN]; exact hi14), List.getElem?_eq_getElem (by rw [hJR]; exact hi14)] at this
             simpa using this
           rw [hl] at hbuf
-          exact apart_frame hpre hS hbuf.2.2 (by omega) (by omega)
+          exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
   -- the call
   refine Eventually.mono (At2.call hA hm hpc (hcols jumpColumnsRs ns jumpPtrs pn hn) hPc rfl
     (σ := []) (res := []) (resM := colsRes n (31 + n0)) (p := 10) (lim := [(0, 0, 2064)])
@@ -272,7 +299,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hB46 : g' 46 = (Kraken.label! constLabel).toBitVec := (hg st2.data 46 (by omega)).trans h46
   -- the facts at `B`
   have hP : GFacts rt σ0 m0 (n0 + n) r [] g' st2.data := by
-    unfold GFacts Stage
+    refine ⟨?_, fun x hx => nomatch hx⟩
+    unfold Stage
     refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 fun a h => hW h,
       ?_, fun x hx => ?_, ?_⟩
     · unfold ResultBuf

@@ -5,9 +5,9 @@ public import ProverAsm.Runtime.MerkleInst.Model
 /-!
 # The simulation: a step of a task the claim holds
 
-`sim_some`: a claim's step of a task it holds mid-absorb (a climb or an arrival) represents the
-model's step of that task (`Ctx.advStep`). `holder_of_run`, `fresh_of_run`: what a run says of a task
-that is begun or at its first step.
+`sim_some`: a claim's step of a task it holds (claimed, a climb or an arrival) represents the
+model's step of that task (`Ctx.advStep`). `holder_of_run`, `fresh_of_run`, `claimed_of_run`: what a run
+says of a task that is begun, at its first step, or claimed.
 -/
 
 namespace ProverAsm.Runtime
@@ -28,15 +28,20 @@ section Sim
 variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
   {Arena Free : BitVec 64 → Prop} {first : Nat} {fa : DataMem → BitVec 64}
 
-/-- In a run, a task neither at a first step nor done holds a group: about to climb it, or to
-arrive with it. -/
+/-- In a run, a task neither at a first step, claimed, nor done holds a group: about to climb it, or
+to arrive with it. -/
 theorem holder_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t : Nat} (h0 : ¬ AtStart (x.2 t))
+    (hcl : ∀ f rows, x.2 t ≠ .claimed f rows)
     (hd : x.2 t ≠ .done) : ∃ s g, φ s g = .held t ∨ φ s g = .climbed t := by
   have hlt : t < cx.G0 := Nat.lt_of_not_le fun h ↦ hd (hR.outside t h)
   have hB : B t = true := by
     cases hb : B t
-    · exact absurd ⟨_, _, hR.fresh t hlt hb⟩ h0
+    · have h := hR.fresh t hlt hb
+      unfold Ctx.freshPc at h
+      split at h
+      · exact absurd ⟨_, _, h⟩ h0
+      · exact absurd h (hcl _ _)
     · rfl
   rcases hR.inv.done t rfl hB with ⟨s, g, hh⟩ | h
   · refine ⟨s, g, ?_⟩
@@ -67,7 +72,41 @@ theorem fresh_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
           rw [hR.inv.climbed s g _ hφ] at h0; cases h0
         | arr => rw [hφ] at hh; exact hh
       · rw [hd] at h0; cases h0
-  exact hR.fresh t hlt hB
+  have h := hR.fresh t hlt hB
+  unfold Ctx.freshPc at h
+  split at h
+  · exact h
+  · obtain ⟨_, _, h0⟩ := h0; rw [h] at h0; cases h0
+
+/-- **In a run, a claimed task is a block of the tree not begun**, claimed at its block's first row with
+its rows. -/
+theorem claimed_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t f : Nat} {rows : List (List UInt8)}
+    (h : x.2 t = .claimed f rows) :
+    t < cx.G0 ∧ B t = false ∧ f = t * 2 ^ cx.sh.b ∧ rows = cx.rows t := by
+  have hlt : t < cx.G0 := Nat.lt_of_not_le fun hl ↦ by rw [hR.outside t hl] at h; cases h
+  have hB : B t = false := by
+    cases hb : B t
+    · rfl
+    · exfalso
+      rcases hR.inv.done t rfl hb with ⟨s, g, hh⟩ | hd
+      · cases hφ : φ s g with
+        | pend => rw [hφ] at hh; exact hh
+        | held t' =>
+          rw [hφ] at hh; simp only [GS.Holds] at hh; subst hh
+          rw [hR.inv.held s g _ hφ] at h; cases h
+        | climbed t' =>
+          rw [hφ] at hh; simp only [GS.Holds] at hh; subst hh
+          rw [hR.inv.climbed s g _ hφ] at h; cases h
+        | arr => rw [hφ] at hh; exact hh
+      · rw [hd] at h; cases h
+  have h' := hR.fresh t hlt hB
+  unfold Ctx.freshPc at h'
+  split at h'
+  · rw [h'] at h; cases h
+  · rw [h'] at h
+    obtain ⟨e1, e2⟩ := AbsorbPc.claimed.inj h
+    exact ⟨hlt, hB, e1.symm, e2.symm⟩
 
 /-- **A step of a task the claim holds.** -/
 theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat} {d : DataMem}
@@ -100,7 +139,60 @@ theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
       · subst h; simp only [↓reduceIte, memStep]; rw [← hc, setLoc_self]
       · simp [h]
     rw [hx, hls]; exact hR0
-  obtain ⟨s, g, hh | hh⟩ := holder_of_run hRun h0 (by rw [hpc]; exact hd)
+  by_cases hcl : ∃ f rows, pc = .claimed f rows
+  · -- The claimed block's step: its nodes of the cut.
+    obtain ⟨f, rows, rfl⟩ := hcl
+    obtain ⟨hlt, hB, rfl, rfl⟩ := claimed_of_run hRun hpc
+    have hcut : cut = cx.sh.c := hM.cut_eq.symm.trans hI.cut
+    obtain ⟨hpcm, hstm, hwm⟩ := start_exact (π := cx.π) (β := t) x.1 (cx.rows t) (cx.rows_len t) hI.cut
+      cx.sh.c_le_b cx.sh.c_le
+    have hmem : (memStep cx base uptr N cut (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) d).1 =
+        putNodes cx base N cut d
+          (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut)) := by
+      simp only [memStep, cx.rows_len t]
+    have hpc' : (memStep cx base uptr N cut (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) d).2 =
+        .node 64 cut (t * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut)) :=
+      memStep_claimed_pc t _ (cx.rows_len t) (hcut ▸ cx.sh.c_le_b) _
+    have hadv := Ctx.advStep_claimed (cx := cx) hpc
+    have hx1 : (cx.advStep t x).1 = (absorbStep cx.π (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1 := by
+      rw [hadv]; rfl
+    have hx2 : (cx.advStep t x).2 =
+        upd x.2 t (memStep cx base uptr N cut (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) d).2 := by
+      rw [hadv, hpc']; show upd x.2 t (absorbStep cx.π _ x.1).2 = _; rw [hpcm, hcut]
+    have hst : ∀ g : Builder → Nat, (∀ st : Builder, g { st with nodes := (absorbStep cx.π
+        (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1.nodes } = g st) →
+        g (absorbStep cx.π (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1 = g x.1 := fun g hg ↦ by
+      rw [hstm, hg]
+    have hM' : RepMem base uptr N cut d0 (putNodes cx base N cut d
+        (levelNodes cut (t * 2 ^ cx.sh.b / 2 ^ cut) ((t * 2 ^ cx.sh.b + 2 ^ cx.sh.b) / 2 ^ cut)))
+        (cx.advStep t x).1 := by
+      rw [hx1]
+      refine ⟨by rw [hst Builder.numLeaves (fun _ ↦ rfl)]; exact hM.numLeaves_eq,
+        by rw [hst Builder.cut (fun _ ↦ rfl)]; exact hM.cut_eq,
+        nodes_eq_of_nodesAt (hx1 ▸ hRun'.inv.good) ?_, fun j u hin k hk ↦ ?_⟩
+      · refine nodesAt_putNodes hL.node_apart _ (nodesAt_of_rep hI.good hM) fun j i hin ↦ ?_
+        rw [hwm j i, mem_levelNodes]
+        have hj := hin.1
+        constructor
+        · rintro (h | ⟨h2, h3, h4⟩)
+          · exact .inl h
+          · have hjc : j = cut := by omega
+            rw [hjc] at h3 h4
+            exact .inr ⟨hjc, h3, h4⟩
+        · rintro (h | ⟨h2, h3, h4⟩)
+          · exact .inl h
+          · rw [← h2] at h3 h4
+            exact .inr ⟨by omega, h3, h4⟩
+      · rw [putNodes_get_out _ _ (fun ji _ hin' ↦ hL.unit_node ji.1 ji.2 j u hin' hin k hk) d,
+          hM.units_eq j u hin k hk]
+        have : (absorbStep cx.π (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) x.1).1.units = x.1.units := by
+          rw [hstm]
+        rw [this]
+    rw [hmem]
+    exact rep_after hL hR0 ht hfree h0 hns' hx2 hM' (fun q hq ↦ putNodes_get_outB _ hq d)
+      ⟨_, _, _, _, hRun'⟩
+  have hcl' : ∀ f rows, x.2 t ≠ .claimed f rows := fun f rows e ↦ hcl ⟨f, rows, hpc.symm.trans e⟩
+  obtain ⟨s, g, hh | hh⟩ := holder_of_run hRun h0 hcl' (by rw [hpc]; exact hd)
   · -- The group's climb.
     have hne : φ s g ≠ .pend := by rw [hh]; exact GS.noConfusion
     obtain ⟨hs, hg, -⟩ := hI.rng s g hne

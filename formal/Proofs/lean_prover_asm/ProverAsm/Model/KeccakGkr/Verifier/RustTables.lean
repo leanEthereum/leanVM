@@ -2,7 +2,6 @@
 module
 
 public import Spec.Keccak
-import ProverAsm.Heavy
 public meta import Spec.Keccak
 
 /-!
@@ -39,11 +38,11 @@ def keccak256RHO : List Nat := [
 def keccak256PI : List Nat := [
   0, 10, 20, 5, 15, 16, 1, 11, 21, 6, 7, 17, 2, 12, 22, 23, 8, 18, 3, 13, 14, 24, 9, 19, 4]
 
-theorem keccak256RC_eq : keccak256RC = keccakRC := by heavy_decide
+theorem keccak256RC_eq : keccak256RC = keccakRC := by decide +kernel
 
-theorem keccak256RHO_eq : keccak256RHO = keccakRho := by heavy_decide
+theorem keccak256RHO_eq : keccak256RHO = keccakRho := by decide +kernel
 
-theorem keccak256PI_eq : ∀ i < 25, keccak256PI.getD i 0 = keccakPi i := by heavy_decide
+theorem keccak256PI_eq : ∀ i < 25, keccak256PI.getD i 0 = keccakPi i := by decide +kernel
 
 /-- `KECCAK_RC` (`crates/verifier/src/hash.rs`). -/
 def verifierRC : List UInt64 := [
@@ -62,11 +61,11 @@ def verifierRHO : List Nat := [
 def verifierPI : List Nat := [
   0, 10, 20, 5, 15, 16, 1, 11, 21, 6, 7, 17, 2, 12, 22, 23, 8, 18, 3, 13, 14, 24, 9, 19, 4]
 
-theorem verifierRC_eq : verifierRC = keccakRC := by heavy_decide
+theorem verifierRC_eq : verifierRC = keccakRC := by decide +kernel
 
-theorem verifierRHO_eq : verifierRHO = keccakRho := by heavy_decide
+theorem verifierRHO_eq : verifierRHO = keccakRho := by decide +kernel
 
-theorem verifierPI_eq : ∀ i < 25, verifierPI.getD i 0 = keccakPi i := by heavy_decide
+theorem verifierPI_eq : ∀ i < 25, verifierPI.getD i 0 = keccakPi i := by decide +kernel
 
 end
 

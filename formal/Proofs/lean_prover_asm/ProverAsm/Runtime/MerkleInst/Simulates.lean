@@ -66,8 +66,9 @@ So, in a dispatch:
   block is begun (`Out`, `flagsOk`).
 
 The `Once` word is the only word of the flags that claims race on, and `Once::call` linearizes. The
-allocation and the `xchgb` are therefore one step of the claim, between the `Once` word's reads and
-its next atomic access (`complete`'s `lock xadd` on a counter).
+allocation and the `xchgb` are therefore one step of the claim, ending with the `xchgb`, an atomic
+access; the block's leaves and its nodes of the cut, up to `complete`'s first `lock xadd` on a counter,
+are the next step (the task held `claimed`).
 -/
 
 namespace ProverAsm.Runtime

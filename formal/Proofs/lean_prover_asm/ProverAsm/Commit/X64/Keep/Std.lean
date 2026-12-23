@@ -77,9 +77,9 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hstk : StackOk m0 S := hRt.1
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, -, -, -, hN, -, -⟩ := start_vals h
-  have hρ : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hρ : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have h63 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 63 :=
-    Nat.le_trans h.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (by decide)
+    Nat.le_trans h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (by decide)
   have hrs : cN.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 := Fragment.region0 hA hrs st.data
   obtain ⟨rdi, rsi, rsp⟩ := wN_std_regs
@@ -114,7 +114,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
           ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _))) (fun r hr => ?_)
         standardTables_pos
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-      exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1.1
+      exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hstd σ _) hpre rfl hok fun st2 hq => ?_

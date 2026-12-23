@@ -52,7 +52,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- A byte of a region of the entry state apart from the builder's buffers is the function's to read. -/
-theorem rmine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
+theorem rmine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables) (hmap : Mapped m0.dmem r.1 r.2)
     (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
     (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
@@ -61,7 +61,7 @@ theorem rmine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r
     not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
 
 /-- A byte of a range apart from the builder is not its `OnceLock`'s. -/
-theorem not_once (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {b : BitVec 64} {n : Nat}
+theorem not_once (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {b : BitVec 64} {n : Nat}
     (hnw : NoWrap b n) (hap : Apart b n (reg m0 .rdi) builderBytes) {i : Nat} (hi : i < n) :
     ¬InRange (off (reg m0 .rdi) 288) 24 (b + BitVec.ofNat 64 i) := by
   have hp : NoWrap (reg m0 .rdi) 328 := (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
@@ -85,7 +85,7 @@ theorem bufAt_callee (hrt : RtPre rt S σ0 m0) {n : Nat} (hn : n + fsz ≤ S) {d
   omega
 
 /-- **The rows' bytes**, in memory that keeps the function's bytes but the `OnceLock`'s. -/
-theorem rows_bytesOf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {d : DataMem}
+theorem rows_bytesOf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {d : DataMem}
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d.get? a = m0.dmem.get? a) :
     NativeRustcX64.bytesOf d (reg m0 .rdx) (8 * xs.length) = xs.flatMap LeanVM.Parameters.K.toBytes := by
@@ -140,7 +140,7 @@ theorem stackOk_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ 
   exact hk _ (hrt.1.2.2 _ (by omega))
 
 /-- **A table `absorb` reads, at a callee's entry**: in place, read as at the entry, off its stack. -/
-theorem tableAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem tableAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -148,19 +148,19 @@ theorem tableAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first 
     {t : Label × List UInt8} (ht : t ∈ absorbTables) : TableAt d1 Sc t := by
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
   have hBR : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions absorbTables := List.mem_map.mpr ⟨t, ht, rfl⟩
-  obtain ⟨hb, ⟨hm, hnw, hap⟩, hal⟩ := apre_tables h t ht
+  obtain ⟨⟨hb, hal⟩, hm, hnw, hap⟩ := apre_tables h t ht
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables :=
     List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs, Apart x.1 x.2 (Kraken.label! t.1).toBitVec t.2.length :=
     fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ hBR
-  refine ⟨fun i hi => ?_, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩, hal⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩⟩
   rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
     (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]
   exact hb i hi
 
 /-- **`absorb`'s GOT slots at a callee's entry**: in place, read as at the entry, off its stack, apart from
 the callee's `areas`. -/
-theorem gotAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem gotAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d1.dmem.get? a = m0.dmem.get? a)
@@ -180,7 +180,7 @@ theorem gotAt_callee (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs
 /-- **`LeafHasher::hash`'s entry state** at a call of `absorb`: the builder's hasher, `len` bytes of the rows
 from `o`, `cnt` rows, their leaves' slots at `out`, apart from the hasher, the rows, the tables and the GOT
 slots, which are in place. -/
-theorem leafPre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sl : Nat}
+theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sl : Nat}
     (hSl : leafHashStack Sl + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -274,15 +274,6 @@ def PU [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     ∀ fp', OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') →
       BuilderAt d.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fp')
 
-/-- A range inside another, by its offset. -/
-theorem inRange_mono {a x : BitVec 64} {n m o : Nat} (hnw : NoWrap a m) (h : o + n ≤ m)
-    (hx : InRange (a + BitVec.ofNat 64 o) n x) : InRange a m x := by
-  unfold NoWrap at hnw
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · exact absurd hx (Nat.not_lt_zero _)
-  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hx
-  rw [inRange_iff hnw]
-  omega
 
 /-- A byte of the builder's `OnceLock`, by address. -/
 theorem once_of_lt {p a : BitVec 64} (hnw : p.toNat + 328 ≤ 2 ^ 64)
@@ -298,7 +289,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
 
 /-- **Slots of the nodes' buffer**, `n` nodes from node `o`: in the buffer, so among the builder's buffers,
 apart from the builder, off the stack, data memory at the entry and none of the runtime's. -/
-theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {o n : Nat}
+theorem out_facts (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {o n : Nat}
     (hn0 : 0 < n) (hon : o + n ≤ (2 * st.numLeaves) >>> st.cut - 1) :
     let out := np + BitVec.ofNat 64 (32 * o)
     out.toNat = np.toNat + 32 * o ∧ NoWrap out (32 * n) ∧
@@ -317,7 +308,7 @@ theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
   unfold NoWrap at hnwN
   have hout : out.toNat = np.toNat + 32 * o := toNat_add_ofNat _ _ (by omega)
   have hin : ∀ a, InRange out (32 * n) a → InRange np (32 * L) a :=
-    fun a ha => inRange_mono hnwN (by omega) ha
+    fun a ha => InRange.of_off hnwN (by omega) ha
   refine ⟨hout, by unfold NoWrap; omega, fun a ha => ?_, ?_, ⟨by unfold NoWrap; omega, ?_⟩, fun r hr => ?_⟩
   · have hi := hin a ha
     obtain ⟨i, hi', rfl⟩ := addr_of_range (b := np) (a := a) (n := 32 * L)
@@ -340,7 +331,7 @@ theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     exact apart_sub hap (by omega) (by rw [hout]; omega)
 
 /-- An uncut tree's block's leaves fit its nodes' buffer. -/
-theorem leaves_fit (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hcut : st.cut = 0) {n : Nat}
+theorem leaves_fit (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hcut : st.cut = 0) {n : Nat}
     (hfn : first + n ≤ st.numLeaves) : first + n ≤ (2 * st.numLeaves) >>> st.cut - 1 := by
   obtain ⟨-, ⟨K, hK, -⟩, -⟩ := apre_b h
   have : 1 ≤ st.numLeaves := hK ▸ Nat.one_le_two_pow
@@ -355,7 +346,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **The uncut tree's leaves**: from `cS`, `LeafHasher::hash` of the block's rows into its leaves' slots, to
 `cU`. -/
-theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
+theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
     (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
@@ -453,7 +444,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     exact leafPre h hSl ((df_leaf hm).trans hdf) hk0 hrsp hmine (o := 0) hrdi
       (by rw [hrsi, BitVec.add_zero]) hrdx (by omega) hmul.symm hrcx hr8 hn0 (by omega)
       (bufAt_callee hrt (by omega) hk0 hrsp (fun i hi => by
-        exact (hO _ (inRange_add (a := out) hi (by omega))).2.2.2.1) hoffO) hapO
+        exact (hO _ (Runtime.inRange_add (a := out) hi)).2.2.2.1) hoffO) hapO
       (hsubN (apart_symm ((aRs_pw h).1 _ (List.mem_of_mem_tail hNmem))))
       (fun t ht => hsubN ((List.pairwise_append.mp (apre_regions h).2).2.2 _ (mem_aRs_of_tail hNmem) _ (hBR t ht)))
       (fun l hl => apart_symm (hsubN (apart_symm (((apre_got h).1.1 l hl).2.2.2 _
@@ -573,7 +564,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
           unfold off; rw [addr_add]
         have hL : 32 * sl + t < 32 * (2 * st.numLeaves - 1) := by omega
         have hxn : Xn m0 st np up ups (off np (32 * sl) + BitVec.ofNat 64 t) := by
-          rw [ha]; exact ⟨_, hNmem0, inRange_add hL (by have := (apre_b h).2.2.2.2.2.2.2.2.2.2.1; unfold NoWrap at this; rw [hcut, Nat.shiftRight_zero] at this; omega)⟩
+          rw [ha]; exact ⟨_, hNmem0, Runtime.inRange_add hL⟩
         have hm0 : (m0.dmem.get? (off np (32 * sl) + BitVec.ofNat 64 t)).isSome := by
           rw [ha]; exact hmapN _ hL
         refine (hst2 _ (xa_off h (xn_xa hxn)) fun ho => ?_).trans

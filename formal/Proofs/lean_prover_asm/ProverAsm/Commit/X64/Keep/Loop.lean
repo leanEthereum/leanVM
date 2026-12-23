@@ -206,7 +206,7 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     cases this
   · have hpm0 := hrt.2.2.2.1 p hpm
     exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
-  · have htls := h.2.2.2.2.1.2.2.2 i hi
+  · have htls := h.2.2.2.2.1.2.2.2.1 i hi
     exact old ⟨(htls.2.2.2 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
   · exact hl i hi p hl' hp
   · exact live_not_own hla hf.1 hp ho
@@ -273,7 +273,7 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
   have hb := base_of_get hr
   have hr' := hr
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
-  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi (by omega)
+  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi
   match r, hr' with
   | 0, hr' =>
     cases hr'
@@ -329,16 +329,17 @@ theorem keep_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
-`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`); `J`'s bridge gives the sink's clauses
-(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`). -/
+`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes`); `J`'s bridge gives the sink's
+clauses and the window's words off its `Fresh` (`SinkReady`), its footprint (`SinkFoot`) and its step
+(`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T sc m0 msg j J)
-    (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
+    (hcomp : j.Composes Jb H) (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
@@ -354,8 +355,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, -⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hA hm
-  rw [hb38] at hft hfb1 hlb hJ1 hpre
+  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_pre h hSr hJF hJR hA hm
+  rw [hb38] at hft hfb1 hlb hJ1 hAw hpre
   have e48 : ∀ d, (gC σT [] [] (cL.envAt k g st.data) d 48).toNat = (g 48).toNat - 1 := fun d => by
     rw [gC_gok σT [] [] _ d 48 (by simp [exOf])]
     show (BinOp.apply .sub .W64 (g 48) (BitVec.ofNat 64 1)).toNat = _
@@ -368,7 +369,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
     (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
-      hsteps) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
+      hsteps hcomp hAw) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
   have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2

@@ -63,7 +63,7 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
       (At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' ∨
         At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g' st') ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
   obtain ⟨⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩, hkey, hc0, hpow⟩ := hA.p
   have hstd0 : Std0 144 head = true := by decide +kernel
@@ -158,7 +158,7 @@ theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g' st' ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
   obtain ⟨⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩, hkey, hc0, hpow⟩ := hA.p
   have hstd0 : Std0 144 sqC = true := by decide +kernel
@@ -227,7 +227,7 @@ theorem mulR_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩, hkey, hc0, hpow⟩ := hA.p
   have hstd0 : Std0 144 mulR = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
@@ -253,7 +253,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
       (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' ∧ ctr g' = ctr g / 2) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
   obtain ⟨⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩, hkey, hc0, hpow⟩ := hA.p
   have hstd0 : Std0 144 sqR = true := by decide +kernel

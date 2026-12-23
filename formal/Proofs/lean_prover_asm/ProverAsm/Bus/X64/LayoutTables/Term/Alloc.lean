@@ -115,7 +115,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {xs : L
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- A block the call allocated is no byte of `xs` and none of the stack. -/
-theorem NewBlk.facts (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
+theorem NewBlk.facts (hC : Ctx F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
     (h : NewBlk σ0 m0 σ d b n) {i : Nat} (hi : i < n) :
     ¬InRegions xs (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := by
   refine ⟨fun hx => ?_, newBlk_not_stack hC h hi⟩
@@ -126,7 +126,7 @@ theorem NewBlk.facts (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : MachineData
 
 /-- **The blocks at a cut**: each region from `N` on is a live block the call allocated, below `2^64` bytes,
 apart from the GOT slots, none of the runtime's, none of the stack or `xs`. -/
-theorem Allocd.blk (hC : Ctx rt F S xs σ0 m0) (hreg : BlkRegs N bs c = true)
+theorem Allocd.blk (hC : Ctx F S xs σ0 m0) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true) {σ : RtState} {d d' : MachineData}
     (hrt : RtOk rt σ0 m0 σ d) (hl : σ.live = blkLive bs g ++ σ0.live)
     (hnb : ∀ b ∈ bs, NewBlk σ0 m0 σ d' (g b.1) b.2) :
@@ -147,7 +147,7 @@ theorem KeptXs.frame {d d' : MachineData} (h : KeptXs xs m0 d) {R : BitVec 64 �
   fun a ha => (hs a fun hr => hR a hr ha).trans (h a ha)
 
 /-- A leaf's ranges miss `xs`. -/
-theorem lim_not_xs (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
+theorem lim_not_xs (hC : Ctx F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
     {lim : List (Nat × Nat × Nat)} (hl : WriteOk N W c lim = true) {d : MachineData}
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.regions g)[r]? = some (b, n) → ∀ i < n,
       ¬InRegions xs (b + BitVec.ofNat 64 i)) :
@@ -175,7 +175,7 @@ theorem lim_not_xs (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 
     exact hblk q.1 hN b sz hb' i hi
 
 /-- **A leaf to a cut** keeps the blocks: `B`'s ghosts of `bs` and `fix` as `A`'s. -/
-theorem allocd_next (hC : Ctx rt F S xs σ0 m0)
+theorem allocd_next (hC : Ctx F S xs σ0 m0)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
@@ -207,7 +207,7 @@ theorem allocd_next (hC : Ctx rt F S xs σ0 m0)
 
 /-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`, of `n` bytes (the leaf's RDI): at the cut `B`
 it returns to, RAX (ghost `j`) null or one more block of `n` bytes. -/
-theorem malloc_call_of (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
+theorem malloc_call_of (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
@@ -279,7 +279,7 @@ theorem malloc_call_of (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : 
       exact .inr ⟨h0, by rw [hl2, hl0], newBlk_of_handed hk0 hrt1.2 hH, hal8 3 (by decide) (by simpa using h8)⟩
 
 /-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`, of a literal `n` bytes. -/
-theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
+theorem malloc_call (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
@@ -302,7 +302,7 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
 
 /-- **After a `malloc`, its result nonzero**: at the cut `B`, whose last region `p` is the new block (base
 ghost `j`, `n` bytes, born) and whose others are `c`'s, one more block. -/
-theorem post_blk (hC : Ctx rt F S xs σ0 m0) {j n : Nat}
+theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (AllocdPost rt σ0 m0 xs bs fix j n) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
@@ -358,7 +358,7 @@ theorem post_blk (hC : Ctx rt F S xs σ0 m0) {j n : Nat}
 /-- **A call that may write `xs` and the ranges `clim`** (its gift `G`) from a leaf whose RSP is `F` below the
 entry's: its effect on the cut's regions, which are data memory and none of the runtime's memory, the scratch
 stack or `xs`. -/
-theorem gift_eff (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem gift_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)

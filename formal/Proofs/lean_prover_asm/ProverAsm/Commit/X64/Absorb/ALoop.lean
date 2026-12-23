@@ -181,7 +181,7 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **The builder after a cut tree's leaves**, in memory as at the entry: the leaves are below the cut. -/
-theorem builderAt_leaves (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hc0 : st.cut ≠ 0)
+theorem builderAt_leaves (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hc0 : st.cut ≠ 0)
     {d : DataMem}
     (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) →
       d.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i))
@@ -214,7 +214,7 @@ theorem builderAt_leaves (h : AbsorbPre rt S lanes σ0 st np up ups fp done firs
     have hL : 32 * sl + t < 32 * ((2 * st.numLeaves) >>> st.cut - 1) := by omega
     unfold NoWrap at hnwN
     rw [ha]
-    exact hY _ ⟨_, hNmem0, inRange_add hL (by omega)⟩ (hmapN _ hL)
+    exact hY _ ⟨_, hNmem0, Runtime.inRange_add hL⟩ (hmapN _ hL)
 
 /-- The frame's bytes from offset `o`, as numbers. -/
 theorem frameAt_toNat (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz + 8) :
@@ -316,7 +316,7 @@ theorem PB.of_eq [Kraken.Labels] {X Y : BitVec 64 → Prop} {stc : Builder} {g g
     by unfold OnceAt at hon ⊢; rw [he 24 (by omega)]; exact hon, hkx, hB⟩
 
 /-- **The loop's facts across a change on the stack only**, the ghosts up to 32, 36 and 37 kept. -/
-theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {stc : Builder}
+theorem PB.of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {stc : Builder}
     (hN : stc.numLeaves = st.numLeaves) (hc : stc.cut = st.cut) {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hP : PB rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs stc g d)
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
@@ -334,7 +334,7 @@ theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
     exact builderAt_of_same h hN hc (hB fl hol) hol hs hk
 
 /-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered. -/
-theorem c28_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
       (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :

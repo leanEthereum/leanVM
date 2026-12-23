@@ -83,12 +83,12 @@ theorem sinkAbsorbs_sim
     (hheld : MerkleHeldOk 0 held Loc) (l0 : Claim → L)
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob}
-    (heff : ∀ first xs d, j.eff first xs d =
+    {blk : Nat → List K} (heff : ∀ first d, j.eff first (blk first) d =
       (runSteps (Ctx.mStepsL cstep 0 (blockClaim (first / 2 ^ cx.sh.b)))
         (d, l0 (blockClaim (first / 2 ^ cx.sh.b)))).1)
     (hdone : ∀ d f, j.Done d f ↔ MerkleDone p d f) (hfits : ∀ k f w d, j.Fits k f w d ↔ MerkleFits p k f w d)
     (hL : ∀ d, j.Inv d → mbLeaves p d = 2 ^ cx.sh.h)
-    {rowsOf : List K → List (List UInt8)} {blk : Nat → List K}
+    {rowsOf : List K → List (List UInt8)}
     (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β) :
     SinkAbsorbs cx.π j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b rowsOf blk := by
   intro d st done first hI hND hFit hR
@@ -164,31 +164,13 @@ def EffKept (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     Kept d (j.eff first (blk first) d)
 
-/-- A byte of the `n` bytes from `o` into a region of `m` bytes from `a` that does not wrap is in it. -/
-theorem inRange_sub {a q : BitVec 64} {o n m : Nat} (hnw : NoWrap a m) (hm : o + n ≤ m)
-    (h : InRange (a + BitVec.ofNat 64 o) n q) : InRange a m q := by
-  unfold NoWrap at hnw
-  have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) h
-  have ho : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := Sym.toNat_add_ofNat a o (by omega)
-  rw [Sym.inRange_iff (by rw [ho]; omega), ho] at h
-  rw [Sym.inRange_iff hnw]
-  omega
-
-/-- No byte is in two apart regions that do not wrap. -/
-theorem not_inRange_both {a b q : BitVec 64} {n k : Nat} (hap : Apart a n b k) (ha : NoWrap a n)
-    (hb : NoWrap b k) (h1 : InRange a n q) (h2 : InRange b k q) : False := by
-  rw [Sym.inRange_iff ha] at h1
-  rw [Sym.inRange_iff hb] at h2
-  unfold Apart at hap
-  omega
-
 /-- **A node's or counter's byte is in the nodes' buffer or its level's counters.** -/
 theorem inBuilder_regions {base q : BitVec 64} {uptr : Nat → BitVec 64} {N cut K : Nat} (hN : N = 2 ^ K)
     (hb : NoWrap base (32 * nodesLen N cut)) (hu : ∀ j ≤ Nat.log2 N, NoWrap (uptr j) (8 * unitsOf N j))
     (h : InBuilder base uptr N cut q) :
     InRange base (32 * nodesLen N cut) q ∨ ∃ j ≤ Nat.log2 N, InRange (uptr j) (8 * unitsOf N j) q := by
   rcases h with ⟨j, i, ⟨hcj, hjl, hi⟩, hr⟩ | ⟨j, u, ⟨hjl, hu'⟩, hr⟩
-  · refine .inl (inRange_sub hb ?_ (by rw [nodeAddr] at hr; exact hr))
+  · refine .inl (InRange.of_off hb ?_ (by rw [nodeAddr] at hr; exact hr))
     rw [hN, Nat.log2_two_pow] at hjl
     have hcK : cut ≤ K := Nat.le_trans hcj hjl
     have e1 : (2 * N) >>> j = 2 * 2 ^ (K - j) := by
@@ -205,7 +187,7 @@ theorem inBuilder_regions {base q : BitVec 64} {uptr : Nat → BitVec 64} {N cut
     unfold nodesLen
     rw [e1, e2]
     omega
-  · refine .inr ⟨j, hjl, inRange_sub (hu j hjl) ?_ (by rw [unitAddr] at hr; exact hr)⟩
+  · refine .inr ⟨j, hjl, InRange.of_off (hu j hjl) ?_ (by rw [unitAddr] at hr; exact hr)⟩
     unfold unitsOf
     omega
 
@@ -247,11 +229,11 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
   rcases inBuilder_regions hK hw1 hwc hb with hn | ⟨j, hj, hc⟩
   · rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j, hj, hr⟩ | ⟨t, ht, hr⟩
     · exact not_inRange_both h01 hw0 hw1 (inRange_add hi) hn
-    · exact not_inRange_both h12 hw1 hw2 hn (inRange_sub hw2 (by omega) hr)
+    · exact not_inRange_both h12 hw1 hw2 hn (InRange.of_off hw2 (by omega) hr)
     · exact not_inRange_both (hT1 t ht) hw1 (hwt t ht) hn hr
   · rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j', hj', hr⟩ | ⟨t, ht, hr⟩
     · exact not_inRange_both (hC0 j hj) hw0 (hwc j hj) (inRange_add hi) hc
-    · exact not_inRange_both (hC2 j hj) hw2 (hwc j hj) (inRange_sub hw2 (by omega) hr) hc
+    · exact not_inRange_both (hC2 j hj) hw2 (hwc j hj) (InRange.of_off hw2 (by omega) hr) hc
     · exact not_inRange_both (hct _ (hmC j hj) _ (hmT t ht)) (hwc j hj) (hwt t ht) hc hr
 
 /-- **The Merkle sink's calls keep the other blocks, from the site's simulation**: a job as in
@@ -265,14 +247,14 @@ theorem repSteps_sim
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob} {units : BitVec 64} {lh : LeafHasher}
     {tabs : List (BitVec 64 × List UInt8)}
-    (heff : ∀ first xs d, j.eff first xs d =
+    {blk : Nat → List K} (heff : ∀ first d, j.eff first (blk first) d =
       (runSteps (Ctx.mStepsL cstep 0 (blockClaim (first / 2 ^ cx.sh.b)))
         (d, l0 (blockClaim (first / 2 ^ cx.sh.b)))).1)
     (hinv : ∀ d, j.Inv d ↔ MerkleInv p base units uptr N cut lh tabs Arena Free d)
     (hdone : ∀ d f, j.Done d f ↔ MerkleDone p d f) (hfits : ∀ k f w d, j.Fits k f w d ↔ MerkleFits p k f w d)
     (hL : ∀ d, j.Inv d → mbLeaves p d = 2 ^ cx.sh.h) {F : BitVec 64 → Prop} (hOut : MerkleOutOk F Out)
     (hFR : ∀ q, F q → ¬ MerkleRead p units N tabs q) {rowsOf : List K → List (List UInt8)}
-    {blk : Nat → List K} (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β)
+    (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β)
     (hkept : EffKept j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk)
     (hpre : ∀ g d d' st done, SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0 d' st done →
       j.Pre g (blk g) d → j.Pre g (blk g) d') :

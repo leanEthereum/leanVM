@@ -144,7 +144,8 @@ theorem memStep_same (hL : Layout p base uptr N cut Arena Free)
       MerkleSame p Arena Free (memStep cx base uptr N cut pc d).1 (memStep cx base uptr N cut pc d').1 ∧
         Good cx p Arena (memStep cx base uptr N cut pc d).1 := by
   match pc with
-  | .start _ _ => exact ⟨rfl, putNodes_same hL _ h hg⟩
+  | .start _ _ => exact ⟨rfl, h, hg⟩
+  | .claimed _ _ => exact ⟨rfl, putNodes_same hL _ h hg⟩
   | .node 0 _ _ _ => exact ⟨rfl, h, hg⟩
   | .node (_ + 1) _ _ _ => exact ⟨rfl, putNodes_same hL _ h hg⟩
   | .arrive fuel level first n =>
@@ -394,7 +395,8 @@ theorem memStep_agree (hXb : ∀ q, InBuilder base uptr N cut q → X q) (pc : A
     (memStep cx base uptr N cut pc d).2 = (memStep cx base uptr N cut pc d').2 ∧
       ∀ q, X q → (memStep cx base uptr N cut pc d).1.get? q = (memStep cx base uptr N cut pc d').1.get? q := by
   match pc with
-  | .start _ _ => exact ⟨rfl, putNodes_agree _ h⟩
+  | .start _ _ => exact ⟨rfl, h⟩
+  | .claimed _ _ => exact ⟨rfl, putNodes_agree _ h⟩
   | .node 0 _ _ _ => exact ⟨rfl, h⟩
   | .node (_ + 1) _ _ _ => exact ⟨rfl, putNodes_agree _ h⟩
   | .arrive fuel level first n =>

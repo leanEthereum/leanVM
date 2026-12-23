@@ -62,7 +62,7 @@ theorem e122624_spec [Kraken.Labels] (n : Fin 40 → Nat) (s : MachineData) (pc 
     (h3 : s.zmms.get (⸨reg| %xmm0 ⸩) = pair b.c0 b.c1)
     (h4 : s.zmms.get (⸨reg| %xmm2 ⸩) = pair (b.c0 ^^^ b.c2) (b.c1 ^^^ b.c2))
     (h5 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair b.c2 (b.c0 ^^^ b.c1))
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI334_0").toBitVec 16 = some FieldE.gSpill.toInt)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI334_0").toBitVec 16 = some (FieldE.gSpill.toNat : Int))
     (htal : isAligned 16 (Kraken.label! ".LCPI334_0").toBitVec = true)
     (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),
       (∀ r : Reg64, r ≠ .rcx → r ≠ .rdi → r ≠ .rdx → r ≠ .rsi → regs.get64 r = s.regs.get64 r) →
