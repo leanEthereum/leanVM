@@ -2,9 +2,13 @@ module
 
 public import ProverAsm.Layout.FillJob.Block.Set.Kit
 public import ProverAsm.Bus.X64.Coarsen.Exit
+public import ProverAsm.Commit.X64.LeafHash.Basic
 
 /-!
 # `SET`'s block closure: from the start
+
+`enter_loop`: a leaf at a row's head (`loopC`, `AtLoop`) from a cut of `SET`'s shape, the row's chunk's `Vec` a new
+region of the bytes the claims read.
 
 `hd_step`: from the start (`hd`, `AtHd`) the guard `32 t < nRows`: past it, the end with the padding block
 (`blockOut` of a task past the trace's rows); else the block's row count `cnt` (`Blk.cnt`, positive), and the first
@@ -60,6 +64,111 @@ theorem ite_not_ult (a b : BitVec 64) :
 
 section
 variable [Host] {k : Nat} {B : Blk}
+
+/-- **The block's rows are below `2^64`**: `32 t + cnt` at most the height, a word. -/
+theorem start_cnt (hpre : B.Pre) : B.start + B.cnt < 2 ^ 64 := by
+  have hh : B.a.height < 2 ^ 64 := by
+    rw [← hpre.1.2.2.2.1.2]
+    exact ProverAsm.Commit.X64.LeafHash.wordOf_lt _ _ (by decide)
+  have := hpre.2.2.2.1
+  unfold Blk.cnt
+  simp only [Blk.start] at this ⊢
+  omega
+
+/-- **A leaf at a row's head** `loopC`, row `j < cnt`, from a cut `A` of `SET`'s shape: the edge keeps the bases,
+sets `j`, `32 t`, `cnt` and the row's chunk's `Vec` (`24 ((32 t + j) / 2^14)` into the chunks' buffer). -/
+theorem enter_loop (hpre : B.Pre) (hS8 : 8 ≤ B.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hc : SetCut A = true)
+    (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
+    (hcom : Com B st.data) (hgh : Gh B g) {Sy : SState} {st' : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + loopC.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A loopC 6 Sy dirtyAll = true) {buf : Bool}
+    (hf : frameOk buf Sy = true) {j : Nat} (hj : j < B.cnt)
+    (hG : ∀ x ∈ [17, 18, 19, 20, 21, 22], gOf σ (A.envAt k g st.data) x = g x)
+    (e26 : gOf σ (A.envAt k g st.data) 26 = BitVec.ofNat 64 j)
+    (e27 : gOf σ (A.envAt k g st.data) 27 = BitVec.ofNat 64 B.start)
+    (e36 : (gOf σ (A.envAt k g st.data) 36).toNat = B.cnt)
+    (e24 : gOf σ (A.envAt k g st.data) 24 =
+      (A.envAt k g st.data).load 4 8 8 + BitVec.ofNat 64 (24 * ((B.start + j) / 2 ^ 14)))
+    (hbuf : BufAt st'.data.dmem (rspOf B.m0 + BitVec.ofNat 64 FillJobSet.bufOff) (B.bufAt j)) :
+    At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) loopC (AtLoop B)
+      (gOf σ (A.envAt k g st.data)) st' := by
+  set E := A.envAt k g st.data with hE
+  set g' := gOf σ E with hg'
+  have hk : Kept B.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
+  have e17 : g' 17 = g 17 := hG 17 (by decide)
+  have e22 : g' 22 = g 22 := hG 22 (by decide)
+  have hfb : g 17 = Fragment.fragBase B.m0 := by
+    show g 17 = rspOf B.m0 - BitVec.ofNat 64 8
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have hsc := start_cnt hpre
+  have hsz : B.start + j < B.a.trace.set.size := by
+    have : B.cnt ≤ fillRows .set B.a.trace - B.start := by unfold Blk.cnt; omega
+    show B.start + j < fillRows .set B.a.trace
+    omega
+  -- the chunk's `Vec`
+  obtain ⟨-, -, cp, nc, hvec, hall⟩ := rowsAt_reads hpre.2.1
+  obtain ⟨-, hnwV, p0, len, hv, -⟩ := hall (B.start + j) hsz
+  have hcpR := hvec.choose_spec.2.1
+  have hcpR' : UsizeAt (restrictTo B.m0.dmem B.a.reads) (g 21 + BitVec.ofNat 64 8) cp.toNat := by
+    rw [g21]; exact hcpR
+  have hr4 : E.regions[4]? = some (g 21, 32) := by
+    show (A.regions g)[4]? = _
+    rw [Cut.regions_get, setCut_rs hc (by decide)]
+    rfl
+  have hl4 : E.load 4 8 8 = cp := by
+    rw [ProverAsm.Bus.X64.Coarsen.load_usize hr4 (usize_cut hpre hS8 hc hA hcpR'), BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  have hl4' : (loopC.envAt k g' st'.data).load 4 8 8 = cp := by
+    rw [ProverAsm.Bus.X64.Coarsen.load_usize (b := g' 21) (n := 32) rfl
+      (by rw [hG 21 (by decide)]; exact usize_leaf' hpre hS8 hc hA hm hf hcpR'), BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  have e24' : g' 24 = off cp (24 * ((B.start + j) / 2 ^ 14)) := by rw [e24, hl4]
+  -- the chunk's `Vec`, the new region
+  have hrd : ∀ b n, (loopC.regions g')[6]? = some (b, n) → 0 < n ∧ NoWrap b n ∧
+      ∀ i < n, InRegions (fillEnvRegions .set B.y ++ fillRodata) (b + BitVec.ofNat 64 i) ∨
+        B.a.reads (b + BitVec.ofNat 64 i) := by
+    intro b n hb
+    have hb' : (some (g' 24, 24) : Option (BitVec 64 × Nat)) = some (b, n) := hb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    rw [e24']
+    exact ⟨by decide, hnwV, fun i hi => .inr (vecAt_restrict hv hi)⟩
+  have h0' : (loopC.regions g')[0]? = some (Fragment.fragBase B.m0, 2336) := by
+    show some (g' 17, 2336) = _
+    rw [e17, hfb]
+  have h5' : (loopC.regions g')[5]? = some (addrOf gPowTablesLabel, 56) := by
+    show some (g' 22, 56) = _
+    rw [e22, g22]
+  have hc' : SetCut loopC = true := by decide
+  have hj32 : j < 32 := by
+    have : B.cnt ≤ 32 := by unfold Blk.cnt; simp only [runRows]; omega
+    omega
+  refine hA.next (B := loopC) hm hpc hok (fresh_reads hpre hS8 hk rfl (by decide) (by decide) (by decide) h0' h5' hrd)
+    (fun q hq => ?_) (fun q hq => ?_)
+    (fun a h => dirty_cov (H := fun _ _ => False) hc hc' e17 e22 (fun q hq => hq) a h fun _ h => h)
+    ⟨⟨(hG 18 (by decide)).trans g18, (hG 19 (by decide)).trans g19, (hG 20 (by decide)).trans g20,
+      (hG 21 (by decide)).trans g21, e22.trans g22⟩, com_leaf hpre hS8 hc hA hcom hm hf, j,
+      by show (g' 26).toNat = j; rw [e26, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], hj, e27, e36, hbuf⟩
+  · -- the alias: the chunk's `Vec`
+    simp only [loopC, List.mem_singleton] at hq
+    subst hq
+    show BinOp.apply .add .W64 ((loopC.envAt k g' st'.data).load 4 8 8) (BinOp.apply .mul .W64
+      (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (g' 26) (g' 27)) (BitVec.ofNat 64 14))
+      (BinOp.apply .mul .W64 (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (g' 26) (g' 27))
+        (BitVec.ofNat 64 14)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = g' 24 + BitVec.ofInt 64 0
+    have hs : (BitVec.ofNat 64 j + BitVec.ofNat 64 B.start).toNat = B.start + j := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+      omega
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e24', e26, e27, add64, add64, mul64, mul64,
+      add64, shr14, chunk_off, hs, hl4']
+  · -- `j < 32`
+    simp only [loopC, jB, List.mem_singleton] at hq
+    subst hq
+    show (g' 26).toNat < 32
+    rw [e26, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact hj32
 
 /-- The edge from the start to the first row's head (`wHd`'s third leaf). -/
 abbrev σHd : List (Nat × Sym) := σHd_2
@@ -127,44 +236,7 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat �
       have : (g 49).toNat ≠ (g 27).toNat := fun h => h2 (BitVec.eq_of_toNat_eq h)
       omega
     set E := hd.envAt k g st.data with hE
-    set g' := gOf σHd_2 E with hg'
-    have hk : Kept B.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
-    have e17 : g' 17 = g 17 := rfl
-    have e22 : g' 22 = g 22 := rfl
-    have e26 : g' 26 = 0 := rfl
-    have e27 : g' 27 = g 27 := rfl
-    have hfb : g 17 = Fragment.fragBase B.m0 := by
-      show g 17 = rspOf B.m0 - BitVec.ofNat 64 8
-      rw [← hA.fixed.base, BitVec.add_sub_cancel]
-    -- the chunk's `Vec`
-    have hinv := hpre.2.1
-    have hrows := rowsAt_reads hinv
-    have hsz : B.start < B.a.trace.set.size := hlt
-    obtain ⟨-, -, cp, nc, hvec, hall⟩ := hrows
-    obtain ⟨-, hnwV, p0, len, hv, -⟩ := hall B.start hsz
-    have hcpR := hvec.choose_spec.2.1
-    have hcp : UsizeAt B.m0.dmem (g 21 + BitVec.ofNat 64 8) cp.toNat := by
-      rw [g21]; exact (UsizeAt.of_restrictTo hcpR).1
-    have hcpr : ∀ i < 8, B.a.reads (g 21 + BitVec.ofNat 64 8 + BitVec.ofNat 64 i) := by
-      rw [g21]; exact (UsizeAt.of_restrictTo hcpR).2
-    -- the loads of the `Rows`' chunks' buffer, before and after the leaf
-    have hl4 : E.load 4 8 8 = cp := by
-      rw [ProverAsm.Bus.X64.Coarsen.load_usize (b := g 21) (n := 32) rfl (by rw [hE]; exact hd0 ▸ hcp),
-        BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have hl4' : (loopC.envAt k g' st'.data).load 4 8 8 = cp := by
-      rw [ProverAsm.Bus.X64.Coarsen.load_usize (b := g 21) (n := 32) rfl
-        (usizeAt_agree hcp fun i hi => leaf_reads hpre hS8 hc hA hm f2 (hcpr i hi)),
-        BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have hs27 : (BitVec.ofNat 64 0 + g 27).toNat = B.start := by
-      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.zero_add, h27n]
-    have e24 : g' 24 = off cp (24 * (B.start / 2 ^ 14)) := by
-      show BinOp.apply .add .W64 (E.load 4 8 8) (BinOp.apply .mul .W64 (BinOp.apply .add .W64
-        (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 0) (g 27)) (BitVec.ofNat 64 14))
-        (BinOp.apply .mul .W64 (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 0) (g 27))
-          (BitVec.ofNat 64 14)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
-      rw [add64, add64, mul64, mul64, add64, shr14, chunk_off, hs27, hl4]
-    have e36 : (g' 36).toNat = B.cnt := by
+    have e36 : (gOf σHd_2 E 36).toNat = B.cnt := by
       have h46' : g 46 = BitVec.ofNat 64 B.a.height := BitVec.eq_of_toNat_eq (by rw [h46, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt hh])
       have h49' : g 49 = BitVec.ofNat 64 (fillRows .set B.a.trace) := BitVec.eq_of_toNat_eq (by
@@ -186,49 +258,21 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre) (hS8 : 8 ≤ B.S) {g : Nat �
       unfold Blk.cnt
       simp only [runRows]
       omega
-    -- the chunk's `Vec`, the new region
-    have hrd : ∀ b n, (loopC.regions g')[6]? = some (b, n) → 0 < n ∧ NoWrap b n ∧
-        ∀ i < n, InRegions (fillEnvRegions .set B.y ++ fillRodata) (b + BitVec.ofNat 64 i) ∨
-          B.a.reads (b + BitVec.ofNat 64 i) := by
-      intro b n hb
-      have hb' : (some (g' 24, 24) : Option (BitVec 64 × Nat)) = some (b, n) := hb
-      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
-      obtain ⟨rfl, rfl⟩ := hb'
-      rw [e24]
-      exact ⟨by decide, hnwV, fun i hi => .inr (vecAt_restrict hv hi)⟩
-    have h0' : (loopC.regions g')[0]? = some (Fragment.fragBase B.m0, 2336) := by
-      show some (g' 17, 2336) = _
-      rw [e17, hfb]
-    have h5' : (loopC.regions g')[5]? = some (addrOf gPowTablesLabel, 56) := by
-      show some (g' 22, 56) = _
-      rw [e22, g22]
-    have hc' : SetCut loopC = true := by decide
-    refine .done _ (.inr ⟨g', hA.next (B := loopC) hm hpc (σ := σHd_2) (p := 6) (lim := dirtyAll) wHd_edges
-      (fresh_reads hpre hS8 hk rfl (by decide) (by decide) (by decide) h0' h5' hrd)
-      (fun q hq => ?_) (fun q hq => ?_)
-      (fun a h => dirty_cov (H := fun _ _ => False) hc hc' e17 e22 (fun q hq => hq) a h fun _ h => h)
-      ⟨⟨g18, g19, g20, g21, g22⟩, com_leaf hpre hS8 hc hA hcom hm f2, 0,
-        by show (g' 26).toNat = 0; rw [e26]; rfl, hcnt, by show g' 27 = _; rw [e27, h27], e36, ?_⟩⟩)
-    · -- the alias: the chunk's `Vec`
-      simp only [loopC, List.mem_singleton] at hq
-      subst hq
-      show BinOp.apply .add .W64 ((loopC.envAt k g' st'.data).load 4 8 8) (BinOp.apply .mul .W64
-        (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (g' 26) (g' 27)) (BitVec.ofNat 64 14))
-        (BinOp.apply .mul .W64 (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (g' 26) (g' 27))
-          (BitVec.ofNat 64 14)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = g' 24 + BitVec.ofInt 64 0
-      rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e24, e26, e27, add64, add64, mul64, mul64,
-        add64, shr14, chunk_off, zero_add, h27n, hl4']
-    · -- `j < 32`
-      simp only [loopC, jB, List.mem_singleton] at hq
-      subst hq
-      show (g' 26).toNat < 32
-      rw [e26]
-      decide
+    have hs27 : (BitVec.ofNat 64 0 + g 27).toNat = B.start := by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.zero_add, h27n]
+    refine .done _ (.inr ⟨_, enter_loop hpre hS8 hc hA hcom hgh hm hpc wHd_edges f2 hcnt
+      (fun x hx => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+                      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
+      rfl (by show g 27 = _; exact h27) e36 ?_ ?_⟩)
+    · show BinOp.apply .add .W64 (E.load 4 8 8) (BinOp.apply .mul .W64 (BinOp.apply .add .W64
+        (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 0) (g 27)) (BitVec.ofNat 64 14))
+        (BinOp.apply .mul .W64 (BinOp.apply .shr .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 0) (g 27))
+          (BitVec.ofNat 64 14)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
+      rw [add64, add64, mul64, mul64, add64, shr14, chunk_off, hs27, Nat.add_zero]
     · -- the buffer: the padding block
       have : B.bufAt 0 = padBuf .set := rfl
       rw [this]
       exact buf_leaf hpre hc hA hbuf0 hm f2
-
 
 end
 

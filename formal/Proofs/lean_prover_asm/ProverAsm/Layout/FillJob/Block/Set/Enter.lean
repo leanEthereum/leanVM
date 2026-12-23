@@ -43,7 +43,8 @@ theorem region5 (hc : SetCut A = true) (h22 : g 22 = addrOf gPowTablesLabel) (d 
 theorem enter_c (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut A = true) {s : Nat}
     (hA : At2 k B.m0 8 (OutB B.S FillJobSet.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) A P g st)
     (hcom : Com B st.data) (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + (cC s).i)) (hok : edgeOk2 σ A (cC s) 7 Sy dirtyAll = true) {buf : Bool}
+    (hpc : st'.pc = Host.addrOf (k + (cC s).i)) {p : Nat} (hok : edgeOk2 σ A (cC s) p Sy dirtyAll = true)
+    (hp7 : 7 ≤ p) {buf : Bool}
     (hf : frameOk buf Sy = true) (hg22 : g 22 = addrOf gPowTablesLabel) (hb : Built st.data.dmem)
     (h17 : gOf σ (A.envAt k g st.data) 17 = g 17) (h22 : gOf σ (A.envAt k g st.data) 22 = g 22)
     (h40 : gOf σ (A.envAt k g st.data) 40 = (A.envAt k g st.data).load 5 8 8)
@@ -74,8 +75,8 @@ theorem enter_c (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut A = true) {s : Nat
   have hc' : SetCut (cC s) = true := rfl
   have hr5' := region5 (k := k) (A := cC s) hc' (h22.trans hg22) st'.data
   refine hA.next (B := cC s) hm hpc hok
-    (fresh_tables hpre hS8 (com_leaf hpre hS8 hc hA hcom hm hf).2.1 hb' (h17.trans hfb) (h22.trans hg22)
-      (by have h := hu0'; rw [← a40] at h; exact h) (by have h := hu1'; rw [← a41] at h; exact h))
+    (fun r hr => fresh_tables hpre hS8 (com_leaf hpre hS8 hc hA hcom hm hf).2.1 hb' (h17.trans hfb)
+      (h22.trans hg22) (by have h := hu0'; rw [← a40] at h; exact h) (by have h := hu1'; rw [← a41] at h; exact h) r (by omega))
     (fun q hq => ?_) (fun q hq => ?_)
     (fun a h => dirty_cov (H := fun _ _ => False) (g := g) (g' := g') hc hc' h17 h22 (fun q hq => hq) a h
       fun _ h => h) (hP hb')

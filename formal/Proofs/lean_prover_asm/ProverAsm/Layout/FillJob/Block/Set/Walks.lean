@@ -6,6 +6,8 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverAsm.Layout.FillJob.Set
+public import ProverAsm.Layout.FillJob.Block.Buf
+public import ProverAsm.Layout.FillJob.Block.Reduce
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Set.Cuts
@@ -471,6 +473,40 @@ theorem wOp_rsp : wOp.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
 /-- The end's RSP, past the guard. -/
 theorem wHd_rsp : wHd.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
+/-- RSP at the sites' `OnceLock::initialize` calls from `gpow[x]`'s loads. -/
+theorem wG_rsp :
+    wG1.S0.reg .rsp = some (.ptr 0 0) ∧ wG2.S0.reg .rsp = some (.ptr 0 0) ∧ wG3.S0.reg .rsp = some (.ptr 0 0) ∧
+      wG4.S1.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- The arguments of the sites' `clmul` calls: `TABLES[0][x mod 2^16]` and `TABLES[1][x / 2^16]`. -/
+theorem wC_args :
+    wC1.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 1) (.lit 8)) 8) ∧
+      wC1.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 1) (.lit 8)) 8) ∧
+    wC2.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 2) (.lit 8)) 8) ∧
+      wC2.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 2) (.lit 8)) 8) ∧
+    wC3.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 3) (.lit 8)) 8) ∧
+      wC3.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 3) (.lit 8)) 8) ∧
+    wC4.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 4) (.lit 8)) 8) ∧
+      wC4.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 4) (.lit 8)) 8) ∧
+    wC5.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx 5) (.lit 8)) 8) ∧
+      wC5.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx 5) (.lit 8)) 8) := by
+  decide +kernel
+
+/-- Site 5's stores of the row: its eight values at `288 + 256 c + 8 j` in the frame region; RSP 8 into it. -/
+theorem w5_stores :
+    Block.storesOk wG5.S0.mem 0 288 (.var 26) (rowS (.load 7 0 8)) = true ∧
+      Block.storesOk wR5.S0.mem 0 288 (.var 26) (rowS (Block.redS (.var 44) (.var 45))) = true ∧
+      Block.storesOk wLo5.S0.mem 0 288 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)) = true ∧
+      wG5.S0.reg .rsp = some (.ptr 0 8) ∧ wR5.S0.reg .rsp = some (.ptr 0 8) ∧ wLo5.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- RSP at the sites' `clmul` calls. -/
+theorem wC_rsp :
+    wC1.S4.reg .rsp = some (.ptr 0 0) ∧ wC2.S4.reg .rsp = some (.ptr 0 0) ∧ wC3.S4.reg .rsp = some (.ptr 0 0) ∧
+      wC4.S4.reg .rsp = some (.ptr 0 0) ∧ wC5.S4.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
 
 theorem wHd_frame :
     (frameOk true wHd.S0 &&

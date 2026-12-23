@@ -122,7 +122,24 @@ theorem leCond_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x
     rw [hne, Bool.or_false]
     exact decide_eq_decide.mpr ⟨fun h' => by omega, fun h' => by omega⟩
 
+/-- **An unsigned `>` test on 64 bits** (`cmp`, `ja`), of two values below `2^64`. -/
+theorem gtCond_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
+    (hb : b.eval env = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
+    (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env = decide (y < x) := by
+  have h := leCond_eval ha hb hx hy
+  simp only [SBool.eval] at h ⊢
+  rw [← Bool.not_or, h]
+  by_cases hxy : x ≤ y
+  · simp only [hxy, decide_true, Bool.not_true, false_eq_decide_iff, Nat.not_lt]
+  · simp only [hxy, decide_false, Bool.not_false, true_eq_decide_iff]
+    omega
+
 end
+
+/-- **A word of 4 bytes** is below `2^32`. -/
+theorem wordAt4_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 v) : v < 2 ^ 32 := by
+  rw [← h.2]
+  exact ProverAsm.Commit.X64.LeafHash.sum_bytes_lt _ 4
 
 end
 
