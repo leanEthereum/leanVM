@@ -168,12 +168,14 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hon' : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp
       (fun i => done i || i == first >>> (g 25).toNat) g s.data := by
     refine ⟨σ, (f, nf), hσ.frame hso hk (fun a ha => ?_) (fun l hl i hi hx =>
-        (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))), hkl,
+        (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))),
+      hkl.of_agree (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)),
       onceLockAt_of_agree hol (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)) hk, hnw,
       fun i hi => ?_, fun h0 => ?_, hsome⟩
     · rcases hR a ha with h1 | rfl
       · exact hσ.not_stack hrt (fun _ h => h.elim) h1
       · exact hno
+    · simp only [off]; rw [addr_add]; exact p_mine h (show 288 + i < 328 by omega)
     · simp only [off]; rw [addr_add]; exact p_mine h (show 288 + i < 328 by omega)
     · obtain ⟨h1, h2, h3, h4⟩ := hfl i hi
       refine ⟨h1, h2, h3, ?_⟩
@@ -216,18 +218,20 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         · exact .inr (.inr (.inl (.inr (.inr h0))))
   · exact ha.elim
 
-/-- **After the swap**: from `cXs`, a panic if the old flag was set, else `cS`. -/
-theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **After the swap**: from `cXs`, a panic if the old flag was set, else `cS`; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually tr (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hlow, h27, hPS⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wXs ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wXs_noRet wXsP303 hpc hm).mono
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wXs ⟨trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hp hA.wf wXs_noRet wXsP303 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
     fun _ h => .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- the old flag was clear
   have hc1 := hc.1
@@ -248,6 +252,16 @@ theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
   rw [show gOf [] (cXs.envAt k g s0.data) = g from funext fun _ => rfl]
   exact ⟨hd', h24f, (df_leaf hm).trans hdf, hsh, hbl, hon.of_same hrt hso hk (once_off h) rfl,
     fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩
+
+/-- **After the swap** (`cXs_stepR`). -/
+theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
+  cXs_stepR lift_step1 hp h hS hA
 
 /-- **The swap of the block's flag**, or a panic if it was set. -/
 theorem cX_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)

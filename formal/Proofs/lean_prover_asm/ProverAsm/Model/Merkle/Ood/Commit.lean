@@ -220,13 +220,59 @@ theorem commitKeeping_shape {message : Array K} {logN logInvRate lanes b : Nat} 
   rw [(Builder.absorbAll_fields (π := π) _ _ _ _).2.1] at h2
   exact ⟨h1, h2⟩
 
+/-- **Row `k·2^b + i` of `commit_keeping`'s blocks hashes to the specification's leaf**, for a message of
+`n_lanes` whole lane blocks (`1 ≤ n_lanes ≤ 64`), `stack` the whole stack (the message, zero past it). -/
+theorem commitRows_leaf (message stack : Array K) (logN logInvRate b nLanes : Nat)
+    (hsize : message.size = nLanes * 2 ^ (logN - 6)) (hn64 : nLanes ≤ 64)
+    (hprefix : ∀ i, stack.getD i 0 = message.getD i 0) (hh : logN - 6 + logInvRate ≤ 62)
+    (hb : b ≤ logN - 6 + logInvRate) :
+    ∀ k < 2 ^ (logN - 6 + logInvRate - b), ∀ i < 2 ^ b, (LeafHasher.new (8 * rowWordsOf nLanes) (8 * nLanes)
+      (8 * 2 ^ initialFoldingFactor)).hash π ((commitRows (encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate))
+        message nLanes (rowWordsOf nLanes) (logN - 6) logInvRate) (rowWordsOf nLanes) b k).getD i []) =
+        specNode π (stackWordFast logN logInvRate stack) 0 (k * 2 ^ b + i) := by
+  obtain ⟨hrw1, hrw2⟩ := rowWordsOf_bounds hn64
+  intro k hk i hi
+  have hp : k * 2 ^ b + i < 2 ^ (logN - 6 + logInvRate) := by
+    have : (k + 1) * 2 ^ b ≤ 2 ^ (logN - 6 + logInvRate - b) * 2 ^ b := Nat.mul_le_mul_right _ hk
+    rw [← Nat.pow_add, Nat.sub_add_cancel hb, Nat.succ_mul] at this
+    omega
+  have hrow : (commitRows (encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes
+      (rowWordsOf nLanes) (logN - 6) logInvRate) (rowWordsOf nLanes) b k).getD i [] =
+      ((List.range (rowWordsOf nLanes)).map fun lane ↦ encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate))
+        message nLanes (rowWordsOf nLanes) (logN - 6) logInvRate (k * 2 ^ b + i) lane).flatMap K.toBytes := by
+    simp [commitRows, List.getD_eq_getElem?_getD, hi]
+  have hN : logN - 6 + logInvRate ≤ 63 := by omega
+  have hw := stackWord_eq (stack := stack) hsize hprefix hN hrw1 hrw2 hp
+  -- The row's first `row_words - n_lanes` words are the padding.
+  have hsplit : ((List.range (rowWordsOf nLanes)).map fun lane ↦
+      encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes (rowWordsOf nLanes) (logN - 6)
+        logInvRate (k * 2 ^ b + i) lane) =
+      List.replicate (rowWordsOf nLanes - nLanes) 0 ++ ((List.range (rowWordsOf nLanes)).map fun lane ↦
+        encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes (rowWordsOf nLanes) (logN - 6)
+          logInvRate (k * 2 ^ b + i) lane).drop (rowWordsOf nLanes - nLanes) := by
+    conv_lhs => rw [← List.take_append_drop (rowWordsOf nLanes - nLanes) (List.map _ _)]
+    congr 1
+    refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
+    simp only [List.length_take, List.length_map, List.length_range] at h1
+    rw [List.getElem_take, List.getElem_map, List.getElem_range, List.getElem_replicate,
+      encodeBuf_eq hprefix hN hrw2 (by omega) hp, ite_eq_left (by omega)]
+  rw [hrow]
+  refine Builder.hash_leaf (π := π) (rowWordsOf nLanes) nLanes (2 ^ initialFoldingFactor) hrw1 hrw2 _
+    (by rw [length_flatMap_toBytes]; simp) ?_ _ ?_
+  · rw [hsplit, List.flatMap_append, flatMap_toBytes_replicate_zero, ← Nat.mul_sub,
+      List.take_append_of_le_length (by simp), List.take_of_length_le (by simp)]
+  · rw [hw, List.flatMap_append, flatMap_toBytes_replicate_zero]
+    congr 2
+    simp [initialFoldingFactor]
+    omega
+
 /-- **`commit_keeping`'s tree is the specification's.** For a message of `n_lanes` whole lane blocks
 (`1 ≤ n_lanes ≤ 64`), `stack` the whole stack (the message, zero past it), the rows absorbed in
 blocks of `2^b` once each, in any order (with the builder's conditions, `Complete.Finish`): `finish`
 returns the tree, its root `buildTreeM`'s of `stackWordFast log_n log_inv_rate stack`, and its
 nodes from the cut up that tree's. -/
 theorem commitKeeping_root (message stack : Array K) (logN logInvRate lanes b : Nat) (order : List Nat)
-    (nLanes : Nat) (hsize : message.size = nLanes * 2 ^ (logN - 6)) (hn1 : 1 ≤ nLanes)
+    (nLanes : Nat) (hsize : message.size = nLanes * 2 ^ (logN - 6)) (_hn1 : 1 ≤ nLanes)
     (hn64 : nLanes ≤ 64) (hprefix : ∀ i, stack.getD i 0 = message.getD i 0)
     (hl0 : 0 < lanes) (hl : lanes ≤ 512) (hh : logN - 6 + logInvRate ≤ 62) (hb : b ≤ logN - 6 + logInvRate)
     (hcut : cutFrom ≤ 2 ^ (logN - 6 + logInvRate) → cutLevels ≤ b)
@@ -238,50 +284,12 @@ theorem commitKeeping_root (message stack : Array K) (logN logInvRate lanes b : 
           (stackWordFast logN logInvRate stack))).levels.getD j #[]).getD i default := by
   have hlanes : message.size >>> (logN - initialFoldingFactor) = nLanes := by
     rw [hsize, Nat.shiftRight_eq_div_pow, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
-  obtain ⟨hrw1, hrw2⟩ := rowWordsOf_bounds hn64
   have hrows : ∀ k, (commitRows (encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes
       (rowWordsOf nLanes) (logN - 6) logInvRate) (rowWordsOf nLanes) b k).length = 2 ^ b :=
     fun k ↦ by simp [commitRows]
   -- Row `k·2^b + i` hashes to the specification's leaf.
-  have hleaf : ∀ k ∈ order, ∀ i < 2 ^ b, (LeafHasher.new (8 * rowWordsOf nLanes) (8 * nLanes)
-      (8 * 2 ^ initialFoldingFactor)).hash π ((commitRows (encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate))
-        message nLanes (rowWordsOf nLanes) (logN - 6) logInvRate) (rowWordsOf nLanes) b k).getD i []) =
-        specNode π (stackWordFast logN logInvRate stack) 0 (k * 2 ^ b + i) := by
-    intro k hk i hi
-    have hp : k * 2 ^ b + i < 2 ^ (logN - 6 + logInvRate) := by
-      have hk' := List.mem_range.mp (hperm.subset hk)
-      have : (k + 1) * 2 ^ b ≤ 2 ^ (logN - 6 + logInvRate - b) * 2 ^ b := Nat.mul_le_mul_right _ hk'
-      rw [← Nat.pow_add, Nat.sub_add_cancel hb, Nat.succ_mul] at this
-      omega
-    have hrow : (commitRows (encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes
-        (rowWordsOf nLanes) (logN - 6) logInvRate) (rowWordsOf nLanes) b k).getD i [] =
-        ((List.range (rowWordsOf nLanes)).map fun lane ↦ encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate))
-          message nLanes (rowWordsOf nLanes) (logN - 6) logInvRate (k * 2 ^ b + i) lane).flatMap K.toBytes := by
-      simp [commitRows, List.getD_eq_getElem?_getD, hi]
-    have hN : logN - 6 + logInvRate ≤ 63 := by omega
-    have hw := stackWord_eq (stack := stack) hsize hprefix hN hrw1 hrw2 hp
-    -- The row's first `row_words - n_lanes` words are the padding.
-    have hsplit : ((List.range (rowWordsOf nLanes)).map fun lane ↦
-        encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes (rowWordsOf nLanes) (logN - 6)
-          logInvRate (k * 2 ^ b + i) lane) =
-        List.replicate (rowWordsOf nLanes - nLanes) 0 ++ ((List.range (rowWordsOf nLanes)).map fun lane ↦
-          encodeBuf (AdditiveNtt.standard (logN - 6 + logInvRate)) message nLanes (rowWordsOf nLanes) (logN - 6)
-            logInvRate (k * 2 ^ b + i) lane).drop (rowWordsOf nLanes - nLanes) := by
-      conv_lhs => rw [← List.take_append_drop (rowWordsOf nLanes - nLanes) (List.map _ _)]
-      congr 1
-      refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
-      simp only [List.length_take, List.length_map, List.length_range] at h1
-      rw [List.getElem_take, List.getElem_map, List.getElem_range, List.getElem_replicate,
-        encodeBuf_eq hprefix hN hrw2 (by omega) hp, ite_eq_left (by omega)]
-    rw [hrow]
-    refine Builder.hash_leaf (π := π) (rowWordsOf nLanes) nLanes (2 ^ initialFoldingFactor) hrw1 hrw2 _
-      (by rw [length_flatMap_toBytes]; simp) ?_ _ ?_
-    · rw [hsplit, List.flatMap_append, flatMap_toBytes_replicate_zero, ← Nat.mul_sub,
-        List.take_append_of_le_length (by simp), List.take_of_length_le (by simp)]
-    · rw [hw, List.flatMap_append, flatMap_toBytes_replicate_zero]
-      congr 2
-      simp [initialFoldingFactor]
-      omega
+  have hleaf := fun k hk ↦ commitRows_leaf π message stack logN logInvRate b nLanes hsize hn64 hprefix hh hb k
+    (List.mem_range.mp (hperm.subset hk))
   obtain ⟨t, hf, hroot, hnodes⟩ := Builder.absorbAll_finish (π := π) (lanes := lanes) (h := logN - 6 + logInvRate)
     (rowWordsOf nLanes) nLanes (2 ^ initialFoldingFactor) _ order (stackWordFast logN logInvRate stack) hl0 hl hh hb
     hcut hperm hrows hleaf

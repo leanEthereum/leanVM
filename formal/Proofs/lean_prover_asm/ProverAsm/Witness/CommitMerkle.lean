@@ -101,11 +101,10 @@ abbrev rsT : List (BitVec 64 × Nat) :=
     (nttTb, 6144)] ++ tableRegions transformTables ++ scr.regions 1
 
 /-- The job's bytes: the header words the claims write and the nodes and counters. -/
-def JM (q : BitVec 64) : Prop := HdrW pM q ∨ InBuilder wBase wUptr 2 0 q
+abbrev JM : BitVec 64 → Prop := merkleBytes pM wBase wUptr 2 0
 
 /-- The job's heap: the flags' block once allocated. -/
-def HM (d : DataMem) : List (BitVec 64 × Nat) :=
-  if wordOf d (pM + BitVec.ofNat 64 mbOnce) 4 = 0 then [(flagsPtr pM d, flagsLen pM d)] else []
+abbrev HM : DataMem → List (BitVec 64 × Nat) := merkleHeap pM
 
 /-! ## Regions -/
 
@@ -463,7 +462,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
     TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hk := blockLog_aTr
   have hHM : HM dm = [] := by
-    unfold HM
+    unfold HM merkleHeap
     split
     · exact absurd ‹_› not_once
     · rfl
@@ -475,7 +474,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
       (jM_in hj) (inRegions_head hs))
     (fun i hi hj ↦ apart (regionsApart_of ownLay [(0x31000, 16)] (by decide +kernel)) (jM_in hj)
       (inRegions_head (inRange_add hi)))
-    (fun i hi ↦ ?_) (fun p hp hj ↦ ?_) ?_ (fun d d' h ↦ ?_)
+    (fun i hi ↦ ?_) (fun p hp hj ↦ ?_) ?_ (merkleHeap_reads fun _ h ↦ .inl h)
     ⟨fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil,
       fun b hb ↦ by rw [show sTr.dmem = dm from rfl, hHM] at hb; exact absurd hb List.not_mem_nil⟩
     (fun _ _ b hb ↦ by rw [hHM] at hb; exact absurd hb List.not_mem_nil) fun _ h ↦ h
@@ -486,16 +485,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
     have hi' : i < 2 := by rw [hn] at hi; exact hi
     exact fitsM hk (by rw [hrows]; exact hi') (by rw [hk]; rfl)
   · -- `J` off the panic count and the dispatch's shared memory
-    have hr := jM_in hj
-    rcases hp with hp | hp | hp
-    · exact apart (regionsApart_of ownLay [(TranscriptTier.panicCountAddr, 8)] (by decide +kernel)) hr (inRegions_head hp)
-    · exact apart (regionsApart_of ownLay poolLay (by decide +kernel)) hr (poolMem_in hp)
-    · rw [DispatchStatics, addr_topology, addr_pool] at hp
-      refine apart (regionsApart_of ownLay [(0x2000, 24), (0x3000, 16), (0x6000, 8)] (by decide +kernel)) hr ?_
-      rcases hp with hp | hp | hp
-      · exact inRegions_head hp
-      · exact inRegions_cons_of (inRegions_head hp)
-      · exact inRegions_cons_of (inRegions_cons_of (inRegions_head hp))
+    exact apart (regionsApart_of ownLay (poolLay ++ staticLay) (by decide +kernel)) (jM_in hj) (dispatchReads_in hp)
   · -- the calls are admissible
     rw [hn]
     refine merkle_sinkAdmissible σ 1 scr 0x6000 aTr (aTr.blockLog 1) 0 2 blkM blkM JM HM rsT layoutM
@@ -505,7 +495,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
       (by decide) (Nat.dvd_zero _) (fun q hq ↦ ⟨hq, fun hr ↦ apart (regionsApart_of ownLay _ (by decide +kernel))
         (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) (fun i hi ↦ ?_)
       exe rt Ss L O hLa hOa hreal
-    · unfold HM
+    · unfold HM merkleHeap
       split
       · exact List.mem_singleton_self _
       · exact absurd hB.1 ‹_›
@@ -514,14 +504,6 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
         fun h ↦ apart (regionsApart_of bLay _ (by decide +kernel)) (inBuilder_in h) hc,
         fun h ↦ arena_none h (mapped_inRange (mapped_of (hold 7 (by decide)) 16 (by decide))
           (inRange_add (show i < 16 by omega)))⟩
-  · -- the heap reads the header words the job's bytes hold
-    have hw : ∀ o n, (∀ i < n, JM (pM + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) →
-        wordOf d (pM + BitVec.ofNat 64 o) n = wordOf d' (pM + BitVec.ofNat 64 o) n :=
-      fun o n hJ ↦ wordOf_congr fun i hi ↦ h _ (.inl (hJ i hi))
-    have e1 := hw mbOnce 4 fun i hi ↦ .inl (.inr (inRange_once_F (inRange_add hi)))
-    have e2 := hw mbFlagsPtr 8 fun i hi ↦ .inl (.inl (inRange_add hi))
-    have e3 := hw mbFlagsLen 8 fun i hi ↦ .inl (.inr (inRange_add (by omega)))
-    simp only [HM, flagsPtr, flagsLen, e1, e2, e3]
 
 end ProverAsm.Witness.CommitMerkle
 

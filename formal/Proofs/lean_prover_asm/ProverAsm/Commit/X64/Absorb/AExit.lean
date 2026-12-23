@@ -75,30 +75,34 @@ theorem exit_cases (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
 
 /-- **`absorb`'s return, without the model** (`absorb_exit_w`), from its entry `m0` and its epilogue `s0`: at the
 return address, RSP `8` above, the callee-saved registers kept and the direction flag clear; memory as at `s0`
-but the stack, and as at `m0` but the runtime's memory, the stack, the builder's `OnceLock`, its buffers and
-what was not data memory; the flags `fl` at `s0`'s `OnceLock`, the entry's or fresh ones, and the runtime in
-`absorb`'s `RtPost`, given nothing, its live blocks kept. What a concurrent call's return uses: no `FlagsAt`,
-`Stage` or builder (`absorb_exit` adds them for a sequential call). -/
+but the stack, and as at `m0` but the runtime's memory, the stack, the builder's `OnceLock` but its padding (its
+first `20` bytes), its buffers and what was not data memory; the flags `fl` at `s0`'s `OnceLock`, the entry's or
+fresh ones, and the runtime in `absorb`'s `RtPost`, given nothing, its live blocks kept, its one new live block the
+fresh flags'. What a concurrent call's return uses: no `FlagsAt`, `Stage` or builder (`absorb_exit` adds them for
+a sequential call). -/
 def AbsorbRetW (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s0 s : MachineState) : Prop :=
   s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ s.data.df = false ∧
     SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) ∧ Kept s0.data.dmem s.data.dmem ∧
-    SameOutside m0.dmem s.data.dmem (fun q => σ0.own q ∨ scratch m0 S q ∨ InRange (off (reg m0 .rdi) 288) 24 q ∨
+    SameOutside m0.dmem s.data.dmem (fun q => σ0.own q ∨ scratch m0 S q ∨ InRange (off (reg m0 .rdi) 288) 20 q ∨
       Xa m0 st np up ups fp q ∨ (m0.dmem.get? q).isNone) ∧
     ∃ σ fl, OnceLockAt s0.data.dmem (off (reg m0 .rdi) 288) (some fl) ∧
       RtPost rt S σ0 σ (InRegions (builderRegions (reg m0 .rdi) np up ups fp st)) m0 s.data ∧ NoGift σ0 σ m0 ∧
-      KeepsLive σ0 σ ∧ (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ ∀ f, fp = some f → fl = f
+      (KeepsLive σ0 σ ∧ ∀ b ∈ σ.live, b ∈ σ0.live ∨ (fp = none ∧ b = fl)) ∧
+      (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ ∀ f, fp = some f → fl = f
 
-/-- **The return, without the model**: from `cC`, the epilogue returns (`AbsorbRetW`). -/
-theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **The return, without the model**: from `cC`, the epilogue returns (`AbsorbRetW`); under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem absorb_exit_wR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
+    Eventually tr (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
   have hrt := apre_rt h
   obtain ⟨-, -, hdf, -, -, hon, -, -⟩ := hA.p
   obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, -, hnone, hsome⟩ := id hon
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp', hsv, hfr⟩ := hA.exit hm hpc (lim := limF) eR_ok
   have hso : SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eR_ww
@@ -108,9 +112,23 @@ theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np 
   have hσ : RtIn rt σ0 m0 (fun _ => False) σ s.data :=
     hσ0.frame hso hk1 (fun a ha ho => hσ0.not_stack hrt (fun _ h => h.elim) ha ho)
       fun l hl i hi hs => hrt.2.2.2.2.2 l hl i hi hs
-  refine ⟨hpc', hrsp', (df_leaf hm).trans hdf, hso, hk1, fun q hq => hfr q fun hq' => hq (exit_cases h hS hA rfl rfl hb1 hq'),
+  refine ⟨hpc', hrsp', (df_leaf hm).trans hdf, hso, hk1, fun q hq => ?_,
     σ, (f, nf), hol0, ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
-    fun q ho => ?_, hkl, fun h0 => ?_, hsome⟩
+    fun q ho => ?_, ⟨hkl.1, hkl.2.1⟩, fun h0 => ?_, hsome⟩
+  · -- the frame, the `OnceLock`'s padding as at the entry
+    by_cases hpad : ∃ i, 308 ≤ i ∧ i < 312 ∧ q = reg m0 .rdi + BitVec.ofNat 64 i
+    · obtain ⟨i, hi1, hi2, rfl⟩ := hpad
+      rw [hso _ (p_mine h (show i < 328 by omega)).2.2.1, hkl.2.2 i hi1 hi2]
+    · refine hfr q fun hq' => hq ?_
+      rcases exit_cases h hS hA rfl rfl hb1 hq' with h' | h' | h' | h' | h'
+      · exact .inl h'
+      · exact .inr (.inl h')
+      · obtain ⟨i, hi, rfl⟩ := InRange.exists h'
+        by_cases h20 : i < 20
+        · exact .inr (.inr (.inl (Runtime.inRange_add h20)))
+        · exact absurd ⟨288 + i, by omega, by omega, by simp only [off]; rw [addr_add]⟩ hpad
+      · exact .inr (.inr (.inr (.inl h')))
+      · exact .inr (.inr (.inr (.inr h')))
   · -- `RtPost`'s frame
     rcases exit_cases h hS hA rfl rfl hb1 hq with hq | hq | hq | hq | hq
     · exact .inl hq
@@ -132,6 +150,14 @@ theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np 
     · exact h0.elim
   · obtain ⟨-, hfr0⟩ := hnone h0
     exact ⟨⟨fun j hj => hk1 _ (hfr0.1.1 j hj), hfr0.1.2.1, hfr0.1.2.2⟩, hfr0.2⟩
+
+/-- **The return, without the model** (`absorb_exit_wR`). -/
+theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 :=
+  absorb_exit_wR lift_step1 hp h hS hA
 
 /-- **The return**: from `cC`, the epilogue returns in `absorb`'s contract: `absorb_exit_w`, with the builder
 of the model's `absorb` and, from the entry's flags (`hF`), the flags with the block's set. -/
@@ -174,7 +200,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
   refine (absorb_exit_w hp h hS hA).mono fun s ⟨hpc', hrsp', hdf', hso, hk1, hfr, σ, fl, hol, hpost, hng, hkl,
     hfresh, hsome'⟩ => ?_
   obtain rfl : fl = (f, nf) := onceLockAt_some_unique hol hol0
-  refine ⟨hpc', hrsp', σ, (f, nf), hpost, hng, hkl, hdf', ?_,
+  refine ⟨hpc', hrsp', σ, (f, nf), hpost, hng, hkl.1, hdf', ?_,
     ⟨by rw [hf3]; exact hF.1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_, fun i hi => ?_, ?_⟩,
     fun q hq => ?_, hfresh, hsome', show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow⟩
   · -- the builder
@@ -233,7 +259,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
       rcases h1 with h1 | h1 | h1 | h1 | h1
       · exact hq (.inl h1)
       · exact hq (.inr (.inl h1))
-      · exact hq (.inr (.inr (.inr (.inr (.inl h1)))))
+      · exact hq (.inr (.inr (.inr (.inr (.inl (Nat.lt_of_lt_of_le h1 (by decide)))))))
       · exact hX h1
       · exact hq (.inr (.inr (.inl h1)))
 

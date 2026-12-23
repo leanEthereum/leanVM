@@ -115,7 +115,22 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **After a level of chunk `k`'s climb**: from `cK`, the next level below the cut, or the tops into the
-tree. -/
+tree; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpyR σ0 S m0 st np first xs tr Sm) {kc t : Nat} {g : Nat → BitVec 64}
+    {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0) :
+    Eventually tr (fun s => (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s) ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
+        (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s0 :=
+  At2.walkR hlift hp hA (cut_in h hS hA rfl rfl rfl) (cuts := cuts) (jt := jumpTable code) wK ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ => Eventually.monoR (cI_next h hS hA hm hc.1 hpc) fun _ h => .inl h,
+      fun _ ⟨hm, hc, hpc⟩ => Eventually.monoR (cM_topsR h hS hSm hmc hA hm hc.1 hpc) fun _ h => .inr h, trivial⟩
+
+/-- **After a level of chunk `k`'s climb** (`cK_nextR`). -/
 theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat} {g : Nat → BitVec 64}
     {s0 : MachineState}
@@ -125,18 +140,17 @@ theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
         (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s0 :=
-  At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK ⟨trivial, rfl, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cI_next h hS hA hm hc.1 hpc) fun _ h => .inl h,
-      fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cM_tops h hS hSm hmc hA hm hc.1 hpc) fun _ h => .inr h, trivial⟩
+  cK_nextR lift_step1 hp h hS hSm hmc.toR hA
 
 /-- **After chunk `k`'s tops**: from `cM`, the next chunk's head, or the cut tree's call of `complete`, at its
-entry with every return in its contract at `cC`, or a stop. -/
-theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+entry with every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
       (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+    Eventually tr (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s) ∨
       IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
@@ -153,7 +167,8 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hDB : DirtyB fsz 328 288 312 cM = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM ⟨rfl, trivial, trivial⟩
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wM ⟨rfl, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last chunk: the cut tree's `complete(cut, first >> cut, n >> cut)`
     have hcond := hc.1
@@ -269,6 +284,19 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     · rw [hσ 31 (by decide) (by decide) (by decide)]; exact h47
     · rw [hσ 31 (by decide) (by decide) (by decide)]; exact h45
     · rw [hσ 20 (by decide) (by decide) (by decide), hσ 23 (by decide) (by decide) (by decide)]; exact hlt
+
+/-- **After chunk `k`'s tops** (`cM_nextR`). -/
+theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
+    {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
+      (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s) ∨
+      IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+      s0 :=
+  cM_nextR lift_step1 hp h hC hS hSc hA
 
 end
 

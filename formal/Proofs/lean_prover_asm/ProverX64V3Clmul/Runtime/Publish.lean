@@ -50,8 +50,8 @@ open NativeRustcX64 ProverAsm.Runtime
 section
 variable [Kraken.Labels]
 
-/-- The statics a dispatch reads: `TOPOLOGY`'s and `POOL`'s bytes it reads (`topoBytes`,
-`poolStaticBytes`, inside the statement's `DispatchStatics`) and `GLOBAL_PANIC_COUNT`'s. -/
+/-- The statics a dispatch reads, apart from `WORKER_ID`: `TOPOLOGY`'s and `POOL`'s bytes it reads (`topoBytes`,
+`poolStaticBytes`, as in the statement's `DispatchStatics`) and `GLOBAL_PANIC_COUNT`'s. -/
 def Statics (q : BitVec 64) : Prop :=
   InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
     InRange (addrOf globalPanicCountLabel) 8 q
@@ -288,8 +288,8 @@ theorem _root_.ProverAsm.Runtime.PoolPre.not_statics {p wp : BitVec 64} {T : Nat
     (hq : PoolMem p wp T d q) : ¬ Statics q := by
   have ⟨hd, hg⟩ := h.statics q hq
   rintro (h1 | h1 | h1)
-  · exact hd (.inl (Nat.lt_of_lt_of_le h1 (by decide)))
-  · exact hd (.inr (.inl (Nat.lt_of_lt_of_le h1 (by decide))))
+  · exact hd (.inl h1)
+  · exact hd (.inr (.inl h1))
   · exact hg h1
 
 theorem _root_.ProverAsm.Runtime.PoolPre.wakeOk {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState} {d : DataMem}

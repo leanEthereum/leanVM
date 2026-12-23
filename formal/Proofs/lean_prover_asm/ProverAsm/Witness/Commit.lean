@@ -573,7 +573,7 @@ theorem poolPre_one [Kraken.Labels] {d : DataMem} {σ : RtState} {it : BitVec 64
   · refine off q ?_ hq
     unfold DispatchStatics at hs
     rw [htopo, hpl] at hs
-    rcases hs with hs | hs | hs <;> simp only [InRange] at hs <;> bv_omega
+    rcases hs with hs | hs | hs <;> simp only [InRange, topoBytes, poolStaticBytes] at hs <;> bv_omega
   · refine off q ?_ hq
     simp only [InRange] at hs
     bv_omega

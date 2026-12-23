@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.Merkle
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Acc
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -55,11 +56,14 @@ section
 variable [Host]
 
 /-- **The closure's run to `absorb`**: from the closure's entry, placed at `k`, with its return address and
-its environment's word mapped and not wrapping, the machine reaches `absorb`'s entry in the state `Tail`. -/
-theorem closure_tail {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
+its environment's word mapped and not wrapping, the machine reaches `absorb`'s entry in the state `Tail`; under any step relation that takes every step
+reading only `Rd`, which holds the return address and the environment's word (the walk writes nothing). -/
+theorem closure_tailR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
     {m : MachineData} (hrm : Mapped m.dmem (rspOf m) 8) (hrnw : NoWrap (rspOf m) 8)
-    (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8) :
-    Eventually (step1 Host.exe) (fun st ↦
+    (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
+    (hRd : ∀ i < 8, Rd (rspOf m + BitVec.ofNat 64 i) ∧ Rd (reg m .rdi + BitVec.ofNat 64 i)) :
+    Eventually tr (fun st ↦
       st.pc = Kraken.Labels.label! ProverAsm.Contract.Commit.Merkle.absorbLabel ∧ Tail m st.data)
       ⟨m, Kraken.Labels.label! closureLabel⟩ := by
   rw [hk]
@@ -91,7 +95,17 @@ theorem closure_tail {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! c
   have hA := At2.entry2 (k := k) (m0 := m) (fsz := 0) (rest := [(5, 8)]) (labs := []) (lw := []) (ret := 0)
     (ro := [0, 1]) (Out := fun _ => False) (H := fun _ _ => False) (P := fun _ _ => True) hwf
     (fun w hw => by cases hw) (fun _ _ _ _ _ _ h => h) trivial
-  refine At2.walk (A := entry) hp hA w ⟨trivial, trivial⟩ ⟨fun st' hst => ?_, trivial⟩
+  have hin : entry.In Rd Wr g := fun r b n hb i hi => by
+    have hro : r ∈ entry.ro := by
+      match r, hb with
+      | 0, _ => decide
+      | 1, _ => decide
+      | _ + 2, hb => cases hb
+    refine ⟨?_, fun h => (h hro).elim⟩
+    rcases hreg r b n hb with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact (hRd i hi).1
+    · exact (hRd i hi).2
+  refine At2.walkR hlift (A := entry) hp hA hin w ⟨trivial, trivial⟩ ⟨fun st' hst => ?_, trivial⟩
   obtain ⟨hmt, -, hpc⟩ := hst
   rw [w_S0] at hmt
   have hpc : st'.pc = Kraken.Labels.label! ProverAsm.Contract.Commit.Merkle.absorbLabel := hpc
@@ -132,6 +146,16 @@ theorem closure_tail {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! c
       rw [entryG_low (by cases r <;> decide)]
       exact fixedG_reg m 0 r
   exact .done _ ⟨hpc, hmem, hmt.df, hrdi, hregs⟩
+
+/-- **The closure's run to `absorb`** (`closure_tailR`). -/
+theorem closure_tail {k : Nat} (hp : Placed code k) (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
+    {m : MachineData} (hrm : Mapped m.dmem (rspOf m) 8) (hrnw : NoWrap (rspOf m) 8)
+    (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8) :
+    Eventually (step1 Host.exe) (fun st ↦
+      st.pc = Kraken.Labels.label! ProverAsm.Contract.Commit.Merkle.absorbLabel ∧ Tail m st.data)
+      ⟨m, Kraken.Labels.label! closureLabel⟩ :=
+  closure_tailR (Rd := fun _ => True) (Wr := fun _ => True) (fun _ _ h => Kraken.Effects.AllAcc.all h) hp hk hrm hrnw
+    hdm hdnw fun _ _ => ⟨trivial, trivial⟩
 
 /-- **The sink closure's contract from `absorb`'s**: the closure (`movq (%rdi), %rdi; jmp absorb`), placed
 at `k`, meets `P`, `Q` when `absorb` meets `Pa`, `Qa` and each state of `P` has its return address and

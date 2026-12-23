@@ -42,13 +42,33 @@ def Block (st : Builder) (first : Nat) (g : Nat → BitVec 64) : Prop :=
   (g 20).toNat = 2 ^ (g 25).toNat ∧ (g 25).toNat < 64 ∧ first % (g 20).toNat = 0 ∧
     first + (g 20).toNat ≤ st.numLeaves ∧ (g 24).toNat = st.numLeaves >>> (g 25).toNat
 
+/-- The runtime at `σ` keeps what was live at `σ0`, its one new live block the flags `fp'` if there were none
+(`fp`), and the `OnceLock`'s padding, the builder's bytes `308` to `312`, is as at the entry `m0`. -/
+def OnceKeep (σ0 σ : RtState) (fp : Option (BitVec 64 × Nat)) (fp' : BitVec 64 × Nat) (m0 d : MachineData) :
+    Prop :=
+  KeepsLive σ0 σ ∧ (∀ b ∈ σ.live, b ∈ σ0.live ∨ (fp = none ∧ b = fp')) ∧
+    ∀ i, 308 ≤ i → i < 312 →
+      d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i)
+
+/-- `OnceKeep` in memory that agrees on the `OnceLock`'s 24 bytes. -/
+theorem OnceKeep.of_agree {σ0 σ : RtState} {fp : Option (BitVec 64 × Nat)} {fp' : BitVec 64 × Nat}
+    {m0 d d' : MachineData} (h : OnceKeep σ0 σ fp fp' m0 d)
+    (he : ∀ i < 24, d'.dmem.get? (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) =
+      d.dmem.get? (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i)) : OnceKeep σ0 σ fp fp' m0 d' :=
+  ⟨h.1, h.2.1, fun i h1 h2 => by
+    have e := he (i - 288) (by omega)
+    simp only [off] at e
+    rw [addr_add, show 288 + (i - 288) = i by omega] at e
+    rw [e]; exact h.2.2 i h1 h2⟩
+
 /-- The runtime at `σ`, which keeps what was live and owns only what it owned or what was not data memory
-at the entry; the builder's `OnceLock` holding `fp'`'s flags: each the runtime's at the entry, not data
+at the entry, its one new live block the flags if there were none (`OnceKeep`); the builder's `OnceLock`
+holding `fp'`'s flags, its padding as at the entry: each flag the runtime's at the entry, not data
 memory then or in `X` (the builder's buffers), none the runtime's now and none on the stack, flag `i` the
 byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s. -/
 def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ KeepsLive σ0 σ ∧
+  ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ OnceKeep σ0 σ fp fp' m0 d ∧
     OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') ∧ NoWrap fp'.1 fp'.2 ∧
     (∀ i < fp'.2, (σ0.own (off fp'.1 i) ∨ Unm m0 (off fp'.1 i) ∨ X (off fp'.1 i)) ∧ ¬σ.own (off fp'.1 i) ∧
       ¬scratchRet m0 S (off fp'.1 i) ∧ d.dmem.get? (off fp'.1 i) = some (if done i then 1 else 0)) ∧
@@ -111,7 +131,8 @@ theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
   obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
   have hfR := hf σ (f, n) (fun h0 => (hnone h0).2) hsome
   refine ⟨σ, (f, n), hσ.frame hs hk (fun a ha ho => ?_)
-      (fun l hl i hi hx => hx.elim (hrt.2.2.2.2.2 l hl i hi) (hRg l hl i hi)), hkl,
+      (fun l hl i hi hx => hx.elim (hrt.2.2.2.2.2 l hl i hi) (hRg l hl i hi)),
+    hkl.of_agree (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2),
     onceLockAt_of_agree hol (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2) hk, hnw,
     fun i hi => ?_, fun h0 => ?_, hsome⟩
   · rcases ha with ha | ha
@@ -200,12 +221,13 @@ theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 →
   have hs := inLim_scratch hrt hS hA hrs (l := limF) (by decide) hl
   exact ha.2.2.1 (by unfold scratch at hs; unfold scratchRet InRange at *; omega)
 
-/-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic. -/
-theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
+/-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic; under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually tr (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∨
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
@@ -257,11 +279,12 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [hg' 24]
     show BinOp.apply .shr .W64 ((c8.envAt k g s0.data).load 1 312 8) (UnOp.apply .ctz .W64 (g 20)) = _
     rw [l312]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w8
+  have hin := cut_inRo h hS hA rfl rfl
+  refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (w8Ro.trans w8)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.1 w8P274a hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.2.1 w8P274b hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.2.2 w8P286 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w8_noRet.1 (Cut.roSub (by decide) _ _ _) (w8P274aRo.trans w8P274a) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w8_noRet.2.1 (Cut.roSub (by decide) _ _ _) (w8P274bRo.trans w8P274b) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w8_noRet.2.2 (Cut.roSub (by decide) _ _ _) (w8P286Ro.trans w8P286) hpc hm (hin.rdRo _ _) (hin.wrRo _ _)).monoR fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the `Once` word `3`: `OnceLock::initialize`
     have hfp : fp = none := by
@@ -372,16 +395,40 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         omega
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
-    have hin : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
+    have hinO : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
       intro a ha
       rw [hrdi, inRange_iff (by rw [hq]; omega), hq] at ha
       exact ⟨(1, 288, 312), List.mem_singleton_self _, _, _, hb1, by dsimp only; omega, by dsimp only; omega⟩
-    refine Eventually.mono (At2.callS hA hm hpc (honce σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none) hPre
+    -- the call's accesses, within `absorb`'s
+    have hwr : ∀ q, σ0.own q ∨ (s1.data.dmem.get? q).isNone ∨ scratchRet s1.data Sr q ∨
+        InRange (reg s1.data .rdi) 24 q → absorbWr σ0 S m0 st np first xs q := by
+      intro q hq
+      rcases hq with hq | hq | hq | hq
+      · exact .inr (.inr (.inr (.inl hq)))
+      · exact .inr (.inr (.inr (.inr (unm_of_kept hk0 hq))))
+      · exact .inl (callee_stack hrt hSr hrsp hq).1
+      · rw [hrdi] at hq; exact .inr (.inl hq)
+    have hrd : ∀ q, InRange (reg s1.data .rsi) 8 q ∨ InRange claimOnceSlot.1 8 q ∨
+        InRange (gotAddr "calloc") 8 q → absorbRd σ0 S m0 st np first xs q := by
+      intro q hq
+      rcases hq with hq | hq | hq
+      · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+        rw [hrsi, addr_add]
+        exact .inl (.inl (frame_scratchRet h hS (by simp only [fsz]; omega)))
+      · exact .inr (.inr (.inr (.inr (.inl hq))))
+      · exact .inr (.inr (.inr (.inr (.inr ⟨"calloc", by decide, hq⟩))))
+    refine Eventually.monoR (At2.callSR hA hm hpc
+      (Pc := fun m ↦ OnceInitPre rt Sr σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none m ∧
+        (∀ q, σ0.own q ∨ (m.dmem.get? q).isNone ∨ scratchRet m Sr q ∨ InRange (reg m .rdi) 24 q →
+          absorbWr σ0 S m0 st np first xs q) ∧
+        ∀ q, InRange (reg m .rsi) 8 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q →
+          absorbRd σ0 S m0 st np first xs q)
+      (fun m hm ↦ honce _ m hm.1 hm.2.1 hm.2.2) ⟨hPre, hwr, hrd⟩
       rfl (σ := σO) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [(1, 288, 312)]) (cp := [])
       (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) (Xn m0 st np up ups) st none done first xs)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
       fun s2 h => h.elim (fun h => .inr ⟨_, .inl h⟩) .inl
-    rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -⟩
+    rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -, hlive, hpad⟩
     refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi hrc => ?_, hpost.1.2,
         hpost.1.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
@@ -391,7 +438,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       rcases h with h | h | h | h
       · exact .inr (.inl (.inl h))
       · exact .inr (.inl (.inr (.inl h)))
-      · exact .inl (hin a h)
+      · exact .inl (hinO a h)
       · exact .inr (.inl (.inr (.inr h)))
     · -- its footprint is outer memory or was not data memory
       rcases h with h | h | h
@@ -413,13 +460,21 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       have hfe := fresh_entry hrt hk0 hfr
       rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hkl,
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
+        ⟨hkl, hlive, fun i h1 h2 => ?_⟩,
         by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩,
         fun a ha hm0 => ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h' | h' | h'
         · exact .inl h'
         · exact .inr (.inl (unm_of_kept hk0 h'))
         · exact absurd ha (hno a h')
+      · -- the padding: as at the call, as at the entry
+        have e := hpad (i - 288) (by omega) (by omega)
+        rw [hrdi] at e
+        simp only [off] at e
+        rw [addr_add, show 288 + (i - 288) = i by omega] at e
+        rw [e]
+        exact mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (p_mine h (show i < 328 by omega))
       · obtain ⟨hold, hno', hstk⟩ := hfe.1.2.2 i hi
         refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
         rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2 i]
@@ -468,7 +523,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, hσ'.2.2.1, fun a ha => .inl ha⟩,
-        fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
+        ⟨fun _ h => h, fun _ h => .inl h, fun i _ h2 => hpl i (by omega)⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
         fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=
       ⟨(f, nf), by simp [builderRegions], by
@@ -478,6 +533,16 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     refine ⟨.inr (.inr hXf), hown i hi, xa_off h hXf, ?_⟩
     rw [xa_leaf h hS hA rfl hm e13_ww hxk _ hXf]
     exact hv i hi
+
+/-- **From `c8` to the claim** (`c8_stepR`). -/
+theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
+    {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∨
+        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
+  c8_stepR lift_step1 hp h hS honce.toR hSr hA
 
 end
 
