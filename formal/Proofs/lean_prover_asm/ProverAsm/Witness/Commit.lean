@@ -489,7 +489,7 @@ theorem poolPre_one [Kraken.Labels] {d : DataMem} {σ : RtState} {it : BitVec 64
     omega
   refine ⟨hpool, by unfold Apart poolBytes workerBytes; decide, fun q hq ↦ ⟨fun hs ↦ ?_, fun hs ↦ ?_⟩,
     off it (.inr hit), fun i hi ↦ off _ (.inr (by bv_omega)), fun q _ ↦ hown q, fun l hl i hi ↦ off _ ?_,
-    fun i hi h0 ↦ absurd (by obtain rfl : i = 0 := by omega; exact h0) honce⟩
+    fun i hi h0 ↦ absurd (by obtain rfl : i = 0 := (by omega); exact h0) honce⟩
   · refine off q ?_ hq
     unfold DispatchStatics at hs
     rw [htopo, hpl] at hs
