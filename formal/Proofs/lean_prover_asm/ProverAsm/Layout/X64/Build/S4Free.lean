@@ -449,8 +449,8 @@ theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     have he : ∀ j < 200, gOf [] (c4.envAt k g st.data) j = g j :=
       fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
     exact .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cF1) rfl rfl rfl (fun _ h => absurd h List.not_mem_nil) hm hpc
-      hok h87 h165 (bounds3 h hA (B := cF1) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO hA3 rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
+      (edgeS4_lim3 hok) h87 h165 (bounds3 h hA (B := cF1) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
+      (p3_walk h hRO hA3 rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he fun _ _ => trivial)⟩)
   · exact absurd hi (by decide)
   · exact absurd hi (by decide)
   · exact absurd hi (by decide)
@@ -458,7 +458,7 @@ theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   · have hr' : r = 2022 := hr
     rcases hcall with ⟨rfl, rfl, hrdi, hcond, hok⟩ | ⟨-, h2, -⟩ | h2 | h2 | h2 | h2
     · rw [hs] at hpc
-      exact free4 h hS8 hSf hfree hRO hA hm hc hpc hrsp hrdi hcond hok
+      exact free4 h hS8 hSf hfree hRO hA hm hc hpc hrsp hrdi hcond (callS4_lim3 hok)
     all_goals omega
 
 end
@@ -690,9 +690,9 @@ theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     rw [hs] at hpc
     have he : ∀ j < 200, gOf [] (cF1.envAt k g st.data) j = g j :=
       fun j hj => gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj
-    have hP := p3_walk h hRO hAF rfl hm (writes_of_edgeOk2' hok) he (X' := fun _ _ => True) fun _ _ => trivial
+    have hP := p3_walk h hRO hAF rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he (X' := fun _ _ => True) fun _ _ => trivial
     exact .done _ (.inl ⟨_, edge3 hAF rfl rfl rfl (B := cF2) rfl rfl rfl (fun _ h => absurd h List.not_mem_nil) hm
-      hpc hok h87 h165 (bounds3 h hAF (B := cF2) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
+      hpc (edgeS4_lim3 hok) h87 h165 (bounds3 h hAF (B := cF2) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       ⟨PR.step hP.1 (fun _ _ => rfl) rfl (fun _ h => h) fun σ hr => ⟨hRR σ _ hr.1, hr.2⟩, hP.2⟩⟩)
   · exact absurd hi (by decide)
   · exact absurd hi (by decide)
@@ -701,7 +701,7 @@ theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     rcases hcall with ⟨-, h2, -⟩ | ⟨rfl, rfl, hrdi, hcond, hok⟩ | h2 | h2 | h2 | h2
     · omega
     · rw [hs] at hpc
-      exact freeF1 h hS8 hSf hfree hRO hFT hAF hm hc hpc hrsp hrdi hcond hok
+      exact freeF1 h hS8 hSf hfree hRO hFT hAF hm hc hpc hrsp hrdi hcond (callS4_lim3 hok)
     all_goals omega
 
 /-- **From the `Blocks`' `free`** (`cF2`): the tables' pairs laid out, to the loop's head at table `0`. -/
@@ -728,9 +728,9 @@ theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     have hσ : ∀ q ∈ [(221, wordOf8 lf.S 0 296)], 200 ≤ q.1 := by simp
     have he : ∀ j < 200, gOf [(221, wordOf8 lf.S 0 296)] (cF2.envAt k g st.data) j = g j :=
       fun j hj => gOf_low hσ _ hj
-    exact .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH 0) rfl rfl rfl hσ hm hpc hok h87 h165
+    exact .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH 0) rfl rfl rfl hσ hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH 0) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial)⟩)
+      (p3_walk h hRO₂ hA rfl hm (writes_of_edgeOk2' (edgeS4_lim3 hok)) he fun _ _ => trivial)⟩)
   · rcases hi with hi | hi <;> exact absurd hi (by decide)
   · exact absurd hk5 (by decide)
   · have hr' : r = 0 := hr
