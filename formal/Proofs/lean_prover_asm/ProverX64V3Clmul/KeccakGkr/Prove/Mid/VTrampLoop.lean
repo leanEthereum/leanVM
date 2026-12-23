@@ -295,7 +295,7 @@ theorem edge14 (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
       rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5) with
         rfl | rfl | rfl | rfl | rfl | rfl <;>
       · rw [gOf_keep' (by decide)]
-        exact hva _ (by simp [accIdx])
+        exact hva _ (by simp [accIdx, accIx])
 
 end Cx
 
@@ -315,7 +315,7 @@ theorem accOf_keep {σ : List (Nat × Sym)} {env : Env}
   have := hσ q hq
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5) with
     rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp only [accIdx, List.getD_cons_zero, List.getD_cons_succ] at h <;> omega
+    simp only [accIdx, accIx, List.getD_cons_zero, List.getD_cons_succ] at h <;> omega
 
 namespace Cx
 

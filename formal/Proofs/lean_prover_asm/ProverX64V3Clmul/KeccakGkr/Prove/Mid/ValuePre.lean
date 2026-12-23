@@ -81,7 +81,7 @@ theorem offValue (he : Entry c) {o : Nat} (h184 : 184 ≤ o) (ho : o + 8 ≤ 201
 /-- **A job's frame word at `drain`'s entry**: a head word from `184` keeps its value. -/
 theorem env_word (he : Entry c) (hV : HeadV k c g st d0)
     (hr : RunAt c lines ((g 131, 128 * c.X.T) :: blk1239 c g) (sp1 c) σc d0)
-    (hk : PubKeep valueSite c valueSite.slots d0 m.dmem) {w : Write} (hw : w ∈ envWords)
+    {sl : List (Nat × Nat × DVal)} (hk : PubKeep valueSite c sl d0 m.dmem) {w : Write} (hw : w ∈ envWords)
     (h184 : 184 ≤ w.off) :
     WordAt m.dmem (c.base + BitVec.ofNat 64 w.off) 8 (w.v.eval (c1394.envAt k g st.data)).toNat := by
   have hh := List.all_eq_true.mp envWords_head w hw
@@ -122,7 +122,7 @@ theorem frame_mapped (he : Entry c) {d : DataMem} (hk : Kept c.m0.dmem d) {a n :
 theorem vInv_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g st)
     (hV : HeadV k c g st d0)
     (hr : RunAt c lines ((g 131, 128 * c.X.T) :: blk1239 c g) (sp1 c) σc d0)
-    (hk : PubKeep valueSite c valueSite.slots d0 m.dmem) (hk0 : Kept c.m0.dmem d0.dmem)
+    {sl : List (Nat × Nat × DVal)} (hk : PubKeep valueSite c sl d0 m.dmem) (hk0 : Kept c.m0.dmem d0.dmem)
     (hwt : WorkerTls c.Rd c.m0.dmem c.X) : VInv c.X.dtp (vE c g) (vM c) m.dmem := by
   have hB := hV.p.1
   have hkm : Kept c.m0.dmem m.dmem := fun q hq ↦ hk.kept q (hk0 q hq)

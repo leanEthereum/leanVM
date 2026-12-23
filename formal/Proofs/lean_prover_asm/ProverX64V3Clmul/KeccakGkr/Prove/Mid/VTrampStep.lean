@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Pool.Basic
 # `AtInstance::value`'s trampoline: a step (x86-64)
 
 `edge82`: from directive `82` (past a step's bound checks, `eq[t]` and `sums[t][0]` regions `10`
-and `11`), the step XORs `eq[t].mul_unreduced(sums[t][0])` into the accumulator (`acc_σBody`, with
+and `11`), the step XORs `eq[t].mul_unreduced(sums[t][0])` into the accumulator (`acc_σBodyOf`, with
 the limbs it loads, as at the entry: `limbs_of`, `vrd_same`), then reaches the next step, the next
 task or the epilogue.
 -/
@@ -102,18 +102,20 @@ theorem edge82 (hp : Placed code k) {i t : Nat} {g : Nat → BitVec 64} {st : Ma
   have htl : t + 1 < 2 ^ 64 := by omega
   have hsl := stop_lt hx
   -- The product of the limbs the step loads: `eq[t]` and `sums[t][0]`.
-  have hprod : prodOf (c82.envAt k g st.data) = x.stepV t := by
-    have hE : eaOf (c82.envAt k g st.data) = x.M.eqv t :=
+  have hprod : prodOf (c82.envAt k g st.data) 10 11 = x.stepV t := by
+    have hE : limbsOf (c82.envAt k g st.data) 10 = x.M.eqv t :=
       limbs_of h10 (fun j hj ↦ vrd_same hx hA rfl h0 h9 (eq_vrd hte j hj)
         (mapped_of_words (hx.inv.eq t hte) j (by omega))) (hx.inv.eq t hte)
-    have hS : sbOf (c82.envAt k g st.data) = x.M.sumv t :=
+    have hS : limbsOf (c82.envAt k g st.data) 11 = x.M.sumv t :=
       limbs_of h11 (fun j hj ↦ vrd_same hx hA rfl h0 h9 (sums_vrd hts j hj)
         (mapped_of_words (hx.inv.sums t hts) j (by omega))) (hx.inv.sums t hts)
     rw [prodOf, hE, hS]
     rfl
   have hacc' : ∀ {σ : List (Nat × Sym)}, (∀ q ∈ σBody, σ.lookup q.1 = some q.2) →
-      accOf (gOf σ (c82.envAt k g st.data)) = x.accAt (t + 1) := fun h ↦ by
-    rw [acc_σBody _ h, show accOf (c82.envAt k g st.data).vars = accOf g from rfl, hacc, hprod,
+      accOf (gOf σ (c82.envAt k g st.data)) = x.accAt (t + 1) := fun {σ} h ↦ by
+    rw [show accOf (gOf σ (c82.envAt k g st.data)) = accOfIx accIx (gOf σ (c82.envAt k g st.data)) from rfl,
+      acc_σBodyOf (a := 10) (b := 11) (ix := accIx) _ h,
+      show accOfIx accIx (c82.envAt k g st.data).vars = accOf g from rfl, hacc, hprod,
       accAt_succ hsc]
   have hr9 : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 44) (.lit 1)) (.lit 0)).eval
       (c82.envAt k g st.data) = decide ((i + 1) * x.M.chunk - t = 1) := by

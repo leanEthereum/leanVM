@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueDisp
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueXor
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueInlDone
 
 /-!
 # `AtInstance::value`: the segment `1239 → 1590` (x86-64)
@@ -11,11 +12,9 @@ From the `AtInstance` stored (`c1239`, `P1239`) to the accumulators' XOR (`c1590
 - the task count (`to1272`), `TOPOLOGY`'s region (`c1272T_step`), the buffer (`c1272T_walk`,
   `posix_memalign` under `PosixMemalignSpec`), the tags zeroed (`zero_steps`);
 - the dispatch: the pool's path (`value_pool`, under `ValueDispH`) to its end (`c1529`), or the
-  inline path's head (`InlFrom`), from which `ValueInlStep` (the inline path `1558`–`1581`,
-  `1822`–`1911` to `c1529`) goes on;
+  inline path's head (`InlFrom`), from which the inline path (`1558`–`1581`, `1822`–`1911`,
+  `ValueInl*`) goes on to `c1529` (`valueInlStep`);
 - the accumulators XORed (`xor_steps`).
-
-`ValueInlStep` is the inline path's step; `value_1239_1590` takes it as a hypothesis.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -41,10 +40,20 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
+/-- **The inline path** (`ValueInl*`): from its head to a stop entry or the dispatch's end. -/
+theorem valueInlStep (hp : Placed WitnessProve.code k) (he : Entry c) (hcid : WorkerIdCell c.X)
+    (hcnw : NoWrap c.X.cell 8) (hwt : WorkerTls c.Rd c.m0.dmem c.X) : ValueInlStep k c := by
+  intro g st st' hA ⟨d0, lines, σc, hV, haway, hinl⟩
+  let x : VI := ⟨c, g, st, d0, lines, σc, st'⟩
+  have hx : x.Ok k := ⟨he, hA, hV, haway, hinl, hcid, hcnw, hwt⟩
+  refine (to1830 hp hx).bind fun s1 h1 ↦ h1.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h1⟩ ↦ ?_
+  refine (loops hp hx h1).bind fun s2 h2 ↦ h2.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h2⟩ ↦ ?_
+  exact (edge1526 hp hx h2).mono fun _ h ↦ .inr h
+
 /-- **`AtInstance::value`'s segment** (`1239 → 1590`): from the seam `c1239` to the seam `c1590`,
 or a stop. -/
 theorem value_1239_1590 (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hpm : PosixMemalignSpec c.rt c.S) (hH : ValueDispH c) (hinl : ValueInlStep k c)
+    (hpm : PosixMemalignSpec c.rt c.S) (hH : ValueDispH c)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -64,7 +73,7 @@ theorem value_1239_1590 (hp : Placed WitnessProve.code k) (he : Entry c)
       rcases h1 with h1 | ⟨g1, h1⟩ | h1
       · exact .done _ (.inl h1)
       · exact fromDone h1
-      · exact (hinl g s s1 h h1).bind fun s2 h2 ↦
+      · exact (valueInlStep hp he hH.2.2.2.1 hH.2.2.2.2.1 hH.2.1 g s s1 h h1).bind fun s2 h2 ↦
           h2.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ fromDone h
   refine (to1272 hp he hA).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨g1, h1⟩
@@ -79,6 +88,7 @@ theorem value_1239_1590 (hp : Placed WitnessProve.code k) (he : Entry c)
 
 end
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.valueInlStep
 #guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.value_1239_1590
 
 end ProverX64V3Clmul.KeccakGkr.Prove

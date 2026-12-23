@@ -120,7 +120,7 @@ theorem slot_bytes {env : Env} {s : BitVec 64} (hb9 : env.base 9 = s)
       ⟨(i - 8) / 8, (i - 8) % 8, by omega, by omega, by omega⟩
     have hw : (⟨9, 8 + 8 * j, 8, .var (accIdx j)⟩ : Write) ∈ accWords := by
       rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5) with
-        rfl | rfl | rfl | rfl | rfl | rfl <;> simp [accWords, accIdx]
+        rfl | rfl | rfl | rfl | rfl | rfl <;> simp [accWords, accIdx, accIx]
     have := hk _ hw b hb
     rw [this, slotBytes, ite_eq_right (by omega), show (8 + 8 * j + b - 8) / 8 = j by omega,
       show (8 + 8 * j + b - 8) % 8 = b by omega, accOf, qOf_ofQ _ hj, Sym.byteOf, Nat.pow_mul]

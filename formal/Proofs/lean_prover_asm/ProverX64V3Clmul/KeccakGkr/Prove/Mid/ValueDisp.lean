@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueDone
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueDispCode
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.VTramp
 
 /-!
 # `AtInstance::value`'s dispatch: the pool's path (x86-64)
@@ -11,7 +12,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueDispCode
 `ValueTrampSpec`, its precondition `preV_at`), to a stop entry, the dispatch's end with
 `P1529` (`c1529_of_done`), or the inline path's head (`AtInl`) with the head's facts (`InlFrom`).
 
-`ValueDispH`: the callees' contracts the pool's path takes.
+`ValueDispH`: the callees' contracts the dispatch takes (the trampoline's from
+`VTramp.valueTrampSpec`, on its placed code and `__tls_get_addr`'s contract).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -24,22 +26,26 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 variable [Host]
 
-/-- **The callees' contracts on the pool's path**, for some stack sizes within the call's:
-`drain`'s for race-free jobs, the trampoline's (`ValueTrampSpec`), the futex wake's; the
-closure's vtable; `WORKER_ID`'s `tls_index` and its cell off the workers' `SCRATCH` cells. -/
+/-- **The callees' contracts on the dispatch**, for some stack sizes within the call's:
+`drain`'s for race-free jobs, the futex wake's, `__tls_get_addr`'s (through its procedure linkage
+table entry) for the trampoline, placed at `kt`; the closure's vtable; `WORKER_ID`'s `tls_index`,
+its cell (`WorkerIdCell`, not wrapping around) off the workers' `SCRATCH` cells. -/
 def ValueDispH (c : Call) : Prop :=
   ProveVt c.Rd c.m0.dmem valueSite.vt valueSite.tramp ∧ WorkerTls c.Rd c.m0.dmem c.X ∧
-    CellOffScratch c.X ∧
-    ∃ Sd Sw : Nat, Sd + drainFrame + 8 ≤ c.S ∧ Sw + 8 ≤ c.S ∧ FutexWakeSpec Sw ∧
+    CellOffScratch c.X ∧ WorkerIdCell c.X ∧ NoWrap c.X.cell 8 ∧
+    ∃ Sd Sw St kt : Nat, Sd + drainFrame + 8 ≤ c.S ∧ Sw + 8 ≤ c.S ∧ FutexWakeSpec Sw ∧
       DrainSpecRaceFree c.rt Sd c.X.cell c.X.off ∧
-      ValueTrampSpec c.rt Sd c.X.tbs c.X.off c.X.cell c.X.dtp
+      Placed ProverX64V3Clmul.KeccakGkr.OpenAtInstanceClosure1.code kt ∧
+      TlsGetAddrSpec c.rt St c.X.tb ∧ PltJmp "__tls_get_addr" ∧ St + 88 ≤ Sd
 
 /-- **At the inline path's head from `c1394`** (`st`, ghosts `g`): the head's data `d0` with
-`HeadV`, the run with the buffer there, data memory kept from the entry, and `AtInl`. -/
+`HeadV`, away from `c1394` there (the head's walk's writes in the frame, the run with the buffer),
+and `AtInl`. -/
 def InlFrom (k : Nat) (c : Call) (g : Nat → BitVec 64) (st st' : MachineState) : Prop :=
   ∃ (d0 : MachineData) (lines : Nat → BitVec 64 × Nat) (σc : RtState),
-    HeadV k c g st d0 ∧ RunAt c lines ((g 131, 128 * c.X.T) :: blk1239 c g) (sp1 c) σc d0 ∧
-    Kept c.m0.dmem d0.dmem ∧ AtInl valueSite k c [] d0 st'
+    HeadV k c g st d0 ∧
+    Away k c c1394 (P1394 c) g st (InLim (c1394.envAt k g st.data) lim0) lines
+      ((g 131, 128 * c.X.T) :: blk1239 c g) σc d0 ∧ AtInl valueSite k c [] d0 st'
 
 end
 
@@ -54,7 +60,10 @@ theorem value_pool (hp : Placed WitnessProve.code k) (he : Entry c) (hH : ValueD
     (hA : At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g' st') ∨ InlFrom k c g st st') st := by
-  obtain ⟨hvt, hwt, hcs, Sd, Sw, hSd, hSw, hwake, hd, ht⟩ := hH
+  obtain ⟨hvt, hwt, hcs, hcid, hcnw, Sd, Sw, St, kt, hSd, hSw, hwake, hd, hpt, htls, hplt, hSt⟩ :=
+    hH
+  have ht : ValueTrampSpec c.rt Sd c.X.tbs c.X.off c.X.cell c.X.dtp :=
+    VTramp.valueTrampSpec hpt htls hplt hcid hcnw hSt
   refine (head_at hp he hA).bind fun s1 hs1 ↦ ?_
   obtain ⟨lines, σc, hh, -, hV⟩ := hs1
   have hr := hh.away.run
@@ -68,7 +77,7 @@ theorem value_pool (hp : Placed WitnessProve.code k) (he : Entry c) (hH : ValueD
   rcases h3 with h3 | ⟨σ', lines', h3⟩ | h3
   · exact .inl h3
   · exact .inr (.inl ⟨g, c1529_of_done he hA hV hr hk0 h3⟩)
-  · exact .inr (.inr ⟨s1.data, lines, σc, hV, hr, hk0, h3⟩)
+  · exact .inr (.inr ⟨s1.data, lines, σc, hV, hh.away, h3⟩)
 
 end
 

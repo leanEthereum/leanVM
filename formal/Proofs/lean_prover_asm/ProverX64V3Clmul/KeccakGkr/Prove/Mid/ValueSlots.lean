@@ -271,8 +271,31 @@ theorem combine_runClaims {buf : BitVec 64} {T n : Nat} (hnw : buf.toNat + 128 *
   rw [decT_runClaims hnw tv π d hπ (fun w hw ↦ .inl (h0 w hw)) hm, decT_zero h0]
   exact reduce_deterministic commOp_uxor tv htl hr
 
+/-- **One worker's accumulator**: with every other accumulator's tag `0`, the combine is worker `w`'s
+accumulator's value (the inline dispatch runs every claim as the dispatching worker). -/
+theorem combine_one {buf : BitVec 64} {T w : Nat} (hw : w < T) {d : DataMem}
+    (h0 : ∀ w' < T, w' ≠ w → slotTag d (slotA buf w') = 0) :
+    combine uxor uzero T (decT buf T d) = decT buf T d w := by
+  have hm := fold_map_update commOp_uxor (fun _ ↦ uzero) w [decT buf T d w] (List.range T) uzero
+    List.nodup_range (List.mem_range.mpr hw)
+  rw [fold_const commOp_uxor] at hm
+  unfold combine
+  rw [show (List.range T).map (decT buf T d) = (List.range T).map fun w' ↦
+      if w' = w then fold uxor ((fun _ ↦ uzero) w') [decT buf T d w] else (fun _ ↦ uzero) w' from
+    List.map_congr_left fun w' hw' ↦ by
+      by_cases h : w' = w
+      · subst h
+        rw [ite_eq_left rfl]
+        exact (commOp_uxor.e_op _).symm
+      · rw [ite_eq_right h]
+        have hw'T := List.mem_range.mp hw'
+        simp only [decT, ite_eq_left hw'T, slotDec, h0 w' hw'T h]
+        rfl, hm]
+  exact commOp_uxor.e_op _
+
 end
 
 #guard_axioms combine_runClaims
+#guard_axioms combine_one
 
 end ProverX64V3Clmul.KeccakGkr.Prove

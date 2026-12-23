@@ -210,37 +210,52 @@ def c143 : Cut2 where
 /-- The cuts the walks stop at. -/
 def cuts : List Nat := [12, 14, 60, 76, 82, 125, 143]
 
-/-! ## A step's product, as the walk from `c82` leaves it -/
+/-! ## A step's product, as the walk from a step's cut leaves it
 
-/-- Limb `j` of `eq[s]` (region `10`) and of `sums[s][0]` (`11`), loaded. -/
-def ea (j : Nat) : Sym := .load 10 (8 * j) 8
-def sb (j : Nat) : Sym := .load 11 (8 * j) 8
+Stated over the regions that hold `eq[s]` (`a`) and `sums[s][0]` (`b`) and the accumulator's
+ghosts (`ix`), so that the inline path of `AtInstance::value` (the same instructions in
+`Witness::prove`) uses them too. -/
+
+/-- Limb `j` of the `F192` at region `r`, loaded. -/
+def limb (r j : Nat) : Sym := .load r (8 * j) 8
 
 /-- A carry-less product's low (`.clmul`) or high (`.clmulhi`) qword, and `xor`. -/
 def cl (op : BinOp) (a b : Sym) : Sym := .bin op .W64 a b
 def xr (a b : Sym) : Sym := .bin .xor .W64 a b
 
-/-- Karatsuba's `p12`. -/
-def p12T (op : BinOp) : Sym := cl op (xr (ea 1) (ea 2)) (xr (sb 2) (sb 1))
+/-- Karatsuba's `p12`, `eq[s]` at region `a`, `sums[s][0]` at region `b`. -/
+def p12T (a b : Nat) (op : BinOp) : Sym :=
+  cl op (xr (limb a 1) (limb a 2)) (xr (limb b 2) (limb b 1))
 
 /-- `d0`'s qword (`op`) XORed into `v` (`vpxor`'s operand order). -/
-def d0T (op : BinOp) (v : Sym) : Sym :=
-  xr v (xr (cl op (ea 2) (sb 2)) (xr (cl op (ea 1) (sb 1)) (xr (cl op (ea 0) (sb 0)) (p12T op))))
+def d0T (a b : Nat) (op : BinOp) (v : Sym) : Sym :=
+  xr v (xr (cl op (limb a 2) (limb b 2)) (xr (cl op (limb a 1) (limb b 1))
+    (xr (cl op (limb a 0) (limb b 0)) (p12T a b op))))
 
 /-- `d1`'s qword XORed into `v`. -/
-def d1T (op : BinOp) (v : Sym) : Sym :=
-  xr (xr (cl op (xr (ea 0) (ea 1)) (xr (sb 1) (sb 0))) (xr (cl op (ea 0) (sb 0)) (p12T op))) v
+def d1T (a b : Nat) (op : BinOp) (v : Sym) : Sym :=
+  xr (xr (cl op (xr (limb a 0) (limb a 1)) (xr (limb b 1) (limb b 0)))
+    (xr (cl op (limb a 0) (limb b 0)) (p12T a b op))) v
 
 /-- `d2`'s qword XORed into `v`. -/
-def d2T (op : BinOp) (v : Sym) : Sym :=
-  xr (xr (xr (cl op (ea 0) (sb 0)) (cl op (ea 1) (sb 1))) (cl op (xr (ea 0) (ea 2)) (xr (sb 2) (sb 0))))
-    v
+def d2T (a b : Nat) (op : BinOp) (v : Sym) : Sym :=
+  xr (xr (xr (cl op (limb a 0) (limb b 0)) (cl op (limb a 1) (limb b 1)))
+    (cl op (xr (limb a 0) (limb a 2)) (xr (limb b 2) (limb b 0)))) v
 
-/-- The accumulator's six qwords after a step: ghosts `46`, `35`, `36`–`39` XORed with the
-product's. -/
-def σBody : List (Nat × Sym) :=
-  [(46, d0T .clmul (.var 46)), (35, d0T .clmulhi (.var 35)), (36, d1T .clmul (.var 36)),
-    (37, d1T .clmulhi (.var 37)), (38, d2T .clmul (.var 38)), (39, d2T .clmulhi (.var 39))]
+/-- The accumulator's six qwords after a step, ghosts `ix` (in order) XORed with the product's. -/
+def σBodyOf (a b : Nat) (ix : List Nat) : List (Nat × Sym) :=
+  [(ix.getD 0 0, d0T a b .clmul (.var (ix.getD 0 0))),
+    (ix.getD 1 0, d0T a b .clmulhi (.var (ix.getD 1 0))),
+    (ix.getD 2 0, d1T a b .clmul (.var (ix.getD 2 0))),
+    (ix.getD 3 0, d1T a b .clmulhi (.var (ix.getD 3 0))),
+    (ix.getD 4 0, d2T a b .clmul (.var (ix.getD 4 0))),
+    (ix.getD 5 0, d2T a b .clmulhi (.var (ix.getD 5 0)))]
+
+/-- The trampoline's accumulator's ghosts: `46`, `35`, `36`–`39`, its qwords in order. -/
+def accIx : List Nat := [46, 35, 36, 37, 38, 39]
+
+/-- The trampoline's step: `eq[s]` at region `10`, `sums[s][0]` at `11`. -/
+def σBody : List (Nat × Sym) := σBodyOf 10 11 accIx
 
 /-! ## The edges' ghosts -/
 
