@@ -105,7 +105,7 @@ theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStac
     exact ⟨_, List.mem_cons_self, inRange_add hi⟩
   · -- `named`'s precondition
     refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact jumpStrs hpre hrod,
-      by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; rfl, by decide, fun i hi => ?_,
+      by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; rfl, by decide, by decide, fun i hi => ?_,
       by rw [hrdi]; exact frame_regions hpre hSr hrt hrsp (by omega) (by omega),
       by rw [hrsi, hrdi]; exact jump_ro hpre hSr hrt hrsp hk0 (by omega) (by omega)⟩
     rw [hrdi, addr_add]

@@ -15,7 +15,8 @@ namespace ProverAsm.Bus.X64.BalanceCallees.TasksNext
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.BalanceCallees
-open ProverX64V3Clmul.Shim.Callees ProverAsm.Model.Bus.Leaves
+open ProverX64V3Clmul.Shim.Callees
+open ProverAsm.Model.Bus.Leaves hiding off
 open ProverAsm.Bus.X64.LayoutTables (usize_leaf wrote wrote_spec untouched edgeOk2_within exitOk_within and64 zero_test)
 open ProverAsm.Runtime.X64.FinishGrow (rtpost_mono inRange_nat toNat_off rsp_sub)
 

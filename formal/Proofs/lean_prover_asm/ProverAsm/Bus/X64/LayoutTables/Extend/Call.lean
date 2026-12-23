@@ -171,7 +171,7 @@ theorem clone_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
         exact hC.got lb hl t ht (hue ▸ hfrS u hu)
     · obtain ⟨-, -, hnw, hap, -⟩ := pre_blk h (List.mem_append_right _ (htree r hr))
       refine ⟨⟨hnw, apart_callee hC hSr hrsp (Counted.Node.blocks_pos n r hr) hnw hap⟩, fun j hj =>
-        mine_not_own hrt (tree_mine h (htree r hr) hj), hrt.1.2.2.2 r (hlive r hr)⟩
+        mine_not_own hrt (tree_mine h (htree r hr) hj), hrt.1.2.2.2.1 r (hlive r hr)⟩
   · refine List.pairwise_cons.mpr ⟨fun y hy => ?_, ?_⟩
     · show Apart (reg d1 .rdi) 24 y.1 y.2
       rw [hrdi]
