@@ -357,7 +357,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     rw [inRange_iff (by omega)] at h ⊢
     omega
   have hpre : StartPre c.rt c.S c.σ₀ x R c.buf c.cap s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, fun p hp ↦ ?_, ?_⟩
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
@@ -373,6 +373,11 @@ theorem entry_final (G : Hyps PR C c x R) :
         exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
     · rw [hrdi, hrdx]
       exact apart_frame he (o := 48) (n := 296) (by omega) (by omega) hso
+    · -- The slot lies in the stack, apart from the GOT slots.
+      rw [hrdi]
+      exact fun l hl i hi h ↦ he.gotApart _ objs_stack l hl i hi (hres _ h)
+    · rw [hrdx]
+      exact he.gotApart (c.outp, 32) (by simp [Ctx.objs])
     · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp
       rw [hrdi, hrdx]
       exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩

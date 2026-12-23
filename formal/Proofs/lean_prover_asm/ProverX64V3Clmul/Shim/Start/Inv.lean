@@ -251,14 +251,14 @@ def PTail (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 ghost `29`), `start` leads to `fail s`; the names', the instructions' and the hint map's blocks
 `start`'s; the hint map's table well formed. -/
 def PErrMap (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA) d ∧ HintsTableOk d.dmem c.mapA
 
 /-- **At `errWit`** (a failure with the witness): as `errMap`, and the witness's blocks `wbl`
 `start`'s, the ones its drop frees, covering what it reads. -/
 def PErrWit (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (s : Nat) (wbl : List HeapBlock), Leads (start c.hd c.ct) o (fail s) ∧
-    (g 29).toNat = s ∧ SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++ wbl) d ∧
+    (g 29).toNat = s ∧ s < 2 ^ 32 ∧ SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++ wbl) d ∧
     HintsTableOk d.dmem c.mapA ∧ WitnessVecOk d.dmem c.witA ∧
     wbl.map (·.1) = witnessVecFree d.dmem c.witA ∧
     ∀ r ∈ witnessVecReads d.dmem c.witA, ∃ b ∈ wbl, Within r.1 r.2 b.1 b.2
@@ -267,13 +267,13 @@ def PErrWit (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 `s` (R15, ghost `29`), `start` leads to `fail s`; the names' and the instructions' buffers
 `start`'s. -/
 def PErrOps (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (nameOpBlocks g) d
 
 /-- **At `errNames`** (a failure with the names' buffer): for some oracle prefix `o` and status `s`
 (R15, ghost `29`), `start` leads to `fail s`; the names' buffer `start`'s. -/
 def PErrNames (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d
 
 end

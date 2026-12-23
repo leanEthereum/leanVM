@@ -64,7 +64,8 @@ def StartPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   RtPre rt S σ m ∧ m.df = false ∧ InputAt R m.dmem (reg m .rsi) x ∧ OutputAt m.dmem outp buf cap 1 ∧
-    CallerObjs σ m S [(res, 296), (outp, 32)] ∧ Apart res 296 outp 32 ∧
+    CallerObjs σ m S [(res, 296), (outp, 32)] ∧ Apart res 296 outp 32 ∧ GotApart res 296 ∧
+    GotApart outp 32 ∧
     (∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p) ∧
     StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)]
 
