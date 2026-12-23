@@ -100,7 +100,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
   obtain ⟨hrt2, hlive2, hready2, hpm2, hl2, hn2, ho2⟩ := h2
   have hla := hrt.2.1
   have hpos : ∀ b ∈ σ.live, 0 < b.2 := fun b hb ↦ (hla.2.2 b hb).2.2.2.2.1
-  have htls := hready.2.2.2
+  have htls := hready.2.2.2.1
   -- The second call's `RtMem` and freed blocks, at the first's.
   have back : ∀ q, RtMem σ1 T lines1 m1.dmem q ∨ InRegions f2 q →
       RtMem σ T sc.lines m.dmem q ∨ InRegions (f1 ++ f2) q := fun q h ↦ by
@@ -213,14 +213,15 @@ theorem PoolAt.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (h : PoolA
     hS (fun i hi ↦ .inr (inRange_add (by decide) hi)) h13⟩
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
-(`PoolReads`), and the mapped memory, to a runtime that keeps the live blocks and owns only what it
+(`PoolReads`), and the mapped memory, to a runtime with the same live blocks that owns only what it
 owned or was unmapped. -/
 theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
     (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off d q → (d.get? q).isSome → d'.get? q = d.get? q)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hlive' : ∀ b ∈ σ'.live, b ∈ σ.live)
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' := by
-  obtain ⟨htopo, hpp, ⟨w0, hw0, hlt⟩, htls⟩ := h
+  obtain ⟨htopo, hpp, ⟨w0, hw0, hlt⟩, htls, hoff⟩ := h
   have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ by
     by_contra h
     exact hq h
@@ -244,7 +245,7 @@ theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} 
       · exact .inr (.inr (.inr (.inr (.inl h)))))) harr hpown,
     ⟨w0, hw0.of_agree fun i hi ↦ hag _ (.inr (.inr (.inr (.inl (inRange_add (by decide) hi)))))
       (hw0.1 i hi), hlt⟩,
-    fun i hi ↦ ?_⟩
+    fun i hi ↦ ?_, fun q hq b hb ↦ hoff q ((poolMem_congr harr q).mp hq) b (hlive' b hb)⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr (.inr (.inr (.inr (.inr ⟨i, hi,
       inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlive _ (hl hpos), hdj, fun q hq ho ↦ ?_⟩
@@ -270,7 +271,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime}
     rw [eq_add_off] at hm
     exact hag q (.inl (.inr (.inl hq))) hm
   refine ⟨hrt', fun b hb _ _ ↦ hlive ▸ hb,
-    PoolReady.of_agree h hk hag (fun b hb ↦ hlive ▸ hb) hown,
+    PoolReady.of_agree h hk hag (fun b hb ↦ hlive ▸ hb) (fun b hb ↦ hlive ▸ hb) hown,
     fun q hq ↦ (poolMem_congr harr q).mp hq,
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb ↦ absurd (hlive ▸ hb) hnb,
     fun q hq ↦ ?_⟩
@@ -297,7 +298,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ
     rw [eq_add_off] at hm
     exact hag q (.inl (.inr (.inl hq))) hm
   exact ⟨ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk hw (fun q h ↦ (hW q h).1) hgot, hlive,
-    PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
+    PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
     fun q hq ↦ hpm q ((poolMem_congr harr q).mp hq), hl, hn, ho⟩
 
 end

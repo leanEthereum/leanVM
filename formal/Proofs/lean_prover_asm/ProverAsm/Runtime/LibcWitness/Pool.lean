@@ -421,7 +421,8 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
     LiveApart.kept (σ := σ') ⟨fun b hb i hi' ⟨ho, _⟩ => hpre.2.2.1.1 b hb i hi' ho,
       hpre.2.2.1.2.1, hpre.2.2.1.2.2⟩ (fun p hp' => by rw [h3]; exact hk2 p hp'), fun p hp' => ?_,
     fun _ h => .inl h.1, hgot⟩,
-    fun _ h => .inl h.1, fun _ h => h, ?_, fun q hq => ?_, fun _ h1 h2 => absurd h2 (by omega)⟩
+    fun _ h => .inl h.1, fun _ h => h, ?_, fun q hq => ?_, fun q hq b hb hqb => ?_,
+    fun _ h1 h2 => absurd h2 (by omega)⟩
   · have hno : ¬ σ.own p := fun h => hp' (.inl h)
     rw [h3]
     exact hout p (fun hr => hp' (.inr (.inr (.inl (by rw [hpool]; exact hr)))))
@@ -444,6 +445,16 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
       exact hk2 _ (harea _ (by show 640 + i < 664; omega)).2
   · have hq' := hin q hq
     exact ⟨.inl (hown q hq'), fun h => h.2 hq', fun hs => hpre.2.2.2.1 q hs (hown q hq')⟩
+  · -- The pool's area is below the heap, where every live block lies.
+    obtain ⟨a1, -⟩ := hi.live b hb
+    have hnw := (hpre.2.2.1.2.2 b hb).2.1
+    have hq' := hin q hq
+    rw [inRange_iff (by decide)] at hq'
+    rw [inRange_iff hnw] at hqb
+    simp only [areaBytes] at hq'
+    have : (areaW).toNat = 0x9000 := rfl
+    have a1' : 0x10000010 + 16 ≤ b.1.toNat := a1
+    omega
 
 end
 
