@@ -200,6 +200,13 @@ fn public_api_lean_pcs() {
     let openings = vec![open(1), open(2)];
     assert!(lean_pcs::verify(&openings[0].0, &openings[0].1));
     let wanted: LeanPcsStatement = statement(&[openings[0].0.clone(), openings[1].0.clone()]).unwrap();
+    // A claim's bytes start with their version, and its table has from 16 to 32 variables.
+    assert_eq!(openings[0].0.encode()[0], lean_pcs::VERSION);
+    assert_eq!((lean_pcs::MIN_VARIABLES, lean_pcs::MAX_VARIABLES), (16, 32));
+    // A statement is 40 bytes, over at most `MAX_CLAIMS_PER_STATEMENT` claims.
+    assert_eq!(wanted.len(), lean_pcs::STATEMENT_BYTES);
+    let too_many = vec![openings[0].0.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1];
+    assert!(statement(&too_many).is_none());
     // A claim is built from its parts.
     let claim = &openings[0].0;
     let root: [u8; DIGEST_BYTES] = claim.commitment.root.0;
@@ -212,8 +219,8 @@ fn public_api_lean_pcs() {
         value: claim.value,
     };
     assert_eq!(&rebuilt, claim);
-    // A node weighs at most `200000`, which the raw openings must fit.
-    const { assert!(2 * RAW_PCS_WEIGHT <= 200_000) };
+    // A node weighs at most `200000`, which a statement of the most claims must fit.
+    const { assert!(lean_pcs::MAX_CLAIMS_PER_STATEMENT * RAW_PCS_WEIGHT <= 200_000) };
     // An opening the native verifier refuses is refused before proving.
     let mut forged = openings[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
