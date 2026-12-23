@@ -276,7 +276,7 @@ theorem c745_step (he : Entry c) (hp : Placed WitnessProve.code k) {g : Nat → 
     simp only [σ746, List.mem_singleton] at hq; subst hq; dsimp; omega
   have e113 : g' 113 = g 113 := gOf_keep fun q hq ↦ by
     simp only [σ746, List.mem_singleton] at hq; subst hq; decide
-  have h112 : g' 112 = g 113 + addrOf ProverX64V3Clmul.Mle.FillTab.inTaskDtpoff := by
+  have h112 : g' 112 = g 113 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel := by
     show (Sym.bin .add .W64 (.var 113) (.label _)).eval env = _
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rfl

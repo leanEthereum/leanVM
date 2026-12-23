@@ -297,7 +297,8 @@ theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
         (∀ p, VJc E M cell p ∨ scratchRet m (S + drainFrame) p → OffRt σ M.T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ VJc E M cell p)
       (DrainPost S M.T (vJob E M) c (vEffJ E M) Eq (fun _ ↦ False) rt σ tbs off lines
-        fun _ ↦ []) :=
+        (fun _ ↦ []) (KeepsLiveJob rt S M.T tbs off (vJob E M) cell (VInv dtp E M) (VJc E M cell)
+          (fun _ _ ↦ True) (vEffJ E M) Eq fun _ ↦ [])) :=
   have h := vRaceFree (cell := cell) dtp hnw hap hcell
   hd M.T (vJob E M) c w0 (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
     (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) h.1 (ht E M _ hcell) h.2.1 h.2.2.1

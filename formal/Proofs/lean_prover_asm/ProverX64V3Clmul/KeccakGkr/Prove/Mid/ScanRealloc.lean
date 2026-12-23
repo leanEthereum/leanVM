@@ -192,9 +192,12 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     rfl
   have hpre : RtPre c.rt c.S σc st1.data ∧ (reg st1.data .rdi, 8 * cap) ∈ σc.live ∧
       Mapped st1.data.dmem (reg st1.data .rdi) (8 * cap) ∧ NoWrap (reg st1.data .rdi) (8 * cap) ∧
+      (∀ i < 8 * cap, ¬scratchRet st1.data c.S (reg st1.data .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg st1.data .rsi).toNat ∧ st1.data.df = false := by
     rw [hrdi1, hrsi1]
-    exact ⟨hr.rtPre he hr1, (hr.blocks ob hob).1, hmap, hnw', by omega, hdf1⟩
+    exact ⟨hr.rtPre he hr1, (hr.blocks ob hob).1, hmap, hnw',
+      fun i hi h ↦ he.block_not_stack hr hob (inRange_of_lt ob.1 hi) (scratchRet_call he hr1 h),
+      by omega, hdf1⟩
   refine (At2.callAt (B := B) (P' := PRe c t) (H' := NoH) hA hm hpc ht15 (hre σc (8 * cap)) hpre
     rfl (σ := σcap S) (res := [(.rax, 77)]) (resM := []) (p := 9) (lim := lim0) (clim := [cstk])
     (cp := []) (Rc := RcOf c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h, by
