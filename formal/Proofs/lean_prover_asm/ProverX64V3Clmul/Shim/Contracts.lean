@@ -18,7 +18,8 @@ contracts the walk (`Shim/Main.lean`) takes of them:
 * `CpuProveSpec`: `cpu::prove(res, &program, witness, len, &public, rate)` on a `Program` at RSI
   (`ProgramRepr.programAt`), the witness slice and the public input returns `CpuProvePost` in the
   slot, every live block still live (`KeepsLive`), or stops on an allocation failure.
-* `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime.
+* `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
+  hint map's jump table (`HintsJtAt`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
   the table, as the linker writes them for the code placed at `k`.
 * `EntryHyp`: the entry state: the input spelling `x`, the output, the stack (the 912-byte frame
@@ -125,12 +126,36 @@ def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
   ∀ σ program bl ρ, SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
     (CpuProvePostM C rt S σ x program ρ)
 
+/-- `core::ptr::drop_glue::<HashMap<u32, Vec<RHint>>>`'s jump table on an `RHint`'s tag. -/
+def hintsJtLabel : Label := ".LJTI11_0"
+
+/-- The jump table's targets, by tag: `AllocArm` (4), `WitnessStack` and `WitnessHeap` (6, 7) to
+the `Vec` at byte `16`'s free, `Print` (15) to the `String` at byte `8`'s, the rest to the next
+`RHint`. -/
+def hintsJtTargets : List Label :=
+  let next := ".LIsaRHintHashMap_11"; let at16 := ".LIsaRHintHashMap_9"
+  [next, next, next, next, at16, next, at16, at16, next, next, next, next, next, next, next,
+    ".LIsaRHintHashMap_8"]
+
+/-- **The hint map's jump table**: data memory at `.LJTI11_0`, 64 bytes not wrapping around, its
+`j`th `i32` the offset of target `j`'s address from the table. -/
+def HintsJtAt [Kraken.Labels] (d : DataMem) : Prop :=
+  let t := (Kraken.label! hintsJtLabel).toBitVec
+  Mapped d t 64 ∧ NoWrap t 64 ∧ ∀ j (h : j < 16), ∃ v : BitVec 32,
+    BytesAt d (t + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
+    t + v.signExtend 64 = (Kraken.label! hintsJtTargets[j]).toBitVec
+
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's
-precondition, the 216 bytes apart from its memory and the call's stack. -/
+precondition; the 216 bytes and the hint map's jump table (`HintsJtAt`) apart from its memory, its
+GOT slots and the call's stack; no byte of the blocks in either or on the call's stack. -/
 def ProgramDropPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (p : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) : Prop :=
+  let jt := (Kraken.label! hintsJtLabel).toBitVec
   RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem (reg m .rdi) p bl ∧ bl.Nodup ∧
-    (∀ b ∈ bl, b ∈ σ.live) ∧ CallerObjs σ m S [(reg m .rdi, 216)]
+    (∀ b ∈ bl, b ∈ σ.live) ∧ CallerObjs σ m S [(reg m .rdi, 216), (jt, 64)] ∧
+    HintsJtAt m.dmem ∧ Apart (reg m .rdi) 216 jt 64 ∧ GotApart (reg m .rdi) 216 ∧ GotApart jt 64 ∧
+    ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .rdi) 216 (b.1 + BitVec.ofNat 64 i) ∧
+      ¬ InRange jt 64 (b.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)
 
 /-- **The drop glue's contract**: the runtime takes the program's blocks back. -/
 def ProgramDropSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
@@ -185,6 +210,9 @@ def Below (c : Ctx) (a : BitVec 64) : Prop := InRange (c.base - BitVec.ofNat 64 
 /-- The jump table's address. -/
 def jt [Kraken.Labels] (_c : Ctx) : BitVec 64 := (Kraken.label! jumpTableLabel).toBitVec
 
+/-- The hint map drop's jump table's address. -/
+def hjt [Kraken.Labels] (_c : Ctx) : BitVec 64 := (Kraken.label! hintsJtLabel).toBitVec
+
 /-- **The entry's objects**: the stack (the callees', the frame, the return address), the input's
 192 bytes, the output's 32, the jump table's 20, the buffer. -/
 def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
@@ -196,7 +224,7 @@ end Ctx
 /-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
 `R` and the output naming the buffer: the stack holds the frame and the callees' `S` bytes below
 it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
-table placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart, none of the runtime's
+tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart, none of the runtime's
 memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
 the runtime's memory. -/
 structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where
@@ -211,6 +239,12 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   apart : c.objs.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
   notOwn : ∀ o ∈ c.objs, ∀ i < o.2, ¬ c.σ₀.own (o.1 + BitVec.ofNat 64 i)
   gotApart : ∀ o ∈ c.objs, GotApart o.1 o.2
+  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects, none of
+  the runtime's memory nor of its GOT slots. -/
+  hintsJt : HintsJtAt c.m0.dmem
+  hintsJtApart : ∀ o ∈ c.objs, Apart o.1 o.2 c.hjt 64
+  hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
+  hintsJtGot : GotApart c.hjt 64
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 
