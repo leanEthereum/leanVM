@@ -304,7 +304,7 @@ def GPowInitVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- **`g_pow`'s `TABLES` in memory**, its buffers `Live`: its 56 bytes mapped, not wrapping around and 8-byte aligned
 (`.data`, `.p2align 3`; the `Once` word at `48` is an aligned atomic word, `DrainSpecLinearizable`'s `L`), and either
 not built (the `Once` state `3`) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`), `i < 2^16`, in two
-`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` true (`Contract.Layout.FillInv`). -/
+`Vec<K>`s whose buffers are `Live`. A job whose claims may build it takes `Live` the buffers apart from its bytes (`Contract.Layout.FillRel`). -/
 def GPowTablesMem [Kraken.Labels] (Live : BitVec 64 × Nat → Prop) (d : DataMem) : Prop :=
   let a := addrOf gPowTablesLabel
   Mapped d a 56 ∧ NoWrap a 56 ∧ a.toNat % 8 = 0 ∧
@@ -313,12 +313,28 @@ def GPowTablesMem [Kraken.Labels] (Live : BitVec 64 × Nat → Prop) (d : DataMe
         UsizeAt d (off a (24 * k + 16)) (2 ^ 16) ∧ 2 ^ 16 ≤ cap ∧ Live (buf, 8 * cap) ∧
         KsAt d buf ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)))
 
-/-- `TABLES`' buffers in memory `d`, once built (the `Once` word `0`): each `Vec`'s buffer and capacity's bytes. -/
+/-- **`g_pow`'s `TABLES` built** in memory `d`: its `Once` word (at `48`) is `COMPLETE`, `0` in the pinned std's
+futex `Once` (`INCOMPLETE` is `3`, the static's initial value in `.data`, `POISONED` `2`, `RUNNING` `1`; a waiter
+sets the `QUEUED` bit `4`). Every other state, incomplete, running, queued or poisoned, is not built: a statement
+that allows writes to `TABLES`' buffers only while it is not built (`TableFillPost`) only widens its writes there.
+Not lane B's `TableBuilt` (`ProverX64V3Clmul.Hints`), which is `bounded_dlog`'s `TABLE`, another static. -/
+def TablesBuilt [Kraken.Labels] (d : DataMem) : Prop :=
+  wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0
+
+instance [Kraken.Labels] (d : DataMem) : Decidable (TablesBuilt d) :=
+  Nat.decEq _ _
+
+/-- `TABLES`' buffers in memory `d`, once built (`TablesBuilt`): each `Vec`'s buffer and capacity's bytes. -/
 def gPowBlocks [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
   let a := addrOf gPowTablesLabel
-  if wordOf d (a + 48#64) 4 = 0 then
+  if TablesBuilt d then
     (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordOf d (off a (24 * k + 8)) 8), 8 * wordOf d (off a (24 * k)) 8)
   else []
+
+/-- **`TABLES`' buffers built by a call are new**: when `TABLES` was not built at the call's entry `m`, none of its
+buffers at the return `m'` was live at the entry (`σ`): a claim that builds it allocates them. -/
+def GPowBuiltFresh [Kraken.Labels] (σ : RtState) (m m' : DataMem) : Prop :=
+  ¬ TablesBuilt m → ∀ b ∈ gPowBlocks m', b ∉ σ.live
 
 /-- **`g_pow`'s `TABLES`** with the runtime at `σ`, its 56 bytes mapped and none of the runtime's: either not built
 (the `Once` state `3`, as the static starts) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`),
@@ -327,7 +343,9 @@ asked for an index past `gpow` (a `DEREF`'s `o2`), and reads it after. The predi
 never mid-initialization: the initializing thread writes the tables, then stores `COMPLETE` with release ordering
 (`Once::call`'s state swap), the linearization point, as for the Merkle flags' `OnceLock`
 (`Contract.Commit.Merkle`'s `OnceLock<Box<[AtomicBool]>>`); a thread that reads `0` with acquire ordering sees the
-tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. -/
+tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. So no call sees `RUNNING` or
+`QUEUED`, and the state is `3` or `0`: `Once::call` linearizes (`TCB-runtime.md`, "`Once::call` linearizes";
+`OnceCallSpec`). -/
 def GPowTablesAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   (∀ i < 56, ¬ σ.own (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) ∧ GPowTablesMem (· ∈ σ.live) d
 

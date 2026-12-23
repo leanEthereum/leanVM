@@ -113,7 +113,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
           (List.sublist_append_left _ _)) (fun r hr => ?_)
         standardTables_pos
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-      exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1.1
+      exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hstd σ _) hpre rfl hok fun st2 hq => ?_

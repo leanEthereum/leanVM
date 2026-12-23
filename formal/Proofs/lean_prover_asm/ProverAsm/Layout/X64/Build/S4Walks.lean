@@ -50,6 +50,18 @@ def callS4 (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) (A B : 
 def σ5 (S : SState) : List (Nat × Sym) :=
   [(227, wordOf8 S 0 968), (228, wordOf8 S 0 976), (229, wordOf8 S 0 984), (230, wordOf8 S 0 992)]
 
+/-- The `FillCtx` at `1344(%rsp)` at table `k`'s `fill` call: the padding row's `Vec` (ghosts 223 to 225), the trace
+(the execution's `56`), the memory (the execution), `gpow` (`g_powers`' buffer 22 and length 26), the instructions
+(the program's buffer 221 and length 21), the `KECCAK` input lanes (`q_keccak`'s window 204, `50 · steps` words),
+the height `2^{taus[k]}` (the `Layout`'s word, ghost `44 + k`), `filled` `0`. -/
+def ctxWords (k : Nat) : List (Nat × Sym) :=
+  [(1352, .var 223), (1360, .var 224), (1368, .var 225), (1376, .ptr 1 56), (1384, .ptr 1 0), (1392, .var 22),
+    (1400, .var 26), (1408, .var 221), (1416, .var 21), (1424, .var 204),
+    (1432, .bin .shl .W64 (.lit 50) (.var 62)), (1440, .bin .shl .W64 (.lit 1) (.var (44 + k))), (1448, .lit 0)]
+
+/-- A leaf's `FillCtx` is table `k`'s (`ctxWords`). -/
+def ctx4 (k : Nat) (S : SState) : Bool := (ctxWords k).all fun q => wordOf8 S 0 q.1 == q.2
+
 /-- The padding block's `free` is skipped for a capacity of `0` or `-1` (none): `cap - 1 ≥ 2^64 - 2`. -/
 def padCond : SBool := .not (.cmp .ult .W64 (.bin .sub .W64 (.var 206) (.lit 1)) (.lit 18446744073709551614))
 
@@ -82,7 +94,8 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
         callS4 [] [(0, 328, 223), (0, 336, 224), (0, 344, 225)] A (cPd k) lf.S [(0, 328, 352)]
     else if l == methodOf k (·.fill) && r == 2113 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && lf.S.reg .rsi == some (.ptr 0 1352) &&
-        lf.S.reg .rcx == some (.var 222) && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S [(0, 1448, 1456)]
+        lf.S.reg .rcx == some (.var 222) && lf.S.reg .rdx == some (.ptr rWin (16 * columnBases.getD k 0)) &&
+        ctx4 k lf.S && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S [(0, 1448, 1456)]
     else false
   | _ => false
 

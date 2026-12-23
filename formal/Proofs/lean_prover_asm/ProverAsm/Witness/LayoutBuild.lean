@@ -38,8 +38,8 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prot
 open ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions vtableRegions tlsIndexRegions RodataSafe
-  stackOf)
+open ProverAsm.Statement (TablesAt TableAt TableDataAt BufAt tableAlign tableRegions vtableRegions tlsIndexRegions
+  RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay statics_in
@@ -112,8 +112,8 @@ theorem vecEmpty {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a
 theorem rowsEmpty {α : Type} (size : Nat) (rowAt : DataMem → BitVec 64 → α → Prop) {d : DataMem}
     {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k : Nat) (hk : k + 3 < l.length)
     (hb : b = a + BitVec.ofNat 64 (8 * k)) (h0 : l[k] = 0) (h1 : l[k + 1] = 8) (h2 : l[k + 2] = 0)
-    (h3 : l[k + 3] = 0) : RowsAt size rowAt d b #[] :=
-  ⟨usz_ws h (k + 3) 0 hk (addr_step hb 3) h3 (by decide), 8, 0, vecEmpty h k (by omega) hb h0 h1 h2,
+    (h3 : l[k + 3] = 0) (hw : NoWrap b 32) : RowsAt size rowAt d b #[] :=
+  ⟨hw, usz_ws h (k + 3) 0 hk (addr_step hb 3) h3 (by decide), 8, 0, vecEmpty h k (by omega) hb h0 h1 h2,
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 theorem holds_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)) (j k : Nat) (hjk : j + k ≤ n)
@@ -567,8 +567,8 @@ theorem tablesAtB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   have hh := tabHold i hi
   have hn : (BitVec.ofNat 64 (tabAddr i)).toNat = tabAddr i := by
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  rw [TableAt, BufAt, hm, ha]
-  refine ⟨hh, ⟨mapped_of hh _ (le_refl _), ?_, ?_⟩, by rw [hn]; exact hal⟩
+  rw [TableAt, TableDataAt, BufAt, hm, ha]
+  refine ⟨⟨hh, by rw [hn]; exact hal⟩, mapped_of hh _ (le_refl _), ?_, ?_⟩
   · unfold NoWrap; rw [hn]; omega
   · unfold Apart; rw [hn]; omega
 
@@ -585,11 +585,11 @@ theorem tablesRcB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   have hn : (0x82800 : BitVec 64).toNat = 0x82800 := rfl
   have ha : (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec = (0x82800 : BitVec 64) := addr_rc
   have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by decide +kernel
-  show BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
-    BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length ∧
-    (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
+  show (BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
+    (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0) ∧
+    BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length
   rw [ha, hm, ← rcW_eq, length_rcW, BufAt]
-  refine ⟨h_rc, ⟨hm ▸ mapped_of h_rc 192 (by rw [length_rcW]), ?_, ?_⟩, hal⟩
+  refine ⟨⟨h_rc, hal⟩, hm ▸ mapped_of h_rc 192 (by rw [length_rcW]), ?_, ?_⟩
   · unfold NoWrap; rw [hn]; omega
   · unfold Apart; rw [hn]; omega
 
@@ -709,19 +709,25 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
     (hly : HoldsAt d (rsp + 2432#64) (layWs.flatMap w)) (hpl : HoldsAt d pl (plWs.flatMap w)) :
     argsB.At proveBuildLoc sB d := by
   rw [BuildArgs.At, exec_sB]
-  refine ⟨⟨⟨usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide),
-      vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+  refine ⟨⟨⟨by unfold NoWrap; decide, usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide),
+      vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide), by unfold NoWrap; decide,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     usz_ws hex 0 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 4 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 5 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 6 _ (by decide) (by decide) (by decide) (by decide),
-    ⟨rowsEmpty _ _ hex 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 19 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 23 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 27 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    ⟨rowsEmpty _ _ hex 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 19 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 23 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 27 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
       ⟨bc, ⟨1, usz_ws hex 31 _ (by decide) (by decide) (by decide) (by decide),
         usz_ws hex 32 _ (by decide) (by decide) (by decide) (by decide),
         usz_ws hex 33 _ (by decide) (by decide) (by decide) (by decide), by decide, by decide, by decide,
@@ -737,7 +743,8 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
       usz_ws hpg 2 _ (by decide) (by decide) (by decide) (by decide), by decide, by decide, by decide,
       by decide⟩, fun i hi ↦ ?_⟩
     obtain rfl : i = 0 := by simpa [argsB] using hi
-    exact ⟨holds_z hins 0 1 (by decide) (by decide), wordAt_z hins 4 4 (by decide) (by decide),
+    exact ⟨mapped_of hins 48 (by decide), by unfold NoWrap; decide, holds_z hins 0 1 (by decide) (by decide),
+      wordAt_z hins 4 4 (by decide) (by decide),
       wordAt_z hins 8 4 (by decide) (by decide), wordAt_z hins 12 4 (by decide) (by decide)⟩
   · exact ⟨vecEmpty hbk 0 (by decide) (by decide) (by decide) (by decide) (by decide),
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
@@ -945,7 +952,12 @@ theorem build_pre :
       (agreeB hd h_pl 5040 (by rw [length_ws]; rfl) (by decide)),
     inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 136 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
-    by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl⟩
+    by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl,
+    fun c h1 h2 ↦ by
+      show pls.getD c none = none
+      simp only [pls, List.getD_eq_getElem?_getD]
+      rw [List.getElem?_append_right (by simp; omega), List.getElem?_replicate]
+      split <;> rfl⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReads]

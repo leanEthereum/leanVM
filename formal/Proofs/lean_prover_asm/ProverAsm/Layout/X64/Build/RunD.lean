@@ -36,15 +36,6 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- The read-only bytes the fragment reads after its dispatches: the vtables, the `tls_index`, the tables and
-constants. -/
-def rodD : List (BitVec 64 × Nat) :=
-  vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod
-
-/-- **`rodD` kept since the start `m0`.** -/
-def RodKept (m0 d : MachineData) : Prop :=
-  ∀ q, InRegions rodD q → (m0.dmem.get? q).isSome → d.dmem.get? q = m0.dmem.get? q
-
 /-- **The runtime along the fragment after a dispatch**, the fragment free to give back `tk`. -/
 def RunD (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
     (tk : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) : Prop :=
@@ -830,6 +821,39 @@ theorem dispatchMem_rod (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
   · exact hfx.not_src htk (src_own hD ho)
   · exact hfx.not_src htk (.inr (.inl (none_of_kept' hk0 hn)))
 
+/-- **What code that dispatches may write** from the frame's base is the fragment's outer memory, unmapped at the
+start or one of `tk`. -/
+theorem runD_out (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hcg : ∀ i < T, GotApart (scratchCell (sc.tbs i) sc.off) scratchCellBytes)
+    (hr : RunD rt σs T pool wp cell sc m0 tk σ d) (hk0 : Kept m0.dmem d.dmem) (hrsp : rspOf d = Fragment.fragBase m0)
+    {Sr : Nat} (hSr : Sr + 8 ≤ S) {l : Nat → BitVec 64 × Nat}
+    (hready : PoolReady σ T pool wp cell { sc with lines := l } d.dmem) {q : BitVec 64}
+    (hq : DispatchMem Sr σ pool wp T { sc with lines := l } d q) :
+    OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q ∨ InRegions tk q := by
+  obtain ⟨⟨lines, hD⟩, -⟩ := hr
+  have he := lines_eq hready.2.2.2.1 hD.2.2.1.2.2.2.1
+  have ofSrc : Src σs T sc m0 tk q →
+      OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q ∨ InRegions tk q := fun hs => by
+    rcases hs with ho | hu | ⟨x, hx, hin⟩
+    · exact .inl (outB_own h hS ho)
+    · exact .inr (.inl hu)
+    · rcases List.mem_append.mp hx with hx | hx
+      · exact .inr (.inr ⟨x, hx, hin⟩)
+      · exact .inl (line_outB h ⟨x, List.mem_append_left _ hx, hin⟩)
+  rcases hq with hs | ho | hn | hp | (⟨i, hi, hc | hl⟩ | ho | hn)
+  · exact .inl (outB_below h hS (Fragment.callee_scratch h.rtPre.1 hSr hrsp hs).1)
+  · exact ofSrc (src_own hD ho)
+  · exact .inr (.inl (none_of_kept' hk0 hn))
+  · have hp0 := hD.2.2.2.1 q hp
+    exact .inl ⟨.inr (.inr (.inr (.inl hp0))), poolMem_s1 h hp0⟩
+  · exact .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hc⟩)))), cell_s1 h hcg hi hc⟩
+  · have he' : l i = lines i := he i hi
+    change InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q at hl
+    rw [he'] at hl
+    exact ofSrc (src_line hD hi hl)
+  · exact ofSrc (src_own hD ho)
+  · exact .inr (.inl (none_of_kept' hk0 hn))
+
 /-- **`RunD` across a call that dispatches** from the frame's base, its writes the frame, blocks handed out,
 `TABLES` and `TABLES`' buffers after it (live then), `rodD` in no block live at the start. -/
 theorem runD_dispatch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
@@ -948,8 +972,11 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   free {σ σ' d d' Sr b} hSr hr hk hrsp hf hpost hlive := runD_free h hS htk hr hk hSr hrsp hf hpost hlive
   live {σ d b} hr hb hn ht := hr.1.choose_spec.2.1 b hb hn ht
   ready {σ d Sr} hr hk hrsp hSr := runD_ready h hS htk hcg hr hk hrsp hSr
+  out {σ d Sr lines q} hr hk hrsp hSr hready hq := runD_out h hS hcg hr hk hrsp hSr hready hq
+  rodK hr := hr.2
   dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgp :=
-    runD_dispatch h hS htk hRL hr hk hrsp hSr hready hpost hW hgp
+    runD_dispatch h hS htk hRL hr hk hrsp hSr hready hpost
+      (fun q hw => (hW q hw).imp_right (Or.imp_right (Or.imp_right And.right))) hgp
 
 /-- **`RunD` for no block given back is `RunD` for the `Blocks`' buffer**: `DispatchRt` with more blocks freed. -/
 theorem RunD.mono {tk tk' : List (BitVec 64 × Nat)} (ht : ∀ x ∈ tk, x ∈ tk') {σ : RtState} {d : MachineData}
