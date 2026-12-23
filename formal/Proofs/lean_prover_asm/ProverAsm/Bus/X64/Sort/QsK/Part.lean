@@ -87,10 +87,10 @@ structure TurnSt [Kraken.Labels] {s : Shape} (C : Code s) (rt : Runtime) (S L : 
   room1 : κ = 1 ∨ κ = 2 → gi + 1 < ys.length
   room3 : κ = 3 → gi + 1 = ys.length
 
-/-- At a turn's cut. -/
+/-- At a turn's cut, the count at the gap when `same`. -/
 def PT [Kraken.Labels] {s : Shape} (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
-    (eq : Bool) (κ : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σc pre p ys M gi k, TurnSt C rt S L σ xs m0 eq κ g d σc pre p ys M gi k
+    (eq : Bool) (κ : Nat) (same : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ σc pre p ys M gi k, TurnSt C rt S L σ xs m0 eq κ g d σc pre p ys M gi k ∧ (same = true ↔ k = gi)
 
 /-- A turn's cut's regions: the frame, the gap (and the next element, but on the copy), the element at the count. -/
 theorem turnCut_rs (s : Shape) (eq : Bool) (κ : Nat) (same : Bool) (hκ : κ ≤ 3) :
@@ -141,7 +141,7 @@ theorem to_turn (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       gOf σ' (A.envAt k g st.data) 20 + BitVec.ofNat 64 (16 * (k' + 1)))
     (h37 : κ = 2 → gOf σ' (A.envAt k g st.data) 37 = gOf σ' (A.envAt k g st.data) 31 + BitVec.ofInt 64 16)
     (h37c : κ = 3 → gOf σ' (A.envAt k g st.data) 37 = g 17 + BitVec.ofInt 64 s.copyO) :
-    AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ) (gOf σ' (A.envAt k g st.data)) st' := by
+    AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same) (gOf σ' (A.envAt k g st.data)) st' := by
   set E := A.envAt k g st.data with hE
   set g' := gOf σ' E with hg'
   set B := turnCut s eq κ same with hB
@@ -188,7 +188,7 @@ theorem to_turn (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       all_goals cases eq <;> rfl) h17 (fun j hj b n hb => ?_)
     (fun j j2 b n b2 n2 hj hj2 hne hb hb2 _ => ?_) (fun q hq => ?_) (bd_at hs hpre hS hA (by
       obtain rfl | rfl | rfl | rfl : κ = 0 ∨ κ = 1 ∨ κ = 2 ∨ κ = 3 := by omega
-      all_goals cases eq <;> rfl) h17 (by rw [hrs]; rfl)) ⟨σc, pre, p, ys, M, gi, k', hT⟩
+      all_goals cases eq <;> rfl) h17 (by rw [hrs]; rfl)) ⟨σc, pre, p, ys, M, gi, k', hT, hsame⟩
   · rcases hreg j hj b n hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, h2, rfl, rfl⟩
     · exact regOk_of_sl hpre s31 (by split <;> decide) (hborn 1 (.inl rfl))
     · rw [h36 h2]; exact regOk_of_sl hpre s36 (by decide) (hborn 2 (.inr ⟨rfl, h2⟩))

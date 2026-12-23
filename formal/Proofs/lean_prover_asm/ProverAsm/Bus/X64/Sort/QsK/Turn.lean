@@ -289,10 +289,11 @@ theorem tEdge_parts [Kraken.Labels] {cnt : Bool → Sym → Sym → Sym → Sym 
     {kA kB : Sym} {lf : Leaf} (h : tEdge cnt A B eq same copy kA kB lf = true) :
     edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) = true ∧ keeps (σOf B lf.S) [20, 21, 22, 23, 24, 33, 34, 45, 46] = true ∧
       turnW same copy lf.S.mem = true ∧ cnt eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB) = true ∧
-      ((B.rs.any (·.1 == 36)) = true → sv (σOf B lf.S) 36 = substG (σOf B lf.S) (leftOf kB)) := by
+      ((B.rs.any (·.1 == 36)) = true → sv (σOf B lf.S) 36 = substG (σOf B lf.S) (leftOf kB)) ∧
+      ((B.rs.any (·.1 == 40)) = true → sv (σOf B lf.S) 40 = substG (σOf B lf.S) cntA) := by
   simp only [tEdge, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  exact ⟨h1, h2, h3, h4, fun h => h5.resolve_left (by rw [h]; decide)⟩
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  exact ⟨h1, h2, h3, h4, fun h => h5.resolve_left (by rw [h]; decide), fun h => h6.resolve_left (by rw [h]; decide)⟩
 
 omit [Host] in
 theorem keeps_eq [Kraken.Labels] {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = true) {E : Env} {j : Nat}
@@ -314,6 +315,43 @@ theorem ev_substLeft [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {x : Sy
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ, Nat.add_comm 16]
   rfl
 
+omit [Host] in
+theorem turnCut_rs0 (s : Shape) (eq : Bool) (κ : Nat) (same : Bool) (hκ : κ ≤ 3) :
+    (turnCut s eq κ same).rs[0]? = some (17, s.F + 8) := by
+  rw [turnCut_rs s eq κ same hκ]; rfl
+
+omit [Host] in
+theorem turnCut_dirty (s : Shape) (eq : Bool) (κ : Nat) (same : Bool) (hκ : κ ≤ 3) :
+    ∀ q ∈ (turnCut s eq κ same).dirty, q = (0, 0, s.F) := fun q hq => by
+  have : (turnCut s eq κ same).dirty = frD s := by
+    obtain rfl | rfl | rfl | rfl : κ = 0 ∨ κ = 1 ∨ κ = 2 ∨ κ = 3 := by omega
+    all_goals cases eq <;> rfl
+  rw [this] at hq; exact List.mem_singleton.mp hq
+
+/-- A turn's writes: the frame and its regions, inside the slice. -/
+theorem turn_lim (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) {eq : Bool} {κ : Nat} {same : Bool} (hκ : κ ≤ 3)
+    (hA : AtK s k S σ xs m0 (turnCut s eq κ same) P g st) {σc : RtState} {pre : List T} {p : T} {ys M : List T}
+    {gi kk : Nat} (hT : TurnSt C rt S L σ xs m0 eq κ g st.data σc pre p ys M gi kk) :
+    LimOk 16 s.F xs m0 (turnCut s eq κ same) g (limOf (turnCut s eq κ same)) := fun q hq => by
+  obtain ⟨r1, r2⟩ := turn_regs C hpre hκ hA hT
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hT.part.perm.length_eq
+  have hgi : gi < ys.length := hT.cyc.hg
+  have hkg : kk ≤ gi := hT.cyc.hk
+  rw [limOf_turnCut s eq κ same hκ] at hq
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  have hn1 : (if κ = 3 then 16 else 32) ≤ 16 * (ys.length - gi) := by
+    have := hT.room0; have := hT.room1; have := hT.room3
+    split <;> omega
+  rcases hq with (rfl | rfl) | hq
+  · exact .inl ⟨rfl, le_rfl⟩
+  · exact .inr ⟨_, _, r1, le_rfl, ⟨16 * (pre.length + 1 + gi), by omega, rfl⟩⟩
+  · by_cases hsm : same = true
+    · simp [hsm] at hq
+    · have hsm' : same = false := by simpa using hsm
+      simp only [hsm', Bool.false_eq_true, ↓reduceIte, List.mem_singleton] at hq
+      subst hq
+      exact .inr ⟨_, _, r2 hsm', le_rfl, ⟨16 * (pre.length + 1 + kk), by omega, rfl⟩⟩
+
 open Classical in
 /-- **A turn's leaf**: into `B` by a turn's edge, the partition `M` becomes `cyc M kk gi x`, the count `kk` plus `x`'s
 bit; the pivot's words, the copy's and the ghosts `v`, `n`, the limit, the ancestor pivot kept. -/
@@ -333,7 +371,7 @@ theorem turn_leaf (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S
   intro x kk' g'
   set A := turnCut s eq κ same with hAdef
   set E := A.envAt k g st.data with hE
-  obtain ⟨hok, hkp, hW, hcn, h36⟩ := tEdge_parts he
+  obtain ⟨hok, hkp, hW, hcn, h36, -⟩ := tEdge_parts he
   have hP := hT.part
   have hcy := hT.cyc
   have hlb := len_bound hpre
@@ -361,28 +399,9 @@ theorem turn_leaf (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S
     rcases hc with ⟨h1, h2⟩ | ⟨h1, h2⟩
     · rw [h1, ite_eq_left h2, BitVec.ofNat_add]; rfl
     · rw [h1, ite_eq_right h2, Nat.add_zero]
-  -- the leaf's writes: the frame and the two regions, inside the slice
-  obtain ⟨r1, r2⟩ := turn_regs C hpre hκ hA hT
-  have hl : LimOk 16 s.F xs m0 A g (limOf A) := fun q hq => by
-    rw [limOf_turnCut s eq κ same hκ] at hq
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    have hn1 : (if κ = 3 then 16 else 32) ≤ 16 * (ys.length - gi) := by
-      have := hT.room0; have := hT.room1; have := hT.room3
-      split <;> omega
-    rcases hq with (rfl | rfl) | hq
-    · exact .inl ⟨rfl, le_rfl⟩
-    · exact .inr ⟨_, _, r1, le_rfl, ⟨16 * (pre.length + 1 + gi), by omega, rfl⟩⟩
-    · cases hsm : same
-      · rw [hsm] at hq; simp only [Bool.false_eq_true, ↓reduceIte, List.mem_singleton] at hq
-        subst hq
-        exact .inr ⟨_, _, r2 hsm, le_rfl, ⟨16 * (pre.length + 1 + kk), by omega, rfl⟩⟩
-      · rw [hsm] at hq; simp at hq
-  have hA0 : A.rs[0]? = some (17, s.F + 8) := by rw [turnCut_rs s eq κ same hκ]; rfl
-  have hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F) := fun q hq => by
-    have : A.dirty = frD s := by
-      obtain rfl | rfl | rfl | rfl : κ = 0 ∨ κ = 1 ∨ κ = 2 ∨ κ = 3 := by omega
-      all_goals cases eq <;> rfl
-    rw [this] at hq; exact List.mem_singleton.mp hq
+  have hl := turn_lim C hpre hκ hA hT
+  have hA0 := turnCut_rs0 s eq κ same hκ
+  have hAd := turnCut_dirty s eq κ same hκ
   obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw hl
   have g20 := hkeep 20 (by simp)
   refine ⟨⟨hrtf hP.now, (Coarsen.df_leaf hm).trans hP.df, ?_, hmem, hP.perm, hP.done, ?_, hP.low, ?_, ?_, hP.big⟩,

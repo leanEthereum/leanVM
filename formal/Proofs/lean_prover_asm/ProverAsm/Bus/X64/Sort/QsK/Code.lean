@@ -190,7 +190,8 @@ def tEdge (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (A B : Cut2) (
     (lf : Leaf) : Bool :=
   edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) && keeps (σOf B lf.S) [20, 21, 22, 23, 24, 33, 34, 45, 46] &&
     turnW same copy lf.S.mem && cntOk eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB) &&
-    (!(B.rs.any (·.1 == 36)) || sv (σOf B lf.S) 36 == substG (σOf B lf.S) (leftOf kB))
+    (!(B.rs.any (·.1 == 36)) || sv (σOf B lf.S) 36 == substG (σOf B lf.S) (leftOf kB)) &&
+    (!(B.rs.any (·.1 == 40)) || sv (σOf B lf.S) 40 == substG (σOf B lf.S) cntA)
 
 /-- The unrolled loop's first turn's cut, `m1` or `e1`. -/
 def t1 (eq same : Bool) : Cut2 := if eq then e1 s same else m1 s same
