@@ -266,7 +266,10 @@ theorem MemOk.frame (hx : Ok O x) {d d' : MachineData} (h : MemOk x d) (hk : Kep
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
     fun b hb ↦ hjh b (hg ▸ hb), hown, hlive, (fun p hp ↦ by rw [hg]; exact hnew p hp), hfresh⟩,
     gPowTablesMem_agree h.gp fun p hp ↦ hs p fun hw ↦ hp.elim (fun h56 ↦ (hoff p hw).2.2 h56) (hblk p hw),
-    fun hne ↦ hg.trans (h.built hne), by rw [hg]; exact h.off, hdf⟩
+    fun hne ↦ hg.trans (h.built hne), by rw [hg]; exact h.off, hdf,
+    fun hne p hp ↦ (hs p fun hw ↦ hp.elim (fun h56 ↦ (hoff p hw).2.2 h56)
+      fun hb ↦ hblk p hw (by rw [h.built hne]; exact hb)).trans (h.kept hne p hp),
+    fun h0 b hb ↦ h.freshB h0 b (hg ▸ hb)⟩
 
 omit [Kraken.Labels] in
 /-- **The windows survive a write off them.** -/

@@ -178,8 +178,8 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
     (hspec : KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : Sb + 51600 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop)
-    -- ← FillJobSpec RtFreshAt (union-8 JOIN): the pre's `RtFreshAt Fresh σ T lines m.dmem`
-    (hfr : ∀ σ lines (m : MachineData), RtAt rt σ m.dmem → ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
+    -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
+    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
     JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
       (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks := by
   rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
@@ -197,7 +197,7 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
     hc.built hc.kept (fun b hb ↦ ?_) (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn))
     (fun p hK hR ↦ hso p ?_) hsv hdf'
   · by_cases h0 : gPowBlocks m.dmem = []
-    · exact .inr fun i hi ↦ hfr σ lines m hrt _ (hc.freshB h0 b hb i hi)
+    · exact .inr fun i hi ↦ hfr σ lines m _ (hc.freshB h0 b hb i hi)
     · exact .inl (hc.built h0 ▸ hb)
   · rw [hdone kk p hk, fillEff_eq, get?_wordsEff_of hx.layout.noWrap hx.layout.apart cl m.dmem hk]
   · rintro (h | (h | h | ⟨i, hi, h⟩ | h | h) | h)

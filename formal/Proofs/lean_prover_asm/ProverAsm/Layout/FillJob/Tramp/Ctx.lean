@@ -141,6 +141,10 @@ structure MemOk (x : Ctx) (d : MachineData) : Prop where
   built : gPowBlocks x.m0.dmem ≠ [] → gPowBlocks d.dmem = gPowBlocks x.m0.dmem
   off : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i)
   df : d.df = false
+  kept : gPowBlocks x.m0.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks x.m0.dmem) p →
+    d.dmem.get? p = x.m0.dmem.get? p
+  freshB : gPowBlocks x.m0.dmem = [] → ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2,
+    RtMem x.σ0 x.T x.lines x.m0.dmem (b.1 + BitVec.ofNat 64 i)
 
 /-- **The windows at a cut**: the bytes the claim wrote (`Wr t col n`) the model's, the others the entry's. -/
 abbrev WinOk (x : Ctx) (t col n : Nat) (d : DataMem) : Prop :=

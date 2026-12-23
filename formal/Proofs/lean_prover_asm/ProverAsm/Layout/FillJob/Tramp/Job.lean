@@ -52,7 +52,9 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     (hkeep : ∀ o ∈ frameOffs O, ∃ e ∈ keep, e.1 ≤ o ∧ o + 8 ≤ e.1 + e.2) (hrbx : O.woRbx = true → .rbx ∈ regs)
     (hFA : ∀ x : Ctx, x.kind = kind → ∀ t m, StdFrame O x t m → FA x.y x.a t m)
     (hbs : FillBlockSpec rt Sb kind k O.hd O.tl fs bo keep regs FA) (T : Nat) (tbs : Nat → BitVec 64)
-    (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (Ready : Claim → DataMem → Prop) :
+    (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (Ready : Claim → DataMem → Prop)
+    -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
+    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
     JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
       (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks := by
   rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
@@ -73,8 +75,11 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
   have heff : ∀ p, InRegions (fillColRegions kind a) p → st'.data.dmem.get? p = (fillEff kind a cl m.dmem).get? p :=
     fun p hq ↦ winMem_eff hx.layout hW (wr_stop x) hq
   refine fill_claimPost hinv hx.layout (gPowTablesMem_mono hM.gp fun _ _ ↦ trivial)
-    (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built (fun p hq ↦ heff p (fillW_windows hq))
+    (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built hM.kept (fun b hb ↦ ?_) (fun p hq ↦ heff p (fillW_windows hq))
     (fun p hq hn ↦ (heff p hq).trans (fillEff_get?_not hx.layout cl m.dmem hn)) (fun p hK hR ↦ hso p ?_) hsv hM.df
+  · by_cases h0 : gPowBlocks m.dmem = []
+    · exact .inr fun i hi ↦ hfr σ lines m _ (hM.freshB h0 b hb i hi)
+    · exact .inl (hM.built h0 ▸ hb)
   -- a byte the claim may change is in `RtFrame` or among the end's bytes
   rintro (h | (h | h | h | h) | h)
   · exact hR (.inl h)
