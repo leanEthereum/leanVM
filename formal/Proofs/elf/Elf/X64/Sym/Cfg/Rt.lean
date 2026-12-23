@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import Elf.X64.Sym.WalkAcc
 
 /-!
 # Calls into the runtime in a cut proof
@@ -19,7 +20,7 @@ runtime's memory, not a list of ranges (`ProverAsm.Runtime.RtPre`, `RtPost`, `Ha
   the call.
 - `stop_call`: a call of a stop entry (a panic) whose return address is not its cut's is a cut of
   its own; a walk from `stopS`, the 8 bytes below RSP alone, reaches the stop entry, so a leaf there
-  does (`At2.stop_leaf`).
+  does (`At2.stop_leaf`). `stop_callAcc`: its steps access only those 8 bytes.
 -/
 
 namespace NativeRustcX64.Sym.Cfg
@@ -161,14 +162,17 @@ section
 variable [Host] {k : Nat}
 
 /-- **A stop call from a walk's leaves**: from a state at `d` whose 8 bytes below RSP are data
-memory, a walk from `stopS` whose leaves all call stop entries returning to `d'` reaches a stop. -/
-theorem stop_call {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {d d' : Nat}
-    {lv : List Leaf}
+memory, a walk from `stopS` whose leaves all call stop entries returning to `d'` reaches a stop,
+each step reading and writing only those 8 bytes, which `Rd` and `Wr` hold. -/
+theorem stop_callAcc {Rd Wr : BitVec 64 → Prop} {code : List Directive} {jt : List (Nat × Nat)}
+    (hp : Placed code k) {d d' : Nat} {lv : List Leaf}
     (hw : run code jt [] d stopS = some lv)
     (hl : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
-    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st := by
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8)
+    (hRd : ∀ i < 8, Rd (rspOf st.data - 8#64 + BitVec.ofNat 64 i))
+    (hWr : ∀ i < 8, Wr (rspOf st.data - 8#64 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) AtStop st := by
   let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
     (Host.addrOf (k + d')).toBitVec
   have hlo : (rspOf st.data - 8#64).toNat = (rspOf st.data).toNat - 8 := by
@@ -190,7 +194,17 @@ theorem stop_call {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed 
         exact hmap i hi
     · match r, r', hr, hr' with
       | 0, 0, _, _ => exact absurd rfl hne
-  refine walk_cases hp hw hwf (fun lf hlf => ?_) hpc ?_ fun lf hlf st' hh => ?_
+  have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      b = rspOf st.data - 8#64 ∧ n = 8 := by
+    intro r b n hr
+    match r, hr with
+    | 0, hr =>
+      simp only [env, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hr
+      exact ⟨hr.1.symm, hr.2.symm⟩
+  refine walk_casesAcc hp hw hwf (fun lf hlf => ?_)
+    (fun r b n hr i hi => by obtain ⟨rfl, rfl⟩ := hreg r b n hr; exact hRd i hi)
+    (fun r b n hr _ i hi => by obtain ⟨rfl, rfl⟩ := hreg r b n hr; exact hWr i hi) hpc ?_
+    fun lf hlf st' hh => ?_
   · obtain ⟨l, -, hs⟩ := hl lf hlf
     rw [hs]
     rfl
@@ -201,6 +215,17 @@ theorem stop_call {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed 
     have hok := hh.2.2
     rw [hs] at hok
     exact .done _ ⟨l, hle, hok.1⟩
+
+/-- **A stop call from a walk's leaves**: `stop_callAcc` with the access check dropped. -/
+theorem stop_call {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {d d' : Nat}
+    {lv : List Leaf}
+    (hw : run code jt [] d stopS = some lv)
+    (hl : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
+    Eventually (step1 Host.exe) AtStop st :=
+  (stop_callAcc (Rd := fun _ => True) (Wr := fun _ => True) hp hw hl hpc h8 hmap
+    (fun _ _ => trivial) (fun _ _ => trivial)).step1
 
 
 /-- **A leaf at a stop call's cut**, RSP 8 into region 0 (of more than 8 bytes): the stop call's own
