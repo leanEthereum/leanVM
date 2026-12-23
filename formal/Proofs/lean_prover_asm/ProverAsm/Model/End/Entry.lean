@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.End.Shim
 public import ProverAsm.Model.End.Bytes
 public import ProverAsm.Model.Shim.Output
+public import ProverAsm.Model.End.LayoutFacts
 
 /-!
 # The shim's `leanvm_prover_prove` entry, past its callees
@@ -55,18 +56,6 @@ abbrev EntryTypes (Trace Block : Type) : Types :=
 
 /-! ## The Rust values in memory -/
 
-/-- A heap block the allocator handed out: its address and its byte count. -/
-abbrev HeapBlock := BitVec 64 × Nat
-
-/-- The 8-byte word `k` of the value at `a`, little-endian. -/
-def fieldOf (d : DataMem) (a : BitVec 64) (k : Nat) : Nat :=
-  ProverAsm.Runtime.wordOf d (a + BitVec.ofNat 64 (8 * k)) 8
-
-/-- A `Vec`'s buffer of elements of `size` bytes: a block of `size · cap` bytes at `ptr`, unless
-its capacity `cap` is `0` (then it owns no block). -/
-def vecBlock (size cap ptr : Nat) : List HeapBlock :=
-  if cap = 0 then [] else [(BitVec.ofNat 64 ptr, size * cap)]
-
 /-- The buffers of the `n` `Vec<F192>` from the `i`th of the array at `v` (`(cap, ptr, len)`,
 24 bytes each), in `drop`'s order. -/
 def innerBlocks (d : DataMem) (v : BitVec 64) (i n : Nat) : List HeapBlock :=
@@ -118,10 +107,13 @@ structure ProgramRepr where
       d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     witnessElem d' e x
 
-/-- A `Program` at `a` holding `p`, its heap the blocks `bl`: its 216 bytes and `progOf`. -/
+/-- A `Program` at `a` holding `p`, its heap the blocks `bl`: its 216 bytes and `progOf`, well
+formed (`ProgramOk`), `bl` the blocks it owns in its drop's order (`programBlocks`, its layout
+`ProverAsm/Model/End/Layout.lean`). -/
 def ProgramRepr.programAt (PR : ProgramRepr) (d : DataMem) (a : BitVec 64)
     (p : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) : Prop :=
-  ∃ bs : List UInt8, bs.length = 216 ∧ BytesAt d a bs ∧ PR.progOf d bs p bl
+  (∃ bs : List UInt8, bs.length = 216 ∧ BytesAt d a bs ∧ PR.progOf d bs p bl) ∧
+    ProgramOk d a ∧ bl = programBlocks d a
 
 /-- **A `Program`'s copy**: its 216 bytes copied from `a` to `a'`, its heap's blocks unchanged,
 the copy holds the same program. -/
@@ -131,8 +123,10 @@ theorem ProgramRepr.programAt_copy {PR : ProgramRepr} {d d' : DataMem} {a a' : B
     (hb : ∀ b ∈ bl, ∀ i < b.2,
       d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
     PR.programAt d' a' p bl := by
-  obtain ⟨bs, hlen, hbs, hp⟩ := h
-  exact ⟨bs, hlen, fun i hi ↦ (hc i (hlen ▸ hi)).trans (hbs i hi), PR.progOf_frame hp hb⟩
+  obtain ⟨⟨bs, hlen, hbs, hp⟩, hok, rfl⟩ := h
+  obtain ⟨heq, hok'⟩ := programBlocks_congr hc hok hb
+  exact ⟨⟨bs, hlen, fun i hi ↦ (hc i (hlen ▸ hi)).trans (hbs i hi), PR.progOf_frame hp hb⟩, hok',
+    heq.symm⟩
 
 /-- The blocks `bl` were handed out since `m`, the runtime at `σ` then (each byte the runtime's or
 not data memory in `m`), each once, none empty, and are live at `σ'`. -/
