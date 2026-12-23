@@ -162,6 +162,179 @@ theorem callRegs_val {rs : List (Reg64 × Sym)} (hcr : callRsOk K rs = true)
     rw [hv _ hq]
     exact DVal.sym_eval hit hsym
 
+omit [Host] in
+theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ x ∈ l, P x) → AllOf P l
+  | [], _ => trivial
+  | _ :: _, h => ⟨h _ List.mem_cons_self, allOf_of_forall fun x hx ↦ h x (List.mem_cons_of_mem _ hx)⟩
+
+omit [Host] in
+theorem and64_self' (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BinOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, Width.bits]
+
+end
+
+/-! ## The inline path's walk and the clear -/
+
+public section
+
+variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {k : Nat}
+  {c : Call} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+  {st0 : MachineState} {W : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+  {σc : RtState} {n : Nat} {sh : MachineState}
+
+/-- **The inline path**: from its head, with no task to the clear, memory and `callRegs` kept;
+else to the trampoline's entry on `[0, n)`. -/
+theorem inl_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st0 W lines bl σc n sh)
+    (hsl : slotsOk K = true) (hhs : hslotsOk K = true) (hn : nOk K rs = true)
+    (hcr : callRsOk K rs = true) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
+    (hw : run code jt cuts K.inl inlS = some lv) (hok : inlOk K lv = true) {st : MachineState}
+    (h : AtInl K k c rs sh.data st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtTramp K k c n sh.data st' ∨
+      (n = 0 ∧ st'.pc = Host.addrOf (k + K.clear) ∧ rspOf st'.data = c.base + 16#64 ∧
+        st'.data.df = false ∧ st'.data.dmem = st.data.dmem ∧
+        ∀ r ∈ K.callRegs, reg st'.data r.1 = r.2.eval c sh.data)) st := by
+  have hrun := hh.away.run
+  obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
+  have hfc := he.frame_clean
+  have hkd : ∀ q, (c.m0.dmem.get? q).isSome → (st.data.dmem.get? q).isSome := fun q hq ↦
+    h.keep.kept _ (hh.away.kept _ (hh.away.at0.kept _ hq))
+  let env : Env := Env.ofMachine st.data [(c.base, 2016)] (fun _ ↦ 0)
+    (Host.addrOf (k + K.tback)).toBitVec
+  have hwf : env.WFRo := (Env.wf_of (env := env) ⟨⟨fun i hi ↦ hkd _ (hfc.2.1 i hi), hfc.1⟩, trivial⟩
+    (List.pairwise_singleton _ _)).toWFRo
+  have hm0 : Match env inlS st.data := match_ofMachine ⟨rfl, trivial⟩ ⟨by
+    show reg st.data .rsp = c.base + BitVec.ofInt 64 16
+    exact h.rsp, trivial⟩ trivial trivial trivial
+  have hb0 : env.regions[0]? = some (c.base, 2016) := rfl
+  have hnS : K.nS.eval env = BitVec.ofNat 64 n :=
+    (nS_eval he hrun hsl hn h.keep h.regs (fun _ ↦ rfl) (Env.base_eq hb0) rfl).trans hh.cnt
+  have hcZ : (cZ K).eval env = decide (n = 0) := by
+    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (K.nS.eval env) (K.nS.eval env))
+      (BitVec.ofNat 64 0) = _
+    rw [hnS, and64_self', ProverX64V3Clmul.Trace.eq_apply hh.nLt (by decide)]
+  have hcv := callRegs_val hcr hh.it h.regs
+  refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) h.pc hm0 fun lf hlf st' h' ↦ ?_
+  · have := List.all_eq_true.mp hok lf hlf
+    simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this
+    rcases this with ⟨⟨⟨hs, -⟩, -⟩, -⟩ | h''
+    · rw [hs]; trivial
+    · rw [h''.1.1.1.1.1.1.1.1]; rfl
+  obtain ⟨hm', hcs, hpc'⟩ := h'
+  have hl := List.all_eq_true.mp hok lf hlf
+  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hl
+  rcases hl with ⟨⟨⟨hst, hc⟩, hmem⟩, hkeep⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨hst, hc⟩, hdi⟩, hsi⟩, hdx⟩, hsp⟩, hmem⟩, hwi⟩, hkeep⟩
+  · have hz := mem_of_allOf hcs hc
+    rw [hcZ] at hz
+    rw [hst] at hpc'
+    have kp : ∀ r ∈ Reg64.rsp :: K.callRegs.map Prod.fst, reg st'.data r = reg st.data r :=
+      fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
+    exact .done _ (.inr ⟨of_decide_eq_true hz, hpc', (kp .rsp (by simp)).trans h.rsp,
+      hm'.df.trans h.df, hm'.dmem_eq_ro hwf hmem,
+      fun r hr ↦ (kp r.1 (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨r, hr, rfl⟩))).trans (hcv r hr)⟩)
+  · have hz := mem_of_allOf hcs hc
+    rw [hcZ] at hz
+    rw [hst] at hpc'
+    obtain ⟨hpc1, hret1⟩ := hpc'
+    have hs : SameOutside st.data.dmem st'.data.dmem (InRange c.base 16) := fun q hq ↦ by
+      by_cases hin : InRange c.base 2016 q
+      · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+        have := hm'.mem 0 c.base 2016 hb0 j hj
+        unfold memByte at this
+        rw [hmem] at this
+        have hj16 : ¬ (8 ≤ j ∧ j < 8 + 8) := fun h' ↦ hq (inRange_of_lt _ (by omega))
+        simp only [findWrite, true_and, hj16, ite_false] at this
+        exact this
+      · exact get?_of_unwritten hm' hwf hwi fun r hr b sz hb hin' ↦ by
+          rw [List.mem_singleton] at hr; subst hr; rw [hb0] at hb; cases hb; exact hin hin'
+    have hret := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
+      (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by decide)
+        (wroteAt_get (by rw [hmem]; decide)))
+    have kp : ∀ r ∈ K.callRegs.map Prod.fst, reg st'.data r = reg st.data r :=
+      fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
+    refine .done _ (.inl ⟨hpc1, (hm'.regs .rsp _ hsp).trans (by
+        show c.base + BitVec.ofInt 64 8 = c.base + 8#64; rfl),
+      hret, hret1, (hm'.regs .rdi _ hdi).trans (by
+        show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
+        rw [BitVec.ofInt_natCast]), (hm'.regs .rsi _ hsi).trans rfl,
+      (hm'.regs .rdx _ hdx).trans hnS, Nat.pos_of_ne_zero (of_decide_eq_false hz),
+      hm'.df.trans h.df,
+      h.keep.of_low he hrun hsl (fun s hs' ↦ of_decide_eq_true (List.all_eq_true.mp hhs s hs'))
+        (hm'.kept_ro hwf) hs,
+      fun q hT hq ↦ (hs q fun h16 ↦ hrun.stackX q (.inl (frame_scratch he (low_frame he h16)))
+        (.inl (.inl ⟨hT, hq⟩))).trans (h.pool q hT hq),
+      fun r hr ↦ (kp r.1 (List.mem_map.mpr ⟨r, hr, rfl⟩)).trans (hcv r hr)⟩)
+
+/-- **The clear**: from the trampoline's return or the clear (`a`), `IN_TASK` cleared, to the
+dispatch's end with `outRegs`. -/
+theorem clear_step (hp : Placed code k) (he : Entry c)
+    (hh : AtHead K k c A P g st0 W lines bl σc n sh) {itR : List Reg64}
+    (hitR : itROk K itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
+    {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K lv = true)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
+    (hkd : Kept sh.data.dmem st.data.dmem)
+    (hitW : WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
+    (hregs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c sh.data)
+    (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
+      WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c sh.data).toNat)
+    (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
+      st.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i)) =
+        sh.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+      rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧
+      (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c sh.data) ∧
+      Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (· = c.X.it) ∧
+      st'.data.dmem.get? c.X.it = some 0) st := by
+  have hrun := hh.away.run
+  have hdisp := hrun.disp
+  obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
+  have hfc := he.frame_clean
+  have hkd0 : ∀ q, (c.m0.dmem.get? q).isSome → (st.data.dmem.get? q).isSome := fun q hq ↦
+    hkd _ (hh.away.kept _ (hh.away.at0.kept _ hq))
+  have hS0 : ∀ q, InRange c.base 2016 q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
+    hrun.stackX q (.inl (frame_scratch he hq))
+  let env : Env := { Env.ofMachine st.data [(c.base, 2016), (c.X.it, 1)] with roRegions := [] }
+  have h01 : Apart c.base 2016 c.X.it 1 := apart_of_not_inRange (by decide) (by decide)
+    fun i hi hin ↦ by
+      obtain rfl : i = 0 := by omega
+      rw [ProverX64V3Clmul.Trace.add_ofNat_zero] at hin
+      exact hS0 _ hin (shared_it rfl)
+  have hwf : env.WFRo :=
+    (Env.wf_of (env := env) ⟨⟨fun i hi ↦ hkd0 _ (hfc.2.1 i hi), hfc.1⟩,
+      ⟨fun i hi ↦ hkd _ (hdisp.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
+      trivial⟩ (List.pairwise_pair.mpr h01)).toWFRo
+  have hb0 : env.regions[0]? = some (c.base, 2016) := rfl
+  have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl
+  have hLit : env.load 0 K.itO 8 = c.X.it := by
+    rw [eval_load (v := c.X.it.toNat) hitW, ProverX64V3Clmul.Trace.ofNat_toNat']
+  have hm0 : Match env (clrS K itR) st.data := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, ?_⟩
+    · show reg st.data .rsp = c.base + BitVec.ofInt 64 16
+      exact hrsp
+    · show env.load 0 K.itO 8 = c.X.it + BitVec.ofInt 64 0
+      rw [hLit, ProverX64V3Clmul.Trace.add_ofInt_zero]
+    · refine allOf_of_forall fun x hx ↦ ?_
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp (by simpa using hx)
+      have hk := List.all_eq_true.mp hitR r hr
+      simp only [knCall, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hk
+      obtain ⟨q, hq, rfl, hq2⟩ := hk
+      show reg st.data q.1 = c.X.it + BitVec.ofInt 64 0
+      rw [hregs q hq, hq2, ProverX64V3Clmul.Trace.add_ofInt_zero]
+      rfl
+  have hkn : ∀ x v, knCall K x v = true → env.regs x = v.eval c sh.data := fun x v hx ↦ by
+    simp only [knCall, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hx
+    obtain ⟨q, hq, rfl, rfl⟩ := hx
+    exact hregs q hq
+  refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st' h' ↦ ?_
+  · have := List.all_eq_true.mp hok lf hlf
+    simp only [endOk, Bool.and_eq_true, decide_eq_true_eq] at this
+    rw [this.1.1.1.1.1]; trivial
+  obtain ⟨hm', -, hpc'⟩ := h'
+  obtain ⟨e1, e2, e3, e4, e5⟩ := end_leaf hwf hb0 hb1 hkn hsl' hfr (List.all_eq_true.mp hok lf hlf)
+    hm' hpc'
+  exact .done _ ⟨e1, e2, hm'.df, e5, hm'.kept_ro hwf,
+    fun q hq ↦ e4 q hq fun r hr ↦ absurd hr (List.not_mem_nil), e3⟩
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
