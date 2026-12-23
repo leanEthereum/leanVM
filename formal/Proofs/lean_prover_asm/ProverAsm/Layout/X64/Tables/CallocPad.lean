@@ -530,7 +530,8 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
       · exact hrtp.2.2.2.2.2.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hq
   refine ⟨σ', reg m2 .rax, rtPost_of_frame (fun r hr ↦ hsv r (mem_savedRegs hr))
       (f3.mono (fun _ h ↦ h) fun _ h ↦ h.elim False.elim False.elim) fun q hq ↦ ?_,
-    fun b hb ↦ hlive ▸ List.mem_cons_of_mem _ hb, hdf'.trans hdf2,
+    fun p hp ↦ (f3.2.2.2.2.1 p hp).imp_right fun h ↦ h.resolve_right fun h ↦ h.elim False.elim False.elim,
+    hlive, hdf'.trans hdf2,
     ⟨n, hu0, hu8, hu16, Nat.le_refl _, by omega, hp0, halign 3 (by omega) (by omega)⟩, hu0,
     fresh_of_handed hrt hk1 hand hlive (by omega) hk3, by rw [Array.length_toList]; exact hand.2.1,
     hrow fun a ha hb ↦ handed_not_mine hk1 hand hb (hout a ha).1 (hout a ha).2⟩

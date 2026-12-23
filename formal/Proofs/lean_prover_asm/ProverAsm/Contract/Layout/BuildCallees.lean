@@ -245,10 +245,14 @@ def PaddingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : T
       ∀ r ∈ tableRegions (keccakPaddingTables ++ keccakWindowsTables), ∀ i < r.2, ¬ σ.own (off r.1 i))
 
 /-- `Table::padding`'s return: at RDI a `Vec<F64>` of the table's padding row (`TableKind.padding`), its capacity its
-length, in a fresh heap block; memory changed only in the result and the runtime's; every live block kept. -/
+length, in a fresh heap block; memory changed only in the result and the runtime's; the runtime given nothing
+(`NoGift`: the result's 24 bytes are the caller's); the row's block the only new live one (each `padding` makes one
+`calloc` of its row's constant size, then returns: 15 words for `XOR` and `MUL` (`Arith`, assembly line 173447), 8
+for `SET` (171981), 15 for `DEREF` (170100), 14 for `JUMP` (166916), 137 for `KECCAK` (163141)). -/
 def PaddingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
     Prop :=
-  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
+    σ'.live = (ptr, 8 * kind.padding.size) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr kind.padding.size ∧ UsizeAt m'.dmem (reg m .rdi) kind.padding.size ∧
     Fresh S σ σ' m m' ptr (8 * kind.padding.size) ∧ KsAt m'.dmem ptr kind.padding.toList
 
