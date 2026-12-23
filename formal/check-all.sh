@@ -474,7 +474,7 @@ lean_vm_asm() {
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
-  leanvm-execute guest-run aggregate-diff test-runs guest-ptrcheck)
+  leanvm-execute guest-run aggregate-diff test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
