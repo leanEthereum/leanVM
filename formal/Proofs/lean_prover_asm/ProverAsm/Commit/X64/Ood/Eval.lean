@@ -133,7 +133,7 @@ theorem notDM_arg (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       hoff.2
   · exact hown ho
   · exact hnone hn
-  · exact (Fragment.poolReads_off hF hready hsp (q := q) (.inl (.inl hp))).2.2 hrs
+  · exact (Fragment.poolReads_off hF hstk hready hsp (q := q) (.inl hp)).2.2 hrs
   · exact hsp q (inScratch_regions hi hsc) hrs
   · exact hown ho
   · exact hnone hn

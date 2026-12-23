@@ -318,9 +318,15 @@ def tvEnts : List Ent := (List.range 5).map fun j ↦ (BitVec.ofNat 64 (0x91000 
 def tabEnts : List Ent := (List.range allTables.length).map fun i ↦
   (BitVec.ofNat 64 (tabAddr i), (allTables.getD i default).2.length, (allTables.getD i default).2)
 
+/-- The vtables' bytes before their `call` slots: the build's jobs' and the fills' 40, `TABLES`' initializer's 32. -/
+def headEnts : List Ent :=
+  (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x90000 + 0x40 * j), 40, z 40)) ++
+    (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x92000 + 0x40 * j), 40, z 40)) ++ [(0x93000, 32, z 32)]
+
 /-- The regions. -/
 def entsB : List Ent :=
-  baseEnts ++ tvEnts ++ tabEnts ++ (vtEnts 0x90000 buildJobVtables ++ vtEnts 0x92000 tableFillVtables)
+  baseEnts ++ tvEnts ++ tabEnts ++
+    (vtEnts 0x90000 buildJobVtables ++ (vtEnts 0x92000 tableFillVtables ++ headEnts))
 
 theorem layOkB : LayOk (entsB.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -493,20 +499,58 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   · rintro ⟨-, hz⟩
     exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
+/-- The vtables are data memory: each job's and fill's 40 bytes and its `call` slot, the tables' 56, `TABLES`'
+initializer's 32 and its `call_mut` slot. -/
+theorem mappedVtB : ∀ r ∈ vtB, Mapped dmB r.1 r.2 := by
+  have hv : vtB = (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x90000 + 0x40 * j), 48)) ++
+      (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x92000 + 0x40 * j), 48)) ++
+      (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56)) ++ [(0x93000, 40)] := by
+    decide
+  have hj5 : buildJobVtables.length = 5 := by decide
+  have hf5 : tableFillVtables.length = 5 := by decide
+  rw [hv]
+  intro r hr
+  simp only [List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hr
+  rcases hr with ((⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩) | rfl
+  · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))))
+    have hs := holdIn (List.mem_append_right _ (List.mem_append_left _
+      (List.mem_map.2 ⟨j, List.mem_range.2 (hj5 ▸ hj), rfl⟩)))
+    have hs8 := mapped_of hs 8 (by simp [NativeRustc.length_wordBytes])
+    rw [show vtableCall = 40 from rfl, BitVec.ofNat_add] at hs8
+    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by decide)) hs8
+  · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))))
+    have hs := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
+      (List.mem_map.2 ⟨j, List.mem_range.2 (hf5 ▸ hj), rfl⟩))))
+    have hs8 := mapped_of hs 8 (by simp [NativeRustc.length_wordBytes])
+    rw [show vtableCall = 40 from rfl, BitVec.ofNat_add] at hs8
+    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by decide)) hs8
+  · exact mapped_of (holdIn (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))) 56 (by decide)
+  · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_append_right _ (List.mem_singleton_self _)))))
+    exact mapped_append (n := 32) (k := 8) (mapped_of hh 32 (by decide))
+      (mapped_of (holdB 33 (by decide)) 8 (by decide))
+
 /-- The read-only data is data memory: table `i` at `0x80000 + 0x100 i`, the round constants, `g_powers`' constant,
 `GLOBAL_PANIC_COUNT`. -/
 theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
   intro r hr
   rcases List.mem_append.mp hr with h | h
-  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-    rw [(tab_ok i hi).1]
-    exact mapped_of (tabHold i hi) _ (le_refl _)
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      rw [(tab_ok i hi).1]
+      exact mapped_of (tabHold i hi) _ (le_refl _)
+    · rw [vt_B] at h
+      exact mappedVtB r h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl
+  rcases h with rfl | rfl | rfl | rfl
   · rw [addr_rc]; exact mapped_of h_rc 192 (by rw [length_rcW])
   · rw [addr_gpow]; exact mapped_of h_gp 16 (by decide)
   · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
+  · rw [addr_gpt]; exact mapped_of h_gpt 56 (by decide)
 
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by
@@ -572,7 +616,8 @@ theorem fillVt_ok : ∀ i < tableFillVtables.length,
   decide +kernel
 
 theorem fillVtablesB : VtablesAt dmB tableFillVtables :=
-  vtablesAt_ents (by decide) fillVt_ok fun _ he ↦ holdIn (List.mem_append_right _ (List.mem_append_right _ he))
+  vtablesAt_ents (by decide) fillVt_ok fun _ he ↦
+    holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ he)))
 
 theorem gPowInitB : GPowInitVtableAt dmB := by
   unfold GPowInitVtableAt VtableSlotAt
