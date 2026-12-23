@@ -18,12 +18,18 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 
 @[expose] public section
 
-/-- **The shapes** in the buffer (ghost 1084) of capacity `cap` (1080), the newest of the blocks `L` but `Lg`, the
-blocks' array in the older blocks `L0`; their count `w` at `112(%rsp)` (1014), their end at `184(%rsp)` (1023). -/
-def ShapesAt (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) : Prop :=
-  ∃ L0 p ks cap, L = Lg ++ (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
+/-- **The shapes of the blocks `ks` at `p`** in the buffer (ghost 1084) of capacity `cap` (1080), the newest of the
+blocks `L` but `Lg`, the blocks' array in the older blocks `L0`; their count `w` at `112(%rsp)` (1014), their end at
+`184(%rsp)` (1023). -/
+def ShapesP (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) (p : BitVec 64)
+    (ks : List (Nat × Nat)) : Prop :=
+  ∃ L0 cap, L = Lg ++ (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
     (shapesOf ks).length = w ∧ 0 < w ∧ w ≤ cap ∧ PairsAt d.dmem (g 1084) (shapesOf ks) ∧
     g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w) ∧ BlkG g p ks
+
+/-- **The shapes** of some blocks (`ShapesP`). -/
+def ShapesAt (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) : Prop :=
+  ∃ p ks, ShapesP L Lg g d w p ks
 
 /-- **`__rust_alloc(24 w, 8)`** (1659): the size in RDI (ghost 33) and R15 (34), `8` in RSI (32) and RBX (31). -/
 def Q1659 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
@@ -37,16 +43,17 @@ def Q1660 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
     g 32 = BitVec.ofNat 64 8 ∧ g 33 = BitVec.ofNat 64 (24 * w)
 
 /-- The shapes where the blocks' bytes are kept, the ghosts they read as they were. -/
-theorem ShapesAt.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Nat}
-    (h : ShapesAt L Lg g d w) (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
-    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesAt L Lg g' d' w := by
-  obtain ⟨L0, p, ks, cap, hL, hblks, h63, hw, h0, hc, hpr, h1080, h1014, h1023, hbg⟩ := h
+theorem ShapesP.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Nat}
+    {p : BitVec 64} {ks : List (Nat × Nat)} (h : ShapesP L Lg g d w p ks)
+    (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
+    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesP L Lg g' d' w p ks := by
+  obtain ⟨L0, cap, hL, hblks, h63, hw, h0, hc, hpr, h1080, h1014, h1023, hbg⟩ := h
   have e : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j := hg
   have g1084 := e 1084 (by simp)
   have hnw := hpr.1
   unfold NoWrap at hnw
   have hin : ∀ {x}, x ∈ (g 1084, 16 * cap) :: L0 → x ∈ L := fun hx => by rw [hL]; exact List.mem_append_right _ hx
-  refine ⟨L0, p, ks, cap, by rw [g1084]; exact hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
+  refine ⟨L0, cap, by rw [g1084]; exact hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, hin (List.mem_cons_of_mem _ hx), h1, h2⟩).1,
       hblks.2.1, hblks.2.2⟩, h63, hw, h0, hc, ?_, by rw [e 1080 (by simp)]; exact h1080,
     by rw [e 1014 (by simp)]; exact h1014, by rw [e 1023 (by simp), g1084]; exact h1023,
@@ -57,11 +64,18 @@ theorem ShapesAt.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64
       dsimp only; rw [hw] at ho ⊢; omega⟩ hpr.1 ho
     exact ⟨x, hin hx, h1, h2⟩)
 
+/-- The shapes where the blocks' bytes are kept, the ghosts they read as they were. -/
+theorem ShapesAt.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Nat}
+    (h : ShapesAt L Lg g d w) (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
+    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesAt L Lg g' d' w :=
+  let ⟨p, ks, h⟩ := h
+  ⟨p, ks, h.keep hg hk⟩
+
 /-- The shapes under a newer block. -/
 theorem ShapesAt.cons {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w : Nat}
     (h : ShapesAt L [] g d w) (Lg Lg' : List (BitVec 64 × Nat)) (he : Lg = Lg') : ShapesAt (Lg ++ L) Lg' g d w := by
-  obtain ⟨L0, p, ks, cap, hL, rest⟩ := h
-  exact ⟨L0, p, ks, cap, by rw [hL, he]; rfl, rest⟩
+  obtain ⟨p, ks, L0, cap, hL, rest⟩ := h
+  exact ⟨p, ks, L0, cap, by rw [hL, he]; rfl, rest⟩
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -88,7 +102,7 @@ theorem e1654_1659 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   obtain ⟨L0, p, ks, cap, hL, hblks, h63, h0', hc, hpr, h1080, h1014, h31, h1023, hbg⟩ := hq
   have hsh : ShapesAt L [] g st.data (shapesOf ks).length :=
-    ⟨L0, p, ks, cap, hL, hblks, h63, rfl, h0', hc, hpr, h1080, h1014, h1023, hbg⟩
+    ⟨p, ks, L0, cap, hL, hblks, h63, rfl, h0', hc, hpr, h1080, h1014, h1023, hbg⟩
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), _,
     hsh.keep (fun j hj => by
