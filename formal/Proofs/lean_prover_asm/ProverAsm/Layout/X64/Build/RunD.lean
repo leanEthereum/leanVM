@@ -978,7 +978,7 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   rodK hr := hr.2
   dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgp :=
     runD_dispatch h hS htk hRL hr hk hrsp hSr hready hpost
-      (fun q hw => (hW q hw).imp_right (Or.imp_right (Or.imp_right And.right))) hgp
+      (fun q hw => (hW q hw).imp_right (Or.imp_right fun hw => hw.2)) hgp
 
 /-- The `Blocks`' buffer, if any: the block of `a.taken` S4 frees. -/
 def tkB (a : BuildArgs) : List (BitVec 64 × Nat) :=

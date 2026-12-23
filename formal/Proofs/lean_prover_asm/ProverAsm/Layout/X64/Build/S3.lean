@@ -167,7 +167,7 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     PoolReady σ T pool wp cell { sc with lines } d.dmem →
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
-      InRange (addrOf gPowTablesLabel) 56 q ∨ (¬ TablesBuilt d.dmem ∧ InRegions (gPowBlocks d'.dmem) q)) →
+      (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q))) →
     (∀ b ∈ gPowBlocks d'.dmem, b ∈ σ'.live) →
     R σ' d' ∧ ∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d'
 

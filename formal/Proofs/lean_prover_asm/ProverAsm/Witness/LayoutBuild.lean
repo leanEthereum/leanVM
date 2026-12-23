@@ -626,6 +626,13 @@ theorem gPowTablesB : GPowTablesAt σB dmB := by
   exact ⟨fun _ _ h ↦ h, mapped_of h_gpt 56 (by decide), noWrap_of (by decide), by decide,
     Or.inl ⟨mapped_at h_gpt 48 4 (by decide), (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)⟩⟩
 
+/-- `TABLES` not built, it has no buffers. -/
+theorem gPowBlocksB : gPowBlocks dmB = [] := by
+  have h3 : wordOf dmB (addrOf gPowTablesLabel + 48#64) 4 = 3 := by
+    rw [addr_gpt]
+    exact (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)
+  simp [gPowBlocks, TablesBuilt, h3]
+
 theorem tableVtablesAtB : TableVtablesAt dmB := by
   intro v hv
   obtain ⟨hj, ha, h1, h2, h3⟩ := tableVt_ok v hv
@@ -927,8 +934,8 @@ theorem regions_rsB : Regions σB sB 136 rsB :=
 theorem frameApart_rsB : RegionsApart [(rspOf sB, proveBuildLoc.frameBytes)] rsB :=
   regionsApart_of _ _ (by decide +kernel)
 
-theorem scratchPre_rsB : ScratchPre 1 scr (rsB ++ [(addrOf gPowTablesLabel, 56)]) := by
-  rw [addr_gpt]
+theorem scratchPre_rsB : ScratchPre 1 scr (rsB ++ [(addrOf gPowTablesLabel, 56)] ++ gPowBlocks dmB) := by
+  rw [addr_gpt, gPowBlocksB, List.append_nil]
   exact scratchPre _ (by decide +kernel)
 
 theorem gptApart_rsB :
@@ -957,7 +964,10 @@ theorem build_pre :
       show pls.getD c none = none
       simp only [pls, List.getD_eq_getElem?_getD]
       rw [List.getElem?_append_right (by simp; omega), List.getElem?_replicate]
-      split <;> rfl⟩
+      split <;> rfl,
+    fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
+    fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
+    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide))⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReads]

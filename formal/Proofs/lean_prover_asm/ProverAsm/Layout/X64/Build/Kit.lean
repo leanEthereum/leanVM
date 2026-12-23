@@ -114,13 +114,13 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchPre (h : BuildPre rt S 
     ScratchPre T sc (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
-  fun q hq ⟨r, hr, hin⟩ => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨r, List.mem_append_left _ hr, hin⟩
+  fun q hq ⟨r, hr, hin⟩ => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hin⟩
 
 /-- **`TABLES` is apart from `BuildPre`'s scratches.** -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.scratchTables
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64} (hq : InRegions (sc.regions T) q) :
     ¬ InRange (addrOf gPowTablesLabel) 56 q :=
-  fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨_, List.mem_append_right _ List.mem_cons_self, hin⟩
+  fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨_, List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), hin⟩
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
