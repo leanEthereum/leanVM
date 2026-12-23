@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.W4
+public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Move
 
 /-!
 # `tables`' phase F: the walk from `fB6` to `fP`
@@ -40,8 +41,10 @@ theorem fB6_len : wroteLen wFB6.S0 11 = true := by decide +kernel
 /-- The records the leaf keeps in place: those from `fN` on. -/
 theorem fB6_writes : (recsFN.all fun q => untouched wFB6.S0 0 q.1 q.2) = true := by decide +kernel
 
-/-- `col(v3_0, 0)` copied from the frame's 200 to 104, `prod(f_pc, v3_0, 0)` from 88 to 128. -/
-theorem fB6_moved : copied wFB6.S0 0 104 0 200 3 = true ∧ copied wFB6.S0 0 128 0 88 3 = true := by decide +kernel
+/-- Where `fB6`'s leaf moves the forms: `col(v3_0, 0)` from 200 to 104, `prod(f_pc, v3_0, 0)` from 88 to 128. -/
+def ρB6 (o : Nat) : Nat := if o = 200 then 104 else if o = 88 then 128 else o
+
+theorem fB6_moved : ([200, 88].all fun o => movedOk wFB6.S0 o (ρB6 o)) = true := by decide +kernel
 
 end
 

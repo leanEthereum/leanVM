@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Phase F's cut directives: each call's return, each `malloc`'s null test's other side. -/
-def cutsF : List Nat := [1958, 1963, 1980, 2001, 2004, 2006, 2010, 2012, 2024, 2026, 2028, 2038, 2040, 2051, 2053, 2055, 2065, 2067, 2106, 2108, 2110, 2115, 2117]
+def cutsF : List Nat := [1958, 1963, 1980, 2001, 2004, 2006, 2010, 2012, 2024, 2026, 2028, 2038, 2040, 2051, 2053, 2055, 2065, 2067, 2106, 2108, 2110, 2115, 2117, 2177, 2226]
 
 /-- `cols`' `n` columns at the frame's `o` (ghosts from `j`). -/
 def colsW (o n j : Nat) : List Write := (List.range n).map fun i => ⟨0, o + 8 * i, 8, .var (j + i)⟩
@@ -143,6 +143,45 @@ def fM8 : Cut2 := cutG 2115 [(.r14, .ptr 10 0), (.rax, .var 49)] (fW2 ++ keyFpW)
 /-- The leaf (region 11). -/
 def fB8 : Cut2 := cutG 2117 [(.r14, .ptr 10 0), (.rax, .ptr 11 0)] (fW2 ++ keyFpW) [(48, 16), (49, 544)]
   (ret := 2177)
+
+/-! ## `Form::sum`, two loops of `Form::add`
+
+`store[0]` is `Form::sum` of a chain of two arrays: three forms (alive `0..3`, at the frame's 104, 128, 152) then two
+(alive `0..2`, moved to 104 and 128). Each step copies the accumulator from 24 to 200 and the element to 224, and
+`add` writes the sum at 280, which the next step copies to 24. The alive ranges are constants, so each loop's `i`-th
+return is its own cut, the index a literal. -/
+
+/-- The first loop's registers after its `i`-th `add`: RBX `i`, R13 `3`, RBP the element's address, R14 the frame's 224,
+R12 280, R15 200. -/
+def regsS (i : Nat) : List (Reg64 × Sym) :=
+  [(.rbx, .lit i), (.r13, .lit 3), (.rbp, .ptr 0 (80 + 24 * i)), (.r14, .ptr 0 224), (.r12, .ptr 0 280),
+    (.r15, .ptr 0 200)]
+
+/-- The words F keeps in the first loop: `fW1`, the second array's alive range `0..2` at the frame's 512. -/
+def fWS : List Write := fW1 ++ aliveW 512 2
+
+/-- After the first loop's first `add`. -/
+def fS1 : Cut2 := cutG 2177 (regsS 1) fWS (ret := 2177)
+
+/-- After its second. -/
+def fS2 : Cut2 := cutG 2177 (regsS 2) fWS (ret := 2177)
+
+/-- After its third; the second loop's first `add` returns to 2226. -/
+def fS3 : Cut2 := cutG 2177 (regsS 3) fWS (ret := 2226)
+
+/-- The second loop's registers after its `i`-th `add`: RBX `i`, R12 `2`, R13 the element's address, R14 the frame's
+224, R15 280; the frame's 344 the frame's 200. -/
+def regsT (i : Nat) : List (Reg64 × Sym) :=
+  [(.rbx, .lit i), (.r12, .lit 2), (.r13, .ptr 0 (80 + 24 * i)), (.r14, .ptr 0 224), (.r15, .ptr 0 280)]
+
+/-- The words F keeps in the second loop: `fW1`, the frame's 344 the address of its 200. -/
+def fW3 : List Write := fW1 ++ [⟨0, 344, 8, .ptr 0 200⟩]
+
+/-- After the second loop's first `add`. -/
+def fT1 : Cut2 := cutG 2226 (regsT 1) fW3 (ret := 2226)
+
+/-- After its second; `malloc(8)` returns to 2247. -/
+def fT2 : Cut2 := cutG 2226 (regsT 2) fW3 (ret := 2247)
 
 end
 

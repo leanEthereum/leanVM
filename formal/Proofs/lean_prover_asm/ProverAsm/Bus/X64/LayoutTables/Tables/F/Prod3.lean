@@ -25,9 +25,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Where `fB6`'s leaf moves the forms: `col(v3_0, 0)` from 200 to 104, `prod(f_pc, v3_0, 0)` from 88 to 128. -/
-def ρB6 (o : Nat) : Nat := if o = 200 then 104 else if o = 88 then 128 else o
-
 /-- F's records once `store[0]`'s three forms are the array at the frame's 104, 128, 152. -/
 abbrev rFA : GRecs := { rFN with fs := [(104, col 8 0), (128, prod 5 8 0), (152, prod 6 8 0)] }
 
@@ -54,17 +51,6 @@ theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
   have h10 : (fB6.regions g)[10]? = some (g 48, 16) := rfl
   have h6 : (fB6.regions g)[6]? = some (g 22, 624) := rfl
   have hb0 := frame_region (d := st.data) hA hA0
-  -- the two forms moved into the array
-  have hcopy : ∀ {os od : Nat}, os + 24 ≤ 2064 → od + 24 ≤ 2064 → copied wFB6.S0 0 od 0 os 3 = true →
-      Same st.data.dmem st1.data.dmem (off (fr0 m0) os) (off (fr0 m0) od) 24 := by
-    intro os od hos hod hcp
-    have hmap : Mapped (fB6.envAt k g st.data).mem0
-        ((fB6.envAt k g st.data).base 0 + BitVec.ofNat 64 os) (8 * 3) := fun j hj => by
-      rw [Env.base_eq hb0, addr_add]
-      exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
-    have hs := copy_same hm hb0 (od := od) (by omega) hcp hmap
-    rw [Env.base_eq hb0] at hs
-    exact hs
   have hF : GFacts rt σ0 m0 7 (rFD2.reloc ρB6) [(g 48, 16), (g 49, 544)] g st1.data :=
     GFacts.leafMv hpre hS (hA.reP hA.p.1) hA0 hm hw (fun {a} h => by
       obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -75,12 +61,7 @@ theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
         rw [h11, Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
-          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) fB6_writes (by decide) ρB6
-      (fun q hq => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-        rcases hq with rfl | rfl
-        · exact hcopy (os := 200) (od := 104) (by omega) (by omega) fB6_moved.1
-        · exact hcopy (os := 88) (od := 128) (by omega) (by omega) fB6_moved.2) (by decide)
+          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) fB6_writes (by decide) ρB6 fB6_moved (by decide)
   -- `prod(f_fp, v3_0, 0)`, inline: its form at the frame's 152, a record
   obtain ⟨h48, h48a⟩ := hA.p.1.2 (g 48, 16) (by simp)
   have h49 := (hA.p.1.2 (g 49, 544) (by simp)).1

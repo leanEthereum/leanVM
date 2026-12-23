@@ -1,12 +1,13 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
 
 /-!
 # `tables`' phase F: a leaf that moves forms
 
 A leaf may copy a form's 24 bytes to another frame offset and then overwrite the source: the form is then a record
-at its new offset (`GAt.reloc`, `GFacts.leafMv`), its tree unchanged.
+at its new offset (`GAt.reloc`, `GFacts.leafMv`), its tree unchanged. The forms' order among the records is free
+(`GFacts.perm`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -18,6 +19,9 @@ open ProverAsm.Model.Layout.Verifier
 set_option Elab.async false
 
 @[expose] public section
+
+/-- A leaf leaves the frame's 24 bytes at `os` alone (`os = od`) or copies them to `od`. -/
+def movedOk (S : SState) (os od : Nat) : Bool := (os == od && untouched S 0 os 24) || copied S 0 od 0 os 3
 
 /-- `r`'s forms at the frame offsets `ρ` gives them. -/
 abbrev GRecs.reloc (r : GRecs) (ρ : Nat → Nat) : GRecs := { r with fs := r.fs.map fun q => (ρ q.1, q.2) }
@@ -47,6 +51,19 @@ theorem GAt.reloc {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h 
   simp only [GShape.blocks, List.mem_append, List.mem_flatMap]
   exact .inr ⟨s.forms[i], List.getElem_mem hi', hx⟩
 
+/-- **G's records with their forms in another order**. -/
+theorem GAt.perm {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s)
+    {fs' : List (Nat × FormRs)} (hp : r.fs.Perm fs') :
+    ∃ s', GAt { r with fs := fs' } d fr s' ∧ (s'.blocks { r with fs := fs' }).Perm (s.blocks r) := by
+  obtain ⟨h1, h2, h3, hl, h5⟩ := h
+  have hF : List.Forall₂ (fun (q : Nat × FormRs) t => FormAt d (off fr q.1) q.2 t ∧
+      (q.1 ∈ r.hz → HeightsAt d (off fr q.1) 1 0)) r.fs s.forms :=
+    List.forall₂_iff_get.mpr ⟨hl.symm, fun i h h' => h5 i h h'⟩
+  obtain ⟨w, hw, hwp⟩ := List.perm_comp_forall₂ hp.symm hF
+  obtain ⟨hwl, hwi⟩ := List.forall₂_iff_get.mp hw
+  exact ⟨{ s with forms := w }, ⟨h1, h2, h3, hwl.symm, fun i hi hi' => hwi i hi hi'⟩,
+    List.Perm.append_left _ (hwp.flatMap_right _)⟩
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
@@ -60,11 +77,26 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
       InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
     (hun : (({ r with fs := [] } : GRecs).recs.all fun q => untouched Sy 0 q.1 q.2) = true)
     (hrec2 : ∀ q ∈ ({ r with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072) (ρ : Nat → Nat)
-    (hmv : ∀ q ∈ r.fs, Same st.data.dmem d1.dmem (off (fr0 m0) q.1) (off (fr0 m0) (ρ q.1)) 24)
-    (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz) :
+    (hmvB : ((r.fs.map Prod.fst).all fun o => movedOk Sy o (ρ o)) = true)
+    (hfr : ∀ q ∈ r.fs, q.1 + 24 ≤ 2064 ∧ ρ q.1 + 24 ≤ 2064)
+    (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz := by intro _ _ h; first | cases h | simp at h) :
     GFacts rt σ0 m0 n (r.reloc ρ) pad g d1 := by
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := hA.p
   have hb0 := frame_region (d := st.data) hA hc
+  have hmv : ∀ q ∈ r.fs, Same st.data.dmem d1.dmem (off (fr0 m0) q.1) (off (fr0 m0) (ρ q.1)) 24 := fun q hq => by
+    obtain ⟨h1, h2⟩ := hfr q hq
+    have hok := List.all_eq_true.mp hmvB q.1 (List.mem_map.mpr ⟨q, hq, rfl⟩)
+    simp only [movedOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
+    rcases hok with ⟨he, hu⟩ | hcp
+    · rw [← he]
+      exact untouched_same hm hb0 (by omega) hu
+    · have hmap : Mapped (c.envAt k g st.data).mem0
+          ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 q.1) (8 * 3) := fun j hj => by
+        rw [Env.base_eq hb0, addr_add]
+        exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
+      have hs := copy_same hm hb0 (od := ρ q.1) (by omega) hcp hmap
+      rw [Env.base_eq hb0] at hs
+      exact hs
   have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hw
   have hpw := live_pairwise hrt hperm
@@ -88,6 +120,14 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
     · exact ⟨hm'.not_own hrt, hg⟩
     · exact safe_live hrt (hperm.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx))) hxa
   · exact untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)
+
+/-- **G's facts with the forms in another order**. -/
+theorem GFacts.perm {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
+    (h : GFacts rt σ0 m0 n r pad g d) {fs' : List (Nat × FormRs)} (hp : r.fs.Perm fs') :
+    GFacts rt σ0 m0 n { r with fs := fs' } pad g d :=
+  GFacts.regroup h h.2 fun _ hat =>
+    let ⟨s', h1, h2⟩ := hat.perm hp
+    ⟨s', h1, (h2.append_left _).symm⟩
 
 end
 
