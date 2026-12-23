@@ -860,7 +860,7 @@ theorem once_init_spec (hp : Placed code k) (honce : OnceCallSpec rt (Sc + closu
 /-- **`OnceLock::initialize`'s contract, its accesses confined**: `OnceInitSpec` at the stack `initStack Sc`,
 each step reading only `onceInitRd` and writing only `onceInitWr` of the entry state, `Once::call` taken as
 one step within them (`OnceCallIn`), the closure it calls within them too. -/
-def OnceInitSpecIn (rt : Runtime) (Sc : Nat) : Prop :=
+@[expose] def OnceInitSpecIn (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ n fp m, OnceInitPre rt (initStack Sc) σ n fp m →
     Eventually (SegStepIn Host.exe rt (onceInitRd σ Sc m) (onceInitWr σ Sc m))
       (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m st ∨ AtStop st) ⟨m, Kraken.label! onceInitLabel⟩

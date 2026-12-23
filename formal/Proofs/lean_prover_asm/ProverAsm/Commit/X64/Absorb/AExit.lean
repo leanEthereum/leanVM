@@ -89,16 +89,18 @@ def AbsorbRetW (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : 
       RtPost rt S σ0 σ (InRegions (builderRegions (reg m0 .rdi) np up ups fp st)) m0 s.data ∧ NoGift σ0 σ m0 ∧
       KeepsLive σ0 σ ∧ (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ ∀ f, fp = some f → fl = f
 
-/-- **The return, without the model**: from `cC`, the epilogue returns (`AbsorbRetW`). -/
-theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+/-- **The return, without the model**: from `cC`, the epilogue returns (`AbsorbRetW`); under any step relation that takes the steps within `absorb`'s accesses. -/
+theorem absorb_exit_wR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
+    Eventually tr (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
   have hrt := apre_rt h
   obtain ⟨-, -, hdf, -, -, hon, -, -⟩ := hA.p
   obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, -, hnone, hsome⟩ := id hon
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp', hsv, hfr⟩ := hA.exit hm hpc (lim := limF) eR_ok
   have hso : SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eR_ww
@@ -132,6 +134,14 @@ theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np 
     · exact h0.elim
   · obtain ⟨-, hfr0⟩ := hnone h0
     exact ⟨⟨fun j hj => hk1 _ (hfr0.1.1 j hj), hfr0.1.2.1, hfr0.1.2.2⟩, hfr0.2⟩
+
+/-- **The return, without the model** (`absorb_exit_wR`). -/
+theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 :=
+  absorb_exit_wR lift_step1 hp h hS hA
 
 /-- **The return**: from `cC`, the epilogue returns in `absorb`'s contract: `absorb_exit_w`, with the builder
 of the model's `absorb` and, from the entry's flags (`hF`), the flags with the block's set. -/

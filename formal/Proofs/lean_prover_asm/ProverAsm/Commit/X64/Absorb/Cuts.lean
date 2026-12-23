@@ -19,7 +19,9 @@ the tree (`_38`, `memcpy` through its GOT slot) and completes the tops. Each run
 The frame (region 0) is the six pushes, the 16472 bytes below them (four probed pages and 88 bytes) and the
 callee's return slot: 16528 bytes below the return address, RSP 8 above the frame's base after the
 prologue. A local at `k(%rsp)` is at offset `8 + k` of region 0. Region 1 is the builder's 328 bytes at RDI
-(ghost 5), region 2 `memcpy`'s GOT slot (ghost 18).
+(ghost 5), region 2 `memcpy`'s GOT slot (ghost 18). `absorb` only reads the builder; `OnceLock::initialize`, its
+callee at `c8`, writes the builder's `OnceLock` (bytes `288` to `312`), so the builder is writable up to `c8` and
+read-only from `cO` and `c13` on.
 
 The divisions (`div`, which the executor does not follow) stop a walk (`stuck`); the walk goes on from the
 state `step_div` leaves (`afterDiv 40 41`), RAX and RDX the ghosts `40` and `41`.
@@ -111,7 +113,7 @@ def cO : Cut2 where
   words := pushW ++ gotW ++ claimW
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
 
 /-- The claim, the flags initialized. -/
 def c13 : Cut2 := { cO with i := 83 }
@@ -128,7 +130,7 @@ def cX : Cut2 where
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   aliases := [(.bin .add .W64 (.var 26) (.var 27), 3, 0)]
   ret := 136
 
@@ -142,7 +144,7 @@ def cXs : Cut2 where
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 136
 
 /-- The block's flag swapped and found clear: the builder (R9), `first_leaf` (R8), the rows (R13) and
@@ -155,7 +157,7 @@ def cS : Cut2 where
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 136
 
 /-- After the uncut tree's `LeafHasher::hash`: the builder (RBX), `first_leaf` (R14), `n` (RBP);
@@ -167,7 +169,7 @@ def cU : Cut2 where
   words := pushW ++ gotW
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 266
 
 /-- After the cut tree's division: the cut (RSI, ghost 32; RDI its low six bits, 30), the remainder (RDX,
@@ -180,7 +182,7 @@ def c28 : Cut2 where
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 266
 
 /-- The locals of the chunks' loop: the bytes left at `56(%rsp)` (ghost 35), the tops at `64(%rsp)` (36),
@@ -199,7 +201,7 @@ def cH : Cut2 where
   words := loopW
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 224
 
 /-- After a chunk's `LeafHasher::hash`: the builder (RBX), the chunk's index at `48(%rsp)`; an uncut tree's
@@ -212,7 +214,7 @@ def cL : Cut2 where
   words := loopW ++ [⟨0, 56, 8, .var 33⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 208
 
 /-- The climb's loop head: the level's nodes (RAX, ghost 38) and the next level's (R14, 39), the nodes'
@@ -225,7 +227,7 @@ def cI : Cut2 where
   words := loopW ++ [⟨0, 56, 8, .var 33⟩, ⟨0, 40, 8, .var 34⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 246
 
 /-- After a level's `hash_many_from_state_uninit`: the level written (R15) and the one read (R14), the
@@ -238,7 +240,7 @@ def cK : Cut2 where
   words := loopW ++ [⟨0, 56, 8, .var 33⟩, ⟨0, 40, 8, .var 34⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 208
 
 /-- After a chunk's `memcpy` of its tops: the builder (R15), the tops' bytes (R13), the bytes left (R14),
@@ -251,7 +253,7 @@ def cM : Cut2 where
   words := loopW ++ [⟨0, 56, 8, .var 33⟩, ⟨0, 40, 8, .var 47⟩]
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
   ret := 266
 
 /-- After `complete`: the epilogue. -/
@@ -262,7 +264,7 @@ def cC : Cut2 where
   words := pushW ++ gotW
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
-  ro := [2]
+  ro := [1, 2]
 
 /-- The panic blocks' starts (`.L_23`, `.L_41`, `.L_40`, `.L_42`, `.L_43`, `.L_45`, `.L_7`, `.L_46`, `.L_39`,
 `.L_44`), each walked on its own (`panic_walk`). -/
