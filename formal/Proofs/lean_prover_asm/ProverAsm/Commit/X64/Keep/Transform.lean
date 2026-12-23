@@ -85,7 +85,7 @@ def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      (g 42).toNat % 8 = 0 ∧
+      ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
       ResultAt (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
 
@@ -653,7 +653,7 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       obtain ⟨i, hi, hq⟩ := List.mem_flatMap.mp hq
       rcases List.mem_cons.mp hq with rfl | hq
       · have htls := h.2.2.2.2.1.2.2.2 i (List.mem_range.mp hi)
-        exact not_new_of (htls.2.2.2 p hq') (mapped_at htls.1.2.2.2.2.2.2.2.2 hq') (hF.2.2.1.byte hin)
+        exact not_new_of (htls.2.2.2 p hq').1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq') (hF.2.2.1.byte hin)
       · rw [List.mem_singleton.mp hq] at hq'
         exact hF.2.2.2 i (List.mem_range.mp hi) p hq' hin
   · -- `GLOBAL_PANIC_COUNT`
@@ -892,7 +892,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c10 => exact hN1
   case c11 => exact hrdx
   case w6 => exact hfb.2.2.2.1
-  case w7 => exact hal
+  case w7 => exact hal.1
   case w8 => exact hfb1.2.2.1
   case c13 => exact hrcx
   case c14 => exact hρ1

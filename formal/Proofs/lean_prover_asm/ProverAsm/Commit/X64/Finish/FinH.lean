@@ -21,7 +21,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderFinish
-open ProverAsm.Bus.X64.Coarsen (rsp_sub unm_of_kept load_usize df_leaf usize_leaf eq64 add64 and64)
+open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf usize_leaf eq64 add64 and64)
+open ProverAsm.Bus.X64 (unm_of_kept)
 
 set_option Elab.async false
 
@@ -145,8 +146,8 @@ theorem fresh_flag (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 �
     have := apart_byte hnwf hapf hi
     dsimp only at this
     unfold Apart at this ⊢
-    rw [rsp_sub hS0] at this
-    rw [rsp_sub (by omega)]
+    rw [toNat_sub_ofNat hS0] at this
+    rw [toNat_sub_ofNat (by omega)]
     omega
   | 1, hb2 =>
     have : (some (g' 5, 40) : Option (BitVec 64 × Nat)) = some (b2, n2) := hb2

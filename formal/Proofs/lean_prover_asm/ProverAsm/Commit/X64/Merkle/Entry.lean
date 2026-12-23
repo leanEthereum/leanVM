@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Merkle.Frame
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 
 /-!
 # `MerkleBuilder::new`'s entry
@@ -66,7 +66,7 @@ none of the runtime's. -/
 theorem _root_.ProverAsm.Contract.Commit.Merkle.NewPre.got (hpre : NewPre rt S σ0 nl rw dw lw m0) :
     GotAt m0 S [(reg m0 .rdi, builderBytes)] newGot ∧
       ∀ l ∈ newGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨⟨hg, hpw⟩, hown⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions hpre.1 (NewPre.regions hpre)
+  obtain ⟨⟨hg, hpw⟩, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions hpre.1 (NewPre.regions hpre)
     (syms := newGot) (by decide)
   refine ⟨⟨fun l hl => ?_, hpw⟩, hown⟩
   obtain ⟨hby, hnw, hap, har⟩ := hg l hl

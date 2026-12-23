@@ -236,9 +236,9 @@ theorem Slots.step {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env 
     omega
   obtain ⟨v', hv', hpw'⟩ := Slots.walkG hm hwf hlim hent h6 hbox hj hd ⟨v, hv, hpw⟩
   have hvv : ∀ i < j, v' i = v i := fun i hi => by
-    have h1 := ProverAsm.Bus.X64.Coarsen.word_of_usizeAt
+    have h1 := ProverAsm.Bus.X64.word_of_usizeAt
       (usizeAt_congr (hv' i hi).ptr fun t ht => (hkw i hi t ht).symm)
-    have h2 := ProverAsm.Bus.X64.Coarsen.word_of_usizeAt (hv i hi).ptr
+    have h2 := ProverAsm.Bus.X64.word_of_usizeAt (hv i hi).ptr
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at h1 h2
     exact h1.symm.trans h2
   refine Slots.snoc hv' hpw' ⟨?_, ?_, hblk, fun t ht => ?_, by unfold Apart; omega, hnp⟩ fun i hi => ?_
@@ -253,7 +253,7 @@ theorem Slots.step {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env 
     exact hz t (by simpa using ht)
   · rw [hvv i hi]
     have := hpr i hi
-    rwa [ProverAsm.Bus.X64.Coarsen.word_of_usizeAt (hv i hi).ptr, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+    rwa [ProverAsm.Bus.X64.word_of_usizeAt (hv i hi).ptr, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
 
 omit [Host] in
 /-- **The levels' ranges are covered** by a cut's frame and the heap: the frame's bytes are the frame's
