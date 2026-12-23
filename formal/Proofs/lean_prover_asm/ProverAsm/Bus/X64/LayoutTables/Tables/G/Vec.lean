@@ -214,20 +214,21 @@ omit [Host] in
 theorem rodataF_pos : ∀ t ∈ stateDerivedRodata ++ flushesRodata, 0 < t.2.length := by decide
 
 /-- **What a `Flushes` builder needs of its caller**, entered at the frame's base with the `Flushes` at the frame's
-280: its entry, the `Flushes` itself, its arguments (the frame's ranges `ws`, the blocks `bl` the forms it takes own)
+`fo`: its entry, the `Flushes` itself, its arguments (the frame's ranges `ws`, the blocks `bl` the forms it takes own)
 and the constants it reads, apart from those ranges and the `Flushes`' buffers. -/
 theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {ws : List (Nat × Nat)}
     (hw : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : ws.Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
-    {f : FlushesRs} {sh : FlushesShape} (hfl : FlushesAt d1.dmem (fr0 m0 + BitVec.ofNat 64 280) f sh)
+    {fo : Nat} {f : FlushesRs} {sh : FlushesShape}
+    (hfl : FlushesAt d1.dmem (fr0 m0 + BitVec.ofNat 64 fo) f sh)
     (hcap : FlCap sh) {bl : List (BitVec 64 × Nat)}
     (hbl : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2)
     (hpos : ∀ x ∈ bl, 0 < x.2)
     (hbp : (sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) :
     EntryOk rt Sr σ d1 ∧
-      SelfAt σ d1.dmem (fr0 m0 + BitVec.ofNat 64 280) sh.push.buf sh.pull.buf f.push.length f.pull.length ∧
+      SelfAt σ d1.dmem (fr0 m0 + BitVec.ofNat 64 fo) sh.push.buf sh.pull.buf f.push.length f.pull.length ∧
       ArgsOk σ Sr sh.push.buf sh.pull.buf (frameAreas m0 ws) bl d1 ∧
       FlushesConstsAt σ Sr (frameAreas m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24) d1 := by
   have hS : 2064 ≤ S := by omega

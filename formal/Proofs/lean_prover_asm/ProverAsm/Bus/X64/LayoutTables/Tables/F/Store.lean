@@ -138,53 +138,60 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
   rw [show blksAt (bl ++ [(j, sz)]) g = blksAt bl g ++ [(g j, sz)] from List.map_append ..]
   exact h.p.1
 
-/-- **A one-term form built inline a record**, from a cut `A` of F whose blocks being filled are the form's key's
-buffer (`n` columns, region 10) and its leaf (region 11) to `B`: the leaf writes the form at the frame's `o`, its key
-the columns `ns`, and the edge drops the two regions. -/
+/-- **A one-term form built inline a record**, from a cut `A` of F whose blocks being filled are `bl0`, then the
+form's key's buffer (`n` columns, region `rk`) and its leaf (region `rl`), to `B`, which keeps `A`'s first `p`
+regions: the leaf writes the form at the frame's `o`, its key the columns `ns`, and the edge drops the two regions. -/
 theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
-    {iA retA n : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {B : Cut2}
+    {iA retA n : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {bl0 : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState}
-    (hw : run code jt cs iA (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA).S = some [⟨cnd, Sy, .at B.i⟩])
-    (hA0 : Std0 (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA) = true) (hB0 : Std0 B = true)
-    (hbn : BornG (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA) = true)
-    (hBr : B.rs = rsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
-    {lim : List (Nat × Nat × Nat)} (hl : limG [(48, 8 * n), (49, 544)] lim = true)
-    (hok : edgeOk2 [] (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA) B 10 Sy lim = true)
+    (hw : run code jt cs iA (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).S =
+      some [⟨cnd, Sy, .at B.i⟩])
+    (hA0 : Std0 (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) = true) (hB0 : Std0 B = true)
+    (hbn : BornG (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) = true)
+    {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = (rsG ++ (bl0 ++ [(48, 8 * n), (49, 544)])).take p)
+    (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
+    {lim : List (Nat × Nat × Nat)} (hl : limG (bl0 ++ [(48, 8 * n), (49, 544)]) lim = true)
+    (hok : edgeOk2 [] (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) B p Sy lim = true)
     (hwi : writesWithin Sy lim = true)
-    (hcv : ((cutG iA regsA wA [(48, 8 * n), (49, 544)] retA).dirty ++ lim).all
-      (coveredP [] [] (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA) B 10) = true)
+    (hcv : ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).dirty ++ lim).all
+      (coveredP [] [] (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) B p) = true)
     {r0 : GRecs} {fs : List (Nat × FormRs)}
     (hun : (({ r0 with fs := fs } : GRecs).recs.all fun q => untouched Sy 0 q.1 q.2) = true)
     (hrec2 : ∀ q ∈ ({ r0 with fs := fs } : GRecs).recs, q.1 + q.2 ≤ 2072)
+    {rk rl : Nat}
+    (h10 : ∀ g, ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).regions g)[rk]? = some (g 48, 8 * n))
+    (h11 : ∀ g, ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).regions g)[rl]? = some (g 49, 544))
     {o : Nat} (ho : o + 24 ≤ 2072) {ks : List Sym} (hks : ks.length = n) (hn0 : n ≠ 0) (hn : n < 2 ^ 63)
-    (hinl : (formW o 11 ++ (leafW 11 10 n).take 7 ++ keyW 10 ks).all
-      (hasWord (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA) Sy) = true)
-    (hlen : wroteLen Sy 11 = true) {ns : List Nat} {f : FormRs} (hf : FormRs.term ns (eNew 1 0 0) = f)
+    (hinl : (formW o rl ++ (leafW rl rk n).take 7 ++ keyW rk ks).all
+      (hasWord (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA) Sy) = true)
+    (hlen : wroteLen Sy rl = true) {ns : List Nat} {f : FormRs} (hf : FormRs.term ns (eNew 1 0 0) = f)
     {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 (cutG iA regsA wA [(48, 8 * n), (49, 544)] retA)
-      (FS rt σ0 m0 r0 fs [(48, 8 * n), (49, 544)] Q) g st)
+    (hA : AtT k S σ0 m0 (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA)
+      (FS rt σ0 m0 r0 fs (bl0 ++ [(48, 8 * n), (49, 544)]) Q) g st)
     (hkv : GP r0.cl 7 g → Q g →
-      (ks.map fun s => (s.eval ((cutG iA regsA wA [(48, 8 * n), (49, 544)] retA).envAt k g st.data)).toNat) = ns)
+      (ks.map fun s =>
+        (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).envAt k g st.data)).toNat) = ns)
     (hhz : r0.hz = [] := by rfl) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
-      (FS rt σ0 m0 r0 (fs ++ [(o, f)]) [] fun _ => True) g' st') st := by
+      (FS rt σ0 m0 r0 (fs ++ [(o, f)]) bl0 fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
-  have hA1 := hA.reP (P' := GFacts rt σ0 m0 7 { r0 with fs := fs } (blksAt [(48, 8 * n), (49, 544)] g)) hA.p.1
+  have hA1 := hA.reP (P' := GFacts rt σ0 m0 7 { r0 with fs := fs } (blksAt (bl0 ++ [(48, 8 * n), (49, 544)]) g))
+    hA.p.1
   have hF := GFacts.leaf hpre hS hA1 hA0 hm hwi (fun h => cutG_lim hA1 hl h) hun hrec2
   have hb0 := frame_region (d := st.data) hA hA0
-  have h10 : ((cutG iA regsA wA [(48, 8 * n), (49, 544)] retA).regions g)[10]? = some (g 48, 8 * n) := rfl
-  have h11 : ((cutG iA regsA wA [(48, 8 * n), (49, 544)] retA).regions g)[11]? = some (g 49, 544) := rfl
   obtain ⟨h48, h48a⟩ := hA.p.1.2 (g 48, 8 * n) (by simp [blksAt])
-  have hform := inline_form hA hm hb0 ho (rk := 10) (rl := 11) h10 h11 hn h48 h48a hks hinl hlen
+  have hform := inline_form hA hm hb0 ho (h10 g) (h11 g) hn h48 h48a hks hinl hlen
   rw [hkv hA.p.1.1.2.1 hA.p.2, hf] at hform
   have hfb : formBlocks (some (Node.mk (g 49) [(⟨n, g 48⟩, ns, eNew 1 0 0)] [])) = [(g 49, 544), (g 48, 8 * n)] :=
     Term.leaf_blocks _ _ hn0 _
-  have hF2 : GFacts rt σ0 m0 7 { r0 with fs := fs ++ [(o, f)] } [] g st1.data := GFacts.addForm hF (by
-    rw [hfb, List.append_nil]
-    exact List.Perm.swap _ _ []) (by rw [off]; exact hform) fun h => by simp [hhz] at h
-  exact g_drop (B := B) (p := 10) hpre hS hA0 hB0 (take_rsG _) (le_refl _) (by rw [hBr]; exact (take_rsG _).symm) rfl
-    hBal hBb hbn hA hA.p.1 (cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv ⟨hF2, trivial⟩
+  have hF2 : GFacts rt σ0 m0 7 { r0 with fs := fs ++ [(o, f)] } (blksAt bl0 g) g st1.data := GFacts.addForm hF (by
+    rw [hfb, show blksAt (bl0 ++ [(48, 8 * n), (49, 544)]) g = blksAt bl0 g ++ [(g 48, 8 * n), (g 49, 544)] from
+      List.map_append ..]
+    exact List.perm_append_comm.trans ((List.Perm.swap _ _ []).append_right _))
+    (by rw [off]; exact hform) fun h => by simp [hhz] at h
+  exact g_drop (B := B) (p := p) hpre hS hA0 hB0 (take_rsG _) hp10 hBr rfl hBal hBb hbn hA hA.p.1
+    (cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv ⟨hF2, trivial⟩
 
 /-- **The first `add` of a store**, from a cut `A` of F whose blocks being filled are a two-column form's key's
 buffer (region 10) and leaf (region 11) to `B`: the leaf moves the records `fs` by `ρ`, writes the inline form at the

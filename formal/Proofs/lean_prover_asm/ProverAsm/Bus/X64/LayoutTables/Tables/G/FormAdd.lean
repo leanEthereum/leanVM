@@ -48,13 +48,14 @@ theorem FormRs.add_length_le : ∀ f g : FormRs, (f.add g).terms.length ≤ f.te
       simp only [List.foldl_cons, List.length_cons]
       omega
 
-/-- **G's last two forms split off its records**: the records before, the two forms, and the blocks. -/
+/-- **G's last two forms split off its records**: the records before, the two forms, and the blocks; the other
+records' shapes unchanged. -/
 theorem GAt.pop2 {rk : GRecs} {a b : Nat × FormRs} {d : DataMem} {fr : BitVec 64} {s : GShape}
     (h : GAt { rk with fs := rk.fs ++ [a, b] } d fr s) :
     ∃ s0 t0 t1, GAt rk d fr s0 ∧ FormAt d (off fr a.1) a.2 t0 ∧ FormAt d (off fr b.1) b.2 t1 ∧
       s.forms = s0.forms ++ [t0, t1] ∧ s0.forms.length = rk.fs.length ∧
       GShape.blocks { rk with fs := rk.fs ++ [a, b] } s = GShape.blocks rk s0 ++ (formBlocks t0 ++ formBlocks t1) ∧
-      (a.1 ∈ rk.hz → HeightsAt d (off fr a.1) 1 0) := by
+      (a.1 ∈ rk.hz → HeightsAt d (off fr a.1) 1 0) ∧ s0.fl = s.fl := by
   obtain ⟨t, cols, names, fl, forms, vecs⟩ := s
   obtain ⟨ht, hc, hfl, hl, hfs⟩ := h
   simp only [List.length_append, List.length_cons, List.length_nil] at hl hfs
@@ -64,7 +65,7 @@ theorem GAt.pop2 {rk : GRecs} {a b : Nat × FormRs} {d : DataMem} {fr : BitVec 6
   simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
     List.getElem_append_right (show l0.length ≤ rk.fs.length by omega), hl0] at ha
   refine ⟨⟨t, cols, names, fl, l0, vecs⟩, t0, t1, ⟨ht, hc, hfl, hl0, fun i hi hi' => ?_⟩, ha.1, ?_, rfl, hl0,
-    by simp [GShape.blocks, List.flatMap_append, List.append_assoc], ha.2⟩
+    by simp [GShape.blocks, List.flatMap_append, List.append_assoc], ha.2, rfl⟩
   · have := hfs i (by simp; omega) (by simp; omega)
     simp only [List.getElem_append_left hi, List.getElem_append_left hi'] at this
     exact this
@@ -153,7 +154,7 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩)
       ((live_pairwise hrt hperm).sublist hsl)
   · -- the call takes the two forms' blocks and leaves the other records
-    obtain ⟨s0, t0, t1, hat0, -, -, hst, hl0, hbs, hz0⟩ := hat.pop2
+    obtain ⟨s0, t0, t1, hat0, -, -, hst, hl0, hbs, hz0, -⟩ := hat.pop2
     obtain ⟨e0, e1⟩ := hget hst hl0
     refine ⟨s0, formBlocks t0 ++ formBlocks t1, [], hat0, by rw [hbs]; exact List.perm_append_comm,
       hbl s0 hat0, fun σ d2 hq => ?_⟩
