@@ -224,9 +224,7 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
 `do_reserve_and_handle` on `Vec<Line>`. -/
 def TlmCallees [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   MemcpySpec S ∧ MemsetSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
-    (∀ σ, Spec (Kraken.label! Runtime.Register.entryLabel) (Runtime.Register.RegisterPre rt S σ)
-      (Runtime.Register.RegisterPost rt S σ)) ∧
-    ReserveSpecFor pcsReserveSym lineBytes lineBytes true rt S
+    Runtime.Register.RegisterSpec rt S ∧ ReserveSpecFor pcsReserveSym lineBytes lineBytes true rt S
 
 /-- **The closure's contract**, with `S` bytes of stack for its callees, on the dispatcher's block of
 thread-local storage `tb` (worker `0`'s), `SCRATCH` at `@DTPOFF` `off`. -/

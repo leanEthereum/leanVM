@@ -9,8 +9,8 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 # `transpose_lane_major`'s task closure: `register`
 
 At the head's leaf at the call of `register` (`head_step`'s `kReg`: the thread's first use of
-`SCRATCH`, its state byte `1`), `head_c365` takes `register`'s contract with the runtime's live
-blocks kept (`RegisterLive`) to the cut `c365`, at a tile's start (`PT`). `c365_c98` sets the state
+`SCRATCH`, its state byte `1`), `head_c365` takes `register`'s contract, which keeps the runtime's
+live blocks (`RegisterSpec`), to the cut `c365`, at a tile's start (`PT`). `c365_c98` sets the state
 byte to `0` (alive) and reaches `.L…_13` (`c98`).
 
 A call from the frame's base gives its callee the `56 + S` bytes below the frame (`Ok.rtPreCall`);
@@ -26,18 +26,6 @@ open ProverAsm.Witness.X64.Tramp.Run (inRange_one)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
-
-@[expose] public section
-
-/-- **`register`'s contract with the live blocks kept**: `RegisterPost` with `σ'.live = σ.live` for
-`KeepsLive` (`__cxa_thread_atexit_impl` records the destructor in the runtime's own memory and hands
-out no block). -/
-def RegisterLive [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! registerLbl) (Runtime.Register.RegisterPre rt S σ)
-    (fun m m' ↦ (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧
-      m'.df = false)
-
-end
 
 public section
 
@@ -219,7 +207,7 @@ public section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **`register`'s call**: from the head's leaf at the call to `c365`, at a tile's start (`PT`). -/
-theorem head_c365 (hx : Ok x) (hreg : RegisterLive x.rt x.S) {g : Nat → BitVec 64}
+theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) {S : SState}
     {st1 : MachineState} (hok : callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0))
@@ -280,8 +268,9 @@ theorem head_c365 (hx : Ok x) (hreg : RegisterLive x.rt x.S) {g : Nat → BitVec
     ⟨hpre1, hm.df.trans hdf, (RtPre.gotAt hpre1 (List.singleton_sublist.mpr cxa_mem)
       (areas := []) fun _ h ↦ absurd h List.not_mem_nil).1, hx.cxa⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (x.S + 56) a ∨ (fun _ ↦ False) a ∨
-      (st1.data.dmem.get? a).isNone) hok fun st2 ⟨⟨σ', hpost, hlive⟩, hdf2⟩ ↦ ?_)
+      (st1.data.dmem.get? a).isNone) hok fun st2 h2 ↦ ?_)
     fun st2 h ↦ ⟨_, h⟩
+  obtain ⟨⟨σ', hpost, hlive⟩, hdf2⟩ := h2
   let g' := gC σReg [] [] env st2.data
   have hHG' : HG x g' := hHG
   have e30 : g' 30 = gD x g 30 := rfl

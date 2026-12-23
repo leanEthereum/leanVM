@@ -7,7 +7,7 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 # `transpose_lane_major`'s task closure on x86-64
 
 **`tlm_spec`**: the closure, placed anywhere in the program, meets its contract (`TlmSpec`), given its
-callees' (`TlmCallees`) and `register`'s with the live blocks kept (`RegisterLive`). From the entry:
+callees' (`TlmCallees`). From the entry:
 
 - no tile (`lo ≥ hi`): the entry's walk returns (`noTask_post`);
 - else `__tls_get_addr`, the prologue to the head at tile `lo` (`c17_head`), and the tile loop
@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {x : Ctx}
 `x.t + 1`. -/
 theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
-    (hreg : RegisterLive x.rt x.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
@@ -62,7 +62,7 @@ theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
 stop. -/
 theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
-    (hreg : RegisterLive x.rt x.S) :
+    (hreg : Runtime.Register.RegisterSpec x.rt x.S) :
     ∀ n t {g : Nat → BitVec 64} {st : MachineState}, (reg x.m0 .rdx).toNat - t < n →
       At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧
@@ -77,11 +77,11 @@ theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
 
 /-- **The closure from its entry**, its context's tile `lo`. -/
 theorem tlm_main (hp : Placed code k) (hx : Ok x) (ht : x.t = (reg x.m0 .rsi).toNat)
-    (hc : TlmCallees x.rt x.S (x.tbs 0)) (hreg : RegisterLive x.rt x.S) :
+    (hc : TlmCallees x.rt x.S (x.tbs 0)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st')
       ⟨x.m0, Host.addrOf k⟩ := by
-  obtain ⟨hcpy, hset, htls, hplt, -, hres⟩ := hc
+  obtain ⟨hcpy, hset, htls, hplt, hreg, hres⟩ := hc
   refine At2.walk hp (entry_at hx) wEntry ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (noTask_post hx hm hc hpc)), fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
       trivial⟩
@@ -103,15 +103,14 @@ end
 
 variable [Host] {k : Nat}
 
-/-- **`transpose_lane_major`'s task closure meets its contract**, given its callees' and `register`'s
-with the live blocks kept. -/
+/-- **`transpose_lane_major`'s task closure meets its contract**, given its callees'. -/
 theorem tlm_spec (hp : Placed code k) {rt : Runtime} {S : Nat} {tb : BitVec 64} {off : Nat}
-    (hc : TlmCallees rt S tb) (hreg : RegisterLive rt S) : TlmSpec rt S tb off := by
+    (hc : TlmCallees rt S tb) : TlmSpec rt S tb off := by
   intro σ T tbs lines c htb m hpre
   let x : Ctx := ⟨m, rt, S, σ, T, tbs, off, lines, c, (reg m .rsi).toNat⟩
   rw [show Kraken.label! tlmLabel = Host.addrOf (k + 0) from hp.label code_0]
   have hc' : TlmCallees rt S (tbs 0) := by rw [htb]; exact hc
-  exact tlm_main (x := x) hp hpre rfl hc' hreg
+  exact tlm_main (x := x) hp hpre rfl hc'
 
 end
 

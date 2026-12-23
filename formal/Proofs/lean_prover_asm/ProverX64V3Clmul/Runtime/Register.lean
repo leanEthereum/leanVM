@@ -46,9 +46,13 @@ def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Mac
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- The postcondition: `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`) with the frame's 56 bytes in
-the scratch stack. -/
+the scratch stack: the live blocks unchanged. -/
 def RegisterPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false
+  (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false
+
+/-- **`register`'s contract** (`register_spec` proves it), for every state of the runtime. -/
+def RegisterSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ)
 
 end
 
