@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.NmPass
 
+/-!
+# `main_loop2`'s chunks `0` to `14`, checked
+
+Each theorem is one chunk's pass, from the named bad values before it to those after it (`NmPass`).
+-/
+
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
 open LeanVM.Core LeanVM.Guest

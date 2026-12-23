@@ -9,6 +9,12 @@ module
 
 public import LeanVM.Compiler.Complete.Cells
 
+/-!
+# The temporaries' cells
+
+`TmpsApart` as facts about cells: a temporary's cell is its own, and the placed body names it exactly once.
+-/
+
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Core LeanVM.Core.Memory

@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Sig.PlacedZeroDefs
 
+/-!
+# The functions with placed `KECCAK`s, checked
+
+Each theorem is one chunk of functions (`placedChunk`).
+-/
+
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
 open LeanVM.Core LeanVM.Guest

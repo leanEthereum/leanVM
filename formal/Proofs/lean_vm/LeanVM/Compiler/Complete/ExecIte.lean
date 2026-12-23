@@ -9,6 +9,12 @@ module
 
 public import LeanVM.Compiler.Complete.ExecJoin
 
+/-!
+# A branch, tracked
+
+The walk's invariant carries through a runtime branch: its head and its jump, the block taken, and the join.
+-/
+
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec

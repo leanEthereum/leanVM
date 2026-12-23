@@ -13,6 +13,12 @@ public import LeanVM.Guest.CoreMode.Fam.ParamRef
 import LeanVM.Guest.Program.AggregationNode
 public import LeanVM.Core
 
+/-!
+# `aggregate_claims`: its routing data
+
+One exponent bound, of its count of children, and the fact it gives.
+-/
+
 namespace LeanVM.Guest.CoreMode.Own.aggregate_claims
 
 open LeanVM.Core LeanVM.Guest

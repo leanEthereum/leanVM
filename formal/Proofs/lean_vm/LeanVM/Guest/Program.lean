@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Guest.Program.AggregationNode
 
+/-!
+# The guest's function list
+
+`program` names each function the guest reaches, with its instances. A new function or instance must be listed here.
+-/
+
 namespace LeanVM.Guest.Program
 
 open LeanVM.Dsl

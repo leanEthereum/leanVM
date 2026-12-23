@@ -9,6 +9,12 @@ module
 
 public import LeanVM.Compiler.Complete.ExecOps
 
+/-!
+# The invariant across state changes
+
+`WInv.cong` carries the walk's invariant across a change of the check's state alone, `WInv.join` across a join.
+-/
+
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec

@@ -11,6 +11,12 @@ import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.aggregate_claims.Data
 public import LeanVM.Guest.EndExecCoreFn
 
+/-!
+# `aggregate_claims`: its routing facts
+
+`expFacts_ok`: the exponent fact of `Data` holds at every honest instance.
+-/
+
 namespace LeanVM.Guest.CoreMode.Own.aggregate_claims
 
 open LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec

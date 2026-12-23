@@ -9,6 +9,13 @@ module
 
 public import LeanVM.Compiler.ModedSound
 
+/-!
+# A core hint, moded
+
+When the modedness check accepts a hint placed as its core hint, the cells and heap slots the core hint writes are
+known written after it.
+-/
+
 namespace LeanVM.Compiler
 
 open LeanVM.Core LeanVM.Core.Memory

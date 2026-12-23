@@ -7,6 +7,12 @@
 
 module
 
+/-!
+# A list tested in runs
+
+A test holds of every item when it holds of each of the list's consecutive runs.
+-/
+
 namespace LeanVM.Compiler.Obl
 
 @[expose] public section

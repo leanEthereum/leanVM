@@ -10,6 +10,12 @@ module
 public import LeanVM.Guest.B1.Sig.PlacedZeroDefs
 import LeanVM.Guest.KernelVal
 
+/-!
+# The named bad values, chunk by chunk
+
+Written out at elaboration, so that each chunk's check starts from a literal.
+-/
+
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
 open LeanVM.Core

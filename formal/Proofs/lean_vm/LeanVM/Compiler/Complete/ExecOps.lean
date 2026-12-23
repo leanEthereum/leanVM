@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Compiler.Complete.ExecFin
 
+/-!
+# A placed instruction, tracked
+
+The walk's invariant carries through one placed instruction and the core atoms it computes.
+-/
+
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec

@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Compiler.Complete.ExecIteRun
 
+/-!
+# `main`'s end
+
+`ts_halt`: the tracked run of the `SET` of the halting word and of the closing jump ends in the final registers.
+-/
+
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec

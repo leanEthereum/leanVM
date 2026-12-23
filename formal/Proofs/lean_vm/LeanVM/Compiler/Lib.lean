@@ -21,3 +21,9 @@ public import LeanVM.Parameters.Generator
 public import Mathlib.Algebra.Order.BigOperators.Group.List
 public import Mathlib.Algebra.GroupWithZero.Idempotent
 public import Mathlib.Algebra.CharP.Two
+
+/-!
+# The back end's library
+
+Imports only: what every proof of the back end reads of Mathlib and of the field.
+-/
