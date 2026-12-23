@@ -315,8 +315,6 @@ theorem fill_tramp {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hjob : FillJ
 
 end
 
-end
-
 /-- **`drain` on a fill's job, with the blocks it keeps**: `fill_drain`'s contract with `FillValN` in place of
 `FillVal`. `fill_drain` proves all of it but the kept blocks' clause (`NewLiveIn` of the job's heap), which the pool's
 contract for linearizable jobs gives once its post lifts the claims' `NewLiveIn` (lane B, a-absorbsegs: `drain`'s
@@ -329,5 +327,7 @@ def FillDrainSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop 
         FillDrainPre rt S T tbs off cell kind y a Bf σ lines m)
       (fun m m' ↦ DispPost (S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) Bf rt σ T tbs
         off lines (FillValN kind a T) m m')
+
+end
 
 end ProverAsm.Layout.TableFill
