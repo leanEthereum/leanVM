@@ -123,6 +123,12 @@ cache_get() {
 }
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
+# Whether the guest's committed hashes, `$1` before the guest was compiled, were this tree's.
+hashes() { cat ../guests/lean_ethereum.digest; }
+pinned() {
+  [ "$(hashes)" = "$1" ] || fail "guests/lean_ethereum.digest did not have the hashes of this tree's guest: commit it as it now is"
+}
+
 # The files derived from the guest (the root `.gitignore`), once per run, before the first build that reads
 # them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`, from the compiled
 # guest `guest-artifact` writes, which builds the Lean back end and the Lean guest). The
@@ -136,7 +142,8 @@ regen() {
   # The regenerated files of an earlier run with the same inputs (`regen-cache.py`): CI sets
   # `REGEN_CACHE_DIR` and `REGEN_CACHE` (`restore` or `save`); locally neither is set, so the
   # regeneration always runs. The key is computed first, so that `save` files the outputs under the inputs.
-  local key=""
+  local key="" committed
+  committed=$(hashes)
   if [ -n "${REGEN_CACHE_DIR:-}" ] && [ -d "$REGEN_CACHE_DIR" ]; then
     key=$(python3 -I Proofs/lean_vm/scripts/regen-cache.py key) || key=""
   fi
@@ -155,6 +162,7 @@ regen() {
       marked early early >> "$log/early.out" 2>&1 &
     fi
     wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
+    pinned "$committed"
     if [ -n "$key" ] && [ "${REGEN_CACHE:-}" = save ]; then
       python3 -I Proofs/lean_vm/scripts/regen-cache.py save "$REGEN_CACHE_DIR" "$key" || echo "regen cache: not saved" >&2
     fi
@@ -165,7 +173,10 @@ export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-artifact, then guest-export)"
-  Proofs/lean_vm/scripts/guest-artifact
+  local committed
+  committed=$(hashes)
+  Proofs/lean_vm/scripts/guest-artifact --digest
+  pinned "$committed"
   cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml \
     --target-dir Proofs/lean_vm/scripts/target
   capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm

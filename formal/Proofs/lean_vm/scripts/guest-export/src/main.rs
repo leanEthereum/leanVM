@@ -8,6 +8,11 @@
 //! `guest-export <lean_vm dir> --placeholders K [--check]` writes only what the Lean back end compiles the guest from,
 //! the guest's configuration `Placeholders.lean` (`placeholder_map` at the log size `K`), reading nothing of the
 //! compiled guest.
+//!
+//! `guest-export <lean_vm dir> --sources` prints the hash of the sources the guest is compiled from.
+
+#[path = "../../../../../../crates/aggregation/guest_sources.rs"]
+mod guest_sources;
 
 use leanvm_guest_export::lean_export;
 use std::collections::BTreeSet;
@@ -19,7 +24,7 @@ fn main() {
         lean_export::guest_diff::run();
         return;
     }
-    const USAGE: &str = "usage: guest-export <lean_vm dir> [--placeholders K] [--check]";
+    const USAGE: &str = "usage: guest-export <lean_vm dir> [--placeholders K | --sources] [--check]";
     let check = args.iter().any(|a| a == "--check");
     let placeholders = args
         .iter()
@@ -32,6 +37,11 @@ fn main() {
         .map(|(_, a)| a)
         .expect(USAGE);
     let root = Path::new(root);
+    if args.iter().any(|a| a == "--sources") {
+        let leanvm = root.join("../../..");
+        println!("{}", guest_sources::hash(&leanvm, &guest_sources::files(&leanvm)));
+        return;
+    }
 
     let files = if let Some(kbc) = placeholders {
         lean_export::config::files(kbc)

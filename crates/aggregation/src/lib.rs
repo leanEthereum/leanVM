@@ -26,8 +26,8 @@
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode
 //! size, and here the inner bytecode is this one. Its digest does not need a
 //! fixed point, riding the statement instead of the code. The compiled guest
-//! (`guests/lean_ethereum.compiled`) is not committed: `build.rs` writes it with
-//! `formal/Proofs/lean_vm/scripts/guest-artifact`, or downloads it without Lean, and [`unified_guest`] loads it
+//! (`guests/lean_ethereum.compiled`) is not committed: `build.rs` downloads it, or compiles it with
+//! `formal/Proofs/lean_vm/scripts/guest-artifact` when its Lean sources changed, and [`unified_guest`] loads it
 //! once its bytes have the committed digest (`guests/lean_ethereum.digest`).
 //!
 //! One fixed polynomial, the stacked bytecode, is too

@@ -10,15 +10,15 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
-/// Keccak-256 of the [`ARTIFACT`]'s bytes, in hexadecimal: the one guest every prover and verifier of this tree loads,
-/// and by which `build.rs` downloads it without Lean. `formal/Proofs/lean_vm/scripts/guest-artifact --digest` writes
-/// it, and CI checks that it is the tree's.
+/// The line `guest`, Keccak-256 of the [`ARTIFACT`]'s bytes in hexadecimal: the one guest every prover and verifier of
+/// this tree loads. The line `sources` is the hash of what it is compiled from, which `build.rs` reads.
+/// `formal/Proofs/lean_vm/scripts/guest-artifact --digest` writes both, and CI checks that they are the tree's.
 const DIGEST: &str = include_str!("../../../guests/lean_ethereum.digest");
 
 /// The guest compiled by the back end written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`), at the fixed point on
 /// its own size: a `placeholders` line (the digest of the [`placeholder_lines`] it was compiled at), then the program in
 /// `isa`'s line format, source lines included, which a failure report names.
-/// `formal/Proofs/lean_vm/scripts/guest-artifact` writes it (`build.rs` runs it), and it is not committed.
+/// `formal/Proofs/lean_vm/scripts/guest-artifact` writes it, and it is not committed: `build.rs` finds it.
 pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"));
 
 /// The aggregation bytecode: the one fixed program every node proves, and whose stacked bytecode every node's
@@ -56,7 +56,11 @@ pub(super) fn hex(bytes: &[u8]) -> String {
 
 /// The program of the artefact `text`, once its bytes have the committed digest.
 pub(super) fn load(text: &str) -> Result<Program, String> {
-    let (digest, committed) = (hex(&hash(text.as_bytes())), DIGEST.trim());
+    let digest = hex(&hash(text.as_bytes()));
+    let committed = DIGEST
+        .lines()
+        .find_map(|line| line.strip_prefix("guest "))
+        .unwrap_or("nothing");
     if digest != committed {
         return Err(format!(
             "not the guest of this tree: its Keccak-256 is {digest}, and `guests/lean_ethereum.digest` says {committed}; \

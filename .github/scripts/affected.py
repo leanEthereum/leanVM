@@ -65,7 +65,7 @@ RULES = [
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/Proofs/lean_vm_asm/TCB\.md", {"vm_asm"}, None),
     (r"formal/.*\.md", NONE, None),
-    # What the compiled guest the Rust loads is compiled from (`crates/aggregation/build.rs`'s `INPUTS` and `lean_sources`): the Lean
+    # What the compiled guest the Rust loads is compiled from (`crates/aggregation/guest_sources.rs`): the Lean
     # guest, its language, the Lean back end, `cli/GuestArtifact.lean` and what they import, and `guest-artifact`. The
     # statement's bytecode is exported from it, and `Spec/Verifier/Parameters.lean` is read by `crates/verifier`'s test
     # `whir_table` too.

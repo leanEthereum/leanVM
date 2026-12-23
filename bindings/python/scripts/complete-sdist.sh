@@ -7,7 +7,7 @@
 #   script takes as is in a tree without `formal/Proofs/lean_vm`, so pip builds the sdist without
 #   Lean. It is the file LEANVM_GUEST_ARTIFACT names, else the checkout's
 #   guests/lean_ethereum.compiled, written from this tree by
-#   formal/Proofs/lean_vm/scripts/guest-artifact (a build of `aggregation` runs it).
+#   formal/Proofs/lean_vm/scripts/guest-artifact (a build of `aggregation` leaves it there).
 # - .cargo/config.toml, a copy of bindings/.cargo/config.toml: the portable x86_64 baseline with
 #   AVX2 and PCLMULQDQ, without which a wheel built from the sdist has neither and proves slowly.
 #   At the sdist's root, it applies to the build that pip runs there.

@@ -64,16 +64,13 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(select("formal/Proofs/lean_vm/LeanVM/Guest/Memory.lean"), {"lean_vm", "vm_asm"})
 
     def test_every_input_of_the_compiled_guest_selects_its_readers(self):
-        # `crates/aggregation/build.rs` rebuilds the compiled guest when one of these changes; CI compiles it in the
+        # `crates/aggregation/build.rs` compiles the guest again when one of these changes; CI compiles it in the
         # Rust jobs' `guest-artifact` job.
-        with open(os.path.join(ROOT, "crates/aggregation/build.rs"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "crates/aggregation/guest_sources.rs"), encoding="utf-8") as f:
             inputs = re.search(r"const INPUTS: &\[&str\] = &\[(.*?)\];", f.read(), re.S)[1]
         for path in re.findall(r'"([^"]+)"', inputs):
-            if os.path.isdir(os.path.join(ROOT, path)):
-                path = next(os.path.relpath(os.path.join(d, n), ROOT) for d, _, ns in os.walk(os.path.join(ROOT, path))
-                            for n in ns)
             self.assertLessEqual(READERS, select(path), path)
-        # and the Lean modules it is compiled by (`lean_sources`)
+        # and the Lean modules it is compiled by (`add_module`)
         todo, seen = ["formal/Proofs/lean_vm/cli/GuestArtifact.lean"], set()
         while todo:
             path = todo.pop()

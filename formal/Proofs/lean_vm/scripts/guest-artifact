@@ -4,8 +4,8 @@
 # on its own size.
 #
 #   scripts/guest-artifact               # write
-#   scripts/guest-artifact --digest      # also write the artefact's digest, `guests/lean_ethereum.digest`
-#                                        # (committed)
+#   scripts/guest-artifact --digest      # also write `guests/lean_ethereum.digest` (committed): the artefact's hash
+#                                        # and that of the sources it is compiled from
 #   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders, the artefact or (with
 #                                        # --digest) the digest is stale
 #   scripts/guest-artifact --jobs N      # the Lean build's job cap (lake-build.py's --jobs)
@@ -15,16 +15,15 @@
 # export the placeholders at the artefact's current size K (`guest-export --placeholders K`), elaborate and compile the
 # guest in Lean, and when the program does not have 2^K slots (exit 3, `log size N`), export at N and compile again.
 # Run from anywhere; it works in lean_vm. `scripts/regen-guest.sh` runs it with `--digest` before `guest-export`, which
-# then exports the artefact as the statement's program, and `crates/aggregation/build.rs` runs it without, when a file
-# the artefact is compiled from changed: the artefact is not committed, its digest is, so a build whose guest
-# changed without a regeneration refuses the artefact (`unified_guest`), and one without Lean downloads it.
+# then exports the artefact as the statement's program. `crates/aggregation/build.rs` runs it with `--digest` when the
+# sources are not those of the committed hash, and without when they are and the artefact cannot be downloaded.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check=() jobs=() digest=()
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
-    --digest) digest=(--digest ../../../guests/lean_ethereum.digest) ;;
+    --digest) digest=(--digest) ;;
     --jobs) jobs+=(--jobs "$2"); shift ;;
     --mem) jobs+=(--mem "$2"); shift ;;
     *) echo "usage: scripts/guest-artifact [--digest] [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
@@ -41,6 +40,12 @@ capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || 
 # The target directory is named: a cargo that runs this (`crates/aggregation/build.rs`) holds the lock of the one the
 # user's configuration may set.
 cargo build --release --manifest-path scripts/guest-export/Cargo.toml --target-dir scripts/target
+# Before the compilation: an edit made during it leaves the hash of the sources before the edit, so the next build
+# compiles again.
+if [ ${#digest[@]} -gt 0 ]; then
+  sources=$(scripts/target/release/guest-export . --sources)
+  digest+=(../../../guests/lean_ethereum.digest "$sources")
+fi
 # The iteration starts at the artefact's size, or, without one (it is not committed), at the
 # guest's log size when this was written: any start reaches the fixed point.
 size=

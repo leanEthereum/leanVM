@@ -52,8 +52,8 @@ jobs:
     with:
       cold: ${{ inputs.cold == true }}
 
-  # The compiled guest as an asset of the release `guest-artifacts`, named by its digest, which a build without Lean
-  # downloads (`crates/aggregation/build.rs`). A manual run on a branch publishes the branch's.
+  # The compiled guest as an asset of the release `guest-artifacts`, named by its digest, which a build downloads
+  # (`crates/aggregation/build.rs`). A manual run on a branch publishes the branch's.
   publish-guest:
     name: Publish the compiled guest
     needs: guest-artifact
@@ -71,11 +71,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=guests/lean_ethereum-$(cat guests/lean_ethereum.digest).compiled
+          file=guests/lean_ethereum-$(sed -n 's/^guest //p' guests/lean_ethereum.digest).compiled
           mv guests/lean_ethereum.compiled "$file"
           gh release view guest-artifacts > /dev/null ||
             gh release create guest-artifacts --prerelease --latest=false --title "Compiled guests" \
-              --notes "The aggregation guest compiled by Lean, by digest: a build of leanVM without Lean downloads the one its tree names."
+              --notes "The aggregation guest compiled by Lean, by digest: a build of leanVM downloads the one its tree names."
           GITHUB_REF_NAME=guest-artifacts sh .github/scripts/attach-release-assets.sh "$file"
 
   # The runner has no Lean. A pull request's guest is not published: its build finds the file in `guests/`. The other

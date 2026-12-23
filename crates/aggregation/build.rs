@@ -1,39 +1,19 @@
 //! The guest the prover loads, `guests/lean_ethereum.compiled`, is the Lean back end's compilation of the Lean guest
-//! (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`) at the fixed point on its own size, and it is not committed: this
-//! script writes it with `formal/Proofs/lean_vm/scripts/guest-artifact` when a file it is compiled from changed since
-//! the last build, or takes the file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree. A source
-//! package without the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the artefact in
-//! `guests/`, and it is taken as is. `unified_guest` checks its digest when it loads it, wherever it is from.
+//! (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`) at the fixed point on its own size, and it is not committed.
+//! `guests/lean_ethereum.digest` is: the hash of the compiled guest and that of the sources it is compiled from
+//! (`guest_sources.rs`). While the tree's sources have that hash, this script takes the file in `guests/` if it is the
+//! pinned one, else downloads it from the release CI publishes it to (`rust.yml`'s `publish-guest`), else compiles it.
+//! Once they differ, it compiles the guest and writes both hashes, to commit with the edit. Compiling is
+//! `formal/Proofs/lean_vm/scripts/guest-artifact`, which needs Lean.
 //!
-//! Without Lean, the artefact is the one whose digest is committed (`guests/lean_ethereum.digest`), downloaded from the
-//! release CI publishes it to (`rust.yml`'s `publish-guest`). So an edit to the guest has no effect without Lean.
+//! `LEANVM_GUEST_ARTIFACT` names a file to take instead, written by that script from the same tree. A source package
+//! without the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the file in `guests/`,
+//! and it is taken as is. `unified_guest` checks the hash of the guest it loads, wherever it is from.
 
-use std::collections::BTreeSet;
+mod guest_sources;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// What the artefact is compiled from, less the Lean modules (`lean_sources`) and the placeholders, constants of this
-/// crate and of those below it: those would run the Lean build at each edit of the Rust, and `unified_guest` refuses an
-/// artefact compiled at others.
-const INPUTS: &[&str] = &[
-    "formal/Proofs/lean_vm/scripts/guest-artifact",
-    "formal/Proofs/lean_vm/scripts/guest-export",
-    "formal/Proofs/lean_vm/scripts/Cargo.toml",
-    "formal/Proofs/lean_vm/scripts/Cargo.lock",
-    "formal/Proofs/lean_vm/lakefile.toml",
-    "formal/Proofs/lean_vm/lake-manifest.json",
-    "formal/Proofs/lean_vm/lean-toolchain",
-    "guests/lean_ethereum.compiled",
-    "guests/lean_ethereum.digest",
-];
-
-/// The source directories of the Lean packages of this repository that the Lean back end is written in.
-const LEAN_PACKAGES: &[&str] = &[
-    "formal",
-    "formal/Proofs/fast",
-    "formal/Proofs/common",
-    "formal/Proofs/lean_vm",
-];
 
 /// Where CI publishes each compiled guest, as `lean_ethereum-<digest>.compiled`.
 const PUBLISHED: &str = "https://github.com/leanEthereum/leanVM/releases/download/guest-artifacts";
@@ -67,25 +47,7 @@ fn main() {
             path
         }
         None => {
-            for input in INPUTS {
-                println!("cargo:rerun-if-changed={}", root.join(input).display());
-            }
-            let mut sources = BTreeSet::new();
-            lean_sources(
-                &root,
-                root.join("formal/Proofs/lean_vm/cli/GuestArtifact.lean"),
-                &mut sources,
-            );
-            for source in sources {
-                println!("cargo:rerun-if-changed={}", source.display());
-            }
-            match lean_bin() {
-                Some(bin) => write_artifact(&root, bin),
-                None => {
-                    warn_edited(&root);
-                    fetch_artifact(&root)
-                }
-            }
+            pinned_artifact(&root);
             root.join("guests/lean_ethereum.compiled")
         }
     };
@@ -95,24 +57,40 @@ fn main() {
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", artifact.display());
 }
 
-/// Adds to `found` the Lean module `file` and those of [`LEAN_PACKAGES`] it imports.
-fn lean_sources(root: &Path, file: PathBuf, found: &mut BTreeSet<PathBuf>) {
-    let Ok(text) = std::fs::read_to_string(&file) else {
+/// Leaves in `guests/` the compiled guest of the tree's sources.
+fn pinned_artifact(root: &Path) {
+    let files = guest_sources::files(root);
+    let read = ["guests/lean_ethereum.compiled", "guests/lean_ethereum.digest"];
+    for file in files.iter().map(String::as_str).chain(read) {
+        println!("cargo:rerun-if-changed={}", root.join(file).display());
+    }
+    let pins = std::fs::read_to_string(root.join("guests/lean_ethereum.digest")).unwrap_or_default();
+    let pin = |name| pins.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' '));
+    let sources = guest_sources::hash(root, &files);
+    let (Some(guest), true) = (pin("guest"), pin("sources") == Some(&sources)) else {
+        let bin = lean_bin().unwrap_or_else(|| {
+            panic!(
+                "the compiled guest: its Lean sources are not those guests/lean_ethereum.digest pins, and {NO_LEAN}. \
+                 Undo the edit, or {INSTALL}"
+            )
+        });
+        write_artifact(root, bin, &["--digest"]);
+        println!("cargo:warning=the guest's Lean sources changed: commit guests/lean_ethereum.digest with them");
         return;
     };
-    if !found.insert(file) {
+    let Err(failure) = fetch_artifact(root, guest) else {
         return;
-    }
-    for line in text.lines().filter(|line| line.contains("import ")) {
-        let mut words = line.split_whitespace();
-        let Some(module) = words.find(|word| !["public", "meta", "import", "all"].contains(word)) else {
-            continue;
-        };
-        for package in LEAN_PACKAGES {
-            lean_sources(root, root.join(package).join(module.replace('.', "/") + ".lean"), found);
-        }
+    };
+    match lean_bin() {
+        Some(bin) => write_artifact(root, bin, &[]),
+        None => panic!("the compiled guest: {failure}, and {NO_LEAN}. Connect to the network, or {INSTALL}"),
     }
 }
+
+const NO_LEAN: &str = "Lean or python3, which compile it, is not installed";
+const INSTALL: &str = "install elan (https://github.com/leanprover/elan) and python3 (not on Windows), or set \
+                       LEANVM_GUEST_ARTIFACT to the absolute path of a guests/lean_ethereum.compiled written from this \
+                       tree";
 
 /// `lake`'s directory: on the `PATH`, else elan's default. None without python3, and on Windows: neither can run
 /// `guest-artifact`.
@@ -139,59 +117,39 @@ fn is_pinned(path: &Path, digest: &str) -> bool {
     std::fs::read(path).is_ok_and(|bytes| hex(keccak256::hash(&bytes)) == digest)
 }
 
-/// Warns that uncommitted edits to the guest have no effect.
-fn warn_edited(root: &Path) {
-    const GUEST: &str = "formal/Proofs/lean_vm/LeanVM/Guest/Program";
-    let git = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["status", "--porcelain", "--", GUEST])
-        .output();
-    if git.is_ok_and(|o| !o.stdout.is_empty()) {
-        println!("cargo:warning=Lean or python3 is not installed: the edits to {GUEST} have no effect on this build");
-    }
-}
-
-/// The published artefact of the committed digest, unless `guests/` holds it. It is checked before it takes its name,
-/// so a build beside this one reads a whole file.
-fn fetch_artifact(root: &Path) {
+/// Downloads the published guest of digest `digest`, unless `guests/` holds it. It is checked before it takes its name,
+/// so a build beside this one reads a whole file. It keeps the date it was published at (`-R`), older than this run, or
+/// the next build would run this script again.
+fn fetch_artifact(root: &Path, digest: &str) -> Result<(), String> {
     let guests = root.join("guests");
     let path = guests.join("lean_ethereum.compiled");
-    let digest = std::fs::read_to_string(guests.join("lean_ethereum.digest")).unwrap();
-    let digest = digest.trim();
     if is_pinned(&path, digest) {
-        return;
+        return Ok(());
     }
     let url = format!("{PUBLISHED}/lean_ethereum-{digest}.compiled");
     let download = guests.join(format!("lean_ethereum.compiled.{}", std::process::id()));
     let curl = Command::new("curl")
-        .args(["-fsSL", "--retry", "3", "--connect-timeout", "30", "-o"])
+        .args(["-fsSLR", "--retry", "3", "--connect-timeout", "10", "-o"])
         .arg(&download)
         .arg(&url)
         .output();
-    let failure = match curl {
-        Err(e) => Some(format!("curl does not run: {e}")),
-        Ok(o) if !o.status.success() => Some(String::from_utf8_lossy(&o.stderr).trim().to_string()),
-        Ok(_) if !is_pinned(&download, digest) => Some("the file downloaded has another digest".into()),
+    let result = match curl {
+        Err(e) => Err(format!("curl does not run: {e}")),
+        Ok(o) if !o.status.success() => Err(String::from_utf8_lossy(&o.stderr).trim().to_string()),
+        Ok(_) if !is_pinned(&download, digest) => Err("the file downloaded has another digest".into()),
         // Another build may have put the same file there first.
         Ok(_) => std::fs::rename(&download, &path)
-            .err()
-            .filter(|_| !is_pinned(&path, digest))
-            .map(|e| format!("{}: {e}", path.display())),
+            .or_else(|e| if is_pinned(&path, digest) { Ok(()) } else { Err(e) })
+            .map_err(|e| format!("{}: {e}", path.display())),
     };
     let _ = std::fs::remove_file(&download);
-    if let Some(failure) = failure {
-        panic!(
-            "the compiled guest: Lean or python3 is not installed, guests/lean_ethereum.compiled is not the file of the digest in \
-             guests/lean_ethereum.digest, and downloading {url} failed ({failure}). Either install elan \
-             (https://github.com/leanprover/elan) and python3, and the build compiles the guest (not on Windows), or \
-             set LEANVM_GUEST_ARTIFACT to the absolute path of a guests/lean_ethereum.compiled written from this tree"
-        );
-    }
+    result.map_err(|e| format!("downloading {url} failed ({e})"))
 }
 
-fn write_artifact(root: &Path, bin: PathBuf) {
+/// Compiles the guest into `guests/`, with `lake` in `bin`.
+fn write_artifact(root: &Path, bin: PathBuf, args: &[&str]) {
     let mut cmd = Command::new(root.join("formal/Proofs/lean_vm/scripts/guest-artifact"));
+    cmd.args(args);
     for var in NESTED_CARGO_UNSET {
         cmd.env_remove(var);
     }

@@ -23,10 +23,10 @@ Run from `formal/Proofs/lean_vm`.
   `Cli.fnNames`), and the guest's file and line of each instruction
   (`P` and `L` lines, `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
   `crates/aggregation/src/guest.rs` loads it.
-* `lake exe guest-artifact FILE --digest DIGEST` also writes `DIGEST`, the repository's committed
-  `guests/lean_ethereum.digest`: Keccak-256 of `FILE`'s bytes, in hexadecimal. `guest.rs` loads no other file, and
-  `crates/aggregation/build.rs` downloads that one without Lean. `scripts/regen-guest.sh` passes it,
-  `build.rs` does not, so a build after a change to the guest that was not regenerated refuses the artefact.
+* `lake exe guest-artifact FILE --digest DIGEST SOURCES` also writes `DIGEST`, the repository's committed
+  `guests/lean_ethereum.digest`: a line `guest`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `sources`,
+  `SOURCES`, the hash of what the guest is compiled from (`guest-export --sources`). `guest.rs` loads no other `FILE`,
+  and `crates/aggregation/build.rs` compiles the guest again once its sources have another hash.
 * With `--check` it writes nothing and fails when `FILE` (or `DIGEST`) differs.
 
 The guest is compiled at the fixed point on its own size: its placeholders are computed for a log
@@ -43,7 +43,7 @@ namespace GuestArtifact
 def hex (d : Digest256) : String :=
   String.ofList ((KeccakHash.digestBytes d).flatMap fun b => [(b.toNat / 16).digitChar, (b.toNat % 16).digitChar])
 
-def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UInt32 := do
+def run (file : String) (digest : Option (String × String)) (checkOnly : Bool) : IO UInt32 := do
   let fns ← match LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program with
     | .ok fns => pure fns
     | .error e => throw (IO.userError s!"the guest does not elaborate: {e}")
@@ -60,7 +60,8 @@ def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UIn
     throw (IO.userError s!"the guest's {c.size} slots exceed the ISA's")
   let text := s!"placeholders {Placeholders.digest}\n" ++ render c (fnNames (fns.map (·.1))) ++ renderLines lines
   let outputs : List (System.FilePath × String) :=
-    (file, text) :: digestFile.toList.map (·, hex (KeccakHash.keccak256 text.toUTF8.toList) ++ "\n")
+    (file, text) :: digest.toList.map fun (digestFile, sources) =>
+      (digestFile, s!"guest {hex (KeccakHash.keccak256 text.toUTF8.toList)}\nsources {sources}\n")
   let stale ← sync "scripts/guest-artifact --digest" checkOnly outputs
   IO.println s!"{file}: {c.code.size} instructions in {c.fns.size} functions, size 2^{logSize}, \
     main frame {c.mainFrame}"
@@ -72,7 +73,7 @@ def main (args : List String) : IO UInt32 := do
   let checkOnly := args.contains "--check"
   match args.filter (· != "--check") with
   | [file] => GuestArtifact.run file none checkOnly
-  | [file, "--digest", digest] => GuestArtifact.run file (some digest) checkOnly
+  | [file, "--digest", digest, sources] => GuestArtifact.run file (some (digest, sources)) checkOnly
   | _ =>
-      IO.eprintln "usage: guest-artifact FILE [--digest DIGEST] [--check]"
+      IO.eprintln "usage: guest-artifact FILE [--digest DIGEST SOURCES] [--check]"
       return 2
