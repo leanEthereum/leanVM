@@ -49,7 +49,7 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
       (AtLoop (shape isXor) B) g st) :
     Eventually (step1 Host.exe) (fun st' => Done (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
       ∃ g', At2 k B.m0 8 (OutB B.S ProverAsm.Contract.Layout.FillJobArith.frameSize B.σ0 B.T B.lines B.m0) (fun _ _ => False) rowC
-        (AtRow isXor B) g' st') st := by
+        (AtRow isXor B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow⟩ := hA.p
   have hc : (shape isXor).IsCut loopC = true := by cases isXor <;> decide
   have hkind : (shape isXor).kind = .arith isXor := rfl
@@ -150,7 +150,7 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
         rw [e23]
         exact Block.U6At.agree hsr'.1 fun i hi => leaf_reads hpre hS8 hc hA hm f2' (hsr'.2 i hi),
       by show NoWrap (g' 23) 24; rw [e23]; exact hnwR,
-      by show ∀ i < 24, B.a.reads (g' 23 + _); rw [e23]; exact hsr'.2⟩⟩)
+      by show ∀ i < 24, B.a.reads (g' 23 + _); rw [e23]; exact hsr'.2⟩, rfl⟩)
   · -- the aliases: the chunk's `Vec`, the row
     simp only [rowC, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl

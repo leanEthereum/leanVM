@@ -69,8 +69,20 @@ def NextTF [Kraken.Labels] (K : Sites) (B : Blk) (s : Nat) (R : Nat → Prop) (k
     (∀ q ∈ nl, g' q.1 = q.2.eval E) → (∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) → K.TF B j (s + 1) g' d'
 
 section
-variable [Host] {code : List Directive} {sh : Shape} {K : Sites} {k : Nat} {B : Blk}
+variable [Host] {code : List Directive} {sh : Shape} {K : Sites} {k : Nat} {B : Blk} {A : Cut2}
   {g : Nat → BitVec 64} {st : MachineState}
+
+/-- `TABLES`' buffers at a `TABLES[0][x]` load, whose region 7 is `TABLES[0]`: kept (40), and set (41). -/
+theorem tIs_lo (hL : LoCut sh A) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k B.m0 8 (OutB B.S sh.frameSize B.σ0 B.T B.lines B.m0) H A P g st) {σ : List (Nat × Sym)}
+    (hk : svKeep σ [40] = true) (h : svIs σ [(41, .load 5 32 8)] = true) :
+    gOf σ (A.envAt k g st.data) 40 = (A.envAt k g st.data).load 5 8 8 ∧
+      gOf σ (A.envAt k g st.data) 41 = (A.envAt k g st.data).load 5 32 8 := by
+  refine ⟨(gOf_svKeep hk (List.mem_singleton_self _)).trans ?_, gOf_svIs h (List.mem_singleton_self _)⟩
+  have hal : (A.envAt k g st.data).load 5 8 8 = (A.envAt k g st.data).base 7 + BitVec.ofInt 64 0 :=
+    hA.m.aliases (.load 5 8 8) 7 0 (alias_of hL.2.2.2.2.1 (by simp [siteAl, List.lookup]; rfl))
+  rw [hal, ofInt_zero, BitVec.add_zero, base_of (v := 40) (n := 524288) (by rw [hL.2.1]; rfl)]
+  rfl
 
 /-- **From a cut with site `s`'s value, `gpow`'s length tested `≤` the next index**: site `s + 1`'s start. -/
 theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat}
