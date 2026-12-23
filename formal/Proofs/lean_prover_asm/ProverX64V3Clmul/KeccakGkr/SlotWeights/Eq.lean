@@ -318,7 +318,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     -- The workers' array, and so the fixed shared bytes, are the entry's.
     have harr0 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q →
         st2.data.dmem.get? q = m0.dmem.get? q := fun hT q hq ↦
-      (harr hT q hq).trans (hso1 q fun hf ↦ hpre.stackX q (frame_scratchRet hstk hf)
+      (harr.1 hT q hq).trans (hso1 q fun hf ↦ hpre.stackX q (frame_scratchRet hstk hf)
         (Mle.FillTab.Disp.shared_of_array hT hq))
     -- `buf`'s bytes were the runtime's or unmapped at the entry.
     have hown0 : ∀ i < 24 * nOf sh c, σ.own (buf + BitVec.ofNat 64 i) ∨

@@ -317,7 +317,7 @@ theorem savedAt_off : ∀ q ∈ savedAt, 6544 ≤ q.2 ∧ q.2 + 8 ≤ 6592 := by
 
 /-- `powers`' buffer is less than `2^63` bytes. -/
 theorem In.pbuf_lt (I : In rt S σ s m0 pbuf σc d) (hn : 0 < nOf m0) : 192 * nOf m0 < 2 ^ 63 :=
-  (I.fr.2.2.1.2.2 _ (I.plive hn)).2.2.2
+  (I.fr.2.2.1.2.2 _ (I.plive hn)).2.2.2.1
 
 /-- A byte of `powers`' elements is in its buffer, not the runtime's. -/
 theorem In.pel_byte (I : In rt S σ s m0 pbuf σc d) {j i : Nat} (hj : j < 8 * nOf m0) (hi : i < 24) :
