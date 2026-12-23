@@ -707,6 +707,15 @@ def HeapAt (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 6
 def AgreeJH (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d d' : DataMem) : Prop :=
   ∀ p, J p ∨ HeapAt H d p → d.get? p = d'.get? p
 
+/-- **`Same` survives one write of both sides**: from `d` and `e` the same up to `Same`, memories `d'` and `e'`
+that differ from them only in the bytes `R`, and agree there, are the same up to `Same`, for `R` off `J` and off
+the heap's blocks in `d` and `e`. `DeepPass::in_place` writes the window (`run_layers`, unless deferred) before
+each sink call, so a claim's memory and the sink's effects so far differ by `Same` and that write. -/
+def SinkJob.SameWrite (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  ∀ (R : BitVec 64 → Prop) d e d' e', j.Same d e → SameOutside d d' R → SameOutside e e' R →
+    (∀ p, R p → d'.get? p = e'.get? p) → (∀ p, R p → ¬ J p ∧ ¬ HeapAt H d p ∧ ¬ HeapAt H e p) →
+    j.Same d' e'
+
 /-- **The sink's job composes**: the laws of its model that let one claim call the sink on several blocks in a
 row (`SinkSeq.of_composes`), for its bytes `J`, its heap `H` and the bytes `A` where its effect places the
 blocks it allocates. The footprints are `J` and the heap's blocks, as `ConfinedB`'s, `InvFrame`'s and
@@ -718,6 +727,8 @@ blocks it allocates. The footprints are `J` and the heap's blocks, as `ConfinedB
 - `inv`, `notDone`, `fits`, `pre`: `Inv`, a block not done, its fit and its `Pre` read only `J` and the heap's
   blocks (`InvFrame`, without the change of mapping, which a call's frame does not keep); `invSame`,
   `notDoneSame`, `fitsSame`, `preSame`: `Same` keeps them (`InvSame`, `ReadySame`);
+- `sameWrite`: `Same` survives one write of both sides off `J` and the heaps (`SinkJob.SameWrite`), which
+  `UpToBlocks`'s `agree` does not give: only the model knows that its renaming ignores those bytes;
 - `step`: `Same`'s renaming composes with a call's frame (`UpToBlocks`'s `congr` and `agree`, the call's frame
   `F` and the bytes `G` off `J` and the heaps' blocks), from a call memory with the call's `Pre` (the Merkle
   builder's `Pre` places its flags' block in the region its `Same` renames). From `m`, which is the effects `e`
@@ -740,6 +751,7 @@ structure SinkJob.Composes (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem �
   fitsSame : ∀ d d', j.Same d d' → ∀ k f n, j.Fits k f n d → j.Fits k f n d'
   pre : ∀ d d', AgreeJH J H d d' → ∀ f xs, j.Pre f xs d → j.Pre f xs d'
   preSame : ∀ d d', j.Same d d' → ∀ f xs, j.Pre f xs d → j.Pre f xs d'
+  sameWrite : j.SameWrite J H
   step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
     (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
     SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
@@ -891,7 +903,7 @@ The sink's job is ready for the window (`SinkJob.Ready`, each block handed its f
 of the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack (`scratchRet`, which holds
 `transform`'s frame: the epilogue's and the plan's writes there) and from what `transform` writes outside its frame
 (`transformWrites`): the result, the window's words (the rows `transform` hands the sink there), the source and
-the dispatcher's `IN_TASK` byte, and its calls on blocks of that
+the dispatcher's `IN_TASK` byte; `J` is mapped (the sink's calls read and write it), and its calls on blocks of that
 size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch, its
 thread-local memory `Free` the workers' scratch cells alone, not their lines: an old line is the runtime's
 memory, and a line a claim regrows, or a block a claim allocates and keeps (even at an old line's address),
@@ -961,7 +973,8 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
       (a.windowRows / 2 ^ k) ∧
     HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧
-    HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
+    HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    ∀ p, J p → (m.dmem.get? p).isSome
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -969,12 +982,14 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 always set on a window of half the domain (`windowRows < 2^N`); the
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
-`blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
-what code that dispatches may write (`DispatchPostAt`, the workers' scratches ending with `lines'`), and the
-source's 32 bytes at R8 (`a.src`: `Source` is moved into `transform` by value, a copy the caller makes and
+`blockLog T`), in some order, and memory those calls' effects up to `Same`, but for what code that dispatches
+may write (`DispatchPostAt`, the workers' scratches ending with `lines'`) and what `transform` writes outside its
+frame (`transformWrites`, the list `TransformPre` keeps `J` off): the result, the window, the source's 32 bytes
+at R8 (`a.src`: `Source` is moved into `transform` by value, a copy the caller makes and
 passes by address, and the code writes it: directive 428 its tag `1`, `InPlace`, after the transpose,
 directive 469 its tag `0`, `Replicas`, as the first gathered pass takes it, and directives 857 to 859 the
-source `replicate` leaves, the tag and the words from `8`); the
+source `replicate` leaves, the tag and the words from `8`) and the dispatcher's `IN_TASK` byte, which the last
+dispatch leaves clear (`0`, as `for_each_chunk` asserts at the next); the
 job's heap `H` in place there (`JobHeap` at `lines'`, as the drain's post states it: live, none of the runtime's
 and no byte of a worker's scratch, so no block the sink's calls allocated and keep is a new scratch line, whose
 bytes the dispatch's frame does not keep); the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for
@@ -988,13 +1003,13 @@ window. The window rebuilds from the lanes (`TransformPre`), so the plan fuses r
 def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (m m' : MachineData) :
     Prop :=
-  let len := a.windowRows * a.numNtts
   let res := reg m .rdi
   let k := a.blockLog T
   ∃ σ' lines', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
     j.Same d (sinkRun j.eff a.N a.start a.numNtts k a.lane bs m.dmem) ∧
     DispatchPostAt rt S σ σ' pool wp cell T sc
-      (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p ∨ InRange a.src 32 p) d lines' m m' ∧
+      (InRegions (transformWrites m a sc)) d lines' m m' ∧
+    WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
     JobHeap σ' T sc.tbs sc.off lines' H m'.dmem ∧ UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
     UsizeAt m'.dmem (off res 24) deep ∧ UsizeAt m'.dmem (off res 32) maxG ∧ a.start ≤ deep ∧ deep ≤ a.N ∧
     BytesAt m'.dmem (off res 40) [if deferred = true then 1 else 0] ∧
@@ -1004,12 +1019,21 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
         (if deferred = true then beforeDeepAt a.N a.start deep a.lane (a.firstRow + r) l
           else codewordAt a.N a.start a.lane (a.firstRow + r) l).toBytes
 
+/-- **`transform`'s stack fits its sink's**, `S` bytes for `transform` and `Ss` for the sink: below `transform`'s
+entry RSP, the dispatch kit's frame (`624` bytes of `transform`'s frame and the `16` below them where the kit's
+frame starts, `Ntt.Transform.Sites.kfsz = 640`); the return address of `drain`'s call and `drain`'s frame
+(`8 + drainFrame`, `DispKit`'s `KitAt.sd`); then a claim's trampoline, whose sink call takes `160` bytes above the
+sink's stack in `DeepPass::in_place`'s closure (`DeepInPlaceSpec`, the most of the three jobs that call the sink:
+`hand_over`'s closure takes `32`, `HandOverSpec`). -/
+def TransformFits (S Ss : Nat) : Prop := Ss + 160 + (8 + drainFrame) + 640 ≤ S
+
 /-- **`transform`'s contract**, for a lane-major message and a sink, on a pool of `T` threads whose dispatcher's
 `WORKER_ID` is at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`: for a sink
 that meets its contract (with `Ss` bytes of stack, the job's bytes `J` and heap `H`) and whose calls keep its
 invariant, its done blocks and the other aligned blocks' fit and `Pre` (`SinkJob.Steps`), and whose calls compose
 (`SinkJob.Composes`, with the bytes `A` where its model places the blocks it allocates apart from the window's
-words, which a claim hands the sink and its effect must keep). Among `transform`'s
+words, which a claim hands the sink and its effect must keep), with a stack that fits the sink's (`TransformFits`).
+Among `transform`'s
 obligations toward the sink's contract: each call hands the sink its block's finished rows (its `Pre`), in the
 window or the calling worker's scratch line, off the calling worker's stack, none of the runtime's, apart from
 its GOT slots and from `J` (`SinkSpec`'s rows clauses); the pool's trampoline gives the stack, `J` and `H`
@@ -1018,6 +1042,7 @@ def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off 
   ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H A, sc.tbs 0 = tb → sc.off = off →
     SinkSpec rt Ss a.sink j J H →
     j.Steps → j.Composes J H A → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ A p) →
+    TransformFits S Ss →
     SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J H)
       (TransformPost rt S σ T pool wp cell sc a j H)
 

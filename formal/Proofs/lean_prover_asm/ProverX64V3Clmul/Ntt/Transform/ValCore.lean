@@ -263,7 +263,7 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
     (hX : ∀ q, X q → scratch c.m0 c.S q ∨ c.Wr q) : c.HeapAt σ' lines' d' := by
   obtain ⟨e, hD, -, -, -⟩ := hd
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, hHR, -, hHI, hSOL⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, hHR, -, hHI, hSOL, -⟩ := h.pre
   have nrt : ∀ q, c.Safe q → ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
     rintro q hq (h1 | h1 | ⟨i, hi, h1⟩)
     · exact hq.own h1
@@ -363,13 +363,14 @@ theorem Pre.win_apart (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.
   exact not_both_of_apart hap hres.1 hwr.1 hr hq
 
 /-- **At the return**: the facts so far, the sink called on the plan's blocks `bs`, the window holding its final
-rows, the result's words written and memory since changed only in the frame and the result: `TransformPost`. -/
+rows, the result's words written, `IN_TASK` clear and memory since changed only in the frame and the result:
+`TransformPost`. -/
 theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     {d m' : MachineData} (hd : c.DoneAt bs σ' lines' d) (hJH : c.HeapAt σ' lines' d)
     (hbs : Blocks c.a.firstRow c.a.windowRows c.kL bs) (hw : c.WinAt c.final d.dmem)
     (hsv : Saved c.m0 m') (hdf : m'.df = false) (hk : Kept d.dmem m'.dmem)
     (hs : SameOutside d.dmem m'.dmem fun p ↦ scratch c.m0 c.S p ∨ InRange (reg c.m0 .rdi) 48 p)
-    (hres : c.ResWords m'.dmem) :
+    (hres : c.ResWords m'.dmem) (hit : WordAt m'.dmem (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0) :
     TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 m' := by
   have hX : ∀ q, (scratch c.m0 c.S q ∨ InRange (reg c.m0 .rdi) 48 q) → scratch c.m0 c.S q ∨ c.Wr q :=
     fun q hq ↦ hq.imp_right fun h1 ↦ .inl h1
@@ -377,7 +378,8 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
   obtain ⟨e, hD, hSame, hSO, -⟩ := hd.keep h hk hs hX
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -⟩ := h.pre
   obtain ⟨w0, w8, w16, w24, ⟨maxG, w32⟩, w40⟩ := hres
-  refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame, ⟨hD, hsv, hdf, hSO⟩, hJH',
+  refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame,
+    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ wr_tw h⟩, hit, hJH',
     w0, w8, w16, w24, w32, ProverAsm.Model.Ntt.Plan.start_le_deepStart _ _ _ _,
     ProverAsm.Model.Ntt.Plan.deepStart_le _ _ _ _ hsN, w40, fun hf ↦ ?_, fun hlt ↦ h.fuses_of_half hlt,
     fun r hr l hl i hi ↦ ?_⟩
