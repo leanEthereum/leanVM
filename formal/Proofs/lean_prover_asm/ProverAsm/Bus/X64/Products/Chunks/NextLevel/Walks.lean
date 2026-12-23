@@ -10,8 +10,6 @@ public meta import Elf.X64.Sym.Div
 public import Elf.X64.Sym.Cfg.Frame
 public import Bridge.ProverX64V3Clmul.Code.Bus.NextLevelClosure0Closure0
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.NextLevelClosure0Closure0
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.Pool.Basic
 
 /-!
@@ -207,15 +205,15 @@ theorem wE_S1 : wE.S1.reg .rbx = some (.load 1 0 8) ∧ wE.S1.reg .r14 = some (.
     wE.S1.reg .rsp = some (.ptr 0 8) ∧ writesWithin wE.S1 [(0, 8, 12368)] = true ∧
     (∀ i < 8, findWrite 0 (8 + i) wE.S1.mem = some (.reg .rdx, i)) ∧
     ∀ j ∈ saveOffs, ∀ i < 8, findWrite 0 (j.1 + i) wE.S1.mem = some (.reg j.2, i) := by
-  heavy_decide
+  decide +kernel
 
 theorem wH_S1 : wH.S1.reg .rax = some (.un .trunc .W32 lenS) ∧ wH.S1.reg .rdx = some (.lit 0) ∧
     wH.S1.reg .rdi = some wS ∧ wH.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wH_S2 : wH.S2.reg .rax = some lenS ∧ wH.S2.reg .rdx = some (.lit 0) ∧
     wH.S2.reg .rdi = some wS ∧ wH.S2.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem div32_at : slice code 71 1 = [divDir .W32 .rdi] := by decide +kernel
 
@@ -226,36 +224,36 @@ theorem wA_cases : ∀ lv, run code (jumpTable code) [label_23Offset, label_21Of
   intro lv h
   rw [wA] at h
   obtain rfl := Option.some.inj h
-  heavy_decide
+  decide +kernel
 
 theorem wB_cases : ∀ lv, run code (jumpTable code) [label_23Offset, label_21Offset] 72
     (afterDiv 0 1 wH.S1) = some lv → ∀ lf ∈ lv, ACase (cntC, false) lf := by
   intro lv h
   rw [wB] at h
   obtain rfl := Option.some.inj h
-  heavy_decide
+  decide +kernel
 
 theorem wA_ret : ∀ lv, run code (jumpTable code) [label_23Offset, label_21Offset] 48
     (afterDiv 0 1 wH.S2) = some lv → ∀ lf ∈ lv, Ret96 lf.stop = true := by
   intro lv h
   rw [wA] at h
   obtain rfl := Option.some.inj h
-  heavy_decide
+  decide +kernel
 
 theorem wB_ret : ∀ lv, run code (jumpTable code) [label_23Offset, label_21Offset] 72
     (afterDiv 0 1 wH.S1) = some lv → ∀ lf ∈ lv, Ret96 lf.stop = true := by
   intro lv h
   rw [wB] at h
   obtain rfl := Option.some.inj h
-  heavy_decide
+  decide +kernel
 
 theorem wA_S6 : wA.S6.reg .rdi = some curS ∧ wA.S6.reg .rsi = some (.bin .mul .W64 nS (.lit 4)) ∧
     wA.S6.reg .rdx = some (.ptr 0 32) ∧ wA.S6.reg .rcx = some nS ∧ wA.S6.reg .r12 = some nS ∧
     wA.S6.reg .r13 = some dstS ∧ wA.S6.reg .rsp = some (.ptr 0 0) ∧ wA.S6.reg .rbx = some (.ptr 1 0) ∧
     wA.S6.reg .r14 = some (.reg .r14) ∧ wA.S6.mem = [⟨0, 0, 8, .retAddr⟩] := by
-  heavy_decide
+  decide +kernel
 
-theorem wP_S0 : wP.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wP_S0 : wP.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem wP_S1 : wP.S1.reg .rdi = some (.var 41) ∧ wP.S1.reg .rsi = some (.ptr 0 32) ∧
     wP.S1.reg .rdx = some hS ∧ wP.S1.reg .r15 = some hS ∧
@@ -263,13 +261,13 @@ theorem wP_S1 : wP.S1.reg .rdi = some (.var 41) ∧ wP.S1.reg .rsi = some (.ptr 
     wP.S1.reg .rbp = some (.ptr 0 32) ∧ wP.S1.reg .rsp = some (.ptr 0 0) ∧
     wP.S1.reg .rbx = some (.reg .rbx) ∧ wP.S1.reg .r14 = some (.reg .r14) ∧
     writesWithin wP.S1 [(0, 0, 8), (0, 16, 32)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wM_S0 : wM.S0.reg .rax = some bS ∧ wM.S0.reg .rsp = some (.ptr 0 8) ∧
     wM.S0.reg .rbp = some (.var 46) ∧ wM.S0.reg .r12 = some (.var 44) ∧
     wM.S0.reg .r13 = some (.var 41) ∧ wM.S0.reg .r15 = some (.var 45) ∧
     wM.S0.reg .rbx = some (.reg .rbx) ∧ wM.S0.reg .r14 = some (.reg .r14) ∧ wM.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wM_S1 : wM.S1.reg .rax = some bS ∧ wM.S1.reg .rsp = some (.ptr 0 8) ∧
     wM.S1.reg .rbp = some (.var 46) ∧ wM.S1.reg .r12 = some (.var 44) ∧
@@ -279,7 +277,7 @@ theorem wM_S1 : wM.S1.reg .rax = some bS ∧ wM.S1.reg .rsp = some (.ptr 0 8) �
     wM.S1.reg .rdx = some (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 45) (.var 46))) ∧
     wM.S1.reg .rsi = some (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 45) (.var 41))) ∧
     wM.S1.reg .rdi = some (.lit 0) := by
-  heavy_decide
+  decide +kernel
 
 theorem wP_leaves : run code (jumpTable code) [label_14Offset] 96 pT.S =
     some [⟨[((SBool.cmp .eq .W64 (.var 40) (.var 43)).not, true)], wP.S0, .at 153⟩,
@@ -301,30 +299,30 @@ theorem offsets : label_2Offset = 34 ∧ label_18Offset = 123 ∧ label_19Offset
     label_20Offset = 134 := by decide
 
 theorem wL_bytes : ∀ i < 64, findWrite 0 i wL.S0.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem wL_regs : wL.S0.reg .rdi = some (.bin .add .W64 (.lit 64) (.var 71)) ∧
     ∀ r ∈ allRegs, r ≠ .rdi → r ≠ .r8 → wL.S0.reg r = lT.S.reg r := by
-  heavy_decide
+  decide +kernel
 
-theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by heavy_decide
+theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by decide +kernel
 
-theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by heavy_decide
+theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by decide +kernel
 
 theorem wX_S0 : wX.S0.reg .rdi = some (.bin .add .W64 bhS (.var 41)) ∧
     wX.S0.reg .rsi = some (.bin .add .W64 bhS (.var 46)) ∧
     wX.S0.reg .rdx = some (.bin .and .W32 (.var 44) (.lit 56)) ∧
     wX.S0.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧ wX.S0.reg .rbx = some (.reg .rbx) ∧
     wX.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin wX.S0 [(0, 0, 8)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wN_S0 : wN.S0.reg .rsp = some (.ptr 0 8) ∧ wN.S0.reg .rbx = some (.reg .rbx) ∧
     wN.S0.reg .r14 = some (.reg .r14) ∧ wN.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wR_S0 : wR.S0.reg .rsp = some (.ptr 0 12376) ∧
     (∀ j ∈ saveOffs, wR.S0.reg j.2 = some (.load 0 j.1 8)) ∧ wR.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem stops : "_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail" ∈ ProverAsm.Runtime.stopEntries ∧
     "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedjjEB4_" ∈ ProverAsm.Runtime.stopEntries := by
