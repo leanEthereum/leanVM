@@ -73,14 +73,15 @@ def TabKeep (m0 d : MachineData) : Prop :=
 
 /-- **The facts at the stop** (`c8`): S1's (`PB`), the `Pool` at ghost 83, `TABLES` kept if built (`TabKeep`), the
 moved `mem_used` (ghost 271); the runtime after the dispatches, `a.taken` freed (`DispatchRt`), `TABLES`' buffers
-(`GPowTablesAt`); the `Witness`' blocks handed out; the trace at `536(%rsp)`, its blocks live, it and they apart and
+(`GPowTablesAt`); the `Witness`' blocks handed out (from the start's runtime, unmapped memory or the start's scratch lines); the trace at `536(%rsp)`, its blocks live, it and they apart and
 off the stack; the `Witness` at `1824(%rsp)` `build`'s for some chunk. -/
 def P8 (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (k : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB k (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 83 = pool ∧ TabKeep m0 d ∧ (g 271).toNat = a.memUsed ∧
   ∃ σ' chunk, 0 < chunk ∧ (∃ lines', DispatchRt rt σs σ' pool wp cell T sc a.taken lines' m0 d) ∧
     GPowTablesAt σ' d.dmem ∧
-    (∀ b ∈ witnessBlocks d.dmem (frameAt m0 1824), Fresh S σs σ' m0 d b.1 b.2) ∧
+    (∀ b ∈ witnessBlocks d.dmem (frameAt m0 1824),
+      Handed S σs σ' (InRegions (sc.blocks T)) m0 d b.1 b.2 ∧ b ∈ σ'.live) ∧
     TraceAt d.dmem (frameAt m0 536) a.trace a.bytecodeCount a.counts ∧
     (∀ b ∈ traceBlocks d.dmem (frameAt m0 536), b ∈ σ'.live) ∧
     Regions σ' d S ((frameAt m0 536, 224) :: traceBlocks d.dmem (frameAt m0 536)) ∧
@@ -117,6 +118,44 @@ theorem inRange_of_le {b p : BitVec 64} {n : Nat} (h1 : b.toNat ≤ p.toNat) (h2
   unfold InRange
   rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr h1)]
   omega
+
+/-- A byte of a region off the stack is not the stack's. -/
+theorem off_notScratch {m : MachineData} {Sx : Nat} (hstk : StackOk m Sx) {b : BitVec 64} {n : Nat}
+    (hoff : OffStack m Sx b n) {q : BitVec 64} (hq : InRange b n q) : ¬ scratchRet m Sx q := by
+  obtain ⟨hS0, hS1, -⟩ := hstk
+  obtain ⟨hnw, hap⟩ := hoff
+  intro hs
+  unfold scratchRet at hs
+  unfold NoWrap at hnw
+  unfold Apart at hap
+  rw [inRange_iff (by rw [Fragment.sub_toNat hS0]; omega), Fragment.sub_toNat hS0] at hs
+  rw [inRange_iff hnw] at hq
+  rw [Fragment.sub_toNat hS0] at hap
+  omega
+
+/-- **A buffer handed out along the fragment** (`FreshB`, no block given back) at the runtime `σ'` whose live blocks
+are apart from its memory: handed out from the start's runtime, unmapped memory or the start's scratch lines,
+as `BuildPost` states the `Witness`' buffers. -/
+theorem handed_of_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ' : RtState}
+    {d : MachineData} {b : BitVec 64 × Nat} (hf : FreshB σs T sc [] σ' m0 b d) (hla : LiveApart σ' d.dmem) :
+    Handed S σs σ' (InRegions (sc.blocks T)) m0 d b.1 b.2 ∧ b ∈ σ'.live := by
+  obtain ⟨⟨hl, -, hmap, hnw, hsrc⟩, -, -⟩ := hf
+  have hstk := h.rtPre.1
+  refine ⟨⟨hmap, hnw, fun i hi => ⟨?_, hla.1 b hl i hi, ?_⟩⟩, hl⟩
+  · rcases hsrc i hi with ho | hu | hr
+    · exact .inl ho
+    · exact .inr (.inl hu)
+    · exact .inr (.inr (by simpa using hr))
+  · rcases hsrc i hi with ho | hu | ⟨x, hx, hin⟩
+    · exact fun hs => h.rtPre.2.2.2.1 _ hs ho
+    · intro hs
+      obtain ⟨j, hj, he⟩ := inRange_eq hs
+      have := hstk.2.2 j hj
+      unfold Unm at hu
+      rw [← he, Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+    · rw [List.append_nil] at hx
+      exact off_notScratch hstk (h.frame.2.2.2.2.2.2 x (line_reg hx)) hin
 
 /-- **The build's result at the stop**: `P8` at `c8` gives `BuildPost`. -/
 theorem atEnd (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)

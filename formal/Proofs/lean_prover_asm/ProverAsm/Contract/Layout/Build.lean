@@ -471,11 +471,11 @@ def witnessBlocks (d : DataMem) (w : BitVec 64) : List (BitVec 64 × Nat) :=
     (List.range keccakOutputWords).map (fun k ↦ vecBlock d (off outs (24 * k)) 8) ++
     (List.range keccakInputWords).map (fun k ↦ vecBlock d (off ins (24 * k)) 8)
 
-/-- The build's result: the `Witness` at `loc.witness`, its buffers heap blocks handed out during the fragment, live
-at its end and not at its start, each byte the runtime's or unmapped at the start or in one of the workers' scratch
-lines at the start (`sc.blocks T`, the lines `PoolReady`'s `TlsScratch` holds at the fragment's entry): a dispatch
-before the buffers' `malloc`s may regrow a worker's line and free the old one (`DispatchRt`), and `malloc` may then
-hand out its bytes; for some chunk size of the
+/-- The build's result: the `Witness` at `loc.witness`, its buffers heap blocks handed out during the fragment and
+live at its end, each byte the runtime's or unmapped at the start or in one of the workers' scratch lines at the
+start (`sc.blocks T`, the lines `PoolReady`'s `TlsScratch` holds at the fragment's entry): a dispatch before the
+buffers' `malloc`s may regrow a worker's line and free the old one (`DispatchRt`), and `malloc` may then hand out
+its bytes, even as the same block; for some chunk size of the
 memory image's dispatch, if the model's `build` of the run at the layout with the tables' columns of `tableFill`
 is a witness `w` (it is none where the Rust's `assert!`s fail, which panic, and where a slot is left unwritten),
 the `Witness` holds it (`Stages.WitnessAt`: `w`'s stack and words, the
@@ -498,7 +498,7 @@ def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨
         (¬ TablesBuilt m.dmem ∧ InRange (addrOf gPowTablesLabel) 56 p)) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m),
-      Handed S σ σ' (InRegions (sc.blocks T)) m m' b.1 b.2 ∧ b ∈ σ'.live ∧ b ∉ σ.live) ∧
+      Handed S σ σ' (InRegions (sc.blocks T)) m m' b.1 b.2 ∧ b ∈ σ'.live) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
     (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
     Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧

@@ -369,7 +369,7 @@ theorem p4b_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · unfold Blocks3
     rw [he 98 (by omega), he 99 (by omega), he 173 (by omega), hgp]
     exact ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1, hng⟩
-  · refine Bufs4.congr (he 173 (by omega)) (hB.keep hW (fun x _ hx => hkb [] x hx hx.1.1) fun x _ hx i hi =>
+  · refine Bufs4.congr (fun j hj => he j (by omega)) (hB.keep hW (fun x _ hx => hkb [] x hx hx.1.1) fun x _ hx i hi =>
       hs _ fun hq => notFresh hx _ hq (inR _ hi))
 
 end

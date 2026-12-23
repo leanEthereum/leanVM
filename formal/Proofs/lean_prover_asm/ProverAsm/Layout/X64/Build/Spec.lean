@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.End
+public import ProverAsm.Layout.X64.Build.Win5
 public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverAsm.Heavy
 
@@ -48,7 +49,7 @@ def Rest (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp c
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
   ∃ P6 PT5 P7,
     Seg k S σs T pool wp sc tb a m0 c5
-      (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ X4 a M g d ∧ TabKeep m0 d) c6 P6 ∧
+      (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ X4 a M g d ∧ TabKeep m0 d ∧ Win5 a M g) c6 P6 ∧
     Seg k S σs T pool wp sc tb a m0 c6 P6 cT5 PT5 ∧ Seg k S σs T pool wp sc tb a m0 cT5 PT5 c7 P7 ∧
     Seg k S σs T pool wp sc tb a m0 c7 P7 c8 (P8 rt S σs T pool wp cell tb sc a k m0)
 
@@ -62,12 +63,14 @@ def Early (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp 
         TabKeep m0 d) g st) ∨
     AtStop st) ⟨m0, Host.addrOf (k + 118)⟩
 
-/-- D4's start (`c5`) with the buffers after the six tables' fills, `X4` and `TABLES` kept, or a stop. -/
+/-- D4's start (`c5`) with the buffers after the six tables' fills, `X4`, `TABLES` kept and the first four windows
+(`Win5`), or a stop. -/
 def Done4X (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (st : MachineState) :
     Prop :=
   (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) c5
-    (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ X4 a M g d ∧ TabKeep m0 d) g st) ∨ AtStop st
+    (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ X4 a M g d ∧ TabKeep m0 d ∧ Win5 a M g) g st) ∨
+    AtStop st
 
 /-- **S4 carrying `X4` and `TabKeep`**: from `c4` to `Done4X`. -/
 def S4X (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
