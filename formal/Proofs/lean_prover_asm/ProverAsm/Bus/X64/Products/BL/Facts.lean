@@ -9,8 +9,11 @@ public import ProverAsm.Bus.X64.Products.BL.Cuts
 - `PB t X`: what every cut of tree `t` carries, from its head on, in `R.PR`'s terms: `E`'s exit
   (`E.PBl`) but the `Leaves` of the trees before `t`, which their `build_layers` consumed, and the
   live blocks those take (`freedB`), with those trees' layers built (`LayersAt`, the `Vec`s at
-  `672 + 24 t'`, ghosts `111 + 3 t'` on), the transcript as at the entry (`R.PsAt`), and the cut's
-  own facts `X` at the runtime's state; `PsAt.ofPre`: the entry's transcript (`PsPre`) as `PsAt`;
+  `672 + 24 t'`, ghosts `111 + 3 t'` on, as `build_layers` leaves them: `LayersOf`), the transcript
+  as at the entry (`R.PsAt`), and the cut's own facts `X` at the runtime's state; `PsAt.ofPre`: the
+  entry's transcript (`PsPre`) as `PsAt`;
+- the levels' loop: `Built` (the layers up to a level in `layers`' block), `XL` (at `c641`), `XN`
+  (from `next`'s `malloc` on: the current level, `next`'s block `NextBlk`);
 - `LvG t`: from `c339` on, ghosts 90 to 100 are tree `t`'s `Leaves`' words; `LvG.cap4`: the
   `fours`' capacity (ghost 93) is below `2^63`, so `stop536` refutes directive 536.
 -/
@@ -35,7 +38,7 @@ at the runtime's `σ` (`RtAtM`) the live blocks kept but those the call may take
 ready with the scratches' lines now (`PoolNow`),
 the three clones done, the `Leaves` of the trees after `t` as at the entry, the transcript as at the
 entry (`R.PsAt`), the layers of the trees before `t` (ghosts `111 + 3 t'` on: cap, pointer, length)
-those of the product tree of their leaves, and `X σ`. -/
+stored as `build_layers` leaves them (`LayersOf`), and `X σ`. -/
 structure PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (t : Nat)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -51,8 +54,8 @@ structure PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
       LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t'.val)) (a.bufs t') (a.leaves t')) ∧
     R.PsAt S σ0 m0 T sc a σ (reg m0 .rdx) a.ps.sponge [] d ∧
     (∀ t' : Fin 3, t'.val < t →
-      LayersAt σ0 m0 a σ d (g (111 + 3 * t'.val)) (g (112 + 3 * t'.val)) (g (113 + 3 * t'.val))
-        (LeanVM.Prover.treeLayers a.D (a.P t'))) ∧
+      ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (111 + 3 * t'.val)) (g (112 + 3 * t'.val)) (g (113 + 3 * t'.val))
+        ls ∧ LayersOf a.D (a.P t') ls) ∧
     X σ g d
 
 section
@@ -70,7 +73,7 @@ theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, W x → scratchRet m0 S x) (hX : ∀ σ, X σ g d → X σ g' d') :
     PB rt S σ0 m0 T pool wp cell dtpoff sc a t X g' d' := by
-  have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬W y := fun y hy hr => new_not_stack hpre hy (hR y hr)
+  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy hr => rtMem_not_stack hpre hy (hR y hr)
   have hA : ∀ y, InRegions (a.regions m0) y → ¬W y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hlv, hps, hly, hx⟩ := h.rt
   have ho := h.ones
@@ -92,14 +95,15 @@ theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     rw [hg (111 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩)))),
       hg (112 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩)))),
       hg (113 + 3 * t'.val) (.inr (.inr (.inr (.inr ⟨by omega, by omega⟩))))]
-    exact R.LayersAt.keep (hly t' ht') hs hk hN hA
+    obtain ⟨ls, hl, hlo⟩ := hly t' ht'
+    exact ⟨ls, R.LayersAt.keep hl hs hk hN (fun y ⟨b, hb, hy⟩ => hA y (R.taken_regions hb hy)), hlo⟩
 
 /-- **`R`'s entry from tree 2's**: `PB 2` with tree 2's layers (cap, pointer, length `c`, `p`, `n`)
 among the cut's facts is `R.PRt` under ghosts `g'` that keep `PB`'s and put the three trees' layers
 at `120 + 3 t` (trees 0 and 1 from `111 + 3 t`). -/
 theorem PB.toPRt {g g' : Nat → BitVec 64} {d : MachineData} {c p n : BitVec 64}
     (h : PB rt S σ0 m0 T pool wp cell dtpoff sc a 2
-      (fun σ _ d => LayersAt σ0 m0 a σ d c p n (LeanVM.Prover.treeLayers a.D (a.P 2))) g d)
+      (fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d c p n ls ∧ LayersOf a.D (a.P 2) ls) g d)
     (hb : Base m0 g' d) (hg : ∀ j, (j = 26 ∨ j = taskG ∨ ∃ t, j = E.blkG t) → g' j = g j)
     (hl : ∀ j, 120 ≤ j → j < 126 → g' j = g (j - 9)) (hc : g' 126 = c) (hp : g' 127 = p) (hn : g' 128 = n) :
     R.PRt rt S σ0 m0 T pool wp cell dtpoff sc a g' d := by
@@ -109,19 +113,58 @@ theorem PB.toPRt {g g' : Nat → BitVec 64} {d : MachineData} {c p n : BitVec 64
     fun t => ?_⟩
   match t with
   | ⟨0, _⟩ =>
-    show LayersAt σ0 m0 a σ d (g' 120) (g' 121) (g' 122) _
+    show ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g' 120) (g' 121) (g' 122) ls ∧ _
     rw [hl 120 (by omega) (by omega), hl 121 (by omega) (by omega), hl 122 (by omega) (by omega)]
     exact hly 0 (by decide)
   | ⟨1, _⟩ =>
-    show LayersAt σ0 m0 a σ d (g' 123) (g' 124) (g' 125) _
+    show ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g' 123) (g' 124) (g' 125) ls ∧ _
     rw [hl 123 (by omega) (by omega), hl 124 (by omega) (by omega), hl 125 (by omega) (by omega)]
     exact hly 1 (by decide)
   | ⟨2, _⟩ =>
-    show LayersAt σ0 m0 a σ d (g' 126) (g' 127) (g' 128) _
+    show ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g' 126) (g' 127) (g' 128) ls ∧ _
     rw [hc, hp, hn]
     exact hx
 
 end
+
+/-! ## The levels' loop -/
+
+/-- **A tree's layers up to `level`** in `layers`' block at `p` (`D + 1` headers of 24 bytes): the
+block live and handed out during the call (`NewBlkM`); header `j` a layer (`LayerAt`) holding `l`,
+which for an even `j ≤ level` stores the product tree's level `j` (`StoresLevel`), and else is
+empty, its capacity `0` (`build_layers`' `Vec::new()`, which its `free` skips). -/
+def Built (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (a : ProductsArgs) (σ : RtState) (d : MachineData) (P : Array LeanVM.Parameters.E) (D level : Nat)
+    (p : BitVec 64) : Prop :=
+  (p, 24 * (D + 1)) ∈ σ.live ∧ NewBlkM σ0 m0 T lines σ d p (24 * (D + 1)) ∧
+    ∀ j ≤ D, ∃ l, LayerAt σ0 m0 T lines a σ d (off p (24 * j)) l ∧
+      if j ≤ level ∧ j % 2 = 0 then StoresLevel l ((LeanVM.Prover.treeLayers D P).getD j #[])
+      else l = [] ∧ UsizeAt d.dmem (off p (24 * j)) 0
+
+/-- **At the levels' loop** (`c641`, `.LBB384_79`) of tree `t`: the layers up to the level (ghost 58,
+even) built in `layers`' block (ghost 44), the next level (ghost 72, the word at 224) two above it
+and at most `D`. -/
+structure XL (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  built : Built σ0 m0 T lines a σ d (a.P t) a.D (g 58).toNat (g 44)
+  even : (g 58).toNat % 2 = 0
+  next : (g 72).toNat = (g 58).toNat + 2
+  le : (g 72).toNat ≤ a.D
+
+/-- **`next`'s block** (ghost 60) for the level `cur` (ghost 61, `|cur|` ghost 62): live and handed
+out during the call, of at least `|cur| / 4` scalars (the code's `capS`, the word at 96). -/
+def NextBlk (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (cap : Nat) : Prop :=
+  (g 60, 24 * cap) ∈ σ.live ∧ NewBlkM σ0 m0 T lines σ d (g 60) (24 * cap) ∧ (g 62).toNat / 4 ≤ cap
+
+/-- **After `next`'s `malloc`** (`c670` on): the loop's facts, the current level (`layers[level]`,
+ghosts 61 and 62: pointer and length) as its header holds it, `next`'s block. -/
+structure XN (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  loop : XL σ0 m0 T lines a t σ g d
+  cur : ∃ l, EsAt d.dmem (g 61) l ∧ (g 62).toNat = l.length ∧
+    StoresLevel l ((LeanVM.Prover.treeLayers a.D (a.P t)).getD (g 58).toNat #[])
+  next : ∃ cap, NextBlk σ0 m0 T lines σ g d cap
 
 /-- **Tree `t`'s `Leaves`' words** (`lv`): ghost `90 + i` the word at `8 i` of its 96 bytes at the
 entry. -/
