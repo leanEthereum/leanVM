@@ -35,43 +35,54 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List 
 def Wr (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (reg m0 .rdi) 24 a ∨ scratchRet m0 S a
 
-theorem Wr.ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Wr S m0 a) :
+theorem Wr.ok (hB : Base rt S σ0 m0) {a : BitVec 64} (h : Wr S m0 a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a :=
-  h.elim (fun h => ⟨(res_mine' hpre h).1, (res_mine' hpre h).2.1⟩) (stack_ok hpre)
+  h.elim (fun h => ⟨(res_mine' hB h).1, (res_mine' hB h).2.1⟩) (stack_ok hB)
 
 /-- No byte the function writes is a GOT slot's. -/
-theorem Wr.not_got (hpre : CoarsenPre rt S σ0 ones m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
+theorem Wr.not_got (hB : Base rt S σ0 m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
     (hi : i < 8) : ¬Wr S m0 (gotAddr l + BitVec.ofNat 64 i) := fun h =>
-  h.elim (got_mine hpre hl hi).2 (got_mine hpre hl hi).1.2.2
+  h.elim (got_mine hB hl hi).2 (got_mine hB hl hi).1.2.2
+
+/-- **The runtime and a block it handed out across writes to the function's own bytes**: the block's bytes
+unchanged. -/
+theorem rtBlk_frame (hB : Base rt S σ0 m0) {σ : RtState} {d d' : MachineData} {b : BitVec 64} {nb : Nat}
+    (hrt : RtAt rt σ0 m0 σ d) (hnb : NewBlk σ0 m0 σ d b nb) {R : BitVec 64 → Prop}
+    (hso : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Wr S m0 a) :
+    RtAt rt σ0 m0 σ d' ∧ NewBlk σ0 m0 σ d' b nb ∧
+      ∀ i < nb, d'.dmem.get? (b + BitVec.ofNat 64 i) = d.dmem.get? (b + BitVec.ofNat 64 i) := by
+  have hno : ∀ a, R a → ¬σ.own a := fun a ha ho => by
+    obtain ⟨hm, hn⟩ := (hR a ha).ok hB
+    rcases hrt.2.2 a ho with h | h
+    · exact hn h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+  refine ⟨hrt.frame hso hk hno fun l hl i hi h => Wr.not_got hB hl hi (hR _ h), hnb.kept hk,
+    fun i hi => hso _ fun ha => ?_⟩
+  obtain ⟨hm, hn⟩ := (hR _ ha).ok hB
+  rcases (hnb.2.2 i hi).1 with h | h
+  · exact hn h
+  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- **The `Vec` across writes to the function's own bytes.** -/
-theorem VecInv.frame (hpre : CoarsenPre rt S σ0 ones m0) {j cp pp : Nat} {g : Nat → BitVec 64}
+theorem VecInv.frame (hB : Base rt S σ0 m0) {j cp pp : Nat} {g : Nat → BitVec 64}
     {d d' : MachineData} (hv : VecInv rt σ0 m0 ones j cp pp g d) {R : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ a, R a → Wr S m0 a) : VecInv rt σ0 m0 ones j cp pp g d' := by
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv
-  have hno : ∀ a, R a → ¬σ.own a := fun a ha ho => by
-    obtain ⟨hm, hn⟩ := (hR a ha).ok hpre
-    rcases hrt.2.2 a ho with h | h
-    · exact hn h
-    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-  refine ⟨σ, hrt.frame hso hk hno fun l hl i hi h => Wr.not_got hpre hl hi (hR _ h), hl, hnb.kept hk, RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_,
+  obtain ⟨hrt', hnb', he⟩ := rtBlk_frame hB hrt hnb hso hk hR
+  exact ⟨σ, hrt', hl, hnb', RangesAt.move hr hr.1 fun i hi => he i (by rw [hlen] at hi; omega),
     hlen, hle, hcap, h0, h8⟩
-  obtain ⟨hm, hn⟩ := (hR _ ha).ok hpre
-  rcases (hnb.2.2 i (by rw [hlen] at hi; omega)).1 with h | h
-  · exact hn h
-  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- A byte of the frame's or the result's range is the function's. -/
-theorem wr_of_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {c : Cut2}
+theorem wr_of_fr (hB : Base rt S σ0 m0) (hS : 96 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)} (hl : FrRes lim = true)
     {a : BitVec 64} (h : InLim (c.envAt k g st.data) lim a) : Wr S m0 a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  rcases inLim_fr hpre hS hA hrs0 hrs1 hl h with h | h
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
+  rcases inLim_fr hB hS hA hrs0 hrs1 hl h with h | h
   · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
-    exact .inr (frame_stack hpre hS (by omega) (by omega))
+    exact .inr (frame_stack hB hS (by omega) (by omega))
   · exact .inl h
 
 /-- **The runs left**: the next run's address is the end's only after the last run. -/
@@ -101,8 +112,8 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     have hjn := pos_eq hpre hj heq
     subst hjn
     obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-    have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := [(1, 0, 24)]) (by decide +kernel))
-      (hk' hm) fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
+    have hv' := hv.frame hpre.base (hm.sameOutside_within hA.wf (lim := [(1, 0, 24)]) (by decide +kernel))
+      (hk' hm) fun a ha => wr_of_fr hpre.base hS hA rfl rfl (by decide) ha
     obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv'
     have hb1 : (h2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
       have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
@@ -115,10 +126,10 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       simp only [outOf, List.take_length]
     refine .done _ (.inl (.inl ⟨e1, e2, post_of hpre hS (σ := σ) (p := g 25) (cap := (g 27).toNat)
       (len := (g 26).toNat) e3 ((df_leaf hm).trans hdf)
-      (exit_frame hpre hS hA rfl rfl (by decide +kernel) e4) hrt
+      (exit_frame hpre.base hS hA rfl rfl (by decide +kernel) e4) hrt
       (fun b hb => by rw [hl]; exact List.mem_cons_of_mem _ hb) w0 w8 w16
       (by rw [← hlen, hout]) hle (by omega) h0 h8.1 (hout ▸ hr)
-      (owned_of_newBlk hpre hnb (by rw [hl]; exact List.mem_cons_self))⟩))
+      (owned_of_newBlk hpre.base hnb (by rw [hl]; exact List.mem_cons_self))⟩))
   · -- a run left
     have hne : g 20 ≠ g 19 := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64, envAt_vars] using this
@@ -134,7 +145,7 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
       ⟨(df_leaf hm).trans hdf, j, hjn, hpos,
-        hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
+        hv.frame hpre.base (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
           fun a ha => (not_inLim_nil ha).elim⟩))
     intro r hr b n hb
     have hr2 : r = 2 := by
@@ -148,8 +159,8 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     simp only [Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [hpos.2]
-    refine ⟨fun i hi => hk _ ((mine_kept hpre hS hA (by decide +kernel) (hmine i hi)) ▸ (hmine i hi).1),
-      hnw, fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => (hmine i hi).not_out hpre,
+    refine ⟨fun i hi => hk _ ((mine_kept hpre.base hS hA (by decide +kernel) (hmine i hi)) ▸ (hmine i hi).1),
+      hnw, fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => (hmine i hi).not_out hpre.base,
       fun h => by simp [l2] at h⟩
     match r2, hb2 with
     | 0, hb2 =>

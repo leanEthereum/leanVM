@@ -941,7 +941,7 @@ theorem reserve_core_spec [Host] {k kf : Nat} (hp : Placed code k)
 /-! ## `isa`'s copy -/
 
 /-- `do_reserve_and_handle`'s symbol in `isa`, which `g_pow`'s tables grow through. -/
-def isaReserveSym : Label :=
+@[expose] def isaReserveSym : Label :=
   "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsd8h9mZOP97a_3isa"
 
 /-- **`isa`'s `do_reserve_and_handle` is `lean_vm_core`'s**, its labels renamed: its symbol, its

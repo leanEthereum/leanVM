@@ -75,36 +75,40 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {ones : List (Nat ×
   {m0 m' : MachineData}
 
 /-- The outer memory is the runtime's or the scratch stack. -/
-theorem out_scratch (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
+theorem out_scratch (hB : Base rt S σ0 m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
     σ0.own a ∨ scratch m0 S a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   refine h.imp id fun h => ?_
   unfold scratch
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- The frame's 96 bytes below RSP are scratch. -/
-theorem frame_scratch (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {a : BitVec 64}
+theorem frame_scratch (hB : Base rt S σ0 m0) (hS : 96 ≤ S) {a : BitVec 64}
     (h : InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a) : scratch m0 S a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   unfold scratch
   rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
-/-- **A block the function allocated is the result's own.** -/
-theorem owned_of_newBlk (hpre : CoarsenPre rt S σ0 ones m0) {b : BitVec 64} {n : Nat}
-    (hnb : NewBlk σ0 m0 σ m' b n) (hmem : (b, n) ∈ σ.live) :
-    Owned S σ0 σ (fun _ ↦ False) m0 m' b n := by
-  refine .inr ⟨n, Nat.le_refl _, ⟨hnb.1, hnb.2.1, fun i hi => ⟨?_, (hnb.2.2 i hi).2, fun hs => ?_⟩⟩,
-    hmem⟩
+/-- **A block the function allocated was handed out** during the call. -/
+theorem handed_of_newBlk (hB : Base rt S σ0 m0) {b : BitVec 64} {n : Nat}
+    (hnb : NewBlk σ0 m0 σ m' b n) : Handed S σ0 σ (fun _ ↦ False) m0 m' b n := by
+  refine ⟨hnb.1, hnb.2.1, fun i hi => ⟨?_, (hnb.2.2 i hi).2, fun hs => ?_⟩⟩
   · rcases (hnb.2.2 i hi).1 with h | h
     · exact .inl h
     · exact .inr (.inl h)
-  · obtain ⟨hm, ho⟩ := stack_ok hpre hs
+  · obtain ⟨hm, ho⟩ := stack_ok hB hs
     rcases (hnb.2.2 i hi).1 with h | h
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
+/-- **A block the function allocated is the result's own.** -/
+theorem owned_of_newBlk (hB : Base rt S σ0 m0) {b : BitVec 64} {n : Nat}
+    (hnb : NewBlk σ0 m0 σ m' b n) (hmem : (b, n) ∈ σ.live) :
+    Owned S σ0 σ (fun _ ↦ False) m0 m' b n :=
+  .inr ⟨n, Nat.le_refl _, handed_of_newBlk hB hnb, hmem⟩
 
 /-- **The return's postcondition.** -/
 theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec 64} {cap len : Nat}
@@ -123,11 +127,11 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
   refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, fun a h => ?_, hkl,
     ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
   · rcases h with h | h | h | h | h
-    · exact .inr (.inl (frame_scratch hpre hS h))
+    · exact .inr (.inl (frame_scratch hpre.base hS h))
     · exact .inr (.inr (.inl h))
     · exact .inl h
     · exact .inr (.inr (.inr h))
-    · rcases out_scratch hpre h with h | h
+    · rcases out_scratch hpre.base h with h | h
       · exact .inl h
       · exact .inr (.inl h)
   · rcases hrt.2.2 a h with h | h
@@ -157,11 +161,11 @@ theorem mine_not_own {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 6
   (hrt.2.2 a ho).elim h.2.1 h.not_unm
 
 /-- The runtime owns no frame byte. -/
-theorem frame_not_own (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : MachineData}
+theorem frame_not_own (hB : Base rt S σ0 m0) (hS : 96 ≤ S) {d : MachineData}
     (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 96 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : ¬σ.own a :=
   fun ho => by
-    obtain ⟨hm, hn, -⟩ := frame_ok hpre hS h1 h2
+    obtain ⟨hm, hn, -⟩ := frame_ok hB hS h1 h2
     rcases hrt.2.2 a ho with h | h
     · exact hn h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
@@ -174,12 +178,12 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st st' : MachineState} {Sy : SState}
 
 /-- **A byte of the frame's or the result's range.** -/
-theorem inLim_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
+theorem inLim_fr (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)} (hl : FrRes lim = true)
     {a : BitVec 64} (h : InLim (c.envAt k g st.data) lim a) :
     InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨ InRange (reg m0 .rdi) 24 a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
   have hnw := hA.wf.noWrap q.1 b sz hb
@@ -201,32 +205,31 @@ theorem inLim_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     exact .inr ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
 
 /-- A byte of the result's range is the function's to read until the exit. -/
-theorem res_mine' (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64}
+theorem res_mine' (hB : Base rt S σ0 m0) {a : BitVec 64}
     (h : InRange (reg m0 .rdi) 24 a) : Mine σ0 S m0 a := by
-  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨⟨hnw, -⟩, -⟩ := hall (reg m0 .rdi, 24) (by simp)
+  obtain ⟨⟨hnw, -⟩, -⟩ := hB.2.2.1 (reg m0 .rdi, 24) (by simp)
   unfold NoWrap at hnw
   rw [inRange_iff hnw] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := a) (n := 24) h.1 h.2
-  exact res_mine hpre hi
+  exact res_mine hB hi
 
 /-- **The runtime across a leaf** that writes the frame or the result only. -/
-theorem rtAt_leaf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
+theorem rtAt_leaf (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrRes lim = true)
     (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   refine hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
     fun l hsym i hi ha => ?_
-  · rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
+  · rcases inLim_fr hB hS hA hrs0 hrs1 hl ha with h | h
     · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
-      exact frame_not_own hpre hS hrt (by omega) (by omega)
-    · exact mine_not_own hrt (res_mine' hpre h)
-  · obtain ⟨hg, hgr⟩ := got_mine hpre hsym hi
-    rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
+      exact frame_not_own hB hS hrt (by omega) (by omega)
+    · exact mine_not_own hrt (res_mine' hB h)
+  · obtain ⟨hg, hgr⟩ := got_mine hB hsym hi
+    rcases inLim_fr hB hS hA hrs0 hrs1 hl ha with h | h
     · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
-      exact hg.2.2 (frame_stack hpre hS (by omega) (by omega))
+      exact hg.2.2 (frame_stack hB hS (by omega) (by omega))
     · exact hgr h
 
 /-- The direction flag after a leaf: the cut's. -/
@@ -235,7 +238,7 @@ theorem df_leaf (hm : Match (c.envAt k g st.data) Sy st'.data) : st'.data.df = s
 
 /-- **The exit's frame**: a return from a cut whose dirty ranges and the exit's writes are the
 frame's and the result's. -/
-theorem exit_frame (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
+theorem exit_frame (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)}
     (hl : FrRes (c.dirty ++ lim) = true)
@@ -245,7 +248,7 @@ theorem exit_frame (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
       InRange (reg m0 .rdi) 24 a ∨ σ0.own a ∨ Unm m0 a ∨ Out σ0 S m0 a) :=
   h.mono fun a h => by
     rcases h with h | h | h | h
-    · exact (inLim_fr hpre hS hA hrs0 hrs1 hl h).elim .inl fun h => .inr (.inl h)
+    · exact (inLim_fr hB hS hA hrs0 hrs1 hl h).elim .inl fun h => .inr (.inl h)
     · exact h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h)))
     · exact .inr (.inr (.inr (.inr h)))
     · exact .inr (.inr (.inr (.inl h)))
