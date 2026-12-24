@@ -209,7 +209,7 @@ theorem aB1_step (hp : Placed code k) (hhint : ColumnsHintSpec) (hSh : columnsHi
     (hA : AtT k S σ0 m0 aB1 (fun g d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g d ∧ (g 104).toNat % 8 = 0) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 aH2
       (fun g' d => AFacts rt σ0 m0 { rCb with ws := [] ++ hintWs } [(g 104, 3288)] g' d ∧
-        (g' 104).toNat % 8 = 0) g' st') st := by
+        g' 104 = g 104 ∧ (g' 104).toNat % 8 = 0) g' st') st := by
   have hS : 2064 ≤ S := by unfold columnsHintStack at hSh; omega
   have hA' := hA.reP (P' := fun g' d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g' d ∧ (g 104).toNat % 8 = 0) hA.p
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAB1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -232,7 +232,7 @@ theorem aB1_step (hp : Placed code k) (hhint : ColumnsHintSpec) (hSh : columnsHi
       · rw [show (aB1.regions g)[53]? = _ from hb53] at hb
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
         exact ⟨(g 104, 3288), by simp, inRange_add hi⟩)
-    (Q := fun g' => (g' 104).toNat % 8 = 0) (fun _ => hA.p.2)
+    (Q := fun g' => g' 104 = g 104 ∧ (g' 104).toNat % 8 = 0) (fun _ => ⟨rfl, hA.p.2⟩)
 
 /-- The records at the names' loop: the columns' empty `Vec`, `"cnt_bc"`. -/
 abbrev rN0 : ARecs := { vec := true, n := 0, pend := [(432, "cnt_bc")] }

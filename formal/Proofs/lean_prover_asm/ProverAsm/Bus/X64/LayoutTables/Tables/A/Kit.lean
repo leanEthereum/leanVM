@@ -72,6 +72,14 @@ def AMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : 
   (g j = 0 ∧ AFacts rt σ0 m0 r pad g d) ∨
     (g j ≠ 0 ∧ (8 ≤ n → (g j).toNat % 8 = 0) ∧ AFacts rt σ0 m0 r (pad ++ [(g j, n)]) g d)
 
+/-- A pending `String` of the records, by index. -/
+theorem AAt.pend_get {r : ARecs} {d : DataMem} {fr : BitVec 64} {s : AShape} (h : AAt r d fr s) {i : Nat}
+    {p : Nat × String} {q : Buf} (hp : r.pend[i]? = some p) (hq : s.pend[i]? = some q) :
+    StringAt d (off fr p.1) q p.2 := by
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hp
+  obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hq
+  exact h.2.2.1 i hi hi'
+
 theorem AAt.move {r : ARecs} {d d' : DataMem} {fr : BitVec 64} {s : AShape} (h : AAt r d fr s)
     (hb : Agree d d' (s.blocks r)) (hr : ∀ q ∈ r.recs, Same d d' (off fr q.1) (off fr q.1) q.2) :
     AAt r d' fr s := by

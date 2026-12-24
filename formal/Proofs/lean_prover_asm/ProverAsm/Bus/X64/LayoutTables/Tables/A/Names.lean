@@ -325,8 +325,8 @@ theorem aNC_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 
 /-- **`KECCAK_HEAD`'s names from name `j`**, `n` of them left: to the `in_` loop's head `aF1 0`, the 18 names
 pushed, or a stop entry (a failed allocation). -/
-theorem names_from (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) :
+theorem names_from (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) {Sm : Nat}
+    (hcpy : MemcpySpec Sm) (hSm : Sm + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) :
     ∀ n j, 18 - j = n → j < 18 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (aN j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [] g d ∧ True) g st →
       Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -338,13 +338,13 @@ theorem names_from (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     refine Eventually.bind (aNM_step hp hpre hS hj hA) fun st h => ?_
     obtain h | ⟨g, hA⟩ := h
     · exact .done _ (.inl h)
-    refine Eventually.bind (aNB_step hp hcpy hSr hpre hj hA) fun st ⟨g, hA⟩ => ?_
+    refine Eventually.bind (aNB_step hp hcpy hSm hpre hj hA) fun st ⟨g, hA⟩ => ?_
     refine Eventually.bind (aNC_step hp hpre hS hj hA) fun st ⟨g, hA⟩ => ?_
     by_cases h17 : j = 17
     · subst h17
       exact .done _ (.inr ⟨g, hA⟩)
     · simp only [nxt, h17, ↓reduceIte] at hA
-      exact names_from hp hmal hcpy hSr hpre n (j + 1) (by omega) (by omega) hA
+      exact names_from hp hmal hSr hcpy hSm hpre n (j + 1) (by omega) (by omega) hA
 
 end
 
