@@ -137,7 +137,7 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
     (hs : ProverAsm.Model.Shim.start (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o'))
     {bl : List HeapBlock} {bs : List UInt8} (hbl : bs.length = 216) (hbs : BytesAt d c.res bs)
-    (hprog : PR.progOf d bs program bl)
+    (hprog : PR.progOf d bs program bl) (hpok : ProgramOk d c.res) (hpbl : bl = programBlocks d c.res)
     (hslice : SliceAt 48 8 PR.witnessElem d (fieldOf d c.res 28) program.decoded.witness)
     (hwlen : fieldOf d c.res 29 = program.decoded.witness.length)
     (hle : fieldOf d c.res 29 ≤ fieldOf d c.res 27) (hcap : fieldOf d c.res 27 < 2 ^ 63)
@@ -155,7 +155,7 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
       (bl ++ wBlocks d (fieldOf d c.res 28) (fieldOf d c.res 29) (fieldOf d c.res 27)) d d :=
     ⟨hown.1, fun b hb ↦ ⟨(hown.2 b hb).2.1, hfresh b hb, fun _ _ ↦ rfl⟩⟩
   refine ⟨⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, program, bl, bs, d, fieldOf d c.res 28,
-    fieldOf d c.res 29, fieldOf d c.res 27⟩, ⟨henc, hmf, hareas, ?_, hbl, hprog, hslice, hwlen,
+    fieldOf d c.res 29, fieldOf d c.res 27⟩, ⟨henc, hmf, hareas, ?_, hbl, hprog, hbs, hpok, hpbl, hslice, hwlen,
     ⟨hle, hcap⟩, LibcWitness.wordOf_lt _ _, hshape, hfresh, hown.1⟩,
     ⟨σ', hn2, TodoOk.perm ?_ htodo⟩, rfl, ⟨hbs, rfl, rfl, rfl, h30, hpub⟩⟩
   · show startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
@@ -225,9 +225,9 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     · simp only [hs] at hm0
       exact absurd hm0.1 h0
     simp only [hs] at hm0
-    obtain ⟨-, bl, ⟨bs, hbl, hbs, hprog⟩, hslice, hwlen, hle, hcap, hshape, h30, hpub, hown⟩ := hm0
+    obtain ⟨-, bl, ⟨⟨bs, hbl, hbs, hprog⟩, hpok, hpbl⟩, hslice, hwlen, hle, hcap, hshape, h30, hpub, hown⟩ := hm0
     obtain ⟨r, hr, hrt, hdh, hso⟩ := run_of hn1 hk1 hn2 henc hmf
-      ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs hbl hbs hprog hslice hwlen hle hcap hshape h30 hpub
+      ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs hbl hbs hprog hpok hpbl hslice hwlen hle hcap hshape h30 hpub
       hown
     obtain ⟨-, -, hsame⟩ := leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hrt
     have hd : ∀ p, s1.data.dmem.get? p = r.dh.get? p := fun p ↦
