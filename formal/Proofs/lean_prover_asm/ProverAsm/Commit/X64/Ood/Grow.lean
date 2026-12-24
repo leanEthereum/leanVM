@@ -294,7 +294,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := limJ) (clim := [(0, 1208, 1224)]) (cp := [])
     (Rc := fun a => (σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) ∨ InRange buf cap a)
     hA hm ⟨hpc, hret⟩ (hRS σ (heap0 buf cap p).proof) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, hdf'⟩ := hq
+  obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, -, hdf'⟩ := hq
   rw [hrsi, hrdx] at hP
   rw [hrsi] at hby'
   have hso := hpost.2.2.2.1

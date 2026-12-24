@@ -150,7 +150,7 @@ def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
     ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
-      (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧
+      (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
       size * (g 20).toNat + 8 ≤ 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧
@@ -561,12 +561,15 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
     rw [hg21, hg22, hg20]
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf size st1.data = size * (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]
-    rcases hres with ⟨hw, -, he, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, -⟩
+    rcases hres with ⟨hw, -, he, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
     · exact .inl ⟨hw, fun hb => he (by rw [hnb']; exact hb)⟩
+    have hhk2 : HoleKept m0 st2.data :=
+      (HoleKept.of_sameOutside hso1 fun a hin => (stack_okG hpre (by have := (hfr a hin).1; omega)
+        (by have := (hfr a hin).2; omega)).1).trans hhk
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2, hb, hq,
       hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
@@ -634,7 +637,7 @@ theorem post_step (hp : Placed code k)
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left fun h => h21 h.1
+  obtain ⟨-, σ1, hrt, hhk, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left fun h => h21 h.1
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := [(1, 0, 16)]) rfl
   have hso := hm.sameOutside_within hA.wf (lim := [(1, 0, 16)]) rfl
   have hW : ∀ a, InLim ((post n).envAt k g st.data) [(1, 0, 16)] a → EntR σ0 S size h m0 a :=
@@ -663,7 +666,8 @@ theorem post_step (hp : Placed code k)
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
     by show size * (g 20).toNat < 2 ^ 63; omega,
-    Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
+    Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
+    hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg rfl ha with ha | ha
       · exact .inr (.inl ha)

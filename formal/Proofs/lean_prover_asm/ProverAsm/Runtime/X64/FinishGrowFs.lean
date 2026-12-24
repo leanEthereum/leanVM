@@ -86,11 +86,11 @@ def FgPostFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' 
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ HoleKept m m') ∨
       (word m'.dmem out = 0#64 ∧ n < 2 ^ 63 ∧ q ≠ 0 ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
-        σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
+        σ'.live = (q, n) :: (old size m).foldl List.erase σ.live ∧ HoleKept m m'))
 
 /-- **`finish_grow`'s contract**, for every runtime state. -/
 def FgSpecFs [Host] (rt : Runtime) (S size : Nat) : Prop :=
@@ -298,16 +298,18 @@ def RtAt (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData) (σ1 : R
   rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (old size m0) a
 
-/-- Before `malloc`: the capacity is `0`, the size below `2^63`, the runtime's memory as at the
-entry. -/
+/-- Before `malloc`: the capacity is `0`, the size below `2^63`, the runtime's memory and the hole
+as at the entry. -/
 def MalP (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData)
     (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ reg m0 .rsi = 0 ∧ nbOf size m0 < 2 ^ 63 ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem
+  d.df = false ∧ reg m0 .rsi = 0 ∧ nbOf size m0 < 2 ^ 63 ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem ∧
+    HoleKept m0 d
 
-/-- After the allocator: RAX (ghost 20) null and the live blocks unchanged, or the new block. -/
+/-- After the allocator: the hole as at the entry; RAX (ghost 20) null and the live blocks
+unchanged, or the new block. -/
 def PostP (rt : Runtime) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ nbOf size m0 < 2 ^ 63 ∧ ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
+  d.df = false ∧ nbOf size m0 < 2 ^ 63 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
     ((g 20 = 0 ∧ σ1.live = σ0.live) ∨
       (g 20 ≠ 0 ∧ Handed S σ0 σ1 (InRegions (old size m0)) m0 d (g 20) (nbOf size m0) ∧
       BytesAt d.dmem (g 20)
@@ -609,7 +611,8 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 
       (fun a h => .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 32)]) (fun _ _ => rfl)
         (by decide +kernel) (h.elim id False.elim)))
       ⟨hm.df.trans hA.p, hc0, hb, hinv,
-        gotSlots_write hpre hS32 hreg (by decide) hpre.2.1.2.2.2.2.1 hso⟩⟩))
+        gotSlots_write hpre hS32 hreg (by decide) hpre.2.1.2.2.2.2.1 hso,
+        HoleKept.of_sameOutside hso fun a h => (inLim_ent hpre hS32 hreg (by decide) h).1⟩⟩))
   · -- the call of `realloc`
     intro st1 ⟨hm, hc, hpc⟩
     have hb : nbOf 1 m0 < 2 ^ 63 := by rw [hnb]; exact cPos_spec hc.2.1
@@ -645,7 +648,7 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 
         InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat) a ∨
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => .inr (.inr ⟨_, h⟩)
-    intro st2 ⟨⟨σ1, hcase, -⟩, hdf2⟩
+    intro st2 ⟨⟨σ1, hcase, hhk⟩, hdf2⟩
     have hpost : RtPost rt Sr σ0 σ1 (InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat))
         st1.data st2.data := by
       rcases hcase with ⟨-, h, -⟩ | ⟨-, h, -⟩
@@ -661,7 +664,8 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 
     · have he := (regions_ent hpre hS32 hreg hr).2 i hi
       exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
         (fun h => he.2 (scratch_out hpre hS hrsp h)) fun h => he.2 (.inr (.inr (hG _ h)))
-    · refine ⟨hdf2, hb, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+    · refine ⟨hdf2, hb, (HoleKept.of_sameOutside hso1 fun a h => (hW1 a h).1).trans hhk, σ1,
+        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact .inl h
         · exact .inr (.inl (unm_of_kept hk1 h))
@@ -677,12 +681,13 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 
           rfl
   · -- a capacity of `2^63` or more: the error
     intro st' ⟨hm, hc, hpc⟩
-    obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt hpre hS32 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt hpre hS32 hA hreg hm hpc
       (lim := [(0, 0, 32), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p
       (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
-    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
+    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
+      .inl ⟨hw, rfl, HoleKept.of_sameOutside hso fun _ h => h.1⟩⟩)
 
 /-- **The call of `malloc`**, capacity `0`. -/
 theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 ≤ S)
@@ -693,7 +698,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 �
       st := by
   have hS32 : 32 ≤ S := by omega
   have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions hA
-  obtain ⟨hdf, hc0, hb, hinv0, hgs0⟩ := hA.p
+  obtain ⟨hdf, hc0, hb, hinv0, hgs0, hh0⟩ := hA.p
   have hold := old_of_eq (size := 1) hc0
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wMal ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
@@ -718,6 +723,8 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 �
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
+  have hh2 : HoleKept m0 st2.data := (hh0.trans (HoleKept.of_sameOutside hso1 fun a h =>
+    hA.kept _ (inLim_ent hpre hS32 hreg (by decide) h).1)).trans hal.2.2
   refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
       (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => h.elim)
       (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
@@ -729,7 +736,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 �
   · have he := (regions_ent hpre hS32 hreg hr).2 i hi
     exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
       (fun h => he.2 (scratch_out hpre hS hrsp h)) fun h => h.elim
-  · refine ⟨hdf2, hb, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+  · refine ⟨hdf2, hb, hh2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
       · exact .inr (.inl (unm_of_kept hk1 h))
@@ -757,9 +764,10 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
       (word st'.data.dmem (reg m0 .rdi) = 0#64 ∧ g 20 ≠ 0 ∧
         word st'.data.dmem (reg m0 .rdi + 8#64) = g 20)) :
     Done rt S 1 σ0 m0 st' := by
-  obtain ⟨hdf, hb, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hb, hh, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨h1, h2, hdf', hrt', hpost, hso, hk⟩ :=
     exit_rt hpre hS hA (mid_regions hA) hm hpc hok hL hdf hrt
+  have hh' : HoleKept m0 st'.data := hh.trans (HoleKept.of_sameOutside hso fun a h => hA.kept _ h.1)
   refine ⟨h1, h2, hdf', σ1, hpost, fun a ha => ?_, ?_⟩
   · rcases hrt'.2.2.2 a ha with h | h | h
     · exact .inl h
@@ -767,7 +775,7 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
     · exact .inr (.inr h)
   rcases hw with ⟨hw, h20⟩ | ⟨hw0, hq, hw8⟩
   · rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl⟩
+    · exact .inl ⟨hw, hl, hh'⟩
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hby, hl⟩
   · exact absurd h0 hq
@@ -775,7 +783,7 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
   have hbyte : ∀ j < nbOf 1 m0, ¬Ent σ0 S 1 m0 (g 20 + BitVec.ofNat 64 j) := fun j hj he =>
     not_ent (hH.2.2 j hj).1 he
   refine .inr ⟨hw0, hb, hq, ⟨fun j hj => hk _ (hH.1 j hj), hH.2.1, hH.2.2⟩,
-    fun j hj => ?_, hl⟩
+    fun j hj => ?_, hl, hh'⟩
   have hj' : j < nbOf 1 m0 := by
     have := hj
     simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at this

@@ -1404,7 +1404,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
     (hpost : ReservePostFor 24 8 rt S X.σ0 X.hc0 m m') :
     ∃ σ' hc', AState rt S m0 K X σ' hc' X.cp0 X.c0 X.c0 m'.dmem ∧ m'.df = false ∧ Saved m m' := by
   obtain ⟨σ', h', ⟨hsv, hinv, hla, hso, hown, hgs⟩, hraw, hP, hc63, -, hbl, hbytes, hlive, hmv, hno, -,
-    hdf⟩ := hpost
+    -, hdf⟩ := hpost
   rw [hrdi] at hraw hso hown hno
   have hF := hy.frame
   have hc0 := hx.c0le
