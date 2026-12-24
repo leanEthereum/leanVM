@@ -54,7 +54,15 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     (hbs : FillBlockSpec rt Sb kind k O.hd O.tl fs bo keep regs FA) (T : Nat) (tbs : Nat → BitVec 64)
     (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (Ready : Claim → DataMem → Prop)
     -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
-    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
+    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q)
+    -- TEMPORARY (decision 11): discharged by FillJobHK. `claim_step` with the hole left alone (`HoleKept`).
+    (hHole : WalksOk O code (jumpTable code) → BufOk O → CutRegs O → ∀ x : Ctx, Ok O x → MemcpySpec x.Sm →
+      PieceHyp O x k →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
+        Saved x.m0 st.data ∧
+        SameOutside x.m0.dmem st.data.dmem (fun q ↦ scratch x.m0 x.S q ∨ x.Out O q ∨ Unm x.m0 q) ∧
+        MemOk x st.data ∧ WinOk x x.cl.stop 0 0 st.data.dmem ∧ HoleKept x.m0 st.data) ∨ AtStop st)
+        ⟨x.m0, Host.addrOf k⟩) :
     JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
       (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks := by
   rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
@@ -66,9 +74,9 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
       offRt := hoff, df := hdf, nCols := hn, colsPos := hpos }
   have he : (fillJob kind y.data vt a.height).entry = Host.addrOf (k + 0) := hp.label hentry
   rw [he]
-  refine (claim_step hp hw ho hb hcr hx hmc ⟨⟨fs, bo, keep, regs, FA, hpo, hkeep, hrbx, hFA x rfl, hbs⟩⟩).mono
+  refine (hHole hw hb hcr x hx hmc ⟨⟨fs, bo, keep, regs, FA, hpo, hkeep, hrbx, hFA x rfl, hbs⟩⟩).mono
     fun st' h ↦ h.imp (fun h ↦ ?_) id
-  obtain ⟨hpc, hsp, hsv, hso, hM, hW⟩ := h
+  obtain ⟨hpc, hsp, hsv, hso, hM, hW, hhk⟩ := h
   obtain ⟨σ', hrt', hts', hjh, hown, hlive, hnew, hfresh⟩ := hM.rt
   refine ⟨hpc, hsp, σ', lines, ?_, ⟨hrt', hts', fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), hlive, hown, hfresh⟩, hjh⟩
   -- the windows of the height: the claim's rows the effect's, the others the entry's
@@ -77,7 +85,7 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
   refine fill_claimPost hinv hx.layout (gPowTablesMem_mono hM.gp fun _ _ ↦ trivial)
     (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built hM.kept (fun b hb ↦ ?_) (fun p hq ↦ heff p (fillW_windows hq))
     (fun p hq hn ↦ (heff p hq).trans (fillEff_get?_not hx.layout cl m.dmem hn)) (fun p hK hR ↦ hso p ?_) hsv hM.df
-    hM.hole
+    hhk
   · by_cases h0 : gPowBlocks m.dmem = []
     · exact .inr fun i hi ↦ hfr σ lines m _ (hM.freshB h0 b hb i hi)
     · exact .inl (hM.built h0 ▸ hb)

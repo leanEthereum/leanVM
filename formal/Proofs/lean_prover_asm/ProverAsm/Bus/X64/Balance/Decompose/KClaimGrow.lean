@@ -397,7 +397,7 @@ theorem claims_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     · rw [Option.isNone_iff_eq_none.mp hc] at h2; cases h2
     · exact h3 hc
   have hlt : (g 36).toNat < h'.cap.toNat := by rw [hcap', hfull]; omega
-  refine PSideG.call h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost (X := claimsW g0) (W' := jpW) (C' := claimsW)
+  refine PSideG.call h hSr (by omega) hPI hin1 hag1 hdf2.2 hrsp1 hpost (X := claimsW g0) (W' := jpW) (C' := claimsW)
     (fun x hx => List.mem_append_right _ hx)
     (fun q hq => (hGs q hq).imp_left fun hq => by
       obtain ⟨t, ht, rfl⟩ := hinR q hq

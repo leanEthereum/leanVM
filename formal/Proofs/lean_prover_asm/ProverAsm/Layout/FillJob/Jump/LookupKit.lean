@@ -27,7 +27,7 @@ namespace ProverAsm.Layout.FillJob.Jump
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks)
+open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks TablesBuilt)
 open ProverAsm.Layout.FillJob.Block
 open ProverAsm.Model.Witness.Tables
 open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff FrameAt)
@@ -696,7 +696,7 @@ theorem to_I {Sc : Nat} (hgi : GPowInitSpec J.rt Sc) (hSc : Sc + 8 ≤ J.S) (hJ 
     {R : List (Nat × Nat)} (hR : svIs (mkσ edgeCap [] A (lkCut i .I) S) (ren R) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hwb : writesWithin S [(0, 0, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
-    (hun : Unbuilt st1.data.dmem) (hle : J.a.gpow.size ≤ J.idx j i)
+    (hun : ¬ TablesBuilt st1.data.dmem) (hle : J.a.gpow.size ≤ J.idx j i)
     (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data)))
     (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data)))
     (hPd : Pend J j (pendOf i .I) (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data))) :
@@ -882,7 +882,7 @@ variable [Host] {k : Nat} {J : Job}
 theorem once_cond (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 64} {st : MachineState}
     (hC : Common J g st.data) {b : Bool}
     (h : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.load 5 48 4) (.load 5 48 4)) (.lit 0))).eval
-      (c.envAt k g st.data) = b) : (b = false → Built st.data.dmem) ∧ (b = true → Unbuilt st.data.dmem) := by
+      (c.envAt k g st.data) = b) : (b = false → Built st.data.dmem) ∧ (b = true → ¬ TablesBuilt st.data.dmem) := by
   obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   obtain ⟨σ, hrt⟩ := hC.1
   obtain ⟨v, hw, hv⟩ := once_word hrt
@@ -900,7 +900,7 @@ theorem once_cond (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 
     exact hw
   · subst hb
     have : v ≠ 0 := of_decide_eq_false (by simpa using h)
-    unfold Unbuilt
+    unfold TablesBuilt
     rw [hw.2]
     exact this
 
@@ -908,11 +908,11 @@ theorem once_cond (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 
 theorem unbuilt_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, frameSize + 8)] = true)
-    (hb : Unbuilt st.data.dmem) : Unbuilt st'.data.dmem := by
+    (hb : ¬ TablesBuilt st.data.dmem) : ¬ TablesBuilt st'.data.dmem := by
   obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hr0 := Fragment.region0 hA hc.r0 st.data
   have hfnw := hJ.frame_noWrap
-  unfold Unbuilt at hb ⊢
+  unfold TablesBuilt at hb ⊢
   rwa [wordOf_congr fun u hu => hm.sameOutside_within hA.wf hw _ fun h =>
     (frame_byte hpre hJ.s8 (Fragment.inFrag_of_inLim hr0 hfnw (by decide) h)).2.2.1 (by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]

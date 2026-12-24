@@ -158,8 +158,8 @@ theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
   refine ⟨hrc, h1, h2, (List.pairwise_cons.mp hr.2).1 _ (List.mem_cons_of_mem _ hin),
     (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).1 _ hin, fun i hi => ?_⟩
   have hown : ¬σ0.own (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) ∧ ¬PoolMem pool wp T m0.dmem (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
-    hsafe (ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)
-      (List.mem_append_right _ (by simp [ProverAsm.Statement.Bus.X64.busShared])) i hi
+    (hsafe (ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)
+      (List.mem_append_right _ (by simp [ProverAsm.Statement.Bus.X64.busShared]))).2 i hi
   have hmap : (m0.dmem.get? (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i)).isSome := by
     rw [hrc i (by rw [hlen]; exact hi)]; rfl
   refine not_out_of hown.1 (fun hsc => hscp _ hsc ⟨_, List.mem_append_right _ List.mem_cons_self, inRange_off hi⟩)

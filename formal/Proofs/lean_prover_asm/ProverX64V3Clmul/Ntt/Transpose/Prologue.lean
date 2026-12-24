@@ -69,7 +69,7 @@ theorem noTask_post (hx : Ok x) {st' : MachineState}
       [(.not (.cmp .ult .W64 (.var 4) (.var 3)), true)])
     (hpc : Stop.Ok (entry.envAt k (g0 x) x.m0) k st' (.ret (.var 16))) :
     st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-      TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data := by
+      TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data := by
   have hA := entry_at (k := k) hx
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc wEntry_0
   have hwi : writesWithin wEntry.S0 [(0, 0, 176)] = true := by
