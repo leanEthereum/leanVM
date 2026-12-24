@@ -92,36 +92,36 @@ public section
 
 theorem tlookupsA : tGA0.S0.vreg .mm8 = some (mkLanes 2 (shufLaneSym tableL tmaskA0)) ∧
     tGA1.S0.vreg .mm7 = some (mkLanes 2 (shufLaneSym tableL tmaskA1)) := by
-  heavy_decide
+  decide +kernel
 
 theorem tlookupsB : tGB0.S0.vreg .mm8 = some (mkLanes 2 (shufLaneSym tableL tmaskB0)) ∧
     tGB1.S0.vreg .mm7 = some (mkLanes 2 (shufLaneSym tableL tmaskB1)) ∧
     tGB2.S0.vreg .mm7 = some (mkLanes 2 (shufLaneSym tableL tmaskB2)) ∧
     tGB3.S0.vreg .mm7 = some (mkLanes 2 (shufLaneSym tableL tmaskB3)) := by
-  heavy_decide
+  decide +kernel
 
 theorem twritesA : ∀ i < 48,
     findWrite 1 i tGA2.S0.mem = some ((tGA2.S0.mem.getD (idxA (i / 8)) noWrite).v, i % 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem twritesB : ∀ i < 96,
     findWrite 1 i tGB4.S0.mem = some ((tGB4.S0.mem.getD (idxB (i / 8)) noWrite).v, i % 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem tailOutA : tGA2.S0.vreg .mm1 = some spill4 ∧
     ProverX64V3Clmul.Pool.GPowers.keepsAll tGA2.S0 tailKept = true ∧
     tGA2.S0.reg .rsp = some (.ptr 0 0) ∧ tGA2.S0.reg .rdx = some (.ptr 1 0) ∧
     tGA2.S0.reg .r8 = some (.lit maskR8) := by
-  heavy_decide
+  decide +kernel
 
 theorem tailOutB : tGB4.S0.vreg .mm1 = some spill4 ∧
     ProverX64V3Clmul.Pool.GPowers.keepsAll tGB4.S0 tailKept = true ∧
     tGB4.S0.reg .rsp = some (.ptr 0 0) ∧ tGB4.S0.reg .rdx = some (.ptr 1 0) ∧
     tGB4.S0.reg .r8 = some (.lit maskR8) := by
-  heavy_decide
+  decide +kernel
 
-theorem twrittenA : ∀ w ∈ tGA2.S0.mem, w.r = 1 ∧ w.off + w.n ≤ 48 := by heavy_decide
-theorem twrittenB : ∀ w ∈ tGB4.S0.mem, w.r = 1 ∧ w.off + w.n ≤ 96 := by heavy_decide
+theorem twrittenA : ∀ w ∈ tGA2.S0.mem, w.r = 1 ∧ w.off + w.n ≤ 48 := by decide +kernel
+theorem twrittenB : ∀ w ∈ tGB4.S0.mem, w.r = 1 ∧ w.off + w.n ≤ 96 := by decide +kernel
 
 end
 

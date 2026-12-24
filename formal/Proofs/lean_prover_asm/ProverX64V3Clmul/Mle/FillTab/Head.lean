@@ -38,10 +38,6 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 /-- The frame's region: `240` below the entry's RSP. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 levelBytes
 
-/-- The callee-saved register pushed at the frame's offset `192 + 8 j`. -/
-def pushedAt : Nat → Reg64
-  | 0 => .rbx | 1 => .r12 | 2 => .r13 | 3 => .r14 | 4 => .r15 | _ => .rbp
-
 /-- **The entry's words the frame keeps**: the return address and the pushed registers. -/
 structure Saves (m0 : MachineData) (d : DataMem) : Prop where
   ret : ∀ j < 8, d.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
@@ -54,39 +50,6 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat 
     AtStop st
 
 end
-
-/-! ## The entry's facts -/
-
-theorem entryTail : wEntry.S3.mem = [⟨0, 128, 8, .bin .shl .W64 (.lit 1) (.reg .rsi)⟩,
-      ⟨0, 104, 8, .reg .rcx⟩, ⟨0, 192, 8, .reg .rbx⟩, ⟨0, 200, 8, .reg .r12⟩,
-      ⟨0, 208, 8, .reg .r13⟩, ⟨0, 216, 8, .reg .r14⟩, ⟨0, 224, 8, .reg .r15⟩,
-      ⟨0, 232, 8, .reg .rbp⟩] ∧
-    wEntry.S3.reg .rsp = some (.ptr 0 240) ∧
-    keepsAll wEntry.S3 [.rbx, .rbp, .r12, .r13, .r14, .r15, .rdi, .rsi, .rdx, .rcx] = true := by
-  heavy_decide
-
-theorem entryMalloc : wEntry.S2.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 16, 8, .reg .rdx⟩,
-      ⟨0, 128, 8, .bin .shl .W64 (.lit 1) (.reg .rsi)⟩, ⟨0, 104, 8, .reg .rcx⟩,
-      ⟨0, 192, 8, .reg .rbx⟩, ⟨0, 200, 8, .reg .r12⟩, ⟨0, 208, 8, .reg .r13⟩,
-      ⟨0, 216, 8, .reg .r14⟩, ⟨0, 224, 8, .reg .r15⟩, ⟨0, 232, 8, .reg .rbp⟩] ∧
-    wEntry.S2.reg .rsp = some (.ptr 0 0) ∧ wEntry.S2.reg .rdi = some (.lit 24576) ∧
-    wEntry.S2.reg .rbx = some (.reg .rcx) ∧ wEntry.S2.reg .rbp = some (.reg .rsi) ∧
-    wEntry.S2.reg .r12 = some (.reg .rdi) ∧ keepsAll wEntry.S2 [.r13, .r14, .r15] = true := by
-  heavy_decide
-
-theorem pushes_find : ∀ j < 6, ∀ t < 8, findWrite 0 (192 + 8 * j + t) wEntry.S2.mem =
-    some (.reg (pushedAt j), t) := by
-  heavy_decide
-
-theorem out_find : ∀ t < 8, findWrite 0 (16 + t) wEntry.S2.mem = some (.reg .rdx, t) := by
-  heavy_decide
-
-theorem entry_writes : (∀ w ∈ wEntry.S2.mem, w.r = 0 ∧ w.off + w.n ≤ 240) ∧
-    ∀ w ∈ wEntry.S3.mem, w.r = 0 ∧ w.off + w.n ≤ 240 := by
-  heavy_decide
-
-theorem entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
 
 /-! ## Geometry -/
 

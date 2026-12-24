@@ -96,42 +96,42 @@ public section
 open ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 
-theorem mulProg_eq : slice code 20 49 = mulProg := by heavy_decide
+theorem mulProg_eq : slice code 20 49 = mulProg := by decide +kernel
 
-theorem mulProg_length : mulProg.length = 49 := by heavy_decide
+theorem mulProg_length : mulProg.length = 49 := by decide +kernel
 
-theorem code_len : code.length = 81 := by heavy_decide
+theorem code_len : code.length = 81 := by decide +kernel
 
 theorem entry77 : wEntry.S0.vreg .mm1 = some [.load 0 0 4] ∧
     keepsAll wEntry.S0 (savedRegs ++ [.rsp, .rdi]) = true ∧ wEntry.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem entry12 : wEntry.S1.vreg .mm0 = some [.load 1 0 8, .load 1 8 8] ∧
     wEntry.S1.vreg .mm1 = some [.load 0 0 4] ∧ wEntry.S1.reg .rax = some raxS ∧
     wEntry.S1.reg .rdx = some (.lit 0) ∧ wEntry.S1.reg .r8 = some (.lit 0) ∧
     keepsAll wEntry.S1 loopKept = true ∧ wEntry.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem load20 : wLoad.S0.reg .r9 = some f0S ∧ wLoad.S0.reg .r10 = some f1S ∧
     wLoad.S0.reg .r11 = some f2S ∧ keepsAll wLoad.S0 loadKept = true ∧
     wLoad.S0.vreg .mm0 = some (mkLanes 8 (Sym.vreg .mm0)) ∧
     wLoad.S0.vreg .mm1 = some (mkLanes 8 (Sym.vreg .mm1)) ∧ wLoad.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem step12 : wStep.S0.reg .rdx = some (.bin .add .W64 (.lit 24) (.reg .rdx)) ∧
     keepsAll wStep.S0 (savedRegs ++ [.rsi, .rcx, .rax, .r8]) = true ∧
     wStep.S0.reg .rsp = some (.ptr 0 0) ∧ wStep.S0.reg .rdi = some (.ptr 1 0) ∧
     wStep.S0.vreg .mm0 = some (mkLanes 8 (Sym.vreg .mm0)) ∧
     wStep.S0.vreg .mm1 = some (mkLanes 8 (Sym.vreg .mm1)) ∧ wStep.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem stepRet : wStep.S1.mem = resultWrites (.vreg .mm1 0) (.vreg .mm1 1) (.reg .r8) ∧
     wStep.S1.reg .rsp = some (.ptr 0 8) ∧ keepsAll wStep.S1 savedRegs = true := by
-  heavy_decide
+  decide +kernel
 
 theorem emptyRet : wEmpty.S0.mem = resultWrites (.vreg .mm1 0) (.vreg .mm1 1) (.lit 0) ∧
     wEmpty.S0.reg .rsp = some (.ptr 0 8) ∧ keepsAll wEmpty.S0 savedRegs = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
