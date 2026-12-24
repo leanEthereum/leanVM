@@ -14,7 +14,8 @@ public import ProverAsm.Witness.Commit
   facts (`setupOf_ok`), so the contract's transcript is the model's (`prove_spec`).
 - `productsInto_pre`: one memory and one entry state on which `products_into`'s precondition
   (`ProductsIntoPre`) holds, a level of four scalars, `memcpy`'s GOT slot, its constants at their labels (`ProverAsm.Witness.Commit`'s
-  labels put every Kraken.label! but two at `0`; both of `products_into`'s hold the same bytes).
+  labels put the runtime's functions at `0x401000` and every other Kraken.label! but a few at `0`; both of
+  `products_into`'s constants hold the same bytes).
 
 `ProverAsm.Witness.BusEntry` has entry states for `ProductsPre` and `TablePre` on these leaves and tables.
 -/

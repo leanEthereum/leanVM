@@ -233,6 +233,9 @@ theorem Call.DoneAt.step (h : Pre c)
   obtain ⟨e, hD, hSame, hSO, hK⟩ := hd
   obtain ⟨-, -, hRt, hPR, -, hsJ, hwJ, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
+=======
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, hHR, -, hHI, hSOL, hJm, -⟩ := h.pre
+>>>>>>> 75b24cbe83
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hPRc := hD.2.2.1
   have hD' := hD.trans hD2 hK ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)
