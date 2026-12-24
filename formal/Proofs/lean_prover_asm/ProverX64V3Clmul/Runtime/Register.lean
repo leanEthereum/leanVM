@@ -245,7 +245,7 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
     unfold InRange at h
     bv_omega
   refine (Spec.apply (hcxa σ) hpc2 ⟨hpre, hdf2.trans (hdf1.trans hdf)⟩).mono
-    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive⟩, hdf3⟩
+    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, _⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive⟩, hdf3⟩
   · rw [h1, hret]
   · rw [h2, hrsp2]
   · exact RtPost.of_frame hpost hsv (by omega) hrsp2 hso

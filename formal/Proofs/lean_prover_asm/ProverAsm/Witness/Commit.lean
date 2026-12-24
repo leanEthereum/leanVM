@@ -363,10 +363,10 @@ theorem vtHeads_len (base n : Nat) : ∀ e ∈ vtHeads base n, e.2.2.length = e.
   exact List.length_replicate
 
 /-- A Merkle builder's header (`MerkleAt`): a `Direct` leaf hasher of `8`-byte rows from the zero state, the
-`Vec` of `3` nodes at `2^62` and their base, `2` leaves, the cut `0`, the units' slices at `0xA1000` (`2` of
+`Vec` of `3` nodes at `2^61` and their base, `2` leaves, the cut `0`, the units' slices at `0xA1000` (`2` of
 them), the flags' pointer and count `0`, the `Once` word `INCOMPLETE` (`3`), `2` leaves and the cut `0` again. -/
 def mHdr : List UInt8 :=
-  w 0 ++ w 8 ++ z 200 ++ z 8 ++ w 3 ++ w (2 ^ 62) ++ w 3 ++ w (2 ^ 62) ++ w 2 ++ w 0 ++ w 0xA1000 ++ w 2 ++
+  w 0 ++ w 8 ++ z 200 ++ z 8 ++ w 3 ++ w (2 ^ 61) ++ w 3 ++ w (2 ^ 61) ++ w 2 ++ w 0 ++ w 0xA1000 ++ w 2 ++
     z 8 ++ z 8 ++ w 3 ++ w 2 ++ w 0
 
 /-- Its units' slices: level `j`'s counters at `2^60 + j 2^45`, one each. -/
@@ -451,7 +451,7 @@ def ents : List Ent := [
   -- The `call_mut` slot of the vtable `OnceLock::initialize` hands to `Once::call`.
   (claimOnceSlot.1, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64),
   -- The Merkle builder of `CommitMerkle.lean`: its header, its units' slices, its nodes' buffer, its counters.
-  (0xA0000, 328, mHdr), (0xA1000, 32, mUnits), (BitVec.ofNat 64 (2 ^ 62), 96, z 96),
+  (0xA0000, 328, mHdr), (0xA1000, 32, mUnits), (BitVec.ofNat 64 (2 ^ 61), 96, z 96),
   (BitVec.ofNat 64 (2 ^ 60), 8, z 8), (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8, z 8),
   -- `absorb`'s tables but the round constants: `ZERO_STATE` and `hash_many_from_state_uninit`'s.
   (0x80400, 200, z 200), (0x80500, 32, ProverAsm.Statement.Keccak.rot8Shuffle),
@@ -488,7 +488,7 @@ def lay : List (BitVec 64 × Nat) := [
   (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
   (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1), (0x68000, 16),
   claimOnceSlot,
-  (0xA0000, 328), (0xA1000, 32), (BitVec.ofNat 64 (2 ^ 62), 96), (BitVec.ofNat 64 (2 ^ 60), 8),
+  (0xA0000, 328), (0xA1000, 32), (BitVec.ofNat 64 (2 ^ 61), 96), (BitVec.ofNat 64 (2 ^ 60), 8),
   (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8),
   (0x80400, 200), (0x80500, 32), (0x80520, 32), (0x80540, 8), (0x80548, 8), (0x80550, 8)] ++
     vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x69000, 16)]
@@ -516,6 +516,52 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
 /-- The memory. -/
 def dm : DataMem := storeAll {} ents
 
+/-- Writing bytes elsewhere keeps a byte. -/
+theorem get?_storeBytes_out {d : DataMem} {base p : BitVec 64} {bs : List UInt8}
+    (h : ∀ i < bs.length, base + BitVec.ofNat 64 i ≠ p) : (storeBytes d base bs).get? p = d.get? p := by
+  have key : ∀ (l : List (UInt8 × Nat)) (m : DataMem), (∀ x ∈ l, base + BitVec.ofNat 64 x.2 ≠ p) →
+      (l.foldl (fun m (b, i) => m.insert (base + BitVec.ofNat 64 i) b) m).get? p = m.get? p := by
+    intro l
+    induction l with
+    | nil => intro _ _; rfl
+    | cons y ys ih =>
+      intro m hy
+      simp only [List.foldl_cons]
+      rw [ih _ fun x hx ↦ hy x (List.mem_cons_of_mem _ hx)]
+      simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert]
+      have hbf : (base + BitVec.ofNat 64 y.2 == p) = false := beq_false_of_ne (hy y List.mem_cons_self)
+      simp [hbf]
+  exact key _ _ fun x hx ↦ h x.2 (by
+    obtain ⟨b, i⟩ := x
+    have := List.mem_zipIdx hx
+    simp at this ⊢
+    omega)
+
+/-- Writing regions elsewhere keeps a byte. -/
+theorem get?_storeAll_out (p : BitVec 64) : ∀ (l : List Ent) (d : DataMem),
+    (∀ e ∈ l, ∀ i < e.2.2.length, e.1 + BitVec.ofNat 64 i ≠ p) → (storeAll d l).get? p = d.get? p
+  | [], _, _ => rfl
+  | e :: l, d, h => by
+    show (storeAll (storeBytes d e.1 e.2.2) l).get? p = d.get? p
+    rw [get?_storeAll_out p l _ fun e' he' ↦ h e' (List.mem_cons_of_mem _ he'),
+      get?_storeBytes_out (h e List.mem_cons_self)]
+
+/-- **The hole is unmapped** in the witness's memory: every region ends below `2 ^ 62`. -/
+theorem holeUnmapped_dm : HoleUnmapped dm := fun q hq => by
+  have hl : ∀ r ∈ lay, r.1.toNat + r.2 ≤ 2 ^ 62 := by decide +kernel
+  unfold dm
+  rw [get?_storeAll_out q ents {} fun e he i hi he' ↦ ?_]
+  · simp
+  have hm : (e.1, e.2.1) ∈ lay := lay_eq ▸ List.mem_map.mpr ⟨e, he, rfl⟩
+  have hr := hl _ hm
+  rw [ents_len e he] at hi
+  simp only at hr
+  have e1 : (e.1 + BitVec.ofNat 64 i).toNat = e.1.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
+  have := hq.1
+  rw [← he', e1] at this
+  omega
+
 /-- Region `i` of the memory holds its bytes. -/
 theorem hold (i : Nat) (h : i < ents.length) : HoldsAt dm ents[i].1 ents[i].2.2 :=
   holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) _ (List.getElem_mem h)
@@ -523,7 +569,7 @@ theorem hold (i : Nat) (h : i < ents.length) : HoldsAt dm ents[i].1 ents[i].2.2 
 /-- The Merkle builder's regions (`CommitMerkle.lean`). -/
 theorem hold_mHdr : HoldsAt dm 0xA0000 mHdr := hold 110 (by decide)
 theorem hold_mUnits : HoldsAt dm 0xA1000 mUnits := hold 111 (by decide)
-theorem hold_mNodes : HoldsAt dm (BitVec.ofNat 64 (2 ^ 62)) (z 96) := hold 112 (by decide)
+theorem hold_mNodes : HoldsAt dm (BitVec.ofNat 64 (2 ^ 61)) (z 96) := hold 112 (by decide)
 theorem hold_mCnt0 : HoldsAt dm (BitVec.ofNat 64 (2 ^ 60)) (z 8) := hold 113 (by decide)
 theorem hold_mCnt1 : HoldsAt dm (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45)) (z 8) := hold 114 (by decide)
 
@@ -1603,7 +1649,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
         simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRcSlot) mapped_scratchTls),
     inlineDispatchPre sC rfl _ mapped_vt_transform (by decide)
       (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
-    scratchTls_m, scratchDtpoff_scr, cxaLinked, stackOffLive_of (by decide)⟩
+    scratchTls_m, scratchDtpoff_scr, cxaLinked, stackOffLive_of (by decide), holeUnmapped_dm⟩
   · exact regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
   swap
   · exact scratchPre _ (by decide +kernel)

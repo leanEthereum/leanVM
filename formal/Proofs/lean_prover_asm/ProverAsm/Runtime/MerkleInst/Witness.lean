@@ -26,12 +26,12 @@ open Classical
 /-! ## A witness: the flags not allocated, blocks at their first step
 
 The builder's header at `0`, its counters from `2^60` (level `j`'s at `2^60 + j * 2^45`), its nodes
-from `2^62`, for a tree of at most `2^50` leaves; `Arena` the `2^50` bytes from `2^59`, nothing in
+from `2^61` (below the hole, `InHole`), for a tree of at most `2^50` leaves; `Arena` the `2^50` bytes from `2^59`, nothing in
 `Free`. -/
 
 /-- The witness's counters' region and nodes' buffer. -/
 def wUnits : BitVec 64 := BitVec.ofNat 64 (2 ^ 60)
-def wBase : BitVec 64 := BitVec.ofNat 64 (2 ^ 62)
+def wBase : BitVec 64 := BitVec.ofNat 64 (2 ^ 61)
 
 /-- Level `j`'s counters' offset in the witness's counters' region. -/
 def wOff (j : Nat) : Nat := j * 2 ^ 45
@@ -92,7 +92,7 @@ theorem toNat_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) (hb : a
 
 /-- A node of a tree of at most `2^50` leaves lies inside the witness's nodes' buffer. -/
 theorem wNode_toNat {N cut j i : Nat} (hN : N ≤ 2 ^ 50) (hin : InTree N cut j i) :
-    (nodeAddr wBase N cut j i).toNat = 2 ^ 62 + 32 * ((2 * N) >>> cut - (2 * N) >>> j + i) ∧
+    (nodeAddr wBase N cut j i).toNat = 2 ^ 61 + 32 * ((2 * N) >>> cut - (2 * N) >>> j + i) ∧
       32 * ((2 * N) >>> cut - (2 * N) >>> j + i) ≤ 2 ^ 57 := by
   have h1 : (2 * N) >>> cut ≤ 2 * N := Nat.shiftRight_le _ _
   have h2 : i < N := Nat.lt_of_lt_of_le hin.2.2 (Nat.shiftRight_le _ _)

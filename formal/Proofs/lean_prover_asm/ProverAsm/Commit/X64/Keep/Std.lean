@@ -119,7 +119,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hstd σ _) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb⟩ := hq
+  obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb, hhk⟩ := hq
   rw [hrdi] at hpost hntt
   -- the builder's bytes: the walk writes the callees' return slot, `standard` the table's slot
   have hb1 : BuilderKe σ0 lanes m0 np up ups σ st1.data := hb.same h hS8 hrt hA.kept hkw (fun _ h => h)
@@ -135,7 +135,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cS] at hq,
     fun q hq => by simp [cS] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, hG, σ', hrt1.post hk1 hpost hng hkl
+    hdf2, hG, σ', hrt1.post hk1 hpost hng hkl hhk
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1712) (n := 48) (by decide) ha)
       (new_of_fresh hnl), np, up, ups, ev, tb, hb2, ⟨hntt, fun r hr hn => ?_⟩, fun r hr hn ht => ?_⟩
   · -- the table's 48 bytes are the range `(0, 1720, 1768)` of the frame region

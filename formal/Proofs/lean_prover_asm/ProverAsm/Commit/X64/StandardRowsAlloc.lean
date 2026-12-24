@@ -245,11 +245,11 @@ theorem alloc2_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
-    rcases hal.2 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
+    rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
   rw [hdi8] at hal
   refine .done _ ⟨σ', {
     rsp := by rw [hrsp3, hrsp2, fbase_eq]
-    traj := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl
+    traj := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
     hdim := by
       have := W_rt_keep c ht2 hrsp2 hSc hpost (o := 0) (by omega)
         (by simpa using wk 0 (by omega) (.inl rfl) _ (by simpa using h.hdim))

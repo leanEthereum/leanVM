@@ -594,10 +594,15 @@ theorem commit_scratchDtpoff (h : CommitPre rt S σ0 T pool wp cell sc proveComm
 theorem commit_cxa (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) : CxaThreadAtexitLinked :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-/-- `CommitPre`'s last clause: the stack off the live blocks. -/
+/-- `CommitPre`'s clause: the stack off the live blocks. -/
 theorem commit_stackOffLive (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     StackOffLive σ0 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `CommitPre`'s last clause: no byte of the hole is data memory. -/
+theorem commit_holeUnmapped (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    HoleUnmapped m0.dmem :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 omit [Kraken.Labels] in
 /-- `CommitPre`'s regions, split before the vtables: the message, the result's fields and the tables, then the

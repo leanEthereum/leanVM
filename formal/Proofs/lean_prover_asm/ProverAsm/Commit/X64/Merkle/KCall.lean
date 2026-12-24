@@ -246,7 +246,10 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) hcov h)
     · exact .inr (.inl h)
-  · refine hP' st2.data (rtF_frame hf1 hsv.2 hso (fun x hx ho => ?_) fun l hl i hi hx => ?_) hdf2 ?_
+  · refine hP' st2.data (rtF_frame hf1 hsv.2 hso (fun x hx => hx.elim
+      (fun hx => (show Mapped st1.data.dmem (NativeRustcX64.reg st1.data .rdi) 200 from fun i hi => by
+        rw [hrdi1, addr_add]; exact hfr _ (by omega)).isSome_of_inRange hx)
+      fun hx => hk _ (stack_m0 hpre hS (hstk x hx)).1) (fun x hx ho => ?_) fun l hl i hi hx => ?_) hdf2 ?_
     · rcases hx with hx | hx
       · obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := hW x hx
         simp only [List.mem_singleton] at hq

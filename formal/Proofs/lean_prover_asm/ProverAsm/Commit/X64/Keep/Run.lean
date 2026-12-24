@@ -189,18 +189,16 @@ abbrev keepJ (m0 : MachineData) (lanes : Nat) (pin : JPins) : BitVec 64 → Prop
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0` (the runtime at `σ0`, `T` workers, the
 scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Ss` the stack of `transform`'s sink: for
 each pin's entry `d` and the Merkle sink's context `cx`,
-- a gap of `G0` unmapped bytes in `d` for the model's flags (`FlagsGap`; user decision 11: nothing at the start
-  bounds the mapped memory);
-- for each such gap `a`, the closure's calls cut into the claims' steps of its job with the flags at `a`
+- for each gap `a` of `G0` unmapped bytes in `d` for the model's flags (`FlagsGap`), the closure's calls cut into the claims' steps of its job with the flags at `a`
   (`keepJob`, its bytes `keepJ`, its heap `merkleHeap`; `ClosureMatchesSteps`), and on each window the sink's
   code realizing those steps (`WinRealized`, decision 10's obligation).
 
-The obligations quantify over every gap `a` on purpose (B's ruling): decision 11 gives only some gap, and the
-closure's steps are to be proved from `FlagsGap`'s properties alone, uniformly in `a`. -/
+The obligations quantify over every gap `a` on purpose (B's ruling): the closure's steps are to be proved from
+`FlagsGap`'s properties alone, uniformly in `a`. Some gap exists (decision 11): the hole is unmapped at the start
+(`CommitPre`) and at each pin's entry (`PinStart`'s `HoleKept`), so `2^62` is one (`flagsGap_of_hole`). -/
 def KeepOpen (rt : Runtime) (Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
   ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
-    (∃ a, FlagsGap cx.G0 d.dmem a) ∧
     ∀ a, FlagsGap cx.G0 d.dmem a →
       Sink.ClosureMatchesSteps rt Ss (keepSink m0) (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
         (merkleHeap (frameAt m0 1344))
@@ -244,8 +242,10 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     (fun _ ⟨_, _, hps⟩ => jFinish fun b st _ done _ hb hw hM =>
       keepX_finish h hl0 hl (b_of_pin h hps).2 (keepLog_cut h) b st done hb hw hM.2)
     fun pin ⟨σ, d, hps⟩ => ?_
-  obtain ⟨⟨a, hg⟩, hm⟩ := hopen σ0 T pool wp sc msg m0 h pin σ d hps cx hcx
-  obtain ⟨hm, hSR⟩ := hm a hg
+  -- The flags' gap at `2^62`: the hole unmapped at the start (`CommitPre`), left alone to the pin's entry.
+  have hg : FlagsGap cx.G0 d.dmem (BitVec.ofNat 64 (2 ^ 62)) :=
+    flagsGap_of_hole ((commit_holeUnmapped h).of_kept hps.2.2.2.2.2.2.2.2.2.2) (MerkleInst.G0_le cx)
+  obtain ⟨hm, hSR⟩ := hopen σ0 T pool wp sc msg m0 h pin σ d hps cx hcx _ hg
   have hL := layout_of_pin h hS hps
   have hI := inv0_of_pin h hS hps
   have hfa := flags_of_pin hps hg

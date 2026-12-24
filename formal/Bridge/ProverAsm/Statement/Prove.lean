@@ -187,8 +187,10 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
-RSP; the runtime's contracts hold, the runtime owning `own`; and the input, the output's struct,
-the buffer, the stack and `own` are apart. -/
+RSP; the runtime's contracts hold, the runtime owning `own`; the input, the output's struct,
+the buffer, the stack and `own` are apart; and no byte of the hole `[2^62, 2^63)` is data memory
+(`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its model's flags there; true of
+every x86-64 process, as these addresses are non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
   let inp := reg initState .rdi
@@ -200,7 +202,8 @@ def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Pr
     RuntimeOk initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
-    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p)
+    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
+    ProverAsm.Runtime.HoleUnmapped initState.dmem
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped
