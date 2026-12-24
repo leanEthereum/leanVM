@@ -37,6 +37,10 @@ structure DCtx extends DArgs where
   rt : Runtime
   S : Nat
   Ss : Nat
+  /-- The stack of `run_layers` (called `208` bytes below the entry's RSP) and of the runtime's calls
+  (`__tls_get_addr`, `register`, `do_reserve_and_handle`, `memset`, called `160` bytes below it). -/
+  Sr : Nat
+  Sc : Nat
   T : Nat
   tbs : Nat → BitVec 64
   off : Nat
@@ -130,6 +134,8 @@ structure DCtx.Ok [Host] (x : DCtx) : Prop where
   dvdHeld : 2 ^ x.lt ∣ x.held
   fr : x.firstRow + x.held ≤ 2 ^ x.p.logD
   ss : x.Ss + 160 ≤ x.S
+  sr : x.Sr + 208 ≤ x.S
+  sc : x.Sc + 160 ≤ x.S
   dtp : ScratchDtpoff x.off
   cxa : CxaThreadAtexitLinked
   nw : ∀ r ∈ x.rs ++ [x.win], NoWrap r.1 r.2
