@@ -366,7 +366,8 @@ named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, `S
 (`TlsIndexAt`), the window mapped and, with a sink, the sink's (`SinkInv`); its claims read and write the
 window's words, the environment, the captures, the bytes the closure reads through them (`rs`: `a1`'s byte `80`,
 the defer flag, the only byte of the plan's copy the closure reads (`cmpb $0, 80(%rcx)`, assembly line 250829;
-no other line of 250735 to 251078 reads through `a1`), and the other targets' words) and the `tls_index`, besides the sink's bytes `J`; a claim
+no other line of 250735 to 251078 reads through `a1`), the other targets' words, and with a sink `a8`'s second
+word, the sink's vtable) and the `tls_index`, besides the sink's bytes `J`; a claim
 is ready when each of its tasks' blocks is (`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up
 to worker `0`'s `SCRATCH` cell and then the sink's `Same` (`SameAfterCell`), with the sink's heap. The regions
 do not wrap around, the window is apart from the others and from `run_layers`' tables, and the heap reads only
@@ -396,7 +397,8 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
         (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
         tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
-        (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
+        (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
+        (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
     0 < p.numNtts → p.deepStart ≤ p.logD →
     p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
     firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S → ScratchDtpoff off → CxaThreadAtexitLinked →
