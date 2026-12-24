@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Runtime (RtAt.of_same)
 @[expose] public section
 
 /-- The workers' scratches survive a change of memory away from their cells. -/
-theorem tlsScratch_of_sameOutside {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem tlsScratch_of_sameOutside [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' R)
     (hr : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ R q) :

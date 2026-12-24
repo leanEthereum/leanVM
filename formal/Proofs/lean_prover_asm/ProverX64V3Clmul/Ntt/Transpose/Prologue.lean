@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Facts
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -94,7 +95,7 @@ theorem noTask_post (hx : Ok x) {st' : MachineState}
   have hrt : RtAt x.rt x.σ0 x.m0.dmem := ⟨hx.rtPre.2.1, hx.rtPre.2.2.1, hx.got⟩
   refine ⟨h1, h2, fun t ht1 ht2 ↦ absurd (Nat.lt_of_le_of_lt ht1 ht2) hnt,
     hW.mono fun a h ↦ .inr (.inl (hf a h).2), ⟨x.σ0, x.lines 0, ?_⟩,
-    HoleKept.of_sameOutside hW fun a h ↦ hx.stackMapped (hf a h).1, h3, hm.df⟩
+    HoleKept.of_sameOutside hW fun a h ↦ hx.stack.2.2.isSome_of_inRange (hf a h).1, h3, hm.df⟩
   rw [Function.update_eq_self]
   exact ⟨rtStep_of_offRt hrt hx.2.2.2.1 hk hW fun p h ↦ hx.offRt (hf p h).1, newLiveIn_of_live fun _ h ↦ h⟩
 

@@ -367,7 +367,6 @@ theorem fresh_of_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       · exact absurd (live_not_both hla hr hL e hself hl) id
   · exact .inl hr
 
-omit [Kraken.Labels] in
 /-- A block apart from each line of the scratches, live with them. -/
 theorem offLines_of_live {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hla : LiveApart σ d)
     (htls : TlsScratch σ T sc.tbs sc.off lines d) {r : BitVec 64 × Nat} (hr : r ∈ σ.live)
