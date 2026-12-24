@@ -58,7 +58,7 @@ theorem inScratch_regions {i : Nat} (hi : i < T) {q : BitVec 64}
 /-- `OodPre`'s regions but the `ProverState`, the proof's block and the claim: the tables, the vtables, the round
 constants, `IN_TASK`'s byte at `it`, the `tls_index` at `tls`. -/
 abbrev restT (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
-  ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tls]
+  ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
 
 /-- **The regions the fragment keeps**: the stack and `restT`. -/
 abbrev KR (m0 : MachineData) (n : Nat) (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
@@ -243,7 +243,7 @@ theorem kr_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof bu
     {q : BitVec 64} (hq : InRegions (KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, -,
-    hro, -, -, -, hit⟩ := id h
+    hro, -, -, -, hit, -⟩ := id h
   obtain ⟨r, hr, hin⟩ := hq
   have hrA := kr_arg (buf := buf) (cap0 := cap0) hr
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hreg r hrA).1.1 hin
@@ -327,7 +327,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes)) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
   obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
-    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit⟩ := id h
+    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hnwZ : NoWrap (BitVec.ofNat 64 zp) (24 * zcap) := (hrt.2.1.2.2 _ hzL).2.1
   have hnwC : NoWrap (BitVec.ofNat 64 zp) (24 * z.length) := by unfold NoWrap at hnwZ ⊢; omega
@@ -360,7 +360,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   -- every region the call takes: the result's slot, the point's bytes, or one the fragment keeps
   have hcls : ∀ r ∈ ([(frameAt m0 1344, 24), (proveOodLoc.stack m0, 8 * stack.length),
       (BitVec.ofNat 64 zp, 24 * z.length)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
+        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ++
       (ProverAsm.Statement.tableRegions oodTables ++ vtR),
       r = (frameAt m0 1344, 24) ∨ r = (BitVec.ofNat 64 zp, 24 * z.length) ∨
         r ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
@@ -423,7 +423,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     apart_heap hC0 (kr_pos hpos hr) hnwC (hnwK r hr) hzbC fun q hq => kr_mo h ⟨r, hr, hq⟩
   have hclsq : ∀ q, InRegions (([(frameAt m0 1344, 24), (proveOodLoc.stack m0, 8 * stack.length),
       (BitVec.ofNat 64 zp, 24 * z.length)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
+        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ++
       (ProverAsm.Statement.tableRegions oodTables ++ vtR)) q →
       InRange (frameAt m0 1344) 24 q ∨ InRange (BitVec.ofNat 64 zp) (24 * z.length) q ∨
         InRegions (KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q := by
@@ -434,25 +434,26 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact .inr (.inr ⟨r, hrK, hin⟩)
   -- the regions the fragment keeps, without the round constants: pairwise apart
   have hX : List.Sublist (ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) (restT (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :=
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) (restT (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :=
     ((List.sublist_append_left (ProverAsm.Statement.tableRegions oodTables ++ vtR) [rcR]).append
       (List.Sublist.refl _)).append (List.Sublist.refl _)
   have hKl : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
       ((proveOodLoc.stack m0, 8 * stack.length) :: (ProverAsm.Statement.tableRegions oodTables ++ vtR ++
-        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel])) := by
+        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])) := by
     have hpw' : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
         (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) := hpw
     rw [arg_eq] at hpw'
     exact hpw'.sublist (.cons _ (.cons _ (.cons_cons _ (.cons _ hX))))
   have hKlK : ∀ r ∈ (proveOodLoc.stack m0, 8 * stack.length) :: (ProverAsm.Statement.tableRegions oodTables ++ vtR ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]),
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]),
       r ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := fun r hr => by
     rcases List.mem_cons.mp hr with rfl | hr
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (hX.subset hr)
   refine ⟨hdf, ?_, Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1, hD.2.2.1, ?_, hrdx,
     by rw [hrcx]; exact hbytes, hr8, hz63, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun r hr => (hscOff r hr).callee hstk hSr hrsp, fun i hi => hk _ (htls i hi), ?_, ?_⟩
+    fun r hr => (hscOff r hr).callee hstk hSr hrsp, fun i hi => hk _ (htls i hi), ?_, ?_,
+    fun i hi => hk _ (htlsW.1 i hi), htlsW.2.1, ?_⟩
   · show (rspOf d1).toNat % 16 = 8
     rw [hrsp, Fragment.fragBase_toNat hF.1]
     have := hF.1
@@ -486,7 +487,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     intro r hr
     have hr0 : r ∈ ProverAsm.Statement.tableRegions oodTables ++ vtR ++
         [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), rcR] ++
-        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
+        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
       rcases List.mem_append.mp hr with hr | hr
       · rcases List.mem_append.mp hr with hr | hr
         · exact List.mem_append_left _ (List.mem_append_left _ hr)
@@ -515,7 +516,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · have hP : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
           ((frameAt m0 1344, 24) :: (BitVec.ofNat 64 zp, 24 * z.length) ::
             (proveOodLoc.stack m0, 8 * stack.length) :: (ProverAsm.Statement.tableRegions oodTables ++ vtR ++
-              [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel])) := by
+              [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])) := by
         refine List.pairwise_cons.mpr ⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => hZK r (hKlK r hr), hKl⟩⟩
         rcases List.mem_cons.mp hr with rfl | hr
         · exact ProverAsm.Commit.X64.Apart.symm hZA
@@ -525,7 +526,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       exact .cons _ ((List.Perm.swap _ _ _).trans (.cons _ (.cons _ (by
         simpa only [List.append_assoc, List.cons_append, List.nil_append] using
           List.perm_append_comm (l₁ := ProverAsm.Statement.tableRegions oodTables ++ vtR)
-            (l₂ := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) :: ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel])))))
+            (l₂ := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) :: ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])))))
   · -- the scratches
     rw [hmr]
     intro q hsc hL
@@ -546,7 +547,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hpf.1.1 hpi
         have hr0 : (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) ∈ ProverAsm.Statement.tableRegions oodTables ++
             vtR ++ [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), rcR] ++
-            ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+            ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] :=
           List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
         exact hheap _ hZ ((hro _ hr0).1 i hi) ((hro _ hr0).2 i hi).1
       · exact hpf.2 q hp ⟨r', List.mem_append_left _ (List.mem_append_left _ (hkrA hr')), hin'⟩
@@ -569,10 +570,16 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     refine ProverAsm.Transcript.X64Tier.WordAt.keep htls8 hso fun i hi => not_not.mpr ?_
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
     exact hkeepKR _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.mpr
-      ⟨addrOf inTaskTlsIndexLabel, List.mem_singleton_self _, rfl⟩))) (8 + i) (show 8 + i < 16 by omega)
+      ⟨addrOf inTaskTlsIndexLabel, List.mem_cons_self, rfl⟩))) (8 + i) (show 8 + i < 16 by omega)
   · -- `IN_TASK`
     exact ProverAsm.Transcript.X64Tier.WordAt.keep hit hso fun i hi => not_not.mpr (hkeepKR _
       (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))) i hi)
+  · -- `WORKER_ID`'s `tls_index`'s offset word
+    refine ProverAsm.Transcript.X64Tier.WordAt.keep htlsW.2.2 hso fun i hi => not_not.mpr ?_
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+    exact hkeepKR _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.mpr
+      ⟨addrOf workerIdTlsIndexLabel, List.mem_cons_of_mem _ List.mem_cons_self, rfl⟩))) (8 + i)
+      (show 8 + i < 16 by omega)
 
 end
 

@@ -108,15 +108,6 @@ end Ctx
 
 section Blocks
 
-/-- `l` with its entry for `t` set to `v`. -/
-def setAt {M : Type} (l : Nat → M) (t : Nat) (v : M) : Nat → M := fun t' ↦ if t' = t then v else l t'
-
-@[simp] theorem setAt_same {M : Type} (l : Nat → M) (t : Nat) (v : M) : setAt l t v t = v := by
-  simp [setAt]
-
-theorem setAt_ne {M : Type} (l : Nat → M) {t t' : Nat} (v : M) (h : t' ≠ t) : setAt l t v t' = l t' := by
-  simp [setAt, h]
-
 @[simp] theorem setAt_idem {M : Type} (l : Nat → M) (t : Nat) (v w : M) :
     setAt (setAt l t v) t w = setAt l t w := by
   funext t'; by_cases h : t' = t <;> simp [setAt, h]

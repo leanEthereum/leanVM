@@ -349,9 +349,6 @@ end SimS
 
 /-! ## The interpreter simulates itself -/
 
-/-- The executor's logarithms of addresses are within the table's reach. -/
-theorem maxCells_le_maxIndex : maxCells ≤ maxIndex := by decide
-
 section Pieces
 
 variable [Machine M] [Machine N] {Esc : N → Prop} {R : M → N → Prop} (hS : Simulates Esc R)
