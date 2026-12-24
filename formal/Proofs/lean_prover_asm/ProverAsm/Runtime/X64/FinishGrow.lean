@@ -711,6 +711,7 @@ theorem old_not_scratch (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d
     ∀ i < r.2, ¬ scratchRet d Sr (r.1 + BitVec.ofNat 64 i) := by
   intro i hi ha
   have hS0 := hpre.2.1.1.1
+  have hS1 := hpre.2.1.1.2.1
   have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   unfold scratchRet at ha
   rw [hd] at ha
