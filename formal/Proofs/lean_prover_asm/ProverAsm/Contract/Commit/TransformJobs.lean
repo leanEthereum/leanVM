@@ -372,7 +372,8 @@ is ready when each of its tasks' blocks is (`deepReady`); its effect is its task
 to worker `0`'s `SCRATCH` cell and then the sink's `Same` (`SameAfterCell`), with the sink's heap. The regions
 do not wrap around, the window is apart from the others and from `run_layers`' tables, and the heap reads only
 the sink's bytes `J` and its blocks (`HeapReads`), with no sink its blocks alone (no sink, `J` is none of the job's
-bytes, so the claim's stack may lie in `J`). The sink runs `160` bytes below the claim's stack
+bytes, so the claim's stack may lie in `J`); with no sink the heap is empty (no `SinkInv` puts its blocks off
+the window there). The sink runs `160` bytes below the claim's stack
 pointer, its `Ss` bytes inside the claim's `S`.
 
 Each claim with a task calls `__tls_get_addr` on `SCRATCH`'s `tls_index`, whose offset is `0` (`TlsIndexAt`)
@@ -405,6 +406,7 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
     firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S → ScratchDtpoff off → CxaThreadAtexitLinked →
     (∀ r ∈ rs ++ [win], NoWrap r.1 r.2) → (∀ q, InRegions rs q → ¬ InRange win.1 win.2 q) →
     ApartTables w (8 * (held * p.numNtts)) runLayersTables → HeapReads (fun q ↦ sink.isSome ∧ J q) H →
+    (sink = none → ∀ d, H d = []) →
     (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rs ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H) →
     let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
     JobSpecInLive rt S T tbs off job cell
