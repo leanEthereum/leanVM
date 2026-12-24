@@ -173,8 +173,8 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "__tls_get_addr@PLT" B.i)) {σ : List (Nat × Sym)}
-    (hok : callOk2 σ [(.rax, 30)] [] A B 7 S limF [] [] = true)
-    (hcov : (A.dirty ++ limF ++ []).all (covered σ (exOf [(.rax, 30)] []) A B) = true)
+    {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
+    (hok : callOk2 σ [(.rax, 30)] [] A B 7 S lim [] [] = true)
     (hσ : σ.all (fun q => decide (30 ≤ q.1)) = true)
     (hrdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hbase : ∀ (g' : Nat → BitVec 64) (d : MachineData), (∀ n < 30, g' n = g n) → g' 30 = c.sc.tbs 0 →
@@ -185,7 +185,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
   have hAp : Plain A := hAl.plain
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept c.m0.dmem st1.data.dmem := fun p hp => hk1 p (hA.kept p hp)
-  have hw : writesWithin S limF = true := by
+  have hw : writesWithin S lim = true := by
     have := hok
     simp only [callOk2, Bool.and_eq_true] at this
     exact this.1.1.1.1.2
@@ -193,7 +193,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have hPM1 : PM i g st1.data := hPM.frame i i g g st.data st1.data (.inl rfl) (fun _ _ => rfl)
-    (hW.mono fun a h => walkW_of_lim hA hAp (fun q hq => .inl (List.mem_singleton.mp hq)) h) hk1 hA.p.2
+    (hW.mono fun a h => walkW_of_lim hA hAp hlim h) hk1 hA.p.2
   have hb0 : E.base 0 = g 17 := Env.base_eq (n := fsz + 8) (by
     show (A.regions g)[0]? = _
     rw [Cut.regions_get, hAl.rs]
@@ -293,11 +293,35 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     rw [b0, b6, glow 17 (by decide), glow 19 (by decide)]
     have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
     rwa [a0, a6] at this
-  · -- the frame stays dirty, the heap part kept
-    rcases covered_cov (H' := c.heap j (gC σ [(.rax, 30)] [] E st2.data)) (gC_gok _ _ _ _ _) hcov
-      (fun a h => hheap _ _ a h) a h with h | h
-    · exact .inl h
-    · exact .inr (.inl h)
+  · -- the frame stays dirty, the source's bytes and the heap part `B`'s heap part
+    have hBp : Plain B := hBl.plain
+    have h17' : gC σ [(.rax, 30)] [] E st2.data 17 = g 17 := glow 17 (by decide)
+    have h8 : g Reg64.r8.idx = reg c.m0 .r8 := hA.fixed.regs .r8
+    have hfr : ∀ {b : BitVec 64} {sz : Nat}, (A.envAt k g st.data).regions[0]? = some (b, sz) →
+        (b.toNat + 0 ≤ a.toNat ∧ a.toNat < b.toNat + 624) →
+        InLim (B.envAt k (gC σ [(.rax, 30)] [] E st2.data) st2.data) B.dirty a := fun hb h12 => by
+      rw [regions_at hAp.r0] at hb
+      cases hb
+      refine ⟨(0, 0, 624), by rw [hBl.dirty]; exact List.mem_singleton_self _, g 17, fsz + 8, ?_, h12.1, h12.2⟩
+      rw [regions_at hBp.r0, h17']
+    rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
+    · simp only [List.append_nil] at hq
+      rcases List.mem_append.mp hq with hq | hq
+      · obtain rfl := hAp.dirty q hq
+        exact .inl (hfr hb ⟨h1, h2⟩)
+      · rcases hlim q hq with rfl | rfl
+        · exact .inl (hfr hb ⟨h1, h2⟩)
+        · have hj := h3 (.inr hq)
+          rw [regions_at hAp.r3, h8] at hb
+          cases hb
+          refine .inr (.inl ?_)
+          show InRange (reg c.m0 .r8) (if j ≤ 291 then 8 else 32) a
+          rw [ite_eq_right (by omega)]
+          have hnw := hA.wf.noWrap 3 _ _ (by rw [regions_at hAp.r3, h8])
+          rw [inRange_iff hnw]
+          simp only at h1 h2
+          omega
+    · exact .inr (.inl (hheap _ _ a h))
   · -- the fact at `B`
     have hpost' : RtPost c.rt (c.S - fsz) σr σ' (fun _ ↦ False) st1.data st2.data :=
       ⟨hpost.1, hpost.2.1, hpost.2.2.1,
