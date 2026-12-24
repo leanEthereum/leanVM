@@ -85,7 +85,7 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (J : BitV
     (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
       (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
-    Saved m m' ∧ m'.df = false
+    Saved m m' ∧ m'.df = false ∧ HoleKept m m'
 
 /-- `SinkCallPre` and `SinkCallPost` are `SinkSpec`'s precondition and postcondition, by definition. -/
 theorem sinkSpec_iff (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)

@@ -54,11 +54,11 @@ abbrev progL : BitVec 64 := 0x200000
 abbrev execL : BitVec 64 := 0x210000
 abbrev resL : BitVec 64 := 0x220000
 
-/-- The regions: the runtime's 13 GOT slots, each holding `0`; the frame, `exec`'s address at `192`; the program,
+/-- The regions: the runtime's 13 GOT slots, each holding `0x401000`; the frame, `exec`'s address at `192`; the program,
 its instructions' count `1` at `16`; the execution, its memory's length `1` at `24` and every table empty; the
 result. -/
 def entsL : List Ent := [
-  (0, 104, z 104),
+  (0, 104, (List.replicate 13 (w 0x401000)).flatten),
   (rspL, 2888, z 192 ++ w execL.toNat ++ z 2688),
   (progL, 24, z 16 ++ w 1),
   (execL, 296, z 24 ++ w 1 ++ z 264),
@@ -88,8 +88,8 @@ theorem execAt_sL : execAt sL = execL := by
   decide
 
 theorem gotSlotsL : GotSlots σL dmL :=
-  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-    (gotWords_of (holdL 0 (by decide) : HoldsAt dmL (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+  gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide)
+    (gotWords_of (holdL 0 (by decide) : HoldsAt dmL (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) (by decide) (by decide +kernel))
     (by decide) (fun _ h ↦ h) (fun _ h ↦ absurd h List.not_mem_nil)
 
 /-- The regions `layout_of`'s call reads and writes, the result and the words read, at `sL`. -/

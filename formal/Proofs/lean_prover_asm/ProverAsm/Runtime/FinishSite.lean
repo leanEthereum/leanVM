@@ -301,8 +301,8 @@ theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (Bi
       ⟨0, (L + w - 1) / w, ww⟩ m m') :
     FixupsBytes fx L (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
       Saved m m' ∧ m'.df = false := by
-  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
-  exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
+  obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
+  exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv, hdf⟩
 
 /-- Segment `k`'s output: `584·k` past the outputs' base. -/
 def FixupsLayout.out (F : FixupsLayout) (k : Nat) : BitVec 64 := F.base + BitVec.ofNat 64 (584 * k)
@@ -552,8 +552,8 @@ theorem finishCounts_inline {S K P ww : Nat} {tot : BitVec 64} {seg : Nat → Bi
       lines lines' ⟨0, (P + 4096 - 1) / 4096, ww⟩ m m') :
     CountsBytes tot seg K P (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
       Saved m m' ∧ m'.df = false := by
-  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
-  exact ⟨countsBytes_of_tasksRun hc fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
+  obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
+  exact ⟨countsBytes_of_tasksRun hc fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv, hdf⟩
 
 /-- The count pass's invariant: the environment in place; the counts mapped and apart from the
 words the trampoline reads. -/

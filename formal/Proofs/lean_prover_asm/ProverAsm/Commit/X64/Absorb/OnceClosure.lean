@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Commit.Merkle
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Bus.X64.Coarsen.Exit
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Calib.Run
@@ -68,13 +69,14 @@ def ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c nptr 
 
 /-- The closure's return: the direction flag clear; the runtime from `σ` to `σ'`, given nothing, memory
 changed only in its memory, the scratch stack, `c`'s first word and `lock`; a fresh live block of `n` clear
-bytes at `p`, which `lock` holds with `n`. -/
+bytes at `p`, which `lock` holds with `n`; the hole left alone (`HoleKept`: its writes are to mapped bytes,
+and `calloc`'s contract keeps the hole). -/
 def ClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c lock : BitVec 64) (n : Nat)
     (m m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ σ' p, RtPost rt (Sc + closureFrame) σ σ' (fun q ↦ InRange c 8 q ∨ InRange lock 16 q) m m' ∧
     NoGift σ σ' m ∧ Handed (Sc + closureFrame) σ σ' (fun _ ↦ False) m m' p n ∧ σ'.live = (p, n) :: σ.live ∧
     (∀ g < n, m'.dmem.get? (p + BitVec.ofNat 64 g) = some 0) ∧
-    UsizeAt m'.dmem lock p.toNat ∧ UsizeAt m'.dmem (off lock 8) n
+    UsizeAt m'.dmem lock p.toNat ∧ UsizeAt m'.dmem (off lock 8) n ∧ HoleKept m m'
 
 /-- **An allocation stop** of the closure entered with the runtime at `σ`: a stop entry, reached after
 `calloc` returned null (`handle_error`). The environment's failure, not a panic of the closure. -/
@@ -436,7 +438,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
       · exact .inr (.inr (.inl (hsr4 q h)))
     exact ⟨.inl hw, hw⟩
   have hcp5 : CallocPost rt Sc σ st4.data st5.data := hcp
-  obtain ⟨σ', ⟨hpost, halloc⟩, hzero⟩ := hcp
+  obtain ⟨σ', ⟨hpost, halloc, hhk45⟩, hzero⟩ := hcp
   simp only [hnn] at halloc hzero
   have hk45 : Kept st4.data.dmem st5.data.dmem := hpost.1.2
   have hk05 : Kept m.dmem st5.data.dmem := hk04.trans hk45
@@ -569,7 +571,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     · rw [hm7.regs _ _ hr148]; exact hpush 24 (by omega) (by omega) (v := .reg .r14) (by rw [q4_mem, q0_mem]; decide)
     · exact hkr _ (by simp)
   refine ⟨?_, ?_, hm7.df.trans hdf5, σ', pp,
-    ⟨⟨hsv, (hk05.trans hk57)⟩, ?_, LiveApart.of_kept hpost.2.2.1 hk57, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ⟨⟨hsv, (hk05.trans hk57)⟩, ?_, LiveApart.of_kept hpost.2.2.1 hk57, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the return address
     rw [hpc7]
     exact load_ret (F := 32) (rest := [(lock, 16)]) (StackOk.mono hst (by omega)) fun j hj ↦ by
@@ -635,6 +637,12 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
       rw [hm4.regs _ _ hrbx4]; exact en
     rw [hb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64] at this
     exact this
+  · -- the hole: the frame and `c`'s word, then `calloc`'s, then `lock`, all mapped bytes
+    refine ((HoleKept.of_sameOutside hso4 fun q hq ↦ ?_).trans hhk45).trans
+      (HoleKept.of_sameOutside hso57 fun q hq ↦ hk05 q (hlm.isSome_of_inRange hq))
+    rcases hq with hq | hq
+    · exact hfm.isSome_of_inRange (by unfold InRange at hq ⊢; omega)
+    · exact hcm.isSome_of_inRange (by unfold InRange at hq ⊢; omega)
 
 /-- **The closure meets its contract**, using `calloc`'s. -/
 theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : CallocSpec rt Sc) :

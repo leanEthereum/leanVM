@@ -133,7 +133,7 @@ theorem inRange_off {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n,
 /-- A byte of the stack at the entry is safe. -/
 theorem Pre.safe_stack (h : Pre c) {q : BitVec 64} (hq : scratchRet c.m0 c.S q) : c.Safe q := by
   obtain ⟨-, -, hRt, -, -, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, hIn, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, hIn, -, -, -, hSA, -⟩ := h.pre
   obtain ⟨i, hi, rfl⟩ := inRange_off hq
   refine ⟨hRt.2.2.2.1 _ hq, hRt.1.2.2 i hi, fun hr ↦ hIn.2.1 _ hr hq, fun hr ↦ (hSA.2.2.2 _ hr).1 hq,
     fun l hl j hj he ↦ hRt.2.2.2.2.2 l hl j hj (he ▸ hq), hsJ _ hq⟩
@@ -148,7 +148,7 @@ theorem wr_tw {q : BitVec 64} (hq : c.Wr q) : InRegions (transformWrites c.m0 c.
 /-- A byte `transform` writes is safe. -/
 theorem Pre.safe_wr (h : Pre c) {q : BitVec 64} (hq : c.Wr q) : c.Safe q := by
   obtain ⟨-, -, -, -, -, -, hwJ, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, h0, h8, h16, h24, -, -, -, -, -,
-    -, -, -, -, hmapres, hR, hSP, -, -, -, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, hmapres, hR, hSP, -, -, -, -, -, -, hSA, -⟩ := h.pre
   let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
     tableRegions transformTables ++ trInl c.sc)
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ rs := fun r hr ↦
@@ -194,7 +194,7 @@ variable [Kraken.Labels] {c : Call}
 /-- **At the entry** nothing is done: no dispatch, no sink call, the runtime at the entry's. -/
 theorem Pre.doneAt_start (h : Pre c) : c.DoneAt [] c.σ c.sc.lines c.m0 := by
   obtain ⟨-, -, hRt, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, hAdm, -, -, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, hAdm, -, -, -⟩ := h.pre
   obtain ⟨B, P, W, R, hU, -⟩ := hAdm
   exact ⟨c.m0.dmem,
     DispatchRt.of_agree ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ h) (fun _ _ _ ↦ rfl) rfl
@@ -207,7 +207,7 @@ theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := ⟨c.σ, c.sc.lines, h.do
 /-- **At the entry the job's heap is in place.** -/
 theorem Pre.heap_start (h : Pre c) : c.HeapAt c.σ c.sc.lines c.m0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHP, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHP, -⟩ := h.pre
   exact ⟨hHP.1, h.heap_pool⟩
 
 /-- **The facts survive `transform`'s own writes**: to its stack and to the bytes it writes (`Wr`). -/
@@ -217,7 +217,7 @@ theorem Call.DoneAt.keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
     (hX : ∀ q, X q → scratch c.m0 c.S q ∨ c.Wr q) : c.DoneAt bs σ' lines' d' := by
   obtain ⟨e, hD, hSame, hSO, hK⟩ := hd
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -⟩ := h.pre
   have hsafe : ∀ q, X q → c.Safe q := fun q hq ↦
     (hX q hq).elim (fun h1 ↦ h.safe_stack (scratch_ret h1)) h.safe_wr
   have nrt : ∀ q, c.Safe q → ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
@@ -268,7 +268,7 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
     (hX : ∀ q, X q → scratch c.m0 c.S q ∨ c.Wr q) : c.HeapAt σ' lines' d' := by
   obtain ⟨e, hD, -, -, -⟩ := hd
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHR, -, hHI, hSOL, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHR, -, hHI, hSOL, -⟩ := h.pre
   have nrt : ∀ q, c.Safe q → ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
     rintro q hq (h1 | h1 | ⟨i, hi, h1⟩)
     · exact hq.own h1

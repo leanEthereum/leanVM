@@ -276,7 +276,7 @@ theorem mem_free (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
   obtain ⟨-, -, -, -, -, hx0, -⟩ := blk_facts hpre hx
   obtain ⟨σ', hcase⟩ := hpost
   rw [hrdi] at hcase
-  obtain ⟨-, hrp, hlive⟩ := hcase.resolve_left fun h => hx0 h.1
+  obtain ⟨-, hrp, hlive⟩ := hcase.1.resolve_left fun h => hx0 h.1
   have hpw := blk_apart hpre
   refine ⟨⟨hdf, ⟨σ', ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, fun a ha => ?_, ?_⟩, fun b hb hbF i hi => ?_⟩,
     σ', hrp⟩

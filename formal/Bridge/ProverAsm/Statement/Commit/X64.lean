@@ -553,12 +553,13 @@ memory changed only in the result, the runtime's memory, what was unmapped and t
 runtime nothing (`NoGift`: `RtPost` alone would let it own the result, which `standard` only writes, and an
 inlining fragment's frame holds the result, which must stay none of the runtime's); the direction flag clear (the
 caller's next callee, `malloc` in `commit_keeping`, asks it); every block live after the call that was not
-before it is fresh (`Fresh`: a caller that tracks where the live blocks come from, `DispatchRt`, needs it). -/
+before it is fresh (`Fresh`: a caller that tracks where the live blocks come from, `DispatchRt`, needs it); the
+hole left alone (`HoleKept`: `standard` writes only mapped bytes, and its runtime calls map none of the hole). -/
 def StandardPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ NoGift σ σ' m ∧ m'.df = false ∧
     KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
-    Fresh S σ σ' m m' tb (tableBytes * dim)
+    Fresh S σ σ' m m' tb (tableBytes * dim) ∧ HoleKept m m'
 
 /-- **`standard`'s contract.** -/
 def StandardSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -817,7 +818,9 @@ the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the
 at its own lines. The call drops no block from the heap (`HeapMono`). The call writes only the job's bytes
 `J`, the blocks of the job's heap before or after it (the Merkle builder's flags' block, allocated by an
 earlier call, gets each later flag) and its frame (`RtFrame`): the claim that calls the sink several times
-in a row keeps every other byte. -/
+in a row keeps every other byte. The hole is left alone (`HoleKept`: the sink's code writes only
+mapped bytes, and its runtime calls map none of the hole), as the trampoline's post (`ClaimPost`) asks of the
+claim that calls it. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -838,7 +841,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
         (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
-        Saved m m' ∧ m'.df = false)
+        Saved m m' ∧ m'.df = false ∧ HoleKept m m')
 
 /-! ### Admissible over blocks -/
 
@@ -1103,7 +1106,8 @@ The dispatches `transform` inlines (the transpose's, the gathered passes', the d
 need `InlineDispatchPre` of the vtables `transformVtables`, and their bytes (`inlineDispatchRegions`) are among
 the regions. The transpose's closure reaches the workers' `SCRATCH` through `__tls_get_addr` on `SCRATCH`'s
 `tls_index` (`TlsIndexAt`, among the regions and none of the runtime's or the pool's) and adds `SCRATCH@DTPOFF`,
-which is `sc.off` (`ScratchDtpoff`).
+which is `sc.off` (`ScratchDtpoff`); it registers `SCRATCH`'s destructor through `__cxa_thread_atexit_impl`,
+which is linked (`CxaThreadAtexitLinked`).
 The stack argument's word at entry RSP `+ 8` is among the regions too (the list's head): directive 843
 (`movq 624(%rsp), %r13`) reads the sink's vtable there after the source's writes (directives 428, 467 and
 857), the passes' writes to the window and the dispatches' and `replicate`'s writes to the runtime's, the
@@ -1164,7 +1168,7 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)] ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
     InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
-    ScratchDtpoff sc.off ∧
+    ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
@@ -1401,11 +1405,13 @@ constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no
 (`claimOnceSlot`, in `.data.rel.ro`) and the counter none of the runtime's or the pool's (`RodataSafe`); what the
 dispatches `transform` inlines need (`InlineDispatchPre` of `transformVtables`: `transform` is called inline,
 `TransformPre` asks it); `SCRATCH`'s `tls_index` (`TlsIndexAt`, none of the runtime's or the pool's) and `@DTPOFF`
-(`ScratchDtpoff`), which `transform`'s transpose reaches. The message, the fields, the tables, the vtables, the
+(`ScratchDtpoff`), which `transform`'s transpose reaches, and
+`__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`). The message, the fields, the tables, the vtables, the
 round constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es are apart, off the stack, none of the
 runtime's.
 The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
-`FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack.
+`FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack. No byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the Merkle sink
+keeps its model's flags there, user decision 11).
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1433,7 +1439,8 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
     InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
-    ScratchDtpoff sc.off ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)
+    ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    HoleUnmapped m.dmem
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

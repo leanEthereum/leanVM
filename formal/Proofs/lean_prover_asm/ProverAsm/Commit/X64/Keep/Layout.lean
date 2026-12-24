@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.JInst
 public import ProverAsm.Runtime.MerkleInst.WitnessLayout
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The Merkle sink's layout at the windows' loop
@@ -80,6 +81,16 @@ theorem window_not_keepArena {pin : JPins} {q : BitVec 64} (hq : InRange pin.buf
 /-- **A gap of `n` bytes at `a`** in `d`: not wrapping around, none of them data memory. -/
 def FlagsGap (n : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
   NoWrap a n ∧ ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isNone
+
+omit [Host] in
+/-- **The flags' gap at `2^62`**: with the hole unmapped, the `n ≤ 2^62` bytes from `2^62` are a gap. -/
+theorem flagsGap_of_hole {n : Nat} {d : DataMem} (h : HoleUnmapped d) (hn : n ≤ 2 ^ 62) :
+    FlagsGap n d (BitVec.ofNat 64 (2 ^ 62)) := by
+  refine ⟨by unfold NoWrap; rw [BitVec.toNat_ofNat]; omega, fun i hi => h _ ?_⟩
+  unfold InHole
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 2 ^ 62 < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : i < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+  omega
 
 omit [Host] in
 /-- A byte of a block handed out along the fragment is data memory. -/
@@ -683,7 +694,7 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hpos := pin_pos hps
   have hreg := pin_regions hps
   have hfr := hps.2.2.1.2.1
-  refine merkleInv_keep h hS (inv0_of_pin h hS hps) hps.2.1 hps.2.2.2.2.2.2.2.2.2.1 hps.2.2.2.2.2.2.2.2.2.2
+  refine merkleInv_keep h hS (inv0_of_pin h hS hps) hps.2.1 hps.2.2.2.2.2.2.2.2.2.1 hps.2.2.2.2.2.2.2.2.2.2.1
     (fun q hp ha => hp.not_rtMem ha.1) (fun r hr => ?_) (fun r hr q hq hp => ?_)
   · simp only [hreg, List.tail_cons] at hr; exact hpos r hr
   · simp only [hreg, List.tail_cons] at hr

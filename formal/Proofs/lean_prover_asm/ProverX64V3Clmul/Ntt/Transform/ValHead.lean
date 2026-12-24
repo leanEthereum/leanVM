@@ -88,7 +88,7 @@ theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.w
     (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧
       ¬ InRegions (c.sc.regions c.T) q := by
   obtain ⟨-, -, -, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
   obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, -, -⟩ := hPR
   have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped c.m0.dmem a n → InRange a n q → (c.m0.dmem.get? q).isSome :=
     fun hm hin ↦ by
@@ -154,7 +154,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
     {d : MachineData} (hd : c.DoneAt bs σc lines d) (hit : WordAt d.dmem c.itA 1 0) (hro : c.RoAt d.dmem)
     {w0 : Nat} (hw0 : WordAt d.dmem c.cell 8 w0) (hlt : w0 < c.T) : HeadInv K (c.kctx w0) σc lines d := by
   obtain ⟨-, -, hRt, hPR0, -, -, -, -, -, hVts, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, hR, hSP, hPF, -, hIDP, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, -, -, -, hR, hSP, hPF, -, hIDP, -, -, -, hSA, -⟩ := h.pre
   obtain ⟨e, hD, -, -, hK0⟩ := hd
   have hst : ∀ {q}, K.Stk (c.kctx w0) q → scratchRet c.m0 c.S q := (Pre.kstk_iff hS hK w0).mp
   have hPR := hD.2.2.1

@@ -13,7 +13,7 @@ leaf (544 bytes at `nd`, the empty key's dangling buffer `8`, the value `E::ONE`
 leaf the runtime's one live block. For the closure, the counter is that form; the prefix two empty forms, the
 suffix one, all zero bytes; the result's 24 bytes and the closure's (the two slices and the suffix's length)
 apart. 64 bytes of stack below RSP `0x70008` (8 past a multiple of 16). The runtime is one whose invariant always
-holds, owning nothing; the labels are `ProverAsm.Witness.Commit`'s (every runtime GOT slot at `0`, holding `0`).
+holds, owning nothing; the labels are `ProverAsm.Witness.Commit`'s (every runtime GOT slot at `0`, holding `0x401000`).
 The memory is the bytes of a list of apart regions (`storeAll`), whose layout is checked once (`layOk`).
 -/
 
@@ -48,7 +48,7 @@ def leafBytes : List UInt8 :=
 /-- The regions: the GOT slot, the stack and the return address, the form, the leaf, the prefix, the suffix, the
 closure, the result. -/
 def ents : List Ent := [
-  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72), (fa, 24, w 0x20000 ++ w 0 ++ w 1), (nd, 544, leafBytes),
+  (0, 104, (List.replicate 13 (w 0x401000)).flatten), (rsp - BitVec.ofNat 64 64, 72, z 72), (fa, 24, w 0x20000 ++ w 0 ++ w 1), (nd, 544, leafBytes),
   (pf, 48, z 48), (sf, 24, z 24), (cl, 24, w 0x12000 ++ w 0x13000 ++ w 1), (res, 24, z 24)]
 
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
@@ -128,8 +128,8 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rsp) : RtPre 
     rw [hd]
     exact ⟨mapped_of hLeaf 544 (by decide), noWrap_of (by decide), by decide⟩
   · rw [hd]
-    exact gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-      (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+    exact gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide)
+      (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) (by decide) (by decide +kernel))
       (by decide) (fun _ h ↦ h) (by decide)
   · rw [gotAddr_dm l hl] at h
     have hj := runtimeSyms_idxOf_lt l hl

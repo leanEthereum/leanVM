@@ -32,7 +32,7 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 /-- At `pre`: the runtime at the entry, the bases placed. -/
 def PP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ Bases P c g
+  fun g d => d.df = false ∧ RtH rt σ0 m0 σ0 d ∧ Bases P c g
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
@@ -210,8 +210,9 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨hm.df.trans hpre.2.2.2.2.2.2.2.1,
-      RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, fun a h => .inl h⟩ hso hk
+      ⟨RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, fun a h => .inl h⟩ hso hk
         (fun a h ho => (hfr h).2.1 ho) (fun l hl i hi h => got_apart hpre (.inr (hfr h).2.2) hl hi rfl),
+        HoleKept.of_sameOutside hso fun _ h => (hfr h).1⟩,
       hb⟩⟩
   -- the new regions
   intro r hr b n hbr

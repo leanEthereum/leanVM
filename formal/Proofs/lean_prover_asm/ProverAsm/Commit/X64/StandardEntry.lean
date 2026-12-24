@@ -339,7 +339,7 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
     pc := by rw [hpc3, Nat.add_assoc, b2_next]
     rsp := by rw [hrsp3, hrsp2, fbase]; bv_omega
     traj := traj_rt ht2 he (by omega) (by omega) hrsp2 hpost (fun b hb => by
-      rcases hal.2 with ⟨-, h⟩ | ⟨-, -, -, h⟩ <;> rw [h] <;> simp [hb])
+      rcases hal.2.1 with ⟨-, h⟩ | ⟨-, -, -, h⟩ <;> rw [h] <;> simp [hb]) hal.2.2
     hdim := by
       have := wslot 0 (.reg .rsi) (by omega) fun i hi => (e2_pushes i hi).1
       rwa [BitVec.add_zero, show (Sym.reg .rsi).eval env = BitVec.ofNat 64 dim from hsi] at this

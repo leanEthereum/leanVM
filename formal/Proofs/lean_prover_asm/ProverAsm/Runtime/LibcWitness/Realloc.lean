@@ -130,7 +130,7 @@ theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
       · exact absurd h0 hA.ne
     refine Eventually.mono (ret0 hp (i := 40) rfl (by simp [re3]) e_re3 rfl rfl rfl (by decide) hpc5
       hstk0 hsp5 (hd5.trans hd3)) fun st6 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-    exact ⟨σ, .inl ⟨by rw [h4, ha5, h0], rtPost_same hpre (hs5.trans h5) h3 _, rfl⟩⟩
+    exact ⟨σ, .inl ⟨by rw [h4, ha5, h0], rtPost_same hpre (hs5.trans h5) h3 _, rfl⟩, holeKept_of_eq h3⟩
   rw [ite_eq_right h0] at hpc5
   obtain ⟨h0', -⟩ | hA := hres
   · exact absurd h0' h0
@@ -205,7 +205,8 @@ theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
     ⟨hs7, ⟨h', (hi'.frame fun p' hp' => hsame7 p' hp'.2).sub fun _ hb => hsub.subset hb⟩,
       LiveApart.kept (liveApart_sub hA.apart hsub) hk37,
       fun p' hp' => ?_, fun _ h => .inl h.1, gotSlots_sub (hA.got_frame hsame7) hsub⟩, hA.handed hpre _ hk37,
-    fun j hj _ => aligned16 hA.al hj, ?_, rfl⟩⟩
+    fun j hj _ => aligned16 hA.al hj, ?_, rfl⟩, hA.holeKept fun p' hu => hsame7 p'
+      (not_inRange_of_unm hA.mapped (by rw [hA.unm p' hu]; exact hu))⟩
   · have hno : ¬ σ.own p' := fun h => hp' (.inl h)
     rw [hsame7 p' (fun hr => hno (hA.inRange_own hr))]
     exact hA.same p' hno
@@ -242,7 +243,8 @@ theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSp
   by_cases hbig : 16 < (reg m .rsi).toNat
   · rw [ite_eq_left hbig, lbl hp (i := 46) rfl] at hpc1
     refine Eventually.mono (ret0 hp (i := 46) rfl (by simp [pm5]) e_pm5 rfl rfl rfl (by decide)
-      hpc1 hstk0 hsp1 hd1) fun st2 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, .inr ⟨(by rw [h4, hrax1]; exact h12), rtPost_same hpre (hs1.trans h5) h3 _, rfl⟩⟩
+      hpc1 hstk0 hsp1 hd1) fun st2 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, .inr ⟨(by rw [h4, hrax1]; exact h12), rtPost_same hpre (hs1.trans h5) h3 _, rfl⟩,
+        holeKept_of_eq h3⟩
   rw [ite_eq_right hbig] at hpc1
   have hk4 : ka ≤ 4 := by
     apply Classical.byContradiction
@@ -301,7 +303,7 @@ theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSp
       ((hm6.dmem_eq (Env.wf_nil _) rfl).trans (hd5.trans hd3)))
       fun st7 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, .inr ⟨(by rw [h4, hrax6]; exact h12),
         rtPost_same hpre ((hs5.trans (Match.saved (match_nil _) hm6 (Env.wf_nil _) rfl
-          (by decide))).trans h5) h3 _, rfl⟩⟩
+          (by decide))).trans h5) h3 _, rfl⟩, holeKept_of_eq h3⟩
   rw [ite_eq_right h0] at hpc5
   obtain ⟨h0', -⟩ | hA := hres
   · exact absurd h0' h0
@@ -364,7 +366,8 @@ theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSp
       rw [h3, hst6 p (fun hr => (houtOwn p hr).1 hp'.1)], LiveApart.kept hA.apart hk37,
       fun p hp' => ?_, fun _ h => .inl h.1,
       GotSlots.frame hA.got fun l hl i hi => by rw [h3, hst6 _ (hga l hl i hi)]⟩,
-    fun _ h => .inl h.1, by rw [h3]; exact hw, hA.handed hpre _ hk37, ?_, rfl⟩⟩
+    fun _ h => .inl h.1, by rw [h3]; exact hw, hA.handed hpre _ hk37, ?_, rfl⟩,
+    hA.holeKept fun p hu => by rw [h3, hst6 p (not_inRange_of_unm hmo hu)]⟩
   · have hno2 : ¬ σ.own p := fun h => hp' (.inl h)
     have hni : ¬ InRange out 8 p := fun h => hp' (.inr (.inr (.inl h)))
     rw [h3, hst6 p hni]
