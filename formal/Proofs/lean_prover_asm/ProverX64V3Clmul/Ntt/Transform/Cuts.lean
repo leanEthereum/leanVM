@@ -267,10 +267,12 @@ def c841 : Cut2 :=
   baseT (.var 36) 841 [(.rbp, .var 21), (.rbx, .var 35)] planW
 
 /-- **`.L…_142`** (directive `842`): R14 the source's new tag (ghost `34`), RBX and XMM0 its words `8`
-and `16`, `24` (ghosts `35`, `37`, `38`), the source's tag in memory the ghost `36`. -/
+and `16`, `24` (ghosts `35`, `37`, `38`), the source's tag in memory the ghost `36`. XMM0's upper six lanes
+are the ghosts `87` to `92`: `0` after the source's load from `c820` (a VEX load clears them), the values
+`replicate`'s call left on the way from `c841`. -/
 def c842 : Cut2 :=
   { baseT (.var 36) 842 [(.rbp, .var 21), (.r14, .var 34), (.rbx, .var 35)] planW with
-    vregs := [(.mm0, [.var 37, .var 38])], ret := 1022 }
+    vregs := [(.mm0, [.var 37, .var 38, .var 87, .var 88, .var 89, .var 90, .var 91, .var 92])], ret := 1022 }
 
 /-- **`DeepPass::with_message`'s call** (directive `926`): RBP's low byte the defer flag (ghost `40`),
 R13 the sink's vtable (ghost `41`). -/

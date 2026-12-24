@@ -21,9 +21,10 @@ not walked (`Ntt.Transform.Segs`). The divisions continued from `step_div`'s or 
 | 1009, 974 | `divl %ecx`, `divq %rcx` | 70 to 77 | `w842` | `w1010a`, `w975a`, `w1010b`, `w975b` to `c1022` |
 | 1218, 1213 | `divl %ecx`, `divq %rcx` | 70 to 73 | `w1160` | `w1219`, `w1214` to `c1231` |
 
-`replicate`'s call clobbers XMM0, whose two words the code then stores in the source (859, the
-`Replicas` source's unused words): the walk from `c841` starts with XMM0 the ghosts `37`, `38`, its
-value at the cut. The leaves at the calls of stop entries are stops.
+`replicate`'s call clobbers XMM0, whose two words the code then stores in the source (the `Replicas`
+source's unused words): the walk from `c841` starts with XMM0's eight lanes the machine's (`c841v`,
+`Sym.vreg`), which the edge to `c842` names as the ghosts `37`, `38` and `87` to `92`. The leaves at the
+calls of stop entries are stops.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -161,9 +162,13 @@ theorem w816_0 : edgeOk2 [] c816 c820 7 w816.S0 limF = true := by
 
 sym_walk w820 := run code jt cuts c820.i c820.S
 
-/-- The edge into `c842`: the source's new tag (R14), its words `8` (RBX) and `16`, `24` (XMM0). -/
+/-- XMM0's lanes at a leaf into `c842`: the ghosts `37`, `38` and `87` to `92`. -/
+def σmm0 (S : SState) : List (Nat × Sym) :=
+  [(37, vregV S .mm0 0), (38, vregV S .mm0 1)] ++ (List.range 6).map fun i ↦ (87 + i, vregV S .mm0 (2 + i))
+
+/-- The edge into `c842`: the source's new tag (R14), its words `8` (RBX) and `16`, `24` (XMM0, `σmm0`). -/
 def σ842 (S : SState) : List (Nat × Sym) :=
-  [(34, regV S .r14), (35, regV S .rbx), (36, .var 33), (37, vregV S .mm0 0), (38, vregV S .mm0 1)]
+  [(34, regV S .r14), (35, regV S .rbx), (36, .var 33)] ++ σmm0 S
 
 theorem w820_0 : callOk2 [(35, regV w820.S0 .rbx), (36, .var 33)] [] [] c820 c841 7 w820.S0 limF [] [] =
     true := by
@@ -204,12 +209,21 @@ theorem w820_regs : w820.S0.reg .rdi = some (.load 1 0 8) ∧ w820.S0.reg .rsi =
     w820.S0.reg .rsp = some (.ptr 0 0) ∧ regV w820.S1 .r14 = .var 33 := by
   decide +kernel
 
-/-- `c841`'s state with XMM0 the ghosts `37`, `38`. -/
-def s841 : SState := { c841.S with vregs := [(.mm0, [.var 37, .var 38])] }
+/-- XMM0's eight lanes, the machine's. -/
+def mm0V : List Sym := (List.range 8).map (.vreg .mm0 ·)
 
-sym_walk w841 := run code jt cuts c841.i s841
+/-- `c841` with XMM0 the machine's (`mm0V`): a call's target names no vector register (`callOk2`). -/
+def c841v : Cut2 := { c841 with vregs := [(.mm0, mm0V)] }
 
-theorem w841_0 : edgeOk2 [(34, regV w841.S0 .r14)] c841 c842 7 w841.S0 limF = true := by
+sym_walk w841 := run code jt cuts c841v.i c841v.S
+
+/-- The edge into `c842`: the new tag `0` (R14), XMM0's lanes. -/
+def σ841 (S : SState) : List (Nat × Sym) := (34, regV S .r14) :: σmm0 S
+
+theorem w841_0 : edgeOk2 (σ841 w841.S0) c841v c842 7 w841.S0 limF = true := by
+  decide +kernel
+
+theorem w841_r14 : regV w841.S0 .r14 = .lit 0 := by
   decide +kernel
 
 /-! ## `.L…_142` (`c842`): `with_message` (`c926`), the deep pass (`c1022`) or `.L…_190` (`c1160`) -/
