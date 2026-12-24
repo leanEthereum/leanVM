@@ -172,11 +172,14 @@ section
 variable [Host] {k : Nat}
 
 /-- **`KECCAK`'s fill's trampoline meets the pool's contract**, under the block closure's and
-`memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`. -/
+`memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`, and the memory the runtime could hand out
+at the claim's start among `Fresh` (`hfr`). -/
 theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cell : BitVec 64}
     (hspec : KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : Sb + 51600 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
-    (Ready : Claim → DataMem → Prop) :
+    (Ready : Claim → DataMem → Prop)
+    -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
+    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
     JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
       (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks := by
   rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
@@ -191,7 +194,11 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
   obtain ⟨hpc, hsp, hsv, hdf', ⟨σ', hc⟩, hdone, hso⟩ := h
   refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap⟩
   refine fill_claimPost hinv hx.layout hc.tables (fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
-    hc.built (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn)) (fun p hK hR ↦ hso p ?_) hsv hdf'
+    hc.built hc.kept (fun b hb ↦ ?_) (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn))
+    (fun p hK hR ↦ hso p ?_) hsv hdf'
+  · by_cases h0 : gPowBlocks m.dmem = []
+    · exact .inr fun i hi ↦ hfr σ lines m _ (hc.freshB h0 b hb i hi)
+    · exact .inl (hc.built h0 ▸ hb)
   · rw [hdone kk p hk, fillEff_eq, get?_wordsEff_of hx.layout.noWrap hx.layout.apart cl m.dmem hk]
   · rintro (h | (h | h | ⟨i, hi, h⟩ | h | h) | h)
     · exact hR (.inl h)

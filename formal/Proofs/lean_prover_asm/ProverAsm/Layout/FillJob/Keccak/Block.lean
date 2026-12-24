@@ -212,7 +212,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     rfl
   rw [est]
   refine hrun.mono fun st' h ↦ h.elim (fun ⟨hpc', hpost⟩ ↦ .inl ?_) .inr
-  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, -⟩ := hpost
+  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, h56⟩ := hpost
   obtain ⟨⟨⟨fB, ft, ⟨σ0', -⟩, hdone, -⟩, hrows, -⟩, -⟩ := hA.p
   obtain ⟨f20, f21, f22, f23, f24, f25⟩ := fB
   have hft := hx.frTop
@@ -301,6 +301,23 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     exact g17_of hA
   have b2 : env.base 2 = gotAddr "memcpy" := hA.m.labels (gotLabel "memcpy") 2 rfl
   have b3 : env.base 3 = (Kraken.label! cpiL).toBitVec := hA.m.labels cpiL 3 rfl
+  -- `TABLES` built: its 56 bytes by the piece's contract, its buffers off the piece's writes
+  have hkeepT : gPowBlocks d.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks d.dmem) p →
+      st'.data.dmem.get? p = d.dmem.get? p := fun hne p hp ↦ by
+    by_cases h5 : T56 p
+    · exact h56 hne p h5
+    obtain ⟨b, hb, hin⟩ := hp.resolve_left h5
+    obtain ⟨i, hi, rfl⟩ := eq_add_off hin
+    obtain ⟨hlv, hoff⟩ := hc.heap b hb
+    refine hso _ fun h ↦ ?_
+    rcases h with h | h | h | h | h | ⟨j, hj, h⟩
+    · exact (hc.apart b hb i hi).2.2 (stk _ (.inl h))
+    · exact (hc.apart b hb i hi).2.2 (stk _ (.inr h))
+    · exact h5 h
+    · exact (hoff _ hin).1 h
+    · have := (hc.rtAt.2.1.2.2 b hlv).1 i hi
+      rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    · exact (hoff _ hin).2.2 j hj (.inr h)
   refine At2.ofPiece (B := c2481) (H' := NoH) (P' := P2481 x) (W := W) hA ?_ rfl rfl rfl
     (fun q hq ↦ hq) (fun _ h ↦ h) hkept hframe (fun a ha ↦ ?_) (fun p hp ↦ ?_) (fun w hw ↦ ?_)
     (fun p hp ↦ by
@@ -389,7 +406,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     subst hq
     exact alignAt_ok (o := 8) hx (show g 20 = _ from f20) (by decide) (by decide)
   · -- the facts at the piece's end
-    refine ⟨⟨⟨f20, f21, f22, f23, f24, f25⟩, ft, ⟨σ', hc.block hx hk0 hst hheap htab hnew hbuilt hfresh⟩,
+    refine ⟨⟨⟨f20, f21, f22, f23, f24, f25⟩, ft, ⟨σ', hc.block hx hk0 hst hheap htab hnew hbuilt hfresh hkeepT⟩,
       fun c p hp ↦ ?_, hdf'⟩, hrows, ?_⟩
     · have hcol := inWords_col hp (Nat.min_le_right _ _)
       have hJ := hx.col_J hcol

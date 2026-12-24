@@ -57,7 +57,8 @@ theorem Ok.memOk (hx : Ok O x) : MemOk x x.m0 :=
   ⟨⟨x.σ0, hx.rtAt, hx.tls, hx.heap.1, fun _ h ↦ .inl h, fun _ h _ ↦ h, fun _ h ↦ (not_newLive_self h).elim,
       fun _ hb hb0 ↦ (hb0 hb).elim⟩,
     hx.inv.2.2.2.2.2.2.2.2.1.1, fun _ ↦ rfl,
-    fun b hb _ hi ↦ hx.heap.2 b hb _ (inRange_off _ hi), hx.df⟩
+    fun b hb _ hi ↦ hx.heap.2 b hb _ (inRange_off _ hi), hx.df, fun _ _ _ ↦ rfl,
+    fun h b hb ↦ by rw [h] at hb; cases hb⟩
 
 omit [Kraken.Labels] in
 /-- **The windows at the entry**: nothing written. -/
