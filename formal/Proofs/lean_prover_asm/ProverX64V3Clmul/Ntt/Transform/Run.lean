@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Ntt.Transform.Tp196
 public import ProverX64V3Clmul.Ntt.Transform.Tp430
 public import ProverX64V3Clmul.Ntt.Transform.Tp820
+public import ProverX64V3Clmul.Ntt.Transform.ValTls
+public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
 
 /-!
 # `transform` meets its contract
@@ -10,7 +12,8 @@ public import ProverX64V3Clmul.Ntt.Transform.Tp820
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
 (`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842` of `Tp842`, `Call.s1160` of `Tp1160`, and the one still open,
 `Call.Steps`), the segments the walks do not cross (`Segments`), the returns (`Call.ret1160`, `Call.s1417`) and
-what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`). Outside the segments the cuts' graph has no loop
+what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`, at the calls of `__tls_get_addr` `pm_tls`, at
+`replicate`'s `Call.pm_repl_at`). Outside the segments the cuts' graph has no loop
 (the gathered passes' loop is inside `Call.Steps.s439`), so the run is the steps one after another (`Spec`).
 -/
 
@@ -79,14 +82,12 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
   fits : TransformFits S Ss
 
 /-- **`transform` meets its contract**, under `__tls_get_addr`'s (`TlsGetAddrSpec`, with `Sr` bytes of stack within
-`transform`'s below its frame), given for each call of the contract, with the phase-memory part of its facts
-`Call.pm` (`ValPM`), what the calls of `__tls_get_addr` need of it (`PMTls`), the segments the walks do not cross
-(`Segments`) and the steps not yet proved (`Call.Steps`). -/
+`transform`'s below its frame) and `replicate`'s (`ReplicateFnSpec`), given for each call of the contract, with the
+phase-memory part of its facts `Call.pm` (`ValPM`), the segments the walks do not cross (`Segments`) and the steps
+not yet proved (`Call.Steps`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat} {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell)
-    (hT : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMTls c c.pm)
-    (hR : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMRepl c c.pm)
     (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop)
     (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k c.pm) :
     TransformSpec rt S Ss cell tb off := by
@@ -96,8 +97,8 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨A, hcomp, hwA⟩, hfits⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
-  exact Call.run hk hp pm_ok pm_exit (hT c hp hc) (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
-    (hR c hp hc) hrep (hseg c hp hc)
+  exact Call.run hk hp pm_ok pm_exit pm_tls (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
+    ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦ Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩ hrep (hseg c hp hc)
     (hs c hp hc)
 
 end
