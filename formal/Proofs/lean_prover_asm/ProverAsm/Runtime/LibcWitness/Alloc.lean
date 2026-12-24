@@ -195,10 +195,10 @@ theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec wrt S := by
   have hd4 : st4.data.dmem = st2.data.dmem := h3.trans hd3
   rw [h4, ha3]
   rcases hres with ⟨h0, hd⟩ | hA
-  · exact ⟨σ, rtPost_same hpre hs4 (hd4.trans hd) _, .inl ⟨h0, rfl⟩⟩
+  · exact ⟨σ, rtPost_same hpre hs4 (hd4.trans hd) _, .inl ⟨h0, rfl⟩, holeKept_of_eq (hd4.trans hd)⟩
   · rw [← hd4] at hA
     exact ⟨_, hA.rtPost hs4 _, .inr ⟨hA.ne, hA.handed hpre _ (fun _ h => h), fun j hj _ =>
-      aligned16 hA.al hj, rfl⟩⟩
+      aligned16 hA.al hj, rfl⟩, hA.holeKept fun _ _ => rfl⟩
 
 /-- **`free` meets its contract**, for the witness's runtime: the block leaves the live blocks. -/
 theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec wrt S := by
@@ -208,12 +208,12 @@ theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec wrt S := by
   refine Eventually.mono (ret0 hp rfl (by simp [fr]) e_fr rfl rfl rfl (by decide) (st := ⟨m, _⟩) rfl
     (stackOk_zero hpre.1.1) rfl rfl) fun st ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, ?_⟩
   by_cases h0 : reg m .rdi = 0
-  · exact ⟨σ, .inl ⟨h0, rtPost_same hpre.1 h5 h3 _, rfl⟩⟩
+  · exact ⟨σ, .inl ⟨h0, rtPost_same hpre.1 h5 h3 _, rfl⟩, holeKept_of_eq h3⟩
   · obtain ⟨h, hi⟩ := hpre.1.2.1
     have hsub : (σ.live.erase (reg m .rdi, n)).Sublist σ.live := List.erase_sublist
     exact ⟨⟨σ.own, σ.live.erase (reg m .rdi, n)⟩, .inr ⟨h0, ⟨h5, ⟨h, by rw [h3]; exact hi.sub fun _ hb => hsub.subset hb⟩,
       by rw [h3]; exact liveApart_sub hpre.1.2.2.1 hsub, fun _ _ => by rw [h3], fun _ h => .inl h,
-      by rw [h3]; exact gotSlots_sub hpre.1.2.2.2.2.1 hsub⟩, rfl⟩⟩
+      by rw [h3]; exact gotSlots_sub hpre.1.2.2.2.2.1 hsub⟩, rfl⟩, holeKept_of_eq h3⟩
 
 /-- **`__cxa_thread_atexit_impl` meets its contract**, for the witness's runtime: it records
 nothing, and the runtime's state is unchanged. -/
@@ -223,7 +223,7 @@ theorem cxaThreadAtexit_spec (hp : Placed libc k) (hdf : DfKept) : CxaThreadAtex
   rw [lbl hp (i := 56) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [cxa]) e_cxa rfl rfl rfl (by decide)
     (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
-    ⟨h1, h2, σ, rtPost_same hpre h5 h3 _, rfl⟩
+    ⟨h1, h2, σ, rtPost_same hpre h5 h3 _, rfl, holeKept_of_eq h3⟩
 
 omit [Host] in
 /-- `MUL`'s carry: the product overflows. -/
@@ -271,7 +271,7 @@ theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
     refine Eventually.mono (ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc2
       hstk0 ((Match.reg_eq (match_nil _) hm2 rfl rfl).trans hsp1) hd2)
       fun st3 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-    exact ⟨σ, ⟨rtPost_same hpre (hs2.trans h5) h3 _, .inl ⟨by rw [h4, hrax2], rfl⟩⟩,
+    exact ⟨σ, ⟨rtPost_same hpre (hs2.trans h5) h3 _, .inl ⟨by rw [h4, hrax2], rfl⟩, holeKept_of_eq h3⟩,
       fun h => absurd (by rw [h4, hrax2]) h⟩
   rw [ite_eq_right hov] at hpc1
   have hn64 : (reg m .rdi).toNat * (reg m .rsi).toNat < 2 ^ 64 := by omega
@@ -322,7 +322,7 @@ theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
     refine Eventually.mono (ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc5
       hstk0 hsp5 (hd5.trans hd3)) fun st6 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
     exact ⟨σ, ⟨rtPost_same hpre (hs5.trans h5) h3 _,
-      .inl ⟨by rw [h4, ha5, h0], rfl⟩⟩, fun h => absurd (by rw [h4, ha5, h0]) h⟩
+      .inl ⟨by rw [h4, ha5, h0], rfl⟩, holeKept_of_eq h3⟩, fun h => absurd (by rw [h4, ha5, h0]) h⟩
   rw [ite_eq_right h0] at hpc5
   obtain ⟨h0', -⟩ | hA := hres
   · exact absurd h0' h0
@@ -368,7 +368,8 @@ theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
   rw [show reg st7.data .rax = q from h3a.trans hdi6]
   refine ⟨_, ⟨ ⟨hs7, wrt.inv_frame _ _ _ hA.inv fun p hp' => hsame7 p hp'.2, LiveApart.kept hA.apart hk37,
     fun p hp' => ?_, fun _ h => .inl h.1, hA.got_frame hsame7⟩, .inr ⟨hA.ne, hA.handed hpre _ hk37,
-      fun j hj _ => aligned16 hA.al hj, rfl⟩⟩, fun _ => ⟨hn64, ?_⟩⟩
+      fun j hj _ => aligned16 hA.al hj, rfl⟩, hA.holeKept fun p hu => hsame7 p
+        (not_inRange_of_unm hA.mapped (by rw [hA.unm p hu]; exact hu))⟩, fun _ => ⟨hn64, ?_⟩⟩
   · have hno : ¬ σ.own p := fun h => hp' (.inl h)
     rw [hsame7 p (fun hr => hno (hA.inRange_own hr))]
     exact hA.same p hno

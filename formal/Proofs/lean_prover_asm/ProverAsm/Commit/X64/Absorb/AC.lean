@@ -111,11 +111,25 @@ theorem pc_of_complete (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
     rw [← onceLockAt_some_unique hol2 hol']
     exact hB
 
+/-- **`HashedOk` from the entry's flags**, at the claimed block (`PS`): the flags' `Stage` for the block's size
+(`stage_of_flags`, `hashedOk_of_stage`). -/
+theorem hashedOk_of_flags (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {X Y : BitVec 64 → Prop}
+    {g : Nat → BitVec 64} {d : MachineData} (hP : PS rt S σ0 m0 X Y st fp done first xs g d) :
+    HashedOk st first xs := by
+  obtain ⟨hd, h24f, -, hsh, hbl, -⟩ := hP
+  obtain ⟨hpow, -, -, -, h24⟩ := id hbl
+  obtain ⟨hlanes, ⟨K, hK, hK62⟩, -⟩ := apre_b h
+  have hcb := cut_le_block hsh hbl
+  obtain ⟨hbK, hfirst, hgK⟩ := block_facts hbl hK rfl
+  have hS := stage_of_flags hF hK hK62 hbK hcb (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
+  rw [hfirst]
+  exact hashedOk_of_stage hK (hlanes ▸ hl0) (hlanes ▸ hl) hcb hF.1 hbK ((rows_length hsh).trans hpow) hS hd hgK
+
 /-- **The uncut tree's call of `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, at its
 entry with every return in its contract at `cC`, or a stop. -/
 theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hF : FlagsAt m0.dmem st fp done)
-    (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sc : Nat} (hSc : Sc + fsz ≤ S)
+    (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
@@ -141,11 +155,8 @@ theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   generalize hn : (g 20).toNat = n at hpow hal hfn hkx
   have hlen : (rowsOf st.leaves.rowBytes xs).length = n := (rows_length hsh).trans hn
   obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
-  have hS0' := stage_of_flags hF hK hK62 hcK (by rw [hcut]; exact Nat.zero_le _)
-    (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
-  rw [hcut, Nat.sub_zero] at hS0'
-  obtain ⟨hgrow, hok⟩ := uncut_complete hK (hlanes ▸ hl0) (hlanes ▸ hl) hcK hS0' hd hgK (hlen.trans hpow)
-  rw [← hfirst, ← hpow] at hgrow hok
+  obtain ⟨hgrow, hok⟩ := hC
+  simp only [hashedSt, hcut, ↓reduceIte, Nat.shiftRight_zero, hlen] at hgrow hok
   have hst : absorbSt st first xs = Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n := by
     show st.absorb keccakF1600 first _ = _
     rw [Builder.absorb_eq (π := keccakF1600), ite_eq_left hcut, hlen]

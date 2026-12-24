@@ -105,8 +105,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **The chunks' loop**: from chunk `0`'s head, every chunk's leaves, climb and tops, to the cut tree's call
 of `complete`, every return in its contract at `cC`, or a stop. -/
 theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hF : FlagsAt m0.dmem st fp done)
-    (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sl Sh Sm Sc : Nat}
+    (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
     (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh)
     (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
@@ -165,7 +164,7 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
   | j + 4, hA =>
     have hP := afact_M.1 hA.p
     have e46 := hP.2.1.1
-    exact Eventually.mono (cM_next hp h hF hS hl0 hl hSc (kc := (g 46).toNat - 1) (g := g) { hA with p := hP })
+    exact Eventually.mono (cM_next hp h hC hS hSc (kc := (g 46).toNat - 1) (g := g) { hA with p := hP })
       fun s' h' => by
         rcases h' with h' | ⟨g', h'⟩ | h'
         · exact .inl (.inl h')
@@ -196,8 +195,7 @@ theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
 /-- **From the claimed block to `complete`**: from `cS`, the uncut tree's leaves or the cut tree's chunks, to
 the call of `complete`, every return in its contract at `cC`, or a stop. -/
 theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hF : FlagsAt m0.dmem st fp done)
-    (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sl Sh Sm Sc : Nat}
+    (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
     (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh)
     (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
@@ -210,9 +208,9 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   refine (cS_step hp h hS hSl hleaf hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inl hs)
-  · exact cU_into hp h hF hS hl0 hl hSc hA
+  · exact cU_into hp h hC hS hSc hA
   · exact (c28_step hp h hS hA).bind fun s ⟨g, hA⟩ =>
-      absorb_loop hp h hF hS hl0 hl hleaf hSl hhm hSh hmc hSm hSc hA
+      absorb_loop hp h hC hS hleaf hSl hhm hSh hmc hSm hSc hA
 
 /-- **`MerkleBuilder::absorb` meets its contract**, given the contracts of the functions it calls, each with its
 stack below `absorb`'s frame: `OnceLock::initialize` (`initStack So` bytes; `once_init_spec`, from its code and
@@ -240,7 +238,7 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
   refine (cX_step hp h hS hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inr hs)
-  refine (cS_into hp h hF hS hl0 hl hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs => ?_
+  refine (cS_into hp h (hashedOk_of_flags h hF hl0 hl hA.p) hS hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs => ?_
   rcases hs with hs | hs
   · exact .done _ (.inr hs)
   refine (hs.run hcomp).bind fun s hs => ?_

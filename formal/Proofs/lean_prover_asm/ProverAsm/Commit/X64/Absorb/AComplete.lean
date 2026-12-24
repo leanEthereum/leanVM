@@ -7,7 +7,10 @@ public import ProverAsm.Model.Merkle.Complete.Finish
 # `MerkleBuilder::absorb`: `complete`'s entry state
 
 The `Stage` the entry's flags give for the block's size (`stage_of_flags`), and an uncut tree's block on it:
-`complete` of the hashed block keeps every written node and is safe (`uncut_complete`). The nodes and the
+`complete` of the hashed block keeps every written node and is safe (`uncut_complete`). What `absorb`'s run asks
+of the model in place of the flags is `HashedOk`: `complete` of the block's hashed builder (`hashedSt`, which the
+model's `absorb` completes: `absorb_hashed`) keeps every written node and is safe, which the flags' `Stage` gives
+(`hashedOk_of_stage`). The nodes and the
 counters were data memory at the entry (`xn_mapped`), each region a byte at least (`xn_pos`); the flags, the
 entry's or fresh ones, are apart from every region of data memory none of the runtime's (`flags_apart`).
 From these, `complete`'s entry state at a call of `absorb` (`completePre`).
@@ -73,6 +76,56 @@ theorem uncut_complete {st : Builder} {done : Nat → Bool} {K c g : Nat} (hK : 
   have := Builder.complete_stage (π := keccakF1600) hK hl0 hl 64 0 c done _ g (by simp) (by simp) (by omega)
     hS1 hg (by simpa using hgK) (fun i h1 h2 => hh2 i h1 (by rwa [Nat.succ_mul] at h2))
   exact ⟨this.1, this.2.2⟩
+
+/-- **The block's hashed builder**, which `absorb` completes (`absorb_hashed`): the block's leaves hashed, and in a
+cut tree each chunk of `min n SCRATCH_LEAVES` leaves climbed to the cut. -/
+def hashedSt (st : Builder) (first : Nat) (xs : List K) : Builder :=
+  let rows := rowsOf st.leaves.rowBytes xs
+  if st.cut = 0 then st.hashLeaves keccakF1600 first rows
+  else (List.range (rows.length / min rows.length scratchLeaves)).foldl
+    (Builder.scratchStep keccakF1600 first (min rows.length scratchLeaves)) (st.hashLeaves keccakF1600 first rows)
+
+/-- **`absorb`'s `complete` of the block is safe**: from the block's hashed builder, `complete(cut, first >> cut,
+n >> cut)` keeps every written node (`Grows`) and is safe (`CompleteOk`). What `absorb`'s run asks of the model in
+place of the flags' `Stage`: a concurrent dispatch's representation gives it (`MerkleInst.groupOk_of_rep` of the
+claim's task at its climb), a sequential call's flags through `stage_of_flags` (`hashedOk_of_stage`). -/
+def HashedOk (st : Builder) (first : Nat) (xs : List K) : Prop :=
+  let n := (rowsOf st.leaves.rowBytes xs).length
+  Builder.Grows (hashedSt st first xs)
+      (Builder.complete keccakF1600 64 (hashedSt st first xs) st.cut (first >>> st.cut) (n >>> st.cut)) ∧
+    Builder.CompleteOk keccakF1600 64 (hashedSt st first xs) st.cut (first >>> st.cut) (n >>> st.cut)
+
+/-- **The model's `absorb` is `complete` of the block's hashed builder** (`Builder.absorb_eq`). -/
+theorem absorb_hashed (st : Builder) (first : Nat) (xs : List K) :
+    st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs) =
+      Builder.complete keccakF1600 64 (hashedSt st first xs) st.cut (first >>> st.cut)
+        ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) := by
+  rw [Builder.absorb_eq]
+  unfold hashedSt
+  split
+  · rename_i hc0
+    simp only [hc0, Nat.shiftRight_zero]
+  · rfl
+
+/-- **`HashedOk` from the flags' `Stage`**: block `k` of `2^b` leaves, not absorbed yet, from the `Stage` of the
+blocks (`absorb_cut`, `uncut_complete`). -/
+theorem hashedOk_of_stage {st : Builder} {done : Nat → Bool} {h b k : Nat} {xs : List K}
+    (hK : st.numLeaves = 2 ^ h) (hl0 : 0 < st.lanes) (hl : st.lanes ≤ 512) (hcb : st.cut ≤ b) (hc8 : st.cut ≤ 8)
+    (hbK : b ≤ h) (hrows : (rowsOf st.leaves.rowBytes xs).length = 2 ^ b)
+    (hS : Builder.Stage st.numLeaves st.lanes 64 st.cut (2 ^ (b - st.cut)) done st) (hk : done k = false)
+    (hkr : k < 2 ^ (h - b)) : HashedOk st (k * 2 ^ b) xs := by
+  unfold HashedOk hashedSt
+  dsimp only
+  rw [hrows]
+  split
+  · rename_i hc0
+    rw [hc0, Nat.sub_zero] at hS
+    simp only [hc0, Nat.shiftRight_zero]
+    exact uncut_complete hK hl0 hl hbK hS hk hkr hrows
+  · rw [Builder.min_scratch, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, Builder.two_pow_mul_div hcb,
+      Nat.pow_div hcb (by decide)]
+    obtain ⟨-, h2, -, h4⟩ := Builder.absorb_cut (π := keccakF1600) hK hl0 hl rfl rfl rfl hcb hc8 hbK hrows hS hk hkr
+    exact ⟨h2, h4⟩
 
 /-- The builder's regions with flags: its regions without, then the flags. -/
 theorem builderRegions_some (p np up : BitVec 64) (ups : List (BitVec 64)) (fl : BitVec 64 × Nat) (st : Builder) :
