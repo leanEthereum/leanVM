@@ -1087,6 +1087,14 @@ theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
       decide
   rcases (pls_some h).1 with h0 | h0 <;> omega
 
+/-- `pls`' placed columns sorted by index: `0`, then `2`. -/
+theorem placedOrder_pls : ProverAsm.Model.Witness.Columns.placedOrder pls = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+  have h : (pls.zipIdx.filterMap fun (p?, i) ↦ p?.map (i, ·)) = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+    decide +kernel
+  unfold ProverAsm.Model.Witness.Columns.placedOrder
+  rw [h]
+  simp
+
 /-- `split_stack` carves the stack: columns `0` and `2` take slots `0` to `8` and `8` to `16` of the `16`. -/
 theorem carveOkB : CarveOk argsB.layout := by
   have hf : (pls.zipIdx.filterMap fun (p?, i) ↦ p?.map (i, ·)) = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by decide +kernel

@@ -12,7 +12,11 @@ permutation is `placedOrder`'s (`eq_placedOrder_of_carve`). A run that does not 
 
 - `carve_lt`: `carve` succeeds only along strictly increasing indices, from `placed` on;
 - `eq_placedOrder_of_carve`: a sorted permutation of the placed columns along which `carve` succeeds is
-  `placedOrder`.
+  `placedOrder`;
+- `eq_placedOrder_of_sorted`: when `carve` succeeds along `placedOrder`, every permutation of it sorted by index is
+  `placedOrder`;
+- `placedCols`, `placedCols_eq_range`, `placedOrder_perm`: the placed columns in column order, which `placedOrder`
+  sorts.
 -/
 
 @[expose] public section
@@ -75,6 +79,51 @@ theorem eq_placedOrder_of_carve {pl : List (Option Placement)} {ys : List (Nat �
     (hp.map key).nodup_iff.mp (List.pairwise_map.mpr (hlt.imp Nat.ne_of_lt))
   exact eq_of_perm_of_lt hp hlt ((List.pairwise_and_iff.mpr ⟨hle, List.pairwise_map.mp hnd⟩).imp
     fun ⟨h1, h2⟩ => Nat.lt_of_le_of_ne h1 h2)
+
+/-- **When `carve` succeeds along `placedOrder`, every permutation of it sorted by index is `placedOrder`**: its
+indices are distinct. -/
+theorem eq_placedOrder_of_sorted {pl : List (Option Placement)} {qLen : Nat} {wins : Array Win}
+    {r : Array Win × Nat} (hc : carve qLen (placedOrder pl) wins 0 = some r) {ys : List (Nat × Placement)}
+    (hp : ys.Perm (placedOrder pl)) (hs : ys.Pairwise fun a b => key a ≤ key b) : ys = placedOrder pl := by
+  have hlt := (carve_lt qLen _ wins 0 hc).2
+  have hnd : (ys.map key).Nodup := (hp.map key).nodup_iff.mpr (List.pairwise_map.mpr (hlt.imp Nat.ne_of_lt))
+  exact eq_of_perm_of_lt hp ((List.pairwise_and_iff.mpr ⟨hs, List.pairwise_map.mp hnd⟩).imp
+    fun ⟨h1, h2⟩ => Nat.lt_of_le_of_ne h1 h2) hlt
+
+/-- The placed columns in column order: `split_stack`'s `order` before its sort. -/
+def placedCols (pl : List (Option Placement)) : List (Nat × Placement) :=
+  pl.zipIdx.filterMap fun (p?, i) ↦ p?.map (i, ·)
+
+/-- `placedOrder` is a permutation of the placed columns. -/
+theorem placedOrder_perm (pl : List (Option Placement)) : (placedOrder pl).Perm (placedCols pl) :=
+  List.mergeSort_perm _ _
+
+private theorem filterMap_congr {α β : Type} {f g : α → Option β} :
+    ∀ {l : List α}, (∀ x ∈ l, f x = g x) → l.filterMap f = l.filterMap g
+  | [], _ => rfl
+  | x :: l, h => by
+    rw [List.filterMap_cons, List.filterMap_cons, h x List.mem_cons_self,
+      filterMap_congr fun y hy => h y (List.mem_cons_of_mem _ hy)]
+
+private theorem zipIdx_filterMap_range' : ∀ (pl : List (Option Placement)) (n : Nat),
+    (pl.zipIdx n).filterMap (fun (p?, i) ↦ p?.map (i, ·)) =
+      (List.range' n pl.length).filterMap fun i => (pl.getD (i - n) none).map (i, ·)
+  | [], _ => rfl
+  | x :: l, n => by
+    rw [List.zipIdx_cons, List.length_cons, List.range'_succ, List.filterMap_cons, List.filterMap_cons,
+      zipIdx_filterMap_range' l (n + 1), Nat.sub_self,
+      filterMap_congr (l := List.range' (n + 1) l.length) (f := fun i => (l.getD (i - (n + 1)) none).map (i, ·))
+        (g := fun i => ((x :: l).getD (i - n) none).map (i, ·)) fun i hi => by
+        have h1 : n + 1 ≤ i := (List.mem_range'_1.mp hi).1
+        rw [show i - n = (i - (n + 1)) + 1 by omega]
+        rfl]
+    rfl
+
+/-- The placed columns, column by column. -/
+theorem placedCols_eq_range (pl : List (Option Placement)) :
+    placedCols pl = (List.range pl.length).filterMap fun i => (pl.getD i none).map (i, ·) := by
+  rw [placedCols, zipIdx_filterMap_range', List.range_eq_range']
+  rfl
 
 end ProverAsm.Model.Witness.Columns
 

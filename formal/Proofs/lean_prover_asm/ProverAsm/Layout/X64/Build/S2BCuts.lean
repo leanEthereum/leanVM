@@ -292,6 +292,14 @@ def c940 : Cut2 :=
 def c941 : Cut2 :=
   { c940 with i := 941, vregs := [(.mm0, [.lit 8, .lit 0, .lit 8, .lit 0])], ret := 1038 }
 
+/-- **The windows' vectorized loop's head** (`.LBB325_147`, 942) at turn `k` (`0` to `12`): RDX `192` past window `16 k`,
+RSI the `208 - 16 k` windows left, YMM0 `.LCPI325_1` twice. -/
+def cWinV (k : Nat) : Cut2 :=
+  { cutB 942 rsWin ([(.rax, .lit 2), (.rcx, .lit 208), (.rdx, .ptr (rD + 3) (192 + 256 * k)), (.rsi, .lit (208 - 16 * k)),
+      (.r14, .lit 210), (.r12, .ptr rD 0)] ++ regsJ) wWin (born := [rD + 3]) (ro := [rD + 2])
+      (dirty := [(rD + 3, 0, 3360)]) (al := alC) (ret := 1038) with
+    vregs := [(.mm0, [.lit 8, .lit 0, .lit 8, .lit 0])] }
+
 /-- The placement loop's words: the windows at `80(%rsp)`, the count placed at `848(%rsp)`. -/
 def wPl : List Write := ovr wJn [⟨0, 88, 8, .ptr (rD + 3) 0⟩, ⟨0, 856, 8, .var 178⟩]
 
@@ -306,12 +314,19 @@ def cL2 : Cut2 :=
   cutB 1004 (rsWin ++ [(176, 24)]) ((.r11, .ptr (rD + 4) 0) :: regsPl) wPl (born := [rD + 3, rD + 4]) (ro := [rD + 2])
     (dirty := [(rD + 3, 0, 3360), (rD + 4, 0, 24)]) (ret := 1038)
 
+/-- The placement loop's words at a pair's window: the windows (ghost 173) at `80(%rsp)`, the count placed at
+`848(%rsp)`. -/
+def wPlW : List Write := ovr wJn [⟨0, 88, 8, .var 173⟩, ⟨0, 856, 8, .var 178⟩]
+
+/-- The column's window's address, `r10 + rdi` as the loop computes it. -/
+def winS : Sym := .bin .add .W64 (.var 173) (.bin .shl .W64 (.var 175) (.lit 4))
+
 /-- **A pair's window** (1016): RDI its column (ghost 175, below `210`), R9 the window's length (ghost 181), R11 the
-pair (ghost 176). -/
+pair (ghost 176); the column's window (region `rD + 3`, ghost 184, born) at `winS`, the other windows no region. -/
 def cW : Cut2 :=
-  cutB 1016 rsWin ([(.rdi, .var 175), (.r9, .var 181), (.r11, .var 176)] ++ regsPl) wPl (born := [rD + 3])
-    (ro := [rD + 2])
-    (dirty := [(rD + 3, 0, 3360)]) (bounds := [(.var 175, 210)]) (ret := 1038)
+  cutB 1016 (rsC ++ [(184, 16)]) ([(.rdi, .var 175), (.r9, .var 181), (.r11, .var 176)] ++ regsPl) wPlW
+    (born := [rD + 3]) (ro := [rD + 2]) (dirty := [(rD + 3, 0, 16)]) (al := [(winS, rD + 3, 0)])
+    (bounds := [(.var 175, 210)]) (ret := 1038)
 
 /-- **The placements' end** (`.LBB325_164`, 1038), where the pad tail's dispatch (D2) begins: RBX `q`'s rest (ghost
 182), R14 its length in words (ghost 183), the windows at `80(%rsp)`. -/
@@ -323,7 +338,7 @@ def c1038 : Cut2 :=
 
 /-- The placements' cuts' directives. -/
 def cutsB : List Nat :=
-  [839, 853, 855, 865, 883, 885, 907, 916, 919, 940, 941, 1004, 1016, 1038, 1408, 1418, 1430, 1439, 1447, 7873] ++
+  [839, 853, 855, 865, 883, 885, 907, 916, 919, 940, 941, 942, 1004, 1016, 1038, 1408, 1418, 1430, 1439, 1447, 7873] ++
     stopSites
 
 /-- A register of the leaf. -/
@@ -429,12 +444,18 @@ def tgt919 : Nat → Option EdgeB
   | _ => none
 
 def tgt941 : Nat → Option EdgeB
+  | 942 => some { B := cWinV 0 }
+  | _ => none
+
+def tgtWinV (k : Nat) : Nat → Option EdgeB
+  | 942 => some { B := cWinV (k + 1) }
   | 1038 => some { B := c1038, call := some "free" }
   | 1004 => some { B := cL2 }
   | _ => none
 
 def tgtL2 : Nat → Option EdgeB
-  | 1016 => some { B := cW }
+  | 1016 => some { B := cW, extra := fun _ => [(173, .ptr (rD + 3) 0),
+      (184, .bin .add .W64 (.ptr (rD + 3) 0) (.bin .shl .W64 (.load (rD + 4) 0 8) (.lit 4)))] }
   | _ => none
 
 def tgtW : Nat → Option EdgeB

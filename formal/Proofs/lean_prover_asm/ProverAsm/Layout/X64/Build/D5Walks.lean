@@ -36,8 +36,8 @@ def callD5 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
 /-- S5's and D5's `div`s. -/
 def divs5 : List Nat := [2404, 2409, 2439, 2445, 2706, 2715]
 
-/-- **A leaf of a walk of S5 or D5 from `A`.** -/
-def leafD5Ok (A : Cut2) (lf : Leaf) : Bool := leafGen cutD5 callD5 divs5 A lf
+/-- **A leaf of a walk of S5 or D5 from `A`**, a stop only at a panic (`stopPanic`). -/
+def leafD5Ok (A : Cut2) (lf : Leaf) : Bool := leafGen cutD5 callD5 divs5 A lf && stopPanic (panicsD5 A) lf
 
 /-- The state a `div` leaves: RAX and RDX the ghosts 250 and 251, the flags unknown. -/
 def afterDiv5 (S : SState) : SState :=
