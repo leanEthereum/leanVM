@@ -1,0 +1,110 @@
+module
+
+public import ProverAsm.Contract.Commit.MerkleAdmissible
+
+/-!
+# The Merkle sink's steps, one at a time: footprint, heap, mapped memory
+
+`merkle_sinkAdmissible` bounds a whole claim's writes (`eff_footB`). These lemmas bound each STEP of a claim
+(`cstep`), with the same footprints `W` (the header words, the nodes and counters) and blocks `B` (the bytes
+of `Arena` in the flags' block of the memory after the step), and the heap `merkleHeap`:
+
+- `cstep_footB`: a step writes only `W` and `B` of its result;
+- `cstep_heap`: the heap after a step holds only bytes of the heap before it or of `Arena` (the job's `Fresh`);
+- `mStepsL_cstep`: every step of a claim is a `cstep` of one of its tasks.
+
+They are the Merkle side of the held draft `drafts/sink-r1prime.diff` (per-step confinement in
+`SinkAdmissible`'s linearizable branch). Mapped memory stays mapped along a step: `cstep_kept`.
+-/
+
+namespace ProverAsm.Contract.Commit.Merkle
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics ProverAsm.Runtime ProverAsm.Runtime.MerkleInst
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle
+  ProverAsm.Model.Merkle.Builder
+
+@[expose] public section
+
+section
+variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+  {Arena Free : BitVec 64 → Prop} {a : BitVec 64}
+
+/-- **A claim's flag `xchg` and allocation keep every byte off the header words and off `Arena`**, when the
+claim does not skip: the flag is in the flags' block, `G0` bytes of `Arena` (allocated before, or at `a`). -/
+theorem claimMem_arena (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {d : DataMem} {t : Nat}
+    (hs : ¬ Skip cx p Arena d t) {q : BitVec 64} (hH : ¬ HdrW p q) (hA : ¬ Arena q) :
+    (claimMem cx p (fun _ ↦ a) d t).get? q = d.get? q := by
+  have ht : t < cx.G0 := Nat.lt_of_not_le fun h ↦ hs (.inl h)
+  have har : ∀ i < cx.G0, Arena (flagsPtr p (preClaim cx p (fun _ ↦ a) d) + BitVec.ofNat 64 i) := by
+    unfold preClaim
+    split
+    · rename_i ho
+      have h2 : FlagsIn p Arena d ∧ flagsLen p d = cx.G0 :=
+        Classical.byContradiction fun h ↦ hs (.inr ⟨ho, .inr h⟩)
+      exact fun i hi ↦ h2.1.2 i (by rw [h2.2]; exact hi)
+    · exact fun i hi ↦ by rw [initFlags_ptr]; exact hfa i hi
+  have hne : ¬ (q - (flagsPtr p (preClaim cx p (fun _ ↦ a) d) + BitVec.ofNat 64 t)).toNat < 1 :=
+    fun h ↦ hA (by rw [eq_of_sub_lt_one h]; exact har t ht)
+  rw [claimMem_eq, setFlag_get, ite_eq_right hne]
+  unfold preClaim
+  split
+  · rfl
+  · have h4 : ¬ (q - (p + BitVec.ofNat 64 mbOnce)).toNat < 4 := fun h ↦ hH (.inr (inRange_once_F h))
+    have h8 : ¬ (q - (p + BitVec.ofNat 64 mbFlagsLen)).toNat < 8 := fun h ↦
+      hH (.inr (inRange_mono h (by decide)))
+    have hP : ¬ (q - (p + BitVec.ofNat 64 mbFlagsPtr)).toNat < 8 := fun h ↦ hH (.inl h)
+    have hG : ¬ (q - a).toNat < cx.G0 := fun h ↦ hA (by rw [eq_add_of_inRange (n := cx.G0) h]; exact hfa _ h)
+    rw [initFlags_get, ite_eq_right h4, ite_eq_right h8, ite_eq_right hP, ite_eq_right hG]
+
+/-- **A claim's step writes only the header words, the nodes and counters and the bytes of `Arena` in its
+result's flags' block** (per-step `ConfinedB`, the footprints and blocks of `merkle_sinkAdmissible`). -/
+theorem cstep_footB (hL : Layout p base uptr N cut Arena Free) (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    (c : Claim) (t : Nat) (s : DataMem × MLoc) :
+    SameOutside s.1 (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 (fun q ↦
+      (HdrW p q ∨ InBuilder base uptr N cut q) ∨
+        (FlagsBlk p (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 q ∧ Arena q)) := by
+  intro q hq
+  have hH : ¬ HdrW p q := fun h ↦ hq (.inl (.inl h))
+  have hB : ¬ InBuilder base uptr N cut q := fun h ↦ hq (.inl (.inr h))
+  have hstep := (cstep_foot (cx := cx) hL hfa c t s).1 q hH hB
+  by_cases hF : FlagsBlk p (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 q
+  · have hA : ¬ Arena q := fun h ↦ hq (.inr ⟨hF, h⟩)
+    unfold cstep
+    split
+    · exact memStep_get _ _ hB
+    · split
+      · rfl
+      · rename_i hs
+        exact (memStep_get _ _ hB).trans (claimMem_arena hfa hs hH hA)
+  · exact hstep hF
+
+/-- The heap's bytes are the flags' block's. -/
+theorem heapAt_merkleHeap {d : DataMem} {q : BitVec 64} :
+    HeapAt (merkleHeap p) d q ↔ FlagsBlk p d q := by
+  unfold HeapAt merkleHeap FlagsBlk OnceDone
+  split
+  · rename_i h; simp [h]
+  · rename_i h; simp [h]
+
+/-- **The heap after a step holds only bytes of the heap before it or of `Arena`** (the job's `Fresh`). -/
+theorem cstep_heap (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hL : Layout p base uptr N cut Arena Free)
+    (c : Claim) (t : Nat) (s : DataMem × MLoc) {q : BitVec 64}
+    (h : HeapAt (merkleHeap p) (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 q) :
+    HeapAt (merkleHeap p) s.1 q ∨ Arena q := by
+  rw [heapAt_merkleHeap] at h ⊢
+  rcases cstep_flagsBlk hL hfa c t s h with h1 | ⟨i, hi, rfl⟩
+  · exact .inl h1
+  · exact .inr (hfa i hi)
+
+/-- **Every step of a claim is a `cstep` of one of its tasks.** -/
+theorem mStepsL_cstep {first : Nat} {c : Claim} {f : DataMem × MLoc → DataMem × MLoc}
+    (h : f ∈ Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) :
+    ∃ t, f = cstep cx p base uptr N cut Arena (fun _ ↦ a) c t := by
+  obtain ⟨t, -, rfl⟩ := List.mem_map.mp h
+  exact ⟨t, rfl⟩
+
+end
+
+end
+
+end ProverAsm.Contract.Commit.Merkle
