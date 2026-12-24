@@ -44,7 +44,7 @@ theorem got_s1 (hx : x.Ok k) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi 
   rcases h with h | h | ⟨hT, h⟩ | h
   · exact hx.hdisp.pub.itGot l hl i hi (by rw [h]; exact hself)
   · exact hst (frame_scratch hx.he h)
-  · exact (hx.hdisp.own _ (.inl (.inl ⟨hT, h⟩))).2 l hl i hi hself
+  · exact (hx.hdisp.own_W (.inl ⟨hT, h⟩)).2 l hl i hi hself
   · exact hst (hx.he.out_stack h).1
 
 /-- **The inline path's head on the cuts** (`c1558`, `c1394`'s regions, ghosts `VI.gI`). -/

@@ -341,7 +341,9 @@ theorem preV_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c)
       · exact block_off' hr hb hin
       · exact rd_off he hr hRd hm
     · obtain ⟨hown, hgot⟩ := hdisp.own p (hcellSh hcell)
-      refine ⟨hown, hgot, fun i hi hin ↦ ?_⟩
+      refine ⟨hown, hgot fun i hi hin ↦ ?_, fun i hi hin ↦ ?_⟩
+      · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hcell
+        exact hcs i hi j hj hin
       rcases hin with hin | hin
       · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hcell
         exact hcs i hi j hj hin

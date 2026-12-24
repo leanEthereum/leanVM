@@ -283,9 +283,10 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     fun hf hs q hq ↦ (hpwF q hq).elim (hs q) (hf q)
   have pwGot : ∀ q, PubW c d q → GotApart q 1 := fun q hq l hl i hi hin ↦ by
     have he' := ProverX64V3Clmul.Runtime.eq_of_inRange_one hin
-    rcases hpwF q hq with h1 | h1
+    rcases hq with h1 | h1 | h1
     · exact he.rt.2.2.2.2.2 l hl i hi (he' ▸ h1)
-    · exact (hdisp.own q (hfS q h1)).2 l hl i hi hin
+    · exact (hdisp.own_W (.inl h1)).2 l hl i hi hin
+    · exact (hdisp.own_W (.inr (.inl h1))).2 l hl i hi hin
   have pwGot' : ∀ {W : BitVec 64 → Prop}, (∀ p, W p → PubW c d p) →
       ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i) := fun hW l hl i hi hw ↦
     pwGot _ (hW _ hw) l hl i hi (ProverX64V3Clmul.Mle.FillTab.inRange_self _)

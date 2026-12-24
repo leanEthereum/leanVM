@@ -204,8 +204,9 @@ theorem tlsScratch_dm : TlsScratch σ0 1 wX.tbs 0 lines dm := by
       le_refl _⟩, ⟨0, ⟨mapped_at (hold 13 (by decide)) 32 1 (by decide),
         (wordOf_at (hold 13 (by decide)) 32 1 (by decide)).trans (by decide)⟩, .inl rfl⟩,
     by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
-    mapped_of (hold 13 (by decide)) 40 (by decide)⟩,
-    fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
+    mapped_of (hold 13 (by decide)) 40 (by decide), noWrap_of (by decide)⟩,
+    fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ by simp [InRange, lineBlock] at h⟩⟩
 
 /-- **`ValueTrampSpec`'s precondition holds** on the claim of the one task: `WORKER_ID`'s cell
 apart from the job's bytes, a claim the dispatch makes, `JobSpec`'s precondition (`ClaimPre` with no

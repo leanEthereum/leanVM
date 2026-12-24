@@ -122,14 +122,22 @@ theorem P244.regh {g g' : Nat → BitVec 64} {d : MachineData} (h : P244 c g d)
   rw [hcl, hvs, hk 52 (by decide), hk 51 (by decide)]
   exact hV.congr fun i hi ↦ hk i (by simp at hi; omega)
 
-/-- A `FillTab.Area` with `S + 128` bytes of stack: an `AreaX` of `slot_weights` with `S`, `D` the
-bytes the dispatch may write. -/
+/-- A `FillTab.Area` of positive size with `S + 128` bytes of stack: an `AreaX` of `slot_weights`
+with `S`, `D` the bytes the dispatch may write. -/
 theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
     (hS : S + SlotWeights.frameBytes = S0) {σ : RtState} {m : MachineData} {a : BitVec 64}
-    {n : Nat} (h : Mle.FillTab.Area S0 σ X lines m a n) :
+    {n : Nat} (hn : 0 < n) (h : Mle.FillTab.Area S0 σ X lines m a n) :
     SlotWeights.AreaX S σ X lines (X.W lines m.dmem) m a n := by
   subst hS
-  exact ⟨⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+  have hap : Apart (rspOf m - BitVec.ofNat 64 (S + SlotWeights.frameBytes))
+      (S + SlotWeights.frameBytes + 8) a n := by
+    refine Apart.symm' (apart_of_bytes hn (by omega) fun i hi hin ↦ ?_)
+    obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
+    refine h.2.2.1 j hj ?_
+    rw [← he']
+    unfold scratchRet
+    exact inRange_of_lt _ hi
+  exact ⟨⟨h.1, h.2.1, hap, h.2.2.2.1,
     fun i hi ↦ ⟨(h.2.2.2.2 i hi).1, fun hw ↦ (h.2.2.2.2 i hi).2 (.inl hw)⟩⟩,
     fun i hi ↦ (h.2.2.2.2 i hi).2⟩
 
@@ -137,18 +145,11 @@ theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
 theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
     {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d)
     (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {b : Region} (hb : b ∈ bl)
-    (hn : 0 < b.2) : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 := by
-  refine ⟨fun i hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
-    Apart.symm' (apart_of_bytes hn (by omega) fun i hi hin ↦ ?_),
+    : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
+  ⟨fun _ hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
+    fun _ hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
     h.frame.2.2.2.2.2.2.1 b (h.blocks b hb).1,
-    fun i hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
-  obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
-  have hs : scratchRet c.m0 c.n (rspOf d - BitVec.ofNat 64 c.S + BitVec.ofNat 64 i) :=
-    scratchRet_call he hr1 (by
-      unfold scratchRet
-      exact inRange_of_lt _ hi)
-  rw [he'] at hs
-  exact he.block_not_stack h hb (inRange_of_lt _ hj) hs
+    fun _ hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
 
 omit [Kraken.Labels] in
 /-- Two ranges whose bytes have exclusive properties are apart. -/
@@ -463,15 +464,16 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
       rwa [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
   set D := c.X.W lines st1.data.dmem with hD
   -- The areas.
-  have hAr : ∀ {a : BitVec 64} {n : Nat}, Mle.FillTab.Area c.S σc c.X lines st1.data a n →
+  have hAr : ∀ {a : BitVec 64} {n : Nat}, 0 < n → Mle.FillTab.Area c.S σc c.X lines st1.data a n →
       SlotWeights.AreaX (c.S - SlotWeights.frameBytes) σc c.X lines D st1.data a n :=
-    fun h ↦ areaX_of_fill hSS h
-  have hpA := hAr (blockArea he hrun1 hr1 hpb (hV1.pos _ hpb))
-  have hwA := hAr (blockArea he hrun1 hr1 hwm (hV1.pos _ hwm))
-  have hoA := hAr (frameArea he hrun1 hr1 (o := 208) (n := 24) (by decide) (by decide) (by decide))
-  have hcA := hAr (frameArea he hrun1 hr1 (o := 1504) (n := 48) (by decide) (by decide)
+    fun hn h ↦ areaX_of_fill hSS hn h
+  have hpA := hAr (hV1.pos _ hpb) (blockArea he hrun1 hr1 hpb)
+  have hwA := hAr (hV1.pos _ hwm) (blockArea he hrun1 hr1 hwm)
+  have hoA := hAr (by decide) (frameArea he hrun1 hr1 (o := 208) (n := 24) (by decide) (by decide)
     (by decide))
-  have htA := hAr (rdArea he hrun1 hr1 (by decide) he.table.1.2.1 (constAt_rd he.table.1))
+  have hcA := hAr (by decide) (frameArea he hrun1 hr1 (o := 1504) (n := 48) (by decide)
+    (by decide) (by decide))
+  have htA := hAr (by decide) (rdArea he hrun1 hr1 he.table.1.2.1 (constAt_rd he.table.1))
   -- Facts on bytes for the apartness.
   have hfr : ∀ o n, o + n ≤ 2016 → ∀ i < n,
       scratchRet c.m0 c.n (c.base + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o n hon i hi ↦ by
@@ -520,20 +522,20 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
         dNotStack := fun p hp hs ↦ hrun1.stackX p (.inl (scratchRet_call he hr1 (by
           rw [hSS] at hs; exact hs))) (.inl hp)
         dNotGot := fun l hl i hi hW ↦
-          (hrun1.disp.own _ (.inl hW)).2 l hl i hi (Mle.FillTab.inRange_self _)
+          (hrun1.disp.own_W hW).2 l hl i hi (Mle.FillTab.inRange_self _)
         eqStack := ?_
         hSc := he.hSc
         pointS := by
           show ∀ i < 24 * (pointM c).length, _
           rw [hptL]; exact hpA.2
         one := constAt_run he hrun1 he.one
-        oneA := hAr (rdArea he hrun1 hr1 (by decide) he.one.2.1 (constAt_rd he.one))
+        oneA := hAr (by decide) (rdArea he hrun1 hr1 he.one.2.1 (constAt_rd he.one))
         s32 := constAt_run he hrun1 he.s32.1
         s32Al := he.s32.2
-        s32A := hAr (rdArea he hrun1 hr1 (by decide) he.s32.1.2.1 (constAt_rd he.s32.1))
+        s32A := hAr (by decide) (rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1))
         s16 := constAt_run he hrun1 he.s16.1
         s16Al := he.s16.2
-        s16A := hAr (rdArea he hrun1 hr1 (by decide) he.s16.1.2.1 (constAt_rd he.s16.1))
+        s16A := hAr (by decide) (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1))
         disp := hrun1.disp
         stackX := fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 (by
           rw [hSS] at hq; exact hq)))

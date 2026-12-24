@@ -60,11 +60,11 @@ theorem pubW_off (he : Entry c) (hr : RunAt c lines bl sp σc d0) {q : BitVec 64
     (hq : q = c.X.it ∨ InRange c.base 2016 q ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨
       InRange c.lo (c.S - 8) q) : ¬σc.own q ∧ GotApart q 1 := by
   rcases hq with hq | hq | hq | hq
-  · exact hr.disp.own q (shared_it hq)
+  · exact hr.disp.own_W (.inr (.inl (by subst hq; unfold InRange; simp)))
   · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
     have := frame_off he hr (he.frame_stack hj)
     exact ⟨this.1, this.2.1⟩
-  · exact hr.disp.own q (.inl (.inl hq))
+  · exact hr.disp.own_W (.inl hq)
   · have := frame_off he hr (he.out_stack hq).1
     exact ⟨this.1, this.2.1⟩
 
