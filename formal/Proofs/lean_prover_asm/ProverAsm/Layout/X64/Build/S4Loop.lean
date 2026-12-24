@@ -198,7 +198,7 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
     (hpc : Stop.Ok ((cH t).envAt k g st.data) k st1 (.call (methodOf t (·.nCommitted)) 2068))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hok : callS4 [(.rax, 222)] [] (cH t) (cN t) lf.S [] = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cN t) (PN R₂ σs T sc pool wp k tb m0 M t) g' st2 ∧ Keep4 g st.data g' st2.data) st1 := by
+      (fun _ _ => False) (cN t) (PN R₂ σs T sc pool wp k tb m0 M t) g' st2 ∧ Keep4L g st.data g' st2.data) st1 := by
   obtain ⟨v, hv, hmeth⟩ := tableKinds_at ht
   obtain ⟨hPR, h165⟩ := hA.p
   obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, -⟩, -⟩, -⟩, -, -, -, h87⟩ := id hPR
@@ -214,7 +214,7 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
   rw [hmeth] at hpc
   refine (At2.call (B := cN t) (σ := []) (res := [(.rax, 222)]) (resM := []) (p := rs3.length) (lim := lim3)
     (clim := []) (cp := []) (Rc := fun _ => False) (H' := fun _ _ => False)
-    (P' := fun g' d => PN R₂ σs T sc pool wp k tb m0 M t g' d ∧ Keep4 g st.data g' d) hA hm hpc (hnc v (kindOf t) hv 0)
+    (P' := fun g' d => PN R₂ σs T sc pool wp k tb m0 M t g' d ∧ Keep4L g st.data g' d) hA hm hpc (hnc v (kindOf t) hv 0)
     hstk rfl (callS4_lim3 hok) fun st2 hq => ?_).mono
     fun _ h => ⟨_, { h with p := h.p.1 }, h.p.2⟩
   obtain ⟨hsv, hrax, hso, hdf2⟩ := hq
@@ -239,6 +239,7 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
     have hK := (hRO₂.walk hr.1 hk12 hsame fun _ h => h.elim).2
     refine ⟨(hRO₂.walk hr.1 hk12 hsame fun _ h => h.elim).1, ?_, trivial,
       Bufs4.congr (fun j hj => he j (by omega)) (hr.2.2.2.keep hr.2.1.2.2.1 (fun x _ hf => hK [] x hf hf.1.1)
+        (fun hf => hK [] _ hf hf.1.1)
         (fun x _ _ i _ => hsame _ id) (gPowBlocks_agree fun p _ => hsame p id))⟩
     obtain ⟨hO, hI, hW, hng3⟩ := hr.2.1
     unfold Blocks3
@@ -248,9 +249,10 @@ theorem nc4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8
   · show (g'' 222).toNat = _
     rw [show g'' 222 = reg st2.data .rax from rfl, hrax]
   · -- what `X4` reads: the walk writes the frame and `IN_TASK`, the call no memory
-    exact (keep4_walk h hS8 hA hA.p rfl hm (writes_callS4 hok) fun _ _ => rfl).trans
-      ⟨fun j hj => (gC_gok _ _ _ _ st2.data j (by simp [exOf]; omega)).trans
-        (gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj), fun q _ => hsame q id⟩
+    have hg : ∀ j < 222, g'' j = g j := fun j hj => (gC_gok _ _ _ _ st2.data j (by simp [exOf]; omega)).trans
+      (gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj)
+    exact (keep4L_walk h hS8 hA hA.p rfl hm (writes_callS4 hok) fun _ _ => rfl).trans
+      ⟨⟨fun j hj => hg j (by omega), fun q _ => hsame q id⟩, hg⟩
 
 /-- **From the loop's head** (`cH t`): `n_committed_columns`, to `cN t`. -/
 theorem cH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -262,7 +264,7 @@ theorem cH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (PF2 R₂ σs T sc pool wp k tb m0 M t) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cN t) (PN R₂ σs T sc pool wp k tb m0 M t) g' st2 ∧ Keep4 g st.data g' st2.data) ∨
+      (fun _ _ => False) (cN t) (PN R₂ σs T sc pool wp k tb m0 M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨
       AtStop st2) st := by
   have hrs : (cH t).rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cH t) hp hA hwk fun lf hl st1 hh => ?_
@@ -338,7 +340,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     (hok : callS4 [] [(0, 328, 223), (0, 336, 224), (0, 344, 225)] (cN t) (cPd t) lf.S [(0, 328, 352)] = true) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 8
       (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4 g st.data g' st2.data) ∨ AtStop st2) st1 := by
+      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st1 := by
   obtain ⟨v, hv, hmeth⟩ := tableKinds_at ht
   obtain ⟨⟨hPR, h165⟩, h222⟩ := hA.p
   obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, -, hB4⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hPR
@@ -392,7 +394,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     (resM := [(0, 328, 223), (0, 336, 224), (0, 344, 225)]) (p := rs3.length) (lim := lim3)
     (clim := [(0, 328, 352)]) (cp := [])
     (Rc := fun q => σ.own q ∨ scratch st1.data Sp q ∨ (st1.data.dmem.get? q).isNone) (H' := fun _ _ => False)
-    (P' := fun g' d => PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t g' d ∧ Keep4 g st.data g' d) hA hm hpc
+    (P' := fun g' d => PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t g' d ∧ Keep4L g st.data g' d) hA hm hpc
     (hpad v (kindOf t) hv σ) hpreP rfl (callS4_lim3 hok) fun st2 hq => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, { h with p := h.p.1 }, h.p.2⟩) id
   obtain ⟨σ', ptr, hpost, hng, hlive, hdf2, hvec, hcap, hfresh, hks⟩ := hq
@@ -463,7 +465,7 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     have hB42 := hB41.callRt h hS8 hSp (fun _ h => absurd h List.not_mem_nil) hrsp1 hW hla hpost.2.2.2.1
       (fun x hx q hq hxq => (fresh_off h hS8 (fun _ h => absurd h List.not_mem_nil) (hB41.fresh hW hx) hxq).2
         (by rw [hrdi', e328] at hq; exact slot (by decide) _ hq))
-      (fun x _ hf => hKB [] x hf (hkl _ hf.1.1)) hgp2
+      (fun x _ hf => hKB [] x hf (hkl _ hf.1.1)) (fun hf => hKB [] _ hf (hkl _ hf.1.1)) hgp2
     refine PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, ?_, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) ((hm.kept_ro hA.wf).trans hk12))
@@ -496,9 +498,9 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
   · rw [he 222 (by omega)]
     exact h222
   · -- what `X4` reads: the walk writes the frame and `IN_TASK`, the call the row's `Vec` in the frame
-    refine (keep4_walk h hS8 hA hA.p.1 rfl hm (writes_callS4 hok) fun _ _ => rfl).trans
-      ⟨fun j hj => he j (by omega), z4_call h hSp (fun _ h => absurd h List.not_mem_nil) hrsp1 hla hb31.1 hb31.2.1
-        (hbuf.imp id fun hf => hf.keep hf.1 hk) hpost.2.2.2.1 fun _ _ _ q _ hs hq => ?_⟩
+    refine (keep4L_walk h hS8 hA hA.p.1 rfl hm (writes_callS4 hok) fun _ _ => rfl).trans
+      ⟨⟨fun j hj => he j (by omega), z4_call h hSp (fun _ h => absurd h List.not_mem_nil) hrsp1 hla hb31.1 hb31.2.1
+        (hbuf.imp id fun hf => hf.keep hf.1 hk) hpost.2.2.2.1 fun _ _ _ q _ hs hq => ?_⟩, fun j hj => he j (by omega)⟩
     rw [hrdi', e328] at hq
     exact (fixed_frag h hS8 (slot (by decide) _ hq)).not_src (fun _ h => absurd h List.not_mem_nil) hs
 
@@ -512,7 +514,7 @@ theorem cN_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (PN R₂ σs T sc pool wp k tb m0 M t) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cPd t) (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4 g st.data g' st2.data) ∨
+      (fun _ _ => False) (cPd t) (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨
       AtStop st2) st := by
   have hrs : (cN t).rs[0]? = some (17, 2896) := rfl
   have hi : (cN t).i = 2068 := rfl
@@ -549,7 +551,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     (hrdi : lf.S.reg .rdi = some (.var 224)) (hok : callS4 [] [] (cFl t) (cRf t) lf.S [] = true) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 8
       (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cRf t)
-      (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧ Keep4 g st.data g' st2.data) ∨ AtStop st2) st1 := by
+      (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st1 := by
   obtain ⟨hPR, h165⟩ := hA.p
   obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, ⟨hf, hfng, hne, hpm⟩, hB4⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hPR
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -572,7 +574,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   refine (At2.callS (Stp := AtStop) (B := cRf t) (σ := []) (res := []) (resM := []) (p := rs3.length)
     (lim := lim3) (clim := []) (cp := [])
     (Rc := fun q => σ.own q ∨ scratch st1.data Sf q ∨ InRange (g 224) n q ∨ (st1.data.dmem.get? q).isNone)
-    (H' := fun _ _ => False) (P' := fun g' d => PF2 R₂ σs T sc pool wp k tb m0 M (t + 1) g' d ∧ Keep4 g st.data g' d)
+    (H' := fun _ _ => False) (P' := fun g' d => PF2 R₂ σs T sc pool wp k tb m0 M (t + 1) g' d ∧ Keep4L g st.data g' d)
     hA hm hpc (Qc := fun m m' => FreePost rt Sf σ n m m' ∧ m'.df = false)
     (fun m hm => (hfree σ n m hm).mono fun _ h => .inl h) hPc rfl (callS4_lim3 hok) fun st2 hq => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, { h with p := h.p.1 }, h.p.2⟩) id
@@ -627,7 +629,7 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       rcases hx with e | ⟨hx, -⟩
       · exact hsz.2.2 (congrArg Prod.snd e)
       · rw [(blocks_fillsTo _ _ _ _ (t + 1)).1] at hx
-        exact hpm hx) hpost hlive hkb
+        exact hpm hx) (fun _ e => hne.2.2.2 e.symm) hpost hlive hkb
       (gPow_call h hS8 hRO₂ (fun _ => tkB_sub) hSf hr1 hrsp1 hpost fun q hq => .inr (.inl ⟨_, hf1, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
@@ -640,13 +642,14 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   · -- what `X4` reads: the walk writes the frame and `IN_TASK`, the call's gift is the padding row's block, none of
     -- `z4`'s (`PadLive`)
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hne
-    refine (keep4_walk h hS8 hA hA.p rfl hm (writes_callS4 hok) fun _ _ => rfl).trans
-      ⟨fun j hj => (gC_gok _ _ _ _ st2.data j (by simp [exOf])).trans
-        (gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj),
+    have hg : ∀ j < 222, g'' j = g j := fun j hj => (gC_gok _ _ _ _ st2.data j (by simp [exOf])).trans
+      (gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj)
+    refine (keep4L_walk h hS8 hA hA.p rfl hm (writes_callS4 hok) fun _ _ => rfl).trans
+      ⟨⟨fun j hj => hg j (by omega),
         z4_call h hSf (fun _ h => absurd h List.not_mem_nil) hrsp1 hla hb31.1 hb31.2.1
           (hbuf.imp id fun hb => hb.keep hb.1 hk) hpost.2.2.2.1
           (z4_apart hla (y := (g 224, n)) hf1.1.1 (fun _ e => hne.2.2.2 e.symm) (fun e => hne.1 e.symm)
-            (fun e => hne.2.1 e.symm))⟩
+            (fun e => hne.2.1 e.symm))⟩, hg⟩
 
 /-- **From after `fill`** (`cFl t`): the padding row freed (`cRf t`), or the free skipped: the next table's head or
 `c5`. -/
@@ -659,13 +662,13 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cRf t) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧ Keep4 g st.data g' st2.data) ∨
+      (fun _ _ => False) (cRf t) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧ Keep4L g st.data g' st2.data) ∨
       (t < 5 ∧ ∃ g', At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧
-        Keep4 g st.data g' st2.data) ∨
+        Keep4L g st.data g' st2.data) ∨
       (t = 5 ∧ ∃ g', At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) c5 (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M (t + 1) g d ∧ Win5 a M g) g' st2 ∧
-        Keep4 g st.data g' st2.data) ∨
+        Keep4L g st.data g' st2.data) ∨
       AtStop st2) st := by
   have h87 : g 87 = addrOf ".LCPI325_0" := hA.p.1.2.2.2.2
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
@@ -687,7 +690,7 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (fun _ h => absurd h List.not_mem_nil) hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial),
-      keep4_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
+      keep4L_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
         gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj⟩))
   · rw [hs] at hpc
     have hσ : ∀ q ∈ σ5 lf.S, 200 ≤ q.1 := by simp [σ5]
@@ -696,8 +699,8 @@ theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (bounds3 h hA (B := c5) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       ⟨p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial,
         win5_at h rfl hA (leafS4_win5 hl hs) hcd⟩,
-      keep4_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
-        gOf_low (n := 215) (by simp [σ5]) _ hj⟩)))
+      keep4L_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
+        gOf_low (n := 222) (by simp [σ5]) _ hj⟩)))
   · have hr' : r = 2125 := hr
     subst hr'
     obtain ⟨rfl, hrsp, hrdi, hok⟩ := leafS4_free hl hs
@@ -715,10 +718,10 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     Eventually (step1 Host.exe) (fun st2 => (t < 5 ∧ ∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) (cH (t + 1)) (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧
-        Keep4 g st.data g' st2.data) ∨
+        Keep4L g st.data g' st2.data) ∨
       (t = 5 ∧ ∃ g', At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
       (fun _ _ => False) c5 (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M (t + 1) g d ∧ Win5 a M g) g' st2 ∧
-        Keep4 g st.data g' st2.data) ∨
+        Keep4L g st.data g' st2.data) ∨
       AtStop st2) st := by
   have h87 : g 87 = addrOf ".LCPI325_0" := hA.p.1.2.2.2.2
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
@@ -740,7 +743,7 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (fun _ h => absurd h List.not_mem_nil) hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH (t + 1)) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial),
-      keep4_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
+      keep4L_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
         gOf_low (fun _ h => absurd h List.not_mem_nil) _ hj⟩)
   · rw [hs] at hpc
     have hσ : ∀ q ∈ σ5 lf.S, 200 ≤ q.1 := by simp [σ5]
@@ -749,8 +752,8 @@ theorem cRf_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (bounds3 h hA (B := c5) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       ⟨p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial,
         win5_at h rfl hA (leafS4_win5 hl hs) hcd⟩,
-      keep4_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
-        gOf_low (n := 215) (by simp [σ5]) _ hj⟩))
+      keep4L_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj =>
+        gOf_low (n := 222) (by simp [σ5]) _ hj⟩))
   · have hr' : r = 0 := hr
     exfalso
     rcases hc with ⟨-, h2, -⟩ | ⟨-, h2, -⟩ | h2 | h2 | h2 | h2 <;> omega

@@ -7,7 +7,8 @@ public import ProverAsm.Layout.X64.Build.Link4
 
 `X4` reads the ghosts below 215 and the bytes of three blocks (`z4`): `g_powers`' buffer (ghosts 22 and 26) and the
 output and input words' `Vec`s (ghosts 98 and 99). `Keep4 g d g' d'`: a step from ghosts `g` in `d` to `g'` in `d'`
-keeps those ghosts and those bytes, so it keeps `X4` (`X4.keep`). No edge of S4 sets a ghost below 215.
+keeps those ghosts and those bytes, so it keeps `X4` (`X4.keep`). No edge of S4 sets a ghost below 215. A step of
+the tables' loop also keeps the ghosts below 222 (`Keep4L`): the program's instructions' buffer (ghost 221) stays.
 
 Each of the three blocks is live, mapped, and of the sources (`z4_byte`: S2's blocks `Blocks3` and `g_powers'`
 buffer handed out along the fragment, `PR`'s). So none of its bytes is
@@ -55,7 +56,7 @@ theorem Keep4.trans (h1 : Keep4 g d g' d') (h2 : Keep4 g' d' g'' d'') : Keep4 g 
 /-- **`X4` stays** across a step that keeps what it reads. -/
 theorem X4.keep {a : BuildArgs} {M : Model4} (hX : X4 a M g d) (hk : Keep4 g d g' d') : X4 a M g' d' := by
   obtain ⟨he, hs⟩ := hk
-  obtain ⟨⟨h26, hks⟩, ⟨h67, h68, hw, hi⟩, h69, h214, hwh⟩ := hX
+  obtain ⟨⟨h26, hks⟩, ⟨h67, h68, hw, hi⟩, h69, h214, hwh, hkin⟩ := hX
   have hb : ∀ {base : BitVec 64} {n : Nat}, (base, n) ∈ z4 g → ∀ i < n,
       d'.dmem.get? (base + BitVec.ofNat 64 i) = d.dmem.get? (base + BitVec.ofNat 64 i) :=
     fun hx i hi => hs _ ⟨_, hx, inR _ hi⟩
@@ -75,7 +76,7 @@ theorem X4.keep {a : BuildArgs} {M : Model4} (hX : X4 a M g d) (hk : Keep4 g d g
     rwa [add_ofNat_add base (24 * w) 0, Nat.add_zero] at this
   refine ⟨⟨by rw [he 26 (by omega)]; exact h26, ?_⟩, ⟨by rw [he 67 (by omega)]; exact h67,
     by rw [he 68 (by omega)]; exact h68, fun w hw' => ?_, fun v hv => ?_⟩, by rw [he 69 (by omega)]; exact h69,
-    by rw [he 214 (by omega)]; exact h214, hwh⟩
+    by rw [he 214 (by omega)]; exact h214, hwh, hkin.congr he⟩
   · rw [he 22 (by omega)]
     exact ksAt_agree hks fun i hi => hb List.mem_cons_self i
       (by simpa [ProverAsm.Model.Witness.Columns.gPowers, h26] using hi)
@@ -171,6 +172,32 @@ theorem keep4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, hbuf⟩, -⟩, -⟩ := hp.1
   exact ⟨he, z4_walk h hS8 hA hAr hB.2.2.2.1 (fun _ h => absurd h List.not_mem_nil) hb3.1 hb3.2.1 hbuf
     (hm.sameOutside_within hA.wf hw)⟩
+
+end
+
+/-- **A step of S4's loop** (from `cH 0` on) keeps what `X4` reads and the ghosts below 222: the loop's edges set
+ghosts from 222 on, so the program's instructions' buffer (ghost 221, set on the way into `cH 0`) stays. -/
+def Keep4L (g : Nat → BitVec 64) (d : MachineData) (g' : Nat → BitVec 64) (d' : MachineData) : Prop :=
+  Keep4 g d g' d' ∧ ∀ j < 222, g' j = g j
+
+theorem Keep4L.trans {g g' g'' : Nat → BitVec 64} {d d' d'' : MachineData} (h1 : Keep4L g d g' d')
+    (h2 : Keep4L g' d' g'' d'') : Keep4L g d g'' d'' :=
+  ⟨h1.1.trans h2.1, fun j hj => (h2.2 j hj).trans (h1.2 j hj)⟩
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- **An S4 walk from a cut of S3's regions** to ghosts `g'` that keep those below 222 is a step of `Keep4L`. -/
+theorem keep4L_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {R : RtState → MachineData → Prop}
+    {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 Out H A P g st) (hp : P4X R X σs T sc pool wp k tb m0 M t g st.data) (hAr : A.rs = rs3)
+    {S' : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S' st1.data)
+    (hw : writesWithin S' lim4 = true) {g' : Nat → BitVec 64} (he : ∀ j < 222, g' j = g j) :
+    Keep4L g st.data g' st1.data :=
+  ⟨keep4_walk h hS8 hA hp hAr hm hw fun j hj => he j (by omega), he⟩
 
 end
 

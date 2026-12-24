@@ -43,7 +43,8 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     (∃ j, lf.stop = .at j ∧ j ∈ stopSites ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
     (lf.stop = .at 2022 ∧ A.i = 2009 ∧ edgeS4 [] A cF1 lf.S = true) ∨
     (lf.stop = .at 2027 ∧ A.i = 2022 ∧ edgeS4 [] A cF2 lf.S = true) ∨
-    (lf.stop = .at 2060 ∧ A.i = 2027 ∧ edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S = true) ∨
+    (lf.stop = .at 2060 ∧ A.i = 2027 ∧ edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S = true ∧
+      wordOf8 lf.S 0 296 = .load 18 8 8) ∨
     (lf.stop = .at 2060 ∧ k < 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
     (lf.stop = .at 2158 ∧ k = 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 (σ5 lf.S) A c5 lf.S = true) ∨
     ∃ l r, lf.stop = .call l r ∧ r = A.ret ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
@@ -73,7 +74,9 @@ theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = tru
     next h4 =>
       obtain rfl : j = 2060 := by simpa using h4
       split at h
-      next h5 => exact .inr (.inr (.inr (.inl ⟨rfl, by simpa using h5, h⟩)))
+      next h5 =>
+        simp only [Bool.and_eq_true, beq_iff_eq] at h
+        exact .inr (.inr (.inr (.inl ⟨rfl, by simpa using h5, h.1, h.2⟩)))
       next h5 =>
         simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h
         exact .inr (.inr (.inr (.inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩))))
@@ -437,7 +440,8 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       rcases hx with e | ⟨hx, -⟩
       · exact hsz.2.2 (congrArg Prod.snd e)
       · rw [(blocks_fillsTo _ _ _ _ 0).1] at hx
-        exact hpo' hx) hpost hlive hkb (gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
+        exact hpo' hx) (fun _ => Ne.symm hne) hpost hlive hkb
+      (gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
         fun q hq => .inr (.inl ⟨_, hf1, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
       ⟨hR', ?_, trivial, Bufs4.congr (fun j hj => he j (by omega)) hB42⟩
@@ -691,7 +695,8 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     obtain ⟨hO, hI, hW, hng3⟩ := hb31
     have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
-    have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hbl (fun x hx => fne (hB41.fresh hW hx).1.2.1) hpost hlive hkb
+    have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hbl (fun x hx => fne (hB41.fresh hW hx).1.2.1)
+      (fun h0 => fne (Or.resolve_left hB41.2.2.2.2.2.2 h0).1.1.2.1) hpost hlive hkb
       (gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
         fun q hq => .inr (.inr ⟨_, tkB_sub hbt, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
@@ -757,7 +762,8 @@ theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       exact freeF1 h hS8 hSf hfree hRO hFT hAF hm hc hpc hrsp hrdi hcond hok
     all_goals omega
 
-/-- **From the `Blocks`' `free`** (`cF2`): the tables' pairs laid out, to the loop's head at table `0`. -/
+/-- **From the `Blocks`' `free`** (`cF2`): the tables' pairs laid out, to the loop's head at table `0`, ghost 221 the
+program's word `8` (`8(%r14)`, region 18's). -/
 theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     {M : Model4} {g : Nat → BitVec 64} {st : MachineState}
@@ -765,14 +771,15 @@ theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (PF2 R₂ σs T sc pool wp k tb m0 M 0) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cH 0) (PF2 R₂ σs T sc pool wp k tb m0 M 0) g' st2 ∧ Keep4 g st.data g' st2.data) ∨
+      (fun _ _ => False) (cH 0) (PF2 R₂ σs T sc pool wp k tb m0 M 0) g' st2 ∧ Keep4 g st.data g' st2.data ∧
+      g' 221 = (cF2.envAt k g st.data).load 18 8 8) ∨
       AtStop st2) st := by
   have h87 : g 87 = addrOf ".LCPI325_0" := hA.p.1.2.2.2.2
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
   have hrs : cF2.rs[0]? = some (17, 2896) := rfl
   refine walkS4 (A := cF2) hp hA wkF2_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok⟩ | ⟨-, -, hi, -⟩ |
+  rcases leafS4_cases hl with ⟨j, hs, hj, hrsp⟩ | ⟨-, hi, -⟩ | ⟨-, hi, -⟩ | ⟨hs, -, hok, h296⟩ | ⟨-, -, hi, -⟩ |
     ⟨-, hk5, -⟩ | ⟨l, r, hs, hr, hrsp, hcall⟩
   · rw [hs] at hpc
     exact (stop_leaf hp hA hrs hm hrsp hj hpc).mono fun _ h => .inr h
@@ -785,7 +792,8 @@ theorem cF2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     exact .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cH 0) rfl rfl rfl hσ hm hpc (edgeS4_lim3 hok) h87 h165
       (bounds3 h hA (B := cH 0) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (p4_walk h hS8 hRO₂ hA rfl hm (writes_of_edgeOk2' hok) he fun _ _ => trivial),
-      keep4_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj => gOf_low (n := 215) (by simp) _ hj⟩)
+      keep4_walk h hS8 hA hA.p rfl hm (writes_of_edgeOk2' hok) fun j hj => gOf_low (n := 215) (by simp) _ hj,
+      show (wordOf8 lf.S 0 296).eval _ = _ by rw [h296]; rfl⟩)
   · rcases hi with hi | hi <;> exact absurd hi (by decide)
   · exact absurd hk5 (by decide)
   · have hr' : r = 0 := hr

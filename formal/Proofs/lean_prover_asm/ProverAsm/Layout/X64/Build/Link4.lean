@@ -73,12 +73,35 @@ theorem winsH_of_link4 {a : BuildArgs} {M : Model4} (hT : TableVars a.layout) (h
   rw [hw]
   exact ProverAsm.Model.Witness.Columns.splitStack_hwins (pl := a.layout.placements) hT hs rfl t ht i hi
 
+/-- **The ghosts the tables' fill calls read** at S4's start, with `ins` the `KECCAK` fill's input lanes
+(`keccakInputsOf`): their count `50 · steps` (ghost 62 the shift), the program's instruction count (ghost 21), each
+table's height's shift (`44 + t`), `g_powers`' buffer none of the model's buffers, and the input lanes at ghost 204: the
+slots `o` to `o + |ins|` of a model buffer `buf` that hold `ins` and that no nonempty window of `M.wins` covers. -/
+def Kin4 (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) : Prop :=
+  (BinOp.apply .shl .W64 (BitVec.ofNat 64 50) (g 62)).toNat = (keccakInputsOf a.blocks (stepsOf a)).size ∧
+    (g 21).toNat = a.prog.size ∧
+    (∀ t < 6, (BinOp.apply .shl .W64 1#64 (g (44 + t))).toNat = 2 ^ a.layout.taus.toList.getD t 0) ∧
+    (g 22, 8 * (g 26).toNat) ∉ M.ba.blocks M.b ∧
+    ∃ buf o, g 204 = M.ba.at buf + BitVec.ofNat 64 (8 * o) ∧
+      (∀ j (hj : j < (keccakInputsOf a.blocks (stepsOf a)).size),
+        M.b.get buf (o + j) = some (keccakInputsOf a.blocks (stepsOf a))[j]) ∧
+      ∀ c (hc : c < M.wins.size), M.wins[c].len ≠ 0 → M.wins[c].buf = buf →
+        M.wins[c].off + M.wins[c].len ≤ o ∨ o + (keccakInputsOf a.blocks (stepsOf a)).size ≤ M.wins[c].off
+
+/-- `Kin4` reads ghosts below 215. -/
+theorem Kin4.congr {a : BuildArgs} {M : Model4} {g g' : Nat → BitVec 64} (he : ∀ j < 215, g' j = g j)
+    (h : Kin4 a M g) : Kin4 a M g' := by
+  obtain ⟨h62, h21, h44, h22, buf, o, h204, hs⟩ := h
+  refine ⟨by rw [he 62 (by omega)]; exact h62, by rw [he 21 (by omega)]; exact h21,
+    fun t ht => by rw [he (44 + t) (by omega)]; exact h44 t ht,
+    by rw [he 22 (by omega), he 26 (by omega)]; exact h22, buf, o, by rw [he 204 (by omega)]; exact h204, hs⟩
+
 /-- **What S4's start holds besides `PD4`**: `g_powers`' buffer (`GPowAt`), the buffers' headers (`HdrAt`), the
-memory's log-size (ghost 69, `2144(%rsp)`), the `KECCAK` reduction's steps' log (ghost 214, `296(%rsp)`) and the
-tables' windows empty or of their heights (`WinsH`). -/
+memory's log-size (ghost 69, `2144(%rsp)`), the `KECCAK` reduction's steps' log (ghost 214, `296(%rsp)`), the
+tables' windows empty or of their heights (`WinsH`) and the ghosts the tables' fill calls read (`Kin4`). -/
 def X4 (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GPowAt a g d ∧ HdrAt a M g d ∧ (g 69).toNat = a.mem.len.log2 ∧
-    (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows ∧ WinsH a M
+    (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows ∧ WinsH a M ∧ Kin4 a M g
 
 end
 

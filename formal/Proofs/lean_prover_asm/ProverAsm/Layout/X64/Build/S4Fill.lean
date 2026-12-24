@@ -247,15 +247,16 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (hws : fa.windows = winsOf st1.data.dmem (g 173) M.wins t) (hh : fa.height = 2 ^ taus.getD t 0)
     (hM : ∀ i, M.fill t i = tableFill fa.trace fa.mem fa.gpow fa.prog fa.inputs taus t i)
     (hkin : kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut → (tableWin M.wins t i).len = 0)
-    (hbufB : ∀ σ, R₂ σ st.data → g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
     (hgnb : (g 22, 8 * (g 26).toNat) ∉ M.ba.blocks M.b)
     (hpre : FillPre4 rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 fa) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 8
       (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
-      (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4 g st.data g' st2.data) ∨ AtStop st2) st1 := by
+      (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st1 := by
   obtain ⟨v, hv, hmeth⟩ := tableKinds_at ht
   obtain ⟨⟨hPR, h165⟩, h222⟩ := hA.p
   obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, hpr, hB4⟩, hbuf⟩, -⟩, h83, h86, hT, h87⟩ := id hPR
+  have hbufB : g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data :=
+    Or.imp_right (fun hx => hx.1.mono fun _ h => absurd h List.not_mem_nil) hB4.2.2.2.2.2.2
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hstk := h.rtPre.1
   have hrs0 : (cPd t).rs[0]? = some (17, 2888 + 8) := rfl
@@ -285,7 +286,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   refine (At2.callS (Stp := AtStop) (B := cFlP t) (σ := []) (res := []) (resM := [(0, 1448, 226)])
     (p := rs3.length) (lim := lim3) (clim := climF) (cp := []) (Rc := Rc) (H' := fun _ _ => False)
     (P' := fun g' d => (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t g' d ∧ ProverAsm.Runtime.PoolAt pool wp T d.dmem) ∧
-      Keep4 g st.data g' d)
+      Keep4L g st.data g' d)
     hA hm hpc (hfs v (kindOf t) hv σ T pool wp sc' fa htb rfl) hfpre rfl (callS4_lim3 hok)
     fun st2 hq => ?_).mono fun _ h => h.imp (fun hF => ⟨_, cFl_of_pool { hF with p := hF.p.1 }, hF.p.2⟩) id
   obtain ⟨σ', hdp, -, hgt2, hgf, hoff, -, hw0, hcols⟩ := hq
@@ -437,7 +438,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     simp only [z4, List.mem_cons, List.not_mem_nil, or_false] at hx
     have hpw := hB41.2.2.1
     rcases hx with rfl | rfl | rfl
-    · rcases hbufB σ hr with h0 | hF
+    · rcases hbufB with h0 | hF
       · simp [h0] at hj
       have hF1 := hkb1 (tkB a) _ hF hF.1.1
       refine hsame (fun _ h => h) _ hF1 j hj fun i _ hl hq => ?_
@@ -455,7 +456,8 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
         _ (inR _ hj) hyq
   refine ⟨⟨hframe, hrc, hap, hk12, hsv.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
     alias3 hA rfl rfl (B := cFlP t) rfl (fun j hj => he j (by omega)) h87'' h165'' st2.data,
-    bounds3 h hA (B := cFlP t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_, ⟨⟨?_, hrt.2.2.1.2.1.pool⟩, hk4⟩⟩
+    bounds3 h hA (B := cFlP t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_,
+    ⟨⟨?_, hrt.2.2.1.2.1.pool⟩, hk4, fun j hj => he j (by omega)⟩⟩
   · rcases hq with hq | hq
     · exact .inl (inLim_sub (regions3 rfl rfl fun j hj => he j (by omega)) (fun q hq => climF_sub q hq) hq)
     · exact hq.elim
@@ -492,7 +494,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     exact Bufs4.congr (fun j hj => he j (by omega)) hB42
   · rcases hbuf with h0 | hK
     · exact .inl h0
-    rcases hbufB σ hr with h0 | hF
+    rcases hbufB with h0 | hF
     · exact .inl h0
     have hF2 := hfr (tkB a) _ (hkb1 (tkB a) _ hF hF.1.1)
     exact .inr ⟨hF2.1.1, hK.2.1, hF2.1.2.2.1, hF2.1.2.2.2.1, hK.2.2.2.2⟩
@@ -522,12 +524,11 @@ theorem cPd_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
       (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
     (hkin : kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut → (tableWin M.wins t i).len = 0)
-    (hbufB : ∀ σ, R₂ σ st.data → g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data)
     (hgnb : (g 22, 8 * (g 26).toNat) ∉ M.ba.blocks M.b)
     (hcall : ∀ st1 lf, FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 lf) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cFl t) (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4 g st.data g' st2.data) ∨
+      (fun _ _ => False) (cFl t) (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨
       AtStop st2) st := by
   have hrs : (cPd t).rs[0]? = some (17, 2896) := rfl
   have hi : (cPd t).i = 2076 := rfl
@@ -543,7 +544,7 @@ theorem cPd_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   obtain ⟨rfl, hrsp, hrdi, hrsi, hrcx, hrdx, hctx, hit, hok⟩ := leafS4_fill hl hs
   rw [hs] at hpc
   obtain ⟨fa, taus, hws, hh, hM, hpre⟩ := hcall st1 lf hm hrdi hrsi hrcx hrdx hctx hit hrsp hok
-  exact fill4 h hS8 hSl hfs htb hRO₂ ht hA hm hpc hrsp hrsi hok hws hh hM hkin hbufB hgnb hpre
+  exact fill4 h hS8 hSl hfs htb hRO₂ ht hA hm hpc hrsp hrsi hok hws hh hM hkin hgnb hpre
 
 end
 
