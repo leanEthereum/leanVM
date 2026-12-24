@@ -106,7 +106,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     (Env.base_eq (env := env) (b := gD x g 18) (n := 8) rfl).symm.trans (hA'.m.labels _ 2 rfl)
   have e19 : gD x g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := gD x g 19) (n := 8) rfl).symm.trans (hA'.m.labels _ 3 rfl)
-  obtain ⟨σ, l, hst1, ho1, hnl1⟩ := hrt.trans hx.scr hk hW hWs
+  obtain ⟨σ, l, hst1, ho1, hnl1, hh1⟩ := hrt.trans hx.scr hk hW hWs
   have hpre1 := hx.scr.rtPreCall hst1.1 hst1.2.2.2.2.1 hk1 hrsp1
   have unm : ∀ p, (st1.data.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
     unfold Unm
@@ -142,7 +142,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (x.S + 56) a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 h2 ↦ ?_)
     fun st2 h ↦ ⟨_, h⟩
-  obtain ⟨⟨σ', hpost, hlive⟩, hdf2⟩ := h2
+  obtain ⟨⟨σ', hpost, hlive, hhk2⟩, hdf2⟩ := h2
   let g' := gC σReg [] [] env st2.data
   have hHG' : HG x g' := hHG
   have e30 : g' 30 = gD x g 30 := rfl
@@ -164,7 +164,8 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
       (by rw [show c365.aliases = aliasesH from rfl] at hq; exact hq),
     fun q hq ↦ by simp [c365, base] at hq, fun a h ↦ ?_,
     ⟨⟨hHG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2,
-      RtNow.of_post hx.scr hst1 ho1 hnl1 hk1 hpost hlive fun p h ↦ outLow (hx.calleeStack hrsp1 h), hdf2⟩,
+      RtNow.of_post hx.scr hst1 ho1 hnl1 hk1 hh1 hpost hlive hhk2 fun p h ↦ outLow (hx.calleeStack hrsp1 h),
+      hdf2⟩,
       head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩⟩
   rcases covered_cov (gC_gok σReg [] [] env st2.data) headReg_cov (H' := Hh x g')
       (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h with h | h

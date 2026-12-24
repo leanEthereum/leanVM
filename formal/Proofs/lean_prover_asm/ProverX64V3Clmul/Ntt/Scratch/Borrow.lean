@@ -38,10 +38,11 @@ def ScratchF (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) (f len :
 
 /-- **The runtime and the scratches**, as the pool's `RtStep` has them from the entry, worker `w`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the entry,
-and no block newly live but the lines (`NewLiveIn`). -/
+no block newly live but the lines (`NewLiveIn`), and the hole left alone (`HoleIn`). -/
 def RtNow [Kraken.Labels] (x : ScrCtx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (x.linesW l) x.m0 d ∧
-    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (x.linesW l) []
+    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (x.linesW l) [] ∧
+    x.HoleIn d.dmem
 
 /-- The facts of `RtNow` that do not read memory: `TlsScratch`'s but `ScratchAt`, `RtStep`'s from its
 third, the runtime's memory outer or unmapped at the entry, no block newly live but the lines. -/
@@ -60,10 +61,11 @@ def RtFacts [Kraken.Labels] (x : ScrCtx) (σ : RtState) (l : BitVec 64 × Nat) :
     (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (x.linesW l) []
 
 /-- **The runtime while a task borrows the scratch**: as `RtNow`, worker `w`'s scratch at lines `l`,
-length `len` and flag `f`. -/
+length `len` and flag `f`, the hole left alone (`HoleIn`). -/
 def RtIn [Kraken.Labels] (x : ScrCtx) (d : MachineData) (l : BitVec 64 × Nat) (len f : Nat) : Prop :=
   ∃ σ, RtAt x.rt σ d.dmem ∧ ScratchF d.dmem x.cell l f len ∧
-    (∀ i < x.T, i ≠ x.w → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ RtFacts x σ l
+    (∀ i < x.T, i ≠ x.w → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ RtFacts x σ l ∧
+    x.HoleIn d.dmem
 
 end
 
@@ -159,14 +161,14 @@ variable [Kraken.Labels] {x : ScrCtx}
 theorem rtNow_iff (hx : x.Ok) {d : MachineData} :
     RtNow x d ↔ ∃ l len, RtIn x d l len 0 := by
   constructor
-  · rintro ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩
+  · rintro ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩
     obtain ⟨len, hf⟩ := ScratchF.of_scratchAt (hts x.w hx.wT).1
     refine ⟨l, len, σ, hrt, by rw [← ScrCtx.linesW_self (x := x) (l := l)]; exact hf, fun i hi hi0 ↦ ?_,
-      fun i hi ↦ (hts i hi).2, h3, h4, h5, h6, ho⟩
+      ⟨fun i hi ↦ (hts i hi).2, h3, h4, h5, h6, ho, hnl⟩, hh⟩
     have := (hts i hi).1
     rwa [ScrCtx.linesW_ne hi0] at this
-  · rintro ⟨l, len, σ, hrt, hf, hot, ⟨hts, h3, h4, h5, h6, ho⟩⟩
-    refine ⟨σ, l, ⟨hrt, fun i hi ↦ ⟨?_, (hts i hi)⟩, h3, h4, h5, h6⟩, ho⟩
+  · rintro ⟨l, len, σ, hrt, hf, hot, ⟨hts, h3, h4, h5, h6, ho, hnl⟩, hh⟩
+    refine ⟨σ, l, ⟨hrt, fun i hi ↦ ⟨?_, (hts i hi)⟩, h3, h4, h5, h6⟩, ho, hnl, hh⟩
     by_cases hi0 : i = x.w
     · subst hi0
       show ScratchAt _ _ (x.linesW l x.w)
@@ -228,7 +230,7 @@ theorem RtIn.frame' (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} {len
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange (lineBlock l).1 (lineBlock l).2 p ∨
       InRange x.cell scratchCellBytes p)
     (hf : ScratchF d'.dmem x.cell l f' len') : RtIn x d' l len' f' := by
-  obtain ⟨σ, hrt, -, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf0, hot, hF, hh⟩ := h
   have h0 := hx.wT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h | h
@@ -238,7 +240,8 @@ theorem RtIn.frame' (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} {len
   refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ notOwn p hw hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs fun s hs' i hi hw ↦ ?_⟩, hf,
-    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF⟩
+    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF,
+    hh.frame hs fun p hw hu ↦ ?_⟩
   · rcases hW _ hw with h | h | h
     · exact hx.gotOffStack hs' hi h
     · exact (RtIn.linesOff hrt hF h0 h).2.1 s hs' i hi (inRange_one.mpr rfl)
@@ -250,6 +253,13 @@ theorem RtIn.frame' (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} {len
     · have := (hF.1 x.w h0).2.1 i hi (by omega) _ (.inl h)
       rw [ScrCtx.linesW_ne (by omega)] at this
       exact this hin
+  · -- The hole: the stack was data memory at the entry, the lines and the cell are now.
+    rcases hW p hw with h | h | h
+    · have hs0 := hx.stackMapped h
+      rw [Option.isNone_iff_eq_none.mp (show (x.m0.dmem.get? p).isNone from hu)] at hs0
+      cases hs0
+    · exact mapped_of_inRange hf0.2.2.2.2.2.2.2.1 h
+    · exact mapped_of_inRange hf0.2.2.2.2.2.2.2.2.1 h
 
 /-- **A write on the call's stack or in the lines** keeps the runtime. -/
 theorem RtIn.frame (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} {len f : Nat}
@@ -257,9 +267,9 @@ theorem RtIn.frame (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} {len 
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange (lineBlock l).1 (lineBlock l).2 p) :
     RtIn x d' l len f := by
-  obtain ⟨σ, hrt, hf, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf, hot, hF, hh⟩ := h
   have h0 := hx.wT
-  refine RtIn.frame' hx ⟨σ, hrt, hf, hot, hF⟩ hk hs (fun p hp ↦ (hW p hp).elim .inl (.inr ∘ .inl))
+  refine RtIn.frame' hx ⟨σ, hrt, hf, hot, hF, hh⟩ hk hs (fun p hp ↦ (hW p hp).elim .inl (.inr ∘ .inl))
     (hf.of_sameOutside hk hs fun i hi hw ↦ ?_)
   have hin : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
   rcases hW _ hw with h | h
@@ -289,8 +299,8 @@ theorem RtNow.of_post (hx : x.Ok) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
     {S : Nat} (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (x.linesW l) x.m0 d)
     (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p)
     (hnl : NewLiveIn x.σ0 σ x.T x.lines (x.linesW l) []) (hk0 : Kept x.m0.dmem d.dmem)
-    (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
-    (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
+    (hh : x.HoleIn d.dmem) (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
+    (hhk : HoleKept d d') (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
   obtain ⟨-, hts, h3, h4, h5, h6⟩ := hst
   obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
   have unm : ∀ p, (d.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
@@ -302,7 +312,7 @@ theorem RtNow.of_post (hx : x.Ok) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
       cases this
   refine ⟨σ', l, ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, h3, fun b hb hn ↦ by rw [hlive]; exact h4 b hb hn,
     fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn⟩, fun p hp ↦ ?_,
-    fun b hb ↦ hnl b (by rw [← hlive]; exact hb)⟩
+    fun b hb ↦ hnl b (by rw [← hlive]; exact hb), hh.of_kept hhk⟩
   · obtain ⟨hsc, hlv, hdis, hcell⟩ := hts i hi
     refine ⟨hsc.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_, fun h ↦ by rw [hlive]; exact hlv h,
       hdis, fun p hp ↦ ⟨fun ho' ↦ ?_, (hcell p hp).2⟩⟩
@@ -331,14 +341,15 @@ theorem RtNow.of_post (hx : x.Ok) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
 theorem RtNow.setAlive (hx : x.Ok) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
     (hs : SameOutside d.dmem d'.dmem (· = x.cell + 32#64))
     (hb : d'.dmem.get? (x.cell + 32#64) = some 0) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
+  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩ := h
   have hin : InRange x.cell scratchCellBytes (x.cell + 32#64) := inRange_self (i := 32) (by decide)
   have hnot := ((hts x.w hx.wT).2.2.2 _ hin).1
   refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun he ↦ hnot (he ▸ hp),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi he ↦ (hx.linesOff _ (.inl hin)).2 l hl i hi (inRange_one.mpr he)⟩,
-    fun i hi ↦ ⟨?_, (hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
+    fun i hi ↦ ⟨?_, (hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho, hnl,
+    hh.frame hs fun p he _ ↦ he ▸ mapped_of_inRange (hts x.w hx.wT).1.2.2.2.2.2.2.2.2.1 hin⟩
   by_cases hi0 : i = x.w
   · subst hi0
     exact ScratchAt.setAlive (hts x.w hi).1 hk hs hb
@@ -351,14 +362,14 @@ theorem RtNow.setAlive (hx : x.Ok) {d d' : MachineData} (h : RtNow x d) (hk : Ke
 theorem RtNow.trans (hx : x.Ok) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → scratchRet x.m0 x.n a) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
+  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩ := h
   refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩,
     fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj _ hw ↦
       hx.scratchOff i hi _ (.inl (inRange_self hj)) (hW _ hw), (hts i hi).2.1, (hts i hi).2.2.1,
-      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
+      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho, hnl, hh.stack hx hs hW⟩
   have hst := hW p hw
   rcases h5 p hp with h | h | ⟨i, hi, h⟩
   · exact hx.stackNotOwn hst h

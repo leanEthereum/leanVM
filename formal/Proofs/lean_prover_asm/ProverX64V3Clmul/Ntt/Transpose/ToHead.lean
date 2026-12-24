@@ -171,11 +171,11 @@ theorem MemOk.word (hx : Ok x) {d : DataMem} (h : MemOk x d) {q : BitVec 64 × N
 theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept d d')
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ a, W a → scratchRet x.m0 x.n a) :
     RtKept x d' := by
-  obtain ⟨σ, hrt, hl, ho⟩ := h
+  obtain ⟨σ, hrt, hl, ho, hh⟩ := h
   refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩, hl, ho⟩
+      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩, hl, ho, hh.stack hx.scr hs hW⟩
   rcases ho p hp with h | h
   · exact hx.stackNotOwn (hW p hw) h
   · unfold Unm at h
@@ -187,9 +187,9 @@ theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept 
 theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x.scr d := by
-  obtain ⟨σ, hrt, hl, ho⟩ := hrk
+  obtain ⟨σ, hrt, hl, ho, hh⟩ := hrk
   refine ⟨σ, x.scr.lines x.scr.w, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr,
-    by rw [ScrCtx.linesW_lines (x := x.scr)]; exact newLiveIn_of_live fun b hb ↦ hl ▸ hb⟩
+    by rw [ScrCtx.linesW_lines (x := x.scr)]; exact newLiveIn_of_live fun b hb ↦ hl ▸ hb, hh⟩
   rw [ScrCtx.linesW_lines (x := x.scr)]
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,

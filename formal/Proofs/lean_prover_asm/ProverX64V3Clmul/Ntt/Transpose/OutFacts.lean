@@ -139,7 +139,7 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     (h : RtIn x.scr d l len f) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange x.c.out (8 * x.c.outLen) p) : RtIn x.scr d' l len f := by
-  obtain ⟨σ, hrt, hf, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf, hot, hF, hh⟩ := h
   have h0 := hx.tlsT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h
@@ -159,7 +159,8 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs fun s hs' i hi hw ↦ ?_⟩,
     hf.of_sameOutside hk hs fun i hi hw ↦ notCell _ hw (.inl (inRange_self hi)),
-    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF⟩
+    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF,
+    hh.frame hs fun p hw hu ↦ ?_⟩
   · rcases hW _ hw with h | h
     · exact hx.gotOffStack hs' hi h
     · exact (outByte_off hx h).2.2.1 s hs' i hi (inRange_one.mpr rfl)
@@ -167,6 +168,11 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     rcases hW _ hw with h | h
     · exact hx.scratchOff i hi _ hin h
     · exact (outByte_off hx h).2.2.2.1 i hi hin
+  · -- The stack and the output were data memory at the entry.
+    have hm : (x.m0.dmem.get? p).isSome :=
+      (hW p hw).elim hx.stackMapped fun h ↦ (outByte_off hx h).2.2.2.2.2
+    rw [Option.isNone_iff_eq_none.mp (show (x.m0.dmem.get? p).isNone from hu)] at hm
+    cases hm
 
 /-- **A write on the call's stack or in the output** keeps the bytes the closure only reads. -/
 theorem MemOk.transOut (hx : Ok x) {d d' : DataMem} (h : MemOk x d) {W : BitVec 64 → Prop}

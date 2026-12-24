@@ -61,6 +61,10 @@ def cell : BitVec 64 := scratchCell (x.tbs x.w) x.off
 /-- The workers' lines with worker `w`'s `l`. -/
 def linesW (l : BitVec 64 × Nat) : Nat → BitVec 64 × Nat := Function.update x.lines x.w l
 
+/-- **The hole left alone since the entry**: no byte of the hole that was not data memory at the
+entry is data memory in `d` (`HoleKept` from the entry). -/
+def HoleIn (d : DataMem) : Prop := ∀ p, InHole p → Unm x.m0 p → (d.get? p).isNone
+
 /-- **The scratch's facts of a call's precondition**: the runtime's precondition on the claim's stack,
 the workers' scratches in place, worker `w` one of them, the scratches off the claim's stack and the
 thread's apart from the GOT slots; the callees' stack and return address inside the claim's stack;
@@ -136,6 +140,31 @@ theorem Ok.stack (hx : x.Ok) : StackOk x.m0 x.n := hx.rtPre.1
 theorem Ok.stackMapped (hx : x.Ok) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) :
     (x.m0.dmem.get? p).isSome :=
   mapped_of_inRange hx.stack.2.2 hp
+
+omit [Kraken.Labels] in
+/-- A write to bytes that were data memory at the entry, or are now, keeps the hole unmapped. -/
+theorem HoleIn.frame {d d' : DataMem} (h : x.HoleIn d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ p, W p → Unm x.m0 p → (d.get? p).isSome) : x.HoleIn d' :=
+  fun p hp hu ↦ by
+    by_cases hw : W p
+    · have := hW p hw hu
+      rw [Option.isNone_iff_eq_none.mp (h p hp hu)] at this
+      cases this
+    · rw [hs p hw]
+      exact h p hp hu
+
+omit [Kraken.Labels] in
+/-- A call that leaves the hole alone keeps it unmapped. -/
+theorem HoleIn.of_kept {d d' : MachineData} (h : x.HoleIn d.dmem) (hk : HoleKept d d') :
+    x.HoleIn d'.dmem := fun p hp hu ↦ hk p hp (h p hp hu)
+
+/-- A write on the claim's stack keeps the hole unmapped: the stack was data memory at the entry. -/
+theorem HoleIn.stack (hx : x.Ok) {d d' : DataMem} (h : x.HoleIn d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ a, W a → scratchRet x.m0 x.n a) : x.HoleIn d' :=
+  h.frame hs fun p hw hu ↦ by
+    have := hx.stackMapped (hW p hw)
+    rw [Option.isNone_iff_eq_none.mp (show (x.m0.dmem.get? p).isNone from hu)] at this
+    cases this
 
 /-- A byte of the claim's stack is not the runtime's. -/
 theorem Ok.stackNotOwn (hx : x.Ok) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) : ¬ x.σ0.own p :=
