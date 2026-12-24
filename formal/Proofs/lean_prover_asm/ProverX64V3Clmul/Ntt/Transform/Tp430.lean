@@ -58,7 +58,7 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     rw [h33]
     rcases h32 with h | h
     · exact absurd (h32s h) (by omega)
-    · exact .inr h
+    · exact .inr ⟨h, hno⟩
   · -- a gathered pass: `__tls_get_addr`'s call into `c439`
     obtain ⟨h0, -⟩ := hc
     change SBool.eval _ cond430 = false at h0

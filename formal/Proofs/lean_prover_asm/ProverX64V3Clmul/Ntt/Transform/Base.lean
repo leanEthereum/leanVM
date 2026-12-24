@@ -100,7 +100,8 @@ structure B0 [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData
 from the cut that names each on: `deep` (ghost `22`, `deepFit`), `par_log` (`23`), `L2 / num_ntts` at `c157`
 (`24`), `max(par_log, log_d ∸ deep)` (`25`), `deep_start` (`26`), `max_g` (`27`); the source's tag `3` or `1` at `c430` and `c439` (ghost `32`), `3`
 only with a gathered pass to run (`start < deep_start`'s bound, ghosts `2`, `25`), which `c439` has; the tag `0`
-once the gathered passes ran (`c816`, ghost `33`), `0` or `1` at `c820`; the new tag `0` at `c842` (ghost `34`);
+once the gathered passes ran (`c816`, ghost `33`, a gathered pass to run: `start < deep_start`); at `c820`, `0` with a
+gathered pass run, else `1`; the new tag `0` at `c842` (ghost `34`);
 past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred; on the way to the
 transpose (`c180` to `c291`), the plan does not read the lanes; at the transpose's dispatch's head (`c291`), its
 closure's words (ghosts `62` to `69`, `78`, `79`), the thread's block of thread-local storage in RAX (ghost `30`,
@@ -117,8 +118,8 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
   t32 : (j = 430 ∨ j = 439) → g 32 = 3#64 ∨ g 32 = 1#64
   t32s : (j = 430 ∨ j = 439) → g 32 = 3#64 → (g 2).toNat < (g 25).toNat
   s439 : j = 439 → (g 2).toNat < (g 25).toNat
-  t816 : j = 816 → g 33 = 0#64
-  t820 : j = 820 → g 33 = 0#64 ∨ g 33 = 1#64
+  t816 : j = 816 → g 33 = 0#64 ∧ c.a.start < c.plan.deepStart
+  t820 : j = 820 → (g 33 = 0#64 ∧ c.a.start < c.plan.deepStart) ∨ (g 33 = 1#64 ∧ ¬ c.a.start < c.plan.deepStart)
   t842 : j = 842 → g 34 = 0#64
   g40 : 842 < j → (g 40).toNat % 256 =
     if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0

@@ -162,6 +162,69 @@ theorem scratch_mono {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat)
   rw [Nat.mod_eq_of_lt (show S < 2 ^ 64 by omega)]
   omega
 
+/-- **The stack argument's alias** at a leaf from a `BaseLike` cut `A` to a `BaseLike` cut `B`, the ghosts `17`
+and `19` kept. -/
+theorem leaf_alias {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) {i : Nat}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {d : MachineData}
+    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (h17 : g' 17 = g 17) (h19 : g' 19 = g 19) :
+    ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  rw [hBl.aliases] at hq
+  simp only [stkA, List.mem_singleton] at hq
+  subst hq
+  have hal := hA.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rw [hAl.aliases, hAl.bounds]; rfl)
+  have e0 : ∀ (C : Cut2) (g' : Nat → BitVec 64) (d : MachineData), C.rs = entry.rs ++ [stkR] →
+      (C.envAt k g' d).base 0 = g' 17 ∧ (C.envAt k g' d).base 6 = g' 19 := fun C g' d h => by
+    refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
+      · show (C.regions g')[_]? = _
+        rw [Cut.regions_get, h]
+        rfl
+  obtain ⟨a0, a6⟩ := e0 A g st.data hAl.rs
+  obtain ⟨b0, b6⟩ := e0 B g' d hBl.rs
+  show (B.envAt k g' d).base 0 + BitVec.ofInt 64 632 = _
+  rw [b0, b6, h17, h19]
+  have : (A.envAt k g st.data).base 0 + BitVec.ofInt 64 632 = (A.envAt k g st.data).base 6 + BitVec.ofInt 64 0 :=
+    hal
+  rwa [a0, a6] at this
+
+/-- **The frame stays dirty** at a leaf from a `BaseLike` cut `A` to a `BaseLike` cut `B`, the ghost `17` kept: a
+byte of `A`'s frame, of the walk's writes `lim` or of `A`'s heap part is in `B`'s frame or `B`'s heap part (the
+source's bytes past `c291`). -/
+theorem leaf_dirty {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) {i j : Nat}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {d : MachineData}
+    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim)
+    (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j) (hheap : ∀ a, c.heap i g a → c.heap j g' a)
+    (h17 : g' 17 = g 17) (a : BitVec 64)
+    (h : InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ c.heap i g a) :
+    InLim (B.envAt k g' d) B.dirty a ∨ c.heap j g' a := by
+  have hAp : Plain A := hAl.plain
+  have hBp : Plain B := hBl.plain
+  have h8 : g Reg64.r8.idx = reg c.m0 .r8 := hA.fixed.regs .r8
+  have hfr : ∀ {b : BitVec 64} {sz : Nat}, (A.envAt k g st.data).regions[0]? = some (b, sz) →
+      (b.toNat + 0 ≤ a.toNat ∧ a.toNat < b.toNat + 624) → InLim (B.envAt k g' d) B.dirty a := fun hb h12 => by
+    rw [regions_at hAp.r0] at hb
+    cases hb
+    refine ⟨(0, 0, 624), by rw [hBl.dirty]; exact List.mem_singleton_self _, g 17, fsz + 8, ?_, h12.1, h12.2⟩
+    rw [regions_at hBp.r0, h17]
+  rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
+  · simp only [List.append_nil] at hq
+    rcases List.mem_append.mp hq with hq | hq
+    · obtain rfl := hAp.dirty q hq
+      exact .inl (hfr hb ⟨h1, h2⟩)
+    · rcases hlim q hq with rfl | rfl
+      · exact .inl (hfr hb ⟨h1, h2⟩)
+      · have hj := h3 (.inr hq)
+        rw [regions_at hAp.r3, h8] at hb
+        cases hb
+        refine .inr ?_
+        show InRange (reg c.m0 .r8) (if j ≤ 291 then 8 else 32) a
+        rw [ite_eq_right (by omega)]
+        have hnw := hA.wf.noWrap 3 _ _ (by rw [regions_at hAp.r3, h8])
+        rw [inRange_iff hnw]
+        simp only at h1 h2
+        omega
+  · exact .inr (hheap a h)
+
 /-- **A call of `__tls_get_addr`** on `IN_TASK`'s `tls_index`, at a walk's leaf from `A` (laid out as `baseT`'s)
 to `B` along an edge of `tlsEdges`, RSP the frame's base, the ghosts `σ` from `30` on, the call's result RAX the
 ghost `30`, the heap part kept: at `B` with its fact, given its base part (from the ghosts below `30`, the ghost
@@ -277,51 +340,9 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     · exact hno (hscrOut _ h)
     · exact h
   · -- the stack argument's alias
-    rw [hBl.aliases] at hq
-    simp only [stkA, List.mem_singleton] at hq
-    subst hq
-    have hal := hA.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rw [hAl.aliases, hAl.bounds]; rfl)
-    have e0 : ∀ (C : Cut2) (g' : Nat → BitVec 64) (d : MachineData), C.rs = entry.rs ++ [stkR] →
-        (C.envAt k g' d).base 0 = g' 17 ∧ (C.envAt k g' d).base 6 = g' 19 := fun C g' d h => by
-      refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
-        · show (C.regions g')[_]? = _
-          rw [Cut.regions_get, h]
-          rfl
-    obtain ⟨a0, a6⟩ := e0 A g st.data hAl.rs
-    obtain ⟨b0, b6⟩ := e0 B (gC σ [(.rax, 30)] [] E st2.data) st2.data hBl.rs
-    show (B.envAt k _ st2.data).base 0 + BitVec.ofInt 64 632 = _
-    rw [b0, b6, glow 17 (by decide), glow 19 (by decide)]
-    have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
-    rwa [a0, a6] at this
+    exact leaf_alias hAl hBl hA (glow 17 (by decide)) (glow 19 (by decide)) q hq
   · -- the frame stays dirty, the source's bytes and the heap part `B`'s heap part
-    have hBp : Plain B := hBl.plain
-    have h17' : gC σ [(.rax, 30)] [] E st2.data 17 = g 17 := glow 17 (by decide)
-    have h8 : g Reg64.r8.idx = reg c.m0 .r8 := hA.fixed.regs .r8
-    have hfr : ∀ {b : BitVec 64} {sz : Nat}, (A.envAt k g st.data).regions[0]? = some (b, sz) →
-        (b.toNat + 0 ≤ a.toNat ∧ a.toNat < b.toNat + 624) →
-        InLim (B.envAt k (gC σ [(.rax, 30)] [] E st2.data) st2.data) B.dirty a := fun hb h12 => by
-      rw [regions_at hAp.r0] at hb
-      cases hb
-      refine ⟨(0, 0, 624), by rw [hBl.dirty]; exact List.mem_singleton_self _, g 17, fsz + 8, ?_, h12.1, h12.2⟩
-      rw [regions_at hBp.r0, h17']
-    rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
-    · simp only [List.append_nil] at hq
-      rcases List.mem_append.mp hq with hq | hq
-      · obtain rfl := hAp.dirty q hq
-        exact .inl (hfr hb ⟨h1, h2⟩)
-      · rcases hlim q hq with rfl | rfl
-        · exact .inl (hfr hb ⟨h1, h2⟩)
-        · have hj := h3 (.inr hq)
-          rw [regions_at hAp.r3, h8] at hb
-          cases hb
-          refine .inr (.inl ?_)
-          show InRange (reg c.m0 .r8) (if j ≤ 291 then 8 else 32) a
-          rw [ite_eq_right (by omega)]
-          have hnw := hA.wf.noWrap 3 _ _ (by rw [regions_at hAp.r3, h8])
-          rw [inRange_iff hnw]
-          simp only at h1 h2
-          omega
-    · exact .inr (.inl (hheap _ _ a h))
+    exact (leaf_dirty hAl hBl hA hlim h3 (fun a h => hheap _ _ a h) (glow 17 (by decide)) a h).imp_right .inl
   · -- the fact at `B`
     have hpost' : RtPost c.rt (c.S - fsz) σr σ' (fun _ ↦ False) st1.data st2.data :=
       ⟨hpost.1, hpost.2.1, hpost.2.2.1,

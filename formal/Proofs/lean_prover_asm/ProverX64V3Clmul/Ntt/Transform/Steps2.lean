@@ -614,7 +614,9 @@ theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} 
     (hdf : d'.df = false)
     (t32 : (j = 430 ∨ j = 439) → g' 32 = 3#64 ∨ g' 32 = 1#64)
     (t32s : (j = 430 ∨ j = 439) → g' 32 = 3#64 → (g' 2).toNat < (g' 25).toNat)
-    (t816 : j = 816 → g' 33 = 0#64) (t820 : j = 820 → g' 33 = 0#64 ∨ g' 33 = 1#64)
+    (t816 : j = 816 → g' 33 = 0#64 ∧ c.a.start < c.plan.deepStart)
+    (t820 : j = 820 → (g' 33 = 0#64 ∧ c.a.start < c.plan.deepStart) ∨
+      (g' 33 = 1#64 ∧ ¬ c.a.start < c.plan.deepStart))
     (t842 : j = 842 → g' 34 = 0#64)
     (g40 : 842 < j → (g' 40).toNat % 256 = if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0)
     (hrl : 291 < j) : baseF c j g' d' := by
@@ -661,14 +663,14 @@ theorem Call.s816 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
     Eventually (step1 Host.exe)
       (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 820) c820 (fact c PM 820) g' s) st := by
   have hb := hA.p.1.2
-  have e33 : gOf [] (c816.envAt k g st.data) 33 = 0#64 := hb.t816 rfl
+  obtain ⟨e33, hlt⟩ : gOf [] (c816.envAt k g st.data) 33 = 0#64 ∧ c.a.start < c.plan.deepStart := hb.t816 rfl
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w816 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c816) (B := c820) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w816_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 816 820; simp [Call.EdgeOk])
       (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)
-        (fun _ => .inl e33) (fun h => by omega) (fun h => by omega) (by decide))⟩), trivial⟩
+        (fun _ => .inl ⟨e33, hlt⟩) (fun h => by omega) (fun h => by omega) (by decide))⟩), trivial⟩
 
 /-- **From `c1158`**: to `c1160`, the defer flag kept. -/
 theorem Call.s1158 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}

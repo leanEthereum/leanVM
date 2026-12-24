@@ -179,6 +179,31 @@ theorem w820_2 : callOk2 [(35, regV w820.S2 .rbx), (36, .var 33)] [] [] c820 c84
 theorem w820_3 : edgeOk2 (σ842 w820.S3) c820 c842 7 w820.S3 limF = true := by
   decide +kernel
 
+/-- `replicate`'s symbol. -/
+def replicateLabel : String := "_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate"
+
+/-- `w820`'s leaves: the source's tag `1` (`InPlace`), `replicate` on the window; the tag neither `1` nor `2`, to
+`c842`; the tag `2` (`Message`), `replicate` with the message or to `c842`. -/
+theorem w820_leaves : run code jt cuts c820.i c820.S = some
+    [⟨[(.cmp .eq .W64 (.var 33) (.lit 1), true)], w820.S0, .call replicateLabel 841⟩,
+     ⟨[(.not (.cmp .eq .W64 (.var 33) (.lit 2)), true), (.cmp .eq .W64 (.var 33) (.lit 1), false)], w820.S1,
+       .at 842⟩,
+     ⟨[(.or (.cmp .ult .W64 (.var 21) (.var 26)) (.cmp .eq .W64 (.var 21) (.var 26)), true),
+       (.not (.cmp .eq .W64 (.var 33) (.lit 2)), false), (.cmp .eq .W64 (.var 33) (.lit 1), false)], w820.S2,
+       .call replicateLabel 841⟩,
+     ⟨[(.or (.cmp .ult .W64 (.var 21) (.var 26)) (.cmp .eq .W64 (.var 21) (.var 26)), false),
+       (.not (.cmp .eq .W64 (.var 33) (.lit 2)), false), (.cmp .eq .W64 (.var 33) (.lit 1), false)], w820.S3,
+       .at 842⟩] := by
+  rw [w820]
+  decide +kernel
+
+/-- `replicate`'s call on the window: RDI the window's words, RSI their count, RCX that count `>> start`, RDX `0`
+(no message), RSP the callee's return address's slot; R14 the tag at the edge to `c842`. -/
+theorem w820_regs : w820.S0.reg .rdi = some (.load 1 0 8) ∧ w820.S0.reg .rsi = some (.load 1 8 8) ∧
+    w820.S0.reg .rcx = some (.bin .shr .W64 (.load 1 8 8) (.var 2)) ∧ w820.S0.reg .rdx = some (.lit 0) ∧
+    w820.S0.reg .rsp = some (.ptr 0 0) ∧ regV w820.S1 .r14 = .var 33 := by
+  decide +kernel
+
 /-- `c841`'s state with XMM0 the ghosts `37`, `38`. -/
 def s841 : SState := { c841.S with vregs := [(.mm0, [.var 37, .var 38])] }
 
