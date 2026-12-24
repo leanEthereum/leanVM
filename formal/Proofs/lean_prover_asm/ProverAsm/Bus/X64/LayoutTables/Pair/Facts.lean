@@ -175,7 +175,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
       RtOk rt (σX σ0 bP bL) m0 σ' d2 ∧ σ'.live.Perm (c'.block 24 ++ o.block 24 ++ R) ∧
       BufOk σ0 bP bL m0 σ' d2 c' xc ∧ BufOk σ0 bP bL m0 σ' d2 o xo ∧
       Statement.RawVec.RawVecAt d2.dmem (reg d1 .rdi) ⟨BitVec.ofNat 64 c'.cap, c'.ptr⟩ ∧ d2.df = false := by
-  obtain ⟨σ', h', hpost, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, hdf⟩ := hpost
+  obtain ⟨σ', h', hpost, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, -, hdf⟩ := hpost
   obtain ⟨hcs, -, -, -, hcb, hcx⟩ := hc
   obtain ⟨hos, hop0, hop8, hol, hob, hox⟩ := ho
   have hcn : c.cap < 2 ^ 64 := by omega

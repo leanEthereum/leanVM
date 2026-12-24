@@ -73,16 +73,26 @@ def Hp (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 �
 def Mine (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a
 
-/-- A cut's dirty ranges are on the frame (region 0, the frame's 104 bytes) or on born regions,
+/-- Ranges `lim` of a cut are on the frame (region 0, the frame's 104 bytes) or on its born regions,
 each within its region. -/
-def DirtyOk (c : Cut2) : Bool :=
-  c.rs[0]? == some (17, 104) && c.dirty.all fun q =>
+def DirtyIn (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
+  c.rs[0]? == some (17, 104) && lim.all fun q =>
     (q.1 == 0 || c.born.contains q.1) && decide (q.2.2 ≤ sizeAt c.toCut q.1)
+
+/-- A cut's dirty ranges are on the frame or on born regions, each within its region. -/
+def DirtyOk (c : Cut2) : Bool := DirtyIn c c.dirty
 
 /-! ## The entry state -/
 
 /-- The C function `coarsen` calls through its GOT slot. -/
 def coarsenGot : List Label := ["malloc"]
+
+/-- **What the frame lemmas read of the entry state**: the runtime's precondition, and the result's 24 bytes at
+RDI data memory, off the stack, none of the runtime's and apart from its GOT slots. Every function with this frame
+(six pushes, 40 bytes of locals, a result at RDI) gives it: `coarsen` (`CoarsenPre.base`) and `isa`'s
+`spec_from_iter` (`Isa/FromIter`). -/
+def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop :=
+  RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧ Regions σ0 m0 S [(reg m0 .rdi, 24)]
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
@@ -104,44 +114,51 @@ theorem pre_parts (hpre : CoarsenPre rt S σ0 ones m0) :
 theorem pre_rt (hpre : CoarsenPre rt S σ0 ones m0) : RtPre rt S σ0 m0 :=
   (pre_parts hpre).2.1
 
+/-- `coarsen`'s entry state gives the frame lemmas theirs. -/
+theorem _root_.ProverAsm.Contract.Bus.Balance.CoarsenPre.base (hpre : CoarsenPre rt S σ0 ones m0) :
+    Base rt S σ0 m0 := by
+  obtain ⟨-, hrt, hmap, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
+  exact ⟨hrt, hmap, fun r hr => hall r (by rw [List.mem_singleton.mp hr]; simp),
+    List.pairwise_singleton _ _⟩
+
 /-- The stack's bounds at the entry. -/
-theorem stack_facts (hpre : CoarsenPre rt S σ0 ones m0) :
+theorem stack_facts (hB : Base rt S σ0 m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
-  ⟨(pre_rt hpre).1.1, (pre_rt hpre).1.2.1⟩
+  ⟨hB.1.1.1, hB.1.1.2.1⟩
 
 /-- The stack's bytes are data memory at the entry and not the runtime's. -/
-theorem stack_ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : scratchRet m0 S a) :
+theorem stack_ok (hB : Base rt S σ0 m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
+  refine ⟨?_, hB.1.2.2.2.1 a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
-  exact (pre_rt hpre).1.2.2 i hi
+  exact hB.1.1.2.2 i hi
 
 /-- The frame's 104 bytes, from 96 below the entry's RSP. -/
-theorem frame_stack (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {a : BitVec 64}
+theorem frame_stack (hB : Base rt S σ0 m0) (hS : 96 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 96 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   unfold scratchRet
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- The outer memory is the runtime's at the entry or on the stack. -/
-theorem out_cases (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
+theorem out_cases (hB : Base rt S σ0 m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
     σ0.own a ∨ scratchRet m0 S a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   refine h.imp id fun h => ?_
   unfold scratchRet
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- A byte the function only reads is not outer memory. -/
-theorem Mine.not_out (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Mine σ0 S m0 a) :
-    ¬Out σ0 S m0 a := fun ho => (out_cases hpre ho).elim h.2.1 h.2.2
+theorem Mine.not_out (hB : Base rt S σ0 m0) {a : BitVec 64} (h : Mine σ0 S m0 a) :
+    ¬Out σ0 S m0 a := fun ho => (out_cases hB ho).elim h.2.1 h.2.2
 
 omit [Host] in
 /-- A byte the function only reads is not where the entry had no data memory. -/
@@ -152,10 +169,10 @@ theorem Mine.not_unm {a : BitVec 64} (h : Mine σ0 S m0 a) : ¬Unm m0 a := fun h
   cases this
 
 /-- A range of bytes at the entry that is data memory, none the runtime's, off the stack. -/
-theorem mine_of_region (hpre : CoarsenPre rt S σ0 ones m0) {b : BitVec 64} {n : Nat}
+theorem mine_of_region (hB : Base rt S σ0 m0) {b : BitVec 64} {n : Nat}
     (hmap : Mapped m0.dmem b n) (hoff : OffStack m0 S b n) (hown : ∀ i < n, ¬σ0.own (off b i))
     {i : Nat} (hi : i < n) : Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   obtain ⟨hnw, hap⟩ := hoff
   refine ⟨hmap i hi, hown i hi, fun hs => ?_⟩
   unfold scratchRet at hs
@@ -175,12 +192,14 @@ theorem base17 (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) :
     g 17 = rspOf m0 - BitVec.ofNat 64 96 := by
   rw [← hA.fixed.base]; bv_omega
 
-/-- **A dirty byte** is on the stack, the runtime's at the entry, or was not data memory then. -/
-theorem dirty_cases (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
-    (h : InLim (c.envAt k g st.data) c.dirty a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  simp only [DirtyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
+/-- **A byte of ranges on the frame or born regions** (a cut's dirty ranges, a leaf's writes) is on the stack, the
+runtime's at the entry, or was not data memory then. -/
+theorem dirty_cases (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) {lim : List (Nat × Nat × Nat)}
+    (hc : DirtyIn c lim = true) {a : BitVec 64}
+    (h : InLim (c.envAt k g st.data) lim a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
+  simp only [DirtyIn, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
     List.contains_eq_mem, decide_eq_true_eq] at hc
   obtain ⟨hrs, hd⟩ := hc
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -194,24 +213,36 @@ theorem dirty_cases (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
-    exact .inl (frame_stack hpre hS (by omega) (by omega))
+    exact .inl (frame_stack hB hS (by omega) (by omega))
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     rcases hA.born q.1 hborn b sz hb' i hi with h | h
-    · exact (out_cases hpre h).elim (fun h => .inr (.inl h)) .inl
+    · exact (out_cases hB h).elim (fun h => .inr (.inl h)) .inl
     · exact .inr (.inr (by unfold Unm; rw [h]; rfl))
 
 /-- **A byte the function only reads is as at the entry.** -/
-theorem mine_kept (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
+theorem mine_kept (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
     (ha : Mine σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   refine hA.frame a fun h => ?_
   rcases h with h | h | h | h
-  · rcases dirty_cases hpre hS hA hc h with h | h | h
+  · rcases dirty_cases hB hS hA hc h with h | h | h
     · exact ha.2.2 h
     · exact ha.2.1 h
     · exact ha.not_unm h
   · exact h.elim ha.2.1 ha.not_unm
-  · exact ha.not_out hpre h
+  · exact ha.not_out hB h
+  · exact ha.not_unm h
+
+/-- **A byte the function only reads is as at the entry** after a leaf from a cut whose writes are on the frame or
+born regions. -/
+theorem mine_leaf (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {Sy : SState} {d : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hl : DirtyIn c lim = true) {a : BitVec 64} (ha : Mine σ0 S m0 a) : d.dmem.get? a = m0.dmem.get? a := by
+  refine (hm.sameOutside_within hA.wf hw a fun h => ?_).trans (mine_kept hB hS hA hc ha)
+  rcases dirty_cases hB hS hA hl h with h | h | h
+  · exact ha.2.2 h
+  · exact ha.2.1 h
   · exact ha.not_unm h
 
 /-! ## The inputs -/
@@ -239,23 +270,21 @@ theorem ones_mine (hpre : CoarsenPre rt S σ0 ones m0) {i : Nat} (hi : i < 16 * 
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, hr, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
-  exact mine_of_region hpre (ranges_mapped hr) hoff hown hi
+  exact mine_of_region hpre.base (ranges_mapped hr) hoff hown hi
 
 /-- **The result is the function's** until the exit: its 24 bytes. -/
-theorem res_mine (hpre : CoarsenPre rt S σ0 ones m0) {i : Nat} (hi : i < 24) :
+theorem res_mine (hB : Base rt S σ0 m0) {i : Nat} (hi : i < 24) :
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, hmap, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rdi, 24) (by simp)
-  exact mine_of_region hpre hmap hoff hown hi
+  obtain ⟨hoff, hown, -⟩ := hB.2.2.1 (reg m0 .rdi, 24) (by simp)
+  exact mine_of_region hB hB.2.1 hoff hown hi
 
 /-- **A GOT slot of the runtime's is the function's to read**, and not the result's. -/
-theorem got_mine (hpre : CoarsenPre rt S σ0 ones m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
+theorem got_mine (hB : Base rt S σ0 m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
     (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) ∧
       ¬InRange (reg m0 .rdi) 24 (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨-, hrt, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hw, -, hno⟩ := hrt.2.2.2.2.1.1 l hl
-  exact ⟨⟨hw.1 i hi, hno i hi, hrt.2.2.2.2.2 l hl i hi⟩,
-    (hall (reg m0 .rdi, 24) (by simp)).2.2 l hl i hi⟩
+  obtain ⟨hw, -, hno⟩ := hB.1.2.2.2.2.1.1 l hl
+  exact ⟨⟨hw.1 i hi, hno i hi, hB.1.2.2.2.2.2 l hl i hi⟩,
+    (hB.2.2.1 (reg m0 .rdi, 24) (by simp)).2.2 l hl i hi⟩
 
 end
 
