@@ -124,7 +124,8 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
     rodataSafe _ (by decide +kernel) (mapped_regions_append (mapped_regions_append (mapped_regions_append
       (mapped_tables (tablesAt_of sW rfl 0 _ (by decide +kernel))) mapped_vt_fillEq) mapped_tls) mapped_panic),
     ?_, ?_, ?_, ?_,
-    by unfold OffStack NoWrap Apart; decide +kernel, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
+    ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackOk_w
+      (by unfold OffStack NoWrap Apart; decide +kernel), tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
   · have h : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
     rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at h
   · rw [mleRegions_w]; exact regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
