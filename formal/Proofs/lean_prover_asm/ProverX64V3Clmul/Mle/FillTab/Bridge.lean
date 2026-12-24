@@ -147,7 +147,7 @@ structure DispParts (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
   scratchPre : ScratchPre T sc rs
   shared : SharedApart σ S pool wp T cell sc rs m
   rodata : RodataSafe σ pool wp T m.dmem ro
-  offStack : ∀ r ∈ sc.regions T, OffStack m S r.1 r.2
+  offStack : ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   inTask : WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
   itMem : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ rs
@@ -294,7 +294,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat} (hw0
     obtain ⟨-, -, hdj, hno⟩ := h.ready.2.2.2.1 i hi
     by_cases e : i = j
     · subst e
-      exact (hno q hc).2 hq
+      exact (hno q hc).2.2 hq
     · exact hdj j hj e q (.inr hq) (.inl hc)
   -- A byte a dispatch reads.
   have hRd : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ σ.own q ∧ GotApart q 1 :=
@@ -388,7 +388,7 @@ theorem stack (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat} (q : 
   have hR : ∀ {r}, r ∈ rs → ¬ InRange r.1 r.2 q := fun hr hq ↦
     Fragment.not_scratchRet_of_offStack hst (h.regions.1 _ hr).1 hq hs
   have hSc : ∀ {r}, r ∈ sc.regions T → ¬ InRange r.1 r.2 q := fun hr hq ↦
-    Fragment.not_scratchRet_of_offStack hst (h.offStack _ hr) hq hs
+    h.offStack q ⟨_, hr, hq⟩ hs
   have hRd : ¬ DispatchReads pool wp T cell m.dmem q := fun hq ↦ (h.reads hq).1 hs
   intro hq
   unfold Disp.Shared Disp.W PubBytes at hq

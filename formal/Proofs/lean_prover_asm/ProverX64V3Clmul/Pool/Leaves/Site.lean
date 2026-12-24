@@ -237,7 +237,7 @@ theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hap := fun l hl s hs ↦ (hP.2.1.2.2.2.2.2.2.2.2.2 l hl s hs).2.2.2
   have he := leaves_commute hf ha hap hcell
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _)
-    (hjob.in _) (fun _ _ _ ↦ rfl)
+    (hjob.in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl)
     (leaves_confined hf hcell) leaves_invFrame (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (leaves_raceFree hf ha hap)

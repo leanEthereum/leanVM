@@ -215,7 +215,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     · have hmem : (scratchCell (sc.tbs i) sc.off, scratchCellBytes) ∈ sc.regions T :=
         List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩
       rcases h with hs | hr
-      · exact Fragment.not_scratchRet_of_offStack hstk (hss _ hmem) hq (hscr q hs)
+      · exact hss q ⟨_, hmem, hq⟩ (hscr q hs)
       · exact hsp q ⟨_, hmem, hq⟩ (hrdiIn q hr)
   -- `IN_TASK`'s byte is apart from the result and off the stack.
   have hitR := hrg.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
