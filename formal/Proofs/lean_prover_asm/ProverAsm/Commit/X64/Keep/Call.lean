@@ -246,7 +246,9 @@ theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     (hsl : InSlots lim = true) (hw : writesWithin S' lim = true) : RtK rt σ0 T pool wp cell sc m0 σ st1.data := by
   have hF := h.2.2.1
-  refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) (fun a ha => ?_) fun a ha _ =>
+  refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw)
+    (HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun a ha => hA.kept _ (inFrag_isSome h hS
+      (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha))) (fun a ha => ?_) fun a ha _ =>
     not_poolReads h (by omega) hrt (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha)))
   have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
   exact ⟨hF.not_own h.2.2.2.1.1 hS (X := fun _ => False) (fun _ h => h.elim)

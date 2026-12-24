@@ -316,9 +316,9 @@ def σT : List (Nat × Sym) := [(48, .bin .sub .W64 (.var 48) (.lit 1))]
 /-- The writes of `wL`: the callees' return slot, the stack argument, the source and the window. -/
 def limL : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 8, 16), (0, 248, 280), (0, 328, 361)]
 
-/-- What `transform` writes of the frame: its result at `480` (`488`) and, through the sink, the builder at
-`1344` (`1352`). -/
-def climL : List (Nat × Nat × Nat) := [(0, 488, 536), (0, 1352, 1680)]
+/-- What `transform` writes of the frame: its result at `480` (`488`), its source at `240` (`248`) and, through the
+sink, the builder at `1344` (`1352`). -/
+def climL : List (Nat × Nat × Nat) := [(0, 488, 536), (0, 248, 280), (0, 1352, 1680)]
 
 /-- **`transform`'s call to `cT`**: no register or memory result, R15 one window fewer. -/
 theorem wL_ok : callOk2 σT [] [] cL cT 4 wL.S0 limL climL [] = true ∧
@@ -418,6 +418,59 @@ theorem wX_ok : wX.S0.reg .rsp = some (.ptr 0 8) ∧ wX2.S0.reg .rsp = some (.pt
       cX.dirty.all (covered σY [] cX cY) = true) ∧
     (edgeOk2 σY cX2 cY2 4 wX2.S1 [] = true ∧ writesWithin wX2.S1 [] = true ∧
       cX2.dirty.all (covered σY [] cX2 cY2) = true) := by
+  decide +kernel
+
+/-! ### The results' copies, `wY` and `wY2` to the stop -/
+
+/-- Each `(o, v)` of `ws` is a word `S` wrote at offset `o` of region 0: `v`, all 8 bytes. -/
+def WordsIs (S : SState) (ws : List (Nat × Sym)) : Bool :=
+  ws.all fun w => (List.range 8).all fun t => decide (findWrite 0 (w.1 + t) S.mem = some (w.2, t))
+
+/-- `S` wrote none of the 8 bytes at each offset `o ∈ os` of region 0. -/
+def Untouched (S : SState) (os : List Nat) : Bool :=
+  os.all fun o => (List.range 8).all fun t => decide (findWrite 0 (o + t) S.mem = none)
+
+theorem WordsIs.get {S : SState} {ws : List (Nat × Sym)} (h : WordsIs S ws = true) {o : Nat} {v : Sym}
+    (hw : (o, v) ∈ ws) : ∀ t < 8, findWrite 0 (o + t) S.mem = some (v, t) := fun t ht => by
+  simp only [WordsIs, List.all_eq_true, List.mem_range, decide_eq_true_eq] at h
+  exact h _ hw t ht
+
+theorem Untouched.get {S : SState} {os : List Nat} (h : Untouched S os = true) {o : Nat} (ho : o ∈ os) :
+    ∀ t < 8, findWrite 0 (o + t) S.mem = none := fun t ht => by
+  simp only [Untouched, List.all_eq_true, List.mem_range, decide_eq_true_eq] at h
+  exact h _ ho t ht
+
+/-- The words `wY` and `wY2` both leave, at offsets of region 0 (the frame's `+ 8`): the root's 32 bytes at `2688`
+from region 4; the plan at `2728` (`2720 + 8`, ghosts 52 to 56); the table's 48 bytes at `2792` from `1712`; the
+tree's 40 bytes at `2840` from `240`, its nodes' buffer and count the ghosts 57, 58; `row_words` at `2880`. -/
+def outW : List (Nat × Sym) :=
+  [(2696, .load 4 0 8), (2704, .load 4 8 8), (2712, .load 4 16 8), (2720, .load 4 24 8),
+   (2736, .var 52), (2744, .var 53), (2752, .var 54), (2760, .var 55), (2768, .var 56),
+   (2800, .load 0 1720 8), (2808, .load 0 1728 8), (2816, .load 0 1736 8), (2824, .load 0 1744 8),
+   (2832, .load 0 1752 8), (2840, .load 0 1760 8),
+   (2848, .load 0 248 8), (2856, .var 57), (2864, .var 58), (2872, .load 0 272 8), (2880, .load 0 280 8),
+   (2888, .var 33)]
+
+/-- The codeword's other words when it keeps the buffer: the tag (ghost 50) and its `Vec` (capacity, buffer,
+length: ghosts 43, 42, 43). -/
+def keptOutW : List (Nat × Sym) := [(2728, .var 50), (2776, .var 43), (2784, .var 42), (2792, .var 43)]
+
+/-- The codeword's other words when it keeps nothing: the tag `2` and `n_lanes` (ghost 32). -/
+def nothingOutW : List (Nat × Sym) := [(2728, .lit 2), (2776, .var 32)]
+
+/-- What `wY` and `wY2` write of the frame: the scratch at `480` and the results. -/
+def limY : List (Nat × Nat × Nat) :=
+  [(0, 488, 816), (0, 2696, 2728), (0, 2728, 2800), (0, 2800, 2848), (0, 2848, 2888), (0, 2888, 2896)]
+
+/-- **`wY`'s, `wY2`'s one leaf**, the stop (3673): RSP as at the start, RBP, R13, R14 the live-ins `1696`, `136`,
+`1840` (ghosts 28, 22, 24), the results' words, `log_n` at `120` and the message's buffer at `160` untouched. -/
+theorem wY_ok : (wY.S0.reg .rsp = some (.ptr 0 8) ∧ wY.S0.reg .rbp = some (.var 28) ∧
+      wY.S0.reg .r13 = some (.var 22) ∧ wY.S0.reg .r14 = some (.var 24) ∧ WordsIs wY.S0 (outW ++ keptOutW) = true ∧
+      Untouched wY.S0 [128, 168] = true ∧ writesWithin wY.S0 limY = true) ∧
+    (wY2.S0.reg .rsp = some (.ptr 0 8) ∧ wY2.S0.reg .rbp = some (.var 28) ∧
+      wY2.S0.reg .r13 = some (.var 22) ∧ wY2.S0.reg .r14 = some (.var 24) ∧
+      WordsIs wY2.S0 (outW ++ nothingOutW) = true ∧ Untouched wY2.S0 [128, 168] = true ∧
+      writesWithin wY2.S0 limY = true) := by
   decide +kernel
 
 end

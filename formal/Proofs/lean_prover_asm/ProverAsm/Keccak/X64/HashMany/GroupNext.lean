@@ -318,15 +318,16 @@ theorem cov_next (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0
 
 /-- **After the last block**: from `tlC`, the loop and the block after it, then the next group's
 head (`groupC`, group `G + 1`) while bytes of `out` are left, else the remainder's (`remC`). -/
-theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem tl_next {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) (hnn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30 + 1#64) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf0, h40, -, hst, -⟩ := hA.p
-  obtain ⟨G, hG, hGA, hev⟩ := tl_out hp hpre hA
-  refine hev.mono fun st' h => ?_
+  obtain ⟨G, hG, hGA, hev⟩ := tl_out hR hp hpre hA
+  refine hev.monoR fun st' h => ?_
   obtain ⟨d, hw, hm, hpc, hout, hk, hso, hdf, hkr, hsoD⟩ := h
   -- The loop and the block after it write in the frame and the group's bytes of `out`.
   have hnn' : NoNew m0 st'.data := hnn.of_regions hA.wf rfl hso fun a h => by

@@ -3,6 +3,8 @@ module
 public import Elf.X64.Sym.Walk
 import all Kraken.X64.Semantics
 
+open Kraken.X64 (Operation)
+
 /-!
 # `lock cmpxchg` that succeeds, by hand
 

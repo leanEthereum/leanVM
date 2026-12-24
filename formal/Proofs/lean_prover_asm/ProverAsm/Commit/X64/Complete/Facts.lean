@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.Kit
 # `MerkleBuilder::complete`: the call and what its memory holds
 
 A call of `complete` (`Call`): its stack `S`, `hash_many_from_state_uninit`'s scratch stack `S0`, the entry
-state `m0`, the builder's model `st` and buffers, the arguments. From its precondition (`Pre`, the
+state `m0`, the builder's model `st` and buffers, the arguments. From its precondition (`PreC`, the
 contract's `CompletePre` at the tier's batch width `4`):
 
 - `X`: the builder's buffers (the nodes, the counters' boxes), which the callees and the `lock xadd` write,
@@ -44,6 +44,8 @@ structure Call where
   level : Nat
   first : Nat
   n : Nat
+  /-- What the climbs' builders are known to be (`fun _ => True` for the contract): a segment's anchor. -/
+  pin : Builder → Prop
 
 namespace Call
 
@@ -93,35 +95,44 @@ def Mem (stc : Builder) (d : MachineData) : Prop :=
 
 end Call
 
-/-- **The precondition**, with the stack the frame and `hash_many_from_state_uninit` need. -/
-structure Pre [Kraken.Labels] (c : Call) : Prop where
-  pre : CompletePre c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0
+/-- **The precondition but the arguments**: `CompletePre` without the registers' arguments and their facts,
+with the stack the frame and `hash_many_from_state_uninit` need. What `complete`'s loop needs from its
+entry state, at any group it climbs from. -/
+structure PreC [Kraken.Labels] (c : Call) : Prop where
+  stackOk : StackOk c.m0 c.S
+  df : c.m0.df = false
+  b : BuilderAt c.m0.dmem c.p 4 c.st c.np c.up c.ups c.fp
+  pmap : Mapped c.m0.dmem c.p builderBytes
+  nodesBound : NodesBound c.st
+  offRs : ∀ r ∈ c.rs, OffStack c.m0 c.S r.1 r.2
+  pw : c.rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
+  tables : ProverAsm.Statement.TablesAt c.m0 c.S absorbTables
+  apartTables : ∀ r ∈ c.rs, ProverAsm.Statement.ApartTables r.1 r.2 absorbTables
+  got : GotAt c.m0 c.S c.rs ["memcpy"]
   stack : fsz + hashManyStack c.S0 ≤ c.S
 
-namespace Pre
+/-- **The precondition**: `CompletePre` (`Pre.of`), with the stack the frame and
+`hash_many_from_state_uninit` need. -/
+structure Pre [Kraken.Labels] (c : Call) : Prop extends PreC c where
+  rsi : (reg c.m0 .rsi).toNat = c.level
+  rdx : (reg c.m0 .rdx).toNat = c.first
+  rcx : (reg c.m0 .rcx).toNat = c.n
+  cutLe : c.cut ≤ c.level
+  pow : ∃ k, c.n = 2 ^ k
+  aligned : c.first % c.n = 0
+  inside : c.first + c.n ≤ c.st.width c.level
+  fits : CompleteOk keccakF1600 64 c.st c.level c.first c.n
+  pin0 : c.pin c.st
 
-variable [Kraken.Labels] {c : Call} (h : Pre c)
+theorem Pre.of [Kraken.Labels] {c : Call} (h : CompletePre c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0)
+    (hs : fsz + hashManyStack c.S0 ≤ c.S) (hpin : c.pin c.st) : Pre c :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := h
+  ⟨⟨h1, h2, h3, h4, h5, h6, h7, h16, h17, h18, hs⟩, h8, h9, h10, h11, h12, h13, h14, h15, hpin⟩
+
+namespace PreC
+
+variable [Kraken.Labels] {c : Call} (h : PreC c)
 include h
-
-theorem stackOk : StackOk c.m0 c.S := h.pre.1
-theorem df : c.m0.df = false := h.pre.2.1
-theorem b : BuilderAt c.m0.dmem c.p 4 c.st c.np c.up c.ups c.fp := h.pre.2.2.1
-theorem pmap : Mapped c.m0.dmem c.p builderBytes := h.pre.2.2.2.1
-theorem nodesBound : NodesBound c.st := h.pre.2.2.2.2.1
-theorem offRs : ∀ r ∈ c.rs, OffStack c.m0 c.S r.1 r.2 := h.pre.2.2.2.2.2.1
-theorem pw : c.rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := h.pre.2.2.2.2.2.2.1
-theorem rsi : (reg c.m0 .rsi).toNat = c.level := h.pre.2.2.2.2.2.2.2.1
-theorem rdx : (reg c.m0 .rdx).toNat = c.first := h.pre.2.2.2.2.2.2.2.2.1
-theorem rcx : (reg c.m0 .rcx).toNat = c.n := h.pre.2.2.2.2.2.2.2.2.2.1
-theorem cutLe : c.cut ≤ c.level := h.pre.2.2.2.2.2.2.2.2.2.2.1
-theorem pow : ∃ k, c.n = 2 ^ k := h.pre.2.2.2.2.2.2.2.2.2.2.2.1
-theorem aligned : c.first % c.n = 0 := h.pre.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem inside : c.first + c.n ≤ c.st.width c.level := h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem fits : CompleteOk keccakF1600 64 c.st c.level c.first c.n := h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem tables : ProverAsm.Statement.TablesAt c.m0 c.S absorbTables := h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem apartTables : ∀ r ∈ c.rs, ProverAsm.Statement.ApartTables r.1 r.2 absorbTables :=
-  h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem got : GotAt c.m0 c.S c.rs ["memcpy"] := h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The tree: `2^h` leaves, `h ≤ 62`, the cut at most `h`, the batch width `4`. -/
 theorem shape : ∃ h, c.N = 2 ^ h ∧ h ≤ 62 ∧ c.cut ≤ h ∧ c.st.lanes = 4 := by
@@ -129,7 +140,7 @@ theorem shape : ∃ h, c.N = 2 ^ h ∧ h ≤ 62 ∧ c.cut ≤ h ∧ c.st.lanes =
   refine ⟨k, hN, hk, ?_, hl⟩
   rwa [hN, Nat.log2_two_pow] at hc
 
-end Pre
+end PreC
 
 end
 

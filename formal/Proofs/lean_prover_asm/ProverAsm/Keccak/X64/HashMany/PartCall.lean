@@ -206,19 +206,6 @@ theorem stack_byte (hpre : HashManyPre S m0) {a : BitVec 64}
       BitVec.ofNat 64 (a.toNat - ((rspOf m0).toNat - hashManyStack S)) = a from
     BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega), hRn]; omega)] at this
 
-/-- The stack's numbers: the aligned frame and the callees' stack below it inside the entry's
-stack. -/
-theorem stack_nums (hpre : HashManyPre S m0) :
-    hashManyStack S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧
-      (rspOf m0).toNat - hashManyStack S + 9 + max keccakFStack S ≤ (alignedBase m0).toNat ∧
-      (alignedBase m0).toNat + 3136 ≤ (rspOf m0).toNat - 48 := by
-  obtain ⟨-, ⟨hnR, hR8, -⟩, -⟩ := hpre
-  obtain ⟨hb1, hb2, -⟩ := aligned_bounds (m0 := m0) (hashManyStack_eq S) hnR
-  have hRn : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
-      (rspOf m0).toNat - hashManyStack S := by
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  exact ⟨hnR, hR8, by omega, hb2⟩
-
 /-- `memcpy`'s scratch stack below the return address's slot under the aligned frame: in the
 callees' stack. -/
 theorem scratch_bounds (hpre : HashManyPre S m0) {d : MachineData}
@@ -356,7 +343,11 @@ theorem cpy_pre (hpre : HashManyPre S m0) {o n : Nat} (hn : n ≤ 136)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = n)
     (ersi : reg d .rsi = reg m0 .rdi + BitVec.ofNat 64 o) (hdf : d.df = false) :
-    MemcpyPre d ∧ StackOk d S ∧ d.df = false := by
+    MemcpyPre d ∧ StackOk d S ∧ d.df = false ∧
+      (∀ q, InRange (reg d .rsi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratchRet d S q →
+        hashManyRd S m0 q) ∧
+      ∀ q, InRange (reg d .rdi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratch d S q →
+        hashManyWr S m0 q := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have hn' := hashManyStack_eq S
   have hpre' := hpre
@@ -374,7 +365,15 @@ theorem cpy_pre (hpre : HashManyPre S m0) {o n : Nat} (hn : n ≤ 136)
     toNat_add_ofNat _ _ (by omega)
   have eS : 0 < n → (reg m0 .rdi + BitVec.ofNat 64 o).toNat = (reg m0 .rdi).toNat + o := fun hp0 =>
     toNat_add_ofNat _ _ (by omega)
-  refine ⟨?_, stack_ok hpre hk ersp hKS, hdf⟩
+  have hacc : (∀ q, InRange (reg d .rsi) (reg d .rdx).toNat q ∨
+      ProverAsm.Runtime.scratchRet d S q → hashManyRd S m0 q) ∧
+      ∀ q, InRange (reg d .rdi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratch d S q →
+        hashManyWr S m0 q := by
+    rw [ersi, erdi, erdx]
+    refine ⟨fun q hq => hq.elim (data_in ho) fun hq => rd_of_wr (callee_wr hpre ersp hKS
+      (Nat.le_refl _) hq), fun q hq => hq.elim (frame_wr hpre (by omega)) fun hq =>
+      callee_wr hpre ersp hKS (by omega) hq⟩
+  refine ⟨?_, stack_ok hpre hk ersp hKS, hdf, hacc⟩
   simp only [MemcpyPre]
   rw [erdi, ersi, erdx, ersp]
   have hsw : NoWrap (reg m0 .rdi + BitVec.ofNat 64 o) n := by
@@ -401,7 +400,11 @@ theorem pw_pre (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0 / 128)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = partN m0)
     (ersi : reg d .rsi = srcA m0 G j) (hdf : d.df = false) :
-    MemcpyPre d ∧ StackOk d S ∧ d.df = false := by
+    MemcpyPre d ∧ StackOk d S ∧ d.df = false ∧
+      (∀ q, InRange (reg d .rsi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratchRet d S q →
+        hashManyRd S m0 q) ∧
+      ∀ q, InRange (reg d .rdi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratch d S q →
+        hashManyWr S m0 q := by
   have ha := pre_arith hpre hG
   have hjL : j * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
   have hXp : blkN m0 + 8 * wordsN m0 + partN m0 = lenN m0 := by
@@ -601,7 +604,8 @@ theorem scratch_apart (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 
 word at `1280`, zeroed): after it, at `B` with the partial word `j` at ghost `80 + j`. `σ` keeps
 the ghosts but `84` to `87`; before the last call it gives `84` to `86` the first three partial
 words. -/
-theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S) {A B : Cut2}
+theorem pw_call {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hpre : HashManyPre S m0) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {j r : Nat} (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hb : PwBase m0 g st.data G)
     (hl : ∀ i < 4, g (94 + i) = g (200 + 4 * wordsN m0 + i))
@@ -616,7 +620,7 @@ theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S
     (hargs : argsOk j S' = true) (hσ : ∀ i, (i < 84 ∨ 87 < i) → sv σ i = .var i)
     (h4 : j = 3 → ∀ i < 3, (sv σ (84 + i)).eval (A.envAt k g st.data) = g (80 + i))
     (hnn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually tr (fun st2 =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) B (McP (j + 1) m0) g' st2 ∧ NoNew m0 st2.data ∧
         g' 30 = g 30) st' := by
   obtain ⟨hdf, h40, h64, hst, ⟨hG, hGA, hout, h78, hlanes⟩, h88⟩ := hb
@@ -703,11 +707,11 @@ theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S
     have := inRange_toNat h (by rw [eD]; omega)
     rw [eD] at this
     exact this
-  refine Eventually.mono (At2.call (l := "memcpy") (σ := σ) (res := []) (resM := [(9, 1280, 80 + j)])
+  refine Eventually.monoR (At2.callR (l := "memcpy") (σ := σ) (res := []) (resM := [(9, 1280, 80 + j)])
     (p := 11) (lim := pwLim) (clim := [(9, 1280, 1288)]) (cp := [])
     (Rc := ProverAsm.Runtime.scratch st'.data S)
     (P' := fun g' d => McP (j + 1) m0 g' d ∧ NoNew m0 d ∧ g' 30 = g 30)
-    hA hm hpc hcpy hPc hBi hok fun st2 hq => ?_)
+    hA hm hpc hR.mc hPc hBi hok fun st2 hq => ?_)
     fun st2 h => ⟨_, h.of_and.1, h.of_and.2⟩
   obtain ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hkd⟩, hdf2⟩ := hq
   simp only [erdi, ersi, erdx] at hbytes hsod

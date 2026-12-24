@@ -33,7 +33,7 @@ sym_walk wPre := run code (jumpTable code) cuts pre.i pre.S
 /-- After `__tls_get_addr`: the runtime at some `σ1` with the entry's live blocks. -/
 def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ (∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = σ0.live) ∧ Bases P c g
+  fun g d => d.df = false ∧ (∃ σ1, RtH rt σ0 m0 σ1 d ∧ σ1.live = σ0.live) ∧ Bases P c g
 
 /-- `WORKER_ID`'s `@DTPOFF`. -/
 abbrev dtpA [Kraken.Labels] : BitVec 64 := (Kraken.label! dtpoffLabel).toBitVec
@@ -114,7 +114,7 @@ theorem TlsGetAddrSpec.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt
         m.df = false) ∧
         WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat)
       (fun m m' ↦ (∃ σ', RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
         m'.df = false) := fun m hm ↦
   (hplt m hm.2).bind fun _ e ↦ e ▸ htls σ m hm.1
 
@@ -146,9 +146,9 @@ theorem pre_step (hp : Placed code k)
     rw [Env.base_eq (region_get hpre hA hc hb (d := st.data) (i := 0) (by decide))]
     simp
   have hrdi : reg st1.data .rdi = tlsA := hm.regs .rdi (.label tlsIdxLabel) rfl
-  have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
+  have hrt1 : RtH rt σ0 m0 σ0 st1.data :=
     rtAt_lim hpre hS hA hc hb hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide) hrt
-  have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
+  have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1.1
   obtain ⟨htM, htNW, htW⟩ := inv_tls hpre.2.2.2.2.2.2.1
   -- the bytes the function reads, as at the entry before the call
   have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 8)]) (by decide +kernel)
@@ -182,7 +182,7 @@ theorem pre_step (hp : Placed code k)
       (σ := []) (res := [(.rax, 27)]) (resM := []) (p := 10) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨⟨σ1, hpost, hlive, hrax⟩, hdf2⟩
+  intro st2 ⟨⟨σ1, hpost, hlive, hrax, hh⟩, hdf2⟩
   set g' := gC [] [(.rax, 27)] [] E0 st2.data with hg'
   have hg : ∀ j, j ≠ 27 → g' j = g j := fun j hj => by
     show gC [] [(.rax, 27)] [] E0 st2.data j = _
@@ -265,7 +265,8 @@ theorem pre_step (hp : Placed code k)
     rw [and15_toNat, hbase (i := 2) (by decide) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero, (inv_tab hpre.2.2.2.2.2.2.1).2.1]
     decide
-  · refine ⟨hdf2, ⟨σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hlive⟩, hb'⟩
+  · refine ⟨hdf2, ⟨σ1, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩,
+      hrt1.2.trans hh⟩, hlive⟩, hb'⟩
     rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact .inl h
     · exact .inr (unm_of_kept hk0 h)

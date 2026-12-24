@@ -21,7 +21,9 @@ regions in its own order, over ghosts. Two bridges:
 
 `full_edge` and `loop_edge` are the two Keccak loops from a cut at their head: `Full.permute_spec`
 and `permute_spec` over the cut's renamed environment, their frame in the cut's regions
-(`inLim_renEnv`). What reaches the next cut from their end is `At2.reach`.
+(`inLim_renEnv`), each step within any `Rd` and `Wr` that hold the cut's regions (`renEnv_acc`)
+and so under any step relation such steps lift to. What reaches the next cut from their end is
+`At2.reach`.
 -/
 
 namespace ProverAsm.Keccak.X64.HashMany
@@ -243,6 +245,34 @@ theorem inLim_renEnv {E : Env} {π ro : List Nat} {lim : List (Nat × Nat × Nat
     rw [hn] at hs
     cases hs
 
+omit [Kraken.Labels] in
+/-- **The renamed environment's accesses are the cut's**: a byte of a renamed region is one of the
+cut's region `π[i]`, a byte of a writable one of a region writable in the cut (`renOk`). -/
+theorem renEnv_acc {Rd Wr : BitVec 64 → Prop} {A : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+    {ret : BitVec 64} {π : List Nat} {T : SState} (hin : A.In Rd Wr g) (hok : renOk π A.S T = true) :
+    (∀ q, (renEnv (A.env g d ret) π T.roRegions).Rd q → Rd q) ∧
+      ∀ q, (renEnv (A.env g d ret) π T.roRegions).Wr q → Wr q := by
+  simp only [renOk, Bool.and_eq_true, List.all_eq_true] at hok
+  have hro := hok.2
+  refine ⟨fun q ⟨r, b, n, hb, i, hi, he⟩ => ?_, fun q ⟨r, b, n, hb, hr, i, hi, he⟩ => ?_⟩ <;> subst he
+  · obtain ⟨j, -, hj | ⟨-, -, rfl⟩⟩ := regions_renEnv hb
+    · exact (hin j b n hj i hi).1
+    · omega
+  · obtain ⟨j, hj, hj' | ⟨-, -, rfl⟩⟩ := regions_renEnv hb
+    · refine (hin j b n hj' i hi).2 fun hjro => hr ?_
+      have hlt : r < π.length := by
+        rcases Nat.lt_or_ge r π.length with h | h
+        · exact h
+        · rw [List.getElem?_eq_none h] at hj; cases hj
+      have := hro r (List.mem_range.mpr hlt)
+      simp only [Bool.or_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+        decide_eq_false_iff_not] at this
+      rcases this with h | h
+      · exact of_decide_eq_true h
+      · rw [List.getD_eq_getElem?_getD, hj, Option.getD_some] at h
+        exact (h hjro).elim
+    · omega
+
 end
 
 /-! ## A cut reached by a run -/
@@ -292,14 +322,17 @@ theorem At2.reach (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addrOf
 
 open ProverAsm.Model.Keccak in
 /-- **The whole-block loop from a cut at its head**: the cut's machine runs the loop; over the
-cut's environment renamed (`E`), the lanes after it are `keccakF1600` of each state's. -/
-theorem full_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g st)
+cut's environment renamed (`E`), the lanes after it are `keccakF1600` of each state's; each step
+within `Rd` and `Wr`, which hold the cut's regions, and so under any `tr` such steps lift to. -/
+theorem full_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {p : Nat} (hp : Placed code p)
+    (hA : At2 p m0 fsz Out H A P g st) (hin : A.In Rd Wr g)
     (hi : A.i = Full.fullOff) {π : List Nat} (hok : renOk π A.S (Full.startA 0) = true)
     (hrc : RcOk 24 (renEnv (A.envAt p g st.data) π (Full.startA 0).roRegions))
     (hpar : parV (renEnv (A.envAt p g st.data) π (Full.startA 0).roRegions) Full.parReg =
       parities avx2Ops (lanesV (renEnv (A.envAt p g st.data) π (Full.startA 0).roRegions)
         Full.inLoc)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       let E := renEnv (A.envAt p g st.data) π (Full.startA 0).roRegions
       (envOf E st'.data).WFRo ∧ Match (envOf E st'.data) (Full.startA 12) st'.data ∧
       st'.pc = Host.addrOf (p + (Full.fullOff + 439)) ∧
@@ -309,22 +342,26 @@ theorem full_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
       st'.data.df = st.data.df ∧ ∀ r ∈ Full.keepRegs, st'.data.regs.get64 r = st.data.regs.get64 r)
       st := by
   obtain ⟨hm', hwf'⟩ := match_ren hA.m hA.wf (fun _ => rfl) rfl rfl (fun _ => rfl) hok
+  obtain ⟨hR, hW⟩ := renEnv_acc (d := st.data) (ret := (Host.addrOf (p + A.ret)).toBitVec) hin hok
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + Full.fullOff) := hi ▸ hA.pc
   subst hpc
-  exact (Full.permute_spec hp hwf' hrc hm' hpar).mono
+  exact (((Full.permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_imp hlift).monoR
     fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hdf, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hdf, hkr⟩
 
 open ProverAsm.Model.Keccak in
 /-- **The loop of the last block from a cut at its head**: the cut's machine runs the loop and the
 block after it; the output (region 6 of the renamed environment `E`) then holds the first four lanes
-of `keccakF1600` of each state. -/
-theorem loop_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g st)
+of `keccakF1600` of each state; each step within `Rd` and `Wr`, which hold the cut's regions, and
+so under any `tr` such steps lift to. -/
+theorem loop_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {p : Nat} (hp : Placed code p)
+    (hA : At2 p m0 fsz Out H A P g st) (hin : A.In Rd Wr g)
     (hi : A.i = loopOff) {π : List Nat} (hok : renOk π A.S (startA 0) = true)
     (hrc : RcOk 22 (renEnv (A.envAt p g st.data) π (startA 0).roRegions))
     (hpar : parV (renEnv (A.envAt p g st.data) π (startA 0).roRegions) parReg =
       parities avx2Ops (lanesV (renEnv (A.envAt p g st.data) π (startA 0).roRegions) inLoc)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       let E := renEnv (A.envAt p g st.data) π (startA 0).roRegions
       ∃ d : MachineData, (envOf E d).WFRo ∧ Match (envOf E d) outC st'.data ∧
       PcOk (envOf E d) exitC (Host.addrOf (p + postOff + postBlk.length)) st' ∧
@@ -337,10 +374,11 @@ theorem loop_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
       SameOutside st.data.dmem d.dmem (InLim E loopLim))
       st := by
   obtain ⟨hm', hwf'⟩ := match_ren hA.m hA.wf (fun _ => rfl) rfl rfl (fun _ => rfl) hok
+  obtain ⟨hR, hW⟩ := renEnv_acc (d := st.data) (ret := (Host.addrOf (p + A.ret)).toBitVec) hin hok
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + loopOff) := hi ▸ hA.pc
   subst hpc
-  exact permute_spec hp hwf' hrc hm' hpar
+  exact ((permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_imp hlift
 
 end
 

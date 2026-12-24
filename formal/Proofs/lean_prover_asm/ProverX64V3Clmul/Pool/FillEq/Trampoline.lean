@@ -333,7 +333,13 @@ theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept
   have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
-      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
+  · -- The hole: the claim writes only the output, data memory, and its stack.
+    refine ProverX64V3Clmul.Runtime.holeKept_of_stack (W := y.Out) hst (fun p hp ↦ ?_)
+      fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hinv.out_mapped h
+    rw [hso p fun h ↦ hp (Or.inr (by
+      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
+      get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl h.out)]
   -- Memory changed only in the output and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ FillJ y p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by

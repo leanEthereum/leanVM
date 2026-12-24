@@ -7,7 +7,10 @@ public import ProverAsm.Model.Merkle.Complete.Finish
 # `MerkleBuilder::absorb`: `complete`'s entry state
 
 The `Stage` the entry's flags give for the block's size (`stage_of_flags`), and an uncut tree's block on it:
-`complete` of the hashed block keeps every written node and is safe (`uncut_complete`). The nodes and the
+`complete` of the hashed block keeps every written node and is safe (`uncut_complete`). What `absorb`'s run asks
+of the model in place of the flags is `HashedOk`: `complete` of the block's hashed builder (`hashedSt`, which the
+model's `absorb` completes: `absorb_hashed`) keeps every written node and is safe, which the flags' `Stage` gives
+(`hashedOk_of_stage`). The nodes and the
 counters were data memory at the entry (`xn_mapped`), each region a byte at least (`xn_pos`); the flags, the
 entry's or fresh ones, are apart from every region of data memory none of the runtime's (`flags_apart`).
 From these, `complete`'s entry state at a call of `absorb` (`completePre`).
@@ -74,6 +77,56 @@ theorem uncut_complete {st : Builder} {done : Nat → Bool} {K c g : Nat} (hK : 
     hS1 hg (by simpa using hgK) (fun i h1 h2 => hh2 i h1 (by rwa [Nat.succ_mul] at h2))
   exact ⟨this.1, this.2.2⟩
 
+/-- **The block's hashed builder**, which `absorb` completes (`absorb_hashed`): the block's leaves hashed, and in a
+cut tree each chunk of `min n SCRATCH_LEAVES` leaves climbed to the cut. -/
+def hashedSt (st : Builder) (first : Nat) (xs : List K) : Builder :=
+  let rows := rowsOf st.leaves.rowBytes xs
+  if st.cut = 0 then st.hashLeaves keccakF1600 first rows
+  else (List.range (rows.length / min rows.length scratchLeaves)).foldl
+    (Builder.scratchStep keccakF1600 first (min rows.length scratchLeaves)) (st.hashLeaves keccakF1600 first rows)
+
+/-- **`absorb`'s `complete` of the block is safe**: from the block's hashed builder, `complete(cut, first >> cut,
+n >> cut)` keeps every written node (`Grows`) and is safe (`CompleteOk`). What `absorb`'s run asks of the model in
+place of the flags' `Stage`: a concurrent dispatch's representation gives it (`MerkleInst.groupOk_of_rep` of the
+claim's task at its climb), a sequential call's flags through `stage_of_flags` (`hashedOk_of_stage`). -/
+def HashedOk (st : Builder) (first : Nat) (xs : List K) : Prop :=
+  let n := (rowsOf st.leaves.rowBytes xs).length
+  Builder.Grows (hashedSt st first xs)
+      (Builder.complete keccakF1600 64 (hashedSt st first xs) st.cut (first >>> st.cut) (n >>> st.cut)) ∧
+    Builder.CompleteOk keccakF1600 64 (hashedSt st first xs) st.cut (first >>> st.cut) (n >>> st.cut)
+
+/-- **The model's `absorb` is `complete` of the block's hashed builder** (`Builder.absorb_eq`). -/
+theorem absorb_hashed (st : Builder) (first : Nat) (xs : List K) :
+    st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs) =
+      Builder.complete keccakF1600 64 (hashedSt st first xs) st.cut (first >>> st.cut)
+        ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) := by
+  rw [Builder.absorb_eq]
+  unfold hashedSt
+  split
+  · rename_i hc0
+    simp only [hc0, Nat.shiftRight_zero]
+  · rfl
+
+/-- **`HashedOk` from the flags' `Stage`**: block `k` of `2^b` leaves, not absorbed yet, from the `Stage` of the
+blocks (`absorb_cut`, `uncut_complete`). -/
+theorem hashedOk_of_stage {st : Builder} {done : Nat → Bool} {h b k : Nat} {xs : List K}
+    (hK : st.numLeaves = 2 ^ h) (hl0 : 0 < st.lanes) (hl : st.lanes ≤ 512) (hcb : st.cut ≤ b) (hc8 : st.cut ≤ 8)
+    (hbK : b ≤ h) (hrows : (rowsOf st.leaves.rowBytes xs).length = 2 ^ b)
+    (hS : Builder.Stage st.numLeaves st.lanes 64 st.cut (2 ^ (b - st.cut)) done st) (hk : done k = false)
+    (hkr : k < 2 ^ (h - b)) : HashedOk st (k * 2 ^ b) xs := by
+  unfold HashedOk hashedSt
+  dsimp only
+  rw [hrows]
+  split
+  · rename_i hc0
+    rw [hc0, Nat.sub_zero] at hS
+    simp only [hc0, Nat.shiftRight_zero]
+    exact uncut_complete hK hl0 hl hbK hS hk hkr hrows
+  · rw [Builder.min_scratch, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, Builder.two_pow_mul_div hcb,
+      Nat.pow_div hcb (by decide)]
+    obtain ⟨-, h2, -, h4⟩ := Builder.absorb_cut (π := keccakF1600) hK hl0 hl rfl rfl rfl hcb hc8 hbK hrows hS hk hkr
+    exact ⟨h2, h4⟩
+
 /-- The builder's regions with flags: its regions without, then the flags. -/
 theorem builderRegions_some (p np up : BitVec 64) (ups : List (BitVec 64)) (fl : BitVec 64 × Nat) (st : Builder) :
     builderRegions p np up ups (some fl) st = builderRegions p np up ups none st ++ [fl] := by
@@ -131,7 +184,7 @@ theorem mem_aRs_none {r : BitVec 64 × Nat} (hr : r ∈ builderRegions (reg m0 .
 
 /-- **A byte of the nodes or the counters was data memory at the entry**: the nodes' buffer is mapped, and
 the counters are `usize`s. -/
-theorem xn_mapped (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
+theorem xn_mapped (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
     (ha : Xn m0 st np up ups a) : (m0.dmem.get? a).isSome := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hmapN, -, -, -, -, hcs, -⟩ := apre_b h
   obtain ⟨r, hr, hin⟩ := ha
@@ -156,7 +209,7 @@ theorem xn_mapped (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj] using this
 
 /-- Each region of the nodes and the counters is a byte at least. -/
-theorem xn_pos (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
+theorem xn_pos (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ (builderRegions (reg m0 .rdi) np up ups none st).tail) : 0 < r.2 := by
   obtain ⟨-, ⟨K, hK, -⟩, hcut, -, -, -, -, -, -, -, -, -, -, -, -, hlen, -⟩ := apre_b h
   rw [hK, Nat.log2_two_pow] at hcut hlen
@@ -196,7 +249,7 @@ theorem flags_apart {σ : RtState} {d : MachineData} {fl : BitVec 64 × Nat}
   · rw [hsome f hfp]; exact hreg f hfp
 
 /-- **A byte of a node's slot is one of the nodes'**, for a model with the entry's leaves' count and cut. -/
-theorem slot_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+theorem slot_xn (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
     (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {j i t : Nat} (hcj : st1.cut ≤ j)
     (hjl : j ≤ Nat.log2 st1.numLeaves) (hi : i < st1.width j) (ht : t < 32) :
     Xn m0 st np up ups (off np (32 * (flatStart st1.numLeaves j - flatStart st1.numLeaves st1.cut + i)) +
@@ -214,7 +267,7 @@ theorem slot_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
 
 /-- **The bytes `absorb` and `complete` may write are the nodes' and the counters'**, for a model with the
 entry's leaves' count and cut. -/
-theorem builderWrites_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+theorem builderWrites_xn (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
     (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {a : BitVec 64}
     (hw : BuilderWrites (reg m0 .rdi) np up ups st1 a) : Xn m0 st np up ups a := by
   rcases hw with ⟨j, i, hcj, hjl, hi, -, hin⟩ | ⟨r, hr, hin⟩
@@ -238,7 +291,7 @@ theorem builderWrites_mono {p : BitVec 64} {s s' : Builder} (hg : Builder.Grows 
 
 /-- **The builder across a change of memory on the stack only**, its model the entry's but its nodes and
 counters, the flags `fl` in its `OnceLock`. -/
-theorem builderAt_of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+theorem builderAt_of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
     (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {d d' : DataMem} {fl : BitVec 64 × Nat}
     (hB : BuilderAt d (reg m0 .rdi) lanes st1 np up ups (some fl))
     (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fl)) (hs : SameOutside d d' (scratchRet m0 S))
@@ -277,7 +330,7 @@ theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide
 /-- **`complete`'s entry state** at a call of `absorb`: the builder of `st1` (the entry's model but its nodes
 and counters) with the flags `fl` (the entry's, or fresh ones), `n` nodes of `level` from `f` that
 `complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
-theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
+theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
@@ -373,6 +426,24 @@ theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
         fun f0 hf0 => apart_symm (hgar f0 (mem_aRsP (mem_aRs_flags hf0) (by rw [← hsome f0 hf0]; exact hpos))))
 
 end
+
+/-- **At `complete`'s entry, called from `absorb`**: the arguments meet `CompletePre` for some builder and
+group, and every return from there in `CompletePost` goes on in `K`. -/
+def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (s : MachineState) : Prop :=
+  s.pc = Kraken.label! completeLabel ∧ ∃ st np up ups fp level first n,
+    CompletePre Sc lanes st np up ups fp level first n s.data ∧
+    ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
+      CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2
+
+/-- **`complete`'s contract runs the call**: from its entry to its continuation `K`, or a stop. -/
+theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
+    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K s) :
+    Eventually (step1 Host.exe) (fun s' => K s' ∨ AtStop s') s := by
+  obtain ⟨m, pc⟩ := s
+  obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h
+  simp only at hpc
+  subst hpc
+  exact (hspec st np up ups fp level first n m hP).mono fun s' h => h.imp (fun h => hK s' h.1 h.2.1 h.2.2) id
 
 end
 

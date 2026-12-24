@@ -218,7 +218,7 @@ class Asm:
                     continue
                 if line.endswith(":") and not line.startswith("#"):
                     name = line[:-1]
-                    if name.startswith((".LCPI", ".Lanon.", ".Lswitch.table.")) or (name in self.objects and section.startswith(".rodata")):
+                    if name.startswith((".LCPI", ".Lanon.", ".Lswitch.table.")) or (name in self.objects and section.startswith((".rodata", ".data.rel.ro"))):
                         label = name
                         # LLVM aligns the first constant of a run; the next ones sit after the bytes before them
                         eff = min(align, off & -off) if off else align
