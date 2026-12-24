@@ -31,8 +31,8 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   ROUNDS: 5
-  # The compiled guest of the pull request's tree, from the `guest-artifact` job: `leanvm-bench` builds `aggregation`.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
+  # The compiled guest of the pull request's tree, from the `compile-guest` job: `leanvm-bench` builds `aggregation`.
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
 
 jobs:
   # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output
@@ -40,15 +40,15 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
-  # The compiled guest (guest-artifact.yml), written once from the pull request's tree.
-  guest-artifact:
+  # The compiled guest (compile-guest.yml), written once from the pull request's tree.
+  compile-guest:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
-    uses: ./.github/workflows/guest-artifact.yml
+    uses: ./.github/workflows/compile-guest.yml
 
   ab:
     name: ${{ matrix.benchmark }} (${{ matrix.testbed.name }})
-    needs: [changes, guest-artifact]
+    needs: [changes, compile-guest]
     if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
     runs-on: ${{ matrix.testbed.runner }}
     timeout-minutes: 60
@@ -84,7 +84,7 @@ jobs:
           fetch-depth: 2
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       - uses: dtolnay/rust-toolchain@stable
       # The CPU the testbed's ISA is pinned for must have what it enables, or it dies of SIGILL.

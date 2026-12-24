@@ -45,13 +45,13 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
-  # The compiled guest (guest-artifact.yml), for the jobs that build `aggregation` without compiling it themselves:
+  # The compiled guest (compile-guest.yml), for the jobs that build `aggregation` without compiling it themselves:
   # `statement`'s guest-export, and the bindings of `lean-sig-asm-formalization` and `lean-vm-asm-formalization`.
   # `lean-vm-formalization` compiles it in its regeneration (`check-all.sh`, `regen-guest.sh`'s `export`).
-  guest-artifact:
+  compile-guest:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.statement != 'false' || needs.changes.outputs.sig_asm != 'false' || needs.changes.outputs.vm_asm != 'false') }}
-    uses: ./.github/workflows/guest-artifact.yml
+    uses: ./.github/workflows/compile-guest.yml
     with:
       cold: ${{ inputs.cold == true }}
 
@@ -80,14 +80,14 @@ jobs:
   # It and the other light jobs run on GitHub's runners, so that none waits for one of the self-hosted runner's few
   # slots behind `lean-vm-formalization`.
   statement:
-    needs: [changes, guest-artifact]
+    needs: [changes, compile-guest]
     if: ${{ !cancelled() && needs.changes.outputs.statement != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -336,7 +336,7 @@ jobs:
   # `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`):
   # their build and every check of it, in their own workflow. The job id names the required check.
   lean-sig-asm-formalization:
-    needs: [changes, guest-artifact]
+    needs: [changes, compile-guest]
     # Skipped inside the called workflow (`run`), not here: a skipped caller would report the check under another
     # name than `lean-sig-asm-formalization / proofs`.
     if: ${{ !cancelled() }}
@@ -348,7 +348,7 @@ jobs:
 
   # The machine-code proofs of `leanvm_verify` and its linked-ELF checkers.
   lean-vm-asm-formalization:
-    needs: [changes, guest-artifact]
+    needs: [changes, compile-guest]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/vm-asm-proofs.yml
     with:

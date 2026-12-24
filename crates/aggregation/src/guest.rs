@@ -13,9 +13,9 @@ use std::sync::LazyLock;
 /// The guest compiled by the back end written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`), at the fixed point on
 /// its own size: a `placeholders` line (the digest of the [`placeholder_lines`] it was compiled at), then the program in
 /// `isa`'s line format, source lines included, which a failure report names.
-/// `formal/Proofs/lean_vm/scripts/guest-artifact` writes it, and it is not committed: `build.rs` finds it and
+/// `formal/Proofs/lean_vm/scripts/compile-guest` writes it, and it is not committed: `build.rs` finds it and
 /// embeds the bytes that have the hash committed in `guest/digests.txt`.
-pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"));
+pub(super) const COMPILED_GUEST: &str = include_str!(env!("LEANVM_COMPILED_GUEST_PATH"));
 
 /// The aggregation bytecode: the one fixed program every node proves, and whose stacked bytecode every node's
 /// bytecode claims are about.
@@ -25,10 +25,11 @@ pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"
 ///
 /// # Panics
 ///
-/// If this crate's placeholders are not those the artifact was compiled at.
+/// If this crate's placeholders are not those the guest was compiled at.
 pub fn unified_guest() -> &'static Program {
-    static GUEST: LazyLock<Program> =
-        LazyLock::new(|| parse(ARTIFACT).unwrap_or_else(|e| panic!("{}: {e}", env!("LEANVM_GUEST_ARTIFACT_PATH"))));
+    static GUEST: LazyLock<Program> = LazyLock::new(|| {
+        parse(COMPILED_GUEST).unwrap_or_else(|e| panic!("{}: {e}", env!("LEANVM_COMPILED_GUEST_PATH")))
+    });
     &GUEST
 }
 
@@ -49,7 +50,7 @@ pub(super) fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// The program an artifact describes, once its `placeholders` line is this crate's at the program's size.
+/// The program a compiled guest describes, once its `placeholders` line is this crate's at the program's size.
 pub(super) fn parse(text: &str) -> Result<Program, String> {
     let (header, program) = text.split_once('\n').unwrap_or((text, ""));
     let program = Program::__from_text(program)?;
@@ -64,7 +65,7 @@ pub(super) fn parse(text: &str) -> Result<Program, String> {
     if header != format!("placeholders {placeholders}") {
         return Err(format!(
             "stale: not compiled at this crate's placeholders at 2^{kbc}; run \
-             `formal/Proofs/lean_vm/scripts/guest-artifact --digest`"
+             `formal/Proofs/lean_vm/scripts/compile-guest --digest`"
         ));
     }
     // `DBG_DISASM=path`: dump the guest's disassembly, to read alongside a

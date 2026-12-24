@@ -57,7 +57,7 @@ class LeanTests(unittest.TestCase):
     def test_what_the_compiled_guest_is_compiled_from_selects_its_readers(self):
         for path in ("formal/Proofs/lean_vm/LeanVM/Compiler/Text.lean", "formal/Proofs/lean_vm/LeanVM/Dsl/Builder.lean",
                      "formal/Proofs/lean_vm/LeanVM/Guest/Program/LeanXmss.lean",
-                     "formal/Proofs/lean_vm/cli/GuestArtifact.lean", "formal/Proofs/lean_vm/scripts/guest-artifact",
+                     "formal/Proofs/lean_vm/cli/CompileGuest.lean", "formal/Proofs/lean_vm/scripts/compile-guest",
                      "formal/Proofs/fast/Fast/Keccak.lean", "formal/Spec/Keccak.lean"):
             self.assertLessEqual(READERS, select(path), path)
         self.assertEqual(select("formal/Proofs/lean_vm/lakefile.toml"), READERS | SCANS)
@@ -65,19 +65,19 @@ class LeanTests(unittest.TestCase):
 
     def test_every_input_of_the_compiled_guest_selects_its_readers(self):
         # `crates/aggregation/build.rs` compiles the guest again when one of these changes; CI compiles it in the
-        # Rust jobs' `guest-artifact` job.
+        # Rust jobs' `compile-guest` job.
         with open(os.path.join(ROOT, "crates/aggregation/guest_sources.rs"), encoding="utf-8") as f:
             inputs = re.search(r"const INPUTS: &\[&str\] = &\[(.*?)\];", f.read(), re.S)[1]
         for path in re.findall(r'"([^"]+)"', inputs):
             self.assertLessEqual(READERS, select(path), path)
         # and the Lean modules it is compiled by (`add_module`)
-        todo, seen = ["formal/Proofs/lean_vm/cli/GuestArtifact.lean"], set()
+        todo, seen = ["formal/Proofs/lean_vm/cli/CompileGuest.lean"], set()
         while todo:
             path = todo.pop()
             if path in seen or not os.path.isfile(os.path.join(ROOT, path)):
                 continue
             seen.add(path)
-            if "/Guest/Data/" not in path:  # written by `guest-artifact`, never committed
+            if "/Guest/Data/" not in path:  # written by `compile-guest`, never committed
                 self.assertLessEqual(READERS, select(path), path)
             with open(os.path.join(ROOT, path), encoding="utf-8") as f:
                 for module in re.findall(r"^(?:public )?(?:meta )?import (?:all )?(\S+)", f.read(), re.M):

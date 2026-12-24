@@ -40,7 +40,7 @@ on:
       - .github/actions/download-linked-elf-checkers/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
-      - .github/workflows/guest-artifact.yml
+      - .github/workflows/compile-guest.yml
   pull_request:
     paths:
       - bindings/**
@@ -73,7 +73,7 @@ on:
       - .github/actions/download-linked-elf-checkers/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
-      - .github/workflows/guest-artifact.yml
+      - .github/workflows/compile-guest.yml
   schedule:
     - cron: "0 3 * * *"
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
@@ -94,8 +94,8 @@ permissions:
 # The same jobs check leanVM's verifier and confirm its entry on an aggregate proof.
 env:
   CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
-  # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
+  # The compiled guest, which every job that builds `aggregation` downloads from the `compile-guest` job.
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 # A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
@@ -107,10 +107,10 @@ concurrency:
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
 # request, and evicts main's. `setup-zig` restores only if it also saves, so a pull request runs without the Zig cache.
 jobs:
-  # The compiled guest (guest-artifact.yml), written once from this tree and handed to every job that builds the
-  # bindings with `aggregation` (`LEANVM_GUEST_ARTIFACT`), which then run no Lean.
-  guest-artifact:
-    uses: ./.github/workflows/guest-artifact.yml
+  # The compiled guest (compile-guest.yml), written once from this tree and handed to every job that builds the
+  # bindings with `aggregation` (`LEANVM_COMPILED_GUEST`), which then run no Lean.
+  compile-guest:
+    uses: ./.github/workflows/compile-guest.yml
 
   elf-verifier:
     name: Build Lean ELF verifiers
@@ -179,13 +179,13 @@ jobs:
 
   rust:
     name: Rust
-    needs: [elf-verifier, guest-artifact]
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
@@ -283,7 +283,7 @@ jobs:
 
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
-    needs: [elf-verifier, guest-artifact]
+    needs: [elf-verifier, compile-guest]
     strategy:
       fail-fast: false
       matrix:
@@ -311,7 +311,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       # A Windows host cannot run the wrapper.
       - name: Use the CPU tiers' rustc wrapper
@@ -366,13 +366,13 @@ jobs:
 
   java:
     name: Java 25
-    needs: [elf-verifier, guest-artifact]
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
@@ -420,7 +420,7 @@ jobs:
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
   java-windows:
     name: Java 25 / Windows
-    needs: guest-artifact
+    needs: compile-guest
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
@@ -430,7 +430,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
 
       - uses: actions/setup-java@v5
@@ -457,13 +457,13 @@ jobs:
 
   dotnet:
     name: .NET 10
-    needs: [elf-verifier, guest-artifact]
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
@@ -507,7 +507,7 @@ jobs:
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
   dotnet-windows:
     name: .NET 10 / Windows
-    needs: guest-artifact
+    needs: compile-guest
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
@@ -517,7 +517,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
 
       - uses: actions/setup-dotnet@v4
@@ -544,13 +544,13 @@ jobs:
 
   node:
     name: Node.js
-    needs: [elf-verifier, guest-artifact]
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
@@ -633,7 +633,7 @@ jobs:
   # Go jobs.
   native:
     name: Native / ${{ matrix.platform.bundle_dir }}
-    needs: guest-artifact
+    needs: compile-guest
     strategy:
       fail-fast: false
       matrix:
@@ -667,7 +667,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
 
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.

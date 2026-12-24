@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # Writes the guest the Rust prover loads, `guest/compiled.txt`: the Lean back end's compilation
-# (`lake exe guest-artifact`, `cli/GuestArtifact.lean`) of the Lean guest (`LeanVM/Guest/Program/`) at the fixed point
+# (`lake exe compile-guest`, `cli/CompileGuest.lean`) of the Lean guest (`LeanVM/Guest/Program/`) at the fixed point
 # on its own size.
 #
-#   scripts/guest-artifact               # write
-#   scripts/guest-artifact --digest      # also write `guest/digests.txt` (committed): the artifact's hash
+#   scripts/compile-guest                # write
+#   scripts/compile-guest --digest       # also write `guest/digests.txt` (committed): the compiled guest's hash
 #                                        # and that of the sources it is compiled from
-#   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders, the artifact or (with
+#   scripts/compile-guest --check        # write nothing, fail if the exported placeholders, the compiled guest or (with
 #                                        # --digest) the digest is stale
-#   scripts/guest-artifact --jobs N      # the Lean build's job cap (lake-build.py's --jobs)
-#   scripts/guest-artifact --mem GB      # the Lean build's memory budget (lake-build.py's --mem)
+#   scripts/compile-guest --jobs N       # the Lean build's job cap (lake-build.py's --jobs)
+#   scripts/compile-guest --mem GB       # the Lean build's memory budget (lake-build.py's --mem)
 #
 # The guest's placeholders depend on the bytecode's log size (`placeholder_map`, in Rust), so the size is iterated:
-# export the placeholders at the artifact's current size K (`guest-export --placeholders K`), elaborate and compile the
+# export the placeholders at the compiled guest's size K (`guest-export --placeholders K`), elaborate and compile the
 # guest in Lean, and when the program does not have 2^K slots (exit 3, `log size N`), export at N and compile again.
 # Run from anywhere; it works in lean_vm. `scripts/regen-guest.sh` runs it with `--digest` before `guest-export`, which
-# then exports the artifact as the statement's program, and `crates/aggregation/build.rs` when it cannot use the
+# then exports it as the statement's program, and `crates/aggregation/build.rs` when it cannot use the
 # committed hash's file.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -26,14 +26,14 @@ while [ $# -gt 0 ]; do
     --digest) digest=(--digest) ;;
     --jobs) jobs+=(--jobs "$2"); shift ;;
     --mem) jobs+=(--mem "$2"); shift ;;
-    *) echo "usage: scripts/guest-artifact [--digest] [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
+    *) echo "usage: scripts/compile-guest [--digest] [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
   esac
   shift
 done
-artifact=../../../guest/compiled.txt
+compiled=../../../guest/compiled.txt
 # One at a time in a tree: a second waits. Not `regen-guest.sh`'s lock, which that script holds as it runs this one.
 mkdir -p .lake
-exec 7>>.lake/guest-artifact.lock
+exec 7>>.lake/compile-guest.lock
 python3 -I -c 'import fcntl; fcntl.flock(7, fcntl.LOCK_EX)'
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 
@@ -46,10 +46,10 @@ if [ ${#digest[@]} -gt 0 ]; then
   sources=$(scripts/target/release/guest-export . --sources)
   digest+=(../../../guest/digests.txt "$sources")
 fi
-# The iteration starts at the artifact's size, or, without one (it is not committed), at the
+# The iteration starts at the compiled guest's size, or, without one (it is not committed), at the
 # guest's log size when this was written: any start reaches the fixed point.
 size=
-[ ! -f "$artifact" ] || size=$(sed -n 's/^size //p' "$artifact")
+[ ! -f "$compiled" ] || size=$(sed -n 's/^size //p' "$compiled")
 if [ -n "$size" ]; then
   kbc=$(python3 -I -c 'import sys; n = int(sys.argv[1]); assert n & (n - 1) == 0; print(n.bit_length() - 1)' "$size")
 else
@@ -65,13 +65,13 @@ fi
 for _ in 1 2 3 4 5 6 7 8; do
   echo "==> the placeholders at 2^$kbc"
   capped scripts/target/release/guest-export . --placeholders "$kbc" ${check[@]+"${check[@]}"}
-  python3 -I ../../lake-build.py . guest-artifact ${jobs[@]+"${jobs[@]}"}
+  python3 -I ../../lake-build.py . compile-guest ${jobs[@]+"${jobs[@]}"}
   status=0
-  out=$(capped .lake/build/bin/guest-artifact "$artifact" ${digest[@]+"${digest[@]}"} ${check[@]+"${check[@]}"}) || status=$?
+  out=$(capped .lake/build/bin/compile-guest "$compiled" ${digest[@]+"${digest[@]}"} ${check[@]+"${check[@]}"}) || status=$?
   echo "$out"
   case $status in
     0) exit 0 ;;
-    3) [ ${#check[@]} -eq 0 ] || { echo "$artifact is not at the fixed point: run scripts/guest-artifact" >&2; exit 1; }
+    3) [ ${#check[@]} -eq 0 ] || { echo "$compiled is not at the fixed point: run scripts/compile-guest" >&2; exit 1; }
        kbc=$(sed -n 's/^log size //p' <<<"$out") ;;
     *) exit "$status" ;;
   esac

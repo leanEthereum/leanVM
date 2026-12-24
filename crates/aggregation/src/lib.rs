@@ -27,7 +27,7 @@
 //! size, and here the inner bytecode is this one. Its digest does not need a
 //! fixed point, riding the statement instead of the code. The compiled guest
 //! (`guest/compiled.txt`) is not committed: `build.rs` downloads it, or compiles it with
-//! `formal/Proofs/lean_vm/scripts/guest-artifact` when its Lean sources changed, and embeds it only
+//! `formal/Proofs/lean_vm/scripts/compile-guest` when its Lean sources changed, and embeds it only
 //! with the hash committed in `guest/digests.txt`.
 //!
 //! One fixed polynomial, the stacked bytecode, is too

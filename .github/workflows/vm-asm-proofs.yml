@@ -6,8 +6,8 @@ name: leanVM assembly proofs
 # replay (input `replay`), the empirical checks against the native library, and the linked-ELF checkers as the
 # artifact `check-linked-elf-vm-bins`. `formal/check-all.sh lean_vm_asm` runs the same checks locally.
 # `lean.yml` and the bindings release call it. The empirical checks build the bindings, so `aggregation`, with the
-# compiled guest that the caller's `guest-artifact` job (guest-artifact.yml) uploaded, which this workflow's job
-# downloads (`LEANVM_GUEST_ARTIFACT`).
+# compiled guest that the caller's `compile-guest` job (compile-guest.yml) uploaded, which this workflow's job
+# downloads (`LEANVM_COMPILED_GUEST`).
 on:
   workflow_call:
     inputs:
@@ -38,7 +38,7 @@ env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
 
 jobs:
   proofs:
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest
       # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
       - name: Bound the Lean processes

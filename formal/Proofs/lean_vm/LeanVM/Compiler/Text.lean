@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Trace
 
 `render` writes an `Assembled` as `CompiledProgram::__to_text` writes a Rust `isa::CompiledProgram`:
 its padded size, `main`'s frame, a line a function, a line an instruction before the padding, a
-line a hint in pc order. `lake exe guest-backend export` and `lake exe guest-artifact` write it.
+line a hint in pc order. `lake exe guest-backend export` and `lake exe compile-guest` write it.
 -/
 
 namespace LeanVM.Compiler

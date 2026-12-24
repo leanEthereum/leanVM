@@ -2,7 +2,7 @@ use super::cells::{cell_bytes, count, symbol};
 use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{ARTIFACT, parse, unified_guest};
+use super::guest::{COMPILED_GUEST, parse, unified_guest};
 use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
@@ -217,17 +217,17 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(decode(&bytes[..71], 2), None, "shorter than the claim");
 }
 
-/// The artifact's program survives `isa`'s line format: written again, it is the text the Lean back end wrote.
+/// The compiled guest survives `isa`'s line format: written again, it is the text the Lean back end wrote.
 #[test]
 fn the_compiled_guest_round_trips_through_text() {
-    let (_, text) = ARTIFACT.split_once('\n').unwrap();
+    let (_, text) = COMPILED_GUEST.split_once('\n').unwrap();
     assert_eq!(unified_guest().__to_text(), text);
 }
 
-/// An artifact compiled at other placeholders than this crate's at its own size is refused.
+/// A guest compiled at other placeholders than this crate's at its own size is refused.
 #[test]
-fn a_stale_artifact_is_refused() {
-    let (_, program) = ARTIFACT.split_once('\n').unwrap();
+fn a_stale_compiled_guest_is_refused() {
+    let (_, program) = COMPILED_GUEST.split_once('\n').unwrap();
     let stale = format!("placeholders {}\n{program}", "0".repeat(64));
     assert!(parse(&stale).unwrap_err().starts_with("stale"));
 }

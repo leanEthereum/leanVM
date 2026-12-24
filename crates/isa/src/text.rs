@@ -1,6 +1,6 @@
 //! A line format for a [`CompiledProgram`]: its bytecode before the padding, its hints, `main`'s frame, its function
 //! ranges and its source lines. It is what `formal/Proofs/lean_vm`'s `lake exe guest-backend export` and `lake exe
-//! guest-artifact` write of a program compiled in Lean: the guest, which `aggregation` loads, and the tests' programs.
+//! compile-guest` write of a program compiled in Lean: the guest, which `aggregation` loads, and the tests' programs.
 //!
 //! ```text
 //! size <slots>

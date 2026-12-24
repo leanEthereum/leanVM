@@ -1,8 +1,8 @@
-name: Guest artifact
+name: Compile the guest
 
 # The guest the prover loads (`guest/compiled.txt`) is not committed: the Lean back end compiles it
-# (`formal/Proofs/lean_vm/scripts/guest-artifact`). Every workflow whose jobs build `aggregation` calls this one first
-# and hands its upload `guest-artifact` to those jobs (`LEANVM_GUEST_ARTIFACT`), which then run no Lean. The artifact's
+# (`formal/Proofs/lean_vm/scripts/compile-guest`). Every workflow whose jobs build `aggregation` calls this one first
+# and hands its upload `compiled-guest` to those jobs (`LEANVM_COMPILED_GUEST`), which then run no Lean. The upload's
 # name is fixed: a run calls this workflow once.
 on:
   workflow_call:
@@ -24,7 +24,7 @@ env:
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
 
 jobs:
-  guest-artifact:
+  compile-guest:
     name: The compiled guest (Lean)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -42,14 +42,14 @@ jobs:
           workspaces: formal/Proofs/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # From nothing but Mathlib's cache, which the script fetches (`lake exe cache get`).
-      - name: Compile the guest (guest-artifact)
-        run: formal/Proofs/lean_vm/scripts/guest-artifact --digest
+      - name: Compile the guest
+        run: formal/Proofs/lean_vm/scripts/compile-guest --digest
       - uses: actions/upload-artifact@v4
         with:
-          name: guest-artifact
+          name: compiled-guest
           path: guest/compiled.txt
           if-no-files-found: error
           retention-days: 3
       # After the upload, so that a caller's jobs that run after a failure have the guest.
-      - name: The committed hashes are this guest's and its sources' (formal/Proofs/lean_vm/scripts/guest-artifact --digest writes them)
+      - name: The committed hashes are this guest's and its sources' (formal/Proofs/lean_vm/scripts/compile-guest --digest writes them)
         run: git diff --exit-code guest

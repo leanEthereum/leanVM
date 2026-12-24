@@ -1,6 +1,6 @@
 //! What the compiled guest is compiled from, and its hash, which `guest/digests.txt` pins beside the guest's.
 //! A module of `build.rs`, which compares the two, and of `guest-export`, whose `--sources` prints it for
-//! `formal/Proofs/lean_vm/scripts/guest-artifact` to write.
+//! `formal/Proofs/lean_vm/scripts/compile-guest` to write.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -15,7 +15,7 @@ const INPUTS: &[&str] = &[
 ];
 
 /// The program that compiles the guest, which imports the guest, its language and the Lean back end.
-const ROOT_MODULE: &str = "formal/Proofs/lean_vm/cli/GuestArtifact.lean";
+const ROOT_MODULE: &str = "formal/Proofs/lean_vm/cli/CompileGuest.lean";
 
 /// The source directories of the Lean packages of this repository that it is written in.
 const LEAN_PACKAGES: &[&str] = &[
@@ -25,7 +25,7 @@ const LEAN_PACKAGES: &[&str] = &[
     "formal/Proofs/lean_vm",
 ];
 
-/// The modules `guest-artifact` generates, which a fresh checkout does not have.
+/// The modules `compile-guest` generates, which a fresh checkout does not have.
 const GENERATED: &str = "formal/Proofs/lean_vm/LeanVM/Guest/Data/";
 
 /// The files the guest is compiled from, relative to the repository `root`.

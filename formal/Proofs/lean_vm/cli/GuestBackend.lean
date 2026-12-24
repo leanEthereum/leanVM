@@ -28,7 +28,7 @@ Run from `formal/Proofs/lean_vm`.
   (`B.line`) are written: with the guest's, an edit that moves its lines would change the snippets.
   Each program's compilation is checked against the back end's invariants (`Compiler.invariants`).
 
-The guest itself is written by `lake exe guest-artifact` (`cli/GuestArtifact.lean`) and compared with the statement's
+The guest itself is written by `lake exe compile-guest` (`cli/CompileGuest.lean`) and compared with the statement's
 program by `lake exe guest-traced --check`.
 -/
 

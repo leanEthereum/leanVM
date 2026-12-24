@@ -5,9 +5,9 @@
 #   dependency's crate directory, but the `aggregation` crate also compiles in the guest from the
 #   repository root. The compiled guest is the Lean back end's output, which `aggregation`'s build
 #   script takes as is in a tree without `formal/Proofs/lean_vm`, so pip builds the sdist without
-#   Lean. It is the file LEANVM_GUEST_ARTIFACT names, else the checkout's
+#   Lean. It is the file LEANVM_COMPILED_GUEST names, else the checkout's
 #   guest/compiled.txt, written from this tree by
-#   formal/Proofs/lean_vm/scripts/guest-artifact (a build of `aggregation` leaves it there).
+#   formal/Proofs/lean_vm/scripts/compile-guest (a build of `aggregation` leaves it there).
 # - .cargo/config.toml, a copy of bindings/.cargo/config.toml: the portable x86_64 baseline with
 #   AVX2 and PCLMULQDQ, without which a wheel built from the sdist has neither and proves slowly.
 #   At the sdist's root, it applies to the build that pip runs there.
@@ -31,9 +31,9 @@ fi
 
 sdist=$(CDPATH= cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
-guest=${LEANVM_GUEST_ARTIFACT:-$repo_dir/guest/compiled.txt}
+guest=${LEANVM_COMPILED_GUEST:-$repo_dir/guest/compiled.txt}
 if [ ! -f "$guest" ]; then
-    echo "$0: no compiled guest at $guest: build \`aggregation\` first, or set LEANVM_GUEST_ARTIFACT" >&2
+    echo "$0: no compiled guest at $guest: build \`aggregation\` first, or set LEANVM_COMPILED_GUEST" >&2
     exit 1
 fi
 name=$(basename -- "$sdist" .tar.gz)

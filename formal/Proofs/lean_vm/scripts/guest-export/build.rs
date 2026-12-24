@@ -91,19 +91,19 @@ fn main() {
     // A fresh copy: a file leanVM moved or removed must not linger from an earlier pin.
     let _ = std::fs::remove_dir_all(&out);
     copy_dir(&crate_dir.join("src"), &out.join("src"));
-    // The compiled guest, which `aggregation`'s own `build.rs` names: the one `scripts/guest-artifact` wrote, or,
+    // The compiled guest, which `aggregation`'s own `build.rs` names: the one `scripts/compile-guest` wrote, or,
     // before there is one, an empty file, so that `guest-export --placeholders` (which reads no compiled guest) builds
-    // and `scripts/guest-artifact` can write the first one; any other export then fails on loading it.
-    let artifact = leanvm.join("guest/compiled.txt");
-    println!("cargo:rerun-if-changed={}", artifact.display());
-    let artifact = if artifact.is_file() {
-        artifact.canonicalize().unwrap()
+    // and `scripts/compile-guest` can write the first one; any other export then fails on loading it.
+    let compiled = leanvm.join("guest/compiled.txt");
+    println!("cargo:rerun-if-changed={}", compiled.display());
+    let compiled = if compiled.is_file() {
+        compiled.canonicalize().unwrap()
     } else {
-        let empty = out.join("no-artifact.compiled");
+        let empty = out.join("no-guest.txt");
         std::fs::write(&empty, "").unwrap();
         empty
     };
-    println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", artifact.display());
+    println!("cargo:rustc-env=LEANVM_COMPILED_GUEST_PATH={}", compiled.display());
 
     // The crate as this crate's module `aggregation`: `lib.rs` as the module's `mod.rs`, `crate::` paths pointed at
     // the module. The exporters, a child of it, read its submodules' private items, so every top-level item of a

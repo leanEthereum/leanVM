@@ -117,7 +117,7 @@ The notation emits what the builder calls emit, and a rewrite must keep the byte
 - a pointer made once stays made once (`let q ← val (fib * i)`), and one made per access stays so;
 - a run holds every cell it names: cells past those change nothing, as a cell nothing names takes no place in the frame.
 
-To check a function while rewriting it, compare its elaboration with the old one's in a scratch Lean file: the renumbered core and the trace of `(f d).elab` (`Fn.renumber`, the `trace` field) must be equal for every reachable `d`; then run `formal/Proofs/lean_vm/scripts/guest-artifact --digest`. `cargo test --release -p aggregation protocol_version_pins_the_guest` must pass: it pins the bytecode's Fiat-Shamir IV.
+To check a function while rewriting it, compare its elaboration with the old one's in a scratch Lean file: the renumbered core and the trace of `(f d).elab` (`Fn.renumber`, the `trace` field) must be equal for every reachable `d`; then run `formal/Proofs/lean_vm/scripts/compile-guest --digest`. `cargo test --release -p aggregation protocol_version_pins_the_guest` must pass: it pins the bytecode's Fiat-Shamir IV.
 
 ### Style
 

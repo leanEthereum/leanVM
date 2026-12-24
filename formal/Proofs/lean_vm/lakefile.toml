@@ -195,12 +195,12 @@ name = "guest-backend"
 root = "GuestBackend"
 srcDir = "cli"
 
-# The guest the Rust prover loads (cli/GuestArtifact.lean): the back end's compilation of the Lean guest at the fixed
+# The guest the Rust prover loads (cli/CompileGuest.lean): the back end's compilation of the Lean guest at the fixed
 # point on its own size, written to or checked against `guest/compiled.txt`
-# (`scripts/guest-artifact` drives it); not a default target.
+# (`scripts/compile-guest` drives it); not a default target.
 [[lean_exe]]
-name = "guest-artifact"
-root = "GuestArtifact"
+name = "compile-guest"
+root = "CompileGuest"
 srcDir = "cli"
 
 # The guest as the back end's input with `coreProgram`'s functions (cli/GuestTraced.lean): writes the traces of
