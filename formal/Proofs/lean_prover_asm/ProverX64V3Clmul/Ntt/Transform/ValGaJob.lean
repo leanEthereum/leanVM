@@ -568,7 +568,7 @@ theorem ga_drain {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩
     (fun cl hcl σ lines m hm ↦ (hkl cl hcl σ lines m hm).mono fun _ h ↦
       h.imp_left fun ⟨h1, h2, σ', l', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', l', h3, h4, h5⟩)
-    (fun _ _ _ ↦ rfl) hcf (ga_invFrame hap) (fun _ _ _ _ _ _ ↦ trivial) (fun _ _ h hi ↦ h ▸ hi)
+    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) hcf (ga_invFrame hap) (fun _ _ _ _ _ _ ↦ trivial) (fun _ _ h hi ↦ h ▸ hi)
     (fun _ _ _ _ _ ↦ trivial) (freeFrame_none _ _ _) hrace (fun _ h ↦ h.elim) hcom
     fun q hq ↦ ⟨fun _ hw ↦ hq hw.1, id, fun _ h ↦ h, id⟩
 
